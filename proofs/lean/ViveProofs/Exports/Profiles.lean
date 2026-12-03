@@ -13,15 +13,15 @@ open Vive.Compiler.Rendered.Profiles (Public PublicHosted)
 open Vive.C.Scalar.Foreign (Service responses)
 open Native.ScalarC.Hosted (Supplies catalog)
 
-abbrev Closed (strategy : Vive.C.Scalar.Profiles.Strategy) (s : Surface.Selected input src registry root) (r : Request) := Public strategy s.graph root (r.emit input root)
-abbrev Open (strategy : Vive.C.Scalar.Profiles.Strategy) (s : Surface.Selected input src registry root) (r : Request) := PublicHosted strategy s.graph root (r.emit input root)
+abbrev Closed (strategy : Vive.C.Scalar.Profiles.Family) (s : Surface.Selected input src registry root) (r : Request) := Public strategy s.graph root (r.emit input root)
+abbrev Open (strategy : Vive.C.Scalar.Profiles.Family) (s : Surface.Selected input src registry root) (r : Request) := PublicHosted strategy s.graph root (r.emit input root)
 
 def call (c : Public strategy p root action) (macros : Macros) (xs : List Int) (dst : Nat) (caller : Store) (n : Nat) :=
   Target.call macros action c.cold.call.text
     (if speed macros then c.other.body.text else c.cold.call.image.definition.text) xs dst caller n
 
-abbrev Covers (strategy : Vive.C.Scalar.Profiles.Strategy) (a : Adapter) (args : List Int) :=
-  ∀ {hs cs : List String} {h c : Worker}, Vive.C.Scalar.Profiles.Units strategy hs cs → strategy.Pair h c →
+abbrev Covers (strategy : Vive.C.Scalar.Profiles.Family) (a : Adapter) (args : List Int) :=
+  ∀ {hs cs : List String} {h c : Worker}, Vive.C.Scalar.Profiles.Units (strategy hs) hs cs → (strategy hs).Pair h c →
     Renderer.Profiles.FitsWrapper hs cs h c a args
 
 theorem returns (c : Public strategy p root action) (macros : Macros)
@@ -29,9 +29,9 @@ theorem returns (c : Public strategy p root action) (macros : Macros)
     (∃ n, call c macros xs dst caller n = .returned ok out) ↔
       ∃ n, Artifact.run c.cold xs dst caller n = .returned ok out := by
   cases flags : speed macros
-  · simp only [call,flags,Bool.false_eq_true,↓reduceIte,Target.call,Target.produced flags c.cold.emitted,
+  · simp only [call,flags,Bool.false_eq_true,↓reduceIte,Target.call,Renderer.Shared.export_eq,Target.produced flags c.cold.emitted,
       (Artifact.physical c.cold).returns]
-  simp only [call,flags,↓reduceIte,Target.call,Target.produced flags c.other.produced,Artifact.run,
+  simp only [call,flags,↓reduceIte,Target.call,Renderer.Shared.export_eq,Target.produced flags c.other.produced,Artifact.isolated,
     ← (Renderer.Control.public_ _ _).returns]
   simp only [runExport,c.cold.call.parsed,c.other.body.parsed,c.cold.call.image.definition.parsed]
   exact Renderer.Profiles.wrapper (covers c.other.units c.other.pair)
@@ -41,8 +41,8 @@ theorem served (c : PublicHosted strategy p root action) (macros : Macros) (serv
     (∃ n, Target.serviceCall macros action service xs dst caller n start = (.returned ok out,final)) ↔
       ∃ n, Hosted.run c.cold service xs dst caller n start = (.returned ok out,final) := by
   cases flags : speed macros
-  · simp only [Target.serviceCall,Target.produced flags c.cold.emitted,Hosted.run,Renderer.Control.export_iff]
-  simp only [Target.serviceCall,Target.produced flags c.other.produced,Hosted.run,← Renderer.Control.export_iff]
+  · simp only [Target.serviceCall,Target.produced flags c.cold.emitted,Hosted.isolated,Renderer.Control.export_iff]
+  simp only [Target.serviceCall,Target.produced flags c.other.produced,Hosted.isolated,← Renderer.Control.export_iff]
   apply Renderer.Profiles.public_ c.other.units (c.other.same.trans c.cold.call.last.symm) _ service
   intro wrap parsed h w match_
   simp only [c.cold.call.last,Option.bind,c.cold.call.parsed] at parsed

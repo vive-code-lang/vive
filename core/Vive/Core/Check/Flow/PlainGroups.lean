@@ -47,15 +47,15 @@ theorem Unbound.ending :
 
 theorem Unbound.inject (h : Unbound c) :
     Ensures (· = (run c.decl (fun i => (c.slot i).ty) s (.inject d n ids),s)) (Check.transfer c pc held s (.inject d n ids)) := by
-  simp only [Check.transfer,Slot.exactRoot?,h.local_,Option.bind,bind_assoc,pure_bind,ensures_bind,ensures_pure,fill_mark]
+  simp only [Check.transfer,Check.moveFields,Slot.exactRoot?,h.local_,Option.bind,bind_assoc,pure_bind,ensures_bind,ensures_pure,fill_mark]
   intros
   outputs
-  rfl
+  exact clears_first _ _ _
 
 theorem Unbound.pack (h : Unbound c) :
     Ensures (· = (run c.decl (fun i => (c.slot i).ty) s (.pack d ids),s)) (Check.transfer c pc held s (.pack d ids)) := by
   by_cases ip : partition c.slot d ids <;>
-    simp only [Check.transfer,h.local_,ip,↓reduceIte,bind_assoc,pure_bind,ensures_bind,ensures_pure,fill_mark] <;>
+    simp only [Check.transfer,Check.moveFields,h.local_,ip,↓reduceIte,bind_assoc,pure_bind,ensures_bind,ensures_pure,fill_mark] <;>
     intros <;> rename_i row ran
   all_goals repeat' first | obtain ⟨_,_,ran⟩ := bind_ok ran | split at ran | contradiction
   all_goals cases Except.ok.inj ran; outputs; exact clears_first _ _ _

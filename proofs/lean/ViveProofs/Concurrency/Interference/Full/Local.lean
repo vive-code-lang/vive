@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Interference.Reads
 import ViveProofs.Concurrency.Interference.Full.Visit
+import Vive.Core.Reference.Interleaving.Bridge.Arms
 
 /-! A local instruction can change its frame, saved continuations
     and private bank rows. Its next task is independent of the
@@ -23,14 +24,7 @@ theorem Free.commutes (quiet : Free f a) : Commutes f a b m := by
   cases left.symm.trans (quiet left m)
   exact ⟨_,right,quiet left _⟩
 
-def direct : Instr → Bool
-  | .jump .. | .ret .. => true
-  | .step op .. => Confluence.plain op
-  | .fault => false
-
-def localOnly : Instr → Bool
-  | .step .choice .. => true
-  | ins => direct ins
+export Vive.Core.Reference.Interleaving.Bridge.Arms (direct localOnly)
 
 private theorem permitted (ok : direct i) : Confluence.basic i ∧ frameOnly i := by
   cases i <;> first | contradiction | exact ⟨rfl,rfl⟩ | skip

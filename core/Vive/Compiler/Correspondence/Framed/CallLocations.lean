@@ -34,18 +34,20 @@ private def here (s : Frame.Script) (i : Nat) : Option Invocation :=
   | some (.effect (.call n ts args ws) edge) => some ⟨i,n,ts,args,ws,edge⟩
   | _ => none
 
-def InvocationPlan.call (plan : InvocationPlan) (s : Frame.Script) : Result Invocation := do
-  let lo ← Capture.lookup s plan.first
-  let hi ← Capture.lookup s plan.last
+def Invocation.between (s : Frame.Script) (first last : String) : Result Invocation := do
+  let lo ← Capture.lookup s first
+  let hi ← Capture.lookup s last
   let some at_ := (List.range' lo (hi-lo)).findSome? (here s) | throw "missing logical call"
   return at_
+
+def InvocationPlan.call (plan : InvocationPlan) (s : Frame.Script) := Invocation.between s plan.first plan.last
 
 def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List Frame.ReadUse) := do
   let mut loans := []
   for site in calls do
     for arg in site.arguments.inputs do
       let some read := arg.read? | continue
-      unless read.shared do continue
+      let some (.loan,_) := read.access | continue
       let .reg src ← Capture.operand s read.place | throw "missing loan source"
       let .reg dst ← Capture.operand s arg.actual | throw "missing loan destination"
       let first ← Capture.lookup s read.first
@@ -53,9 +55,9 @@ def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List
       loans := ⟨src,dst,first,last⟩ :: loans
   return loans
 
-theorem InvocationPlan.form {plan : InvocationPlan} {s : Frame.Script} (h : plan.call s = .ok i) :
+theorem Invocation.between_form {s : Frame.Script} (h : between s first last = .ok i) :
     s.forms[i.pc]? = some i.form := by
-  unfold call at h
+  unfold between at h
   obtain ⟨_,_,tail⟩ := Result.bind_ok h
   obtain ⟨_,_,h⟩ := Result.bind_ok tail
   split at h
@@ -67,5 +69,8 @@ theorem InvocationPlan.form {plan : InvocationPlan} {s : Frame.Script} (h : plan
     · cases found; assumption
     · contradiction
   · contradiction
+
+theorem InvocationPlan.form {plan : InvocationPlan} {s : Frame.Script} (h : plan.call s = .ok i) :
+    s.forms[i.pc]? = some i.form := Invocation.between_form h
 
 end Vive.Compiler.Correspondence.Framed

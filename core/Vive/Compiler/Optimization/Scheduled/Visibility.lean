@@ -10,11 +10,6 @@ namespace Vive.Compiler.Optimization.Scheduled
 open Core Reference Visibility Banks
 variable {m : Hidden} {s t : Slots} {i : Nat}
 
-theorem unmasked (eq : Agree [] s t) : s = t := by
-  apply Array.ext_getElem?
-  intro j
-  simpa [Agree,Hidden.view,Visibility.project,Hidden.visible] using congrArg (fun slots : Slots => slots[j]?) eq
-
 theorem slot (eq : Agree m s t) (ok : m.visible i) : s[i]! = t[i]! := by
   simp only [CallInventory.value_eq_join]
   have at_ := congrArg (fun slots : Slots => slots[i]?) eq

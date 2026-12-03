@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Storage
+import Vive.C.Views.Worker.Width
 import ViveProofs.Renderer.Words.Algebra
 import ViveProofs.Renderer.ByteAccess.Parsing.Numbers
 
@@ -11,14 +12,19 @@ open Workers (WordVal word_cast)
 variable {get : C.Scalar.Lookup} {operand : Arg}
 variable {vars : Vars} {m : Reference.Memory} {s : Reference.Slots} {c : C.Views.Slots} {i : Nat}
 
-theorem word_bound {p : Place} (pos : word? vars p = some i) : i < vars.length := by
-  unfold word? at pos
+theorem number_bound {p : Place} (pos : C.Views.number? vars p = some i) : i < vars.length := by
+  unfold C.Views.number? at pos
   split at pos
   · contradiction
   have yes := (Option.filter_eq_some.mp pos).2
   cases h : vars[i]? with
   | none => simp [h] at yes
   | some v => exact (List.getElem?_eq_some_iff.mp h).1
+
+theorem wide {p : Place} (pos : word? vars p = some i) : C.Views.number? vars p = some i ∧ C.Views.word32 vars i = false := by
+  simpa [word?,Option.filter_eq_some] using pos
+
+theorem word_bound {p : Place} (pos : word? vars p = some i) : i < vars.length := number_bound (wide pos).1
 
 theorem readonly {p : Place} (pos : view? vars p edit = some i) : view? vars p = some i := by
   obtain ⟨idx,kind⟩ := Option.filter_eq_some.mp pos
@@ -37,11 +43,16 @@ theorem condition (v : Renderer.Test get e b) : C.Views.test get e = some b := b
 
 theorem asWord (v : WordVal get e x) : ByteAccess.Parsing.Word get e x := ⟨.u64,v,(word_range x).2⟩
 
-private theorem cell {p : Place} (pos : word? vars p = some i) (x : readWord c i = some n) :
-    WordVal (C.Views.lookup vars c) (.load (.outer p)) n := by
+theorem numberCell {p : Place} (pos : C.Views.number? vars p = some i) (x : readWord c i = some n) :
+    Eval (C.Views.lookup vars c) (.load (.outer p)) (if C.Views.word32 vars i then .u32 else .u64) n.toNat := by
   cases p
-  case field => simp [word?] at pos
-  all_goals simp [WordVal,Eval,Expr.eval,C.Views.lookup,pos,x]; rfl
+  case field => simp [C.Views.number?] at pos
+  all_goals simp [Eval,Expr.eval,C.Views.lookup,pos,x]; rfl
+
+theorem cell {p : Place} (pos : word? vars p = some i) (x : readWord c i = some n) :
+    WordVal (C.Views.lookup vars c) (.load (.outer p)) n := by
+  obtain ⟨slot,ty⟩ := wide pos
+  simpa [WordVal,ty] using numberCell slot x
 
 theorem sizeField (found : getView vars c p = some d) :
     WordVal (C.Views.lookup vars c) (.load (.outer (.field p "len"))) d.len := by
@@ -55,6 +66,10 @@ theorem Storage.arg (h : Storage n m s c) (read : readArg s operand = .ok x) (so
     obtain ⟨rfl,rfl⟩ := source
     exact eval_literal (word_range _)
   · exact cell source (h.word read)
+  · obtain ⟨rfl,pos⟩ := source
+    have value_ := numberCell pos (h.word read)
+    rw [WordVal,Eval,Expr.eval,value_]
+    simp [C.Scalar.converted,word_cast]
   · contradiction
 
 theorem Storage.extent (h : Storage n m s c) (read : readLength s i = .ok x) (source : ViewC.length vars i e) :
@@ -72,9 +87,21 @@ theorem Storage.binding (h : Storage n m s c) (view : readByteView s i = .ok v)
   obtain ⟨d,found,enc,live⟩ := h.view view
   exact ⟨d,by simp [getView,readonly source,found],by simp [getView,source,found],enc,live⟩
 
+theorem Storage.boundedTarget (h : Storage vars.length m s c) (which : C.Views.number? vars p = some i)
+    (fits : C.Views.Fits vars i w) : putWord vars c p w = some (c.set! i (some (.word w))) := by
+  simp [putWord,which,fits.exact,h.size,number_bound which,guard]
+
+theorem Storage.octetTarget (h : Storage vars.length m s c) (which : C.Views.number? vars p = some i) (x : UInt8) :
+    putWord vars c p x.toUInt64 = some (c.set! i (some (.word x.toUInt64))) := by
+  apply h.boundedTarget which
+  intro _
+  have bound := x.toNat_lt
+  simpa using (show x.toNat < 2^32 by omega)
+
 theorem Storage.target (h : Storage vars.length m s c) (which : word? vars p = some i) (n : UInt64) :
     putWord vars c p n = some (c.set! i (some (.word n))) := by
-  simp [putWord,which,h.size,word_bound which,guard]
+  obtain ⟨idx,ty⟩ := wide which
+  exact h.boundedTarget idx (by simp [C.Views.Fits,ty])
 
 private theorem applied (eq : ViewC.operator op = some f) (a b : UInt64) :
     C.Scalar.binary f (Words.number a) (Words.number b) = some (Words.number (op.eval a b)) := by

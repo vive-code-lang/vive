@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.Names
+import Vive.Compiler.Correspondence.Lifetimes
 
 /-! Logical calls supply the live formals in order. The two literal
     lists either agree directly or are joined by place forwarding. -/
@@ -24,32 +25,75 @@ def argumentName : Expr → String
   | .name n => n.text
   | _ => ""
 
+abbrev InputAccess := Option (Frame.Lifetime.Access × List String)
+
 structure InputRead where
   place : String
   first : String
-  shared : Bool := false
+  access : InputAccess := none
+  middle? : Option (String × String) := none
 
 structure NamedInput where
   formal : String
   actual : String
   read? : Option InputRead
+  first : String
+  ready : String
 
-def InputRead.origin (r : InputRead) := (r.place,r.shared)
-
-def PlaceScope.shared? (scope : PlaceScope) : Expr → Option String
-  | .unary op (.name t) => do
-    guard (op.text == "&")
-    let [root] := (scope.names.place t.text).splitOn "." | none
-    return root
+def components : Expr → Option (List String)
+  | .name n => some [n.text]
+  | .field base f => (components base).map (· ++ [f.text])
   | _ => none
 
-def PlaceScope.observation (s : PlaceScope) (e : Expr) :=
-  (s.word? e).map (·,false) <|> (s.shared? e).map (·,true)
+def InputRead.origin (r : InputRead) := (r.place,r.access)
 
-theorem PlaceScope.reference {scope : PlaceScope} (h : scope.shared? e = some n) :
-    scope.observation e = some (n,true) := by
+def PlaceScope.path? (scope : PlaceScope) (e : Expr) : Option (String × List String) := do
+  let parts ← components e
+  let root::fields := (scope.names.place (".".intercalate parts)).splitOn "." | none
+  return (root,fields)
+
+def PlaceScope.loan? (scope : PlaceScope) : Expr → Option (String × List String)
+  | .unary op e => if op.text == "&" then scope.path? e else none
+  | _ => none
+
+def PlaceScope.shared? (scope : PlaceScope) (e : Expr) : Option String := do
+  let (base,[]) ← scope.loan? e | none
+  return base
+
+theorem PlaceScope.shared_iff {s : PlaceScope} : s.shared? e = some n ↔ s.loan? e = some (n,[]) := by
+  unfold shared?
+  cases s.loan? e with
+  | none => simp
+  | some pair =>
+    obtain ⟨b,fs⟩ := pair
+    cases fs <;> simp
+
+/-- Select a declared word from a nominal record path in the
+    caller's lexical environment. -/
+def PlaceScope.declaresWord (s : PlaceScope) (path : String × List String) :=
+  !path.2.isEmpty && s.types[path.1]?.any fun ty => (s.shapes.project ty path.2).toOption == some "word"
+
+def PlaceScope.field? (scope : PlaceScope) : Expr → Option (String × List String)
+  | e@(.field ..) => (scope.path? e).filter scope.declaresWord
+  | _ => none
+
+def PlaceScope.observation (s : PlaceScope) (e : Expr) : Option (String × InputAccess) :=
+  (s.word? e).map (·,none) <|> (s.loan? e).map (fun pair => (pair.1,some (.loan,pair.2))) <|>
+    (s.field? e).map (fun pair => (pair.1,some (.field,pair.2)))
+
+theorem PlaceScope.projected {scope : PlaceScope} (h : scope.field? e = some (n,fields)) :
+    scope.observation e = some (n,some (.field,fields)) := by
+  have ordinary : scope.word? e = none ∧ scope.loan? e = none := by
+    unfold field? at h
+    split at h
+    · exact ⟨rfl,rfl⟩
+    · contradiction
+  simp [observation,ordinary.1,ordinary.2,h]
+
+theorem PlaceScope.reference {scope : PlaceScope} (h : scope.loan? e = some (n,fields)) :
+    scope.observation e = some (n,some (.loan,fields)) := by
   have plain : scope.word? e = none := by
-    unfold shared? at h
+    unfold loan? at h
     split at h
     · rfl
     · contradiction
@@ -71,18 +115,18 @@ structure Arguments where
   observations : Observes scope expanded inputs
 
 theorem Arguments.observed {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some e)
-    (argAt : xs.inputs[i]? = some x) (known : xs.scope.observation e = some (key,shared)) :
-    ∃ r, x.read? = some r ∧ r.place = key ∧ r.shared = shared := by
+    (argAt : xs.inputs[i]? = some x) (known : xs.scope.observation e = some (key,fields)) :
+    ∃ r, x.read? = some r ∧ r.place = key ∧ r.access = fields := by
   have at_ : (xs.expanded.zip xs.inputs)[i]? = some (e,x) := List.getElem?_zip_eq_some.mpr ⟨eAt,argAt⟩
   have ok := xs.observations _ (List.mem_of_getElem? at_)
   obtain ⟨r,hit,name⟩ := Option.map_eq_some'.mp
-    (show x.read?.map InputRead.origin = some (key,shared) by simpa [known] using ok)
+    (show x.read?.map InputRead.origin = some (key,fields) by simpa [known] using ok)
   exact ⟨r,hit,Prod.mk.inj name⟩
 
 theorem Arguments.word {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some e)
     (argAt : xs.inputs[i]? = some x) (known : xs.scope.word? e = some n) :
     ∃ r, x.read? = some r ∧ r.place = n := by
-  obtain ⟨r,hit,eq,_⟩ := Arguments.observed eAt argAt (key := n) (shared := false)
+  obtain ⟨r,hit,eq,_⟩ := Arguments.observed eAt argAt (key := n) (fields := none)
     (by simp [PlaceScope.observation,known])
   exact ⟨r,hit,eq⟩
 

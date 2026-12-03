@@ -11,7 +11,7 @@ open Lean (Json toJson fromJson?)
 open Lean.Lsp (Location)
 open _root_.System (FilePath)
 
-private structure OpenFile where
+structure OpenFile where
   uri : String
   version : Nat
   index : Index
@@ -19,17 +19,23 @@ private structure OpenFile where
   diagnostic : Option (String × Json) := none
   deriving Inhabited
 
-private structure Server where
+structure Server where
   docs : Std.HashMap String OpenFile := {}
   published : Std.HashMap String (Array Json) := {}
   provider : Option FilePath := none
   project : Option Project := none
 
-private def Server.findDoc (s : Server) (uri : String) : Except String OpenFile := do
+def Server.findDoc (s : Server) (uri : String) : Except String OpenFile := do
   let some (_,file) := s.docs.toList.find? (·.2.uri == uri) | throw s!"document is not open: {uri}"
   return file
 
-private def validate (doc : Document) (files : Std.HashMap String String) (s : Server) : IO Index := do
+def Server.texts (s : Server) := s.docs.map fun _ item => item.index.doc.map.source
+
+def Server.publication (s : Server) (uri : String) (diagnostics : Array Json) : Json :=
+  Json.mkObj <| [("uri",toJson uri),("diagnostics",toJson diagnostics)] ++
+    (s.findDoc uri).toOption.toList.map fun f => ("version",toJson f.version)
+
+def validate (doc : Document) (files : Std.HashMap String String) (s : Server) : IO Index := do
   try
     if let some idx := s.project.bind (·.index? doc) then return idx
     if Source.isSurface doc.map.source || Surface.Frame.explicitModule doc.map.source then
@@ -39,11 +45,9 @@ private def validate (doc : Document) (files : Std.HashMap String String) (s : S
     return ← physical doc files
   catch e => return {doc,error := some e.toString}
 
-private def report (idx : Index) (s : Server) (error : String) : IO (String × Json) := do
-  let p := Problem.read error
-  let root := idx.doc.path
-  let path := if p.file.isEmpty then root else
-    idx.files.getD p.file (((FilePath.mk root).parent.getD ".") / p.file).toString
+def report (idx : Index) (s : Server) (error : String) : IO (String × Json) := do
+  let p := Problem.inFiles (idx.paths ++ s.docs.keys) error
+  let path := idx.pathFor p
   if let some doc := s.docs[path]? then return (doc.uri,p.report doc.index.doc)
   -- This diagnostic may belong to an unopened imported file.
   let data ← try Source.readRegularFile path catch _ => pure ByteArray.empty
@@ -52,8 +56,8 @@ private def report (idx : Index) (s : Server) (error : String) : IO (String × J
 
 /-- All open buffers, including unsaved providers, shadow disk. Refresh the
     affected import closures and clear any diagnostics whose last owner closed. -/
-private def Server.refresh (server : Server) (out : IO.FS.Stream) (changed : Option String) : IO Server := do
-  let texts := server.docs.map fun _ f => f.index.doc.map.source
+def Server.refresh (server : Server) (out : IO.FS.Stream) (changed : Option String) : IO Server := do
+  let texts := server.texts
   let project ← server.project.mapM (·.refresh texts changed)
   let mut s := {server with project}
   let mut publish : Std.HashSet String := {}
@@ -73,12 +77,10 @@ private def Server.refresh (server : Server) (out : IO.FS.Stream) (changed : Opt
   for uri in uris do
     let diagnostics := issues.getD uri #[]
     if publish.contains uri || s.published.getD uri #[] != diagnostics then
-      let params := Json.mkObj <| [("uri",toJson uri),("diagnostics",toJson diagnostics)] ++
-        (s.findDoc uri).toOption.toList.map fun f => ("version",toJson f.version)
-      out.writeLspNotification ⟨"textDocument/publishDiagnostics",params⟩
+      out.writeLspNotification ⟨"textDocument/publishDiagnostics",s.publication uri diagnostics⟩
   return {s with published := issues}
 
-private def Server.notify (s : Server) (out : IO.FS.Stream) (method : String) (params : Json) : IO Server := do
+def Server.notify (s : Server) (out : IO.FS.Stream) (method : String) (params : Json) : IO Server := do
   match method with
   | "textDocument/didOpen" =>
     let arg : Lean.Lsp.DidOpenTextDocumentParams ← IO.ofExcept (fromJson? params)
@@ -116,7 +118,7 @@ private def Server.references (s : Server) (target : Symbol) (includeDecl : Bool
         if sym.location == target.location && loc != definition then found := found.push loc
   return toJson found
 
-private def Server.query (s : Server) (method : String) (params : Json) : Except String Json := do
+def Server.query (s : Server) (method : String) (params : Json) : Except String Json := do
   let doc ← params.getObjValAs? Lean.Lsp.TextDocumentIdentifier "textDocument"
   let f ← s.findDoc doc.uri
   let idx := f.index
@@ -132,13 +134,11 @@ private def Server.query (s : Server) (method : String) (params : Json) : Except
   | _ => return Json.mkObj [("range",toJson range),("contents",Json.mkObj [
       ("kind","plaintext"),("value",toJson target.detail)])]
 
-private def Server.versioned (s : Server) (params : Json) : IO (Lean.Lsp.VersionedTextDocumentIdentifier × OpenFile) := do
+def Server.versioned (s : Server) (params : Json) : IO (Lean.Lsp.VersionedTextDocumentIdentifier × OpenFile) := do
   let arg ← IO.ofExcept (params.getObjValAs? Lean.Lsp.VersionedTextDocumentIdentifier "textDocument")
   let f ← IO.ofExcept (s.findDoc arg.uri)
   unless arg.version? == some f.version do throw (IO.userError "source version changed")
   return (arg,f)
-
-private def Server.texts (s : Server) := s.docs.map fun _ item => item.index.doc.map.source
 
 private def Server.holes (s : Server) (params : Json) : IO Json := do
   let (arg,f) ← s.versioned params
@@ -179,7 +179,7 @@ private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
 
 /-- Validate a body replacement in the current editor overlay. The client
     receives a versioned WorkspaceEdit. This request never writes a file. -/
-private def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
+def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
   let (arg, f) ← s.versioned params
   let name ← IO.ofExcept (params.getObjValAs? String "entry")
   let text ← IO.ofExcept (params.getObjValAs? String "text")
@@ -203,44 +203,60 @@ private def capabilities := Json.mkObj [
   ("documentSymbolProvider",toJson true),("referencesProvider",toJson true),
   ("completionProvider",Json.mkObj [("triggerCharacters",toJson #[".","?"])])]
 
+def Server.respond (s : Server) (out : IO.FS.Stream) (id : Lean.JsonRpc.RequestID)
+    (method : String) (params : Option Lean.Json.Structured) : IO Unit := do
+  match method with
+  | "initialize" =>
+    out.writeLspMessage (.response id (Json.mkObj [
+      ("serverInfo",Json.mkObj [("name","Vive")]),("capabilities",capabilities)]))
+  | "vive/holes" =>
+    try out.writeLspMessage (.response id (← s.holes (toJson params)))
+    catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
+  | "textDocument/completion" =>
+    try out.writeLspMessage (.response id (← s.completion (toJson params)))
+    catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
+  | "vive/inspect" =>
+    try out.writeLspMessage (.response id (← s.inspectSite (toJson params)))
+    catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
+  | "vive/checkBodyEdit" =>
+    try out.writeLspMessage (.response id (← s.bodyEdit (toJson params)))
+    catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
+  | "shutdown" =>
+    out.writeLspMessage (.response id .null)
+  | "textDocument/documentSymbol" | "textDocument/definition" | "textDocument/hover"
+  | "textDocument/references" | "textDocument/signatureHelp" =>
+    match s.query method (toJson params) with
+    | .ok value => out.writeLspMessage (.response id value)
+    | .error e => out.writeLspMessage (.responseError id .invalidParams e none)
+  | _ => out.writeLspMessage (.responseError id .methodNotFound method none)
+
+inductive Turn where
+  | exit (code : UInt32)
+  | next (server : Server) (shutdown : Bool)
+
+def Server.dispatch (s : Server) (out : IO.FS.Stream) (shutdown : Bool) (msg : Lean.JsonRpc.Message) : IO Turn := do
+  match msg with
+  | .notification "exit" _ => return .exit (if shutdown then 0 else 1)
+  | .notification method params =>
+    try return .next (← s.notify out method (toJson params)) shutdown
+    catch e =>
+      IO.eprintln e
+      return .next s shutdown
+  | .request id method params =>
+    s.respond out id method params
+    return .next s (shutdown || method == "shutdown")
+  | _ => return .next s shutdown
+
+open scoped Vive.Analysis.IOOrder in
+def listen (input out : IO.FS.Stream) (s : Server) (shutdown : Bool) : IO UInt32 := do
+  match ← s.dispatch out shutdown (← input.readLspMessage) with
+  | .exit code => return code
+  | .next s shutdown => listen input out s shutdown
+partial_fixpoint
+
 def serve (provider : Option FilePath := none) (project : Option Project := none) : IO UInt32 := do
   let input ← IO.getStdin
   let out ← IO.getStdout
-  let mut s : Server := {provider,project}
-  let mut shutdown := false
-  repeat
-    match ← input.readLspMessage with
-    | .notification "exit" _ => return if shutdown then 0 else 1
-    | .notification method params =>
-      try s ← s.notify out method (toJson params)
-      catch e => IO.eprintln e
-    | .request id "initialize" _ =>
-      out.writeLspMessage (.response id (Json.mkObj [
-        ("serverInfo",Json.mkObj [("name","Vive")]),("capabilities",capabilities)]))
-    | .request id "vive/holes" params =>
-      try out.writeLspMessage (.response id (← s.holes (toJson params)))
-      catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
-    | .request id "textDocument/completion" params =>
-      try out.writeLspMessage (.response id (← s.completion (toJson params)))
-      catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
-    | .request id "vive/inspect" params =>
-      try out.writeLspMessage (.response id (← s.inspectSite (toJson params)))
-      catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
-    | .request id "vive/checkBodyEdit" params =>
-      try out.writeLspMessage (.response id (← s.bodyEdit (toJson params)))
-      catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
-    | .request id "shutdown" _ =>
-      shutdown := true
-      out.writeLspMessage (.response id .null)
-    | .request id method params =>
-      match method with
-      | "textDocument/documentSymbol" | "textDocument/definition" | "textDocument/hover"
-      | "textDocument/references" | "textDocument/signatureHelp" =>
-        match s.query method (toJson params) with
-        | .ok value => out.writeLspMessage (.response id value)
-        | .error e => out.writeLspMessage (.responseError id .invalidParams e none)
-      | _ => out.writeLspMessage (.responseError id .methodNotFound method none)
-    | _ => pure ()
-  return 1
+  listen input out {provider,project} false
 
 end Vive.Editor

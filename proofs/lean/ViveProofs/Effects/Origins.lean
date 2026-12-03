@@ -127,7 +127,7 @@ def FromLeaf (g : ModuleGraph) (ds : Declarations) (name : String) (forwarder : 
 
 theorem source (qualified : (Names.collect g).qualifiedTypes)
     (collect : g.modules.foldlM (collectUnit (Names.collect g)) {} = .ok pre)
-    (alias : Resolves pre.all n f) : FromLeaf g pre.all n f := by
+    (alias : Resolves .derived pre.all n f) : FromLeaf g pre.all n f := by
   obtain ⟨leaf,target,path,_,hit,final_,copy⟩ := alias.origin
   exact ⟨leaf,target,path.imp_left Eq.symm,hit,final_,copy,(chosen qualified collect hit).original⟩
 
@@ -142,7 +142,7 @@ theorem linked (ok : linkGraph g hasLibrary = .ok out) (qualified : (Names.colle
 
 theorem replaces (done : state.resolved[d.name.text]? = some f) :
     (replace root moduleName (state : ForwardState) (d : Decl)).value = .function f := by
-  unfold replace
+  unfold replace forwardedDecl
   simp only [done]
   split <;> rfl
 

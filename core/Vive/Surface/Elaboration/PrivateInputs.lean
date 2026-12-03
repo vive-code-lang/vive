@@ -138,6 +138,16 @@ def pattern (ty : Option Ty) (tag : Token) (names : Array Token) : Discover old 
 def fieldType (env : TypeEnv) (ty : Ty) (name : String) :=
   ((env.fields ty).find? (·.1 == name)).map Prod.snd
 
+def successType : Ty → Option Ty
+  | .result ok _ => some ok
+  | _ => none
+
+/-- A projection takes its type from both the receiver and its use.
+    Keep the use constraint while waiting for the receiver’s contract. -/
+@[inline] def project (receiver : Var) (select : Ty → Option Ty) (expected : Option Var) : Discover old Var := do
+  let ty ← observe receiver
+  attach (← allocate (ty.bind select)) expected
+
 def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Discover old Var := do
   match expr with
   | .name t =>
@@ -182,9 +192,8 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
     return ← allocate
   | .field a t =>
     let v ← probe a
-    let some typ ← observe v | return ← allocate
-    let ty := fieldType (← get).types typ t.text
-    return ← attach (← allocate ty) expected
+    let env := (← get).types
+    project v (fieldType env · t.text) expected
   | .unary t a =>
     if t.text == "!" then
       let v ← allocate (some (.named "Bool")); discard <| probe a (some v); attach v expected
@@ -207,10 +216,7 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
       | _ => allocate
     else allocate
   | .awaitTask _ (.name name) => probe (.name name) expected
-  | .propagate _ a =>
-    let v ← probe a
-    if let some (.result ty _) ← observe v then return ← attach (← allocate (some ty)) expected
-    return ← allocate
+  | .propagate _ a => project (← probe a) successType expected
   | .index a _ b => discard <| probe a; discard <| probe b; allocate
   | .window a _ lo hi => discard <| probe lo; discard <| probe hi; probe a
   | .matchValue _ value arms =>
@@ -311,9 +317,7 @@ def finishScan (q : Snapshot old) : Snapshot old :=
     setLocal t v
   | .assign t e => replacement t e
   | .usingOwner _ t e =>
-    let acquired ← probe e
-    let ok := match ← observe acquired with | some (.result owner _) => some owner | _ => none
-    let v ← allocate ok
+    let v ← project (← probe e) successType none
     setLocal t v
   | .capture t e => let v ← probe e; setLocal t v
   | .ret _ (some e) => discard <| probe e (some out)

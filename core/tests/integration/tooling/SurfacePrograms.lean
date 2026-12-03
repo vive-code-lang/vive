@@ -333,12 +333,30 @@ fn probe() -> out:word
       throw (IO.userError s!"accepted invalid static family header 'for {header}'")
   let table := (family.replace "k in Kind" "k in [\n    7,\n  ]").replace "invoke copy 7" "invoke copy k"
   let call := (family.replace "k in Kind" "(op,val_) in [(copy,7)]").replace "invoke copy 7" "invoke {op} {val_}"
-  for source in [family,table,call] do
+  let named := "fragment\tSet(v)
+  out = v
+family\tF(n,v)
+  fn n() -> out:word
+    expand\tSet(v)
+instantiate\tF(probe,7)"
+  let selected := "static\tfor(n,v) in [ /* rows
+] inside comment
+  */
+  (probe,7)
+]
+# selected row
+  fn n() -> out:word
+    /* ignored
+import missing.vive
+    */
+// value from the table
+    out = v"
+  for source in [family,table,call,named,selected] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
-  let (scope,workers) ← unit "namespace ns # local calls
-arithmetic wrapping # increment modulo the word width
-fn increment(val x:word) -> y:word
+  let (scope,workers) ← unit "namespace\tns # local calls
+arithmetic\twrapping # increment modulo the word width
+fn\tincrement(val x:word) -> y:word
   y = x + 1
 fn probe(val x:word) -> y:word
   y = increment(x)
@@ -348,6 +366,38 @@ fn probe(val x:word) -> y:word
   let p ← IO.ofExcept (Compiler.fromFiles files)
   framedEdits (fileCatalog files p) p
     [("tagged", "-%", "+%"), ("split", "7", "8"), ("increment", "!=", "==")]
+  let (borrowed,holders) ← unit "places: word
+record Pair x:word z:word
+record Box left:Pair y:word
+fn bump edit y -> old
+  old = y
+  y +%= 1
+fn inspect(input:ref<word>, ignored:word) -> out
+  ref.word(out,input)
+fn coupled edit b:Box -> out
+  return inspect(&b.left.x,bump(edit b.y)?)?
+fn first val x y -> out = x
+fn projected edit b:Box -> out
+  return first(b.left.x,bump(edit b.left.x)?)?
+fn together(wide:ref<Box>, part:ref<word>) -> out
+  ref.word(out,part)
+  return out +% wide.left.x
+fn share edit b:Box -> out
+  old = bump(edit b.left.x)?
+  return together(&b,&b.left.x)?"
+  framedEdits (fileCatalog borrowed holders) holders [("coupled","x","z"),("projected","x","z"),("share","x","z")]
+  -- A missing final reassembly can leave the ordinary action
+  -- schedule intact while losing the edited field in the output.
+  let (g,names) ← IO.ofExcept (holders.prepareRoots "coupled")
+  let v ← IO.ofExcept (Selection.validate (Selection.standalone holders) holders g names "coupled")
+  let q ← IO.ofExcept (g.procedure "coupled")
+  let .ok (some (.framed s)) := fileCatalog borrowed holders "coupled" | throw (IO.userError "missing coupled")
+  let code : Array Instr := q.code.map fun ins => match ins with
+    | .step (.pack ..) y _ => .jump y
+    | _ => ins
+  let skipped := {q with graph := SSA.build q.decl code (SSA.signatures (g.procs.map (·.decl)))}
+  discard <| IO.ofExcept (Frame.certifyCommands v.context g skipped (Framed.script s holders "coupled" q.decl.origin))
+  if (Framed.Body.certify s v.context g skipped).isOk then throw (IO.userError "lost the restored field in the returned box")
   let (loops,q) ← unit "places: word
 fn count val first last -> n
   n = 0
@@ -578,6 +628,10 @@ fn read_first(src:bytes) -> value = src[0]?
 fn cut(src other:bytes, edit pos) -> value
   invoke read_first(src[pos,bump(edit pos)?],value)?
 
+fn slices(a b:bytes) -> value = a[0]? +% b[0]?
+fn cached(src other:bytes, edit pos) -> value
+  invoke slices(src[0,pos],src[pos,bump(edit pos)?],value)?
+
 fn write_next edit dst:mutbytes edit pos
   write dst[edit pos] u8(bump(edit pos)?) u16be(pos)
 
@@ -607,7 +661,7 @@ fn local_result val x -> result
 private def framedCalls : IO Unit := do
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
-  framedEdits catalog p [("cut", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
+  framedEdits catalog p [("cut", "src", "other"), ("cached", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
     ("decimal", "1.5", "1.25"), ("plus", "+%", "-%")]
   for name in ["result","observed","tail","forward","local_result"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)

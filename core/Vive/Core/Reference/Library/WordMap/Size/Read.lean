@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Size.Reader
-import Vive.Core.Reference.Library.Adapter.Partition
+import Vive.Core.Reference.Library.Adapter.Cases
 
 /-! Public resize operations publish a tagged scalar result, retaining
     the map and the argument snapshot even on refusal. -/
@@ -46,23 +46,21 @@ private theorem result (x : Sample q s) : (env x).slots (out q s) = x.val.output
   rw [ok x]
   split <;> rw [←same] <;> rfl
 
-private def Correct (p : Checked) (proc : CheckedProc) (q : Operation) (s : Status) (n fuel : Nat) :=
-  ∀ x : Sample q s, x.val.units = n →
-    Returns p x.val.policy fuel (Machine.frame proc x.val.args) x.val.mem true x.val.output x.val.outcome.mem
+def spec (r : Request q) : Call := ⟨r.args,r.mem,r.policy,r.units,true,r.output,r.outcome.mem⟩
 
-private def validate [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) (s : Status) :
-    Option (Plan (Correct p proc q s)) := do
-  let proof ← (reader p q s).check proc (input q) (out q s) true (final := mem s)
-  return ⟨proof.cost,fun _ _ enough x same => by
-    rw [←same] at enough
-    have run := (proof.executes x).extend enough
-    rw [entry,args,result,(physical x).2] at run
-    exact run⟩
+def paths [DecidableEq Instr] (p : Checked) (q : Operation) : Cases (spec (q:=q)) Status Mark (Payload Mark Bool) p where
+  all := Status.all
+  covers := Status.covers
+  classify := Request.status
+  world _ := env
+  pattern s := ⟨input q,true,out q s,mem s⟩
+  meaning _ x := by simp only [Pattern.eval,args,result,(physical x).2]; rfl
+  reader := reader p q
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) := do
   if shape : signature q proc then
-    let all ← Plan.partition Status.all Status.covers (validate p proc q)
-    return ⟨shape,all.cost,fun r => all.proves _ _ (Nat.le_refl _) r.status ⟨r,rfl⟩ rfl⟩
+    let c ← (paths p q).certify? proc
+    return ⟨shape,c.cost,c.executes⟩
   none
 
 end Size

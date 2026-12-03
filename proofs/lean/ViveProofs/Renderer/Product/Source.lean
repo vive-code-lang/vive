@@ -22,7 +22,7 @@ theorem reads (typed : Typing.WellTyped graph root notes) (ready : Ready graph r
   have h := ready.reads typed site
   cases x <;> cases y <;> exact h.1
 
-private theorem operations
+theorem operations
     (found : WordProducts.followedBy? q first dst x y yes = some pair)
     (left : readArg s x = .ok a) (right : readArg s y = .ok b) :
     let mid := write s dst (first.eval a b)

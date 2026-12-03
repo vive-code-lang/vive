@@ -11,7 +11,7 @@ structure Edge where
   dst : Vertex
   grows : Bool
 
-private partial def variables (t : Ty) (wrapped := false) : List (String × Bool) :=
+def variables (t : Ty) (wrapped := false) : List (String × Bool) :=
   match t with
   | .var n => [(n, wrapped)]
   | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => variables e true

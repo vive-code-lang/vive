@@ -5,6 +5,8 @@ import ViveProofs.Specification
 import CensusBatch
 import CensusGrammar
 import CensusTasks
+import CensusKeys
+import CensusResident
 
 /-! Capture the original execution and source witnesses, including failures.
 Each query starts from the same inputs as the compiler's coverage command.
@@ -41,10 +43,11 @@ private def selected (cert : ViveProofs.Specification.Certificate t) : Value :=
     | none => "core"
   let providers := members.filterMap fun m =>
     if m.actual.decl.nativeLeaf.isSome then some m.chosen.decl.sourceName else none
-  object [("status",encode "certified"),("workers",encode members.length),("rootKind",encode kind),
+  object <| [("status",encode "certified"),("workers",encode members.length),("rootKind",encode kind),
     ("providers",encode providers),("storage",encode (storage cert)),
     ("usesSchedule",encode (t.graph.procs.any Capabilities.usesSchedule)),
-    ("parallelGates",encode (t.graph.procs.any Parallel.hasGate))]
+    ("parallelGates",encode (t.graph.procs.any Parallel.hasGate))] ++
+    keyClaims t.selection ++ residentClaims t.selection
 
 private def failure (why : String) : Value :=
   object [("status",encode "unsupported"),("error",encode why)]
@@ -178,7 +181,7 @@ def query (job : Request) : IO Value := do
     let identity := (packages.back?.map (·.request.identity)).getD ""
     let owned := fun (q : CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith (identity ++ "/")
     let probe := specification input.checked input.evidence (identity := identity)
-    return survey input.checked owned input.evidence probe []
+    return survey input.checked owned input.evidence probe (sourceTasks ⟨input.checked,identity,input.evidence⟩)
   let input ← Coverage.loadFile job.path (job.provider.map System.FilePath.mk) job.grants
   let scan := survey input.program (fun q => q.decl.origin == input.root) input.evidence
   let fields := [("grammar", ← grammar input)] ++ sourceTasks input

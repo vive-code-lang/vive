@@ -9,27 +9,30 @@ namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 
 def Fragment (p : Checked) (plan : CallFrame.Plan := CallFrame.infer p) :=
-  Static p plan ∧ ∀ q ∈ p.procs, body q → Unrooted q.decl ∧ Inspectable p q plan
+  Static p plan ∧ ∀ q ∈ p.procs, body q → InspectedBody p q plan
 
 instance : Decidable (Fragment p plan) := by unfold Fragment; infer_instance
 
-theorem Fragment.bodies (f : Fragment p plan) (pub : Published p) : Bodies p plan :=
-  fun q mem impl => pub.recognized mem impl (f.2 q mem impl).1 (f.2 q mem impl).2
+theorem Fragment.inspectable (f : Fragment p plan) (mem : q ∈ p.procs) (impl : body q) : Inspectable p q plan :=
+  ⟨f.2 q mem impl,f.1.positionPermissions mem⟩
 
-theorem Fragment.implicit (f : Fragment p) (pub : Published p) (nominal : ViveProofs.Typing.Nominals p.records)
+theorem Fragment.bodies (f : Fragment p plan) (pub : Published p) : Bodies p plan :=
+  fun _ mem impl => pub.recognized mem impl (f.inspectable mem impl)
+
+theorem Fragment.implicit (f : Fragment p) (pub : Published p) (source : Capabilities.Source p) (nominal : ViveProofs.Typing.Nominals p.records)
     (unique : (p.procs.map (·.decl.name)).Nodup) (mem : q ∈ p.procs) (impl : body q) :
     ∃ n, Implicit p q.decl.name (CallFrame.infer p) n :=
-  Static.implicit f.1 (f.bodies pub) (CallFrame.inferred_valid p) nominal unique ⟨q,findDecl?_named unique mem,impl⟩
+  Static.implicit f.1 source (f.bodies pub) (CallFrame.inferred_valid p) nominal unique ⟨q,findDecl?_named unique mem,impl⟩
 
 theorem check_implicit (src : Vive.Core.check input = .ok p) (variants : ∀ r ∈ input.records, Check.CaseShape r)
     (fragment : Fragment p) (mem : q ∈ p.procs) (impl : body q) : ∃ n, Implicit p q.decl.name (CallFrame.infer p) n :=
-  fragment.implicit (check_published src) ⟨check_records_distinct src,(check_nominals_iff src).mpr variants⟩
+  fragment.implicit (check_published src) (.admitted src) ⟨check_records_distinct src,(check_nominals_iff src).mpr variants⟩
     (check_unique src) mem impl
 
 theorem recheck_implicit {image : KeyLower.ConcreteImage} (src : image.recheck = .ok p)
     (variants : ∀ r ∈ image.program.records, Check.CaseShape r) (fragment : Fragment p) (mem : q ∈ p.procs)
     (impl : body q) : ∃ n, Implicit p q.decl.name (CallFrame.infer p) n :=
-  fragment.implicit (recheck_published src) ⟨image.recheck_records_distinct src,(image.recheck_nominals_iff src).mpr variants⟩
+  fragment.implicit (recheck_published src) (.rechecked src) ⟨image.recheck_records_distinct src,(image.recheck_nominals_iff src).mpr variants⟩
     (image.recheck_unique src) mem impl
 
 theorem modules_implicit (src : Vive.Compiler.check modules = .ok p) (fragment : Fragment p)

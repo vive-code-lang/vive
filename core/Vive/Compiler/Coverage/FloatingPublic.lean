@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Coverage.FloatingHosted
 import Vive.Compiler.RenderedFloating.Export
 import Vive.Compiler.Correspondence.Conversion.Floating
 import Vive.Compiler.Correspondence.Conversion.Unsigned
@@ -58,7 +59,7 @@ private def formula (a : Artifact graph root action) : List String × List Strin
   let some f := Correspondence.Conversion.Floating.recover? graph a.original a.call.arity | return ([], [])
   let form := renderFormula a.original f.precision f.formula
   let kind := match f.mode with | .words => "carried" | .typed => "direct"
-  let names := [kind ++ "_iff"] ++ if a.stable then ["public_" ++ kind] else []
+  let names := [kind ++ "_iff", "source_" ++ kind] ++ if a.stable then ["public_" ++ kind] else []
   let detail := form.toList.map (fun s => s!"The source formula is {s} at {f.precision.spelling} precision")
   let claim := if a.stable then
       "An admitted host return respects nearest-even at each operation and the chosen payload of each arithmetic NaN"
@@ -66,17 +67,19 @@ private def formula (a : Artifact graph root action) : List String × List Strin
   let guards := match f.mode with
     | .typed => []
     | .words => [s!"Each argument must fit in {f.precision.width} bits to return a result"]
-  return (names, detail ++ [claim] ++ guards)
+  let source := "The source can produce every quiet NaN encoding at an invalid arithmetic result. Every other result has its reference bits"
+  return (names, detail ++ [source, claim] ++ guards)
 
 private def describe (a : Artifact graph root action) : Value :=
   let w := a.call.image
   let ops := (w.primitives.map C.Floating.Primitive.spelling).eraseDups
   let forward := decide w.Forward
   let strict := a.call.adapter.strict
+  let common := !a.path.isDirect && !a.call.image.singleResult && a.common?.isSome
   let (more, claims) := postconditions a
   let (laws, details) := formula a
   let names := ["source_iff", "group_reference_required", "Behavior.refusal", if strict then "preflight" else "unguarded_iff"] ++
-    (if a.stable then ["permitted_result"] else []) ++ (if a.stable && forward then ["forward_result"] else []) ++ more ++ laws
+    (if a.stable then ["permitted_result"] else []) ++ (if a.stable && forward then ["forward_result"] else []) ++ more ++ laws ++ (if common then ["optimized_iff"] else [])
   let facts := [
     "The public C wrapper and its entire private call group parse from the same emitted unit",
     "On admission, the reference numerical primitives give exactly the selected source's terminating statuses and result bits",
@@ -85,7 +88,8 @@ private def describe (a : Artifact graph root action) : Value :=
     if strict then "A failed IEEE control preflight returns before invoking the worker"
       else "The bit operations agree with the reference on any numerical host"] ++
     (if a.stable then ["Each admitted host return agrees with a permitted source execution, including any quiet arithmetic NaN"] else []) ++
-    (if a.stable && forward then [s!"Every legal invocation terminates within {w.budget} labeled worker steps, including calls and returns"] else []) ++ claims ++ details
+    (if a.stable && forward then [s!"Every legal invocation terminates within {w.budget} labeled worker steps, including calls and returns"] else []) ++ claims ++ details ++
+    (if common then ["The selected and optimized formulas have identical sets of permitted result bits and statuses"] else [])
   let assumptions := [
     "The arguments have their declared types, and the destination is a writable object of the declared carrier type",
     "The C toolchain implements the modeled operations, annotations, object layout and ABI"] ++
@@ -100,6 +104,7 @@ private def describe (a : Artifact graph root action) : Value :=
 def floatingExport? (graph : Checked) (q : CheckedProc) (public_ : Thunk (Result C.Export))
     (optimized : Thunk (Result Checked)) : Option Value := do
   guard (RenderedFloating.Group.usesFloating graph q && q.decl.args.all (fun s => (Native.FloatingC.Workers.storage s.ty).isSome))
+  if let some report := mixedPublic? graph q.decl.name public_ then return report
   match RenderedFloating.Export.read graph q.decl.name public_.get optimized with
   | .ok a => return describe a
   | .error e =>

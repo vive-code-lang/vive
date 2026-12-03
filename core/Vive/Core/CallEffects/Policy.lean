@@ -1,0 +1,142 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallEffects
+import Vive.Core.Instantiation.ReachProof
+
+/-! The local facts of the call policy used by both grant
+    admission and the reference execution proofs. -/
+namespace Vive.Core.CallPolicy
+
+def granted (policy : CallPolicy) (safe : Bool) : NativeLeaf → Prop
+  | .linked w => w.mayFault = false ∧ (policy != .noFault → w.workerSafe) ∧ (policy == .isolated → w.isolated)
+  | _ => (policy == .isolated) = false ∧ (policy == .concurrent → safe)
+
+def Header (d : Proc) (policy : CallPolicy) (external : Ty → Prop) : Prop :=
+  d.nativeLeaf.elim True (granted policy d.threadSafeForeign) ∧
+    (policy == .isolated → d.capabilities.used = false) ∧
+    (policy != .noFault → ∀ slot ∈ d.slots, ¬ external slot.ty)
+
+variable {native : Std.HashSet String}
+
+private theorem when_none (P : Prop) [Decidable P] (a : α) (rest : Option α) :
+    (if P then some a else rest) = none ↔ ¬P ∧ rest = none := by
+  split <;> simp_all
+
+theorem declarationIssue_none (policy : CallPolicy) (d : Proc) :
+    policy.declarationIssue? native d = none ↔ Header d policy (fun t => nativeInput native t) := by
+  unfold declarationIssue? Header
+  cases h : d.nativeLeaf with
+  | none => simp [Id.run,Id,pure,bind,when_none,not_and,not_exists]
+  | some leaf =>
+    cases leaf <;> simp [Id.run,Id,pure,bind,granted,when_none,not_and,not_exists,and_assoc]
+
+def allowed (q : CheckedProc) (kind : CallPolicy) (ins : Instr) : Prop :=
+  match ins with
+  | .fault => q.excludesExplicitFault
+  | .step (.call ..) .. => True
+  | .step (.destination _) .. => kind == .isolated → ins.nonblockingEffect?.isNone
+  | .step (.protocol _) .. | .step .choice .. => (kind == .isolated) = false
+  | _ => (ins.faultArgs []).isNone
+
+def arguments (kind : CallPolicy) (external : Ty → Prop) : Instr → Prop
+  | .step (.call _ types ..) .. => kind != .noFault → ∀ t ∈ types, ¬ external t
+  | _ => True
+
+theorem instructionIssue_none (policy : CallPolicy) :
+    policy.instructionIssue? native q ins pc = none ↔ allowed q policy ins ∧ arguments policy (fun t => nativeInput native t) ins := by
+  unfold instructionIssue? allowed arguments
+  split <;> simp_all [when_none,not_and,not_exists]
+
+private theorem members (q : CheckedProc) (read : q.filterMapReachable f = .ok rows) :
+    x ∈ rows ↔ ∃ pc ins, q.LocalBody ∧ ProcFlow.Visited q.code pc ∧ q.code[pc]? = some ins ∧ f ins pc = some x := by
+  unfold CheckedProc.filterMapReachable at read
+  by_cases h : q.LocalBody
+  · rw [CheckedProc.bodyFlow_local h] at read
+    obtain ⟨_,flow,done⟩ := Result.bind_ok read
+    cases done
+    simp only [h,true_and]
+    exact ProcFlow.selectLive_iff flow f
+  · rw [CheckedProc.bodyFlow_callback h] at read
+    cases read
+    simp [ProcFlow.selectLive_eq,h]
+
+def Satisfies (q : CheckedProc) (policy : CallPolicy) (external : Ty → Prop) : Prop :=
+  Header q.decl policy external ∧
+    ∀ pc ins, q.LocalBody → ProcFlow.Visited q.code pc → q.code[pc]? = some ins →
+      allowed q policy ins ∧ arguments policy external ins
+
+theorem satisfies_iff {q : CheckedProc} (read : q.violation? policy native = .ok issue) :
+    Satisfies q policy (fun t => nativeInput native t) ↔ issue = none := by
+  unfold CheckedProc.violation? at read
+  unfold Satisfies
+  rw [← declarationIssue_none]
+  cases sig : declarationIssue? policy native q.decl with
+  | some reason =>
+    rw [sig] at read
+    cases read
+    simp
+  | none =>
+    simp only [sig,pure_bind] at read
+    simp only [true_and]
+    obtain ⟨rows,sites,done⟩ := Result.bind_ok read
+    cases done
+    constructor
+    · intro all
+      cases rows with
+      | nil => rfl
+      | cons x xs =>
+        obtain ⟨pc,ins,local_,prior,found,bad⟩ := (members q sites).mp (List.mem_cons_self (a := x))
+        rw [(instructionIssue_none (pc := pc) policy).mpr (all pc ins local_ prior found)] at bad
+        cases bad
+    · intro empty pc ins local_ prior found
+      apply (instructionIssue_none (pc := pc) policy).mp
+      cases fn : policy.instructionIssue? native q ins pc with
+      | none => rfl
+      | some why =>
+        have m := (members q sites).mpr ⟨pc,ins,local_,prior,found,fn⟩
+        cases rows <;> contradiction
+
+theorem allows_provider (valid : CheckedProc.violation? q policy types = .ok none)
+    (decl : q.decl.nativeLeaf = some leaf) : granted policy q.decl.threadSafeForeign leaf := by
+  have h := ((satisfies_iff valid).mpr rfl).1.1
+  rw [decl] at h
+  exact h
+
+theorem allows_site {q : CheckedProc} (local_ : q.LocalBody) (prior : ProcFlow.Visited q.code pc)
+    (site : q.code[pc]? = some ins) (valid : q.violation? policy types = .ok none) : allowed q policy ins :=
+  (((satisfies_iff valid).mpr rfl).2 pc ins local_ prior site).1
+
+private theorem declaration_pc (hit : declarationIssue? policy native d = some issue) : issue.pc = none := by
+  simp only [declarationIssue?,Id.run,Id,pure,bind] at hit
+  repeat' first | (cases Option.some.inj hit; rfl) | contradiction | split at hit
+
+private theorem instruction_pc (hit : instructionIssue? policy native q ins pc = some issue) : issue.pc = some pc := by
+  unfold instructionIssue? at hit
+  repeat' first | (cases Option.some.inj hit; rfl) | contradiction | split at hit
+
+/-- A local refusal identifies a declaration issue or a feasible
+    instruction of the body, including the original policy reason. -/
+inductive Issue (policy : CallPolicy) (native : Std.HashSet String) (q : CheckedProc) (issue : PolicyViolation) : Prop where
+  | header (decl : policy.declarationIssue? native q.decl = some issue) (position : issue.pc = none)
+  | instruction (decl : policy.declarationIssue? native q.decl = none) (local_ : q.LocalBody)
+      (seen : ProcFlow.Visited q.code pc) (lookup : q.code[pc]? = some ins)
+      (cause : policy.instructionIssue? native q ins pc = some issue) (position : issue.pc = some pc)
+
+theorem issue_at {q : CheckedProc} (read : q.violation? policy native = .ok (some issue)) :
+    Issue policy native q issue := by
+  unfold CheckedProc.violation? at read
+  cases sig : declarationIssue? policy native q.decl with
+  | some v =>
+    rw [sig] at read
+    cases read
+    exact .header sig (declaration_pc sig)
+  | none =>
+    simp only [sig,pure_bind] at read
+    obtain ⟨rows,sites,done⟩ := Result.bind_ok read
+    cases rows with
+    | nil => cases done
+    | cons first rest =>
+      cases done
+      obtain ⟨pc,ins,local_,prior,found,bad⟩ := (members q sites).mp List.mem_cons_self
+      exact .instruction sig local_ prior found bad (instruction_pc bad)
+
+end Vive.Core.CallPolicy

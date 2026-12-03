@@ -153,6 +153,20 @@ theorem Valid.observed (v : c.Valid p q last mode) (visit : Record p q policy in
   rw [first _ _ _ mode,v.startValue,v.endValue] at h
   exact h
 
+theorem Valid.initialized (v : c.Valid p q last mode) (size : initial.size = q.decl.slots.length)
+    (visit : Record p q policy initial out events last seen) :
+    mode.Initialized (seen c.readAt).slots c.value := by
+  intro kind path eq
+  subst mode
+  obtain ⟨at_,_,same⟩ := v.observed visit true
+  obtain ⟨_,_,lexical⟩ := v.observed visit false
+  have active : c.evaluated.during c.commitAt := by
+    rcases v.1 with empty|⟨h,_⟩
+    · exact empty.2.elim
+    · exact ⟨h.1,Nat.le_refl _⟩
+  obtain ⟨x,get⟩ := v.1.issues size at_ active
+  exact ⟨x,lexical.symm.trans (same.trans get)⟩
+
 theorem Valid.record (v : c.Valid p q last) (visit : Record p q policy initial out events last seen)
     (commit : Bool) : Recorded p q policy initial out events seen c commit := by
   simpa using v.observed visit commit

@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.File
 import ViveProofs.Scheduling.Admission
+import ViveProofs.Scheduling.Lexical.Host.Owned.Observed
+import ViveProofs.Scheduling.Lexical.Host.Client
 
-/-! Validate lexical task parents against exactly the input program
+/-! Validate lexical task parents and public host calls against exactly the input program
     admitted by the census query, including configured grants. -/
 namespace Census
 open Vive.Core Vive.Compiler Vive.Compiler.Correspondence
@@ -10,36 +12,101 @@ open Vive.Surface.Concurrency (scopes checkedStatements)
 open Vive.JsonOutput (Value encode object)
 open ViveProofs.Scheduling
 
-private def parent? (cat : Catalog) (q : CheckedProc) : Option String := do
-  let .ok (some (.value s)) := cat q.decl.name | none
-  if s.adapter?.isSome then none else
-    let body ← checkedStatements s.fn
-    if body.any (fun stmt => !(scopes stmt).isEmpty) then some s.fn.decl.name.text else none
+private def domains (nominal : Bool) : List String :=
+  if nominal then ["Input words satisfy the source parameter types"] else []
 
-private def tasks (src : Result Vive.Surface.Frontend) (input : Checked) (name target : String) : Value :=
-  match ViveProofs.Expressions.Views.check src (.ok input) name target >>= Admission.catalog with
-  | .error why => object [("status",encode "unsupported"),("firstUnsupported",encode why)]
-  | .ok cert =>
-    let free := cert.unrestricted
+private def unsupported (why : String) : Value :=
+  object [("status",encode "unsupported"),("firstUnsupported",encode why)]
+
+private def verdict {α : Type} [Admission.Origin α] {src : Result α}
+    (cert : Result (Admission.Catalog src built root target nominal)) : Value :=
+  match cert with
+  | .error why => unsupported why
+  | .ok c =>
+    let free := c.unrestricted
     let assumptions := ["Arguments use the checked parent ABI"] ++
+      domains nominal ++
       (if free then [] else ["Editable input ranges are disjoint from other input ranges"])
-    let launches := cert.keys.map (fun (group,job) => object [("scope",encode group),("worker",encode job)])
+    let launches := c.keys.map (fun (group,job) => object [("scope",encode group),("worker",encode job)])
     object [("status",encode "proved"),("theorem",encode "ViveProofs.Scheduling.Admission.Catalog.results"),
       ("assumptions",encode assumptions),("unrestricted",encode free),("launches",encode launches)]
 
-/-- Scope parents are identified by the retained source body, so
-    generated dispatchers and ordinary called workers stay out of
-    the denominator. A missing gate is a proof gap on the parent. -/
-def sourceTasks (input : Coverage.FileInput) : List (String × Value) := Id.run do
-  let .standalone (some files) := input.evidence | return []
-  let cat := fileCatalog files input.program
-  let mut parents := #[]
-  for q in input.program.procs do
-    if q.decl.origin != input.root || !Typing.body q then continue
-    if let some name := parent? cat q then parents := parents.push (q.decl.name,name)
-  if parents.isEmpty then return []
-  let src := Vive.Compiler.Correspondence.Lexical.resolveFiles files
-  let results := parents.toList.map fun (target,name) => (target,tasks src input.program name target)
-  return [("sourceTasks",object results)]
+private def task {α : Type} [Admission.Origin α] (src : Result α) (built : Checked) (name target : String) : Value :=
+  let check := fun nominal => Admission.translate src (.ok built) name target nominal >>= Admission.catalog
+  match check false with
+  | .ok cert => verdict (.ok cert)
+  | .error _ => verdict (check true)
+
+private def observed (ns : String) (nominal : Bool) : Value :=
+  let claim := ns ++ (if nominal then ".nominal_iff" else ".public_iff")
+  object [("status",encode "proved"),("theorem",encode claim),
+    ("assumptions",encode (domains nominal)),("unrestricted",encode (!nominal))]
+
+private abbrev Front := Option (Thunk (Result Vive.Surface.Frontend))
+
+private def layouts {α : Type} [Admission.Origin α] [Lexical.Host.Layout.Interface α]
+    (entry : Lexical.Host.Target input name) (src : α) (ns : String) : Result Value :=
+  match Lexical.Host.Layout.check entry src with
+  | .ok _ => .ok (observed ns false)
+  | .error _ => (Lexical.Host.Layout.check entry src true).map fun _ => observed ns true
+
+private def host (src : Front) (cat : Catalog) (p : Checked) (name target : String) : Value := Id.run do
+  let ns := "ViveProofs.Scheduling.Lexical.Host"
+  match Lexical.Host.prepare p target with
+  | .error why =>
+    return object [("status",encode "unavailable"),("theorem",encode (ns ++ ".unavailable")),("firstUnsupported",encode why)]
+  | .ok entry =>
+    if let some front := src then
+      let check := fun nominal => (Lexical.Host.check entry front.get name nominal).toOption.any (·.standard)
+      if check false then return observed ns false
+      if check true then return observed ns true
+    if let .ok proof := layouts entry cat (ns ++ ".Layout") then return proof
+    match layouts entry (Lexical.Host.Client.linked cat p) (ns ++ ".Client") with
+    | .ok proof => return proof
+    | .error why =>
+      if (Lexical.Host.Owned.check entry cat).isOk then
+        return object [("status",encode "proved"),("theorem",encode (ns ++ ".Owned.observed_iff")),
+          ("assumptions",encode ([] : List String)),("unrestricted",encode true)]
+      return unsupported why
+
+private def field (key : String) (entries : Array (String × Value)) :=
+  if entries.isEmpty then [] else [(key,object entries.toList)]
+
+private def rows (p : Checked) (owned : CheckedProc → Bool) (cat : Catalog)
+    (src : Front := none) : List (String × Value) := Id.run do
+  let mut tasks := #[]
+  let mut hosts := #[]
+  for q in p.procs do
+    unless owned q && Typing.body q do continue
+    let target := q.decl.name
+    let .ok (some (.value row)) := cat target | continue
+    if row.adapter?.isSome then continue
+    let name := row.fn.decl.name.text
+    if (checkedStatements row.fn).any (·.any (fun s => !(scopes s).isEmpty)) then
+      let result := match src with
+        | some root => task root.get p name target
+        | none => task (.ok cat) p target target
+      tasks := tasks.push (target,result)
+    if !q.decl.isPrivate && q.decl.params.isEmpty then
+      hosts := hosts.push (target,host src cat p name target)
+  return field "sourceTasks" tasks ++ field "sourceHost" hosts
+
+/-- Scope parents are identified by their authored body. The
+    public host cohort consists of local, concrete public value
+    declarations with a retained body. For a package, input.root
+    names the owning identity. -/
+def sourceTasks (input : Coverage.FileInput) : List (String × Value) :=
+  let p := input.program
+  let owned := fun (q : CheckedProc) => q.decl.origin == input.root
+  match input.evidence with
+  | .standalone (some files) =>
+    let src := Thunk.mk fun _ => Vive.Compiler.Correspondence.Lexical.resolveFiles files
+    let cat := fileCatalog files p
+    rows p owned cat (some src)
+  | .standalone none => []
+  | .client catalog => rows p owned catalog
+  | .package units sources =>
+    let here := fun (q : CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith (input.root ++ "/")
+    rows p here (packageCatalog sources p units)
 
 end Census

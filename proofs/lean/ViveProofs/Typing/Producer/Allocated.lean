@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Flow.Products.Transfer
 import ViveProofs.Typing.Producer.CallReads
 
 /-! Transfer the operand evidence at a resolved source instruction
@@ -88,7 +89,7 @@ private theorem guard_ (op : Op) (r : ReadMap) :
 theorem mapped (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) (h : Queries c f op)
     (r : ReadMap) (s : Ready f r.slot) (w : Ready f r.word)
     (duty : Obligations g f (r.operation op)) (plain : restoresOctets op = false)
-    (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : f.size = g.slots.size)
+    (roots : Sources g f (r.operation op)) (reuse : Reuse c g) (width : f.size = g.slots.size)
     (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g (r.operation op))
     (guards : Guarded g (r.operation op)) (sep : Separates g f (r.operation op)) :
     Reads g f (r.operation op) := by
@@ -128,9 +129,43 @@ private theorem end_eq (r : ReadMap) (ids : List Nat) : r.operation (.endLoans i
   simp [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id]
   exact List.map_id _
 
+private theorem loan_map (r : ReadMap) (op : Op) : writeRoots g (r.operation op) i = writeRoots g op i := by
+  cases op <;> try rfl
+  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
+  case caseOf _ _ _ b => cases b <;> rfl
+
+theorem sources_map (r : ReadMap) (issued : Sources g f op) : Sources g f (r.operation op) := by
+  intro ref mem write src get
+  rw [slots] at mem
+  obtain ⟨⟨role,i⟩,use_,rfl⟩ := List.mem_map.mp mem
+  cases role <;> try contradiction
+  rw [loan_map] at get
+  exact issued _ use_ rfl src get
+
+def Backing (c : Check.TransferScope) (g : Env) (op : Op) :=
+  Typing.Plain.Unbound g ∨ (Check.Flow.Parents c g ∧ Check.Flow.Creation.direct op ∧ Check.Flow.Creation.Backed g op)
+
+theorem Backing.sources (h : Backing c g op) (r : ReadMap) (ok : Check.transfer c pc blocked f op = .ok out) :
+    Sources g f (r.operation op) := by
+  rcases h with plain | ⟨parents,mode,home⟩
+  · exact .empty plain
+  exact sources_map r (Check.Flow.Creation.sources parents mode home ok)
+
+theorem Backing.duties (h : Backing c g op) (one : simple op) :
+    Result.Ensures (fun _ => Obligations g f op) (Check.transfer c pc (SlotState.hasLoan f) f op) := by
+  rcases h with plain | ⟨parents,_,home⟩
+  · exact Check.Flow.AccessFacts.duties one plain
+  exact Check.Flow.Creation.duties parents home one
+
+theorem Backing.grouped (h : Backing c g op) (r : ReadMap) (one : grouped op) : Obligations g f (r.operation op) := by
+  rcases h with plain | ⟨_,direct_,_⟩
+  · exact grouped_duties plain ((grouped_eq op r).trans one)
+  unfold Check.Flow.AccessFacts.grouped at one
+  split at one <;> first | contradiction | trivial
+
 theorem primitive_reads (r : ReadMap) (one : standard op) (home : ticket (r.operation op) → r.slot = id)
     (s : Ready f r.slot) (w : Ready f r.word)
-    (flat : Unplaced c) (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : f.size = g.slots.size)
+    (places : MatchesHomes c g) (roots : Backing c g op) (reuse : Reuse c g) (width : f.size = g.slots.size)
     (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g (r.operation op))
     (guards : Guarded g (r.operation op)) (apart : Separates g f (r.operation op))
     (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) : Reads g f (r.operation op) := by
@@ -138,21 +173,27 @@ theorem primitive_reads (r : ReadMap) (one : standard op) (home : ticket (r.oper
     unfold restoresOctets
     split <;> first | contradiction | rfl
   have enough (queried : Queries c f op) (duties_ : Obligations g f (r.operation op)) :=
-    mapped ok queried r s w duties_ plain roots reuse width ty types guards apart
+    mapped ok queried r s w duties_ plain (roots.sources r ok) reuse width ty types guards apart
   simp only [standard,Bool.or_eq_true] at one
   rcases one with (prim | group_) | end_
   · have checked := Check.Flow.AccessFacts.primitive (c:=c) (pc:=pc) (s:=f) prim
-    have needed := duties (c:=c) (pc:=pc) (s:=f) prim roots
+    have needed := roots.duties (pc:=pc) (f:=f) prim
     unfold Result.Ensures at checked needed
     apply enough (checked _ ok)
     rw [duty prim r home]
     exact needed _ ok
-  · exact enough (grouped_queries group_ flat ok) (grouped_duties roots ((grouped_eq op r).trans group_))
+  · have needed := roots.grouped (f:=f) r group_
+    by_cases part : Typing.partitioned g op
+    · have same := Check.Flow.Product.locations r (Check.Flow.Product.of_partition part)
+      have coverage := roots.sources r ok
+      rw [same] at types guards apart needed coverage ⊢
+      exact partitioned_reads places part reuse width types needed coverage guards apart ok
+    exact enough (grouped_unpartitioned group_ (places.ordinary (Bool.eq_false_iff.mpr part)) ok) needed
   split at end_ <;> try contradiction
   rw [end_eq] at apart ⊢
   exact end_reads ok apart
 
-theorem call_reads (links : Links p q c) (made : Issued q c t) (raw : Unrooted q.decl)
+theorem call_reads (links : Links p q c) (made : Issued q c t) (names : Names q.decl)
     (legal : Check.MergeableFrame (env p q.decl plan).slots f)
     (r : ReadMap) (s : Ready f r.slot) (w : Ready f r.word)
     (types : HasOperands (env p q.decl plan) (r.operation (.call n ts args ws)))
@@ -160,9 +201,11 @@ theorem call_reads (links : Links p q c) (made : Issued q c t) (raw : Unrooted q
     (sep : Separates (env p q.decl plan) f (r.operation (.call n ts args ws)))
     (ok : Check.transfer c.scope pc (SlotState.hasLoan f) f (.call n ts args ws) = .ok out) :
     Reads (env p q.decl plan) f (r.operation (.call n ts args ws)) := by
-  refine mapped ok (Check.Flow.AccessFacts.call ok) r s w ?_ rfl raw.locals (made.reuse legal) legal.1 made.ty types guards sep
+  have roots : Sources (env p q.decl plan) f (r.operation (.call n ts args ws)) := by
+    rw [Allocation.map_call]; exact .call
+  refine mapped ok (Check.Flow.AccessFacts.call ok) r s w ?_ rfl roots (made.reuse legal) legal.1 made.ty types guards sep
   rw [Allocation.map_call] at types ⊢
-  exact links.call_duties made raw legal types ok
+  exact links.call_duties made names legal types ok
 
 end Allocated
 end ViveProofs.Typing.Producer

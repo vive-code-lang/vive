@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.ABI.Mapped.Host.Runtime
+import Vive.Compiler.Load
+import ViveProofs.ABI.Aggregates
+import ViveProofs.ABI.Mapped.Host.Profile
+import ViveProofs.ABI.Mapped.Owners.Link
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -107,5 +110,83 @@ run_cmd
     let bad := entry.product.unit.definitions.map (·.replace token changed)
     if (Vive.Core.Native.MappedC.Bodies.inspect entry.graph entry.binding bad name
         entry.wrapper.call.target).isOk then throwError "accepted a changed arithmetic operand"
+
+run_cmd
+  let source ← Vive.Compiler.load "../../core/tests/integration/private_resource_headers/provider.vive"
+  let name := "hidden_roundtrip"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false)
+  let code ← IO.ofExcept (ViveProofs.ABI.Aggregates.inspect graph l name)
+  for unit_ in [
+      {code.unit with declarations := code.unit.declarations.map (·.replace "uint64_t f0" "uint32_t f0")},
+      {code.unit with definitions := code.unit.definitions.map (·.replace ".f0" ".f1")}] do
+    let inventory := Vive.Core.Native.MappedC.Bodies.unitInventory graph unit_
+    if (Vive.Core.Native.MappedC.Bodies.group inventory (name,l.toModule.symbol name)).isOk then
+      throwError "accepted a changed automatic struct member"
+
+open Vive.C.Mapped.Body (Datum Space) in
+run_cmd
+  let path := "../../core/design/protocol-obligations/commit-ticket/attempt.vive"
+  let (graph,_) ← IO.ofExcept ((← Vive.Compiler.load path).prepareRoots "begin")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "begin" "" false)
+  let unit_ := (← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.verify graph l "begin")).1.unit
+  let mem : Space := ⟨fun _ => 0,fun _ _ => none,fun _ => none⟩
+  let initial := [Datum.word 5,.word 11]
+  let symbol := l.toModule.symbol "begin"
+  for flag in [true,false] do
+    let service : Vive.C.Scalar.Foreign.Service Bool := fun name args _ =>
+      (⟨flag,#[]⟩,name == "ct_begin" && args == #[some 5,some 11])
+    let (.returned ok dst,true) := Vive.C.Mapped.Body.Providers.invoke unit_ mem service symbol
+      (initial[·]?) false 20 | throwError "different provider input"
+    unless ok == flag && (!ok || dst 2 == some (.product [5,11])) do throwError "incorrect transaction result"
+  let bad := {unit_ with definitions := unit_.definitions.map (·.replace "ct_begin(" "ct_write(")}
+  if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph "begin" symbol bad).isOk then
+    throwError "accepted the wrong transaction provider"
+
+open Vive.C.Mapped.Body in
+run_cmd
+  let name := "sum_pairs"
+  let files ← Vive.Source.load (dir ++ "/hosts.vive")
+  let cert ← IO.ofExcept (Host.Profile.verifyFiles files name)
+  let space : Space := {
+    width := fun _ => 8
+    member := fun ptr path =>
+      if path == ["field_value"] && 4096 ≤ ptr && ptr < 4136 then some (.integer (ptr.toNat - 4096)) else none
+    byte := fun _ => none }
+  for fast in [false,true] do
+    let side := (cert.profiles.choose fast).artifact
+    let defs := parseUnit side.product.unit.definitions
+    for count in [2,3] do
+      let cells := [Datum.sequence ⟨4096,5⟩,.word count]
+      let .returned true result := Vive.C.Mapped.Body.run space defs 60
+        (start defs side.result.image.wrapper.call.target (cells[·]?)) | throwError "pair worker failed"
+      unless result 2 == some (.word 48) do throwError "sum includes an incomplete pair"
+  let hot := cert.profiles.hot.artifact
+  let bad := hot.product.unit.definitions.map (·.replace ".len / UINT64_C(2)" ".len / UINT64_C(1)")
+  let inv := Vive.Core.Native.MappedC.Bodies.inventory hot.graph hot.binding bad
+  if (Vive.Core.Native.MappedC.Bodies.attach inv name hot.result.image.wrapper).isOk then
+    throwError "accepted a count admitting out-of-bounds pairs"
+
+open Vive.C.Mapped.Owners (Event) in
+run_cmd
+  let files ← Vive.Source.load (dir ++ "/hosts.vive")
+  let proof ← IO.ofExcept (Owners.verifyFiles files "stored")
+  let e := proof.captured.issued
+  let hdr ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  let point := heap 0 4096 8192
+  let space := {backing with member := fun p path =>
+    if p == 4096 && path == ["field_value"] then some (.integer 42) else none}
+  for grant in [false,true] do
+    let some rt := Owners.runtime? {} ⟨true,true⟩ grant hdr | throwError "missing owner helpers"
+    let (.returned ok cells,l) := Vive.C.Mapped.Owners.invoke rt.owners.library.link (fun _ _ _ => grant)
+      .specified space e.product.unit.definitions e.wrapper.call.target (e.wrapper.cells point) 10
+      | throwError "owner worker failed"
+    let expected := if grant then #[Event.allocate .overwrite 1 (some 0),.free (some 0)] else #[Event.allocate .overwrite 1 none]
+    unless ok == grant && (!ok || cells 1 == some (.word 42)) && l.events == expected && l.held == 0 do
+      throwError "unexpected owner result or release"
+  let bad := e.product.unit.definitions.map (·.replace ".data[UINT64_C(0)]" ".data[UINT64_C(1)]")
+  let inv := Vive.Core.Native.MappedC.Bodies.inventory e.graph e.binding bad
+  if (Vive.Core.Native.MappedC.Owners.attach inv "stored" e.wrapper).isOk then
+    throwError "accepted a forwarded load from an uninitialized cell"
 
 end ViveChecks.Mapped

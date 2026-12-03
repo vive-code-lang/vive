@@ -92,13 +92,13 @@ theorem direct_eq (r : ReadMap) (op : Op) : direct (r.operation op) = direct op 
 
 theorem direct_reads (r : ReadMap) (one : direct op) (free : Unclaimed f op) (home : ticket (r.operation op) → r.slot = id)
     (s : Ready f r.slot) (w : Ready f r.word)
-    (flat : Unplaced c) (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : f.size = g.slots.size)
+    (places : MatchesHomes c g) (roots : Backing c g op) (reuse : Reuse c g) (width : f.size = g.slots.size)
     (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g (r.operation op))
     (guards : Guarded g (r.operation op)) (apart : Separates g f (r.operation op))
     (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) : Reads g f (r.operation op) := by
   simp only [direct,Bool.or_eq_true] at one
   rcases one with (ordinary | restore_) | pop
-  · exact primitive_reads r ordinary home s w flat roots reuse width ty types guards apart ok
+  · exact primitive_reads r ordinary home s w places roots reuse width ty types guards apart ok
   · unfold restoresOctets at restore_
     split at restore_ <;> first | contradiction | exact returned ok r s apart
   obtain ⟨dst,at_⟩ := Option.isSome_iff_exists.mp pop
@@ -109,14 +109,14 @@ theorem direct_reads (r : ReadMap) (one : direct op) (free : Unclaimed f op) (ho
     cases Option.some.inj at_
     have examined := reverse_checked (c:=c) (pc:=pc) (start:=start) (count:=count) available
     unfold Result.Ensures at examined
-    exact mapped ok (examined _ ok) r s w trivial rfl roots reuse width ty types guards apart
+    exact mapped ok (examined _ ok) r s w trivial rfl (roots.sources r ok) reuse width ty types guards apart
   have pulled := (popped_eq r op).trans at_
   have bound := pop_bound pulled types
   have result := pop_checked (c:=c) (pc:=pc) at_ available
   unfold Result.Ensures at result
   obtain ⟨queries,empty⟩ := result _ ok
   have duty := popped_duty (g:=g) pulled ((holds_iff (width ▸ bound)).mpr empty)
-  apply mapped ok queries r s w duty _ roots reuse width ty types guards apart
+  apply mapped ok queries r s w duty _ (roots.sources r ok) reuse width ty types guards apart
   unfold popped at at_
   split at at_ <;> first | contradiction | rfl
 

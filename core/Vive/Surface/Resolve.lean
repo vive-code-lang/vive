@@ -82,11 +82,11 @@ def collectUnit (names : Names) (s : Collected) (u : UnitSource) : Except String
   let units := state.linked.units.push (u.label,{u.parsed with declarations := decls})
   return {state with linked := {state.linked with units}}
 
-def collectForwards (table : Declarations) (requests : Array String) : Except String ForwardState :=
-  requests.foldlM (fun st name => Prod.snd <$> resolveForward table name st) {}
+def collectForwards (table : Declarations) (requests : Array String) (policy : ForwardPolicy := .derived) : Except String ForwardState :=
+  requests.foldlM (resolveRequest policy table) {}
 
 def replace (root moduleName : String) (expanded : ForwardState) (d : Decl) : Decl :=
-  let d := if let some f := expanded.resolved[d.name.text]? then {d with value := .function f} else d
+  let d := forwardedDecl expanded d
   if (d.value matches .function _) && moduleName != root then {d with isPublic := false} else d
 
 /-- Populate forwarding bodies and privatize functions in dependencies.

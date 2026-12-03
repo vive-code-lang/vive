@@ -30,7 +30,7 @@ private theorem exact_kind {err : String → String} {k : Kind} :
 private theorem no_colon (valid : Name n) : ':' ∉ n.toList :=
   valid.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
 
-private theorem attached (valid : Name n) : (n ++ ":" ++ kind k).splitOn ":" = [n,kind k] := by
+theorem split_kind (valid : Name n) : (n ++ ":" ++ kind k).splitOn ":" = [n,kind k] := by
   apply (Text.splitOn_two _ ':').mpr
   exact ⟨by simp,no_colon valid,by cases k <;> decide⟩
 
@@ -67,7 +67,7 @@ theorem parse_iff : parse token = .ok f ↔ Spells token f := by
     · change token = name ++ ":" ++ kind k at typed
       subst token
       unfold parse
-      rw [attached valid]
+      rw [split_kind valid]
       simp only [identifier_iff.mpr ⟨valid,rfl⟩,bind,Except.bind]
       cases k <;> rfl
 

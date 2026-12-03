@@ -4,10 +4,27 @@ import ViveProofs.Expressions.Boolean
 import ViveProofs.Expressions.Structured
 import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Hosted
+import ViveProofs.Expressions.Packages
+import ViveProofs.Expressions.Components
 
 /-! VC-001, VC-002, VC-008, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.Components.source_iff` starts with client and
+      provider text and their import bindings. `Components.files_iff`
+      takes a standalone document, including a mixed module with
+      value and place procedures. Both cover labelled providers with
+      loops, nested calls, borrowed windows and conditional outputs.
+      `shared_text` and `shared_files` compare validated compilations
+      whose captured documents and imports agree. `hosted_iff`
+      includes stateful replies from the declared native leaves.
+      `Lexical.Borrowed.ProviderProof.source_iff` exposes the complete
+      word frame of a supplied procedure directly.
+    * `Expressions.Packages.source_iff` covers linked package values
+      whose callers supply the declared parameter types. On a split
+      exit the status identifies the constructor and its named output
+      positions reconstruct the result packet. All other outputs are
+      vacant. A checked call re-establishes its callee's input contract.
     * `Expressions.Clients.hosted_iff` covers native word calls with
       arbitrary host state. Its premise on replies follows from
       `HostFrame.conforms_of_supplies`. `Clients.recorded_iff` tracks

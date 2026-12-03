@@ -52,9 +52,101 @@ bodies waiting on it. The ordinary body checker diagnoses conflicts.
 Lean checks that the [discovery worklist](../../core/Vive/Surface/Elaboration/PrivateInputs.lean)
 terminates. Each scan either removes an unresolved class or decreases the
 number of pending bodies. Merging classes combines their subscribers.
-Only the first resolution of a class can enqueue subscribers. A temporary
-created during a scan has no subscribers of its own. The lexicographic
-measure uses both counts and is erased during compilation.
+Only the first resolution of a class can enqueue subscribers.
+The lexicographic measure uses both counts and is erased during
+compilation.
+
+`Watching.learns` identifies the unresolved representative of every
+slot after a learned equality. Compression, allocation and joins
+keep subscriptions attached to the class they observe, including
+a fresh temporary elected as the root by rank. `Tracking.waiting`
+and `Tracking.wakes` cover every modeled scan. Subscribers follow
+the new representative while their slot is unresolved. When the
+slot acquires a concrete type, every subscriber is queued, including
+those whose scheduling flag was already set. `Watching.initial_ready`
+establishes the queue and root invariants at startup.
+[Union events](../../proofs/lean/ViveProofs/Inference/Discovery/Watching/Events.lean) · [Subscription paths](../../proofs/lean/ViveProofs/Inference/Discovery/Watching/Tracking.lean) · [Initial queue](../../proofs/lean/ViveProofs/Inference/Discovery/Watching/Initial.lean)
+
+The type of a field read or a propagated Result is constrained by
+its surrounding expression even when its receiver is unresolved.
+`Discovery.project_reads` derives the two constraints from the
+receiver component and the use. `Discovery.deferred_context`
+proves that the projection of an unresolved local has exactly the
+type information forced by the surrounding slot. This lets a typed
+local binding or arithmetic return resolve a later call and thereby
+supply the receiver's missing type. `project_pending` also records
+the subscription needed for the following scan. [Projection
+transfer](../../proofs/lean/ViveProofs/Inference/Discovery/Projection.lean) · [Regression
+cases](../../core/tests/unit/SurfaceInference.lean)
+
+The guarded equation model covers projections returned from
+helpers or passed as arguments to nested monomorphic calls.
+Receivers can be formal parameters, locally aliased slots or
+procedure results. In the following chain the call from `run`
+determines that `box` and its alias `saved` have type `Box`.
+Projecting `inner` then determines that `first` receives an
+`Item`. The worklist also finds these types when it scans the
+helpers before the caller.
+
+```vive
+pub domain N = 0..15;
+pub record Item { field:N; }
+pub record Box { inner:Item; }
+first(item) -> N { return item.field; }
+second(box) -> N { saved := box; return first(saved.inner); }
+pub run(input:Box) -> N { return second(input); }
+```
+
+A set of type assignments is closed when all its members satisfy
+the initial annotations and ordinary equations, and each agreed
+receiver type supplies the equation for its field or Result payload.
+The union of the closed sets is itself closed. It leaves every
+slot as general as these equations permit. `Conditional.inferred_iff`
+proves that, given a nonempty such set and allocated headers, the
+compiler reports a type exactly when every member of that union
+assigns it to the slot. `Conditional.obtains_iff` follows the type
+through installation in an eligible signature hole. The source
+profile combines the ordinary lexical expression and statement
+rules with direct aliases, projections and nested calls whose
+heads are unambiguous. `Conditional.inputs_order` varies the
+order of bodies in the same prepared signature environment. The
+static equation proof is a specialization of the guarded proof.
+[Source clauses](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Clauses.lean) · [Expression profile](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Term.lean) · [Worklist](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Agenda.lean) · [Installed signatures](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Installed.lean)
+
+`Conditional.ground_obtains` gives a criterion in terms of
+individual assignments once the source gives each receiver an
+anchor. An anchor can arrive across any chain of ordinary
+equations and earlier component projections. `Passed.generated`
+derives the relevant clause through arbitrary local aliases.
+`source_field` and `source_success` apply it to the actual
+private-input pass. [Dependency
+paths](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Paths.lean) · [Aliases](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Aliases.lean)
+
+`Headers.Guarded.Has` and `Typed` give ground nominal typing rules
+for this grammar. A local use reads its binding. Each actual of a
+monomorphic call has the type of the formal at the same position.
+A field requires the member on the receiver's type, and propagation
+requires a Result with the chosen success type. `WellTyped.equations`
+derives compatible guarded equations from a single such typing.
+`installed_sound` proves that every ground typing agrees with
+every slot the pass installs. Given legal headers and distinct
+declarations, `typed_order` also proves that separate preparations
+in different orders give the same types by name and position.
+[Ground typing](../../proofs/lean/ViveProofs/Inference/Headers/Guarded/Typing.lean) · [Equation generation](../../proofs/lean/ViveProofs/Inference/Headers/Guarded/Derivation.lean)
+
+If the equations determine the receiver of each projection and its
+type provides the selected component, `typed_principal` gives a
+principal substitution. Assigning a nominal type to each free
+class of the discovery forest generates exactly all joint ground
+typings of the resolved declarations. An eligible omitted slot
+gets type `T` exactly when every typing assigns it `T`. This
+criterion includes the constraints shared among recursive helpers.
+`Anchored.covered` establishes the receiver condition from paths
+starting at annotations or ordinary equations. Those paths can
+cross any number of caller arguments and earlier projections.
+These judgments express discovery's nominal type requirements.
+Subsequent compiler passes check arithmetic, effects and ownership.
+[Principal substitution](../../proofs/lean/ViveProofs/Inference/Headers/Guarded/Principal.lean) · [Source paths](../../proofs/lean/ViveProofs/Inference/Headers/Guarded/Paths.lean)
 
 A known field supplies its declared type to the right side of a field
 replacement. When a whole variable is replaced before its type is
@@ -238,6 +330,52 @@ member. The physical name contains a length-prefixed, escaped
 consumer identity followed by the encoded worker. [Imported
 units](../../proofs/lean/ViveProofs/Inference/Package/Workers/Sources.lean) · [Pipeline](../../proofs/lean/ViveProofs/Inference/Templates/Pipeline.lean) · [Physical names](../../proofs/lean/ViveProofs/Inference/Package/Workers/Names.lean) · [Requested worker](../../proofs/lean/ViveProofs/Inference/Package/Workers/Required.lean)
 
+`Surface.Emission.primary` identifies the primary physical declaration
+of every successfully lowered statement body in an input unit. It
+retains the selected layout name and frame, the declaration position,
+the original parameter slot names and the exact instructions returned
+by body compilation. `Emission.sharing` proves helper coalescing
+preserves the primary position and suppresses a helper only when a
+definition in the same scope already has identical header and
+instruction words. `Workers.Requests.lowered` follows each solved
+template request into its primary declaration under the selected
+physical naming and visibility functions. [Helper sharing](../../proofs/lean/ViveProofs/Surface/Emission/Groups.lean) · [Primary
+procedure](../../proofs/lean/ViveProofs/Surface/Emission/Primary.lean) · [Source units](../../proofs/lean/ViveProofs/Surface/Emission/Pipeline.lean) · [Requested instance](../../proofs/lean/ViveProofs/Inference/Package/Workers/Generated.lean)
+
+`Package.Workers.prepare_workers` follows solved requests
+from the package compiler through physical layout selection,
+body emission and file placement. The compiler constructs its
+member ABI and frame-call target tables from encoded keys that
+exclude the reserved dollar marker. Each generated worker
+survives the removal of imported stubs and provider adapters. Each emitted
+procedure is private, has the selected symbol and frame, and
+contains the exact compiled instructions, source slots and location.
+`Placement.same` identifies shared keys directly from emitted
+procedure names. `WorkerFile.different` distinguishes a public
+worker from those in other consumer packages. [Selected
+frames](../../proofs/lean/ViveProofs/Inference/Package/Workers/Frames.lean) · [Materialized worker](../../proofs/lean/ViveProofs/Inference/Package/Workers/Emitted.lean)
+
+`Workers.package_transfer` composes two successful calls to
+`Package.prepare`. It uses the module header selected by the
+producer’s logical JSON and its successfully loaded entry in
+the consumer’s external scope. It identifies the original source
+window, the consumer’s checked declaration, its linked unit in
+the source list, and the returned file map containing every
+requested worker. `Workers.differs` distinguishes body edits
+in the enclosing logical JSON. `Arrived.available` identifies
+the public scheme in the checked pipeline if its key is absent
+from the forwarding requests. [Package
+preparation](../../proofs/lean/ViveProofs/Inference/Package/Workers/Prepared.lean) · [Producer to consumer](../../proofs/lean/ViveProofs/Inference/Package/Workers/Publication.lean)
+
+`Workers.routed_iff` selects the authored disk path whenever it
+is a parsed local input. Otherwise, it selects the first parsed
+file in manifest order. `Files.installed` identifies the exact
+ordered declarations in the compiled map at each local path,
+including appended provider wrappers and labels. `Workers.retained`
+identifies the complete checked function array in the source
+index returned for tooling. [Routing](../../proofs/lean/ViveProofs/Inference/Package/Workers/Local.lean) · [File
+contents](../../proofs/lean/ViveProofs/Inference/Package/Workers/Files.lean) · [Source index](../../proofs/lean/ViveProofs/Inference/Package/Workers/Placement.lean)
+
 `Package.Intervals.check_iff_domain` proves that after the isolated
 header, lexical and rigid body checks, the final admission condition
 is the existence of a legal signed or unsigned interval satisfying the
@@ -310,6 +448,8 @@ head to be unambiguous under every expected type. [Lane recognition](../../proof
 
 `prepare_iff` states the conditions on parameter names, origins, modes
 and return annotations that make the production header pass succeed.
+`setup_iff` gives the same criterion through private type installation
+for all statement forms.
 Given legal headers and one compatible assignment, `infer_positions`
 proves that an eligible hole has type `T` after private discovery exactly
 when every assignment gives it `T`. The compiler establishes the bounds
@@ -330,6 +470,17 @@ type supplied to the body checker agrees with the emitted result for
 every supported statement form. Conversion hints can determine
 additional inputs during ordinary solving. [Checked signatures](../../proofs/lean/ViveProofs/Inference/Templates/Sources.lean) ·
 [Body return type](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
+
+For a restored module graph admitted by the ordinary frontend,
+`Persistence.restored_authored` identifies each monomorphic procedure
+at its source path and its entry in the final type environment.
+Linking establishes distinct names, and the emitted row keeps the
+authored parameter names in order. `Published.guarded` follows any
+written or eligible forced type to that environment entry. If the
+source equations settle the whole header under the principal
+substitution criterion, `Published.exact` identifies the entire
+published signature with its name, parameter types and result
+in every ground typing. [Emitted contract](../../proofs/lean/ViveProofs/Inference/Persistence/Authored.lean) · [Frontend table](../../proofs/lean/ViveProofs/Inference/Persistence/Frontend.lean)
 
 Installation admits copyable scalars, records and outcomes. A resource
 hole requires an eligible private `view` position and a prepared
@@ -510,12 +661,79 @@ ordinary body can spell `!{}` to promise that it contains no task
 scope and calls no function requiring spawn. Its callers still need
 the published grant. A separate implementation that declares spawn
 requires a shared signature authorizing it. `Implementation.shared_iff`
-characterizes this pairing. `linked_implementation` and
-`linked_implements` give both promises on the checked row when the
-linked unit enters the pipeline. `Honors.callers` covers every finite
-call path, including paths through a recursive component.
-[Linked bounds](../../proofs/lean/ViveProofs/Effects/Package/Implementation/Link.lean) ·
-[Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)
+characterizes this pairing. `Honors.callers` covers every finite call
+path, including paths through a recursive component.
+`Claims.input_pairs` takes successful manifest loading and compilation
+with syntax retention. For each concrete public signature and matching
+implementation in the acquired files, it locates the actual
+checked row in the returned index. That row has the source file’s path,
+the body’s lexical task scopes, the header’s grant and the narrower
+implementation limit if present. A forwarding implementation such as
+`leaf = q.id();` uses the shared grant even if `q.id` is pure. A pure
+shared header requires a pure target. `Claims.rendered` identifies the
+linked declaration or its own generated forwarding call by the unique
+claim for the physical procedure. `Realized.direct` recovers the linked
+declaration for a direct implementation. The proof includes frame
+companions and archived numeric schemes.
+[Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean) ·
+[Physical identity](../../proofs/lean/ViveProofs/Effects/Package/Claims/Retention.lean) ·
+[Acquired implementations](../../proofs/lean/ViveProofs/Effects/Package/Claims.lean)
+
+A body file can repeat a shared signature as a prototype. Its labels
+interpret its own contract. For a header `leaf(first:N,last:N)->N;`
+and body `implements leaf(last,first) { return last; }`, the first
+argument supplies the value returned by the body in either file order.
+`Prototypes.partition` identifies the exact declaration and prototype
+sequences in a file. `input_prototypes` proves that every acquired
+prototype matches the final positional types, modes, result and stated
+parent origins. The checked function table at each concrete source
+implementation’s physical key is free of bodyless prototypes after
+forwarding, inference, specialization and effect publication.
+[Prototype reconciliation](../../proofs/lean/ViveProofs/Effects/Package/Prototypes.lean)
+
+A paired implementation must supply its header's ordered nominal
+parameter types, access modes and result. Two distinct domains
+with the same bounds have different nominal types. An explicit
+`@parent` requires the physical resident loan to select that
+source parameter position. When the annotation is omitted,
+the implementation can supply the inferred parent. Each shared
+parameter label identifies one position. The physical member
+pass compares the original registered header with the checked
+contract before constructing its ABI.
+`Implementation.implementation_iff` characterizes that comparison.
+`input_contracts` starts from successful `inputFiles` and
+`Package.prepare` and proves exact agreement for every member
+in the acquired scope. `prepared_row` identifies its ordered
+types and result on every matching checked worker.
+[Contract rules](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Checked.lean) · [Acquired signatures](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Table.lean) · [Worker and ABI](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Paired.lean)
+
+From a public monomorphic declaration in a manifest's acquired
+header or body, `Transfer.input_declarations` connects the
+source, the checked physical signature and the published JSON.
+`Copied.position` identifies every reloaded parameter by its
+source label, access mode and nominal type reference. Publication
+keeps an explicit parent token and fills an omitted parent from
+the checked loan's position. `Copied.resolves` shows that
+interpreting the reloaded contract in its declaring scope gives
+the same nominal signature. `Delivered.query` identifies the
+whole compact row in a successful `package signature` report,
+including the parameter labels, origins, modes and result.
+`Offered.single` proves that an allowed, unambiguous request
+for the member returns exactly that row. The transport here
+uses the logical JSON object supplied to the decoder.
+[Public source](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Transfer/Source.lean) · [Reloaded header](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Transfer/Header.lean) · [Compact query](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Transfer/Query.lean)
+
+A named argument of a forwarding declaration selects the parameter
+at that position in the shared header. For `pub leaf(first:N,last:N)`
+with `implements leaf(last,first)`, the call `leaf(first:3)` fixes
+the first position to 3. `Implementation.shared_labels` proves the
+physical alias uses the shared labels in order and preserves the
+implementation's types and modes. `rename_parent` proves a resident
+loan keeps its parent position under a simultaneous rename of
+distinct parameters. `Forwards.bound` gives the exact supplied
+expression in the generated call. `prepared_alias` identifies its
+row in a successful package build for a public alias with a unique
+declaration and a known shared target. [Parameter renaming](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Labels.lean) · [Argument positions](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Forwarding.lean)
 
 For each successfully collected package unit, `Collection.collected`
 identifies every new procedure header and forwarding request in source
@@ -528,6 +746,48 @@ and a matching compact query over its published header.
 `query_forward` identifies the public terminal that supplies a
 forwarding declaration’s effects. [Source collection](../../proofs/lean/ViveProofs/Effects/Package/Collection.lean) ·
 [Authored query](../../proofs/lean/ViveProofs/Effects/Package/Authored.lean)
+
+The manifest loader emits one catalog per declared module and one
+input per Core or Surface body file, in manifest order.
+`Manifest.input_files` derives a receipt for its returned inputs.
+`Captured.file_order`, `module_order`, `file_owner` and `paths_eq`
+identify the file sequence, owning module and lexical/canonical path
+pairs. `Admitted.read` recovers the payload and its successful ordinary
+or mixed parser. `Captured.direct` and `Captured.forwarded` follow an
+acquired public declaration through compilation to a matching
+compact query. A forwarding terminal comes from a local source or a
+decoded dependency. `Manifest.input_query` derives registry ownership
+from the loader itself. The proof models successful reads by their
+returned values and the monad’s sequencing laws. It instantiates
+those laws for arbitrary state and for Lean IO. `Opened.located`
+identifies the package prefix check and the selected overlay or disk
+response. The filesystem supplies the path and text, and the physical
+declaration reader supplies the Core headers.
+[File acquisition](../../proofs/lean/ViveProofs/Effects/Package/Manifest/Opening.lean) ·
+[Manifest receipt](../../proofs/lean/ViveProofs/Effects/Package/Manifest/Capture.lean) ·
+[Loader to query](../../proofs/lean/ViveProofs/Effects/Package/Manifest.lean)
+
+An explicit import alias takes precedence over the enclosing module’s
+name at a qualified call. With `module relay; import lib as relay;`,
+`relay.id()` selects `lib.id` and an unqualified `id()` selects the
+local declaration. `Qualifiers.resolves_iff` proves the module choice.
+`Qualifiers.input_targets` follows every public forwarding request
+from the acquired files to the retained checked index. Its immediate
+call names the same physical procedure as the logical export resolver.
+Logical closure keeps the registered owner of each import. Private
+source and frame procedure names are simple identifiers, and the
+initial type table already contains the public callee. Consequently
+frame import generation leaves the qualified spelling free for that
+callee. This includes mixed value/frame files and decoded dependencies.
+[Qualified calls](../../proofs/lean/ViveProofs/Effects/Package/Qualifiers.lean)
+
+An exact local module name has priority over a generated package
+qualifier. In a package named `owner`, the declared modules `owner.a`
+and `a` keep their own names in either manifest order.
+`Package.local_module` proves this for any list of distinct local
+module names under one package identity. `local_closure` carries
+their registry entries and name ownership through public forwarding.
+[Local resolution](../../proofs/lean/ViveProofs/Effects/Package/Locals.lean)
 
 The logical package resolver carries a token array in each member
 signature. `Package.member_name_iff` proves that its physical keys
@@ -544,6 +804,50 @@ a coherent name table containing the input modules under their origins.
 modules with distinct origins in an existing coherent scope.
 [Package resolver](../../proofs/lean/ViveProofs/Effects/Package/Completeness.lean) ·
 [Package registry](../../proofs/lean/ViveProofs/Effects/Package/Registry.lean)
+
+Physical package forwarding resolves names after source linking.
+`Physical.possible_iff` characterizes the whole pass by target lookup
+and finite valid chains. The source table selects the last declaration
+under a local key. It admits an imported signature only at a fresh
+key. `Physical.expansion` identifies the immediate call and terminal
+result type of each unshadowed forwarding request. `Forward.Authority`
+identifies the first declared bound on the path, or the terminal
+declaration if every alias derives its grant. `Authority.unique` proves
+the source of the grant is unique. `Physical.public_alias` follows
+it through the checked pipeline.
+`Physical.implementation` preserves both promises of an unshadowed
+direct implementation, including the task-scope judgment on its original
+syntax. `Physical.unit_at` retains the exact input file and array
+position when every name in the unit is outside the request set.
+[Authority through forwarding](../../proofs/lean/ViveProofs/Effects/Forward/Authority.lean) ·
+[Physical linker](../../proofs/lean/ViveProofs/Effects/Package/Physical.lean)
+
+The type checker starts with a signature for each registered callable,
+including private members and decoded dependencies. `Headers.acquired`
+proves that the ordered names of each acquired module are exactly its
+member keys after logical closure. `Headers.captured_iff` characterizes
+the lookup at its physical symbol by the original parameter labels,
+resolved nominal types, modes, result and ordered effect names.
+`Headers.input_headers` derives this table from successful manifest
+loading and package preparation. `Header.parameter` identifies the
+label, type and mode at each source position.
+[Initial type environment](../../proofs/lean/ViveProofs/Effects/Package/Headers.lean)
+
+A successful `Package.prepare` has the intermediate witnesses in
+`Preparation.stages`. Its source array starts with the loaded numeric
+definitions and adds one linked unit per parsed input file in order.
+`Run.active` recovers the exact physical forwarding pass and
+`Pipeline.checkUnits` call. `Run.implementation` and `Run.alias` give
+the checked effects for unshadowed linked members. `Run.targets`
+establishes that physical redirections use encoded file symbols.
+`Emission.prepared_field` identifies the resulting logical header at
+each module origin. Resident adjustments update parameter origins
+while preserving names, visibility and grants. If the input registry
+contains its listed modules under their origins, `prepared_query`
+traces a public grant through preparation to a successful matching
+compact signature query.
+[Preparation](../../proofs/lean/ViveProofs/Effects/Package/Preparation.lean) ·
+[Published header](../../proofs/lean/ViveProofs/Effects/Package/Emission.lean)
 
 The logical package header stores an ordered effect array for each
 public member. `Transport.public_roundtrip` proves that a successful

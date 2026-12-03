@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Packed.Guards
 import ViveProofs.Renderer.Views.ByteSteps
+import ViveProofs.Optimization.BitDemand.Lowered
 
 /-! A complete packed transfer has the same continuation and heap on every host. -/
 namespace ViveProofs.Renderer.Views.Packed
@@ -10,6 +11,8 @@ open Vive Reference Native
 open C.Views (Vars Block)
 open C.Views.Packed (locals)
 open ViewC.Packed (room large either branch)
+open ViveProofs.Optimization.BitDemand (Choice publish adjust_set physical window)
+open Renderer.ByteAccess (payload)
 variable {vars : Vars} {m : Memory} {s : Slots} {c : C.Views.Slots} {t : C.Views.Packed}
 
 def Transfers (t : C.Views.Packed) (vars : Vars) (m : Memory) (c : C.Views.Slots) (yes no : Nat) (effect : Effect) :=
@@ -22,6 +25,57 @@ theorem Transfers.follows (h : Transfers t vars m c yes no effect) :
   obtain ⟨out,run_,frame⟩ := h
   exact ⟨out,by simp [Block.eval,run_],frame⟩
 
+private theorem width (l : ByteLayout) : l.maxValue.toNat < 2^(8*l.bytes) := by cases l <;> decide
+
+private theorem bound (v : ByteView) (m : Memory) (i : Nat) (f : Vive.Core.BitDemand.Footprint)
+    (bits : 8*f.layout.bytes + f.shift ≤ 32) : (payload v m i f).toNat < 2^32 := by
+  have hi := CopyBytes.value_fits v m (i+f.offset) f.layout
+  have term := Nat.lt_of_le_of_lt (UInt64.le_iff_toNat_le.mp hi) (width f.layout)
+  have k : f.shift.toUInt64.toNat % 64 = f.shift := by simp; omega
+  rw [payload,UInt64.toNat_shiftLeft,k,Nat.shiftLeft_eq]
+  apply Nat.lt_of_le_of_lt (Nat.mod_le _ _)
+  apply Nat.lt_of_lt_of_le _ (Nat.pow_le_pow_right (by decide) bits)
+  rw [Nat.pow_add]
+  exact Nat.mul_lt_mul_of_pos_right term (Nat.two_pow_pos _)
+
+theorem selectedLoad {take : Choice} (h : Storage vars.length m s c)
+    (shape : ViewC.selectedField (take l) bounds vars dst src index l yes no t)
+    (fits : Vive.Core.BitDemand.Flow.fits l mask (take l))
+    (positioned : bounds = false → Positioned s (.byteLoad dst src index l))
+    (raw : runOp policy s m (.byteLoad dst src index l) = .ok effect) :
+    Transfers t vars m c yes no (publish take (.byteLoad dst src index l) effect) := by
+  obtain ⟨success,delta,move,layout,target,ptr,idx,test_⟩ := shape
+  unfold ViewC.destination at target
+  split at target <;> try contradiction
+  rename_i place action
+  obtain ⟨v,readV,rest⟩ := Result.bind_ok raw
+  obtain ⟨x,readX,_⟩ := Result.bind_ok rest
+  obtain ⟨d,found,_,enc,backed⟩ := h.binding readV ptr
+  have off := integer (h.arg readX idx)
+  have reach : bounds = false → x.toNat + l.bytes ≤ d.len.toNat := fun h =>
+    enc.length.symm ▸ positioned h (width := l.bytes) rfl readV readX
+  have chk := readTest (no := no) readX (sizeField found) reach
+  rw [←test_,enc.length] at chk
+  by_cases fail : v.length < x.toNat + l.bytes
+  · simp [runOp,readV,readX,fail,bind,Except.bind,pure,Except.pure] at raw
+    cases raw
+    refine ⟨_,fun profile => ?_,h,.refl⟩
+    simp [C.Views.packed,off,C.Views.Packed.arg,action,chk,fail,publish]
+  · simp only [runOp,readV,readX,fail,↓reduceIte,bind,Except.bind,pure,Except.pure,Except.ok.injEq] at raw
+    cases raw
+    have payload_ := physical (window fits) v m x.toNat
+    simp only [publish,↓reduceIte,Vive.Core.BitDemand.Flow.loadSite,adjust_set,payload_]
+    refine ⟨_,fun profile => ?_,h.updated (number_bound target.1) .word,.assign _ _⟩
+    have room_ := (take l).within
+    rw [fits.1] at room_
+    have got := load (i := x) (skip := (take l).offset) (l := (take l).layout) enc backed (by omega) profile
+    have cap : C.Views.Fits vars dst (payload v m x.toNat (take l)) := fun low =>
+      bound _ _ _ _ (by simpa [layout,move] using target.2 low)
+    have assigned := h.boundedTarget target.1 cap
+    unfold payload at assigned
+    simp [C.Views.packed,off,C.Views.Packed.arg,action,chk,fail,C.Views.Packed.apply,found,layout,delta,move,
+      got,success,payload,assigned]
+
 theorem transfer (h : Storage vars.length m s c) (source : ViewC.packedWith bounds size vars yes no t op)
     (positioned : bounds = false → Positioned s op) (fits : size = false → Narrow s op)
     (ran : runOp policy s m op = .ok effect) : Transfers t vars m c yes no effect := by
@@ -29,28 +83,10 @@ theorem transfer (h : Storage vars.length m s c) (source : ViewC.packedWith boun
   unfold ViewC.field at field
   split at field
   · rename_i dst src index l
-    split at field <;> try contradiction
-    rename_i place action
-    obtain ⟨target,ptr,idx,layout,test_⟩ := field
-    obtain ⟨v,readV,rest⟩ := Result.bind_ok ran
-    obtain ⟨x,readX,_⟩ := Result.bind_ok rest
-    obtain ⟨d,found,_,enc,backed⟩ := h.binding readV ptr
-    have off := integer (h.arg readX idx)
-    have reach : bounds = false → x.toNat + l.bytes ≤ d.len.toNat := fun h =>
-      enc.length.symm ▸ positioned h (width := l.bytes) rfl readV readX
-    have chk := readTest (no := no) readX (sizeField found) reach
-    rw [←test_,enc.length] at chk
-    by_cases fail : v.length < x.toNat + l.bytes
-    · simp [runOp,readV,readX,fail,bind,Except.bind,pure,Except.pure] at ran
-      cases ran
-      refine ⟨_,fun profile => ?_,h,.refl⟩
-      simp [C.Views.packed,off,C.Views.Packed.arg,action,chk,fail]
-    · simp [runOp,readV,readX,fail,bind,Except.bind,pure,Except.pure] at ran
-      cases ran
-      refine ⟨_,fun profile => ?_,h.updated (word_bound target) .word,.assign _ _⟩
-      have got := load (i := x) (skip := 0) (l := l) enc backed (by omega) profile
-      simp [C.Views.packed,off,C.Views.Packed.arg,action,chk,fail,C.Views.Packed.apply,found,layout,delta,got,
-        h.target target,success,shift]
+    have form : ViewC.selectedField (.full l) bounds vars dst src index l yes no t :=
+      ⟨success,delta,shift,field⟩
+    have used : Vive.Core.BitDemand.Flow.fits l 0 (.full l) := by simp [Vive.Core.BitDemand.Flow.fits,Vive.Core.BitDemand.Footprint.full]
+    simpa using selectedLoad (take := Vive.Core.BitDemand.Footprint.full) h form used positioned ran
   · rename_i dst index val l
     split at field <;> try contradiction
     rename_i place action

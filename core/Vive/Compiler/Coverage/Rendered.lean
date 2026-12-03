@@ -2,7 +2,9 @@
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Rendered.Groups
 import Vive.Compiler.Coverage.Profiles
+import Vive.Compiler.Coverage.ObjectWorkers
 import Vive.Compiler.Coverage.RenderedFloating
+import Vive.Compiler.Coverage.RenderedAggregates
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -110,11 +112,14 @@ private def group (graph : Checked) (l : Native.Lowering) (root : String)
 /-- Compare the original specialized source graph to the complete
     emitted worker, either directly or using an optimization certificate. -/
 def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String) : Value := Id.run do
+  if let some report := renderedObjectWorker? graph l root then return report
   if let some report := renderedFloating? graph l root then return report
+  let unit_ := Thunk.mk fun _ => Rendered.Emitted.read l
+  if let some report := renderedAggregate? graph l root unit_ (Thunk.mk fun _ => providers l) then return report
   let outside := fun (g : Checked) => (g.findProc? root).bind (Native.ScalarC.Workers.outside? · true)
   if let some (pc,why) := outside graph then
     if (outside l.graph).isSome then return unsupported graph root pc why
-  let code := Rendered.Emitted.read l
+  let code := unit_.get
   if let some paired := variants? graph l root code then return paired
   if (l.graph.findProc? root).any Native.ScalarC.Workers.hasCalls then
     let symbols := providers l

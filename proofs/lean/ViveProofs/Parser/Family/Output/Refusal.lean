@@ -1,0 +1,59 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Output.Mode
+
+/-! Failure during emission identifies the original file, template
+    row and brace column. The preceding copies and the earlier
+    members of this copy rendered successfully. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface.Frame (StaticBlock DeclarationFamily)
+open Vive.Surface.Frame.FamilyOutput (selected named copy)
+open Vive.Surface.Frame.Substitution (environment)
+open Assembly (Refusal)
+
+namespace Output
+
+theorem named_failure (bad : named use line base = .error err) :
+    ∃ rows, ∃ h : rows.length < use.family.body.size, Each (NamedRow use "") 0 rows.length rows ∧
+      Refusal use.family.file (use.family.firstLine+rows.length) use.bindings 1 use.family.body[rows.length].toList err := by
+  let f := use.family
+  let emit := copy (fun j => f.expandRow j use.bindings) 0 f.body.size (base.selectMode line f.arithmetic)
+  change (emit >>= _) = .error err at bad
+  cases h : emit with
+  | ok => rw [h] at bad; cases bad
+  | error msg =>
+    rw [h] at bad; cases bad
+    obtain ⟨rows,live,each,issue⟩ := copy_error named_row h
+    rw [Nat.zero_add,DeclarationFamily.expandRow,getElem!_pos use.family.body rows.length live] at issue
+    have witness := Assembly.failure issue
+    exact ⟨rows,live,each,witness⟩
+
+def Failed (file : String) (b : StaticBlock) (values : List (Array String)) (err : String) :=
+  ∃ pre v tail earlier rows, values = pre ++ v :: tail ∧ Copies file b pre earlier ∧
+    Each (SelectedRow file b v) 0 rows.length rows ∧ ∃ h : rows.length < b.body.rows.size,
+    Refusal file (b.body.first+rows.length+1) (environment b.family.names v) 1 b.body.rows[rows.length].toList err
+
+private theorem failure (bad : List.foldlM (emitOne file b) base values = .error err) : Failed file b values err := by
+  induction values generalizing base with
+  | nil => cases bad
+  | cons v vs ih =>
+    rw [List.foldlM_cons] at bad
+    cases got : emitOne file b base v with
+    | error msg =>
+      rw [got] at bad; cases bad
+      obtain ⟨rows,live,ps,issue⟩ := copy_error selected_row got
+      rw [Nat.zero_add,Vive.Surface.Frame.FamilyBody.expandRow,getElem!_pos b.body.rows rows.length live] at issue
+      have witness := Assembly.failure issue
+      exact ⟨[],v,vs,[],rows,rfl,.empty,ps,live,witness⟩
+    | ok mid =>
+      rw [got] at bad
+      obtain ⟨added,items,_⟩ := (copy_iff selected_row).mp got
+      obtain ⟨pre,w,tail,earlier,rows,eq,completed,failed⟩ := ih bad
+      exact ⟨v::pre,w,tail,added++earlier,rows,by rw [eq]; rfl,.next items completed,failed⟩
+
+theorem selected_failure (bad : selected file b base = .error err) : Failed file b b.family.rows.toList err := by
+  unfold selected at bad; rw [←Array.foldlM_toList] at bad
+  exact failure bad
+
+end Output
+
+end ViveProofs.Parser.Family

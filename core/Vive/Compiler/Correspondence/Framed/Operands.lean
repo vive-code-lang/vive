@@ -5,13 +5,8 @@ import Vive.Compiler.Correspondence.Framed.Selections
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
 
-private def path : Expr → Option (List String)
-  | .name n => some [n.text]
-  | .field base f => (path base).map (· ++ [f.text])
-  | _ => none
-
 def address (e : Expr) : Read (String × List String) := do
-  let some parts := path e | throw "expected an addressable place"
+  let some parts := components e | throw "expected an addressable place"
   let root :: fields := (← name (".".intercalate parts)).splitOn "." | throw "missing address"
   return (root, fields)
 
@@ -130,7 +125,7 @@ def projection (e : Expr) (target : Option String) : Read String := do
   let (root, fields) ← address e
   if fields.isEmpty then return ← put site target root
   let dst ← result target (← typeFor e)
-  if fields.length > 1 && ["len", "capacity"].contains f.text then
+  if fields.length > 1 && ["len", "capacity"].contains f.text && (← typeOf (".".intercalate (root :: fields))).isNone then
     let view ← borrow site base none
     effect site "read.place" [dst, view, f.text]
     effect site "drop" [view]

@@ -49,11 +49,15 @@ theorem reported_mask (ok : Frontend.admit graph provider opts = .ok front)
   rw [←(frontend_effects ok).authority f member]
   rcases frontend_mask ok member with h|h <;> simp [h]
 
+theorem Admits.grants (run : Admits units ext pub m) (mem : f ∈ m.functions) (bound : Bounded pub f) :
+    f.effects = Effects.grants (Vive.Surface.Effects.annotation f) := by
+  unfold Effects.grants
+  simp only [←mask_iff,←run.source.bounds f mem bound]
+  rcases run.mask mem with h|h <;> simp [h]
+
 theorem reported_grants (ok : Frontend.admit graph provider opts = .ok front)
     (member : f ∈ front.checked.functions) (bounded : Bounded front.linked.publicDeclarations f) :
-    f.effects = grants (Vive.Surface.Effects.annotation f) := by
-  unfold grants
-  simp only [←mask_iff,←(frontend_effects ok).bounds f member bounded]
-  rcases frontend_mask ok member with h|h <;> simp [h]
+    f.effects = grants (Vive.Surface.Effects.annotation f) :=
+  (ordinary_frontend ok (ordinary_of_member ok member)).grants member bounded
 
 end ViveProofs.Effects

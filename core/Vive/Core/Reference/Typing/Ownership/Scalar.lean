@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Typing.Ownership.Simple
 import Vive.Core.Reference.Typing.Ownership.Uses
 import Vive.Core.Reference.Typing.Scalar
+import Vive.Core.Typing.Outputs
 
 /-! The scalar evaluator writes either a scalar or a payload licensed for duplication. -/
 
@@ -11,19 +12,11 @@ open FrameOccupancy.Composition (layout Shaped chose source_slot)
 
 variable {r : Resources}
 
-private theorem integer_scalar {t : Ty} (domain : t.intDomain? = some k) : t.isScalar := by
-  cases t <;> first | rfl | contradiction
+export Typing (scalar_type)
 
 theorem scalar_inert (types : Typing.Scalar g (g.ty d) expr) (dups : Duplicates g (.scalar d expr)) :
     Inert g.records (g.ty d) := by
-  cases expr <;> simp only [Typing.Scalar] at types
-  case copy | project => exact dups _ List.mem_cons_self
-  case integer =>
-    have kind := types.1
-    split at kind
-    · rw [kind.1]; exact inert_scalar rfl
-    · exact inert_scalar (integer_scalar kind)
-  all_goals first | rw [types.1]; exact inert_scalar rfl | rw [types]; exact inert_scalar rfl
+  exact (scalar_type types).elim inert_scalar (dups _)
 
 theorem Realizes.scalar_cost (st : Realizes g f s) (dups : Duplicates g (.scalar d expr))
     (types : HasOperands g (.scalar d expr)) (reads : Reads g f (.scalar d expr))

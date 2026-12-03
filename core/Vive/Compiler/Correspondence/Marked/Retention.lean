@@ -126,7 +126,7 @@ private theorem localEffect (member : r ∈ effects q op slots out) : r.retains 
 theorem Observes.retainsInputs (seen : Observes p policy oracle q pc slots m h calls point n k) :
     ∀ x ∈ calls, x.retains p := by
   induction seen with
-  | ret | release | request => simp
+  | ret | release | request | text | item => simp
   | jump _ _ ih | denied _ _ _ ih => exact ih
   | op _ _ _ ih =>
     intro x member

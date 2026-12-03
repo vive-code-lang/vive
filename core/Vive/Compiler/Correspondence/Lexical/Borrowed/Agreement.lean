@@ -21,7 +21,7 @@ theorem Family.transparent {b : Family enabled} : Routes.Transparent b.routes b.
   apply Routes.transparent Nested.decompose
   intro f m a ret s z fresh call
   refine Nested.compose ?_ call
-  rintro key v xs _ rfl
+  rintro key _ v xs _ _ rfl
   apply False.elim
   apply fresh
   change v.proc.decl.name ∈ b.members.map b.symbol
@@ -55,16 +55,16 @@ theorem Family.Closed.agree {b : Family enabled} {oracle : Provider.Oracle σ} {
     simp [Program.reply,permit,held]
     exact Channel.host_perform
   produce := by
-    rintro key sig ws logical args ⟨mem,x⟩ value ⟨final,z⟩ imp prep sameArgs src
+    rintro key sig ws logical args ⟨mem,x⟩ value ⟨final,z⟩ imp prep sameArgs domains src
     obtain ⟨n,ls,k,rfl,found,m,allowed,rfl⟩ := ok.imported imp
-    obtain ⟨slots,run,out⟩ := lower m (equiv sameArgs ((m.reply oracle found allowed prep).mp src))
+    obtain ⟨slots,run,out⟩ := lower m domains (equiv sameArgs ((m.reply oracle found allowed prep).mp src))
     exact ⟨slots,.internal m.selected m.internal run,out⟩
   observe := by
-    intro key sig ws logical args a stop z imp prep sameArgs ran
+    intro key sig ws logical args a stop z imp prep sameArgs domains ran
     obtain ⟨n,ls,k,rfl,found,m,allowed,rfl⟩ := ok.imported imp
     obtain ⟨_,_,seen⟩ := Formals.provided prep
     obtain ⟨_,same,_⟩ := sameArgs.formals seen
-    obtain ⟨value,slots,src,rfl,out⟩ := m.invoked Nested.holds (Option.isSome_iff_exists.mpr ⟨_,same⟩) ran
+    obtain ⟨value,slots,src,rfl,out⟩ := m.invoked Nested.holds (Option.isSome_iff_exists.mpr ⟨_,same⟩) domains ran
     exact ⟨value,slots,(m.reply oracle found allowed prep).mpr (equiv sameArgs.symm src),rfl,out⟩
 
 end Vive.Compiler.Correspondence.Lexical.Borrowed

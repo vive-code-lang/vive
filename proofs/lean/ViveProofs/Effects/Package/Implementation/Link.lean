@@ -35,15 +35,30 @@ theorem shared_iff : sharedBody path shared name src = .ok fn ↔ Compatible sha
     simp only [fit,true_and,pure_bind]
     exact ⟨fun h => (Except.ok.inj h).symm,fun h => by rw [h]; rfl⟩
 
-theorem resolved (pass : resolvedFn ctx fn = .ok target) :
+private theorem resolution (pass : resolvedFn ctx fn = .ok target) :
     target.effects = fn.effects ∧ target.implementationEffects = fn.implementationEffects ∧
-      target.typeParameters = fn.typeParameters := by
+      target.typeParameters = fn.typeParameters ∧ resolvedBody ctx fn.typeParameters fn.body = .ok target.body := by
   unfold resolvedFn at pass
   obtain ⟨_,_,pass⟩ := bind_ok pass
   obtain ⟨_,_,pass⟩ := bind_ok pass
-  obtain ⟨_,_,pass⟩ := bind_ok pass
+  obtain ⟨_,body,pass⟩ := bind_ok pass
   cases pass
-  exact ⟨rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl,body⟩
+
+theorem resolved (pass : resolvedFn ctx fn = .ok target) :
+    target.effects = fn.effects ∧ target.implementationEffects = fn.implementationEffects ∧
+      target.typeParameters = fn.typeParameters :=
+  let ⟨a,b,c,_⟩ := resolution pass
+  ⟨a,b,c⟩
+
+theorem resolved_body (pass : resolvedFn ctx fn = .ok target) :
+    resolvedBody ctx fn.typeParameters fn.body = .ok target.body := (resolution pass).2.2.2
+
+def original? (d : Decl) : Option FunctionBody :=
+  match d.value with
+  | .function f => some f.body
+  | .implements _ xs => some (.statements xs)
+  | _ => none
 
 def Separate (m : Interface) (d : Decl) (f : FunctionDecl) (shared : Member) :=
   d.value = .function f ∧ d.isPublic = false ∧ d.name.text ∉ m.privateFinalizers ∧ m.members[d.name.text]? = some shared
@@ -52,24 +67,30 @@ structure Link (ctx : Vive.Surface.Package.Names) (d : Decl) (shared : Member) (
     (params : Array Token) (out : Decl) : Prop where
   name : ctx.resolve d.name = .ok out.name
   public : out.isPublic = (ctx.owner.schemes.contains d.name.text || shared.public)
-  bounds : ∃ fn, out.value = .function fn ∧ Paired shared body fn ∧ fn.typeParameters = params
+  entry : ∃ fn src, out.value = .function fn ∧ Paired shared body fn ∧ fn.typeParameters = params ∧
+    original? d = some src ∧ resolvedBody ctx params src = .ok fn.body
+
+theorem Link.bounds (link : Link ctx d shared val params out) :
+    ∃ fn, out.value = .function fn ∧ Paired shared val fn ∧ fn.typeParameters = params :=
+  let ⟨fn,_,src,bnd,ps,_⟩ := link.entry
+  ⟨fn,src,bnd,ps⟩
 
 theorem separate (sel : Separate ctx.owner d fn shared) (pass : linkDeclaration ctx d = .ok out) :
     Compatible shared fn ∧ Link ctx d shared fn.effects fn.typeParameters out := by
   obtain ⟨eq,priv,ordinary,hit⟩ := sel
   have member : ctx.owner.members.contains d.name.text := by simp [Std.HashMap.contains_eq_isSome_getElem?,hit]
-  simp [linkDeclaration,eq,priv,hit,member,ordinary] at pass
+  simp [linkDeclaration,linkFunction,eq,priv,hit,member,ordinary] at pass
   obtain ⟨g,sel,pass⟩ := bind_ok pass
   obtain ⟨fit,rfl⟩ := shared_iff.mp sel
   obtain ⟨n,res,pass⟩ := bind_ok pass
   obtain ⟨next,made,pass⟩ := bind_ok pass
   cases pass
-  obtain ⟨body,promise,types⟩ := resolved made
-  exact ⟨fit,res,rfl,next,rfl,⟨body,promise⟩,types⟩
+  obtain ⟨grant,promise,types,read⟩ := resolution made
+  exact ⟨fit,res,rfl,next,fn.body,rfl,⟨grant,promise⟩,types,by simp [original?,eq],read⟩
 
 theorem implements (impl : d.value = .implements ps body) (pass : linkDeclaration ctx d = .ok out) :
     ∃ shared, ctx.owner.members[d.name.text]? = some shared ∧ Link ctx d shared none #[] out := by
-  simp only [linkDeclaration,impl] at pass
+  simp only [linkDeclaration,linkFunction,impl] at pass
   split at pass <;> try contradiction
   rename_i shared eq
   split at pass <;> try contradiction
@@ -78,8 +99,8 @@ theorem implements (impl : d.value = .implements ps body) (pass : linkDeclaratio
   obtain ⟨_,got,pass⟩ := bind_ok pass
   obtain ⟨next,made,pass⟩ := bind_ok pass
   cases pass
-  obtain ⟨body,promise,types⟩ := resolved made
-  exact ⟨shared,eq,got,rfl,next,rfl,⟨body,promise⟩,types⟩
+  obtain ⟨grant,promise,types,read⟩ := resolution made
+  exact ⟨shared,eq,got,rfl,next,.statements body,rfl,⟨grant,promise⟩,types,by simp [original?,impl],read⟩
 
 open ViveProofs.Surface.Rewrite (mapM_ok)
 

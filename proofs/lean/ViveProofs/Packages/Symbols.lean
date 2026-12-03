@@ -39,6 +39,26 @@ theorem pick_origin {s : Symbols σ} (pick : s.pick ws n = some w) : w ∈ ws �
   simp only [decide_eq_true_eq] at hit
   exact ⟨List.mem_reverse.mp (List.mem_of_find?_eq_some pick), hit.1⟩
 
+/-- A sparse symbol table with consistent rows exposes exactly the
+    direct obligations introduced at the given name. -/
+theorem offers_iff (agree : ∀ x ∈ ws, ∀ y ∈ ws, s.name x = s.name y → s.offers x k → s.offers y k) :
+    s.Offers ws k n ↔ ∃ x ∈ ws, s.name x = n ∧ s.offers x k := by
+  constructor
+  · rintro ⟨x,read,m⟩
+    obtain ⟨seen,name⟩ := pick_origin read
+    exact ⟨x,seen,name,m⟩
+  · rintro ⟨x,seen,key,offer⟩
+    cases found : s.pick ws n with
+    | none =>
+      classical
+      unfold pick at found
+      have no := List.find?_eq_none.mp found x (List.mem_reverse.mpr seen)
+      simp [key] at no
+      exact (no _ offer).elim
+    | some y =>
+      obtain ⟨seen',name⟩ := pick_origin found
+      exact ⟨y,found,agree _ seen _ seen' (key.trans name.symm) offer⟩
+
 /-- Every inherited symbol has a direct source in the input. -/
 theorem Requires.origin {s : Symbols σ} (h : s.Requires ws n k) : ∃ w ∈ ws, s.offers w k := by
   unfold Requires at h

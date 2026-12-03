@@ -6,6 +6,7 @@ import Vive.Core.ValueInputs
 import Vive.NativeViews
 import Vive.Std.Native
 import Vive.Core.Native.CallOperands
+import Vive.Core.Check.Refusals
 import Vive.Core.CallEffects
 import Vive.Core.Parallel.Site
 import Vive.Core.Native.Operands
@@ -208,6 +209,11 @@ def PlaceMove.render (t : PlaceMove) (layout : Layout) : String :=
   let exchange := t.banks.elim "" fun (a,b) => s!"vive_swap_banks({a}, {b}); "
   exchange ++ layout.transfer t.ty t.destination t.source
 
+/-- With no body, only a sealed worker's published exit can rule out refusal.
+    This affects the reply, never the caller's window preflight or fault cleanup. -/
+def refusalTarget (d : Proc) (yes no : Nat) :=
+  if d.fixedExit #[] then yes else no
+
 def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (callee : CheckedProc)
     (name : String) (args : List Nat) (windows : List CallWindow) (operands : Array String × Array String) : Result Statement := do
   let (actuals,guards) := operands
@@ -225,6 +231,7 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
   if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !direct then
     let selected := "vv_finite_inputs ? " ++ target ++ "_finite" ++ arguments ++ " : " ++ invocation
     return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
+  let no := refusalTarget callee.decl yes no
   let channel := callee.decl.capabilities.entry.ends
   if !e.proc.decl.body[pc]!.tailCall && (channel.tx || channel.rx) then
     let fault : Statement ← if e.faulty.contains name then do
@@ -349,10 +356,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     | .step code ok => return Statement.join " " (code.map Statement.text ++ [go (if ok then yes else no)])
   | .joinStart => e.joined (← Parallel.site e.proc pc)
   | .cmp f x y =>
-    if x == y then return go (if f.eval 0 0 then yes else no)
-    if let some take := e.wordDecisions[pc]? then return go (if take then yes else no)
-    if e.wordGuards && e.storedWords.isSome then
-      if let some take := e.storedWords.comparison? pc f x y then return go (if take then yes else no)
+    if let some take := e.toProcedure.wordDecision? pc f x y then return go (if take then yes else no)
     let test := C.compare f (a x) (a y)
     if e.debugInfo.any (·.stepping) then return cond test yes no
     if let some choice := LiteralBranches.find? e.proc yes no then

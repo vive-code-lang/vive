@@ -1,22 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Worker.Blocks
-import Vive.C.Scalar.DefinitionIndex
+import Vive.C.Views.Worker.Dispatch
+import Vive.C.Views.Counted.Run
 
 /-! Interpret calls in a supplied unit. Each activation owns its
     local words and descriptors. The heap is shared across the
     stack. A return restores the addressed caller objects before
     taking the status-dependent continuation. -/
 namespace Vive.C.Views.Program
-
-abbrev Resolver := String → Option Worker
-
-abbrev Index := Scalar.DefinitionIndex Parser.worker
-def index (texts : List String) : Index texts := Scalar.DefinitionIndex.prepare Parser.worker texts
-def resolve (texts : List String) : Resolver := (index texts).get (·.name)
-
-theorem resolved (t : Index texts) (sym : String) : t.get (·.name) sym = resolve texts sym := by
-  unfold resolve
-  rw [Scalar.DefinitionIndex.first,Scalar.DefinitionIndex.first]
 
 structure Saved where
   worker : Worker
@@ -26,6 +16,8 @@ structure Saved where
 
 inductive Next where
   | go (worker : Worker) (f : Frame) (stack : List Saved)
+  | inside (worker : Worker) (f : Frame) (c : Counted.Cursor) (stack : List Saved)
+  | writing (worker : Worker) (f : Frame) (place : Scalar.Place) (lo : UInt64) (finish : String) (stack : List Saved)
   | stop (ok : Bool) (slots : Slots) (heap : Heap)
   | undefined
 
@@ -37,33 +29,74 @@ def leave (ok : Bool) (slots : Slots) (heap : Heap) : List Saved → Next
 
 def enter (find : Resolver) (site : Call.Site) (caller : Worker) (s : Slots) (m : Heap) (stack : List Saved) : Option Next := do
   if ← site.rejected (lookup caller.vars s) then return .go caller ⟨site.refusal,s,m⟩ stack
-  let w ← find site.symbol
-  let routes ← site.routes caller.vars w.params
+  let target ← find site.symbol
+  let routes ← site.routes caller.vars target.worker.params
   let args ← Call.gather caller.vars s m routes
+  let w ← select find target args
   return .go w (initial w args m) (⟨caller,s,routes,site⟩::stack)
 
-def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
+def first (p : Product) (w : Worker) (f : Frame) (stack : List Saved) : Next :=
+  match p.prepare w.vars f.slots with
+  | none => .undefined
+  | some (updated,lo) => .writing w {f with slots := updated} p.low lo p.finish stack
+
+def last (w : Worker) (f : Frame) (place : Scalar.Place) (lo : UInt64) (finish : String) (stack : List Saved) : Next :=
+  match putWord w.vars f.slots place lo with
+  | none => .undefined
+  | some output => .go w ⟨finish,output,f.heap⟩ stack
+
+def ordinary (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
+  | some (.product p) => first p w f stack
   | some (.call site) => (enter find site w f.slots f.heap stack).getD .undefined
   | _ => match step w f host with
     | .running f => .go w f stack
     | .returned ok s m => leave ok s m stack
     | .undefined => .undefined
 
+def inside (w : Worker) (f : Frame) (c : Counted.Cursor) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
+  match c.step w.vars f host with
+  | some (next,some cursor) => .inside w next cursor stack
+  | some (next,none) => .go w next stack
+  | none => .undefined
+
+/-- One instruction includes any dispatch at its entry. The
+    selected physical label executes with the same frame and heap. -/
+def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
+  match w.fetch f.label with
+  | some (.counted t) =>
+    match t.open? (lookup w.vars f.slots) with
+    | none => .undefined
+    | some none => ordinary find w {f with label := t.gate.no} stack host
+    | some (some c) => inside w {f with label := t.head} c stack host
+  | some (.gate t) =>
+    match t.choose (lookup w.vars f.slots) with
+    | none => .undefined
+    | some label => ordinary find w {f with label} stack host
+  | _ => ordinary find w f stack host
+
+def runFrom (find : Resolver) (host : ByteIO.Host) : Nat → Next → Status
+  | _,.stop ok s m => .returned ok s m
+  | _,.undefined => .undefined
+  | 0,.go _ f _ | 0,.inside _ f .. | 0,.writing _ f .. => .running f
+  | n+1,.go w f stack => runFrom find host n (advance find w f stack host)
+  | n+1,.inside w f c stack => runFrom find host n (inside w f c stack host)
+  | n+1,.writing w f place lo finish stack => runFrom find host n (last w f place lo finish stack)
+
 def execute (find : Resolver) (fuel : Nat) (w : Worker) (f : Frame) (stack : List Saved)
-    (host : ByteIO.Host := Packed.portable) : Status := match fuel with
-  | 0 => .running f
-  | n+1 => match advance find w f stack host with
-    | .go w f stack => execute find n w f stack host
-    | .stop ok s m => .returned ok s m
-    | .undefined => .undefined
+    (host : ByteIO.Host := Packed.portable) : Status :=
+  runFrom find host fuel (.go w f stack)
+
+def launch (find : Resolver) (target : Option Callable) (fuel : Nat) (args : Slots) (heap : Heap)
+    (host : ByteIO.Host := Packed.portable) : Status :=
+  match target.bind (select find · args) with
+  | some w => execute find fuel w (initial w args heap) [] host
+  | none => .undefined
 
 def invoke (texts : List String) (symbol : String) (fuel : Nat) (args : Slots) (heap : Heap)
     (host : ByteIO.Host := Packed.portable) : Status :=
   let idx := index texts
-  let find := idx.get (·.name)
-  match find symbol with
-  | some w => execute find fuel w (initial w args heap) [] host
-  | none => .undefined
+  let find := idx.get Callable.name
+  launch find (find symbol) fuel args heap host
 
 end Vive.C.Views.Program

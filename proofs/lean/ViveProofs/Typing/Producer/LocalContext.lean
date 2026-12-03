@@ -43,7 +43,26 @@ private theorem focused_test (g : Env) (op : Op) : InspectedOp (focus g op) op =
       HasOperands g op ∧ Check.Flow.AccessFacts.Guarded g op := by
     rw [focused_operands]; rfl
   simp only [InspectedOp,same]
+
+private theorem focused_header (g : Env) (op : Op) : CalleeSignature (focus g op) op = CalleeSignature g op := by
+  unfold CalleeSignature
+  split <;> try rfl
+  rename_i n ts args ws
+  simp only [focus,name?,Option.bind]
+  cases g.callee n <;> simp
   rfl
+
+private theorem focused_uses (g : Env) (op : Op) : usedBy (focus g op) op = usedBy g op := by
+  unfold usedBy
+  split <;> try rfl
+  rename_i n ts args ws
+  simp only [focus,name?,Option.bind]
+  cases g.callee n <;> rfl
+
+private theorem focused_permits (g : Env) (op : Op) : positionPermit (focus g op) op = positionPermit g op := by
+  have copy : NoScopedCopies (focus g op) op = NoScopedCopies g op := by
+    unfold NoScopedCopies; rw [focused_uses]; rfl
+  simp only [positionPermit,focused_header,copy]
 
 theorem Context.instruction (c : Context g h code) {pc : Nat} (fetch : code[pc]? = some ins) (ok : Local g pt ins) :
     Local h pt ins := by
@@ -72,7 +91,7 @@ theorem Context.reaching (c : Context g h code) (prop : SlotState → Bool) :
     unfold Residence.destinations
     split <;> try rfl
     rename_i hit
-    simp only [c.policy hit,c.effects hit]
+    simp only [Residence.writes,c.entry,c.policy hit,c.effects hit]
   funext pc i
   simp only [Residence.every,Residence.seed,c.slots,c.entry,Residence.edges,choices]
 
@@ -91,35 +110,72 @@ private theorem Context.predicates (c : Context g h code) :
 private theorem Context.tracking (c : Context g h code) : Tracking g code = Tracking h code := by
   simp only [Tracking,WindowIndex,c.slots,c.predicates]
 
+private theorem Context.placement (c : Context g h code) (t : Residence.Table) :
+    Placement g t code = Placement h t code := by
+  have slot : g.slot = h.slot := by funext i; simp only [Env.slot,c.slots]
+  have same := congrArg Proc.slots c.caller
+  change g.caller.slots = h.caller.slots at same
+  have origin : g.roots = h.roots := by funext i; simp only [Env.roots,slot,same]
+  have places_ : partitioned g = partitioned h := by
+    funext op
+    unfold partitioned
+    split <;> first | rfl | rw [slot]
+  have site (locs pc ins) : placeAt locs g t pc ins = placeAt locs h t pc ins := by
+    cases ins <;> simp only [placeAt,places_,c.slots]
+  simp only [Placement,NoPlaces,DescriptorHomes,PlaceSites,site,Env.ty,origin,slot,c.slots]
+
 private theorem Context.homes (c : Context g h a.code) (same : unhide a = unhide b) : Homes g a = Homes h b := by
   have frame := congrArg CheckedProc.code same
   have graph := congrArg CheckedProc.graph same
   change a.code = b.code at frame
   change a.graph = b.graph at graph
-  simp only [Homes,Placed,←frame,←graph,c.predicates]
+  simp only [Homes,Placed,←frame,←graph,c.predicates,c.placement]
 
-theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (same : unhide a = unhide b) (ok : Inspectable p a plan) : Inspectable q b plan := by
-  obtain ⟨form,exits,window,places,orig,ops⟩ := ok
+private theorem Context.inspectedBody {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
+    (same : unhide a = unhide b) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
+  obtain ⟨form,exits,window,orig,ops⟩ := ok
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
   rw [←public_exits,same,public_exits] at exits
   rw [c.homes same] at orig
-  refine ⟨c.formed same form,exits,?_,?_,orig,?_⟩
+  refine ⟨c.formed same form,exits,?_,orig,?_⟩
   · rwa [c.tracking,code] at window
-  · simpa only [NoPlaces,c.slots] using places
   intro pc op y n hit
   rw [←code] at hit
   rw [←focused_test,←c.focus hit,focused_test]
   exact ops _ _ _ _ hit
 
+theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
+    (same : unhide a = unhide b) (ok : Inspectable p a plan) : Inspectable q b plan := by
+  refine ⟨c.inspectedBody same ok.1,?_,?_⟩
+  · simpa only [Protects,Env.ty,Env.slot,c.slots] using ok.2.1
+  intro pc op y n hit
+  have code := congrArg CheckedProc.code same
+  change a.code = b.code at code
+  rw [←code] at hit
+  rw [←focused_permits,←c.focus hit,focused_permits]
+  exact ok.2.2 _ _ _ _ hit
+
+private theorem Context.localAt (c : Context g h a.code) (same : unhide a = unhide b)
+    (sites : LocalAt g a labels) : LocalAt h b labels := by
+  have code := congrArg CheckedProc.code same
+  change a.code = b.code at code
+  intro pc pt ins hit fetch
+  have raw := code ▸ fetch
+  exact c.instruction raw (sites _ _ _ hit raw)
+
 theorem Context.locallyTyped (c : Context g h a.code) (same : unhide a = unhide b)
     (ok : LocallyTyped g a) : LocallyTyped h b := by
   obtain ⟨t,rows,sites⟩ := ok
+  exact ⟨t,c.report same rows,c.localAt same sites⟩
+
+theorem Context.recognized (c : Context g h a.code) (same : unhide a = unhide b)
+    (ok : Recognized g a) : Recognized h b := by
+  obtain ⟨t,run,rows,sites⟩ := ok
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
-  refine ⟨t,c.report same rows,fun pc pt ins hit fetch => ?_⟩
-  have raw := code ▸ fetch
-  exact c.instruction raw (sites _ _ _ hit raw)
+  refine ⟨t,?_,c.report same rows,c.localAt same sites⟩
+  rw [←code]
+  exact c.table run
 
 end ViveProofs.Typing.Producer

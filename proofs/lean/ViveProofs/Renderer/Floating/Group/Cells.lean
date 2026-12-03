@@ -56,7 +56,7 @@ theorem objects (cells : Stored f s store) (size : s.size = f.worker.vars.length
     obtain ⟨type_, repr⟩ := spec v n slot enc
     exact ⟨_, _, home hit, pos, type_, repr⟩
 
-theorem encodable (shape : Shaped rs (FrameOccupancy.Composition.layout rs t) v) (kind : storage t = some ty) :
+theorem encodable [Reference.Resources] (shape : Shaped rs (FrameOccupancy.Composition.layout rs t) v) (kind : storage t = some ty) :
     ∃ n, representation v = some n := by
   cases t <;> try contradiction
   all_goals cases shape; exact ⟨_,rfl⟩

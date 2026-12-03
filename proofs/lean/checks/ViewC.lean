@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Renderer.Views
+import ViveProofs.Optimization.BitDemand
 import ViveProofs.Supplied
 
 open ViveProofs.Renderer.Views Vive.Compiler.Rendered Vive.Core
@@ -28,6 +29,57 @@ run_cmd
   let altered := header.replace "y + tail - x < width" "y + tail - x <= width"
   if (Vive.C.Views.Runtime.inspect? false altered).isSome then throwError "accepted overlapping adjacent ranges"
 
+  -- The captured validator scans Unicode scalars in eight-byte blocks.
+  let text ← ViveProofs.Supplied.Snapshot.load "../../surface/std/utf8.vive" "../../core/std/utf8.vive"
+  for op in Reference.Library.UTF8.Operation.all do
+    for mode in [false,true] do
+      discard <| IO.ofExcept (Services.UTF8.certify text op.name (request mode) op)
+
+  -- These two C functions form both directions of a field round trip.
+  let be ← ViveProofs.Supplied.Snapshot.loadSurface "../../surface/std/be.vive"
+  for op in Reference.Library.Endian.Operation.all do
+    for mode in [false,true] do
+      discard <| IO.ofExcept (Services.Endian.certify be op.name (request mode) .big op)
+
+  -- The complete emitted text selects a loop with macros. The
+  -- size and unoptimized branches retain the scalar worker.
+  let le ← ViveProofs.Supplied.Snapshot.loadSurface "../../surface/std/le.vive"
+  for op in Reference.Library.Endian.Operation.all do
+    for mode in [false,true] do
+      discard <| IO.ofExcept (Services.Endian.certify le op.name (request mode) .little op (some false))
+  let fast ← IO.ofExcept (Services.Endian.certify le "read" (request true) .little .read (some true))
+  -- A different stride corrupts the second and subsequent bytes.
+  let shifted := fast.code.product.unit.definitions.map (·.replace "+= UINT64_C(8);" "+= UINT64_C(7);")
+  let changed := {fast.code.product.unit with definitions := shifted}
+  if (Native.ViewC.Group.readGroup fast.code.graph "read" fast.code.header.wrapper.target changed).isOk then
+    throwError "accepted the wrong stride for a cached bit position"
+  for wide in [false,true] do
+    unless (Vive.C.Scalar.Header.Product.inspect wide header).isSome do throwError "unproved product helper"
+  let varint ← Vive.Source.load "../../surface/tests/algorithms/storage-uvarint/source.vive"
+  discard <| IO.ofExcept (Document.certifyFiles varint "window" (request false) (profile := some false))
+  let hot ← IO.ofExcept (Document.certifyFiles varint "window" (request false) (profile := some true))
+  -- A premature return in the speed profile's copied loop would
+  -- corrupt long keys while preserving every fallback instruction.
+  let mutate := fun text : String => String.intercalate "\n" ((text.splitOn "\n").map fun line =>
+    if (line.splitOn "_ordered_").length > 1 && (line.splitOn ".data[").length > 1 then (line.splitOn ":").head! ++ ": return false;" else line)
+  let changed := {hot.code.product.unit with definitions := hot.code.product.unit.definitions.map mutate}
+  if (Native.ViewC.Group.readGroup hot.code.graph "window" hot.code.header.wrapper.target changed).isOk then
+    throwError "accepted a copied loop that refuses every long key"
+
+  -- Four calls share a helper whose shifted 32-bit locals are
+  -- justified by the field widths supplied by every caller.
+  let base64 ← Vive.Compiler.load "../../core/std/base64.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) base64 "base64_encode_four")
+
+  -- The range version tests stop <= length once. Each loop
+  -- iteration loads start and then chases the byte it just read.
+  let loops ← Vive.Compiler.load "../../core/bench/optimizer/byte-loops/loops.vive"
+  let chase ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) loops "chase_range")
+  let defs := chase.product.unit.definitions.map (·.replace "if (a2 <= a0.len) return" "if ((*a1) <= a0.len) return")
+  let altered := {chase.product.unit with definitions := defs}
+  if (Native.ViewC.Group.inspect chase.graph "chase_range" chase.header.wrapper.target altered).isOk then
+    throwError "accepted a range version with a different loop limit"
+
   -- A four-range cached preflight, two of them read-only.
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")
@@ -43,6 +95,9 @@ run_cmd
   -- Sign extension uses a width-specific C helper. The complete
   -- worker proof requires its actual declaration in the same unit.
   let math ← Vive.Compiler.load "../../core/bench/optimizer/word-narrow/words.vive"
+  -- The local in fields holds a 32-bit mask and the results of
+  -- three different packed byte reads, including their short edges.
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) math "fields")
   let signs ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) math "product_call")
   let missing := {signs.product.unit with declarations := []}
   if (Native.ViewC.Group.inspect signs.graph "product_call" signs.header.wrapper.target missing).isOk then
@@ -120,3 +175,42 @@ run_cmd
 
   let pairs ← Vive.Compiler.load "../../core/spec/examples/storage-u48.vive"
   discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) pairs "swap_field")
+
+  -- The helper returns only bits 12..19 to the first caller. The
+  -- other caller has an exit that exposes the entire decoded word.
+  let masks ← Vive.Compiler.load "../../core/tests/integration/checked_optimizer/accesses.vive"
+  for name in ["header_through_calls","header_full_exit"] do
+    let (reachable,_) ← IO.ofExcept (masks.reachableNamed name)
+    let prepared ← IO.ofExcept ((request false).prepare reachable name)
+    unless (ViveProofs.Optimization.BitDemand.inspect? prepared.lowering name).isSome do
+      throwError "unproved physical reads for {name}"
+    if name == "header_full_exit" then
+      let cut : BitDemand.Flow.Reads := fun _ _ l => (BitDemand.window? l 0xff000).getD (.full l)
+      if (BitDemand.Flow.audit prepared.lowering.graph name cut).isSome then
+        throwError "accepted a shortened field whose full value is returned"
+
+  -- This displacement and its matching shift select a valid big-endian
+  -- field inside the logical read. They lose the low four required bits.
+  let cut ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) masks "header_through_calls")
+  let defs := cut.product.unit.definitions.map fun text =>
+    (text.replace "+ 5" "+ 4").replace "(value << 8)" "(value << 16)"
+  let wrong := {cut.product.unit with definitions := defs}
+  if (Native.ViewC.Group.readGroup cut.graph "header_through_calls" cut.header.wrapper.target wrong).isOk then
+    throwError "accepted an incorrect field across a helper call"
+
+  -- The helper reads a caller's automatic word through its address.
+  -- The first two clients need only a field of the underlying load.
+  for name in ["borrowed_call","borrowed_header","borrowed_copy"] do
+    let (selected,_) ← IO.ofExcept (masks.reachableNamed name)
+    for mode in [false,true] do
+      discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) selected name masks)
+
+  let name := "borrowed_call"
+  let (selected,_) ← IO.ofExcept (masks.reachableNamed name)
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) selected name masks)
+  let u := a.product.unit
+  let width := u.declarations.map (·.replace "const uint64_t *vv_ref_" "const uint32_t *vv_ref_")
+  let conflict := u.definitions.map (·.replace "s6, &s5" "s6, &s4")
+  for changed in [{u with declarations := width},{u with definitions := conflict}] do
+    if (Native.ViewC.Group.readGroup a.graph name a.header.wrapper.target changed).isOk then
+      throwError "accepted an invalid pointer to a captured word"

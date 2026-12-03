@@ -26,7 +26,7 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Bool) 
     none
   primitive op f m := metrics.effect? op f m <|> structured? (values true) op f m
 
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Bool Mark (Payload Mark Bool) p where
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Bool Mark (Payload Mark Bool) p where
   all := [false,true]
   covers := by intro s; cases s <;> decide
   classify := live

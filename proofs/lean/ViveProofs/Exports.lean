@@ -7,6 +7,7 @@ import ViveProofs.Exports.Conversion.BFloat16
 import ViveProofs.Exports.Conversion.Binary16
 import ViveProofs.Exports.Conversion.Order
 import ViveProofs.Exports.Floating.Integer
+import ViveProofs.Exports.Floating.Hosted.Source
 import ViveProofs.Exports.Floating.Typed
 import ViveProofs.Exports.Floating.Patterns
 import ViveProofs.Exports.Floating.Runtime
@@ -21,11 +22,21 @@ import ViveProofs.Exports.Target
     lexical interpreter of an original text or file graph.
     `Exports.Conversion.bfloat_widen` and `bfloat_narrow` give the exact
     caller store of public bfloat16 conversions on every input word.
+    `Exports.Floating.Hosted.source_iff` identifies the public C
+    outcomes of a mixed numerical caller and the selected source
+    execution. A single state threads through all numerical and
+    external services. External symbol prototypes come from the
+    emitted declarations. Failed preflight leaves both that state
+    and the caller store intact. Source refusal preserves the caller
+    store after effects, and success publishes the typed result.
     `Exports.Floating.linked_reference` gives source equivalence for
     a mixed scalar export and its nested call group linked to the
     reference IEEE primitives.
     `Exports.Floating.linked_forward` gives its bounded return and
     permitted source values under an admitted numerical host.
+    `Exports.Floating.permitted_formula_iff` characterizes all source
+    results, and `optimized_iff` equates them across distinct formulas
+    with a common payload policy.
     `Exports.Floating.public_formula` composes the permitted source
     computation with an independently verified arithmetic expression.
     `runtime_direct` and `runtime_carried` give the bounded result,

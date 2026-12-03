@@ -35,12 +35,12 @@ theorem Complete.exact {Q : Type} {spec : Interface Q o} (c : Complete s spec) (
   · rintro ⟨q,_,e⟩; exact ⟨q,e⟩
   · rintro ⟨q,e⟩; exact ⟨q,spec.covers q,e⟩
 
-private def collect {Q : Type} [DecidableEq Q] {P : Q → Type} (check : (q : Q) → Result (P q)) :
+def Interface.collect {Q : Type} [DecidableEq Q] {P : Q → Type} (check : (q : Q) → Result (P q)) :
     (qs : List Q) → Result ((q : Q) → q ∈ qs → P q)
   | [] => pure (fun _ h => by contradiction)
   | k::ks => do
     let c ← check k
-    let more ← collect check ks
+    let more ← Interface.collect check ks
     return fun q h => if e : k = q then e ▸ c else more q ((List.mem_cons.mp h).resolve_left (Ne.symm e))
 
 def Interface.certify [DecidableEq Q] (spec : Interface Q o) (s : Supplied.Snapshot o) : Result (Complete s spec) := do

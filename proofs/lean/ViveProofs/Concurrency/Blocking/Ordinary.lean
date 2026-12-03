@@ -19,9 +19,10 @@ open Reference.Interleaving
 open Effects.Control (Handles Execution)
 open Progress (Resources)
 
-variable {p : Checked} {cert : Effects.Control.Certificate p name} {a : Activation}
+variable {contracts : Effects.Control.Contracts}
+variable {p : Checked} {cert : Effects.Control.Certificate p name contracts} {a : Activation}
 
-def Moves (c : Effects.Control.Certificate p name) (env : Handles) (who : Actor) (v : State)
+def Moves (c : Effects.Control.Certificate p name contracts) (env : Handles) (who : Actor) (v : State)
     (resources : Resources) (t : Task) :=
   ∃ w n, Execution c env w n ∧ n.resources = resources ∧ Patch who t v n
 

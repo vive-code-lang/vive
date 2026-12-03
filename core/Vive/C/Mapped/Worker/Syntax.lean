@@ -1,18 +1,21 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Projection
+import Vive.C.Mapped.Owners.Syntax
 import Vive.C.Scalar.Worker
 import Vive.Core.IR.Word
 
-/-! Storage and control flow in the subset of C used by immutable
-record workers. Parameters use their declaration order and locals their numbered C names. A record
-value is a pointer and a restricted formal can itself point to a
-record-pointer variable. -/
+/-! Storage and control flow of C workers using borrowed records
+and automatic word products. Parameters use declaration order, and
+locals take the index given by their C names. A borrowed record is a
+pointer. An automatic product holds its fields in the worker frame. -/
 namespace Vive.C.Mapped.Body
 
 open Vive.Core.IR (Arg Cmp)
 
 inductive CType where
+  | owner
   | word | flag | text | sequence | object (name : String)
+  | product (alias : String) (width : Nat)
   deriving DecidableEq, Repr
 
 structure Variable where
@@ -60,7 +63,47 @@ structure Invocation where
   no : String
   deriving Repr, DecidableEq
 
+structure ProductMove where
+  pack : Bool
+  object : Nat
+  fields : List Nat
+  first : Nat
+  deriving DecidableEq, Repr
+
+structure Gate where
+  counter : Nat
+  limit : Nat
+  minimum : UInt64
+  view : Nat
+  scale : UInt64
+  deriving Repr, DecidableEq
+
+structure Branch where
+  test : Test
+  yes : String
+  no : String
+  deriving Repr, DecidableEq
+
+abbrev Updates := List (Nat × Scalar.Expr)
+
+structure Iteration where
+  lap : Nat
+  laps : Nat
+  initial : Updates
+  advance : Updates
+  deriving Repr, DecidableEq
+
+structure Region where
+  gate : Gate
+  iteration : Option Iteration
+  slow : Branch
+  fast : Branch
+  deriving Repr, DecidableEq
+
 inductive Block where
+  | owner (op : Owners.Operation)
+  | ordered (region : Region) (entry : Bool)
+  | product (op : ProductMove) (next : String)
   | ret (ok : Bool)
   | jump (target : String)
   | fragment (part : Scalar.Fragment)

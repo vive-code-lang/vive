@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Fresh
+import Vive.Compiler.Correspondence.Lexical.Responses
 import Vive.Compiler.Correspondence.Lexical.Vacancies
 import Vive.Compiler.Correspondence.Lexical.Restoration
 
@@ -9,7 +10,7 @@ import Vive.Compiler.Correspondence.Lexical.Restoration
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.Reference
 
-private theorem restored (inside : i < saved.size) (once : outs.Nodup) (seen : i ∈ outs) :
+theorem restored (inside : i < saved.size) (once : outs.Nodup) (seen : i ∈ outs) :
     (restoreArgs saved (ins++outs) returned)[i]? = some returned[ins.length+outs.idxOf i]! := by
   induction outs generalizing ins with
   | nil => cases seen
@@ -21,34 +22,6 @@ private theorem restored (inside : i < saved.size) (once : outs.Nodup) (seen : i
     · have mem : i ∈ js := (List.mem_cons.mp seen).resolve_left (Ne.symm eq)
       have r := ih (ins := ins++[j]) ok mem
       simpa [List.idxOf_cons,show (j == i) = false by simp [eq],Nat.add_assoc,Nat.add_comm 1 (js.idxOf i)] using r
-
-private theorem result_at (fresh : vacant slots outs) (once : outs.Nodup) (seen : i ∈ outs)
-    (out : emitted ins.length outs.length value returned) :
-    (writeback slots ins outs returned)[i]? = some (((value.getD [])[outs.idxOf i]?).map Value.word) := by
-  have inside := (Array.getElem?_eq_some_iff.mp (fresh i seen)).1
-  have idx : outs.idxOf i < outs.length := List.idxOf_lt_length seen
-  rw [writeback,restored (by simpa [moveArgs_size]) once seen]
-  simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,out.2 _ idx]
-
-def Shape.options (s : Shape) : List (Option Row) := none :: s.rows.map some
-
-def fitsReply : Option Row → Option Packet → Prop
-  | none,none => True
-  | some r,some ws => r.holds ws
-  | _,_ => False
-
-theorem published.reply (out : published i d value slots) : ∃ r ∈ d.options, fitsReply r value := by
-  cases value with
-  | none => exact ⟨none,by simp [Shape.options],True.intro⟩
-  | some ws =>
-    obtain ⟨r,hit,h⟩ := out.2 ws rfl
-    exact ⟨some r,by simp [Shape.options,hit],h⟩
-
-theorem fitsReply.width (h : fitsReply r v) : r.map List.length = v.map List.length := by
-  cases r <;> cases v <;> first | rfl | exact congrArg some (Row.size h).symm | cases h
-
-theorem fitsReply.flag (h : fitsReply r v) : r.isSome = v.isSome := by
-  cases r <;> cases v <;> first | rfl | cases h
 
 def replyFacts (s : State) (mode : Option Row) :=
   let row := mode.getD []
@@ -84,16 +57,37 @@ private theorem Cell.passed_ok {i : Nat} {c : Cell} (h : c.holds v slots[i]?) (k
   · obtain ⟨p,d,eq,k,seen⟩ := h
     exact ⟨p,d,eq,k,keep i (.bytes d) seen⟩
 
-def State.reply (s : State) (ins outs : List Nat) (mode : Option Row) : State :=
+private def cell : Option Nat → Cell
+  | none => .vacant
+  | some i => .word (.input i)
+
+private theorem cell_ok {value : Option Packet} {v : Valuation} {ret : Slots} {j : Nat} (ok : Encoding.restored pos (value.getD []) ret[j]?) :
+    (cell pos).holds (v.next value) (some ret[j]!) := by
+  cases pos with
+  | none =>
+    change ret[j]? = some none at ok
+    simp [cell,Cell.holds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,ok]
+  | some k =>
+    obtain ⟨x,reply,actual⟩ := ok
+    obtain ⟨fit,eq⟩ := List.getElem?_eq_some_iff.mp reply
+    simp [cell,Cell.holds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,actual,
+      Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend,fit,eq]
+
+def State.reply (s : State) (ins outs : List Nat) (mode : Option Row) (code : Encoding := .packet)
+    (carried : Nat → Option Nat := fun _ => none) : State :=
   let row := mode.getD []
   let k := row.length
   let bank := Bank.ofFn s.bank.cells.size fun i =>
-    if i ∈ outs then if mode.isSome then Cell.word (.input (outs.idxOf i)) else .vacant
-    else if i ∈ ins then (s.bank i).passed.shift k else (s.bank i).shift k
+    if i ∈ outs then cell (code.position (code.status mode) ins.length (ins.length+outs.idxOf i))
+    else if i ∈ ins then
+      match carried i with
+      | some j => .word (.input j)
+      | none => (s.bank i).passed.shift k
+    else (s.bank i).shift k
   ⟨replyFacts s mode,bank,s.sizes.shift k⟩
 
 private theorem State.Valid.remeasure (h : State.Valid s v slots width) (mode : fitsReply r value) :
-    (s.reply ins outs r).sizes.valid (v.next value) := by
+    (s.reply ins outs r code carried).sizes.valid (v.next value) := by
   simpa only [State.reply,Valuation.next,←Row.size mode.holds] using Measures.shift_valid (ws := value.getD []) h.measured
 
 theorem State.Valid.receive (h : State.Valid s v slots width) (mode : fitsReply r value) :
@@ -103,9 +97,12 @@ theorem State.Valid.receive (h : State.Valid s v slots width) (mode : fitsReply 
   intro i
   simpa [←Row.size mode.holds,Valuation.next,Valuation.prepend] using Cell.shift_holds (ws := value.getD []) (h.bank i)
 
-theorem State.Valid.reply (h : State.Valid s v slots width) (fresh : vacant slots outs) (once : outs.Nodup)
-    (kept : keptViews slots (writeback slots ins outs returned)) (out : emitted ins.length outs.length value returned) (mode : fitsReply r value) :
-    (s.reply ins outs r).Valid (v.next value) (writeback slots ins outs returned) width := by
+theorem State.Valid.reply {value : Option Packet} {returned : Slots} (h : State.Valid s v slots width) (fresh : vacant slots outs) (once : outs.Nodup)
+    (kept : keptViews slots (writeback slots ins outs returned)) (code : Encoding)
+    (out : ∀ j < outs.length, Encoding.restored (code.position (code.status r) ins.length (ins.length+j)) (value.getD []) returned[ins.length+j]?)
+    (arg : ∀ {i j}, carried i = some j → Encoding.restored (some j) (value.getD []) (writeback slots ins outs returned)[i]?)
+    (mode : fitsReply r value) :
+    (s.reply ins outs r code carried).Valid (v.next value) (writeback slots ins outs returned) width := by
   have count := Row.size mode.holds
   refine ⟨?_,?_,by simpa [writeback,moveArgs_size,restoreArgs_size] using h.size,h.remeasure mode⟩
   · exact replyFacts_holds mode h
@@ -113,17 +110,19 @@ theorem State.Valid.reply (h : State.Valid s v slots width) (fresh : vacant slot
     intro i
     simp only [State.reply,←count,mode.flag]
     by_cases hit : i ∈ outs
-    · rw [if_pos hit,result_at fresh once hit out]
-      cases value with
-      | none => simp [Cell.holds]
-      | some ws =>
-        have size := out.1 ws rfl
-        have idx : outs.idxOf i < ws.length := by rw [size]; exact List.idxOf_lt_length hit
-        simp [Cell.holds,Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend,idx]
+    · have inside := (Array.getElem?_eq_some_iff.mp (fresh i hit)).1
+      rw [if_pos hit,writeback,restored (by simpa [moveArgs_size]) once hit]
+      exact cell_ok (out _ (List.idxOf_lt_length hit))
     simp only [if_neg hit]
-    by_cases arg : i ∈ ins
-    · rw [if_pos arg]; exact Cell.shift_holds (ws := value.getD []) (Cell.passed_ok (h.bank i) kept)
-    rw [if_neg arg,writeback,Range.call_other _ _ _ _ (by simp [arg,hit])]
+    by_cases input : i ∈ ins
+    · rw [if_pos input]
+      cases known : carried i with
+      | none => exact Cell.shift_holds (ws := value.getD []) (Cell.passed_ok (h.bank i) kept)
+      | some j =>
+        obtain ⟨w,word,found⟩ := arg known
+        obtain ⟨fit,eq⟩ := List.getElem?_eq_some_iff.mp word
+        simp [found,Cell.holds,Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend,fit,eq]
+    rw [if_neg input,writeback,Range.call_other _ _ _ _ (by simp [input,hit])]
     exact Cell.shift_holds (h.bank i)
 
 end Vive.Compiler.Correspondence.Lexical

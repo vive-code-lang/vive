@@ -20,7 +20,7 @@ open Vive.Compiler.Rendered (Request)
 open Vive.Compiler.Rendered.Host (Head Certificate Optimized)
 open ViveProofs.HostEntry (Prepared Initial)
 open Renderer.Optimization (Completed completed_certificate)
-variable {input : Checked} {name : String} {req : Request} {e : Export input name req}
+variable {input : Checked} {name : String} {req : Request} {e : Export input name req issued_}
 variable {xs : List HostInput} {heap : Heap} {space : Space} {caller : Store} {policy : RunPolicy}
 
 def witnessFor? (c : Certificate e) (space : Space) (heap : Heap) (xs : List HostInput) :
@@ -64,7 +64,7 @@ variable (objects : ¬e.byValue → Tuple.Writable (e.wrapper.destinations heap)
 def Reports (input : Checked) (name : String) (xs : List HostInput) (policy : RunPolicy) (answer : Option (List UInt64)) :=
   ∃ fuel r bs, runHostObserved input name xs fuel policy = .ok (r,bs) ∧ packet r = answer
 
-def Delivers (e : Export input name req) (header : String) (clang : Bool) (hints : Vive.C.Scalar.Helpers)
+def Delivers (e : Export input name req issued_) (header : String) (clang : Bool) (hints : Vive.C.Scalar.Helpers)
     (heap : Heap) (space : Space) (caller : Store) (answer : Option (List UInt64)) :=
   ∃ fuel result, Bodies.run e.product e.image.args header clang hints heap space caller fuel = some result ∧
     Tuple.Reply e.byValue e.image.count (e.wrapper.destinations heap) caller result answer
@@ -72,7 +72,7 @@ def Delivers (e : Export input name req) (header : String) (clang : Bool) (hints
 /-- Each finite result of either runner has a corresponding result
 of the other, with the original host regions and an initialized
 packet on success. The C invocation is defined at every budget. -/
-structure Equivalent (e : Export input name req) (xs : List HostInput) (policy : RunPolicy) (header : String) (clang : Bool)
+structure Equivalent (e : Export input name req issued_) (xs : List HostInput) (policy : RunPolicy) (header : String) (clang : Bool)
     (hints : Vive.C.Scalar.Helpers) (heap : Heap) (space : Space) (caller : Store) : Prop where
   safe : ∀ k, ∃ actual, Bodies.run e.product e.image.args header clang hints heap space caller k = some actual ∧
     actual ≠ .undefined

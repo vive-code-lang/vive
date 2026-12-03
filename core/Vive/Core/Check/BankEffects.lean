@@ -5,7 +5,8 @@ import Vive.Core.CallEffects
 namespace Vive.Core.BankEffects
 
 abbrev Formal := ProcInstance × Nat
-private abbrev Uses := Result (Array (Result (List Formal)))
+abbrev Slots := Array (Result (List Formal))
+abbrev Uses := Result Slots
 abbrev Index := Std.HashMap String (CheckedProc × Thunk Uses)
 
 /-- A move can import a saved stack from either formal, even a vacant one.
@@ -18,29 +19,45 @@ def needsBank (arity : Nat) (observe saves : Bool) : Op → Bool
   | .move src dst => (observe || saves) && (src < arity || dst < arity)
   | _ => false
 
-private def writes (arity : Nat) : Instr → List Nat
+def writes (arity : Nat) : Instr → List Nat
   | .step (.bank (.save i _)) .. | .step (.bank (.restore _ i)) .. => [i]
   | .step (.bank .cleanup) .. => List.range arity
   | .step (.move src dst) .. => [src,dst]
   | _ => []
 
+def inherited (q : CheckedProc) :=
+  match q.decl.nativeLeaf with
+  | some (.linked w) => w.byteBankWrites
+  | _ => []
+
+def initial (arity : Nat) (imports : List Nat) : Slots :=
+  imports.foldl (fun rows i => rows.set! i (.error "The linked worker may change that bank."))
+    (Array.replicate arity (.ok []))
+
+@[inline] def localWrite (body : Array Line) (arity pc : Nat) (rows : Slots) (i : Nat) : Slots :=
+  if i < arity && rows[i]!.isOk then
+    let line := body[pc]!
+    rows.set! i (.error s!"'{line.words.head!}' at {line.location} may change that bank.")
+  else rows
+
+@[inline] def pass (arity : Nat) (to_ : ProcInstance) (rows : Slots) (arg : Nat × Nat) : Slots :=
+  let (i,j) := arg
+  if i < arity then rows.modify i (·.map ((to_,j) :: ·)) else rows
+
+def observe (body : Array Line) (arity : Nat) (rows : Slots) (site : Instr × Nat) : Slots :=
+  let (ins,pc) := site
+  let rows := (writes arity ins).foldl (localWrite body arity pc) rows
+  match ins with
+  | .step (.call name types args _) .. => args.zipIdx.foldl (pass arity ⟨name,types⟩) rows
+  | _ => rows
+
 /-- Index the first local write or the forwarded positions of each formal. -/
-private def uses (proc : CheckedProc) : Uses := do
+def uses (proc : CheckedProc) : Uses := do
   let arity := proc.decl.args.length
-  if proc.decl.isMethod then return Array.replicate arity (.error "The worker implementation is unresolved.")
-  let mut rows := Array.replicate arity (.ok [] : Result (List Formal))
-  if let some (.linked worker) := proc.decl.nativeLeaf then
-    for i in worker.byteBankWrites do
-      rows := rows.set! i (.error "The linked worker may change that bank.")
-  for (ins,pc) in ← proc.reachable do
-    for i in writes arity ins do
-      if i < arity && rows[i]!.isOk then
-        let line := proc.decl.body[pc]!
-        rows := rows.set! i (.error s!"'{line.words.head!}' at {line.location} may change that bank.")
-    if let .step (.call name types args _) .. := ins then
-      for (i,j) in args.zipIdx do
-        if i < arity then rows := rows.modify i (·.map ((⟨name,types⟩,j) :: ·))
-  return rows
+  if proc.decl.isMethod then
+    return Array.replicate arity (.error "The worker implementation is unresolved.")
+  let rows := initial arity (inherited proc)
+  return (← proc.reachable).foldl (observe proc.decl.body arity) rows
 
 /-- Each body is indexed once on first demand, across all type tuples. -/
 def index (procs : Std.HashMap String CheckedProc) : Index :=
@@ -59,7 +76,7 @@ def conditional (methods : MethodTable) (key : Formal) : Bool := Id.run do
     (choices.receiverTarget? inst.types).isNone && (choices.familyTarget? inst.types).isNone)
 
 /-- Select the implementation after substituting the caller's types. -/
-private def forwarding (methods : MethodTable) (tables : Index) : Formal → Result (List Formal)
+def forwarding (methods : MethodTable) (tables : Index) : Formal → Result (List Formal)
   | (call,i) => do
     let inst ← methods.select call
     let some (proc,table) := tables[inst.name]? | throw s!"unknown procedure '{inst.name}'"
@@ -75,36 +92,41 @@ def shared (methods : MethodTable) (tables : Index) (key : Formal) (stop : Forma
   Analysis.Reachable.reachableFromRoots [key] fun x =>
     if stop x then .ok [] else forwarding methods tables x
 
-/-- Expand each demanded formal once. A write or unresolved target requires
-    an exclusive bank at every caller position that forwards to it. -/
-def byteBankWrites (p : Checked) (procs : Std.HashMap String CheckedProc) (banked : String → Bool) :
-    Result (Std.HashMap String (List Nat)) := do
-  let roots := p.procs.flatMap fun q =>
+def demand (p : Checked) (banked : String → Bool) :=
+  p.procs.flatMap fun q =>
     if !banked q.decl.name then [] else q.decl.args.zipIdx.filterMap fun (s,i) =>
       if s.ty.isByteView then some (ProcInstance.mk q.decl.name (q.decl.params.map Ty.var),i) else none
+
+/-- A missing forwarding row requires exclusive use of its bank. -/
+def next? (methods : MethodTable) (tables : Index) (key : Formal) :=
+  if conditional methods key then none else (forwarding methods tables key).toOption
+
+structure UsesGraph where
+  edges : List (Formal × Formal) := []
+  conflicts : List Formal := []
+
+def UsesGraph.add (g : UsesGraph) (row : Formal × Option (List Formal)) : UsesGraph :=
+  match row.2 with
+  | none => {g with conflicts := row.1 :: g.conflicts}
+  | some children => {g with edges := children.foldl (fun es child => (row.1,child) :: es) g.edges}
+
+/-- Expand each demanded formal once, then propagate conflicts back
+    to callers at the positions from which the bank was passed. -/
+def affected (roots : List Formal) (outgoing : Formal → Option (List Formal)) : Result (List Formal) := do
+  let g ← Analysis.Reachable.foldFromRoots roots (fun k => (k,outgoing k)) (fun row => .ok (row.2.getD []))
+    UsesGraph.add {}
+  dependents g.value.edges g.value.conflicts
+
+def masks (roots : List Formal) (selected : Std.HashSet Formal) : Std.HashMap String (List Nat) :=
+  roots.foldr (fun k table =>
+    if selected.contains k then table.alter k.1.name fun xs => some (k.2 :: xs.getD []) else table) {}
+
+def byteBankWrites (p : Checked) (procs : Std.HashMap String CheckedProc) (banked : String → Bool) :
+    Result (Std.HashMap String (List Nat)) := do
+  let roots := demand p banked
   if roots.isEmpty then return {}
   let tables := index procs
-  let mut pending := roots
-  let mut seen : Std.HashSet Formal := {}
-  let mut edges := []
-  let mut seeds := []
-  while !pending.isEmpty do
-    let key := pending.head!
-    pending := pending.tail!
-    if seen.contains key then continue
-    seen := seen.insert key
-    if conditional p.methods key then
-      seeds := key :: seeds
-      continue
-    match forwarding p.methods tables key with
-    | .error _ => seeds := key :: seeds
-    | .ok targets =>
-      for t in targets do edges := (key,t) :: edges
-      pending := targets ++ pending
-  let affected := Std.HashSet.ofList (← dependents edges seeds)
-  let mut masks := {}
-  for key in roots.reverse do
-    if affected.contains key then masks := masks.alter key.1.name fun a => some (key.2 :: a.getD [])
-  return masks
+  let positions ← affected roots (next? p.methods tables)
+  return masks roots (.ofList positions)
 
 end Vive.Core.BankEffects

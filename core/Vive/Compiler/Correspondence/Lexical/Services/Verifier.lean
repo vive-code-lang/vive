@@ -15,10 +15,12 @@ def Verifier.supply (p : Program) (v : Lexical.Verifier p) (impl : Contracts) :
     return (⟨d.val.supply p (impl n),Program.supply_iff.mpr ⟨d.val,d.property,rfl⟩⟩,hint)
   calls := fun n => (v.calls n).filter fun k => (p k).isSome
   size := v.size
+  plans := v.plans
 
 def certifyContracts (c : Catalog) (impl : Contracts) (graph : Checked) (named : Selection.Names) (root : String)
-    (enabled := false) : Result (Certificate ((Program.catalog c).supply impl) graph root root [] enabled) :=
-  verify (Verifier.supply (Program.catalog c) (catalogVerifier c) impl) graph (physical named) root root [] enabled
+    (enabled := false) (nominal := false) (encoding := Encoding.packet) :
+    Result (Certificate ((Program.catalog c).supply impl) graph root root [] enabled nominal encoding) :=
+  verify (Verifier.supply (Program.catalog c) (catalogVerifier c) impl) graph (physical named) root root [] enabled nominal encoding
 
 def Program.linked (front : Surface.Frontend) (env : Services.Declarations) :=
   (Program.ofModule front.checked).supply (Services.supplied front env)
@@ -34,8 +36,9 @@ def Program.client (c : Catalog) (input : Checked) :=
   (Program.catalog c).supply (Services.declared c input)
 
 def certifyClient (c : Catalog) (input : Checked) (graph : Checked) (named : Selection.Names) (root : String)
-    (enabled := false) : Result (Certificate (Program.client c input) graph root root [] enabled) :=
-  certifyContracts c (Services.declared c input) graph named root enabled
+    (enabled := false) (nominal := false) (encoding := Encoding.packet) :
+    Result (Certificate (Program.client c input) graph root root [] enabled nominal encoding) :=
+  certifyContracts c (Services.declared c input) graph named root enabled nominal encoding
 
 end Borrowed
 

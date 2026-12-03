@@ -137,6 +137,11 @@ def Interface.collectImport (path : String) (m : Interface) (i : ImportDecl) : R
   return {m with imports := m.imports.insert i.alias.text i.path.text}
 
 /-- Numeric declarations in the same unit share a lazily indexed document. -/
+def declaredMember (path : String) (d : Decl) (f : FunctionDecl) : Result Member := do
+  let some result := f.result | failAt path d.name.toSite "S_SIGNATURE" "a shared procedure needs a result contract"
+  if f.params.any (·.type.isNone) then failAt path d.name.toSite "S_SIGNATURE" "a shared parameter requires an explicit type"
+  return ⟨d.name,d.isPublic,f.params,result,f.effects.getD #[],f.exits⟩
+
 def Interface.collectDeclaration (source : ParsedModule) (path : String) (body : Bool) (sourceText : String)
     (state : Interface × Option Authoring.Document) (d : Decl) : Result (Interface × Option Authoring.Document) := do
   let (m,document) := state
@@ -162,9 +167,7 @@ def Interface.collectDeclaration (source : ParsedModule) (path : String) (body :
       if m.members.contains d.name.text || m.forwards.contains d.name.text then
         failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared declaration {d.name.text}"
       return ({m with forwards := m.forwards.insert d.name.text d,order := m.order.push d.name.text},document)
-    let some result := f.result | failAt path d.name.toSite "S_SIGNATURE" "a shared procedure needs a result contract"
-    if f.params.any (·.type.isNone) then failAt path d.name.toSite "S_SIGNATURE" "a shared parameter requires an explicit type"
-    let m ← m.insertMember ⟨d.name,d.isPublic,f.params,result,f.effects.getD #[],f.exits⟩
+    let m ← m.insertMember (← declaredMember path d f)
     return (m,document)
   | _ =>
     if m.types.contains d.name.text || m.schemes.contains d.name.text then failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared type {d.name.text}"
@@ -179,12 +182,12 @@ def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (b
 
 def textToken (text : String) : Token := (Site.atPosition 0 0).token text
 
-private def typeToJson : TypeRef → Json
+def typeToJson : TypeRef → Json
   | .named t => toJson t.text
   | .host t => Json.mkObj [("host",toJson t.text)]
   | .result a b => Json.mkObj [("Result",toJson #[a.text,b.text])]
 
-private def typeFromJson (j : Json) : Result TypeRef := do
+def typeFromJson (j : Json) : Result TypeRef := do
   if let .str n := j then return .named (textToken n)
   if let .ok (args : Array String) := j.getObjValAs? (Array String) "Result" then
     if let #[a,b] := args then return .result (textToken a) (textToken b)
@@ -222,24 +225,32 @@ private def typeDeclFrom (j : Json) : Result DeclValue := do
     return .sum (← vs.mapM fun (n,ts) => do pure (textToken n, ← ts.mapM typeFromJson))
   | s => throw s!"unknown shared type {s}"
 
+def paramToJson (p : ParamDecl) :=
+  Json.arr #[.str p.name.text,.str p.mode.spelling,typeToJson p.type.get!]
+
+def originFields (params : Array ParamDecl) :=
+  params.toList.filterMap fun p => p.origin.map fun q => (p.name.text, toJson q.text)
+
 def Member.api (f : Member) : Json :=
   let exits := if f.exits.isEmpty then .null else Json.mkObj (f.exits.toList.map fun e =>
     (e.edge.text,Json.arr #[toJson (e.live.map (·.text)),toJson e.tag.text,toJson (e.payload.map (·.text))]))
-  let origins := f.params.toList.filterMap fun p => p.origin.map fun q => (p.name.text, toJson q.text)
+  let origins := originFields f.params
   Json.mkObj <| (if origins.isEmpty then [] else [("origins",Json.mkObj origins)]) ++
     [("name",toJson f.name.text),("public",toJson f.public),("effects",toJson (f.effects.map (·.text))),
-    ("params",toJson (f.params.map fun p => Json.arr #[.str p.name.text,.str p.mode.spelling,typeToJson p.type.get!])),
+    ("params",toJson (f.params.map paramToJson)),
     ("result",typeToJson f.result),("exits",exits)]
+
+def memberParam (j v : Json) : Result ParamDecl := do
+  let #[.str n,.str mode,ty] ← v.getArr? | throw "invalid shared parameter"
+  let m ← match mode with
+    | "value" => pure ParamMode.value | "view" => pure .view | "edit" => pure .edit | "take" => pure .take
+    | other => throw s!"unknown shared parameter mode {other}"
+  let origin := (j.getObjVal? "origins").toOption.bind fun xs => (xs.getObjValAs? String n).toOption
+  return {name := textToken n, mode := m, type := some (← typeFromJson ty), origin := origin.map textToken : ParamDecl}
 
 def memberFrom (j : Json) : Result Member := do
   let name ← j.getObjValAs? String "name"
-  let params ← (← j.getObjValAs? (Array Json) "params").mapM fun v => do
-    let #[.str n,.str mode,ty] ← v.getArr? | throw "invalid shared parameter"
-    let m ← match mode with
-      | "value" => pure ParamMode.value | "view" => pure .view | "edit" => pure .edit | "take" => pure .take
-      | other => throw s!"unknown shared parameter mode {other}"
-    let origin := (j.getObjVal? "origins").toOption.bind fun xs => (xs.getObjValAs? String n).toOption
-    return {name := textToken n, mode := m, type := some (← typeFromJson ty), origin := origin.map textToken : ParamDecl}
+  let params ← (← j.getObjValAs? (Array Json) "params").mapM (memberParam j)
   let mut exits := #[]
   let es ← j.getObjVal? "exits"
   if es != .null then
@@ -348,10 +359,18 @@ structure Scope where
   names : Std.HashMap String (List String) := {}
   deriving Inhabited
 
+def Interface.qualifiedName (m : Interface) := (m.package.splitOn "@").head! ++ "." ++ m.name
+
+/-- An authored local module owns its exact name, including a dotted
+    name that is also another module's generated package qualifier. -/
+def Scope.qualify (s : Scope) (m : Interface) (localModule : Bool) :=
+  let alias := m.qualifiedName
+  if localModule && s.modules.contains (m.package ++ "/" ++ alias) then s.names
+  else s.names.insert alias [m.origin]
+
 def Scope.add (s : Scope) (m : Interface) (localModule : Bool) : Scope := Id.run do
   let full := m.origin
-  let base := m.package.splitOn "@" |>.head!
-  let names := s.names.insert (base ++ "." ++ m.name) [full]
+  let names := s.qualify m localModule
   let choices := names.getD m.name []
   let names := names.insert m.name (if localModule then [full] else full :: choices)
   return {modules := s.modules.insert full m, names}

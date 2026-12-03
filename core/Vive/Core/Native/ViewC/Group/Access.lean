@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Rules
+import Vive.Core.Native.ViewC.Group.Intervals
+import Vive.Core.RangeBounds
 import Vive.Core.Optimize.Elision
 import Vive.Core.Optimize.Elision.Retention
 
@@ -23,17 +25,21 @@ def extents (p : Checked) (name : String) : Extents p name :=
   else ⟨{},by simp [InputPlan.retention],Elision.incoming p name {} {},rfl⟩
 
 structure AccessPlan (p : Checked) (root : String) (q : CheckedProc) where
+  words : Incoming p root q
   stored : Thunk (StoredWord.Plan q)
   context : Thunk (Extents p root)
   localSites : Thunk (Elision.Sites q (Elision.Frames.prepare (CallFrame.bodies p) context.get.inputs q))
+  ranges : Thunk (Range.Plan q)
   gaps : Thunk (GapPlan.Plan q)
 
-def accessPlan (ctx : Thunk (Extents p root)) (stored : Thunk (StoredWord.Plan q)) : AccessPlan p root q :=
-  { stored, context := ctx
+def accessPlan (ctx : Thunk (Extents p root)) (stored : Thunk (StoredWord.Plan q))
+    (words : Incoming p root q := incoming p root q) : AccessPlan p root q :=
+  { stored, words, context := ctx
     localSites := Thunk.mk fun _ =>
       let frames := Elision.Frames.prepare (CallFrame.bodies p) ctx.get.inputs q
       let sites := q.code.toList.zipIdx.filterMap fun (ins,pc) => (Access.atInstr ins).map fun _ => pc
       Elision.selectSites q frames {} {} sites.toArray
+    ranges := Thunk.mk fun _ => Range.select q
     gaps := Thunk.mk fun _ => GapPlan.planAccesses q }
 
 namespace AccessPlan
@@ -49,6 +55,12 @@ def position (op : Op) :=
     (Elision.sameAddress q pc op && a.localSites.get.pcs.contains pc) ||
     a.gaps.get.proves (.indexed pc addr.owner addr.index addr.width)
 
+def positionAt (op : Op) (gates : List (Nat × Nat)) :=
+  a.position pc op || (Access.ofOp op).any fun addr =>
+    let plan := a.ranges.get
+    let hot := plan.guards.all gates.contains
+    addr.width == 1 && plan.admits hot pc addr.owner addr.index
+
 def fits : Op → Bool
   | .byteStore _ _ value layout => (a.stored.get.upper? pc value).any (· ≤ layout.maxValue.toNat)
   | _ => true
@@ -57,14 +69,14 @@ end AccessPlan
 def bounds (t : C.Views.Transfer) := decide (t.checks.bounds = .checked)
 
 abbrev permitted (a : AccessPlan p root q) (pc : Nat) (vars : C.Views.Vars)
-    (op : Op) (yes no : Nat) (cond_ : Option C.Scalar.Expr) (t : C.Views.Transfer) :=
+    (op : Op) (yes no : Nat) (cond_ : Option C.Scalar.Expr) (t : C.Views.Transfer) (gates : List (Nat × Nat)) :=
   byteWith (bounds t) t.checks.size vars cond_ t op ∧
   t.success = C.label yes ∧ (cond_.isSome → t.failure = some (C.label no)) ∧
-  (bounds t = false → a.position pc op) ∧ (t.checks.size = false → a.fits pc op)
+  (bounds t = false → a.positionAt pc op gates) ∧ (t.checks.size = false → a.fits pc op)
 
 abbrev permittedField (a : AccessPlan p root q) (pc : Nat) (vars : C.Views.Vars)
-    (op : Op) (yes no : Nat) (t : C.Views.Packed) :=
+    (op : Op) (yes no : Nat) (t : C.Views.Packed) (gates : List (Nat × Nat)) :=
   ∃ bounds size, packedWith bounds size vars yes no t op ∧
-    (bounds = false → a.position pc op) ∧ (size = false → a.fits pc op)
+    (bounds = false → a.positionAt pc op gates) ∧ (size = false → a.fits pc op)
 
 end Vive.Core.Native.ViewC.Group

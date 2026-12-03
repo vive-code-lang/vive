@@ -2,7 +2,7 @@
 import ViveProofs.CoreSyntax.File.Procedure
 
 /-! A renamed nominal declaration retains a nominal head.
-    Discovering an ordinary procedure after the preliminary name
+    Discovering a procedure or frame after the preliminary name
     substitution therefore identifies the original physical row. -/
 namespace ViveProofs.CoreSyntax.File.Names
 open Vive.Source (Declaration recordModifiers)
@@ -50,23 +50,28 @@ theorem nominal (hit : TypeNames.declared? d = some name) : Nominal d := by
 def headOf (ws : List String) :=
   (match ws with | "private" :: rest | "policy" :: rest => rest | xs => xs).head?
 
-private theorem nominal_words (before : Modifiers flags) (word : kind ∈ ["type","record","variant","resource"]) :
-    headOf (flags ++ kind :: tail) ≠ some "proc" := by
+/-- Kinds unaffected by initial substitution of a type declaration. -/
+def Stable (k : String) := k ∉ ["type","record","variant","resource","sealed","mobile","impl","dynamic","bind"]
+
+private theorem nominal_words (before : Modifiers flags) (word : kind ∈ ["type","record","variant","resource"])
+    (expected : Stable k) :
+    headOf (flags ++ kind :: tail) ≠ some k := by
   simp only [Modifiers,List.mem_cons,List.not_mem_nil,or_false] at before word
   rcases before with rfl | rfl | rfl | rfl | rfl <;> rcases word with rfl | rfl | rfl | rfl <;>
-    simp [headOf]
+    simp [headOf] <;> intro eq <;> simp_all [Stable]
 
 private theorem named_tail (layout : recordModifiers ws = (v,m,kind::name::args))
-    (word : kind ∈ ["type","record","variant","resource"]) :
-    headOf (ws.take (ws.length-args.length-1) ++ rest) ≠ some "proc" := by
+    (word : kind ∈ ["type","record","variant","resource"]) (expected : Stable k) :
+    headOf (ws.take (ws.length-args.length-1) ++ rest) ≠ some k := by
   obtain ⟨pre,ok,rfl⟩ := mods _ layout
   have off : (pre ++ kind::name::args).length-args.length-1 = pre.length + 1 := by simp; omega
   rw [off,List.take_append]
   simp only [List.take_of_length_le (show pre.length ≤ pre.length + 1 by omega),Nat.add_sub_cancel_left,
     List.take_succ_cons,List.take_zero,List.append_assoc]
-  exact nominal_words ok word
+  exact nominal_words ok word expected
 
-theorem plain_header (env : TypeNames) (none_ : d.procedure = none) (proc : ProcedureBlock (env.declaration d)) :
+theorem stable_kind (env : TypeNames) (none_ : d.procedure = none) (expected : Stable k)
+    (proc : (env.declaration d).words.head? = some k) :
     env.declaration d = d := by
   unfold TypeNames.declaration at proc ⊢
   simp only [Id.run,none_,pure_bind] at proc ⊢
@@ -74,18 +79,26 @@ theorem plain_header (env : TypeNames) (none_ : d.procedure = none) (proc : Proc
   · rfl
   cases named : TypeNames.declared? d with
   | some n =>
-    obtain ⟨v,m,k,base,args,layout,word⟩ := nominal named
+    obtain ⟨v,m,ctor,base,args,layout,word⟩ := nominal named
     simp only [named,layout] at proc
     apply False.elim
-    exact named_tail layout word proc
+    exact named_tail layout word expected proc
   | none =>
     simp only [named] at proc
     split at proc
-    · simp [ProcedureBlock,Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc
+    · simp [Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc; simp_all [Stable]
     · split at proc
-      · simp [ProcedureBlock,Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc
+      · simp [Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc; simp_all [Stable]
       · split at proc
-        · simp [ProcedureBlock,Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc
+        · simp [Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc; simp_all [Stable]
         · simp_all
+
+theorem plain_kind (env : TypeNames) (none_ : d.procedure = none) (expected : k = "proc" ∨ k = "frame")
+    (proc : (env.declaration d).words.head? = some k) : env.declaration d = d :=
+  stable_kind env none_ (by rcases expected with rfl | rfl <;> simp [Stable]) proc
+
+theorem plain_header (env : TypeNames) (none_ : d.procedure = none) (proc : ProcedureBlock (env.declaration d)) :
+    env.declaration d = d :=
+  plain_kind env none_ (.inl rfl) proc
 
 end ViveProofs.CoreSyntax.File.Names

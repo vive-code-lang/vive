@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Inputs
+import Vive.C.Mapped.Owners.Model
 
 /-! The read-only memory lent by an application to a mapped worker.
 Objects have the C type, element stride and initialized members supplied
@@ -84,11 +85,13 @@ theorem Space.compared {m : Space} (left : m.read x = some xs) (right : m.read y
     simp [equal,eq,ne]
 
 inductive Datum where
+  | product (values : List UInt64)
   | word (n : UInt64)
   | flag (value : Bool)
   | object (p : UInt64)
   | text (v : Span)
   | sequence (v : Span)
+  | owner (buffer : Owners.Buffer)
   deriving Repr, DecidableEq, Inhabited
 
 def datum : Argument → Datum
@@ -99,6 +102,7 @@ def datum : Argument → Datum
   | .bytes _ p n => .text ⟨p,n⟩
 
 def Datum.length : Datum → Option UInt64
+  | .owner b => some b.data.size.toUInt64
   | .text v | .sequence v => some v.count
   | _ => none
 

@@ -20,13 +20,6 @@ inductive Motion where
   | ordinary | nextIteration | finish
   deriving BEq
 
-/-- An incoming retained reference or editable place gives access.
-Its owner lives in the caller. The returned grant is carried forward. -/
-structure Grant where
-  ty : Surface.Ty
-  borrowed : Bool
-  value : Atom
-
 /-- One lexical loan keeps the returned resident and a shared adapter
 for its parent. The outermost producer opens the adapter when needed. -/
 structure Resident where
@@ -114,16 +107,16 @@ def State.unwind (s : State) :=
   Unwind.sequence (refs ++ s.pending.map (fun (_,o) => o.dispose o.owner))
 
 def leave (site : Surface.Site) (cause : Cause) (why : Failure Atom) : Action α :=
-  ⟨fun s _ => if s.canLeave why then .stop (.cleanup site cause s.duties why)
-    else if why matches .trap then .stop (.unwind site cause s.unwind)
+  ⟨fun s _ => if s.canLeave why then .stop (.cleanup site cause s.duties why) s.grants
+    else if why matches .trap then .stop (.unwind site cause s.unwind) s.grants
     else .unsupported "failure requires explicit disposition of a live owner"⟩
 
 theorem leave_duties (can : State.canLeave s why) :
-    (leave site cause why).run s k = .stop (.cleanup site cause s.duties why) := by simp [leave,can]
+    (leave site cause why).run s k = .stop (.cleanup site cause s.duties why) s.grants := by simp [leave,can]
 
 def publish (out : Exit) : Action α := do
   closeResidents
-  ⟨fun s _ => if s.pending.isEmpty then .stop out else .unsupported "return with a live owner"⟩
+  ⟨fun s _ => if s.pending.isEmpty then .stop out s.grants else .unsupported "return with a live owner"⟩
 
 def test (p : Test) : Action Bool := ⟨fun s k => .test p fun b => k b s⟩
 
@@ -176,9 +169,16 @@ def obligation (c : Expression.Source) (records : List Core.Record) (ty : Surfac
 def receive (c : Expression.Source) (key : Key) (ty : Surface.Ty) (v : Atom) : Action Datum := do
   acquire key (obligation c (← current).records ty v)
 
+def marked (ty : Surface.Ty) (d : Duty) : Obligation :=
+  ⟨ty,d.owner,some d.finish,some d.policy,fun owner => .one {d with owner} .done⟩
+
+def enroll (binding : Enrollment) : Action Unit := ⟨fun s k => .enroll binding (k () s)⟩
+
 def own (name : Surface.Token) (ty : Surface.Ty) (d : Duty) : Action Unit := do
-  let value ← acquire name.toSite.key ⟨ty,d.owner,some d.finish,some d.policy,fun owner => .one {d with owner} .done⟩
+  let prior := (← current).terminals
+  let value ← acquire name.toSite.key (marked ty d)
   bindName name value
+  enroll ⟨name,ty,d,prior⟩
 
 def State.remove (s : State) (key : Key) := {s with pending := s.pending.filter (·.1 != key)}
 
@@ -190,6 +190,10 @@ def give (ty : Surface.Ty) : Datum → Action Atom
       if o.ty = ty then k o.owner (s.remove key)
       else .unsupported "returned owner has a different nominal type"⟩
   | _ => missing "requires a live owning place"
+
+def adoptValue (name : Surface.Token) (ty : Surface.Ty) (finish : Finalizer) (pol : Surface.Ownership.FailurePolicy)
+    (value : Datum) : Action Unit := do
+  own name ty ⟨← give ty value,finish,pol⟩
 
 def grant (name : Surface.Token) (ty : Surface.Ty) (borrowed : Bool) (value : Atom) : Action Unit := do
   let key := name.toSite.key

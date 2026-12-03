@@ -49,6 +49,9 @@ def Projection.resolve (p : Projection) (name : String) : Option String := do
 def Projection.specialize (p : Projection) (types : List Ty) :=
   Selection.decl p.worker ⟨p.worker.name,types⟩ p.worker.name
 
+def Projection.callee (p : Projection) (origin target : String) :=
+  p.scope.resolve origin (Vive.Source.Targets.name target)
+
 /-- Preserve symbolic labels at the start and end of every recorded
     expression when the child frame is expanded. Bind each generated
     call in its defining module before selecting concrete type arguments. -/
@@ -64,7 +67,7 @@ def Projection.expand (p : Projection) (types : List Ty) (name : String) (body :
     | _,_ => throw "missing exclusive worker source"
   let lines ← d.body.mapM fun line => do
     let "call" :: target :: args := line.words | return line
-    let callee ← p.scope.resolve d.origin (Vive.Source.Targets.name target)
+    let callee ← p.callee d.origin target
     let ts := line.resolvedCall.map fun ts => ts.map (·.subst (d.params.zip types))
     return {line with content := .ofWords ("call" :: callee.name :: args),resolvedCall := ts}
   return Selection.decl {d with body := lines} ⟨d.name,types⟩ name

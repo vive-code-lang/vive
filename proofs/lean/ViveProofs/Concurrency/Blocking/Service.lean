@@ -20,10 +20,11 @@ open Effects.Control (Handles)
 open Vive.Compiler.Correspondence.Scheduling (phase)
 open External (Session)
 
+variable {contracts : Effects.Control.Contracts}
 variable {σ : Type} {driver : Hosted.Driver σ} {rel : Relation σ}
-  {p : Checked} {plan : Plan p name src} {env : Handles} {bond : σ → External.Credit} {host : σ}
+  {p : Checked} {plan : Plan p name src contracts} {env : Handles} {bond : σ → External.Credit} {host : σ}
 
-private theorem recurs (fair : Waiting.Recurrent choose_) (safe : Routing.clean t) (start : Nat) :
+theorem recurs (fair : Waiting.Recurrent choose_) (safe : Routing.clean t) (start : Nat) :
     Sweeps (fun i => ∃ k, choose_ (start+k) = i) t := by
   intro id child here live
   let xs := path id
@@ -32,7 +33,7 @@ private theorem recurs (fair : Waiting.Recurrent choose_) (safe : Routing.clean 
   rw [Nat.mod_eq_of_lt (Fairness.lane_lt xs)] at hit
   exact ⟨_,⟨k,rfl⟩,Fairness.selects safe here live hit⟩
 
-private theorem bounded (safe : Routing.clean t) (start : Nat) :
+theorem bounded (safe : Routing.clean t) (start : Nat) :
     Sweeps (fun i => i ∈ List.range' start (2^Waiting.depth t)) t := by
   intro _ _ here live_
   obtain ⟨i,⟨lo,hi⟩,pick⟩ := window_sweeps safe start here live_
@@ -46,7 +47,7 @@ theorem Plan.serves (need : External.Needs plan.worker.method p plan.worker.root
     (begin : rel host {}) (ran : plan.worker.history bond driver cfg policy allow env.inputs mem host ticks t w after)
     (model : plan.models env rel bond driver cfg policy allow mem host ticks) (live_ : phase t = .live)
     (sweep_ : Sweeps (fun i => i ∈ order) t)
-    (poll : Polls (plan.worker.environment cfg policy allow bond) driver env rel t w after order) :
+    (poll : Polls (plan.worker.environment cfg policy allow bond) driver env rel t w after order contracts) :
     Serves (plan.worker.environment cfg policy allow bond) driver t w after order := by
   obtain ⟨_,same,local_,enabled⟩ := Plan.sweep need begin ran model live_ sweep_
   exact poll.serves same ((Fairness.initial need).after ran).valid local_ enabled
@@ -54,7 +55,7 @@ theorem Plan.serves (need : External.Needs plan.worker.method p plan.worker.root
 theorem Plan.timely (need : External.Needs plan.worker.method p plan.worker.root env.inputs mem (bond host))
     (begin : rel host {}) (ran : plan.worker.history bond driver cfg policy allow env.inputs mem host ticks t w after)
     (model : plan.models env rel bond driver cfg policy allow mem host ticks) (live_ : phase t = .live)
-    (poll : Polls (plan.worker.environment cfg policy allow bond) driver env rel t w after (List.range' start (2^Waiting.depth t))) :
+    (poll : Polls (plan.worker.environment cfg policy allow bond) driver env rel t w after (List.range' start (2^Waiting.depth t)) contracts) :
     Timely (plan.worker.environment cfg policy allow bond) driver t w after start := by
   have safe := (Fairness.initial need).tree ran live_
   obtain ⟨xs,i,ys,host',eq,delay,move⟩ := Plan.serves need begin ran model live_ (bounded safe start) poll
@@ -65,7 +66,7 @@ theorem Plan.recurrent (need : External.Needs plan.worker.method p plan.worker.r
     (begin : rel host {}) (ran : plan.worker.history bond driver cfg policy allow env.inputs mem host ticks t w after)
     (model : plan.models env rel bond driver cfg policy allow mem host ticks) (live_ : phase t = .live)
     (fair : Waiting.Recurrent select_)
-    (poll : ∀ n, Polls (plan.worker.environment cfg policy allow bond) driver env rel t w after (Fairness.interval select_ start n)) :
+    (poll : ∀ n, Polls (plan.worker.environment cfg policy allow bond) driver env rel t w after (Fairness.interval select_ start n) contracts) :
     ∃ n, Serves (plan.worker.environment cfg policy allow bond) driver t w after (Fairness.interval select_ start n) := by
   have safe := (Fairness.initial need).tree ran live_
   obtain ⟨_,same,local_,i,⟨k,rfl⟩,yes⟩ := Plan.sweep need begin ran model live_ (recurs fair safe start)

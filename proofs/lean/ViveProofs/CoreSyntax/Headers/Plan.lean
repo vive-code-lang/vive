@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.Comments.Region
 import ViveProofs.CoreSyntax.Headers.Logical
 import ViveProofs.CoreSyntax.Headers.Codes
+import ViveProofs.CoreSyntax.Headers.Prefix.Interface
 
 /-! Header processing at one authored row. A code declaration
     claims its rows through a standalone end. An interface claims
@@ -21,7 +22,10 @@ theorem ignored_iff (configured : (ctx : Context).hidden = Vive.Source.Comments.
     ignored ctx r ↔ r.slice.front.isWhitespace ∨ r.slice.front = '#' ∨ Comments.Masked text r.number := by
   simp [ignored,configured,Comments.hidden_iff,or_assoc]
 
-def codeHead (r : Row) := (r.slice.dropPrefix? "codes ".toSubstring).isSome
+def codeHead (r : Row) := Vive.Source.RowHead.begins r.slice ["codes"]
+
+theorem codeHead_iff (src : File.Authored text r) : codeHead r ↔ Prefix.Phrase r.slice.toString.toList ["codes"] :=
+  Prefix.row_iff src
 
 def boundary (text : String) (r : Row) := (File.findBy indentStep r.after 0 (remaining text r.after)).1
 

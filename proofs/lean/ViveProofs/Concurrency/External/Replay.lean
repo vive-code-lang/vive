@@ -41,12 +41,12 @@ theorem History.allows (h : History e driver t s ticks u z) : Allows e driver e.
   cases reply.symm.trans got
   exact ok
 
-private theorem Allows.tail (h : Allows e driver rule t s (i::ticks)) (step : e.step driver i t s = .ok (u,z)) :
+theorem Allows.tail (h : Allows e driver rule t s (i::ticks)) (step : e.step driver i t s = .ok (u,z)) :
     Allows e driver rule u z ticks := by
   intro xs j ys t s r eq ran seen
   exact h (xs := i::xs) (ys := ys) (by simp [eq]) (by rw [Session.next,step]; exact ran) seen
 
-private theorem Allows.head (h : Allows e driver rule t s (i::ticks))
+theorem Allows.head (h : Allows e driver rule t s (i::ticks))
     (step : e.step driver i t s = .ok (u,z)) :
     e.step (restricted rule driver) i t s = .ok (u,z) := by
   obtain ⟨⟨t',v,req⟩,seen⟩ := probe step

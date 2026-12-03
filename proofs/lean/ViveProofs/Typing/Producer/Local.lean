@@ -24,7 +24,10 @@ theorem coordinates_eq (r : ReadMap) (op : Op) : coordinates (r.operation op) = 
 
 def Unbounded (d : Proc) (op : Op) := d.childWindows = [] ∨ coordinates op = false
 
-private theorem unbounded_window (none_ : Unbounded d (.openSlice dst src start count)) :
+instance : Decidable (Unbounded d op) :=
+  decidable_of_iff (d.childWindows.isEmpty = true ∨ coordinates op = false) (by simp [Unbounded])
+
+theorem Unbounded.window (none_ : Unbounded d (.openSlice dst src start count)) :
     ChildLoans.window? d src start count = none := by
   cases start <;> cases count <;> cases src <;> try rfl
   have nil := none_.resolve_right (by simp [coordinates])
@@ -33,7 +36,7 @@ private theorem unbounded_window (none_ : Unbounded d (.openSlice dst src start 
 theorem Unbounded.creates (h : Unbounded d op) : Plain.creates d op ty = (loanSource op ty).elim .live .loan := by
   unfold Plain.creates
   split <;> try rfl
-  simp [unbounded_window h,Id.run,pure,bind]
+  simp [Unbounded.window h,Id.run,pure,bind]
 
 theorem Issued.creates {ty : Ty} (sent : Issued q c t) (r : ReadMap) (bound : Unbounded q.decl (r.operation op)) :
     Plain.creates c.scope.decl op ty = Plain.creates q.decl (r.operation op) ty := by

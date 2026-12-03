@@ -69,7 +69,7 @@ def hints (src : Expression.Source) (q : CheckedProc) : Result Hints := do
         let some u := indices[loop.limit]? | throw "missing captured endpoint"
         pure (.reg u)
     return Count.Places.mk (.reg i) limit test step
-  return ⟨pc,home,home ∘ src.fn.decl.name.toSite.token,count⟩
+  return {pc,home,parameter := home ∘ src.fn.decl.name.toSite.token,count}
 
 private theorem arity_of_map {f : α → Result β} {xs : List α} (h : xs.mapM f = .ok ys) :
     ys.length = xs.length := by
@@ -97,7 +97,7 @@ structure Certificate (c : Expression.Source) (q : CheckedProc) where
   declaration : Procedure
   source : Procedure.read c.types c.fn = .ok declaration
   one : declaration.result.width = 1
-  checked : Valid declaration ⟨q,c.fn.params.size,declaration.result,isolated,[]⟩
+  checked : Valid declaration ⟨q,c.fn.params.size,declaration.result,isolated,[],.packet⟩
 
 def certify (c : Expression.Source) (q : CheckedProc) : Result (Certificate c q) := do
   if c.adapter?.isSome then throw "generated adapter requires its own interpretation"

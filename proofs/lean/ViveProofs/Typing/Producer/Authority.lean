@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Producer.Canonical
+import ViveProofs.Typing.Producer.Grants
 import ViveProofs.Typing.Declarations
 
 /-! Syntactic structural duties for ordinary procedures. A potential
@@ -88,11 +89,37 @@ def Interface (p : Checked) (plan : CallFrame.Plan) (q : CheckedProc) :=
     (if body q then 0 < q.code.size else q.code.isEmpty = true)
 
 def Static (p : Checked) (plan : CallFrame.Plan) :=
-  Contracts.Authorizes p.records (requirements p plan) ∧ Sharing p plan ∧ protocols p = false ∧
+  Contracts.Authorizes p.records (requirements p plan) ∧ Sharing p plan ∧ Capabilities.Supported p ∧
     ∀ q ∈ p.procs, Interface p plan q
 
 instance : Decidable (Interface p plan q) := by unfold Interface; infer_instance
 instance : Decidable (Static p plan) := by unfold Static; infer_instance
+
+private theorem instruction_uses (mem : q ∈ p.procs) {pc : Nat} (hit : q.code[pc]? = some (.step op y n)) :
+    usedBy (env p q.decl plan) op ⊆ requirements p plan := by
+  let g := env p q.decl plan
+  intro v hv
+  have used : v ∈ uses g q pc (.step op y n) := by cases op <;> first | exact hv | contradiction
+  refine List.mem_flatMap.mpr ⟨q,mem,List.mem_append_right _ ?_⟩
+  refine List.mem_flatMap.mpr ⟨(.step op y n,pc),List.mem_zipIdx_iff_getElem?.mpr (by simpa using hit),?_⟩
+  change v ∈ possibleUses g (Faults.potential p) q pc (.step op y n)
+  dsimp only [possibleUses]
+  split <;> first | exact used | exact List.mem_append_left _ used
+
+/-- All permissions needed for the parent-liveness induction are among
+    the ordinary declaration and instruction requirements. -/
+theorem Static.positionPermissions (ok : Static p plan) (mem : q ∈ p.procs) :
+    PositionPermissions (env p q.decl plan) q.code := by
+  let g := env p q.decl plan
+  obtain ⟨_,ps,closed,allowed⟩ := ok.1
+  have secure : Protects g := fun _ => closed.protects (fun _ h => allowed _ (starts mem h))
+  have headers : Headers g := by
+    intro n d found
+    obtain ⟨target,hit,rfl⟩ := Option.map_eq_some.mp found
+    rw [Checked.findProc?_eq] at hit
+    exact (ok.2.2.2 target (List.mem_of_find?_eq_some hit)).1
+  refine ⟨secure,fun pc op y n hit => decide_eq_true ?_⟩
+  exact ⟨headers.atOp op,closed.noScopedCopies (fun _ h => allowed _ (instruction_uses mem hit h))⟩
 
 private theorem boundary (interface : Interface p n.plan q) (mem : q ∈ p.procs)
     (known : n.faulty = Faults.potential p) (authorized : ∀ x ∈ requirements p n.plan, x ∈ n.permissions)
@@ -139,16 +166,18 @@ theorem Static.procedure (static_ : Static p n.plan) (bodies : Bodies p n.plan)
     exact ⟨recorded,_,op,permitted mem known authorized shares recorded op,ops _ _ _ active op,best.1.next _ _ _ active op⟩
   simpa only [impl,if_false] using size
 
-theorem Static.implicit (ok : Static p plan) (bodies : Bodies p plan) (valid : CallFrame.validates p plan)
+theorem Static.implicit (ok : Static p plan) (source : Capabilities.Source p) (bodies : Bodies p plan) (valid : CallFrame.validates p plan)
     (nominal : ViveProofs.Typing.Nominals p.records) (distinct : (p.procs.map (·.decl.name)).Nodup)
     (entry : Found (p.findProc? root) (fun q => body q)) : ∃ n, Implicit p root plan n := by
   obtain ⟨growth,ps,closed,uses_⟩ := ok.1
   obtain ⟨shared,keeps,shares⟩ := ok.2.1
   obtain ⟨frames,ctx⟩ := bodies.contexts
-  let n : Notes := {plan,frames,shared,faulty := Faults.potential p,permissions := ps}
+  let faulty := Faults.potential p
+  let n : Notes := {plan,frames,shared,faulty,permissions := ps,grants := Authority.all p faulty}
   refine ⟨n,growth,rfl,ctx,entry,distinct,nominal.distinct,nominal.fields,valid,closed,?_,?_,?_⟩
   · exact retains keeps
-  · simp [ok.2.2.1]
+  · intro on q mem
+    exact Authority.supplied on distinct mem (source.grants ok.2.2.1 on q mem)
   exact fun q mem => Static.procedure (n:=n) ok bodies ctx distinct rfl uses_ shares mem
 
 end ViveProofs.Typing.Producer

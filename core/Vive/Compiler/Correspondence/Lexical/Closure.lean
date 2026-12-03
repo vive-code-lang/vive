@@ -24,14 +24,15 @@ private theorem backwards (runs : entails calls (actual b.graph policy oracle)) 
   access := fun h => by cases h
   runs := runs
   produce := by
-    intro key sig args logical xs a val z imp prepared same answer
+    intro key sig args logical xs a val z imp prepared same _ answer
     obtain ⟨_,rfl⟩ := ok.plain imp prepared
     cases same.onlyWords
     rw [callArgs_words]
     obtain ⟨s,ran,out⟩ := Offered.get imp answer.2
+    obtain ⟨_,_,_,rfl⟩ := ok.imported imp
     exact ⟨s,ran,out,Borrowed.returned_words args⟩
   observe := by
-    intro name sig args logical xs a stop z imported supplied_ same ran
+    intro name sig args logical xs a stop z imported supplied_ same _ ran
     obtain ⟨arity,rfl⟩ := ok.plain imported supplied_
     cases same.onlyWords
     rw [callArgs_words] at ran
@@ -87,7 +88,7 @@ private theorem forwards {b : Family} (ok : b.Closed) (d : Definition) (log : Li
   access := fun h => by cases h
   runs := fun h => h
   produce := by
-    intro n sig args logical xs a value z imp prepared same offer
+    intro n sig args logical xs a value z imp prepared same _ offer
     obtain ⟨_,rfl⟩ := ok.plain imp prepared
     cases same.onlyWords
     rw [callArgs_words]
@@ -96,9 +97,10 @@ private theorem forwards {b : Family} (ok : b.Closed) (d : Definition) (log : Li
       obtain ⟨slots,ran,out⟩ := ih ⟨n,args,value⟩ mem resolved m a
       exact ⟨slots,.internal m.selected m.internal ran,out,Borrowed.returned_words args⟩
     · obtain ⟨s,ran,out⟩ := Offered.get imp seen
+      obtain ⟨_,_,_,rfl⟩ := ok.imported imp
       exact ⟨s,ran,out,Borrowed.returned_words args⟩
   observe := by
-    intro n sig args logical xs a stop z imported supplied_ same ran
+    intro n sig args logical xs a stop z imported supplied_ same _ ran
     obtain ⟨arity,rfl⟩ := ok.plain imported supplied_
     cases same.onlyWords
     rw [callArgs_words] at ran

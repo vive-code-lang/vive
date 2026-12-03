@@ -92,28 +92,37 @@ theorem Model.scalar (model : Model vars tbl slots) (step : scalar? tbl d op = s
     first | rw [model.float got] | rw [model.word got] | rw [model.live got]
     rfl
 
+def WordWrite (a : Action) : Prop :=
+  match a.write with
+  | none | some (_, .word _) => True
+  | _ => False
+
 theorem classify (read : WordReads vars tbl slots) (step : action? tbl op = some a) :
     (∃ d scalar, op = .scalar d scalar) ∨
-      ((∀ d scalar, op ≠ .scalar d scalar) ∧ runOp policy slots m op = .ok (effect vars slots a m)) := by
+      ((∀ d scalar, op ≠ .scalar d scalar) ∧ WordWrite a ∧ runOp policy slots m op = .ok (effect vars slots a m)) := by
   cases op <;> try contradiction
   case scalar => exact .inl ⟨_, _, rfl⟩
   all_goals refine .inr ⟨by intros; simp, ?_⟩
   all_goals simp [action?, bind, Option.bind_eq_some] at step
   case set | countZeros =>
     obtain ⟨_, got, rfl⟩ := step
+    refine ⟨True.intro, ?_⟩
     rw [runOp, read got]
     rfl
   case bin =>
     obtain ⟨_, x, _, y, rfl⟩ := step
+    refine ⟨True.intro, ?_⟩
     rw [runOp, read x, read y]
     rfl
   case cmp op _ _ =>
     obtain ⟨a, x, b, y, rfl⟩ := step
+    refine ⟨True.intro, ?_⟩
     rw [runOp, read x, read y]
     simp only [Conversion.effect, pass, Test.holds_cmp, decide_eq_true_eq, Conversion.commit, bind, Except.bind, pure, Except.pure]
     cases op.eval (a.eval vars) (b.eval vars) <;> rfl
   case select op _ _ _ _ _ =>
     obtain ⟨a, x, b, y, _, t, _, n, rfl⟩ := step
+    refine ⟨True.intro, ?_⟩
     cases win : op.eval (a.eval vars) (b.eval vars) <;>
       simp [runOp, read x, read y, read t, read n, win,
         Conversion.effect, Conversion.commit, pass, assign, Expression.eval, Term.eval_choose, Test.holds_cmp,
@@ -121,7 +130,7 @@ theorem classify (read : WordReads vars tbl slots) (step : action? tbl op = some
 
 theorem Model.effect (model : Model vars tbl slots) (step : action? tbl op = some a) :
     runOp policy slots m op = .ok (effect vars slots a m) := by
-  rcases classify model.word step with ⟨_, _, rfl⟩ | ⟨_, ran⟩
+  rcases classify model.word step with ⟨_, _, rfl⟩ | ⟨_, _, ran⟩
   · obtain ⟨expr, e, result⟩ := model.scalar step
     unfold Conversion.effect
     rw [runOp, result]

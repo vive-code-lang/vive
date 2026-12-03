@@ -5,13 +5,18 @@ import ViveProofs.Codes
 import ViveProofs.Compiler
 import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
-import ViveProofs.Concurrency.Blocking
+import ViveProofs.Concurrency.Blocking.Delegation
+import ViveProofs.Concurrency.Locking.Cells
+import ViveProofs.Concurrency.Bridge
 import ViveProofs.Concurrency.External
 import ViveProofs.Concurrency.Fairness
 import ViveProofs.Concurrency.External.Visit
 import ViveProofs.CoreSyntax
 import ViveProofs.Cost
 import ViveProofs.Diagnostics
+import ViveProofs.Diagnostics.Editor.Position.Lines
+import ViveProofs.Diagnostics.Editor.Position.Units
+import ViveProofs.Divergence.Caller
 import ViveProofs.Domains
 import ViveProofs.Effects
 import ViveProofs.Examples
@@ -23,6 +28,7 @@ import ViveProofs.Grammar
 import ViveProofs.HostEntry.ByteOrigins
 import ViveProofs.Imports
 import ViveProofs.Grammar.Lexer
+import ViveProofs.Concurrency.Communication.Agreement
 import ViveProofs.Concurrency.Communication.Service
 import ViveProofs.HostEntry.Confluence
 import ViveProofs.HostEntry.ObjectCodec
@@ -31,6 +37,9 @@ import ViveProofs.Inference
 import ViveProofs.Libraries
 import ViveProofs.Objects
 import ViveProofs.Optimization
+import ViveProofs.Optimization.BitDemand
+import ViveProofs.Optimization.BitDemand.Operands
+import ViveProofs.Optimization.WordFacts
 import ViveProofs.Ownership
 import ViveProofs.Packages
 import ViveProofs.Parser
@@ -47,7 +56,11 @@ import ViveProofs.Renderer.IntegerSource
 import ViveProofs.Renderer.Integers
 import ViveProofs.Renderer.Lexer
 import ViveProofs.Renderer.Lines
+import ViveProofs.Renderer.Objects
 import ViveProofs.Renderer.Operands
+import ViveProofs.Renderer.Ordered.Evaluation
+import ViveProofs.Renderer.Ordered.Guard
+import ViveProofs.Renderer.Ordered.Runtime
 import ViveProofs.Renderer.Places
 import ViveProofs.Renderer.Plain
 import ViveProofs.Renderer.Procedures
@@ -66,4 +79,7 @@ import ViveProofs.Traversal.Scheduled
 import ViveProofs.Traversal.Stores
 import ViveProofs.Turing
 import ViveProofs.Typing
+import ViveProofs.Typing.Producer.Induction
+import ViveProofs.Typing.Producer.Positions
+import ViveProofs.Typing.Producer.Products
 import ViveProofs.Wire

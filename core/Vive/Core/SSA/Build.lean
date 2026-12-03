@@ -219,22 +219,37 @@ private def nameValues (cfg : CFG) (size : Nat) : Values × Array Parameter := r
     else some (p.rename norm)
   return (values, params)
 
+private def assignedHomes (fixed : Array Bool) (row : Std.TreeMap Nat Value) (info : SiteEffects) (snapshot : Bool) :=
+  let lookup := valueIn fixed row
+  info.reads.map fun i =>
+    let v := (lookup i).getD .vacant
+    let home := if snapshot then none else v.home?.filter fun j => j == i || lookup j == some v
+    (v,home.getD i)
+
+/-- A child loan is indexed by its two coordinate slots. When one SSA
+    value occurs at distinct coordinates, use the explicit places. -/
+private def namedWords (fixed : Array Bool) (row : Std.TreeMap Nat Value) (homes : List (Value × Nat))
+    (reachable snapshot : Bool) (op : Op) : Bool :=
+  if snapshot then match op with
+    | .openSlice _ 0 (.reg first) (.reg count) =>
+      let same := fun i => (homes.lookup ((valueIn fixed row i).getD .vacant)).get! == i
+      reachable && same first && same count
+    | _ => reachable
+  else reachable
+
 private def assign (fixed : Array Bool) (returns : Core.Instr → List Nat) (row : Std.TreeMap Nat Value)
     (info : SiteEffects) (reachable snapshot : Bool) (ins : Core.Instr) : Site := Id.run do
   let lookup := valueIn fixed row
   let atSlot := fun i => (lookup i).getD .vacant
   let use := fun i => (⟨i,atSlot i⟩ : Use)
   let binding := info.bindSlot fixed row reachable
-  let word := bindWord fixed row reachable
   match ins with
   | .step op yes no =>
     let results := (info.success ++ info.refusal).filterMap fun (_,defn) => match defn with
       | .value v@(.result ..) => some v
       | _ => none
-    let homes := info.reads.map fun i =>
-      let v := atSlot i
-      let home := if snapshot then none else v.home?.filter fun j => j == i || lookup j == some v
-      (v,home.getD i)
+    let homes := assignedHomes fixed row info snapshot
+    let word := bindWord fixed row (namedWords fixed row homes reachable snapshot op)
     return ⟨.step (op.mapOperands binding word) yes no, homes, [], results⟩
   | .jump dst => return ⟨.jump dst, [], [], []⟩
   | .ret ok => return ⟨.ret ok, info.reads.map (fun i => (atSlot i,i)), (returns ins).map use, []⟩
@@ -243,7 +258,8 @@ private def assign (fixed : Array Bool) (returns : Core.Instr → List Nat) (row
 /-- Host indexing keeps the receiver's address for loan provenance.
 Read the extent from that same home so its guard refers to the descriptor
 that the access will actually use. -/
-private def preserveHome (body : Array Line) (slots : Array Slot) (pc : Nat) : Core.Instr → Bool
+private def preserveHome (children : Bool) (body : Array Line) (slots : Array Slot) (pc : Nat) : Core.Instr → Bool
+  | .step (.openSlice _ 0 (.reg _) (.reg _)) .. => children
   | .step (.set ..) .. => body[pc]?.any (·.keySnapshot)
   | .step (.len _ i) .. => slots[i]?.any (fun s => s.ty.hostElement?.isSome)
   | _ => false
@@ -284,7 +300,29 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
       effects := effects.push (footprint pc ins (returns ins) cleanup calls retained)
       for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
     return CFG.index (slots.map (·.live)) code effects (preds.modify 0 (.entry :: ·))
-  return assemble (preserveHome d.body slots) cfg live returns code calls
+  return assemble (preserveHome (!d.childWindows.isEmpty) d.body slots) cfg live returns code calls
+
+private theorem signature_read (pc : Nat) (ins : Core.Instr) (a b : Signatures)
+    (same : ∀ name ts args windows yes no, ins = .step (.call name ts args windows) yes no → a.get! name = b.get! name) :
+    footprint pc ins returns cleanup a retained = footprint pc ins returns cleanup b retained := by
+  cases ins <;> try rfl
+  rename_i op _ _
+  cases op <;> try rfl
+  case call name _ _ _ =>
+    have eq : a.get! name = b.get! name := same _ _ _ _ _ _ rfl
+    simp only [footprint,eq]
+
+/-- The allocated frame depends on the signatures of physical call
+    targets. Other declarations may be added, removed or reordered. -/
+theorem build_frame_congr (a b : Signatures) (d : Proc) (code : Array Core.Instr) (retained)
+    (same : ∀ (pc : Nat) name ts args windows yes no,
+      code[pc]? = some (.step (.call name ts args windows) yes no) → a.get! name = b.get! name) :
+    (build d code a retained).frame = (build d code b retained).frame := by
+  have read (pc : Nat) (h : pc < code.size) (returns cleanup) :
+      footprint pc code[pc] returns cleanup a retained = footprint pc code[pc] returns cleanup b retained :=
+    signature_read _ _ _ _ fun _ _ _ _ _ _ hit => same pc _ _ _ _ _ _ (Array.getElem?_eq_some_iff.mpr ⟨h,hit⟩)
+  simp only [build,read]
+  split <;> rfl
 
 /-- A source step encodes a register argument using its site's value
     row and retains each slot's original storage index in its binding. -/
@@ -301,7 +339,9 @@ private theorem assemble_encodes : Encodes (assemble preserve cfg live returns c
   let binding := cfg.effects[pc]!.bindSlot cfg.fixedInputs row active
   let make := fun (i : Nat) ins => assign cfg.fixedInputs returns (nameValues cfg code.size).1[i]!
     cfg.effects[i]! (live[i]?.getD false) (preserve i ins) ins
-  refine ⟨make pc (.step op y n),binding,active,?_,?_,rfl⟩
+  let lock := preserve pc (.step op y n)
+  let homes := assignedHomes cfg.fixedInputs row cfg.effects[pc]! lock
+  refine ⟨make pc (.step op y n),binding,namedWords cfg.fixedInputs row homes active lock op,?_,?_,rfl⟩
   · change (code.mapIdx make)[pc]? = _
     rw [Array.getElem?_mapIdx,hit]; rfl
   intro r i
@@ -321,21 +361,22 @@ theorem build_encodes (d : Proc) (code : Array Core.Instr) (calls : Signatures)
 
 private theorem assign_reads :
     ∃ r : ReadMap, (assign fixed returns row info reachable snapshot ins).lower = r.instruction ins := by
-  let site := assign fixed returns row info reachable snapshot ins
+  cases ins <;> try exact ⟨⟨id,id⟩,rfl⟩
+  rename_i op y n
+  let site := assign fixed returns row info reachable snapshot (.step op y n)
+  let named := namedWords fixed row site.homes reachable snapshot op
   let binding := info.bindSlot fixed row reachable
-  let word := bindWord fixed row reachable
+  let word := bindWord fixed row named
   let r : ReadMap :=
     ⟨fun i => site.lowerBinding .read (binding .read i),
-      fun i => if reachable then site.homeOf ((valueIn fixed row i).getD .vacant) else i⟩
+      fun i => if named then site.homeOf ((valueIn fixed row i).getD .vacant) else i⟩
   have slots : (fun role i => site.lowerBinding role (binding role i)) = r.operand := by
     funext role i
     cases role <;> cases reachable <;> rfl
   have words : site.lowerWord ∘ word = r.argument := by
     funext a
-    cases a <;> cases reachable <;> rfl
+    by_cases use_ : named <;> cases a <;> simp [word,r,bindWord,ReadMap.argument,Site.lowerWord,use_]
   refine ⟨r, ?_⟩
-  cases ins <;> try rfl
-  rename_i op y n
   change IR.Instruction.step ((op.mapOperands binding word).mapOperands site.lowerBinding site.lowerWord) y n = _
   rw [Operation.mapOperands_comp, slots, words]
   rfl
@@ -364,6 +405,54 @@ theorem build_reads (d : Proc) (code : Array Core.Instr) (calls : Signatures)
     subst code
     exact ⟨⟨id, id⟩, by simp [Id.run, Graph.ofSites]⟩
   · exact assemble_reads
+
+private theorem assign_child (info : SiteEffects) (fixed : Array Bool) (row : Std.TreeMap Nat Value) (seen : Bool)
+    (returns : Core.Instr → List Nat) :
+    let op : Core.Op := .openSlice dst 0 (.reg first) (.reg count)
+    (assign fixed returns row info seen true (.step op y n)).lower = .step op y n := by
+  let op : Core.Op := .openSlice dst 0 (.reg first) (.reg count)
+  let site := assign fixed returns row info seen true (.step op y n)
+  let named := namedWords fixed row site.homes seen true op
+  let home := fun i => site.homeOf ((valueIn fixed row i).getD .vacant)
+  have identity_ (i : Nat) (keep : named → home i = i) :
+      site.lowerWord (bindWord fixed row named (.reg i)) = .reg i := by
+    unfold bindWord
+    by_cases h : named <;> simp [h,Site.lowerWord,←show home i = site.homeOf _ from rfl,keep]
+  have both : named → home first = first ∧ home count = count := by
+    change (seen && home first == first && home count == count) = true → _
+    simp only [Bool.and_eq_true,beq_iff_eq]
+    exact fun h => ⟨h.1.2,h.2⟩
+  let binding := info.bindSlot fixed row seen
+  change IR.Instruction.step (Operation.openSlice (binding .write dst).home (binding .address 0).home
+    (site.lowerWord (bindWord fixed row named (.reg first))) (site.lowerWord (bindWord fixed row named (.reg count)))) y n = _
+  rw [identity_ first (fun h => (both h).1),identity_ count (fun h => (both h).2)]
+  cases seen <;> rfl
+
+private theorem assemble_child {pc : Nat} (hit : code[pc]? = some (.step (.openSlice dst 0 (.reg i) (.reg j)) y n)) :
+    (assemble (preserveHome true body slots) cfg live returns code calls).frame[pc]? =
+      some (.step (.openSlice dst 0 (.reg i) (.reg j)) y n) := by
+  let named := nameValues cfg code.size
+  let make := fun pc ins => assign cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false)
+    (preserveHome true body slots pc ins) ins
+  change ((code.mapIdx make).map Site.lower)[pc]? = _
+  rw [Array.getElem?_map,Array.getElem?_mapIdx,hit]
+  exact congrArg some (assign_child _ _ _ _ _)
+
+/-- The register pair designating a borrowed child keeps its lexical
+    identity through allocation, including aliases of by-value inputs. -/
+def RetainsCoordinates (src dst : Array Core.Instr) :=
+  ∀ (pc : Nat) d i j y n, src[pc]? = some (.step (.openSlice d 0 (.reg i) (.reg j)) y n) →
+    dst[pc]? = some (.step (.openSlice d 0 (.reg i) (.reg j)) y n)
+
+theorem build_children (some_ : d.childWindows ≠ []) : RetainsCoordinates code (build d code calls retained).frame := by
+  have on : (!d.childWindows.isEmpty) = true := by simp [some_]
+  intro pc dst i j y n hit
+  simp only [build,on]
+  split
+  · rename_i empty
+    have eq : code = #[] := by simpa using empty
+    simp [eq] at hit
+  exact assemble_child hit
 
 end Vive.Core.SSA
 
@@ -397,3 +486,4 @@ def Checked.declineAssembly (p : Checked) : Checked :=
   {p with procs := p.procs.map CheckedProc.declineAssembly}
 
 end Vive.Core
+

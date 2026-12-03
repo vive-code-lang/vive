@@ -63,7 +63,7 @@ theorem allocate_reads {q : Snapshot old} (b : bounded q) (anchor : Option Ty) :
   have size : width z = v + 1 := Array.size_push ..
   have models (σ) : fits z σ ↔ fits q σ ∧ FromAnchor anchor (σ v) := push_fits ..
   have g : Growth q z := ⟨rfl, by rw [size]; exact Nat.le_succ v, push_bound _ _ b, rfl,
-    fun _ x => x, fun σ sat => ((models σ).mp sat).1⟩
+    Watching.allocation q b anchor, fun σ sat => ((models σ).mp sat).1⟩
   refine ⟨⟨g, ?_, fun _ σ m => ((models σ).mp m).2⟩, by change v < width z; omega, rfl⟩
   intro σ t sat ok
   let τ := fun i => if i = v then t else σ i
@@ -77,35 +77,19 @@ theorem observe_keeps {q : Snapshot old} (b : bounded q) (i : Var) :
   let z := (observe i q).2
   have p := (q.forest.find i).preserves
   have size : width z = width q := p.size
-  have sched : z.pending.queue.todo = q.pending.queue.todo := by
-    change (if (observe i q).1.isNone then q.pending.subscribe (q.forest.find i).index else q.pending).queue.todo = _
-    split
-    · exact subscribe_todo ..
-    · rfl
-  have g : Growth q z := ⟨rfl, Nat.le_of_eq size.symm, p.bounded b, rfl, by rw [sched]; exact fun _ ok => ok,
+  have g : Growth q z := ⟨rfl, Nat.le_of_eq size.symm, p.bounded b, rfl, Watching.observing q i,
     fun σ model => (p.models σ).mp model⟩
   exact ⟨⟨g, fun σ _ m _ => ⟨σ, (p.models _).mpr m, AgreesOn.refl _ _, rfl⟩, fun _ _ _ => True.intro⟩, rfl⟩
-
-private theorem learn_todo (q : Snapshot old) (i j : Var) :
-    q.pending.queue.todo ⊆ (learn i j q).2.pending.queue.todo := by
-  change q.pending.queue.todo ⊆ (match (q.forest.learn i j).2 with
-    | .unchanged => q.pending
-    | .typed k => q.pending.wake k
-    | .joined r c => q.pending.join r c).queue.todo
-  split
-  · exact fun _ mem => mem
-  · exact wake_todo ..
-  · rw [join_todo]
-    exact fun _ mem => mem
 
 theorem learn_establishes {q : Snapshot old} (b : bounded q) (i j : Var) (hi : i < width q) (hj : j < width q) :
     Establishes q (learn i j q).2 (fun σ => σ i = σ j) := by
   let z := (learn i j q).2
+  have track := Watching.learning q b hi hj
   rcases learn_correct q.forest i j b hi hj with ok | ⟨clash, kept, _⟩
-  · have g : Growth q z := ⟨rfl, Nat.le_of_eq ok.1.symm, ok.2.1, rfl, learn_todo .., fun σ sat => ((ok.2.2 σ).mp sat).1⟩
+  · have g : Growth q z := ⟨rfl, Nat.le_of_eq ok.1.symm, ok.2.1, rfl, track, fun σ sat => ((ok.2.2 σ).mp sat).1⟩
     exact ⟨g, fun σ _ sat same => ⟨σ, (ok.2.2 σ).mpr ⟨sat, same⟩, AgreesOn.refl _ _, rfl⟩,
       fun _ σ sat => ((ok.2.2 σ).mp sat).2⟩
-  · have g : Growth q z := ⟨rfl, Nat.le_of_eq kept.size.symm, kept.bounded b, rfl, learn_todo ..,
+  · have g : Growth q z := ⟨rfl, Nat.le_of_eq kept.size.symm, kept.bounded b, rfl, track,
       fun σ sat => (kept.models σ).mp sat⟩
     exact ⟨g, fun σ _ sat same => (clash σ sat same).elim, fun ⟨σ, _, sat, same⟩ => (clash σ sat same).elim⟩
 

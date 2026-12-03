@@ -2,10 +2,9 @@
 import ViveProofs.Typing.Producer.Instructions
 import ViveProofs.Typing.Refinement
 
-/-! In a caller without named origins, the more precise path
-    judgments already discharge the ordinary instruction rules.
-    The principal contexts from independent inference therefore
-    inherit all local checks of the principal producer assignment. -/
+/-! Transfer local judgments to canonical inference. For a general
+    unrooted solution refinement suffices. For an issued body, the
+    inferred table equals its producer assignment exactly. -/
 namespace ViveProofs.Typing
 open Vive.Core Vive.Core.Typing
 
@@ -25,15 +24,10 @@ theorem PathObligations.complete (no : Plain.Unbound g) (h : PathObligations g f
   split at h
   · obtain ⟨q,found,all⟩ := h
     exact ⟨q,found,fun p mem => (all p mem).complete no⟩
-  · refine ⟨?_,h.2⟩
-    unfold Product
-    rw [no]
-    simp
-  · simp only [Obligations]
-    unfold Product
-    rw [no]
-    simp
-  · exact h
+  all_goals try exact h
+  all_goals
+    refine ⟨?_,h.2⟩
+    simp [Product,no _]
 
 theorem PathReads.complete (no : Plain.Unbound g) (h : PathReads g f op) : Reads g f op := by
   refine ⟨h.words,?_,h.separate,h.obligations.complete no⟩
@@ -65,9 +59,18 @@ theorem LocallyTyped.recognized (no : Plain.Unbound g) (typed : LocallyTyped g q
   obtain ⟨v,here,fit⟩ := report.principal.2 _ best.principal.1 pc (Array.getElem?_eq_some_iff.mp fetch).1 _ hit
   exact (path_local_of_weaker fit (sites pc v ins here fetch)).complete no
 
+theorem Recognized.locallyTyped (valid : Recognized g q) : LocallyTyped g q := by
+  obtain ⟨_,_,reports,sites⟩ := valid
+  exact ⟨_,reports,sites⟩
+
 theorem Published.recognized (src : Published p) (mem : q ∈ p.procs) (impl : body q)
-    (plain : Unrooted q.decl) (syntax_ : Inspectable p q plan) : Recognized (env p q.decl plan) q :=
-  (src.instructions mem impl syntax_).recognized plain.locals
+    (syntax_ : Inspectable p q plan) : Recognized (env p q.decl plan) q := by
+  obtain ⟨_,_,sent,links⟩ := src q mem impl
+  obtain ⟨facts,best⟩ := principal_facts (env p q.decl plan) links.graph
+  obtain ⟨tab,inferred,reports⟩ := (syntax_.1.1.reports sent links best).inferred
+  refine ⟨tab,inferred,reports,?_⟩
+  rw [syntax_.1.1.assignment_eq sent links best inferred]
+  exact syntax_.checked sent links best
 
 def Bodies (p : Checked) (plan : CallFrame.Plan) :=
   ∀ q ∈ p.procs, body q → Recognized (env p q.decl plan) q

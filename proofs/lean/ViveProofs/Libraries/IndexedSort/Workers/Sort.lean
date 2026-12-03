@@ -17,12 +17,12 @@ theorem depth_bound (size : n < UInt64.size) : depth n ≤ 126 := by
   unfold depth
   omega
 
-private theorem halve (more : 1 < width) : depth width = 2 + depth (width/2) := by
+theorem depth_halve (more : 1 < width) : depth width = 2 + depth (width/2) := by
   unfold depth
   rw [Nat.log2,if_pos (by omega)]
   omega
 
-private theorem done (small : width ≤ 1) : depth width = 0 := by
+theorem depth_small (small : width ≤ 1) : depth width = 0 := by
   unfold depth
   rw [Nat.log2,if_neg (by omega)]
 
@@ -50,13 +50,13 @@ private theorem budget {width d : Nat} (size : width < UInt64.size) (same : d + 
     PC g pol 25 m (count v width d b) (ResultView v initial) := by
   refine At.lt (g.sort.site 25) (i := 1) (by decide) size rfl rfl ?_ ?_
   · intro next
-    rw [halve next] at same
+    rw [depth_halve next] at same
     have ok : d+2+depth (width/2) = depth v.n := by omega
     refine At.compute (g.sort.site 26) 11 (half size) rfl ?_
     refine At.compute (g.sort.site 27) 12 (add d 2) rfl (At.jump (g.sort.site 28) ?_)
     exact At.rebase (budget (by omega) ok) rfl
   · intro small
-    rw [done (by omega),Nat.add_zero] at same
+    rw [depth_small (by omega),Nat.add_zero] at same
     subst d
     have fits := Nat.lt_of_le_of_lt (depth_bound v.sized) (show 126 < UInt64.size by decide)
     have quick := Quick.run g a fits ready v.band (View.safeFirst whole)

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.IOOrder
 import Vive.Source.ValueContracts
 import Vive.Surface.Frame.Family
 import Vive.Source.FileNames
@@ -9,16 +10,15 @@ namespace Vive.Source
 
 open Bodies (logicalHead)
 
-private def familyHead (s : Substring) :=
-  Surface.Frame.hasCodeLookup s ||
-  ["static for ","family ","fragment ","instantiate "].any (fun k => (s.dropPrefix? k.toSubstring).isSome) ||
-    (s.front.isWhitespace && (s.trimLeft.dropPrefix? "expand ".toSubstring).isSome)
+/-- A candidate physical row that requests declaration or fragment expansion. -/
+def familyHead (s : Substring) :=
+  Surface.Frame.hasCodeLookup s || Surface.Frame.FamilyDirective.any s
 
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/
 def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s fun row =>
-  (row.dropPrefix? "codes ".toSubstring).isSome ||
-  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.dropPrefix? "signature ".toSubstring).isSome || (Braced.starts row &&
+  RowHead.begins row ["codes"] ||
+  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || RowHead.begins row ["signature"] || (Braced.starts row &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
@@ -39,7 +39,7 @@ def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface
    codes := env.codes.includeDirect provider.codes,
    shapes := env.shapes.includeDirect provider.shapes,
    tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
-   families := provider.families.fold (fun m n f => m.insert n f) env.families}
+   families := env.families.union provider.families}
 
 def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
   {env.importFields provider with calls := env.calls.withLocals provider.calls}
@@ -170,7 +170,7 @@ def parseCore (source : String) (file : Option String := none) (imports : FrameI
     return {m with declarations := m.declarations.map (locateDeclaration expanded)}
   Prod.fst <$> coreBodies source file imports prepared false
 
-private def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do
+def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do
   try action catch e =>
     throw <| IO.userError ((site.map (· ++ ": ") |>.getD "") ++ s!"cannot load {path}: {e}")
 
@@ -223,10 +223,10 @@ def Files.sourcePaths (files : Files) : Array String := Id.run do
 /-- Build-selected implementations retain their own canonical origin and import directory. -/
 abbrev Implementations := Std.HashMap String String
 
-private structure Snapshot extends Files where
+structure Snapshot extends Files where
   seen : Std.HashSet String := {}
 
-private def Snapshot.resolve (input : Snapshot) (choices : Implementations)
+def Snapshot.resolve (input : Snapshot) (choices : Implementations)
     (requested : System.FilePath) (site : Option String) : IO (Snapshot × System.FilePath) := do
   let physical ← readAt requested site (Surface.ModuleGraph.overlayPath requested)
   let selected := (choices[physical.toString]?).elim physical System.FilePath.mk
@@ -240,10 +240,10 @@ def isSurface (text : String) := Surface.Preamble.value text
 def isPhysicalSource (text : String) : Bool :=
   Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
     logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
-    ["codes ","layouts ","bytefields ","record ","private record ","host ","type ","variant ","resource ",
-     "proc ","private proc ","policy proc ","foreign ","private foreign ","table ","private table ",
-     "frame ","method ","private method ","places:","import proc "].any
-      (fun k => (row.dropPrefix? k.toSubstring).isSome))
+    Bodies.isPlaceDeclaration row ||
+    [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
+     ["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],["table"],["private","table"],
+     ["frame"],["method"],["private","method"],["import","proc"]].any (RowHead.begins row))
 
 private def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do
   (← Surface.Frontend.admit graph).lowerLinked
@@ -278,59 +278,70 @@ private def moduleFile (path : System.FilePath) (owner : Option String) (name : 
     if let some std ← Surface.ModuleGraph.bundledFile file then target := std
   return relativeImport target dir
 
-private partial def visit (path : System.FilePath) (input : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
-    (site : Option String := none) : IO Snapshot := do
-  if input.seen.contains path.toString then return input
-  let source ← match supplied[path.toString]? with
-    | some text => pure text
-    | none => readAt path site do
-      let data ← readRegularFile path
-      let some text := String.fromUTF8? data | throw (IO.userError "source must be UTF-8")
-      pure text
-  let mut input := { input with seen := input.seen.insert path.toString, texts := (path.toString, source) :: input.texts }
-  let follow := fun (input : Snapshot) (line : Nat) (dep : String) => do
-    let target := (path.parent.getD ".") / dep
-    let atLine := some s!"{path}:{line}"
-    let (input, child) ← input.resolve choices target atLine
-    let deps := input.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
-    visit child {input with dependencies := deps} supplied choices atLine
+def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String String) (site : Option String) : IO String :=
+  match supplied[path.toString]? with
+  | some text => pure text
+  | none => readAt path site do
+    let data ← readRegularFile path
+    let some text := String.fromUTF8? data | throw (IO.userError "source must be UTF-8")
+    pure text
+
+/-- A captured brace module has already visited its import graph. A
+    physical or framed unit supplies its ordinary import declarations. -/
+def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : String)
+    (supplied : Std.HashMap String String) : IO (Snapshot × Array FileImport) := do
+  let mut input := base
   if !input.frames.contains path.toString && (isSurface source || Surface.Frame.explicitModule source) then
     let graph ← Surface.ModuleGraph.load path none (supplied.insert path.toString source)
     let mut docs := input.lexicalTexts
     for u in graph.modules.extract 1 graph.modules.size do docs := docs.insert u.path u.source
     if graph.frames.isEmpty then
       let m ← IO.ofExcept (lowerGraph graph)
-      return {input with lexicalTexts := docs, surfaceModules := input.surfaceModules.insert path.toString m,
-                         surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
+      return ({input with lexicalTexts := docs, surfaceModules := input.surfaceModules.insert path.toString m,
+                          surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture},#[])
     let (_,m,_) ← IO.ofExcept (frameGraph graph)
     input := {input with frames := input.frames.insert path.toString m}
     if graph.modules.size > 1 then
       input := {input with lexicalTexts := docs, surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
-  let frame := input.frames[path.toString]?
-  for dep in fileImports source (frame.map (·.unit)) do
+  return (input,fileImports source (input.frames[path.toString]?.map (·.unit)))
+
+open scoped Vive.Analysis.IOOrder in
+def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
+    (site : Option String := none) : IO Snapshot := do
+  if prior.seen.contains path.toString then return prior
+  let source ← Snapshot.fetch path supplied site
+  let base := {prior with seen := prior.seen.insert path.toString, texts := (path.toString, source) :: prior.texts}
+  let (initial,imports) ← Snapshot.parseImports path base source supplied
+  let frame := initial.frames[path.toString]?
+  let mut input := initial
+  for dep in imports do
     let file ← moduleFile path (frame.bind (·.sourceModule)) dep.name supplied
-    input ← follow input dep.line file
+    let target := (path.parent.getD ".") / file
+    let atLine := some s!"{path}:{dep.line}"
+    let (resolved,child) ← input.resolve choices target atLine
+    let deps := resolved.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
+    input ← Snapshot.visit child {resolved with dependencies := deps} supplied choices atLine
   return input
+partial_fixpoint
 
-private abbrev FamilyMap := Std.HashMap String Surface.Frame.DeclarationFamilies
+abbrev FamilyMap := Std.HashMap String Surface.Frame.DeclarationFamilies
 
-private def Files.availableFamilies (files : Files) : Except String FamilyMap := do
-  let mut available : Std.HashMap String Surface.Frame.DeclarationFamilies := {}
-  for (file,src) in files.texts do
-    if Rows.any src (fun line => ["family ","fragment "].any fun k => (line.dropPrefix? k.toSubstring).isSome) then
-      available := available.insert file (← Surface.Frame.declarationFamilies file src)
-  return available
+def Files.availableFamilies (files : Files) : Except String FamilyMap :=
+  files.texts.foldlM (init := {}) fun available (file,src) => do
+    if Rows.any src Surface.Frame.FamilyDirective.defines then
+      return available.insert file (← Surface.Frame.declarationFamilies file src)
+    else return available
 
-private def Files.importedFamilies (files : Files) (available : FamilyMap) (file : String) :
-    Surface.Frame.DeclarationFamilies := Id.run do
-  let mut families := {}
-  for dep in files.dependencies.getD file [] do
-    if let some defs := available[dep]? then families := defs.fold (fun m n f => m.insert n f) families
-  return families
+def Files.importedFamilies (files : Files) (available : FamilyMap) (file : String) :
+    Surface.Frame.DeclarationFamilies :=
+  (files.dependencies.getD file []).foldl (init := {}) fun families dep =>
+    match available[dep]? with
+    | none => families
+    | some defs => families.union defs
 
 /-- Resolve nominal identities before binding calls. The saved dependency
     order also reconstructs aliases on replay without consulting the disk. -/
-private def Files.bindFileNames (files : Files) : Except String Files := do
+def Files.bindFileNames (files : Files) : Except String Files := do
   if !files.names.isEmpty || files.frames.isEmpty then return files
   let roots := Std.HashSet.ofList (files.dependencies.toList.flatMap Prod.snd)
   let mut exported : Std.HashMap String FileNames := {}
@@ -373,7 +384,7 @@ private def Files.bindFileNames (files : Files) : Except String Files := do
 
 /-- A file sees the public declarations in its own import closure.
     A package can additionally supply explicit implementation bindings. -/
-private def Files.bindFrameImports (files : Files) (focus : Option String := none)
+def Files.bindFrameImports (files : Files) (focus : Option String := none)
     (seed : Surface.Frame.Callables := {}) (symbol : String → String → String := fun _ n => n)
     (types : String → Surface.Frame.TypeNames := fun _ => {}) :
     Except String Files := do
@@ -436,14 +447,14 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
     imported := imported.insert file env
   return {files with frameImports := imported, preparedFrames, publicCalls}
 
-private def captureRoots (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
+def captureRoots (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
     (frames : Std.HashMap String Surface.Frame.Pending := {}) : IO Files := do
   let overlay := Std.HashMap.ofList supplied.reverse
   let mut snapshot : Snapshot := {frames}
   let dir ← IO.currentDir
   for path in paths do
     let (resolved, root) ← snapshot.resolve choices (dir / path) none
-    snapshot ← visit root resolved overlay choices
+    snapshot ← Snapshot.visit root resolved overlay choices
   return {snapshot.toFiles with texts := snapshot.texts.reverse}
 
 /-- Keep canonical origins and source order, even around an import cycle. -/

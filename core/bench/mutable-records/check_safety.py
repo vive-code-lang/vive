@@ -55,6 +55,11 @@ bad:
     "project-live": ("proc subject in a:mutbytes s:Position@a ok = err =\n  call visit a[0,1] s ?", "a scoped position requires its original byte view"),
     "project-return": ("proc subject in a:mutbytes x:word s?:Position@a ok a s err a x\n  call make a[0,1] x s ?", "a scoped position requires its original byte view"),
     "pack-second": ("proc subject in a:mutbytes s:Position@a x:word ok a s err =\n  locals other:Position@a\n  pack other x\n  drop other", "requires sole access to its descriptor"),
+    "inject-second": ("""private variant Cursor anchored mutbytes = At x:word
+proc subject in data:mutbytes held:Cursor@data x:word ok data held err =
+  locals other:Cursor@data
+  inject other At x
+  drop other""", "requires sole access to its descriptor"),
     "call-second": ("proc subject in a:mutbytes s:Position@a x:word ok a s err =\n  locals other:Position@a\n  call make a x other ?\n  drop other", "mutable byte call would bypass a live record position"),
     "two-inputs": ("proc subject in a:mutbytes x:Position@a y:Position@a ok = err =", "simultaneously live mutable positions"),
     "two-success": ("proc subject in a:mutbytes x?:Position@a y?:Position@a ok a x y err a", "simultaneously live mutable positions"),

@@ -12,13 +12,13 @@ one initiate cleanup after evaluating the operand and its ordered calls. -/
 namespace Vive.Compiler.Correspondence.Marked.Body
 open Core
 
-private def use (c : Expression.Source) (pol name : Surface.Token) (expr : Surface.Expr) : Action Unit := do
+def use (c : Expression.Source) (pol name : Surface.Token) (expr : Surface.Expr) : Action Unit := do
   let some info := c.fn.exprs[expr.site.key]? | missing "unresolved marked expression"
   let .result (.named owner) _ := info.type | missing "requires a marked resource Result"
   let finish ← readResult (finalizer c owner)
   let select ← readResult (policy pol)
   let v ← active c expr.site .acquisition (← eval c expr)
-  own name (.named owner) ⟨← give (.named owner) v, finish, select⟩
+  adoptValue name (.named owner) finish select v
 
 
 private theorem listSize (xs : Array Surface.Stmt) : sizeOf xs.toList < sizeOf xs := by cases xs; simp
@@ -46,7 +46,8 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
     let n ← word v
     let ports := (← readResult (interface c)).ports
     let work := block c body.toList
-    loopCount ports name n (Surface.Lowering.writes body) work (iterations bound 0 n name work)
+    let direct := iterations bound 0 n name work
+    if singlePass body then direct else loopCount ports name n (Surface.Lowering.writes body) work direct
   | .assignField n name e =>
     let value ← eval c e
     assign n.text (← setField c.types name.text (← lookup n.text) value)

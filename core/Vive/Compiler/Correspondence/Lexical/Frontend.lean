@@ -51,8 +51,8 @@ def certifyModule (m : Surface.CheckedModule) (plan : Plan) (symbol : String →
   | none => throw s!"missing source procedure '{name}'"
   | some fn => return ⟨fn,h,symbol, ← (verifier m plan).certify graph symbol name target form⟩
 
-def frontendHints (f : Surface.Frontend) (named : Selection.Names) : Result (Plan × (String → String)) := do
-  let (layouts,_) ← f.physical
+def frontendHints (f : Surface.Frontend) (named : Selection.Names) (targets : Std.HashMap String String := {}) : Result (Plan × (String → String)) := do
+  let (layouts,_) ← f.physical targets
   let symbol := fun key => physical named ((layouts[key]?.map (·.name)).getD key)
   let plan := fun (fn : Surface.CheckedFunction) => hints {
     types := f.checked.types, fn, names := {}, layouts, providers := f.providers

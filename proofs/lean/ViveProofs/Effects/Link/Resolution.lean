@@ -27,7 +27,7 @@ abbrev Collect (g : ModuleGraph) (pre : Collected) :=
 
 private theorem Unique.selected (only : Unique g u d) (qualified : (Names.collect g).qualifiedTypes)
     (run : Collect g pre) (made : rename g u d = .ok renamed) (found : renamed.value = .function fn)
-    (walk : Forward.Resolves pre.all (key g u d) target) :
+    (walk : Forward.Resolves .derived pre.all (key g u d) target) :
     (pre.all.get! (key g u d)).decl = renamed ∧ target.typeParameters = fn.typeParameters := by
   obtain ⟨source,shape,params⟩ := walk.procedure
   obtain ⟨v,vm,e,em,f,val,name,read,_⟩ := Forward.chosen qualified run shape
@@ -44,7 +44,7 @@ private theorem Unique.selected (only : Unique g u d) (qualified : (Names.collec
 def Forwarded (g : ModuleGraph) (u : UnitSource) (d : Decl) (out : FunctionDecl) :=
   let n := key g u d
   ∃ pre, Collect g pre ∧ rename g u d = .ok (pre.all.get! n).decl ∧ Forward.Alias pre.all n ∧
-    Forward.Resolves pre.all n out ∧ Forward.FromLeaf g pre.all n out
+    Forward.Resolves .derived pre.all n out ∧ Forward.FromLeaf g pre.all n out
 
 def Renamed (g : ModuleGraph) (u : UnitSource) (d : Decl) (fn : FunctionDecl) :=
   ∃ r, rename g u d = .ok r ∧ r.value = .function fn
@@ -60,17 +60,17 @@ theorem Origin.self (no : ¬forwarding src) (ren : Renamed g u d src) : Origin g
   ⟨rfl,Iff.rfl,fun _ => rfl,fun _ => ren,fun h => (no h).elim⟩
 
 theorem same_name (root module_ state d) : (Resolve.replace root module_ state d).name = d.name := by
-  cases h : state.resolved[d.name.text]? <;> simp only [Resolve.replace,h]
+  cases h : state.resolved[d.name.text]? <;> simp only [Resolve.replace,Resolve.forwardedDecl,h]
   all_goals repeat' first | rfl | split
 
 theorem unreplaced (none_ : state.resolved[d.name.text]? = none) :
     (Resolve.replace root module_ (state : ForwardState) (d : Decl)).value = d.value := by
-  unfold Resolve.replace
+  unfold Resolve.replace Resolve.forwardedDecl
   simp only [none_]
   repeat' first | rfl | split
 
 private theorem direct (only : Unique g u d) (qualified : (Names.collect g).qualifiedTypes)
-    (run : Collect g pre) (checked : Forward.Valid pre.all pre.forwards state)
+    (run : Collect g pre) (checked : Forward.Valid .derived pre.all pre.forwards state)
     (made : rename g u d = .ok renamed) (name : renamed.name.text = key g u d)
     (shape : renamed.value = .function fn) (final_ : Forward.Terminal fn) :
     (Resolve.replace g.root u.parsed.name.text state renamed).value = .function fn := by
@@ -93,7 +93,7 @@ private theorem single_return (call : Forward.CallsAt fn site target) : ¬InBody
   simp [Generation.subblocks] at task
 
 theorem resolved (only : Unique g u d) (qualified : (Names.collect g).qualifiedTypes)
-    (run : Collect g pre) (checked : Forward.Valid pre.all pre.forwards state)
+    (run : Collect g pre) (checked : Forward.Valid .derived pre.all pre.forwards state)
     (head : Symbols.Header (outputName g u d) d f r) (made : rename g u d = .ok r) (req : Requested g r pre) :
     ∃ fn, (Resolve.replace g.root u.parsed.name.text state r).value = .function fn ∧ Origin g u d f fn := by
   obtain ⟨symbol,_,_,raw,shape,params,annotation,form,task⟩ := head

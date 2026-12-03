@@ -17,9 +17,9 @@ structure Selected (p q : Checked) (root : String) extends Certificate p q root 
   original : scheduled p
   model : scheduled q = false → serial q methods after
 
-def select (p q : Checked) (root : String) : Option (Selected p q root) := do
+def select (p q : Checked) (root : String) (choices : List Worker := []) : Option (Selected p q root) := do
   if h : scheduled p then
-    let checked ← inspect p q root
+    let checked ← inspect p q root choices
     if target : scheduled q = false → serial q checked.methods checked.after then return ⟨checked,h,target⟩
   none
 
@@ -28,7 +28,7 @@ private theorem same_data (pair : Whole methods policy i j before after) : obser
   | error => rfl
   | tree h => cases h <;> rfl
 
-private theorem complete_data (c : Certificate p q root) (arity : args.size = c.before.decl.args.length) :
+theorem complete_data (c : Certificate p q root) (arity : args.size = c.before.decl.args.length) :
     Completes p c.before args grants cfg policy mem data out ↔ Completes q c.after args grants cfg policy mem data out :=
   completion (tracks c.linked) (c.initial arity) same_data
 
@@ -62,7 +62,7 @@ private theorem grants_eq (checked : Body a b scope) : grantsFor a = grantsFor b
 theorem callable_scheduled (use : scheduled p) (permit : Capabilities.checkCallable p = .ok ()) :
     (Scheduler.callable p a args policy fuel mem).toOption =
       (Scheduler.execute p a args (grantsFor a) {} policy fuel mem).toOption.map data := by
-  simp only [Scheduler.callable,show p.procs.any Capabilities.usesSchedule = true from use,permit,
+  simp only [Scheduler.callable,show p.procs.any Capabilities.usesSchedule = true from use,Capabilities.checkCallableRoot_valid permit,Scheduler.Engine.run,
     Bool.not_true,Bool.false_eq_true,if_false,pure_bind,grantsFor]
   cases Scheduler.execute p a args (Runtime.Service.Grants.ofEntry a.decl.capabilities.entry.model) {} policy fuel mem <;> rfl
 

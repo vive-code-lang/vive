@@ -9,7 +9,7 @@ open Vive.Core Reference
 open Vive.Compiler.Correspondence.Tasks.History (Active)
 open Interleaving
 open Scheduler (Activation)
-variable {plan : Plan p} {a : Activation}
+variable {plan : Plan p watch} {a : Activation}
 
 private theorem work (cur : Focus plan a.frame a.stack limit) (off : gate a = false)
     (done : Scheduler.active p cfg policy a w = .ok (t,v)) : Bounded plan limit t := by
@@ -32,24 +32,24 @@ private theorem work (cur : Focus plan a.frame a.stack limit) (off : gate a = fa
   · exact advanceFrame cur (by change (!gate a) = true; simp [off]) done
 
 private theorem moved (cur : Focus plan a.frame a.stack limit)
-    (run : Scheduler.active p cfg policy a w = .ok (t,v)) : Move plan limit t (choice a t) := by
+    (run : Scheduler.active p cfg policy a w = .ok (t,v)) : Move plan limit t (choice a t watch) := by
   cases flag : gate a
-  · simp only [choice,flag,Bool.false_eq_true,↓reduceIte]
+  · simp only [choice,flag,Bool.false_and,Bool.false_eq_true,↓reduceIte]
     exact ⟨True.intro,work cur flag run⟩
   · exact launched cur flag run
 
 theorem frame (cur : Focus plan a.frame a.stack limit) (run : Active p a w t v) :
-    Move plan limit t (choice a t) := by
+    Move plan limit t (choice a t watch) := by
   cases run with
   | ran ok => exact moved cur ok
   | supplied h =>
     cases h with
     | ordinary ok => exact moved cur ok
     | waiting site =>
-      simp only [choice,gate,site,Bool.false_eq_true,↓reduceIte]
+      simp only [choice,gate,site,Bool.false_and,Bool.false_eq_true,↓reduceIte]
       exact ⟨True.intro,.active cur⟩
     | returned site =>
-      simp only [choice,gate,site,Bool.false_eq_true,↓reduceIte]
+      simp only [choice,gate,site,Bool.false_and,Bool.false_eq_true,↓reduceIte]
       have r := plan.rule cur.mem site
       exact ⟨True.intro,.active (Cursor.choose cur (r.1 rfl).1 (r.1 rfl).2 _)⟩
 

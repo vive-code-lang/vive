@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Mapped.Worker.Syntax
+import Vive.C.Mapped.Worker.Products
 
 /-! C operand types for the worker interpreter. In particular both
 operands of a word sum or comparison have type uint64_t, and an
@@ -39,7 +39,21 @@ def Test.compatible (vs : Vars) : Test → Bool
   | .flagEq i j => vs.type? i == some .flag && vs.type? j == some .flag
   | .equal i j => vs.type? i == some .text && vs.type? j == some .text
 
+def Region.compatible (vs : Vars) (r : Region) :=
+  let g := r.gate
+  vs.word (.reg g.counter) && vs.word (.reg g.limit) && vs.type? g.view == some .sequence &&
+    r.slow.test.compatible vs && r.fast.test.compatible vs
+
+def ownerTypes (vs : Vars) : Owners.Operation → Bool
+  | .allocate _ dst n .. => vs.type? dst == some .owner && vs.word n
+  | .store b i x .. => vs.type? b == some .owner && vs.word i && vs.word x
+  | .load d b i .. => vs.type? b == some .owner && vs.word i && vs.word (.reg d)
+  | .drop b _ => vs.type? b == some .owner
+
 def Block.compatible (vs : Vars) : Block → Bool
+  | .owner op => ownerTypes vs op
+  | .ordered r _ => r.compatible vs
+  | .product op _ => op.typed vs
   | .ret _ | .jump _ | .fragment _ => true
   | .assign d e _ => (vs.type? d).any (e.compatible vs)
   | .get d i ty x .. => (vs.type? d).any ((Expr.item i ty x).compatible vs)

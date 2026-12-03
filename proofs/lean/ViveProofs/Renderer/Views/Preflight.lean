@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Rendered.Views
+import Vive.Compiler.Rendered.Views.Profile
 import ViveProofs.Renderer.Views.Runtime
 
 /-! # Public C byte-view preflight
@@ -24,18 +24,19 @@ open Vive.C.Views
 
 abbrev byValue := Vive.Compiler.Rendered.Views.byValue
 
-abbrev Emission (r : Request) (source : Checked) (root : String) (origin : Checked := source) :=
-  Vive.Compiler.Rendered.Views.Emission r source root (r.emit origin root)
+abbrev Emission (r : Request) (source : Checked) (root : String) (origin : Checked := source) (profile : Option Bool := none) :=
+  Vive.Compiler.Rendered.Views.Emission r source root (Vive.Compiler.Rendered.Views.Profile.output profile (r.emit origin root))
 
-def certify (r : Request) (source : Checked) (root : String) (origin : Checked := source) : Result (Emission r source root origin) :=
-  Vive.Compiler.Rendered.Views.emission r source root (r.emit origin root)
+def certify (r : Request) (source : Checked) (root : String) (origin : Checked := source) (profile : Option Bool := none) :
+    Result (Emission r source root origin profile) :=
+  Vive.Compiler.Rendered.Views.emission r source root (Vive.Compiler.Rendered.Views.Profile.output profile (r.emit origin root))
 
-theorem Emission.admits (e : Emission r source root origin) (actual : Addresses) :
+theorem Emission.admits (e : Emission r source root origin profile) (actual : Addresses) :
     Native.ViewC.preflight e.product actual = some true ↔
       ∃ rs, Native.ViewC.footprints e.original (byValue r) = some rs ∧ Admitted actual rs :=
   e.header.admits actual
 
-theorem Emission.linked {header : String} (e : Emission r source root origin) (runtime : Vive.C.Views.Runtime.Checked clang header)
+theorem Emission.linked {header : String} (e : Emission r source root origin profile) (runtime : Vive.C.Views.Runtime.Checked clang header)
     (h : Vive.C.Scalar.Helpers) (actual : Addresses) :
     Runtime.preflight e.product clang header h actual = some true ↔
       ∃ rs, Native.ViewC.footprints e.original (byValue r) = some rs ∧ Admitted actual rs :=

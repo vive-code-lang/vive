@@ -33,6 +33,23 @@ end" | return false
 
 #guard forgedRestoration
 
+/-- A configured tag table used to admit an injection with its two
+    scoped operands reversed, losing both declared dependencies. -/
+private def forgedPair : Bool :=
+  let source := "private record Position anchored word offset:word
+private variant Pair paired left right = Both left:Position right:Position
+proc subject in a:ref<word> b:ref<word> x:Position@a y:Position@b ok a b err =
+  locals pair:Pair@a&b
+  inject pair Both y x
+  drop pair
+  return ok
+end"
+  let configure (p : Program) := {p with records := p.records.map fun r =>
+    if r.pairedFields.isSome then {r with pairedFields := some ("Both.left","Both.right")} else r}
+  !(Vive.Compiler.fromFiles {texts := [("pair.vive",source)]} (pure ∘ configure)).isOk
+
+#guard forgedPair
+
 /-- A recursive component preserves its argument on refusal. A write
     before success invalidates the promise for both callers on that exit. -/
 private def retained : Bool := Id.run do
@@ -242,6 +259,49 @@ private def recursivePermissions : Except String Bool := do
     !(Typing.certify altered "retire").isOk
 
 #guard recursivePermissions.toOption == some true
+
+/-- A generic call forces rechecking of the staged result. The
+    selected entry must publish its result under its source name. -/
+private def stagedName : Result Bool := do
+  let p ← Vive.Compiler.fromSource "private proc pass<T> in x:T ok x err x
+  return ok
+end
+proc root in x:word answer?:word ok x answer err x
+  stage results
+  call pass<word> x ?
+  set answer x
+  return ok
+end"
+  let (selected,_) ← p.prepareRoots "root"
+  return (← selected.procedure "root").decl.yes.contains "answer"
+
+#guard stagedName.toOption == some true
+
+/-- Method dispatch copies each bound into a private input. The loan
+    for the left slice must still permit mutation of the right slice. -/
+private def disjointMethod : Result Bool := do
+  let p ← Vive.Compiler.fromSource "method visit_siblings<T> in left:mutslice<T> right:mutslice<T> ok = err =
+
+private proc view_and_swap in left:mutslice<word> right:mutslice<word> ok = err =
+  locals view:slice<word>
+  slice.view view left ?
+  slice.swap right 0 0 else refused
+  drop view
+  return ok
+refused:
+  drop view
+  return err
+end
+bind visit_siblings<word> view_and_swap
+
+proc main in root:buffer<word> cut:word ok = err =
+  split.call visit_siblings<word> root cut ?
+  return ok
+end"
+  let (g,_) ← p.prepareRoots "main"
+  return (Typing.certify g "main").isOk
+
+#guard disjointMethod.toOption == some true
 
 /-- Lowering signed comparison introduces a worker that extracts the
     operand bits into words. It must keep the signed source width. -/

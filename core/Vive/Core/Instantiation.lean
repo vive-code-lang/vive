@@ -21,9 +21,7 @@ def ProcInstance.reachableFrom (root : ProcInstance) (callees : ProcInstance →
     Each traversal indexes its own checked revision once. -/
 def Checked.instancesFrom (p : Checked) (roots : List ProcInstance) : Result (List ProcInstance) :=
   let byName := p.proceduresByName
-  ProcInstance.reachableFromRoots roots fun inst => do
-    let some proc := byName[inst.name]? | throw s!"unknown procedure '{inst.name}'"
-    p.selectCallees (← proc.calleesAt inst.types)
+  ProcInstance.reachableFromRoots roots (p.indexedCallees byName)
 
 def Checked.reachableInstances (p : Checked) (entry : String) : Result (List ProcInstance) :=
   p.instancesFrom [⟨entry,[]⟩]
@@ -48,7 +46,8 @@ def Checked.methodInstances (p : Checked) (visitOrdinary := p.needsLogicalInstan
     if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none
   ProcInstance.reachableFromRoots roots p.methodCallees
 
-def finiteNativeInstantiations (p : Checked) : Result Unit := do
+/-- Parameter constraints from direct and late-bound call sites, in diagnostic order. -/
+def Checked.nativeEdges (p : Checked) : Result (List TypeGrowth.Edge) := do
   let receivers := p.methods.filter fun (_, row) => !row.receivers.isEmpty || !row.families.isEmpty
   let mut edges := []
   for caller in p.procs do
@@ -69,6 +68,9 @@ def finiteNativeInstantiations (p : Checked) : Result Unit := do
               if let some fixed := source.receiverBindings? policy then
                 let impl ← p.procedure target
                 edges := TypeGrowth.add edges caller.decl.name target impl.decl.params (types.tail.map (·.subst fixed))
-  TypeGrowth.check edges
+  return edges
+
+def finiteNativeInstantiations (p : Checked) : Result Unit := do
+  TypeGrowth.check (← p.nativeEdges)
 
 end Vive.Core

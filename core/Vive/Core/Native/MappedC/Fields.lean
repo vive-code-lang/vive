@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Projection
 import Vive.Core.Native.MappedC.Public
+import Vive.Core.Native.MappedC.Owners.Contents
 
 /-! Physical selectors derived from the application's member clauses
 and the ordinal field types of the selected Core record schema. -/
@@ -10,12 +11,19 @@ open Vive.C.Mapped.Body (Element Projection)
 open Vive.HostView.C (Binding)
 
 inductive Logical where
+  | product (name : String)
   | word
   | flag
   | host (kind : Vive.HostView.Kind)
+  | owner (contents : Owners.Contents)
   deriving Repr, DecidableEq, Inhabited
 
+def Logical.forgettable : Logical → Bool
+  | .owner _ => false
+  | _ => true
+
 def logical : Ty → Option Logical
+  | .named name [] => some (.product name)
   | .word => some .word
   | .boolean => some .flag
   | .host k => some (.host k)
@@ -24,6 +32,11 @@ def logical : Ty → Option Logical
 structure Schema where
   records : List Record
   binding : Binding
+
+def Schema.arity (s : Schema) (name : String) : Option Nat := do
+  let decl ← s.records.find? (·.name == name)
+  guard (decl.cases.isEmpty && decl.fields.all (fun f => f.ty == .word))
+  return decl.fields.length
 
 def Schema.element (s : Schema) : Vive.HostView.Element → Option Element
   | .text => some .text

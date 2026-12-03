@@ -1,0 +1,112 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean
+import ViveProofs.Exports.Floating.Hosted.Source
+import ViveProofs.Renderer.Floating.Hosted.File
+import ViveProofs.Renderer.Floating.Ambient.MXCSR
+import ViveProofs.Renderer.Floating.Ambient.Leaves.Binding
+
+open ViveProofs.Renderer.Floating.Ambient
+
+run_cmd do
+  let files ← Vive.Source.load "../../core/tests/integration/ambient_f32/operations.vive"
+  let c ← IO.ofExcept (certifyFile files "evaluate")
+  IO.println s!"Certified {c.issued.leaves.length} ambient leaves in the selected evaluate worker."
+  let operations := ["add","sub","mul","div","eq","ne","lt","le","gt","ge","sqrt","rint","fma",
+    "from_i32","from_i64","from_u32","from_u64","trunc_i32","trunc_i64","trunc_u32","trunc_u64"]
+  let mut count := 0
+  for p in [Vive.IEEE.Precision.binary32, .binary64] do
+    let convert := if p = .binary32 then "from_f64" else "from_f32"
+    for opcode in convert :: operations do
+      let tag := p.spelling ++ "." ++ opcode
+      let some op := Vive.Core.AmbientOp.operation? tag | throwError "unknown {tag}"
+      let names := (List.range (← IO.ofExcept op.inputs).length).map fun i => s!"x{i}"
+      let decl := String.intercalate " " (← IO.ofExcept op.signature)
+      let args := String.intercalate " " (names ++ ["result"])
+      let text := s!"private ambient leaf {tag}\nproc evaluate in {decl} ok = result err =\n  call leaf {args} ?\n  return ok\nend\n"
+      let files : Vive.Source.Files := { texts := [("leaf.vive",text)] }
+      let t ← IO.ofExcept (certifyFile files "evaluate")
+      unless t.issued.leaves.length = 1 do throwError "missing ambient {tag}"
+      let _ ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files "evaluate")
+      count := count + 1
+  IO.println s!"Certified the representation checks and matching C definitions for {count} ambient single instructions."
+
+open Vive.IEEE.Ambient ViveProofs.Arithmetic.Ambient in
+run_cmd do
+  let sum := Event.binary .binary32 .add 0x3f800000 0x33c00000
+  for (mode,result) in [(Mode.nearest, 0x3f800001), (.upward, 0x3f800001), (.downward, 0x3f800000), (.toZero, 0x3f800000)] do
+    unless check mode sum result && (raised {} mode sum).inexact do
+      throwError "incorrect directed result at 1 + 3 × 2^−25"
+  let tiny := Event.binary .binary32 .mul 0x00800000 0x3f7fffff
+  let flags := raised {} .nearest tiny
+  unless check .nearest tiny 0x00800000 && flags.underflow && flags.inexact do
+    throwError "lost tininess at the last midpoint below the minimum normal"
+  let fused := Event.fma .binary32 0x3f800001 0x3f7ffffe 0xbf800000
+  unless check .nearest fused 0xa8800000 && (raised {} .nearest fused) = {} do
+    throwError "lost the exact fused result of (1+2^−23)(1−2^−23) − 1"
+  IO.println "Checked directed rounding, tininess detection and a single-rounding fused result."
+
+open Vive.IEEE.Ambient ViveProofs.Arithmetic.Ambient in
+run_cmd do
+  let e := Event.binary .binary32 .mul 0x80000001 0x3f800000
+  for (reg,output,loss) in [(0x1f80,0x80000001,false), (0x1fc0,0x80000000,false),
+      (0x9f80,0x80000000,true), (0x9fc0,0x80000000,false)] do
+    let st := MXCSR.state reg
+    let f := conditions {} st.subnormals st.mode e
+    unless delivered st.subnormals st.mode e == output && f.inexact == loss && f.underflow == loss do
+      throwError "incorrect signed minimum subnormal multiplied by one at MXCSR {reg}"
+  IO.println "Checked independent input and output flushing of an exact subnormal product."
+
+private def formulaClients := [
+  ("ambient_f32/wide","evaluate64"), ("ambient_f32/policy","policy"),
+  ("ambient_groups/groups","circle_bits"), ("ambient_groups/groups","position_bits"),
+  ("ambient_groups/groups","below_bits"), ("ambient_groups/groups","envelope_bits"),
+  ("ambient_groups/groups","scaled_bits")]
+
+run_cmd do
+  let mut count := 0
+  for (path,root) in formulaClients do
+    let files ← Vive.Source.load s!"../../core/tests/integration/{path}.vive"
+    let c ← IO.ofExcept (ViveProofs.Renderer.Floating.Ambient.Leaves.certifyFile files root)
+    let items := c.issued.leaves
+    let num := items.countP fun ⟨_,v⟩ => match v with | .formulas .. => true | _ => false
+    unless num > 0 do throwError "missing ambient formulas at {root}"
+    count := count + num
+  IO.println s!"Certified {count} expression handlers across {formulaClients.length} maintained clients."
+
+run_cmd do
+  let clients := [("ambient_f32/operations","evaluate")] ++ formulaClients.filter (·.1 == "ambient_groups/groups")
+  for (path,name) in clients do
+    let files ← Vive.Source.load s!"../../core/tests/integration/{path}.vive"
+    let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files name)
+    let image := t.issued.image
+    unless image.primitives.isEmpty && decide image.Forward do throwError "{name} needs ordinary floating arithmetic or a loop"
+    IO.println s!"Certified {name} across {image.members.length} workers with at most {image.budget} transitions."
+
+private def serviceProgram := String.intercalate "\n" [
+  "places: word",
+  "extern c load key -> bits = load_bits",
+  "extern c save key bits -> status = save_bits",
+  "private ambient pair f64.native_expr [x0 + 1.0, sin(x0)]",
+  "fn observe key -> result",
+  "  let value a b:f64",
+  "  pattern = load(key)?",
+  "  fp.from_bits value pattern",
+  "  invoke pair value a b ?",
+  "  result = save(a.bits, b.bits)?"]
+
+run_cmd do
+  let files : Vive.Source.Files := { texts := [("mixed.vive", serviceProgram)] }
+  let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files "observe")
+  let a := t.issued.image
+  unless a.primitives.isEmpty && decide a.Forward do throwError "unexpected control flow or ordinary arithmetic in observe"
+  IO.println s!"Certified load, a grouped ambient expression and save in one caller, within {a.budget} transitions."
+
+run_cmd do
+  let service : Vive.Source.Files := { texts := [("mixed.vive",serviceProgram)] }
+  let operations ← Vive.Source.load "../../core/tests/integration/ambient_f32/operations.vive"
+  let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
+  for (files,root) in [(service,"observe"),(operations,"evaluate"),(groups,"below_bits")] do
+    let request : Vive.Compiler.Rendered.Request := { symbol := "vive_entry", options.trusted := files.texts.map Prod.fst }
+    let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files root request)
+    let t := public_.artifact.call
+    IO.println s!"Certified public {root}, input arity {t.arity}, worker count {t.image.members.length}."

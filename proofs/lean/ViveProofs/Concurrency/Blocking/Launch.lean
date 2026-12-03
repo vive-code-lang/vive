@@ -18,7 +18,8 @@ open Reference.Interleaving
 open Effects.Control (Execution)
 open Reference (restoreArgs)
 
-variable {p : Checked} {cert : Effects.Control.Certificate p name} {a : Activation}
+variable {contracts : Effects.Control.Contracts}
+variable {p : Checked} {cert : Effects.Control.Certificate p name contracts} {a : Activation}
 
 private theorem lookup (h : p.procedure key = .ok proc) : Reference.Machine.findProc p key = .ok proc := by
   unfold Checked.procedure at h

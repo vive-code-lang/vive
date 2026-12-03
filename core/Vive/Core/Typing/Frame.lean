@@ -119,10 +119,16 @@ def Formal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slo
 
 instance : Decidable (Formal g f q args i s) := by unfold Formal; infer_instance
 
-private def placeOverlap (locations : Array (Nat × List Nat)) (i j : Nat) : Bool :=
+def placeOverlap (locations : Array (Nat × List Nat)) (i j : Nat) : Bool :=
   let a := locations[i]?.getD (i,[])
   let b := locations[j]?.getD (j,[])
   i != j && a.1 == b.1 && (a.2.isPrefixOf b.2 || b.2.isPrefixOf a.2)
+
+theorem partition_slot {s : Frame} {a : Nat} (h : s[a]! matches .partitioned ..) : (s[a]? matches some (.partitioned ..)) := by
+  cases eq : s[a]? <;> simp only [getElem!_def,eq] at h
+  · contradiction
+  rename_i val
+  cases val <;> first | contradiction | rfl
 
 def partitioned (g : Env) : Op → Bool
   | .pack a ids | .unpack a ids => Check.partition g.slot a ids
@@ -149,16 +155,27 @@ def Access (g : Env) (f : Frame) (op : Op) (role : IR.Role) (i : Nat) : Prop :=
 
 instance : Decidable (Access g f op role i) := by cases role <;> unfold Access <;> infer_instance
 
-def Separates (g : Env) (f : Frame) (op : Op) : Prop :=
+def ExclusiveReads (g : Env) (f : Frame) (op : Op) : Prop :=
+  restoresOctets op ∨ ∀ h ∈ f.toList.zipIdx, (g.ty h.2).isExclusiveView →
+    ∀ a ∈ (operands op).1, (a.1 matches .read | .update | .address | .actual) → a.2 ∉ h.1.parents
+
+def PlaceAccess (locations : Array (Nat × List Nat)) (op : Op) (available : Nat → Prop) : Prop :=
   let ops := (operands op).1
-  (restoresOctets op ∨ ∀ h ∈ f.toList.zipIdx, (g.ty h.2).isExclusiveView →
-    ∀ a ∈ ops, (a.1 matches .read | .update | .address | .actual) → a.2 ∉ h.1.parents) ∧
-  (partitioned g op ∨ !g.slots.any (·.placeHome.isSome) ∨ ∀ a ∈ ops, (a.1 matches .read | .address) = false →
-    (∀ b ∈ ops, placeOverlap (Slot.addresses g.slots) a.2 b.2 = false) ∧
-    (∀ t ∈ f.toList, ∀ i ∈ t.parents, placeOverlap (Slot.addresses g.slots) a.2 i = false))
+  ∀ a ∈ ops, (a.1 matches .read | .address) = false →
+    (∀ b ∈ ops, placeOverlap locations a.2 b.2 = false) ∧ available a.2
+
+instance [DecidablePred available] : Decidable (PlaceAccess locations op available) := by
+  unfold PlaceAccess; infer_instance
+
+def SeparatePlaces (g : Env) (f : Frame) (op : Op) : Prop :=
+  partitioned g op ∨ !g.slots.any (·.placeHome.isSome) ∨
+    let locations := Slot.addresses g.slots
+    PlaceAccess locations op fun a => ∀ t ∈ f.toList, ∀ i ∈ t.parents, placeOverlap locations a i = false
+
+def Separates (g : Env) (f : Frame) (op : Op) : Prop := ExclusiveReads g f op ∧ SeparatePlaces g f op
 
 instance : Decidable (Separates g f op) := by
-  unfold Separates
+  unfold Separates ExclusiveReads SeparatePlaces PlaceAccess
   refine @instDecidableAnd _ _ ?_ inferInstance
   refine @instDecidableOr _ _ inferInstance ?_
   exact decideIndexed f _
@@ -284,13 +301,17 @@ theorem Fits.writes (fit : Fits g a b) : updates g a op ok = updates g b op ok :
   · rw [fit.1,fit.2.1]
   · simp only [taken_eq fit]
 
+/-- A tagged payload uses its variant's exact anchor. A field of an
+    ordinary record may instead refer to a projection through the anchor. -/
+def directParent (r : Record) := !r.cases.isEmpty || r.anchorField.isNone
+
 /-- Bind each nested position to its own field role, or to the declared
     projection through the wrapper's single parent. -/
 def Position (g : Env) (f : Frame) (wrapper field child : Nat) (src : Roots) : Prop :=
   Found ((g.roots child).bind LoanOrigin.exact?) fun own =>
     Found (match g.ty wrapper with | .named n _ => g.record n | _ => none) fun r =>
     Found (r.fieldOrigin? field src) fun parent =>
-      if r.anchorField.isNone then own = parent
+      if directParent r then own = parent
       else Found (r.rootProjection? g.records) fun ix => f[own]? = some (.borrowed parent ix.1)
 
 instance : Decidable (Position g f w i j src) := by unfold Position; infer_instance
@@ -306,6 +327,14 @@ def Product (g : Env) (f : Frame) (a : Nat) (ids : List Nat) (packing : Bool) : 
 
 instance : Decidable (Product g f a ids pack) := by unfold Product; infer_instance
 
+def MutableAccess (g : Env) (f : Frame) (op : Op) (dst : Nat) : Prop :=
+  (g.ty dst).scopeRoot? g.records == some .mutbytes →
+    (partitioned g op ∧ (f[dst]? matches some (.partitioned ..))) ∨
+      ∀ src ∈ (g.roots dst).toList,
+        ScopedRecords.canPackMutable ((result g f op true).setIfInBounds dst .vacant) g.slot dst src.first
+
+instance : Decidable (MutableAccess g f op dst) := by unfold MutableAccess; infer_instance
+
 def Obligations (g : Env) (f : Frame) : Op → Prop
   | .call name _ args _ => Found (g.callee name) fun q =>
       ∀ pair ∈ args.zip q.args, Formal g f q args pair.1 pair.2
@@ -317,12 +346,7 @@ def Obligations (g : Env) (f : Frame) : Op → Prop
   | .take _ dst | .stake _ _ dst | .compactNext _ dst | .compactNextBack _ dst => Holds f dst false
   | .hash _ a => Available f a
   | .equal a b | .compareKeys _ a b => Available f a ∧ Available f b
-  | .pack a ids => Product g f a ids true ∧
-      ((g.ty a).scopeRoot? g.records == some .mutbytes →
-        (partitioned g (.pack a ids) ∧ (f[a]? matches some (.partitioned ..))) ∨
-          ∀ origin ∈ (g.roots a).toList,
-            ScopedRecords.canPackMutable ((result g f (.pack a ids) true).setIfInBounds a .vacant) g.slot a origin.first)
-  | .inject a _ ids => Product g f a ids true
+  | op@(.pack a ids) | op@(.inject a _ ids) => Product g f a ids true ∧ MutableAccess g f op a
   | .unpack a ids | .caseOf a _ ids false => Product g f a ids false
   | _ => True
 

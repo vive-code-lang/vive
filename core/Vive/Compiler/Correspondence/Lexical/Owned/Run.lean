@@ -4,13 +4,13 @@ import Vive.Compiler.Correspondence.Lexical.Owned.Family
 
 /-! Recover a lexical call tree and its complete state transition
 from an ordinary serial history. At each internal call the stack
-prefix supplies the shape of every subsequent temporary word. -/
+prefix supplies the representation of each temporary word or byte view. -/
 namespace Vive.Compiler.Correspondence.Lexical.Owned
 open Core Reference Machine
 
-def WordInputs (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (root : CheckedProc) (args : Slots)
+def InertInputs (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (root : CheckedProc) (args : Slots)
     (mem : Memory) (state : σ) :=
-  ∀ {f stack m h}, Provider.Prefix p policy oracle root args mem state f stack m h → Words f.proc f.slots
+  ∀ {f stack m h}, Provider.Prefix p policy oracle root args mem state f stack m h → Inert f.proc f.slots
 
 private theorem target (hit : findProc p name = .ok q) : q ∈ p.procs ∧ q.decl.name = name := by
   have eq := List.find?_some (Provider.resolved hit)
@@ -36,18 +36,18 @@ private theorem Family.nested {pc : Nat} (family : Family prog p) (inside : q �
     exact .helper (member.result family.layout src (member.arity inside fetch named pre) body)
       (childRun registered authored) later
 
-theorem Family.threads (family : Family prog p) (words : WordInputs p policy oracle root xs m₀ state)
+theorem Family.threads (family : Family prog p) (inert : InertInputs p policy oracle root xs m₀ state)
     (seen : Marked.Observes p policy oracle q pc s m h calls point n k)
     (path : Provider.Prefix p policy oracle root xs m₀ state ⟨q,pc,s⟩ stack m h)
     (inside : q ∈ p.procs) (own : prog.source q.decl.name = some c) :
     Effects prog (External p policy oracle) m h calls n k := by
   induction seen generalizing stack c with
-  | request | release | ret => exact .nil
+  | request | release | text | item | ret => exact .nil
   | jump fetch _ ih =>
     exact ih (stack := stack) (path.next (.ordinary (by simp [advance,fetch,pure,Except.pure]))) inside own
   | op fetch ran _ ih =>
     obtain ⟨member⟩ := family.checked inside own
-    exact Effects.operation (member.allows fetch) (words path) ran (ih (path.next (.ordinary (Marked.stepOp fetch ran))) inside own)
+    exact Effects.operation (member.allows fetch) (inert path) ran (ih (path.next (.ordinary (Marked.stepOp fetch ran))) inside own)
   | denied fetch pre _ ih =>
     exact ih (stack := stack) (path.next (.ordinary (by simp [advance,fetch,pre,bind,Except.bind,pure,Except.pure]))) inside own
   | call fetch pre found local_ body _ childIH ih =>
@@ -64,7 +64,7 @@ theorem Family.threads (family : Family prog p) (words : WordInputs p policy ora
     rw [member.internal] at leaf
     contradiction
 
-theorem Family.backward (family : Family prog p) (words : WordInputs p policy oracle q args m h)
+theorem Family.backward (family : Family prog p) (inert : InertInputs p policy oracle q args m h)
     (found : findProc p name = .ok q) (own : prog.source name = some c) (arity : args.size = q.decl.args.length)
     (seen : Provider.Execution p policy oracle (frame q args) [] m h (.returned ok slots) n k) :
     Produces prog (External p policy oracle) name args m h ok slots n k := by
@@ -72,7 +72,7 @@ theorem Family.backward (family : Family prog p) (words : WordInputs p policy or
   obtain ⟨trace,run⟩ := Marked.History.ofExecution seen
   have src : prog.source q.decl.name = some c := by rw [named,own]
   obtain ⟨member⟩ := family.checked inside src
-  exact ⟨trace,member.result family.layout own arity run,family.threads words run .begin inside src⟩
+  exact ⟨trace,member.result family.layout own arity run,family.threads inert run .begin inside src⟩
 
 end Vive.Compiler.Correspondence.Lexical.Owned
 

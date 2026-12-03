@@ -11,25 +11,25 @@ namespace ViveProofs.ABI.Mapped.Bodies
 open Vive.Core Native.MappedC Native.MappedC.Bodies Reference Reference.Machine
 open Vive.C.Mapped
 open Body (Cells Space Invocation)
-variable {u : Inventory} {top : Key} {g : Group u top} {space : Space} {mem : Memory}
+variable {extra : Extension} {u : Inventory} {top : Key} {g : Group u top extra} {space : Space} {mem : Memory}
 
 def continuation (src : Context) (pc : Nat) (s : Slots) (xs : List Nat) (y n : Nat) : Continuation :=
   ⟨⟨src.proc,pc,moveArgs s xs⟩,xs,[],y,n⟩
 
-inductive Stack (g : Group u top) (space : Space) (mem : Memory) (policy : RunPolicy) :
+inductive Stack (g : Group u top extra) (space : Space) (mem : Memory) (policy : RunPolicy) :
     Context → Cells → List Continuation → List Body.Saved → Prop where
   | nil : Stack g space mem policy g.root cells [] []
-  | push (ok : Valid u g.keys src) (size : s.size = src.proc.decl.slots.length)
+  | push (ok : Valid u g.keys src extra) (size : s.size = src.proc.decl.slots.length)
       (saved : Holds u.schema space mem (src.row pc) cells s)
-      (join_ : binds src callee (src.row pc) xs call y n)
+      (join_ : binds src (callee : Context) (src.row pc) xs call y n)
       (site : src.proc.code[pc]? = some (.step (.call target [] xs []) y n))
       (read : src.worker.fetch (Vive.C.label pc) = some (.call call))
       (path : Path src policy pc s) (pinned : Body.Same callee.worker (call.passed cells) active)
       (rest : Stack g space mem policy src cells ks cs) :
       Stack g space mem policy callee active (continuation src pc s xs y n :: ks) (⟨src.worker,cells,call⟩ :: cs)
 
-inductive Related (g : Group u top) (space : Space) (mem : Memory) (policy : RunPolicy) : Next → Body.State → Prop where
-  | running (ok : Valid u g.keys src) (site : src.active pc)
+inductive Related (g : Group u top extra) (space : Space) (mem : Memory) (policy : RunPolicy) : Next → Body.State → Prop where
+  | running (ok : Valid u g.keys src extra) (site : src.active pc)
       (size : s.size = src.proc.decl.slots.length)
       (path : Path src policy pc s) (paired : Holds u.schema space mem (src.row pc) cells s) (parents : Stack g space mem policy src cells ks cs) :
       Related g space mem policy (.next ⟨src.proc,pc,s⟩ ks mem) (.running src.worker ⟨Vive.C.label pc,cells⟩ cs)
@@ -45,7 +45,7 @@ theorem Stack.update (parents : Stack g space mem policy w cells ks cs) (same : 
   | push ok size saved join_ site read path pinned rest =>
     exact .push ok size saved join_ site read path (pinned.trans same) rest
 
-theorem initial (g : Group u top) (size : args.size = g.root.proc.decl.args.length)
+theorem initial (g : Group u top extra) (size : args.size = g.root.proc.decl.args.length)
     (entry : Holds u.schema space mem (inputs g.root.proc) cells (entrySlots g.root.proc args)) :
     Related g space mem policy (.next (frame g.root.proc args) [] mem) (Body.start u.unit top.2 cells) := by
   have start := g.verified top g.member _ g.selected
@@ -76,12 +76,12 @@ private theorem jumped {body : Body.Function} {b : Body.Block}
     Body.step space defs body ⟨label,cells⟩ stack = .running body pt stack := by
   cases b <;> first | contradiction | simp [Body.step,read,ok]
 
-theorem matched (valid : Valid u g.keys w) (pcOK : w.active pc)
+theorem matched_internal (valid : Valid u g.keys w extra) (site : w.proc.code[pc]? = some i)
+    (read : w.worker.fetch (Vive.C.label pc) = some b) (pair_ : Rule u g.keys w pc (w.row pc) i b)
     (size : s.size = w.proc.decl.slots.length) (path : Path w policy pc s) (held : Holds u.schema space mem (w.row pc) cells s)
     (parents : Stack g space mem policy w cells ks cs) :
     ∃ next, advance u.graph policy ⟨w.proc,pc,s⟩ ks mem = .ok next ∧
       Related g space mem policy next (Body.step space u.unit w.worker ⟨Vive.C.label pc,cells⟩ cs) := by
-  obtain ⟨i,b,site,read,pair_⟩ := valid.sites pc pcOK
   cases pair_ with
   | returned out =>
     simp only [Body.step,read]
@@ -95,12 +95,22 @@ theorem matched (valid : Valid u g.keys w) (pcOK : w.active pc)
     obtain ⟨src,dst⟩ := Inventory.contains found
     have resolved : findProc u.graph target = .ok child.proc := by rw [findProc,src]
     have internal := Option.isNone_iff_eq_none.mp dest.internal
+    have form : call.form child.worker := link.1.1
     obtain ⟨ready,room,slots⟩ := entered link.1 held
     let childFrame := frame child.proc (SlotTransfer.actuals s xs)
     refine ⟨.next childFrame (continuation w pc s xs y n :: ks) mem,?_,?_⟩
     · simp [advance,site,SlotTransfer.prepare,resolved,internal,childFrame,continuation,bind,Except.bind,pure,Except.pure]
-    · simp only [Body.step,read,Body.enter,dst,link.1.1,ready,true_and,↓reduceIte,dest.start]
+    · simp only [Body.step,read,Body.enter,dst,form,ready,true_and,↓reduceIte,dest.start]
       exact .running dest dest.accepts.1 room (.enter room) (slots.restrict dest.accepts.2)
         (.push valid size held link site read path (.refl _ _) parents)
+
+theorem matched {g : Group u top} (valid : Valid u g.keys w) (pcOK : w.active pc)
+    (size : s.size = w.proc.decl.slots.length) (path : Path w policy pc s) (held : Holds u.schema space mem (w.row pc) cells s)
+    (parents : Stack g space mem policy w cells ks cs) :
+    ∃ next, advance u.graph policy ⟨w.proc,pc,s⟩ ks mem = .ok next ∧
+      Related g space mem policy next (Body.step space u.unit w.worker ⟨Vive.C.label pc,cells⟩ cs) := by
+  obtain ⟨i,b,site,read,pair_|void⟩ := valid.sites pc pcOK
+  · exact matched_internal valid site read pair_ size path held parents
+  · exact void.elim
 
 end ViveProofs.ABI.Mapped.Bodies

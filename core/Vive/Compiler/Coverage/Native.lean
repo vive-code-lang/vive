@@ -2,9 +2,12 @@
 import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Optimization.Lowering
+import Vive.Compiler.Optimization.WordDecisions
 import Vive.Compiler.Optimization.Banks
 import Vive.Compiler.Optimization.Scheduled
+import Vive.Compiler.Coverage.Selected
 import Vive.Compiler.Coverage.Rendered
+import Vive.Compiler.Coverage.RenderedObjects
 import Vive.Compiler.Coverage.Values
 import Vive.Core.Native.Transfers.Check
 import Vive.Core.Native.Bounds
@@ -178,9 +181,8 @@ private def scheduledGraph (p q : Checked) (root : String) (error : Reference.Fr
 
 private def serial := fun (v : Value) => withField v "semantics" (encode "serial")
 
-private def optimizedGraph (p q : Checked) (picks : List Optimization.Worker) (root : String) (checks : EntryChecks p root) : Value :=
-  let frames := Thunk.mk fun _ => checks.hosted.getD (checks.frame.map Reference.Interleaving.Hosted.allowProviders)
-  match Optimization.inspectGraph p q root frames picks with
+private def optimizedGraph (p q : Checked) (root : String) (cert : Optimization.Selected.Ordinary p q root) : Value :=
+  match cert with
   | .error e => scheduledGraph p q root e
   | .ok ⟨_,.exact _⟩ => serial <| proved ["Vive.Compiler.Optimization.Exact.run"]
       ["Every completed serial execution of the selected graph corresponds in both directions to a run of the graph prepared for native lowering",
@@ -201,14 +203,24 @@ private def optimizedGraph (p q : Checked) (picks : List Optimization.Worker) (r
         ++ inputs)
     serial (if retention then byValue p result else result)
 
-private def beforeLayout (p : Checked) (root : String) (checks : EntryChecks p root) (why : String) : Value :=
+private def comparisons (p q : Checked) (picks : List Optimization.Worker) (root : String)
+    (checks : EntryChecks p root) (links : List (String × Value)) (reason : Option String := none) : Value × Value :=
+  let frames := Thunk.mk fun _ => checks.hosted.getD (checks.frame.map Reference.Interleaving.Hosted.allowProviders)
+  let old := Optimization.inspectGraph p q root frames picks
+  let stage := fun value => match reason with
+    | none => withField value "stage" (encode "lowering")
+    | some why =>
+      let report := withField value "stage" (encode "optimizer")
+      let report := withField report "stageTheorem" (encode "Vive.Compiler.Optimization.graph_before_layout")
+      withField report "loweringError" (encode why)
+  (stage (optimizedGraph p q root old),stage (selectedExecution p q root old links picks))
+
+private def beforeLayout (p : Checked) (root : String) (checks : EntryChecks p root) (links : List (String × Value)) (why : String) : Value × Value :=
   match Optimization.beforeLayout p root with
-  | .error message => unsupported p root none message
-  | .ok result =>
-    let graph := optimizedGraph p result.graph (Optimization.selectedChoices result) root checks
-    let report := withField graph "stage" (encode "optimizer")
-    let report := withField report "stageTheorem" (encode "Vive.Compiler.Optimization.graph_before_layout")
-    withField report "loweringError" (encode why)
+  | .error message =>
+    let failure := unsupported p root none message
+    (failure,failure)
+  | .ok result => comparisons p result.graph (Optimization.selectedChoices result) root checks links (some why)
 
 private def cancellation (graph : Checked) (root : String) (units : Products) : List (String × Value) :=
   if !Native.Mask.required graph then [] else
@@ -225,26 +237,70 @@ private def cancellation (graph : Checked) (root : String) (units : Products) : 
        "The worker, callbacks and cleanup preserve the mask and use ordinary control transfers"]
   [("nativeCancellation",report)]
 
+private def tagDecisions (l : Native.Lowering) (root : String) : Option Value := Id.run do
+  let n := l.workerFrames.foldl (init := 0) fun n f => f.caseDecisions.foldl (fun k t => k + t.isSome.toNat) n
+  if n == 0 then return none
+  let g := l.graph
+  let source := Inspect.declarations g
+  let claims := ["The selected worker gets its tag decisions from the solver on the optimized graph",
+    "At each fixed case, a successful Reference step and the ordinary emitter agree on whether to copy the payload or take the refusal edge"]
+  let inputs := ["Typed entry arguments in the graph prepared for native lowering"]
+  let report := match Reference.FrameOccupancy.Composition.certifySupplied source g root with
+    | .ok _ =>
+      let local_ := Optimization.providerFree g
+      (if local_ then proved else conditional)
+        ["Vive.Core.Optimizer.Variants.observed_case","ViveProofs.Renderer.Variants.target"]
+        claims (inputs ++ if local_ then [] else ["Provider replies obey their declared output frame"])
+    | .error problem =>
+      match Reference.Ownership.Arena.certify source g root with
+      | .ok _ => conditional
+          ["Vive.Core.Reference.Ownership.Arena.Certificate.parallel","ViveProofs.Renderer.Variants.scheduled"]
+          claims (inputs ++ ["A live activation of an authorized, funded schedule with valid destination storage and accounted provider replies"])
+      | .error _ => unsupported g problem.procedure problem.pc problem.reason
+  return some (counted report [("decisions",encode n)])
+
+private def wordDecisions (l : Native.Lowering) (root : String) : Option Value :=
+  match Optimization.WordDecisions.certify l root with
+  | .error site => some <| unsupported l.graph site.name site.pc "unproved fixed word comparison"
+  | .ok (0,_) => none
+  | .ok (n,mode) =>
+    let retained := mode matches .byValue
+    let providers := if retained then ["Provider replies satisfy their declared output frame and preserve the listed inputs"] else []
+    let result := (if retained then conditional else proved)
+      ["ViveProofs.Renderer.Words.Decisions.step","ViveProofs.Renderer.Words.Decisions.target",
+       "ViveProofs.Renderer.Words.Decisions.parses"]
+      ["At every fixed word comparison in an ordinary worker, a successful Reference step takes the planned edge, preserving its slots, stack and memory",
+       "The ordinary instruction emitter and the C parser select the same label"]
+      (["Execution begins at the selected root in the graph prepared for native lowering"] ++ providers)
+    let report := counted result [("decisions",encode n)]
+    some (if retained then byValue l.graph report else report)
+
 def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : EntryChecks graph root)
     (catalog : Correspondence.Catalog) (units := products graph graph root) (named : Correspondence.Selection.Names := [])
-    (packet := Correspondence.Lexical.packetCheck catalog graph named root) : List (String × Value) :=
+    (packet := Correspondence.Lexical.packetCheck catalog graph named root)
+    (links : List (String × Value) := []) : List (String × Value) :=
   if !concrete then [] else
+    (renderedObjects? graph root units).toList.map ("renderedObjects", ·) ++
     cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match units.lowering.get with
     | .error why =>
       let gap := unsupported graph root none why
-      [("optimizedGraph",beforeLayout graph root checks why),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
+      let pair := beforeLayout graph root checks links why
+      [("optimizedGraph",pair.1),("selectedExecution",pair.2),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
     | .ok l =>
       let report := Native.Bounds.inspect l
-      let rewrite := optimizedGraph graph l.graph (Optimization.choices l) root checks
-      [("optimizedGraph",withField rewrite "stage" (encode "lowering")),
+      let pair := comparisons graph l.graph (Optimization.choices l) root checks links
+      [("optimizedGraph",pair.1),("selectedExecution",pair.2),
         ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
         ("renderedWorker",renderedWorker graph l root)] ++
+        (tagDecisions l root).toList.map ("nativeTagDecisions", ·) ++
+        (wordDecisions l root).toList.map ("nativeWordDecisions", ·) ++
         (scheduledBounds l root report).toList.map ("scheduledBounds", ·)
 
 theorem nativeReports_no_sourceProgram (catalog : Correspondence.Catalog) (graph : Checked) (name : String)
     (checks : EntryChecks graph name) (concrete : Bool) (units : Products) (named : Correspondence.Selection.Names)
-    (packet := Correspondence.Lexical.packetCheck catalog graph named name) :
-    (nativeReports graph name concrete checks catalog units named packet).lookup "sourceProgram" = none := by
+    (packet := Correspondence.Lexical.packetCheck catalog graph named name)
+    (links : List (String × Value) := []) :
+    (nativeReports graph name concrete checks catalog units named packet links).lookup "sourceProgram" = none := by
   simp only [nativeReports]
   split
   · rfl

@@ -9,33 +9,78 @@ namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open Interleaving (Addresses Confined)
 open FrameOccupancy.Composition (Inputs)
-variable {p : Checked} {unit : C.TranslationUnit} {im : Image p root sym unit}
+variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Image p root sym unit cfg}
 variable {f : Member p unit.definitions} {scope : Addresses} {m initial : Memory} {pc : Nat}
 
-theorem execution (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s c)
+private def fromSource (cfg : Fields p root) (policy : RunPolicy) (fuel : Nat) : Machine.Next → Result (Machine.Stop × Memory)
+  | .stop r m => .ok (r,m)
+  | .next frame ks m => ViveProofs.Optimization.BitDemand.exec cfg.read p policy fuel frame ks m
+
+private theorem fromSource_next (step : ViveProofs.Optimization.BitDemand.advance cfg.read p policy frame ks m = .ok next) :
+    fromSource cfg policy (fuel+1) (.next frame ks m) = fromSource cfg policy fuel next := by
+  rw [fromSource,ViveProofs.Optimization.BitDemand.exec,step]
+  cases next <;> rfl
+
+private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : Related im notes policy scope initial src tgt) (fuel : Nat) :
+    Outcome p im.proc im.definition.worker initial scope (fromSource cfg policy fuel src)
+      (C.Views.Program.runFrom (C.Views.Program.resolve unit.definitions) C.Views.Packed.portable fuel tgt) := by
+  induction fuel generalizing src tgt with
+  | zero =>
+    cases rel with
+    | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
+    | next | inside | writing => rfl
+  | succ n ih =>
+    cases rel with
+    | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
+    | next cur stack edits =>
+      obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
+      rw [fromSource_next step_]
+      exact ih follow
+    | inside cur stack edits track =>
+      obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
+      rw [fromSource_next step_]
+      exact ih (follow.follow (CountedLoop.interior track))
+    | writing more follow =>
+      rw [fromSource_next more]
+      exact ih follow
+
+theorem executionWith (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s c loc)
+    (stack : Stack im notes policy scope m f start ks ls) (edits : Confined scope initial m) (fuel : Nat) :
+    Outcome p im.proc im.definition.worker initial scope (ViveProofs.Optimization.BitDemand.exec cfg.read p policy fuel ⟨f.proc,pc,s⟩ ks m)
+      (C.Views.Program.execute (C.Views.Program.resolve unit.definitions) fuel f.worker ⟨loc,c,m.regions⟩ ls) := by
+  exact fromRelated typed (.next cur stack edits) fuel
+
+theorem validatedWith (im : Image p root sym unit cfg) (typed : Core.Typing.WellTyped p root notes)
+    (inputs : Inputs p.records im.proc.decl s) (st : Storage im.definition.worker.params.length m s c) (fuel : Nat) :
+    Outcome p im.proc im.definition.worker m (footprint im.definition.worker.params c)
+      (ViveProofs.Optimization.BitDemand.exec cfg.read p policy fuel (Machine.frame im.proc s) [] m) (C.Views.Program.invoke unit.definitions sym fuel c m.regions) := by
+  obtain ⟨f,member,pick,form,allowed⟩ := choice im im.first im.direct inputs st
+  have found : p.findProc? root = some f.proc := by rw [form.proc]; exact im.found
+  have valid : Inputs p.records f.proc.decl s := by rwa [form.proc]
+  have storage : Storage f.worker.params.length m s c := by rwa [form.params]
+  rw [←form.proc] at allowed
+  let start := entrySlots f.proc s
+  have cur : Current im notes policy (footprint f.worker.params c) m f start 0 start (C.Views.inherit c ++ Array.replicate f.worker.locals.length none) f.worker.entry :=
+    ⟨member,allowed,startLabel f,.enter typed (.enter found) valid,.entry,Loans.initial _ _ _,C.Views.Normalized.initial f.params storage.inherit.size,
+      frameEntry f.layout storage.inherit,fun _ _ h => inheritedFootprint (initialFootprint storage.inherit.size h)⟩
+  have done := executionWith typed cur (.root form) .refl fuel
+  change Outcome _ _ _ _ _ (ViveProofs.Optimization.BitDemand.exec cfg.read p policy fuel (Machine.frame f.proc s) [] m) _ at done
+  rw [form.proc,form.params] at done
+  unfold C.Views.Program.resolve at pick
+  simp only [C.Views.Program.invoke,C.Views.Program.launch,C.Views.Program.resolved,im.resolved,Option.some_bind,pick]
+  simp only [C.Views.initial]
+  exact done
+
+theorem execution {im : Image p root sym unit} (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s c loc)
     (stack : Stack im notes policy scope m f start ks ls) (edits : Confined scope initial m) (fuel : Nat) :
     Outcome p im.proc im.definition.worker initial scope (Machine.exec p policy fuel ⟨f.proc,pc,s⟩ ks m)
-      (C.Views.Program.execute (C.Views.Program.resolve unit.definitions) fuel f.worker ⟨C.label pc,c,m.regions⟩ ls) := by
-  induction fuel generalizing f pc start s c ks ls m with
-  | zero => rfl
-  | succ n ih =>
-    obtain ⟨out,source,rel⟩ := step typed cur stack edits
-    rw [Machine.exec,source,C.Views.Program.execute]
-    generalize C.Views.Program.advance (C.Views.Program.resolve unit.definitions) f.worker ⟨C.label pc,c,m.regions⟩ ls = next at rel ⊢
-    cases rel with
-    | next next stack edits => exact ih next stack edits
-    | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
+      (C.Views.Program.execute (C.Views.Program.resolve unit.definitions) fuel f.worker ⟨loc,c,m.regions⟩ ls) := by
+  simpa only [Fields.read,ViveProofs.Optimization.BitDemand.exec_whole] using executionWith typed cur stack edits fuel
 
 theorem validated (im : Image p root sym unit) (typed : Core.Typing.WellTyped p root notes)
     (inputs : Inputs p.records im.proc.decl s) (st : Storage im.definition.worker.params.length m s c) (fuel : Nat) :
     Outcome p im.proc im.definition.worker m (footprint im.definition.worker.params c)
       (Machine.exec p policy fuel (Machine.frame im.proc s) [] m) (C.Views.Program.invoke unit.definitions sym fuel c m.regions) := by
-  let w := im.top.worker
-  let start := entrySlots im.proc s
-  have cur : Current im notes policy (footprint w.params c) m im.top start 0 start (c ++ Array.replicate w.locals.length none) :=
-    ⟨im.first,startLabel im.top,.enter typed (.enter im.found) inputs,.entry,frameEntry im.top.layout st,fun _ _ => initialFootprint st.size⟩
-  simp only [C.Views.Program.invoke,C.Views.Program.resolved,im.resolved]
-  simp only [C.Views.initial,show im.definition.worker.entry = C.label 0 from im.top.layout.1]
-  exact execution typed cur .root .refl fuel
+  simpa only [Fields.read,ViveProofs.Optimization.BitDemand.exec_whole] using validatedWith im typed inputs st fuel
 
 end ViveProofs.Renderer.Views.Group

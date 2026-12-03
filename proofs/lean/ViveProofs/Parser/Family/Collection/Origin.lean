@@ -1,0 +1,68 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Collection.Document
+import ViveProofs.Parser.Family.Grammar.Declared
+
+/-! Look through a collected environment to its actual defining
+    header, lexical mode and body. Each stored body row corresponds
+    to the same ordinal and width in the original source file. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface.Frame (DeclarationFamily RowOrigin)
+open CoreSyntax.Comments (Input Masked)
+open Grammar (Derives)
+open Grammar.Lexical (vocabulary)
+open Declared (Signature)
+
+namespace Collection
+
+theorem Origin.publication (h : Origin path source key d) :
+    ∃ lines e earlier s, Input source lines ∧ Walk path lines (Masked source) {} earlier s ∧
+      Visible path lines (Masked source) e ∧ Publishes path lines e.statements s e ∧ e.name.text = key ∧ e.family path = d := by
+  obtain ⟨lines,_,_,doc,e,mem,word,eq⟩ := h
+  obtain ⟨earlier,_,s,_,_,prior,hit,_⟩ := doc.walk.cut mem
+  exact ⟨lines,e,earlier,s,doc.input,prior,doc.walk.visible mem,hit.published.2.2.2.1,word,eq⟩
+
+theorem Origin.parameters (h : Origin path source key d) :
+    d.file = path ∧ 2 ≤ d.firstLine ∧ d.parameters.toList.Nodup ∧ 0 < d.indent := by
+  obtain ⟨_,e,_,_,_,_,_,pub,_,rfl⟩ := h.publication
+  exact ⟨rfl,by dsimp [Entry.family]; omega,pub.toDefinition.distinct,pub.body.positive⟩
+
+theorem Origin.header (h : Origin path source key d) (schema : Form.Schema g) :
+    ∃ lines ts name, Input source lines ∧ ¬Masked source (d.firstLine-1) ∧ name.text = key ∧
+      Scanned path lines[d.firstLine-2]! (d.firstLine-1) ts ∧ Whole (Signature d.statements) path ts (name,d.parameters) ∧
+      Derives g vocabulary (.ref (Form.definitionName d.statements)) ts.toList.dropLast := by
+  obtain ⟨lines,e,_,_,input,_,see,pub,word,rfl⟩ := h.publication
+  obtain ⟨ts,scan,whole,grammar⟩ := Form.header_syntax schema (Declared.header_iff.mpr pub.header)
+  exact ⟨lines,ts,e.name,input,see.1,word,scan,whole,grammar⟩
+
+theorem Origin.body (h : Origin path source key d) :
+    ∃ lines part, Input source lines ∧ Body lines (d.firstLine-1) part ∧ part.rows = d.body ∧ part.indent = d.indent ∧
+      Clean d.statements part := by
+  obtain ⟨lines,e,_,_,input,_,_,pub,_,rfl⟩ := h.publication
+  exact ⟨lines,e.body,input,pub.body,rfl,rfl,pub.allowed⟩
+
+theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
+    ∃ original, (source.splitOn "\n")[d.firstLine+j-1]? = some original ∧ d.body[j].length = original.length ∧
+      Assembly.Aligned d.body[j] d.indent ∧ ¬Forbidden d.statements (d.body[j].toList.drop d.indent) := by
+  obtain ⟨lines,part,input,region,body,depth,clean⟩ := h.body
+  have at_ : j < part.rows.size := by rwa [body]
+  obtain ⟨row,idx,eq⟩ := region.authored input at_
+  have enough := Assembly.aligned region at_
+  have ok := clean _ (Array.getElem_mem at_)
+  have positive := h.parameters.2.1
+  rw [show d.firstLine+j-1 = d.firstLine-1+j by omega]
+  simp only [body,depth] at eq enough ok
+  exact ⟨row,idx,eq,enough,ok⟩
+
+def site (d : DeclarationFamily) (j : Nat) : RowOrigin := {number:=d.firstLine+j,file:=some d.file}
+
+theorem Origin.render_iff (h : Origin path source key d) (live : j < d.body.size) :
+    d.expandRow j env pad = .ok out ↔ Assembly.Rendered path (site d j) d.body[j] d.indent env pad out := by
+  have file := h.parameters.1
+  obtain ⟨_,_,_,aligned,_⟩ := h.member live
+  unfold DeclarationFamily.expandRow
+  rw [getElem!_pos d.body j live,←file]
+  exact Assembly.rendered_iff aligned
+
+end Collection
+
+end ViveProofs.Parser.Family

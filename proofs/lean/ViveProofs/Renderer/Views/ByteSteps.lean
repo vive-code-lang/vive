@@ -73,9 +73,9 @@ theorem testedByte (h : Storage vars.length m s c) (source : ViewC.byteWith boun
     cases res
     by_cases hit : x.toNat < v.length
     · simp only [p,Probe.readable,hit,decide_true,↓reduceIte]
-      refine ⟨_,?_,h.updated (word_bound target) .word,.assign _ _⟩
+      refine ⟨_,?_,h.updated (number_bound target) .word,.assign _ _⟩
       simp [Block.eval,C.Views.access,check,hit,integer expr,action,found,enc.read (backed.live hit) hit,
-        h.target target,success,Probe.prior]
+        h.octetTarget target,success,Probe.prior]
     · simp only [p,Probe.readable,hit,decide_false,Bool.false_eq_true,↓reduceIte]
       exact refused h failure (by simp [check,hit])
   · rename_i dst index val

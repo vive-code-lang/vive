@@ -53,7 +53,11 @@ theorem bound_records (done : bindBodies p recheck imports memo = .ok bound) :
   obtain ⟨locals, _, done⟩ := bind_ok done
   obtain ⟨records, declared, done⟩ := bind_ok done
   obtain ⟨_, _, done⟩ := bind_ok done
-  have same := (lower_records hLower).trans (parallel_records hParallel)
+  have split_ : input.records = parallel.records := by
+    cases recheck
+    · exact lower_records hLower
+    · cases Except.ok.inj hLower; rfl
+  have same := split_.trans (parallel_records hParallel)
   cases authored <;> try simp only [pure_bind] at done
   case' some => obtain ⟨_,_,done⟩ := bind_ok done
   all_goals
@@ -84,9 +88,10 @@ theorem prepared_records (done : prepareBindings p recheck imports memo excluded
 
 /-- Final validation calls its consumer with the graph of the same
     prepared unit. Requirements are projected back to its source scope. -/
-theorem prepared_output
+theorem prepared_schedule
     (accepted : checkBindings p rechecking finish imports memo excludes = .ok result) :
     ∃ unit req, prepareBindings p rechecking imports memo excludes = .ok unit ∧
+      Capabilities.check unit.checked = .ok () ∧
       finish unit.sourceScope unit.sourceMethods unit.checked (fun () => unit.project req)
         unit.rows unit.slices = result := by
   unfold checkBindings at accepted
@@ -94,8 +99,16 @@ theorem prepared_output
   cases route : unit.checked.methods.preparesInstances || unit.checked.needsLogicalInstances
   all_goals
     simp only [route, Bool.false_eq_true, if_false, if_true, pure_bind] at rest
-    repeat' obtain ⟨_, _, rest⟩ := bind_ok rest
-    exact ⟨unit, _, done, Except.ok.inj rest⟩
+    repeat' obtain ⟨_, grant, rest⟩ := bind_ok rest
+    exact ⟨unit, _, done, grant, Except.ok.inj rest⟩
+
+theorem prepared_output
+    (accepted : checkBindings p rechecking finish imports memo excludes = .ok result) :
+    ∃ unit req, prepareBindings p rechecking imports memo excludes = .ok unit ∧
+      finish unit.sourceScope unit.sourceMethods unit.checked (fun () => unit.project req)
+        unit.rows unit.slices = result := by
+  obtain ⟨unit,req,done,_,eq⟩ := prepared_schedule accepted
+  exact ⟨unit,req,done,eq⟩
 
 theorem records_perm (done : prepareBindings p recheck imports memo excluded = .ok unit) :
     unit.checked.records.Perm p.records := by
