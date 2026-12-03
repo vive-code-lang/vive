@@ -58,7 +58,7 @@ private theorem commonType (cond_ : op.fn == .cast ∨ op.src = op.dst.rep) : op
     worker state with the object accesses. -/
 theorem integer (h : Match ctx base m s c) (rule : Integral ctx op x y dst yes no block)
     (ran : runOp policy s m (.scalar dst (.integer op x y)) = .ok out) :
-    Follows ctx base m out yes no (block.eval ctx.vars c m.regions base) := by
+    Follows ctx base m c (some dst) out yes no (block.eval ctx.vars c m.regions base) := by
   cases rule with
   | checked types same cert =>
     obtain ⟨a,b,rfl,⟨left,right⟩,_⟩ := resolve h types cert.inputs ran
@@ -72,11 +72,11 @@ theorem integer (h : Match ctx base m s c) (rule : Integral ctx op x y dst yes n
     cases eq : meaning op a b with
     | none =>
       simp only [finish,C.Objects.Machine.restored]
-      exact ⟨_,rfl,h,id⟩
+      exact ⟨_,rfl,h,id,.same⟩
     | some value =>
       have fit := meaning_range types.1 eq
       rw [finish,written,position target,C.Objects.Machine.replaced]
-      exact ⟨_,rfl,updated h cell target fit fit,id⟩
+      exact ⟨_,rfl,updated h cell target fit fit,id,.set trivial⟩
   | @plain args rhs types shape home expr =>
     obtain ⟨a,b,rfl,_,⟨left,right⟩⟩ := resolve h types home ran
     obtain ⟨value,eq,v,read,result⟩ := Plain.evaluates (t := ctype (physicalType op)) expr shape
@@ -87,7 +87,7 @@ theorem integer (h : Match ctx base m s c) (rule : Integral ctx op x y dst yes n
     have target := (operands home).2.2
     have cell := types.2.2.2.1
     rw [eq]
-    refine ⟨_,?_,updated h cell target type fit,id⟩
+    refine ⟨_,?_,updated h cell target type fit,id,.set trivial⟩
     simp [resultOf,Block.eval,C.Objects.Machine.put,read,Scope.typeAt cell target,C.Objects.Machine.converted,
       result,h.set target]
 
