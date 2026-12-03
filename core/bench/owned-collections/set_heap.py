@@ -19,7 +19,7 @@ def check(bins, report, *, sizes=(4096, 65536), cc=None, cxx=None):
     with TemporaryDirectory(prefix="vive-set-heap-") as tmp, report.open("w") as f:
         tmp = Path(tmp)
         write = csv.writer(f, delimiter="\t", lineterminator="\n").writerow
-        write(["records", "reserved", "app", "digest", "allocations", "frees", "peak_requested_bytes",
+        write(["records", "reserved", "app", "digest", "allocations", "frees", "reallocations", "peak_requested_bytes",
                "total_requested_bytes", "physical_payloads", *(f"words_{lo}_{hi}" for lo, hi in pairs)])
         flags = ["-std=c11", "-O3", "-march=x86-64-v3"]
         subprocess.run([cc, *flags, "-c", HERE/"set_heap.c", "-o", tmp/"heap.o"], check=True)
@@ -38,9 +38,9 @@ def check(bins, report, *, sizes=(4096, 65536), cc=None, cxx=None):
                     p = subprocess.run([tmp/"set", str(n), str(reserve), "1"], capture_output=True,
                                        text=True, check=True)
                     assert int(p.stdout.split()[0]) == expected
-                    alloc, frees, peak, total, *values = map(int, p.stderr.split())
+                    alloc, frees, resizes, peak, total, *values = map(int, p.stderr.split())
                     assert alloc == frees and values == [counts[pair] for pair in pairs]
-                    write([n, reserve, app, expected, alloc, frees, peak, total, sum(values), *values])
+                    write([n, reserve, app, expected, alloc, frees, resizes, peak, total, sum(values), *values])
 
 
 if __name__ == "__main__":

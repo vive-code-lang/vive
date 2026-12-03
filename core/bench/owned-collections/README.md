@@ -48,7 +48,9 @@ The previous published set/Rust ratios were 1.545 and 1.448 at 4,096 and 1.288 a
 
 ## Set allocation and lookup cost
 
-The [separate glibc audit](set_heap.py) relinks each timed set object with an [allocation observer](set_heap.c). The observer poisons the two words of every 16-byte request, reads them back before free, and compares their histogram with the expected key payloads. All three implementations produced the exact expected histogram of 12,289 payloads at 4,096 and 196,609 at 65,536 in both modes. Every allocation was freed. Peak is the sum of requested bytes simultaneously live inside the invocation. Allocator overhead and unused heap pages are outside this measure. [Raw counts, histograms and peaks](set-heap.tsv)
+For a fresh allocation comparison, follow the [32- and 512-key runtime study](../../../benchmarks/studies/runtime/README.md#peak-live-bytes-and-payloads). Its report counts successful live resizes separately from new allocations. To audit the larger workloads, use the standalone commands at the end of this section with the objects from your own build. The table below reports the October 26 run at `8d1aa9d`.
+
+The [separate glibc audit](set_heap.py) relinks each timed set object with an [allocation observer](set_heap.c). The observer fills each fresh 16-byte key allocation with 0xff bytes. It reads both words before release, and the checker compares their histogram with the expected key payloads. All three implementations produced the exact expected histogram of 12,289 payloads at 4,096 and 196,609 at 65,536 in both modes. Every allocation was freed. Peak is the sum of requested bytes simultaneously live inside the invocation. Allocator overhead and unused heap pages are outside this measure. [Raw counts, histograms and peaks](set-heap.tsv)
 
 | Records | Capacity | Vive peak bytes | C++ peak bytes | Rust peak bytes |
 |---:|---|---:|---:|---:|
@@ -61,7 +63,7 @@ At 65,536, Vive made 16 backing allocations with growth and two with reserve, in
 
 In the 4,096 reserved trace, Vive executed 4.36 million instructions against Rust's 4.10 million. Callgrind counted 730,737 versus 529,733 writes and simulated 32,931 versus 21,300 L1 read misses and 11,650 versus 3,043 conditional branch misses. The generated Vive lookup takes the candidate key from its slot to compare it and restores it after a miss or membership hit. These counts describe the work done and do not assign elapsed time to an individual cause. [Instruction and cache profiles](profile.tsv)
 
-After running the benchmark, reproduce the separate observations from `core/`:
+After running the standalone benchmark, collect a fresh heap report at 4,096 and 65,536 keys from `core/`. The second command profiles instructions and requires Valgrind with Callgrind.
 
 ```sh
 python3 bench/owned-collections/set_heap.py --bin-dir /tmp/vive-owned-collections --out /tmp/set-heap.tsv

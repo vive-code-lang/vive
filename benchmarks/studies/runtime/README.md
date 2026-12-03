@@ -1,35 +1,49 @@
 # Core runtime studies
 
-Start with the owning-collection check to see how many allocations, frees and resizes occur as a set grows. To measure the time for the same kind of workload, use the [native suite](../../README.md). Keep the allocation observer and the clock in separate runs.
+To see whether reserving capacity reduces an owning set’s memory use, run `runtime-set-heap`. It observes the allocator during insertion, duplicate insertion, lookup, removal and destruction. For elapsed time, use the [native suite](../../README.md) with the allocator observer disabled.
+
+## Peak live bytes and payloads
+
+Run from the repository root on an x86-64-v3 Linux host with glibc, Python 3.11+, the [pinned Lean toolchain](../../../core/README.md#try-it), Clang, clang++ and rustc. If you use a standalone Lean distribution, keep the host Clang first on `PATH` so it finds the system headers.
+
+```sh
+(cd core && lake build nativeC)
+./benchmarks/bench study runtime-set-heap -- --out /tmp/vive-set-heap
+awk 'NR == 1 || $3 == "vive"' /tmp/vive-set-heap/set-heap.tsv
+```
+
+A successful run writes 12 rows to `set-heap.tsv` and `result.json`. The last command shows the four Vive rows. Compare `reserved=0` (grow as keys arrive) with `reserved=1` (reserve space for all keys at creation) at the same `records` count. C++ and Rust run the same 32- and 512-key traces. The JSON also records the suite and compiler revisions, host and toolchains.
+
+| Field | How to read it |
+| --- | --- |
+| `allocations`, `frees` | Newly acquired blocks and released blocks during one invocation. The counts must balance when the set and all query keys have been dropped. |
+| `reallocations` | Successful resizes of a live block, including resizes that keep the same address. A failed request to grow a block leaves its original size in the ledger. |
+| `peak_requested_bytes` | Largest sum of live requested sizes. At a successful resize, the new size replaces the old one. This measures storage held by the program at allocator call boundaries. |
+| `total_requested_bytes` | Sum of the full size of each successful allocation and resize. For a block acquired at 64 bytes and grown to 96 bytes, the cumulative total is 160 bytes and the peak for that block is 96 bytes. |
+| `physical_payloads`, `words_0_0` through `words_1_3` | Count and histogram of the two-word payloads read at release. The checker compares all eight bins with the expected key sequence and verifies the workload digest. |
+
+At 32 keys there are 32 initial payloads, 16 duplicates, 33 lookup keys including the miss and 16 removal keys. All implementations must therefore release 97 payloads regardless of reservation. The 512-key trace produces 1,537. See the [workload and earlier 4,096- and 65,536-key measurements](../../../core/bench/owned-collections/README.md#set-allocation-and-lookup-cost), the [glibc observer](../../../core/bench/owned-collections/set_heap.c) and the [histogram check](../../../core/bench/owned-collections/set_heap.py).
 
 ## Count set allocations
 
-From the repository root on Linux with glibc, use Python 3.11+, the [pinned Lake toolchain](../../../core/README.md#try-it), Clang, clang++ and rustc. The x86-64 driver targets x86-64-v3. If you use a standalone Lean distribution, keep the host Clang first on `PATH` so it finds the system headers.
+For an independent check of the collection digest across nine sizes, run the owning-collection driver. It also exercises the deque and map. The seven smallest inputs are checked with the Vive interpreter. On glibc, `allocations.tsv` breaks down calls by allocator function for 33 and 65,536 records.
 
 ```sh
 python3 core/bench/owned-collections/run.py --verify-only --out /tmp/vive-collection-check
 awk 'NR == 1 || $1 == "set"' /tmp/vive-collection-check/allocations.tsv
 ```
 
-The driver verifies the digest for the deque, map and set against a Python oracle at nine sizes. It also checks the seven smallest inputs with the Vive interpreter. On glibc, `allocations.tsv` records calls for 33 and 65,536 records. Compare `reserved=0` with `reserved=1` for the same implementation and record count. `allocations` counts newly acquired blocks, `reallocations` counts resizes of live blocks and `frees` counts releases. [Workloads and controls](../../../core/bench/owned-collections/README.md)
+For the deque and map at 33 and 4,096 records, run `python3 benchmarks/studies/runtime/run.py owned-collection-heap --out /tmp/vive-heap` after building `nativeC`. Read `result.json` for live resizes and peak requested bytes. [Collection observer](collection_counters.py)
 
-For latency at 4,096 keys, run the growing and reserved cases together.
+For set latency at 4,096 keys, run the growing and reserved cases together.
 
 ```sh
 ./benchmarks/bench run hash-set-owned-grow-4096 hash-set-owned-reserved-4096 --out /tmp/vive-set-clocks
 ```
 
-## Peak live bytes and payloads
-
-The registered `runtime-set-heap` study counts live requested bytes and reads the two payload words at release. Its original 32- and 512-key checks completed in the [November 2 study](../../results/2026-11-02-curated/studies.tsv). The [earlier histogram](../../../core/bench/owned-collections/set-heap.tsv) uses 4,096 and 65,536 keys.
-
-At `6110b25923` on a Xeon Platinum 8573C with Linux, glibc 2.39 and Clang 18, `./benchmarks/bench study runtime-set-heap -- --out /tmp/vive-set-heap` exited 1. The C++ and Rust rows completed. The first growing Vive set at 32 keys resized a live block, triggering `assert(!active || !old)` in the [interposer](../../../core/bench/owned-collections/set_heap.c). The output TSV therefore covers only the two controls. Use the allocation-count check above to observe resizes at this revision. A new peak-byte comparison requires an observer that accounts for those resizes.
-
-For a deque or map, the separate [collection observer](collection_counters.py) already records live resizes and peak requested bytes. After building `nativeC`, use `python3 benchmarks/studies/runtime/run.py owned-collection-heap --out /tmp/vive-heap` and read `result.json`. Its inputs have 33 and 4,096 records.
-
 ## Find a historical observer
 
-Use `./benchmarks/bench coverage QUERY --details` to find the original study and `python3 benchmarks/studies/runtime/run.py --help` for direct driver names. The [original guide](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/benchmarks/studies/runtime/README.md) describes the clock for each program, compiler, heap, instruction and handoff study. Follow the [frozen launcher](../../README.md#historical-performance-evidence) for the matching checkout and native case catalog. The [eight-lane resampler fixture](f32x8/README.md) retains its own source revision and license.
+Use `./benchmarks/bench coverage runtime-set-heap --details` to find the original set study and `python3 benchmarks/studies/runtime/run.py --help` for direct driver names. The [original guide](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/benchmarks/studies/runtime/README.md) describes the clock for each program, compiler, heap, instruction and handoff study. Follow the [frozen launcher](../../README.md#historical-performance-evidence) for the matching checkout and native case catalog. The [eight-lane resampler fixture](f32x8/README.md) retains its own source revision and license.
 
 ### Reuse the native batch programs
 

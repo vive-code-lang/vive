@@ -10,6 +10,7 @@ SOURCE = Path(__file__).resolve().parents[3] / "core/bench/owned-vector"
 PROGRAM = """
 #include "alloc_audit.h"
 #include <assert.h>
+#include <stdint.h>
 #include <stdlib.h>
 
 #ifdef OWNED_AUDIT_HEAP
@@ -28,10 +29,12 @@ int main(void) {
     check(2, 25, 25);
     a = realloc(a, 31);
     check(2, 45, 45);
+    assert(realloc(a, SIZE_MAX) == NULL);
+    check(2, 45, 45);
     free(b);
     a = realloc(a, 5);
     check(1, 5, 45);
-    free(a);
+    assert(realloc(a, 0) == NULL);
     check(0, 0, 45);
     allocation_audit_end();
 }
@@ -46,11 +49,16 @@ class HeapObserverTest(unittest.TestCase):
             dest = Path(tmp)
             client = dest / "resize.c"
             client.write_text(PROGRAM)
-            for flags, expected in (([], [1, 1, 0, 2, 2, 0]),
-                                    (["-DOWNED_AUDIT_HEAP"], [1, 1, 0, 2, 2, 0, 61, 45, 0, 0])):
-                with self.subTest(flags=flags):
+            vector_audit = SOURCE / "alloc_audit.c"
+            set_audit = SOURCE.parent / "owned-collections/set_heap.c"
+            for audit, flags, expected in (
+                (vector_audit, [], [1, 1, 0, 2, 2, 0]),
+                (vector_audit, ["-DOWNED_AUDIT_HEAP"], [1, 1, 0, 2, 2, 0, 61, 45, 0, 0]),
+                (set_audit, [], [2, 2, 2, 45, 61] + [0] * 8),
+            ):
+                with self.subTest(audit=audit, flags=flags):
                     exe = dest / "resize"
                     subprocess.run(["clang", "-std=c11", "-O2", "-fno-builtin", *flags, "-I", SOURCE,
-                                    SOURCE / "alloc_audit.c", client, "-o", exe], check=True)
+                                    audit, client, "-o", exe], check=True)
                     run = subprocess.run([exe], capture_output=True, text=True, check=True)
                     self.assertEqual(list(map(int, run.stderr.split())), expected)
