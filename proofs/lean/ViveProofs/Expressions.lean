@@ -14,6 +14,8 @@ import ViveProofs.Expressions.Document
       `Shape.product_iff` and `Shape.choice_iff` describe these values.
       `Arms.run_iff` specifies selection and snapshots in pattern bindings,
       statement matches and record unpacking.
+      `Propagation.cases_of_input` and `Scalar.propagate_error` forward
+      the exact error through `?`, including a change in result width.
       `text_iff` and `files_iff` specialize to scalar signatures.
       `Lexical.Block.preserves` protects shadowed bindings and saved
       loop state. `Block.count_iff` and `Count.Scan.indices` describe
