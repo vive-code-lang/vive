@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Conversion.Unsigned
+import ViveProofs.Arithmetic.Conversion.Word
 import ViveProofs.Arithmetic.Floating.Unsigned
 
 /-!
@@ -28,36 +29,6 @@ open Floating (Fields Valid encoding)
 open Floating.Unsigned (mag whole offset fraction mag_eq mag_low mag_limit offset_le whole_bound fraction_bound)
 
 variable {env : Vive.Compiler.Correspondence.Lexical.Inputs} {x y : Term} {v : Fields} {a b : Nat}
-
-abbrev natural (env : Vive.Compiler.Correspondence.Lexical.Inputs) (x : Term) := (x.eval env).toNat
-
-theorem minus (hx : natural env x = a) (hy : natural env y = b) (enough : b ≤ a) :
-    natural env (.bin .sub x y) = a - b := by
-  change (x.eval env - y.eval env).toNat = _
-  have hi := (x.eval env).toNat_lt
-  rw [UInt64.toNat_sub]
-  unfold natural at hx hy
-  omega
-
-theorem plus (hx : natural env x = a) (hy : natural env y = b) (fits : a+b < 2^64) :
-    natural env (.bin .add x y) = a + b := by
-  change (x.eval env + y.eval env).toNat = _
-  rw [UInt64.toNat_add]
-  unfold natural at hx hy
-  omega
-
-theorem divide (hx : natural env x = a) (hy : natural env y = b) (valid : b < 64) :
-    natural env (.bin .shr x y) = a / 2^b := by
-  change ((x.eval env) >>> (y.eval env % 64)).toNat = _
-  unfold natural at hx hy
-  simp [UInt64.toNat_shiftRight, UInt64.toNat_mod, Nat.shiftRight_eq_div_pow, hx, hy, Nat.mod_eq_of_lt valid]
-
-theorem times (hx : natural env x = a) (hy : natural env y = b) (valid : b < 64) (fits : a*2^b < 2^64) :
-    natural env (.bin .shl x y) = a * 2^b := by
-  change ((x.eval env) <<< (y.eval env % 64)).toNat = _
-  unfold natural at hx hy
-  simp [UInt64.toNat_shiftLeft, UInt64.toNat_mod, Nat.shiftLeft_eq, hx, hy,
-    Nat.mod_eq_of_lt valid, Nat.mod_eq_of_lt fits]
 
 theorem emitted (eq : natural env x = a) : (emit x).eval env = some (.word a.toUInt64) := by
   subst a

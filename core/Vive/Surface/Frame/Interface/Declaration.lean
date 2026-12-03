@@ -1,0 +1,121 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Logical
+import Vive.Surface.Frame.Data
+import Vive.Source.Procedure
+import Vive.Source.HeaderKinds
+
+/-! Readers for interface members, implementations and dynamic bindings. -/
+namespace Vive.Surface.Frame.Interface
+open Data (declarationLine)
+open Parser (takePrefix commaList manyWhile)
+
+def applied (name : String) (args : List String) :=
+  if args.isEmpty then name else name ++ "<" ++ String.intercalate "," args ++ ">"
+
+def memberHeader (file : Option String) : Parse Source.Declaration := do
+  let first ← Surface.peek
+  Surface.expect "fn"
+  let tail ← takePrefix (fun t _ => ![";","}","<eof>"].contains t.text)
+  let tokens := #[first] ++ tail.push ((← Surface.peek).toSite.token "<eof>")
+  let h ← liftM <| Logical.parseTokens (← get).path file tokens
+  let name := h.declaration.procedure.get!.name
+  unless Identifier.valid name && h.expression.isEmpty do
+    Surface.syntaxError first "expected an interface method signature"
+  unless h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) do
+    Surface.syntaxError first "the first method input must be Self or ref<Self>"
+  return h.declaration
+
+def delimiter (commas : Bool) : Parse Unit := do
+  if (← Surface.peek).text == "}" then return ()
+  if commas then
+    if ← Surface.accept "," then return ()
+  Surface.expect ";"
+
+/-- A final delimiter may be omitted. Dynamic cases also admit commas. -/
+@[specialize] def braced (item : Parse α) (commas := false) : Parse (Array α) := do
+  Surface.expect "{"
+  let rows ← manyWhile (·.text != "}") (item <* delimiter commas)
+  Surface.expect "}"
+  return rows
+
+abbrev Member := Sum String Source.Declaration
+
+def member (file : Option String) : Parse Member := do
+  if ← Surface.accept "type" then return .inl (← Surface.identifier).text
+  return .inr (← memberHeader file)
+
+def associated (rows : List Member) := "Self" :: rows.filterMap (fun | .inl x => some x | .inr _ => none)
+def methods (rows : List Member) := rows.filterMap (fun | .inr x => some x | .inl _ => none)
+
+def method (vis : List String) (name : String) (types members : List String) (d : Source.Declaration) : Source.Declaration :=
+  let p := d.procedure.get!
+  let procName := applied (name ++ "_" ++ p.name) types
+  let frame := {p.frame with member := some ⟨name,p.name,members⟩}
+  let words := vis ++ ["method",procName] ++ d.header.words.drop 2
+  {header := {d.header with content := .text words}, procedure := some {p with name := procName,frame}}
+
+def protocol (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
+  let name ← Surface.identifier
+  let rows := (← braced (member file)).toList
+  let types := associated rows
+  let declarations := methods rows
+  let members := declarations.map (·.procedure.get!.name)
+  unless !members.isEmpty && Vive.allDistinct (types ++ members) do
+    Surface.syntaxError name "an interface needs distinct members and at least one method"
+  return (declarations.map (method vis name.text types members)).toArray
+
+def parameters : Parse (List String) := do
+  unless ← Surface.accept "<" do return []
+  let names ← commaList Surface.identifier
+  Surface.expect ">"
+  return names.toList.map (·.text)
+
+def assignment (file : Option String) : Parse Source.Line := do
+  let type ← Surface.accept "type"
+  let name ← Surface.identifier
+  Surface.expect "="
+  let target ← parseWord [";","}"]
+  return declarationLine file name [if type then "type" else "method",name.text,target]
+
+def implementation (file : Option String) : Parse Source.Declaration := do
+  let params ← parameters
+  let name ← Surface.reference
+  Surface.expect "for"
+  let receiver ← parseWord ["{"]
+  let body ← braced (assignment file)
+  return {header := declarationLine file name (["impl",name.text,receiver] ++ params),body}
+
+def alternative (file : Option String) : Parse Source.Line := do
+  let tag ← Surface.identifier
+  Surface.expect ":"
+  let ty ← parseWord [",",";","}"]
+  return declarationLine file tag [tag.text,ty]
+
+def alternatives (file : Option String) : Parse (Array Source.Line) := do
+  if ← Surface.accept ";" then return #[]
+  braced (alternative file) true
+
+def dynamicDeclarations (file : Option String) (vis : List String) (name : Token) (contract : String)
+    (cases : Array Source.Line) : Array Source.Declaration :=
+  if cases.isEmpty then #[{header := declarationLine file name (vis ++ ["record",name.text,"dynamic",contract])}]
+  else
+    let fields := cases.toList.map fun c => [c.words[0]!,"value:" ++ c.words[1]!]
+    #[{header := declarationLine file name (vis ++ ["variant",name.text,"="] ++ List.intercalate ["|"] fields)},
+      {header := declarationLine file name ["dynamic",contract,name.text],body := cases}]
+
+def dynamic (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
+  let name ← Surface.identifier
+  Surface.expect "="
+  let contract ← parseWord ["{",";"]
+  return dynamicDeclarations file vis name contract (← alternatives file)
+
+def parse (file : Option String) (isPrivate : Bool) : Parse (Array Source.Declaration) := do
+  let t ← Surface.take
+  let vis := if isPrivate then ["private"] else []
+  match t.text with
+  | "interface" => protocol file vis
+  | "impl" => return #[← implementation file]
+  | "dynamic" => dynamic file vis
+  | _ => Surface.syntaxError t "expected an interface declaration"
+
+end Vive.Surface.Frame.Interface

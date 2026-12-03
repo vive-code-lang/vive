@@ -36,7 +36,7 @@ private def returnPath? (plan : Plan p) : Option (Array (Nat × Op × Nat × Nat
 def render (e : Emitter) (plan : Plan e.proc) (cleanups : List (List Nat))
     (mode : Optimizer.Body) (minimum : Nat) : Result Statement := do
   unless plan.fittedMap && plan.reductions.isEmpty && plan.body.terms.any Term.binary32 &&
-      !plan.body.ambientBinary && plan.body.directBinary &&
+      !plan.body.ambient && plan.body.directBinary &&
       !plan.body.terms.any (fun t => t matches .gather ..) do return ""
   let some (dst,_) := plan.body.singleStore? | return ""
   unless dst.contiguous && dst.base.isNone && dst.offset == 0 && dst.cursor == plan.counter &&

@@ -24,12 +24,24 @@ private theorem settled {l r : Task} (wait : ∀ side, Scheduling.turn tick l r 
     | exact False.elim ok.2
     | obtain ⟨_,_,finish⟩ := Result.bind_ok ran; cases finish; exact .collect
 
-theorem project (live : Scheduling.phase t = .live) (clean : Clean (job t))
-    (valid : ∀ a ∈ leaves (job t), supports a)
+def Projects (p : Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : RunPolicy) (w : World) : Task → Prop
+  | .active a => ∀ {u z}, Scheduler.active p cfg policy a w = .ok (u,z) → advance p cfg policy (thread a) w.memory = .ok (job u,z.memory)
+  | .returned .. => True
+  | .joining _ _ _ l r => Projects p cfg policy w l ∧ Projects p cfg policy w r
+
+theorem projects (valid : ∀ a ∈ leaves (job t), supports a) : Projects p cfg policy w t := by
+  induction t with
+  | active => exact fun ran => active (valid _ List.mem_cons_self) ran
+  | returned => trivial
+  | joining _ _ _ _ _ il ir =>
+    exact ⟨il (fun f hit => valid f (List.mem_append_left _ hit)),ir (fun f hit => valid f (List.mem_append_right _ hit))⟩
+
+theorem projectWith (live : Scheduling.phase t = .live) (clean : Clean (job t))
+    (valid : Projects p cfg policy w t)
     (ran : Scheduler.step p cfg policy tick w t = .ok (u,z)) :
     Move (advance p cfg policy) tick (job t) w.memory (job u) z.memory := by
   induction t generalizing tick u with
-  | active a => exact .act (active (valid _ List.mem_cons_self) ran)
+  | active a => exact .act (valid ran)
   | returned stop _ _ => cases stop <;> contradiction
   | joining a site c l r il ir =>
     cases h : Scheduling.turn tick l r with
@@ -37,10 +49,16 @@ theorem project (live : Scheduling.phase t = .live) (clean : Clean (job t))
       cases side
       · obtain ⟨child,rfl,step⟩ := Routing.moved ⟨a,site,c,.left,r⟩ h ran
         exact .left ((turn_job ..).trans h)
-          (il (Confluence.childLeft h) clean.1 (fun f hit => valid f (List.mem_append_left _ hit)) step)
+          (il (Confluence.childLeft h) clean.1 valid.1 step)
       · obtain ⟨child,rfl,step⟩ := Routing.moved ⟨a,site,c,.right,l⟩ h ran
         exact .right ((turn_job ..).trans h)
-          (ir (Confluence.childRight h) clean.2 (fun f hit => valid f (List.mem_append_right _ hit)) step)
+          (ir (Confluence.childRight h) clean.2 valid.2 step)
     | collect | propagate => exact settled (fun _ => by rw [h]; simp) clean ran
+
+theorem project (live : Scheduling.phase t = .live) (clean : Clean (job t))
+    (valid : ∀ a ∈ leaves (job t), supports a)
+    (ran : Scheduler.step p cfg policy tick w t = .ok (u,z)) :
+    Move (advance p cfg policy) tick (job t) w.memory (job u) z.memory :=
+  projectWith live clean (projects valid) ran
 
 end ViveProofs.Concurrency.Interference

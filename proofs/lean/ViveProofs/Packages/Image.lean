@@ -18,24 +18,21 @@ theorem declaration : (reopen q sigs).decl = q.decl := rfl
 
 theorem allocation : Allocation.Allocates q.code (reopen q sigs).code := Allocation.built _ _ _ _
 
+theorem cleanup : (reopen q sigs).cleanup = q.cleanup := Cleanup.explicit_rows _
+
+theorem occupancy : (reopen q sigs).occupancy = q.occupancy := Occupancy.unpacked _
+
 theorem unwind : (reopen q sigs).unwind = q.unwind := rfl
 
-private theorem table (c : Cleanup) (pc : Nat) : c.rows[pc]? = c.at? pc := by
-  cases c <;> simp [Cleanup.rows,Cleanup.at?]
-
-theorem unwind_at (pc : Nat) : (reopen q sigs).unwindAt? pc = q.unwindAt? pc := table _ _
+theorem unwind_at (pc : Nat) : (reopen q sigs).unwindAt? pc = q.unwindAt? pc := Cleanup.rows_at _ _
 
 theorem occupied : (reopen q sigs).occupied = q.occupied := by
-  change (q.occupied.map Occupancy.narrow).map Occupancy.mask = _
-  rw [Array.map_map]
-  exact Array.map_id _
+  rw [CheckedProc.occupied,occupancy]
+  rfl
 
 theorem occupied_at (pc i : Nat) : (reopen q sigs).occupiedAt pc i = q.occupiedAt pc i := by
-  change ((q.occupancy.map Occupancy.mask).map Occupancy.narrow)[pc]?.any (·.contains i) = _
-  rw [Array.getElem?_map,Array.getElem?_map,CheckedProc.occupiedAt]
-  cases q.occupancy[pc]? with
-  | none => rfl
-  | some x => exact Occupancy.mask_contains x i
+  rw [CheckedProc.occupiedAt,occupancy]
+  rfl
 
 private theorem same : renameCall id = id := by
   funext ins

@@ -36,7 +36,8 @@ private theorem low_eval {get : Lookup} (operands : Words.Narrow.Operands (layou
       cases eq
       obtain ⟨_,a⟩ := operands x (.head _) hx left
       obtain ⟨_,b⟩ := operands y (.tail _ (.head _)) hy right
-      exact ⟨.u32,Words.LowBits.modular (Words.LowBits.cast a) (Words.LowBits.cast b) mod expr⟩
+      cases Option.some.inj expr
+      exact ⟨.u32,Words.LowBits.modular (Words.LowBits.cast a) (Words.LowBits.cast b) mod⟩
     · simp only [reduced,guard,if_neg mod] at term
       contradiction
   | zeros | select => contradiction

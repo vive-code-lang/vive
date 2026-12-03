@@ -81,6 +81,57 @@ numeric type. Repeated occurrences of `T` at one call share one variable.
 Separate calls may request different domains, including domains with the
 same bounds.
 
+### Numeric declaration and substitution
+
+For the one-binder Surface profile, `Templates.headers_iff` proves that
+header collection succeeds exactly for the permitted authored forms. Each
+scheme has a statement body, an omitted effect annotation, and explicit
+value parameters. A parameter can name the lexical binder or a closed
+scalar. A public scheme’s fixed types must be visible or intrinsic Bool.
+The result names the binder or intrinsic Bool. A binder named `Bool`
+takes precedence. The returned plans contain exactly the positions
+read from the source. `Templates.collected` identifies the source unit
+and declaration for each entry in the table. [Positions](../../proofs/lean/ViveProofs/Inference/Templates/Slots.lean) · [Header decision](../../proofs/lean/ViveProofs/Inference/Templates/Gather.lean)
+
+`Templates.instantiate_iff` describes the private declaration produced
+by substituting one argument. The lexical rewrite changes the binder’s
+type and call references. It preserves local names, patterns, child
+order and source positions, including in nested match arms. For every
+collected plan and declared numeric argument, `Templates.specialize`
+proves the substitution succeeds, every binder position names that
+argument, and every fixed position keeps its type. These results end
+at the closed declaration, before its body is checked. [Lexical relation](../../proofs/lean/ViveProofs/Surface/Rewrite/Tree.lean) · [Substitution](../../proofs/lean/ViveProofs/Inference/Templates/Substitution.lean) · [Instance signature](../../proofs/lean/ViveProofs/Inference/Templates/Instances.lean)
+
+### From requests to checked workers
+
+A template call puts a numeric requirement on a fresh variable, then
+checks its arguments and records a request. Lean proves that every
+request in the production queue has this requirement. After the solver
+succeeds, every assignment satisfying its equations gives the request
+variable the same declared numeric domain. This property holds for
+all accepted bodies, including requests introduced while checking
+an instance. [Numeric arguments](../../proofs/lean/ViveProofs/Inference/Templates/Numeric.lean)
+
+Once the compiler reaches the queue, `checkPrepared_finite` proves it
+reaches an actual stop or diagnostic in finitely many steps. A new
+instance consumes a previously unseen pair from the finite set of
+scheme names and domains. It can add requests. Reuse leaves the queue
+intact and advances the cursor. The termination proof uses these two
+counts lexicographically, including for recursive schemes. [Finite queue](../../proofs/lean/ViveProofs/Inference/Templates/Termination.lean)
+
+`Templates.checkProgram_instances` relates the actual queue to the
+checked module. Two requests share a worker exactly when both the
+declaration name and the nominal argument are equal. `Report.workers`
+gives one additional function per distinct pair, in first-request
+order. Its private declaration is the authored lexical substitution,
+and its checked input and result types match the closed header.
+`Report.origin_iff` identifies the original declaration, binder,
+argument and ordered requesting sites in the module’s instance table.
+Every private scheme needs a request. Public schemes can be unused.
+These theorems start from successful checking of the resolved units.
+The source model below describes the equations before ordinary body
+checking for its specified grammar. [Module theorem](../../proofs/lean/ViveProofs/Inference/Templates/Program.lean) · [Worker and origin queries](../../proofs/lean/ViveProofs/Inference/Templates/Origins.lean)
+
 ### Private signatures by source position
 
 For a resolved group of helpers, assign a nominal type to each parameter
@@ -113,14 +164,15 @@ numbers. This includes recursive and unused helpers. [Preparation and
 discovery](../../proofs/lean/ViveProofs/Inference/Headers/Decide.lean) ·
 [Template examples](../../proofs/lean/ViveProofs/Inference/Discovery/Examples.lean)
 
-For a successfully checked module, `checkProgram_output` follows
-these declared and inferred positions through body checking, solving,
+For a successfully checked module, `Templates.checkProgram_output`
+uses the plans derived from the written headers. It follows these
+declared and inferred positions through body checking, solving,
 numeric specialization and finalization. Each authored monomorphic
 declaration outside the reserved instance namespace has a checked
 function at its source path with all the specified types. The return
 type supplied to the body checker agrees with the emitted result for
 every supported statement form. Conversion hints can determine
-additional inputs during ordinary solving. [Checked signatures](../../proofs/lean/ViveProofs/Inference/Persistence/Published.lean) ·
+additional inputs during ordinary solving. [Checked signatures](../../proofs/lean/ViveProofs/Inference/Templates/Sources.lean) ·
 [Body return type](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
 
 Installation admits copyable scalars, records and outcomes. A resource
@@ -207,6 +259,37 @@ of the original annotation tokens for every accepted annotation form.
 A terminal getter generated from a projection has an empty mask.
 [Declaration provenance](../../proofs/lean/ViveProofs/Effects/Link.lean) ·
 [Reported effects](../../proofs/lean/ViveProofs/Effects/Publication.lean)
+
+Restoration supplies distinct module names, and the module reader
+checks each procedure name and grouped getter claim. The linker can
+recover a lexical procedure and its declaring module from their
+canonical name. `restored_graph_names` combines these facts for every
+captured module, including units with frame companions. In the ordinary
+frontend, `GraphNames.effects` gives
+the exact token mask of each bound procedure. `GraphNames.scope` requires
+the singleton `spawn` mask on a public task parent. `graph_parent`
+establishes its emitted return type using the same graph certificate.
+[Captured module names](../../proofs/lean/ViveProofs/Effects/Link/Graph.lean)
+
+The located group token also survives linking. At its original
+enclosing statement index, `source_location` gives the same enclosing
+site and group, with the scope body transformed by the exact module
+resolver. `Location.scopes` identifies every emitted scope with an
+original one. `source_workers` applies the checked worker policy
+at that location. [Body renaming](../../proofs/lean/ViveProofs/Effects/Link/Bodies.lean) ·
+[Scope locations](../../proofs/lean/ViveProofs/Scheduling/Workers/Location.lean)
+
+For each scope in a captured procedure, `restored_workers` derives the
+launch plan directly from its authored statements. The linked plan has
+the same child order, optional foreground binder, exact argument arrays
+and mutable partition. Each call at its authored site selects a checked
+target whose transitive helpers satisfy the worker policy. In a readonly
+scope, the original arguments meet the shared-root rule. The continuation
+obeys its scope’s read and write policy, and `authored_control` applies
+the parent’s setup and subsequent access modes to the original statements.
+These results cover non-template statement bodies in ordinary frontend admission.
+[Source workers](../../proofs/lean/ViveProofs/Scheduling/Workers/Source.lean) ·
+[Plan correspondence](../../proofs/lean/ViveProofs/Scheduling/Workers/Source/Plan.lean)
 
 A forwarding declaration such as `pub run = lib.work();` inherits the
 target's result and effect annotation. [`Forward.collect_iff`](../../proofs/lean/ViveProofs/Effects/Memo.lean)

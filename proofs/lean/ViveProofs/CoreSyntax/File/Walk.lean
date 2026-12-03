@@ -34,7 +34,7 @@ theorem Walk.end_ (empty : rows[i]? = none) : Walk rows event i a z ↔ a = z :=
 
 structure Agreement (text : String) (step : Row → α → Except String (α × Extent)) (event : Row → α → α → Extent → Prop)
     : Prop where
-  action : ∀ r, Authored text r → ∀ a b k, step r a = .ok (b,k) ↔ event r a b k
+  action : ∀ r, Authored text r → CursorAt text r.after → ∀ a b k, step r a = .ok (b,k) ↔ event r a b k
   resume : ∀ r, Authored text r → CursorAt text r.after → ∀ a b k, event r a b k → CursorAt text (r.after.advance k)
 
 theorem walk_iff (doc : Document text rows last) (local_ : Agreement text step event) (at_ : CursorAt text c) :
@@ -49,10 +49,10 @@ theorem walk_iff (doc : Document text rows last) (local_ : Agreement text step e
     have progress := local_.resume r authored (at_.next inside)
     constructor
     · rintro ⟨⟨b,skip⟩,one,tail⟩
-      have h := (local_.action r authored ..).mp one
+      have h := (local_.action r authored (at_.next inside) ..).mp one
       exact ⟨b,skip,h,(walk_iff doc local_ (progress _ _ _ h)).mp tail⟩
     · rintro ⟨b,skip,h,tail⟩
-      exact ⟨(b,skip),(local_.action r authored ..).mpr h,(walk_iff doc local_ (progress _ _ _ h)).mpr tail⟩
+      exact ⟨(b,skip),(local_.action r authored (at_.next inside) ..).mpr h,(walk_iff doc local_ (progress _ _ _ h)).mpr tail⟩
   · rw [if_neg inside] at pos
     rw [dif_neg inside,Walk.end_ pos]
     simp [pure,Except.pure]

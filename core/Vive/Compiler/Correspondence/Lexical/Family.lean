@@ -18,7 +18,7 @@ structure Family where
   members : List String
 
 def Definition.profile (d : Definition) (symbol : String) : Profile :=
-  ⟨symbol,d.body.arity,Borrowed.plain d.body.arity,d.body.result⟩
+  ⟨symbol,d.body.arity,Borrowed.plain d.body.arity,d.body.result,Routes.empty,fun _ => true⟩
 
 def Family.imports (b : Family) (d : Definition) : Imports := fun name => do
   let key ← d.target name

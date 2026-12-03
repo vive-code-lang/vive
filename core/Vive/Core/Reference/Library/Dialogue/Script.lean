@@ -34,23 +34,27 @@ inductive Script
   | call (name : Target) (args : Cells) (replies : Replies) (yes no : Script)
   deriving DecidableEq
 
-def Invoked (p : Checked) (oracle : Provider.Oracle σ) (e : Env) (host : σ)
-    (dst : Target) (args : Cells) (result : Stop) (m : Memory) (next : σ) : Prop :=
+def Target.invoke (dst : Target) (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
+    (args : Slots) (before : Memory) (host : σ) (result : Stop) (m : Memory) (next : σ) : Prop :=
   match dst with
   | .procedure name =>
     ∃ callee, findProc p name = .ok callee ∧
-      Provider.Invocation p e.policy oracle callee (e.slots args) e.mem host result m next
+      Provider.Invocation p policy oracle callee args before host result m next
   | .external symbol =>
-    ∃ out, oracle (.external symbol) (e.slots args) e.mem host out next ∧
+    ∃ out, oracle (.external symbol) args before host out next ∧
       result = .returned out.ok out.slots ∧ m = out.mem
+
+def Invoked (p : Checked) (oracle : Provider.Oracle σ) (e : Env) (host : σ)
+    (dst : Target) (args : Cells) (result : Stop) (m : Memory) (next : σ) : Prop :=
+  dst.invoke p e.policy oracle (e.slots args) e.mem host result m next
 
 theorem invoked_at (found : findProc p name = .ok callee) :
     Invoked p oracle e host (target name callee) args result m next ↔
       Provider.Invocation p e.policy oracle callee (e.slots args) e.mem host result m next := by
   unfold target
   split
-  · rename_i sym ext; simp [Invoked,Provider.Invocation,ext]
-  · simp [Invoked,found]
+  · rename_i sym ext; simp [Invoked,Target.invoke,Provider.Invocation,ext]
+  · simp [Invoked,Target.invoke,found]
 
 /-- The reply obligations concern invocations made with the actual
     preceding inputs and host state. The predicate also holds for a

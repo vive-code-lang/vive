@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Framed.Boundaries
 import Vive.Compiler.Correspondence.Framed.ClosureFrames
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.RangeSyntax
+import Vive.Compiler.Correspondence.Framed.ReturnSyntax
 
 /-! Interpret a framed body as named actions and symbolic continuations.
     Lexical references are resolved before physical slot placement. The
@@ -30,6 +31,7 @@ structure Program where
   origin : FrameOrigin := .authored
   scopePath : List Nat := []
   ranges : Array RangeSite := #[]
+  exits : Array ReturnSite := #[]
   locals : Array (String × String) := #[]
   commands : Array (Site × Command) := #[]
   calculations : Array Surface.Frame.Calculation := #[]
@@ -72,6 +74,7 @@ structure Context where
   localCalls : Std.HashMap String Surface.Frame.LocalCall
 
 structure Scope where
+  ambient : Bool := false
   inner : Bool := false
   names : Names := {}
   declared : Std.HashSet String := {}
@@ -89,6 +92,7 @@ structure Environment where
   pending : Array (String × Rescue) := #[]
   uses : Requests := {}
   workers : Array (String × Program) := #[]
+  generated : Std.HashMap (String × String) Surface.Frame.WorkerName := {}
   helperCount : Nat := 0
   nextChild : Nat := 0
   program : Program := {}
@@ -108,6 +112,22 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   let calls := source.environment.calls.enter source.declaration.procedure.get!.name
   return (⟨source, origin, calls, clearSuccess, clearFailure, Thunk.pure {}, ⟨_,rfl⟩, {}⟩,
           {types, implicitPlaces := Std.HashSet.ofList (declared.map (·.name))})
+
+def Context.workerName (ctx : Context) (kind suffix : String) : Surface.Frame.WorkerName :=
+  let state : Surface.Frame.State := {
+    procedure := ctx.source.declaration.procedure.get!.name
+    cursor := {path := ctx.origin,tokens := #[]}, signature := ctx.source.signature, file := none
+    calls := ctx.calls}
+  state.workerName kind suffix
+
+/-- Repeated uses of a path or ambient operation name one worker.
+    The ordinal is shared with later local function declarations. -/
+def intern (kind suffix : String) : Read (Surface.Frame.WorkerName × Bool) := do
+  let key := (kind,suffix)
+  if let some w := (← get).generated[key]? then return (w,false)
+  let w := (← read).workerName kind suffix
+  modify fun s => {s with generated := s.generated.insert key w, helperCount := s.helperCount+1}
+  return (w,true)
 
 def syntaxContext : Read SyntaxContext := do
   let c ← read
@@ -234,16 +254,17 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
 def pack (site : Site) (r : Surface.Frame.OpenRecord) : Read Unit :=
   effect site "pack" (r.root :: r.parts)
 
-private def exit (site : Site) (ok : Bool) : Read Unit := do
+private def exit (site : Site) (ok : Bool) (last : Option String := none) : Read Unit := do
   let ctx ← read
   let clears := if ok then ctx.clearSuccess else ctx.clearFailure
   for n in clears do effect site "clear" [n]
+  if let some tag := last then mark site tag
   append site (.finish ok)
 
-def finish (site : Site) (ok : Bool) : Read Unit := do
+def finish (site : Site) (ok : Bool) (last : Option String := none) : Read Unit := do
   for r in (← get).scope.opened do
     if !ok || !r.consume then pack site r
-  exit site ok
+  exit site ok last
 
 def Rescue.restore (r : Rescue) (site : Site) : Read Unit := do
   for owner in r.records do pack site owner

@@ -278,9 +278,13 @@ private def framed {v : Selection.Validation src linked graph named root}
     | .ok _ =>
       proved ["Framed.Body.source","Framed.Certificate.replaces","Framed.Certificate.framed",
         "Framed.Certificate.run","Framed.Certificate.traversals","Framed.rangeHead_written",
-        "Frame.Expansion.operands","Frame.Expansion.word","Frame.Predicate.Valid.branch"]
+        "Framed.readProgram_resident","Framed.ResidentSource.arity","Framed.path_coordinates",
+        "Framed.Certificate.properties","Framed.Body.Publications.scope","Framed.Body.Publications.execution",
+        "Frame.Expansion.ordered_operands","Frame.Expansion.at_call","Frame.ReadUse.Timeline.worker",
+        "Frame.Expansion.word","Frame.Predicate.Valid.branch"]
         ["Every retained framed worker has an independent interpretation from its whole block of source tokens",
          "Each written for header in the active lexical body corresponds in order to a checked typed traversal",
+         "Each explicit logical return or fail with several operands has ordered evaluation and publication prefixes carrying its final named results",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
         ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",
          "Expression parsing, types, record layouts and named Core primitive resolution",

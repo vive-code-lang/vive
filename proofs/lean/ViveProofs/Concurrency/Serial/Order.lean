@@ -11,6 +11,7 @@ open Interference (State Move Chain Action)
 open Vive.Runtime.Service (RunOptions)
 
 def current (f : Machine.Frame) (stack : List Machine.Continuation) (m : Memory) : State := (.live ⟨f,stack⟩,m)
+def final (result_ : Machine.Stop) (m : Memory) : State := (.done result_,m)
 def stop (tag : Bool) (slots : Slots) (m : Memory) : State := (.done (.returned tag slots),m)
 
 def pulse (act : Action Memory) (x y : State) := Move act 0 x.1 x.2 y.1 y.2

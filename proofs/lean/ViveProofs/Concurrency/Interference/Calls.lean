@@ -14,17 +14,17 @@ def bodies (p : Checked) (name : String) : Result (List CheckedProc) := do
   let names ← reachableFromRoots [name] (callees p)
   return names.filterMap p.findProc?
 
-private def Member (p : Checked) (root : String) (q : CheckedProc) :=
+def Member (p : Checked) (root : String) (q : CheckedProc) :=
   ∃ name, Reach [root] (callees p) name ∧ Machine.findProc p name = .ok q
 
-private theorem Member.included (m : Member p root q) (run : bodies p root = .ok qs) : q ∈ qs := by
+theorem Member.included (m : Member p root q) (run : bodies p root = .ok qs) : q ∈ qs := by
   obtain ⟨names,walk,last⟩ := Result.bind_ok run
   cases last
   obtain ⟨name,reached,found⟩ := m
   have listed := ((reachableFromRoots_exact walk).2.1 name).mpr reached
   exact List.mem_filterMap.mpr ⟨name,listed,Checked.findProc?_eq p name ▸ procedure found⟩
 
-private theorem Member.invokes {parent : CheckedProc} {pc : Nat} (seen : Member p name parent)
+theorem Member.invokes {parent : CheckedProc} {pc : Nat} (seen : Member p name parent)
     (here : parent.code[pc]? = some (.step (.call target ts xs ws) y n)) (child : Machine.findProc p target = .ok q) :
     Member p name q := by
   obtain ⟨owner,reached,found⟩ := seen
@@ -76,13 +76,16 @@ theorem part.schedule (taken : bodies p name = .ok qs) (first : Machine.findProc
 def eachGate (p : Checked) (ok : Parallel.Site → Bool) := p.procs.all fun q => (List.range q.code.size).all fun pc =>
   (Parallel.site q pc).toOption.all ok
 
-theorem eachGate.lookup {q : CheckedProc} (check : eachGate p rule) (known : Hosted.Registered p names q)
+theorem eachGate.member {q : CheckedProc} (check : eachGate p rule) (member : q ∈ p.procs)
     (gate : Parallel.site q pc = .ok site) : rule site = true := by
-  obtain ⟨name,_,found⟩ := known
-  have member := List.mem_of_find?_eq_some (Checked.findProc?_eq _ _ ▸ found)
   have proc := List.all_eq_true.mp check q member
   have loc := (ParallelReturn.site_calls _ _ _ gate).2.1
   have can := List.all_eq_true.mp proc pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp loc).1)
   simpa only [gate,Except.toOption,Option.all_some] using can
+
+theorem eachGate.lookup {q : CheckedProc} (check : eachGate p rule) (known : Hosted.Registered p names q)
+    (gate : Parallel.site q pc = .ok site) : rule site = true := by
+  obtain ⟨name,_,found⟩ := known
+  exact eachGate.member check (List.mem_of_find?_eq_some (Checked.findProc?_eq _ _ ▸ found)) gate
 
 end ViveProofs.Concurrency.Interference

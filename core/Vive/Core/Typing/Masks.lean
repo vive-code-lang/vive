@@ -71,7 +71,7 @@ theorem records {n : Notes} (present : n.point q.decl.name pc = some s) (scope :
   have occ : over.occupancy[pc]? = some (mask occupied (some s)) := by
     simp only [over,put,infer,Array.getElem?_map,row present,Option.map_some']
   have cleanup : over.unwindAt pc = order.filter (mask onUnwind (some s)).contains := by
-    simp only [over,CheckedProc.unwindAt,CheckedProc.unwindAt?,put,infer,Cleanup.at?,
+    simp only [over,CheckedProc.unwindAt,CheckedProc.unwindAt?,put,infer,Cleanup.at?_masks,
       Array.getElem?_map,row present,Option.map_some',Option.getD_some,order]
   have size : s.frame.size = q.decl.slots.length := by simpa [env] using scope.1
   change Recorded _ over _ _
@@ -163,7 +163,7 @@ private theorem production_order (run : Check.flow source d code quiet plan = .o
 private theorem ordered (as bs : Array Occupancy) (ids : List Nat)
     (h : ∀ i, i ∈ ((Cleanup.masks ids as).at? pc).getD [] ↔ i ∈ ((Cleanup.masks ids bs).at? pc).getD []) :
     ((Cleanup.masks ids as).at? pc).getD [] = ((Cleanup.masks ids bs).at? pc).getD [] := by
-  simp only [Cleanup.at?] at *
+  simp only [Cleanup.at?_masks] at *
   cases x : as[pc]? <;> cases y : bs[pc]? <;> simp [x,y] at *
   · exact h
   · exact h

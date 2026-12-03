@@ -82,11 +82,18 @@ private theorem name (m : Member) (img : Vive.Compiler.Package.Unit) (pool : Poo
   unfold restored opened Member.workerName
   cases m.body <;> rfl
 
-private theorem imports (ok : imported [img] = .ok lib) :
-    lib.members.map (·.checked) = img.members.map (opened (signatures img)) := by
-  obtain ⟨_,_,done⟩ := Result.bind_ok ok
-  cases done
-  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.map_map]
+def image (img : Vive.Compiler.Package.Unit) (methods : MethodTable) : Checked :=
+  { records := img.records, procs := img.members.map (opened (signatures img))
+    methods, residentEdits := img.residents }
+
+def literalPool (img : Vive.Compiler.Package.Unit) := finalPool (image img [])
+
+/-- Pure linker projection over a successfully coalesced unit. -/
+theorem project (merged : coalesce units = .ok img) :
+    link units = (mergeMethods [img]).map (fun methods => ByteLiterals.intern (image img methods)) := by
+  unfold link
+  simp only [merged,bind,Except.bind,imported,List.flatMap_cons,List.flatMap_nil,List.append_nil]
+  cases mergeMethods [img] <;> simp only [pure,Except.pure,Except.map,List.map_map]
   rfl
 
 structure Bundle (units : Units) (out : Checked) (img : Vive.Compiler.Package.Unit) (pool : Pool) : Prop where
@@ -97,22 +104,22 @@ structure Bundle (units : Units) (out : Checked) (img : Vive.Compiler.Package.Un
   residents : out.residentEdits = img.residents
   methods : mergeMethods [img] = .ok out.methods
 
+theorem supplied (ran : link units = .ok graph) (merged : coalesce units = .ok img) :
+    Bundle units graph img (literalPool img) := by
+  rw [project merged] at ran
+  cases selected : mergeMethods [img] with
+  | error e => rw [selected] at ran; contradiction
+  | ok ms =>
+    rw [selected] at ran
+    have eq : graph = ByteLiterals.intern (image img ms) := (Except.ok.inj ran).symm
+    rw [eq,intern_eq]
+    refine ⟨merged,?_,rfl,rfl,rfl,selected⟩
+    simp only [image,List.map_map]
+    rfl
+
 theorem linked (ran : link units = .ok graph) : ∃ img pool, Bundle units graph img pool := by
-  obtain ⟨img,chosen,more⟩ := Result.bind_ok ran
-  obtain ⟨lib,loaded,done⟩ := Result.bind_ok more
-  have from_ := imports loaded
-  have residents : lib.residents = img.residents ∧ mergeMethods [img] = .ok lib.methods := by
-    obtain ⟨_,picked,h⟩ := Result.bind_ok loaded
-    cases h
-    exact ⟨by simp,picked⟩
-  let raw : Checked := {records := [img].flatMap (·.records), procs := lib.members.map (·.checked),
-                         methods := lib.methods, residentEdits := lib.residents}
-  have eq : graph = ByteLiterals.intern raw := (Except.ok.inj done).symm
-  rw [eq,intern_eq]
-  refine ⟨img,finalPool raw,chosen,?_,by simp [raw],rfl,residents.1,residents.2⟩
-  change (lib.members.map (·.checked)).map (relocate (finalPool raw)) = _
-  rw [from_,List.map_map]
-  rfl
+  obtain ⟨img,chosen,_⟩ := Result.bind_ok ran
+  exact ⟨_,_,supplied ran chosen⟩
 
 namespace Bundle
 variable (h : Bundle units graph img pool)

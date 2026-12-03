@@ -21,34 +21,6 @@ structure Query (q : CheckedProc) (pc : Nat) (s : State) (root : String) (kind :
     ∀ policy mem, let out := kind.apply d mem (ts.eval v)
       runOp policy slots mem instr = .ok (Access.effect out dst slots) ∧ ∃ r ∈ modes, fitsReply r out.1
 
-private theorem live (value : slots[i]? = some (some v)) : liveAt slots i = .ok v := by simp [liveAt,value]
-
-def State.readOperand (s : State) (arg : Arg) (t : Term) :
-    Result (PLift (∀ {v slots width}, s.Valid v slots width → readArg slots arg = .ok (t.eval v))) := do
-  let ⟨found,read⟩ ← s.bank.operand arg
-  let same ← s.same found t
-  return ⟨fun {v} _ _ h => by rw [←same.down v h.facts]; exact Bank.read h.bank read⟩
-
-def State.readWords (s : State) (root : String) (src : Nat) :
-    Result (PLift (∀ {v slots width}, s.Valid v slots width →
-      ∃ xs, v.roots root = some (.words xs) ∧ liveAt slots src = .ok (.span xs))) := do
-  let held ← s.checkPort ⟨root,.words,src⟩
-  return ⟨fun valid => by
-    obtain ⟨v,eq,k,loc⟩ := held.down valid
-    cases v with
-    | words xs => exact ⟨xs,eq,live loc⟩
-    | bytes _ => cases k⟩
-
-def State.readBytes (s : State) (root : String) (src : Nat) :
-    Result (PLift (∀ {v slots width}, s.Valid v slots width →
-      ∃ b, v.roots root = some (.bytes b) ∧ liveAt slots src = .ok (.byteView b))) := do
-  let held ← s.checkPort ⟨root,.bytes,src⟩
-  return ⟨fun valid => by
-    obtain ⟨v,eq,k,loc⟩ := held.down valid
-    cases v with
-    | words _ => cases k
-    | bytes b => exact ⟨b,eq,live loc⟩⟩
-
 namespace Query
 variable {dst : Nat}
 
@@ -62,7 +34,7 @@ private def length (root : String) (s : State)
   let ⟨_,held⟩ ← s.port root src
   return ⟨_,y,n,some dst,[some [.word]],loc,room.down,fun valid => by
     obtain ⟨d,eq,_,a⟩ := held valid
-    exact ⟨d,eq,fun _ _ => ⟨Access.length_step (live a),some [.word],by simp,Domain.contains_word _,True.intro⟩⟩⟩
+    exact ⟨d,eq,fun _ _ => ⟨Access.length_step (held_live a),some [.word],by simp,Domain.contains_word _,True.intro⟩⟩⟩
 
 private theorem fits {d : Domain} (ok : ∀ w ∈ value, d.contains w) :
     ∃ r ∈ [none,some [d]], fitsReply r (Packet.atom value) := by

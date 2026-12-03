@@ -79,9 +79,7 @@ def refresh(old, changed, compile_plan, previous_fact):
     if unread:
         return None
 
-    # Derived key procedures are numbered across the link. Keep the original
-    # root order when re-instantiating them, even if only one recipe is needed.
-    complete = any(row["source"] is None for row in nodes.values())
+    complete = False
     results, done = [], set()
     while pending:
         requested = None if complete else sorted({roots[old["units"][n]["root"]] for n in pending})
@@ -93,11 +91,16 @@ def refresh(old, changed, compile_plan, previous_fact):
             # An edit may make a former root unreachable or generic. Recheck
             # the actual exports before reporting a specialization error.
             return None
-        if result["specialized"] != old["specialized"]:
-            if old["specialized"] and not complete:
-                complete = True
-                continue
+        # An ordinary slice can reuse checked source bodies even when another
+        # root needs specialization. Worker identities are rebased in either
+        # case. A switch to specialization in an ordinary link needs new placement.
+        if result["specialized"] != old["specialized"] and (complete or result["specialized"]):
             return None
+        # Only generated key workers keep their graph-local numbers. Recreate
+        # that numbering in the original root order when the slice reaches one.
+        if not complete and any(row["source"] is None for _, row in result["nodes"]):
+            complete = True
+            continue
         # Changed ownership, provider selection or saved banks require a new
         # global placement. Unchanged placement lets a body edit stop at an
         # opaque call unless the concrete worker's boundary facts also changed.

@@ -32,22 +32,30 @@ private def never : Behavior := fun _ _ _ _ _ => False
 
 include ok in
 theorem correct : entails (actual b.graph policy oracle) b.correct := by
-  let C : Contract σ := fun f m a stop s z => actual b.graph policy oracle f m a stop s z ∧ b.correct f m a stop s z
-  have runs : entails C (actual b.graph policy oracle) := fun h => h.1
+  let C := Nested.closed b.graph policy oracle b.correct
+  have routes : Routes.Transparent b.routes b.graph policy oracle C := by
+    apply Routes.transparent Nested.decompose
+    intro f m a ret s z fresh call
+    refine Nested.compose ?_ call
+    rintro key v xs _ rfl
+    apply False.elim
+    apply fresh
+    change v.proc.decl.name ∈ b.members.map b.symbol
+    rw [Routes.memberName v.selected]
+    exact List.mem_map.mpr ⟨_,v.listed,rfl⟩
   have low : b.offers C never := by intro _ _ _ _ _ _ _ h; cases h
-  have step : entails (Activated b.graph policy oracle C) C := by
+  have step : entails (Activated b.graph policy oracle C) b.correct := by
     intro f m a stop s z ran
-    refine ⟨Activated.actual runs ran,?_⟩
     rintro name v xs called rfl
     obtain ⟨⟨args,roots⟩,given⟩ := Option.isSome_iff_exists.mp called
-    have agreement := ok.agree (d := v.defn) (ctx := roots) runs (fun h => h.2) low
+    have agreement := ok.agree (d := v.defn) (ctx := roots) Nested.runs routes Nested.holds low
     obtain ⟨r,slots,trace,body,replies,out,ports,eq⟩ := v.valid.observe given agreement ran
     have incl : includes never b.program.produces := fun h => h.elim
     obtain ⟨log,same⟩ := trace_host (replies.refine (Family.estimates incl))
     have src := Program.produces_iff.mpr ⟨v.defn,args,roots,trace,v.body,given,body,log⟩
     exact ⟨r,slots,src,same,eq,out,ports⟩
-  intro f m a stop s z ran
-  exact (induction_on_calls step ran).2
+  intro f m a r s z h
+  exact Nested.induction step h
 
 include ok in
 theorem covers (n : Nat) : b.offers (actual b.graph policy oracle) (b.program.tree n) := by
@@ -56,7 +64,7 @@ theorem covers (n : Nat) : b.offers (actual b.graph policy oracle) (b.program.tr
   | succ n ih =>
     rintro key v xs m result s state ⟨d,words,roots,log,found,given,body,responses⟩
     cases Option.some.inj (found.symm.trans v.body)
-    have agree := ok.agree (ctx := roots) (d := v.defn) (fun h => h) ok.correct ih
+    have agree := ok.agree (ctx := roots) (d := v.defn) (fun h => h) Routes.actual ok.correct ih
     obtain ⟨slots,ran,out,ports⟩ := v.valid.produce given agree body
       ((supplyHost (h := state) responses).refine (fun h => Or.inl h))
     exact ⟨slots,Activated.actual (fun h => h) ran,out,ports⟩

@@ -3,7 +3,7 @@ import Vive.Compiler.Correspondence.Lexical.Borrowed.Formals
 
 /-! Assemble call operands according to the logical callee signature.
     A direct loan supplies its incoming descriptor. A window consumes
-    the evaluated offset and count at that argument position. -/
+    the evaluated endpoints at that argument position. -/
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.Reference
 
@@ -14,8 +14,9 @@ def Borrow.slice : Borrow → Nat → Nat → Option Borrow
 def Loan.take (ctx : Roots) (p : Loan) (words : Packet) : Option (Borrow × Packet) := do
   let d ← ctx p.name
   if p.window then
-    let first::count::rest := words | none
-    return (← d.slice first.toNat count.toNat,rest)
+    let first::stop::rest := words | none
+    if first.toNat > stop.toNat then none
+    else return (← d.slice first.toNat (stop.toNat-first.toNat),rest)
   return (d,words)
 
 namespace Borrowed

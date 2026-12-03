@@ -4,7 +4,7 @@ import Vive.Core.ByteLayout
 
 /-! An activation requests a named procedure or an operation on a
     borrowed binding. Each loan names its source binding. A window's
-    geometry occupies two ordered words among the evaluated operands. -/
+    endpoints occupy two ordered words among the evaluated operands. -/
 namespace Vive.Compiler.Correspondence.Lexical
 structure Loan where
   name : String

@@ -51,18 +51,18 @@ private theorem observation {i : Nat} (inside : i < count)
 /-- Corresponding source and C observations at a public conversion's
     result slot. Both executions terminate and agree on refusal. -/
 def Correct (c : Chain p l name) (policy : RunPolicy) (m : Memory) (host : Platform) (args : Slots)
-    (expected : Option Value) :=
+    (expected : Option Value) (out : Nat := 1) :=
   let source := c.steps.original
   let target := c.steps.image
   ∃ src fuel pc slots store,
     Machine.exec p policy source.code.size (Machine.frame source args) [] m = .ok (.returned expected.isSome src, m) ∧
-    Publishes 1 expected expected.isSome src ∧
+    Publishes out expected expected.isSome src ∧
     observe target host args fuel = .returned expected.isSome store ∧
-    Here target pc slots store ∧ Publishes 1 expected expected.isSome slots
+    Here target pc slots store ∧ Publishes out expected expected.isSome slots
 
-theorem correct (c : Chain p l name) (spec : Implements c.steps.original form)
+theorem correct {form : Schema out} (c : Chain p l name) (spec : Implements c.steps.original form)
     (supplied : FrameOccupancy.Composition.Inputs p.records c.steps.original.decl args) (target : Target c host) :
-    Correct c policy m host args (form.tree.eval (inputs args)) := by
+    Correct c policy m host args (form.tree.eval (inputs args)) out := by
   obtain ⟨ok, s, ran, published⟩ := computes (policy := policy) (m := m) (extra := 0) spec.program supplied
   rw [Nat.zero_add] at ran
   obtain ⟨_, fuel, status, store, native, pc, slots, here, view⟩ :=
@@ -70,24 +70,24 @@ theorem correct (c : Chain p l name) (spec : Implements c.steps.original form)
   have sig := congrArg List.length c.parameters
   simp only [List.length_map] at sig
   rw [← sig] at view
-  have inside : 1 < c.steps.original.decl.args.length := by simp [arity spec.interface]
+  have inside : out < c.steps.original.decl.args.length := by simp [arity spec.interface]
   obtain ⟨rfl, eq⟩ := observation inside view
   refine ⟨s, fuel, pc, slots, store, ?_⟩
   rw [← published.1]
   exact ⟨ran, published, native, here, published.1, fun returned => eq.trans (published.2 returned)⟩
 
 /-- Physical contents of the public output object in the C store. -/
-theorem Correct.bits {c : Chain p l name} (ran : Correct c policy m host args (some v))
+theorem Correct.bits {c : Chain p l name} (ran : Correct c policy m host args (some v) out)
     (numeric : representation v = some n) :
     let target := c.steps.image
     ∃ fuel store place cell,
       observe target host args fuel = .returned true store ∧
-      (Native.FloatingC.Workers.layout target.worker).place 1 = some place ∧
+      (Native.FloatingC.Workers.layout target.worker).place out = some place ∧
       store (target.worker.address place) = some cell ∧ cell.ty = n.ty ∧ cell.contents = some n.val := by
   obtain ⟨_, fuel, _, _, store, _, _, native, here, pub⟩ := ran
   have val := pub.2 rfl
   rw [CallInventory.value_eq_join] at val
-  obtain ⟨place, cell, writes⟩ := here.objects.values 1 v n (Option.join_eq_some.mp val) numeric
+  obtain ⟨place, cell, writes⟩ := here.objects.values out v n (Option.join_eq_some.mp val) numeric
   exact ⟨fuel, store, place, cell, native, writes⟩
 
 private theorem read (pub : Publishes i r ok s) : (if ok then s[i]! else none) = r := by

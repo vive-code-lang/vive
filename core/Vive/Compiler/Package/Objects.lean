@@ -64,8 +64,8 @@ def workerOwners (byName : Std.HashMap String CheckedProc) (workers : List Strin
     Std.HashMap String WorkerOwner :=
   (placement materialized fun name => dependencies byName[name]!).solve {} workers
 
-/-- Multiple host wrappers can name one scalar leaf. They share its object. -/
-def hostCounts (names : List String) : Std.HashMap String Nat :=
+/-- Count hosts that need each worker or state type. -/
+def hostCounts [BEq α] [Hashable α] (names : List α) : Std.HashMap α Nat :=
   names.foldl (fun counts n => counts.insert n (counts.getD n 0 + 1)) {}
 
 /-- Select the symbols with separate object files. A sole host wrapper can

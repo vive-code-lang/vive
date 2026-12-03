@@ -16,11 +16,14 @@ def Indexed (a : Admitted) (file proc : String) (s : Frame.Source) :=
         ∃ ctx, info.names a.sources.scope = .ok ctx ∧ file = ctx.owner.package ++ "/" ++ input.disk ∧
           Registered unit file proc s
 
-def PackageBody (a : Admitted) (file proc : String) (s : Frame.Source) :=
-  (∃ text, a.sources.direct[file]? = some text ∧ FromText text file proc s) ∨ Indexed a file proc s
+def PackageEntry (read : SnapshotReader) (a : Admitted) (file proc : String) (s : Frame.Source) :=
+  (∃ text, a.sources.direct[file]? = some text ∧ read text file proc s) ∨ Indexed a file proc s
 
-private theorem package_read (ok : packageSource schemas env a q proc resolve = .ok (some (.framed worker)))
-    (logical : Logical worker) (same : bare worker = bare s) : PackageBody a q.decl.origin proc s := by
+abbrev PackageBody := PackageEntry FromText
+abbrev PackageFrame := PackageEntry Payload
+
+private theorem package_read (ok : packageSource schemas a q proc resolve = .ok (some (.framed worker)))
+    (same : bare worker = bare s) : PackageFrame a q.decl.origin proc.name s := by
   unfold packageSource at ok
   dsimp only at ok
   split at ok
@@ -28,11 +31,11 @@ private theorem package_read (ok : packageSource schemas env a q proc resolve = 
     split at ok
     · obtain ⟨_,read,ok⟩ := bind_ok ok
       cases ok
-      exact .inl ⟨source,found,(direct read logical).atWorker same⟩
+      exact .inl ⟨source,found,payload read same⟩
     · obtain ⟨_,_,ok⟩ := bind_ok ok
       obtain ⟨_,read,ok⟩ := bind_ok ok
       cases ok
-      exact .inl ⟨source,found,(direct read logical).atWorker same⟩
+      exact .inl ⟨source,found,payload read same⟩
   · obtain ⟨_,_,ok⟩ := bind_ok ok
     split at ok
     · rename_i index found
@@ -40,9 +43,9 @@ private theorem package_read (ok : packageSource schemas env a q proc resolve = 
       · cases ok
       obtain ⟨_,_,ok⟩ := bind_ok ok
       obtain ⟨r,scan,ok⟩ := bind_ok ok
-      have saved : r.fst = some (some (.framed worker)) → Indexed a q.decl.origin proc s := by
+      have saved : r.fst = some (some (.framed worker)) → Indexed a q.decl.origin proc.name s := by
         rw [←Array.forIn_toList] at scan
-        refine each scan (fun x => x.fst = some (some (.framed worker)) → Indexed a q.decl.origin proc s) (by simp) ?_
+        refine each scan (fun x => x.fst = some (some (.framed worker)) → Indexed a q.decl.origin proc.name s) (by simp) ?_
         intro input mem prev _ step got key
         split at got
         · rename_i unit prepared
@@ -74,9 +77,9 @@ def publisher (sources : List Admitted) (name : String) :=
 
 /-- The retained file belongs to the first matching admitted image.
     Projections are traced to their original worker names. -/
-theorem package_origin (ok : (packageCatalog sources p units).lookup n = .ok (some (.framed s))) (logical : Logical s) :
+theorem package_frame (ok : (packageCatalog sources p units).lookup n = .ok (some (.framed s))) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ ∃ a, publisher sources n = some a ∧
-      ∃ proc, Requested n s proc ∧ PackageBody a q.decl.origin proc s := by
+      (Synthetic s ∨ ∃ proc, Requested n s proc ∧ PackageFrame a q.decl.origin proc s) := by
   unfold packageCatalog at ok
   obtain ⟨q,member,rfl,cell⟩ := catalog_origin ok
   dsimp only at cell
@@ -95,9 +98,20 @@ theorem package_origin (ok : (packageCatalog sources p units).lookup n = .ok (so
     · cases cell
     obtain ⟨_,_,cell⟩ := bind_ok cell
     obtain ⟨slices,_,cell⟩ := bind_ok cell
-    obtain ⟨vocab,_,cell⟩ := bind_ok cell
-    obtain ⟨proc,resolve,worker,name,isLogical,same,body⟩ := projection cell logical
-    exact ⟨q,member,rfl,a,first,proc,name,package_read body isLogical same⟩
+    rcases projection_origin cell with generated | ⟨proc,resolve,worker,name,same,body⟩
+    · exact ⟨q,member,rfl,a,first,.inl generated⟩
+    exact ⟨q,member,rfl,a,first,.inr ⟨proc.name,name,package_read body same⟩⟩
   · cases cell
+
+theorem package_origin (ok : (packageCatalog sources p units).lookup n = .ok (some (.framed s))) (logical : Logical s) :
+    ∃ q ∈ p.procs, q.decl.name = n ∧ ∃ a, publisher sources n = some a ∧
+      ∃ proc, Requested n s proc ∧ PackageBody a q.decl.origin proc s := by
+  obtain ⟨q,mem,key,a,who,origin⟩ := package_frame ok
+  rcases origin with generated | ⟨proc,asked,entry⟩
+  · simp [Logical,generated.physical] at logical
+  refine ⟨q,mem,key,a,who,proc,asked,?_⟩
+  rcases entry with ⟨text,read,source⟩ | pending
+  · exact .inl ⟨text,read,source.logical logical⟩
+  · exact .inr pending
 
 end ViveProofs.Parser.Layout.Retained

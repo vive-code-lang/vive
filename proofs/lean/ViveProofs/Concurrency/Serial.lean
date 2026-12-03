@@ -32,9 +32,8 @@ private theorem Model.path (env : Model c) (prior : c.run before = .ok (t,w))
         rw [Schedule.run,move]
         rfl
       obtain ⟨k,le,tail⟩ := ih now rest
-      obtain ⟨safe,ok⟩ := env.valid prior
       have one : pulse (Interference.advance c.graph c.cfg c.policy) (state t w) (state next v) :=
-        Interference.project live safe ok move
+        env.project prior live move
       exact ⟨k+1,Nat.succ_le_succ le,.next one tail⟩
     · cases t <;> try contradiction
       rw [Schedule.idle] at ran
@@ -49,22 +48,26 @@ theorem serial {p : Checked} (ok : replayable p) (closed : p.procs.all (·.decl.
     ∃ k, 4*k+1 ≤ 5*n ∧ Machine.exec p policy k (Machine.frame q args) [] m = .ok (out,w.memory) := by
   have before : Known p (Machine.frame q args) [] := Known.entry (name := name) (by simp only [Machine.findProc,resolved])
   obtain ⟨j,le,path⟩ := model.path (before := []) rfl first
-  cases out with
-  | fault => exact (model.valid first).1.elim
-  | returned b slots =>
-    obtain ⟨k,size,done⟩ := reconstruct (cfg := cfg) (policy := policy) (result_ := b) (m := m) (count := j)
-      (slots := slots) (z := w.memory) ok closed before path
-    exact ⟨k,by omega,done⟩
+  obtain ⟨k,size,done⟩ := reconstruct (cfg := cfg) (policy := policy) (result_ := out) (m := m) (count := j)
+    (z := w.memory) ok closed before path
+  exact ⟨k,by omega,done⟩
+
+theorem Linear.serialize {p : Checked} (ok : replayable p) (closed : p.procs.all (·.decl.nativeLeaf.isNone))
+    (resolved : p.findProc? name = some q) (conn : Linear (Interference.Source.entry p cfg policy q args m))
+    (first : (Interference.Source.entry p cfg policy q args m).run xs = .ok (.returned out hs bs,w)) :
+    let duration := (Interference.Source.entry p cfg policy q args m).time xs
+    ∃ k, 4*k+1 ≤ 5*duration ∧ Machine.exec p policy k (Machine.frame q args) [] m = .ok (out,w.memory) := by
+  let n := (Interference.Source.entry p cfg policy q args m).time xs
+  obtain ⟨_,_,_,run,same⟩ := conn.reorder first (ys := List.replicate n 0) (by simp only [List.length_replicate]; exact Nat.le_refl _)
+  obtain ⟨k,le,done⟩ := serial ok closed resolved conn.toModel run
+  exact ⟨k,le,by rwa [same] at done⟩
 
 theorem serialize {p : Checked} (ok : replayable p) (closed : p.procs.all (·.decl.nativeLeaf.isNone))
     (resolved : p.findProc? name = some q) (conn : Interference.Connection (Interference.Source.entry p cfg policy q args m))
     (first : (Interference.Source.entry p cfg policy q args m).run xs = .ok (.returned out hs bs,w)) :
     let duration := (Interference.Source.entry p cfg policy q args m).time xs
-    ∃ k, 4*k+1 ≤ 5*duration ∧ Machine.exec p policy k (Machine.frame q args) [] m = .ok (out,w.memory) := by
-  let n := (Interference.Source.entry p cfg policy q args m).time xs
-  obtain ⟨_,_,_,run,same⟩ := conn.run first (ys := List.replicate n 0) (by simp only [List.length_replicate]; exact Nat.le_refl _)
-  obtain ⟨k,le,done⟩ := serial ok closed resolved (model conn) run
-  exact ⟨k,le,by rwa [same] at done⟩
+    ∃ k, 4*k+1 ≤ 5*duration ∧ Machine.exec p policy k (Machine.frame q args) [] m = .ok (out,w.memory) :=
+  (linear conn).serialize ok closed resolved first
 
 /-- The set of terminal observations is identical. Nontermination in
     the serial machine is therefore equivalent to the absence of a

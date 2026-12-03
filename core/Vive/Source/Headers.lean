@@ -1,0 +1,180 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.PrivateTypes
+import Vive.Source.Ambient
+import Vive.Source.Bodies
+
+/-! Bind a module's declarations in source order before elaborating
+    bodies. The lexical scope changes at each header. The body pass
+    uses two caches keyed by the original header line number. -/
+namespace Vive.Source.Headers
+open Bodies (logicalHead isPlaceDeclaration isNamespace namespacePrefix)
+open Surface hiding Cursor
+open Rows (Cursor Row)
+
+abbrev Overlays := Std.HashMap Nat Frame.PlaceTypes
+
+def privateDefaults (defaults : Frame.PlaceTypes) (overlays : Overlays) (line : Nat) : Frame.PlaceTypes :=
+  match overlays[line]? with
+  | none => defaults
+  | some inferred => {defaults with named := inferred.named.fold (fun m n ty => m.insert n ty) defaults.named}
+
+structure Context where
+  file : Option String
+  exportedOnly : Bool
+  types : Frame.TypeNames
+  locate : Line → Line
+  hidden : Std.HashSet Nat
+
+def Context.path (ctx : Context) := ctx.file.getD "<source>"
+
+def Context.line (ctx : Context) (r : Row) : Line := ⟨r.number,lineTokens r.slice,ctx.file,1⟩
+
+structure Scope where
+  privateTypes : Overlays := {}
+  privateTables : Frame.Tables := {}
+  codes : Frame.Codes := {}
+  shapes : Frame.RecordShapes := {}
+  tables : Frame.Tables := {}
+  calls : Frame.Callables := {}
+  signatures : Frame.Logical.Signatures := {}
+  defaults : Frame.PlaceTypes := {}
+  qualifier : String := ""
+
+inductive Entry where
+  | skip
+  | logical (h : Frame.Logical.Header)
+  | group (stop : Cursor) (ds : Array Declaration)
+
+structure State where
+  scope : Scope := {}
+  headers : Bodies.Headers := {}
+  interfaces : Bodies.Interfaces := {}
+
+def State.register (s : State) (r : Row) : Entry → State × Rows.Extent
+  | .skip => (s,{})
+  | .logical h => ({s with headers := s.headers.insert r.number h},{})
+  | .group stop ds =>
+    ({s with interfaces := s.interfaces.insert r.number (stop.number,⟨stop.byte⟩,ds)},r.after.extent stop)
+
+/-- Collect a code group's nonempty rows through the first unindented end. -/
+def codeBody (text : String) (c : Cursor) (d : Declaration) : Except String (Cursor × Declaration) := do
+  if _h : c.byte < text.utf8ByteSize then
+    let r := c.row text
+    let ws := lineTokens r.slice
+    if !r.slice.front.isWhitespace && ws == ["end"] then return (r.after,d)
+    let d := if ws.isEmpty then d else {d with body := d.body.push ⟨r.number,.text ws,d.header.file,1⟩}
+    codeBody text r.after d
+  else d.header.problem "expected end after code names"
+termination_by text.utf8ByteSize - c.byte
+decreasing_by
+  have := Rows.lineEnd_ge text c.byte
+  simp only [r,Cursor.row,Row.after]
+  omega
+
+def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
+  let (codes,group) ← s.codes.declare (Frame.CodeColumns.vocabulary d)
+  let mut tables := s.tables
+  for (n,kind) in ← Frame.CodeColumns.tables d ctx.locate do tables := tables.insert n kind
+  return ({s with codes,tables},#[← Frame.CodeColumns.header group d ctx.locate])
+
+def Context.interface (ctx : Context) (s : Scope) (text : String) (first : Nat) :
+    Except String (Scope × Array Declaration) := do
+  let ds ← Frame.Interface.indented ctx.file text first
+  let ds := ds.map ctx.types.declaration
+  let mut calls := s.calls
+  let mut shapes := s.shapes
+  for d in ds do
+    calls := calls.withImplementation d
+    if let some p := d.procedure then
+      let (name,c) ← Frame.Callable.ofProcedure d.header p
+      calls := calls.declare name c ctx.exportedOnly
+    if !d.isPrivate then shapes := shapes.add d.words
+  return ({s with calls,shapes},ds)
+
+def Context.header (ctx : Context) (s : Scope) (r : Row) (overlays : Overlays) :=
+  Frame.Logical.header ctx.path ctx.file r.number r.slice.toString s.signatures
+    (privateDefaults s.defaults overlays r.number) s.qualifier
+
+def Context.resolve (ctx : Context) (s : Scope) (r : Row) : Except String (Overlays × Frame.Logical.Header) := do
+  match ctx.header s r s.privateTypes with
+  | .ok h => return (s.privateTypes,h)
+  | .error e =>
+    unless s.privateTypes.isEmpty && (r.slice.dropPrefix? "private fn ".toSubstring).isSome do throw e
+    -- The first incomplete private header requests evidence from typed callers.
+    let privateTypes ← PrivateTypes.infer ctx.path r.slice.str
+    return (privateTypes,← ctx.header s r privateTypes)
+
+def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
+  -- An importer needs only the private procedure's name and location.
+  if ctx.exportedOnly && (r.slice.dropPrefix? "private fn ".toSubstring).isSome then
+    let tokens ← Surface.lexFrame ctx.path r.slice.toString r.number
+    return ({s with calls := s.calls.hide (s.qualifier ++ tokens[2]!.text) (ctx.line r)},.skip)
+  let (privateTypes,h) ← ctx.resolve s r
+  let h := {h with declaration := ctx.types.declaration h.declaration}
+  let (name,callable) ← Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
+  let calls := s.calls.declare name callable ctx.exportedOnly
+  let calls := if (r.slice.dropPrefix? "extern ".toSubstring).isSome then calls.hide name (ctx.line r) else calls
+  return ({s with privateTypes,calls},if ctx.exportedOnly then .skip else .logical h)
+
+def addTable (tables : Frame.Tables) : List String → Frame.Tables
+  | ["table",n,_] => tables.insert n .word
+  | ["table",n,_,"offsets",offsets,_] => (tables.insert n (.rows offsets)).insert offsets .word
+  | _ => tables
+
+def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope := do
+  let slice := r.slice
+  let starts := fun (k : String) => (slice.dropPrefix? k.toSubstring).isSome
+  if starts "import proc " then
+    let ["import","proc",name] := lineTokens slice | throw "expected import proc NAME"
+    return {s with calls.bindings := s.calls.bindings.insert name}
+  if isNamespace slice then
+    return {s with qualifier := ← namespacePrefix ctx.path r.number slice}
+  if ["record ","mobile record ","variant ","mobile variant ","type ","host "].any starts then
+    let d := ctx.types.declaration {header := ctx.line r}
+    return {s with calls := s.calls.withAlias d,shapes := s.shapes.add d.words}
+  if starts "table " then return {s with tables := addTable s.tables (lineTokens slice)}
+  if starts "private table " && !ctx.exportedOnly then
+    return {s with privateTables := addTable s.privateTables (lineTokens slice).tail!}
+  if isPlaceDeclaration slice then
+    return {s with defaults := ← Frame.Logical.placeTypes ctx.path r.number slice.toString s.defaults}
+  if starts "signature " then
+    let (n,sig) ← Frame.Logical.signature ctx.path r.number slice.toString s.defaults
+    if s.signatures.contains n then
+      Surface.failAt ctx.path (Surface.Site.atPosition r.number 1) "S_SIGNATURE" s!"duplicate signature '{n}'"
+    return {s with signatures := s.signatures.insert n sig}
+  if starts "private ambient " then
+    let "private" :: "ambient" :: name :: spelling :: expr := lineTokens slice | return s
+    let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{ctx.path}:{r.number}: {msg}"
+    let frame ← Signature.parse (← Ambient.signature op)
+    let frame := {frame with logical := some ⟨[], [], op.outputNames, []⟩}
+    let (n,c) ← Frame.Callable.ofProcedure (ctx.line r) ⟨name,frame,false⟩
+    return {s with calls := s.calls.declare n c ctx.exportedOnly}
+  if ["proc ","private proc ","policy proc ","foreign ","private foreign ",
+      "method ","private method ","private asm proc "].any starts then
+    let header := ctx.line r
+    let proc ← Declaration.parseProcedure {header}
+    let d := ctx.types.declaration {header,procedure := some proc}
+    let (n,c) ← Frame.Callable.ofProcedure header d.procedure.get!
+    return {s with calls := s.calls.declare n c ctx.exportedOnly}
+  return s
+
+def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
+  let slice := r.slice
+  if slice.front.isWhitespace || slice.front == '#' || ctx.hidden.contains r.number then return (s,.skip)
+  if (slice.dropPrefix? "codes ".toSubstring).isSome then
+    let (stop,d) ← codeBody slice.str r.after {header := ctx.line r}
+    let (next,ds) ← ctx.codes s d
+    return (next,.group stop ds)
+  if Frame.Interface.starts slice then
+    let stop := Rows.endIndented slice.str r.after
+    let (next,ds) ← ctx.interface s (slice.str.extract slice.startPos ⟨stop.byte⟩) r.number
+    return (next,.group stop ds)
+  if logicalHead slice then ctx.logical s r
+  else return (← ctx.ordinary s r,.skip)
+
+def Context.step (ctx : Context) (r : Row) (s : State) : Except String (State × Rows.Extent) := do
+  let ⟨scope,headers,interfaces⟩ := s
+  let (scope,entry) ← ctx.plan scope r
+  return ({scope,headers,interfaces} : State).register r entry
+
+end Vive.Source.Headers

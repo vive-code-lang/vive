@@ -16,9 +16,10 @@ import ViveProofs.Exports
 import ViveProofs.Expressions
 import ViveProofs.Framed
 import ViveProofs.Grammar
+import ViveProofs.HostEntry.ByteOrigins
 import ViveProofs.Imports
 import ViveProofs.Grammar.Lexer
-import ViveProofs.HostEntry.Confluence
+import ViveProofs.HostEntry.Schedules
 import ViveProofs.Inference
 import ViveProofs.Libraries
 import ViveProofs.Optimization
@@ -35,6 +36,7 @@ import ViveProofs.Renderer.ByteAccess
 import ViveProofs.Renderer.ByteIO
 import ViveProofs.Renderer.Lexer
 import ViveProofs.Renderer.Lines
+import ViveProofs.Renderer.Operands
 import ViveProofs.Renderer.Places
 import ViveProofs.Renderer.Procedures
 import ViveProofs.Renderer.Views

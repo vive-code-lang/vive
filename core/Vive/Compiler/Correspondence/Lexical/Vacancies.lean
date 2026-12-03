@@ -33,7 +33,7 @@ theorem State.Valid.vacancies {s : State} (ok : s.Valid v slots width) (h : vaca
   ⟨ok.facts,Bank.ofFn_holds (f := fun i => if i ∈ indices then .vacant else s.bank i) (fun i => by
     dsimp only; split
     · exact h _ (by assumption)
-    · exact ok.bank i),ok.size⟩
+    · exact ok.bank i),ok.size,ok.measured⟩
 
 def vacancy (s : State) (dst : Nat) :
     Result (PLift (∀ {v slots width}, s.Valid v slots width → slots[dst]? = some none)) :=

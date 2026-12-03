@@ -5,7 +5,8 @@ import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
-import ViveProofs.Diagnostics.Sites.Checked
+import ViveProofs.Diagnostics.SourceRows.Allocated
+import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Debug.Unit
 
@@ -33,7 +34,10 @@ hide a resolution failure. `Bodies.resolve_error_iff` locates the rejection
 within dispatch, pattern matching, operand preparation or instruction
 resolution. `Preparation.At` and `Resolution.At` identify the exact
 instruction, the builder from its successfully checked prefix, and
-the cause rendered at its source location.
+the cause rendered at its source location. `SourceRows.rejected` proves
+that every resolver rejection begins at a position of its input signature.
+`SourceRows.fromFiles` carries the first such rejection through the
+file loader, with preceding declarations successfully inspected.
 
 `Dispatch.reported` identifies the first rejected dispatch by its
 source PC. The reported error contains the source location and the
@@ -69,6 +73,13 @@ containing its original instruction between the required transfers.
 release chains from each outgoing edge. `Sites.finished` identifies
 the resolver PC of any final return or fault, with the original row
 and its distinct `return ok`, `return err` or `fault` tokens.
+
+`SourceRows.allocated` traces any allocated row to the header or a
+body position of the selected signature before dispatch expansion,
+matching calls, operand elaboration and refusal suffixes.
+`SourceRows.fault` proves an allocated fault has its identical row
+there, including metadata. `SourceRows.signature` identifies this
+position for the issuing activation of `hostSite`.
 
 `Clone.named` recovers every named generic instance and its original
 checked procedure at the same index in the image sent for rechecking.

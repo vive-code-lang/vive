@@ -33,7 +33,7 @@ private def Sections (act : Interference.Action Memory) (a : Thread) (site : Par
     Steps act (resume a site l r ls rs,y) k target
 
 private theorem partition (chain : Steps act start n target)
-    (begin_ : start = (.join a site left right,m)) (end_ : target = stop tag slots v) :
+    (begin_ : start = (.join a site left right,m)) (end_ : target = final result_ v) :
     Sections act a site left right m n target := by
   induction chain generalizing left right m with
   | stop => cases begin_.symm.trans end_
@@ -53,10 +53,10 @@ private theorem partition (chain : Steps act start n target)
       cases eq
       exact ⟨0,j+1,k,_,r,_,rs,_,y,by omega,.stop,followed s R,C⟩
 
-theorem split (chain : Steps act (.join a site left right,m) n (stop tag slots final)) :
+theorem split (chain : Steps act (.join a site left right,m) n (final result_ last)) :
     ∃ i j k l r ls rs x y, i+j+(k+1) = n ∧
       Steps act (left,m) i (stop l ls x) ∧ Steps act (right,x) j (stop r rs y) ∧
-      Steps act (resume a site l r ls rs,y) k (stop tag slots final) :=
+      Steps act (resume a site l r ls rs,y) k (final result_ last) :=
   partition chain rfl rfl
 
 end ViveProofs.Concurrency.Serial

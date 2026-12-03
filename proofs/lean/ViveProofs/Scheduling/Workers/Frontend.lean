@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Workers.Policy
 import ViveProofs.Scheduling.Workers.Index
+import ViveProofs.Scheduling.Workers.Location
 import ViveProofs.Scheduling.Workers.Agreement
 import ViveProofs.Scheduling.Scope.Windows.Frontend
 
@@ -96,5 +97,16 @@ theorem frontend_worker_pure (ok : Frontend.admit graph provider opts = .ok fron
   obtain ⟨n,found,safe⟩ := workers w worker
   cases CallTarget.procedure.inj (Option.some.inj (target.symm.trans found))
   exact safe.worker.2
+
+/-- Resolve a scope identified in the original source before applying
+    the transitive policy of the returned checked worker table. -/
+theorem source_workers (ok : Frontend.admit graph provider opts = .ok front)
+    (published : Effects.Link.Published graph provider opts u d f front.checked row fn)
+    (body : f.body = .statements xs) (site : Scope.Within xs group raw) :
+    ∃ mapped plan edit, Effects.Link.Renaming graph provider opts u f raw mapped ∧ Scope.Parsed group mapped plan ∧
+      ((partition? plan).isSome → edit = true) ∧ Launches front.checked row plan edit := by
+  obtain ⟨_,mapped,checked,hit,rel⟩ := source_group published body site
+  obtain ⟨plan,edit,parsed,mode,workers⟩ := frontend_workers ok published.member checked hit
+  exact ⟨mapped,plan,edit,rel,parsed,mode,workers⟩
 
 end ViveProofs.Scheduling.Workers

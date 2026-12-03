@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Procedure
+import Vive.Source.Comments
 import Vive.Source.Targets
 import Vive.Surface.Frame.CallScope
 
@@ -25,22 +26,16 @@ def FileImport.parse? (line : Nat) : List String → Option FileImport
   | ["import",name] => if name.endsWith ".vive" || name.contains '/' then some ⟨name,none,line⟩ else none
   | _ => none
 
+def FileImport.fromRow (hidden : Std.HashSet Nat) (r : Rows.Row) : Option FileImport :=
+  if (r.slice.trimLeft.dropPrefix? "import".toSubstring).isSome && !hidden.contains r.number then
+    FileImport.parse? r.number (lineTokens r.slice)
+  else none
+
 /-- Import order is preserved in snapshots, including through file aliases. -/
-def fileImports (source : String) (unit : Option Module) : Array FileImport := Id.run do
-  if let some m := unit then
-    return m.declarations.filterMap fun d => FileImport.parse? d.header.number d.words
-  let mut start : String.Pos := 0
-  let mut number := 1
-  let mut imports := #[]
-  while !source.atEnd start do
-    let stop : String.Pos := ⟨lineEnd source start.byteIdx⟩
-    let line : Substring := ⟨source,start,stop⟩
-    if (line.trimLeft.dropPrefix? "import".toSubstring).isSome then
-      if let some dep := FileImport.parse? number (lineTokens line) then imports := imports.push dep
-    if source.atEnd stop then break
-    start := source.next stop
-    number := number+1
-  return imports
+def fileImports (source : String) (unit : Option Module) : Array FileImport :=
+  match unit with
+  | some m => m.declarations.filterMap fun d => FileImport.parse? d.header.number d.words
+  | none => Rows.collectWith source (FileImport.fromRow (Comments.hidden source)) {} #[]
 
 /-- Files have lexical names even outside a package. A named import presents
     only its public procedure contracts. Type identity is independent of the

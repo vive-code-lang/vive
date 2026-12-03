@@ -134,6 +134,21 @@ export APIs report the transitive inputs in `sources`. C generation needs
 source for every reachable worker. A dependency available only as a
 prebuilt object can participate in a native library build.
 
+For a package with inline exports, set `split_headers = true` under
+`[native]` in `vive.toml` to get one inline header per declaring source file. This
+applies to `vive.export_package`, `vive.stage` and `vive_generate`.
+
+- Put `package-decls.h` in a precompiled header for all declarations and
+  code macros. Changing an inline body alone leaves this file untouched.
+- Include `inline/reader.h` in a C or C++ file that uses inline exports
+  from `reader.vive`. It includes the declarations first. Subdirectories
+  are preserved. Dependency sources live under `inline/@name@version/`.
+  Special characters are percent-encoded. A basename shared with a
+  runtime header gets an `@` prefix.
+- Keep using `package.h` to include everything. Distribute the headers together.
+
+The library header from `vive.build` remains self-contained.
+
 `vive.runtime` is the directory for runtime headers and sources.
 `vive.compiler` is the executable path. To write one C unit to stdout, run
 `python -m vive export packet/reader.vive read vive_read`. On compiler

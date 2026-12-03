@@ -58,8 +58,8 @@ private theorem checkedSignature {d : Proc} (checked : d.hostEntryResults (byteS
 theorem Prepared.nonOwning (prep : Prepared p name graph proc) : NonOwning graph.records proc.decl :=
   (checkedSignature prep.signature).2
 
-theorem prepared (make : prepareHostEntry p name = .ok entry) :
-    ∃ graph proc, Prepared p name graph proc := by
+theorem Prepared.checked (make : prepareHostEntry p name = .ok entry) :
+    Prepared p name entry.program entry.proc := by
   unfold prepareHostEntry at make
   obtain ⟨g, lower, make⟩ := Result.bind_ok make
   simp only [pure_bind] at make
@@ -68,9 +68,20 @@ theorem prepared (make : prepareHostEntry p name = .ok entry) :
   · rename_i closed
     obtain ⟨proc, found, make⟩ := Result.bind_ok make
     obtain ⟨_, caps, make⟩ := Result.bind_ok make
-    obtain ⟨_, result, _⟩ := Result.bind_ok make
-    exact ⟨g.declineAssembly, proc, ⟨g, lower, rfl⟩, Option.eq_none_iff_forall_not_mem.mpr closed,
+    obtain ⟨_, result, out⟩ := Result.bind_ok make
+    cases out
+    exact ⟨⟨g, lower, rfl⟩, Option.eq_none_iff_forall_not_mem.mpr closed,
       by simpa using Provider.resolved found, caps, (checkedSignature (records := g.records) result).1⟩
+
+theorem prepared (make : prepareHostEntry p name = .ok entry) :
+    ∃ graph proc, Prepared p name graph proc := ⟨_, _, Prepared.checked make⟩
+
+theorem Prepared.made (prep : Prepared p name graph proc) :
+    ∃ e, prepareHostEntry p name = .ok e ∧ e.program = graph ∧ e.proc = proc := by
+  obtain ⟨⟨g, lower, rfl⟩, closed, hit, caps, results⟩ := prep
+  simp only [prepareHostEntry, lower, closed, Machine.findProc, hit, caps, results,
+    bind, Except.bind, pure, Except.pure]
+  exact ⟨_, rfl, rfl, rfl⟩
 
 /-- The run starts from the declared inputs and returns the report of the selected call. -/
 def Invocation (graph : Checked) (proc : CheckedProc) (inputs : List HostInput)
@@ -85,105 +96,120 @@ private structure Behavior (graph : Checked) (proc : CheckedProc) (inputs : List
   failed : ∀ args initial msg, Initial graph proc.decl inputs args initial →
     Scheduler.callable graph proc args policy fuel initial = .error msg → run = .error msg
 
-private theorem invokeLoop {graph : Checked} {proc : CheckedProc} {build : Result Arguments.State}
-    {finish : Stop × Memory → Result (RunReport × Array ByteArray)}
+private theorem bindLoop {graph : Checked} {proc : CheckedProc} {build : Result Arguments.State}
     (built : ∀ st, build = .ok st ↔ ∃ args added,
       Arguments graph.records proc.decl.args inputs graph.byteData.size args added ∧
-      st = ⟨args.toArray, graph.byteData.map ByteArray.mk ++ added, []⟩)
-    (reported : ∀ stop final report regions, finish (stop, final) = .ok (report, regions) ↔
-      Reported graph proc.decl stop final report regions) :
-    Behavior graph proc inputs fuel policy (do
-      let st ← build
-      let out ← Scheduler.callable graph proc st.fst policy fuel {regions := st.snd.fst}
-      finish out) := by
+      st = ⟨args.toArray, graph.byteData.map ByteArray.mk ++ added, []⟩) :
+    (do let st ← build; return (st.fst, {regions := st.snd.fst : Memory})) = .ok (args,initial) ↔
+      Initial graph proc.decl inputs args initial := by
+  rw [success]
   constructor
-  · intro report regions
-    rw [success]
-    constructor
-    · rintro ⟨st, bound, call⟩
-      obtain ⟨args, added, inputs, rfl⟩ := (built st).mp bound
-      obtain ⟨⟨stop, final⟩, ran, delivered⟩ := Result.bind_ok call
-      exact ⟨args.toArray, _, stop, final, ⟨added, by simpa using inputs, rfl⟩, ran, (reported ..).mp delivered⟩
-    · rintro ⟨args, _, stop, final, ⟨added, inputs, rfl⟩, ran, delivered⟩
-      refine ⟨_, (built _).mpr ⟨args.toList, added, inputs, rfl⟩, ?_⟩
-      rw [success]
-      exact ⟨_, by simpa using ran, (reported ..).mpr delivered⟩
-  · rintro args initial msg ⟨extra, given, rfl⟩ failure
-    have frame := (built _).mpr ⟨args.toList, extra, given, rfl⟩
-    simp [frame, failure, bind, Except.bind]
+  · rintro ⟨st, bound, out⟩
+    obtain ⟨_, added, inputs, rfl⟩ := (built st).mp bound
+    cases out
+    exact ⟨added, by simpa using inputs, rfl⟩
+  · rintro ⟨added, inputs, rfl⟩
+    exact ⟨_, (built _).mpr ⟨args.toList, added, inputs, rfl⟩, by simp [pure, Except.pure]⟩
 
 private theorem dropLiterals (graph : Checked) (m : Memory) :
     (if graph.byteData.isEmpty then m.regions else m.regions.extract graph.byteData.size m.regions.size) =
       m.regions.drop graph.byteData.size := by
   split <;> simp_all
 
-private theorem Prepared.behavior (prep : Prepared p name graph proc) :
-    Behavior graph proc inputs fuel policy (runHostObserved p name inputs fuel policy) := by
-  obtain ⟨⟨g, lower, rfl⟩, closed, hit, caps, results⟩ := prep
-  simp only [runHostObserved, prepareHostEntry, lower, closed, Machine.findProc, hit, caps, results,
-    bind, Except.bind, pure, Except.pure]
 
-  simp only [Vive.Core.HostEntry.runObserved]
+/-- The argument frame and store produced by the public binding loop. -/
+theorem bound (make : prepareHostEntry p name = .ok entry) :
+    entry.bind inputs = .ok (args,m) ↔ Initial entry.program entry.proc.decl inputs args m := by
+  have prep := Prepared.checked make
+  generalize graph : entry.program = graph' at prep
+  generalize decl : entry.proc = proc at prep
+  obtain ⟨⟨g, lower, rfl⟩, closed, hit, caps, results⟩ := prep
+  simp only [prepareHostEntry, lower, closed, Machine.findProc, hit, caps, results,
+    bind, Except.bind, pure, Except.pure] at make
+  cases make
+  simp only [Vive.Core.HostEntry.bind]
   by_cases count : (proc.decl.args.filter Slot.live).length = inputs.length
   · simp only [count, beq_self_eq_true, ↓reduceIte, pure_bind]
-    apply invokeLoop
-    · intro st
-      rw [Arguments.loop_iff (rs := g.declineAssembly.records) count.symm]
-      · simp
-      · intro s args mem xs notLive
-        simp [notLive, pure, Except.pure, bind, Except.bind]
-      · intro s args mem x xs out live
-        simp only [live, ↓reduceIte]
-        cases h : bindHostInput g.declineAssembly s.ty x mem with
-        | error why =>
-          simp only [Except.mapError, bind, Except.bind, reduceCtorEq, false_iff]
-          rintro ⟨v, added, b, _⟩
-          have := (bind_iff (p := g.declineAssembly)).mpr ⟨added, b, rfl⟩
-          rw [h] at this
-          cases this
-        | ok result =>
-          obtain ⟨v, next⟩ := result
-          simp only [Except.mapError, bind, Except.bind, pure, Except.pure, Except.ok.injEq]
-          constructor
-          · rintro rfl
-            obtain ⟨added, b, rfl⟩ := bind_iff.mp h
-            exact ⟨_, _, b, rfl⟩
-          · rintro ⟨w, added, b, rfl⟩
-            have got := (bind_iff (p := g.declineAssembly)).mpr ⟨added, b, rfl⟩
-            cases h.symm.trans got
-            rfl
-    · intro stop final report regions
-      dsimp only
-      rw [dropLiterals]
-      cases stop with
-      | fault msg =>
+    apply bindLoop
+    intro st
+    rw [Arguments.loop_iff (rs := g.declineAssembly.records) count.symm]
+    · simp
+    · intro s args mem xs notLive
+      simp [notLive, pure, Except.pure, bind, Except.bind]
+    · intro s args mem x xs out live
+      simp only [live, ↓reduceIte]
+      cases h : bindHostInput g.declineAssembly s.ty x mem with
+      | error why =>
+        simp only [Except.mapError, bind, Except.bind, reduceCtorEq, false_iff]
+        rintro ⟨v, added, b, _⟩
+        have := (bind_iff (p := g.declineAssembly)).mpr ⟨added, b, rfl⟩
+        rw [h] at this
+        cases this
+      | ok result =>
+        obtain ⟨v, next⟩ := result
+        simp only [Except.mapError, bind, Except.bind, pure, Except.pure, Except.ok.injEq]
         constructor
-        · intro eq; cases eq; exact ⟨.fault, rfl, rfl, rfl, rfl, rfl⟩
-        · intro h; cases report; rcases h with ⟨status, rfl, rfl, rfl, rfl, rfl⟩; cases status; rfl
-      | returned ok slots =>
-        cases ok
-        · constructor
-          · intro eq; cases eq; exact ⟨.refusal, rfl, rfl, rfl, rfl, rfl⟩
-          · intro h; cases report; rcases h with ⟨status, rfl, rfl, rfl, rfl, rfl⟩; cases status; rfl
-        · constructor
-          · intro result
-            obtain ⟨_, output, result⟩ := Result.bind_ok result
-            cases result
-            exact ⟨.success output, rfl, rfl, rfl, rfl, rfl⟩
-          · intro h
-            cases report
-            rcases h with ⟨status, rfl, rfl, rfl, rfl, rfl⟩
-            cases status with
-            | success values =>
-              rw [success]
-              exact ⟨_, values, rfl⟩
-  · constructor
-    · intro report regions
-      simp only [beq_iff_eq, count, ↓reduceIte, throw, MonadExceptOf.throw, bind, Except.bind, reduceCtorEq, false_iff]
-      rintro ⟨_, _, _, _, ⟨_, bound, _⟩, _⟩
-      exact count bound.arity.symm
-    · rintro args initial msg ⟨_, bound, _⟩
-      exact (count bound.arity.symm).elim
+        · rintro rfl
+          obtain ⟨added, b, rfl⟩ := bind_iff.mp h
+          exact ⟨_, _, b, rfl⟩
+        · rintro ⟨w, added, b, rfl⟩
+          have got := (bind_iff (p := g.declineAssembly)).mpr ⟨added, b, rfl⟩
+          cases h.symm.trans got
+          rfl
+  · simp only [beq_iff_eq, count, ↓reduceIte, throw, MonadExceptOf.throw, bind, Except.bind, reduceCtorEq, false_iff]
+    rintro ⟨_, given, _⟩
+    exact count given.arity.symm
+
+/-- Public decoding agrees with the receipt and region specification. -/
+theorem reported (make : prepareHostEntry p name = .ok entry) :
+    entry.report stop final = .ok (report,regions) ↔ Reported entry.program entry.proc.decl stop final report regions := by
+  have prep := Prepared.checked make
+  generalize graph : entry.program = graph' at prep
+  generalize decl : entry.proc = proc at prep
+  obtain ⟨⟨g, lower, rfl⟩, closed, hit, caps, results⟩ := prep
+  simp only [prepareHostEntry, lower, closed, Machine.findProc, hit, caps, results,
+    bind, Except.bind, pure, Except.pure] at make
+  cases make
+  simp only [Vive.Core.HostEntry.report]
+  rw [dropLiterals]
+  cases stop with
+  | fault msg =>
+    constructor
+    · intro eq; cases eq; exact ⟨.fault, rfl, rfl, rfl, rfl, rfl⟩
+    · intro h; cases report; rcases h with ⟨status, rfl, rfl, rfl, rfl, rfl⟩; cases status; rfl
+  | returned ok slots =>
+    cases ok
+    · constructor
+      · intro eq; cases eq; exact ⟨.refusal, rfl, rfl, rfl, rfl, rfl⟩
+      · intro h; cases report; rcases h with ⟨status, rfl, rfl, rfl, rfl, rfl⟩; cases status; rfl
+    · constructor
+      · intro result
+        obtain ⟨_, output, result⟩ := Result.bind_ok result
+        cases result
+        exact ⟨.success output, rfl, rfl, rfl, rfl, rfl⟩
+      · intro h
+        cases report
+        rcases h with ⟨status, rfl, rfl, rfl, rfl, rfl⟩
+        cases status with
+        | success values =>
+          rw [success]
+          exact ⟨_, values, rfl⟩
+
+private theorem Prepared.behavior (prep : Prepared p name graph proc) :
+    Behavior graph proc inputs fuel policy (runHostObserved p name inputs fuel policy) := by
+  obtain ⟨e, made, rfl, rfl⟩ := prep.made
+  simp only [runHostObserved, made, bind, Except.bind, Vive.Core.HostEntry.runObserved]
+  constructor
+  · intro report regions
+    constructor
+    · intro out
+      obtain ⟨⟨args,m⟩, init, more⟩ := Result.bind_ok out
+      obtain ⟨⟨s,z⟩, run, report⟩ := Result.bind_ok more
+      exact ⟨args,m,s,z,(bound made).mp init,run,(reported made).mp report⟩
+    · rintro ⟨args,m,s,z,init,run,out⟩
+      simp only [(bound made).mpr init, run, (reported made).mpr out]
+  · intro args m msg init failure
+    simp only [(bound made).mpr init, failure]
 
 theorem Prepared.invokes (prep : Prepared p name graph proc) :
     runHostObserved p name inputs fuel policy = .ok (report, regions) ↔
@@ -317,6 +343,33 @@ theorem run_files (compiled : Vive.Compiler.fromFiles files = .ok p) (prep : Pre
     (serial : Serial g name n policy) (values : ValidInputs g.records proc.decl.args xs) :
     Response g proc xs policy fuel (runHostObserved p name xs fuel policy) :=
   run_typed prep (Vive.Compiler.file_forms compiled) serial values
+
+theorem Serial.image (h : Execution.Image g name) (typed : Typing.WellTyped g name n)
+    (admit : policy.admitParallel) (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) :
+    Serial g name n policy :=
+  ⟨typed, h.dispatch typed admit, (h.code.executable typed).instantiated, tags,
+    (h.code.executable typed).sequential typed ordinary, ordinary⟩
+
+/-- A freshly named file selection and the public host runner force the
+    same specialization. The host then applies assembly refusal. -/
+theorem Prepared.generated {files : Vive.Source.Files} {t : Surface.Translation files name}
+    (prep : Prepared t.input name graph proc) (fresh : t.selected.named ≠ []) :
+    graph = t.selected.graph.declineAssembly := by
+  have forced := Checked.reachableNamed_forced t.selected.reachableNamed fresh
+  obtain ⟨_,done,rfl⟩ := prep.specialized
+  rw [Except.ok.inj (done.symm.trans forced)]
+
+theorem run_generated {files : Vive.Source.Files} (t : Surface.Translation files name)
+    (fresh : t.selected.named ≠ []) (helpers : Correspondence.Selection.ResolvedProgram t.selected.selection.keys.library)
+    (made : prepareHostEntry t.input name = .ok e) (typed : Typing.WellTyped e.program name n)
+    (admit : policy.admitParallel) (tags : Typed.WordTags e.program.records) (ordinary : Typed.Unscheduled e.program)
+    (values : ValidInputs e.program.records e.proc.decl.args xs) :
+    Response e.program e.proc xs policy fuel (runHostObserved t.input name xs fuel policy) := by
+  have prep := Prepared.checked made
+  have same := prep.generated fresh
+  have selected := (Execution.Image.translation t helpers).decline (same ▸ typed)
+  rw [← same] at selected
+  exact run_files t.loaded prep (.image selected typed admit tags ordinary) values
 
 /-- Every ID in the owner count occurs once in the release stream. Release
 order may differ from creation order. No live capacity remains at the host. -/

@@ -18,6 +18,7 @@ structure Export where
   host : Bool := true
   entryRanges : List WordContract := []
   headerInline : Bool := false
+  localBodies : Bool := false
   deriving ToJson, FromJson
 
 /-- Placement depends on the concrete graph, including shared helpers and
@@ -150,8 +151,7 @@ def divideHosts (workers : Workers) (deps : CheckedProc → List String) (c : Co
     (exports : List Export) :=
   let state := fun (n : String) => (Native.HostABI.stateSlot? workers.byName[n]!.decl).map (·.ty)
   let states := (exports.filter (·.host)).filterMap fun e => state (workers.exportRoot e)
-  let counts := states.foldl (fun (m : Std.HashMap Ty Nat) ty =>
-    m.insert ty (m.getD ty 0 + 1)) {}
+  let counts := hostCounts states
   exports.partition fun e =>
     let n := workers.exportRoot e
     e.host && (scalarLeaf workers.graph deps workers.byName[n]! ||
@@ -187,6 +187,8 @@ def BoundaryCache.build (g : Checked) (read : String → Boundary) : BoundaryCac
   ⟨fun n => (facts.getD n (Thunk.mk fun _ => read n)).get⟩
 
 structure Placement where
+  localRoots : Std.HashSet String
+  localCopies : Thunk (Std.HashSet String)
   workers : Workers
   convention : Convention
   dependencies : CheckedProc → List String
@@ -230,8 +232,17 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
     boundary byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n)
   let entries := candidates workers convention deps exports objects closed selection
   let mask := Selection.mask selection
-  return { workers, convention, closed, dependencies := deps, mask, facts
-           boundaries := Std.HashSet.ofList entries, entries := entries.filter (wanted mask), nodes
-           prices := Std.HashMap.ofList (nodes.map fun (n,node) => (n,node.price)) }
+  -- An incremental request can name hosts outside the selected graph.
+  let localRoots := exports.filterMap fun e =>
+    if e.host && e.localBodies then workers.index.concrete[e.name]? else none
+  let boundaries := Std.HashSet.ofList entries
+  let prices := Std.HashMap.ofList (nodes.map fun (n,node) => (n,node.price))
+  -- Gather visits reachable bodies only. Share the eligible set across all
+  -- requested roots without scanning the boundaries on the default path.
+  let localCopies := Thunk.mk fun _ => boundaries.filter fun n =>
+    (prices.getD n none).isSome && !convention.banked n
+  return { workers, convention, closed, dependencies := deps, mask, facts, boundaries, prices
+           localRoots := Std.HashSet.ofList localRoots, localCopies
+           entries := entries.filter (wanted mask), nodes }
 
 end Vive.Compiler.Package

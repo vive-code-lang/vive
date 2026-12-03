@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Sequences
 import Vive.Compiler.Correspondence.Framed.Branches
-import Vive.Compiler.Correspondence.Framed.Tuples
+import Vive.Compiler.Correspondence.Framed.Returns
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
@@ -43,44 +43,6 @@ private def physical (site : Site) (ok : Bool) (items : List Output) : Read Unit
   publish site saved
   finish site ok
 
-private def stageReturn (destinations : List String) (exprs : List Expr) : Read (List Publication) := do
-  let mut saved := #[]
-  let mut reads := #[]
-  let mut later := exprs.countP mayWrite
-  for (dst, e) in destinations.zip exprs do
-    if mayWrite e then later := later - 1
-    let ty := (← typeOf dst).getD "word"
-    if let .name token := e then
-      if (← name token.text) == dst then
-        let held ← hold e dst (later > 0)
-        reads := reads.push held
-        if held.saved != dst then saved := saved.push (Publication.mk dst held.saved (ty != "word"))
-        continue
-    if destinations.length == 1 || Surface.Frame.isBorrowedPlace (ty.splitOn "@").head! then
-      discard <| value e (some dst)
-    else
-      let temp ← temporary (Surface.Frame.callPlaceType ty id)
-      let src ← value e (some temp)
-      saved := saved.push (Publication.mk dst src (ty != "word"))
-  consumes reads.toList
-  return saved.toList
-
-private def logicalExit (site : Site) (ok : Bool) (exprs : List Expr) : Read Unit := do
-  let some exits := (← read).source.body.logical | throw "expected logical return"
-  if exprs.isEmpty then return ← finish site ok
-  let destinations := if ok then exits.success else exits.failure
-  if destinations.length != 1 then
-    if let [e] := exprs then
-      if ← applyCall? e (some (destinations.map Destination.place)) then return ← finish site ok
-  unless destinations.length = exprs.length do throw "result arity on a logical exit"
-  if destinations.length > 1 then
-    if let some actual ← Tuple.propose destinations exprs then
-      for (dst, src) in destinations.zip actual.val do
-        if dst != src then effect site "set" [dst, src]
-      return ← finish site ok
-  publish site (← stageReturn destinations exprs)
-  finish site ok
-
 private def localPlace (x : Local) : Read Unit := do
   let ctx ← read
   if let some e := x.initial then
@@ -94,9 +56,9 @@ private def localPlace (x : Local) : Read Unit := do
   let dst ← introduce x.token.text ty
   if let some e := x.initial then discard <| value e (some dst)
 
-private def write (site : Site) (target e : Expr) : Read Unit := do
-  let target := match target with | .propagate _ inner => inner | _ => target
-  if ← replaceCell? site (term target) (term e).toInput then return
+private def write (site : Site) (target e : Expr) (origin : Option WrittenStore) : Read Unit := do
+  let target := requested target
+  if ← replaceCell? site (term target) (term e).toInput origin then return
   match target with
   | .index (.call t #[order]) _ offset =>
     let endian ← hold order (← word order) (mayWrite offset || mayWrite e)
@@ -140,12 +102,12 @@ private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
   let rhs ← if simple then word v else do value v (some (← temporary))
   for (n, dst) in names.reverse.zip slots do effect n.toSite "set" [dst, rhs]
 
-def Statement.act (stmt : Statement) (site : Site) : Read Unit := do
+def Statement.act (stmt : Statement) (site : Site) (origin : Option WrittenStore := none) : Read Unit := do
   match stmt with
   | .locals xs => xs.forM localPlace
   | .tuple names es => Framed.tuple names es
   | .chain names e => Framed.chain names e
-  | .write target e => Framed.write site target e
+  | .write target e => Framed.write site target e origin
   | .assign token fresh e =>
     if (← read).source.body.logical.isSome then
       if ← applyCall? e (some [.binding token.text fresh]) then return
@@ -191,10 +153,13 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
 def atom (words : Phrase) : Read Unit := do
   let ctx ← syntaxContext
   let some first := words.head? | throw "empty statement"
-  let stmt ← liftM (Statement.parse ctx words)
-  if let .operation op suffix := stmt then
-    if let some e ← valueCall? ctx words op suffix then
-      if ← applyCall? e none then return
-  stmt.act first.val.toSite
+  match h : Statement.parse ctx words with
+  | .error e => throw e
+  | .ok stmt =>
+    if ← handleReturn ctx words first.val.toSite stmt h then return
+    if let .operation op suffix := stmt then
+      if let some e ← valueCall? ctx words op suffix then
+        if ← applyCall? e none then return
+    stmt.act first.val.toSite (WrittenStore.ofStatement ctx words stmt h)
 
 end Vive.Compiler.Correspondence.Framed

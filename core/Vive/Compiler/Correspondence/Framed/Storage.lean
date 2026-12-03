@@ -155,13 +155,51 @@ private def exchange (site : Site) (value root : String) : List (Subscript × St
     effect site (step.kind ++ ".exchange") [root,i,item] .propagate
     if item != value then effect site "clear" [item]
 
-def replaceCell? (site : Site) (target : Term) (rhs : Input) : Read Bool := do
+/-- Body of a resident edit, in the lexical context of its assignment.
+    Its arguments are the borrowed row, the remaining coordinates and
+    the replacement. The replacement slot receives the old value. -/
+private def editor (site : Site) (origin : WrittenStore) (first : Subscript)
+    (tail : List Subscript) (ty : String) : Read Program := do
+  let writing ← liftM origin.resident
+  let indices := writing.arguments
+  let slots := writing.slots first.element ty
+  let place := ".".intercalate ("row" :: first.fields)
+  let body : Read Unit := do
+    exchange site "value" place (tail.zip indices)
+    append site (.finish true)
+    if (← get).propagated then
+      mark site "(ordinary refusal)"
+      append site (.finish false)
+  let from_ := (← get).program.scopePath
+  let start : Environment := {types := Std.HashMap.ofList slots}
+  let (_,out) ← liftM ((body.run (← read)).run start)
+  return {out.program with scopePath := from_, origin := .resident writing first.element ty}
+
+private def edit (site : Site) (first : Subscript) (tail : List Subscript) (p : Selected)
+    (coords : List Surface.Frame.ScalarRead) (value : String) (origin : Option WrittenStore) : Read Unit := do
+  let selectors := (first :: tail).map (fun step => ".".intercalate step.fields)
+  let key := "_".intercalate ((first.element :: selectors).map Identifier.component)
+  let (w,created) ← intern "exchange" key
+  if created then
+    if let some src := origin then
+      let body ← editor site src first tail p.ty
+      modify fun s => {s with workers := s.workers.push (w.declaration,body)}
+  let args ← coords.mapM fun x => do
+    let dst ← temporary
+    effect site "set" [dst,x.saved]
+    return dst
+  effect site "edit.call" ([w.target,p.root] ++ args ++ [value]) .propagate
+
+def replaceCell? (site : Site) (target : Term) (rhs : Input) (origin : Option WrittenStore := none) : Read Bool := do
   let some p ← selected? target.term | return false
   let coords ← positions target.coordinates.toList rhs.term
   let item ← temporary p.ty
   discard <| rhs.eval (some item)
   consumes coords
-  if p.steps[0]?.any (·.kind == "view") then
+  let first :: tail := p.steps.toList | throw "missing indexed path"
+  if first.kind == "buffer" && (!tail.isEmpty || !first.fields.isEmpty) then
+    edit site first tail p coords item origin
+  else if first.kind == "view" then
     viewPath site p.ty (.write item) p.root (p.steps.toList.zip (coords.map (pure ·.saved)))
   else exchange site item p.root (p.steps.toList.zip (coords.map (·.saved)))
   effect site "clear" [item]

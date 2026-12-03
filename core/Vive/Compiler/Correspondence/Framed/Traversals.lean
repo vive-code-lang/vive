@@ -46,7 +46,7 @@ def Traversals (b : Body s ctx graph q) : Prop :=
 
 theorem traversals (b : Body s ctx graph q) (checked : Iteration.CheckedBody b n) : Traversals b := by
   obtain ⟨flow, p, lexical, plan, covered, made⟩ := script_read b.parsed
-  obtain ⟨scope, nested, ordered⟩ := covered.atScope
+  obtain ⟨scope, nested, ordered, _⟩ := covered.atScope
   refine ⟨flow, p, scope, lexical, plan, made, nested, ?_, ?_⟩
   · have eq := congrArg List.length (p.ranges_kept made)
     simpa [ordered] using eq.symm

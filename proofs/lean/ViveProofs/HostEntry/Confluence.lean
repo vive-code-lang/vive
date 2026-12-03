@@ -32,12 +32,9 @@ private theorem callable (c : Workers src g name) (valid : c.input args m)
       .ok (.returned stop hs bs,w) ∧ w.memory = final := by
   by_cases use_ : g.procs.any Capabilities.usesSchedule
   · exact executed use_ call
-  · cases c with
-    | full _ e => contradiction
-    | ordinary c =>
-      have serial : Machine.exec g policy fuel (Machine.frame c.scope.proc args) [] m = .ok (stop,final) := by
-        simpa [Scheduler.callable,use_,Workers.proc] using call
-      exact Serial.scheduled (route.resolve_left use_) c.scope.resolved (c.connection valid) serial
+  · have serial : Machine.exec g policy fuel (Machine.frame c.proc args) [] m = .ok (stop,final) := by
+      simpa [Scheduler.callable,use_] using call
+    exact (c.linear use_ valid).scheduled (route.resolve_left use_) c.resolved serial
 
 def Behavior (s : Selection p name) (inputs : List HostInput) (fuel : Nat) (policy : RunPolicy)
     (report : RunReport) (regions : Array ByteArray) :=
@@ -84,11 +81,8 @@ private theorem restore (c : Workers src g name) (valid : c.input args m)
     refine ⟨time,Nat.mul_le_mul_right _ (by decide),?_⟩
     unfold Runnable.grants at permit
     simp [Scheduler.callable,selected,caps,permit,Scheduler.report,mem,bind,Except.bind,pure,Except.pure]
-  · cases c with
-    | full _ e => contradiction
-    | ordinary c =>
-      obtain ⟨n,budget,run⟩ := Serial.serialize (route.resolve_left selected) c.closed c.scope.resolved (c.connection valid) first
-      exact ⟨n,by simp only [Workers.proc]; omega,by simpa [Scheduler.callable,selected,Workers.proc] using run⟩
+  · obtain ⟨n,budget,run⟩ := (c.linear selected valid).serialize (route.resolve_left selected) c.closed c.resolved first
+    exact ⟨n,by omega,by simpa [Scheduler.callable,selected] using run⟩
 
 /-- A completed scheduler observation also has a host execution. The
     public runner needs at most 5/4 of the elapsed turns in fuel. -/
