@@ -28,6 +28,11 @@ run_cmd
   if (Diagnostics.check translation).isOk || (Diagnostics.checkOrigins files sel).isOk then
     throwError "accepted a fault moved to its declaration header"
 
+  let renamed := {proof.graph with procs := proof.graph.procs.map fun q =>
+    if q.decl.name == acquire then {q with decl := {q.decl with sourceName := "forged"}} else q}
+  let sel ← IO.ofExcept (Selection.validate (Selection.standalone proof.input) proof.input renamed proof.named "host")
+  if (Diagnostics.checkOrigins files sel).isOk then throwError "accepted a forged lexical worker name"
+
   -- The lexical fault lies inside a lifted closure on the same physical
   -- line as its declaration. Check the recorded token column as well.
   let callback ← Vive.Source.load "../../core/tests/integration/foreign_callback/lines.vive"
@@ -100,3 +105,17 @@ run_cmd
     let .error msg := Vive.Compiler.fromFiles {texts := [("order.vive",text)]}
       | throwError "accepted invalid procedure"
     unless msg == s!"order.vive:2: {cause}" do throwError "incorrect first diagnostic {msg}"
+
+run_cmd
+  -- Offer an old procedure even for the edited key. Resolution of
+  -- the changed source precedes the cache lookup.
+  let text := "proc first in - ok - err -\n  return ok\nend"
+  let original ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("cache.vive",text)]})
+  let old := original.procs.head!
+  let source := text.replace "return ok" "call missing ?\n  return ok"
+  let file ← IO.ofExcept (Vive.Source.parse source (some "cache.vive"))
+  let decls ← IO.ofExcept (Vive.Frontend.declarations [file])
+  let memo : Vive.Core.Admission.Memo := {restore := fun _ _ => some old}
+  let .error msg := checkPackage decls.program {} memo (fun _ _ _ _ => ())
+    | throwError "reused an invalid edit"
+  unless msg == "cache.vive:2: unknown procedure 'missing'" do throwError "masked resolution error {msg}"

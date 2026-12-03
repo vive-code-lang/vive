@@ -34,6 +34,7 @@ import ViveProofs.Signatures
 import ViveProofs.Specification
 import ViveProofs.Specification.Modules
 import ViveProofs.Surface
+import ViveProofs.Tables
 import ViveProofs.Traversal
 import ViveProofs.Turing
 import ViveProofs.Typing

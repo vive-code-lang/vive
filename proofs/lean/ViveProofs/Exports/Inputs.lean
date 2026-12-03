@@ -8,7 +8,7 @@ namespace ViveProofs.Exports
 open Vive.Core Native.ScalarC Reference FrameOccupancy
 open FrameOccupancy.Composition (Inputs Shaped layout Layout)
 open Vive.Compiler.Correspondence
-open Vive.Compiler.Rendered (ExportCall Path)
+open Vive.Compiler.Rendered (Artifact Path)
 
 private theorem shape {t : Ty} (domain : t.intDomain? = some d) (w : UInt64) :
     t.isByteView = false ∧ Shaped recs (layout recs t) (integerValue d w) := by
@@ -112,7 +112,7 @@ theorem same_frame (path : Path source root target)
       cases Option.some.inj (right.symm.trans t)
       exact body.layout
 
-theorem source_inputs (c : ExportCall input source root r) (bound : Carriers c.call.inputs xs) :
+theorem source_inputs (c : Artifact source root action) (bound : Carriers c.call.inputs xs) :
     Inputs source.records c.original.decl (arguments c.call.inputs xs) :=
   inputs_of_frame (same_frame c.path c.found c.call.image.selected) (supplied c.call.shape bound)
 

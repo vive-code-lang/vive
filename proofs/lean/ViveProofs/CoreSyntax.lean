@@ -4,6 +4,7 @@ import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
+import ViveProofs.CoreSyntax.Decode.Body
 
 /-!
 # Physical Core syntax
@@ -22,5 +23,10 @@ uniqueness, bounds and preservation of the resolved header. `Call.call_iff`
 specifies the operands, grants and edge of a textual call, and
 `Call.words_normalize` proves that rendering it preserves its meaning.
 `Call.recheck_call` recovers the target, continuation and ordered operands
-from the invocation used during specialization.
+from the invocation used during specialization. `Decode.resolveLine_iff`
+characterizes every resolved control edge given the operation decoder
+and label table. `Decode.resolve_bounded` establishes that all its
+destinations lie inside the body from the bounds on that table.
+`Decode.code_iff` lifts the relation to every PC in an admitted resolver
+graph and accounts for the projected-field read-only check.
 -/

@@ -8,18 +8,6 @@ import Vive.Surface.Frame.Family
 namespace ViveProofs.Diagnostics.Substitution
 open Vive.Surface.Frame Vive.Surface.Frame.Substitution ViveProofs.Text
 
-private theorem drop_eq (s : String) (n : Nat) : (s.drop n).data = s.data.drop n := by
-  have suffix : Suffix s (width (s.data.take n)) (s.data.drop n ++ []) := by
-    exact ⟨s.data.take n,by simp,rfl⟩
-  have stop : s.endPos = ⟨width (s.data.take n) + width (s.data.drop n)⟩ := by
-    apply String.Pos.ext
-    simpa [String.endPos] using suffix.size
-  have start : 0 + s.toSubstring.nextn n ⟨0⟩ = (⟨width (s.data.take n)⟩ : String.Pos) := by
-    rw [(Suffix.start s).taken]; apply String.Pos.ext
-    simp
-  change (s.extract (0 + s.toSubstring.nextn n ⟨0⟩) s.endPos).data = _
-  rw [start,stop,suffix.extract]
-
 def body (env : Bindings) (xs : Chars) :=
   if (String.mk xs).trimLeft.startsWith "|" then [Segment.mk xs none]
   else parts env xs

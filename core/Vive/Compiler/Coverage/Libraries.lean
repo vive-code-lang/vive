@@ -9,6 +9,7 @@ import Vive.Core.Reference.Library.WordMap.Read
 import Vive.Core.Reference.Library.WordMap.Init.Read
 import Vive.Core.Reference.Library.WordMap.Clear.Read
 import Vive.Core.Reference.Library.WordMap.Size.Read
+import Vive.Core.Reference.Library.WordMap.Write.Read
 
 namespace Vive.Compiler.Coverage
 open Core Reference.Library ProofReport
@@ -118,6 +119,18 @@ private def wordMap (p : Checked) (proc : CheckedProc) : Option Value := do
       ["Word map in the representation of Table.owner, backing width < 2^64 and vacant outputs"]
     let cost := s!"{d.cost.fixed} + {d.cost.rate} per resident"
     return operation "S-LIBRARY-037" "hashmap.clear" (withField spec "referenceInstructionBound" (encode cost))
+  for q in WordMap.Write.Operation.all do
+    if let some d := WordMap.Write.certify? p proc q then
+      let ns := "Vive.Core.Reference.Library.WordMap.Write."
+      let (rule,claim) := match q with
+        | .insert => ("S-LIBRARY-032","Inserts a fresh key with Ok(1), or keeps the original pair with Ok(0) for a duplicate")
+        | .upsert => ("S-LIBRARY-034","Inserts a fresh pair or replaces the value of a resident in place, returning Ok(0)")
+      let spec := proved [ns ++ "Certificate.writes",ns ++ "Request.guarantee",ns ++ "Request.before"]
+        [claim,"Preserves every other pair and both scalar snapshots. Duplicate keys and writes with spare capacity require no allocation",
+         "Growth obeys the exact allocation policy. Refusal returns Err(0) with the identical original map"]
+        mapAssumptions
+      let cost := s!"{d.cost.fixed} + {d.cost.rate} * Write.Request.units"
+      return operation rule ("hashmap." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   for q in WordMap.Size.Operation.all do
     if let some d := WordMap.Size.certify? p proc q then
       let ns := "Vive.Core.Reference.Library.WordMap."

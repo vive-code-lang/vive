@@ -33,9 +33,22 @@ structure Admission.Prepared where
   rows : List Admission.Row
   slices : List SliceInterface
 
-def Admission.prepareBindings (p : Program) (rechecking : Bool)
-    (imports : Admission.Imports) (memo : Option Admission.Memo)
-    (excludedFaults : Std.HashSet String) : Result Admission.Prepared := do
+/-- The linked declarations and scope at the start of body checking.
+    The original scope is retained for projecting the public interface. -/
+structure Admission.BoundBodies where
+  source : Program
+  locals : List Proc
+  calls : ProcedureScope
+  methods : MethodTable
+  records : List Record
+  residentEdits : List (String × ResidentCall)
+  sourceScope : ProcedureScope
+  sourceMethods : MethodTable
+  scope : ProcedureScope
+  authored : Option ExclusiveSlices.Authored
+
+def Admission.bindBodies (p : Program) (rechecking : Bool)
+    (imports : Admission.Imports) (memo : Option Admission.Memo) : Result Admission.BoundBodies := do
   -- Child windows come only from checked split lowering, including for
   -- programmatic input. A map's definition is its canonical loop.
   let sources ← p.procs.mapM fun source => do
@@ -88,15 +101,30 @@ def Admission.prepareBindings (p : Program) (rechecking : Bool)
   let methods ← match authored with
     | none => pure sourceMethods
     | some source => source.linkMethods scope sourceMethods
-  let batch := Admission.prepareBodies p localBodies bodyCalls methods imports
-  let (procs,rows) ← batch.check localBodies memo excludedFaults
+  return {
+    source := p, locals := localBodies, calls := bodyCalls, methods, records, residentEdits,
+    sourceScope, sourceMethods, scope, authored}
+
+def Admission.BoundBodies.batch (b : BoundBodies) (imports : Admission.Imports) :=
+  prepareBodies b.source b.locals b.calls b.methods imports
+
+def Admission.BoundBodies.check (b : BoundBodies) (imports : Admission.Imports) (memo : Option Admission.Memo)
+    (excludedFaults : Std.HashSet String) : Result Admission.Prepared := do
+  let (procs,rows) ← (b.batch imports).check b.locals memo excludedFaults
   let checked := Methods.inheritPromises <| ByteLiterals.intern {
-    records, procs := procs ++ imports.members.map (·.checked),
-    methods, residentEdits := residentEdits ++ imports.residents}
+    records := b.records, procs := procs ++ imports.members.map (·.checked),
+    methods := b.methods, residentEdits := b.residentEdits ++ imports.residents}
+  let scope := b.scope
+  let authored := b.authored
   let slices := if memo.isSome then (authored.map (·.interfaces scope)).getD [] else []
-  return ⟨sourceScope,sourceMethods,checked,p.procs,
+  return ⟨b.sourceScope,b.sourceMethods,checked,b.source.procs,
     (fun requirements => authored.elim requirements fun a => sourceRequirements a scope requirements),
     rows,slices⟩
+
+def Admission.prepareBindings (p : Program) (rechecking : Bool)
+    (imports : Admission.Imports) (memo : Option Admission.Memo)
+    (excludedFaults : Std.HashSet String) : Result Admission.Prepared := do
+  (← Admission.bindBodies p rechecking imports memo).check imports memo excludedFaults
 
 /-- Defaults and nominal implementations can introduce obligations at the selected type instance. -/
 def MethodTable.preparesInstances (methods : MethodTable) : Bool :=

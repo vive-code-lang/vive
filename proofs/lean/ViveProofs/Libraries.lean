@@ -18,7 +18,9 @@ representation invariant for an empty map. For S-LIBRARY-036,
 `WordMap.certifySize` proves that reservation and shrinking preserve
 every stored pair, with the exact tagged result and allocation effects.
 The selected rehash transfers residents to a new backing of minimum
-sufficient width. A refused request retains the original table. See `checks/WordMap.lean`
+sufficient width. `WordMap.certifyWrite` (S-LIBRARY-032/034) proves
+exact pair insertion and in-place replacement. A duplicate insert
+keeps the stored value. A refused request retains the original table. See `checks/WordMap.lean`
 for a client of the public provider bindings.
 
 For S-LIBRARY-042, `ViveProofs.Libraries.Bytes.certifyFill` and

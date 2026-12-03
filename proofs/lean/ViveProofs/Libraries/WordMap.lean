@@ -2,6 +2,7 @@
 import ViveProofs.Libraries.WordMap.Init
 import ViveProofs.Libraries.WordMap.Clear
 import ViveProofs.Libraries.WordMap.Size
+import ViveProofs.Libraries.WordMap.Write
 import Vive.Core.Reference.Library.WordMap.Read
 
 /-! S-LIBRARY-032 and S-LIBRARY-035. The map retains its nominal

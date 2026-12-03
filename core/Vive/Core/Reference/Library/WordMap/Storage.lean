@@ -66,6 +66,15 @@ theorem blocked (src : liveAt s a = .ok t.storage) (dst : liveAt s b = .ok u.sto
     bind,Except.bind,pure,Except.pure]
   cases t.buckets[value.toNat]?.join <;> rfl
 
+theorem exchange (hold : liveAt s a = .ok t.storage) (index : readArg s arg = .ok j.toUInt64)
+    (fit : j < 2^64) (hit : t.at? j = some x) (v : liveAt s item = .ok (.word value)) :
+    runOp policy s m (.exchangeField a arg 2 item) =
+      .ok ⟨true,(s.set! a (t.put j (some ⟨x.key,value⟩)).storage).set! item (some (.word x.value)),m⟩ := by
+  rw [replace_storage hit]
+  simp only [runOp,indexed hold,index,UInt64.toNat_ofNat_of_lt' fit,occupied hit,v,Option.join,Pair.record,
+    bind,Except.bind,pure,Except.pure]
+  rfl
+
 theorem sinit (cap : readArg s arg = .ok j.toUInt64) (fit : j < 2^64)
     (res : Reference.request policy m j = (ok,final)) :
     runOp policy s m (.sinit a arg) =
