@@ -1,25 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Marked.Body.Reader
+import Vive.Compiler.Correspondence.Marked.Graph
 import Vive.Compiler.ProofReport
 
 namespace Vive.Compiler.Correspondence.Marked
 open Core
 open JsonOutput (Value object encode)
-
-private partial def marks : Surface.Stmt → Nat
-  | .usingOwner .. => 1
-  | .branch _ y n => (y ++ n).foldl (fun total st => total + marks st) 0
-  | .loop _ body | .count _ _ body | .patternBind _ _ _ body | .taskScope _ body =>
-    body.foldl (fun total st => total + marks st) 0
-  | .matchValue _ _ arms =>
-    arms.foldl (fun total arm => arm.2.2.foldl (fun n st => n + marks st) total) 0
-  | _ => 0
-
-def count (c : Expression.Source) : Nat := Id.run do
-  if c.adapter?.isSome then return 0
-  let .function f := c.fn.decl.value | return 0
-  let .statements body := f.body | return 0
-  return body.foldl (fun total st => total + marks st) 0
 
 private def proven : Value := ProofReport.proved
   ["Vive.Compiler.Correspondence.Marked.history_iff",
@@ -59,5 +44,33 @@ def claims (c : Expression.Source) (q : CheckedProc) : List (String × Value) :=
   let marked := count c
   if marked == 0 then [] else
     [("markedAcquisition", prefixClaim c q marked), ("markedCleanup", bodyClaim c q)]
+
+/-- Quickly rule out graphs with only Core or framed definitions before
+specializing the retained bodies and validating their protocols. -/
+private def candidate (catalog : Catalog) (named : Selection.Names) (graph : Checked) :=
+  let marked := fun name => match catalog name with
+    | .ok (some (.value c)) => count c != 0
+    | _ => false
+  if named.isEmpty then graph.procs.any fun p => marked p.decl.name
+  else named.any fun (i, _) => marked i.name
+
+def graphClaim (catalog : Catalog) (named : Selection.Names) (p : Checked) (q : CheckedProc) :
+    List (String × Value) := Id.run do
+  unless candidate catalog named p do return []
+  let result := Graph.scan catalog named p
+  if result.workers.isEmpty then return []
+  let claim := match result.checked with
+    | .error why => ProofReport.unsupportedAt q.decl.name (some q.decl) none why
+    | .ok _ => ProofReport.proved
+      ["Vive.Compiler.Correspondence.Marked.Graph.Certificate.atReturn",
+       "Vive.Compiler.Correspondence.Marked.Graph.Certificate.everyReturn",
+       "Vive.Compiler.Correspondence.Marked.Body.Responds.disposition"]
+      ["At each reached return of a marked worker, its calls follow the worker's own lexical evaluation and cleanup protocol with the actual arguments of that invocation",
+       "Pending owners reach their finalizers in reverse acquisition order with the specified error precedence. The rule applies at any call depth, including while another marked caller is suspended"]
+      ["Retained, resolved brace definitions and declared provider contracts with the selected helper layouts and active word shapes",
+       "Any finite ordinary serial Reference prefix from a selected root with the declared arity. The claim applies at a reached worker return"]
+  let .object fields := claim | return []
+  let workers := result.workers.map fun w => object [("name",encode w.name),("markedBindings",encode w.bindings)]
+  return [("markedWorkers",object (fields ++ [("workers",.array workers)]))]
 
 end Vive.Compiler.Correspondence.Marked
