@@ -14,6 +14,7 @@ structure CheckedEffects (units : Array (String × ParsedModule)) (exports : Nam
   derivation : ∀ f ∈ m.functions, ∃ g row, bodyView g = bodyView f ∧ Generation.Derivation row g
   covered : ∀ f ∈ m.functions, Generation.CallsCovered f
   authority : ∀ f ∈ m.functions, "spawn" ∈ f.effects ↔ NeedsSpawn m f.decl.name.text
+  limits : ∀ f ∈ m.functions, Limited f → ¬UsesSpawn m.types m f
   bounds : ∀ f ∈ m.functions, Bounded exports f → ("spawn" ∈ f.effects ↔ Declared f)
 
 theorem Admits.source (a : Admits units ext pub out) : CheckedEffects units pub out := by
@@ -24,7 +25,9 @@ theorem Admits.source (a : Admits units ext pub out) : CheckedEffects units pub 
     have missing := graph.symm.absent apart
     rw [←views.signatures,reported_external checked missing,incoming made missing]
   have group := (Generation.check_prepared made).1
-  refine ⟨?_,?_,?_,?_,bounds⟩
+  have path (n) : SourceRequired env raw n ↔ SourceRequired out.types out n :=
+    graph.required.trans (external_agreement env out.types out same)
+  refine ⟨?_,?_,?_,?_,?_,bounds⟩
   · unfold Generation.InOrder
     rw [←graph.locations]
     exact group.order
@@ -36,7 +39,13 @@ theorem Admits.source (a : Admits units ext pub out) : CheckedEffects units pub 
   · intro f h
     obtain ⟨before,orig,source,effect⟩ := views.member h
     rw [←effect,functions checked orig,required_lexical made,(body_fields source).1]
-    exact graph.required.trans (external_agreement env out.types out same)
+    exact path _
+  · intro f h limit uses
+    obtain ⟨g,member,eq⟩ := graph.symm.member h
+    obtain ⟨decl,calls⟩ := body_fields eq
+    have valid := (check_lexical made).mp (by rw [checked]; rfl) g member
+    apply valid.2 (by simpa only [Limited,decl] using limit)
+    simpa only [UsesSpawn,Generation.LocalScope,path,decl,calls] using uses
 
 /-- Worker validation operates on the module whose effect rows were just
     published. The final pipeline additionally annotates resident sites. -/

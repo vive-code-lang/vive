@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
+import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.FlowIssues.Position
@@ -90,6 +91,18 @@ renaming and assumes the selected file uses its text parser with
 empty frame inputs. `Specialization.physical` gives the analogous
 result for an entire snapshot of standalone Core files, with a
 separate case for a fault issued by the bundled library.
+`Specialization.physical_origin` supplies the reachable key-bearing
+instruction required by that case. `physical_submitted` excludes it
+when the selected instances have no reachable key operand.
+`single_file` takes this condition directly from the supplied
+graph's `noKeys` test and recovers the literal line in that file.
+
+`Specialization.lowered` and `reachableNamed` trace every PC of
+the two production root selectors. `Recorded.pc` yields its actual
+row and the corresponding submitted position, slice intrinsic,
+loaded library template or directly synthesized key location.
+`direct_location` gives the generated symbol and row number. Both
+key cases retain the request and concrete image used by rechecking.
 
 `hostSite` starts directly with a fault in a successful `runHostObserved`
 report. It identifies the actual specialized graph, initialized arguments,

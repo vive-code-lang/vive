@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Supplied
+import ViveProofs.Surface.Entry
 import Vive.Compiler.Coverage.Program
 import ViveProofs.Packages.Pipeline
 
@@ -93,5 +95,135 @@ theorem ReportsProgram.package (proved : ReportsProgram p (.package units source
   · rename_i input h
     cases Except.ok.inj (h.symm.trans linked)
     rw [ok]; rfl
+
+private theorem checked_file (loaded : fromFiles files configure = .ok p) :
+    ∃ source, Vive.Core.check source = .ok p := by
+  obtain ⟨_,_,loaded⟩ := Result.bind_ok loaded
+  obtain ⟨_,_,loaded⟩ := Result.bind_ok loaded
+  obtain ⟨source,_,loaded⟩ := Result.bind_ok loaded
+  exact ⟨source,loaded⟩
+
+private theorem inventory_local {i : Nat} (accepted : Vive.Core.check source = .ok p)
+    (at_ : (Coverage.inventoryEntries p owned)[i]? = some q) :
+    p.findProc? q.decl.name = some q ∧ q.decl.nativeLeaf = none := by
+  obtain ⟨mem,active⟩ := List.mem_filter.mp (List.mem_of_getElem? at_)
+  simp only [Bool.and_eq_true,Typing.body] at active
+  exact ⟨findDecl?_named (check_unique accepted) mem,by simpa using active.1.2.1⟩
+
+/-- A concrete local source entry stays local and concrete after a
+    validated selection, so the claim reflects precisely that selection. -/
+theorem ReportsProgram.of_selected (checked : Vive.Core.check source = .ok p)
+    (original : p.findProc? root = some q) (local_ : q.decl.nativeLeaf = none)
+    (s : Surface.Selected p (evidence.reader p).src (evidence.reader p).catalog root) :
+    ReportsProgram p evidence root :=
+  ⟨s,s.replay,s.concrete checked original local_⟩
+
+theorem ReportsProgram.iff_select (checked : Vive.Core.check source = .ok p)
+    (original : p.findProc? root = some q) (local_ : q.decl.nativeLeaf = none) :
+    ReportsProgram p evidence root ↔
+      (Surface.select p (evidence.reader p).src (evidence.reader p).catalog root).isOk := by
+  constructor
+  · rintro ⟨s,ok,_⟩
+    rw [ok]; rfl
+  · cases Surface.select p (evidence.reader p).src (evidence.reader p).catalog root with
+    | error _ => intro ok; contradiction
+    | ok s => exact fun _ => .of_selected checked original local_ s
+
+/-- Read exports[i].proofs.sourceProgram.status on an inventory built
+    from the captured files. It is proved exactly when their source
+    translation reader succeeds for the procedure at ordinal i. -/
+theorem fileProgram_iff (loaded : fromFiles files configure = .ok p)
+    (done : Coverage.inventory p owned (.standalone (some files)) = .ok output)
+    (at_ : (Coverage.inventoryEntries p owned)[i]? = some q) :
+    Coverage.programVerdict? output i = some (.string "proved") ↔
+      (Surface.certify files q.decl.name configure).isOk := by
+  rw [inventoryProgram_iff done at_]
+  constructor
+  · intro status
+    obtain ⟨_,s⟩ := status.file loaded
+    rw [s]; rfl
+  · cases Surface.certify files q.decl.name configure with
+    | error _ => intro fail; contradiction
+    | ok s =>
+      intro _
+      obtain ⟨_,accepted⟩ := checked_file loaded
+      obtain ⟨original,local_⟩ := inventory_local accepted at_
+      have choice := s.selected
+      rw [Except.ok.inj (s.loaded.symm.trans loaded)] at choice
+      exact .of_selected accepted original local_ choice
+
+private theorem retained_reader {o : Supplied.Origin} {input : Coverage.FileInput}
+    (keep : o.retains input catalog) :
+    (input.evidence.reader input.program).src = Selection.standalone input.program ∧
+      (input.evidence.reader input.program).catalog = catalog := by
+  cases o with
+  | provider => rw [keep]; exact ⟨rfl,rfl⟩
+  | surface =>
+    obtain ⟨files,has,rfl⟩ := keep
+    rw [has]; exact ⟨rfl,rfl⟩
+
+/-- Recover the selection on a client with its captured paths, lexical
+    documents and any explicit provider. -/
+theorem ReportsProgram.capture (s : Supplied.Snapshot o) (compiled : s.compile = .ok input)
+    (proved : ReportsProgram input.program input.evidence root) :
+    ∃ t, Supplied.certify s root = .ok t := by
+  obtain ⟨catalog,keep⟩ := s.retained compiled
+  obtain ⟨src,cat⟩ := retained_reader keep
+  unfold ReportsProgram at proved
+  rw [src,cat] at proved
+  obtain ⟨v,_,_⟩ := proved
+  let t : Supplied.Translation s root := ⟨input,compiled,catalog,keep,v⟩
+  exact ⟨t,t.replay⟩
+
+private theorem checked_provider {supplier : Coverage.ProviderSource}
+    (given : supplier.bind graph = .ok input) : ∃ raw, Vive.Core.check raw = .ok input.program := by
+  simp only [Coverage.ProviderSource.bind,pure_bind] at given
+  split at given
+  · obtain ⟨_,_,given⟩ := Result.bind_ok given
+    split at given
+    all_goals
+      obtain ⟨_,_,given⟩ := Result.bind_ok given
+      obtain ⟨p,ok,given⟩ := Result.bind_ok given
+      obtain ⟨_,_,given⟩ := Result.bind_ok given
+      cases given
+      obtain ⟨_,_,ok⟩ := Result.bind_ok ok
+      obtain ⟨x,_,ok⟩ := Result.bind_ok ok
+      exact ⟨x,ok⟩
+  · contradiction
+
+private theorem checked_capture (s : Supplied.Snapshot o) (run : s.compile = .ok input) :
+    ∃ raw, Vive.Core.check raw = .ok input.program := by
+  cases o with
+  | surface =>
+    obtain ⟨files,_,loaded,_⟩ := Supplied.Snapshot.standalone run
+    exact checked_file loaded
+  | provider =>
+    rw [Supplied.Snapshot.compile] at run
+    obtain ⟨_,_,run⟩ := Result.bind_ok run
+    obtain ⟨_,_,run⟩ := Result.bind_ok run
+    exact checked_provider run
+
+/-- Every actual supplied-client or source-only capture reports exactly
+    the verdict of its translation reader on each inventory entry. -/
+theorem captureProgram_iff (s : Supplied.Snapshot o) (run : s.compile = .ok input)
+    (done : Coverage.inventory input.program owned input.evidence = .ok output)
+    (at_ : (Coverage.inventoryEntries input.program owned)[i]? = some q) :
+    Coverage.programVerdict? output i = some (.string "proved") ↔
+      (Supplied.certify s q.decl.name).isOk := by
+  rw [inventoryProgram_iff done at_]
+  constructor
+  · intro proof_
+    obtain ⟨_,ok⟩ := proof_.capture s run
+    rw [ok]; rfl
+  · cases Supplied.certify s q.decl.name with
+    | error _ => intro failed; contradiction
+    | ok t =>
+      intro _
+      obtain ⟨_,accepted⟩ := checked_capture s run
+      obtain ⟨original,local_⟩ := inventory_local accepted at_
+      have sel := t.selected
+      obtain ⟨src,cat⟩ := retained_reader t.evidence
+      rw [← src,← cat,Except.ok.inj (t.compiled.symm.trans run)] at sel
+      exact .of_selected accepted original local_ sel
 
 end ViveProofs.Specification

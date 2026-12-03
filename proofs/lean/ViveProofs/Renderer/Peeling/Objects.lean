@@ -32,7 +32,7 @@ private theorem entering (start : Typed (.running w cur stack)) :
   cases hit : read site.symbol with
   | none => simp [Program.enter,hit,Typed]
   | some child =>
-    simp only [Program.enter,hit]
+    simp only [Program.enter, Program.enterWith, hit]
     cases got : site.enter child.params (child.storage []) w.address cur.store with
     | none => exact .intro
     | some cells => exact ⟨initialized got,.waiting start.1 (restorable got) start.2⟩

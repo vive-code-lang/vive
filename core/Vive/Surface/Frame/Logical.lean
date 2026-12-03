@@ -2,34 +2,11 @@
 import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.Static
+import Vive.Surface.Frame.Logical.Conditional
 import Vive.Surface.Frame.Family
 import Vive.Surface.Frame.Codes
 
 namespace Vive.Surface.Frame.Logical
-
-/-- Skip delimiters belonging to conditionals nested inside this statement. -/
-private def statementBoundary (tokens : Array Token) (words : List String) : Option Nat := Id.run do
-  let mut pending := 0
-  for i in [1:tokens.size] do
-    let word := tokens[i]!.text
-    if word == "if" then pending := pending+1
-    else if word == "else" && pending != 0 then pending := pending-1
-    else if pending == 0 && words.contains word then return some i
-  return none
-
-/-- A value-producing arm has the same evaluation and publication rules as
-    the corresponding statement in that branch. Tuple destinations are bound
-    by the enclosing layout and assigned only in the selected arm. -/
-private def conditionalArms (path : String) (tokens assign : Array Token) : Except String (Array Token) := do
-  let t := tokens[0]!
-  let some yes := statementBoundary tokens ["then"] | failAt path t.toSite "S_SYNTAX" "expected then"
-  let some no := statementBoundary tokens ["else"] | failAt path t.toSite "S_SYNTAX" "expected else"
-  unless yes < no && no+1 < tokens.size do failAt path t.toSite "S_SYNTAX" "expected two conditional values"
-  let arm := fun (a : Array Token) =>
-    let a := if assign.any (·.text == ",") && a[0]?.any (·.text == "(") && a.back?.any (·.text == ")")
-      then a.extract 1 (a.size-1) else a
-    #[t.toSite.token "{"] ++ assign ++ a ++ #[t.toSite.token ";",t.toSite.token "}"]
-  return tokens.extract 0 yes ++ arm (tokens.extract (yes+1) no) ++ #[t.toSite.token "else"] ++ arm (tokens.extract (no+1) tokens.size)
 
 private def transfers := ["return","fail","goto","break","continue"]
 
@@ -108,13 +85,13 @@ def emit (path : String) (line : Array Token) (indented : Bool) : Except String 
   if let some eq := line.findIdx? (·.text == "=") then
     if line[eq+1]?.any (·.text == "if") &&
         (eq == 1 || line[1]?.any (·.text == ",") || line[1]?.any (·.text == ".")) then
-      result ← conditionalArms path (line.extract (eq+1) line.size) (line.extract 0 (eq+1))
+      result ← Conditional.arms path (line.extract (eq+1) line.size) (line.extract 0 (eq+1))
       return ⟨result,.complete⟩
   if pending && first.text == "if" then
     -- With an indented body a transfer name may occur as a place in the condition.
     let exits := if indented then ["return","fail"] else transfers
-    if let some at_ := statementBoundary line ("then" :: exits) then
-      if line[at_]!.text == "then" then result ← conditionalArms path line #[first.toSite.token "return"]
+    if let some at_ := Conditional.boundary line ("then" :: exits) then
+      if line[at_]!.text == "then" then result ← Conditional.arms path line #[first.toSite.token "return"]
       else
         result := line.extract 0 at_ ++ #[first.toSite.token "{"] ++ line.extract at_ line.size ++
           #[first.toSite.token ";",first.toSite.token "}"]
@@ -137,7 +114,7 @@ def emit (path : String) (line : Array Token) (indented : Bool) : Except String 
       let value := !transfers.contains body[0]!.text && !body[1]?.any (·.text == "=")
       result := result.push (first.toSite.token "{")
       if body[0]!.text == "if" then
-        result := result ++ (← conditionalArms path body #[first.toSite.token "return"])
+        result := result ++ (← Conditional.arms path body #[first.toSite.token "return"])
       else
         if value then result := result.push (body[0]!.toSite.token "return")
         result := result ++ body

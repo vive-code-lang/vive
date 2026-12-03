@@ -69,7 +69,7 @@ private def attempt (w : Worker) (read : Reify f post) (stops : List Nat) (job :
     if Interaction.atPC q pc w.imports.denials then
       let ⟨.pending n args,h⟩ ← read j s.facts | throw s!"no source request at PC {pc}"
       if let some ⟨.step (.len ..) ..,site⟩ := q.code[pc]?.attach then
-        unless n matches .access _ .length do
+        unless n matches .access _ .length | .access _ (.within .length) do
           let step ← Subregion.reload site s
           return moved step j frames minimum
       let d ← Interaction.read {w with proc := q} pc s n args

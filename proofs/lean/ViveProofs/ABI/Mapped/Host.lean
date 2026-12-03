@@ -70,27 +70,34 @@ theorem Corresponds.replies (h : Corresponds xs style k dst caller res actual) :
 variable {e : Export input name req} (im : Image e)
 variable {xs : List HostInput} {heap : Heap} {space : Space} {caller : Store} {policy : RunPolicy} {fuel : Nat}
 
-def Matches := Inputs ⟨im.host.program.records,e.binding⟩ space (e.wrapper.cells heap) 0 im.host.proc.decl.args xs
+def initial (base : Vive.Compiler.Rendered.Host.Head e) (space : Space) (heap : Heap) (xs : List HostInput) :=
+  Inputs ⟨base.host.program.records,e.binding⟩ space (e.wrapper.cells heap) 0 base.host.proc.decl.args xs
+
+def witnessInitial? (base : Vive.Compiler.Rendered.Host.Head e) (space : Space) (heap : Heap) (xs : List HostInput) :
+    Option (PLift (initial base space heap xs)) :=
+  inputs? ⟨base.host.program.records,e.binding⟩ space (e.wrapper.cells heap) 0 base.host.proc.decl.args xs
+
+def Matches := initial im.toHead space heap xs
 
 def witness? (space : Space) (heap : Heap) (xs : List HostInput) :
     Option (PLift (Matches (xs := xs) (heap := heap) (space := space) im)) :=
-  inputs? ⟨im.host.program.records,e.binding⟩ space (e.wrapper.cells heap) 0 im.host.proc.decl.args xs
+  witnessInitial? im.toHead space heap xs
 
 theorem selected : im.worker.group.root.proc = im.host.proc :=
   Option.some.inj ((Inventory.contains im.worker.group.selected).1.symm.trans (Prepared.checked im.made).resolved)
 
-private theorem observed (bound : Initial im.host.program im.host.proc.decl xs args m)
+theorem observed (head : Vive.Compiler.Rendered.Host.Head e) (bound : Initial head.host.program head.host.proc.decl xs args m)
     (instr : Tuple.Behavior style dst caller e.wrapper.arity e.image.count m
-      (exec im.host.program policy fuel (frame im.host.proc args) [] m) actual) :
+      (exec head.host.program policy fuel (frame head.host.proc args) [] m) actual) :
     Corresponds xs style e.image.count dst caller (runHostObserved input name xs fuel policy) actual := by
-  have prep := Prepared.checked im.made
-  have route : Scheduler.callable im.host.program im.host.proc args policy fuel m =
-      exec im.host.program policy fuel (frame im.host.proc args) [] m := by
-    simp [Scheduler.callable,im.ordinary]
+  have prep := Prepared.checked head.made
+  have route : Scheduler.callable head.host.program head.host.proc args policy fuel m =
+      exec head.host.program policy fuel (frame head.host.proc args) [] m := by
+    simp [Scheduler.callable,head.ordinary]
   have finished (ok slots) (full : ok = true → Tuple.Complete e.wrapper.arity e.image.count slots)
-      (done : exec im.host.program policy fuel (frame im.host.proc args) [] m = .ok (.returned ok slots,m)) :
+      (done : exec head.host.program policy fuel (frame head.host.proc args) [] m = .ok (.returned ok slots,m)) :
       Corresponds xs style e.image.count dst caller (runHostObserved input name xs fuel policy) actual := by
-    obtain ⟨r,out,clean,eq⟩ := reported_packet bound im.outputs full
+    obtain ⟨r,out,clean,eq⟩ := reported_packet bound head.outputs full
     rw [prep.invokes.mpr ⟨_,_,_,_,bound,route.trans done,out⟩]
     exact .returned clean (instr.packet_iff.mpr ⟨ok,slots,done,full,eq⟩)
   cases instr with
@@ -112,7 +119,7 @@ theorem correspondence (fuel : Nat) :
   rw [← selected im] at size slots
   obtain ⟨r,ran,same⟩ := Bodies.invoke (policy := policy) e runtime hints im.worker sized ok size slots objects fuel
   rw [selected im] at same
-  exact ⟨r,ran,observed im bound same⟩
+  exact ⟨r,ran,observed im.toHead bound same⟩
 
 /-- The ordinary Reference API produces a given packet exactly when
 the issued public C wrapper delivers that packet in its chosen mode. -/

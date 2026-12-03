@@ -116,7 +116,8 @@ structure Certificate (q : CheckedProc) (w : Worker) where
   sites : ∀ pc ∈ pcs, Point q w pcs pc
 
 def positions (q : CheckedProc) (w : Worker) :=
-  (List.range q.code.size).filter fun pc => (w.fetch (C.label pc)).isSome
+  let live := q.reachableMask.toOption
+  (List.range q.code.size).filter fun pc => (live.all (·[pc]!)) && (w.fetch (C.label pc)).isSome
 
 def certify (q : CheckedProc) (w : Worker) : Result (Certificate q w) := do
   let pcs := positions q w

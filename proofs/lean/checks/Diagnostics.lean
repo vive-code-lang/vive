@@ -52,6 +52,7 @@ run_cmd
   let files : Vive.Source.Files := {texts := [(path,text)], names := Std.HashMap.ofList [(path,names)]}
   unless CoreSyntax.File.standalone text do throwError "expected physical Core text"
   let g ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  unless Diagnostics.Specialization.noKeys g do throwError "unexpected structural key dependency"
   let (report,_) ← IO.ofExcept (runHostObserved g "linked_entry" [])
   unless report.fault == some "Δ: module.vive:3: fault in procedure 'linked_entry'" do
     throwError "incorrect physical source fault {reprStr report.fault}"

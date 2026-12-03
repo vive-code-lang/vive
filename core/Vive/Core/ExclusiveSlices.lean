@@ -217,12 +217,12 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (Stri
   if cs.isEmpty then return ⟨{d with body := ← rewrite []}, []⟩
   if d.nativeLeaf.isSome then throw "an exclusive child requires a checked callee"
   let some t := element? cs.head!.ty | throw "expected an exclusive child"
-  let spans : List Child ← match cs with
+  let spans : List Child ← (match cs with
     | [child] => pure [⟨child.name,n.first,n.count,t⟩]
     | [left,right] => do
       unless element? right.ty == some t do throw "the children of one split must have the same element type"
       pure [⟨left.name,n.first,n.count,t⟩,⟨right.name,n.cut,n.right,t⟩]
-    | _ => throw "a scoped callee takes one child or one pair of children"
+    | _ => throw "a scoped callee takes one child or one pair of children")
   let root := slot n.root (.buf t)
   let head := root :: spans.flatMap fun c => [slot c.first .word, slot c.count .word]
   let outputs := fun (formals : List Slot) (xs : List String) =>
@@ -233,9 +233,9 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (Stri
     name := name, isPrivate := true, args := head++ordinary
     requiredReadOnly := d.requiredReadOnlyFor (head++ordinary)
     yes := outputs head d.yes, no := outputs head d.no, body := ← rewrite spans}
-  let worker ← if d.isMethod || bound.contains linked.name then
+  let worker ← (if d.isMethod || bound.contains linked.name then
     ValueInputs.addGenerated worker (spans.flatMap fun c => [c.first, c.count])
-    else pure worker
+    else pure worker)
   let body := (ValueInputs.bodyScope worker).slots
   let windows ← spans.mapM fun c => do
     let some first := body.findIdx? (·.name == c.first) | throw "missing child start"

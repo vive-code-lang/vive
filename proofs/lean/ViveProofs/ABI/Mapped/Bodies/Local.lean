@@ -25,7 +25,7 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
     (site : w.proc.code[pc]? = some ins) (path : Path w policy pc s) (pair_ : Local schema w pc r ins b) :
     ∃ k next cells, (advance p policy ⟨w.proc,pc,s⟩ stack mem = .ok (.next ⟨w.proc,k,next⟩ stack mem) ∧
       RawStep w.proc policy pc s k next) ∧
-      b.execute space c = some ⟨Vive.C.label k,cells⟩ ∧ k < w.proc.code.size ∧
+      b.execute space c = some ⟨Vive.C.label k,cells⟩ ∧ w.active k ∧
       next.size = w.proc.decl.slots.length ∧ Holds schema space mem (w.row k) cells next := by
   cases pair_ with
   | jump at_ => exact ⟨_,s,c,⟨by simp [advance,site,pure,Except.pure],.jump site⟩,rfl,at_.1,sized,current.restrict at_.2⟩

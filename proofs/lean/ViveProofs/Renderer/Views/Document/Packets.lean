@@ -50,6 +50,14 @@ theorem deliver (effect : ABI.Effect w h m obs final reply heap) (ok : Admitted 
     obtain ⟨success,raw⟩ := pair
     cases success <;> exact effect.answer ok
 
+theorem Delivery.status (first : Delivery w h m final v reply heap) (second : Delivery w h' m' final' v reply' heap') :
+    reply = reply' := by
+  have a := first.result
+  have b := second.result
+  cases v
+  · exact a.1.trans b.1.symm
+  · cases mode : w.byValue <;> simp only [Answer,mode,Bool.false_eq_true,↓reduceIte] at a b <;> exact a.1.trans b.1.symm
+
 theorem Delivery.unique (first : Delivery w h m final v reply heap) (second : Delivery w h m final v reply' heap') :
     reply = reply' ∧ heap = heap' := by
   have a := first.result

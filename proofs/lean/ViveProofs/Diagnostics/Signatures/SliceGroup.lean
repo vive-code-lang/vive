@@ -34,21 +34,8 @@ private theorem short (same : Retains d worker)
 private theorem plain (hdr : Clone.Header d worker) (prior : SourceRows.All (SourceRows.Source d) worker.body) :
     Good d ⟨worker,[]⟩ := ⟨.carried hdr prior,empty⟩
 
-private theorem children_ {f : List Child → Result Group} {cs : List Slot} {n : Names}
-    (ok : (match cs with
-      | [child] => pure [Child.mk child.name n.first n.count t] >>= f
-      | [left,right] => do
-        unless element? right.ty == some t do throw badType
-        pure [Child.mk left.name n.first n.count t,Child.mk right.name n.cut n.right t] >>= f
-      | _ => throw badCount >>= f) = .ok out) : ∃ spans, f spans = .ok out := by
-  split at ok <;> try contradiction
-  case' h_2 => split at ok <;> try contradiction
-  all_goals
-    simp only [pure_bind] at ok
-    exact ⟨_,ok⟩
-
 private theorem argument {f : Proc → Result Group} {test : Bool}
-    (ok : (if test then ValueInputs.addGenerated worker names >>= f else pure worker >>= f) = .ok out)
+    (ok : ((if test then ValueInputs.addGenerated worker names else pure worker) >>= f) = .ok out)
     (before : Retains d worker) : ∃ updated, Retains d updated ∧ f updated = .ok out := by
   split at ok
   · obtain ⟨updated,extra,done⟩ := Result.bind_ok ok
@@ -67,7 +54,7 @@ private theorem bounded (ok : lowerProc records scope ids targets n pairs bound 
   rcases selected ok with ok | ok <;> try contradiction
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   split at ok <;> try contradiction
-  obtain ⟨spans,ok⟩ := children_ ok
+  obtain ⟨spans,_,ok⟩ := Result.bind_ok ok
   obtain ⟨linked,_,ok⟩ := Result.bind_ok ok
   split at ok <;> try contradiction
   obtain ⟨rows,read,ok⟩ := Result.bind_ok ok

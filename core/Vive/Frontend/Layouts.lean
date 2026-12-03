@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.FrameSyntax
-import Vive.Frontend.Layouts.Propagation
+import Vive.Frontend.Layouts.Catalog
 import Vive.Source.Module
 import Vive.Source.Call
 
@@ -100,39 +100,22 @@ def needsType (p : Source.Procedure) := p.frame.entry.any fun
 /-- Collect annotation and body evidence and the edges along
     which types can be propagated in a physical module set. -/
 def constraints (modules : List Source.Module) : Constraints := Id.run do
-  let mut declarations : Std.HashMap Site Source.Procedure := {}
-  let mut publicNames : Std.HashMap String Site := {}
-  let mut facts : Std.HashMap SlotId String := {}
-  let mut adjacent : Std.HashMap SlotId (List SlotId) := {}
-  let mut hostFields : Std.HashMap String String := {}
-  let mut hostNames : Std.HashSet String := {}
-  let mut elements : Std.HashMap SlotId (List SlotId) := {}
-  for m in modules do
-    let file := m.file.getD ""
-    for d in m.declarations do
-      if let "host" :: name :: fields := d.words then
-        hostNames := hostNames.insert name
-        for field in fields do
-          if let [member,ty] := field.splitOn ":" then hostFields := hostFields.insert (name ++ "." ++ member) ty
-      let some p := d.procedure | continue
-      let name := (p.name.splitOn "<").head!
-      let site := (file,name)
-      declarations := declarations.insert site p
-      unless d.isPrivate do publicNames := publicNames.insert name site
-      for f in p.frame.formals do
-        if let some type := f.type <|> p.frame.resultType f.name then facts := facts.insert (site,f.name) type
+  let cat := catalog modules
+  let mut facts := cat.signatures
+  let mut adjacent : Links := {}
+  let mut elements : Links := {}
   for m in modules do
     let file := m.file.getD ""
     for d in m.declarations do
       let some p := d.procedure | continue
-      let site := (file,(p.name.splitOn "<").head!)
+      let site := siteOf file p.name
       let formals := p.frame.formals.map (·.name)
       for line in d.body do
         let words := (Source.statement line.words).2
         let args := words.takeWhile fun w => w != "else" && w != "->" && w != "?"
         let hostTypes := match args with
           | ["field",dst,src,path] =>
-            (hostFields[path]?.map (dst, ·)).toList ++ ((path.splitOn ".").head?.map (src, ·)).toList
+            (cat.hostFields[path]?.map (dst, ·)).toList ++ ((path.splitOn ".").head?.map (src, ·)).toList
           | ["str-eq",a,b] => [(a,"str"),(b,"str")]
           | ["bool-eq",a,b] => [(a,"bool"),(b,"bool")]
           | ["bool-xor",d,a,b] => [(d,"bool"),(a,"bool"),(b,"bool")]
@@ -161,10 +144,8 @@ def constraints (modules : List Source.Module) : Constraints := Id.run do
             [(left,first),(right,⟨some (formals.filter (!(first.operands.getD []).contains ·)),[]⟩)]
           | _ => []
         for (raw,call) in calls do
-          let name := (raw.splitOn "<").head!
-          let target := if declarations.contains (file,name) then some (file,name) else publicNames[name]?
-          let some callee := target | continue
-          let inputs := declarations[callee]!.frame.formals
+          let some callee := cat.target? file raw | continue
+          let inputs := cat.declarations[callee]!.frame.formals
           let xs := call.operands.getD (formals.take inputs.length)
           for (x,f) in xs.zip inputs do
             if formals.contains x then equal := ((site,x),(callee,f.name)) :: equal
@@ -173,7 +154,7 @@ def constraints (modules : List Source.Module) : Constraints := Id.run do
         for (x,y) in equal do
           adjacent := adjacent.alter x (fun v => some (y :: v.getD []))
           adjacent := adjacent.alter y (fun v => some (x :: v.getD []))
-  return ⟨facts,{elements,adjacent,hostNames}⟩
+  return ⟨facts,{elements,adjacent,hostNames := cat.hostNames}⟩
 
 def collectFacts (modules : List Source.Module) : Facts :=
   let c := constraints modules
@@ -187,7 +168,7 @@ def annotate (facts : Facts) (path : String) (d : Source.Declaration) : Source.D
   match d.procedure with
   | none => d
   | some p =>
-    let site := (path,(p.name.splitOn "<").head!)
+    let site := siteOf path p.name
     let entry := p.frame.entry.map (annotateField facts site)
     {d with procedure := some {p with frame := {p.frame with entry}}}
 

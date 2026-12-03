@@ -7,7 +7,7 @@ import ViveProofs.Exports.Source
 
 `certifyFile` starts from captured Vive source and the caller's
 ordinary export request. Its proof includes the actual output,
-both parsed C definitions, their symbol bindings, and the selected
+all parsed C definitions, their symbol bindings, and the selected
 graph's relation to the expanded source. On the reference platform
 `source_iff` equates the possible C return and caller store with
 the corresponding completed source interpretation. The theorem
@@ -34,9 +34,14 @@ def certifyFile (files : Vive.Source.Files) (root : String) (request : Request) 
 
 variable (c : File files root req)
 
+theorem issued_member (a : Artifact source root output) (f : Native.FloatingC.Group.Member a.target a.product.unit) :
+    Occurs f.view.definition.text a.product.code := by
+  have eq := Except.ok.inj f.view.rendered
+  exact inUnit _ (Eq.mpr (congrArg (fun u => f.view.definition.text ∈ u.definitions) eq) f.view.definition.member)
+
 theorem worker_member (a : Artifact source root output) :
     a.call.image.definition.text ∈ a.product.unit.definitions := by
-  have eq := Except.ok.inj a.call.image.rendered
+  have eq := Except.ok.inj a.call.image.root.view.rendered
   have hit := a.call.image.definition.member
   exact Eq.mpr (congrArg (fun u => a.call.image.definition.text ∈ u.definitions) eq) hit
 
