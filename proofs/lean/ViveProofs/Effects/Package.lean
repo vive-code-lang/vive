@@ -5,6 +5,7 @@ import ViveProofs.Effects.Package.Qualifiers
 import ViveProofs.Effects.Package.Headers
 import ViveProofs.Effects.Package.Prototypes
 import ViveProofs.Effects.Package.Types.Prepared
+import ViveProofs.Effects.Package.Consumer.Transfer
 
 /-! S-MODULE-023 and S-EFFECT-001 at the Surface package boundary.
     The logical export resolver follows finite visible import paths,

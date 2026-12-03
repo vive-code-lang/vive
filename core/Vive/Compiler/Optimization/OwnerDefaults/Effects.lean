@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.OwnerDefaults.Patch
+import Vive.Core.Reference.Refusal
 
 /-! Primitive execution under a change of allocation defaults. Every
     successful read sees the same word. A write removes that offset
@@ -43,14 +44,16 @@ theorem Patch.Permitted.yesNo (h : d.Permitted g (.pass [p.goto y,p.goto n])) (o
   cases ok <;> apply h.pass <;> simp
 
 private theorem plain (v : Visibility.exposed p.visible op)
-    (h : d.Permitted g (.pass [p.goto y,p.goto n])) :
+    (h : d.Permitted g (.pass ((Instr.successors (.step op y n)).map p.goto))) :
     Together (Matches g p y n) (runOp policy s m op) (runOp policy (d.slots p.owner s) m op) := by
   have eq := Visibility.primitive (edit := d.edit) (s := s) (policy := policy) (mem := m) v
   change runOp policy (d.slots p.owner s) m op = _ at eq
   rw [eq]
-  apply Together.map
-  intro a
-  exact ⟨rfl,rfl,.patch (h.yesNo _)⟩
+  cases run : runOp policy s m op with
+  | error _ => exact .error
+  | ok out =>
+    have next := runOp_successor (yes := y) (no := n) run
+    exact .ok ⟨rfl,rfl,.patch (h.pass (List.mem_map.mpr ⟨_,next,rfl⟩))⟩
 
 private theorem drop (held : s[p.owner]? = some (some (.owner id d.before))) :
     runOp policy s m (.drop p.owner) = runOp policy (d.slots p.owner s) m (.drop p.owner) := by
@@ -142,12 +145,12 @@ theorem primitive (plan : operation g d.before.size p op y n = some a) (permitte
   by_cases unchanged : d.slots p.owner s = s
   · rw [unchanged]; exact Together.same (fun _ => Matches.same) _
   obtain ⟨id,held⟩ := Patch.held unchanged
-  have fallback (op : Op) (selected : (if Visibility.exposed p.visible op then some (.pass [p.goto y,p.goto n]) else none) = some a) :
+  have fallback (op : Op) (selected : (if Visibility.exposed p.visible op then some (.pass ((Instr.successors (.step op y n)).map p.goto)) else none) = some a) :
       Together (Matches g p y n) (runOp policy s m op) (runOp policy (d.slots p.owner s) m op) := by
     split at selected
     · cases Option.some.inj selected; exact plain (by assumption) permitted
     · contradiction
-  unfold operation at plan
+  unfold operation Initialization.Flow.operation at plan
   dsimp only at plan
   split at plan
   · split at plan

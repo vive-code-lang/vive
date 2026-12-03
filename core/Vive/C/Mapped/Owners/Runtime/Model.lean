@@ -31,6 +31,7 @@ inductive Action where
   deriving Repr, DecidableEq
 
 structure Library where
+  index : Expr
   acquire : Acquire
   zeroed : Bool
   overwrite : Bool
@@ -65,7 +66,7 @@ def publish (l : Ledger) (kind : Flavor) (len : Nat) (data : Option Buffer) : Op
 def Acquire.run (a : Acquire) (alloc : Allocator) (l : Ledger) (kind : Flavor) (overwrite : Bool) (n : UInt64) :
     Option Outcome := do
   let get := input n overwrite false
-  if ← flag get a.tooLarge then return (none,l)
+  if ← flag get a.tooLarge then return (none,oversize l)
   let (data,book) ← a.perform alloc l get
   let get := input n overwrite data.isSome
   if ← flag get a.failed then return (none,book)

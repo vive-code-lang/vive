@@ -4,6 +4,7 @@ import ViveProofs.Scheduling.Scope.Usage.Source
 import ViveProofs.Scheduling.Workers
 import ViveProofs.Scheduling.Copies.Run
 import ViveProofs.Scheduling.Copies.Table
+import ViveProofs.Scheduling.Manifest.Command
 import ViveProofs.Scheduling.Admission
 import ViveProofs.Scheduling.Lexical.Source
 import ViveProofs.Scheduling.Lexical.Host.Owned.Diagnostic
