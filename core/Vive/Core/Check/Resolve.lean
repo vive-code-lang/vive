@@ -99,6 +99,22 @@ def Check.resolveLane (scope : OperandScope) (target : String) (op : IR.LaneOp)
   let use ← op.arguments args "0" IR.LaneWidth.parse?
   return .bin (.lanes op use.width) (← scope.typed target .word) (← scope.word use.left) (← scope.word use.right)
 
+private def resolveWordOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+  let w := d.word
+  let dst := fun n => d.typed n .word
+  match words with
+  | [fn, x, a, b, yes, no] =>
+    let ["select", cmp] := fn.splitOn "." | resolveStorageOp p.records d words
+    let some op := wordCmp cmp | resolveStorageOp p.records d words
+    return .select op (← dst x) (← w a) (← w b) (← w yes) (← w no)
+  | [fn, x, a, b] =>
+    let some op := wordBin fn | resolveStorageOp p.records d words
+    return .bin op (← dst x) (← w a) (← w b)
+  | [fn, a, b] =>
+    let some op := wordCmp fn | resolveStorageOp p.records d words
+    return .cmp op (← w a) (← w b)
+  | _ => resolveStorageOp p.records d words
+
 private def resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   let i := d.index
   let w := d.word
@@ -354,17 +370,7 @@ private def resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Str
     let k ← d.typed b t
     if t == .word then return .bin .order (← dst out) (.reg j) (.reg k)
     return .compareKeys (← dst out) j k
-  | [fn, x, a, b, yes, no] =>
-    let ["select", cmp] := fn.splitOn "." | resolveStorageOp p.records d words
-    let some op := wordCmp cmp | resolveStorageOp p.records d words
-    return .select op (← dst x) (← w a) (← w b) (← w yes) (← w no)
-  | [fn, x, a, b] =>
-    let some op := wordBin fn | resolveStorageOp p.records d words
-    return .bin op (← dst x) (← w a) (← w b)
-  | [fn, a, b] =>
-    let some op := wordCmp fn | resolveStorageOp p.records d words
-    return .cmp op (← w a) (← w b)
-  | _ => resolveStorageOp p.records d words
+  | _ => resolveWordOp p d words
 
 def Check.resolveOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   if let name :: target :: args := words then
