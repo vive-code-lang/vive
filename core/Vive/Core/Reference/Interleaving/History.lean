@@ -19,7 +19,9 @@ def bounds (size : Nat) : Instr → Bool
 
 def supported (q : CheckedProc) (pc : Nat) :=
   let ins := q.code[pc]!
-  bounds q.code.size ins && (ordinary ins || ((ins matches .step .joinStart ..) && !q.decl.body[pc]!.totalFork))
+  bounds q.code.size ins && (match ins with
+    | .step .joinStart y n => serialGate q.decl.body[pc]!.totalFork y n
+    | _ => ordinary ins)
 
 def Covers (p : Checked) : Prop :=
   ∀ q ∈ p.procs, q.code.size > 0 ∧ ∀ i : Fin q.code.size, supported q i.val = true
@@ -29,7 +31,7 @@ instance (p) : Decidable (Covers p) := by unfold Covers; infer_instance
 private theorem site {q : CheckedProc} (cover : Covers p) (present : q ∈ p.procs)
     (path : History p policy q start pc slots) :
     ∃ ins, q.code[pc]? = some ins ∧
-      (ordinary ins = true ∨ (∃ y n, ins = .step .joinStart y n ∧ q.decl.body[pc]!.totalFork = false)) := by
+      (ordinary ins = true ∨ (∃ y n, ins = .step .joinStart y n ∧ serialGate q.decl.body[pc]!.totalFork y n)) := by
   obtain ⟨nonempty,all⟩ := cover q present
   have valid {i : Nat} {x : Instr} (seen : q.code[i]? = some x) : bounds q.code.size x = true := by
     have inside := (Array.getElem?_eq_some_iff.mp seen).1
@@ -45,10 +47,10 @@ private theorem site {q : CheckedProc} (cover : Covers p) (present : q ∈ p.pro
       split <;> first | exact both.1 | exact both.2
   refine ⟨_,getElem?_pos q.code pc inside,?_⟩
   have ok := (all ⟨pc,inside⟩)
-  simp only [supported,getElem!_pos q.code pc inside,Bool.and_eq_true,Bool.or_eq_true,Bool.not_eq_true'] at ok
-  rcases ok.2 with yes|⟨gate,total⟩
-  · exact .inl yes
-  · split at gate <;> first | contradiction | exact .inr ⟨_,_,by assumption,total⟩
+  simp only [supported,getElem!_pos q.code pc inside,Bool.and_eq_true] at ok
+  split at ok
+  · exact .inr ⟨_,_,by assumption,ok.2⟩
+  · exact .inl ok.2
 
 inductive Tracks (p : Checked) (policy : RunPolicy) : CheckedProc → Slots → Task → Prop
   | active (now : Current p policy q (entrySlots q args) a.frame a.stack) :
@@ -57,7 +59,7 @@ inductive Tracks (p : Checked) (policy : RunPolicy) : CheckedProc → Slots → 
   | fault : Tracks p policy q args (.returned (.fault msg) held banks)
   | pending (current : Current p policy q (entrySlots q args) a.frame a.stack)
       (dispatch : Parallel.site a.frame.proc a.frame.pc = .ok fork)
-      (launch : policy.admitParallel = true)
+      (launch : (if policy.admitParallel then fork.leftPC else fork.unstarted) = fork.leftPC)
       (left : Machine.findProc p fork.left.name = .ok lp) (right : Machine.findProc p fork.right.name = .ok rp)
       (ls : Tracks p policy lp (gather a.frame.slots fork.left) l)
       (rs : Tracks p policy rp (gather a.frame.slots fork.right) r) :
@@ -94,14 +96,15 @@ private theorem ordinary_step {a : Activation}
 private theorem gate_step {a : Activation}
     (before : Current p policy q (entrySlots q args) a.frame a.stack)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart yes no))
-    (conditional : a.frame.proc.decl.body[a.frame.pc]!.totalFork = false)
+    (gate : serialGate a.frame.proc.decl.body[a.frame.pc]!.totalFork yes no)
     (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Tracks p policy q args after := by
-  cases allowed : policy.admitParallel
-  · simp [Scheduler.active,hit site,conditional,allowed,pure,Except.pure] at ran
+  cases allowed : (policy.admitParallel || a.frame.proc.decl.body[a.frame.pc]!.totalFork)
+  · obtain ⟨refused,conditional⟩ := Bool.or_eq_false_iff.mp allowed
+    simp [Scheduler.active,hit site,conditional,refused,pure,Except.pure] at ran
     obtain ⟨rfl,_⟩ := ran
     obtain ⟨start,parents,path⟩ := before
-    exact .active ⟨start,parents,rejected site allowed path⟩
-  · simp only [Scheduler.active,hit site,conditional,allowed,Bool.not_true,Bool.false_and,Bool.false_eq_true,if_false] at ran
+    exact .active ⟨start,parents,rejected site refused path⟩
+  · simp only [Scheduler.active,hit site,← Bool.not_or,allowed,Bool.not_true,Bool.false_eq_true,if_false] at ran
     obtain ⟨_,_,ran⟩ := Result.bind_ok ran
     obtain ⟨fork,ok,more⟩ := Result.bind_ok ran
     obtain ⟨left,takeL,more⟩ := Result.bind_ok more
@@ -112,7 +115,8 @@ private theorem gate_step {a : Activation}
     cases putR
     obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok more
     cases done
-    exact .pending before ok allowed foundL foundR
+    cases site.symm.trans (ParallelReturn.site_calls _ _ _ ok).2.1
+    exact .pending before ok (serial_start gate allowed) foundL foundR
       (.active ⟨_,.root,.entry⟩) (.active ⟨_,.root,.entry⟩)
 
 /-- Every actual scheduler transition preserves the complete slot history,

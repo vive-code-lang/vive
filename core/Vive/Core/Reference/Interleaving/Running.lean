@@ -43,6 +43,10 @@ def joined (a : Activation) (s : Parallel.Site) (l r : Bool) (xs ys : Slots) (ba
 
 def launches (policy : RunPolicy) (a : Activation) := policy.admitParallel || a.frame.proc.decl.body[a.frame.pc]!.totalFork
 
+theorem serial_start (gate : serialGate total y n) (start : (allowed || total) = true) :
+    (if allowed then y else n) = y := by
+  cases allowed <;> simp_all [serialGate]
+
 theorem enterCall (site : q.code[pc]? = some (.step (.call name ts xs ws) y n))
     (prepared : prepareCall slots xs ws = .ok (some (args,parents)))
     (found : Machine.findProc p name = .ok f) (plain : f.decl.nativeLeaf.isSome = false)
@@ -118,7 +122,8 @@ theorem replayJoin {trace : Nat → Slots → Prop} (site : Parallel.site q pc =
 
 /-- Project an arbitrary nested scheduler join to ordinary frame history.
     The workers need not share a serial memory history. -/
-theorem completed (site : Parallel.site q pc = .ok fork) (launch : policy.admitParallel = true)
+theorem completed (site : Parallel.site q pc = .ok fork)
+    (launch : (if policy.admitParallel then fork.leftPC else fork.unstarted) = fork.leftPC)
     (past : History p policy q start pc s)
     (lf : Machine.findProc p fork.left.name = .ok lp) (rf : Machine.findProc p fork.right.name = .ok rp)
     (left : ReturnedAt p policy lp (gather s fork.left) xs l)
@@ -127,8 +132,9 @@ theorem completed (site : Parallel.site q pc = .ok fork) (launch : policy.admitP
       (restoreArgs (restoreArgs (moveArgs s (fork.left.slots ++ fork.right.slots)) fork.left.slots xs) fork.right.slots ys) := by
   apply replayJoin (trace := History p policy q start) site
   · intro _ _ gate
+    cases gate.symm.trans (ParallelReturn.site_calls _ _ _ site).2.1
     have take := History.op past gate (m := {}) (out := ⟨policy.admitParallel,s,{}⟩) rfl
-    simpa only [launch,↓reduceIte] using take
+    simpa only [launch] using take
   · intro _ _ _ _ _ call before same
     exact arrived lf (same.symm ▸ left) before call
   · intro _ _ _ _ _ call before same
