@@ -150,6 +150,43 @@ inductive Path (p : CheckedProc) (policy : RunPolicy) (members : PCs) (head : Na
 def Guarded (given : Guards) (slots : Slots) :=
   ∀ i w, given.lookup i = some w → readArg slots (.reg i) = .ok w
 
+private def Guards.Fixed (given : Guards) (s : Slots) :=
+  ∀ i v, given.lookup i = some v → values s (.word i) = (v.toNat : Int)
+
+private theorem Guards.agrees (ok : fixed.Fixed s) (read : readArg s arg = .ok a)
+    (known : Guards.value fixed arg = some b) : a = b := by
+  cases arg with
+  | lit n => cases read; cases known; rfl
+  | reg i =>
+    apply UInt64.toNat_inj.mp
+    exact (Range.seen read).symm.trans (Int.ofNat_inj.mp (ok i b known))
+
+private theorem Guards.destination_eq (ok : fixed.Fixed s) (step : RawStep p policy pc s dst t)
+    (site : p.code[pc]? = some ins) (known : Guards.destination fixed ins = some predicted) :
+    dst = predicted := by
+  unfold destination at known
+  split at known <;> try contradiction
+  obtain ⟨a,left,rest⟩ := Option.bind_eq_some.mp known
+  obtain ⟨b,right,done⟩ := Option.bind_eq_some.mp rest
+  cases step with
+  | scheduled code why | denied code why => rw [site] at code; cases code; cases why
+  | jump code | windowRefused code | call code _ _ => rw [site] at code; cases code
+  | op code run =>
+    rw [site] at code
+    cases code
+    obtain ⟨_,x,y,hx,hy,test⟩ := Range.cmp_values run
+    rw [test,Guards.agrees ok hx left,Guards.agrees ok hy right]
+    exact Option.some.inj done
+
+private theorem admitted_arc (step : RawStep p policy pc s dst t) (site : p.code[pc]? = some ins)
+    (hit : (dst,e) ∈ arcs len ins) (guarded : Guards.Fixed given s) :
+    (dst,e) ∈ guardedArcs len ins given := by
+  unfold guardedArcs; dsimp only; split
+  · exact hit
+  cases found : given.destination ins with
+  | none => exact hit
+  | some target => exact List.mem_filter.mpr ⟨hit,beq_iff_eq.mpr (Guards.destination_eq guarded step site found)⟩
+
 def Trace.observes (c : Trace p head members given views) (init : Slots) (j pc : Nat) (s : Slots) :=
   (∀ v ∈ views, extent s v = extent init v) ∧
     ∀ g ∈ c.rows.getD pc [], g.holds (values s) (values init) j
@@ -158,34 +195,50 @@ theorem Trace.facts (c : Trace p head members given views) (shape : p.decl.slots
     (passed : Guarded given init) (path : Path p policy members head init j pc s) :
     c.observes init j pc s := by
   obtain ⟨start,checked⟩ := Bool.and_eq_true_iff.mp c.checked
-  suffices p.decl.slots.length ≤ s.size ∧ c.observes init j pc s from this.2
+  let fixed := if c.narrow then given else []
+  let kept := if c.narrow then (given.map (·.1)) ++ views else views
+  have arrived : given.Fixed init := fun i w found => congrArg Int.ofNat (Range.seen (passed i w found))
+  suffices p.decl.slots.length ≤ s.size ∧ fixed.Fixed s ∧ c.observes init j pc s from this.2.2
   induction path with
   | enter =>
-    refine ⟨shape,fun _ _ => rfl,fun g member => g.entry ?_ (List.all_eq_true.mp start _ member)⟩
-    intro i w found
-    exact congrArg Int.ofNat (Range.seen (passed i w found))
+    refine ⟨shape,?_,fun _ _ => rfl,fun g member => g.entry arrived (List.all_eq_true.mp start _ member)⟩
+    unfold fixed
+    split
+    · exact arrived
+    · simp [Guards.Fixed]
   | @edge j pc s dst t _ here there step prior =>
     obtain ⟨size,ins,e,access,edge,actual⟩ := projected step prior.1
     have list := List.all_eq_true.mp checked pc (by simpa using here)
     simp only [access,Option.any_some] at list
-    have ok := List.all_eq_true.mp list (dst,e) edge
+    have ok := List.all_eq_true.mp list (dst,e) (admitted_arc step access edge prior.2.1)
     simp only [there,Bool.not_true,Bool.false_or,Bool.and_eq_true] at ok
-    refine ⟨size ▸ prior.1,?_,?_⟩
-    · intro v member
+    have held (v : Variable) (member : v.slot ∈ kept) : values t v = values s v := by
       cases writes_ : e.changes with
       | none => simp [writes_] at ok
       | some ds =>
         simp only [writes_,Option.any_some] at ok
-        have away : v ∉ ds := by simpa [List.contains_iff_mem] using List.all_eq_true.mp ok.1 v member
-        have kept := actual.1 ds writes_ (.size v) away
-        exact (Int.ofNat_inj.mp kept).trans (prior.2.1 v member)
+        have away : v.slot ∉ ds := by simpa [List.contains_iff_mem] using List.all_eq_true.mp ok.1 v.slot member
+        exact actual.1 ds writes_ v away
+    refine ⟨size ▸ prior.1,?_,?_,?_⟩
+    · intro i x found
+      have member : i ∈ kept := by
+        cases narrow : c.narrow
+        · simp [fixed,narrow] at found
+        · simp only [fixed,narrow,↓reduceIte] at found
+          simp only [kept,narrow,↓reduceIte,List.mem_append,List.mem_map]
+          obtain ⟨_,_,eq,_⟩ := List.lookup_eq_some_iff.mp found
+          exact .inl ⟨(i,x),by simp [eq],rfl⟩
+      exact (held (.word i) member).trans (prior.2.1 _ _ found)
+    · intro v member
+      have inside : v ∈ kept := by unfold kept; split <;> simp [member]
+      exact (Int.ofNat_inj.mp (held (.size v) inside)).trans (prior.2.2.1 v member)
     · intro g member
       have origin := List.all_eq_true.mp ok.2 g member
       cases checked : g.before? e (dst == head) with
       | none => simp [checked] at origin
       | some before =>
         have h : before ∈ c.rows.getD pc [] := by simpa [checked,List.contains_iff_mem] using origin
-        exact Equation.advance actual checked (prior.2.2 _ h)
+        exact Equation.advance actual checked (prior.2.2.2 _ h)
 
 
 private theorem test_active (test : Test p t) (step : RawStep p policy pc s dst y)

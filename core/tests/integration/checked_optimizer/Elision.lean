@@ -151,6 +151,37 @@ private def guarded (g : Checked) : IO Unit := do
     | throw (IO.userError "no reorderable strip")
   check reordered.approve?.isNone "an early increment exceeded the rectangle on its last lap"
 
+/-- One branch advances by one byte and the other by two. A width gate
+    can protect one stride only while the selector stays fixed. -/
+private def fixedStride : IO Unit := do
+  let g ← IO.ofExcept (Vive.Compiler.fromSource "
+proc run in src:bytes wide:word pos:word out?:word ok = out err =
+  locals i:word v:word
+  set i 0
+head: eq wide 0 -> small large
+small: bytes.load v src pos ?
+  add pos pos 1
+  jump test
+large: bytes.read v src pos u16be ?
+  add pos pos 2
+test: lt 0 v ?
+  add i i 1
+  lt i 64 -> head done
+done: set out pos
+  return ok
+end")
+  let pr ← IO.ofExcept (run g "run")
+  let some w := pr.procedures.find? (·.proc.decl.name == "run") | throw (IO.userError "missing loop")
+  for o in w.loops.offers do
+    let .ordered (.counted r variants) := o.implementation | continue
+    let some c := variants.find? (fun c => c.guards.contains (1,0)) | continue
+    let changed := w.proc.withCode (w.proc.code.map fun
+      | .step (.cmp .lt (.lit 0) _) yes _ => .step (.set 1 (.lit 1)) yes yes
+      | ins => ins)
+    check (c.toCounted.approve? changed r).isNone "ignored a selector change on a later iteration"
+    return
+  throw (IO.userError "lost the guarded one-byte stride")
+
 private def reentry : IO Unit := do
   let g ← Vive.Compiler.load "tests/integration/ordered_loops/transfers.vive"
   let pr ← IO.ofExcept (run g "shared_spans")
@@ -210,6 +241,7 @@ private def specializedCall : IO Unit := do
 
 def main : IO Unit := do
   reentry
+  fixedStride
   specializedCall
   provider
   let g ← IO.ofExcept (Vive.Compiler.fromSource source)

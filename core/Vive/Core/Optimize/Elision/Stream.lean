@@ -60,6 +60,24 @@ def Equation.before? (g : Equation) (e : Arc) (back : Bool) : Option Equation :=
 
 abbrev Guards := List (Nat × UInt64)
 
+def Guards.value (given : Guards) : Arg → Option UInt64
+  | .reg i => given.lookup i
+  | .lit w => some w
+
+def Guards.destination (given : Guards) : Instr → Option Nat
+  | .step (.cmp cmp a b) yes no => do
+    return if cmp.eval (← given.value a) (← given.value b) then yes else no
+  | _ => none
+
+/-- Exclude a comparison edge only in a copy whose fixed words are
+    checked for preservation on every internal transition. -/
+def guardedArcs (slots : Nat) (ins : Instr) (fixed : Guards) :=
+  let all := arcs slots ins
+  if fixed.isEmpty then all else
+  match fixed.destination ins with
+  | none => all
+  | some dst => all.filter (·.1 == dst)
+
 def known? (given : Guards) : Terms → Option Int
   | [] => some 0
   | (.word i,k) :: xs => do
@@ -85,24 +103,27 @@ def singleEntry (p : CheckedProc) (head : Nat) (members : PCs) :=
       | _ => true
 
 def closed (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards)
-    (table : Table) (views : List Nat) :=
+    (table : Table) (views : List Nat) (narrow : Bool) :=
+  let fixed := if narrow then given else []
+  let kept := if narrow then (given.map (·.1)) ++ views else views
   let slots := p.decl.slots.length
   (table.getD head []).all (·.enters given) &&
     members.toList.all fun pc => (p.code[pc]?).any fun ins =>
-      (arcs slots ins).all fun (dst,e) => !members.contains dst ||
-        (e.changes.any (fun ds => views.all (!ds.contains ·)) &&
+      (guardedArcs slots ins fixed).all fun (dst,e) => !members.contains dst ||
+        (e.changes.any (fun ds => kept.all (!ds.contains ·)) &&
           (table.getD dst []).all fun eq =>
             (eq.before? e (dst == head)).any ((table.getD pc []).contains ·))
 
 structure Trace (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards) (views : List Nat) where
   rows : Table
-  checked : closed p head members given rows views
+  narrow : Bool
+  checked : closed p head members given rows views narrow
 
 private abbrev Incoming := Std.HashMap Nat (List (Nat × Arc))
 
-private def incoming (p : CheckedProc) (members : PCs) : Incoming :=
+private def incoming (p : CheckedProc) (members : PCs) (fixed : Guards) : Incoming :=
   members.toList.foldl (init := {}) fun out pc =>
-    (arcs p.decl.slots.length p.code[pc]!).foldl (init := out) fun acc (dst,e) =>
+    (guardedArcs p.decl.slots.length p.code[pc]! fixed).foldl (init := out) fun acc (dst,e) =>
       if members.contains dst then acc.insert dst ((pc,e) :: acc.getD dst []) else acc
 
 private partial def trace (edges : Incoming) (head : Nat) (active : List Nat) (given : Guards)
@@ -118,9 +139,11 @@ private partial def trace (edges : Incoming) (head : Nat) (active : List Nat) (g
 
 def certify (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards) (views : List Nat)
     (demands : List (Nat × Equation)) : Option (Trace p head members given views) := do
-  let edges := incoming p members
-  let rows ← demands.foldlM (fun rows (pc,g) => trace edges head [] given rows pc g) {}
-  if h : closed p head members given rows views then some ⟨rows,h⟩ else none
+  let candidate := fun (narrow : Bool) => do
+    let edges := incoming p members (if narrow then given else [])
+    let rows ← demands.foldlM (fun rows (pc,g) => trace edges head [] given rows pc g) {}
+    if h : closed p head members given rows views narrow then some (Trace.mk rows narrow h) else none
+  (candidate false).orElse fun _ => if given.isEmpty then none else candidate true
 
 
 structure Test (p : CheckedProc) (t : Trip) where
