@@ -100,4 +100,22 @@ theorem Here.signature (pos : Here text file d r) (external : External d) :
   obtain ⟨sig,grammar,rfl⟩ := site.external external
   exact ⟨sig,rfl,grammar⟩
 
+/-- A stable kind emitted directly as a header with no signature. -/
+def StableTag (k : String) := Names.Stable k ∧ k ∉ ["method","foreign"]
+
+theorem Published.stable (pub : Published env line d) (ok : StableTag k) (tag : d.words.head? = some k) :
+    d = File.header line := by
+  cases pub with
+  | raw => exact Names.stable_kind env rfl ok.1 tag
+  | @indexed p ext sig =>
+    obtain ⟨key,member,head⟩ := ext
+    have first : (annotated line p).words.head? = some key := head
+    have keep := Names.kind (d := annotated line p) env rfl first (List.mem_cons_of_mem _ member)
+    cases Option.some.inj (keep.symm.trans tag)
+    exact (ok.2 member).elim
+
+theorem Site.stable (site : Site types text file rows d r) (ok : StableTag k) (tag : d.words.head? = some k) :
+    d = File.header (lineAt file r) :=
+  site.produced.stable ok tag
+
 end ViveProofs.CoreSyntax.File.Immediate
