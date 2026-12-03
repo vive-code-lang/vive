@@ -53,13 +53,13 @@ theorem Realizes.views (st : Realizes g f s) (types : HasOperands g op) (reads :
     have read := project_layout selected
     have src : (row g f)[i]! = .data (ty i) := by
       operand_facts at refs
-      cases dir : path.indirect <;> simpa [dir, ty] using refs
+      exact refs
     have target : ty d = .reference t := by simp [ty, ← want, layout]
     change FrameOccupancy.Composition.selected _ (.data (ty i)) path = _ at read
     simp [projection, target, src, read, published_some] at reference
     reduce_writes
-    cases dir : path.indirect <;> simp [dir] <;> apply Describes.realizes _ reference
-    all_goals exact st.describes.write (by rw [← want]; rfl)
+    apply Describes.realizes _ reference
+    exact st.describes.write (by rw [← want]; rfl)
   all_goals
     operand_facts at refs bounds
     reduce_writes
