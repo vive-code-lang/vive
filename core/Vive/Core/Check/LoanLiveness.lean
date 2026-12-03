@@ -77,32 +77,62 @@ def parentsOf (slots : Array Slot) (info : Array Uses) : Array (List Nat) := Id.
     for (child,parent) in u.parents do parents := parents.modify child (parent :: ·)
   return parents
 
+namespace Positions
+
+abbrev Arrival := Nat × Nat
+abbrev Table := Array (Option Nat)
+
+def select (slots : Array Slot) (tracked : Nat) := slots.toList.zipIdx.foldl (fun bits (s,i) =>
+  if tracked.testBit i && !s.ty.isLoan && s.origins.isSome then bits ||| bit i else bits) 0
+
+def entry (d : Proc) (positions : Nat) := d.args.zipIdx.foldl (fun bits (s,i) =>
+  if s.live && positions.testBit i then bits ||| bit i else bits) 0
+
+structure Projection where
+  can : Op → Bool
+  mask : Nat
+  code : Array Instr
+  info : Array Uses
+
+@[inline] def after (mask bits : Nat) (e : Edge) := without bits e.written ||| (mask &&& e.live)
+
+@[inline] def Projection.send (c : Projection) (pc current : Nat) (pending : List Arrival) : List Arrival :=
+  let u := c.info[pc]!
+  match c.code[pc]! with
+  | .jump dst => (dst,current) :: pending
+  | .step op yes no =>
+    let todo := (yes,after c.mask current u.yes) :: pending
+    if c.can op then (no,after c.mask current u.no) :: todo else todo
+  | _ => pending
+
+@[inline] def Projection.advance (c : Projection) (x : Arrival) (pending : List Arrival) (seen : Table) :=
+  let (pc,incoming) := x
+  let old := seen[pc]!
+  let current := old.getD 0 ||| incoming
+  if old == some current then (pending,seen)
+  else (c.send pc current pending,seen.set! pc (some current))
+
+def Projection.walk (c : Projection) (todo : List Arrival) (seen : Table) : Table :=
+  match todo with
+  | [] => seen
+  | x :: rest =>
+    let (next,seen) := c.advance x rest seen
+    c.walk next seen
+partial_fixpoint
+
+def Projection.solve (c : Projection) (d : Proc) :=
+  c.walk [(0,entry d c.mask)] (Array.replicate c.code.size none)
+
+end Positions
+
 /-- A live scoped value retains its root even on a path that only unwinds.
     Project its possible occupancy forwards before computing backwards uses. -/
 def retainPositions (canRefuse : Op → Bool) (d : Proc) (slots : Array Slot) (mask : Nat)
-    (code : Array Instr) (info : Array Uses) : Array Uses := Id.run do
-  let positions := slots.toList.zipIdx.foldl (fun bits (s,i) =>
-    if mask.testBit i && !s.ty.isLoan && s.origins.isSome then bits ||| bit i else bits) 0
-  if positions == 0 then return info
-  let entry := d.args.zipIdx.foldl (fun bits (s,i) =>
-    if s.live && positions.testBit i then bits ||| bit i else bits) 0
-  let mut seen : Array (Option Nat) := Array.replicate code.size none
-  let mut work := [(0,entry)]
-  while !work.isEmpty do
-    let (pc,incoming) := work.head!
-    work := work.tail!
-    let current := seen[pc]!.getD 0 ||| incoming
-    if seen[pc]! == some current then continue
-    seen := seen.set! pc (some current)
-    let u := info[pc]!
-    let after := fun (e : Edge) => without current e.written ||| (positions &&& e.live)
-    match code[pc]! with
-    | .jump dst => work := (dst,current) :: work
-    | .step op yes no =>
-      work := (yes,after u.yes) :: work
-      if canRefuse op then work := (no,after u.no) :: work
-    | _ => pure ()
-  return info.mapIdx fun pc u => {u with read := u.read ||| seen[pc]!.getD 0}
+    (code : Array Instr) (info : Array Uses) : Array Uses :=
+  let positions := Positions.select slots mask
+  if positions == 0 then info else
+    let seen := (Positions.Projection.mk canRefuse positions code info).solve d
+    info.mapIdx fun pc u => {u with read := u.read ||| seen[pc]!.getD 0}
 
 open Vive.Analysis.BitClosure (close)
 
