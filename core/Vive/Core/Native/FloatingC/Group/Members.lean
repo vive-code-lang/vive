@@ -47,17 +47,19 @@ theorem plain (f : Member p u) : Typing.body f.proc := by
 
 abbrev Index := C.Scalar.DefinitionIndex C.Floating.Parser.parseWorker
 
-def read (p : Checked) (u : C.TranslationUnit) (index : Index u.definitions) (key : Key) : Result (Member p u) := do
+def read (p : Checked) (u : C.TranslationUnit) (index : Index u.definitions) (key : Key)
+    (types : Flow.Typed p := Flow.types p) : Result (Member p u) := do
   let some ⟨d, hit⟩ := C.Scalar.Worker.locateIndexedWith index key.2 | throw s!"missing mixed C definition '{key.2}'"
-  match h : Flow.inspectImage p key.1 key.2 u rfl d true with
+  match h : Flow.inspectImage p key.1 key.2 u rfl d true types with
   | .ok v => return ⟨key, v, by rw [Flow.worker_at h]; exact hit⟩
   | .error why => throw why
 
-def gather (p : Checked) (u : C.TranslationUnit) (key : Key) (ordinary : Key → Bool := fun _ => true) : Result (List (Member p u)) := do
-  let index := C.Scalar.DefinitionIndex.prepare C.Floating.Parser.parseWorker u.definitions
-  let get := read p u index
-  let keys ← reachableFromRoots [key] (fun k => (get k).map (fun f => (children f).filter ordinary))
-  keys.mapM get
+def gather (p : Checked) (u : C.TranslationUnit) (key : Key) (ordinary : Key → Bool := fun _ => true)
+    (index : Index u.definitions := .prepare _ u.definitions) : Result (List (Member p u)) := do
+  let types := Flow.family p key.1
+  let found ← Analysis.Reachable.foldFromRoots [key] (fun k => read p u index k types)
+    (fun m => m.map (fun f => (children f).filter ordinary)) (fun ms m => m :: ms) []
+  found.value.reverse.mapM id
 
 def seeds (members : List (Member p u)) : List Transfers.Formal :=
   let called := members.flatMap children

@@ -84,7 +84,7 @@ The grammar below describes the shape of a line-oriented Core procedure, includi
 
 Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha` or be `_`. Subsequent characters can satisfy `Char.isAlphanum` or be `_` or `-`. See the [identifier predicate](../Vive/Identifier.lean) and [line tokenizer](../Vive/Source/Syntax.lean).
 
-`NL` is a line boundary after removing comments and empty lines. `NAT` is a nonnegative decimal literal accepted by `String.toNat?`. A word literal fits in 64 unsigned bits. View indices and lengths are natural numbers. `TYPE` includes the typed storage forms. The [operation table](#system-instructions) gives the arity of each System primitive.
+`NL` is a line boundary after removing comments and empty lines. `NAT` is a nonnegative decimal literal accepted by `String.toNat?`. A `WORD-LITERAL` fits in 64 unsigned bits and uses decimal digits or a hexadecimal spelling beginning with `0x` or `0X`. A `DECIMAL-WORD` has the same bound and uses decimal digits. View indices and lengths are natural numbers. `TYPE` includes the typed storage forms. The [operation table](#system-instructions) gives the arity of each System primitive.
 
 ```ebnf
 document = { import-line }, { frame | procedure } ;
@@ -114,8 +114,19 @@ instruction = primitive, [ edges ]
 edges = "?" | "else", NAME | "->", NAME, [ NAME ] ;
 permit = NAME, { ".", NAME }, "@", ( NAME | NAT ), { ".", NAME } ;
 cut = "-" | ( NAME | frame-ref | CUT-CAPABILITY ), { NAME | frame-ref | CUT-CAPABILITY } ;
-operand = NAME | NAT ;
-primitive = SYSTEM-OP | library-op | "views", NAME, view-program ;
+operand = NAME | WORD-LITERAL ;
+bank-operand = NAME | DECIMAL-WORD ;
+primitive = system-op | library-op | "views", NAME, view-program ;
+system-op = ( "set" | "ctz" | "alloc" | "grow" ), NAME, operand
+          | ( "add" | "sub" | "mul" | "and" | "or" | "xor" | "shl" | "shr" ), NAME, operand, operand
+          | ( "eq" | "lt" | "le" ), operand, operand
+          | "load", NAME, NAME, operand
+          | "store", NAME, operand, operand
+          | "copy", NAME, bank-operand, NAME, bank-operand, bank-operand
+          | ( "move" | "restore" ), NAME, NAME
+          | ( "release" | "clear" ), NAME
+          | "save", NAME, bank-operand
+          | "cleanup" ;
 library-op = ( "channel.send" | "channel.recv" | "channel.try-send" | "channel.try-recv" ), NAME
            | "publication.publish", NAT
            | "channel.close-tx" | "channel.close-rx" | "channel.peer-closed"

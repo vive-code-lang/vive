@@ -31,7 +31,7 @@ namespace TupleAdapter
 abbrev count (a : TupleAdapter) := a.outputs.length
 abbrev byValue (a : TupleAdapter) := a.resultType.isSome
 def lookup (a : TupleAdapter) (xs : List Int) : Lookup := lookupInputs a.inputs xs
-abbrev Calls (a : TupleAdapter) (w : Worker) :=
+abbrev Calls (a : TupleAdapter) (w : Worker B) :=
   a.target = w.name ∧ w.params.map Variable.mode = a.inputs.map Variable.mode ++ List.replicate a.count (.u64,true)
 
 def refused (a : TupleAdapter) (caller : Store) : TupleResult :=
@@ -73,17 +73,20 @@ def finish (a : TupleAdapter) (dst : Destinations) (caller : Store) : Status →
     | none => .undefined
   | .undefined => .undefined
 
-def invoke (a : TupleAdapter) (w : Worker) (xs : List Int) (dst : Destinations) (caller : Store)
-    (fuel : Nat) (texts : List String := []) (read := Worker.resolve texts) : TupleResult :=
+def start (a : TupleAdapter) (w : Worker B) (xs : List Int) (dst : Destinations) (caller : Store) : Except TupleResult Store :=
   if a.Calls w then
     match admitted (a.lookup xs) a.checks with
-    | none => .undefined
-    | some false => a.refused caller
+    | none => .error .undefined
+    | some false => .error (a.refused caller)
     | some true =>
-      if a.ranges.all (·.passes dst) then
-        a.finish dst caller (Shared.work texts w fuel (w.storage xs) read)
-      else a.refused caller
-  else .undefined
+      if a.ranges.all (·.passes dst) then .ok (w.storage xs) else .error (a.refused caller)
+  else .error .undefined
+
+def invoke (a : TupleAdapter) (w : Worker) (xs : List Int) (dst : Destinations) (caller : Store)
+    (fuel : Nat) (texts : List String := []) (read := Worker.resolve texts) : TupleResult :=
+  match a.start w xs dst caller with
+  | .error end_ => end_
+  | .ok values => a.finish dst caller (Shared.work texts w fuel values read)
 
 end TupleAdapter
 

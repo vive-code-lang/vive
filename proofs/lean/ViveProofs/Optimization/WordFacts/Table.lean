@@ -21,10 +21,10 @@ theorem Table.put (h : Table c t) (entry : Tagged c pc take) : Table c (t.insert
     exact entry
   · exact h _ _ hit
 
-private def retained (q : β → Prop) : ForInStep β → Prop
+def retained (q : β → Prop) : ForInStep β → Prop
   | .done s | .yield s => q s
 
-private theorem iterate (xs : List α) (start : β) (f : (a : α) → a ∈ xs → β → StateM σ (ForInStep β))
+theorem iterate (xs : List α) (start : β) (f : (a : α) → a ∈ xs → β → StateM σ (ForInStep β))
     (valid : q start) (step_ : ∀ x mem s, q s → Ensures p (retained q) (f x mem s)) :
     Ensures p q (forIn' xs start f) := by
   induction xs generalizing start with

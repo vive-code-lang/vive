@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Optimization.WordFacts.Physical.Execution
+import Vive.Core.Optimize.Elision.Provider
 
 namespace ViveProofs.Optimization.WordFacts.Physical
 open Vive.Core SSA SSA.WordFacts
@@ -36,14 +37,40 @@ private def obligations (c : Context) (pc : Nat) (args : List Nat) (dest : Forma
 /-- A constant that remains after a callee returns can justify a later
 actual. Request its literal value through the intervening physical writes
 when the local SSA query sees a fresh call result. -/
-def required (seeds : Seeds) (c : Context) (pc : Nat) : List Need :=
-  match c.p.code[pc]? with
+private def argumentNeeds (seeds : Seeds) (c : Context) (pc site : Nat) : List Need :=
+  match c.p.code[site]? with
   | some (.step (.call target _ args _) ..) => obligations c pc args (seeds target)
   | _ => []
 
-theorem Identity.arguments {q child : CheckedProc} (cert : Identity (usingFormals seeds q) plan (required seeds (usingFormals seeds q)))
+def required (seeds : Seeds) (c : Context) (pc : Nat) := argumentNeeds seeds c pc pc
+
+/-- The second child of a fork reads the pre-fork frame. -/
+def requiredWith (seeds : Seeds) (c : Context) (peers : Bool) (pc : Nat) :=
+  let own := required seeds c pc
+  if peers then match c.p.code[pc]? with
+    | some (.step (.call _ _ _ []) i _) => own ++ argumentNeeds seeds c pc i
+    | _ => own
+  else own
+
+def Started (peers : Bool) (q : CheckedProc) (pc i : Nat) :=
+  i = pc ∨ peers = true ∧ Provider.LaunchPC q pc i
+
+private theorem eligible {c : Context} (how : Started peers c.p pc i) (m : d ∈ argumentNeeds seeds c pc i) :
+    d ∈ requiredWith seeds c peers pc := by
+  have here (h : d ∈ required seeds c pc) : d ∈ requiredWith seeds c peers pc := by
+    unfold requiredWith
+    split
+    · split <;> first | exact h | exact List.mem_append_left _ h
+    · exact h
+  rcases how with rfl | ⟨yes,launch⟩
+  · exact here m
+  cases launch with
+  | current => exact here m
+  | sibling site => simp [requiredWith,yes,site,m]
+
+theorem Identity.argumentsWith {q child : CheckedProc} (cert : Identity (usingFormals seeds q) plan (requiredWith seeds (usingFormals seeds q) peers))
     (init : Admits (usingFormals seeds q) s) (trace : Vive.Analysis.Visit (Step plan q) s pc t)
-    (call : q.code[pc]? = some (.step (.call child.decl.name ts ids windows) y z))
+    (how : Started peers q pc callPC) (call : q.code[callPC]? = some (.step (.call child.decl.name ts ids windows) y z))
     (actual : prepareCall t ids windows = .ok (some (a,parents))) :
     Admits (usingFormals seeds child) (entrySlots child a) := by
   intro j n x found hit
@@ -54,14 +81,22 @@ theorem Identity.arguments {q child : CheckedProc} (cert : Identity (usingFormal
   · simp only [exactAt,Bool.and_eq_true,beq_iff_eq] at h
     have f := AtFrame.slot (cert.requested init trace) cell .empty
     exact (exact_of_eq f (h.1.trans h.2.symm)).trans h.1
-  have want : Need.equal pc (.reg i) (.lit n) ∈ required seeds (usingFormals seeds q) pc := by
-    have asked : (usingFormals seeds q).p.code[pc]? = _ := call
-    rw [required,asked]
+  have want : Need.equal pc (.reg i) (.lit n) ∈ requiredWith seeds (usingFormals seeds q) peers pc := by
+    apply eligible (c := c) how
+    have asked : c.p.code[callPC]? = _ := call
+    rw [argumentNeeds,asked]
     refine List.mem_filterMap.mpr ⟨(i,j),List.mem_zipIdx_iff_getElem?.mpr passed,?_⟩
     simp only [found]
     exact if_neg h
   obtain ⟨live,known⟩ := cert.current init trace
   exact known _ (cert.extra pc live _ want) rfl x n cell rfl
+
+theorem Identity.arguments {q child : CheckedProc} (cert : Identity (usingFormals seeds q) plan (required seeds (usingFormals seeds q)))
+    (init : Admits (usingFormals seeds q) s) (trace : Vive.Analysis.Visit (Step plan q) s pc t)
+    (call : q.code[pc]? = some (.step (.call child.decl.name ts ids windows) y z))
+    (actual : prepareCall t ids windows = .ok (some (a,parents))) :
+    Admits (usingFormals seeds child) (entrySlots child a) :=
+  Identity.argumentsWith (peers := false) cert init trace (.inl rfl) call actual
 
 theorem Admits.unrestricted {c : Context} (free : c.formals.all Option.isNone) : Admits c s := by
   intro i n x known _

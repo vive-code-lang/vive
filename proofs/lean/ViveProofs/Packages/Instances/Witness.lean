@@ -10,15 +10,30 @@ open Vive.Core
 def destination (p : Checked) (req : ProcInstance) :=
   (p.methods.select req).toOption.getD req
 
-/-- The path accumulates authored names. A next request comes from
-    a feasible call site or a declared callback after substitution. -/
-inductive Path (p : Checked) (r : CallRestrictions) (policy : CallPolicy) (root : ProcInstance) :
-    ProcInstance → List String → Prop where
-  | root : Path p r policy root root []
-  | next (prev : Path p r policy root req names) (body : p.findProc? (destination p req).name = some q)
+/-- A next request comes from a feasible call site or a declared
+    callback after substitution. -/
+inductive Walk (record : CheckedProc → ProcInstance → ProcInstance → α)
+    (p : Checked) (r : CallRestrictions) (policy : CallPolicy) (root : ProcInstance) :
+    ProcInstance → List α → Prop where
+  | root : Walk record p r policy root root []
+  | next (prev : Walk record p r policy root req steps) (body : p.findProc? (destination p req).name = some q)
       (valid : q.violation? policy r.nativeTypes = .ok none) (used : Requested p (destination p req) child)
       (excluded : r.callEffect child.name child.types = .excluded) :
-      Path p r policy root child (names ++ [q.decl.sourceName])
+      Walk record p r policy root child (steps ++ [record q (destination p req) child])
+
+abbrev Path := Walk (fun q _ _ => q.decl.sourceName)
+abbrev Route := Walk CallRestrictions.Hop.mk
+
+theorem Route.path (trail : Route p r policy origin req steps) :
+    Path p r policy origin req (steps.map (·.worker.decl.sourceName)) := by
+  induction trail with
+  | root => exact .root
+  | next _ body yes use denied ih => simpa using Walk.next ih body yes use denied
+
+def Traced (p : Checked) (r : CallRestrictions) (policy : CallPolicy) (root : ProcInstance)
+    (decl : Proc) (steps : List CallRestrictions.Hop) (issue : PolicyViolation) :=
+  ∃ req q, Route p r policy root req steps ∧ p.findProc? (destination p req).name = some q ∧
+    q.decl = decl ∧ q.violation? policy r.nativeTypes = .ok (some issue) ∧ policy.Issue r.nativeTypes q issue
 
 def Located (p : Checked) (r : CallRestrictions) (policy : CallPolicy) (root : ProcInstance)
     (decl : Proc) (names : List String) (issue : PolicyViolation) :=
@@ -26,13 +41,18 @@ def Located (p : Checked) (r : CallRestrictions) (policy : CallPolicy) (root : P
     q.decl = decl ∧ names = prefix_ ++ [decl.sourceName] ∧ q.violation? policy r.nativeTypes = .ok (some issue) ∧
     policy.Issue r.nativeTypes q issue
 
-private def Trails p r policy root (todo : CallRestrictions.Pending) :=
-  ∀ i ps, (i,ps) ∈ todo → Path p r policy root i ps.reverse
+theorem Traced.located (tr : Traced p r policy root d steps why) :
+    Located p r policy root d (steps.map (·.worker.decl.sourceName) ++ [d.sourceName]) why := by
+  obtain ⟨req,q,path,lookup,decl,why,issue⟩ := tr
+  exact ⟨req,_,q,path.path,lookup,decl,rfl,why,issue⟩
 
-theorem advance_eq (r : CallRestrictions) (names : List String) (children : List ProcInstance)
+private def Trails p r policy root (todo : CallRestrictions.Pending) :=
+  ∀ i ps, (i,ps) ∈ todo → Route p r policy root i ps.reverse
+
+theorem advance_eq (r : CallRestrictions) q caller (names : List CallRestrictions.Hop) (children : List ProcInstance)
     (rest : CallRestrictions.Pending) :
-    r.advance names children rest =
-      ((children.filter fun i => r.callEffect i.name i.types == .excluded).map (·,names)) ++ rest := by
+    r.advance q caller names children rest =
+      ((children.filter fun i => r.callEffect i.name i.types == .excluded).map fun i => (i,⟨q,caller,i⟩::names)) ++ rest := by
   induction children with
   | nil => rfl
   | cons x xs ih =>
@@ -41,12 +61,12 @@ theorem advance_eq (r : CallRestrictions) (names : List String) (children : List
 private theorem excluded (v : EffectVerdict) (eq : (v == .excluded) = true) : v = .excluded := by
   cases v <;> first | rfl | contradiction
 
-private theorem advance (prior : Path p r policy root req names.reverse)
+private theorem advance (prior : Route p r policy root req names.reverse)
     (body : p.findProc? (destination p req).name = some q)
     (valid : q.violation? policy r.nativeTypes = .ok none)
     (next : q.calleesAt (destination p req).types = .ok cs)
     (rest : Trails p r policy root pending) :
-    Trails p r policy root (r.advance (q.decl.sourceName :: names) cs pending) := by
+    Trails p r policy root (r.advance q (destination p req) names cs pending) := by
   intro i ps mem
   rw [advance_eq,List.mem_append] at mem
   rcases mem with new | old
@@ -59,9 +79,9 @@ private theorem advance (prior : Path p r policy root req names.reverse)
 
 private theorem search {r : CallRestrictions} {p : Checked}
     (run : r.search p.methods policy p.proceduresByName todo seen = some (.ok (d,ps,why)))
-    (paths : Trails p r policy root todo) : Located p r policy root d ps why := by
-  let motive := fun (todo : CallRestrictions.Pending) (_ : Std.HashSet ProcInstance) (ans : Result CallRestrictions.Witness) =>
-    ∀ d ps why, ans = .ok (d,ps,why) → Trails p r policy root todo → Located p r policy root d ps why
+    (paths : Trails p r policy root todo) : Traced p r policy root d ps why := by
+  let motive := fun (todo : CallRestrictions.Pending) (_ : Std.HashSet ProcInstance) (ans : Result CallRestrictions.Diagnostic) =>
+    ∀ d ps why, ans = .ok (d,ps,why) → Trails p r policy root todo → Traced p r policy root d ps why
   refine CallRestrictions.search.partial_correctness r p.methods policy p.proceduresByName motive ?_
     todo seen _ run d ps why rfl paths
   intro next ih todo seen result hit d ps why eq trails
@@ -83,16 +103,16 @@ private theorem search {r : CallRestrictions} {p : Checked}
     · cases hit
     · rename_i issue reason
       cases hit
-      exact ⟨req,names.reverse,q,parent,body,rfl,List.reverse_cons ..,reason,CallPolicy.issue_at reason⟩
+      exact ⟨req,q,parent,body,rfl,reason,CallPolicy.issue_at reason⟩
     rename_i valid
     split at hit
     · cases hit
     rename_i cs targets
     exact ih _ _ _ hit _ _ _ rfl (advance parent body valid targets tail)
 
-theorem located {r : CallRestrictions} (run : r.witness p policy root = .ok (some (d,ps,why))) :
-    Located p r policy root d ps why := by
-  unfold CallRestrictions.witness at run
+theorem traced {r : CallRestrictions} (run : r.diagnostic p policy root = .ok (some (d,ps,why))) :
+    Traced p r policy root d ps why := by
+  unfold CallRestrictions.diagnostic at run
   split at run
   · cases run
   rename_i answer found
@@ -101,6 +121,20 @@ theorem located {r : CallRestrictions} (run : r.witness p policy root = .ok (som
   intro i ns m
   cases List.mem_singleton.mp m
   exact .root
+
+theorem recover {r : CallRestrictions} (run : r.witness p policy root = .ok (some (d,ps,why))) :
+    ∃ steps, r.diagnostic p policy root = .ok (some (d,steps,why)) ∧
+      ps = steps.map (·.worker.decl.sourceName) ++ [d.sourceName] := by
+  obtain ⟨_,hit,done⟩ := Result.bind_ok run
+  obtain ⟨⟨_,_,_⟩,some_,eq⟩ := Option.map_eq_some'.mp (Except.ok.inj done)
+  rw [some_] at hit
+  cases eq
+  exact ⟨_,hit,rfl⟩
+
+theorem located {r : CallRestrictions} (run : r.witness p policy root = .ok (some (d,ps,why))) :
+    Located p r policy root d ps why := by
+  obtain ⟨_,hit,rfl⟩ := recover run
+  exact (traced hit).located
 
 /-- The explanation consumed by a public rejection uses the final
     declaration or the source row of its violating instruction. -/

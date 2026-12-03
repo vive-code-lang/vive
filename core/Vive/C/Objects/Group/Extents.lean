@@ -21,8 +21,8 @@ theorem invariant {f : Frame} : Status.keeps f.heap (step resolve base w f ks).v
       | none => exact trivial
       | some v => exact Machine.keepsBlock b h
     | local_ b =>
-      change Status.keeps f.heap (((b.eval w.worker.vars f.slots base f.heap).map (Next.go w · ks)).getD Next.undefined).visible
-      cases h : b.eval w.worker.vars f.slots base f.heap with
+      change Status.keeps f.heap (((b.eval w.worker.vars f.slots (ks.map Saved.slots) base f.heap).map (Next.go w · ks)).getD Next.undefined).visible
+      cases h : b.eval w.worker.vars f.slots (ks.map Saved.slots) base f.heap with
       | none => exact trivial
       | some v => exact congrArg extents (b.heap h)
     | call site =>
@@ -48,7 +48,7 @@ theorem shape {v : Next} (ok : Status.keeps m v.visible) (fuel : Nat) :
     | go w f ks => exact ih (changeExtents ok (invariant (resolve := resolve) (base := base) (w := w) (ks := ks)))
 
 theorem widths (done : run u sym base fuel s m = .returned flag out last) : extents last = extents m := by
-  have init : Status.keeps m (start u sym s m).visible := by
+  have init : Status.keeps m (start (Machine.Index.prepare u).resolve sym s m).visible := by
     unfold start; split <;> first | exact trivial | rfl
   have ok : Status.keeps m (run u sym base fuel s m) := shape init fuel
   rwa [done] at ok

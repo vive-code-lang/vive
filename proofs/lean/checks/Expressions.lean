@@ -5,6 +5,7 @@ import ViveProofs.Expressions.Hosted
 import ViveProofs.Expressions.Components
 import ViveProofs.Expressions.Packages.Execution
 import ViveProofs.Expressions.Resources
+import ViveProofs.Expressions.Results
 
 open Vive.Compiler.Correspondence.Lexical
 open ViveProofs.Expressions
@@ -197,3 +198,20 @@ run_cmd do
   let p ← IO.ofExcept changed.program
   let some (_,some [1,21],_) := p.evaluate 10 name [.word 0] {} | throwError "lost the edited alternative"
   if (Packages.certifyText changed units name).isOk then throwError "accepted a changed split payload"
+
+run_cmd do
+  let path := "../../surface/tests/propagation/program.vive"
+  let files ← Vive.Source.load path
+  let source ← IO.ofExcept (Clients.standalone (.capture files))
+  let key := "direct"
+  let _ ← IO.ofExcept (ViveProofs.Expressions.Results.file (.capture files) key)
+  let p := Components.meaning source
+  let some leaf := p "choose" | throwError "missing Result helper"
+  let body := Block.ret (Vive.Surface.Site.atPosition 1 1) (some (.tuple [.lit 1,.lit 9]))
+  let changed : Borrowed.Definition := {leaf with decl.body.body := body}
+  let bad : Borrowed.Program := {p with find := fun k => if k == "choose" then some changed else p k}
+  -- The malformed leaf publishes Err(9), outside the declared 0..7.
+  let some (_,some [1,9],_) := bad.evaluate 20 key [.word 1,.word 2,.word 3] {} | throwError "missing propagated error"
+  let group := Vive.Compiler.Correspondence.Lexical.Results.group bad.find ["choose",key,"overflow"]
+  if (group.root key).isOk then throwError "retained a caller relying on an unproved helper result"
+  let _ ← IO.ofExcept (group.root "overflow")

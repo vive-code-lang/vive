@@ -107,8 +107,8 @@ private theorem pair_defines (op : Token) : GeneratesTwo (pair op) (binaryRule o
     (fun _ _ _ => result_defines op) q i j ready hi hj
   exact rule.congr (by simp [binaryRule, Rule.guarded, equalTypes, Rule.prepend, firstDemand, tail, and_assoc, and_comm])
 
-theorem numeric_generates (h : NumericOperator op.text) (lhs : Generates (expression a) l)
-    (rhs : Generates (expression b) r) : Generates (expression (.binary op a b)) (l.binary r (binaryRule op)) := by
+theorem numeric_generates {basis : Basis γ} (h : NumericOperator op.text) (lhs : Generates (expression a) l basis)
+    (rhs : Generates (expression b) r basis) : Generates (expression (.binary op a b)) (l.binary r (binaryRule op)) basis := by
   rw [generated_pair op a b h]
   exact lhs.binary rhs (pair_defines op)
 

@@ -11,6 +11,11 @@ namespace Vive.Core.Reference.Library.VisitLines
 
 abbrev symbol := "visit_lines"
 
+def calls (p : Checked) (q : CheckedProc) :=
+  q.code.any (fun ins => match ins with
+    | .step (.call name ..) .. => (p.findProc? name).any (·.decl.foreignSymbol == some symbol)
+    | _ => false)
+
 def Route (d : Proc) := d.args.length = 3 ∧ ∀ i : Fin 3, ∀ b : Bool, let arg := d.args[i.val]!
   arg.live = decide (i.val < 2) ∧ d.liveOnExit b arg = (i.val < 2 || b)
 
