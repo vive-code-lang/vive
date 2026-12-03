@@ -41,9 +41,11 @@ structure Constants where
   binder? : Option Ty := none
   needs : NumericRequirements := {}
 
-private abbrev Fold := Pass Constants
+namespace Constants
 
-private def finish (e : Expr) (value : Option Int) (checkRange := false) : Fold (Option Int) := do
+abbrev Fold := Pass Constants
+
+def finish (e : Expr) (value : Option Int) (checkRange := false) : Fold (Option Int) := do
   let c ← get
   let some old := c.exprs[e.site.key]? | return value
   if let some n := value then
@@ -56,7 +58,7 @@ private def finish (e : Expr) (value : Option Int) (checkRange := false) : Fold 
     modify fun st => {st with exprs := st.exprs.insert e.site.key {old with constant := some n}}
   return value
 
-private def literal (e : Expr) (n : Int) : Fold (Option Int) := do
+def literal (e : Expr) (n : Int) : Fold (Option Int) := do
   let c ← get
   let some info := c.exprs[e.site.key]? | return none
   if info.type == .named "Bool" then liftM <| failAt c.path e.site "S_TYPE" "integer is not Bool"
@@ -70,8 +72,7 @@ private def literal (e : Expr) (n : Int) : Fold (Option Int) := do
   finish e (some n)
 
 mutual
-  private partial def foldExpr (e : Expr) : Fold (Option Int) := do
-    let c ← get
+  def foldExpr (e : Expr) : Fold (Option Int) := do
     match e with
     | .literal _ n => literal e (Int.ofNat n)
     | .boolean _ b => finish e (some (if b then 1 else 0))
@@ -87,6 +88,7 @@ mutual
         return ← finish e (some (if op.text == "!" then 1-v else -v)) true
       return none
     | .binary op a b =>
+      let c ← get
       let x ← foldExpr a; let y ← foldExpr b
       if let (some l,some r) := (x,y) then
         -- For bitwise operations, negative operands require signed transport.
@@ -99,6 +101,7 @@ mutual
         return ← finish e (some n) true
       return none
     | .call _ args =>
+      let c ← get
       let values ← args.mapM foldExpr
       if let some (.convert _) := c.exprs[e.site.key]?.bind (·.call) then
         return ← finish e (values[0]?.join) true
@@ -110,24 +113,38 @@ mutual
       discard <| foldExpr value
       -- All arms retain static checks, but a dynamic selection is never folded
       -- by evaluating both branches or guessing one selected result.
-      for (_,_,_,arm) in arms do discard <| foldExpr arm
+      for _mem : (_,_,_,arm) in arms do discard <| foldExpr arm
       return none
     | .spawn _ body => foldBlock body; return none
+  termination_by sizeOf e
+  decreasing_by
+    all_goals first
+      | decreasing_tactic
+      | (have lt := Array.sizeOf_lt_of_mem _mem; simp at lt ⊢; omega)
 
-  private partial def foldBlock (body : Array Stmt) : Fold Unit := do
-    for stmt in body do
+  def foldBlock (body : Array Stmt) : Fold Unit := do
+    for _mem : stmt in body do
       match stmt with
       | .bind _ _ e | .assign _ e | .assignField _ _ e | .capture _ e | .ret _ (some e)
       | .unpack _ _ e | .usingOwner _ _ e => discard <| foldExpr e
       | .branch e yes no => discard <| foldExpr e; foldBlock yes; foldBlock no
       | .loop e xs | .count _ e xs | .patternBind _ _ e xs => discard <| foldExpr e; foldBlock xs
       | .store _ i v => discard <| foldExpr i; discard <| foldExpr v
-      | .matchValue _ e arms => discard <| foldExpr e; for (_,_,xs) in arms do foldBlock xs
+      | .matchValue _ e arms => discard <| foldExpr e; for _arm : (_,_,xs) in arms do foldBlock xs
       | .taskScope _ xs => foldBlock xs
       | _ => pure ()
+  termination_by sizeOf body
+  decreasing_by
+    all_goals have outer := Array.sizeOf_lt_of_mem _mem
+    all_goals simp at outer <;> try omega
+    all_goals have inner := Array.sizeOf_lt_of_mem _arm
+    all_goals simp at inner
+    all_goals omega
 end
 
+end Constants
+
 def constants (c : Constants) (body : Array Stmt) : Except String Constants := do
-  return (← Pass.finish (foldBlock body) c).2
+  return (← Pass.finish (Constants.foldBlock body) c).2
 
 end Vive.Surface.Elaboration
