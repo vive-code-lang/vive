@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Optimization.Selected.Synchronized
+import Vive.Compiler.Optimization.Selected.Bridge
 
 /-! Check the engine selected independently on each side of the
 optimizer, sharing the serial witness already validated for this graph. -/
@@ -28,5 +28,13 @@ def inspect (p q : Checked) (root : String) (old : Ordinary p q root) (choices :
     | .error why => throw why
     | .ok _ => throw "the prepared graph selects a different interpreter"
   | _,_ => .error "missing selected or prepared worker"
+
+def compare (p q : Checked) (name : String) (old : Ordinary p q name) (choices : List Worker := []) :
+    Result (Comparison p q name) :=
+  match inspect p q name old choices with
+  | .ok proof => .ok (.direct proof)
+  | .error why => match switched? p q name choices with
+    | some proof => .ok (.switched proof)
+    | none => .error why
 
 end Vive.Compiler.Optimization.Selected
