@@ -91,7 +91,7 @@ def suite(work):
 
     cold, lib = build("cold", "--emit-dir", work/"c")
     readers(lib, "little", 4)
-    assert len(cold["checked"]) == 5 and len(cold["objects"]) == 6
+    assert len(cold["checked"]) == 5 and len(cold["objects"]) == 4, cold
     assert len([s for s in cold["objects"] if "wire_5f_copy" in s]) == 1
     assert any(cold["imported_bodies"].values())
     sites = json.loads((work/"c/bounds.json").read_bytes())
@@ -569,6 +569,21 @@ def propagated_effect(work):
     assert changed["checked"] == ["touch"] and changed["refreshed_packages"] == ["forwarder@1"], changed
     after = invoke(client,cache,"interface")["optimization"]["forward"]["during"]
     assert after["writes"] == 1
+    # Reopening a refreshed body can reuse its frame. Moving it must still
+    # update the located declaration that an archive consumer opens.
+    path = client/"lib.vive"
+    forward = path.read_text()
+    sibling = forward.replace("proc forward ", "proc sibling ")
+    archive = work/"forward.vpkg"
+    for line, text in ((2, forward + sibling), (6, sibling + forward)):
+        path.write_text(text)
+        report = invoke(client,cache,"pack","--body","forward","-o",str(archive))
+        assert "forward" in report["reused"]
+        with ZipFile(archive) as z:
+            members = json.loads(z.read("interface.json"))["members"]
+            i = next(i for i, m in enumerate(members) if m["signature"]["name"] == "forward")
+            body = json.loads(z.read(f"bodies/{i}.json"))
+            assert body["decl"]["body"][0]["location"] == f"forwarder@1/lib.vive:{line}"
 
 
 def resident_queue(work):
@@ -738,7 +753,12 @@ def helper_objects(work):
 
     observe(src, "one-caller", (9, 17))
     source.write_text(source.read_text().replace("add out n 1\n", "add out n 2\n"))
-    assert observe(src, "local-edit", (11, 17)) == {symbol["compute"]}
+    assert observe(src, "local-edit", (11, 17)) == {"vive_compute"}
+    local = source.read_text()
+    source.write_text(local.replace("add out n 10", "call compute n out ?"))
+    assert symbol["compute"] in observe(src, "shared-entry", (11, 11))
+    source.write_text(local)
+    observe(src, "private-entry", (11, 17))
     one = wrapper_package("single", ["compute"])
     invoke(one, cache, "pack", "-o", work/"single.vpkg")
     source.write_text(source.read_text().replace("add out n 10", "call bump n out ?"))

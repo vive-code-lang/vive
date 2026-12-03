@@ -13,6 +13,7 @@ private def target := [
   "32-bit C int, exact-width two's-complement types, signed __int128, arithmetic signed right shift and GCC/Clang overflow builtins",
   "Active zero-count helpers on LP64 implement the bit scans (Header.Counters.inspect checks the runtime bodies)",
   "Active selection helpers, if used, implement their word contracts (Header.Selection.inspect checks the runtime bodies)",
+  "The active word product helper, if used, returns both halves of the full product (Header.Product.inspect checks either body)",
   "Standard headers and macros, valid pointer parameters and their restrict contracts",
   "The C frontend's interpretation of this fragment, caller ABI, C compilation and machine execution remain trusted"]
 

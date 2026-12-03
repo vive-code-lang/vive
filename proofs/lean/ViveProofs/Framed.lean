@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Framed
 import ViveProofs.Divergence
 import ViveProofs.Divergence.Stuck
+import ViveProofs.Framed.Names
 import ViveProofs.Surface
 
 /-! A framed source query starts at the preserved tokens after layout,

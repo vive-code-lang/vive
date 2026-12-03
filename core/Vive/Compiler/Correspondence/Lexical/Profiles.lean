@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Scalar
 import Vive.Compiler.Correspondence.Lexical.Publication
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Supply
 import Vive.Compiler.Correspondence.Regions.Invocation
 import Vive.Compiler.Correspondence.Regions.Interpretation
 
@@ -16,12 +17,17 @@ def callArgs (args : List UInt64) (width := 1) : Slots :=
 
 abbrev start (q : CheckedProc) (args : List UInt64) (width := 1) := Machine.frame q (callArgs args width)
 
+@[simp] theorem callArgs_words (ws : Packet) (k : Nat) :
+    Borrowed.callArgs (ws.map Borrowed.Actual.word) k = callArgs ws k := by
+  simp [Borrowed.callArgs,callArgs,Function.comp_def,Borrowed.Actual.encode]
+
 structure Profile where
   symbol : String
   arity : Nat
+  params : Borrowed.Formals
   result : Shape
 
-abbrev Imports := String → Option Profile
+abbrev Imports := Request → Option Profile
 
 def isolated : Imports := fun _ => none
 
@@ -30,24 +36,31 @@ structure Worker where
   output : Nat
   result : Shape
   imports : Imports
+  ports : Ports
 
 def Worker.outputs (w : Worker) := List.range' w.output w.result.width
 
 abbrev Responses (σ : Type) := Region.Meaning Event (World σ)
 
 structure Agreement (imports : Imports) (p : Checked) (policy : RunPolicy)
-    (oracle : Provider.Oracle σ) (calls : Contract σ) (accepts : Responses σ) : Prop where
+    (oracle : Provider.Oracle σ) (calls : Contract σ) (accepts : Responses σ) (roots := Roots.empty) : Prop where
+  access : ∀ {name op d args before after_ value}, roots name = some d →
+    (accepts ⟨.access name op,args,value⟩ before after_ ↔
+      Access.apply op d before.1 args = (value,after_.1) ∧ after_.2 = before.2)
   runs : entails calls (actual p policy oracle)
-  produce : ∀ {name sig args a value b}, imports name = some sig → args.length = sig.arity →
+  produce : ∀ {name sig args actuals a value b}, imports name = some sig →
+    sig.params.provide roots name args = some actuals →
     accepts ⟨name,args,value⟩ a b → ∃ slots,
-      Invoked p oracle calls sig.symbol (callArgs args sig.result.width) a (.returned value.isSome slots) b ∧
-      published sig.arity sig.result value slots
-  observe : ∀ {name sig args a stop b}, imports name = some sig → args.length = sig.arity →
-    Invoked p oracle calls sig.symbol (callArgs args sig.result.width) a stop b → ∃ value slots,
+      Invoked p oracle calls sig.symbol (Borrowed.callArgs actuals sig.result.width) a (.returned value.isSome slots) b ∧
+      published sig.arity sig.result value slots ∧ Borrowed.returned actuals slots
+  observe : ∀ {name sig args actuals a stop b}, imports name = some sig →
+    sig.params.provide roots name args = some actuals →
+    Invoked p oracle calls sig.symbol (Borrowed.callArgs actuals sig.result.width) a stop b → ∃ value slots,
       accepts ⟨name,args,value⟩ a b ∧ stop = .returned value.isSome slots ∧
-      published sig.arity sig.result value slots
+      published sig.arity sig.result value slots ∧ Borrowed.returned actuals slots
 
 theorem Agreement.isolated : Agreement Lexical.isolated p policy oracle (actual p policy oracle) accepts where
+  access := fun h => by cases h
   runs := fun r => r
   produce := fun h => by cases h
   observe := fun h => by cases h

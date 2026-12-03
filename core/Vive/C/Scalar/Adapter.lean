@@ -124,15 +124,15 @@ def Adapter.start (a : Adapter) (w : Worker) (xs : List Int) (caller : Store) : 
 /-- Execute one modeled wrapper call. Inputs are the mathematical values
     of its C parameters after argument conversion. Fuel counts worker blocks. -/
 def Adapter.invoke (a : Adapter) (w : Worker) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat)
-    (texts : List String := []) : Status :=
+    (texts : List String := []) (read := Worker.resolve texts) : Status :=
   match a.start w xs caller with
   | .error status => status
-  | .ok initial => a.finish dest caller (Program.inUnit texts w fuel initial)
+  | .ok initial => a.finish dest caller (Program.inUnit texts w fuel initial read)
 
 def runExport (wrapper worker : String) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat)
-    (texts : List String := []) : Status :=
-  match Parser.parseAdapter wrapper, Parser.parseWorker worker with
-  | some a, some w => a.invoke w xs dest caller fuel texts
+    (texts : List String := []) (read := Parser.parseWorker) : Status :=
+  match Parser.parseAdapter wrapper, read worker with
+  | some a, some w => a.invoke w xs dest caller fuel texts (Worker.resolveWith read texts)
   | _, _ => .undefined
 
 end Vive.C.Scalar

@@ -19,7 +19,7 @@ def body : Next → Job
 def memory : Next → Memory
   | .stop _ m | .next _ _ m => m
 
-private def replace (m : Memory) : Next → Next
+def replace (m : Memory) : Next → Next
   | .stop s _ => .stop s m
   | .next f ks _ => .next f ks m
 
@@ -33,7 +33,7 @@ private theorem useOp (site : f.proc.code[f.pc]? = some (.step op y n)) (admit :
   simp [Machine.advance,site,bind,Except.bind,pure,Except.pure]
   split <;> simp_all [primitive,plain]
 
-private theorem lifted {f : Machine.Frame} (ok : f.proc.code[f.pc]?.any basic)
+theorem lifted {f : Machine.Frame} (ok : f.proc.code[f.pc]?.any basic)
     (move : Machine.advance p policy f stack m = .ok u) (other : Memory) :
     Machine.advance p policy f stack other = .ok (replace (apply other (Thread.write ⟨f,stack⟩)) u) := by
   cases InstructionStep.observed move with
@@ -59,6 +59,12 @@ theorem machine (ok : f.proc.code[f.pc]?.any basic)
   rw [lifted ok move other,Except.map,body_replace]
   have same := Except.ok.inj (move.symm.trans (lifted ok move m))
   exact ⟨rfl,(congrArg memory same).trans (memory_replace u)⟩
+
+theorem replayed (ok : f.proc.code[f.pc]?.any basic)
+    (move : Machine.advance p policy f stack m = .ok u) (other : Memory) :
+    (Machine.advance p policy f stack other).map (fun v => (body v,memory v)) =
+      .ok (body u,apply other (Thread.write ⟨f,stack⟩)) := by
+  rw [lifted ok move other,Except.map,body_replace,memory_replace]
 
 /-- The call/return path also moves grant and bank records. Project
     only the resulting frame, continuation stack and byte store. -/

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module
 import ViveProofs.CoreSyntax.File.Bodies
-import ViveProofs.CoreSyntax.File.Location
+import ViveProofs.CoreSyntax.File.Index
 
 /-! The physical file path in the public Core reader. The source
     selects this path when the declaration pass needs no logical
@@ -13,7 +13,7 @@ open Header (bind_iff)
 
 /-- Check for directives both at top level and inside a procedure. -/
 def physical (slice : Substring) :=
-  (Bodies.directive {} ⟨0,slice⟩ none).isNone && !(slice.trimLeft.dropPrefix? "surface ".toSubstring).isSome
+  (Bodies.directive {} ⟨0,slice⟩ none).isNone && !Braced.starts slice
 
 def direct (source : String) := !needsFrameImports source && !Rows.any source (!physical ·)
 

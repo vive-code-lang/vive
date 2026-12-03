@@ -62,11 +62,15 @@ private theorem plan_agree (h : Same w z n) (bound : needs p ≤ n) : p.run w = 
     simp only [needs] at bound
     rw [Plan.run,Plan.run,test_agree (t := t) h (by omega),l (by omega),r (by omega)]
 
+deriving instance DecidableEq for Plan
+
 structure Bindings (entry : Plan) where
   homes : Homes
+  plans : List Plan
   facts : Facts
   next : Nat
   input : needs entry ≤ next
+  extra : ∀ p ∈ plans, needs p ≤ next
   claimed : ∀ f ∈ facts, through f.test ≤ next
   used : ∀ (i : Nat) a, homes[i]?.join = some a → limit a ≤ next
 
@@ -75,9 +79,11 @@ variable {entry : Plan}
 
 def initial (entry : Plan) (homes : Homes) : Bindings entry where
   homes := homes
+  plans := []
   facts := []
   next := max (needs entry) (occupiedThrough homes.toList)
   input := Nat.le_max_left _ _
+  extra := by simp
   claimed := by simp
   used := by
     intro i a found
@@ -88,9 +94,11 @@ def initial (entry : Plan) (homes : Homes) : Bindings entry where
 
 def put (s : Bindings entry) (i : Nat) (a : Atom) : Bindings entry where
   homes := s.homes.set! i (some a)
+  plans := s.plans
   facts := s.facts
   next := max s.next (limit a)
   input := Nat.le_trans s.input (Nat.le_max_left _ _)
+  extra := fun p h => Nat.le_trans (s.extra p h) (Nat.le_max_left _ _)
   claimed := fun f h => Nat.le_trans (s.claimed f h) (Nat.le_max_left _ _)
   used := by
     intro j x found
@@ -104,9 +112,11 @@ def put (s : Bindings entry) (i : Nat) (a : Atom) : Bindings entry where
 
 def forget (s : Bindings entry) (i : Nat) : Bindings entry where
   homes := s.homes.set! i none
+  plans := s.plans
   facts := s.facts
   next := s.next
   input := s.input
+  extra := s.extra
   claimed := s.claimed
   used := by
     intro j x found
@@ -119,15 +129,33 @@ def forget (s : Bindings entry) (i : Nat) : Bindings entry where
 
 def learn (s : Bindings entry) (t : Test) (b : Bool) : Bindings entry where
   homes := s.homes
+  plans := s.plans
   facts := ⟨t,b⟩ :: s.facts
   next := max s.next (through t)
   input := Nat.le_trans s.input (Nat.le_max_left _ _)
+  extra := fun p h => Nat.le_trans (s.extra p h) (Nat.le_max_left _ _)
   used := fun i a h => Nat.le_trans (s.used i a h) (Nat.le_max_left _ _)
   claimed := by
     intro f hit
     rcases List.mem_cons.mp hit with rfl | tail
     · exact Nat.le_max_right _ _
     · exact Nat.le_trans (s.claimed f tail) (Nat.le_max_left _ _)
+
+def require (s : Bindings entry) (p : Plan) : Bindings entry where
+  homes := s.homes
+  plans := p :: s.plans
+  facts := s.facts
+  next := max s.next (needs p)
+  input := Nat.le_trans s.input (Nat.le_max_left _ _)
+  claimed := fun f h => Nat.le_trans (s.claimed f h) (Nat.le_max_left _ _)
+  used := fun i a h => Nat.le_trans (s.used i a h) (Nat.le_max_left _ _)
+  extra := by
+    intro r mem
+    rcases List.mem_cons.mp mem with rfl | past
+    · exact Nat.le_max_right _ _
+    · exact Nat.le_trans (s.extra r past) (Nat.le_max_left _ _)
+
+def context (s : Bindings entry) := s.plans.foldr Plan.both entry
 
 def fresh (s : Bindings entry) (i : Nat) := s.put i (.word s.next)
 
@@ -140,7 +168,7 @@ def narrow (s : Bindings entry) (a : Atom) (b : Interval) :=
 
 def bounded (s : Bindings entry) (i : Nat) (b : Interval) := (s.fresh i).narrow (.word s.next) b
 
-def infer (s : Bindings entry) (a : Atom) : Interval := Results.infer entry s.facts a
+def infer (s : Bindings entry) (a : Atom) : Interval := Results.infer s.context s.facts a
 
 end Bindings
 
@@ -148,15 +176,16 @@ structure Known {entry : Plan} (s : Bindings entry) (slots : Slots) (w : Words) 
   env : Knows w s.homes slots
   valid : entry.run w
   path : Holds w s.facts
+  extra : ∀ p ∈ s.plans, p.run w
 
 namespace Known
 variable {s : Bindings entry}
 
 theorem initial (valid : entry.run w) (env : Knows w homes slots) :
-    Known (Bindings.initial entry homes) slots w := ⟨env,valid,holds_nil⟩
+    Known (Bindings.initial entry homes) slots w := ⟨env,valid,holds_nil,by simp [Bindings.initial]⟩
 
 private theorem same (h : Known s slots w) (eq : Same w z s.next) : Known s slots z := by
-  refine ⟨⟨h.env.size,?_⟩,?_,?_⟩
+  refine ⟨⟨h.env.size,?_⟩,?_,?_,?_⟩
   · intro i a hit
     rw [← atom_agree eq (s.used i a hit)]
     exact h.env.cell i a hit
@@ -165,13 +194,16 @@ private theorem same (h : Known s slots w) (eq : Same w z s.next) : Known s slot
   · intro f hit
     rw [← test_agree eq (s.claimed f hit)]
     exact h.path f hit
+  · intro p hit
+    rw [← plan_agree eq (s.extra p hit)]
+    exact h.extra p hit
 
 theorem put (h : Known s slots w) (a : Atom) :
     Known (s.put i a) (slots.set! i (some (.word (a.get w)))) w :=
-  ⟨h.env.put i a,h.valid,h.path⟩
+  ⟨h.env.put i a,h.valid,h.path,h.extra⟩
 
 theorem forget (h : Known s slots w) : Known (s.forget i) (slots.set! i none) w := by
-  refine ⟨⟨by simp [Bindings.forget,h.env.size],?_⟩,h.valid,h.path⟩
+  refine ⟨⟨by simp [Bindings.forget,h.env.size],?_⟩,h.valid,h.path,h.extra⟩
   intro j x found
   by_cases same : i = j
   · subst j
@@ -181,7 +213,19 @@ theorem forget (h : Known s slots w) : Known (s.forget i) (slots.set! i none) w 
     exact h.env.cell j x found
 
 theorem learn (h : Known s slots w) (b : t.run w = yes) : Known (s.learn t yes) slots w :=
-  ⟨h.env,h.valid,holds_cons.mpr ⟨b,h.path⟩⟩
+  ⟨h.env,h.valid,holds_cons.mpr ⟨b,h.path⟩,h.extra⟩
+
+theorem require (h : Known s slots w) (ok : p.run w) : Known (s.require p) slots w :=
+  ⟨h.env,h.valid,h.path,List.forall_mem_cons.mpr ⟨ok,h.extra⟩⟩
+
+private theorem joint {ps : List Plan} (valid : entry.run w) (h : ∀ p ∈ ps, p.run w) : (ps.foldr Plan.both entry).run w := by
+  induction ps with
+  | nil => exact valid
+  | cons _ _ ih =>
+    obtain ⟨head,tail⟩ := List.forall_mem_cons.mp h
+    exact Bool.and_eq_true_iff.mpr ⟨head,ih tail⟩
+
+theorem context (h : Known s slots w) : s.context.run w := joint h.valid h.extra
 
 theorem fresh (h : Known s slots w) (v : UInt64) :
     ∃ z, Known (s.fresh i) (slots.set! i (some (.word v))) z ∧ z s.next = v := by
@@ -191,7 +235,7 @@ theorem fresh (h : Known s slots w) (v : UInt64) :
   exact ⟨z,by simpa [Bindings.fresh,Atom.get,z] using assigned,by simp [z]⟩
 
 theorem infer (h : Known s slots w) (a : Atom) : (s.infer a).Covers (a.get w) :=
-  infer_cover h.valid h.path
+  infer_cover h.context h.path
 
 private theorem lower (h : Known s slots w) (b : n ≤ (a.get w).toNat) : Known (s.lower a n) slots w := by
   unfold Bindings.lower

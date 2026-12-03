@@ -28,7 +28,7 @@ theorem ofModule_iff : ofModule m key = some defn ↔
 theorem module_produces : (ofModule m).produces name args value ↔
     ∃ fn proc log, findFunction m name = some fn ∧ Procedure.read m.types fn = .ok proc ∧
       args.length = proc.arity ∧ proc.yields args log value ∧
-      ∀ ev ∈ log, (ofModule m).produces ev.name ev.args ev.answer := by
+      ∀ ev ∈ log, (ofModule m).Answers (Request.localKey some ev.request) ev.args ev.answer := by
   constructor
   · intro h
     cases h with
@@ -41,7 +41,7 @@ theorem module_produces : (ofModule m).produces name args value ↔
 theorem module_return : (ofModule m).returns name args value ↔
     ∃ fn proc log, findFunction m name = some fn ∧ Procedure.read m.types fn = .ok proc ∧
       args.length = proc.arity ∧ proc.yields args log (Packet.atom value) ∧
-      ∀ ev ∈ log, (ofModule m).produces ev.name ev.args ev.answer := module_produces
+      ∀ ev ∈ log, (ofModule m).Answers (Request.localKey some ev.request) ev.args ev.answer := module_produces
 
 end Program
 

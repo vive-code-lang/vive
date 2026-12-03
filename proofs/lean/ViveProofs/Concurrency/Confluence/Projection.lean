@@ -99,10 +99,10 @@ private theorem settle {l r : Task} (wait : ∀ side, turn tick l r ≠ .child s
     | cases ran; exact ⟨.faultRight,rfl⟩
     | obtain ⟨_,_,out⟩ := Result.bind_ok ran; cases out; exact ⟨.collect,rfl⟩
 
-private theorem childLeft (selected : turn tick l r = .child .left) : phase l = .live := by
+theorem childLeft (selected : turn tick l r = .child .left) : phase l = .live := by
   cases x : phase l <;> cases y : phase r <;> simp_all [turn,Vive.Compiler.Correspondence.Scheduling.choose]
 
-private theorem childRight (selected : turn tick l r = .child .right) : phase r = .live := by
+theorem childRight (selected : turn tick l r = .child .right) : phase r = .live := by
   cases x : phase l <;> cases y : phase r <;> simp_all [turn,Vive.Compiler.Correspondence.Scheduling.choose]
 
 private theorem visit {P : Thread → Prop} (live : phase t = .live) (allowed : ∀ f ∈ picked tick t, P f)

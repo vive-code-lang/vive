@@ -372,6 +372,8 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
     | .slots elem, none =>
       pure ("!" ++ e.layout.slotFunction elem "has" ++ "(&" ++ root ++ ", " ++ index ++ ")",
         e.layout.typedCell elem root index)
+    | .buf elem, none =>
+      pure (index ++ " >= " ++ root ++ ".len", e.layout.typedCell elem root index)
     | .buf elem, some (start,size) =>
       let first := e.place start
       let count := e.place size

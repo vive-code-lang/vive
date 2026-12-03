@@ -46,21 +46,21 @@ def Span.cClipPrefix (s : Span) (word : Arg → String) (extent : String)
 
 /-- Render the dynamic conditions of the lane plan's separation rules. -/
 def Plan.cSeparationTests (plan : Plan p) (count : String) (place : Nat → String)
-    (arg : Arg → String) (admitted : Bool) : List String := Id.run do
-  let some stores := plan.body.store | return []
-  let dst := stores.window
-  let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
-  let apart := fun (src : Span) (n : String) =>
-    s!"!vv_byte_ranges_overlap({address src}, {src.envelopeExpr arg n}, {address dst.first}, {dst.envelopeExpr arg n})"
-  let width := toString plan.groupWidth
-  return (plan.separationRules admitted).filterMap fun (src, rule) => match rule with
-    | .disjointViews | .admittedLoans | .sameLane | .forwardOnly => none
-    | .disjointPrefix => some (apart src count)
-    | .identicalOrDisjointPrefix =>
-      some s!"(({src.indexExpr arg}) == ({dst.first.indexExpr arg}) || {apart src count})"
-    | .disjointGroup => some (apart src width)
-    | .identicalOrDisjointGroup =>
-      some s!"(({address src}) == ({address dst.first}) || {apart src width})"
+    (arg : Arg → String) (admitted : Bool) : List String :=
+  plan.body.stores.toList.zipIdx.flatMap fun (stores,i) =>
+    let dst := stores.window
+    let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
+    let apart := fun (src : Span) (n : String) =>
+      s!"!vv_byte_ranges_overlap({address src}, {src.envelopeExpr arg n}, {address dst.first}, {dst.envelopeExpr arg n})"
+    let width := toString plan.groupWidth
+    (plan.separationRules admitted i).filterMap fun (src, rule) => match rule with
+      | .disjointViews | .admittedLoans | .sameLane | .forwardOnly => none
+      | .disjointPrefix => some (apart src count)
+      | .identicalOrDisjointPrefix =>
+        some s!"(({src.indexExpr arg}) == ({dst.first.indexExpr arg}) || {apart src count})"
+      | .disjointGroup => some (apart src width)
+      | .identicalOrDisjointGroup =>
+        some s!"(({address src}) == ({address dst.first}) || {apart src width})"
 
 /-- Check even unused gathers: the scalar access can refuse. A table must
     remain disjoint from the destination for the entire lifted loop. -/
@@ -73,10 +73,8 @@ def Plan.cGatherTests (plan : Plan p) (place : Nat → String) (arg : Arg → St
   return extents.toList.flatMap fun (view,bytes) =>
     let src := place view
     let fits := s!"{src}.len >= {arg (.lit bytes.toUInt64)}"
-    match plan.body.store with
-    | none => [fits]
-    | some store =>
+    fits :: plan.body.stores.toList.map fun store =>
       let dst := place store.window.first.view
-      [fits, s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)"]
+      s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)"
 
 end Vive.Core.Loops.Lanes

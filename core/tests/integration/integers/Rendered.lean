@@ -99,6 +99,32 @@ private def selectionCase : IO Unit := do
   unless (dest 3).bind Cell.contents == some 42 do throw (IO.userError "incorrect selected event")
   let .undefined := run [1,1,42] | throw (IO.userError "expected a read of the unchosen uninitialized argument")
 
+-- The alternate edge still enters the high assignment directly.
+private def literalCase : IO Unit := do
+  let (q,w,text) ← readImage "bench/optimizer/literal-branches/branches.vive" "joined"
+  for (x,y,bypass,expected) in [(0,1,0,7),(0,0,0,2^63+7),(0,1,1,2^63+7)] do
+    let .returned true dest := runWorker text w.address w.blocks.length (w.storage [x,y,bypass])
+      | throw (IO.userError "expected the literal branch to return")
+    unless (dest 3).bind Cell.contents == some expected do throw (IO.userError "incorrect selected literal")
+  let wrong := text.replace " ^ ((UINT64_C(0) -" " | ((UINT64_C(0) -"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "missing altered literal branch")
+  if (ScalarC.Workers.certify q parsed).isOk then throw (IO.userError "validated an altered selection mask")
+
+private def productCase : IO Unit := do
+  let header ← IO.FS.readFile "runtime/vive_core.h"
+  let (_,w,text) ← readImage "std/owned_hash_map.vive" "hm_word_home"
+  let maxWord : Int := 2^64-1
+  let .returned true out := runWorker text w.address w.blocks.length (w.storage [maxWord-1,maxWord])
+    | throw (IO.userError "expected home bucket computation to return")
+  for (wide,shift,altered) in [(true,"full >> 64","full >> 63"),(false,"carry >> 32","carry >> 31")] do
+    let some linked := Header.Product.inspect wide header | throw (IO.userError "failed to inspect word product")
+    let some (hi,lo) := linked.fn.apply maxWord.toNat.toUInt64 maxWord.toNat.toUInt64
+      | throw (IO.userError "undefined product")
+    unless (out 1).bind Cell.contents == some hi.val && hi.val == maxWord-1 && lo.val == 1 do
+      throw (IO.userError "incorrect high or low product field")
+    if (Header.Product.inspect wide (header.replace shift altered)).isSome then
+      throw (IO.userError "validated a misaligned product field")
+
 private def groupCase : IO Unit := do
   let path := "std/rational.vive"
   let name := "word_fraction"
@@ -147,6 +173,23 @@ private def countCase : IO Unit := do
   if (Header.Counters.inspect ⟨false,false⟩ (header.replace "word >>= 1;" "word <<= 1;")).isSome then
     throw (IO.userError "validated an incorrect portable shift")
 
+private def signExtendCase : IO Unit := do
+  let name := "word_sign_extend"
+  let source ← Vive.Compiler.load "std/signed_arithmetic.vive"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare graph name "signed_" false)
+  let unit ← IO.ofExcept l.render
+  let inspect := ScalarC.inspectBody l.graph name (l.toModule.symbol name)
+  let img ← IO.ofExcept (inspect unit)
+  worker img 0x180 8 (some (2^64-128))
+  worker img (2^63) 64 (some (2^63))
+  worker img (2^63) 0 (some 0)
+  worker img 3 65 none
+  for (before,after) in [("ashr64","other_ashr64"), ("value >> k","value >> 1"), ("return -1 -","return 0 -")] do
+    let declarations := unit.declarations.map (·.replace before after)
+    if (inspect {unit with declarations}).isOk then
+      throw (IO.userError s!"accepted a shifted result after changing {before} to {after}")
+
 private def popcountCase : IO Unit := do
   let source := "std/bit_count.vive"
   let run := fun (w : Worker) (text : String) (x : Int) =>
@@ -175,12 +218,30 @@ private def sumCase : IO Unit := do
       unless ok && result == some (n*(n+1)/2 : Int) do throw (IO.userError "incorrect triangular sum")
     else if ok then throw (IO.userError "expected the input bound to refuse")
 
+-- The counter can be reset on every lap, making termination depend on
+-- its input mask. Check both physical and projected control graphs.
+private def loopCase : IO Unit := do
+  let (q,w,text) ← readImage "bench/structured-loops/rounds.vive" "progress"
+  let some physical := Parser.parsePhysical text | throw (IO.userError "missing loop worker")
+  for graph in [physical,w] do
+    let apply := fun (x : Int) => graph.run graph.address 400 ⟨graph.entry,graph.storage [x]⟩
+    let .running _ := apply 0 | throw (IO.userError "loop left the resetting lap")
+    let .returned true out := apply (2^64-1) | throw (IO.userError "loop failed to return")
+    unless (out 1).bind Cell.contents == some 23 do throw (IO.userError "incorrect result after the final lap")
+  let wrong := text.replace "continue;" "goto L12;"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "missing mutated loop worker")
+  if (ScalarC.Workers.certify q parsed).isOk then throw (IO.userError "validated an early loop exit")
+
 def main : IO Unit := do
+  loopCase
+  signExtendCase
   popcountCase
   sumCase
   countCase
   groupCase
   selectionCase
+  literalCase
+  productCase
   divisionCase
   let path := "../surface/spec/examples/checked-division.vive"
   optimizedCase path "quotient" [(23,4,some 5),(1,0,none)]

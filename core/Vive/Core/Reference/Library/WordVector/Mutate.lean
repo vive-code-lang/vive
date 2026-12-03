@@ -6,15 +6,7 @@ import Vive.Core.Reference.Library.Adapter.Cases
     words. A consuming finalizer leaves its owner slot vacant. -/
 namespace Vive.Core.Reference.Library.WordVector
 
-inductive Arity where | zero | one | two
-  deriving DecidableEq
-
-def Arity.size : Arity → Nat | .zero => 0 | .one => 1 | .two => 2
-
-def Arity.frame (v a b tag out : α) : Arity → Array α
-  | .zero => #[v,tag,out]
-  | .one => #[v,a,tag,out]
-  | .two => #[v,a,b,tag,out]
+export Adapter (Arity)
 
 def Request.args (r : Request) (n : Arity) :=
   n.frame (some r.vec.owner) (word r.a) (word r.b) none none

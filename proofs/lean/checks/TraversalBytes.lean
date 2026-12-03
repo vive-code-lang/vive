@@ -22,6 +22,7 @@ run_cmd
   let program ← IO.ofExcept (Supplied.certify client "run")
   discard <| IO.ofExcept (visitor program "visit" .serial)
   discard <| IO.ofExcept (walk program "walk")
+  discard <| IO.ofExcept (run program)
 
   -- On a representable byte the two visitors report the same Err(19).
   -- Only the original performs the store before that return.
@@ -40,3 +41,9 @@ run_cmd
   let altered ← Supplied.Snapshot.load path lib (.ofList [(path.toString,text)])
   let t ← IO.ofExcept (Supplied.certify altered "run")
   if (walk t "walk").isOk then throwError "accepted a cast trap before the visitor"
+
+  -- This change preserves the public result for nonempty views.
+  let text := source.replace "store_byte(input,0,201)" "store_byte(input,0,200)"
+  let altered ← Supplied.Snapshot.load path lib (.ofList [(path.toString,text)])
+  let t ← IO.ofExcept (Supplied.certify altered "run")
+  if (run t).isOk then throwError "accepted the wrong parent edit after refusal"

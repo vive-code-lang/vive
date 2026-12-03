@@ -3,28 +3,31 @@ import ViveProofs.Libraries.SearchWindow
 import ViveProofs.Libraries.Bytes
 import ViveProofs.Libraries.WordMap
 import ViveProofs.Libraries.WordVector
+import ViveProofs.Libraries.WordDeque
 
 /-!
 # Functional specifications of authored libraries
 
 With a `Supplied.Snapshot` of the library and its Core provider,
-`WordMap.certifyModule`, `Bytes.certifyModule` and `Search.certifyModule`
-produce a `Libraries.Complete` certificate. `Complete.exact` identifies
+`WordVector.certifyModule`, `WordMap.certifyModule`, `Bytes.certifyModule`
+and `Search.certifyModule` produce a `Libraries.Complete` certificate. `Complete.exact` identifies
 every public function in the parsed source. `checked` supplies its
-operation-specific proof for the actual selected graph. For map
+operation-specific proof for the actual selected graph. For collection
 bindings, `Forwarding` derives one caller per declaration. The client
 retains the entire original source capture and its provider.
 `Supplied.prepare` reuses one admission across all selections.
 
-For S-LIBRARY-023–027, `WordVector.certifyRead` checks all six
-read operations. The search proof locates the loop head and index
-in the actual selected instructions, checks the setup, backedge
-and terminal cases, and proves the first matching index. A miss
-reports the appropriate empty variant. All views, input scalars
-and allocation state survive. `WordVector.certifyEdit` covers pop,
-replacement, swap, swap-removal and release. The edit proofs identify
-the exact changed slots, retained scalar inputs and untouched memory.
-See `checks/WordVector.lean`.
+For S-LIBRARY-023–028/031/039 and VC-007, `WordVector.certifyModule`
+checks all 25 public operations. Each has an exact result, scalar
+snapshots, owner state, allocation history and instruction bound.
+The precondition for an incoming owner is a list of word values with
+length ≤ capacity < 2^64. Search returns the first matching index.
+Insertion and removal preserve order, and swap-removal moves the
+last word into the gap. Split returns the suffix in a second owner,
+append moves words while retaining the empty donor, and resize
+shortens the prefix or fills the extension from its scalar argument.
+The dedup certificate connects the selected scan and compacting
+pass to `List.eraseReps`. See `checks/WordVector.lean`.
 
 For S-LIBRARY-032 and S-LIBRARY-035, `Libraries.WordMap.certify`
 checks lookup, membership, length, usable capacity, emptiness and

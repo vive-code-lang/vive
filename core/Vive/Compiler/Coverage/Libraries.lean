@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Libraries.WordMap
 import Vive.Compiler.Coverage.Libraries.WordVector
+import Vive.Compiler.Coverage.Libraries.WordDeque
 import Vive.Core.Reference.Library.Search.Window.Adapter
 import Vive.Core.Reference.Library.Bytes.Fill
 import Vive.Core.Reference.Library.Bytes.Reverse
@@ -80,6 +81,6 @@ def librarySemantics (p : Checked) (proc : CheckedProc) : Option Value :=
   | some Ty.span => search p proc
   | some Ty.mutbytes => byteEdit proc
   | some Ty.bytes => byteRead p proc
-  | _ => Libraries.map? p proc <|> Libraries.vector? p proc
+  | _ => Libraries.map? p proc <|> Libraries.vector? p proc <|> Libraries.deque? p proc
 
 end Vive.Compiler.Coverage

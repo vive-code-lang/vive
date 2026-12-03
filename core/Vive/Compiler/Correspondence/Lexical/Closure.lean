@@ -15,14 +15,22 @@ include ok in
 private theorem backwards (runs : entails calls (actual b.graph policy oracle)) (correct : entails calls b.correct) :
     Agreement (b.imports d) b.graph policy oracle calls
       (fun e x y => b.answers d e x y ∧ Offered (b.imports d) b.graph oracle calls e x y) where
+  access := fun h => by cases h
   runs := runs
-  produce := fun h _ answer => Offered.get h answer.2
+  produce := by
+    intro key sig args xs a val z imp prepared answer
+    obtain ⟨_,rfl⟩ := ok.plain imp prepared
+    rw [callArgs_words]
+    obtain ⟨s,ran,out⟩ := Offered.get imp answer.2
+    exact ⟨s,ran,out,Borrowed.returned_words args⟩
   observe := by
-    intro name sig args a stop z imported arity ran
+    intro name sig args xs a stop z imported supplied_ ran
+    obtain ⟨arity,rfl⟩ := ok.plain imported supplied_
+    rw [callArgs_words] at ran
     obtain ⟨key,resolved,m,rfl⟩ := ok.imported imported
     obtain ⟨v,slots,returns,out,rfl,same⟩ := m.invoked correct arity ran
     have reply : b.answers d ⟨name,args,v⟩ a z := ⟨by rw [resolved]; exact returns,same⟩
-    exact ⟨v,slots,⟨reply,m.profile,imported,slots,ran,out⟩,rfl,out⟩
+    exact ⟨v,slots,⟨reply,m.profile,imported,slots,ran,out⟩,rfl,out,Borrowed.returned_words args⟩
 
 include ok in
 theorem correct : entails (actual b.graph policy oracle) b.correct := by
@@ -58,23 +66,29 @@ private theorem supplied {m : Region.Meaning Event δ} (ok : ∀ ev ∈ log, m e
   | cons x _ ih => exact .cons (ok x (by simp)) (ih (fun e h => ok e (List.mem_cons_of_mem _ h)))
 
 private theorem forwards {b : Family} (ok : b.Closed) (d : Definition) (log : List Event)
-    (ih : ∀ e ∈ log, ∀ {key}, d.resolve e.name = some key → ∀ (m : Member b key) x,
+    (ih : ∀ e ∈ log, ∀ {key}, d.target e.request = some key → ∀ (m : Member b key) x,
       m.realizes policy oracle x e.args e.answer) :
     Agreement (b.imports d) b.graph policy oracle (actual b.graph policy oracle)
       (fun e x y => (e ∈ log ∧ x = y) ∨ Offered (b.imports d) b.graph oracle (actual b.graph policy oracle) e x y) where
+  access := fun h => by cases h
   runs := fun h => h
   produce := by
-    intro n sig args a value z imp _ offer
+    intro n sig args xs a value z imp prepared offer
+    obtain ⟨_,rfl⟩ := ok.plain imp prepared
+    rw [callArgs_words]
     rcases offer with ⟨mem,rfl⟩|seen
     · obtain ⟨key,resolved,m,rfl⟩ := ok.imported imp
       obtain ⟨slots,ran,out⟩ := ih ⟨n,args,value⟩ mem resolved m a
-      exact ⟨slots,.internal m.selected m.internal ran,out⟩
-    · exact Offered.get imp seen
+      exact ⟨slots,.internal m.selected m.internal ran,out,Borrowed.returned_words args⟩
+    · obtain ⟨s,ran,out⟩ := Offered.get imp seen
+      exact ⟨s,ran,out,Borrowed.returned_words args⟩
   observe := by
-    intro n sig args a stop z imported arity ran
+    intro n sig args xs a stop z imported supplied_ ran
+    obtain ⟨arity,rfl⟩ := ok.plain imported supplied_
+    rw [callArgs_words] at ran
     obtain ⟨key,_,m,rfl⟩ := ok.imported imported
     obtain ⟨v,slots,_,out,rfl,_⟩ := m.invoked ok.correct arity ran
-    exact ⟨v,slots,.inr ⟨m.profile,imported,slots,ran,out⟩,rfl,out⟩
+    exact ⟨v,slots,.inr ⟨m.profile,imported,slots,ran,out⟩,rfl,out,Borrowed.returned_words args⟩
 
 private theorem realize {b : Family} (ok : b.Closed) (run : b.program.Answers name args value) :
     ∀ {key}, name = some key → ∀ (m : Member b key) world, m.realizes policy oracle world args value := by
