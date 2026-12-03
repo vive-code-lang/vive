@@ -78,6 +78,27 @@ theorem Formed.unscoped (ty : Formed (findDecl? rs Record.name) ps false t) : t.
   | named hit _ _ _ allowed _ => exact nominal_unscoped hit (Bool.eq_false_iff.mpr (fun h => Bool.noConfusion (allowed h)))
   | _ => rfl
 
+theorem Formed.unanchored (ty : Formed (findDecl? rs Record.name) ps false t) : t.scopeRoot? rs = none := by
+  cases ty with
+  | @named n r _ args hit _ _ _ allowed _ =>
+    have disabled : r.isScoped = false := Bool.eq_false_iff.mpr (fun h => Bool.noConfusion (allowed h))
+    have no : r.anchor = none ∧ r.pairedFields = none := by simpa [Record.isScoped] using disabled
+    change (findDecl? rs Record.name n).bind _ = none
+    rw [hit]
+    change r.anchor.bind _ = none
+    rw [no.1]; rfl
+  | _ => rfl
+
+theorem Signature.scoped (h : Signature g) (bound : i < g.slots.size)
+    (roots : (g.roots i).isSome) (notLoan : (g.ty i).isLoan = false) : ((g.ty i).scopedRoots? g.records).isSome := by
+  have valid := (h.declared bound).2
+  cases eq : ((g.ty i).scopedRoots? g.records) <;> try rfl
+  unfold Env.ty at eq
+  simp only [Typing.RootsMatch,eq] at valid
+  have some_ : (g.slot i).origins.isSome := by
+    cases o : (g.slot i).origins <;> first | rfl | simp [Env.roots,Typing.origins,o] at roots
+  exact Bool.noConfusion (notLoan.symm.trans (valid some_).1)
+
 def pairedRole (r : Record) (f : Field) := r.pairedFields.any fun (a,b) => f.name == a || f.name == b
 
 theorem Nominal.positions (nom : Nominal rs r) (flags : Anchors r) (host : r.isHostView = false) (empty : r.anchor = none)
