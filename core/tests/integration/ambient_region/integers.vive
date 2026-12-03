@@ -24,3 +24,16 @@ fn signed_samples input:bytes output:mutbytes count
     invoke signed_sample raw y ?
     output.u64le[i * 8] = y.bits
     drop y
+
+private ambient below f32.region_expr x0 < x1
+
+fn less_row a b:bytes out:mutbytes count
+  for i in 0..count
+    let x y:f32
+    left = a.u32le[i * 4]?
+    right = b.u32le[i * 4]?
+    fp.from_bits x left ?
+    fp.from_bits y right ?
+    invoke below x y yes ?
+    out.u32le[i * 4] = yes
+    drop x, y, yes

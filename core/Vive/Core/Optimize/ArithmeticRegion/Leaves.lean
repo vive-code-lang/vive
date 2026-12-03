@@ -25,6 +25,9 @@ def Leaf.ofAmbient? (op : AmbientOp) : Option Leaf := do
   match op with
   | .fromU32 .binary64 => return .fromWord
   | .convert src dst => return .convert src dst
+  | .expressionCall p (.compare cmp x y) .region =>
+    guard (arithmetic x && arithmetic y)
+    return .expression p (.compare cmp x y) (← op.argumentKinds.toOption) false
   | _ =>
     let (precision, formula) ← op.regionExpression?
     guard (arithmetic formula)

@@ -23,14 +23,14 @@ structure CpuBit where
   bit : Fin 32
   deriving Repr, Inhabited
 
-structure Feature where
-  macroName : String
-  probe : Option CpuBit := none
+inductive Feature where
+  | compiler (macroName : String) (probe : Option CpuBit)
+  | cpu (name : String)
   deriving Repr, Inhabited
 
 def Feature.parse (arch : Arch) (text : String) : Option Feature := do
   match text.splitOn "." with
-  | [name] => guard (Vive.Identifier.valid name); return {macroName := name}
+  | [name] => guard (Vive.Identifier.valid name); return .compiler name none
   | [name,leaf,reg,bit] =>
     let .x86_64 := arch | none
     guard (Vive.Identifier.valid name)
@@ -38,8 +38,13 @@ def Feature.parse (arch : Arch) (text : String) : Option Feature := do
     let leaf ← leaf.toNat?
     guard (leaf < 2^32)
     let bit ← bit.toNat?
-    if h : bit < 32 then return {macroName := name, probe := some ⟨leaf.toUInt32,register,⟨bit,h⟩⟩}
+    if h : bit < 32 then return .compiler name (some ⟨leaf.toUInt32,register,⟨bit,h⟩⟩)
     else none
+  | "cpu" :: name :: suffix =>
+    let .x86_64 := arch | none
+    guard (Vive.Identifier.valid name true)
+    guard (suffix.all fun part => !part.isEmpty && part.toSubstring.all Char.isAlphanum)
+    return .cpu (text.drop 4)
   | _ => none
 
 structure Variant where
