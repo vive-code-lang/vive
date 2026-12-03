@@ -130,7 +130,7 @@ private theorem Payload.enter (h : Payload rs t b v) (roots : Option Roots) :
   cases b <;> cases roots <;> exact ⟨fun _ => h.present, h.typed, fun h => by contradiction⟩
 
 theorem initial (sig : Signature (env p q.decl plan)) (inputs : Inputs p.records q.decl args)
-    (literals : Literals q.decl := by intros; trivial) :
+    (literals : Literals q.decl := by unfold Vive.Core.Reference.Typed.Literals; intros; trivial) :
     Realizes (env p q.decl plan) (Typing.entry (env p q.decl plan)) (entrySlots q args) := by
   let g := env p q.decl plan
   have size : (entrySlots q args).size = g.slots.size := by simp [g, env, entrySlots, inputs.arity, Proc.slots]
