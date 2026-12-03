@@ -18,6 +18,9 @@ descriptions](../sound/) register their own Surface procedures.
 
 ## Qualify a configured pair
 
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root. Set `FIXTURE_FFMPEG` to a movie encoder with MPEG-4 support, such as `"$STOCK/ffmpeg"`.
+
 The [timeline check](timeline_check.py) generates a small MPEG-4 movie with
 reordered frames, then varies its decode times, signed composition times, sync
 samples and dependency flags. It compares file and pipe reads, interval seeks,
@@ -33,14 +36,15 @@ python3 ports/ffmpeg/mov/registered/timeline_check.py \
 
 The retained size-table study compared FFprobe packet/stream reports and payload dumps across 13 files and both transports, with 784 packet observations and 27 byte-identical FFmpeg stream copies. The fixtures include real AVC/AAC and timed-text packets in all four field widths. A checked-source mutation halved each timed-text packet's registered size. Direct tests cover 32 arrays in both output byte orders and 96 short-buffer or sum-overflow refusals. The endian test uses an alternate byte layout on x86. [Linux results](linux-results.json)
 
-To run the same scope, supply the FFmpeg 8.1.1 codeload archive, a built Core and a stock FFmpeg fixture generator with MOV, AAC and subtitle encoding. The optional external libx264 seed encoder creates the compressed video once. All stock packet and command comparisons use the pinned source.
+To run the same scope, supply the FFmpeg 8.1.1 codeload archive, a built Core and a stock FFmpeg fixture generator with MOV, AAC and subtitle encoding. Set `ENCODE` to an FFmpeg executable with libx264 to create the compressed video once. Use `ARCHIVE` from [source setup](../../upstream/README.md#prepare-the-source-and-compiler) and `STOCK` from a builtin build as the fixture generator. All stock packet and command comparisons use the pinned source.
 
 ```sh
+CORE="$PWD/core"
 for mode in stock vive mutant; do
     python3 ports/ffmpeg/mov/registered/build.py --archive "$ARCHIVE" --out "$WORK/build" \
         --mode "$mode" --native-c "$CORE/.lake/build/bin/nativeC" --runtime "$CORE/runtime"
 done
-python3 ports/ffmpeg/mov/registered/check.py --build "$WORK/build" --fixture-stock "$FIXTURE_STOCK" \
+python3 ports/ffmpeg/mov/registered/check.py --build "$WORK/build" --fixture-stock "$STOCK" \
     --seed-encoder "$ENCODE" --work "$WORK/check" --report "$WORK/results.json"
 ```
 

@@ -13,8 +13,11 @@ The readers use FFmpeg's AVIO semantics at a short field or physical EOF. For a 
 
 Run the [public comparison](check.py) against stock and four-option FFmpeg build directories containing the command-line tools and libavformat objects.
 
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root.
+
 ```sh
-python3 ports/ffmpeg/mov/sound/check.py --stock /path/to/stock --checked /path/to/registered
+python3 ports/ffmpeg/mov/sound/check.py --stock "$STOCK" --checked "$CHECKED"
 ```
 
 The comparison verifies the 12 registered object imports, complete muxed movies, stream and packet records, decoded PCM, file and pipe input, and malformed descriptions. Each build needs MOV/MP4, the raw PCM demuxers, the listed PCM formats, and the `file` and `pipe` protocols.
