@@ -2,7 +2,7 @@
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Verifier
 
 /-!
-# Lexical derivations for owners and host views
+# Lexical derivations for owners, host views and framed calls
 
 `Lexical.Owned.program` reads the retained value definitions under
 their selected names. `program_authored` identifies each original
@@ -11,7 +11,12 @@ cleanup over the supplied inputs, vacant extra cells and ordered
 replies. `Effects` interprets every authored helper recursively and
 applies each release to the current memory. Calls across the source
 boundary use the actual selected worker or native provider. This
-includes an explicit Core provider and any generated adapter.
+includes an explicit Core provider and any generated adapter. In
+`typed_modules/places.vive`, the lexical body of `run` invokes the
+framed `project` worker. In `typed_modules/reader.vive`, `read`
+evaluates the imported `round_trip` call through its selected
+adapter before the subtraction and the `Digit` check. In both cases
+the supplied transition includes the physical helper’s memory effects.
 
 The `sourceLexical` report gives the direction `referenceToSource`
 when a completed serial Reference invocation has this derivation.

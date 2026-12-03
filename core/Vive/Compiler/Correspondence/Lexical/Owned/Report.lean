@@ -41,11 +41,11 @@ private def hostInputs (p : Checked) :=
 
 def fallback (catalog : Catalog) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (types : ProofReport.TypeProof graph q.decl.name) (original : String) : Value :=
-  if hostInputs graph || Marked.hasOwners catalog named graph then
-    match certifyProgram catalog graph named q.decl.name types with
-    | .ok cert => proved (Exact.upgrade cert).isOk
-    | .error why => ProofReport.unsupportedAt q.decl.name (some q.decl) none why
-  else ProofReport.unsupportedAt q.decl.name (some q.decl) none original
+  match certifyProgram catalog graph named q.decl.name types with
+  | .ok cert => proved (Exact.upgrade cert).isOk
+  | .error why =>
+    let reason := if hostInputs graph || Marked.hasOwners catalog named graph then why else original
+    ProofReport.unsupportedAt q.decl.name (some q.decl) none reason
 
 end Vive.Compiler.Correspondence.Lexical.Owned
 
