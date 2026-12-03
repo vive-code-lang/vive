@@ -1,3 +1,4 @@
+import Vive.Analysis.Postorder
 import Vive.Core.Requirements.Structural
 import Vive.HostView.ABI
 import Vive.Core.IR.Program
@@ -11,7 +12,7 @@ def concreteFields (p : Checked) (t : Ty) : Result (List Field) := do
   if r.isHostOwned then throw s!"opaque host type '{name}' has no concrete fields"
   return r.fieldsAt args
 
-private def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
+def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   match t with
   | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes => return []
   | .var n => throw ("unresolved native type parameter: " ++ n)
@@ -25,27 +26,6 @@ private def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
     if fields.any (fun f => f.ty.embedsHostOwned p.records) then
       throw s!"{t.spelling}: first host profile rejects inline opaque record fields"
     return fields.map (·.ty) ++ record.vtable.flatMap (fun (_,slots) => slots.map Prod.fst)
-
-/-- Ordered postorder retains the first visit's C layout number. -/
-private def typeOrder (roots : List Ty) (dependencies : Ty → Result (List Ty)) : Result (List Ty × Bool) := do
-  let mut finished : Std.HashSet Ty := {}
-  let mut active : Std.HashSet Ty := {}
-  let mut result := #[]
-  let mut cyclic := false
-  let mut pending := roots.map (·,false)
-  while true do
-    let (t,endVisit) :: rest := pending | break
-    pending := rest
-    if endVisit then
-      active := active.erase t
-      finished := finished.insert t
-      result := result.push t
-    else if !finished.contains t then
-      if active.contains t then cyclic := true
-      else
-        active := active.insert t
-        pending := (← dependencies t).foldr (fun x xs => (x,false) :: xs) ((t,true) :: pending)
-  return (result.toList,cyclic)
 
 /-- An always-initialized cell leaves null available for the empty arm
     of a private two-case sum. Follow only fields with guaranteed occupancy. -/
@@ -89,7 +69,7 @@ structure Layout where
   viewABI : HostView.ABI := .direct none
 
 def reachableTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
-  return (← typeOrder roots (typeDependencies p)).1
+  return (← Analysis.Postorder.ofRoots roots (typeDependencies p)).1
 
 theorem reachableTypes_congr {p q : Checked} (same : p.records = q.records) : reachableTypes p roots = reachableTypes q roots := by
   have children : typeDependencies p = typeDependencies q := by
@@ -104,20 +84,14 @@ theorem reachableTypes_congr {p q : Checked} (same : p.records = q.records) : re
 def exposedSlotTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
   return (← reachableTypes p roots).filterMap fun | .slots elem => some elem | _ => none
 
-def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
-  let (roots,cyclic) ← typeOrder roots (typeDependencies p)
-  let mut types := roots
-  if cyclic then
-    -- Store descriptors have a fixed C type. A record's inline fields and
-    -- a typed reference's C typedef still have to precede their user.
-    let (declarations,inlineCycle) ← typeOrder types fun t => match t with
-      | .array .. | .named .. | .ref _ => typeDependencies p t
-      | _ => pure []
-    if inlineCycle then throw "recursive inline native layout"
-    types := declarations
-  let hosts := types.filterMap fun t => (t.hostOwnedBinding p.records).map fun binding => (t, binding)
-  let hostViews := HostView.schema p.records types
-  let products := Std.HashSet.ofList ((p.records.filter (fun r => r.reprC || !r.vtable.isEmpty)).map (·.name))
+/-- A descriptor has a fixed C type. Inline fields and typed
+    references require the child's definition to precede the parent. -/
+def declarationDependencies (p : Checked) (t : Ty) : Result (List Ty) :=
+  match t with
+  | .array .. | .named .. | .ref _ => typeDependencies p t
+  | _ => .ok []
+
+private def alignedTypes (p : Checked) (types : List Ty) : Std.HashSet Ty := Id.run do
   let mut aligned : Std.HashSet Ty := {}
   for t in types do
     match t with
@@ -127,8 +101,23 @@ def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
         if r.alignment.isSome || (r.fieldsAt args).any (fun f => aligned.contains f.ty) then
           aligned := aligned.insert t
     | _ => pure ()
+  return aligned
+
+def Layout.fromTypes (p : Checked) (types : List Ty) (cyclic : Bool) : Layout :=
+  let hosts := types.filterMap fun t => (t.hostOwnedBinding p.records).map fun binding => (t, binding)
+  let hostViews := HostView.schema p.records types
+  let products := Std.HashSet.ofList ((p.records.filter (fun r => r.reprC || !r.vtable.isEmpty)).map (·.name))
+  let aligned := alignedTypes p types
   let allocators := (StorageAllocator.select p.records types).map fun (r, a) => (r.name, a)
-  return { types, hosts, hostViews, products, aligned, allocators, recursiveDrops := cyclic, nullable := niches p.records types }
+  { types, hosts, hostViews, products, aligned, allocators, recursiveDrops := cyclic, nullable := niches p.records types }
+
+def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
+  let (types,cyclic) ← Analysis.Postorder.ofRoots roots (typeDependencies p)
+  if cyclic then
+    let (declarations,inlineCycle) ← Analysis.Postorder.ofRoots types (declarationDependencies p)
+    if inlineCycle then throw "recursive inline native layout"
+    return fromTypes p declarations true
+  return fromTypes p types false
 
 def Layout.hostBinding (l : Layout) (t : Ty) : Option HostOwnedBinding :=
   (l.hosts.find? fun pair => pair.1 == t).map Prod.snd
