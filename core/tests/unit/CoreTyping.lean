@@ -271,7 +271,8 @@ end
 /-- Stable private names include their module origin. A float instance
     must reserve its suffix against the renamed workers of other modules. -/
 private def stableFamilies (origin : String) : Bool :=
-  let sibling : Proc := { name := "copy", origin, isPrivate := true, params := [], args := [], locals := [],
+  let sibling : Proc := {
+    name := "copy", origin, isPrivate := true, params := [], args := [], locals := [],
     yes := [], no := [], labels := [], location := "ordinary",
     body := #[{location := "ordinary", content := .text ["return","ok"]}] }
   let family := {sibling with origin := "family", params := ["F"], floatFamily := true}
