@@ -210,4 +210,9 @@ and ordered target sections. `requirement_iff` describes architecture
 macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
 `.clobbers` and `.instructions` identify each alternative’s source rows.
 `inventory` locates the corresponding worker in the frontend.
+`Physical.Assembly.template_iff` characterizes named input and output
+references with an optional register modifier and a closing bracket.
+`checked` traces operand names and live slots from Core admission to
+the checked worker. `checked_output` locates a complete reference for
+each fresh result on every target and gives its exit occupancy.
 -/
