@@ -87,10 +87,16 @@ private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstan
     | none => proc
   return ({checked with procs}, named)
 
+/-- The Reference host specializes the entry's reachable instances. Retain
+    the instance table so a reported symbol identifies its source worker. -/
+def lowerKeysNamed (p : Checked) (entry : String) (keepConcrete := false) :
+    Result (Checked × List (ProcInstance × String)) := do
+  lowerInstances p entry (← concreteInstances p entry) keepConcrete
+
 /-- Specialize the entry's reachable instances and derive ordinary checked
     key procedures. A reference caller can keep executable source bodies. -/
 def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Checked := do
-  return (← lowerInstances p entry (← concreteInstances p entry) keepConcrete).1
+  return (← lowerKeysNamed p entry keepConcrete).1
 
 /-- Check the source once. A closed graph of ordinary concrete procedures
     keeps its lexical identities, checked slots, PCs and unwind lists when

@@ -1,0 +1,29 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean
+import ViveProofs.Diagnostics
+import Vive.Core.Reference.Host
+
+open ViveProofs Vive.Core Vive.Compiler.Correspondence
+
+run_cmd
+  let files ← Vive.Source.load "../../core/tests/integration/source_forms/propagate.vive"
+  let proof ← IO.ofExcept (Diagnostics.certify files "host")
+  let some acquire := Selection.symbolOf proof.named ⟨"acquire",[]⟩
+    | throwError "missing specialized acquire"
+  let (result,_) ← IO.ofExcept (runHostObserved proof.input "host" [.word 2])
+  let (path,txt) := files.texts.head!
+  let number := (txt.splitOn "\n").findIdx (·.trim == "fault") + 1
+  let site : Diagnostics.Site := ⟨acquire,s!"{path}:{number}"⟩
+  unless result.fault == some site.message do
+    throwError "expected {site.message}, got {reprStr result.fault}"
+
+  -- Put the private callee's fault on the line of its declaration.
+  -- All instructions and their control flow stay valid.
+  let move (q : CheckedProc) := {q with decl := {q.decl with
+    body := q.decl.body.map fun l => if l.location == site.location then
+      {l with location := q.decl.location} else l}}
+  let changed := {proof.graph with procs := proof.graph.procs.map move}
+  let sel ← IO.ofExcept (Selection.validate (Selection.standalone proof.input) proof.input changed proof.named "host")
+  let translation ← IO.ofExcept (Whole.certify proof.catalog sel)
+  if (Diagnostics.check translation).isOk || (Diagnostics.checkOrigins files sel).isOk then
+    throwError "accepted a fault moved to its declaration header"
