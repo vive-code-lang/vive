@@ -212,6 +212,21 @@ fn shift_fields(src:bytes, edit dst:mutbytes, stop:word, width:word)
         shifted = (bias >> 16) & 0xffffffff
         dst.u32le[i *% 4] = high ^ low ^ other ^ shifted ^ (y >> by)
 
+private fn shifted_mix(raw:word) -> out:word
+  x = raw >> 32
+  count = raw & 0xffffffff
+  moved = x <<% (count & 31)
+  select.lt field count 32 moved 0
+  square = x *% x
+  select.eq product count 0 x square
+  out = (field & 0xffffffff) ^ (product & 0xffffffff) ^ (product >> 32)
+
+fn mix_fields(src:bytes, edit dst:mutbytes)
+  for i in 0..(src.len >> 3)
+    raw = src.u64le[i *% 8]
+    mixed = shifted_mix(raw)?
+    dst.u32le[i *% 4] = mixed
+
 fn count_prefix(src:bytes, edit dst:mutbytes)
   for i in 0..(src.len >> 3)
     x = src.u64le[i *% 8]

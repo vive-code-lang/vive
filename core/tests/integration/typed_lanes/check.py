@@ -84,6 +84,15 @@ def map_frames():
         for count in (67, 68):
             yield Frame(name, (), src, (count,), count == 67, bytes(after))
 
+    src, after = bytearray(), bytearray()
+    for k in [*range(65), 0xffffffff]:
+        x = 0xfc911c03 ^ k
+        src.extend(struct.pack("<II", k, x))
+        field = x << k if k < 32 else 0
+        product = x * x if k else x
+        after.extend(struct.pack("<I", (field ^ product ^ (product >> 32)) & 0xffffffff))
+    yield Frame("mix_fields", (bytes(src),), bytes(len(after)), (), True, bytes(after))
+
     words = [0, *(1 << i for i in range(64)), 0xfedcba9887654321]
     src = struct.pack(f"<{len(words)}Q", *words)
     after = bytes(64 - part.bit_length() for x in words for part in (x, x & 0xffffffff))
