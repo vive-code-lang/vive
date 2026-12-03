@@ -91,13 +91,19 @@ private def splitCall (c : Expression.Source) (site : Surface.Site) (name : Stri
     Action Datum := do
   let (target, p, sig) ← readResult (provider c name)
   let operands ← arguments c.types sig args (some p.inputs.toList)
-  let (i, ok) ← ask target (operands.map (byReference p.wordViews)) (p.resident.map (·.reference))
+  let snapshot := p.copiedWord.filter fun j => p.formals[j]?.any (·.ty == .ref .word)
+  let (i, ok) ← ask target (operands.map (byReference p.wordViews)) (p.resident.map (·.reference)) snapshot
   if let some loan := p.resident then
     if ok then return .result true (← resident site.key i operands loan)
   if let some stored := p.stored then
     unless ok do leave site .callTrap .trap
     return ← storedValue c site sig.result stored i
   let .result good bad := sig.result | return ← splitVariant c site sig.result (p.edge ok) i ok
+  if ok then
+    if let some slot := snapshot then
+      let value := Atom.deref (.reply i slot)
+      checked site (← readResult (domain c.types good)) value
+      return .result true (.atom value)
   let payload ← projected c site (if ok then good else bad) (p.edge ok) i
   return .result ok payload
 
