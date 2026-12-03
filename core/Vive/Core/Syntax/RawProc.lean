@@ -2,6 +2,7 @@ import Vive.Source.Signature
 import Vive.Core.LayoutFamilies
 import Vive.Core.LiteralTable
 import Vive.Source.Ambient
+import Vive.Core.Syntax.Assembly
 
 /-! Raw procedure declarations collected before linked names and layouts are resolved. -/
 namespace Vive.Core.Syntax
@@ -61,25 +62,7 @@ def RawProc.ambient (header : Line) (name spelling : String) (expr : List String
 /-- Instructions following a pipe keep assembler punctuation and comments. -/
 def RawProc.assembly (header : Line) (args : List String) (body : Array Line) : Result RawProc := do
   let "proc" :: name :: sig := args | throw "expected private asm proc NAME in ..."
-  let mut variants : List Assembly.Variant := []
-  for line in body do
-    match line.words, variants with
-    | "target" :: arch :: features, previous =>
-      let arch ← match arch with
-        | "aarch64" => pure Assembly.Arch.aarch64
-        | "x86_64" => pure Assembly.Arch.x86_64
-        | name => if name.startsWith "__" && Vive.Identifier.valid name then pure (.targetMacro name)
-                  else throw s!"{line.location}: expected an architecture or target macro"
-      let features ← features.mapM fun f => do
-        let some feature := Assembly.Feature.parse arch f | throw s!"{line.location}: invalid ISA feature '{f}'"
-        return feature
-      variants := {arch, features} :: previous
-    | "clobber" :: regs, v :: tail =>
-      unless regs.all (fun r => Vive.Identifier.valid r) do throw s!"{line.location}: invalid register clobber"
-      variants := {v with clobbers := v.clobbers ++ regs} :: tail
-    | ["|", instruction], v :: tail =>
-      variants := {v with instructions := v.instructions.push instruction} :: tail
-    | _, _ => throw s!"{line.location}: expected target, register clobber or | instruction"
+  let variants ← body.foldlM Assembly.add []
   if variants.isEmpty then throw "empty assembly implementation"
   return {header, name := ← identifier name, sig, isPrivate := true, foreignMode := .noescape,
           nativeLeaf := some (.assembly variants.reverse)}

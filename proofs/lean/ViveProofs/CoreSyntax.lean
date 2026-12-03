@@ -87,6 +87,12 @@ combines all routes in a walk over the original row indices, with
 the alignment premise for externally supplied interface endpoints. `File.prepared_iff`
 includes the final source remapping of a prepared expansion.
 
+`Ebnf.FrameRules.frame_iff` characterizes the complete maintained frame
+production. Its packed fields correspond exactly to the physical field
+reader, and every resolved percent reference satisfies the reference
+production. `Ebnf.Reference.readFrames` certifies every named frame
+in a standalone physical file with the linked grammar and its schema.
+
 `Schemas.parse_iff` recognizes precisely a named field with an optional
 vacant, word or owner kind. `Schemas.frames_iff` characterizes the
 ordered collection of named layouts from physical declarations, with
@@ -217,4 +223,10 @@ and extent operands. `read_field`, `write_field` and `set_extent` use
 the layouts recovered from original declarations. A field access
 expands to its offset and layout while retaining the source label
 and continuation. `ambiguous` identifies an extent/record name conflict.
+
+`Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
+and ordered target sections. `requirement_iff` describes architecture
+macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
+`.clobbers` and `.instructions` identify each alternative’s source rows.
+`inventory` locates the corresponding worker in the frontend.
 -/
