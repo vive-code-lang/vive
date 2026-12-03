@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.344 / contract 356.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `08972e2eaf49be9054d8093d2b4daf579b6c0e42`.
+> **Paired edition 0.1-draft.344 / contract 356.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `91fb6caa5fe09ad54b8d5154c591027070cf887c`.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2850,7 +2850,7 @@ The [source lock](../../docs/spec/sources.lock.json) records paths reviewed at
 one Git revision. It does not establish behavioral conformance.
 
 <!-- sources:start -->
-The recorded review uses the [frozen Core tree at `08972e2eaf49be9054d8093d2b4daf579b6c0e42`](https://github.com/vive-code-lang/vive/tree/08972e2eaf49be9054d8093d2b4daf579b6c0e42/core).
+The recorded review uses the [frozen Core tree at `91fb6caa5fe09ad54b8d5154c591027070cf887c`](https://github.com/vive-code-lang/vive/tree/91fb6caa5fe09ad54b8d5154c591027070cf887c/core).
 Local links below open files from this checkout, which may have changed since that review.
 
 | Path in the review record |
@@ -4544,6 +4544,9 @@ Local links below open files from this checkout, which may have changed since th
 | [core/tests/unit/SurfaceInference.lean](../tests/unit/SurfaceInference.lean) |
 | [core/tools/proof_inventory.py](../tools/proof_inventory.py) |
 | [dev](../../dev) |
+| [core/Vive/Core/Optimize/Elision/StreamCalls.lean](../Vive/Core/Optimize/Elision/StreamCalls.lean) |
+| [core/Vive/Core/Optimize/Loops/Storage/Carry.lean](../Vive/Core/Optimize/Loops/Storage/Carry.lean) |
+| [core/Vive/Core/Optimize/Loops/Storage/CarryProof.lean](../Vive/Core/Optimize/Loops/Storage/CarryProof.lean) |
 <!-- sources:end -->
 
 ## Qualification notes

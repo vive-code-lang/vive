@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.344 / contract 356.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `08972e2eaf49be9054d8093d2b4daf579b6c0e42`.
+> **Paired edition 0.1-draft.344 / contract 356.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `91fb6caa5fe09ad54b8d5154c591027070cf887c`.
 <!-- edition:end -->
 
 Surface lets a caller describe which values a procedure reads, changes, takes and returns. The frontend resolves the declarations and lowers the body to Core. Core checks the resulting procedure graph before Reference or native execution.

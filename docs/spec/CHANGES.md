@@ -6299,3 +6299,5 @@ Interface review at `7afaa5d2fc54647f8ce5bafbfbbead75082e065b`: Reviewed per-exi
 Interface review at `35a9be3d5671ee07b42111627675a8bfa9b7d98b`: Checked field partitions and private recursion after specialization. Reviewed the separate proof of authored return contracts for named modules and source-list packages.
 
 Interface review at `08972e2eaf49be9054d8093d2b4daf579b6c0e42`: Reviewed scalar operand order, generic refusal, joined workers and certificate scope in both language profiles.
+
+Interface review at `91fb6caa5fe09ad54b8d5154c591027070cf887c`: Ordered loops can use exits that preserve the live descriptor. Sparse lookup keeps its occupancy check and can read an in-bounds successor early. Neither change alters source syntax or the native calling convention.
