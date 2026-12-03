@@ -4,6 +4,7 @@ import ViveProofs.Libraries.Contract
 /-! Nominal declarations shared by the word-vector and word-deque
     interfaces. The module qualification remains part of each type. -/
 namespace ViveProofs.Libraries
+variable {o : Supplied.Origin} {s : Supplied.Snapshot o}
 open Vive.Core (Checked CheckedProc Result)
 open Vive.Surface (Ty)
 
@@ -26,7 +27,7 @@ def domains (n : Collection) (e : Entry s root) : Prop :=
 
 instance (n : Collection) (e : Entry s root) : Decidable (n.domains e) := by unfold domains; infer_instance
 
-abbrev Implementation (n : Collection) (s : Supplied.Snapshot) (root : String) (spec : Contract)
+abbrev Implementation (n : Collection) (s : Supplied.Snapshot o) (root : String) (spec : Contract)
     (proof : Checked → CheckedProc → Type) := Bound s root spec n.domains proof
 
 def inspect (n : Collection) (t : Supplied.Translation s root) (name : String) (spec : Contract)
