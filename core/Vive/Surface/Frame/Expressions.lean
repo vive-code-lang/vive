@@ -1286,12 +1286,17 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
     let lower ← expressionValue source
     let indexed ← accept ".."
     let upper ← freshWord
-    let span ← if indexed then do expressionInto upper; pure false else do
+    let (lower,span) ← if indexed then Observe.group do
+      let bound ← syntaxP Surface.expression
+      let first ← holdBefore source lower bound
+      expressionTo upper bound
+      pure (first,false)
+    else do
       let ty ← placeType lower
       unless ty == some "bytes" || ty == some "mutbytes" || ty == some "span" do
         problem index "expected a byte or word view"
       emit s [if ty == some "span" then "span.len" else "bytes.len",upper,lower]
-      pure (ty == some "span")
+      pure (lower,ty == some "span")
     withScope do
       let visible ← declare index "word"
       let i ← freshWord
