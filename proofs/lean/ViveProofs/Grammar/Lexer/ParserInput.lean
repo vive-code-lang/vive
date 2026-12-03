@@ -11,23 +11,23 @@ open Vive.Surface
 open Vive.Core (Result)
 open Vive.Surface.Parser (valueTokens)
 
-/-- The input accepted by the value reader, including its fallback.
-    The mixed-profile stream agrees exactly with an ordinary success. -/
+/-- A strict success supplies the ordinary stream. The fallback records
+    both the strict rejection and its separately scanned mixed stream. -/
 def ParserInput (path text : String) (places : Bool) (ts : Array Token) :=
-  Scan true path (.atPosition 1 1) text.toList (.ok ts.toList) ∧
-    (Scan false path (.atPosition 1 1) text.toList (.ok ts.toList) ∨
-      Fallback ts places)
+  Scan false path (.atPosition 1 1) text.toList (.ok ts.toList) ∨
+    (∃ e, Scan false path (.atPosition 1 1) text.toList (.error e)) ∧
+      Scan true path (.atPosition 1 1) text.toList (.ok ts.toList) ∧ Fallback ts places
 
 theorem valueTokens_iff : valueTokens path text places = .ok ts ↔ ParserInput path text places ts := by
   unfold valueTokens ParserInput
-  rw [←lexMixed_ok_iff, ←lex_ok_iff, ←hasPlaceHead_iff]
+  simp only [←lexMixed_ok_iff, ←lex_ok_iff, ←lex_error_iff, ←hasPlaceHead_iff]
   cases v : lex path text 1 with
-  | ok ordinary => simp [lexMixed_of_lex v,pure,Except.pure]; exact Or.inl
+  | ok ordinary => simp [pure,Except.pure]
   | error e =>
     cases m : lexMixed path text 1 with
     | error _ => simp [bind, Except.bind]
     | ok mixed =>
-      simp only [bind, Except.bind, pure, Except.pure, Bool.or_eq_true, Bool.and_eq_true]
+      simp only [bind, Except.bind, pure, Except.pure]
       split <;> simp_all <;> rintro rfl <;> assumption
 
 private theorem bind_iff (r : Result α) (f : α → Result β) :

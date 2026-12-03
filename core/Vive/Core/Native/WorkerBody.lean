@@ -353,18 +353,24 @@ private def Emitter.residentBody? (e : Emitter) (prototype : String) :
   if e.banked then return none
   let some edit := e.graph.residentEdits.lookup e.proc.decl.name | return none
   if e.faulty.contains e.proc.decl.name then return none
-  let .buf elem ← e.typeAt edit.root | return none
   let root := e.place edit.root
-  let first := e.place edit.first
-  let count := e.place edit.count
   let index := e.place edit.index
-  let cell := e.layout.typedCell elem root (first ++ " + " ++ index)
+  let (invalid,cell) ← match ← e.typeAt edit.root, edit.window with
+    | .slots elem, none =>
+      pure ("!" ++ e.layout.slotFunction elem "has" ++ "(&" ++ root ++ ", " ++ index ++ ")",
+        e.layout.typedCell elem root index)
+    | .buf elem, some (start,size) =>
+      let first := e.place start
+      let count := e.place size
+      pure (first ++ " > " ++ root ++ ".len || " ++ count ++
+        " > " ++ root ++ ".len - " ++ first ++ " || " ++ index ++ " >= " ++ count,
+        e.layout.typedCell elem root (first ++ " + " ++ index))
+    | _, _ => throw "invalid resident edit owner"
   let values := e.inputs[edit.target]?.getD []
   let actual := fun pos value => (if values.contains pos then "" else "&") ++ value
   let arguments := actual 0 cell :: edit.stateArgs.zipIdx.map (fun (i,j) => actual (j+1) (e.place i))
   let symbol := e.toModule.symbol edit.target
-  return some (prototype ++ " {\n  if (" ++ first ++ " > " ++ root ++ ".len || " ++ count ++
-    " > " ++ root ++ ".len - " ++ first ++ " || " ++ index ++ " >= " ++ count ++
+  return some (prototype ++ " {\n  if (" ++ invalid ++
     ") return false;\n  return " ++ symbol ++ "(" ++ String.intercalate ", " arguments ++ ");\n}")
 
 /-- Private banks are owned by this activation. The body borrows their

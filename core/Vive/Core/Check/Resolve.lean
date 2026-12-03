@@ -309,6 +309,10 @@ private def resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Str
   | ["slice.get", a, b, index] =>
     let src ← i b
     let .slice elem := (d.slot src).ty | throw "slice.get requires a slice"
+    if elem == .bytes then
+      let out ← d.typed a .bytes
+      if out < d.arguments then throw "a borrowed parameter cannot be rebound"
+      return .host (.get out src (← w index))
     return .borrowCell (← d.ref a elem) src (← w index)
   | ["compact.len", out, source] =>
     let src ← i source

@@ -36,14 +36,22 @@ def checkProgramRules (g : Rules) : Except String (PLift (ProgramRules g)) := do
     throw "the grammar admits the end marker as a literal"
   throw "the module grammar is not closed"
 
+theorem source_ordinary (input : ParserInput path text places ts) : Parser.Ordinary (start path ts) := by
+  rcases input with strict | ⟨_,mixed,_⟩
+  · exact Parser.Ordinary.ofLex (Grammar.Lexer.lex_ok_iff.mpr strict) rfl
+  · exact Parser.Ordinary.ofMixed (Grammar.Lexer.lexMixed_ok_iff.mpr mixed) rfl
+
 theorem source_blocks (ok : ProgramRules g) (input : ParserInput path text places ts) : Blocks g (start path ts) := by
-  have ctx : Parser.Ordinary (start path ts) := ⟨rfl, lexMixed_ranked (Grammar.Lexer.lexMixed_ok_iff.mpr input.1)⟩
+  have ctx := source_ordinary input
   intro s stmts t span read
   exact ⟨readBlock_framed read, block_syntax read ok.statements (ctx.next span) (start_plain.span span)⟩
 
 private theorem terminated (h : ParserInput path text places ts) : Terminated ts := by
-  have mixed := Grammar.Lexer.lexMixed_ok_iff.mpr h.1
-  exact ⟨Grammar.Lexer.lexMixed_back mixed,fun at_ => Grammar.Lexer.lexMixed_eof_iff mixed at_⟩
+  rcases h with strict | ⟨_,mixed,_⟩
+  · have lexed := Grammar.Lexer.lex_ok_iff.mpr strict
+    exact ⟨Grammar.Lexer.lex_back lexed,fun at_ => Grammar.Lexer.lex_eof_iff lexed at_⟩
+  · have lexed := Grammar.Lexer.lexMixed_ok_iff.mpr mixed
+    exact ⟨Grammar.Lexer.lexMixed_back lexed,fun at_ => Grammar.Lexer.lexMixed_eof_iff lexed at_⟩
 
 /-- The strict value lexer is preferred. A successful lexical fallback
 has a declaration head accepted by the physical procedure reader. -/
@@ -61,16 +69,14 @@ theorem parseModule_sentence (read : parseModule path text = .ok m)
     (ordinary : Plain m.declarations.toList) (ok : ProgramRules g) :
     Grammar.Sentence g "program" path text (readerProfile path text) := by
   obtain ⟨ts,_,input,_,_,derives⟩ := parseModule_derives read ordinary ok
-  have mixed := Grammar.Lexer.lexMixed_ok_iff.mpr input.1
   have back := (terminated input).back
-  cases strict : lex path text 1 with
-  | error _ =>
-    simp only [readerProfile,strict,Except.isOk,Bool.false_eq_true,↓reduceIte]
-    exact ⟨ts,mixed,back,Grammar.Angles.Derives.original ok.closed derives⟩
-  | ok tokens =>
-    cases Except.ok.inj ((Grammar.Lexer.lexMixed_of_lex strict).symm.trans mixed)
-    simp only [readerProfile,strict,Except.isOk,↓reduceIte]
-    exact ⟨ts,strict,back,derives⟩
+  rcases input with strict | ⟨⟨err,reject⟩,mixed,_⟩
+  · have lexed := Grammar.Lexer.lex_ok_iff.mpr strict
+    simp only [readerProfile,lexed,Except.isOk,↓reduceIte]
+    exact ⟨ts,lexed,back,derives⟩
+  · have failed := Grammar.Lexer.lex_error_iff.mpr reject
+    simp only [readerProfile,failed,Except.isOk,Bool.false_eq_true,↓reduceIte]
+    exact ⟨ts,Grammar.Lexer.lexMixed_ok_iff.mpr mixed,back,Grammar.Angles.Derives.original ok.closed derives⟩
 
 theorem parseModule_syntax (read : parseModule path text = .ok m)
     (ordinary : Plain m.declarations.toList) (ok : ProgramRules g) :

@@ -41,7 +41,7 @@ open ValueShapes in
 def expressionShapes : Rules := typeShapes ++ operators ++ [
   ("binary-op",literal ".."), ("prefix-op",literal "!"), ("prefix-op",literal "-"), ("prefix-op",literal "await"),
   ("expression",expr), ("prefix",pref), ("postfix",post), ("primary",ref "atom"), ("primary",ref "path"),
-  ("primary",parens), ("expression-list",ref "expression"), ("atom",Rule.token "INT"), ("atom",literal "true"),
+  ("primary",parens), ("expression-list",ref "expression"), ("atom",Rule.token "INT"), ("atom",Rule.token "FLOAT"), ("atom",literal "true"),
   ("atom",literal "false"), ("atom",spawn), ("atom",ref "match-value"), ("call-argument",ref "expression"),
   ("call-arguments",args), ("pattern-binding",Rule.token "IDENT"), ("match-value-arm",arm), ("match-value",matched)]
 

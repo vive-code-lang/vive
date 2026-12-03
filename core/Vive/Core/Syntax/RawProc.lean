@@ -80,7 +80,7 @@ def RawProc.assembly (header : Line) (args : List String) (body : Array Line) : 
     | ["|", instruction], v :: tail =>
       variants := {v with instructions := v.instructions.push instruction} :: tail
     | _, _ => throw s!"{line.location}: expected target, register clobber or | instruction"
-  if variants.isEmpty || variants.any (·.instructions.isEmpty) then throw "empty assembly implementation"
+  if variants.isEmpty then throw "empty assembly implementation"
   return {header, name := ← identifier name, sig, isPrivate := true, foreignMode := .noescape,
           nativeLeaf := some (.assembly variants.reverse)}
 

@@ -29,3 +29,14 @@ fn row_chain(a:bytes, b:bytes, edit out:mutbytes, val count:word)
     mag = bits & 0x7fffffff
     select.lt bits 0x7f800000 mag 0x7fc00000 bits
     out.u32le[offset] = bits
+
+fn row_ratio(a:bytes, b:bytes, edit out:mutbytes, val count:word)
+  let x y:f64
+  for i in 0..count
+    offset = i <<% 3
+    lhs = a.u64le[offset]
+    rhs = b.u64le[offset]
+    fp.from_bits x lhs
+    fp.from_bits y rhs
+    x = x / y
+    out.u64be[offset] = x.bits

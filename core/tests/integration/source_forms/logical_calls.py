@@ -331,6 +331,25 @@ fn caller(tag) -> op relation strict
         assert observe(fn, 1) == (1, 0, 0)
 
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """codes Op
+  cheap costly
+end
+places: word
+static for name in [cheap, costly]
+  private fn score_{name}(x) -> y = x + Op::name
+fn caller(code) -> tag value okbit
+  static for name in [
+    cheap, costly
+  ]
+    if Op::name == code
+      v = score_{name}(42)?
+      return code, v, 1
+  fail
+""", [WORD])
+        assert observe(fn, 0) == (0, 42, 1)
+        assert observe(fn, 1) == (1, 43, 1)
+
+    with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         (work / "family.vive").write_text("""family Check(name)
   fn name x:word -> y:word

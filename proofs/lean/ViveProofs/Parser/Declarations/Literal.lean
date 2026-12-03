@@ -22,7 +22,7 @@ structure Boundary (s : Cursor) : Prop where
 
 inductive Literal : Cursor → Expr → Cursor → Prop
   | number (raw : keyword s ∉ headWords) (digit : (token s).text.front.isDigit)
-      (value : Integer (token s).text n) (stop : Boundary (advance s)) :
+      (value : Integer (token s).text n) (whole : ¬(token s).isDecimal) (stop : Boundary (advance s)) :
       Literal s (.literal (token s).toSite n) (advance s)
   | boolean (bool : keyword s = "true" ∨ keyword s = "false") (stop : Boundary (advance s)) :
       Literal s (.boolean (token s).toSite ((token s).text == "true")) (advance s)
@@ -97,10 +97,13 @@ private theorem initial_literal (value : s.logicalFrame = false) (h : ReadExpr 1
     exact .wrapped op child cl stop
   next =>
     split at head
-    next digit =>
-      obtain ⟨n,num,rfl,rfl⟩ := head
-      exact .number (by simp_all [headWords]) digit num stop
-    next => rw [reference_not_scalar head] at lit; cases lit
+    next decimal => obtain ⟨rfl,_⟩ := head; cases lit
+    next whole =>
+      split at head
+      next digit =>
+        obtain ⟨n,num,rfl,rfl⟩ := head
+        exact .number (by simp_all [headWords]) digit num whole stop
+      next => rw [reference_not_scalar head] at lit; cases lit
 termination_by t.pos
 decreasing_by assumption
 
@@ -109,7 +112,7 @@ theorem Literal.scalar (h : Literal s e t) : scalarExpr e := by
 
 theorem Literal.read (h : Literal s e t) (value : s.logicalFrame = false) : ReadExpr 1 s e t := by
   induction h with
-  | number raw digit num stop =>
+  | number raw digit num whole stop =>
     apply (atom_iff value rfl).mpr
     refine ⟨?_,stop⟩
     simp_all [headWords,Initial]
