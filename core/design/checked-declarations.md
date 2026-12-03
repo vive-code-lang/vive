@@ -411,6 +411,33 @@ and loop backedges. A conditional result lists the provider inputs that
 must retain their values. Try `./dev coverage core/std/adler32.vive adler32_update`.
 [Reader](../Vive/Compiler/Optimization/WordDecisions.lean) · [Step proof](../../proofs/lean/ViveProofs/Renderer/Words/Decisions.lean)
 
+`nativeOwnerDefaults` counts allocations for which the worker skips
+some or all zeroes. For example, `gap` allocates six words, stores to
+indices 0, 3, 4, and 5, then reads an index supplied by its caller.
+The allocation needs to clear just words 1 and 2. Try
+`./dev coverage core/tests/integration/initialization/owners.vive gap`.
+
+The [interval review](../Vive/Compiler/Optimization/OwnerDefaults/Reader.lean)
+follows each omitted offset until a store or disposal. It follows both
+branch outcomes, moves, loops and calls to ordinary helpers. For every
+word the allocator leaves unspecified, the proof permits arbitrary
+contents chosen at the moment of allocation. With the same grants,
+applying all the selected defaults in the lowered graph preserves the
+[Reference result](../Vive/Compiler/Optimization/OwnerDefaults/Certificate.lean)
+at every budget. This includes fault cleanup and all final memory.
+Foreign providers receive the same arguments and state, and the sets
+of possible final results agree.
+
+The [C reader](../Vive/C/Owners/Allocation.lean) checks the entire
+ordinary allocation statement with its slot and bank expressions,
+including its refusal label and any individual stores or `memset`.
+The [byte proof](../../proofs/lean/ViveProofs/Renderer/Owners/Statements.lean)
+shows that these stores fit the allocation and produce exactly the selected
+defaults in either byte order. For a 64-bit runtime accepted by the owner
+header reader, the [helper proof](../../proofs/lean/ViveProofs/Renderer/Owners/Runtime.lean)
+identifies each word still unspecified on success and justifies resuming
+the procedure with any values in those cells.
+
 A native word owner needs a representable byte extent. Its allocator
 checks the requested length before creating the descriptor. The
 [large-offset example](../tests/integration/initialization/owners.vive)
