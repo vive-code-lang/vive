@@ -28,9 +28,11 @@ private theorem both (s : Live) (i j : Nat) (v : SlotState) :
   · rw [ne]
   exact Array.setIfInBounds_comm _ _ ne
 
+private theorem hostChanges : changes (.host (.get d a i)) w t = [(d,w d)] := rfl
+
 set_option maxHeartbeats 0 in
 theorem simple (roots : Unbound c) (fixed : Edits.repeated op = false) (apart : Apart op) :
-    Ensures (· = (run c.decl s op,s)) (transfer c pc held s op) := by
+    Ensures (· = (run c.decl (fun i => (c.slot i).ty) s op,s)) (transfer c pc held s op) := by
   cases op
   case' bank a | host a | protocol a | destination a | object a => cases a
   case' openWindow w => cases w
@@ -47,7 +49,7 @@ theorem simple (roots : Unbound c) (fixed : Edits.repeated op = false) (apart : 
   all_goals try exact Array.setIfInBounds_comm _ _ apart
   all_goals try exact both _ _ _ _
   all_goals simp only [run,Typing.restoresOctets,Bool.false_eq_true,↓reduceIte,creates,Typing.loanSource,
-    HostView.Operation.destination,Typing.changes_fromWords,Typing.changes_scalar,Typing.changes_window]
+    HostView.Operation.destination,hostChanges,Typing.changes_fromWords,Typing.changes_scalar,Typing.changes_window]
   all_goals repeat' first | rfl | apply Edits.out | apply Edits.failed | apply Edits.with_result; intro _ _ | split | contradiction
 
 end Vive.Core.Check.Flow.Plain

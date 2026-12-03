@@ -30,15 +30,15 @@ private theorem unbounded_window (none_ : Unbounded d (.openSlice dst src start 
   have nil := none_.resolve_right (by simp [coordinates])
   simp [ChildLoans.window?,nil,guard]
 
-theorem Unbounded.creates (h : Unbounded d op) : Plain.creates d op = (loanSource op).elim .live .loan := by
+theorem Unbounded.creates (h : Unbounded d op) : Plain.creates d op ty = (loanSource op ty).elim .live .loan := by
   unfold Plain.creates
   split <;> try rfl
   simp [unbounded_window h,Id.run,pure,bind]
 
-theorem Issued.creates (sent : Issued q c t) (r : ReadMap) (bound : Unbounded q.decl (r.operation op)) :
-    Plain.creates c.scope.decl op = Plain.creates q.decl (r.operation op) := by
+theorem Issued.creates {ty : Ty} (sent : Issued q c t) (r : ReadMap) (bound : Unbounded q.decl (r.operation op)) :
+    Plain.creates c.scope.decl op ty = Plain.creates q.decl (r.operation op) ty := by
   have raw : Unbounded c.scope.decl op := by simpa [Unbounded,sent.childWindows,coordinates_eq] using bound
-  rw [bound.creates,raw.creates,Allocation.loanSource_eq]
+  rw [bound.creates,raw.creates,Allocation.loanSource_eq r op ty]
 
 theorem take_eq (r : ReadMap) (op : Op) : takeState g f (r.operation op) = takeState g f op := by
   cases op <;> try rfl
@@ -66,7 +66,10 @@ theorem Issued.effect (sent : Issued q c t) (roots : Unrooted q.decl)
   obtain ⟨yes,no⟩ := Prod.mk.inj (use_ _ ran)
   simp only [advance,roots.retired]
   rw [Plain.failure ok,roots.locals.result ok,take_eq]
-  exact ⟨yes.trans (Plain.run_eq r _ (sent.creates r bound)),no⟩
+  refine ⟨yes.trans (Plain.run_eq r _ ?_),no⟩
+  intro i
+  rw [sent.ty i]
+  exact sent.creates r bound
 
 /-- Conditions on the emitted graph, decidable without running flow
     inference or consulting mask contents. -/
