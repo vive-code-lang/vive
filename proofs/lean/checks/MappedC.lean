@@ -2,6 +2,7 @@
 import Lean
 import Vive.Compiler.Load
 import ViveProofs.ABI.Aggregates
+import ViveProofs.ABI.Aggregates.Public
 import ViveProofs.ABI.Mapped.Host.Profile
 import ViveProofs.ABI.Mapped.Owners.Words.Receipts
 
@@ -117,6 +118,13 @@ run_cmd
   let (graph,_) ← IO.ofExcept (source.prepareRoots name)
   let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false)
   let code ← IO.ofExcept (ViveProofs.ABI.Aggregates.inspect graph l name)
+  let request : Vive.Compiler.Rendered.Request := {symbol := "vive_hidden"}
+  let call ← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.Public.read graph l.graph name 1 1 false (request.emit source name))
+  let service : Vive.C.Scalar.Foreign.Service Nat := fun _ _ i => (⟨false,#[]⟩,i+1)
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
+  let (.returned true none out,0) := ViveProofs.ABI.Aggregates.Public.run call service [57] (fun _ => 64) caller 0 10
+    | throwError "private aggregate failed to produce a public result"
+  unless (out 64).bind (·.contents) == some 57 do throwError "incorrect aggregate field published"
   for unit_ in [
       {code.unit with declarations := code.unit.declarations.map (·.replace "uint64_t f0" "uint32_t f0")},
       {code.unit with definitions := code.unit.definitions.map (·.replace ".f0" ".f1")}] do
