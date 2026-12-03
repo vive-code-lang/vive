@@ -59,16 +59,6 @@ theorem captured (ordinary : files.frames[path]? = none) (physical : files.surfa
     moduleCheck files (path,raw) = .error (e.locateError (some path) msg) := by
   simp [moduleCheck,Files.moduleAt,ordinary,physical,env,saved,rejected expanded bad,bind,Except.bind]
 
-private theorem precedes (before : List α) (prior : before.mapM f = .ok results) (bad : f x = .error msg) :
-    FirstError f (before ++ x :: after) before.length msg := by
-  induction before generalizing results with
-  | nil => exact .here bad
-  | cons a xs ih =>
-    rw [List.mapM_cons] at prior
-    obtain ⟨_,one,rest⟩ := Vive.Core.Result.bind_ok prior
-    obtain ⟨_,ok,_⟩ := Vive.Core.Result.bind_ok rest
-    exact .next one (ih ok)
-
 /-- The primary error emitted for a generated token reaches the public
     compiler from the first failing file with its category and cause.
     Its file, row and column refer to the same source map used to emit
@@ -90,6 +80,6 @@ theorem fromFiles (snapshot : files.texts = before ++ (path,raw) :: after)
   apply (fromFiles_error_iff files configure).mpr
   refine ⟨.module before.length,Rejected.module ?_⟩
   rw [snapshot]
-  exact precedes before prior (err.trans issue)
+  exact FirstError.from_prefix before prior (err.trans issue)
 
 end ViveProofs.Diagnostics.Expansion

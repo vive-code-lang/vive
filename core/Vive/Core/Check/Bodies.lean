@@ -25,6 +25,45 @@ structure Body where
   scope : Proc
   needs : List CallFrame.Formal
 
+/-- Operands and labels are bound once per prepared body. -/
+structure Resolution where
+  program : Program
+  scope : ProcedureScope
+  prepared : Elaboration.Body
+  decl : Proc
+  input : Proc
+  projected : Bool
+  operands : Check.OperandScope
+  labels : Std.HashMap String Nat
+
+def resolution (p : Program) (scope : ProcedureScope) (prepared : Elaboration.Body) : Resolution :=
+  let d := Check.expandRefusals prepared.decl
+  let resolvedUses := Slot.resolveUses p.records
+  let decl := {d with args := d.args.map resolvedUses, locals := d.locals.map resolvedUses}
+  let input := ValueInputs.bodyScope decl
+  let projected := input.locals.any (FieldProjection.isActual ·.name)
+  let operands := Check.OperandScope.ofProc input
+  let labels := input.labels.foldr (fun (name,pc) table => table.insert name pc) ({} : Std.HashMap String Nat)
+  ⟨p,scope,prepared,decl,input,projected,operands,labels⟩
+
+def Resolution.readOnly? (r : Resolution) (line : Line) (ins : Instr) : Option String := do
+  let .step op .. := ins | none
+  guard (r.projected && !["read.place","borrow.place"].contains (line.words.headD ""))
+  op.foldOperands none (fun found role i =>
+    if (role matches .write | .update | .take) && FieldProjection.isActual (r.operands.slot i).name then
+      some (r.operands.slot i).name else found) (fun f _ => f)
+
+/-- Success cannot fall through from the last source instruction
+    to a refusal block appended by expansion. -/
+def Resolution.instruction (r : Resolution) (pc : Nat) (line : Line) : Result Instr := do
+  let size := r.prepared.decl.body.size
+  let ins ← atStatement r.scope r.decl.origin line (resolveLine r.program r.operands r.labels size pc line (r.prepared.callAt pc))
+  if let some field := r.readOnly? line ins then throw s!"{line.location}: {field} is read-only"
+  return ins
+
+def Resolution.code (r : Resolution) : Result (Array Instr) :=
+  Elaboration.foldLines r.decl.body #[] fun code pc line => return code.push (← r.instruction pc line)
+
 def resolveBody (p : Program) (bodyCalls : ProcedureScope) (methods : MethodTable) (d : Proc) : Result Body := do
   if d.nativeLeaf.isSome || d.isMethod then
     if let some (n,ts) := d.callback then
@@ -35,28 +74,10 @@ def resolveBody (p : Program) (bodyCalls : ProcedureScope) (methods : MethodTabl
   let d ← Check.dispatch bodyCalls d
   let (d, matchResults) ← matchCalls p.records bodyCalls d
   let prepared ← Elaboration.prepare p bodyCalls methods d matchResults
-  let d := prepared.decl
-  let sourceSize := d.body.size -- success cannot fall through into an appended refusal
-  let d := Check.expandRefusals d
-  let resolvedUses := Slot.resolveUses p.records
-  let d := {d with args := d.args.map resolvedUses, locals := d.locals.map resolvedUses}
-  let body := ValueInputs.bodyScope d
-  let projected := body.locals.any (FieldProjection.isActual ·.name)
-  let operands := Check.OperandScope.ofProc body
-  let labels := body.labels.foldr (fun (name,pc) table => table.insert name pc) ({} : Std.HashMap String Nat)
-  let mut code := #[]
-  for h : pc in [:d.body.size] do
-    let line := d.body[pc]
-    let ins ← atStatement bodyCalls d.origin line (resolveLine p operands labels sourceSize pc line (prepared.callAt pc))
-    if let .step op .. := ins then
-      if projected && !["read.place","borrow.place"].contains (line.words.headD "") then
-        let bad := op.foldOperands none (fun found role i =>
-          if (role matches .write | .update | .take) && FieldProjection.isActual (operands.slot i).name then
-            some (operands.slot i).name else found) (fun f _ => f)
-        if let some field := bad then throw s!"{line.location}: {field} is read-only"
-    code := code.push ins
-  let (placed, graph) := PlaceOperands.lower prepared.places bodyCalls d code
-  return ⟨placed,graph,body,[]⟩
+  let r := resolution p bodyCalls prepared
+  let code ← r.code
+  let (placed,graph) := PlaceOperands.lower prepared.places bodyCalls r.decl code
+  return ⟨placed,graph,r.input,[]⟩
 
 def Body.elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (b : Body) : Body :=
   let (decl,code) := if b.decl.nativeLeaf.isSome || b.decl.isMethod then (b.decl,b.code) else
@@ -112,20 +133,21 @@ def Bodies.inspect (c : Bodies) (excluded : Std.HashSet String) (result : Result
   let q ← c.admit b (c.plan b)
   return {q with excludesExplicitFault := excluded.contains b.decl.name}
 
+/-- Resolve the body before consulting the cache. The same refinement
+    is applied to the restored or freshly admitted procedure. -/
+def Bodies.cached (c : Bodies) (cache : Memo) (signature : Proc) (result : Result Body) : Result Row := do
+  let b ← result
+  let plan := c.plan b
+  let used := CallFrame.projected plan b.needs
+  let key := inputs c.program c.callees c.withoutErr b.decl b.scope b.code used
+  let old := cache.restore key c.signatures
+  let proc ← cache.refine (← old.elim (c.admit b plan) pure) c.withoutErr
+  return ⟨⟨signature,proc,c.withoutErr.contains signature.name⟩,key,old.isSome⟩
+
 def Bodies.check (c : Bodies) (locals : List Proc) (memo : Option Memo) (excluded : Std.HashSet String) :
     Result (List CheckedProc × List Row) := do
   let some cache := memo | return (← c.resolved.mapM (c.inspect excluded), [])
-  let mut procs := #[]
-  let mut rows := #[]
-  for (signature, result) in locals.zip c.resolved do
-    let b ← result
-    let plan := c.plan b
-    let used := CallFrame.projected plan b.needs
-    let key := inputs c.program c.callees c.withoutErr b.decl b.scope b.code used
-    let old := cache.restore key c.signatures
-    let proc ← cache.refine (← old.elim (c.admit b plan) pure) c.withoutErr
-    rows := rows.push ⟨⟨signature,proc,c.withoutErr.contains signature.name⟩,key,old.isSome⟩
-    procs := procs.push proc
-  return (procs.toList,rows.toList)
+  let rows ← (locals.zip c.resolved).mapM fun (signature,result) => c.cached cache signature result
+  return (rows.map (·.member.checked),rows)
 
 end Vive.Core.Admission

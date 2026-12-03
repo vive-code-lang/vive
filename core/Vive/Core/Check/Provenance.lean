@@ -38,6 +38,28 @@ theorem ByteLiterals.intern_records : (ByteLiterals.intern p).records = p.record
 
 namespace Admission
 
+/-- The linked input keeps the original records and appends exactly
+    the imported procedure signatures to its local declarations. -/
+theorem bound_records (done : bindBodies p recheck imports memo = .ok bound) :
+    bound.source.records = p.records ∧ bound.source.procs = bound.locals ++ imports.members.map Member.signature ∧
+      Check.checkDeclarations bound.source (some bound.locals) recheck = .ok bound.records := by
+  unfold bindBodies at done
+  obtain ⟨sources, _, done⟩ := bind_ok done
+  obtain ⟨parallel, hParallel, done⟩ := bind_ok done
+  obtain ⟨⟨input, workers, authored, residents⟩, hLower, done⟩ := bind_ok done
+  obtain ⟨_, _, done⟩ := bind_ok done
+  obtain ⟨_, _, done⟩ := bind_ok done
+  obtain ⟨_, _, done⟩ := bind_ok done
+  obtain ⟨locals, _, done⟩ := bind_ok done
+  obtain ⟨records, declared, done⟩ := bind_ok done
+  obtain ⟨_, _, done⟩ := bind_ok done
+  have same := (lower_records hLower).trans (parallel_records hParallel)
+  cases authored <;> try simp only [pure_bind] at done
+  case' some => obtain ⟨_,_,done⟩ := bind_ok done
+  all_goals
+    cases Except.ok.inj done
+    exact ⟨same,rfl,declared⟩
+
 /-- Recover the exact program and local batch processed by admission,
     including archive contributions if the caller supplied them. -/
 theorem prepared_batch (done : prepareBindings p recheck imports memo excluded = .ok unit) :
@@ -48,24 +70,11 @@ theorem prepared_batch (done : prepareBindings p recheck imports memo excluded =
       (prepareBodies source locals scope methods imports).check locals memo excluded = .ok (procs,unit.rows) ∧
       unit.checked = Methods.inheritPromises (ByteLiterals.intern {
         records, procs := procs ++ imports.members.map Member.checked, methods, residentEdits := edits }) := by
-  unfold prepareBindings at done
-  obtain ⟨sources, _, done⟩ := bind_ok done
-  obtain ⟨parallel, hParallel, done⟩ := bind_ok done
-  obtain ⟨⟨input, workers, authored, residents⟩, hLower, done⟩ := bind_ok done
-  obtain ⟨_, _, done⟩ := bind_ok done
-  obtain ⟨_, _, done⟩ := bind_ok done
-  obtain ⟨_, _, done⟩ := bind_ok done
-  obtain ⟨locals, _, done⟩ := bind_ok done
-  obtain ⟨records, declared, done⟩ := bind_ok done
-  obtain ⟨_, _, done⟩ := bind_ok done
-  let source := {input with procs := locals.reverse ++ imports.members.map Member.signature}
-  have same := (lower_records hLower).trans (parallel_records hParallel)
-  cases authored <;> try simp only [pure_bind] at done
-  case' some => obtain ⟨_,_,done⟩ := bind_ok done
-  all_goals
-    obtain ⟨⟨procs,rows⟩,run,done⟩ := bind_ok done
-    cases Except.ok.inj done
-    exact ⟨source,locals.reverse,_,procs,_,_,records,same,rfl,rfl,declared,run,rfl⟩
+  obtain ⟨bound,ready,ok⟩ := bind_ok done
+  obtain ⟨same,inputs,declared⟩ := bound_records ready
+  obtain ⟨⟨procs,rows⟩,run,finish⟩ := bind_ok ok
+  cases Except.ok.inj finish
+  exact ⟨bound.source,bound.locals,bound.calls,procs,bound.methods,_,bound.records,same,rfl,inputs,declared,run,rfl⟩
 
 theorem prepared_records (done : prepareBindings p recheck imports memo excluded = .ok unit) :
     ∃ source locals, source.records = p.records ∧ source.procs = unit.sources ∧
