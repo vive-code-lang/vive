@@ -16,10 +16,10 @@ structure Embedded where
 namespace Bodies
 
 def isPlaceDeclaration (s : Substring) :=
-  ["places ","places:"].any fun p => (s.dropPrefix? p.toSubstring).isSome
+  RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
 
 def isNamespace (s : Substring) :=
-  s.trimRight == "namespace".toSubstring || (s.dropPrefix? "namespace ".toSubstring).isSome
+  s.trimRight == "namespace".toSubstring || RowHead.begins s ["namespace"]
 
 def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
   match lineTokens s with
@@ -68,11 +68,11 @@ def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declara
     if decl.procedure.isSome && decl.body.isEmpty && Braced.starts slice then
       return some (.surface decl)
   else
-    if (slice.dropPrefix? "arithmetic ".toSubstring).isSome then return some .arithmetic
-    if (slice.dropPrefix? "import proc ".toSubstring).isSome then return some .metadata
+    if RowHead.begins slice ["arithmetic"] then return some .arithmetic
+    if RowHead.begins slice ["import","proc"] then return some .metadata
     if isNamespace slice then return some .namespace_
     if isPlaceDeclaration slice then return some .places
-    if (slice.dropPrefix? "signature ".toSubstring).isSome then return some .metadata
+    if RowHead.begins slice ["signature"] then return some .metadata
   if let some (last,after,ds) := prepared[row.number]? then return some (.interface ⟨after.byteIdx,last⟩ ds)
   if current.isNone && logicalHead slice then return some .logical
   return none

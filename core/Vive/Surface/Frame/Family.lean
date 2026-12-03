@@ -18,7 +18,7 @@ def bindRow (names values : Array String) (removed : Nat) (template : Array Toke
   template.map fun t => {t with text := bindName bindings t.text,column := t.column-removed}
 
 def hasCodeLookup (line : Substring) : Bool :=
-  (line.dropPrefix? "codes ".toSubstring).isSome &&
+  Source.RowHead.begins line ["codes"] &&
     ((Source.lineTokens line).drop 2).contains "lookup"
 
 private def lookupKeys (d : Source.Declaration) (field : Option String) :

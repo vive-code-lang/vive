@@ -354,9 +354,9 @@ import missing.vive
   for source in [family,table,call,named,selected] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
-  let (scope,workers) ← unit "namespace ns # local calls
-arithmetic wrapping # increment modulo the word width
-fn increment(val x:word) -> y:word
+  let (scope,workers) ← unit "namespace\tns # local calls
+arithmetic\twrapping # increment modulo the word width
+fn\tincrement(val x:word) -> y:word
   y = x + 1
 fn probe(val x:word) -> y:word
   y = increment(x)
