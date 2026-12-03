@@ -1,0 +1,49 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.ByteAccess.Instruction
+import ViveProofs.Renderer.ByteAccess.Evidence
+
+/-!
+# Guarded byte access in emitted C
+
+`read_instruction` and `write_instruction` derive the complete
+C condition, transfer and continuation labels from the generic
+instruction emitter. The supplied operand spellings represent the
+reference descriptor, index, destination and stored word. Packed
+transfers parse both emitted conditional-compilation arms.
+
+`load` and `store` prove the exact reference effect at these operands,
+including short ranges, unrepresentable literal ends and oversized
+values. Active omitted checks must be justified. The range must be
+backed, its length representable, and loads use the complete field.
+The machine model assumes ordinary byte storage and the indicated
+host macro behavior. `inspected` or `closed` justify the omitted
+checks from a prepared worker and a reachable reference state.
+-/
+namespace ViveProofs.Renderer.ByteAccess
+open Vive.Core
+
+open Reference
+open Native (Emitter)
+open Renderer.Statement (plain)
+
+theorem expression (e : Emitter) (body : Optimizer.Body) (op : Op) (idx : Arg) (pc : Nat) :
+    (index e pc op idx body none).expression = e.arg idx := by
+  unfold index Native.GuardedAccess.resolve
+  cases Optimizer.Elision.sameAddress e.proc pc op <;> rfl
+
+theorem Justified.reads {e : Emitter} (reach : Justified e.toProcedure pc body s)
+    (made : Native.Instructions.emitOp e plans pc (.byteLoad dst src idx l) yes no body none fp win = .ok stmt)
+    (full : e.bitDemand.read pc l = .full l) (len : input.length.toNat = view.length)
+    (base : readByteView s src = .ok view) (backed : CopyBytes.Backed m view)
+    (position : readArg s idx = .ok input.pos) :
+    Reads e dst src (index e pc (.byteLoad dst src idx l) idx body none) l yes no (plain uses stmt) policy s m view input :=
+  load made full len base backed position (reach.guard rfl len base position)
+
+theorem Justified.writes {e : Emitter} (reach : Justified e.toProcedure pc body s)
+    (made : Native.Instructions.emitOp e plans pc (.byteStore dst idx val l) yes no body none fp win = .ok stmt)
+    (len : input.length.toNat = view.length) (base : readByteView s dst = .ok view) (backed : CopyBytes.Backed m view)
+    (position : readArg s idx = .ok input.pos) (word : readArg s val = .ok input.value) :
+    Writes e dst (index e pc (.byteStore dst idx val l) idx body none) val l yes no (plain uses stmt) policy s m view input :=
+  store made len base backed position word (reach.guard rfl len base position) (reach.size word)
+
+end ViveProofs.Renderer.ByteAccess

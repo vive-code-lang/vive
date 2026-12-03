@@ -24,7 +24,7 @@ private theorem put_at (ps : Links) (src dst i : Nat) (hi : i < ps.size) :
     (put src ps dst).neighbors i = if dst = i then src :: ps.neighbors i else ps.neighbors i := by
   simp only [neighbors_eq ps i hi,neighbors_eq (put src ps dst) i (by simpa using hi),Array.getElem_modify]
 
-private theorem price (ps : Links) (src dst : Nat) : edges (put src ps dst) ≤ edges ps + 1 := by
+theorem price (ps : Links) (src dst : Nat) : edges (put src ps dst) ≤ edges ps + 1 := by
   have other (j) (hj : j < ps.size) (diff : j ≠ dst) :
       ((put src ps dst).neighbors j).length = (ps.neighbors j).length := by
     rw [put_at _ _ _ _ hj,if_neg (Ne.symm diff)]
@@ -73,7 +73,7 @@ private theorem collect (ps : Links) (f : Nat → List Nat) (xs : List Nat) :
     rw [mem j (grow.symm ▸ hj),added j hj]
     by_cases hit : k = i <;> by_cases read : j ∈ f i <;> simp [hit,read,or_assoc]
 
-private theorem transpose_eq (n : Nat) (f : Nat → List Nat) :
+theorem transpose_eq (n : Nat) (f : Nat → List Nat) :
     transpose n f = (List.range n).foldl (insert f) (Array.replicate n []) := by
   simp [transpose,Id.run,Std.Range.forIn_eq_forIn_range',List.forIn_pure_yield_eq_foldl,←List.range_eq_range']
 

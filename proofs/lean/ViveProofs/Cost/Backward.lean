@@ -314,4 +314,13 @@ theorem Certificate.preserves (c : Certificate n width reads f xs) {p : Table �
     p (solve n reads f) :=
   c.trace.preserves start (fun v hv => (c.fronts v hv).ready _ List.mem_cons_self) put_
 
+theorem Certificate.transfers_le (c : Certificate n width reads f xs)
+    (cap : ∀ i < n, Bits.count width (solve n reads f)[i]! ≤ population) :
+    xs.length ≤ n + population * edges n reads := by
+  have budget := degree_bound n reads
+  refine Nat.le_trans c.transfers (Nat.add_le_add_left ?_ _)
+  refine Nat.le_trans ?_ (Nat.mul_le_mul_left population budget)
+  rw [stored,c.least.valid.1,←Worklist.total_scale]
+  exact Worklist.total_le (fun pc h => Nat.mul_le_mul_right _ (cap pc h))
+
 end ViveProofs.Cost.Backward
