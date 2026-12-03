@@ -45,7 +45,7 @@ def contracts (source : Owned.Program) (find : String → Option Proc) : Contrac
     | none => (find name).elim missing (fun d => header d 0)
 
 def declared (source : Owned.Program) (find : String → Option Proc) : Program :=
-  ⟨source,contracts source find⟩
+  {toProgram := source,contracts := contracts source find}
 
 def declarations (p : Checked) (name : String) := (p.findProc? name).map (·.decl)
 
@@ -81,10 +81,33 @@ theorem Compatible.exitShape (same : Compatible sig decl) (out : Typed.Parameter
   have live := (same.2 (decl.args[i],i) (List.mem_zipIdx_iff_getElem?.mpr found)).2 shown
   exact vacant out found (by cases b <;> first | exact live.1.symm.trans no | exact live.2.symm.trans no)
 
-def Aligned (prog : Program) (p : Checked) :=
-  ∀ {q name}, p.findProc? name = some q → Compatible (prog.contracts name) q.decl
+private def targets (name : String) : Instr → Bool
+  | .step (.call n ..) .. => n == name
+  | _ => false
 
-theorem Aligned.width (h : Aligned prog p) (lookup : p.findProc? name = some q) :
-    (prog.contracts name).width = q.decl.args.length := (h lookup).1
+/-- Public role masks describe the interpreted declarations and their
+    direct suppliers. A supplier's internal helpers stay in its frame. -/
+def used (prog : Program) (g : Checked) (name : String) : Bool :=
+  (prog.plan name).isSome || g.procs.any fun q =>
+    (q.code.toList.any (targets name)) && (prog.plan q.decl.name).isSome
+
+theorem used.local_ (known : prog.plan name = some body) : used prog g name := by
+  simp [used,known]
+
+theorem used.callee {g : Checked} {pc : Nat} (decl : g.findProc? name = some q) (known : prog.plan name = some body)
+    (fetch : q.code[pc]? = some (.step (.call n ts args ws) yes no)) : used prog g n := by
+  rw [Checked.findProc?_eq] at decl
+  have key : q.decl.name = name := by simpa using List.find?_some decl
+  apply Bool.or_eq_true_iff.mpr (.inr ?_)
+  apply List.any_eq_true.mpr
+  refine ⟨q,List.mem_of_find?_eq_some decl,Bool.and_eq_true_iff.mpr ⟨?_,by simp [key,known]⟩⟩
+  apply List.any_eq_true.mpr
+  exact ⟨.step (.call n ts args ws) yes no,List.mem_of_getElem? (by simpa using fetch),by simp [targets]⟩
+
+def Aligned (prog : Program) (p : Checked) :=
+  ∀ {q name}, p.findProc? name = some q → used prog p name → Compatible (prog.contracts name) q.decl
+
+theorem Aligned.width (h : Aligned prog p) (lookup : p.findProc? name = some q) (need : used prog p name) :
+    (prog.contracts name).width = q.decl.args.length := (h lookup need).1
 
 end Vive.Compiler.Correspondence.Lexical.Owned.Exact

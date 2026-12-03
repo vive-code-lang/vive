@@ -20,9 +20,9 @@ open Native.FloatingC.Group (Member Bridge Image)
 open Vive.C.Floating (Worker)
 open Vive.C.Floating.Program (Saved resolve)
 
-variable {p : Checked} {u : Vive.C.TranslationUnit} {f : Member p u} {b : Bridge p u}
+variable {p : Checked} {u : Vive.C.TranslationUnit} {links : Native.FloatingC.Group.Links p u} {f : Member p u} {b : Bridge p u}
 variable {pc : Nat} {s : Slots} {store : Store}
-variable {img : Image p name sym u}
+variable {img : Image p name sym u links}
 
 open Vive.C.Floating.Program (continueWith)
 open Native.FloatingC.Flow (Point)
@@ -55,7 +55,7 @@ theorem call_step (fetch : b.Source) :
       Vive.C.Scalar.Program.enterWith (resolve u.definitions b.call.site.symbol) b.call.site b.caller.worker store parents := by
   simp only [next, state, Vive.C.Floating.Program.step, target fetch]
 
-theorem advance (now : Situated img cost frame stack current) (model : Compatible img host choose) :
+theorem advance {img : Native.FloatingC.Group.Image p name sym u} (now : Situated img cost frame stack current) (model : Compatible img host choose) :
     Motion img policy choose mem cost frame stack (next u host current) := by
   cases now with
   | @live _ _ _ f pc store _ n active held =>

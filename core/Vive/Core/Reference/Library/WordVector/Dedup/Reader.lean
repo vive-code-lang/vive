@@ -19,7 +19,7 @@ private def input : Template Empty Bool := #[.object false]
 private def summary (c : Compact.Certificate p proc) : Summary (env (s := s)) p (entry env proc input) m :=
   ⟨true,#[.object true],m,c.cost,false,fun x => c.compacts x.val,by intro h; contradiction⟩
 
-private def cases_ [DecidableEq Instr] (p : Checked) : Cases spec Unit Empty Bool p where
+def cases_ [DecidableEq Instr] (p : Checked) : Cases spec Unit Empty Bool p where
   all := [()]
   covers _ := List.mem_cons_self
   classify _ := ()

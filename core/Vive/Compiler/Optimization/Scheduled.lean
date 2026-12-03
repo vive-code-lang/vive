@@ -18,7 +18,7 @@ theorem Certificate.clock (fuel : Nat) :
     (Scheduler.execute p c.worker.before args grants cfg policy fuel mem).toOption.map result =
       (Scheduler.execute q c.worker.after args grants cfg policy fuel mem).toOption.map result := by
   simp only [Banks.finished]
-  exact ((c.initial inputs).walk c.linked (Support.initial c.supported c.worker.source inputs) fuel).result
+  exact ((c.initial inputs).walk c.mode c.linked (Support.initial c.supported c.worker.source inputs) fuel).result
 
 omit inputs in
 private theorem completes_iff :
@@ -41,8 +41,8 @@ theorem Certificate.callable (source : Capabilities.checkCallable p = .ok ()) (t
       (Scheduler.callable q c.worker.after args policy fuel mem).toOption := by
   rw [Banks.callable_scheduled c.original source,Banks.callable_scheduled c.prepared target]
   simp only [Banks.grantsFor,c.worker.body.layout.1.2.2.2.1,Banks.finished]
-  have agree {x y} (pair : Paired p policy c.names x y) : Banks.observe Banks.data x = Banks.observe Banks.data y := by
+  have agree {x y} (pair : Paired p policy c.names c.worker.before.decl.args.length x y) : Banks.observe Banks.data x = Banks.observe Banks.data y := by
     cases pair <;> rfl
-  exact agree ((c.initial inputs).walk c.linked (Support.initial c.supported c.worker.source inputs) fuel)
+  exact agree ((c.initial inputs).walk c.mode c.linked (Support.initial c.supported c.worker.source inputs) fuel)
 
 end Vive.Compiler.Optimization.Scheduled

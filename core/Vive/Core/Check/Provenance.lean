@@ -53,7 +53,11 @@ theorem bound_records (done : bindBodies p recheck imports memo = .ok bound) :
   obtain ⟨locals, _, done⟩ := bind_ok done
   obtain ⟨records, declared, done⟩ := bind_ok done
   obtain ⟨_, _, done⟩ := bind_ok done
-  have same := (lower_records hLower).trans (parallel_records hParallel)
+  have split_ : input.records = parallel.records := by
+    cases recheck
+    · exact lower_records hLower
+    · cases Except.ok.inj hLower; rfl
+  have same := split_.trans (parallel_records hParallel)
   cases authored <;> try simp only [pure_bind] at done
   case' some => obtain ⟨_,_,done⟩ := bind_ok done
   all_goals

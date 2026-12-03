@@ -20,43 +20,43 @@ theorem Live.keep (live : Live p policy a b pc s t ls rs) (past : Prior p policy
     Live p policy a b dst s' t' l r :=
   ⟨past,here,agree,(Banks.keys_size left).trans live.width,left.trans (live.banks.trans right.symm)⟩
 
-inductive Chain (p : Checked) (policy : RunPolicy) (names : Names) : Context → Context → Prop where
-  | root {a b : CheckedProc} (member : a ∈ p.procs) (code : Body p names a b) : Chain p policy names a b
-  | push {a b : Context} {c d : CheckedProc} (prev : Chain p policy names a b)
+inductive Chain (p : Checked) (policy : RunPolicy) (names : Names) : Nat → Context → Context → Prop where
+  | root {a b : CheckedProc} (member : a ∈ p.procs) (code : Body p names a b) : Chain p policy names a.decl.args.length a b
+  | push {a b : Context} {c d : CheckedProc} (prev : Chain p policy names total a b)
       (live : Live p policy a.proc b.proc pc s t ls rs)
       (left : a.proc.code[pc]? = some (.step (.call name ty xs []) y n))
       (right : b.proc.code[pc]? = some (.step (.call name ty xs []) y n))
       (visible : ∀ i ∈ xs, (positions p a.proc b.proc pc).visible i)
       (marks : Covered (positions p a.proc b.proc pc) (positions p a.proc b.proc) y n)
-      (member : c ∈ p.procs) (code : Body p names c d) :
-      Chain p policy names (a.call c pc s xs y n cut kept ls tail) (b.call d pc t xs y n cut kept rs tail)
+      (member : c ∈ p.procs) (code : Body p names c d) (count : c.decl.args.length = xs.length) :
+      Chain p policy names total (a.call c pc s xs y n cut kept ls tail) (b.call d pc t xs y n cut kept rs tail)
 
-theorem Chain.code (path : Chain p policy names a b) : Body p names a.proc b.proc := by
+theorem Chain.code (path : Chain p policy names total a b) : Body p names a.proc b.proc := by
   cases path <;> assumption
 
-theorem Chain.member (path : Chain p policy names a b) : a.proc ∈ p.procs := by
+theorem Chain.member (path : Chain p policy names total a b) : a.proc ∈ p.procs := by
   cases path <;> assumption
 
-inductive Paired (p : Checked) (policy : RunPolicy) (names : Names) : Process → Process → Prop where
-  | done (same : keys ls = keys rs) : Paired p policy names (some (.returned stop held ls,w)) (some (.returned stop held rs,w))
-  | error : Paired p policy names none none
-  | next (path : Chain p policy names a b) (live : Live p policy a.proc b.proc pc s t ls rs) :
-      Paired p policy names (state a pc s held ls w) (state b pc t held rs w)
+inductive Paired (p : Checked) (policy : RunPolicy) (names : Names) (total : Nat) : Process → Process → Prop where
+  | done (same : keys ls = keys rs) : Paired p policy names total (some (.returned (.returned ok slots) held ls,w)) (some (.returned (.returned ok slots) held rs,w))
+  | error : Paired p policy names total none none
+  | next (path : Chain p policy names total a b) (live : Live p policy a.proc b.proc pc s t ls rs) :
+      Paired p policy names total (state a pc s held ls w) (state b pc t held rs w)
 
-theorem Paired.result (rel : Paired p policy names left right) : Banks.observe Banks.result left = Banks.observe Banks.result right := by
+theorem Paired.result (rel : Paired p policy names total left right) : Banks.observe Banks.result left = Banks.observe Banks.result right := by
   cases rel with
   | error | next => rfl
   | done eq => exact congrArg some (Banks.receipts eq)
 
-theorem Certificate.initial (c : Certificate p q root) (typed : FrameOccupancy.Composition.Inputs p.records c.worker.before.decl input) :
-    Paired p policy c.names (some (Scheduler.boot c.worker.before input grants mem 17)) (some (Scheduler.boot c.worker.after input grants mem 17)) := by
+theorem Certificate.initial (c : Certificate p q root expand) (typed : FrameOccupancy.Composition.Inputs p.records c.worker.before.decl input) :
+    Paired p policy c.names c.worker.before.decl.args.length (some (Scheduler.boot c.worker.before input grants mem 17)) (some (Scheduler.boot c.worker.after input grants mem 17)) := by
   simp only [Scheduler.boot,Machine.frame,←Banks.locals c.worker.body.layout.1,←Correspondence.Link.entrySlots_eq c.worker.body.layout.1]
   apply Paired.next (.root c.worker.member c.worker.body)
   exact ⟨Prior.begin_ typed.arity (Tags.publicFrame typed),.entry,rfl,by simp [Proc.slots,Scheduler.privateBanks,System.initial,typed.arity],rfl⟩
 
-abbrev Moves (p q : Checked) (names : Names) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy) (i : Nat)
+abbrev Moves (p q : Checked) (names : Names) (total : Nat) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy) (i : Nat)
     (a b : Context) (pc : Nat) (s t : Slots) (held : Standard.Local) (ls rs : Rows) (w : Scheduler.World) :=
-  Paired p policy names (Banks.tick p cfg policy i (state a pc s held ls w)) (Banks.tick q cfg policy i (state b pc t held rs w))
+  Paired p policy names total (Banks.tick p cfg policy i (state a pc s held ls w)) (Banks.tick q cfg policy i (state b pc t held rs w))
 
 theorem Here.taken {op : Op} (ready : Here b pc) (site : b.code[pc]? = some (.step op y n))
     (fail : op.canTakeFailure) (ok : Bool) : Here b (if ok then y else n) :=

@@ -1,0 +1,59 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Collection.Reader
+
+/-! Recover symbolic choices from one named source instruction.
+    The candidate builder uses the same primitive vocabulary as
+    the proof reader. A completed candidate is rechecked in full. -/
+namespace Vive.Core.Reference.Library.Collection
+
+namespace Derive
+
+private def word? (f : Frame) (i : Arg) := (f.number? i).map Adapter.Formula.get
+def question? (f : Frame) : Op → Option Question
+  | .cmp op a b | .select op _ a b _ _ => do
+    return .cmp op (← word? f a) (← word? f b)
+  | .openSlice _ i start size => do
+    return .range (← locate? f i).source (← word? f start) (← word? f size)
+  | .borrowCell _ i pos => do return .has (← locate? f i).source (← word? f pos)
+  | .load _ i a => do return .fits (← locate? f i).source (← word? f a) 1
+  | .byteLoad _ i a layout => do return .fits (← locate? f i).source (← word? f a) (Load.width layout)
+  | .openSpan _ i a z | .openWindow ⟨_,i,a,z,none⟩ => do
+    return .fits (← locate? f i).source (← word? f a) (← word? f z)
+  | .divmod _ _ _ d => do return .cmp .eq (← word? f d) 0
+  | .releaseEmpty i => do return .empty (← locate? f i).source
+  | _ => none
+private def action? (f : Frame) : Op → Option Action
+  | .drop i => (f.slot i).map .drop
+  | .releaseEmpty i => (locate? f i).map (fun t => .free t.source)
+  | _ => none
+
+structure Step where
+  ok : Bool
+  out : Frame
+  trace : List Action
+
+private def tryStep (p : Checked) (op : Op) (f : Frame) (probe : Option Question) (reply : Bool) (act : List Action) :
+    Option Step := do
+  let leaf := success [] act
+  let test := probe.elim leaf fun q => .branch q leaf leaf
+  let b : Branch ⟨[],test⟩ := test.choose (fun _ => reply)
+  let e ← (reader p b).effect? op f 0
+  return ⟨e.ok,e.out,act.take e.final⟩
+
+private def act (p : Checked) (op : Op) (f : Frame) (probe : Option Question) (reply : Bool) : Option Step := do
+  if let some e := tryStep p op f probe reply [] then return e
+  let action ← action? f op
+  tryStep p op f probe reply [action]
+
+inductive Decision where
+  | next (s : Step)
+  | choose (q : Question) (yes no : Step)
+def analyze (p : Checked) (op : Op) (f : Frame) (known : List (Question × Bool)) : Option Decision := do
+  if let some e := act p op f none true then return .next e
+  let q ← question? f op
+  if let some (_,reply) := known.find? (fun (k,_) => k==q) then
+    return .next (← act p op f q reply)
+  return .choose q (← act p op f q true) (← act p op f q false)
+end Derive
+
+end Vive.Core.Reference.Library.Collection

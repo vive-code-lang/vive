@@ -3,6 +3,7 @@ import ViveProofs.ABI.Packages
 import ViveProofs.ABI.Packages.Emission
 import ViveProofs.ABI.Packages.Expressions
 import ViveProofs.ABI.Tuple.Publication
+import ViveProofs.Renderer.Shared.Tuple
 
 /-!
 # Preflight in a rendered package host
@@ -115,7 +116,7 @@ theorem entered (calls : p.image.adapter.Calls worker) (ok : c.schema.shape.lega
       p.image.adapter.finish dst caller (Program.inUnit p.unit.definitions worker fuel (worker.storage xs)) := by
   have good := (c.schema.shape.plan_iff c.schema.parameters.valid).mpr ok
   have pass := (Tuple.range_decision _ p.image.shape.ranges).mpr ranges
-  simp only [TupleAdapter.invoke,if_pos calls,p.admission,good,if_pos pass]
+  simp only [TupleAdapter.invoke,if_pos calls,p.admission,good,if_pos pass,Renderer.Shared.Tuple.work_eq calls]
 
 /-- Once the worker returns successfully with every result word
 initialized, the caller observes those exact words in order. -/

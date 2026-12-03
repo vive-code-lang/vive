@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.ABI.Mapped.Bodies.Frames
+import ViveProofs.ABI.Mapped.Bodies.Bounds
 import ViveProofs.Renderer.Words.Progress
+import ViveProofs.Renderer.Words.Narrow
 
 /-! One paired operation of the Reference machine and mapped C
 interpreter, including field projection and short-circuit text tests. -/
@@ -16,10 +17,10 @@ private theorem released (ws : List UInt64) (m : Memory) :
   | nil => rfl
   | cons n ns ih => simp only [List.map_cons,List.foldr_cons,release,ih]
 
-theorem dropped (current : Holds schema space mem r c s) (live : (dst,t) ∈ r) :
+theorem dropped (passive : Logical.forgettable t) (current : Holds schema space mem r c s) (live : (dst,t) ∈ r) :
     runOp policy s mem (.drop dst) = .ok ⟨true,s.set! dst none,mem⟩ := by
   obtain ⟨_,_,_,have_,rep⟩ := current.get live
-  cases rep <;> simp [runOp,have_,release,released,bind,Except.bind,pure,Except.pure]
+  cases rep <;> first | contradiction | simp [runOp,have_,release,released,bind,Except.bind,pure,Except.pure]
 
 theorem located {vs : Body.Vars} (var : destination vs i = some v) :
     v.ty = .u64 ∧ vs.address v.place = i ∧ vs.type? i = some .word := by
@@ -60,8 +61,9 @@ private theorem equal (u v : Bool) : (truth u == truth v) = (u == v) := by
 private theorem different (u v : Bool) : (truth u != truth v) = (u != v) := by
   cases u <;> cases v <;> decide
 
-theorem computes (current : Holds schema space mem r c s) (rule : Computes vs schema r op dst ty e) :
-    ∃ x y, e.eval space c vs = some x ∧ runOp policy s mem op = .ok ⟨true,s.set! dst (some y),mem⟩ ∧
+theorem computes {w : Context} (path : Path w policy pc s) (current : Holds schema space mem r c s)
+    (rule : Computes w pc schema r op dst ty e) :
+    ∃ x y, e.eval space c w.worker.vars = some x ∧ runOp policy s mem op = .ok ⟨true,s.set! dst (some y),mem⟩ ∧
       Rep schema space mem ty (some x) (some y) := by
   cases rule with
   | set arg =>
@@ -87,10 +89,12 @@ theorem computes (current : Holds schema space mem r c s) (rule : Computes vs sc
     have available : Renderer.Words.Readable s f := fun x h => by
       obtain ⟨k,_,source⟩ := current.word (reads x h)
       exact ⟨k,source⟩
-    have args : Renderer.Words.OperandValues (homes vs) (Body.values vs c) s f :=
+    have args : Renderer.Words.OperandValues (homes w.worker.vars) (Body.values w.worker.vars c) s f :=
       fun x h {_ _} => operand current (reads x h)
     obtain ⟨k,read⟩ := Renderer.Words.formula_reads_of available
-    obtain ⟨ty,got⟩ := Renderer.Words.formula_eval_of args target read
+    obtain ⟨_,seen⟩ := path.visit
+    obtain ⟨ty,got⟩ := Renderer.Words.Narrow.rendered_of (fun plan => plan.upper_on_visit seen) args
+      (fun a h _ _ use slot => ⟨_,args a h use slot⟩) target read
     unfold Renderer.Eval at got
     exact ⟨.word k,.word k,by simp [Expr.eval,got,Renderer.intWord_nat],Renderer.Words.formula_run read,.word⟩
   | length arg ext =>

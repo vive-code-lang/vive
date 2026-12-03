@@ -90,7 +90,7 @@ def certify [DecidableEq α] (graph : Checked) (cfg : RunOptions) (q : CheckedPr
     obtain ⟨⟨s,z,ran,out⟩,scheduled⟩ := d.property policy (start policy)
     exact ⟨fun fuel le => ⟨s,z,Library.more ran le,out⟩,scheduled⟩⟩
 
-theorem Agreement.callable (cert : Agreement graph {} q args m b obs p x) (caps : Capabilities.checkCallable graph = .ok ())
+theorem Agreement.callable (cert : Agreement graph {} q args m b obs p x) (caps : Capabilities.checkCallableRoot graph q.decl.name = .ok ())
     (len : b.public graph ≤ fuel) : Ran obs (Scheduler.callable graph q args p fuel m) x := by
   unfold Scheduler.callable
   by_cases sched : graph.procs.any Capabilities.usesSchedule <;> simp only [Budget.public,sched,Bool.false_eq_true,if_false,if_true] at len
@@ -98,7 +98,7 @@ theorem Agreement.callable (cert : Agreement graph {} q args m b obs p x) (caps 
     have out : Scheduler.execute graph q args (grants q) {} p fuel m = .ok (Scheduler.report s h b z) :=
       Interleaving.Schedule.executed_iff.mpr ⟨_,_,_,_,ran,rfl⟩
     unfold grants at out
-    simp only [sched,Bool.not_true,Bool.false_eq_true,if_false,caps,out,bind,Except.bind,pure,Except.pure]
+    simp only [sched,Bool.not_true,Bool.false_eq_true,if_false,caps,Scheduler.Engine.run,out,bind,Except.bind,pure,Except.pure]
     exact ⟨s,z.memory,rfl,ok⟩
   · simpa [sched] using cert.1 fuel len
 

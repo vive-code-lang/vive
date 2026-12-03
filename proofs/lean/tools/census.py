@@ -42,7 +42,7 @@ name = "viveProofs"
 path = {json.dumps(str(lib), ensure_ascii=False)}
 [[lean_lib]]
 name = "CensusSupport"
-roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys"]
+roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys","CensusResident"]
 moreLeanArgs = ["--error=hasSorry"]
 [[lean_exe]]
 name = "census"
@@ -68,11 +68,13 @@ root = "CensusProviders"
         (work / task_reader.name).write_text(
             'import Vive.Compiler.Coverage.File\n'
             'def Census.sourceTasks (_ : Vive.Compiler.Coverage.FileInput) : List (String × Vive.JsonOutput.Value) := []\n')
-    if not (lib / 'ViveProofs/Libraries/StructuralKeys.lean').is_file():
-        (work / 'CensusKeys.lean').write_text(
-            'import Vive.Compiler.Coverage.File\n'
-            'def Census.keyClaims (_ : Vive.Compiler.Correspondence.Selection.Validation src input graph named root) : '
-            'List (String × Vive.JsonOutput.Value) := []\n')
+    readers = [('CensusKeys', 'StructuralKeys', 'keyClaims'), ('CensusResident', 'Resident/Sort/Contract', 'residentClaims')]
+    for module, library, check in readers:
+        if not (lib / f'ViveProofs/Libraries/{library}.lean').is_file():
+            (work / f'{module}.lean').write_text(
+                'import Vive.Compiler.Coverage.File\n'
+                f'def Census.{check} (_ : Vive.Compiler.Correspondence.Selection.Validation src input graph named root) : '
+                'List (String × Vive.JsonOutput.Value) := []\n')
     # ModuleGraph.bundled looks three levels above the executable for std.
     (work / 'std').symlink_to(source / 'core/std', target_is_directory=True)
     targets = ['census', 'suppliers'] if discover else ['census']
@@ -244,7 +246,12 @@ def main():
     p = commands.add_parser('compare', help='compare per-entry coverage for two runs')
     p.add_argument('before', type=Path)
     p.add_argument('after', type=Path)
+    p = commands.add_parser('paths', help='count distinct file paths across contexts in a shared source tree')
+    p.add_argument('archives', nargs='+', type=Path)
     args = parser.parse_args()
+    if args.command == 'paths':
+        print(json.dumps(report.source_paths(args.archives), indent=2))
+        return 0
     if args.command == 'compare':
         print(json.dumps(report.compare(args.before, args.after), indent=2))
         return 0

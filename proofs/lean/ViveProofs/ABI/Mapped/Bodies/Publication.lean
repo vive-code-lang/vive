@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.MappedC.Bodies.Entry
-import ViveProofs.ABI.Mapped.Bodies.Execution
+import ViveProofs.ABI.Mapped.Bodies.Ordered.Execution
 import ViveProofs.ABI.Tuple.Call
 
 /-! Relate incoming application values to their Reference arguments
@@ -54,7 +54,17 @@ theorem collected (form : Form w ctx) (out : Holds schema space mem (results ctx
     Tuple.Complete w.arity w.count slots ∧ Body.fields cells w.arity w.count = some (Tuple.values w.arity w.count slots) :=
   ⟨fun i ok => (field out (form.2.2.2 i (List.mem_range.mpr ok))).1,reads fun i hi => (field out (form.2.2.2 i hi)).2⟩
 
-theorem observed (c : Entry u name w) (same : Agreement c.group space mem source state)
+theorem workers_agree {types : Body.Products}
+    (g : Native.MappedC.Bodies.Workers (withSchema graph schema texts types) (name,symbol))
+    (size : args.size = g.root.proc.decl.args.length)
+    (entry_ : Holds schema space mem (inputs g.root.proc) cells (entrySlots g.root.proc args)) (fuel : Nat) :
+    Status schema g.root.proc space mem (exec graph policy fuel (frame g.root.proc args) [] mem)
+      (Body.invoke space texts symbol cells fuel (types := types)) := by
+  cases g with
+  | ordinary group => exact agreementFor group size entry_ fuel
+  | ordered cert => exact Ordered.agreement cert size entry_ fuel
+
+theorem publish (form : Form w ctx) (same : Status schema ctx.proc space mem source state)
     (objects : ¬w.byValue → Tuple.Writable (w.destinations h) caller w.count)
     (apart : ¬w.byValue → Tuple.Distinct (w.destinations h) w.count) :
     Tuple.Behavior w.byValue (w.destinations h) caller w.arity w.count mem source (w.observe h caller state) := by
@@ -67,8 +77,14 @@ theorem observed (c : Entry u name w) (same : Agreement c.group space mem source
     cases ok with
     | false => exact .refused run_
     | true =>
-      obtain ⟨done,values⟩ := collected c.form held
+      obtain ⟨done,values⟩ := collected form held
       rw [if_pos rfl,values]
       exact .returned run_ done (Tuple.publish _ (by simp [Tuple.values]) objects apart)
+
+theorem observed (c : Entry u name w) (same : Status u.schema c.group.root.proc space mem source state)
+    (objects : ¬w.byValue → Tuple.Writable (w.destinations h) caller w.count)
+    (apart : ¬w.byValue → Tuple.Distinct (w.destinations h) w.count) :
+    Tuple.Behavior w.byValue (w.destinations h) caller w.arity w.count mem source (w.observe h caller state) :=
+  publish c.form same objects apart
 
 end ViveProofs.ABI.Mapped.Bodies

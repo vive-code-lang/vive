@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Hexadecimal
 import ViveProofs.Text.Natural
 import ViveProofs.Grammar.ByteLiterals
 
@@ -10,9 +11,7 @@ inductive Digits : List Char → Nat → Nat → Prop
   | done : Digits [] n n
   | next (digit : Nibble c k) (rest : Digits cs (16*n+k) v) : Digits (c::cs) n v
 
-def digits? : List Char → Nat → Option Nat
-  | [],n => some n
-  | c::cs,n => (Vive.Core.ByteLiterals.hex c).bind fun k => digits? cs (16*n+k)
+export Vive.C.Hexadecimal (digits?)
 
 theorem digits_iff : digits? cs n = some val ↔ Digits cs n val := by
   induction cs generalizing n with

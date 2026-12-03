@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Producer.Storage
+import ViveProofs.Typing.Producer.GroupReads
 
 /-! Source-backed local typing in the fragment with direct operand
     checks and live reaching definitions. The requirements inspect
@@ -24,22 +25,32 @@ instance : Decidable (Original q) := by unfold Original; infer_instance
 
 /-- Formation of entry and written states, static operands, and the
     reaching definitions of coalesced reads. -/
-def Inspectable (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
+def InspectedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
   let g := env p q.decl plan
-  FormedBody p q plan ∧ ExitNames q.decl ∧ Tracking g q.code ∧ NoPlaces g ∧ Homes g q ∧ Every q.code (InspectedOp g)
+  FormedBody p q plan ∧ ExitNames q.decl ∧ Tracking g q.code ∧ Homes g q ∧ Every q.code (InspectedOp g)
+
+instance : Decidable (InspectedBody p q plan) := by unfold InspectedBody; infer_instance
+
+/-- Standalone procedure premise. In a program, the existing structural
+    permissions and declarations supply the second conjunct. -/
+def Inspectable (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
+  InspectedBody p q plan ∧ PositionPermissions (env p q.decl plan) q.code
 
 instance : Decidable (Inspectable p q plan) := by unfold Inspectable; infer_instance
 
-private theorem direct_primitive (one : direct op) : primitive op := by
-  unfold primitive
+private theorem direct_local (one : direct op) : Plain.localOp op := by
+  unfold Plain.localOp
   split <;> first | contradiction | rfl
 
 private theorem LinkedBody.backing (h : LinkedBody q) (made : Issued q c t) (r : ReadMap) (one : direct op) {pc : Nat}
-    (fetch : q.code[pc]? = some (.step (r.operation op) y n)) : Allocated.Backing c.scope (env p q.decl plan) op := by
-  have ready := h.write ((primitive_eq r op).trans (direct_primitive one)) fetch
-  rcases ready.2.2.2 with roots | creation
-  · exact .inl roots.locals
-  exact .inr ⟨made.parents h.1,(direct_map r op).symm.trans creation.1,(backed_map r op) ▸ creation.backed⟩
+    (fetch : q.code[pc]? = some (.step (r.operation op) y n)) :
+    Allocated.Backing c.scope (env p q.decl plan) op ∨ (¬Unrooted q.decl ∧ Check.Flow.Product.composite op) := by
+  have ready := h.write ((Plain.local_eq r op).trans (direct_local one)) fetch
+  by_cases roots : Unrooted q.decl
+  · exact .inl (.inl roots.locals)
+  rcases ready.2.2.resolve_left roots with creation | group_
+  · exact .inl (.inr ⟨made.parents h.1,(direct_map r op).symm.trans creation.1,(backed_map r op) ▸ creation.backed⟩)
+  exact .inr ⟨roots,by rwa [Check.Flow.Product.mapped] at group_⟩
 
 def LocalAt (g : Env) (q : CheckedProc) (labels : Flow.AtPC) :=
   ∀ pc point ins, labels pc = some point → q.code[pc]? = some ins → Local g point ins
@@ -47,7 +58,12 @@ def LocalAt (g : Env) (q : CheckedProc) (labels : Flow.AtPC) :=
 theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (links : Links p q c)
     (best : PrincipalFacts (env p q.decl plan) q.code facts) :
     LocalAt (env p q.decl plan) q (assignment facts t) := by
-  obtain ⟨formed,exits,tracking,places,homes,ops⟩ := ok
+  obtain ⟨⟨formed,exits,tracking,homes,ops⟩,secure,allowed⟩ := ok
+  have operands_ : PositionOperands (env p q.decl plan) q.code := by
+    intro pc op y n at_
+    have got : HasOperands (env p q.decl plan) op ∧ Guarded (env p q.decl plan) op :=
+      of_decide_eq_true (ops pc op y n at_)
+    exact ⟨got.1,of_decide_eq_true (allowed pc op y n at_)⟩
   intro pc pt ins hit fetch
   cases ins
   case fault => exact .fault
@@ -59,23 +75,28 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   obtain ⟨types,guards⟩ := op_
   obtain ⟨row,here,rfl⟩ := Option.map_eq_some'.mp hit
   obtain ⟨_,_,legal⟩ := (formed.closed made links best).1 _ _ here
-  have frame := formed.1.ordinary (p:=p) (plan:=plan) (f:=(view facts pc row.live).frame) fetch
-  obtain ⟨raw,r,source,map_⟩ := homes.projection formed places tracking made links best here fetch
+  have frame := (formed.1.stationary fetch).retired (p:=p) (plan:=plan) (f:=(view facts pc row.live).frame)
+  obtain ⟨raw,r,source,map_⟩ := homes.projection formed tracking made links best here fetch
   have checked := made.recorded.inspection here source
   have selected : q.code[pc]? = some (.step (r.operation raw) y n) := by rw [map_.selected]; exact fetch
   rw [(formed.1.stationary selected).promoted made] at checked
   obtain ⟨out,ran⟩ := checked.accepted
   rw [legal_holders made.recorded.trace.configured (made.form_iff.mp legal)] at ran
   refine .step types ?_
-  rw [frame.2]
+  rw [frame]
   have sep := map_.separates checked
   have ticket := map_.tickets
-  rw [←map_.selected] at types guards ticket sep frame ⊢
-  have valid : raw ≠ .bank .cleanup := by intro e; rw [e] at frame; exact frame.1 rfl
+  rw [←map_.selected] at types guards ticket sep ⊢
+  by_cases valid : raw = .bank .cleanup
+  · subst raw
+    have width := legal.1.trans (made.length (p:=p) (plan:=plan))
+    exact Check.Flow.Cleanup.reads (made.releases (formed.1.retained selected)) width ran sep
   rcases modes valid with simple_ | ⟨name,ts,args,windows,rfl⟩
-  · have roots := formed.1.backing (p:=p) (plan:=plan) made r simple_ selected
-    exact Allocated.direct_reads r simple_ map_.output ticket map_.slots map_.words (made.unplaced places) roots
-      (made.reuse legal) legal.1 made.ty types guards sep ran
+  · rcases formed.1.backing (p:=p) (plan:=plan) made r simple_ selected with roots | ⟨named,one⟩
+    · exact Allocated.direct_reads r simple_ map_.output ticket map_.slots map_.words (made.products links.records).places roots
+        (made.reuse legal) legal.1 made.ty types guards sep ran
+    rw [Check.Flow.Product.locations r one] at selected guards sep ⊢
+    exact formed.group_reads made links best here selected named one homes.1.descriptors secure operands_ guards sep ran
   exact Allocated.call_reads links made formed.1.1 legal r map_.slots map_.words types guards sep ran
 
 def LocallyTyped (g : Env) (q : CheckedProc) := ∃ a, Reports g q a ∧ LocalAt g q a
@@ -84,7 +105,7 @@ theorem Published.instructions (src : Published p) (mem : q ∈ p.procs) (impl :
     LocallyTyped (env p q.decl plan) q := by
   obtain ⟨_,_,sent,links⟩ := src q mem impl
   obtain ⟨facts,best⟩ := principal_facts (env p q.decl plan) links.graph
-  exact ⟨_,syntax_.1.reports sent links best,syntax_.checked sent links best⟩
+  exact ⟨_,syntax_.1.1.reports sent links best,syntax_.checked sent links best⟩
 
 theorem check_instructions (src : Vive.Core.check input = .ok p) (mem : q ∈ p.procs)
     (impl : body q) (syntax_ : Inspectable p q plan) : LocallyTyped (env p q.decl plan) q :=
@@ -99,5 +120,3 @@ theorem files_instructions (src : Vive.Compiler.fromFiles files configure = .ok 
   (files_published src).instructions mem impl syntax_
 
 end ViveProofs.Typing.Producer
-
-

@@ -51,7 +51,6 @@ inductive Counts where
   deriving BEq
 
 structure State where
-  interpret : Ports → Nat → Script → Protocol := Script.protocol
   counts : Counts := .expanded
   records : List Core.Record := []
   grants : Surface.SiteMap Grant := {}
@@ -170,9 +169,16 @@ def obligation (c : Expression.Source) (records : List Core.Record) (ty : Surfac
 def receive (c : Expression.Source) (key : Key) (ty : Surface.Ty) (v : Atom) : Action Datum := do
   acquire key (obligation c (← current).records ty v)
 
+def marked (ty : Surface.Ty) (d : Duty) : Obligation :=
+  ⟨ty,d.owner,some d.finish,some d.policy,fun owner => .one {d with owner} .done⟩
+
+def enroll (binding : Enrollment) : Action Unit := ⟨fun s k => .enroll binding (k () s)⟩
+
 def own (name : Surface.Token) (ty : Surface.Ty) (d : Duty) : Action Unit := do
-  let value ← acquire name.toSite.key ⟨ty,d.owner,some d.finish,some d.policy,fun owner => .one {d with owner} .done⟩
+  let prior := (← current).terminals
+  let value ← acquire name.toSite.key (marked ty d)
   bindName name value
+  enroll ⟨name,ty,d,prior⟩
 
 def State.remove (s : State) (key : Key) := {s with pending := s.pending.filter (·.1 != key)}
 
@@ -184,6 +190,10 @@ def give (ty : Surface.Ty) : Datum → Action Atom
       if o.ty = ty then k o.owner (s.remove key)
       else .unsupported "returned owner has a different nominal type"⟩
   | _ => missing "requires a live owning place"
+
+def adoptValue (name : Surface.Token) (ty : Surface.Ty) (finish : Finalizer) (pol : Surface.Ownership.FailurePolicy)
+    (value : Datum) : Action Unit := do
+  own name ty ⟨← give ty value,finish,pol⟩
 
 def grant (name : Surface.Token) (ty : Surface.Ty) (borrowed : Bool) (value : Atom) : Action Unit := do
   let key := name.toSite.key

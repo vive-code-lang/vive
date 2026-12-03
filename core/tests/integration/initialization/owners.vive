@@ -76,3 +76,17 @@ discard:
   drop data
   return err
 end
+
+# Both the explicit default and the following accesses require unsigned
+# offsets. The target refuses the allocation before any of them execute.
+proc large in result?:word ok result err -
+  locals data:owner
+  owner.new data 18446744073709551615 ?
+  owner.store data 9223372036854775809 1 else discard
+  owner.load result data 9223372036854775808 else discard
+  drop data
+  return ok
+discard:
+  drop data
+  return err
+end

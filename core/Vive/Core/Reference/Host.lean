@@ -65,15 +65,16 @@ structure HostEntry where
   proc : CheckedProc
   private outputs : List (Slot × Nat)
   private inputCount : Nat
+  private engine : Scheduler.Engine
 
 def prepareHostEntry (p : Checked) (name : String) : Result HostEntry := do
   let p := (← lowerKeys p name).declineAssembly
   if let some foreign := p.procs.find? (·.decl.nativeLeaf.isSome) then
     throw s!"reference execution does not support trusted foreign leaf '{foreign.decl.name}'"
   let proc ← findProc p name
-  Capabilities.checkCallable p
+  Capabilities.checkCallableRoot p proc.decl.name
   let outputs := (← proc.decl.hostEntryResults (byteSlices := true)).filter fun (s,_) => proc.decl.liveOnExit true s
-  return ⟨p, proc, outputs, (proc.decl.args.filter (·.live)).length⟩
+  return ⟨p, proc, outputs, (proc.decl.args.filter (·.live)).length, .select p⟩
 
 /-- Bind a host value against its checked declaration. Nested strings share
     the call's byte-region table, and record fields follow declaration order. -/
@@ -148,12 +149,30 @@ decreasing_by
     else mem.regions.extract entry.program.byteData.size mem.regions.size
   return (⟨ok, words, mem.attempts, mem.owners, mem.released, mem.held, fault⟩, hostRegions)
 
+/-- Run on the originally selected workers with the preflight cached at preparation. -/
+def HostEntry.invoke (entry : HostEntry) (args : Slots) (policy : RunPolicy)
+    (fuel : Nat) (memory : Memory) : Result (Stop × Memory) :=
+  entry.engine.run entry.program entry.proc args policy fuel memory
+
+theorem HostEntry.invokes (made : prepareHostEntry p name = .ok entry) :
+    entry.invoke args policy fuel memory = Scheduler.callable entry.program entry.proc args policy fuel memory := by
+  unfold prepareHostEntry at made
+  obtain ⟨g,_,made⟩ := Result.bind_ok made
+  simp only [pure_bind] at made
+  split at made
+  · cases made
+  · obtain ⟨proc,_,made⟩ := Result.bind_ok made
+    obtain ⟨_,ok,made⟩ := Result.bind_ok made
+    obtain ⟨_,_,made⟩ := Result.bind_ok made
+    cases made
+    exact Scheduler.Engine.admitted ok
+
 /-- Run with fresh external byte regions, allocation policy, custody and fuel. A region
     outlives all callee frames, so preceding writes remain visible on refusal or fault. -/
 def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
     (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result (RunReport × Array ByteArray) := do
   let (args, initial) ← entry.bind inputs
-  let (stop, mem) ← Scheduler.callable entry.program entry.proc args policy fuel initial
+  let (stop, mem) ← entry.invoke args policy fuel initial
   entry.report stop mem
 
 /-- Run a public entry on host values. Returned regions follow byte-input order. -/

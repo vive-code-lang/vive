@@ -166,9 +166,28 @@ private theorem Upper.sub (left : Upper env x hi) (order : Test.value ⟨.le, y,
   rw [UInt64.toNat_sub_of_le a b order]
   omega
 
+private def divisionLimit (rem : Bool) (x : Nat) (d : UInt64) :=
+  if rem then d.toNat-1 else x/d.toNat
+
+private theorem Upper.division {d : UInt64} (read : Upper env lhs x) (nonzero : d ≠ 0) :
+    Upper env (.division rem lhs (.literal d)) (divisionLimit rem x d) := by
+  obtain ⟨a,known,bound⟩ := read
+  have positive : d.toNat > 0 := Nat.pos_of_ne_zero (fun eq => nonzero (UInt64.toNat_inj.mp eq))
+  refine ⟨if rem then a%d else a/d,by simp [Atom.value,known,nonzero],?_⟩
+  cases rem <;> simp only [divisionLimit,Bool.false_eq_true,if_false,if_true]
+  · rw [UInt64.toNat_div]
+    apply (Nat.le_div_iff_mul_le positive).mpr
+    exact Nat.le_trans (Nat.div_mul_le_self ..) bound
+  · rw [UInt64.toNat_mod]
+    exact Nat.le_sub_one_of_lt (Nat.mod_lt _ positive)
+
 private def upper (facts : Facts) (a : Atom) : Option (Limit facts a) :=
   tighter (upperFact facts a) <| match a with
     | .literal w => some ⟨w.toNat, fun _ _ => ⟨w, rfl, Nat.le_refl _⟩⟩
+    | .division rem lhs (.literal d) => do
+      let x ← upper facts lhs
+      if ok : d ≠ 0 then return ⟨divisionLimit rem x.val d, fun env valid => (x.property env valid).division ok⟩
+      else none
     | .binary .sub lhs rhs => do
       let x ← upper facts lhs
       if h : Test.exactly ⟨.le, rhs, lhs⟩ facts = some true then

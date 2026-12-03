@@ -1,3 +1,5 @@
+import Vive.Core.CallEffects.Methods
+import Vive.Core.CallEffects.Storage
 import Vive.Core.Instantiation.Callees
 import Vive.Core.TypeBindings
 
@@ -94,6 +96,23 @@ private theorem predecessor_edge {α : Type} [BEq α] [LawfulBEq α] [Hashable �
     apply List.mem_cons_of_mem
     exact ih (by simpa [predecessors,Std.HashMap.getElem?_insert,eq] using hit)
 
+/-- All returned names follow from an original exclusion by walking
+    backwards along declared edges. -/
+theorem dependents_generated {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
+    {edges : List (α × α)} {seeds found : List α} (run : dependents edges seeds = .ok found)
+    (P : α → Prop) (roots : ∀ n ∈ seeds, P n)
+    (closed : ∀ a b, (a,b) ∈ edges → P b → P a) : ∀ a ∈ found, P a := by
+  intro a ha
+  cases seeds with
+  | nil => simp [dependents] at run; simp [run] at ha
+  | cons s ss =>
+    simp only [dependents,List.isEmpty_cons,Bool.false_eq_true,if_false] at run
+    have path := ((Analysis.Reachable.reachableFromRoots_exact run).2.1 a).mp ha
+    clear ha
+    induction path with
+    | root h => exact roots _ h
+    | step _ edge mem ih => cases Except.ok.inj edge; exact closed _ _ (predecessor_edge mem) ih
+
 /-- The executable reverse walk succeeds and stays within every finite
     set containing the seeds and closed under the given dependencies. -/
 theorem dependents_least {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
@@ -107,44 +126,18 @@ theorem dependents_least {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
     obtain ⟨found,run⟩ := (Analysis.Reachable.admits_iff_finite_solution
       (roots := s :: ss) (callees := next)).mpr ⟨allowed,roots,
         fun b hit => ⟨_,rfl,fun a ha => closed a b (predecessor_edge ha) hit⟩⟩
-    refine ⟨found,run,?_⟩
-    intro a ha
-    have path := ((Analysis.Reachable.reachableFromRoots_exact run).2.1 a).mp ha
-    clear ha
-    induction path with
-    | root h => exact roots h
-    | step _ edge mem ih => cases Except.ok.inj edge; exact closed _ _ (predecessor_edge mem) ih
-
-/-- Inspect the type spelling once. Nominal representation dependencies are
-    computed once per graph, even for recursive generic stores. Explicit type
-    arguments also matter when a callee installs one in hidden local storage. -/
-private partial def nativeType (test : String → Bool) : Ty → Bool
-  | .host .. => true
-  | .named n ts => test n || ts.any (nativeType test)
-  | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .compact t | .ref t | .slice t =>
-    nativeType test t
-  | _ => false
-
-private partial def nominalEdges (caller : String) (edges : List (String × String)) : Ty → List (String × String)
-  | .named n ts => ts.foldl (nominalEdges caller) ((caller,n) :: edges)
-  | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .compact t | .ref t | .slice t =>
-    nominalEdges caller edges t
-  | _ => edges
+    exact ⟨found,run,fun _ h => dependents_generated (edges := edges) (seeds := s :: ss)
+      run (· ∈ allowed) (fun _ m => roots m) closed _ h⟩
 
 /-- A storage provider supplies no concurrency guarantee for implicit
     allocation or disposal. Opaque host views also escape isolation. -/
-private def nativeTypes (records : List Record) : Result (Std.HashSet String) := do
-  let seeds := records.filterMap fun r =>
-    if r.isHostOwned || r.isHostView || r.allocator.isSome || !r.vtable.isEmpty ||
-        r.fields.any (fun f => nativeType (fun _ => false) f.ty) then some r.name else none
-  if seeds.isEmpty then return {}
-  let mut edges := []
-  for r in records do
-    for f in r.fields do edges := nominalEdges r.name edges f.ty
-  return .ofList (← dependents edges seeds)
+def CallPolicy.Storage.resolve (records : List Record) : Result (Std.HashSet String) := do
+  let roots := seeds records
+  if roots.isEmpty then return {}
+  return .ofList (← dependents (edges records) roots)
 
 def CallRestrictions.external (effects : CallRestrictions) (types : List Ty) :=
-  types.any (nativeType effects.nativeTypes.contains)
+  types.any (CallPolicy.Storage.uses effects.nativeTypes.contains)
 
 /-- Stronger policies include every exclusion of the weaker ones. -/
 inductive CallPolicy where
@@ -162,9 +155,10 @@ def Instr.nonblockingEffect? : Instr → Option (String × Nat)
   | .step (.destination (.cancel view _)) .. => some ("slots.cancel", view)
   | _ => none
 
-def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
-    (native : Std.HashSet String) : Result (Option PolicyViolation) := do
-  let d := q.decl
+abbrev CallPolicy.nativeInput (native : Std.HashSet String) (t : Ty) := CallPolicy.Storage.uses native.contains t
+
+def CallPolicy.declarationIssue? (policy : CallPolicy) (native : Std.HashSet String)
+    (d : Proc) : Option PolicyViolation := Id.run do
   if let some (.linked w) := d.nativeLeaf then
     if w.mayFault then return some {reason := "imported worker can fault"}
     if policy != .noFault && !w.workerSafe then return some {reason := "imported worker lacks concurrent-call permission"}
@@ -173,20 +167,28 @@ def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
     if policy == .isolated then return some {reason := "native provider"}
     if policy == .concurrent && !d.threadSafeForeign then return some {reason := "provider lacks threadsafe permission"}
   if policy == .isolated && d.capabilities.used then return some {reason := "protocol authority"}
-  if policy != .noFault && d.slots.any (fun s => nativeType native.contains s.ty) then
+  if policy != .noFault && d.slots.any (fun s => CallPolicy.nativeInput native s.ty) then
     return some {reason := "storage with an implicit native provider"}
-  let sites ← q.filterMapReachable fun ins pc => match ins with
-    | .step (.call _ ts ..) .. =>
-      if policy != .noFault && ts.any (nativeType native.contains) then some (PolicyViolation.mk "native type argument" (some pc)) else none
-    | .step (.destination _) .. =>
-      if policy == .isolated && ins.nonblockingEffect?.isSome then
-        some (PolicyViolation.mk "shared destination" (some pc))
-      else none
-    | .step (.protocol _) .. | .step .choice .. =>
-      if policy == .isolated then some (PolicyViolation.mk "protocol or external choice" (some pc)) else none
-    | .fault => if q.excludesExplicitFault then none else some (PolicyViolation.mk "reachable fault" (some pc))
-    | _ => if (ins.faultArgs []).isSome then some (PolicyViolation.mk "faulting operation" (some pc)) else none
-  return sites.head?
+  return none
+
+def CallPolicy.instructionIssue? (policy : CallPolicy) (native : Std.HashSet String)
+    (q : CheckedProc) (ins : Instr) (pc : Nat) : Option PolicyViolation :=
+  match ins with
+  | .step (.call _ ts ..) .. =>
+    if policy != .noFault && ts.any (CallPolicy.nativeInput native) then some (PolicyViolation.mk "native type argument" (some pc)) else none
+  | .step (.destination _) .. =>
+    if policy == .isolated && ins.nonblockingEffect?.isSome then
+      some (PolicyViolation.mk "shared destination" (some pc))
+    else none
+  | .step (.protocol _) .. | .step .choice .. =>
+    if policy == .isolated then some (PolicyViolation.mk "protocol or external choice" (some pc)) else none
+  | .fault => if q.excludesExplicitFault then none else some (PolicyViolation.mk "reachable fault" (some pc))
+  | _ => if (ins.faultArgs []).isSome then some (PolicyViolation.mk "faulting operation" (some pc)) else none
+
+def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
+    (native : Std.HashSet String) : Result (Option PolicyViolation) := do
+  if let some issue := policy.declarationIssue? native q.decl then return some issue
+  return (← q.filterMapReachable (policy.instructionIssue? native q)).head?
 
 private structure RestrictionGraph where
   nativeTypes : Std.HashSet String
@@ -196,51 +198,45 @@ private structure RestrictionGraph where
 
 private abbrev Edges := List (String × String)
 
-private def collectBodies (policy : CallPolicy) (native : Std.HashSet String) :
+def CallPolicy.collectBodies (policy : CallPolicy) (native : Std.HashSet String) :
     List CheckedProc → List String → Edges → Result (List String × Edges)
   | [], direct, edges => .ok (direct,edges)
   | q :: rest, direct, edges => do
     let reason ← q.violation? policy native
     let calls ← q.callSites
     let name := q.decl.name
-    collectBodies policy native rest (if reason.isSome then name :: direct else direct)
+    CallPolicy.collectBodies policy native rest (if reason.isSome then name :: direct else direct)
       (calls.map (fun c => (name,c.1)) ++ edges)
 
-private def CallPolicy.native (policy : CallPolicy) (p : Checked) :=
-  if policy == .noFault then pure {} else nativeTypes p.records
+def CallPolicy.native (policy : CallPolicy) (p : Checked) :=
+  if policy == .noFault then pure {} else CallPolicy.Storage.resolve p.records
 
 private def Checked.restrictionGraph (p : Checked) (policy : CallPolicy) : Result RestrictionGraph := do
   let native ← policy.native p
-  let mut openMethods := []
-  let mut edges := []
-  for (name, b) in p.methods do
-    if !b.hasDefault && b.targets.isEmpty && b.receivers.isEmpty && b.families.isEmpty then
-      openMethods := name :: openMethods
-    for target in b.targets.map Prod.snd ++ b.receivers.map Prod.snd ++ b.families.map (·.2.target) do
-      edges := (name,target) :: edges
-  let (direct,allEdges) ← collectBodies policy native p.procs [] edges
+  let (openMethods,edges) := CallPolicy.Methods.collect p.methods
+  let (direct,allEdges) ← CallPolicy.collectBodies policy native p.procs [] edges
   return ⟨native, direct, openMethods, allEdges⟩
 
-private def RestrictionGraph.resolve (g : RestrictionGraph) (p : Checked)
-    (instances : List ProcInstance) : Result CallRestrictions := do
-  let names ← dependents g.edges (g.openMethods ++ g.direct)
-  if instances.isEmpty then return {names, nativeTypes := g.nativeTypes}
-  let procs := p.proceduresByName
-  let mut concreteEdges := []
-  for inst in instances do
-    let some d := procs[inst.name]? | throw s!"unknown procedure '{inst.name}'"
-    let calls ← p.selectCallees (← d.calleesAt inst.types)
-    for callee in calls do concreteEdges := (inst, callee) :: concreteEdges
-  let direct := Std.HashSet.ofList g.direct
-  let blocked := Std.HashSet.ofList (← dependents concreteEdges (instances.filter fun i => direct.contains i.name))
-  return {names, nativeTypes := g.nativeTypes, instances := instances.map fun i => (i, blocked.contains i)}
+def CallPolicy.instanceEdges (p : Checked) (instances : List ProcInstance) : Result (List (ProcInstance × ProcInstance)) :=
+  let index := p.proceduresByName
+  instances.foldlM (fun edges inst => do
+    let calls ← p.indexedCallees index inst
+    return calls.foldl (fun acc callee => (inst,callee) :: acc) edges) []
+
+def CallPolicy.decisions (p : Checked) (instances : List ProcInstance) (direct : List String) :
+    Result (List (ProcInstance × Bool)) := do
+  if instances.isEmpty then return []
+  let edges ← instanceEdges p instances
+  let seed := Std.HashSet.ofList direct
+  let blocked := Std.HashSet.ofList (← dependents edges (instances.filter fun i => seed.contains i.name))
+  return instances.map fun i => (i, blocked.contains i)
 
 /-- Conditional permission is an obligation on the selected implementation. -/
 inductive EffectVerdict where
   | safe | excluded | conditional
   deriving BEq, Inhabited
 
-private def CallRestrictions.bodyEffect (r : CallRestrictions) (f : OpenCallEffects) (name : String) (types : List Ty) : EffectVerdict :=
+def CallRestrictions.bodyEffect (r : CallRestrictions) (f : OpenCallEffects) (name : String) (types : List Ty) : EffectVerdict :=
   match r.selected[ProcInstance.mk name types]? with
   | some result => if result then .excluded else .safe
   | none =>
@@ -257,50 +253,76 @@ def CallRestrictions.callEffect (r : CallRestrictions) (name : String) (types : 
     if !b.hasDefault || b.mayOverride types then return .conditional
   return r.bodyEffect f name types
 
-def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (policy : CallPolicy) :
-    Result CallRestrictions := do
-  let graph ← p.restrictionGraph policy
-  let known ← graph.resolve p instances
-  if p.methods.isEmpty then return known
-  let choices := p.methods.filterMap fun (name, b) =>
-    if !b.hasDefault || !b.targets.isEmpty || !b.receivers.isEmpty || !b.families.isEmpty then some name else none
-  if choices.isEmpty then return known
+def CallPolicy.openEffects (p : Checked) (direct : List String) (edges : Edges)
+    (blocked : Std.HashSet String) : Result (Option OpenCallEffects) := do
+  if p.methods.isEmpty then return none
+  let choices := Methods.choices p.methods
+  if choices.isEmpty then return none
   -- A restriction reached without crossing a method holds for every specialization.
   -- A path crossing an open choice must be checked with the concrete types.
   let dynamic := Std.HashSet.ofList choices
-  let fixedEdges := graph.edges.filter fun (caller, _) => !dynamic.contains caller
-  let intrinsic ← dependents fixedEdges (graph.direct.filter (!dynamic.contains ·))
+  let fixedEdges := edges.filter fun (caller, _) => !dynamic.contains caller
+  let intrinsic ← dependents fixedEdges (direct.filter (!dynamic.contains ·))
   -- Only the defining module can specialize an ordinary generic. The
   -- restriction graph already visits its default and every override.
   -- Extensible methods remain conditional, even through a closed helper.
   let closed := Std.HashSet.ofList <| p.procs.filterMap fun q =>
     if q.decl.isMethod || q.decl.policyDefault then none else some q.decl.name
-  let blocked := known.blocked
   let seeds := choices.filter fun n => !closed.contains n || blocked.contains n
-  let dependent := Std.HashSet.ofList (← dependents graph.edges seeds)
+  let dependent := Std.HashSet.ofList (← dependents edges seeds)
   let methods := p.methods.filter fun (n,_) => dependent.contains n
-  return {known with openEffects := some ⟨.ofList methods, .ofList intrinsic, dependent⟩}
+  return some ⟨.ofList methods,.ofList intrinsic,dependent⟩
+
+private def RestrictionGraph.resolve (g : RestrictionGraph) (p : Checked)
+    (instances : List ProcInstance) : Result CallRestrictions := do
+  let names ← dependents g.edges (g.openMethods ++ g.direct)
+  let decisions ← CallPolicy.decisions p instances g.direct
+  let blocked := Std.HashSet.ofList names
+  let openEffects ← CallPolicy.openEffects p g.direct g.edges blocked
+  return {names, blocked, nativeTypes := g.nativeTypes, instances := decisions, openEffects}
+
+def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (policy : CallPolicy) :
+    Result CallRestrictions := do
+  (← p.restrictionGraph policy).resolve p instances
+
+namespace CallRestrictions
+
+abbrev Witness := Proc × List String × PolicyViolation
+abbrev Pending := List (ProcInstance × List String)
+
+def advance (r : CallRestrictions) (parents : List String) (next : List ProcInstance) (rest : Pending) :=
+  next.foldr (fun i pending => if r.callEffect i.name i.types == .excluded then (i,parents)::pending else pending) rest
+
+def search (r : CallRestrictions) (methods : MethodTable) (policy : CallPolicy) (procs : Std.HashMap String CheckedProc)
+    (pending : Pending) (seen : Std.HashSet ProcInstance) : Option (Result Witness) :=
+  match pending with
+  | [] => none
+  | (req,parents)::rest =>
+    let i := (methods.select req).toOption.getD req
+    if seen.contains i then search r methods policy procs rest seen
+    else
+      let seen := seen.insert i
+      match procs[i.name]? with
+      | none => search r methods policy procs rest seen
+      | some q =>
+        let path := q.decl.sourceName :: parents
+        match q.violation? policy r.nativeTypes with
+        | .error err => some (.error err)
+        | .ok (some why) => some (.ok (q.decl,path.reverse,why))
+        | .ok none =>
+          match q.calleesAt i.types with
+          | .error err => some (.error err)
+          | .ok children => search r methods policy procs (r.advance path children rest) seen
+partial_fixpoint
 
 /-- On refusal, follow only the selected edges to the first excluded body.
     Successful queries never construct a path or store diagnostic strings. -/
-def CallRestrictions.witness (r : CallRestrictions) (p : Checked) (policy : CallPolicy)
-    (first : ProcInstance) : Result (Option (Proc × List String × PolicyViolation)) := do
-  let mut seen : Std.HashSet ProcInstance := {}
-  let mut pending := [(first, ([] : List String))]
-  let procs := p.proceduresByName
-  while !pending.isEmpty do
-    let (inst,parents) := pending.head!
-    pending := pending.tail!
-    let selected := (p.methods.select inst).toOption.getD inst
-    if seen.contains selected then continue
-    seen := seen.insert selected
-    let some q := procs[selected.name]? | continue
-    let path := q.decl.sourceName :: parents
-    if let some why ← q.violation? policy r.nativeTypes then
-      return some (q.decl, path.reverse, why)
-    for next in (← q.calleesAt selected.types).reverse do
-      if r.callEffect next.name next.types == .excluded then pending := (next,path) :: pending
-  return none
+def witness (r : CallRestrictions) (p : Checked) (policy : CallPolicy) (first : ProcInstance) : Result (Option Witness) :=
+  match r.search p.methods policy p.proceduresByName [(first,[])] {} with
+  | none => .ok none
+  | some result => result.map some
+
+end CallRestrictions
 
 def CallRestrictions.explain (r : CallRestrictions) (p : Checked) (policy : CallPolicy)
     (first : ProcInstance) : Result String := do
@@ -322,14 +344,14 @@ private def Allowed (r : CallRestrictions) (direct : List String) (edges : Edges
   ∀ n, n ∉ r.blocked → n ∉ direct ∧ ∀ m, (n,m) ∈ edges → m ∉ r.blocked
 
 private theorem collect_closed {r : CallRestrictions} {qs : List CheckedProc}
-    (built : collectBodies policy r.nativeTypes qs seeds edges = .ok (direct,graph))
+    (built : CallPolicy.collectBodies policy r.nativeTypes qs seeds edges = .ok (direct,graph))
     (accepted : Allowed r direct graph) : Allowed r seeds edges ∧ r.Closed policy qs := by
   induction qs generalizing seeds edges with
   | nil =>
     cases Except.ok.inj built
     exact ⟨accepted,by simp [CallRestrictions.Closed]⟩
   | cons q rest ih =>
-    rw [collectBodies] at built
+    rw [CallPolicy.collectBodies] at built
     obtain ⟨reason, localCheck, next⟩ := Result.bind_ok built
     obtain ⟨sites, callCheck, next⟩ := Result.bind_ok next
     obtain ⟨previous, facts⟩ := ih next
@@ -349,48 +371,166 @@ private theorem collect_closed {r : CallRestrictions} {qs : List CheckedProc}
           exact List.mem_append.mpr (.inl (List.mem_map.mpr ⟨c,member,rfl⟩))
       · exact facts _ later ok
 
-private theorem sources {p : Checked} (built : p.restrictionGraph policy = .ok g) :
-    ∃ edges, collectBodies policy g.nativeTypes p.procs [] edges = .ok (g.direct,g.edges) := by
-  unfold Checked.restrictionGraph at built
-  obtain ⟨_,_,built⟩ := Result.bind_ok built
-  obtain ⟨_,_,built⟩ := Result.bind_ok built
-  obtain ⟨⟨direct,edges⟩,gathered,output⟩ := Result.bind_ok built
-  cases Except.ok.inj output
-  exact ⟨_,gathered⟩
-
-private theorem graph_result {p : Checked} (issued : p.callRestrictions [] policy = .ok r) :
+private theorem graph_result {p : Checked} (issued : p.callRestrictions insts policy = .ok r) :
     ∃ g, p.restrictionGraph policy = .ok g ∧ dependents g.edges (g.openMethods ++ g.direct) = .ok r.names ∧
-      r.blocked = .ofList r.names ∧ r.nativeTypes = g.nativeTypes := by
+      r.blocked = .ofList r.names ∧ r.nativeTypes = g.nativeTypes ∧
+      CallPolicy.decisions p insts g.direct = .ok r.instances ∧ r.selected = .ofList r.instances ∧
+      CallPolicy.openEffects p g.direct g.edges r.blocked = .ok r.openEffects := by
   unfold Checked.callRestrictions at issued
   obtain ⟨graph,built,issued⟩ := Result.bind_ok issued
-  obtain ⟨known,solved,issued⟩ := Result.bind_ok issued
-  unfold RestrictionGraph.resolve at solved
-  obtain ⟨names,found,solved⟩ := Result.bind_ok solved
-  cases Except.ok.inj solved
-  refine ⟨graph,built,?_⟩
-  simp only [pure_bind] at issued
-  repeat' first
-    | (cases Except.ok.inj issued; exact ⟨found,rfl,rfl⟩)
-    | split at issued
-    | obtain ⟨_,_,issued⟩ := Result.bind_ok issued
+  unfold RestrictionGraph.resolve at issued
+  obtain ⟨_,walk,issued⟩ := Result.bind_ok issued
+  obtain ⟨_,decisions,issued⟩ := Result.bind_ok issued
+  obtain ⟨_,effects,issued⟩ := Result.bind_ok issued
+  cases Except.ok.inj issued
+  exact ⟨graph,built,walk,rfl,rfl,decisions,rfl,effects⟩
 
-/-- The name restriction is closed over ordinary reachable calls and
-    callbacks even when the graph also has open method dispatch edges. -/
-theorem Checked.restrictions_closed {p : Checked} (issued : p.callRestrictions [] policy = .ok r) :
-    r.blocked = .ofList r.names ∧ r.Closed policy p.procs := by
-  obtain ⟨g,built,closure,names,ty⟩ := graph_result issued
-  obtain ⟨initial,run⟩ := sources built
-  rw [←ty] at run
-  refine ⟨names,(collect_closed run ?_).2⟩
-  intro n outside
+/-- The name exclusion graph starts with all method bindings and then
+    incorporates local violations and each body's feasible call sites. -/
+theorem Checked.restrictions_graph {p : Checked} (issued : p.callRestrictions insts policy = .ok r) :
+    let methods := CallPolicy.Methods.collect p.methods
+    r.blocked = .ofList r.names ∧ CallPolicy.native policy p = .ok r.nativeTypes ∧ ∃ seeds edges,
+      CallPolicy.collectBodies policy r.nativeTypes p.procs [] methods.2 = .ok (seeds,edges) ∧
+      dependents edges (methods.1 ++ seeds) = .ok r.names ∧
+      CallPolicy.decisions p insts seeds = .ok r.instances ∧ r.selected = .ofList r.instances ∧
+      CallPolicy.openEffects p seeds edges r.blocked = .ok r.openEffects := by
+  obtain ⟨g,built,closure,names,ty,selected⟩ := graph_result issued
+  dsimp only
+  rw [ty]
+  unfold Checked.restrictionGraph at built
+  obtain ⟨_,native,built⟩ := Result.bind_ok built
+  obtain ⟨⟨seeds,edges⟩,collected,built⟩ := Result.bind_ok built
+  cases Except.ok.inj built
+  exact ⟨names,native,seeds,edges,collected,closure,selected⟩
+
+def CallRestrictions.Bound (r : CallRestrictions) (methods : MethodTable) : Prop :=
+  ∀ n, n ∉ r.blocked → ¬ CallPolicy.Methods.Missing methods n ∧
+    ∀ k, CallPolicy.Methods.Dispatch methods n k → k ∉ r.blocked
+
+theorem Checked.restrictions_linked {p : Checked} (issued : p.callRestrictions insts policy = .ok r) :
+    r.Closed policy p.procs ∧ r.Bound p.methods := by
+  obtain ⟨names,_,seeds,graph,run,closure,_⟩ := Checked.restrictions_graph issued
   have member : ∀ a, a ∈ r.blocked ↔ a ∈ r.names := by
     intro a
     rw [names,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem]
-  have allowed := unaffected_calls closure (mt (member n).mpr outside)
-  exact ⟨fun h => allowed.1 (List.mem_append_right _ h),fun b e => mt (member b).mp (allowed.2 b e)⟩
+  have allowed : Allowed r seeds graph := by
+    intro n outside
+    have ok := unaffected_calls closure (mt (member n).mpr outside)
+    exact ⟨fun h => ok.1 (List.mem_append_right _ h),fun b e => mt (member b).mp (ok.2 b e)⟩
+  obtain ⟨edges,checked⟩ := collect_closed run allowed
+  refine ⟨checked,?_⟩
+  intro n outside
+  have ok := (unaffected_calls closure (mt (member n).mpr outside)).1
+  exact ⟨fun h => ok (List.mem_append_left _ ((CallPolicy.Methods.missing_iff _).mpr h)),
+    fun k h => (edges n outside).2 k ((CallPolicy.Methods.dispatch_iff _).mpr h)⟩
+
+theorem Checked.restrictions_closed {p : Checked} (issued : p.callRestrictions insts policy = .ok r) :
+    r.blocked = .ofList r.names ∧ r.Closed policy p.procs :=
+  ⟨(Checked.restrictions_graph issued).1,(Checked.restrictions_linked issued).1⟩
 
 theorem Checked.callPolicy_closed {p : Checked} (_resolved : p.methods = [])
     (issued : p.callRestrictions [] policy = .ok r) : r.Closed policy p.procs :=
   (Checked.restrictions_closed issued).2
+
+
+theorem dependents_total {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
+    (edges : List (α × α)) (seeds : List α) : ∃ names, dependents edges seeds = .ok names := by
+  obtain ⟨xs,ok,_⟩ := dependents_least (edges := edges) (seeds := seeds) (allowed := seeds ++ edges.map Prod.fst)
+    (fun {_} m => List.mem_append_left _ m)
+    (fun a b e _ => List.mem_append_right _ (List.mem_map.mpr ⟨(a,b),e,rfl⟩))
+  exact ⟨xs,ok⟩
+
+private theorem bind_total {xs : Result α} {f : α → Result β} (run : ∃ x, xs = .ok x)
+    (next : ∀ x, ∃ y, f x = .ok y) : ∃ z, (xs >>= f) = .ok z := by
+  obtain ⟨x,rfl⟩ := run
+  exact next x
+
+theorem CallPolicy.Storage.total (rs : List Record) : ∃ ys, resolve rs = .ok ys := by
+  unfold resolve
+  dsimp only
+  split
+  · exact ⟨_,rfl⟩
+  · simp only [List.forIn_pure_yield_eq_foldl,pure_bind]
+    apply bind_total (dependents_total _ _)
+    exact fun _ => ⟨_,rfl⟩
+
+private theorem violation_ok (q : CheckedProc) (sites : q.callSites.isOk) :
+    ∃ v, q.violation? policy native = .ok v := by
+  unfold CheckedProc.callSites at sites
+  cases flow : q.bodyFlow
+  · rw [flow] at sites; cases sites
+  · unfold CheckedProc.violation?
+    simp only [CheckedProc.filterMapReachable,flow,bind,Except.bind,pure,Except.pure]
+    repeat' first | exact ⟨_,rfl⟩ | split
+
+private theorem bodies_ok (qs : List CheckedProc) :
+    (∃ out, CallPolicy.collectBodies policy native qs direct edges = .ok out) ↔ ∀ q ∈ qs, q.callSites.isOk := by
+  induction qs generalizing direct edges with
+  | nil => simp [CallPolicy.collectBodies]
+  | cons q rest ih =>
+    rw [List.forall_mem_cons]
+    constructor
+    · rintro ⟨_,hit⟩
+      rw [CallPolicy.collectBodies] at hit
+      obtain ⟨_,_,more⟩ := Result.bind_ok hit
+      obtain ⟨_,sites,more⟩ := Result.bind_ok more
+      exact ⟨by rw [sites]; rfl,ih.mp ⟨_,more⟩⟩
+    · rintro ⟨yes,all⟩
+      obtain ⟨v,ok⟩ := violation_ok (policy := policy) (native := native) q yes
+      cases e : q.callSites
+      · rw [e] at yes; cases yes
+      rw [CallPolicy.collectBodies,ok,e]
+      exact ih.mpr all
+
+private theorem graph_ok (p : Checked) :
+    (∃ g, p.restrictionGraph policy = .ok g) ↔ ∀ q ∈ p.procs, q.callSites.isOk := by
+  have ran : ∃ xs, policy.native p = .ok xs := by
+    unfold CallPolicy.native
+    split
+    · exact ⟨_,rfl⟩
+    · exact CallPolicy.Storage.total _
+  obtain ⟨native,ok⟩ := ran
+  unfold Checked.restrictionGraph
+  rw [ok]
+  constructor
+  · rintro ⟨_,hit⟩
+    obtain ⟨_,_,hit⟩ := Result.bind_ok hit
+    obtain ⟨_,origin,_⟩ := Result.bind_ok hit
+    exact (bodies_ok _).mp ⟨_,origin⟩
+  · intro good
+    apply bind_total ⟨_,rfl⟩
+    intro n
+    exact bind_total ((bodies_ok _).mpr good) (fun _ => ⟨_,rfl⟩)
+
+private theorem solved (g : RestrictionGraph) (p : Checked) : ∃ r, g.resolve p [] = .ok r := by
+  unfold RestrictionGraph.resolve
+  apply bind_total (dependents_total _ _)
+  intro names
+  apply bind_total ⟨[],rfl⟩
+  intro decisions
+  apply bind_total _ (fun _ => ⟨_,rfl⟩)
+  unfold CallPolicy.openEffects
+  dsimp only
+  split
+  · exact ⟨_,rfl⟩
+  split
+  · exact ⟨_,rfl⟩
+  apply bind_total (dependents_total _ _)
+  intro intrinsic
+  exact bind_total (dependents_total _ _) (fun _ => ⟨_,rfl⟩)
+
+/-- When inspecting all checked bodies for a policy, restriction
+    analysis succeeds exactly when the reachability pass succeeds on each body. -/
+theorem Checked.callRestrictions_iff (p : Checked) (policy : CallPolicy) :
+    (∃ r, p.callRestrictions [] policy = .ok r) ↔ ∀ q ∈ p.procs, q.callSites.isOk := by
+  constructor
+  · rintro ⟨_,hit⟩
+    obtain ⟨_,run,_⟩ := Result.bind_ok hit
+    exact (graph_ok _).mp ⟨_,run⟩
+  · intro all
+    unfold callRestrictions
+    apply bind_total ((graph_ok _).mpr all)
+    intro graph
+    exact solved graph p
 
 end Vive.Core

@@ -42,12 +42,13 @@ def ordinary (path : String) (d : Vive.Source.Declaration) (p : Vive.Source.Proc
   {header := locatedLine path d.header,name := p.name,sourceName? := d.sourceName?,sourceSlots := d.sourceSlots,
    sig := [],frame := some p.frame,cold := p.cold,isPrivate := d.isPrivate,body := d.body.map (locatedLine path)}
 
-private def nominalHead : List String → Bool
-  | "sealed" :: "variant" :: _ | "variant" :: _ | "private" :: "variant" :: _ | "host" :: _
-  | "record" :: _ | "resource" :: _ | "opaque" :: _ | "mobile" :: "resource" :: _
-  | "mobile" :: "record" :: _ | "private" :: "mobile" :: "record" :: _
-  | "private" :: "record" :: _ | "private" :: "resource" :: _ => true
-  | _ => false
+def nominalHead : List String → Bool
+  | "sealed" :: kind :: _ => kind == "variant"
+  | "private" :: "mobile" :: kind :: _ => kind == "record"
+  | "private" :: kind :: _ => kind == "record" || kind == "resource" || kind == "variant"
+  | "mobile" :: kind :: _ => kind == "record" || kind == "resource"
+  | kind :: _ => ["record", "resource", "variant", "host", "opaque"].contains kind
+  | [] => false
 
 def importItem (loc dep : String) : Result Item := do
   if let .ok lib := Vive.Std.Library.resolve dep then return .library lib
@@ -68,7 +69,8 @@ def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
   | "private" :: "ambient" :: name :: spelling :: expr =>
     problemAt loc (RawProc.ambient ln name spelling expr)
   | "private" :: "asm" :: args =>
-    problemAt loc (RawProc.assembly ln args (d.body.map (locatedLine path)))
+    let raw ← problemAt loc (RawProc.assembly ln args (d.body.map (locatedLine path)))
+    return {raw with frame := d.procedure.map (·.frame)}
   | "foreign" :: _ | "private" :: "foreign" :: _ =>
     let binding ← d.foreignBinding
     return {

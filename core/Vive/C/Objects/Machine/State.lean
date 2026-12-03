@@ -1,0 +1,102 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Objects.Inference
+import Vive.C.Objects.Naturality
+
+namespace Vive.C.Objects.Machine
+open Scalar (CType Expr Number Place)
+abbrev Vars := List Variable
+abbrev Bases := Nat → UInt64
+
+/-- A reference into an inline frame object. Only the slot and byte
+    offset determine a dereference. The captured bytes record its
+    initial referent for the lifetime proof. -/
+structure Loan where
+  slot : Nat
+  off : Nat
+  captured : ByteArray
+
+/-- Scalars carry their complete low representation in a machine
+    word. Loads interpret it at the physical C declaration's type. -/
+inductive Datum where
+  | number (bits : UInt64)
+  | descriptor (v : View)
+  | inline (bytes : ByteArray)
+  | loan (p : Loan)
+  | array (items : List Datum)
+
+abbrev Slots := Array (Option Datum)
+def index (vars : Vars) (p : Place) := (vars.map Variable.place).idxOf? p
+def get (vars : Vars) (s : Slots) (p : Place) := (index vars p).bind (fun i => s[i]?.join)
+
+def kind (vars : Vars) (p : Place) := (index vars p).bind (fun i => (vars[i]?).map Variable.ty)
+def ctype : Storage → CType
+  | .flag => .boolean
+  | .integer r => .fixed r
+
+def numeric (vars : Vars) (p : Place) := ((kind vars p).bind Storage.named).map ctype
+
+def descriptor (vars : Vars) (s : Slots) (p : Place) : Option View := do
+  let .descriptor v ← get vars s p | none
+  return v
+
+def aggregate (vars : Vars) (s : Slots) (p : Place) : Option ByteArray := do
+  let .inline bytes ← get vars s p | none
+  return bytes
+
+def contents (ty : CType) : Datum → Option Int
+  | .number bits => some (ty.convert bits.toNat)
+  | _ => none
+
+def scalar (vars : Vars) (s : Slots) (p : Place) : Option Scalar.Cell := do
+  let ty ← numeric vars p
+  return ⟨ty,(get vars s p).bind (contents ty),true⟩
+
+def lookup (vars : Vars) (s : Slots) : Scalar.Lookup
+  | .outer (.field p "len") => (descriptor vars s p).map fun v => ⟨.u64,some v.length.toNat,false⟩
+  | .outer p => scalar vars s p
+  | .temp _ => none
+
+def env (vars : Vars) (s : Slots) (bases : Bases) : Inputs Datum :=
+  ⟨lookup vars s, descriptor vars s, aggregate vars s, get vars s, bases, fun _ => 0⟩
+
+def set (vars : Vars) (s : Slots) (p : Place) (x : Datum) : Option Slots := do
+  let k ← index vars p
+  guard (k < s.size)
+  return s.set! k (some x)
+
+def converted (ty : CType) (v : Int) := Datum.number (Core.intWord (ty.convert v))
+
+def put (vars : Vars) (s : Slots) (p : Place) (v : Int) : Option Slots := do
+  set vars s p (converted (← numeric vars p) v)
+
+def decode (vars : Vars) (p : Place) (bytes : ByteArray) : Datum :=
+  match numeric vars p with
+  | none => .inline bytes
+  | some ty => converted ty (load bytes 0 bytes.size).toNat
+
+def published (vars : Vars) (p : Place) : Assignment Datum → Datum
+  | .array xs => .array xs
+  | .descriptor d => .descriptor d
+  | .inline bytes => decode vars p bytes
+
+def install (vars : Vars) (s : Slots) : Option (Place × Assignment Datum) → Option Slots
+  | none => some s
+  | some (p,x) => set vars s p (published vars p x)
+
+structure Frame where
+  label : String
+  slots : Slots
+  heap : Memory
+
+inductive Status where
+  | running (f : Frame)
+  | returned (ok : Bool) (slots : Slots) (heap : Memory)
+  | undefined
+
+def publish (vars : Vars) (s : Slots) (out : Exit Datum) : Option Frame := do
+  return ⟨out.target,← install vars s out.publish,out.regions⟩
+
+def object (vars : Vars) (s : Slots) (bases : Bases) (m : Memory) (cmd : Command) :=
+  (cmd.exec (env vars s bases) m).bind (publish vars s)
+
+end Vive.C.Objects.Machine

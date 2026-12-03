@@ -17,7 +17,7 @@ def Uses (s : Signature) :=
 
 theorem grouped_iff : grouped s ↔ Uses s := by
   have mark (w : String) : w.startsWith "%" ↔ marked '%' w := marked_iff
-  simp only [grouped,Uses,Bool.or_eq_true,List.any_eq_true,mark]
+  simp only [grouped,←List.any_append,Uses,Bool.or_eq_true,List.any_eq_true,mark]
   refine or_congr ?_ Iff.rfl
   constructor
   · rintro ⟨f,m,h⟩
@@ -84,4 +84,3 @@ theorem Expansion.keeps (h : Expansion fs path p q ns) (y : f ∈ p.frame.formal
   · exact e.formal y
 
 end ViveProofs.CoreSyntax.Schemas.Groups
-

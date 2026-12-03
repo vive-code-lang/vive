@@ -20,6 +20,7 @@ private abbrev Boundary (p : Checked) (ending : Ending) := (q : CheckedProc) →
 
 def localReader (p : Checked) : Adapter.Reader world p where
   calculate := fun f a b => match f with
+    | .add => some ⟨.ref (.add (.of a) (.of b)),by intro; cases a <;> cases b <;> rfl⟩
     | .sub => some ⟨.ref (.sub (.of a) (.of b)),by intro; cases a <;> cases b <;> rfl⟩
     | .shr => some ⟨.ref (.shr (.of a) (.of b)),by intro; cases a <;> cases b <;> rfl⟩
     | _ => none

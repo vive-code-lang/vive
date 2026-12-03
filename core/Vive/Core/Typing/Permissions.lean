@@ -84,7 +84,7 @@ def declaredUses (g : Env) : List Permit := g.slots.toList.flatMap fun s =>
 
 /-- A shared reader needs permission for the representation it exposes.
     Destination views move each filled item to their arena. -/
-private def captureDuty (g : Env) (i : Nat) (formal : Slot) : Option Permit := Id.run do
+def captureDuty (g : Env) (i : Nat) (formal : Slot) : Option Permit := Id.run do
   let s := g.slot i
   if let .ref (.destinations elem) := s.ty then return some (.mobile,elem)
   if s.live && (i < g.caller.args.length || s.byteSource.isSome) && (s.ty.isMemoryView || s.ty.isTypedView) then return none

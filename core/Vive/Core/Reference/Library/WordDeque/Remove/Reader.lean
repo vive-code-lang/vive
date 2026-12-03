@@ -98,7 +98,7 @@ private def reader [DecidableEq Instr] (p : Checked) (s : Case) : Reader (env (s
     | _,_,_ => none
 
 private def both (f : Bool → List Case) := f false ++ f true
-private def cases_ [DecidableEq Instr] (p : Checked) : Cases spec Case Mark (Payload Mark State) p where
+def cases_ [DecidableEq Instr] (p : Checked) : Cases spec Case Mark (Payload Mark State) p where
   all := both fun a => both fun b => both fun c => [⟨a,b,c⟩]
   covers := by rintro ⟨_ | _,_ | _,_ | _⟩ <;> decide
   classify := classify

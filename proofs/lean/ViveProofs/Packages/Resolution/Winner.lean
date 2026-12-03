@@ -43,7 +43,7 @@ private theorem choose_family (h : row.familyTarget? ts = some (name,args)) :
   cases types
   exact ⟨.family n impl,read,.family arity⟩
 
-private theorem chosen {t : MethodTable} (hit : t.select r = .ok i) :
+theorem chosen {t : MethodTable} (hit : t.select r = .ok i) :
     i = r ∨ ∃ item, Stored (get t r.name) item ∧ Selects item r.types i := by
   unfold MethodTable.select at hit
   cases row : t.lookup r.name <;> simp only [row] at hit
@@ -64,7 +64,7 @@ private theorem chosen {t : MethodTable} (hit : t.select r = .ok i) :
   cases hit
   exact .inr (choose_family family)
 
-private theorem requested {p : Checked} (use_ : p.selectMethod r = .ok i) : p.methods.select r = .ok i := by
+theorem requested {p : Checked} (use_ : p.selectMethod r = .ok i) : p.methods.select r = .ok i := by
   obtain ⟨_,chosen,hit⟩ := Result.bind_ok use_
   obtain ⟨_,_,hit⟩ := Result.bind_ok hit
   cases hit; exact chosen

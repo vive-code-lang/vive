@@ -24,12 +24,13 @@ open Routing (subtree)
 open Fairness (Picks period)
 open External (Session)
 
+variable {contracts : Effects.Control.Contracts}
 variable {σ : Type} {e : Session σ}
 
-def Opportunity (e : Session σ) (env : Handles) (resources : Resources) (i : Nat) (t : Task) (w : World) :=
+def Opportunity (e : Session σ) (env : Handles) (resources : Resources) (i : Nat) (t : Task) (w : World) (contracts : Effects.Control.Contracts := Proc.providerEffect) :=
   (∃ u v, e.inspect i t w = .ok (u,v,none)) ∨
     ∃ who a, ∃ call : Hosted.Request e.program a, Picks i (path who) t ∧ subtree (path who) t = some (.active a) ∧
-      e.inspect i t w = .ok (t,w,some (External.describe call w)) ∧ Enabled env resources who call
+      e.inspect i t w = .ok (t,w,some (External.describe call w)) ∧ Enabled env resources who call contracts
 
 def Sweeps (allow : Nat → Prop) (t : Task) :=
   ∀ {who part}, subtree (path who) t = some part → phase part = .live → ∃ i, allow i ∧ Picks i (path who) t
@@ -37,7 +38,7 @@ def Sweeps (allow : Nat → Prop) (t : Task) :=
 theorem sweep (safe : Routing.clean t) : Sweeps (fun _ => True) t :=
   fun h live => ⟨_,trivial,Fairness.assigned safe h live 0⟩
 
-private theorem offer (valid : External.Valid e t (w,host)) (no : ¬Opportunity e env res i t w) :
+private theorem offer (valid : External.Valid e t (w,host)) (no : ¬Opportunity e env res i t w contracts) :
     ∃ r, e.inspect i t w = .ok (t,w,some r) := by
   cases valid.next i with
   | move seen => exact (no (.inl ⟨_,_,seen⟩)).elim
@@ -83,13 +84,13 @@ private theorem incomplete (ok : Aligned [] t v) (live_ : phase t = .live) : ¬P
     exact unfinished hit (by intro _ _ bad; cases bad)
   | returned result _ _ => cases result <;> contradiction
 
-theorem opportunity {cert : Effects.Control.Certificate e.program name}
+theorem opportunity {cert : Effects.Control.Certificate e.program name contracts}
     (model : Execution cert env symbolic actual) (map : Aligned [] t actual) (codes : Bodies e.program t)
     (valid : External.Valid e t (w,host)) (live_ : phase t = .live) (sweeps : Sweeps allowed t) :
-    ∃ i, allowed i ∧ Opportunity e env actual.resources i t w := by
+    ∃ i, allowed i ∧ Opportunity e env actual.resources i t w contracts := by
   apply Classical.byContradiction
   intro absent
-  have no {i} (h : allowed i) : ¬Opportunity e env actual.resources i t w := fun yes => absent ⟨i,h,yes⟩
+  have no {i} (h : allowed i) : ¬Opportunity e env actual.resources i t w contracts := fun yes => absent ⟨i,h,yes⟩
   have joins : NoJoin actual := by
     intro _ _ _ _ _ _ here left right
     obtain ⟨_,_,_,_,_,_,_,pick⟩ := map.collect here left right

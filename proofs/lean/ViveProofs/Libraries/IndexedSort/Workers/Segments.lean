@@ -27,12 +27,7 @@ theorem Band.input_eq {part : Band v lo hi} : Repair.args (part.focus m) probe s
   rw [part.start,part.stop]
   rfl
 
-structure Inserted (v : View α) (lo hi : Nat) (probe : Bool) (xs : Sequence α) (state : Exit) (ys : Sequence α) : Prop where
-  edits : Edits lo hi xs ys
-  sorted : state = .complete → OrderedRange v.order lo hi ys
-  stopped : state = .stopped → probe = true
-  small : hi ≤ lo+1 → state = .complete
-  history : ∃ used, Pass v.order (hi-lo) probe 1 1 0 (shift xs lo) state (shift ys lo) used
+abbrev Inserted (v : View α) := Repaired v.order
 
 include a part in
 theorem Kernel.insertRange (ready : v.ready m) (safe : v.pos (lo+1) < UInt64.size) (probe : Bool) :
@@ -42,17 +37,8 @@ theorem Kernel.insertRange (ready : v.ready m) (safe : v.pos (lo+1) < UInt64.siz
   have size : (part.focus m).pos 1 < UInt64.size := by rw [part.pos,Nat.add_comm 1 lo]; exact safe
   obtain ⟨fuel,_,_,t,run_,st,used,rfl,rfl,valid,allow,pass⟩ :=
     Repair.run (testing := probe) g (part.access a) size (part.first ready)
-  refine ⟨fuel,st,t,?_,valid.1,fun h => allow (h ▸ rfl),part.restore valid pass.moves,?_,?_,?_,⟨used,pass⟩⟩
+  refine ⟨fuel,st,t,?_,valid.1,fun h => allow (h ▸ rfl),?_⟩
   · simpa only [Band.input_eq] using run_
-  · intro tag
-    exact part.ordered (pass.sorted Sorted.singleton.opened tag)
-  · intro halt
-    cases probe with
-    | true => rfl
-    | false => exact (pass.unlimited halt).elim
-  · intro few
-    apply pass.small
-    change hi-lo ≤ 1
-    omega
+  · exact Pass.repaired pass part.order (part.restore valid pass.moves)
 
 end ViveProofs.Libraries.IndexedSort

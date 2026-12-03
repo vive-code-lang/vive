@@ -1,12 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Link
 import ViveProofs.Surface.Frontend
+import ViveProofs.Arithmetic.Packed.Evaluation
 
 /-! The lexical statement certificate uses the source declaration retained
     at the selected root. It applies to standalone and packaged workers. -/
 namespace ViveProofs.Expressions
 
 open Vive.Core Vive.Compiler.Correspondence
+
+/-- A packed operator evaluates operands in order, then computes the
+    corresponding natural-number lane formula for the chosen width. -/
+theorem packed_value (op : IR.LaneOp) (width : IR.LaneWidth) (lhs rhs : Lexical.Scalar) (vars : Lexical.Scope) :
+    (Lexical.Scalar.wordOp (.lanes op width) lhs rhs).value vars =
+      (lhs.eval vars).thenSome (fun a => (rhs.eval vars).thenSome fun b =>
+        .done (some [(ViveProofs.Arithmetic.Packed.meaning op width a.toNat b.toNat).toUInt64])) := by
+  simp only [Lexical.Scalar.value,Lexical.Scalar.eval,IR.Bin.eval,←ViveProofs.Arithmetic.Packed.eval_eq]
+  simp
 
 /-- Interpret the retained declarations, including recursively linked
     calls, in the selected graph. -/

@@ -12,6 +12,8 @@ theorem recalled (facts : Facts n a s) (e : Expr) :
     value (n.expand want e) (get a s) = value e (get a s) := by
   unfold Need.expand
   split
+  · rfl
+  split
   next key =>
     split
     next m found =>

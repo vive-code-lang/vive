@@ -1,5 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.WordLiteral
+import Vive.Core.TypeSyntax
+import Vive.Frontend.Header
+import Vive.Core.Foreign
+import Vive.Std.GrantSyntax
 import ViveProofs.Grammar.Derivation
 import ViveProofs.CoreSyntax.Header.Names
 import ViveProofs.Text.Natural
@@ -15,12 +19,26 @@ def vocabulary : Grammar.Vocabulary String where
   literal := (· == ·)
   token kind text := match kind with
     | "NAT" => text.toNat?.isSome
+    | "C-SYMBOL" => Vive.Core.Foreign.isCSymbol text
+    | "GENERIC-NAME" => (Vive.Core.nameArg text).isOk || (Vive.Core.declaredProc text).isOk
     | "WORD-LITERAL" => if let .ok (some _) := Vive.Core.wordLiteral? text then true else false
     | "NL" => text == "\n"
     | "NAME" | "LABEL" => Vive.Identifier.valid text true
+    | "TYPE" => ((Vive.Frontend.Header.annotation "" text).bind (fun ann => Vive.Core.TypeExpr.read ann.1)).isOk
+    | "PUBSTATE" => (Vive.Std.GrantSyntax.publication text).isOk
+    | "TXNSTATE" => (Vive.Std.GrantSyntax.transaction text).isOk
+    | "CUT-CAPABILITY" => text.startsWith "@" && (Vive.Std.Primitives.grantCut? Vive.Std.Library.all [text]).isOk
     | _ => false
 
 abbrev Accepts (g : Rules) := Grammar.Derives g vocabulary
+
+theorem isOk_iff (r : Except ε α) : r.isOk ↔ ∃ x, r = .ok x := by
+  cases r <;> simp [Except.isOk, Except.toBool]
+
+theorem token_iff : Accepts g (.token kind) ws ↔ ∃ w, ws = [w] ∧ vocabulary.token kind w := by
+  constructor
+  · intro h; cases h with | token ok => exact ⟨_,rfl,ok⟩
+  · rintro ⟨_,rfl,ok⟩; exact .token ok
 
 theorem literal_iff : Accepts g (.literal s) ws ↔ ws = [s] := by
   constructor

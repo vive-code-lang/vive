@@ -20,15 +20,17 @@ private theorem local_ (cond : File.direct text) (orig : File.Original prep)
     (parse : Vive.Source.parseCore text (some path) imports prep = .ok m) : LocalFields path m :=
   ⟨File.parseCore_path cond orig parse,fun _ => procedure_fields cond orig parse⟩
 
-theorem parseAt_local (input : Textual files path text) (parse : Captured.parseAt files path text = .ok m) : LocalFields path m := by
-  have format := input.format
-  have direct_ := (Bool.and_eq_true_iff.mp format).2
+theorem parseAt_original (input : Textual files path text) (parse : Captured.parseAt files path text = .ok m) :
+    ∃ imports prep, File.Original prep ∧ Vive.Source.parseCore text (some path) imports prep = .ok m := by
   unfold Captured.parseAt at parse
   cases hit : files.frameImports[path]? <;> simp only [hit] at parse
-  · rw [File.parse_standalone format] at parse
-    exact local_ direct_ File.Original.none parse
-  · have valid := input.cache.resolve_left (by simp [hit])
-    exact local_ direct_ valid parse
+  · rw [File.parse_standalone input.format] at parse
+    exact ⟨_,none,File.Original.none,parse⟩
+  · exact ⟨_,_,input.cache.resolve_left (by simp [hit]),parse⟩
+
+theorem parseAt_local (input : Textual files path text) (parse : Captured.parseAt files path text = .ok m) : LocalFields path m := by
+  obtain ⟨_,_,cache,read⟩ := parseAt_original input parse
+  exact local_ (Bool.and_eq_true_iff.mp input.format).2 cache read
 
 theorem local_linked (h : LocalFields path m) (link : Captured.Linked m unit) : LocalFields path unit := by
   refine ⟨link.file.trans h.1,?_⟩

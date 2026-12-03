@@ -279,6 +279,7 @@ theorem requests_eq (run : captureUse place mode s = .ok () t) :
 structure PlaceScope where
   names : Names
   types : Std.HashMap String String
+  shapes : Surface.Frame.RecordShapes
 
 def PlaceScope.word? (scope : PlaceScope) : Surface.Expr → Option String
   | .name n =>

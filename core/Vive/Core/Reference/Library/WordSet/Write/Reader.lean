@@ -15,7 +15,7 @@ private def metric (k : Path b) : WordDeque.Image.Metrics (model k) (.row false)
 private def edit : (b : Bool) → (k : Path b) → (op : Op) → (f : Frame) → (m : Nat) → Option (Adapter.Effect (env k) op f m)
   | true,k,op,f,m => if h : k.adds then place? k h op f m else none
   | _,_,_,_,_ => none
-private def paths (p : Checked) (b : Bool) : Cases (spec b) (Path b) Mark Part p where
+def paths (p : Checked) (b : Bool) : Cases (spec b) (Path b) Mark Part p where
   all := all b
   covers := covers b
   classify := path b

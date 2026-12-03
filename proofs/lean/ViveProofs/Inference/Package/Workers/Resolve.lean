@@ -15,27 +15,10 @@ open Vive.Surface Vive.Surface.Elaboration
 open Vive.Surface.Package (linked linkContext qualified memberName unitNames Interface)
 open Effects.Symbols (Simple)
 
-open ViveProofs.Parser ViveProofs.Parser.Declarations in
-private theorem labels (seq : Items completeBodies path role s ds t) (ctx : Parser.Ordinary s)
-    (plain : PlainNames s) (mark : Terminated s.tokens) (mem : d ∈ ds) : ∀ n ∈ namesOf d, Simple n := by
-  induction seq with
-  | stop _ => cases mem
-  | next _ x _ ih =>
-    rcases List.mem_cons.mp mem with rfl | tail
-    · exact Effects.Link.item_names x plain
-    have span := x.completeSpan ctx mark
-    exact ih (ctx.next span) (plain.span span) (span.tokens.symm ▸ mark) tail
-
-open ViveProofs.Parser ViveProofs.Parser.Declarations in
+open ViveProofs.Parser.Declarations in
 theorem label (h : Document path text role m) (seen : d ∈ m.declarations) (value : d.value = .function f) :
-    Simple d.name.text := by
-  obtain ⟨ts,t,input,kw,name,semi,imports,decls,unique⟩ := h
-  rename_i n u v imps ds
-  have span : Span (start path ts) (recordCalls role imps v) :=
-    (((Span.advance.trans name.span.1).trans .advance).trans imports.span).trans recordCalls_span
-  have mark := terminated input
-  have all := labels decls ((source_ordinary input).next span) (start_plain.span span) (span.tokens.symm ▸ mark) (Array.mem_toList.mpr seen)
-  exact all _ (by simp [namesOf,value,Vive.Surface.Parser.entries])
+    Simple d.name.text :=
+  Effects.Link.value_labels h seen _ (by simp [namesOf,value,Vive.Surface.Parser.entries])
 
 theorem unqualified (h : Simple name) : qualified name = none := by
   have same : name.splitOn "." = [name] := (Text.splitOn_one name '.').mpr ⟨rfl,h.2⟩

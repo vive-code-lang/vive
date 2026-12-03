@@ -71,9 +71,9 @@ private def verifier (reader : Sources) (hint : String → Authored → CheckedP
   calls := fun key => (reader key).toOption.elim [] (fun s => Verifier.targets s.fn s.resolve)
   size := size
 
-def frontendVerifier (f : Surface.Frontend) (named : Selection.Names) :
+def frontendVerifier (f : Surface.Frontend) (named : Selection.Names) (targets : Std.HashMap String String := {}) :
     Result (Verifier (Program.ofModule f.checked) × (String → String)) := do
-  let (plan,symbol) ← frontendHints f named
+  let (plan,symbol) ← frontendHints f named targets
   return (verifier (moduleSource f.checked) (fun _ s => plan s.fn) f.checked.functions.size,symbol)
 
 def certifyFrontend (f : Surface.Frontend) (graph : Checked) (named : Selection.Names) (name target : String)

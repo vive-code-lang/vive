@@ -28,8 +28,11 @@ private theorem parallel (hit : Check.parallelProviders p headers = .ok q) : q.b
   unfold Ensures at rule
   exact rule _ hit
 
-private theorem lower (hit : ExclusiveSlices.lower p headers slices packageName retain = .ok (q,workers,authored,residents)) :
+private theorem lower (hit : Admission.lowerSlices mode p headers deps memo = .ok (q,workers,authored,residents)) :
     q.bindings = p.bindings ∧ ∀ a, authored = some a → Scoped a.scope := by
+  simp only [Admission.lowerSlices] at hit
+  split at hit
+  · cases Except.ok.inj hit; simp
   simp only [ExclusiveSlices.lower,pure_bind] at hit
   split at hit
   · obtain ⟨base,bind_,hit⟩ := bind_ok hit

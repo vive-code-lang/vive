@@ -30,19 +30,20 @@ def read (p q : Checked) (names : Names) (name : String) : Option (Worker p q na
 def Linked (p q : Checked) (names : Names) : Prop :=
   ∀ m ∈ names.entries, ∃ w : Worker p q names m.1, w.before.decl.args.length = m.2
 
-structure Certificate (p q : Checked) (name : String) where
+structure Certificate (p q : Checked) (name : String) (replay := false) where
   original : Banks.scheduled p
   prepared : Banks.scheduled q
   names : Names
+  mode : names.replay = replay
   supported : Required p name names
   worker : Worker p q names name
   linked : Linked p q names
 
-private def selectWith (p q : Checked) (name : String) (names : Names) (need : Required p name names) : Option (Certificate p q name) := do
+private def selectWith (p q : Checked) (name : String) (names : Names) (need : Required p name names) : Option (Certificate p q name names.replay) := do
   if sched : Banks.scheduled p ∧ Banks.scheduled q then
     let worker ← read p q names name
     if h : ∀ m ∈ names.entries, (read p q names m.1).any (·.before.decl.args.length == m.2) then
-      return ⟨sched.1,sched.2,names,need,worker,by
+      return ⟨sched.1,sched.2,names,rfl,need,worker,by
         intro m member
         have known := h m member
         cases found : read p q names m.1 <;> simp only [found,Option.any_none,Option.any_some] at known
@@ -50,11 +51,11 @@ private def selectWith (p q : Checked) (name : String) (names : Names) (need : R
         · exact ⟨_,eq_of_beq known⟩⟩
   none
 
-def select (p q : Checked) (name : String) : Option (Certificate p q name) := do
+def select (p q : Checked) (name : String) (replay := false) : Option (Certificate p q name replay) := do
   guard (Banks.scheduled p && Banks.scheduled q)
   let entries := q.procs.map fun c => (c.decl.name,c.decl.args.length)
-  selectWith p q name ⟨entries,false⟩ (fun h => by cases h) <|> do
+  selectWith p q name ⟨entries,false,replay⟩ (fun h => by cases h) <|> do
     let proof ← (Interleaving.Hosted.certify (Inspect.declarations p) p name).toOption
-    selectWith p q name ⟨entries,true⟩ fun _ => ⟨proof⟩
+    selectWith p q name ⟨entries,true,replay⟩ fun _ => ⟨proof⟩
 
 end Vive.Compiler.Optimization.Scheduled

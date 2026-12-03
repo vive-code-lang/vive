@@ -17,14 +17,15 @@ def typeName (types : Products) : Tokens → Option (CType × Tokens)
   | .name "uint64_t" :: rest => some (.word,rest)
   | .name "bool" :: rest => some (.flag,rest)
   | .name "vv_bytes" :: rest => some (.text,rest)
+  | .name "vv_owner" :: rest => some (.owner,rest)
   | .name "vv_slice" :: rest => some (.sequence,rest)
   | .name "const" :: rest => do
     let (ty,.symbol "*" :: rest) ← recordType rest | none
     return (.object ty,rest)
-  | .name alias :: ts => do return (.product alias (← types.lookup alias),ts)
+  | .name alias :: ts => do return (.product alias (← types.entries.lookup alias),ts)
   | _ => none
 
-def declaration (param : Bool) (ts : Tokens) (types : Products := []) : Option (Variable × Tokens) := do
+def declaration (param : Bool) (ts : Tokens) (types : Products := {}) : Option (Variable × Tokens) := do
   let (ty,rest) ← typeName types ts
   let (ptr,rest) := match rest with
     | .symbol "*" :: .name "restrict" :: tail | .symbol "*" :: .name "VV_RESTRICT" :: tail => (true,tail)
@@ -33,11 +34,13 @@ def declaration (param : Bool) (ts : Tokens) (types : Products := []) : Option (
   guard ((param || !ptr) && Scalar.Lexer.identifier id)
   return (⟨0,id,ty,ptr⟩,rest)
 
+def localSlot (name : String) := if name.startsWith "s" then (name.drop 1).toNat? else none
+
 private def locals (types : Products) : Nat → Tokens → Vars × Tokens
   | 0,ts => ([],ts)
   | n+1,ts => match declaration false ts types with
     | some (x,.symbol ";" :: rest) =>
-      match if x.name.startsWith "s" then (x.name.drop 1).toNat? else none with
+      match localSlot x.name with
       | some slot =>
         let (vs,rest) := locals types n rest
         ({x with slot} :: vs,rest)

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Concurrency.Communication
+import ViveProofs.Concurrency.Communication.Agreement
+import Vive.Compiler.Coverage.Public
 import Vive.Compiler.Inspect
 import Vive.Compiler.Load
 
@@ -46,3 +47,21 @@ private def prove (files : Vive.Source.Files) : Result (PLift (Claim files)) :=
 run_cmd
   let files ← Vive.Source.load "../../core/bench/native/publication.vive"
   discard <| IO.ofExcept (prove files)
+
+-- The linked producer allocates memory and calls a cold byte reader.
+-- If channel I/O is refused, the consumer may close before the send.
+private def Stable (p : Checked) :=
+  ∃ q fuel, p.findProc? "main" = some q ∧
+    ∀ cfg policy args mem, Inputs p.records q.decl args → Converges (Source.entry p cfg policy q args mem) fuel
+
+private def checkedService (p : Checked) : Result (PLift (Stable p)) := do
+  let c ← Interleaving.Agreement.certify p "main"
+  return ⟨c.plan.scope.proc,c.budget.fuel,c.plan.scope.resolved,fun _ _ _ _ typed => c.converges c.plan.scope.resolved typed⟩
+
+run_cmd
+  let files ← Vive.Source.load "../../core/tests/integration/linked_calls/service.vive"
+  let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  let (graph,_) ← IO.ofExcept (p.prepareRoots "main")
+  let optimized ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "main" "" false (admittedByteLoans := true))
+  discard <| IO.ofExcept (checkedService graph)
+  discard <| IO.ofExcept (checkedService optimized.graph)

@@ -6,7 +6,7 @@ namespace ViveProofs.Expressions
 open Vive.Core Vive.Compiler.Correspondence
 
 theorem packed_name (chosen : Expression.Source.packed? c token = some fn) :
-    IR.LaneOp.parse? token.text = some fn := by
+    Vive.Surface.Lanes.parse? token = some fn := by
   unfold Expression.Source.packed? at chosen
   split at chosen <;> first | assumption | contradiction | split at chosen <;> first | assumption | contradiction
 

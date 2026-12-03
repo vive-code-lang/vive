@@ -45,10 +45,12 @@ def verify {program : Program} (reader : Verifier program) (graph : Checked) (sy
 namespace Certificate
 variable (c : Certificate p g name target denials)
 
-theorem emits_iff : (p.serial policy denials).produces name xs mem val final ↔ emits g c.entry.proc policy xs mem val final :=
-  (c.entry.serial policy).emits_iff (c.closed.serial policy) rfl
+theorem emits_iff (c : Certificate p g name target denials false false layout) :
+    (p.serial policy denials).produces name xs mem val final ↔ emits g c.entry.proc policy xs mem val final layout :=
+  (c.entry.serial policy).given_iff (c.closed.serial policy) rfl allowed
 
-theorem evaluate_iff : (∃ n log, (p.serial policy denials).evaluate n name xs mem = some (log,val,final)) ↔ emits g c.entry.proc policy xs mem val final := by
+theorem evaluate_iff (c : Certificate p g name target denials false false layout) :
+    (∃ n log, (p.serial policy denials).evaluate n name xs mem = some (log,val,final)) ↔ emits g c.entry.proc policy xs mem val final layout := by
   rw [←Program.evaluate_iff]; exact c.emits_iff
 
 theorem forward (h : (p.serial policy denials).produces name xs mem v final) :

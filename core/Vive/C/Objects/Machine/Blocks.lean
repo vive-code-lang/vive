@@ -1,0 +1,105 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Objects.Machine.References
+import Vive.C.Objects.Machine.Scoped
+import Vive.C.Views.Transfer
+
+namespace Vive.C.Objects.Machine
+open Scalar (Expr Place Tokens)
+
+/-- One complete labeled block of a worker with typed views. -/
+inductive Block where
+  | ret (flag : Bool)
+  | jump (target : String)
+  | assign (dst : Place) (rhs : Expr) (target : String)
+  | branch (test : Expr) (yes no : String)
+  | byte (test : Option Expr) (access : Views.Transfer)
+  | fragment (f : Scalar.Fragment)
+  | object (cmd : Command)
+  deriving DecidableEq, Repr
+
+private def parsePlain : Tokens → Option Block
+  | [.name "return",.name "true",.symbol ";"] => some (.ret true)
+  | [.name "return",.name "false",.symbol ";"] => some (.ret false)
+  | tokens => do
+    if let some (t,[]) := Views.Transfer.parse tokens then
+      let (guard_,_) ← Views.Transfer.preamble tokens
+      return .byte (guard_.map Prod.fst) t
+    let (f,[]) ← Scalar.Parser.fragment tokens | none
+    match f with
+    | ⟨[],[],label⟩ => return .jump label
+    | ⟨[],[.assign (.outer p) x],label⟩ => return .assign p x label
+    | ⟨[],[.branch t y],n⟩ => return .branch t y n
+    | _ => return .fragment f
+
+def parseBlock (reg : Declarations.Registry) (w : Worker) (tokens : Tokens) : Option Block := do
+  if let some f := Parser.fragment tokens then
+    if let some op := (infer reg w f).bind (compile · f) then return .object op
+  parsePlain tokens
+
+structure Code where
+  registry : Declarations.Registry
+  references : References
+  worker : Worker
+  blocks : List (String × Option Block)
+
+def Code.fetch (c : Code) (label : String) := (c.blocks.lookup label).join
+
+def build (reg : Declarations.Registry) (refs : References) (w : Worker) : Code :=
+  ⟨reg,refs,w,w.blocks.map (fun (l,tokens) => (l,parseBlock reg w tokens))⟩
+
+def parse (u : TranslationUnit) (name : String) :=
+  (locate u.definitions name).map (build (Declarations.registry u.declarations) (references u.declarations))
+
+def test (vars : Vars) (values : Slots) (e : Expr) :=
+  (e.eval (lookup vars values)).map (fun n => n.val != 0)
+
+def possible (vars : Vars) (values : Slots) : Option Expr → Option Bool
+  | none => some true
+  | some e => test vars values e
+
+def loadByte (v : View) (m : Memory) (i : UInt64) : Option UInt8 := do
+  let data ← m[v.region]?
+  data.data[v.start.toNat+i.toNat]?
+
+def access (vars : Vars) (values : Slots) (m : Memory) (bases : Bases)
+    (t : Views.Transfer) (cond_ : Option Expr) : Option Frame := do
+  unless ← possible vars values cond_ do return ⟨← t.failure,values,m⟩
+  let v ← descriptor vars values t.view
+  let i ← (env vars values bases).word t.index
+  match t.action with
+  | .load p =>
+    let b ← loadByte v m i
+    return ⟨t.success,← put vars values p b.toNat,m⟩
+  | .store _ => none
+
+def Block.eval (vars : Vars) (values : Slots) (m : Memory) (bases : Bases) : Block → Option Status
+  | .ret ok => some (.returned ok values m)
+  | .jump label => some (.running ⟨label,values,m⟩)
+  | .assign p x label => do
+    let n ← x.eval (lookup vars values)
+    return .running ⟨label,← put vars values p n.val,m⟩
+  | .branch t y n => do
+    let flag ← test vars values t
+    return .running ⟨if flag then y else n,values,m⟩
+  | .byte cond_ t => (Machine.access vars values m bases t cond_).map .running
+  | .fragment f => Machine.fragment vars values m f
+  | .object cmd => (Machine.object vars values bases m cmd).map .running
+
+def step (code : Code) (base : Bases) (f : Frame) :=
+  ((code.fetch f.label).bind (Block.eval code.worker.vars f.slots f.heap base)).getD .undefined
+
+def execute (code : Code) (base : Bases) : Nat → Frame → Status
+  | 0,f => .running f
+  | n+1,f => match step code base f with
+    | .running f => execute code base n f
+    | out => out
+
+def initial (code : Code) (s : Slots) (m : Memory) : Frame :=
+  ⟨code.worker.entry,s ++ Array.replicate code.worker.locals.length none,m⟩
+
+def run (u : TranslationUnit) (name : String) (base : Bases) (fuel : Nat) (s : Slots) (heap : Memory) : Status :=
+  match parse u name with
+  | none => .undefined
+  | some w => execute w base fuel (initial w s heap)
+
+end Vive.C.Objects.Machine

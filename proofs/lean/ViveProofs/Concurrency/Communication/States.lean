@@ -13,22 +13,11 @@ open Scheduler (Activation Task World)
 open Waiting.Network (Reader Cursor cursor)
 open Interference.Full (Independent)
 open Hosted (focus)
+export Vive.Core.Reference.Interleaving.Agreement (Point points legal compatible)
 
-structure Point where
-  instruction : Instr
-  reader : Reader
-
-def points (p : Checked) : Cursor → List Point
-  | .run name pc r _ => (Waiting.Network.bodies p name).filterMap (fun q => q.code[pc]?.map (fun ins => ⟨ins,r⟩))
-  | .join _ _ _ _ l r => points p l ++ points p r
-  | .done .. | .fault => []
-
-def legal (p : Checked) (g : Vive.Publish.Raw 3) : Cursor → Bool
-  | .join _ _ _ _ l r => legal p g l && legal p g r &&
-      (points p l).all (fun x => (points p r).all fun y => pair p g x.reader y.reader x.instruction y.instruction)
-  | _ => true
-
-def compatible (p : Checked) (s : Waiting.Network.State) := legal p s.2.history s.1
+namespace Point
+export Vive.Core.Reference.Interleaving.Agreement.Point (mk)
+end Point
 
 private theorem included {a : Activation} (here : focus path t = some a) (member : a.frame.proc ∈ p.procs)
     (pc : a.frame.proc.code[a.frame.pc]? = some ins) :

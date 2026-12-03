@@ -15,7 +15,7 @@ def position (p : Plan) (v : Scoped.View) (cur : Exit) := p.layout.exit (Scoped.
 
 inductive Flow (p : Plan) (v : Scoped.View) : Option Exit → Option Exit → Prop where
   | missing : Flow p v none none
-  | next (ok : Ready p.keys (p.need out.label) v.inner out.store) :
+  | next (ok : Live p out.label v.inner out.store) :
       Flow p v (some out) (some (position p v out))
 
 inductive Blocks (p : Plan) (v : Scoped.View) (s : Store) : Block → Block → Prop where
@@ -26,7 +26,7 @@ inductive Blocks (p : Plan) (v : Scoped.View) (s : Store) : Block → Block → 
       Blocks p v s (.transfer f) (.transfer g)
 
 theorem aligns (same : Align p h c pc raw dest) (typed : Peeling.Declared h s)
-    (ready : Ready p.keys (p.need pc) h.address s) :
+    (ready : Live p pc h.address s) :
     Blocks p (Scoped.frame h c) s raw dest := by
   obtain ⟨eq,allowed,retained⟩ := same
   cases raw <;> cases dest <;> try contradiction
@@ -38,10 +38,13 @@ theorem aligns (same : Align p h c pc raw dest) (typed : Peeling.Declared h s)
     cases matched
     exact .call allowed (lends retained ready)
   case transfer.transfer f g =>
-    have layout : p.layout.body ((p.need pc).body (wanted (.transfer g)) f) = (Control.Layout.mapped id).body g := Block.transfer.inj eq
-    change (Scoped.frame h c).Contains (.transfer ((p.need pc).body (wanted (.transfer g)) f)) at allowed
+    let tested := (p.need pc).checked (.transfer g) (Vive.C.Scalar.Ordered.restoreTest (p.time pc) f)
+    have layout : p.layout.body ((p.need pc).body (wanted (.transfer g)) tested) = (Control.Layout.mapped id).body g := Block.transfer.inj eq
+    change (Scoped.frame h c).Contains (.transfer ((p.need pc).body (wanted (.transfer g)) tested)) at allowed
+    have sameTest : tested.exec (Scoped.frame h c).inner s = f.exec (Scoped.frame h c).inner s :=
+      (fixed_test ready.ready.2).trans (Ordered.same ready.time)
     apply Blocks.transfer
-    rw [Control.translated layout,Scoped.flow allowed,body (a := (Scoped.frame h c).inner) ready.2]
+    rw [Control.translated layout,Scoped.flow allowed,body (a := (Scoped.frame h c).inner) ready.ready.2,sameTest]
     cases got : f.exec (Scoped.frame h c).inner s with
     | none => exact .missing
     | some e => exact .next (reaches typed retained ready got)

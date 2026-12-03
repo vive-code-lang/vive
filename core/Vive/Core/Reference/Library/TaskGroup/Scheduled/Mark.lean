@@ -59,6 +59,7 @@ def instruction (op : Op) (s : Slots) (out : Effect) : List Mark :=
   if Interleaving.CallTree.portable op then [] else
   match op with
   | .joinStart => []
+  | .drop i => if (readArg s (.reg i)).isOk then [] else [.other]
   | .destination (.claim _ view arg) =>
     match Reference.arena s view,readArg s arg with
     | .ok pool,.ok index => [.claim pool index out.ok]
@@ -68,6 +69,19 @@ def instruction (op : Op) (s : Slots) (out : Effect) : List Mark :=
     | .ok pool,.ok index,.ok v => [.fill pool index v]
     | _,_,_ => [.other]
   | _ => [.other]
+
+theorem dropWord (has : readArg s (.reg i) = .ok w)
+    (step : Interleaving.CallTree.Change policy decl s m (.drop i) out) :
+    out = ⟨true,s.set! i none,m⟩ ∧ instruction (.drop i) s out = [] := by
+  refine ⟨?_,by simp [instruction,Interleaving.CallTree.portable,has]; rfl⟩
+  obtain ⟨val,where_,check⟩ := Result.bind_ok has
+  cases val <;> try contradiction
+  cases step with
+  | value raw =>
+    simp [runOp,where_,bind,Except.bind,pure,Except.pure,Reference.release] at raw
+    exact raw.symm
+  | denied no => cases no
+  | scheduled no _ => cases no
 
 def observe : Observe Mark where
   operation op s _ out := instruction op s out
@@ -93,8 +107,8 @@ theorem real (t : port d (.external name) args m h out k) :
   obtain ⟨decl,orig,before,raw,after,found,reply,rfl,rfl⟩ := t
   exact ⟨⟨orig,before,raw,after,⟨decl,found,reply⟩,rfl⟩,by simp [observe,found,Interleaving.CallTree.onto]⟩
 
-theorem publication (abi : Provider.Supplies p (oracle d) Dialogue.Published) :
-    Provider.Supplies p (port d) Dialogue.Published := by
+theorem publication {o : Observe α} (abi : Provider.Supplies p (oracle d) Dialogue.Published) :
+    Provider.Supplies p (Interleaving.CallTree.port d o) Dialogue.Published := by
   intro n q leaf found native args m h out k t
   obtain ⟨decl,orig,before,raw,after,body,reply,rfl,_⟩ := t
   exact abi n q leaf found native args orig before raw after ⟨decl,body,reply⟩

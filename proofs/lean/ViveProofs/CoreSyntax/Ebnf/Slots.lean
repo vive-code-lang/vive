@@ -59,14 +59,12 @@ private theorem origin_suffix (link : Supplies g slots) (ann : Annotation raw ty
     refine ⟨_,by rw [←e,←noPair,←text,String.append_assoc],?_,accepted.present⟩
     rw [Text.compact_append,compact_names _ valid]; rfl
 
-private theorem type_with_origins (link : Supplies g slots) (ctors : Supplies g constructors) (nums : Numbers g)
-    (ann : Annotation raw ty o) (body : Types.Denotes scope params ty t) (noDot : '.' ∉ raw.toList) :
+theorem type_with_origins (link : Supplies g slots) (ctors : Supplies g constructors) (nums : Numbers g)
+    (ann : Annotation raw ty o) (body : Types.Form ty t) :
     Packed g (storageType ⋅ origins) (compact raw) := by
   obtain ⟨post,rfl,short,ending⟩ := origin_suffix link ann
-  have plain : '.' ∉ ty.toList := fun m => noDot (List.mem_append_left _ m)
-  obtain ⟨_,term,_⟩ := body
   rw [Text.compact_append,short]
-  exact (source_type ctors nums term plain).seq ending
+  exact (source_type ctors nums body).seq ending
 
 private theorem slot_name (h : Header.SlotName raw n vacant) : Packed g (name ⋅ maybe) (compact raw) := by
   obtain ⟨valid,src⟩ := h
@@ -78,14 +76,14 @@ private theorem slot_name (h : Header.SlotName raw n vacant) : Packed g (name �
   · exact (Packed.lit "?").present
 
 theorem typed_slot (link : Supplies g slots) (ctors : Supplies g constructors) (nums : Numbers g) (scope : TypeScope)
-    (read : Vive.Frontend.Header.slot scope.resolve params loc word = .ok result) (plain : '.' ∉ word.toList) :
+    (read : Vive.Frontend.Header.slot scope.resolve params loc word = .ok result) :
     Packed g (ref "typed-slot") (compact word) := by
   obtain ⟨head,raw,_,_,_,_,_,split_,id_,ann,ty,_⟩ := (Resolved.slot_iff _).mp read
   have src : head ++ ":" ++ raw = word := split_.join
-  rw [←src] at plain ⊢
-  have clear : '.' ∉ raw.toList := fun m => plain (List.mem_append_right _ m)
+  rw [←src]
   rw [Text.compact_append,Text.compact_append,show compact ":" = ":" from rfl]
-  have term := ((slot_name id_).seq (Packed.lit ":")).seq (type_with_origins link ctors nums ann ty clear)
+  obtain ⟨_,form_,_⟩ := ty
+  have term := ((slot_name id_).seq (Packed.lit ":")).seq (type_with_origins link ctors nums ann form_)
   exact term.grant (link "typed-slot" form (by simp [slots]))
 
 end ViveProofs.CoreSyntax.Ebnf

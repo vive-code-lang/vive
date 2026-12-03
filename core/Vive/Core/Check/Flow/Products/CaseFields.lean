@@ -10,7 +10,7 @@ open Result
 
 variable {g : Env} {ids : List Nat} {tag dst i : Nat}
 
-private theorem selected (good : g.payload (g.ty dst) tag take false = some (ids.map g.ty)) :
+theorem case_fields (good : g.payload (g.ty dst) tag take false = some (ids.map g.ty)) :
     ∃ n args r, g.ty dst = .named n args ∧ g.record n = some r ∧ r.cases.isEmpty = false ∧
       ∀ i ∈ ids, ∃ f ∈ r.fields, f.ty.subst (r.params.zip args) = g.ty i := by
   cases t : g.ty dst <;> rw [t] at good <;> try contradiction
@@ -38,7 +38,7 @@ structure Tagged (g : Env) (w : Nat) (ids : List Nat) : Prop where
 theorem Schema.tagged (schema : Schema g) (bound : Bounded g dst ids)
     (good : g.payload (g.ty dst) tag take false = some (ids.map g.ty)) (named : (g.roots dst).isSome) :
     Tagged g dst ids := by
-  obtain ⟨n,args,r,ty,read,flags,each_⟩ := selected good
+  obtain ⟨n,args,r,ty,read,flags,each_⟩ := case_fields good
   have mem := List.mem_of_find?_eq_some (show g.records.find? (·.name == n) = some r from by simpa [Env.record,findDecl?] using read)
   obtain ⟨host,subst⟩ := named_slot schema bound.1 ty read
   have pair : r.pairedFields = none := by
@@ -53,7 +53,7 @@ theorem Schema.tagged (schema : Schema g) (bound : Bounded g dst ids)
   obtain ⟨f,member,eq⟩ := each_ i hit
   have pos := schema.scoped (bound.2 i hit) origins_ owns
   rw [←eq] at pos ⊢
-  exact Typing.Nominal.variantSingle schema.nominal schema.anchors mem flags host single member subst pos
+  exact Typing.Nominal.variantSingle schema.nominal mem flags host single member subst pos
 
 theorem Tagged.direct (tagged : Tagged g dst ids) (slot : g.roots i = some (.exact parent none)) :
     Typing.Position g s dst j i (.exact parent none) := by

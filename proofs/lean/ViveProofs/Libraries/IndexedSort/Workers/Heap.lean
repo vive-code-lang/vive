@@ -54,20 +54,6 @@ private theorem parent (best : Best v.order (v.read m) n i j) (t : Bank)
   · intro h
     exact At.finish (g.sift.site 25) (args v start n) rfl ⟨rfl,valid,fun _ => h,.refused⟩
 
-private theorem bestLeft (inside : 2*i+1 < n)
-    (ge : 2*i+2 < n → o.le (xs (2*i+2)) (xs (2*i+1))) : Best o xs n i (2*i+1) := by
-  refine ⟨.inl rfl,inside,?_⟩
-  rintro k (rfl|rfl) h
-  · exact o.refl _
-  · exact ge h
-
-private theorem bestRight (inside : 2*i+2 < n)
-    (ge : o.le (xs (2*i+1)) (xs (2*i+2))) : Best o xs n i (2*i+2) := by
-  refine ⟨.inr rfl,inside,?_⟩
-  rintro k (rfl|rfl) _
-  · exact ge
-  · exact o.refl _
-
 include a valid width in
 private theorem children (existsLeft : i < n/2) (t : Bank)
     (next : ∀ j, Best v.order (v.read m) n i j → ∀ b,
@@ -93,15 +79,15 @@ private theorem children (existsLeft : i < n/2) (t : Bank)
         have cmp := cmp.lower low
         refine At.write (g.sift.site 14) 7 r.toUInt64 rfl ?_
         refine At.drop (g.sift.site 15) word_ rfl rfl ?_
-        exact At.rebase (next r (bestRight inside cmp)) rfl
+        exact At.rebase (next r (Best.right inside cmp)) rfl
       · intro high
         have cmp := cmp.right high
         refine At.drop (g.sift.site 15) word_ rfl rfl ?_
-        exact At.rebase (next l (bestLeft left (fun _ => cmp))) rfl
+        exact At.rebase (next l (Best.left left (fun _ => cmp))) rfl
     · intro h
       exact At.finish (g.sift.site 25) (args v start n) rfl ⟨rfl,valid,fun _ => h,.refused⟩
   · intro outside
-    exact At.rebase (next l (bestLeft left (fun h => False.elim (outside h)))) rfl
+    exact At.rebase (next l (Best.left left (fun h => False.elim (outside h)))) rfl
 
 include a width in
 private theorem loop {m : Memory} {i : Nat} (valid : v.ready m) (bound : i < UInt64.size) (t : Bank) :

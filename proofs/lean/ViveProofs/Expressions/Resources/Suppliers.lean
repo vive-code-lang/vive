@@ -1,0 +1,73 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Expressions.Resources.Input
+import ViveProofs.Surface.Frontend
+import Vive.Compiler.Package.Workers
+
+/-! Recover the explicitly supplied procedures under their declared
+    instance spellings. Their frame interpretation comes from a replay
+    of the same source documents, including ordinary native leaves.
+    Value statements use the separate declaration interpreter. -/
+namespace ViveProofs.Expressions.Resources
+open Vive.Core Vive.Compiler.Correspondence
+
+structure Labels where
+  workers : Checked
+  target : Link.Renaming
+
+def Declarations.labels (d : Declarations) (g : Checked) (named : Selection.Names) : Labels :=
+  let originals := Std.HashMap.ofList (named.map (fun (inst,n) => (n,inst.spelling)))
+  let names := g.procs.map fun q =>
+    let n := q.decl.name
+    (n,d.key (originals.getD n n))
+  let index : Vive.Compiler.Package.WorkerIndex := {names := Std.HashMap.ofList names}
+  let deployed := Std.HashMap.ofList (names.map Prod.swap)
+  ⟨index.rename g,fun k => deployed.getD k k⟩
+
+def Text.prepare : Text → Result (Checked × Catalog)
+  | .file d => do
+    let files ← d.files
+    let input ← Vive.Compiler.fromFiles files
+    return (input,fileCatalog files input)
+  | .client d => do
+    let snap : Supplied.Snapshot := ⟨← d.library.files,d.client,d.documents⟩
+    let i ← snap.compile
+    let .client catalog := i.evidence | throw "missing library catalog"
+    return (i.program,catalog)
+
+structure Meaning where
+  declarations : Declarations
+  suppliers : Checked
+
+def Meaning.program (m : Meaning) := m.declarations.program
+
+def interpret (d : Declarations) (input : Checked × Catalog) (name : String) : Result Meaning := do
+  let (g,catalog) := input
+  let source ← Surface.select g (Selection.standalone g) catalog (d.name name)
+  let env := d.labels source.whole.meaning source.named
+  return ⟨d,env.workers⟩
+
+def Text.read (t : Text) : String → Result Meaning :=
+  let syntax_ := t.declarations
+  let frames := Thunk.mk fun _ => t.prepare
+  fun n => do interpret (← syntax_) (← frames.get) n
+
+theorem Text.authored (input : Text.read t root = .ok m) : t.program = .ok m.program := by
+  obtain ⟨d,source,rest⟩ := Result.bind_ok input
+  obtain ⟨⟨g,cat⟩,_,done⟩ := Result.bind_ok rest
+  obtain ⟨_,_,out⟩ := Result.bind_ok done
+  cases out
+  simp [Text.program,source,Meaning.program,Except.map]
+
+open Reference
+
+def Meaning.supply (m : Meaning) (policy : RunPolicy) (oracle : Provider.Oracle σ) :=
+  Lexical.Owned.Exact.replies m.program.contracts (Lexical.Owned.External m.suppliers policy oracle)
+
+def Meaning.produces (m : Meaning) (policy : RunPolicy) (oracle : Provider.Oracle σ) :=
+  Lexical.Owned.Exact.Produces m.program (m.supply policy oracle)
+
+def Text.produces (t : Text) (policy : RunPolicy) (oracle : Provider.Oracle σ) (root : String)
+    (args : Slots) (before : Memory) (host : σ) (ok : Bool) (values : Slots) (after_ : Memory) (last : σ) :=
+  ∃ m, t.read root = .ok m ∧ m.produces policy oracle root args before host ok values after_ last
+
+end ViveProofs.Expressions.Resources

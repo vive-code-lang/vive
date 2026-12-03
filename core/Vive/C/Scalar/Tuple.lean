@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Tuple.Parser
-import Vive.C.Scalar.Program
+import Vive.C.Scalar.Shared.Entry
 import Vive.Core.ByteRanges
 
 /-!
 # Execution of a parsed public word wrapper
 
-Use disjoint stores for the worker's automatic variables and the
-caller's objects. Result pointers carry flat 64-bit byte addresses.
+The worker directly borrows the wrapper's staged results. The
+wrapper then publishes to the caller's objects. Result pointers carry flat 64-bit byte addresses.
 The caller supplies live writable objects at their declared addresses.
 The two runtime predicates use the matching ByteRanges equations.
 -/
@@ -74,14 +74,14 @@ def finish (a : TupleAdapter) (dst : Destinations) (caller : Store) : Status →
   | .undefined => .undefined
 
 def invoke (a : TupleAdapter) (w : Worker) (xs : List Int) (dst : Destinations) (caller : Store)
-    (fuel : Nat) (texts : List String := []) : TupleResult :=
+    (fuel : Nat) (texts : List String := []) (read := Worker.resolve texts) : TupleResult :=
   if a.Calls w then
     match admitted (a.lookup xs) a.checks with
     | none => .undefined
     | some false => a.refused caller
     | some true =>
       if a.ranges.all (·.passes dst) then
-        a.finish dst caller (Program.inUnit texts w fuel (w.storage xs))
+        a.finish dst caller (Shared.work texts w fuel (w.storage xs) read)
       else a.refused caller
   else .undefined
 
@@ -92,5 +92,15 @@ def runTuple (wrapper worker : String) (xs : List Int) (dst : Destinations) (cal
   match Parser.Tuple.parse wrapper, Parser.parseWorker worker with
   | some a, some w => a.invoke w xs dst caller fuel texts
   | _, _ => .undefined
+
+/-- Resolve the public entry's actual target from the preprocessed
+    unit, then use the same physical resolver for its nested calls. -/
+def tupleCall (defs : List String) (xs : List Int) (dst : Destinations) (caller : Store) (fuel : Nat) : TupleResult :=
+  match defs.getLast?.bind Parser.Tuple.parse with
+  | none => .undefined
+  | some a =>
+    match Worker.physical defs a.target with
+    | none => .undefined
+    | some w => a.invoke w xs dst caller fuel defs (Worker.physical defs)
 
 end Vive.C.Scalar
