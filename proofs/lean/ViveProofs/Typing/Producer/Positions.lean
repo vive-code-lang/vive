@@ -11,7 +11,7 @@ namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 
 theorem Issued.attribution (made : Issued q c table) :
-    Preserved (env p q.decl plan) c.slots q.code (fun _ => Attributed (env p q.decl plan)) := by
+    Preserved (env p q.decl plan) c.slots q.code facts (fun _ => Attributed (env p q.decl plan)) := by
   have matches_ (i : Nat) : c.slots[i]!.ty = (env p q.decl plan).ty i := by
     rw [made.ty]
     have scope := made.recorded.trace.configured
@@ -19,9 +19,9 @@ theorem Issued.attribution (made : Issued q c table) :
     rfl
   constructor
   · exact Attributed.entry _
-  · intro _ _ _ _ width first_ _ merged
-    exact Check.Flow.Product.attributed_join first_ width matches_ merged
-  intro _ _ _ _ present _ k t step
+  · intro _ _ _ _ formed _ first_ _ merged
+    exact Check.Flow.Product.attributed_join first_ formed.1 matches_ merged
+  intro _ _ _ _ _ present _ k t step
   cases step <;> first | exact present | exact present.retire.result
 
 theorem FormedBody.attributed (ok : FormedBody p q plan) (sent : Issued q c table) (links : Links p q c)
