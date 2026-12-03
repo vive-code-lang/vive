@@ -27,6 +27,14 @@ run_cmd
   let product := {grouped.product with unit := {grouped.product.unit with definitions := [text]}}
   if (Native.ViewC.inspect grouped.original "vive_bytes" false product).isOk then throwError "accepted incomplete result group"
 
+  -- Sign extension uses a width-specific C helper. The complete
+  -- worker proof requires its actual declaration in the same unit.
+  let math ← Vive.Compiler.load "../../core/bench/optimizer/word-narrow/words.vive"
+  let signs ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) math "product_call")
+  let missing := {signs.product.unit with declarations := []}
+  if (Native.ViewC.Group.inspect signs.graph "product_call" signs.header.wrapper.target missing).isOk then
+    throwError "accepted missing shift helper"
+
   -- The output lanes use both the pointer and struct return forms.
   let dir := "../../surface/tests/libraries/"
   let client ← ViveProofs.Supplied.Snapshot.load (dir ++ "scoped-byte-traversal/source.vive") (dir ++ "mutable-bytes/provider.vive")

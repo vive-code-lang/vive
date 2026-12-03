@@ -2,6 +2,7 @@
 import Vive.Core.Native.ViewC.Group.Routing
 import Vive.Core.Native.ViewC.Group.Access
 import Vive.Core.Native.ViewC.Group.Scalars
+import Vive.C.Scalar.Header.WordHelper
 import Vive.Core.Native.ScalarC.Workers
 
 /-! Read the ordinary workers reachable from the actual public call
@@ -70,6 +71,7 @@ structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) 
   top : Member p unit.definitions
   first : top ∈ all
   key : top.key = (name,symbol)
+  helpers : ∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers
   proofs : ∀ f ∈ all, ∀ pc ∈ positions f, Point name all f pc
 
 def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Image p name symbol unit) := do
@@ -81,7 +83,9 @@ def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Re
     let rules ← ScalarC.Workers.each (fun f =>
       let plan := accessPlan ctx (ScalarC.Workers.bounds f.proc)
       ScalarC.Workers.each (point all f plan) (positions f)) all
-    return ⟨all,top,List.mem_of_find?_eq_some found,by simpa using List.find?_some found,rules.down⟩
+    if links : ∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers then
+      return ⟨all,top,List.mem_of_find?_eq_some found,by simpa using List.find?_some found,links,rules.down⟩
+    throw "missing or unproved C word helper"
 
 variable (im : Image p name symbol unit)
 

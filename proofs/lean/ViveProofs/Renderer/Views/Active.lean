@@ -12,7 +12,7 @@ open C.Views (Vars Block Worker)
 variable {vars : Vars} {b : Block} {q : CheckedProc} {w : Worker}
 
 def atom : Op → Bool
-  | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .len .. | .byteLoad .. | .byteStore .. => true
+  | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .select .. | .countZeros .. | .len .. | .byteLoad .. | .byteStore .. => true
   | _ => false
 
 theorem byteAtom (rule : ViewC.byteWith bnd fits vars cond_ t op) : atom op := by
