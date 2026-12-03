@@ -147,7 +147,18 @@ private def countCase : IO Unit := do
   if (Header.Counters.inspect ⟨false,false⟩ (header.replace "word >>= 1;" "word <<= 1;")).isSome then
     throw (IO.userError "validated an incorrect portable shift")
 
+private def sumCase : IO Unit := do
+  let (_,w,text) ← readImage "../surface/spec/examples/sum.vive" "sum_to"
+  for n in List.range 22 do
+    let .returned ok out := runWorker text w.address (w.blocks.length * (n+2)) (w.storage [n])
+      | throw (IO.userError "expected the triangular sum to return")
+    let result := (out 1).bind Cell.contents
+    if n ≤ 20 then
+      unless ok && result == some (n*(n+1)/2 : Int) do throw (IO.userError "incorrect triangular sum")
+    else if ok then throw (IO.userError "expected the input bound to refuse")
+
 def main : IO Unit := do
+  sumCase
   countCase
   groupCase
   selectionCase
