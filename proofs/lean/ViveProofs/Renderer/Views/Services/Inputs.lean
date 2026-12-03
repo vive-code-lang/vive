@@ -13,14 +13,15 @@ variable {w : Wrapper} {d : Proc} {kinds : List Kind} {h : Caller}
 
 def ty : Kind → Ty
   | .word => .word
+  | .loan => .ref .word
   | .bytes false => .bytes
   | .bytes true => .mutbytes
 
-private theorem kind (k : Kind) : Native.ViewC.kind? (ty k) = some k := by
-  cases k
-  · rfl
-  · rename_i edit
-    cases edit <;> rfl
+private theorem kind {k v : Kind} (h : Native.ViewC.kind? (ty k) = some v) : v = k := by
+  cases k with
+  | word => cases h; rfl
+  | loan => cases h
+  | bytes edit => cases edit <;> cases h <;> rfl
 
 def frame (d : Proc) (kinds : List Kind) (n : Nat) :=
   d.args.map (fun x => (x.ty,x.live)) = kinds.map (fun k => (ty k,true)) ++ List.replicate n (.word,false)
@@ -43,7 +44,8 @@ theorem form (sig : Signature d w) (pattern : frame d kinds width) :
   have eq : v.ty = ty kinds[i] := by
     simp [slot,List.getElem?_append,hi] at tagged
     exact tagged.1
-  simpa [eq,kind] using matched.symm
+  rw [eq] at matched
+  simpa using kind matched
 
 def word (h : Caller) (i : Nat) : UInt64 := match h.inputs[i]? with
   | some (.word x) => x
@@ -51,6 +53,7 @@ def word (h : Caller) (i : Nat) : UInt64 := match h.inputs[i]? with
 
 def operand (h : Caller) : Kind × Nat → C.Views.Value
   | (.word,i) => .word (word h i)
+  | (.loan,i) => .loan none (word h i)
   | (.bytes _,i) => .view (h.view i)
 
 theorem inputs (ok : ABI.Operands w h m) (layout : w.inputs.map Mode.kind = kinds) :

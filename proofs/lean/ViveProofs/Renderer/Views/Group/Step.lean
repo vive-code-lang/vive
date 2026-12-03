@@ -54,8 +54,10 @@ private theorem continuing {e : Effect} (fetch : f.worker.fetch (C.label pc) = s
     (follow : Follows b f.worker.vars m c y n e) : Advances cur stack edits src := by
   obtain ⟨out,eval,st,change_⟩ := follow
   have modified := change_.bytes.weaken cur.permits
+  obtain ⟨edge,upd⟩ := C.Views.Block.successor eval
+  have pinned := Loans.changed fetch edge cur.pins (Member.anchors fetch) upd
   have current : Current im notes policy scope e.mem f start (if e.ok then y else n) e.slots out :=
-    ⟨cur.member,cur.gates,nextLabel fetch eval,act,history,C.Views.Normalized.statement cur.normalized eval,st,fun r j h => cur.permits r j (change_.permits _ _ h)⟩
+    ⟨cur.member,cur.gates,nextLabel fetch eval,act,history,pinned,C.Views.Normalized.statement cur.normalized eval,st,fun r j h => cur.permits r j (change_.permits _ _ h)⟩
   refine ⟨_,go,?_⟩
   rw [advanced fetch eval]
   exact .next current (stack.after modified) (edits.trans modified)
@@ -80,13 +82,15 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
     rw [jump rule] at fetch
     have live : labeled f k := nextLabel (slots := c) (heap := m.regions) fetch rfl
     have next : Current im notes policy scope m f start k s c :=
-      ⟨cur.member,cur.gates,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,cur.normalized,cur.storage,cur.permits⟩
+      ⟨cur.member,cur.gates,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,Loans.stay fetch (.head _) cur.pins,cur.normalized,cur.storage,cur.permits⟩
     refine ⟨.next ⟨f.proc,k,s⟩ ks m,by simp [Machine.advance,site,pure,Except.pure],?_⟩
     simp [C.Views.Program.advance,C.Views.step,fetch,Block.eval]
     exact .next next stack edits
   | step op y n =>
     cases rule with
     | plain h => exact transfer typed cur stack edits site fetch (atomic h) (fun _ => follows cur.storage h)
+    | loan h =>
+      exact transfer typed cur stack edits site fetch (Loans.atomic h) (fun _ => Loans.transfer typed cur.typed site cur.storage cur.pins h)
     | access plan h => exact transfer typed cur stack edits site fetch (byteAtom h.1) (fun _ => guarded cur stack plan h)
     | field plan h =>
       obtain ⟨_,_,field,room,size⟩ := h
@@ -98,7 +102,7 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
       exact transfer typed cur stack edits site fetch (scalarAtom h)
         (fun _ => scalarWith (ctx.valid im.found entered) typed cur.typed site cur.storage cur.normalized h cur.history)
     | call child known path =>
-      obtain ⟨src,tgt,ran,actual,post⟩ := invoking typed path site known cur stack edits
+      obtain ⟨src,tgt,ran,actual,post⟩ := invoking typed path site fetch known cur stack edits
       refine ⟨src,ran,?_⟩
       simpa [C.Views.Program.advance,fetch,actual] using post
 

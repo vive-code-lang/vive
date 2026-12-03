@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Writes
+import ViveProofs.Renderer.Views.Loans.Resumption
 import ViveProofs.Renderer.Views.Group.Reach
 import ViveProofs.Renderer.Views.Group.Dispatch
 import ViveProofs.Renderer.Views.Group.Labels
@@ -41,6 +42,7 @@ structure Current (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (
   live : labeled f pc
   typed : Typed.Active p root notes policy f.proc start pc s
   history : Reference.History p policy f.proc start pc s
+  pins : Loans.Pinned f.worker (C.label pc) c
   normalized : C.Views.Normalized f.worker.vars c
   storage : Storage f.worker.vars.length m s c
   permits : Within (footprint f.worker.vars c) scope
@@ -49,6 +51,7 @@ inductive Stack (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (po
     Member p unit.definitions → Slots → List Machine.Continuation → List C.Views.Program.Saved → Prop where
   | root (form : Interface im.top f) : Stack im notes policy scope m f start [] []
   | push {f g : Member p unit.definitions} {site : Site} (b : Bridge f g site xs ws y n) (where_ : Invocation b pc)
+      (fetch : f.worker.fetch (C.label pc) = some (.call site))
       (before : Current im notes policy scope m f start pc s c)
       (opened : prepareCall s xs ws = .ok (some (Transfers.enter s b.plan,parents)))
       (older : Stack im notes policy scope m f start ks ls) (form : Interface g current) :
@@ -67,13 +70,13 @@ variable {cfg : Fields p root} {im : Image p root sym unit cfg} {m next : Memory
 
 theorem Current.after (cur : Current im notes policy scope m f start pc s c) (edit : Confined scope m next) :
     Current im notes policy scope next f start pc s c :=
-  ⟨cur.member,cur.gates,cur.live,cur.typed,cur.history,cur.normalized,cur.storage.after edit,cur.permits⟩
+  ⟨cur.member,cur.gates,cur.live,cur.typed,cur.history,cur.pins,cur.normalized,cur.storage.after edit,cur.permits⟩
 
 theorem Stack.after (stack : Stack im notes policy scope m f start ks ls) (edit : Confined scope m next) :
     Stack im notes policy scope next f start ks ls := by
   induction stack with
   | root form => exact .root form
-  | push b site before prep _ form ih => exact .push b site (before.after edit) prep ih form
+  | push b site fetch before prep _ form ih => exact .push b site fetch (before.after edit) prep ih form
 
 theorem frameEntry {q : CheckedProc} {w : C.Views.Worker} (shape : ViewC.layout q w) (st : Storage w.params.length m s c) :
     Storage w.vars.length m (entrySlots q s) (c ++ Array.replicate w.locals.length none) := by

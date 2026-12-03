@@ -411,13 +411,15 @@ and loop backedges. A conditional result lists the provider inputs that
 must retain their values. Try `./dev coverage core/std/adler32.vive adler32_update`.
 [Reader](../Vive/Compiler/Optimization/WordDecisions.lean) · [Step proof](../../proofs/lean/ViveProofs/Renderer/Words/Decisions.lean)
 
-For variant matches, the optimizer follows the possible tags of a
-constructed value, a borrowed payload and the remaining cases after a
-miss. Given a checked supplied frame for the optimized graph, the
-[variant theorem](../../proofs/lean/ViveProofs/Renderer/Variants.lean)
-proves that every statically selected case agrees with a successful
-Reference step. It derives the decision directly from the optimizer
-run and identifies the chosen successor in the emitted statement.
+`nativeTagDecisions` counts fixed variant tests in the ordinary
+instruction plans. Each selected tag decides whether to copy the payload
+or take the refusal edge. The proof follows the set of possible tags through
+construction, successful borrows, failed tests and calls. The supplied
+frame establishes the range of the active tag. For a scheduled task with
+destination storage, the arena certificate supplies the typed values on
+the path to each live activation. Try
+`./dev coverage core/std/tests/sync/tasks.vive grouped`.
+[Variant solver](../Vive/Core/Optimize/Variants.lean) · [Emission proof](../../proofs/lean/ViveProofs/Renderer/Variants.lean)
 
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and

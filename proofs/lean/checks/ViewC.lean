@@ -179,3 +179,20 @@ run_cmd
   let wrong := {cut.product.unit with definitions := defs}
   if (Native.ViewC.Group.readGroup cut.graph "header_through_calls" cut.header.wrapper.target wrong).isOk then
     throwError "accepted an incorrect field across a helper call"
+
+  -- The helper reads a caller's automatic word through its address.
+  -- The first two clients need only a field of the underlying load.
+  for name in ["borrowed_call","borrowed_header","borrowed_copy"] do
+    let (selected,_) ← IO.ofExcept (masks.reachableNamed name)
+    for mode in [false,true] do
+      discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) selected name masks)
+
+  let name := "borrowed_call"
+  let (selected,_) ← IO.ofExcept (masks.reachableNamed name)
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) selected name masks)
+  let u := a.product.unit
+  let width := u.declarations.map (·.replace "const uint64_t *vv_ref_" "const uint32_t *vv_ref_")
+  let conflict := u.definitions.map (·.replace "s6, &s5" "s6, &s4")
+  for changed in [{u with declarations := width},{u with definitions := conflict}] do
+    if (Native.ViewC.Group.readGroup a.graph name a.header.wrapper.target changed).isOk then
+      throwError "accepted an invalid pointer to a captured word"

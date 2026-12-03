@@ -5,8 +5,12 @@ import Vive.Core.Reference.WorkerExecution
 
 namespace Vive.Core.Native.ViewC
 
+def object : Ty → Option C.Views.Kind
+  | .ref .word => some .loan
+  | ty => kind? ty
+
 def types (args : List Slot) (decls : C.Views.Vars) :=
-  args.map (kind? ∘ (·.ty)) = decls.map (fun v => some v.mode.kind)
+  args.map (object ∘ (·.ty)) = decls.map (fun v => some v.mode.kind)
 
 instance : Decidable (types slots vars) := by unfold types; infer_instance
 
