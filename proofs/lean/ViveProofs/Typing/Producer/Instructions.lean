@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Producer.Storage
+import ViveProofs.Typing.Producer.GroupReads
 
 /-! Source-backed local typing in the fragment with direct operand
     checks and live reaching definitions. The requirements inspect
@@ -16,7 +17,7 @@ private theorem modes (plain : op ≠ .bank .cleanup) :
   case call => exact .inr ⟨_,_,_,_,rfl⟩
   all_goals rename_i inner; cases inner <;> first | contradiction | exact .inl rfl
 
-def InspectedOp (g : Env) (op : Op) := decide (HasOperands g op ∧ Guarded g op)
+def InspectedOp (g : Env) (op : Op) := decide (HasOperands g op ∧ Guarded g op ∧ ordinaryOpening g op)
 
 def Original (q : CheckedProc) := ∀ pc ∈ List.range q.code.size, SSA.original q.graph pc
 
@@ -35,11 +36,14 @@ private theorem direct_primitive (one : direct op) : primitive op := by
   split <;> first | contradiction | rfl
 
 private theorem LinkedBody.backing (h : LinkedBody q) (made : Issued q c t) (r : ReadMap) (one : direct op) {pc : Nat}
-    (fetch : q.code[pc]? = some (.step (r.operation op) y n)) : Allocated.Backing c.scope (env p q.decl plan) op := by
+    (fetch : q.code[pc]? = some (.step (r.operation op) y n)) :
+    Allocated.Backing c.scope (env p q.decl plan) op ∨ (¬Unrooted q.decl ∧ Check.Flow.Product.composite op) := by
   have ready := h.write ((primitive_eq r op).trans (direct_primitive one)) fetch
-  rcases ready.2.2.2 with roots | creation
-  · exact .inl roots.locals
-  exact .inr ⟨made.parents h.1,(direct_map r op).symm.trans creation.1,(backed_map r op) ▸ creation.backed⟩
+  by_cases roots : Unrooted q.decl
+  · exact .inl (.inl roots.locals)
+  rcases ready.2.2.2.resolve_left roots with creation | group_
+  · exact .inl (.inr ⟨made.parents h.1,(direct_map r op).symm.trans creation.1,(backed_map r op) ▸ creation.backed⟩)
+  exact .inr ⟨roots,by rwa [Check.Flow.Product.mapped] at group_⟩
 
 def LocalAt (g : Env) (q : CheckedProc) (labels : Flow.AtPC) :=
   ∀ pc point ins, labels pc = some point → q.code[pc]? = some ins → Local g point ins
@@ -56,7 +60,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   rename_i op y n
   have op_ := ops pc op y n fetch
   simp only [InspectedOp,Bool.and_eq_true,decide_eq_true_eq] at op_
-  obtain ⟨types,guards⟩ := op_
+  obtain ⟨types,guards,opening⟩ := op_
   obtain ⟨row,here,rfl⟩ := Option.map_eq_some'.mp hit
   obtain ⟨_,_,legal⟩ := (formed.closed made links best).1 _ _ here
   have frame := formed.1.ordinary (p:=p) (plan:=plan) (f:=(view facts pc row.live).frame) fetch
@@ -70,12 +74,14 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   rw [frame.2]
   have sep := map_.separates checked
   have ticket := map_.tickets
-  rw [←map_.selected] at types guards ticket sep frame ⊢
+  rw [←map_.selected] at types guards ticket sep opening frame ⊢
   have valid : raw ≠ .bank .cleanup := by intro e; rw [e] at frame; exact frame.1 rfl
   rcases modes valid with simple_ | ⟨name,ts,args,windows,rfl⟩
-  · have roots := formed.1.backing (p:=p) (plan:=plan) made r simple_ selected
-    exact Allocated.direct_reads r simple_ map_.output ticket map_.slots map_.words (made.unplaced places) roots
-      (made.reuse legal) legal.1 made.ty types guards sep ran
+  · rcases formed.1.backing (p:=p) (plan:=plan) made r simple_ selected with roots | ⟨named,one⟩
+    · exact Allocated.direct_reads r simple_ map_.output ticket map_.slots map_.words (made.unplaced places) roots
+        (made.reuse legal) legal.1 made.ty types guards sep ran
+    rw [Check.Flow.Product.locations r one] at selected opening guards sep ⊢
+    exact formed.group_reads made links best here selected named one places opening guards sep ran
   exact Allocated.call_reads links made formed.1.1 legal r map_.slots map_.words types guards sep ran
 
 def LocallyTyped (g : Env) (q : CheckedProc) := ∃ a, Reports g q a ∧ LocalAt g q a

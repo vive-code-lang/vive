@@ -44,12 +44,12 @@ def eval (op : Operator) (wrap : Bool) (vars : Variables) (e : Expr) : Option UI
     let y ← eval op wrap vars b
     op token.text wrap x y
   | .call token ⟨[a, .literal _ bits]⟩ => do
-    let fn ← LaneOp.parse? token.text
+    let fn ← Vive.Surface.Lanes.parse? token
     guard fn.unary
     let w ← LaneWidth.ofBits? bits
     return packedValue fn w (← eval op wrap vars a) 0
   | .call token ⟨[a, b, .literal _ bits]⟩ => do
-    let fn ← LaneOp.parse? token.text
+    let fn ← Vive.Surface.Lanes.parse? token
     guard (!fn.unary)
     let w ← LaneWidth.ofBits? bits
     let x ← eval op wrap vars a

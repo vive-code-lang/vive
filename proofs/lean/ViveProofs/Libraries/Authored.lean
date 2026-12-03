@@ -41,7 +41,11 @@ The `functional` field describes the selected instance.
 
 `Authored/Catalog` contains the model registrations. Use `Rule.certify`
 with a query from `Inventory.query` to retrieve a typed certificate for a
-particular model. `checks/Authored.lean` exercises both the direct and
+particular model. `Catalog.project` uses `Adapter.Layout` to specify a raw
+exit frame in terms of a sequence model. The layout selects the tag,
+owner and scalar payload, including loans and record fields. Its reader
+checks the actual selected worker against that frame and the model’s
+post-memory for every input. `checks/Authored.lean` exercises both the direct and
 generic routes on captured source. `Standard.certify` checks the Surface
 facades with their public result tags and calling conventions.
 -/

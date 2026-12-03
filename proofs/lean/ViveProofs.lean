@@ -54,6 +54,7 @@ import ViveProofs.Renderer.Lexer
 import ViveProofs.Renderer.Lines
 import ViveProofs.Renderer.Objects
 import ViveProofs.Renderer.Operands
+import ViveProofs.Renderer.Ordered.Guard
 import ViveProofs.Renderer.Places
 import ViveProofs.Renderer.Plain
 import ViveProofs.Renderer.Procedures
