@@ -6,6 +6,7 @@ import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
+import ViveProofs.CoreSyntax.Frame.Mask
 import ViveProofs.CoreSyntax.Frame.Exit
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Body.Position
@@ -93,7 +94,9 @@ unique frame names and exact source clauses. `Collection.origin` and
 `Collection.declared` relate each schema and its defining file in both
 directions. `Proper.exposure` restricts exposed fields to word storage,
 and `Ready.separate` identifies a differing live member between any
-two distinct explicit states. `Schemas.resolve_iff` resolves each percent reference to a unique
+two distinct explicit states. `Schemas.selected_masks` shows that
+these states expand to the same physical slots and different masks,
+with each requested live member set at its original field ordinal. `Schemas.resolve_iff` resolves each percent reference to a unique
 source frame and its full, empty or declared state. `entry_iff` and
 `placed` give every physical slot its exact ordinal, brand, printed
 token and live bit. `visibility` and `foreign_word` enforce visibility
