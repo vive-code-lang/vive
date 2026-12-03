@@ -48,7 +48,7 @@ private def actuals : Nat → Tokens → Option (List Actual × Tokens)
       return (arg :: args,rest)
     | _ => none
 
-private def direct : Tokens → Option (String × List Actual × Tokens)
+def callHead : Tokens → Option (String × List Actual × Tokens)
   | .name symbol :: .symbol "(" :: ts => do
     guard (Lexer.identifier symbol)
     if let .symbol ")" :: rest := ts then return (symbol,[],rest)
@@ -58,12 +58,12 @@ private def direct : Tokens → Option (String × List Actual × Tokens)
 
 def invocation : Tokens → Option (Invocation × Tokens)
   | .name "if" :: .symbol "(" :: ts => do
-    let (sym,args,.symbol ")" :: rest) ← direct ts | none
+    let (sym,args,.symbol ")" :: rest) ← callHead ts | none
     let (yes,rest) ← jump rest
     let (no,rest) ← jump rest
     return (⟨sym,args,yes,no⟩,rest)
   | ts => do
-    let (sym,args,.symbol ";" :: rest) ← direct ts | none
+    let (sym,args,.symbol ";" :: rest) ← callHead ts | none
     let (label,rest) ← jump rest
     return (⟨sym,args,label,label⟩,rest)
 

@@ -26,7 +26,7 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof 
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone &&
     d.args.all (·.ty.intDomain?.isSome) && d.args.countP (!·.live) == 1)
-  if let some (pc, why) := Native.ScalarC.Workers.outside? q then
+  if let some (pc, why) := Native.ScalarC.Workers.outside? q true then
     return unsupported graph d.name pc why
   let optimized := Thunk.mk fun _ => units.lowering.get.map (·.graph)
   match Rendered.readArtifact graph d.name units.external.get optimized types with
@@ -37,15 +37,17 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof 
       else
         "On valid inputs the C function and selected Reference graph have the same terminating statuses and result bits"
     let b := proved ["ViveProofs.Exports.preflight_correct", "ViveProofs.Exports.behavior", "ViveProofs.Exports.answers_iff"]
-      ["The public function and its called worker parse from the same emitted C unit",
+      ["The public function and all reached scalar workers parse from the same emitted C unit",
        "Input guards admit exactly the declared domains and refuse before invoking the worker",
        guarantee,
        "A successful call writes the result through the output pointer. Refusal preserves the caller store"]
       ["C integer parameters after conversion, and a valid writable pointer of the declared result type",
        "32-bit C int, exact-width two's-complement types, signed __int128, arithmetic signed right shift and GCC/Clang overflow builtins",
+       "Synchronous scalar calls, separate pointer objects, no pointer escape and sufficient call-stack space",
        "The C toolchain implements the modeled operations, headers, macros and function attributes"]
     let report := withField b "comparison" (encode (if checked.path.isDirect then "direct" else "optimized"))
-    return counted report [("blocks", encode checked.call.image.certificate.pcs.length),
+    return counted report [("blocks", encode checked.call.image.certificate.blockCount),
+      ("workers", encode checked.call.image.certificate.workerCount),
       ("inputs", encode checked.call.inputs.length), ("guards", encode checked.call.adapter.checks.length)]
 
 end Vive.Compiler.Coverage
