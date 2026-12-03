@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.Reader
 import ViveProofs.CoreSyntax.Ebnf.Storage
-import ViveProofs.CoreSyntax.Ebnf.Instructions
+import ViveProofs.CoreSyntax.Ebnf.Library
 import ViveProofs.CoreSyntax.Ebnf.Slots
 import ViveProofs.CoreSyntax.Ebnf.ByteFields
 import ViveProofs.CoreSyntax.Ebnf.Methods
@@ -24,6 +24,7 @@ structure Reference (markdown : String) where
   types : Grammar.Supplies rules constructors
   fields : Grammar.Supplies rules slots
   bytes : ByteRules rules
+  library : LibraryRule rules
   frames : FrameRules rules
   methods : MethodRules rules
 
@@ -42,9 +43,10 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let t ← Grammar.supply rules constructors
     let slots ← Grammar.supply rules slots
     let b ← witness "bytefields" (ByteRules rules)
+    let library ← witness "qualified library operations" (LibraryRule rules)
     let schemas ← witness "frame declarations" (FrameRules rules)
     let methods ← witness "procedure headers and method bindings" (MethodRules rules)
-    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,f.down,n.down,t.down,slots.down,b.down,schemas.down,methods.down⟩
+    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,f.down,n.down,t.down,slots.down,b.down,library.down,schemas.down,methods.down⟩
 
 namespace Reference
 open Vive.Core
@@ -108,6 +110,14 @@ def readBinding (r : Reference md) (scope : TypeScope) (path : String) (line : L
   match h : Vive.Frontend.readBinding scope.resolve path line with
   | .error msg => .error msg
   | .ok out => .ok ⟨out,(r.methods.binding_iff scope).mp h⟩
+
+/-- Read a qualified protocol operation with the physical slot and
+    import scope used by its caller. -/
+def readLibrary (r : Reference md) (libs : List Vive.Std.Library) (slots words : List String) (valid : Protocol.Names slots) :
+    Result {op : Vive.Std.Operation // Accepts r.rules (.ref "library-op") words ∧ Protocol.Command slots words op ∧ op.library ∈ libs} :=
+  match h : Vive.Std.Primitives.lower libs slots words with
+  | .error msg => .error msg
+  | .ok op => .ok ⟨op,(r.library.scoped_iff ((Protocol.lower_iff.mp h).1.operand valid)).mp h⟩
 
 end Reference
 end ViveProofs.CoreSyntax.Ebnf

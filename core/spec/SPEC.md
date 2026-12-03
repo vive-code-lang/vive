@@ -115,7 +115,13 @@ edges = "?" | "else", NAME | "->", NAME, [ NAME ] ;
 permit = NAME, { ".", NAME }, "@", ( NAME | NAT ), { ".", NAME } ;
 cut = "-" | ( NAME | frame-ref | CUT-CAPABILITY ), { NAME | frame-ref | CUT-CAPABILITY } ;
 operand = NAME | NAT ;
-primitive = SYSTEM-OP | LIBRARY-OP | "views", NAME, view-program ;
+primitive = SYSTEM-OP | library-op | "views", NAME, view-program ;
+library-op = ( "channel.send" | "channel.recv" | "channel.try-send" | "channel.try-recv" ), NAME
+           | "publication.publish", NAT
+           | "channel.close-tx" | "channel.close-rx" | "channel.peer-closed"
+           | "publication.acquire" | "publication.read"
+           | "transaction.poll-cancel" | "transaction.submit" | "transaction.reconcile" | "transaction.abandon"
+           | "transaction.finish-applied" | "transaction.finish-unapplied" ;
 view-program = "skip" | "load", NAT | "store", NAT, NAT
              | "seq", "(", view-program, ")", "(", view-program, ")"
              | "fork", "(", access, NAT, NAT, view-program, ")",
