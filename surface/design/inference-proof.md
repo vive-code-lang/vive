@@ -355,16 +355,22 @@ procedure names. `WorkerFile.different` distinguishes a public
 worker from those in other consumer packages. [Selected
 frames](../../proofs/lean/ViveProofs/Inference/Package/Workers/Frames.lean) · [Materialized worker](../../proofs/lean/ViveProofs/Inference/Package/Workers/Emitted.lean)
 
-`Workers.package_transfer` composes two successful calls to
-`Package.prepare`. It uses the module header selected by the
-producer’s logical JSON and its successfully loaded entry in
-the consumer’s external scope. It identifies the original source
-window, the consumer’s checked declaration, its linked unit in
-the source list, and the returned file map containing every
-requested worker. `Workers.differs` distinguishes body edits
-in the enclosing logical JSON. `Arrived.available` identifies
-the public scheme in the checked pipeline if its key is absent
-from the forwarding requests. [Package
+`Manifest.input_workers` starts with the source file selected by
+the producer’s actual manifest. For each public numeric scheme
+the ordinary or mixed parser identifies the exact text from
+`pub` through the final brace, including intervening Unicode
+characters and trivia. The compiler reserves the scheme’s
+name, checks the isolated declaration, and publishes that
+window. When a separately prepared consumer takes the issued
+document at its module origin, `Workers.package_transfer`
+identifies the checked definition, linked unit, pipeline and
+returned file map containing each requested worker.
+`Grants.external_fresh` proves every request to expand a
+forwarding declaration belongs to a local module. This keeps
+the imported numeric definition at its original key in both
+the pipeline units and the checked scheme table.
+`Workers.differs` distinguishes edits within the original
+body in the enclosing logical JSON. [Manifest to worker](../../proofs/lean/ViveProofs/Effects/Package/Manifest/Workers.lean) · [Package
 preparation](../../proofs/lean/ViveProofs/Inference/Package/Workers/Prepared.lean) · [Producer to consumer](../../proofs/lean/ViveProofs/Inference/Package/Workers/Publication.lean)
 
 `Workers.routed_iff` selects the authored disk path whenever it
