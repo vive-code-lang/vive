@@ -7,18 +7,18 @@ open Machine (Slots Datum Loan Frame Bases Code)
 /-- Dereference the actual owner slot. A freshly constructed loan
     remembers the backing at formation, while a later operation
     fetches the bytes currently stored in that home. -/
-def Source.owner (src : Source) (s : Slots) : Option (Nat × Nat) := do
+def Source.owner (src : Source) (s : Slots) : Option (Nat × Nat × Nat) := do
   if src.indirect then
     let .loan p ← s[src.slot]?.join | none
-    return (p.slot,p.off)
-  return (src.slot,0)
+    return (p.slot,p.off,p.depth)
+  return (src.slot,0,0)
 
-def Source.locate (src : Source) (s : Slots) (delta width : Nat) : Option Loan := do
-  let (root,begin) ← src.owner s
-  let .inline data ← s[root]?.join | none
+def Source.locate (src : Source) (s : Slots) (outer : List Slots) (delta width : Nat) : Option Loan := do
+  let (root,begin,depth) ← src.owner s
+  let .inline data ← Machine.slot s outer depth root | none
   let pos := begin+src.offset+delta
   guard (pos+width ≤ data.size)
-  return ⟨root,pos,data⟩
+  return ⟨root,pos,data,depth⟩
 
 def copy (k : Option Storage) (p : Loan) (width : Nat) :=
   match k with
@@ -28,19 +28,19 @@ def copy (k : Option Storage) (p : Loan) (width : Nat) :=
 def write (s : Slots) (m : Memory) (dst : Nat) (v : Datum) (label : String) : Option Frame :=
   if dst < s.size then some ⟨label,s.set! dst (some v),m⟩ else none
 
-def Block.eval (vars : Machine.Vars) (s : Slots) (base : Bases) (m : Memory) : Block → Option Frame
+def Block.eval (vars : Machine.Vars) (s : Slots) (outer : List Slots) (base : Bases) (m : Memory) : Block → Option Frame
   | .flag dst val y => write s m dst (.number (if val then 1 else 0)) y
   | .build dst width ps y => do write s m dst (.inline (← assemble s ps (blank width))) y
-  | .copy dst src width k y => do write s m dst (Locals.copy k (← src.locate s 0 width) width) y
-  | .borrow dst src width y => do write s m dst (.loan (← src.locate s 0 width)) y
+  | .copy dst src width k y => do write s m dst (Locals.copy k (← src.locate s outer 0 width) width) y
+  | .borrow dst src width y => do write s m dst (.loan (← src.locate s outer 0 width)) y
   | .cell dst src idx count width y n => do
     let j ← (Machine.env vars s base).word idx
-    if j.toNat ≥ count then some ⟨n,s,m⟩ else write s m dst (.loan (← src.locate s (j.toNat*width) width)) y
+    if j.toNat ≥ count then some ⟨n,s,m⟩ else write s m dst (.loan (← src.locate s outer (j.toNat*width) width)) y
 
 private theorem write_kept (h : write s m i v k = some f) : f.heap = m := by
   unfold write at h; split at h <;> cases h; rfl
 
-theorem Block.heap {b : Block} (h : b.eval vars s base m = some f) : f.heap = m := by
+theorem Block.heap {b : Block} (h : b.eval vars s outer base m = some f) : f.heap = m := by
   cases b with
   | flag => exact write_kept h
   | copy | borrow | build =>

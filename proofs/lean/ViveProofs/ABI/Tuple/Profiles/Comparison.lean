@@ -11,7 +11,7 @@ open Vive.C.Scalar
 open Vive.C.Scalar.Scoped (frame)
 variable {a : TupleAdapter} {h c : Worker} {hs cs : List String} {values : Vive.Compiler.ValueABI.Words}
 
-private theorem parameters (calls : a.Calls c) (arity : a.inputs.length = n) : Renderer.Motion.Inputs c (args values n) := by
+theorem parameters (calls : a.Calls c) (arity : a.inputs.length = n) : Renderer.Motion.Inputs c (args values n) := by
   intro i hit
   have mode : (c.params.map Variable.mode)[i]? = some (.u64,false) := by simpa only [List.getElem?_map] using hit
   rw [calls.2] at mode
@@ -23,7 +23,7 @@ private theorem parameters (calls : a.Calls c) (arity : a.inputs.length = n) : R
     split at mode <;> contradiction
   exact ⟨values i,by simp [args,inside,List.getElem_range]⟩
 
-private theorem preserved (calls : a.Calls c) : a.fields ((frame h c).cut s) = a.fields s := by
+theorem preserved (calls : a.Calls c) : a.fields ((frame h c).cut s) = a.fields s := by
   apply Renderer.Shared.Tuple.gather
   intro i hi
   obtain ⟨_,slot,_⟩ := Renderer.Shared.Tuple.formal calls hi

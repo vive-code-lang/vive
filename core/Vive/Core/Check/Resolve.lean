@@ -120,6 +120,22 @@ def Check.resolveLane (scope : OperandScope) (target : String) (op : IR.LaneOp)
   let use ← op.arguments args "0" IR.LaneWidth.parse?
   return .bin (.lanes op use.width) (← scope.typed target .word) (← scope.word use.left) (← scope.word use.right)
 
+private def resolveWordOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+  let w := d.word
+  let dst := fun n => d.typed n .word
+  match words with
+  | [fn, x, a, b, yes, no] =>
+    let ["select", cmp] := fn.splitOn "." | resolveStorageOp p.records d words
+    let some op := wordCmp cmp | resolveStorageOp p.records d words
+    return .select op (← dst x) (← w a) (← w b) (← w yes) (← w no)
+  | [fn, x, a, b] =>
+    let some op := wordBin fn | resolveStorageOp p.records d words
+    return .bin op (← dst x) (← w a) (← w b)
+  | [fn, a, b] =>
+    let some op := wordCmp fn | resolveStorageOp p.records d words
+    return .cmp op (← w a) (← w b)
+  | _ => resolveStorageOp p.records d words
+
 def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   let i := d.index
   let w := d.word
@@ -259,10 +275,14 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
   | "view.project" :: a :: b :: index :: path =>
     let src ← i b
     let .view mutableParent outer := (d.slot src).ty | throw "expected a typed view source"
-    let .view writable elem := (d.slot (← i a)).ty | throw "expected a typed view destination"
-    if writable && !mutableParent then throw "view.project requires a mutable parent for a mutable projection"
-    let dst ← d.loan a (.view writable elem)
-    let field ← ObjectShape.projection p.records outer elem path
+    let target := (d.slot (← i a)).ty
+    let elem ← match target with
+      | .view _ t => pure (some t)
+      | .bytes | .mutbytes => pure none
+      | _ => throw "expected a typed view or byte window destination"
+    if target.isExclusiveView && !mutableParent then throw "view.project requires a mutable parent for a mutable projection"
+    let dst ← d.loan a target
+    let field ← ObjectShape.selectWindow p.records outer elem path
     return .object (.project dst src (← w index) field)
   | ["view.len", a, b] =>
     let src ← i b
@@ -360,17 +380,7 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     let k ← d.typed b t
     if t == .word then return .bin .order (← dst out) (.reg j) (.reg k)
     return .compareKeys (← dst out) j k
-  | [fn, x, a, b, yes, no] =>
-    let ["select", cmp] := fn.splitOn "." | resolveStorageOp p.records d words
-    let some op := wordCmp cmp | resolveStorageOp p.records d words
-    return .select op (← dst x) (← w a) (← w b) (← w yes) (← w no)
-  | [fn, x, a, b] =>
-    let some op := wordBin fn | resolveStorageOp p.records d words
-    return .bin op (← dst x) (← w a) (← w b)
-  | [fn, a, b] =>
-    let some op := wordCmp fn | resolveStorageOp p.records d words
-    return .cmp op (← w a) (← w b)
-  | _ => resolveStorageOp p.records d words
+  | _ => resolveWordOp p d words
 
 def Check.resolveOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   if let name :: target :: args := words then

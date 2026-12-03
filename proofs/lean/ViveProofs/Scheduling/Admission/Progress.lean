@@ -21,6 +21,19 @@ private theorem original_graph : Mask.graph [] p = p := by
 
 abbrev Votes := Nat → Activation → Bool
 
+theorem Instance.live {c : Translation src compiled root target nominal selection} {driver : Hosted.Driver σ}
+    (cert : Instance c [] []) (align : aligned c.lexical.entry.proc xs) :
+    Runnable.Progress c.graph cfg policy c.lexical.entry.proc (Lexical.arguments c.lexical.entry.proc xs) mem driver host vote := by
+  have same : cert.proc = c.lexical.entry.proc := (Instance.worker cert).trans original_worker
+  have types := cert.typed (xs := xs) (by rwa [same])
+  rw [←cert.same] at types
+  obtain ⟨answers,accepts⟩ := Runnable.localProviders (driver := driver)
+    (names := cert.parallel.scope.frame.names) cert.parallel.closed
+  have actual := Runnable.ordinary (cfg := cfg) (policy := policy) (mem := mem) (host := host) (admit := vote)
+    cert.parallel.scope cert.parallel.runnable types answers accepts
+  rw [cert.same,same,original_graph] at actual
+  exact actual
+
 namespace Catalog
 variable (c : Catalog src compiled root target nominal) {driver : Hosted.Driver σ}
 
@@ -32,16 +45,7 @@ abbrev run (driver : Hosted.Driver σ) (cfg : RunOptions) (policy : RunPolicy) (
     Its progress proof is uniform over host admission functions. -/
 theorem live (align : aligned c.worker xs) :
     Runnable.Progress c.original.graph cfg policy c.worker (Lexical.arguments c.worker xs) mem driver host vote := by
-  let cert : Instance c.original [] [] := c.instances none List.mem_cons_self
-  have same : cert.proc = c.worker := (Instance.worker cert).trans original_worker
-  have types := cert.typed (xs := xs) (by rwa [same])
-  rw [←cert.same] at types
-  obtain ⟨answers,accepts⟩ := Runnable.localProviders (driver := driver)
-    (names := cert.parallel.scope.frame.names) cert.parallel.closed
-  have actual := Runnable.ordinary (cfg := cfg) (policy := policy) (mem := mem) (host := host) (admit := vote)
-    cert.parallel.scope cert.parallel.runnable types answers accepts
-  rw [cert.same,same,original_graph] at actual
-  exact actual
+  exact Instance.live (c.instances none List.mem_cons_self) align
 
 theorem ready (align : aligned c.worker xs) :
     ∃ t v z, c.run driver cfg policy host xs mem vote ticks = .ok (t,v,z) :=

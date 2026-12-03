@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Signatures.Loading
+import ViveProofs.Effects.Package.Catalog.Types
 
 /-! The shared procedure catalog records declarations in source order.
     Each insertion occupies one previously free procedure name. -/
@@ -42,7 +43,7 @@ theorem NamesValid.visible (valid : NamesValid m) {n : String} (hit : m.members[
   cases Option.some.inj (hit.symm.trans member)
   cases private_.symm.trans pub
 
-structure Extends (m : Interface) (xs : List Entry) (out : Interface) : Prop where
+structure Extends (m : Interface) (xs : List Entry) (out : Interface) (decls : List Decl := []) : Prop where
   address : (out.package,out.name) = (m.package,m.name)
   order : out.order.toList = m.order.toList ++ xs.map Entry.name
   distinct : (xs.map Entry.name).Nodup
@@ -50,25 +51,27 @@ structure Extends (m : Interface) (xs : List Entry) (out : Interface) : Prop whe
   read : ∀ e ∈ xs, lookup out e.name = e.slot
   keep : ∀ k ∉ xs.map Entry.name, lookup out k = lookup m k
   physical : NamesValid m → NamesValid out
+  types : Added m decls out
 
 theorem untouched (addr : (out.package,out.name) = (m.package,m.name)) (order : out.order = m.order)
-    (keys : ∀ k, lookup out k = lookup m k) (phys : NamesValid m → NamesValid out) : Extends m [] out :=
-  ⟨addr,by simp [order],by simp,by simp,by simp,by simp [keys],phys⟩
+    (keys : ∀ k, lookup out k = lookup m k) (phys : NamesValid m → NamesValid out)
+    (same : m.types = out.types := by rfl) : Extends m [] out :=
+  ⟨addr,by simp [order],by simp,by simp,by simp,by simp [keys],phys,Added.empty same⟩
 
 theorem Extends.refl (m) : Extends m [] m := untouched rfl rfl (fun _ => rfl) id
 
-theorem Extends.separate (h : Extends m xs out) (read : lookup out k = (none,none)) : k ∉ xs.map Entry.name := by
+theorem Extends.separate (h : Extends m xs out ts) (read : lookup out k = (none,none)) : k ∉ xs.map Entry.name := by
   rintro mem
   obtain ⟨e,seen,rfl⟩ := List.mem_map.mp mem
   exact e.occupied ((h.read _ seen).symm.trans read)
 
-theorem Extends.available (h : Extends m xs out) (occupied : lookup m k ≠ (none,none)) : k ∉ xs.map Entry.name := by
+theorem Extends.available (h : Extends m xs out ts) (occupied : lookup m k ≠ (none,none)) : k ∉ xs.map Entry.name := by
   intro h'
   obtain ⟨e,seen,rfl⟩ := List.mem_map.mp h'
   exact occupied (h.fresh e seen)
 
-theorem Extends.append (p : Extends m xs mid) (q : Extends mid ys out) : Extends m (xs++ys) out := by
-  refine ⟨q.address.trans p.address,by simp [q.order,p.order],?_,?_,?_,?_,q.physical ∘ p.physical⟩
+theorem Extends.append (p : Extends m xs mid ts) (q : Extends mid ys out us) : Extends m (xs++ys) out (ts++us) := by
+  refine ⟨q.address.trans p.address,by simp [q.order,p.order],?_,?_,?_,?_,q.physical ∘ p.physical,p.types.trans q.types⟩
   · rw [List.map_append,List.Nodup,List.pairwise_append]
     refine ⟨p.distinct,q.distinct,?_⟩
     rintro _ a _ b rfl
@@ -88,17 +91,17 @@ theorem Extends.append (p : Extends m xs mid) (q : Extends mid ys out) : Extends
     simp only [List.map_append,List.mem_append,not_or] at off
     exact (q.keep _ off.2).trans (p.keep _ off.1)
 
-theorem Extends.stored (h : Extends m xs out) (entry : e ∈ xs) : Stored out e := by
+theorem Extends.stored (h : Extends m xs out ts) (entry : e ∈ xs) : Stored out e := by
   refine ⟨Array.mem_toList.mp ?_,h.read _ entry⟩
   rw [h.order]
   exact List.mem_append.mpr (.inr (List.mem_map.mpr ⟨e,entry,rfl⟩))
 
-theorem Extends.retained (h : Extends m xs out) (got : Stored m e) : Stored out e := by
+theorem Extends.retained (h : Extends m xs out ts) (got : Stored m e) : Stored out e := by
   refine ⟨Array.mem_toList.mp ?_,?_⟩
   · rw [h.order]; exact List.mem_append.mpr (.inl (Array.mem_toList.mpr got.1))
   · rw [h.keep _ (h.available (by rw [got.2]; exact e.occupied)),got.2]
 
-theorem Extends.member (h : Extends m xs out) :
+theorem Extends.member (h : Extends m xs out ts) :
     out.members[n]? = some f ↔ m.members[n]? = some f ∨ .member f ∈ xs ∧ f.name.text = n := by
   by_cases listed : n ∈ xs.map Entry.name
   · obtain ⟨e,mem,rfl⟩ := List.mem_map.mp listed
@@ -132,7 +135,7 @@ private theorem add (m : Interface) (f : Member) (fresh : m.members[f.name.text]
 
 theorem inserted (run : Interface.insertMember m f = .ok out) : Extends m [.member f] out := by
   obtain ⟨missing,other,_,rfl⟩ := Signatures.Loading.inserted run
-  refine ⟨rfl,by simp [Entry.name],by simp,?_,?_,?_,add m f missing⟩
+  refine ⟨rfl,by simp [Entry.name],by simp,?_,?_,?_,add m f missing,Added.empty rfl⟩
   · simp [lookup,Entry.name] at missing other ⊢; exact ⟨missing,other⟩
   · simp [lookup,Entry.name,Entry.slot,other]
   · intro k off
@@ -142,11 +145,15 @@ theorem inserted (run : Interface.insertMember m f = .ok out) : Extends m [.memb
 theorem forwarded (m : Interface) (d : Decl) (fresh : (m.members.contains d.name.text || m.forwards.contains d.name.text) ≠ true) :
     Extends m [.alias d] {m with order := m.order.push d.name.text, forwards := m.forwards.insert d.name.text d} := by
   simp [HashMap.contains_eq_isSome_getElem?] at fresh
-  refine ⟨rfl,by simp [Entry.name],by simp,?_,?_,?_,id⟩
+  refine ⟨rfl,by simp [Entry.name],by simp,?_,?_,?_,id,Added.empty rfl⟩
   · simp [lookup,Entry.name,fresh]
   · simp [lookup,Entry.name,Entry.slot,fresh]
   · intro k off
     simp [Entry.name] at off
     simp [lookup,HashMap.getElem?_insert,Ne.symm off]
+
+theorem declared (m : Interface) (d : Decl) (fresh : ¬m.types.contains d.name.text) :
+    Extends m [] {m with types := m.types.insert d.name.text d} [d] :=
+  ⟨rfl,by simp,by simp,by simp,by simp,fun _ _ => rfl,id,Added.single m d fresh⟩
 
 end ViveProofs.Effects.Package.Catalog

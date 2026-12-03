@@ -1,0 +1,88 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.BodyGrants
+import ViveProofs.Packages.Records.Optimization
+import ViveProofs.Packages.Records.Projection
+
+namespace ViveProofs.Packages.Records
+open Vive.Core Native Vive.Compiler.Package
+
+/-- Native lowering chooses a C namespace, host transport and
+    interval stores after constructing the value layout. -/
+def decorate (base supplied : Native.Layout) : Native.Layout :=
+  {base with
+    namePrefix := supplied.namePrefix
+    separate := supplied.separate
+    viewABI := supplied.viewABI
+    runStores := supplied.runStores}
+
+private theorem same_products (h : a.products = b.products) (t : Ty) :
+    Native.Layout.isPublicObject a t = Native.Layout.isPublicObject b t := by
+  cases t <;> simp only [Native.Layout.isPublicObject,h]
+  case array _ e => exact same_products h e
+
+theorem Equivalent.decorated (eq : Equivalent a b) (s : Native.Layout) :
+    Equivalent (decorate a s) (decorate b s) := by
+  constructor
+  · exact congrArg (fun l => decorate l s) eq.fields
+  · intro t h
+    have left := same_products (a := decorate a s) (b := a) rfl t
+    have right := same_products (a := b) (b := decorate b s) rfl t
+    exact (left.trans (eq.public_types _ h)).trans right
+
+private theorem module_layout (h : Module.lower pr entry layout facts_ watch banks loans = .ok m) :
+    m.graph = pr.graph ∧ decorate layout m.layout = m.layout := by
+  suffices ok : Result.Ensures (fun m : Module => m.graph = pr.graph ∧ decorate layout m.layout = m.layout)
+      (Module.lower pr entry layout facts_ watch banks loans) by
+    unfold Result.Ensures at ok
+    exact ok m h
+  unfold Module.lower
+  repeat' first
+    | intro _
+    | simp only [Result.ensures_bind,Result.ensures_pure]
+    | split
+    | trivial
+
+structure Generated (g : Checked) (l : Lowering) : Prop where
+  records : l.graph.records = g.records
+  inputs : slots l.graph ⊆ slots g
+  layout : ∃ base, Native.Layout.make l.graph (slots l.graph) = .ok base ∧ decorate base l.layout = l.layout
+
+theorem lowered (ran : Lowering.prepare g entry naming watch fresh loans none plan_ policy opts separate imports abi = .ok l) :
+    Generated g l := by
+  unfold Lowering.prepare at ran
+  cases hit : abi.cBinding? <;> rw [hit] at ran <;> obtain ⟨_,_,h⟩ := Result.bind_ok ran
+  all_goals
+    obtain ⟨pr,calc_,h⟩ := Result.bind_ok h
+    obtain ⟨layout,made,h⟩ := Result.bind_ok h
+    change Native.Layout.make pr.graph (slots pr.graph) = .ok layout at made
+    obtain ⟨records,subset⟩ := optimized calc_
+    dsimp only at h
+    generalize Vive.HostView.ABI.cBinding? _ = binding at h
+    cases binding <;> obtain ⟨_,_,h⟩ := Result.bind_ok h
+    all_goals
+      obtain ⟨m,built,done⟩ := Result.bind_ok h
+      cases done
+      obtain ⟨graph,fields⟩ := module_layout built
+      have same : (opts.debugInfo.elim m m.withDebug).graph = pr.graph := by
+        cases opts.debugInfo <;> exact graph
+      have original : decorate layout (opts.debugInfo.elim m m.withDebug).layout = (opts.debugInfo.elim m m.withDebug).layout := by
+        cases opts.debugInfo <;> exact fields
+      exact ⟨(congrArg Checked.records same).trans records,by simpa only [same] using subset,layout,by simpa only [same] using made,original⟩
+
+theorem prepared {r : Recipe} (ok : r.prepare naming = .ok (g,l)) :
+    Generated g l ∧ g.records = r.records ∧ slots g = WorkerRecipe.types r.bodies := by
+  constructor
+  · obtain ⟨_,ran,eq⟩ := Result.bind_ok ok
+    cases eq
+    exact lowered ran
+  rw [BodyGrants.input ok,Compiler.ByteLiterals.intern_eq]
+  constructor
+  · rfl
+  · have same (pool) (s : Slot) : (Compiler.ByteLiterals.reindex pool s).ty = s.ty := by
+      unfold Compiler.ByteLiterals.reindex
+      split <;> rfl
+    simp only [BodyGrants.image,slots,WorkerRecipe.types,List.flatMap_map,Compiler.ByteLiterals.relocate,
+      Proc.slots,List.map_append,List.map_map,Function.comp_def,same]
+    rfl
+
+end ViveProofs.Packages.Records

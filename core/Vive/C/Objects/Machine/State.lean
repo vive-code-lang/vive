@@ -14,6 +14,7 @@ structure Loan where
   slot : Nat
   off : Nat
   captured : ByteArray
+  depth : Nat
 
 /-- Scalars carry their complete low representation in a machine
     word. Loads interpret it at the physical C declaration's type. -/
@@ -25,6 +26,16 @@ inductive Datum where
   | array (items : List Datum)
 
 abbrev Slots := Array (Option Datum)
+/-- Fixed storage in an activation, addressed relative to the active
+    frame. Calls pass the same pointer by increasing its depth. -/
+def lift : Datum → Datum
+  | .loan p => .loan {p with depth := p.depth+1}
+  | x => x
+
+def inherit (args : Slots) := args.map (Option.map lift)
+
+def slot (s : Slots) (outer : List Slots) (d i : Nat) := ((s::outer)[d]?).bind (·[i]?.join)
+
 def index (vars : Vars) (p : Place) := (vars.map Variable.place).idxOf? p
 def get (vars : Vars) (s : Slots) (p : Place) := (index vars p).bind (fun i => s[i]?.join)
 

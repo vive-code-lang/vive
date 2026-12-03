@@ -27,8 +27,7 @@ logical-declaration = ambient-declaration | logical-type-decl | code-declaration
                     | family-header, NEWLINE,
                       INDENT, family-member, { family-member }, DEDENT
                     | family-instance, NEWLINE
-                    | "static", "for", family-parameters, "in", family-rows,
-                      NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
+                    | static-header, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
 (* The precision in a static template can name a parameter. Its expansion
    must yield f32 or f64 in the ambient declaration. *)
 template-declaration = logical-declaration | "private", "ambient", ambient-name, ambient-name, ".", ambient-operation, NEWLINE
@@ -56,6 +55,7 @@ family-member = logical-procedure | logical-provider | "arithmetic", ( "checked"
                     | "signature", CORE-NAME, logical-signature, NEWLINE ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;
+static-header = "static", "for", family-parameters, "in", family-rows ;
 fragment-header = "fragment", template-head ;
 template-head = IDENT, "(", [ family-names ], ")" ;
 family-names = IDENT, { ",", IDENT } ;

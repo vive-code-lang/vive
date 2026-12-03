@@ -9,10 +9,10 @@ namespace Vive.Core.Native.MappedC.Owners
 
 open Bodies
 open Vive.C.Mapped.Body (Block)
-open Vive.C.Mapped.Owners (Flavor)
+open Vive.C.Mapped.Owners (Setup)
 
-def allocates (w : Context) (t : Table) (pc : Nat) (d : Nat) (allocMode : Flavor) (size : UInt64) (y n : Nat) :=
-  d < w.proc.decl.slots.length ∧ size.toNat ≤ Vive.C.Mapped.Owners.limit ∧
+def allocates (w : Context) (t : Table) (pc : Nat) (d : Nat) (allocMode : Setup) (size : UInt64) (y n : Nat) :=
+  d < w.proc.decl.slots.length ∧ allocMode.valid size.toNat ∧
     w.next y (emit (w.row pc) d (.owner (.new allocMode size.toNat))) ∧ more t pc y size.toNat ∧ last t y = none ∧
     w.next n (w.row pc) ∧ flow t pc n
 instance : Decidable (allocates w t pc d allocMode size y n) := by unfold allocates; infer_instance
@@ -27,6 +27,16 @@ def loads (w : Context) (t : Table) (pc : Nat) (p : Contents) (dst d : Nat) (i :
   (d,.owner p) ∈ w.row pc ∧ i.toNat < p.count ∧ p.knows i.toNat ∧ w.valid dst .word ∧
     w.next y (emit (w.row pc) dst .word) ∧ flow t pc y
 instance : Decidable (loads w t pc p dst d i y) := by unfold loads; infer_instance
+
+def checks (w : Context) (t : Table) (pc : Nat) (p : Contents) (dst d : Nat) (i : Arg) (y n : Nat) :=
+  (d,.owner p) ∈ w.row pc ∧ hasWord (w.row pc) i ∧ p.complete ∧ w.valid dst .word ∧
+    w.next y (emit (w.row pc) dst .word) ∧ flow t pc y ∧ w.next n (w.row pc) ∧ flow t pc n
+instance : Decidable (checks w t pc p dst d i y n) := by unfold checks; infer_instance
+
+def transfers (w : Context) (t : Table) (pc : Nat) (p : Contents) (src dst y : Nat) :=
+  (src,.owner p) ∈ w.row pc ∧ dst < w.proc.decl.slots.length ∧
+    w.next y (emit (erase (w.row pc) src) dst (.owner p)) ∧ flow t pc y
+instance : Decidable (transfers w t pc p src dst y) := by unfold transfers; infer_instance
 
 def releases (w : Context) (t : Table) (pc : Nat) (p : Contents) (d y : Nat) :=
   (d,.owner p) ∈ w.row pc ∧ w.next y (erase (w.row pc) d) ∧ more t y pc p.count ∧ last t y = none
@@ -45,6 +55,10 @@ inductive Rule (schema : Schema) (w : Context) (t : Table) (pc : Nat) : Instr �
       Rule schema w t pc (.step (.store d (.lit i) x) y n) (.owner (.store d (.lit i) x (C.label y) no))
   | load (h : loads w t pc p dst d i y) (read : Read t pc dst d i y b) :
       Rule schema w t pc (.step (.load dst d (.lit i)) y n) b
+  | checked (h : checks w t pc p dst d i y n) :
+      Rule schema w t pc (.step (.load dst d i) y n) (.owner (.load dst d i (C.label y) (some (C.label n))))
+  | move (h : transfers w t pc p src dst y) :
+      Rule schema w t pc (.step (.move src dst) y n) (.assign dst (.value (.reg src)) (C.label y))
   | drop (h : releases w t pc p d y) : Rule schema w t pc (.step (.drop d) y n) (.owner (.drop d (C.label y)))
 
 end Vive.Core.Native.MappedC.Owners

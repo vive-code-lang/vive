@@ -17,13 +17,13 @@ open Vive.Compiler.Optimization (observed)
 open Renderer.Optimization (Completed)
 open Tuple (Receipt DestinationsOK Objects)
 
-private theorem ranges (empty : a.count = 0) : DestinationsOK a dst := by
+theorem ranges (empty : a.count = 0) : DestinationsOK a dst := by
   simp [DestinationsOK,empty]
 
-private theorem objects (empty : a.count = 0) : Objects a dst caller := by
+theorem objects (empty : a.count = 0) : Objects a dst caller := by
   simp [Objects,Tuple.Writable,empty]
 
-private theorem delivered (h : Receipt false dst caller n 0 actual (some (b,xs))) : actual = .returned b none caller := by
+theorem delivered (h : Receipt false dst caller n 0 actual (some (b,xs))) : actual = .returned b none caller := by
   cases b
   · exact h
   obtain ⟨words,repr,sent⟩ := h

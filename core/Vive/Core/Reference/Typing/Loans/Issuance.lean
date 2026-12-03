@@ -81,7 +81,7 @@ theorem Rule.issues (rule : Rule g f op) (read : readType (g.ty i))
   case host.get _ _ x => rw [host_plain (host_get (x:=x) rule.types.1)] at read; contradiction
   case object.read => rw [object_plain shape.2.2] at read; contradiction
   case lendOctets => have h := byte_of_lends shape; rw [(nonbyte read).1] at h; contradiction
-  case object.view | object.project => simp [(nonbyte read).2] at shape
+  case object.view | object.project => simp [Ty.isWindow,(nonbyte read).1,(nonbyte read).2] at shape
   case openWindow.mk.none | openWindow.mk.some => simp [(nonbyte read).1] at shape
   case pack => rw [fields_own shape.2] at loan; contradiction
   case inject => rw [payload_owns shape.2] at loan; contradiction

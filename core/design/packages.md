@@ -322,6 +322,14 @@ In optimized builds, the worker for `vive_scale` can import reachable
 definitions across package boundaries without the usual size budget.
 The public header and calling convention stay the same. Cold and opaque
 calls stay external, and the usual provider and saved-state rules apply.
+To preserve the C compilation settings of another source file, add
+`separate = ["arithmetic.vive"]` under `[native]`. Use the package-relative
+paths shown by `VIVE_ORIGIN`. Calls from other sources to that file's
+shared workers keep their external ABI, even under `local`. Within the
+file, ordinary imports still apply. The setting governs generated C
+units, so an explicit `inline` export still embeds its full closure in
+the caller's header.
+
 The C compiler decides which calls to inline. Importing bodies can increase
 code size and causes the worker to rebuild when those bodies change.
 Other callers can still use the separate definitions.
@@ -390,10 +398,12 @@ own arithmetic too.
 
 ### Keep private state between C or C++ calls
 
-Use a leading `edit state:slots<T>` input. The handle owns the store
-across calls. Any auxiliary banks the worker needs belong to one call.
-The store must stay live on both ordinary exits. Its residents must
-support disposal and contain no call-scoped loans.
+Use one `edit state:slots<T>` input per persistent store. A call can
+edit several stores of the same or different types. Pass one handle
+per store in input order, interleaved with the other arguments.
+Each store stays live on both ordinary exits. Its residents must
+support disposal and contain no call-scoped loans. Auxiliary banks
+belong to one call.
 
 For a single resident, include `slot_state` in the standard modules.
 The [queue example](../tests/integration/packages/queue/) keeps a deque
@@ -414,19 +424,66 @@ be retried. The editor retains the resident on both ordinary exits.
 Refusal keeps edits already made and leaves the caller’s scalar result
 pointers untouched.
 
-Zero-initialize a `vv_slot_state` and pass its address to each export.
-Exports in the same build with the same resident type share a private
-disposer. Keep the handle exclusive and disjoint from inputs and results.
-Do not copy it. A fault unwinds the live owners and marks the handle
-failed. Call `vv_slot_state_dispose(&state)` to release any remaining
-storage and reset the handle, including after a fault. Dispose every
-handle before unloading its library.
+In C, zero-initialize each `vv_slot_state` and pass its address.
+Exports in one package share a disposer for each resident type.
+The wrapper rejects overlapping handles and incompatible types before
+binding any handle or entering the worker. Keep each handle and its
+owned storage exclusive and disjoint from other inputs and results.
+Do not copy a handle. A worker fault unwinds the live owners and marks
+**all** the handles in that call failed. Call
+`vv_slot_state_dispose(&state)` to release remaining storage and
+reset the handle, including after a fault. Dispose every handle
+before unloading the library.
 
 In C++, the generated header also provides `vive::slot_state`. Pass
 `state.get()` to the same exports. Destruction or `state.reset()`
 disposes the handle. A move transfers ownership and leaves the source
 empty and reusable. Move assignment disposes the previous destination.
-Keep the library loaded until all its owners are reset or destroyed.
+The [C++ queue client](../tests/integration/packages/queue/client.cc)
+passes two queues and a note store to one call, then reads each store
+through its own export.
+
+### Reuse range checks across C++ calls
+
+For repeated calls over the same storage, list the status exports in
+the manifest.
+
+```toml
+[native]
+call_sites = ["vive_append_pair"]
+```
+
+The [queue client](../tests/integration/packages/queue/client.cc)
+calls the same worker through a C++17 object and the ordinary C function.
+
+```cpp
+vive::slot_state left, right, notes;
+vive::call_site<&vive_append_pair> append;
+uint64_t total;
+bool ok = append(0, left.get(), 10, notes.get(), right.get(), &total);
+```
+
+Keep a call site with the instance that owns the inputs. Its private
+storage records numeric addresses and counts. Each call checks that the
+current ranges fit inside the last validated ones. A new address or a
+larger count triggers full range validation, including separation from
+the call site. A previously checked range can shrink to zero. A span
+with a minimum length must still satisfy that minimum.
+
+Input values, handle types and faults are checked on every call.
+The caller supplies live storage for each invocation and can release
+it between calls. Use a separate call site for concurrent invocations.
+The object requires no allocation. Its first use after relocation runs
+the full checks again.
+
+This option supports flat views, C objects and persistent stores.
+Copied owners, nested host views and arrays of byte descriptors use the
+ordinary API. Measure both forms when addresses change frequently.
+
+Lean proves [why shrinking ranges preserves separation](../Vive/Core/ByteRanges/AddressWord.lean)
+and [where both entries enclose the worker call](../../proofs/lean/ViveProofs/Protocols/Native/Package.lean)
+when the worker requires a cancellation scope. Executing the generated
+C and C++ still depends on the native toolchain and the caller's storage lifetimes.
 
 ## Pin a public promise
 

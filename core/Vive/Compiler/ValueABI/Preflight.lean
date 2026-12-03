@@ -17,11 +17,15 @@ the nominal input type.
 namespace Vive.Compiler.ValueABI
 open Vive.Core Reference
 
-def WordFrame (d : Proc) (n k : Nat) : Prop :=
+/-- A transport frame for incoming words followed by writable result
+    slots. Nominal results require vacancy on refusal. A public
+    wrapper which discards the entire refusal frame only reads the
+    result slots on success. -/
+def WordFrame (d : Proc) (n k : Nat) (vacantOnRefusal := true) : Prop :=
   d.args.length = n+k ∧ ∀ x ∈ d.args.zipIdx, (x.1.ty matches .word) = true ∧
-    x.1.live = decide (x.2 < n) ∧ (n ≤ x.2 → d.liveOnExit true x.1 ∧ d.liveOnExit false x.1 = false)
+    x.1.live = decide (x.2 < n) ∧ (n ≤ x.2 → d.liveOnExit true x.1 ∧ (if vacantOnRefusal then d.liveOnExit false x.1 = false else True))
 
-instance : Decidable (WordFrame d n k) := by unfold WordFrame; infer_instance
+instance : Decidable (WordFrame d n k vacantOnRefusal) := by unfold WordFrame; infer_instance
 
 def entryArgs (n size : Nat) (w : Words) : Slots :=
   Array.ofFn fun i : Fin size => if i.val < n then some (.word (w i)) else none

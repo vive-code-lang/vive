@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.KeyLower.Rechecked
 import Vive.Core.SourceScope.Visibility
+import Vive.Core.Check.Visibility
 import Vive.Core.Check.Names
 import Vive.Core.Check.ProcedureNames
 import Vive.Core.Disposal.Specialization
@@ -64,66 +65,17 @@ private theorem scope_keeps (done : ProcedureScope.bind ds stable = .ok scope)
   rw [ordered.ordered]
   exact List.mem_map.mpr ⟨d,hit,ordered.public_eq d hit published⟩
 
-private def Named (name : String) (procs : List Proc) :=
-  ∃ d ∈ procs, d.name = name ∧ d.params = []
-
-private theorem cons_named {q : Proc} (h : Named n rows ∨ (q.name = n ∧ q.params = [])) : Named n (q::rows) := by
-  rcases h with ⟨x,mem,rest⟩ | exact_
-  · exact ⟨x,List.mem_cons_of_mem _ mem,rest⟩
-  · exact ⟨q,List.mem_cons_self,exact_⟩
-
-private theorem float_private (ok : floatImplementations scope d = .ok vs) : d.isPrivate = true := by
-  unfold floatImplementations at ok
-  obtain ⟨param,get,_⟩ := bind_ok ok
-  by_cases yes : d.isPrivate = true
-  · exact yes
-  have pass := of_mapError (show Except.mapError _ _ = .ok _ from get)
-  obtain ⟨_,_,pass⟩ := bind_ok pass
-  simp [yes] at pass
-  contradiction
-
 private def WillPublish (name : String) (d : Proc) :=
   ∀ e, Admission.expandInput true d = .ok e → PublicAt name e
 
 private theorem bound_name (done : Admission.bindBodies p true {} none = .ok bound)
-    (h : d ∈ p.procs) (ok : WillPublish name d) : Named name bound.source.procs := by
-  unfold Admission.bindBodies at done
-  obtain ⟨xs,mapped,done⟩ := bind_ok done
-  obtain ⟨a,ha,ea⟩ := mapM_keeps mapped h
-  have ready := ok a ea
-  obtain ⟨joined,join,done⟩ := bind_ok done
-  obtain ⟨b,hb,ready⟩ := ready.kept (parallel_keeps join ha)
-  obtain ⟨⟨lowered,_,authored,_⟩,lower,done⟩ := bind_ok done
-  have e := congrArg Prod.fst (Except.ok.inj lower)
-  change joined = lowered at e
-  have hv : b ∈ lowered.procs := e ▸ hb
-  obtain ⟨scope,binds,done⟩ := bind_ok done
-  have present := scope_keeps binds hv ready.published
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨locals,loop,done⟩ := bind_ok done
-  have inside : Named name locals := by
-    apply forIn_keeps loop (Named name) (.inr present)
-    intro d prev out made
-    split at made
-    · obtain ⟨variants,generated,made⟩ := bind_ok made
-      have private_ := float_private generated
-      obtain ⟨next,add,made⟩ := bind_ok made
-      cases made
-      refine ⟨next,rfl,?_⟩
-      rintro (existing | rfl)
-      · apply forIn_inv add (Named name) existing
-        intro x _ from_ out hold pushed
-        cases pushed
-        exact cons_named (.inl hold)
-      · rw [ready.published] at private_; contradiction
-    · repeat' first | obtain ⟨_,_,made⟩ := bind_ok made | split at made
-      all_goals cases made
-      all_goals refine ⟨_,rfl,fun prev => cons_named (prev.imp_right ?_)⟩
-      all_goals intro eq; subst d; exact ⟨ready.eq,ready.params⟩
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨_,_,done⟩ := bind_ok done
-  cases authored <;> (repeat' obtain ⟨_,_,done⟩ := bind_ok done) <;> cases done <;> simpa [Named] using inside
+    (h : d ∈ p.procs) (ok : WillPublish name d) : Admission.ConcreteName name bound.source.procs := by
+  obtain ⟨trace⟩ := Admission.scope_trace done
+  apply trace.retained
+  obtain ⟨a,ha,ea⟩ := mapM_keeps trace.expand h
+  obtain ⟨b,hb,ready⟩ := (ok a ea).kept (parallel_keeps trace.providers ha)
+  rw [←trace.rechecked.1] at hb
+  exact ⟨b,scope_keeps trace.bind hb ready.published,ready.eq,ready.params⟩
 
 private theorem declared_shape (rs : List Record) (d : Proc) :
     (Admission.declaredContract rs d).name = d.name ∧ (Admission.declaredContract rs d).params = d.params := by

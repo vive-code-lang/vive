@@ -10,7 +10,7 @@ def copies (l : Placement) (o : RecipeOptions) (member : String) := (l.copies o.
 def examined (l : Placement) (o : RecipeOptions) (member : String) := (l.copies o.optimize member).2
 def part (l : Placement) (o : RecipeOptions) (member : String) := l.part o (copies l o member) member
 
-abbrev Cut (l : Placement) (o : RecipeOptions) (member n : String) := Contents.Cut l (copies l o member) member n
+abbrev Cut (l : Placement) (o : RecipeOptions) (member n : String) := Contents.Cut l o (copies l o member) member n
 abbrev Needed (l : Placement) (o : RecipeOptions) (member n : String) := Contents.Needed l o (copies l o member) member n
 
 def types (bodies : List Body) := bodies.flatMap fun b => b.decl.slots.map (·.ty)
@@ -27,7 +27,7 @@ structure Certificate (l : Placement) (o : RecipeOptions) (member : String) (r :
   debug : r.debugDirs? = o.debugDirs?
   ranges : r.entryRanges = []
   header : r.inlineBodies = []
-  state : r.stateType = none
+  state : r.stateTypes = []
   bodies : r.bodies = (order.map (part l o member)).map Part.body
   records : recordsFor l.workers.graph (types r.bodies) = .ok r.records
   residents : ∀ row, row ∈ r.residents ↔ row ∈ l.workers.graph.residentEdits ∧ Needed l o member row.1
@@ -66,10 +66,10 @@ include h
     path from its sole root. Conversely every required symbol has a body. -/
 theorem body {b : Body} : b ∈ r.bodies ↔ ∃ n, Needed l o m n ∧
     ((Cut l o m n ∧ (l.facts.read n).body = b) ∨
-      (¬Cut l o m n ∧ Body.pack (Contents.localBody l o n) = b)) := by
+      (¬Cut l o m n ∧ Body.pack (Contents.localBody l o m n) = b)) := by
   have choice (n) : (part l o m n).body = b ↔
       ((Cut l o m n ∧ (l.facts.read n).body = b) ∨
-        (¬Cut l o m n ∧ Body.pack (Contents.localBody l o n) = b)) := by
+        (¬Cut l o m n ∧ Body.pack (Contents.localBody l o m n) = b)) := by
     by_cases cut : Cut l o m n
     · simp [cut,part,Contents.signature cut]
     · simp [cut,part,Contents.opened cut]
@@ -77,14 +77,14 @@ theorem body {b : Body} : b ∈ r.bodies ↔ ∃ n, Needed l o m n ∧
 
 theorem count : r.bodies.length = order.length := by simp [h.bodies]
 
-theorem own : Body.pack (Contents.localBody l o m) ∈ r.bodies := by
+theorem own : Body.pack (Contents.localBody l o m m) ∈ r.bodies := by
   apply h.body.mpr
   exact ⟨m,.root,.inr ⟨fun c => c.1 rfl,rfl⟩⟩
 
 theorem boundary (read : n ∈ uses.boundaries) :
-    (l.facts.read n).body ∈ r.bodies ∧ n ∈ l.boundaries ∧ n ∉ copies l o m := by
+    (l.facts.read n).body ∈ r.bodies ∧ Cut l o m n := by
   obtain ⟨path,cut⟩ := (h.boundaries _).mp read
-  exact ⟨h.body.mpr ⟨n,path,.inl ⟨cut,rfl⟩⟩,cut.2⟩
+  exact ⟨h.body.mpr ⟨n,path,.inl ⟨cut,rfl⟩⟩,cut⟩
 
 theorem included : n ∈ r.imports ↔ ∃ k, Needed l o m k ∧ n ∈ Contents.imports (part l o m k) := by
   simp [h.imports,mem_eraseDups,h.closure.exact,exists_image]

@@ -27,6 +27,8 @@ private def word (vs : Vars) (ts : Tokens) : Option (Arg × Tokens) := do
 private def index (vs : Vars) (ts : Tokens) : Option (Nat × Arg × Tokens) := do
   let (i,.symbol "[" :: ts) ← part vs "data" ts | none
   guard (vs.type? i == some .owner)
+  if let some (n,.symbol "]" :: tail) := Vive.C.Owners.Allocation.offset ts then
+    return (i,.lit (n.eval (2^64-1)).toUInt64,tail)
   let (a,.symbol "]" :: ts) ← word vs ts | none
   return (i,a,ts)
 
@@ -46,13 +48,18 @@ private def destination (v : Nat) (x : Arg) (check_ : Option (Nat × Arg × Stri
   | some (w,y,fail) => if v == w && x == y then some (some fail) else none
 
 def operation (vs : Vars) : Tokens → Option (Operation × Tokens)
+  | ts@(.name "if" :: .symbol "(" :: .symbol "!" :: .symbol "(" :: .name "vv_owner_overwrite" ::
+      .symbol "(" :: .symbol "&" :: .name dest :: _) => do
+    let idx ← vs.id? (.name dest)
+    let (b,rest) ← Vive.C.Owners.Allocation.parsePrefix dest "" ts
+    return (.allocate ⟨.overwrite,b.stores⟩ idx (.lit b.words.toUInt64) b.granted b.refused,rest)
   | .name "if" :: .symbol "(" :: .name fn :: .symbol "(" :: .symbol "&" :: tail => do
     let kind ← flavor fn
     let (v,.symbol "," :: tail) ← slot vs tail | none
     let (n,.symbol ")" :: .symbol ")" :: tail) ← word vs tail | none
     let (y,ts) ← Scalar.Parser.jump tail
     let (f,ts) ← Scalar.Parser.jump ts
-    return (.allocate kind v n y f,ts)
+    return (.allocate {flavor := kind} v n y f,ts)
   | .name "vv_owner_drop" :: .symbol "(" :: .symbol "&" :: tail => do
     let (v,.symbol ")" :: .symbol ";" :: tail) ← slot vs tail | none
     let (next,ts) ← Scalar.Parser.jump tail

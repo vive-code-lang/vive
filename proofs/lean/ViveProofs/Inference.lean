@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Surface.Rewrite
+import ViveProofs.Inference.Bodies.Consequences
 import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples
@@ -13,7 +14,7 @@ import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
 import ViveProofs.Inference.Package.Implementation.Paired
 import ViveProofs.Inference.Package.Implementation.Transfer.Source
-import ViveProofs.Inference.Package.Nominal.Bindings
+import ViveProofs.Inference.Package.Nominal.Transfer
 import ViveProofs.Inference.Package.Archive.Producer
 import ViveProofs.Inference.Package.Workers.Publication
 import ViveProofs.Inference.Templates.Termination

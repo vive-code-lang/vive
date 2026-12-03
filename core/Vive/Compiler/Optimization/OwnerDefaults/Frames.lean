@@ -11,7 +11,7 @@ open Core Reference Machine ParallelReturn
 inductive Fits (g : Checked) : List Caller → List Continuation → Prop
   | root : Fits g [] rest
   | call (caller : g.findProc? name = some f.proc) (outer : Fits g cs rest) :
-    Fits g (⟨name,args,y,n⟩ :: cs) (⟨f,args,[],y,n⟩ :: rest)
+    Fits g (⟨name,args,y,n⟩ :: cs) (⟨f,args,ps,y,n⟩ :: rest)
 
 inductive Aligned (g : Checked) : Frame → List Continuation → Frame → List Continuation → Prop
   | same : Aligned g f ks f ks
@@ -113,7 +113,29 @@ inductive CallPath (g : Checked) (p : Site) (d : Patch)
       (ok : d.Permitted g (.pass [p.goto y,p.goto n])) : CallPath g p d name ts args y n ws
   | sent (resolved : g.findProc? name = some target) (ordinary : target.decl.nativeLeaf = none)
       (one : args.count p.owner = 1) (at_ : args[j]? = some p.owner)
-      (ok : d.SafeAt g ⟨name,0,j,⟨p.name,args,y,n⟩ :: p.stack⟩) : CallPath g p d name ts args y n []
+      (ok : d.SafeAt g ⟨name,0,j,⟨p.name,args,y,n⟩ :: p.stack⟩)
+      (refused : ws ≠ [] → d.SafeAt g (p.goto n)) : CallPath g p d name ts args y n ws
+
+private theorem child_spec (hit : child g p name args y n = some dest) :
+    ∃ target, g.findProc? name = some target ∧ target.decl.nativeLeaf = none ∧ args.count p.owner = 1 ∧
+      dest = ⟨name,0,args.idxOf p.owner,⟨p.name,args,y,n⟩ :: p.stack⟩ := by
+  unfold child Initialization.Flow.child at hit
+  simp only [guard] at hit
+  split at hit <;> try contradiction
+  rename_i one
+  simp only [pure,Option.bind_eq_bind,Option.some_bind] at hit
+  split at hit <;> try contradiction
+  simp only [pure,Option.some_bind] at hit
+  cases found : g.findProc? name with
+  | none => rw [found] at hit; contradiction
+  | some target =>
+    rw [found] at hit
+    simp only [Option.some_bind] at hit
+    split at hit <;> try contradiction
+    rename_i valid
+    cases Option.some.inj hit
+    have ordinary : target.decl.nativeLeaf = none := by simpa using (Bool.and_eq_true_iff.mp valid).1
+    exact ⟨target,rfl,ordinary,beq_iff_eq.mp one,rfl⟩
 
 theorem callPath (hit : operation g d.before.size p (.call name ts args ws) y n = some a)
     (ok : d.Permitted g a) : CallPath g p d name ts args y n ws := by
@@ -122,29 +144,14 @@ theorem callPath (hit : operation g d.before.size p (.call name ts args ws) y n 
     split at h
     · cases Option.some.inj h; exact .kept (by assumption) ok
     · contradiction
-  cases ws with
-  | cons _ _ => exact fallback _ hit
-  | nil =>
-    simp only [operation] at hit
-    split at hit
-    · rename_i passing
-      unfold child at hit
-      cases found : g.findProc? name with
-      | none => rw [found] at hit; contradiction
-      | some target =>
-        rw [found] at hit
-        simp only [Option.bind_eq_bind,Option.some_bind,guard] at hit
-        split at hit <;> try contradiction
-        rename_i valid
-        simp only [pure,Option.some_bind] at hit
-        split at hit <;> try contradiction
-        simp only [pure,Option.some_bind] at hit
-        split at hit <;> try contradiction
-        rename_i one
-        cases Option.some.inj hit
-        have ordinary : target.decl.nativeLeaf = none := by simpa using (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp valid).1).1
-        simp only [beq_iff_eq] at one
-        exact .sent found ordinary one (positioned args (List.contains_iff_mem.mp passing)) (ok.pass List.mem_cons_self)
-    · exact fallback _ hit
+  simp only [operation,Initialization.Flow.operation] at hit
+  split at hit
+  · rename_i passing
+    obtain ⟨dest,entered,rfl⟩ := Option.map_eq_some'.mp hit
+    obtain ⟨target,found,ordinary,one,rfl⟩ := child_spec entered
+    apply CallPath.sent found ordinary one (positioned args (List.contains_iff_mem.mp passing))
+    · apply ok.pass; cases ws <;> simp
+    · intro nonempty; apply ok.pass; cases ws <;> first | contradiction | simp
+  · exact fallback _ hit
 
 end Vive.Compiler.Optimization.OwnerDefaults

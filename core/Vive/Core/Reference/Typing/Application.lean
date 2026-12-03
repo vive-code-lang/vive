@@ -23,7 +23,7 @@ private theorem zipped {xs : List α} {ys : List β} (hx : xs[j]? = some x) (hy 
 
 theorem actual_type (app : Application g d ts xs ws) (actual : xs[j]? = some i) (formal : d.args[j]? = some slot) :
     let ty := slot.ty.subst (d.params.zip ts)
-    (g.ty i = ty ∨ (g.ty i = .mutbytes ∧ ty = .bytes)) ∧
+    (g.ty i = ty ∨ (g.ty i).sharedView? = some ty) ∧
       (j ∈ ws.map (·.position) → ty.isByteView) := by
   obtain ⟨_, _, _, _, _, _, types, _⟩ := app
   have pair : ((i,slot),j) ∈ (xs.zip d.args).zipIdx :=
@@ -37,10 +37,10 @@ theorem actual_layout (app : Application g d [] xs ws) (actual : xs[j]? = some i
     layout rs (g.ty i) = layout rs slot.ty ∧ (g.ty i).isBorrowed = slot.ty.isBorrowed := by
   have relation := (actual_type app actual formal).1
   simp only [List.zip_nil_right, Disposal.subst_empty] at relation
-  rcases relation with eq | ⟨left,right⟩
+  rcases relation with eq | shared
   · simp [eq]
-  · rw [left,right]
-    exact ⟨rfl,rfl⟩
+  rcases Ty.sharedView_cases shared with ⟨left,right⟩ | ⟨_,left,right⟩ <;>
+    rw [left,right] <;> exact ⟨rfl,rfl⟩
 
 theorem actual_live (target : g.callee name = some d)
     (reads : Reads g f (.call name ts xs ws)) (actual : xs[j]? = some i) (formal : d.args[j]? = some slot) :
@@ -60,9 +60,7 @@ theorem window_type (app : Application g d ts xs ws) (win : j ∈ ws.map (·.pos
   obtain ⟨rel, valid⟩ := actual_type app actual formal
   have byte := valid (List.mem_map_of_mem hit)
   refine ⟨_, a, actual, formal, live, byte, ?_⟩
-  rcases rel with eq | ⟨mutable, _⟩
-  · rw [eq]; exact byte
-  · rw [mutable]; rfl
+  exact Ty.byteView_actual byte ((Ty.acceptsCallArg_iff _ _).mpr rel)
 
 private def bounds (w : CallWindow) := registers w.count ++ registers w.start
 

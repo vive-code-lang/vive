@@ -5,42 +5,71 @@ import ViveProofs.Exports.Emission
 /-! Recover the complete public definition from a rendered host recipe. -/
 namespace ViveProofs.ABI.Packages
 open Vive.Core
-open Vive.Compiler.Package (Recipe)
+open Vive.Compiler.Package (Recipe NativeProduct WordContract)
 
-private theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r = .ok product) :
-    ∃ w, product.host? = some w ∧ w.code ∈ product.unit.definitions ∧
-      r.inlineHost? = .ok product.inline? := by
+/-- The optional C++ companion changes the public header. The external
+    definition still comes from the selected worker and its cancellation policy. -/
+structure HostEmission (r : Recipe) (product : NativeProduct)
+    (g : Checked) (l : Native.Lowering) (q : CheckedProc) (w : Native.HostABI.Wrapper) : Prop where
+  prepared : r.prepare = .ok (g,l)
+  selected : g.procedure r.roots.head!.1 = .ok q
+  wrapper : Native.HostABI.exportWrapper l.toModule q r.roots.head!.2 (Native.Mask.required g)
+    false false (invalidInputs := r.entryRanges.map WordContract.invalidInput) = .ok w
+  code : product.host?.map (·.code) = some w.code
+  included : w.code ∈ product.unit.definitions
+  embedded : r.inlineHost? = .ok product.inline?
+  companion : r.callSite → ∃ code header,
+    Native.HostABI.callSite l.toModule q r.roots.head!.2 (Native.Mask.required g)
+        (r.entryRanges.map WordContract.invalidInput) = .ok (code,header) ∧
+      code ∈ product.unit.definitions
+
+private theorem produced {action : Result α} (done : (some <$> action) = .ok out) :
+    ∃ value, action = .ok value ∧ out = some value := by
+  cases action with
+  | error => contradiction
+  | ok value => cases done; exact ⟨value,rfl,rfl⟩
+
+theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r = .ok product) :
+    ∃ g l q w, HostEmission r product g l q w := by
   unfold Vive.Compiler.Package.render at emitted
-  obtain ⟨⟨g,l⟩,_,emitted⟩ := Result.bind_ok emitted
+  obtain ⟨⟨g,l⟩,prepared,emitted⟩ := Result.bind_ok emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   unfold Vive.Compiler.Package.renderUnit at emitted
   simp only [host,if_true,pure_bind] at emitted
   split at emitted <;> split at emitted
   all_goals
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨w,_,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨q,selected,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨w,built,emitted⟩ := Result.bind_ok emitted
+    split at emitted
+    case' isTrue =>
+      obtain ⟨_,made,emitted⟩ := Result.bind_ok emitted
+      obtain ⟨⟨code,header⟩,companion,rfl⟩ := produced made
+  all_goals
     obtain ⟨_,embedded,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,rendered,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,last⟩ := Result.bind_ok emitted
     cases last
     have present := Exports.wrapper_included l rendered _ (List.mem_cons_self ..)
-    exact ⟨w,rfl,present,embedded⟩
+    refine ⟨g,l,q,w,prepared,selected,built,rfl,present,embedded,?_⟩
+    intro requested
+    first | contradiction | exact ⟨code,header,companion,Exports.wrapper_included l rendered code (by simp)⟩
 
 /-- A successful host emission includes the external wrapper as one
 definition of the exact unit used to render the returned text. -/
 theorem wrapper_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r = .ok product)
     (adapter : product.host? = some w) : w.code ∈ product.unit.definitions := by
-  obtain ⟨entry,present,member,_⟩ := assembled r host emitted
-  cases Option.some.inj (present.symm.trans adapter)
-  exact member
+  obtain ⟨_,_,_,entry,h⟩ := assembled r host emitted
+  have same : w.code = entry.code := by simpa [adapter] using h.code
+  exact same ▸ h.included
 
 /-- When the public header contains an inline unit, that unit includes
 the complete wrapper constructed for the selected symbol. -/
 theorem embedded_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r = .ok product)
     (header : product.inline? = some embedded) :
     embedded.symbol = r.roots.head!.2 ∧ embedded.wrapper.code ∈ embedded.unit.definitions := by
-  obtain ⟨_,_,_,found⟩ := assembled r host emitted
+  obtain ⟨_,_,_,_,h⟩ := assembled r host emitted
+  have found := h.embedded
   rw [header] at found
   by_cases empty : r.inlineBodies.isEmpty
   · simp [Recipe.inlineHost?,empty,pure,Except.pure] at found

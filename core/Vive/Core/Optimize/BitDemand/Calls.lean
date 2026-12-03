@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.BitDemand
+import Vive.Core.Optimize.BitDemand.Proposals
 
 namespace Vive.Core.BitDemand
 
@@ -38,13 +38,12 @@ private def edges (g : Checked) (candidates : Std.HashMap String CheckedProc) (r
     Foreign observers, callback entries and call windows form opaque boundaries.
     Only a component containing a wide read runs.
     Exhausting the stabilization budget discards every provisional mask. -/
-def program (g : Checked) (root : String) (formals : String → Array (Option UInt64)) : Std.HashMap String Plan := Id.run do
+private def collected (g : Checked) (root : String) (formals : Formals) : Collected g formals := Id.run do
   let wide := g.procs.filter hasWide
-  if wide.isEmpty then return {}
-  let fallback := fun _ => Std.HashMap.ofList (wide.map fun p => (p.decl.name,analyze p (formals p.decl.name)))
+  if wide.isEmpty then return .empty
+  let fallback := fun _ => Collected.mk (batch wide formals) (g := g) (args := formals) (fun _ _ h => .fallback h)
   if g.procs.length == 1 || g.procs.any (fun p => p.code.any fun i => i matches .step .joinStart ..) then return fallback ()
-  let candidates := Std.HashMap.ofList (g.procs.filterMap fun p =>
-    if p.decl.nativeLeaf.isNone then some (p.decl.name,p) else none)
+  let candidates := candidates g
   let graph := edges g candidates root
   let mut active : Std.HashSet String := {}
   let mut todo := wide.filterMap fun p => if candidates.contains p.decl.name then some p.decl.name else none
@@ -57,7 +56,7 @@ def program (g : Checked) (root : String) (formals : String → Array (Option UI
   let wideNames := Std.HashSet.ofList (wide.map (·.decl.name))
   let mut inputs : Inputs := {}
   let mut outputs : Std.HashMap String Outputs := {}
-  let mut plans := {}
+  let mut plans := Collected.empty (g := g) (args := formals)
   let mut budget := 0
   for name in active do
     let p := candidates.get! name
@@ -79,7 +78,7 @@ def program (g : Checked) (root : String) (formals : String → Array (Option UI
     let out := outputs.get! name
     let exitMask : Exits := fun ok i => (if ok then out.success else out.refusal)[i]!
     let result := observe p (formals name) inputs exitMask (wideNames.contains name)
-    if wideNames.contains name then plans := plans.insert name result.plan
+    if wideNames.contains name then plans := plans.insert name result.plan (.observed ..)
     let mut again := []
     let need := merge (inputs.get! name) result.arguments
     if need != inputs.get! name then
@@ -95,8 +94,15 @@ def program (g : Checked) (root : String) (formals : String → Array (Option UI
       unless queued.contains n do
         queued := queued.insert n
         todo := n :: todo
-  for p in wide do
-    unless active.contains p.decl.name do plans := plans.insert p.decl.name (analyze p (formals p.decl.name))
+  for h : p in wide do
+    unless active.contains p.decl.name do
+      plans := plans.insert p.decl.name (analyze p (formals p.decl.name)) (.single (List.mem_filter.mp h).1)
   return plans
+
+def program (g : Checked) (root : String) (formals : Formals) : Plans :=
+  (collected g root formals).plans
+
+theorem issued (hit : (program g root formals)[name]? = some v) : Issued g formals name v :=
+  (collected g root formals).issued name v hit
 
 end Vive.Core.BitDemand

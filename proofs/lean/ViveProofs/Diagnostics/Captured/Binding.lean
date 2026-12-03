@@ -17,21 +17,27 @@ def Named (before after_ : Files) :=
 
 theorem Named.refl (fs : Files) : Named fs fs := ⟨rfl,rfl,rfl,fun _ x => x⟩
 
-private theorem update (h : Named fs acc) (original : fs.frames[key]? = some p) :
-    Named fs {acc with frames := acc.frames.insert key next} := by
+def Installed (before after_ : Files) := Named before after_ ∧ after_.dependencies = before.dependencies
+
+theorem Installed.refl (fs : Files) : Installed fs fs := ⟨.refl fs,rfl⟩
+
+private theorem update (h : Installed fs acc) (original : fs.frames[key]? = some p) :
+    Installed fs {acc with frames := acc.frames.insert key next} := by
+  obtain ⟨h,deps⟩ := h
+  refine ⟨?_,deps⟩
   refine ⟨h.1,h.2.1,h.2.2.1,?_⟩
   intro k missing
   have neq : key ≠ k := by rintro rfl;rw [original] at missing;contradiction
   simp [Std.HashMap.getElem?_insert,neq,h.2.2.2 _ missing]
 
-theorem named (ok : Files.bindFileNames start = .ok out) : Named start out := by
+theorem installed (ok : Files.bindFileNames start = .ok out) : Installed start out := by
   simp only [Files.bindFileNames,pure_bind] at ok
   split at ok
   · cases ok; exact .refl _
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨_,iteration,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
-  refine forIn_inv iteration (Named start) (.refl _) ?_
+  refine forIn_inv iteration (Installed start) (.refl _) ?_
   rintro ⟨file,src⟩ _ prev step kept ok
   repeat' first
     | (cases Except.ok.inj ok
@@ -41,6 +47,8 @@ theorem named (ok : Files.bindFileNames start = .ok out) : Named start out := by
     | obtain ⟨_,_,ok⟩ := bind_ok ok
     | simp only [pure_bind] at ok
     | split at ok
+
+theorem named (ok : Files.bindFileNames start = .ok out) : Named start out := (installed ok).1
 
 private theorem choice {cond : Prop} [Decidable cond] {l r : Except String α}
     (ok : (if cond then l else r) = .ok v) : l = .ok v ∨ r = .ok v := by split at ok <;> simp [ok]

@@ -39,6 +39,14 @@ theorem Coordinate.resolved {c : Coordinate} (h : c.resolve s = .ok x) :
   cases eq
   exact ⟨first,ready,copied,value,saved⟩
 
+abbrev Coordinate.Known (x : Coordinate) (s : Frame.Script) (v : Snapshot) :=
+  x.resolve s = .ok v ∧ x.direct?.all (· == x.value) = true
+
+theorem Coordinate.Known.original {x : Coordinate} (h : x.Known s v) (direct : x.direct? = some name) :
+    Capture.operand s name = .ok v.value := by
+  have same : name = x.value := by simpa [direct] using h.2
+  exact same.symm ▸ (Coordinate.resolved h.1).2.2.2.1
+
 private def asWord : Reference.Value → Result UInt64
   | .word x => pure x
   | _ => throw "reference: expected word"

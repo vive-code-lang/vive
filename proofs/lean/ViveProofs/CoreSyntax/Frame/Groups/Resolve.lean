@@ -48,10 +48,24 @@ private theorem labels (fs : List Field) (facts : Facts) (site : Site) :
   | nil => rfl
   | cons f fs ih => cases f <;> simp_all [Protocol.identities,annotateField]
 
+private theorem Individuals.infer (h : Individuals raw s) (facts : Facts) (site : Site) :
+    Individuals raw (applyFacts facts site s) := by
+  refine ⟨?_,?_,h.yes,h.no⟩
+  · intro x old ann
+    rw [formals]
+    refine List.mem_map.mpr ⟨x,h.typed x old ann,?_⟩
+    obtain ⟨ty,t⟩ := Option.isSome_iff_exists.mp ann
+    have same : x.type.orElse (fun _ => facts[(site,x.name)]?) = x.type := by simp [t,Option.orElse]
+    simp [fill,same]
+  · intro x mem
+    rw [formals] at mem
+    obtain ⟨y,m,rfl⟩ := List.mem_map.mp mem
+    exact h.names y m
+
 theorem Prepared.annotated (h : Prepared ms file raw s) (facts : Facts) (site : Site) :
     Prepared ms file raw (applyFacts facts site s) := by
   have after := updated h.lexical facts site
-  refine ⟨fun names => keeps (h.safe (unique names)) facts site,after,h.markers.trans ?_⟩
+  refine ⟨fun names => keeps (h.safe (unique names)) facts site,after,h.markers.trans ?_,h.individuals.infer facts site⟩
   exact .lists h.lexical after (labels s.entry facts site).symm ⟨rfl,rfl⟩ ⟨rfl,rfl⟩
 
 theorem Retained.annotated (h : Retained ms file d e) (facts : Facts) :
