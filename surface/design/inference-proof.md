@@ -52,9 +52,20 @@ bodies waiting on it. The ordinary body checker diagnoses conflicts.
 Lean checks that the [discovery worklist](../../core/Vive/Surface/Elaboration/PrivateInputs.lean)
 terminates. Each scan either removes an unresolved class or decreases the
 number of pending bodies. Merging classes combines their subscribers.
-Only the first resolution of a class can enqueue subscribers. A temporary
-created during a scan has no subscribers of its own. The lexicographic
-measure uses both counts and is erased during compilation.
+Only the first resolution of a class can enqueue subscribers.
+The lexicographic measure uses both counts and is erased during
+compilation.
+
+`Watching.learns` identifies the unresolved representative of every
+slot after a learned equality. Compression, allocation and joins
+keep subscriptions attached to the class they observe, including
+a fresh temporary elected as the root by rank. `Tracking.waiting`
+and `Tracking.wakes` cover every modeled scan. Subscribers follow
+the new representative while their slot is unresolved. When the
+slot acquires a concrete type, every subscriber is queued, including
+those whose scheduling flag was already set. `Watching.initial_ready`
+establishes the queue and root invariants at startup.
+[Union events](../../proofs/lean/ViveProofs/Inference/Discovery/Watching/Events.lean) · [Subscription paths](../../proofs/lean/ViveProofs/Inference/Discovery/Watching/Tracking.lean) · [Initial queue](../../proofs/lean/ViveProofs/Inference/Discovery/Watching/Initial.lean)
 
 A known field supplies its declared type to the right side of a field
 replacement. When a whole variable is replaced before its type is
