@@ -5,6 +5,7 @@ import ViveProofs.Specification
 import CensusBatch
 import CensusGrammar
 import CensusTasks
+import CensusCommands
 import CensusText
 import CensusKeys
 import CensusResident
@@ -183,7 +184,8 @@ def query (job : Request) : IO Value := do
     let identity := (packages.back?.map (·.request.identity)).getD ""
     let owned := fun (q : CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith (identity ++ "/")
     let probe := specification input.checked input.evidence (identity := identity)
-    let fields := sourceTasks ⟨input.checked,identity,input.evidence⟩ ++ packageText input identity
+    let fields := sourceTasks ⟨input.checked,identity,input.evidence⟩ ++
+      packageText input identity ++ sourceCommands input identity
     return survey input.checked owned input.evidence probe fields
   let input ← Coverage.loadFile job.path (job.provider.map System.FilePath.mk) job.grants
   let scan := survey input.program (fun q => q.decl.origin == input.root) input.evidence
