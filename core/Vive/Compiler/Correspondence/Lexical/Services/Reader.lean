@@ -19,9 +19,9 @@ def Declarations.script (d : Declarations) (key : String) : Result Frame.Script 
   let some q := d.scope.procs.find? (·.name == key) | throw s!"missing declared provider '{key}'"
   Frame.scriptOf d.scope d.methods q q.origin
 
-def provider (script : Frame.Script) (types : Surface.TypeEnv) (sig : Surface.FunctionType)
+def provider (caller : Surface.CheckedFunction) (script : Frame.Script) (types : Surface.TypeEnv) (sig : Surface.FunctionType)
     (loans : List Loan) : Result Scalar := do
-  let (args,_) ← inputs types sig (some (← order sig script.frame)) loans
+  let (args,_) ← inputs caller types sig (some (← order sig script.frame)) loans
   interpret script args (packed types sig.result script.frame)
 
 def target? (decl : Surface.Decl) : Option String :=
@@ -39,11 +39,12 @@ def targets (f : Surface.Frontend) := Id.run do
 
 def supplied (f : Surface.Frontend) (env : Declarations) : Contracts :=
   let raw := targets f
-  fun _ name loans => do
+  fun owner name loans => do
+    let fn ← findFunction f.checked owner
     let key ← raw[name]?
     let sig ← f.checked.types.signatures[name]?
     let script ← (env.script key).toOption
-    (provider script f.checked.types sig loans).toOption
+    (provider fn script f.checked.types sig loans).toOption
 
 private def framedScript (p : Core.Checked) (source : Frame.Source) (n : String) := do
   let proc ← p.procedure n
@@ -60,10 +61,10 @@ def read (c : Catalog) (p : Core.Checked) (env : Thunk Declarations) (owner name
   let some ty := s.types.signatures[name]? | throw s!"missing signature for '{name}'"
   if let some plan := s.providers[name]? then
     let key := (s.resolve plan.callee).getD plan.callee
-    return ← provider (← script c p env key) s.types ty loans
+    return ← provider s.fn (← script c p env key) s.types ty loans
   let some key := s.names[name]? | throw s!"missing local procedure '{name}'"
   let .framed f ← c.retained key | throw "expected a framed implementation"
-  let (args,count) ← inputs s.types ty none loans
+  let (args,count) ← inputs s.fn s.types ty none loans
   let shape ← Shape.read s.types ty.result
   let ret := projected shape (List.range' count shape.width)
   interpret (← framedScript p f key) args ret

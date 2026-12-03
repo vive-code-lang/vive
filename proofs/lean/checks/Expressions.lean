@@ -120,3 +120,13 @@ run_cmd
   let some (_,some [1,19],final) := entry.front.meaning.evaluate 4 "refuse" xs mem
     | throwError "incorrect refusal from supplied worker"
   unless final.regions[0]!.data == #[99,8,47,71] do throwError "incorrect write before refusal"
+
+  -- The checksum lends one byte per outer iteration and runs an
+  -- eight-step inner loop for each accepted provider result.
+  let packet := "../../surface/tests/libraries/borrowed-bytes/modules/packet/"
+  let snap ← ViveProofs.Supplied.Snapshot.load (packet ++ "crc32_bytes.vive") (packet ++ "provider.vive")
+  let entry ← IO.ofExcept (Clients.certify snap "window")
+  let xs : Borrowed.Actuals := [.view (.bytes ⟨0,0,11⟩),.word 1,.word 10]
+  let mem : Vive.Core.Reference.Memory := {regions := #["$123456789$".toUTF8]}
+  unless ((entry.front.meaning.evaluate 256 "window" xs mem).map (·.2.1)) == some (some [1,0xcbf43926]) do
+    throwError "incorrect CRC-32 of the selected window"

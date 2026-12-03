@@ -49,39 +49,60 @@ def order (sig : Surface.FunctionType) (raw : Core.Proc) : Result (List Nat) :=
 def projected (result : Shape) (locations : List Nat) : Return := fun ok =>
   .ok (if ok then .restrict result (.tuple (locations.map slot)) else .refuse)
 
+structure View where
+  name : String
+  bounds : Option (Scalar × Scalar) := none
+  measure : Bool := false
+
 structure Inputs where
   words : List (Nat × Scalar) := []
-  views : List (Nat × Loan) := []
+  views : List (Nat × View) := []
 
 private def formals (t : Surface.TypeEnv) (ty : Surface.FunctionType) : Result Borrowed.Formals :=
   ty.params.toList.flatMapM fun (n,param) => do
     if let .view k := param then return [.view n k]
     return List.replicate (← Shape.read t param).width .word
 
-private def read (i : Nat) : Borrowed.Formals → List Nat → List Loan → Result Inputs
+private def actual (index : Nat) := Scalar.project ⟨index,.atom .word⟩ (.var .actuals)
+
+/-- An explicit window contributes its endpoints to the packet. A
+    readonly borrow of a mutable argument has the full measured extent. -/
+private def view (caller : Surface.CheckedFunction) (i : Nat) (ty : Surface.ViewKind) (loan : Loan) : View × Nat :=
+  if loan.window then (⟨loan.name,some (actual i,actual (i+1)),false⟩,i+2)
+  else if ty == .bytes && caller.params.toList.lookup loan.name == some (.view .mutableBytes) then
+    (⟨loan.name,some (.lit 0,.var (.extent loan.name)),true⟩,i)
+  else (⟨loan.name,none,false⟩,i)
+
+private def read (caller : Surface.CheckedFunction) (i : Nat) :
+    Borrowed.Formals → List Nat → List Loan → Result Inputs
   | [],[],[] => .ok {}
   | .word::fs,h::hs,loans => do
-    let term := Scalar.project ⟨i,.atom .word⟩ (.var .actuals)
-    let args ← read (i+1) fs hs loans
-    return {args with words := (h,term) :: args.words}
-  | .view _ _::fs,h::hs,v::vs => do
-    if v.window then throw "expected a whole incoming view"
-    let args ← read i fs hs vs
-    return {args with views := (h,v) :: args.views}
+    let args ← read caller (i+1) fs hs loans
+    return {args with words := (h,actual i) :: args.words}
+  | .view _ k::fs,h::hs,v::vs => do
+    let (range_,j) := view caller i k v
+    let args ← read caller j fs hs vs
+    return {args with views := (h,range_) :: args.views}
   | _,_,_ => .error "service argument shape mismatch"
 
-def inputs (t : Surface.TypeEnv) (ty : Surface.FunctionType) (homes : Option (List Nat)) (loans : List Loan) :
-    Result (Inputs × Nat) := do
+def inputs (caller : Surface.CheckedFunction) (t : Surface.TypeEnv) (ty : Surface.FunctionType)
+    (homes : Option (List Nat)) (loans : List Loan) : Result (Inputs × Nat) := do
   let schema ← formals t ty
-  let args ← read 0 schema (homes.getD (List.range schema.length)) loans
+  let args ← read caller 0 schema (homes.getD (List.range schema.length)) loans
   return (args,schema.length)
 
+def View.measurement (v : View) (body : Scalar) :=
+  if v.measure then Scalar.withVar (.extent v.name) (.invoke (.access v.name .length) []) body else body
+
 def Inputs.bind (args : Inputs) (body : Scalar) :=
-  args.words.foldr (fun (i,w) body => Scalar.withVar (.slot i) w body) body
+  let term := args.words.foldr (fun (i,w) body => Scalar.withVar (.slot i) w body) body
+  args.views.foldr (fun (_,v) b => v.measurement b) term
 
 def Inputs.access (args : Inputs) (i : Nat) (op : Access) (operands : List Scalar := []) : Result Scalar := do
-  let some loan := args.views.lookup i | throw "expected a supplied view"
-  return .invoke (.access loan.name op) operands
+  let some v := args.views.lookup i | throw "expected a supplied view"
+  match v.bounds with
+  | some (lo,hi) => return .invoke (.access v.name (.within op)) (lo::hi::operands)
+  | none => return .invoke (.access v.name op) operands
 
 end Services
 
