@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Total.Diagnostics
-import ViveProofs.Parser.Layout.Origin
+import ViveProofs.Parser.Layout.Retained.Capture
 import ViveProofs.Parser.Layout.Stack
 
 /-!
@@ -56,5 +56,8 @@ sequence of located tokens produced by stack alignment, code-family
 resolution, line emission and final closure. `Layout.Printed.opens_iff`
 and `.shift` connect pending blocks with the EBNF offside rule.
 `Layout.lower_iff` supplies these tokens to the production frame
-lowerer with the selected header and exit names.
+lowerer with the selected header and exit names. `Layout.Retained.lookup`
+traces a reconstructed logical body to its captured header. Its worker
+is the directly named declaration or a helper produced by elaborating
+that declaration, with the same tokens and enclosing signature.
 -/
