@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "075f0b5680934dfa26aff1804b635a16e242075e",
+  "reviewed_commit": "570319af1a2f251780e6be11f0102251a8be9592",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
