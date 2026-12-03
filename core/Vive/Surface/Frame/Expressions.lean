@@ -121,11 +121,27 @@ private def assignBoolean (s : Site) (dest : Option String) (v : Bool) : Compile
     return dest.get!
   assignSlot s dest (if v then "1" else "0")
 
+/-- Each operator calls a concrete private leaf in the current file.
+    A fresh output permits either operand to be the assignment destination. -/
+private def ambientBinary (site : Site) (ty op x y output : String) : Compile String := do
+  unless ty == "f32" || ty == "f64" do
+    problem (site.token op) "ambient operators require concrete f32 or f64 operands"
+  let worker ← internWorker "ambient" (ty ++ "_" ++ op) fun name st => do
+    let header := ["private","ambient",name.stem,ty ++ "." ++ op]
+    return {header := ⟨site.line,.text header,st.file,site.column⟩}
+  let result ← freshSlot output
+  emit site ["call",worker.stem,x,y,result,"?"]
+  return result
+
 /-- All comparison contexts share the same typed predicate, including guards
     with a single refusal edge and comparisons used as values. -/
 private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
   if (cmp.op matches .eq) && (← placeType x) == some "str" then return ("str-eq",x,y)
   let (op,l,r) := cmp.operands x y
+  if (← get).ambientArithmetic then
+    if let some ty ← floatType? x then
+      let pred ← ambientBinary site ty op l r "word"
+      return ("eq",pred,"1")
   if (← integerType? x).isSome || (← integerType? y).isSome then
     let pred ← freshSlot "bool"
     let bits ← freshWord
@@ -155,10 +171,13 @@ private def selectValue (s : Site) (op dst x y a b : String) : Compile Unit := d
 private def emitArithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String := do
   let s := t.toSite
   if let some ty ← floatType? x then
-    let operation ← match t.text with
-      | "+" => pure "fp.add" | "-" => pure "fp.sub" | "*" => pure "fp.mul" | "/" => pure "fp.div"
-      | _ => problem t "expected a floating arithmetic operator"
-    return ← floatResult s ty dest operation [x,y]
+    unless (← get).ambientArithmetic && (comparison? t.text).isSome do
+      let operation ← match t.text with
+        | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul" | "/" => pure "div"
+        | _ => problem t "expected a floating arithmetic operator"
+      if (← get).ambientArithmetic then
+        return ← assignSlot s dest (← ambientBinary s ty operation x y ty)
+      return ← floatResult s ty dest ("fp." ++ operation) [x,y]
   let op := if (← get).logical.any (·.arithmetic == .wrapping) &&
       ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
   if (comparison? op).isNone then
@@ -1236,13 +1255,11 @@ private def exchangePath (site : Site) (root target : String) (steps : Array Ind
     in its buffer even when a nested exchange refuses. -/
 private def storeResident (t : Token) (root : String) (path : IndexedPath)
     (indices : Array String) (value : String) : Compile Bool := do
-  let parent ← get
   let some first := path.steps[0]? | return false
   unless first.kind == "buffer" && (!first.fields.isEmpty || path.steps.size > 1) do return false
   let parts := path.steps.toList.map fun step => String.intercalate "." step.fields
   let suffix := String.intercalate "_" ((first.elem :: parts).map Identifier.component)
-  let ⟨_,worker,target⟩ := parent.workerName "exchange" suffix
-  unless parent.helpers.any (fun h => h.procedure.any (·.name == worker)) do
+  let worker ← internWorker "exchange" suffix fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
     let slot := fun name ty => Source.Field.slot {name, type := some ty, live := true}
     let tail := path.steps.extract 1 path.steps.size
@@ -1253,15 +1270,14 @@ private def storeResident (t : Token) (root : String) (path : IndexedPath)
     let body := do
       exchangePath t.toSite member path.ty tail names.toArray "value"
       emit t.toSite ["return","ok"]
-    let (_,compiled) ← liftM <| Pass.finish body {cursor := parent.cursor, signature := sig, file := parent.file}
-    let helper := compiled.procedureBody (Source.Declaration.worker site worker sig #[])
-    modify fun s => {s with helpers := s.helpers.push helper}
+    let (_,compiled) ← Pass.finish body {cursor := parent.cursor, signature := sig, file := parent.file}
+    return compiled.procedureBody (Source.Declaration.worker site name.declaration sig #[])
   -- Materialize literals and distinct actuals even if both indices coincide.
   let args ← indices.toList.mapM fun i => do
     let tmp ← freshWord
     emit t.toSite ["set",tmp,i]
     pure tmp
-  emit t.toSite (["edit.call",target,root] ++ args ++ [value,"?"])
+  emit t.toSite (["edit.call",worker.target,root] ++ args ++ [value,"?"])
   emit t.toSite ["clear",value]
   return true
 

@@ -559,6 +559,12 @@ mutual
       modify fun s => {s with retryLabel := outer}
     else if logical.isSome && t.text == "with" then
       discard take
+      if ← accept "ambient" then
+        let outer := (← get).ambientArithmetic
+        modify fun s => {s with ambientArithmetic := true}
+        block
+        modify fun s => {s with ambientArithmetic := outer}
+        return
       let consume ← accept "move"
       unless consume do expect "edit"
       let t ← name

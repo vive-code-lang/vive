@@ -38,7 +38,7 @@ uint64_t native_reference(unsigned which, uint64_t a, uint64_t b) {
    function even when the translation unit uses -frounding-math. */
 uint64_t strict_reference(unsigned which, uint64_t a, uint64_t b) {
     double x=value(a), y=value(b);
-    if (which==2) return bits(x>=0.0 ? x+y : x/y);
+    if (which==2 || which==8) return bits(x>=0.0 ? x+y : x/y);
     if (which==3) return bits(sqrt(x<0.0 ? 1.0 : x)+y);
     if (which==7) return bits((double)(int32_t)a + (double)(uint32_t)b);
     return bits(hypot(x,y));
@@ -56,12 +56,12 @@ int main(void) {
     const int modes[] = {FE_TONEAREST,FE_UPWARD,FE_DOWNWARD,FE_TOWARDZERO};
     for (unsigned m=0; m<4; ++m) {
         assert(fesetround(modes[m]) == 0);
-        for (unsigned k=0; k<8; ++k)
+        for (unsigned k=0; k<9; ++k)
             for (unsigned i=0; i<sizeof(samples)/sizeof(*samples); ++i)
                 for (unsigned j=0; j<sizeof(samples)/sizeof(*samples); ++j) {
                     uint64_t a=samples[i], b=samples[j], got=0;
                     assert(feclearexcept(FE_ALL_EXCEPT) == 0);
-                    bool strict = (k>=2 && k<=4) || k==7;
+                    bool strict = (k>=2 && k<=4) || k>=7;
                     bool valid = k!=7 || ((int64_t)a==(int32_t)a && b<=UINT32_MAX);
                     uint64_t want=!valid ? got : strict ? strict_reference(k,a,b) : native_reference(k,a,b);
                     int flags=fetestexcept(FE_ALL_EXCEPT);
