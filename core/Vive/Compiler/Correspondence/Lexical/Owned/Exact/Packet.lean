@@ -48,7 +48,7 @@ theorem Packet.agrees {read : Responses} {prior future : List Exchange} (p : Pac
   intro i h _
   have inside : i < p.shape.projection.size := by simpa [values] using h
   simp only [values,Projection.project,Array.getElem_map,Array.getElem_range]
-  by_cases show_ : p.shape.projection.first ≤ i
+  by_cases show_ : p.shape.projection.first ≤ i ∨ i ∈ p.shape.projection.grants
   · rw [if_pos show_]
     have seen : p.shape.projection.contains i := decide_eq_true ⟨show_,inside⟩
     cases live : p.shape.live i
@@ -63,10 +63,11 @@ theorem Packet.agrees {read : Responses} {prior future : List Exchange} (p : Pac
 structure Signature where
   width : Nat
   first : Nat
+  grants : List Nat
   input : Nat → Bool
   output : Bool → Nat → Bool
 
-def Signature.projection (sig : Signature) : Projection := ⟨sig.first,sig.width⟩
+def Signature.projection (sig : Signature) : Projection := ⟨sig.first,sig.width,sig.grants⟩
 
 def Signature.entry (sig : Signature) : Shape := ⟨entire sig.width,sig.input⟩
 

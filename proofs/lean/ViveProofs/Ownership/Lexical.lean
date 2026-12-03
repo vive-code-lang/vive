@@ -41,7 +41,10 @@ public part of each earlier reply. A source helper runs recursively.
 External calls use their supplied response. The visible result lanes
 of a value definition start after its parameter lanes. Their full
 width comes from the source result type, as stated by
-`Exact.Certificate.projection`.
+`Exact.Certificate.projection`. The same public reply includes each
+nominal view or edit grant in its original position. The lexical
+state retains the current grant at the binding site through an
+ordinary return or cleanup, as checked by `Exact.granted_value`.
 
 `Certificate.equivalence` checks the stronger protocol for the whole
 family. A rank decreases on the intervening silent transitions.

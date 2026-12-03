@@ -110,7 +110,7 @@ def worker := cert.original.worker
 theorem projection :
     ∃ f n, Marked.Body.interface cert.original.decl = .ok f ∧
       Marked.Body.arity cert.original.decl.types cert.original.decl.fn.result = .ok n ∧
-      (cert.source.contracts root).projection = ⟨f.ports.tag,f.ports.tag+n⟩ := by
+      (cert.source.contracts root).projection = ⟨f.ports.tag,f.ports.tag+n,loanSlots cert.original.decl f⟩ := by
   obtain ⟨f,n,frame,width,visible⟩ := result_layout cert.layout
   refine ⟨f,n,frame,width,?_⟩
   have eq : cert.source.contracts root = cert.sig := authored cert.original.authored cert.layout
