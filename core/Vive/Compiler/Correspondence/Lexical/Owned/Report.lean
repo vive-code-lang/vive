@@ -16,6 +16,7 @@ private def proved (both : Bool) : Value :=
      "Vive.Compiler.Correspondence.Marked.compareTextRun",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.canonical_handoff",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.visits",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Joins.join",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Progress.Counter.decreases",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Member.locate"] else []
   let result := if both then
