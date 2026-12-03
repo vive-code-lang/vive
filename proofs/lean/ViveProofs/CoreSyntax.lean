@@ -165,6 +165,11 @@ to the program supplied to the caller’s configuration function.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 
+`Ebnf.Ordinary.Syntax.physical` derives a complete lexical Core procedure
+from its header, admissible fields and body rows in the ordinary vocabulary.
+`Ebnf.Reference.readProcedure` searches the actual grammar for the whole
+procedure after splitting attached punctuation. `Ordinary.blocks_pack`
+recovers the exact original word boundaries from those terminals.
 `Ebnf.LibraryRule.lower_iff` relates the maintained `library-op`
 production to successful physical lowering in a scope of ordinary
 slot names. `LibraryRule.resolved` derives the maintained `instruction`

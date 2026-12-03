@@ -35,6 +35,36 @@ theorem flatten (p : ProcedureLine) : (p.groups kind).flatten = p.words kind ++ 
   | nil => simpa using p.args.flatten
   | cons x xs ih => simp [ih]
 
+def Prefix (kind : String) (ws : List String) := ∃ hidden tail, ws = visibility hidden ++ kind :: tail
+def Ordinary (kind : String) := kind = "proc" ∨ kind = "method"
+
+private theorem strip {hidden : Bool} {d : Vive.Source.Declaration} (role : Ordinary k)
+    (eq : d.header.words = visibility hidden ++ k :: tail) : d.words = k :: tail := by
+  rcases role with rfl | rfl <;> cases hidden <;> simp [Vive.Source.Declaration.words,eq,visibility]
+
+private theorem first (role : Ordinary k) : Header.Head (k::ws) n tail ↔ ws = n :: tail := by
+  rcases role with rfl | rfl <;> simp [Header.Head]
+
+theorem line_iff (d : Vive.Source.Declaration) (role : Ordinary k) :
+    Prefix k d.header.words ∧ d.parseProcedure = .ok p ↔
+      ∃ line : ProcedureLine, line.words k = d.header.words ∧ line.args.canonical ∧ line.frame p := by
+  have normal : k ≠ "foreign" := by rcases role with rfl | rfl <;> decide
+  constructor
+  · rintro ⟨⟨hidden,tail,head⟩,read⟩
+    have h := strip role head
+    obtain ⟨safe,body,initial,fr⟩ := (Header.ordinary_iff (d := d) (by simp [h,normal])).mp read
+    rw [h,first role] at initial
+    obtain ⟨args,canon,form,rfl⟩ := Segments.frame_iff.mp fr
+    refine ⟨⟨hidden,p.name,p.cold,safe,args⟩,?_,canon,rfl,rfl,form⟩
+    simp [words,start,head,initial]
+  · rintro ⟨line,eq,canon,name,cold,form⟩
+    have shape : d.header.words = visibility line.hidden ++ k :: p.name ::
+        (Header.modifiers p.cold line.deadlockFree ++ line.args.words) := by
+      simp [←eq,words,start,name,cold]
+    have h := strip role shape
+    refine ⟨⟨_,_,shape⟩,(Header.ordinary_iff (d := d) (by simp [h,normal])).mpr ?_⟩
+    exact ⟨line.deadlockFree,_,by rw [h,first role],Segments.frame canon form⟩
+
 end ProcedureLine
 
 namespace MethodRules
