@@ -81,7 +81,7 @@ theorem hosted_iff (c : Open s r fast) (flags : speed macros = fast) (host : Sup
       AnswerWith (Hosted.serviceOracle s.graph service) start final s.whole.meaning root policy
         (Exports.arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
   simp only [serviceCall,produced flags c.emitted]
-  simpa only [Hosted.Returns, Hosted.run, Renderer.Control.export_iff, AnswerWith, Specification.completed_iff s.whole]
+  simpa only [Hosted.Returns, Hosted.isolated, Renderer.Control.export_iff, AnswerWith, Specification.completed_iff s.whole]
     using Hosted.selected_iff c host bound good dstReady
 
 end ViveProofs.Exports.Target

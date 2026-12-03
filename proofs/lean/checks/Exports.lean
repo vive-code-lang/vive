@@ -103,7 +103,7 @@ run_cmd
   let checked ← IO.ofExcept (Vive.Compiler.Rendered.Hosted.verify graph l name)
   let texts := checked.unit.definitions
   let init := checked.checked.chain.image.root.worker.storage [7]
-  let first := Vive.C.Scalar.Program.start texts (l.toModule.symbol name) init
+  let first := Vive.C.Scalar.Shared.start (Vive.C.Scalar.Worker.resolve texts) (l.toModule.symbol name) init
   for sample in [true,false] do
     for choose in [true,false] do
       let provider : Service (List (String × Words)) := fun sym args seen =>
@@ -112,7 +112,7 @@ run_cmd
           else if choose then ⟨true,#[none,some 17,none,none,some 42]⟩
           else ⟨false,#[none,none,none,some 23,some 42]⟩
         (reply,seen ++ [(sym,args)])
-      let (.returned true out,log) := run texts provider 50 (first,[]) | throwError "missing external call result"
+      let (.returned true out,log) := Vive.C.Scalar.Shared.External.run texts provider 50 (first,[]) | throwError "missing external call result"
       let kept := if sample then 13 else 91
       unless log == [("vf_sample",#[some 7,some 7,none]),("vf_choose",#[some 7,none,some kept,none,none,none])] do
         throwError "incorrect host request history"
@@ -132,7 +132,7 @@ run_cmd
     for accept in [true,false] do
       let service : Service (List (String × Words)) := fun sym args trace =>
         (⟨accept,#[none,none,none,some 17]⟩,(sym,args) :: trace)
-      let (.returned ok out,trace) := runExport c.product service [5] 0 caller 50 []
+      let (.returned ok out,trace) := Exports.Hosted.run c service [5] 0 caller 50 []
         | throwError "missing public provider return"
       let (status,result) := if name == "foreign_inputs" then (true, if accept then 22 else 5)
                              else (accept, if accept then 17 else 999)
