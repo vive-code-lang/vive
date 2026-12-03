@@ -2,7 +2,7 @@
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Service
 import Vive.Core.Reference.Interleaving.Authority.Check
-import Vive.Core.Reference.Interleaving.Waiting.Certificate
+import Vive.Core.Reference.Interleaving.Waiting.Network.Completion
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -31,8 +31,8 @@ private def execution := proved
    "Successful finite prefixes. The delivery, acknowledgment, cancellation and scheduling inputs can vary at each turn"]
 
 open Reference.Interleaving in
-private def internalProgress (p : Checked) (name : String) : Value :=
-  match p.findProc? name with
+private def internalProgress (p : Checked) (name : String) (auth : Authority.Plan p) : Value :=
+  match resolved : p.findProc? name with
   | none => unsupported p name none "missing procedure"
   | some q =>
     if q.decl.capabilities.entry.model != (Runnable.grants q).entry then
@@ -40,17 +40,29 @@ private def internalProgress (p : Checked) (name : String) : Value :=
     else match Waiting.certify p q with
       | .error why => unsupported p name none why
       | .ok witness =>
-        let body := proved
-          ["Vive.Core.Reference.Interleaving.Waiting.Certificate.paths",
-           "Vive.Core.Reference.Interleaving.Waiting.deadlocked_iff",
-           "Vive.Core.Reference.Interleaving.Waiting.stalled_iff"]
-          ["At every reached state and for every service configuration, some selector tick avoids an internal protocol wait",
-           "Every interval of 2^d consecutive tick values includes such a selection, where d is the depth of pending joins"]
-          ["Fresh initial grants and successful Reference or hosted prefixes. Scheduling inputs and policy may vary between turns",
-           "The waits considered here are blocking FIFO operations and publication polls. Provider replies depend on the environment"]
+        let body : Report := fun proof facts given => proved
+          (["Vive.Core.Reference.Interleaving.Waiting.Certificate.paths",
+            "Vive.Core.Reference.Interleaving.Waiting.deadlocked_iff",
+            "Vive.Core.Reference.Interleaving.Waiting.stalled_iff"] ++ proof)
+          (["At every reached state and for every service configuration, some selector tick avoids an internal protocol wait",
+            "Every interval of 2^d consecutive tick values includes such a selection, where d is the depth of pending joins"] ++ facts)
+          (["Fresh initial grants and successful Reference or hosted prefixes. Scheduling inputs and policy may vary between turns",
+            "The waits considered here are blocking FIFO operations and publication polls. Provider replies depend on the environment"] ++ given)
         match witness with
-        | .direct _ => body
-        | .network c => counted body [("controlStates",encode c.states.length)]
+        | .direct _ => body [] [] []
+        | .network c =>
+          let counts := [("controlStates",encode c.states.length)]
+          match Waiting.Network.bound? (Inspect.declarations p) p name q resolved auth c with
+          | none => counted (body [] [] []) counts
+          | some fuel =>
+            let service := name == "main" && (Service.entry p).isOk && fuel.val ≤ 100000
+            let report := body
+              (["Vive.Core.Reference.Interleaving.Waiting.Network.Budget.complete"] ++
+                if service then ["Vive.Core.Reference.Interleaving.Waiting.Network.Completion.service"] else [])
+              ([s!"For any fixed configuration and allocator, the Reference scheduler returns a declared outcome with fuel at least {fuel.val}"] ++
+                if service then ["The service runner returns its observation for every service configuration"] else [])
+              ["The completion bound applies to entry values with the declared occupancy and physical layouts"]
+            counted report (counts ++ [("sufficientTicks",encode fuel.val)])
 
 private def retirement (p : Checked) : Value :=
   match Service.entry p, Reference.Interleaving.Authority.certifyUnwind p with
@@ -84,7 +96,7 @@ def protocolReports (graph : Checked) (name : String) : List (String × Value) :
     | .error e =>
       let gap := unsupported p e.procedure e.pc e.reason
       (gap,gap,if main then some gap else none)
-    | .ok _ => (execution,internalProgress p name,if main then some (retirement p) else none)
+    | .ok auth => (execution,internalProgress p name auth,if main then some (retirement p) else none)
   ("protocolExecution",counted prefix_ (counts p)) :: ("protocolProgress",progress_) :: closed.toList.map ("protocolRetirement",·)
 
 end Vive.Compiler.Coverage
