@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.Correspondence.Framed
 import Vive.Compiler.Correspondence.Whole
 import Vive.Compiler.Correspondence.Iteration.Report
@@ -341,5 +342,41 @@ def reportLink (before after : Checked) (rename : Link.Renaming) (entry : String
     return proved ["Move.Certificate.target","Move.Certificate.key","Move.Certificate.run","Move.Certificate.provider"]
       ["Rechecking the moved entry preserves selected typed targets, frame ownership, and Reference execution"]
       ["Proposed procedure renaming, unchanged nominal types and the same provider oracle", "Fault locations may differ"]
+
+open ProofReport (field? verdict?)
+
+private theorem status_whole {v : Selection.Validation src linked graph named root}
+    (cert : Whole.Certificate catalog v) : field? (whole cert) "status" = some (.string "proved") := by
+  rfl
+
+private theorem status_unsupported (d : Proc) (why) :
+    field? (unsupported d why) "status" = some (.string "unsupported") := by rfl
+
+private theorem framed_skip {v : Selection.Validation src linked graph named root}
+    (cert : Whole.Certificate catalog v) (d : Proc) : (framed cert d).lookup "sourceProgram" = none := by
+  simp only [framed]
+  split <;> (first | rfl | split <;> rfl)
+
+/-- The validation performed for the sourceProgram claim. -/
+def Reader.ProgramValidated (r : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc) : Prop :=
+  (q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone) ∧
+  ∃ v, Selection.validate r.src r.input graph named q.decl.name = .ok v ∧
+  ∃ cert, Whole.certify r.catalog v = .ok cert
+
+theorem Reader.program_verdict (r : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
+    (checks : ProofReport.EntryChecks graph q.decl.name) (tail : List (String × Value))
+    (packet := Lexical.packetCheck r.catalog graph named q.decl.name) :
+    verdict? "sourceProgram" (r.claims graph named q checks packet ++ tail) = some (.string "proved") ↔
+      r.ProgramValidated graph named q := by
+  cases r with
+  | mk packageInput catalog src input =>
+    simp only [ProgramValidated,claims,verdict?]
+    split <;> rename_i concrete
+    · cases h : Selection.validate src input graph named q.decl.name with
+      | error why => simp +decide [Id.run,List.lookup_append,List.lookup,h,status_unsupported,concrete]
+      | ok v =>
+        cases hc : Whole.certify catalog v <;>
+          simp +decide [Id.run,List.lookup_append,List.lookup,h,hc,framed_skip,status_whole,status_unsupported,concrete]
+    · simp +decide [Id.run,List.lookup_append,List.lookup,status_unsupported,concrete]
 
 end Vive.Compiler.Correspondence

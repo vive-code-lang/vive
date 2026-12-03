@@ -49,7 +49,7 @@ private theorem fields (q : CheckedProc) (rest : List (String × Value)) :
     Label.read? (object ([("procedure",encode q.decl.name),("sourceName",encode q.decl.sourceName),
       ("location",encode q.decl.location)] ++ rest)) = some (Label.ofProc q) := rfl
 
-private theorem ensures_if {c : Prop} [Decidable c] {x y : Result α} :
+theorem ensures_if {c : Prop} [Decidable c] {x y : Result α} :
     Result.Ensures f (if c then x else y) ↔ (c → Result.Ensures f x) ∧ (¬c → Result.Ensures f y) := by
   split <;> simp_all
 
