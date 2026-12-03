@@ -192,7 +192,26 @@ private def skippedCleanup : IO Unit := do
     definition := fun n => if n == entry then some changed else source.definition n}}
   if (context.worker entry).isOk then throw (IO.userError "lost a reachable finalizer")
 
+private def recordABI : IO Unit := do
+  let (files, graph) ← unit "module record_transport;
+pub domain Count = -9..-2;
+pub record Pair { value:Count; ready:Bool; }
+pub sum Reply { Empty, Have(Pair) }
+pub echo(value:Reply) -> Reply { return value; }"
+  let .ok (some (.value body)) := fileCatalog files graph "echo" | throw (IO.userError "missing echo")
+  let sig ← IO.ofExcept (Compiler.ValueABI.signature body.types body.fn)
+  let q ← IO.ofExcept (graph.procedure "echo")
+  discard <| IO.ofExcept ((Compiler.ValueABI.preflight sig q).mapError Compiler.ValueABI.Failure.explain)
+  -- Omit each tag, active field and padding test in the compiled worker.
+  -- The source contract stays fixed even when its physical width does.
+  for (instr, pc) in q.code.zipIdx do
+    if let .step (.cmp ..) yes _ := instr then
+      let broken := q.withCode (q.code.set! pc (.jump yes))
+      if (Compiler.ValueABI.preflight sig broken).isOk then
+        throw (IO.userError s!"accepted missing input check at pc {pc}")
+
 def main : IO Unit := do
+  recordABI
   mixed
   edits aliases [("copies","y = 0","y = 1"),("allocate","data,x,y","data,y,x")]
   edits window [("subview","[i..j]","[j..i]"),("cut","[i..j]","[j..i]")]

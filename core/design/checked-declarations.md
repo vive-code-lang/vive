@@ -194,6 +194,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `sourceTyping`, `sourceContract` | Do the [resolved value annotations](../../surface/design/inference-proof.md) or the framed signature agree with the checked types and exits? |
 | `sourceEvaluation`, `sourceOwnership` | Does this entry preserve expression order and checked arithmetic? Who owns the outputs on each return? |
 | `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
+| `valuePreflight` | For public value functions with a flat word ABI, do the selected and lowered workers check each domain, variant tag and unused payload word before writing any public slot? A malformed tuple returns refusal with unchanged memory. [Preflight proofs](../Vive/Compiler/ValueABI/Preflight.lean) |
 | `sourceProgram` | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
