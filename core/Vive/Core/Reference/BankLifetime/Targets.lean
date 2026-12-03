@@ -45,7 +45,7 @@ private theorem fields (base : ExceptAt ids ss us) (xs : List Value) (f : Value 
   exact prev.install (List.mem_of_getElem index)
 
 set_option maxHeartbeats 600000 in
-private theorem results (places : destinations op = some ids) (raw : runOp policy ss m op = .ok out) :
+theorem results (places : destinations op = some ids) (raw : runOp policy ss m op = .ok out) :
     ExceptAt ids ss out.slots := by
   cases op <;> cases places
   case unpack =>
@@ -81,6 +81,13 @@ def nonOwning (p : Checked) (q : CheckedProc) (i : Nat) :=
 def onlyValues (p : Checked) (q : CheckedProc) (op : Op) :=
   (destinations op).any (List.all · (nonOwning p q))
 
+theorem stored_nonOwning (shape : Stored p q ss) (kind : nonOwning p q i)
+    (slot : ss[i]! = some (.owner token xs)) : False := by
+  have holds := shape i _ slot
+  simp only [nonOwning,Bool.and_eq_true,bne_iff_ne] at kind
+  generalize layout p.records (Check.slotAt q.decl i).ty = ty at kind holds
+  cases holds <;> simp at kind
+
 theorem targets_retain (allowed : onlyValues p q op) (raw : runOp policy ss m op = .ok out)
     (shape : Stored p q out.slots) : Retains ss out.slots := by
   cases targets : destinations op <;> simp only [onlyValues,targets,Option.any_some,Option.any_none] at allowed
@@ -90,10 +97,7 @@ theorem targets_retain (allowed : onlyValues p q op) (raw : runOp policy ss m op
   by_cases at_ : i ∈ ids
   · have kind := List.all_eq_true.mp allowed i at_
     intro token xs slot
-    have holds := shape i _ slot
-    simp only [nonOwning,Bool.and_eq_true,bne_iff_ne] at kind
-    generalize layout p.records (Check.slotAt q.decl i).ty = ty at kind holds
-    cases holds <;> simp at kind
+    exact (stored_nonOwning shape kind slot).elim
   · exact results targets raw i at_
 
 end Vive.Core.Reference.BankLifetime
