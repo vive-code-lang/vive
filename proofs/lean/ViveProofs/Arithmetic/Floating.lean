@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Arithmetic.Floating.Arithmetic
-import ViveProofs.Arithmetic.Floating.SquareRoot
+import ViveProofs.Arithmetic.Floating.Machine
 
 /-!
 # VC-007 · Binary32 and binary64
@@ -24,4 +23,8 @@ source precision.
 
 `sqrt_iff` and `sqrt_agrees` specify each square root by its squared
 midpoints. `sqrt_positive_normal` covers every positive finite operand.
+
+`advance_iff` characterizes the operands, reference result and full
+successor of each floating instruction. `refusal_iff` and
+`permitted_iff` specify raw bit limits and arithmetic NaN choices.
 -/
