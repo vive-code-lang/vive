@@ -136,4 +136,13 @@ theorem Body.marker (h : Body s body t) : body.back? = some ((token t).toSite.to
   rw [h.tokens]
   simp
 
+theorem Region.close (h : Region d s t) (positive : 0 < d) :
+    ∃ u, (token u).text = "}" ∧ t = advance u := by
+  induction h with
+  | stop => omega
+  | @read d s t pos _ rest ih =>
+    by_cases zero : step d (token s).text = 0
+    · exact ⟨s,closing pos zero,rest.stopped zero⟩
+    · exact ih (by omega)
+
 end ViveProofs.Parser.Frames

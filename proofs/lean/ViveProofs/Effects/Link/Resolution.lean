@@ -46,14 +46,18 @@ def Forwarded (g : ModuleGraph) (u : UnitSource) (d : Decl) (out : FunctionDecl)
   ∃ pre, Collect g pre ∧ rename g u d = .ok (pre.all.get! n).decl ∧ Forward.Alias pre.all n ∧
     Forward.Resolves pre.all n out ∧ Forward.FromLeaf g pre.all n out
 
+def Renamed (g : ModuleGraph) (u : UnitSource) (d : Decl) (fn : FunctionDecl) :=
+  ∃ r, rename g u d = .ok r ∧ r.value = .function fn
+
 structure Origin (g : ModuleGraph) (u : UnitSource) (d : Decl) (source out : FunctionDecl) : Prop where
   parameters : out.typeParameters = source.typeParameters
   scopes : InBody source.body ↔ InBody out.body
   direct : Forward.Terminal source → out.effects = source.effects
+  renamed : Forward.Terminal source → Renamed g u d out
   chain : forwarding source → Forwarded g u d out
 
-theorem Origin.self (no : ¬forwarding src) : Origin g u d src src :=
-  ⟨rfl,Iff.rfl,fun _ => rfl,fun h => (no h).elim⟩
+theorem Origin.self (no : ¬forwarding src) (ren : Renamed g u d src) : Origin g u d src src :=
+  ⟨rfl,Iff.rfl,fun _ => rfl,fun _ => ren,fun h => (no h).elim⟩
 
 theorem same_name (root module_ state d) : (Resolve.replace root module_ state d).name = d.name := by
   cases h : state.resolved[d.name.text]? <;> simp only [Resolve.replace,h]
@@ -106,11 +110,12 @@ theorem resolved (only : Unique g u d) (qualified : (Names.collect g).qualifiedT
     have hit : state.resolved[r.name.text]? = some fn := by rw [name]; exact memo route
     obtain ⟨_,_,_,body⟩ := walk.immediate selected link
     have no : ¬InBody f.body := fun h => by have := task.mp h; simp [InBody,link] at this
+    have nonterminal : ¬ Forward.Terminal f := fun h => (Symbols.terminal _).mp h forward
     refine ⟨fn,Forward.replaces hit,header.trans params,iff_of_false no (single_return body),
-      fun h => ((Symbols.terminal _).mp h forward).elim,fun _ => ?_⟩
+      fun h => (nonterminal h).elim,fun h => (nonterminal h).elim,fun _ => ?_⟩
     exact ⟨pre,run,entry.symm ▸ made,route,walk,Forward.source qualified run walk⟩
   · have final_ := (Symbols.terminal _).mpr (show ¬forwarding raw from form.symm ▸ forward)
     exact ⟨raw,direct only qualified run checked made name shape final_,params,task,
-      fun _ => annotation,fun h => (forward h).elim⟩
+      fun _ => annotation,fun _ => ⟨r,made,shape⟩,fun h => (forward h).elim⟩
 
 end ViveProofs.Effects.Link

@@ -230,6 +230,35 @@ A terminal getter generated from a projection has an empty mask.
 [Declaration provenance](../../proofs/lean/ViveProofs/Effects/Link.lean) ·
 [Reported effects](../../proofs/lean/ViveProofs/Effects/Publication.lean)
 
+Restoration supplies distinct module names, and the module reader
+checks each procedure name and grouped getter claim. The linker can
+recover a lexical procedure and its declaring module from their
+canonical name. `restored_graph_names` combines these facts for every
+captured module, including units with frame companions. In the ordinary
+frontend, `GraphNames.effects` gives
+the exact token mask of each bound procedure. `GraphNames.scope` requires
+the singleton `spawn` mask on a public task parent. `graph_parent`
+establishes its emitted return type using the same graph certificate.
+[Captured module names](../../proofs/lean/ViveProofs/Effects/Link/Graph.lean)
+
+The located group token also survives linking. At its original
+enclosing statement index, `source_location` gives the same enclosing
+site and group, with the scope body transformed by the exact module
+resolver. `Location.scopes` identifies every emitted scope with an
+original one. `source_workers` applies the checked worker policy
+at that location. [Body renaming](../../proofs/lean/ViveProofs/Effects/Link/Bodies.lean) ·
+[Scope locations](../../proofs/lean/ViveProofs/Scheduling/Workers/Location.lean)
+
+For each scope in a captured procedure, `restored_workers` derives the
+launch plan directly from its authored statements. The linked plan has
+the same child order, optional foreground binder, exact argument arrays
+and mutable partition. Each call at its authored site selects a checked
+target whose transitive helpers satisfy the worker policy. In a readonly
+scope, the original arguments meet the shared-root rule. The theorem
+covers non-template statement bodies in ordinary frontend admission.
+[Source workers](../../proofs/lean/ViveProofs/Scheduling/Workers/Source.lean) ·
+[Plan correspondence](../../proofs/lean/ViveProofs/Scheduling/Workers/Source/Plan.lean)
+
 A forwarding declaration such as `pub run = lib.work();` inherits the
 target's result and effect annotation. [`Forward.collect_iff`](../../proofs/lean/ViveProofs/Effects/Memo.lean)
 proves the linker resolves all requests exactly when each has a finite
