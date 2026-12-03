@@ -22,7 +22,6 @@ namespace Vive.Core.Native.FloatingC
 
 open C.Floating (Worker Fragment carrier)
 open C.Scalar (Variable CType)
-open Reference.FrameOccupancy.Composition (refuses)
 namespace Workers
 
 abbrev Action := Reference.FloatingSequence.Action
@@ -47,7 +46,7 @@ inductive Chain (w : Worker) : String → List Action → Prop where
   | next (site : w.fetch label = some (.transfer f))
       (target : w.vars[dst]? = some var) (same : resultType op = some var.ty)
       (matched : Match (layout w) dst op f.next (failure f) f)
-      (refusal : refuses op → w.fetch (failure f) = some (.ret false))
+      (refusal : ScalarInstr.canTakeFailure op → w.fetch (failure f) = some (.ret false))
       (tail : Chain w f.next rest) : Chain w label ((dst, op) :: rest)
 
 def read (w : Worker) (label : String) : (actions : List Action) → Option (PLift (Chain w label actions))
@@ -57,7 +56,7 @@ def read (w : Worker) (label : String) : (actions : List Action) → Option (PLi
     | some (.transfer f) =>
       let ⟨v, place⟩ ← (w.vars[dst]?).attach
       if h : resultType op = some v.ty ∧ Match (layout w) dst op f.next (failure f) f ∧
-          (refuses op → w.fetch (failure f) = some (.ret false)) then
+          (ScalarInstr.canTakeFailure op → w.fetch (failure f) = some (.ret false)) then
         let rest ← read w f.next tail
         return ⟨.next site place h.1 h.2.1 h.2.2 rest.down⟩
       else none

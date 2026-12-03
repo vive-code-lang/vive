@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Floating.Policy
-import ViveProofs.Arithmetic.Frame
+import ViveProofs.Arithmetic.Physical
 import Vive.Core.Reference.Typing.Scalar
 import Vive.Core.Reference.Refusal
 
@@ -46,7 +46,7 @@ private theorem refusal_edge (step : ScalarStep policy slots mem dst op ⟨false
 
 /-- The input frame satisfies the physical-slot interpretation of the
     declared context at this reachable program counter. -/
-abbrev AtTypedFrame := AtFrame Typed.Realizes
+abbrev AtTypedFrame := AtPhysicalFrame
 
 theorem reachable_floating (typed : Typing.WellTyped p rootName notes)
     (atSite : AtTypedFrame p rootName notes f)

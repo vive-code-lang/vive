@@ -97,11 +97,11 @@ def finish : Status → Outcome
 
 /-- Evaluate the fixed main definition using the function it names and
     the separate worker definition inspected inside the same C unit. -/
-def run (entry wrapper worker : String) (fuel : Nat) : Outcome :=
+def run (entry wrapper worker : String) (fuel : Nat) (texts : List String := []) : Outcome :=
   match Parser.parseAdapter wrapper with
   | none => .undefined
   | some a =>
-    if entry = driver ∧ Signature a then finish (runExport wrapper worker [] 0 storage fuel)
+    if entry = driver ∧ Signature a then finish (runExport wrapper worker [] 0 storage fuel texts)
     else .undefined
 
 private theorem observation_inj {v w} (eq : observation v = observation w) : v = w := by
@@ -132,14 +132,14 @@ theorem present : Occurs driver e.unit.render ∧ Occurs e.code.call.text e.unit
   · exact List.mem_append_left _ (List.mem_of_getLast? e.code.call.last)
   · exact List.mem_append_left _ e.code.call.image.definition.member
 
-def execute := run driver e.code.call.text e.code.call.image.definition.text
-
-private theorem operates (fuel) : e.execute fuel = finish (e.code.run [] 0 storage fuel) := by
-  simp [execute,run,e.code.call.parsed,e.matched,Artifact.run]
+def execute (fuel : Nat) := run driver e.code.call.text e.code.call.image.definition.text fuel e.unit.definitions
 
 private theorem bound : Carriers e.code.call.inputs [] := by
   rw [e.inputs]
   exact ⟨rfl,by simp⟩
+
+private theorem operates (fuel) : e.execute fuel = finish (e.code.run [] 0 storage fuel) := by
+  simp [execute,run,e.code.call.parsed,e.matched,unit,program,Artifact.append e.code e.bound]
 
 private theorem good : valid e.code.call.inputs [] := by
   rw [e.inputs]

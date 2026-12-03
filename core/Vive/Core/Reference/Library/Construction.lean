@@ -34,14 +34,10 @@ def checked (p : Checked) (q : CheckedProc) (b : Bindings) : Bool :=
 theorem implements {b : Bindings} (ok : checked p q b) : Implements p q inputs b.script :=
   dialogue_sound (of_decide_eq_true ok)
 
-private def binding? (p : Checked) : Instr → Option Target
-  | .step (.call name ..) .. => (p.findProc? name).map (Dialogue.target name)
-  | _ => none
-
 /-- Recover the concrete methods from the monomorphized library body,
     and verify the entire dialogue with those targets. -/
 def bindings? (p : Checked) (q : CheckedProc) : Option {b : Bindings // checked p q b} := do
-  let [publisher,disposer] := q.code.toList.filterMap (binding? p) | none
+  let [publisher,disposer] := (callees p q).map Prod.snd | none
   let b := {publisher,disposer}
   if h : checked p q b then some ⟨b,h⟩ else none
 

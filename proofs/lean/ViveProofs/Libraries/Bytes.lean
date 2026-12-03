@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Preflight
+import ViveProofs.Libraries.Module
 import Vive.Core.Reference.Library.Bytes.Fill
 import Vive.Core.Reference.Library.Bytes.Reverse
 import Vive.Core.Reference.Library.Bytes.Order.Read
@@ -14,8 +15,11 @@ open Interleaving (valid)
 abbrev FillCertificate (s : Supplied.Snapshot) (root : String) :=
   Scalar s root [.mutbytes,.byte] .word fun _ q => PLift (Fill.Certificate q)
 
-def certifyFill (s : Supplied.Snapshot) (root := "fill") : Result (FillCertificate s root) :=
-  scalar s root _ _ fun _ q => Fill.certify? q
+def inspectFill (t : Supplied.Translation s root) : Result (FillCertificate s root) :=
+  scalarFrom t _ _ fun _ q => Fill.certify? q
+
+def certifyFill (s : Supplied.Snapshot) (root := "fill") : Result (FillCertificate s root) := do
+  inspectFill (← Supplied.certify s root)
 
 /-- Fill the entire view and return its length. The same postcondition
     holds for the expanded source and the selected Reference runner. -/
@@ -44,8 +48,11 @@ theorem FillCertificate.rejected (c : FillCertificate s root) (v : ByteView) (ba
 abbrev ReverseCertificate (s : Supplied.Snapshot) (root : String) :=
   Scalar s root [.mutbytes] .word fun _ q => PLift (Reverse.Certificate q)
 
-def certifyReverse (s : Supplied.Snapshot) (root := "reverse") : Result (ReverseCertificate s root) :=
-  scalar s root _ _ fun _ q => Reverse.certify? q
+def inspectReverse (t : Supplied.Translation s root) : Result (ReverseCertificate s root) :=
+  scalarFrom t _ _ fun _ q => Reverse.certify? q
+
+def certifyReverse (s : Supplied.Snapshot) (root := "reverse") : Result (ReverseCertificate s root) := do
+  inspectReverse (← Supplied.certify s root)
 
 /-- Every byte at index i in the resulting view comes from length−1−i.
     Only bytes inside that window can change. -/
@@ -77,9 +84,12 @@ private def resultKind : Order.Query → Kind | .equal => .boolean | .compare =>
 abbrev ReadCertificate (s : Supplied.Snapshot) (root : String) (query : Order.Query) :=
   Scalar s root [.bytes,.bytes] (resultKind query) fun p q => Order.Read p q query
 
+def inspectRead (t : Supplied.Translation s root) (query : Order.Query) : Result (ReadCertificate s root query) :=
+  scalarFrom t _ _ fun p q => Order.Read.certify? p q query
+
 def certifyRead (s : Supplied.Snapshot) (root : String) (query : Order.Query) :
-    Result (ReadCertificate s root query) :=
-  scalar s root _ _ fun p q => Order.Read.certify? p q query
+    Result (ReadCertificate s root query) := do
+  inspectRead (← Supplied.certify s root) query
 
 /-- Compare two possibly overlapping views. The first differing unsigned
     byte decides the order, with the shorter view first for equal prefixes.
@@ -99,5 +109,33 @@ theorem ReadCertificate.equal (c : ReadCertificate s root .equal) (p : Order.Pai
   rw [←p.equal_iff]
   unfold Order.Pair.equal
   split <;> simp_all
+
+inductive Member where
+  | fill | reverse | compare | equal
+  deriving DecidableEq
+
+def Member.name : Member → String
+  | .fill => "fill" | .reverse => "reverse" | .compare => "compare" | .equal => "equal"
+
+def Claim (s : Supplied.Snapshot) : Member → Type
+  | .fill => FillCertificate s "fill"
+  | .reverse => ReverseCertificate s "reverse"
+  | .compare => ReadCertificate s "compare" .compare
+  | .equal => ReadCertificate s "equal" .equal
+
+def spec : Interface Member where
+  name := "std.bytes"
+  forwarding := false
+  operations := [.fill,.reverse,.compare,.equal]
+  covers := by intro q; cases q <;> decide
+  root := Member.name
+  Claim := Claim
+  select
+    | .fill,t => inspectFill t
+    | .reverse,t => inspectReverse t
+    | .compare,t => inspectRead t .compare
+    | .equal,t => inspectRead t .equal
+
+def certifyModule (s : Supplied.Snapshot) := spec.certify s
 
 end ViveProofs.Libraries.Bytes

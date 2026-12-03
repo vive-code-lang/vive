@@ -173,11 +173,11 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
     | .standalone files => Correspondence.report files p
     | .client catalog => ⟨false,catalog,Correspondence.Selection.standalone p,p⟩
     | .package units sources => Correspondence.reportPackage units sources p
-  let prepare := p.prepareRoots
+  let reader := p.rootReader
   let exports ← roots.mapM fun q => do
     let d := q.decl
     let concrete := d.params.isEmpty && !d.isMethod
-    let (graph,named) ← if concrete then prepare d.name else do pure (← direct p d.name, [])
+    let (graph,named) ← if concrete then reader.select d.name else do pure (← direct p d.name, [])
     let names := Std.HashMap.ofList (named.map fun (i,n) => (n,i.spelling))
     let methods := graph.procs.find? fun r => (graph.methods.lookup r.decl.name).isSome
     let schedule := match methods with

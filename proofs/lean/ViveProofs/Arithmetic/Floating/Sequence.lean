@@ -22,7 +22,7 @@ namespace ViveProofs.Arithmetic.Floating
 open Vive.IEEE
 
 open Vive.Core Vive.Core.Reference
-open FrameOccupancy.Composition (Facts Matches ScalarInputs scalarPlace refuses scalar_refused)
+open FrameOccupancy.Composition (Facts Matches ScalarInputs scalarPlace)
 namespace Sequence
 
 abbrev Action := FloatingSequence.Action
@@ -115,7 +115,7 @@ private theorem choice_none (allow : Prediction.permitted pred none) : pred.refe
   | fixed => exact allow
   | rounded => obtain ⟨_, bad, _⟩ := allow; contradiction
 
-theorem refused (input : Inputs slots op pred) (allow : pred.permitted none) : refuses op :=
+theorem refused (input : Inputs slots op pred) (allow : pred.permitted none) : ScalarInstr.canTakeFailure op :=
   scalar_refused (input.result_iff.mpr (choice_none allow))
 
 private theorem ending (site : q.code[pc]? = some (.ret ok)) :

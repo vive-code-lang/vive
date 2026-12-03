@@ -17,8 +17,9 @@ providers and scalar inputs and errors. It covers partial acquisition and
 the resulting cleanup through a completed serial return. Names and reply
 projections come from resolved declarations and provider interfaces. The
 all-acquired body has its own `certifyBody` reader. Each completed
-history splits into direct calls during source evaluation and the
-implicit terminals at its exit. This covers explicit errors, postfix
+history records direct calls, nominal releases and the implicit
+terminals at its exit. `Marked.Body.Issues.residentsFirst` locates the
+releases of active loans before the first such terminal. This covers explicit errors, postfix
 propagation and guard traps within the supported statement bodies.
 `certifyWorkers` checks all the marked bodies in one selected graph.
 Its theorems apply at each prepared call and each reached worker
@@ -168,5 +169,20 @@ theorem Workers.atRequest (w : Workers input catalog root) (size : args.size = w
       meaning.Read (Marked.selectProviders w.named c) w.graph.records ∧
       meaning.Conforms ⟨entrySlots f.proc actual,trace⟩ (.request name given) :=
   w.protocols.atRequest (List.mem_of_find?_eq_some (by simpa using w.selected)) size run source marked fetch prepared
+
+/-- A live nominal drop reached in a selected marked worker has the
+value of the lexical loan or pending release at this point. -/
+theorem Workers.atRelease (w : Workers input catalog root) (size : args.size = w.proc.decl.args.length)
+    (run : Provider.Prefix w.graph policy oracle w.proc args m₀ h₀ f ks m h)
+    (source : Whole.read catalog w.named f.proc.decl.name = .ok (some (.value c))) (marked : Marked.count c ≠ 0)
+    (fetch : f.proc.code[f.pc]? = some (.step op y n)) (mark : Marked.releaseAt f.proc op = some slot)
+    (available : liveAt f.slots slot = .ok v) :
+    ∃ actual before host trace, ∃ meaning : Marked.Invocation.Meaning,
+      Marked.Started w.graph policy oracle w.proc args m₀ h₀ f.proc actual before host ks ∧
+      Marked.Observes w.graph policy oracle f.proc 0 (entrySlots f.proc actual) before host trace
+        (.request .release #[f.slots[slot]!]) m h ∧
+      meaning.Read (Marked.selectProviders w.named c) w.graph.records ∧
+      meaning.Conforms ⟨entrySlots f.proc actual,trace⟩ (.request .release #[f.slots[slot]!]) :=
+  w.protocols.atRelease (List.mem_of_find?_eq_some (by simpa using w.selected)) size run source marked fetch mark available
 
 end ViveProofs.Ownership

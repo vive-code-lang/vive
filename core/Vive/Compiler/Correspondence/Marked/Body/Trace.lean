@@ -37,7 +37,7 @@ are delayed so a run only constructs the continuations it visits. -/
 inductive Script where
   | unsupported (why : String)
   | stop (exit_ : Exit)
-  | call (name : String) (inputs : List Binding) (next : Bool → Script)
+  | call (name : Target) (inputs : List Binding) (next : Bool → Script)
   | test (pred : Test) (next : Bool → Script)
 
 def Script.protocol (ports : Ports) (index : Nat) : Script → Protocol

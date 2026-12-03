@@ -6,6 +6,15 @@ import ViveProofs.Libraries.WordMap
 /-!
 # Functional specifications of authored libraries
 
+With a `Supplied.Snapshot` of the library and its Core provider,
+`WordMap.certifyModule`, `Bytes.certifyModule` and `Search.certifyModule`
+produce a `Libraries.Complete` certificate. `Complete.exact` identifies
+every public function in the parsed source. `checked` supplies its
+operation-specific proof for the actual selected graph. For map
+bindings, `Forwarding` derives one caller per declaration. The client
+retains the entire original source capture and its provider.
+`Supplied.prepare` reuses one admission across all selections.
+
 For S-LIBRARY-032 and S-LIBRARY-035, `Libraries.WordMap.certify`
 checks lookup, membership, length, usable capacity, emptiness and
 release. `WordMap.Table.get` scans the occupied key/value pairs. The
@@ -29,7 +38,7 @@ fresh snapshot and verify that both temporary slots are released.
 `WordMap.certifyIteration` covers all seven owning iterator and
 drain operations, including recovery of an empty map, intact refusal
 on a nonempty drain and complete disposal of the remaining pairs. See `checks/WordMap.lean`
-for a client of the public provider bindings.
+for the complete module replay.
 
 For S-LIBRARY-042, `ViveProofs.Libraries.Bytes.certifyFill` and
 `certifyReverse` inspect the actual selected byte editing loops. They

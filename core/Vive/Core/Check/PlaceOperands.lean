@@ -174,66 +174,92 @@ private def source (names : Array Slot) (loc : String) (op : Op) : Line :=
     | _ => []
   {location := loc, content := .text words}
 
-private inductive Target where
+/-- A control edge names either an input instruction to relocate
+    or the first already allocated instruction of an inserted span. -/
+inductive Target where
   | original (pc : Nat)
   | inserted (pc : Nat)
   deriving Inhabited
 
-private def Target.resolve (starts : Array Nat) : Target → Nat
+def Target.resolve (starts : Array Nat) : Target → Nat
   | .original pc => starts[pc]!
   | .inserted pc => pc
 
-private structure Block where
+abbrev Link := Nat × Target × Target
+
+structure Block where
   ops : Array Instr := #[]
   lines : Array Line := #[]
-  links : List (Nat × Target × Target) := []
+  links : List Link := []
 
-private def Block.edge (b : Block) (actions : List Op) (target : Nat) (slots : Array Slot)
-    (loc : String) : Target × Block := Id.run do
-  if actions.isEmpty then return (.original target,b)
-  let mut out := b
-  for action in actions do
-    let pc := out.ops.size
-    out := {out with ops := out.ops.push (.step action (pc+1) (pc+1)), lines := out.lines.push (source slots loc action)}
-  let exit := Target.original target
-  return (.inserted b.ops.size,{out with links := (out.ops.size-1,exit,exit) :: out.links})
+def Block.append (b : Block) (ins : Instr) (line : Line) : Block :=
+  {b with ops := b.ops.push ins, lines := b.lines.push line}
+
+def Block.linear (b : Block) (actions : List Op) (slots : Array Slot) (loc : String) : Block :=
+  actions.foldl (fun out op =>
+    let next := out.ops.size + 1
+    out.append (.step op next next) (source slots loc op)) b
+
+def Block.edge (b : Block) (actions : List Op) (target : Nat) (slots : Array Slot)
+    (loc : String) : Target × Block :=
+  if actions.isEmpty then (.original target,b) else
+    let out := b.linear actions slots loc
+    let exit := Target.original target
+    (.inserted b.ops.size,{out with links := (out.ops.size-1,exit,exit) :: out.links})
+
+/-- Initial field projections for live inputs precede all relocated instructions. -/
+def Block.initial (plan : Plan) (d : Proc) (slots : Array Slot) : Block :=
+  let entry := d.args.zipIdx.flatMap fun (s,i) => if s.live then parts plan i false else []
+  { ops := entry.zipIdx.toArray.map fun (op,i) => .step op (i+1) (i+1)
+    lines := (entry.map (source slots d.location)).toArray }
+
+/-- Build a span from its required input and output field transfers.
+    The original operation and the last transfer of each arm leave
+    links to patch once all original PCs have an address. -/
+@[inline] def Block.span (b : Block) (slots : Array Slot) (ins : Instr) (line : Line)
+    (ops : List Op) (arms : Bool → List Op) : Block :=
+  let before := b.linear ops slots line.location
+  let atOp := before.ops.size
+  let b := before.append ins line
+  match ins with
+  | .step op yes no =>
+    let (a,body) := b.edge (arms true) yes slots line.location
+    let (c,body) := if op.canTakeFailure then body.edge (arms false) no slots line.location else (a,body)
+    {body with links := (atOp,a,c) :: body.links}
+  | .jump dest => {b with links := (atOp,.original dest,.original dest) :: b.links}
+  | _ => b
+
+def Block.emit (b : Block) (plan : Plan) (scope : ProcedureScope) (frame : Proc)
+    (slots : Array Slot) (ins : Instr) (line : Line) : Block :=
+  let ts := transfers plan scope frame ins
+  let ops := ts.flatMap (fun t => if t.before then parts plan t.parent true else [])
+  let arms := fun (ok : Bool) => ts.flatMap fun t => if (if ok then t.yes else t.no) then parts plan t.parent false else []
+  b.span slots ins line ops arms
+
+def assemble (plan : Plan) (scope : ProcedureScope) (d : Proc) (code : Array Instr) : Block × Array Nat := Id.run do
+  let frame := ValueInputs.bodyScope d
+  let slots := frame.slots.toArray
+  let mut b := Block.initial plan d slots
+  let mut starts := #[]
+  for h : pc in [:code.size] do
+    starts := starts.push b.ops.size
+    b := b.emit plan scope frame slots code[pc] d.body[pc]!
+  return (b,starts)
+
+def patch (starts : Array Nat) (ops : Array Instr) (link : Link) : Array Instr :=
+  let (i,a,c) := link
+  match ops[i]! with
+  | .step op .. => ops.set! i (.step op (a.resolve starts) (c.resolve starts))
+  | .jump _ => ops.set! i (.jump (a.resolve starts))
+  | _ => ops
 
 /-- Ordinary block edges carry the open fields. Whole-value instructions
     materialize a product for their duration. Both exits restore the callee's
     declared state. Reading an incomplete product fails ordinary pack admission. -/
-def lower (plan : Plan) (scope : ProcedureScope) (d : Proc) (code : Array Instr) : Proc × Array Instr := Id.run do
-  if plan.products.isEmpty then return (d,code)
-  let frame := ValueInputs.bodyScope d
-  let slots := frame.slots.toArray
-  let entry := d.args.zipIdx.flatMap fun (s,i) => if s.live then parts plan i false else []
-  let mut b : Block := {
-    ops := entry.zipIdx.toArray.map fun (op,i) => .step op (i+1) (i+1)
-    lines := (entry.map (source slots d.location)).toArray }
-  let mut starts := #[]
-  for h : pc in [:code.size] do
-    let ins := code[pc]
-    starts := starts.push b.ops.size
-    let line := d.body[pc]!
-    let ts := transfers plan scope frame ins
-    for op in ts.flatMap (fun t => if t.before then parts plan t.parent true else []) do
-      let next := b.ops.size+1
-      b := {b with ops := b.ops.push (.step op next next), lines := b.lines.push (source slots line.location op)}
-    let atOp := b.ops.size
-    b := {b with ops := b.ops.push ins,lines := b.lines.push line}
-    match ins with
-    | .step op yes no =>
-      let arms := fun (ok : Bool) => ts.flatMap fun t => if (if ok then t.yes else t.no) then parts plan t.parent false else []
-      let (a,body) := b.edge (arms true) yes slots line.location
-      let (c,body) := if op.canTakeFailure then body.edge (arms false) no slots line.location else (a,body)
-      b := {body with links := (atOp,a,c) :: body.links}
-    | .jump dest => b := {b with links := (atOp,.original dest,.original dest) :: b.links}
-    | _ => pure ()
-  let mut ops := b.ops
-  for (i,a,c) in b.links do
-    match ops[i]! with
-    | .step op .. => ops := ops.set! i (.step op (a.resolve starts) (c.resolve starts))
-    | .jump _ => ops := ops.set! i (.jump (a.resolve starts))
-    | _ => pure ()
-  return ({d with body := b.lines, labels := d.labels.map fun (n,i) => (n,starts[i]!)},ops)
+def lower (plan : Plan) (scope : ProcedureScope) (d : Proc) (code : Array Instr) : Proc × Array Instr :=
+  if plan.products.isEmpty then (d,code) else
+    let (b,starts) := assemble plan scope d code
+    let ops := b.links.foldl (patch starts) b.ops
+    ({d with body := b.lines, labels := d.labels.map fun (n,i) => (n,starts[i]!)},ops)
 
 end Vive.Core.Check.PlaceOperands

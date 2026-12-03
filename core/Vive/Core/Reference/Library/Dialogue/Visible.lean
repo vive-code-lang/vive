@@ -71,4 +71,11 @@ theorem dialogue_sound (checked : dialogue? ports p q inputs = some script) : Im
   intro σ oracle e host tag m k h
   simp only [Returned, r.sound (Supplied.trim.mp h),Runs.trim]
 
+/-- Source names and dispatch targets of the selected direct calls. -/
+def callees (p : Checked) (q : CheckedProc) : List (String × Target) :=
+  q.code.toList.filterMap fun
+    | .step (.call name ..) .. =>
+      (p.findProc? name).map fun callee => (callee.decl.sourceName,target name callee)
+    | _ => none
+
 end Vive.Core.Reference.Library.Dialogue

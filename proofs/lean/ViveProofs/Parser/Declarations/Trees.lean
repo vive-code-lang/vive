@@ -140,14 +140,12 @@ theorem module_tree (ctx : Parser.Ordinary s) :
 
 theorem parseModule_tree_iff :
     parseModule path text role = .ok m ∧ WithoutFrames m.declarations.toList ↔ SourceModule path text role m := by
-  have context {ts} (input : ParserInput path text false ts) : Parser.Ordinary (start path ts) :=
-    ⟨rfl,lexMixed_ranked (Grammar.Lexer.lexMixed_ok_iff.mpr input.1)⟩
   rw [source_iff]
   constructor
   · rintro ⟨⟨ts,t,input,parsed⟩,valid⟩
-    exact ⟨ts,t,input,(module_tree (context input)).mp ⟨parsed,valid⟩⟩
+    exact ⟨ts,t,input,(module_tree (source_ordinary input)).mp ⟨parsed,valid⟩⟩
   · rintro ⟨ts,t,input,tree⟩
-    obtain ⟨parsed,valid⟩ := (module_tree (context input)).mpr tree
+    obtain ⟨parsed,valid⟩ := (module_tree (source_ordinary input)).mpr tree
     exact ⟨⟨ts,t,input,parsed⟩,valid⟩
 
 theorem SourceModule.unique (a : SourceModule path text role x) (b : SourceModule path text role y) : x = y :=

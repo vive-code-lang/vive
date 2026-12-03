@@ -157,6 +157,11 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
     obtain ⟨x,read,done⟩ := Result.bind_ok raw
     cases done
     exact Nat.le_trans (Range.set_word_le _ _) (arg_bound valid read)
+  case countZeros side d a =>
+    obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
+    obtain ⟨x,_,done⟩ := Result.bind_ok raw
+    cases done
+    exact Nat.le_trans (Range.set_word_le _ _) (side.count_le x)
   case bin fn d a b =>
     obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
     obtain ⟨x,left,more⟩ := Result.bind_ok raw

@@ -17,6 +17,8 @@ lexing and the terminal marker at the standalone body entry point.
 
 `expression_syntax`, `statement_syntax` and `block_syntax` project the
 entire consumed segment onto its named production in any EBNF supplying
-`statementShapes`. Their premises require ordinary mode, the operator
-table guaranteed by the lexer, and plain names in the value scope.
+`statementShapes`. Their premises require ordinary mode, plain names
+in the value scope, and the operator table and decimal spellings the
+lexer guarantees. `Decimals.iff` identifies the parser’s decimal
+marker with the FLOAT class at every token position.
 -/

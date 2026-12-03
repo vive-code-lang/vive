@@ -43,6 +43,9 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) (scope : Scope) 
     ["Vive.Compiler.Correspondence.Marked.Body.Issues.terminal",
      "Vive.Compiler.Correspondence.Marked.Body.Evaluates.unique",
      "Vive.Compiler.Correspondence.Marked.Body.Responds.disposition",
+     "Vive.Compiler.Correspondence.Marked.Body.Responds.residentsFirst",
+     "Vive.Compiler.Correspondence.Marked.Body.Issues.residentsFirst",
+     "Vive.Compiler.Correspondence.Marked.release_effect",
      "Vive.Compiler.Correspondence.Marked.Body.fits_exact",
      "Vive.Compiler.Correspondence.Marked.Body.signedAdd_exact",
      "Vive.Compiler.Correspondence.Marked.Body.signedSub_exact",
@@ -51,6 +54,7 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) (scope : Scope) 
      "Vive.Compiler.Correspondence.Marked.Body.iteration"])
     ["Direct calls arise from the resolved source in lexical order, with the expected arguments. Their replies determine the branch and the value of each edited owner",
      "A propagation or explicit error starts cleanup with the owners remaining after operand evaluation and transfer",
+     "Active resident loans and their locally opened parent adapters are released from the innermost outward before the first owner terminal",
      "Each remaining marked owner reaches its designated finalizer exactly once in reverse acquisition order. A refusing replace terminal supplies the next error",
      "Checked malformed payloads switch to trap cleanup. The public result matches the success value, carried error or trap of this source invocation"]
     ["Resolved source annotations, selected helper names and declared provider contracts, including parameter modes and active word shapes. Results from selected helpers use their declared layout",
@@ -80,10 +84,13 @@ def graphClaim (catalog : Catalog) (named : Selection.Names) (p : Checked) (q : 
     | .ok _ => ProofReport.proved
       ["Vive.Compiler.Correspondence.Marked.Graph.Certificate.atReturn",
        "Vive.Compiler.Correspondence.Marked.Graph.Certificate.atRequest",
+       "Vive.Compiler.Correspondence.Marked.Graph.Certificate.atRelease",
+       "Vive.Compiler.Correspondence.Marked.Body.Issues.residentsFirst",
        "Vive.Compiler.Correspondence.Marked.Body.Issues.terminal",
        "Vive.Compiler.Correspondence.Marked.Body.Responds.disposition"]
       ["At each prepared call in a marked worker, the target and arguments follow the lexical body or take the next owner to its terminal, before the callee replies",
        "At each reached return of a marked worker, its calls follow the worker's own lexical evaluation and cleanup protocol with the actual arguments of that invocation",
+       "Active residents and locally opened adapters are released before owner cleanup, in lexical order",
        "Pending owners reach their finalizers in reverse acquisition order with the specified error precedence. The rule applies at any call depth, including while another marked caller is suspended"]
       ["Retained, resolved brace definitions and declared provider contracts with the selected helper layouts and active word shapes",
        "Any finite ordinary serial Reference prefix from a selected root with the declared arity. The claim applies at a prepared call or reached worker return"]

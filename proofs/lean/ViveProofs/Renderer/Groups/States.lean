@@ -1,0 +1,111 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ScalarC.Group
+import ViveProofs.Renderer.Groups.Leaving
+
+/-! Relation of the active worker and the two stacks. Each suspension
+    retains the caller's pre-call evidence and the original invocation.
+    The member and entry frame at the top of the stack identify the
+    history that can resume that particular caller. -/
+namespace ViveProofs.Renderer.Groups
+open Vive.Core Reference Native Reference.Machine
+open Vive.C.Scalar
+open Renderer.Workers
+open ScalarC.Group
+variable {p : Checked} {u : Vive.C.TranslationUnit} {notes : Typing.Notes} {root symbol : String}
+
+abbrev Call (b : Bridge p texts) (types : List Ty) :=
+  b.caller.proc.code[b.pc]? = some (.step (.call b.callee.key.1 types b.args []) b.yes b.no)
+
+def parked (b : Bridge p texts) (s : Slots) : Machine.Continuation :=
+  ⟨⟨b.caller.proc,b.pc,moveArgs s b.args⟩,b.args,[],b.yes,b.no⟩
+
+def saved (b : Bridge p texts) (store : Store) : Program.Saved := ⟨b.caller.worker,store,b.site⟩
+
+structure Active (img : Image p root symbol u notes) (policy : RunPolicy)
+    (f : Member p u.definitions) (start : Slots) (pc : Nat) (s : Slots) (store : Store) : Prop where
+  member : f ∈ img.members
+  atPC : pc ∈ f.pcs
+  source : Ready p root notes f.proc pc s
+  objects : Stored f store s
+  history : History img.retains policy f.proc start pc s
+
+inductive Stack (img : Image p root symbol u notes) (policy : RunPolicy) :
+    Member p u.definitions → Slots → List Machine.Continuation → List Program.Saved → Prop where
+  | empty : Stack img policy img.root start [] []
+  | call (b : Bridge p u.definitions)
+      (older : Stack img policy b.caller start parents resumes)
+      (current : Active img policy b.caller start b.pc s store)
+      (site : Call b types) (route : b.Valid notes img.retains.claims types) :
+      Stack img policy b.callee (input b s) (parked b s :: parents) (saved b store :: resumes)
+
+inductive Related (img : Image p root symbol u notes) (policy : RunPolicy) (mem : Memory) :
+    Next → Program.State → Prop where
+  | next (active : Active img policy f start pc s store)
+      (stack : Stack img policy f start rawStack targets) :
+      Related img policy mem (.next ⟨f.proc,pc,s⟩ rawStack mem) (.running f.worker ⟨Vive.C.label pc,store⟩ targets)
+  | done (same : Stored img.root store s) (published : SuppliedExit img.root.proc ok s) :
+      Related img policy mem (.stop (.returned ok s) mem) (.returned ok store)
+
+variable {img : Image p root symbol u notes} {b : Bridge p u.definitions} {f : Member p u.definitions}
+variable {s initial : Slots} {store : Store} {pc : Nat}
+
+theorem root_source (img : Image p root symbol u notes) : p.findProc? root = some img.root.proc := by
+  simpa only [img.requested] using img.root.source
+
+theorem root_resolved (img : Image p root symbol u notes) : Worker.resolve u.definitions symbol = some img.root.worker := by
+  simpa only [img.requested] using img.root.resolved
+
+theorem initial_frame (img : Image p root symbol u notes) (typed : Typing.WellTyped p root notes)
+    (has : Initialized img.root.proc slots) (cells : Stored img.root store slots) :
+    Related img policy m (.next ⟨img.root.proc,0,slots⟩ [] m) (Program.start u.definitions symbol store) := by
+  simp only [Program.start,root_resolved img,img.root.entry.2.2.2.2.1]
+  exact .next ⟨img.first,img.root.entry.2.2.2.2.2,Ready.start typed (root_source img) (initialized_entry has),
+    cells,.entry⟩ .empty
+
+private theorem found_member (f : Member p texts) : p.procs.find? (·.decl.name == f.key.1) = some f.proc := by
+  simpa using f.source
+
+private theorem source_call (site : Call b types) :
+    advance p policy ⟨b.caller.proc,b.pc,s⟩ rawStack m =
+      .ok (.next ⟨b.callee.proc,0,input b s⟩ (parked b s :: rawStack) m) := by
+  unfold Call at site
+  have ordinary : b.callee.proc.decl.nativeLeaf.isSome = false := by
+    have h := b.callee.entry.1
+    simp [Typing.body] at h
+    simp [h.1]
+  simp [advance,site,prepare,findProc,found_member,ordinary,parked,frame,input,pure,Except.pure,bind,Except.bind]
+
+theorem calling (typed : Typing.WellTyped p root notes) (known : b.callee ∈ img.members)
+    (site : Call b types) (valid : b.Valid notes img.retains.claims types)
+    (active : Active img policy b.caller initial b.pc s store)
+    (stack : Stack img policy b.caller initial rawStack saved_) :
+    ∃ next, advance p policy ⟨b.caller.proc,b.pc,s⟩ rawStack m = .ok next ∧
+      Related img policy m next (Program.enter u.definitions b.site b.caller.worker store saved_) := by
+  refine ⟨_,source_call site,?_⟩
+  have passed := entered valid active.objects active.source.supplied
+  have name := valid.1
+  have resolve : Worker.resolve u.definitions b.site.symbol = some b.callee.worker := name ▸ b.callee.resolved
+  simp only [Program.enter,resolve,passed,b.callee.entry.2.2.2.2.1]
+  exact .next ⟨known,b.callee.entry.2.2.2.2.2,ready_call typed valid site active.source active.objects,
+    aligned valid active.objects active.source.supplied,.entry⟩ (.call b stack active site valid)
+
+theorem returning (typed : Typing.WellTyped p root notes) (active : Active img policy f initial pc s store)
+    (stack : Stack img policy f initial rawStack saved_) (site : f.proc.code[pc]? = some (.ret flag)) :
+    ∃ next, advance p policy ⟨f.proc,pc,s⟩ rawStack m = .ok next ∧
+      Related img policy m next (Program.finish flag store saved_) := by
+  have required := active.source.suppliedExit typed f.entry.2.1 active.objects site
+  cases stack with
+  | empty =>
+    refine ⟨.stop (.returned flag s) m, by simp [advance,site,pure,Except.pure],.done active.objects required⟩
+  | @call start parents resumes slots objects ts b earlier before callAt valid =>
+    have seen := returns_at pc active.atPC site
+    have end_ := (atExit valid flag) seen
+    refine ⟨.next ⟨b.caller.proc,b.resumes flag,restored slots b.args s⟩ parents m,?_,?_⟩
+    · simp [advance,site,pure,Except.pure,parked,restored,Bridge.resumes,after,restoreParents]
+    simp only [Program.finish,saved,end_.1]
+    apply Related.next _ earlier
+    refine ⟨before.member,end_.2.1,ready_resume before.source callAt valid seen required,
+      aligned_resume valid before.objects active.objects active.history,?_⟩
+    exact .call before.history callAt prepare (found_member b.callee) active.history site
+
+end ViveProofs.Renderer.Groups

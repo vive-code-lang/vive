@@ -43,8 +43,8 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
     if ← truth (← eval c expr) then inScope <| block c y.toList
     else inScope <| block c n.toList
   | .matchValue _ e arms =>
-    let value ← eval c e
     inScope do
+      let value ← eval c e
       let mut hit := false
       for arm in arms.toList.attach do
         if ← pattern c.types arm.val.1 arm.val.2.1 value then
@@ -74,12 +74,16 @@ def entry (c : Expression.Source) (params : Array Surface.ParamDecl) : Action Un
     let (_, ty) := c.fn.params[i]!
     let value := Atom.input i
     if c.types.isResource ty then
-      unless param.mode == .view || param.mode == .edit do missing "requires an incoming owner grant"
-      grant param.name (param.mode == .view) value
-    else
-      unless ty == .view .bytes do
-        checked param.name.toSite (← readResult (domain c.types ty)) value
-      bindName param.name (.atom value)
+      match param.mode with
+      | .view | .edit => grant param.name (param.mode == .view) value
+      | .take => takeInput param.name value (← readResult (finalizer c ty.spelling))
+      | .value => missing "requires an owner parameter mode"
+    else bindName param.name (.atom value)
+  -- The invocation owns all taking parameters before any entry guard.
+  for (param,i) in params.zipIdx do
+    let (_,ty) := c.fn.params[i]!
+    unless c.types.isResource ty || ty == .view .bytes do
+      checked param.name.toSite (← readResult (domain c.types ty)) (.input i)
 
 structure Procedure where
   ports : Ports

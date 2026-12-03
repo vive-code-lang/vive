@@ -253,4 +253,26 @@ theorem ref_field_read (dst src field : String) :
       (fun env => ["ref.field",env.argument dst,env.argument src,field]) :=
   operands_read _
 
+structure Requests where
+  outer : Std.HashSet String := {}
+  modes : Std.HashMap String CallMode := {}
+
+def Requests.add (r : Requests) (place : String) (request : CallMode) : Requests :=
+  let old := r.modes[place]?
+  let mode := merged old request
+  if r.outer.contains place ∧ old != some mode then
+    {r with modes := r.modes.insert place mode}
+  else r
+
+def requests (s : State) : Requests := ⟨s.outer, s.captures⟩
+
+/-- Registering a use in the source reader has the same effect on
+    lexical capture modes as the production lookup. -/
+theorem requests_eq (run : captureUse place mode s = .ok () t) :
+    requests t = (requests s).add place mode := by
+  rw [capture] at run
+  cases (EStateM.Result.ok.inj run).2
+  simp only [note, requests, Requests.add]
+  split <;> rfl
+
 end Vive.Compiler.Correspondence.Framed
