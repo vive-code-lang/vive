@@ -18,9 +18,9 @@ open Vive.C.Scalar
 
 abbrev Key := String × String
 
-abbrev Entry (q : CheckedProc) (w : Worker) :=
+abbrev Entry (q : CheckedProc) (w : Worker) (pcs : List Nat) :=
   Typing.body q ∧ Workers.Signature q w ∧ VacantLocals q q.decl.locals.length ∧
-    (∀ s ∈ q.decl.locals, s.live = false) ∧ w.entry = C.label 0 ∧ 0 ∈ Workers.positions q w
+    (∀ s ∈ q.decl.locals, s.live = false) ∧ w.entry = C.label 0 ∧ 0 ∈ pcs
 
 structure Member (p : Checked) (texts : List String) where
   key : Key
@@ -28,15 +28,16 @@ structure Member (p : Checked) (texts : List String) where
   source : p.findProc? key.1 = some proc
   definition : Definition texts key.2
   resolved : Worker.resolve texts key.2 = some definition.worker
-  entry : Entry proc definition.worker
+  pcs : List Nat
+  entry : Entry proc definition.worker pcs
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
-abbrev Member.pcs (f : Member p texts) := Workers.positions f.proc f.worker
 
 def member (p : Checked) (texts : List String) (key : Key) : Result (Member p texts) :=
   match src : p.findProc? key.1, dst : Worker.locate key.2 texts with
   | some q,some d =>
-    if h : Entry q d.worker then .ok ⟨key,q,src,d,by rw [Worker.resolve,dst]; rfl,h⟩
+    let pcs := Workers.positions q d.worker
+    if h : Entry q d.worker pcs then .ok ⟨key,q,src,d,by rw [Worker.resolve,dst]; rfl,pcs,h⟩
     else .error s!"{key.1}: unsupported scalar frame"
   | none,_ => .error s!"{key.1}: missing source worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"
@@ -83,6 +84,39 @@ instance (b : Bridge p texts) : Decidable (b.Route notes claims i j) := by
   unfold Route
   split <;> infer_instance
 
+/-- The first argument referring to a given caller object. The witness
+    records equivalence to the original scan, including its first-match
+    semantics when pointer arguments repeat. -/
+private structure References (b : Bridge p texts) where
+  read : Place → Option Nat
+  agrees : ∀ place, read place = b.site.referent b.caller.worker.address (b.caller.worker.address place)
+
+private def references (b : Bridge p texts) : References b :=
+  let places := b.caller.worker.vars.map Variable.place
+  let cell := fun (arg : Actual) => if arg.pointer then some (places.idxOf arg.place) else none
+  let targets := b.site.args.map cell
+  ⟨fun place =>
+      let sought := some (places.idxOf place)
+      targets.findIdx? (· == sought),
+    by
+      intro place
+      simp only [targets,List.findIdx?_map,Invocation.referent,Worker.address]
+      congr 1
+      funext arg
+      cases eq : arg.pointer <;> simp [Function.comp_apply,cell,places,eq]⟩
+
+private def preparedRoute (refs : References b) : Decidable (Route b notes claims i j) := by
+  unfold Route
+  split
+  · unfold Binding
+    rw [← refs.agrees]
+    infer_instance
+  · infer_instance
+
+private def allRoutes (refs : References b) : Decidable (∀ pair ∈ b.args.zipIdx, b.Route notes claims pair.1 pair.2) :=
+  letI (i j : Nat) : Decidable (b.Route notes claims i j) := preparedRoute refs
+  inferInstance
+
 abbrev ProvidesAfter (args : List Nat) (q : Proc) (before after_ : Typing.Frame) (ok : Bool) :=
   ∀ i ∈ List.range after_.size, Typing.Holds after_ i true →
     (i ∉ args → Typing.Holds before i true) ∧
@@ -105,7 +139,10 @@ abbrev Valid (b : Bridge p texts) (notes : Typing.Notes) (claims : List Transfer
   b.args.length = b.callee.worker.params.length ∧ b.site.args.length = b.args.length ∧
   (∀ pair ∈ b.args.zipIdx, b.Route notes claims pair.1 pair.2) ∧ b.Exit notes types true ∧ b.Exit notes types false
 
-instance (b : Bridge p texts) : Decidable (b.Valid notes claims types) := by unfold Valid; infer_instance
+instance validate (b : Bridge p texts) (notes claims types) : Decidable (b.Valid notes claims types) := by
+  letI : Decidable (∀ pair ∈ b.args.zipIdx, b.Route notes claims pair.1 pair.2) := allRoutes (references b)
+  unfold Valid
+  infer_instance
 
 end Bridge
 end Vive.Core.Native.ScalarC.Group
