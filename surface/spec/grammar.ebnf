@@ -6,7 +6,20 @@ reserved-word = "module" | "import" | "pub" | "domain" | "sum" | "resource" | "t
               | "match" | "scope" | "break" | "continue" | "unsafe" | "spawn" | "await"
               | "true" | "false" ;
 logical-program = logical-declaration, { logical-declaration } ;
-logical-declaration = logical-type-decl | code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
+(* Private ambient primitives and formulas use a precision-qualified
+   operation. Only native_expr accepts a group of results. *)
+ambient-name = CORE-NAME | family-name ;
+ambient-declaration = "private", "ambient", ambient-name, ( "f32" | "f64" ), ".", ambient-operation, NEWLINE ;
+ambient-operation = ambient-name | ( "expr" | "call_expr" ), ambient-expression
+                  | "region_expr", [ "ordered" ], ambient-expression
+                  | "native_expr", ( ambient-expression | "[", ambient-expressions, "]" ) ;
+ambient-expressions = ambient-expression, { ",", ambient-expression } ;
+ambient-expression = ambient-term, { ambient-operator, ambient-term } ;
+ambient-bits = INT | "(", ambient-bits, ")" ;
+ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
+             | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
+ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
+logical-declaration = ambient-declaration | logical-type-decl | code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | "fragment", CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME } ], ")", NEWLINE,
                       INDENT, logical-line, { logical-line }, DEDENT
@@ -176,9 +189,13 @@ frame-states = frame-state, { ",", frame-state } ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
 logical-group = [ "edit" | "take" | "val" | "?" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
 logical-statements = { logical-line | logical-control } ;
+(* Packed stores resolve the width (u16, u24, u32, u48 or u64) after
+   family substitution. The order, index and value are expressions. *)
+frame-index-store = ( CORE-NAME | family-name ), ".", ( CORE-NAME | family-name ), "(", logical-value, ")",
+                    "[", logical-value, "]", [ "?" ], "=", logical-value ;
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
-frame-assignment = frame-place, { ",", frame-place }, "=", logical-values ;
+frame-assignment = frame-index-store | frame-place, { ",", frame-place }, "=", logical-values ;
 frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", logical-value, "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
 logical-membership-set = code-set | BYTE-STRING | "[", [ code-number, { ",", code-number } ], "]" ;
