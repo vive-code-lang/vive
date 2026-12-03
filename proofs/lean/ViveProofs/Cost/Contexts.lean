@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing
-import ViveProofs.Cost.Typing
+import ViveProofs.Cost.Precision
 
 /-! The context reader processes the tail before the head, propagates
     the first failure, and calls the sparse solver for each concrete
@@ -24,7 +24,11 @@ def demands (p : Checked) (plan : CallFrame.Plan) (calls : List Call) :=
   weight (fun c => Propagation.generated (rules p plan c.proc) c.proc.code c.batches) calls
 
 def limit (qs : List CheckedProc) :=
-  weight (fun q => if body q then Typing.budget q.code.size q.decl.slots.length else 0) qs
+  weight (fun q => if body q then Typing.budgetFor q.code.size q.decl.slots else 0) qs
+
+def edgeLimit (p : Checked) (plan : CallFrame.Plan) (qs : List CheckedProc) :=
+  weight (fun q => if body q then
+    Typing.precision q.decl.slots * Typing.edgeCount (env p q.decl plan) q.code else 0) qs
 
 private abbrev Batches (p : Checked) (plan : CallFrame.Plan) (q : CheckedProc) :=
   Propagation.Trace (rules p plan q) q.code (Propagation.first (rules p plan q) q.code)
@@ -103,11 +107,8 @@ theorem Read.complete (run : Read p plan qs cs result) (ok : result.isOk) :
   | invoke _ yes _ ih => simp [yes,ih rfl]
 
 private theorem local_bound (ran : Batches p plan q ws out) :
-    Propagation.Bounded (rules p plan q) q.code ws (Typing.budget q.code.size q.decl.slots.length) 3 := by
-  obtain ⟨ys,trace,cap,_⟩ := Typing.infer_cost (env p q.decl plan) q.code
-  have eq := (trace.unique ran).1
-  subst ws
-  simpa only [rules,env,List.size_toArray] using cap
+    Propagation.Bounded (rules p plan q) q.code ws (Typing.budgetFor q.code.size q.decl.slots) 3 := by
+  simpa [rules,env] using Typing.refined ran
 
 /-- Early failure may skip other procedures. Each actual call consumes
     at most its own site's budget regardless of recursion between bodies. -/
@@ -124,6 +125,17 @@ theorem Read.cost (run : Read p plan qs cs result) :
     simp only [sites,demands,limit,Worklist.weight_cons,yes,if_true] at ih ⊢
     omega
 
+/-- The sharper bound charges each body for its potential outgoing
+    edges, with multiplicity if two outcomes target the same site. -/
+theorem Read.edges (run : Read p plan qs cs result) : demands p plan cs ≤ edgeLimit p plan qs := by
+  induction run with
+  | finish => simp [demands,edgeLimit]
+  | failure _ ih => simp only [edgeLimit,Worklist.weight_cons] at ih ⊢; omega
+  | skip _ no ih => simpa [edgeLimit,no] using ih
+  | invoke _ yes trace ih =>
+    have local_ := Typing.edges trace
+    simpa [demands,edgeLimit,yes,rules,env] using Nat.add_le_add local_ ih
+
 def instructions (qs : List CheckedProc) := weight (fun q => q.code.size) qs
 
 /-- `s` bounds the number of slots in a declaration. The extra one
@@ -136,10 +148,10 @@ theorem limit_le (qs : List CheckedProc) (s : Nat) (width : ∀ q ∈ qs, q.decl
     obtain ⟨w,rest⟩ := List.forall_mem_cons.mp width
     have h : Typing.height q.decl.slots.length ≤ Typing.height s :=
       Nat.add_le_add_right (Nat.mul_le_mul w (Nat.add_le_add_right w 2)) 2
-    have scale := Nat.mul_le_mul_left q.code.size h
+    have scale := Nat.mul_le_mul_left q.code.size (Nat.le_trans (Typing.precision_le q.decl.slots) h)
     specialize ih rest
     simp only [limit,instructions,Worklist.weight_cons,List.length_cons,Nat.add_mul] at ih ⊢
-    split <;> simp only [Typing.budget] at ih ⊢ <;> omega
+    split <;> simp only [Typing.budgetFor] at ih ⊢ <;> omega
 
 /-- The measured context reader returns the frame tables stored in a
     successful typing certificate. It invokes inference exactly once
