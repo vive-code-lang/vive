@@ -25,7 +25,7 @@ Each compile and reference row is a complete new CLI process. The stable export 
 
 ## Reproduce
 
-From `core/`, use built compilers as `PARENT` and `CANDIDATE`, and an isolated physical core as `CPU`. The whole-sort and weave runners also need `CC`, `CXX` and `RUSTC`.
+From `core/` in the `7b4d127ab9` checkout containing the workload and its DefraDB inputs, use built compilers as `PARENT` and `CANDIDATE`, and an isolated physical core as `CPU`. The whole-sort and weave runners also need `CC`, `CXX` and `RUSTC`.
 
 ```sh
 python3 bench/optimizer/paired_algorithms.py --workload stable --parent "$PARENT" --candidate "$CANDIDATE" \

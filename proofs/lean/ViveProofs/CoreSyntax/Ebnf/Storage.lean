@@ -1,0 +1,58 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Ebnf.Words
+import ViveProofs.CoreSyntax.Header.Foreign
+import Vive.Core.LiteralTable
+
+/-! The typed-storage EBNF enumerates the provider modes and table
+    widths read by the Core declaration parser. -/
+namespace ViveProofs.CoreSyntax.Ebnf
+open Grammar (Rule Rules)
+open Grammar.Rule (literal ref)
+open Vive.Core (tableWidth)
+local infixr:60 " ⋅ " => Rule.seq
+
+def modeRule :=
+  Rule.alt (Rule.optional (literal "threadsafe") ⋅ literal "nounwind" ⋅ Rule.optional (literal "noescape"))
+    (literal "transfer" ⋅ literal "nounwind")
+
+def widthRule := Rule.alt (literal "u8") (Rule.alt (literal "u16") (Rule.alt (literal "u32") (literal "u64")))
+
+structure Storage (g : Rules) : Prop where
+  mode : g.lookup "foreign-mode" = some modeRule
+  width : g.lookup "table-width" = some widthRule
+
+instance : Decidable (Storage g) :=
+  decidable_of_iff (g.lookup "foreign-mode" = some modeRule ∧ g.lookup "table-width" = some widthRule)
+    ⟨fun ⟨a,b⟩ => ⟨a,b⟩, fun h => ⟨h.mode,h.width⟩⟩
+
+theorem provider_mode_iff (linked : Storage g) :
+    Accepts g (ref "foreign-mode") ws ↔ ∃ m, ws = Header.providerMode m := by
+  rw [reference linked.mode,modeRule,choice,sequence]
+  simp only [keyword,optional,literal_iff]
+  constructor
+  · rintro (⟨_,_,rfl,mode,_,rfl,no⟩ | ⟨_,rfl,rfl⟩)
+    · rcases mode with rfl | rfl <;> rcases no with rfl | rfl
+      · exact ⟨.localCall,rfl⟩
+      · exact ⟨.noescape,rfl⟩
+      · exact ⟨.threadSafe,rfl⟩
+      · exact ⟨.threadSafeNoescape,rfl⟩
+    · exact ⟨.transport,rfl⟩
+  · rintro ⟨m,rfl⟩
+    cases m with
+    | localCall => exact .inl ⟨[],_,rfl,.inl rfl,_,rfl,.inl rfl⟩
+    | noescape => exact .inl ⟨[],_,rfl,.inl rfl,_,rfl,.inr rfl⟩
+    | threadSafe => exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,_,rfl,.inl rfl⟩
+    | threadSafeNoescape => exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,_,rfl,.inr rfl⟩
+    | transport => exact .inr ⟨_,rfl,rfl⟩
+
+theorem table_width_iff (linked : Storage g) :
+    Accepts g (ref "table-width") ws ↔ ∃ name w, ws = [name] ∧ tableWidth name = .ok w := by
+  rw [reference linked.width]
+  simp only [widthRule,choice,literal_iff]
+  constructor
+  · rintro (rfl | rfl | rfl | rfl) <;> exact ⟨_,_,rfl,rfl⟩
+  · rintro ⟨name,w,rfl,h⟩
+    unfold tableWidth at h
+    split at h <;> cases h <;> simp
+
+end ViveProofs.CoreSyntax.Ebnf

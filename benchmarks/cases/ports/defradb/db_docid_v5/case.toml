@@ -1,3 +1,4 @@
+application = "defradb"
 source = "ports/defradb/docid_v5/uuid.vive"
 procedure = "docid_v5"
 description = "Hash the fixed namespace and each stored 59-byte CID string into a UUIDv5 seed"

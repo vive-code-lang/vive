@@ -5,9 +5,11 @@ import Vive.Core.Reference.FrameOccupancy.Allocation
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
 
+variable {resources : Resources}
+
 /-- A transfer proves the abstract successor and accounts for the complete
     physical value at every overwritten position. -/
-structure Handled (rs : List Record) (args s : Slots) (m : Memory) (out : Effect) (e : Edges) : Prop where
+structure Handled [Resources] (rs : List Record) (args s : Slots) (m : Memory) (out : Effect) (e : Edges) : Prop where
   next : e.observed rs args out
   cost : Asset.capacity.frame s ≤ m.held → Ownership.Step s m out
 

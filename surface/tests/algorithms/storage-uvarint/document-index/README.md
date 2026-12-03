@@ -19,6 +19,7 @@ Run the standalone byte histories and the public Rust constructors separately:
 
 ```sh
 python3 surface/tests/algorithms/storage-uvarint/document-index/check.py
+./benchmarks/bench inputs defradb
 python3 surface/tests/algorithms/storage-uvarint/host.py /path/to/defradb.rs inline --document-index
 ```
 

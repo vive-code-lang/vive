@@ -1,0 +1,46 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Floating.Conversion.Signed
+import ViveProofs.Renderer.Floating.Conversion.Unsigned
+
+/-!
+# VC-007 · IEEE instructions in emitted C
+
+`Vive.Core.Native.FloatingC.inspect?` reads the actual text from the
+scalar instruction emitter and validates the operands, operations,
+destination and labels. `emitted_step` proves that its execution in
+the C model realizes a permitted Core successor for any `IEEEPlatform`.
+The input slots must have corresponding C objects and the destination
+must be writable and distinct from other homes. The target assumption
+covers numerical results of strict floating operations. The analysis
+observes the raw result bits and the store.
+
+`certifyFile` checks an entire definition from the prepared lowering of
+captured source files. `issued_refinement` and `issued_canonical` give
+termination and result agreement for every declared input, with either
+permitted or canonical NaNs. `issued_status` covers every finite prefix.
+
+`issued_required` and `required_status` restrict the numerical
+assumptions to the primitives in the selected definition. `issued_bits`
+proves deterministic results for any platform when the function only
+operates on encodings. `Header.linked_refinement` and `linked_reference`
+compose these results with the parsed `ieee.h` helpers and their scope
+in the rendered C unit, including byte-exact bitcasts and concrete
+selection of the library or builtin square root.
+
+`Flow.certifyFile` also supports word computations, comparisons,
+jumps and cycles between floating operations. `Flow.issued_required`
+tracks every finite execution prefix and `Flow.Paired.terminates`
+proves a fuel bound when all control-flow edges advance. If the
+arithmetic consists of integer-to-float conversions, each permitted
+result is unique and `Flow.issued_unique` gives deterministic agreement.
+`Flow.Optimized.certifyFile` connects such a worker through optimizer
+correspondence to the original procedure’s public observations.
+
+`Conversion.certify` recovers a public result formula from its source
+worker and also certifies the optimizer and emitted C definition.
+`Conversion.signed_iff` establishes the nearest-even result of the
+standard signed integer conversion through the stored output bits.
+`Conversion.unsigned_iff` establishes the exact integer result and
+refusal domain of ceiling and truncation for every binary64 encoding,
+using only the scalar C integer model.
+-/

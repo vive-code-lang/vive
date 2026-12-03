@@ -8,14 +8,22 @@
 #include <string.h>
 #ifdef __GLIBC__
 #include <signal.h>
+#include <sys/mman.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#endif
+#if defined(__x86_64__)
+#include <xmmintrin.h>
 #endif
 #pragma STDC FENV_ACCESS ON
 
 bool vive_evaluate(uint64_t, uint64_t, uint64_t, uint64_t *);
 void check_wide(void);
+void check_cost(void);
 void check_half(void);
+void binary_rows(void);
+bool vive_row_shift(uint8_t *, size_t, uint64_t, uint64_t);
+bool vive_row_chain(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 
 static float decode(uint32_t bits) {
     float x;
@@ -38,6 +46,10 @@ static bool reference(unsigned op, uint64_t a, uint32_t b, uint64_t *out) {
 }
 
 int main(void) {
+    /* Each lap must see the preceding store. The final word is 32.0f. */
+    uint8_t row[33*4] = {0};
+    assert(vive_row_shift(row, sizeof(row), 4, 32));
+    assert(memcmp(row + 32*4, (uint8_t[]){0, 0, 0, 0x42}, 4) == 0);
     check_wide();
     check_half();
     const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
@@ -46,6 +58,18 @@ int main(void) {
         0x7fc12345, 0x4affffff, 0x4b000000, 0x4effffff, 0x4f000000, 0xcf000000, 0xcf000001};
     for (size_t m = 0; m < 4; ++m) {
         assert(fesetround(modes[m]) == 0);
+        binary_rows();
+        check_cost();
+#if defined(__x86_64__)
+        unsigned saved = _mm_getcsr();
+        const unsigned subnormal[] = {0x40, 0x8000, 0x8040};
+        for (unsigned i = 0; i < 3; ++i) {
+            _mm_setcsr(saved | subnormal[i]);
+            binary_rows();
+            check_cost();
+        }
+        _mm_setcsr(saved);
+#endif
         for (unsigned op = 0; op < 4; ++op)
             for (size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i)
                 for (size_t j = 0; j < (op == 1 ? sizeof(cases)/sizeof(cases[0]) : 1); ++j) {
@@ -63,15 +87,25 @@ int main(void) {
     uint64_t untouched = 143;
     assert(!vive_evaluate(0, UINT64_C(1) << 32, 0, &untouched) && untouched == 143);
 #ifdef __GLIBC__
+    /* Lane five traps on the addition in (+inf * -1) + inf. */
+    uint8_t x[32*4] = {0}, y[32*4] = {[5*4+2] = 0x80, [5*4+3] = 0xbf};
+    for (size_t i = 0; i < 32; ++i) x[4*i+3] = 0x80;
+    x[5*4+2] = 0x80;
+    x[5*4+3] = 0x7f;
+    uint8_t *out = mmap(NULL, sizeof(x), PROT_READ | PROT_WRITE, MAP_ANONYMOUS | MAP_SHARED, -1, 0);
+    assert(out != MAP_FAILED);
     pid_t pid = fork();
     assert(pid >= 0);
     if (!pid) {
         feclearexcept(FE_ALL_EXCEPT);
         feenableexcept(FE_INVALID);
-        vive_evaluate(1, 0, 0x7f800000, &untouched);
+        vive_row_chain(x, sizeof(x), y, sizeof(y), out, sizeof(x), 32);
         _exit(0);
     }
     int status;
     assert(waitpid(pid, &status, 0) == pid && WIFSIGNALED(status) && WTERMSIG(status) == SIGFPE);
+    for (size_t i = 0; i < sizeof(x); ++i)
+        assert(out[i] == (i < 5*4 && i % 4 == 3 ? 0x80 : 0));
+    munmap(out, sizeof(x));
 #endif
 }

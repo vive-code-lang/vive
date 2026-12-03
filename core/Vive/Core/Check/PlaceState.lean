@@ -57,7 +57,7 @@ structure PlaceLoans where
   ancestors : Std.HashMap Nat Int := {}
   deriving Inhabited
 
-private def adjust (counts : Std.HashMap Nat Nat) (root : Nat) (add : Bool) :=
+def PlaceLoans.adjust (counts : Std.HashMap Nat Nat) (root : Nat) (add : Bool) :=
   let n := counts.getD root 0
   if add then counts.insert root (n+1) else if n ≤ 1 then counts.erase root else counts.insert root (n-1)
 
@@ -70,7 +70,7 @@ private def endpoint (tree : Std.HashMap Nat Int) (rank stop : Nat) (by_ : Int) 
     i := i + (i - (i &&& (i-1)))
   return tree
 
-private def PlaceLoans.change (loans : PlaceLoans) (places : Option Places) (slot : Slot)
+def PlaceLoans.change (loans : PlaceLoans) (places : Option Places) (slot : Slot)
     (parent : Nat) (add : Bool) : PlaceLoans := Id.run do
   let prior := loans.roots.contains parent
   let roots := adjust loans.roots parent add
@@ -85,18 +85,22 @@ private def PlaceLoans.change (loans : PlaceLoans) (places : Option Places) (slo
   let ancestors := endpoint (endpoint loans.ancestors (first+1) ps.first.size delta) stop ps.first.size (-delta)
   return {loans with descendants,ancestors}
 
-def PlaceLoans.ofState (places : Option Places) (slots : Array Slot) (state : Array SlotState) :=
-  state.toList.zipIdx.foldl (fun (loans : PlaceLoans) (s,i) =>
-    s.parents.foldl (fun acc root => acc.change places slots[i]! root true) loans) {}
+def PlaceLoans.ofState (places : Option Places) (slots : Array Slot) (state : Array SlotState) : PlaceLoans := Id.run do
+  let mut loans : PlaceLoans := {}
+  for h : i in [:state.size] do
+    for parent in state[i].parents do
+      loans := loans.change places slots[i]! parent true
+  return loans
+
+@[inline] def PlaceLoans.writes (op : Op) := op.foldOperands [] (fun changed role i => match role with
+  | .read | .address => changed | _ => i :: changed) (fun acc _ => acc)
 
 def PlaceLoans.after (loans : PlaceLoans) (places : Option Places) (slots : Array Slot)
     (old next : Array SlotState) (op : Op) : PlaceLoans := Id.run do
   if op matches .bank .cleanup then return ofState places slots next
-  let writes := op.foldOperands [] (fun changed role i => match role with
-    | .read | .address => changed | _ => i :: changed) (fun acc _ => acc)
   let mut loans := loans
   let mut done : Std.HashSet Nat := {}
-  for i in writes do
+  for i in writes op do
     let before := old[i]!
     let value := next[i]!
     if before == value then continue

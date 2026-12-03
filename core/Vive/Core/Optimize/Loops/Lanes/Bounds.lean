@@ -62,6 +62,14 @@ private theorem minimum_eval (test : Test) (yes no : Value) (fits : test.isMinim
 theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
     (observed : term.eval? input values = some w) : w.toNat ≤ term.upperBound bounds := by
   cases term with
+  | gather slot layout index =>
+    cases h : gatherAddress? input values slot layout index with
+    | none => simp [Term.eval?,h] at observed
+    | some atView =>
+      obtain ⟨view,i⟩ := atView
+      simp [Term.eval?,h] at observed
+      subst w
+      exact UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits view input.mem i.toNat layout)
   | read span =>
     cases h : span.address? input with
     | none => simp [Term.eval?,h] at observed
@@ -70,8 +78,15 @@ theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
       simp [Term.eval?,h] at observed
       subst w
       exact UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits view input.mem i.toNat span.layout)
-  | extent => exact extent_bound w
+  | extent | truncWord => exact extent_bound w
   | scalar op => exact Term.scalar_bound op observed
+  | zeros side x =>
+    cases hx : x.eval? input values with
+    | none => simp [Term.eval?,hx] at observed
+    | some value =>
+      simp [Term.eval?,hx] at observed
+      subst w
+      exact side.count_le value
   | magnitude x =>
     cases hx : x.eval? input values with
     | none => simp [Term.eval?,hx] at observed
@@ -140,6 +155,12 @@ theorem Body.prepared_bound (body : Body) (prepared : body.prepare? input = some
       (v.boundArg body.upperBounds) := by
   have got := (Option.filter_eq_some.mp prepared).1
   exact v.bound_of_eval (body.values_bounded got) observed
+
+/-- A fitted table extent covers every byte of the selected field. -/
+theorem gather_fitted (bound : Bounded values bounds) (index : Value)
+    (observed : index.eval? input values = some w)
+    (fits : gatherExtent bounds layout index ≤ len) : w.toNat + layout.bytes ≤ len :=
+  Nat.le_trans (Nat.add_le_add_right (index.bound_of_eval bound observed) layout.bytes) fits
 
 private theorem Test.fitted_passes (test : Test) (bound : Bounded values bounds)
     (fit : test.fitted bounds = true) (got : test.eval? input values = some answer) : answer = true := by

@@ -1,6 +1,6 @@
 # Historical direct Rust host integration
 
-This patch records the standalone Rust control measured below. For the current port, run [the DefraDB installer](../../../../../ports/defradb/README.md). It generates the C workers, installs their Rust bindings and configures Cargo.
+This patch records the standalone Rust control measured below. For the current port, run [the DefraDB installer](https://github.com/vive-code-lang/defradb). It generates the C workers, installs their Rust bindings and configures Cargo.
 
 The historical patch targets `sourcenetwork/defradb.rs` at
 `76e33a06a85d4e5108a59f2aac92070df70e51de`. It replaces the public ordering

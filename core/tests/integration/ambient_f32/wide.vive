@@ -14,6 +14,17 @@ private ambient short_llrint f32.llrint
 private ambient long_lrint f64.lrint
 private ambient long_llrint f64.llrint
 
+fn row_ratio(a:bytes, b:bytes, edit out:mutbytes, val count:word)
+  let x y:f64
+  for i in 0..count
+    offset = i <<% 3
+    lhs = a.u64le[offset]
+    rhs = b.u64le[offset]
+    fp.from_bits x lhs
+    fp.from_bits y rhs
+    x = ambient_f64_div(x, y)?
+    out.u64be[offset] = x.bits
+
 fn evaluate64 op a b c d -> out
   let w x y z result:f64
   let small:f32
@@ -32,7 +43,7 @@ fn evaluate64 op a b c d -> out
   if op == 5
     invoke ambient_f32_from_f64 w small ?
     return small.bits
-  static for (code, leaf) in [(6, ambient_f64_add), (7, ambient_f64_sub), (8, ambient_f64_mul), (9, ambient_f64_div)]
+  static for (code, leaf) in [(6, ambient_f64_add), (7, ambient_f64_sub), (8, ambient_f64_mul), (9, ambient_f64_div), (27, ambient_f64_max_first), (28, ambient_f64_min_first)]
     if op == code
       invoke leaf w x result ?
       return result.bits
@@ -83,4 +94,35 @@ fn evaluate64 op a b c d -> out
     fp.from_bits small a ?
     invoke ambient_f32_trunc_u32 small out ?
     return
+  static for (code, leaf) in [(29, ambient_f32_max_first), (30, ambient_f32_min_first)]
+    if op == code
+      let other peak:f32
+      fp.from_bits small a ?
+      fp.from_bits other b ?
+      invoke leaf small other peak ?
+      return peak.bits
   invoke ambient_f64_trunc_i64 w out ?
+
+fn row_cost(a:bytes, edit out:mutbytes, count:word)
+  let units divisor price:f64
+  for i in 0..count
+    offset = i <<% 3
+    raw = a.u64le[offset]
+    units = ambient_f64_from_u64(raw & 0xfffffffffffff)?
+    fp.from_bits divisor raw
+    price = ambient_f64_add(units, 0.25)?
+    price = ambient_f64_div(price, divisor)?
+    out.u64le[offset] = price.bits
+
+fn row_integer(a:bytes, b:bytes, edit out:mutbytes, count:word)
+  let units delta value:f64
+  for i in 0..count
+    offset = i <<% 3
+    raw = a.u64le[offset]
+    change = b.u64le[offset]
+    units = ambient_f64_from_u64(raw)?
+    fp.from_bits delta change
+    value = ambient_f64_add(units, delta)?
+    rounded = ambient_f64_trunc_u64(value)?
+    select.eq selected raw 3 raw rounded
+    out.u64le[offset] = selected

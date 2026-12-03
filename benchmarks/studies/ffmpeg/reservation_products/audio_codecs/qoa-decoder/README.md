@@ -15,4 +15,4 @@ On a Xeon Platinum 8573C the default took 0.74 seconds. Nine rounds over all 14 
 
 With the original FFmpeg source distributions and media present, rebuilding nativeC and the checked products took 250.95 seconds. A one-round run of all 14 jobs verified 28 complete arm outputs. See [the source-build receipt](results/source-replay.json).
 
-The reference decoder used for the original FATE and synthetic-PCM checks is pinned at [phoboslab/qoa bc058971](https://github.com/phoboslab/qoa/tree/bc0589710ff6aa2f50e08fb4d0a815d567bc0f3e). The retained repaired FFmpeg C files preserve their original license headers. See [the FFmpeg licenses](../../../../../../ports/ffmpeg/upstream/licenses) and [project licensing](../../../../../../docs/licensing.md).
+The reference decoder used for the original FATE and synthetic-PCM checks is pinned at [phoboslab/qoa bc058971](https://github.com/phoboslab/qoa/tree/bc0589710ff6aa2f50e08fb4d0a815d567bc0f3e). The retained repaired FFmpeg C files preserve their original license headers. See [the FFmpeg licenses](../../../../../../docs/third-party/ffmpeg-8.1.1) and [project licensing](../../../../../../docs/licensing.md).

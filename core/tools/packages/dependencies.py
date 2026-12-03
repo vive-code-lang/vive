@@ -74,10 +74,10 @@ def import_edges(product):
     for _, edit in image["residents"]:
         edges.add("proc/" + edit["target"])
     opened = set(admission_bodies(image))
-    for name, previous in product["cache"]:
+    for name, reads in product["dependencies"]:
         if name in opened:
-            edges.update("proc/" + d["name"] for d, _ in previous["key"]["calls"])
-            edges.update("type/" + r["name"] for r in previous["key"]["records"])
+            edges.update("proc/" + n for n in reads["calls"])
+            edges.update("type/" + n for n in reads["records"])
     for m in image["members"]:
         if m["signature"]["name"] in opened:
             edges.update("proc/" + n for n in m["calls"])
@@ -228,10 +228,9 @@ def observations(product, lookup, edges, full):
             if (target := lookup(key)) is not None:
                 names.add(target["target"] if key.startswith("families/") else target)
                 break
-    for _, previous in product["cache"]:
-        key = previous["key"]
-        names.update(decl["name"] for decl, _ in key["calls"])
-        used.update("type/" + r["name"] for r in key["records"])
+    for _, reads in product["dependencies"]:
+        names.update(reads["calls"])
+        used.update("type/" + n for n in reads["records"])
     for name in names:
         used.update(("proc/" + name, "impl/" + name, ("full/" if full else "body/") + name))
 

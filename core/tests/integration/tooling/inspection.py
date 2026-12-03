@@ -48,7 +48,27 @@ def provider_clients():
         assert refused.returncode == 1 and "load_byte: no public Core procedure" in refused.stderr, refused
 
 
+def library_protocols():
+    jobs = CORE / "examples/resource/read-jobs.vive"
+    entry, = query("coverage", jobs, "read_jobs")["exports"]
+    proof = entry["proofs"]["libraryProtocols"]
+    assert proof["status"] == "conditional"
+    instances = {body["sourceName"]: body["targets"] for body in proof["instances"]}
+    assert instances["read_jobs"] == ["vw_start", "vw_cancel", "vw_join"]
+    assert instances["read_cancel"] == ["vw_cancel"]
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / jobs.name
+        (path.parent / "pending-read.vive").write_text(jobs.with_name("pending-read.vive").read_text())
+        path.write_text(jobs.read_text().replace("set kind saved_kind\n  set value saved_value",
+                                                 "set kind saved_value\n  set value saved_kind"))
+        entry, = query("coverage", path, "read_jobs")["exports"]
+        proof = entry["proofs"]["libraryProtocols"]
+        assert proof["status"] == "unsupported"
+        assert proof["firstUnsupported"]["sourceName"] == "read_jobs"
+
+
 def check():
+    library_protocols()
     provider_clients()
     reads = "bench/sequence-reads/deque_reads.vive"
     point = inspect(reads, "deque_reads_run", "call deque_back<owner> view last else broken",
@@ -72,6 +92,16 @@ def check():
     assert point["sites"][0]["heldGrants"] == ["@txn:uncertain"]
     assert not point["effects"]["isolated"] and not point["trials"][0]["admitted"]
     main, = query("coverage", service, "main")["exports"]
+    assert main["proofs"]["protocolExecution"]["status"] == main["proofs"]["protocolRetirement"]["status"] == "proved"
+    assert main["proofs"]["protocolProgress"]["status"] == "proved"
+    with tempfile.TemporaryDirectory() as tmp:
+        # An ordinary procedure can return its incoming transaction.
+        # The service entry requires both exits to settle that transaction.
+        live = Path(tmp) / "live.vive"
+        live.write_text("import transaction\nproc main in @txn:fresh ok @txn:fresh err @txn:fresh\n  return ok\nend\n")
+        row, = query("coverage", live, "main")["exports"]
+        assert row["proofs"]["protocolExecution"]["status"] == "proved"
+        assert row["proofs"]["protocolRetirement"]["status"] == "unsupported"
     assert "Vive.Model.Scheduler.executable_safe" in main["proofs"]["scheduler"]["theorems"]
     assert main["proofs"]["referenceFrame"]["status"] == "proved"
 

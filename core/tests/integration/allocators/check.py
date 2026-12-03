@@ -55,10 +55,10 @@ def check(work):
     build = [*cli, 'build', app, '--cache', work / 'consumer-cache', '--kind', 'static', '-o', work / 'client.a']
     refused(build, "requires host grant 'pool@1/pool.vive'")
     with (app / 'vive.toml').open('a') as f:
-        f.write('"client.tree"="vive_chain"\n"client.control"="vive_plain"\n"client.inspect"="vive_inspect"\n' + native)
+        f.write('"client.tree"="vive_chain"\n"client.control"="vive_plain"\n'
+                '"client.inspect"="vive_inspect"\n"client.put"="vive_put"\n' + native)
     subprocess.check_output(build)
-    # Persistent slot-state entries require an unbanked worker.
-    subprocess.run([*cc, work / 'vive_put.c', work / 'client.a'], check=True)
+    subprocess.run([*cc, work / 'client.a'], check=True)
     subprocess.run([work / 'probe'], check=True)
 
 

@@ -3,6 +3,8 @@ import Vive.Core.Reference.FrameOccupancy.Products
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
+variable {resources : Resources}
+
 theorem Matches.value (seen : Matches rs args a s) (h : a[i]!.fits shape)
     (read : liveAt s i = .ok v) : Shaped rs shape v := by
   obtain ⟨x,same,typed⟩ := Fact.shaped (seen.slot i) h

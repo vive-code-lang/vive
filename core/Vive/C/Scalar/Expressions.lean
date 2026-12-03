@@ -1,0 +1,176 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.WordHelper
+import Vive.C.Scalar.WordProduct
+
+/-!
+# Reading scalar C expressions
+
+The binding powers are ordered by the C11 expression grammar (A.2.1).
+The binary levels associate left, the conditional associates right.
+Parentheses and casts are distinguished by the target's type names.
+A projection or dereference denotes a place, whose address the
+enclosing frame supplies. No side effects occur in this expression
+grammar.
+-/
+
+namespace Vive.C.Scalar.Parser
+
+structure Scope where
+  names : List String := []
+  tables : List (String × Table) := []
+  intrinsics : Bool := false
+  product : Option String := none
+
+def Scope.contains (scope : Scope) (id : String) : Bool :=
+  scope.names.contains id || (scope.tables.lookup id).isSome
+
+def lookup (scope : Scope) (id : String) : Object :=
+  if let some i := scope.names.idxOf? id then .temp i else .outer (.name id)
+
+def fields (value : Expr) : Tokens → Option (Expr × Tokens)
+  | .symbol "." :: .name id :: rest => do
+    guard (Lexer.identifier id)
+    let .load (.outer obj) := value | none
+    fields (.load (.outer (.field obj id))) rest
+  | .symbol "->" :: .name id :: rest => do
+    guard (Lexer.identifier id)
+    let .load (.outer obj) := value | none
+    fields (.load (.outer (.field (.deref obj) id))) rest
+  | rest => some (value,rest)
+
+def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
+  | .name "UINT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
+    fields (.literal .u64 n) rest
+  | .name "INT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
+    fields (.literal .i64 n) rest
+  | .name "CHAR_BIT" :: rest => some (.literal .int 8,rest)
+  | .name "UINT8_MAX" :: rest => some (.literal .int 255,rest)
+  | .name "UINT16_MAX" :: rest => some (.literal .int 65535,rest)
+  | .name "true" :: rest => some (.literal .int 1,rest)
+  | .name "false" :: rest => some (.literal .int 0,rest)
+  | .name id :: rest => do
+    guard (Lexer.identifier id && (scope.tables.lookup id).isNone)
+    let value := Expr.load (lookup scope id)
+    if scope.product == some id then
+      let .symbol "." :: .name field :: tail := rest | none
+      return (← WordProduct.field? field value,tail)
+    fields value rest
+  | .number n :: rest =>
+    fields (.literal (if n < 2^31 then .int else .i64) n) rest
+  | .unsigned n :: rest => fields (.literal .u64 n) rest
+  | _ => none
+
+def infix? : String → Option (Nat × (Expr → Expr → Expr))
+  | "||" => some (2,.orElse)
+  | "&&" => some (3,.andAlso)
+  | "|" => some (4,.binary .bor)
+  | "^" => some (5,.binary .xor)
+  | "&" => some (6,.binary .band)
+  | "==" => some (7,.binary .eq) | "!=" => some (7,.binary .ne)
+  | "<" => some (8,.binary .lt) | "<=" => some (8,.binary .le)
+  | ">" => some (8,.binary .gt) | ">=" => some (8,.binary .ge)
+  | "<<" => some (9,.binary .shl) | ">>" => some (9,.binary .shr)
+  | "+" => some (10,.binary .add) | "-" => some (10,.binary .sub)
+  | "*" => some (11,.binary .mul) | "/" => some (11,.binary .div)
+  | "%" => some (11,.binary .rem)
+  | _ => none
+
+private def unary? : String → Option Unary
+  | "-" => some .negate | "~" => some .invert | "!" => some .logicalNot
+  | _ => none
+
+def readCall (expr : Tokens → Option (Expr × Tokens)) (scope : Scope) (id : String) (ts : Tokens) :
+    Option (Expr × Tokens) := do
+  if let some fn := Counter.builtin? id then
+    guard scope.intrinsics
+    let (arg,.symbol ")" :: rest) ← expr ts | none
+    return (.builtinCount fn arg,rest)
+  if let some fn := Counter.parse? id then
+    let (arg,.symbol ")" :: rest) ← expr ts | none
+    return (.wordCount fn arg,rest)
+  if id == "vv_word_product" then
+    let (x,.symbol "," :: ts) ← expr ts | none
+    let (y,.symbol ")" :: .symbol "." :: .name field :: rest) ← expr ts | none
+    return (← WordProduct.field? field (WordProduct.full x y),rest)
+  if let some fn := WordHelper.Kind.parse? id then
+    let (x,.symbol "," :: ts) ← expr ts | none
+    let (y,.symbol ")" :: rest) ← expr ts | none
+    return (fn.call x y,rest)
+  if scope.intrinsics && (id == "__builtin_constant_p" || id == "__builtin_unpredictable") then
+    let (arg,.symbol ")" :: rest) ← expr ts | none
+    return ((if id == "__builtin_constant_p" then .compileTime arg else .unpredictable arg),rest)
+  let builtin := scope.intrinsics && (id == "__builtin_elementwise_min" || id == "__builtin_elementwise_max")
+  unless id == "vv_word_min" || id == "vv_word_max" || builtin do return ← primary scope (.name id :: .symbol "(" :: ts)
+  let (x,.symbol "," :: ts) ← expr ts | none
+  let (y,.symbol ")" :: rest) ← expr ts | none
+  if builtin then return (.elementwise (id == "__builtin_elementwise_max") x y,rest)
+  return (.wordExtreme (id == "vv_word_max") x y,rest)
+
+mutual
+  def head : Nat → Scope → Tokens → Option (Expr × Tokens)
+    | 0,_,_ => none
+    | _+1,_,.name "sizeof" :: .symbol "(" :: .name "unsigned" :: .name "long" :: .name "long" :: .symbol ")" :: rest =>
+      some (.literal .u64 8,rest)
+    | k+1,scope,.name "vv_select" :: .symbol "(" :: ts => do
+      let (test,.symbol "," :: ts) ← read k scope 1 ts | none
+      let (yes,.symbol "," :: ts) ← read k scope 1 ts | none
+      let (no,.symbol ")" :: rest) ← read k scope 1 ts | none
+      return (.wordSelect test yes no,rest)
+    | k+1,scope,.name id :: .symbol "(" :: ts =>
+      readCall (read k scope 1) scope id ts
+    | k+1,scope,.name id :: .symbol "[" :: ts => do
+      let table ← scope.tables.lookup id
+      let (index,.symbol "]" :: rest) ← read k scope 1 ts | none
+      return (.index table index,rest)
+    | k+1,scope,.symbol "(" :: ts => do
+      if let .name ty :: .symbol ")" :: rest := ts then
+        if let some t := CType.parse? ty then
+          let (x,ts) ← head k scope rest
+          return (.cast t x,ts)
+      let (x,.symbol ")" :: rest) ← read k scope 1 ts | none
+      fields x rest
+    | k+1,scope,.symbol "*" :: ts => do
+      let (.load (.outer obj),ts) ← head k scope ts | none
+      return (.load (.outer (.deref obj)),ts)
+    | k+1,scope,.symbol name :: ts => do
+      let op ← unary? name
+      let (x,ts) ← head k scope ts
+      return (.unary op x,ts)
+    | _+1,scope,ts => primary scope ts
+
+  def read : Nat → Scope → Nat → Tokens → Option (Expr × Tokens)
+    | 0,_,_,_ => none
+    | k+1,scope,threshold,ts => do
+      let (x,rest) ← head k scope ts
+      suffix k scope threshold x rest
+
+  def suffix : Nat → Scope → Nat → Expr → Tokens → Option (Expr × Tokens)
+    | 0,_,_,_,_ => none
+    | k+1,scope,threshold,x,ts => do
+      let .symbol name :: tail := ts | return (x,ts)
+      if name == "?" && threshold ≤ 1 then
+        let (yes,.symbol ":" :: rest) ← read k scope 1 tail | none
+        let (no,rest) ← read k scope 1 rest
+        return (.cond x yes no,rest)
+      let some (prec,f) := infix? name | return (x,ts)
+      if prec < threshold then return (x,ts)
+      let (y,rest) ← read k scope (prec+1) tail
+      suffix k scope threshold (f x y) rest
+end
+
+def expression (scope : Scope) (tokens : Tokens) : Option (Expr × Tokens) :=
+  read (2*tokens.length+1) scope 1 tokens
+
+def object (scope : Scope) (tokens : Tokens) : Option (Object × Tokens) := do
+  let (.load p,rest) ← expression scope tokens | none
+  return (p,rest)
+
+def parseExpr (text : String) : Option Expr := do
+  let (x,[]) ← expression {} (← Lexer.tokenize text) | none
+  return x
+
+def parsePlace (text : String) : Option Place := do
+  let .load (.outer p) ← parseExpr text | none
+  return p
+
+end Vive.C.Scalar.Parser

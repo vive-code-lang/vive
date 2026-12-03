@@ -1,10 +1,42 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Expressions.Reader
 import ViveProofs.Expressions.Boolean
+import ViveProofs.Expressions.Structured
+import ViveProofs.Expressions.Document
+import ViveProofs.Expressions.Views
 
-/-! VC-001, VC-002, VC-015 and S-EXPR-001. Start with an authored
+/-! VC-001, VC-002, VC-008, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.Views.text_iff` and `files_iff` cover word spans
+      and byte views, checked windows, and task scopes under serial
+      Reference admission. `Lexical.Task.queue_iff` gives the launch,
+      worker order, and join outcome. Reads and calls carry the current
+      memory through their requests. `Borrowed.Program.Run.enough`
+      recovers the source trace, result and final memory. A completed
+      worker returns every supplied descriptor to its original place.
+    * `Expressions.Document.text_emits_iff` and `files_emits_iff` relate
+      the lexical program of a certified module to ordinary compilation,
+      root selection and Reference execution for every input. Each result
+      lane agrees, including the tag and inactive padding of an outcome.
+      `Shape.product_iff` and `Shape.choice_iff` describe these values.
+      `Arms.run_iff` specifies selection and snapshots in pattern bindings,
+      statement matches and record unpacking.
+      `Propagation.cases_of_input` and `Scalar.propagate_error` forward
+      the exact error through `?`, including a change in result width.
+      `text_iff` and `files_iff` specialize to scalar signatures.
+      `Lexical.Block.preserves` protects shadowed bindings and saved
+      loop state. `Block.count_iff` and `Count.Scan.indices` describe
+      the sequence of visits below a captured endpoint.
+      `Lexical.Domain.converts` checks mathematical representability,
+      and the `SignedWord` lemmas characterize overflow, shifts and
+      truncating divmod for S-NUMERIC-005 through S-NUMERIC-009.
+    * `Expressions.structuredProgram` links calls between lexical blocks.
+      `Lexical.ProgramCertificate.emits_iff` relates the source call tree
+      to the selected worker for every result and refusal.
+    * `Expressions.Structured.returns` relates finite executions of
+      lexical blocks to Reference, including while loops with nested
+      bindings, break, continue and ordinary refusal.
     * `Expressions.WordProcedure.exec` interprets names, literals,
       bindings, assignments, unary negation and 15 binary word operators.
       Each operator resolves its own checked or wrapping behavior. Entry

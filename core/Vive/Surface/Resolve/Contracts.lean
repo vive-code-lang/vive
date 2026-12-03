@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Unseen
 import Vive.Surface.Resolve.Names
 import Vive.Surface.Resident.Syntax
 import Vive.Surface.Ownership.Signatures
@@ -181,20 +182,9 @@ theorem hasFunction (h : (ds.get! n : Authored).decl.value = .function f) : n �
   rw [Std.HashMap.get!_eq_getElem!, Std.HashMap.getElem!_eq_default miss] at h
   cases h
 
-private def unseen (ds : Declarations) (active : Std.HashSet String) :=
-  ds.keys.filter fun k => !active.contains k
-
 private theorem smaller (fn : (ds.get! n : Authored).decl.value = .function f) (fresh : ¬active.contains n) :
-    (unseen ds (active.insert n)).length < (unseen ds active).length := by
-  let keep := fun k => !(n == k)
-  have h : n ∈ unseen ds active := by simp [unseen,Std.HashMap.mem_keys,hasFunction fn,fresh]
-  have eq : unseen ds (active.insert n) = (unseen ds active).filter keep := by
-    simp [unseen,keep,List.filter_filter,Std.HashSet.contains_insert,Bool.not_or]
-  rw [eq]
-  refine Nat.lt_of_le_of_ne (List.length_filter_le ..) ?_
-  intro same
-  have := List.length_filter_eq_length_iff.mp same n h
-  simp [keep] at this
+    (Analysis.unseen (ds : Declarations).keys (active.insert n)).length < (Analysis.unseen ds.keys active).length :=
+  Analysis.unseen_insert_lt (Std.HashMap.mem_keys.mpr (hasFunction fn)) fresh
 
 /-- Expand each forward once. While descending, the active set grows by a
     previously unseen declaration. A cycle refuses at the repeated name. -/
@@ -213,7 +203,7 @@ def resolveForward (declarations : Declarations) (name : String) :
       let fn ← applyForward declarations a f target bindings targetFn
       return (fn, {state with resolved := state.resolved.insert name fn, active := state.active.erase name})
   | _ => a.owner.problem a.decl.name "S_FORWARD" "forwarding requires a function"
-termination_by st => (unseen declarations st.active).length
+termination_by st => (Analysis.unseen declarations.keys st.active).length
 decreasing_by exact _decreases
 
 end Vive.Surface.Resolve

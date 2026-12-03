@@ -1,6 +1,7 @@
 """Prepare portable generated C, then compile all arms with the target's native tools."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import nullcontext
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ import tempfile
 import tomllib
 
 from .catalog import MODULE, ROOT, case_rows
+from .inputs import provenance
 from .toolchain_sources import issuer_lock
 
 
@@ -83,6 +85,37 @@ def build_compiler(core, lake, *, immutable=False):
     return compiler
 
 
+@dataclass(frozen=True)
+class Toolchain:
+    compiler: Path
+    runtime: Path
+    stdlib: Path
+    lake: str | None
+    provenance: dict
+
+
+def toolchain(source, lake):
+    if source.is_file():
+        # Resolving the python symlink would lose the selected virtual environment.
+        compiler, runtime, stdlib, version = json.loads(command([
+            source.absolute(), "-I", "-c",
+            "import json, vive; from importlib.metadata import version; "
+            "print(json.dumps([str(vive.compiler), str(vive.runtime), str(vive.stdlib), version('vive-compiler')]))",
+        ]))
+        return Toolchain(Path(compiler), Path(runtime), Path(stdlib), lake, {
+            "revision": version.partition("+g")[2].split(".")[0] or None,
+            "wheel_version": version,
+        })
+
+    core = source.resolve() / "core"
+    lake = lake_for(core, lake)
+    return Toolchain(build_compiler(core, lake), core / "runtime", core / "std", lake, {
+        "revision": revision(source),
+        "core_tree": command(["git", "-C", source, "rev-parse", "HEAD:core"]).strip(),
+        "core_dirty": bool(command(["git", "-C", source, "status", "--porcelain", "--", "core"])),
+    })
+
+
 def freeze_kernel(kernel, dest, source_dir, *, lake=None):
     dest.mkdir(parents=True, exist_ok=True)
     source_dir.mkdir()
@@ -115,32 +148,32 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=()):
     meta = {"suite_revision": revision(ROOT), "cases": case_rows(cases), "kernels": {}, "compilers": {},
             "stream_samples": True, "batch_checks": True}
     # Controls and transitive Core imports may live outside the case directory.
-    meta["workload_dirty"] = bool(command(["git", "-C", ROOT, "status", "--porcelain"]))
+    projects = {kernels[case.kernel].application for case in cases} - {None}
+    meta["applications"] = provenance(projects)
+    meta["workload_dirty"] = bool(command(["git", "-C", ROOT, "status", "--porcelain"])) or any(
+        app["dirty"] for app in meta["applications"].values()
+    )
     shutil.copytree(MODULE / "native", out / "driver", dirs_exist_ok=True)
-    checkouts = {"before": before, "after": after} if before else {"after": after}
-    lakes = {arm: lake_for(checkout.resolve() / "core", lake) for arm, checkout in checkouts.items()}
+    sources = {"before": before, "after": after} if before else {"after": after}
+    builds = {source: toolchain(source, lake) for source in dict.fromkeys(sources.values())}
     compilers = {}
-    for arm, checkout in checkouts.items():
-        core = checkout.resolve() / "core"
-        compiler = build_compiler(core, lakes[arm])
+    for arm, source in sources.items():
+        build = builds[source]
         # The released standard library records which source spelling this compiler accepts.
-        directive = "import storage" in (core / "std/bit_reader_le.vive").read_text().splitlines()
-        meta["compilers"][arm] = {"revision": revision(checkout), "storage_directive": directive,
-                                  "core_tree": command(["git", "-C", checkout, "rev-parse", "HEAD:core"]).strip(),
-                                  "core_dirty": bool(command(["git", "-C", checkout, "status", "--porcelain", "--", "core"]))}
+        directive = "import storage" in (build.stdlib / "bit_reader_le.vive").read_text().splitlines()
         disabled = after_without if arm == "after" else ()
-        meta["compilers"][arm]["disabled_passes"] = list(disabled)
-        compilers[arm] = (compiler, directive, [arg for p in disabled for arg in ("--without", p)])
+        meta["compilers"][arm] = {**build.provenance, "storage_directive": directive, "disabled_passes": list(disabled)}
+        compilers[arm] = (build.compiler, directive, [arg for p in disabled for arg in ("--without", p)])
         runtime = out / "runtime" / arm
         runtime.mkdir(parents=True, exist_ok=True)
-        for source in (core / "runtime").iterdir():
-            if source.suffix in {".h", ".c"}:
-                shutil.copyfile(source, runtime / source.name)
+        for file in build.runtime.iterdir():
+            if file.suffix in {".h", ".c"}:
+                shutil.copyfile(file, runtime / file.name)
     with tempfile.TemporaryDirectory(prefix="vive-bench-source-") as temp:
         def emit(key):
             k = kernels[key]
             directory, dest = Path(temp).resolve() / key, out / "kernels" / key
-            entry = freeze_kernel(k, dest, directory, lake=lakes["after"])
+            entry = freeze_kernel(k, dest, directory, lake=builds[after].lake)
             trusted = [arg for p in k.trusted_modules for arg in ("--trust-foreign-module", ROOT / p)]
             trusted += [arg for p in k.assembly for arg in ("--trust-asm-module", ROOT / p)]
             choices = [arg for src, dst in k.module_choices for arg in ("--use-module", ROOT / src, ROOT / dst)]

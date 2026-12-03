@@ -14,6 +14,7 @@ from .build import command, compile_native, prepare, revision
 from .catalog import Case, ROOT, case_rows, load_catalog, selected
 from .comparison import compare, render_comparison
 from .coverage import describe, lookup, records
+from .inputs import PINS, install
 from .suite import native_cases, study
 from .measure import check, host, invoke, render, sample
 
@@ -68,6 +69,8 @@ def diagnose(directory, name, objdump):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="./benchmarks/bench", description="Vive native microbenchmarks")
     sub = parser.add_subparsers(dest="action", required=True)
+    inputs = sub.add_parser("inputs", help="fetch pinned application sources for selected benchmarks")
+    inputs.add_argument("projects", nargs="+", choices=sorted(PINS))
     listing = sub.add_parser("list", help="show maintained native cases or matching named cases")
     listing.add_argument("cases", nargs="*", help="case names or quoted shell patterns")
     listing.add_argument("--area", action="append", default=[])
@@ -90,8 +93,8 @@ def main(argv=None):
         p.add_argument("--out", type=Path, help="artifact directory (default: timestamped research cache)")
         p.add_argument("--after-without", action="append", default=[], metavar="PASS",
                        help="disable an optional optimizer pass in the after arm (repeatable)")
-        p.add_argument("--after", type=Path, default=ROOT, help="post-unification compiler checkout")
-        p.add_argument("--before", type=Path, help="comparison compiler checkout")
+        p.add_argument("--after", type=Path, default=ROOT, help="candidate checkout or Python with vive-compiler installed")
+        p.add_argument("--before", type=Path, help="baseline checkout or Python with vive-compiler installed")
         p.add_argument("--lake", help="Lake executable (default: PATH or the pinned repository toolchain cache)")
         p.add_argument("--jobs", type=int, default=4, help="parallel exports and native builds")
         if action != "prepare":
@@ -133,6 +136,10 @@ def main(argv=None):
     p.add_argument("--out", type=Path, required=True, help="run directory containing build.json")
     p.add_argument("--objdump", default=shutil.which("llvm-objdump") or "objdump")
     args = parser.parse_args(argv)
+    if args.action == "inputs":
+        for project in args.projects:
+            print(f"{project}@{PINS[project]}: {install(project)}")
+        return
     if args.action == "compare":
         reports = [read(path) for path in args.results]
         rows = compare(reports, args.baseline, args.minimum_effect, args.case)
@@ -226,14 +233,15 @@ def main(argv=None):
     if args.action == "check":
         passed, failures = check(cases, build["products"], args.seed, args.jobs if args.cpu is None else 1)
         write(out / "verification.json", {"suite_revision": meta["suite_revision"], "host": machine,
-              "compilers": meta["compilers"], "seed": args.seed, "checksums": passed, "failures": failures})
+              "compilers": meta["compilers"], "applications": meta.get("applications", {}),
+              "seed": args.seed, "checksums": passed, "failures": failures})
         if failures:
             raise RuntimeError(f"{len(failures)} cases failed. See {out / 'verification.json'}")
     if args.action == "run":
         if args.blocks < 1 or args.sample_ms <= 0:
             parser.error("--blocks and --sample-ms must be positive")
         report = {"suite_revision": meta["suite_revision"], "workload_dirty": meta["workload_dirty"],
-                  "runner_revision": revision(ROOT),
+                  "runner_revision": revision(ROOT), "applications": meta.get("applications", {}),
                   "compilers": meta["compilers"], "toolchains": build["toolchains"], "host": machine,
                   "seed": args.seed, "blocks": args.blocks, "sample_ms": args.sample_ms, "results": {}}
         samples = out / "samples"

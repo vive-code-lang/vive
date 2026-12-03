@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Transfers
+import Vive.Core.Reference.Refusal
 
 /-! Derive the dispatch preconditions from the caller's actual setup. -/
 namespace Vive.Core.Reference.Interleaving.Entry
@@ -286,7 +287,8 @@ inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
   | bin (left : word a x) (right : word a y) :
       Setup a (.bin op d x y) (a.set! d (.value (.scalar .word))) false
   | length (kind : a[i]! = .bytes j w) : Setup a (.len d i) (a.set! d (.value (.scalar .word))) false
-  | octet (arg : word a x) : Setup a (.scalar d (.octetOfWord x)) (a.set! d (.value (.scalar .octet))) true
+  | octet (arg : word a x) :
+      Setup a (.scalar d (.octetOfWord x)) (a.set! d (.value (.scalar .octet))) (ScalarInstr.canTakeFailure (.octetOfWord x))
   | copy (found : a[i]! = .value (.scalar k)) : Setup a (.scalar d (.copy i)) (a.set! d (.value (.scalar k))) false
   | borrow (found : a[i]! = .value t) : Setup a (.borrow d i ⟨false,[]⟩) (a.set! d (.reference t)) false
   | pack (valid : xs.mapM (fun (i : Nat) => a[i]!.scalar?) = some ks) :
@@ -298,7 +300,10 @@ def setup? (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a
   | .len d i => match h : a[i]! with
     | .bytes .. => some ⟨(a.set! d (.value (.scalar .word)),false),.length h⟩
     | _ => none
-  | .scalar d (.octetOfWord x) => if h : word a x then some ⟨(a.set! d (.value (.scalar .octet)),true),.octet h⟩ else none
+  | .scalar d (.octetOfWord x) =>
+    if h : word a x then
+      some ⟨(a.set! d (.value (.scalar .octet)), ScalarInstr.canTakeFailure (.octetOfWord x)), .octet h⟩
+    else none
   | .scalar d (.copy i) => match h : a[i]! with
     | .value (.scalar k) => some ⟨(a.set! d (.value (.scalar k)),false),.copy h⟩
     | _ => none
@@ -329,12 +334,14 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     obtain ⟨v,hv,_⟩ := cell
     exact .inl ⟨_,by simp [runOp,readLength,live hv,bind,Except.bind,pure,Except.pure] <;> rfl,
       h.put _ ⟨.word v.length.toUInt64,rfl,True.intro⟩⟩
-  | octet arg =>
+  | @octet x d arg =>
     obtain ⟨w,hw⟩ := h.word arg
     by_cases ok : w.toNat < 256
     · exact .inl ⟨_,by simp [runOp,scalarResult,hw,ok,bind,Except.bind,pure,Except.pure] <;> rfl,
         h.put _ ⟨.octet w.toUInt8,rfl,True.intro⟩⟩
-    · exact .inr ⟨rfl,by simp [runOp,scalarResult,hw,ok,bind,Except.bind,pure,Except.pure]⟩
+    · have refused : runOp policy s m (.scalar d (.octetOfWord x)) = .ok ⟨false,s,m⟩ := by
+        simp [runOp,scalarResult,hw,ok,bind,Except.bind,pure,Except.pure]
+      exact .inr ⟨(runOp_outcome refused).resolve_left (by simp), refused⟩
   | @copy i _ _ found =>
     have item := h.slot i
     rw [found] at item

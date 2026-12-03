@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Word
+import Vive.Source.Comments.Spans
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Elaboration.Solver
@@ -109,20 +110,19 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
 private def logical (words : List String) : Bool :=
   words.head? == some "fn" || words.take 2 == ["private","fn"] || words.take 2 == ["policy","fn"]
 
-private def top (text : String) : Bool := !text.isEmpty && !text.front.isWhitespace
+private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
-private def headers (path source : String) (collectTyped := false) :
+private def headers (path : String) (spans : Comments.Spans) (collectTyped := false) :
     Except String (Array Header × Std.HashSet String × Std.HashSet String) := do
   let mut out := #[]
   let mut names := {}
   let mut ambiguous := {}
   let mut defaults : Frame.PlaceTypes := {}
   let mut signatures : Frame.Logical.Signatures := {}
-  for (text,index) in (source.splitOn "\n").zipIdx do
+  for (text,line) in spans do
     unless top text do continue
     let words := Source.tokens text
     if words.isEmpty then continue
-    let line := index+1
     let raw := if ["private","policy"].contains words.head! then words.drop 1 else words
     if ["fn","proc"].contains (raw.head!) then
       if let some name := raw[1]? then
@@ -202,19 +202,19 @@ private def callFree (path text : String) (line : Nat) (names : Std.HashSet Stri
 /-- Close the local component around holes in both directions. This pass only
     discovers candidate edges; each participating call is parsed and checked below.
     Unrelated typed private declarations are not subjected to this profile. -/
-private def graph (path source : String) (hs : Array Header)
+private def graph (path : String) (spans : Comments.Spans) (hs : Array Header)
     (byName : Std.HashMap String Nat) (byLine : Std.HashMap Nat Nat) :
     Except String (Std.HashSet Nat) := do
   let mut helper : Option Nat := none
   let mut adjacent : Array (Array Nat) := Array.replicate hs.size #[]
-  for (text,index) in (source.splitOn "\n").zipIdx do
+  for (text,line) in spans do
     let words := Source.tokens text
     if words.isEmpty then continue
     if top text then
-      helper := byLine[index+1]?
+      helper := byLine[line]?
       continue
     let some caller := helper | continue
-    let tokens ← lexFrame path text (index+1)
+    let tokens ← lexFrame path text line
     for i in [:tokens.size-1] do
       let some callee := byName[Frame.symbolText tokens[i]!]? | continue
       if tokens[i+1]!.text == "(" || (i == 1 && tokens[0]!.text == "call") then
@@ -255,17 +255,16 @@ private def directCall (path : String) (tokens : Array Token) : Except String (T
     actuals := actuals.push actual
   return (target,actuals)
 
-private def constraints (path source : String) (hs : Array Header) (names : Std.HashSet String)
+private def constraints (path : String) (spans : Comments.Spans) (hs : Array Header) (names : Std.HashSet String)
     (byName : Std.HashMap String Nat) (byLine : Std.HashMap Nat Nat)
     (active : Std.HashSet Nat) : Except String (Array Equality) := do
   let mut helper : Option Nat := none
   let mut caller := false
   let mut known : Std.HashMap String Ty := {}
   let mut out := #[]
-  for (text,index) in (source.splitOn "\n").zipIdx do
+  for (text,line) in spans do
     let words := Source.tokens text
     if words.isEmpty then continue
-    let line := index+1
     let raw := if ["private","policy","pub"].contains words.head! then words.drop 1 else words
     if top text && (["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
       let ts ← lexFrame path text line
@@ -340,20 +339,21 @@ private def constraints (path source : String) (hs : Array Header) (names : Std.
 def infer (path source : String) : Except String (Std.HashMap Nat Frame.PlaceTypes) := do
   -- Preserve the original typed/default fast path. Only a file with actual
   -- holes needs the second collection of possible typed component anchors.
-  let (holes,_,_) ← headers path source
+  let spans := Comments.spans source
+  let (holes,_,_) ← headers path spans
   if holes.isEmpty then return {}
-  let (hs,names,ambiguous) ← headers path source true
+  let (hs,names,ambiguous) ← headers path spans true
   let mut byName : Std.HashMap String Nat := {}
   let mut byLine : Std.HashMap Nat Nat := {}
   for i in [:hs.size] do
     byName := byName.insert hs[i]!.name.text i
     byLine := byLine.insert hs[i]!.line i
-  let active ← graph path source hs byName byLine
+  let active ← graph path spans hs byName byLine
   for i in [:hs.size] do
     let h := hs[i]!
     if active.contains i && ambiguous.contains h.name.text then
       failAt path h.name.toSite "S_DUPLICATE" "ambiguous private helper name"
-  let equalities ← constraints path source hs names byName byLine active
+  let equalities ← constraints path spans hs names byName byLine active
   let solve : Elaboration.Solve (Std.HashMap Nat Frame.PlaceTypes) := do
     let mut cells : Array (Array Elaboration.Var) := #[]
     for h in hs do

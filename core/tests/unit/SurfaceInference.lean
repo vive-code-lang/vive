@@ -23,6 +23,15 @@ private def check (text : String) : Except String CheckedModule := do
   let m ← parseModule "inference.vive" text
   Elaboration.check "inference.vive" m
 
+-- An identifier named proc cannot turn a value module into a frame module.
+#guard !(parseModule "mode.vive" "module m; # comment\npub f(proc:Bool)->Bool { return proc; }").isOk
+
+-- Forwarding refers to a member of a single import alias.
+#guard !(parseModule "target.vive" "module m; f = a.b.c();").isOk
+
+-- An inferred input cannot carry an origin marker.
+#guard !(parseModule "origin.vive" "module m; f(x@) { return x; }").isOk
+
 private def domainPair := "module values;
 pub domain A = 0..15;
 pub domain B = 0..15;
@@ -220,3 +229,15 @@ private def subscriptions : Bool := Id.run do
     m.functions.all (fun f => (Annotation.certify m.types m.instances f).isOk)
 
 #guard subscriptions
+
+-- Only an untyped binding can introduce an outcome's failure block.
+private def bindingSyntax (stmt : String) :=
+  parseModule "binding.vive" ("module binding; pub f(x:D)->D { " ++ stmt ++ " return x; }")
+
+#guard !(bindingSyntax "y:D := x else;").isOk
+#guard !(bindingSyntax "y := x; y = x else;").isOk
+#guard (bindingSyntax "Done := probe(x) else { return x; }").isOk
+
+-- A braced match starts with a pattern in all three positions.
+#guard ["match x {}", "return match x {};", "y := match x {};"].all fun stmt =>
+  !(parseBody "match.vive" ("{ " ++ stmt ++ " }") 1).isOk

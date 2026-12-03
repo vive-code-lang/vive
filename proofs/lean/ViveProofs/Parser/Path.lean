@@ -61,6 +61,11 @@ theorem Path.boundary (h : Path s n t) : (token t).text ≠ "." := by
   obtain ⟨_, _, fields, _⟩ := h
   exact fields.boundary
 
+theorem Fields.span (h : Fields s xs t) : Span s t := by
+  induction h with
+  | stop _ => exact .refl
+  | cons _ _ _ ih => exact (Span.advance.trans .advance).trans ih
+
 theorem Path.span (h : Path s n t) : Span s t ∧ s.pos < t.pos := by
   obtain ⟨_, _, fields, _⟩ := h
   rw [fields.endCursor]

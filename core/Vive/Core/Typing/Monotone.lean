@@ -140,35 +140,29 @@ private theorem write_all (xs : List (Nat × SlotState)) (h : Fits g a b) :
   | nil => exact h
   | cons x xs ih => exact ih (write h (.inl rfl))
 
+theorem Fits.refl (width : s.size = g.slots.size) : Fits g s s :=
+  ⟨width,width,fun _ _ => .inl rfl⟩
+
+theorem Fits.trans (left : Fits g a b) (right : Fits g b c) : Fits g a c :=
+  ⟨left.1,right.2.1,fun i _ => States.compose (left.get i) (right.get i)⟩
+
 def Weaker (g : Env) (a b : Point) : Prop :=
   Fits g a.frame b.frame ∧ (b.vacancy = none ∨ b.vacancy = a.vacancy)
 
 theorem Weaker.trans (h : Weaker g a b) (k : Weaker g b c) : Weaker g a c := by
-  refine ⟨⟨h.1.1,k.1.2.1,fun i _ => States.compose (h.1.get i) (k.1.get i)⟩,?_⟩
+  refine ⟨h.1.trans k.1,?_⟩
   rcases k.2 with empty | eq
   · exact .inl empty
   rw [eq]; exact h.2
 
-private theorem fact_weaker (h : y = none ∨ y = x) :
-    (VacantSuffix.effect y ok op plan).join = none ∨
-    (VacantSuffix.effect y ok op plan).join = (VacantSuffix.effect x ok op plan).join := by
-  rcases h with rfl | rfl
-  · unfold VacantSuffix.effect
-    split
-    · exact .inr rfl
-    · exact .inl rfl
-    · exact .inl rfl
-  · exact .inr rfl
-
 private theorem refuses_weaker (h : Weaker g a b) (can : refuses g pc a op) : refuses g pc b op := by
   unfold refuses at *
-  split <;> simp_all
   rcases h.2 with eq | eq <;> simp_all [VacantSuffix.put?]
 
 private theorem advance_weaker (h : Weaker g a b) (op : Op) (ok : Bool) :
     Weaker g (advance g a op ok) (advance g b op ok) := by
   have before := h.1.retired op
-  refine ⟨?_,fact_weaker h.2⟩
+  refine ⟨?_,VacantSuffix.fact_weaker h.2⟩
   simp only [advance,result,before.writes]
   exact write_all _ before
 

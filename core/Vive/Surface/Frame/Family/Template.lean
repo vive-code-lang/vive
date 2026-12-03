@@ -1,0 +1,101 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Lexer
+import Vive.Identifier
+
+/-! Rejoin lexically adjacent pieces of interpolated names before
+    expanding static family rows. The leading token supplies the
+    source site for each resulting template token. -/
+namespace Vive.Surface.Frame
+namespace Template
+
+def nameChar (c : Char) := c.isAlphanum || c == '_'
+
+def adjacent (ts : Array Token) (i : Nat) :=
+  ts[i+1]?.any fun t => t.line == ts[i]!.line && t.column == ts[i]!.column + ts[i]!.text.length
+
+def hole (ts : Array Token) (i : Nat) :=
+  ts[i]!.text == "{" && adjacent ts i && Identifier.valid ts[i+1]!.text &&
+    adjacent ts (i+1) && ts[i+2]!.text == "}"
+
+def starts (ts : Array Token) (i : Nat) :=
+  hole ts i || (adjacent ts i && hole ts (i+1) && Identifier.valid ts[i]!.text)
+
+def follows (ts : Array Token) (i : Nat) :=
+  adjacent ts (i-1) && (hole ts i || ts[i]!.text.toSubstring.all nameChar)
+
+def piece (ts : Array Token) (i : Nat) (out : String) :=
+  if hole ts i then (i+3,out ++ "{" ++ ts[i+1]!.text ++ "}") else (i+1,out ++ ts[i]!.text)
+
+theorem piece_progress : i < (piece ts i out).1 := by unfold piece; split <;> simp
+
+def gather (ts : Array Token) (i : Nat) (out : String) : Nat × String :=
+  if i < ts.size then
+    let part := piece ts i out
+    if follows ts part.1 then gather ts part.1 part.2 else part
+  else (i,out)
+termination_by ts.size-i
+decreasing_by have := piece_progress (ts:=ts) (i:=i) (out:=out); omega
+
+theorem gather_forward (ts) (i) (out) : i ≤ (gather ts i out).1 := by
+  rw [gather]
+  split
+  · dsimp only
+    have advance := piece_progress (ts:=ts) (i:=i) (out:=out)
+    split
+    · exact Nat.le_trans (Nat.le_of_lt advance) (gather_forward _ _ _)
+    · exact Nat.le_of_lt advance
+  · exact Nat.le_refl _
+termination_by ts.size-i
+
+def entry (ts : Array Token) (i : Nat) :=
+  let head := ts[i]!
+  if starts ts i then
+    let name := gather ts i ""
+    (name.1,{head with text := name.2})
+  else (i+1,head)
+
+theorem progress (live : i < ts.size) : i < (entry ts i).1 := by
+  simp only [entry]
+  split
+  · rw [gather,if_pos live]
+    dsimp only
+    have advance := piece_progress (ts:=ts) (i:=i) (out:="")
+    split
+    · exact Nat.lt_of_lt_of_le advance (gather_forward _ _ _)
+    · exact advance
+  · exact Nat.lt_succ_self i
+
+def walk (ts : Array Token) (i : Nat) (out : Array Token) : Array Token :=
+  if _live : i < ts.size then
+    let next := entry ts i
+    walk ts next.1 (out.push next.2)
+  else out
+termination_by ts.size-i
+decreasing_by have := progress _live; omega
+
+theorem capacity (ts) (i) (out) : (walk ts i out).size ≤ out.size + (ts.size-i) := by
+  rw [walk]
+  split
+  · rename_i live
+    dsimp only
+    have advance := progress live
+    have rest := capacity ts (entry ts i).1 (out.push (entry ts i).2)
+    rw [Array.size_push] at rest
+    omega
+  · omega
+termination_by ts.size-i
+
+end Template
+
+/-- Rejoin template names once while column distances still refer
+    to the spelling of the original constituent tokens. -/
+def rowTemplate (ts : Array Token) :=
+  if ts.any (·.text == "{") then Template.walk ts 0 #[] else ts
+
+theorem rowTemplate_size (ts : Array Token) : (rowTemplate ts).size ≤ ts.size := by
+  unfold rowTemplate
+  split
+  · simpa using Template.capacity ts 0 #[]
+  · exact Nat.le_refl _
+
+end Vive.Surface.Frame

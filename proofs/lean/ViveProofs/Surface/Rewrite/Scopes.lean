@@ -12,36 +12,20 @@ open Vive.Surface
 
 open ViveProofs.Effects.Generation (ScopeIn InBlock subblocks)
 
-private theorem single (h : r x y) : Paired r #[x] #[y] := by
-  refine ⟨rfl, ?_⟩
-  intro i a b
-  have : i = 0 := by simpa using a
-  subst i
-  exact h
-
-private theorem double (h : r x y) (k : r a b) : Paired r #[x, a] #[y, b] := by
-  refine ⟨rfl, ?_⟩
-  intro i l u
-  have bound : i < 2 := l
-  have : i = 0 ∨ i = 1 := by omega
-  cases this with
-  | inl zero => subst i; exact h
-  | inr one => subst i; exact k
-
 theorem CaseArm.body (h : CaseArm p a b) : Block p a.2.2 b.2.2 := by
   cases h
   exact ⟨by assumption, by assumption⟩
 
 theorem Statement.nested (h : Statement p x y) : Paired (Block p) (subblocks x) (subblocks y) := by
   cases h <;> simp only [subblocks]
-  case branch _ left pos right neg => exact double ⟨left, pos⟩ ⟨right, neg⟩
+  case branch _ left pos right neg => exact Paired.two ⟨left, pos⟩ ⟨right, neg⟩
   case matchValue _ size arms =>
     refine ⟨by simpa using size, ?_⟩
     intro i a b
     simp only [Array.getElem_map]
     exact CaseArm.body (arms i (by simpa using a) (by simpa using b))
   all_goals first
-    | exact single ⟨by assumption, by assumption⟩
+    | exact Paired.one ⟨by assumption, by assumption⟩
     | exact ⟨rfl, by simp [Each]⟩
 
 private theorem forward (work : ScopeIn x) (h : Statement p x y) : ScopeIn y := by

@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Both roundings accept negative inputs only in (-1, 0].
+static for (convert, up) in [(f64_ceil_u64, 1), (f64_trunc_u64, 0)]
+  fn convert x:f64 -> result:word
+    bits = x.bits
+    if bits >= 0x8000000000000000
+      guard bits < 0xbff0000000000000
+      return 0
+    if bits == 0 return 0
+    if bits < 0x3ff0000000000000 return up
+    guard bits < 0x43f0000000000000  # 2^64
+    exponent = bits >> 52
+    significand = (bits & 0xfffffffffffff) | 0x10000000000000
+    # The biased exponent at 2^52 is 1023 + 52. Larger values are integral.
+    if exponent >= 1075 return significand << (exponent - 1075)
+    # For positive m, ceil(m / 2^k) = floor((m - 1) / 2^k) + 1.
+    return ((significand - up) >> (1075 - exponent)) + up

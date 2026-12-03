@@ -1,0 +1,76 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Codes.Rewrite
+import ViveProofs.Parser.Layout.Lines
+
+/-! Resolution may replace a family label with a decimal token or
+    expand a membership set. The first token of a nonempty line
+    retains its source site in every successful expansion. -/
+namespace ViveProofs.Parser.Layout
+open Vive.Surface
+
+private theorem carry (h : Codes.Rewrite codes path pre ts res) (ok : res = .ok result) :
+    ∃ suffix, result = pre ++ suffix := by
+  induction h with
+  | done => cases ok; exact ⟨[],by simp⟩
+  | invalid => contradiction
+  | plain _ _ ih | named _ _ _ ih =>
+    obtain ⟨xs,rfl⟩ := ih ok
+    exact ⟨_,List.append_assoc _ _ _⟩
+
+private theorem singleton (found : Codes.fragment codes path [] first f m = .ok xs) :
+    ∃ n, xs = [Codes.token first n] := by
+  simp only [Codes.fragment] at found
+  split at found
+  · contradiction
+  · split at found
+    · contradiction
+    · split at found
+      · contradiction
+      · cases found
+        exact ⟨_,rfl⟩
+
+theorem first_site (h : Codes.Rewrite codes path [] (first :: tail) (.ok result)) :
+    ∃ head rest, result = head :: rest ∧ head.toSite = first.toSite := by
+  cases h with
+  | plain _ more =>
+    obtain ⟨xs,rfl⟩ := carry more rfl
+    exact ⟨_,xs,rfl,rfl⟩
+  | named _ found more =>
+    obtain ⟨_,rfl⟩ := singleton found
+    obtain ⟨xs,rfl⟩ := carry more rfl
+    exact ⟨_,xs,rfl,rfl⟩
+
+/-- A resolved row preserves the original tokens when its lookahead
+    lacks a qualified spelling. -/
+def Resolved (codes : Frame.Codes) (path : String) (hit : Bool) (xs ys : Array Token) : Prop :=
+  if hit then Codes.Rewrite codes path [] xs.toList (.ok ys.toList) else xs = ys
+
+theorem resolved_iff : (if hit then codes.resolve path xs else Except.ok xs) = .ok ys ↔
+    Resolved codes path hit xs ys := by
+  cases hit
+  · simp [Resolved]
+  · simp only [Resolved,↓reduceIte,← Codes.resolve_iff]
+    cases codes.resolve path xs <;> simp [Except.map]
+
+theorem Resolved.head (h : Resolved codes path hit xs ys) (pos : 0 < xs.size) :
+    0 < ys.size ∧ ys[0]!.toSite = xs[0]!.toSite := by
+  cases hit
+  · cases h
+    exact ⟨pos,rfl⟩
+  · change Codes.Rewrite codes path [] xs.toList (.ok ys.toList) at h
+    rw [show xs.toList = xs[0] :: xs.toList.drop 1 from List.drop_eq_getElem_cons pos] at h
+    obtain ⟨y,rest,e,site⟩ := first_site h
+    have same : ys = (y :: rest).toArray := congrArg List.toArray e
+    simp [same,site,getElem!_pos xs 0 pos]
+
+theorem Resolved.origin (raw : Line ts i j) (live : i+1 < ts.size)
+    (h : Resolved codes path hit (ts.extract i j) line) : 0 < line.size ∧ line[0]!.toSite = ts[i]!.toSite := by
+  have bound := raw.bound
+  have step := raw.progress live
+  have pos : 0 < (ts.extract i j).size := by simp; omega
+  have inside : i < ts.size := by omega
+  obtain ⟨nonempty,eq⟩ := h.head pos
+  refine ⟨nonempty,?_⟩
+  simpa [getElem!_pos (ts.extract i j) 0 pos,getElem!_pos ts i inside] using eq
+
+end ViveProofs.Parser.Layout

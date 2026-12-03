@@ -1,0 +1,137 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Operands
+
+/-! A logical call separates evaluation of its live inputs from binding
+    its destinations. An edit or a transfer names storage. A plain
+    scalar expression denotes its value when that operand is reached. -/
+namespace Vive.Compiler.Correspondence.Framed
+open Surface (Expr Token)
+open Surface.Frame (Callable)
+
+structure Callee where
+  written : Token
+  target : Token
+  signature : Callable
+  receiver : Option String := none
+
+private def member? (ctx : Context) (t : Token) : Read (Option Callee) := do
+  if ctx.source.body.logical.isNone then return none
+  let [key, method] := t.text.splitOn "." | return none
+  let some ty ← typeOf key | return none
+  let app ← liftM (Core.typeApplication (ty.splitOn "@").head!)
+  let choices ← match app with
+    | ("ref", [p]) => do pure [app, ← liftM (Core.typeApplication p)]
+    | _ => pure [app]
+  for (record, params) in choices do
+    let member := resolveTarget ctx (record ++ "_" ++ method)
+    let target := if params.isEmpty then member else member ++ "<" ++ ",".intercalate params ++ ">"
+    if let some signature ← liftM (ctx.calls.lookup target) then
+      return some ⟨t,{t with text := target}, signature, some key⟩
+  return none
+
+def callee? (t : Token) : Read (Option Callee) := do
+  let ctx ← read
+  if let some member ← member? ctx t then return some member
+  let name := resolveTarget ctx t.text
+  let signature ← liftM (ctx.calls.lookup name)
+  return signature.map fun c => ⟨t,{t with text := name}, c, none⟩
+
+structure Input where
+  term : Expr
+  eval : Option String → Read String
+  produce? : Option (Option String → Read String) := none
+
+private def Input.named (t : Token) (key mode : String) : Input :=
+  let ref := Expr.name {t with text := key}
+  {term := if mode.isEmpty then ref else .unary {t with text := mode} ref,
+   eval := fun out => do put t.toSite out (← name key)}
+
+def Input.spelling (arg : Input) := argumentName arg.term
+
+def Callee.formals (c : Callee) : List Input :=
+  c.signature.inputs.map fun f => Input.named c.target f.name (c.signature.mode f).argument
+
+def Callee.supplied (c : Callee) (given : List Input) :=
+  match c.receiver with
+  | none => given
+  | some n => Input.named c.target n "" :: given
+
+def Callee.arguments (c : Callee) (given : List Input) :=
+  forwarded (c.supplied given) c.formals Input.spelling
+
+/-- A field receiver occupies the first position. An omitted range
+    takes its names and modes from consecutive live formals. -/
+theorem Callee.arguments_iff (c : Callee) :
+    c.arguments given = .ok args ↔ Forward Input.spelling (c.supplied given) c.formals args :=
+  forwarded_iff
+
+private def pass (term : Input) (ty : String) : Read String := do
+  if ty == "word" then return ← boolWord term.term.site (← term.eval none)
+  if decimals term.term && (← floating ty) then return ← term.eval (some (← temporary ty))
+  if !(term.term matches .name _) && (ty == "bool" || (← fixed ty)) then
+    return ← term.eval (some (← temporary ty))
+  term.eval none
+
+private def argument (c : Callable) (f : Source.Formal) (arg : Input) (later : Bool) :
+    Read (NamedInput × Option Surface.Frame.ScalarRead) := do
+  if let .unary marker e := arg.term then
+    if ["edit", "move", "&"].contains marker.text then
+      let (base, fields) ← address e
+      if marker.text == "&" && fields.isEmpty then
+        let ty ← if c.typeParams.isEmpty then pure (f.type.getD "") else borrowType e
+        let loan ← borrow marker.toSite e (some (← temporary ty))
+        return (⟨f.name,loan,none⟩,none)
+      return (⟨f.name,".".intercalate (base :: fields),none⟩,none)
+  let value ← match c.mode f, arg.produce? with
+    | .take, some make => make f.type
+    | _, _ => pass arg (f.type.getD "word")
+  let ty := f.type <|> (← typeOf value)
+  let copy := !c.logical && !f.byValue && ty.all (fun t => t.isEmpty || t == "word")
+  let trace ← if copy || (← scalarType? value).isSome then pure (some (InputRead.mk value (← checkpoint arg.term.site)))
+    else pure none
+  if copy then
+    let start := (← get).program.commands.size
+    let dst ← temporary
+    effect arg.term.site "set" [dst, value]
+    return (⟨f.name,dst,trace⟩, some {place := value, saved := dst, start})
+  let held ← hold arg.term value later
+  return (⟨f.name,held.saved,trace⟩, some held)
+
+abbrev Bindings := List (String × String)
+
+def Callee.Written (c : Callee) (given : List Input) (a : Arguments) :=
+  a.supplied = (c.supplied given).map Input.term ∧ a.inferred = c.formals.map Input.term ∧
+    a.formals = c.signature.inputs
+
+/-- Each actual is read before the next operand. Snapshot obligations
+    end at the call, after all expression effects and before publication. -/
+def Callee.evaluate (c : Callee) (given : List Input) : Read {a // c.Written given a} := do
+  match expand : c.arguments given with
+  | .error reason => throw reason
+  | .ok args =>
+    let state ← get
+    let scope := PlaceScope.mk state.scope.names state.types
+    let fields := c.signature.inputs
+    let mut pending := args.countP fun a => mayWrite a.term
+    let mut held := #[]
+    let mut actual := #[]
+    for (f, arg) in fields.zip args do
+      if mayWrite arg.term then pending := pending - 1
+      let (v, seen) ← argument c.signature f arg (pending > 0)
+      actual := actual.push v
+      if let some saved := seen then held := held.push saved
+    consumes held.toList
+    let inputs := actual.toList
+    let original := args.map Input.term
+    if h : inputs.map NamedInput.formal = fields.map Source.Formal.name ∧ original.length = inputs.length ∧
+        ReadsWords scope original inputs then
+      let written := (c.supplied given).map Input.term
+      let inferred := c.formals.map Input.term
+      have forwarded : Forward argumentName written inferred original := ((c.arguments_iff).mp expand).map
+      return ⟨⟨written,inferred,original,forwarded,fields,inputs,h.1,h.2.1,scope,h.2.2⟩,rfl,rfl,rfl⟩
+    else throw s!"input arity of '{c.target.text}'"
+
+def Callee.inputs (c : Callee) (given : List Input) : Read Bindings := do
+  return (← c.evaluate given).val.row
+
+end Vive.Compiler.Correspondence.Framed

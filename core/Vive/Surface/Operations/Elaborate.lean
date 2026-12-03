@@ -6,7 +6,9 @@ namespace Vive.Surface.Operations
 
 open Lean
 
-private structure Context where
+namespace Plan
+
+structure Context where
   source : String
   parsed : Syntax
   resolve : Resolve
@@ -16,14 +18,14 @@ private structure Context where
   namedResults : Array String
   tree : Bool
 
-private inductive Operand where
+inductive Operand where
   | text (value : String)
   | slot (name : String)
   deriving Inhabited
 
 private instance : Coe String Operand := ⟨.text⟩
 
-private inductive Line where
+inductive Line where
   | label (text : String)
   | instruction (words : List Operand)
   deriving Inhabited
@@ -34,7 +36,7 @@ private def Line.render (frame : Frame) : Line → String
       | .text text => text
       | .slot name => frame.id name)
 
-private structure Build where
+structure Build where
   frame : Frame
   lines : Array (Token × Line) := #[]
   locals : Array String := #[]
@@ -44,7 +46,7 @@ private structure Build where
   serial : Nat := 0
   deriving Inhabited
 
-private abbrev M := ReaderT Context (StateT Build (Except String))
+abbrev M := ReaderT Context (StateT Build (Except String))
 
 private def diagnostic (form : Form) (part : String) := match form with
   | .literal => "S_OPERATION"
@@ -52,7 +54,7 @@ private def diagnostic (form : Form) (part : String) := match form with
   | .tree => "S_TREE_" ++ part
   | .lexical => "S_LEX_" ++ part
 
-private def problem (at_ : Token) (part why : String) : M α := do
+def problem (at_ : Token) (part why : String) : M α := do
   let c ← read
   liftM <| failAt c.source at_.toSite (diagnostic c.parsed.form part) why
 
@@ -112,12 +114,12 @@ private def identityExit (t : Token) (edge : Bool) (live : Live) : M PUnit := do
   let root := (← read).initial.root
   finish t edge ((Live.sorted (live.erase root)).toArray) live
 
-private def operation (token : Token) (initial := false) : M Signature := do
+def operation (token : Token) : M Signature := do
   let c ← read
   let target ← match token.text.splitOn "." with
     | ["core",n] => pure n
     | [n] => do
-      if initial || n == c.parsed.name.text then problem token "SCOPE" "qualify the checked Core provider operation"
+      if n == c.parsed.name.text then problem token "SCOPE" "qualify the checked Core provider operation"
       pure n
     | _ => problem token "SCOPE" "select an operation in the checked Core provider"
   match c.resolve target with
@@ -218,55 +220,78 @@ private def beginCall (site : Token) (sig : Signature) (names : Array String) (i
   instr site (([.text "call",.text sig.target] : List Operand) ++ names.toList.map Operand.slot ++ [.text "->",.text yes,.text no])
   return (yes,no)
 
-private partial def sequence (acts : Array Action) (live : Live) (edge : Bool) (path : Array Json) : M PUnit := do
+private def localWord (n : Token) (v : UInt64) (live : Live) : M PUnit := do
   let c ← read
-  let mut live := live
-  let mut terminated := false
-  for (act,j) in acts.toList.zipIdx do
-    if terminated then problem act.site (if c.parsed.form == .branch then "BIND" else "SCOPE") "no action may follow a terminal return or call"
-    let here := path.push (toJson j)
-    match act with
-    | .localWord n v =>
-      if c.initialNames.contains n.text || c.namedResults.contains n.text || live.contains n.text then
-        problem n (if c.parsed.form == .branch then "SCOPE" else "BIND") s!"a local cannot shadow provider role or live slot {n.text}"
-      if !(← get).frame.indices.contains n.text then modify fun b => {b with locals := b.locals.push n.text}
-      declare n n.text "word"
-      live := live.insert n.text
-      instr n ["set",.slot n.text,toString v.toNat]
-    | .drop t n =>
-      let s ← liveSlot n live "BIND"
-      unless ["word","buffer<word>"].contains s.coreType do problem t "BIND" "drop requires a live word or word buffer"
-      instr t ["drop",.slot n.text]
-      live := live.erase n.text
-    | .exchange t buffer idx scalar =>
-      let b ← liveSlot buffer live "BIND"; let w ← liveSlot scalar live "BIND"
-      unless b.coreType == "buffer<word>" && w.coreType == "word" do problem t "BIND" "exchange requires a live word buffer and live word"
-      let after ← if c.parsed.form == .branch then pure s!"exchange_{edgeName edge}_{j}" else fresh "exchange_"
-      instr t ["buffer.exchange",.slot b.name,toString idx.toNat,.slot w.name,"->",after,after]
-      emit t (after++":")
-    | .finish t outcome values =>
-      namedReturn t (outcome.getD edge) values live
-      terminated := true
-    | .call t args good bad both =>
-      let callee ← operation t; let names ← actuals t callee args live
-      let (yes,no) ← advance t callee names live
-      if let some policy := both then
-        unless Live.same yes no do problem policy "POLICY" "both requires identical complete post-call frames"
-      dependency t callee names live yes no here
-      let (okLabel,errLabel) ← beginCall t callee names false both.isSome
-      emit t (okLabel++":"); sequence good yes edge (here.push (toJson "ok"))
-      if let some actions := bad then
-        emit t (errLabel++":"); sequence actions no edge (here.push (toJson "err"))
-      terminated := true
-    | .forward t args =>
-      let callee ← operation t; let names ← actuals t callee args live
-      let (yes,no) ← advance t callee names live
-      dependency t callee names live yes no here
-      let (okLabel,errLabel) ← beginCall t callee names false
-      emit t (okLabel++":"); identityExit t true yes
-      emit t (errLabel++":"); identityExit t false no
-      terminated := true
-  unless terminated do problem (acts.back?.map Action.site |>.getD c.parsed.name) "RETURN" "each body needs a complete ordinary return"
+  if c.initialNames.contains n.text || c.namedResults.contains n.text || live.contains n.text then
+    problem n (if c.parsed.form == .branch then "SCOPE" else "BIND") s!"a local cannot shadow provider role or live slot {n.text}"
+  if !(← get).frame.indices.contains n.text then modify fun b => {b with locals := b.locals.push n.text}
+  declare n n.text "word"
+  instr n ["set",.slot n.text,toString v.toNat]
+
+private def dropRole (t n : Token) (live : Live) : M PUnit := do
+  let s ← liveSlot n live "BIND"
+  unless ["word","buffer<word>"].contains s.coreType do problem t "BIND" "drop requires a live word or word buffer"
+  instr t ["drop",.slot n.text]
+
+private def exchangeRoles (t buffer : Token) (idx : UInt64) (scalar : Token) (edge : Bool) (j : Nat) (live : Live) : M PUnit := do
+  let c ← read
+  let b ← liveSlot buffer live "BIND"; let w ← liveSlot scalar live "BIND"
+  unless b.coreType == "buffer<word>" && w.coreType == "word" do problem t "BIND" "exchange requires a live word buffer and live word"
+  let after ← if c.parsed.form == .branch then pure s!"exchange_{edgeName edge}_{j}" else fresh "exchange_"
+  instr t ["buffer.exchange",.slot b.name,toString idx.toNat,.slot w.name,"->",after,after]
+  emit t (after++":")
+
+def prepareCall (t : Token) (args : Array (Token × Token)) (both : Option Token) (live : Live) (path : Array Json) :
+    M (Live × Live × String × String) := do
+  let callee ← operation t; let names ← actuals t callee args live
+  let (yes,no) ← advance t callee names live
+  if let some policy := both then
+    unless Live.same yes no do problem policy "POLICY" "both requires identical complete post-call frames"
+  dependency t callee names live yes no path
+  let (okLabel,errLabel) ← beginCall t callee names false both.isSome
+  return (yes,no,okLabel,errLabel)
+
+def endOfBody (rest : List Action) : M PUnit := do
+  if let act :: _ := rest then
+    let c ← read
+    problem act.site (if c.parsed.form == .branch then "BIND" else "SCOPE") "no action may follow a terminal return or call"
+
+private theorem array_actions (ts : Array Action) : sizeOf ts = 1 + sizeOf ts.toList := by cases ts; simp
+
+/-- Build a complete continuation. A terminal action finishes the list,
+    while local operations pass the current live frame to the next action. -/
+def sequence (acts : List Action) (live : Live) (edge : Bool) (path : Array Json) (j : Nat) (previous : Token) : M PUnit := do
+  let c ← read
+  let act :: rest := acts | problem previous "RETURN" "each body needs a complete ordinary return"
+  let here := path.push (toJson j)
+  match act with
+  | .localWord n v =>
+    localWord n v live
+    sequence rest (live.insert n.text) edge path (j+1) n
+  | .drop t n =>
+    dropRole t n live
+    sequence rest (live.erase n.text) edge path (j+1) t
+  | .exchange t buffer idx scalar =>
+    exchangeRoles t buffer idx scalar edge j live
+    sequence rest live edge path (j+1) t
+  | .finish t outcome values =>
+    namedReturn t (outcome.getD edge) values live
+    endOfBody rest
+  | .call t args good bad both =>
+    let (yes,no,okLabel,errLabel) ← prepareCall t args both live here
+    emit t (okLabel++":"); sequence good.toList yes edge (here.push (toJson "ok")) 0 c.parsed.name
+    if let some actions := bad then
+      emit t (errLabel++":"); sequence actions.toList no edge (here.push (toJson "err")) 0 c.parsed.name
+    endOfBody rest
+  | .forward t args =>
+    let (yes,no,okLabel,errLabel) ← prepareCall t args none live here
+    emit t (okLabel++":"); identityExit t true yes
+    emit t (errLabel++":"); identityExit t false no
+    endOfBody rest
+termination_by sizeOf acts
+decreasing_by
+  all_goals subst_vars; simp_wf
+  all_goals (try simp only [array_actions]) <;> omega
 
 private partial def resultNames (acts : Array Action) (found : Live := {}) : Live := Id.run do
   let mut out := found
@@ -278,12 +303,10 @@ private partial def resultNames (acts : Array Action) (found : Live := {}) : Liv
     | _ => pure ()
   return out
 
-private def sourceError (source : String) (form : Form) (t : Token) (part why : String) : Except String α :=
+def sourceError (source : String) (form : Form) (t : Token) (part why : String) : Except String α :=
   failAt source t.toSite (diagnostic form part) why
 
-/-- A single operation program may change the output frame of the initial call. Slots in an
-    outer exit are discovered by complete path agreement, independent of return-list order. -/
-def elaborate (source : String) (s : Syntax) (resolve : Resolve) (reserved : String → Bool) : Except String Unit := do
+def selectProvider (source : String) (s : Syntax) (resolve : Resolve) (reserved : String → Bool) : Except String Context := do
   let ["core",name] := s.target.text.splitOn "." | sourceError source s.form s.target "SCOPE" "select one checked Core operation"
   if s.name.text == "core" || s.name.text == "export" || reserved ("surface_"++s.name.text) then
     sourceError source s.form s.name "SCOPE" "private unit name collides with a reserved/provider procedure"
@@ -295,7 +318,12 @@ def elaborate (source : String) (s : Syntax) (resolve : Resolve) (reserved : Str
     sourceError source s.form s.target (if s.form == .lexical then "INPUT" else if s.form == .tree then "BIND" else "SCOPE") "bind every retained word input and no resource role"
   let named := (Live.sorted (resultNames (s.ok.getD #[]))).toArray
   let initialNames := Std.HashSet.ofList (initial.roles.toList.map (·.name))
-  let c : Context := ⟨source,s,resolve,initial,initialNames,hidden,named,s.form == .tree || s.form == .lexical⟩
+  return ⟨source,s,resolve,initial,initialNames,hidden,named,s.form == .tree || s.form == .lexical⟩
+
+private def Context.origin (c : Context) := if c.tree then c.parsed.target else c.parsed.name
+
+def inputFrame (c : Context) : Except String (Frame × Live) := do
+  let ⟨source,s,resolve,initial,_,hidden,named,_⟩ := c
   let mut frame : Frame := {}
   let mut entry : Live := {}
   -- Number the primary root before the dependent slots that refer to it.
@@ -316,24 +344,38 @@ def elaborate (source : String) (s : Syntax) (resolve : Resolve) (reserved : Str
   for n in named do
     if frame.indices.contains n then sourceError source s.form s.name "BIND" "result destination cannot shadow a provider role"
     frame := frame.add ⟨n,"word",none⟩
-  let initial_ : Build := {frame}
-  let origin := if c.tree then s.target else s.name
-  let run : M PUnit := do
-    for f in initial.roles do
-      if let some (_,v) := s.literals.find? (fun (n,_) => n.text == f.name) then
-        instr origin ["set",.slot f.name,toString v.toNat]
-    let names := initial.roles.map (·.name)
-    let fullEntry := hidden.fold (fun a n => a.insert n) entry
-    let (yes,no) ← advance s.target initial names fullEntry
-    let clean := fun (live : Live) => live.filter (!hidden.contains ·)
-    dependency s.target initial names entry (clean yes) (clean no) #[] s.literals
-    let (good,bad) ← beginCall origin initial names true
-    for (edge,label,live,acts) in [(true,good,clean yes,s.ok),(false,bad,clean no,s.err)] do
-      emit origin (label++":")
-      for f in initial.roles do if hidden.contains f.name then instr origin ["drop",.slot f.name]
-      if let some actions := acts then sequence actions live edge #[toJson (edgeName edge)]
-      else identityExit origin edge live
-  let (_,b) ← (run.run c).run initial_
+  return (frame,entry)
+
+def branch (edge : Bool) (label : String) (live : Live) (acts : Option (Array Action)) : M PUnit := do
+  let c ← read
+  let origin := c.origin
+  emit origin (label++":")
+  for f in c.initial.roles do if c.hidden.contains f.name then instr origin ["drop",.slot f.name]
+  if let some actions := acts then sequence actions.toList live edge #[toJson (edgeName edge)] 0 c.parsed.name
+  else identityExit origin edge live
+
+def bodies (entry : Live) : M PUnit := do
+  let c ← read
+  let s := c.parsed
+  let initial := c.initial
+  let hidden := c.hidden
+  let origin := c.origin
+  for f in initial.roles do
+    if let some (_,v) := s.literals.find? (fun (n,_) => n.text == f.name) then
+      instr origin ["set",.slot f.name,toString v.toNat]
+  let names := initial.roles.map (·.name)
+  let fullEntry := hidden.fold (fun a n => a.insert n) entry
+  let (yes,no) ← advance s.target initial names fullEntry
+  let clean := fun (live : Live) => live.filter (!hidden.contains ·)
+  dependency s.target initial names entry (clean yes) (clean no) #[] s.literals
+  let (good,bad) ← beginCall origin initial names true
+  branch true good (clean yes) s.ok
+  branch false bad (clean no) s.err
+
+private def renderWithSource (c : Context) (frame : Frame) (entry : Live) (b : Build) :
+    Except String {u : Unit // u.authored = c.parsed ∧ u.signatures = c.resolve} := do
+  let ⟨source,s,signature,initial,_,_,named,_⟩ := c
+  let origin := c.origin
   let some (yes,_) := b.returns[0]! | sourceError source s.form s.name "PLAN" "the unit must declare both complete outer exits"
   let some (no,_) := b.returns[1]! | sourceError source s.form s.name "PLAN" "the unit must declare both complete outer exits"
   let inputs := (initial.roles.filter (fun r => entry.contains r.name)).map (·.name) ++ s.extra.map (·.name.text)
@@ -386,6 +428,57 @@ def elaborate (source : String) (s : Syntax) (resolve : Resolve) (reserved : Str
   let locations := if s.form != .lexical then none else
     some (Json.mkObj [("calls",toJson b.callLocations),("inputs",toJson (s.extra.map fun i =>
       (location source i.name).setObjVal! "name" (toJson i.name.text)))])
-  return ⟨s.name,source,frameSig,lines,metadata,locations⟩
+  return ⟨⟨s.name,source,frameSig,lines,metadata,locations,s,signature⟩,rfl,rfl⟩
+
+def render (c : Context) (frame : Frame) (entry : Live) (b : Build) : Except String Unit :=
+  (renderWithSource c frame entry b).map Subtype.val
+
+private theorem nextOk {x : Except String α} {f : α → Except String β} (hit : x.bind f = .ok v) :
+    ∃ a, x = .ok a ∧ f a = .ok v := by
+  cases x with
+  | error _ => contradiction
+  | ok a => exact ⟨a,rfl,hit⟩
+
+private theorem retained {reserved : String → Bool}
+    (h : selectProvider path op resolve reserved = .ok c) : c.parsed = op ∧ c.resolve = resolve := by
+  unfold selectProvider at h
+  split at h
+  · dsimp only at h
+    split at h
+    · cases h
+    · obtain ⟨_,_,h⟩ := nextOk h
+      obtain ⟨_,_,h⟩ := nextOk h
+      split at h
+      · cases h
+      · cases h; exact ⟨rfl,rfl⟩
+  · cases h
+
+private theorem rendered (built : render c frame entry b = .ok u) :
+    u.authored = c.parsed ∧ u.signatures = c.resolve := by
+  unfold render at built
+  cases h : renderWithSource c frame entry b with
+  | error _ => simp [h,Except.map] at built
+  | ok v =>
+    simp only [h,Except.map,Except.ok.injEq] at built
+    exact built ▸ v.property
+
+end Plan
+
+/-- A single operation program may change the output frame of the initial call. Slots in an
+    outer exit are discovered by complete path agreement, independent of return-list order. -/
+def elaborate (source : String) (s : Syntax) (resolve : Resolve) (reserved : String → Bool) : Except String Unit := do
+  let c ← Plan.selectProvider source s resolve reserved
+  let (frame,entry) ← Plan.inputFrame c
+  let (_,b) ← (Plan.bodies entry).run c {frame}
+  Plan.render c frame entry b
+
+theorem elaborate_source {reserved : String → Bool} (result : elaborate source s resolve reserved = .ok u) :
+    u.authored = s ∧ u.signatures = resolve := by
+  obtain ⟨ctx,selected,rest⟩ := Plan.nextOk result
+  obtain ⟨⟨frame,entry⟩,_,rest⟩ := Plan.nextOk rest
+  obtain ⟨⟨_,body⟩,_,rendered⟩ := Plan.nextOk rest
+  obtain ⟨orig,defs⟩ := Plan.retained selected
+  obtain ⟨input,provided⟩ := Plan.rendered rendered
+  exact ⟨input.trans orig, provided.trans defs⟩
 
 end Vive.Surface.Operations

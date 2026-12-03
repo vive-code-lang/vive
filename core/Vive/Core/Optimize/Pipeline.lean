@@ -111,7 +111,7 @@ def RewriteStage.parse? : String → Option RewriteStage
   | "input" => some .input | "borrows" => some .borrows | "constants" => some .constants
   | "accesses" => some .accesses | _ => none
 
-private def lowerAccesses (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan) : CheckedProc := Id.run do
+def lowerAccesses (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan) : CheckedProc := Id.run do
   let some flow := q.graph.flow.get.toOption | return q
   if flow.calls.isEmpty then return q
   let arms := Thunk.mk fun _ => Parallel.workerCalls q

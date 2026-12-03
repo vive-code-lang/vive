@@ -20,6 +20,17 @@ python3 benchmarks/studies/core/compiler_exports/package_graphs.py native fanout
 
 For the fan-out run, compare the counts in `samples` at `edit: 0` (cold) and `edit: 1` (first helper edit). `checked`, `planned`, `optimized` and `objects` locate the work that repeated. `wall_seconds` measures elapsed time through publication of the linked library. Use a larger graph and multiple edits to measure scaling.
 
+To isolate checking and publishing call summaries, add `--admit-only`.
+Doubling the export count reveals work repeated across all callers even
+when only one body needs checking. Compare CPU time and peak RSS as well
+as elapsed time. On Linux, `cpu_seconds` includes child processes and
+`peak_bytes` is the largest individual process RSS. The `check` phase
+stops before C generation, native compilation or execution.
+
+```sh
+python3 benchmarks/studies/core/compiler_exports/package_graphs.py native fanout 256 --admit-only --edits 2
+```
+
 ## Independent packages
 
 Run the `policy diamond` example above to measure cold admission for one diamond. Size 241 measures 80 joined diamonds, each package with a private implementation for its own nominal receiver. The other families are `word` calls and `logical` imports. All three also accept `chain`. Timing starts after manifest resolution and ends after the SQLite commit. JSON reports total imported units and compiler requests, plus peak memory in bytes for the driver and the largest compiler child separately.
@@ -34,7 +45,7 @@ Run `python3 benchmarks/studies/core/compiler_exports/mixed_packages.py --output
 
 Run `python3 benchmarks/studies/core/compiler_exports/packages.py --output /tmp/vive-packages.json` after building Core. The same byte library serves two clients. The study edits a private procedure, an imported reader body, a generic, a public frame and an optional callee effect. It records which proofs and native objects rerun, wall time from launch to linked output and peak RSS from `wait4`. A separately clocked native caller exercises successful reads and refusal and checks its checksum against an independent byte decoder. Whole-source, ordinary separate and ThinLTO builds use identical inputs and public signatures.
 
-Add `--motion` to `packages.py` to measure the [FFmpeg motion score](../../../../ports/ffmpeg/me_cmp/pixels.vive). The study packages the score and interpolation helpers from their original files. The edit reverses the two operands of the rounded mean in one helper. Cold builds, no-op builds, the edit and its restoration each record the package driver's wall time, maximum process RSS and rebuilt objects. Runtime is thread CPU time per 16×16 block, cycling through four interpolation phases and 64 source alignments at a 352-byte stride. A scalar pixel oracle verifies each score and the timed checksum. Use the [registered pipeline](../../ffmpeg/README.md#v360-projection-and-mpeg-4-encoding) for complete FFmpeg outputs and application clocks.
+Run `./benchmarks/bench inputs ffmpeg` to fetch the pinned FFmpeg sources, then add `--motion` to `packages.py` to measure the [FFmpeg motion score](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/me_cmp/pixels.vive). The study packages the score and interpolation helpers from their original files. The edit reverses the two operands of the rounded mean in one helper. Cold builds, no-op builds, the edit and its restoration each record the package driver's wall time, maximum process RSS and rebuilt objects. Runtime is thread CPU time per 16×16 block, cycling through four interpolation phases and 64 source alignments at a 352-byte stride. A scalar pixel oracle verifies each score and the timed checksum. Use the [registered pipeline](../../ffmpeg/README.md#v360-projection-and-mpeg-4-encoding) for complete FFmpeg outputs and application clocks.
 
 ### Attribute runtime to a translation unit
 

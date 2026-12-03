@@ -1,0 +1,39 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Dialogue.Script
+
+/-! Resolve a dialogue target to its actual selected declaration. -/
+namespace Vive.Core.Reference.Library.Dialogue
+
+open Machine (findProc)
+open Provider (Invocation)
+
+structure Method (p : Checked) (dst : Target) where
+  name : String
+  proc : CheckedProc
+  found : findProc p name = .ok proc
+  target : target name proc = dst
+
+def method? (p : Checked) (dst : Target) : Option (Method p dst) := do
+  let q ← p.procs.find? (fun c => decide (target c.decl.name c = dst))
+  match found : findProc p q.decl.name with
+  | .error _ => none
+  | .ok proc =>
+    if h : target q.decl.name proc = dst then some ⟨_,proc,found,h⟩ else none
+
+theorem Method.runs (f : Method p dst) :
+    Invoked p oracle e h dst args stop mem k ↔ Invocation p e.policy oracle f.proc (e.slots args) e.mem h stop mem k := by
+  rcases f with ⟨name,proc,found,rfl⟩
+  exact Dialogue.invoked_at found
+
+
+theorem Method.invocation (f : Method p dst) :
+    dst.invoke p policy oracle args m h stop mem k ↔ Invocation p policy oracle f.proc args m h stop mem k := by
+  rcases f with ⟨name,proc,found,rfl⟩
+  exact invoke_at found
+
+theorem Method.execution (f : Method p dst) (plain : f.proc.decl.nativeLeaf = none) :
+    dst.invoke p policy oracle args m h stop mem k ↔
+      Provider.Execution p policy oracle (Machine.frame f.proc args) [] m h stop mem k := by
+  simp only [f.invocation,Invocation,plain]
+
+end Vive.Core.Reference.Library.Dialogue

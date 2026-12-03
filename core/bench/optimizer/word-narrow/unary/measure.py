@@ -16,4 +16,4 @@ if __name__ == "__main__":
     main(exports=(("bits_unary_bounded", "bit_reader.vive", "unary", 4),),
          modes=("short", "long", "truncated", "mixed"),
          controls=HERE if args.controls == "scalar" else HERE / "wordwise",
-         clock_source=HERE / "clock.c")
+         adapter=HERE / "read_unary.inc", clock_source=HERE / "clock.c")

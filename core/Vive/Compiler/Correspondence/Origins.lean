@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Recipes
+import Vive.Compiler.Correspondence.Physical
 import Vive.Compiler.Correspondence.Alignment
 
 namespace Vive.Compiler.Correspondence.Selection
@@ -90,6 +91,9 @@ def materialize (raw : Array Instr) (pc : Nat) : Option Action → Result Action
       .ok ⟨[],.fault⟩
     else .error s!"unresolved source action {pc}"
 
+def Context.actions (c : Context) (i : ProcInstance) (raw : Package.Body) : Result (Array Action) :=
+  raw.code.mapIdxM fun pc ins => materialize raw.code pc (c.expansion i raw pc ins)
+
 theorem materialize_omitted (h : materialize raw pc none = .ok placeholder) :
     (raw[pc]? matches some (.step (.call ..) ..)) ∧ ¬ Alignment.Live raw pc := by
   by_cases both : ((raw[pc]? matches some (.step (.call ..) ..)) && Alignment.unreachable raw pc) = true
@@ -99,13 +103,14 @@ theorem materialize_omitted (h : materialize raw pc none = .ok placeholder) :
 
 /-- Check reachability again in the assembled graph, independently of
     the placement of prelude instructions. -/
-def Implements (code : Array Instr) (pc : Nat) : Option Action → Prop
+def Implements (code : Array Instr) (pc : Nat) (action : Option Action) (can : Op → Bool := fun _ => true) : Prop :=
+  match action with
   | some a => Sequence code pc a.last a.pre
-  | none => Alignment.unreachable code pc = true
+  | none => Alignment.unreachable code pc can = true
 
-instance : Decidable (Implements code pc a) := by cases a <;> unfold Implements <;> infer_instance
+instance : Decidable (Implements code pc a can) := by cases a <;> unfold Implements <;> infer_instance
 
-theorem Implements.visited (h : Implements code pc a) (live : Alignment.Live code pc) :
+theorem Implements.visited (h : Implements code pc a can) (live : Alignment.Live code pc can) :
     ∃ op, a = some op ∧ Sequence code pc op.last op.pre := by
   cases a with
   | some op => exact ⟨op,rfl,h⟩
@@ -123,6 +128,7 @@ structure Original (c : Context) (i : ProcInstance) (raw : Package.Body) (q : Ch
   callback : c.callback i raw.decl = some q.decl.callback
   frame : q.decl = c.frame i q.decl.name raw q.decl.callback
   faithful : Faithful c i raw q
+  assembled : ∃ acts, c.actions i raw = .ok acts ∧ q.code = assemble acts
 
 def Origin (c : Context) (q : CheckedProc) :=
   (∃ i raw, Original c i raw q) ∨
@@ -137,12 +143,14 @@ def Context.worker (c : Context) (name : String) : Result {q // Origin c q} := d
       match callback : c.callback i raw.decl with
       | none => throw s!"{i.name}: callback selection differs"
       | some cb =>
-        let acts ← raw.code.mapIdxM fun pc ins => materialize raw.code pc (c.expansion i raw pc ins)
-        let q := physical (c.frame i name raw cb) (assemble acts)
-          (.explicit raw.unwind) (raw.occupied.map Occupancy.narrow)
-        if valid : Faithful c i raw q then
-          return ⟨q,.inl ⟨i,raw,selected,found,recipe,callback,rfl,valid⟩⟩
-        else throw s!"{i.name}: invalid selected instance, literal, or typed instruction"
+        match built : c.actions i raw with
+        | .error e => .error e
+        | .ok acts =>
+          let q := physical (c.frame i name raw cb) (assemble acts)
+            (.explicit raw.unwind) (raw.occupied.map Occupancy.narrow)
+          if valid : Faithful c i raw q then
+            return ⟨q,.inl ⟨i,raw,selected,found,recipe,callback,rfl,valid,acts,built,physical_code⟩⟩
+          else throw s!"{i.name}: invalid selected instance, literal, or typed instruction"
   | none,some q =>
     have equal : q.decl.name = name := by
       rw [Checked.findProc?_eq] at recipe

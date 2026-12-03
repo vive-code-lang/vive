@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+#include "ieee.h"
 #include <assert.h>
 #include <fenv.h>
 #include <errno.h>
@@ -83,7 +84,30 @@ static bool reference(unsigned op, uint64_t bits, double b, double c, double d, 
     return true;
 }
 
+/* Native comparisons may signal on quiet NaNs. The chosen operand keeps
+   its original representation, including a signaling NaN payload. */
+static void check_first(unsigned op, uint64_t sign, uint64_t inf, uint64_t quiet) {
+    const uint64_t cases[] = {0, sign, inf, inf | sign, inf | quiet | 7, inf | 3};
+    const int order[] = {0, 0, 1, -1};
+    for (unsigned min=0; min<2; ++min)
+        for (unsigned i=0; i<6; ++i)
+            for (unsigned j=0; j<6; ++j) {
+                bool second = i<4 && j<4 && (min ? order[j]<order[i] : order[i]<order[j]);
+                uint64_t result;
+                assert(feclearexcept(FE_ALL_EXCEPT) == 0);
+                assert(feraiseexcept(FE_DIVBYZERO) == 0);
+                assert(vive_evaluate64(op+min,cases[i],cases[j],0,0,&result));
+                assert(result == cases[second ? j : i]);
+                int flags = fetestexcept(FE_ALL_EXCEPT);
+                assert((flags & ~FE_INVALID) == FE_DIVBYZERO);
+                if (i == 5 || j == 5) assert(flags & FE_INVALID);
+                if (i<4 && j<4) assert(!(flags & FE_INVALID));
+            }
+}
+
 void check_wide(void) {
+    check_first(27,UINT64_C(1)<<63,UINT64_C(0x7ff0000000000000),UINT64_C(1)<<51);
+    check_first(29,1u<<31,0x7f800000,1u<<22);
     const uint64_t cases[] = {
         0, 1, UINT64_MAX, UINT32_MAX, 0x80000000, 0x3f800001,
         UINT64_C(0xffffffff80000000), UINT64_C(0x8000000000000000),
@@ -126,5 +150,74 @@ void check_wide(void) {
                         abort();
                     }
                 }
+    }
+}
+
+extern bool vive_row_cost(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+extern bool vive_row_integer(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+
+enum { LANES = 33 };
+typedef uint8_t lane[8];
+static void encode(lane dst, uint64_t bits) {
+    for (unsigned j=0; j<8; ++j) dst[j] = bits >> (8*j);
+}
+
+/* Compare every published byte and the floating status with the committed
+   scalar prefix, including operations before a refusing store. */
+static void compare_row(lane *a, lane *b, size_t inputs, size_t outputs, size_t end) {
+    lane expected[LANES], dst[LANES];
+    memset(expected, 42, sizeof(expected));
+    memset(dst, 42, sizeof(dst));
+    fenv_t original, start;
+    feholdexcept(&original);
+    feraiseexcept(FE_UNDERFLOW);
+    fegetenv(&start);
+    for (size_t i=0; i<inputs && i<=end; ++i) {
+        bool ok = b ? vive_row_integer(a[i],8,b[i],8,expected[i],8,1)
+                    : vive_row_cost(a[i],8,expected[i],i<outputs ? 8 : 0,1);
+        assert(ok == (i<end));
+    }
+    vv_ieee_status status = vv_ieee_status_read();
+    int flags = fetestexcept(FE_ALL_EXCEPT), rounding = fegetround();
+    fesetenv(&start);
+    errno = E2BIG;
+    bool ok = b ? vive_row_integer(*a,8*inputs,*b,8*inputs,*dst,8*outputs,LANES)
+                : vive_row_cost(*a,8*inputs,*dst,8*outputs,LANES);
+    assert(ok == (end == LANES) && !memcmp(dst, expected, sizeof(dst)));
+    assert(errno == E2BIG && vv_ieee_status_read() == status);
+    assert(fegetround() == rounding && fetestexcept(FE_ALL_EXCEPT) == flags);
+    /* The zero divisor is read before the short output refuses the last write. */
+    if (!b && inputs == LANES) assert(flags & FE_DIVBYZERO);
+    fesetenv(&original);
+}
+
+void check_cost(void) {
+    lane a[LANES], b[LANES];
+    for (unsigned i=0; i<LANES; ++i) encode(a[i], UINT64_C(0x400fffffffffffff) - i);
+    encode(a[17], 1);
+    encode(a[20], UINT64_C(0x7ff0000000001234));
+    encode(a[32], 0);
+    memcpy(b,a,sizeof(a));
+    assert(!vive_row_cost(*a,sizeof(a),*a,sizeof(a),LANES) && !memcmp(a,b,sizeof(a)));
+    compare_row(a,NULL,33,33,33);
+    compare_row(a,NULL,32,33,32);
+    compare_row(a,NULL,33,32,32);
+
+    for (unsigned i=0; i<LANES; ++i) {
+        encode(a[i], i);
+        /* Only one conversion is inexact, and the following choice drops it. */
+        encode(b[i], raw64(i == 3 ? 7.75 : 0));
+    }
+    compare_row(a,b,33,33,33);
+    encode(a[18], (UINT64_C(1)<<63) + 1);
+    encode(a[20], 0);
+    encode(b[20], raw64(-0.75));
+    compare_row(a,b,33,33,33);
+    encode(a[18], 18);
+    const uint64_t bad[] = {raw64(-1),raw64(0x1p64),raw64(0x1.0000000000001p64),UINT64_C(0x7ff8000000001234)};
+    encode(b[21], UINT64_C(0x7ff0000000000001)); /* Unvisited signaling NaN. */
+    for (unsigned k=0; k<sizeof(bad)/sizeof(*bad); ++k) {
+        encode(b[20], bad[k]);
+        compare_row(a,b,33,33,20);
     }
 }

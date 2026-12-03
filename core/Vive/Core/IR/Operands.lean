@@ -34,23 +34,26 @@ namespace Vive.Core
 
 /-- The source resolver, SSA builder and frame lowering share this operand
     vocabulary. Bank numbers, record fields and formal positions are indices
-    in their own namespaces and are never renamed as values. -/
+    in their own namespaces and are never renamed as values. A loan
+    takes the address of its backing slot, even when an equal value
+    is available in another slot. -/
 @[specialize inst] def Operation.traverse [inst : Monad m] (s : IR.Role → S → m T) (w : A → m B) :
     Operation S A → m (Operation T B)
   | .destination (.prepare d n) => return .destination (.prepare (← s .write d) (← w n))
-  | .destination (.claim d a i) => return .destination (.claim (← s .write d) (← s .read a) (← w i))
+  | .destination (.claim d a i) => return .destination (.claim (← s .write d) (← s .address a) (← w i))
   | .destination (.fill a d e) => return .destination (.fill (← s .read a) (← s .take d) (← s .take e))
   | .destination (.cancel a d) => return .destination (.cancel (← s .read a) (← s .take d))
   | .destination (.finish d a) => return .destination (.finish (← s .write d) (← s .take a))
   | .object (.fill d e n) => return .object (.fill (← s .write d) (← s .read e) n)
-  | .object (.view d a i n shape) => return .object (.view (← s .write d) (← s .read a) (← w i) (← w n) shape)
+  | .object (.view d a i n shape) => return .object (.view (← s .write d) (← s .address a) (← w i) (← w n) shape)
+  | .object (.project d a i shape) => return .object (.project (← s .write d) (← s .address a) (← w i) shape)
   | .object (.read d a i shape) => return .object (.read (← s .write d) (← s .read a) (← w i) shape)
   | .object (.write a i v shape) => return .object (.write (← s .update a) (← w i) (← s .read v) shape)
   | .joinStart => pure .joinStart
   | .choice => pure .choice
   | .boolEq a b => return .boolEq (← s .read a) (← s .read b)
   | .host (.field d a rec field i) => return .host (.field (← s .write d) (← s .read a) rec field i)
-  | .host (.get d a i) => return .host (.get (← s .write d) (← s .read a) (← w i))
+  | .host (.get d a i) => return .host (.get (← s .write d) (← s .address a) (← w i))
   | .host (.textEq a b) => return .host (.textEq (← s .read a) (← s .read b))
   | .protocol (.channel op) => pure (.protocol (.channel op))
   | .protocol (.publication op) => pure (.protocol (.publication op))
@@ -77,10 +80,10 @@ namespace Vive.Core
   | .move a d => return .move (← s .take a) (← s .write d)
   | .drop a => return .drop (← s .take a)
   | .inject d tag fields => return .inject (← s .write d) tag (← fields.mapM (s .take))
-  | .caseOf a tag fields borrowed => return .caseOf (← s (if borrowed then .read else .take) a) tag (← fields.mapM (s .write)) borrowed
+  | .caseOf a tag fields borrowed => return .caseOf (← s (if borrowed then .address else .take) a) tag (← fields.mapM (s .write)) borrowed
   | .openWindow ⟨dst,src,start,count,series⟩ => do
     let dst ← s .write dst
-    let src ← s .read src
+    let src ← s .address src
     let start ← w start
     let count ← w count
     let series ← series.mapM fun v => do return ⟨← w v.pitch, ← w v.rows, ← w v.index⟩
@@ -95,11 +98,11 @@ namespace Vive.Core
   | .octetLoad d a i l => return .octetLoad (← s .write d) (← s .read a) (← w i) l
   | .octetFind d a b rev => return .octetFind (← s .write d) (← s .read a) (← s .read b) rev
   | .byteStore a i v l => return .byteStore (← s .update a) (← w i) (← w v) l
-  | .openSpan d a i n => return .openSpan (← s .write d) (← s .read a) (← w i) (← w n)
-  | .openSlice d a i n => return .openSlice (← s .write d) (← s .read a) (← w i) (← w n)
+  | .openSpan d a i n => return .openSpan (← s .write d) (← s .address a) (← w i) (← w n)
+  | .openSlice d a i n => return .openSlice (← s .write d) (← s .address a) (← w i) (← w n)
   | .equalViews d a b => return .equalViews (← s .write d) (← s .read a) (← s .read b)
-  | .borrow d a path => return .borrow (← s .write d) (← s (if path.indirect then .read else .address) a) path
-  | .borrowCell d a i => return .borrowCell (← s .write d) (← s .read a) (← w i)
+  | .borrow d a path => return .borrow (← s .write d) (← s .address a) path
+  | .borrowCell d a i => return .borrowCell (← s .write d) (← s .address a) (← w i)
   | .relateRefs f d a b => return .relateRefs f (← s .write d) (← s .read a) (← s .read b)
   | .init d n => return .init (← s .write d) (← w n)
   | .reserve a n => return .reserve (← s .update a) (← w n)
@@ -123,7 +126,7 @@ namespace Vive.Core
   | .compactNext a d => return .compactNext (← s .update a) (← s .write d)
   | .compactNextBack a d => return .compactNextBack (← s .update a) (← s .write d)
   | .compactKeep a e => return .compactKeep (← s .update a) (← s .take e)
-  | .compactLast d a => return .compactLast (← s .write d) (← s .read a)
+  | .compactLast d a => return .compactLast (← s .write d) (← s .address a)
   | .releaseEmpty a => return .releaseEmpty (← s .take a)
   | .sinit d n => return .sinit (← s .write d) (← w n)
   | .slen d a => return .slen (← s .write d) (← s .read a)
@@ -136,10 +139,12 @@ namespace Vive.Core
   | .smove a i b j => return .smove (← s .update a) (← w i) (← s .update b) (← w j)
   | .smoveWithin a i j k => return .smoveWithin (← s .update a) (← w i) (← w j) (← w k)
   | .srotate a i j k => return .srotate (← s .update a) (← w i) (← w j) (← w k)
-  | .hash d a => return .hash (← s .write d) (← s .read a)
+  -- Structural keys become call actuals. The helper requires the original
+  -- available home, and reflexive equality depends on its identity.
+  | .hash d a => return .hash (← s .write d) (← s .address a)
   | .hashRef d a => return .hashRef (← s .write d) (← s .read a)
-  | .equal a b => return .equal (← s .read a) (← s .read b)
-  | .compareKeys d a b => return .compareKeys (← s .write d) (← s .read a) (← s .read b)
+  | .equal a b => return .equal (← s .address a) (← s .address b)
+  | .compareKeys d a b => return .compareKeys (← s .write d) (← s .address a) (← s .address b)
   | .call name types args windows => do
     let actuals ← args.mapM (s .actual)
     let ranges ← windows.mapM fun v => do return ⟨v.position, ← w v.start, ← w v.count⟩

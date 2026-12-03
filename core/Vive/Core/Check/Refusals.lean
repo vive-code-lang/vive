@@ -3,6 +3,13 @@ import Vive.Core.IR.Program
 
 namespace Vive.Core
 
+/-- Ordinary refusal edges before considering a known sparse vacancy.
+    Serial dispatch can decline a launch under its execution policy.
+    A source total fork sends each result to the same worker. -/
+def Proc.mayRefuse (_ : Proc) (withoutErr : String → Bool) (_ : Nat) : Op → Bool
+  | .call name _ _ [] => !withoutErr name
+  | op => op.canTakeFailure
+
 /-- An external policy can replace its generic default after admission.
     A selected concrete worker has no type parameters left to bind. -/
 def Proc.fixedExit (d : Proc) (code : Array Instr) : Bool :=

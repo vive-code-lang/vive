@@ -178,6 +178,15 @@ private def destination? : Op → Option Nat
   | .call _ _ actuals [] => actuals.getLast?
   | _ => none
 
+/-- Payload widths come from the operation producing the word. A comparison
+    produces one bit in the data pass and cannot control the geometry pass. -/
+private def payloadWidth (ctx : Context) : Op → Nat
+  | .byteLoad _ _ _ layout => 8 * layout.bytes
+  | .scalar _ (.bits prec _) => prec.width
+  | .call name _ _ [] =>
+    if (ctx.calls[name]? matches some (.admitted (.expression _ (.compare ..) ..))) then 1 else 0
+  | _ => 0
+
 private def safeBin : Bin → Bool
   | .add | .sub | .mul | .band | .bor | .xor | .shl | .shr => true
   | _ => false
@@ -257,10 +266,9 @@ private def admit (p : CheckedProc) (ctx : Context) (effects : EffectPlan)
   let argc := p.decl.args.length
   let mut payload := Array.replicate slots.size 0
   for ins in p.code do
-    match ins with
-    | .step (.byteLoad d _ _ layout) .. => payload := payload.modify d (max (8*layout.bytes))
-    | .step (.scalar d (.bits prec _)) .. => payload := payload.modify d (max prec.width)
-    | _ => pure ()
+    let .step op .. := ins | continue
+    if let some d := destination? op then
+      payload := payload.modify d (max (payloadWidth ctx op))
   let geometry := fun (a : Arg) => match a with | .reg i => payload[i]! == 0 | .lit _ => true
   let fits := fun (a : Arg) (bits : Nat) => match a with
     | .reg i => decide (payload[i]! ≤ bits)
@@ -275,7 +283,7 @@ private def admit (p : CheckedProc) (ctx : Context) (effects : EffectPlan)
     if let some d := destination? op then
       check (d ≥ argc || !slots[d]!.live) .replacesInput pc
       if payload[d]! != 0 then
-        check (op matches .byteLoad .. | .scalar _ (.bits ..)) .sampleGeometry pc
+        check (payloadWidth ctx op != 0) .sampleGeometry pc
     let access := match op with
       | .byteLoad _ _ i l | .byteStore _ i _ l => some (i,l)
       | _ => none

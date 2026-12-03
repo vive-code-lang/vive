@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Compiler.Catalog
+import ViveProofs.Packages.Enumeration
 import ViveProofs.Surface.Frontend
 
 /-! A package links original units before selecting a concrete entry. The
@@ -24,18 +26,6 @@ def certify (units : List Package.Unit) (sources : List Package.Admitted) (root 
   | .ok input =>
     let selected ← Surface.select input (Selection.packages units) (packageCatalog sources input units) root
     return ⟨input,h,selected⟩
-
-private theorem mem_eraseDups [BEq α] [LawfulBEq α] (r : α) (xs : List α) :
-    r ∈ xs.eraseDups ↔ r ∈ xs := by
-  have aux (xs acc : List α) : r ∈ List.eraseDups.loop xs acc ↔ r ∈ xs ∨ r ∈ acc := by
-    induction xs generalizing acc with
-    | nil => simp [List.eraseDups.loop]
-    | cons x xs ih =>
-      cases h : acc.elem x <;> simp only [List.eraseDups.loop, h, ih, List.mem_cons]
-      · simp only [or_assoc, or_left_comm]
-      · have hit : x ∈ acc := by simpa using h
-        by_cases eq : r = x <;> simp [eq, hit]
-  simpa [List.eraseDups] using aux xs []
 
 /-- A nominal layout is present exactly when one original unit supplied it.
     Multiple declarations of the same name therefore agree on every field,
@@ -65,32 +55,6 @@ theorem Translation.definition (t : Translation units sources root)
       Selection.Original t.selected.selection.context i raw m.chosen := by
   obtain ⟨raw, m, _, member, source, target, origin, _⟩ := t.selected.definition found selected
   exact ⟨raw, m, Selection.read_member origin.read, member, source, target, origin⟩
-
-private theorem catalog_origin {p : Checked} {read : CheckedProc → Result (Option Authored)}
-    (found : Catalog.ofProgram p read n = .ok authored) :
-    ∃ q ∈ p.procs, q.decl.name = n ∧ read q = .ok authored := by
-  let put := fun (m : Std.HashMap String (Thunk (Result (Option Authored)))) (q : CheckedProc) =>
-    m.insert q.decl.name (Thunk.mk fun _ => read q)
-  have aux (xs : List CheckedProc) (m : Std.HashMap String (Thunk (Result (Option Authored))))
-      {a} (h : (xs.foldl put m)[n]? = some a) :
-      m[n]? = some a ∨ ∃ q ∈ xs, q.decl.name = n ∧ read q = a.get := by
-    induction xs generalizing m with
-    | nil => exact .inl h
-    | cons q xs ih =>
-      rcases ih _ h with here | ⟨u,inside,hit⟩
-      · by_cases eq : q.decl.name = n
-        · simp only [put,eq,Std.HashMap.getElem?_insert_self,Option.some.injEq] at here
-          exact .inr ⟨q,by simp,eq,by rw [←here];rfl⟩
-        · exact .inl (by simpa [put,Std.HashMap.getElem?_insert,eq] using here)
-      · exact .inr ⟨u,by simp [inside],hit⟩
-  change Catalog.lookup (Catalog.ofProgram p read) n = _ at found
-  simp only [Catalog.lookup,Catalog.ofProgram] at found
-  split at found
-  · rename_i hit
-    rcases aux p.procs {} hit with bad | ⟨q,mem,nm,ok⟩
-    · simp at bad
-    · exact ⟨q,mem,nm,ok.trans found⟩
-  · contradiction
 
 /-- A retained declaration comes from a source snapshot that itself publishes
     an image member of the same name. -/

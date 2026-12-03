@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax
+import Vive.Surface.Pass.Recursion
 
 namespace Vive.Surface.Frame
 
@@ -8,6 +9,7 @@ namespace Vive.Surface.Frame
 def symbolText (t : Token) : String :=
   if t.text.startsWith "`" then t.text.drop 1 |>.dropRight 1 else t.text
 
+open scoped Vive.Surface.Pass.Recursion in
 /-- Collect one compound operand. Commas inside type arguments and windows
     belong to that operand. The lexer can produce >> for two closing angles. -/
 def parseWord (stops : List String) : Parse String := do
@@ -41,9 +43,10 @@ def procedureName : Parse (String × Bool) := do
     else parseWord ["cold","("]
   return (n,← Surface.accept "cold")
 
+open scoped Vive.Surface.Pass.Recursion in
 /-- Parenthesized comma-separated operation operands. A group is one nested
     operand sequence in the underlying operation grammar. -/
-private partial def parseOperands [Inhabited α] (symbol : String → α) (arg : Parse α) : Parse (List α) := do
+def parseOperands [Inhabited α] (symbol : String → α) (arg : Parse α) : Parse (List α) := do
   Surface.expect "("
   let mut args := #[]
   if ← Surface.accept ")" then return []
@@ -56,6 +59,7 @@ private partial def parseOperands [Inhabited α] (symbol : String → α) (arg :
     if ← Surface.accept ")" then break
     Surface.expect ","
   return args.toList
+partial_fixpoint
 
 def parseArguments := parseOperands id (parseWord [",",")"])
 

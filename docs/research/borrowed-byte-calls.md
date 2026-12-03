@@ -25,9 +25,9 @@ gates; no persistent cache or whole-agent gain is implied.
 ## Inspected boundary
 
 Core publication `73cc91b3`, retained by `ce08afb7` and current `a255992e`, adds
-`av1_sized_obu_header` in [header.vive](../../ports/ffmpeg/av1_obu/header.vive).
-The [probe](../../ports/ffmpeg/av1_obu/probe.vive) calls it on a read-only remaining
-window. FFmpeg's [packet adapter](../../ports/ffmpeg/av1_obu/ffmpeg.patch) also calls
+`av1_sized_obu_header` in [header.vive](https://github.com/vive-code-lang/vive/blob/a255992e601870673b86143a55babe5a0ea7e043/ports/ffmpeg/av1_obu/header.vive).
+The [probe](https://github.com/vive-code-lang/vive/blob/a255992e601870673b86143a55babe5a0ea7e043/ports/ffmpeg/av1_obu/probe.vive) calls it on a read-only remaining
+window. FFmpeg's [packet adapter](https://github.com/vive-code-lang/vive/blob/a255992e601870673b86143a55babe5a0ea7e043/ports/ffmpeg/av1_obu/ffmpeg.patch) also calls
 the checked header and leaves I/O and packet allocation with FFmpeg.
 
 The actual Core declaration query reports:

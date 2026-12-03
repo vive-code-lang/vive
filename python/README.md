@@ -94,6 +94,21 @@ the build with the same inputs and cache yields an empty list. For a larger
 example, the [installed-wheel test](smoke.py) calls an export from a
 [mixed Surface and Core package](../core/tests/integration/packages/mixed/vive.toml).
 
+## Inspect a loop
+
+```sh
+python -m vive loops packet/reader.vive read --json
+python -m vive package loops packet --entry read
+```
+
+The first command shows how Vive would optimize a standalone export.
+The second plans all exports, then reports the selected export's compilation
+units, imported helpers, external calls and loop plans. Use this form if the
+manifest supplies imports. A public helper may get its own unit even when
+it has no entry in `[exports]`. Use `private fn` for module-local helpers.
+The native compiler still chooses which calls to inline and which loops
+to vectorize.
+
 ## Generate C for an existing build
 
 If your build already supplies the runtime, use `vive.export` to select
@@ -118,6 +133,21 @@ filenames in `units` and the required runtime filenames in `runtime`. Both
 export APIs report the transitive inputs in `sources`. C generation needs
 source for every reachable worker. A dependency available only as a
 prebuilt object can participate in a native library build.
+
+For a package with inline exports, set `split_headers = true` under
+`[native]` in `vive.toml` to get one inline header per declaring source file. This
+applies to `vive.export_package`, `vive.stage` and `vive_generate`.
+
+- Put `package-decls.h` in a precompiled header for all declarations and
+  code macros. Changing an inline body alone leaves this file untouched.
+- Include `inline/reader.h` in a C or C++ file that uses inline exports
+  from `reader.vive`. It includes the declarations first. Subdirectories
+  are preserved. Dependency sources live under `inline/@name@version/`.
+  Special characters are percent-encoded. A basename shared with a
+  runtime header gets an `@` prefix.
+- Keep using `package.h` to include everything. Distribute the headers together.
+
+The library header from `vive.build` remains self-contained.
 
 `vive.runtime` is the directory for runtime headers and sources.
 `vive.compiler` is the executable path. To write one C unit to stdout, run
@@ -184,7 +214,8 @@ Keep the compiler flags compatible with the oldest CPU you support.
 The C compiler emits a resolver that selects a variant on the host.
 A separately compiled package worker owns its variants, so callers keep
 the same ABI. An optimized build inlines eligible root bodies into those
-variants. Shared callees may still run separately.
+variants. A loop helper that stays out of line in the same C file can
+use the requested targets too, even if several call sites share it.
 
 Leave `VIVE_TARGET_CLONES` undefined for a single build. Defining
 `VIVE_DISABLE_ASM` also disables cloning. Other targets and linkers may

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Promises.Frame
 import Vive.Surface.Package.Interface
 import Vive.Surface.SyntaxJson
 
@@ -9,7 +10,7 @@ namespace Vive.Compiler.Package.Promises
 open Lean
 open Core (Result)
 
-private def slot (s : Core.Slot) : Json := Id.run do
+def slot (s : Core.Slot) : Json := Id.run do
   let mut row := Json.mkObj [("name",toJson s.name),("type",toJson s.ty)]
   if let some b := s.brand then row := row.setObjVal! "brand" (toJson b)
   if let some o := s.origins then
@@ -18,98 +19,140 @@ private def slot (s : Core.Slot) : Json := Id.run do
     row := row.setObjVal! relation (toJson o.roots)
   return row
 
-private def frame (d : Core.Proc) (logical : Option Json) : Json := Id.run do
-  let mut row := Json.mkObj [("parameters",toJson d.params),("slots",toJson (d.args.map slot)),
+def frame (d : Core.Proc) (logical : Option Json) : Json :=
+  let row := Json.mkObj [("parameters",toJson d.params),("slots",toJson (d.args.map slot)),
     ("entry",toJson ((d.args.filter (·.live)).map (·.name))),("success",toJson d.yes),("refusal",toJson d.no)]
-  if d.capabilities.used then row := row.setObjVal! "protocol" (toJson d.capabilities)
-  if d.floatFamily then row := row.setObjVal! "floatFamily" (toJson true)
-  if d.isMethod then row := row.setObjVal! "method" (toJson true)
-  if let some m := d.interfaceMember then row := row.setObjVal! "interface" (toJson m)
-  if !d.childWindows.isEmpty then row := row.setObjVal! "windows" (toJson d.childWindows)
-  if let some value := logical then row := row.setObjVal! "logical" value
-  return row
+  let row := if d.capabilities.used then row.setObjVal! "protocol" (toJson d.capabilities) else row
+  let row := if d.floatFamily then row.setObjVal! "floatFamily" (toJson true) else row
+  let row := if d.isMethod then row.setObjVal! "method" (toJson true) else row
+  let row := if let some m := d.interfaceMember then row.setObjVal! "interface" (toJson m) else row
+  let row := if !d.childWindows.isEmpty then row.setObjVal! "windows" (toJson d.childWindows) else row
+  let row := if let some value := logical then row.setObjVal! "logical" value else row
+  row
 
-private def unique (items : List Json) : Json :=
+def unique (items : List Json) : Json :=
   .arr ((Std.TreeMap.ofList (items.map fun x => (x.compress,x))).toList.map Prod.snd).toArray
 
-private def offer (m : Member) (logical : Option Json) : Json := Id.run do
-  let d := clientSignature m.signature
-  let mut needs := (Core.Requirements.bounds d).map fun (k,n) =>
-    toJson (Core.Requirements.Predicate.property k (.var n))
-  for u in m.requirements do
-    let pred := toJson u.goal
-    needs := (u.selectedBody.elim pred (fun app => Json.mkObj [("goal",pred),("when",toJson app)])) :: needs
-  let props := [("withoutRefusal",m.withoutRefusal),("faultFree",!m.mayFault),
-                ("workerSafe",m.workerSafe),("isolated",m.abi.isolated),("deadlockFree",d.deadlockFree)]
-  let row := Json.mkObj [("frame",frame d logical),("requires",unique needs),
-    ("ensures",toJson ((props.filter Prod.snd).map Prod.fst)),("readOnly",toJson m.abi.readOnly),
-    ("bankWrites",toJson m.abi.byteBankWrites),("trust",toJson m.abi.grants)]
-  if m.abi.isolated then return row.setObjVal! "effects" (.arr #[])
-  if let some flow := m.abi.resourceFlow then
-    -- Allocation sites are private. A public bound distinguishes any
-    -- newly created resource from the exact paths of borrowed inputs.
-    let external : Core.Effects.Identity → Core.Effects.Identity
-      | .fresh _ => .fresh []
-      | id => id
-    let events := flow.effects.map fun e =>
-      toJson {e with resource := external e.resource, mode := external e.mode}
-    return row.setObjVal! "effects" (unique events)
-  return row
+def requirement (u : Core.Requirements.Use) : Json :=
+  let pred := toJson u.goal
+  u.selectedBody.elim pred (fun app => Json.mkObj [("goal",pred),("when",toJson app)])
 
-def describe (u : Compiler.Package.Unit) (logical : Json) (names : Option (List String)) : Result Json := do
-  let selected := names.map Std.HashSet.ofList
-  let wanted := fun n => selected.all (·.contains n)
-  let mut shapes : Std.HashMap String Json := {}
-  let mut result := Json.mkObj []
+def needs (m : Member) : List Json :=
+  let bounds := (Core.Requirements.bounds (clientSignature m.signature)).map fun (k,n) =>
+    toJson (Core.Requirements.Predicate.property k (.var n))
+  m.requirements.foldl (fun acc u => requirement u :: acc) bounds
+
+def guarantees (m : Member) : List String :=
+  let props := [("withoutRefusal",m.withoutRefusal),("faultFree",!m.mayFault),
+                ("workerSafe",m.workerSafe),("isolated",m.abi.isolated),("deadlockFree",m.signature.deadlockFree)]
+  (props.filter Prod.snd).map Prod.fst
+
+/-- Allocation sites are private. A public bound distinguishes any
+    newly created resource from the exact paths of borrowed inputs. -/
+def external : Core.Effects.Identity → Core.Effects.Identity
+  | .fresh _ => .fresh []
+  | id => id
+
+def effects (m : Member) : Option Json :=
+  if m.abi.isolated then some (.arr #[]) else
+  m.abi.resourceFlow.map fun flow => unique (flow.effects.map fun e =>
+    toJson {e with resource := external e.resource, mode := external e.mode})
+
+def offer (m : Member) (logical : Option Json) : Json :=
+  let row := Json.mkObj [("frame",frame (clientSignature m.signature) logical),("requires",unique (needs m)),
+    ("ensures",toJson (guarantees m)),("readOnly",toJson m.abi.readOnly),
+    ("bankWrites",toJson m.abi.byteBankWrites),("trust",toJson m.abi.grants)]
+  (effects m).elim row (row.setObjVal! "effects")
+
+def schemeOffer (scheme : Surface.Package.SourceScheme) : Json :=
+  let header := Surface.SyntaxJson.numericScheme scheme.unit.declarations[0]!
+  Json.mkObj [("frame",header),("numeric",toJson scheme.requirements),("effects",.arr #[])]
+
+def publicName (d : Core.Proc) := if d.linkageOrigin.isSome then d.sourceName else d.name
+
+def headerShapes (u : Compiler.Package.Unit) : Std.HashMap String Json := Id.run do
+  let mut shapes := {}
   for module in u.headers do
     for header in module.declarations do
       let some proc := header.procedure | continue
       let some layout := proc.frame.logical | continue
       shapes := shapes.insert (Source.Targets.name proc.name) (toJson layout)
-  for (_,api) in ← Surface.Package.jsonPairs logical do
-    let module ← Surface.Package.Interface.fromApi api
-    for (n,f) in module.members do
-      if !f.public || !wanted (module.name ++ "." ++ n) then continue
-      let symbol := Surface.Package.memberName module.package module.name n
-      shapes := shapes.insert symbol f.api
-    for (n,scheme) in module.schemes do
-      let name := module.name ++ "." ++ n
-      if wanted name then
-        let header := Surface.SyntaxJson.numericScheme scheme.unit.declarations[0]!
-        result := result.setObjVal! name (Json.mkObj [
-          ("frame",header),("numeric",toJson scheme.requirements),("effects",.arr #[])])
-  for m in u.members do
-    let d := m.signature
-    let name := if d.linkageOrigin.isSome then d.sourceName else d.name
-    if d.isPrivate || !wanted name then continue
-    if (result.getObjVal? name).isOk then throw s!"ambiguous public procedure {name}"
-    result := result.setObjVal! name (offer m shapes[d.name]?)
-  for name in names.getD [] do
+  return shapes
+
+structure Catalog where
+  shapes : Std.HashMap String Json
+  schemes : Json
+
+def Catalog.extend (c : Catalog) (wanted : String → Bool) (module : Surface.Package.Interface) : Catalog :=
+  let shapes := module.members.fold (init := c.shapes) fun acc n f =>
+    if f.public && wanted (module.name ++ "." ++ n) then
+      acc.insert (Surface.Package.memberName module.package module.name n) f.api
+    else acc
+  let schemes := module.schemes.fold (init := c.schemes) fun acc n scheme =>
+    let name := module.name ++ "." ++ n
+    if wanted name then acc.setObjVal! name (schemeOffer scheme) else acc
+  ⟨shapes,schemes⟩
+
+def catalog (u : Compiler.Package.Unit) (logical : Json) (wanted : String → Bool) : Result Catalog := do
+  (← Surface.Package.jsonPairs logical).foldlM (fun c (_,api) => do
+    return c.extend wanted (← Surface.Package.Interface.fromApi api)) ⟨headerShapes u,Json.mkObj []⟩
+
+def Catalog.add (c : Catalog) (wanted : String → Bool) (result : Json) (m : Member) : Result Json := do
+  let d := m.signature
+  let name := publicName d
+  if d.isPrivate || !wanted name then return result
+  if (result.getObjVal? name).isOk then throw s!"ambiguous public procedure {name}"
+  return result.setObjVal! name (offer m c.shapes[d.name]?)
+
+def describe (u : Compiler.Package.Unit) (logical : Json) (names : Option (List String)) : Result Json := do
+  let selected := names.map Std.HashSet.ofList
+  let wanted := fun n => selected.all (·.contains n)
+  let c ← catalog u logical wanted
+  let result ← u.members.foldlM (c.add wanted) c.schemes
+  (names.getD []).forM fun name =>
     unless (result.getObjVal? name).isOk do throw s!"no public procedure {name}"
   return result
 
-private def included (xs ys : Json) (message : String) : Result _root_.Unit := do
-  let known := Std.HashSet.ofList ((← ys.getArr?).toList.map Json.compress)
-  for item in ← xs.getArr? do
-    unless known.contains item.compress do throw (message ++ item.compress)
+/-- Compare labels and numeric spellings directly. Structured obligations
+    use their canonical JSON spelling as a set key. -/
+inductive Item where
+  | label (name : String)
+  | number (text : String)
+  | document (text : String)
+  deriving Hashable, DecidableEq
+
+def item : Json → Item
+  | .str s => .label s
+  | .num n => .number (toString n)
+  | x => .document x.compress
+
+def included (xs ys : Json) (message : String) : Result _root_.Unit := do
+  let known := Std.HashSet.ofList ((← ys.getArr?).toList.map item)
+  for value in ← xs.getArr? do
+    unless known.contains (item value) do throw (message ++ value.compress)
+
+def checkField (name key : String) (old current : Json) : Result _root_.Unit := do
+  let field := name ++ "." ++ key
+  match key with
+  | "frame" => unless same current old do throw s!"{field} changed. Compare 'vive package contract --entry {name}'"
+  | "numeric" =>
+    let prior ← fromJson? (α := Surface.NumericRequirements) old
+    unless prior.implies (← fromJson? current) do
+      throw s!"{field} now needs {current.compress}"
+  | "ensures" | "readOnly" => included old current (field ++ " no longer provides ")
+  | _ => included current old (field ++ " now needs ")
+
+def checkEntry (name : String) (promise facts : Json) : Result _root_.Unit := do
+  (← Surface.Package.jsonPairs promise).forM fun (key,old) => do
+    let .ok current := facts.getObjVal? key | throw s!"{name}.{key} is unknown"
+    checkField name key old current
 
 /-- A replacement can require less and guarantee more. Frame obligations
     are invariant because callers check both exits against those exact slots. -/
 def check (u : Compiler.Package.Unit) (logical expected : Json) : Result _root_.Unit := do
   let promises ← Surface.Package.jsonPairs expected
   let actual ← describe u logical (some (promises.map Prod.fst))
-  for (name,promise) in promises do
-    let facts ← actual.getObjVal? name
-    for (key,old) in ← Surface.Package.jsonPairs promise do
-      let field := name ++ "." ++ key
-      let .ok current := facts.getObjVal? key | throw s!"{field} is unknown"
-      match key with
-      | "frame" => unless current == old do throw s!"{field} changed. Compare 'vive package contract --entry {name}'"
-      | "numeric" =>
-        let prior ← fromJson? (α := Surface.NumericRequirements) old
-        unless prior.implies (← fromJson? current) do
-          throw s!"{field} now needs {current.compress}"
-      | "ensures" | "readOnly" => included old current (field ++ " no longer provides ")
-      | _ => included current old (field ++ " now needs ")
+  promises.forM fun (name,promise) => do
+    checkEntry name promise (← actual.getObjVal? name)
 
 end Vive.Compiler.Package.Promises

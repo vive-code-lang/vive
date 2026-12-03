@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.344",
+  "edition": "0.1-draft.350",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 357,
-  "core_reviewed_commit": "ca3802140b85997a67a21c916b7bdbb732252fa8",
+  "contract_revision": 363,
+  "core_reviewed_commit": "570319af1a2f251780e6be11f0102251a8be9592",
   "surface_implementation": "value-and-typed-procedures",
   "automatic_surface_lowering": "checked-core-profiles",
   "contracts": [
@@ -2452,7 +2452,7 @@
         "prefix_scope": "Four additive known-prefix histories; same Sourceprogram.8publicReference16native plus8private-model state observations on reusedfourcontexts. Explicitcount1+adapterstop, suffix-onlyretry/discard; no arbitrary/unknown progress or durability.",
         "prefix_controls": "Three native same-score faults (two reused), one symbolic same-score fault; duplicatedprefixactual[12,12,201] differsfrom[12,201] despiteequalreport. Fullcohortoriginal8/acq4/prefix4 retainedseparately."
       },
-      "construction_evidence": "ports/ffmpeg/avformat/context/faults.c"
+      "construction_evidence": "https://github.com/vive-code-lang/vive/blob/5d495fb320830bb24207faef7217760460bdfc6d/ports/ffmpeg/avformat/context/faults.c"
     },
     {
       "id": "VC-012",
@@ -3018,7 +3018,7 @@
         "producer_discriminator": "surface/tests/resources/iteration-local-transitions/PRODUCER-DISCRIMINATOR.json",
         "producer_revision": "cb9ef9315d02ce78caf85146a8fba3cb8ca1fdbd"
       },
-      "framed_interface_example": "ports/ffmpeg/h26x/hevc_cbs_sei/state.vive",
+      "framed_interface_example": "https://github.com/vive-code-lang/vive/blob/5d495fb320830bb24207faef7217760460bdfc6d/ports/ffmpeg/h26x/hevc_cbs_sei/state.vive",
       "native_export_interface_evidence": "core/bench/foreign/local_exports.py",
       "package_header_guide": "core/design/packages.md"
     },
@@ -6660,7 +6660,7 @@
     },
     {
       "id": "shared-field-readers",
-      "path": "ports/defradb/bootstrap_typed_fields/witness.vive",
+      "path": "core/spec/examples/shared-field-readers.vive",
       "profile": "storage",
       "kind": "positive",
       "check": "check",
@@ -13662,7 +13662,9 @@
         "VC-002",
         "VC-003",
         "VC-012",
-        "VC-015"
+        "VC-013",
+        "VC-015",
+        "VC-017"
       ]
     },
     {
@@ -13966,6 +13968,17 @@
         "VC-003",
         "VC-005",
         "VC-012"
+      ]
+    },
+    {
+      "id": "family-arithmetic",
+      "path": "core/tests/integration/source_forms/logical_calls.py",
+      "contracts": [
+        "VC-001",
+        "VC-002",
+        "VC-012",
+        "VC-015",
+        "VC-017"
       ]
     }
   ]

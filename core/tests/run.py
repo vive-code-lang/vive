@@ -13,7 +13,6 @@ INTEGRATION = CORE / 'tests/integration'
 LOOP_UNITS = ['+unit.' + p.stem for p in sorted((CORE / 'tests/unit').glob('Loop*.lean'))]
 
 PROOFS = [
-    CORE / 'Audit.lean',
     CORE / 'bench/declarations/Visibility.lean',
     CORE / 'examples/check-service.lean',
     CORE / 'examples/check-interleaving.lean',
@@ -22,9 +21,9 @@ PROOFS = [
 # Build targets include compile-time unit checks. Every integration runs fresh.
 SUITES = {
     'core-formal': (['Vive', 'viveLsp', 'vive', '+unit.CoreTyping', '+unit.ReferenceOwnership', '+unit.SurfaceInference'], [
-        ROOT / 'scripts/check_lean.py',
+        (ROOT / 'scripts/check_lean.py', '--with-core'),
         *PROOFS, CORE / 'std/tests/sync/Arena.lean', 'tooling/programs.py', 'tooling/Correspondence.lean', 'tooling/SurfacePrograms.lean',
-        'tooling/Linking.lean', 'tooling/NativeTransfers.lean', 'foreign_callback/Ownership.lean',
+        'tooling/Linking.lean', 'tooling/NativeTransfers.lean', 'integers/Rendered.lean', 'foreign_callback/Ownership.lean',
         'checked_optimizer/Elision.lean', (CORE / 'bench/concurrency/network-effects/replay.py', '--proof-only'),
     ]),
     'core-packages': (['packageCore', 'nativeC', 'surfaceCompiler', 'vive'], [
@@ -64,7 +63,7 @@ SUITES = {
         'linked_calls.py', 'requirements/check.py', 'place_values/check.py', CORE / 'std/tests/sync/check.py',
     ]),
     'core-loop-integration': (['vive', 'nativeC', 'Vive.Core.Optimize.Loops.Lanes.Proof'], [
-        ('checked_optimizer/OrderedMaps.lean', '../benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive'),
+        ('checked_optimizer/OrderedMaps.lean', 'tests/fixtures/media/pcm.vive'),
         'ordered_loops/Guards.lean',
         ('loop_plans/Reference.lean', '../benchmarks/studies/core/checked_lanes/fixtures/byte/multiview.vive'),
         'loop_plans/AffineExits.lean', 'loop_plans/CallAccess.lean', 'loop_storage.lean',
@@ -72,7 +71,8 @@ SUITES = {
         'loop_affine/check.py', 'loop_affine/rank.py', 'loop_qualification/refusing_nest.py',
         'loop_qualification/linear_fold.py', 'ambient_region/check.py', 'loop_qualification/overlap.py',
         'loop_plans/motion.py', 'ordered_loops.py', 'loop_profile.py', 'typed_lanes/check.py',
-        'bfloat16/check.py', 'channel_recurrences/check.py', 'loop_report.py',
+        'bfloat16/check.py', 'ieee_bits/check.py',
+        'channel_recurrences/check.py', 'loop_report.py',
     ]),
     'stdlib-storage': (['nativeC', 'vive'], [CORE / 'std/tests/storage/check.py', CORE / 'std/tests/byte_buffer/check.py']),
     'stdlib-collections': (['nativeC'], [CORE / 'std/tests/collections/check.py']),

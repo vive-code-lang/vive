@@ -1,0 +1,83 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Mapped.Worker.Execution
+import Vive.Core.Native.MappedC.Fields
+import Vive.C.Statement
+
+/-!
+# Facts available at a mapped worker label
+
+Each fact names an initialized slot and its logical type. We use the
+compiler's occupancy hints for slots read or returned in this procedure.
+Every fact needed at a successor is checked against the actual operation
+and incoming facts. The hints themselves carry no authority.
+-/
+namespace Vive.Core.Native.MappedC.Bodies
+open Vive.C.Mapped.Body (Function CType)
+
+def storage (s : Schema) : Logical → Option CType
+  | .word => some .word
+  | .flag => some .flag
+  | .host .text => some .text
+  | .host (.slice _) => some .sequence
+  | .host (.record n) => (s.binding.typeName? n).map CType.object
+
+abbrev Row := List (Nat × Logical)
+
+def select (slots : List Slot) (keep : Slot → Nat → Bool) : Row :=
+  slots.zipIdx.filterMap fun (v,i) => if keep v i then (logical v.ty).map (i,·) else none
+
+def inputs (p : CheckedProc) := select p.decl.args fun s _ => s.live
+def results (p : CheckedProc) (ok : Bool) := select p.decl.args fun s _ => p.decl.liveOnExit ok s
+
+def erase (row : Row) (d : Nat) := row.filter (·.1 != d)
+def emit (row : Row) (d : Nat) (t : Logical) := (d,t) :: erase row d
+
+def hasWord (r : Row) : Arg → Prop
+  | .lit _ => True
+  | .reg i => (i,.word) ∈ r
+
+instance : Decidable (hasWord r x) := by cases x <;> unfold hasWord <;> infer_instance
+
+def hasLength : Logical → Bool
+  | .host .text | .host (.slice _) => true
+  | _ => false
+
+private def needed (p : CheckedProc) :=
+  p.code.foldl (init := Std.HashSet.ofList (List.range p.decl.args.length)) fun seen i =>
+    match i with
+    | .step op .. => op.foldOperands seen
+        (fun prev role j => if role == .clear || role == .write then prev else prev.insert j)
+        (fun prev a => match a with | .lit _ => prev | .reg j => prev.insert j)
+    | _ => seen
+
+structure Context where
+  proc : CheckedProc
+  worker : Function
+  rows : Array Row
+
+def Context.prepare (q : CheckedProc) (w : Function) : Context :=
+  let reads := needed q
+  let rows := q.code.mapIdx fun pc _ => select q.decl.slots fun _ i => reads.contains i && q.occupiedAt pc i
+  ⟨q,w,rows⟩
+
+def Context.row (c : Context) (pc : Nat) := c.rows[pc]?.getD []
+def Context.sort (c : Context) (i : Nat) := c.proc.decl.slots[i]?.bind (logical ∘ (·.ty))
+
+def Context.layout (c : Context) (s : Schema) :=
+  c.proc.decl.args.length = c.worker.params.length ∧
+  (c.proc.decl.slots.mapM fun slot => (logical slot.ty).bind (storage s)) =
+    some (c.worker.vars.map (·.ty))
+
+instance : Decidable (Context.layout c s) := by unfold Context.layout; infer_instance
+
+def Context.valid (c : Context) (dst : Nat) (t : Logical) :=
+  dst < c.proc.decl.slots.length ∧ c.sort dst = some t
+
+instance : Decidable (Context.valid c d t) := by unfold Context.valid; infer_instance
+
+def Context.next (c : Context) (pc : Nat) (supply : Row) :=
+  pc < c.proc.code.size ∧ c.row pc ⊆ supply
+
+instance : Decidable (Context.next c d r) := by unfold Context.next; infer_instance
+
+end Vive.Core.Native.MappedC.Bodies

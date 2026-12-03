@@ -285,6 +285,84 @@ each originally public function through projection expansion and admission.
 It can become a private worker in the linked graph. Its resolved declaration
 still has to carry the authority that its checked body needs.
 
+For a uniquely named, non-template procedure in the input graph,
+ordinary admission yields a checked function at its original path
+and declaration site. `Link.publish` identifies its exact linked
+name and preserves lexical scopes. For a public or annotated body,
+`Published.tokens` shows that its reported effects equal the names
+of the original annotation tokens for every accepted annotation form.
+`Published.forwarded` follows a public alias to its terminal bound.
+A terminal getter generated from a projection has an empty mask.
+[Declaration provenance](../../proofs/lean/ViveProofs/Effects/Link.lean) ·
+[Reported effects](../../proofs/lean/ViveProofs/Effects/Publication.lean)
+
+Restoration supplies distinct module names, and the module reader
+checks each procedure name and grouped getter claim. The linker can
+recover a lexical procedure and its declaring module from their
+canonical name. `restored_graph_names` combines these facts for every
+captured module, including units with frame companions. In the ordinary
+frontend, `GraphNames.effects` gives
+the exact token mask of each bound procedure. `GraphNames.scope` requires
+the singleton `spawn` mask on a public task parent. `graph_parent`
+establishes its emitted return type using the same graph certificate.
+[Captured module names](../../proofs/lean/ViveProofs/Effects/Link/Graph.lean)
+
+`restored_distinct` proves that all returned function names are unique
+after capture restoration and frontend admission. Projection expansion
+emits each claimed name in order. Qualification distinguishes same-named
+declarations in different modules, and specialization assigns distinct
+keys to the generated instances. `restored_index` identifies the exact
+worker-table entry of a published procedure. For each reachable helper
+with a non-template statement body, `restored_helper` establishes the
+access policy and absence of nested scopes on the authored body.
+`SourcePolicy.same_store` identifies the original edit parameter used by
+any two stores in that body.
+[Name uniqueness](../../proofs/lean/ViveProofs/Effects/Link/Identity.lean) ·
+[Worker identity](../../proofs/lean/ViveProofs/Scheduling/Workers/Identity.lean)
+
+`frontend_annotation` traces the bound of every emitted function to a
+located annotation in the original graph or a generated getter’s omitted
+bound. This includes linked forwarders and specialized numeric workers.
+For a restored graph, `restored_signature` identifies the entry in the
+returned type environment with the exact parameters, modes, result and
+effects of its checked function. `restored_authority` proves that the
+entry reports `spawn` exactly when its procedure needs the grant.
+[Annotation origin](../../proofs/lean/ViveProofs/Effects/Link/Provenance.lean) ·
+[Published signatures](../../proofs/lean/ViveProofs/Effects/Link/Signatures.lean)
+
+The public API distinguishes an omitted declaration bound from an
+explicitly empty one. `Api.definition_iff` identifies the functions
+in the returned JSON by the actual entry or bulk selection rule.
+`Api.effect_field` follows a selected row into the semantic contract
+supplied to `apiFingerprint` and into the returned JSON document.
+The two contain the same function object. Its `effects` lookup returns
+the ordered token names for an explicit bound and is absent for an
+omitted bound. The returned fingerprint equals `apiFingerprint`
+applied to that contract. This uses a proof of key lookup after the
+actual JSON object's red-black tree rotations and field insertions.
+[Public API](../../proofs/lean/ViveProofs/Effects/Api/Report.lean) ·
+[Object lookup](../../proofs/lean/ViveProofs/Json/Object.lean)
+
+The located group token also survives linking. At its original
+enclosing statement index, `source_location` gives the same enclosing
+site and group, with the scope body transformed by the exact module
+resolver. `Location.scopes` identifies every emitted scope with an
+original one. `source_workers` applies the checked worker policy
+at that location. [Body renaming](../../proofs/lean/ViveProofs/Effects/Link/Bodies.lean) ·
+[Scope locations](../../proofs/lean/ViveProofs/Scheduling/Workers/Location.lean)
+
+For each scope in a captured procedure, `restored_workers` derives the
+launch plan directly from its authored statements. The linked plan has
+the same child order, optional foreground binder, exact argument arrays
+and mutable partition. Each call at its authored site selects a checked
+target whose transitive helpers satisfy the worker policy. In a readonly
+scope, the original arguments meet the shared-root rule. The continuation
+obeys its scope’s read and write policy, and `authored_control` applies
+the parent’s setup and subsequent access modes to the original statements.
+These results cover non-template statement bodies in ordinary frontend admission.
+[Source workers](../../proofs/lean/ViveProofs/Scheduling/Workers/Source.lean) ·
+[Plan correspondence](../../proofs/lean/ViveProofs/Scheduling/Workers/Source/Plan.lean)
+
 A forwarding declaration such as `pub run = lib.work();` inherits the
 target's result and effect annotation. [`Forward.collect_iff`](../../proofs/lean/ViveProofs/Effects/Memo.lean)
 proves the linker resolves all requests exactly when each has a finite
@@ -316,9 +394,65 @@ has the initial task flag of its own body and a call edge for each
 typed procedure target. [`check_lexical`](../../proofs/lean/ViveProofs/Effects/Source.lean)
 gives the acceptance condition over these rows. A path to a scope, a
 declared grant or an unshadowed external grant requires each bounded
-caller to declare `spawn`. Worker capture, dispatch and scheduler
-progress have separate rules.
+caller to declare `spawn`.
+
+[`frontend_effects`](../../proofs/lean/ViveProofs/Effects/Authority.lean)
+states the result directly on the frontend’s returned value functions.
+A function reports `spawn` exactly when a path in that module’s graph
+reaches one of these sources. `CheckedEffects.typed_call` propagates
+the requirement through any typed procedure target. `public_pure`
+excludes such a path for an originally public function whose resolved
+bound omits `spawn`. `CheckedEffects.inferred` retrieves the successful
+solver run for any selected row, including its work item, declaration
+and source path. Worker capture, dispatch and scheduler progress have
+separate rules.
 See the [recursive helper example](../tests/component/test_spawn_authority.py).
+
+The [worker check](../../proofs/lean/ViveProofs/Scheduling/Workers/Policy.lean)
+requires a closed statement body, a copyable result and permissible
+formals at every reached helper. `validate_closed` characterizes
+acceptance in terms of the root queue and its transitive calls.
+[`walk_eq`](../../proofs/lean/ViveProofs/Scheduling/Workers/Traversal.lean)
+identifies the first diagnostic in breadth-first order. The queue keys
+a helper by its name and the calling scope’s access mode, so a shared
+helper reached in both modes is checked under both policies.
+[`frontend_workers`](../../proofs/lean/ViveProofs/Scheduling/Workers/Frontend.lean)
+covers every child and foreground worker at every nested scope in the
+returned module. Rechecking tasks after the frontend annotates resident
+loans yields the same result. [Validation replay](../../proofs/lean/ViveProofs/Scheduling/Workers/Agreement.lean)
+`frontend_worker_pure` rules out a path from its reported target to
+spawn authority in the returned graph. [S-TASK-001](../spec/SPEC.md#s-task-001)
+
+A positive payload check has a finite derivation. Each node is absent
+from the owner table. Its shape is a Boolean, declared domain, nonempty
+record, named outcome or Result. Each field in every alternative has
+its own derivation. [Payload rules](../../proofs/lean/ViveProofs/Scheduling/Workers/Payload.lean)
+
+An authored function with a lexical scope returns a Result with a
+copyable success and an error domain of exactly `0..0`. The proof
+follows its result slot from the statement check to the emitted row.
+It requires a name outside the reserved `$instance` namespace.
+Canonicalizing lexical module and member names satisfies that premise.
+`source_parent` starts at the unambiguous declaration in the input graph.
+[Published parent result](../../proofs/lean/ViveProofs/Scheduling/Workers/Parent.lean) ·
+[Canonical names](../../proofs/lean/ViveProofs/Inference/Persistence/Names.lean)
+
+At each scope with readonly captures, every view operand names the
+same parent formal by binding site. Bytes can be repeated. With Words,
+each worker, including the foreground, takes exactly one view operand.
+The theorem uses the returned frontend’s type and binding tables.
+[Capture theorem](../../proofs/lean/ViveProofs/Scheduling/Workers/Readers.lean) ·
+[Root identity and operand counts](../../proofs/lean/ViveProofs/Scheduling/Workers/Sharing.lean)
+
+Every reachable helper satisfies the read and write rules through all
+branches, loops and match arms. A worker has no nested scope. Its
+indexed stores, if any, all resolve to one original edit formal.
+In the parent, setup through the first mutable partition can read
+that root’s length. Later statements may use its bytes. A continuation
+uses editable mode if its own scope partitions a mutable view.
+[Expressions](../../proofs/lean/ViveProofs/Scheduling/Workers/Expressions.lean) ·
+[Statements](../../proofs/lean/ViveProofs/Scheduling/Workers/Statements.lean) ·
+[Parent controls and worker stores](../../proofs/lean/ViveProofs/Scheduling/Workers/Control.lean)
 
 ## Proof for one source body
 

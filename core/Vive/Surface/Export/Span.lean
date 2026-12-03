@@ -14,9 +14,10 @@ private def frame (site : Site) (callee : ProcedureLayout) (indices : Array Nat)
   let mut name := base
   let mut attempt := 0
   let occupied := context.physicalNames
+  -- A numeric suffix alone could name an additional window position.
   while occupied.contains name do
     attempt := attempt+1
-    name := base ++ "_" ++ toString attempt
+    name := base ++ "_alt" ++ toString attempt
   let out := callee.outputs.mapIdx fun i _ => s!"r{i}"
   if (← get).helpers.any (fun d => d.procedure.any (·.name == name)) then return (name,out)
   let formals := callee.frame.formals.filter fun f => !callee.outputs.contains f.name

@@ -1,6 +1,6 @@
 # Native runtime of the MJPEG IDCT
 
-On Apple M5 Max, the two rank-three schedules reduced runtime for a full 8-bit AC block by 26% across two seeds. The horizontal stage specializes on 8-bit precision. A 12-bit block uses its original horizontal loop and the scheduled vertical loop, reducing runtime by 8%. Both stages preserve the order of the eight multiply-accumulates for each output. [Core workload](../../../core/tests/integration/loop_affine/rank.vive) · [FFmpeg port](../../../ports/ffmpeg/mjpeg/idct.vive) · [Paired samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-unified-loops/idct-m5.json.gz)
+On Apple M5 Max, the two rank-three schedules reduced runtime for a full 8-bit AC block by 26% across two seeds. The horizontal stage specializes on 8-bit precision. A 12-bit block uses its original horizontal loop and the scheduled vertical loop, reducing runtime by 8%. Both stages preserve the order of the eight multiply-accumulates for each output. [Core workload](../../../core/tests/integration/loop_affine/rank.vive) · [FFmpeg port](https://github.com/vive-code-lang/vive/blob/44509ba670315564c451203f617d49bd8a1bae0c/ports/ffmpeg/mjpeg/idct.vive) · [Paired samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-03-unified-loops/idct-m5.json.gz)
 
 | One block | Seed 20261102, ordinary → scheduled | Seed 7112026, ordinary → scheduled |
 | --- | --- | --- |

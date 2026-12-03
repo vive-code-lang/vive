@@ -11,37 +11,50 @@ structure FileInput where
   root : String
   evidence : Evidence
 
-/-- Admit the provider and its imports before exposing its public interface
-    to the Surface loader. Then check the combined graph against the same
-    declarations. No provider callback, fixture or host grant is inferred. -/
-def loadFile (path : System.FilePath) (library : Option System.FilePath := none)
-    (grants : Option String := none) : IO FileInput := do
-  let configure := grants.elim pure HostOwned.bindMetadata
-  let files ← Source.load (library.getD path)
-  let root := files.texts.head!.1
-  if library.isNone then
-    return ⟨← IO.ofExcept (Compiler.fromFiles files configure), root, .standalone (some files)⟩
-  let modules ← IO.ofExcept files.modules
-  let declared ← IO.ofExcept (Frontend.declarations modules)
-  let catalog ← IO.ofExcept (configure declared.program >>= fun p => Declarations.ofProgram p)
-  let graph ← Surface.ModuleGraph.load path
+/-- A source provider admitted before parsing the client's imports. -/
+structure ProviderSource where
+  files : Source.Files
+  modules : List Source.Module
+  catalog : Surface.Provider.Catalog
+  configure : Program → Result Program
+
+def ProviderSource.admit (files : Source.Files) (configure : Program → Result Program := pure) :
+    Result ProviderSource := do
+  let modules ← files.modules
+  let declared ← Frontend.declarations modules
+  let catalog ← configure declared.program >>= fun p => Declarations.ofProgram p
+  return ⟨files,modules,Surface.Provider.Catalog.ofInterface catalog,configure⟩
+
+/-- Bind an explicit provider to the lexical client closure, then retain
+    their authored definitions for the same program checked by the compiler. -/
+def ProviderSource.bind (s : ProviderSource) (graph : Surface.ModuleGraph) : Result FileInput := do
   unless graph.frames.isEmpty do
-    throw (IO.userError "framed modules bind providers through explicit imports or a project manifest")
-  let front ← IO.ofExcept <| Surface.Frontend.admit graph (some (Surface.Provider.Catalog.ofInterface catalog))
+    throw "framed modules bind providers through explicit imports or a project manifest"
+  let front ← Surface.Frontend.admit graph (some s.catalog)
   let origin := graph.modules[0]!.path
-  let unit ← IO.ofExcept <| match front.operations with
+  let unit ← match front.operations with
     | some ops => do
       let ds ← ops.members.mapM fun u => Correspondence.Frame.operation u origin
       pure {file := some origin,declarations := ds}
     | none => front.lowerModule
-  let checked ← IO.ofExcept <| Compiler.check ({unit with dependencies := [root]} :: modules) configure
-  let sources ← IO.ofExcept (Correspondence.clientCatalog files front checked)
+  let root := s.files.texts.head!.1
+  let checked ← Compiler.check ({unit with dependencies := [root]} :: s.modules) s.configure
+  let sources ← Correspondence.clientCatalog s.files front checked
   return ⟨checked,origin,.client sources⟩
+
+def loadFile (path : System.FilePath) (library : Option System.FilePath := none)
+    (grants : Option String := none) : IO FileInput := do
+  let configure := grants.elim pure HostOwned.bindMetadata
+  let files ← Source.load (library.getD path)
+  if library.isNone then
+    return ⟨← IO.ofExcept (Compiler.fromFiles files configure), files.texts.head!.1, .standalone (some files)⟩
+  let provider ← IO.ofExcept (ProviderSource.admit files configure)
+  IO.ofExcept (provider.bind (← Surface.ModuleGraph.load path))
 
 def FileInput.query (input : FileInput) (args : List String) : Result JsonOutput.Value := do
   let ⟨p,root,evidence⟩ := input
   if args == ["--typing"] then return declaredTyping p
-  let owned := fun (q : CheckedProc) => q.decl.origin == root
+  let owned := ownedByFile root
   if args == ["--entries"] then return ← inventory p owned evidence
   let some name := args.head? | report p none (some root) evidence
   let mut key := name

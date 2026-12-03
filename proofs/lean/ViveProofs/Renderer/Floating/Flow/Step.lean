@@ -1,0 +1,116 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Floating.Flow.Frame
+import ViveProofs.Renderer.Floating.Flow.Objects
+import ViveProofs.Arithmetic.Floating.Sequence
+
+/-!
+# Simulation of one mixed word or IEEE instruction
+
+At a listed control label the logical frame supplies the expected
+input values and the physical store holds their C representations.
+The validated block terminates in a matching return or takes a
+feasible Core successor. In the latter case it preserves the entire
+relation at the destination. The picked IEEE encoding is stored in
+both machines and observable by subsequent comparisons on its bits.
+-/
+
+namespace ViveProofs.Renderer.Floating.Flow
+
+open Vive.Core Native Reference Reference.Machine
+open Vive.C.Scalar (Status Store)
+open Vive.C.Floating (Worker Platform)
+open FloatingC.Flow (Image Issued)
+open Arithmetic (AtPhysicalFrame)
+open Arithmetic.Floating (Prediction Completion successor reachable_floating)
+open Arithmetic.Floating.Sequence (Choose)
+
+variable {c : Image p name symbol generated} {pc : Nat} {slots : Slots} {store : Store}
+
+abbrev frameAt (c : Image p name symbol generated) (pc : Nat) (slots : Slots) : Frame := ⟨c.proc, pc, slots⟩
+
+structure Here (c : Image p name symbol generated) (pc : Nat) (slots : Slots) (store : Store) : Prop where
+  listed : pc ∈ c.body.pcs
+  physical : AtPhysicalFrame p name c.notes (frameAt c pc slots)
+  objects : Objects c.worker c.worker.address store slots
+
+theorem Here.inside (here : Here c pc slots store) (v : c.worker.vars[dst]? = some x) : dst < slots.size := by
+  rw [width here.physical, ← size c.body.signature]
+  exact (List.getElem?_eq_some_iff.mp v).1
+
+abbrev Deterministic (choose : Choose) := ∀ pred v, choose pred v → pred.reference v
+
+structure Move (p : Checked) (policy : RunPolicy) (choose : Choose) (m : Memory) (from_ to_ : Frame) : Prop where
+  allowed : Machine.Permitted p policy from_ [] m (.next to_ [] m)
+  canonical : Deterministic choose → Machine.advance p policy from_ [] m = .ok (.next to_ [] m)
+
+theorem Move.ordinary (run : Machine.advance p policy f [] m = .ok (.next g [] m)) : Move p policy choose m f g :=
+  ⟨.ordinary run, fun _ => run⟩
+
+inductive Motion (c : Image p name symbol generated) (policy : RunPolicy) (choose : Choose) (m : Memory)
+    (pc : Nat) (slots : Slots) : Status → Prop where
+  | done {store : Store} (ret : c.proc.code[pc]? = some (.ret ok)) (here : Here c pc slots store) :
+      Motion c policy choose m pc slots (.returned ok store)
+  | next (instr : c.proc.code[pc]? = some ins) (edge : j ∈ Instr.successors ins)
+      (source : Move p policy choose m (frameAt c pc slots) (frameAt c j next))
+      (here : Here c j next final) : Motion c policy choose m pc slots (.running ⟨Vive.C.label j, final⟩)
+
+private theorem on_yes : y ∈ Instr.successors (.step op y z) := by simp [Instr.successors, Instr.edges]
+
+private theorem on_no (h : Operation.canTakeFailure op) : z ∈ Instr.successors (.step op y z) := by
+  simp [Instr.successors, Instr.edges, h]
+
+theorem step (here : Here c pc slots store) (model : Contract platform choose) :
+    Motion c policy choose m pc slots (c.worker.step platform c.worker.address ⟨Vive.C.label pc, store⟩) := by
+  obtain ⟨i, b, fetch, target, rule, covered⟩ := c.body.points pc here.listed
+  change c.worker.fetch _ = some b at target
+  cases rule with
+  | ret =>
+    simp only [Worker.step, target]
+    exact .done fetch here
+  | @jump dst =>
+    simp only [Worker.step, target, Vive.C.Floating.redirect, Option.getD_none]
+    have edge : dst ∈ Instr.successors (.jump dst) := List.mem_cons_self
+    refine .next fetch edge (.ordinary ?_) ⟨covered _ edge, jump c.typed here.physical fetch, here.objects⟩
+    simp [Machine.advance, fetch, pure, Except.pure]
+  | @reflexive op x ypc npc =>
+    obtain ⟨u, v, lread, rread, after⟩ := comparison c.typed here.physical fetch
+    cases Except.ok.inj (lread.symm.trans rread)
+    have chosen : (if op.eval u u then ypc else npc) ∈ Instr.successors (.step (.cmp op x x) ypc npc) := by
+      split <;> first | exact on_yes | exact on_no rfl
+    have same : op.eval 0 0 = op.eval u u := by cases op <;> simp [IR.Cmp.eval]
+    simp only [Worker.step, target, Vive.C.Floating.redirect, Option.getD_none, same]
+    exact .next fetch chosen (.ordinary (Words.branch_advance fetch lread lread)) ⟨covered _ chosen, after, here.objects⟩
+  | @test x a y b op ypc npc left right =>
+    obtain ⟨u, v, lread, rread, after⟩ := comparison c.typed here.physical fetch
+    have chosen : (if op.eval u v then ypc else npc) ∈ Instr.successors (.step (.cmp op x y) ypc npc) := by
+      split <;> first | exact on_yes | exact on_no rfl
+    have tested := test (host := platform) here.objects left right lread rread target
+    rw [tested]
+    exact .next fetch chosen (.ordinary (Words.branch_advance fetch lread rread)) ⟨covered _ chosen, after, here.objects⟩
+  | assign expr place type_ =>
+    obtain ⟨v, got, after⟩ := assignment c.typed here.physical fetch
+    obtain ⟨final, run, obj⟩ := assign (host := platform) here.objects (here.inside place) place type_ expr got target
+    rw [run]
+    exact .next fetch on_yes (.ordinary (Words.formula_advance fetch got)) ⟨covered _ on_yes, after, obj⟩
+  | fp floating place type_ matched =>
+    obtain ⟨pred, _, input, _, _, preserves⟩ :=
+      reachable_floating (policy := policy) (stack := []) (mem := m) c.typed here.physical fetch floating
+    obtain ⟨v, choice, run⟩ :=
+      matched_exec matched model (here.objects.values.inputs input) (here.objects.ready place type_)
+    have permit := model.allows choice
+    have after := preserves v permit
+    have source : Move p policy choose m (frameAt c pc slots) (successor (frameAt c pc slots) _ _ _ v) :=
+      ⟨(input.permitted_iff fetch).mpr ⟨v, permit, rfl⟩, fun det => input.advance (det pred v choice) fetch⟩
+    simp only [Worker.step, target, run]
+    cases v with
+    | none =>
+      have refused := Arithmetic.Floating.Sequence.refused input permit
+      exact .next fetch (on_no refused) source ⟨covered _ (on_no refused), after, here.objects⟩
+    | some val =>
+      obtain ⟨_, _, repr, ty⟩ := produced (rs := p.records) (row := #[]) (args := #[]) input permit
+      have same := Option.some.inj (type_.symm.trans ty)
+      have obj := here.objects.install place (here.inside place) same repr
+      rw [Option.some.inj (matched.1.symm.trans (home place))]
+      exact .next fetch on_yes source ⟨covered _ on_yes, after, obj⟩
+
+end ViveProofs.Renderer.Floating.Flow

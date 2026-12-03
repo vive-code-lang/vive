@@ -2,9 +2,9 @@
 
 Freeze this contract before extending emission. The existing `emit-core-export`
 command emits `surface_export`. Two independently generated modules therefore
-collide in one Core import graph. Real clients in `ports/defradb/surface/` exposed
-this; changing their headers manually is diagnostic evidence, not an accepted
-Surface workflow.
+collide in one Core import graph. The [DefraDB clients](https://github.com/vive-code-lang/defradb/tree/main/ports/defradb/surface) exposed
+the collision when imported together. Manual header edits helped isolate its cause.
+The compiler must let callers name their exports directly.
 
 ## Opt-in contract
 

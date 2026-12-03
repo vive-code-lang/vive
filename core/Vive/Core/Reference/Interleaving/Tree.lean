@@ -67,7 +67,7 @@ inductive Tree (c : Worker p q) (policy : RunPolicy) (args : Slots) :
   | done (endAt : Ended c policy args base f input slots ok) :
       Tree c policy args base f input (.returned (.returned ok slots) noGrants banks)
   | nested (cursor : Cursor c policy args base f input i a) (gate : Fork p a.frame.proc i)
-      (launch : policy.admitParallel = true)
+      (launch : (if policy.admitParallel then gate.site.leftPC else gate.site.unstarted) = gate.site.leftPC)
       (both : ∀ x ∈ c.replies.getD gate.l [], ∀ y ∈ c.replies.getD gate.r [], i.join gate.site x y ∈ c.points)
       (left : Tree c policy args gate.l gate.left.proc (gather a.frame.slots gate.site.left) l)
       (right : Tree c policy args gate.r gate.right.proc (gather a.frame.slots gate.site.right) r) :

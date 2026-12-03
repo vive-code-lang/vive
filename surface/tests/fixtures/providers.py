@@ -5,7 +5,7 @@ TESTS = Path(__file__).resolve().parents[1]
 OWNED = TESTS / "resources/owned"
 OWNER_PREFIX = (OWNED / "program.vive").read_text().split("sum Report")[0]
 BYTE_HERE = TESTS / "libraries/borrowed-bytes/av1"
-BYTE_PROVIDER = TESTS.parents[1] / "ports/ffmpeg/av1_obu/header.vive"
+BYTE_PROVIDER = BYTE_HERE / "header.vive"
 
 
 def owner_interface():

@@ -1,0 +1,108 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Diagnostics.Substitution.Tokens
+import ViveProofs.Text.Prefix
+
+/-! VC-018. Describe a whole template row as the sequence of literal
+    spans and named substitutions that the real scanner consumes. -/
+namespace ViveProofs.Diagnostics.Substitution
+open Vive.Surface.Frame Vive.Surface.Frame.Substitution ViveProofs.Text
+
+private theorem shorter (env : Bindings) (c : Char) (cs : Chars) :
+    ((c :: cs).drop (token env c cs).original.length).length < (c :: cs).length := by
+  have ne : (token env c cs).original.length ≠ 0 := by simpa using (consumes env c cs).1
+  simp [List.length_drop]
+  omega
+
+def parts (env : Bindings) : Chars → List Segment
+  | [] => []
+  | c :: cs =>
+    let seg := token env c cs
+    seg :: parts env ((c::cs).drop seg.original.length)
+termination_by xs => xs.length
+decreasing_by all_goals subst_vars; apply shorter
+
+private theorem rest (h : (source : Chars) <+: xs) : source ++ xs.drop source.length = xs := by
+  obtain ⟨_,rfl⟩ := h
+  simp
+
+theorem parts_source (env : Bindings) (xs : Chars) : (parts env xs).flatMap Segment.original = xs := by
+  cases xs with
+  | nil => simp [parts]
+  | cons c cs =>
+    rw [parts,List.flatMap_cons,parts_source]
+    exact rest (consumes env c cs).2
+termination_by xs.length
+decreasing_by all_goals subst_vars; apply shorter
+
+theorem parts_symbol (env : Bindings) (xs : Chars) (member : seg ∈ parts env xs) (bind : seg.value? = some v) :
+    ∃ name : String, env[name]? = some v ∧
+      (seg.original = name.data ∨ seg.original = '{'::name.data ++ ['}']) := by
+  cases xs with
+  | nil => simp [parts] at member
+  | cons c cs =>
+    rw [parts,List.mem_cons] at member
+    rcases member with rfl|later
+    · exact symbol env c cs bind
+    · exact parts_symbol env _ later bind
+termination_by xs.length
+decreasing_by all_goals subst_vars; apply shorter
+
+def append (out : ExpandedRow) (cs : Chars) := {out with text := out.text ++ String.mk cs}
+
+@[simp] theorem append_nil (out : ExpandedRow) : append out [] = out := by
+  cases out with | mk text origin =>
+    unfold append; congr 1
+    apply String.ext
+    exact List.append_nil text.data
+
+@[simp] theorem append_append (out : ExpandedRow) (left right : Chars) :
+    append (append out left) right = append out (left ++ right) := by
+  unfold append
+  congr 1
+  apply String.ext
+  exact List.append_assoc out.text.data left right
+
+def emit (out : ExpandedRow) (part : Segment) :=
+  match part.value? with
+  | none => append out part.original
+  | some v => out.replace part.original.length v
+
+private theorem scanning (env : Bindings) (before xs : Chars) (input : Suffix s i (before ++ xs)) (out : ExpandedRow) :
+    scan s env ⟨i⟩ ⟨i + width before⟩ out = (parts env xs).foldl emit (append out before) := by
+  have here := input.advance
+  cases xs with
+  | nil =>
+    rw [scan.eq_1,dif_neg (by simp [here.empty]),parts,List.foldl_nil]
+    have stop : s.endPos = ⟨i + width before⟩ := String.Pos.ext here.empty.symm
+    rw [stop,input.extract]
+    rfl
+  | cons c cs =>
+    let head := token env c cs
+    let tail := (c::cs).drop head.original.length
+    let j := i + width before
+    have cut : head.original ++ tail = c :: cs := rest (consumes env c cs).2
+    have both : Suffix s i ((before ++ head.original) ++ tail) := by rwa [List.append_assoc,cut]
+    have more : Suffix s (j + width head.original) ([] ++ tail) := by
+      simpa [j,Nat.add_assoc] using both.advance
+    rw [scan.eq_1,dif_pos here.inside,step_eq env here,parts,List.foldl_cons]
+    change (match head.value?.map (fun val => (head.original.length,val)) with
+      | none => scan s env ⟨i⟩ ⟨j + width head.original⟩ out
+      | some (len,val) => scan s env ⟨j + width head.original⟩ ⟨j + width head.original⟩
+          (({out with text := out.text ++ s.extract ⟨i⟩ ⟨i + width before⟩} : ExpandedRow).replace len val)) =
+        (parts env tail).foldl emit (emit (append out before) head)
+    rw [input.extract]
+    cases bound : head.value? with
+    | none =>
+      have next := scanning env (before ++ head.original) tail both out
+      simpa [emit,bound,j,Nat.add_assoc] using next
+    | some value =>
+      have next := scanning env [] tail more ((append out before).replace head.original.length value)
+      simpa [emit,bound] using next
+termination_by xs.length
+decreasing_by all_goals subst_vars; apply shorter
+
+theorem scan_eq (s : String) (env : Bindings) (out : ExpandedRow) :
+    scan s env 0 0 out = (parts env s.data).foldl emit out := by
+  simpa using scanning env [] _ (Suffix.start s) out
+
+end ViveProofs.Diagnostics.Substitution

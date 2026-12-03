@@ -1,0 +1,161 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Coverage.Libraries.Report
+import Vive.Core.Reference.Library.WordVector.Read.Reader
+import Vive.Core.Reference.Library.WordVector.Edit.Reader
+import Vive.Core.Reference.Library.WordVector.Capacity.Reader
+import Vive.Core.Reference.Library.WordVector.Capacity.Init
+import Vive.Core.Reference.Library.WordVector.Insert.Reader
+import Vive.Core.Reference.Library.WordVector.Erase.Reader
+import Vive.Core.Reference.Library.WordVector.Transfer.Reader
+import Vive.Core.Reference.Library.WordVector.Resize.Reader
+import Vive.Core.Reference.Library.WordVector.Dedup.Reader
+
+namespace Vive.Compiler.Coverage.Libraries
+open Core Reference.Library ProofReport
+open JsonOutput (Value encode)
+
+private def vectorReadClaim : WordVector.Read.Query → String × String
+  | .len => ("S-LIBRARY-023","Returns Ok with the length of the live prefix")
+  | .capacity => ("S-LIBRARY-025","Returns Ok with backing capacity, including spare cells")
+  | .isEmpty => ("S-LIBRARY-027","Returns Ok(true) exactly when the live prefix is empty")
+  | .get => ("S-LIBRARY-026","Returns Ok with the word at the requested index, or Err(0) outside the live prefix")
+  | .find => ("S-LIBRARY-027","Returns Found with the first matching index, or Missing if the key never occurs")
+  | .contains => ("S-LIBRARY-027","Returns Ok(true) exactly when the key occurs in the live prefix")
+
+private def vectorAssumptions :=
+  ["A word vector with live length ≤ backing capacity < 2^64, word scalar inputs and fresh outputs"]
+
+private def vectorRead (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordVector.Read.Query.all do
+    if let some d := WordVector.Read.certify? p proc q then
+      let ns := "Vive.Core.Reference.Library.WordVector."
+      let (rule,meaning) := vectorReadClaim q
+      let search := if q = .find ∨ q = .contains then ["Find.Certificate.finds","Buffer.first","Buffer.contains"] else []
+      let spec := proved (("Read.Certificate.read" :: search).map (ns ++ ·))
+        [meaning,"Preserves the vector view, scalar snapshots and the entire memory, including allocation counters"]
+        vectorAssumptions
+      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per earlier word"
+      return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
+private def vectorEditClaim : WordVector.Edit.Operation → String × String
+  | .pop => ("S-LIBRARY-023","Removes and returns the final word, or refuses when the live prefix is empty")
+  | .replace => ("S-LIBRARY-031","Returns the displaced word and changes exactly the selected slot")
+  | .swap => ("S-LIBRARY-039","Exchanges the two selected words. An invalid index refuses before mutation")
+  | .swapRemove => ("S-LIBRARY-028","Returns the indexed word and fills its location from the final word of the original vector")
+  | .release => ("S-LIBRARY-023","Consumes all live elements and releases the backing, returning Ok(0)")
+
+private def vectorEdit (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordVector.Edit.Operation.all do
+    if let some d := WordVector.Edit.certify? p proc q then
+      let (rule,meaning) := vectorEditClaim q
+      let extra := if q = .release then ["Subtracts the backing capacity from held memory and preserves all other memory"]
+        else ["Retains a valid owner with the same capacity, any scalar arguments and the entire memory",
+              "Refusal returns Err(0) with the exact original owner"]
+      let spec := proved ["Vive.Core.Reference.Library.WordVector.Edit.Certificate.edits",
+        "Vive.Core.Reference.Library.WordVector.Edit.Operation.updated"] (meaning :: extra) vectorAssumptions
+      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per live word"
+      return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
+private def vectorCapacityClaim : WordVector.Capacity.Operation → String
+  | .room => "Makes room for one more word"
+  | .reserve => "Makes room for the additional words, choosing the larger of the required and geometric capacities when the latter fits"
+  | .reserveExact => "Sets capacity to the larger of the current capacity and length plus the additional count"
+  | .shrinkTo => "Shrinks to the larger of the requested minimum and live length if this reduces capacity"
+  | .shrinkToFit => "Contracts capacity to live length"
+
+private def vectorCapacity (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordVector.Capacity.Operation.public do
+    if let some d := WordVector.Capacity.certify? p proc q then
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordVector.Capacity.Operation.preserves"]
+        [vectorCapacityClaim q ++ " on success. Preserves every live word and scalar input",
+         "Gives the exact final allocation state. Refusal preserves the owner and held capacity",
+         "An unrepresentable length-plus-additional count refuses before allocation"] vectorAssumptions
+      return operation "S-LIBRARY-023" ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode d.worker.cost.fixed))
+  none
+
+private def vectorInit (p : Checked) (proc : CheckedProc) : Option Value := do
+  let c ← WordVector.Capacity.Init.certify? p proc
+  let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+    "Vive.Core.Reference.Library.WordVector.Capacity.Init.Request.valid",
+    "Vive.Core.Reference.Library.WordVector.Capacity.Init.Request.zero"]
+    ["Returns an empty vector with the requested capacity on success, Err(0) on allocator refusal, and the exact allocation history",
+     "Zero capacity succeeds without an allocation attempt. The caller retains the requested capacity word"]
+    ["One word capacity and a fresh result slot"]
+  return operation "S-LIBRARY-023" "vector.init" (withField spec "referenceInstructionBound" (encode c.worker.cost.fixed))
+
+private def vectorInsertClaim : WordVector.Insert.Operation → String × String
+  | .push => ("S-LIBRARY-023","Appends the item on success. Refused growth preserves the original owner")
+  | .insert => ("S-LIBRARY-028","Places the item at the index and shifts the suffix in order. An invalid index refuses before allocation, and refused growth preserves the original owner")
+
+private def vectorInsert (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordVector.Insert.Operation.all do
+    if let some d := WordVector.Insert.certify? p proc q then
+      let (rule,meaning) := vectorInsertClaim q
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordVector.Insert.Operation.added"]
+        [meaning,"Returns the exact final owner and allocator state, preserving all scalar arguments"] vectorAssumptions
+      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per shifted word"
+      return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
+private def vectorEraseClaim : WordVector.Erase.Operation → String × String
+  | .remove => ("S-LIBRARY-028","Returns the indexed word and shifts the suffix left in order. An invalid index returns Err(0) with the original owner")
+  | .truncate => ("S-LIBRARY-039","Keeps the prefix up to the requested length and retains the backing capacity")
+  | .clear => ("S-LIBRARY-039","Disposes every word and retains the backing capacity")
+
+private def vectorErase (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordVector.Erase.Operation.all do
+    if let some d := WordVector.Erase.certify? p proc q then
+      let (rule,meaning) := vectorEraseClaim q
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordVector.Erase.Operation.retained"]
+        [meaning,"Returns the exact final owner and allocator state, preserving all scalar arguments"] vectorAssumptions
+      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per suffix word"
+      return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
+private def vectorTransferClaim : WordVector.Transfer.Operation → String × String
+  | .append => ("S-LIBRARY-023","Reserves sufficient space and appends the donor’s words in order. The donor keeps its backing. A refused request preserves both owners")
+  | .splitOff => ("S-LIBRARY-023","Retains the prefix at the cut and returns its ordered suffix in a new owner with exact capacity. Refusal preserves the source. A cut at the end returns an empty owner without allocation")
+
+private def vectorTransfer (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordVector.Transfer.Operation.all do
+    if let some d := WordVector.Transfer.certify? p proc q then
+      let (rule,meaning) := vectorTransferClaim q
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordVector.Transfer.Request.sourceValid"]
+        [meaning,"Returns the exact final owners and allocator state, preserving all scalar arguments"]
+        (if q = .append then ["Two distinct owned word vectors, each with length ≤ capacity < 2^64, and fresh outputs"] else vectorAssumptions)
+      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per requested suffix word"
+      return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
+private def vectorResize (p : Checked) (proc : CheckedProc) : Option Value := do
+  let d ← WordVector.Resize.certify? p proc
+  let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+    "Vive.Core.Reference.Library.WordVector.Resize.resized"]
+    ["Returns a valid vector of the requested length on success. Keeps the prefix and fills any new slots with the supplied word",
+     "Refusal is possible only on growth, and preserves the original owner and held capacity"] vectorAssumptions
+  let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per word of requested length change"
+  return operation "VC-007" "vector.resize" (withField spec "referenceInstructionBound" (encode cost))
+
+private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
+  let d ← WordVector.Dedup.certify? p proc
+  let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+    "Vive.Core.Reference.Library.WordVector.Dedup.contents"]
+    ["Collapses each run of adjacent equal words into one word, preserving order and the original capacity",
+     "Always returns Ok(0) with a valid owner and the exact initial allocator state"] vectorAssumptions
+  let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per original word"
+  return operation "VC-007" "vector.dedup" (withField spec "referenceInstructionBound" (encode cost))
+
+def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
+  match proc.decl.args.head?.map (fun s => s.ty) with
+  | some (Ty.ref (.buf .word)) => vectorRead p proc
+  | some (Ty.buf .word) => vectorEdit p proc <|> vectorCapacity p proc <|> vectorInsert p proc <|> vectorErase p proc <|> vectorTransfer p proc <|> vectorResize p proc <|> vectorDedup p proc
+  | some Ty.word => vectorInit p proc
+  | _ => none
+
+end Vive.Compiler.Coverage.Libraries
