@@ -254,8 +254,10 @@ launch plan directly from its authored statements. The linked plan has
 the same child order, optional foreground binder, exact argument arrays
 and mutable partition. Each call at its authored site selects a checked
 target whose transitive helpers satisfy the worker policy. In a readonly
-scope, the original arguments meet the shared-root rule. The theorem
-covers non-template statement bodies in ordinary frontend admission.
+scope, the original arguments meet the shared-root rule. The continuation
+obeys its scope’s read and write policy, and `authored_control` applies
+the parent’s setup and subsequent access modes to the original statements.
+These results cover non-template statement bodies in ordinary frontend admission.
 [Source workers](../../proofs/lean/ViveProofs/Scheduling/Workers/Source.lean) ·
 [Plan correspondence](../../proofs/lean/ViveProofs/Scheduling/Workers/Source/Plan.lean)
 
