@@ -4,10 +4,11 @@ import Vive.Compiler.Correspondence.Marked.Reader
 /-! Marked bindings and counted statements within the lexical statement scopes of one invocation. -/
 namespace Vive.Compiler.Correspondence.Marked
 
-private inductive Feature where | mark | counted deriving BEq
+private inductive Feature where | mark | counted | next deriving BEq
 
 private def occurrences (which : Feature) (st : Surface.Stmt) : Nat :=
   match st with
+  | .transfer n => if which == .next && n.text == "continue" then 1 else 0
   | .usingOwner .. => if which == .mark then 1 else 0
   | .branch _ y n =>
     y.attach.foldl (fun t st => t + occurrences which st.val) 0 +
@@ -36,6 +37,8 @@ private def total (which : Feature) (c : Expression.Source) : Nat := Id.run do
   return body.foldl (fun total st => total + occurrences which st) 0
 
 def count (c : Expression.Source) := total .mark c
+
+def mayContinue (xs : Array Surface.Stmt) := xs.any (fun st => occurrences .next st > 0)
 
 def hasCount (c : Expression.Source) := total .counted c != 0
 

@@ -39,7 +39,7 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
       if singlePass body then stepWhile check work (missing "unexpected backedge")
       else
         let ports := (← readResult (interface c)).ports
-        loopWhile ports pred.site (Surface.Lowering.writes body) check work
+        loopWhile ports pred.site (Surface.Lowering.writes body) (whileBound c pred) check work
   | .count name endpoint body =>
     let v ← eval c endpoint
     let bound ← endpointBound c endpoint.site
