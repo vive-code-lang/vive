@@ -93,7 +93,7 @@ import Vive.Core.Effects.Execution
 import Vive.Core.Reference.Provider
 import Vive.Core.Reference.Interleaving.Projected
 import Vive.Core.Reference.Interleaving.Runnable.Execute
-import Vive.Core.Reference.Interleaving.Waiting
+import Vive.Core.Reference.Interleaving.Waiting.Certificate
 
 /-! The full Core library builds these standalone proofs, and `Audit.lean`
 checks the axioms they use. -/

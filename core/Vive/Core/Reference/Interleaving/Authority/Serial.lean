@@ -69,7 +69,7 @@ private theorem ret {a : Activation} {w : World}
     cases ran
     exact ⟨.active stack next,rfl⟩
 
-private theorem allocation {d : Proc} {op : Op} (run : Scheduler.allocation? d (.step op y n) = some (i,no,issue)) :
+theorem allocation {d : Proc} {op : Op} (run : Scheduler.allocation? d (.step op y n) = some (i,no,issue)) :
     n = no ∧ op.canTakeFailure ∧ MayDeny op := by
   unfold Scheduler.allocation? at run
   split at run <;> try contradiction
@@ -78,7 +78,7 @@ private theorem allocation {d : Proc} {op : Op} (run : Scheduler.allocation? d (
   all_goals try split at run
   all_goals cases run <;> exact ⟨rfl,rfl,by constructor⟩
 
-private theorem data_step {f : Machine.Frame}
+theorem data_step {f : Machine.Frame}
     (site : f.proc.code[f.pc]? = some (.step op y n)) (ordinary : plain op)
     (ran : Machine.advance p policy f stack mem = .ok next) :
     ∃ out, runOp policy f.slots mem op = .ok out ∧
