@@ -68,24 +68,26 @@ theorem request (ready : Expected j f post s.facts (.pending n args)) (d : Inter
   rw [mode.width,show (v.next out).words = v.words.next out from rfl,Journal.respond eq out] at called
   rw [←stack.tick]; exact called
 
-theorem push (a : Waiting) (site : a.parent.code[a.pc]? = some (.step (.call name ty a.args []) a.yes a.no))
-    (known : w.imports.routes name = some a.child)
-    (h : Attains w f post (cost-tick frames) j (.top frames a)) :
+theorem push (a : Waiting) (site : a.parent.code[a.pc]? = some (.step (.call name ty a.args a.windows) a.yes a.no))
+    (known : w.imports.routes name = some a.child) (scope : Windows.shapes a.windows a.args.length)
+    (selected : FrameTransfer.Selection a.state a.args a.windows)
+    (h : Attains w f post (cost-tick frames) j (.top frames a (selected.enter a.child))) :
     Attains w f post cost j ⟨frames,a.parent,.here a.pc a.state⟩ := by
   intro v ks slots σ p policy oracle calls meaning world stack ok seen
   let call := Machine.Frame.mk a.parent a.pc slots
-  refine Across.enter (f := call) (q := a.child) (w := world) site FrameTransfer.prepare (ok.routes known) ?_
+  obtain ⟨_,_,pre,child⟩ := selected.prepared a.ready scope seen
+  refine Across.enter (f := call) (q := a.child) (w := world) site pre (ok.routes known) ?_
   rw [←stack.tick]
-  exact h _ _ _ _ _ _ _ (.push a stack seen) ok (FrameTransfer.entered a.ready seen)
+  exact h _ _ _ _ _ _ _ (.push a stack seen (FrameTransfer.recovery pre)) ok child
 
 theorem pop (a : Waiting)
     (h : Attains w f post cost j ⟨frames,a.parent,a.restore flag s⟩) :
     Attains w f post cost j ⟨a::frames,q,⟨.stop flag,s⟩⟩ := by
   intro v ks slots σ p policy oracle calls meaning world stack ok seen
   cases stack with
-  | push _ prior saved =>
+  | push _ prior saved back =>
     refine Across.resume (out := .returned flag slots) (w := world) ?_
-    exact h _ _ _ _ _ _ _ prior ok (FrameTransfer.resumed a.ready saved seen)
+    exact h _ _ _ _ _ _ _ prior ok (FrameTransfer.resumed a.ready saved (FrameTransfer.recovered a.ready back saved seen))
 
 end Nested
 

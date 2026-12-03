@@ -49,6 +49,7 @@ def Cell.shift (n : Nat) : Cell → Cell
   | .vacant => .vacant
   | .word t => .word (t.shift n)
   | .borrow name k => .borrow name k
+  | .piece name x y => .piece name (x.shift n) (y.shift n)
   | .slice name x y => .slice name (x.shift n) (y.shift n)
 
 theorem Cell.shift_holds {c : Cell} (h : c.holds v slot) : (c.shift ws.length).holds (v.prepend ws) slot := by

@@ -69,18 +69,27 @@ def Member.frame (m : Member b key) (args : Actuals) := start m.proc args m.prof
 def output (sig : Profile) (args : Actuals) (value : Option Packet) (slots : Slots) :=
   published sig.arity sig.result value slots ∧ returned args slots
 
-def Member.correct (m : Member b key) (xs : Actuals) (world : World σ) (stop : Machine.Stop) (next : World σ) :=
-  ∃ value slots, b.program.produces key xs world.1 value next.1 ∧ next.2 = world.2 ∧
+def Member.explains (m : Member b key) (behavior : Behavior) (xs : Actuals) (world : World σ) (stop : Machine.Stop) (next : World σ) :=
+  ∃ value slots, behavior key xs world.1 value next.1 ∧ next.2 = world.2 ∧
     stop = .returned value.isSome slots ∧ output m.profile xs value slots
 
-def Family.correct (b : Family) : Contract σ :=
-  fun f mem a stop next z => ∀ {key} (m : Member b key) xs, (m.profile.params.read xs).isSome →
-    f = m.frame xs → m.correct xs (mem,a) stop (next,z)
+abbrev Member.correct {σ : Type} (m : Member b key) := m.explains (σ := σ) b.program.produces
 
-theorem Member.invoked {b : Family} (m : Member b key) (h : entails calls b.correct)
+def Family.restrict (b : Family) (behavior : Behavior) : Contract σ :=
+  fun f mem a stop next z => ∀ {key} (m : Member b key) xs, (m.profile.params.read xs).isSome →
+    f = m.frame xs → m.explains behavior xs (mem,a) stop (next,z)
+
+abbrev Family.correct (b : Family) : Contract σ := b.restrict b.program.produces
+
+theorem Family.restrict_mono {b : Family} (h : includes r s) : entails (b.restrict (σ := σ) r) (b.restrict s) := by
+  intro f m a stop out z ok key member xs valid eq
+  obtain ⟨x,v,run,same⟩ := ok member xs valid eq
+  exact ⟨x,v,h run,same⟩
+
+theorem Member.invoked {b : Family} (m : Member b key) (h : entails calls (b.restrict r))
     (xs_ : (m.profile.params.read xs).isSome)
     (ran : Invoked b.graph oracle calls (b.symbol key) (callArgs xs m.profile.result.width) a stop z) :
-    m.correct xs a stop z := by
+    m.explains r xs a stop z := by
   cases ran with
   | internal found _ r => cases Except.ok.inj (found.symm.trans m.selected); exact h r m xs xs_ rfl
   | external found foreign _ => cases Except.ok.inj (found.symm.trans m.selected); simp [m.internal] at foreign

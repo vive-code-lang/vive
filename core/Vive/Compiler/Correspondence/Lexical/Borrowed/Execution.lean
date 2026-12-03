@@ -28,46 +28,50 @@ theorem Verified.observe {d : Declaration} (ok : Verified d q imp) (inputs : d.p
 namespace Family.Closed
 variable {b : Family} (ok : b.Closed) {oracle : Provider.Oracle σ}
 
-private def never : Behavior := fun _ _ _ _ _ => False
+include ok in
+theorem step (permit : b.program.agrees policy) (congr : congruent r) (offers : b.offers (b.bounded policy oracle r) r) :
+    entails (Activated b.graph policy oracle (b.bounded policy oracle r)) (b.restrict (b.program.activation r)) := by
+  rintro f m a stop s z ran name v xs called rfl
+  obtain ⟨⟨args,roots⟩,given⟩ := Option.isSome_iff_exists.mp called
+  have agreement := ok.agree (r := r) (oracle := oracle) permit (d := v.defn) (ctx := roots) congr offers
+  obtain ⟨value,slots,trace,body,replies,out,ports,eq⟩ := v.valid.observe given agreement ran
+  obtain ⟨log,same⟩ := trace_host replies
+  exact ⟨value,slots,⟨v.defn,args,roots,trace,v.body,given,body,log⟩,same,eq,out,ports⟩
 
 include ok in
-theorem correct (permit : b.program.agrees policy) : entails (actual b.graph policy oracle) b.correct := by
-  let C := Nested.closed b.graph policy oracle b.correct
-  have routes : Routes.Transparent b.routes b.graph policy oracle C := by
-    apply Routes.transparent Nested.decompose
-    intro f m a ret s z fresh call
-    refine Nested.compose ?_ call
-    rintro key v xs _ rfl
-    apply False.elim
-    apply fresh
-    change v.proc.decl.name ∈ b.members.map b.symbol
-    rw [Routes.memberName v.selected]
-    exact List.mem_map.mpr ⟨_,v.listed,rfl⟩
-  have low : b.offers C never := by intro _ _ _ _ _ _ _ h; cases h
-  have step : entails (Activated b.graph policy oracle C) b.correct := by
-    intro f m a stop s z ran
-    rintro name v xs called rfl
-    obtain ⟨⟨args,roots⟩,given⟩ := Option.isSome_iff_exists.mp called
-    have agreement := ok.agree permit (d := v.defn) (ctx := roots) Nested.runs routes Nested.holds low
-    obtain ⟨r,slots,trace,body,replies,out,ports,eq⟩ := v.valid.observe given agreement ran
-    have incl : includes never b.program.produces := fun h => h.elim
-    obtain ⟨log,same⟩ := trace_host (replies.refine (Family.estimates incl))
-    have src := Program.produces_iff.mpr ⟨v.defn,args,roots,trace,v.body,given,body,log⟩
-    exact ⟨r,slots,src,same,eq,out,ports⟩
-  intro f m a r s z h
-  exact Nested.induction step h
-
-include ok in
-theorem covers (permit : b.program.agrees policy) (n : Nat) : b.offers (actual b.graph policy oracle) (b.program.tree n) := by
+theorem bounded (permit : b.program.agrees policy) (n : Nat) :
+    b.offers (b.bounded policy oracle (b.program.tree n)) (b.program.tree n) := by
   induction n with
   | zero => intro k m args mem v final h r; cases r
   | succ n ih =>
     rintro key v xs m result s state ⟨d,words,roots,log,found,given,body,responses⟩
     cases Option.some.inj (found.symm.trans v.body)
-    have agree := ok.agree permit (ctx := roots) (d := v.defn) (fun h => h) Routes.actual (ok.correct permit) ih
-    obtain ⟨slots,ran,out,ports⟩ := v.valid.produce given agree body
-      ((supplyHost (h := state) responses).refine (fun h => Or.inl h))
-    exact ⟨slots,Activated.actual (fun h => h) ran,out,ports⟩
+    have agree := ok.agree (r := b.program.tree n) (oracle := oracle) permit (ctx := roots) (d := v.defn) (Program.tree_congr b.program n) ih
+    obtain ⟨slots,ran,out,ports⟩ := v.valid.produce given agree body (supplyHost (h := state) responses)
+    have incl : includes (b.program.tree n) (b.program.tree (n+1)) := fun h => Program.deeper (Nat.le_succ n) h
+    exact ⟨slots,Nested.compose (ok.step (r := b.program.tree n) (oracle := oracle) permit (Program.tree_congr b.program n) ih ran) (Nested.lifts (Family.bounded_mono incl) ran),out,ports⟩
+
+include ok in
+theorem total (permit : b.program.agrees policy) : b.offers (b.bounded policy oracle b.program.produces) b.program.produces := by
+  rintro key m xs mem val out host ⟨n,run⟩
+  obtain ⟨slots,body,pub⟩ := ok.bounded (oracle := oracle) permit n m (host := host) run
+  have sub : includes (b.program.tree n) b.program.produces := fun h => ⟨n,h⟩
+  exact ⟨slots,Family.bounded_mono sub body,pub⟩
+
+include ok in
+theorem correct (permit : b.program.agrees policy) : entails (actual b.graph policy oracle) b.correct := by
+  have sub : includes (b.program.activation b.program.produces) b.program.produces := fun h => Program.produces_iff.mpr h
+  have progress : entails (Activated b.graph policy oracle (b.bounded policy oracle b.program.produces)) b.correct := by
+    intro f m a ret out z ran key member xs valid e
+    exact Family.restrict_mono (s := b.program.produces) sub (ok.step (r := b.program.produces) (oracle := oracle) permit (Program.congr b.program) (ok.total permit) ran) member xs valid e
+  intro f m a ret out z h
+  exact Nested.induction progress h
+
+include ok in
+theorem covers (permit : b.program.agrees policy) (n : Nat) : b.offers (actual b.graph policy oracle) (b.program.tree n) := by
+  intro key m xs mem v final host r
+  obtain ⟨slots,ran,out⟩ := ok.bounded (oracle := oracle) permit n m (host := host) r
+  exact ⟨slots,Nested.runs ran,out⟩
 
 end Family.Closed
 
