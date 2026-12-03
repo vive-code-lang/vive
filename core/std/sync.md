@@ -92,11 +92,14 @@ claims, cancellation, helper refusal and transfer to joined workers.
 The [task-group benchmark](../bench/concurrency/destinations/README.md)
 compares the complete operation across library revisions.
 
-The [Reference proof](../Vive/Core/Destination/Steps.lean) follows claims
-and settlements through interleaved workers and their helpers. After they
-return, every filled index has its original payload exactly once. Calls
-without the view or ticket are assumed to preserve the arena. Native
-synchronization and termination remain outside this proof.
+Inspect `destinationOwnership` to see which proof applies. For one active
+arena, the [Reference proof](../Vive/Core/Reference/FrameOccupancy/Arena/Persistence.lean)
+tracks each reserved index and its one live ticket through every worker
+step. A deposited payload remains there until recovery returns it at that
+index. Either ordinary exit closes the arena. The [worker proof](../Vive/Core/Destination/Steps.lean)
+can also check a worker with a supplied view and ticket. It assumes calls
+without either preserve the arena. Neither proof guarantees termination
+or verifies native synchronization.
 
 ## Resource-scoped calls
 

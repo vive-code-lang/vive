@@ -73,115 +73,120 @@ against unsaved sources and a project's selected implementations.
 
 ## Check proof coverage
 
+From the repository root, start with the inventory, then ask about one entry.
+
 ```sh
-./dev coverage core/std/owned_deque.vive deque_front
-./dev coverage core/examples/service.vive main
-./dev coverage core/std/tests/sync/results.vive outcomes
-./dev coverage examples/durable-kv/wire wire.request
-./dev coverage examples/durable-kv/journal acknowledge
-./dev coverage examples/durable-kv/service workers
+./dev coverage examples/durable-kv/service --entries
+./dev coverage examples/durable-kv/service service.main
 ./dev coverage core/std/tasks.vive --typing
+./dev coverage core/std --recursive --typing --report /tmp/vive-types.jsonl
+./dev coverage core/std/tests/sync/results.vive outcomes --waits
+./dev check formal
 ```
 
-For a file, omit the procedure to report its public declarations. In a
-package, use the public member name or an unambiguous private name.
-A named query can also inspect a private procedure or an imported body.
-`graph` distinguishes a concrete specialization from an abstract declaration.
-`bodies` identifies the reachable procedures. A declaration with open
-dispatch can acquire other dependencies when specialized.
+For a file, the default is the public declarations. For a package, it
+is the compact inventory. `--entries` checks each locally defined
+concrete body, including private helpers, under its own specialization.
+`--typing` checks the declaration graph once, including open generics.
+A named query accepts a module member or an unambiguous procedure name.
+It lists the selected `bodies`, including imported workers.
 
-Each export separates compiler admission (`checked`) from the actual
-certificates in `proofs`. A successful certificate includes the theorem
-names, claims and assumptions. Otherwise `firstUnsupported` identifies
-the first boundary or instruction the certifier refused, including the
-callee and source site when available.
+For a directory, `--recursive` visits tracked `.vive` files as independent
+inputs. It aggregates entry results by default. `--typing` requests one
+declaration result per file. `--report PATH` saves one JSON line per
+file, including failures. Rejection fixtures and files that need a
+package context can be unavailable. Check the project separately.
 
-- `typing` certifies the [explicit Core judgment](explicit-typing.md).
-  Use `--typing` in place of the entry name to check the whole set of
-  declarations once, including open generic bodies. The per-entry query
-  checks the selected instance. Both forms accept a package directory.
-- `sourceContract` connects a framed Surface signature to the explicit Core
-  typing rules. Every return reachable in that graph meets the authored
-  occupancy and loan obligations. This can succeed for a server that uses
-  foreign calls even when there is no Reference execution proof.
-- `sourceEvaluation` checks the lowered operations against the retained
-  Surface definition. `sourceOwnership` checks the authored frame on both
-  returns. `selectedLink` compares typed calls and instructions with the
-  admitted declarations and method bindings. A bodyless import cannot
-  certify its implementation. [Translation checks](../Vive/Compiler/Correspondence.lean)
-- `progress` is reported for a `deadlock_free` entry. It distinguishes
-  a [proof about the projected interactions](../std/sync.md#check-for-deadlock)
-  from a check that a provider promises no blocking effects.
-- `destinationWorker` certifies a worker and its reservation helper.
-  Use `./dev coverage core/std/tasks.vive task_lane` to see the conditions
-  for recovering each published item exactly once.
-- `scheduler` covers the projected machine for any finite schedule. A
-  closed `main` can also earn the service receipt and settlement theorem.
-  Uninitialized locals that no reachable instruction uses do not affect
-  the projection.
-- `interleaving` lists each parallel dispatch in the reachable graph
-  and the PCs for its five outcomes. The [Reference proof](../Vive/Core/Reference/Interleaving/Transfers.lean)
-  starts at the dispatch. At any finite schedule prefix, every captured
-  owner or loan has one holder, including when a worker unpacks a
-  single-field resource. Immutable references can read scalar fields.
-  A reference borrowed from a slice points to a resident of the original
-  input. Aliased readers can share a target. Writers can
-  share a backing region if their byte ranges are disjoint. The join
-  preserves borrowed arguments and places both sets of outputs according
-  to the workers' exits. Launch refusal leaves the caller and memory intact.
-  The proof assumes well-formed, backed inputs and exclusive writable
-  ranges. It accepts loops and nested ordinary calls using the certified
-  [primitive rules](../Vive/Core/Reference/Interleaving/Primitive.lean).
-  The worker's inventory includes every suspended caller frame. Nested
-  dispatch, recursive and projected worker calls, protocol grants and
-  owner disposal are outside this certificate. It does not establish termination,
-  native address identity or C thread safety. Replay the examples in
-  `core/` with `lake env lean examples/check-interleaving.lean`.
-- `dispatchEntry` checks the [path from the export to its first fork](../Vive/Core/Reference/Interleaving/Entry.lean).
-  From well-typed entry arguments and valid byte permissions, the actual
-  scheduler either refuses during setup or establishes the worker proof's
-  input conditions itself. This covers construction of the two jobs in `outcomes`,
-  local shared references in `sum_point` and the call to `read_pair`
-  in `sum_byte`. It also covers [`paint_split`](../bench/concurrency/joined-bytes/fill.vive),
-  which passes two windows of one mutable input to `paint_halves`.
-  The [window proof](../Vive/Core/Reference/Interleaving/Windows.lean)
-  connects Core's separation rule to the actual prepared descriptors,
-  including empty ranges and bounds refusal. The caller path must be
-  straight-line through the first dispatch, with any early refusal
-  returning directly. Later dispatches need their own input conditions.
-- `scheduledReturn` follows the [actual Reference scheduler](../Vive/Core/Reference/Interleaving/History.lean)
-  through the caller's continuation and ordinary return. At every active
-  prefix the caller or its current helper meets the flow checker's
-  occupancy facts. Either exit satisfies the caller's slot and reference
-  contract, vacates required locals and restores the incoming byte and
-  word-span descriptors and retained root slices. The [built-in scheduler](../Vive/Core/Reference/Interleaving/Execute.lean)
-  follows one of the schedules covered by the proof. Nested joins such as
-  [`spawn_twice`](../bench/concurrency/owned-channel/scalar-spawn.vive)
-  can earn this certificate independently of the worker-memory proof. It uses the actual
-  order of memory operations and needs no serial execution assumption.
-  Scheduler-specific grants, allocation overrides and total forks are
-  outside the projection. Ordinary return is a premise for the exit
-  guarantee. A nested join earning this certificate still needs separate
-  evidence of its workers' permissions and memory safety.
-- `workerSafety` and `isolation` check the concrete call graph. For a
-  permitted entry, `Checked.callPolicy_closed` proves that every callee is
-  permitted and that no reached body has a local violation. A refusal names
-  the responsible body and, for an instruction, its PC. The proof relies
-  on the compiler's call edges and effect rules and any imported promises.
-- `referenceFrame` covers definite slot occupancy and exact-root reference
-  values on ordinary returns. It tracks byte descriptors through projected
-  calls, including preflight refusal and restoration of the parent views.
-  It does not prove termination, fault handling, native pointer identity
-  or general memory safety.
-- `dequeRead` appears when the checked instructions and their callees match
-  the proven indexed or front read. It covers the exact resident and unchanged
-  Reference memory under the stated ring and fuel assumptions.
+For a standalone Surface client with a provider, specify
+`--core-library PROVIDER` after the entry name, `--entries` or
+`--typing`. Use a project query for packaged imports.
+[Provider queries](../../surface/design/inference-proof.md) give examples.
 
-`nativeTrust` lists native leaves, external storage and unresolved dispatch.
-These reports do not grant provider access or prove native equivalence.
-Both commands are available as `lake exe vive inspect` and
-`lake exe vive coverage` from `core/`. Exit 0 means the query produced JSON.
-Read each trial and proof status separately.
+To inspect an opaque owner with a known native layout, append
+`--host-types METADATA` to a file query. Use the same text file as
+`nativeOwn`. Each line supplies the declaration name, absolute path
+of its module, Rust type, byte size, alignment and destructor symbol.
+The query binds this authority only at that origin. It does not execute
+or verify the destructor.
+
+**A zero exit code means the query ran.** Read each status. `proved`
+means the indicated theorem applies under the listed input assumptions.
+`conditional` means the claim depends on additional obligations, such as
+a provider returning the declared payload. `unsupported` identifies
+the first boundary the proof reader could not justify. An instruction
+diagnostic includes the procedure, PC and source location when available.
+Ordinary compiler admission is reported separately in `checked`.
+
+### What does the source mean?
+
+| Query field | Question answered |
+| --- | --- |
+| `typing` | Do the recorded occupancy, loans, permissions, obligations and grants agree with an independent, terminating [Core type checker](explicit-typing.md)? |
+| `sourceTyping`, `sourceContract` | Do the [resolved value annotations](../../surface/design/inference-proof.md) or the framed signature agree with the checked types and exits? |
+| `sourceEvaluation`, `sourceOwnership` | Does this entry preserve expression order and checked arithmetic? Who owns the outputs on each return? |
+| `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
+| `sourceProgram` | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
+| `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
+
+The [qualification report](../../benchmarks/results/2026-12-02-formal/README.md) counts the results for local entries, package members and clients with an explicit Core provider.
+
+The [source proof](../Vive/Compiler/Correspondence/Whole.lean) starts
+after lexical expansion and name resolution. A mixed program has one
+meaning for each selected worker. The report counts retained Surface
+bodies, Core procedures, generated bodies and provider declarations.
+Both executions use the same external replies. An opaque declaration
+supplies a contract. Its code remains outside this proof.
+
+### What survives execution?
+
+| Query field | What to inspect |
+| --- | --- |
+| `referenceFrame` | Live and suspended slots, nested storage, exact loan roots, and release records through calls and faults. |
+| `scheduledOwnership`, `hostedExecution` | Ownership and storage in all workers and their parked callers after any successful finite sequence of scheduler steps. A hosted run includes resources held outside the task tree. |
+| `byteAuthority` | Backing of original storage and confinement of writes to the mutable entry ranges, including typed views. A serial proof can also cover explicit faults. |
+| `workerSeparation` | At most one active worker can write an original byte. Disjoint sibling windows are protected, starting with exclusive entry grants. |
+| `hostedFrame`, `providerABI` | Required output shapes, callbacks and input preservation at provider calls. |
+| `destinationOwnership`, `destinationWorker` | Ownership while results are pending and the single-use reservation protocol. Check the stated prerequisites for each arena and ticket. |
+| `workerSafety`, `isolation` | Whether each selected callee satisfies its [effect policy](../std/sync.md). A refusal names the callee responsible. |
+| `progress`, `projectedProgress` | Whether any reachable state can consist entirely of disabled waits and unfinished joins. [Opt in](../std/sync.md#check-for-deadlock) with `deadlock_free`, or inspect a concrete entry using `--waits`. Unknown waits can prevent certification. |
+
+These proofs require a valid starting state. Live owners have distinct
+identities, held capacity covers the live storage and writable input
+ranges are exclusive. Incoming references in an anchored record must
+belong to the stated input. A fault in the entry task after a join
+disposes of the remaining frames and ends the schedule. Foreign code must honor its declarations. A
+proof that each step preserves an invariant does not promise that the
+next step will succeed, that a scheduler is fair or that the program
+terminates.
+
+Some queries establish stronger or more specific results.
+
+- `parallelExecution` proves that every modeled step can run and
+  preserves worker ownership and backing. `dispatchEntry` checks
+  setup through the first launch. `interleaving` records all five
+  outcomes at each site. `scheduledReturn` tracks caller obligations
+  through the join. These individual readers can decline a program
+  covered by the more general ownership proof.
+- `scheduler` covers the [common protocol machine](../Vive/Language.lean)
+  and its library laws. `dequeRead` proves which element an admitted
+  indexed or front read returns, including refusal.
+- The [journal proof](../tests/integration/foreign_callback/README.md#journal-writes-before-acknowledgement)
+  uses the replies to a particular invocation. Acknowledgement requires
+  writes covering the original packet followed by sync on the same file.
+
+### What does the native plan preserve?
+
+`nativeTransfers` checks the actual call operands, window preflight,
+alias handling, both exits and symbolic cleanup. `nativeBounds` reports
+[validated access sites](loop-optimizer.md#when-a-check-can-disappear)
+by origin, including those that retain a check. `scheduledBounds`
+checks the transformed graph at live workers, even when the right worker
+runs first. Open the named result for any additional `providerFacts`.
+
+`nativeTrust` lists external bindings, host types and open dispatch.
+Native layout, C rendering, other optimizations, Clang, providers and
+the OS remain trusted. A proof of an emitted access or transfer does
+not establish whole-program equivalence to machine code.
 
 ## Read the JSON interface
 

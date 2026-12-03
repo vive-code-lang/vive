@@ -167,7 +167,10 @@ loan.
 
 Open type parameters carry the corresponding structural requirements.
 An open method has only its declared contract until the client selects an
-implementation. The graph theorem assumes resolved layouts, primitive
+implementation. If a default can be replaced, its body alone cannot
+justify omitting a refusal edge. [`selected_exit`](../Vive/Core/Typing/Consequences.lean)
+connects that guarantee to the body selected at the concrete call.
+The graph theorem assumes resolved layouts, primitive
 semantics, host and imported worker contracts, and the correct selection
 of concrete bodies. Separate coverage entries describe execution, worker
 effects and lowering. This checker does not prove native code correct.

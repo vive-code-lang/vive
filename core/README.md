@@ -4,7 +4,7 @@ Core checks the places a procedure owns or borrows on entry, success and refusal
 
 Use the [package guide](design/packages.md) to build an application or library and the [standard library](std/README.md) to find a checked operation. The [durable key-value server](../examples/durable-kv/README.md) combines file and network I/O with joined workers and a generic map. See [CPU targets and compatibility](../docs/spec/CPU.md) before shipping native interfaces.
 
-The [explicit typing rules](design/explicit-typing.md) explain what the checker proves. Use [proof coverage](design/checked-declarations.md#check-proof-coverage) to inspect one entry or check an entire package.
+Run `./dev check formal` at the repository root for the Lean audit and program checks. The [typing rules](design/explicit-typing.md) explain when a resolved Core graph has a typing and how the checker reconstructs it. Use [proof coverage](design/checked-declarations.md#check-proof-coverage) to inspect one entry or check an entire package.
 
 ## Try it
 
