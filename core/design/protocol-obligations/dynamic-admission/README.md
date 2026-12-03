@@ -1,6 +1,10 @@
 # Admitting resources into a running scheduler
 
-The existing job checker takes formal resource positions. This experiment checks each group against one position, then binds it to a freshly issued identity when the group starts. The first job owns the resource and the other jobs start empty. Each grant also reserves previously unused task IDs. Groups may have different numbers of jobs and use the same mailboxes. [Job checker and renaming theorem](../../../Vive/Transfer.lean) · [Scheduler](../../../Vive/Concurrent.lean)
+Two transactions share a mailbox. Can each keep its own pending resource if the reply reaches the other worker? Follow the grant in the Lean model, then trace the delivered word in the native experiment below. The source rule for handing back a pending transaction is in the [resource guide](../../../std/resource.md).
+
+## Account for each grant
+
+The job checker takes formal resource positions. This experiment checks each group against one position, then binds it to a freshly issued identity when the group starts. The first job owns the resource and the other jobs start empty. Each grant also reserves previously unused task IDs. Groups may have different numbers of jobs and use the same mailboxes. [Job checker and renaming theorem](../../../Vive/Transfer.lean) · [Scheduler](../../../Vive/Concurrent.lean)
 
 `each_issued` proves that every identity allocated during any finite checked history occurs once in one place and zero times everywhere else. Admissions can occur between any ordinary scheduler steps, including sends, receives, cancellation, mailbox closure and cleanup completion. The number of issued identities equals the number of admissions, counted independently from the inventories. The raw scheduler still executes each ordinary step. Successful external grants and fresh logical names are assumptions of this model. A resource awaiting cleanup still counts as held. [Lean proof](Admission.lean)
 
@@ -25,9 +29,14 @@ All six cases ran in both admission orders with Clang 18 `-O3` and with GCC 13 u
 
 The model’s receive selects a resource by identity. The native FIFO consumes its next word, and the adapter must preserve or retire that word correctly. The native cases test this boundary directly. They do not establish a refinement of all native schedules or a guarantee that a provider eventually completes. The model uses unbounded logical names. A bounded native allocator must give reused storage a fresh identity or refuse a grant when it cannot do so.
 
-Run from `core` with the pinned Lean toolchain on x86-64 Linux. [Replay](replay.py)
+## Trace a delivery
+
+Run the [replay](replay.py) from `core/` on x86-64 Linux with Python 3, the [pinned Lean toolchain](../../../lean-toolchain), `clang-18` and `gcc-13` with ASan/UBSan. It checks the Lean theorem and the two source refusals before running the native cases.
 
 ```sh
 lake build Vive.Transfer vive nativeC
-python3 design/protocol-obligations/dynamic-admission/replay.py --core . --lean "$(command -v lean)"
+out=$(mktemp -d)
+python3 design/protocol-obligations/dynamic-admission/replay.py --out "$out"
 ```
+
+For the order `first=7 second=23`, compare the `forward` and `relabel` rows. Both report `output_ids=7,23` and two frees. Forwarding gives `final_wire=7,23`. Relabeling gives `final_wire=23,7`, exposing the wrong physical reply behind each apparently correct receipt. The runner prints 24 histories followed by the output directory, which contains `commands.json` and the generated `drive.c`.

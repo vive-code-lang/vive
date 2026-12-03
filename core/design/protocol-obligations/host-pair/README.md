@@ -1,6 +1,6 @@
 # Owning two host values
 
-A constructor takes two owned values. On success its two slots own them in argument order. On allocation failure both arguments remain with the caller. This rule lets a generated Rust wrapper return `Result<Pair<T>, (T, T)>` without reconstructing a value that already moved or ran its destructor.
+When allocation can fail, reserve space for both values before moving either one. A successful constructor owns both inputs in argument order. A refused constructor leaves both with the caller. This is the ownership rule a Rust wrapper would need to return `Result<Pair<T>, (T, T)>`. The experiment checks the two-cell construction in the reference interpreter. For the implemented host interface, see the [owning Rust profile](../../../spec/SPEC.md#experimental-owning-rust-host).
 
 Lean checks this rule against the existing Core interpreter. The constructor reserves a two-cell table before moving either input. With that table, both puts succeed. The proof applies to arbitrary Values payloads, including records with nested owners, and every reference allocator policy. A refused attempt increments the allocation-attempt count while leaving both inputs and the memory charge intact. Taking the two residents and releasing the empty table restores the original slots. Attempting to put a new value into an occupied slot preserves both owners. [Proof](HostPair.lean) · [Core reference operations](../../../Vive/Core/Reference/Operations.lean)
 
@@ -16,8 +16,13 @@ The reference payload has no Rust geometry, destructor, or pointer provenance. T
 
 The first host profile keeps values on one thread. Rust can also forget an owner without invoking its destructor. A source resource that must close, settle or return to its caller needs a tracked Vive obligation, including an explicit transfer when the host assumes that obligation. The Rust wrapper can guarantee custody over each returning operation it executes. [Rust destructor guarantees](https://doc.rust-lang.org/std/mem/fn.forget.html) · [Vive resource rules](../../../std/resource.md)
 
-Run from `core/` after building `Vive`.
+## Check the constructor proof
+
+Run from `core/` with the [pinned Lean toolchain](../../../lean-toolchain). The proof imports the reference operations directly.
 
 ```sh
+lake build Vive.Core.Reference.Operations
 lake env lean design/protocol-obligations/host-pair/HostPair.lean
 ```
+
+Lean exits successfully without output when it checks the four theorems. Read `make_outcomes` for the two allocation paths, `into_parts` for recovering the inputs, `shared_quota` for the two possible orders and `occupied_keeps_both` for refusal at an occupied slot. [Proof source](HostPair.lean)

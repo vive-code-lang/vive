@@ -1,70 +1,64 @@
 # Binary32 and binary64 in Vive Core
 
-Values accepts `f32` and `f64` in locals, calls, returns, records, resources and generic storage. Its ordinary checker resolves every operand against the declared precision. The native emitter stores a four- or eight-byte bit pattern and uses the target's floating-point instructions for arithmetic. The public C entry accepts the existing word and borrowed-view forms. A library can convert there and keep typed floats throughout its implementation. [Checker](../../Vive/Core/Check.lean) · [Storage layout](../../Vive/Core/CLayout.lean) · [Native emitter](../../Vive/Core/Native.lean)
+Use `f32` or `f64` for values in a Core procedure, record, resource or generic collection. The type selects the precision. To exchange a float through a word parameter, choose between importing its **bits** with `fp.from_bits` and converting its **numeric value** with `fp.of_word`. The distinction matters even for zero. [Scalar rules](../../spec/SPEC.md#vc-007) · [Signed integer conversion](../../std/int_float.vive) · [Native export rules](../../spec/SPEC.md#vc-013)
+
+From the repository root with the [Core toolchain](../../README.md#try-it), run the [square-root fixture](../../bench/ieee/sqrt.vive).
+
+<!-- vive:run -->
+```sh
+cd core
+lake exe nativeC reference bench/ieee/sqrt.vive root32 2147483648
+```
+
+```text
+{"status":"ok","result":2147483648}
+```
+
+The input word is `0x80000000`, the binary32 encoding of negative zero. The procedure imports that encoding, takes the square root and exports the result bits. The sign of zero survives both operations. A word above `0xffffffff` refuses at the binary32 import. Every word fits a binary64 bit import.
 
 ## Observable behavior
 
-| Operation | What the program can observe |
+| If the program needs to… | Operation and guarantee |
 | --- | --- |
-| Bit transport and negation | Every stored bit survives a move, byte load/store or same-width bit interchange, including a signaling NaN. Negation flips just the sign bit. |
-| Add, subtract, multiply, divide | One rounding to the result format, nearest with ties to even. Subnormals participate fully. Both zero signs and infinities follow the operation's rules. |
-| Fused multiply-add | Compute the exact product and sum before one rounding. A multiply followed by an add retains both rounding points. |
-| Precision and word conversions | Finite conversion rounds once. Conversion from an unsigned word observes all 64 input bits. A width-correct raw bit import does no numeric conversion. |
-| Arithmetic NaN | The result is a quiet NaN. Its sign and payload are unspecified. The reference chooses one positive quiet NaN. An application requiring a stable serialized NaN can normalize explicitly. |
-| Exceptions and the native environment | These scalar operations do not expose host sticky flags or traps. The native probe admits an identified target with nearest-even rounding, gradual underflow and masked exceptions. It rejects incompatible environments before doing arithmetic. |
+| Preserve a serialized value | `fp.from_bits`, `fp.bits`, moves and byte transfers preserve every payload bit, including a signaling NaN. `fp.neg` toggles the sign bit. |
+| Convert a number | `fp.of_word` converts the unsigned value of all 64 bits. For two’s-complement input use `i64_to_f64`. `fp.convert` changes floating precision explicitly. |
+| Control rounding | `fp.add`, `fp.sub`, `fp.mul` and `fp.div` round each result to nearest, ties to even, with gradual underflow. `fp.fma` rounds the exact product plus addend once. |
+| Compute a square root | `fp.sqrt` preserves signed zero and positive infinity. Negative nonzero inputs yield a quiet NaN. The reference brackets a finite root with adjacent representable values and compares the squared midpoint. |
+| Inspect an arithmetic NaN | Each NaN-producing instruction may select any quiet representation. Subsequent reads see that stored representation. For a stable serialized NaN, normalize it explicitly. |
 
-`fp.sqrt dst src` computes a square root in the declared precision. It preserves signed zero and positive infinity. A negative nonzero input returns a quiet NaN. For a positive finite input, the reference scales the exact square to an integer, computes its floor root and compares the square of the midpoint between adjacent results. The native worker uses `sqrtf` or `sqrt` under the same floating-point entry check as addition. [Root and rounding proofs](../../Vive/IEEE/Sqrt.lean) · [Scale of the decoded operand](../../Vive/IEEE/SqrtBounds.lean) · [Checked programs](../../bench/ieee/sqrt.vive)
+For example, the binary32 inputs `0x3f800400`, `0x3f7ff800` and `0xbf800000` produce `0xb2800000` with `fp.fma`. Separate multiply and add operations produce `0x00000000` because the intermediate product rounds before the addition. The retained probe includes this witness. [Scalar results](results-x86.json)
 
-A `word` passed to `fp.from_bits` for `f32` must fit 32 bits. A wider word takes the ordinary refusal edge and preserves the old destination. `f64` accepts every word. The existing byte-view operations select the width and endianness. Type-directed arithmetic never inserts a precision change. The ordinary hash-key and borrowed-order bounds exclude floating fields used as keys. An application can define a stable key explicitly.
-
-The native exporter checks the calling thread once, before the first source effect, if arithmetic is reachable. It accepts nearest-even rounding, gradual underflow and masked exceptions on the supported x86-64 and AArch64 profiles. A synchronous foreign call may change the thread's controls. The emitted caller saves and restores them across both outcomes before continuing. A bit-only export needs no floating environment. Host sticky flags fall outside the language's observable results. Suspending and resuming a foreign call on a different OS thread would require a separate scheduler boundary. [Native environment](../../runtime/ieee.h) · [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) · [LLVM fast-math flags](https://llvm.org/docs/LangRef.html#fast-math-flags)
-
-An x86 caller may already have an unmasked x87 exception pending. The entry reads the control word without waiting and refuses before delivering that exception or executing source effects. It preserves the caller's control settings and sticky exception flags. After a foreign callback, Core masks pending x87 exceptions before restoring the saved control word, retaining sticky exception flags. Intel leaves the x87 condition codes C0–C3 undefined after `FNSTCW` and `FNSTENV`. [Native regression](../../bench/ieee/pending-x87.c) · [Intel instruction reference](https://cdrdv2-public.intel.com/671110/325383-sdm-vol-2abcd.pdf)
+When ordinary floating arithmetic is reachable, the native entry checks the thread’s controls before the first source effect. Supported x86-64 and AArch64 profiles require nearest-even rounding, gradual underflow and masked exceptions. The caller restores its controls across both outcomes of a synchronous foreign call. Bit-only exports can run without that arithmetic check. Private ambient operations deliberately observe the host rounding mode and have separate trust requirements. [Entry implementation](../../runtime/ieee.h) · [Pending x87 exception regression](../../bench/ieee/pending-x87.c) · [Ambient operations](../../spec/SPEC.md#vc-013)
 
 ## Ordinary machine and native tests
 
-The source machine chooses one quiet NaN at each arithmetic instruction. A later bit read or branch sees that choice. Lean proves that a permitted scalar step preserves memory and every other slot, bit-only steps have one result, and an over-wide binary32 import preserves the complete frame. The deterministic reference supplies one allowed execution. Native instruction semantics, C compilation and the host thread controls remain trusted. [Arithmetic reference](../../Vive/IEEE.lean) · [Machine semantics and proofs](../../Vive/Core/ScalarReference.lean)
+For a quick regression, build Core and run the following from `core/` on Linux with Python 3, Clang, GCC, pthreads and libm. The harness exercises endian-aware byte transfers, generic storage, checked rejections, thread controls and callbacks. It saves the subprocess statuses in `commands.json` under the temporary directory. [Boundary runner](../../bench/ieee/check.py)
 
-The ordinary machine and generated C under Clang 18 and GCC 13 each agreed with the independent SoftFloat corpus and library compositions on 30,473 calls. Each encountered seven checked refusals. The byte-view comparison covers 112 transfers or refusals per C compiler, including signaling NaNs, signed zero, endian selection and a one-byte-short destination. The aggregate test moves scalar patterns through generic vector storage and a linear resource. The native thread tests change rounding, enable flush-to-zero, or unmask an exception. A callback changes its host controls on success and refusal. [Machine comparison](check_shared.py) · [Byte views, resources and thread boundaries](../../bench/ieee/check.py)
+```sh
+work=$(mktemp -d)
+python3 bench/ieee/check.py --work "$work"
+```
 
 ## Executable reference
 
-The Lean evaluator decodes raw bits to a sign, integer significand and power-of-two scale. It aligns signed sums exactly, keeps products at full precision, and rounds integer quotients by testing the remainder against half a unit. Division retains its exact numerator and denominator until this rounding step. This makes an independent reference for native arithmetic. Lean also checks bit round trips for every input and the even/odd midpoint lemmas for every natural quotient. [Reference](Reference.lean) · [Proofs](Proofs.lean)
+The ordinary interpreter decodes finite values to an integer significand and a power of two, computes the exact intermediate, then rounds once. It chooses a canonical quiet NaN for arithmetic. Lean proves that each permitted scalar step preserves memory and unrelated slots and that bit-only operations have a unique result. The C compiler, native instructions and host controls remain trusted. [Arithmetic evaluator](../../Vive/IEEE.lean) · [Scalar step proofs](../../Vive/Core/ScalarReference.lean) · [Square-root proof](../../Vive/IEEE/Sqrt.lean) · [Decoded scale](../../Vive/IEEE/SqrtBounds.lean)
 
-On x86-64, 29,944 fixed, stratified and uniformly sampled inputs agreed with Berkeley SoftFloat and the native C probe under that observable behavior. There were 3,002 reference and 63 native quiet-NaN bit differences relative to SoftFloat. The raw transport and sign-flip comparisons required exact bits. Both forced upward rounding and flush-to-zero were refused. The binary32 witness `(0x3f800400, 0x3f7ff800, 0xbf800000)` returned `0xb2800000` with FMA and `0x00000000` with a separate multiply and add. The hardware probe used Ubuntu Clang 18.1.3 on an Intel Xeon Platinum 8573C with MXCSR `0x1f80`. These are executable comparisons. The current Lean proofs cover the stated round-trip and midpoint properties. [Full counts](results-x86.json) · [Independent oracle](https://www.jhauser.us/arithmetic/SoftFloat-3/doc/SoftFloat.html)
-
-The original sealed input and SoftFloat streams also ran on an Apple M5 Max with Apple Clang 21.0.0. All 29,944 results agreed under the same rule. The 212 raw differences were quiet arithmetic NaNs. The normal FPCR was zero, and the upward-rounding and flush-to-zero controls both refused. [Arm host and counts](results-arm64.json)
+The independent scalar probe compares its Lean evaluator and a C probe with Berkeley SoftFloat. The retained x86-64 and Apple arm64 runs used 29,944 inputs. Arithmetic quiet-NaN payloads may differ, while transport and sign changes require exact bits. Each report identifies the host and counts the differences. [x86-64](results-x86.json) · [Apple arm64](results-arm64.json)
 
 ## Checked procedures
 
-The earlier straight-line prototype now reads the Core parser, scalar type names, word literals and comparisons. After parsing, every register carries its kind and every operand list carries its instruction signature. The region supports straight-line locals, unsigned word subtraction, ordinary comparison guards, the floating operations above, one initially vacant output, and both procedure exits. All inputs stay live on either exit. The output becomes visible only on success. The ordinary machine above handles calls, aggregate storage, byte views and control-flow graphs. The C prototype takes raw words at entry and checks the calling thread's floating-point environment. It emits unboxed C locals of the declared precision and stages the output until success. [Elaborator](Source.lean) · [Indexed registers and evaluator](Scalar.lean) · [C emitter](Native.lean)
-
-NaN payload choices belong to individual arithmetic operations. If a procedure reads an arithmetic result's bits twice, both reads see the same chosen payload. A later guard can also depend on those bits. The Lean theorem `eval_permitted` proves by induction that the canonical evaluator selects a permitted outcome for every checked region and input state, including refusal. This theorem covers the region evaluator. Native conformance is assessed by execution. [Compositional semantics](Outcomes.lean)
-
-Two independently authored library sources exercise the interface. The FFmpeg resampling reductions keep the chosen binary32 addition tree, precision changes and explicit fusion. DefraDB's numeric projection converts actual unsigned or negative integer payloads once and transports a stored binary64 value exactly. The Rust visitor and the decoder's dispatch order belong to their respective libraries. [FFmpeg reductions](consumers/resample.vive) · [DefraDB Number projection](consumers/number.vive)
-
-The Linux region run used the parser/IR from Core `c30d335e5ca4e7f3b86ab41df55239acfd7424c6`. The reference evaluator and generated C under Clang and GCC each ran 30,473 source invocations. The count includes the 29,944 frozen atomic cases, 512 FFmpeg compositions compared at their actual rounding points to SoftFloat, three Number smoke cases and 14 representation/refusal cases. Seven calls refused on each backend. The native caller's output sentinel survived every refusal. Eight malformed source programs were rejected and each native compiler refused upward rounding and flush-to-zero at the procedure boundary. Separate whole-application integration and performance require their own evidence. [Counts](results-regions-x86.json) · [Replay](check_regions.py)
+The straight-line region prototype preceded ordinary Core support. Its theorem `eval_permitted` applies to the region evaluator. Its original run compared 30,473 invocations per backend, including FFmpeg resampling compositions and DefraDB number projections, with seven checked refusals. The prototype used an earlier Core parser and slot representation. To rerun that study, check out the linked revision, run `lake build Vive.Values.Syntax` from its `core/` directory and follow the original replay with that build. To test how the current compiler handles the same operations, use the ordinary machine replay below. [Region results](results-regions-x86.json) · [Original region sources and replay](https://github.com/vive-code-lang/vive/blob/3d11f3dd56f2dbb067c9964335805956fe6232d8/core/design/ieee/README.md#replay) · [Resampling source](consumers/resample.vive) · [Number projection](consumers/number.vive)
 
 ## Replay
 
-Build Berkeley SoftFloat at `497c81c1f5016dc6ef5b3219ece2f3c261d4d8f1` with its Linux x86-64 GCC makefile. The reference uses Lean 4.19.0. The harness writes its original inputs, all three raw output streams, commands and environment controls to the chosen work directory. The saved inputs and SoftFloat output also support a fresh native replay on another host. [Corpus and comparison](check.py) · [Native boundary and SoftFloat driver](driver.c)
+For the independent oracle on Linux x86-64, set `SOFTFLOAT` to an absolute path to a Git checkout of [Berkeley SoftFloat at the recorded revision](https://github.com/ucb-bar/berkeley-softfloat-3/tree/497c81c1f5016dc6ef5b3219ece2f3c261d4d8f1). Build Core first. Run from `core/` with Python 3, Make, Clang and GCC available. The first Python command produces the atomic input and oracle streams. The second uses those streams for the ordinary reference machine and generated C under both compilers.
 
 ```sh
+work=$(mktemp -d)
+lean="$(lake env lean --print-prefix)/bin/lean"
 make -C "$SOFTFLOAT/build/Linux-x86_64-GCC"
-python3 core/design/ieee/check.py --lean "$LEAN/bin/lean" --softfloat "$SOFTFLOAT" --work "$WORK/scalar"
-python3 core/design/ieee/replay_native.py --corpus "$WORK/scalar" --work "$WORK/native"
+python3 design/ieee/check.py --lean "$lean" --softfloat "$SOFTFLOAT" --work "$work/scalar"
+python3 design/ieee/check_shared.py --lean "$lean" --core "$PWD" --corpus "$work/scalar" --work "$work/ordinary"
 ```
 
-Build the ordinary Vive Core Lean modules first and pass that build's library directory. The procedure runner takes one procedure name plus its unsigned raw inputs per line. The `emit` mode writes C. Compile it with the strict flags in the replay harness and this directory on the C include path.
-
-```sh
-python3 core/design/ieee/build_regions.py --lean "$LEAN/bin/lean" --core-lib "$CORE/.lake/build/lib/lean" --work "$WORK/region" run core/design/ieee/consumers/number.vive
-python3 core/design/ieee/check_regions.py --lean "$LEAN/bin/lean" --core-lib "$CORE/.lake/build/lib/lean" --corpus "$WORK/scalar" --work "$WORK/region-verification"
-```
-
-Run the ordinary compiler, machine and native boundary checks from the repository root. The boundary runner expects the native host's C compiler, pthreads and math library.
-
-```sh
-python3 core/design/ieee/check_shared.py --lean "$LEAN/bin/lean" --core "$CORE" --corpus "$WORK/scalar" --work "$WORK/ordinary"
-python3 core/bench/ieee/check.py --lean "$LEAN/bin/lean" --work "$WORK/boundary"
-```
+For a comparison on another native host, transfer the scalar corpus and run `python3 design/ieee/replay_native.py --corpus PATH_TO_CORPUS --work NEW_DIRECTORY` from `core/`. The replay uses the saved inputs and SoftFloat answers. [Atomic comparison](check.py) · [Ordinary procedure comparison](check_shared.py) · [Native-only replay](replay_native.py)

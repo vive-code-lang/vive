@@ -1,28 +1,81 @@
 # Checked library declarations
 
-Use declarations when a frontend needs admission facts without generating native code. Consume the checked reply rather than reconstructing occupancy or loan origins from source text. Package clients should use the published package interface described in [packages.md](packages.md).
+The compiler can answer three questions about a library without running
+the program or generating its native code. Choose the query by the decision
+you need to make.
 
-The query uses the compiler’s loader, checker and name resolver. Any source error in the linked program prevents interface emission.
+| Question | Query | What to read |
+| --- | --- | --- |
+| Who owns a cursor if closing it fails? | [`declarations`](#query-a-file) | The `err` bit on the cursor formal in the public interface. |
+| Could I pop an item here while a reader holds a reference? | [`./dev inspect`](#inspect-a-call) | The incoming slots and the admission result of each proposed edit. |
+| Which guarantees apply to this exported procedure? | [`./dev coverage`](#check-proof-coverage) | A verdict per proof, with assumptions or the first unsupported site. |
+
+Use the [Core toolchain](../README.md#try-it). Run `lake` commands from
+`core/` and `./dev` commands from the repository root. For a client consuming
+a published package, use its [package interface](packages.md).
 
 ## Query a file
 
-From `core/`, use the named executable for repeated queries.
+From `core/`, ask what a client of the [cursor library](../examples/resource/cursor.vive)
+can see. Then ask what a procedure in the [importing module](../../surface/tests/resources/pair.vive)
+can see.
 
 ```sh
 lake -q exe declarations examples/resource/cursor.vive
 lake -q exe declarations --within ../surface/tests/resources/pair.vive
 ```
 
-For a single query from an empty build cache, the interpreted driver needs only the declaration module.
+The first reply has four public cursor procedures. `nominals` includes
+`Cursor` with `resource: true`, `constructible: false` and empty `fields`.
+The library's raw handle stays private. Find `cursor_try_destroy` in
+`procedures`, then `cursor` in its `formals`. Its `entry`, `ok` and `err`
+bits are `true`, `false` and `true`. Destruction consumes the handle on
+success and returns it to the caller on refusal.
+
+| Invocation | Scope of the JSON reply |
+| --- | --- |
+| `declarations FILE` | Public interface of the file and its imports, using the compiler's resolver. |
+| `declarations --within FILE` | Lexical view inside the entry file, including local private names. A local name shadows an imported public name. |
+| `declarations --snapshot FILE` | Resolved entry path, loaded source texts and the public `interface` checked from those exact texts. Use this when an editor needs both the source and its declarations. |
+| `declarations --sources FILE` | Resolved entry path and loaded source texts. This mode stops before checking the interface. |
+
+All modes write one JSON object on success (exit 0). In checked modes, a
+parser or checker rejection anywhere in the linked program, even in an
+imported private body, exits 65. File or import I/O failure exits 1, and
+invalid usage exits 2. A failure produces a diagnostic on stderr. Use the
+exit status of the executable to decide whether a reply is available.
+
+For one query from an empty build cache, the interpreted driver needs only
+the declaration module.
 
 ```sh
 lake build Vive.Core.Declarations
 lake env lean --run tools/declarations.lean examples/resource/cursor.vive
 ```
 
-The command writes the library's public interface as one JSON object to stdout and exits 0. A parser or checker rejection exits 65 with its diagnostic on stderr. File or import I/O errors exit 1, and invalid command usage exits 2. A build failure, a crash or any other exit leaves the declaration query unavailable. Callers can use the query's exit status without interpreting diagnostic text.
+Lean clients import `Vive.Core.Declarations`. Use `fromFile path` for the
+public view and `withinFile path` for lexical scope. `ofSource sources`
+accepts loaded texts, and `ofProgram program` accepts a parsed program.
+Pass `(some origin)` to either to select a module's scope. See the
+[projection and CLI implementation](../Vive/Core/Declarations/Projection.lean).
 
-Pass `--within FILE` to query the names that code inside that file can use, including its local private declarations. Lean callers can import `Vive.Core.Declarations` and use `fromFile path` or `withinFile path`. For loaded source text, `ofSource sources` returns the parser or checker result. For parsed sources, `ofProgram program` checks the external interface and `ofProgram program (some origin)` checks the view from that module.
+## Interpret exit occupancy
+
+A formal's three bits say when its slot has a value. Each exit bit applies
+*if control takes that exit*. The four procedures in the cursor library
+illustrate why a frontend needs both bits when generating cleanup.
+
+| Procedure | On entry | On `ok` | On `err` | Caller action on `err` |
+| --- | --- | --- | --- | --- |
+| `cursor_open` | vacant | live | vacant | No cursor to release. |
+| `cursor_next` | live | live | live | End of iteration still leaves a cursor to release. |
+| `cursor_destroy` | live | vacant | vacant | The handle has been consumed. Retrying would reuse it. |
+| `cursor_try_destroy` | live | vacant | live | Keep the handle for retry, transfer or cleanup. |
+
+A trap has its own unwind path. Error pairing, cleanup before an early
+return and the choice of finalizer belong to the frontend and library.
+See the [paired cleanup example](../../surface/tests/resources/cleanup-policy.vive)
+and the [independent cursor expectations](../../surface/tests/resources/interface-facts.json).
 
 ## Inspect a call
 
@@ -34,12 +87,16 @@ From the repository root, try two alternatives at a [deque read](../bench/sequen
   --try 'call deque_pop_front<owner> q item else broken'
 ```
 
-The live `first` reference comes from `view`, which borrows the owner `q`.
-Another read can bind `last`. A pop would mutate `q`, so the checker points
-to the binding of `view` and asks the caller to finish using it.
+Find the site for `deque_back` and look in its `slots` array. The slot named
+`q` lists `view` in `heldBy`, the live `first` reference has `view` as its
+parent and `last` is vacant. Read `trials` in
+argument order. The `deque_front` trial has `admitted: true` because a
+second read can bind `last`. The pop has `admitted: false` because it would
+mutate `q` while `view` borrows it. Its `reason` points to the binding of
+`view`. Follow that binding and finish using the loan before the mutation.
 
 The JSON reply includes the authored `source` line and all its lowered `sites`,
-including generated cleanup. Use a zero-based PC from `vive ssa` instead of
+including generated cleanup. Use a zero-based PC from `lake exe vive ssa FILE PROCEDURE` (from `core/`) in place of
 `line:N` to select just one instruction. For each reachable PC, read the
 state **before** that instruction.
 
@@ -73,7 +130,35 @@ against unsaved sources and a project's selected implementations.
 
 ## Check proof coverage
 
-From the repository root, start with the inventory, then ask about one entry.
+From the repository root, query one named [deque operation](../std/owned_deque.vive).
+
+```sh
+./dev coverage core/std/owned_deque.vive deque_front
+```
+
+Open `exports[0]`. Its `graph` is `declaration` because `deque_front<T>`
+is generic. Its `bodies` are `deque_front`, `deque_get` and `deque_wrap`.
+`checked` lists ordinary compiler checks. In `proofs`, `typing.status`
+and `dequeRead.status` are `proved`. The latter identifies the element
+returned by a successful read and its refusal conditions under the stated
+ring assumptions. `scheduler.status` is `unsupported` because the
+scheduler's word and owner slots cannot represent `ref<Deque<T>>`.
+The same entry can have different verdicts for different questions.
+
+**Exit 0 means the query ran.** Read each result you rely on. Full reports
+include `theorems`, `claims` and the applicable `assumptions`. On
+`unsupported`, `firstUnsupported` gives the reason and, when available,
+the procedure, source location, PC and instruction.
+
+| `status` | Meaning |
+| --- | --- |
+| `proved` | The listed theorem applies under the input assumptions. |
+| `conditional` | Additional obligations apply, such as a provider returning a declared payload. |
+| `unsupported` | The reader reached a boundary it could not justify. |
+| `checked` | The projected progress check found no blocking waits and supplies an empty theorem list. |
+| `no bodies` | A declaration typing query had no procedure body to check. |
+
+### Choose the graph
 
 ```sh
 ./dev coverage examples/durable-kv/service --entries
@@ -81,41 +166,25 @@ From the repository root, start with the inventory, then ask about one entry.
 ./dev coverage core/std/tasks.vive --typing
 ./dev coverage core/std --recursive --typing --report /tmp/vive-types.jsonl
 ./dev coverage core/std/tests/sync/results.vive outcomes --waits
-./dev check formal
 ```
 
-For a file, the default is the public declarations. For a package, it
-is the compact inventory. `--entries` checks each locally defined
-concrete body, including private helpers, under its own specialization.
-`--typing` checks the declaration graph once, including open generics.
-A named query accepts a module member or an unambiguous procedure name.
-It lists the selected `bodies`, including imported workers.
+| Query | Scope |
+| --- | --- |
+| `FILE` | Full reports for public declarations defined in the entry file. |
+| `PROJECT` or `--entries` | Compact inventory of locally defined concrete bodies, including private helpers. Use a named query to expand a row. |
+| `FILE PROCEDURE` or `PROJECT MODULE.MEMBER` | One entry with its selected bodies, including imported workers. Projects accept an unambiguous procedure name. |
+| `--typing` | One typing decision for the linked declarations, including open generics. Read `typing.status`. |
+| `DIRECTORY --recursive` | Tracked `.vive` files as independent inputs. With `--typing`, one declaration decision per file. `--report PATH` saves one JSON line per file including failures. Query projects separately when a file needs package context. |
+| `FILE PROCEDURE --waits` | Interaction progress for the named concrete entry. |
 
-For a directory, `--recursive` visits tracked `.vive` files as independent
-inputs. It aggregates entry results by default. `--typing` requests one
-declaration result per file. `--report PATH` saves one JSON line per
-file, including failures. Rejection fixtures and files that need a
-package context can be unavailable. Check the project separately.
+Use `--core-library PROVIDER` with a standalone Surface client to select
+its Core provider. It works with a named entry, `--entries` and `--typing`.
+For packaged imports use a project query. See [provider examples](../../surface/design/inference-proof.md).
 
-For a standalone Surface client with a provider, specify
-`--core-library PROVIDER` after the entry name, `--entries` or
-`--typing`. Use a project query for packaged imports.
-[Provider queries](../../surface/design/inference-proof.md) give examples.
-
-To inspect an opaque owner with a known native layout, append
-`--host-types METADATA` to a file query. Use the same text file as
-`nativeOwn`. Each line supplies the declaration name, absolute path
-of its module, Rust type, byte size, alignment and destructor symbol.
-The query binds this authority only at that origin. It does not execute
-or verify the destructor.
-
-**A zero exit code means the query ran.** Read each status. `proved`
-means the indicated theorem applies under the listed input assumptions.
-`conditional` means the claim depends on additional obligations, such as
-a provider returning the declared payload. `unsupported` identifies
-the first boundary the proof reader could not justify. An instruction
-diagnostic includes the procedure, PC and source location when available.
-Ordinary compiler admission is reported separately in `checked`.
+Append `--host-types METADATA` to a file query to bind native layout facts
+for an opaque owner at its declaring module. Each line uses the `nativeOwn`
+format with the declaration name, absolute module path, Rust type, byte
+size, alignment and destructor symbol. The destructor is trusted.
 
 ### What does the source mean?
 
@@ -190,63 +259,110 @@ not establish whole-program equivalence to machine code.
 
 ## Read the JSON interface
 
-A source containing named byte layouts also reports `byteLayouts` in declaration order. Each entry gives `name`, the declared `sizeBytes`, and its ordered `fields`. Each field gives its `name`, `offsetBytes`, `widthBytes`, canonical `layout` spelling and `byteOrder` (`big`, `little`, or JSON `null` for one byte). For example, `bytefields Form 12 id:u32be@0 size:u32be@4 kind:u32be@8` declares three four-byte big-endian fields. A procedure can read the last one using `bytes.read kind view Form.kind ?`. Both file-query modes include these imported layout declarations. Lean callers with original source texts can use `ofSource`; `ofProgram` examines an already expanded program. Layout declarations describe byte positions and grant no pointer, authority or whole-view length guarantee.
+The [interface types](../Vive/Core/Declarations/Interface.lean) define the
+information available to a frontend. The [projection](../Vive/Core/Declarations/Projection.lean)
+defines the JSON field names and when optional fields appear. File queries
+visit the entry module first, then imports depth first in source order.
+Shared and cyclic imports appear once at first visit. Procedures and nominals
+each retain textual order within a module.
 
+| Object | Fields to use |
+| --- | --- |
+| `procedures[]` | `name`, ordered type `params`, `keyParams`, `orderParams` and ordered `formals`. Optional fields describe finite type domains, methods, requirements and deadlock policy. |
+| `formals[]` | `ty` is resolved, with distinct type parameters and nominals and recursively encoded type arguments. `entry`, `ok` and `err` give occupancy. `loanFrom` identifies one parent, `loanFromAny` lists alternative parents and `pairedFrom` identifies a pair. |
+| `nominals[]` | Type parameters, resource and host classification, `constructible` for access to the representation, and readable `fields`. A private representation can expose a `read` field. Optional fields describe anchors, variants, derived operations and native layout. |
+| `byteLayouts[]` | Named byte layouts in declaration order, including imports. Each has `name`, `sizeBytes` and ordered `fields` with `name`, `offsetBytes`, `widthBytes`, `layout` and `byteOrder` (`big`, `little` or `null` for one byte). |
 
-The file query lists the entry module first and visits its imports depth first in source order. A shared or cyclically imported file appears once, at its first visit. Procedures and nominals each retain textual order within a module. Each procedure exposes its source name, type parameters and their key or ordering bounds, and its formals in declaration order. A formal has a resolved Core type, three occupancy bits (`entry`, `ok`, `err`), and the optional source formal of a returned loan (`loanFrom`). JSON types distinguish type parameters from nominal names and encode their type arguments recursively. Source aliases resolve to the types they denote.
+For example, `bytefields Form 12 id:u32be@0 size:u32be@4 kind:u32be@8`
+places `Form.kind` at offset 8. `bytes.read kind view Form.kind ?` still
+needs a valid view and checks that the field fits. The layout describes
+positions. Use `ofSource` to retain byte layouts when querying loaded
+texts. `ofProgram` starts after expansion.
 
-Generic procedures publish the requirements inferred from their checked bodies and calls. For example, a helper that calls `ref.hash` on `ref<T>` reports `key(T)`. If a caller passes `ref<A>`, its row reports `key(A)`. The `keyParams` and `orderParams` lists include unconditional inferred and declared bounds in parameter order. A key also supplies ordering.
+### Resolve generic requirements and returned loans
 
-The optional `requirements` array lists type properties and method duties. A `binding` identifies a method and its type tuple. When a nominal receiver determines the implementation, the query substitutes that implementation’s duties through private forwarding calls. For example, the direct vector comparator reports the client’s `same_vector_dedup_items<P,T>` method.
+A helper using `ref.hash` on `ref<T>` requires `key(T)`. Passing `ref<A>`
+propagates `key(A)` to the caller. `keyParams` and `orderParams` include
+unconditional inferred and declared bounds in parameter order. A key
+already supplies ordering. The optional `requirements` array contains
+the remaining type properties and method duties.
 
-A `selectedCall` names an application to check once the type arguments are known. An exact override can take precedence over a receiver or default body and remove the need for its fallback duties. If that choice is private, the public row names the enclosing public procedure. A `--within` query can identify the deciding method in its own module and gives an originating operation or call location for each duty. Generated slice workers report under the authored procedure’s name.
+- A `binding` names a method and its type tuple. A known nominal receiver
+  propagates the implementation's duties through private forwarding calls.
+  For example, a vector comparator can require `same_vector_dedup_items<P,T>`.
+- A `selectedCall` names an application to check once its types are known.
+  An exact override can replace a receiver or default and remove its duties.
+  For a private choice, the public row names the enclosing public procedure.
+  `--within` can name the deciding method and show the originating operation
+  or call location for a local duty. Generated slice workers use the authored name.
+- A static method's `methodBindings` lists concrete type tuples. An empty
+  array means the source declares the method without a concrete binding.
+  In the [ordering example](../bench/static-methods/order.vive), `compare_by`
+  publishes two policy types and the implementing `rank` procedures stay private.
 
-A visible static method has a `methodBindings` array. Each entry is a tuple of concrete types in parameter order. An empty array means this source declares the method without a concrete binding. The ordinary procedure implementing a binding keeps its own visibility. For example, `declarations bench/static-methods/order.vive` reports the two policy types accepted by `compare_by`, while their private `rank` procedures appear only inside their own modules.
+An `anchor` names the referent type that a scoped record needs. In the
+[position example](../bench/scoped-records/host-boundary.vive), `HostPosition`
+requires `HostRoot`. The `pos` output of `host_position` has `loanFrom` set
+to `view`, identifying the particular input that must stay live. Generic
+anchors retain their type parameters.
 
-A nominal's optional `anchor` gives the referent type of the shared view it requires. For example, `HostPosition` declares `HostRoot` as its anchor. On `host_position`, the output formal's `loanFrom` names `view`, the specific input that must remain live. Generic anchors retain their type parameters. The declaring module controls which fields callers may read. [Position declaration](../bench/scoped-records/host-boundary.vive)
-
-A private anchored record can wrap a position tied to a specific field of its shared view. For example, `private record LeftPosition anchored Boxes via left inner:Position` requires `inner` to be scoped to the type of `Boxes.left`. To pack or unpack it, the module must project that same field directly from the exact view. A different field of the same type cannot substitute. The external query exposes the outer anchor. A query from inside the declaring module also reports `anchorField` as `left`. [Two-field example](../bench/scoped-records/projected.vive)
-
-## Interpret exit occupancy
-
-For the imported cursor library the resulting cursor formal has these values.
-
-| Procedure | Entry | Ok | Err |
-| --- | --- | --- | --- |
-| `cursor_open` | vacant | live | vacant |
-| `cursor_next` | live | live | live |
-| `cursor_destroy` | live | vacant | vacant |
-| `cursor_try_destroy` | live | vacant | live |
-
-A frontend that selects cleanup on refusal must keep the owner in the last row. Retrying the third row would reuse a consumed handle. An exit mask describes what the caller gets **if that exit is taken**. A separate trapping path has no ordinary-exit mask. Error pairing, early-return cleanup and the choice of a finalizer belong to the frontend and library. [Cursor library](../examples/resource/cursor.vive) · [Paired cleanup control](../../surface/tests/resources/cleanup-policy.vive)
-
-The importing client sees the nominal resource `Cursor` and cannot see or construct its stored handle. Private helpers stay in their defining module. A same-name local procedure takes precedence over an imported public one. Nominals expose their type parameters, resource/host-owned classification, whether the caller may pack or unpack them, and fields that the caller may read through a reference. A declared `read` field can be visible across a private representation.
+In the [two-field example](../bench/scoped-records/projected.vive),
+`private record LeftPosition anchored Boxes via left inner:Position`
+ties `inner` to `Boxes.left`. Packing and unpacking require a projection of
+that exact field from that exact view, even if a sibling has the same type.
+External callers see the outer anchor. Inside the declaring module
+`anchorField` also names `left`.
 
 ## Host and conditional duties
 
-An actual `host` declaration additionally reports `hostView: true`, including
-an unused or empty declaration. Ordinary records, resources and opaque
-host-owned records omit this optional property. It distinguishes borrowed host
-schemas from shape-identical ordinary records without reconstructing procedure
-uses. Missing metadata from an older tool is unknown; a new host connector must
-require exact Boolean `true` from a supported checked query. The marker grants
-no construction, lifetime, execution or field-access authority. Existing
-`constructible`, field filtering and Core admission retain their meaning;
-`constructible: true` on a public host schema does not permit packing or storing
-a borrowed host value. Core currently rejects `private host` declarations;
-ordinary private/resource field visibility remains unchanged.
+A borrowed `host` schema reports `hostView: true` even when empty or unused.
+Ordinary records, resources and opaque host-owned records omit the field.
+A connector needs the exact Boolean `true` from a supported checked query
+to identify a host view. Missing metadata from an older query is unknown.
+The marker describes the schema. Construction, lifetime, execution and
+field access still follow Core admission rules. Even a public host schema
+with `constructible: true` cannot be packed or stored as a borrowed value.
+Core rejects `private host` declarations.
 
-`resource` records how the nominal type was declared. An ordinary record with `resource: false` can contain a live cursor and still require explicit cleanup. A checked drop requires an implicit disposer. An ordinary `err` follows its declared exit. A fault unwinds the live slots retained by the caller.
+`resource` classifies a declaration. An ordinary record with
+`resource: false` can contain a live cursor that requires explicit cleanup.
+A checked drop needs an implicit disposer. An ordinary `err` follows its
+declared exit, while a fault unwinds live caller slots.
 
-A `dispose` duty with an `ifFault` application applies only when that callee can fault. A generic that holds `T` across `forwarded<P>` can therefore accept a mandatory ticket with a non-faulting policy. Selecting the faulting policy requires a disposer for that same ticket. Core substitutes the application and the held type together at each call. A hidden condition is reported as a public `selectedCall` so the client can submit the enclosing application for concrete admission. [Expected public declarations](../bench/static-methods/conditional-duties.json)
+A `dispose` duty with `ifFault` applies when the named callee can fault.
+A generic holding `T` across `forwarded<P>` can accept a mandatory ticket
+with a non-faulting policy. A faulting policy requires a disposer for the
+same ticket. Core substitutes both the held type and the application at
+each call. A hidden condition becomes a public `selectedCall` for concrete
+admission. See the [expected public declarations](../bench/static-methods/conditional-duties.json).
 
-Submit the complete lowered client to Core for admission. Executing a foreign leaf requires its declaring module’s host grant.
+Submit the complete lowered client for admission. A foreign leaf requires
+its declaring module's host grant to execute.
 
 ## Verify the interface
 
-The Lean proof checks that the shared permissions preserve the checker's previous pack, unpack and field-read decisions for every module origin. The focused replay exercises the two cursor exits, combined-error payload occupancy, a generic returned loan, shadowed private procedures, readable fields and an invalid private body in an import.
+From `core/`, replay the public query against its independent fixtures.
 
 ```sh
-lake env lean bench/declarations/Visibility.lean
 python3 bench/declarations/check.py
 ```
+
+The [replay](../bench/declarations/check.py) builds the declaration tool and
+checks cursor exits, error payloads, returned loans, shadowing, visible
+fields, source snapshots and rejection of an invalid imported private body.
+If changing visibility, start from the [current access rules](../Vive/Core/IR/Declarations.lean).
+The [early visibility proof](../bench/declarations/Visibility.lean) predates
+the restriction on opening a record with a method table and fails on that
+case.
+
+To check the deque edits and proof verdicts above, build both query tools
+and run the [tooling regression](../tests/integration/tooling/inspection.py)
+from `core/`.
+
+```sh
+lake build vive viveLsp
+python3 tests/integration/tooling/inspection.py
+```
+
+For the Lean audit and program checks, run `./dev check formal` from the
+repository root.

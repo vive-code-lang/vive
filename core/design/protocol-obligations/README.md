@@ -1,10 +1,50 @@
 # Library-defined resource phases
 
-A library may need to distinguish two states with exactly the same representation. An open cursor and a cursor awaiting close can both contain the same handle. Releasing the handle's backing memory does not show that the close completed. Core needs to know **which instance owes which action**, even when the physical fields stay the same.
+Use a Core `resource` when an operation leaves the caller responsible for a specific handle. Give each phase its own type and spell out who holds the handle on **both** exits. The checker follows the value through calls and rejects implicit disposal, including on a modeled fault path. Only the defining module can unpack the handle. That module and its adapter must establish what happened outside the program. [Source rules](../../std/resource.md) · [Core resource protocol rule](../../spec/SPEC.md#vc-011)
+
+## Trace one cancellation
+
+A read worker can still own a socket after it acknowledges a cancellation request. The [worker library](../../examples/resource/pending-read.vive) expresses this with two types over a single word. Its transition signature is
+
+```text
+proc read_cancel in reading:Reading cancelling?:Cancelling ok cancelling err reading
+```
+
+| Exit | What the caller holds | How to finish |
+| --- | --- | --- |
+| `ok` | `Cancelling` (`ReadJob<CancelRequested>`) | Call `read_join_cancelling`. A read already selected by the worker may still return a byte. |
+| `err` | The original `Reading` (`ReadJob<ActiveRead>`) | Call `read_join`. The worker may still be reading. |
+
+Both joins consume the job even on error. The Linux adapter waits for the worker to exit before returning. The phase parameter occupies no field, and the two specializations produced the same C as the earlier pair of separate resource declarations. Follow the second job through a failed start or join in the [two-job client](../../examples/resource/read-jobs.vive). See the [worker schedules](../../std/resource.md#joining-an-outstanding-read) for the native replay and the [checker](../../Vive/Core/Check.lean) for the type rule.
+
+## Choose a protocol study
+
+Each study asks about a particular failure path. Its guide identifies the model, the native fixture where one exists, and the observations that distinguish the outcomes.
+
+| Design question | Start here |
+| --- | --- |
+| An operation reported failure. Who still owns the handle? | [Retaining and consuming close](foreign/README.md) checks the actual descriptor. [Regolith](regolith/README.md) distinguishes closing a cursor from releasing its transaction. [SQLite](sqlite/README.md) recovers the issuing connection after the last statement is finalized. |
+| Could retrying repeat an external effect? | [Commit tickets](commit-ticket/README.md) keep an uncertain journal write available for reconciliation. [Pending close](pending-close/README.md) transfers a submitted request after cancellation. |
+| Which operation does a reply settle? | The [nominal roles study](commit-ticket/roles/README.md) detects argument swaps at typed calls. [Dynamic admission](dynamic-admission/README.md) admits fresh identities between scheduler steps and tests a misrouted reply. [I/O tags](../../Vive/Io.lean) and [slot reuse](../../Vive/Reactor.lean) model late completions. |
+| What ownership facts survive a join? | [Fork outcomes](fork/README.md) tests whether one success bit identifies both returned states. [Two owned inputs](host-pair/README.md) shows how allocation order changes those states. |
+| Can an admitted program wait forever? | Start with the [single FIFO](fifo-wait/README.md), then the [bounded FIFO checker](fifo-progress/README.md) and [finite worker groups](closed-jobs/README.md). Each checker makes different assumptions about the workers and their possible schedules. |
+
+## Checking the design in Lean
+
+Choose the proof by the operation you are changing. These are models of particular Core operations and schedules. External effects require evidence from the adapter that performs them.
+
+| File | What the theorem establishes |
+| --- | --- |
+| [Custody.lean](Custody.lean) | A split keeps one statically identified resource with its private two-field backing. A join must recover the backing for the phase the child actually returns. On every finite returning schedule of the example, success settles the original instance and cancellation returns it pending. Both outcomes release the sibling allocation. |
+| [Instances.lean](Instances.lean) | Submitting A cannot authorize finishing fresh B. Executing the rejected graph on the raw model records B’s ID. A lost acknowledgement leaves A uncertain and B fresh. |
+| [PacketReceipt.lean](PacketReceipt.lean) | Packing a writer and packet into a vacant slot clears their source slots and preserves the other slots. Unpacking restores the frame and memory in the reference executor. The [media client](../../../ports/ffmpeg/recode/av/README.md) supplies the native writer. |
+| [VectorRemove.lean](VectorRemove.lean) | Exchanging the tail backward through the suffix returns the selected element and preserves survivor order for arbitrary element types. An invalid index refuses before moving the tail. This theorem uses natural indices in the reference array algorithm. [Vector source](../../std/owned_vector.vive) |
+
+The custody proof fixes the layout and permits ordinary operations on the holding frame after splitting or settlement. Block and exit annotations erase from the instruction image. The [dynamic admission proof](dynamic-admission/README.md) establishes unique custody in its own scheduler model. Generalizing the fixed-layout split/join proof to dynamically created instances remains open. The [transaction library](../../examples/resource/transaction.vive) is a synchronous source implementation with a separately checked [generated-code comparison](../../bench/resource/README.md).
 
 ## The original frame counterexample
 
-The library declares `pending` and `ready` over the same private owner and word. `acquire` returns `pending`. The client either executes `cleanup` immediately or calls `finish_ready` without a transition to `ready`. Both the reference machine and the generated Linux executable accepted these paths at `a9ae1be` and again at `051e391`. [Library](resource.vive) · [Client](client.vive)
+The [frame library](resource.vive) declared `pending` and `ready` with identical live fields. After `acquire` returned `pending`, the [client](client.vive) could discard the allocation or call `finish_ready` without entering `ready`. Both the reference machine and the generated Linux executable accepted these paths at `a9ae1be` and again at [`051e391`](https://github.com/vive-code-lang/vive/tree/051e391b4098a276e6cff090e777c8c8b8c4e9ea/core/design/protocol-obligations).
 
 | Input | Outcome | Allocation release receipts | Finalizer marker |
 | --- | --- | --- | --- |
@@ -12,55 +52,31 @@ The library declares `pending` and `ready` over the same private owner and word.
 | `--branch-false` | Success | `[0]` | `[73]` |
 | `--allocation-fails` | Failure | `[]` | `[]` |
 
-Both successful paths release the allocation exactly once. The second calls a method whose phase precondition the client never met. The marker is an ordinary saved word written only by that method. The earlier elaborator discarded the distinction between names with the same live fields. The built-in transaction has its own phase in the checked context and rejects an attempt to return with an uncertain submission. [Frame elaboration](../../Vive/FrameSyntax.lean) · [Transaction control](../../examples/defradb/transaction-drop-pending.vive)
-
-The current source checker rejects this library before generating code. It names `pending` and `ready` because their live fields are identical. Reordering fields cannot create a different state. The same check applies to a linked in-memory source document. A plain storage frame with one declared state still supports ordinary `cleanup` of its allocation.
-
-To keep a protocol obligation, use an opaque `resource`. The worker library uses `ReadJob<ActiveRead>` and `ReadJob<CancelRequested>` over the same one-word handle. Clients must call a permitted transition or return the job to a caller. These two phases generated the same C as the previous pair of resource declarations. [Worker library](../../examples/resource/pending-read.vive) · [Type equality and call checking](../../Vive/Core/Check.lean)
-
-## Checking the design in Lean
-
-The first experiment uses the existing Core instruction graph and checker. It carries one already acquired protocol instance with a private two-field prefix. A procedure can pass the instance and its backing rows together or keep both while another procedure works on disjoint rows. The rule checks both the split and the join. If a child reactivates an idle resource, the join must preserve the backing for the phase the child actually returns. [Rules and preservation proof](Custody.lean)
-
-The checked example forks a sibling that owns a separate allocation. The concrete success run releases both allocations. The cancellation run releases only the sibling's allocation. A theorem covers every finite schedule on which the example returns. Success gives a modeled settlement receipt for the original instance. Failure returns the same instance pending with no terminal receipt. [Executions and outcome theorem](Custody.lean)
-
-The second experiment submits A, leaves B fresh, and tries to record completion. Core accepts finishing A and rejects finishing B. Running the rejected graph on the raw model records B's ID. The same refusal holds for any phase reached by A whenever B's own rules refuse the operation. On a lost acknowledgement the accepted graph returns A as uncertain and B as fresh. [Two-instance proof](Instances.lean)
-
-These graph experiments use statically identified instances. The custody experiment protects one fixed layout and requires ordinary operations in the holding frame to wait until it is split or settled. A library must justify which phases allow disposal and tie each terminal operation to its actual backing handle and external effect. Block and exit annotations erase from the instruction image. Generalizing this proof over forks to dynamically created instances remains open.
-
-A separate scheduler experiment admits new resource identities between ordinary worker steps and shares the same mailboxes across groups. Lean proves unique custody throughout every finite checked history. A native two-transaction experiment checks what happens when the FIFO delivers a reply to a different worker. [Dynamic admission and reply routing](dynamic-admission/README.md)
-
-For finite groups with one owned resource, a library can separately check whether every enabled internal schedule can finish. A receiver race demonstrates why local ownership alone cannot establish this. [Closed groups and the cost of checking every schedule](closed-jobs/README.md)
-
-Values now accepts opaque `resource` declarations in ordinary package source. The transaction library represents open and pending instances with distinct nominal types. Its native client can return or move an outstanding value, including after a mismatched reply. The checker rejects implicit destruction in generic code and on modeled fault paths. This provides a synchronous source implementation, with transition code in the defining module and external observations supplied by the adapter. [Source rules](../../std/resource.md) · [Generated-code comparison](../../bench/resource/README.md)
-
-The host adapter must also attribute each completion to the operation that issued it. A late reply for a reused slot can otherwise settle the new acquisition. If the same acquisition issues several operations, its generation alone cannot distinguish their replies. Core's I/O and reactor models show how an adapter can match requests and ignore retired tags after a slot is reused. [Completion identity](../../Vive/Io.lean) · [Slot reuse](../../Vive/Reactor.lean)
-
-When two workers return, the caller may need each outcome to know which resource it holds. The existing fork gives one combined success bit. The join study proves when that bit recovers the exact return states, checks the real read-worker signatures and runs a two-bit alternative through the same native scheduler. [Fork outcomes](fork/README.md)
-
-Two disjoint constructors can still compete for the same allocation. A proof over Core slot operations shows that each failed constructor returns both inputs. With capacity for one pair, the two possible allocation orders produce the same combined success bit and different ownership results. [Two owned inputs](host-pair/README.md)
-
-A separate SQLite study checks a dependency between two native resources. Finishing a statement can return an error and still consume it. The checked library recovers the issuing connection and prevents a caller from closing it early. [Connections and statements](sqlite/README.md)
-
-The two-stream media client holds its writer and packet in one pending value. Lean checks the underlying rule against the Core reference executor. Packing two live fields into a separate vacant slot clears both sources and preserves the other slots. Unpacking restores the entire frame and memory. The application binds the actual native writer during receipt. [Record proof](PacketReceipt.lean) · [Two-stream client](../../../ports/ffmpeg/recode/av/README.md)
-
-Ordered vector removal transfers the tail into a local value and exchanges it backward through the suffix. Lean proves that this sequence of reference array operations returns exactly the selected element and preserves the order of every survivor. An invalid index refuses before the tail moves. The theorem holds for any element type, including a record that owns a handle. Its scope is the algorithm over natural indices. Machine control flow, word representation and native field layout have separate checks. [Removal proof](VectorRemove.lean) · [Vector implementation](../../std/owned_vector.vive)
+The allocation receipt is identical on both successful paths. Only `finish_ready` writes the marker `73`. The earlier elaborator kept the set of fields and lost the distinction between phases. The [current frame elaborator](../../Vive/FrameSyntax.lean) rejects duplicate sets, including reordered fields and linked in-memory documents. Ordinary cleanup still applies to a single-state storage frame. The [built-in transaction](../../examples/defradb/transaction-drop-pending.vive) tracks its phase in the checked context and rejects a return with an uncertain submission.
 
 ## Reproduce
 
-Run from `core/` with the pinned Lean toolchain. The final command diagnoses the conflicting states in `resource.vive`.
+Work from `core/` with the [pinned toolchain](../../README.md#try-it). The read client should type-check, and each Lean file should elaborate successfully.
 
 ```sh
-lake build Vive vive nativeC
+lake build vive Vive.System Vive.Frame Vive.ProtocolLibrary Vive.Core.Reference.Operations Vive.Core.IndexedBuffer
+.lake/build/bin/vive check examples/resource/read-jobs.vive
 lake env lean design/protocol-obligations/Custody.lean
 lake env lean design/protocol-obligations/Instances.lean
+lake env lean design/protocol-obligations/PacketReceipt.lean
 lake env lean design/protocol-obligations/VectorRemove.lean
+```
+
+The historical client is a rejection test on current Core. Run it separately. Expect exit status 1 and a diagnostic saying that `pending` and `ready` have the same live fields.
+
+```sh
 .lake/build/bin/vive check design/protocol-obligations/client.vive
 ```
 
-To reproduce the historical rows, run the following in a checkout of `051e391` after building `nativeC`.
+For the three recorded rows, use `core/` in a separate Linux checkout at `051e391` with its pinned Lean toolchain, Clang and pthreads. Compare the reference and native observations for each flag.
 
 ```sh
+lake build nativeC
 probe=design/protocol-obligations/client.vive
 out=$(mktemp -d)
 .lake/build/bin/nativeC "$probe" > "$out/client.c"
