@@ -327,6 +327,8 @@ structure WordTable where
 structure Line where
   location : String
   content : Vive.Source.Instruction
+  /-- Preserve the input home of a key snapshot during worker rechecking. -/
+  keySnapshot : Bool := false
   /-- Call arguments resolved in their lexical source scope, before a nominal
       record and a procedure parameter can collapse to the same spelling. -/
   resolvedCall : Option (List Ty) := none
