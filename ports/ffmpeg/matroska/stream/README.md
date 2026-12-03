@@ -15,6 +15,9 @@ The public test compares packet records and stream copies from seekable files
 and pipes. It covers unknown-sized clusters, repeated blocks, short laces,
 unknown tracks, trailing bytes and recovery after damaged clusters.
 
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root.
+
 ```sh
 python3 ports/ffmpeg/matroska/stream/check.py --stock "$STOCK" --checked "$CHECKED" \
     --work "$WORK/streams" --report "$WORK/streams.json"

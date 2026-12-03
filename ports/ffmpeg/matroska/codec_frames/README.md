@@ -19,6 +19,9 @@ releases its temporary storage on failure. A refused RealAudio output
 allocation keeps the undelivered subpacket count and timestamp available for
 the next call.
 
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root.
+
 ```sh
 python3 ports/ffmpeg/matroska/codec_frames/check.py --stock "$STOCK" --checked "$CHECKED" \
     --work "$WORK/packet-formats" --report "$WORK/packet-formats.json"

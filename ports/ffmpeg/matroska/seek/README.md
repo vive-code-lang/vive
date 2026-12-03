@@ -14,7 +14,13 @@ Stock and checked libavformat matched all 112 public seek calls. FFprobe matched
 
 The recovered cue parser was an uncommitted file in the `fa454ac8` handoff. The later archive based on `074e5093` preserved the same bytes. The earlier independent stock corpus contained two 151-packet Opus files. Those observations remain separate from the PCM comparisons above.
 
+Follow [source and compiler setup](../../upstream/README.md#prepare-the-source-and-compiler)
+to set `ARCHIVE`. Run the isolated provider build from the repository root.
+
 ```sh
+OUT=$(mktemp -d)
+NATIVEC="$PWD/core/.lake/build/bin/nativeC"
+RUNTIME="$PWD/core/runtime"
 for mode in stock vive; do
     python3 ports/ffmpeg/matroska/seek/native_build.py --mode "$mode" --out "$OUT" \
         --archive "$ARCHIVE" --native-c "$NATIVEC" --runtime "$RUNTIME" --cc clang

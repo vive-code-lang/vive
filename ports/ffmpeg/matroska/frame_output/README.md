@@ -11,6 +11,9 @@ The public comparison exercises regular and strict demuxing, empty packets,
 declared and undeclared additions, WebM metadata and positive and negative
 sample padding through both files and pipes.
 
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root.
+
 ```sh
 python3 ports/ffmpeg/matroska/frame_output/check.py --stock "$STOCK" --checked "$CHECKED" \
     --work "$WORK/frames" --report "$WORK/frames.json"

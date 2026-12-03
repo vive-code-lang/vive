@@ -8,11 +8,14 @@ Seekable output starts with the upstream single-mapping TrackEntry. At the trail
 
 Enable `--enable-libvive-mkv-additions-mux` when building the candidate. Enable `--enable-libvive-mkv-additional` for typed demuxing. The comparison uses the unmodified upstream binary as well as a second binary with typed demuxing and the original muxer.
 
+Use `STOCK` and `CHECKED` from the [build guide](../../libraries.md#choose-the-build)
+and `SAMPLES` from the [FATE setup](../../upstream/fate/README.md#add-the-official-samples). For `TYPED_DEMUX` use a third build with the input provider and upstream muxer. For an SDK comparison add `--sdk "$SEEDED_LCEVC_FFMPEG"`, pointing to an LCEVC-enabled FFmpeg executable.
+
 ```sh
 python3 ports/ffmpeg/matroska/additions_mux/check.py \
   --ffmpeg "$CHECKED/ffmpeg" --probe "$CHECKED/ffprobe" \
   --stock "$STOCK/ffmpeg" --old-mux "$TYPED_DEMUX/ffmpeg" \
-  --samples "$FATE_SAMPLES" --sdk "$SEEDED_LCEVC_FFMPEG"
+  --samples "$SAMPLES"
 ```
 
 The public check reads the original AV1, VP9 HDR10+ and VP8 alpha FATE media. It inspects the EBML payloads and track mappings, compares packet hashes and timestamps across two remux generations, and exercises both T.35 providers on one packet. The optional SDK check compares all enhanced and base picture bytes with the original input.

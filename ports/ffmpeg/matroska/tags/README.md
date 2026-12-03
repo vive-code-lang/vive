@@ -12,6 +12,9 @@ The public test compares Unicode and default languages, nested keys, mapped
 names, long names, duplicates and missing target diagnostics via files and
 pipes.
 
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root.
+
 ```sh
 python3 ports/ffmpeg/matroska/tags/check.py --stock "$STOCK" --checked "$CHECKED" \
     --work "$WORK/tags" --report "$WORK/tags.json"

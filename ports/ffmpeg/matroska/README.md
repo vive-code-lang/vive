@@ -1,22 +1,63 @@
 # Checked Matroska demux and elementary stream copy
 
-The registered FFmpeg demuxer can now look up cue timestamps in Vive for FFprobe read intervals and FFmpeg input seeking. A standalone borrowed-file API also resolves physical packet positions and payloads for indexed PCM tracks. [Matroska cue seeking and per-track comparisons](seek/README.md)
+Use the standalone reader to inspect a packet or copy a selected elementary
+stream. For FFmpeg’s own Matroska and WebM callbacks, go to the
+[registered reader](#registered-reader). To write a new container see the
+[recode muxer](../mkv_mux/README.md).
 
-The registered demuxer also parses all four Block lacing modes in Surface. It returns packet sizes and the payload offset, including FFmpeg's behavior for one-frame laces and the distinct diagnostics for an invalid or truncated EBML integer. The standalone reader and the registered callback share the variable-length size decoder. [Block lacing](lace.vive) · [Registered packet comparison](lacing/check.py) The streaming element reader shares the standalone scanner’s width-marker rule. Surface decodes lengths and scalar values, fills strings and binary data, and opens nested levels. FFmpeg supplies AVIO and native allocations. [Number reader](number/input.vive) · [Element readers](number/elements.vive) · [Document checks](number/check.py) · [Metadata and attachment comparisons](number/element_cases.py)
+## Copy an audio track
+
+Use the [stock build and scratch directory](../libraries.md#choose-the-build)
+(`STOCK` and `WORK`) from the repository root. The probe check creates a
+two-track fixture in scratch. Extract its first audio track with both commands.
+
+```sh
+python3 ports/ffmpeg/matroska/build.py --out "$WORK/native"
+python3 ports/ffmpeg/matroska/check.py --app "$WORK/native/mkv-probe" \
+    --stock-build "$STOCK" --work "$WORK/fixtures" --report "$WORK/probe.json"
+python3 ports/ffmpeg/build.py --out "$WORK/app"
+app="$WORK/app/vive-ffmpeg"
+input="$WORK/fixtures/video_first_eof-input.mkv"
+"$app" -f matroska -i "$input" -map 0:a:0 -c:a copy -f s16le "$WORK/audio.s16le"
+"$STOCK/ffmpeg" -v error -i "$input" -map 0:a:0 -c:a copy -f s16le "$WORK/ref.s16le"
+cmp "$WORK/audio.s16le" "$WORK/ref.s16le"
+```
+
+`cmp` exits 0 on byte equality. Run `"$WORK/native/mkv-probe" --all "$input"`
+to inspect the packet records for both tracks. The standalone command selects
+a track by its order among streams of the requested kind.
+
+## Choose the elementary format
+
+The standalone reader and the registered callback share the variable-length size decoder. [Block lacing](lace.vive) · [Registered packet comparison](lacing/check.py) The streaming element reader shares the standalone scanner’s width-marker rule. Surface decodes lengths and scalar values, fills strings and binary data, and opens nested levels. FFmpeg supplies AVIO and native allocations. [Number reader](number/input.vive) · [Element readers](number/elements.vive) · [Document checks](number/check.py) · [Metadata and attachment comparisons](number/element_cases.py)
 
 The standalone `vive-ffmpeg` reads one Matroska Segment, selects a video or audio stream and writes its stored access units. It handles MPEG-4 Part 2 ASP, AVC/H.264, FFV1, signed little-endian PCM16, FLAC, AAC-LC and mono/stereo Opus. For decoded-media scope, consult the separate [FFV1](../ffv1/README.md), [FLAC](../flac_decode.md), [Opus](../opus/README.md), and [AVC NAL](../h264_nal.md) guides; packet extraction alone does not qualify decoding. The checked Vive code parses EBML, creates borrowed packet spans, splits laced blocks and supplies their presentation times. The host reads the file or pipe and writes each selected span. With pipe input and stdout, the command emits a complete packet as soon as its block arrives. Named destinations are staged through validated EOF. Regular input files use the mapped reader and stage either destination through validation. A physical write error can leave a prefix. [CLI adapter](command.c) · [Checked header and track parsing](header.vive) · [Packet iteration](packet.vive)
 
 ```sh
-vive-ffmpeg -f matroska -i input.mkv -map 0:a:0 -c:a copy -f s16le audio.s16le
-vive-ffmpeg -f matroska -i pipe:0 -map 0:v:0 -c:v copy -f m4v pipe:1
-vive-ffmpeg -f matroska -i input.mkv -map 0:v:0 -c:v copy -bsf:v dump_extra -f m4v video.m4v
-vive-ffmpeg -f matroska -i avc-flac.mkv -map 0:v:0 -c:v copy -f data video.packets
-vive-ffmpeg -f matroska -i opus.mkv -map 0:a:0 -c:a copy -f data audio.packets
+"$app" -f matroska -i input.mkv -map 0:a:0 -c:a copy -f s16le audio.s16le
+"$app" -f matroska -i pipe:0 -map 0:v:0 -c:v copy -f m4v pipe:1
+"$app" -f matroska -i input.mkv -map 0:v:0 -c:v copy -bsf:v dump_extra -f m4v video.m4v
+"$app" -f matroska -i avc-flac.mkv -map 0:v:0 -c:v copy -f data video.packets
+"$app" -f matroska -i opus.mkv -map 0:a:0 -c:a copy -f data audio.packets
 ```
 
 Plain M4V emits the selected packet bytes. Some Matroska inputs keep the MPEG-4 configuration only in CodecPrivate. On the four-picture fixture, stock’s plain 497-byte stream fails elementary decoding without that information. Stock’s explicit `dump_extra` adds the 50-byte configuration to the key packet, and the resulting 547-byte stream decodes to the same 36,864 YUV bytes as the original container. `dump_extra=freq=all` produces 697 bytes on this input. Vive matches those byte streams, including suppression of a prefix already present. The checked filter reads the VOP coding type for initial key-picture admission and for the default keyframe-only mode. [Checked filter](m4v.vive) · [Pinned FFmpeg filter](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/bsf/dump_extradata.c)
 
 The data mux writes stored packet payloads in order. For AVC they are length-prefixed NAL units, for FLAC they are frames without a file header, for AAC they are access units without ADTS headers, and for Opus they contain only the coded packets. These bytes match pinned FFmpeg’s `-f data`. Initialize a decoder with the span returned for that track, or use an appropriate elementary muxer. The `s16le` and `m4v` commands require PCM16 and MPEG-4 Part 2 respectively. AVC data copy starts on an IDR picture. A marked non-IDR recovery point before the first IDR is refused in this profile. [Codec metadata and data-copy admission](codecs.vive)
+
+## Registered reader
+
+The registered demuxer works with FFmpeg's AVIO, stream metadata, packets and
+native allocations. Identify the stage where the observed behavior changes,
+then use its focused comparison with the [configured pair](../libraries.md#choose-the-build).
+
+| What to inspect | Registered providers |
+| --- | --- |
+| Format recognition, parser position or end of segment | [Stream probe and recovery](stream/README.md), [header](header/README.md), [EBML numbers](number/check.py), [element parser](parser/README.md) and [schema traversal](schema/README.md) |
+| Missing stream, metadata or decoder configuration | [Tracks](tracks/README.md), [track metadata](track_metadata/README.md), [tags](tags/README.md) and [FLAC private data](flac_private/README.md) |
+| Packet boundaries, timestamps or payload | [Block reader](block_reader/README.md), [lacing and delivery](blocks/README.md), [compression](compression/README.md), [codec frames](codec_frames/README.md) and [frame publication](frame_output/README.md) |
+| Side data lost in a remux | [Block additions on input](additional/README.md) and [BlockAdditions on output](additions_mux/README.md) |
+| Wrong first packet after input `-ss` or `ffprobe -read_intervals` | [SeekHead and deferred cues](seekhead/README.md) and [per-track cue lookup](seek/README.md) |
 
 ## Reader boundary
 
@@ -55,29 +96,29 @@ An unknown-sized Cluster can end at its finite parent. For the small manufacture
 
 ## Qualification
 
+Reuse `WORK` and `STOCK` from [Copy an audio track](#copy-an-audio-track).
+For the decoder comparisons, set `CC` to the compiler that built FFmpeg
+because the clients reuse its link flags.
+
 ```sh
-python3 ports/ffmpeg/matroska/build.py --native-c "$NATIVEC" --runtime "$CORE/runtime" --out "$WORK/native"
-"$WORK/native/mkv-probe" input.mkv
-python3 ports/ffmpeg/matroska/check.py --app "$WORK/native/mkv-probe" \
-  --stock-build "$FFMPEG_STOCK" --work "$WORK/fixtures" --report "$WORK/probe.json"
-python3 ports/ffmpeg/build.py --native-c "$NATIVEC" --out "$WORK/app"
+export CC=clang
 python3 ports/ffmpeg/matroska/command_check.py --app "$WORK/app/vive-ffmpeg" \
-  --stock-build "$FFMPEG_STOCK" --work "$WORK/cli" --report "$WORK/copy.json" \
+  --stock-build "$STOCK" --work "$WORK/cli" --report "$WORK/copy.json" \
   "$WORK/fixtures/video_first_eof-input.mkv" "$WORK/fixtures/offset_audio-input.mkv" "$WORK/fixtures/laced_mpeg4.mkv"
 python3 ports/ffmpeg/matroska/stream_check.py --probe "$WORK/native/mkv-probe" \
-  --client "$WORK/app/vive-ffmpeg" --stock-build "$FFMPEG_STOCK" \
+  --client "$WORK/app/vive-ffmpeg" --stock-build "$STOCK" \
   --work "$WORK/windowed" --report "$WORK/windowed.json" \
   --refusal-fixtures "$WORK/fixtures" --refusal-report "$WORK/probe.json" \
   "$WORK/fixtures/video_first_eof-input.mkv"
 python3 ports/ffmpeg/matroska/ffv1_aac_check.py --probe "$WORK/native/mkv-probe" \
-  --client "$WORK/app/vive-ffmpeg" --stock-build "$FFMPEG_STOCK" \
+  --client "$WORK/app/vive-ffmpeg" --stock-build "$STOCK" \
   --work "$WORK/ffv1-aac" --report "$WORK/ffv1-aac.json" \
   --media "$WORK/fixtures/video_first_eof-input.mkv"
 python3 ports/ffmpeg/matroska/opus_check.py --probe "$WORK/native/mkv-probe" \
-  --client "$WORK/app/vive-ffmpeg" --stock-build "$FFMPEG_STOCK" \
+  --client "$WORK/app/vive-ffmpeg" --stock-build "$STOCK" \
   --work "$WORK/opus" --report "$WORK/opus.json"
 python3 ports/ffmpeg/matroska/padding_check.py --probe "$WORK/native/mkv-probe" \
-  --client "$WORK/app/vive-ffmpeg" --stock-build "$FFMPEG_STOCK" \
+  --client "$WORK/app/vive-ffmpeg" --stock-build "$STOCK" \
   --work "$WORK/padding" --report "$WORK/padding.json" \
   --media "$WORK/fixtures/video_first_eof-input.mkv"
 ```
