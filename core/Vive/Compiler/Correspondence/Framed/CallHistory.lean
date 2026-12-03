@@ -81,7 +81,7 @@ theorem Timeline.issued {plan : InvocationPlan} {inv : Invocation}
   intro i e place fields wrote name
   obtain ⟨x,f,pos,slot,loc,field,key,formal,reads⟩ := slots i e wrote
   obtain ⟨r,read,eq,role⟩ := Arguments.observed wrote loc name
-  obtain ⟨src,mode,origin,marker,past,pref,init,value,plain⟩ := reads r read
+  obtain ⟨src,mode,_,origin,marker,past,pref,init,value,plain⟩ := reads r read
   rw [eq,role] at origin
   rw [key] at formal
   refine ⟨f,pos,slot,position context.script r,src,mode,field,formal,origin,⟨x,r,loc,read,by simp [InputRead.origin,eq,role],marker⟩,past,pref,init,?_⟩

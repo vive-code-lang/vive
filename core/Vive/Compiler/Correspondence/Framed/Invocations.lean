@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.FieldLoans
+import Vive.Compiler.Correspondence.Framed.Custody.Parts
 
 /-! Locate a logical call in its typed lexical schedule. For a retained
     scalar operand, follow the evaluated value through its snapshot and
@@ -89,7 +89,8 @@ theorem resolve_source (h : resolve s i arg r actual = .ok (c,mode)) :
 def Holds (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
     (arg : NamedInput) :=
   ∃ pos slot, inv.Argument sig arg.formal pos slot ∧ ∀ r, arg.read? = some r →
-    ∃ c mode, resolve s inv arg r slot = .ok (c,mode) ∧ c.Valid s q inv.pc mode ∧ ∀ w ∈ inv.windows, w.position ≠ pos
+    ∃ c mode, resolve s inv arg r slot = .ok (c,mode) ∧ c.Valid s q inv.pc mode ∧ Custody.Owned s q slot r.place r.access ∧
+      ∀ w ∈ inv.windows, w.position ≠ pos
 
 private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
     (arg : NamedInput) : Result (PLift (Holds s q inv sig arg)) := do
@@ -103,9 +104,10 @@ private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocatio
       | .error e => throw e
       | .ok (c,mode) =>
         if valid : c.Valid s q inv.pc mode ∧ ∀ w ∈ inv.windows, w.position ≠ pos then
+          let own ← Custody.check s q slot r.place r.access
           return ⟨pos,slot,position h,fun r' eq => by
             cases Option.some.inj (eq.symm.trans item)
-            exact ⟨c,mode,hc,valid⟩⟩
+            exact ⟨c,mode,hc,valid.1,own.down,valid.2⟩⟩
         else throw s!"operand '{arg.formal}' may change before invocation"
 
 def all (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature) :
