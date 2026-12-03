@@ -12,4 +12,9 @@ run_cmd
   let some words := lines.find? (·.head? == some "views") | throwError "missing split-view instruction"
   let some _ := Grammar.search reference.rules CoreSyntax.Ebnf.vocabulary (.ref "instruction") words
     | throwError "split-view instruction does not derive from the Core EBNF"
-  IO.println s!"Checked split-view syntax using {reference.rules.length} Core EBNF productions."
+  let path := "../../core/spec/examples/projected-owned-value.vive"
+  let packed := ((← IO.FS.readFile path).splitOn "\n").map Vive.Source.tokens
+  let some (_ :: slots) := packed.find? (·.head? == some "locals") | throwError "missing projection locals"
+  for word in slots do
+    discard <| IO.ofExcept (reference.readSlot {} [] path word)
+  IO.println s!"Checked split-view syntax and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProcedureNames
+import Vive.Compiler.Package.Names
 import Vive.Core.Check.Names
 import ViveProofs.Specification.Inventory
 import ViveProofs.Specification.FileReader
@@ -90,6 +91,18 @@ theorem packageModule_failure (h : Package.link units = .ok p) :
 theorem PackageModuleCertificate.input_eq (c : PackageModuleCertificate units sources identity) (root)
     (member : root ∈ c.roots) : (c.get root member).translation.input = c.input :=
   Except.ok.inj ((c.get root member).translation.linked.symm.trans c.admitted)
+
+theorem PackageModuleCertificate.input_names (c : PackageModuleCertificate units sources identity) :
+    c.input.procs.map (·.decl.name) = Package.procedureNames units :=
+  (Package.link_exact c.admitted).1
+
+theorem PackageModuleCertificate.distinct (c : PackageModuleCertificate units sources identity) :
+    c.roots.Nodup :=
+  Inventory.names_unique (Package.link_unique c.admitted)
+
+theorem PackageModuleCertificate.lookup (c : PackageModuleCertificate units sources identity)
+    (mem : q ∈ c.input.procs) : c.input.findProc? q.decl.name = some q :=
+  findDecl?_named (Package.link_unique c.admitted) mem
 
 abbrev ClientEntry (snapshot : Supplied.Snapshot) (root : String) :=
   Verified fun t : Supplied.Translation snapshot root => Certificate t.selected

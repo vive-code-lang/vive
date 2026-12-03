@@ -136,6 +136,29 @@ private def checkContracts : Except String Unit := do
 
 #guard checkContracts.isOk
 
+/-- The launch supplies the worker's input. A use of its awaited
+    result fixes a different nominal output and another private input. -/
+private def inferredWorker : Bool := Id.run do
+  let header := "module workers; pub domain N=0..15; pub domain A=0..15; pub domain Launch=0..0; "
+  let workers := "worker(x) { return 1; } sink(y) { return A(2); } "
+  let caller := "pub run(x:N) -> Result[A,Launch] !{spawn} {
+    scope jobs {
+      child := (spawn jobs { return worker(x); })?;
+      value := await child;
+      extra := sink(value);
+      return Ok(value+extra);
+    }
+  } "
+  for decls in #[workers ++ caller, caller ++ workers] do
+    let .ok m := check (header ++ decls) | return false
+    let some w := m.functions.find? (·.decl.name.text == "worker") | return false
+    let some sink := m.functions.find? (·.decl.name.text == "sink") | return false
+    if w.params != #[("x", .named "N")] || w.result != .named "A" || sink.params != #[("y", .named "A")] then
+      return false
+  return true
+
+#guard inferredWorker
+
 private def jobs := "module workers;
 pub domain N = 0..255;
 pub domain Launch = 0..0;

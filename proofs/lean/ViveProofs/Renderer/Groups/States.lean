@@ -12,6 +12,7 @@ open Vive.C.Scalar
 open Renderer.Workers
 open ScalarC.Group
 variable {p : Checked} {u : Vive.C.TranslationUnit} {notes : Typing.Notes} {root symbol : String}
+variable {extra : Extra p u.definitions}
 
 abbrev Call (b : Bridge p texts) (types : List Ty) :=
   b.caller.proc.code[b.pc]? = some (.step (.call b.callee.key.1 types b.args []) b.yes b.no)
@@ -21,7 +22,7 @@ def parked (b : Bridge p texts) (s : Slots) : Machine.Continuation :=
 
 def saved (b : Bridge p texts) (store : Store) : Program.Saved := ⟨b.caller.worker,store,b.site⟩
 
-structure Active (img : Image p root symbol u notes) (policy : RunPolicy)
+structure Active (img : Image p root symbol u notes extra) (policy : RunPolicy)
     (f : Member p u.definitions) (start : Slots) (pc : Nat) (s : Slots) (store : Store) : Prop where
   member : f ∈ img.members
   atPC : pc ∈ f.pcs
@@ -29,7 +30,7 @@ structure Active (img : Image p root symbol u notes) (policy : RunPolicy)
   objects : Stored f store s
   history : History img.retains policy f.proc start pc s
 
-inductive Stack (img : Image p root symbol u notes) (policy : RunPolicy) :
+inductive Stack (img : Image p root symbol u notes extra) (policy : RunPolicy) :
     Member p u.definitions → Slots → List Machine.Continuation → List Program.Saved → Prop where
   | empty : Stack img policy img.root start [] []
   | call (b : Bridge p u.definitions)
@@ -38,7 +39,7 @@ inductive Stack (img : Image p root symbol u notes) (policy : RunPolicy) :
       (site : Call b types) (route : b.Valid notes img.retains.claims types) :
       Stack img policy b.callee (input b s) (parked b s :: parents) (saved b store :: resumes)
 
-inductive Related (img : Image p root symbol u notes) (policy : RunPolicy) (mem : Memory) :
+inductive Related (img : Image p root symbol u notes extra) (policy : RunPolicy) (mem : Memory) :
     Next → Program.State → Prop where
   | next (active : Active img policy f start pc s store)
       (stack : Stack img policy f start rawStack targets) :
@@ -46,16 +47,16 @@ inductive Related (img : Image p root symbol u notes) (policy : RunPolicy) (mem 
   | done (same : Stored img.root store s) (published : SuppliedExit img.root.proc ok s) :
       Related img policy mem (.stop (.returned ok s) mem) (.returned ok store)
 
-variable {img : Image p root symbol u notes} {b : Bridge p u.definitions} {f : Member p u.definitions}
+variable {img : Image p root symbol u notes extra} {b : Bridge p u.definitions} {f : Member p u.definitions}
 variable {s initial : Slots} {store : Store} {pc : Nat}
 
-theorem root_source (img : Image p root symbol u notes) : p.findProc? root = some img.root.proc := by
+theorem root_source (img : Image p root symbol u notes extra) : p.findProc? root = some img.root.proc := by
   simpa only [img.requested] using img.root.source
 
-theorem root_resolved (img : Image p root symbol u notes) : Worker.resolve u.definitions symbol = some img.root.worker := by
+theorem root_resolved (img : Image p root symbol u notes extra) : Worker.resolve u.definitions symbol = some img.root.worker := by
   simpa only [img.requested] using img.root.resolved
 
-theorem initial_frame (img : Image p root symbol u notes) (typed : Typing.WellTyped p root notes)
+theorem initial_frame (img : Image p root symbol u notes extra) (typed : Typing.WellTyped p root notes)
     (has : Initialized img.root.proc slots) (cells : Stored img.root store slots) :
     Related img policy m (.next ⟨img.root.proc,0,slots⟩ [] m) (Program.start u.definitions symbol store) := by
   simp only [Program.start,root_resolved img,img.root.entry.2.2.2.2.1]

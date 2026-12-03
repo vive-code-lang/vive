@@ -32,6 +32,8 @@ import ViveProofs.Parser.Operands
 import ViveProofs.Protocols
 import ViveProofs.Renderer
 import ViveProofs.Renderer.Lines
+import ViveProofs.Renderer.Places
+import ViveProofs.Renderer.Procedures
 import ViveProofs.Renderer.Workers.Parameters
 import ViveProofs.Scheduling
 import ViveProofs.Signatures

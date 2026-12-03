@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Exports
-import ViveProofs.Renderer.Hosted.Adapter
+import ViveProofs.Renderer.Hosted
 
 /-! Replay a public result from a retained source, including refusal
     at input validation and refusal inside the worker. -/
@@ -83,3 +83,29 @@ run_cmd
   let some (false,old) := invoke texts h.name store (fun _ _ => ⟨false,#[]⟩) | throwError "refusal read a vacant stage"
   unless old 3 == store 3 do throwError "changed output on provider refusal"
   if (invoke texts h.name store fun _ _ => ⟨true,#[]⟩).isSome then throwError "read an unwritten promised result"
+
+open Vive.C.Scalar.Foreign in
+run_cmd
+  let p ← Vive.Compiler.load "../../core/bench/foreign/writebacks.vive"
+  let name := "ordinary_outputs"
+  let (graph,_) ← IO.ofExcept (p.prepareRoots name)
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false)
+  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Hosted.verify graph l name)
+  let texts := checked.unit.definitions
+  let init := checked.checked.chain.image.root.worker.storage [7]
+  let first := Vive.C.Scalar.Program.start texts (l.toModule.symbol name) init
+  for sample in [true,false] do
+    for choose in [true,false] do
+      let provider : Service (List (String × Words)) := fun sym args seen =>
+        let reply : Reply := if sym == "vf_sample" then
+            if sample then ⟨true,#[none,none,some 13]⟩ else ⟨false,#[]⟩
+          else if choose then ⟨true,#[none,some 17,none,none,some 42]⟩
+          else ⟨false,#[none,none,none,some 23,some 42]⟩
+        (reply,seen ++ [(sym,args)])
+      let (.returned true out,log) := run texts provider 50 (first,[]) | throwError "missing external call result"
+      let kept := if sample then 13 else 91
+      unless log == [("vf_sample",#[some 7,some 7,none]),("vf_choose",#[some 7,none,some kept,none,none,none])] do
+        throwError "incorrect host request history"
+      let result := if choose then 17 else 23
+      unless (out 1).bind (·.contents) == some result && (out 2).bind (·.contents) == some 42 do
+        throwError "lost a promised stage"

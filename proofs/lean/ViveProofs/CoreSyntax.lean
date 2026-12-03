@@ -45,5 +45,9 @@ with the complete production view parser. `Ebnf.resolved_view_included`
 and `Ebnf.control_included` give derivations of the shown instruction
 forms with ordinary names. `Ebnf.edges_iff`, `Ebnf.storage_edges_iff`,
 `Ebnf.provider_mode_iff` and `Ebnf.table_width_iff` relate the reference
-alternatives to their concrete representations.
+alternatives to their concrete representations. `Ebnf.source_type` and
+`Ebnf.typed_slot` derive every accepted angle-bracket spelling with
+whitespace removed. `Ebnf.rendered_type` covers all canonicalized
+types, including dotted slice inputs. `Ebnf.signed_bound_iff` and
+`Ebnf.integer_type_iff` give exact equivalence for numeric terminals.
 -/

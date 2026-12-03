@@ -11,3 +11,6 @@ run_cmd
   for q in Read.Query.all do
     let cert ← IO.ofExcept <| select q.name >>= fun selected => Libraries.WordVector.inspectRead selected q
     IO.println s!"std.vector.{q.name}: {cert.worker.worker.cost.fixed} + {cert.worker.worker.cost.rate} per earlier word"
+  for q in Edit.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordVector.inspectEdit selected q
+    IO.println s!"std.vector.{q.name}: exact owner and payload"

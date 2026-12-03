@@ -21,7 +21,10 @@ read operations. The search proof locates the loop head and index
 in the actual selected instructions, checks the setup, backedge
 and terminal cases, and proves the first matching index. A miss
 reports the appropriate empty variant. All views, input scalars
-and allocation state survive. See `checks/WordVector.lean`.
+and allocation state survive. `WordVector.certifyEdit` covers pop,
+replacement, swap, swap-removal and release. The edit proofs identify
+the exact changed slots, retained scalar inputs and untouched memory.
+See `checks/WordVector.lean`.
 
 For S-LIBRARY-032 and S-LIBRARY-035, `Libraries.WordMap.certify`
 checks lookup, membership, length, usable capacity, emptiness and
