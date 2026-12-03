@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ca3802140b85997a67a21c916b7bdbb732252fa8",
+  "reviewed_commit": "e527382b0bbe81170209f8dd347a00d445a01a65",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -5096,7 +5096,97 @@
     },
     {
       "path": "core/tests/integration/object_providers/check.py"
+    },
+    {
+      "path": "core/Vive/Analysis/Domain.lean"
+    },
+    {
+      "path": "core/Vive/Analysis/Propagation.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Optimization.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/Objects.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Authority.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Authority/Model.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Authority/Protocol.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Runnable/Grants.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Refusal.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Lexer.lean"
+    },
+    {
+      "path": "core/Vive/Analysis/Flat.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Execution.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Expressions.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Lexer.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Parser.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Values.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/Names.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/Places.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/Rows.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/Propagation.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/ScalarC/Checked.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/ScalarC/Emission.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/FrameOccupancy/Ready/Bytes.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/FrameOccupancy/Ready/Operands.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Runnable/Active.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Runnable/Prefix.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Execution.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Search/Kernel.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Search/Model.lean"
     }
   ],
-  "review_reason": "Reviewed the checked integer plans and their use by the native emitter (VC-001, VC-016), the proofs for expression evaluation and control flow (VC-002, VC-015), and the ownership and scheduler proofs (VC-004, VC-008, VC-010). The plan theorem relates the selected integer operation to Reference execution. C rendering and platform execution remain trusted."
+  "review_reason": "Reviewed definition-scoped arithmetic for imported families (including generated directives) and native value exports of edited inputs from source and archives (including renamed physical slots). Draft 345 records both caller migrations. Also reviewed EOF lexing, feasible refusal edges and sparse mask inference, scoped provider and scheduler state, and alignment of the graph prepared for native emission. The alignment theorem compares completed serial Reference runs."
 }
