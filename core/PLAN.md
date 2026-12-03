@@ -1,188 +1,48 @@
 # Core execution plan
 
-[Joint Surface and Core plan](../docs/surface-core-plan.md) tracks the current
-collection qualification, shared interface decisions and product gates.
-
-Use this document for proposed Core work and acceptance evidence, not as a list of missing compiler features. The [compiler-scaling qualification](../benchmarks/results/2026-11-14-linear-compiler/README.md) already records delivered indexing, graph traversal, frame and package changes. Remaining scaling work concerns expanded generic instances, wide joins, package images and root-specific specialization; the original [scaling design](../docs/research/compiler-scaling-design.md) remains a dated proposal.
-
-This is the Core team's execution plan after the owner-approved [Bend 2 study](../docs/research/bend-2-source-study.md). Jeff's team owns Core implementation and its validation. [DESIGN.md](DESIGN.md) defines the existing design and trust boundary; [the Core spec](spec/SPEC.md) and the paired compatibility contracts remain authoritative. This plan does not adopt Bend's type theory, tagged-word ABI or runtime.
-
-Evidence grades stay explicit: existing Core mechanisms have the scopes recorded
-in their source/receivers; the Bend study has source inspection and finite local
-checker/native/JS probes; new work below is proposed until independently qualified.
-Peer handoffs retain their reported source/tool pins and are not fresh local
-measurements. Surface owns its source and lowering experiments; Core owns the
-checker, native/runtime work and joint interface review.
+Jeff's team owns the checker, optimizer, native backend and runtime. Coordinate changes to lowering, library contracts or the host interface through the [joint plan](../docs/surface-core-plan.md). The [Core specification](spec/SPEC.md) defines supported behavior. The [design guide](DESIGN.md) traces it through the implementation.
 
 ## Immediate priorities
 
-| Work | Build on current Core | Acceptance evidence |
-| --- | --- | --- |
-| Reviewed obligation coverage | Existing VC/SF/RP contracts, source checker and finite library/model proofs | Track the statement, specification dependencies, assumptions and exact model/native scope. Missing, weakened or unsupported obligations remain visible. Do not replace independent behavioral expectations with generated answers. |
-| Remaining compiler scaling | Delivered compiler-scaling qualification and shared source-graph/export-batch analysis | Pin workload/target/flags; separate cold/warm checking, specialization, C generation, native compilation and linking; report CPU/RSS and full edit-to-result latency. Preserve diagnostics and unchanged application products where expected. |
-| Retained-code attribution | Start from the checked export graph and retain the reason for each edge | Trace procedures, instances, callbacks, descriptors, disposers, foreign adapters and runtime roots into objects/linker maps. Record symbols/sections and dependencies; DT_NEEDED or ELF size alone cannot identify scheduler retention. |
-| Refusal-preserving optimization | Existing checked bounds, original-path fallback and independent native/reference suites | Preserve branch/status, owner identity on each exit, caller bytes and output sentinels, allocation/cleanup traces and partial writes. Budget exhaustion may keep the original checked path; required safety evidence never falls back to unchecked execution. |
-| Native disposal beyond the qualified fixtures | Implemented allocation-free recursive drop traversal and maintained bounded-stack fixture | Extend independent native coverage where new owning layouts or host boundaries require it; preserve cleanup order, refusal and original-address observations. |
+- **Which property is missing for a particular entry?** Request its [proof coverage](design/checked-declarations.md#check-proof-coverage). Name the unsupported instruction or provider assumption before extending a proof. The [formal inventory](../benchmarks/results/2026-12-02-formal/README.md) shows how to interpret claims across standalone, package and provider-backed entries. Check emitted code separately on the target host.
+- **Which stage makes a build slow?** Use the [package study](../benchmarks/results/2026-12-02-checked-composition/README.md) for fresh, unchanged and edited builds, or the [export study](../benchmarks/studies/core/compiler_exports/README.md) for specialization and C emission. Isolate the stage on a representative graph. Measure the full build and peak memory to see whether a local change helps developers.
+- **Why does a leaf export pull in a runtime helper?** Trace the export's calls, providers and disposers through the [package build](design/packages.md) to the linker map. Identify the dependency that retains the unexpected symbol. Count required libraries and data files with the executable.
+- **Does an owning operation clean up on every exit?** Start with the [resource rules](std/resource.md) and [recursive disposal fixture](bench/owned-vector/recursive.vive). For a new layout or host boundary, force an allocation denial or provider refusal. Check the original owner's address, the release order and the caller state on each exit.
 
-Core already implements the relevant source graph, custody checks and selected optimization/model proofs. Extend and profile them rather than introducing a duplicate graph or parsing emitted C to infer semantic roots. Existing performance handoffs retain their original source/tool/hardware scope; this plan is not a fresh measurement.
+<a id="transformation-obligations-before-representation-wins"></a>
 
-The allocation-free recursive-drop traversal is implemented and has a maintained [bounded-stack fixture](bench/owned-vector/recursive.vive). Its finite native checks do not prove arbitrary generated C correct.
+## Validate existing motion before expanding it
+
+Moving a division to the loop header can introduce a refusal on a zero-trip path. Moving an allocation ahead of a write can hide that write if the allocation fails. Check both the value at the original use and what the caller could observe before that use. The [motion replay](../docs/research/math-corpus-coverage/experiments.md#validate-the-selected-core-motion-plan) compares selected guarded and peeled loops with Reference. It includes a bypassed divide and a missing or doubled recurrence update.
+
+The fixture's [`placementMove`](tests/integration/loop_plans/ValidateMotion.lean) already rejects a moved initializer that can fail. The proposed experiment should distinguish an exit that bypasses the initializer, a cycle that avoids it, an intervening call whose completion is unknown and an operand redefined along the path. Include an acyclic graph where every path reaches the initializer. Even there, moving the initializer can change which writes precede a refusal. Test the classification in the fixture.
+
+<a id="one-small-translation-evidence-pilot"></a>
+
+## Prove a lowering at its call site
+
+The [signed predicate pilot](../docs/research/math-corpus-coverage/experiments.md#prove-the-generated-shared-signed-reference-frame) proves the successful shared value call against the generated Reference frame, including the restored argument slots. Its shared branch result covers the local comparison step. For another lowering, identify the exact claim in the [coverage report](design/checked-declarations.md#check-proof-coverage) first. If it leaves a gap, use the checked export and an independent source expectation. A useful control returns the correct Boolean while corrupting a caller slot. Record which observations the theorem relates and which rely on the renderer, C compiler or foreign provider.
+
+<a id="retained-failure-scope-coordination"></a>
 
 ## Value use and call transport
 
-The [joint review](../docs/research/value-use-and-call-transport.md) adds the
-[Core qualification plan](design/value-transport-plan.md). Reuse current
-SSA/places, semantic admission checks and native input plans. Inventory
-`ScalarInputs.checkCalls`/`preserves` separately from optional optimization facts;
-closed-graph body dependencies need published promises or mandatory rechecks
-before separately checked callers rely on them. Preserve Core marked/`val`
-copies, ordinary formal write-back/occupancy and Surface's distinct snapshots.
+Use the [transport plan](design/value-transport-plan.md) when a call site needs a different representation. A Core `val` parameter takes a copy. An ordinary formal can write back to its caller on either exit. Surface can pass a scalar snapshot that the Core callee may mutate or consume. Start from the actual argument binding and its permitted reads, writes and transfers. A caller that relies on a fact inferred from a private body needs a dependency on that body or a published promise checked at its definition. Surface owns [failure-scope qualification](../surface/PLAN.md).
 
-S1 freezes read/identity/capture/pinning/duty counterexamples; S2 selects a useful
-pilot after current-code inspection; S3/G2 measures complete agent tasks; S4/G3
-qualifies interfaces, invalidation and budgets; S5 qualifies scripted then real
-adapters; S6 compares representations within delivered profiles. Full application
-parity/deployment remains S7/G6. These obligations supplement existing priorities;
-they do not mandate #205 or another pass before its present cost is established.
-
-Keep snapshot/place/stable-read, strict/capability/current linearity, pinning and
-sharing alternatives open. Declared target variants follow their frame/profile
-contracts; ordinary optimizer facts cannot change source meaning. Actual default,
-semantic or ABI adoption still requires independent evidence, an explicit owner
-policy choice and paired-spec review. No compiler/native proof or performance
-gain is established by the research-plan update.
-
-## Independent direction review: bounded follow-ups
-
-The Lean frontend now serves standalone Surface modules, mixed package members
-and framed Core procedures. The delivered CorePerf study retains its separate
-M5/Xeon timing and unchanged-product evidence. Extend that implementation rather
-than the retired Python compiler; preserve standalone resource controls and ABI.
-
-The [post-Lean contract review](../docs/research/lean-surface-contract-derivation.md)
-keeps physical declaration projection distinct from Source refinements/effects.
-Surface's next internal drafting experiment must reuse actual checked plans and
-recheck generated ordinary declarations. Core need not change its source, ABI or
-custody rules for that scalar experiment. Any later owning inquiry must reuse
-the existing binder and grants, not a second host-side authority. Continue
-retained-root attribution before carrier/sharing trials; no new backend or
-optimization default follows. The initial second Fable attempt ended on quota;
-its [resumed report and independent corrections](../docs/research/fable-second-review.md)
-are now available. Advice remains separate from implementation and measurements.
-
-The scalar drafting replay now passes, but its first template+mapping input loses
-to an explicit prototype-bearing Source file (130/133 versus103/105 tokens).
-This does not motivate a new Core interface. Existing full-module `inspect`
-already returns actual owning plans; reuse it before extracting another inquiry.
-Source-contract reuse and complete task cost remain the next authoring questions.
-
-
-The owner-requested [Fable 5.2 review and corrected dispositions](../docs/research/fable-direction-review.md)
-adds candidates to the existing priorities; it does not select a new ABI,
-object model or default. Jeff owns Core implementation and scheduling.
-
-- Inspect whether the current built `vive` can expose the declaration projection
-  used by Surface before adding another executable or daemon. Measure cold/warm
-  query latency, installation size and memory against the current path.
-- Inspect existing nominal/host-owned foreign contracts before proposing direct
-  nominal handle formals. Preserve exact grants, per-exit custody and trust;
-  fewer authored pack/unpack wrappers need not mean faster native code.
-- Reproduce the historical cold-export regression at current source/tool pins,
-  then attribute checking, expansion, C emission, Clang and linking separately.
-  Keep wide-join/generic/package budget and correctness tests; prioritize further
-  optimization when current workload costs justify it.
-- Extend retained-root attribution toward an emitted per-symbol reason map.
-  Verify pure leaves import no scheduler/thread roots and count required adapters,
-  libraries and sidecars alongside the main file.
-- Consider a small-result carrier pilot under the [transport plan](design/value-transport-plan.md).
-  The existing `--value-root` host carrier and fused callable wrappers are
-  controls, not missing features. Identify an actual internal worker/package
-  edge before another mechanism. Start with one full word plus status, or a proven bounded tag/payload; preserve
-  canonical adapters, input write-back, failure sentinels and staged output.
-- Later compare representation-class body sharing with specialization and linker
-  controls, including provider/destructor/address identity and total dispatch
-  costs. No sharing default or mandatory runtime is selected.
-
-Identical-body deduplication and representation-class sharing solve different
-problems. Retain both as conditional alternatives against current compiler/linker
-controls, including GCC's `-fipa-icf` and actual address-significance metadata.
-Preserve signatures, relocations and observable identities. Linker maps explain
-physical retention while graph reasons explain semantic selection; neither
-automatically replaces the other. The review's percentage cutoffs are untested
-heuristics, not requirements or measured optima.
-- Compare selected native idiom renderers with facts-only emission on their actual
-  workloads/hosts before adding or retiring renderers. Keep the current C backend
-  as the baseline; a new backend needs a demonstrated bottleneck.
-
-Surface's immediate candidate is consumed-owner multi-arm call planning using
-existing Core authority. Share new call-plan abstractions with that work and the
-batched structured-body lowering; do not create a parallel semantic graph.
-Ordinary inferred settlement remains a Surface policy experiment and cannot
-change Core custody or silently authorize data loss.
-
-The later [authoring controls](../surface/authoring/consuming-variants/README.md)
-retain a hand-written Core control and a separately corrected close-error policy.
-Ten contexts match the fused shared Source candidate, but do not cover all policy
-arms. Source remains below its minimum 2x gate; common provider cost stays visible.
-Literal-formal write refusal is required semantic admission, not an optimization
-failure. Preserve it while comparing transports. This study motivates simpler
-checked binding reuse and per-function planning, not a new Core object model or
-ABI default.
-
-## Retained failure-scope coordination
-
-Surface owns the failure-scope qualification and its retained evidence. Consult the [Surface plan](../surface/PLAN.md) before proposing a Core interface change.
-
-## Transformation obligations before representation wins
-
-Allocation motion is a useful control. A common first allocation may move across a pure predicate only when the selected profile's status/effect observations are preserved. If an arm writes a caller byte before allocation, denied allocation must retain that write. Empty views may refuse before any allocation attempt. Cross branch choice, denied attempt, visible bytes and cleanup under the independent receiver. Preserve the negative case even if a narrower positive rule succeeds.
-
-For layout, borrow, sharing, storage reuse and guard removal, retain exact identities and aliases, active loans, initialization, ordinary refusals and modeled traps. Proof-only metadata may erase; runtime guards and unresolved duties may not. Reuse a proven boundary fact only over its valid lifetime and region. An opaque provider's declared Surface range is not proof that its returned word is valid.
-
-Backend admission must state width, overflow, IEEE/bitcast/NaN, endianness and representation limits. The mathematical interpreter agreeing with a law does not certify a C representation or trusted adapter. Continue independent actual host-data/ABI tests.
-
-### Validate existing motion before expanding it
-
-Use the existing `Optimize/Loops/Motion.lean` and native ordered-loop
-rendering as the first subjects, not a new motion pass. Check two obligations
-independently: the available value equals the original SSA value at every
-replaced use, and earlier evaluation cannot change refusal, observable
-prefix, or termination. Include zero trips, an empty first lap, and exactly
-one recurrence update on each completing backedge. A fallible initializer
-before a guard must fail the placement check even when its value would match
-in every successful iteration. Compare actual selection and Reference/native
-behavior with the pass on and off at `-O0`/`-O2`; unknown or budget exhaustion
-uses the ordinary plan. Treat modeled preservation separately from C rendering.
-
-The [selected-motion validation replay](../docs/research/math-corpus-coverage/experiments.md#validate-the-selected-core-motion-plan)
-checked both existing speed bodies and independently found three completing
-edges. It rejected a wrong cached expression, a missed or doubled update
-on each edge, and speculation across a bypassing checked divide. This
-qualifies only the fixture-bounded modeled check and native observations.
-Keep it offline; no new optimizer permission or runtime cost.
-
-Next, coordinate one scalar signed-predicate lowering proof on actual Surface
-output. Only pursue a wider algebraic guard search if existing loop and SSA
-facts demonstrably miss a material case. The [joint research record](../docs/surface-core-plan.md#research-follow-ups-after-the-bounded-pilots)
-pins the controls and translator/host assumptions. The explicit-wide tests
-do not authorize early narrowing, trap removal, or default widening.
-
-## One small translation-evidence pilot
-
-Coordinate one named Surface-to-Core rule, such as checked propagation or failure cleanup. Evidence should identify the intended source statement and both custody exits, not merely a well-typed target. Retain the C compiler, renderer and OS assumptions explicitly. Verify that proof-only edits preserve the selected native artifact without linking Lean, a solver or a proof interpreter into the target.
-
-Do not replace current Core proofs or the independent Turing-model project. They use different semantics/toolchains and do not establish a general Surface/native refinement theorem.
-
-## Runtime and deployment trials after the contracts
-
-Compare separate leaf, sequential, scoped CPU-task and optional GPU profiles. Pure leaf programs must retain no scheduler, event loop, GPU compiler/source or unused proof machinery. Count complete required libraries and sidecars; report disk bytes, mapped/BSS memory, startup and measured RSS separately. Pair every size result with equal useful behavior and runtime/compile costs.
-
-An optional pure/disjoint fork/join library must compare sequential, fixed balanced and adaptive scheduling on balanced, skewed, tiny and failure-heavy workloads. Include dispatch refusal, fallback and join order. The existing worker-return and finite channel certificates remain separate from general scheduler fairness or deadlock freedom. A balance estimate may guide optimization, never establish safety/progress.
+For a candidate such as returning a word with a status, identify a concrete call across an object boundary. Compare the existing worker and `--value-root` wrapper with the candidate under the same target ABI, with and without LTO. Check ordinary refusal, fault, caller write-back and the value left in the output slot on each exit. Include adapters and dispatch in the time and size measurements. A public change goes through [paired specification review](../docs/spec/README.md).
 
 ## Cache and evidence publication
 
-Publish checked artifacts atomically from private build directories. Test concurrent writers, interruption, truncated replies, stale body/spec dependencies, wrong tools/targets/flags and moved roots. A public API fingerprint alone does not establish proof/provider-behavior freshness. Reuse the existing revision/dependency discipline; no new repository source-hash policy is selected here.
+For a cache change, compare a warm build after a private edit with a fresh build of the edited source. The [scoped-import checks](tests/integration/packages/scoped_imports.py) exercise changed implementations behind stable declarations. Follow each consumed fact into the affected package or object. For publication changes, exercise concurrent writers and an interrupted write, then read the published artifact through its normal consumer. Record the source revision, tools, target and flags with the [producing receipt](../docs/artifacts/README.md).
+
+<a id="runtime-and-deployment-trials-after-the-contracts"></a>
 
 ## Decision gates
 
-Use existing S1/S4 correctness/iteration, S5 resource/translation and S6 representation/deployment gates. Surface's minimum 2x whole-agent criterion remains open. Preserve ordinary executable controls when an experimental optimization, proof procedure or executor is inconclusive or loses. Reject required unsupported capabilities explicitly. Update the checkpoints and source pins after material work, publish focused Conventional Commits on main and communicate the tested scope.
+The [qualification sequence](design/value-transport-plan.md#qualification-sequence) runs from counterexamples through matched applications. For a scheduler change, compare sequential and scoped worker execution on balanced, skewed and refusal-heavy inputs. Observe dispatch failure, fallback and join order. For a deployment change, match features and report installed bytes, startup, RSS and throughput. The [DefraDB oracle](https://github.com/vive-code-lang/vive/issues/25) governs application parity. For authoring efficiency, the [held-out protocol](../surface/authoring/acceptance/REGISTRATION.md) requires Surface/Core ratios of at most 0.50 for source tokens, provider tokens across matched successes and provider tokens per accepted task including failed attempts.
+
+When work lands, update the guide that describes the behavior, link the dated result and replace the completed question here with the remaining decision. Follow the [documentation standard](../docs/documentation.md) and [coordination workflow](../docs/agent-coordination.md).
+
+<a id="independent-direction-review-bounded-follow-ups"></a>
+
+The [earlier plan](https://github.com/vive-code-lang/vive/blob/74aa0006e915daf1444e7fdb6eeda1efe98b44f5/core/PLAN.md) records the Bend and Fable reviews, the candidate ABI and sharing experiments, and the original acceptance criteria.
