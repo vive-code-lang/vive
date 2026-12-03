@@ -75,24 +75,25 @@ private abbrev MemoHeader := String × SavedFrame × Option Json
 private def publishAdmission (output : String) (result : Product)
     (encoded : Std.HashMap String (String × Option Json)) (incremental : Bool) : IO Json := do
   let hits := Std.HashSet.ofList result.reused
+  let report := result.toAdmissionReport
+  let cache := result.cache
   IO.FS.withFile (output ++ ".memo") .write fun h => do
     let mut members := #[]
     let mut cached := #[]
-    for (name,prev) in result.cache, m in result.image.members do
+    for (name,prev) in cache, m in report.image.members do
       let details := if incremental then m.body.bind Body.details? else none
       let old := if hits.contains name then encoded[name]? else none
       let same := old.filter (·.2 == details)
       h.putStrLn <| match same with
         | some (line,_) => line
         | none => (toJson ((name,prev.toSavedFrame,details) : MemoHeader)).compress
-      h.putStrLn prev.key
+      h.putStrLn prev.key.encode
       if same.isSome && details.isSome then
         cached := cached.push name
         members := members.push {m with body := none}
       else
         members := members.push m
-    let report := {result.toAdmissionReport with image := {result.image with members := members.toList}}
-    let data := toJson report
+    let data := toJson {report with image := {report.image with members := members.toList}}
     return if incremental then data.setObjVal! "cachedBodies" (toJson cached) else data
 
 /-- Only linkage and cache decisions cross into the build driver. Keep
@@ -126,7 +127,7 @@ private def run (mode input output : String) : IO PUnit := do
           let line := lines[i]
           let (name,frame,details) ← IO.ofExcept (JsonInput.parse line >>= fromJson? (α := MemoHeader))
           let some key := lines[i+1]? | throw (IO.userError s!"missing admission key for {name}")
-          old := old.push (name,⟨frame,key⟩)
+          old := old.push (name,⟨frame,.stored key⟩)
           encoded := encoded.insert name (line,details)
       let ⟨result,modules,paths,prepared,_⟩ ← admitSources r deps old.toList
       let rules := prepared.rules

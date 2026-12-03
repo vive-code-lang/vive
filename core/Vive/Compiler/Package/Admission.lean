@@ -123,8 +123,24 @@ structure SavedFrame where
   forgets : List (Nat × Ty)
   deriving ToJson, FromJson, Inhabited
 
+/-- A fresh snapshot can be reused directly in memory or streamed to disk.
+    Disk readers compare the same normalized data without decoding old trees. -/
+inductive InputKey where
+  | fresh (data : Thunk Json)
+  | stored (bytes : String)
+  deriving Inhabited
+
+def InputKey.encode : InputKey → String
+  | .fresh data => data.get.compress
+  | .stored bytes => bytes
+
+def InputKey.agrees (old : InputKey) (data : Json) : Bool :=
+  match old with
+  | .fresh saved => saved.get == data
+  | .stored bytes => bytes == data.compress
+
 structure Previous extends SavedFrame where
-  key : String
+  key : InputKey
   deriving Inhabited
 
 /-- Callers depend on positional formals. Source origins and local binder spellings
@@ -152,9 +168,7 @@ def Body.details? (b : Body) : Option Json := do
     toJson excluded, toJson (d.tabulate.map (·.location)),
     toJson ((d.args ++ d.locals).map (·.location)), toJson (d.body.map (·.location))]
 
-/-- Compare the full normalized input encoding. A large edit need not keep
-    two sets of decoded instructions and declarations alive at once. -/
-private def logical (k : Admission.Inputs) : String :=
+private def logical (k : Admission.Inputs) : Json :=
   let fields := fun (ss : List Slot) => ss.map fun s => {s with location := none}
   let decl := fun (d : Proc) => {d with
     location := "", sourceSlots := [], args := fields d.args, locals := fields d.locals
@@ -166,7 +180,7 @@ private def logical (k : Admission.Inputs) : String :=
     records := k.records.map fun (r : Record) => {r with fields := r.fields.map fun (f : Field) => {f with location := none}}}
   -- Both normalized procedures are objects. Null denotes an exact copy of decl.
   let same := (key.getObjVal? "body").toOption == (key.getObjVal? "decl").toOption
-  (if same then key.setObjVal! "body" .null else key).compress
+  if same then key.setObjVal! "body" .null else key
 
 structure MemberReads where
   calls : List String
@@ -273,7 +287,7 @@ def packageMemo (identity : String) (saved : Std.HashMap String Previous)
     (refine : CheckedProc → Std.HashSet String → Result CheckedProc) : Admission.Memo :=
   {package := identity, refine, restore := fun key calls => do
     let old ← saved[key.decl.name]?
-    guard (old.key == logical key)
+    guard (old.key.agrees (logical key))
     return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}
 
 def publishRow (describe : DescribeMember) (hidden : Std.HashSet String)
@@ -311,7 +325,8 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
     let image := {headers, slices, members, methods, residents, records := p.records.filter (own.contains ·.origin)}
     let cache := rows.map fun row =>
       let q := row.member.checked
-      let key := if row.reused then saved[row.inputs.decl.name]!.key else logical row.inputs
+      let input := row.inputs
+      let key := if row.reused then saved[input.decl.name]!.key else .fresh (Thunk.mk fun _ => logical input)
       (q.decl.name, (⟨⟨q.unwind,q.occupied,q.implicitForgets⟩,key⟩ : Previous))
     let dependencies := rows.map fun row =>
       (row.member.checked.decl.name, {
