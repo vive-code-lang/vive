@@ -37,7 +37,7 @@ def Need.spelling (n : Need) (want : Option Expr) (m : Memo) :=
 
 def Need.projection (n : Need) (want : Option Expr) (m : Memo) :=
   match want with
-  | some e => if (equivalent? m e).isSome then e else n.spelling want m
+  | some e => if n.substitute e = m.expr then e else if (equivalent? n m e).isSome then e else n.spelling want m
   | none => n.spelling want m
 
 def wanted : Block → Option Expr

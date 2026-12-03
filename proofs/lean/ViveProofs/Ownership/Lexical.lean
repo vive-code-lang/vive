@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Verifier
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Trace
 
 /-!
 # Lexical derivations for owners, host views and framed calls
@@ -90,6 +90,17 @@ the next source action. `Exact.Certificate.emits_iff` equates
 `Exact.Produces` with the existence of a serial Reference return with
 that outcome, exact public result, memory and provider state. Both
 directions use the typed input and native response conditions above.
+
+`Exact.Certificate.tree_iff` gives the equivalence for each entire
+ordered public invocation tree. A response node contains the
+request, public reply, nested retained invocation, memory and
+provider state at resumption. An opaque worker supplies its public
+reply and resulting state. `Exact.Records` and `Exact.Details`
+associate trees with lexical derivations and physical histories,
+respectively. The tree theorem permits nondeterministic suppliers.
+`Exact.Certificate.history_iff` projects the direct replies of the
+root in order. `Exact.produces_recorded` and `Exact.emits_recorded`
+recover the ordinary results by existentially quantifying the tree.
 -/
 namespace ViveProofs.Ownership.Lexical
 open Vive.Core Reference Vive.Compiler.Correspondence

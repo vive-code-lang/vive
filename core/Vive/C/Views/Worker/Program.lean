@@ -15,6 +15,7 @@ structure Saved where
 
 inductive Next where
   | go (worker : Worker) (f : Frame) (stack : List Saved)
+  | writing (worker : Worker) (f : Frame) (place : Scalar.Place) (lo : UInt64) (finish : String) (stack : List Saved)
   | stop (ok : Bool) (slots : Slots) (heap : Heap)
   | undefined
 
@@ -32,8 +33,19 @@ def enter (find : Resolver) (site : Call.Site) (caller : Worker) (s : Slots) (m 
   let w ← select find target args
   return .go w (initial w args m) (⟨caller,s,routes,site⟩::stack)
 
+def first (p : Product) (w : Worker) (f : Frame) (stack : List Saved) : Next :=
+  match p.prepare w.vars f.slots with
+  | none => .undefined
+  | some (updated,lo) => .writing w {f with slots := updated} p.low lo p.finish stack
+
+def last (w : Worker) (f : Frame) (place : Scalar.Place) (lo : UInt64) (finish : String) (stack : List Saved) : Next :=
+  match putWord w.vars f.slots place lo with
+  | none => .undefined
+  | some output => .go w ⟨finish,output,f.heap⟩ stack
+
 def ordinary (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
+  | some (.product p) => first p w f stack
   | some (.call site) => (enter find site w f.slots f.heap stack).getD .undefined
   | _ => match step w f host with
     | .running f => .go w f stack
@@ -50,13 +62,16 @@ def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
     | some label => ordinary find w {f with label} stack host
   | _ => ordinary find w f stack host
 
+def runFrom (find : Resolver) (host : ByteIO.Host) : Nat → Next → Status
+  | _,.stop ok s m => .returned ok s m
+  | _,.undefined => .undefined
+  | 0,.go _ f _ | 0,.writing _ f .. => .running f
+  | n+1,.go w f stack => runFrom find host n (advance find w f stack host)
+  | n+1,.writing w f place lo finish stack => runFrom find host n (last w f place lo finish stack)
+
 def execute (find : Resolver) (fuel : Nat) (w : Worker) (f : Frame) (stack : List Saved)
-    (host : ByteIO.Host := Packed.portable) : Status := match fuel with
-  | 0 => .running f
-  | n+1 => match advance find w f stack host with
-    | .go w f stack => execute find n w f stack host
-    | .stop ok s m => .returned ok s m
-    | .undefined => .undefined
+    (host : ByteIO.Host := Packed.portable) : Status :=
+  runFrom find host fuel (.go w f stack)
 
 def launch (find : Resolver) (target : Option Callable) (fuel : Nat) (args : Slots) (heap : Heap)
     (host : ByteIO.Host := Packed.portable) : Status :=

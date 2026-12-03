@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Verifier
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Trace
 import Vive.Compiler.Correspondence.Marked.Report
 
 namespace Vive.Compiler.Correspondence.Lexical.Owned
@@ -10,6 +10,8 @@ private def proved (both : Bool) : Value :=
   let direction := if both then "equivalence" else "referenceToSource"
   let extra := if both then
     ["Vive.Compiler.Correspondence.Lexical.Owned.Exact.Certificate.emits_iff",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Certificate.tree_iff",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Certificate.history_iff",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Certificate.projection",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.exhaustive_passes",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.granted_value",
@@ -22,6 +24,7 @@ private def proved (both : Bool) : Value :=
   let result := if both then
     "A finite lexical result or refusal exists exactly when the selected Reference worker returns the same outcome, every declared result lane, current nominal view and edit grants, final memory and provider state"
     else "Each ordinary serial Reference return has a lexical source derivation with the same outcome, prescribed result values, final memory and provider state"
+  let tree := if both then ["The complete public response tree agrees, including the request, public reply, intermediate memory and provider state at each resumption, recursively through retained helpers"] else []
   let proof := ProofReport.proved
     (extra ++ ["Vive.Compiler.Correspondence.Lexical.Owned.Certificate.backward",
      "Vive.Compiler.Correspondence.Lexical.Owned.program_authored",
@@ -29,10 +32,10 @@ private def proved (both : Bool) : Value :=
      "Vive.Compiler.Correspondence.Lexical.Owned.Effects.answer",
      "Vive.Compiler.Correspondence.Lexical.Owned.Effects.sequence",
      "Vive.Compiler.Correspondence.Lexical.Owned.Effects.textDecision"])
-    [result,
+    ([result] ++ tree ++ [
      "Every selected authored value helper has its own lexical derivation, recursively, with its actual arguments. The branch and cleanup decisions follow its replies",
      "A direct release applies the resource’s disposal to the current memory. Removing a temporary word or borrowed byte view preserves the memory",
-     "Calls across the source boundary use the actual transition of a selected Core worker or native provider"]
+     "Calls across the source boundary use the actual transition of a selected Core worker or native provider"])
     ["Retained resolved value declarations, their layouts and provider signatures",
      "Inputs have the declared shapes and entry occupancy. Native replies meet their declared exit and payload contracts"]
   ProofReport.withField proof "direction" (encode direction)
