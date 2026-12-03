@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Objects.Machine.State
+import Vive.C.Objects.Machine.Scoped
 import Vive.C.Views.Transfer
 
 namespace Vive.C.Objects.Machine
@@ -12,6 +12,7 @@ inductive Block where
   | assign (dst : Place) (rhs : Expr) (target : String)
   | branch (test : Expr) (yes no : String)
   | byte (test : Option Expr) (access : Views.Transfer)
+  | fragment (f : Scalar.Fragment)
   | object (cmd : Command)
   deriving DecidableEq, Repr
 
@@ -27,7 +28,7 @@ private def parsePlain : Tokens → Option Block
     | ⟨[],[],label⟩ => return .jump label
     | ⟨[],[.assign (.outer p) x],label⟩ => return .assign p x label
     | ⟨[],[.branch t y],n⟩ => return .branch t y n
-    | _ => none
+    | _ => return .fragment f
 
 def parseBlock (reg : Declarations.Registry) (w : Worker) (tokens : Tokens) : Option Block := do
   if let some f := Parser.fragment tokens then
@@ -78,6 +79,7 @@ def Block.eval (vars : Vars) (values : Slots) (m : Memory) (bases : Bases) : Blo
     let flag ← test vars values t
     return .running ⟨if flag then y else n,values,m⟩
   | .byte cond_ t => (Machine.access vars values m bases t cond_).map .running
+  | .fragment f => Machine.fragment vars values m f
   | .object cmd => (Machine.object vars values bases m cmd).map .running
 
 def step (code : Code) (base : Bases) (f : Frame) :=

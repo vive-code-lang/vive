@@ -23,8 +23,6 @@ theorem Live.derived (h : Live alignments base m d stride) (same : next.region =
 theorem Live.after (h : Live alignments base m d stride) : Live alignments base (rewritten t m v i val) d stride :=
   ⟨h.resident.edited,by rw [rewritten_extent (show d.region < m.regions.size from h.resident.valid.1)]; exact h.span,h.alignment⟩
 
-def Normal (t : Storage) (bits : UInt64) := intWord ((ctype t).convert bits.toNat) = bits
-
 theorem word_cast (n : UInt64) : intWord n.toNat = n := by
   have := intWord_nat (n.toNat : Int)
   have := UInt64.toNat_lt n

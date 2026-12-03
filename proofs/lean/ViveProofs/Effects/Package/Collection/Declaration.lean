@@ -43,17 +43,17 @@ private theorem typed {f : FunctionDecl} (ret : f.result = some r) (pass : f.par
 
 private theorem noted (m : Interface) (n p s b) : Extends m [] (m.noteProcedure n p s b) := by
   unfold Interface.noteProcedure
-  split <;> exact untouched rfl rfl (fun _ => rfl)
+  split <;> exact untouched rfl rfl (fun _ => rfl) id
 
 private theorem scheme (m : Interface) (k v) : Extends m [] {m with schemes := m.schemes.insert k v} :=
-  untouched rfl rfl (fun _ => rfl)
+  untouched rfl rfl (fun _ => rfl) id
 
 theorem imported (read : Interface.collectImport path m i = .ok out) : Extends m [] out := by
   unfold Interface.collectImport at read
   repeat' first
     | split at read
     | contradiction
-    | (cases read; exact untouched rfl rfl (fun _ => rfl))
+    | (cases read; exact untouched rfl rfl (fun _ => rfl) id)
 
 theorem declaration (read : Interface.collectDeclaration u path body text state d = .ok out) :
     Shape body d ∧ Extends state.1 (entry? body d).toList out.1 := by
@@ -106,6 +106,6 @@ theorem declaration (read : Interface.collectDeclaration u path body text state 
     repeat' first
       | split at read
       | contradiction
-      | (cases read; exact ⟨True.intro,untouched rfl rfl (fun _ => rfl)⟩)
+      | (cases read; exact ⟨True.intro,untouched rfl rfl (fun _ => rfl) id⟩)
 
 end ViveProofs.Effects.Package.Collection

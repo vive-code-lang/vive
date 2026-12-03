@@ -15,7 +15,7 @@ def atomic (op : Core.Op) := Views.atom op || extra op
 
 theorem allowed (rule : Rule q pc ctx (.step op y n) b) : atomic op := by
   cases rule with
-  | load | object => rfl
+  | load | object | integer => rfl
   | compute w _ _ => rw [←w.same]; cases w.formula <;> rfl
   | plain h =>
     unfold plain at h
