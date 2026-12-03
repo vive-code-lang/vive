@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Mapped.Worker.Parser.Expressions
+import Vive.C.Mapped.Owners.Parser
 import Vive.C.Mapped.Worker.Types
 import Vive.C.Scalar.Header.WordHelper
 
@@ -68,6 +68,8 @@ private def aggregate (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   return (.product op f.next,tail)
 
 def block (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
+  if vs.any (·.ty == .owner) then
+    if let some (op,tail) := Owners.Parser.operation vs ts then return (.owner op,tail)
   if let some (site,rest) := Scalar.Parser.invocation ts then
     return (← invoke vs site,rest)
   match ts with
