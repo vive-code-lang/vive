@@ -37,24 +37,16 @@ theorem materialize (ok : Ready p scope ms d visible b)
       obtain ⟨⟨places,name⟩,used,h⟩ := bind_ok h
       cases h
       exact prior.trans ((preserved_literal val).trans (preserved_actual used))
-  have want := names_width arity
-  have width : bound.size = f.args.length := by
-    have len := counted (fun st : MProd Builder (Array (Option String)) => st.2.size) first (by
-      rintro ⟨n,s⟩ ⟨st,ps⟩ _ hit
-      dsimp only at hit
-      repeat' first | obtain ⟨_,_,hit⟩ := bind_ok hit | split at hit | cases hit; exact ⟨_,rfl,by simp⟩)
-    simpa [want] using len
   obtain ⟨ops,spelling,rest⟩ := bind_ok rest
   have current := ok.move outer
   have mapped : (bound.toList.zipIdx).mapM (spell (firstB.frame visible)) = .ok ops := spelling
-  obtain ⟨size,pending⟩ := inputs mapped
-  simp only [Array.length_toList,width] at size
+  have pending := inputs mapped
   rw [current.1.frame] at pending
   obtain ⟨ts,_,rest⟩ := bind_ok rest
   obtain ⟨⟨xs,second,loans,drops,labels⟩,loop,rest⟩ := bind_ok rest
   let start : Work := ⟨#[],firstB,{},#[],#[]⟩
   have init : Working firstB start := ⟨rfl,rfl,.initial _⟩
-  have done := fill (Working firstB) (fun st => st.2.1.slots.size) MProd.fst init pending size loop (by
+  have done := fill (Working firstB) (fun st => st.2.1.slots.size) MProd.fst init pending loop (by
     rintro op s pos ⟨args,work,descs,ds,ns⟩ step ⟨g,t,u⟩ valid h
     dsimp only at h g t u
     cases op with
@@ -69,8 +61,6 @@ theorem materialize (ok : Ready p scope ms d visible b)
       have original : i < firstB.slots.size := by simpa [Homes.frame] using available.1
       have index : i < work.slots.size := Nat.lt_of_lt_of_le original u.temps.size
       try simp only at h
-      split at h <;> try contradiction
-      rename_i allowed
       split at h
       · cases h
         exact ⟨_,_,rfl,⟨g,t,u.push _ rfl⟩,by simp,rfl,plain (by simp)⟩
@@ -82,15 +72,15 @@ theorem materialize (ok : Ready p scope ms d visible b)
         · cases h
           have lt : lease < work.slots.size + 1 := by dsimp [lease]; omega
           exact ⟨_,_,rfl,⟨g,t,(u.push _ rfl).record i lower (by simpa using lt)⟩,by simp,rfl,
-            carry (by simpa using lt) available located allowed⟩
+            carry (by simpa using lt) available located⟩
         · rename_i diff
           have lt : lease < work.slots.size := by
             dsimp only [lease]; simp only [beq_iff_eq] at diff; omega
           split at h <;> cases h
-          · exact ⟨_,_,rfl,⟨g,t,u.upgrade _⟩,by simp,rfl,carry (by simpa using lt) available located allowed⟩
-          · exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry lt available located allowed⟩
+          · exact ⟨_,_,rfl,⟨g,t,u.upgrade _⟩,by simp,rfl,carry (by simpa using lt) available located⟩
+          · exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry lt available located⟩
       · cases h
-        exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry index available located allowed⟩)
+        exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry index available located⟩)
   obtain ⟨st,_,args,eq,seq,in_⟩ := done
   change xs.toList = args at eq
   subst args

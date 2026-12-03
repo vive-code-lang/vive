@@ -154,20 +154,48 @@ def Check.callTypes (callee : Proc) (d : Proc) (spelled : List Ty)
             return receiver :: family.types args
   inferredCallTypes callee.name callee.params bindings
 
-def Check.resolveCall (p : Program) (methods : MethodTable) (d callee : Proc) (types : List Ty)
+/-- Find the concrete declaration selected by a fixed binding or a
+    float-family application. Other calls keep their lexical header. -/
+def Check.specialization (methods : MethodTable) (d : Proc) (types : List Ty) : Result (Option String) := do
+  if d.floatFamily then
+    let [Ty.fp precision] := types | throw s!"'{d.name}' requires one concrete f32 or f64 argument"
+    return some (d.floatInstanceName precision)
+  if d.isMethod || !d.params.isEmpty then return methods.target? d.name types
+  return none
+
+def Check.callTarget (p : Program) (methods : MethodTable) (d : Proc) (types : List Ty) : Result (Proc × List Ty) := do
+  let some name ← specialization methods d types | return (d,types)
+  let target ← findProc p name
+  unless target.params.isEmpty do throw s!"'{name}' expects {target.params.length} type arguments"
+  return (target,[])
+
+def Check.checkFrameArg (d requested target : Proc) (i : Nat) (window : Option CallWindow) (formal : Slot) : Result Unit := do
+  if window.isSome && !formal.ty.isByteView then throw "byte window requires a byte formal"
+  if !formal.live && formal.ty.isByteView then
+    unless (slotAt d i).ty == formal.ty && window.isNone do throw "a byte view result needs its exact descriptor type"
+  let actual := (slotAt d i).brand
+  let owned := fun (b : Option Vive.Core.IR.FieldIdentity) => b.all (·.owner == d.origin)
+  unless actual == formal.brand || (d.origin == requested.origin && d.origin == target.origin &&
+      owned actual && owned formal.brand) do
+    throw s!"frame mismatch calling '{requested.name}' at '{formal.name}'"
+
+/-- Visit the issued slots in declaration order. Both lists must end
+    together for every argument to have a checked formal position. -/
+def Check.checkFrameArgs (d requested target : Proc) : List (Nat × Option CallWindow) → List Slot → Result Unit
+  | [], [] => pure ()
+  | (i,w) :: more, f :: fs => do
+    checkFrameArg d requested target i w f
+    checkFrameArgs d requested target more fs
+  | _, _ => throw s!"'{target.name}' expects {target.args.length} arguments"
+
+def Check.resolveCall (p : Program) (methods : MethodTable) (d requested : Proc) (types : List Ty)
     (actuals : List (Nat × Option CallWindow)) : Result Op := do
-  let name := callee.name
-  unless callee.params.length == types.length do throw s!"'{name}' expects {callee.params.length} type arguments"
-  let bindings := callee.params.zip types
+  unless requested.params.length == types.length do throw s!"'{requested.name}' expects {requested.params.length} type arguments"
   types.forM (validTy p d.params false)
-  Requirements.checkArguments p.records callee bindings
-  for ((i,window), formal) in actuals.zip callee.args do
-    if !formal.live && formal.ty.isByteView then
-      unless (slotAt d i).ty == formal.ty && window.isNone do throw "a byte view result needs its exact descriptor type"
-    let actual := (slotAt d i).brand
-    let owned := fun (b : Option Vive.Core.IR.FieldIdentity) => b.all (·.owner == d.origin)
-    unless actual == formal.brand || (d.origin == callee.origin && owned actual && owned formal.brand) do
-      throw s!"frame mismatch calling '{name}' at '{formal.name}'"
+  Requirements.checkArguments p.records requested (requested.params.zip types)
+  let (callee,types) ← callTarget p methods requested types
+  let bindings := callee.params.zip types
+  checkFrameArgs d requested callee actuals callee.args
   let indices := actuals.map Prod.fst
   let windows := actuals.filterMap Prod.snd
   if windows.isEmpty then
@@ -176,14 +204,6 @@ def Check.resolveCall (p : Program) (methods : MethodTable) (d callee : Proc) (t
     checkWindowArgs d (actuals.zipWith (fun (i, w) (f : Slot) =>
       ⟨i, f.ty.subst bindings, w⟩) callee.args)
     checkPositionWindows callee windows
-  if callee.floatFamily then
-    let [Ty.fp precision] := types | throw s!"'{name}' requires one concrete f32 or f64 argument"
-    return .call (callee.floatInstanceName precision) [] indices windows
-  -- Binding tuples are concrete. A known implementation gives flow and fault
-  -- checking its exact effects; open calls are resolved at reachable instances.
-  if callee.isMethod || !callee.params.isEmpty then
-    if let some target := methods.target? callee.name types then
-      return .call target [] indices windows
   return .call callee.name types indices windows
 
 end Vive.Core

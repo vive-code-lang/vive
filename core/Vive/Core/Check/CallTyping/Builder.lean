@@ -39,25 +39,6 @@ theorem literal (done : Builder.literal b d line n = .ok (c,key)) : Grows b c :=
   unfold Builder.literal at done
   repeat' first | obtain ⟨_,_,done⟩ := bind_ok done | split at done | cases done; rfl
 
-theorem names_width (hit : Vive.Source.Call.bind call name locals arity = .ok names) : names.length = arity := by
-  simp only [Vive.Source.Call.bind] at hit
-  split at hit <;> try contradiction
-  cases hit
-  exact eq_of_beq (by assumption)
-
-theorem counted {step : α → σ → Result (ForInStep σ)} {xs : List α} (count : σ → Nat)
-    (run : forIn xs init step = .ok out)
-    (push : ∀ x a v, step x a = .ok v → ∃ b, v = .yield b ∧ count b = count a + 1) :
-    count out = count init + xs.length := by
-  induction xs generalizing init with
-  | nil => cases run; rfl
-  | cons x xs ih =>
-    rw [List.forIn_cons] at run
-    obtain ⟨_,m,run⟩ := bind_ok run
-    obtain ⟨_,rfl,change_⟩ := push _ _ _ m
-    rw [ih run,change_,List.length_cons]
-    omega
-
 /-- The base of a descriptor may be a freshly allocated temporary,
     while both coordinates name slots in the preceding frame. -/
 def Available (base : Homes.Frame) (size : Nat) (a : Actual) :=
@@ -71,27 +52,28 @@ theorem Available.bounds (use_ : Available base n a) (pref : base <+: final_) (s
 
 theorem fill {step : (Operand × Slot) × Nat → σ → Result (ForInStep σ)}
     (inv : σ → Prop) (size : σ → Nat) (items : σ → Array Actual)
-    (init_ : inv init) (ins : Inputs base pos ops) (width : ops.length = fs.length)
+    (init_ : inv init) (ins : Inputs base pos ops)
     (run : forIn ((ops.zip fs).zipIdx pos) init step = .ok out)
     (push : ∀ op formal j a v, inv a → Pending base j op → step ((op,formal),j) a = .ok v →
       ∃ b x, v = .yield b ∧ inv b ∧ size a ≤ size b ∧ items b = (items a).push x ∧
-        Located j x formal ∧ Available base (size b) x) :
+        Positioned j x ∧ Available base (size b) x) :
     inv out ∧ size init ≤ size out ∧ ∃ xs, (items out).toList = (items init).toList ++ xs ∧
-      Sequence pos xs fs ∧ ∀ x ∈ xs, Available base (size out) x := by
+      Order pos xs ∧ ∀ x ∈ xs, Available base (size out) x := by
   induction ins generalizing fs init with
   | nil =>
-    cases fs <;> try contradiction
     cases run
     exact ⟨init_,Nat.le_refl _,[],(List.append_nil _).symm,.nil,by simp⟩
   | @cons k op more hold later ih =>
     cases fs with
-    | nil => contradiction
+    | nil =>
+      cases run
+      exact ⟨init_,Nat.le_refl _,[],(List.append_nil _).symm,.nil,by simp⟩
     | cons s fs =>
       change forIn (((op,s),k)::(more.zip fs).zipIdx (k+1)) init step = _ at run
       rw [List.forIn_cons] at run
       obtain ⟨_,made,rest⟩ := bind_ok run
       obtain ⟨b,x,rfl,checked,old,suffix,at_,bound⟩ := push op s k init _ init_ hold made
-      obtain ⟨last,after,xs,join,seq,all⟩ := ih checked (Nat.succ.inj width) rest
+      obtain ⟨last,after,xs,join,seq,all⟩ := ih checked rest
       exact ⟨last,Nat.le_trans old after,x::xs,by rw [join,suffix]; simp,
         .cons at_ seq,List.forall_mem_cons.mpr ⟨bound.weaken after,all⟩⟩
 

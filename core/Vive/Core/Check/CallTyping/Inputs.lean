@@ -38,8 +38,6 @@ private theorem index (got : slotIndex d name = .ok i) : i < (Homes.cells d).len
   obtain ⟨m,rfl⟩ := (slotIndex_iff ..).mp got
   simpa [Homes.cells] using List.idxOf_lt_length m
 
-def Positioned (pos : Nat) (a : Actual) := ∀ w, a.2 = some w → w.position = pos
-
 theorem actual (run : callActual d name pos = .ok a) : Bounds (Homes.cells d) a ∧ Positioned pos a := by
   simp only [callActual,pure_bind] at run
   split at run
@@ -79,16 +77,15 @@ private theorem spelled (ok : spell d (name,k) = .ok op) : Pending (Homes.cells 
   exact actual bound
 
 theorem inputs {names : List (Option String)} (run : (names.zipIdx k).mapM (spell d) = .ok ops) :
-    ops.length = names.length ∧ Inputs (Homes.cells d) k ops := by
+    Inputs (Homes.cells d) k ops := by
   induction names generalizing k ops with
-  | nil => cases run; exact ⟨rfl,.nil⟩
+  | nil => cases run; exact .nil
   | cons name names ih =>
     change ((name,k)::names.zipIdx (k+1)).mapM (spell d) = _ at run
     rw [List.mapM_cons] at run
     obtain ⟨_,one,run⟩ := bind_ok run
     obtain ⟨_,many,run⟩ := bind_ok run
     cases run
-    obtain ⟨width,more⟩ := ih many
-    exact ⟨congrArg Nat.succ width,.cons (spelled one) more⟩
+    exact .cons (spelled one) (ih many)
 
 end Vive.Core.Check.CallTyping

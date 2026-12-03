@@ -106,7 +106,6 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
   for ((operand,formal),pos) in bound do
     match operand with
     | .place n i w =>
-      if w.isSome && !formal.ty.isByteView then throw "byte window requires a byte formal"
       if freshByteResult formal w && ResultSlots.overridden last.get i pos then
         let temp := unusedResult pc pos
         let slot := b.slots[i]!

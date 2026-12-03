@@ -11,6 +11,12 @@ abbrev Actual := Nat × Option CallWindow
 def indices (xs : List Actual) := xs.map Prod.fst
 def projections (xs : List Actual) := xs.filterMap Prod.snd
 
+def Positioned (pos : Nat) (a : Actual) := ∀ w, a.2 = some w → w.position = pos
+
+inductive Order : Nat → List Actual → Prop where
+  | nil : Order i []
+  | cons (located : Positioned i a) (more : Order (i+1) xs) : Order i (a::xs)
+
 def Located (i : Nat) (a : Actual) (s : Slot) :=
   ∀ w, a.2 = some w → w.position = i ∧ s.ty.isByteView = true
 
