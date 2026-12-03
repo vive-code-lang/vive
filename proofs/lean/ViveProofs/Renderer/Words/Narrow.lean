@@ -2,6 +2,7 @@
 import Vive.Core.StoredWordBounds
 import Vive.Core.WordNarrow
 import ViveProofs.Renderer.Words.Formula
+import ViveProofs.Renderer.Words.LowBits
 
 /-! A narrower C computation is exact when the operand bounds at this
     reached instruction exclude discarded bits and excessive shifts. -/
@@ -145,11 +146,36 @@ theorem exact_expr (visit : Vive.Analysis.Visit (RawStep q policy) start pc slot
     · exact arg_value live (typed _ (by simp [Formula.args])) ht u
     · exact arg_value live (typed _ (by simp [Formula.args])) hn v
 
+private theorem small_mask (bound : LowWord.smallMask arg) (read : readArg slots arg = .ok value_) :
+    value_.toNat < 2^32 := by
+  cases arg with
+  | reg => contradiction
+  | lit n =>
+    cases read
+    exact of_decide_eq_true bound
+
+theorem mask_eval (live : Aligned w addr store slots) (typed : f.typed w) (checked : f.mask32 w = some e)
+    (found : value slots f = .ok result) : Eval ((State.mk store temps).lookup addr) e .u32 result.toNat := by
+  unfold Formula.mask32 at checked
+  split at checked <;> try contradiction
+  obtain ⟨ok,rest⟩ := allowed checked
+  obtain ⟨_,left,c⟩ := Option.bind_eq_some.mp rest
+  obtain ⟨_,right,eq⟩ := Option.bind_eq_some.mp c
+  cases eq
+  obtain ⟨_,a,more⟩ := Result.bind_ok found
+  obtain ⟨_,b,eq⟩ := Result.bind_ok more
+  cases eq
+  apply LowBits.mask (arg_value live (typed _ (.head _)) left a) (arg_value live (typed _ (.tail _ (.head _))) right b)
+  rcases Bool.or_eq_true_iff.mp ok with small | small
+  · exact .inl (small_mask small a)
+  · exact .inr (small_mask small b)
+
 theorem target_eval (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
     (live : Aligned w addr store slots) (typed : f.typed w) (checked : Target q pc w f e)
     (found : value slots f = .ok result) : ∃ t, Eval ((State.mk store temps).lookup addr) e t result.toNat := by
   cases checked with
   | ordinary ok => exact formula_eval live typed ok found
+  | masked ok => exact ⟨.u32,mask_eval live typed ok found⟩
   | narrow plan ok => exact exact_expr visit live typed ok found
 
 end ViveProofs.Renderer.Words.Narrow
