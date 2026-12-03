@@ -76,4 +76,23 @@ theorem active (ok : supports (thread a)) (ran : Scheduler.active p cfg policy a
     rw [ordinary (a := thread a) pc ok]
     simp only [thread,move,Except.map,before,after]
 
+/-- Operations projected by the serial and scheduled machines once
+    a bank preflight, if present, agrees with the serial allocator. -/
+def exposed (d : Proc) (i : Instr) := allowed d i || (Scheduler.allocation? d i).isSome
+
+theorem activePermitted {a : Activation} (pc : a.frame.proc.code[a.frame.pc]? = some ins)
+    (ok : exposed a.frame.proc.decl ins) (permit : Confluence.Permit cfg a) (ran : Scheduler.active p cfg policy a w = .ok (u,z)) :
+    advance p cfg policy (thread a) w.memory = .ok (job u,z.memory) := by
+  rcases Bool.or_eq_true_iff.mp ok with simple | alloc
+  · exact active (by simpa only [supports,thread,pc,Option.any_some] using simple) ran
+  · have use_ : direct ins ∧ Scheduler.active p cfg policy a w = Scheduler.advanceFrame p cfg policy a w := by
+      simp only [Scheduler.active,Interleaving.hit pc]
+      cases ins <;> try contradiction
+      rename_i op _ _
+      cases op <;> first | contradiction | exact ⟨rfl,rfl⟩
+    rw [use_.2] at ran
+    obtain ⟨_,moved,body,mem⟩ := Confluence.permitted permit ran
+    rw [agrees (a := thread a) pc use_.1]
+    simp only [thread,moved,Except.map,body,mem]
+
 end ViveProofs.Concurrency.Interference
