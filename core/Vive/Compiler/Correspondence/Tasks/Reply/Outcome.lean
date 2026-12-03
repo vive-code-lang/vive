@@ -33,6 +33,19 @@ theorem classify_append : classify code (xs ++ ys) = combine (classify code xs) 
 
 def fields (slots : Slots) (positions : List Nat) := positions.map (slots[·]!)
 
+theorem Copies.fields {saved : Slots} (c : Copies saved.size args src dst) :
+    fields (restoreArgs saved args out) dst = fields out src := by
+  induction dst generalizing src with
+  | nil => cases src <;> first | rfl | cases c
+  | cons i is ih =>
+    cases src with
+    | nil => cases c
+    | cons j js =>
+      have hit := indexed (returned := out) (List.cons.inj c).1
+      have get : (restoreArgs saved args out)[i]! = out[j]! := by
+        simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,hit]
+      exact (List.cons.injEq ..).mpr ⟨get,ih (List.cons.inj c).2⟩
+
 def Buffer.code (b : Buffer) (slots : Slots) := b.status.elim (Library.word 0) (slots[·]!)
 
 def Buffer.outcome (b : Buffer) (tag : Bool) (slots : Slots) :=

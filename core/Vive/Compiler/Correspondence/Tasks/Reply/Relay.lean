@@ -12,12 +12,17 @@ def origin (width : Nat) (args : List Nat) (i : Nat) :=
 abbrev Copies (n : Nat) (args src dst : List Nat) :=
   dst.map (origin n args) = src.map some
 
+theorem indexed {saved returned : Slots} {i j : Nat} (where_ : origin saved.size args i = some j) :
+    (restoreArgs saved args returned)[i]? = some returned[j]! := by
+  have tracks := (Tracks.empty (eval := fun k : Nat => returned[k]!) (slots := saved) rfl).recorded
+    (args := args) (returned := returned) id (fun _ => rfl)
+  exact tracks.cell _ _ where_
+
 theorem copied {saved returned : Slots} {i j : Nat}
     (where_ : origin saved.size args i = some j) (val : returned[j]? = some x) :
     (restoreArgs saved args returned)[i]? = some x := by
-  have tracks := (Tracks.empty (eval := fun k : Nat => returned[k]!) (slots := saved) rfl).recorded
-    (args := args) (returned := returned) id (fun _ => rfl)
-  simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,val] using tracks.cell _ _ where_
+  rw [indexed where_]
+  simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,val]
 
 theorem Copies.restored {saved : Slots} (copies : Copies saved.size args src dst)
     (reads : Reports v src expected out) :
