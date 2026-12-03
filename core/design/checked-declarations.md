@@ -334,10 +334,13 @@ identify the source procedure and constants used to specialize its body.
 the chosen values at the indicated argument positions. The execution proof
 carries them through parked callers, including recursive activations.
 
-For discarded local assignments, the validator checks that each original
-read has a live word operand, every remaining
-operation uses only visible slots, and no erased value has a release
-effect. This [projection](../Vive/Compiler/Optimization/Reader.lean)
+[The frame relation](../Vive/Compiler/Optimization/Differences.lean)
+tracks slots after an assignment disappears. Both their previous and
+new values must be safe to forget during fault cleanup. Another write
+can make a position visible again. A checked load does so on success
+and keeps the old value on refusal. The validator checks that every
+returned argument agrees and every operation reads equal inputs.
+This [projection](../Vive/Compiler/Optimization/Reader.lean)
 requires typed inputs. Its provider obligations are listed with the
 claim. Try `./dev coverage surface/spec/examples/checked-division.vive quotient`.
 

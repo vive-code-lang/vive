@@ -56,7 +56,7 @@ theorem Valid.local_keeps (valid : Valid r p width) (inserted : allowed p.script
     cases h : r.row with
     | none => simp
     | some row =>
-      obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,dst,src⟩ := valid.rows row (by simp [h])
+      obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,dst,src⟩ := valid.rows row (by simp [h])
       have held : onRegister (Homes.stable op) r.first := by
         cases key : r.first with
         | lit _ => rfl

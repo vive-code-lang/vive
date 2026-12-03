@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Exports
+import ViveProofs.Renderer.Hosted.Adapter
 
 /-! Replay a public result from a retained source, including refusal
     at input validation and refusal inside the worker. -/
@@ -63,3 +64,22 @@ run_cmd
   let (graph,_) ← IO.ofExcept (input.prepareRoots "main")
   let e ← IO.ofExcept (Exports.Executable.read input graph)
   unless e.execute 30 == .exited 0 "31\n" do throwError "incorrect main result after the table call"
+
+open Vive.Core.Native.ScalarC.Hosted Vive.C.Scalar.Foreign in
+run_cmd
+  let path ← IO.FS.realPath "../../core/bench/scalar-inputs/foreign.vive"
+  let p ← Vive.Compiler.load path
+  let req : Vive.Compiler.Rendered.Request := {symbol := "vive_entry", options := {trusted := [path.toString]}}
+  let product ← IO.ofExcept (req.emit p "foreign_inputs")
+  let texts := product.unit.definitions
+  let some h := texts.findSome? Parser.read | throwError "missing foreign adapter"
+  let a ← IO.ofExcept (inspect (catalog p) p texts "probe" h.name)
+  unless decide (Prototype product.unit.declarations a.handler) do throwError "incorrect provider prototype"
+  let store := fun i => some (Vive.C.Scalar.Cell.mk .u64 [3,7,43,91][i]? true)
+  let host := fun symbol args => if symbol == "vive_probe_words" && args == #[some 3,some 7,some 43,none]
+    then Reply.mk true #[none,none,none,some 17] else ⟨false,#[]⟩
+  let some (true,out) := invoke texts h.name store host | throwError "incorrect external request"
+  unless (out 3).bind (·.contents) == some 17 do throwError "missing published stage"
+  let some (false,old) := invoke texts h.name store (fun _ _ => ⟨false,#[]⟩) | throwError "refusal read a vacant stage"
+  unless old 3 == store 3 do throwError "changed output on provider refusal"
+  if (invoke texts h.name store fun _ _ => ⟨true,#[]⟩).isSome then throwError "read an unwritten promised result"

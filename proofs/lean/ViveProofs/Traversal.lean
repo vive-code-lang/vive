@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Iteration.Programs
-import Vive.Compiler.Correspondence.WindowCalls
+import Vive.Compiler.Correspondence.Iteration.Calls
 import ViveProofs.Surface.Frontend
 
 /-! # Serial range traversal
@@ -26,7 +26,14 @@ import ViveProofs.Surface.Frontend
     identifies its child descriptor and the worker history. For an
     ordinary worker `Performs.parent` follows the saved parent back to
     the caller. `Reference.Machine.leave_window` also identifies the
-    memory resumed after either worker return. -/
+    memory resumed after either worker return.
+
+    Use `Iteration.certifyCalls` with the selected worker name to
+    observe a range at the moment its callback returns. The reader
+    checks that each continuing lap passes through one such invocation.
+    `CallRange.returned` relates the receipt indices to the actual
+    returned-call events in order. `Valid.callPrefix` and
+    `Valid.callExact` select an activation from that history. -/
 
 namespace ViveProofs.Traversal
 open Vive.Core Reference Vive.Compiler.Correspondence
