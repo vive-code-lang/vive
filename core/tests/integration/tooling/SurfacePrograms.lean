@@ -192,7 +192,26 @@ private def skippedCleanup : IO Unit := do
     definition := fun n => if n == entry then some changed else source.definition n}}
   if (context.worker entry).isOk then throw (IO.userError "lost a reachable finalizer")
 
+/-- Compare the selected worker with a changed *authored* exit or guard.
+    The fixture still resolves to a framed command program in either case. -/
+private def framedSyntax : IO Unit := do
+  let files ← Source.load "tests/integration/source_forms/frame_places.vive"
+  let p ← IO.ofExcept (Compiler.fromFiles files)
+  let catalog := fileCatalog files p
+  for (name, before, after) in [("tagged", "-%", "+%"), ("split", "7", "8"), ("increment", "!=", "==")] do
+    let (g, names) ← IO.ofExcept (p.prepareRoots name)
+    let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
+    discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
+    let q ← IO.ofExcept (g.procedure name)
+    let .ok (some (.framed s)) := catalog name | throw (IO.userError s!"missing {name}")
+    let tokens := s.body.tokens.map fun t => if t.text == before then {t with text := after} else t
+    let wrong := {s with body := {s.body with tokens}}
+    let commands ← IO.ofExcept (Framed.script wrong p name q.decl.origin)
+    if (Frame.certifyCommands v.context g q (.ok commands)).isOk then
+      throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
+
 def main : IO Unit := do
+  framedSyntax
   mixed
   edits aliases [("copies","y = 0","y = 1"),("allocate","data,x,y","data,y,x")]
   edits window [("subview","[i..j]","[j..i]"),("cut","[i..j]","[j..i]")]
