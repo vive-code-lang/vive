@@ -6309,3 +6309,5 @@ Interface review at `08972e2eaf49be9054d8093d2b4daf579b6c0e42`: Reviewed scalar 
 Interface review at `91fb6caa5fe09ad54b8d5154c591027070cf887c`: Ordered loops can use exits that preserve the live descriptor. Sparse lookup keeps its occupancy check and can read an in-bounds successor early. Neither change alters source syntax or the native calling convention.
 
 Interface review at `3762c20126a5a14886d8cc958d38b0374b5ee14e`: Review native exports, package emission, C++ linkage and BF16 row conversion.
+
+Interface review at `ca3802140b85997a67a21c916b7bdbb732252fa8`: Reviewed the checked integer plans and their use by the native emitter (VC-001, VC-016), the proofs for expression evaluation and control flow (VC-002, VC-015), and the ownership and scheduler proofs (VC-004, VC-008, VC-010). The plan theorem relates the selected integer operation to Reference execution. C rendering and platform execution remain trusted.

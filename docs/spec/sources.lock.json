@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3762c20126a5a14886d8cc958d38b0374b5ee14e",
+  "reviewed_commit": "ca3802140b85997a67a21c916b7bdbb732252fa8",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -5098,5 +5098,5 @@
       "path": "core/tests/integration/object_providers/check.py"
     }
   ],
-  "review_reason": "Review native exports, package emission, C++ linkage and BF16 row conversion."
+  "review_reason": "Reviewed the checked integer plans and their use by the native emitter (VC-001, VC-016), the proofs for expression evaluation and control flow (VC-002, VC-015), and the ownership and scheduler proofs (VC-004, VC-008, VC-010). The plan theorem relates the selected integer operation to Reference execution. C rendering and platform execution remain trusted."
 }

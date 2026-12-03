@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.344 / contract 357.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3762c20126a5a14886d8cc958d38b0374b5ee14e`.
+> **Paired edition 0.1-draft.344 / contract 357.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ca3802140b85997a67a21c916b7bdbb732252fa8`.
 <!-- edition:end -->
 
 Surface lets a caller describe which values a procedure reads, changes, takes and returns. The frontend resolves the declarations and lowers the body to Core. Core checks the resulting procedure graph before Reference or native execution.
@@ -4562,6 +4562,8 @@ Core libraries can name a finite set of byte layouts and generate a concrete map
 
 <a id="vc-015"></a>
 ### VC-015 - Surface must justify its translation
+
+The [Lean specification](../../proofs/lean/README.md) shows how to certify a Surface module and prove a property of its selected Core entry. Each theorem identifies the source form it interprets and the assumptions on inputs and providers.
 
 A conforming implementation performs source/lexical validation, name resolution, contract inference, ownership/effect/dependency checking, and lowering into an explicitly selected Core profile. It retains source spans and required evidence. The exact generated graph and host entry then undergo Core admission. A Core acceptance result is not by itself a proof of the meaning of the originating Surface program.
 

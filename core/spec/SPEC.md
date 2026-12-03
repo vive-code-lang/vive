@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.344 / contract 357.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3762c20126a5a14886d8cc958d38b0374b5ee14e`.
+> **Paired edition 0.1-draft.344 / contract 357.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ca3802140b85997a67a21c916b7bdbb732252fa8`.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2860,7 +2860,9 @@ Use the repository's [spec checks](../../docs/spec/README.md) for the paired doc
 
 The common program theorem covers its modeled runtime under library laws. The typed-storage ownership/slot models, retained-reference/device/reactor studies, scoped traversal, native adapters and read-only host rules each retain their separate evidence. A frontend/native renderer requires its own correspondence evidence before claiming to inherit a model theorem end to end.
 
-Core's two-counter simulations establish universality under unbounded abstract storage, with bounded-storage failures separately modeled. They do not turn finite machine words into unbounded integers. The independent `proofs/lean/` two-stack project has its own toolchain and theorem scope; it does not prove this source frontend or Surface's grammar/lowering.
+The [Lean specification](../../proofs/lean/README.md) shows which parts of each shared rule have proofs and what those proofs assume. For a certified entry, it relates the expanded source to execution of the selected Core graph. Its [integer lowering proof](../../proofs/lean/ViveProofs/Compiler.lean) checks the arithmetic plan used by the native emitter. C rendering and platform execution remain trusted.
+
+Core's two-counter simulations establish universality under unbounded abstract storage, with bounded-storage failures separately modeled. The [two-stack simulation](../../proofs/lean/ViveProofs/Turing.lean) models the tape with unbounded lists.
 
 Full database parity, a full Surface compiler, every platform/driver adapter and universal performance superiority are not consequences of Core admission. The [research evidence map](../../surface/FEATURES.md) records current proofs, experiments, proposed features and their limits without merging these claims.
 
@@ -2872,7 +2874,7 @@ The [source lock](../../docs/spec/sources.lock.json) records paths reviewed at
 one Git revision. It does not establish behavioral conformance.
 
 <!-- sources:start -->
-The recorded review uses the [frozen Core tree at `3762c20126a5a14886d8cc958d38b0374b5ee14e`](https://github.com/vive-code-lang/vive/tree/3762c20126a5a14886d8cc958d38b0374b5ee14e/core).
+The recorded review uses the [frozen Core tree at `ca3802140b85997a67a21c916b7bdbb732252fa8`](https://github.com/vive-code-lang/vive/tree/ca3802140b85997a67a21c916b7bdbb732252fa8/core).
 Local links below open files from this checkout, which may have changed since that review.
 
 | Path in the review record |

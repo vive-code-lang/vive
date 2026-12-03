@@ -151,7 +151,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "3762c20126a5a14886d8cc958d38b0374b5ee14e",
+  "reviewed_core_revision": "ca3802140b85997a67a21c916b7bdbb732252fa8",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Review the direct Surface traversal Plan binding with Core. The private byte callback replay in surface/tests/libraries/scoped-traversal-bridge now covers combined visitor and launch refusals. Freeze the independent authoring tasks and settle the DefraDB baseline and oracle with the Core owners. Both development engines passed the indexed reopen replay in ports/defradb/tests/upstream/INDEXED-REOPEN.md. The Claude receipt adapter replays four archived provider results. Live preflight remains open after credit-balance errors. Use the chosen application workflow to decide whether typed std.map needs the privately qualified word-hashmap pair yield, following docs/surface-core-plan.md.",
   "milestones": [
@@ -319,7 +319,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "Typed CPU modules support shared loans, linear destinations, restricted callbacks, opt-in wait checking, package promises and editor holes. Entry queries connect resolved Surface and Core to the selected workers, Reference ownership and native access plans. See core/design/checked-declarations.md.",
-    "reviewed_core_revision": "3762c20126a5a14886d8cc958d38b0374b5ee14e",
+    "reviewed_core_revision": "ca3802140b85997a67a21c916b7bdbb732252fa8",
     "known_core_source_gap": "Structural layouts do not by themselves enforce nominal protocol duties. Host ABIs, scheduler models and the traversal Plan have separate boundaries.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
