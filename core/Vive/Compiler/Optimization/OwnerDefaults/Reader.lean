@@ -35,7 +35,6 @@ inductive Action where
 def resume (s : Site) (ok : Bool) : Option Site := do
   let c :: rest := s.stack | none
   let actual ← c.args[s.owner]?
-  guard (c.args.count actual == 1)
   return ⟨c.name,if ok then c.yes else c.no,actual,rest⟩
 
 def child (graph : Checked) (point : Site) (name : String) (args : List Nat) (yes no : Nat) : Option Site := do
@@ -61,8 +60,10 @@ def operation (g : Checked) (words : Nat) (p : Site) (op : Op) (y n : Nat) : Opt
     if dst != p.owner then plain () else
     if words ≤ i.toNat then some (.pass [next n]) else some (.write i.toNat (next y))
   | .store dst _ _ => if dst == p.owner then some (.pass [next y,next n]) else plain ()
-  | .call name _ args [] =>
-    if args.contains p.owner then (child g p name args y n).map fun dest => .pass [dest] else plain ()
+  | .call name _ args ws =>
+    if args.contains p.owner then
+      (child g p name args y n).map fun dest => .pass (if ws.isEmpty then [dest] else [dest,next n])
+    else plain ()
   | _ => plain ()
 
 def action (g : Checked) (words : Nat) (p : Site) : Option Action := do
