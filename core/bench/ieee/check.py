@@ -94,6 +94,7 @@ def run_tests(work, lean):
     (generated / "vive_point.c").write_bytes(run("point", [native, "export", POINT, "swr_point_float_one", "vive_point"]).stdout)
     roots = HERE / 'sqrt.vive'
     run("sqrt-export", [native, "export-many", roots, generated, "root32", "vive_root32", "root64", "vive_root64"])
+    run("rows-export", [native, "export-many", HERE / "binary_rows.vive", generated, "--public-prefix", "vive_"])
     check_runtime_names(work, native, run)
 
     negative = {
@@ -130,7 +131,7 @@ def run_tests(work, lean):
     root_inputs = "".join(f"root{w} {bits}\n" for w, bits, _ in root_cases).encode()
     root_ref = run("sqrt-reference", [*probe, roots], root_inputs).stdout.splitlines()
     assert list(map(int, root_ref)) == [result for _, _, result in root_cases]
-    units = sorted(generated.glob("*.c"))
+    units = [*sorted(generated.glob("*.c")), HERE / "binary_rows.c"]
     for cc in ("clang", "gcc"):
         flags = [cc, "-std=c11", "-D_GNU_SOURCE", "-O3", "-march=native", "-I", CORE / "runtime"]
         exe = work / (cc + "-threads")

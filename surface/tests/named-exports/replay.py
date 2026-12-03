@@ -19,8 +19,8 @@ APPLICATION = json.loads((HERE / 'application-cases.json').read_text())
 SOURCES = {
     'left': (HERE / 'left.vive', 'left'),
     'right': (HERE / 'right.vive', 'right'),
-    'array': (ROOT / 'ports/defradb/surface/array_compatible.vive', 'array_compatible'),
-    'stream': (ROOT / 'ports/defradb/surface/doc_stream_action.vive', 'doc_stream_action'),
+    'array': (HERE / 'array_compatible.vive', 'array_compatible'),
+    'stream': (HERE / 'doc_stream_action.vive', 'doc_stream_action'),
 }
 PROFILES = {'O0': ['-O0'], 'O2': ['-O2'], 'sanitized': [
     '-O1', '-g', '-fsanitize=address,undefined', '-fno-omit-frame-pointer']}

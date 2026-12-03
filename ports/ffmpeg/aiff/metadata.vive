@@ -1,9 +1,0 @@
-# FFmpeg includes the terminating NUL in an odd-length text chunk's
-# declared size, unlike the physical pad following an odd-length SSND.
-table aiff_text_tag u32
-  be"NAME" be"AUTH" be"(c) " be"ANNO"
-end
-
-fn aiff_metadata_fields which n:word -> tag stored:word
-  tag = aiff_text_tag[which]
-  stored = n +% (n & 1)

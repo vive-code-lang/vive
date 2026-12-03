@@ -1,6 +1,6 @@
 # From tiny kernels to pinned DefraDB baselines
 
-The baseline study built the Go and Rust applications at the revisions below, inspected the code in the resulting binaries and tested a single arithmetic operation from the database. The CLI builds enabled different features, so their sizes cannot establish a saving at equivalent functionality. For components with runnable Vive implementations, see the [DefraDB port](../../ports/defradb/README.md).
+The baseline study built the Go and Rust applications at the revisions below, inspected the code in the resulting binaries and tested a single arithmetic operation from the database. The CLI builds enabled different features, so their sizes cannot establish a saving at equivalent functionality. For components with runnable Vive implementations, see the [DefraDB port](https://github.com/vive-code-lang/defradb).
 
 ## Fixed sources and toolchains
 

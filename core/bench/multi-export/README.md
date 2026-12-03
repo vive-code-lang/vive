@@ -1,8 +1,9 @@
 # Export several native functions from one source
 
-`nativeC export-many` checks a source program once and emits one C translation unit per requested symbol. From the repository root with the [pinned Lean toolchain](../../README.md#try-it), build the compiler and export the two G.711 workers.
+`nativeC export-many` checks a source program once and emits one C translation unit per requested symbol. From the repository root with the [pinned Lean toolchain](../../README.md#try-it), fetch the pinned FFmpeg source, build the compiler and export the two G.711 workers.
 
 ```sh
+./benchmarks/bench inputs ffmpeg
 ./dev build nativeC
 core/.lake/build/bin/nativeC export-many ports/ffmpeg/g711.vive /tmp/vive-g711 \
   decode_mulaw vive_decode_mulaw encode_mulaw vive_encode_mulaw
@@ -14,7 +15,7 @@ The compiler can specialize and emit independent entries concurrently. It reads 
 
 ## Check the generated interfaces
 
-From the repository root with a C compiler installed, run `python3 core/bench/multi-export/check.py`. Success reports that single and batch exports match and that System ABI outcomes, error diagnostics and per-entry grants passed. For symbol selection and Rust bindings see the [native manual](../../tools/native.md). [Batch checks](check.py)
+After fetching the FFmpeg source and building `nativeC` as above, run `python3 core/bench/multi-export/check.py`. Success reports that single and batch exports match and that System ABI outcomes, error diagnostics and per-entry grants passed. For symbol selection and Rust bindings see the [native manual](../../tools/native.md). [Batch checks](check.py)
 
 ## FFmpeg export time
 

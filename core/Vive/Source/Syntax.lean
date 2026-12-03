@@ -19,13 +19,15 @@ def Line.location (ln : Line) := (ln.file.map (· ++ ": ") |>.getD "") ++ s!"lin
 def Line.problem (ln : Line) (message : String) : Except String α :=
   .error s!"{ln.location}: {message}"
 
-@[inline] private def ascii (c : Char) := c.toNat.toUInt8
+namespace LineLexer
 
-private def whitespace (b : UInt8) := b == ascii ' ' || b == ascii '\t' || b == ascii '\r' || b == ascii '\n'
+@[inline] def ascii (c : Char) := c.toNat.toUInt8
+
+def whitespace (b : UInt8) := b == ascii ' ' || b == ascii '\t' || b == ascii '\r' || b == ascii '\n'
 
 /-- Unquoted words end at whitespace, parentheses or a comment. A quoted string
     or a nested type argument keeps its delimiters and spaces in the same word. -/
-private def scanLine (s : String) (first stop : Nat) (valid : stop ≤ s.utf8ByteSize) : List String :=
+def scan (s : String) (first stop : Nat) (valid : stop ≤ s.utf8ByteSize) : List String :=
   words first []
 where
   byte (i : Nat) (h : i < stop) := s.getUtf8Byte i (Nat.lt_of_lt_of_le h valid)
@@ -51,8 +53,10 @@ where
   termination_by stop - i
   decreasing_by all_goals omega
 
+end LineLexer
+
 def lineTokens (line : Substring) : List String :=
-  scanLine line.str line.startPos.byteIdx (min line.stopPos.byteIdx line.str.utf8ByteSize) (Nat.min_le_right ..)
+  LineLexer.scan line.str line.startPos.byteIdx (min line.stopPos.byteIdx line.str.utf8ByteSize) (Nat.min_le_right ..)
 
 def tokens (s : String) := lineTokens s.toSubstring
 

@@ -46,6 +46,15 @@ private def gather (banks : Array System.Row) (actuals : List Nat) :=
 private def restore (banks : Array System.Row) (actuals : List Nat) (returned : Array System.Row) :=
   actuals.zipIdx.foldl (fun (bs : Array System.Row) (i,j) => bs.set! i returned[j]!) banks
 
+theorem gather_size (banks : Array System.Row) (xs : List Nat) : (gather banks xs).size = xs.length := by
+  simp [gather]
+
+theorem restore_size (banks returned : Array System.Row) (xs : List Nat) :
+    (restore banks xs returned).size = banks.size :=
+  xs.zipIdx.foldlRecOn (motive := fun bs : Array System.Row => bs.size = banks.size) _ rfl fun _ h pair _ => by
+    cases pair
+    simpa [Array.set!_eq_setIfInBounds] using h
+
 def physical (slots : Slots) (banks : Array System.Row) : System.State :=
   banks.toList.zipIdx.map fun (bank,i) =>
     match slots[i]! with

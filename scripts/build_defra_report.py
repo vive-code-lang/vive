@@ -16,7 +16,7 @@ def main():
     # Render the historical record against its retained tested source snapshot.
     # Do not replace docs/vive/data/defra-counter.vive with current working source.
     lines=['# From tiny kernels to pinned DefraDB baselines','',
-           'The baseline study built the Go and Rust applications at the revisions below, inspected the code in the resulting binaries and tested a single arithmetic operation from the database. The CLI builds enabled different features, so their sizes cannot establish a saving at equivalent functionality. For components with runnable Vive implementations, see the [DefraDB port](../../ports/defradb/README.md).','',
+           'The baseline study built the Go and Rust applications at the revisions below, inspected the code in the resulting binaries and tested a single arithmetic operation from the database. The CLI builds enabled different features, so their sizes cannot establish a saving at equivalent functionality. For components with runnable Vive implementations, see the [DefraDB port](https://github.com/vive-code-lang/defradb).','',
            '## Fixed sources and toolchains','',
            'The isolated checkouts are under `.research-cache/defradb-{go,rust}-baseline`. The original adjacent repositories are untouched. Pins remain the identities established in the initial parity plan; they are not a rolling comparison of current remote heads. Rust 1.98.0 and Go 1.26.10 were installed/selected for these builds. The default Rust toolchain remains unchanged. Prior arithmetic research used rustc 1.87.0 and is retained as a separate historical experiment.','',
            '| Baseline | Commit | Build state |','| --- | --- | --- |']

@@ -1,0 +1,90 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Resolved.Annotation
+import ViveProofs.CoreSyntax.Header.Distinct
+
+/-! Resolve arguments in source order. Their mode, origin annotation,
+    loan identity and brand survive in the physical slot (VC-005/012). -/
+
+namespace ViveProofs.CoreSyntax.Resolved
+open Vive.Core
+open Vive.Source (Signature Formal)
+open Vive.Frontend.Header (Resolve argument slotType)
+open CoreSyntax.Header (bind_iff)
+
+def edits (s : Signature) := (s.logical.map (·.edits)).getD []
+
+/-- A declared type takes precedence over a typed result annotation.
+    The implicit physical scalar type is word. -/
+def spelling (s : Signature) (f : Formal) := (f.type <|> s.resultType f.name).getD "word"
+
+def binding (s : Signature) (f : Formal) :=
+  if f.name ∈ edits s then some (FormalBinding.edit f.name) else none
+
+def Argument (resolve : Resolve) (params : List String) (loc : String) (s : Signature)
+    (formal : Formal) (slot : Slot) : Prop :=
+  ∃ raw ty origins, Annotation (spelling s formal) raw origins ∧ resolve params raw = .ok ty ∧
+    slot = {name := formal.name, ty, live := formal.live, origins, location := some loc,
+            brand := formal.brand, binding := binding s formal}
+
+theorem argument_iff : argument resolve params loc s (.ofList (edits s)) f = .ok slot ↔
+    Argument resolve params loc s f slot := by
+  unfold argument slotType Argument
+  simp only [Std.HashSet.contains_ofList, List.contains_iff_mem, bind_iff, pure, Except.pure,
+    Except.ok.injEq, spelling, binding]
+  constructor
+  · rintro ⟨_, ⟨⟨raw,origin⟩, a, ty, t, rfl⟩, rfl⟩
+    exact ⟨raw,ty,origin,annotation_iff.mp a,t,rfl⟩
+  · rintro ⟨raw,ty,origin,a,t,rfl⟩
+    exact ⟨_, ⟨(raw,origin), annotation_iff.mpr a, ty, t, rfl⟩, rfl⟩
+
+theorem Argument.roles (a : Argument resolve params loc s f slot) :
+    slot.name = f.name ∧ slot.live = f.live ∧ slot.brand = f.brand ∧
+      slot.binding = binding s f ∧ slot.location = some loc := by
+  obtain ⟨_,_,_,_,_,rfl⟩ := a
+  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+
+theorem Argument.origins (a : Argument resolve params loc s f slot) :
+    ∀ n ∈ slot.roots, Header.Name n := by
+  obtain ⟨_,_,origins,ann,_,rfl⟩ := a
+  cases origins with
+  | none => simp [Slot.roots]
+  | some o => exact ann.names
+
+inductive Arguments (resolve : Resolve) (params : List String) (loc : String) (s : Signature) :
+    List Formal → List Slot → Prop where
+  | nil : Arguments resolve params loc s [] []
+  | cons (arg : Argument resolve params loc s f a) (rest : Arguments resolve params loc s fs args) :
+      Arguments resolve params loc s (f :: fs) (a :: args)
+
+theorem arguments_iff : (fs : List Formal).mapM (argument resolve params loc s (.ofList (edits s))) =
+    .ok args ↔ Arguments resolve params loc s fs args := by
+  induction fs generalizing args with
+  | nil =>
+    constructor
+    · intro h; cases h; exact .nil
+    · intro h; cases h; rfl
+  | cons f fs ih =>
+    rw [List.mapM_cons]
+    simp only [bind_iff, argument_iff, ih, pure, Except.pure, Except.ok.injEq]
+    constructor
+    · rintro ⟨a, arg, args, rest, rfl⟩
+      exact .cons arg rest
+    · intro h
+      cases h with | cons arg rest => exact ⟨_, arg, _, rest, rfl⟩
+
+theorem Arguments.names (h : Arguments resolve params loc s fs args) :
+    args.map (·.name) = fs.map (·.name) := by
+  induction h with
+  | nil => rfl
+  | cons arg rest ih => simp [arg.roles.1, ih]
+
+theorem Arguments.atIndex {i : Nat} (h : Arguments resolve params loc s fs args) (at_ : fs[i]? = some f) :
+    ∃ slot, args[i]? = some slot ∧ Argument resolve params loc s f slot := by
+  induction h generalizing i with
+  | nil => simp at at_
+  | cons arg rest ih =>
+    cases i with
+    | zero => cases at_; exact ⟨_,rfl,arg⟩
+    | succ i => exact ih at_
+
+end ViveProofs.CoreSyntax.Resolved

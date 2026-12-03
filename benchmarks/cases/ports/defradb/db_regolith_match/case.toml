@@ -1,3 +1,4 @@
+application = "defradb"
 source = "ports/defradb/regolith_lz4/expand.vive"
 procedure = "expand_match"
 description = "Expand one overlapping LZ4 match through the Regolith decoder's borrowed output ABI."

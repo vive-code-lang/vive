@@ -153,7 +153,7 @@ def main():
             directory.mkdir()
             source = directory / 'source.vive'
             source.write_bytes((HERE / plan['av1_source']).read_bytes())
-            provider = ROOT / 'ports/ffmpeg/av1_obu/header.vive'
+            provider = FAMILY / 'av1/header.vive'
             for entry, outputs in plan['av1_entries'].items():
                 label = 'av1-' + calls + '-' + entry
                 program, api = product(label, directory / entry, source, provider, entry, calls)

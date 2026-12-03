@@ -49,7 +49,8 @@ theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host 
   constructor
   · simpa only [shapes,information,Information.site,Thunk.get,found,Except.toOption,Option.getD_some] using held
   · obtain ⟨_,saved,path⟩ := prior.current supply
-    exact Correspondence.Frame.Homes.knowledge (cert.arity left inputs saved) path.toRaw
+    exact WordFlow.knowledge (plan := preserved p) WordFlow.validated path (cert.arity left inputs saved)
+      (seed := []) (by simp [Correspondence.Frame.Homes.Holds])
 
 theorem Evidence.transfer (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
     (pair : Active source p cert.workers.names n f ks g ls)

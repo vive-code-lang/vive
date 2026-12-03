@@ -21,7 +21,7 @@ The emitted units were identical for all 683 previous compile requests. The new 
 
 ## Reproduce
 
-Build each revision and set `PARENT` and `CANDIDATE` to the resulting `nativeC` executables. From `core/`, select an isolated physical `CPU` and set `CC`, `CXX` and `RUSTC` to the desired toolchains.
+Build each revision and set `PARENT` and `CANDIDATE` to the resulting `nativeC` executables. From `core/` in the `8f0c13ee3d` checkout containing the workload and its DefraDB inputs, select an isolated physical `CPU` and set `CC`, `CXX` and `RUSTC` to the desired toolchains.
 
 ```sh
 for input in owner span; do

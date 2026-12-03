@@ -117,10 +117,11 @@ private def dimensionJSON (dim : Affine.Dimension) :=
 structure LaneOutput where
   stores : Lanes.Stores
   samplePeriod : Option Nat
+  compactionWidth : Option Nat
   rules : List (Lanes.Span × Lanes.SeparationRule)
 
 def LaneOutput.ofPlan? (v : Lanes.Plan p) (admitted : Bool) : Option LaneOutput :=
-  v.body.store.map fun stores => ⟨stores, v.samplePeriod?, v.separationRules admitted⟩
+  v.body.store.map fun stores => ⟨stores, v.samplePeriod?, v.compactionWidth?, v.separationRules admitted⟩
 
 private def streamFields (slot : Nat → String) (s : Lanes.Span) :=
   [("view",encode (slot s.view)), ("cursor",encode (slot s.cursor)), ("base",encode (s.base.map slot)),
@@ -128,7 +129,8 @@ private def streamFields (slot : Nat → String) (s : Lanes.Span) :=
 
 private def LaneOutput.json (o : LaneOutput) (slot : Nat → String) :=
   let w := o.stores.window
-  object (streamFields slot w.first ++
+  let stage := o.compactionWidth.toList.map fun n => ("stagedLanes", encode n)
+  object (streamFields slot w.first ++ stage ++
     [("width",encode w.width), ("independentWrites",encode w.independentWrites),
      ("samplePeriod",encode o.samplePeriod),
      ("fields",encode (o.stores.fields.map fun (s,_) =>
@@ -146,7 +148,7 @@ def LaneOutput.guards (o : LaneOutput) (slot : Nat → String) : List String :=
       | .disjointPrefix => some "disjoint byte envelopes across the fitted prefix"
       | .disjointGroup => some "disjoint byte envelopes per group"
       | .identicalOrDisjointGroup => some "identical or disjoint windows per group"
-      | .disjointViews | .admittedLoans | .sameLane => none
+      | .disjointViews | .admittedLoans | .sameLane | .forwardOnly => none
     return s!"parallel execution requires {requirement} for {laneWindow slot src src.layout.bytes} and {laneWindow slot w.first w.width}"
 
 private def LaneOutput.evidence (o : LaneOutput) (slot : Nat → String) : List String := Id.run do
@@ -156,11 +158,13 @@ private def LaneOutput.evidence (o : LaneOutput) (slot : Nat → String) : List 
     let fields := o.stores.fields.toList.map fun (s,_) => s!"{s.layout.spelling} at +{s.offset - w.first.offset}"
     lines := [s!"    writes {laneWindow slot w.first w.width} in field order ({String.intercalate ", " fields})"]
   if let some period := o.samplePeriod then lines := lines ++ [s!"    groups {period} iterations per sampling period"]
+  if let some width := o.compactionWidth then lines := lines ++ [s!"    stages {width} iterations per commit"]
   let proofs := o.rules.filterMap fun (src,rule) => do
     let evidence ← match rule with
       | .disjointViews => some "disjoint by backing analysis"
       | .admittedLoans => some "disjoint by admitted byte loans"
       | .sameLane => some "share a record isolated from neighboring iterations"
+      | .forwardOnly => some "compact forward with staged writes"
       | .disjointPrefix | .disjointGroup | .identicalOrDisjointGroup => none
     return s!"    {slot src.view} and {slot w.first.view} {evidence}"
   return lines ++ proofs.eraseDups

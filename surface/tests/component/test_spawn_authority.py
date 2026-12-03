@@ -1,4 +1,4 @@
-"""Public effect contracts and acyclic call authority; no spawned execution yet."""
+"""Public spawn authority in the checked call graph."""
 from pathlib import Path
 import tempfile
 import unittest
@@ -16,6 +16,22 @@ pub pure(x:N)->N { return x; }
 
 
 class SpawnAuthority(unittest.TestCase):
+    def test_recursive_helpers_inherit_only_reachable_authority(self):
+        source = '''module cycle;
+pub domain N = 0..7;
+a(x:N)->N { return b(x); }
+b(x:N)->N { if x == 0 { return leaf(x); } return a(x-1); }
+leaf(x:N)->N !{spawn} { return x; }
+pub run(x:N)->N { return a(x); }
+'''
+        with self.assertRaises(Diagnostic) as caught:
+            check(source)
+        self.assertEqual((caught.exception.code, caught.exception.token.line), ('S_EFFECT', 6))
+        admitted = check(source.replace('pub run(x:N)->N', 'pub run(x:N)->N !{spawn}'))
+        self.assertEqual(admitted.functions['a']['effects'], ['spawn'])
+        pure = check(source.replace(' !{spawn}', ''))
+        self.assertEqual(pure.functions['a']['effects'], [])
+
     def test_public_api_exposes_authority_without_changing_pure_sibling(self):
         model = check(SOURCE)
         self.assertEqual(model.api('run')['functions']['run']['effects'], ['spawn'])

@@ -1,0 +1,9 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Declarations.Data
+import ViveProofs.Parser.Declarations.Domain
+import ViveProofs.Parser.Declarations.Effects
+import ViveProofs.Parser.Declarations.Exits
+import ViveProofs.Parser.Declarations.Parameters
+import ViveProofs.Parser.Declarations.Functions
+
+/-! Syntax and result relations for the production declaration readers. -/

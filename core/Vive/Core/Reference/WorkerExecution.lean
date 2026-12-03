@@ -134,22 +134,43 @@ def WorkerExecution (program : Checked) (policy : RunPolicy) (caller : Frame)
         exec program policy (fuel + 1) caller stack mem = .ok (.fault why,
           (Destruction.unwindValues suspended).foldl (fun state value => release value state) after)
 
+/-- A call whose windows passed preflight invokes the selected callee
+    on the projected values. Both exits restore the original parent
+    descriptors in the caller, even for overlapping read-only views. -/
+theorem prepared_call_exec (caller : Frame)
+    (site : caller.proc.code[caller.pc]? = some (.step (.call name types args windows) yes no))
+    (prepared : prepareCall caller.slots args windows = .ok (some (values,parents)))
+    (resolved : findProc program name = .ok callee) (ordinary : callee.decl.nativeLeaf.isSome = false)
+    (done : exec program policy fuel (frame callee values) [] mem = .ok (outcome,after))
+    (stack : List Continuation) :
+    match outcome with
+    | .returned ok returned => ∃ unused < fuel, ∀ extra,
+        exec program policy (fuel+1+extra) caller stack mem =
+          exec program policy (unused+extra) { caller with
+            pc := if ok then yes else no
+            slots := restoreArgs (moveArgs caller.slots args) args (restoreParents parents returned) } stack after
+    | .fault why =>
+      let suspended := {caller with slots := moveArgs caller.slots args} :: stack.map (·.caller)
+      exec program policy (fuel+1) caller stack mem = .ok (.fault why,
+        (Destruction.unwindValues suspended).foldl (fun state value => release value state) after) := by
+  let saved : Continuation := ⟨{caller with slots := moveArgs caller.slots args},args,parents,yes,no⟩
+  have start : advance program policy caller stack mem = .ok (.next (frame callee values) (saved :: stack) mem) := by
+    simp [advance,site,prepared,resolved,ordinary,saved,bind,Except.bind,pure,Except.pure]
+  have complete := exec_with_caller program policy fuel _ [] mem outcome after done saved stack
+  cases outcome with
+  | returned tag slots =>
+    obtain ⟨unused,bound,resume⟩ := complete
+    refine ⟨unused,bound,fun extra => ?_⟩
+    simpa [Nat.succ_add,exec,start,saved,resumeCaller,bind,Except.bind] using resume extra
+  | fault why => simpa [exec,start,saved,unwind,bind,Except.bind] using complete
+
 /-- A whole-argument call embeds the complete ordinary callee execution in the caller. -/
 theorem whole_argument_call_exec (caller : Frame)
     (call : caller.proc.code[caller.pc]? = some (.step (.call arm.name types arm.slots []) yes no)) :
     WorkerExecution program policy caller arm yes no := by
   intro callee resolved ordinary fuel mem outcome after done stack
-  let saved : Continuation := ⟨{caller with slots := moveArgs caller.slots arm.slots},arm.slots,[],yes,no⟩
-  have start : advance program policy caller stack mem = .ok (.next
-        (frame callee ((arm.slots.map fun i => caller.slots[i]!).toArray)) (saved :: stack) mem) := by
-    simp [advance,call,prepare_empty,resolved,ordinary,saved,bind,Except.bind,pure,Except.pure]
-  have complete := exec_with_caller program policy fuel _ [] mem outcome after done saved stack
-  cases outcome with
-  | returned ok returned =>
-    obtain ⟨unused,bound,resume⟩ := complete
-    refine ⟨unused,bound,fun extra => ?_⟩
-    simpa [Nat.succ_add,exec,start,saved,resumeCaller,restoreParents,bind,Except.bind] using resume extra
-  | fault why => simpa [exec,start,saved,unwind,bind,Except.bind] using complete
+  have ran := prepared_call_exec caller call (prepare_empty ..) resolved ordinary done stack
+  cases outcome <;> exact ran
 
 /-- A checked fork supplies each call and its real success and refusal continuations. -/
 theorem site_worker_exec (caller : Frame) (admitted : Parallel.site caller.proc gate = .ok site) :

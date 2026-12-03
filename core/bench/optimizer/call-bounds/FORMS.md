@@ -25,7 +25,7 @@ All 730 pre-existing compilation requests retained their exit status, standard o
 
 ## Reproduce
 
-From `core/`, set `PARENT` and `CANDIDATE` to the two compiler binaries and `CPU` to the chosen core. The native environment files record the compiler versions, target and flags.
+From `core/` in the `45a2c2f127` checkout containing the workload and its DefraDB inputs, set `PARENT` and `CANDIDATE` to the two compiler binaries and `CPU` to the chosen core. The native environment files record the compiler versions, target and flags.
 
 ```sh
 dir=$(mktemp -d)

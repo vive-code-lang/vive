@@ -26,11 +26,11 @@ def main():
     args=p.parse_args()
     out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     core=ROOT/'core';native=core/'.lake/build/bin/nativeC';lake=args.lake.absolute()
-    provider=ROOT/'ports/ffmpeg/av1_obu/header.vive'
+    provider=HERE/'header.vive'
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     built=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','diff',built,pin,'--','core'],cwd=ROOT,text=True).strip()
-    assert not subprocess.check_output(['git','status','--porcelain','--','core',str(HERE.relative_to(ROOT)),str(provider.relative_to(ROOT))],cwd=ROOT,text=True).strip()
+    assert not subprocess.check_output(['git','status','--porcelain','--','core',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     original=tape.decode((HERE/'headers.bin').read_bytes())
     assert tape.summary(original)==dict(cases=4381,unique_headers=1886,accepted=1574,refused=2807,accepted_span_beyond_input=1142)
     frozen=json.loads((HERE/'header-cases.json').read_text())
@@ -41,6 +41,7 @@ def main():
         reference_observations=0,native_observations=0,tape=tape.summary(original),
         scope='Core baseline only, original header tape and literal/window controls. No Surface byte implementation, packet-loop parity, architecture/timing claim or native proof.')
     def norm(s):return str(s).replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
+    data['provider']=norm(provider)
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(data,indent=2)+'\n');temp.replace(out/'report.json')
     def run(label,argv,*,cwd=ROOT,emission=False):

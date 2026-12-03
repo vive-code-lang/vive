@@ -18,7 +18,7 @@ The registered runs used Clang 18.1.3 on Linux, one decoder or encoder thread, a
 
 ## What the public helper promises
 
-The historical R24 map rejects a short palette before writing anything. Importing it verbatim changed 480 public refusal outputs. For example, one four-byte source entry and a 58-byte packet must write that entry at offset 54 and then refuse. The native binding test keeps both source- and destination-limited cases in both byte orders. A separate trial that narrowed the destination of an odd 16-bit swap also changed 524 public outcomes. We retained the existing swap geometry. [Binding tests](../../../ports/ffmpeg/tests/bindings/bmp_encode.py)
+The historical R24 map rejects a short palette before writing anything. Importing it verbatim changed 480 public refusal outputs. For example, one four-byte source entry and a 58-byte packet must write that entry at offset 54 and then refuse. The native binding test keeps both source- and destination-limited cases in both byte orders. A separate trial that narrowed the destination of an odd 16-bit swap also changed 524 public outcomes. We retained the existing swap geometry. [Binding tests](https://github.com/vive-code-lang/vive/blob/d2131311c72e8bf040b0629a8b11b5957d6e589a/ports/ffmpeg/tests/bindings/bmp_encode.py)
 
 The final exports matched their parent on all 2,394 direct palette cases and 28,600 row cases, including 14,868 row refusals. Independent wire construction agreed on 912 native palettes and 9,080 row encodings. The source-plane split, both pitch signs, neighboring padding widths and untouched destination bytes were checked.
 
