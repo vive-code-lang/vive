@@ -8,6 +8,8 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (layout Fact residentOf elements slices slices_sound projection projection_sound)
 
+variable {resources : Resources}
+
 private theorem cell_type (valid : Shape g (.borrowCell dst src i)) :
     ∃ t, g.ty dst = .ref t ∧ residentOf g.records (.data (layout g.records (g.ty src))) t := by
   simp only [Shape] at valid

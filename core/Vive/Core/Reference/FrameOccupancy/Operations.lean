@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Backing
 import Vive.Core.Reference.FrameOccupancy.Sparse
 import Vive.Core.Reference.FrameOccupancy.Octets
 import Vive.Core.Reference.FrameOccupancy.Scalar
@@ -35,8 +36,15 @@ def simple (d : Proc) (a : Facts) : Op → Option Edges
   | .endLoans xs => some { yes := clear a xs }
   | _ => none
 
-theorem simple_sound (seen : Matches records args a s)
-    (ran : runOp policy s mem op = .ok out) (known : simple d a op = some edges) :
+/-- The typed source of an ordinary byte window and the index of a
+    newly materialized loan belong to the ordinary region domain. -/
+structure Issuance [Resources] (s : Slots) (m : Memory) (op : Op) : Prop where
+  window : ∀ w parent, op = .openWindow w → readByteView s w.source = .ok parent → Resources.bytes parent.region
+  fresh : ∀ dst src, op = .lendOctets dst src → Resources.bytes m.regions.size
+
+theorem simple_sound [Resources] (seen : Matches records args a s)
+    (ran : runOp policy s mem op = .ok out) (known : simple d a op = some edges)
+    (permits : Issuance s mem op := by constructor <;> intros <;> trivial) :
     edges.observed records args out := by
   cases op <;> try cases known
   case choice | protocol | bank => cases ran
@@ -103,12 +111,16 @@ theorem simple_sound (seen : Matches records args a s)
     cases done
     exact seen.put _ (Fact.stored .word)
   case openWindow w =>
-    obtain ⟨dst,_,_,_,_⟩ := w
-    obtain ⟨_,_,next⟩ := Result.bind_ok ran
+    obtain ⟨dst,src,first,n,series⟩ := w
+    obtain ⟨v,held,next⟩ := Result.bind_ok ran
     obtain ⟨_,_,more⟩ := Result.bind_ok next
     obtain ⟨_,_,done⟩ := Result.bind_ok more
     split at done <;> cases done
-    · exact seen.put dst ⟨_,rfl⟩
+    · rename_i child narrowed
+      obtain ⟨_,_,formed⟩ := Option.bind_eq_some.mp narrowed
+      refine seen.put dst ⟨_,rfl,?_⟩
+      rw [(ByteView.window_within formed).1]
+      exact permits.window _ v rfl held
     · exact ⟨_,rfl,seen⟩
   case releaseEmpty src =>
     obtain ⟨v,_,next⟩ := Result.bind_ok ran
@@ -161,10 +173,14 @@ theorem simple_sound (seen : Matches records args a s)
     · exact seen
     · exact ⟨_,rfl,seen⟩
   case clear i => cases ran; exact seen.put i rfl
-  case lendOctets dst _ =>
+  case lendOctets dst src =>
+    obtain ⟨v,region,frame⟩ := Backing.loan ran
     obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok ran
     cases done
-    exact seen.put dst ⟨_,rfl⟩
+    change Matches records args (a.set! dst .bytes) _
+    dsimp only at frame
+    rw [frame]
+    exact seen.put dst ⟨v,rfl,region ▸ permits.fresh dst src rfl⟩
   case endLoans xs => cases ran; exact seen.clear xs
   case move src dst =>
     obtain ⟨v,read,done⟩ := Result.bind_ok ran

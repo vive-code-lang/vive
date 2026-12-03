@@ -9,14 +9,22 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (Shaped layout Inputs Outputs)
 
+variable {resources : Resources}
+
 variable {q : CheckedProc} {slot : Slot} {i j : Nat} {b : Bool}
 
-structure Payload (rs : List Record) (t : Ty) (live : Bool) (v : Option Value) : Prop where
+structure Payload [Resources] (rs : List Record) (t : Ty) (live : Bool) (v : Option Value) : Prop where
   present : v.isSome = live
   typed : ∀ x, v = some x → Shaped rs (layout rs t) x
 
-def Parameters (rs : List Record) (d : Proc) (live : Slot → Bool) (s : Slots) :=
+def Parameters [Resources] (rs : List Record) (d : Proc) (live : Slot → Bool) (s : Slots) :=
   ∀ (i : Nat) a, d.args[i]? = some a → Payload rs a.ty (live a) s[i]!
+
+theorem Parameters.extend {a b : Resources} (h : @Parameters a rs d live s) (weak : a.Extension b) :
+    @Parameters b rs d live s := by
+  intro i slot hit
+  obtain ⟨live_, item⟩ := h i slot hit
+  exact ⟨live_, fun v eq => (item v eq).extend weak⟩
 
 theorem Payload.live (h : Shaped rs (layout rs t) x) : Payload rs t true (some x) :=
   ⟨rfl, fun _ eq => Option.some.inj eq ▸ h⟩
@@ -45,7 +53,7 @@ theorem input_parameters (inputs : Inputs rs d args) : Parameters rs d Slot.live
   fun i s hit => .ofStored (by rw [CallInventory.value_eq_join]; exact inputs.present i s hit)
     (inputs.stored i s hit)
 
-theorem output_parameters (done : Outputs rs d inputs ok slots) : Parameters rs d (d.liveOnExit ok) slots :=
+theorem output_parameters (done : Outputs rs d inputs ok slots) : @Parameters Resources.unrestricted rs d (d.liveOnExit ok) slots :=
   fun i s hit => .ofStored (by rw [CallInventory.value_eq_join]; exact done.returned.present i s hit)
     (done.stored hit)
 
@@ -68,19 +76,28 @@ private theorem local_source (checked : Signature (env p d plan))
     simpa [env, Proc.slots, List.getElem?_append_right past, Nat.add_sub_cancel_left] using hit
   simpa [env, Nat.not_lt_of_le past] using (slots _ atSlot).2.2.2
 
-private theorem declared_view (input : Inputs rs d args) (legal : ByteSource.admitted d.args src) :
-    ∃ view, initialView args src = some view := by
+/-- Every static byte descriptor uses an ordinary program region. -/
+def Literals [Resources] (d : Proc) :=
+  ∀ slot ∈ d.locals, ∀ b, slot.byteSource = some (.literal b) → Resources.bytes b.region
+
+private theorem declared_view (literals : Literals d) (input : Inputs rs d args) (legal : ByteSource.admitted d.args src)
+    (hit : slot ∈ d.locals) (binding_ : slot.byteSource = some src) :
+    ∃ view, initialView args src = some view ∧ Resources.bytes view.region := by
   cases src with
-  | literal _ => exact ⟨_, rfl⟩
+  | literal b => exact ⟨_, rfl, literals slot hit b binding_⟩
   | input i =>
     cases parameter : d.args[i]? with
     | none => simp [ByteSource.admitted, parameter] at legal
-    | some slot =>
-      have both : slot.ty = .bytes ∧ slot.live := by simpa [ByteSource.admitted, parameter] using legal
-      obtain ⟨view, eq⟩ := input.bytes i slot parameter both.1 both.2
-      exact ⟨view, by simp [initialView, eq]⟩
+    | some arg =>
+      have both : arg.ty = .bytes ∧ arg.live := by simpa [ByteSource.admitted, parameter] using legal
+      obtain ⟨_, eq, shape⟩ := input.stored i arg parameter both.2
+      rw [both.1] at shape
+      cases shape with
+      | bytes allowed =>
+        rw [CallInventory.value_eq_join] at eq
+        exact ⟨_, by simp only [initialView, eq], allowed⟩
 
-private theorem initial_local (input : Inputs p.records q.decl args)
+private theorem initial_local (literals : Literals q.decl) (input : Inputs p.records q.decl args)
     (sig : Signature (env p q.decl plan)) (hit : q.decl.locals[j]? = some slot) :
     Payload p.records slot.ty slot.live (entrySlots q args)[q.decl.args.length + j]! := by
   obtain ⟨live, valid⟩ := local_source sig hit
@@ -92,11 +109,11 @@ private theorem initial_local (input : Inputs p.records q.decl args)
   | none => exact .vacant
   | some b =>
     obtain ⟨admitted, bytes⟩ := valid b (by simp [source])
-    obtain ⟨view, eq⟩ := declared_view input admitted
+    obtain ⟨view, eq, region⟩ := declared_view literals input admitted (List.mem_of_getElem? hit) source
     simp [eq]
-    exact .live (by rw [byte_layout bytes]; constructor)
+    exact .live (by rw [byte_layout bytes]; exact .bytes region)
 
-private theorem initial_slot (input : Inputs p.records q.decl args)
+private theorem initial_slot (literals : Literals q.decl) (input : Inputs p.records q.decl args)
     (sig : Signature (env p q.decl plan)) (hit : q.decl.slots[i]? = some slot) :
     Payload p.records slot.ty slot.live (entrySlots q args)[i]! := by
   by_cases parameter : i < q.decl.args.length
@@ -106,13 +123,14 @@ private theorem initial_slot (input : Inputs p.records q.decl args)
     exact input_parameters input _ _ hit
   · have after : q.decl.args.length ≤ i := by omega
     rw [Proc.slots, List.getElem?_append_right after] at hit
-    simpa [Nat.add_sub_of_le after] using initial_local input sig hit
+    simpa [Nat.add_sub_of_le after] using initial_local literals input sig hit
 
 private theorem Payload.enter (h : Payload rs t b v) (roots : Option Roots) :
     Cell rs t (if b then roots.elim .live .loan else .vacant) v := by
   cases b <;> cases roots <;> exact ⟨fun _ => h.present, h.typed, fun h => by contradiction⟩
 
-theorem initial (sig : Signature (env p q.decl plan)) (inputs : Inputs p.records q.decl args) :
+theorem initial (sig : Signature (env p q.decl plan)) (inputs : Inputs p.records q.decl args)
+    (literals : Literals q.decl := by intros; trivial) :
     Realizes (env p q.decl plan) (Typing.entry (env p q.decl plan)) (entrySlots q args) := by
   let g := env p q.decl plan
   have size : (entrySlots q args).size = g.slots.size := by simp [g, env, entrySlots, inputs.arity, Proc.slots]
@@ -121,7 +139,7 @@ theorem initial (sig : Signature (env p q.decl plan)) (inputs : Inputs p.records
   by_cases bound : i < g.slots.size
   · have read : q.decl.slots[i]? = some g.slots[i] := by
       simp [g, env] at bound ⊢
-    have payload := initial_slot inputs sig read
+    have payload := initial_slot literals inputs sig read
     rw [getElem!_pos (Typing.entry g) i (by simpa [Typing.entry] using bound)]
     simpa [Typing.entry, Env.ty, Env.slot, bound] using payload.enter (g.roots i)
   · rw [getElem!_neg (Typing.entry g) i (by simpa [Typing.entry] using bound),

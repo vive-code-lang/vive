@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Floating.Flow.Worker
+import ViveProofs.Renderer.Floating.Flow.Optimized
 
 /-!
 # VC-007 · IEEE instructions in emitted C
@@ -32,4 +32,6 @@ tracks every finite execution prefix and `Flow.Paired.terminates`
 proves a fuel bound when all control-flow edges advance. If the
 arithmetic consists of integer-to-float conversions, each permitted
 result is unique and `Flow.issued_unique` gives deterministic agreement.
+`Flow.Optimized.certifyFile` connects such a worker through optimizer
+correspondence to the original procedure’s public observations.
 -/

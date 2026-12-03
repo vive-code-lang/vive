@@ -7,6 +7,9 @@ import Vive.Core.Native.ScalarC.Group
 namespace Vive.Core.Native.ScalarC
 open Vive.C.Scalar
 
+/-- A body certificate is indexed by the selected procedure and its parsed definition. -/
+abbrev BodyFamily := Checked → String → String → C.TranslationUnit → CheckedProc → Worker → Type
+
 inductive Bodies (p : Checked) (name symbol : String) (u : C.TranslationUnit) (q : CheckedProc) (w : Worker) where
   | isolated (proof : Workers.Certificate q w)
   | linked (g : Group.Image p name symbol u notes) (typed : Typing.WellTyped p name notes)
@@ -40,12 +43,15 @@ abbrev UnitImage (p : Checked) (name symbol : String) (u : C.TranslationUnit) :=
 def UnitImage.isolated (v : Image p name symbol u) : UnitImage p name symbol u :=
   ⟨v.proc,v.selected,v.definition,.isolated v.certificate⟩
 
-def UnitImage.linked (g : Group.Image p name symbol u notes) (typed : Typing.WellTyped p name notes) :
-    UnitImage p name symbol u :=
+def Group.Image.asImage (g : Group.Image p name symbol u notes extra) {evidence : CheckedProc → Worker → Type}
+    (rules : evidence g.root.proc g.root.worker) : ScalarC.Image p name symbol u evidence :=
   let d := g.root.definition
   have found : p.findProc? name = some g.root.proc := by simpa only [g.requested] using g.root.source
-  ⟨g.root.proc,found,⟨d.text,d.worker,d.member,d.parsed,d.named.trans (congrArg Prod.snd g.requested)⟩,
-    .linked g typed rfl rfl⟩
+  ⟨g.root.proc,found,⟨d.text,d.worker,d.member,d.parsed,d.named.trans (congrArg Prod.snd g.requested)⟩,rules⟩
+
+def UnitImage.linked (g : Group.Image p name symbol u notes) (typed : Typing.WellTyped p name notes) :
+    UnitImage p name symbol u :=
+  g.asImage (.linked g typed rfl rfl)
 
 /-- Preserve individual worker certificates and consult the group
     validator for callers. The supplied typing evidence always belongs

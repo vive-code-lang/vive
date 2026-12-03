@@ -2,6 +2,8 @@
 import Vive.Core.Reference.FrameOccupancy.Facts
 
 namespace Vive.Core.Reference.Ownership
+
+variable {resources : Resources}
 open Destruction FrameOccupancy.Composition
 
 /-- Quantities in the actual release log, with opaque tokens identified by
@@ -158,7 +160,7 @@ theorem pair (a : Asset) {s : Slots} (l : i < s.size) (r : j < s.size) (diff : i
 end Asset
 
 private def light (rs : List Record) : Nat → Layout → Bool
-  | _, .word | _, .octet | _, .fp _ | _, .reference _ | _, .span | _, .bytes | _, .slice _ => true
+  | _, .word | _, .octet | _, .fp _ | _, .reference _ | _, .span | _, .bytes | _, .text | _, .slice _ => true
   | fuel+1, .product ts => ts.all fun t => light rs fuel (layout rs t)
   | fuel+1, .choice tags => tags.all fun ts => light rs fuel (.product ts)
   | _, _ => false
@@ -186,11 +188,11 @@ def disposable (rs : List Record) : Fact → Bool
   | .possible k | .data k | .input _ k | .loan _ k => light rs (2*rs.length+1) k
   | _ => false
 
-theorem omitted (a : Asset) (present : Fact.Holds rs args v fact)
+theorem omitted [Resources] (a : Asset) (present : Fact.Holds rs args v fact)
     (plain : disposable rs fact) : a.slot v = 0 := by
   cases fact <;> try contradiction
   case vacant => rw [present]; rfl
-  case bytes => obtain ⟨_,rfl⟩ := present; simp
+  case bytes => obtain ⟨_,rfl,_⟩ := present; simp
   case possible =>
     cases v
     · rfl

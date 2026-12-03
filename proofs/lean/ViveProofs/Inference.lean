@@ -4,7 +4,7 @@ import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples
 import ViveProofs.Inference.Discovery.Replacement.Finish
 import ViveProofs.Inference.Headers.Decide
-import ViveProofs.Inference.Persistence.Rows
+import ViveProofs.Inference.Persistence.Published
 
 /-! Surface constraint generation for the scalar expression fragment of
     S-INFER-001. The source judgment `Equations` gives each expression
@@ -66,10 +66,13 @@ import ViveProofs.Inference.Persistence.Rows
     `Persistence.statements_keep` covers all successful statement
     traversals, including task scopes. Each model after the traversal
     satisfies the initial equations. `Persistence.solve_keeps`
-    includes defaults and operation checks. `Persistence.infer_finish_result`
-    shows the result supplied to body generation agrees with the
-    emitted result when intermediate phases retain the equations
-    and the same signature result slot.
+    includes defaults and operation checks. For every authored name
+    outside the reserved instance namespace, `Persistence.checkPrepared_result`
+    shows the return type supplied to body generation agrees with
+    the emitted result. `Persistence.checkProgram_output` carries the
+    source-position answers into each successfully checked function
+    across the entire instance queue. Its premise is a compatible
+    source derivation with unambiguous call heads.
 
     `Discovery.Replacement.finishScan_iff` characterizes the batch
     of unresolved replacements at the end of a discovery round.
