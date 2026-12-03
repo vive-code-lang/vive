@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.CoreSyntax.Ebnf.Original.Reference
+import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
@@ -42,6 +42,8 @@ run_cmd
   let layout ← IO.ofExcept (reference.readByteFields first)
   let schema := "../../core/spec/examples/structural-frame.vive"
   let frames ← IO.ofExcept (reference.readFrames (← IO.FS.readFile schema) (some schema))
+  let imported ← Vive.Source.load "../../core/tests/integration/place_values/policy.vive"
+  discard <| IO.ofExcept (reference.readSnapshot imported)
   let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
   let text ← IO.FS.readFile pair
   discard <| IO.ofExcept (reference.readOriginal text)

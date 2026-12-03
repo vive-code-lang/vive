@@ -18,7 +18,7 @@ import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
-import ViveProofs.CoreSyntax.Ebnf.Original.Reference
+import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Physical
 
 /-!
@@ -66,6 +66,15 @@ its original Unicode line. Every authored method header has both
 a grouped EBNF derivation and a typed worker in the frontend with
 the same declared name and parameter roles. `.readOriginal` returns
 the checked program and these source facts.
+`.snapshot` gives these source and grammar facts for immediate
+declarations throughout the import closure checked by the default
+`Compiler.fromFiles`. The predicate `File.Immediate.originalFile`
+selects physical sources with an original cache and empty nominal
+substitution, without a frame, brace module or file-name map
+supplied in their place. `Here.index` identifies the actual entry
+in `Source.Rows.all`. `.readSnapshot` returns the checked program
+with the proof and retains the nominal grammar certificate for
+the complete set of loaded modules.
 
 `File.parse_iff` characterizes `Source.parse` for standalone
 physical files (`File.standalone`). It relates Unicode LF boundaries and

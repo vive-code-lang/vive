@@ -79,15 +79,15 @@ private def recorded (w : Worker) (regions : List Region) : Recording := Id.run 
         states := states.insert stem changed
   return out
 
-def propose (h c : Worker) : Plan :=
+def propose (h c : Worker) (offer : Providers := unavailable) : Plan :=
   let regions := initializers h c
   let all := regions.flatMap Region.memos
   let keys := regions.flatMap Region.keys
   let seeds := regions.map fun r => (r.at_,(r.args.filter (!keys.contains ·)).eraseDups)
-  let inputs := requirements h (produces h) seeds
+  let inputs := requirements h (defines offer h) seeds
   let out := recorded h regions
   let copies := copyRequests h all
-  { keys,need := fun pc => ⟨inputs.getD pc [],out.saved.getD pc [] ++ copies.getD pc []⟩,
+  { offer,keys,need := fun pc => ⟨inputs.getD pc [],out.saved.getD pc [] ++ copies.getD pc []⟩,
     label := coordinate h c,time := fun pc => out.times[pc]?,front := fun pc => out.fronts[pc]? }
 
 end Vive.C.Scalar.Motion
