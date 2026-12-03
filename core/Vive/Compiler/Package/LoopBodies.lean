@@ -8,7 +8,9 @@ open Core
     carried by byte arguments and loan cleanup need no new computation.
     Only literal expressions propagate as constants. -/
 def importPrice (p : CheckedProc) : Option Nat := Id.run do
-  if p.decl.nativeLeaf.isSome || p.decl.cold then return none
+  if p.decl.cold then return none
+  if let some leaf := p.decl.nativeLeaf then
+    return if leaf matches .ambient (.binary .binary32 _) then some 1 else none
   let args := p.decl.args.toArray
   let mut folded : Std.HashSet Nat := {}
   let mut price := p.code.size

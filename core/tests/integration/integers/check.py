@@ -51,6 +51,14 @@ def main():
                 for part, value in enumerate((q, r)):
                     cases.append((a % 2**width, b % 2**width, part, value % 2**64))
             exercise(root, 'result_' + name, [u64, u64, u64], u64, cases)
+        cases = [(0, 1, 0, 0, None), (7, 0, 7, 0, None)]
+        # Exercise normalization and the two-step correction of a trial digit.
+        for d in [1, 3, 2**32, 0x80000000ffffffff, 2**64 - 1]:
+            for lo in (0, 2**64 - 1):
+                hi = d - 1
+                for part, value in enumerate(divmod((hi << 64) + lo, d)):
+                    cases.append((hi, lo, d, part, value))
+        exercise(root, 'result_wide_divmod', [u64]*4, u64, cases)
         exercise(root, 'shift', [i32, i32], i32, [(-1, 31, -2**31), (1, 31, None), (0, -1, None)])
         exercise(root, 'magnitude', [i8], u8, [(127, 127), (-1, None)])
         exercise(root, 'negative', [u32], i8, [(127, 127), (128, None)])

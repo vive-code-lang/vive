@@ -15,3 +15,17 @@ static for operation in [add, sub, mul, div]
       fp.operation x x y
       fp.bits bits x
       out.u32le[offset] = bits
+
+fn row_chain(a:bytes, b:bytes, edit out:mutbytes, val count:word)
+  let x y:f32
+  for i in 0..count
+    offset = i <<% 2
+    lhs = a.u32le[offset]
+    rhs = b.u32le[offset]
+    fp.from_bits x lhs ?
+    fp.from_bits y rhs ?
+    y = x * y + x
+    bits = y.bits
+    mag = bits & 0x7fffffff
+    select.lt bits 0x7f800000 mag 0x7fc00000 bits
+    out.u32le[offset] = bits

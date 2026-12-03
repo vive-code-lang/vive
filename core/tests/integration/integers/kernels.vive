@@ -1,4 +1,5 @@
 import ../../../std/signed_divmod.vive
+import ../../../std/word_product.vive
 
 type Score = range<-40,100>
 type WideScore = range<-40,100,i32>
@@ -29,6 +30,10 @@ static for op in [signed_divmod, signed_divmod32]
   fn result_{op}(a b part:word) -> result:word
     q, r = op(a, b)?
     select.eq result part 0 q r
+
+fn result_wide_divmod(hi lo divisor part:word) -> result:word
+  q, r = wide_divmod(hi, lo, divisor)?
+  select.eq result part 0 q r
 
 fn shift(x:i32, count:i32) -> result:i32 = x << count
 fn magnitude(x:i8) -> result:u8 = u8(x)
