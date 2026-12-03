@@ -24,7 +24,7 @@ structure Site (f : Member p u) (r : Request) where
   terminal : C.Floating.Program.resolve u.definitions r.site.symbol = none
 
 abbrev Site.wiring (s : Site f r) : Wiring.Layout :=
-  ⟨f.worker.vars,f.worker.address,r.args,r.site,s.leaf.handler.params,s.leaf.proc.decl⟩
+  ⟨f.view.places,f.worker.address,r.args,r.site,s.leaf.handler.params,s.leaf.proc.decl⟩
 
 abbrev resume (call : Request) (ok : Bool) := if ok then call.yes else call.no
 

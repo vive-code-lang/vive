@@ -58,10 +58,12 @@ theorem observes (v : Datum) : publish caller dst (some v) dst = some ⟨v.carri
 theorem carried (here : AtRoot c.image pc out state) (x : Datum) (slot : out[c.arity]! = some x.value) :
     ∃ cell, state c.arity = some cell ∧ cell.ty = x.carrier ∧ cell.contents = some (x.bits : Int) := by
   rw [CallInventory.value_eq_join] at slot
-  obtain ⟨place, cell, home, value, type, holds⟩ := here.objects.values _ _ _ (Option.join_eq_some.mp slot) x.rep
-  obtain ⟨var, hit, rfl⟩ := Option.map_eq_some.mp home
-  rw [Renderer.Floating.indexed c.image.definition _ _ hit] at value
-  exact ⟨cell, value, type, holds⟩
+  have inside : c.arity < c.image.root.worker.params.length := by
+    rw [Renderer.Floating.Group.count]
+    exact (List.getElem?_eq_some_iff.mp c.signature.last).1
+  obtain ⟨bits,value,rep⟩ := here.parameter (getElem?_pos c.image.root.worker.params _ inside)
+  obtain ⟨ty,holds⟩ := rep x.value _ (Option.join_eq_some.mp slot) x.rep
+  exact ⟨_,value,ty,holds⟩
 
 theorem publishes (ready : Ready c dst caller) (here : AtRoot c.image pc out state) (x : Datum)
     (slot : out[c.arity]! = some x.value) (carrier : x.carrier = c.adapter.call.result) :

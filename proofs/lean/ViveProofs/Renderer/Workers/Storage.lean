@@ -44,7 +44,7 @@ theorem raw_read (h : readInteger slots (.reg i) = .ok word) :
   cases v <;> simp [pure,Except.pure,throw] at payload
   all_goals simp [raw,payload]
 
-def Distinct (w : Worker) (addr : Address) :=
+def Distinct (w : Worker B) (addr : Address) :=
   ∀ (i j : Nat) (x y : Variable), binding w i = some x → binding w j = some y →
     i ≠ j → addr x.place ≠ addr y.place
 
