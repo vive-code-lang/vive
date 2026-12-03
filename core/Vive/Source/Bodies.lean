@@ -107,20 +107,15 @@ def Context.surface (ctx : Context) (row : Rows.Row) (state : State) (decl : Dec
   let blocks := {state.blocks.publish d with current := none}
   return ({state with blocks,embedded},start.extent last.after)
 
-def topLevel (row : Substring) := !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#'
-
 def Context.logical (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   let header := ctx.headers[row.number]!
   if header.declaration.words.head? == some "foreign" then
     let ds ← Surface.Frame.Interface.elaborate ctx.calls header.declaration
     return (state.append ds,{})
-  let source := row.slice.str
-  let start := row.after
-  let (stop,_) := Rows.seek source topLevel start
-  let body := source.extract ⟨start.byte⟩ ⟨stop.byte⟩
+  let (body,stop) := Rows.indented row
   let group ← Surface.Frame.Logical.lower ctx.path ctx.file header body (row.number + 1)
     state.blocks.shapes ctx.calls state.blocks.framePlaces state.defaults state.arithmetic ctx.tables state.qualifier ctx.codes
-  return (state.append group,start.extent stop)
+  return (state.append group,row.after.extent stop)
 
 def Context.elaborate (ctx : Context) (state : State) (d : Declaration) : Except String State := do
   let shapes := state.blocks.shapes.add d.words

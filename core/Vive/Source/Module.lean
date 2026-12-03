@@ -168,12 +168,9 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
       continue
     if Surface.Frame.Interface.starts slice then
       let first := line
-      while !source.atEnd pos do
-        let stop : String.Pos := ⟨lineEnd source pos.byteIdx⟩
-        let row : Substring := ⟨source,pos,stop⟩
-        if !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' then break
-        pos := ⟨stop.byteIdx+1⟩
-        line := line+1
+      let (next,_) := Rows.seek source Rows.topLevel ⟨pos.byteIdx,line⟩
+      pos := ⟨next.byte⟩
+      line := next.number
       let ds ← Surface.Frame.Interface.indented file (source.extract slice.startPos pos) first
       let ds := ds.map types.declaration
       interfaces := interfaces.insert first (line,pos,ds)
