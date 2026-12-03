@@ -154,6 +154,7 @@ the procedure, source location, PC and instruction.
 | --- | --- |
 | `proved` | The listed theorem applies under the input assumptions. |
 | `conditional` | Additional obligations apply, such as a provider returning a declared payload. |
+| `refuted` | A checked witness contradicts the named claim in its stated model. A call-policy witness lists the feasible call PCs and callbacks leading to the violating worker. |
 | `unsupported` | The reader reached a boundary it could not justify. |
 | `checked` | The projected progress check found no blocking waits and supplies an empty theorem list. |
 | `no bodies` | A declaration typing query had no procedure body to check. |
