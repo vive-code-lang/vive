@@ -165,8 +165,23 @@ private def implied (fs : Facts) : (t : Test) → Option (PLift (Implied fs t))
     else none
   | _ => none
 
+private theorem Upper.not_lt (left : Upper env a x) (fit : x ≤ n.toNat) :
+    Test.value ⟨.lt, .literal n, a⟩ env = some false := by
+  obtain ⟨w, value, h⟩ := left
+  have no : ¬ n < w := by rw [UInt64.lt_iff_toNat_lt]; omega
+  simp [Test.value, Atom.word?, value, Atom.value, IR.Cmp.eval, no]
+
+private def excluded (fs : Facts) : (t : Test) → Option (PLift (∀ env, Holds env fs → t.value env = some false))
+  | ⟨.lt, .literal n, a⟩ => do
+    let lim ← upper fs a
+    if atEnd : lim.val ≤ n.toNat then return ⟨fun env valid => (lim.property env valid).not_lt atEnd⟩ else none
+  | _ => none
+
 def Test.known (t : Test) (facts : Facts) : Option Bool :=
-  (t.exactly facts).orElse fun _ => (implied facts t).map fun _ => true
+  (t.exactly facts).orElse fun _ =>
+    match implied facts t with
+    | some _ => some true
+    | none => (excluded facts t).map fun _ => false
 
 theorem Test.known_sound (valid : Holds env facts) (hit : known t facts = some answer) :
     t.value env = some answer := by
@@ -174,7 +189,13 @@ theorem Test.known_sound (valid : Holds env facts) (hit : known t facts = some a
   | some b => exact exactly_sound valid (by simpa [known, Option.orElse, exact_] using hit)
   | none =>
     cases found : implied facts t with
-    | none => simp [known, Option.orElse, exact_, found] at hit
+    | none =>
+      cases exclude : excluded facts t with
+      | none => simp [known, Option.orElse, exact_, found, exclude] at hit
+      | some proof =>
+        have no : false = answer := by simpa [known, Option.orElse, exact_, found, exclude] using hit
+        rw [← no]
+        exact proof.down env valid
     | some proof =>
       have yes : true = answer := by simpa [known, Option.orElse, exact_, found] using hit
       rw [← yes]

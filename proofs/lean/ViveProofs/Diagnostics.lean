@@ -29,11 +29,14 @@ recover the site of each emitted instruction.
 
 `Diagnostics.certify files root` loads the captured declarations and checks
 the graph used by the Reference host, including its private symbols.
-`Report.hostFault` starts with a fault in the public serial report. It finds the active
-worker and the chain of suspended callers, the original definition and the
-precise line containing the authored `fault` or `fault()`. The declaration reader and
-the captured text both identify the operation there. This certificate
-applies when all reached faults have an explicit source instruction.
+`Report.hostOrigin` starts with a fault in the public report and identifies
+the frame that issued its exact text, its original definition and the
+authored `fault` or `fault()`. In a scheduled run it gives the issuing
+tick, task path, active frame and suspended callers. In a serial run
+`Report.hostFault` also recovers a corresponding execution before jump
+removal. The certificate inspects the captured source text and checks
+each fault reached by control-flow alignment. For scheduled graphs it
+also checks that this alignment covers every fault instruction.
 
 `Diagnostics.check` extends a whole-program translation with a location
 check at corresponding fault PCs. `Certificate.execution_iff` preserves
