@@ -7,6 +7,11 @@ name = "viveSourceIO"
 path = "runtime/source_io"
 
 [[input_file]]
+name = "codeLookup"
+path = "std/code_lookup.vive"
+text = true
+
+[[input_file]]
 name = "structuralKeys"
 path = "std/structural_keys.vive"
 text = true
@@ -35,6 +40,10 @@ text = true
 name = "Vive"
 # Build every compiler module and its proof dependencies in the library.
 globs = ["Vive.*"]
+
+[[lean_lib]]
+name = "ViveCodeLookup"
+needs = ["codeLookup"]
 
 [[lean_lib]]
 name = "ViveKeySource"

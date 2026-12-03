@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Operands
 import Vive.Core.ByteLiterals
 import Vive.Source.Syntax
+import ViveCodeLookup
 
 namespace Vive.Surface.Frame
 
@@ -220,6 +221,35 @@ structure Expansion where
   origins : Array Nat
   templates : Std.HashMap Nat (String × Nat) := {}
 
+def hasCodeLookup (line : Substring) : Bool :=
+  (line.dropPrefix? "codes ".toSubstring).isSome &&
+    ((Source.lineTokens line).drop 2).contains "lookup"
+
+/-- Instantiate the ordinary search family beside private tables. Keep the
+    original code vocabulary independent of the generated procedure. -/
+private def codeLookup (path : String) (lines : Array String) (i : Nat) :
+    Except String (Array String) := do
+  let header := Source.tokens lines[i]!
+  let operation :: "lookup" :: rest := header.reverse
+    | failAt path (Site.atPosition (i+1) 1) "S_SYNTAX" "expected lookup NAME"
+  unless Identifier.valid operation do
+    failAt path (Site.atPosition (i+1) 1) "S_SYNTAX" "invalid lookup procedure name"
+  let mut names := #[]
+  for j in [i+1:lines.size] do
+    let row := lines[j]!
+    let words := Source.tokens row
+    if !row.front.isWhitespace && words == ["end"] then break
+    for member in words do
+      unless Identifier.valid member do failAt path (Site.atPosition (j+1) 1) "S_SYNTAX" s!"invalid code '{member}'"
+      names := names.push member
+  let group := "_codes_" ++ header[1]!
+  let (tables,longest,mask) := CodeLookup.tables group names
+  let families ← declarationFamilies "std/code_lookup.vive" CodeLookup.source
+  let some family := families["CodeLookup"]? | throw "missing standard CodeLookup family"
+  let bindings := Std.HashMap.ofList (family.parameters.toList.zip [operation,group,toString longest,toString mask])
+  let body := family.body.map fun row => instantiate (row.drop family.indent) bindings
+  return (tables ++ body).push (String.intercalate " " rest.reverse)
+
 /-- Each expanded declaration is parsed normally; map its instruction and
     header locations back to the template before returning the module. -/
 def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) : Except String (Option Expansion) := do
@@ -237,7 +267,13 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
   let mut i := 0
   while h : i < lines.size do
     let line := lines[i]
-    if defines line then
+    if hasCodeLookup line.toSubstring then
+      let generated ← codeLookup path lines i
+      rows := rows ++ generated
+      origins := origins ++ Array.replicate generated.size (i+1)
+      expanded := true
+      i := i+1
+    else if defines line then
       expanded := true
       i := bodyEnd lines (i+1)
     else if line.startsWith "instantiate " then

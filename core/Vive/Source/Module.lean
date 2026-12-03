@@ -39,6 +39,7 @@ private def namespacePrefix (path : String) (line : Nat) (s : Substring) : Excep
   | _ => Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
 
 private def familyHead (s : Substring) :=
+  Surface.Frame.hasCodeLookup s ||
   ["static for ","family ","fragment ","instantiate "].any (fun k => (s.dropPrefix? k.toSubstring).isSome) ||
     (s.front.isWhitespace && (s.trimLeft.dropPrefix? "expand ".toSubstring).isSome)
 private def needsFrameImports (s : String) (includeValues := false) : Bool := hasHeader s fun row =>
@@ -686,6 +687,7 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
   let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
   let mut preparedFrames := {}
   let mut headers : Std.HashMap String FrameInterface := {}
+  let mut codeGroups := #[]
   for (file,src) in files.texts do
     let families := files.importedFamilies available file
     let mut provider : FrameInterface := {}
@@ -699,17 +701,24 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
       preparedFrames := preparedFrames.insert file prepared
     let rename := (files.names[file]?).elim (symbol file) fun names => (symbol file) ∘ names.symbol
     publicCalls := publicCalls.publish provider.calls rename
+    if !provider.codes.isEmpty then codeGroups := codeGroups.push (file,provider.codes)
     headers := headers.insert file {provider with calls := {}, families := available.getD file {}}
   publicCalls := publicCalls.bindAliases
   let mut imported := {}
   for file in callers do
     let deps := files.dependencies.getD file []
-    let reachable := if seed.own.isEmpty then some (Thunk.mk fun _ => reachableFiles files.dependencies file) else none
+    let paths := Thunk.mk fun _ => reachableFiles files.dependencies file
+    let reachable := if seed.own.isEmpty then some paths else none
     let calls := {publicCalls with directImports := (Std.HashSet.ofList deps).insert file, reachable}
     let calls := (files.names[file]?).elim calls (·.calls calls)
     let mut env : FrameInterface := {calls}
     for dep in deps do
       env := env.importFields (headers.getD dep {})
+    -- A template can refer to codes imported by its defining file. Code
+    -- family names are unique across the linked graph.
+    for (origin,codes) in codeGroups do
+      if !calls.directImports.contains origin && paths.get.contains origin then
+        env := {env with codes := env.codes.insertMany codes.toList}
     imported := imported.insert file env
   return {files with frameImports := imported, preparedFrames, publicCalls}
 
