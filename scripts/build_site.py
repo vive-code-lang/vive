@@ -427,6 +427,13 @@ def main():
     args = parser.parse_args(); build()
     if args.serve:
         class AtlasHandler(http.server.SimpleHTTPRequestHandler):
+            # Open source and grammar links as readable text in the browser.
+            extensions_map = http.server.SimpleHTTPRequestHandler.extensions_map | {
+                '.vive': 'text/plain; charset=utf-8',
+                '.ebnf': 'text/plain; charset=utf-8',
+                '.md': 'text/plain; charset=utf-8',
+            }
+
             def send_error(self,code,message=None,explain=None):
                 if code==404 and (SITE/'404.html').exists():
                     body=(SITE/'404.html').read_bytes()
