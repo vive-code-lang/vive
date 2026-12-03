@@ -97,6 +97,16 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     dsimp only
     rw [(ByteView.window_within formed).1]
     exact valid
+  case project =>
+    obtain ⟨_, held, next⟩ := Result.bind_ok ran
+    obtain ⟨_, _, done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done <;> try (cases done; contradiction)
+    split at done <;> cases done <;> try contradiction
+    have parent := st.byteRegion (typed_view_layout shape.2.1) held
+    apply st.write (writeState_occupied _ _ _)
+    rw [typed_view_layout shape.1]
+    exact .bytes parent
   case read =>
     obtain ⟨_, _, next⟩ := Result.bind_ok ran
     obtain ⟨_, _, done⟩ := Result.bind_ok next
