@@ -25,6 +25,10 @@ inductive Atom where
   | literal (word : UInt64)
   | binary (op : IR.Bin) (lhs rhs : Atom)
   | alternative (tag : UInt64) (payload : Atom)
+  | reference (parent : Atom)
+  | length (parent : Atom)
+  | window (parent first count : Atom)
+  | present (value : Atom)
   deriving Inhabited, Repr, DecidableEq
 
 def Atom.value (env : Tape) : Atom → Option Value
@@ -37,6 +41,14 @@ def Atom.value (env : Tape) : Atom → Option Value
     let .word b ← rhs.value env | none
     return .word (op.eval a b)
   | .alternative tag payload => (payload.value env).map fun v => .record [.word tag, v]
+  | .reference parent => (parent.value env).map Value.reference
+  | .length parent => (readLength #[parent.value env] 0).toOption.map fun v => .word v.toUInt64
+  | .window parent first count => do
+    let .byteView view ← parent.value env | none
+    let .word start ← first.value env | none
+    let .word size ← count.value env | none
+    return .byteView (← view.window start.toNat size.toNat)
+  | .present a => some (.word (if (a.value env).isSome then 1 else 0))
 
 def Atom.word? (env : Tape) (a : Atom) : Option UInt64 :=
   match a.value env with

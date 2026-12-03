@@ -151,7 +151,7 @@ private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : 
         if transitive then expanded true else match Values.certify c input graph named q with
           | .ok _ => expanded false
           | .error e => bad e
-    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical catalog graph named q) :: rows ++ Marked.claims (Marked.selectProviders named c) q
+    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical catalog graph named q) :: rows ++ Marked.claims (Marked.selectProviders named c) q (some graph)
   | .ok (.framed s) =>
     if let .error e := Frame.contract s q then return ("sourceContract",fail e) :: bad e
     let sig := match checks.types with

@@ -73,7 +73,8 @@ private def entry (c : Expression.Source) (params : Array Surface.ParamDecl) : A
   for (param, i) in params.zipIdx do
     let (_, ty) := c.fn.params[i]!
     let value := Atom.input i
-    checked param.name.toSite (← readResult (domain c.types ty)) value
+    unless ty == .view .bytes do
+      checked param.name.toSite (← readResult (domain c.types ty)) value
     bindName param.name (.atom value)
 
 structure Procedure where
@@ -92,31 +93,33 @@ def read (c : Expression.Source) : Result Procedure := do
     block c stmts.toList
   return ⟨⟨n, n+1⟩, body.run {} (fun _ _ => .unsupported "body without return")⟩
 
-structure Certificate (c : Expression.Source) (q : CheckedProc) where
+structure Certificate (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) where
   body : Procedure
   parsed : read c = .ok body
-  checked : Validation q (body.script.protocol body.ports 0)
+  checked : Validation q (body.script.protocol body.ports 0) scope
 
 /-- Every covered path checks the caller's prefix and its exit. -/
-def certify (c : Expression.Source) (q : CheckedProc) : Result (Certificate c q) := do
+def certify (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) : Result (Certificate c q scope) := do
   match h : read c with
   | .error why => throw why
   | .ok body =>
-    let valid ← validate q (body.script.protocol body.ports 0)
+    let valid ← validate q (body.script.protocol body.ports 0) scope
     return ⟨body, h, valid.down⟩
 
 open Reference
 
-theorem Certificate.responds (cert : Certificate c q) (count : args.size = q.decl.args.length)
-    (ran : History p policy_ oracle q 0 (entrySlots q args) m h trace ok out n k) :
+theorem Certificate.responds (cert : Certificate c q scope) (count : args.size = q.decl.args.length)
+    (ran : History p policy_ oracle q 0 (entrySlots q args) m h trace ok out n k)
+    (included : scope.Includes p := by first | exact Or.inl rfl | exact Or.inr rfl) :
     Responds ⟨entrySlots q args, trace⟩ cert.body.script cert.body.ports ok out :=
-  Body.responds (cert.checked.accepts count ran)
+  Body.responds (cert.checked.allows count ran included)
 
-theorem Certificate.execution (cert : Certificate c q) (count : args.size = q.decl.args.length)
-    (ran : Provider.Execution p policy_ oracle (Machine.frame q args) [] m h (.returned ok out) n k) :
+theorem Certificate.execution (cert : Certificate c q scope) (count : args.size = q.decl.args.length)
+    (ran : Provider.Execution p policy_ oracle (Machine.frame q args) [] m h (.returned ok out) n k)
+    (included : scope.Includes p := by first | exact Or.inl rfl | exact Or.inr rfl) :
     ∃ trace, History p policy_ oracle q 0 (entrySlots q args) m h trace ok out n k ∧
       Responds ⟨entrySlots q args, trace⟩ cert.body.script cert.body.ports ok out := by
   obtain ⟨trace, seen⟩ := History.ofExecution ran
-  exact ⟨trace, seen, cert.responds count seen⟩
+  exact ⟨trace, seen, cert.responds count seen included⟩
 
 end Vive.Compiler.Correspondence.Marked.Body

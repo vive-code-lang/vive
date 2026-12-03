@@ -79,21 +79,23 @@ theorem Issues.terminal (issued : Issues env script (before ++ tail) name args)
     cases equal
     exact next
 
-theorem Certificate.issues (cert : Certificate c q) (count : args.size = q.decl.args.length)
-    (ran : Observes p policy_ oracle q 0 (entrySlots q args) m h trace (.request name actual) n k) :
+theorem Certificate.issues (cert : Certificate c q scope) (count : args.size = q.decl.args.length)
+    (ran : Observes p policy_ oracle q 0 (entrySlots q args) m h trace (.request name actual) n k)
+    (included : scope.Includes p := by first | exact Or.inl rfl | exact Or.inr rfl) :
     Issues ⟨entrySlots q args,trace⟩ cert.body.script trace name actual :=
-  Body.issues (cert.checked.allows count ran)
+  Body.issues (cert.checked.allows count ran included)
 
 /-- The applicable lexical contract at the current observation. -/
 def Procedure.Conforms (p : Procedure) (env : Tape) : Observation → Prop
   | .returned ok slots => Responds env p.script p.ports ok slots
   | .request name args => Issues env p.script env.calls name args
 
-theorem Certificate.conforms (cert : Certificate c q) (count : args.size = q.decl.args.length)
-    (ran : Observes p policy_ oracle q 0 (entrySlots q args) m h trace point n k) :
+theorem Certificate.conforms (cert : Certificate c q scope) (count : args.size = q.decl.args.length)
+    (ran : Observes p policy_ oracle q 0 (entrySlots q args) m h trace point n k)
+    (included : scope.Includes p := by first | exact Or.inl rfl | exact Or.inr rfl) :
     cert.body.Conforms ⟨entrySlots q args,trace⟩ point := by
   cases point with
-  | returned => exact cert.responds count ran
-  | request => exact cert.issues count ran
+  | returned => exact cert.responds count ran included
+  | request => exact cert.issues count ran included
 
 end Vive.Compiler.Correspondence.Marked.Body

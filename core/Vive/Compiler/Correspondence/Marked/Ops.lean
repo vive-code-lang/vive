@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Marked.Value
+import Vive.Compiler.Correspondence.Marked.Views
 
 namespace Vive.Compiler.Correspondence.Marked
 open Core Reference
@@ -8,6 +8,8 @@ open Core Reference
 comparisons have their own rules because they can consume source actions. -/
 def transfer (regs : Registers) : Op → Option (Bool × Registers)
   | .clear dst | .drop dst => some (true, regs.set! dst .vacant)
+  | .borrow dst src ⟨false,[]⟩ => some (true, regs.set! dst (.reference regs[src]!))
+  | .len dst src => some (true, regs.set! dst (.length regs[src]!))
   | .set dst a => some (true, regs.set! dst (regs.read a))
   | .bin op dst a b => some (true, regs.set! dst (.apply op (regs.read a) (regs.read b)))
   | .move src dst => some (true, (regs.set! src .vacant).set! dst regs[src]!)
@@ -56,6 +58,19 @@ private theorem opened (match_ : Agrees env regs slots)
 theorem Agrees.transfer (agree : Agrees env regs slots) (step : transfer regs op = some (ok, next))
     (ran : runOp policy slots m op = .ok out) : out.ok = ok ∧ Agrees env next out.slots := by
   cases op <;> try contradiction
+  case borrow dst src path =>
+    match path with
+    | ⟨false,[]⟩ =>
+      cases step
+      obtain ⟨v,value,state⟩ := Result.bind_ok ran
+      cases state
+      exact ⟨rfl,agree.put (agree.borrow value) dst⟩
+    | ⟨false,_::_⟩ | ⟨true,_⟩ => contradiction
+  case len dst src =>
+    cases step
+    obtain ⟨v,value,state⟩ := Result.bind_ok ran
+    cases state
+    exact ⟨rfl,agree.put (agree.length value) dst⟩
   case clear dst =>
     cases step
     cases ran
@@ -95,5 +110,29 @@ theorem Agrees.transfer (agree : Agrees env regs slots) (step : transfer regs op
       have result := opened agree known ran
       split at step <;> cases step <;> simpa [*] using result
     | [] | _ :: _ :: _ => contradiction
+
+/-- A branching operation tests these symbolic operands. Its success
+may create a view. Its refusal retains the original slots. -/
+def inspect (regs : Registers) : Op → Option (Test × Registers)
+  | .cmp fn a b => some (⟨fn,regs.read a,regs.read b⟩,regs)
+  | .openWindow ⟨dst,src,start,count,none⟩ =>
+    let child := regs.child src start count
+    some (Test.present child,regs.set! dst child)
+  | _ => none
+
+theorem Agrees.inspects (agree : Agrees env regs slots) (check : inspect regs op = some (pred,next))
+    (ran : runOp policy slots m op = .ok out) :
+    pred.value env = some out.ok ∧ Agrees env (if out.ok then next else regs) out.slots := by
+  cases op <;> try contradiction
+  case cmp =>
+    cases check
+    obtain ⟨v,eq⟩ := agree.cmp ran
+    exact ⟨v,by simpa [eq] using agree⟩
+  case openWindow w =>
+    obtain ⟨_,_,_,_,series⟩ := w
+    cases series
+    · cases check
+      exact agree.window ran
+    · contradiction
 
 end Vive.Compiler.Correspondence.Marked

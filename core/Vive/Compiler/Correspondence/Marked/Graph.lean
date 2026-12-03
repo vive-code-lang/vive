@@ -19,7 +19,7 @@ open Core Reference
 structure Member (catalog : Catalog) (named : Selection.Names) (p : Checked) (q : CheckedProc) : Prop where
   classified : ∃ a, Whole.read catalog named q.decl.name = .ok a
   marked : ∀ {c}, Whole.read catalog named q.decl.name = .ok (some (.value c)) → count c ≠ 0 →
-    incomingArity p q = true ∧ Nonempty (Body.Certificate (selectProviders named c) q)
+    incomingArity p q = true ∧ Nonempty (Body.Certificate (selectProviders named c) q (some p))
 
 structure Certificate (catalog : Catalog) (named : Selection.Names) (p : Checked) : Prop where
   covers : ∀ q ∈ p.procs, Member catalog named p q
@@ -48,7 +48,7 @@ private def worker (catalog : Catalog) (named : Selection.Names) (p : Checked) (
     else
       ⟨[⟨q.decl.name,count c⟩],do
         if arity : incomingArity p q then
-          let cert ← Body.certify (selectProviders named c) q
+          let cert ← Body.certify (selectProviders named c) q (some p)
           return ⟨⟨⟨_,found⟩,fun source _ => by rw [found] at source; cases source; exact ⟨arity,⟨cert⟩⟩⟩⟩
         else throw "incoming call has a different arity"⟩
 
