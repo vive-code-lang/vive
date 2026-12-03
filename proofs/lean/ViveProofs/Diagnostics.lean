@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
+import ViveProofs.Diagnostics.Editor.Broadcast.Delivery
 import ViveProofs.Diagnostics.Editor.State.Responses
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
@@ -57,6 +58,18 @@ request. `Observed.edit` distinguishes the validated replacement,
 its rejection, and a transport failure while sending the checked
 result. `Observed.stale` derives the exact error returned for a
 stale version. Protocol IO denotes the actual Lean stream operations.
+
+`Editor.Broadcast.emitted_update` derives the actual state and
+publication from a processed client notification in that transcript.
+`Delivery.version` identifies the outgoing diagnostics for a changed
+buffer, including its version for a unique client URI. `Delivery.each`
+traces every posted problem to the validation that rejected its owner
+against the live overlay, the exact error string and the addressed
+document. An open target supplies its parsed text. An unopened target
+uses a regular-file read with the editor’s empty fallback on unreadable
+or invalid UTF-8 input. `Round.inventory` accounts for deduplication
+using the editor’s JSON comparison. `Delivery.cleared` derives the
+empty notification after closure removes the last owner’s problem.
 
 `Editor.Position.fileMap` derives the editor’s byte offsets from the
 compiler’s physical row stream, including the sentinel at EOF.
