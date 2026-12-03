@@ -219,7 +219,7 @@ def Member.api (f : Member) : Json :=
     ("params",toJson (f.params.map fun p => Json.arr #[.str p.name.text,.str p.mode.spelling,typeToJson p.type.get!])),
     ("result",typeToJson f.result),("exits",exits)]
 
-private def memberFrom (j : Json) : Result Member := do
+def memberFrom (j : Json) : Result Member := do
   let name ← j.getObjValAs? String "name"
   let params ← (← j.getObjValAs? (Array Json) "params").mapM fun v => do
     let #[.str n,.str mode,ty] ← v.getArr? | throw "invalid shared parameter"

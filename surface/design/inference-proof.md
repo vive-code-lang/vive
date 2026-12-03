@@ -399,6 +399,19 @@ modules with distinct origins in an existing coherent scope.
 [Package resolver](../../proofs/lean/ViveProofs/Effects/Package/Completeness.lean) ·
 [Package registry](../../proofs/lean/ViveProofs/Effects/Package/Registry.lean)
 
+The logical package header stores an ordered effect array for each
+public member. `Transport.public_roundtrip` proves that a successful
+import of this header recovers the member’s visibility, physical symbol,
+and exact effect names under its original key. `Transport.original`
+identifies the source of each unhidden imported member.
+`Transport.query` follows the package’s own header in the logical
+module map through a successful signature query. Its compact report
+contains the array for a nonempty bound and omits the field for an
+empty one. `Transport.query_alias` traces the compact field to the
+public terminal of a listed forwarding declaration.
+[Header transfer](../../proofs/lean/ViveProofs/Effects/Package/Transport.lean) ·
+[Compact query](../../proofs/lean/ViveProofs/Effects/Package/Query.lean)
+
 The [annotation reader](../../proofs/lean/ViveProofs/Parser/Declarations/Effects.lean)
 accepts omission, `!{}` and `!{spawn}`, retaining the source location of
 the grant. `EffectDiagnostics.outcome` covers every input cursor, and
