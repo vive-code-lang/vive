@@ -6,7 +6,7 @@ reserved-word = "module" | "import" | "pub" | "domain" | "sum" | "resource" | "t
               | "match" | "scope" | "break" | "continue" | "unsafe" | "spawn" | "await"
               | "true" | "false" ;
 logical-program = logical-declaration, { logical-declaration } ;
-logical-declaration = logical-type-decl | code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
+logical-declaration = logical-type-decl | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | "fragment", CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME } ], ")", NEWLINE,
                       INDENT, logical-line, { logical-line }, DEDENT
@@ -16,15 +16,6 @@ logical-declaration = logical-type-decl | code-declaration | "import", ( "proc",
                     | "instantiate", CORE-NAME, "(", family-constant, { ",", family-constant }, ")", NEWLINE
                     | "static", "for", family-parameters, "in", family-rows,
                       NEWLINE, INDENT, logical-program, DEDENT ;
-(* A code family assigns ordinal values in source order. Its terminator
-   occupies an unindented line by itself. Code names can use reserved words. *)
-code-declaration = "codes", code-name, [ "c", code-name ], [ "lookup", code-name ], NEWLINE,
-                   code-rows, "end", NEWLINE ;
-code-rows = code-row, { code-row } ;
-code-row = code-name, { code-name }, NEWLINE | INDENT, code-rows, DEDENT ;
-code-name = IDENT | reserved-word ;
-code-value = code-name, ":", ":", code-name ;
-code-number = INT | code-value ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
                     | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
                     | "signature", CORE-NAME, logical-signature, NEWLINE ;
@@ -33,7 +24,7 @@ family-parameters = CORE-NAME | "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
 family-rows = "[", [ family-row, { ",", family-row } ], "]"
             | "[", NEWLINE, { family-row, ",", NEWLINE }, [ family-row, NEWLINE ], "]" ;
 family-row = family-constant | "(", family-constant, { ",", family-constant }, ")" ;
-family-constant = CORE-NAME | code-number | BYTE-STRING ;
+family-constant = CORE-NAME | INT | BYTE-STRING ;
 value-program = "module", path, ";", { import-decl }, { declaration } ;
 (* Package interfaces and implementation files accept these additional declarations. *)
 package-definition = "implements", IDENT, "(", [ IDENT, { ",", IDENT } ], ")", block ;
@@ -118,8 +109,8 @@ call-argument = [ IDENT, ":" ], expression | ".." (* logical calls only *) ;
 atom = INT | FLOAT | "true" | "false" | "spawn", IDENT, block | match-value ;
 primary = atom | STRING | path | "if", expression, "then", expression, "else", expression
         | "(", [ expression-list ], ")" | "[", [ expression-list ], "]" ;
-binary-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">="
-          | "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "<<%" | ">>%" | "&" | "^" | "|" | ".." ;
+binary-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">=" | ".." | numeric-op ;
+numeric-op = "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "<<%" | ">>%" | "&" | "^" | "|" ;
 path = IDENT, { ".", IDENT } ;
 (* IDENT, INT, FLOAT, STRING and BYTE-STRING are lexical classes defined by S-LEX-001. *)
 
@@ -140,8 +131,9 @@ frame-argument = [ "edit" | "move" | "take" | "&" ], frame-word | logical-value 
 frame-word = frame-part, { frame-part } ;
 frame-part = CORE-NAME | INT | BYTE-STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%" | "|" | "-"
            | "->" | "+" | "*" | "/" | ".." | "&"
-           | "<", frame-word, { ",", frame-word }, ">"
+           | frame-type-arguments
            | "[", frame-word, { ",", frame-word }, "]" ;
+frame-type-arguments = "<", frame-word, { ",", frame-word }, ">" ;
 frame-block = "{", { frame-statement }, "}" ;
 frame-statement = logical-statement | frame-local | frame-exit | frame-conditional | frame-guard | "while", logical-value, frame-block
                 | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block
@@ -168,13 +160,13 @@ logical-statements = { logical-line | logical-control } ;
 frame-assignment = frame-place, { ",", frame-place }, "=", logical-values ;
 frame-place = CORE-NAME, { ".", CORE-NAME | "[", logical-value, "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
-logical-membership-set = BYTE-STRING | "[", [ code-number, { ",", code-number } ], "]" ;
-logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( logical-membership-set | frame-prefix, "..", frame-prefix ) } ;
+logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( membership-set | logical-bound, "..", logical-bound ) } ;
+logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
-               { "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", logical-value, "]" | "?" } ;
+               { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", logical-value, "]" | "?" } ;
 frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
 frame-value-argument = [ CORE-NAME, ":" ], logical-value | ".." ;
-frame-primary = atom | code-value | BYTE-STRING | CORE-NAME | "if", logical-value, "then", logical-value, "else", logical-value
+frame-primary = atom | BYTE-STRING | CORE-NAME | "if", logical-value, "then", logical-value, "else", logical-value
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
@@ -200,9 +192,7 @@ logical-control = ( "on", "fail" | "with", ( "edit" | "move" ), CORE-NAME, [ "as
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
-(* A bare name in a family template denotes a parameter whose actual supplies the label. *)
-logical-label = code-number | CORE-NAME ;
-logical-arm = ( logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+logical-arm = ( INT, { "|", INT } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
 frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", logical-value ] ;
 frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
