@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Arithmetic.Floating.Policy
+import ViveProofs.Arithmetic.Floating.Worker
+import ViveProofs.Arithmetic.Floating.Typed
 
 /-!
 # VC-007 · Binary32 and binary64
@@ -30,4 +31,13 @@ successor of each floating instruction. `refusal_iff` and
 `machine_permitted_iff` gives the corresponding transition under the
 language’s NaN rule. `Inputs.export_choice` tracks the selected
 payload to a later raw-bit export.
+
+`Sequence.certifyFile` validates straight-line floating workers of a
+selected source graph. `Sequence.Worker.exec` gives termination and the
+mathematical results for every declared input tuple. The corresponding
+`completion_iff` characterizes all permitted choices throughout a run.
+
+`reachable_floating` derives the mathematical prediction from typed
+operands and preserves the complete physical frame invariant for
+all permitted successors.
 -/
