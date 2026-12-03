@@ -31,8 +31,15 @@ private theorem equated (valid : Homes.Holds kept s) (eq : Homes.meaning s a = H
   split <;> try exact valid
   split <;> first | exact valid | exact Homes.remembered valid eq | exact Homes.remembered valid eq.symm
 
-private def remember (size : Nat) (op : Op) (ok : Bool) (saved : Homes.Facts) :=
+private def outside (src dst : Nat) : Arg → Bool
+  | .reg i => src != i && dst != i
+  | .lit _ => true
+
+private def remember (size : Nat) (old : Homes.Facts) (op : Op) (ok : Bool) (saved : Homes.Facts) :=
   match op with
+  | .move src d =>
+    let from_ := Homes.original old (.reg src)
+    if d < size && outside src d from_ then Homes.remember saved d from_ else saved
   | .cmp .eq a b => if ok then equate saved a b else saved
   | .divmod q r (.lit n) (.lit d) =>
     if ok && q < size && r < size && q != r then
@@ -40,10 +47,25 @@ private def remember (size : Nat) (op : Op) (ok : Bool) (saved : Homes.Facts) :=
     else saved
   | _ => Homes.record size op saved
 
-private theorem remembered (raw : runOp policy s m op = .ok out) (held : Homes.Holds saved out.slots) :
-    Homes.Holds (remember s.size op out.ok saved) out.slots := by
+private theorem remembered (prior : Homes.Holds old s) (raw : runOp policy s m op = .ok out) (held : Homes.Holds saved out.slots) :
+    Homes.Holds (remember s.size old op out.ok saved) out.slots := by
   unfold remember
   split
+  · rename_i src d
+    dsimp only
+    split <;> try exact held
+    rename_i input
+    simp only [Bool.and_eq_true,decide_eq_true_eq] at input
+    obtain ⟨v,at_,step⟩ := Result.bind_ok raw
+    cases step
+    apply Homes.remembered held
+    have value := (Homes.original_value (a := .reg src) prior).trans at_
+    rw [liveAt_set_self (by simpa [Array.set!_eq_setIfInBounds] using input.1)]
+    cases where_ : Homes.original old (.reg src) with
+    | lit w => simpa only [where_,Homes.meaning] using value.symm
+    | reg i =>
+      simp only [where_,outside,Bool.and_eq_true,bne_iff_ne] at input
+      simpa only [where_,Homes.meaning,liveAt_set_other input.2.2,liveAt_set_other input.2.1] using value.symm
   · rename_i a b
     obtain ⟨u,x,h⟩ := Result.bind_ok raw
     obtain ⟨v,y,hit⟩ := Result.bind_ok h
@@ -84,29 +106,30 @@ private theorem possible (raw : runOp policy s mem op = .ok out) (take : outcome
     cases take
     exact (runOp_outcome raw).resolve_right (by assumption)
 
-private def outgoing (plan : Thunk CallFrame.Plan) (size : Nat) (facts : Homes.Facts) (op : Op) (y n : Nat) :=
-  let folded := reduce (substitute (Homes.original facts) op)
-  let edge (ok : Bool) := (if ok then y else n,remember size folded ok (Homes.filter (survives plan op ok) facts))
+private def outgoing (cells : Thunk Cells.Facts) (plan : Thunk CallFrame.Plan) (size : Nat) (facts : Homes.Facts) (op : Op) (y n : Nat) :=
+  let folded := reduce (substitute (Homes.original facts) (Cells.rewrite cells (Thunk.pure facts) op))
+  let edge (ok : Bool) := (if ok then y else n,remember size facts folded ok (Homes.filter (survives plan op ok) facts))
   match outcome folded with
   | some ok => [edge ok]
   | none => [edge true,edge false]
 
-def advance (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) (facts : Homes.Facts) : List (Nat × Homes.Facts) :=
+def advance (table : Cells.Table) (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) (facts : Homes.Facts) : List (Nat × Homes.Facts) :=
   match q.code[pc]? with
   | some (.jump j) => [(j,facts)]
-  | some (.step op y n) => outgoing plan q.decl.slots.length facts op y n
+  | some (.step op y n) => outgoing (Cells.atPC table pc) plan q.decl.slots.length facts op y n
   | _ => []
 
-private theorem transition (valid : Flow.Valid Homes.Holds q facts s) (edge : CallFrame.SizedStep plan.get q policy pc s j t) :
-    ∃ f, (j,f) ∈ advance plan q pc facts ∧ Flow.Valid Homes.Holds q f t := by
+private theorem transition (cache : Cells.Holds (Cells.atPC table pc).get s) (valid : Flow.Valid Homes.Holds q facts s) (edge : CallFrame.SizedStep plan.get q policy pc s j t) :
+    ∃ f, (j,f) ∈ advance table plan q pc facts ∧ Flow.Valid Homes.Holds q f t := by
   have arity := edge.2.trans valid.1
   cases edge.1 with
   | jump site => exact ⟨facts,by simp [advance,site],valid⟩
   | @op _ m op out y n site raw =>
-    have reduced := reduce_raw ((substituted valid.2).trans raw)
-    refine ⟨_,?_,arity,remembered reduced (Homes.kept valid.2 (fun _ survived => keeps (plan := plan) raw survived))⟩
+    have forwarded := (Cells.matchesAccess (aliases := Thunk.pure facts) cache valid.2).trans raw
+    have reduced := reduce_raw ((substituted valid.2).trans forwarded)
+    refine ⟨_,?_,arity,remembered valid.2 reduced (Homes.kept valid.2 (fun _ survived => keeps (plan := plan) raw survived))⟩
     simp only [advance,site,outgoing,←valid.1]
-    cases h : outcome (reduce (substitute (Homes.original facts) op)) with
+    cases h : outcome (reduce (substitute (Homes.original facts) (Cells.rewrite (Cells.atPC table pc) (Thunk.pure facts) op))) with
     | none => cases out.ok <;> simp
     | some ok =>
       have e := possible reduced h
@@ -130,8 +153,9 @@ private theorem transition (valid : Flow.Valid Homes.Holds q facts s) (edge : Ca
     · exact List.mem_cons_of_mem _ List.mem_cons_self
     · exact List.mem_cons_self
 
-def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts := []) :=
-  Analysis.forward q.code.size seed Homes.intersect (advance plan q)
+def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts := [])
+    (table : Cells.Table := Cells.table plan q) :=
+  Analysis.forward q.code.size seed Homes.intersect (advance table plan q)
 
 def aliases (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts) (pc : Nat) :=
   Flow.row (infer plan q seed) pc
@@ -139,6 +163,8 @@ def aliases (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts)
 theorem knowledge (checked : CallFrame.validates p plan.get) (path : Provider.History p policy supplied q start pc slots)
     (arity : start.size = q.decl.slots.length) (initial : Homes.Holds seed start) :
     Homes.Holds (aliases plan q seed pc) slots :=
-  Flow.knowledge (fun _ => by simp [Homes.Holds]) Homes.intersected transition checked path arity initial
+  Flow.onVisit (fun _ => by simp [Homes.Holds]) Homes.intersected
+    (fun prior valid step => transition (Cells.onVisit prior arity) valid step)
+    (CallFrame.suppliedSizedVisit checked path) arity initial
 
 end Vive.Compiler.Optimization.WordFlow
