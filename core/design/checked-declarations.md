@@ -216,6 +216,8 @@ supplies a contract. Its code remains outside this proof.
 | `workerSeparation` | At most one active worker can write an original byte. Disjoint sibling windows are protected, starting with exclusive entry grants. |
 | `hostedFrame`, `providerABI` | Required output shapes, callbacks and input preservation at provider calls. |
 | `destinationOwnership`, `destinationWorker` | Ownership while results are pending and the single-use reservation protocol. Check the stated prerequisites for each arena and ticket. |
+| `protocolExecution` | For graphs with grants, protocol instructions, or joined work, every successful [Reference scheduler path](../Vive/Core/Reference/Interleaving/Authority/Path.lean) preserves the grants held by active tasks and saved callers. Replaying the selected protocol instructions with their actual inputs yields the same FIFO, publication, and transaction stores. |
+| `protocolRetirement` | When `main` declares protocol grants, the service entry must supply fresh grants and both exits must discharge them. The [receipt proof](../../proofs/lean/ViveProofs/Protocols/Reference/History.lean) covers cancellation after a lost acknowledgment, assuming reconciliation definitively identifies delivery. |
 | `workerSafety`, `isolation` | Whether each selected callee satisfies its [effect policy](../std/sync.md). A refusal names the callee responsible. |
 | `progress`, `projectedProgress` | Whether any reachable state can consist entirely of disabled waits and unfinished joins. [Opt in](../std/sync.md#check-for-deadlock) with `deadlock_free`, or inspect a concrete entry using `--waits`. Unknown waits can prevent certification. |
 

@@ -72,6 +72,15 @@ def check():
     assert point["sites"][0]["heldGrants"] == ["@txn:uncertain"]
     assert not point["effects"]["isolated"] and not point["trials"][0]["admitted"]
     main, = query("coverage", service, "main")["exports"]
+    assert main["proofs"]["protocolExecution"]["status"] == main["proofs"]["protocolRetirement"]["status"] == "proved"
+    with tempfile.TemporaryDirectory() as tmp:
+        # An ordinary procedure can return its incoming transaction.
+        # The service entry requires both exits to settle that transaction.
+        live = Path(tmp) / "live.vive"
+        live.write_text("import transaction\nproc main in @txn:fresh ok @txn:fresh err @txn:fresh\n  return ok\nend\n")
+        row, = query("coverage", live, "main")["exports"]
+        assert row["proofs"]["protocolExecution"]["status"] == "proved"
+        assert row["proofs"]["protocolRetirement"]["status"] == "unsupported"
     assert "Vive.Model.Scheduler.executable_safe" in main["proofs"]["scheduler"]["theorems"]
     assert main["proofs"]["referenceFrame"]["status"] == "proved"
 
