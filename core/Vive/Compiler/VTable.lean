@@ -57,9 +57,9 @@ private def header (checked : Checked) (view receiver : Ty) (symbol : String) : 
   let guard_ := "VV_PLUGIN_" ++ symbol
   return String.intercalate "\n" <| ["#ifndef " ++ guard_, "#define " ++ guard_,Native.HostABI.resultIncludes] ++
     objects ++ [s!"typedef {v} {symbol}_view;", s!"typedef {r} {symbol}_state;",
-    s!"typedef {v}_vtable {symbol}_type;", s!"extern const {symbol}_type {symbol};",
+    s!"typedef {v}_vtable {symbol}_type;", Native.HostABI.cLinkage s!"extern const {symbol}_type {symbol};",
     s!"static inline {symbol}_view {symbol}_bind(const {symbol}_state *state) " ++ "{",
-    "  return (" ++ symbol ++ "_view){ state, &" ++ symbol ++ " };", "}", "#endif", ""]
+    "  " ++ symbol ++ "_view view = { state, &" ++ symbol ++ " };", "  return view;", "}", "#endif", ""]
 
 private def render (files : Source.Files) (viewSpec receiverSpec symbol : String)
     (options : ExportOptions) (policy : Loops.PolicyFile) : Result (String × String) := do

@@ -7,6 +7,54 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Shared by C workers and C++ callers of the generated headers. */
+typedef struct vv_span {
+    const uint64_t *data;
+    size_t len;
+} vv_span;
+
+typedef struct vv_slice {
+    const void *data;
+    size_t len;
+} vv_slice;
+
+typedef struct vv_bytes {
+    const uint8_t *data;
+    size_t len;
+} vv_bytes;
+
+typedef struct vv_mutbytes {
+    uint8_t *data;
+    size_t len;
+} vv_mutbytes;
+
+typedef struct vv_buffer {
+    void *data;
+    size_t len, cap;
+} vv_buffer;
+
+typedef struct vv_slots {
+    void *data;
+    unsigned char *used;
+    size_t len, cap;
+} vv_slots;
+
+/* A zero-initialized handle carries one checked slot store between calls.
+   The binding owns its resident layout and finalizer. */
+typedef struct {
+    vv_slots slots;
+    void (*drop)(vv_slots *);
+    bool failed;
+} vv_slot_state;
+
+static inline void vv_slot_state_dispose(vv_slot_state *state) {
+    if (state->drop) state->drop(&state->slots);
+    const vv_slot_state empty = {{NULL, NULL, 0, 0}, NULL, false};
+    *state = empty;
+}
+
+#ifndef __cplusplus
 #include "allocation.h"
 
 #ifdef __has_builtin
@@ -159,26 +207,6 @@ typedef struct vv_owner {
     uint64_t bank, epoch;
 #endif
 } vv_owner;
-
-typedef struct vv_span {
-    const uint64_t *data;
-    size_t len;
-} vv_span;
-
-typedef struct vv_slice {
-    const void *data;
-    size_t len;
-} vv_slice;
-
-typedef struct vv_bytes {
-    const uint8_t *data;
-    size_t len;
-} vv_bytes;
-
-typedef struct vv_mutbytes {
-    uint8_t *data;
-    size_t len;
-} vv_mutbytes;
 
 /* Endpoint test shared by all projections of a signed-pitch window series.
    The member check and offset are separate so the footprint is loop invariant. */
@@ -422,11 +450,6 @@ static inline bool vv_word_slices_equal(const vv_slice *left, const vv_slice *ri
     return left->len == right->len &&
         (!left->len || memcmp(left->data, right->data, left->len * sizeof(uint64_t)) == 0);
 }
-
-typedef struct vv_buffer {
-    void *data;
-    size_t len, cap;
-} vv_buffer;
 
 /* New owners have zeroed words. A successful empty owner needs no storage. */
 static inline bool vv_owner_allocate(vv_owner *out, uint64_t words, bool overwritten) {
@@ -720,20 +743,6 @@ static inline uint64_t vv_runs_mask(const unsigned char *p,unsigned tag,
     return result;
 }
 
-typedef struct vv_slots {
-    void *data;
-    unsigned char *used;
-    size_t len, cap;
-} vv_slots;
-
-/* A zero-initialized handle carries one checked slot store between calls.
-   The binding owns its resident layout and finalizer. */
-typedef struct {
-    vv_slots slots;
-    void (*drop)(vv_slots *);
-    bool failed;
-} vv_slot_state;
-
 static inline bool vv_slot_state_bind(vv_slot_state *state, void (*drop)(vv_slots *)) {
     if (!state || state->failed || (state->drop && state->drop != drop)) return false;
     state->drop = drop;
@@ -746,11 +755,6 @@ static inline bool vv_slot_state_result(vv_slot_state *state, int status) {
         *state = (vv_slot_state){.failed = true};
     }
     return status == 1;
-}
-
-static inline void vv_slot_state_dispose(vv_slot_state *state) {
-    if (state->drop) state->drop(&state->slots);
-    *state = (vv_slot_state){0};
 }
 
 /* Only the flags need initialization. The element array comes first so it
@@ -1050,4 +1054,5 @@ static inline void vv_slots_free(vv_slots *s) {
     s->len = s->cap = 0;
 }
 
+#endif /* !__cplusplus */
 #endif

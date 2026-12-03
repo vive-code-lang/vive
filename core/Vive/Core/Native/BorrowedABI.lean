@@ -190,7 +190,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let declaration := signature symbol ++ ";"
   let publicHeader := HostABI.hostHeaderStart symbol ++ HostABI.resultIncludes ++
     (if needsTable then "struct vv_host_api;\n" else "") ++
-    resultType ++ declaration ++ "\n#endif\n"
+    resultType ++ HostABI.cLinkage declaration ++ "#endif\n"
   let (returnType, convert) := rustResult outputs decl
   let generics := if schema.isEmpty || concrete.isSome then "'call" else "'call, H: Host"
   let resolve := fun (t : String) => if concrete.isSome then t.replace "H::" "<BoundHost as Host>::" else t

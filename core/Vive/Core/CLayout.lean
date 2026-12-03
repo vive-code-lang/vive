@@ -26,10 +26,13 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) : Result String := do
   let shape ← ObjectShape.ofType p.records t
   let size := shape.layout
   let guardName := "VV_OBJECT_" ++ name
-  let checks := [s!"sizeof({name}) == {size.size}", s!"_Alignof({name}) == {size.alignment}"] ++
-    (size.offsets.zipIdx.map fun (offset,i) => s!"offsetof({name}, f{i}) == {offset}")
+  let checks (assertion alignment : String) : List String :=
+    ([s!"sizeof({name}) == {size.size}", s!"{alignment}({name}) == {size.alignment}"] ++
+      (size.offsets.zipIdx.map fun ((offset,i) : Nat × Nat) => s!"offsetof({name}, f{i}) == {offset}")).map
+      fun test => s!"{assertion}({test}, \"Vive C object layout\");"
   return String.intercalate "\n" (["#ifndef " ++ guardName, "#define " ++ guardName, decl, "#endif"] ++
-    checks.map fun test => s!"_Static_assert({test}, \"Vive C object layout\");")
+    ["#ifdef __cplusplus"] ++ checks "static_assert" "alignof" ++
+    ["#else"] ++ checks "_Static_assert" "_Alignof" ++ ["#endif"])
 
 private def emitRecord (p : Checked) (l : Layout) (t : Ty) : Result String := do
   if let some host := l.hostBinding t then

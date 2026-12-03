@@ -2,8 +2,24 @@
 #ifndef VIVE_FRAME_H
 #define VIVE_FRAME_H
 
-#include "runtime.h"
 #include "vive_core.h"
+
+/* Exclusive caller-owned storage for snapshots whose checked owner header
+   stays fixed throughout the call. Zero initialization creates an empty workspace. */
+typedef struct {
+    uint64_t *data;
+    size_t capacity;
+    void (*release)(void *);
+} vv_word_workspace;
+
+static inline void vv_word_workspace_dispose(vv_word_workspace *workspace) {
+    if (workspace->release) workspace->release(workspace->data);
+    const vv_word_workspace empty = {NULL, 0, NULL};
+    *workspace = empty;
+}
+
+#ifndef __cplusplus
+#include "runtime.h"
 
 /* A receipt follows its owner through records, containers and call frames. */
 static inline void vv_issue_owner(struct vive_row *row, vv_owner *owner) {
@@ -17,20 +33,7 @@ static inline void vv_issue_owner(struct vive_row *row, vv_owner *owner) {
     vive_issue(row);
 }
 
-/* Exclusive caller-owned storage for snapshots whose checked owner header
-   stays fixed throughout the call. Zero initialization creates an empty workspace. */
-typedef struct {
-    uint64_t *data;
-    size_t capacity;
-    void (*release)(void *);
-} vv_word_workspace;
-
 static inline void vv_workspace_free(void *data) { VV_FREE(data); }
-
-static inline void vv_word_workspace_dispose(vv_word_workspace *workspace) {
-    if (workspace->release) workspace->release(workspace->data);
-    *workspace = (vv_word_workspace){0};
-}
 
 #if defined(__GNUC__)
 __attribute__((cold))
@@ -66,4 +69,5 @@ static inline bool vv_copy_entry_owner(vv_owner *out, const uint64_t *words, siz
 #endif
     return true;
 }
+#endif /* !__cplusplus */
 #endif

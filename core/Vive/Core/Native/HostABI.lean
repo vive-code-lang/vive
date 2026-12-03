@@ -156,7 +156,7 @@ structure Interface where
 def Interface.declaration (i : Interface) := i.signature ++ ";"
 
 def Interface.publicHeader (i : Interface) : String :=
-  i.typedHeader.getD (resultIncludes ++ i.declaration ++ "\n")
+  i.typedHeader.getD (resultIncludes ++ cLinkage i.declaration)
 
 def Interface.header (i : Interface) : Option String :=
   if i.emitHeader then i.typedHeader else none
@@ -218,7 +218,7 @@ private def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : Strin
     ["  if (status != 1) return false;", "  *result = x1;", "  return true;"]
   let signature := (if embedded then "static inline " else "") ++ "bool " ++ symbol ++ "(" ++ (if workspace then "vv_word_workspace *workspace, " else "") ++ "const uint64_t *data, size_t count, uint64_t *result)"
   let typedHeader := if workspace then
-    some (hostHeaderStart symbol ++ "#include \"vive_frame.h\"\n" ++ signature ++ ";\n#endif\n") else none
+    some (hostHeaderStart symbol ++ "#include \"vive_frame.h\"\n" ++ cLinkage (signature ++ ";") ++ "#endif\n") else none
   return {code := signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n}",
           signature, typedHeader, emitHeader := !embedded}
 
@@ -318,7 +318,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
       let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?
       "#include \"vive_core.h\"\n" ++ String.intercalate "\n" hostTypes ++ "\n"
       else ""
-    let header := resultIncludes ++ String.join (objects.map (· ++ "\n")) ++ typeDecl ++ hostIncludes ++ signature ++ ";\n"
+    let header := resultIncludes ++ String.join (objects.map (· ++ "\n")) ++ typeDecl ++ hostIncludes ++ cLinkage (signature ++ ";")
     some (if needsHostTypes && !byValue then hostHeaderStart symbol ++ header ++ "#endif\n" else header)
     else none
   return { code, signature, typedHeader, emitHeader := !embedded,

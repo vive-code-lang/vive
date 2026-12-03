@@ -20,9 +20,12 @@ def main():
         assert denied.returncode == 1 and 'requires host trust' in denied.stderr, denied.stderr
         subprocess.run([*export, '--trust-foreign-module', SOURCE], check=True)
         compiler = os.environ.get('CC', 'clang')
-        subprocess.run([compiler, '-O2', '-std=c11', '-I', CORE / 'runtime', '-I', root,
-                        root / 'vive_twice.c', HERE / 'client.c', '-o', root / 'client'], check=True)
-        subprocess.run([root / 'client'], check=True)
+        flags = ['-O2', '-I', CORE / 'runtime', '-I', root]
+        worker = root / 'worker.o'
+        subprocess.run([compiler, '-std=c11', *flags, '-c', root / 'vive_twice.c', '-o', worker], check=True)
+        for driver in ([compiler, '-std=c11'], [os.environ.get('CXX', 'c++'), '-std=c++20', '-x', 'c++']):
+            subprocess.run([*driver, *flags, HERE / 'client.c', '-x', 'none', worker, '-o', root / 'client'], check=True)
+            subprocess.run([root / 'client'], check=True)
         bad = root / 'bad.vive'
         bad.write_text('extern c sum(data:slice<i32>) -> n:i32 = bad\n')
         result = subprocess.run([VIVE, 'check', bad], text=True, capture_output=True)

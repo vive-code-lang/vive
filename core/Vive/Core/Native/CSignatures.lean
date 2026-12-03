@@ -125,6 +125,10 @@ def foreignTypeCheck (symbol : String) (provider : Provider) : String :=
   recordDefinitions symbol provider.params ++
     s!"_Static_assert(_Generic(&{symbol}, {result} (*)({args}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
 
+/-- Keep user headers outside the linkage block so they may contain C++ templates. -/
+def HostABI.cLinkage (decls : String) : String :=
+  "#ifdef __cplusplus\nextern \"C\" {\n#endif\n" ++ decls ++ "\n#ifdef __cplusplus\n}\n#endif\n"
+
 def HostABI.resultIncludes := "#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n"
 
 def providerHeaderStart (symbol : String) : String :=
@@ -135,7 +139,8 @@ def providerHeaderStart (symbol : String) : String :=
 def providerDeclarations (providers : List (String × Provider)) : String :=
   let buffers := providers.any fun (_,provider) => provider.params.any fun p => p == .bufferIn || p == .bufferOut
   let includes := if buffers then "#include \"vive_core.h\"\n" else ""
-  includes ++ String.join (providers.map fun (name,params) => foreignPrototype name params ++ "\n")
+  if providers.isEmpty then "" else
+    includes ++ HostABI.cLinkage (String.intercalate "\n" (providers.map fun (name,params) => foreignPrototype name params))
 
 def providerHeader? (symbol : String) (providers : List (String × Provider))
     (objects : List String := []) : Option String := do
