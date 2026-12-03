@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Framed
 import Vive.Compiler.Correspondence.Whole
 import Vive.Compiler.Correspondence.Move
 import Vive.Compiler.Correspondence.Progress
+import Vive.Compiler.Correspondence.Scheduling
 import Vive.Compiler.Correspondence.Unpack
 import Vive.Compiler.ProofReport
 import Vive.Surface.Annotation
@@ -204,6 +205,18 @@ private def whole {v : Selection.Validation src linked graph named root}
     ("framed",encode framed),("values",encode values),("generated",encode generated),
     ("core",encode core),("providers",encode foreign)])])
 
+private def schedule {v : Selection.Validation src linked graph named root}
+    (d : Proc) (cert : Whole.Certificate catalog v) : Value :=
+  match Scheduling.certify cert.meaning graph root with
+  | .error e => unsupported d e
+  | .ok _ => proved ["Scheduling.schedule","Scheduling.hosted","Scheduling.execute"]
+      ["After every common sequence of ticks, the expanded source and linked Core have the same worker tree, slot values, saved callers, grants, banks, protocol state and memory",
+       "A provider can suspend a call and update its state. Both runs have the same host state after each tick",
+       "The Reference runner returns the same outcome, slots, release receipts and memory at every instruction budget"]
+      ["Source expansion and selection as in sourceProgram. Common inputs, grants, run options and policy",
+       "Matching launch decisions and replies from corresponding native leaves, including waits",
+       "Observations erase program counters and fault messages"]
+
 structure Reader where
   packageInput : Bool
   catalog : Catalog
@@ -216,15 +229,19 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
   unless q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone do
     let no := unsupported q.decl "requires a concrete local procedure"
     return [("sourceEvaluation",no),("sourceOwnership",no),("selectedLink",no),("sourceProgram",no)]
-  let report_ := fun link program all =>
-    ("selectedLink",link) :: ("sourceProgram",program) ::
+  let scheduled := graph.procs.any (fun body => Parallel.hasGate body || Capabilities.usesSchedule body)
+  let report_ := fun link program all (extra : Option Value) =>
+    [("selectedLink",link),("sourceProgram",program)] ++
+      (if scheduled then [("sourceSchedule",extra.getD program)] else []) ++
       sourceClaims all (catalog.retained q.decl.name) input graph named q checks
   match Selection.validate src input graph named q.decl.name with
-  | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false
+  | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false none
   | .ok validation =>
     match Whole.certify catalog validation with
-    | .error e => return report_ (selected packageInput) (unsupported q.decl e) false
-    | .ok cert => return report_ (selected packageInput) (whole cert) true
+    | .error e => return report_ (selected packageInput) (unsupported q.decl e) false none
+    | .ok cert =>
+      let extra := if scheduled then some (schedule q.decl cert) else none
+      return report_ (selected packageInput) (whole cert) true extra
 
 def report (files : Option Source.Files) (input : Checked) : Reader :=
   let catalog := match files with

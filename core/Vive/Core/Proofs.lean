@@ -70,7 +70,6 @@ import Vive.Core.Reference.FrameOccupancy.Lifetime
 import Vive.Core.Reference.FrameOccupancy.Backing
 import Vive.Core.Reference.Interleaving.UnwindProof
 import Vive.Core.Reference.Interleaving.Authority
-import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.Interleaving.Serial
 import Vive.Core.Reference.FrameOccupancy.Arena.Execution
 import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Serial

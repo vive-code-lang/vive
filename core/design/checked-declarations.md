@@ -195,6 +195,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `sourceEvaluation`, `sourceOwnership` | Does this entry preserve expression order and checked arithmetic? Who owns the outputs on each return? |
 | `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
 | `sourceProgram` | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
+| `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
 The [qualification report](../../benchmarks/results/2026-12-02-formal/README.md) counts the results for local entries, package members and clients with an explicit Core provider.
@@ -205,6 +206,15 @@ meaning for each selected worker. The report counts retained Surface
 bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
+
+The schedule check follows each reachable pair of instructions through calls,
+forks and all four join outcomes. It compares the grant cuts, bank layout,
+retained slots and launch conditions. At the same ticks with the same inputs
+and run options, a proved entry has matching live workers, saved calls, grants,
+memory and release records. Hosted runs require corresponding launch decisions
+and provider replies, including waits. The [built-in runner](../Vive/Compiler/Correspondence/Scheduling/Execute.lean)
+agrees at every fuel budget. The comparison erases PCs and fault location text.
+An inserted jump can cost a worker a tick and make this check fail.
 
 ### What survives execution?
 

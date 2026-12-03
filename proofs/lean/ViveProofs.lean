@@ -15,6 +15,7 @@ import ViveProofs.Optimization
 import ViveProofs.Packages
 import ViveProofs.Protocols
 import ViveProofs.Renderer
+import ViveProofs.Scheduling
 import ViveProofs.Specification
 import ViveProofs.Surface
 import ViveProofs.Turing
