@@ -16,8 +16,9 @@ inductive State where
   | returned (flag : Bool) (store : Store)
   | undefined
 
-def enter (texts : List String) (site : Invocation) (w : Worker) (store : Store) (stack : List Saved) : State :=
-  match Worker.resolve texts site.symbol with
+def enter (texts : List String) (site : Invocation) (w : Worker) (store : Store) (stack : List Saved)
+    (resolve : Worker.Resolver := Worker.resolve texts) : State :=
+  match resolve site.symbol with
   | none => .undefined
   | some callee =>
     match site.enter callee.params (callee.storage []) w.address store with
@@ -31,9 +32,10 @@ def finish (flag : Bool) (store : Store) : List Saved → State
     .running caller.caller ⟨caller.site.exit flag,out⟩ rest
 
 def step (texts : List String) (w : Worker) (current : Exit) (stack : List Saved)
-    (helpers : Helpers := .specified) : State :=
+    (helpers : Helpers := .specified)
+    (resolve : Worker.Resolver := Worker.resolve texts) : State :=
   match w.fetch current.label with
-  | some (.call site) => enter texts site w current.store stack
+  | some (.call site) => enter texts site w current.store stack resolve
   | some (.ret flag) => finish flag current.store stack
   | some (.transfer f) =>
     match f.exec w.address current.store helpers with
@@ -41,13 +43,14 @@ def step (texts : List String) (w : Worker) (current : Exit) (stack : List Saved
     | some out => .running w out stack
   | none => .undefined
 
-def run (texts : List String) (fuel : Nat) (state : State) (helpers : Helpers := .specified) : State :=
+def run (texts : List String) (fuel : Nat) (state : State) (helpers : Helpers := .specified)
+    (resolve : Worker.Resolver := Worker.resolve texts) : State :=
   match fuel, state with
-  | n+1,.running w current stack => run texts n (step texts w current stack helpers) helpers
+  | n+1,.running w current stack => run texts n (step texts w current stack helpers resolve) helpers resolve
   | _,s => s
 
-def start (texts : List String) (symbol : String) (store : Store) : State :=
-  match Worker.resolve texts symbol with
+def start (texts : List String) (symbol : String) (store : Store) (resolve : Worker.Resolver := Worker.resolve texts) : State :=
+  match resolve symbol with
   | none => .undefined
   | some w => .running w ⟨w.entry,store⟩ []
 
@@ -61,7 +64,8 @@ def State.view : State → Status
   | .returned ok store => .returned ok store
   | .undefined => .undefined
 
-def inUnit (texts : List String) (w : Worker) (fuel : Nat) (store : Store) : Status :=
-  (run texts fuel (.running w ⟨w.entry,store⟩ [])).view
+def inUnit (texts : List String) (w : Worker) (fuel : Nat) (store : Store)
+    (resolve := Worker.resolve texts) : Status :=
+  (run texts fuel (.running w ⟨w.entry,store⟩ []) .specified resolve).view
 
 end Vive.C.Scalar.Program

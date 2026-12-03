@@ -5,6 +5,7 @@ import ViveProofs.Renderer.Header
 import ViveProofs.Renderer.Slots
 import ViveProofs.Renderer.Hosted
 import ViveProofs.Renderer.Groups
+import ViveProofs.Renderer.Control
 
 /-!
 # VC-001, VC-003 and VC-016 · Execution of rendered C integer statements
