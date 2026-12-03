@@ -106,6 +106,37 @@ template <typename T> static inline T *vv_arg_address(T &&value) { return &value
 #endif
 #endif
 
+/* Pack at most 64 consecutive bytes, each known to be 0 or 1. */
+static inline uint64_t vv_pack_flags(const unsigned char *used, uint64_t n) {
+    uint64_t mask = 0, i = 0;
+#ifdef VV_LITTLE_WORD
+    for (; i + 8 <= n; i += 8) {
+        uint64_t word;
+        memcpy(&word, used + i, sizeof(word));
+        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
+        mask |= byte << i;
+    }
+#endif
+    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
+    return mask;
+}
+
+/* Dense boolean vectors let the compiler keep predicates in mask registers.
+   The caller supplies a width of 8, 16, 32 or 64 and its matching integer. */
+#if defined(__clang__) && __clang_major__ >= 16 && !defined(VV_LANES_PORTABLE) && \
+    defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#define VV_PACK_FLAGS(bits, src, dst) do { \
+    typedef uint8_t vv_flags __attribute__((ext_vector_type(bits))); \
+    typedef bool vv_mask __attribute__((ext_vector_type(bits))); \
+    vv_flags lanes; \
+    (memcpy)(&lanes, src, sizeof(lanes)); \
+    vv_mask packed = __builtin_convertvector(lanes, vv_mask); \
+    (memcpy)(&(dst), &packed, sizeof(dst)); \
+} while (0)
+#else
+#define VV_PACK_FLAGS(bits, src, dst) ((dst) = vv_pack_flags(src, bits))
+#endif
+
 typedef struct { uint64_t hi, lo; } vv_product_words;
 
 static inline vv_product_words vv_word_product(uint64_t a, uint64_t b) {
@@ -930,23 +961,10 @@ static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t
     return start < end ? start : limit;
 }
 
-/* Each occupancy byte is 0 or 1. Pack up to 64 consecutive flags into a word. */
 static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
     if (start >= s->cap) return 0;
     uint64_t n = s->cap - start;
-    if (n > 64) n = 64;
-    const unsigned char *used = s->used + start;
-    uint64_t mask = 0, i = 0;
-#ifdef VV_LITTLE_WORD
-    for (; i + 8 <= n; i += 8) {
-        uint64_t word;
-        memcpy(&word, used + i, sizeof(word));
-        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
-        mask |= byte << i;
-    }
-#endif
-    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
-    return mask;
+    return vv_pack_flags(s->used + start, n < 64 ? n : 64);
 }
 
 static inline bool vv_slots_vacant_runs(const vv_slots *s, uint64_t i) {

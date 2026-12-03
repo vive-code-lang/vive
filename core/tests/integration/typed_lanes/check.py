@@ -56,6 +56,31 @@ def sobel_frames():
 
 
 def map_frames():
+    codes = bytes([0x81] * 17 + list(range(16)))
+    table = b"".join(struct.pack(">ff", -1, i + 0.5) for i in range(16))
+    initial = b"!" * (len(codes) * 4)
+    expected = b"".join(struct.pack("<f", 2 * (code & 15) + 1) for code in codes)
+    yield Frame("lookup_scale", (codes, table), initial, (), True, expected)
+    # A short table still commits all iterations before the first missing field.
+    yield Frame("lookup_scale", (codes, table[:-1]), initial, (), False, expected[:-4] + b"!!!!")
+
+    # The first subtraction rounds back to -2**24. The negative
+    # last input of the second row must stop before the missing third.
+    for width in (15, 16, 17):
+        dst = struct.pack("<f", -2**24) * width
+        src = struct.pack(">f", 1) * width + b"pad" + struct.pack(">f", -2**24) * width
+        words = (width, 4 * width + 3, 3)
+        yield Frame("subtract_rows", (src,), dst, words, True, bytes(len(dst)))
+        yield Frame("subtract_rows", (src[:-1],), dst, words, False, bytes(len(dst) - 4) + dst[-4:])
+
+    src = bytes((37*i) % 256 for i in range(65))
+    seed = 2**64 - 1
+    for start in (0, 17):
+        bits = [1 << i if src[i] < 127 else 0 for i in range(start, 64)]
+        expected = struct.pack("<QQ", (sum(bits) + seed) & seed, bits[-1])
+        yield Frame("mark_bits", (src,), bytes(16), (seed, start), True, expected)
+    yield Frame("mark_bits", (src[:63],), bytes(16), (seed, 0), False, bytes(16))
+
     # A store feeds the next row only in the forward order.
     dst = b"!" + bytes(34)
     full = 2**64 - 1
@@ -130,6 +155,15 @@ def map_frames():
     prefix = dst[:5] + struct.pack("<48f", *accumulate(deltas[:-1]))
     yield Frame("add_deltas", (src,), dst, (49, 5), False, prefix)
 
+    # (1 + 2^-23) * (1 - 2^-40) cancels to zero if rounded before adding.
+    src = struct.pack("<I", 0x3f800001) * 33
+    yield Frame("wide_fma", (src,), bytes(132), (0x3fefffffffffe000, 0xbff000001ffff000),
+                True, struct.pack("<f", -(2**-63)) * 33)
+    # Rounding sqrt(6) before the reciprocal would change the final bit.
+    for length in (33, 19):
+        src = struct.pack("<f", 6) * length
+        after = struct.pack("<I", 0x3ed105ec) * length + bytes(4 * (33 - length))
+        yield Frame("wide_root", (src,), bytes(132), (33,), length == 33, after)
     for raw, root in ((1 << 63, 0), (1, 0), (0xbff0000000000000, 0x3ff6a09e667f3bcd),
                       (0xfff0000000000000, 0x7ff0000000000000)):
         yield Frame("magnitude", (), bytes(8), (raw,), True, root.to_bytes(8, "little"))
@@ -302,6 +336,8 @@ def run(source, cases, work, binary, lake, cc, flags=()):
         assert image.refusal_preserves_fp_state(), "FP state changed after a refused lane"
         image.committed_domain_matches_libm.restype = ct.c_bool
         assert image.committed_domain_matches_libm(), "committed sqrt domain state differs from scalar libm"
+        image.wide_root_flags.restype = ct.c_bool
+        assert image.wide_root_flags(), "mixed precision changed a committed or refused FP effect"
         image.domain_root_flags.restype = ct.c_bool
         assert image.domain_root_flags(), "sqrt of a sum of squares lost rounding or sticky flags"
         image.carried_sqrt_sets_invalid.restype = ct.c_bool

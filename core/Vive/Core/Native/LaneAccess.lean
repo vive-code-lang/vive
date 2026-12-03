@@ -62,4 +62,21 @@ def Plan.cSeparationTests (plan : Plan p) (count : String) (place : Nat → Stri
     | .identicalOrDisjointGroup =>
       some s!"(({address src}) == ({address dst.first}) || {apart src width})"
 
+/-- Check even unused gathers: the scalar access can refuse. A table must
+    remain disjoint from the destination for the entire lifted loop. -/
+def Plan.cGatherTests (plan : Plan p) (place : Nat → String) (arg : Arg → String) : List String := Id.run do
+  let mut extents : Std.HashMap Nat Nat := {}
+  for t in plan.body.terms do
+    if let .gather view layout index := t then
+      let bytes := gatherExtent plan.wordBounds.get layout index
+      extents := extents.insert view (max bytes (extents.getD view 0))
+  return extents.toList.flatMap fun (view,bytes) =>
+    let src := place view
+    let fits := s!"{src}.len >= {arg (.lit bytes.toUInt64)}"
+    match plan.body.store with
+    | none => [fits]
+    | some store =>
+      let dst := place store.window.first.view
+      [fits, s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)"]
+
 end Vive.Core.Loops.Lanes

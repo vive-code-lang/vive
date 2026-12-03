@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-private asm proc lanes in width?:word ok = width err =
-  target x86_64 cpu.avx512f cpu.avx512cd
-  clobber k1
-  | movq $16, %[width]
-  target x86_64 cpu.avx2
-  | movq $8, %[width]
-end
+family LaneProbe(instruction, wide)
+  private asm proc lanes in width?:word ok = width err =
+    target x86_64 cpu.avx512f cpu.avx512cd
+    clobber k1
+    |> {instruction} ${wide}, %[width]
+    target x86_64 cpu.avx2
+    | movq $8, %[width]
+  end
+
+instantiate LaneProbe(movq, 16)
 
 proc main in result?:word ok result err -
   call lanes result -> done scalar

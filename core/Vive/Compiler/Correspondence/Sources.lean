@@ -249,7 +249,7 @@ private def mixedSources (files : Source.Files) (names : Definitions) (file : St
 
 private def environment (shared own : Source.FrameInterface) : Source.FrameInterface :=
   {shared with calls := shared.calls.withLocals own.calls
-               codes := shared.codes.insertMany own.codes.toList
+               codes := shared.codes.includeDirect own.codes
                shapes := shared.shapes.insertMany own.shapes.toList
                tables := shared.tables.insertMany own.tables.toList}
 

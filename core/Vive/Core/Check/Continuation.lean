@@ -16,7 +16,7 @@ def Continuation.resolve (edge : Continuation) (op : Op) (label : String → Res
     (next : Result Nat) : Result Instr := do
   match edge with
   | .next =>
-    if op.mayFail then throw "a fallible operation requires a failure edge"
+    if op.canTakeFailure then throw "a fallible operation requires a failure edge"
     let n ← next; return .step op n n
   | .target dest =>
     unless op matches .call .. do throw "expected two continuations"

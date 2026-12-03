@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Bucket boundaries delimit names sorted by length and then by byte value.
+family CodeLookup(operation, group, longest, mask)
+  fn operation [wrapping] name:bytes -> tag:word
+    let n key lo hi mid start size a b:word
+    n = name.len
+    guard n > 0, n <= longest
+    key = (n * 257 + name[0] * 131 + name[n >> 1] * 17 + name[n - 1]) & mask
+    lo = {group}_buckets[key]
+    hi = {group}_buckets[key + 1]
+    search:
+    guard lo < hi
+    mid = (lo + hi) >> 1
+    start = {group}_offsets[mid]
+    size = {group}_offsets[mid + 1] - start
+    if n < size goto left
+    if size < n goto right
+    for i in 0..n
+      a = name[i]
+      b = {group}_names[start + i]
+      if a < b goto left
+      if b < a goto right
+    return {group}_tags[mid]
+    left:
+    hi = mid
+    goto search
+    right:
+    lo = mid + 1
+    goto search
