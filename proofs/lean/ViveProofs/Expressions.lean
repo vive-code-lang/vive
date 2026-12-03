@@ -3,11 +3,16 @@ import ViveProofs.Expressions.Reader
 import ViveProofs.Expressions.Boolean
 import ViveProofs.Expressions.Structured
 import ViveProofs.Expressions.Document
-import ViveProofs.Expressions.Clients
+import ViveProofs.Expressions.Hosted
 
 /-! VC-001, VC-002, VC-008, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.Clients.hosted_iff` covers native word calls with
+      arbitrary host state. Its premise on replies follows from
+      `HostFrame.conforms_of_supplies`. `Clients.recorded_iff` tracks
+      the resulting host log, and `Clients.replay_iff` compares the
+      executable source and Reference drivers under a functional host.
     * `Expressions.Clients.source_iff` interprets a supplied library
       from its own declared statements and typed outcome protocol.
       The source client calls these implementations in lexical order,

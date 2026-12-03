@@ -42,9 +42,10 @@ def raw? (p : Checked) (proc : CheckedProc) : Option (Search p proc) :=
 def ty := Ty.named "HashSet" [.word]
 def formals (shared keyed : Bool) :=
   [(if shared then Ty.ref ty else ty,true)] ++ List.replicate (if keyed then 1 else 0) (.word,true) ++ [(.word,false),(.word,false)]
-def Query.shape (q : Query) (proc : CheckedProc) :=
-  proc.decl.args.map (fun a => (a.ty,a.live)) = formals q.shared q.keyed
-instance (q : Query) (proc : CheckedProc) : Decidable (q.shape proc) := inferInstanceAs (Decidable (_ = _))
+def Shape (proc : CheckedProc) (shared keyed : Bool) :=
+  proc.decl.args.map (fun a => (a.ty,a.live)) = formals shared keyed
+instance (p : CheckedProc) (a b : Bool) : Decidable (Shape p a b) := inferInstanceAs (Decidable (_ = _))
+abbrev Query.shape (q : Query) (proc : CheckedProc) := Shape proc q.shared q.keyed
 structure Certificate (p : Checked) (proc : CheckedProc) (q : Query) where
   shape : q.shape proc
   worker : Implementation q.spec p proc

@@ -21,6 +21,7 @@ private theorem request {p : Program} {d : Definition} {r : Behavior} (calls : l
     Replays (visible false d.decl.params ctx) (visible true d.decl.params ctx) (p.reply r d ctx event) m final := by
   rcases event with ⟨req,args,out⟩
   cases req with
+  | foreign _ => cases answer
   | launch g n =>
     obtain ⟨ok,rfl⟩ := answer
     exact .none (fun _ => ⟨ok,rfl⟩)

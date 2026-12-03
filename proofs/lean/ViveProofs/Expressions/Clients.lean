@@ -27,12 +27,12 @@ def Sources.meaning (src : Sources) := Program.linked src.client src.library
 def program (s : Supplied.Snapshot) := (sources s).map Sources.meaning
 def compiled (s : Supplied.Snapshot) := s.compile.map (·.program)
 
-abbrev Certificate (s : Supplied.Snapshot) (name : String) (target := name) :=
-  Views.Translation Sources.meaning (sources s) (compiled s) name target
+abbrev Certificate (s : Supplied.Snapshot) (name : String) (target := name) (enabled := false) :=
+  Views.Translation Sources.meaning (sources s) (compiled s) name target enabled
 
-def certify (s : Supplied.Snapshot) (name : String) (target := name) : Result (Certificate s name target) :=
+def certify (s : Supplied.Snapshot) (name : String) (target := name) (enabled := false) : Result (Certificate s name target enabled) :=
   Views.Translation.check _ (sources s) (compiled s) name target fun src graph names =>
-    Lexical.Borrowed.certifyLinked src.client src.library graph names name target
+    Lexical.Borrowed.certifyLinked src.client src.library graph names name target enabled
 
 theorem source_iff (c : Certificate s name target) :
     Views.Evaluated (program s) name args policy memory value final ↔
