@@ -15,6 +15,7 @@ structure Methods where
   signatures : List (String × Nat) := []
   mark : String → Mask := fun _ => []
   fixed : Bool := false
+  mayReturn : String → Bool → Bool := fun _ _ => true
 
 abbrev Methods.bound (m : Methods) (q : CheckedProc) := m.mark q.decl.name
 
@@ -27,18 +28,82 @@ def dirty (env : Methods) (q : CheckedProc) (old : Mask) (op : Instr) (dest : Na
   | .step (.move s d) .. => s :: d :: old
   | _ => old
 
+/-- Gates start both workers or take the unstarted edge. The two
+calls after a gate describe its arms and their continuations. -/
+def directRoute (env : Methods) : Instr → Bool
+  | .step .joinStart .. | .step (.call ..) .. => !env.fixed
+  | _ => true
+
+theorem allDirect (plain : env.fixed = false) : directRoute env ins := by unfold directRoute; split <;> simp [plain]
+
+private def statuses (env : Methods) (name : String) := [true,false].filter (env.mayReturn name)
+
+private theorem belongs (given : env.mayReturn name v) : v ∈ statuses env name :=
+  List.mem_filter.mpr ⟨by cases v <;> simp,given⟩
+
+def landings (env : Methods) (f : Parallel.Site) :=
+  (statuses env f.left.name).flatMap fun l => (statuses env f.right.name).map (f.continuation l)
+
+private theorem lands (lhs : env.mayReturn f.left.name l) (rhs : env.mayReturn f.right.name r) :
+    f.continuation l r ∈ landings env f := by
+  exact List.mem_flatMap.mpr ⟨l,belongs lhs,List.mem_map.mpr ⟨r,belongs rhs,rfl⟩⟩
+
+def steps (env : Methods) (q : CheckedProc) (pc : Nat) (i : Instr) : List (Nat × Bool) :=
+  if directRoute env i then i.successors.map (·,false) else
+    match i with
+    | .step .joinStart _ n =>
+      let declined := if q.decl.body[pc]!.totalFork then [] else [(n,false)]
+      let called := (Parallel.site q pc).toOption.toList.flatMap (landings env)
+      declined ++ called.map (·,true)
+    | .step (.call name ..) y n =>
+      (statuses env name).map fun ok => (if ok then y else n,false)
+    | _ => []
+
+def marks (env : Methods) (q : CheckedProc) (full : Mask) (i : Instr) (j : Nat) (joined : Bool) :=
+  if joined then env.bound q ++ (env.bound q ++ full) else dirty env q full i j
+
 inductive Route (env : Methods) (q : CheckedProc) : Nat → Mask → Nat → Mask → Prop where
-  | go (site : q.code[pc]? = some i) (edge : j ∈ i.successors) : Route env q pc old j (dirty env q old i j)
+  | go (site : q.code[pc]? = some i) (edge : (j,both) ∈ steps env q pc i) : Route env q pc old j (marks env q old i j both)
 
 abbrev Visits (env : Methods) (q : CheckedProc) (pc : Nat) (full : Mask) := Analysis.Visit (Route env q) (env.bound q) pc full
 
 theorem Visits.entry : Visits env q 0 (env.bound q) := Analysis.Visit.entry
-theorem Visits.next (seen : Visits env q pc full) (site : q.code[pc]? = some i) (edge : j ∈ i.successors) :
-    Visits env q j (dirty env q full i j) := Analysis.Visit.next seen (.go site edge)
+
+theorem Visits.next (seen : Visits env q pc full) (site : q.code[pc]? = some i) (edge : j ∈ i.successors)
+    (local_ : directRoute env i := by rfl) : Visits env q j (dirty env q full i j) := by
+  apply Analysis.Visit.next seen (.go (both := false) site ?_)
+  unfold steps
+  rw [if_pos local_]
+  exact List.mem_map.mpr ⟨_,edge,rfl⟩
+
+theorem Visits.resumed (seen : Visits env q pc full)
+    (site : q.code[pc]? = some (.step (.call name types args []) y n)) (allow : env.mayReturn name ok) :
+    Visits env q (if ok then y else n) (env.bound q ++ full) := by
+  cases fixed : env.fixed
+  · exact seen.next site (by cases ok <;> first | exact .head _ | exact .tail _ (.head _)) (allDirect fixed)
+  · apply Analysis.Visit.next seen (.go (both := false) site ?_)
+    simp only [steps,directRoute,fixed,Bool.not_true,Bool.false_eq_true,↓reduceIte]
+    exact List.mem_map.mpr ⟨_,belongs allow,rfl⟩
+
+theorem Visits.denied (seen : Visits env q pc full) (gate : q.code[pc]? = some (.step .joinStart y n))
+    (fixed : env.fixed = true) (canFail : q.decl.body[pc]!.totalFork = false) : Visits env q n full := by
+  apply Analysis.Visit.next seen (.go (both := false) gate ?_)
+  simp only [steps,directRoute,fixed,canFail,Bool.not_true,Bool.false_eq_true,↓reduceIte]
+  exact .head _
+
+theorem Visits.joined (seen : Visits env q pc full) (gate : q.code[pc]? = some (.step .joinStart y n))
+    (site : Parallel.site q pc = .ok f) (fixed : env.fixed = true)
+    (l : env.mayReturn f.left.name x) (r : env.mayReturn f.right.name z) :
+    Visits env q (f.continuation x z) (env.bound q ++ (env.bound q ++ full)) := by
+  apply Analysis.Visit.next seen (.go (both := true) gate ?_)
+  simp only [steps,directRoute,fixed,Bool.not_true,Bool.false_eq_true,↓reduceIte,site,Except.toOption,Option.toList,
+    List.flatMap_cons,List.flatMap_nil,List.append_nil]
+  apply List.mem_append_right
+  exact List.mem_map.mpr ⟨_,lands l r,rfl⟩
 
 def transfer (env : Methods) (q : CheckedProc) (pc : Nat) (full : Mask) :=
   match q.code[pc]? with
-  | some i => i.successors.map (fun j => (j,dirty env q full i j))
+  | some i => (steps env q pc i).map (fun (j,both) => (j,marks env q full i j both))
   | none => []
 
 def union (s t : Mask) := s ++ t.filter (!s.contains ·)
@@ -70,12 +135,20 @@ private theorem after (h : Covers full held) : Covers (dirty env q full i j) (di
     exact member.imp_right (Or.imp_right (h i))
   · exact h
 
+private theorem marked (h : Covers full held) : Covers (marks env q full i j both) (marks env q held i j both) := by
+  cases both
+  · exact after h
+  · unfold marks
+    intro k hit
+    simp only [↓reduceIte,List.mem_append] at hit ⊢
+    exact hit.imp_right (Or.imp_right (h k))
+
 theorem Visits.facts (seen : Visits env q pc held) (ran : solve env q = some table) :
     ∃ full, (table[pc]?).join = some full ∧ Covers full held := by
   apply Analysis.facts_on_visit (meaning := Covers) ran (by intro _ h; exact h) union_covers _ seen
   intro _ full _ j _ h one
   cases one with
   | go site edge =>
-    exact ⟨_,by simp only [transfer,site]; exact List.mem_map.mpr ⟨_,edge,rfl⟩,after h⟩
+    exact ⟨_,by simp only [transfer,site]; exact List.mem_map.mpr ⟨_,edge,rfl⟩,marked h⟩
 
 end Vive.Compiler.Optimization.Banks

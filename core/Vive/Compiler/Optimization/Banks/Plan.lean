@@ -19,6 +19,9 @@ def scalar : Op → Bool
   | .drop _ => true
   | op => passive op
 
+theorem directScalar (ok : scalar op) : directRoute env (.step op y n) := by
+  cases op <;> first | rfl | contradiction
+
 def ordinaryInstruction : Instr → Bool
   | .jump _ => true
   | .step op .. => scalar op
@@ -71,7 +74,7 @@ structure Scope where
   inner : Bool
 
 def Post (scope : Scope) (b : CheckedProc) (full : Mask) (i : Instr) :=
-  scope.inner = true → (i matches .ret _) = true → Covers (scope.methods.bound b) full
+  scope.inner = true → ∀ ok, i = .ret ok → Covers (scope.methods.bound b) full ∧ scope.methods.mayReturn b.decl.name ok
 
 instance : Decidable (Post scope b full i) := by unfold Post Covers; infer_instance
 
@@ -101,14 +104,21 @@ deriving instance DecidableEq for Parallel.Site
 abbrev Arms (env : Methods) (b : CheckedProc) (full : Mask) (s : Parallel.Site) :=
   Binding env b full s.left.name s.left.slots ∧ Binding env b full s.right.name s.right.slots
 
+abbrev Landing (env : Methods) (src dst : Parallel.Site) :=
+  ∀ left right, env.mayReturn dst.left.name left → env.mayReturn dst.right.name right →
+    src.continuation left right = dst.continuation left right
+
+abbrev Siblings (env : Methods) (src dst : Parallel.Site) :=
+  src.left = dst.left ∧ src.right = dst.right ∧ Landing env src dst
+
 def Fork (env : Methods) (a b : CheckedProc) (pc : Nat) (full : Mask) (i j : Instr) : Prop :=
   match i with
   | .step .joinStart .. =>
     match Parallel.site a pc, Parallel.site b pc with
-    | .ok s,.ok t => env.fixed = true ∧ i = j ∧ s = t ∧
+    | .ok s,.ok t => env.fixed = true ∧ i = j ∧ Siblings env s t ∧
         (Scheduling.metadata a pc).totalFork = (Scheduling.metadata b pc).totalFork ∧
-        (Scheduling.metadata a s.gate).grantCut = (Scheduling.metadata b s.gate).grantCut ∧
-        Arms env b full s
+        (Scheduling.metadata a s.gate).grantCut = (Scheduling.metadata b t.gate).grantCut ∧
+        Arms env b full t
     | _,_ => False
   | _ => False
 
@@ -119,7 +129,7 @@ instance : Decidable (Fork env a b pc full i j) := by
   · infer_instance
 
 abbrev Point (scope : Scope) (a b : CheckedProc) (pc : Nat) (full : Mask) (i j : Instr) :=
-  (Rule scope.methods a b pc full i j ∧ Post scope b full i) ∨ Invocation scope a b pc full i j ∨ Fork scope.methods a b pc full i j
+  (Rule scope.methods a b pc full i j ∨ Invocation scope a b pc full i j ∨ Fork scope.methods a b pc full i j) ∧ Post scope b full j
 
 def accepts (scope : Scope) (a b : CheckedProc) (pc : Nat) (full : Mask) :=
   match a.code[pc]?,b.code[pc]? with
@@ -138,6 +148,14 @@ structure Body (a b : CheckedProc) (scope : Scope) : Prop where
   layout : Link.SameFrame a.decl b.decl
   all : ∀ pc full, Visits scope.methods b pc full → accepts scope a b pc full = true
 
+def Allowed (env : Methods) (b : CheckedProc) (name : String) :=
+  ∀ {ok pc full}, Visits env b pc full → b.code[pc]? = some (.ret ok) → env.mayReturn name ok
+
+theorem Body.allowed (body : Body a b ⟨env,true⟩) : Allowed env b b.decl.name := by
+  intro _ _ _ seen site
+  obtain ⟨_,_,_,here,_,post⟩ := accepted (body.all _ _ seen)
+  exact (post rfl _ (Option.some.inj (here.symm.trans site))).2
+
 private theorem Rule.narrow (ok : Rule env a b pc full i j) (h : Covers full held) : Rule env a b pc held i j := by
   cases i <;> try exact ok
   case step op y n =>
@@ -149,9 +167,10 @@ private theorem Rule.narrow (ok : Rule env a b pc full i j) (h : Covers full hel
       · exact ⟨dst,k,.inr same⟩
 
 private theorem Point.narrow (ok : Point scope a b pc full i j) (h : Covers full held) : Point scope a b pc held i j := by
-  rcases ok with ⟨step,post⟩|call|gate
-  · left
-    exact ⟨step.narrow h,fun inner ret k mem => post inner ret _ (h _ mem)⟩
+  obtain ⟨step,post⟩ := ok
+  refine ⟨?_,fun inner v ret => ⟨fun k mem => (post inner v ret).1 k (h _ mem), (post inner v ret).2⟩⟩
+  rcases step with step|call|gate
+  · exact .inl (step.narrow h)
   · right; left
     unfold Invocation at call ⊢
     split at call <;> try contradiction
@@ -229,7 +248,8 @@ def proposed (q : Checked) (root : String) : Methods :=
   let plan := Optimizer.savedSlots q indices root true
   let masks := Std.HashMap.ofList (q.procs.zipIdx.map fun (proc,i) =>
     (proc.decl.name,(List.range proc.decl.slots.length).filter (plan.mayHold i)))
-  ⟨signatures q,fun name => masks.getD name [],q.procs.any Parallel.hasGate⟩
+  let hints := Optimizer.silentReturns q
+  ⟨signatures q,fun name => masks.getD name [],q.procs.any Parallel.hasGate,fun n => Optimization.allowed hints q n []⟩
 
 def inspect (p q : Checked) (name : String) : Option (Certificate p q name) :=
   checkGraph p q name {} <|> checkGraph p q name {signatures := signatures q} <|>

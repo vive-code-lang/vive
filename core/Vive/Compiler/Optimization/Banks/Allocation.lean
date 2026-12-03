@@ -90,19 +90,20 @@ theorem allocate (h : Match env policy a.proc b.proc pc full s ls rs) (before : 
     (after : b.proc.code[pc]? = some (.step op y n)) (left_ : Allocates a.proc.decl op d fresh)
     (right_ : Allocates b.proc.decl op d fresh) : Move env p q cfg policy i j a b pc s held ls rs w := by
   have failed : n ∈ Instr.successors (.step op y n) := by cases right_ <;> exact .tail _ (.head _)
+  have local_ : directRoute env (.step op y n) := by cases right_ <;> rfl
   have clean (to_ : Nat) : dirty env b.proc full (.step op y n) to_ = full := by cases right_ <;> rfl
   have may : MayDeny op := by cases right_ <;> constructor
   have eq := read_key (d := d) h.same
   left
   rw [alloc_tick before left_,alloc_tick after right_,eq]
   split
-  · have seen := h.seen.next after failed
+  · have seen := h.seen.next after failed local_
     rw [clean] at seen
     exact .next (h.keep seen rfl (.denied after may) rfl rfl)
   cases run : runOp policy s w.memory op with
   | error _ => exact .error
   | ok e =>
-    have seen := h.seen.next after (runOp_successor run)
+    have seen := h.seen.next after (runOp_successor run) local_
     rw [clean] at seen
     have size := run_size run
     cases fresh

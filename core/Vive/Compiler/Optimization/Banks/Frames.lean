@@ -67,17 +67,16 @@ theorem Match.enter (h : Match env policy a.proc b.proc pc full s ls rs) (passed
   · simp [entrySlots,actuals,privateBanks,child_size]
   · rw [width]; simp [Proc.slots,layout.1,locals layout]
 
-theorem Visits.resumed {b : CheckedProc} (prior : Visits env b pc full)
-    (site : b.code[pc]? = some (.step (.call name types args []) y n)) (ok : Bool) :
-    Visits env b (if ok then y else n) (env.bound b ++ full) := by
-  exact prior.next site (by cases ok <;> first | exact .head _ | exact .tail _ (.head _))
-
 theorem Match.resume (h : Match env policy a.proc b.proc pc full s ls rs)
     (site : b.proc.code[pc]? = some (.step (.call name types args []) y n))
-    (out : keys l = keys r) (quiet : Empty (keys l) inner) (back : Outward args inner (env.bound b.proc)) :
+    (status : env.mayReturn name ok) (out : keys l = keys r) (quiet : Empty (keys l) inner) (back : Outward args inner (env.bound b.proc)) :
     Match env policy a.proc b.proc (if ok then y else n) (env.bound b.proc ++ full) (returned s args u) (reassign ls args l) (reassign rs args r) := by
   have size : (returned s args u).size = s.size := by simp [returned,restoreArgs_size,moveArgs_size]
-  exact ⟨h.seen.resumed site ok,size.trans h.width,by rw [reassign_size,size,h.banks],
+  exact ⟨h.seen.resumed site status,size.trans h.width,by rw [reassign_size,size,h.banks],
     reassign_keys h.same out,h.fresh.reassigned quiet back,h.history.step (.call site ok u)⟩
+
+theorem Callee.permitted (f : Callee p q env m) : Allowed env f.after m.1 := by
+  intro _ _ _ seen site
+  simpa only [f.label] using f.accepted.allowed seen site
 
 end Vive.Compiler.Optimization.Banks
