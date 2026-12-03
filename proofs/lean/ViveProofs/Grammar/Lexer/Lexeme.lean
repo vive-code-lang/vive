@@ -75,6 +75,13 @@ theorem Lexeme.quote_tail (mode : mixed = true) (quote : Quote c) :
     | quoted _ _ tail => exact tail
   · exact .quoted mode quote
 
+/-- The spelling up to the closing quote is maximal even when the
+    following source begins immediately with another token. -/
+theorem Lexeme.quoted_longest (quote : Quote c) (body : ThroughQuote c cs) (rest : List Char) :
+    Longest (Lexeme true) ((c :: cs) ++ rest) (c :: cs) rest := by
+  apply (body.longest quote rest).prepend (.quoted rfl quote body)
+  exact fun _ _ _ h => (Lexeme.quote_tail rfl quote).mp h
+
 /-- In a prefix that begins with the chosen character, every competing
     token spelling has that same first character. -/
 private theorem compete {f : Spelling} (head : ∀ cs, Lexeme mode (c :: cs) → f (c :: cs))
