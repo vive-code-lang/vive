@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Execution
+import Vive.Compiler.Optimization.Words
 import Vive.Compiler.Inspect
 
 /-! The optimizer supplies only the candidate graph. This reader finds the
@@ -21,8 +22,8 @@ private def checkEach {P : α → Prop} (xs : List α)
     let rest ← checkEach xs check
     return ⟨List.forall_mem_cons.mpr ⟨head.down,rest.down⟩⟩
 
-private def checkRule (graph : Checked) (names : List String) (mask : Mask) (facts : Thunk Shape)
-    (i j : Instr) : Option (PLift (Rule graph names mask facts.get i j)) :=
+private def checkRule (graph : Checked) (names : List String) (mask : Mask) (facts : Point)
+    (i j : Instr) : Option (PLift (Rule graph names mask facts i j)) :=
   match i, j with
   | .ret x, .ret y => if h : x = y then some ⟨by subst y; exact .ret x⟩ else none
   | .fault, .fault => some ⟨.fault⟩
@@ -31,13 +32,16 @@ private def checkRule (graph : Checked) (names : List String) (mask : Mask) (fac
         r = .step (.call name ts args ws) y n then
       some ⟨by rw [h.2.2.2]; exact .call h.1 h.2.1 h.2.2.1⟩
     else none
-  | i,j => (checkLocal mask facts i j).map fun step => ⟨.local_ step.down⟩
+  | i,j => (checkWords mask facts i j).map fun step => ⟨.local_ step.down⟩
 
 private def omitted (a b : CheckedProc) : List Nat := Id.run do
   let mut slots := []
   for h : pc in [:a.code.size] do
-    if let .step (.set d _) .. := a.code[pc] then
-      if b.code[pc]? matches some (.jump _) then slots := d :: slots
+    if b.code[pc]? matches some (.jump _) then
+      match a.code[pc] with
+      | .step (.set d _) .. | .step (.bin _ d ..) .. | .step (.select _ d ..) ..
+      | .step (.countZeros _ d _) .. => slots := d :: slots
+      | _ => pure ()
   return slots
 
 private def checkMask (a b : CheckedProc) : Option {m : Mask // Private m a} :=
@@ -47,13 +51,8 @@ private def checkMask (a b : CheckedProc) : Option {m : Mask // Private m a} :=
     some ⟨m,fun i erased => h i (by simpa [m] using erased)⟩
   else none
 
-/-- Share the optional source flow across all rewrites in this worker.
-It is demanded when a rewrite needs a proof about an operand. -/
-@[noinline] private def sourceRows (source : Program) (p : Checked) (a : CheckedProc) (plan : Thunk CallFrame.Plan) :=
-  Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
-
 private def checkBody (p q : Checked) (names : List String) (source : Program)
-    (plan : Thunk CallFrame.Plan) (inferred : plan.get = CallFrame.infer p) (name : String) :
+    (plan : Thunk CallFrame.Plan) (inferred : plan = Thunk.mk (fun _ => CallFrame.infer p)) (name : String) :
     Except Failure (PLift (Covered source p q names name)) := do
   let issue := Composition.Failure.mk name none
   match left : p.findProc? name, right : q.findProc? name with
@@ -65,18 +64,15 @@ private def checkBody (p q : Checked) (names : List String) (source : Program)
       match found : reachableFromRoots [0] (edges b) with
       | .error message => throw (issue message)
       | .ok pcs =>
-        let rows := sourceRows source p a plan
+        let info := information source p a plan
         let all ← checkEach pcs (P := Valid source p names mask a b) fun pc => do
           let bad := Composition.Failure.mk name (some pc)
           match l : a.code[pc]?, r : b.code[pc]? with
           | some i, some j =>
-            let facts := Thunk.mk fun _ => Composition.factsAt p.records a.decl rows.get pc
+            let facts := info.site p.records a.decl pc
             let some pair := checkRule p names mask facts i j
               | throw (bad "unproved operand, instruction or successor after optimization")
-            have expected : facts.get = shapes source p a pc := by
-              change Composition.factsAt p.records a.decl ((Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]) pc = _
-              rw [inferred]
-              rfl
+            have expected : facts = shapes source p a pc := by simp only [facts,info,inferred,shapes]
             return ⟨i,j,l,r,expected ▸ pair.down⟩
           | _,_ => throw (bad "missing instruction in linked or optimized worker")
         return ⟨a,b,left,right,⟨mask,mask.property,headers.1,headers.2,fun _ pc h =>

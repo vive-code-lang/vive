@@ -14,9 +14,23 @@ open Core Reference Visibility Correspondence
 open FrameOccupancy
 open Analysis.Reachable
 
-def shapes (source : Program) (p : Checked) (before : CheckedProc) : Nat → Shape :=
-  let rows := (Check.flowStates source before.decl before.code p.withoutErr (CallFrame.infer p)).toOption.getD #[]
-  Composition.factsAt p.records before.decl rows
+structure Information where
+  rows : Thunk Composition.Rows
+  copies : Thunk (Option (Array (Option Frame.Homes.Facts)))
+
+/-- Share both analyses across all sites of a procedure. Force one only
+when a proposed rewrite needs its result. -/
+@[noinline] def information (source : Program) (p : Checked) (a : CheckedProc)
+    (plan : Thunk CallFrame.Plan := Thunk.mk fun _ => CallFrame.infer p) : Information where
+  rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
+  copies := Thunk.mk fun _ => Frame.Homes.infer a
+
+def Information.site (f : Information) (records : List Record) (proc : Proc) (pc : Nat) : Point where
+  shape := Thunk.mk fun _ => Composition.factsAt records proc f.rows.get pc
+  copies := Thunk.mk fun _ => (f.copies.get.bind fun table => table[pc]?.join).getD []
+
+def shapes (source : Program) (p : Checked) (a : CheckedProc) :=
+  (information source p a).site p.records a.decl
 
 def edges (proc : CheckedProc) (pc : Nat) : Result (List Nat) :=
   .ok <| (proc.code[pc]?).elim [] Instr.successors
@@ -47,7 +61,7 @@ theorem Reached.performed (prior : Reached proc pc) (site : proc.code[pc]? = som
 def Arity (p : Checked) (name : String) (args : List Nat) :=
   (p.findProc? name).any (·.decl.args.length == args.length)
 
-inductive Rule (graph : Checked) (names : List String) (mask : Mask) (shape : Shape) : Instr → Instr → Prop where
+inductive Rule (graph : Checked) (names : List String) (mask : Mask) (shape : Point) : Instr → Instr → Prop where
   | local_ (step : Local mask shape i j) : Rule graph names mask shape i j
   | ret (ok) : Rule graph names mask shape (.ret ok) (.ret ok)
   | fault : Rule graph names mask shape .fault .fault

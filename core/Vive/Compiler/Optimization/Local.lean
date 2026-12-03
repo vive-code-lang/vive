@@ -2,7 +2,7 @@
 import Vive.Core.Reference.Visibility.Cleanup
 import Vive.Core.Reference.Machine
 import Vive.Core.Reference.FrameOccupancy.Ready.Operands
-import Vive.Compiler.Correspondence.Equality
+import Vive.Compiler.Correspondence.Homes
 
 /-! One-step validation for ordinary primitive instructions and jumps.
 The criterion is equality of the next PC, memory and visible slots. A
@@ -11,9 +11,14 @@ hidden source slot has no release effect on a later fault. -/
 namespace Vive.Compiler.Optimization
 open Core Reference Visibility
 
-abbrev Shape := FrameOccupancy.Composition.Facts
-abbrev Holds (records : List Record) (shape : Shape) (s : Slots) :=
-  ∃ args, FrameOccupancy.Composition.Matches records args shape s
+open Correspondence.Frame
+
+structure Point where
+  shape : Thunk FrameOccupancy.Composition.Facts
+  copies : Thunk Homes.Facts
+
+def Holds (records : List Record) (facts : Point) (s : Slots) :=
+  (∃ args, FrameOccupancy.Composition.Matches records args facts.shape.get s) ∧ Homes.Holds facts.copies.get s
 
 structure After where
   pc : Nat
@@ -52,7 +57,7 @@ theorem performed (site : f.proc.code[f.pc]? = some i) (action : ordinary i) :
 
 /-- The two actions commute with the projection at a frame satisfying
 the independently checked source facts. Both retain the cleanup invariant. -/
-structure Local (m : Mask) (shape : Shape) (before after : Instr) : Prop where
+structure Local (m : Mask) (shape : Point) (before after : Instr) : Prop where
   left : ordinary before
   right : ordinary after
   step : ∀ {records s mem policy}, Holds records shape s → Clean m s →
@@ -79,24 +84,24 @@ theorem Local.same (ord : ordinary (.step op y n)) (safe : exposed m op) :
 
 /-- The removed write reads a live word at the original PC. Its target
 is a private position whose value has no destructor. -/
-theorem Local.omit (hidden : m d = false) (ready : FrameOccupancy.Composition.WordOperand shape x) :
+theorem Local.omit (hidden : m d = false) (ready : FrameOccupancy.Composition.WordOperand shape.shape.get x) :
     Local m shape (.step (.set d x) y n) (.jump y) := by
   refine ⟨rfl,rfl,?_,?_⟩
-  · rintro records s mem policy ⟨_,valid⟩ clean
+  · rintro records s mem policy ⟨⟨_,valid⟩,_⟩ clean
     obtain ⟨v,read⟩ := valid.word ready
     simp only [perform,runOp,read,bind,Except.bind,pure,Except.pure,Except.map,After.visible,erase_write hidden]
     rfl
-  · rintro records s mem policy post ⟨_,valid⟩ clean ran
+  · rintro records s mem policy post ⟨⟨_,valid⟩,_⟩ clean ran
     obtain ⟨v,read⟩ := valid.word ready
     simp only [perform,runOp,read,bind,Except.bind,pure,Except.pure,Except.map] at ran
     cases ran
     exact clean.write (by funext m; simp [release])
 
-def checkLocal (mask : Mask) (shape : Thunk Shape) (i j : Instr) : Option (PLift (Local mask shape.get i j)) :=
+def checkLocal (mask : Mask) (shape : Point) (i j : Instr) : Option (PLift (Local mask shape i j)) :=
   match i, j with
   | .jump a,.jump b => if same : a = b then some ⟨by subst b; exact .jump⟩ else none
   | .step (.set d x) y n, .jump dst =>
-    if valid : y = dst ∧ mask d = false ∧ FrameOccupancy.Composition.WordOperand shape.get x then
+    if valid : y = dst ∧ mask d = false ∧ FrameOccupancy.Composition.WordOperand shape.shape.get x then
       some ⟨by rw [← valid.1]; exact .omit valid.2.1 valid.2.2⟩
     else none
   | .step op y n, other =>

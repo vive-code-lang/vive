@@ -254,7 +254,11 @@ state. This includes memory after a fault unwinds the caller stack. The
 extends the result through validated source expansion.
 
 The [validator](../Vive/Compiler/Optimization.lean) first aligns
-reachable actions. If the optimizer removed local word assignments, it
+reachable actions. For [substitutions and constant folding](../Vive/Compiler/Optimization/Words.lean),
+it relates registers holding the same value at the reached source instruction.
+It checks the operand shapes before removing a read, and proves that the
+folded operation produces the same next instruction and memory. If the
+optimizer removed local word assignments, it
 checks that each original read has a live word operand, every remaining
 operation uses only visible slots, and no erased value has a release
 effect. This [projection](../Vive/Compiler/Optimization/Reader.lean)

@@ -31,10 +31,25 @@ variable (cert : Evidence source p q name) (left : p.findProc? name = some a)
 
 include cert left inputs supply
 
+omit supply in
+private theorem Evidence.arity
+    (saved : Provider.SavedPath p policy (Composition.Supply p.records) a (entrySlots a args) proc start ks) :
+    start.size = proc.decl.slots.length := by
+  cases saved with
+  | root => simp [entrySlots,Proc.slots,inputs.arity]
+  | @push caller start stack pc s name ts xs ws y z vals parents child prior path site prep found _ =>
+    have active : Provider.Current p policy (Composition.Supply p.records) a (entrySlots a args)
+        ⟨caller,pc,s⟩ stack := ⟨start,prior,path⟩
+    have got := cert.frames.prepare (child := proc) left inputs active site (by simp [findProc,found]) prep
+    simp [entrySlots,Proc.slots,got.arity]
+
 theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host f ks m t) :
     Holds p.records (shapes source p f.proc f.pc) f.slots := by
   obtain ⟨rows,found,_,held⟩ := Composition.suppliedCurrent cert.frames left inputs (prior.current supply)
-  simpa only [Holds,shapes,found,Except.toOption,Option.getD_some] using held
+  constructor
+  · simpa only [shapes,information,Information.site,Thunk.get,found,Except.toOption,Option.getD_some] using held
+  · obtain ⟨_,saved,path⟩ := prior.current supply
+    exact Correspondence.Frame.Homes.knowledge (cert.arity left inputs saved) path.toRaw
 
 theorem Evidence.transfer (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
     (pair : Active source p cert.workers.names n f ks g ls)
