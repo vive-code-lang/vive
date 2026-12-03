@@ -535,9 +535,9 @@ Repeat a build with the same cache and inspect its JSON report. The default cach
 An edit can take time even when every procedure appears under `reused`.
 Vive still reads the changed package and compares its resolved inputs.
 An editor compares the normalized inputs in memory. The build cache stores
-the same inputs as text and compares their full encoding on the next edit.
-The driver tracks dependencies by procedure and type name. A warm build
-with unchanged inputs skips admission.
+the same inputs as text. If an edit leaves their encoding unchanged, the
+driver keeps the existing copy in the database. It tracks dependencies
+by procedure and type name. An unchanged build skips admission.
 
 Checked bodies record which slots are occupied at each instruction. When
 a mask needs more than 64 bits, the writer stores just the words that
