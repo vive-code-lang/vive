@@ -42,10 +42,15 @@ theorem finish_iff : Pass.finish p s = .ok (a,t) ↔ Reads p s a t := by
 @[simp] theorem reads_modify (f : σ → σ) : Reads (modify f) s () t ↔ f s = t := by
   exact reads_set (s := s)
 
-@[simp] theorem reads_discard (p : Pass σ α) : Reads (discard p) s () t ↔ ∃ a, Reads p s a t := by
+@[simp] theorem reads_discard (p : Pass σ α) {u : Unit} : Reads (discard p) s u t ↔ ∃ a, Reads p s a t := by
+  cases u
   change Reads (p >>= fun _ => pure ()) s () t ↔ _
   rw [reads_bind]
   simp
+
+theorem reads_ite (p q : Pass σ α) [Decidable b] :
+    Reads (if b then p else q) s x t ↔ (b ∧ Reads p s x t) ∨ (¬ b ∧ Reads q s x t) := by
+  split <;> simp_all
 
 /-- Each successful read has the indicated property. -/
 def Sound (r : σ → α → σ → Prop) (p : Pass σ α) : Prop :=
