@@ -83,7 +83,7 @@ def boolWord (site : Site) (src : String) : Read String := do
 
 def borrow (site : Site) (e : Expr) (target : Option String) : Read String := do
   let (root, fields) ← address e
-  let dst ← result target (← borrowType e)
+  let dst ← match target with | some n => pure n | none => temporary (← borrowType e)
   effect site (if fields.isEmpty then "ref.local" else "borrow.place") ([dst, root] ++ fields)
   return dst
 

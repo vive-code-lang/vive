@@ -136,7 +136,8 @@ def Statement.act (stmt : Statement) (site : Site) : Read Unit := do
   | .assign token fresh e =>
     if (← read).source.body.logical.isSome then
       if ← applyCall? e (some [.binding token.text fresh]) then return
-    let ty ← typeFor e
+    let declared ← if fresh then pure none else typeOf token.text
+    let ty ← match declared with | some t => pure t | none => typeFor e
     let dst ← if fresh then introduce token.text ty else ensure token.text ty
     discard <| value e (some dst)
   | .exit ok xs => physical site ok xs

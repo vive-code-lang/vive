@@ -67,9 +67,9 @@ def openRecord (site : Site) (header : Phrase) (body : Read Unit) : Read Unit :=
 theorem nested_scope (body : Read α) (ctx : Context) (outer : Environment)
     (run : ((nested body).run ctx).run outer = .ok (a, out)) :
     out.scope = outer.scope ∧
-      ∃ child, (body.run ctx).run outer = .ok (a, child) ∧
+      ∃ child, (body.run ctx).run outer.inside = .ok (a, child) ∧
         out.program = child.program ∧ out.pending = child.pending := by
-  change ((body.run ctx).run outer >>= fun p => Except.ok (p.1, {p.2 with scope := outer.scope})) = .ok (a, out) at run
+  change ((body.run ctx).run outer.inside >>= fun p => Except.ok (p.1, {p.2 with scope := outer.scope})) = .ok (a, out) at run
   obtain ⟨⟨x, child⟩, got, eq⟩ := Core.Result.bind_ok run
   cases eq
   exact ⟨rfl, child, got, rfl, rfl⟩

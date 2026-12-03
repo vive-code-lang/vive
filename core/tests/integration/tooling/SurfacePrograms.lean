@@ -301,7 +301,16 @@ fn forward edit x y
 fn times val x y:f64 -> result:f64
   result = x * y
 fn plus val x y:i64 -> result:i64
-  result = x +% y"
+  result = x +% y
+
+fn echo val x -> result = x
+fn local_result val x -> result
+  if x
+    echo x item ?
+    result = item
+  else
+    echo 2 item ?
+    result = item"
 
 /-- The left operand must already be saved when the call edits x. The
     tuple-returning call separately publishes its first result on refusal. -/
@@ -309,7 +318,7 @@ private def framedCalls : IO Unit := do
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
   framedEdits catalog p [("write_next", "u16be", "u16le"), ("times", "*", "+"), ("plus", "+%", "-%")]
-  for name in ["result","observed","tail","forward"] do
+  for name in ["result","observed","tail","forward","local_result"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
     discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
