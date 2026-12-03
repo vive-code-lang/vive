@@ -42,6 +42,10 @@ auxiliary state. A hidden entry updates only that state. -/
     if let some x := value then xs := xs.push x
   return (xs,state)
 
+/-- Read consecutive items up to the first token outside the sequence. -/
+@[specialize] def manyWhile (more : Token → Bool) (item : Parse α) : Parse (Array α) := do
+  return (← collect more () (fun _ => do return (some (← item),()))).1
+
 open Lean.Order in
 @[partial_fixpoint_monotone] theorem collect_mono {α β γ : Type} [PartialOrder γ]
     (more : Token → Bool) (initial : β) (item : γ → β → Parse (Option α × β)) (h : monotone item) :

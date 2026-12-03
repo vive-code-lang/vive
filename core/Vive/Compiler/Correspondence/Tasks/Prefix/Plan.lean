@@ -24,6 +24,7 @@ structure Demand where
   target : Job
   window : Test
   captures : List (Option Term)
+  outputs : List String
   deriving DecidableEq
 
 /-- Direct windows on one public input. The extent and each cut

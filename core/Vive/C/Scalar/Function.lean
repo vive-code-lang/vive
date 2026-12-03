@@ -19,18 +19,24 @@ def Variable.place (v : Variable) : Place :=
 private def clones := "defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)"
 private def inlineCondition := "(defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
 
-/-- Read the tokens of one function. The conditional group may decorate
-    the declaration only, with no alternate declaration or statement. -/
-def Lexer.functionTokens (source : String) : Option Tokens :=
+private def unrollHint :=
+  "\n#if defined(__clang__) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n#pragma clang loop unroll(enable)\n#endif\nfor (;;) {"
+
+/-- Read the source of one function. The conditional group may decorate
+    the declaration or give an unrolling hint for an infinite loop. -/
+def Lexer.functionSource (source : String) : Option String :=
+  let source := if source.contains '#' then source.replace unrollHint "\nfor (;;) {" else source
   match source.splitOn "\n" with
   | condition :: "__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))" :: "#endif" :: rest => do
     guard (condition == "#if " ++ clones)
-    tokenize (String.intercalate "\n" rest)
+    some (String.intercalate "\n" rest)
   | "static inline" :: condition :: "__attribute__((always_inline))" :: "#endif" :: rest => do
     let opt := "#if " ++ inlineCondition
     guard (condition == opt || condition == opt ++ " && " ++ clones)
-    tokenize ("static inline\n" ++ String.intercalate "\n" rest)
-  | _ => tokenize source
+    some ("static inline\n" ++ String.intercalate "\n" rest)
+  | _ => some source
+
+def Lexer.functionTokens (source : String) : Option Tokens := (functionSource source).bind tokenize
 
 namespace Parser
 

@@ -65,7 +65,7 @@ private def body : Nat → Tokens → Option (Body × Tokens)
 
 def read (clang : Bool) (header name params : String) : Option Body := do
   let profile := fun directive => if directive == "#ifdef __clang__" then some clang else none
-  let definition ← Scalar.Header.sourceAs profile header "bool" name
+  let definition ← Scalar.Header.source profile header name "bool"
   let tokens ← Scalar.Lexer.tokenize (← clean definition)
   let args ← Scalar.Lexer.tokenize ("static inline bool " ++ name ++ "(" ++ params ++ ") {")
   guard (tokens.take args.length == args)

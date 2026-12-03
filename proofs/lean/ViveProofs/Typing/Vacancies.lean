@@ -55,7 +55,7 @@ theorem project_solution (a : Flow.Solution g code atPC) : Solution g code (proj
   obtain ⟨bound, target, stored, fits⟩ := a.next pc s ins hs fetch k out next
   exact ⟨bound, target.vacancy, by simp [project, stored], fits.2⟩
 
-private theorem to_fact (fetch : code[pc]? = some ins) (edge : Next g pc s ins k t)
+theorem to_fact (fetch : code[pc]? = some ins) (edge : Next g pc s ins k t)
     (fit : Flat.Fits s.vacancy f) :
     ∃ out, (k,out) ∈ successors g code pc f ∧ Flat.Fits t.vacancy out := by
   have lifted : ∃ out, (k,out) ∈ transfer g pc s.vacancy ins ∧ Flat.Fits t.vacancy out := by

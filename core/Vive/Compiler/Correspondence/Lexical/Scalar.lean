@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Computation
+import Vive.Compiler.Correspondence.Lexical.Propagation
 import Vive.Compiler.Correspondence.Lexical.Pattern
 import Vive.Compiler.Correspondence.SignedWord.Operations
 
@@ -79,9 +79,10 @@ inductive Scalar where
   | binary (token : String) (a b : Scalar) (signed : Bool := false)
   | compare (op : WordRelation) (a b : Scalar) (signed : Bool := false)
   | choose (test yes no : Scalar)
-  | invoke (name : String) (args : List Scalar)
+  | invoke (name : Request) (args : List Scalar)
   | tuple (args : List Scalar)
   | variant (tag width : Nat) (args : List Scalar)
+  | propagate (contract : Propagation) (arg : Scalar)
   | project (part : Projection) (x : Scalar)
   | update (part : Projection) (x replacement : Scalar)
   | withVar (name : Binding) (value body : Scalar)
@@ -105,6 +106,7 @@ def Scalar.value (vars : Scope) : Scalar → Computation (Option Packet)
   | .tuple args => Scalar.operands vars args
   | .variant tag cap args => (Scalar.operands vars args).thenSome fun xs =>
     .done (some (Packet.pack cap tag.toUInt64 0 xs))
+  | .propagate contract arg => (value vars arg).thenSome contract.apply
   | .project p arg => (value vars arg).thenSome fun x => .done (some (p.get x))
   | .update p arg rhs => (value vars arg).thenSome fun x =>
     (value vars rhs).thenSome fun r => .done (some (p.set x r))
@@ -120,6 +122,18 @@ end
 
 def Scalar.eval (vars : Scope) (e : Scalar) := (e.value vars).asWord
 
+theorem Scalar.propagate_ok {p : Propagation} {arg : Scalar} (ok : p.source.contains xs)
+    (source : (arg.value vars).Run log (some (Packet.pack p.incoming 0 0 xs))) :
+    ((arg.propagate p).value vars).Run log (some xs) := by
+  rw [←List.append_nil log]
+  exact source.bind (by simp [p.success ok])
+
+theorem Scalar.propagate_error {p : Propagation} {arg : Scalar} (ok : p.error.contains xs)
+    (source : (arg.value vars).Run log (some (Packet.pack p.incoming 1 0 xs))) :
+    ((arg.propagate p).value vars).Early log (Packet.pack p.outgoing 1 0 xs) := by
+  rw [←List.append_nil log]
+  exact source.bind_early (by simp only [Option.elim_some,(p.failure ok).1]; exact .here)
+
 def Scalar.cast (fromSigned : Bool) (toDomain : Domain) (e : Scalar) :=
   let inner := if fromSigned = toDomain.signed then e else e.restrict (.atom .nonnegative)
   inner.restrict toDomain
@@ -127,6 +141,17 @@ def Scalar.cast (fromSigned : Bool) (toDomain : Domain) (e : Scalar) :=
 def typeOf (fn : Surface.CheckedFunction) (s : Surface.Site) : Result Surface.Ty := do
   let some info := fn.exprs[s.key]? | throw s!"missing type at {s.line}:{s.column}"
   return info.type
+
+private def viewName? (fn : Surface.CheckedFunction) : Surface.Expr → Option String
+  | .name n => do
+    let .view _ ← (typeOf fn n.toSite).toOption <|> fn.params.toList.lookup n.text | none
+    return n.text
+  | _ => none
+
+private def actuals (name : String) (args : Array (Scalar ⊕ Loan)) :=
+  let values := args.toList.filterMap (Sum.elim some (fun _ => none))
+  let views := args.toList.filterMap (Sum.elim (fun _ => none) some)
+  Scalar.invoke (.procedure name views) values
 
 def scalarDomain (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (s : Surface.Site) : Result Domain := do
   Domain.read types (← typeOf fn s)
@@ -169,9 +194,20 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     let d ← scalarDomain types fn op.toSite
     return .restrict d (.binary op.text lhs rhs d.signed)
   | .propagate _ arg =>
-    if types.isOutcome (← typeOf fn arg.site) then throw "expected early outcome propagation"
-    read types fn arg
+    let t ← typeOf fn arg.site
+    let expr ← read types fn arg
+    if types.isOutcome t then return .propagate (← Propagation.read types t fn.result) expr
+    return expr
+  | .index root _ pos =>
+    let index ← read types fn pos
+    if let some n := viewName? fn root then return .invoke (.access n .element) [index]
+    if let .field base l := root then
+      if let some n := viewName? fn base then
+        return .invoke (.access n (.packed (← Core.ByteLayout.parse l.text))) [index]
+    throw "expected a view projection"
   | .field root name =>
+    if name.text = "len" then
+      if let some n := viewName? fn root then return .invoke (.access n .length) []
     let p ← Projection.field types (← typeOf fn root.site) name.text
     return .project p (← read types fn root)
   | .matchValue t scrutinee arms =>
@@ -190,8 +226,10 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
         return .cast d.signed (← Domain.read types ty) (← read types fn args[0])
       throw "conversion requires one operand"
     | some (.procedure n) =>
-      let operands ← args.mapM (read types fn)
-      return .invoke n operands.toList
+      let operands ← args.mapM fun arg => do
+        if let some name := viewName? fn arg then return Sum.inr (Loan.mk name false)
+        return Sum.inl (← read types fn arg)
+      return actuals n operands
     | some (.record ty) =>
       let fields ← args.mapM (read types fn)
       return .restrict (← Shape.read types ty) (.tuple fields.toList)

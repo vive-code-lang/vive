@@ -25,6 +25,8 @@ inductive Atom where
   | literal (word : UInt64)
   | binary (op : IR.Bin) (lhs rhs : Atom)
   | alternative (tag : UInt64) (payload : Atom)
+  | emptyRecord
+  | consField (head tail : Atom)
   | field (record_ : Atom) (index : Nat)
   | deref (view : Atom)
   | reference (parent : Atom)
@@ -43,6 +45,11 @@ def Atom.value (env : Tape) : Atom → Option Value
     let .word b ← rhs.value env | none
     return .word (op.eval a b)
   | .alternative tag payload => (payload.value env).map fun v => .record [.word tag, v]
+  | .emptyRecord => some (.record [])
+  | .consField head tail => do
+    let v ← head.value env
+    let .record fields ← tail.value env | none
+    return .record (v :: fields)
   | .field parent i => do
     let .record fields ← parent.value env | none
     fields[i]?

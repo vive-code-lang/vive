@@ -1,0 +1,44 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Sources
+import ViveProofs.Parser.Layout.Rendering
+
+/-! Binding layouts changes the signatures of group-bearing frames.
+    The lexical body, declaration and environment for local names
+    remain associated with the authored header. -/
+namespace ViveProofs.Parser.Layout.Retained
+open Vive.Compiler.Correspondence
+open Vive.Core.Result (bind_ok)
+
+def Flat (sig : Vive.Source.Signature) :=
+  (sig.entry.any (· matches .group _) || (sig.ok.fields ++ sig.err.fields).any (·.startsWith "%")) = false
+
+structure Bound (a b : Frame.Source) : Prop where
+  body : b.body = a.body
+  decl : b.declaration = a.declaration
+  enclosing : b.enclosing = a.enclosing
+  resolve : b.resolve = a.resolve
+  expansion : b.expansion = a.expansion
+  params : b.params = a.params
+  codes : b.environment.codes = a.environment.codes
+  types : b.types = a.types
+  slice : b.slice? = a.slice?
+  signature : Flat a.signature → b.signature = a.signature
+
+theorem bound (h : bindLayouts schemas file source = .ok parent) : Bound source parent := by
+  unfold bindLayouts at h
+  obtain ⟨ls,_,h⟩ := bind_ok h
+  dsimp only at h
+  split at h
+  · rename_i hasGroups
+    obtain ⟨_,_,h⟩ := bind_ok h
+    obtain ⟨decl,_,h⟩ := bind_ok h
+    split at h
+    · cases h
+      refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_⟩
+      intro flat
+      cases hasGroups.symm.trans flat
+    · cases h
+  · cases h
+    exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,fun _ => rfl⟩
+
+end ViveProofs.Parser.Layout.Retained

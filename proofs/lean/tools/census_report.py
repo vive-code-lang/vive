@@ -20,6 +20,21 @@ def grammar_profile(g):
     return g['profile']
 
 
+def forwarded(group, row):
+    """Separate named public observations from compiler-generated helper bodies."""
+    total = group.setdefault('publicCalls', Counter())
+    claims = group.setdefault('publicClaims', defaultdict(Counter))
+    recipe = row['input']['generated']
+    names = recipe.get('names', [])
+    total['declared'] += len(names)
+    total['scoped'] += len(recipe.get('scoped', []))
+    for proc in row.get('local', ()):
+        if proc['procedure'] in names and 'specification' in proc:
+            total[proc['specification']['status']] += 1
+            for name, claim in proc['coverage'].get('proofs', {}).items():
+                claims[name][claim['status']] += 1
+
+
 def summary(rows):
     groups = {}
 
@@ -36,6 +51,8 @@ def summary(rows):
         inputs = group['inputs']
         inputs['queried'] += 1
         inputs[state(row)] += 1
+        if kind == 'forwarding':
+            forwarded(group, row)
         if 'local' not in row:
             continue
         if g := row.get('grammar'):

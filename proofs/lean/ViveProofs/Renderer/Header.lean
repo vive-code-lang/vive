@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Header.Bodies
 import ViveProofs.Renderer.Header.Counters
+import ViveProofs.Renderer.Product.Header
 
 /-!
 # Linking a worker to its parsed word helper definitions

@@ -4,6 +4,8 @@ import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
+import ViveProofs.Diagnostics.Clone.Image
+import ViveProofs.Diagnostics.Sites.Checked
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Debug.Unit
 
@@ -39,6 +41,14 @@ failure from resolving the arms and continuations. On success,
 `Dispatch.original_location` and `Dispatch.generated_location`
 recover the site of each emitted instruction.
 
+`hostSite` starts directly with a fault in a successful `runHostObserved`
+report. It identifies the actual specialized graph, initialized arguments,
+issuing frame and PC, reached by serial execution or a selected scheduler
+tick. The concrete image was rechecked, and the message uses the location
+of its exact `fault` row from the resolver. `wordSite` carries this
+message through the scalar runner. Both theorems work for any supplied
+program and require only the observed public report and fault.
+
 `Diagnostics.certify files root` loads the captured declarations and checks
 the graph used by the Reference host, including its private symbols.
 `Report.hostOrigin` starts with a fault in the public report and identifies
@@ -49,6 +59,26 @@ tick, task path, active frame and suspended callers. In a serial run
 removal. The certificate inspects the captured source text and checks
 each fault reached by control-flow alignment. For scheduled graphs it
 also checks that this alignment covers every fault instruction.
+
+`Sites.fromFiles` and `Sites.rechecked` recover the selected signature,
+preparation stages, resolved code and SSA read map of any allocated PC. `Sites.Fields.placed`
+gives the exact stream of operation/row pairs after field placement,
+with branch destinations abstracted. Each input has a unique span
+containing its original instruction between the required transfers.
+`Sites.Loans.elaborated` preserves that stream and appends the exact
+release chains from each outgoing edge. `Sites.finished` identifies
+the resolver PC of any final return or fault, with the original row
+and its distinct `return ok`, `return err` or `fault` tokens.
+
+`Clone.named` recovers every named generic instance and its original
+checked procedure at the same index in the image sent for rechecking.
+The lexical name, file and declaration site survive cloning. `Clone.Output.site`
+identifies the source PC, original operation and exact generated segment
+behind a row carrying a source location. `Clone.Output.slice` gives the
+reverse direction. Each reachable instruction reifies to one to three
+rows starting at its assigned label, including a key snapshot when
+needed. `Clone.Output.fault` identifies the single row for each reachable
+fault. Native leaves and byte maps retain their existing body rows.
 
 `Debug.atPC` recovers the local file and line from the native emitter’s
 actual directive. `Debug.sourceLine` separates the decimal line field

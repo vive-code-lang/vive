@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.347 / contract 360.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `eb11e848a68c9d0e540610792e2221764670f70f`.
+> **Paired edition 0.1-draft.348 / contract 361.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `cdc45ea65541cee7455ca4056328bdafa362774b`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -129,6 +129,8 @@ Write `x:word`, `%Vector.live` and `@txn:fresh` without spaces inside a token. `
 
 Put imports before declarations. An unquoted path ending in `.vive` or containing `/` resolves relative to the importing file. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
 
+The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. [Reachability](../../proofs/lean/ViveProofs/Imports/Closure.lean) · [Work bound](../../proofs/lean/ViveProofs/Imports/Cost.lean)
+
 In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
 third file gives each its own scope. To supply a procedure at composition
@@ -146,7 +148,9 @@ definition. Package implementations use their package binding environment.
 
 #### Words and full products
 
-A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns consecutive ordinals to names. In an indented logical body, `Color::Blue` supplies the ordinal as a word literal. An optional C macro exposes the same members and values in the generated package header. Choose the integer carrier for a field independently. [Code families in packages](../design/packages.md#share-integer-codes-with-a-c-or-c-caller)
+A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to names, starting at zero and incrementing unless a member supplies an explicit value. In an indented logical body, `Color::Blue` supplies its assigned value as a word literal. An optional C macro exposes the same members and values in the generated package header. Choose the integer carrier for a field independently. [Code families in packages](../design/packages.md#share-integer-codes-with-a-c-or-c-caller)
+
+With a column schema, each tag identifies a dense row. An unsigned attribute generates a table of its declared width. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
 
 A `word` is an unsigned 64-bit scalar. The System profile also tracks vacant slots and ownership of modeled allocations. `add`, `sub` and `mul` wrap modulo `2^64`. `lt` and `le` compare unsigned values. `and`, `or` and `xor` operate bitwise. `shl` and `shr` reduce the count modulo 64. `ctz 0` gives 64. Rust hosts represent words with `u64`. A Surface domain that can refuse overflow needs a guard or a proof that the result fits. For division, signed operations and floating point, see [typed storage](#vc-007).
 
@@ -159,6 +163,8 @@ In typed storage, `mulhi dst a b` reads both unsigned 64-bit word operands and w
 **Fixed integers.** The types `i8`, `i16`, `i32` and `i64` are signed. Their unsigned counterparts use `u`, including the octet `u8`. `word` remains distinct. `range<low,high>` selects the narrowest containing integer, signed when low is negative. `range<low,high,i32>` selects a particular containing representation. Endpoints are inclusive decimal integers. Empty and unrepresentable intervals refuse admission. Type identity includes the interval and representation. A full interval denotes its fixed integer.
 
 A typed literal must fit. Checked arithmetic, shifts and casts preserve the destination on refusal. A zero divisor, unrepresentable result or invalid shift count refuses. Signed quotient truncates toward zero. Right shift of a signed value extends its sign. Comparisons and ordering respect signedness. Wrapping arithmetic, masked shifts and bitwise operations require a full integer domain. A native scalar export uses the declared width and signedness and checks restricted arguments. [Integer operations and examples](../tests/integration/integers/README.md)
+
+A signed decimal operand consists of an optional minus sign followed by one or more decimal digits. A bare `-` is invalid as a range endpoint, signed immediate, framed numeric annotation or signed run argument. Spell zero as `0` or `-0`. [Reader](../Vive/Core/Decimal.lean) · [Exact signed grammar](../../proofs/lean/ViveProofs/Text/Signed.lean)
 
 Use `int.set` for assignments, `int.cast` for checked conversion and `int.bits` for conversion modulo the destination width.
 
@@ -182,6 +188,10 @@ refuses before writing.
 The [binary16 module](../std/binary16.vive) converts IEEE half-precision encodings carried in words. Widening reads the low 16 bits and represents finite values and infinities exactly. `f16_bits_to_quiet_f32_bits` keeps a NaN’s sign and payload and sets the quiet bit. `f16_bits_to_canonical_f32_bits` maps every NaN to `0x7fc00000`. Narrowing with `f32_bits_to_f16_bits` reads the low 32 bits, rounds to nearest with ties to even and preserves subnormals. Overflow yields signed infinity and a NaN yields `0x7e00`. Each conversion preserves signed zero. [Native cases](../tests/integration/ieee_bits/check.py)
 
 The raw narrowings `f32_bits_to_raw_f16_bits` and `f64_bits_to_raw_f16_bits` keep a NaN’s sign and its ten high fraction bits. If these bits are all zero, the result has fraction 1. Finite inputs round once to nearest with ties to even. [Binary16 conversions](../std/primitives.md#convert-numeric-encodings)
+
+In the [ambient binary32](../std/ambient_f32.vive) and [binary64](../std/ambient_f64.vive) modules, `min_first` and `max_first` compare under the host’s floating-point environment. They keep the first operand on ties and unordered comparisons. A tie between signed zeros thus selects the first sign.
+
+On little-endian views, `f32_to_f16_words_inplace` narrows each binary32 word, placing the supplied halfword in its upper 16 bits. It checks the destination length and upper halfword before the first write. `f16_pairs_to_canonical_f32_rows` reads pairs of halfwords into two consecutive binary32 rows. The low halves fill the first row and the high halves the second. For n pairs the views have lengths 4n and 8n bytes. [Conversion contracts](../std/primitives.md#convert-numeric-encodings)
 
 ## Procedures, contexts and control
 
@@ -207,6 +217,8 @@ end
 At `n = 8` the comparison succeeds, `set` writes `8` to `answer`, and both slots are live on return. At `n = 9` the comparison refuses. The standalone `?` returns `err` immediately, with only `n` live. The `?` inside `answer?:word` describes occupancy at entry. The `?` after `lt n 9` selects a continuation.
 
 #### Branches and calls
+
+Direct `branch`, `jump`, `return` and `fault` instructions carry their complete operands. The final `?` on an operation with continuations propagates refusal. A direct control transfer is parsed with its ordinary syntax, including when a label is named `else`. [Expansion and resolution](../../proofs/lean/ViveProofs/CoreSyntax/Refusal/Resolve.lean)
 
 `jump` transfers to a label. `branch yes no` represents an external choice. A comparison selects an edge from its operands. `else no` falls through on success and jumps to `no` on refusal. `-> yes no` names both successors. A single `-> target` names a common successor where the operation permits it. An instruction without a suffix ordinarily continues to the next instruction. The final instruction needs a successor or a return.
 
@@ -716,6 +728,10 @@ A checked callback can edit an initialized resident through `edit.call handler c
 
 On either exit, the child again owns the value the handler left in the selected slot. A refusal can therefore preserve changes made by that handler as well as earlier completed edits. The bounds check also applies to an empty child. A caller may retain a shared view of one checked child while editing the other. A read of the destination child or the whole backing excludes the edit. [Both exits and a child-relative bound](examples/storage-resident-edit.vive) · [Scoped slice operations](../std/slice_edit.vive) · [Resident restoration proof](../Vive/Core/ExclusiveSliceBounds.lean)
 
+The same handler can edit an occupied cell of `slots<T>`. In `edit.call handler slots index state ...`, the index is absolute. A vacancy or an index outside the capacity refuses before the handler runs. The owner regains the selected item on either ordinary exit, with the handler's edits to the item and state intact. A fault unwinds the handler and the remaining owners. The [storage proof](../Vive/Core/ExclusiveSliceBounds.lean) shows that taking and restoring the item preserves the live count and changes only that cell. [Fault and cleanup example](../bench/slice-edit/exception.vive)
+
+For a `mutview<T>` element, `edit.call` checks and reads a complete snapshot before invoking the handler. An invalid index or malformed representation refuses before the callback. Either ordinary exit writes the resulting fields back to the selected element, preserving its padding. An abrupt fault skips that writeback. [Example](../tests/integration/object_views/README.md)
+
 Inside the callback, `slice.view dst child` opens a shared `slice<T>` over exactly that child's initialized range. Index zero is the start of the child. An empty child produces a zero-length view. The operation uses the ordinary success and refusal edges of `slice.open`. A successful open fills `dst`. A refused open leaves it vacant. The callback may pass the shared slice to an ordinary synchronous helper.
 
 The view and its derived references keep the split buffer live. A checked worker may edit, swap, reverse or split only children disjoint from that read. Access to the same child or to the whole buffer requires the read to end. At a control-flow join, an ambiguous read continues to protect the backing. Reading a child’s saved length leaves resident values untouched. A view of the hidden backing cannot be returned from the scoped callback using `slice<T>@child`. [Read the right child, then swap](examples/storage-mutable-child-view.vive) · [Write through a sibling with a live view](examples/storage-live-sibling-view.vive) · [Returned view](../bench/slice-bound-sort/rejected/escape-view.vive)
@@ -813,6 +829,10 @@ Native disposal visits live elements of recursive stores in their ordinary rever
 `array<T,N>` holds a positive constant number of initialized elements inline. Pack and unpack transfer the elements in order. An array can lend one element or a bounded slice, exchange a resident with another live place, or fill every position by copying one value. Indexing an array, buffer or slice reads a copy. Assignment through exclusive access requires permission to forget the displaced resident. Copying, forgetting, disposing and transferring an array to a worker each require the corresponding permission on its elements.
 
 The array operations include `array.get`, `array.exchange` and `array.fill dst value`. An exchange leaves the index unchanged unless it is itself the exchanged scalar place. Write `view.open dst data offset count ?`, `view.read result view index ?` and `view.write view index value ?`. `view.len` gives the element count. C view inputs take typed pointers and element counts. Rust value bindings borrow shared or mutable slices.
+
+A loan from a copied inline array uses that copy’s backing address. After `dup copy cell` and `slice.open view copy 0 1 ?`, an exchange into `cell` can update its value while a read through `view` observes the earlier array. The same rule applies to an element reference. [Loan-source preservation](../../proofs/lean/ViveProofs/Typing/Allocation.lean) · [Reference and native regression](../tests/integration/objects/packets.vive)
+
+`view.project dst src index fields... ?` borrows a checked projection of one typed view element. The field path may be empty, or identify a nested field. An inline array field supplies a view of its elements. A single field supplies a one-element view. For example, `view.project entries rows i entries ?` opens the array and `view.project stamp entries j stamp ?` opens one field at its own index zero. Opening checks the index and the complete source element, including restricted siblings. The loan is anchored to the original backing. A mutable child requires a mutable source. The projection borrows its region in place and needs no copy permission. [Source examples](../tests/integration/object_views/access.vive) · [Typing, containment and access](../Vive/Core/Typing/Projection.lean)
 
 #### Object layout and allocation
 
@@ -1336,6 +1356,8 @@ A frontend must not lower a linear result into an abandonable word merely becaus
 
 A native entry reaching joined work or a concurrent foreign provider disables pthread cancellation before entering that graph. A started child disables cancellation before calling its worker. The entry restores the caller’s prior cancellation state after the join, resource settlement and publication of successful scalar results. Pending cancellation can then take effect according to the host’s cancellation policy. [Parent, child and previously disabled cases](../bench/concurrency/owned-channel/cancel.py)
 
+Copied-owner and Rust borrowed exports apply the cancellation mask across acquisition, invocation, retirement and result staging. The wrapper restores the caller’s original cancellation state on either ordinary exit. Pending cancellation can be delivered after the protected region. [Host cancellation cases](../bench/concurrency/owned-channel/mask_host.c)
+
 #### Completion in the device and reactor models
 
 The I/O/reactor/device models distinguish cancellation acknowledgement, target completion, quiescence, correlation tags and backing grants as applicable. A pending worker or suspended transfer can retain a descriptor, buffer and byte cursor across short replies or interrupts. Target-dependent completion/abort behavior is an adapter assumption, not a consequence of word typing.
@@ -1791,7 +1813,9 @@ private copy. The caller retains the original allocation.
 
 A copied word input can select `--workspace-root SYMBOL`. Its first C argument is an exclusive `vv_word_workspace *` from `vive_frame.h`. Zero-initialize it, or supply disjoint caller-owned word storage with a capacity and a null release callback. Growth uses the export’s allocator. Call `vv_word_workspace_dispose` when the caller is finished. Every invocation copies the input into private storage. A warmed workspace can satisfy the copy without a fresh heap allocation. A denied admission or failed growth preserves the workspace and result. The compiler admits this ABI when the checked procedure preserves the input owner header and has ordinary exits. The input, result and workspace storage must be disjoint.
 
-A public procedure whose first formal is a live `slots<T>` store can carry that store across C calls. Both ordinary exits must return it. Its elements must support disposal and contain no call-scoped loans, including inside records and nested stores. The remaining inputs and results use the scalar and borrowed status ABI. Zero-initialize an exclusive `vv_slot_state`, pass its address to one exported operation and call `vv_slot_state_dispose` to release its residents. A fault releases live state and disables further calls on that handle until disposal. Keep the handle and its owned storage disjoint from the input and result buffers and dispose it before unloading the generated module. This boundary admits unbanked procedures.
+A public procedure whose first formal is a live `slots<T>` store can carry that store across C calls. Both ordinary exits must return it. Its elements must support disposal and contain no call-scoped loans, including inside records and nested stores. The remaining inputs and results use the scalar and borrowed status ABI. Zero-initialize an exclusive `vv_slot_state`, pass its address to one standalone export or to exports of the same built package that retain the same nominal store type. Their wrappers [share a disposer](../design/packages.md#keep-private-state-between-c-or-c-calls) within the package. Call `vv_slot_state_dispose` to release its residents. A fault releases live state and disables further calls on that handle until disposal. Keep the handle and its owned storage disjoint from the input and result buffers and dispose it before unloading the generated module. This boundary admits unbanked procedures.
+
+A `slice<bytes>` parameter borrows an array of immutable byte views. `slice.get block entries index ?` supplies the descriptor at that index, including an empty view. The selected descriptor retains its parent loan. The C entry takes a `const vv_bytes *` and an element count. Keep the descriptor array and every nonempty region live for the call. The wrapper checks their extents and separation from every writable argument and output. Read-only regions may overlap. A zero-length region can have a null pointer. An explicitly granted assembly leaf can consume the descriptor pointer and count. [Segmented inputs](../tests/integration/native_assembly/segments.vive) · [Native and inline clients](../tests/integration/packages/check.py)
 
 #### Reading a host record
 
@@ -2214,6 +2238,8 @@ policy-specific cases use binary64 and cover selected exception flags.
 
 #### Native assembly
 
+A private assembly procedure with no parameters or results can serve as a capability probe. Give it target alternatives containing only architecture and feature requirements. Every alternative omits instructions and clobbers. A granted probe succeeds when an alternative qualifies on the caller’s target. Reference execution and a caller defining `VIVE_DISABLE_ASM` take the refusal edge. [Probe example](../tests/integration/native_assembly/lanes.vive)
+
 A Core source module may declare a private instruction leaf with `private asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live words, call-scoped `bytes` and `mutbytes`, and fresh word results. Both exits retain the byte loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
 
 ```text
@@ -2298,15 +2324,21 @@ inline = ["vive_scale"]
 ```
 
 The compiler checks every procedure reachable from `scale`. Its parameters,
-results and locals can use scalars (including `f32` and `f64`), fixed
-arrays and `repr C` products. Workers can borrow `bytes`, `mutbytes`,
+results can use scalars (including `f32` and `f64`), fixed arrays and
+`repr C` products. A plain product used only inside checked workers
+can use the compiler’s internal layout. Workers can borrow `bytes`, `mutbytes`,
 or a `ref<T>`, `slice<T>`, `view<T>` or `mutview<T>` of a C value type.
 The wrapper checks alignment and separation for each borrow. It checks
 the refinements of every initialized slice element on entry. For a raw
 view, the worker checks an element's refinements when it reads the
-element. Each worker needs a checked body or an ambient leaf with the
-declaring module's grant. An
-unknown symbol or a worker requiring an external provider, saved state,
+element. Each reachable worker needs a checked body or an explicitly
+granted ambient or assembly leaf. A reachable assembly leaf needs
+the exact `asm:origin` of its declaring module in `[native].trust`.
+The header compiles for the caller’s architecture and feature flags.
+Dispatch checks the declared features and selects the first eligible
+variant. With `VIVE_DISABLE_ASM` or no eligible variant, the leaf
+refuses before publishing a result. The author declares all clobbers
+and uses labels that tolerate duplication. An unknown symbol or a worker requiring an external provider, saved state,
 the frame runtime or concurrency fails header admission. Typed arithmetic
 keeps its floating-point environment checks. A granted ambient operation
 uses its declared policy in the caller's environment.
@@ -2981,10 +3013,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/eb11e848a68c9d0e540610792e2221764670f70f/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/cdc45ea65541cee7455ca4056328bdafa362774b/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show eb11e848a68c9d0e540610792e2221764670f70f:core/Vive/Core/Check.lean
+git show cdc45ea65541cee7455ca4056328bdafa362774b:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

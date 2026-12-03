@@ -37,18 +37,31 @@ structure Translation (s : Snapshot) (root : String) where
 
 abbrev Select (s : Snapshot) := (root : String) → Result (Translation s root)
 
+/-- Select among the roots of an already admitted client and its provider. -/
+def fromInput (s : Snapshot) (input : FileInput) (compiled : s.compile = .ok input) : Result (Select s) := do
+  match evidence : input.evidence with
+  | .client catalog =>
+    let select := Surface.select input.program (Selection.standalone input.program) catalog
+    return fun root => do
+      let t ← select root
+      return ⟨input,compiled,catalog,evidence,t⟩
+  | _ => throw "expected the supplied library's source catalog"
+
 /-- Admit a snapshot once, then select any number of roots with the same
     input and retained catalog. -/
 def prepare (s : Snapshot) : Result (Select s) := do
   match compiled : s.compile with
   | .error error => throw error
-  | .ok input =>
-    match evidence : input.evidence with
-    | .client catalog =>
-      return fun root => do
-        let t ← Surface.select input.program (Selection.standalone input.program) catalog root
-        return ⟨input,compiled,catalog,evidence,t⟩
-    | _ => throw "expected the supplied library's source catalog"
+  | .ok input => fromInput s input compiled
+
+theorem prepare_eq (ok : Snapshot.compile s = .ok input) : prepare s = fromInput s input ok := by
+  unfold prepare
+  split
+  · rename_i reason eq
+    cases eq.symm.trans ok
+  · rename_i arg eq
+    cases Except.ok.inj (eq.symm.trans ok)
+    rfl
 
 def certify (s : Snapshot) (root : String) : Result (Translation s root) := do
   (← prepare s) root

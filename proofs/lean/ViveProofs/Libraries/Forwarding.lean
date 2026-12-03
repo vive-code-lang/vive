@@ -26,11 +26,22 @@ private def parameter (m : ParsedModule) (p : ParamDecl) :=
   let mode := if p.mode == .value then "" else p.mode.spelling ++ " "
   mode ++ p.name.text ++ (p.type.map (":" ++ spelling m ·)).getD ""
 
+-- S-LOAN-003 keeps the iterator borrowed from its exact parent inside
+-- the successful match arm. Observe its length while that borrow is live.
+private def scopedIterator (m : ParsedModule) (name : String) :=
+  m.name.text == "std.deque" && (name == "iter" || name == "range")
+
 private def forward (m : ParsedModule) (name : String) (f : FunctionDecl) :=
   let params := String.intercalate "," (f.params.toList.map (parameter m))
   let args := String.intercalate "," (f.params.toList.map (·.name.text))
-  let result := (f.result.map ("->" ++ spelling m ·)).getD ""
-  "pub " ++ name ++ "(" ++ params ++ ")" ++ result ++ " { return lib." ++ name ++ "(" ++ args ++ "); }"
+  let call := "lib." ++ name ++ "(" ++ args ++ ")"
+  let header := "pub " ++ name ++ "(" ++ params ++ ")"
+  if scopedIterator m name then
+    header ++ "->Result[lib.Count,lib.Refused] { match " ++ call ++
+      " { Err(e) => { return Err(e); } Ok(it) => { return lib.iter_len(" ++ f.params[0]!.name.text ++ ",it); } } }"
+  else
+    let result := (f.result.map ("->" ++ spelling m ·)).getD ""
+    header ++ result ++ " { return " ++ call ++ "; }"
 
 private def original (s : Supplied.Snapshot) : Result UnitSource := do
   let graph ← Vive.Surface.ModuleGraph.restore s.client s.documents
@@ -73,11 +84,20 @@ theorem declared (f : Forwarding s) (name : String) :
   · rintro ⟨d,mem,pub,rfl,fn,e⟩
     exact ⟨(d.name.text,fn),⟨d,mem,by rw [pub,e]⟩,rfl⟩
 
+/-- Calls observed within their producing match because the role is scoped. -/
+def scopedNames (f : Forwarding s) : List String := f.names.filter (scopedIterator f.unit.parsed)
+
+/-- Instantiate each public numeric scheme at an unsigned 64-bit domain
+    bearing its binder's name. A reused binder shares one client domain. -/
+def numericDomains (f : Forwarding s) : List String :=
+  ((functions f.unit.parsed).flatMap fun (_,fn) => fn.typeParameters.toList.map (·.text)).eraseDups
+
 def source (f : Forwarding s) :=
   let m := f.unit.parsed
-  let names := functions m
+  let domains := f.numericDomains.map fun n => "pub domain " ++ n ++ " = 0..18446744073709551615;"
+  let calls := (functions m).map fun (n,fn) => forward m n fn
   "module library_client;\nimport " ++ f.moduleName ++ " as lib;\n" ++
-    String.intercalate "\n" (names.map fun (n,fn) => forward m n fn)
+    String.intercalate "\n" (domains ++ calls)
 
 def importLabel (f : Forwarding s) :=
   ((System.FilePath.mk (f.moduleName.replace "." "/")).withExtension "vive").toString

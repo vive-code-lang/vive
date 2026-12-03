@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Blocks
+import Vive.Source.Braced
 import Vive.Surface.Framed
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Module
@@ -67,7 +68,7 @@ inductive Directive where
 def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) : Option Directive := Id.run do
   let slice := row.slice
   if let some decl := current then
-    if decl.procedure.isSome && decl.body.isEmpty && (slice.trimLeft.dropPrefix? "surface ".toSubstring).isSome then
+    if decl.procedure.isSome && decl.body.isEmpty && Braced.starts slice then
       return some (.surface decl)
   else
     if (slice.dropPrefix? "arithmetic ".toSubstring).isSome then return some .arithmetic
@@ -87,11 +88,8 @@ def Context.surface (ctx : Context) (row : Rows.Row) (state : State) (decl : Dec
     | ["surface","->",n,"{"] => pure (false,some n)
     | ["surface","frame","{"] => pure (true,none)
     | _ => decl.header.problem "expected surface {, surface -> place {, or surface frame {"
-  let source := row.slice.str
-  let start := row.after
-  let (bodyEnd,some last) := Rows.seek source (·.trim == "end".toSubstring) start
+  let some (last,body) ← Braced.ending row ctx.path physical
     | decl.header.problem "unterminated Surface procedure"
-  let body := "{\n" ++ source.extract ⟨start.byte⟩ ⟨bodyEnd.byte-1⟩
   let mut d := decl
   let mut embedded := state.embedded
   let shapes := state.blocks.shapes
@@ -105,22 +103,17 @@ def Context.surface (ctx : Context) (row : Rows.Row) (state : State) (decl : Dec
     let entry := (state.blocks.result.declarations.size,dest,row.number,body)
     embedded := {embedded with values := embedded.values.push entry}
   let blocks := {state.blocks.publish d with current := none}
-  return ({state with blocks,embedded},start.extent last.after)
-
-def topLevel (row : Substring) := !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#'
+  return ({state with blocks,embedded},row.after.extent last.after)
 
 def Context.logical (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   let header := ctx.headers[row.number]!
   if header.declaration.words.head? == some "foreign" then
     let ds ← Surface.Frame.Interface.elaborate ctx.calls header.declaration
     return (state.append ds,{})
-  let source := row.slice.str
-  let start := row.after
-  let (stop,_) := Rows.seek source topLevel start
-  let body := source.extract ⟨start.byte⟩ ⟨stop.byte⟩
+  let (body,stop) := Rows.indented row
   let group ← Surface.Frame.Logical.lower ctx.path ctx.file header body (row.number + 1)
     state.blocks.shapes ctx.calls state.blocks.framePlaces state.defaults state.arithmetic ctx.tables state.qualifier ctx.codes
-  return (state.append group,start.extent stop)
+  return (state.append group,row.after.extent stop)
 
 def Context.elaborate (ctx : Context) (state : State) (d : Declaration) : Except String State := do
   let shapes := state.blocks.shapes.add d.words

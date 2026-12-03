@@ -10,7 +10,7 @@ namespace Program
 
 def Run (p : Program) (name : Option String) (args : List UInt64) (log : List Event) (value : Option Packet) :=
   ∃ key d, name = some key ∧ p key = some d ∧ args.length = d.body.arity ∧ d.body.yields args log value ∧
-    ∀ e ∈ log, p.Answers (d.resolve e.name) e.args e.answer
+    ∀ e ∈ log, p.Answers (d.target e.request) e.args e.answer
 
 theorem Run.answer {p : Program} (h : p.Run name args log value) : p.Answers name args value := by
   obtain ⟨_,_,rfl,found,count,src,calls⟩ := h
@@ -23,7 +23,7 @@ theorem Answers.run {p : Program} (h : p.Answers name args value) : ∃ log, p.R
 private abbrev Call := Option String → List UInt64 → Option Output
 
 private def lookup (r : Call) (d : Definition) : Answerer :=
-  fun name args => (r (d.resolve name) args).map Prod.snd
+  fun name args => (r (d.target name) args).map Prod.snd
 
 def evaluate (p : Program) : Nat → Call
   | 0,_,_ => none
@@ -52,7 +52,7 @@ theorem sound {p : Program} (h : p.evaluate n name args = some (log,v)) : p.Run 
     intro e hit
     have seen := calls e hit
     simp only [permits,lookup] at seen
-    cases k : p.evaluate n (d.resolve e.name) e.args with
+    cases k : p.evaluate n (d.target e.request) e.args with
     | none => simp [k] at seen
     | some pair =>
       rcases pair with ⟨l,w⟩
@@ -73,7 +73,7 @@ private theorem jointly {q : Nat → Event → Prop} (h : ∀ e ∈ log, Eventua
 
 private theorem complete_call {p : Program} (found : p name = some d) (count : args.length = d.body.arity)
     (src : d.body.yields args log value)
-    (ih : ∀ e ∈ log, ∃ tr, Eventually (fun k => p.evaluate k (d.resolve e.name) e.args = some (tr,e.answer))) :
+    (ih : ∀ e ∈ log, ∃ tr, Eventually (fun k => p.evaluate k (d.target e.request) e.args = some (tr,e.answer))) :
     Eventually (fun k => p.evaluate k (some name) args = some (log,value)) := by
   have responses : ∀ e ∈ log, Eventually (fun k => permits (lookup (p.evaluate k) d) e) := by
     intro ev hit

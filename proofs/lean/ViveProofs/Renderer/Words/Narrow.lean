@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.StoredWordBounds
 import Vive.Core.WordNarrow
-import ViveProofs.Renderer.Words.Formula
+import ViveProofs.Renderer.Words.Blend
 import ViveProofs.Renderer.Words.LowBits
 
 /-! A narrower C computation is exact when the operand bounds at this
@@ -197,15 +197,15 @@ theorem rendered_of (upper : ∀ plan : StoredWord.Plan q, Bounded plan pc slots
     Amount get e result := by
   cases rule with
   | ordinary text => exact formula_eval_of wide text found
+  | blended expr => exact ⟨.u64,blend_eval_of wide expr found⟩
   | masked mask => exact ⟨.u32,mask_eval_of raw mask found⟩
   | narrow plan expr => exact narrow_eval_of (upper plan) raw expr found
 
 theorem target_eval (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
     (live : Aligned w addr store slots) (typed : f.typed w) (checked : Target q pc w f e)
     (found : value slots f = .ok result) : ∃ t, Eval ((State.mk store temps).lookup addr) e t result.toNat := by
-  cases checked with
-  | ordinary ok => exact formula_eval live typed ok found
-  | masked ok => exact ⟨.u32,mask_eval live typed ok found⟩
-  | narrow plan ok => exact exact_expr visit live typed ok found
+  have read : OperandValues (ScalarC.Workers.layout w) ((State.mk store temps).lookup addr) slots f :=
+    fun _ h _ _ term val => arg_value live (typed _ h) term val
+  exact rendered_of (fun plan => plan.upper_on_visit visit) read (fun _ h _ _ term val => ⟨.u64,read _ h term val⟩) checked found
 
 end ViveProofs.Renderer.Words.Narrow

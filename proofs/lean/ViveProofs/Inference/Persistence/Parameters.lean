@@ -42,6 +42,16 @@ theorem Parameters.names (h : Parameters s ps ts) : ps.map (·.1.text) = ts.map 
   | nil => rfl
   | cons _ _ ih => exact congrArg (List.cons _) ih
 
+theorem Parameters.size {xs : Array Formal} {ys : Array Typed} (h : Parameters s xs.toList ys.toList) :
+    xs.size = ys.size := by
+  simpa using congrArg List.length h.names
+
+theorem Parameters.slot {xs : Array Formal} {ys : Array Typed} (h : Parameters s xs.toList ys.toList)
+    (i : Nat) (b : i < xs.size) : (s.typeOf xs[i].2.1).1 = ys[i]?.map Prod.snd := by
+  have shape := h.size
+  have e := congrArg (fun ts : List (Option Ty) => ts[i]?) h.values
+  simpa [Headers.vars, query, b, ← shape] using e
+
 private def takeParam (item : Formal) : Solve Typed := do
   let (token, v, _) := item
   let ty ← known token.toSite v "unresolved private parameter contract; add an annotation"
