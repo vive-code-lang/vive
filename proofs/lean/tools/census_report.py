@@ -19,7 +19,7 @@ def summary(rows):
 
     def counts():
         return dict(inputs=Counter(), typing=Counter(), declarations=Counter(),
-                    certificates=Counter(), roots=Counter(), claims=defaultdict(Counter))
+                    certificates=Counter(), roots=Counter(), storage=Counter(), claims=defaultdict(Counter))
 
     for row in rows:
         kind = row['input']['kind']
@@ -45,6 +45,7 @@ def summary(rows):
                 group['roots']['providerPresent'] += bool(spec['providers'])
                 group['roots']['parallelGates'] += spec['parallelGates']
                 group['roots']['usesSchedule'] += spec['usesSchedule']
+                group['storage'][spec['storage']] += 1
             public = entry['coverage']
             if 'error' in public:
                 group['claims']['query']['unsupported'] += 1
@@ -73,7 +74,8 @@ def claim(status, assumptions=(), evidence=()):
 
 def verdicts(entry):
     spec = entry['specification']
-    claims = dict(specification=claim(spec['status'], spec.get('providers', ()), (spec.get('error', ''),)))
+    premises = [spec.get('storage', ''), *spec.get('providers', ())]
+    claims = dict(specification=claim(spec['status'], premises, (spec.get('error', ''),)))
     coverage = entry['coverage']
     if 'error' in coverage:
         claims['query'] = claim('unsupported', evidence=[coverage['error']])

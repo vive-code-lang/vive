@@ -18,7 +18,17 @@ structure Request where
   packages : Option (Array Editor.PackageInput) := none
   deriving Lean.FromJson
 
-private def selected (t : ViveProofs.Surface.Selected input src catalog root) : Value :=
+variable {t : ViveProofs.Surface.Selected input src catalog root}
+
+/-- Compile the same probe against both readers. The original API supplies
+    the frame proof directly. The pool reader indexes coverage by storage. -/
+private def storage (cert : ViveProofs.Specification.Certificate t) : String := by
+  first
+  | exact ((reprStr cert.storage).splitOn ".").getLast!
+  | have _ : ViveProofs.Execution.Covers ({} : ProofReport.EntryChecks t.graph root) := cert.covered
+    exact "frame"
+
+private def selected (cert : ViveProofs.Specification.Certificate t) : Value :=
   let members := t.whole.members
   let authored := (members.find? (·.proc.decl.name == root)).bind (·.authored)
   let kind := match authored with
@@ -28,7 +38,8 @@ private def selected (t : ViveProofs.Surface.Selected input src catalog root) : 
   let providers := members.filterMap fun m =>
     if m.actual.decl.nativeLeaf.isSome then some m.chosen.decl.sourceName else none
   object [("status",encode "certified"),("workers",encode members.length),("rootKind",encode kind),
-    ("providers",encode providers),("usesSchedule",encode (t.graph.procs.any Capabilities.usesSchedule)),
+    ("providers",encode providers),("storage",encode (storage cert)),
+    ("usesSchedule",encode (t.graph.procs.any Capabilities.usesSchedule)),
     ("parallelGates",encode (t.graph.procs.any Parallel.hasGate))]
 
 private def failure (why : String) : Value :=
@@ -39,19 +50,19 @@ private def specification (p : Checked) (evidence : Coverage.Evidence) (root : S
   match evidence with
   | .standalone (some files) =>
     match certify files root with
-    | .ok c => selected c.translation.selected
+    | .ok c => selected c.certificate
     | .error why => failure why
   | .standalone none => failure "missing source snapshot"
   | .package units sources =>
     match certifyPackage units sources root with
-    | .ok c => selected c.translation.selected
+    | .ok c => selected c.certificate
     | .error why => failure why
   | .client catalog =>
     match ViveProofs.Surface.select p (Selection.standalone p) catalog root with
     | .error why => failure why
     | .ok t =>
       match check t with
-      | .ok _ => selected t
+      | .ok c => selected c
       | .error why => failure why
 
 private def classify (q : CheckedProc) : String :=
