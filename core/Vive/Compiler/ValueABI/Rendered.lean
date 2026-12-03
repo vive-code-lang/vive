@@ -75,14 +75,15 @@ structure Link (code : Lowered sig graph root value action) (source : Checked) w
   physical : WordFrame proc.decl sig.inputs.width sig.output.width
   optimized : Optimization.Certificate source code.target.graph root
 
-def link (code : Lowered sig graph root value action) (source : Checked) : Result (Link code source) := do
+def link (code : Lowered sig graph root value action) (source : Checked) :
+    Except Optimization.Failure (Link code source) := do
   match selected : source.findProc? root with
-  | none => throw s!"missing source worker '{root}'"
+  | none => throw ⟨root,none,"missing source worker"⟩
   | some original =>
     if h : WordFrame original.decl sig.inputs.width sig.output.width then
-      let optimized ← (Optimization.validate source code.target.graph root).mapError (·.reason)
+      let optimized ← Optimization.validate source code.target.graph root
       return ⟨original,selected,h,optimized⟩
-    throw s!"'{root}': original frame differs from the declared words"
+    throw ⟨root,none,"original frame differs from the declared words"⟩
 
 def Link.chain {code : Lowered sig graph root value action} (proof : Link code source) :
     Compiler.Rendered.Chain source graph root code.call.public_.adapter.target code.call.product.unit :=
@@ -94,7 +95,7 @@ inductive Witness (sig : Signature env fn) (source target : Checked) (root : Str
     (style : Bool) (action : Result C.Export) where
   | direct (call : Call sig source root style action)
   | optimized (code : Lowered sig target root style action) (proof : Link code source)
-  | intermediate (code : Lowered sig target root style action) (missing : String)
+  | intermediate (code : Lowered sig target root style action) (missing : Optimization.Failure)
 
 def verify (sig : Signature env fn) (source target : Checked) (root : String)
     (style : Bool) (action : Result C.Export) (types := Typing.certify source root) :
