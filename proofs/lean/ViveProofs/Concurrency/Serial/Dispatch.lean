@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Serial.Sites
+import Vive.Core.Reference.Library.Execution
 
 /-! Invert the two serial calls of a recognized fork. A refused
     worker selects the right arm's corresponding continuation. Both
@@ -28,6 +29,12 @@ private theorem merged (f : Frame) (site : Parallel.Site) (left right : Bool) (x
   simp only [restored,between,resumed,parked,ParallelReturn.joined_slots]
   cases left <;> cases right <;> rfl
 
+private theorem secondSite {f : Frame} (gate : Parallel.site f.proc f.pc = .ok site) (l : Bool) (ls : Slots) :
+    ∃ types, (between f site l ls).proc.code[(between f site l ls).pc]? =
+      some (.step (.call site.right.name types site.right.slots []) (yes site l) (no site l)) := by
+  obtain ⟨types,_,_⟩ := (ParallelReturn.site_calls _ _ _ gate).2.2.2
+  exact ⟨types,by cases l <;> assumption⟩
+
 theorem parts {f : Frame} (gate : Parallel.site f.proc f.pc = .ok site)
     (run : exec p policy fuel {f with pc := site.leftPC} stack m = .ok (.returned ok slots,z)) :
     ∃ lp rp l r ls rs m₁ m₂ i j k,
@@ -35,17 +42,39 @@ theorem parts {f : Frame} (gate : Parallel.site f.proc f.pc = .ok site)
       exec p policy i (frame lp (gather f.slots site.left)) [] m = .ok (.returned l ls,m₁) ∧
       exec p policy j (frame rp (gather f.slots site.right)) [] m₁ = .ok (.returned r rs,m₂) ∧
       exec p policy k (resumed f site l r ls rs) stack m₂ = .ok (.returned ok slots,z) := by
-  obtain ⟨_,_,⟨_,left⟩,⟨types,rYes,rNo⟩⟩ := ParallelReturn.site_calls _ _ _ gate
+  obtain ⟨_,left⟩ := (ParallelReturn.site_calls _ _ _ gate).2.2.1
   obtain ⟨lp,i,rest,l,ls,m₁,lf,len,L,more⟩ :=
     invocation (f := {f with pc := site.leftPC}) (arm := site.left) left run
   change exec p policy rest (between f site l ls) stack m₁ = _ at more
-  have right : (between f site l ls).proc.code[(between f site l ls).pc]? =
-      some (.step (.call site.right.name types site.right.slots []) (yes site l) (no site l)) := by
-    cases l <;> assumption
+  obtain ⟨_,right⟩ := secondSite gate l ls
   obtain ⟨rp,j,k,r,rs,m₂,rf,len',R,done⟩ := invocation (arm := site.right) right more
   have give : gather (between f site l ls).slots site.right = gather f.slots site.right := gather_right site f.slots ls
   rw [give] at R
   rw [merged] at done
   exact ⟨lp,rp,l,r,ls,rs,m₁,m₂,i,j,k,lf,rf,by omega,L,R,done⟩
+
+private theorem composed {arm : Parallel.Arm} (site : f.proc.code[f.pc]? = some (.step (.call arm.name types arm.slots []) y n))
+    (child : findProc p arm.name = .ok q) (plain : q.decl.nativeLeaf.isSome = false)
+    (inside : exec p policy i (frame q (gather f.slots arm)) [] m = .ok (.returned b out,u))
+    (more : exec p policy j (restored f arm (if b then y else n) out) stack u = .ok result_) :
+    exec p policy (i+1+j) f stack m = .ok result_ := by
+  obtain ⟨k,_,back⟩ := ParallelReturn.whole_argument_call_exec f site q child plain i m _ u inside stack
+  rw [back j]
+  exact Library.more more (by omega)
+
+theorem assemble {f : Frame} (gate : Parallel.site f.proc f.pc = .ok site)
+    (lf : findProc p site.left.name = .ok lp) (lo : lp.decl.nativeLeaf.isSome = false)
+    (rf : findProc p site.right.name = .ok rp) (ro : rp.decl.nativeLeaf.isSome = false)
+    (L : exec p policy i (frame lp (gather f.slots site.left)) [] m = .ok (.returned l ls,m₁))
+    (R : exec p policy j (frame rp (gather f.slots site.right)) [] m₁ = .ok (.returned r rs,m₂))
+    (done : exec p policy k (resumed f site l r ls rs) stack m₂ = .ok result_) :
+    exec p policy (i+1+(j+1+k)) {f with pc := site.leftPC} stack m = .ok result_ := by
+  obtain ⟨_,left⟩ := (ParallelReturn.site_calls _ _ _ gate).2.2.1
+  obtain ⟨_,right⟩ := secondSite gate l ls
+  have give : gather (between f site l ls).slots site.right = gather f.slots site.right := gather_right site f.slots ls
+  rw [←merged] at done
+  rw [←give] at R
+  exact composed (f := {f with pc := site.leftPC}) (arm := site.left) left lf lo L
+    (composed (arm := site.right) right rf ro R done)
 
 end ViveProofs.Concurrency.Serial

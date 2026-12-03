@@ -7,7 +7,7 @@ import ViveProofs.Concurrency.Serial.Order
 namespace ViveProofs.Concurrency.Serial
 open Vive.Core Reference Machine
 
-private theorem ordinary {f : Frame} (ok : legal f.proc f.pc) (site : f.proc.code[f.pc]? = some ins) :
+theorem ordinary {f : Frame} (ok : legal f.proc f.pc) (site : f.proc.code[f.pc]? = some ins) :
     direct ins ∨ ∃ y n, ins = .step .joinStart y n := by
   unfold direct
   split
