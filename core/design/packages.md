@@ -175,6 +175,17 @@ Repeat a build with the same cache and inspect its JSON report. The default cach
 | `optimized` and `objects` | The former lists recipes rendered to C. The latter lists generated units compiled to objects. A changed recipe can render identical C and reuse its object. |
 | `linked` | Object, provider or link inputs changed. Compiler identity, target, flags and runtime inputs also participate in cache selection. Concurrent builds publish through SQLite snapshots and retry if a consumed entry changes. |
 
+Run `./vive package loops PROJECT --entry MODULE.MEMBER` to inspect one export.
+`package loops` plans the library with the same exports, profile and worker
+placement as a native build. It needs no C compiler. Omit `--entry` to see
+all units or name an export to follow its calls after placement. In the JSON,
+each unit lists its generated C `file`, locally imported bodies (`imports`),
+external worker symbols (`calls`) and loop `profiles` for speed and size.
+The `sources` table maps worker symbols to declaration names and locations.
+Prebuilt objects list their archive and calls without loop profiles.
+An imported body is available for inlining. The final machine code also
+depends on the C compiler and target flags.
+
 Use `--emit-dir DIR` with `build` to inspect generated C, the symbol index and byte-access remarks in `bounds.json`. `--profile dev` skips body imports and expensive Core passes and selects Clang `-O0`. Release uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. The [package planning code](../tools/packages/planning.py) tracks dependency changes, and the [compiler export study](../../benchmarks/studies/core/compiler_exports/README.md#independent-packages) describes the measured tradeoffs.
 
 For a driver or manifest change run `./dev check packages` from the repository root. The [integration fixtures](../tests/integration/packages) exercise source and archive consumers, public promises, native calls and rebuilds. The [dated compiler study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#packages-and-rebuilds) records timing and memory for its specific workloads.

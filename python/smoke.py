@@ -1,5 +1,6 @@
 """Run with the installed wheel's Python, using -I and any working directory."""
 import ctypes as C
+import json
 import os
 from pathlib import Path
 import shutil
@@ -60,6 +61,10 @@ pub fn convert(edit dst:mutbytes, src:bytes) {
 }
 """)
     stage("rows", rows, "convert=vive_convert")
+    report = json.loads(subprocess.check_output(
+        [sys.executable, "-I", "-m", "vive", "loops", rows, "convert", "--json"]))
+    assert any(offer["disposition"] == "selected"
+               for profile in report["profiles"] for offer in profile["plan"]["offers"])
     stage("packet", package)
     assert "policy.vive" in (work / "packet.d").read_text()
 
