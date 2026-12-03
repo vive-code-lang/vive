@@ -118,3 +118,8 @@ run_cmd
     packages := []
     exports := [{name := "root", symbol := "entry"},{name := "leaf", symbol := "helper", host := false}] }
   discard <| IO.ofExcept (req.compile [p.product.image])
+  let worker := {req with selection := some ⟨["leaf"],[symbol],[symbol],[]⟩}
+  let built ← IO.ofExcept (worker.compile [p.product.image])
+  unless built.units.map (·.symbol) == [symbol] do throwError "slicing the helper also emitted the host"
+  let skipped := {req with exports := req.exports.take 1, selection := some ⟨[],[],["entry"],[]⟩}
+  if (skipped.compile [p.product.image]).isOk then throwError "a host was emitted with an absent source worker"
