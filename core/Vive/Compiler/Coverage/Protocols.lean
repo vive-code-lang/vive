@@ -2,6 +2,7 @@
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Service
 import Vive.Core.Reference.Interleaving.Authority.Check
+import Vive.Core.Reference.Interleaving.Waiting.Certificate
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -28,6 +29,28 @@ private def execution := proved
    "Authorized grant partitions and joins succeed. A protocol step can wait or advance when its send operand is available"]
   ["A represented initial grant state and valid protocol stores. The plan uses the graph with Reference assembly refusal",
    "Successful finite prefixes. The delivery, acknowledgment, cancellation and scheduling inputs can vary at each turn"]
+
+open Reference.Interleaving in
+private def internalProgress (p : Checked) (name : String) : Value :=
+  match p.findProc? name with
+  | none => unsupported p name none "missing procedure"
+  | some q =>
+    if q.decl.capabilities.entry.model != (Runnable.grants q).entry then
+      unsupported p name none "entry requires grants in an intermediate state"
+    else match Waiting.certify p q with
+      | .error why => unsupported p name none why
+      | .ok witness =>
+        let body := proved
+          ["Vive.Core.Reference.Interleaving.Waiting.Certificate.paths",
+           "Vive.Core.Reference.Interleaving.Waiting.deadlocked_iff",
+           "Vive.Core.Reference.Interleaving.Waiting.stalled_iff"]
+          ["At every reached state and for every service configuration, some selector tick avoids an internal protocol wait",
+           "Every interval of 2^d consecutive tick values includes such a selection, where d is the depth of pending joins"]
+          ["Fresh initial grants and successful Reference or hosted prefixes. Scheduling inputs and policy may vary between turns",
+           "The waits considered here are blocking FIFO operations and publication polls. Provider replies depend on the environment"]
+        match witness with
+        | .direct _ => body
+        | .network c => counted body [("controlStates",encode c.states.length)]
 
 private def retirement (p : Checked) : Value :=
   match Service.entry p, Reference.Interleaving.Authority.certifyUnwind p with
@@ -57,11 +80,11 @@ def protocolReports (graph : Checked) (name : String) : List (String × Value) :
   if !Typing.protocols graph then [] else
   let p := graph.declineAssembly
   let main := name == "main" && (p.findProc? "main").any (·.decl.capabilities.used)
-  let (prefix_,closed) := match Reference.Interleaving.Authority.certify p with
+  let (prefix_,progress_,closed) := match Reference.Interleaving.Authority.certify p with
     | .error e =>
       let gap := unsupported p e.procedure e.pc e.reason
-      (gap,if main then some gap else none)
-    | .ok _ => (execution,if main then some (retirement p) else none)
-  ("protocolExecution",counted prefix_ (counts p)) :: closed.toList.map ("protocolRetirement",·)
+      (gap,gap,if main then some gap else none)
+    | .ok _ => (execution,internalProgress p name,if main then some (retirement p) else none)
+  ("protocolExecution",counted prefix_ (counts p)) :: ("protocolProgress",progress_) :: closed.toList.map ("protocolRetirement",·)
 
 end Vive.Compiler.Coverage
