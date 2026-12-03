@@ -539,6 +539,12 @@ the same inputs as text. If an edit leaves their encoding unchanged, the
 driver keeps the existing copy in the database. It tracks dependencies
 by procedure and type name. An unchanged build skips admission.
 
+When checking a package resolves generic calls, the compiler uses the
+same concrete call graph to publish worker permissions and effects.
+Refreshing an interface from an archive can reconstruct this graph from
+the checked declarations. [The selection proof](../../proofs/lean/ViveProofs/Packages/Selection.lean)
+shows that both routes select the same procedures.
+
 Checked bodies record which slots are occupied at each instruction. When
 a mask needs more than 64 bits, the writer stores just the words that
 changed since the preceding instruction. [The decoder restores every

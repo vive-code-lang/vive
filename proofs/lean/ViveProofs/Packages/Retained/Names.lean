@@ -36,10 +36,10 @@ theorem augmented (d : Distinct p) (prepared : AdmissionInstances.prepare p inst
   exact List.pairwise_append.mpr ⟨d,un,fun _ m y fresh eq => apart y fresh (eq ▸ m)⟩
 
 theorem publication (d : Distinct p) (ran : publicationGraph p = .ok s) : Distinct s := by
-  unfold publicationGraph at ran
-  dsimp only at ran
-  split at ran
-  · cases ran; exact d
+  by_cases plain : p.methods.isEmpty && !p.records.any (·.allocator.isSome)
+  · simp only [publicationGraph,if_pos plain] at ran
+    cases ran; exact d
+  simp only [publicationGraph,if_neg plain,pure_bind] at ran
   obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   obtain ⟨⟨_,_,_⟩,run,done⟩ := Result.bind_ok ran
   cases done
