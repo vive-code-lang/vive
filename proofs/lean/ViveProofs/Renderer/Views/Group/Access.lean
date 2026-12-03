@@ -13,13 +13,13 @@ variable (cur : Current im notes policy scope m f start pc s c loc)
 variable (stack : Stack im notes policy scope m f start ks ls)
 
 include stack in
-theorem arrival : ∃ initial, Provider.Arrival p policy grant im.proc initial f.proc start := by
+theorem arrival (fits : Compatible p grant) : ∃ initial, Provider.Arrival p policy grant im.proc initial f.proc start := by
   induction stack with
   | root form => rw [form.proc]; exact ⟨_,.root⟩
   | push b site _ before prep _ form ih =>
     rw [form.proc]
     obtain ⟨initial,arrived⟩ := ih
-    exact ⟨initial,.called arrived (.lift before.history) .current site prep (source _)⟩
+    exact ⟨initial,.called arrived (before.history.transport fits) .current site prep (source _)⟩
 
 include cur in
 private theorem shape : f.proc.decl.slots.length ≤ start.size := by
@@ -35,19 +35,18 @@ private theorem byteStorage (h : readByteView s slot = .ok view) : Elision.Stora
   cases Except.ok.inj ok
   exact .bytes live
 
-private theorem incoming (ctx : Extents p root) (path : History p policy f.proc start pc s)
+private theorem incoming (ctx : Extents p root) (path : StagedPath p policy f.proc start pc s)
     (used : ((ctx.incoming.rows.getD f.proc.decl.name []).lookup slot) = some n)
     (view_ : readByteView s slot = .ok view) (frames : Stack im notes policy scope m f start ks ls) :
     n ≤ view.length := by
   have found : p.procs.find? (·.decl.name == root) = some im.proc := by simpa using im.found
   have name : im.proc.decl.name = root := by simpa using List.find?_some found
-  let grant := fun (_ : Proc) (_ : Slots) (_ : Bool) (_ : Slots) => False
-  have kept := InputPlan.retained_at ctx.held (supplied := grant) (fun _ _ _ _ h => h.elim)
-  obtain ⟨_,saved⟩ := arrival (grant := grant) frames
+  have kept := InputPlan.retained_at ctx.held ctx.preserves.agree
+  obtain ⟨_,saved⟩ := arrival (grant := Staged p) frames (fun _ _ _ _ h => h)
   obtain ⟨claims,valid⟩ := ctx.incoming.checked
   rw [valid,ctx.root.trans name.symm] at used
   rw [← Loops.Incoming.bytes_length view_]
-  exact Loops.Incoming.valid_provider kept (by rwa [name]) saved (.lift path) used
+  exact Loops.Incoming.valid_provider kept (by rwa [name]) saved path used
 
 private theorem someFact {opt : Option α} (h : opt.any test_) : ∃ x, opt = some x ∧ test_ x := by
   cases opt <;> simp_all
@@ -67,8 +66,8 @@ private theorem originalPosition (hit : plan.position pc op) : Positioned s op :
     exact Nat.le_trans (Nat.add_le_add_right small width) (Nat.le_trans (of_decide_eq_true ok) large)
   · simp only [Elision.sameAddress,addr,Option.any_some,decide_eq_true_eq] at same
     obtain ⟨proof,fit⟩ := plan.localSites.get.checked _ _ local_ same
-    exact proof.access (Elision.Frames.valid (Native.Bounds.retained_inputs plan.context.get.held))
-      cur.history (shape cur) fit read memory_.extent
+    have kept := InputPlan.retained_at plan.context.get.held plan.context.get.preserves.agree
+    exact proof.safe_at (proof.supplied ⟨kept,Elision.Frames.authorized⟩ cur.history (shape cur)) fit read memory_.extent
   · have length := memory_.length
     cases idx with
     | lit k =>

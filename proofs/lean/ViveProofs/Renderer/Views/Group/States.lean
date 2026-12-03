@@ -47,7 +47,7 @@ structure Current (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
   received : Received p f.proc start
   live : C.Views.Control.Attached f.worker loc pc
   typed : Typed.Active p root notes policy f.proc start pc s
-  history : Reference.History p policy f.proc start pc s
+  history : StagedPath p policy f.proc start pc s
   pins : Loans.Pinned f.worker loc c
   normalized : C.Views.Normalized f.worker.vars c
   storage : Storage f.worker.vars.length m s c

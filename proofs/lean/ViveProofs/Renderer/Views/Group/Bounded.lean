@@ -59,7 +59,7 @@ include cur in
 theorem bounded (h : BoundedCheck f d i j) (a : readArg s (.reg i) = .ok x) (b : readArg s (.reg j) = .ok n) :
     ∃ l, d.choose (C.Views.lookup f.worker.vars cs) = some l ∧
       (l = d.edges.yes ∨ l = d.edges.no) ∧ Allowed (C.Views.offered f.worker.vars l (.bounded d)) start := by
-  have same := h.limit.kept (Provider.History.lift cur.history) (h.limit.seed (.head [])) f.found
+  have same := h.limit.kept (cur.history.preserves h.limit) (h.limit.seed (.head [])) f.found
   have limit := (Range.word_eq same).symm.trans (Range.seen b)
   have left := Views.cell h.index (cur.storage.word a)
   have right := Views.cell h.bound (cur.storage.word b)

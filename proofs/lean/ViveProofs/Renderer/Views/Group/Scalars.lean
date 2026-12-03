@@ -69,7 +69,7 @@ private theorem stored {i : Nat} (bound : i < s.size) (n : UInt64) :
   simp [readArg,liveAt,Array.set!_eq_setIfInBounds,bound,bind,pure,Except.bind,Except.pure]
 
 private theorem fitting {plan : ScalarC.Workers.Bounds q} (correct : Accurate rows p policy q start) (permits : storableWith rows plan vars pc i)
-    (trace : Reference.History p policy q start pc s) (hit : readArg s (.reg i) = .ok n) : C.Views.Fits vars i n := by
+    (trace : StagedPath p policy q start pc s) (hit : readArg s (.reg i) = .ok n) : C.Views.Fits vars i n := by
   intro low
   rcases Bool.or_eq_true_iff.mp permits with permits | bound
   case inr => exact correct.bound trace bound hit
@@ -98,7 +98,7 @@ private theorem decided {bounds : ScalarC.Workers.Bounds q} (valid : edge bounds
     rwa [StoredWord.Threshold.decides found history lhs rhs]
 
 private theorem decidedWith {bounds : ScalarC.Workers.Bounds q} (correct : Accurate rows p policy q start)
-    (history : Reference.History p policy q start pc s) (valid : edgeWith rows bounds pc cmp a b y n = some d)
+    (history : StagedPath p policy q start pc s) (valid : edgeWith rows bounds pc cmp a b y n = some d)
     (lhs : readArg s a = .ok x) (rhs : readArg s b = .ok v) : (if cmp.eval x v then y else n) = d := by
   cases get : edge bounds pc cmp a b y n with
   | some dest => simp [edgeWith,get] at valid; exact valid ▸ decided get history.toRaw lhs rhs
@@ -135,7 +135,7 @@ theorem formulaReadable (typed : Core.Typing.WellTyped p root notes) (here : Typ
 theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q start pc s)
     (site : q.code[pc]? = some (.step op yes no)) (state : Storage vars.length m s c) (norm : C.Views.Normalized vars c)
     (rule : ScalarWith rows q pc vars (.step op yes no) b)
-    (history : Reference.History p policy q start pc s) (ran : runOp policy s m op = .ok effect) :
+    (history : StagedPath p policy q start pc s) (ran : runOp policy s m op = .ok effect) :
     Follows b vars m c yes no effect := by
   have seen := history.toRaw
   cases rule with
@@ -182,6 +182,6 @@ theorem scalar (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active
     (rule : ViewC.Group.Scalar q pc vars (.step op yes no) b)
     (history : Reference.History p policy q start pc s) (ran : runOp policy s m op = .ok effect) :
     Follows b vars m c yes no effect :=
-  scalarWith (rows := blank) (by intro _ _ _ _ bad; contradiction) typed here site state norm rule history ran
+  scalarWith (rows := blank) (by intro _ _ _ _ bad; contradiction) typed here site state norm rule (.lift history) ran
 
 end ViveProofs.Renderer.Views.Group

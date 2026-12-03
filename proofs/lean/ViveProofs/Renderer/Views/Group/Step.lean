@@ -63,7 +63,7 @@ private abbrev Ordinary (cur : Current im notes policy scope m f start pc s c lo
 
 private theorem continuing {e : Effect} (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = b)
     (act : Typed.Active p root notes policy f.proc start (if e.ok then y else n) e.slots)
-    (history : Reference.History p policy f.proc start (if e.ok then y else n) e.slots)
+    (history : StagedPath p policy f.proc start (if e.ok then y else n) e.slots)
     (go : src = .ok (Machine.Next.next ⟨f.proc,if e.ok then y else n,e.slots⟩ ks e.mem))
     (follow : Follows b f.worker.vars m c y n e) : Ordinary cur stack edits src := by
   obtain ⟨out,run_,st,change_⟩ := follow
@@ -124,7 +124,7 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
         (Packed.transfer cur.storage field (fun off => positioned cur stack plan (room off))
           (fun off => narrow cur plan (size off)) ran).follows
     | scalar ctx h =>
-      obtain ⟨_,entered⟩ := arrival (grant := Compiler.Optimization.Assumptions.unrestricted.grant p) stack
+      obtain ⟨_,entered⟩ := arrival (grant := Compiler.Optimization.Assumptions.unrestricted.grant p) stack anyResponse
       exact transfer typed cur stack edits site fetch same (scalarAtom h)
         (fun _ => scalarWith (ctx.valid im.found entered) typed cur.typed site cur.storage cur.normalized h cur.history)
     | @call site_ _ _ _ _ child known path =>

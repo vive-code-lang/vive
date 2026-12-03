@@ -14,15 +14,16 @@ open Optimizer
 structure Extents (p : Checked) (name : String) where
   inputs : InputPlan
   held : InputPlan.retention p inputs
+  preserves : RetainsInputs p inputs
   incoming : Elision.Incoming p inputs
   root : incoming.root = name
 
 def extents (p : Checked) (name : String) : Extents p name :=
   let inputs := InputPlan.analyze p
-  if held : InputPlan.retention p inputs then
+  if held : InputPlan.retention p inputs ∧ RetainsInputs p inputs then
     let known := Loops.Inputs.build p name (some inputs)
-    ⟨inputs,held,Elision.incoming p name inputs known.extents,rfl⟩
-  else ⟨{},by simp [InputPlan.retention],Elision.incoming p name {} {},rfl⟩
+    ⟨inputs,held.1,held.2,Elision.incoming p name inputs known.extents,rfl⟩
+  else ⟨{},by simp [InputPlan.retention],by simp [RetainsInputs],Elision.incoming p name {} {},rfl⟩
 
 structure AccessPlan (p : Checked) (root : String) (q : CheckedProc) where
   words : Incoming p root q
