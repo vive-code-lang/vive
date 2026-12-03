@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Build the Vive formal specification and audit its transitive assumptions."""
+"""Build and audit the Vive formal specification, then check the source examples."""
 import argparse
 import json
 import os
@@ -26,7 +26,8 @@ def main():
         env['PATH'] = os.path.dirname(lake) + os.pathsep + env['PATH']
 
     def lean(arg):
-        return subprocess.check_output([lake, 'env', 'lean', arg], cwd=PROJECT, env=env, text=True)
+        command = [lake, 'env', 'lean', '--error=hasSorry', arg]
+        return subprocess.check_output(command, cwd=PROJECT, env=env, text=True)
 
     version = lean('--version').strip()
     pinned = (PROJECT / 'lean-toolchain').read_text().strip().split(':v')[-1]
@@ -43,6 +44,7 @@ def main():
     if missing := sorted(expected - audited):
         raise SystemExit('Add missing imports to ViveProofs.lean: ' + ', '.join(missing))
 
+    print(lean('CheckExamples.lean'), end='')
     for key in ('modules', 'theorems', 'transitive_axioms'):
         report[key].sort()
     print(f"Checked {report['declarations']} declarations in {len(audited)} spec modules "
