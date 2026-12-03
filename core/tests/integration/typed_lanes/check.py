@@ -79,6 +79,8 @@ def map_frames():
         bits = [1 << i if src[i] < 127 else 0 for i in range(start, 64)]
         expected = struct.pack("<QQ", (sum(bits) + seed) & seed, bits[-1])
         yield Frame("mark_bits", (src,), bytes(16), (seed, start), True, expected)
+        twice = struct.pack("<QQ", (2 * sum(bits) + seed) & seed, bits[-1])
+        yield Frame("mark_pair", (src,), bytes(16), (seed, start), True, twice)
     yield Frame("mark_bits", (src[:63],), bytes(16), (seed, 0), False, bytes(16))
 
     # The larger mask keeps a quiet NaN. The smaller mask turns this

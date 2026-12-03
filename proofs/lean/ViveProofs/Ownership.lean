@@ -26,6 +26,12 @@ a return. `Marked.Body.Issues.unwindRequest` identifies the next
 terminal after the observed cleanup replies with only the tags
 encountered so far.
 
+For successive top-level matches, `Marked.Series.pieces_exact`
+recovers the full source body by concatenating its checked pieces.
+`Series.Certificate.performs` gives the observation in one of these
+pieces, with the exact assigned bindings at every preceding join.
+The later proof applies to each earlier outcome that reaches it.
+
 At a recurrent `while` condition, `Marked.Body.Procedure.visits`
 decomposes an observation into complete visits and a final phase
 under the same procedure contract. Every completed visit consumes a

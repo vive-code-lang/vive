@@ -320,7 +320,7 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
-  let (members,program) ← unit "codes Kind
+  let family := "codes Kind
   Red
 end
 fn copy x:word -> y:word = x
@@ -328,6 +328,10 @@ fn probe() -> out:word
   static for k in Kind
     invoke copy 7 out ?
   return out"
+  for header in ["k, in Kind","k in [Kind::+]"] do
+    if (Source.parse (family.replace "k in Kind" header)).isOk then
+      throw (IO.userError s!"accepted invalid static family header 'for {header}'")
+  let (members,program) ← unit family
   framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace ns # local calls
 arithmetic wrapping # increment modulo the word width

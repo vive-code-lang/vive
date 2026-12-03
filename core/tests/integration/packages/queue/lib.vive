@@ -1,13 +1,19 @@
-record Queue items:Deque<word>
+record Queue items:Deque<owner>
 
 private fn new_queue() -> q:Queue
-  items = deque_init<word>(0)?
+  items = deque_init<owner>(0)?
   pack q items
 
 private fn operate(edit q:Queue, push value:word) -> out:word
+  let item:owner
   if push == 0
-    return deque_pop_front(edit q.items)?
-  item = value
+    item = deque_pop_front(edit q.items)?
+    on fail drop(item)
+    owner.load out item 0 ?
+    drop(item)
+    return
+  owner.from item value ?
+  on fail drop(item)
   deque_push_back(edit q.items, move item)?
   return value
 
@@ -18,6 +24,6 @@ fn queue(edit state:slots<Queue>, push value:word) -> out:word
 
 fn pop(edit state:slots<Queue>) -> out:word = queue(edit state, 0, 0)?
 
-record Other items:Deque<word>
+record Other items:Deque<owner>
 fn reserve(edit state:slots<Other>, count:word)
   slots.reserve state count ?

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Queries
+import Vive.Compiler.Correspondence.Lexical.Measured
 import Vive.Compiler.Correspondence.Lexical.Dispatch
 
 /-! Calls and primitive accesses both consume one source request and
@@ -27,7 +28,7 @@ theorem State.Valid.received (h : State.Valid s v slots width) (room : ∀ i ∈
     simpa [State.received,Access.save,Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend] using t.put (room i rfl) (.input 0)
 
 private def mark (s : State) (kind : Access) (name : String) (mode : Option Row) :=
-  if kind = .length ∧ mode.isSome then {s with sizes := (name,.input 0)::s.sizes} else s
+  if kind = .length ∧ mode.isSome then s.measure name (.input 0) else s
 
 private theorem marked {v : Valuation} {kind : Access} (h : State.Valid s (v.next value) slots width)
     (root : v.roots name = some d) (same : (kind.apply d m args).1 = value) (ok : fitsReply r value) :
@@ -41,7 +42,7 @@ private theorem marked {v : Valuation} {kind : Access} (h : State.Valid s (v.nex
       cases args with
       | nil => exact same.symm
       | cons _ _ => rw [←same] at ok_; cases ok_
-    refine ⟨h.facts,h.bank,h.size,List.forall_mem_cons.mpr ⟨⟨d,root,?_⟩,h.measured⟩⟩
+    refine h.measure root ?_
     simp [val,Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend]
   · exact h
 

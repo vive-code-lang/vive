@@ -36,6 +36,11 @@ private abbrev Ready (w : Worker) (f : Scope → Computation α) (post : α → 
 
 private abbrev Layer (valid : Job → Prop) (goal : Prop) := {more : List Job // (∀ x ∈ more, valid x) → goal}
 
+private def moved (m : Move q pc s) (j : Journal) (frames : Nested.Frames) (minimum : Nat) :
+    Layer (Ready w f post) (Ready w f post ⟨j,⟨frames,q,.here pc s⟩,minimum⟩) :=
+  let next := fun y => Job.mk j ⟨frames,q,y⟩ (minimum-Nested.tick frames)
+  ⟨m.children.map next,fun done => Nested.visit m (fun c hc => done (next c) (List.mem_map.mpr ⟨c,hc,rfl⟩))⟩
+
 private def attempt (w : Worker) (read : Reify f post) (stops : List Nat) (job : Job) :
     Result (Layer (Ready w f post) (Ready w f post job)) := do
   let ⟨j,⟨frames,q,x⟩,minimum⟩ := job
@@ -52,15 +57,21 @@ private def attempt (w : Worker) (read : Reify f post) (stops : List Nat) (job :
   let rest := minimum - Nested.tick frames
   match x with
   | ⟨.here pc,s⟩ =>
-    if let some ⟨.step (.call name _ args []) yes no,loc⟩ := q.code[pc]?.attach then
+    if let some ⟨.step (.call name _ args windows) yes no,loc⟩ := q.code[pc]?.attach then
       if let some ⟨child,known⟩ := (w.imports.routes name).attach then
         if ready : FrameTransfer.ready q.decl.slots.length child args then
-          let a : Nested.Waiting := ⟨q,child,pc,args,yes,no,s,ready⟩
-          let next := Job.mk j (.top frames a) rest
-          return ⟨[next],fun done => Nested.push a loc known (done next (List.mem_cons_self ..))⟩
+          if scope : Windows.shapes windows args.length then
+            let selected ← FrameTransfer.select s args windows scope.1
+            let a : Nested.Waiting := ⟨q,child,pc,args,windows,yes,no,s,ready⟩
+            let next := Job.mk j (.top frames a (selected.enter child)) rest
+            return ⟨[next],fun done => Nested.push a loc known scope selected (done next (List.mem_cons_self ..))⟩
         throw s!"could not prepare adapter '{name}'"
     if Interaction.atPC q pc then
       let ⟨.pending n args,h⟩ ← read j s.facts | throw s!"no source request at PC {pc}"
+      if let some ⟨.step (.len ..) ..,site⟩ := q.code[pc]?.attach then
+        unless n matches .access _ .length do
+          let step ← Subregion.reload site s
+          return moved step j frames minimum
       let d ← Interaction.read {w with proc := q} pc s n args
       let next := fun r => Job.mk (j.reply (r.map List.length)) (.next frames q d.next r) rest
       return ⟨d.modes.map next,fun done =>
@@ -69,8 +80,7 @@ private def attempt (w : Worker) (read : Reify f post) (stops : List Nat) (job :
         match read j s.facts with | .ok ⟨.pending _ ts,_⟩ => ts | _ => []
       else []
     let m ← Move.through q pc s bounds
-    let next := fun y => Job.mk j ⟨frames,q,y⟩ rest
-    return ⟨m.children.map next,fun done => Nested.visit m (fun c hc => done (next c) (List.mem_map.mpr ⟨c,hc,rfl⟩))⟩
+    return moved m j frames minimum
   | ⟨.stop flag,t⟩ =>
     match frames with
     | [] => throw "no step before a terminal exit"

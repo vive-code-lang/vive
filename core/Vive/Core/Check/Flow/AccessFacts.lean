@@ -70,12 +70,12 @@ def simple : Op → Bool
   | .fromWords .. | .caseOf .. | .pack .. | .unpack .. | .inject .. | .call .. => false
   | _ => true
 
-private def slot (c : TransferScope) (s : Live) (r : IR.Role) (i : Nat) : StateM Prop Nat :=
+def slot (c : TransferScope) (s : Live) (r : IR.Role) (i : Nat) : StateM Prop Nat :=
   fun prev => (i,prev ∧ Query c s r i)
 
-private def arg (s : Live) (w : Arg) : StateM Prop Arg := fun prev => (w,prev ∧ Word s w)
+def arg (s : Live) (w : Arg) : StateM Prop Arg := fun prev => (w,prev ∧ Word s w)
 
-private theorem probes : Queries c s op = ((op.traverse (slot c s) (arg s)).run True).2 := rfl
+theorem probes : Queries c s op = ((op.traverse (slot c s) (arg s)).run True).2 := rfl
 
 private theorem runBind (a : StateM Prop α) (f : α → StateM Prop β) (b : Prop) :
     (a >>= f).run b = (f (a.run b).1).run (a.run b).2 := rfl
@@ -86,7 +86,7 @@ private theorem runSlot (c s r i b) : (slot c s r i).run b = (i,b ∧ Query c s 
 
 private theorem runArg (s w b) : (arg s w).run b = (w,b ∧ Word s w) := rfl
 
-private theorem many {f : α → StateM Prop β} {p : Prop} (xs : List α)
+theorem many {f : α → StateM Prop β} {p : Prop} (xs : List α)
     (all : ∀ x ∈ xs, ∀ t : Prop, t → ((f x).run t).2) (init : p) : ((xs.mapM f).run p).2 := by
   induction xs generalizing p with
   | nil => exact init

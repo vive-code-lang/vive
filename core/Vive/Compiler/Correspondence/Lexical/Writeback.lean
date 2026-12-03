@@ -70,6 +70,7 @@ private theorem replyFacts_holds (mode : fitsReply r value) (h : State.Valid s v
 
 private def Cell.passed : Cell → Cell
   | .borrow n k => .borrow n k
+  | .piece name x y => .piece name x y
   | .slice name x y => .slice name x y
   | _ => .unknown
 
@@ -80,6 +81,8 @@ private theorem Cell.passed_ok {i : Nat} {c : Cell} (h : c.holds v slots[i]?) (k
     exact ⟨d,eq,k,keep i d seen⟩
   · obtain ⟨p,d,eq,k,seen⟩ := h
     exact ⟨p,d,eq,k,keep i (.words d) seen⟩
+  · obtain ⟨p,d,eq,k,seen⟩ := h
+    exact ⟨p,d,eq,k,keep i (.bytes d) seen⟩
 
 def State.reply (s : State) (ins outs : List Nat) (mode : Option Row) : State :=
   let row := mode.getD []

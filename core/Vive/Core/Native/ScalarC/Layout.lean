@@ -15,8 +15,9 @@ def binding (w : Worker) (slot : Nat) : Option Variable :=
 def layout (w : Worker) : Homes :=
   ⟨fun i => (binding w i).map Variable.place, fun _ => false⟩
 
-def storage (ty : Ty) : Option CType :=
-  ty.intDomain?.map fun d => .fixed d.rep
+def storage : Ty → Option CType
+  | .boolean => some .boolean
+  | ty => ty.intDomain?.map fun d => .fixed d.rep
 
 abbrev Signature (q : CheckedProc) (w : Worker) :=
   q.decl.args.map (storage ·.ty) = w.params.map (some ·.ty) ∧

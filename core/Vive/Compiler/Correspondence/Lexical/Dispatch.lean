@@ -91,17 +91,17 @@ theorem issue (a : Agreement w.imports p policy oracle calls meaning (Valuation.
   obtain ⟨ty,site⟩ := d.site
   let f := Machine.Frame.mk w.proc pc slots
   have at_ : f.proc.code[f.pc]? = some (.step (.call d.profile.symbol ty (d.inputs++d.outputs) d.windows) d.yes d.no) := site
-  obtain ⟨_,given,wired⟩ := d.gathers seen
+  obtain ⟨_,_,given,same,wired⟩ := d.gathers seen
   obtain ⟨parents,prep⟩ := wired.prepared d.scope (d.fresh seen)
   rw [d.width] at prep
 
   refine Follows.ask (P := d.outcome v) (k := k) (fun h => h) ?_ ?_ rest
   · intro x state r
-    obtain ⟨s,ran,out,lends⟩ := a.produce d.imported given r
+    obtain ⟨s,ran,out,lends⟩ := a.produce d.imported given same r
     exact ⟨_,ran.step at_ prep,d.outcome_of_published seen wired prep lends (a.exits d.imported ran) out⟩
   · intro tr y step
     obtain ⟨rfl,stop,state,observed,rfl⟩ := Region.Reference.invoked at_ prep step
-    obtain ⟨val,ret,called,rfl,output,lends⟩ := a.observe d.imported given observed
+    obtain ⟨val,ret,called,rfl,output,lends⟩ := a.observe d.imported given same observed
     exact ⟨rfl,val,state,called,d.outcome_of_published seen wired prep lends (a.exits d.imported observed) output⟩
 
 end Dispatch

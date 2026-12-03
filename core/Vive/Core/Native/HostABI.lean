@@ -177,12 +177,6 @@ structure Interface where
 
 def Interface.declaration (i : Interface) := i.signature ++ ";"
 
-/-- A native build may ask its compiler to specialize an external entry.
-    Keep the public declaration and the mandatory baseline independent of the target list. -/
-def specialize (signature : String) : String :=
-  "#if defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)\n" ++
-  "__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))\n#endif\n" ++ signature
-
 private def definition (entry : Proc) (embedded : Bool) (signature : String) : String :=
   -- A separately linked worker owns dispatch in its own translation unit.
   if embedded || (entry.nativeLeaf matches some (.linked _)) then signature else specialize signature
@@ -280,6 +274,15 @@ def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
 def stateSlot? (entry : Proc) :=
   entry.args.head?.filter fun s => s.live && (s.ty matches .slots _)
 
+/-- Only the store survives a call. Its worker can use the usual fresh banks. -/
+private def checkState (graph : Checked) (entry : Proc) (s : Slot) (byValue : Bool) : Result Unit := do
+  entry.checkHostEntry [s]
+  if byValue then throw "a state export requires the status ABI"
+  unless entry.liveOnExit true s && entry.liveOnExit false s && (s.ty.dropParams graph.records).isSome do
+    throw "a state export must return its disposable slot store on both ordinary exits"
+  if (← reachableTypes graph [s.ty]).any Ty.isBorrowed then
+    throw "persistent state cannot contain a call-scoped borrow"
+
 def workerCall (m : Module) (name : String) (persistent : Bool) (exposed : List (Slot × Nat))
     (banks : String) : String :=
   let values := m.inputs.getD name []
@@ -305,13 +308,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     return ← copiedBuffer layout entry symbol target protectCancellation mayFault module.fpEnvironment embedded byValue workspace module.frames
   if workspace then throw "workspace export requires a copied owner input"
   let state := stateSlot? entry
-  if let some s := state then
-    entry.checkHostEntry [s]
-    unless !byValue && !banked && entry.liveOnExit true s && entry.liveOnExit false s &&
-      (s.ty.dropParams module.graph.records).isSome do
-      throw "a state export must return its disposable slot store on both ordinary exits"
-    if (← reachableTypes module.graph [s.ty]).any Ty.isBorrowed then
-      throw "persistent state cannot contain a call-scoped borrow"
+  if let some s := state then checkState module.graph entry s byValue
   let args := entry.args.zipIdx
   let exposed := if state.isSome then args.drop 1 else args
   let outputs ← if state.isNone then entry.hostSuccessResults true else do
