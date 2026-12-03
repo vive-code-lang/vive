@@ -2,6 +2,8 @@
 import Vive.Compiler.Coverage.Libraries.Report
 import Vive.Core.Reference.Library.WordDeque.Read.Reader
 import Vive.Core.Reference.Library.WordDeque.Init.Reader
+import Vive.Core.Reference.Library.WordDeque.Acquire.Binding
+import Vive.Core.Reference.Library.WordDeque.Iter.Reader
 
 namespace Vive.Compiler.Coverage.Libraries
 open Core Reference.Library ProofReport
@@ -37,9 +39,38 @@ private def dequeInit (p : Checked) (proc : CheckedProc) : Option Value := do
     ["A word capacity and a fresh result slot"]
   return operation "S-LIBRARY-030" "deque.init" (withField spec "referenceInstructionBound" (encode c.worker.cost.fixed))
 
+private def dequeAcquire (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordDeque.Acquire.Operation.all do
+    if let some c := WordDeque.Acquire.certify? p proc q then
+      let spec := proved ["Vive.Core.Reference.Library.WordDeque.Acquire.Certificate.entered",
+        "Vive.Core.Reference.Library.WordDeque.Acquire.carries",
+        "Vive.Core.Reference.Library.Adapter.Implementation.executes"]
+        ["The selected producer publishes the exact half-open iterator window at the match-arm entry. Invalid endpoints leave the role slot vacant",
+         "The scoped observer returns the requested window length or Err(0), preserving the parent view, scalar snapshots and memory"]
+        dequeAssumptions
+      return operation "S-LOAN-003" ("deque." ++ q.name)
+        (withField spec "referenceInstructionBound" (encode c.observer.worker.cost.fixed))
+  none
+
+private def dequeIter (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordDeque.Iter.Operation.all do
+    if let some c := WordDeque.Iter.certify? p proc q then
+      let meaning := match q with
+        | .len => "Returns the number of words remaining in the anchored interval"
+        | .next => "Reports the first remaining word and retains the tail, returning Err(0) on exhaustion"
+        | .back => "Reports the last remaining word and retains the prefix, returning Err(0) on exhaustion"
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordDeque.Iter.Operation.valid"]
+        [meaning,"Retains the parent view, the exact valid remaining window and all memory"]
+        (dequeAssumptions ++ ["An anchored half-open interval in the same deque, with first ≤ stop ≤ length"])
+      return operation "S-LOAN-003" ("deque." ++ q.name)
+        (withField spec "referenceInstructionBound" (encode c.worker.cost.fixed))
+  none
+
 def deque? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
-  | some (Ty.ref (.named "Deque" [.word])) | some (Ty.named "Deque" [.word]) => dequeRead p proc
+  | some (Ty.ref (.named "Deque" [.word])) => dequeRead p proc <|> dequeAcquire p proc <|> dequeIter p proc
+  | some (Ty.named "Deque" [.word]) => dequeRead p proc
   | some Ty.word => dequeInit p proc
   | _ => none
 
