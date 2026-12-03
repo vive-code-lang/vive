@@ -8,7 +8,7 @@ The caller can carry an initial set of reserved and previously seen names. -/
 namespace ViveProofs.Parser.Declarations
 
 open Vive.Surface (Cursor Token Decl Parse)
-open Vive.Surface.Parser (entries claimNames duplicate)
+open Vive.Surface.Parser (entries claimNames claimBy duplicate)
 open Std (HashSet)
 
 def namesOf (d : Decl) := (entries d.name d.value).toList.map (·.text)
@@ -70,12 +70,13 @@ theorem Fresh.claims (h : Fresh seen xs) : Claims seen xs (xs.foldl (·.insert �
     obtain ⟨fresh,tail⟩ := fresh_cons.mp h
     exact .cons fresh (ih tail)
 
-private def claim (seen : HashSet String) (name : Token) : Parse (HashSet String) := do
-  if seen.contains name.text then duplicate name s!"duplicate declaration {name.text}"
+private def claim (key : α → Token) (message : Token → String) (seen : HashSet String) (x : α) : Parse (HashSet String) := do
+  let name := key x
+  if seen.contains name.text then duplicate name (message name)
   return seen.insert name.text
 
-private theorem claim_list : Reads (names.foldlM claim seen : Parse (HashSet String)) s used t ↔
-    Claims seen ((names : List Token).map (·.text)) used ∧ s = t := by
+private theorem claim_list {names : List α} : Reads (names.foldlM (claim key message) seen) s used t ↔
+    Claims seen (names.map (fun x => (key x).text)) used ∧ s = t := by
   induction names generalizing seen s with
   | nil =>
     simp
@@ -90,10 +91,20 @@ private theorem claim_list : Reads (names.foldlM claim seen : Parse (HashSet Str
     · rintro ⟨claims,eq⟩
       cases claims with | cons fresh tail => exact ⟨fresh,tail,eq⟩
 
-theorem claimNames_iff : Reads (claimNames seen names) s used t ↔
-    Claims seen (names.toList.map (·.text)) used ∧ s = t := by
-  unfold claimNames
+theorem claimBy_iff : Reads (claimBy seen names key message) s used t ↔
+    Claims seen (names.toList.map (fun x => (key x).text)) used ∧ s = t := by
+  unfold claimBy
   rw [← Array.foldlM_toList]
   exact claim_list
+
+theorem claimNames_iff : Reads (claimNames seen names) s used t ↔
+    Claims seen (names.toList.map (·.text)) used ∧ s = t := claimBy_iff
+
+theorem empty_claims : (∃ used, Claims ∅ xs used) ↔ xs.Nodup := by
+  constructor
+  · rintro ⟨_,h⟩; exact h.fresh.1
+  · intro n
+    have fresh : Fresh ∅ xs := ⟨n, by simp⟩
+    exact ⟨_,fresh.claims⟩
 
 end ViveProofs.Parser.Declarations
