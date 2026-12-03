@@ -404,7 +404,7 @@ from the typed provider under the native target’s name condition.
 tries the original Surface profile and then the composition of logical
 Surface declarations with physical Core intervals. An interval starts
 at a column-zero header. It can contain an immediate provider, method,
-binding, bytefield or nominal header, a named frame, an assembly block
+binding, bytefield or nominal header, a named frame, a literal table, an assembly block
 with Surface fragment calls, a Surface fragment with assembly members
 or a single-line static header with an indented physical frame.
 
@@ -423,6 +423,13 @@ its exact expansion in a successful `Source.prepareFrame` result
 using the same imports. At this stage `Assembly.original` derives
 the concrete `storage-assembly` production including the closing
 row. The maintained replay checks both stages on the SHA-256 source.
+
+`Ebnf.Tables.Rules.table_iff` identifies the literal table header,
+optional offsets clause, rows and closing marker in the linked
+grammar. `Rules.typed` and `Rules.offsets` derive the grammar from
+the primary and companion workers. `Reference.readTable` checks the
+header and every nontrivial row. `Composition.TableBlock.original`
+preserves their boundaries in a source interval.
 
 `Physical.Tables.procedure_iff` characterizes the literal table
 reader by the ordered contribution of every word on every source

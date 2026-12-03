@@ -6,6 +6,7 @@ import ViveProofs.Libraries.Authored.Linked
 import ViveProofs.Libraries.Authored.LinkedOwned
 import ViveProofs.Libraries.Authored.LinkedRemoval
 import ViveProofs.Libraries.Authored.LinkedSequence
+import ViveProofs.Libraries.Authored.LinkedExtract
 
 /-!
 # Authored Core library contracts
@@ -167,6 +168,14 @@ deletion at any position. `Consuming.directory` gives the entire
 free chain for a managed arena. Its head segment contains the
 transferred handles in reverse order, followed by the original
 free chain.
+
+For lazy extraction, `Linked.filter` binds the scanner and both
+ways to settle an active visit. `Filter.stop` returns the ordered
+filter-map of the processed prefix followed by the original
+untouched suffix, while the history records each removed item in
+order. `complete` identifies the final surviving sequence.
+`suspended` allows early recovery with an edited current item
+through `list_visit_close` and `list_cursor_close`.
 
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization

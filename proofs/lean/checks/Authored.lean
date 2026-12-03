@@ -64,6 +64,7 @@ run_cmd
   discard <| IO.ofExcept (Linked.certify lib nested)
   discard <| IO.ofExcept (Linked.mutating lib nested)
   discard <| IO.ofExcept (Linked.lifecycle lib nested)
+  discard <| IO.ofExcept (Linked.filter lib nested)
   let req ← IO.ofExcept (lib.query "list_pop_back" [nested])
   let s ← IO.ofExcept (select req)
   let cert ← IO.ofExcept (Closed.certify s)
