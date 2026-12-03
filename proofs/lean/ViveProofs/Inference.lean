@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Anchors
+import ViveProofs.Inference.Shadowing
 
 /-! Surface constraint generation for the scalar expression fragment of
     S-INFER-001. The source judgment `Equations` gives each expression
@@ -14,4 +15,8 @@ import ViveProofs.Inference.Anchors
     ordinary nominal anchors. Public examples in `Inference.Anchors`
     derive the effect of a known operand and rejection of a comparison
     between two unanchored literals. Constant evaluation and the rest of
-    declaration admission occur later. -/
+    declaration admission occur later.
+
+    For S-INFER-002, `Shadowing.observed_field` specifies field binding
+    in the private-input worklist. Before the aggregate type is known,
+    the local name already refers to its own untyped cell. -/
