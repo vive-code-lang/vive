@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Renderer.Floating.Flow.Worker
+import ViveProofs.Renderer.Floating.Flow.Optimized
 import ViveProofs.Expressions.Reader
 
 open ViveProofs.Expressions
@@ -50,3 +50,8 @@ run_cmd
     unless decide cert.issued.Forward do throwError "expected a termination certificate for {name}"
     blocks := blocks + cert.issued.body.pcs.length
   IO.println s!"Certified {mixed.length} mixed workers with {blocks} control labels and input-independent termination."
+  let files ← Vive.Source.load "../../core/std/float_int.vive"
+  let trunc ← IO.ofExcept (ViveProofs.Renderer.Floating.Flow.Optimized.certifyFile files "f64_trunc_u64")
+  let target := trunc.issued.steps.image
+  unless decide target.Forward do throwError "expected a termination certificate for f64_trunc_u64"
+  IO.println s!"Certified f64_trunc_u64 through optimization and {target.body.pcs.length} C blocks."

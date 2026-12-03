@@ -1,0 +1,46 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Rendered
+import Vive.Core.Native.FloatingC.Flow
+
+/-!
+# Relating a typed optimized numeric worker to its rendered definition
+
+The chain uses the optimizer's proof of equivalence on completed
+public observations and a mixed C certificate for the intermediate
+worker. Parameter types and entry occupancy supply corresponding
+inputs. The checked primitive list guarantees unique numerical
+results for the C simulation, so the ordinary deterministic reference
+used by the optimizer suffices. This includes conversion from an
+integer and operations on transported raw bits.
+-/
+
+namespace Vive.Compiler.RenderedFloating
+
+open Core
+open Native.FloatingC.Flow (Issued)
+
+def key (slot : Slot) := (slot.ty, slot.live)
+
+abbrev SameParameters (a b : Proc) := a.args.map key = b.args.map key
+
+structure Chain (source : Checked) (l : Native.Lowering) (root : String) where
+  unit : C.TranslationUnit
+  rendered : l.render = .ok unit
+  steps : Rendered.Chain source l.graph root (l.toModule.symbol root) unit (fun q _ => Issued q l root)
+  parameters : SameParameters steps.original.decl steps.image.proc.decl
+  unique : steps.image.worker.singleResult
+
+def inspect (p : Checked) (l : Native.Lowering) (root : String) : Result (Chain p l root) := do
+  match rendered : l.render with
+  | .error e => throw e
+  | .ok u =>
+    let some d := Native.FloatingC.Workers.locate? u (l.toModule.symbol root)
+      | throw s!"'{root}' has no complete C definition in the mixed worker grammar"
+    let t ← Rendered.composeWith p l.graph root (l.toModule.symbol root) u
+      (fun graph _ => Native.FloatingC.Flow.inspectDefinition graph l root u rendered d)
+    if params : SameParameters t.original.decl t.image.proc.decl then
+      if unique : t.image.worker.singleResult then return ⟨u, rendered, t, params, unique⟩
+      else throw "optimized floating worker can choose among distinct quiet NaNs"
+    else throw "optimized floating worker has different input types or occupancy"
+
+end Vive.Compiler.RenderedFloating
