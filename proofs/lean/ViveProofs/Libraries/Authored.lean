@@ -2,6 +2,7 @@
 import ViveProofs.Libraries.Authored.Report
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.Boxed
+import ViveProofs.Libraries.Authored.Linked
 
 /-!
 # Authored Core library contracts
@@ -109,6 +110,22 @@ succeeded. `Boxed.certify` binds all three procedures in
 actual input and output frames of successful boxing, a shared
 view and a transfer back to a vector, with the same items and
 capacity trimmed to length.
+
+For a linked list, `Linked.certify` checks the procedures in
+`core/std/linked_list.vive` at the requested element type.
+`Arena.Represents` associates a logical sequence with its resident
+slots and two links per node. It admits noncontiguous and reused
+handles. `Family.traversal` follows any sequence of front and back
+calls and reads the remaining count from the returned token.
+`Family.complete` identifies every node exactly once on exhaustion.
+`Family.afterReserve` preserves that traversal through a successful
+or refused reservation. `Family.retry` handles a denial injected
+at the second allocation with budget for both. The first call
+retains its enlarged link array, and retrying under the same policy
+obtains the entries with one further attempt. `Navigation.roundTrip`
+checks cursor creation, current-item loans, arbitrary direction
+changes and recovery of the owner. Moving past an end yields a
+persistent exhausted focus.
 
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization
