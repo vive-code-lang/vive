@@ -8,6 +8,7 @@ import ViveProofs.Grammar.Lexer.Punctuation
     Initial scalars distinguish the classes, so a maximal spelling in
     the selected class is maximal over the complete token vocabulary. -/
 namespace ViveProofs.Grammar.Lexer
+open ViveProofs.Text
 open Vive.Surface.Lexer
 
 inductive Lexeme (mixed : Bool) : Spelling

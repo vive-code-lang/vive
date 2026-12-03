@@ -48,6 +48,13 @@ structure Predicate where
   alternatives : Alternatives
   deriving Inhabited
 
+/-- Framed loops publish the visible value before the body starts. -/
+inductive RangeItem (place : Type) where
+  | index (dst : place)
+  | byte (dst src : place)
+  | word (dst src : place)
+  deriving Repr
+
 /-- The binder identifies the authored loop. Keep its initial index,
     captured upper bound and labels for the traversal proof reader. -/
 structure CountLoop where
@@ -59,6 +66,7 @@ structure CountLoop where
   body : String
   advance : String
   stop : String
+  item : Option (RangeItem String)
   deriving Repr
 
 structure Observed where

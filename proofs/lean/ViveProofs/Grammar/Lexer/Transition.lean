@@ -5,6 +5,7 @@ import ViveProofs.Grammar.Lexer.Rules
     selected category. Each recursive continuation is at the exact byte
     offset and source coordinates prescribed by the same span. -/
 namespace ViveProofs.Grammar.Lexer
+open ViveProofs.Text
 open Vive.Surface (Site Token failAt)
 open Vive.Surface.Lexer
 

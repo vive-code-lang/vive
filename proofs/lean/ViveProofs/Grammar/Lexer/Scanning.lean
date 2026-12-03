@@ -5,6 +5,7 @@ import ViveProofs.Grammar.Lexer.Transition
     relation exactly on every source string. These theorems include every
     returned spelling and coordinate and the exact error on rejection. -/
 namespace ViveProofs.Grammar.Lexer
+open ViveProofs.Text
 open Vive.Surface (Site Token lex lexMixed failAt)
 open Vive.Surface.Lexer (scanTokens)
 

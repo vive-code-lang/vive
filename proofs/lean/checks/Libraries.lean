@@ -15,3 +15,12 @@ run_cmd
   -- must be distinguished through its selected behavior.
   if (Libraries.Search.certify files "lower" (.bound .upper)).isOk then
     throwError "the lower bound was certified as an upper bound"
+
+  -- The maintained client calls a second module with a checked window.
+  let overlay := Std.HashMap.ofList [("std/search.vive", ← IO.FS.readFile "../../surface/std/search.vive")]
+  let window ← Supplied.Snapshot.load "../../surface/tests/stdlib/search/client.vive"
+    "../../core/std/search.vive" overlay
+  let cert ← IO.ofExcept (Libraries.Search.certifyWindow window "window" .bounds)
+  IO.println s!"search_client.window: at most {cert.worker.steps} Reference instructions"
+  if (Libraries.Search.certifyWindow window "window" .bounds [.parent,.last,.first,.key]).isOk then
+    throwError "the window was certified with exchanged endpoints"

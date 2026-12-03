@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
-import ViveProofs.Grammar.Lexer.Source
+import ViveProofs.Text.Cursor
 
 namespace ViveProofs.Grammar.Lexical
 
@@ -40,7 +40,7 @@ theorem name_iff (text : String) (allowHyphen := false) :
   · simp [Vive.Identifier.valid, String.isEmpty, String.endPos, String.utf8ByteSize,
       String.utf8ByteSize.go, Name, String.toList]
   · let s := String.mk (c :: cs)
-    have suffix : Lexer.Suffix s 0 (c :: cs) := Lexer.Suffix.start s
+    have suffix : Text.Suffix s 0 (c :: cs) := Text.Suffix.start s
     have ne : (0 : String.Pos) ≠ s.endPos := by
       have h := suffix.inside
       change 0 < s.endPos.byteIdx at h
@@ -56,7 +56,7 @@ theorem name_iff (text : String) (allowHyphen := false) :
       exact Nat.zero_add _
     change Vive.Identifier.valid s allowHyphen = true ↔ Initial c ∧ ∀ x ∈ cs, Subsequent x allowHyphen
     have first : s.front = c := suffix.char
-    have tail : Lexer.Suffix s (s.next 0).byteIdx cs := suffix.next_tail
+    have tail : Text.Suffix s (s.next 0).byteIdx cs := suffix.next_tail
     have full : (!s.isEmpty) = true := by simp [String.isEmpty, ne.symm]
     simp only [Vive.Identifier.valid, first, after, full, Bool.true_and, Bool.and_eq_true, initial,
       Substring.all, Substring.any, Bool.not_eq_true', tail.all, subsequent]

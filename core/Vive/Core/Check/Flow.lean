@@ -1,6 +1,6 @@
 import Vive.Core.Check.Refusals
 import Vive.Core.Requirements.Structural
-import Vive.Core.Check.SlotEffects
+import Vive.Core.Check.Join
 import Vive.Core.Check.LoanLiveness
 import Vive.Core.IR.Operands
 import Vive.Core.SourceScope
@@ -22,29 +22,6 @@ def Check.expandRefusals (d : Proc) : Proc := Id.run do
   return { d with
     labels := (refusalLabel, target.getD d.body.size) :: d.labels
     body := if target.isSome then body else body.push { location := first.location, content := ["return", "err"] } }
-
-private def joinDifferent (slots : Array Slot) (i : Nat) (old incoming : SlotState) : Result SlotState := do
-  if let .borrowed parent _ := old then
-    if incoming.origin? == some parent then return .borrowed parent
-  let slot := slots[i]!
-  if slot.ty.isLoan then
-    if let some joined := old.joinReads? incoming slots.size then return joined
-  unless slot.canForget do throw s!"different ownership states for '{slot.name}' at join"
-  return .maybeScalar
-
-/-- `none` means that the incoming state leaves the previous join unchanged. -/
-private def joinLive (slots : Array Slot) (old incoming : Live) : Result (Option Live) := do
-  let mut result := old
-  let mut changed := false
-  for i in [:slots.size] do
-    let previous := old[i]!
-    let next := incoming[i]!
-    if previous != next then
-      let joined ← joinDifferent slots i previous next
-      if previous != joined then
-        result := result.set! i joined
-        changed := true
-  return if changed then some result else none
 
 @[inline] def Check.entrySlot (d : Proc) (slot : Slot) : Result SlotState := do
   if !slot.live then return .vacant

@@ -15,8 +15,11 @@ import ViveProofs.Grammar.Lexer
 import ViveProofs.HostEntry
 import ViveProofs.Libraries
 import ViveProofs.Optimization
+import ViveProofs.Ownership
 import ViveProofs.Packages
 import ViveProofs.Parser
+import ViveProofs.Parser.Declarations
+import ViveProofs.Parser.Declarations.Effects
 import ViveProofs.Protocols
 import ViveProofs.Renderer
 import ViveProofs.Scheduling

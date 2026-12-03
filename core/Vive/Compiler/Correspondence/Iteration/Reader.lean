@@ -10,8 +10,12 @@ open Core Reference Frame Frame.Order
 def resolve (s : Script) (loop : Surface.Frame.CountLoop) : Result Range := do
   let operands := Check.OperandScope.ofProc (ValueInputs.bodyScope s.frame)
   let label := fun n => (s.frame.labels.lookup n).elim (throw s!"unknown loop label '{n}'") pure
+  let item ← loop.item.mapM fun
+    | .index dst => do return Surface.Frame.RangeItem.index (← operands.index dst)
+    | .byte dst src => do return .byte (← operands.index dst) (← operands.index src)
+    | .word dst src => do return .word (← operands.index dst) (← operands.index src)
   return ⟨← operands.word loop.first, ← operands.index loop.limit, ← operands.index loop.index,
-    ← label loop.test, ← label loop.body, ← label loop.advance, ← label loop.stop⟩
+    ← label loop.test, ← label loop.body, ← label loop.advance, ← label loop.stop,item⟩
 
 def CheckedRange (s : Order.Program) (width : Nat) (loop : Surface.Frame.CountLoop) : Prop :=
   ∃ r, resolve s.script loop = .ok r ∧ Valid r s width

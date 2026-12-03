@@ -4,6 +4,7 @@ import ViveProofs.Grammar.Lexer.Ascii
 /-! A maximal spelling consumes the longest prefix in the specified
     lexical class. Length here counts Unicode scalars. -/
 namespace ViveProofs.Grammar.Lexer
+open ViveProofs.Text
 
 abbrev Spelling := List Char → Prop
 

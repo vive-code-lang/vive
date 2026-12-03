@@ -47,6 +47,19 @@ theorem stableWord (step : Performs g decl policy s op sample ok t) (kept : Home
     readArg t (.reg i) = readArg s (.reg i) := by
   simp [readArg,liveAt,stable step kept]
 
+theorem possible (ran : Performs g dec policy s op sample ok t) (fail : ok = false) : refuses g op = true := by
+  have actual := ran.enabled fail
+  unfold refuses
+  split
+  case h_2 => simpa only [Bool.not_false,Bool.true_and] using actual
+  cases ran with
+  | denied h => contradiction
+  | scheduled event => cases event
+  | primitive raw =>
+    obtain ⟨w,_,done⟩ := Result.bind_ok raw
+    cases done
+    contradiction
+
 theorem set_index (step : Performs g decl policy s (.set i first) sample ok t) :
     ∃ x, readArg s first = .ok x ∧ t = s.set! i (some (.word x)) := by
   cases step with

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Projection
+import Vive.Core.Reference.FrameOccupancy.Ready.Operands
 
 /-! Scalar operations can refuse on value checks. Reading their operands succeeds once each slot has the expected representation. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition

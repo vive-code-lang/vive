@@ -82,6 +82,20 @@ def collectUnit (names : Names) (s : Collected) (u : UnitSource) : Except String
   let units := state.linked.units.push (u.label,{u.parsed with declarations := decls})
   return {state with linked := {state.linked with units}}
 
+def collectForwards (table : Declarations) (requests : Array String) : Except String ForwardState :=
+  requests.foldlM (fun st name => Prod.snd <$> resolveForward table name st) {}
+
+def replace (root moduleName : String) (expanded : ForwardState) (d : Decl) : Decl :=
+  let d := if let some f := expanded.resolved[d.name.text]? then {d with value := .function f} else d
+  if (d.value matches .function _) && moduleName != root then {d with isPublic := false} else d
+
+/-- Populate forwarding bodies and privatize functions in dependencies.
+    The public declaration set still describes the original source. -/
+def materialize (root : String) (expanded : ForwardState) (result : Linked) : Linked :=
+  let units := result.units.map fun (path,m) =>
+    (path,{m with declarations := m.declarations.map (replace root m.name.text expanded)})
+  {result with units}
+
 end Resolve
 
 def linkGraph (graph : ModuleGraph) (hasLibrary := true) : Except String Linked := do
@@ -92,15 +106,7 @@ def linkGraph (graph : ModuleGraph) (hasLibrary := true) : Except String Linked 
   for (_,m) in result.units do
     let s := names.modules.get! m.name.text
     for d in m.declarations do Resolve.checkContract all s d
-  let mut expanded : Resolve.ForwardState := {}
-  for name in forwards do
-    let (_,next) ← (Resolve.resolveForward all name).run expanded
-    expanded := next
-  let units := result.units.map fun (path,m) =>
-    let ds := m.declarations.map fun d =>
-      let d := if let some f := expanded.resolved[d.name.text]? then {d with value := .function f} else d
-      if (d.value matches .function _) && m.name.text != graph.root then {d with isPublic := false} else d
-    (path,{m with declarations := ds})
-  return {result with units}
+  let expanded ← Resolve.collectForwards all forwards
+  return Resolve.materialize graph.root expanded result
 
 end Vive.Surface

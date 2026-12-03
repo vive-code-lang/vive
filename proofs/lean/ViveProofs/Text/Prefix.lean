@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Grammar.Lexer.Source
+import ViveProofs.Text.Cursor
 
 /-! The numeric reader selects its radix by testing a string prefix.
     Lean's substring comparison tests the corresponding scalar prefix. -/
-namespace ViveProofs.Grammar.Lexer
+namespace ViveProofs.Text
 
 private theorem eq_loop (h : Suffix s i (xs ++ tail)) (k : Suffix t j ys) (same : width xs = width ys) :
     String.substrEq.loop s t ⟨i⟩ ⟨j⟩ ⟨i + width xs⟩ ↔ xs = ys := by
@@ -33,7 +33,7 @@ private theorem zero_add (p : String.Pos) : (0 : String.Pos) + p = p := by
   apply String.Pos.ext
   exact Nat.zero_add _
 
-private theorem next (s : String) (i : Nat) :
+private theorem substring_next (s : String) (i : Nat) :
     s.toSubstring.next ⟨i⟩ = if i = s.utf8ByteSize then ⟨i⟩ else s.next ⟨i⟩ := by
   unfold Substring.next String.toSubstring
   change (if (0 : String.Pos) + ⟨i⟩ = s.endPos then ⟨i⟩ else
@@ -41,12 +41,12 @@ private theorem next (s : String) (i : Nat) :
   rw [zero_add]
   simp [String.endPos]
 
-private theorem taken (h : Suffix s i cs) (n : Nat) :
+theorem Suffix.taken (h : Suffix s i cs) (n : Nat) :
     s.toSubstring.nextn n ⟨i⟩ = ⟨i + width (cs.take n)⟩ := by
   induction n generalizing i cs with
   | zero => simp [Substring.nextn]
   | succ n ih =>
-    rw [Substring.nextn, next]
+    rw [Substring.nextn, substring_next]
     cases cs with
     | nil => rw [if_pos h.empty, ih h]; simp
     | cons c cs =>
@@ -57,7 +57,7 @@ private theorem take (s : String) (n : Nat) :
     s.toSubstring.take n = {s.toSubstring with stopPos := ⟨width (s.toList.take n)⟩} := by
   unfold Substring.take
   change (⟨s, 0, 0 + s.toSubstring.nextn n ⟨0⟩⟩ : Substring) = _
-  rw [taken (Suffix.start s), zero_add, Nat.zero_add]
+  rw [Suffix.taken (Suffix.start s), zero_add, Nat.zero_add]
   rfl
 
 private theorem starts_take (s pre : String) :
@@ -88,4 +88,4 @@ theorem startsWith_iff (s pre : String) : s.startsWith pre ↔ ∃ rest, s.toLis
     rw [h]
     exact List.take_left
 
-end ViveProofs.Grammar.Lexer
+end ViveProofs.Text

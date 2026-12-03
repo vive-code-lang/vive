@@ -1,11 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Lexer
+import Std
 
-/-! Relate a byte cursor in the accelerated lexer to the unconsumed
+/-! Relate a byte cursor in the original string to the unconsumed
     sequence of Unicode scalars. Character boundaries are preserved when
     skipping a scalar or extracting a span between two such boundaries. -/
-namespace ViveProofs.Grammar.Lexer
-open Vive.Surface.Lexer
+namespace ViveProofs.Text
 
 /-- Encoded byte width of a list of Unicode scalars. -/
 def width (cs : List Char) := String.utf8ByteSize.go cs
@@ -147,10 +146,4 @@ theorem Suffix.getByte (h : Suffix s i (c :: cs)) (bound : i < s.utf8ByteSize) :
   rw [List.getElem_append_left (by simp [c.utf8Size_pos])]
   rfl
 
-theorem Suffix.byte (h : Suffix s i (c :: cs)) : byteAt s i = lead c := by
-  rw [byteAt, dif_pos h.inside, h.getByte]
-
-theorem Suffix.eof (h : Suffix s i []) : byteAt s i = 0 := by
-  simp [byteAt, h.empty]
-
-end ViveProofs.Grammar.Lexer
+end ViveProofs.Text

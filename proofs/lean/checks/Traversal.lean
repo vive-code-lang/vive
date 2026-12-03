@@ -10,10 +10,22 @@ run_cmd
   for (path,root) in [
       ("surface/tests/count-iteration/full-word/source.vive","capture"),
       ("surface/tests/numeric/full-word/count-limit.vive","run"),
-      ("core/tests/integration/ordered_loops/transfers.vive","decimal_window")] do
+      ("core/tests/integration/ordered_loops/transfers.vive","decimal_window"),
+      ("core/std/crc32_portable.vive","crc32_ieee_update_portable")] do
     let files ← Vive.Source.load ("../../" ++ path)
     let result ← IO.ofExcept (ViveProofs.Traversal.certify files root)
     if result.2.val.sum == 0 then throwError "{path}: no recorded range"
+
+  let text := "places: word
+fn total xs:span -> answer
+  sum = 0
+  for w in xs
+    sum +%= w
+  return sum"
+  let path := (← IO.currentDir) / "words.vive"
+  let snapshot ← Vive.Source.load path [(path.toString,text)]
+  let spans ← IO.ofExcept (ViveProofs.Traversal.certify snapshot "total")
+  if spans.2.val.sum == 0 then throwError "missing word span traversal"
 
   -- Changing the first index in the source claim must invalidate the
   -- certificate even though the unchanged worker is well typed.

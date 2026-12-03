@@ -6,6 +6,7 @@ import ViveProofs.Grammar.Lexer.Position
     A backslash protects the following scalar on the same line. The
     literal reader separately checks the spelling of each escape. -/
 namespace ViveProofs.Grammar.Lexer
+open ViveProofs.Text
 open Vive.Surface (Site)
 open Vive.Surface.Lexer
 
