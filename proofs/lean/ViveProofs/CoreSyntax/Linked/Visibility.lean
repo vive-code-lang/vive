@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Frame.Groups.Resolve
 import ViveProofs.CoreSyntax.Linked.Source
+import ViveProofs.CoreSyntax.Linked.Libraries
 
 /-! At the public declaration reader, any source-spellable foreign
     branded parameter of an ordinary worker identifies an exposed
@@ -51,6 +52,7 @@ structure AuthoredWorker (ms : List Module) (v : Vocabulary) (m : Module) (d : D
     extends Worker v m d p where
   original : Vive.Source.Procedure
   opening : d.procedure = some original
+  libraries : Libraries.Scope m p.imports
   prepared : Schemas.Groups.Prepared ms (m.file.getD "") original.frame source.frame
 
 theorem declarations_prepared (run : declarations modules = .ok out) :
@@ -65,7 +67,10 @@ theorem declarations_prepared (run : declarations modules = .ok out) :
   obtain ⟨file,src,p,input,parse,present,typed⟩ := plan.physical in_ member physical
   have fpath := (inventory input).1.trans (congrArg (fun o : Option String => o.getD "") path)
   obtain ⟨raw,hit,see⟩ := rights src parse
-  exact ⟨p,present,⟨⟨⟨file,fpath,prepared,h,src,parse,typed⟩,raw,hit,see (lexical _ hit)⟩⟩⟩
+  have libs : Libraries.Scope m p.imports := by
+    rw [typed.lexical.2.2.2.2.2.2]
+    exact (Libraries.scope input).original (Libraries.same kept fun _ _ r => r.1.header)
+  exact ⟨p,present,⟨⟨⟨file,fpath,prepared,h,src,parse,typed⟩,raw,hit,libs,see (lexical _ hit)⟩⟩⟩
 
 theorem AuthoredWorker.visibility (w : AuthoredWorker ms v m d p) : ForeignFields ms (m.file.getD "") v p := by
   have names := w.typed.signature.2.1.names ▸ w.typed.signature.2.2.1

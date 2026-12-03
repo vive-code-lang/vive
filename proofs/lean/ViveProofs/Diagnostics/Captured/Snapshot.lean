@@ -3,7 +3,7 @@ import ViveProofs.Diagnostics.Captured.Physical
 import ViveProofs.CoreSyntax.File.Names.Original
 import ViveProofs.Diagnostics.Signatures.Origin
 import ViveProofs.CoreSyntax.Linked.Authority
-import ViveProofs.CoreSyntax.Protocol.Source
+import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 
 /-! Physical rows of snapshots restored against their full import environment. -/
 namespace ViveProofs.Diagnostics.Captured
@@ -50,10 +50,8 @@ private theorem checked (own : standalone texts) (same : out.texts = texts)
   rw [same] at m
   exact ⟨⟨by simp [frames],by simp [units]⟩,own p t m,.inr (cache p)⟩
 
-/-- Restoring a physical Core snapshot populates nominal scopes from
-    its own texts. The parsed bodies retain those physical rows. -/
-theorem restored (all : standalone texts) (done : (snapshot texts deps).restore #[] = .ok out) :
-    out.texts = texts ∧ Textual.all out := by
+private theorem restored_paths (all : standalone texts) (done : (snapshot texts deps).restore #[] = .ok out) :
+    out.names = ∅ ∧ out.texts = texts ∧ Textual.all out := by
   unfold Files.restore at done
   obtain ⟨state,scan,done⟩ := Result.bind_ok done
   have same := stable scan (by
@@ -67,7 +65,7 @@ theorem restored (all : standalone texts) (done : (snapshot texts deps).restore 
   cases Except.ok.inj named
   rcases Signatures.selected done with done | done
   · cases Except.ok.inj done
-    exact checked all rfl rfl rfl .empty
+    exact ⟨rfl,checked all rfl rfl rfl .empty⟩
   obtain ⟨_,_,done⟩ := Result.bind_ok done
   obtain ⟨_,_,done⟩ := Result.bind_ok done
   obtain ⟨state,headers,done⟩ := Result.bind_ok done
@@ -88,7 +86,12 @@ theorem restored (all : standalone texts) (done : (snapshot texts deps).restore 
   obtain ⟨_,_,done⟩ := Result.bind_ok done
   obtain ⟨_,_,done⟩ := Result.bind_ok done
   cases Except.ok.inj done
-  exact checked all rfl rfl rfl stored
+  exact ⟨rfl,checked all rfl rfl rfl stored⟩
+
+/-- Restoring a physical Core snapshot populates nominal scopes from
+    its own texts. The parsed bodies retain those physical rows. -/
+theorem restored (all : standalone texts) (done : (snapshot texts deps).restore #[] = .ok out) :
+    out.texts = texts ∧ Textual.all out := (restored_paths all done).2
 
 /-- A restored physical snapshot supplies the lexical preconditions
     for every source worker's frame visibility at admission. -/
@@ -111,5 +114,16 @@ theorem restored_protocols {checked : Vive.Core.Checked} (all : standalone texts
     (done : Vive.Compiler.fromFiles out configure = .ok checked) :
     CoreSyntax.Protocol.Admission out (fun _ _ => True) configure checked :=
   CoreSyntax.Protocol.admit done (fun path text mem _ => (restored all read).2 path text mem)
+
+/-- Each library in the worker's own scope has a literal two-word
+    import in its original file. Combined with `AuthoredWorker.imported`
+    this covers every grant received or issued on a worker boundary. -/
+theorem restored_library (all : standalone texts) (read : (snapshot texts deps).restore #[] = .ok out)
+    (source : (path,text) ∈ texts) (unit : out.moduleAt path text = .ok m)
+    (worker : CoreSyntax.Linked.AuthoredWorker ms v m d p) (use_ : lib ∈ p.imports) :
+    CoreSyntax.Linked.Libraries.At text ["import",lib.name] := by
+  obtain ⟨names,eq,format⟩ := restored_paths all read
+  rw [←eq] at source
+  exact CoreSyntax.Linked.Libraries.unqualified (format _ _ source) unit (by simp [names]) worker.libraries use_
 
 end ViveProofs.Diagnostics.Captured
