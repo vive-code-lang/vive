@@ -6,6 +6,8 @@ import Vive.Core.Reference.FrameOccupancy.Composition
     Memory is a parameter of each step, so the proof need not assume a
     serial order for byte writes. Blocking is defined by provider contracts. -/
 namespace Vive.Core.Effects.Control
+
+variable {contracts : Contracts}
 open Progress (World Cursor Actor History Step update spawn)
 open Reference.FrameOccupancy hiding entry
 
@@ -23,17 +25,17 @@ inductive Resembles (env : Handles) : Cursor Thread → Cursor Live → Prop whe
   | waiting (h : Tracks env t a.frame a.stack) : Resembles env (.join t) (.join a)
   | done (h : Matches env t.active.slots a.frame.slots) : Resembles env (.done ok t) (.done ok a)
 
-structure Execution (cert : Certificate p entry) (env : Handles)
+structure Execution (cert : Certificate p entry contracts) (env : Handles)
     (w : World Thread) (v : World Live) : Prop where
-  history : History (network p cert.proc) w
+  history : History (network p cert.proc contracts) w
   resources : w.resources = v.resources
   actors : Progress.Related (Resembles env) w.actors v.actors
 
 namespace Execution
-variable {cert : Certificate p entry} {env : Handles} {a : Live} {who : Actor}
+variable {cert : Certificate p entry contracts} {env : Handles} {a : Live} {who : Actor}
 
 theorem start (size : env.inputs.size = cert.proc.decl.args.length) :
-    Execution cert env (network p cert.proc).initial
+    Execution cert env (network p cert.proc contracts).initial
       {actors := [([],.run ⟨Reference.Machine.frame cert.proc env.inputs,[]⟩)]} :=
   ⟨.entry,rfl,.cons (.active (Tracks.initial size)) .nil⟩
 
@@ -43,12 +45,12 @@ theorem active (h : Execution cert env w v) (pick : v.actors.lookup who = some (
   cases ok with | active frames => exact ⟨_,hit,frames⟩
 
 private theorem edit (h : Execution cert env w v)
-    (step : Step (network p cert.proc) w (update w who c)) (next : Resembles env c d) :
+    (step : Step (network p cert.proc contracts) w (update w who c)) (next : Resembles env c d) :
     Execution cert env (update w who c) (update v who d) :=
   ⟨.step h.history step,h.resources,h.actors.set next who⟩
 
 private theorem successor (h : Execution cert env w v)
-    (next : Represented (network p cert.proc) w who t env out) :
+    (next : Represented (network p cert.proc contracts) w who t env out) :
     ∃ u, Execution cert env u (update v who (a.cursor out)) := by
   cases out with
   | next f stack mem =>
@@ -100,7 +102,7 @@ theorem denied (h : Execution cert env w v) (pick : v.actors.lookup who = some (
   let slots := t.active.slots
   have head := classified cert.closed h.history hit
   rw [observed_at hf.current found local_ site] at head
-  have opts : (network p cert.proc).head t =
+  have opts : (network p cert.proc contracts).head t =
       .silent [t.move y (keep slots op true),t.move n (keep slots op false)] := by
     cases op <;> try contradiction
     all_goals exact (Except.ok.inj head).symm
@@ -121,7 +123,7 @@ theorem bank (h : Execution cert env w v) (pick : v.actors.lookup who = some (.r
   have head := classified cert.closed h.history hit
   rw [observed_at hf.current found local_ site] at head
   let slots := keep t.active.slots (.bank op)
-  have opts : (network p cert.proc).head t = .silent [t.move y (slots true),t.move n (slots false)] :=
+  have opts : (network p cert.proc contracts).head t = .silent [t.move y (slots true),t.move n (slots false)] :=
     (Except.ok.inj head).symm
   have held : Matches env (slots ok) after :=
     hf.current.slots.footprint ran.size (fun _ kept => by cases kept)
@@ -177,7 +179,7 @@ theorem join (h : Execution cert env w v) (pick : v.actors.lookup who = some (.j
     | done child =>
       cases re with
       | done other =>
-        have edge := rejoin_step (q := cert.proc) hit lh rh
+        have edge := rejoin_step (contracts := contracts) (q := cert.proc) hit lh rh
           (parent.current.name ▸ found) (parent.current.pc ▸ site)
         have next := parent.rejoin (gate := j) (a := b) (b := c) child other
         exact ⟨_,.step h.history edge,h.resources,
@@ -203,7 +205,7 @@ theorem callback (h : Execution cert env w v) (pick : v.actors.lookup who = some
 theorem reply (h : Execution cert env w v) (pick : v.actors.lookup who = some (.run a))
     (site : w.actors.lookup who = some (.run t))
     (found : p.procedure a.frame.proc.decl.name = .ok a.frame.proc)
-    (native : a.frame.proc.decl.nativeLeaf.isSome) (contract : a.frame.proc.decl.providerEffect = some c)
+    (native : a.frame.proc.decl.nativeLeaf.isSome) (contract : contracts a.frame.proc.decl = some c)
     (ready : a.frame.pc = 1 ∨ (a.frame.pc = 0 ∧ a.frame.proc.decl.callback = none))
     (issued_ : Issued env t c ok (Reference.Provider.commit a.frame.proc.decl a.frame.slots staged ok))
     (agrees : Honors a.frame.proc.decl c who v.resources after t ok) :
@@ -220,7 +222,7 @@ theorem reply (h : Execution cert env w v) (pick : v.actors.lookup who = some (.
 
 theorem exit (h : Execution cert env w v) (pick : v.actors.lookup who = some (.run a))
     (found : p.procedure a.frame.proc.decl.name = .ok a.frame.proc)
-    (native : a.frame.proc.decl.nativeLeaf.isSome) (contract : a.frame.proc.decl.providerEffect = some c)
+    (native : a.frame.proc.decl.nativeLeaf.isSome) (contract : contracts a.frame.proc.decl = some c)
     (pc : a.frame.pc = if ok then 2 else 3) (mem) :
     ∃ u, Execution cert env u (update v who (a.cursor (match a.stack with
       | [] => .stop (.returned ok a.frame.slots) mem
@@ -243,28 +245,28 @@ def Request (env : Handles) (a : Live) (c : Provider) (e : Event) : Prop :=
     observed got.resource [] = (if c.fresh then none else env.word e.resource)
 
 structure Blocked (p : Checked) (env : Handles) (v : World Live) (who : Actor) (a : Live)
-    (c : Provider) : Prop where
+    (c : Provider) (contracts : Contracts := Proc.providerEffect) : Prop where
   found : p.procedure a.frame.proc.decl.name = .ok a.frame.proc
   native : a.frame.proc.decl.nativeLeaf.isSome
-  contract : a.frame.proc.decl.providerEffect = some c
+  contract : contracts a.frame.proc.decl = some c
   pending : a.frame.pc = 1 ∨ (a.frame.pc = 0 ∧ a.frame.proc.decl.callback = none)
   waits : c.wait ≠ .immediate
   unavailable : ∀ e rs, Request env a c e → Progress.event v.resources who e = .ok rs → rs = []
 
 /-- A global wait requires all live actors to be waiting at an
     unavailable provider and every join to lack a completed child. -/
-structure Stalled (p : Checked) (env : Handles) (v : World Live) : Prop where
-  waits : ∀ id a, v.actors.lookup id = some (.run a) → ∃ c, Blocked p env v id a c
+structure Stalled (p : Checked) (env : Handles) (v : World Live) (contracts : Contracts := Proc.providerEffect) : Prop where
+  waits : ∀ id a, v.actors.lookup id = some (.run a) → ∃ c, Blocked p env v id a c contracts
   joins : ∀ id a l r x y, v.actors.lookup id = some (.join a) →
     v.actors.lookup (id ++ [true]) = some (.done l x) →
     v.actors.lookup (id ++ [false]) ≠ some (.done r y)
 
 namespace Execution
-variable {cert : Certificate p entry} {env : Handles}
+variable {cert : Certificate p entry contracts} {env : Handles}
 
-private theorem pending (h : Execution cert env w v) (stalled : Stalled p env v)
+private theorem pending (h : Execution cert env w v) (stalled : Stalled p env v contracts)
     (picked : w.actors.lookup who = some (.run t)) :
-    ∃ e y n, (network p cert.proc).head t = .act e y n ∧
+    ∃ e y n, (network p cert.proc contracts).head t = .act e y n ∧
       ∀ rs, Progress.event w.resources who e = .ok rs → rs = [] := by
   obtain ⟨_,actual,_,pair,_⟩ := h.actors.flip.at picked
   cases pair with
@@ -273,7 +275,7 @@ private theorem pending (h : Execution cert env w v) (stalled : Stalled p env v)
     have hit := classified cert.closed h.history picked
     have found := no.found
     rw [← tracks.current.name] at found
-    have same : observe p t = issue a.frame.proc.decl c t := by
+    have same : observe p t contracts = issue a.frame.proc.decl c t := by
       simp only [observe,found,bind,Except.bind,no.native,↓reduceIte]
       rcases no.pending with one | ⟨zero,none_⟩
       · simp [provider,no.contract,tracks.current.pc,one,bind,Except.bind, pure,Except.pure] <;> split <;> simp_all
@@ -297,7 +299,7 @@ private theorem pending (h : Execution cert env w v) (stalled : Stalled p env v)
         rw [h.resources] at ok
         exact no.unavailable named rs request ok
 
-theorem no_deadlock (h : Execution cert env w v) (stalled : Stalled p env v) : Progress.complete v := by
+theorem no_deadlock (h : Execution cert env w v) (stalled : Stalled p env v contracts) : Progress.complete v := by
   rcases Progress.no_deadlock cert.closed h.history with done | ⟨_,step⟩
   · have actors := h.actors
     simp only [Progress.complete] at done
@@ -327,4 +329,3 @@ theorem no_deadlock (h : Execution cert env w v) (stalled : Stalled p env v) : P
       cases current
 end Execution
 end Vive.Core.Effects.Control
-
