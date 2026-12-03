@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Emission
 import ViveProofs.Renderer.Slots
+import ViveProofs.Renderer.Workers
 
 /-!
 # VC-001, VC-003 and VC-016 · Execution of rendered C integer statements

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Expressions
+import Vive.C.Scalar.Tables
 
 /-!
 # Reading the actions of an emitted scalar block
@@ -16,7 +16,7 @@ private def declarations (scope : Scope) (types : List CType) : Tokens → Optio
   | .name name :: .name id :: .symbol ";" :: rest => do
     let some ty := CType.parse? name | return (scope,types,.name name :: .name id :: .symbol ";" :: rest)
     guard (Lexer.identifier id && !scope.contains id)
-    declarations (id :: scope) (ty :: types) rest
+    declarations {scope with names := id :: scope.names} (ty :: types) rest
   | ts => some (scope,types,ts)
 
 private def builtin? : String → Option Builtin
@@ -61,12 +61,16 @@ private def actions (scope : Scope) : Nat → Tokens → List Action × Tokens
 
 def fragment : Tokens → Option (Fragment × Tokens)
   | .symbol "{" :: ts => do
-    let (scope,types,rest) ← declarations [] [] ts
-    let (body,.symbol "}" :: rest) := actions scope rest.length rest | none
-    let (label,rest) ← jump rest
+    let (scope,ts) ← staticTable ts
+    let (scope,types,rest) ← declarations scope [] ts
+    let (body,rest) := actions scope rest.length rest
+    if let .symbol "}" :: tail := rest then
+      let (label,rest) ← jump tail
+      return (⟨types,body,label⟩,rest)
+    let (label,.symbol "}" :: rest) ← jump rest | none
     return (⟨types,body,label⟩,rest)
   | ts => do
-    let (body,rest) := actions [] ts.length ts
+    let (body,rest) := actions {} ts.length ts
     let (label,rest) ← jump rest
     return (⟨[],body,label⟩,rest)
 

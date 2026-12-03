@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Optimization
+import Vive.Compiler.Coverage.Rendered
 import Vive.Core.Native.Transfers.Check
 import Vive.Core.Native.Bounds
 
@@ -152,11 +153,12 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
     match Native.Lowering.prepare graph root "" false (admittedByteLoans := true) with
     | .error why =>
       let gap := unsupported graph root none why
-      [("optimizedGraph",gap),("nativeTransfers",gap),("nativeBounds",gap)]
+      [("optimizedGraph",gap),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
     | .ok l =>
       let report := Native.Bounds.inspect l
       [("optimizedGraph",optimizedGraph graph l.graph root checks),
-        ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report)] ++
+        ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
+        ("renderedWorker",renderedWorker graph l root)] ++
         (scheduledBounds l root report).toList.map ("scheduledBounds", ·)
 
 end Vive.Compiler.Coverage
