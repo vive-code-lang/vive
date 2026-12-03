@@ -11,7 +11,7 @@ open Library (word)
 
 variable {a : Activation} {s : Slots}
 
-private theorem branch (hit : a.frame.proc.code[at_]? = some (.step (.cmp .eq (.reg status) (.lit check)) yes no))
+theorem branch (hit : a.frame.proc.code[at_]? = some (.step (.cmp .eq (.reg status) (.lit check)) yes no))
     (read_ : s[status]? = some (word marker)) :
     Scheduler.step p cfg policy tick w (.active (position a at_ s)) =
       .ok (.active (position a (if marker == check then yes else no) s),w) := by
@@ -38,6 +38,12 @@ theorem Decoder.trapped (d : Decoder a.frame.proc at_ status root outputs bytes)
   simp [fail,start] at zero four
   simp only [run,zero,four,Reply.returned empty d.refused,bind,Except.bind]
 
+theorem written (writes : Reply.Reports ⟨s,#[]⟩ (root :: outputs) (errorFields root bytes) out)
+    (root_ : s[root]? = some cell) : out[root]? = some cell ∧ Published out outputs bytes := by
+  constructor
+  · simpa [Reply.Atom.get,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,root_] using writes.head
+  · simpa [Published,Reply.Reports,Reply.Atom.get,Function.comp_def] using writes.tail
+
 /-- A denied launch publishes the parent's specified error
     words with its original root descriptor. -/
 theorem Decoder.publishes (d : Decoder a.frame.proc at_ status root outputs bytes)
@@ -52,10 +58,8 @@ theorem Decoder.publishes (d : Decoder a.frame.proc at_ status root outputs byte
       .ok (.active (position a d.failure s),w) := branch d.four hit
   obtain ⟨out,run_,writes⟩ := d.error_.property.returns (p := p) (cfg := cfg) (policy := policy) (w := w)
     (tick := last) (seeded size) clock empty
-  refine ⟨out,?_,?_,?_⟩
-  · simp only [run,zero,four,bind,Except.bind]
-    exact run_
-  · simpa [Reply.Atom.get,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,root_] using writes.head
-  · simpa [Published,Reply.Reports,Reply.Atom.get,Function.comp_def] using writes.tail
+  refine ⟨out,?_,written writes root_⟩
+  simp only [run,zero,four,bind,Except.bind]
+  exact run_
 
 end Vive.Compiler.Correspondence.Tasks.Observe

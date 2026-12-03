@@ -200,7 +200,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
 | `sourceTaskWindows` | For a mutable scope, do the [selected caller and its launch helpers](../Vive/Compiler/Correspondence/Tasks/Prefix.lean) check the lexical bounds and send each worker its exact byte range and scalar arguments? |
-| `sourceTaskResults` | Do [ready joins and their caller](../Vive/Compiler/Correspondence/Tasks/Observe.lean) propagate worker outcomes, including canonical `Err(0)` on launch denial? |
+| `sourceTaskResults` | Does every [ordinary scheduler completion](../Vive/Compiler/Correspondence/Tasks/History.lean) account for the lexical calls and their actual outcomes, including nested launch denial? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
 The [qualification report](../../benchmarks/results/2026-12-02-formal/README.md) counts the results for local entries, package members and clients with an explicit Core provider.
@@ -232,14 +232,20 @@ to one worker. Launch preserves memory. The inputs are an editable byte
 view of length below 2⁶⁴ and one word per remaining parameter.
 
 `sourceTaskResults` checks every dispatcher against the source workers'
-output layouts. Given a ready join, the helper forwards each ordinary
-value, including an error returned as a value, and restores its original
-descriptor. A worker refusal takes priority over denial in a later launch.
-Given the outer helper's status and descriptor, the parent resumes with the
-collected values, refuses, or publishes `Err(0)`. The denial proof runs
-from the selected entry with valid bounds and launch permission disabled.
-It checks the error with the declared result's canonical codec and proves
-that the parent recovers its root with the initial memory.
+output layouts. Every ordinary completion has an account of the launches,
+joins and denials in its actual schedule. Each issued worker starts with
+its specified byte range and scalar captures. Its subtrace records both
+ends of every visit, including changes to the world. This holds for the
+built-in scheduled executor and for a host choosing admission at each gate.
+
+When all jobs succeed, the parent resumes with their returned fields,
+including error constructors carried as values. A worker refusal takes
+priority over a nested launch denial. Otherwise, denial identifies the
+first unstarted job after a successful prefix, and the parent publishes
+`Err(0)` in its declared result layout. The scope restores the original
+byte descriptor on each of these paths. With valid bounds and launch
+permission disabled from the first gate, the parent can return `Err(0)`
+with the entire initial memory.
 
 An inserted jump can cost a worker a tick and make `sourceSchedule` fail.
 `sourceInterleaving` checks whether repeating or omitting that tick gives

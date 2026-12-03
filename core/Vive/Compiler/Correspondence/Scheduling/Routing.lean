@@ -131,7 +131,7 @@ private theorem mapped {σ : Type} (x : Result (Task × σ)) (b : Branch) :
     (do let (child,state) ← x; return (b.place child,state)) = x.map b.nest := by
   cases x <;> rfl
 
-private theorem forms {P : Task → Prop} (t : Task)
+theorem forms {P : Task → Prop} (t : Task)
     (working : ∀ a, P (.active a))
     (joined : ∀ a s c l r, P (.joining a s c l r))
     (done : ∀ ok slots held banks, P (.returned (.returned ok slots) held banks))
