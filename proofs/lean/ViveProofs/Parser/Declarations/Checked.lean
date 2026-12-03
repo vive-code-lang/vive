@@ -18,19 +18,25 @@ private theorem immediate (h : Unframed d.value) (none_ : ¬∃ ts, Retains d ts
     case framed => simp [eq,Unframed,body] at h
     case operation => exact none_ ⟨_,fn,eq,body⟩
 
+theorem Item.checked (item : Item parserBodies path .source s d t) (plain : Unframed d.value)
+    (ops : Operations.ValidatedAt path d) (ok : ProgramRules g) (marked : Terminated s.tokens)
+    (blocks : Blocks g s) (names : PlainNames s) (mode : s.logicalFrame = false) :
+    Syntax g (.ref "declaration") s t := by
+  by_cases body : ∃ ts, Retains d ts
+  · obtain ⟨_,retains⟩ := body
+    exact item.checkedOperation retains ops ok.operations ok.sentinel marked
+  · exact item.syntax (immediate plain body) blocks (program_decls ok.shapes) names mode
+
 theorem ModuleForm.checked (h : ModuleForm parserBodies path .source (start path ts) m t)
     (unframed : WithoutFrames m.declarations.toList) (ops : Validated path m) (ok : ProgramRules g)
     (blocks : Blocks g (start path ts)) (marked : Terminated ts) :
     t.pos+1 = ts.size ∧ Derives g vocabulary (.ref "program") ts.toList.dropLast := by
-  have forms : Supplies g declShapes := fun n r mem => ok.shapes n r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ mem))
   have view : ∀ d ∈ m.declarations.toList, ProjectionAt g path (start path ts) d := by
     intro d member u v span item
     have plain := unframed d member
-    by_cases body : ∃ ts, Retains d ts
-    · obtain ⟨raw,retains⟩ := body
-      have term : Terminated u.tokens := by rw [span.tokens]; exact marked
-      exact ⟨item.span plain,item.checkedOperation retains (Array.mem_toList.mp member) ops ok.operations ok.sentinel term⟩
-    · exact projection_plain (immediate plain body) forms blocks start_plain rfl span item
+    have term : Terminated u.tokens := by rw [span.tokens]; exact marked
+    exact ⟨item.span plain,item.checked plain (ops d (Array.mem_toList.mp member)) ok term
+      (blocks.at_ span) (start_plain.span span) (span.logical.trans rfl)⟩
   have form := h.project start_plain ok.shapes view
   exact closed_segment (form.grant (ok.shapes "program" (.ref "value-program") (by simp [programShapes])))
     ok.sentinel rfl h.eof marked

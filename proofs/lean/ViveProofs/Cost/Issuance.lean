@@ -37,8 +37,18 @@ theorem same_graph_cost {o : Origin} (frame : o.Frame q b) :
     total q.code = total b.code ∧ growth q.code = growth b.code :=
   ⟨preserved frame id,preserved frame (·-1)⟩
 
-def visits (q : CheckedProc) := 1 + height q.decl.slots.length * total q.code
-def pending (q : CheckedProc) := 1 + height q.decl.slots.length * growth q.code
+private theorem same_capacity {xs ys : List Slot} (same : xs.map ControlFlow.slotKind = ys.map ControlFlow.slotKind) :
+    capacity xs = capacity ys := by
+  have count : xs.length = ys.length := by simpa using congrArg List.length same
+  let cost := fun (x : Ty × Bool) => if x.1.isLoan then ys.length+3 else if x.2 then 2 else 1
+  have bound := congrArg (Worklist.weight cost) same
+  simp only [Worklist.weight,List.map_map,Function.comp_def,ControlFlow.slotKind,cost] at bound
+  unfold capacity
+  rw [count]
+  exact congrArg (·+1) bound
+
+def visits (q : CheckedProc) := 1 + capacity q.decl.slots * total q.code
+def pending (q : CheckedProc) := 1 + capacity q.decl.slots * growth q.code
 
 /-- This derivation follows the visitor which supplied the cleanup,
     occupancy and forget obligations on the returned procedure. -/
@@ -52,7 +62,7 @@ def History (o : Origin) (q : CheckedProc) (b : Body) :=
     history.length ≤ visits q ∧ ∀ f ∈ history, f.rest.length + 1 ≤ pending q
 
 private theorem observed {o : Origin} (frame : o.Frame q b) (valid : ControlFlow.Graph b.code)
-    (width : q.decl.slots.length = b.input.slots.length) (leaf : q.decl.nativeLeaf.isNone)
+    (width : capacity q.decl.slots = capacity b.input.slots) (leaf : q.decl.nativeLeaf.isNone)
     (normal : q.decl.isMethod = false) : History o q b := by
   obtain ⟨rows,read,masks⟩ := Check.flow_iff.mp (frame.flow leaf normal)
   obtain ⟨entry,_,start,_⟩ := walkStates_iff.mp read
@@ -62,8 +72,8 @@ private theorem observed {o : Origin} (frame : o.Frame q b) (valid : ControlFlow
   rw [start,read] at work
   obtain ⟨history,run,time,space⟩ := work
   refine ⟨entry,rows,history,start,run,masks,?_,?_⟩
-  · simpa only [visits,width,(same_graph_cost frame).1,setup,List.size_toArray] using time
-  · simpa only [pending,width,(same_graph_cost frame).2,setup,List.size_toArray] using space
+  · simpa only [visits,width,(same_graph_cost frame).1,setup,List.toList_toArray] using time
+  · simpa only [pending,width,(same_graph_cost frame).2,setup,List.toList_toArray] using space
 
 def CheckedBody (o : Origin) (q : CheckedProc) :=
   ControlFlow.Aligned q.decl q.code ∧ ∃ d ∈ o.source.procs, ∃ b, Vive.Core.Admission.resolveBody o.source o.scope o.raw.methods d = .ok b ∧
@@ -75,7 +85,7 @@ theorem produced {o : Origin} (accepted : o.Produces p concrete excluded out)
   obtain ⟨d,here,b,run,frame⟩ := accepted.frame mem
   obtain ⟨noLeaf,body⟩ := ControlFlow.same_header frame leaf normal
   have valid := (ControlFlow.candidate accepted here run).body noLeaf body
-  exact ⟨ControlFlow.aligned_frame frame valid,d,here,b,run,frame,observed frame valid.toGraph (ControlFlow.frame_width run frame) leaf normal⟩
+  exact ⟨ControlFlow.aligned_frame frame valid,d,here,b,run,frame,observed frame valid.toGraph (same_capacity (ControlFlow.frame_slots run frame)) leaf normal⟩
 
 def Issued (p : Program) (concrete : Bool) (excluded : Std.HashSet String) (out : Checked) :=
   ∃ o : Origin, o.Produces p concrete excluded out ∧

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.FlowTrace
 import ViveProofs.Cost.Predecessors
+import ViveProofs.Cost.Ranks
 import ViveProofs.ControlFlow
 
 /-! Upper bounds on the actual source admission traversal, in the
@@ -8,18 +9,15 @@ import ViveProofs.ControlFlow
 namespace ViveProofs.Cost.Admission
 
 open Vive.Core
-open Vive.Core.Check (Live frameRank)
+open Vive.Core.Check (Live)
 open Vive.Core.Check.Flow
 open Vive.Analysis.Worklist (Run)
 open Memoization (Graph)
 
 variable {α : Type}
 
-/-- Activation plus the frame's possible changes. -/
-def height (slots : Nat) := slots * (slots + 3) + 1
-
-private def score (slots : Nat) (rows : Array (Option Live)) (pc : Nat) :=
-  ((rows[pc]?).join).elim (height slots) (frameRank slots)
+private def score (slots : Array Slot) (rows : Array (Option Live)) (pc : Nat) :=
+  ((rows[pc]?).join).elim (capacity slots.toList) (frame slots)
 
 private def fits (c : Config) (rows : Array (Option Live)) :=
   rows.size = c.code.size ∧ ∀ (i : Nat) live, rows[i]? = some (some live) → live.size = c.slots.size
@@ -29,8 +27,8 @@ private def model (c : Config) (site : Nat → Prop) : Graph Edge (Tables α) wh
   targets := targets c.code
   pc := Prod.fst
   keeps := retains c
-  rank rows := score c.slots.size rows.1
-  height := height c.slots.size
+  rank rows := score c.slots rows.1
+  height := capacity c.slots.toList
   valid x := site x.1 ∧ x.2.live.size = c.slots.size
   state rows := fits c rows.1
 
@@ -53,17 +51,15 @@ structure Covered (c : Config) (site : Nat → Prop) : Prop where
 private theorem received {c : Config} {rows : Array (Option Live)} {pc : Nat} (ok : fits c rows)
     (hi : pc < rows.size) (incoming : input.live.size = c.slots.size)
     (take : enter c pc rows[pc]! input = .ok (some got)) :
-    got.live.size = c.slots.size ∧ frameRank c.slots.size got.live < score c.slots.size rows pc := by
+    got.live.size = c.slots.size ∧ frame c.slots got.live < score c.slots rows pc := by
   simp only [score,getElem?_pos rows pc hi,Option.join]
   rcases entered take with ⟨missing,rfl⟩ | ⟨s,prior,hit⟩
   · rw [getElem!_pos rows pc hi] at missing
     rw [missing]
-    have bound := Check.frameRank_bound c.slots.size got.live
-    rw [incoming] at bound
-    exact ⟨incoming,Nat.lt_succ_of_le bound⟩
+    exact ⟨incoming,frame_lt _ _⟩
   · rw [getElem!_pos rows pc hi] at prior
     rw [prior]
-    exact Check.joinLive_strict (ok.2 pc s (by simp [hi,prior])) hit
+    exact join (ok.2 pc s (by simp [hi,prior])) hit
 
 private def store (c : Config) (rows : Array (Option Live)) (pc : Nat) (input : Live) :=
   if retains c pc then rows.set! pc (some input) else rows
@@ -85,11 +81,11 @@ private theorem fits_store (c : Config) (rows : Array (Option Live)) (pc : Nat) 
 
 private theorem score_store (c : Config) (rows : Array (Option Live)) (pc : Nat) (s : Live)
     (keep : retains c pc) (hi : pc < rows.size) :
-    score c.slots.size (store c rows pc s) pc = frameRank c.slots.size s := by
+    score c.slots (store c rows pc s) pc = frame c.slots s := by
   simp [score,store,keep,Array.set!,hi]
 
 private theorem score_other (c : Config) (rows : Array (Option Live)) (pc : Nat) (s : Live)
-    (ne : j ≠ pc) : score c.slots.size (store c rows pc s) j = score c.slots.size rows j := by
+    (ne : j ≠ pc) : score c.slots (store c rows pc s) j = score c.slots rows j := by
   unfold store
   split
   · simp [score,Array.set!,Array.getElem?_setIfInBounds,Ne.symm ne]
@@ -139,15 +135,15 @@ theorem size_bounds (code : Array Instr) : total code ≤ code.size * 2 ∧ grow
     pending length includes the current input. -/
 def Measured (c : Config) (summary : Summary α) (entry : Live) (out : Result (Tables α)) :=
   ∃ history, Run (visit c summary) [initial c entry] (empty c.code.size) history out ∧
-    history.length ≤ 1 + height c.slots.size * total c.code ∧
-    ∀ f ∈ history, f.rest.length + 1 ≤ 1 + height c.slots.size * growth c.code
+    history.length ≤ 1 + capacity c.slots.toList * total c.code ∧
+    ∀ f ∈ history, f.rest.length + 1 ≤ 1 + capacity c.slots.toList * growth c.code
 
 private theorem configured (c : Config) (summary : Summary α) (entry : Live)
     (size : entry.size = c.slots.size) (known : c.predecessors = predecessors c.code)
     (allow : ∀ pc op, c.possible pc op → op.canTakeFailure)
     (graph : Covered c site) :
     Measured c summary entry (Vive.Analysis.Worklist.run [initial c entry] (empty c.code.size) (visit c summary)) := by
-  apply Memoization.bounded (g := model c site) (sparse c known site) (by simp [model,height])
+  apply Memoization.bounded (g := model c site) (sparse c known site) (by simp [model,capacity])
     (dispatch c summary allow graph)
   · rfl
   · exact ⟨graph.bound 0 graph.initial, graph.initial, size⟩

@@ -91,8 +91,10 @@ theorem Retains.checked (op : Retains d ts) (member : d ∈ m.declarations)
 
 /-- Every retained declaration in this module has a valid plan on its
     originally selected source tokens. -/
-def Validated (path : String) (m : ParsedModule) :=
-  ∀ d ∈ m.declarations, ∀ ts, Retains d ts → ∃ op, Captured path ts op ∧ ValidDeclaration op
+def ValidatedAt (path : String) (d : Decl) :=
+  ∀ ts, Retains d ts → ∃ op, Captured path ts op ∧ ValidDeclaration op
+
+def Validated (path : String) (m : ParsedModule) := ∀ d ∈ m.declarations, ValidatedAt path d
 
 theorem validated (checked : checkModule path m catalog options = .ok units) : Validated path m := by
   intro d mem ts op

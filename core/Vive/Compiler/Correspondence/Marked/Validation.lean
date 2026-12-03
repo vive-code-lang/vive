@@ -171,93 +171,143 @@ private def checkpoint (turn : Option Header) (scope : Scope) (q : CheckedProc) 
     else none
   | _, _ => none
 
-private def derive (turn : Option Header) (scope : Scope) (q : CheckedProc) (fuel pc index : Nat) (regs : Registers)
-    (facts : Facts) (plan : Protocol) : Result (PLift (Valid turn scope q pc index regs facts plan)) := do
+private abbrev Check (turn : Option Header) (scope : Scope) (q : CheckedProc) (pc index : Nat)
+    (regs : Registers) (facts : Facts) (goal : Protocol) :=
+  Result (PLift (Valid turn scope q pc index regs facts goal))
+
+private abbrev Visit (turn : Option Header) (scope : Scope) (q : CheckedProc) :=
+  (pc index : Nat) → (regs : Registers) → (facts : Facts) → (goal : Protocol) → Check turn scope q pc index regs facts goal
+
+/-- Validate exactly the successor obligations that remain possible. -/
+private def branches (possible : Bool → Bool) {P : Bool → Prop} (check : ∀ b, Result (PLift (P b))) :
+    Result (PLift (∀ b, possible b → P b)) := do
+  let visit (b : Bool) : Result (PLift (possible b → P b)) := do
+    if hit : possible b then
+      let valid ← check b
+      return ⟨fun _ => valid.down⟩
+    else return ⟨fun h => (hit h).elim⟩
+  let y ← visit true
+  let n ← visit false
+  return ⟨fun b => by cases b <;> first | exact y.down | exact n.down⟩
+
+private def checkCall (visit : Visit turn scope q) (index : Nat) (regs : Registers) (facts : Facts)
+    (site : q.code[pc]? = some (.step (.call name types args []) yes no)) (goal : Protocol) :
+    Check turn scope q pc index regs facts goal :=
+  match goal with
+  | .call expected inputs next =>
+    if target : expected = .procedure name then
+      if owned : binds (regs.actuals args) inputs then do
+        let after := regs.resume args index
+        let valid ← branches (scope.possible name) fun b =>
+          visit (if b then yes else no) (index+1) after facts (next b)
+        return ⟨by subst expected; exact Valid.call site owned valid.down⟩
+      else .error s!"PC {pc}: '{name}' receives a different value"
+    else .error s!"PC {pc}: expected '{expected}', reached '{name}'"
+  | _ => .error s!"PC {pc}: unexpected call '{name}'"
+
+private def checkRelease (visit : Visit turn scope q) (index : Nat) (regs : Registers) (facts : Facts)
+    (site : q.code[pc]? = some (.step op yes no)) (mark : releaseAt q op = some slot) (goal : Protocol) :
+    Check turn scope q pc index regs facts goal :=
+  match goal with
+  | .call .release inputs next =>
+    if actual : binds (regs.actuals [slot]) inputs then do
+      let rest ← visit yes (index+1) (regs.set! slot .vacant) facts (next true)
+      return ⟨Valid.release site mark actual rest.down⟩
+    else .error s!"PC {pc}: retiring a different nominal value"
+  | _ => .error s!"PC {pc}: unexpected release at slot {slot}"
+
+private theorem permitted {hint : Option Bool} {bit : Bool} (found : ∀ v, hint = some v → bit = v) :
+    (hint.getD bit == bit) = true := by
+  cases hint with
+  | none => simp
+  | some b => simp [found b rfl]
+
+private theorem Valid.select (site : q.code[pc]? = some (.step (.select fn dst a b y n) yes no))
+    (test : t = Test.mk fn (regs.read a) (regs.read b))
+    (next : ∀ bit, ((t.known facts).getD bit == bit) →
+      Valid turn scope q yes i (regs.set! dst (regs.read (if bit then y else n))) ((t,bit)::facts) plan) :
+    Valid turn scope q pc i regs facts plan := by
+  intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known run
+  cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, false_and]
+  case release => contradiction
+  case op fetch raw tail =>
+    obtain ⟨bit,value,ok,slots⟩ := agree.select raw
+    simp only [ok,if_true] at tail
+    apply next bit (permitted (fun _ h => Option.some.inj (value.symm.trans (Test.known_sound known h))))
+      admitted tape slots (known.add value) tail
+
+private def checkSelect (visit : Visit turn scope q) (index : Nat) (regs : Registers) (facts : Facts)
+    (site : q.code[pc]? = some (.step (.select fn dst a b y n) yes no)) (goal : Protocol) :
+    Check turn scope q pc index regs facts goal := do
+  let t := Test.mk fn (regs.read a) (regs.read b)
+  let valid ← branches (fun b => (t.known facts).getD b == b) fun bit =>
+    visit yes index (regs.set! dst (regs.read (if bit then y else n))) ((t,bit)::facts) goal
+  return ⟨Valid.select site rfl valid.down⟩
+
+private def checkBranch (visit : Visit turn scope q) (index : Nat) (regs : Registers) (facts : Facts)
+    (site : q.code[pc]? = some (.step op yes no)) (test : inspect regs op = some (t, updated)) (goal : Protocol) :
+    Check turn scope q pc index regs facts goal := do
+  let go (b : Bool) : Check turn scope q (if b then yes else no) index (if b then updated else regs)
+      ((t,b)::facts) goal :=
+    if fixed : b = false ∧ no = pc then
+      .ok ⟨by obtain ⟨rfl,rfl⟩ := fixed; exact Valid.selfEdge site test⟩
+    else visit (if b then yes else no) index (if b then updated else regs) ((t,b)::facts) goal
+  let hint := t.known facts
+  let valid ← branches (fun b => hint.getD b == b) go
+  return ⟨Valid.branch site test fun b h => valid.down b (permitted h)⟩
+
+/-- Format through the existing representation instance. Specializing
+this diagnostic in each branch duplicates the large Core opcode renderer. -/
+@[noinline, nospecialize] private def detail [Repr α] (v : α) := reprStr v
+
+private def checkOp (visit : Visit turn scope q) (index : Nat) (regs : Registers) (facts : Facts)
+    (site : q.code[pc]? = some (.step op yes no)) (goal : Protocol) : Check turn scope q pc index regs facts goal :=
+  match mark : releaseAt q op with
+  | some _ => checkRelease visit index regs facts site mark goal
+  | none => match checked : inspect regs op with
+    | some (_,_) => checkBranch visit index regs facts site checked goal
+    | none => match move : transfer regs op with
+      | some (bit,after) => do
+        let rest ← visit (if bit then yes else no) index after facts goal
+        return ⟨Valid.transfer site mark move rest.down⟩
+      | none => .error s!"PC {pc}: unsupported ownership operation {detail op}"
+
+private def checkReturn (turn : Option Header) (scope : Scope) (q : CheckedProc) (index : Nat)
+    (regs : Registers) (facts : Facts) (site : q.code[pc]? = some (.ret ok)) (goal : Protocol) :
+    Check turn scope q pc index regs facts goal :=
+  match goal with
+  | .returns answer expected =>
+    if bit : answer = ok then
+      if output : binds regs expected then .ok ⟨by subst answer; exact Valid.returns site output⟩
+      else .error s!"PC {pc}: published payload differs from the source result"
+    else .error s!"PC {pc}: expected {if answer then "a normal return" else "a trap"}"
+  | _ => .error s!"PC {pc}: return before completing the ownership protocol"
+
+
+private def checkInstr (visit : Visit turn scope q) (pc index : Nat) (regs : Registers) (facts : Facts)
+    (goal : Protocol) : Check turn scope q pc index regs facts goal :=
+  match site : q.code[pc]? with
+  | some (.ret _) => checkReturn turn scope q index regs facts site goal
+  | some (.jump dst) => do
+    let valid ← visit dst index regs facts goal
+    return ⟨Valid.jump site valid.down⟩
+  | some (.step (.select ..) ..) => checkSelect visit index regs facts site goal
+  | some (.step (.call _ _ _ []) ..) => checkCall visit index regs facts site goal
+  | some (.step ..) => checkOp visit index regs facts site goal
+  | _ => .error s!"PC {pc}: missing instruction or Core fault"
+
+private def derive (turn : Option Header) (scope : Scope) (q : CheckedProc) (fuel pc index : Nat)
+    (regs : Registers) (facts : Facts) (plan : Protocol) : Check turn scope q pc index regs facts plan := do
   let goal := plan.reduce facts
   if let .unsupported reason := goal then throw reason
-  if end_ : isFree goal then
-    return ⟨Valid.reduce (Valid.unconstrained end_)⟩
+  if end_ : isFree goal then return ⟨Valid.reduce (Valid.unconstrained end_)⟩
   if let some next := checkpoint turn scope q pc index regs facts goal then
     let valid ← next
     return ⟨Valid.reduce valid.down⟩
   match fuel with
-  | 0 => throw s!"PC {pc}: possible cycle during marked cleanup"
+  | 0 => throw s!"PC {pc}: possible cycle during ownership validation"
   | depth+1 =>
-    let checked ← (show Result (PLift (Valid turn scope q pc index regs facts goal)) from match site : q.code[pc]? with
-      | some (.ret ok) =>
-        match goal with
-        | .returns answer expected =>
-          if bit : answer = ok then
-            if output : binds regs expected then
-              pure ⟨by subst answer; exact Valid.returns site output⟩
-            else throw s!"PC {pc}: published payload differs from the marked error"
-          else throw s!"PC {pc}: expected {if answer then "a normal return" else "a trap"}"
-        | _ => throw s!"PC {pc}: return before completing the marked protocol"
-      | some (.jump dst) => do
-        let valid ← derive turn scope q depth dst index regs facts goal
-        pure ⟨Valid.jump site valid.down⟩
-      | some (.step (.call name _ args []) yes no) =>
-        match goal with
-        | .call expected inputs next => do
-          if target : expected = .procedure name then
-            if owned : binds (regs.actuals args) inputs then
-              let regs := regs.resume args index
-              let branch (bit : Bool) : Result (PLift (scope.possible name bit →
-                  Valid turn scope q (if bit then yes else no) (index+1) regs facts (next bit))) := do
-                if possible : scope.possible name bit then
-                  let branch ← derive turn scope q depth (if bit then yes else no) (index+1) regs facts (next bit)
-                  pure ⟨fun _ => branch.down⟩
-                else pure ⟨fun permits => (possible permits).elim⟩
-              let y ← branch true
-              let n ← branch false
-              pure ⟨by
-                subst expected
-                apply Valid.call site owned
-                intro bit
-                cases bit
-                · exact n.down
-                · exact y.down⟩
-            else throw s!"PC {pc}: '{name}' receives a different value"
-          else throw s!"PC {pc}: expected '{expected}', reached '{name}'"
-        | _ => throw s!"PC {pc}: unexpected call '{name}'"
-      | some (.step op yes no) =>
-        match hit : releaseAt q op with
-        | some slot =>
-          match goal with
-          | .call .release inputs next =>
-            if actual : binds (regs.actuals [slot]) inputs then do
-              let rest ← derive turn scope q depth yes (index+1) (regs.set! slot .vacant) facts (next true)
-              pure ⟨Valid.release site hit actual rest.down⟩
-            else throw s!"PC {pc}: retiring a different nominal value"
-          | _ => throw s!"PC {pc}: unexpected release at slot {slot}"
-        | none =>
-          match checked : inspect regs op with
-          | some (t,updated) =>
-            let failed (_ : Unit) : Result (PLift (Valid turn scope q no index regs ((t,false)::facts) goal)) :=
-              if fixed : no = pc then
-                pure ⟨by subst no; exact Valid.selfEdge site checked⟩
-              else derive turn scope q depth no index regs ((t,false)::facts) goal
-            match hit : t.known facts with
-            | none => do
-              let y ← derive turn scope q depth yes index updated ((t, true) :: facts) goal
-              let n ← failed ()
-              pure ⟨Valid.branch site checked (fun bit _ => by
-                cases bit
-                · exact n.down
-                · exact y.down)⟩
-            | some false => do
-              let n ← failed ()
-              pure ⟨Valid.branch site checked (fun _ matched => by rw [matched _ hit]; exact n.down)⟩
-            | some true => do
-              let y ← derive turn scope q depth yes index updated ((t,true)::facts) goal
-              pure ⟨Valid.branch site checked (fun _ matched => by rw [matched _ hit]; exact y.down)⟩
-          | none =>
-            match move : transfer regs op with
-            | some (bit, after) => do
-              let tail ← derive turn scope q depth (if bit then yes else no) index after facts goal
-              pure ⟨Valid.transfer site hit move tail.down⟩
-            | none => throw s!"PC {pc}: unsupported marked operation {repr op}"
-      | _ => throw s!"PC {pc}: missing instruction or Core fault")
+    let checked ← checkInstr (derive turn scope q depth) pc index regs facts goal
     return ⟨Valid.reduce checked.down⟩
 
 structure Validation (q : CheckedProc) (plan : Protocol) (scope : Scope := none) : Prop where

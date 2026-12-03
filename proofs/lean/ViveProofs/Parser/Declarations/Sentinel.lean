@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Syntax
+import ViveProofs.Grammar.Delimiters
 
 /-! Parser cursors fall back to the array's final token. A grammar that
 omits the sentinel from its terminals consumes a segment strictly
@@ -22,40 +23,7 @@ theorem Terminated.nonempty (h : Terminated ts) : 0 < ts.size := by
     rw [Array.back?_eq_getElem?,Array.getElem?_eq_none (show ts.size ≤ ts.size-1 by omega)] at back
     cases back
 
-private theorem integer_eof : Grammar.Lexical.integer "<eof>" = false := by
-  open Grammar.Lexical in
-  apply Bool.eq_false_iff.mpr
-  intro ok
-  obtain ⟨n,h⟩ := (integer_iff _).mp ok
-  have digit {d : Nat} : ¬ DigitAt "<eof>" false 0 d := by
-    rintro ⟨inside,eq⟩
-    have bad : digitValue false ("<eof>".getUtf8Byte 0 inside) = none := by rfl
-    rw [bad] at eq
-    cases eq
-  have hex {d : Nat} : ¬ DigitAt "<eof>" true 2 d := by
-    rintro ⟨inside,eq⟩
-    have bad : digitValue true ("<eof>".getUtf8Byte 2 inside) = none := by rfl
-    rw [bad] at eq
-    cases eq
-  unfold Integer at h
-  split at h
-  · cases h <;> exact hex (by assumption)
-  · cases h <;> exact digit (by assumption)
-
-private theorem lexical_eof (valid : vocabulary.token k t) : t.text ≠ "<eof>" := by
-  intro same
-  unfold vocabulary at valid
-  simp only [same] at valid
-  split at valid
-  · exact (by decide : ¬Vive.Surface.validName "<eof>") valid
-  · rw [integer_eof] at valid; cases valid
-  · exact (by decide : ¬Grammar.Lexical.floating "<eof>") valid
-  · exact (by decide : ¬Grammar.Lexical.stringLiteral "<eof>") valid
-  · exact (by decide : ¬Grammar.ByteLiterals.byteString "<eof>") valid
-  · exact (by decide : ¬Grammar.Lexical.physicalName "<eof>") valid
-  · contradiction
-
-private def skips : Rule → Bool
+def skips : Rule → Bool
   | .literal w => w != "<eof>"
   | .seq a b | .alt a b => skips a && skips b
   | .many a | .optional a => skips a
@@ -76,7 +44,7 @@ private theorem excludes (d : Derives g vocabulary r xs) (safe : excludesSentine
   | literal mark =>
     have eq := beq_iff_eq.mp mark
     simpa [Clean,skips,eq] using no
-  | token valid => simpa [Clean] using lexical_eof valid
+  | token valid => simpa [Clean] using Grammar.Delimiters.lexical_eof valid
   | ref hit _ ih => exact ih (excludes_rule safe hit)
   | left _ ih => exact ih (Bool.and_eq_true_iff.mp no).1
   | right _ ih => exact ih (Bool.and_eq_true_iff.mp no).2
@@ -96,6 +64,11 @@ private theorem before_end (h : Segment ts i xs j) (clean : Clean xs)
       intro last
       exact head (by simpa [pos] using (marked.index (Array.getElem?_eq_getElem pos)).mpr last)
     exact ih rest (by omega)
+
+theorem syntax_bound (h : Syntax g r s t) (safe : excludesSentinel g) (no : skips r)
+    (marked : Terminated s.tokens) (pos : s.pos < s.tokens.size) : t.pos < s.tokens.size := by
+  obtain ⟨_,_,segment,derives⟩ := h
+  exact before_end segment (excludes derives safe no) marked pos
 
 theorem closed_segment (h : Syntax g (.ref name) s t) (safe : excludesSentinel g)
     (zero : s.pos = 0) (eof : (token t).text = "<eof>") (marked : Terminated s.tokens) :

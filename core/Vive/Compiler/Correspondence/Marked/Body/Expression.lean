@@ -40,9 +40,11 @@ observes the pending duties left by the operand's calls. -/
 def eval (c : Expression.Source) (expr : Surface.Expr) : Action Datum := do
   match expr with
   | .literal _ w => return .atom (.literal w.toUInt64)
-  | .unary op (.literal _ w) =>
-    if op.text == "-" then return .atom (.literal (0 - w.toUInt64))
-    missing "unsupported unary literal"
+  | .unary op v =>
+    if op.text == "!" then return boolean (!(← truth (← eval c v)))
+    if let .literal _ w := v then
+      if op.text == "-" then return .atom (.literal (0 - w.toUInt64))
+    missing s!"unsupported unary '{op.text}'"
   | .boolean _ v => return boolean v
   | .name tok => lookup tok.text
   | .window parent site first stop =>

@@ -46,6 +46,13 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) (scope : Scope) 
      "Vive.Compiler.Correspondence.Marked.Body.Responds.residentsFirst",
      "Vive.Compiler.Correspondence.Marked.Body.Issues.residentsFirst",
      "Vive.Compiler.Correspondence.Marked.release_effect",
+     "Vive.Compiler.Correspondence.Marked.Body.State.transferredPrefix",
+     "Vive.Compiler.Correspondence.Marked.Body.ask_permitted",
+     "Vive.Compiler.Correspondence.Marked.Body.give_once",
+     "Vive.Compiler.Correspondence.Marked.Body.leave_permitted",
+     "Vive.Compiler.Correspondence.Marked.Body.State.markedOnError",
+     "Vive.Compiler.Correspondence.Marked.Body.State.terminalValues",
+     "Vive.Compiler.Correspondence.Marked.Ports.written",
      "Vive.Compiler.Correspondence.Marked.Body.fits_exact",
      "Vive.Compiler.Correspondence.Marked.Body.signedAdd_exact",
      "Vive.Compiler.Correspondence.Marked.Body.signedSub_exact",
@@ -53,16 +60,20 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) (scope : Scope) 
      "Vive.Compiler.Correspondence.Marked.Atom.window_value",
      "Vive.Compiler.Correspondence.Marked.Body.iteration"])
     ["Direct calls arise from the resolved source in lexical order, with the expected arguments. Their replies determine the branch and the value of each edited owner",
+     "Taking arguments are distinct and jointly transfer the innermost group of live duties. Each explicit owner has the nominal type required by its formal",
      "A propagation or explicit error starts cleanup with the owners remaining after operand evaluation and transfer",
      "Active resident loans and their locally opened parent adapters are released from the innermost outward before the first owner terminal",
-     "Each remaining marked owner reaches its designated finalizer exactly once in reverse acquisition order. A refusing replace terminal supplies the next error",
+     "A modeled trap finalizes each live duty in reverse acquisition order. A taking argument leaves the pending stack before either reply",
+     "An ordinary error requires prior disposition of unmarked owners. Each remaining marked owner reaches its designated finalizer. A refusing replace terminal supplies the next error",
      "Checked malformed payloads switch to trap cleanup. The public result matches the success value, carried error or trap of this source invocation"]
     ["Resolved source annotations, selected helper names and declared provider contracts, including parameter modes and active word shapes. Results from selected helpers use their declared layout",
      "An ordinary serial Reference invocation with the declared arity. Requests are observed at call preparation and publication at the worker return"]
 
 def claims (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) : List (String × Value) :=
   let marked := count c
-  if marked == 0 then [] else
+  if marked == 0 then
+    if involves c then [("ownerLifecycle",bodyClaim c q scope)] else []
+  else
     [("markedAcquisition", prefixClaim c q marked), ("markedCleanup", bodyClaim c q scope)]
 
 /-- Quickly rule out graphs with only Core or framed definitions before

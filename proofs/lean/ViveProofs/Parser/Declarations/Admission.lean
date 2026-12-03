@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frontend
-import ViveProofs.Parser.Declarations.Checked
-import ViveProofs.Parser.Declarations.Graph
+import ViveProofs.Parser.Declarations.Classification
 
 /-! Both the entry and imported modules pass the private-operation
     rules before the frontend produces an admitted graph. Their original
@@ -52,11 +51,14 @@ theorem admit_syntax (h : Frontend.admit graph catalog options = .ok front) (mem
     (rules : ProgramRules g) : Grammar.Lexer.Syntax g "program" unit.label unit.source (readerProfile unit.label unit.source) :=
   (parseModule_tree_iff.mp ⟨read,plain⟩).checked (admit_validated h member) rules
 
+theorem admit_graph_value (h : Frontend.admit graph catalog options = .ok front) (member : unit ∈ graph.modules)
+    (read : readGraphUnit unit.label unit.source unit.path = .ok (unit.parsed,none)) (rules : ProgramRules g) :
+    GraphValue unit.label unit.source unit.parsed ∧ Grammar.Lexer.Syntax g "program" unit.label unit.source .value :=
+  validated_graph read (admit_validated h member) rules
+
 theorem admit_graph_syntax (h : Frontend.admit graph catalog options = .ok front) (member : unit ∈ graph.modules)
-    (read : readGraphUnit unit.label unit.source unit.path = .ok (unit.parsed,none))
-    (plain : WithoutFrames unit.parsed.declarations.toList) (rules : ProgramRules g) :
-    Grammar.Lexer.Syntax g "program" unit.label unit.source .value := by
-  obtain ⟨_,_,lexed,_,parsed⟩ := graph_value_iff.mp read
-  simpa [readerProfile,lexed] using admit_syntax h member parsed plain rules
+    (read : readGraphUnit unit.label unit.source unit.path = .ok (unit.parsed,none)) (rules : ProgramRules g) :
+    Grammar.Lexer.Syntax g "program" unit.label unit.source .value :=
+  (admit_graph_value h member read rules).2
 
 end ViveProofs.Parser.Declarations
