@@ -10,6 +10,17 @@ The mandatory-element corpus calls Rust's real clone implementations, checks ori
 
 The Rust method inventory marks concat, join and its deprecated connect alias limited. These procedures accept nested vectors and borrowed typed separators. Other Rust `Borrow` receivers and string joins need separate providers.
 
+## Run the word and partial-clone checks
+
+From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.
+
+```sh
+export CC=gcc RUSTC=rustc
+out=$(mktemp -d)
+lake env python3 bench/slice-join/check.py "$PWD" "$out/words"
+lake env python3 bench/slice-join/held_check.py "$PWD" "$out/owners"
+```
+
 ## Original join instructions
 
 Clang 18.1.3 compiled the word provider, the generic clone cursor instantiated at word, and the matched C++ provider with O3 and x86-64-v3. Rust used 1.88.0 at the same target. Each caller constructs the same nested rows, enters its actual join worker, then independently drains and checks the complete result. The inclusive Callgrind region starts at the named worker and includes result allocation. Input construction and output verification are outside that worker. [Instruction counts](results/instructions.tsv) · [Worker binding and replay](profile.py)

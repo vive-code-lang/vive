@@ -12,8 +12,10 @@ AVIO streams, side-data allocation and size backpatching.
 Configure the pinned build with `--enable-libvive-mov-color`. The public
 HEIF case uses the `xstack` filter for its image grid.
 
+Use the [paired build paths](../../libraries.md#choose-the-build) and run from the Vive root. Set `SAMPLES` to the root of your [FATE sample tree](../../upstream/fate/README.md).
+
 ```sh
-python3 ports/ffmpeg/avformat/mov_color/check.py STOCK VIVE --samples FATE_SAMPLES
+python3 ports/ffmpeg/avformat/mov_color/check.py "$STOCK" "$CHECKED" --samples "$SAMPLES"
 ```
 
 The public comparison checks the original 632-byte HEIF profile in MOV and

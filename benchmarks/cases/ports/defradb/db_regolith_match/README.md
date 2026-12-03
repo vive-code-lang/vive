@@ -1,5 +1,14 @@
 # Regolith overlapping LZ4 matches
 
-From the repository root, run `./benchmarks/bench check defradb-regolith-overlap` to check this workload or `./benchmarks/bench run defradb-regolith-overlap` to time it. Maintained shapes: `defradb-regolith-overlap`.
+`defradb-regolith-overlap` expands a 96-byte match in an initialized 128-byte output buffer. Calls cycle through distances of 2, 4, 8 and 13 bytes. At distance 2, a seed of `AB` generates `ABAB…` because the forward copy reads the bytes it just wrote. The decoder handles distance 1 through a separate fill operation. The suite reports time per **copied byte** and reuses the seeded buffers. [Case definition](case.toml) · [Decoder adapter](../../../../../ports/defradb/regolith_lz4/upstream.patch)
 
-The safe decoder lends its initialized output slice to the forward match copier. The benchmark uses 96-byte overlapping matches at distances 2, 4, 8 and 13. These constructed inputs exercise the dependency on earlier writes. Offset-one fills have a separate caller path. Checks compare every output byte with repetition of the original seed and preserve the prefix written before a short-view refusal. The retained 30-SSTable study measured guest instructions for complete decoder loops, including the sink's initialization policy. Its captured match distribution is unavailable in this repository. [Adapter and original loop](../../../../../ports/defradb/regolith_lz4/upstream.patch) · [Historical measurement](../../../../../ports/defradb/regolith_lz4/README.md)
+From the repository root, use the [suite](../../../../README.md) to check the copies or time the four distances together.
+
+```sh
+./benchmarks/bench check defradb-regolith-overlap
+./benchmarks/bench run defradb-regolith-overlap
+```
+
+Before timing, the [driver](workload.cpp) repeats bytes from the original seed to predict the whole buffer and checks the returned cursor. With only three bytes available, it checks the exact written prefix, the untouched suffix and the caller's preserved cursor.
+
+The [captured SSTable study](../../../../../ports/defradb/regolith_lz4/README.md) counted guest instructions across complete decoder loops on 30 blocks, including sink initialization. The four distances here are constructed inputs. The original distribution of match distances is unavailable.

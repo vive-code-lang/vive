@@ -1,6 +1,22 @@
 # Moving production procedures to Surface
 
-The [initial production lift](../../../results/2026-11-16-surface-lift/README.md) compares the same physical frames before and after the source move. The [native frontend study](../../../results/2026-11-16-native-surface/README.md) profiles compilation and traces previously slower translations into their callers. Run the commands from the repository root after building the Core tools with `./dev build`. The native comparisons need Clang. Linux also needs GNU objcopy. Only the token recount needs tiktoken.
+The lift study asks whether rewriting a procedure body in Surface changes its public result, the state it leaves in its caller, or the cost of compiling and executing the caller. It compares two bodies with the same physical frame under **one** compiler. To compare **two compiler revisions** on the same source, use the [frontend cutover study](../surface_frontend_cutover/README.md).
+
+## Pick a source pair
+
+The original [Core baseline](https://github.com/vive-code-lang/vive/tree/2d03dfdce94e42611aa15a46066918e850d6ec19) and [authored Surface checkout](https://github.com/vive-code-lang/vive/tree/a7b4ca09c06273d3737f395df4454a6d0c299414) contain the matched files. The [candidate selector](qualify.py) searches for framed `surface {` or `surface ->` bodies and looks up the original procedure by file and name. It requires identical frame declarations. Run the original screen from its authored checkout with the baseline available in Git. For another matched pair, use `--base REV` and limit `--paths` to the affected files. Check the selected procedures in the report before interpreting the timings.
+
+| Question | Measurement |
+| --- | --- |
+| Are the results and writes the same at both success and refusal? | `qualify.py` observes arguments through a generated caller and compares native text. |
+| Do the public callers still behave the same? | `consumers.py` builds the reachable callers, then `caller_runtime.py` times the changed ones using those products. |
+| Does the source move affect build time? | `compile.py` measures fresh export, Clang and package builds. `applications.py` measures the corresponding application exports. |
+| How does checking scale with procedure count or body size? | `scaling.py` varies the number of procedures. `--body-only` varies the operations in one body. |
+| What do the original screens show? | [Restore the archived observations](#recount-the-published-cohorts) and feed the matched files to `report.py`. |
+
+## Run the observers
+
+The [initial production lift](../../../results/2026-11-16-surface-lift/README.md) compares the same physical frames before and after the source move. The [native frontend study](../../../results/2026-11-16-native-surface/README.md) profiles compilation and traces previously slower translations into their callers. For the native frontend commands below, start at the root of the [measured compiler checkout](https://github.com/vive-code-lang/vive/tree/f1fbf06bffc354795010c95ec83bb134c0f40e7b) and build its Core tools with `./dev build`. The [original lift driver](https://github.com/vive-code-lang/vive/blob/a7b4ca09c06273d3737f395df4454a6d0c299414/benchmarks/studies/core/surface_lift/README.md) describes the earlier Python frontend. The native comparisons need Clang. Linux also needs GNU objcopy. Only the token recount needs tiktoken.
 
 ```sh
 (cd core && lake build surfaceFrontendClock)
@@ -20,6 +36,8 @@ python3 "$study/applications.py" --work "$work/apps" --output "$work/app-compile
 `consumers.py` finds public word-result callers in changed files and in direct importers. It compiles each root with its whole import graph, including other private helpers. `caller_runtime.py` runs changed roots through the emitted C signatures and compares their results and writable buffers. An external provider requires its normal host adapter and may be absent from this standalone study.
 
 `compile.py` times checked loading, complete C export of the fresh-result roots, separate Clang compilation, a cold package build, a no-op build and a one-helper edit. Its independent-body cohort keeps the real body text while qualifying local procedure names. Pass `--authored a7b4ca09c` to freeze the original 108 bodies for a compiler comparison. `applications.py` times export of selected unchanged applications with their authored dependencies. `scaling.py` varies procedure count in a single file and in four-procedure imported files. The native frontend clock reads the graph once, then times parsing and lowering in process for both Core and Surface, consuming the located instruction lines. The end-to-end commands also include process startup, file loading and Core admission. The earlier Python study timed the physical-body lowerer inside a warmed interpreter.
+
+## Recount the published cohorts
 
 The archived screens include candidates that remained in Core. Restore `surface-lift-20261116` with `python3 scripts/artifacts.py restore surface-lift-20261116`. The raw reports retain individual samples, both outcomes, input counts and the original candidate patches. The checked-out Git revision supplies the landed source. `report.py` accepts repeated input files per host and compares matched cases on both machines. It accepts identical instructions or two qualifying native runs, and records any application regression attributed to a single candidate. Pass `--tokens` in an environment with tiktoken to recount landed source, including its full physical frame.
 

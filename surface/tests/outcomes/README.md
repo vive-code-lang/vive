@@ -1,15 +1,21 @@
 # Tagged result boundary control
 
-Before extending Surface with `Result`, keep a returned error distinct from a scalar trap. This hand-authored Core fixture returns two named words: tag 0 with a success payload, or tag 1 with error code 7. Both alternatives are ordinary successful returns at the Core ABI. Its private failure path returns false and publishes neither word. This tests a candidate representation; it does not implement Surface `Result`, choose a universal error policy or change scalar-0's existing ABI.
+This handwritten Core fixture isolates the two-output calling convention used by the first Surface `Result` experiment. Use it to diagnose a disagreement at the host boundary. For the complete path from Surface source, use the generated Result cases. [Core fixture](tagged.vive) · [Surface cases](../results/README.md)
 
-`Reference.lean` uses the existing public `runHostObserved` API and its named outputs. Core's word-only `nativeC reference` CLI intentionally accepts a single result; it is not the multi-result reference route. The C harness supplies two distinct aligned writable result pointers and checks that both remain unchanged on failure.
+| Input word | Native return | Published tag and payload |
+| --- | --- | --- |
+| 0 | true | `1, 7` (ordinary error) |
+| 1 through 10 | true | `0, input` (success) |
+| 11 or larger | false | Both output pointers retain their sentinels |
 
-Independent cases: input 0 returns tag 1 / payload 7; inputs 1 through 10 return tag 0 / the input; 11 and larger words take the private failure path. Clang and GCC each passed 16 named-output reference cases and 48 native observations at `-O0`, `-O2` and with AddressSanitizer/UndefinedBehaviorSanitizer. An admitted mutation changes only the success tag; the independent oracle detects the incorrect alternative even though the payload is unchanged. Input admission, result representation, ordinary failure and modeled/native faults remain separate contracts.
+The Lean observer reads the two named outputs with `runHostObserved`. The C caller provides separate aligned, writable pointers. The last row exercises the fixture's private Core `err` path. The mutation flips the tag while preserving the payload so that the caller can detect a wrong alternative. [Reference observer](Reference.lean) · [C caller](adapter.c)
+
+From the repository root, run `./dev build` with the pinned Core toolchain. Put its `lake` on your path and use a C compiler with address and undefined-behavior sanitizers.
 
 ```sh
-python3 surface/tests/outcomes/replay.py --cc clang --lake /path/to/pinned/lake --artifacts /tmp/surface-outcomes --report /tmp/surface-outcomes.json
+work=$(mktemp -d)
+python3 surface/tests/outcomes/replay.py --lake lake --cc gcc \
+  --artifacts "$work/outcomes" --report "$work/report.json"
 ```
 
-Use Core's pinned toolchain and build `vive` and `nativeC` first. The fixture deliberately uses a private Core `err` path as the candidate trap transport; it does not inject a modeled machine fault or a native fault. The two result pointers are distinct, valid and writable. No resource-valued result, automatic cleanup, production ABI choice or language-level Result implementation is established by this control.
-
-The [retained observations](../../../docs/spec/results/surface-outcomes.json) keep both compiler/reference runs and the mutation result, with their exact finite scope.
+The replay checks 16 Reference cases and 48 native observations across O0, O2 and the sanitized build. The report also records whether the wrong-tag mutation was detected. [Retained Clang and GCC observations](../../../docs/spec/results/surface-outcomes.json)

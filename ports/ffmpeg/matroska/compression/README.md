@@ -12,6 +12,9 @@ padding and output publication. FFmpeg supplies allocators and the selected
 decompressor ABI. The LZO call can use the shared AVUtil Surface provider.
 [Decompression](decode.vive) · [LZO](../../avutil/lzo/)
 
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root.
+
 ```sh
 python3 ports/ffmpeg/matroska/compression/check.py --stock "$STOCK" --checked "$CHECKED" \
     --work "$WORK/content" --report "$WORK/content.json"

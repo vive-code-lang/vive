@@ -11,8 +11,10 @@ Enable `--enable-libvive-mov-stereo` on pinned FFmpeg. An independent
 configuration can also enable `sphere-formats` and `sphere-mux` for the nested
 projection. Run the same comparison against either configuration.
 
+Use the [paired build paths](../../libraries.md#choose-the-build) and run from the Vive root. Set `SAMPLES` to the root of your [FATE sample tree](../../upstream/fate/README.md).
+
 ```sh
-python3 ports/ffmpeg/avformat/mov_stereo/check.py STOCK VIVE --samples FATE_SAMPLES
+python3 ports/ffmpeg/avformat/mov_stereo/check.py "$STOCK" "$CHECKED" --samples "$SAMPLES"
 ```
 
 The reader comparisons include multi-box updates, partial packets, rejected

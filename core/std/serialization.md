@@ -1,6 +1,6 @@
 # Formatting and serialization
 
-The checked libraries operate on bytes. No foreign grant is needed. In a [package](../design/packages.md), select the modules you use.
+Use `format` to produce decimal text, `json` to encode or decode a UTF-8 string token, and `serialization` to put a length before arbitrary bytes. All three are checked libraries and require no native grant. Select the modules you need in `vive.toml`. [Package guide](../design/packages.md)
 
 ```toml
 [dependencies]
@@ -9,18 +9,41 @@ std = { modules = ["format", "json", "serialization"] }
 
 ## Decimal words
 
-`format_decimal value → data` returns the unsigned decimal form in an owned `buffer<u8>`. `format_signed value → data` interprets the same word as a signed 64-bit integer. Both produce the shortest representation without a terminator. Drop the buffer when finished.
+`format_decimal value → data` formats an unsigned 64-bit word. `format_signed value → data` interprets those bits as a signed 64-bit integer. For example, the all-ones word produces `18446744073709551615` or `-1`, respectively. Both return the shortest decimal representation in an owned `buffer<u8>` without a terminator. Drop the buffer after use, including if a later copy refuses. [Formatting source](format.vive) · [Caller with cleanup on both exits](../tests/integration/packages/codecs/lib.vive)
 
-For existing storage use `ascii_write_decimal dst at value → next`. Parse an unsigned field with `ascii_decimal src limit → value`. It rejects overflow, empty input, signs and trailing characters.
+For existing storage, `ascii_decimal_width value → digits` gives the number of bytes to reserve for an unsigned value, including one byte for zero. `ascii_write_decimal dst at value → end` writes digits from right to left and returns the position after the last digit. For input, `ascii_decimal src limit → value` accepts a complete unsigned decimal field up to and including `limit`. It refuses an empty field, a sign, trailing characters or overflow. [Decimal parser and writer](ascii.vive)
 
 ## JSON strings
 
-`json_quoted_len src → size` validates UTF-8 and counts the complete quoted representation. `json_quote src dst at → next` checks room before it writes. It escapes quotation marks, backslashes and control bytes.
+Positions and lengths count bytes. Use `json_quoted_len` when allocating a destination, and pass `at` to `json_quote` to append a token to an existing message. [JSON implementation](json.vive)
 
-`json_unquote src at dst → next size` decodes one string from the indicated input position into the destination prefix. It handles short escapes, UTF-16 surrogate pairs and literal UTF-8. It refuses malformed UTF-8 and unpaired surrogates. The destination can contain a partial result after refusal. On success `next` is the input position after the closing quote and `size` counts output bytes. Callers parsing a complete token can compare `next` with the input length. These operations handle string tokens only.
+| Operation | Success | Refusal |
+| --- | --- | --- |
+| `json_quoted_len src → size` | Counts the escaped representation including both quotation marks. | Malformed UTF-8 or length overflow. |
+| `json_quote src dst at → next` | Writes the token at `at`, escaping quotation marks, backslashes and control bytes. Returns the position after the closing quote. | Checks UTF-8 and available room before writing. |
+| `json_unquote src at dst → next size` | Reads one token at `at`. Decodes short escapes, UTF-16 surrogate pairs and literal UTF-8 into the first `size` bytes of `dst`. | Malformed escapes, unpaired surrogates, invalid UTF-8 or insufficient space can leave a partial result in `dst`. |
+
+For the input bytes `"a\n"` starting at offset 0, decoding returns `next = 5` and `size = 2`. The output is `a` followed by a newline. To require exactly one token in the input, check `next == src.len`. When parsing a larger message, resume at `next`.
 
 ## Binary frames
 
-`frame_write src dst at → next` stores a canonical unsigned LEB128 length followed by the original bytes. It checks space for the entire frame before writing it. `frame_read src at → first count next` validates the length and complete payload. It returns indices so callers can borrow the original payload as `src[first,count]`. An empty payload occupies one zero byte.
+A frame contains the payload length as canonical unsigned LEB128 followed by exactly that many bytes. Each length byte carries seven bits, least significant group first. Its high bit marks another group. An empty payload encodes as `00`. A 128-byte payload starts with `80 01`. [Frame source](serialization.vive) · [Integer codec](leb128.vive)
 
-`uleb64_read src at → next value` decodes one canonical unsigned word. It refuses redundant or overflowing encodings. `uleb64_write dst at value → next` and `uleb32_write dst at value → next` encode a word directly. A short write can leave an encoded prefix. The 32-bit operation rejects values outside its range.
+| Operation | Result |
+| --- | --- |
+| `frame_write src dst at → next` | Checks space for the length and the entire payload before writing. Returns the first byte position after the frame. |
+| `frame_read src at → first count next` | Validates the length and presence of all payload bytes. Borrow the original payload as `src[first,count]`, then resume at `next`. |
+| `uleb64_read src at → next value` | Reads one canonical unsigned word. Truncated, redundant and overflowing encodings refuse. |
+| `uleb64_write dst at value → next`, `uleb32_write dst at value → next` | Write a number directly. A short destination can retain an encoded prefix. The 32-bit writer checks its value range first. |
+
+For example, `02 68 69 00` contains the bytes of `hi` followed by an empty frame. Reading at 0 returns `first = 1`, `count = 2`, `next = 3`. Reading at 3 returns `first = 4`, `count = 0`, `next = 4`. Both reads use the same input storage.
+
+## Call the codecs from a host
+
+The [example manifest](../tests/integration/packages/codecs/vive.toml) exports decimal, JSON, frame and integer functions. With the package tools built, run this command from the repository root to generate a static library and its C declarations.
+
+```sh
+./vive build core/tests/integration/packages/codecs --kind static -o /tmp/libcodecs.a --header /tmp/codecs.h
+```
+
+The `codecs` function in the [native integration test](../tests/integration/packages/check.py) shows the corresponding calls through Python's `ctypes`. It compares decimal output against Python integers and JSON string round trips against Python's JSON library, and checks frame boundaries, truncated payloads and malformed LEB128 input.

@@ -1,10 +1,8 @@
 # Signed domain admission: implementation path
 
-Read-only source review at `573e169d997b958024bb41aa2b0869f7f56c4f91`,
-November14,2026, by Shahzad/Codex-SignedDomainReview. No target build, experiment,
-new numeric default or native theorem follows. This is a cross-layer lead;
-the current Surface remains nonnegative. Native plain-record entries are the
-smaller immediate integration opportunity; signed semantics remain a follow-up.
+For a domain with a negative lower bound, Surface requires both endpoints to fit a signed 64-bit integer. For example, a domain containing −1 and 2⁶³ exceeds that range. The [signed domain rule](../../surface/spec/SPEC.md#s-numeric-005) defines the arithmetic and word representation. The [signed scalar fixture](../../surface/tests/numeric/signed/README.md) shows the difference between a negative value printed by the CLI and the bits a native caller receives.
+
+The sections below record Shahzad/Codex-SignedDomainReview's source inspection of [the November 14, 2026 compiler](https://github.com/vive-code-lang/vive/tree/573e169d997b958024bb41aa2b0869f7f56c4f91). Its Surface parser accepted only nonnegative domains. At the time the review favored integrating plain-record entries first and proposed how to add signed arithmetic later. The proposed sequence and implementation gaps describe that revision.
 
 ## Existing Core mechanisms
 
@@ -20,16 +18,16 @@ establish a separate independent qualification of signed divmod or checked add.
 
 ## Surface work and preserved contracts
 
-- [Parser](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/parser.py) reads negative endpoints then rejects
+- [Parser](https://github.com/vive-code-lang/vive/blob/573e169d997b958024bb41aa2b0869f7f56c4f91/surface/compiler/parser.py) reads negative endpoints then rejects
   them; unary minus is separately rejected. A signed extension needs both paths.
-- [Checking](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/checking.py) uses Python // and % for constants.
+- [Checking](https://github.com/vive-code-lang/vive/blob/573e169d997b958024bb41aa2b0869f7f56c4f91/surface/compiler/checking.py) uses Python // and % for constants.
   Those operations disagree with toward-zero division for negative operands.
-- [Lowering](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/lowering.py) assumes unsigned domain guards,
+- [Lowering](https://github.com/vive-code-lang/vive/blob/573e169d997b958024bb41aa2b0869f7f56c4f91/surface/compiler/lowering.py) assumes unsigned domain guards,
   ordering, underflow, multiplication overflow and logical right shift. Shared
   emission inherits that expression machinery.
-- [JSON wire](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/json_wire.py) supports negative big-integer
+- [JSON wire](https://github.com/vive-code-lang/vive/blob/573e169d997b958024bb41aa2b0869f7f56c4f91/surface/compiler/json_wire.py) supports negative big-integer
   encoding but its input decoder admits only unsigned large strings. Standalone
-  input validation and [run observation](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/native_driver.py)
+  input validation and [run observation](https://github.com/vive-code-lang/vive/blob/573e169d997b958024bb41aa2b0869f7f56c4f91/surface/compiler/native_driver.py)
   also need an explicit semantic-to-word encoding/decoding contract.
 - Existing Core word transport can carry two's-complement bits. This does not
   select the Surface ABI interpretation, storage representation or C signed types.

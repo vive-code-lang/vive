@@ -1,40 +1,50 @@
 # Using and upgrading the CPU profiles
 
-Start with a [native project](../../core/design/packages.md) for a program, test or library. Put public types and logical `fn` definitions in braced modules, or write the corresponding indented procedures. A package can also contain value functions and physical Core procedures. The [Surface](../../surface/spec/SPEC.md#typed-cpu-programs) and [Core](../../core/spec/SPEC.md#typed-cpu-programs) references describe the checked contracts shared by those forms.
+Start with the [package guide](../../core/design/packages.md) to build a program, library or test. A package can combine braced Surface modules, indented logical procedures and physical Core procedures. Core checks the selected declarations together. For a native build, the compiler emits C and invokes the host toolchain. An exported entry must satisfy the host ABI as well as the language rules. [Surface CPU rules](../../surface/spec/SPEC.md#typed-cpu-programs) · [Core CPU rules](../../core/spec/SPEC.md#typed-cpu-programs)
 
 ## Supported targets
 
-| Interface | Linux x86-64 | macOS arm64 | Boundary |
-| --- | --- | --- | --- |
-| Source checking and Core Reference | Supported | Supported | Reference executes modeled operations. Foreign code requires a model or a native caller. |
-| Native CPU programs, tests and libraries | Supported | Supported | The package compiler emits C and invokes the host C toolchain. Use the host's headers, linker and libraries. |
-| Fixed scalars, C objects and scoped C or Rust borrows | Supported | Supported | The selected export must admit all types and exits. The caller supplies live objects with the declared alignment, validity and separation. |
-| Borrowed plugin interfaces | Supported | Supported | Use the matching table and state. Keep the library loaded for all calls. See the [plugin example](../../core/tests/integration/open_interface/README.md). |
-| Files, TCP, child processes and synchronized tasks | POSIX and pthreads | POSIX and pthreads | The root package grants the declaring modules. The providers and OS implement the effects. |
-| Source debugging and language server | Native debug information and LSP | Native debug information, dSYM and LSP | Optimizations can combine or remove source sites. |
-| Experimental owning Rust adapter | Selected little-endian ELF profiles | Outside the supported profile | Separate from borrowed exports. See [VC-013](../../core/spec/SPEC.md#vc-013). |
+The paired CPU profile supports the following interfaces on **Linux x86-64** and **macOS arm64**. Check the requirements of the interface your program uses.
 
-The matrix describes the intended interfaces. A run qualifies only the recorded host, toolchain, revision and cases. CPU-specific assembly, ambient floating-point operations and vector instructions have their own target requirements. Portable packed word operations can use scalar lowering. A cross-compilation does not establish execution on the destination. The standalone numeric control can emit a Wasm kernel. Full CPU packages on Wasm, Windows and devices are outside this edition.
+| Interface | What the caller or build supplies |
+| --- | --- |
+| Source checking and Core Reference | A checked procedure and valid inputs. Reference executes modeled operations. Use a model or a native caller for foreign code. |
+| Native programs, tests and libraries | A C compiler, headers, linker and libraries for the target. CPU-specific assembly, ambient floating-point operations and vector instructions have their own requirements. Portable packed word operations can use scalar code. |
+| C objects and scoped C or Rust borrows | A matching declaration and live objects with the required alignment, validity and separation. Each export must support the selected input types and both exits. [Host rules](../../core/spec/SPEC.md#vc-013) |
+| Borrowed plugin interfaces | A matching table and state, with the library loaded throughout the calls. [Plugin example](../../core/tests/integration/open_interface/README.md) |
+| Files, TCP, child processes and synchronized tasks | POSIX and pthreads. The root package grants the declaring modules. The OS and its providers perform the operations. [Service example](../../examples/durable-kv/README.md) |
+| Debugging and editor queries | Native debug information and the language server. macOS builds can supply a dSYM. Optimization can merge or remove source sites. [Debugger](../../core/design/debugging.md) · [Editor](../../editors/vive/README.md) |
+
+The experimental **owning Rust adapter** supports selected little-endian ELF profiles on Linux x86-64. For macOS arm64, choose a supported borrowed export. See [VC-013](../../core/spec/SPEC.md#vc-013) for admission and provider obligations.
+
+The [Python wheel guide](../../python/README.md) lists the hosts on which you can install the compiler. To qualify the resulting program for a deployment target, run the [release clients](#release-checks) on that target. The standalone [numeric research compiler](../vive/18-domain-frontend.md) has its own Wasm kernel target. Full CPU packages on Wasm, Windows and devices fall outside this paired profile.
 
 ## Compatibility policy
 
-Vive is a research language. Pin the compiler and standard library by Git revision for a reproducible release. Record the paired edition and contract revision, the native target, compiler flags, grants and dependency revisions. Keep the application manifest and `vive.lock` together. The lock records selected dependencies and revisions. Editable files still come from the working tree.
+Pin the compiler and standard library to a Git revision for a reproducible release. Keep `vive.toml` and `vive.lock` together. Record the paired edition and contract revision, target, flags, native grants and dependency revisions. The lock captures dependency selections. An editable dependency's contents come from its working tree.
 
-| Boundary | Compatibility rule |
+| Boundary | What to review during an upgrade |
 | --- | --- |
-| Source | An additive change preserves the meaning of previously supported programs. A change to accepted syntax, value interpretation, authority, lifetime or observable behavior that breaks existing programs requires a new edition, a contract revision and migration instructions. A correction to prose alone can retain both numbers. |
-| Public procedure | Review qualified identity, type parameters, requirements, access modes, exit payloads, loan origins and effects. Compare `vive package interface DIR` or the logical `signature` query before updating callers. A changed implementation must still satisfy the published contract. |
-| Native ABI | Publish the generated header with the matching library. Preserve public symbols, object layout and calling convention for an ABI-compatible update. Regenerate client declarations when any of these changes. Internal worker names and frames are compiler choices. |
-| Packages and caches | Rebuild `.vpkg` archives and native clients with the selected compiler and target after an incompatible change. An archive contains trusted compiler output. Internal caches and intermediate formats carry no cross-revision compatibility promise. |
-| Persistent data | Define byte order, field widths, tags, validation and migration in the application's codec. An in-memory `repr C` layout includes target padding and does not define a portable file or wire format. |
+| Source | An additive change preserves the meaning of supported programs. A breaking change to syntax, authority, lifetime, value interpretation or observable behavior needs a new edition, contract revision and [migration instructions](CHANGES.md). An editorial correction can retain both numbers. |
+| Public procedure | Compare qualified names, type parameters, requirements, access modes, exit payloads, loan origins and effects. Use `./vive package interface DIR` for a package or the [signature query](../../surface/EDITING.md) for a declaration. A new implementation must satisfy its published contract. |
+| Native ABI | Ship the generated header and matching library together. An ABI-compatible update preserves public symbols, object layout and calling convention. Regenerate client declarations when those change. Internal worker names and frames belong to the compiler. |
+| Packages and caches | Rebuild compiled `.vpkg` archives and native clients for the chosen compiler and target after an incompatible change. Treat an archive as trusted compiler output. Regenerate caches and intermediate files across incompatible revisions. |
+| Persistent data | Specify byte order, widths, tags, validation and migration in the application codec. An in-memory `repr C` object includes target-specific padding. Test the new reader against data written by the previous release. |
 
-A larger accepted source profile can expose an ambiguity in an earlier program. Check the diagnostic, qualify the selected declaration or spell out its argument types. Keep public signatures explicit. Use `val`, `edit`, `take` and returned origins to communicate custody in a logical frame. Native grants belong in the final host's manifest. Adding a dependency never authorizes its native effects by itself.
+If a newly accepted declaration makes a call ambiguous, inspect the diagnostic, qualify the intended declaration or give explicit argument types. At a public boundary, make `val`, `edit`, `take` and returned origins clear in the signature. Review the final application's native grants whenever the selected providers change.
 
 ## Release checks
 
-1. Review the [changes](CHANGES.md) since the pinned edition. Preserve stable rule IDs and the previous evidence when broadening a profile.
-2. Run `./vive deps DIR`, review any changed selections and update the lock deliberately. Run `./vive check DIR --locked`, `./vive build DIR --locked` and `./vive test DIR --locked`.
-3. On each target being qualified, run `python3 scripts/specs.py --cpu-conformance /tmp/vive-cpu.json` from the repository root. The [conformance table](../../core/spec/SPEC.md#cpu-conformance) maps each executable client to its contracts. Both paired references derive the table from the [manifest](compatibility.json). The report records each actual status, standard output and standard error.
-4. Run the applicable independent [Core and reader checks](README.md#normal-commands). Compare real service behavior and persisted output across upgrades. The [durable key-value study](../../benchmarks/studies/durable_kv/README.md) exercises journal recovery and concurrent commits separately from timing.
+1. Review the [changes](CHANGES.md) since the pinned edition. Identify the affected public declarations, host clients and stored formats.
+2. From the repository root, run `./vive deps DIR` with the package directory in place of `DIR`. Review the selections. Use `./vive lock DIR` to record a deliberate change. Run `./vive check DIR --locked`, `./vive build DIR --locked` and `./vive test DIR --locked`. The [package tutorial](../../core/design/packages.md) includes a project with both a program and a test.
+3. On each deployment target, install the [Core toolchain](../../core/README.md#try-it) and Clang, a linker and Rust. The package client exercises ThinLTO. On Linux, if `ld.lld` is on `PATH`, it must be able to read the LLVM bitcode produced by your Clang. An “Unknown attribute kind” diagnostic includes the producer and reader versions. Select a compatible linker in `PATH` and rerun the harness. Run the CPU harness from the repository root. It builds the tools and executes the clients mapped to the shared rules in the [conformance table](../../core/spec/SPEC.md#cpu-conformance).
 
-A successful compiler build, a fixture pass, a native run and a theorem provide different evidence. The scheduler certificate covers its modeled projection. Native C rendering, foreign implementations, linker behavior, filesystems and devices remain separate trust boundaries.
+   ```sh
+   report_dir=$(mktemp -d)
+   python3 scripts/specs.py --cpu-conformance "$report_dir/cpu.json"
+   ```
+
+4. Check the exit code. The report records the revision, host, toolchains and every client's status, stdout and stderr. A failed client appears in the report with its command. A setup failure before the clients start can stop the harness before it writes a report. Keep the report for each target with the release evidence.
+5. Run the [affected Core and reader checks](README.md#normal-commands) and exercise your application on the destination host. For a storage service, test journal recovery and concurrent commits across the upgrade. The [durable key-value study](../../benchmarks/studies/durable_kv/README.md) shows how to check those outcomes independently of timing.
+
+A target run qualifies its recorded cases and toolchain. For a formal claim, identify the particular theorem, modeled operations and assumptions. Native code generation, foreign providers and the OS each have their own trust boundary. [Proof coverage](../../core/design/checked-declarations.md#check-proof-coverage)

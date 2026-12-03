@@ -1,10 +1,11 @@
 # Explicit cleanup policies in a counted reader
 
-These two new informed clients use existing S-OWNER-012/R2 syntax: one marked
-acquisition outside the loops, explicit keep/replace on ordinary failure, and an
-explicit consuming close on success. No new grammar, import facade or runtime
-root is proposed. **At source freeze both were unrun. A separate 14-actor smoke at `aa82f4cb3`
-now passes normal Source/API, emission and actual Core admission. The [first-try qualification](results/summary.json) now passes at `c599152ab`.**
+Two readers differ in which error they return when both a read and its
+cleanup fail. The keep policy preserves the read error, and replace selects
+the close error. Both acquire the resource before the loop and consume it on
+close. The initial admission check at `aa82f4cb3` covered 14 commands. The
+[later execution](results/summary.json) at `c599152ab` checked seven histories
+per policy against handwritten Core.
 
 Both retain all five domains, three typed bindings, trap finalizer, exact
 shadow/count/continue algorithm, public idle control and real private relay.
@@ -61,14 +62,18 @@ Reference and native O2 for each positive policy group. Wrong policies must
 refuse on the third Reference history after two successes, before native export.
 This tests intent through independent behavior; neither policy is a type error.
 
+To inspect the saved run, restore its files into this study's `results/`
+directory. From the repository root, follow the [artifact setup](../../../../docs/artifacts/README.md#restore-evidence)
+and run the command below.
+
 ```sh
-.venv/bin/python -B surface/authoring/resources/using-count/qualify.py \
-  --source-revision FULL_CLEAN_PRODUCER_HEAD \
-  --lake /absolute/path/to/actual/lake \
-  --build-report /absolute/path/to/actual-ab2-build.json \
-  --runtime-root docs/research/results/surface-custody-context/focused-edited-runtime/raw/normal/run \
-  --output .local/object-model-research/using-count-qualification-01
+python3 scripts/artifacts.py restore using-count --from release
 ```
+
+The [summary](results/summary.json) identifies the producing source and the
+Core tools built at `ab2abe195`. Running the producer again requires
+the historical build report and matching tools. See the [recorded command](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/authoring/resources/using-count/README.md#focused-policy-qualification). The runtime inputs for that command belong to the separate
+`focused-edited-runtime` restore group.
 
 Expected target count is 208, including the E05 regressions. No completed broad
 1,064-actor campaign is repeated. Five owned O2 executables must retire after

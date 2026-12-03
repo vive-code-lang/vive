@@ -17,14 +17,16 @@ audio plane and channel-layout APIs, allocator, CPU alignment and media
 reference operations. The scheduler and muxer continue to call the public
 `sq_*` functions.
 
-Run the following with a configured stock build in `stock` and a scratch
-directory in `out`. The audio jobs require PCM, AAC and asetnsamples.
+The audio jobs require PCM, AAC and asetnsamples.
+
+Follow the [command test setup](../README.md#prepare-command-tests) to set `STOCK` and `WORK`.
 
 ```sh
-python3 ports/ffmpeg/fftools/qualify.py --stock-build "$stock" --out "$out" ffmpeg_sync_queue
-python3 ports/ffmpeg/fftools/sync_queue/check.py "$stock/ffmpeg" "$out/ffmpeg" --audio
-python3 ports/ffmpeg/fftools/sync_queue/check_native.py "$stock" "$out"
-python3 ports/ffmpeg/fftools/sync_queue/check_trace.py "$stock" "$out"
+CHECKED="$WORK/sync_queue"
+python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --out "$CHECKED" ffmpeg_sync_queue
+python3 ports/ffmpeg/fftools/sync_queue/check.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg" --audio
+python3 ports/ffmpeg/fftools/sync_queue/check_native.py "$STOCK" "$CHECKED"
+python3 ports/ffmpeg/fftools/sync_queue/check_trace.py "$STOCK" "$CHECKED"
 ```
 
 The short-buffer CLI fixture uses one interleaved input to give both queues the

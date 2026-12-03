@@ -1,5 +1,7 @@
 # Deques, maps and sets of owned records
 
+Use `hash-map-owned-grow` for the map lifecycle. Compare `hash-set-owned-grow-4096` with `hash-set-owned-reserved-4096` to isolate the set’s reservation policy at a fixed size. The study below includes the deque and a second set of measurements with permuted keys. [Run a collection comparison](../collections/README.md#measure-a-change) · [Case definition](../../../benchmarks/cases/stdlib/hash/std_hash_owned_set/case.toml)
+
 These workloads time the complete collection lifecycle, including the destruction of items left inside. Compare [checked Vive](../../std/), [C++20](collections.cpp) and [Rust](collections.rs) standard libraries. The native binaries call the same scalar ABI and return a digest of values they read.
 
 - [Deque](deque.vive): push `n` records at the back, remove the first half, alternate `n` front/back insertions, then alternate `n` back/front removals. This wraps and grows the ring while it holds live records. Each pop folds the moved record's tag and both owned payload words. The remaining half is destroyed in the deque. Vive and Rust start at capacity four; `std::deque` chooses its own blocks and has no reserve API, so only the growing case is comparable.
@@ -10,10 +12,11 @@ Each [key and value](records.vive) owns a separate two-word heap array. For inde
 
 The map stores a cached hash, key and value in each occupied bucket. The set stores keys in indexed slots and follows bucket chains in a separate word array. Both implement their algorithms in [checked Vive source](../../std/owned-collections.md). The [earlier layout trial](bucket-layout.tsv) compared two map layouts while the set still shared the map. The [marker trial](set-marker.tsv) compared an empty mapped value with a word in that older set.
 
-Run from `core/` with the pinned Lean toolchain, Clang, Clang++ and Rust. Choose a Linux CPU in the machine's affinity mask:
+Run from `core/` with the pinned Lean toolchain, Clang, Clang++ and Rust. Set `BENCH_CPU` to an available CPU in the Linux affinity mask. Build the exporter before running the standalone driver.
 
 ```sh
-CC=clang CXX=clang++ RUSTC=/usr/local/bin/rustc python3 bench/owned-collections/run.py --out /tmp/vive-owned-collections --cpu 30
+lake build vive nativeC
+CC=clang CXX=clang++ RUSTC="$(rustup which --toolchain 1.88.0 rustc)" python3 bench/owned-collections/run.py --out /tmp/vive-owned-collections --cpu "$BENCH_CPU"
 ```
 
 The [runner](run.py) checks nine counts, including zero, odd counts and the two timed sizes, against an independent [Python model](oracle.py). At the seven smallest counts the Vive reference interpreter must agree as well. A separate glibc build interposes allocation calls; it checks that payload allocations were materialized and that allocations and frees balance. Allocation tracing and language histories are disabled for timing.
@@ -45,7 +48,9 @@ The previous published set/Rust ratios were 1.545 and 1.448 at 4,096 and 1.288 a
 
 ## Set allocation and lookup cost
 
-The [separate glibc audit](set_heap.py) relinks each timed set object with an [allocation observer](set_heap.c). The observer poisons the two words of every 16-byte request, reads them back before free, and compares their histogram with the expected key payloads. All three implementations produced the exact expected histogram of 12,289 payloads at 4,096 and 196,609 at 65,536 in both modes. Every allocation was freed. Peak is the sum of requested bytes simultaneously live inside the invocation. Allocator overhead and unused heap pages are outside this measure. [Raw counts, histograms and peaks](set-heap.tsv)
+For a fresh allocation comparison, follow the [32- and 512-key runtime study](../../../benchmarks/studies/runtime/README.md#peak-live-bytes-and-payloads). Its report counts successful live resizes separately from new allocations. To audit the larger workloads, use the standalone commands at the end of this section with the objects from your own build. The table below reports the October 26 run at `8d1aa9d`.
+
+The [separate glibc audit](set_heap.py) relinks each timed set object with an [allocation observer](set_heap.c). The observer fills each fresh 16-byte key allocation with 0xff bytes. It reads both words before release, and the checker compares their histogram with the expected key payloads. All three implementations produced the exact expected histogram of 12,289 payloads at 4,096 and 196,609 at 65,536 in both modes. Every allocation was freed. Peak is the sum of requested bytes simultaneously live inside the invocation. Allocator overhead and unused heap pages are outside this measure. [Raw counts, histograms and peaks](set-heap.tsv)
 
 | Records | Capacity | Vive peak bytes | C++ peak bytes | Rust peak bytes |
 |---:|---|---:|---:|---:|
@@ -58,7 +63,7 @@ At 65,536, Vive made 16 backing allocations with growth and two with reserve, in
 
 In the 4,096 reserved trace, Vive executed 4.36 million instructions against Rust's 4.10 million. Callgrind counted 730,737 versus 529,733 writes and simulated 32,931 versus 21,300 L1 read misses and 11,650 versus 3,043 conditional branch misses. The generated Vive lookup takes the candidate key from its slot to compare it and restores it after a miss or membership hit. These counts describe the work done and do not assign elapsed time to an individual cause. [Instruction and cache profiles](profile.tsv)
 
-After running the benchmark, reproduce the separate observations from `core/`:
+After running the standalone benchmark, collect a fresh heap report at 4,096 and 65,536 keys from `core/`. The second command profiles instructions and requires Valgrind with Callgrind.
 
 ```sh
 python3 bench/owned-collections/set_heap.py --bin-dir /tmp/vive-owned-collections --out /tmp/set-heap.tsv

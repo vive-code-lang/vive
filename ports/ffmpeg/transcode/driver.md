@@ -30,11 +30,11 @@ The checked source uses the existing `foreign trusted nounwind` scalar ABI and a
 
 ## Checking the driver
 
-Run the compiler custody check independently of FFmpeg, then exercise the linked command against matched stock and checked FFmpeg builds:
+After the [linked client setup](README.md#build-a-linked-client), run the compiler custody check and the decoder comparison from the repository root. Only the second command requires FFmpeg.
 
 ```sh
-python3 ports/ffmpeg/transcode/custody_check.py --report /tmp/transcode-custody.json
-python3 ports/ffmpeg/transcode/check.py --stock-build "$STOCK" --ffmpeg-build "$VIVE" --report /tmp/transcode.json
+python3 ports/ffmpeg/transcode/custody_check.py --report "$WORK/transcode-custody.json"
+python3 ports/ffmpeg/transcode/check.py --stock-build "$STOCK" --ffmpeg-build "$FFMPEG_BUILD" --report "$WORK/transcode.json"
 ```
 
 The first command checks the source ownership rules; the second builds or accepts the public and diagnostic clients and tests actual decoder behavior. Use `--public` and `--diagnostic` to test binaries already built from the intended revision.

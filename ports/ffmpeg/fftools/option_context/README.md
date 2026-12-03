@@ -10,7 +10,13 @@ enumerates devices, selects a filter device and computes CPU soft and hard
 limits. Field defaults, printing, device backends, allocation and the OS call
 retain their native implementations.
 
-Build with fftools/qualify.py and the ffmpeg_option_context package. Run
-check.py with the stock and checked executables. Run check_native.py with the
-stock and checked build directories to exercise four simulated platform
-configurations and compare tracked resource releases, help masks and devices.
+The native check exercises four simulated platform configurations and compares tracked resource releases, help masks and devices.
+
+Follow the [command test setup](../README.md#prepare-command-tests) to set `STOCK` and `WORK`.
+
+```sh
+CHECKED="$WORK/option_context"
+python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --out "$CHECKED" ffmpeg_option_context
+python3 ports/ffmpeg/fftools/option_context/check.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg"
+python3 ports/ffmpeg/fftools/option_context/check_native.py "$STOCK" "$CHECKED"
+```

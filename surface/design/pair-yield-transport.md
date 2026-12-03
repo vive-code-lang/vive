@@ -1,71 +1,36 @@
-# Pair-yielding iterator requirement and transport options
+# Reading both the key and value of a map entry
 
-This note satisfies the joint delivery plan's section-2 requirement: identify
-one concrete client need for both a stored key and value, try typed `std.map`
-first, and state the result and ownership shape to agree with Core for
-`drain_next` and `into_next` if the word hashmap is required.
+Use typed `std.map` for a catalog walk that needs both fields of each entry.
+Choose the operation according to who should own the fields after the call.
+[Typed map guide](../../core/std/map.md)
 
-## The requirement
-
-A word-keyed catalog walk that prints every stored key with its value needs,
-per entry, both the key and the value at the same time. Typed `std.map`
-already serves this: `iter_next(view,cursor,key,value)` lends a key and value
-until their last use, and `drain_next(held,key,value)` transfers one pair.
-The typed route is the first recommendation; no word-hashmap transport is
-needed for clients that can use typed keys and values.
+| Operation | What a successful step gives the caller |
+| --- | --- |
+| `iter_next(view,cursor,key,value)` | Borrowed references to both fields. Keep the same view as the cursor advances. End the loans before editing the map. |
+| `drain_next(held,key,value)` | Ownership of the key and value. The caller must settle each field it owns. |
 
 ## When the word hashmap is required
 
-The word facades exist for word-domain programs where the key and value are
-already words (IDs, offsets, packed handles). For those clients the pair has
-no separate sum type today. Three transports were considered:
+The brace `std.hashmap` facade exposes ownership transfer into a drain or
+consuming iterator, length queries and finalizers. It has no public
+`drain_next` or `into_next`. Its `drain_finish_empty` can return the map
+only if the drain is already empty. Acquiring a nonempty drain through this
+facade therefore leaves destructive release as the way to settle it.
+[Public declarations](../std/hashmap.vive) · [Resource contract](../spec/SPEC.md#owning-word-map-resource-operations)
 
-1. **Flat named outcome** (the `map_remove_entry` pattern): a named sum
-   `DrainYield { Ok(Key,Value), Err(Empty) }` whose success arm receives
-   two distinct Core word outputs and whose exhaustion arm carries a
-   singleton. The existing edit-owner provider binder accepts this shape.
-   A [private defining-module replay](../tests/stdlib/hashmap-pair/QUALIFIED.md)
-   executed both producers through Reference and native C.
-2. **Core pair-packing wrapper**: a Core procedure packing (key, value) into
-   one word. Loses information for full-range words; rejected.
-3. **Two separate results** (key-then-value calls): doubles the call count,
-   cannot be atomic, and the second call can observe a mutated container.
-   Rejected.
+A private experiment bound the Core operations in an isolated copy of the
+defining module. A named alternative carries the two full-width words on a
+successful step and an empty marker on exhaustion. The iterator retains its
+backing on each path. This allows a single step to transfer a pair without
+losing any bits or advancing twice. An earlier attempt to import the binding
+failed visibility checking. [Private pair replay](../tests/stdlib/hashmap-pair/QUALIFIED.md)
 
-## Proposed contract (subject to the joint review)
+## Borrowing just keys or values
 
-```vive
-pub sum DrainYield {
-  Ok(Key, Value),
-  Err(Empty)
-}
-pub drain_next(edit drain:Drain)->DrainYield = map_drain_next[word,word];
-pub into_next(edit iter:MapInto)->MapIntoYield = map_into_next[word,word];
-```
+The provider binder requires each argument of a carrier for a borrowed
+iterator to be a word. The Core projections `MapOnlyKeys` and
+`MapOnlyValues` introduce a third, nominal mode argument. The binder
+therefore refuses those carriers before registering a role for the brace
+facade. [Carrier checks](../../core/Vive/Surface/Provider/Prepare.lean)
 
-The Err arm carries the exhaustion singleton. The Ok arm transfers each
-resident word to the caller exactly once, and the iterator retains its
-own backing through both exits.
-
-## Status
-
-Typed `std.map` satisfies the demonstrated workflow. The private
-word-hashmap replay establishes the candidate transport for joint review.
-The selected application workflow determines whether to expose it.
-
-## Disposition: hashmap projections are unsupported through this transport
-
-Sol's implementation audit (2026-11-24) confirmed the borrowed-iterator
-transport requires every carrier argument to be `.word`
-(`anchoredCarrier` in `Provider/Prepare.lean`), while the genuine
-`HashMapProjection<word,word,MapOnlyKeys>` / `MapOnlyValues` carriers
-carry a fixed mode nominal as their third argument. The
-`map_keys`/`map_values` acquisitions therefore refuse at admission and
-the role never registers.
-
-Disposition: the hashmap keys/values projections remain **unsupported**
-through the lexical-iterator transport until the binder either
-supports catalog-validated fixed-mode nominals (with complete carrier
-equality and separate key/value gates) or Core provides word-only
-projection wrappers. Do not claim they work through this path. The
-deque `range` acquisition is unaffected (plain word arguments).
+[Earlier design and implementation notes](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/pair-yield-transport.md)

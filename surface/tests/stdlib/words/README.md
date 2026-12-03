@@ -37,7 +37,7 @@ there is no implicit package resolver. It guards captured source, HEAD and Core
 tool identities. This qualification uses fixture HEAD plus captured working
 sources and prebuilt Core tools, not a clean implementation commit or fresh Core
 build. The immutable
-[private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+[evidence release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
 retains `stdlib-words-linux-20261113.tar.gz`: 181 files / 1,518,325 bytes
 (327,008 compressed), SHA256
 `566bfe1279ef2fb84316549bae799119ed3eb4aedd6df4a53f6dc20f820d7272`.

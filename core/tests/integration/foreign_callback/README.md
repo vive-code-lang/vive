@@ -1,155 +1,79 @@
 # Scoped callbacks from C
 
-A C provider can drive a sequence of calls into a checked Vive worker. Bind
-the provider in the module that owns the grant.
+[`score`](lines.vive) passes a Vive closure to the [C line scanner](client.c). C finds each line and lends its bytes back to the closure, which counts rows and returns the line length multiplied by the row number. C sums the weights. When C returns, `score` adds the final row count from the closure's edited state.
+
+## Run the native client
+
+From the repository root, use the [Core toolchain](../../../README.md#try-it), Python 3.11+, a C11 compiler (`CC`) and `ar`.
+
+```sh
+./dev build vive nativeC packageCore
+python3 core/tests/integration/foreign_callback/check.py
+```
+
+The [runner](check.py) links the same C client against direct exports and a static package. It checks grant and declaration errors and exercises these paths.
+
+| Call | What the client observes |
+| --- | --- |
+| `score` on `a\nbb\nccc` with limit 3 | The weights are 1, 4 and 9. The final row count is 3, so the result is 17. |
+| Same input with limit 2 | The third callback refuses. Both its output and the caller's final output retain their previous values. |
+| `score` on empty input | C makes zero callbacks. The result is 0. |
+| `cancel` on nonempty input | The callback faults. The fault propagates past the caller's ordinary refusal handler and leaves the output untouched. |
+| [`weighted`](typed.vive) with bias 21 | C lends a record with key 7 and a slice whose first weight is 3. The named callback computes 21 + 7 × 3 = 42. |
+
+Success prints `Scoped callback, repeated edits, refusal, fault and borrowed typed C payloads passed`. Run `./dev check source` for the surrounding source-form suite.
+
+## Contract
+
+The `via` clause binds a C driver to a checked callback target. In the [line scanner declaration](lines.vive), the first input is the editable callback state.
 
 ```vive
 interface Visitor {
     fn line(edit self:Self, part:bytes) -> weight:word;
 }
 
-extern c noescape walk<C>(edit ctx:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>;
+extern c noescape walk<C>(edit visitor:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>;
 ```
 
-The first input is the state of the callback. It can be a nominal value or
-a shared reference. A method call specializes on that input. The remaining
-driver parameters have their ordinary scoped C representation. For example,
-the generated provider header declares the equivalent of
+The provider header replaces `visitor` with a typed function pointer and an opaque context pointer. The remaining inputs use the [scoped C ABI](../../../spec/SPEC.md#vc-013).
 
 ```c
 bool visit_lines(bool (*line)(void *, const uint8_t *, size_t, uint64_t *),
                  void *ctx, const uint8_t *data, size_t len, uint64_t *sum);
 ```
 
-The [C provider](client.c) splits its input into lines and calls
-`line(ctx, data + start, length, &weight)` for each one. The
-[Vive closure](lines.vive) uses an editable row counter and a captured
-limit. The [typed example](typed.vive) calls a named worker with a shared
-context, a borrowed C record and a slice of words.
+Core checks the target's signature, its access to the receiver and whether the receiver stays live on success and refusal. The receiver can be a nominal value or a shared reference. Callbacks cannot return a loan to C. The wrapper stages fresh outputs and publishes only the values promised on the selected exit. An ordinary refusal returns `false` to C, which may stop or continue. A fault stops later calls on that context and propagates to Vive even if C reports success.
 
-## Contract
-
-Core checks the selected procedure, its input and output types, access to
-the context, and its occupancy on success and refusal. The context must
-survive both ordinary exits. A callback cannot return a loan to C. Fresh
-outputs are staged and copied only on the promised exits. A fault stops
-further execution of the callback in this invocation and propagates to the
-Vive caller even if C reports success.
-
-The provider is trusted. It must invoke the callback synchronously on the
-calling thread, pass the original opaque pointer, honor the declared
-layouts, lengths and exclusive access, and never unwind through the
-boundary. It may invoke the callback zero or more times before returning.
-It must not retain the callback, the context or any borrowed input.
-The memory behind an argument handed to the callback must remain valid
-until that invocation returns. An ordinary refusal returns `false` to C.
-The driver decides whether to stop or continue.
-
-Use `nativeC export-many --interface` with `--trust-foreign-module` for
-the declaring file. Include the generated `.providers.h` and `.abi.h`
-in the C client. A package records the grant under `[native].trust`.
-The Reference interpreter does not execute C providers.
-
-Build `vive`, `nativeC` and `packageCore`, then run
-`python3 core/tests/integration/foreign_callback/check.py` from the root.
-The test links the same client against direct C exports and a static package.
+C must pass the original `ctx`, invoke the callback synchronously on the calling thread and keep each borrowed argument valid until the callback returns. It must respect layouts, lengths and exclusive access, release all borrowed pointers by the end of the call and return without unwinding. The [native runner](check.py) uses `nativeC export-many --interface` with `--trust-foreign-module` for the declaring file. The client includes its `.providers.h` and `.abi.h`. A package records the grant under `[native].trust`.
 
 ## Ownership at the provider boundary
 
-Run `lake env lean --run tests/integration/foreign_callback/Ownership.lean`
-from `core/` after building the library. This reads the actual checked
-callback examples and the linked KV service. Its scripted provider supplies
-OS responses and the choice to wait or proceed at a lock. The Reference
-machine runs the Vive instructions.
+The [Lean fixture](Ownership.lean) runs the checked callback examples and the linked [key-value service](../../../../examples/durable-kv/README.md) in the reference interpreter. A scripted provider supplies OS responses and lock decisions. From the repository root, run `./dev check host` to build its proof dependencies and run the fixture with the host clients. After that build, rerun the Lean fixture alone from `core/`.
 
-[Provider.Step](../../../Vive/Core/Reference/Provider/Call.lean) extends
-Reference at a prepared native call. With no provider it agrees with the
-ordinary interpreter in both directions. A failed window preflight leaves
-the caller, memory and provider state unchanged. If the provider itself
-refuses, it can already have written permitted bytes. The original parent
-view returns on both edges.
+```sh
+lake env lean --run tests/integration/foreign_callback/Ownership.lean
+```
 
-[Provider.certify](../../../Vive/Core/Reference/Provider/Boundary.lean)
-checks each concrete C declaration and any synchronous callback body.
-The [ownership proof](../../../Vive/Core/Reference/Provider/Environment.lean)
-uses the host's typed staged outputs and the declaration's actual
-`Foreign.exitWrites`. It composes over nested calls and any number of ordinary
-callback returns. It accounts for edits to an owned receiver, exact retention
-of a referenced receiver, and [whole-buffer transfer](../../../Vive/Core/Reference/Provider/Transport.lean).
-When only the receiver can carry owning storage into a callback,
-[resource accounting](../../../Vive/Core/Reference/Provider/CallbackAssets.lean)
-also follows its allocations and releases. The model accounts for the
-consumed receiver on a callback fault. An ordinary refusal can return
-an edited receiver, as the test with an owned buffer demonstrates.
-The [worker rule](../../../Vive/Core/Reference/Provider/Worker.lean) also bounds
-byte edits to the entry permissions of a worker with fresh scalar outputs.
-A declared [effect](../../../Vive/Core/Reference/Provider/Observation.lean)
-names the handle and mode from the prepared arguments, or the fresh handle
-from a successful creation.
+[`Provider.Step`](../../../Vive/Core/Reference/Provider/Call.lean) extends reference execution at a prepared native call. With no provider, it agrees with ordinary execution in both directions. A window that fails its bounds check prevents the provider call and leaves memory and provider state intact. Once the provider runs, its permitted edits can survive refusal. The caller recovers its parent view on either ordinary exit.
+
+| Question | What the model establishes |
+| --- | --- |
+| Which values does the caller recover? | [`Provider.certify`](../../../Vive/Core/Reference/Provider/Boundary.lean) checks the declaration and any callback body. The [ownership proof](../../../Vive/Core/Reference/Provider/Environment.lean) follows typed outputs and `Foreign.exitWrites` through nested calls and repeated callbacks, including an edited owned receiver, a retained referenced receiver and [whole-buffer transfers](../../../Vive/Core/Reference/Provider/Transport.lean). |
+| What happens to storage held by the callback? | When the receiver is the only input that can own storage, [resource accounting](../../../Vive/Core/Reference/Provider/CallbackAssets.lean) follows its allocations and releases. Refusal can return an edited receiver. The model accounts for a consumed receiver on fault. |
+| Which bytes and handles can the worker affect? | For a worker with fresh scalar outputs, the [worker rule](../../../Vive/Core/Reference/Provider/Worker.lean) bounds byte edits by the permissions granted at entry. Each [effect](../../../Vive/Core/Reference/Provider/Observation.lean) names a handle and mode from the prepared inputs or a handle from a successful creation. |
 
 ## Journal writes before acknowledgement
 
-The [control-flow proof](../../../Vive/Core/Reference/Provider/Requires.lean)
-checks that reaching the call to `acknowledge` in `journal.execute` requires
-a successful `vv_os_sync`. This applies even if execution later faults or
-never returns. The [scheduler projection](../../../Vive/Core/Reference/Provider/Requires/Scope.lean)
-starts when the invocation enters a selected worker and records its provider
-replies through nested calls. Waiting, earlier invocations and activity in
-sibling workers contribute no replies. The selected worker must stay active
-without forking or returning from that invocation during the observed interval.
+In the [KV journal](../../../../examples/durable-kv/journal/journal.vive), reaching `acknowledge` in `journal.execute` requires a successful `vv_os_sync`, even if execution later faults or runs indefinitely. The [control-flow proof](../../../Vive/Core/Reference/Provider/Requires.lean) uses the [scheduler projection](../../../Vive/Core/Reference/Provider/Requires/Scope.lean) of the selected invocation. This projection includes provider replies from nested calls. It excludes waits, earlier invocations and sibling workers. The selected worker must remain active without forking or returning during the observed interval.
 
-[Journal.scheduled](../../../Vive/Examples/DurableKV/Journal.lean)
-also proves which descriptor was synced and how much the provider reported
-writing. The reader `Vive.Examples.DurableKV.journal?` resolves the linked targets and
-matches four checked bodies against the proved control flows. It requires
-the write and sync leaves to have the specified external symbols.
-`Vive.Examples.DurableKV.guardsAck` checks every incoming edge and the operands at each
-acknowledgement. These are optional proof readers. A change to a matched
-body can require a new proof even when the new program is correct.
+For a packet whose length fits in a word, assume each successful write reports at most the offered length. The [loop proof](../../../Vive/Examples/DurableKV/Loop.lean) shows that every write in a successful commit takes the remaining suffix and reports a positive count. The counts sum to the packet length. An empty packet needs zero writes. [`Journal.scheduled`](../../../Vive/Examples/DurableKV/Journal.lean) ties the subsequent successful sync to the descriptor of the store passed to acknowledgement. The result covers requested ranges, reported counts and the sync reply. Physical persistence depends on the storage provider and filesystem.
 
-For a packet whose length fits in a word, the host must report a count no
-larger than the offered view on every successful write. The
-[loop proof](../../../Vive/Examples/DurableKV/Loop.lean)
-then shows that each write in a successful commit took the remaining
-suffix, succeeded and reported a positive count. The counts sum to the
-original view length. Sync follows those writes and succeeds on the file
-descriptor projected from the store passed to acknowledgement. An empty
-view needs no writes. This result covers the requested ranges and reported
-counts. It says nothing about the bytes actually stored on disk.
-
-The test redirects commit refusal to acknowledgement and separately makes
-sync read the wrong field. Both changes invalidate the corresponding proofs.
-It also replays short writes, sync refusal, a write refusal after a prefix
-and a successful write reporting zero bytes.
+The optional `Vive.Examples.DurableKV.journal?` proof reader resolves linked targets, matches four checked bodies to the proved control flows and checks the external write and sync symbols. `Vive.Examples.DurableKV.guardsAck` checks incoming edges and operands at each acknowledgement. A change to a matched body may require a new proof. The fixture redirects commit refusal to acknowledgement and changes the field supplied to sync in separate graphs. Both fail certification. It also replays short writes, sync refusal, write refusal after a prefix and a successful write reporting zero bytes.
 
 ## Shared buffers across workers
 
-[Shared.balanced](../../../Vive/Core/Reference/Provider/Shared.lean) covers
-every successful prefix of a certified hosted schedule. It counts owners,
-opaque tokens and storage capacity across the running workers, suspended
-callers, returned frames, external cells and released values. The starting
-memory must fund the live capacity. Hosts must satisfy their typed ABI
-obligations. Each changed owning buffer must belong to a recognized
-single-buffer transfer.
+The [lock model](../../../Vive/Core/Reference/Provider/Shared/Model.lean) follows the handle named by each declared effect. Creation stores a typed buffer in the cell. Acquisition transfers it to a worker and prevents another acquisition or close while the worker holds it. Release transfers a buffer of the same type back to the cell, including any edits. Close returns the current buffer. A refusal transfers nothing. While the worker holds the buffer, the bitwise copy in the native mutex carries no ownership.
 
-The [model](../../../Vive/Core/Reference/Provider/Shared/Model.lean)
-recognizes the lock's declared effects and actual word handle. Creation
-stores a complete typed buffer. Acquisition hands it to a worker. Nobody
-can acquire or close that cell again until release returns a buffer of the
-same type. Closing returns the current buffer. A refusal transfers nothing.
-While the cell is held, its bitwise copy in the native mutex struct carries
-no custody. The ledger records the worker's physical input and output, even
-when the worker edits its contents. At each handle the initial resident
-followed by the supplied buffers equals the sequence of retrieved buffers
-followed by the final resident.
+[`Shared.balanced`](../../../Vive/Core/Reference/Provider/Shared.lean) accounts for owners, opaque tokens and capacity after every successful prefix of a certified hosted schedule. It includes running workers, suspended callers, returned frames, external cells and released values. For each handle, the initial resident followed by the supplied buffers equals the retrieved buffers followed by the final resident. The starting memory must fund the live capacity, the host must meet its typed ABI obligations, and each changed owning buffer must participate in a recognized single-buffer transfer.
 
-The modeled provider follows these rules by construction. The combined
-test uses the scheduled KV workers, allows both nested launches, only the
-outer launch, or neither, and refuses packet allocation. A separate PUT
-exercises waiting, release, closure and sync refusal. Both borrowed packet
-views share a region with sentinel bytes outside their permitted ranges.
-
-These proofs depend on the declared ownership, byte access and callback
-obligations of each host. They do not verify C, the OS, external resource
-uniqueness, durability, or callback fault propagation. The native test
-above exercises the fault path separately.
+The fixture schedules KV workers with both nested launches, only the outer launch, or neither. It also refuses packet allocation. A separate PUT exercises waiting, release, close and sync refusal with two borrowed views in one region and sentinel bytes outside their ranges. These results assume the host respects ownership, byte access and callback lifetimes. C execution, OS effects, external resource uniqueness, durability and callback fault propagation are outside the proof. The native client exercises fault propagation directly.

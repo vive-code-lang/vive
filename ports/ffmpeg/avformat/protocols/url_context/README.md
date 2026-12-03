@@ -13,8 +13,10 @@ leaves the transport with its caller. Accepted clients are released on
 adoption failure. The lower-level retry procedure preserves datagram
 semantics, including valid zero-length frames and nonblocking reads.
 
-Run `python3 check.py BUILD` with matching `BUILD/{stock,vive}` FFmpeg
-configurations and the checked library under `BUILD/link`. The observer
+From the Vive root, set `OUT` to the directory containing the [paired builds](../../../libraries.md#choose-the-build). Select `--enable-libvive-url-context` in the candidate for [`libavformat/avio.c`](ffmpeg.patch).
+
+Run `python3 ports/ffmpeg/avformat/protocols/url_context/check.py "$OUT"` with matching `$OUT/{stock,vive}` FFmpeg
+configurations and the checked library under `$OUT/link`. The observer
 compares callback order, propagated options, partial progress, interruption,
 timeout, EOF and seek restoration. FFmpeg copies a real input, and FFprobe
 compares its packet records. The client observer exercises flush and close

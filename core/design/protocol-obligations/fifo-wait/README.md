@@ -2,7 +2,7 @@
 
 One task holds both ends of an empty channel. It sets a word to 11 and tries to receive before sending. Both return paths close both endpoints, so this program passes ordinary ownership checking and native compilation. Swapping the send and receive makes the program return 11. [Receive first](receive-first.vive) · [Send first](send-first.vive)
 
-A closed client can now ask a separate source checker for a turn bound before native emission. It also identifies reachable waits after branches and allocation failures. [Sequential checker and native entrypoint](../fifo-progress/README.md)
+Ordinary admission checks who closes the endpoints on each exit. To check whether this program can reach an exit, try the [bounded FIFO checker](../fifo-progress/README.md). It can find a blocked receive after a branch or an allocation refusal. The [Core protocol contract](../../../spec/SPEC.md#vc-010) describes the assumptions for the separate network check.
 
 The Lean check parses each source document, checks its actual host grants and inspects the instruction image. It extracts the order of the two blocking operations on the success path. The existing capacity-one FIFO network checker accepts both endpoint assignments, refuses receive-first and admits send-first. A single task can legitimately hold both endpoints. [Network checker](../../../Vive/Deadlock.lean) · [Source projection](Fifo.lean)
 
@@ -12,9 +12,14 @@ The Linux replay builds the generated C and stock pthread runtime with Clang 18 
 
 For Surface, the choice of progress rule depends on channel semantics. The capacity-one network proof can use one completing schedule when each channel has a unique sender and receiver. A library that allows competing receivers needs a rule that accounts for their choices. An admission guarantee on foreign pthread or socket adapters also needs a correspondence between the library operations and the actual adapter.
 
-Run on Linux from `core` with the pinned toolchain and readable child-process wait channels.
+## Observe the blocked receive
+
+From `core/` on Linux, use the [pinned Lean toolchain](../../../lean-toolchain), Python 3, `clang-18`, and `gcc-13` with ASan/UBSan. The replay reads `/proc/<pid>/wchan` for its own children. It stops each parked child after observing the wait.
 
 ```sh
-lake build nativeC Vive.LowLevelRun Vive.Deadlock
-python3 design/protocol-obligations/fifo-wait/replay.py --core . --lean "$(command -v lean)" --out /tmp/vive-fifo-wait
+lake build nativeC Vive.Deadlock
+out=$(mktemp -d)
+python3 design/protocol-obligations/fifo-wait/replay.py --out "$out"
 ```
+
+Look for four physical waits, eight successes and eight injected I/O refusals. In `$out/commands.json`, each `wait/receive-first/` record contains the wait channel, one thread ID and exit `-15` from the harness's termination signal. The `success/send-first/` records show the control returning.

@@ -1,6 +1,10 @@
 # Faster repeated interface queries, with a cold cost
 
-Core's optional compiled declaration executable reduces this six-command Surface
+For current signature and declaration queries, use the
+[editing guide](../../EDITING.md). This study compares two ways the earlier
+Python frontend obtained provider declarations from Core.
+
+In the recorded trial the optional compiled executable reduced this six-command Surface
 workflow from a median **2.824 s to 1.336 s** after preparation. Its paired time
 ratio is 0.475: about 2.11x workflow speed, **not token efficiency**. Starting
 with empty Lake build caches reverses the result: **29.624 s interpreted versus
@@ -62,14 +66,15 @@ The current frontend is documented in the [Surface guide](../../README.md).
 
 The replay commands load the original observer and compiler together in a temporary
 checkout. `measure.py` uses the measured revision `044b8d1c`, and `verify.py`
-uses the public CLI replay revision `818170ae`. Pass a fresh output directory and
-the original Lean toolchain. New timing samples have the cache and machine state
-of the replay host.
+uses the public CLI replay revision `818170ae`. Git needs the selected commit
+locally. Run from the repository root with Python 3.12 and set `LAKE` to the
+absolute path to Lake from Lean 4.19.0. The observer builds both historical
+query engines. Inspect `report.json` for timings from the replay host.
 
 ```sh
+run=$(mktemp -d)
 python3 surface/authoring/declaration-query/measure.py \
-  --lake /path/to/pinned/lake --artifacts .local/declaration-query/new-run \
-  --report .local/declaration-query/new-run.json
+  --lake "$LAKE" --artifacts "$run/artifacts" --report "$run/report.json"
 ```
 
 The original measurement used an isolated checkout without concurrent compiler

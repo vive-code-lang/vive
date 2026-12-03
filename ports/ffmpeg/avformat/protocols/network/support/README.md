@@ -8,4 +8,6 @@ These procedures implement FFmpeg's network waits, listener and connection setup
 
 The native adapters provide platform sockets, poll events, the monotonic clock, address structures, FFmpeg interrupt/customization callbacks and diagnostics. TLS library initialization, Winsock initialization and error translation stay at that platform boundary.
 
-Run `python3 ports/ffmpeg/avformat/protocols/network/support/check.py BUILD` against matching stock and checked builds. The checker exercises the pinned no-proxy FATE fixture, host suffixes, IPv4/IPv6 listener ownership, timeouts, cancellation and descriptor cleanup. A saturated local listen queue exercises concurrent address attempts without contacting an external server. The [TCP](../../tcp/check.py) and [Unix/Gopher](../check.py) tests cover the registered protocols.
+From the Vive root, set `OUT` to the directory containing the [paired builds](../../../../libraries.md#choose-the-build). Select `--enable-libvive-network-support` in the candidate for [`libavformat/network.c`](ffmpeg.patch).
+
+Run `python3 ports/ffmpeg/avformat/protocols/network/support/check.py "$OUT"` against matching stock and checked builds. The checker exercises the pinned no-proxy FATE fixture, host suffixes, IPv4/IPv6 listener ownership, timeouts, cancellation and descriptor cleanup. A saturated local listen queue exercises concurrent address attempts without contacting an external server. The [TCP](../../tcp/check.py) and [Unix/Gopher](../check.py) tests cover the registered protocols.

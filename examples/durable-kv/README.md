@@ -1,36 +1,73 @@
 # A durable key-value server in Surface
 
-Start the server from the repository root on macOS or Linux. It prints the loopback port once it has locked and replayed the journal. Use port 0 to let the OS pick one.
+This server accepts TCP requests on `127.0.0.1` and keeps its index in memory. Each successful change appends one record to a journal. Restarting the server with the same file rebuilds the index, including the revision of each value. Any local client can read, change or delete a key, or stop the server.
+
+## Write a value and recover it
+
+On Linux or macOS, install Python 3.11+, the [pinned Lean toolchain](../../core/README.md#try-it) and a system Clang. From the repository root, build the package compiler.
 
 ```sh
-./vive build examples/durable-kv/service --bin kv -o /tmp/kv
-/tmp/kv /tmp/kv.log 7621 4
+./dev build packageCore
 ```
 
-In a second terminal, write a value, read it back and stop the server.
+Build `kv` in a fresh directory, then use the [study client](../../benchmarks/studies/durable_kv/correctness.py) to start two successive server processes. Each listens on a free port. The first writes `fruit` and stops. The second opens the same journal and reads `fruit`.
 
-```python
-import socket
-import struct
+<!-- vive:run -->
+```sh
+demo=$(mktemp -d)
+./vive build examples/durable-kv/service --bin kv -o "$demo/kv" > "$demo/build.json"
+python3 - "$demo" <<'PY'
+from pathlib import Path
+import sys
+from benchmarks.studies.durable_kv.correctness import GET, PUT, connect, exchange, request, service, stop
 
-with socket.create_connection(("127.0.0.1", 7621)) as client, client.makefile("rb") as replies:
-    for op, key, value in [(2, b"fruit", b"pear"), (1, b"fruit", b""), (4, b"", b"")]:
-        client.sendall(struct.pack("<2sBBHH", b"VK", 1, op, len(key), len(value)) + key + value)
-        status, count, revision = struct.unpack("<HHQ", replies.read(12))
-        print(status, revision, replies.read(count))
+demo = Path(sys.argv[1])
+for packet in [request(PUT, b"fruit", b"pear"), request(GET, b"fruit")]:
+    with service(demo / "kv", demo / "kv.log", workers=4) as (server, port, _):
+        with connect(port) as client:
+            print(exchange(client, packet))
+            stop(server, client)
+PY
 ```
 
-Restart with the same file to recover the data. Omit the first request to read the saved revision.
+```text
+(0, 1, b'')
+(0, 1, b'pear')
+```
+
+The client prints `(status, revision, value)`. The PUT acknowledges revision 1 and the GET recovers the value at that revision. Run just the Python command again with the same `$demo` to see revision 2.
+
+To serve the journal yourself, run `"$demo/kv" "$demo/kv.log" 0 4`. The arguments are the journal path, port and a positive worker count. Port 0 lets the OS choose a port. The server prints the bound port after it locks and replays the file. Each worker serves one connection at a time. Send a STOP request to shut it down.
+
+## Talk to the server
+
+Send an 8-byte request header followed by the key and value. In Python, the header is `struct.pack("<2sBBHH", b"VK", 1, op, len(key), len(value))`. Lengths count bytes. Keys are UTF-8, values are arbitrary bytes, and each field can hold up to 65,535 bytes.
+
+| Operation | Code | Request body | Successful reply |
+| --- | --- | --- | --- |
+| GET | 1 | Key | Stored value and the revision of its last PUT |
+| PUT | 2 | Key followed by value | New store revision |
+| DELETE | 3 | Key | New store revision |
+| STOP | 4 | Empty | Revision 0, followed by shutdown |
+
+Read the 12-byte reply header as `struct.unpack("<HHQ", header)` to get the status, value length and revision. Then read exactly that many bytes. Status 0 means success. A GET or DELETE for a missing key returns status 1 and leaves the store revision in place. For a malformed header or invalid UTF-8, the server replies with status 2 and closes the connection. A store error triggers shutdown and a status 3 reply.
 
 ## Four packages
 
-- [Service](service/server.vive) owns the listener, workers, cancellation and shutdown. A worker keeps its own buffers and handles one connection at a time.
-- [Wire](wire/wire.vive) checks the header and UTF-8 key. Its `Request` carries a sealed `Utf8Key` and, for PUT, a value slice. Both borrow the original packet. The worker can refill the buffer after those borrows end. GET, PUT, DELETE and STOP have codes 1 to 4. Keys and values can each hold 65,535 bytes. A reply status of 0 means success, 1 means absent, 2 means malformed input and 3 means a server error.
-- [Index](index/kv.vive) takes a validated key for each operation and stores owned keys and records. Lookup borrows the query and lends the stored value to the caller without allocating. The worker copies the value once into its reply before releasing the lock.
-- [Journal](journal/journal.vive) replays mutations and assigns revisions through the index. Each record includes the request, an inverted header and a CRC32. Recovery truncates a short tail and refuses a complete corrupt record.
+Follow a PUT through the [service manifest](service/vive.toml) and its dependencies.
 
-One mutex protects the index through the journal write and `fsync`. The [stream API](../../core/std/os.md#stream-ownership) issues a proof after each operation succeeds. A journal receipt holds the sync proof for this store's file and borrows the whole store. Acknowledgement consumes that receipt and reads the revision directly from the borrowed index. The checker rejects reusing the receipt or advancing the revision while the receipt is live. Failure to commit stops the service. A disconnected client may have committed without receiving its reply.
+```text
+worker                  under the store lock                            worker
+read and validate  →  update index → append record → sync → fill reply  →  send
+```
 
-This is a loopback example. Any client can stop the process. It accepts no remote connections and provides no authentication, compaction or multi-key transactions. The only trusted providers are [OS operations](../../core/std/os.vive) and [synchronization](../../core/std/sync.vive).
+1. The [service](service/server.vive) reads the request into a reusable worker buffer. [Wire](wire/wire.vive) validates the header and UTF-8 key. The sealed key and the value slice both borrow the packet until the request has been handled.
+2. Under the lock, the [index](index/kv.vive) stores an owned row with the next revision. On a GET, the index lends the stored value to the caller, who copies it into the reply before releasing the lock.
+3. The [journal](journal/journal.vive) writes the record and calls `fsync`. The resulting receipt borrows the exact store through its file. `acknowledge` consumes the receipt to put the revision in the reply. The checker rejects a second acknowledgement or a change of revision while the receipt is live.
+4. The service releases the lock before sending the reply. A failed commit stops the service. If the connection drops after the sync, the mutation can persist even though the client missed the reply.
 
-The [compiler tests](../../surface/tests/component/test_durable_kv.py) exercise invalid transfers and check the native addresses of the two PUT fields. Run the [application study](../../benchmarks/studies/durable_kv/README.md) to compare independent Rust and Clang C++ implementations, test crash recovery and run against precompiled packages.
+During replay, the journal checks each header against its bitwise inverse before trusting the lengths. It verifies the IEEE CRC32 and reapplies the mutation to the index. Recovery truncates an incomplete final record and refuses a complete corrupt record.
+
+The [journal proof](../../core/tests/integration/foreign_callback/README.md#journal-writes-before-acknowledgement) connects the successful write and sync reports to the file passed to `acknowledge`. The manifest trusts the [OS](../../core/std/os.md#stream-ownership) and [synchronization](../../core/std/sync.md) providers. Physical persistence depends on the filesystem.
+
+The [compiler tests](../../surface/tests/component/test_durable_kv.py) check invalid transfers and the native addresses of the borrowed PUT fields. The [application study](../../benchmarks/studies/durable_kv/README.md) exercises crash recovery, concurrent writes, injected sync failures and precompiled packages. It also compares the service with independent Rust and C++ implementations.

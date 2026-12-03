@@ -35,10 +35,18 @@
   narrow.addEventListener('change', () => { contents.open = !narrow.matches; });
   const filter = document.querySelector('#chapter-search');
   const count = document.querySelector('#chapter-count');
-  const links = [...document.querySelectorAll('.chapters a')];
+  const ruleLink = document.querySelector('#rule-match');
+  const links = [...document.querySelectorAll('.chapters a[href]')];
   const chapters = links.map(link => ({ link, text: document.querySelector(link.getAttribute('href'))?.closest('section')?.textContent.toLowerCase() || link.textContent.toLowerCase() }));
   function search() {
     const query = filter.value.trim().toLowerCase();
+    const rule = document.getElementById(query);
+    const exact = rule?.matches('.spec-body a[id]');
+    ruleLink.parentElement.hidden = !exact;
+    if (exact) {
+      ruleLink.href = '#' + rule.id;
+      ruleLink.textContent = 'Go to ' + filter.value.trim();
+    }
     let shown = 0;
     for (const chapter of chapters) {
       const match = !query || chapter.text.includes(query);
@@ -46,7 +54,8 @@
       if (match) shown++;
     }
     count.textContent = query ? `${shown} of ${chapters.length} chapters match` : `${chapters.length} chapters`;
-    if (!shown) count.textContent = 'No chapters match. Try a rule ID or a shorter phrase.';
+    if (exact) count.textContent = `Exact match and ${shown} matching chapters`;
+    else if (!shown) count.textContent = 'No chapters match. Try a rule ID or a shorter phrase.';
   }
   filter.addEventListener('input', search); search();
   document.querySelector('.chapter-filter').hidden = false;
@@ -58,7 +67,7 @@
       filter.value = ''; search(); filter.blur();
     }
   });
-  links.forEach(link => link.addEventListener('click', () => { if (narrow.matches) contents.open = false; }));
+  [ruleLink, ...links].forEach(link => link.addEventListener('click', () => { if (narrow.matches) contents.open = false; }));
   document.querySelectorAll('pre').forEach(pre => {
     const frame = document.createElement('div'); frame.className = 'code-frame';
     pre.replaceWith(frame); frame.append(pre);

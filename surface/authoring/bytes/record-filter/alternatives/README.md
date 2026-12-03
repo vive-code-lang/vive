@@ -77,7 +77,7 @@ only for that exact Git-blob-bound build report; case/word/observation decoders
 retain strict integer semantics. No producer, client, oracle or runtime result
 changed. The original reader failure remains retained.
 
-Both immutable evidence assets are in the private
+Both immutable evidence assets are in the
 [evidence release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05).
 The standard restore recovered all 1,148 primary and 12 verification members
 with exact bytes and permissions. The corrected reader passes on staged and

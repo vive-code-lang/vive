@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Demonstrates the std.vector facade: construction, push/pop, indexed
-// access, insertion, removal, capacity and release.
+// Build [5, 10, 20], remove the middle element and pop the last one.
 module stdlib_vector;
 import std.vector as v;
 

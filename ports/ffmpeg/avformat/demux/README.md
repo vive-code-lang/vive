@@ -14,4 +14,12 @@ The `format-demux` package replaces the implementation of FFmpeg 8.1.1's `libavf
 
 The `*_host.h` files connect checked workers to FFmpeg structs, allocations, AVIO operations and callbacks. The ordinary package uses the same public function signatures, packet references and return codes as FFmpeg.
 
-For an end-to-end comparison, run [info_check.py](info_check.py) with pristine and selected FFmpeg build directories, an FFmpeg FATE sample directory passed through `--samples`, and a scratch directory passed through `--out`. It compares streams, programs, chapters, options, codec metadata and the exact data returned by subsequent reads. [clock_check.py](clock_check.py), [fields_check.py](fields_check.py) and [read_check.py](read_check.py) exercise packet queues, wraparound, decoder delay and parser behavior. The [seek consumer](../seek/media_check.py) compares subsequent public packets on both seekable files and pipes.
+## Compare discovered streams
+
+Use the [paired build paths](../../libraries.md#choose-the-build) with `format-demux` in the candidate. Set `SAMPLES` to the root of the [FATE sample tree](../../upstream/fate/README.md). From the Vive root, run
+
+```sh
+python3 ports/ffmpeg/avformat/demux/info_check.py "$STOCK" "$CHECKED" --samples "$SAMPLES" --out "$WORK/info"
+```
+
+The [client](info_check.py) compares streams, programs, chapters, options, codec metadata and the exact packet data returned after stream discovery. [clock_check.py](clock_check.py), [fields_check.py](fields_check.py) and [read_check.py](read_check.py) exercise packet queues, wraparound, decoder delay and parser behavior. The [seek consumer](../seek/media_check.py) compares subsequent public packets on both seekable files and pipes.

@@ -1,5 +1,7 @@
 # HashMap iteration
 
+Use `hash-map-iter-owners-consume-sparse` to time a sparse map through construction and consumption. The case definition includes dense and shared-iteration variants for isolating the effects of density and ownership. [Run a collection comparison](../collections/README.md#measure-a-change) · [Case definition](../../../benchmarks/cases/stdlib/hash/std_hash_iter_owners/case.toml)
+
 A shared scan visits occupied buckets from a caller-held position. Each result borrows the original map, including when a second call returns another pair. The position is an ordinary word and starts at zero for a full traversal. A caller holding a result cannot consume or mutate the map. Physical bucket order can change when the map is edited.
 
 The consuming iterator owns the bucket bank. It produces each original key and value once, clears their bucket and leaves later buckets in place. The exact remaining count lets an empty iterator stop immediately even when the reserved table is large. Dropping a disposable iterator destroys its unvisited residents. Values with outstanding protocol obligations require explicit settlement. An empty iterator can release its backing allocation regardless of element disposability. Both forms scan at most the table capacity in a full traversal and allocate nothing. [Checked map source](../../std/owned_hash_map.vive)

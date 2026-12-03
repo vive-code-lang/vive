@@ -16,17 +16,15 @@ The [FFmpeg patch](ffmpeg.patch) registers the checked workers in FFTools. The [
 
 ## Build and compare
 
-Pass the SDL2 prefix containing `lib/pkgconfig/sdl2.pc`. Each comparison uses the paired stock and checked builds.
+Follow the [paired FFplay setup](../upstream/README.md#build-and-compare) to build both executables and set `BUILD`, `SDL_PREFIX` and `WORK`. From the repository root, choose the observation you need.
 
 ```sh
-python3 ports/ffmpeg/upstream/media_build.py --mode both --profile checked \
-  --ffplay --sdl-prefix "$SDL_PREFIX" --out /tmp/vive-ffplay
-python3 ports/ffmpeg/play/registered/check.py --build /tmp/vive-ffplay \
-  --sdl-prefix "$SDL_PREFIX" --work /tmp/vive-ffplay/public
-python3 ports/ffmpeg/play/registered/schedule_check.py --build /tmp/vive-ffplay \
-  --work /tmp/vive-ffplay/schedule
-python3 ports/ffmpeg/play/registered/visualizer_check.py --build /tmp/vive-ffplay \
-  --sdl-prefix "$SDL_PREFIX" --work /tmp/vive-ffplay/visualizer
+python3 ports/ffmpeg/play/registered/check.py --build "$BUILD" \
+  --sdl-prefix "$SDL_PREFIX" --work "$WORK/public"
+python3 ports/ffmpeg/play/registered/schedule_check.py --build "$BUILD" \
+  --work "$WORK/schedule"
+python3 ports/ffmpeg/play/registered/visualizer_check.py --build "$BUILD" \
+  --sdl-prefix "$SDL_PREFIX" --work "$WORK/visualizer"
 ```
 
 The public comparison records PCM packet checksums, option errors, display pixels, bitmap subtitles and interactive pause, seek and EOF behavior. It checks spectrum arithmetic, subtitle boundaries and filter delay under all four hardware rounding modes.

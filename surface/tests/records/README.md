@@ -1,58 +1,56 @@
 # Closed private scalar records
 
-`record Pair { left:Count; ready:Bool; }` declares a nominal scalar product.
-`Pair(n,true)` constructs it in declaration order; `pair.left` reads a field.
-Locals/copies/whole assignment and explicit private helper parameters/results
-are snapshots. No sum tag, heap allocation or public native record ABI is needed.
-The positional constructor is a development convention, not production freeze.
+In the [private record fixture](source.vive), a helper receives a copy of a
+record. Assigning to the helper's parameter must preserve the caller's fields.
+The [contract](CONTRACT.md) defines how construction in declaration order,
+field reads, assignment and calls preserve snapshots of typed values. The
+[literal cases](CASES.json) include guard failures and a four-field record
+that exposes incorrect field placement. Use the [Surface specification](../../spec/SPEC.md)
+for the current language rules.
 
-Sources and eleven manual behaviors were frozen at51142a5fb. Ten Source/context
-methods pass; actual22 Reference/44 native observations pass across inline/shared
-and O0/O2. Constructor guards, copies, assignment, private parameter mutation,
-returned snapshots, nominal/arity/field errors and a four-field discriminator
-are covered. Parser-stage filename assertions were corrected separately; original
-Sources, values and diagnostic codes remain unchanged. First-failing guard-site
-forecasts stay separate: nativefalse/sentinels alone are not order evidence.
+## Run the private record tests
+
+From the repository root, with the [pinned toolchain](../../../core/README.md#try-it),
+check source diagnostics, typed declarations and lowering.
 
 ```sh
-.venv/bin/python -B -m unittest surface.tests.component.test_scalar_records
-.venv/bin/python -B surface/tests/records/runtime.py /tmp/vive-records --lake /path/to/lake
+./dev check surface --test component.test_scalar_records
 ```
 
-[Private library records](modules/README.md) now compose behind public scalar
-wrappers with canonical identities and private constructor/type/helper visibility.
-[Nested private products](nested/README.md) now compose acyclic same-module
-records with recursive snapshot/projection/helper semantics and bounded layouts.
-[Public copyable Source records](public/README.md) now expose closed field
-contracts, imported constructors and explicit Source-only record helpers. Selected
-scalar native wrappers retain their ABI. Native record ABI, generic/outcome/owner/
-loan/host fields and field mutation remain deferred. Existing budgets apply without a fixed3fieldlimit.
-Public scalar entries keep the existing two-input/one-output ABI. Private helper
-context includes ordered record fields and numeric dependencies. No minimum2x,
-size/speed, full-language or native theorem claim follows.
+To test the values observed by callers, build the tools and use the
+[runtime replay](runtime.py). Set `LAKE` to the absolute path to the pinned
+Lake executable and put the system `clang` on `PATH`.
 
+```sh
+./dev build
+run_dir=$(mktemp -d)
+python3 -B surface/tests/records/runtime.py "$run_dir/records" --lake "$LAKE"
+```
 
-[Irrefutable field bindings](bindings/README.md) use `(left,ready) := value;`
-(or `(only,)` for a one-field record), preserving exact snapshot types and guarded
-RHS evaluation. The separate checked-provider vector actor distinguishes one RHS
-effect from a deliberately duplicated policy; pure and actor histories stay distinct.
+The replay creates `$run_dir/records`, lowers each accepted source with
+inline and shared calls, checks the generated Core, and compares reference
+and native results at `-O0` and `-O2` with the literal cases. Inspect
+`records/report.json` under the run directory for the status, individual
+commands and the first failure. When testing which guard fails first, compare
+the reference fault site. A native failure flag and an untouched result only
+show that the call failed before publishing a result.
 
+## Choose a related fixture
 
-[Private record-bearing outcomes](outcomes/README.md) compose record success/
-named payloads with stored snapshots, matching, forwarding and exact-error `?`.
-[Closed public Source outcome contracts](outcomes/public/README.md) share those
-values through imported helpers with transitive public schemas and native S_ENTRY.
-[Private mixed payloads](outcomes/mixed/README.md) combine records and scalar
-fields while keeping logical arity separate from flat storage.
-[Closed public mixed contracts](outcomes/mixed/public/README.md) expose those
-logical schemas through Source helpers; native record ABI remains separate. Derived word placement is rebuilt after inference, independently of logical type identity.
+| Behavior under test | Fixtures |
+| --- | --- |
+| Visibility and input types across modules | [Private helpers](modules/README.md), [public fields](public/README.md), [private input inference](inference/README.md) |
+| Keeping a field value after an assignment | [Nested records](nested/README.md), [field replacement](field-replacement/README.md), [byte storage](byte-roots/README.md), [byte storage across modules](byte-modules/README.md) |
+| Extracting fields from one evaluation | [Record bindings](bindings/README.md), [conditional payload bindings](patterns/README.md) |
+| Matching or forwarding a record in an outcome | [Private](outcomes/README.md), [public](outcomes/public/README.md), [mixed scalar and record payloads](outcomes/mixed/README.md), [public mixed payloads](outcomes/mixed/public/README.md), [error records](outcomes/errors/README.md) |
+| Passing fields through native entry points | [Plain records](native/README.md), [outcome producers](native-outcomes/README.md), [outcome inputs](native-outcome-inputs/README.md) |
+| Field access during resource use | [Resource helpers](field-resources/README.md), [cleanup scopes](field-scopes/README.md), [one-owner wrapper ledger](owned-wrappers/README.md) |
 
-[Structured Result errors](outcomes/errors/README.md) retain copyable fault
-snapshots through exact `?` forwarding, including different success widths.
-Fault records stay Source-only on either boundary; scalar Err0 transport stays
-unchanged. Native record ABI and resource-bearing fields remain separate.
+## Original qualification
 
-[Refutable record payload bindings](patterns/README.md) capture exact record
-snapshots using existing Result/named pattern syntax and terminal fallback.
-Logical arity, scope and native boundaries stay checked; broader using/resource
-composition and general call-count evidence remain separate.
+The private scalar cases were frozen at `51142a5fb`. The original run
+covered ten source and context tests and eleven hand-written behaviors,
+yielding 22 reference and 44 native observations. Its public callers passed
+scalars around private record operations. See the [milestone](MILESTONE-20261112.md)
+and [parser filename correction](PARSER-SOURCE-ADDENDUM.md) for the original
+scope and the later correction to diagnostic expectations.

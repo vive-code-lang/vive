@@ -1,21 +1,27 @@
 # A two-row typed collection
 
-This example combines the owned table with typed fields. Run its native witness before moving to the [scan interface](../bootstrap_typed_scan/README.md) or [live client](../bootstrap_typed_client/README.md). `TypedCollection` owns two optional `TypedDocument` rows. Insert accepts a vacant handle. Update and delete require an occupied one. A row lookup borrows the selected document so callers can use the existing field projections. The handles 0 and 1 belong to this collection.
+`TypedCollection` stores a `TypedDocument` at each occupied local handle, 0 or 1. Lookup lends the document to its caller for field projection. Insert and update copy the supplied document, so the caller can reuse the source immediately. [Collection operations](collection.vive) · [Document copy](../bootstrap_typed_fields/document.vive)
 
-`document_copy` retains the field capacity and visits occupied slots. It copies each `Field` into a fresh document, preserving absent fields, explicit null, signed integer bits, booleans and UTF-8 text. The caller supplies mutable scratch large enough for the longest text field. One buffer serves all fields. A refusal may change the scratch contents. Insert and update publish a document only after every field has been copied. [Document copy](../bootstrap_typed_fields/document.vive) · [Collection](collection.vive)
+| Operation | Required state | Result |
+| --- | --- | --- |
+| Insert | Vacant | Publish a copy after every field succeeds. |
+| Update | Live | Replace the row once its copy is complete. |
+| Delete | Live | Drop all fields and free the handle for reuse. |
+| Retire | Live | Keep the handle occupied and its fields readable through an inclusive scan. |
 
-The witness clears and drops every caller-owned document after its write, then overwrites the input and scratch buffers before reading stored fields. A short-scratch update refuses after copying earlier scalar fields. The caller can still read the previous row and its sibling. A successful update changes the signed integer, null position and text. Delete makes the handle available for a new row containing an empty string. [Checked witness](witness.vive) · [Native example](example.c)
+A copy preserves field capacity, empty slots, explicit nulls, signed integer bits, Booleans and UTF-8 text. Provide a mutable scratch buffer as large as the longest text field. One buffer serves all fields. A failed copy may overwrite scratch and leaves the resident rows intact. A staged collection copy preserves the retired flag as well as the fields. [Field ownership](../bootstrap_typed_fields/README.md)
 
-Run the example with the checked Core compiler from the Vive repository root.
+## Run the ownership and refusal example
+
+From the Vive root, use the [Core toolchain](../../../core/README.md) and a C compiler. The witness clears its caller-owned documents and overwrites both buffers after writing. It tries an update that runs out of scratch after copying earlier fields, reads both original rows, then updates, deletes and reuses the handle with an empty string. [Witness](witness.vive) · [C caller](example.c)
 
 ```sh
-cd core
-lake build nativeC
+(cd core && lake build nativeC)
+src=ports/defradb/bootstrap_typed_collection
 out=$(mktemp -d)
-src=../ports/defradb/bootstrap_typed_collection
-.lake/build/bin/nativeC export "$src/witness.vive" inspect vive_typed_collection > "$out/collection.c"
-cc -std=c11 -O2 -Iruntime "$out/collection.c" "$src/example.c" -o "$out/collection"
-"$out/collection"
+VIVE_STDLIB="$PWD/core/std" core/.lake/build/bin/nativeC export "$src/witness.vive" inspect vive_typed_collection > "$out/witness.c"
+cc -std=c11 -O2 -Icore/runtime "$out/witness.c" "$src/example.c" -o "$out/example"
+"$out/example"
 ```
 
-Retained deletion marks an owned slot without releasing its fields. Active lookups and scans skip it. Inclusive scans visit occupied slots in handle order and can report the deleted status separately from an absent field. Staged copies deep-copy every occupied row and preserve those status bits. Physical delete continues to release a live slot. [Typed client operations](../bootstrap_typed_client/README.md)
+Success prints `independent typed rows, refused clone, update, delete and reuse`. Continue with the [scan API](../bootstrap_typed_scan/README.md) for borrowed reads or the [typed client](../bootstrap_typed_client/README.md#inspect-retained-rows) for retirement through the wire protocol.

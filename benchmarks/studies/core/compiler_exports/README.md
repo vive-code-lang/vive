@@ -1,5 +1,51 @@
 # Core compiler export costs
 
+Choose the clock that covers the part of the build you changed. A completed shared library includes checking, planning, native compilation and linking. A single `nativeC export` ends when the compiler finishes writing C. An application call starts after loading the library. These boundaries answer different questions.
+
+| Question | Driver and observation |
+| --- | --- |
+| Does admission repeat work across imports? | [Package graphs](package_graphs.py) count checked units and compiler requests after manifest resolution. |
+| How far does a private edit propagate? | [Native package graphs](#independent-packages) count replanned exports and rebuilt objects from a cold build through successive helper edits. |
+| Does moving a helper between Surface and Core change its callers? | [Mixed packages](#place-a-procedure-across-a-package-boundary) measure build time, linked text and calls under several dependency arrangements. |
+| How much does a cross-package read cost? | [Library builds](#follow-an-edit-through-compilation-and-linking) and [translation-unit controls](#attribute-runtime-to-a-translation-unit) measure calls to the linked worker. |
+| Did the planner change the cost of emitting one C export? | [Loop-planning clocks](../range_planning/README.md#compare-two-compiler-checkouts) separate fresh process time from loading and emission. |
+| How did a particular compiler revision perform on the original applications? | [Historical export profiles](#historical-compiler-profiles) retain source revisions, request boundaries and instruction counts. |
+
+Build the compiler with `./dev build` from the repository root. With Python 3.11+ and Clang available, these two small runs exercise policy admission and the first native rebuild. The driver writes JSON to stdout and builds the fixture in temporary storage.
+
+```sh
+python3 benchmarks/studies/core/compiler_exports/package_graphs.py policy diamond 4
+python3 benchmarks/studies/core/compiler_exports/package_graphs.py native fanout 2 --edits 1
+```
+
+For the fan-out run, compare the counts in `samples` at `edit: 0` (cold) and `edit: 1` (first helper edit). `checked`, `planned`, `optimized` and `objects` locate the work that repeated. `wall_seconds` measures elapsed time through publication of the linked library. Use a larger graph and multiple edits to measure scaling.
+
+## Independent packages
+
+Run the `policy diamond` example above to measure cold admission for one diamond. Size 241 measures 80 joined diamonds, each package with a private implementation for its own nominal receiver. The other families are `word` calls and `logical` imports. All three also accept `chain`. Timing starts after manifest resolution and ends after the SQLite commit. JSON reports total imported units and compiler requests, plus peak memory in bytes for the driver and the largest compiler child separately.
+
+See the [paired package measurements](../../../results/2026-12-02-checked-composition/README.md) for timings and controls. To measure native replanning, run `python3 benchmarks/studies/core/compiler_exports/package_graphs.py native chain 96` and repeat with `fanout` in place of `chain`. In the chain, each public entry calls its predecessor and the first owns a private helper. In the fan-out, all entries call the same specialization of a private generic. The first sample builds from an empty cache. Each later sample changes the helper’s result, builds the shared library and checks every exported call outside the timer. JSON reports elapsed seconds from driver launch through publication, admission and planning times, and counts of checked bodies, regenerated recipes, rendered units and compiled objects. Use `--edits` to set the sample count and `--compare-core /path/to/before/core` to interleave two compiler builds in alternating order. Older drivers may omit the planning measurements.
+
+### Place a procedure across a package boundary
+
+Run `python3 benchmarks/studies/core/compiler_exports/mixed_packages.py --output /tmp/vive-mixed.json` to move a byte-reader policy between Surface and Core. The study times native calls separately from cold checking, native compilation and several incremental edits. It compares linked instruction bytes under source, body-visible and object-only dependencies. Add `--placement` to compare an ordering helper with one or two callers in all-Core, all-Surface and mixed packages. Both studies use Clang at `-O3` with ordinary object linking. See the [M5 and Xeon results](../../../results/2026-11-15-mixed-packages/README.md).
+
+### Follow an edit through compilation and linking
+
+Run `python3 benchmarks/studies/core/compiler_exports/packages.py --output /tmp/vive-packages.json` after building Core. The same byte library serves two clients. The study edits a private procedure, an imported reader body, a generic, a public frame and an optional callee effect. It records which proofs and native objects rerun, wall time from launch to linked output and peak RSS from `wait4`. A separately clocked native caller exercises successful reads and refusal and checks its checksum against an independent byte decoder. Whole-source, ordinary separate and ThinLTO builds use identical inputs and public signatures.
+
+Add `--motion` to `packages.py` to measure the [FFmpeg motion score](../../../../ports/ffmpeg/me_cmp/pixels.vive). The study packages the score and interpolation helpers from their original files. The edit reverses the two operands of the rounded mean in one helper. Cold builds, no-op builds, the edit and its restoration each record the package driver's wall time, maximum process RSS and rebuilt objects. Runtime is thread CPU time per 16×16 block, cycling through four interpolation phases and 64 source alignments at a 352-byte stride. A scalar pixel oracle verifies each score and the timed checksum. Use the [registered pipeline](../../ffmpeg/README.md#v360-projection-and-mpeg-4-encoding) for complete FFmpeg outputs and application clocks.
+
+### Attribute runtime to a translation unit
+
+To isolate a runtime gap, run `python3 benchmarks/studies/core/compiler_exports/package_boundaries.py --work /tmp/vive-call-boundaries`. It recompiles the emitted reader C with selected callers and callees in the same translation unit. A separate control keeps every boundary and passes retained inputs by value across objects. The held-out DefraDB ranker exercises two and sixteen matching candidates. Its `joined` and `local` builds place the same bodies together and change when Clang learns that workers are private to the library. The output directory contains generated C, linked disassembly and `samples.json`. Each block shuffles the runtime sampling order. Use `--seeds`, `--blocks`, `--calls` and `--decisions` to replay a run.
+
+For a compiler change, add `--compare BEFORE_REV /path/to/before/packageCore`. This measures both compilers through the ordinary `-O3` package build without ThinLTO. A separate warm-cache clock edits the private ranker helper's equality weight and runs until the linked library is published. The witness alternates between two winning indexes and records the admitted procedure and rebuilt objects for each edit.
+
+## Historical compiler profiles
+
+The IDs below refer to the [original catalog](https://github.com/vive-code-lang/vive/tree/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks). To find the retained input and tools for one profile, run `./benchmarks/bench coverage core-contextual-private-calls --details`. Run the [profile driver](replay.py) with compiler trees that accept the recorded source.
+
 These studies invoke the normal `nativeC` executable. Each row retains its checked source, root, exported symbol and any trusted foreign provider. The clock includes process startup, source loading, checking, optimization and C emission. Clang compiles emitted units outside that clock. The counter profiles an independent whole compiler process with Valgrind Callgrind's `Ir` event.
 
 The [compiler scaling audit](../../../results/2026-11-14-compiler-scaling/README.md) measures which stages grow with declaration depth, frame width, shared dependencies and export count.
@@ -15,7 +61,7 @@ The resource-equation, label-condition and foreign-worker defaults collect every
 | `core-resource-equation-exports` | `d59465455`, `22f14aaa7` | The original generic word, settled and refused ticket resources, a container, a DefraDB cursor and PNG unfilter. |
 | `core-foreign-worker-exports` | `11e8149bb`, `7288110a8` | The original WavPack block/open and HTML conversion exports with the exact foreign-module grants. |
 
-Run `./benchmarks/bench study core-contextual-private-calls -- --case 'calls-*' --before-core /path/to/before/core --core /path/to/after/core`. `--full` selects every source. `--case NAME` selects one. `--check-only` emits and compiles each unit without collecting timing or instructions. Add a historical compiler with `--issuer stock=/path/to/core` or `--issuer trial=/path/to/core`. The original stock ordinary-bindings matrix uses the explicit WideRow plan. `--samples` and `--counter-repeats` control fresh clock and counter processes independently. `--artifacts DIR` preserves emitted C, objects, diagnostics and Callgrind profiles.
+Run `python3 benchmarks/studies/core/compiler_exports/replay.py contextual-calls --case 'calls-*' --before-core /path/to/before/core --core /path/to/after/core`. `--full` selects every source. `--case NAME` selects one. `--check-only` emits and compiles each unit without collecting timing or instructions. Add a historical compiler with `--issuer stock=/path/to/core` or `--issuer trial=/path/to/core`. The original stock ordinary-bindings matrix uses the explicit WideRow plan. `--samples` and `--counter-repeats` control fresh clock and counter processes independently. `--artifacts DIR` preserves emitted C, objects, diagnostics and Callgrind profiles.
 
 The service and foreign-worker manifests name Git sources for each recovered input. Files that differed from every published version are retained under `inputs/` with their original paths. The only selected-issuer spelling adjustment is the older loader's storage directive. The four scoped private-call sizes use the original two-literal repeating body. The WavPack caller snapshot uses `8cd34f00`, the registered public port source.
 
@@ -28,19 +74,3 @@ The historical foreign-worker experiment was a focused trial on `11e8149bb`. App
 For the actual 23-root Matroska export, add `--case matroska --closure-census` to `core-label-condition-exports`. Its Lean reader uses the same checked root specializer as `nativeC export-many` and assigns an ID to each distinct declaration plus checked instruction array. The report counts visits, distinct concrete bodies and per-root closure sizes. Incoming facts and calling conventions remain root-sensitive.
 
 The repeated checked analysis across the 23 Matroska roots is tracked in [issue #226](https://github.com/vive-code-lang/vive/issues/226).
-
-## Independent packages
-
-Run `python3 benchmarks/studies/core/compiler_exports/package_graphs.py policy diamond 241` to measure cold admission for 80 joined diamonds, each package with a private implementation for its own nominal receiver. The other families are `word` calls and `logical` imports. All three also accept `chain`. Timing starts after manifest resolution and ends after the SQLite commit. JSON reports total imported units and compiler requests, plus peak memory in bytes for the driver and the largest compiler child separately.
-
-Run `python3 benchmarks/studies/core/compiler_exports/mixed_packages.py --output /tmp/vive-mixed.json` to move a byte-reader policy between Surface and Core. The study times native calls separately from cold checking, native compilation and several incremental edits. It compares linked instruction bytes under source, body-visible and object-only dependencies. Add `--placement` to compare an ordering helper with one or two callers in all-Core, all-Surface and mixed packages. Both studies use Clang at `-O3` with ordinary object linking. See the [M5 and Xeon results](../../../results/2026-11-15-mixed-packages/README.md).
-
-Run `python3 benchmarks/studies/core/compiler_exports/packages.py --output /tmp/vive-packages.json` after building Core. The same byte library serves two clients. The study edits a private procedure, an imported reader body, a generic, a public frame and an optional callee effect. It records which proofs and native objects rerun, wall time from launch to linked output and peak RSS from `wait4`. A separately clocked native caller exercises successful reads and refusal and checks its checksum against an independent byte decoder. Whole-source, ordinary separate and ThinLTO builds use identical inputs and public signatures.
-
-Add `--motion` to `packages.py` to measure the [FFmpeg motion score](../../../../ports/ffmpeg/me_cmp/pixels.vive). The study packages the score and interpolation helpers from their original files. The edit reverses the two operands of the rounded mean in one helper. Cold builds, no-op builds, the edit and its restoration each record the package driver's wall time, maximum process RSS and rebuilt objects. Runtime is thread CPU time per 16×16 block, cycling through four interpolation phases and 64 source alignments at a 352-byte stride. A scalar pixel oracle verifies each score and the timed checksum. Use the [registered pipeline](../../ffmpeg/README.md#v360-projection-and-mpeg-4-encoding) for complete FFmpeg outputs and application clocks.
-
-To isolate a runtime gap, run `python3 benchmarks/studies/core/compiler_exports/package_boundaries.py --work /tmp/vive-call-boundaries`. It recompiles the emitted reader C with selected callers and callees in the same translation unit. A separate control keeps every boundary and passes retained inputs by value across objects. The held-out DefraDB ranker exercises two and sixteen matching candidates. Its `joined` and `local` builds place the same bodies together and change when Clang learns that workers are private to the library. The output directory contains generated C, linked disassembly and `samples.json`. Each block shuffles the runtime sampling order. Use `--seeds`, `--blocks`, `--calls` and `--decisions` to replay a run.
-
-For a compiler change, add `--compare BEFORE_REV /path/to/before/packageCore`. This measures both compilers through the ordinary `-O3` package build without ThinLTO. A separate warm-cache clock edits the private ranker helper's equality weight and runs until the linked library is published. The witness alternates between two winning indexes and records the admitted procedure and rebuilt objects for each edit.
-
-See the [paired package measurements](../../../results/2026-12-02-checked-composition/README.md) for timings and controls. To measure native replanning, run `python3 benchmarks/studies/core/compiler_exports/package_graphs.py native chain 96` and repeat with `fanout` in place of `chain`. In the chain, each public entry calls its predecessor and the first owns a private helper. In the fan-out, all entries call the same specialization of a private generic. The first sample builds from an empty cache. Each later sample changes the helper’s result, builds the shared library and checks every exported call outside the timer. JSON reports elapsed seconds from driver launch through publication, admission and planning times, and counts of checked bodies, regenerated recipes, rendered units and compiled objects. Use `--edits` to set the sample count and `--compare-core /path/to/before/core` to interleave two compiler builds in alternating order. Older drivers may omit the planning measurements.

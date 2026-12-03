@@ -1,10 +1,16 @@
 # Prototype and reference performance studies
 
-This guide includes retained study recipes. Run `./benchmarks/bench study` for the current maintained selectors. For an older selector, search `./benchmarks/bench coverage QUERY --details` and use the direct driver or the [frozen benchmark checkout](../../README.md#historical-performance-evidence). Historical commands and results below describe their original study boundaries.
+Use these drivers to revisit the numeric frontend, layout models and reference interpreter. Each has its own input and unit. For example, the domain-width study computes a storage width from an interval. From the repository root with Python 3.11+, run the small check and inspect `report.json` in its output directory.
 
-Run a study from the repository root with `./benchmarks/bench study ID`. Each produces JSON with the measured units and the host. Pass options directly to `python3 benchmarks/studies/research/run.py STUDY` to change the input size, number of samples, or toolchain.
+```sh
+python3 benchmarks/studies/research/run.py domain-widths --check-only --artifacts /tmp/vive-domains
+```
 
-| Study | Direct command name | Default work |
+For the current Surface and Core compilers, start with the [study chooser](../README.md).
+
+Use the direct command name in the middle column with `python3 benchmarks/studies/research/run.py STUDY`. The first column identifies the [historical catalog entry](../../README.md#historical-performance-evidence). Use `--help` for input size, sampling and toolchain options.
+
+| Historical ID | Direct command name | Default work |
 | --- | --- | --- |
 | `prototype-native-arithmetic` | `native-arithmetic` | Checked arithmetic, native linker policy and public roots |
 | `prototype-wasm-arithmetic` | `wasm-arithmetic` | Bare Wasm arithmetic profiles |
@@ -24,6 +30,8 @@ Run a study from the repository root with `./benchmarks/bench study ID`. Each pr
 | `core-pcm-layout-exports` | `pcm-layout-exports` | 21 fresh PCM exports from the explicit and named producers, with C/object bytes, source tokens and the inline/shared bit-reversal study. |
 | `bend-proof-erasure` | `bend-erasure` | Pinned Bend proof erasure and linked executable size |
 
+## Recount source and prepare tools
+
 The scalar-input source study counts each procedure from its declaration through the newline after `end`. In the public FFprobe example, passing constants directly to `probe_video_rate` reduced its count from 127 to 111 with `o200k_base` and from 131 to 115 with `cl100k_base`. Three original forms are available in public Git history. The module retains the other fifteen as text fixtures with their original revisions, paths and patch references. [Source manifest](scalar_inputs/forms.json)
 
 For source-token counts and the index solver, pass `--python-env /path/to/venv` or set `VIVE_BENCH_RESEARCH_ENV` to an environment containing tiktoken or the pinned z3-solver. The runner loads the selected package directory with Python site startup disabled.
@@ -35,6 +43,8 @@ The layout solver uses the pinned dependency in `requirements/research.txt`. Run
 The word OR study uses `tiktoken` with the original `o200k_base` and `cl100k_base` encodings. Its two small Vive files reproduce the full channelmap procedure from the linked revisions. For the worker protocol and Bend studies, `--check-only` on macOS executes a host correctness smoke. Their full section-size and linked ELF measurements run on x86-64 Linux.
 
 The worker protocol study builds its two Lean planner modules on first use. To run it on a Linux machine without Lean, use `fork-protocol-size --emit-only --artifacts /tmp/fork-units` on the compiler host. Copy that directory to the worker and run `fork-protocol-size --fork-units /tmp/fork-units`. The worker compiles and executes the same generated C and reports the originating Core revision.
+
+## Interpret the observations
 
 For the reference and scalar compilation studies, `--before-core /path/to/before/core --core /path/to/after/core --samples 12` compares the same work in balanced process pairs. The report gives raw samples, median after/before ratios and order-statistic 95% intervals. The reference probe adapts the older loader outside the timed section and times entry preparation independently. Both compilers receive the same scalar procedures. A CLI usage invocation and a single-add export isolate startup and small-program costs.
 

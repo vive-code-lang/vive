@@ -18,6 +18,9 @@ The public check compares files and pipes with finite and unknown masters,
 invalid sizes, short skips, Void elements, extensions and stream
 resynchronization. It checks decoded packet metadata and exact diagnostics.
 
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root.
+
 ```sh
 python3 ports/ffmpeg/matroska/parser/check.py --stock "$STOCK" --checked "$CHECKED" \
     --work "$WORK/parser" --report "$WORK/parser.json"

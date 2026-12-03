@@ -1,166 +1,157 @@
 # Live typed collection client
 
-Use this guide to build and operate the bounded binary collection client. Start with the native build command, choose the protocol version your caller uses, and enable the journal when writes must survive restart. For HTTP, use the separate [REST server](../natural_rest_server/README.md).
+`typed-client` is a native executable that reads length-prefixed requests from stdin and writes binary replies to stdout. The checked Vive session parses commands, owns the rows and chooses the reply. The C adapter supplies buffers, transports frames and synchronizes durable writes. EOF releases the session. For a loopback HTTP interface, use the [document service](../natural_rest_server/README.md). [Session](session.vive) · [Transport](transport.c)
 
-The natural-ID example declares a mapped schema, creates a document, patches it by its creation ID and reopens the journal after deletion. It supports two retained documents and up to two integer or string fields. [Run the example and replay the original histories](natural-documents.md)
-
-This native program owns two collection slots with room for two rows each. Vive parses each complete request, publishes a new document only after all fields have decoded and copied, and flushes one binary reply before reading the next request. The C adapter supplies fixed buffers and transports records. EOF releases the registry.
-
-Use `--journal PATH --group-commit` when the client pipelines requests. The server writes each accepted mutation in order and data-syncs the group before releasing its replies. It flushes before waiting for more input, even if the next request is incomplete. A client sending one request at a time still receives a durable reply for each write. Each journal record replays independently. A crash can retain a prefix whose replies had not reached the caller.
-
-On Linux, run the [group commit integration check](../tests/integration/journal_group.py) with the built `typed-client`. It pauses and fails the sync, then checks response ordering and recovery.
+| Invocation | Choose it for |
+| --- | --- |
+| `typed-client` | A fresh in-memory registry. Local handles address up to two collections with two rows each. |
+| `typed-client --journal PATH` | Replayable commands, including local handles, named batch receipts and the two-document natural-ID example. |
+| `typed-client --journal PATH --group-commit` | Pipelined commands that can share a data sync. |
+| `typed-client --canonical PATH` | Document-ID operations backed by content-addressed blocks, with a cursor over committed creations. See [natural documents](natural-documents.md). |
 
 ## Run
 
-Use a built private Core `829cadc5` checkout on x86-64 Linux. The ordinary native C exporter checks the complete session. Only `stdio.vive` receives its foreign-call trust flag.
+From the Vive root on Linux, use the [Core toolchain](../../../core/README.md), Clang, `ar` and Python 3. The build script creates its output directory. The exporter grants foreign calls to `stdio.vive`. [Build script](build.sh)
 
 ```sh
-sh ports/defradb/bootstrap_typed_client/build.sh /path/to/core /tmp/typed-client-build
-python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex("08010100020303c3a9 0401020002"))' |
-  /tmp/typed-client-build/typed-client | od -An -tx1
+(cd core && lake build nativeC)
+src=ports/defradb/bootstrap_typed_client
+work=$(mktemp -d)
+sh "$src/build.sh" "$PWD/core" "$work/build"
+client="$work/build/typed-client"
+python3 -B "$src/query-example.py" "$client"
 ```
 
-The two replies are `02 00 00` and `05 00 00 03 c3 a9`. The first inserts “é” at slot 2 on row 0. The second retrieves its UTF-8 bytes. Local row handles, this protocol version, and in-process lifetime belong to this small program.
+The example inserts handle 1 before handle 0, then queries by null equality. The output shows handle order and distinguishes explicit null from a missing field.
+
+```text
+0 00
+1 missing
+```
+
+To inspect the wire bytes, insert `é` at slot 2 of row 0 and read it in the same process.
+
+```sh
+python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex("08010100020303c3a9 0401020002"))' |
+  "$client" | od -An -tx1
+```
+
+The insert replies `02 00 00`. The get replies `05 00 00 03 c3 a9`, containing the text tag `03` and the two UTF-8 bytes. For any linked example below, run `python3 -B "$src/EXAMPLE.py" "$client"` with the script's filename.
 
 ## Version 1
 
-Each request starts with an unsigned one-byte body length (0–255). Its body starts with version 1 and an opcode. The next byte selects a local row handle (0 or 1), a query start handle, a batch member count or a schema field count. The four document slots are numbered 0–3. Integer and other field encodings are specified by the [typed-field input library](../bootstrap_typed_input/README.md).
+A frame consists of a one-byte body length followed by that many bytes (0–255). A request body begins with version `01` and an opcode. A reply body begins with a two-byte big-endian reason. Zero means success. Refusals normally contain only the reason. The client consumes a complete frame before executing it, so the next request can proceed after a malformed body. EOF midway through a frame emits reason 1 and closes the session before applying that frame.
 
-| Opcode | Remaining bytes after the third byte | Effect |
+The table uses decimal opcodes. The byte layouts in the sections below use hex. Each write entry is a slot byte, a one-byte field-frame length, and that many bytes of [tagged field data](../bootstrap_typed_input/README.md). Local field slots are 0–3. Empty documents are valid. Duplicate slots refuse the whole write.
+
+| Opcode | Body after version and opcode | Operation |
 | --- | --- | --- |
-| 1 | Zero or more entries | Insert a whole document at an empty handle |
-| 2 | One slot byte | Get the field at that slot |
-| 3 | Zero or more entries | Replace a whole document at an existing handle |
-| 4 | Empty | Delete an existing row |
-| 5 | Query specification below | Read matching local handles and one projected field |
-| 6 | Length-prefixed write bodies | Apply the counted writes atomically |
-| 7 | Zero or more entries | Patch supplied fields on an existing row |
-| 8 | Four slot/kind pairs | Declare the scalar schema before any accepted write |
-| 9 | Empty | Create an empty collection at the third-byte scope |
-| 10 | One complete v1 schema, data or query body | Run the body in the third-byte scope |
-| 11 | Empty | Drop the collection at the third-byte scope |
-| 12 | Length-prefixed scope and write bodies | Apply the counted writes across collections atomically |
+| 1 | Handle, entries | Insert at a vacant handle |
+| 2 | Handle, slot | Read a field, including its tag |
+| 3 | Handle, entries | Replace a live row |
+| 4 | Handle | Delete a live row and release its handle |
+| 5 | Start, projection, limit, predicate | [Scan live rows](#ordered-query) |
+| 6 | Count, length-prefixed write bodies | [Batch writes](#atomic-writes) in one collection |
+| 7 | Handle, entries | [Patch supplied fields](#patch-a-document) |
+| 8 | Count, four slot/kind pairs | [Declare a schema](#declare-nullable-scalar-fields) |
+| 9, 11 | Scope | Create (9) or drop (11) a collection |
+| 10 | Scope, one complete v1 body | [Address a collection](#address-a-collection) explicitly |
+| 12 | Count, length-prefixed scoped writes | [Batch across collections](#write-to-both-collections-atomically) |
+| 13 | Same predicate as opcode 5 | Scan live and retained rows |
+| 14 | Handle | [Retire a row](#inspect-retained-rows) |
+| 15 | Two-byte key, complete v1 opcode 12 body | [Submit a named batch](#reconcile-a-batch-after-a-lost-reply) |
+| 16 | Two-byte key | Look up a batch receipt |
 
-An entry is one slot byte, one unsigned field-frame length byte, and that many field-frame bytes. Empty documents and missing slots are representable. Duplicate slots refuse the entire request. A request and reply each have their own one-byte length prefix.
+The [natural-ID protocol](natural-documents.md) starts at opcode 17. Ordinary successful local writes return reason zero without a payload. Reads return the field, a query page or a receipt as specified below. [Dispatch](session.vive) · [Registry](registry.vive)
 
-The reply body begins with a two-byte big-endian reason. Successful writes and deletes have reason zero and no payload. A successful get appends the original typed field encoding, including its tag. A successful query appends its ordered result. Refused operations contain only their reason.
-
-| Reason | Meaning |
+| Reason | Local handle failure |
 | --- | --- |
 | 1 | Malformed request, truncated input or malformed supported field |
 | 2 | Field frame exceeds 65 bytes |
-| 3 | Required allocation or document copy refused |
-| 4 | Duplicate or out-of-range write field slot |
-| 5 | Unsupported command version |
-| 6 | Unknown operation on an in-range row or schema declaration inside a batch |
-| 7 | Missing row or out-of-range row handle |
+| 3 | Allocation or copy refused |
+| 4 | Duplicate or out-of-range write slot |
+| 5 | Unsupported version |
+| 6 | Unknown operation on an in-range row or disallowed batch member |
+| 7 | Missing row or out-of-range handle |
 | 8 | Insert handle occupied |
-| 9 | Missing or out-of-range field on get, or out-of-range query slot |
-| 10 | Unsupported query predicate mode |
-| 11 | Wrong query operand type or incompatible non-null stored field |
+| 9 | Missing or out-of-range field on get, or query slot out of range |
+| 10 | Unsupported predicate mode |
+| 11 | Operand or stored non-null field has the wrong kind |
 | 12 | Invalid schema declaration |
-| 13 | The collection has already accepted a declaration or a data mutation |
-| 14 | A non-null write field has a different kind from its declared slot |
-| 15 | Collection scope missing or out of range |
-| 16 | Collection scope already occupied |
+| 13 | Declaration or mutation already accepted |
+| 14 | Non-null write incompatible with declared slot |
+| 15, 16 | Missing or out-of-range scope (15), occupied scope (16) |
+| 17, 18 | Receipt key out of range (17), committed key reused with different bytes (18) |
 | 256 + tag | Unsupported field kind, including float 260, list 261, time 262 and blob 263 |
-
-The client consumes the complete length-delimited body before executing it. A malformed record earns one response and the next record can proceed. EOF partway through a record emits reason 1 and closes the session without applying that record. Each no-argument process starts empty.
 
 ## Address a collection
 
-Scope 0 exists at startup and receives ordinary v1 requests. Scope 1 starts absent. `01 09 01` creates it. A duplicate creation, including creation of scope 0, returns reason 16. Each scope has its own declaration and its own local row and field handles.
+Scope 0 exists initially and receives unscoped requests. Scope 1 starts absent. `01 09 01` creates it. Each scope has its own schema, row handles and field slots. `01 0a SCOPE BODY` runs a schema, data or query request with its version and opcode and without an inner length prefix. For example, `01 0a 01 01 02 00 00` gets field 0 of handle 0 in scope 1. The outer length counts all seven bytes. The reply has the inner command's format. [Two collections](collections-example.py)
 
-`01 0b SCOPE` drops that local collection, including its declaration and every resident row and field. Both scope handles follow this rule. After dropping scope 0, an ordinary v1 request reports a missing collection until `01 09 00` recreates it. A repeated drop or out-of-range handle returns reason 15. A fresh collection can declare different kinds. Creation and drop are top-level commands and cannot be included in a collection's write batch.
-
-With a journal, a successful drop appends one complete record before the reply. Replay applies the earlier writes, the drop and any later recreation in order. Prior record bytes remain in the journal. The [drop example](drop-example.py) reopens an empty handle, creates a fresh schema and retrieves an unchanged sibling row.
-
-To address either scope explicitly, send `01 0a SCOPE` followed by the complete inherited request body without an inner length prefix. For example, `01 0a 01 01 02 00 00` gets field 0 of row 0 in scope 1. The outer one-byte length includes all three prefix bytes. The reply uses the same format as the inner command. Missing scopes return reason 15. An inner batch belongs to one scope and only accepts data mutations. It cannot create or select further collections.
-
-An equality query checks its non-null operand against the addressed collection's declared slot kind before scanning. A mismatch returns reason 11 even when the collection has no rows. A null operand is permitted for every declared kind. Both ways of addressing collection 0 use its declaration. A collection without a declaration uses the kind supplied in the query. Run the [two-collection example](collections-example.py) to read the same row and field handles as different types after reopening.
+`01 0b SCOPE` drops the schema and rows. Dropping scope 0 makes unscoped requests fail until `01 09 00` recreates it. A recreated scope can declare different kinds. Create and drop are top-level commands. Journal replay applies writes, drops and recreations in order. Earlier records remain in the file. [Drop and recreate](drop-example.py)
 
 ## Declare nullable scalar fields
 
-A new collection accepts `01 08 04 SLOT KIND SLOT KIND SLOT KIND SLOT KIND`. Each slot 0–3 must occur once, in any order. Kinds are 1 (signed integer), 2 (Boolean) and 3 (UTF-8 text). For example, `01 08 04 00 01 01 02 02 03 03 03` declares an integer, a Boolean and two text fields. Each slot may be omitted or explicitly set to null. Insert and replace leave omitted fields absent. Patch retains them.
+Before the first accepted mutation, send `01 08 04 SLOT KIND SLOT KIND SLOT KIND SLOT KIND`. Each slot 0–3 occurs once, in any order. Kinds 1, 2 and 3 respectively select signed integer, Boolean and UTF-8 text. For example, `01 08 04 00 01 01 02 02 03 03 03` declares an integer, a Boolean and two texts. Each slot can be omitted or explicitly null. Without a declaration the collection accepts any supported kind.
 
-A declaration is optional. Without one, the existing collection continues accepting fields of any supported kind. A successful declaration or data mutation closes the opportunity to declare, even if all rows are subsequently deleted. Reads and refused writes leave it open. The declaration cannot appear inside a batch. This local protocol supports one declaration and applies it to both row handles.
-
-With `--journal`, an accepted declaration is a complete record, data-synced before acknowledgement. Reopening applies that declaration before later writes. A newly declared collection can reopen while still empty. A reader that lacks opcode 8 refuses such a journal. Within a compatible file format, an earlier reader can reopen a schema-less journal containing only opcodes it supports.
-
-The [schema example](schema-example.py) declares the four slots, rejects an invalid second batch member and retrieves the first row’s unchanged value after reopening.
+Reads and refused writes keep the declaration opportunity open. A successful declaration or data mutation closes it, even if a later delete empties the collection. A declaration must be outside a batch. Replay restores a declaration even when it is the only record in the journal. [Schema example](schema-example.py)
 
 ## Patch a document
 
-Opcode 7 uses the same entries as insert and replace. Supplied fields take their new values. Omitted fields retain their values or remain absent. A supplied null occupies its slot. An empty patch succeeds on an existing row. Duplicate slots or a malformed field refuse the complete patch. The client decodes the supplied entries and copies omitted fields into a draft before publishing it. A failed allocation leaves both live rows unchanged.
-
-Run the [patch example](patch-example.py) with the built executable. It changes an integer and sets a field to null, then reopens the journal to retrieve both changes and an omitted text field.
-
-## Atomic writes
-
-A batch body starts with `01 06 count`. Each member begins with a one-byte length followed by one complete version-1 insert, replace, delete or patch body, including its version, opcode and row handle. A batch contains at least one write. The outer 255-byte body limit fits at most 63 minimal members. All bytes must belong to the declared members.
-
-Writes run in order, so an update can refer to a row inserted earlier in the batch. A refused member returns its ordinary reason and leaves both live rows unchanged. A bad length, a count mismatch or trailing bytes returns reason 1. A failed allocation returns reason 3. Reads and further batches are not valid members.
-
-Run the [batch example](batch-example.py) with the executable built below. It seeds two rows, attempts an update followed by an occupied insert, checks that both previous values survived, then commits a retry and reads the result from a fresh process.
-
-## Write to both collections atomically
-
-Opcode 12 starts with `01 0c COUNT`. Each of its members consists of a one-byte length, a scope byte, and a complete v1 insert, replace, delete or patch body. The length counts the scope and the entire body. Use at least one member. Every addressed collection must already exist. Reads, schema changes, collection lifecycle commands and nested batches cannot occur inside this request.
-
-Members execute in order on independent copies of the collections. A later member can update a row inserted earlier in the same batch. When any member fails, the reply gives its ordinary reason and all collections keep their prior values. A successful durable batch appends the original request as one record before replying. The [two-collection transaction example](transaction-example.py) transfers values, refuses a partial update and reads both results after reopening.
-
-## Reopen the collection
-
-Pass `--journal PATH` to reopen created collections, schema declarations and accepted writes across processes. A scoped write or declaration stores its complete envelope as one record. Scoped reads, queries and refusals append nothing. Without arguments the executable keeps its transient session behavior. A writer holds an exclusive nonblocking inode lock until it exits. A fresh reader first applies every complete stored request through the same checked registry and collection code and only then reads standard input.
-
-```sh
-dir=$(mktemp -d)
-python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex("08010100020303c3a9"))' |
-  /tmp/typed-client-build/typed-client --journal "$dir/typed" | od -An -tx1
-python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex("0401020002"))' |
-  /tmp/typed-client-build/typed-client --journal "$dir/typed" | od -An -tx1
-```
-
-These separate processes return `02 00 00` and `05 00 00 03 c3 a9`. The write response is sent after the command’s record has been written and data-synced. An accepted direct patch or batch appends its original body as one fixed record. Reopening applies that record through the same checked mutation code. A reader that lacks an opcode rejects a journal containing that operation, including a patch nested in a batch. GETs, queries and refused commands append nothing. A complete mutation can survive an interrupted acknowledgement.
-
-New files begin with the 21 ASCII bytes `VIVE-TYPED-JOURNAL 2\n`, where `\n` denotes one newline. Each 262-byte record contains its zero-based position as a big-endian unsigned 16-bit integer, the full 256-byte command record, and a big-endian IEEE CRC-32 of those first 258 bytes. The command record starts with a one-byte body length, followed by that many original request bytes and zero padding. All 255 body bytes are available. The reader checks each position and checksum before applying its command. A position mismatch, checksum mismatch or invalid complete command stops startup and preserves the file, including any following partial tail. The [journal example](journal-record-example.py) exercises both checks.
-
-The same reader opens existing `VIVE-TYPED-JOURNAL 1\n` files and appends their original 256-byte command records in place. An older reader can still consume those records if it supports their commands. Both versions allow at most 4,096 accepted records. A partial final record is trimmed only after the preceding complete records pass their checks and replay. Detecting the loss of a whole aligned suffix would require an independently persisted end position. The word client keeps its own header and record encoding.
-
-Both clients publish a complete, locked inode without replacing an existing journal. On Linux filesystems with `O_TMPFILE`, the initializer links its open descriptor via `/proc/self/fd`. On other filesystems it records the expected journal name, device and inode in a `user.defradb-journal.*` attribute on the journal directory, syncs the directory, and moves a prepared staging file without replacing the target. Every durable reader checks a pending attribute before serving requests. A matching reader syncs the verified name before clearing the intent and syncs the directory again.
-
-A normal open leaves one writable journal name. If a creator dies before the move, the next opener can recover the matching inode from either of two reserved `.defradb-journal-*` names. A substituted file can physically appear at the requested name during the move. Clients using this protocol refuse it and preserve the pending intent. A missing matching stage, an invalid reserved attribute, or two occupied staging names can cause a refusal. Long names with a shared truncated prefix can contend for one attribute. Keep reserved attributes with the directory when handling an interrupted journal. Older clients and direct changes to these attributes fall outside this protection.
-
-On every durable open the client checks that the journal name still identifies the locked inode, then syncs its containing directory before replay or stdin. This lets a cold process finish publication if an earlier creator exited after linking the file. The directory must be readable and support `fsync`. If the sync fails, the opener exits before answering a request. After a successful open, each new mutation still data-syncs its record before acknowledgement. [Run the Linux publication failure example](publication-example.py).
+Opcode 7 replaces only the supplied fields. An omitted field retains its prior state. A supplied null occupies its slot. An empty patch succeeds on a live row. The client copies omitted values into a draft and publishes it once all entries succeed. A duplicate slot, malformed field or allocation failure preserves both resident rows. Insert and replace leave omitted fields absent. [Patch and reopen](patch-example.py)
 
 ## Ordered query
 
-Opcode 5 treats its third body byte as an inclusive start handle. The complete all-row body is `01 05 START PROJECT LIMIT 00`. Start may be any byte. A start past the two local handles returns no rows. Valid projection and filter slots are 0–3. Limit zero means unlimited; a positive limit counts matched rows.
+`01 05 START PROJECT LIMIT 00` scans live rows from the inclusive start handle. A start past handle 1 yields an empty result. A positive limit counts matches. Zero means unlimited. `01 05 START PROJECT LIMIT 01 FILTER DECLARED OPERAND` requires equality on a filter slot. `DECLARED` is a kind byte (0 null, 1 integer, 2 Boolean, 3 text), and `OPERAND` occupies the rest of the body as a tagged field frame.
 
-An equality body is `01 05 START PROJECT LIMIT 01 FILTER DECLARED OPERAND`. The final operand occupies the remaining bytes and uses the same [typed field frame](../bootstrap_typed_input/README.md) as a write. The one-byte declared scalar kind is 0 for null, 1 for signed integer, 2 for Boolean or 3 for text. The checked scanner rejects a non-null operand of the wrong declared kind before scanning, even when the collection is empty. An occupied incompatible non-null field returns reason 11 when encountered. The reply contains only the reason if that error occurs after an earlier hit. Null equality selects both absent slots and occupied nulls.
+A non-null operand must match the declared kind even in an empty collection. When a collection has a schema, the operand must also match that slot's declared kind. Null matches absent and explicit null. A non-null stored value of the wrong kind returns reason 11, discarding any earlier hits.
 
-The success body is two zero reason bytes, a one-byte result count and one entry per matching row. Each entry has its local handle, the one-byte field-frame width and that many field bytes. Width zero means the selected field is absent. A stored null has width one and field byte `00`. At most two rows are returned. Two 64-byte text payloads fit in one 137-byte reply body. The existing one-byte outer length includes the whole body.
-
-Run the [query example](query-example.py) after building.
-
-```sh
-python3 ports/defradb/bootstrap_typed_client/query-example.py /tmp/typed-client-build/typed-client
-```
-
-The example inserts the higher handle first and queries two nullable slots. It prints `0 00` for the occupied null and `1 missing` for the absent slot. Queries through `--journal` read the same live registry after replay and append no journal records. [Checked command](query.vive) · [Underlying typed scan](../bootstrap_typed_scan/scan.vive)
+A successful body contains two zero bytes, one count byte and up to two `HANDLE WIDTH FIELD` entries. Width zero means absent. Width one with field byte `00` means explicit null. Two 64-byte texts produce a 137-byte body. [Query example](query-example.py) · [Checked query](query.vive) · [Scan semantics](../bootstrap_typed_scan/README.md)
 
 ## Inspect retained rows
 
-Opcode 14 accepts `01 0e HANDLE` and retires one live row. Its collection keeps the last field values and the occupied slot. Ordinary GET and query 5 hide it. A well-formed insert into the same slot returns 8, and replacement, patch, physical delete and another retirement return 7. A different vacant handle can hold another row. Dropping the collection releases all its rows. Opcode 4 still physically removes a live row and permits numeric handle reuse. These handles name two slots in a local collection. Defra document identities and commit CIDs have their own lifetimes.
+`01 0e HANDLE` retires a live row. It keeps its handle and fields. Ordinary reads and scans hide it. A new insert at its handle returns 8. Replace, patch, physical delete and repeated retirement return 7. Dropping the collection releases all its handles. Use opcode 4 on a live row when you need to free its handle immediately.
 
-Opcode 13 takes the same `START PROJECT LIMIT MODE [KEY TAG OPERAND]` arguments as query 5. It applies the same equality, null, ordering and limit rules across both live and retired rows. Each hit becomes `HANDLE DELETED WIDTH FIELD`, where `DELETED` is 0 for live and 1 for retired. An unoccupied handle emits no row. An absent projected field has width 0 and an explicit null has width 1 and tag 0. Two 64-byte UTF-8 values yield the largest response body of 139 bytes.
+Opcode 13 scans both live and retired rows with the opcode 5 arguments. Each hit is `HANDLE DELETED WIDTH FIELD`, with `DELETED` 0 for live or 1 for retired. Two maximum-length texts yield a 139-byte body. Retirement can be a batch member. Staged copies preserve the flag and fields. [Retention example](retained-example.py)
 
-Retirement is a write on the ordinary or explicitly selected collection and can join a single-collection or cross-collection write batch. The staged copies preserve both the deleted flag and the owned field values. A committed standalone retirement uses its own journal record. A successful batch still records one complete request. Inclusive queries are read-only. [Runnable example](retained-example.py) · [Collection storage](../bootstrap_typed_collection/collection.vive)
+## Atomic writes
+
+`01 06 COUNT` introduces one or more length-prefixed version-1 insert, replace, delete, patch or retire bodies, each carrying its own version, opcode and handle. At most 63 minimal members fit in a 255-byte body. Members run in order on a draft, so a later member can update an earlier insert. A bad length, count mismatch or trailing bytes returns 1. Any refused member rolls back the whole batch. [Single-collection rollback](batch-example.py)
+
+## Write to both collections atomically
+
+`01 0c COUNT` adds a scope byte to each member, after its length and before its complete v1 write body. The length counts the scope and body. Each scope must already exist. Reads, declarations, lifecycle commands and nested batches are ineligible. All affected collections publish together on success. A durable batch appends one record. [Two-collection transfer](transaction-example.py)
 
 ## Reconcile a batch after a lost reply
 
-Give a cross-collection batch a journal-local key when its acknowledgement may be lost. Send opcode 15 as `01 0f KEY_U16BE BATCH`, where `BATCH` is the complete opcode 12 request, including its version. Choose an unused key from 0 through 4,095. Success returns a four-byte body containing zero reason and the same two key bytes. The accepted envelope occupies one journal record. A refused batch leaves the key available.
+Send `01 0f KEY_U16BE BATCH` with an unused key from 0 through 4,095 and a complete opcode 12 body. Success returns reason zero and the two key bytes. The envelope occupies one record. A refusal leaves the key available.
 
-Send `01 10 KEY_U16BE` after reopening the journal. Success returns zero reason and one byte, 0 if the batch was absent or 1 if it committed. Submitting the original bytes under the same key returns the original receipt and preserves later edits, even after a collection is dropped. Submitting different bytes under a committed key returns reason 18. An out-of-range key returns 17. Status and exact retries use no additional journal records, including when the journal is full. Both opcodes are top-level requests.
+After reopening, `01 10 KEY_U16BE` returns reason zero and one byte, 0 for absent or 1 for committed. An exact retry returns the original receipt and preserves subsequent edits, including collection drops. Different bytes for a committed key return 18. A key out of range returns 17. Status and exact retries append nothing, even at capacity. Keys belong to one journal or one transient session. [Lost-reply example](receipt-example.py) · [Receipts](receipts.vive)
 
-The journal’s exclusive writer lock orders these observations. The key is local to that file, or to one process in transient mode. A reader that predates opcode 15 refuses a file containing an accepted named batch. [Runnable example](receipt-example.py)
+## Reopen the collection
+
+In the build shell, send the insert and get from the wire example through separate processes.
+
+```sh
+python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex("08010100020303c3a9"))' |
+  "$client" --journal "$work/typed" | od -An -tx1
+python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex("0401020002"))' |
+  "$client" --journal "$work/typed" | od -An -tx1
+```
+
+The replies are `02 00 00` and `05 00 00 03 c3 a9`. Each opener holds an exclusive, nonblocking lock and replays accepted requests before stdin. Reads and refusals append nothing. Each mutation, including a batch or scoped write, records its complete envelope and is data-synced before acknowledgement. A crash can retain a write whose reply was lost.
+
+With `--group-commit`, pipelined mutations still occupy independent records. A group shares one sync before replies are released. The server flushes before waiting for more input, including an incomplete next request. A crash may retain a prefix of the group. Use a batch when writes must succeed together. On Linux, run `python3 -B ports/defradb/tests/integration/journal_group.py "$client"` to pause and fail syncs and check ordering and recovery. [Integration check](../tests/integration/journal_group.py)
+
+| Format | Record |
+| --- | --- |
+| `VIVE-TYPED-JOURNAL 2\n`, new files | 262 bytes. A zero-based u16 big-endian position, a 256-byte command record and a big-endian IEEE CRC-32 of the first 258 bytes. |
+| `VIVE-TYPED-JOURNAL 1\n`, existing files | 256-byte command record, appended in place in its original format. |
+
+Both headers are 21 ASCII bytes ending in a newline. A command record holds its one-byte body length, the original body and zero padding. Both formats hold up to 4,096 records. A reader must support every recorded opcode, including nested members. Startup trims a partial tail only after all complete records validate and replay. Invalid positions, checksums or commands stop startup and preserve the file. Loss of a whole aligned suffix requires an independent end position to detect. The [word client](../bootstrap_collections/command_client/README.md#reopen-a-local-word-registry) has its own record format. [Corruption example](journal-record-example.py)
+
+## Publish a journal file
+
+Both clients publish a complete, locked inode without replacing an existing journal. On Linux with `O_TMPFILE`, the initializer links the open descriptor via `/proc/self/fd`. The fallback records the expected name, device and inode in a `user.defradb-journal.*` directory attribute, syncs the directory and moves a prepared staging file into place. A cold opener checks the intent, recovers a matching inode from a reserved `.defradb-journal-*` name when needed, syncs the verified name, clears the intent and syncs again.
+
+Keep the reserved attributes with their directory after interruption. A substituted inode, missing stage, invalid attribute or two occupied staging names can prevent recovery. Long names sharing a truncated prefix can contend for one attribute. The protocol depends on clients respecting those attributes. Every durable opener checks the locked inode at the requested name and syncs its readable parent directory before replay. A failed directory sync ends startup before any reply. [Publication failure example](publication-example.py) · [Shared file operations](../bootstrap_journal/records.c)

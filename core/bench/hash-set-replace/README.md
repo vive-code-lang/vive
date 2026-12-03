@@ -22,7 +22,7 @@ Of 411 attempted three-arm groups, 336 met the declared CPU-time and sibling-iso
 
 In this first implementation, reserved word misses took longer than Rust. In the growth workload Vive's table and Rust's table use different capacity policies. These times cover the entire collection lifecycle. [Paired timings and quartiles](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/hash-set-replace/results/paired-variants.tsv) · [Allocations and digests](results/allocations.tsv)
 
-Run `python check.py --sanitize` for conformance and `python measure.py --out /tmp/hash-replace` for the model and allocation controls.
+From `core/`, follow the [collection setup](../collections/README.md#check-the-operation). Run `python3 bench/hash-set-replace/check.py --sanitize` for conformance and `python3 bench/hash-set-replace/measure.py --out /tmp/hash-replace` for the model and allocation controls.
 
 
 ## Inserting a missing replacement into spare storage

@@ -11,3 +11,11 @@ The [fixture](trace.vive) interleaves front and back operations with hole creati
 The [lifecycle](measure.py) compares front-only, back-only and alternating consumption, plus alternating consumption of the first quarter followed by early destruction or recovering the remaining vector and popping all its elements. Rust uses `Vec::into_iter` and consumes the remaining iterator with `collect` when recovery is requested. C++ moves from the corresponding ends of an owned vector. Each representation observes the same order-dependent digest and remaining length. Typed storage, scalar Surface and the legacy word-only `std/vector.vive` entry have separate admission rules. No DefraDB application substitution was measured.
 
 [Native results and raw evidence](results/RESULTS.md) cover both sizes, all five consumption patterns, and separate allocation and guest-instruction observations.
+
+## Check alternating front and back reads
+
+The fixture closes or recovers the iterator at different prefixes and checks the remaining owners. From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run the probe.
+
+```sh
+lake env python3 bench/vector-iteration/check.py --sanitize
+```

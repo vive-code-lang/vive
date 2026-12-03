@@ -1,8 +1,20 @@
 # Historical measurement fields
 
-The census covers 7,168 commits reachable from 124 frozen Git tips. Canonical main at `c6014b6e7` contains 6,036 of those commits and is available to collaborators on the private Vive repository. The retained research refs add 1,132 commits. Repeating the complete Git scan requires those additional objects. Historical receipts use “public source” for revisions in the shared canonical history. [Frozen Git tips](heads.json) · [Historical measurement guide](../../README.md#historical-performance-evidence)
+Use this census to trace a number back to its original Git object and the operation that produced it. The [field records](fields.jsonl.gz) identify the source, and the [receiver index](receivers.json) explains how each observation was classified. The study IDs and coverage decisions refer to the [frozen catalog](https://github.com/vive-code-lang/vive/tree/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks). For a new comparison, start at the [current suite](../../README.md).
 
-The maintained native results compare four arms on 2,113 inputs across the M5 Max and Xeon 8573C. The workdir audit covers 428 reservations, while the private board audit follows its own posts and attachments. Each has a separate denominator from the numeric Git census. [Complete native results](../../results/2026-11-02-history/native-catalog/README.md) · [Per-module comparisons](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/native-catalog/native-module-comparisons.tsv) · [Workdir receivers](workdir/README.md)
+From the repository root, reconcile the checked-in records with the published counts.
+
+```sh
+python3 benchmarks/coverage/history/audit.py
+```
+
+The JSON report includes `numeric_observations` (7,187,605) and `markdown.numeric_tables` (1,361). [Reproduce the counts](#reproduce-the-counts) explains how to extract them independently from the original Git objects.
+
+## Sources and classifications
+
+The census covers 7,168 commits reachable from 124 frozen Git tips. Of these, 6,036 are reachable from the cutoff commit on canonical `main`. Historical receipts call this ancestry “public source.” The retained research refs supply the other 1,132 commits required for a complete scan. [Canonical cutoff c6014b6e7](https://github.com/vive-code-lang/vive/commit/c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd) · [Frozen Git tips](heads.json) · [Historical measurement guide](../../README.md#historical-performance-evidence)
+
+The frozen native results compare four arms on 2,113 inputs across the M5 Max and Xeon 8573C. The workdir audit covers 428 reservations, while the private board audit follows its own posts and attachments. Each has a separate denominator from the numeric Git census. [Complete native results](../../results/2026-11-02-history/native-catalog/README.md) · [Per-module comparisons](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/native-catalog/native-module-comparisons.tsv) · [Workdir receivers](workdir/README.md)
 
 The census reads every numeric field of the original JSON, JSONL, CSV and TSV blobs, including compressed records. It includes the declared Callgrind events, per-position and callee costs, original time/size logs, and supported files inside retained archives. Each Git blob is scanned once even when a move or copy gives it several names. Every array element is read. The reader preserves seven headerless data files and both distinct pairs of FIFO quartiles. The PNG raster summary contains paired quartiles, while the multi-export list is an input manifest. [Counts](summary.json) · [Original table layouts](table-decoder-receipt.json)
 
@@ -22,15 +34,24 @@ A line in `fields.jsonl.gz` identifies a Git blob, its paths and commits, and th
 The numerical denominator includes case dimensions, output lengths, media timestamps, correctness and admission counts, and benchmark settings. These are reported as exclusions or qualification observations, apart from measured performance and source cost. Pre-cutoff benchmark validation runs retain their qualification status here. The dated native suite reports its own timed comparisons. New suite samples and new GitHub issue metadata are outside the frozen history. An original workdir citation records a separate external source. Its presence does not add its contents to the Git-blob denominator. [Original external receipts](external-receipts.json)
 
 
-### Reproduce the counts
+## Reproduce the counts
+
+For a fresh extraction, use a checkout with all 124 [frozen tips](heads.json) and their reachable objects. The scanner writes its raw Git log, extracted fields and per-format counts to a scratch directory. From the repository root, select the scan that matches the history available locally.
+
+| Available history | Command | Output |
+| --- | --- | --- |
+| All 124 tips | `python3 benchmarks/coverage/history/audit.py --rescan /tmp/vive-history-fields` | Extraction from 7,168 commits, checked against the original summary |
+| Ancestry of the canonical cutoff | `python3 benchmarks/coverage/history/audit.py --rescan /tmp/vive-history-canonical --public-only` | Separate extraction from the 6,036 commits through `c6014b6e7` |
+
+See the [audit driver](audit.py) and [field extraction](source_fields.py) for the exact inputs. For a specific receipt, follow its [field record](fields.jsonl.gz) to the [reviewed decision](reviewed-fields.json.gz).
+
+## Field reviews
 
 The seven-row refusal-spelling table uses its original `path` column as the case name. This preserves which proposed files survived when token counts, removed labels, added refusal sites and saved bytes share a column.
 
 Wins, losses and faster or slower trial counts have their own field review. It covers 448 timing or strategy-selection outcomes and 587 copies of the Surface context-format loss count. These fields count comparisons and retain the original clock or source-account context. [Reviewed comparison counts](unit-review.jsonl.gz)
 
-The seven cumulative FFmpeg releases contribute 162 complete file-size observations. Initial source builds reproduced 120 sizes, and held relinks reproduced 18 more. The remaining 24 files were each 4,096 bytes larger. Their original and fresh sizes, build controls and source fields are recorded individually. Four release inventory editions repeat 186 of the original sizes for 60 distinct images. [Field-level differences](unit-review-summary.json) · [Source-built release programs](../../studies/ffmpeg/combined_release_footprints/RESULTS.md)
-
-Run `python3 benchmarks/coverage/history/audit.py` to reconcile every recorded numeric observation, event, receiver and status against the published summary. To independently reproduce the extraction, run `python3 benchmarks/coverage/history/audit.py --rescan /tmp/vive-history-fields` in a clone containing the 124 original Git tips. The raw Git log, numeric schema fields, exclusion candidates and per-format counts are written to that scratch directory. A clone with access to canonical GitHub main can use `--public-only` to inspect that 6,036-commit subset. The source-level field records and receipt-specific receiver decisions in this directory remain the reference for what each original observer measured. [Audit command](audit.py) · [Field extraction](source_fields.py)
+The seven cumulative FFmpeg releases contribute 162 complete file-size observations. Initial source builds reproduced 120 sizes, and held relinks reproduced 18 more. The remaining 24 files were each 4,096 bytes larger. Their original and fresh sizes, build controls and source fields are recorded individually. Four release inventory editions repeat 186 of the original sizes for 60 distinct images. [Field-level differences](unit-review-summary.json) · [Source-built release programs](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/studies/ffmpeg/combined_release_footprints/RESULTS.md)
 
 The maintained suite’s qualification clocks, fresh samples, issue metadata and independently cited source-host reservation index have different denominators. The external-receipt index lists the original workdir sources used by the historical observers. A recovered original receipt can identify an input, recorded clock, or functional qualification. Its contents are counted outside the Git-field census.
 

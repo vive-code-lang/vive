@@ -1,4 +1,4 @@
-# What an agent actually spent
+# Generating scalar programs in Surface and Core
 
 Surface reduced model consumption in this small public development trial, but
 **did not reach the minimum 2x gate**. Both languages solved all six tasks on
@@ -71,43 +71,66 @@ development material, never future held-out cases.
 
 ## What follows
 
-The separate [six-pair repair cohort](repairs/README.md) is now complete. All
-first repairs pass, but Surface consumes 20,574 provider tokens versus Core's
-19,452. The 5.8% total-cost loss remains visible beside this generation result;
-shorter source has not established cheaper complete agent tasks.
-
-This generation cohort cannot estimate repair cost from zero repairs. Extend to the implemented
-resource/vector and module paths, preserving the existing vector loss and all
-task-specific adapters. Measure contract retrieval and maintenance, not only
-new files. Compare additional model configurations and fresh task families before
-the held-out S3 gate. No single six-pair sample supports a confidence interval
-about the whole population of programming tasks.
-
-The scalar sources show repeated public-contract overhead; the provider counts
-also show that reasoning and context can dominate the final source. Shortening
-punctuation alone cannot explain or guarantee the observed whole-request saving.
-Use the breakdown to test bounded contract/inference improvements, while keeping
-nominal distinctions, checked arithmetic and Core admission intact.
+The [repair cohort](repairs/README.md) starts with defective implementations
+of the same tasks. Both languages passed every first repair. Surface required
+20,574 provider tokens and Core required 19,452, a 5.8% increase for Surface.
+Generation and repair place different demands on the model. In a
+[held-out study](../acceptance/REGISTRATION.md), include both tasks and charge
+the full cost of getting to an accepted program.
 
 ## Reproduce the machinery
 
-Read the [frozen protocol](PROTOCOL.md), [Surface primer](surface.md) and
-[Core primer](core.md). Build coherent Core tools, install the pinned
-`surface/authoring/requirements.txt`, then qualify in a fresh directory:
+[Check the saved requests and scores](../README.md#check-saved-pilot-records)
+with Python alone. To test how a new compiler handles the saved submissions,
+use the [behavior replay](replay.py). The [grader](grader.py) expects
+`/usr/sbin/clang` with ASan/UBSan and `/usr/sbin/gcc`. From the root of
+a clean checkout with the [pinned Lean toolchain](../../../core/lean-toolchain)
+on `PATH`, build the tools at the revision you want to test.
 
 ```sh
-.venv/bin/python surface/authoring/agent-pilot/qualify.py \
-  --artifacts /tmp/vive-agent-qualification --lake /path/to/pinned/lake \
-  --core-tools-built-from FULL_BUILD_COMMIT
-.venv/bin/python surface/authoring/agent-pilot/run.py \
-  --artifacts /tmp/vive-agent-cohort --lake /path/to/pinned/lake \
-  --claude /path/to/claude --core-tools-built-from FULL_BUILD_COMMIT \
-  --qualification /tmp/vive-agent-qualification/qualification.json
+./dev build
+pin=$(git rev-parse HEAD)
+lake=$(command -v lake)
+trial=$(mktemp -d)
+python3 surface/authoring/agent-pilot/replay.py \
+  --record docs/spec/results/surface-agent-pilot-corrected.json \
+  --artifacts "$trial/replay" --lake "$lake" --core-tools-built-from "$pin"
 ```
 
-Model requests can incur provider costs. The protocol allows three submissions
-per task/language, 900 seconds and the client USD 2 API-budget setting per request;
-actual consumed usage is retained. `--resume` accepts unchanged relevant source
-after unrelated commits, but refuses an orphaned request or interrupted grading
-instead of pretending an unknown cost was zero. A new run is a new observation,
-not a reproduction of stochastic model outputs.
+The replay grades the last accepted source for each task and language without
+contacting the provider. Inspect `$trial/replay/replay.json` for the compiler
+revision, original model revision, failed stage or twelve passing controls.
+The [reconciled replay](../../../docs/spec/results/surface-agent-pilot-reconciled.json)
+shows what passed at its recorded revision. New compiler revisions can have
+different admission rules.
+
+### Collect a new development cohort
+
+Read the [protocol](PROTOCOL.md), [Surface primer](surface.md) and
+[Core primer](core.md). In the same shell, install the pinned counter and
+qualify the grader against the handwritten solutions and deliberately
+incorrect controls.
+
+```sh
+python3 -m venv "$trial/venv"
+"$trial/venv/bin/pip" install -r surface/authoring/requirements.txt
+"$trial/venv/bin/python" surface/authoring/agent-pilot/qualify.py \
+  --artifacts "$trial/qualification" --lake "$lake" --core-tools-built-from "$pin"
+```
+
+After a passing qualification, the following command **sends new model
+requests** through an authenticated Claude Code CLI. It creates a separate
+cohort on the published tasks. Add `--repairs` to start from the
+[defective seeds](repairs/PROTOCOL.md).
+
+```sh
+"$trial/venv/bin/python" surface/authoring/agent-pilot/run.py \
+  --artifacts "$trial/cohort" --lake "$lake" --claude "$(command -v claude)" \
+  --core-tools-built-from "$pin" --qualification "$trial/qualification/qualification.json"
+```
+
+The protocol allows three submissions per task and language. Each request
+has a 900-second timeout and a USD 2 CLI budget setting. Inspect provider
+usage for the actual token cost. Use `--resume` with the same cohort directory
+and unchanged inputs after an interruption. An orphaned request or incomplete
+grade requires inspecting the saved attempt because its cost may be unknown.

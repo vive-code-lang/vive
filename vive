@@ -39,8 +39,9 @@ from compiler import Diagnostic, build, compile_source, run
 
 def main():
     parser = argparse.ArgumentParser(prog='vive', description="Use build, run, check, test, deps or lock with a package directory. "
-                                                 "Run 'vive package --help' for project options and 'vive lsp' for the language server. "
-                                                 "A .vive file selects the standalone numeric control.")
+                                                 "Run './vive package --help' for project options and './vive lsp' for the language server. "
+                                                 "For a Surface module, use './surface/vive'. Passing a standalone .vive file "
+                                                 "to this driver selects the numeric research control.")
     parser.add_argument('--version', action='version', version='vive 0.2.0-research (arithmetic + numeric-domain subsets)')
     sub = parser.add_subparsers(dest='command', required=True)
     for command in ('check', 'api', 'build', 'run'):
@@ -57,8 +58,11 @@ def main():
         if command == 'run':
             child.add_argument('--input', type=int, default=10)
             child.add_argument('--entry', default='kernel')
-    docs = sub.add_parser('docs'); docs.add_argument('--port', type=int, default=8787)
-    docs.add_argument('--build-only', action='store_true')
+    docs = sub.add_parser('docs', help='build and serve the local manual',
+                          description="Build the local manual, language references and research atlas. "
+                                      "Run 'make setup' once to install the documentation dependencies.")
+    docs.add_argument('--port', type=int, default=8787, help='HTTP port on localhost (default: %(default)s)')
+    docs.add_argument('--build-only', action='store_true', help='write the static reader to site/ and exit')
     sub.add_parser('verify')
     experiment = sub.add_parser('experiment')
     experiment.add_argument('kind', choices=['resources', 'size', 'parallel', 'size-optimization', 'generic-sharing', 'defra-counter', 'all', 'all-research'])

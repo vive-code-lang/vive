@@ -74,6 +74,12 @@ behavior, runtime performance and held-out agent success remain unmeasured. The
 common C observer is excluded equally from source counts. Neither the source
 minimum nor the whole-agent gate is established.
 
+To recount the historical inputs, use a clean checkout of
+[`ba8b6e38`](https://github.com/vive-code-lang/vive/tree/ba8b6e387f3850ab4ec39ea19f95ce3fc6a9cf18) with its
+Git history. The Core module in this checkout has changed since the execution study.
+Run from that checkout's root with `surface/authoring/requirements.txt`
+installed in `.venv`.
+
 ```sh
 .venv/bin/python surface/authoring/modules/reuse/count.py \
   --output /tmp/vive-module-reuse-counts.json

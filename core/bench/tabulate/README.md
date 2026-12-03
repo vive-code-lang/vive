@@ -23,11 +23,16 @@ end
 
 `call steps index else outside` replaces index `4` with `256`. An index of `6` or larger takes `outside` and leaves the index unchanged. Rows accept whitespace-separated decimal or hexadecimal words and `#` comments. Each value must fit the declared width; the same 1–65,536 entry limit applies. The native compiler emits a single read-only array and a bounds check. Omit `private` to make the table callable from another file.
 
-Run from `core/` with `vive` and `nativeC` built:
+## Check table generation
+
+From `core/` with the [Core tools](../README.md) built and GCC with ASan/UBSan installed, run
 
 ```sh
 python3 bench/tabulate/check.py
-lake env lean --run bench/tabulate/Reference.lean
-python3 bench/tabulate/native.py --sanitize
+CC=gcc python3 bench/tabulate/native.py --sanitize
 python3 bench/tabulate/literals.py
 ```
+
+The [source checks](check.py) exercise admission and diagnostics. The [native checks](native.py) compare emitted tables with the corresponding procedures, and the [literal checks](literals.py) exercise direct row declarations. Each script exits 0 after its comparisons.
+
+The separate [Lean initializer fixture](Reference.lean) includes a structurally hashed word. At `6110b259` its derived hash helper needs a `ref<word>` slot and the word-only tabulation check rejects it. Running `lake env lean --run bench/tabulate/Reference.lean` reproduces that diagnostic before its remaining assertions.

@@ -16,7 +16,13 @@ One multiplexed Ogg file contained three audio tracks and 24 packets. FFprobe re
 
 The full lacing comparison covered 14 file/pipe runs with 104 packet observations, 227,368 stream-copy bytes and 422,392 decoded bytes. The existing registered Opus comparison passed all 78 runs with common lacing enabled. The standalone FLAC comparison passed 26 file/pipe traces and retained packet publication before EOF.
 
+Follow [source and compiler setup](../upstream/README.md#prepare-the-source-and-compiler)
+to set `ARCHIVE`. Run the isolated provider build from the repository root.
+
 ```sh
+OUT=$(mktemp -d)
+NATIVEC="$PWD/core/.lake/build/bin/nativeC"
+RUNTIME="$PWD/core/runtime"
 for mode in stock vive; do
     python3 ports/ffmpeg/ogg/registered_build.py --lacing --mode "$mode" --out "$OUT" \
         --archive "$ARCHIVE" --native-c "$NATIVEC" --runtime "$RUNTIME" --cc clang

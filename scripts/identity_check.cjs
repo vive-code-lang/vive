@@ -2,10 +2,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const {launchConfiguredBrowser, engine, origin} = require('./browser.cjs');
-const root = path.resolve(__dirname, '..');
+const {launchConfiguredBrowser, engine, origin, results} = require('./browser.cjs');
 
-const dest = path.join(root, 'docs/vive/results/screenshots');
+const dest = path.join(results, 'screenshots');
 fs.mkdirSync(dest, {recursive: true});
 
 async function main() {
@@ -18,7 +17,7 @@ async function main() {
     page.on('response', r => {
       if (r.status() >= 400 && !r.url().endsWith('/missing/deep/vive-page')) errors.push(`${r.status()} ${r.url()}`);
     });
-    await page.goto(origin);
+    await page.goto(origin + '/atlas.html');
     await page.evaluate(() => {
       localStorage.removeItem('vive-theme');
       localStorage.setItem('vive-theme', 'dark');
@@ -26,7 +25,7 @@ async function main() {
     await page.reload();
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
     assert.equal(await page.evaluate(() => localStorage.getItem('vive-theme')), 'dark');
-    assert.equal(await page.getByRole('link', {name: 'Vive research home'}).count(), 1);
+    assert.equal(await page.getByRole('link', {name: 'Vive documentation home'}).count(), 1);
     await page.getByRole('button', {name: 'Run kernel'}).click();
     await page.waitForFunction(() => document.querySelector('#kernel-output').textContent === '285');
     for (const theme of ['light', 'dark']) {
@@ -84,7 +83,7 @@ async function main() {
     assert.deepEqual(errors, []);
     assert.deepEqual([...origins], [new URL(origin).origin]);
     const report = {engine, version: browser.version(), scope: 'Vive identity gallery, naming notes and nested 404; persisted theme preference; real ZIP download; local search; real Wasm; reduced motion; no-JS downloads', matrix, download: download.suggestedFilename(), errors, requestOrigins: [...origins]};
-    fs.writeFileSync(path.join(root, `docs/vive/results/vive-identity-${engine}.json`), JSON.stringify(report, null, 2) + '\n');
+    fs.writeFileSync(path.join(results, `vive-identity-${engine}.json`), JSON.stringify(report, null, 2) + '\n');
     console.log(`${engine}: ${matrix.length} identity/theme/viewport cases, actual ZIP download, persisted theme preference, nested 404, search and Wasm passed`);
   } finally {await browser.close();}
 }

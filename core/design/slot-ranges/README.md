@@ -1,18 +1,29 @@
 # Which slots are live?
 
-A library can describe the live positions of one backing array with a predicate on indices. A wrapped deque describes two runs. Taking an element out for an open entry subtracts that position from the predicate. A sparse table can have holes anywhere. The same transfer rule applies to all three layouts. [Lean proof](Occupied.lean)
+A slot take transfers a resident value to the caller. To predict its outcome, the caller needs the **positions** of the live values. Consider two arrays of capacity four, each with two live values. `·` denotes a vacant slot.
 
-Two equal-capacity arrays can contain the same number of owners and still disagree about a particular index. The proof executes a take on both. One returns the original value, and the other refuses with the entire frame and allocation state intact.
+| Slots before | Take at index 1 | Slots after |
+| --- | --- | --- |
+| `[y, x, ·, ·]` | Returns `x` | `[y, ·, ·, ·]` |
+| `[y, ·, x, ·]` | Refuses | `[y, ·, x, ·]` |
+
+The [Lean example](Occupied.lean) executes both takes on the reference machine. `Describes cells live` states that the predicate `live(i)` holds exactly when `cells` contains a value at index `i`. A deque that wraps at the end of its backing can describe its live positions as two intervals. Taking the front element subtracts its position. `take_resident` identifies the returned payload, and `wrapped_front` applies the rule to the deque’s layout. [Deque implementation](../../std/owned_deque.vive) · [Core storage rules](../../spec/SPEC.md#vc-007)
 
 ## Sparse gap growth
 
-The [gap library](../../std/sparse_gap.vive) grows the allocation, then walks backward. An untouched cell at position `i` moves to `i + width` if it is live. When it was already a hole, the move refuses and the library advances to the next cell.
+The [sparse gap library](../../std/sparse_gap.vive) extends the allocation, then moves elements backward through the original index range. To open a gap of width `w`, it moves each occupied cell from `i` to `i + w`. Descending order makes room at the destination before the move. An existing hole causes the move to refuse, and the loop proceeds to the next index.
 
-`after_reserve` describes the actual reference array extension. `target_word` proves that the library's machine-word addition cannot wrap on this path. `sparse_gap_step` runs the reference machine's same-backing move and proves that its destination is vacant on **both** outcomes. Checking source occupancy still matters for an arbitrary sparse input. On success the machine transfers the original payload and updates exactly two positions. On refusal the array and allocator state stay unchanged.
+Three lemmas explain why both branches can advance.
 
-The [deque library](../../std/owned_deque.vive) exercises the other direction. `take_resident` returns the exact element and describes the hole it leaves. `wrapped_front` applies this rule to a physical suffix and prefix. It assumes the library established that layout. The file also proves that a move onto its own source always refuses.
+1. `after_reserve` establishes the original layout with a vacant suffix.
+2. `target_word` shows that the machine calculation `i + w` fits in the enlarged allocation without wrapping.
+3. `sparse_gap_step` assumes the higher positions have already shifted. The destination is vacant **before** the move. A resident source moves its payload, leaving a hole at the source. A missing source refuses with the array and allocator intact. Both outcomes establish the layout needed at the next lower index.
 
-The proofs cover the existing reference operations in the indicated local frames. Compiler admission from general control flow and selection of native accesses require separate proofs. Check the file from `core/` after building the reference interpreter.
+These lemmas describe local steps of the reference interpreter. Applying them to an optimizer requires establishing the layout premise at the actual instruction. For native code, the chosen accesses also need to respect the backing allocation. [Optimizer design](../loop-optimizer.md)
+
+## Check the proof
+
+From `core/` after [building Core](../../README.md#try-it), run the following. Lean exits successfully when it has checked the layout lemmas, the two takes in the table and the refusal for a move onto its own source.
 
 ```sh
 lake env lean design/slot-ranges/Occupied.lean

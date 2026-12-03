@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Demonstrates the std.hashmap facade: construction, upsert, entry
-// procedures, lookup, membership, capacity management and clearing.
+// Replace one entry, remove another, then transfer the map to an iterator.
 module stdlib_hashmap;
 import std.hashmap as h;
 

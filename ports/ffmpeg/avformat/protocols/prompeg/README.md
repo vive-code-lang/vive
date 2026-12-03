@@ -6,4 +6,6 @@ The `prompeg` protocol sends repair packets for fixed-size MPEG-TS-over-RTP data
 
 The public `l` and `d` AVOptions now have the integer storage their descriptors declare. In stock 8.1.1, setting `d=6` followed by `l=4` leaves the reported row count at zero. Either order configures a 4-by-6 matrix in this provider.
 
-Run `python3 ports/ffmpeg/avformat/protocols/prompeg/check.py BUILD` against stock and checked FFmpeg build directories. The tests independently reconstruct each repair packet and check every wire byte, including timestamp and length recovery, media sequence wrap, and the first two matrix rotations. They also exercise invalid options, packet-size changes, and the 16-bit media-payload boundary. The [RTP/SRTP checker](../rtp/check.py) tests forwarding through the parent RTP protocol.
+From the Vive root, set `OUT` to the directory containing the [paired builds](../../../libraries.md#choose-the-build). Select `--enable-libvive-prompeg` in the candidate for [`libavformat/prompeg.c`](ffmpeg.patch).
+
+Run `python3 ports/ffmpeg/avformat/protocols/prompeg/check.py "$OUT"` against stock and checked FFmpeg build directories. The tests independently reconstruct each repair packet and check every wire byte, including timestamp and length recovery, media sequence wrap, and the first two matrix rotations. They also exercise invalid options, packet-size changes, and the 16-bit media-payload boundary. The [RTP/SRTP checker](../rtp/check.py) tests forwarding through the parent RTP protocol.

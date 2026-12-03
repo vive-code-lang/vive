@@ -8,6 +8,16 @@ The reference implementation takes one value from the compaction cursor and keep
 
 A read of one child can stay live while a checked worker edits, reverses or splits the other child. The checker tracks the bounds granted by the split. The same-child path still rejects. The receiver switches direction, checks empty and invalid cuts, and observes edits on ordinary refusal. Set `CC` to a compiler with ASan and UBSan and run `python3 bench/slice-edit/check_sibling_views.py "$PWD" /tmp/vive-sibling-views` from Core. [Source](sibling.vive) · [Replay](check_sibling_views.py) · [Raw programmatic input](ChildClaims.lean)
 
+## Run the replacement and refusal checks
+
+From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.
+
+```sh
+export CC=gcc RUSTC=rustc
+out=$(mktemp -d)
+lake env python3 bench/slice-edit/check.py "$PWD" "$out/visits"
+```
+
 In the native, fatal ASan/UBSan and Rust 1.88 comparisons on `7a32dd4a`, based on public `838409f2`, 4,416 ordinary histories released 33,264 original owners. The visitor ran 1,624 times and installed 812 replacements. All 80 physical replacement-allocation denials and 21 setup denials matched the expected original identities and complete final images. The reference interpreter repeated 74 histories. Both the checker and the C exporter reject discarding the resident, calling foreign code directly, passing the owning buffer as a child, and editing during a live read. In the focused fault case all four owners were released once. The selected owner was released first, then the other three parked owners.
 
 The measured region includes the outer split and the visits. Setup and the final-vector fold are outside it. All 24 result digests matched Rust across 4,096 and 65,536 elements, full and half slices, three traversal orders and two element types. The figures below are Callgrind guest instructions on the full 65,536-element input.

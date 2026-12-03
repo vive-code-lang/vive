@@ -1,26 +1,34 @@
 # Replay the scoped scalar pair
 
-From a Linux checkout with Python 3.10+, a C11 compiler, pthreads and the
-toolchain pinned by `core/lean-toolchain`, run:
+Use this replay when changing how Surface starts a child, runs foreground work or joins the child before publishing the result. The [reference reader](../../../host-ordering/HostReference.lean) compares values with literal expectations. The Linux host checks those values through both exported C interfaces and observes actual thread events.
+
+Run from the repository root on Linux with Python 3.11+, the [pinned Lean toolchain](../../../../../core/lean-toolchain) on `PATH`, a C11 compiler and pthreads. The build supplies both the Surface frontend and the Core tools.
 
 ```sh
-(cd core && lake build vive nativeC)
+./dev build
 python3 surface/tests/concurrency/scalar-pair/replay/check.py synchronous
 python3 surface/tests/concurrency/scalar-pair/replay/check.py candidate
 python3 surface/tests/concurrency/scalar-pair/replay/check.py mixed
 ```
 
-Use `--cc clang` or `--lake /path/to/lake` to select another installed
-tool. The receiver uses a temporary build directory. The synchronous command
-runs the arithmetic as ordinary calls. The candidate command compiles the frozen scoped programs
-directly and propagates a frontend rejection.
+Each invocation prints a line per entry and lowering strategy. Use `--cc clang` or `--lake /path/to/lake` to select another installed tool. The receiver removes its temporary build directory on exit.
+
+| Mode | Program behavior | Expected totals across inline and shared lowering |
+| --- | --- | --- |
+| `synchronous` | Both arithmetic calls run on the caller. | 18 reference rows and 40 native calls |
+| `candidate` | A child and foreground worker produce two scalar results. | 18 reference rows and 40 native calls |
+| `mixed` | A scalar worker and a Result-valued worker exchange foreground and child roles. | 24 reference rows and 56 native calls |
+
+For changes to captured memory, use the [shared read-only bytes](../../readonly-byte-workers/STATUS.md) or [disjoint windows](../../disjoint-byte-workers/QUALIFIED.md) fixtures. For changes to branches or loops after the child returns, see the [post-join tests](../../joined-control/STATUS.md).
+
+## Read the observations
 
 The synchronous and candidate modes use the original [eight cases and launch-refusal control](../CASES.json)
 and [ordered holdout](../ORDERED.json). Each program passes through the
 inline and shared call pipelines. Core Reference checks the status, output
 words and held elements. Linux clients exercise the pointer export with
 sentinels and the generated value-returning header against the shipped shared
-library. A passing run reports 18 Reference observations and 40 native calls.
+library.
 
 The synchronous client keeps its ordinary result when Linux disallows new
 threads. The scoped client must attempt one real `pthread_create`, receive

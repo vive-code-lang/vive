@@ -1,5 +1,8 @@
 # Dependency delivery: batching wins this screen
 
+Use the [editing guide](../../EDITING.md) to retrieve a function and its callees.
+This study compares ways to deliver the same sources across a sequence of reads.
+
 The 2.15x unique-source forwarding result does not establish 2x task efficiency.
 This screen charges protocol cards, requests, revisions and complete source
 delivery across five frozen traces. It gives Surface and Core the same snapshot,
@@ -54,12 +57,20 @@ tokenizers are from tiktoken 0.12.0. All cards and exchanges remain in the
 
 ## Reproduce and continue
 
-From a clean committed checkout with qualified Core executables:
+Use the study revision `5cae6821`. The counter compares its client sources
+byte for byte against the original qualified revisions before it counts any
+requests. Later edits to the clients fail that comparison. From the root of a
+clean checkout with the study history available and the pinned Lean toolchain
+on `PATH`, build the checker and run the counter. Inspect `report.json` for
+the checked sources and the cost of each trace.
 
 ```sh
-.venv/bin/python surface/authoring/context-reuse/screen.py \
-  --output .local/context-delivery.json \
-  --core-tools-built-from ACTUAL_CORE_BUILD_REVISION
+run=$(mktemp -d)
+python3 -m venv "$run/venv"
+"$run/venv/bin/pip" install -r surface/authoring/requirements.txt
+(cd core && lake build vive)
+"$run/venv/bin/python" surface/authoring/context-reuse/screen.py \
+  --output "$run/report.json" --core-tools-built-from "$(git rev-parse HEAD)"
 ```
 
 Preserve the original source qualification; a source check at a later revision

@@ -1,19 +1,21 @@
 # Vive brand assets
 
-Butter & Ink is the approved light/dark palette. Golden Swing is the primary identity: linked dancing Yuzus in dark glasses with white mobility canes. Jive Club and Soft Shuffle are supporting art.
+Use **Golden Swing** for Vive’s official artwork. The two linked Yuzus wear opaque dark glasses and each holds a white mobility cane. Choose the light or dark **Butter & Ink** export for the background where it will appear. Use **Jive Club** and **Soft Shuffle** for community artwork.
 
-Use [the design identity and GitHub asset guide](../../docs/design-identity.md) to choose an export and check its usage, colors and motion.
+## Pick a file
 
-- `social/github/`: ready-to-upload avatars and 1280 x 640 repository previews.
-- `readme/`: light/dark animated GIF covers, static posters and WebM versions.
-- `logo/`: standalone mark, wordmark and horizontal/stacked lockups; portable SVG and PNG at three scales.
-- `icons/`: simplified vector favicon, 16/32/48 ICO and app icons.
-- `supporting/jive-club/` and `supporting/soft-shuffle/`: alternate GitHub art and stickers.
-- `mascot/`: approved source art, exact prompts and the eight-pose dance source.
-- `voice.json`: agent-first headlines, taglines and dance captions.
-- `identity-lock.json`: approved roles, palette and source hashes.
-- `brand-manifest.json`: production file inventory, dimensions and checksums.
+| Use | Files in this kit |
+| --- | --- |
+| GitHub avatar | [Dark square (default)](social/github/avatar-square-dark.png) · [Light square](social/github/avatar-square-light.png) |
+| Repository preview, 1280 × 640 | [Dark](social/github/repository-preview-dark.png) · [Light](social/github/repository-preview-light.png) |
+| Horizontal logo | [Dark SVG](logo/horizontal-dark.svg) · [Light SVG](logo/horizontal-light.svg) |
+| Favicon | [Adaptive SVG](icons/favicon.svg) · [16, 32 and 48 px ICO](icons/favicon.ico) |
+| Animated README cover | [Dark GIF](readme/vive-readme-dark.gif) · [Light GIF](readme/vive-readme-light.gif) |
+| Reduced-motion poster | [Dark PNG](readme/vive-readme-dark.png) · [Light PNG](readme/vive-readme-light.png) |
+| Community sticker | [Jive Club](supporting/jive-club/sticker.png) · [Soft Shuffle](supporting/soft-shuffle/sticker.png) |
 
-The illustrated SVGs embed a compact raster mascot with outlined vector lettering. Full-resolution art drives the GitHub covers. Small favicons use authored vector shapes. Fonts retain their bundled OFL licenses.
+Keep clear space equal to at least 12% of the mark’s width on every side. The illustrated SVG logos embed a raster mascot beside outlined lettering. Below 32 px, use the simplified vector favicon. When displaying an animated cover, offer the matching poster for readers who prefer reduced motion.
 
-Run `make brand` to regenerate production exports and this guide. Edit the guide text in `scripts/finalize_brand_assets.py` so regeneration preserves it. `make mascot-motion` creates optional supporting loops. `./vive docs` generates ZIP downloads outside Git.
+The inventory lists the other logo layouts, PNG scales, video covers and platform exports. The masters include the prompts and descriptions for all three styles. Keep the bundled font licenses with redistributed fonts. [Asset inventory](brand-manifest.json) · [Illustration records](mascot/styles.json) · [Approved roles](identity-lock.json) · [Palette](theme.json) · [Copy](voice.json)
+
+To change an export in the source checkout, follow the [identity and regeneration guide](https://github.com/vive-code-lang/vive/blob/main/docs/design-identity.md#regenerate).

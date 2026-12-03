@@ -1,6 +1,8 @@
 # Returning ownership from two workers
 
-The common Core fork waits for both children and branches on `left_ok && right_ok`. Its checker considers all four ordinary outcome pairs. Each pair must have a joinable frame that fits its destination. The three pairs that return `false` share the same destination. [Checker](../../../Vive/Language.lean) · [Native implementation](../../../runtime/runtime.c)
+In the System graph, `fork` waits for both children and branches on `left_ok && right_ok`. Its checker considers all four ordinary outcome pairs. The three pairs that return `false` must each deliver a frame that fits the same error continuation. This study asks when the caller needs more information to recover the right owners. [System checker](../../../Vive/Language.lean) · [Native implementation](../../../runtime/runtime.c)
+
+When writing typed storage source, use `parallel` for separate continuations for both successes, left success, right success, both refusals and failure to launch. That contract defines which owners arrive at each label. The four-way adapter below explores dispatch after a System join. [Typed worker contract](../../../spec/SPEC.md#joined-workers-in-typed-storage) · [Source example](../../../spec/examples/storage-parallel.vive)
 
 Consider two workers that keep their owners on success and release them on refusal. The underlying pthread helper ran each combination with real allocations. An unchecked native caller observed these states after joining.
 
@@ -15,7 +17,7 @@ Core correctly rejects the equivalent source at the fork because the shared erro
 
 ## When the outcomes can be combined
 
-Suppose all four pairs are possible, and the caller must recover each worker’s exact return state from the aggregate bit alone. Lean proves that this works if and only if each worker has the same state on both of its exits. If both workers change state, any standalone discriminator that recovers their exact pair must distinguish all four outcomes. The proof also connects the rule to the actual Core fork checker and to Values argument admission. Checking both argument lists together prevents two workers from receiving the same nominal slot. Additional borrow, fault and scheduling rules would still be needed for a general typed-storage fork. [Proof and signature reader](../ForkOutcomes.lean)
+Suppose all four pairs are possible, and the caller must recover each worker’s exact return state from the aggregate bit alone. Lean proves that this works if and only if each worker has the same state on both of its exits. If both workers change state, any standalone discriminator that recovers their exact pair must distinguish all four outcomes. The proof also connects the rule to the actual Core fork checker and to Values argument admission. Checking both argument lists together prevents two workers from receiving the same nominal slot. The typed worker contract above also specifies the borrow, fault and launch rules. [Proof and signature reader](../ForkOutcomes.lean)
 
 The checked read-worker library illustrates the distinction. On cancellation success the caller holds `Cancelling`; on refusal it holds `Reading`. Both still owe a join, and two independent cancellations need separate results. The library’s `cancel_and_join` helper discharges that job on either exit, so callers concerned only with outstanding jobs can combine its result. They may still need separate status or output words for their application. [Worker library](../../../examples/resource/pending-read.vive) · [Client](../../../examples/resource/read-jobs.vive)
 
@@ -32,7 +34,7 @@ The following x86-64-v3 object sizes include the wrapper and its callback. The c
 | GCC 13 | `-O3` | 159 B | 157 B | 162 B |
 | GCC 13 | `-Os` | 160 B | 158 B | 164 B |
 
-For a future typed-storage fork, preserve the two outcomes when the caller needs them. Use the aggregate form when its single error continuation fits all relevant states and the caller only observes the conjunction. The experiment adds no production instruction or public ABI. It covers ordinary returns. Worker faults, deadlock freedom, cancellation progress and pthread latency are outside these results.
+Preserve the two outcomes when the caller needs them. Use the aggregate form when its single error continuation fits all relevant states and the caller only observes the conjunction. The experiment adds no production instruction or public ABI. It covers ordinary returns. Worker faults, deadlock freedom, cancellation progress and pthread latency are outside these results.
 
 ## Checked native join
 
@@ -54,13 +56,18 @@ The table measures the entire generated dispatch unit's text and read-only data 
 | Same destination every time | 274 / 274 | 335 / 335 |
 | Both succeeded despite identical terminal ownership | 317 / 373 | 368 / 402 |
 
-This is an internal lowering experiment. Production `fork` still branches on the conjunction, and Surface has no four-continuation syntax. The theorem starts at ordinary returns and assumes a common valid world. It gives no bound on worker progress or deadlock. Fault unwinding, general Values concurrency and a proof of the emitted C remain open. Neither fork latency nor whole-binary size was measured.
+This is an internal lowering experiment for the System graph. Its ordinary `fork` branches on the conjunction. The theorem starts at ordinary returns and assumes a common valid world. It gives no bound on worker progress or deadlock. Fault unwinding, typed storage concurrency and emitted C correctness are outside the join theorem. Neither fork latency nor whole-binary size was measured.
 
-Run from `core/` on x86-64 Linux with the pinned Lean toolchain, GCC 13, Clang 18 and binutils.
+## Compare the caller's outcomes
+
+Run from `core/` on x86-64 Linux with Python 3, the [pinned Lean toolchain](../../../lean-toolchain), `gcc-13`, `clang-18` and binutils. The join-plan check uses ASan/UBSan and the gold linker with the LLVM LTO plugin.
 
 ```sh
-lake build Vive vive nativeC
+lake build vive nativeC Vive.Compiler.RowAdapter
 lake env lean --run design/protocol-obligations/ForkOutcomes.lean examples/resource/read-jobs.vive
 python3 design/protocol-obligations/fork/check.py
-python3 design/protocol-obligations/fork/check_plan.py
+out=$(mktemp -d)
+python3 design/protocol-obligations/fork/check_plan.py --out "$out"
 ```
+
+The signature reader prints the live slots after each read-worker outcome. `check.py` compares the ordinary fork with the two-bit adapter. For the checked join, inspect `$out/admission.tsv` for accepted routing tables and `$out/sizes.tsv` for object sections. The per-plan directories contain the reference and native observations for each pair of child returns.

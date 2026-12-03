@@ -5,7 +5,9 @@ retries, SSL record I/O, and external UDP ownership. Its certificate procedures
 make or read a P-256 identity and format a SHA-256 fingerprint. Mbed TLS
 performs the TLS wire protocol, public-key operations and TLS PRF.
 
-Run `python3 ports/ffmpeg/avformat/protocols/tls_mbedtls/check.py BUILD`
+From the Vive root, set `OUT` to the directory containing the [paired builds](../../../libraries.md#choose-the-build). Select `--enable-libvive-url-mbedtls` in the candidate for [`libavformat/tls_mbedtls.c`](ffmpeg.patch).
+
+Run `python3 ports/ffmpeg/avformat/protocols/tls_mbedtls/check.py "$OUT"`
 with stock and checked Mbed TLS FFmpeg builds. Add `--srtp` when the library
 has `MBEDTLS_SSL_DTLS_SRTP`. The peer checks negotiate real sessions in both
 directions across builds. They compare exported SRTP key material inside the

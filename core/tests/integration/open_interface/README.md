@@ -1,66 +1,57 @@
 # Borrowing an implementation from a plugin
 
-[decoder.vive](decoder.vive) declares three methods, an associated type
-and one generic measurement algorithm. A declaration without a list of
-alternatives opens this interface to implementations selected by the host.
+The [host](host.vive) runs `measure` on a `ref<Decoder>`. The descriptor pairs a pointer to plugin state with a table of three methods. The [interface declaration](decoder.vive) fixes the associated `Value` type to `word` and leaves the choice of implementation to the host.
 
 ```vive
 pub dynamic Decoder = Decode<word>;
 ```
 
-[The host](host.vive) takes a `ref<Decoder>`. [The plugin](plugin.vive)
-implements `Decode` for a concrete `Scale` using private procedures.
-Calling the algorithm with a `ref<Scale>` specializes it statically.
-Calling it with a `ref<Decoder>` uses the table in the borrowed descriptor.
+The [plugin](plugin.vive) implements the methods for `Scale`. On a three-byte input, `weight` returns 3, `active` checks that the length fits the scale factor, and `scale` multiplies the length by that factor. Passing a `ref<Scale>` specializes `measure` for the concrete type. Passing a `ref<Decoder>` dispatches through the table.
 
-Build `vive`, `nativeC` and `packageCore` under `core/`. From this folder
-you can then generate both sides of the C boundary.
+## Run the plugin and host
+
+From the repository root, use the [Core toolchain](../../../README.md#try-it), Python 3.11+, a C11 compiler (`CC`), `ar` and a platform with `dlopen` and `dlsym`.
 
 ```sh
-c=../../../.lake/build/bin/nativeC
-$c export-vtable plugin.vive Decoder Scale vive_scale out
-$c export-many --interface out/host.json host.vive out run vive_run \
-    --trust-foreign-module decoder.vive
+./dev build vive nativeC packageCore
+python3 core/tests/integration/open_interface/check.py
 ```
 
-The exporter checks all methods and associated types before emitting
-`vive_scale.c` and `vive_scale.abi.h`. It shares a constant table across
-instances and gives each entry a typed adapter. For a linked plugin, use
-the generated binder.
+The [C client](host.c) loads the `vive_scale` table once. Two states with factors 14 and 7 use that table to return 42 and 21 for the same three bytes. Direct dispatch for the first state also returns 42. Empty input, a factor too small for the input and multiplication overflow each preserve the caller's previous result.
+
+The [runner](check.py) repeats the client with a host built from a packaged interface. It also swaps two methods in the declaration and checks that compiling the mismatched headers together fails. Success prints `Loaded plugin, archived interface, shared table, static dispatch, refusal and loan checks passed`. Run `./dev check source` for the surrounding source-form suite.
+
+## Inspect the generated headers
+
+After the build, run the following from the repository root. The first export checks the concrete implementation and emits a typed adapter for each method. The second exports the caller with a foreign-code grant for the **declaring module**, `decoder.vive`.
+
+```sh
+(
+  set -e
+  out=$(mktemp -d)
+  trap 'rm -rf "$out"' EXIT
+  fixture=core/tests/integration/open_interface
+  native=core/.lake/build/bin/nativeC
+  "$native" export-vtable "$fixture/plugin.vive" Decoder Scale vive_scale "$out"
+  "$native" export-many --interface "$out/host.json" "$fixture/host.vive" "$out" run vive_run \
+    --trust-foreign-module "$fixture/decoder.vive"
+  cat "$out/vive_scale.abi.h" "$out/vive_run.abi.h"
+)
+```
+
+For a plugin linked into the caller, `vive_scale_bind` pairs the supplied state with the constant table. Inside a C function that includes the generated declarations, the call takes this form.
 
 ```c
-#include "vive_run.abi.h"
-#include "vive_scale.abi.h"
-
 const vive_scale_state scale = {.field_factor = 14};
 vive_scale_view reader = vive_scale_bind(&scale);
 uint64_t result;
 bool ok = vive_run(&reader, (const uint8_t *)"abc", 3, &result);
 ```
 
-[The C client](host.c) loads the same table at runtime with
-`dlopen` and `dlsym`. The [test](check.py) calls two states through
-one table, then repeats the calls with a host built from an archived
-interface. Run `python3 check.py` in this folder.
+Include `vive_run.abi.h` and `vive_scale.abi.h` at file scope. For a dynamically loaded plugin, the [client](host.c) constructs the view with the table returned by `dlsym`.
 
 ## Lifetime and trust
 
-An open receiver is a shared reference. Its descriptor holds two pointers,
-one to immutable state and one to a table of functions in declaration
-order. Vive code cannot construct or own the descriptor. Its methods must
-use the scoped C ABI. Value arguments travel by value. An editable byte
-view lends writable storage. Methods cannot write back to a value
-argument, transfer ownership or return a loan.
-Each C function takes an opaque `const void *` first and returns a boolean
-status. The plugin exporter requires C-representable state and fresh,
-success-only results. A refused or faulted export leaves these results
-untouched and returns `false` across the C boundary.
+The host constructs and owns the descriptor. Vive borrows it through a shared reference. Each method takes the opaque state pointer (`const void *`) first and returns a boolean status. Table slots follow declaration order. The exporter requires C-representable state and fresh outputs that become visible on success. A refusal or fault returns `false` and leaves those outputs untouched. Arguments passed by value are input-only. An editable byte view lends writable storage for the duration of the call. Methods cannot transfer ownership or return a loan.
 
-The C compiler checks the declared table shape. A loader must supply the
-matching implementation and keep the library, table, state and descriptor
-alive through every call. The host must preserve the read loan and the
-plugin must honor the typed, synchronous, non-retaining, nounwind contract.
-These obligations are trusted. The module declaring the open descriptor
-requires a foreign-code grant when dispatch is reachable. A package
-records that grant under `[native].trust`. Reference execution cannot
-call host-supplied functions.
+The loader must supply a matching state and table and keep the library, table, state and descriptor alive through the final call. Calls are synchronous, preserve the shared loan and must return without unwinding or retaining a borrowed pointer. A package records the declaring module's grant under `[native].trust`. Dispatch through host function pointers requires native execution. See the [Core specification](../../../spec/SPEC.md#vc-013) for the host ABI.

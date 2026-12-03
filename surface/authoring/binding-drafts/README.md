@@ -1,8 +1,8 @@
 # Scalar binding drafts
 
-Internal experiment: [binding_drafts.py](../binding_drafts.py) generates ordinary
-existing prototype syntax from an explicitly selected provider and explicit
-Source parameter/result types. It uses the real Lean parser and checked inquiry;
+Use the [editing guide](../../EDITING.md) to edit a client of a Core provider.
+This [internal generator](../binding_drafts.py) drafts a Surface prototype
+from the provider and the parameter and result types you supply. It uses the real Lean parser and checked inquiry;
 `recheck` computes a fresh binding in the supplied surrounding module. The saved
 draft plan grants no authority.
 
@@ -11,10 +11,13 @@ It infers no numeric bounds, owner policy, finalizer, generic instance, effect o
 capability. Missing options refuse. The caller must still use normal provider
 source/closure checks for emission and actual Core/native execution.
 
-Run the [independent component controls](../../tests/component/test_binding_drafts.py):
+From the repository root, build the Surface compiler and run the
+[component tests](../../tests/component/test_binding_drafts.py). Expect
+`OK` after the tests check generated bindings and rejected drafts.
 
 ```sh
-.venv/bin/python -m unittest surface.tests.component.test_binding_drafts
+./dev build surfaceCompiler
+python3 -m unittest surface.tests.component.test_binding_drafts
 ```
 
 This is neither a public command nor new grammar. Generated prototypes and
@@ -49,6 +52,5 @@ sidecar as a compression strategy on this evidence. Next compare reuse of an
 already checked Source contract before proposing dedicated syntax.
 
 [Retained runtime and cost inputs](../../../docs/research/results/binding-drafts-linux-20261116.json)
-restore from the private Release; downloaded inventory and original/restored
-saved-reader checks all exit 0. The retained development packet is not a fresh
-full-suite qualification.
+are available as a [release asset](../../../docs/artifacts/README.md). The
+original run verified the downloaded inventory and replayed the saved inputs.

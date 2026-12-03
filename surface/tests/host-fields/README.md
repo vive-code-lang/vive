@@ -1,65 +1,69 @@
 # Checked one-hop host field projections
 
-S-LIBRARY-006 implements a bounded direct-read connector from explicit incoming
-host roots. `Count(row.value)` supplies an explicit numeric contract; `row.ready`
-retains exact Bool. Fresh checked public schemas and nominal bindings authorize
-reads. Both callable strategies emit ordinary checked Core; Core code and the
-public host ABI are unchanged. See [the contract](CONTRACT.md),
-[independent cases](CASES.json) and [diagnostic review](DIAGNOSTICS.md).
+Use this corpus when changing how Surface reads a field of a borrowed host
+record. In [the candidate](candidate.vive), `Count(row.value)` checks the word
+against `2..17` each time the program evaluates the expression. The other
+projection, `row.ready`, already has type `Bool`. The [Core provider](provider.vive)
+supplies the nominal identity and field types. See S-LIBRARY-006 in the
+[host data specification](../../spec/SPEC.md#host-data-and-foreign-calls).
+
+From the repository root, after `./dev build`, check the candidate against
+its provider and exercise the compiler tests.
+
+```sh
+./surface/vive check surface/tests/host-fields/candidate.vive \
+  --core-library surface/tests/host-fields/provider.vive --core-query compiled
+python3 -m unittest surface.tests.component.test_host_fields
+```
+
+The CLI should report `status: checked` and `core_admission: not-run`. The
+component tests exercise schema selection, source diagnostics and the emitted
+read sites. Use the runtime replay below for callback behavior.
+
+| Change | Companion corpus |
+| --- | --- |
+| Follow an intermediate record | [Nested paths](paths/README.md) |
+| Read a length, index an element or compare text | [Slices](slices/README.md) and [text](text/README.md) |
+| Select a field once on entry | [Captures](captures/README.md) and [indexed captures](captures/indexed/README.md) |
+| Combine reads into an ordering decision | [Direction policy](policy/README.md) and [ordering controls](../host-ordering/README.md) |
 
 ## Qualified behavior
 
-The frozen manual packet precedes implementation. Accessor and direct-Core
-baselines completed before candidate runtime. Fourteen static rows cover bounds,
-Bool branches, skipped reads and repeated read sites. Two separate native-only
-histories change lawful Rust Host callback returns between reads: values2,7
-succeed with10; values2,18 fail at the second domain guard without reading Bool.
-The observer resets its private state before each safe/raw call and preserves
-the original projected object fields. Callback events are not physical loads.
-
-| Gate | Finite observations |
-| --- | --- |
-| Component admission/API/context/maps/refusals | 8 new methods;35 affected host methods per Python mode |
-| Existing regression groups | 98 record methods normal;77 unit methods |
-| Baseline Reference | 42 |
-| Candidate Reference | 28 |
-| Static native safe / raw | Baseline84/84;candidate56/56 |
-| Native-only dynamic safe / raw | Baseline12/12;candidate8/8 |
-| Serial native builds | 20 across O0/O3 |
-| Retained selected API review | 8 exact closure/fingerprint matches |
-| Informed loop/import controls | 4 emitted programs admitted by actual Core; no runtime claim |
-
-Safe/raw routes are separate observations of each history, not additional
-independent histories. Reference compares static logical values and released
-owner identities, not callback traces. Original observer-shape mistakes and
-first failures remain retained; see [the Reference addendum](REFERENCE-SHAPE-ADDENDUM.md).
+The [contract](CONTRACT.md) and [independent cases](CASES.json) distinguish
+skipped, single and repeated reads. Fourteen static rows have Reference and
+native observations. Two additional histories use a stateful Rust getter.
+When it returns 2 and then 7 and `ready` is true, `repeated` returns 10.
+When it returns 2 and then 18, the second conversion fails before the Bool
+read. The observer resets between safe and raw calls. Count histories
+separately from observations and callback events separately from machine
+loads. The [Reference addendum](REFERENCE-SHAPE-ADDENDUM.md) describes the
+static observer and its original failures.
 
 ## Existing ABI and test adoption
 
-The public `nativeC bind-rust` host entry returns a status/result struct by value.
-It has no caller result pointer. The original CASES sentinel forecast is preserved
-but inapplicable/unqualified at this boundary. Safe failure is `None`; the actual
-raw carrier has false status and an inactive zero word, which is not a Source
-payload. An observer-only companion invokes the same public entry; original
-bindings and its diff are retained. See [ABI review](ABI-REVIEW.md),
-[adoption](ABI-ADOPTION.json) and [API selection review](API-REVIEW.md).
-No private worker surrogate or production ABI change makes the forecast pass.
+The Rust host entry returns a struct by value. On failure the safe binding
+returns `None`, and the raw carrier contains a false status and an inactive
+zero word. The original expectation about a sentinel assumed a caller-owned
+result pointer. The [ABI review](ABI-REVIEW.md) and [adoption record](ABI-ADOPTION.json)
+document the adjustment. Consult the [API review](API-REVIEW.md) and
+[diagnostic review](DIAGNOSTICS.md) for compiler-side expectations.
 
 ## Replay and retained scope
 
-The maintained [runtime helper](runtime.py) requires a dedicated output directory
-and explicit Lake path. Run `--phase baseline` before `--phase candidate`, with
-the same directory; `--help` describes the options. Qualification used the private
-producer before its path-only integration into this maintained helper. Do not
-label a new replay as the original qualification. The original producer, generated
-Core/C/Rust, observer diffs, input tapes, raw outputs, reports and first failures
-are retained in the [verified release packet](EVIDENCE-20261112.md).
+With the compiler tools built, Clang and Rust on `PATH`, set `LAKE` to the
+absolute path of the Lake executable for [Core’s toolchain](../../../core/lean-toolchain).
+The [runner](runtime.py) reads the original fixture revision from Git and
+requires a dedicated directory under `/tmp`. The candidate consumes the
+passing baseline report from that same directory.
 
-All40 owned `.o`/`.bin` outputs were retired after their consumers finished:
-74,613,592 summed file bytes. Allocated blocks were not measured. No Cargo cache
-was created; the shared Core Lean cache remains available for active consumers.
+```sh
+out=$(mktemp -d /tmp/vive-host-fields.XXXXXX)
+python3 surface/tests/host-fields/runtime.py --phase baseline --output "$out" --lake "$LAKE" &&
+  python3 surface/tests/host-fields/runtime.py --phase candidate --output "$out" --lake "$LAKE"
+```
 
-Nested/indexed/nonleaf/mutable projections, host aliases/storage, resource mixes,
-getter purity and stable snapshots remain excluded. This gate establishes no
-general native refinement, lifetime/alias theorem, physical-load/no-copy claim,
-performance/binary-size result or minimum2× whole-agent gain. Parent #74 stays open.
+Inspect `baseline-report.json` and `candidate-report.json` for the source
+revision, tool versions, command statuses and observations. The original
+qualification used an earlier producer. Its [release packet](EVIDENCE-20261112.md)
+preserves the input tapes, observer diffs and failures. The
+[original report guide](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/host-fields/README.md) records the full counts and exclusions.

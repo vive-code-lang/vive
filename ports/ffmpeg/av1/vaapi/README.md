@@ -28,7 +28,7 @@ python3 ports/ffmpeg/upstream/hardware_decode.py build "$VIVE" /tmp/va-vive
 python3 ports/ffmpeg/upstream/hardware_decode.py compare \
   --stock /tmp/va-stock --vive /tmp/va-vive --decoder av1 --device-type vaapi \
   --pixel-format vaapi --device /dev/dri/renderD128 \
-  --work /tmp/av1-va-pixels "$FATE"/av1/*.{ivf,obu} "$FATE"/av1-test-vectors/*.ivf
+  --work /tmp/av1-va-pixels "$FATE"/av1/*.ivf "$FATE"/av1/*.obu "$FATE"/av1-test-vectors/*.ivf
 ```
 
 The client requires VAAPI frames and downloads each frame at its actual size. It compares every output plane and records the exact error and frame prefix when a driver refuses a stream.

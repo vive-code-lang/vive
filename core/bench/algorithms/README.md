@@ -1,15 +1,29 @@
 # Search, binary heap and stable sorting
 
-[Release timings and allocation counts](RESULTS.md)
+Use these fixtures when changing comparison order or owner movement. The first runner checks sorted subspans against independent lower and upper bounds. It also refuses an invalid span, denies a heap allocation, retries the same item and tracks payload addresses through destruction. The indexed runner checks where each owner moves. The stable-sort runner checks the order of equal keys.
 
-Run from `core/` after `lake build`. The focused suite checks sorted subspans against independent lower/upper bounds, verifies refusal of an invalid span, denies a real heap backing allocation, retries the same incoming item and tracks the addresses of both payloads through destruction.
+## Run the correctness checks
+
+From `core/` with the [Core tools](../README.md) built and GCC with ASan/UBSan installed, run
 
 ```sh
 CC=gcc python3 bench/algorithms/check.py --sanitize
 CC=gcc python3 bench/algorithms/check_indexed.py --sanitize
 CC=gcc python3 bench/algorithms/check_stable.py --sanitize
-CC=clang CXX=clang++ RUSTC=/usr/local/bin/rustc python3 bench/algorithms/measure.py --out /tmp/vive-algorithms --cpu 30
 ```
+
+For decimal parsing, run `python3 bench/algorithms/check_ascii.py`. It calls both exported C functions on the same inputs and checks how they handle overflow. [Native parser check](check_ascii.py)
+
+## Compare complete operations
+
+The [runner](measure.py) can validate the workload before you time it. From `core/` on Linux with glibc, Clang, clang++ and Rust, run
+
+```sh
+out=$(mktemp -d)
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/algorithms/measure.py --out "$out"
+```
+
+Success reports agreement for the reference, three native implementations and the separate allocation audits. To collect timings, add `--cpu` followed by a logical CPU available on your host and choose a fresh output directory. The recorded comparison is in [release timings and allocation counts](RESULTS.md).
 
 The performance runner builds three native implementations around the same C clock. Each case uses 24 blocks of eight complete invocations on one pinned CPU. All six language orders occur in each consecutive group of six blocks. The independent Python model checks each timed digest, and a separate glibc run counts physical allocations and frees.
 

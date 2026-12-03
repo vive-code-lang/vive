@@ -6,9 +6,9 @@ Use a quoted call argument such as `call read_word "RIFFdata" 0 result ?` to pas
 
 `ByteInputs.preserves_slot` connects the finite plan to actual reference-machine histories, including recursive calls. For a narrowed window, the call machine retains the original descriptor for return. Every position carrying the same actual must return that descriptor. Unknown effects keep the existing pointer parameter.
 
-`aliases.vive` and `host.c` exercise repeated read-only actuals, overlapping read windows, disjoint mutable windows, overlap refusal before a write, caller-owned returned slices, recursive narrowing and writes that precede a deeper refusal. Run the two native grades with the matching compiler and C sanitizer runtime.
+`aliases.vive` and `host.c` exercise repeated read-only actuals, overlapping read windows, disjoint mutable windows, overlap refusal before a write, caller-owned returned slices, recursive narrowing and writes that precede a deeper refusal. From `core/`, run `lake build nativeC`. Run the plain and instrumented C hosts with a compiler that provides its sanitizer runtime.
 
 ```sh
-python3 core/bench/byte-inputs/check.py --cc clang
-python3 core/bench/byte-inputs/check.py --cc clang --sanitize
+python3 bench/byte-inputs/check.py --cc gcc
+python3 bench/byte-inputs/check.py --cc gcc --sanitize
 ```

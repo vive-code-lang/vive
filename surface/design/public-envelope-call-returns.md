@@ -1,23 +1,22 @@
-# Public envelope returned Source calls
+# Forward an owning result across modules
 
-Implemented bounded S-MODULE-022 after nested owning actuals (#444). The [paired rule](../spec/SPEC.md#s-module-022) and [verified qualification](../../docs/research/results/public-envelope-call-returns-linux-20261117.json) define its scope. Existing signatures already describe an exact public stored nominal; an ordinary helper should be able to return a visible checked Source call consuming its original formal. Example: `pub forward(take held:w.WriteState,before:Guard,inner:p.Guard)->w.WriteState { checked:Tiny := Tiny(before); return p.relay(held,inner); }`.
+A forwarding helper can take an owning alternative and return the result of another visible helper directly. Here `w.WriteState` is the writer contract's public result type. The policy module `p` provides a relay that takes and returns that exact type. [Forwarding rule](../spec/SPEC.md#s-module-022) · [Complete module fixtures](../tests/modules/public-envelope-call-returns/sources.py)
 
-Caller may be private or public. Callee may be private in the same module or public through ordinary imports. Reuse exact stored mapping, equal input/result Source nominal, one explicit take from original formal, scalar extras/prefix and normal procedure/signature evidence. Existing acyclic/depth checks validate all stages; do not require leaf-body ending form. Public closure and private import rules still apply. Same physical layout is insufficient; no provider/finalizer authority transfers to a wrapper. Keep raw-resource direct-provider and private-nominal S018/S019 profiles separate. Public native owning roots still refuse S_ENTRY.
+```vive
+pub forward(take held:w.WriteState,before:Guard,inner:p.Guard)->w.WriteState {
+  checked:Tiny := Tiny(before);
+  return p.relay(held,inner);
+}
+```
 
-The former provider-only/named-formal gates now defer eligible syntax to existing resolved type/mode/origin checks. The implementation reuses ordinary return lowering and adds no IR or call transport. Resolver syntax deferral is not authority. Existing returned-call lowering, custody and graph validation remain required.
+## Locate the owner at each call
 
-The independent packet at ../tests/modules/public-envelope-call-returns freezes four Source visibility profiles and six reused writer contexts, including prefix-before-transfer, inner and after-return traps. A local two-stage Source chain rejects leaf-only exceptions. Literal full-actor references, exact public APIs/finalizer origins, nominal/mode/origin/visibility/provider/cycle refusals and late selected Code64 refinement precede targets. Whole-list entry traces are not added; terminal counts cannot prove helper entry. Retain the older frozen public-source-call refusal unchanged and qualify additive admission separately.
+- During `Tiny(before)`, `forward` owns `held`. A failed conversion runs cleanup for the active writer phase.
+- At the call to `p.relay`, `held` transfers to the relay's `take` parameter. If its inner guard traps, the relay is responsible for cleanup.
+- On success, the relay returns the stored alternative through `forward` to its caller. The caller can match it or pass it to a consuming helper. A trap in the caller after the return cleans up the returned owner.
 
-This completes an ordinary composition edge; it is not a new resource connector. Wider loop-carried duties/protocol phase obligations stay planned. No novelty, token/performance/whole-task gain or native theorem is established. Future integration uses Conventional Commits, e.g. feat(surface): compose public stored envelope returns.
+A local private helper is visible within its own module. An imported helper must be public. Across the entire chain, `w.WriteState` retains the identity and finalizers from `w`. The compiler checks each resolved signature and transfer. Publishing the forwarding function makes it callable from Surface, and the native boundary has its own entry rules. [Module ownership](owning-module-contracts.md) · [Nested arguments](owning-call-arguments.md) · [Native boundary](../spec/SPEC.md#vc-013)
 
 ## Development checkpoint
 
-The development implementation now defers the direct returned-call shape to
-resolved type/origin/mode checks and reuses ordinary return lowering. Imported
-public targets use the linker's original canonical visibility metadata, because
-linked declarations hide imported function exports. Private targets require the
-same checked unit. The four-profile prebuilt baseline preserves four successful
-controls and four expected S_UNSUPPORTED candidate refusals. Build and 44 focused methods pass at `5e3266e10`. At `cd266a079`, the
-representative public/imported gate passes 48 Reference/96 native observations,
-and full discovery passes 2,867 tests. Other visibility profiles and chains have
-Source/Core-only credit. Later arithmetic integration retains separate pins.
+The original fixture varied caller visibility (private or public) and relay location (local or imported). All four forms and a local two-stage chain reached Surface and Core admission. The public caller with an imported relay also ran through reference and native execution over six reused writer histories, including guards before, inside and after the relay. The separate argument study records helper-entry order explicitly. [Frozen contract](../tests/modules/public-envelope-call-returns/CONTRACT.md) · [Pinned qualification](../../docs/research/results/public-envelope-call-returns-linux-20261117.json) · [Argument trace](../tests/modules/owning-call-arguments/trace/CASES.json) · [Original design](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/public-envelope-call-returns.md)

@@ -1,10 +1,6 @@
 # Vive 2.0: Surface, Core and typed concurrency
 
-Design for review, 26 October 2026. Vive 2.0 combines the practical compiler
-architecture developed in CoLang with Vive's checked systems Core. Our target
-is to outperform idiomatic Rust and C++ on matched DefraDB workloads while
-keeping deployments small. Ordinary typed code should express who owns
-storage, which tasks can access it, and who must finish outstanding work.
+The October 26, 2026 design proposed separate responsibilities for Surface and Core. It asked how types could express who owns storage, which tasks may access it and who must finish outstanding work. The interface sketches and implementation milestones below describe that proposal. For the implemented handoff, start with the [Surface–Core interface](../../surface/CORE_INTERFACE.md) and the [Core design](../../core/DESIGN.md).
 
 ## Direction and layer boundary
 

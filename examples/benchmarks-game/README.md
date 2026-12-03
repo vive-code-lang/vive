@@ -1,71 +1,87 @@
 # The Computer Language Benchmarks Game in Vive
 
-These ten single-threaded [Surface](../../surface/README.md) programs implement the [Computer Language Benchmarks Game](https://benchmarksgame-team.pages.debian.net/benchmarksgame/) tasks. Each source file is an example you can read on its own. They share a [package](vive.toml) and build as individual native executables on macOS and Linux. The algorithms use Vive and its standard library, including the arithmetic for π and the regex matcher.
+This package builds ten single-threaded Surface programs as separate native executables on Linux and macOS. Start with a five-body simulation or [choose an example](#choose-an-example) by the language feature you want to explore. [Computer Language Benchmarks Game](https://benchmarksgame-team.pages.debian.net/benchmarksgame/)
 
 ## Try one
 
-From the repository root, follow the [build instructions](../../core/README.md#try-it) if this is your first build. Select a program with `--bin` and pass its argument after `--`.
+From the repository root, run `./dev build` with Python 3.11+, Clang and the pinned Lean toolchain. Stay in that directory for the commands below. [Compiler setup](../../surface/README.md#start-here)
 
+`--bin n-body` selects the executable. The `1000` after `--` tells it how many steps to simulate. The two output lines give the total energy before and after those steps. [Game sample output](https://benchmarksgame-team.pages.debian.net/benchmarksgame/download/nbody-output.txt)
+
+<!-- vive:run -->
 ```sh
-./vive run examples/benchmarks-game --bin pidigits -- 23
-./vive run examples/benchmarks-game --bin mandelbrot -- 200 > /tmp/set.pbm
+./vive run examples/benchmarks-game --bin n-body -- 1000
 ```
 
-The first program prints two rows of ten digits and a final row beginning with `626`. The second writes a black-and-white image. To pipe two programs together, build them first.
+```text
+-0.169075164
+-0.169087605
+```
+
+The manifest maps `n-body` to `n_body_main`, which parses the step count and opens the output stream. In the simulation, `energy(&bodies)` borrows the buffer to read it and `advance(edit bodies,dt)` updates its records in place. [Manifest](vive.toml) · [Entry points](main.vive) · [Simulation](n-body.vive)
+
+## Pipe FASTA through a second program
+
+Build the generator and the counter in a temporary directory.
 
 ```sh
-./vive build examples/benchmarks-game --bin fasta -o /tmp/fasta
-./vive build examples/benchmarks-game --bin k-nucleotide -o /tmp/k-nucleotide
-/tmp/fasta 1000 | /tmp/k-nucleotide
+game_dir=$(mktemp -d)
+./vive build examples/benchmarks-game --bin fasta -o "$game_dir/fasta"
+./vive build examples/benchmarks-game --bin k-nucleotide -o "$game_dir/k-nucleotide"
+"$game_dir/fasta" 4 | "$game_dir/k-nucleotide"
 ```
+
+`fasta 4` writes three records. `k-nucleotide` counts bases in the `THREE` record. Seven of its 20 bases are A, so the first output line is `A 35.000`. After the single-base percentages come percentages for adjacent pairs and counts for five longer sequences. [Stream handling](io.vive) · [FASTA record boundaries](dna.vive) · [Counting](k-nucleotide.vive)
 
 ## Choose an example
 
-For the three programs that read standard input, the size is the argument to `fasta`. All other programs take the size directly. The links in the last column give the Game’s rules and sample outputs.
+The study uses the sample and full inputs below. Give numeric sizes after `--` as in the simulation, or pipe the indicated `fasta` output into the program. Redirect `mandelbrot` output to a `.pbm` file to view the image.
 
-| Vive source | What to look for | Sample | Full | Rules |
+| Program | What to look for in the source | Sample | Full | Game rules |
 |---|---|---:|---:|---|
-| [binary-trees](binary-trees.vive) | Allocate a recursive variant with boxed children, walk it by reference and drop the whole tree. | 10 | 21 | [Trees][binarytrees] |
-| [fannkuch-redux](fannkuch-redux.vive) | Rotate permutations, borrow a slice and reverse prefixes in a scratch buffer. | 7 | 12 | [Permutations][fannkuchredux] |
-| [fasta](fasta.vive) | Generate every random base from the seed and search the cumulative probabilities. | 1,000 | 25,000,000 | [Generator][fasta] |
-| [k-nucleotide](k-nucleotide.vive) | Pack bases into word keys and merge counts in a growing standard-library hash map for every reading frame. | stdin 1,000 | stdin 25,000,000 | [Frequencies][knucleotide] |
-| [mandelbrot](mandelbrot.vive) | Iterate complex points in binary64 and pack pixels into a binary PBM, one row at a time. | 200 | 16,000 | [Image][mandelbrot] |
-| [n-body](n-body.vive) | Update five orbiting bodies in a buffer of records and report energy before and after the simulation. | 1,000 | 50,000,000 | [Orbits][nbody] |
-| [pidigits](pidigits.vive) | Grow a buffer of integer limbs and emit a digit when both estimates from Gibbons’ spigot agree. | 30 | 10,000 | [Digits][pidigits] |
-| [regex-redux](regex-redux.vive) | Compile nine patterns, count each separately and apply five ordered replacements. | stdin 1,000 | stdin 5,000,000 | [Regexes][regexredux] |
-| [reverse-complement](reverse-complement.vive) | Preserve each FASTA header and reverse, complement and rewrap the sequence. | stdin 1,000 | stdin 25,000,000 | [Sequences][revcomp] |
-| [spectral-norm](spectral-norm.vive) | Generate two matrix-vector products with `static for` and run the power method with three vectors. | 100 | 5,500 | [Norm][spectralnorm] |
-
-[main.vive](main.vive) defines the entry points. [io.vive](io.vive) handles streams, grows the input buffer as bytes arrive and formats numbers. [dna.vive](dna.vive) walks FASTA records by line. The [byte regex matcher](byte-regex.vive) implements the subset used here. It fits the positions of each pattern in one word.
-
-The DNA alphabets, probabilities, planets and output formats come from the Game. The planet constants use exact binary64 bits. The package grants access to the standard library’s OS operations and floating-point rounding and conversion for decimal output.
+| [binary-trees](binary-trees.vive) | Walk a recursive variant by reference, then drop the tree and its boxed children. | 10 | 21 | [Trees][binarytrees] |
+| [fannkuch-redux](fannkuch-redux.vive) | Borrow a permutation as a slice and count prefix reversals in a scratch buffer. | 7 | 12 | [Permutations][fannkuchredux] |
+| [fasta](fasta.vive) | Select random bases by comparing each seeded draw with cumulative probabilities. | 1,000 | 25,000,000 | [Generator][fasta] |
+| [k-nucleotide](k-nucleotide.vive) | Pack overlapping sequences into word keys and merge counts in a hash map. | `fasta 1000` | `fasta 25000000` | [Frequencies][knucleotide] |
+| [mandelbrot](mandelbrot.vive) | Iterate complex points in binary64 and pack pixels into bytes, one row at a time. | 200 | 16,000 | [Image][mandelbrot] |
+| [n-body](n-body.vive) | Load the planets from binary64 constants and update the velocity of each pair. | 1,000 | 50,000,000 | [Orbits][nbody] |
+| [pidigits](pidigits.vive) | Compute π using a growing buffer of integer limbs and emit each digit when two estimates agree. | 30 | 10,000 | [Digits][pidigits] |
+| [regex-redux](regex-redux.vive) | Count nine patterns and apply five ordered replacements with a [byte matcher](byte-regex.vive). | `fasta 1000` | `fasta 5000000` | [Regexes][regexredux] |
+| [reverse-complement](reverse-complement.vive) | Preserve each header, reverse and complement its sequence, then wrap lines at 60 bases. | `fasta 1000` | `fasta 25000000` | [Sequences][revcomp] |
+| [spectral-norm](spectral-norm.vive) | Generate two matrix-vector products with `static for` and run the power method. | 100 | 5,500 | [Norm][spectralnorm] |
 
 ## Verify and time
 
 ```sh
 ./benchmarks/bench study benchmarks-game
-./benchmarks/bench study benchmarks-game -- --official
-./benchmarks/bench study benchmarks-game -- --bin n-body --full
 ```
 
-The [study runner](../../benchmarks/studies/benchmarks_game/run.py) builds in release mode and checks small examples offline. `--official` also downloads the Game’s sample outputs and compares every byte, including the PBM. The FASTA sample supplies standard input to the three consumers. Use `--reference-dir DIR` to read local copies of the original `*-output.txt` files instead.
+The study builds all ten executables in release mode. It compares each small output byte for byte with an offline fixture and prints `probe OK` for each match. A mismatch identifies the first differing byte. [Study runner and fixtures](../../benchmarks/studies/benchmarks_game/run.py)
 
-`--full` adds one run at each selected large size. It records elapsed process time and the byte count written to a temporary file. Compilation and preparation of input files are outside the clock. The small outputs are checked for correctness. The large runs check process completion and report single observations. Omit `--bin` for all ten.
+Pass study options after `--`. For example, `./benchmarks/bench study benchmarks-game -- --bin n-body --full` checks the probe and times 50 million steps.
+
+| Option | What the study does |
+|---|---|
+| `--bin NAME` | Select one program. |
+| `--official` | Also fetch the Game’s sample outputs and compare every byte. The three consumers read the official FASTA sample. |
+| `--reference-dir DIR` | Run the same sample checks using local `*-output.txt` files. Include `fasta-output.txt` for any consumer. |
+| `--full` | After the small checks, run each selected program once at its full size. Report elapsed process time and output bytes on successful exit. Builds and input preparation happen before timing. |
+
+Run `./dev coverage examples/benchmarks-game n_body_main` to see which properties the checker proves for the simulation. Its report names the providers it relies on for stream operations and decimal conversion. [Reading a coverage report](../../core/design/checked-declarations.md#check-proof-coverage) · [December 2 formal coverage study](../../benchmarks/results/2026-12-02-formal/README.md)
 
 ## Compare languages
 
-See the [M5 Max and Xeon results](../../benchmarks/results/2026-11-22-word-and-record-loops/README.md) for all ten programs, [independent workloads](../../benchmarks/studies/benchmarks_game/holdout.py) and experiments that isolate remaining costs. The [earlier comparison](../../benchmarks/results/2026-11-21-benchmarks-game/README.md) covers owned storage and cross-module calls.
+With `clang++` (C++20) and `rustc` installed, compare Vive against the single-threaded C++ and Rust programs in this repository.
 
 ```sh
 ./benchmarks/bench study benchmarks-game -- --compare --bin k-nucleotide
-./benchmarks/bench study benchmarks-game -- --compare --full --official --csv /tmp/game.csv
 ```
 
-The [Clang C++](../../benchmarks/studies/benchmarks_game/control.cpp) and [Rust](../../benchmarks/studies/benchmarks_game/control.rs) controls use the same single-threaded algorithms. They use standard-library collections and implement the same spigot and byte-regex subset. See the [C++](../../benchmarks/studies/benchmarks_game/dna.cpp) and [Rust](../../benchmarks/studies/benchmarks_game/dna.rs) DNA code for the library choices. All three builds use ordinary release optimization without LTO, fast math, extra libraries or CPU-specific intrinsics.
+The runner checks each implementation against the small fixture and generates one input with `fasta 2500000`. Each program goes first in one of three rounds. After timing each process, the runner compares its output with the first Vive run. It reports median wall time in seconds and median peak resident memory in MiB. Wall time includes the memory launcher, startup and file I/O. [Comparison runner and default sizes](../../benchmarks/studies/benchmarks_game/compare.py) · [C++ counter](../../benchmarks/studies/benchmarks_game/dna.cpp) · [Rust counter](../../benchmarks/studies/benchmarks_game/dna.rs)
 
-Run `--compare` at the [iteration sizes](../../benchmarks/studies/benchmarks_game/compare.py) or add `--full` for the last column of sizes above. Each round rotates the order of the implementations. Every process reads the same input and writes to a file. The runner compares the complete outputs outside the clock, reports median wall time and peak resident memory, and can save each observation to CSV. The wall clock includes the small memory-measurement launcher, program startup and I/O. It excludes builds and input preparation.
+Add `--full` to compare at the full sizes or `--csv FILE` to save each observation. `--previous DIR` adds earlier Vive binaries named after the programs and extends the default rotation to four rounds. Set `--repeat N` to choose the round count. Set `CC`, `CXX` and `RUSTC` to choose the compilers.
 
-Add `--previous DIR` to include an earlier set of Vive executables named after the programs. The default round count puts each implementation first once. Set `--repeat N` to change it. Set `CC`, `CXX` or `RUSTC` to choose a compiler. These comparisons measure the implementations in this repository. The Game’s published rankings include programs that use different algorithms, libraries and parallelism.
+For full-size measurements on M5 Max and Xeon, see the 2026 studies. [November 21 storage and inlining study](../../benchmarks/results/2026-11-21-benchmarks-game/README.md) · [November 22 loop optimization study and held-out workloads](../../benchmarks/results/2026-11-22-word-and-record-loops/README.md)
 
 [binarytrees]: https://benchmarksgame-team.pages.debian.net/benchmarksgame/description/binarytrees.html
 [fannkuchredux]: https://benchmarksgame-team.pages.debian.net/benchmarksgame/description/fannkuchredux.html

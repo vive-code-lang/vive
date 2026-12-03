@@ -1,8 +1,6 @@
 # Pattern helpers and resource scopes
 
-Scalar pattern bindings can live in helper functions called by resource-scope
-functions. The helper keeps ordinary typing and custody checks; its selected
-payload remains visible in the enclosing block.
+The reader fixture keeps the resource in the caller while a helper extracts a scalar payload. The helper's `else` returns an ordinary error. The caller's `?` then runs the marked cleanup policy before returning that error. [Complete reader fixture](sources/reader/keep.vive) · [Pattern rule](../../spec/SPEC.md#s-outcome-007) · [Custody rule](../../spec/SPEC.md#vc-004)
 
 ```vive
 read_value(edit h:Reader) -> Result[Total,Code] {
@@ -18,35 +16,11 @@ pub run() -> Result[Total,Code] {
 }
 ```
 
-This excerpt uses the declarations in the complete
-[Reader fixture](sources/reader/keep.vive). Mixing a pattern and `using` in the
-same function still rejects, even in unused functions or nested syntax.
-Owning and VariantCall patterns remain excluded. The existing explicit
-WordGroup opt-in is required for the separate multi-output fixtures.
+From the repository root after `./dev build`, restore the research group for the provider prerequisites. Run the component suite to test called and unused helpers, imported constructors, nested scopes and current custody diagnostics. The in-scope corpus covers the later extension where a pattern appears in the same function as `using`. [Artifact restoration](../../../docs/artifacts/README.md) · [In-scope cases](../pattern-in-scope/README.md)
 
-The [twenty-case contract](CONTRACT.md) and [literal expectations](cases.json)
-were frozen at `bae5e3e6d` before implementation. They cover keep/replace cleanup,
-error zero, malformed produced and cleanup payloads, imported constructors,
-retained owners, unused helpers and both cumulative expansion limits. C01
-explicitly migrates the old unrelated-function example; the original rejection
-packet and receipts retain their bytes and historical meaning.
+```sh
+python3 scripts/artifacts.py restore research
+python3 -m unittest surface.tests.component.test_pattern_scope_composition
+```
 
-Implementation `66c291690` passes 48 affected tests in normal and optimized
-Python, and all 1,861 Python regressions. Paired draft.97/contract108 describes
-the admission change. Four actual provider checks and complete declaration
-snapshots pass; eight actual-interface Source checks per Python mode include a
-genuine VariantCall refusal and the unchanged WordGroup opt-in boundary. Those
-receipts are retained in the [preparation summary](../../../docs/research/results/surface-pattern-scope/preparation-summary.json).
-
-The normal primary replay at `7c1d1be3e` passes all 809 actors, 102 Reference and
-204 native observations. All 52 outputs are retired. Independent saved reading
-and nine corruption groups per reader mode pass; all 2287 runtime members
-standard-restore byte/mode exactly. The [runtime summary](results/summary.json)
-keeps original execution and later saved inspection separate. Its first preflight-only receiver
-failure remains separate. [Normal tool edits](normal-tools/CONTRACT.md) and
-[unmasked module values](module-values/CONTRACT.md) have their own frozen packets.
-
-Source admission, actual provider binding, Reference/native behavior, normal
-tool/edit behavior and complete task cost are separate gates. Optimized Source
-product preservation and normal tool/edit gates remain pending. No new Core operation or ABI, native
-theorem, performance result or minimum token-efficiency result follows.
+The original 20 expectations were frozen at `bae5e3e6d`. Case C01 records the migration of the old unrelated-function refusal. The replay at `7c1d1be3e` produced 102 Reference and 204 native observations. The summary distinguishes the failed initial preflight, completed execution and later inspection of saved artifacts. [Contract](CONTRACT.md) · [Cases](cases.json) · [Provider preparation](../../../docs/research/results/surface-pattern-scope/preparation-summary.json) · [Runtime summary](results/summary.json) · [Tool and module follow-up](FOLLOWTHROUGH.md) · [Original study notes](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/pattern-scope-composition/README.md)

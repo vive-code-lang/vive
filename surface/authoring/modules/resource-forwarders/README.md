@@ -26,6 +26,12 @@ counted source against the qualified execution revision `e7eda420`. Both
 tokenizers use tiktoken 0.12.0; all source bytes are counted without minification.
 [Retained counts](../../../../docs/spec/results/surface-resource-forwarding-counts.json)
 
+To recount the historical inputs, use a clean checkout of
+[`dbac8976`](https://github.com/vive-code-lang/vive/tree/dbac897631bb219932010f62fcdcd217c4e0abb5) with its
+Git history. The counter checks the shared resource provider against its execution revision.
+Run from that checkout's root with `surface/authoring/requirements.txt`
+installed in `.venv`.
+
 ```sh
 .venv/bin/python surface/authoring/modules/resource-forwarders/count.py \
   --output .local/resource-forwarding-counts.json

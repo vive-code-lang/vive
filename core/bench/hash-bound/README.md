@@ -1,5 +1,7 @@
 # Opt-in map and set hash policies
 
+Use `hash-policy-reserved-collisions` to measure a reserved set whose keys all share a digest. The dispersed case changes the hash policy, and the growing case exercises reallocation under the same collisions. [Run a collection comparison](../collections/README.md#measure-a-change) · [Case definition](../../../benchmarks/cases/stdlib/hash/hash_policy_probe/case.toml)
+
 Import `hash_policy.vive` to choose a builder when constructing a map or set. The collection owns it, and each lookup borrows it to compute the digest. A separate ordinary word map indexes the distinct digests and owns probing and table growth. An arena stores the original key/value pairs, including distinct keys with equal full digests. Removal returns an original pair and makes its slot available for reuse. The API accepts the key itself and has no entry point for caller-supplied precomputed digests. [Collection implementation](../../std/hash_policy.vive) · [Builder examples](policies.vive)
 
 At `7b4ae56b`, 672 word histories and 66 owning map/set histories qualified against Rust 1.88 and fatal native sanitizers. In the owning cases, 30 physically denied insertions preserved the incoming offers. Sixty interleavings separately exercised two live policies. The Reference interpreter checked 64 word histories, all 66 owning histories and 16 interleavings. The checker rejected a crossed nominal builder and a returned value loan tied to the query. [Word histories](check.py) · [Owning histories](check_owners.py) · [Interleaved policies](check_dual.py)

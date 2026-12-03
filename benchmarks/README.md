@@ -1,67 +1,79 @@
 # Vive performance suite
 
-Use the suite to compare the same workload across Vive revisions and independent C++ and Rust controls. The maintained selection in [suite.toml](suite.toml) currently contains 42 native cases across 28 workloads: eight Core, 19 standard-library, one Surface, seven FFmpeg and seven DefraDB cases. The default is the curated selection. `./benchmarks/bench list '*'` lists all 118 explicitly selectable native catalog shapes, including cases outside the default. These are native timing cases, not a compile-time workload count. The launcher, not historical result counts, is the current selection authority.
+Use a native case to time one operation on the same inputs in Vive, C++ and Rust. Use a [study](studies/README.md) when the question involves building a program, allocating memory, serving requests or editing source. Each study defines its own checks and timing boundaries.
 
+## Time one operation
+
+Run the examples from the repository root in the same shell. Use Python 3.11+, [Core's pinned Lean toolchain](../core/README.md#try-it), Clang, clang++ and rustc. If Lake is outside your `PATH`, set `VIVE_BENCH_LAKE` to the path of its `lake` executable. The native builds use the host's Clang and Rust tools.
+
+<!-- vive:run -->
 ```sh
-./benchmarks/bench list
-./benchmarks/bench list --area stdlib
-./benchmarks/bench run CASE --out /tmp/vive-bench
-./benchmarks/bench run CASE --built /tmp/vive-bench --out /tmp/vive-repeat
+bench_dir=$(mktemp -d)
+./benchmarks/bench list opt-byte-range-sum
+./benchmarks/bench check opt-byte-range-sum --out "$bench_dir/build"
+./benchmarks/bench run opt-byte-range-sum --built "$bench_dir/build" --out "$bench_dir/timing"
 ```
 
-The first run builds the Core compiler and native products as needed. Use a full checkout with Python 3.11+, Lake, Clang, clang++ and rustc. Select a Lean toolchain with `--lake` when necessary. `--built DIR` reuses products on the same host; rebuild after changing source, compiler, fixtures or flags.
+One call sums 128 bytes of a borrowed buffer. The harness checks sums at eight starting offsets against an independent loop. It also passes an invalid range and checks that the call refuses it and preserves the output word. A successful `check` prints `checked after, cpp, rust` and saves `verification.json`. Here `after` is the Vive compiler from this checkout. [Case definition](cases/core/optimizer/opt_byte_sum/case.toml) · [Harness](cases/core/optimizer/opt_byte_sum/workload.cpp)
 
-The [production Surface lift study](studies/core/surface_lift/README.md) compares authored source, caller runtime, compiler and rebuild cost on matched Core and Surface programs.
+The `run` table reports median time in ns/byte for each implementation. Its `after/cpp` and `after/rust` columns give the median **paired time ratio** and a 95% interval. For example, an `after/cpp` ratio of 0.80 means Vive took 20% less time per operation than C++ on the paired samples. Each block uses one input seed and call count across all implementations. The runner rotates their order and compares their checksums. For this byte sum, the clock covers the driver loop, native calls and accumulation of the checksum. Compilation, input generation and preflight checks finish before the timer starts. [Sampling and statistics](measure.py)
+
+## Choose cases
+
+| Command | Selection |
+| --- | --- |
+| `./benchmarks/bench list` | The default cases from the [suite manifest](suite.toml), with the unit and amount of work per call. |
+| `./benchmarks/bench list --area stdlib` | The default library cases. Repeat `--area` to include another area. |
+| `./benchmarks/bench list 'defradb-docid-*'` | Every matching shape in the [case catalog](cases/README.md), including the equal-ID comparison outside the default suite. |
+| `./benchmarks/bench list '*'` | All selectable native cases. Add `--representative` for the first matching shape of each kernel. |
+
+Pass the same names, quoted patterns or area flags to `check`, `run` or `prepare`. A pattern combined with `--area` searches that area's default cases. With no selection arguments, the runner uses the default suite. For `--built` or `--prepared`, the selection is limited to cases saved in that directory.
 
 ## Compare alternatives
 
+To measure the effect of Vive's loop lowering on the byte sum, export the same source twice. The `before` export uses the default compiler passes, and the `after` export disables loop lowering. Clang compiles both generated C files with the same host flags. For a revision comparison, replace the two `.` arguments with paths to the baseline and candidate checkouts and omit `--after-without loop-lowering`. The runner takes the workload from the checkout where you invoke it and the compiler and runtime from each selected revision. [Optimizer guide](../core/tools/optimizer.md)
+
 ```sh
-./benchmarks/bench run CASE --before /path/to/before --after /path/to/after --out /tmp/vive-run
-./benchmarks/bench run CASE --before . --after . --after-without PASS --out /tmp/vive-ablation
-./benchmarks/bench compare /tmp/vive-run/results.json /tmp/vive-repeat/results.json --baseline before --minimum-effect 0.05
+./benchmarks/bench prepare opt-byte-range-sum --before . --after . --after-without loop-lowering --out "$bench_dir/portable"
+./benchmarks/bench check opt-byte-range-sum --prepared "$bench_dir/portable" --out "$bench_dir/ablation"
+./benchmarks/bench run opt-byte-range-sum --built "$bench_dir/ablation" --seed 101 --out "$bench_dir/seed-101"
+./benchmarks/bench run opt-byte-range-sum --built "$bench_dir/ablation" --seed 202 --out "$bench_dir/seed-202"
+./benchmarks/bench compare "$bench_dir/seed-101/results.json" "$bench_dir/seed-202/results.json" --baseline before --minimum-effect 0.05
 ```
 
-Both Vive arms receive the same workload and inputs, with each revision's runtime. The ablation command disables one optimizer pass in the after arm; see the [optimizer guide](../core/tools/optimizer.md). Choose `cpp` or `rust` as baseline for language comparisons. Report hosts and toolchains separately. Adjust `--blocks`, `--sample-ms` and `--seed` when the question requires more precision; Linux `--cpu` pins the timed driver.
+`compare` takes the cases common to all supplied reports. For this example, **slower** means disabling the pass costs at least a factor of 1.05 in each run, with both intervals entirely above 1. **Faster** requires each median ratio to be at most 1/1.05 and both intervals below 1. **Mixed** means runs qualify in opposite directions. **Unresolved** covers the remaining results. Use `--baseline cpp` or `--baseline rust` to compare languages. [Classification rules](comparison.py)
+
+The default screen uses eight blocks and targets 1 ms for the fastest implementation in each sample. Increase `--blocks` or `--sample-ms` when variation obscures the effect. On Linux, `--cpu` selects a logical CPU. To compare two hosts, copy the directory from `prepare` and compile it on each host with `--prepared`. Use `--built` for repeats with the same local products. Regenerate the portable inputs after changing a compiler, source or fixture. Recompile when changing native tools or flags. [Build stages](build.py)
 
 ## Check and diagnose
 
 ```sh
-./benchmarks/bench check CASE --built /tmp/vive-run --out /tmp/vive-check
-./benchmarks/bench report /tmp/vive-run/results.json --rank before --limit 8
-./benchmarks/bench diagnose CASE --out /tmp/vive-run
-./benchmarks/bench replay CASE --built /tmp/vive-run --arm after --calls 1 --seed 20261102
+./benchmarks/bench report "$bench_dir/seed-101/results.json" --rank before
+./benchmarks/bench diagnose opt-byte-range-sum --out "$bench_dir/seed-101"
+./benchmarks/bench replay opt-byte-range-sum --built "$bench_dir/seed-101" --arm after --calls 1 --seed 101
 ```
 
-`check` saves independent correctness witnesses and failures. `diagnose` locates generated C, assembly and build commands. For an exact replay, use the saved observation's arm, seed and call count. `prepare --out DIR` followed by `run --prepared DIR` separates source emission from native compilation and execution.
+- `report` ranks cases by their paired ratio to the named baseline, largest first. In `results.json`, inspect `failures` along with the successful cases. The runner saves each completed case under `samples/` and exits with an error if a case fails.
+- `diagnose` reads `build.json`, prints the source and compile-command paths, and writes disassembly under `diagnostics/`. For a two-revision build or pass comparison, inspect `generated-c.diff` and `assembly.diff` there. Keep the original prepared and native directories in place while using diagnostic commands.
+- The example `replay` makes a single call and prints its elapsed time and checksum. To reproduce a timed block's inputs, read `calls_per_sample` and that block's `samples[i].seed` from `samples/opt-byte-range-sum.json`, then pass those values as `--calls` and `--seed`. The top-level seed chooses the sequence of block seeds.
 
 ## Scoped studies
 
-The maintained selection also exposes studies with compiler, allocation, application or functional boundaries. List them and inspect each entry's own options:
-
+<!-- vive:run -->
 ```sh
 ./benchmarks/bench study
 ./benchmarks/bench study --area defradb
-./benchmarks/bench study STUDY -- --help
+./benchmarks/bench study durable-kv -- --help
 ```
 
-The [Benchmarks Game examples](../examples/benchmarks-game/README.md) cover ten native Vive programs. Run `./benchmarks/bench study benchmarks-game` for small offline checks. Add `-- --compare --official --full` to check published samples and measure Vive alongside Clang C++ and Rust at the full input sizes. See the [M5 and Xeon results](results/2026-11-22-word-and-record-loops/README.md) and the [earlier storage and inlining study](results/2026-11-21-benchmarks-game/README.md).
-
-The [durable KV study](studies/durable_kv/README.md) compares a native Vive service with Clang C++ and Rust on the same wire and journal formats. See the [M5 and Xeon results](results/2026-11-22-cpu/README.md) for server latency, build time, memory and FFmpeg throughput.
-
-The [KV authoring study](studies/kv_authoring/README.md) compares one and two authors adding durable compare-and-set to the Vive and Rust servers. Run `./benchmarks/bench study kv-authoring -- --out /tmp/kv-controls` for offline controls. A live trial counts all provider tokens, including repairs and independent review.
-
-Study preparation may build pinned SDKs, native libraries or complete servers. The [DefraDB study guide](studies/defradb/README.md), [range planner](studies/core/range_planning/README.md), [slice-copy study](studies/stdlib/scalar_slice_copy/README.md) and [Sobel graph](studies/ffmpeg/sobel_graphs/README.md) describe their distinct boundaries. Historical study selectors may require their original direct driver or frozen checkout; search with `coverage QUERY --details`.
+The launcher lists each study's purpose and forwards arguments after `--` to its driver. Read the [study guide](studies/README.md) for prerequisites and outputs. The [durable KV study](studies/durable_kv/README.md) measures requests and journal recovery against C++ and Rust services. The [KV authoring study](studies/kv_authoring/README.md) measures the work of adding compare-and-set to the service. Its offline checks exercise the task controls, and live trials count provider tokens through repair and review.
 
 ## Maintain and recover
 
-Keep native inputs, workload code and independent controls under `cases/`. Put observers with a different process boundary under `studies/`. `catalog.py` reads case definitions, `suite.toml` selects workloads, `build.py` prepares products and `measure.py` pairs observations. A case's optional `[native]` table declares module substitutions, instruction grants and comparison sources; generated `-native` shapes retain the portable inputs, checks and units.
-
-Follow the [benchmark policy](POLICY.md). `make test-bench-unit PYTHON=python3` exercises selection, accounting and statistics; `make test-bench-integration` uses real compilers and processes. See [historical performance evidence](#historical-performance-evidence) for frozen comparisons and `python3 scripts/artifacts.py restore benchmarks core studies` for archived raw evidence. The [artifact guide](../docs/artifacts/README.md) explains retention.
+Follow the [microbenchmark policy](POLICY.md) to select inputs, define the clock and publish evidence. Update the case definition and its guide with the implementation. The [suite manifest](suite.toml) owns the default selection. Run `make test-bench-unit PYTHON=python3` for runner logic and `make test-bench-integration PYTHON=python3` for compiler and process integration. [Documentation standard](../docs/documentation.md)
 
 ## Historical performance evidence
 
-The earlier research catalog recorded 1,269 study selectors and 2,113 native inputs. Its full source, original recipes and evidence remain available at revision `ffe98f2425b0adddb0297842b127ad5673c5f71c`.
+Run `./benchmarks/bench coverage opt-byte-range-sum --details` to find related experiments and their original selectors. The [earlier catalog](https://github.com/vive-code-lang/vive/tree/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks) at `ffe98f2425` retains the [operation history](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/HISTORY.md), [source index](https://github.com/vive-code-lang/vive/tree/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/coverage), [compiler comparisons](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/results/2026-11-02-history/README.md) and [raw measurements](https://github.com/vive-code-lang/vive/tree/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/results/2026-11-02-history/measurements). Run retired commands from their recorded revision.
 
-- Browse the original operation-by-operation [history](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/HISTORY.md) and [source index](https://github.com/vive-code-lang/vive/tree/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/coverage).
-- Read the earlier [pre- and post-unification comparisons](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/results/2026-11-02-history/README.md) and [native measurement files](https://github.com/vive-code-lang/vive/tree/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/results/2026-11-02-history/measurements).
-- Use `./benchmarks/bench coverage QUERY --details` to find a retained source record. Run retired commands from the [original benchmark checkout](https://github.com/vive-code-lang/vive/tree/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks).
+For worked examples, read the [two-seed native comparison](results/2026-11-02-curated/README.md), [KV and FFmpeg comparison](results/2026-11-22-cpu/README.md), or [Benchmarks Game loop comparison](results/2026-11-22-word-and-record-loops/README.md) and its [storage and inlining baseline](results/2026-11-21-benchmarks-game/README.md). Each report identifies the source and hardware used. If the report references archived raw outputs, follow the [artifact restoration guide](../docs/artifacts/README.md#restore-evidence).

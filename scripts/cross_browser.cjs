@@ -1,8 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('node:assert/strict');
-const {launchBrowser, origin} = require('./browser.cjs');
-const root = path.resolve(__dirname,'..');
+const {launchBrowser, origin, results} = require('./browser.cjs');
+fs.mkdirSync(results, {recursive: true});
 (async () => {
   const reports = [];
   for (const engine of ['firefox', 'webkit']) {
@@ -11,11 +11,11 @@ const root = path.resolve(__dirname,'..');
       browser = await launchBrowser(engine);
       const page = await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce',colorScheme:'dark'});
       const errors = [];page.on('pageerror',e=>errors.push(e.message));
-      await page.goto(origin);await page.evaluate(()=>document.fonts.ready);
+      await page.goto(origin + '/atlas.html');await page.evaluate(()=>document.fonts.ready);
       await page.locator('#run-kernel').click();await page.waitForFunction(()=>document.querySelector('#kernel-output').textContent==='285');
       await page.locator('#search').fill('ownership');await page.locator('#search-results a').first().waitFor();
       await page.keyboard.press('Escape');
-      await page.screenshot({path:path.join(root,`docs/vive/results/screenshots/home-${engine}.png`),fullPage:true});
+      await page.screenshot({path:path.join(results,`screenshots/atlas-${engine}.png`),fullPage:true});
       await page.goto(origin+'/docs/06-language-specification.html');
       await page.locator('.menu-toggle').click();assert(await page.locator('#navigation').isVisible());await page.keyboard.press('Escape');
       const geometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,headerBottom:document.querySelector('header').getBoundingClientRect().bottom}));
@@ -24,6 +24,6 @@ const root = path.resolve(__dirname,'..');
     } catch(error) { reports.push({engine,status:'unrun-or-failed',reason:String(error)}); }
     finally {if(browser)await browser.close();}
   }
-  fs.writeFileSync(path.join(root,'docs/vive/results/cross-browser.json'),JSON.stringify(reports,null,2)+'\n');
+  fs.writeFileSync(path.join(results,'cross-browser.json'),JSON.stringify(reports,null,2)+'\n');
   console.log(JSON.stringify(reports,null,2));
 })().catch(error=>{console.error(error);process.exit(1)});

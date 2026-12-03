@@ -17,7 +17,22 @@ The reference evaluator uses the same `Span.project` model as word spans. Its th
 
 The native tests compare nested subranges, splits and relative search results with a Python model. The allocator records the original backing address and every separately owned element through construction, refusal, settlement and unwind. The client also exercises an outstanding settlement obligation while multiple nested and overlapping windows exist. [Client](trace.vive) · [Native descriptor checks](audit.c)
 
+From `core/`, run `lake build vive nativeC`. The first command tests the native descriptor. The second repeats the checks with address and undefined-behavior sanitizers.
+
 ```sh
 CC=clang python3 bench/slices/check.py
 CC=gcc python3 bench/slices/check.py --sanitize
 ```
+
+## Find the fixture for a slice operation
+
+| Operation | What to check |
+| --- | --- |
+| Walk from either end | [An element iterator](../slice-iter/README.md) yields individual references. [Windows](../slice-windows/README.md) overlap, and [chunks](../slice-chunks/README.md) partition the range. |
+| Divide the input | [Predicate splits](../slice-split/README.md) omit separators. [Inclusive splits](../slice-split-inclusive/README.md) retain them. [Adjacent comparisons](../slice-chunk-by/README.md) identify runs. |
+| Edit in place | A [resident visitor](../slice-edit/README.md) edits one place. A [paired range visitor](../slice-disjoint/README.md) receives disjoint regions and can preserve edits made before refusal. |
+| Order the elements | [Sorting and rank selection](../slice-bound-sort/README.md) compare original owners and check the untouched sibling. |
+| Construct an output | [Clone a slice](../slice-clone/README.md), [replace an existing slice](../clone-from-slice/README.md) or [join rows](../slice-join/README.md). Check which completed prefix survives a refused clone. |
+| Work with external bytes | [Byte views](../byte-views/README.md) take byte offsets. [Word spans](../read-span/README.md) take word offsets. |
+
+Use the [library coverage guide](../../std/coverage/SLICE.md) to match a Rust slice method to a checked Vive operation. For a fresh timing comparison, select a case in the [performance suite](../../../benchmarks/README.md).

@@ -21,8 +21,10 @@ state, projection metadata and side-data payloads across truncated,
 unsupported and valid inputs. With prepared stock and Surface FFmpeg trees,
 run it from the repository root.
 
+Use the [paired build paths](../../libraries.md#choose-the-build) and run from the Vive root. Set `SAMPLES` to the root of your [FATE sample tree](../../upstream/fate/README.md).
+
 ```sh
-python3 ports/ffmpeg/avformat/spherical/check.py "$STOCK" "$VIVE" --samples "$FATE_SAMPLES"
-make -C "$VIVE" SAMPLES="$FATE_SAMPLES" fate-mov-spherical-mono \
+python3 ports/ffmpeg/avformat/spherical/check.py "$STOCK" "$CHECKED" --samples "$SAMPLES"
+make -C "$CHECKED" SAMPLES="$SAMPLES" fate-mov-spherical-mono \
   fate-matroska-spherical-mono fate-matroska-spherical-mono-remux
 ```

@@ -1,9 +1,28 @@
 # Surface and Core implementation plan
 
-Baseline: Vive `7c9ec2a67`. The seven Core-backed value facades expose 101
-operations. The Surface agent reported 2,530 component tests and exit 0 at that
-revision. Vector dedup and resize and the deque consuming iterator are on main.
-Deque range drain has six independent histories and 12 Reference observations.
+Use this plan when a source-level change needs a corresponding Core behavior or a joint experiment. The [Surface plan](../surface/PLAN.md) and [Core plan](../core/PLAN.md) track work inside each layer. The [interface guide](../surface/CORE_INTERFACE.md) describes what crosses between them. For a supported language rule, consult the [paired references](spec/README.md).
+
+## Where to resume
+
+The [research handover](../HANDOVER.md#7-first-action-and-roadmap) identifies two independent experiments. Consult the latest [experiment record](research/math-corpus-coverage/experiments.md) before starting either. Each has a different observation that would justify the next step.
+
+| Question | Start with | What the experiment needs to establish |
+| --- | --- | --- |
+| Would every execution reach the original operation if the optimizer moved it earlier? | The [Core motion study](#6-core-prove-one-projection-step-against-the-actual-reference-machine) and [placement fixtures](../core/tests/integration/loop_plans/motion-placement.vive) | Distinguish an exit that bypasses the operation, a cycle that can avoid it, an intervening call of unknown duration and a changed operand. Even if every path reaches the operation, moving it can change which failure a caller sees first. |
+| Can a diagnostic query reuse a parsed module? | The [Surface diagnostic study](#5-surface-separate-recovery-evidence-from-a-repair-suggestion) and [local-call fixtures](../surface/tests/editing/diagnostic-islands/README.md) | Compare complete diagnostics and query cost on the same inputs with fresh and reused parsing. A caller blocked by a failed dependency still needs a distinct report. |
+
+## When the change crosses layers
+
+1. Start with the caller. Identify an observable value, refusal, mutation or cleanup that the program needs. The [collection cases](#1-restore-collision-and-cleanup-evidence) show how to specify those observations independently of the provider.
+2. Trace the [producer and its caller](#2-confirm-the-borrowed-iterator-boundary-and-select-a-pair-transport). Surface identifies the logical owner and permitted use. Core determines which places are live on each exit and which parent a result borrows. Compare those facts for the selected producer.
+3. Exercise the relevant route from the [repository test map](repository-architecture.md#test-locations-and-entry-points). For a public contract change, update the [paired specifications](spec/README.md) and [find the guide that owns the change](documentation.md) so the reader sees the new behavior in the same commit. For a research result, record the question, tested revision, observations and remaining cases in the study.
+4. Use the [application and authoring protocols](#3-freeze-authoring-tasks-and-agree-on-the-application-oracle) for claims about a complete database workflow or agent task. Each needs its own independent expected behavior and comparison population.
+
+## Recorded implementation plan
+
+The sequence below starts at Vive `7c9ec2a67`. It records the decisions, evidence and proposed follow-ups through [the shared signed-call proof at `d026ced44b`](https://github.com/vive-code-lang/vive/commit/d026ced44b066e337c1d69583003a58e4472602c). Read counts, source-lock comparisons and statements about pending work at the revision specified in each section. Check the owning plan or issue for subsequent decisions.
+
+At the baseline, seven Core-backed value facades exposed 101 operations. The Surface agent reported 2,530 component tests with exit 0. Vector deduplication, vector resizing and the deque consuming iterator had landed. The deque range-drain study covered six independent histories and 12 Reference observations.
 
 Claude Opus 5.5 reviewed the ordering. The first change restores hashmap
 collision coverage, the borrowed iterator gets a typed-map comparison before
@@ -13,7 +32,7 @@ single application direction for evaluating a pair result and subsequent
 language work. The two deque operations have different ownership transitions,
 so their qualification packets remain distinct and can share a native observer.
 
-## 1. Restore collision and cleanup evidence
+### 1. Restore collision and cleanup evidence
 
 Surface adds current-placement cases for map entry removal and upsert. Preserve
 the historical rows. Verify that the new keys actually collide under the
@@ -44,7 +63,7 @@ native release on the word-map drain and into-iterator paths. It also tracks
 the word-set cell and directory allocations through both growth stages and
 each reachable allocation denial.
 
-## 2. Confirm the borrowed iterator boundary and select a pair transport
+### 2. Confirm the borrowed iterator boundary and select a pair transport
 
 Surface has landed transport declarations, provider binding, carrier routing,
 lexical checks and copied-word lowering. Public role syntax defers admission
@@ -88,7 +107,7 @@ Core owns admission, native ABI and runtime changes. Joint review covers the
 exact producer, its physical exits, loan origins and the emitted native
 boundary. Record changes to public contracts in the paired references.
 
-## 3. Freeze authoring tasks and agree on the application oracle
+### 3. Freeze authoring tasks and agree on the application oracle
 
 Start [the held-out authoring comparison](https://github.com/vive-code-lang/vive/issues/76)
 in parallel with qualification. Record the baseline revision and freeze the
@@ -114,7 +133,7 @@ can validate the planned roster before model attempts. The bounded Vive service
 has a fresh write/reopen receipt linked from the proposed DefraDB workflow.
 The independent roster and joint oracle decision still need their owners.
 
-## 4. Close the paired specification
+### 4. Close the paired specification
 
 The goal is a versioned reference whose supported claims are backed by
 reviewed source and observed behavior. An editorial pass alone does not

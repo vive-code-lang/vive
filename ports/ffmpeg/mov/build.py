@@ -22,24 +22,23 @@ def build(out, native, runtime, sanitize=False, mutant=False, mutate_aac=False):
     source = HERE / "fragment.vive"
     if mutant:
         text = source.read_text()
-        decision = "add pts dts cts"
+        decision = "pts = dts + cts"
         if text.count(decision) != 1:
             raise ValueError("cannot identify the fragment presentation clock")
         source = out / "mutant.vive"
-        source.write_text(text.replace(decision, "set pts dts"))
-        tables = out / "tables.vive"
-        if not tables.exists():
-            tables.symlink_to(HERE / "tables.vive")
+        table_path = os.path.relpath(HERE / "tables.vive", out)
+        text = text.replace("import tables.vive", f"import {table_path}")
+        source.write_text(text.replace(decision, "pts = dts"))
     names = (*NAMES, "av_rescale_rnd")
     pairs = [arg for name in names for arg in (name, "vive_" + name)]
     subprocess.run([native, "export-many", source, out, *pairs, "--trust-foreign-module", HERE / "seek.vive"], check=True)
     if mutate_aac:
         edit = (HERE / "aac_edit.vive").read_text()
-        stop = "le limit end -> finish more"
+        stop = "  if limit <= end\n    last = 1\n    return\n"
         if edit.count(stop) != 1:
             raise ValueError("cannot identify AAC edit endpoint")
         changed = out / "mutant-edit.vive"
-        changed.write_text(edit.replace(stop, "le limit end -> more more"))
+        changed.write_text(edit.replace(stop, ""))
         with (out / "vive_mov_aac_edit_sample.c").open("wb") as c:
             subprocess.run([native, "export", changed, "mov_aac_edit_sample", "vive_mov_aac_edit_sample"], stdout=c, check=True)
     inputs = [out / ("vive_" + name + ".c") for name in names]

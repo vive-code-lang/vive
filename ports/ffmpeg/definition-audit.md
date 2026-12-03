@@ -1,6 +1,30 @@
-# FFmpeg implementation coverage
+# Audit the C implementation in an FFmpeg build
 
-The [November 18 audit](checkpoints/2026-11-18/combined-988.md#open-correctness-and-source-coverage) covers the 988-package build and includes current source queues for M5 and Xeon. The November 17 measurements below describe the earlier snapshot.
+A registered command can include both a Vive worker and upstream C algorithms. This audit compares the preprocessed C definitions in a stock and patched build, then traces generated workers into the linked programs. It identifies retained C bodies and candidate files for further porting. A call trace or refusal test establishes which implementation a particular input reached. [Port acceptance criteria](PORTING.md) · [Paired build](upstream/media.md#build-and-compare)
+
+## Run the audit
+
+Run from `ports/ffmpeg/` with absolute paths for the inputs and output. Set `STOCK` and `PRODUCT` to the configured stock and product FFmpeg directories containing their sources, dependency files, objects and original compile recipes. `VIVE_TREE` is the exact Vive source snapshot used for the product. `PROVIDERS` is its retained C/object/archive directory. Set `OUT` to an audit output directory. Set `LLVM_INCLUDE` to the Clang Index include directory, `LIBCLANG_DIR` to the library directory and `LLVM_OBJDUMP` to the disassembler executable. Use a libclang that can read output from the build compiler. The example assumes an Apple build with all three programs. Omit `--apple-link-maps` on other platforms and `--program ffplay_g` if the player was disabled.
+
+```sh
+mkdir -p "$OUT"
+cc -I"$LLVM_INCLUDE" definition_cursors.c -L"$LIBCLANG_DIR" \
+  -Wl,-rpath,"$LIBCLANG_DIR" -lclang -o "$OUT/definition-cursors"
+python3 inventory_definitions.py --stock-build "$STOCK" --product-build "$PRODUCT" \
+  --cursors "$OUT/definition-cursors" --provider-root "product=$PROVIDERS" \
+  --provider-root "sources=$VIVE_TREE" --out "$OUT/definitions"
+python3 inventory_checked.py --tree "$VIVE_TREE" --providers "$PROVIDERS" \
+  --build "$PRODUCT" --program ffmpeg_g --program ffprobe_g --program ffplay_g \
+  --objdump "$LLVM_OBJDUMP" --include-foreign --apple-link-maps --out "$OUT/workers"
+```
+
+`--unit libavutil/adler32.c` restricts the definition pass. `--symbol vive_adler32_update` restricts the worker replay. External trust is opt-in and each grant appears in the worker CSV.
+
+The definition pass writes `definitions.csv.gz`, `source-queue.csv`, `registry-options.csv`, `config-flags.csv`, `public-apis.csv`, `assembly.csv`, `objects.csv` and separate translation-unit and public-header diagnostics. The worker pass writes `workers.csv`, candidate exports with diagnostics, and optional linker maps and replay comparisons. Keep full tables and binaries in the run’s artifact directory.
+
+## Recorded audits
+
+The [November 18 audit](checkpoints/2026-11-18/combined-988.md#open-correctness-and-source-coverage) covers the 988-package build and includes source queues for that revision for M5 and Xeon. The November 17 measurements below describe the earlier snapshot.
 
 The November 17 Apple M5 Max build still compiled 17,205 primary-file C function bodies identical to stock after preprocessing. Its 5,341 passing FATE reports cover the configured product’s behavior. The build used FFmpeg 8.1.1 (`239f2c733de417201d7ad3b3b8b0d9b63285b2b1`) and the Vive snapshot at `5d987402c849` with the follow-up edits in the product’s `sources.json`.
 
@@ -49,22 +73,3 @@ Another 1,443 object entries lacked an automatically reproduced export. Multiple
 The largest queues ranked by stock-identical primary functions were `libswscale/output.c` (304), `libavformat/movenc.c` (211), `libavformat/mov.c` (190), `libavcodec/qpeldsp.c` (162), `libavfilter/vf_lut3d.c` (140) and `libavfilter/vf_xfade.c` (139). The source queue includes the owning library and registration or Makefile roles. The object column shows the configured consumer of a template or shared source.
 
 Of 2,304 registry roles, the product enabled 1,804 and disabled 500. The configured-out queue comprises 105 decoders, 99 encoders, 77 hardware accelerators, one parser and one bitstream filter for the codec owners. Filter owners have 153, protocol owners 25, device owners 19 inputs and 10 outputs, and container owners eight demuxers and two muxers. The raw option rows list declared dependencies, alternatives, selections, conflicts and observed configuration values. Of 3,552 source files considered across the seven libraries and fftools, 2,150 served as direct inputs, 78 appeared only as includes, and 1,324 had no observed product dependency. A file absent from this build may belong to another architecture, SDK or configuration.
-
-## Run the audit
-
-Use configured stock and product FFmpeg directories containing their sources, dependency files, objects and original compile recipes. `VIVE_TREE` is the exact Vive source snapshot used for the product. `PROVIDERS` is its retained C/object/archive directory.
-
-```sh
-cc -I"$LLVM_INCLUDE" definition_cursors.c -L"$LIBCLANG_DIR" \
-  -Wl,-rpath,"$LIBCLANG_DIR" -lclang -o "$OUT/definition-cursors"
-python3 inventory_definitions.py --stock-build "$STOCK" --product-build "$PRODUCT" \
-  --cursors "$OUT/definition-cursors" --provider-root "product=$PROVIDERS" \
-  --provider-root "sources=$VIVE_TREE" --out "$OUT/definitions"
-python3 inventory_checked.py --tree "$VIVE_TREE" --providers "$PROVIDERS" \
-  --build "$PRODUCT" --program ffmpeg_g --program ffprobe_g --program ffplay_g \
-  --objdump "$LLVM_OBJDUMP" --include-foreign --apple-link-maps --out "$OUT/workers"
-```
-
-Run from `ports/ffmpeg` and create `$OUT` first. Use Clang Index headers and a libclang that can read output from the build compiler. `--unit libavutil/adler32.c` restricts the definition pass. `--symbol vive_adler32_update` restricts the worker replay. Omit `--apple-link-maps` for other object formats. External trust is opt-in and each grant appears in the worker CSV.
-
-The definition pass writes `definitions.csv.gz`, `source-queue.csv`, `registry-options.csv`, `config-flags.csv`, `public-apis.csv`, `assembly.csv`, `objects.csv` and separate translation-unit and public-header diagnostics. The worker pass writes `workers.csv`, candidate exports with diagnostics, and optional linker maps and replay comparisons. Keep full tables and binaries in the run’s artifact directory.

@@ -1,5 +1,7 @@
 # Borrowed ordering experiment
 
+Start with [direct Rust host data](#direct-rust-host-data) to see how the port borrows planner fields. The earlier sections follow the prepared-token experiment from its representation to its recorded timings. [Packed-input pilot](README.md) · [Current port](../../../ports/defradb/README.md)
+
 The first pilot spends most of its time rebuilding a name map and packed
 buffer, then copying that buffer into Core-owned memory. This iteration moves
 exact-name IDs to prepared schema/query data and evaluates two read-only token
@@ -88,8 +90,7 @@ These commands require the Core Lean toolchain and Rust on `PATH`. The timing
 runner compares the unchanged upstream Rust helper, compact Rust and generated
 Vive in one Rust binary, with method dispatch outside each timing loop. All
 name/token preparation is excluded. This measures code generation on prepared
-inputs, not direct access to the original Rust strings. The latter requires
-checked typed host operations and remains in progress.
+inputs, not direct access to the original Rust strings. For checked operations on the original fields, see [direct Rust host data](#direct-rust-host-data).
 
 The macOS capture in `results/rust-module-macos.json` contains 504 raw samples
 (24 shapes, three methods, seven repeats, two million calls per sample).
@@ -105,8 +106,7 @@ Forward medians in nanoseconds per call were:
 This was an unpinned development-machine run. The original helper uses strings;
 the other two paths use precomputed tokens, so those columns cannot establish
 a language speedup. Against the matched compact Rust control, the generated
-module remains slower on these forward cases. Direct host-data correctness,
-first-call cost and pinned Linux timing remain required.
+module remains slower on these forward cases. The [direct host integration](integration/direct/README.md) records its own correctness checks and first-call allocation counts.
 
 ## Direct Rust host data
 

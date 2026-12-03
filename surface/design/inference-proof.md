@@ -1,12 +1,32 @@
 # Which Surface inference decisions are proved?
 
+Three different questions arise when a brace module passes type checking.
+
+| Question | Where to look |
+| --- | --- |
+| Did the solver find the type forced by the annotations and uses? | [Decision rule](#decision-rule) and [solver theorems](#solver-theorems) |
+| Do the annotations on this resolved body satisfy the source typing rules? | [Proof for one source body](#proof-for-one-source-body) |
+| Does the selected graph have the same possible completed outcomes as the expanded source under the same policy and provider replies? | [Execution of a mixed program](#execution-of-a-mixed-program) |
+
+To inspect a concrete case, build the [compiler tools](../../core/README.md#try-it)
+and run the coverage query from the repository root.
+
+```sh
+./dev coverage surface/spec/examples/sum.vive sum_to
+```
+
+In `exports[0].proofs`, `sourceTyping.status` and `sourceProgram.status` both
+read `proved` for this entry. Each result lists its own theorem, claims and
+assumptions. For a different entry, `firstUnsupported` locates the first site
+outside the corresponding proof. [Coverage report fields](../../core/design/checked-declarations.md#check-proof-coverage) · [Supplying a Core library](#clients-with-a-core-library)
+
+## Decision rule
+
 The Lean proof covers the constraint solver that the Surface frontend calls.
 A solution assigns a type to each variable. An annotation fixes its type.
 An equality requires two variables to have the same type, including the
 identity of each named domain. Equal numeric bounds alone never identify two
 names.
-
-## Decision rule
 
 1. Solve exact annotations and equalities. Each connected group with no
    annotation is free. A group cannot have conflicting annotations.

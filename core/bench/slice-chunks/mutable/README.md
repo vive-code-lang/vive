@@ -10,6 +10,17 @@ The word receiver compares every step, remaining length, callback count and fina
 
 Two modules privately define a procedure named `apply`. The declaration query returns both nominal bindings, and the native and Reference runners select the corresponding implementation. A second method accepts two distinct children. Its receiver tries cuts at zero, each interior position, the length, beyond the length and the maximum word. The checker rejects a binding that requests the backing buffer, passing the same child twice, using the parked buffer, and dropping an unfinished iterator. [Bindings](binding.vive) · [Sibling receiver](pair-binding.vive)
 
+## Run the word and owner visits
+
+From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.
+
+```sh
+export CC=gcc RUSTC=rustc
+out=$(mktemp -d)
+lake env python3 bench/slice-chunks/mutable/check.py "$PWD" "$out/words"
+lake env python3 bench/slice-chunks/mutable/check_owners.py "$PWD" "$out/owners"
+```
+
 ## Traversal cost
 
 Callgrind counted x86-64 guest instructions while each program constructed a cursor, reversed every visited chunk and closed the cursor. Exact traversal also reversed the remainder. Setup and the final digest were outside the measured interval. Each Rust and Vive pair produced the same digest. [Measurement program](measure.vive) · [Rust 1.88 comparison](measure.rs) · [Runner](profile.py)

@@ -220,4 +220,4 @@ These steps should produce executable counterexamples, not only new language pro
 [R-lens-limits]: https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/crates/lens/src/engine/sandbox.rs#L14-L51
 [R-lens-permits]: https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/crates/lens/src/engine/shared.rs#L114-L125
 [R-reconcile]: https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/crates/p2p/src/sync/coordinator/subscriptions/mod.rs#L1-L166
-[V-core]: https://github.com/vive-code-lang/vive/blob/24c01c056e8c6a5c406d775234351200fd46a930/core/DESIGN.md#L13-L113
+[V-core]: https://github.com/vive-code-lang/vive/blob/24c01c056e8c6a5c406d775234351200fd46a930/core/DESIGN.md?plain=1#L13-L113

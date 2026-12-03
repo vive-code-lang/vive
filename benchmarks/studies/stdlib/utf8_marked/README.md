@@ -1,6 +1,8 @@
 # Prepared UTF-8 operations
 
-These six studies reproduce 32 published input profiles and 93 instruction counts. They build the original Vive exports and their Rust and C++ controls, prepare the strings, then count instructions between the original Callgrind markers. Input construction, output copying and destruction happen outside that interval. The related cases in the main native suite time complete exports on both sides of compiler unification. [Append and search tables](https://github.com/vive-code-lang/vive/blob/c09c88dba316a1b954e4d1c52b47dbc199e76e29/core/bench/utf8-mutate/README.md) · [Ownership table](https://github.com/vive-code-lang/vive/blob/3df39c6448f7082c0f718d6d5d904fb2950230ff/core/bench/utf8-owned-bytes/README.md)
+Choose a table below to count instructions in an operation on an already constructed string. To time conversion from an owned byte buffer through the maintained native suite, use `./benchmarks/bench list stdlib-utf8-owned-mixed` and the [suite guide](../../../README.md).
+
+These six studies reproduce 32 published input profiles and 93 instruction counts. They build the original Vive exports and their Rust and C++ controls, prepare the strings, then count instructions between the original Callgrind markers. Input construction, output copying and destruction happen outside that interval. [Append and search tables](https://github.com/vive-code-lang/vive/blob/c09c88dba316a1b954e4d1c52b47dbc199e76e29/core/bench/utf8-mutate/README.md) · [Ownership table](https://github.com/vive-code-lang/vive/blob/3df39c6448f7082c0f718d6d5d904fb2950230ff/core/bench/utf8-owned-bytes/README.md)
 
 | Study suffix | Prepared inputs | Controls |
 |---|---|---|
@@ -15,10 +17,10 @@ Run from a Vive clone containing the commits in [profiles.json](profiles.json). 
 
 ```sh
 export RUSTC="$(rustup which --toolchain 1.88.0 rustc)"
-./benchmarks/bench study stdlib-utf8-marked-find --list
-./benchmarks/bench study stdlib-utf8-marked-find
-./benchmarks/bench study stdlib-utf8-marked-find --case find-periodic-both-present-16384-127
-./benchmarks/bench study stdlib-utf8-marked-owner --full --check-only
+python3 benchmarks/studies/stdlib/utf8_marked/run.py --table find --list
+python3 benchmarks/studies/stdlib/utf8_marked/run.py --table find
+python3 benchmarks/studies/stdlib/utf8_marked/run.py --table find --case find-periodic-both-present-16384-127
+python3 benchmarks/studies/stdlib/utf8_marked/run.py --table owner --full --check-only
 python3 -I -S benchmarks/studies/stdlib/utf8_marked/run.py --full \
   --output /tmp/vive-utf8.json --artifacts /tmp/vive-utf8-traces
 ```

@@ -1,29 +1,44 @@
 # Vive type system RFCs
 
-All 14 proposals were accepted on December 2, 2026. The original questions and examples below refer to [the earlier compiler](https://github.com/vive-code-lang/vive/tree/21fa1f949f). The linked guides describe the current rules.
+The 14 requests for comments below were accepted on December 2, 2026. Each number connects a question about the [earlier compiler](https://github.com/vive-code-lang/vive/tree/21fa1f949f) to an implementation, example or proof. Use the [Surface](../../surface/spec/SPEC.md) and [Core](../../core/spec/SPEC.md) specifications for current language rules.
 
 ## What shipped
 
-| RFC | What a programmer can do | Evidence and limits |
+### Calling, sharing and returning values
+
+| RFC | What a caller can do | Where to see it |
 | --- | --- | --- |
-| 01 | Extract a helper without losing a vacancy it leaves intact. | [Per-exit frame analysis](../../core/Vive/Core/CallFrame.lean) and [a retry after refusal](../../core/tests/integration/typed_modules/frame.vive) |
-| 02 | Decode a request once and borrow its validated fields. | [KV requests](../../examples/durable-kv/wire/wire.vive) retain the original packet. |
-| 03 | Hand a worker permission to fill one slot exactly once, or return it vacant. | [Task groups and destinations](../../core/std/sync.md#reserve-a-result-slot) |
-| 04 | Require a sync receipt to acknowledge a revision. | [KV journal](../../examples/durable-kv/journal/journal.vive). The [receipt proof](../../core/Vive/Examples/DurableKV/Journal.lean) follows partial writes and sync on the same file. The provider and filesystem determine persistence. |
-| 05 | Share a record when its reachable fields are safe to read concurrently. | [Worker admission](../../core/spec/SPEC.md#vc-008). Transfer and sharing are separate. |
-| 06 | Permit only named effects on a particular input or field. | [Resource policies](../../core/std/sync.md#resource-scoped-calls) follow selected callbacks and sealed imports. |
-| 07 | Opt into checking for cycles in lock, join and channel waits. | [Interaction model and instruction replay](../../core/std/sync.md#check-for-deadlock). Unknown waits prevent certification. This requires valid, distinct handles and declared provider behavior. |
-| 08 | Reuse a returned index bound for the same view on the same exit. | [Package summaries](../../core/design/packages.md#what-a-library-publishes) are optional for optimization. |
-| 09 | Keep public guarantees stable as generic bodies and dependencies change. | [Export promises](../../core/design/packages.md#pin-a-public-promise) apply in the compiler and editor. |
-| 10 | Inspect a missing expression and test fills without writing or executing a draft. | [Typed holes](../../editors/vive/README.md#typed-holes). Unresolved holes cannot compile. |
-| 11 | Reconstruct the types, loan states and requirements of a resolved Core graph. | [Exact decisions](../../core/design/explicit-typing.md) cover explicit and inferred judgments at the selected preservation plan. Lexical resolution is a premise. |
-| 12 | Account for live, pending and released owners and exclusive byte writes during nested joins. | [Per-entry proofs](../../core/design/checked-declarations.md#check-proof-coverage) report supported instructions and assumptions. |
-| 13 | Check each selected body and the whole mixed program. | [Composed proofs](../../core/Vive/Compiler/Correspondence/Safety.lean) transport Reference guarantees to expanded source. Providers must meet the reported obligations. |
-| 14 | Validate a bounds-check removal against the final memory access. | [Validation and fallback](../../core/design/loop-optimizer.md#when-a-check-can-disappear). Lean relates ordinary and guarded removals to the actual addresses and extents. Rendering, native execution and other optimizations remain trusted. |
+| 01 | Retry after a helper refuses when the required slot is still vacant on that exit. | [Retry example](../../core/tests/integration/typed_modules/frame.vive) and [per-exit analysis](../../core/Vive/Core/CallFrame.lean) |
+| 02 | Decode a request once and borrow the validated fields for as long as the packet remains live. | [Key-value request decoder](../../examples/durable-kv/wire/wire.vive) |
+| 03 | Give a worker permission to fill one result slot once or return it vacant. | [Reserve a destination](../../core/std/sync.md#reserve-a-result-slot) |
+| 04 | Acknowledge a journal revision using the receipt from its successful write and sync. | The [implementation](../../examples/durable-kv/journal/journal.vive) uses the same store. The [receipt proof](../../core/Vive/Examples/DurableKV/Journal.lean) follows partial writes and sync on the same file. The provider and filesystem determine persistence. |
+| 05 | Share a record across workers if its reachable fields can be read concurrently. | [Worker admission](../../core/spec/SPEC.md#vc-008) checks sharing and transfer separately. |
+| 06 | Restrict an effect to a specific argument or field, including through a callback. | [Resource policies](../../core/std/sync.md#resource-scoped-calls) follow selected callbacks and sealed imports. |
+| 07 | Check for cycles among lock, join and channel waits. | [Deadlock analysis](../../core/std/sync.md#check-for-deadlock) requires known waits, valid distinct handles and declared provider behavior. |
+| 08 | Reuse a returned bound for an index into the same view on the same exit. | [Package summaries](../../core/design/packages.md#what-a-library-publishes) supply optional optimization facts. |
+| 09 | Hold exported guarantees stable while changing a generic implementation or dependency. | [Pin a public promise](../../core/design/packages.md#pin-a-public-promise) in the compiler and editor. |
+| 10 | Inspect a missing expression and try fills in memory before finishing the program. | The [typed-hole guide](../../editors/vive/README.md#typed-holes) explains how to inspect the expected type. Builds require a complete body. |
 
-All 33 durable KV procedures and ten Benchmarks Game entry points have typing, linking and whole-program certificates. Ownership is proved without provider replies for 18 of these entries. The other 25 depend on explicit provider contracts.
+### Checking the compiler's decisions
 
-The [formal qualification report](../../benchmarks/results/2026-12-02-formal/README.md) includes the repository sweep, exclusions, compiler cost and native comparisons. The [original evaluation](../../benchmarks/results/2026-12-02-typed-programs/README.md) records the first 12 execution proofs. To see the evidence for one program, run `./dev coverage examples/durable-kv/service service.main`.
+| RFC | What the check establishes | Where the guarantee applies |
+| --- | --- | --- |
+| 11 | Reconstruct types, loan states and requirements for a resolved Core graph. | The [typing decision](../../core/design/explicit-typing.md) assumes resolved names and the selected plan for preserving facts across calls. |
+| 12 | Track live, pending and released owners and exclusive byte writes across nested joins. | [Execution proofs](../../core/design/checked-declarations.md#check-proof-coverage) report the supported instructions and assumptions for one entry. |
+| 13 | Check how selected bodies compose into a mixed program. | The [linking argument](../../surface/design/inference-proof.md) and [theorems](../../core/Vive/Compiler/Correspondence/Safety.lean) relate expanded source to Reference execution under the stated provider obligations. |
+| 14 | Validate removal of a bounds check against the final memory access. | [Bounds validation](../../core/design/loop-optimizer.md#when-a-check-can-disappear) checks addresses and extents for ordinary and guarded removals. Rendering, native execution and other optimizations remain trusted. |
+
+## Inspect a certificate
+
+After [setting up the compiler](../../core/README.md), run this from the repository root to inspect the key-value server in your checkout.
+
+```sh
+./dev coverage examples/durable-kv/service service.main
+```
+
+Read `exports[0].proofs` in the JSON reply. For `service.main`, `sourceProgram.status` is `proved`. Under the same provider replies, the expanded source and linked program have the same completed Reference outcomes, memory and provider state. `sourceOwnership.status` is `conditional` because the ownership claim requires each provider to return outputs satisfying its contract. Each result gives its own `claims` and `assumptions`. See the [coverage guide](../../core/design/checked-declarations.md#check-proof-coverage) to select another entry.
+
+The [original evaluation](../../benchmarks/results/2026-12-02-typed-programs/README.md) recorded the first 12 execution proofs in a set of 43 entries. In the [December 2 follow-up](../../benchmarks/results/2026-12-02-formal/README.md), all 33 durable KV procedures and ten Benchmarks Game entry points had typing, linking and whole-program certificates. Of those 43 ownership proofs, 18 need no provider replies and 25 depend on explicit provider contracts. The report also records excluded files, compiler costs and native measurements.
 
 ## Original proposals
 

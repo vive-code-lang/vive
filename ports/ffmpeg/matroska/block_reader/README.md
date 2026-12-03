@@ -13,6 +13,9 @@ behavior of FFmpeg's binary64 track clock. A malformed NaN track scale or
 an overflowing timecode can produce different timestamps on different
 machines. The qualification compares against stock FFmpeg on the same host.
 
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root.
+
 ```sh
 python3 ports/ffmpeg/matroska/block_reader/check.py --stock "$STOCK" --checked "$CHECKED" \
     --work "$WORK/blocks" --report "$WORK/blocks.json"

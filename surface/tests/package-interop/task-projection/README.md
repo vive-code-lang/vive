@@ -1,11 +1,21 @@
 # Mixed-package task split-exit projection control
 
-UNEXECUTED. No current compiler defect or package admission is asserted. `vive.toml` uses the published `[[module]]` interface/surface file layout; the split declaration follows `core/tests/integration/packages/mixed/interface.vive` and the independent interop interface. No Core body/prototype/provider is supplied. `choose` and `run` are real implementations in the SAME policy file; both private workers call the genuinely loaded Source choose body.
+This regression checks how two task workers call a Surface function whose logical result is a variant. In [the package](policy.vive), `choose(0)` returns `Other(0)` through the error exit declared in [the Core interface](api.vive). Each worker must reconstruct that constructor so its match can produce a value. Treating the exit as a task failure would prevent the parent from joining the two results.
 
-Three manual rows select First/First, foreground Other0 and child Other0. Their public outputs are true[0,8], true[0,24], true[0,24]. Other0 is an ordinary Source constructor represented by choose's Core err exit, not worker Corefalse or launch Err0. The asymmetric workers and2*foreground+background parent also give explicit swapped-route countervalues. Worker/event observations are forecasts only. Root must preserve these rows if the baseline refuses or misbehaves.
+| Inputs | Foreground result | Child result | Expected parent result |
+| --- | --- | --- | --- |
+| 1, 2 | 2 | 4 | `Ok(8)` |
+| 0, 2 | 10 | 4 | `Ok(24)` |
+| 1, 0 | 2 | 20 | `Ok(24)` |
 
-Concrete unconfirmed concern: package_bodies.lower gives its ordinary body emitter PackageEmitter, whose invoke reconstructs logical constructors from stable shared split exits. But it creates TaskWorkers without an emitter factory, and TaskWorkers.worker constructs plain ProcedureEmitter. A worker calling Source-defined shared choose may consequently use an ordinary tagged-outcome calling convention for a stable split-exit symbol. This can fail admission/occupancy or misproject Other to a trap; the baseline decides, not this note.
+The parent computes twice the foreground value plus the child value. The worker columns are derived from the source. The [runner](check.py) observes the parent through the package reference interpreter and the generated native pointer interface. Each must match the [manual expectations](CASES.json).
 
-Small proposed integration if confirmed: add optional emitter_class to TaskWorkers (default ProcedureEmitter), instantiate that class for private task workers, and pass emitter_class=PackageEmitter only from package_bodies.lower. Pass the class as a runtime dependency rather than importing package_bodies from scalar_task_values, avoiding a new import cycle. Preserve shared_names, private/vacant result modes, worker purity, namespace reservations and existing adapters. This packet needs no window adapter; any general adapter-pool forwarding remains a separate review. Do not weaken closed-body purity or treat optional Core summaries as evidence.
+## Replay the three inputs
 
-Root command plan after its coordinated build: normal `./vive package build /tmp/vive-package-task-projection-20261115/vive.toml --cache <new scratch cache>` (confirm current package CLI options), then inspect generated worker call conventions and execute these exact three rows through actual package exports/reference as available. This note performs none of those actions. No Words integration is included.
+From the repository root after [building the developer tools](../../../BUILDING.md), run the focused check. In a Git checkout the runner reads the original fixture at `4c586d830`.
+
+```sh
+python3 surface/tests/package-interop/task-projection/check.py
+```
+
+The default run uses temporary output. For a qualification report, supply `--output PATH` with a new directory and clean tracked sources. The [investigation](STATUS.md) traces the original admission failure through the fix and links the [saved receipts](QUALIFIED.json). The “UNEXECUTED” field in the case file belongs to the original prediction made before the first run.

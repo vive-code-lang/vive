@@ -17,10 +17,12 @@ and [packet and seek callbacks](../packet/README.md). The C adapters connect
 the reader to FFmpeg's AVIO, native stream structures, metadata dictionaries,
 WAVEFORMAT parser, and ID3 services.
 
-To compare two FFmpeg 8.1.1 builds with matching configurations, run
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root.
+Set `SAMPLES` to the [FATE sample directory](../../upstream/fate/README.md#add-the-official-samples).
 
 ```sh
-python3 check.py "$STOCK" "$CANDIDATE" --out /tmp/vive-wav --samples "$FATE_SAMPLES"
+python3 ports/ffmpeg/wav/demux/check.py "$STOCK" "$CHECKED" --out "$WORK/vive-wav" --samples "$SAMPLES"
 ```
 
 The checker calls the registered probe and header callbacks with seekable and

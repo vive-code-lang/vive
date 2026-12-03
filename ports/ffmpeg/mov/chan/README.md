@@ -8,9 +8,12 @@ The [MOV selector](select.vive) tries a codec’s preferred tags against the sam
 
 Compare two FFmpeg 8.1.1 builds with MOV, AIFF and CAF enabled.
 
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root.
+
 ```sh
-python3 ports/ffmpeg/mov/chan/check.py /path/to/stock /path/to/surface --out /tmp/qt-chan-check
-python3 ports/ffmpeg/mov/chan/movie_check.py /path/to/stock /path/to/surface --out /tmp/qt-chan-movie
+python3 ports/ffmpeg/mov/chan/check.py "$STOCK" "$CHECKED" --out "$WORK/qt-chan-check"
+python3 ports/ffmpeg/mov/chan/movie_check.py "$STOCK" "$CHECKED" --out "$WORK/qt-chan-movie"
 ```
 
 The probes compare layouts, codec preferences, diagnostics, allocation results, stream positions and serialized atoms against pristine FFmpeg. The MOV probe calls the private atom writer in each configured source through a test-only shim.

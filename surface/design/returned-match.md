@@ -1,25 +1,28 @@
 # Explicit returned match statements
 
-The selected bounded extension is `return match value { Tag(payload) => expr; ... };`.
-The shared return marker is explicit. Arms and the complete statement each require
-a semicolon. Only this statement form is selected; bindings, call arguments,
-nested expression matches, arbitrary arm statements and implicit returns remain
-outside it. Existing explicit return-arm/block matches remain available.
+Use `return match` in a brace body when every alternative finishes the function.
+Each arm computes an expression of the function's declared result type. Terminate
+each arm and the whole statement with a semicolon. If computation should
+continue after the match, bind its value instead. [Return rule](../spec/SPEC.md#s-outcome-015) · [Binding a match value](scalar-match-values.md)
 
-Normalize to existing match and return statements. Keep each derived return at
-its own authored arrow site: custody tables keyed by source site must not merge
-sibling arm states. Statement heads retain the actual arrow, while the outer
-return head and match token keep their separate provenance. Arm expressions use
-the same logical block depth, expression budget and lexical scope as ordinary
-arms. Type, exhaustiveness, effects, custody and selected-only evaluation still
-come from ordinary checking/lowering. No new owning shape, Core IR or ABI follows.
+```vive
+pub run(n:N,mode:Mode)->Out {
+  return match choose(n) {
+    Ok(value) => Out(value)+Out(mode);
+    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));
+  };
+}
+```
 
-The independent packet is frozen at `b5137e231` under
-[returned-match](../tests/returned-match/CONTRACT.md). Seven baseline commands with
-tools `c702` meet their forecasts: control admission/API and emitted Core in both
-modes pass; candidate refuses S_SYNTAX. Six literal histories cover selected
-successes, unselected division/underflow, successful Err0 and selected traps.
-The [qualification](../tests/returned-match/QUALIFIED.md) records the failed/fixed
-builds, 65 focused methods and 76 runtime commands at their exact pins.
-Keep #436's original ordinary bare-expression refusal intact. No source/token,
-performance, binary-size or native-proof claim follows from this syntax change.
+Here `choose(n)` is called once. When `n = 2` and `mode = 1`, `choose`
+returns `Ok(2)` and the function returns 3. With `n = 0` and the same mode it
+selects `Err(0)` and traps in the division. The checker visits both arms for
+types and exhaustiveness, and execution follows just the selected arm.
+[Complete module](../tests/returned-match/candidate.vive) · [Explicit return in each arm](../tests/returned-match/control.vive)
+
+The parser creates one return statement at each authored `=>`. Distinct source
+positions let the ownership checker track which resources need cleanup on each
+exit. The outer `return` and `match` retain their own positions for diagnostics
+and edits. [Parser](../../core/Vive/Surface/Syntax.lean) · [Recorded checks](../tests/returned-match/QUALIFIED.md)
+
+[Earlier design and implementation notes](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/returned-match.md)

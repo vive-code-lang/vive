@@ -6,10 +6,9 @@ On a little-endian host each callback passes one complete frame or packet to Viv
 
 ## Reproduce
 
-Build `core/.lake/build/bin/nativeC` with the repository’s Lean toolchain, then run these commands from the Vive repository root. The stock and substituted builds include MOV support for the upstream codec and seek tests.
+Complete the [shared source and compiler setup](README.md#prepare-the-source-and-compiler), then run the following from the Vive root. The paired build includes MOV for the codec and seek targets. The format checker compares complete files, the probe exercises callback dispatch and the benchmark measures callback time.
 
 ```sh
-python3 ports/ffmpeg/reference.py --build .research-cache/ffmpeg/reference-pcm
 python3 ports/ffmpeg/upstream/pcm24_build.py
 python3 ports/ffmpeg/upstream/pcm24_upstream_check.py --report /tmp/pcm24.json
 python3 ports/ffmpeg/upstream/pcm24_probe.py --report /tmp/pcm24-callbacks.json

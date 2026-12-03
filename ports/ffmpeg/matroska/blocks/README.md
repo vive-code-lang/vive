@@ -12,9 +12,12 @@ The fixture builders and native clients come from the historical [block](https:/
 
 Build FFmpeg and FFprobe with file and pipe protocols, Matroska, PCM S16LE, FLAC, FFV1, rawvideo, SubRip, WebVTT and WavPack for this corpus. Add `--enable-version3 --enable-libvive-mkv-blocks --enable-libvive-mkv-laces --enable-libvive-mkv-ebml` to the checked build after applying the provider patches and building their archives. Run from the repository root.
 
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root.
+
 ```sh
 python3 ports/ffmpeg/matroska/blocks/check.py --stock "$STOCK" --checked "$CHECKED" \
-    --work "$OUT/packets" --report "$OUT/packets.json"
+    --work "$WORK/packets" --report "$WORK/packets.json"
 python3 ports/ffmpeg/matroska/lacing/check.py --stock "$STOCK" --checked "$CHECKED" \
-    --report "$OUT/laces.json"
+    --report "$WORK/laces.json"
 ```

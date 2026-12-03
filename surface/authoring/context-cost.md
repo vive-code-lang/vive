@@ -1,5 +1,9 @@
 # Selected context: measure the whole exchange
 
+Use the [editing guide](../EDITING.md) to request checked context for a
+function. The three studies below compare the token cost of that exchange
+with reading the complete source at their respective revisions.
+
 The first read-only context query is useful for inspecting private contracts,
 but its structured output is not universally smaller than source. This twelve-task
 development diagnostic includes all six original scalar pilot sources, three
@@ -40,6 +44,12 @@ Next test explicit retrieval of the selected body's reachable Surface helpers in
 one request. Keep the original cohort and observations. Do not silently omit
 behavior an edit needs or label signatures as behavior summaries. Compare both
 retrieval forms with the same plain-source control, and retain small-file losses.
+
+The commands below count the fixtures in your checkout. From the repository
+root, build the Surface compiler with `./dev build surfaceCompiler`, install
+`surface/authoring/requirements.txt` in `.venv` and supply the absolute
+path to Lake from the [Core toolchain](../../core/lean-toolchain). Compare
+the reports at the same revision when assessing the cost of a format.
 
 ```sh
 .venv/bin/python surface/authoring/context_cost.py --lake /path/to/pinned/lake \

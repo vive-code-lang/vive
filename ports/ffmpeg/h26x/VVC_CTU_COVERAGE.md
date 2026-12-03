@@ -11,15 +11,20 @@ FFmpeg supplies its typed frames, pool handles and callback tables. The coding-t
 
 ## Reproduce the checks
 
+Use the archive and sample tree from the [VVC build instructions](VVC_COVERAGE.md#reproduce-a-decoder-run). The `--cohort` file selects just the providers for this coding-tree comparison. Run from the repository root.
+
 ```sh
-python3 ports/ffmpeg/h26x/qualify_vvc.py build /tmp/ctu-build \
-  --archive /path/to/ffmpeg-8.1.1.tar.gz \
+work=$(mktemp -d)
+python3 ports/ffmpeg/h26x/qualify_vvc.py build "$work/build" \
+  --archive "$ARCHIVE" \
   --cohort ports/ffmpeg/h26x/vvc_ctu/providers.txt \
-  --samples /path/to/fate-samples
+  --samples "$SAMPLES"
 python3 ports/ffmpeg/h26x/vvc_ctu/media_check.py \
-  --stock /tmp/ctu-build/native/ffmpeg --checked /tmp/ctu-build/checked/ffmpeg \
-  --samples /path/to/fate-samples --out /tmp/ctu-media
+  --stock "$work/build/native/ffmpeg" --checked "$work/build/checked/ffmpeg" \
+  --samples "$SAMPLES" --out "$work/media"
 ```
+
+## Recorded comparison
 
 On M5, the native and Surface builds each passed all 32 configured VVC FATE targets. A ten-provider build and pristine FFmpeg agreed on 224 public decodes across 32 streams. The seven variants include the whole input, four truncations around the first coded slice, removal of the last byte, and a zeroed first-slice payload. All return statuses, 5,892 frame records and 5,820 diagnostic lines matched in each producer's order. Ordering between asynchronous log producers varied.
 

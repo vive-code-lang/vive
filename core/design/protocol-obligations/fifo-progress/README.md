@@ -1,6 +1,6 @@
 # Progress for closed FIFO clients
 
-Ownership checking accepts a procedure that holds both ends of a channel, receives before sending and closes both ends on either exit. Its one thread can sleep forever. A caller that needs a bounded return can apply `FifoProgress.check` to its already checked Core executable before launching it. The check runs at admission time and adds no instructions to the native program. [Original FIFO witness](../fifo-wait/README.md)
+Ownership checking accepts a procedure that holds both ends of a channel, receives before sending and closes both ends on either exit. Its one thread can sleep forever. This study provides a standalone Lean tool that checks a closed Core System program before native emission. Use the sequential check for a single task and the [group check](#forked-groups) for a fork. The sequential budget counts machine turns. The group budget counts changes to the machine or store, so repeatedly polling a blocked worker spends no budget. [Original FIFO witness](../fifo-wait/README.md) · [Core protocol contract](../../../spec/SPEC.md#vc-010)
 
 The `emit` command requires the certificate on the same checked executable it passes to the ordinary native emitter. Lean proves that it produces a given C text exactly when the source has bounded return and the ordinary emitter produces that text. A waiting program, an inconclusive result and an invalid input each leave standard output empty. The proof covers admission and equality of generated text. Native execution still depends on the C compiler, runtime and host. [Emission rule](Emit.lean)
 
@@ -31,14 +31,20 @@ A small independent occupancy model predicts the outcome of all 341 sequences of
 
 On three admitted sources the command emitted the same C bytes as `nativeC`. The ordinary and proof-required send-first executables matched byte for byte under each toolchain, 22,584 bytes with Clang 18 and 22,280 with GCC 13 on the tested Linux host. Seven refusal cases produced zero bytes of C, including the full FIFO, allocation denial, an exhausted bound, a fork and a double release.
 
-Run on Linux from `core` with the pinned toolchain and readable child wait channels. The replay uses `nativeC --observe FILE` to compare both emitters with the same scheduler observation ABI.
+## Find a wait before emitting C
+
+Run from `core/` on Linux with Python 3, the [pinned Lean toolchain](../../../lean-toolchain), `clang-18`, `gcc-13` with ASan/UBSan and read access to child wait channels under `/proc`. The replay builds the study's Lean modules in the output directory and uses `nativeC --observe FILE` to compare the emitted programs.
 
 ```sh
-lake build nativeC Vive.LowLevelRun
-python3 design/protocol-obligations/fifo-progress/replay.py --core . --lean "$(command -v lean)" --out /tmp/vive-fifo-progress
-LEAN_PATH=/tmp/vive-fifo-progress:.lake/build/lib/lean lean --run design/protocol-obligations/fifo-progress/Screen.lean 16 design/protocol-obligations/fifo-progress/branch-full.vive
-LEAN_PATH=/tmp/vive-fifo-progress:.lake/build/lib/lean lean --run design/protocol-obligations/fifo-progress/Screen.lean emit 6 design/protocol-obligations/fifo-wait/send-first.vive > /tmp/bounded-client.c
+lake build nativeC
+study=design/protocol-obligations/fifo-progress
+out=$(mktemp -d)
+python3 "$study/replay.py" --out "$out"
+LEAN_PATH="$out" lake env lean --run "$study/Screen.lean" 16 "$study/branch-full.vive"
+LEAN_PATH="$out" lake env lean --run "$study/Screen.lean" emit 6 design/protocol-obligations/fifo-wait/send-first.vive > "$out/bounded-client.c"
 ```
+
+The first screen locates the blocked second send. The second writes C for the admitted send-first control. Inspect `$out/corpus.tsv` for each expected and observed decision and `$out/commands.json` for the subprocess records.
 
 ## Forked groups
 
@@ -54,9 +60,13 @@ The checker follows ordinary calls, tail calls and nested forks and joins. It en
 
 An independent two-worker FIFO model agreed with the checker on all 91 source programs, including 77 admitted and 14 stranded. Both admitted examples emit byte-identical C through the ordinary and proof-required paths. Twelve complete native returns matched the interpreter under Clang 18 and GCC 13 with ASan/UBSan. The stranded example parked two native threads in both ordinary and instrumented binaries under both compilers. In the instrumented runs the main thread was inside `pthread_join` and the worker was inside `pthread_cond_wait`. These observations exercise the runtime on Linux. The progress theorem applies to the reference machine. [Independent scheduler and native replay](group_cases.py) · [Emission rule](GroupEmit.lean)
 
+Use the same build and prerequisites as the sequential check. From `core/`, run the group replay, then emit the split-stream control with its 14-change bound.
+
 ```sh
-python3 design/protocol-obligations/fifo-progress/replay.py --group --core . --lean "$(command -v lean)" --out /tmp/vive-fifo-group
-LEAN_PATH=/tmp/vive-fifo-group:.lake/build/lib/lean lean --run design/protocol-obligations/fifo-progress/Screen.lean group emit 14 bench/native/channel-stream.vive > /tmp/split-stream.c
+study=design/protocol-obligations/fifo-progress
+out=$(mktemp -d)
+python3 "$study/replay.py" --group --out "$out"
+LEAN_PATH="$out" lake env lean --run "$study/Screen.lean" group emit 14 bench/native/channel-stream.vive > "$out/split-stream.c"
 ```
 
 ## Scheduling in rounds

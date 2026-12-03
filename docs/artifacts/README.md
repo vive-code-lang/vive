@@ -1,84 +1,81 @@
 # Project material and evidence storage
 
-Keep maintained inputs and independent expectations in Git beside their owner. Preserve raw observations in a private Vive release when they are needed to inspect or replay a result; keep disposable output local.
-
-| Material | Where it belongs |
-| --- | --- |
-| Source, generators, harnesses, independent expected outputs and licensed fixtures | Commit them beside the owning Core, Surface, stdlib, port or benchmark code. Keep frozen source fixtures, manual expectations and provider/tool bindings with the tests that verify them. |
-| Designs, decisions and measurement summaries | Commit them with the module or study. Cross-layer research belongs in `docs/research/`. Put the conclusion of a benchmark run in `benchmarks/results/<run>/README.md` with the command, revisions, host, toolchain and what the clock measured. |
-| Required generated deliverables | Track the paired spec HTML beside its Markdown, and approved brand sources, production imagery and licenses under `assets/brand/`. Keep preview renders and distribution bundles in ignored build output. |
-| Raw observations needed to inspect or reproduce a result | Publish a versioned asset in a private `vive-code-lang/vive` GitHub Release. Examples include per-sample timings, actor transcripts, disassembly used in an analysis and the first failed attempt that explains a fix. List the asset in the [catalog](catalog.json). |
-| Disposable or reusable local files | Use `/tmp/<task>/` for experiments and one-off outputs. Keep reusable baselines and local benchmark runs in `.research-cache/`, and builds in the tool's ignored output directory. Discard them when their users are finished. |
-| Private machine state | Keep credentials in an OS secret store and private settings/history in a private location outside the repository, including its ignored directories. Do not symlink private files into the tree. Non-secret adapters may refer to external stores; exclude all private state from commits and release bundles. |
-
-If a captured input exposes a compiler bug, commit a small reproducer and an independent expected result with the regression test. Archive the original capture if it explains the failure or is needed for replay.
-
-When moving an existing file, check how it is read. A working-tree reader can open a restored asset at the same path. A reader using `git show REV:PATH` needs the original blob at that revision. Keep frozen plans byte-identical and retain tracked targets when their relative links must resolve in Git. Coordinate affected paths with the owners of active runs.
-
-## Build and scratch cleanup
-
-1. Before a substantial build, benchmark, download, or docs render, record the exact output and scratch paths, their owner, and the consuming check. Measure existing output with `du -xsh` and available space with `df -h` on the output and scratch volumes. On WSL, also check the Windows drive holding the distro's VHDX, usually `df -h /mnt/c`. Budget for peak growth, including downloads and extracted copies, and leave at least 20 GiB free on each known backing volume. If a large job will breach that reserve, reclaim idle task output or use a smaller check.
-2. Use one task-owned scratch directory for related runs and retries. Save command, revision, exit status, and the minimal evidence needed for replay. Once those files have a verified retained home, remove redundant staging copies, generated executables, download archives, inactive previews, and obsolete build targets as each run finishes. Keep a reusable cache when a named upcoming check needs it. Measure its size and record when it can be retired.
-3. At checkpoints, include scratch directories from failed and interrupted attempts. Confirm the actual consumer process has stopped and check for open files, executable paths, working directories, and command arguments before deleting exact owned paths. Preserve unfinished results and the only copy of required evidence. Review total task storage when it exceeds 5 GiB and report reclaimed bytes and retained caches at handoff.
-4. Measure Linux and Windows free space separately after cleanup. Deleting Linux files can leave the Windows VHDX allocation unchanged. Coordinate any offline compaction separately from development, with active jobs saved and the distro shutdown explicitly authorized.
+To replay a study, start with its README. It should identify the producing revision, the catalog group containing its raw files, and the command that reads them. [Restore evidence](#restore-evidence) puts those files where the reader expects them. For a new run, [choose where the material belongs](#choose-where-material-belongs) before [publishing it](#publish-new-evidence).
 
 ## Restore evidence
 
-Run these commands from the repository root. Select the group needed by the reader.
+Run the [restore helper](../../scripts/artifacts.py) from the repository root. `list` reads the [catalog](catalog.json) locally. It prints the group, archive name, total uncompressed file size and release tag for each asset. Pass the **group name** to `restore`. One group can contain several archives.
+
+For example, to inspect the FFmpeg PCM24 timing samples from the November migration, restore the `ports` group from its recorded Git tree.
 
 ```sh
-python3 scripts/artifacts.py list
-python3 scripts/artifacts.py restore benchmarks core
-python3 scripts/artifacts.py restore research
-python3 scripts/artifacts.py restore count-resource --from release
+python3 scripts/artifacts.py list ports
+python3 scripts/artifacts.py restore ports --from git
+head -n 1 ports/ffmpeg/results/pcm24/upstream-timings.tsv
 ```
 
-The helper fills missing files at their original repository-relative paths and leaves existing files in place. The default uses authenticated `gh`. Migrated groups with a `git_source` can also restore from that Git tree with `--from git`. Assets published directly from a run use the release route.
+In a checkout with the samples missing, the helper prints `Restored 42 ports files`. The TSV header includes `samples_per_packet`, `total_ns` and `timed_calls`. A successful retry is silent when all the requested files are present. The samples are observations from the original run. For a new measurement, run the study's harness.
 
-The Surface component, evidence and full test targets and the spec tools restore the required `research` group automatically. The optional `count-resource` group holds file-observer transcripts, captured copies of fixed inputs and the first failed cleanup attempt. Restore it separately to inspect that run. Running `restore` without a group restores all catalogued groups.
+| Source option | How the helper obtains missing files |
+| --- | --- |
+| `--from auto` (default) | Tries the Vive release using the GitHub CLI (`gh`). If the download fails or `gh` is unavailable, it can use the Git tree named by the asset's `git_source`. |
+| `--from release` | Uses `gh release download` to get the named asset from `vive-code-lang/vive`. Set up `gh` with `gh auth login` if needed. |
+| `--from git` | Reconstructs the archive from `git_source`, fetching that revision from `origin` if needed. A `source_revision` identifies provenance. Only `git_source` supplies this restore route. |
 
-The recovered curated Opus R1 log is available with `python3 scripts/artifacts.py restore opus-r1-curated-log --from release` (5,922 bytes). See the [recovery record](../research/results/object-model/opus/log-recovery.json).
+Use `python3 scripts/artifacts.py list` to find groups. Select several with `python3 scripts/artifacts.py restore benchmarks core`. Omitting the group from `restore` requests the entire catalog, including release-only assets.
 
-### Opt-in cached #316 evidence
+`make test-surface-component`, `make test-surface-evidence`, `make test-surface` and `make spec-check` restore the `research` group as part of the check. The separate `count-resource` group includes file-observer transcripts, fixed inputs and the first failed cleanup attempt. To inspect those records, run `python3 scripts/artifacts.py restore count-resource --from release`. [Surface test targets](../../Makefile) · [Spec checker](../../scripts/specs.py)
 
-New pattern-in-scope release evidence may use `restore_format: evidence-cache-v1`.
-Its catalog `inventory` names an exact Git-maintained JSON file in
-`docs/artifacts/inventories/`; its `directory` is a dedicated
-`.research-cache/evidence/pattern-in-scope/<asset-id>` root. Neutral regular
-archive members restore below that directory. The existing `.research-cache/`
-exclusion suffices; do not add per-member ignore entries. Existing catalog
-entries and their original paths/ignore inventories/Git fallback stay unchanged.
+### Find the restored files
 
-The inventory has format `vive-evidence-cache-inventory/1` and `files`, an array
-of exact `{path, bytes, mode, sha256}` records. Modes are four octal digits;
-byte counts are nonnegative integers and sum to catalog bytes. New entries are
-release-only: `git_source` and `tracked_members` are not allowed. `--from auto`
-requires release access and `--from git` refuses for this format.
+Look up the asset's `directory` in the catalog. For an asset without `restore_format`, the `.gitignore` section headed `# TAG/ASSET` in that directory lists its paths relative to the directory. The helper checks the archive member names against the inventory and fills missing paths. If a file already exists, the helper keeps it without comparing its contents. Use a clean destination when checking a published copy against the original.
 
-Curate only completed, explicitly selected evidence and notices. Do not archive
-the machine's `.local`, checkout/cache trees, credentials or configuration;
-neutral filenames do not sanitize content. Retain original receipt bytes and
-use explicit selected cache roots with readers that support relocated evidence.
-The inventory is a saved-byte check, not execution authentication or admission.
+For `restore_format: evidence-cache-v1`, the catalog links to a JSON inventory and a dedicated directory under `.research-cache/evidence/pattern-in-scope/`. Resolve each inventory path **relative to that directory**. For example, the recovered Opus R1 group contains a 5,922-byte curated log alongside its license and notice. [Inventory](inventories/opus-r1-curated-log.json) · [Recovery record](../research/results/object-model/opus/log-recovery.json)
 
-Restore validates all archive paths/types/bytes/modes/hashes before publishing
-files and never overwrites an existing cache file. A conflicting/unknown node
-refuses. A publication failure may leave a verified partial prefix; a later
-explicit restore revalidates matching files and fills only missing members.
-No whole-asset atomicity, concurrent-writer or crash-durability promise follows.
+```sh
+python3 scripts/artifacts.py restore opus-r1-curated-log --from release
+root=.research-cache/evidence/pattern-in-scope/opus-r1-curated-log-20261115
+wc -c "$root/experiments/round2/r1_footprint/raw/run.log"
+```
 
-After download/restore, compare the manifest and run the selected saved reader
-before retiring the original evidence. This opt-in does not move or delete any
-legacy payload or change a frozen reader/qualification.
+The cache helper checks existing files and rejects unexpected paths or mismatches. It validates the full downloaded archive before installing missing files one at a time. An interrupted installation can leave a partial set. Retry to validate the files already installed and fill the gaps. Run one restore at a time for a given destination. Use the study's reader to check the meaning of the saved records.
+
+## Choose where material belongs
+
+| What needs to survive? | Where to put it |
+| --- | --- |
+| Inputs for building or testing Vive | Commit source, generators, harnesses, independent expected outputs, licensed fixtures and provider/tool bindings beside the owning module. For a compiler bug, commit a small reproducer with an independent expected result. |
+| The explanation of a design or result | Keep it with the module or study. Put cross-layer investigations in the [research index](../research/README.md). Put a benchmark conclusion in `benchmarks/results/<run>/README.md` with the command, revisions, host, toolchain and timing boundary. |
+| A generated file that readers use directly | Track the paired spec HTML beside its Markdown. Track approved brand sources, production imagery and licenses under `assets/brand/`. Use ignored build directories for previews and distribution bundles. |
+| Raw observations needed for inspection or replay | Publish the files cleared for public distribution as an immutable release asset and register it in the catalog. Examples include per-sample timings, actor transcripts, disassembly and the original failure behind a regression test. |
+| Local output | Use `/tmp/<task>/` for scratch, `.research-cache/` for reusable baselines and benchmark runs, and the tool's ignored output directory for builds. Follow [build and scratch cleanup](#build-and-scratch-cleanup). |
+
+Anyone can download Vive's evidence assets directly from GitHub without signing in. Older receipts describe the repository's visibility at the time of capture. Review the contents of each file before uploading it, including transcripts and files given neutral names. Keep restricted originals in private storage outside the checkout and identify their access requirements in the study summary. [Evidence release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+
+Treat the entire checkout, including ignored files, as publishable. Store credentials in an OS secret store. Keep private transport settings and coordination history outside the tree. Local adapters can refer to environment-variable names or external secret stores. Exclude resolved secrets, private files and symlinks to private files from the checkout, commits, bundles and releases.
+
+Before moving a file, trace how each reader opens it. A working-tree path can be restored on demand. A reader using `git show REV:PATH` requires the original Git blob at that revision. Keep frozen plans byte-identical and keep their relative link targets tracked when those links must resolve in Git. Coordinate moves with owners of active runs. The [November migration](#november-2026-audit) and [auxiliary source checkpoint](checkpoints/auxiliary-20261117.md) record earlier placement decisions.
 
 ## Publish new evidence
 
-1. **Capture the run.** Start in a task directory or the runner's ignored output directory. Record the replay command, producing source and tool revisions, run conditions and outcome. For a partial run, say which stages completed.
-2. **Publish the payload.** Give the run a distinct directory and archive the retained files with their repository-relative paths. Upload the tar archive to the private Vive release under an unused tag or asset name. Keep each published asset immutable. Publishing directly avoids leaving a copy in Git history.
-3. **Register it in Git.** Choose a catalog group by its readers. Keep optional studies in separate groups so routine tests fetch only their inputs. Record `tag`, `asset` (filename), `directory` (restore root) and `bytes` (sum of member file sizes). In that directory’s `.gitignore`, start a section with `# TAG/ASSET`, list one exact `/path` relative to the directory per line, and close it with `# end`.
-4. **Verify and share it.** Download the asset into a fresh directory and compare member paths and bytes with the original run. Exercise the relevant reader on the restored files before retiring the source copy. In the Git summary, link to the release or to the historical revision that contains the file. Give the group’s restore command to readers who need the file on disk. If an original capture is missing, identify the surviving evidence and record any rerun separately.
+1. **Capture the run.** In task-owned scratch, save the command, producing source and tool revisions, conditions, exit status and results. Identify which stages completed in a partial run. Preserve the original receipt and identify any rerun separately.
+2. **Choose a layout by following the reader.** If it opens a fixed repository path, archive files under their full repository-relative paths. If it accepts a cache root, use the [dedicated cache format](#opt-in-cached-316-evidence). Include applicable [licenses and notices](../licensing.md).
+3. **Upload the selected files.** Create a tar archive of the publishable files and upload it to a Vive release under an unused tag or asset name. Keep each published asset immutable. Keep optional studies in separate groups so routine checks fetch just their inputs.
+4. **Register the archive.** Add an entry to the [catalog](catalog.json) with `tag`, `asset` (filename), `directory` (restore root), `bytes` (sum of member sizes) and `source_revision` (producing checkout). For fixed paths, add a `.gitignore` section in `directory` beginning with `# TAG/ASSET` and ending with `# end`. List one exact `/path` relative to `directory` per line. Put additional members that must stay tracked in `tracked_members`, using full repository-relative paths. Set `git_source` only when that Git tree can supply the exact archived payloads.
+5. **Replay the published copy.** In a clean checkout containing the catalog change, run `python3 scripts/artifacts.py restore GROUP --from release` with the new group name. Compare paths and bytes with the original run and exercise its reader. Add the release link, restore command and reader command to the study summary before retiring the source copy. A [package admission study](../../benchmarks/results/2026-12-02-checked-composition/README.md#saved-inputs) shows how to document the saved inputs.
 
-For new runs, `source_revision` identifies the producing checkout. Set `git_source` only when Git can supply the exact payloads at their recorded paths. List an archive member in `tracked_members` when a frozen consumer also needs that file tracked in Git.
+### Opt-in cached #316 evidence
+
+The cache format introduced for the pattern-in-scope study is also used by other groups. Choose it for curated files whose reader accepts a relocated evidence root. Set `restore_format` to `evidence-cache-v1` and `directory` to `.research-cache/evidence/pattern-in-scope/<asset-id>`. Set `inventory` to a maintained JSON file directly under `docs/artifacts/inventories/`. The existing `.research-cache/` ignore rule covers the whole destination. Cache assets are release-only and omit `git_source` and `tracked_members`.
+
+The [Opus inventory](inventories/opus-r1-curated-log.json) illustrates the schema. Set `format` to `vive-evidence-cache-inventory/1`. Each entry in `files` records a relative `path`, an integer `bytes`, a four-digit octal `mode` and the saved file's `sha256`. The byte counts must sum to the catalog total. Include only regular files under those relative names in the archive. Exclude local configuration and checkout/cache trees. The inventory describes the saved bytes. The original receipts and the study's reader establish what was observed.
+
+## Build and scratch cleanup
+
+1. **Before a substantial job**, identify the output and scratch paths, their owner and the check that will use them. Measure existing output with `du -xsh` and free space with `df -h` on both volumes. On WSL, also measure the Windows drive holding the distro's VHDX, usually with `df -h /mnt/c`. Budget for downloads and extracted copies together. Leave at least 20 GiB free on each known backing volume. Reclaim idle output or use a smaller check if the job would breach that reserve.
+2. **During the run**, use one task-owned scratch directory for retries. Preserve the command, revision, exit status and evidence needed for replay. Once their retained copy is verified, remove redundant staging files, executables, archives, inactive previews and obsolete build targets. For a cache needed by an upcoming check, record its size, the check and when it can be retired.
+3. **At each checkpoint**, include failed and interrupted attempts. Before deleting an owned path, confirm its consumer has stopped. Check open files, executable paths, working directories and command arguments. Preserve unfinished results and the only copy of required evidence. Review total task storage if it exceeds 5 GiB. Report reclaimed bytes and retained caches at handoff.
+4. **After cleanup on WSL**, measure Linux and Windows free space separately. The VHDX can retain its allocation after file deletion. Coordinate offline compaction separately, after saving active jobs and obtaining explicit authorization to shut down the distro.
 
 ## November 2026 audit
 

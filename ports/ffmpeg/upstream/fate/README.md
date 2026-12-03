@@ -1,40 +1,39 @@
-# FFmpeg acceptance tests
+# Run FFmpeg's FATE regression suites
 
-Run FFmpeg's upstream FATE recipes and references against the stock and
-Surface-backed builds from [media_build.py](../media_build.py). Use the same
-profile on both sides. The restricted configuration exercises the enabled
-providers. The default built-in software configuration has a larger catalog.
-The build report records which native objects call a checked Surface export.
+FATE runs FFmpeg's configured recipes against upstream references. The Vive runner gives stock and patched FFmpeg the same targets and sample directory, then compares the verdicts by target name. The comparison rule comes from each upstream recipe and can include a numerical tolerance. For file bytes, decoded frames and packet clocks, use the [paired pipeline checks](../media.md#read-the-reports).
+
+## Start with local tests
+
+From the Vive root, set `OUT` to the directory containing the configured `stock/` and `vive/` trees from the [paired build](../media.md#build-and-compare). The local suite uses generated fixtures.
 
 ```sh
-mkdir -p /tmp/vive-ffmpeg/samples
-rsync -rltLW rsync://fate-suite.ffmpeg.org/fate-suite/ /tmp/vive-ffmpeg/samples/
-python3 ports/ffmpeg/upstream/fate/run.py \
-  --stock /tmp/vive-ffmpeg/builtin/stock --vive /tmp/vive-ffmpeg/builtin/vive \
-  --samples /tmp/vive-ffmpeg/samples --out /tmp/vive-ffmpeg/builtin-fate -j16
+python3 ports/ffmpeg/upstream/fate/run.py --suite local \
+  --stock "$OUT/stock" --vive "$OUT/vive" --out "$OUT/fate-local"
 ```
 
-Omit `--samples` to run the self-contained tests. Use `--suite external`
-to run only the additional sample-dependent targets, `--suite hardware` to
-run upstream's separately scheduled hardware tests, or repeat
-`--target fate-NAME` to reproduce individual cases. Either build can run
-alone. A single paired run gives both binaries the same sample directory.
-Use separate build directories for concurrent runs because FATE writes reports
-and intermediate media under each build.
-Upstream's sample mirror changes over time, so save the sync receipt beside
-the results when publishing a run.
+The runner discovers targets from each build's Makefile. For a focused rerun, pass `--target fate-NAME` using an entry from `targets.tsv`. Repeat `--target` to select several. Supply just `--vive` or `--stock` to inspect one side. For parallel make, pass `-j JOBS`. FATE writes media and verdict files under each build, so use separate configured trees for concurrent runs.
 
-`targets.tsv` records a verdict for each configured target on each build.
-Each build's `summary.json` has the real make exit, counts, missing
-references and build errors. `make.log` and the original FFmpeg
-`tests/data/fate/*.err` files contain the diagnostics. A prerequisite
-failure can leave a selected target with `no-result`. A report left over from
-a previous run cannot turn that into a pass. A matching failure on both
-builds still makes the command exit nonzero.
+## Add the official samples
 
-FATE uses the comparison specified for each target, including tolerances in
-some codec tests. For byte-for-byte comparisons of complete files, both
-readers decoding both writers, packet clocks and decoded frames, run the
-[paired pipeline checks](../media_check.py) on the same builds. Keep the
-pipeline receipt, FATE results and provider build report together when
-reporting source coverage.
+Set `SAMPLES` to an existing FATE sample tree, or sync a reusable copy. The upstream mirror changes over time. Retain the sync details with a published run.
+
+```sh
+SAMPLES=.research-cache/ffmpeg/fate-samples
+mkdir -p "$SAMPLES"
+rsync -rltLW rsync://fate-suite.ffmpeg.org/fate-suite/ "$SAMPLES/"
+```
+
+```sh
+python3 ports/ffmpeg/upstream/fate/run.py --suite software --samples "$SAMPLES" \
+  --stock "$OUT/stock" --vive "$OUT/vive" --out "$OUT/fate-software"
+```
+
+With `--samples`, `software` includes local and sample-dependent software targets. Without it, `software` selects the local suite. Use `--suite external` with `--samples` for only the additional targets, or `--suite hardware` for FFmpeg's separately scheduled hardware targets. Each configuration determines the available catalog. [Suite selection](run.py) · [Recorded software run](../../checkpoints/2026-11-18/combined-988.md#reproduce)
+
+## Diagnose a failure
+
+1. Open `targets.tsv` in the report directory. It gives the target, suite and verdict per build. `not-configured` identifies an absent target, while `not-selected` identifies one outside the run.
+2. Read each arm's `summary.json` for the actual make exit, selected count, missing references and build errors. A selected target counts as a pass only when FATE writes a fresh successful `.rep`. Matching failures still give a nonzero runner exit.
+3. For `no-result`, inspect the arm's `make.log` for a failed prerequisite. For a test failure, inspect `tests/data/fate/<name>.err` in the configured build. Re-run the target with the original samples and keep both attempts.
+
+Report the source revisions, build profile, host, selected suite and per-arm outcomes together. The build manifest and a component's trace or refusal test identify the checked procedures behind an observed result. [Evidence placement](../../../../docs/artifacts/README.md)

@@ -15,4 +15,16 @@ The four empty owning-table cases met the two-layout material-gain criterion. Th
 
 For the generated disposer, a Lean proof shows that skipping the scan preserves every release effect when the live count equals the number of occupied cells. Six local facts cover initialization, growth, successful put and take, and movement within or between tables in the Reference model. The native probes exercise sparse words, nested owners, denied allocations and an actual Rust host value. Neither proof establishes whole-native representation refinement. [Disposal proof](Empty.lean) · [Count facts](Count.lean) · [Original-owner probe](check.py) · [Opaque Rust host](host.rs)
 
-Run `python3 bench/sparse-empty-drop/replay.py` from `core/` to reconstruct the 240 calibrations, all admission decisions and paired quantiles. The separate comparison driver accepts freshly built products for an isolated-core measurement. [Protocol](results/strategies-protocol.json) · [Grader record](results/qualification.json)
+## Check disposal or reconstruct the timing
+
+For the current compiler, build the [Core tools](../README.md) and run `CC=gcc python3 bench/sparse-empty-drop/check.py --sanitize` from `core/` with ASan/UBSan installed. The runner compares the release trace against the original owner IDs, including moves between tables and allocator refusals.
+
+To reconstruct the published quantiles, start in `core/` with the historical Git object available. The raw samples and groups are archived. Extract the original result directory into scratch and pass it to the [replay script](replay.py).
+
+```sh
+work=$(mktemp -d)
+git archive 024f6d58d2060cc162b623c38ca296cfc50fe370 bench/sparse-empty-drop/results | tar -xf - -C "$work"
+python3 bench/sparse-empty-drop/replay.py "$work/bench/sparse-empty-drop/results"
+```
+
+The script reconstructs 240 calibrations and the admission decisions from the saved child processes. It compares the reconstructed quantiles with the saved report. For other retrieval options see the [artifact guide](../../../docs/artifacts/README.md#restore-evidence). [Protocol](results/strategies-protocol.json) · [Grader record](results/qualification.json)

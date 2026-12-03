@@ -1,26 +1,51 @@
 # Owning-host provider contract
 
-This contract describes the trusted metadata and Rust obligations required by the owning exporter. The host grant binds one canonical declaring-module/type pair to one Rust type,
-target size/alignment and monomorphized drop symbol. The Rust type path may name
-an external crate or `crate::...`. Build the final wrapper and linked provider
-against that exact nominal type on the same target. Equal geometry does not
-establish type identity. Metadata is a trusted host assertion, not authentication
-of an arbitrary object or proof of Rust validity.
+A provider lets a Core container own an opaque Rust value `T`. Core checks
+which operation may move, borrow or dispose of the value. The provider
+supplies its representation and runs its destructor. Start with the
+[Queue and Pair recipe](README.md#standalone-queue-and-pair-example) to see a
+complete caller and [provider implementation](../../examples/host_owned/provider.rs).
+The [Core host specification](../../spec/SPEC.md#vc-013) defines the language
+boundary. This guide describes what the host must supply for `nativeOwn`.
 
-The initial profile admits `Sized + Unpin + 'static` values of nonzero size.
-Values may contain ordinary Rust owners such as String and Vec. They must remain
-valid after a Rust move; pinned/address-dependent and borrowed values are outside
-this profile. Opaque values cannot be packed, projected, hashed or compared in
-Vive. Inline opaque record fields, resources/fallible finalizers, reachable Fault
-and foreign leaves remain rejected.
+## Register the type
 
-`Unpin` permits movement; it does not prevent a destructor from recording its
-current address. Typed entries may use caller storage directly instead of a C
-wrapper local. Transient places are not stable value identities, and this profile
-does not promise equality of arbitrary address-observing host callback traces.
-Move validity and checked custody do not establish placement-insensitive behavior.
+Each [metadata row](README.md#bind-a-provider) grants authority to dispose of
+one `opaque` declaration in its canonical declaring module. The
+[grant checker](../../Vive/Core/HostOwned.lean) requires a unique declaration,
+a Rust type path, a nonzero size divisible by the power-of-two alignment, and
+a valid C symbol for drop. The path can name an external crate or a type
+such as `crate::doc::Doc`. Build the wrapper against that exact type and link
+the provider artifact from which you read its target size and alignment.
+The [renderer](render_rust.py) emits Rust assertions for these numbers. The
+provider author is responsible for the identity of the linked drop shim.
+Matching layouts alone cannot establish that a shim can destroy a particular
+Rust value.
 
-Provide these non-unwinding C symbols in the final host link:
+The generated bindings require `T: Sized + Unpin + 'static` and nonzero
+size. `String` and `Vec` fields can move with their containing value. Pinned
+data, address-dependent values and values borrowing short-lived storage fall
+outside the profile. A destructor can observe its current address even for an
+`Unpin` type. The native worker can move the representation between a caller,
+a local and a heap cell, so transient addresses cannot identify a value.
+
+Vive can move a host value or release it through the registered shim. It
+cannot construct the value from parts, inspect its fields, hash it or compare
+it. The owning profile excludes inline opaque record fields, protocol
+resources, fallible finalizers, reachable faults and foreign leaves. It
+rejects reachable floating arithmetic and conversions that require checking
+the caller's floating-point environment. An environment failure would require
+returning all input owners, which the method's ordinary exits may be unable
+to express. Transport of floating-point bits is admitted. These restrictions
+apply to the selected method and its callees. [Admission](../../Vive/Core/HostOwnedExport.lean) ·
+[Worker emission](../../Vive/Core/Native.lean)
+
+## Allocation and disposal
+
+Export the following C functions from the provider. Replace
+`TYPE_SPECIFIC_DROP` with the drop symbol from the metadata row for each type.
+The exporter reports a conflict if the symbol collides with a generated raw
+method, typed method or control disposer.
 
 ```c
 void *vive_host_allocate(size_t bytes, size_t alignment);
@@ -28,84 +53,105 @@ void vive_host_deallocate(void *data, size_t bytes, size_t alignment);
 void TYPE_SPECIFIC_DROP(void *initialized_value);
 ```
 
-The owning exporter rejects a granted drop symbol that matches a raw method,
-typed method or native control disposer defined in the same package. It reports
-the conflicting symbol before writing the package.
+| Operation | Required behavior |
+| --- | --- |
+| Allocate | Return a uniquely owned block of the requested size and alignment, or null on refusal. A failed growth retains the old allocation and all its residents. |
+| Deallocate | Free the block through the original allocator with its original size and alignment. After a successful growth the [storage implementation](../../runtime/host_owned_storage.h) derives the data and occupancy flags from the new allocation. |
+| Drop | Call `drop_in_place::<T>` on the aligned, initialized resident. Padding may be uninitialized. A move copies the representation and clears the source occupancy flag, transferring the obligation to drop. |
 
-Allocation returns a uniquely owned block with the requested size/alignment or
-null for ordinary refusal. Deallocation uses the matching original Layout tuple
-and allocator. A failed growth retains the prior allocation and all residents.
-The native storage layer recomputes data and sparse flags from the new block;
-it never treats the old allocation as live after transfer. The drop shim invokes
-`drop_in_place::<T>` exactly at the live resident's aligned address. Padding need
-not be initialized or exposed as a Rust reference. Drop/provider panic aborts
-instead of unwinding through C. A drop shim cannot return a recoverable error.
+These functions must return without unwinding through C. A provider panic
+aborts the process. The drop shim has no recoverable error result. The
+generated owner implements `Drop` through its native disposer. Rust permits
+`mem::forget` to leak this owner, so an API that requires eventual completion
+of a protocol cannot rely on the disposer running.
 
-Passing `--thread-neutral-provider` asserts that allocation and release may occur
-on different Rust threads and every drop shim may run on any thread allowed by
-its T. The example uses std::alloc, atomics and no captured allocator/TLS handle.
-This assertion does not make a thread-affine provider safe. The generated control
-owners retain PhantomData of every transitive host T, so Rust permits Send only
-when those Ts are Send. Cell keeps controls !Sync. There is no blanket unsafe
-Send, no Sync promise and no runtime type/Send tag.
+## Thread transfer
 
-The generated safe methods call separate hidden typed entries. Their typed
-locals/references establish positive whole-object size, alignment, valid live
-inputs, distinct writable output storage and appropriate lifetimes. Shared/shared
-aliases are allowed. Incoming read-only `bytes` formals are synchronous `&[u8]`
-arguments. They remain live on both worker exits and cannot be stored, consumed,
-returned as a new view or retained after the call. The binding passes one `vv_bytes`
-descriptor containing the original slice pointer and byte length; it neither copies
-the payload nor calls across the boundary per byte. Empty and interior slices are
-admitted. Mutable byte views and other slices remain outside this profile. A returned
-resident loan is tied to its exact shared receiver; heap residence permits copying that
-receiver's descriptor, while inline opaque fields remain rejected. No panic-capable
-work occurs between ManuallyDrop detachment and outcome recovery. Worker bounds
-and occupancy checks remain.
+Passing `--thread-neutral-provider` asserts that the allocator can allocate
+and release a block on different threads, and each shim can drop its value on
+any thread permitted by `T`. Check allocator state and destructor dependencies
+before passing this flag. The example uses `std::alloc` and an atomic drop
+counter. A thread-local allocator handle would require a different provider.
 
-Some hidden entries qualify the mutable control pointer with C `restrict`.
-The control is copied into a fresh local and the worker receives that local.
-Only setup and writeback access the original control object. Other formals
-are words or vacant opaque outputs. Every reachable worker uses frame values,
-owned slot descriptors or their live backing allocations. An occupied slot
-move copies the opaque representation and clears its occupancy flag without calling
-the provider. The ordinary by-value and caller-owned `Slot` bindings supply
-distinct receiver and output storage. Live backing must be disjoint from the
-receiver's inline object, including when that receiver is a subobject of a
-larger host allocation. An unsafe direct caller of a hidden entry must uphold
-the same whole-call access rule. Raw entries continue to validate their
-inputs independently, including allowed read-only aliases.
+The generated control carries `PhantomData` for the host types it transitively
+owns. Rust permits the control to be `Send` only when each of those types is
+`Send`. A `Cell` marker keeps each control `!Sync`. The flag conveys the
+allocator and drop assumptions that Rust cannot check across the C boundary.
 
-The renderer retains its by-value API and adds a `slots` module (appending `_`
-until the name differs from every generated owner). `Slot<T>` owns either one
-initialized T or no live value. `get` and `get_mut` borrow only a live value;
-`take` makes its place empty, and Drop destroys only its live value. Slots inherit
-their T's thread restrictions; native control owners remain !Sync.
+## Entry outcomes
 
-Use `slots::on(&mut owner)` for receiver methods and
-`slots::Access::<Owner>` for associated methods, with `&mut Slot<T>` for each
-nonreceiver owning input or output. Every required live/vacant state is checked
-before calling C. A mismatch returns `SlotCall::InvalidState` without transfer,
-replacement or disposal. Ordinary `Success` and `Refused` commit the entire
-declared live set before exposing scalar results: Err may consume an input.
-These methods also abort on unexpected typed status0. Move receivers and returned
-loans continue to use the by-value API; no slot companion is emitted for them.
+The raw C entry and the private typed entry use the same checked worker.
+Read `methods[].slots` in `manifest.json` to determine which values are live
+on each exit. The Rust renderer uses the typed symbol and constructs a tuple
+from the declared outputs. [Receiver and tuple examples](README.md#select-the-rust-methods)
 
-Raw entries retain pointer preflight and return status0 before any transfer.
-Every descriptor object passes whole-object range/alignment and exclusive-object
-alias checks before its fields are read. Borrowed payload extents use the existing
-byte-range arithmetic checks and must not overlap any nonshared argument object;
-shared payloads may overlap. Zero-length payloads are not accessed and may be null.
-These arithmetic checks do not establish memory readability or pointer provenance.
-An unsafe caller must supply valid readable, initialized descriptors and payloads
-for the full synchronous call, keep payload bytes unmodified, and keep borrowed
-payloads disjoint from all storage that consumed or mutable owners may mutate or
-release, including their resident allocations. Valid live-object and nominal-type
-obligations also remain with that caller. Safe Rust slice lifetimes and exclusive
-owner borrows establish the corresponding typed-call obligations.
-Worker Err1 and Ok2 each publish their own checked live set. Raw no-transfer must
-never be decoded as ordinary Err; typed wrappers abort on any unexpected status.
-Link one provider/geometry/wrapper instance with its generated native units.
-Private typed symbols do not validate arbitrary unsafe callers or establish a
-stable public ABI. Safe mem::forget can leak a disposable wrapper; eventual Drop
-and must-finish protocol actions are not guaranteed.
+| Status | Who owns the values after the call? | Safe Rust method |
+| --- | --- | --- |
+| 0, raw preflight rejected | The caller still owns every input. The worker did not run. | The enum declares `NoTransfer`, but the generated method aborts on an unexpected typed status, including zero. |
+| 1, worker refused | The caller receives the slots in `err`. An incoming value absent from `err` may already have been stored or dropped. | `Call::Refused(tuple)` |
+| 2, worker succeeded | The caller receives the slots in `ok`. | `Call::Success(tuple)` |
+
+A mutable receiver is updated in place on both worker exits. A returned loan
+borrows its exact shared receiver. The resident stays in heap storage while
+the worker uses a copy of the receiver's descriptor. A read-only `bytes`
+formal accepts an incoming `&[u8]`, including an empty slice or an interior
+subslice. The worker reads through a pointer and length in one `vv_bytes`
+descriptor. The payload remains borrowed on both exits and cannot be stored,
+consumed or returned as a fresh view. Mutable byte views and other slices are
+outside the owning profile.
+
+## Call with reusable slots
+
+Use `slots::on(&mut owner)` for receiver methods or `slots::Access::<Owner>`
+for associated functions. The renderer emits these methods when there is at
+least one owning argument or result other than the receiver, the method keeps
+its receiver and the method does not return a loan. Pass a separate
+`&mut Slot<T>` for each owning argument or result. For example, given a
+queue with room and a value to insert, one slot can serve as the input to
+`push` and then the output of `pop`.
+
+```rust
+use api::slots::{on, Slot, SlotCall};
+
+let mut item = Slot::new(host::value(1));
+assert!(matches!(on(&mut queue).push(&mut item), SlotCall::Success(())));
+assert!(!item.is_live());
+assert!(matches!(on(&mut queue).pop(&mut item), SlotCall::Success(())));
+host::check(item.get().unwrap(), 1);
+```
+
+`Slot::empty()` supplies vacant output storage. `get` and `get_mut` borrow a
+live value. `take` moves it out, leaving the slot vacant. Dropping a slot
+disposes of its live value. A slot inherits its element's thread restrictions.
+
+The wrapper checks the expected live or vacant state before entering C. For
+example, passing a live slot to `pop` returns `SlotCall::InvalidState` before
+the worker can replace it. `Success` and `Refused` set the occupancy of every
+slot according to the declared exit and return the scalar results. Check the
+slot after a refusal before retrying. Typed status zero aborts here as well.
+
+## Direct C calls
+
+Use the raw symbol from the manifest when implementing a C caller. Raw
+preflight checks object ranges, alignment and exclusive aliases before it
+reads descriptor fields. It checks the extent of each borrowed payload for
+address overflow and overlap with nonshared argument objects. Two read-only
+arguments may overlap. A zero-length payload may have a null pointer. The
+caller still has to establish pointer provenance, readable initialized input
+objects, writable output storage and the correct nominal type of every live
+value. Keep borrowed payloads readable and unmodified throughout the call.
+They must be disjoint from all storage that a mutable or consumed owner can
+write or release, including its backing allocations.
+
+The hidden typed symbols are private to the generated wrapper. Rust locals
+and references supply the required size, alignment, lifetime and exclusive
+access. The wrapper detaches owned inputs with `ManuallyDrop` and recovers
+the declared outputs without an intervening operation that can panic. Worker
+bounds and occupancy checks still apply. Some typed entries mark a mutable
+control pointer `restrict` and stage its descriptor in a local. Setup and
+writeback access the original control, while the worker operates on the
+local and its backing. The backing must be disjoint from the receiver's
+inline storage even if that receiver is a subobject of a larger allocation.
+An unsafe caller of a hidden symbol must establish these properties for the
+entire call. Link the wrapper, provider, layout and native units from the same
+generation. [Raw and typed entry generation](../../Vive/Core/HostOwnedExport.lean)

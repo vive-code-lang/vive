@@ -2,6 +2,16 @@
 
 `slice_sort_unstable_by<P,T>` sorts either child lent by `split.call`. The caller supplies a shared policy. Its comparison method borrows both residents and returns an opaque `Ordering`. A comparator may refuse after some swaps. Every original element stays in the selected child, and its sibling retains its original order. A read view of the child must end before a swap and cannot escape the callback. [Algorithm](../../std/slice_unstable_by.vive) · [Ordering](../../std/ordering.vive) · [Owning receiver](owners.vive)
 
+## Run the word comparison
+
+From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.
+
+```sh
+export CC=gcc RUSTC=rustc
+out=$(mktemp -d)
+lake env python3 bench/slice-bound-sort/check_words.py --issuer "$PWD" --out "$out/words"
+```
+
 At `8a754a95`, 3,264 owning Rust/Vive histories include 648 comparator refusals and 704 invalid cuts. Across 112,256 observations of original allocations, the receiver found no lost owner or allocation during the sort. On 86 refusals the selected child had already changed order. The Reference machine ran 128 of these histories. The word receiver at `f3043df7` covered 1,380 histories, including 100 with 65,536 elements, and 160 Reference histories. The checker rejected an escaping view and a write while the read view was live. [Owning comparison](check_owners.py) · [Word comparison](check_words.py) · [Rejected callers](rejected)
 
 Rust 1.88 also called the Vive implementation through generated owning bindings. A safe Rust client creates a vector, pushes, sorts one child and pops every value. The optimized and fatal-sanitizer providers each passed 312 Rust comparisons, including rejected cuts. Two cases move a populated vector to another thread and exercise the generated destructor there. The measured native `Words` control was 24 bytes with 8-byte alignment on this target. [Vive entry points](host.vive) · [Rust client](host_client.rs) · [Native build and run](check_host.py)

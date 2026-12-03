@@ -6,9 +6,16 @@ literal Core control supplied by Core review. It requires a clean, committed
 plan emission, dirty preflights and source-admission-only results cannot qualify.
 Both finite observation sets must agree before the tool writes any result.
 
+To recount the saved operation, run from the repository root with the
+[authoring dependencies](../requirements.txt) installed in `.venv` and
+both recorded source revisions available in Git. The counter reads the
+[saved Surface observations](../../../docs/spec/results/surface-operation-forwarding-runtime.json)
+and retrieves source with `git show`. The output contains token counts
+for each scope in the table below.
+
 ```sh
 .venv/bin/python surface/authoring/operations/count.py \
-  --surface-report /path/to/committed-surface-receiver.json \
+  --surface-report docs/spec/results/surface-operation-forwarding-runtime.json \
   --output /tmp/vive-operation-source-cost.json
 ```
 

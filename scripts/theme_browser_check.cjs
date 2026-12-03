@@ -2,16 +2,16 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const {launchConfiguredBrowser, engine, origin} = require('./browser.cjs');
+const {launchConfiguredBrowser, engine, origin, results} = require('./browser.cjs');
 const root = path.resolve(__dirname, '..');
 const palette = JSON.parse(fs.readFileSync(path.join(root, 'assets/brand/theme.json')));
 const rgb = hex => 'rgb(' + hex.slice(1).match(/../g).map(n => parseInt(n,16)).join(', ') + ')';
 const retired = ['#193733','#142b26','#1b3c34','#fff5dd','#b4cfbe','#47665b','#216452','#426054','#24483e','#18372f'].map(rgb);
-const routes = ['/', '/docs/12-results.html', '/surface/spec/SPEC.html', '/core/spec/SPEC.html', '/brand/', '/brand/mascots/yuzu.html', '/404.html'];
+const routes = ['/', '/atlas.html', '/docs/12-results.html', '/surface/spec/SPEC.html', '/core/spec/SPEC.html', '/brand/', '/brand/mascots/yuzu.html', '/404.html'];
 
 (async () => {
   const browser = await launchConfiguredBrowser();
-  const errors = [], matrix = [], screenshots = path.join(root,'docs/vive/results/screenshots');
+  const errors = [], matrix = [], screenshots = path.join(results,'screenshots');
   fs.mkdirSync(screenshots,{recursive:true});
   try {
     const page = await browser.newPage({reducedMotion:'reduce'});
@@ -41,12 +41,12 @@ const routes = ['/', '/docs/12-results.html', '/surface/spec/SPEC.html', '/core/
       assert(state.scrollbar.includes(rgb(palette[mode].scrollbar)),state.scrollbar);
       assert(await page.locator('.background-motion').isDisabled());
       assert.equal(await page.locator('.ambient-groove i').first().evaluate(e=>getComputedStyle(e).animationName),'none');
-      if(route==='/')assert.equal(await page.locator('.defra-lab').evaluate(e=>getComputedStyle(e).backgroundColor),rgb(palette[mode].surface));
+      if(route==='/atlas.html')assert.equal(await page.locator('.defra-lab').evaluate(e=>getComputedStyle(e).backgroundColor),rgb(palette[mode].surface));
       matrix.push({route,mode,width,canvas:state.canvas,scrollWidth:state.scrollWidth,retiredColors:state.rogue.length});
       if(width!==768){
-        const name=route==='/'?'atlas':route.replaceAll('/','-').replace('.html','');
+        const name=route==='/'?'home':route.replaceAll('/','-').replace('.html','');
         await page.screenshot({path:path.join(screenshots,`theme-${engine}-${name}-${mode}-${width}.png`)});
-        if(route==='/'&&width===1440)await page.locator('.defra-lab').screenshot({path:path.join(screenshots,`theme-${engine}-acceptance-${mode}.png`)});
+        if(route==='/atlas.html'&&width===1440)await page.locator('.defra-lab').screenshot({path:path.join(screenshots,`theme-${engine}-acceptance-${mode}.png`)});
       }
     }
     await page.setViewportSize({width:1440,height:1000});
@@ -69,8 +69,8 @@ const routes = ['/', '/docs/12-results.html', '/surface/spec/SPEC.html', '/core/
     await page.emulateMedia({forcedColors:'active'});
     assert.equal(await page.locator('.ambient-groove').evaluate(e=>getComputedStyle(e).display),'none');
     assert.deepEqual(errors,[]);
-    const report={engine,version:browser.version(),palette:palette.name,matrix,checks:['Full DOM computed-style scan for retired palette on seven route families','Selected page and acceptance-panel backgrounds','Custom scrollbar palette','Keyboard pause, persisted state, actual transform motion, live reduced-motion change','Forced-colors background suppression','Local images load and viewport overflow'],errors,limitation:'Representative pages and known retired colors; not a complete WCAG or all-browser audit. Raster mascot details intentionally retain natural leaf colors.'};
-    fs.writeFileSync(path.join(root,`docs/vive/results/theme-${engine}.json`),JSON.stringify(report,null,2)+'\n');
+    const report={engine,version:browser.version(),palette:palette.name,matrix,checks:['Full DOM computed-style scan for retired palette','Selected page and acceptance-panel backgrounds','Custom scrollbar palette','Keyboard pause, persisted state, actual transform motion, live reduced-motion change','Forced-colors background suppression','Local images load and viewport overflow'],errors,limitation:'Representative pages and known retired colors; not a complete WCAG or all-browser audit. Raster mascot details intentionally retain natural leaf colors.'};
+    fs.writeFileSync(path.join(results,`theme-${engine}.json`),JSON.stringify(report,null,2)+'\n');
     console.log(`${engine}: ${matrix.length} complete-page theme cases and ambient-motion controls passed`);
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exit(1);});

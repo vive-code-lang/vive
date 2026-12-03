@@ -15,7 +15,10 @@ rescaling, preserve the native floating-point conversions, and invoke the
 clock, sleep, seek, log and scheduler APIs. The separate
 `ffmpeg_demux_timestamps` package supplies the discontinuity detector.
 
+Follow the [command test setup](../README.md#prepare-command-tests) to set `STOCK` and `WORK`.
+
 ```sh
+CHECKED="$WORK/input_packets"
 python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --out "$CHECKED" \
   ffmpeg_demux ffmpeg_demux_setup ffmpeg_demux_timestamps ffmpeg_input_open ffmpeg_input_packets ffmpeg_input_streams
 python3 ports/ffmpeg/fftools/input_packets/check.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg" --full

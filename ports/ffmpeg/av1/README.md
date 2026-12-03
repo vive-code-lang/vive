@@ -17,12 +17,16 @@ The registered FFmpeg AV1 parser and decoder consume the same coded-bitstream st
 
 FFmpeg 8.1.1's native AV1 decoder delegates pixel reconstruction to a hardware accelerator. The host headers bind FFmpeg's typed records, references, buffers and callbacks. Optional software decoders such as libdav1d have separate registrations. The checked OBU grammar feeds the same typed records to the codec and to the read-only instance used by containers.
 
-Compare two configured builds with the public parser and packet probes, per-frame reference/warp/tile state, display and flush histories, the original FATE files and VideoToolbox on supported Macs.
+## Compare with stock
+
+From the repository root, set `OUT` to the paired build root and `SAMPLES` to the FATE sample tree. The probe links clients against the libraries in the stock and Vive build directories. It compares parser transitions, frame and tile state, metadata, flush histories and remuxed IVF bytes. Add `--vectors "$SAMPLES/av1-test-vectors"` for the eleven conformance vectors. [Paired build](../upstream/media.md#build-and-compare) · [Probe](check.py)
 
 ```sh
-python3 ports/ffmpeg/av1/check.py --stock /tmp/stock --vive /tmp/vive \
-  --work /tmp/av1-check --samples /path/to/fate/av1 \
-  --vectors /path/to/fate/av1-test-vectors --hwaccel videotoolbox
+work=$(mktemp -d)
+python3 ports/ffmpeg/av1/check.py --stock "$OUT/stock" --vive "$OUT/vive" \
+  --work "$work" --samples "$SAMPLES/av1"
 ```
 
-The native reference and checked builds must enable the AV1 parser, decoder, source demuxers, MP4 and IVF muxers, and the selected hardware backend. Enable `--enable-libvive-av1-picture`, `--enable-libvive-av1-decoder`, `--enable-libvive-cbs-av1`, `--enable-libvive-av1-syntax`, `--enable-libvive-av1-obu` and `--enable-libvive-av1-demux` to exercise the native decoder, both bitstream readers and the container paths. Without an accelerator, omit `--hwaccel` to qualify the parser, frame state, lifecycle and remux behavior. The check reports a hardware format refusal separately from decoded pixels.
+For pixel comparisons, configure both builds with the hardware backend and pass it to the same command, for example `--hwaccel videotoolbox` on a supported Mac. The runner compares the return status and raw video bytes from each build. It reports the number of decoded streams and lists any matching accelerator refusals separately.
+
+The comparisons require the AV1 parser, decoder, source demuxers, MP4 and IVF muxers. The checked providers are `--enable-libvive-av1-picture`, `--enable-libvive-av1-decoder`, `--enable-libvive-cbs-av1`, `--enable-libvive-av1-syntax`, `--enable-libvive-av1-obu` and `--enable-libvive-av1-demux`. The probe reads the candidate configuration before selecting the decoder, coded-bitstream, OBU and demux checks.

@@ -1,96 +1,98 @@
 # Read-policy contract controls
 
-This S1 corpus freezes prospective observations before its finite model. It
-imports neither compiler and selects no Vive default. The programs below are
-fixture instructions, not proposed Surface or Core syntax. [Research context](../../docs/research/value-use-and-call-transport.md)
+If a later argument changes a record that an earlier argument captured, what
+does the callee read? This Python fixture runs each program under three proposed
+contracts for a read-only parameter. The differences matter when deciding which
+calling conventions preserve a program's meaning. The instruction names below
+belong to the fixture. [Study of values and calling conventions](../../docs/research/value-use-and-call-transport.md)
 
-The initial caller record A contains inline word 7 and a link to caller-owned
-cell A containing 100. Unrelated record B contains word 19; cell B contains 200.
-All objects live through the call and result observation, but not forever.
+## Run the checks
 
-Compare three explicitly different contracts:
-
-| Policy | Parameter meaning | Identity | Stability interval |
-| --- | --- | --- | --- |
-| `snapshot` | Fresh shallow copy of A at `bind`; links keep their pointees | Distinct from caller A | Snapshot inline fields persist; pointee writes remain observable |
-| `place` | Observe caller A | Same as caller A | No mutation freeze |
-| `stable-shallow` | Observe caller A | Same as caller A | No external write to A's inline word or link from `bind` through `return`, including later arguments |
-
-`stable-shallow` deliberately does not freeze pointees or unrelated objects.
-All parameters are read-only through the parameter itself. External writers are
-declared fixture effects, not implicitly authorized callbacks in today's Vive.
-A rejected program has no execution or effects: this is a static contract
-comparison, not a runtime-refusal trace. Replacing a policy with another is a
-semantic change, not a transport optimization.
-
-The instructions have these exact meanings:
-
-- `bind`, then `call`, then `return` delimit argument capture and callee execution.
-  A `later-argument` write occurs between binding and call; a `callback` write
-  occurs inside the callee. `before` and `after` writes lie outside the interval.
-- `read inline` reads the parameter's copied or original word; `read pointee`
-  follows its current link. `same-place` compares parameter identity with A.
-- `scratch` materializes a call-local address containing the parameter's inline
-  word and reads it back. It never promises original caller identity.
-- `escape TARGET result` declares a loan observed after return but before the
-  caller ends. `param` points into the parameter record, `pointee` into the
-  linked cell, and `scratch` into call-local scratch. A snapshot record and
-  scratch expire at return; a linked cell does not. No target can escape to a
-  `global` destination that outlives the caller.
-- A returned loan carries place-observation permission after return, without
-  extending the parameter's stability promise. `read-loan` observes that place.
-  This is an explicit fixture policy, not a selected future returned-borrow API.
-
-The literal answers in `cases.json` include admission/reason, exact tagged
-observations, ordered external writes and final caller state. Shared answer and
-state names only factor identical expectations. They are not computed from the
-program or either compiler. The corpus is informed by the completed research,
-not a blinded holdout. Its 15 programs and 45 policy comparisons do not cover
-general aliases, atomics, concurrency, pinning, duties, native code or inference.
-
-The literal corpus was committed at `cb4c9c6ac` before `model.py`. The separate
-model passes 45 comparisons (32 admitted, 13 rejected) and distinguishes eleven
-targeted implementation faults. These faults are counterexamples, not eleven
-complete alternative semantics. It does not import answers or either compiler.
-`check.py` compares complete observations with type-sensitive JSON equality;
-model crashes are failures, not successful mutation detections.
+Run from the repository root with Python 3.11+ and a Git checkout containing
+`cb4c9c6ac` and `e97a869af`. The CLI compares the two literal corpora against
+those commits. A shallow checkout may need more history. The report writer
+takes a fresh path and refuses to overwrite an earlier run.
 
 ```sh
 python3 -m unittest discover -s tests -p 'test_value_contracts*.py' -v
-python3 tests/value_contracts/check.py --report /tmp/vive-read-contracts.json
+reports=$(mktemp -d)
+python3 tests/value_contracts/check.py --report "$reports/reads.json"
 ```
 
-Use a new report path. The CLI refuses overwrite, verifies unchanged corpus
-bytes against the frozen Git commit, and records whether its model/check/test
-sources are committed and clean. A development run with uncommitted sources is
-explicitly marked; a source revision alone does not certify those contents.
+Look for `status` equal to `passed-model-only`. Each `observations` row pairs a
+case ID and policy with the actual and expected decision, reason, tagged
+observations, ordered writes and final caller state. For a deliberate fault,
+`controls[].witness` gives the first case and policy that expose it. The same
+fields under `post_model_holdouts` describe the later additions.
+`source_revision`, `source_paths` and `sources_committed_and_clean` identify the
+checkout and whether the listed files match that revision. [Checker](check.py)
 
-Next: extend independent pinning and duty controls, then qualify supported
-contracts through actual Source, Core and native observations before adoption.
-Preserve these frozen answers; never refresh them from model output.
+## Follow one call
+
+In `VCREAD-003-later-argument`, the caller's record A starts with an inline
+word of 7. `bind` captures the parameter. The later argument writes 9 to A
+before `call` enters the callee, which reads the inline word and returns.
+External writes are declared fixture effects. The parameter itself grants
+read access only. [Literal cases and answers](cases.json)
+
+| Policy | What `bind` captures | What happens in this case |
+| --- | --- | --- |
+| `snapshot` | A fresh shallow copy of A's inline word and link | The callee reads 7. The caller ends with 9. |
+| `place` | A reference to A | The callee reads 9. The caller ends with 9. |
+| `stable-shallow` | A reference to A with its inline word and link protected from writes through `return` | The program is rejected with `write-during-stability` before execution. The caller keeps 7. |
+
+The same interval covers a `callback` write inside the callee. Writes marked
+`before` precede `bind`, and those marked `after` follow `return`. Rejection
+applies to the whole program, so its write and observation lists are empty.
+
+A's link initially points to cell A containing 100. Unrelated record B holds
+19 and cell B holds 200. In `VCREAD-004-shared-pointee`, all three policies see
+cell A change from 100 to 101. In `VCREAD-005-rebind-link`, the callback
+redirects A's link to cell B. The snapshot keeps its link to cell A, the place
+read follows the new link, and the shallow stability rule rejects the program.
+The protection covers A's inline fields only. `same-place` compares the
+parameter's identity with A's and is true for both policies that reference A.
 
 ## Post-freeze clarifications
 
-The frozen answers remain unchanged. In the initial-state description, “all
-objects” means the initial caller-owned objects; snapshot records and scratch
-expire earlier. `escape param` loans the inline word. `escape pointee` captures
-the cell designated when that instruction executes; later relinking cannot
-retarget the loan. `snapshot-deep-clones` deliberately changes pointee reads
-only; it is not a complete deep-clone policy for returned loans.
+The caller's initial objects live through the result observation.
+`escape TARGET result` creates a loan inside the callee, and `read-loan`
+observes its target after return. The choice of target determines its lifetime.
 
-Astra's subsequent static review accepted every frozen outcome and identified
-that optimized Python could disable decisive `assert` checks in the first
-uncommitted checker. A controlled `python -O` run confirmed the false pass after
-erasing observations. Explicit `QualificationError` checks now replace those
-assertions; the optimized-interpreter regression must reject that mutant.
-Ordinary-mode observations were unaffected. This is a checker correction, not a
-change to the corpus or a compiler result.
+| Target | What the loan designates | Rule at return |
+| --- | --- | --- |
+| `param` | The parameter's inline word | A loan into A survives. The snapshot expires. The `stable-shallow` promise ends at return, so a subsequent write to A is visible. |
+| `pointee` | The cell selected by the link at `escape` | The cell survives and the loan keeps its identity across later link changes. |
+| `scratch` | A call-local copy of the inline word created and read by `scratch` | Scratch expires at return. |
+
+A `global` destination outlives every available target. The refusal reason for
+an expired target is `loan-outlives-origin`. The `snapshot-deep-clones` fault
+alters pointee reads only. [Model and instruction validation](model.py)
 
 ## Additive post-model controls
 
-`holdouts.json` was frozen separately at `e97a869af`, after the baseline model
-`71209276d`. Its two programs add six comparisons: a same-value write still
-violates stability, and a captured pointee loan retains its original cell after
-the caller relinks. These are informed post-model additions, not blinded tests
-or part of the original 45. They pass five admissions and one rejection, and
-detect two additional targeted faults. The report keeps both groups separate.
+After the baseline model at `71209276d`, two additional programs were frozen
+at `e97a869af`. `VCREAD-016-same-value-write` tests that writing 7 over 7
+still violates shallow stability. `VCREAD-017-captured-pointee-origin` captures
+cell A, redirects the link to B after return and writes 101 to A. The returned
+loan reads 101 under every policy. [Additional cases](holdouts.json)
+
+## Evidence and scope
+
+| Corpus | Programs | Policy comparisons | Admitted | Rejected | Targeted faults detected |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original, frozen at `cb4c9c6ac` before the model | 15 | 45 | 32 | 13 | 11 |
+| Added after the model | 2 | 6 | 5 | 1 | 2 |
+
+Both groups were informed by prior research. The model computes results
+independently of the literal answers and either compiler. Keep the answers
+fixed and record new cases separately. The checker distinguishes a Boolean
+identity result from an integer and treats model crashes as test failures.
+The optimized-Python regression deliberately erases observations to catch a
+false pass previously caused by disabled assertions. [Regression](../test_value_contracts_cli.py) · [Retained summary](../../docs/research/results/value-contracts/summary.json) · [Review and complete receipts](../../docs/research/read-contract-controls.md)
+
+These results compare finite logical policies. Choosing a language default or
+changing argument transport requires evidence from the relevant Surface, Core
+and native implementations. General aliasing, inference, atomics and concurrent
+access need their own tests. For storage stability, resource settlement or
+asynchronous buffer access, use the related controls. [Pinning](pinning/README.md) · [Duties](duties/README.md) · [Owned reads](../operation_contracts/README.md)

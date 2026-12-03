@@ -1,6 +1,22 @@
 # Resource custody in native code
 
-Run `python3 bench/resource/check.py` from `core/` after `lake build`. It checks a direct drop, a drop through two generic calls, a fault in a callee while its caller owns a pending value, a reflexive comparison whose impossible branch contains a fault, and an importing module that tries to mint a receipt. The reference interpreter and optimized C export run the transaction and collection examples, including first-attempt projection, recovery from a refused projection, and two refused projections. The native caller checks that an error leaves its output word untouched.
+A resource carries an obligation that survives a call until its owner explicitly settles it. For example, a pending transaction can return to its caller on refusal. The caller must still finish it. Start with the [resource library](../../std/resource.md) for the source contract.
+
+From `core/` with the [compiler built](../../README.md#try-it) and a C compiler available, compare Reference and native outcomes.
+
+```sh
+python3 bench/resource/check.py
+```
+
+The [driver](check.py) checks a direct drop, a drop through two generic calls, a fault in a callee while its caller owns a pending value, a reflexive comparison whose impossible branch contains a fault, and an importing module that tries to mint a receipt. The reference interpreter and optimized C export run the transaction and collection examples, including first-attempt projection, recovery from a refused projection, and two refused projections. The native caller checks that an error leaves its output word untouched.
+
+## Follow an obligation across a boundary
+
+- [Owned read](owned-read/README.md) follows the buffer and request ID when a read completes during cancellation. The target receipt releases the buffer. The ID becomes reusable after both receipts.
+- [Read continuations](read-continuations/README.md) passes each combination of outstanding obligations to a handler with the matching parameter types.
+- [Stored choice](escaping-choice/README.md) retains one of two resource types across a return, then moves the live payload to the caller that consumes it.
+- [Cleanup across a fault](#cleanup-across-a-fault) traces the order in which the machine releases owners as it unwinds recursive calls.
+- [Concurrent transfers](../concurrency/README.md) follows resources across workers. [Native adapters](../foreign/README.md) checks the host implementation of release and join.
 
 ## Code size of the type rule
 

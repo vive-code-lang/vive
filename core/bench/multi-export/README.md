@@ -1,8 +1,9 @@
 # Export several native functions from one source
 
-`nativeC export-many` checks a source program once and emits one C translation unit per requested symbol. For example, run this from the repository root after building `nativeC`.
+`nativeC export-many` checks a source program once and emits one C translation unit per requested symbol. From the repository root with the [pinned Lean toolchain](../../README.md#try-it), build the compiler and export the two G.711 workers.
 
 ```sh
+./dev build nativeC
 core/.lake/build/bin/nativeC export-many ports/ffmpeg/g711.vive /tmp/vive-g711 \
   decode_mulaw vive_decode_mulaw encode_mulaw vive_encode_mulaw
 ```
@@ -10,6 +11,10 @@ core/.lake/build/bin/nativeC export-many ports/ffmpeg/g711.vive /tmp/vive-g711 \
 This writes `vive_decode_mulaw.c` and `vive_encode_mulaw.c`. Each has the same bytes as the corresponding `nativeC export` output and can be compiled independently. System entries retain their word-buffer ABI checks. Each typed-storage entry specializes from the original checked program and authorizes its reachable foreign leaves against the supplied `--trust-foreign-module FILE` options. Entries that need different grants can use separate invocations.
 
 The compiler can specialize and emit independent entries concurrently. It reads the results in request order, so the first invalid entry supplies the diagnostic even if another task finishes first. It checks every result before creating the output directory or writing any units. Symbol filenames must be distinct ignoring case so a case-insensitive filesystem can represent the entire batch. An I/O failure during the subsequent writes can leave earlier units on disk.
+
+## Check the generated interfaces
+
+From the repository root with a C compiler installed, run `python3 core/bench/multi-export/check.py`. Success reports that single and batch exports match and that System ABI outcomes, error diagnostics and per-entry grants passed. For symbol selection and Rust bindings see the [native manual](../../tools/native.md). [Batch checks](check.py)
 
 ## FFmpeg export time
 

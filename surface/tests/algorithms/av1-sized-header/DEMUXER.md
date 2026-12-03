@@ -25,7 +25,7 @@ order and every byte, in addition to status and the original
 - **Stock.** FFmpeg n8.1.1 Git revision
   `239f2c733de417201d7ad3b3b8b0d9b63285b2b1` ran first on Darwin arm64.
   Its complete per-history outputs matched the stock record identities in the
-  [historical packet run](../../../../docs/research/results/borrowed-byte-calls/packet-runtime.json).
+  [historical packet run](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/borrowed-byte-calls/packet-runtime.json).
 - **Checked implementations.** The published [AV1 patch](../../../../ports/ffmpeg/av1_obu/ffmpeg.patch)
   and both checked arms used one separately built FFmpeg. Its Core arm linked the
   existing sized-header leaf. The Surface arm replaced that leaf with the result

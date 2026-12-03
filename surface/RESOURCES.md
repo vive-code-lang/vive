@@ -1,69 +1,63 @@
 # General type-checked resource protocols
 
-For runnable resource examples, start with the bounded profiles linked from [Surface README](README.md) and [STATE.md](STATE.md). The catalogue below defines the broader design target.
+A resource represents work that someone must finish. A file needs a close, a transaction needs a decision, and a task needs a join. **Custody** means holding that responsibility. Read the parameter modes and each return case together to see who holds custody after a call. [Custody on every path](spec/SPEC.md#vc-004) · [Library protocols](spec/SPEC.md#vc-011)
 
-The resource system must serve **many resource families through shared mechanisms**. SSH remains an important worked example, alongside files, sockets, transactions, tasks, devices and application-defined protocols. This is the Surface design/acceptance contract, not a claim that all these drivers or a Surface checker exist.
+## Follow two owners through a lookup
 
-The goal is to catch forgotten obligations, invalid state transitions, lost custody, unsafe access and incorrect shutdown before execution where the declared model permits it. Dynamic conditions still need checked outcomes. Model proofs, native driver behavior and remote completion have separate evidence boundaries.
+After [building the compiler](README.md), run this from the repository root. The inputs are the key to insert, the value for the second map and the key to look up.
 
-The [buffered-writer control](tests/resources/buffered-writer/README.md) now
-qualifies eight two-byte RP-01 histories using existing opaque transitions:
-refusal before write retains Dirty/data, while explicit discard and close consume
-even on error zero. Actual native bytes/events are independent of scripted public
-results. This is a bounded synchronous profile, not complete buffered I/O or
-partial-progress handling; [write progress research](../docs/research/write-progress-and-terminal-custody.md)
-records the next obligations. A separate known-prefix control now retains only
-the unwritten suffix under the same Dirty type and unchanged Source policy;
-private symbolic probes and actual native sink/request observations are separate.
-The four prefix histories do not qualify arbitrary or unknown write progress.
+<!-- vive:run -->
+```sh
+example=surface/tests/modules/composition
+./surface/vive run "$example/resident.vive" \
+  --core-library "$example/resident-provider.vive" --entry get --inputs '[11,217,11]'
+```
+
+```json
+{"value":222,"status":"ok"}
+```
+
+The program puts `5` and `217` under key `11` in separate maps. The lookup borrows each stored word from its own map. It copies the words into `Both(5,217)`, ends the loans and closes both maps. The scalar entry `get` adds the copied words. [Surface client](tests/modules/composition/resident.vive) · [Core lookup provider](tests/modules/composition/resident-provider.vive)
+
+Try `--inputs '[11,7,11]'`. The helper `checked` returns `Err(0)` for the value `7`. The `?` inside `inspect` ends both loans as the error leaves the helper. The `?` in `run` then closes `other` followed by `map`. Both bindings use `using keep`, so the original error reaches `get`, which maps it to the scalar `0`. The command succeeds with `"value":0`. The [composition test](tests/component/test_composable_modules.py) also checks the full tagged result and rejects an edit of `other` while its word is borrowed.
 
 ## One compositional model
 
-Keep these facts independent, following the [recovered value model](../docs/vive/20-vive-2-design.md#values-outcomes-and-responsibility):
+A close obligation belongs to a specific handle. Access can depend on storage shared with other handles. For example, duplicating a file descriptor creates two close obligations over a shared file offset. Keep six questions separate when reading a signature. [Value model](../docs/vive/20-vive-2-design.md#values-outcomes-and-responsibility)
 
-| Fact | Question the checker must answer |
+| Fact | Question |
 | --- | --- |
-| Custody and terminal duty | Who owns this obligation, and what must happen before that owner can finish? |
-| Access and dependencies | Which storage/parents must stay live, and which reads/edits can coexist? |
-| Validity | Can a reset, resize, next-item operation or generation change invalidate this value? |
-| Representation | Which identity, backing, pinning, alignment or foreign layout is required? |
-| Mobility | May it transfer, share, cross a thread boundary or survive suspension? |
-| Outcomes and effects | Which values, owners, pending work and capabilities exist after each result? |
-
-An obligation is not necessarily a memory allocation or file descriptor. A task observation may depend on a scope without borrowing its memory. Two descriptors may require separate closes while sharing one file offset. A cancel acknowledgement may leave a device's write grant live.
+| Custody | Who must finish the operation, and what action discharges that duty? |
+| Access | Which parents must stay live, and which reads or edits can coexist? |
+| Validity | Which operation invalidates a view, index or generation? |
+| Representation | Which backing, address, alignment or foreign layout does the operation require? |
+| Mobility | Can the value move to another thread, be shared or survive suspension? |
+| Outcomes and effects | Which values, owners and pending operations exist after each result, and which capabilities does the call require? |
 
 ## Resource-library contract
 
-A library author supplies a reusable checked protocol and adapter. Application authors use its ordinary API; they should not repeat its state machine or cleanup graph at every call. The spelling of declarations remains a syntax candidate.
+Declare the resource and its terminal operation in the library that owns the protocol. In the map client, `resource Map using close;` names the finalizer for modeled Surface traps. `put(edit map:Map, …)` allows an update and leaves custody with the caller. `find(view map:Map, …)` can lend a word for the success arm. `close(take map:Map)` consumes the map on both ordinary exits. A finalizer must consume the owner and return a result free of owned values on both exits. An operation that returns another owner is an explicit transfer. [Opaque owner rule](spec/SPEC.md#s-owner-001) · [Resident loan rules](spec/SPEC.md#s-loan-001) · [Core library guide](../core/std/resource.md)
 
-Every admitted resource contract must define:
+For a fallible transition, give the caller a value that carries exactly the authority it can exercise. In the [buffered writer](tests/resources/buffered-writer/uncertainty/source.vive), `flush_outcome` takes a `Dirty` owner holding bytes `[17,33]`. Its `WriteState` result determines the next call.
 
-1. Identity and actual backing where relevant, legal states, and when successful acquisition installs custody.
-2. Operations' input access, dependencies, state transitions and effects.
-3. Ownership and outstanding work on **every** success, refusal, error, cancellation and unknown outcome.
-4. Allowed terminal actions and receipts: for example close, rollback, join, unregister-and-drain, return to a pool or authoritative settlement.
-5. Fallible/asynchronous terminal policy: whether failure consumes local custody, returns a retry owner or preserves a pending recovery obligation.
-6. Parent/child and captured-data dependencies, cleanup ordering, sharing/transfer/suspension rules and any thread affinity.
-7. Required host assumptions, dynamic checks, operation/event correlation and quiescence evidence.
-8. The Core model/interface and preservation/interference/partition laws needed for admission, plus independent positive/negative and driver tests.
+| Result | What the caller knows | Next action |
+| --- | --- | --- |
+| `Cleaned(Clean)` | Both bytes were written. The application queue is empty. | Close the clean writer. |
+| `DirtyLeft(Dirty,Code)` | The provider knows exactly which suffix remains. In the one-byte case it has written `17`. | Retry `33`. If retry refuses, the caller receives the dirty owner for explicit discard. |
+| `NoReceipt(Uncertain,Code)` | The provider has stopped using the caller's storage. The caller lacks a receipt for the write. | Seek confirmation through `resolve` or release local tracking. Only a confirmed completion gives back a clean writer. |
 
-Reuse existing Core operations and checked procedure libraries when they express the contract. A genuinely new primitive/protocol model needs agreement with Core and its required laws. Metadata is a compiler/library interface; it must not imply a mandatory dynamic registry or a large runtime in every program.
+Two cases return the same `Unknown(0)` after release. One leaves the file empty and one leaves `[17,33]`. Replaying the bytes would duplicate the write in the second case. The independent file observer records the sink bytes and each actual write request. These histories use synchronous, configured outcomes. [Expected histories](tests/resources/buffered-writer/uncertainty/CASES.json) · [Recorded qualification and limits](tests/resources/buffered-writer/uncertainty/README.md) · [Write progress research](../docs/research/write-progress-and-terminal-custody.md)
 
 ## Common checking rules
 
-Acquisition creates responsibility before another fallible action can lose it. Every supported exit must consume it through a valid terminal transition, transfer it through an explicit contract, or return an owned pending/retry value. A plain drop of memory, loss of a variable or copied handle bits is not automatically a terminal protocol action.
-
-Infer routine local state, moves and scoped cleanup. Check both sides of conditionals, loop backedges, calls, task captures and generic containers. Preserve correlations between outcomes and which owners remain live. Public contracts expose the needed responsibility without listing private scratch slots.
-
-Cleanup follows dependency order: release a child lease before destroying its parent; join or establish quiescence before freeing captured backing. Reverse acquisition order is a useful nested case, not a substitute for the dependency graph. Only the active sum arm and initialized aggregate elements own resources. Partially constructed collections must account for both their initialized prefix and any staged temporary.
-
-Terminal failures use the library's declared outcome policy. Do not impose one universal cleanup-error wrapper, silently replace the primary error, blindly retry a consumed handle or discard an unresolved owner. Automatic cleanup must fit the enclosing result/effect/capability contract.
-
-An explicitly long-lived service root may retain resources across requests. It still owns a shutdown/recovery policy. A diverging computation may remain an owner; prefix safety alone does not prove eventual release. Cancellation, progress and finite-time shutdown require their own supported assumptions and checks.
+- A successful acquisition creates a duty before the next fallible operation. On each continuing path, account for every live owner. A return can finish the duty, transfer it to a callee or carry a pending owner back to the caller. Only the active sum arm and initialized fields carry duties. A partially built collection also needs to account for any staged element.
+- `using keep h := acquire();` and `using replace h := acquire();` mark a binding for cleanup on an ordinary error return. Remaining marked owners finalize from the innermost outward. If a finalizer fails, `keep` preserves the current error and `replace` selects the finalizer's error. On success, finish or transfer each owner explicitly. A consuming call removes the old duty before its result is inspected. [Marked bindings](spec/SPEC.md#s-owner-012)
+- End a child's loan before editing, consuming or releasing its parent. At a branch join or loop back edge, the checker compares the duties that each continuing path leaves live. A fresh owner acquired inside a loop can be settled within that iteration. [Loans and backing](spec/SPEC.md#vc-005) · [Iteration examples](tests/resources/iteration-local-owners/README.md)
+- Preserve the phase and identity of a transferred owner. A cancellation request can change the legal next operation even when the handle occupies the same word. The Core read library represents a pending request as `ReadJob<CancelRequested>` and requires a join to finish the worker. [Read cancellation and the earlier frame counterexample](../core/design/protocol-obligations/README.md)
 
 ## Resource coverage catalogue
 
-These are required design/acceptance profiles, not separate language features or a list of shipped libraries. Each combines the common rules above with family-specific policy. New families should fit the same contract interface.
+RP-01 through RP-24 identify the families the design must accommodate. Each row states what the checker should track and what the driver must establish. For implementation status, follow the [named examples and evidence](#evidence-and-implementation-boundary). The [SSH lifecycle](../docs/vive/07-resources-and-ssh.md#ssh-lifecycle-contract) works through authentication, channel custody and shutdown in the proposed API, including rejected programs.
 
 | ID / family | Obligations and common mistakes to catch | Driver or external boundary |
 | --- | --- | --- |
@@ -92,58 +86,39 @@ These are required design/acceptance profiles, not separate language features or
 | RP-23 — async streams, generators and pipelines | Finish or cancel/drain the producer; retain yielded-view dependencies; return outstanding buffers/results | Non-cooperating producers and external transport require explicit termination policy |
 | RP-24 — thread-affine UI/media/device contexts | Dispose on an admitted thread/context after dependents; reject invalid transfer or suspension | Framework callbacks, device shutdown and platform lifetime rules need adapters |
 
-The [SSH lifecycle contract and complete worked examples](../docs/vive/07-resources-and-ssh.md#ssh-lifecycle-contract) are retained. Add equally concrete examples for the other profiles rather than replacing SSH or multiplying unrelated type systems.
-
 ## Required acceptance grid
 
-For every implemented profile, exercise applicable normal return, early return, recoverable error, partial acquisition, failed transition, failed/uncertain finalization, cancellation before and after submission, task transfer, dependent-child cleanup and long-lived owner shutdown. Record non-applicable paths with a reason. Include both accepted code and rejected neighbors with stable diagnostics.
+When extending a family, record the acquisition point, each transition and the owner on every exit. Specify which finalizer failures consume the handle, which return it and which leave a pending obligation. State the backing, parent dependencies, mobility and any host grant. Reuse a checked Core library when it already expresses these facts. A new primitive needs the corresponding Core model and its preservation, interference and partition laws. [Library protocol requirements](spec/SPEC.md#vc-011)
 
-The first multi-family corpus should cover a buffered file, socket half-close, SSH parent/channel, transaction pending outcome, cursor row invalidation, lock/permit policy, scoped task result, callback drain and completion-buffer cancellation. Extend it to every admitted profile. Runtime fault injection checks the driver outcomes the static contract assumes; an interface declaration alone is not that evidence.
-
-| Invalid action | Required checking outcome |
+| Path to exercise | What to observe |
 | --- | --- |
-| Return while a nonterminal duty is neither discharged nor transferred | Reject the abandoned supported path or synthesize an admitted cleanup path |
-| Lose the input after failed acquisition/transition/growth | Reject the inconsistent outcome contract |
-| Reuse a moved, closed, returned or invalidated value | Reject at the use with its relevant transition/dependency |
-| Free/reset a parent while a child, callback or device can still use it | Reject without admitted completion/quiescence evidence |
-| Treat cancellation acknowledgement as proof the target stopped | Reject that state transition for protocols that distinguish the events |
-| Drop an observation containing an unaccounted linear result | Require join/recovery or an admitted scope-owned terminal policy |
-| Copy a descriptor and infer independent backing from two close tokens | Reject the unsupported alias/access premise |
-| Add a library operation without a complete outcome/driver contract | Reject unsupported admission rather than silently weakening checking |
+| Acquisition succeeds or fails partway | Check the exact owners that exist. A second acquisition failure must leave a way to settle the first. |
+| Normal return, early return, error or modeled trap | Record the cleanup order, count and caller-visible result. Try a use after consumption and an exit that abandons a duty. |
+| Transition, growth or finalization refuses | Check the returned phase, instance and retry rights. Include zero-valued errors and both primary and cleanup failures. |
+| A child, callback or task holds access | Try editing or releasing the parent with the dependency still live. After join, account for every transferred owner and each result. |
+| Cancellation before or after submission, uncertain completion or service shutdown | Observe the request, acknowledgement, target completion and point where backing becomes reusable. Record the owner of any unresolved work. |
+
+Give a reason for inapplicable paths. Pair accepted programs with rejected neighbors and stable diagnostics. For a driver, fix the expected events independently, inject the named failures and observe the external effects. Link the source, provider, tool revision and receipt from the qualification. Edit the catalogue here when a family changes. The [paired spec generator](../scripts/specs.py) copies the table into the [resource appendix](spec/SPEC.md#resource-coverage-appendix). Follow the [spec workflow](../docs/spec/README.md) and [test guide](TESTING.md).
 
 ## Typed concurrency and progress
 
-Preserve three distinct capabilities: type-checking concurrent program behavior, parallel execution of compiler checks, and runtime scheduling. Resource correctness includes safe capture/transfer, disjoint mutable footprints, protocol-valid messages, publication ordering and cancel/join custody. Independent body checking must also remain deterministic across worker/cache configurations.
+A joined `parallel` call has a continuation for each pair of worker outcomes and one for launch refusal. Refusal to start preserves both input frames. After launch, the parent must account for both results, including a sibling that finished before observing a cancellation request. A service that retains an owner across requests also needs a shutdown or recovery path. [Joined work](spec/SPEC.md#vc-008) · [Cooperative cancellation](spec/SPEC.md#vc-009) · [Core task library](../core/std/sync.md)
 
-Core already has modeled protocol/session checks and a finite channel-network progress result. Its global-progress and fair-completion theorems apply to the stated reliable capacity-one finite straight-line networks; they are not a proof for arbitrary actors, recursion, lossy networks or unresponsive peers. Preserve that bounded guarantee in Surface and keep broader progress analysis explicit and budgeted. See [Core's guarantee scope](../core/DESIGN.md#concurrency-and-resource-identity) and [Deadlock.lean](../core/Vive/Deadlock.lean).
-
-The owner's ambition of stronger static concurrency checking than Erlang becomes a testable goal: compare rejection of wrong payload/protocol states, invalid custody transfer, conflicting edits, escaped captures and supported wait cycles. Pin Erlang/OTP and its analysis configuration; record rejection, warning, runtime failure and unsupported status per case. Erlang documents dynamic typing and optional specifications consumed by tools such as Dialyzer, whose analysis uses success typings. That establishes a comparison boundary, not a measured Vive superiority claim. [Erlang types](https://www.erlang.org/doc/system/typespec.html), [Dialyzer](https://www.erlang.org/doc/apps/dialyzer/dialyzer.html).
+The optional `[deadlock_free]` promise covers the checked lock, join and channel interactions of a framed procedure. The network progress theorem has its own assumptions, including finite straight-line programs and reliable capacity-one channels with one sender and one receiver. Termination of blocked foreign work depends on the driver. Parallel checking of compiler bodies and runtime scheduling have separate tests. [Protocol safety and progress](spec/SPEC.md#vc-010) · [Network proof](../core/Vive/Deadlock.lean)
 
 ## Evidence and implementation boundary
 
-Current Core covers useful memory/custody, socket, transaction, channel, publication and host-resource models, with native evidence for named subsets. Earlier capture, arena, builder and device/reactor studies keep their own semantics unless explicitly connected to the common machine. The new typed owned-vector slice has a model and source/native tests but does not yet mix with concurrent resource programs or prove its C renderer correct. Keep these distinctions in [FEATURES.md](FEATURES.md) and every profile's acceptance report.
-
-No general Surface protocol declaration/checker or complete SSH/GPU/HTTP/foreign-driver library is implemented by this plan. No type rule can by itself prove an arbitrary remote party responded, a device honored a cancellation, or a process survived power loss. Preserve the strongest supported static guarantees and make the remaining dynamic/host obligations explicit.
-
-The [Core protocol-obligation study](../core/design/protocol-obligations/README.md)
-retains a historical counterexample where identical live-field masks erased
-named phase distinctions. The current checker rejects that ambiguous frame
-declaration; opaque resources such as `ReadJob<ActiveRead>` and
-`ReadJob<CancelRequested>` preserve ordinary source distinctions. General
-Surface protocol exposure, dynamic operation correlation and native adapter
-refinement still need separate work. Preserve phase and instance identity;
-physical occupancy alone does not establish a lifecycle transition.
-
-The [Nuclei source study](../docs/research/async-operation-contracts.md) adds concrete cancellation and
-driver tests for RP-10/15 and their related profiles. Task termination can precede
-external-operation settlement. Target completion can release a backing-access
-grant while identity-bearing receipts still require bookkeeping. Abandoned read
-data, partial writes and unresolved shutdown require explicit reusable library
-policies. These are planned checks, not an implemented Surface async connector.
+| Question | Where to look |
+| --- | --- |
+| Which collections can I use from Surface? | The [Surface library](std/README.md) lists the imports, provider and operations. The [vector](std/vector.vive) shows `view`, `edit` and `take` on the same owner. |
+| What happens when a write refuses? | The [buffered writer](tests/resources/buffered-writer/README.md) covers refusal before a write, [known prefix progress](tests/resources/buffered-writer/prefix/README.md) and [uncertain progress](tests/resources/buffered-writer/uncertainty/README.md) in separate sets of cases. Filesystem durability requires a separate observation. |
+| Who owns a submitted transaction? | The [commit-ticket control](tests/resources/commit-ticket/README.md) checks abort before submission and release after submission. Its provider models the external commit. For a concrete storage application, see the [durable key-value server](../examples/durable-kv/README.md). |
+| What does the SSH example exercise? | The [proposed SSH contract](../docs/vive/07-resources-and-ssh.md#ssh-lifecycle-contract) specifies parent/channel order. The [fixture](../experiments/ssh_faults.py) injects failures into a simulated session. Authentication, cryptography and remote closure require a real adapter. |
+| When can an asynchronous operation release its buffer? | The [Core read worker](../core/examples/resource/pending-read.vive) holds its socket while a read can still complete. Joining waits for the worker to finish. The [async operation study](../docs/research/async-operation-contracts.md) examines independent receipt and backing lifetimes for completion I/O. |
 
 ## Primary design checks
 
-- [Rust `mem::forget`](https://doc.rust-lang.org/std/mem/fn.forget.html): ordinary memory safety does not require every destructor to run; must-finalize responsibilities need their own rules.
-- [Linux `close`](https://man7.org/linux/man-pages/man2/close.2.html): a library must specify consumption and error semantics instead of assuming every close error permits retry or proves durability.
-- [Core systems examples](../core/design/expressiveness.md): captures, partial construction, stale keys, aliased descriptors and completion I/O motivate reusable contracts.
-- [Recovered design](../docs/vive/20-vive-2-design.md): independent value facts, result observations, scoped edits and recovery responsibility.
+- [Core systems examples](../core/design/expressiveness.md) trace captures, partial construction, stale keys, descriptor aliases and completion I/O. The [feature ledger](FEATURES.md) connects these mechanisms to their design requirements.
+- Rust permits safe code to suppress a destructor. A protocol that requires finalization must track that obligation explicitly. [Rust `mem::forget`](https://doc.rust-lang.org/std/mem/fn.forget.html)
+- Linux can report a close error after releasing the descriptor. Check the driver's exact consumption and durability semantics before offering retry. [Linux `close(2)`](https://man7.org/linux/man-pages/man2/close.2.html)
+- The proposed Erlang comparison needs a pinned OTP release and analysis configuration. Record rejections, warnings, runtime failures and unsupported cases separately for payload errors, custody transfer, shared edits, captures and wait cycles. [Erlang types](https://www.erlang.org/doc/system/typespec.html) · [Dialyzer](https://www.erlang.org/doc/apps/dialyzer/dialyzer.html)

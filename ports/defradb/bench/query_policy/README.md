@@ -1,26 +1,59 @@
-# Limit and backward-cursor comparison
+# Compare DefraDB limit and cursor policies
 
-This is the protocol for a pending measurement, not a performance result. It compares actual DefraDB query-node lifecycles and, separately, public stored-document requests. Node-only measurements do not establish a database speedup.
+Use the **node workload** to measure the cost of each policy in DefraDB’s asynchronous query loop. Use the **public database workload** to find out how much of that cost is visible to a client reading stored documents over HTTP. Both workloads check the returned documents and cursor metadata before collecting timings.
+
+| Question | Start here |
+| --- | --- |
+| What does a call to checked native C cost relative to generated Rust and the original Rust node? | [Build the three arms](#harness-and-execution-stages), then run the [node](#node-workload) or [HTTP](#public-database-workload) workload. |
+| Does exposing the C policy to the Rust linker change the result? | The [five-arm node report](link-results/README.md) and [stored-query report](stored-link-results/README.md) describe completed cohorts. The [five-arm HTTP driver](#five-arm-stored-query-entrypoint) needs separately built products. |
+| Why do the public limit queries sort an unindexed field? | The [indexed-window regression](../../fixes/indexed_window/README.md) explains two defects in the pinned Rust baseline. |
 
 ## Source controls
 
-Use Rust DefraDB `76e33a06a85d4e5108a59f2aac92070df70e51de` and Vive `c2be66d2fd9df4b24655e6d41ffdbdf43d6b28b3`. Build three arms in separate, initially empty Cargo target directories:
+The three-arm protocol pins Rust DefraDB to `76e33a06a85d4e5108a59f2aac92070df70e51de` and the Vive policy and runtime to `c2be66d2fd9df4b24655e6d41ffdbdf43d6b28b3`. Record the runner revision separately. The [materializer](prepare.py) starts every arm from the same Rust archive and copies the same [node fixture](node.rs) into each one.
 
-1. The original Rust limit and cursor implementations.
-2. The integrated limit/cursor loops with generated scalar Rust policies.
-3. The same integrated loops with the borrowed native limit and backward-next policies.
+| Arm | Policy called by the query loop |
+| --- | --- |
+| `original` | The original Rust `LimitNode` and `CursorNode`. |
+| `scalar` | The integrated loops with Vive decisions compiled to scalar Rust. |
+| `native` | The integrated loops call checked C exports for the limit and backward-next decisions, with scalar fallback. The backward-row, backward-finish and forward decisions use the same scalar Rust as the `scalar` arm. |
 
-Apply only the limit/cursor changes needed for these arms. Keep all other source, dependency locks, features, Rust release settings and native compiler flags matched. `port.py` default and `--native-core` are not arm definitions: both introduce unrelated substitutions, and the latter also installs native DB code. Keep the scalar backward-row, backward-finish and forward policies identical in arms 2 and 3.
+Use `prepare.py` for this comparison. The general [port installer](../../port.py) changes additional query and storage operations. Record the compile and link commands, generated sources and native archive. Observe actual native calls in a separate diagnostic run if you intend to attribute a difference to the call boundary.
 
-Use the existing production bindings and build rules. Record the exact generated sources, compile/link commands and native archive selected by each executable. Verify native entry execution in a separate diagnostic run. A copied populated Cargo target is not an acceptable substitute for a clean arm, even when the native archive watch has been fixed.
+## Harness and execution stages
 
-The prepared Linux toolchains are Rust/Cargo 1.99.1, Lean 4.19.0 and Clang 18.1.3. Preserve the pinned Rust release profile and the native adapter's production `-O2 -fPIC -pthread` flags. Any alternative optimization flags require a separate comparison.
+Run the shell blocks from the Vive repository root on Linux. Use Python 3.12, Lean 4.19.0, Clang 18.1.3, `ar`, `taskset` and a Rustup `stable` toolchain reporting Rust 1.99.1. The [builder](run.py) checks the Rust version and builds with Cargo’s locked, offline release profile. Populate the Cargo cache for the pinned DefraDB lockfile and install the upstream native build dependencies first. Use `--cargo-home PATH` on both build stages if the cache lives outside the default location.
+
+Set `defradb_rs` to the absolute path of a Rust DefraDB repository containing the pinned commit. The Vive checkout also needs the pinned Git object. These commands extract the inputs into a fresh scratch directory and build the exporters from the frozen Core source. Keep the same shell for the later stages.
+
+```sh
+d=ports/defradb/bench/query_policy
+work=$(mktemp -d)
+rust_pin=76e33a06a85d4e5108a59f2aac92070df70e51de
+vive_pin=c2be66d2fd9df4b24655e6d41ffdbdf43d6b28b3
+git rev-parse HEAD > "$work/runner-revision"
+git -C "$defradb_rs" archive "$rust_pin" > "$work/rust.tar"
+git archive "$vive_pin" core ports/defradb > "$work/vive.tar"
+mkdir "$work/exporters"
+tar -xf "$work/vive.tar" -C "$work/exporters"
+(cd "$work/exporters/core" && lake build nativeC nativeRust)
+bin="$work/exporters/core/.lake/build/bin"
+
+python3 "$d/prepare.py" "$work/arms" --rust-archive "$work/rust.tar" \
+  --vive-archive "$work/vive.tar" --native-c "$bin/nativeC" \
+  --native-rust "$bin/nativeRust" --cc clang-18
+products="$work/products"
+python3 "$d/run.py" build --work "$work/arms" --output "$products" --cc clang-18
+binaries="$products/binaries.json"
+```
+
+Inspect `$work/arms/materialized.json` for source differences, exporter paths, native archive members and the C flags (`-std=c11 -O2 -fPIC -pthread`). Each arm has an independent Cargo target. The builder saves the `node`, `trace`, `audit` and `defra` executables for each arm in `binaries.json`. A node-only build can omit the CLI with `--skip-cli`. Before using `--resume`, inspect the prior command receipts and saved products. It reuses successful build commands with matching arguments, directory and recorded environment. The timing and observer products use the same Cargo target, so verify you selected the intended product after a resumed build.
 
 ## Node workload
 
-Compile one common harness against each arm's actual `query::LimitNode` and `query::plan::CursorNode`. Use their public `PlanNode` lifecycle and asynchronous dispatch. A fixture source supplies documents; it does not reimplement either tested node. Seed documents have a unique string ID, numeric rank and a fixed 64-byte payload. Fixture creation is outside measurement and identical between arms; node/source construction, document cloning, buffering, result consumption and destruction are included wherever the stated boundary requires them.
+Each node pulls from a fixture with a unique ID, numeric rank and 64-byte payload per document. Fixture creation is outside the clock. The **fresh** interval starts with construction of the child source and query node, followed by initialization and start. The **initialized** interval begins after those steps, with the first pull. Both include consumption through EOF, the result digest, page information, close and destruction. Thus the backward cursor fills its buffer inside both intervals. The runner prepares initialized nodes in batches of up to 1,024. [Lifecycle and clocks](node.rs)
 
-| Case | Child rows | Limit | Offset or boundary |
+| Case | Eligible child rows | Limit | Offset or boundary |
 | --- | ---: | ---: | --- |
 | Empty limit | 0 | none | offset 0 |
 | Immediate stop | 4,096 | 0 | offset 0 |
@@ -31,56 +64,72 @@ Compile one common harness against each arm's actual `query::LimitNode` and `que
 | Empty indexed backward | 0 | 64 | before rank 0 in a one-row fixture |
 | Single indexed backward | 1 | 1 | before rank 1 in a two-row fixture |
 | Indexed backward page | 4,096 | 64 | before rank 4,096 in a 4,097-row fixture |
-| Slow-buffer backward page | 4,096 | 64 | no boundary |
-| Slow-buffer backward boundary | 4,096 | 64 | before the document at rank 2,048 |
-| Long slow-buffer backward | 65,536 | 64 | no boundary |
+| Buffered backward page | 4,096 | 64 | no boundary |
+| Buffered backward boundary | 4,096 | 64 | before the document at rank 2,048 |
+| Long buffered backward | 65,536 | 64 | no boundary |
 
-For indexed backward cases, child rows count the eligible rows before the boundary, not the full database fixture. Supply those rows in descending eligible order; the node reverses the collected page. Use a valid token with schema-typed order keys and a source accepting the matching seek. An index's presence alone does not make the public backward query take this branch: the pinned builder chooses slow buffering without a before token. Keep no-token queries against indexed collections as slow-path controls. A slow-path child may still read an index. The public tier must verify an accepted seek, not just a nonzero index-read count. Slow before-boundary matching uses the actual document ID; a rank above identifies the fixture document, not a numeric comparison performed by the cursor.
+For an indexed page the child accepts an exclusive seek, yields eligible rows in descending rank order, and the node reverses the collected page. The fixture encodes seek keys from rank bytes. In the buffered case the boundary matches the actual document ID. Rank identifies which document supplies the boundary. Validate child polling separately because `exec_info.iterations` counts public calls.
 
-Run each case at two distinct boundaries:
+Set `node_cpu` to an available CPU number. The trace check compares rows, payloads, cursor fields, page flags and polls with independent expectations for all 24 case/phase combinations. Run the materialized `vive_limit` and `vive_cursor` differential suites for errors, cancellation, retained state, overflow and the two backward algorithms. Keep the observers in separate products. [Trace checker](check.py)
 
-- **Fresh lifecycle:** construct the source and node, initialize, start, consume through EOF, read page information, close and drop.
-- **Initialized consumption:** construct, initialize and start outside the measured interval; measure consumption from the first `next()` through EOF, page information, close and drop. This includes the backward cursor's first-call fill and destruction of retained documents. It is not a prefilled-buffer timing.
+```sh
+for arm in original scalar native
+do
+  python3 "$d/check.py" --binary "$products/$arm/trace" --out "$work/trace-$arm" || exit 1
+done
+python3 "$d/run.py" pilot --binaries "$binaries" --cpu "$node_cpu" --output "$work/pilot"
+reps="$work/pilot/repetitions.json"
+python3 "$d/run.py" measure --binaries "$binaries" --cpu "$node_cpu" \
+  --repetitions "$reps" --output "$work/node"
+python3 "$d/run.py" audit --binaries "$binaries" --cpu "$node_cpu" \
+  --repetitions "$reps" --output "$work/allocations"
+```
 
-Consume ordered row values and all four page-information fields identically in every arm. Retain independent expected outputs. `exec_info.iterations` counts public calls, so validate child polling separately. Run the existing limit differential and cursor-node suites for errors, cancellation, retained state, zero limits, overflow and both backward algorithms. Keep their Arc/Mutex/trace observers outside performance runs.
+The excluded pilot uses the original arm to choose a common repetition count per case and phase. A complete node run writes `$work/node/complete.json` with 576 groups and 1,728 samples. The separate allocation run counts Rust global allocator calls, bytes and releases. Those counters cover requests to that allocator. Live storage and allocations handled independently by C are outside their scope.
 
 ## Public database workload
 
-Use the same three source arms to run public stored-document queries over the same schema and data, including limited/offset reads and accepted-seek and slow-buffer backward pages. Include empty, one-row and 4,096-row collections. For matched ranked pages, compare a valid keyed before token with a valid legacy document-ID-only token over the same boundary and indexed fixture. The latter selects slow buffering. Decode and compare rows, cursor tokens and page flags; preserve the intended distinction that public GraphQL `limit: 0` is unlimited while a directly constructed `LimitNode(Some(0))` stops immediately; the ordinary cases below avoid a pinned index-pushdown defect.
+The [HTTP runner](public.py) creates four collections with 0, 1, 4,096 and 4,097 documents in a Regolith store. Six ordinary queries order by the unindexed, zero-padded `payload`. Their full scan and sort avoid two defects in the pinned rank-indexed path, where `limit:0` returns one row and the offset can be applied twice. GraphQL defines zero as unlimited, while a direct `LimitNode(Some(0))` stops before its first poll. The [correction](../../fixes/indexed_window/README.md) is tested on its own source tree.
 
-Use GraphQL over localhost HTTP with the Regolith storage backend. Measure complete requests from submission through reading and decoding the response. For every arm/case/block, start an owned fresh server process over a private copy of the same prebuilt database fixture. No target query runs before its first measured invocation; readiness checks only establish that the socket is listening. Generate before tokens and run explain on a separate validation copy, not on the measured server. Data loading and index construction are outside the query interval. This is the first target request on a fresh server, not a machine-cold measurement: OS/file caches are not flushed, and their reuse is recorded.
+The six cursor queries order by the indexed `rank`. Matched queries before rank 4,096 use either a typed order-key token or a legacy document-ID token. The keyed token permits a seek. The legacy token and the no-token queries use buffering, even if the child reads an index. A [constructor diagnostic](seek.py) checks all 18 arm/cursor decisions. The diagnostic build reuses the ordinary Cargo targets, so finish saving the ordinary products before starting it.
 
-Server children explicitly receive `RUST_LOG=error` to match `--log-level error`, because the CLI gives `RUST_LOG` precedence. Server receipts and the measurement protocol record this environment override. This applies to future harness runs; previously recorded cohorts retain their original environment and logs.
+Set `server_cpus` to a CPU list accepted by `taskset` and `client_cpu` to a separate CPU number. Validation obtains cursor tokens and explain plans on untimed copies. The diagnostics must refer to the same normal binary paths used for validation and timing.
 
-After that first measurement, run exactly three untimed copies of the same request, then time a batch of 64 further requests on the same server with the same client connection-reuse policy. Keep those repeated requests separate from the first sample. The inspected ordinary read path constructs a new plan for each request; repeated requests reuse the server and warm storage/metadata, not a drained cursor node. Record any other cache behavior from the pinned path. Confirm the intended scan/index plan in a separate diagnostic process. Report server process CPU and client wall time separately. Do not infer a first-call improvement from warmed queries or node-only results.
+```sh
+http="$work/http"
+diag="$work/diagnostics"
+public_run() {
+  stage=$1
+  shift
+  python3 "$d/public.py" "$stage" "$http" --original "$products/original/defra" \
+    --scalar "$products/scalar/defra" --native "$products/native/defra" "$@"
+}
+public_run prepare
+public_run validate
+python3 "$d/seek.py" prepare --work "$work/arms" --binaries "$binaries" --output "$diag"
+python3 "$d/seek.py" build --cc clang-18 --output "$diag"
+python3 "$d/seek.py" collect --output "$diag" --public-work "$http"
+public_run measure --seek-proof "$diag/seek-proof.json" --build-provenance "$binaries" \
+  --server-cpus "$server_cpus" --client-cpu "$client_cpu"
+```
+
+Each of the 864 servers starts on its own copy of the closed fixture. A TCP connection checks readiness. The first timed query includes connecting, sending the request, reading the response and decoding JSON. Three untimed warmups precede the timed batch of 64 requests on the reusable connection. Each request constructs a new query plan. Store copying, startup, response comparison and shutdown are outside the intervals. The OS file cache can remain warm across servers. The driver records CPU masks, client wall time, server CPU ticks and the `RUST_LOG=error` override in its protocol and receipts. Earlier cohorts retain their original logging conditions.
 
 ## Collection and reporting
 
-Freeze the source and workload matrix before timing. Use 24 balanced blocks: each of the six arm orders appears four times per cell. Fix node repetitions from an excluded pilot before collecting results; use the same count in all arms. Record raw wall and process-CPU times, repetitions, attempted/completed operations, and every failure or timeout. Normalize only by completed operations. Each fresh repetition constructs and drops its own node; each initialized repetition has its own setup outside the interval. Collect allocation calls, bytes and releases in separate runs of identical work; allocator observers and native-entry counters are absent from timing builds.
+For each workload and phase, the three-arm plan contains 24 blocks, each of the six arm orders occurring four times. Run the [analyzer](analysis.py) with either input or both. Keep the public `cases.json` beside the `measured/` directory because the analyzer reads it from the parent directory.
 
-Report scalar/original, native/scalar and native/original comparisons by case and boundary, retaining all samples and reversals. Keep node, public-request, first-invocation and repeated-invocation results separate. No subset of favorable cells closes the broader first-call/end-to-end Rust-performance objective.
+```sh
+python3 "$d/analysis.py" --node "$work/node" --public "$http/measured" --output "$work/report"
+```
 
-This adds no language, custody or ABI behavior. It exercises the existing interfaces; the paired specifications and compatibility contracts need no semantic change for this benchmark protocol.
-
-## Harness and execution stages
-
-The harness uses the pinned sources above. `prepare.py` creates only the three query-policy variants, records every export/build command and reports their source differences. Pass the two Git archives, the matching `nativeC`/`nativeRust` executables and an explicit Clang path. Its work directory must have empty arm targets and no existing arm source trees.
-
-`run.py build` compiles release executables for ordinary measurement, trace validation and allocation observation, then the full CLI. Trace and allocation observers are separate builds. Saved executables are copied out of Cargo's target directory before another mode can replace them. A completed build command can be resumed with `--resume` when the frozen inputs and command are unchanged; prior output is retained.
-
-Run `check.py --binary TRACE_BINARY --out NEW_DIRECTORY` for each arm before measuring. It checks all twelve cases at both lifecycle boundaries against literal row, payload, cursor, page-flag and polling expectations. It retains all 24 subprocess results, including failures. The indexed fixture owns its actual boundary row and accepts a matching exclusive seek; its rank-byte seek encoding is a fixture interface, not the production storage encoding.
-
-For node measurements, `run.py pilot` selects a common repetition count per case and boundary from an excluded original-arm pilot. `run.py measure` records a seeded plan with all six arm orders four times per cell, then executes that plan. Each binary caps live initialized batches at 1,024 nodes; setup remains outside each initialized interval, while consumption, page-info access, close and destruction remain inside. `run.py audit` observes Rust global allocation calls separately; these counters do not establish live allocation balance or count arbitrary C allocations.
-
-`public.py` has separate `prepare`, `validate` and `measure` stages. It creates the shared Regolith fixture, validates actual rows and minted cursor tokens on private copies, then measures fresh server copies. Before measurement, `seek.py` builds isolated diagnostic copies and supplies the 18 actual constructor observations required by the public runner. Diagnostic builds must wait until the ordinary builds finish because they reuse Cargo targets. Their only source changes are a query feature and a feature-gated constructor trace; saved timing sources and executables remain untouched.
-
-The six ordinary public limit-family cases order by the unindexed, zero-padded `payload`, so they include full scanning and an `OrderByNode`. This preserves the intended rank-ordered rows while avoiding two observed pinned-baseline defects: indexed `limit:0` returns one row, and indexed offset pagination applies the offset twice. Those original queries remain separate untimed diagnostic controls; all six cursor queries still order by indexed `rank`. This tier does not claim indexed-limit performance.
-
-Use the scripts' `--help` output for paths and options. Choose and record CPU masks before collecting timings. Public measurement records requested/effective server and client masks, its seeded 24-block plan, process identity, connection endpoints, first and repeated intervals, and every failed attempt. A passing trace run or node timing does not complete the separate public tier.
+Read `report.md` for the median and inclusive quartiles of the within-block cost ratios for scalar/original, native/scalar and native/original. The denominator is the cost per completed operation in the same block. A ratio below one favors the numerator. Inspect `report.json` for `complete`, `all_ratios_resolved` and per-sample issues. A zero server CPU tick count can leave a ratio unresolved even after complete collection. Keep raw attempts, failures and timeouts with the plan. Report node wall time, node process CPU, HTTP client wall time and server CPU separately for each boundary.
 
 ## Five-arm stored-query entrypoint
 
-`public_link.py` reuses the stored fixture, twelve public cases and request timing above for the separate C/Rust linking comparison. Its explicit manifest contains absolute paths:
+The [five-arm driver](public_link.py) uses the same public fixture, queries and timing boundaries. It consumes independently built executables. The [original build report](link-results/README.md#what-ran) identifies the policy and runtime revision, compiler flags and frontend provenance limits. The [HTTP report](stored-link-results/README.md) links the corresponding absolute and paired results. The three-arm builder and analyzer above use a different set of arms and block count.
+
+Set `manifest` to a JSON file containing absolute paths to the fixture creator, five release binaries and their build receipts.
 
 ```json
 {
@@ -96,8 +145,16 @@ Use the scripts' `--help` output for paths and options. Choose and record CPU ma
 }
 ```
 
-Run `prepare`, `validate`, then `plan` with the same work directory and `--manifest`. Planning writes three balanced ten-order cycles: 30 blocks per case, 360 groups and 1,800 planned servers. `measure` consumes that stored plan and additionally requires `--server-cpus`, `--client-cpu` and `--seek-proof`. The proof must contain all 30 arm/cursor-case observations tied to these timing paths; use diagnostic builds that preserve each arm's actual compiler/link flags. The original three-arm `seek.py build` settings are not the five-arm build recipe.
+Set `link_diag` to the directory with diagnostic builds made with each arm’s actual compile and link flags. Its `prepared.json` identifies each `arms[ARM].timing_binary`, and `diagnostic-binaries.json` identifies each `arms[ARM].path`. The `seek` stage collects the 30 constructor observations from those executables.
 
-After validation, run `public_link.py seek WORK --manifest MANIFEST --diagnostics DIAGNOSTICS`. The diagnostic directory supplies `prepared.json` with `arms[ARM].timing_binary` and `diagnostic-binaries.json` with `arms[ARM].path` for all five arms. The collector checks the six cursor queries per arm on fresh fixture copies, records actual rows and constructor fields, and writes `DIAGNOSTICS/seek-proof.json`. It consumes saved executables and does not build them.
+```sh
+five="$work/five"
+python3 "$d/public_link.py" prepare "$five" --manifest "$manifest"
+python3 "$d/public_link.py" validate "$five" --manifest "$manifest"
+python3 "$d/public_link.py" seek "$five" --manifest "$manifest" --diagnostics "$link_diag"
+python3 "$d/public_link.py" plan "$five" --manifest "$manifest"
+python3 "$d/public_link.py" measure "$five" --manifest "$manifest" \
+  --seek-proof "$link_diag/seek-proof.json" --server-cpus "$server_cpus" --client-cpu "$client_cpu"
+```
 
-Each server still runs one first request, three untimed warmups and 64 repeated requests. Completion is recorded only after every server returns successfully, and references the executed plan in `measured/`. Server and phase receipts retain adjacent UTC and monotonic/performance-counter observations without assuming synchronized clocks. This entrypoint adds benchmark tooling, not a stored-query performance result or a language/ABI change.
+`planned.json` contains three balanced ten-order cycles, giving 30 blocks per case. After successful execution, `complete.json` records 360 groups, 1,800 servers and the paths to the executed plan and protocol. UTC and monotonic observations are adjacent readings from separate clocks. Use the recorded performance-counter intervals for elapsed time.

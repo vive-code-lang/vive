@@ -1,59 +1,52 @@
 # Run a checked Vive registry from the terminal
 
-This terminal program exposes the bounded collection registry through a command protocol. Build it first, then use the examples below to send commands and inspect replies.
+`defradb-words` reads one line at a time, executes it against a [word registry](../README.md) and flushes a reply. Each of its two collections can hold two rows, each with two unsigned decimal words. Selectors and handles belong to the registry. The process starts empty unless you open a journal.
 
-`defradb-words` keeps one in-memory registry alive while reading commands from standard input. The native emitter compiles the session, registry and document table from Vive. The C adapter reads a command and prints a response. Its two foreign functions receive only scalar words. The build grants those two functions to the local `stdio.vive` module. The database operations receive no foreign resources.
+## Build and write a row
 
-Build from the Vive repository root, with its `nativeC` executable already built.
+Run from the Vive root using the [Core toolchain](../../../../core/README.md) and Clang. The build compiles the registry and session from Vive. Only the `stdio.vive` module receives the two scalar foreign functions for terminal I/O. [Build script](build.sh)
 
 ```sh
+(cd core && lake build nativeC)
+src=ports/defradb/bootstrap_collections/command_client
 out=$(mktemp -d)
-ports/defradb/bootstrap_collections/command_client/build.sh core "$out"
-"$out/defradb-words"
-```
-
-Each input line gets one flushed response. For example, enter the following lines.
-
-```text
+VIVE_STDLIB="$PWD/core/std" "$src/build.sh" core "$out"
+"$out/defradb-words" <<'COMMANDS'
 collection 0
-collection 1
-insert 0 0 11 13
-insert 1 0 29 31
-update 0 0 41 13
-get 1 0 0
-delete 1 0
-get 1 0 0
-insert 1 0 83 31
-get 0 0 0
-get 1 0 0
+insert 0 1 11 13
+update 0 1 41 13
+get 0 1 0
+delete 0 1
+get 0 1 0
+COMMANDS
 ```
 
-The four reads return `value 29`, `refused`, `value 41` and `value 83`. Successful collection creation and writes return `ok`. A request with the wrong syntax or an embedded NUL byte returns `invalid` and leaves the registry unchanged. End-of-file closes the registry.
+The writes return `ok`. The first read returns `value 41` and the second returns `refused` because the row was deleted. For an interactive session, launch `"$out/defradb-words"` and send EOF to close it.
 
 | Command | Arguments |
 | --- | --- |
-| `collection` | collection selector |
-| `insert`, `update` | collection selector, document handle, first word, second word |
-| `delete` | collection selector, document handle |
-| `get` | collection selector, document handle, zero-based field position |
+| `collection` | Collection selector |
+| `insert`, `update` | Collection, handle, first word, second word |
+| `get` | Collection, handle, zero-based field position |
+| `delete` | Collection, handle |
+| `scan` | Collection, start handle, projected field |
+| `scan-eq` | Collection, start handle, projected field, predicate field, expected word |
 
-Selectors and handles are local to this process. There are two collection slots and two document slots per collection. The sample input accepts two unsigned decimal word fields per document. Document IDs, GraphQL, disk persistence and the formal bootstrap interchange format have their own interfaces.
+A malformed line or embedded NUL returns `invalid` and leaves the registry intact. A well-formed command that cannot be applied returns `refused`.
 
 ## Ordered reads
 
-Use `scan COLLECTION START FIELD` to read the first live row at or after the inclusive local handle `START`. Use `scan-eq COLLECTION START FIELD MATCH_FIELD WORD` to require equality on another field, or on the projected field itself. Both return `row HANDLE PRESENT VALUE`. A present field has flag 1, including a stored zero. An absent projected field has flag 0 and value 0. An absent predicate field skips the row. To continue, start at the returned handle plus one. Exhaustion or an absent collection returns `refused`.
-
-Run the [example session](scan-example.txt) through the built client.
+`scan` finds the first live handle at or after the start. `scan-eq` also requires a matching field value. A missing predicate field skips the row. To continue, start at the previous handle plus one. Exhaustion and an absent collection return `refused`. A hit returns `row HANDLE PRESENT VALUE`.
 
 ```sh
-"$out/defradb-words" < ports/defradb/bootstrap_collections/command_client/scan-example.txt
+"$out/defradb-words" < "$src/scan-example.txt"
 ```
 
-The first two scans read the same document. They return `row 0 1 0` for its stored zero and `row 0 0 0` for its missing field. The equality read returns `row 1 1 29`. After updating, deleting and reusing the lower handle, the final two reads return `row 0 1 83` from collection 0 and `row 0 1 71` from collection 1.
+The first two scans return `row 0 1 0` for a stored zero and `row 0 0 0` for an absent field. The equality scan returns `row 1 1 29`. After update, delete and reuse, the last two reads return `row 0 1 83` and `row 0 1 71` from different collections. [Input session](scan-example.txt)
 
 ## Reopen a local word registry
 
-Pass `--journal PATH` to keep accepted mutations in one private, versioned file. The supplied file must be a regular file. The client refuses a symbolic link at the final path component and holds an exclusive advisory lock until it exits. This example runs a writer and a separate opener against the same file.
+Use the same `--journal PATH` across processes. In the build shell, write to a fresh journal and read it from a separate opener.
 
 ```sh
 dir=$(mktemp -d)
@@ -61,12 +54,15 @@ printf 'collection 0\ninsert 0 1 1 29\nupdate 0 1 1 83\n' | "$out/defradb-words"
 printf 'scan 0 0 1\n' | "$out/defradb-words" --journal "$dir/words"
 ```
 
-When the path is absent, the client publishes a complete, locked inode without replacing another creator. Linux filesystems with `O_TMPFILE` use a link from the open descriptor. On other filesystems the initializer records the expected inode in a directory attribute before moving the staged file. A cold reader checks this intent, including after a killed creator. A clean first open leaves one writable journal name. The shared protocol describes how a pending intent scopes recovery. [Journal publication](../../bootstrap_typed_client/README.md)
+The writer prints three `ok` replies and the opener prints `row 1 1 83`. The client replays accepted mutations before reading stdin. It appends and synchronizes each successful write before sending `ok`. Reads, refusals and malformed requests append nothing. A write can survive an interrupted reply.
 
-The writer prints three `ok` replies. The opener prints only `row 1 1 83`. Each open replays complete mutations through the same checked Vive session before consuming stdin. Reads, malformed requests and refused mutations leave the file unchanged. A successful mutation is appended and synchronized before the program attempts its `ok` reply. An abrupt exit can leave a complete accepted mutation whose terminal reply the caller never received.
+The journal is a regular file. The client refuses a symlink at the final path component and holds an exclusive advisory lock until exit. Each opener verifies the locked inode at the given name and syncs its parent directory. For publication of a new file and recovery after an interrupted creation, see the [shared journal protocol](../../bootstrap_typed_client/README.md#publish-a-journal-file).
 
-Each durable opener checks that the name still identifies the locked file and syncs its containing directory before replay. A cold opener retries this step even when an earlier creator left a complete file at that name. The containing directory must be readable and support `fsync`.
+| Word journal component | Encoding |
+| --- | --- |
+| Header | 20 ASCII bytes, `VIVE-WORD-JOURNAL 1\n`, ending in a newline |
+| Record | 40 bytes, five little-endian u64 words for operation, collection, handle and both fields |
+| Operations | 1 create collection, 2 insert, 3 update, 4 delete. Unused words are zero. |
+| Capacity | 4,096 mutations. A further accepted mutation ends the session before acknowledgement. |
 
-A new journal starts with the 20 ASCII bytes `VIVE-WORD-JOURNAL 1\n`, where `\n` denotes one newline. Each 40-byte record stores the operation, collection selector, document handle, first field and second field as five little-endian unsigned 64-bit words. Operation codes 1, 2, 3 and 4 denote collection creation, insert, update and delete. Unused words are zero. The limit is 4,096 complete mutations. A further accepted mutation at the limit ends the session before printing a success reply.
-
-On restart, fewer than 40 trailing bytes form an incomplete final record. The opener trims that suffix only after the header and every complete record have been accepted. It refuses an unversioned existing file, a malformed full record, a semantically refused history, or an oversized file. An error ends the session before reading terminal commands. The format covers process restarts with this word client. Formal DefraDB interchange and power-loss recovery have separate acceptance requirements.
+Startup trims a partial last record only after validating the header and replaying all complete records. An unversioned file, malformed full record, refused history or oversized file stops the opener before stdin. The example above checks process restart. Power-loss recovery and DefraDB interchange require independent qualification.

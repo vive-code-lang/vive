@@ -1,74 +1,140 @@
 # Deques, maps and sets of owned values
 
-These collections store and transfer owned values through checked procedures. Import a collection relative to your source file. Its representation is private, and its operations are ordinary generic Vive procedures:
+A collection owns each element you insert. To inspect an element, borrow it through a shared view. To edit a move-only element, open its slot, take the value and close the slot with the edited value. To remove an element, take it out permanently and handle its disposal yourself. Core checks who owns the value on both the success and refusal exits of each call.
 
-| Library | Public operations | Ownership on success |
+| If you need to… | Import in a Core file | Start with |
 | --- | --- | --- |
-| [Deque<T>](owned_deque.vive) | `deque_init`, `deque_push_front/back`, `deque_pop_front/back`, `deque_rotate_left/right`, `deque_reserve`, `deque_reserve_exact`, `deque_make_contiguous`, `deque_append`, `deque_split_off`, `deque_len`, `deque_len_ref`, `deque_get/front/back`, `deque_open/close`, `deque_drop`, `deque_release_empty` | Push moves the item in; pop moves the resident item out. Indexed open/close permits reading or editing a resident item. |
-| [HashMap<K,V>](owned_hash_map.vive) | `map_init`, `map_put`, `map_merge`, `map_insert`, `map_contains`, `map_get`, `map_get_key_value`, `map_get_bytes`, `map_get_key_value_bytes`, `map_open/close`, `map_entry`, `map_occupied_key/remove`, `map_vacant_key/insert/close`, `map_scan_next`, `map_into_iter/next/len/release_empty`, `map_release_empty`, `map_take_entry`, `map_remove`, `map_len`, `map_drop` | Put replaces the value of an equal key and keeps the original key. Insert keeps the original pair on a duplicate, drops the incoming pair, and returns an inserted flag. |
-| [HashSet<K>](owned_hash_set.vive) | `set_init`, `set_insert`, `set_replace`, `set_replace_result`, `set_contains`, `set_get`, `set_get_bytes`, `set_take`, `set_erase`, `set_len`, `set_drop` | Duplicate insert drops the incoming key and returns zero. Take returns the original stored key; erase drops it. |
+| Process items in order, with access at either end | [`owned_deque.vive`](owned_deque.vive) | [Use a deque](#use-a-deque) |
+| Associate an owned value with a key | [`owned_hash_map.vive`](owned_hash_map.vive) | [Use a hash map](#use-a-hash-map) |
+| Track membership or recover the stored key | [`owned_hash_set.vive`](owned_hash_set.vive) | [Use a hash set](#use-a-hash-set) |
 
-Failed allocation during insertion leaves both the collection and the incoming values with the caller. A membership query, successful or not, keeps its query key. On a hit, `map_take_entry` returns the original stored key **and** its value; `map_remove` drops the stored key and transfers the value. A miss leaves the outputs vacant. Dropping a collection drops everything still in it. The [example](../examples/owned-collections.vive) passes a record containing an owned payload through a deque and a map:
+Resolve these imports relative to your source file. For the Surface module `import std.map as table;`, see [generic maps and borrowed fields](map.md). For ordered key traversal, see [ordered maps and sets](btree.md).
+
+## Follow one packet through the collections
+
+After [building the Core compiler](../README.md#try-it), run the [packet example](../examples/owned-collections.vive) from the repository root.
 
 ```sh
-lake exe vive run examples/owned-collections.vive
-# {"status":"ok","result":42}
+core/.lake/build/bin/vive run core/examples/owned-collections.vive
 ```
 
-**Draining and consuming a deque.** `deque_drain` takes a half-open range from an owned deque. An invalid range returns the original deque. An exhausted drain can return the surviving deque in logical order. `deque_drain_discard` disposes of all unread range items and the surviving deque, including its backing. The separate [consuming iterator](deque_into_iter.vive) transfers the entire deque; `deque_into_discard` disposes of all unread items and frees its backing. These destructive closes require disposable residents. See the [range-drain replay](../../surface/tests/stdlib/deque-drain/QUALIFIED.md) and the [consuming replay](../../surface/tests/stdlib/deque-into/QUALIFIED.md).
+The expected result is `{"status":"ok","result":42}`. Follow the owned array in the example to see where 42 comes from.
 
-**Reading a deque.** `deque_get`, `deque_front` and `deque_back` borrow elements through a shared reference to the ring. Indices are relative to the logical front, including across the physical wrap. An empty end or an out-of-range index returns the failure exit. `deque_len_ref` can read the length while an element is borrowed. All element references must end before pushing, popping or otherwise editing the deque. [Wrapped read histories](../bench/deque-gap/check_reads.py)
+1. `main` packs the ID 7 and a one-word array containing 35 into a `Packet`. `queue_edit` pushes it into an empty deque.
+2. `deque_open` takes the packet out of slot 0. The returned ticket owns the deque while the caller adds the ID to the array's first word. `deque_close` puts the packet back into its slot and returns the deque.
+3. `deque_pop_front` transfers the edited packet to the caller. `map_put` stores it under key 7. The program also records that ID in a set. `lookup` opens the map entry, reads 42 and closes it.
 
-**Resources in a deque.** A push moves its element into the ring or returns the original element and deque on refusal. This works even when the element requires explicit settlement. Pop and settle each element, then call `deque_release_empty` to release the backing store. Its failure exit returns a nonempty deque intact. Growing a wrapped ring relocates its prefix or suffix within the reserved backing. A zero head requires no relocation. This preserves the logical sequence and leaves the ring unchanged if allocation fails. Rotating left or right by at most the length retains all owners and allocates nothing. A full ring changes only the head. With spare capacity, the shorter side moves into vacant cells. An excessive count refuses before any move. [Resource lifecycle checks](../bench/deque-gap/README.md)
+Follow the `else` labels in `queue_edit` for the refusal paths. If the push fails, the caller still has the queue and the packet. If opening fails, the queue owns the packet. If reading the array fails after opening, the caller holds the array and the ticket separately. The cleanup at each label follows those ownership transfers.
 
-**Moving between deques.** `deque_append` moves the donor's elements to the logical back of the receiver. The donor keeps its allocation and can be filled again. `deque_split_off` moves the suffix beginning at the requested logical index into a new deque. A cut at the length returns an empty suffix without allocating. An out-of-range cut preserves the original deque. `deque_reserve` takes an additional element count and grows geometrically. `deque_reserve_exact` takes the same count and, when growth is needed, grows only to the current length plus that count. A request that already fits retains the allocation. Overflow or refused allocation preserves the original allocation and elements. These operations accept elements that require explicit settlement. [Rust comparison and transfer checks](../bench/deque-transfer/README.md) · [Exact-reserve histories and original costs](../bench/deque-exact/README.md)
+## Use a deque
 
-`deque_truncate` disposes of the suffix from front to back. A length at or beyond the current length leaves the deque unchanged. `deque_clear` empties it, resets its head and keeps its capacity for refill. Both calls require a disposable element type. [Suffix tests and measurements](../bench/deque-truncate/README.md)
+`deque_init` reserves a ring for `Deque<T>`. Index 0 always denotes the logical front, including when the ring wraps in storage. `deque_len` and `deque_len_ref` read the number of live elements. `deque_capacity_ref` reads the number of slots. [Ring implementation](owned_deque.vive)
 
-`deque_make_contiguous` preserves the logical sequence, capacity and original owners. After conversion its first physical run contains every resident. The second is empty. [Conversion and costs](../bench/deque-contiguous/README.md)
+| Task | Operations | Contract |
+| --- | --- | --- |
+| Queue an item | `deque_push_front`, `deque_push_back` | Success transfers the item to the ring. Refused growth returns the deque and the item. |
+| Take an item | `deque_pop_front`, `deque_pop_back`, `deque_remove` | Success transfers the resident. An empty end or invalid index refuses with the deque intact. |
+| Inspect a resident | `deque_front`, `deque_back`, `deque_get` | The result borrows the deque. You can read its length through the same view. End the loan before editing the deque. [Read histories](../bench/deque-gap/check_reads.py) |
+| Change a resident | `deque_open`, `deque_close` | Open yields the actual element and a ticket. Close returns the deque after restoring the same slot. [Indexed edits](../bench/deque-index-shifts/README.md) |
+| Walk a range | `deque_iter`, `deque_range` | Advance from either end of one unvisited interval. For edits, import [`deque_iter_mut.vive`](deque_iter_mut.vive) and use `deque_iter_mut` or `deque_range_mut` and restore each item before advancing. [Shared ranges](../bench/deque-range/README.md) · [Mutable visits](../bench/deque-mut/README.md) |
+| Rotate | `deque_rotate_left`, `deque_rotate_right` | A count through the length is valid. A larger count refuses before moving any item. A full ring changes just its head. With spare capacity the shorter side moves. [Rotation checks](../bench/deque-rotate/README.md) |
+| Inspect the physical layout | `deque_runs`, `deque_run_get`, `deque_make_contiguous` | The two shared runs compose the logical sequence. Index each run from zero. Making the deque contiguous puts all residents in the first run and preserves capacity. [Conversion](../bench/deque-contiguous/README.md) |
+| Search a sorted ring | `deque_lower_bound`, `deque_upper_bound`, `deque_binary_search` | Import [`deque_search.vive`](deque_search.vive). Bounds are logical partition indices. Binary search reports the first equal index and a found flag, or the insertion index on a miss. [Search and comparator examples](../bench/deque-search/README.md) |
 
-`deque_runs` opens two shared ranges in logical order. Each stores a physical start and length tied to the originating deque. `deque_run_get` checks the run-relative index and returns a reference to the resident element. On a sorted ring, `deque_lower_bound` and `deque_upper_bound` give the two partition indices. `deque_binary_search` returns the first equal index and a found flag, or the insertion index on a miss. The search compares borrowed values by their declared order. [Sorted ring search](../bench/deque-search/README.md)
+### Grow, split or empty a deque
 
-**Borrowed lookup.** `map_get_key_value` returns references to the stored key and value. `map_get` returns the value alone, and `set_get` returns the stored key. All three take a shared reference to the collection and another to a query of the same key type. The result borrows the collection, so the caller can free an independent equal query before using the resident data. The checker keeps the collection immutable while the result is live. [Borrowed lookup examples](../bench/borrowed-hash/collections.vive)
+`deque_reserve` and `deque_reserve_exact` take an **additional** count. If it fits, the deque keeps its allocation. Otherwise the first grows geometrically and the second requests the current length plus the additional count. Exact growth allows capacities between powers of two. If the ring wraps, growth relocates a physical run to keep the logical order. Overflow or allocation refusal preserves the original allocation and elements. End and indexed access take O(1) time. Push takes amortized O(1) time with geometric growth. [Exact-reserve histories](../bench/deque-exact/README.md)
 
-**Choosing a hash procedure.** Import `hash_policy.vive` for both `PolicyMap<K,V,P>` and `PolicySet<K,P>`. Each collection owns a builder of type `P`. In the module that declares the builder, bind `policy_hash<P,K>` to an ordinary procedure. In the word-key example, `rotating` borrows the installed `RotateBuilder` and the key, and returns a word digest on success. Equal keys must give the same digest under that builder. [Builder implementations](../bench/hash-bound/policies.vive)
+`deque_append` moves the donor's elements onto the back of the receiver. The emptied donor keeps its allocation. `deque_split_off` returns the suffix starting at the requested index. A cut at the length returns an empty deque without allocating. A cut beyond the length refuses. Both operations support elements with obligations that the caller must explicitly settle. [Transfer checks](../bench/deque-transfer/README.md)
+
+Choose the close operation according to what you need to recover.
+
+| Operation | Result |
+| --- | --- |
+| `deque_truncate`, `deque_clear` | Truncate disposes of the suffix in logical order and accepts a length greater than or equal to the current length. Clear resets the head and retains capacity for refill. Both require disposable elements. [Suffix tests](../bench/deque-truncate/README.md) |
+| `deque_drain` | Take a half-open range `[first, stop)`. Invalid bounds return the original deque. `deque_drain_finish_empty` returns the surviving deque once all selected elements have been taken. `deque_drain_close` disposes of unread selected elements and returns the survivors. `deque_drain_discard` also disposes of the survivors and frees the backing. [Range-drain replay](../../surface/tests/stdlib/deque-drain/QUALIFIED.md) |
+| `deque_into_iter` | Consume the entire deque. `deque_into_remaining` recovers the unvisited items as a deque. `deque_into_discard` disposes of them and frees the backing. [Implementation](deque_into_iter.vive) · [Consuming replay](../../surface/tests/stdlib/deque-into/QUALIFIED.md) |
+| `deque_filter` | Inspect, keep, replace or remove each resident. Closing early returns the deque with the unvisited suffix intact. [Retention checks](../bench/deque-filter/README.md) |
+| `deque_drop`, `deque_release_empty` | Drop disposes of every remaining element. For an element that requires settlement, pop and settle or transfer each owner, then release the empty deque. Premature release returns the nonempty deque. [Resource lifecycle](../bench/deque-gap/README.md) |
+
+## Use a hash map
+
+`map_init` reserves space for a number of live bindings in `HashMap<K,V>`. Choose the write operation by deciding what should happen when a key is already present. For a new key, allocation refusal returns the map, offered key and value. [Map implementation](owned_hash_map.vive)
+
+| Operation | Existing key | Missing key |
+| --- | --- | --- |
+| `map_insert` | Keep the resident pair, dispose of the offered pair and return `inserted = 0`. | Insert the offered pair and return `inserted = 1`. |
+| `map_put` | Keep the original key, replace its value and dispose of the old value and offered key. | Insert the offered pair. |
+| `map_merge<P,K,V>` | Call the bound `map_merge_values<P,V>` with a shared resident and an editable proposal. Success installs the proposal as in `map_put`. Refusal keeps the resident and returns the key and current proposal. | Insert the proposal directly. [Counting client](../../examples/benchmarks-game/k-nucleotide.vive) |
+| `map_entry` | `Occupied` holds a ticket and the original value. The ticket owns the resident key. The equal candidate is disposed of. | `Vacant` holds a ticket with the candidate key and the probe position. |
+
+### Edit one binding or several
+
+`map_open map query ticket value` extracts an existing value and retains the query. A miss returns the map. On a hit, the ticket owns the map, stored key, cached hash and bucket index. `map_close ticket value map` restores that slot without another hash or allocation. The map becomes accessible again after close. For a disposable ticket, dropping it destroys the remaining table and key. The extracted value stays with the caller. [Packet lookup](../examples/owned-collections.vive)
+
+Use `map_entry` if the absence of a key should lead to insertion. Match its `HashMapLookup<K,V>` result immediately or store it for a later decision.
+
+- With `Occupied`, call `map_close` to restore the original or a replacement value. `map_occupied_remove` returns the map and resident key. The caller already holds the value.
+- With `Vacant`, call `map_vacant_close` to recover the map and candidate, or `map_vacant_insert` to install a value. Refused growth returns the ticket and value for retry.
+- `map_occupied_key` and `map_vacant_key` lend the ticket's key. End that loan before closing the ticket. For values requiring settlement, remove and settle each resident, then call `map_release_empty`. [Entry and resource checks](../bench/map-entry/README.md)
+
+`map_get_disjoint_mut` accepts a slice of queries and returns a ticket plus value slots in query order. Missing keys leave vacant slots. Two queries resolving to the same resident cause refusal before any resident moves. Return values in the occupied positions to `map_disjoint_close` to recover the map. [Disjoint lookup](../bench/hash-disjoint/README.md)
+
+### Traverse or drain a map
+
+| Task | Calls and ownership |
+| --- | --- |
+| Read pairs | Start `map_scan_next` at word position zero and pass the same shared map on each step. Multiple positions and returned loans can coexist. Start a fresh scan after mutation. For a typed position with a remaining count use `map_iter`. [Borrowed iteration](borrowed-iteration.md) |
+| Edit values | `map_iter_mut` lends the key and transfers one value at a time. Return the edited value with `map_iter_mut_put` before advancing. `map_values_mut` exposes just values. [Mutable scan](../bench/map-mut/README.md) |
+| Keep or extract pairs | `map_filter_next` yields the value and a visit. Keep restores a value. Take transfers the key as well. Closing early preserves unvisited entries. [Filtering](../bench/map-filter/README.md) |
+| Consume pairs | `map_into_iter` takes the table. `map_into_next` transfers a key and value, and `map_into_len` counts unread pairs. `map_into_release_empty` closes an exhausted iterator or returns a nonempty iterator on refusal. [Consuming iteration](../bench/map-iteration/README.md) |
+| Consume one field | `map_into_keys` and `map_into_values` transfer the selected field at each step and dispose of its partner. `map_into_projection_len` counts unread pairs. `map_into_projection_pairs` recovers both fields of the remaining entries. |
+| Empty a table for reuse | `map_drain_next` transfers each pair from a `map_drain`. After the last transfer, `map_drain_finish_empty` returns the empty map at its original capacity. For disposable entries, `map_drain_close` disposes of any unread pairs and returns the map. `map_into_discard` and `map_drain_discard` also free the backing. [Drain checks](../bench/hash-drain/README.md) |
+
+## Use a hash set
+
+`set_init` reserves space for `HashSet<K>`. `set_contains` tests membership while preserving the query. `set_insert` transfers a new key on success. On a duplicate it keeps the resident, disposes of the offered key and returns `inserted = 0`. Refused growth returns the set and the offered key. [Set implementation](owned_hash_set.vive)
+
+Use `set_replace` to keep the **offered** key when two equal keys own distinct allocations. Inserting a new key takes the success exit. Both displacement and refused insertion return a `HashSetReturned<K>` on the other exit. Pass it to `set_replace_result`. Its success exit gives you the displaced resident, and its refusal exit gives you your original candidate. [Replacement histories](../bench/hash-set-replace/README.md)
+
+`set_take` transfers the original stored key, and `set_erase` disposes of it. For a predicate walk, open `set_filter`, borrow each key with `set_filter_item` and choose `set_filter_keep` or `set_filter_take`. `set_filter_close` returns the set with unvisited residents intact. `set_clear` disposes of residents and keeps capacity. `set_drop` also frees storage. [Filtering](../bench/hash-filter/README.md) · [Set algebra](../bench/set-algebra/README.md) · [Capacity and clear](../bench/hash-storage/README.md)
+
+## Look up and remove by a borrowed key
+
+A shared lookup lends the resident from the **collection**. You can release an independently owned query as soon as lookup returns. End the result loan before editing the collection. For `PackedBytes` keys, pass a byte view or a checked window such as `query[start,count]`. Lookup hashes the window directly and allocates nothing. [Typed lookup examples](../bench/borrowed-hash/collections.vive) · [Packed-byte queries](../bench/packed-lookup/README.md)
+
+| Task | Shared `ref<K>` query | Byte query for `PackedBytes` |
+| --- | --- | --- |
+| Borrow map key and value | `map_get_key_value` | `map_get_key_value_bytes` |
+| Borrow map value | `map_get` | `map_get_bytes` |
+| Borrow set key | `set_get` | `set_get_bytes` |
+| Remove and transfer map key and value | `map_remove_entry` | `map_remove_entry_bytes` |
+| Dispose of map key and transfer value | `map_remove_ref` | `map_remove_bytes` |
+| Remove and transfer set key | `set_take_ref` | `set_take_bytes` |
+| Remove and dispose of set key | `set_erase_ref` | `set_erase_bytes` |
+
+Removal preserves the query and searches once. A miss leaves its outputs vacant. The operations that dispose of the key require an implicit key disposer. For a query held as a `K` place, `map_take_entry` transfers both residents and `map_remove` transfers the value after disposing of the key. `map_contains` preserves its query on either exit.
+
+## Choose how keys compare
+
+The default tables use structural keys. A `K:key` can be a word, an owned word array or a record of key fields. Equality examines word values, array lengths and contents, and record fields in declaration order. Independently allocated keys can compare equal. A structural key excludes buffers and indexed storage, including inside a record. The map value type has no key bound. Full-hash collisions require a content comparison. The default deterministic hash is intended for trusted inputs. [Structural key library](structural_keys.vive)
+
+For a custom policy, import [`hash_policy.vive`](hash_policy.vive). A `PolicyMap<K,V,P>` or `PolicySet<K,P>` owns its builder `P`. In the builder's module, bind `policy_hash<P,K>` to a procedure that borrows the builder and key and returns a word digest. The [word-key example](../bench/hash-bound/policies.vive) installs its rotating hash with this binding.
 
 ```vive
 bind policy_hash<RotateBuilder,word> rotating
 ```
 
-The map and set resolve `policy_hash<P,K>` and `policy_equal<P,K>` on the same policy. The defaults hash and compare structural keys. Bind both operations to define a different equivalence relation. Equal keys must have the same digest. Rehash uses each resident's cached digest. [Custom equality and hash](../tests/integration/place_values/policy.vive)
+Bind `policy_equal<P,K>` as well when the equivalence relation changes. Equal keys must produce the same digest under the installed builder. Rehash uses cached digests. On refusal, `policy_map_try_insert` returns its offered pair and a `duplicate` flag. The flag is 1 for an existing key and 0 for a hash or insertion refusal. A duplicate `policy_set_insert` disposes of its candidate and succeeds with `inserted = 0`. A refused insertion returns the candidate. [Custom equality and hash](../tests/integration/place_values/policy.vive) · [Policy callers](../bench/hash-bound/words.vive)
 
-Use `map_merge<P,K,V>` to insert a proposal or combine it with an existing value in one lookup. Bind `map_merge_values<P,V>` to a function that borrows the resident and edits the proposal. On a hit, success exchanges just the value field and drops the old value and incoming key. A refused policy leaves the map untouched and returns the key and the current proposal. A missing key skips the policy. See the [counting example](../../examples/benchmarks-game/k-nucleotide.vive).
+## Storage, costs and evidence
 
-`map_entry` returns a `HashMapLookup<K,V>`. Its `Occupied` case owns the entry and the previous value. Its `Vacant` case owns the vacant entry and candidate. Match the call directly or store the result for later.
+The map stores the digest, key and value in one bucket allocation. It probes linearly, grows before crossing 75% occupancy and closes deletion holes by shifting entries backward. A word key's placement digest is the low 64 bits of its product with 11400714819323198485. The high half of the product of the digest and bucket count selects the home bucket. This spreads consecutive and aligned IDs across the table. Other keys use their structural hash. Growth reserves replacement storage before transferring any residents. [Map source](owned_hash_map.vive) · [Reserve and shrink](../bench/hash-resize/README.md)
 
-On refusal, `policy_map_try_insert` returns the map and the original offered key and value. Its `duplicate` output is 1 for an existing key and 0 for a hash or insertion refusal. A duplicate `policy_set_insert` drops the offered key and succeeds with `inserted = 0`. On refusal the caller retains the set and the key. Successful lookup results borrow the collection, so the caller can release an independently owned query before reading the resident key or value. [Checked map and set callers](../bench/hash-bound/words.vive)
+The set uses a chain of indexed slots. For N slots, the directory has 2N bucket heads followed by N next links. Links store slot index plus one, with zero ending a chain. Removal puts the slot on a free list and preserves the other resident positions. Zero reservation needs no backing. Positive reservations round up to a power of two with a minimum of four slots. Insertion into a full nonempty set requests four times its capacity. Dense growth reserves cells and builds a new directory. Compaction builds both replacement stores. Allocation refusal precedes any resident transfer. Rehash visits the keys and can temporarily require both generations of storage. [Set source](owned_hash_set.vive) · [Directory allocation](hash_table_storage.vive)
 
-**Iterating a map.** Start a shared scan with a zero word position. Pass the same shared map and position to `map_scan_next` for each pair. Keys and values borrow the map directly, so several pairs and independent scan positions can coexist. After mutating the map, start a new scan. For consuming iteration, `map_into_iter` transfers the bucket bank to an iterator and `map_into_next` yields the original key and value. `map_into_len` reports exactly how many pairs remain. `map_into_release_empty` closes an exhausted iterator and preserves a nonempty one on refusal. [Iteration and custody checks](../bench/map-iteration/README.md)
+For fixed-size keys and well-distributed hashes, lookup and removal take expected O(1) probes, and insertion takes amortized O(1). Collisions can require O(n) probes. Hashing and equality also pay for the key data they inspect. Hash iteration order is unspecified.
 
-`map_drain` also takes the entire map, but `map_drain_finish_empty` can return the empty map with its capacity retained. `map_into_discard` and `map_drain_discard` instead dispose of unread pairs and free the backing; they require disposable keys and values.
+The compiler derives record traversal for `value.hash` and `value.eq` as ordinary checked procedures before interpretation or emission. `ref.hash` folds the same words from an immutable key and supports nested field loans. The structural digest is independent of word-key bucket placement. `slots<T>` holds one element or a vacancy at each index. `slots.move` checks both endpoints before transferring an element. The [Lean storage model](../Vive/OwnedSlots.lean) proves ownership conservation for its modeled moves and disposal. The full collections, derivation pass and native adapters have behavioral checks. [Collection conformance](../bench/owned-collections/check.py) · [Derived-key checks](../bench/derived-keys/check.py) · [Recorded C++ and Rust lifecycle measurements](../bench/owned-collections/README.md)
 
-**Occupied and vacant entries.** `map_entry` returns an occupied ticket and the original value on a hit. The caller can put a value back with `map_close` or remove the binding with `map_occupied_remove`. A miss returns a vacant ticket holding the candidate key and its cached probe position. The caller can recover the candidate with `map_vacant_close` or insert a value with `map_vacant_insert`. Refused growth returns that same ticket and value. These operations, keyed removal and `map_release_empty` support values that require explicit settlement. [Resource histories and relocation proof](../bench/map-entry/README.md)
-
-**Reading a move-only element.** On a hit, `map_open map query ticket value` returns the actual resident value. The private ticket owns the map, the original stored key, its hash and the index of the temporarily vacant bucket. The checker rejects another use of the map until `map_close ticket value map` puts the value back in that bucket. Close neither hashes the key nor allocates. `deque_open` uses a logical index and has the same ownership rule. On a miss the collection stays live. Dropping a ticket instead destroys the remaining collection and, for a map, the stored key; the caller still owns the extracted item and must move it or drop it.
-
-**Keys.** A procedure that hashes or compares its type parameter declares it as `K:key`. Words compare by their unsigned value, owned word arrays by their length and contents, and records by their fields in declaration order. Equal records with independent allocations therefore work as lookup keys. Full-hash collisions are resolved by comparing contents. Keys may be nested records of key types; buffers, indexed storage, and records containing them are not key types. Values have no key bound. The deterministic hash is intended for trusted inputs; this release provides neither keyed hashing for hostile input nor user-defined equality.
-
-`value.hash` and `value.eq` request derived procedures. The compiler resolves reachable generic instances, derives record traversal, and checks the resulting ordinary Vive procedures before interpretation or native emission. The scalar and owned-array algorithms live in [structural_keys.vive](structural_keys.vive); the library also passes `vive check` independently. `ref.hash` accepts an immutable structural key and folds the same words in the same order as owning hash. A read-only hash can run with a nested field loan or an unrelated resource awaiting settlement. The compiler checks the derived hash for faulting paths. Both equality outcomes restore the original owned fields. `owner.len` reads the length without moving its owner. No separate C hash or equality implementation is used.
-
-**Implementation and cost.** A deque is a ring whose capacity need not be a power of two; access at either end and by index is O(1), and push is amortized O(1). For a `word` key, the map uses Fibonacci hashing. It caches the low 64 bits of the key times the golden-ratio multiplier, then scales that unsigned digest into the bucket range using the high half of a second product. This spreads consecutive IDs and uses high address bits even at small capacities. The odd multiplier is a permutation of the word space, but bucket collisions are still possible. Other keys keep their structural hash. Table order is unspecified and `value.hash` and `ref.hash` are independent of word placement.
-
-Map keeps its buckets in one allocation. Each occupied bucket holds the cached placement digest, key and value together. For word keys the digest is the Fibonacci product described above; for other keys it is the full structural hash. It probes linearly, grows before crossing 75% occupancy, and closes holes after deletion by shifting resident entries backward. Growth allocates the new table before moving any entries; a refusal leaves the original table intact. Lookup, insert and removal take expected O(1) probes given well-distributed hashes, with O(n) worst case. Hashing or comparing a key also costs the time needed to read its contents.
-
-For `HashMap<PackedBytes,V>`, `map_get_key_value_bytes` returns the resident key and value, and `map_get_bytes` returns the value alone. For `HashSet<PackedBytes>`, `set_get_bytes` returns the resident key. Pass a whole byte view or an interior window such as `query[start,count]`. The call checks the window bounds and allocates nothing. Every returned reference borrows the collection, so callers can reuse a writable query buffer as soon as lookup returns. [Borrowed byte queries](../bench/packed-lookup/README.md)
-
-To remove by `ref<K>`, use `map_remove_entry` for both residents, `map_remove_ref` for the value, `set_take_ref` for the resident key, or `set_erase_ref` to dispose of it. For independently borrowed byte windows on `PackedBytes` collections the corresponding calls are `map_remove_entry_bytes`, `map_remove_bytes`, `set_take_bytes` and `set_erase_bytes`. Each preserves the query and searches once. A miss leaves the output vacant. Value-only map removal and set erase require an implicit key disposer.
-
-`map_into_keys` and `map_into_values` consume the map. Their `_next` operations transfer the original selected field and dispose of the other. `map_into_projection_len` reports the unread count. To recover both fields of the remaining entries, use `map_into_projection_pairs`.
-
-The set stores keys in indexed slots. Its word array holds two bucket heads per slot followed by one link per slot. A nonzero link is a slot index plus one. Lookup walks the bucket chain and compares complete keys. Take unlinks the resident and puts the vacant slot on a free list, so the next insert can reuse it. No deletion moves another key. A zero reservation keeps capacity zero and allocates neither store. A positive reservation rounds up to a power of two, with a minimum of four. First insertion into a zero-capacity set requests four slots. A full nonempty set quadruples its capacity, allocates both replacement stores, then rehashes the resident keys. Either allocation can fail before a resident moves. Growth takes O(n) key hashes and can temporarily hold both generations. A well-distributed hash gives expected O(1) lookup and amortized O(1) insertion for fixed-size keys. Equal full hashes can require O(n) comparisons.
-
-These algorithms live in the three imported files. The compiler supplies generic records, private representations, and `slots<T>`: indexed storage in which each slot is independently vacant or owns one element. `slots.move` checks the source and destination before changing either, even when transferring within one allocation. `owner.from dst a b` creates an owned array directly from word values; failed allocation leaves `dst` vacant. An explicit `fault` is distinct from an ordinary refusal: checked execution destroys the live owners in every active frame and stops. The reference CLI reports the fault location; the scalar native export returns false without writing its output.
-
-The [Lean storage model](../Vive/OwnedSlots.lean) proves ownership conservation for sparse storage, moves and disposal. It does not establish refinement of the checker, derivation pass, native emitter, or the full ring and hash algorithms. Allocation, typed storage and destruction still lower through the C adapter. The [conformance suite](../bench/owned-collections/check.py) exercises those paths through the public compiler, including unequal keys with identical full hashes, growth refusal, entry access and destruction. The [derived-key suite](../bench/derived-keys/check.py) checks fixed hash results, nested/private records, aliasing and ownership through the interpreter and generated code. [Native C++ and Rust measurements](../bench/owned-collections/README.md) include full record lifetimes.
+Ordinary refusal follows the procedure's declared ownership contract. An explicit `fault` stops execution and destroys live owners in the active frames. The reference CLI reports the fault location. The scalar native export returns false and leaves its output unwritten.

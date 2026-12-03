@@ -16,3 +16,11 @@ Callgrind counted the conversion plus reading the flat length and capacity, with
 | 1 | 8 | 16 |
 | 3 | 8 | 18 |
 | 8 | 8 | 18 |
+
+## Check that flattening preserves the backing
+
+The observer records each live allocation before and after converting the rows to one vector. From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run the probe.
+
+```sh
+lake env python3 bench/vector-flatten/check.py "$PWD" "$(mktemp -d)/vector-flatten"
+```

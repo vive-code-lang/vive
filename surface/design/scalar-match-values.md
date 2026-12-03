@@ -1,34 +1,29 @@
 # Scalar match value joins
 
-The next bounded mechanism is a real scalar match value, initially exercised in
-explicit typed bindings followed by ordinary computation. This goes beyond the
-terminal returned-match statement. The frozen packet at `27415b301` uses a
-Positive2..9 result and an equally factored helper control; neither side invents
-a zero or default initializer. Seven pre-change commands meet their forecasts
-with toolsb87: candidate syntax refusal2, control/API0 and both emitted Core
-call modes0. New implementation and runtime qualification remain pending.
+Bind a match result when every arm supplies a value and the function has more
+work to do. In the example below, the body after the match can use `picked`
+regardless of the selected tag. Its domain `Positive = 2..9` makes zero an
+invalid initial value. [Expression match rule](../spec/SPEC.md#s-outcome-016) · [Complete module](../tests/scalar-match-value/candidate.vive)
 
-Use a real Expr.matchValue with the match token, one scrutinee and authored
-arm tags, payload names, arrows and expressions. Require a determined exact
-scalar result cell; literal arm values cannot choose a nominal domain. Resolve a
-known copyable scalar-payload Result/named outcome, check every arm in its own
-payload scope and retain exact nominal/static constant/refusal rules. The first
-scope has explicit resource/owner/host/view/task restrictions until a proper
-unchanged-duty join is implemented and independently qualified. A scalar result
-alone never proves custody neutrality. Numeric schemes gain no match-body grant.
+```vive
+pub run(n:N,mode:Mode)->Out {
+  picked:Positive := match probe(n) {
+    Ok(value) => value;
+    Err(error) => Positive(2/(1-mode));
+  };
+  return Out(picked)+Out(mode);
+}
+```
 
-Reuse the existing Boolean-expression vacant slot and branch-local write/join
-mechanism. Evaluate the scrutinee once and only the selected dynamic arm. Reserve
-storage without initializing it, check/guard the selected value, write the join
-slot, then continue. Trap paths use the existing refusal and never read/publish
-the vacant slot. Restore incoming bound facts before each arm and use conservative
-facts after joining; do not retain the last emitted arm's stronger facts.
+The word lowering reserves a vacant result slot, evaluates `probe(n)` once
+and branches on its tag. Each arm checks its result against `Positive` before
+writing the slot and jumping to the common continuation. With `mode = 1`,
+the `Err` arm traps before reaching that continuation. The `Ok` arm can still
+succeed because its path skips the division. [Lowering in `Aggregate.matchValue`](../../core/Vive/Surface/Aggregate.lean) · [Recorded executions](../tests/scalar-match-value/QUALIFIED.md)
 
-Every expression visitor must account for all arms, calls, effects, lexical
-scopes, source origins, budgets and constant checks. Do not eagerly fold an
-unselected dynamic arm. Preserve expression48/semantic64 and block32 limits.
-No Core instruction, native ABI, unrestricted inference, owning join, native
-proof or performance claim is introduced. Six numeric histories do not qualify
-Bool runtime, temporal side effects or resource lifecycle behavior. Use focused
-checks and actual Core/Reference/native execution; the earlier broad regression
-#459 remains open rather than being replaced by a fabricated full pass.
+The annotation supplies a known result type before the arms are checked.
+It can be omitted here because the declared payload of `Ok` already has type
+`Positive`. A match whose arms contain only bare numeric literals needs a
+type from its context. [When the annotation is optional](match-result-inference.md) · [Joining a record](record-match-values.md)
+
+[Earlier design and implementation notes](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/scalar-match-values.md)

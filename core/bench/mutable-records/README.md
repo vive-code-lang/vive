@@ -6,6 +6,18 @@ The sorter asks the caller to compare two byte windows inside that same descript
 
 Vive's checker ties a mutable position to its exact descriptor. Mutating the underlying bytes directly, passing them around the position, transferring the position to a different view or declaring two live mutable positions on one formal descriptor are errors. Distinct descriptor roots can carry independent positions. The FFmpeg adapter explicitly trusts one private nonescaping foreign leaf. The type checker cannot establish what arbitrary foreign code does with a pointer.
 
+## Reproduce the byte comparisons
+
+Start in `core/` with the [Core tools](../README.md) built and GCC with ASan/UBSan installed. The first script checks descriptor exclusivity at calls, including rejected programs. The second compares the complete byte images, including padding and the untouched bytes on both sides of the selected span.
+
+```sh
+work=$(mktemp -d)
+python3 bench/mutable-records/check_safety.py "$PWD" "$work/safety"
+CC=gcc lake env python3 bench/mutable-records/check.py "$PWD" "$work/rows"
+```
+
+Each runner creates its output directory. A successful run reports checker/export rejections and counts sorts, swaps and refusals. The row fixture writes native and reference traces under `$work/rows`. It runs independently of the two FFmpeg builds used for the application result below. [Descriptor checks](check_safety.py) · [Image comparisons](check.py)
+
 ## Qualification
 
 The integrated compiler at `f35ec1b5` built the normal endpoints and audited 7,676 public theorem declarations. `Bounds.lean` proves field extent, disjoint record coordinates and the byte source on both sides and outside an exchange. The declaration checker proves exclusivity at procedure boundaries. Ten invalid source programs failed at both checking and native export.

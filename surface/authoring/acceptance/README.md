@@ -1,188 +1,187 @@
-# Measure the whole task
+# Compare the cost of authoring Surface and Core
 
-This is preparation for [issue #76](https://github.com/vive-code-lang/vive/issues/76),
-not a registered or completed acceptance study. The existing six-task generation
-and repair pilots remain development evidence at their original revisions.
-Their results do not meet both minimum gates. See [the target](../../TOKENS.md).
+For the same task and model, how many source tokens does an accepted Surface
+solution need, and how many provider tokens did the agent spend getting there?
+The [accountant](accounting.py) compares Surface with independently handwritten
+Core. It reads saved records offline and charges failed attempts and repairs to
+the treatment that incurred them.
 
-The new [accountant](accounting.py) checks arithmetic on supplied task records.
-It retains failed requests, cache input, repairs, interrupted tasks and unknown
-usage; it reports each model configuration separately. It does **not** verify a
-program, meter a provider, establish a fair baseline or attest a registration.
-Its output always states `language_acceptance_established: false`.
-The treatments are specifically Surface and direct Core. A future three-policy
-object-model study needs distinct treatment/condition identities; it must not
-pretend different policies or cold/reuse conditions are different models.
+The [token-efficiency target](../../TOKENS.md) is open. The six-task
+[generation](../agent-pilot/README.md) and [repair](../agent-pilot/repairs/README.md)
+pilots use published tasks. A held-out study still needs a frozen roster,
+qualified graders and audited metering under the [draft protocol](REGISTRATION.md).
+[Tracking issue](https://github.com/vive-code-lang/vive/issues/76)
+
+## Try the accountant offline
+
+From the repository root with Python 3.11+, write the [synthetic test
+fixture](../../tests/component/test_acceptance_accounting.py) to a temporary
+directory. Each CLI writes to a new output path, so keep the input and outputs
+separate.
+
+<!-- vive:run -->
+```sh
+sample=$(mktemp -d)
+python3 - <<'PY' > "$sample/cohort.json"
+import json
+from surface.tests.component.test_acceptance_accounting import fixture
+
+registration, records = fixture()
+print(json.dumps({"registration": registration, "records": records}))
+PY
+python3 -m surface.authoring.acceptance.accounting "$sample/cohort.json" \
+  --registration-only --output "$sample/plan.json"
+python3 -m surface.authoring.acceptance.accounting "$sample/cohort.json" \
+  --output "$sample/report.json"
+cat "$sample/plan.json"
+```
+
+Expect 96 planned records from 24 tasks, two model configurations, one
+repetition and two languages. In `report.json`, each synthetic model spends
+240 Surface tokens and 480 Core tokens on 24 accepted tasks per language.
+The cost per accepted task is 10 versus 20 tokens. The conditional sample
+check passes at a ratio of 0.50. `language_acceptance_established` is always
+`false` because the accountant relies on supplied costs and grader decisions.
 
 ## Before a real cohort
 
-Follow [the registration and readiness protocol](REGISTRATION.md). Freeze at
-least 24 independent tasks across six families, at least two named model
-configurations, versioned tokenizers, repetitions, order, budgets, success
-criteria and equivalent library access. Include generation and repair.
-An exact task roster, independent graders and complete controls are still
-required; this directory supplies no hidden acceptance corpus.
+Follow the [registration protocol](REGISTRATION.md) to qualify both treatments
+against independent oracles, freeze the study and document how the provider
+meters usage. Keep held-out inputs and original receipts in a private study
+directory outside the checkout. Vive releases are public. After the study,
+follow the [evidence guide](../../../docs/artifacts/README.md) to publish
+reviewed materials. In the commands below, set `study` to your study directory
+and `process_exit` to the exit status recorded for the request whose receipt
+you are inspecting.
 
-Before collecting any model attempts, the roster owner can check the declared
-registration and count the planned records. Use the same JSON wrapper as the
-accountant with just the `registration` field.
+Write `registration.json` with a top-level `registration` object. Use the same
+object in the final cohort file.
+
+| Registration field | Value |
+| --- | --- |
+| `schema_version`, `source_scope` | `1`, `"complete-authored-closure"` |
+| `revision`, `grader_revision`, `treatment_revisions` | 40-character lowercase Git revisions for the plan, grader and each of `surface` and `core` |
+| `tasks` | At least 24 tasks with unique `id`, Git `revision`, `family` and `mode`. Cover `scalar`, `collections`, `resources`, `concurrency`, `foreign` and `maintenance`. Include both `generation` and `repair`. |
+| `models`, `source_tokenizers` | Two or more unique IDs in each list. Record the model settings and tokenizer versions they identify in the frozen plan. |
+| `repetitions`, `minimum_accepted_per_treatment` | Positive integers. The success floor applies to each language within each model, across all tasks and repetitions. |
 
 ```sh
-.venv/bin/python surface/authoring/acceptance/accounting.py registration.json \
-  --registration-only --output /tmp/vive-registration-check.json
+python3 -m surface.authoring.acceptance.accounting "$study/registration.json" \
+  --registration-only --output "$study/plan-check.json"
 ```
 
-Exit 0 means the declared structure passed. The output lists the task counts
-by family and the number of records to collect across models, repetitions and
-treatments. Verify the actual Git pins, private task and grader revisions,
-model settings, and qualified controls through the registration protocol.
-
-Qualify every selected capability first. Surface's existing synchronous owner
-and byte connectors do not establish general concurrency, borrowing, host or
-asynchronous support. A scoped development run can proceed on delivered features;
-it cannot silently become the broad S3 acceptance cohort by omitting a family.
+Exit 0 confirms the structure. Compare `tasks_by_family` and `planned_records`
+with the reviewed roster. Verify the actual Git objects, model settings,
+grader behavior and library access before collecting the first attempt. The
+two treatment IDs are fixed. A comparison across additional policies or
+cold/reuse conditions needs distinct condition identities in its design.
 
 ## Normalize a Claude Code receipt
 
-Save Claude Code's `--output-format json` stdout and record the process exit
-even when the request fails. From the repository root, run the adapter with
-that observed exit and a new output path.
+Save the exact stdout from `claude --output-format json`, including on process
+failure. Run the [adapter](claude_usage.py) once per receipt, using a new
+output filename for each attempt.
 
 ```sh
-python3 -m surface.authoring.acceptance.claude_usage claude.stdout.json \
-  --process-exit 0 --output /tmp/vive-claude-usage.json
+python3 -m surface.authoring.acceptance.claude_usage "$study/claude.stdout.json" \
+  --process-exit "$process_exit" --output "$study/claude-usage.json"
 ```
 
-The adapter matches each of the four usage categories between the aggregate
-and the sole exact `claude-opus-5-5` model row. A missing, malformed or
-disputed category becomes `null`. A missing or mixed model identity leaves
-all four categories unknown. The normalized `usage` object fits the
-accountant's attempt record. Use the independently determined attempt status
-and grader result when assembling that record.
-
-Exit 0 means all categories matched. Exit 2 marks incomplete or invalid
-evidence. The report includes the raw stdout SHA-256, observed process exit,
-reported error flag and known token subtotal. Keep the original stdout with
-the run evidence. Claude accounts for uncached input, cache writes and cache
-reads in separate buckets. [Claude prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#tracking-cache-performance)
+The adapter reconciles aggregate counters with the sole model row for
+`claude-opus-5-5` and checks its canonical name. Copy `usage` into the attempt
+record. Each missing or disputed category is `null`. A model mismatch leaves
+all four categories unknown. The report keeps the stdout digest, process exit,
+reported error flag and known subtotal. Exit 0 means the meter is complete,
+even if the request failed. On exit 2, check `audit_reasons` in the saved
+report or stderr for a file error. [Claude cache accounting](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#tracking-cache-performance)
 
 ## Inspect a GLM gateway receipt
 
-Save the exact response body from one nonstreaming Chat Completions request and
-its observed process exit. An interrupted request without a response body uses
-an empty receipt. The inspector reads these files offline.
+Save the body of one nonstreaming Chat Completions response. If the request
+ended before delivering a body, pass an empty file to the [inspector](glm_receipt.py).
 
 ```sh
-python3 -m surface.authoring.acceptance.glm_receipt response.json \
-  --process-exit 0 --output /tmp/vive-glm-receipt-check.json
+python3 -m surface.authoring.acceptance.glm_receipt "$study/response.json" \
+  --process-exit "$process_exit" --output "$study/glm-check.json"
 ```
 
-Exit 0 means the gateway reported the expected model and one terminal choice,
-the prompt and completion counters add to the reported total, and each
-reported detail fits its respective parent. Exit 2 records missing or invalid
-evidence. An unavailable or disputed counter is `null`. The report includes the
-receipt digest and observed process exit. Determine request and task success
-separately from the counter checks.
+Exit 0 confirms the reported model `vllm/GLM-5.3-NVFP4`, one terminal choice,
+consistent prompt/completion totals and individual cache and reasoning counts
+within their parent totals. The report keeps the process exit, receipt digest
+and digest of any usable reported fingerprint. On exit 2, inspect
+`audit_reasons` for missing or inconsistent evidence, or stderr for a file
+error. Disputed counts stay `null`.
 
-For the expected model and a terminal choice, the report records the SHA-256
-of a nonblank printable ASCII `system_fingerprint`. The digest lets readers
-compare receipts without copying arbitrary response text into the report.
-Missing or malformed fingerprints stay `null` and do not change the counter
-verdict. Neither the model label nor the fingerprint attests backend identity.
-The inspector keeps cache and reasoning details in the gateway's vocabulary;
-it does not assign disjoint accountant categories.
-
-## Accounting rules
-
-| Situation | Required disposition |
-| --- | --- |
-| A failed request, timeout or repair consumed known tokens | Charge those tokens, including on an ultimately unsuccessful task |
-| A usage field is unavailable | Retain known subtotals as lower bounds; complete-task ratios remain undefined |
-| A treatment accepts no tasks | Cost per accepted task and its ratio are undefined; the condition fails |
-| A task was interrupted or never started | Keep an explicit unfinished row; do not call the cohort complete |
-| Core succeeds and Surface fails | Retain the paired regression and fail the conservative sample success condition |
-| One model configuration loses | Report it separately; pooling another model cannot make the sample condition pass |
-| Source is only a fragment or generated Core | Refuse the declared authored-source accounting scope |
-| A planned row is missing or duplicated | Refuse malformed evidence; do not reduce the denominator |
-
-For each model, sum provider-metered uncached input, cache creation input,
-cache read input and output exactly once. The provider adapter must establish
-that these normalized categories are disjoint. Report any reasoning breakdown
-separately when already included in output. Model-visible tools/retrieval are
-already charged through requests; visible-text tokenizer counts are a separate
-instrument, never another addition to metered usage. Automatic source rewriting
-is a repair and remains in the record.
-
-Report source and provider ratios for successful pairs, alongside all attempts,
-first successes, final successes, per-family rows and
-`sum(all consumed tokens) / accepted tasks`. For the registered finite sample,
-the accountant requires every model to meet all of these conditional checks:
-
-- Complete metering and finished planned tasks, with no attempt after success.
-- The explicitly registered success floor in both treatments; at least one
-  accepted pair in every family; no Core-only success.
-- Median matched-source ratio at most 0.50 in each registered tokenizer.
-- Median matched-provider ratio and failure-inclusive cost ratio at most 0.50.
-
-These are finite sample checks. They do not prove population non-inferiority,
-confidence, semantic equivalence or language quality. The registration must
-separately define uncertainty reporting, budget compliance, fairness and
-independent behavior qualification. Both minimum ratios remain prerequisites,
-and improvement must continue beyond them.
-An aggregate condition can pass while one family uses more tokens or no repair
-task succeeds in either language. Inspect the family/mode rows and preregister
-any additional success requirements; the accountant does not silently add a
-universal per-family efficiency threshold. `first_success` means first-attempt
-behavior acceptance, not independent parse/semantic milestone counts.
+The inspector returns gateway counters in their original categories. Before
+mapping them to accountant `usage`, establish which categories overlap by
+matching the CLI and gateway receipts for the same request. A shared
+fingerprint alone cannot correlate requests or attest backend identity. See
+the [gateway probe](REGISTRATION.md#direct-gateway-development-probe-2026-11-24).
 
 ## Record and invocation
 
-The input contains `registration` and `records`. A registration names:
+In `cohort.json`, add a top-level `records` list beside `registration`.
+Create exactly one row per `model`, zero-based `repetition`, `task` ID and
+`language`. The [fixture](../../tests/component/test_acceptance_accounting.py)
+shows a complete row.
 
-- `schema_version: 1`, `tasks` with unique `id`, `revision`, `family` and `mode`.
-- `revision`, `grader_revision`, and `treatment_revisions` for both languages,
-  using complete 40-character Git revision labels.
-- `models`: unique IDs referring to complete pinned configuration records.
-- `source_tokenizers`: IDs referring to named/versioned tokenizer records.
-- `repetitions`, `minimum_accepted_per_treatment`, and
-  `source_scope: "complete-authored-closure"`.
-
-Families are `scalar`, `collections`, `resources`, `concurrency`, `foreign` and
-`maintenance`; modes are `generation` and `repair`. Each planned
-model/repetition/task/language tuple has exactly one record. A record includes
-matching `registration_revision`, `task_revision`, `grader_revision` and
-`treatment_revision` labels, `finished`, an ordered `attempts` list and accepted `source_tokens` for every
-registered tokenizer. Each attempt has `status`, `accepted` and `usage` with
-`input`, `cache_create`, `cache_read`, `output` integers or explicit `null`.
-Statuses are `submitted`, `timeout`, `provider-error`, `interrupted`.
-Source counts cover the complete task-specific authored closure and required
-adapters, under the registered cold/reuse library policy.
-Matching declared revisions rejects mechanically stale labels; it does not
-attest the commit exists, the executed files were clean or a provider was the
-claimed model. Independent provenance checks remain required.
+- Copy the matching `registration_revision`, `task_revision`, `grader_revision`
+  and `treatment_revision` from the frozen plan.
+- Set `finished` to `false` for an interrupted or unstarted task. Record an
+  empty `attempts` list for an unstarted task. A finished task can fail.
+- Keep attempts in order, including automatic rewrites and repairs. Each
+  attempt has a `status` (`submitted`, `timeout`, `provider-error` or
+  `interrupted`), a Boolean `accepted` from the independent behavior grader
+  and a `usage` object. Stop after the first accepted submission.
+- Record `input` (uncached), `cache_create`, `cache_read` and `output` as
+  disjoint nonnegative token counts. Use `null` for unknowns. Retrieval and
+  tool text already included in requests, and reasoning already included in
+  output, count once.
+- For an accepted solution, put a count for every registered tokenizer in
+  `source_tokens`. Count the complete task-specific authored source and
+  required adapters under the registered library policy. Count handwritten
+  Core directly. Keep source counts separate from provider usage.
 
 ```sh
-.venv/bin/python surface/authoring/acceptance/accounting.py cohort.json \
-  --output /tmp/vive-accounting-new.json
-.venv/bin/python -m unittest surface.tests.component.test_acceptance_accounting
+python3 -m surface.authoring.acceptance.accounting "$study/cohort.json" \
+  --output "$study/report.json"
 ```
 
-Output must be a new path. A zero exit means the arithmetic record was valid;
-inspect the conditional checks separately. Malformed evidence exits 2, with an
-explicit invalid-evidence report where possible. No model call, compilation,
-network access or modification of the input occurs.
-The CLI rejects duplicate JSON keys and nonfinite constants instead of
-silently choosing a value. The accountant checks the supplied row count,
-registration membership and unique row keys without allocating the full
-planned grid. Registration-only checks still report the planned count
-before any evidence is collected.
+Exit 0 means the record is valid for accounting. Missing planned rows,
+duplicate identities, mismatched revisions, duplicate JSON keys and nonfinite
+constants yield exit 2 with `status: invalid-evidence` when a report can be
+written. Read `error` to locate the defect.
 
-Fraction-based comparisons decide the conditions exactly. Displayed numeric
-ratios are approximate; `exact_rationals` retains each numerator/denominator by
-JSON-pointer path. A ratio too large for a floating display is `null` there but
-keeps its exact record. Undefined costs have no exact ratio entry.
+## Accounting rules
 
-Tests use synthetic counts and independently written literal answers. Their
-half-ratio examples are arithmetic fixtures, not measurements of Vive or a model.
-Native qualification, runtime/compile costs, complete deployment comparisons
-and established-language baselines retain their separate gates.
+Read `models[].conditions` to see which check failed for each configuration.
+`conditional_sample_gate` requires all checks to pass for every model.
+
+| Check | What must hold within one model |
+| --- | --- |
+| Complete accounting | Every planned task finished, every attempt has all four usage counts and no attempt followed acceptance. |
+| Success | Both languages meet the registered floor, each family has at least one jointly accepted pair and Surface succeeds wherever Core succeeds. |
+| Source cost | The median Surface/Core ratio over jointly accepted pairs is at most 0.50 for each source tokenizer. |
+| Provider cost | The median ratio over jointly accepted pairs and the failure-inclusive ratio are each at most 0.50. |
+
+For the failure-inclusive ratio, divide **all tokens spent / tasks accepted**
+for Surface by the same quantity for Core. In the synthetic example, changing
+one Surface submission to a failure leaves the paired median at 0.50. The
+failure-inclusive ratio rises to `(240 / 23) / (480 / 24) ≈ 0.522` because
+the failed request still consumed tokens. With unknown usage, the known
+subtotal is a lower bound. With incomplete metering or zero acceptances, the
+cost per accepted task is undefined.
+
+Inspect `families`, `modes` and `pairs` for variation hidden by medians.
+`first_success` counts first-attempt behavior acceptances. The exact ratios in
+`exact_rationals` use JSON-pointer paths and decide the numerical checks.
+An undefined ratio has no exact entry. A defined ratio too large for a float
+has a `null` display and an exact entry. Report uncertainty, behavior and
+budget compliance as specified in the [protocol](REGISTRATION.md).
+
+After changing the accountant or a provider adapter, run the offline checks
+from the repository root.
+
+```sh
+python3 -m unittest discover -s surface/tests/component -p 'test_acceptance_*.py'
+```

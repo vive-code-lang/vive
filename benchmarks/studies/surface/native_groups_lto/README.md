@@ -1,14 +1,21 @@
 # Full LTO on Surface native export groups
 
-This study asks whether a public full-LTO option or default would help users of `surface/vive build-lib --entries`. A C application includes the published umbrella header and loads the published shared library. The stock and LTO arms use the same generated C, APIs, headers, client executable and input bytes. The treatment adds `-flto` to the native compiler’s normal invocation. It needs GCC or Clang with a working full-LTO linker plugin.
+The [November 15 campaigns](../../../results/2026-11-15-surface-native-groups-lto/README.md) measured full link-time optimization (LTO) on `surface/vive build-lib --entries` at compiler revision `57bc34d35`. To recompute the paired medians, [restore the two saved runs and use the report reader](../../../results/2026-11-15-surface-native-groups-lto/README.md#raw-evidence).
+
+The study asks whether full LTO would help users of the published libraries. A C application includes the published umbrella header and loads the published shared library. The stock and LTO arms use the same generated C, APIs, headers, client executable and input bytes. The treatment adds `-flto` to the native compiler’s normal invocation. It needs GCC or Clang with a working full-LTO linker plugin.
 
 ## Run on Linux
 
-Build `vive`, `declarations` and `nativeC` in `core/` with its pinned Lean toolchain. On a quiet little-endian x86-64 host, choose a CPU available to your process and run from this directory.
+For fresh timings, use this checkout’s driver and supply a separate checkout containing the [measured compiler and source at `57bc34d35`](https://github.com/vive-code-lang/vive/tree/57bc34d35fbb80b4a9d0612cd8c7d2a6d8af0f96/surface). Build `vive`, `declarations` and `nativeC` there with its pinned Lean 4.19.0. The search input at that revision is a standalone Surface module. At `6110b25923` it requires a checked provider, so the original search command stops with `S_LIBRARY`. In a smoke run on Xeon Platinum 8573C, Clang 18 completed both media cases before that refusal. GCC 13 stopped at the media `-Os` comparison because the linked consumers had different ELF string tables.
+
+On a quiet little-endian x86-64 host, run the recorded comparison from the root of the checkout containing this driver. Set `root` to the absolute path of the built `57bc34d35` checkout. The example compares GCC 13 and Clang 18, each with its full-LTO linker plugin.
 
 ```sh
-python3 run.py /tmp/native-group-a --root /path/to/vive --cpu 16 --cc gcc-13 --cc clang-18 --seed 4071115
-python3 run.py /tmp/native-group-b --root /path/to/vive --cpu 16 --cc gcc-13 --cc clang-18 --seed 4071116
+root=/path/to/vive-at-57bc34d35
+cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
+cd benchmarks/studies/surface/native_groups_lto
+python3 run.py /tmp/native-group-a --root "$root" --cpu "$cpu" --cc gcc-13 --cc clang-18 --seed 4071115
+python3 run.py /tmp/native-group-b --root "$root" --cpu "$cpu" --cc gcc-13 --cc clang-18 --seed 4071116
 ```
 
 Each run writes its exact host/toolchain conditions, generated units, complete bundles, actual consumers, ELF inspection and every paired timing to the output directory. Arm order alternates across blocks, then shuffles with the specified seed. The full campaign uses nine fresh build pairs and 21 process pairs per workload, compiler and optimization level. To smoke-test the entire flow, pass `--build-blocks 1 --blocks 1 --block-seconds .001`. Single pairs verify execution only.
@@ -29,7 +36,7 @@ Each run writes its exact host/toolchain conditions, generated units, complete b
 
 Each paired ratio is LTO time divided by stock time. The interval is the benchmark suite’s conservative 95% sign-test interval on the paired ratios. See [the original GCC probe](../../../../docs/research/cross-root-native-sharing.md) for the earlier size-only UTF-8 and scalar groups.
 
-Read a saved Linux run from any host with Python. This command recomputes the medians and intervals from the paired observations and prints tab-separated values.
+Read a saved Linux run from this study directory on any host with Python. This command recomputes the medians and intervals from the paired observations and prints tab-separated values.
 
 ```sh
 python3 report.py /tmp/native-group-a /tmp/native-group-b > native-group-timings.tsv

@@ -1,83 +1,70 @@
-# Vive research identity
-
-DESIGN_VARIANCE: 7 / MOTION_INTENSITY: 4 / VISUAL_DENSITY: 4
+# Designing Vive documentation
 
 ## 1. Purpose and direction
 
-Vive is a language research atlas and compiler workbench for people directing coding agents and engineers inspecting semantics, evidence, and deployment. Use Butter & Ink for the interface, Golden Swing for primary artwork, and Jive Club or Soft Shuffle for supporting artwork. The language specification remains provisional.
+Someone opening a manual needs to find the command or rule that applies to their program. Someone opening a study needs to see what the authors ran and how to inspect the result. Make the page title, opening paragraph and links answer those questions. Keep reading, navigation and source inspection available locally. [Documentation map](../README.md) · [Writing and maintenance standards](../documentation.md)
 
-Readers need to distinguish implemented behavior from proposals and recorded experiments, then find the source or command behind each claim. Reading and finding a section are the primary interactions. Keep content available locally without a hosted service, use motion to explain actions or compiler phases, and respect reduced motion. Design polish does not establish compiler or database readiness.
-
-This guide defines interface direction. The [identity and asset guide](../design-identity.md) explains which approved exports to use and how to regenerate them.
+Use the **Butter & Ink** palette and **Golden Swing** artwork. Jive Club and Soft Shuffle are supporting styles. For design work, follow the Claude `/makeover` workflow and use the relevant design skills during authoring. The published site is self-contained, including its fonts, search index and examples. [Identity and exports](../design-identity.md)
 
 ## 2. Voice and brand
 
-Agent-first, precise, warm and playfully irreverent. Lead with "Keep the vision. Skip the syntax." and "Your ideas didn't ask you to learn another programming language." Keep compiler and choreography jokes concise; blindness is part of the mascot identity, not the punchline. Evidence before performance claims. Vive comes from jive: two linked citrus partners, opposite kicks, opaque dark glasses, white mobility canes and a jade leaf. Golden Swing is the primary identity; Jive Club and Soft Shuffle are supporting art. Use `Vive` in prose, the lowercase `vive` wordmark, `./vive` for the CLI and `.vive` for source. The logo/export matrix is generated from the approved source art. The mascot is raster; portable SVG lockups embed it alongside outlined lettering. The small linked-fruit favicon is authored vector.
+Use **Vive** in prose and the lowercase **vive** wordmark in artwork. Write the actual invocation for the task, such as `./surface/vive check` for standalone Surface source. Use `.vive` for source files. Instructions, errors and capability descriptions should be plain and specific. Save the playful voice for the illustrated cover and placard. [Approved README copy](../design-identity.md#voice-and-current-sources)
+
+A claim about compiler behavior should link to the relevant profile and its example. A measurement should identify the workload, units and source record. Describe proposals in the future tense and retain limitations alongside the result. The research overview and technical manuals have room for this detail. Keep the project README short.
 
 ## 3. Color
 
-The owner selected **Butter & Ink**: Butter & Carbon's light canvas paired with Citrus Ink's neutral dark canvas. This replaces every previous forest UI role. Golden Swing remains the mascot identity. Natural leaves stay green within the approved illustrations; green is not a page, code, panel or control color.
+Use the CSS properties generated from the semantic palette. The light canvas is Butter (`#FFF9DD`) and the dark canvas is Ink (`#171719`). The dark README artwork has its own `readme_canvas` role. The approved illustrations retain green leaves, while interface backgrounds, code blocks and controls use Butter & Ink. [Role values](../../assets/brand/theme.json) · [CSS generator](../../scripts/build_theme.py) · [Generated stylesheet](../../assets/theme.css)
 
-| Role | Butter light | Ink dark |
-|---|---|---|
-| Canvas | Butter #FFF9DD | Ink #171719 |
-| Raised surface | Soft butter #FFFCED | Warm charcoal #232222 |
-| Text | Brown ink #27231F | Pale cream #F9F4EA |
-| Secondary text | Stone #6D695D | Warm gray #ACA9A3 |
-| Links / focus | Ochre #806000 | Citrus gold #F8CE46 |
-| Primary action | Yuzu gold #F6C84A | Citrus gold #F8CE46 |
-| Action text | Dark ink #181819 | Dark ink #181819 |
-| Divider | Pale stone #CFCAB3 | Charcoal rule #494847 |
-| Wash | Butter paper #F3EDD3 | Quiet charcoal #232324 |
-| Code | Butter code #F5EFD4 | Code ink #212122 |
+| Element | CSS roles |
+| --- | --- |
+| Page and raised areas | `--canvas`, `--surface`, `--wash` |
+| Prose, secondary text and code background | `--text`, `--muted`, `--code` |
+| Links and keyboard focus | `--link`, `--focus` (both use `--accent`) |
+| Primary action | `--button` with `--button-text` |
+| Dividers, controls and scrollbar | `--line`, `--control`, `--scrollbar` |
+| Status | `--success` or `--error` with a readable message |
 
-`assets/brand/theme.json` is the canonical semantic palette; `scripts/build_theme.py` generates `assets/theme.css`. Python and browser asset exporters read the same JSON. Muted light text is slightly deeper than the preview to stay readable on code/wash surfaces. Use perceptual `color-mix` for restrained states; keep exact selected base colors. Gold on butter is decoration or a button background, never small reading text. Success uses an explicit check/label with the accent; failures use a muted red plus a message, not a new page theme. Data series use gold, stone, ink, and labels/patterns.
-
-Perceptual equivalents for interpolation (the JSON hex values remain the exact export colors):
-- Light canvas: `oklch(97.950% 0.03704 97.07)`.
-- Light primary: `oklch(85.137% 0.14810 88.34)`.
-- Dark canvas: `oklch(20.548% 0.00392 286.05)`.
-- Dark primary: `oklch(86.477% 0.15420 91.21)`.
-
-No independently hardcoded panel palettes, inverse forest sections, neon glow, gradients or decorative glass. GitHub's surrounding page chrome belongs to GitHub; our embedded artwork follows this palette. The dark README uses the deeper `readme_canvas` ink #101114 at the owner's request; the page canvas remains the chosen #171719. Light README art retains #FFF9DD. Print uses neutral paper. Demo tiles may explicitly show the opposite approved mode and must be labeled.
+Use ochre for small links on butter and citrus gold for links on ink. Reserve bright gold on butter for decoration or a button with dark text. For hover states, mix the existing roles with `color-mix(in oklch, …)`. Label a sample when it deliberately shows the opposite theme. Give chart series text labels or distinct patterns, and use neutral paper for print. After an approved palette edit, regenerate the stylesheet and affected exports. [Regeneration workflow](../design-identity.md#regenerate)
 
 ## 4. Typography
 
-Bricolage Grotesque display, Source Sans 3 body, Source Code Pro code. Self-host selected Latin fonts under assets/fonts with their OFL licenses. Body measure 68-76ch, line-height 1.65. Fluid display 42-76px; prose 18-20px. Strong headings, restrained captions. No monospace body copy. Tables retain readable size and scroll inside their own wrappers.
+Use Bricolage Grotesque for display headings, Source Sans 3 for prose and Source Code Pro for code. The local Latin fonts ship with their OFL notices. For a reading column, aim for 68–76 characters per line, 18–20 px body text and a line height of 1.65. Display headings can scale from 42 to 76 px. Let long code and tables scroll within their own containers so the body text stays readable. [Bundled fonts and licenses](../../assets/fonts/manifest.json)
 
 ## 5. Composition
 
-Asymmetric hero, clean reading column, fixed-width navigation rail, optional article contents. Generous 64-120px section rhythm with tighter 16-24px content groups. Flat rules and type establish hierarchy. At 900px the nav becomes an accessible disclosure; long data remains available. At 600px reduce display scale and stack the workbench. No nested card systems. Minimum interactive target 44px.
+Give articles a reading column, a stable navigation rail and, when useful, a list of sections. Use type and flat rules for hierarchy. Allow 64–120 px between major sections and 16–24 px within a group. Around 900 px, turn the rail into a keyboard-accessible disclosure. Around 600 px, reduce the heading size and stack the workbench. Aim for 44 px interaction targets and keep all content and controls reachable at narrow widths.
 
-The overview is an evidence-led research journal. Present artifact comparisons, the experiment ledger, the code-growth figure, the dossier collection, design decisions, the Defra acceptance path and the live kernel as research evidence. Put the evidence before the executable demo so a reader can understand what was achieved before trying it. The hero summary fits a small laptop; deeper content stays accessible below. Charts use recorded file bytes, visible controls, text values, raw-data links and an expandable table. Keep approximate visual readings separate from exact byte labels. The Defra section uses the current theme's raised neutral surface; its future gates never appear as completed progress.
+In the historical atlas, use the overview to connect each artifact comparison, dossier or design choice to its evidence. Put the experiment and its conditions before the executable demo. A chart of file sizes should show exact byte labels, a raw-data link and a table for readers who need the numbers. Label the DefraDB acceptance goals as goals until the corresponding workload has run.
 
 ## 6. Motion
 
-A sparse authored citrus trail drifts slowly at the page margins; the small spec mascot steps gently. A footer control pauses background motion and persists the choice. Reduced-motion preferences disable it. Keep movement outside reading text, animate only transform/opacity, and retain complete content without JavaScript.
+The page margins carry a quiet citrus trail and the spec mascot takes a small step. Keep movement clear of the reading column. The footer’s **Pause background** control should work by keyboard and remember its setting. Reduced motion stops the decoration, and forced colors hide it. Use transform and opacity for transitions, with roughly 180 ms for feedback and 450–720 ms for entrances. Use the stylesheet’s `--ease` curve. [Trail artwork](../../assets/brand/patterns/jive-trail.svg)
 
-The Yuzu studio starts paused and offers an explicit two-second step/sway. These are whole-composition transforms around generated dance poses, not articulated limb animation. SVG respects reduced motion; GIF/WebM are opt-in downloads and static posters are available. Use 180ms feedback, 450-720ms entrances and cubic-bezier(0.22,1,0.36,1). Only transform and opacity animate. The live workbench runs a real precompiled Wasm kernel. The terminal GIF captures real command output and labels its edited playback timing.
+The Yuzu studio starts paused and offers the two-second sway on request. The README uses its own continuous dance and a poster selected by the reader’s motion preference. Keep the CLI animation’s recorded command output and label the edited playback timing. [Cover and studio motion](../design-identity.md#motion) · [CLI transcript](../../assets/brand/animations/cli-transcript.json)
 
 ## 7. Components and interaction
 
-Search searches full local article text and returns navigable results with clear empty state. Theme choice persists when storage is available and otherwise follows OS. Mobile menu uses aria-expanded. Focus rings are visible. The kernel input validates bounds before execution, reports loading/failure/output and labels its arithmetic-only scope. Copy actions show success or failure. Navigation uses ordinary links, restrained rounded active areas, gold underlines and 44px targets; it works without JavaScript. Scrollbars use a narrow stone/gold thumb over the current canvas in Chromium and Firefox, with a forced-colors fallback. Print hides navigation and preserves content.
+- Use ordinary links for navigation so the articles work with JavaScript disabled. Give the active page a visible marker, provide a focus ring and expose the mobile menu state with `aria-expanded`.
+- Search across the local article text. Link each result directly to its page and explain when the query finds nothing.
+- Follow the system theme until a reader makes a choice. Persist the choice when storage is available. Use the scrollbar roles in Chromium and Firefox and defer to system colors in forced-color mode.
+- Label the arithmetic workbench as a precompiled Wasm example. Show the input bounds, loading state, result or failure. For copy actions, tell the reader whether the clipboard write succeeded.
+- In print, hide navigation and keep the article, tables and source references readable. Preserve the full content on mobile.
 
 ## 8. Assets and verification
 
-Approved art, prompts and the dance sheet live in assets/brand/mascot/. The identity lock records the primary/supporting roles and source hashes. Production logos, icons, GitHub/social assets, animated README covers and posters live under assets/brand/. `make brand` regenerates production exports; `make mascot-motion` generates optional supporting loops. Earlier studies have been removed from the active tree. The [identity and asset guide](../design-identity.md) is the public export and regeneration reference.
+When a change affects a rendered page, inspect that page in a real browser. For the gallery, verify that the chosen files download and that the ZIP opens. For the README, check both animated covers, both reduced-motion posters, the placard and the quick start. [Asset guide and Playwright setup](../design-identity.md#regenerate) · [Verification and reporting](../agent-coordination.md#verification-and-reporting)
 
-The README is intentionally concise: a Golden Swing dance GIF, quick start, current capabilities and essential links. Keep identity detail, design-history prose, syntax comparisons, benchmark narratives and database acceptance discussion in their dedicated documents. Inspect the rendered README in a real browser. Distinguish a local GitHub-style preview from GitHub's live renderer. Browser automation covers both themes and responsive layouts. Report which browsers were actually checked.
+Serve the site with `./vive docs` from the repository root. In another shell with Playwright available, run the check for the affected page. Set `VIVE_DOCS_URL` if the server is on a different origin from `http://127.0.0.1:8787`. Keep the site running and the build directory intact until the checks finish.
 
-## 9. NEVER DO
+| Change | Command from the repository root | Coverage |
+| --- | --- | --- |
+| Page palette, layout or motion | `node scripts/theme_browser_check.cjs` | Chromium by default. Checks both themes at 320, 768 and 1440 px, image loading, overflow, scrollbars, keyboard pause, reduced motion and forced colors. |
+| Same pages in Firefox | `BROWSER_ENGINE=firefox node scripts/theme_browser_check.cjs` | Runs the same checks with Playwright Firefox installed. `BROWSER_PATH` selects an executable for this check. |
+| README artwork or layout | `node scripts/readme_devtools_audit.cjs` | Chromium DevTools inspects the local rendering of the actual README at three widths in both themes and motion modes. `CHROMIUM_PATH` selects an executable. |
 
-- Advertise full compiler, SSH, parallel type-checker or Defra parity from a small prototype.
-- Hide unrun experiments or weak source evidence behind confident status badges.
-- Add a required remote service, analytics, CDN font or heavyweight web framework.
-- Restore old forest/leaf UI colors or bake independent palette values into generated assets.
-- Use generic equal-size feature cards, decorative metrics, gradient text or a centered marketing template.
-- Make motion or color the only carrier of meaning.
-- Remove source content or functionality on narrow screens.
-- Treat the confirmed name or polished identity as evidence of a production compiler or full Defra parity.
+The theme check writes its report and screenshots under `playwright-report/`. The README check writes `docs/vive/results/readme-devtools.json` and local screenshots. Check each process exit status and inspect the report for the actual engine, version and cases. State whether the review covered the local preview or GitHub’s live renderer. Report accessibility findings for the interactions exercised and name the browsers used. Keep screenshots and temporary build products out of Git.
 
 ## Approved direction
 
-Golden Swing is the final primary identity; Butter & Ink is the approved interface palette. Retain Jive Club and Soft Shuffle only as approved supporting styles. Never re-open the choice silently or restore removed concept galleries. The README GIF uses eight generated cane-dance poses across three editorial beats: vision, credit and dance. Captions hold for 4.75 seconds with 250ms text crossfades while the dancers continue at a steady 8fps pose cadence (120/130ms GIF frames); supporting SVG/GIF/WebM loops sway a complete illustration. Describe these methods accurately and preserve reduced-motion alternatives.
+Retain the approved artwork, simple reading layout and locally hosted resources. Keep retired palettes, galleries and logos in Git history. Use spacing and typography to establish hierarchy, with decoration confined to the supplied art. The identity decision and source prompts live with the masters. [Identity lock](../../assets/brand/identity-lock.json) · [Approved illustrations](../../assets/brand/mascot/styles.json)

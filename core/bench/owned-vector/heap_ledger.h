@@ -49,3 +49,8 @@ static size_t heap_release(uintptr_t address) {
     entry->live = false;
     return entry->requested;
 }
+
+static void heap_resize(uintptr_t old_address, void *address, size_t requested) {
+    heap_release(old_address);
+    heap_acquire(address, requested);
+}

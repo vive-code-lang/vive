@@ -6,6 +6,8 @@ minimum and maximum segment numbers for static and live representations.
 The adapter obtains XML fields from libxml2, reads representation storage,
 and calls FFmpeg's wall clock and rescaler.
 
+Use the [paired build](../../../libraries.md#choose-the-build) with `--enable-libvive-dash-timeline` in the candidate. The [worker](timeline.vive) runs through [`dashdec.c`](ffmpeg.patch). See the [C probe](client.c) and the [recorded comparison](../qualification.json) for the inputs behind the result below.
+
 M5 Max and Xeon Platinum 8573C each matched stock across 3,276 observations of
 the original timeline and sequence routines. The inputs varied repeat counts,
 clock targets, explicit starts, fragment lists, publication times and buffer

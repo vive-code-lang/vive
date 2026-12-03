@@ -13,11 +13,14 @@ The [registration tables](registration.vive) supply the five public descriptors,
 
 Run the [combined builder](../../upstream/media_build.py) with the pinned FFmpeg archive. Given its two configured build directories, these commands compare the native and Surface paths.
 
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root.
+
 ```sh
-python3 ports/ffmpeg/ogg/mux/headers_check.py "$stock" "$candidate" --out /tmp/ogg-headers
-python3 ports/ffmpeg/ogg/mux/packets_check.py "$stock" "$candidate" --out /tmp/ogg-packets
-python3 ports/ffmpeg/ogg/mux/streams_check.py "$stock" "$candidate" --out /tmp/ogg-streams
-python3 ports/ffmpeg/ogg/mux/registration_check.py "$stock"
+python3 ports/ffmpeg/ogg/mux/headers_check.py "$STOCK" "$CHECKED" --out "$WORK/ogg-headers"
+python3 ports/ffmpeg/ogg/mux/packets_check.py "$STOCK" "$CHECKED" --out "$WORK/ogg-packets"
+python3 ports/ffmpeg/ogg/mux/streams_check.py "$STOCK" "$CHECKED" --out "$WORK/ogg-streams"
+python3 ports/ffmpeg/ogg/mux/registration_check.py "$STOCK"
 ```
 
 The stream check accepts `--corrected-source` for faults and signed-limit cases where pristine FFmpeg has undefined behavior or drops allocation errors. To construct that reference, start with the pinned `libavformat/oggenc.c` under the same relative path in a temporary directory and apply the following patches in order from historical revision `a8a2e0dd3acf11e9aec66296d569c1103a82d1f4`, under `ports/ffmpeg/ogg/`.

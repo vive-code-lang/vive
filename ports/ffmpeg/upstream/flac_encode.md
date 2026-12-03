@@ -12,14 +12,18 @@ The standalone frame encoder also provides a small fixed-predictor encoder. Its 
 
 ## Compare against stock
 
-Run these commands from the repository root with the pinned FFmpeg codeload archive and a built Core `nativeC`. The first command creates independent stock and checked builds. The second exercises their public AVCodec entry points and compares entire FLAC bitstreams through seekable output and pipes. It also substitutes a refusing worker to confirm that the registered encoder calls Surface for explicit options.
+Complete the [shared source and compiler setup](README.md#prepare-the-source-and-compiler), then run the following from the Vive root. The checker uses Python's `soundfile` package to decode the generated streams independently with libsndfile. It exercises the public encoder through seekable output and pipes, compares entire bitstreams and tests dispatch by substituting a refusing worker.
 
 ```sh
-python3 ports/ffmpeg/upstream/flac_encode_build.py \
-  --archive "$FFMPEG_ARCHIVE" --out "$BUILD" --mode both
-python3 ports/ffmpeg/upstream/flac_encode_check.py --out "$BUILD" \
-  --samples "$FATE_SAMPLES" --xiph "$XIPH_FLAC" --sanitize --report "$BUILD/check.json"
+python3 -m venv .research-cache/ffmpeg/flac-check-env
+. .research-cache/ffmpeg/flac-check-env/bin/activate
+python3 -m pip install soundfile
+OUT=.research-cache/ffmpeg/flac-wide-encoder-callback
+python3 ports/ffmpeg/upstream/flac_encode_build.py --out "$OUT" --mode both
+python3 ports/ffmpeg/upstream/flac_encode_check.py --out "$OUT" --sanitize --report "$OUT/check.json"
 ```
+
+Pass `--samples DIR` for the upstream `audio-reference/` fixtures and `--xiph PATH` to decode the output with the Xiph FLAC command. [FATE samples](fate/README.md#add-the-official-samples)
 
 The phase checks can also compare one decision at a time against FFmpeg. Use the flagged stock build supplied to each script. The residual check covers the signed limits, odd partitions and 33-bit side differences. The model check compares actual selected order, residuals, coefficients and encoded length. The writer accepts stock plans so that a packet mismatch can be traced to either planning or serialization. [Residual check](../flac/encode/check_residuals.py) · [LPC check](../lpc/lpc_check.py) · [Model check](../flac/encode/check_model.py) · [Writer check](../flac/encode/write_check.py)
 

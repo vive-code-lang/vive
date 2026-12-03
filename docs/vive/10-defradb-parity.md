@@ -1,6 +1,6 @@
 # DefraDB as the final acceptance workload
 
-The goal is a smaller complete deployment with equivalent features and no material performance regression. This is a future acceptance gate, not an accomplished port. Reuse of tests and FFI is valuable evidence only when the pinned suite executes against the candidate implementation and observes the same behavior.
+The original acceptance plan asked whether Vive could reduce installed size while preserving database behavior and throughput. The baseline pins below identify the engines used to define equivalent features. For the components that run through DefraDB's callers, see the [port guide](../../ports/defradb/README.md). For the stock-engine comparison developed from the workflow below, use the [indexed reopen protocol](../../ports/defradb/tests/upstream/INDEXED-REOPEN.md).
 
 ## Baseline identity
 

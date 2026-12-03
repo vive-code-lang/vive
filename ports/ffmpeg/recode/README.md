@@ -1,13 +1,14 @@
 # Re-encode delayed MPEG-4 video in one process
 
-The command uses the configured upstream MPEG-4 decoder and encoder around the checked scheduler; it does not establish a Vive MPEG-4 codec implementation. The checked output-container profile is documented under [Matroska muxing](../mkv_mux/README.md).
+The linked Vive command takes a Matroska file containing MPEG-4 Part 2 video and writes a new MPEG-4 stream to Matroska. Vive controls packet selection, both codecs’ send/receive loops, ownership on refusal, frame limits and when to finish the writer. FFmpeg supplies the demuxer, decoder, encoder and video-only muxer. The [two-stream build](#a-video-stream-and-an-audio-stream) writes through the [checked Matroska muxer](../mkv_mux/README.md).
 
-The linked Vive command takes a Matroska file containing MPEG-4 Part 2 video and writes a new MPEG-4 stream to Matroska. Vive controls packet selection, both codecs’ send/receive loops, ownership on refusal, frame limits and when to finish the writer. FFmpeg supplies the demuxer, decoder, encoder and muxer.
+Start with the [linked client setup](../transcode/README.md#build-a-linked-client) and [generate the MPEG-4 clip](../transcode/README.md#decode-a-clip). Re-encoding this input should produce a three-frame `recoded.mkv`.
 
 ```sh
-"$OUT/vive-ffmpeg" -y -threads:v 1 -f matroska -i input.mkv \
+"$APP" -threads:v 1 -f matroska -i "$WORK/clip.mkv" \
   -map 0:v:0 -an -c:v mpeg4 -bf 2 -g 12 -q:v 3 -threads:v 1 \
-  -f matroska output.mkv
+  -f matroska "$WORK/recoded.mkv"
+"$STOCK/ffprobe" -v error -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$WORK/recoded.mkv"
 ```
 
 Use `-` for stdin or stdout, and `-frames:v N` before the output format to stop after the encoder accepts N pictures. The first video stream must contain fixed-size, progressive, limited-range 8-bit YUV420P pictures at constant frame rate. Its display timestamps must begin at zero and round-trip through the encoder clock. The command retains the sample aspect, color metadata and chroma location admitted for the stream. A stream or frame that calls for display rotation, cropping or a change to the admitted geometry or color profile is refused.
@@ -26,26 +27,26 @@ The stock reference compares a direct transcode with a separate decode to raw pi
 
 ## Reproduce
 
-Use paired FFmpeg 8.1.1 stock and Vive-backed library builds and the checked Core `nativeC` compiler. The diagnostic client records acquisition, release and the actual backing buffers passed to each codec. Add `--sanitize` to both build commands for client ASan/UBSan.
+Run the ownership check with the Core tools. Use the stock reference and public client from the linked setup for the media check. The diagnostic client records acquisition, release and the actual backing buffers passed to each codec. Add `--sanitize` to the public and diagnostic builds for client ASan/UBSan.
 
 ```sh
-python3 ports/ffmpeg/build.py --native-c "$NATIVE" --ffmpeg-build "$HYBRID" --out "$OUT/public"
-python3 ports/ffmpeg/build.py --native-c "$NATIVE" --ffmpeg-build "$HYBRID" \
-  --out "$OUT/diagnostic" --recode-test-hooks
+python3 ports/ffmpeg/recode/custody_check.py --bin-dir core/.lake/build/bin
+python3 ports/ffmpeg/build.py --ffmpeg-build "$FFMPEG_BUILD" \
+  --out "$WORK/diagnostic" --recode-test-hooks
 python3 ports/ffmpeg/recode/check.py --stock-build "$STOCK" \
-  --public "$OUT/public/vive-ffmpeg" --diagnostic "$OUT/diagnostic/vive-ffmpeg" \
-  --work "$OUT/corpus" --report "$OUT/recode.json"
+  --public "$APP" --diagnostic "$WORK/diagnostic/vive-ffmpeg" \
+  --work "$WORK/corpus" --report "$WORK/recode.json"
 ```
 
-The released command runs the two codecs sequentially. Stock can decode the next picture while encoding the previous one. On the M5 its two workers jointly used 1.69–1.70 CPU seconds per elapsed second in the four sampled large runs. [Acceptance on two hosts](../results/recode/checked/) · [Native ownership](../results/recode/native/) · [Authoring cost](../results/recode/authoring/) · [Whole-command timing](../results/recode/bench-runs/a096baa/) · [CPU and stage measurements](../results/recode/diagnostics/)
+The default linked build runs the two codecs sequentially. Stock can decode the next picture while encoding the previous one. On the M5 its two workers jointly used 1.69–1.70 CPU seconds per elapsed second in the four sampled large runs. [Acceptance on two hosts](../results/recode/checked/) · [Native ownership](../results/recode/native/) · [Authoring cost](../results/recode/authoring/) · [Whole-command timing](../results/recode/bench-runs/a096baa/) · [CPU and stage measurements](../results/recode/diagnostics/)
 
 ## Two-worker build
 
 Build with `--parallel-recode` to run the same Matroska command with the checked decoder on a worker and the checked encoder on the calling thread. Use the same `-threads:v 1` options and media profile shown above.
 
 ```sh
-python3 ports/ffmpeg/build.py --native-c "$NATIVE" --ffmpeg-build "$HYBRID" \
-  --parallel-recode --out "$OUT/parallel"
+python3 ports/ffmpeg/build.py --ffmpeg-build "$FFMPEG_BUILD" \
+  --parallel-recode --out "$WORK/parallel"
 ```
 
 The decoder parks with its input open while the encoder borrows the selected stream to write the header. A capacity-one queue then passes each original `AVFrame` to the encoder. Each successful exchange gives the sender an empty descriptor to reuse. A refused offer leaves the picture with the decoder. Closing the receiver wakes both a sender waiting on a full queue and a decoder waiting for pipe input. Output failure still returns an error after both workers finish. The queue's spare frame is allocated before opening the destination, so a failure to acquire it preserves any existing output file.

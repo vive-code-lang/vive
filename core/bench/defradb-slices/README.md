@@ -28,19 +28,28 @@ The Rust renderer and scoped-thread implementation remain trusted. Arbitrary
 visitor side effects can depend on schedule, and a panic can prevent
 completion.
 
-Run from `core/` with its pinned Lean toolchain. The fault and cost runners
-use Linux, Rust and a C/C++ compiler. The cost runner targets x86-64-v3.
+## Check the visitor
+
+Run from `core/` with the [pinned Lean toolchain](../../README.md#try-it). On Linux, the local geometry and spawn-refusal checks need Rust and a C compiler. The first command builds the module imported by the emitter.
 
 ```sh
-lake build
+lake build Vive.ScopedTraversal
 lake env lean --run bench/defradb-slices/Emit.lean
 python3 bench/defradb-slices/check.py
-python3 bench/defradb-slices/cost.py --output word-cost.json
-python3 bench/defradb-slices/integration.py --rust-repo "$DEFRADB_REPO" \
-    --bench --upstream-cases --output kmeans.json
 ```
 
-`DEFRADB_REPO` is a Git checkout containing the pin above. The runner exports
+## Compare word updates and K-means assignment
+
+The word-update control uses a C++ compiler and targets x86-64-v3. For the assignment comparison, set `DEFRADB_REPO` to an absolute path to an isolated checkout containing the [pinned Rust revision](https://github.com/sourcenetwork/defradb.rs/tree/76e33a06a85d4e5108a59f2aac92070df70e51de). From `core/`, save both reports in a fresh directory.
+
+```sh
+out=$(mktemp -d)
+python3 bench/defradb-slices/cost.py --output "$out/word-cost.json"
+python3 bench/defradb-slices/integration.py --rust-repo "$DEFRADB_REPO" \
+    --bench --upstream-cases --output "$out/kmeans.json"
+```
+
+The integration runner exports
 that revision to a temporary directory and uses its locked dependencies and
 Rust toolchain. It compiles the original, substituted and cutoff-first Rust
 modules into one release binary linked to the actual `defra-core` crate.

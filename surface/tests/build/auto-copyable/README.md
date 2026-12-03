@@ -1,31 +1,19 @@
 # Automatic planning for pure copyable graphs
 
-Opt-in `--calls auto` now accepts already checked record/outcome/count graphs.
-Its occurrence algorithm,129 cap, narrow budget fallback and selected emitters
-are unchanged. Normal type/profile/native entry checks remain authoritative;
-resources/providers/host/views/private operation graphs remain excluded.
+Use `records.vive` after the [scalar planning check](../call-planning/README.md) to exercise a record passed through repeated helper calls. `shallow` calls the leaf once and `deep` reaches it through eight helper levels. The leaf saves a copy before overwriting its parameter. Inspect the plan separately from whether the caller receives the saved value.
 
-[Contract](CONTRACT.md), [six selected controls](CASES.json), [independent counts](SOURCES.json)
-and [receiver](check.py). Two new record programs and four unchanged signed
-programs reuse their frozen numerical answers; no new numerical oracle is claimed.
-The packet was frozen at `99b04e109` before production. Constructor/cast names
-are not procedure calls and loop trips do not multiply static occurrences.
+## Inspect the emitted procedure
 
-[Qualification](QUALIFICATION.json) passes at `8f7cc2d0f`:12 Reference and12
-native value calls across8O2bundles.106 expected statuses match; runner/supervisor
-exit0. Exact selected Core/maps, default controls, generated headers/APIs and two
-deep inline refusals pass. Eight actual internal CC commands exit0;161compiled
-imports remain unchanged. Prebuilt Core provenance is unknown.16owned ELF files
-(eight libraries/eight consumers) retired262,144allocated bytes. [Verified168-member retention](../../../../docs/research/results/auto-copyable-linux.json)
-preserves exact captured sources, outputs and compiler receipts. No pointer/O0/Os/history replay is implied.
+From the repository root after [building the tools](../../../BUILDING.md), write the Core source and its map to a new directory. Run the Core checker to validate the emitted declarations. The [component tests](../../component/test_call_planning.py) check selection through the compiler.
 
-Four auto/shared library lengths match; this proves no binary identity, total
-bundle-size or speed win. Preserve414's earlier +789metadata-byte bundle loss.
-Defaultinline and Core source/ABI remain unchanged; no optimum/native theorem or
-whole-agent gain is asserted.
+```sh
+scratch=$(mktemp -d)
+./surface/vive emit-core-export surface/tests/build/auto-copyable/records.vive \
+  --entry deep --calls auto --output "$scratch/export.vive" --map "$scratch/map.json"
+core/.lake/build/bin/vive check "$scratch/export.vive"
+python3 -m unittest surface.tests.component.test_call_planning
+```
 
-The original successful runner's final banner was copied from the earlier414
-harness and incorrectly mentioned independent histories and a mutation actor.
-Its report and command receipts establish the compact reused-answer matrix above.
-The banner is preserved in raw retention and corrected for future runs; that
-caption correction is not a new target qualification.
+## Review the original comparison
+
+The [contract](CONTRACT.md) and [cases](CASES.json) describe the inputs for the [historical runner](check.py). Its [qualification](QUALIFICATION.json) records the outcomes for each strategy at the tested revision. The [Linux evidence](../../../../docs/research/results/auto-copyable-linux.json) locates the saved inputs and outputs. See the [original analysis](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/build/auto-copyable/README.md) for build provenance and bundle accounting. Use the [call-sharing guide](../../../CALL_SHARING.md) when interpreting the current planner.

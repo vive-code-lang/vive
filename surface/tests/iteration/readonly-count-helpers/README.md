@@ -1,35 +1,11 @@
 # Read-only count helper integration
 
-Matched Source programs differ only in prefix's while/index versus counted-loop
-body. Both import the exact same vendored production std.vector and call its
-real get provider with the retained caller-owned Vector view. No production
-library refactoring is required by this packet.
+The caller lends a vector to a helper that searches a prefix. The helper returns a hit, an absent result or a read failure. If the requested endpoint exceeds the vector length, a hit at an earlier valid index succeeds, while a reached out-of-bounds read fails. The caller can still mutate and drain the vector after the helper returns. [Ten expected histories](CASES.json) · [Iteration rules](../../../spec/SPEC.md#s-iter-004)
 
-Ten literal histories cover empty and zero endpoints, first/last/duplicate hits,
-a missing key, genuine get Err over a too-long prefix, early return before a
-MAX endpoint reaches invalid work, immediate refusal over empty/MAX, and later
-push/pop mutation after an early hit. The owner is finalized once after all
-contents have been popped. Failed search is distinct from missing search.
-
-The scalar report has four words. Hit contains index, actual popped-content
-fingerprint and original length. Absent and ReadFailed contain the actual
-content fingerprint and length. Before/after helper lengths must match, and
-an actual hit is read again and compared to the key. Finite known popped words
-use base257 with prefix1; the literal tuples are authored before execution.
-
-INPUTS.json pins production/vendor equality, Source actors, provider, model,
-runtime header and unchanged c759 allocation/free observer. prepare-only is the
-default; Root owns all targets and supplies full source/tools/packet pins:
+From the repository root after `./dev build`, check current admission for the matched `while` and counted programs and their provider. [Compiler tests](../../component/test_count_resource_views.py)
 
 ```sh
-python3 check.py --root /absolute/vive --output /tmp/fresh-count-view-run \
-  --revision FULL_SOURCE --tools-source FULL_TOOLS --packet-revision FULL_PACKET \
-  --lake /absolute/lake --cc /usr/sbin/cc --execute
+python3 -m unittest surface.tests.component.test_count_resource_views
 ```
 
-Forecast: 36 commands, 40 Reference observations, 80 native observations,
-4 actual maps and 8 owned ELF hosts retired after full success. Ten independent
-histories are reused across treatments, call modes and O0/O2. Original find
-histories and their earlier receipts receive no new qualification credit.
-No target/compiler/prepare was run by the helper. The always-successful len Err
-edge remains unexecuted; no size, speed, token or proof claim is made.
+The original runtime replay pins the source, vector provider, model, observer and tools. It compares both loop forms with inline and shared calls. The caller pops the remaining contents, checks their order and finalizes its owner once. At `55e9df605` the replay produced 40 Reference and 80 native O0/O2 observations from the ten inputs. The runner prepares inputs by default. Use `--execute` with the recorded pins for the historical execution. [Run summary and source pins](QUALIFIED.md) · [Input manifest](INPUTS.json) · [Historical reproduction command](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/iteration/readonly-count-helpers/README.md)

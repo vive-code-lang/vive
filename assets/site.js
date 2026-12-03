@@ -34,6 +34,7 @@
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
       if (menu) { menu.setAttribute('aria-expanded', 'false'); navigation.classList.remove('open'); }
+      if (results.contains(document.activeElement)) search.focus();
       closeSearch();
     }
     if (event.key === '/' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {
@@ -45,28 +46,57 @@
   let indexPromise, searchVersion = 0;
   function closeSearch() { results.hidden = true; search.setAttribute('aria-expanded', 'false'); }
   function message(text) { const p = document.createElement('p'); p.textContent = text; results.replaceChildren(p); }
+  async function loadIndex() {
+    const response = await fetch(base + 'assets/search.json');
+    if (!response.ok) throw new Error('Search index unavailable');
+    const rows = await response.json();
+    return rows.map(row => ({
+      ...row,
+      name: row.title.toLowerCase(),
+      terms: (row.title + ' ' + row.url.split('/').pop().replace(/\.html$/, '')).toLowerCase(),
+      body: row.text.toLowerCase(),
+      headings: row.headings.map(heading => heading.toLowerCase()),
+    }));
+  }
+  function findPages(index, query, words) {
+    const matchesTopic = text => words.every(word => text.includes(word));
+    const matches = [];
+    for (const row of index) {
+      if (!words.every(word => row.terms.includes(word) || row.body.includes(word))) continue;
+      const titleHits = words.filter(word => row.name.includes(word)).length;
+      matches.push({row, titleHits, topic: matchesTopic(row.terms) || row.headings.some(matchesTopic)});
+    }
+    matches.sort((a, b) =>
+      Number(b.row.name === query) - Number(a.row.name === query) ||
+      Number(b.topic) - Number(a.topic) ||
+      Number(b.row.primary) - Number(a.row.primary) ||
+      b.titleHits - a.titleHits ||
+      Number(b.row.maintained) - Number(a.row.maintained) ||
+      Number(b.row.name.includes(query)) - Number(a.row.name.includes(query))
+    );
+    return matches.slice(0, 10);
+  }
   search?.addEventListener('input', async () => {
     const version = ++searchVersion;
     const query = search.value.trim().toLowerCase();
     if (query.length < 2) { closeSearch(); return; }
-    results.hidden = false; search.setAttribute('aria-expanded', 'true'); message('Searching the local atlas...');
+    results.hidden = false; search.setAttribute('aria-expanded', 'true'); message('Searching documentation…');
     try {
-      indexPromise ||= fetch(base + 'assets/search.json').then(response => {
-        if (!response.ok) throw new Error('Search index unavailable'); return response.json();
-      });
+      indexPromise ||= loadIndex();
       const index = await indexPromise;
       if (version !== searchVersion) return;
       const words = query.split(/\s+/);
-      const found = index.filter(row => words.every(word => (row.title + ' ' + row.text).toLowerCase().includes(word)))
-        .sort((a, b) => Number(b.title.toLowerCase().includes(query)) - Number(a.title.toLowerCase().includes(query))).slice(0, 10);
-      if (!found.length) { message('No matching pages. Try a language name, resource, or finding ID.'); return; }
+      const found = findPages(index, query, words);
+      if (!found.length) { message('No matching pages. Try a command, language rule or study title.'); return; }
       results.replaceChildren();
-      for (const row of found) {
+      for (const {row} of found) {
         const a = document.createElement('a'); a.href = base + row.url;
+        const kind = document.createElement('b'); kind.className = 'result-kind'; kind.textContent = row.kind;
         const strong = document.createElement('strong'); strong.textContent = row.title;
         const small = document.createElement('small');
-        const at = row.text.toLowerCase().indexOf(words[0]);
-        small.textContent = row.text.slice(Math.max(0, at - 45), Math.max(0, at - 45) + 160);
+        const at = row.body.indexOf(query);
+        const start = Math.max(0, (at < 0 ? row.body.indexOf(words[0]) : at) - 45);
+        small.append(kind, ' · ', row.text.slice(start, start + 160));
         a.append(strong, small); results.append(a);
       }
     } catch {

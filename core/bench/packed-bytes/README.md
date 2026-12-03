@@ -1,25 +1,31 @@
 # Packed byte-string keys
 
-`packed_from` copies a subrange of a borrowed byte view into an immutable `PackedBytes` key. The backing owner contains eight bytes per big-endian word, with at most seven padding bytes at the end. The record stores the byte length separately. Structural comparison reads the words first. At the first different byte the corresponding word compares in the same direction. If a longer key adds only zero bytes to a shorter one, the word count or byte length orders the shorter key first. Construction checks both bounds before allocating. A refusal returns the borrowed input and produces no key.
+Use `packed_from` to keep an immutable copy of a window in a borrowed byte view. Construction checks the start and length before allocating. It returns the input view on refusal. If a table already owns the key and you only need to search it, use a [borrowed window lookup](../packed-lookup/README.md). [PackedBytes implementation](../../std/packed_bytes.vive)
 
-`packed_len`, `packed_get` and `packed_starts_with` take read-only references. The prefix client seeks to the prefix in a B-tree, borrows each resident key in order and stops at the first mismatch. This works for empty prefixes, zero trailers and prefixes ending in `0xff`. [Library](../../std/packed_bytes.vive) · [Prefix client](probe.vive)
+Each word stores eight bytes in big-endian order. The final word is padded with zeros and the record carries the exact byte length. For example, the keys `[0x61]` and `[0x61, 0x00]` have the same packed word. Comparing their lengths keeps the shorter key first. When two byte strings differ within a word, comparing their big-endian words gives the order of the first different byte.
 
-Run from `core/` with the checked tools built and Lake on PATH.
+`packed_len`, `packed_get` and `packed_starts_with` borrow the key. The [prefix client](probe.vive) seeks to the prefix in a B-tree, borrows each resident key in order and stops at the first mismatch. This also handles an empty prefix, zero trailers and a prefix ending in `0xff`.
+
+## Check construction and scans
+
+Run the [driver](check.py) from `core/` with the [pinned toolchain](../../lean-toolchain), Python 3 and GCC with sanitizer support.
 
 ```sh
-CC=clang python3 bench/packed-bytes/check.py
+lake build vive nativeC
 CC=gcc python3 bench/packed-bytes/check.py --sanitize
 ```
 
-The suite compares 4,785 construction, ordering, indexing and prefix-pair cases with Python byte strings and checks 769 ordered-map prefix scans against sorted keys. It runs the native host with both the detected and portable byte-order paths. Real allocator hooks record the exact requested sizes and exercise refusal at either construction. Sixty selected cases also run through the Lean reference and check the returned byte views.
+The summary reports byte-pair comparisons against Python byte strings, B-tree prefix scans against sorted keys, and selected Lean reference cases. Both native byte-order implementations run. Allocator hooks check requested sizes and exercise refusal during either key construction.
 
 ## Native controls
 
-The pair workload compares neighboring owned byte keys, checks both prefix directions and folds every byte. Each comparison constructs two independent keys from one borrowed input. The index workload parses a length-prefixed byte stream into an ordered map and seeks to a prefix. One mode visits up to 64 matching values in the middle group. The other visits all keys with the common leading byte. It folds the full key and insertion value on every visit, then drops the map. The Vive arms call the same checked exports exercised above. Rust uses owned byte slices and `BTreeMap`. C++ uses byte vectors and `std::map`. [Checked workloads](probe.vive) · [Rust](controls.rs) · [C++](controls.cpp)
+The pair workload constructs two independent keys from a borrowed input, compares them, checks both prefix directions and folds every byte. The index workload parses a length-prefixed stream into an ordered map and seeks to a prefix. It visits up to 64 matches in the middle group or all keys with the common leading byte, folds the full key and insertion value, then drops the map. [Vive workloads](probe.vive) · [Rust](controls.rs) · [C++](controls.cpp)
 
-The clock starts after all arms have the same encoded input. Keys have 7–10 or 23–26 bytes and arrive in sorted or permuted order. Input preparation and cleanup sit outside timing and allocation audits. Owned-key construction, each pair operation or full map lifecycle, and destruction sit inside both. The Python oracle reconstructs the input independently and checks the full result. The allocation audits count all allocations and frees by arm, including table storage. [Fixture](fixture.c) · [Measurement driver](measure.py)
+Each arm receives the same prepared input, with 7–10 or 23–26 bytes per key in sorted or permuted order. Timing and allocation counts cover owned-key construction, the pair or map operations and destruction. Preparation and disposal of the input buffer happen outside that interval. The Python oracle reconstructs the input independently and checks the full result. [Fixture](fixture.c) · [Recorded measurements](RESULTS.md)
+
+From `core/`, run the following on Linux with Clang, clang++ and Rust to check the digests and allocation counts. For timing, append `--cpu "$CPU"` with the logical CPU assigned to the run. [Measurement driver](measure.py)
 
 ```sh
 CC=clang CXX=clang++ RUSTC=rustc python3 bench/packed-bytes/measure.py \
-  --out /tmp/vive-packed-bytes --source-revision "$(git rev-parse HEAD)" --cpu 30
+  --out /tmp/vive-packed-bytes --source-revision "$(git rev-parse HEAD)"
 ```

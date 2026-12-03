@@ -1,5 +1,7 @@
 # Vector of owned records
 
+Compare ordinary growth and reservation with the same 4,096 records using `vector-owned-grow` and `vector-owned-reserved`. The historical study below also tests a larger population and counts allocations separately. [Run a collection comparison](../collections/README.md#measure-a-change) · [Case definition](../../../benchmarks/cases/stdlib/vectors/std_vector_owned/case.toml)
+
 This benchmark times a whole vector lifecycle, including destruction. Each record contains a 64-bit tag and owns a separate two-word heap allocation. A growing vector starts at capacity four; a reserved vector starts at `max(4, n)`. The C++20 control uses `std::vector` of move-only records with an owned array and its length. The Rust control uses `Vec` of records with a `Box<[u64]>`. The Vive workload calls the generic standard-library vector.
 
 For each insertion index `i`, push the record `{tag: i, payload: [i ^ 90, i + 17]}`. Pop half the records (rounding down) in reverse insertion order. Fold the tag and both payload words into a wrapping digest with `d = 33*d + word`, and drop the popped record. Destroy the vector with the other half still inside it. Thus the comparisons include growing and moving the outer storage, independent payload allocation, extracting a moved value and dropping the initialized prefix. They do not time arbitrary record layouts, random-access traversal or a program's startup.
@@ -21,12 +23,12 @@ The run used CPU 30 of an Intel Xeon Platinum 8573C with glibc 2.39 on October 2
 
 ## Reproduce
 
-Run from `core/` with its pinned Lean toolchain, Clang, Clang++ and Rust. Choose an available Linux CPU:
+Run from `core/` with its pinned Lean toolchain, Clang, Clang++ and Rust. Set `BENCH_CPU` to an available CPU in the Linux affinity mask. The timing command below writes its own tables.
 
 ```sh
 lake build
 python3 bench/owned-vector/check.py --sanitize
-python3 bench/owned-vector/run.py --out /tmp/vive-owned-vector --cpu 30
+python3 bench/owned-vector/run.py --out /tmp/vive-owned-vector --cpu "$BENCH_CPU"
 ```
 
 All three optimized binaries call an extern function with the same scalar ABI. The common C driver times repeated full invocations with no I/O inside the clock and no allocator instrumentation or Vive histories in the timing binaries. Python checks the returned digest for every timing sample and separately checks zero, odd, boundary and large sizes in both capacity modes. At sizes up to 33 the checked Vive interpreter must agree too. On Linux with glibc, a second build interposes allocation calls in an untimed run, checks that at least one 16-byte allocation occurred per record and that allocation/free counts match, and reports reallocations separately.

@@ -1,6 +1,6 @@
 # Inline arrays, object layout and stable addresses
 
-`array<T,N>` holds exactly `N` initialized elements inline. The count is a positive decimal constant. `pack` consumes its elements in index order and `unpack` returns them. Copy, forget, disposal and transfer between workers follow the element type. A shared reference or slice still points at the original storage.
+The [packet fixture](packets.vive) stores three samples inline, exposes the packet to C and lends one sample to a reader. A caller can move the same packet into a box when it needs a stable address.
 
 ```vive
 type Samples = array<i16,3>
@@ -9,22 +9,45 @@ record Packet repr C align 32 tag:range<0,5> values:Samples serial:u32 derive co
 fn sample(p:ref<Packet>, index:word) -> value:i16 = p.values[index]
 ```
 
-A typed index reads a copy of a resident. For an exclusive array or buffer, assignment replaces the resident if the old value can be forgotten. Use `array.get ref array index ?` to borrow, `slice.open slice array start count ?` to lend a range, or `array.exchange array index item ?` to retain the previous value in `item`. Bounds refusal preserves both sides. The same read syntax works on slices and buffers.
+## Follow a packet through a box
+
+From the repository root, run `./dev build vive nativeC` with the [Core toolchain](../../../README.md#try-it) and Clang. Then run the round trip.
+
+<!-- vive:run -->
+```sh
+core/.lake/build/bin/vive run core/tests/integration/objects/packets.vive roundtrip -13
+```
+
+```json
+{"status":"ok","result":-13}
+```
+
+`roundtrip` constructs a packet whose first sample is −13. It boxes the packet, moves the box descriptor, borrows the packet through the new descriptor and copies the first sample before dropping the box. Run `python3 core/tests/integration/objects/check.py` from the root after the build. The [runner](check.py) compiles an independent [C caller](client.c) that declares the packet with an ordinary C array and checks size, alignment and offsets against the generated header.
+
+## Access an array element
+
+`array<T,N>` holds exactly `N` initialized elements, where `N` is a positive decimal constant. `pack` consumes the elements in index order and `unpack` returns them. Copying, forgetting, disposal and transfer between workers follow the element type.
+
+| Task | Operation |
+| --- | --- |
+| Read a copy | `items[index]` works on arrays, slices and buffers. |
+| Replace a resident | Assign through an exclusive array or buffer when the old value can be forgotten. |
+| Borrow one element | `array.get ref array index ?` lends the original resident. |
+| Lend a range | `slice.open slice array start count ?` borrows contiguous elements. |
+| Recover the old value | `array.exchange array index item ?` swaps the resident with `item`. Bounds refusal preserves both sides. |
 
 ## Native objects
 
-`repr C` exposes an ordinary public product in field order. Fields can be integers, booleans, IEEE bit carriers, inline arrays and other C products. `align N` requests a minimum power-of-two alignment. Alignment is also available on internal records. The C compiler checks the object size, alignment and each field offset. This object profile uses naturally aligned integer widths. The declaration does not force internal temporaries or calls to use an aggregate in memory.
+`repr C` exposes a public product in declaration order. Fields may contain integers, booleans, IEEE bit carriers, inline arrays and other C products. The object profile uses naturally aligned integer widths. `align N` requests a minimum power-of-two alignment and also works on internal records. The C compiler checks size, alignment and each field offset. Internal calls and temporaries may use a different representation.
 
-A generic parameter used as a C field, typed view element or C callback argument acquires the `cObject` requirement. Declaration tools report it and callers must satisfy it after substitution. A phantom parameter that contributes no field remains unconstrained. See [generic.vive](generic.vive).
+A generic parameter used as a C field, typed view element or C callback argument acquires the `cObject` requirement. Declaration tools report the requirement and callers must satisfy it after substitution. A phantom parameter that contributes no field remains unconstrained. [Generic fixture](generic.vive)
 
-`nativeC export-many` emits headers with `vv_obj_Packet` and members such as `field_tag` and `field_values.data`. The array wrapper is a single C array, so it can also be copied and returned as a value. An incoming `ref<T>` takes a pointer to an initialized C object. A `slice<T>` takes the first pointer and an element count. The entry checks alignment, extents, required disjointness and restricted integer values. The caller supplies live initialized objects for the duration of the call. The status ABI writes fresh results only on success. Value roots can generate Rust `repr(C)` structures and bindings including explicit alignment.
+`nativeC export-many` emits a header with `vv_obj_Packet`, `field_tag` and `field_values.data`. The array wrapper contains one C array, so the wrapper can be copied or returned by value. A `ref<T>` takes a pointer to one initialized object. A `slice<T>` takes the first pointer and an element count. The entry checks alignment, extent, required disjointness and restricted integer values. The caller keeps the objects initialized and live through the call. The status ABI writes fresh results only on success. Rust value roots can generate `repr(C)` structures with explicit alignment. For byte-backed input, see [typed views](../object_views/README.md).
 
 ## Allocation
 
-Buffers maintain an initialized prefix and `slots<T>` tracks sparse occupancy. By default, explicitly aligned types use the runtime’s `VV_REALLOC` and `VV_FREE` hooks. A product can [select a C allocator](../allocators/README.md). Both paths preserve alignment through reallocation. A refused resize preserves the original allocation and residents. The Rust-owned object path uses its own allocation and release callbacks with the original size and alignment.
+A buffer maintains an initialized prefix. `slots<T>` tracks occupancy at each position. Explicitly aligned residents use the runtime’s `VV_REALLOC` and `VV_FREE` hooks by default. A product can [select a C allocator](../allocators/README.md). Both paths preserve alignment through resizing, and refusal preserves the original allocation and residents. Rust-owned objects use allocation and release callbacks with the original size and alignment.
 
-Import [box.vive](../../../std/box.vive) for a private, one-cell owner backed by an initialized `cell<T>`. `box_new` consumes a disposable value on success and returns it on allocation refusal. Moving the resulting descriptor leaves the cell at the same address. `box_ref` lends shared access rooted in the box. `box_take` consumes the box, returns the value and releases the backing. A live loan prevents consumption. Stability lasts until consumption or disposal and does not extend the lifetime of a loan.
+The [box library](../../../std/box.vive) wraps one initialized `cell<T>`. `box_new` takes a disposable value on success and returns it on allocation refusal. Moving the descriptor preserves the cell’s address. `box_ref` lends access rooted in the box, and a live loan prevents consumption. `box_take` consumes the box, releases the backing and returns the value. The address stays valid until consumption or disposal.
 
-An internal two-case variant can use the null representation of a guaranteed cell field for an empty case. Stored cells always point to a live value. During recursive destruction, dead cell descriptors link back to the suspended parent, so even a deep chain needs no allocation or growing call stack. A cycle with more return sites than alignment can encode reserves a second word. Public C objects keep their declared layout.
-
-From `core/`, run `lake build vive nativeC` and `python3 tests/integration/objects/check.py`. The [C caller](client.c) independently declares the packet with an ordinary C array and compares the complete geometry. The [Vive fixture](packets.vive) exercises generic array borrowing, sparse growth and retrieval after a box move.
+An internal two-case variant can represent the empty case with a null pointer when the other case contains a guaranteed live cell. During recursive destruction, dead cell descriptors link back to the suspended parent. Even a deep chain can be destroyed with bounded stack space and no allocation. If alignment cannot encode all the return sites in a cycle, the descriptor reserves a second word. Public C objects keep their declared layout. [Recursive storage fixture](storage.vive)

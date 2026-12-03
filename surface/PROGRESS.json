@@ -2,144 +2,6 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s5-checked-value-resource-composition",
-  "implementation_status": "scalar-0-development-subset",
-  "implemented_surface_features": [
-    "bounded nonnegative nominal domains and Bool",
-    "domain-directed local inference and explicit scalar signatures",
-    "lexical bindings, assignment, branches, loops, break/continue",
-    "checked +,-,*,/,% and eager numeric &,^,|; checked shifts with independent counts; comparisons, conversion and short-circuit booleans",
-    "bounded acyclic call inlining",
-    "generated System Core with public admission/reference/native C",
-    "source diagnostics/maps and public contract fingerprints",
-    "callable scalar word exports through Core admission with runtime inputs",
-    "monomorphic private parameter inference and selective closed API retrieval",
-    "optional shared scalar procedures with unchanged callable ABI",
-    "scalar-payload Result constructors and identical-contract direct forwarding through callable named-word outputs",
-    "exhaustive direct-call Result matching with arm-local scalar bindings, callable and standalone scalar clients",
-    "copyable scalar-payload Result locals: inferred calls/copies, contextual constructors, exact-contract assignment, local return and repeated matching",
-    "closed nominal named outcomes with zero to three scalar payloads, contextual construction, independent copies, whole-value assignment and exhaustive matching",
-    "exact-error scalar Result postfix propagation with function-local early return and unchanged trap behavior",
-    "experimental callable Core word-library bindings with named argument mapping and guarded scalar Result outputs",
-    "explicit singleton reconstruction for omitted Core word results",
-    "at most four nested ordinary opaque synchronous acquisitions with explicit LIFO finalization and generated modeled Surface-trap cleanup",
-    "unique owner nominal/mode argument mapping without a forwarding adapter",
-    "explicit private copyable Result and named-outcome parameters with isolated value snapshots",
-    "private immediately matched owning outcomes with one consumed input and the same returned owner slot on both ordinary exits",
-    "private owner transitions may bind the retained input on refusal, with the old Surface name ended on both exits",
-    "private explicit edit owner helpers retain one input across ordinary return and modeled traps; owning caller selects finalization",
-    "loops with ordered retained-owner custody, custody-preserving condition/back/break/continue edges and independent zero-iteration trap cleanup",
-    "exact monomorphic private copyable-outcome input inference from calls, typed locals and explicit returns; public/Core/owner contracts stay explicit",
-    "bounded pure domain/scalar/Result module graphs with qualified public access and canonical nominal identities",
-    "complete-module-source revisions for root body edits and actual dependency-aware context retrieval",
-    "private resource/provider bindings in bounded modules with closed scalar/copyable public wrappers and defining-module finalizers",
-    "bounded static imported function forwarding with named scalar literal bindings and derived closed signatures; private resource implementations retain an explicit checked provider",
-    "explicit public copyable Result/named-sum inputs with closed APIs and tag/active-domain/zero-padding guards before exported entry bodies",
-    "ordinary word-only Core calls may consume distinct scalar snapshots on either exit; existing owner/transition scalar retention gates remain",
-    "private explicit checked Core word instances with finalizer-derived buffer/opaque owner types and nominal Surface/module identities",
-    "Experimental private typed units: one retained exact word-slice view plus a both-exit consumed incoming duty; pending trap rejection and no automatic finalizer (S-OWNER-007)",
-    "Experimental private whole-operation forwarding: literal-bound retained words, complete exact-view ordinary exits, no public/host grant; paired D52 publication pending",
-    "bounded normal checked Core word-library bindings for private explicit named Ok/Err results,0..3 scalar fields per exit,shared CLI/context/edit/module profile,independent snapshots and exact foreign grants",
-    "checked nominal Core variant results with direct matching, stored values, case-specific custody and trap settlement",
-    "Bounded count loops compose with existing private closed Core word instances, preserving exact custody, scalar snapshots and acquisition restrictions; explicit-family scopes remain excluded (S-ITER-002 / S-LIBRARY-002).",
-    "one scalar Result pattern inside a root-defined private resource scope, fresh final ordinary custody and shared8192 budgets (bounded Source/Core/Reference/native qualification)",
-    "Count loops in defining-module opaque resource retained-edit helpers, with one canonical family/provider and revalidated complete linked declaration partitions (S-ITER-002 / S-MODULE-005).",
-    "Ordinary retained-edit count helpers in importing modules over one canonical opaque resource family/provider; public operations and source-only owning APIs remain checked (S-ITER-002 / S-MODULE-005).",
-    "Sequential opaque resource families in count graphs under one provider and unchanged one-live-Source-owner limit, with per-family canonical binding authority (S-ITER-002 / S-MODULE-005).",
-    "Private ordinary take-owner Source bodies with guarded pre-transfer argument evaluation, callee trap settlement, caller custody transfer and consumed shared Core exit masks (S-OWNER-004).",
-    "Public Source-only consuming resource policy bodies under closed module contracts; existing transfer/cleanup with S_ENTRY native owner rejection (S-MODULE-005).",
-    "Closed private scalar records with readonlyprojection, localcopy/wholeassignment, explicitprivatehelper snapshots and complete context dependencies, lowered to untagged word slots (S-RECORD-001 / SF-007).",
-    "Private scalar record libraries behind public scalar wrappers with canonical nominal/context identities, complete linked declaration partitions and whole-module freshness (S-RECORD-001).",
-    "Acyclic nested private copyable record fields with scalar leaves, recursive snapshots and transitive context; cycles/oversized layouts reject before expansion (S-RECORD-001).",
-    "Exact private copyable record input inference from calls/typed locals/explicit returns under the existing bounded fixed point, preserving entry facts, public signatures and runtime transport (S-INFER-002).",
-    "Closed public copyable records with canonical Source APIs, imported construction/projection, explicit Source-only record helper signatures and unchanged native scalar wrappers (S-RECORD-002).",
-    "Irrefutable copyable record bindings with exact scalar/child snapshots and guarded RHS evaluation; separate checked-provider vector actor distinguishes one effect from duplicated RHS (S-RECORD-003).",
-    "Private record-bearing Result success and sole-record named alternatives with snapshots, exact errors and variable-width matching/propagation; derived entry layouts rebuilt after inference (S-OUTCOME-008).",
-    "Closed public Source record-bearing outcome schemas/helpers with transitive public closure and native S_ENTRY; scalar Result entries in record graphs keep legacy transport (S-OUTCOME-009).",
-    "Private mixed named scalar/Bool/record payloads retain0..3 logical fields with bounded cumulative leaf intervals, snapshots and exact nominality (S-OUTCOME-010).",
-    "Closed public mixed named-outcome Source contracts with canonical logical API/context closure and compound native S_ENTRY; existing scalar ABI/budgets retained (S-OUTCOME-011).",
-    "Copyable record-valued Result errors with exact nominal full-fault ? forwarding across different success widths; private/closed public Source-only signatures and unchanged scalar-error ABI (S-OUTCOME-012).",
-    "Refutable Result/named copyable record payload bindings retain canonical types, snapshots, logical arity, terminal scope and actual mixed-using exclusions (S-OUTCOME-013).",
-    "Checked one-hop host word fields under immediate explicit numeric-domain conversion, exact Bool projections and original observable Rust Host callbacks (S-LIBRARY-006).",
-    "Checked nested host-record scalar paths with nominal schema closure, explicit word-domain guards, exact Bool, reverse-cleared typed handles and observable callback order(S-LIBRARY-007).",
-    "Checked host-slice lengths and one indexed host-record scalar leaf per path,receiver-before-index evaluation and exact typed failure cleanup,contextual u64 literal positions(S-LIBRARY-008).",
-    "Direct ==/!= between checked host text paths with exact UTF8,left-before-right callbacks,combined failure cleanup and no publicText values(S-LIBRARY-009).",
-    "Leading function-scoped exact hostrecord/slice field captures with separate internaltypes,LIFOreturn/trap settlement,loopretention andcaller/callee boundaries(S-LIBRARY-010).",
-    "One checked hostrecord index per leading incoming-root capture with exact partial-initialization settlement and vacant failed destinations(S-LIBRARY-011).",
-    "Named nonnegative full-word domains with checked carry/mulhi overflow and exact large Surface tool JSON/API fingerprints;count/adapter/capacitylimits remain separate(S-NUMERIC-001/S-TOOL-001).",
-    "Checked nonnegative division/remainder with selected-result domain guards, exact constant-zero policy and temporary quotient/remainder vacancy(S-NUMERIC-002).",
-    "Static aliases for bounded two-module readonly Words window libraries derive actual public target eligibility before signature synthesis and revalidate complete original/current authority (S-MODULE-009).",
-    "Explicit numeric-domain scalar byte/count projections of exact normal readonly/edit Bytes roots, preserving mutable snapshots and existing window/reborrow cleanup (S-LIBRARY-019).",
-    "maintained ordinary Source std.bytes fill/reverse with explicit vendoring and existing mutable helper/window contracts",
-    "bounded Source-only byte/value/domain module DAGs with shared dependencies, complete original/Linked authority and existing Core frames (S-MODULE-010)",
-    "maintained ordinary Source std.be big-endian read/write with explicit vendoring",
-    "maintained ordinary Source std.le little-endian read/write with nominal contracts and checked caller windows",
-    "Source-only readonly Words helper-window DAGs with shared dependencies and complete original/Linked authority under existing checked frames (S-MODULE-011)",
-    "ordinary vendored std.search lower/upper/bounds over caller-sorted readonly word spans and checked windows",
-    "standalone Source copyable scalar/Bool records and Source-only record outcomes with explicit byte roots, existing snapshots and scalar native wrappers (S-RECORD-004)",
-    "complete all-Source record/byte DAGs with defining-record/value-only modules, exact library reuse and unchanged scalar native ABI (S-RECORD-005)",
-    "Standalone implicit one-family count graphs retain up to four ordinary owners with exact continuing custody; explicit instances/imported opaque/count-scope and helper budgets remain separate (S-ITER-002 / S-OWNER-006).",
-    "All-marked standalone count graphs compose two to four same-policy failure scopes with complete graph/typed/custody checks; unmarked and while-only forms retain older bounds (S-OWNER-012).",
-    "Pure public plain-record callable entries use factored declaration-order word-leaf layout metadata and existing Core native transport; standalone JSON and compound/provider/resource/view boundaries remain separate (S-RECORD-006).",
-    "explicit public spawn authority with transitive private checking and API fingerprints (S-EFFECT-001)",
-    "one joined pure scalar child plus foreground with explicit launch refusal, real Core workers and both call modes (S-TASK-001)",
-    "structured file bodies with retained Core frames, modular word arithmetic and packed byte projections",
-    "Public Source-only same-module ordinary owner/outcome contracts with explicit provider targets, private finalizers, named-payload origin authority and unchanged native owning-entry refusal (S-MODULE-013).",
-    "Pure scalar match sites preserve complete already-admitted ordered ordinary duty lists, with existing owner limits and exact cleanup maps unchanged (S-OUTCOME-019).",
-    "Pure scalar sites preserve admitted keep/replace policy duties without changing ordinary-error versus raw-trap cleanup (S-OUTCOME-020).",
-    "Resource-free scalar/closed record match values use validated complete word-vector joins and recursive guards, retaining existing native record ABI gates (S-OUTCOME-021).",
-    "Grounded match-result inference from unique existing arm-root types, including intrinsic Bool; preserves numeric-literal ambiguity, known-context fast path and all current join/authority gates (S-OUTCOME-022; finite Source/Core/Reference/native qualification).",
-    "Closed copyable Result/named-outcome match joins share exact field/result predicates, complete vacant vectors, active-field and zero-padding guards; resource graphs and nested outcomes remain excluded (S-OUTCOME-023).",
-    "Internally certified copyable record match results beside at most one ordinary policy-free local owner; complete snapshots and actual file cleanup qualify in four contexts, while larger/scoped/tagged-resource profiles remain excluded (S-OUTCOME-024).",
-    "Closed compound match joins retain already admitted standalone non-count/non-loop keep/replace scopes using the existing checked profile and cleanup machinery (S-OUTCOME-027).",
-    "Modular closed compound match values retain canonical private resources/finalizers and checked keep/replace scopes, with separate qualified-Err cleanup repair and exact default/count/while fences (S-OUTCOME-028).",
-    "Closed compound matches inside exact outermost standalone counted-loop bodies retain checked keep/replace scopes, iteration custody and cleanup; header/nested/while/post-outer-count/default route permission remains excluded (S-OUTCOME-029).",
-    "Pure scalar-argument Source helper chains may return closed copyable records/outcomes inside certified resource match expressions, retaining default numeric purity and caller/parameter/effect/provider fences (S-OUTCOME-030).",
-    "Closed-copyable value helper parameters compose inside resource matches with independent scalar defaults, exact actual value-mode checks and existing snapshots (S-OUTCOME-031).",
-    "Private closed-copyable expression-match callers self-seed whole-body purity only for new non-scalar headers, preserving old scalar resource callers and public/default/scrutinee fences (S-OUTCOME-032).",
-    "Pure library Result/named record payloads compose in existing resource match expressions through shared validated field predicates and unchanged site/duty/nominal/mapping authority (S-OUTCOME-033).",
-    "Private explicit two-edit ordinary word-collection providers bind exact checked both-exit-retained two-buffer frames and distinct locally owned duties, retaining old Source-body/single-owner/ABI limits (S-LIBRARY-021).",
-    "Strict typed retained-pair Source wrappers/export aliases derive seeded provider paths and exact target/site/formal-origin permission, with local-owned external calls and native owner-entry exclusion unchanged (S-LIBRARY-022).",
-    "Ordinary checked std.vector Source module exposes opaque word vectors and full-word Count/Value, with module/API binding admission and a distinct ten-case init/push/pop/release/split runtime cohort; no new compiler profile (S-LIBRARY-023).",
-    "Existing std.vector shrink_to/shrink_to_fit have a separate eight-history contraction/refusal/no-op/floor/growth/raw-trap runtime cohort with actual raw resize observations and O1 ASan+UBSan in both call modes; existing S-LIBRARY-023 contract unchanged.",
-    "Call-scoped immutable resource queries adapt one ordinary finalized word-buffer owner to an exact checked retained reference, drop the temporary before both-exit guards, reject incoming view-to-edit/take forwarding and provide std.vector.len; general escaping borrows/native owner ABI remain excluded (S-LIBRARY-024).",
-    "Ordinary Core vector capacity accessor and std.vector.capacity word binding read element-slot capacity using unchanged S024 immutable resource-view/drop authority and compiler tools; general indexing/escaping borrows/native owner ABI stay excluded (S-LIBRARY-025).",
-    "Nonescaping std.vector.get uses one immutable resource view plus exact named scalar value inputs, checked retained reference-only ownerViews mapping and word-only local borrow/copy/drop; ordinary bounds Err leaves custody intact and no Source element reference escapes (S-LIBRARY-026).",
-    "Ordinary Source std.vector.find composes len/get/while to return exact Search first Found(Count), Missing or ReadRefused, preserving owner/contents/capacity without allocation; normal-provider refusal noncoverage and finite full-word-key scope stay explicit, with no compiler/Core/count-loop gate change (S-LIBRARY-027).",
-    "Ordinary std.vector insert/remove/swap_remove aliases use existing checked word instances, retain one edited owner and preserve caller item/index scalar snapshots; ordered versus swap-last results and bounds/growth refusal retain distinct finite qualification, with no compiler/Core/owner-count permission change (S-LIBRARY-028).",
-    "Immutable resource queries admit existing catalog-revalidated ordinary opaque named all-word carriers while preserving exact Source nominal/finalizer/duty identities, retained-reference/scalar/readonly/drop gates and existing vector behavior; no host/anchor/escaping or Core/native ABI expansion (S-LIBRARY-029).",
-    "Bounded opaque-module count helpers admit one ordinary retained view formal beside edit, preserving family/finalizer/partition/scope/one-owner/readonly/drop/acquisition gates; exact endpoint/index capture semantics distinguish genuine reached read refusal from early return without new Core/grammar/lowerer/ABI authority (S-ITER-004).",
-    "Exact private monomorphic readonly resource input type inference for one explicit view formal with explicit scalar Result, prepared Source nominal/finalizer authority and prebody determination; scalar extras keep existing inference, with no public/mode/result inference or AST/profile widening (S-INFER-008).",
-    "Public std.deque word module with explicit nominal Count/Value/Deque and eight existing checked init/push/pop/query/release bindings; finite independent ring-order, wrap/growth/refusal and cleanup histories, with no compiler/Core/ABI permission change (S-LIBRARY-030).",
-    "Word-only std.vector.replace returns a fresh success-only displaced scalar through a concrete Core helper with explicit val copies, preserving caller index/item snapshots and bounds-refusal contents without compiler/binder/live-input-publication or generic owning exchange changes (S-LIBRARY-031).",
-    "Bounded disjoint mutable byte task captures preserve one original edit Bytes root, exact complementary pivot/immutable extent, prelaunch geometry, typed worker footprints, immediate join and Source Err/trap/no-start distinctions through existing Core frames; finite actual byte/launch/join observations (S-TASK-002).",
-    "Existing disjoint byte tasks compose through explicit public worker modules with exact imported domains and stale-edit graph checks; Reference/native observations cover actual parent read/store after await using eight prior contexts, without compiler/permission/ABI changes (S-TASK-002 module qualification).",
-    "Private explicit-view resource type inference admits explicit scalar/Bool and nonempty flat scalar-sum query returns, preserving exact prepared nominal/finalizer facts and all existing mode/public/result/count/readonly boundaries, with paired explicit/hole Count/Bool/Search treatments (S-INFER-009).",
-    "private lexical resident-word loans with exact Core parent origin, direct matched fallthrough arm and ordered resident/adapter cleanup",
-    "module-private resident producers behind public scalar-copying view helpers with preserved defining-module and pending authority",
-    "per-iteration lexical resident word reads in outer readonly while bodies over exact explicit retained view formals",
-    "per-iteration resident reads in outer readonly count bodies with existing immutable cursors and captured endpoints",
-    "production std.vector.find uses private lexical resident reads with unchanged public query contracts and get provider mapping",
-    "explicit Source std.vector.contains/is_empty return fallible Bool, with genuine Core refusal distinguished from absent/empty values",
-    "count-owner budget applies per actual function body without lowering ordinary caller budget or raising explicit raw/failure-scope caps",
-    "typed site-certified resident copied returns over explicit retained-view parents evaluate/snapshot/guard while live and close resident/adapter before publication, with exact production find adoption",
-    "validated closed scalar-leaf record returns reuse resident copied-return certificates and complete snapshots/guards; five new record-output behaviors, no outcome-record or lowering/ABI widening",
-    "Source-only std.deque.get uses genuine catalog resident/copy-return mechanism and preserves saved words after ring mutation, with eight exact original case objects reused and no compiler/Core/ABI change",
-    "std.hashmap provides checked concrete word init/len/capacity/insert/release with scalar snapshots, actual-word property discharge and strict preservation of residual checked-declaration requirements",
-    "S-LOAN-007 snapshots one explicit numeric input into a call-scoped refword and closes query/home before both Source arms; std.hashmap.get exposes only a copied value from the exact owner-rooted resident",
-    "Copied concrete word-map removal preserves Map on both exits and returns Value or Empty (S-LIBRARY-033).",
-    "Concrete word-map upsert replaces present keys in place, inserts absent keys and returns Done or Refused (S-LIBRARY-034).",
-    "Checked word-map membership and emptiness queries return Bool with unreachable Err arms (S-LIBRARY-035).",
-    "Checked word-map capacity verbs reserve, shrink_to and shrink_to_fit rehash with retained contents and refusal (S-LIBRARY-036).",
-    "Checked word-map clearing drains every resident without allocation, retains the backing and leaves the map reusable (S-LIBRARY-037).",
-    "Checked deque capacity reservation reserve and reserve_exact rehash with the identical ring preserved on refusal (S-LIBRARY-038).",
-    "Checked vector edit verbs swap, clear and truncate refuse out-of-range indices and retain the backing (S-LIBRARY-039).",
-    "Checked deque edit verbs swap, remove and insert preserve ring order and retain the deque on refusal (S-LIBRARY-040).",
-    "Checked deque remainder verbs rotate, make_contiguous, swap_remove_front/back, truncate and clear complete the deque facade (S-LIBRARY-041).",
-    "Provider-backed bytes comparison queries equal and compare via the utf8 prototype pattern (S-LIBRARY-042).",
-    "Checked hashmap entry procedures remove_entry and take_entry return the stored pair through the flat Removal outcome and the wordViews reference adapter (S-LIBRARY-043).",
-    "Provider-backed search queries lower, upper, find and bounds via the utf8 prototype pattern (S-LIBRARY-044)."
-  ],
   "entry_document": "surface/README.md",
   "frontend": {
     "implementation": "core/Vive/Surface/",
@@ -152,78 +14,6 @@
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "ca3802140b85997a67a21c916b7bdbb732252fa8",
-  "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Review the direct Surface traversal Plan binding with Core. The private byte callback replay in surface/tests/libraries/scoped-traversal-bridge now covers combined visitor and launch refusals. Freeze the independent authoring tasks and settle the DefraDB baseline and oracle with the Core owners. Both development engines passed the indexed reopen replay in ports/defradb/tests/upstream/INDEXED-REOPEN.md. The Claude receipt adapter replays four archived provider results. Live preflight remains open after credit-balance errors. Use the chosen application workflow to decide whether typed std.map needs the privately qualified word-hashmap pair yield, following docs/surface-core-plan.md.",
-  "milestones": [
-    {
-      "id": "S0",
-      "status": "complete",
-      "deliverable": "Consolidated plan, decision ledger, reviewed Core boundary and evidence map"
-    },
-    {
-      "id": "S1",
-      "status": "in-progress",
-      "gates": [
-        "G0"
-      ],
-      "deliverable": "Independent value/resource/concurrency contract corpus; representative resource profiles including SSH",
-      "initial_evidence": "Independent scalar oracle/rejection corpus and automatic Core/native integration; broader resource/concurrency corpus incomplete"
-    },
-    {
-      "id": "S2",
-      "status": "in-progress",
-      "gates": [
-        "G1"
-      ],
-      "deliverable": "First admitted scalar/host/traversal Surface paths with custody, access and outcome rejection cases",
-      "initial_evidence": "scalar-0 standalone and callable word source-to-Core-to-native paths; host views, traversal and richer values pending"
-    },
-    {
-      "id": "S3",
-      "status": "not-started",
-      "gates": [
-        "G2"
-      ],
-      "deliverable": "Held-out source and whole-task minimum 2x efficiency gate versus Core, continued improvement beyond it, familiar/compact/structured comparison and established-language baselines",
-      "development_evidence": "Public corrected six-pair model cohort: all first submissions pass; median source0.754/model0.517; provider totals18743/32098. No repairs exercised and no held-out acceptance."
-    },
-    {
-      "id": "S4",
-      "status": "in-progress",
-      "gates": [
-        "G3"
-      ],
-      "deliverable": "Deterministic interfaces, bounded checking, dependency invalidation and compiler budgets",
-      "initial_evidence": "Closed private numeric instances, scalar auxiliary contracts, deterministic APIs, explicit budgets and finite cache invalidation qualify separately; broader compilation/effect contracts remain open."
-    },
-    {
-      "id": "S5",
-      "status": "not-started",
-      "gates": [
-        "G4",
-        "G5"
-      ],
-      "deliverable": "Compositional values, scoped observations and linear results, plus admitted general resource profiles"
-    },
-    {
-      "id": "S6",
-      "status": "not-started",
-      "gates": [
-        "G3",
-        "G4",
-        "G5"
-      ],
-      "deliverable": "Representation, sharing, specialization and optional implementation experiments"
-    },
-    {
-      "id": "S7",
-      "status": "not-started",
-      "gates": [
-        "G6"
-      ],
-      "deliverable": "Application migration and feature-equivalent complete deployment gate"
-    }
-  ],
   "settled_decisions": [
     "SD-001",
     "SD-002",
@@ -270,46 +60,12 @@
     "finding_dispositions": "docs/vive/data/design-coverage.json",
     "gate_ledger": "docs/vive/data/first-principles-gates.json"
   },
-  "proof_boundary": "Core model theorems and the independent proofs/lean model do not prove a Surface compiler or its native translation.",
-  "parity_status": "Full DefraDB parity and complete-application size/performance superiority remain unproved and unmeasured for Surface.",
   "license": "Apache-2.0 WITH LLVM-exception",
-  "workflow": "main-only; preserve others work; routine coordination and verified push broadcasts; private MCP configuration stays local",
-  "external_followups": [
-    {
-      "path": "docs/vive/20-vive-2-design.md",
-      "owner": "Jeff / Scoped Loans",
-      "status": "published-and-reviewed",
-      "preservation_ledger": "surface/features.json",
-      "next": "Implement the joint host/traversal handoffs under the current Core owners; retain unimplemented/proof boundaries."
-    }
-  ],
   "token_protocol": "surface/TOKENS.md",
   "syntax_recovery": "surface/SYNTAX.md",
   "feature_ledger": "surface/features.json",
   "feature_guide": "surface/FEATURES.md",
   "resource_profiles": "surface/RESOURCES.md",
-  "token_targets": {
-    "baseline": "equivalent idiomatic direct Core authoring",
-    "matched_source_surface_core_ratio": 0.5,
-    "whole_task_surface_core_ratio": 0.5,
-    "established_language_hurdle_ratio": 0.8,
-    "status": "minimum-not-met-in-development-source-probe; whole-task-unrun",
-    "safety_correctness_runtime_guardrails": true,
-    "include_setup_context_schema_tools_repairs_and_failures": true,
-    "minimum_efficiency_factor": 2.0,
-    "ratio_interpretation": "maximum acceptance ratios; continue improving below 0.50",
-    "failure_inclusive_cost_per_accepted_task_ratio_max": 0.5,
-    "optimization_stops_at_minimum": false
-  },
-  "preservation": {
-    "feature_entries": 42,
-    "recovered_entries": 38,
-    "resource_profiles": 24,
-    "syntax_candidates": 10,
-    "ssh_worked_example": "retained unchanged from its lifecycle heading onward",
-    "new_proof_native_or_agent_measurements": true,
-    "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
-  },
   "specifications": {
     "edition": "0.1-draft.344",
     "contract_revision": 357,
@@ -318,661 +74,29 @@
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "Typed CPU modules support shared loans, linear destinations, restricted callbacks, opt-in wait checking, package promises and editor holes. Entry queries connect resolved Surface and Core to the selected workers, Reference ownership and native access plans. See core/design/checked-declarations.md.",
     "reviewed_core_revision": "ca3802140b85997a67a21c916b7bdbb732252fa8",
-    "known_core_source_gap": "Structural layouts do not by themselves enforce nominal protocol duties. Host ABIs, scheduler models and the traversal Plan have separate boundaries.",
     "mixed_package_guide": "core/design/packages.md",
-    "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
+    "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py",
+    "cpu_profiles": "docs/spec/CPU.md",
+    "proof_coverage": "core/design/checked-declarations.md#check-proof-coverage",
+    "changes": "docs/spec/CHANGES.md"
   },
   "repository_architecture": "docs/repository-architecture.md",
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
-  "count_iteration": {
-    "status": "finite-native-qualified-at-Core-C100",
-    "packet": "d577ad32a0f678c57f13adcdbe1cf1fb5348cb1d",
-    "correction": "5786c00c523fce38f30f35e211c01bfe0507ea26",
-    "actual_core_build": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
-    "effective_histories": 60,
-    "original_division_histories_deferred": 3,
-    "planned_refusals": 37,
-    "full_flow": "passed-at-9c49a7393-with-Core0e10",
-    "source_costs": "not-run",
-    "focused_tests": {
-      "normal_and_optimized_groups": 11,
-      "unit_suite": 76,
-      "scope": "Python semantics/synthetic metadata; not native qualification"
-    },
-    "receiver": "surface/tests/count-iteration/runtime.py",
-    "receiver_revision": "286941f5f5f358275f7eda61bdf3d772d007f151",
-    "full_python_suite": {
-      "tests": 1627,
-      "receiver_snapshot": "2770a4b29655b7c47bcee06e3c7bb6bf5717267d",
-      "compiler_revision": "179578946cf9074a283773a67e0926e39afc8b2d",
-      "status": "passed"
-    },
-    "latest_receiver_groups": {
-      "normal": 12,
-      "optimized": 12,
-      "status": "passed"
-    },
-    "resource_dependency_correction": "acd628b19dab4bad81c7cfaf987d2c1243207505",
-    "first_runtime_prerequisite": "docs/research/results/surface-count-iteration/first-runtime-prerequisite.json.gz",
-    "planned_actors": 1064,
-    "planned_reference_observations": 240,
-    "planned_native_observations": 480,
-    "planned_Rust_builds": 80,
-    "standalone_development": {
-      "histories": 5,
-      "commands": 25,
-      "native_C_observations": 10,
-      "retired_outputs": 10,
-      "status": "passed-targeted-development",
-      "limits": "Public JSON Bool transport usesfalse/true; callable word literals stay unchanged. Separate from sealed runtime qualification."
-    },
-    "reader_validation": {
-      "git_base": "b75f5ba30825dffd0c6f1b43edbd35e8916e4072",
-      "guide_layouts": 24,
-      "exact_downloads": 6,
-      "paired_spec_layouts": 16,
-      "atlas_pages": 496,
-      "local_links": 88172,
-      "limits": "Selected Chromium light/dark mobile/tablet/desktop guide and spec reader/motion/offline/keyboard checks plus byte-exact downloads; static paths and selected contrast only, not complete accessibility or cross-engine coverage.",
-      "status": "passed-selected-checks"
-    },
-    "latest_runtime": "docs/research/results/surface-count-iteration/runtime-core-0e10.json.gz",
-    "runtime_source_revision": "9c49a73937b407134d49b872149c1260254c9dca",
-    "runtime_core_build": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
-    "independent_audit": "Independent literal/source/API/ABI/observer/map/actor/6402-Git-guard/263-physical-file/80-last-use-retirement audit found no finite-scope blocker. All40 generated products,38APIs and46snapshot streams equal the earlier run. Supplemental pure validator loaded from immutable9c49 Git sources; no target executions by reviewer.",
-    "retained_receipt_groups": {
-      "normal": 6,
-      "optimized": 6,
-      "status": "passed"
-    },
-    "native_tool_envelope": {
-      "rustc": "1.87.0",
-      "RUST_MIN_STACK": "16777216",
-      "default_stack_qualified": false
-    },
-    "runtime_coverage": {
-      "distinct_histories": 60,
-      "actors": 1064,
-      "Git_operations": 6402,
-      "Reference": 240,
-      "native": 480,
-      "Rust_builds": 80,
-      "refusals": 37
-    },
-    "cleanup": {
-      "retired": 80,
-      "remaining": [],
-      "recovered_allocated_bytes": 297394176,
-      "recovered_bytes": 297126880
-    },
-    "current_core_reconciliation": {
-      "source": "0e10d74fad9868d0a910bfa7f7fd34a0c08e8610",
-      "edition": "0.1-draft.89",
-      "contract_revision": 100,
-      "reviewed_core": "a932be806",
-      "status": "passed-separate-60-history-replay-at-9c49a7393; later tooling intake separately checked"
-    },
-    "next_scope": "Preregister ordinary single-owner count composition and observable endpoint/cleanup histories; keep failure scopes separately gated.",
-    "historical_runtime": "docs/research/results/surface-count-iteration/runtime.json.gz",
-    "tooling_intake": {
-      "upstream": "9664c50fe",
-      "checks": "Fresh Core tools and focused optimizer stage/replay/edit/refusal/C/reduction tests passed; not a relabeled runtime05.",
-      "optimizer_build_revision": "f48880f28a9784c7bb87cdb92a5937551efac973",
-      "merge_revision": "87140cbefe2610e3e708661cadede340cc5719d5",
-      "runner_checks": "17 focused process/accounting groups;6 count and3 joint retained groups;one isolated3-validator binding replay, each normal and optimized Python. Earlier receipts keep original dependency pins."
-    }
-  },
-  "resource_count_composition": {
-    "status": "qualified-bounded-owner-count-at-recorded-pins",
-    "contract": "surface/tests/resources/count-iteration/CONTRACT.md",
-    "base_freeze": "7a9aa1b858579e54110695b1252e3bf868365551",
-    "base_runtime_histories": 69,
-    "base_refusals": 36,
-    "preheader_freeze": "faaf138b8d96a96c5a5d01c0ec0b14dacba608f1",
-    "preheader_histories": 6,
-    "preheader_refusals": 6,
-    "representation_freeze": "23f827771e897849597cd24cd9ed1260a6ec8754",
-    "representation_cases": 4,
-    "representation_refusals": 3,
-    "representation_Source_admission_controls": 1,
-    "expected_runtime_histories": 75,
-    "expected_refusals": 45,
-    "setup_correction": "surface/tests/resources/count-iteration/migration/setup-correction.json",
-    "semantics": "Historical R1: exact ordered Binding custody, inherited endpoint context and one live ordinary owner, excluding resource-role explicit instances. R2 scopes and R3 closed-instance composition have separately frozen/adopted gates; earlier numeric counts and receipts retain their historical meaning.",
-    "prerequisites": {
-      "status": "passed-existing-while-provider-APIs-only",
-      "source_and_actual_core_tools": "2740fa23b131d448fc4348578a3f7590aa82ecf5",
-      "evidence": "docs/research/results/surface-count-resource/prerequisites.json.gz",
-      "summary": "docs/research/results/surface-count-resource/summary.json",
-      "controls": 12,
-      "providers": 6,
-      "actors": 48,
-      "Git_commands": 203,
-      "Source_checks": 12,
-      "full_APIs": 12,
-      "selected_APIs": 12,
-      "manual_M1_APIs": "exact",
-      "Reference": 0,
-      "native": 0
-    },
-    "proof_cost_performance": "Unrun; no native theorem, size, speed, source-token or whole-agent claim.",
-    "issue": "https://github.com/vive-code-lang/vive/issues/305",
-    "development": {
-      "python_tests": 1643,
-      "python_seconds": 517.732,
-      "snapshot": "Explicit six-file development snapshot; Source text unchanged during the full Python suite.",
-      "focused_optimized_groups": 45,
-      "Source_component_groups": 8,
-      "native_C_observations": 256,
-      "native_builds": 24,
-      "retired_outputs": 24,
-      "native_actors": 329,
-      "native_scope": "64 Reader histories, both call styles, O0/O2, unchanged historical real-file observer; no Reference/sanitizer/stronger-observer/one-word/full-gate claim.",
-      "observer_controls": {
-        "status": "passed-committed-independent-observer-controls",
-        "source_revision": "1393e67ce1ac7d5b1ecad6713eecf682cc5e8259",
-        "summary": "docs/research/results/surface-count-resource/observer-summary.json",
-        "ABIs": 3,
-        "distinct_cases": 139,
-        "actors": 305,
-        "process_observations": 278,
-        "libc_observations": 9,
-        "retired_outputs": 9,
-        "recovered_allocated_bytes": 221184,
-        "first_committed_failure": "Retained separately; one output retired after process-identity fallback fix. No C/literal changes."
-      },
-      "reference_adapter": {
-        "status": "passed-development-controls-only",
-        "Core_admissions": 1,
-        "Reference_probes": 3,
-        "pure_groups_normal_and_optimized": 12,
-        "limits": "Hand-authored retry and two Fault controls; not generated-client qualification. First handwritten-header setup failure retained separately."
-      }
-    },
-    "implementation_revision": "ee14128344f007705073e015869ba3e0b79e0701",
-    "integration_revision": "a603557438004418a81ffba1eeaae8262180434d",
-    "core_tools": {
-      "built_from": "a603557438004418a81ffba1eeaae8262180434d",
-      "core_tree": "4488aa21489e556cdfbb64ef07769f2aee4aab96",
-      "tools": [
-        "vive",
-        "nativeC",
-        "nativeRust",
-        "nativeOwn",
-        "declarations"
-      ]
-    },
-    "runtime": {
-      "status": "passed-count-resource-R1-75-and-explicit-while",
-      "source_revision": "df1622d504fb864ca6b897398e3be3e5f260bbe6",
-      "Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
-      "summary": "docs/research/results/surface-count-resource/runtime-summary.json",
-      "distinct_histories": 75,
-      "Reference": 300,
-      "adapter_Reference": 3,
-      "native": 900,
-      "C_builds": 108,
-      "Source_refusals": 45,
-      "actors": 2553,
-      "Git_operations": 10342,
-      "retired_outputs": 108,
-      "recovered_allocated_bytes": 77914112,
-      "remaining_outputs": [],
-      "independent_audit": "Normal/optimized equal; all 23 corrupted receipts rejected per mode; 643 physical artifacts and 336 callable ABIs checked."
-    },
-    "informed_aliases": {
-      "status": "passed-informed-four-transport-alias-supplement",
-      "freeze_revision": "a133bce58712f97ea662746537b35e6d894a0159",
-      "contract": "surface/tests/resources/count-iteration/supplement/aliases.json",
-      "rows": 4,
-      "scope": "Postimplementation informed high-bit inputs; not part of original75/45.",
-      "source_revision": "1f9f2625832bb2e704a56cf918e8bbb28ca1c33e",
-      "summary": "docs/research/results/surface-count-resource/supplement-summary.json",
-      "Reference": 8,
-      "native": 24,
-      "C_builds": 12,
-      "retired_outputs": 12
-    },
-    "immediate_payload_guard": {
-      "status": "passed-immediate-read-payload-product-check",
-      "checker_revision": "bc75755b6529392c22d2233a00a198029d57be1c",
-      "target_Source": "df1622d504fb864ca6b897398e3be3e5f260bbe6",
-      "products": 2,
-      "widened_guards_rejected": 4,
-      "scope": "Two retained qualified products and four in-memory structural corruptions. No new target execution or admitted counterfeit; no general CFG, cleanup or native proof."
-    },
-    "supplement_reader_validation": {
-      "git_base": "e8fef1f15268d77b23c2fdbe499f65582179b76a",
-      "guide_layouts": 18,
-      "atlas_pages": 507,
-      "local_links": 89921,
-      "limits": "Selected Chromium light/dark mobile/tablet/desktop guide font/theme/overflow checks; static paths and selected contrast, not a complete accessibility or cross-engine audit."
-    },
-    "informed_counterfeits": {
-      "status": "passed-informed-Source-break-and-Core-latch-controls",
-      "source_revision": "dc9c4635f988d4c8906888270d39643d3316e0cf",
-      "actual_Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
-      "fixture_freeze": "e8fef1f15268d77b23c2fdbe499f65582179b76a",
-      "coverage": {
-        "informed_controls": 2,
-        "units": 4,
-        "Source_checks": 1,
-        "Source_APIs": 2,
-        "Source_emissions": 2,
-        "reused_nativeC_products": 1,
-        "nativeC_translations": 3,
-        "Reference": 4,
-        "native": 12,
-        "builds": 12,
-        "original_oracle_rejections": 12
-      },
-      "actors": 64,
-      "retirements": 12,
-      "remaining_outputs": [],
-      "recovered_allocated_bytes": 8691712,
-      "summary": "docs/research/results/surface-count-resource/counterfeit-summary.json"
-    },
-    "normal_tools": {
-      "status": "passed-informed-normal-R1-tools-and-Ok7-client",
-      "source_revision": "f2c12d503c467b7f7178a339af557cb8ee3baf28",
-      "actual_Core_tools_built_from": "a603557438004418a81ffba1eeaae8262180434d",
-      "fixture_freeze": "79fbadbf632e1690022eac6287197f2a35f58764",
-      "coverage": {
-        "engines": 2,
-        "commands": 160,
-        "changed_Source_units": 4,
-        "Reference": 4,
-        "builds": 12,
-        "native": 12
-      },
-      "guards": 342,
-      "retirements": 12,
-      "remaining_outputs": [],
-      "recovered_allocated_bytes": 8642560,
-      "independent_audit": {
-        "status": "independent-normal-tools-audit-complete",
-        "scope": "Read-only literal/schema/argv/source/API/context/revision/physical-file/cleanup review; no target rerun.",
-        "origin_limit": "Exact provider-bound revision recomputation uses the original canonical path basis; normalized labels alone do not preserve that basis.",
-        "public_reader": "surface/tests/resources/count-iteration/normal_audit.py",
-        "reader_checks": "Normal/optimized public reader results equal; wrong original path basis rejected; original report unchanged."
-      },
-      "summary": "docs/research/results/surface-count-resource/normal-tools-summary.json"
-    },
-    "remaining_gates": [
-      "Fair complete-source and held-out whole-agent costs; minimum 2x remains open",
-      "Broader resource/SSH families beyond bounded R2, owning imports/sums, pending operations, host/span composition and concurrency",
-      "Native refinement, foreign/OS fault recovery, default-stack Rust depth, runtime speed, complete deployment size and application parity"
-    ],
-    "failure_scope_extension": {
-      "issue": 306,
-      "status": "finite-admission-runtime-tools-and-edited-client-qualified",
-      "candidate_revision": "b6e01ce1d701299133dc57669adfc98a109111c7",
-      "contract": "surface/tests/resources/count-iteration/scopes/README.md",
-      "admission": "docs/research/results/surface-count-scopes/admission-summary.json",
-      "runtime": "docs/research/results/surface-count-scopes/runtime-summary.json",
-      "tools": "docs/research/results/surface-count-scopes/tools-summary.json",
-      "actual_Core_build": "b9856e35ba97a1109aade6c564c20d1576bc0a89",
-      "histories": {
-        "original_Reader": 31,
-        "original_Lease": 3,
-        "additive": 5,
-        "informed_edited_client": 1
-      },
-      "candidate_admission_actors": 322,
-      "primary_runtime": {
-        "source_revision": "43280c3cd7f2365d56f9e556325044cfa90bf0c2",
-        "actors": 1358,
-        "Reference": 156,
-        "native": 468,
-        "retired": 144,
-        "grant_denials": 144
-      },
-      "normal_tools": {
-        "source_revision": "8d9a7d886b7e220a8b5c7ced5d141c1891f4cf45",
-        "actors": 90,
-        "query_engines": 2
-      },
-      "edited_client": {
-        "source_revision": "da740f6116169a397f11f1ca5b3a225a13b66127",
-        "actors": 44,
-        "Reference": 2,
-        "native": 6,
-        "retired": 6,
-        "grant_denials": 6
-      },
-      "source_regressions": "1,710 full Python tests at candidate; 47 focused groups and 9 runtime / 13 saved-receipt / 5 tool / 4 edited controls pass normally and under optimized Python.",
-      "limits": "Finite scope only; original34/additive5 and the separate informed edit are not multiplied into new holdouts. No minimum2x, performance, size, native theorem or broader resource/SSH/async claim."
-    },
-    "closed_instance_extension": {
-      "status": "finite-admission-runtime-tools-and-edited-client-qualified; verified-release-and-offline-audit",
-      "contract": "surface/tests/collections/counted/CONTRACT.md",
-      "summary": "docs/research/results/surface-count-instances/summary.json",
-      "checkpoint": "active_work.r3"
-    }
-  },
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "batch_full": {
-      "actual_exit": 0,
-      "logical_methods": 3108,
-      "imported_fixture_repeats": 0,
-      "source": "a1ac1f58da80f4394e5f783d95fe8a24a8216462",
-      "tools_source": "c5f1c6d55d20156bed1d9a04753ed6c3d0838321",
-      "library_source": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a",
-      "methods": 3108,
-      "failures": 0,
-      "errors": 0,
-      "skips": 0,
-      "events": 9324,
-      "unique_ids": 3108,
-      "tools_unchanged": true,
-      "unittest_seconds": 548.751,
-      "suite_seconds": 550.9575048779952,
-      "supervisor_seconds": 552.8487746609608,
-      "cargo_target_created": false,
-      "cargo_target": "/tmp/vive-surface-batch-full-residents-20261118/cargo-target",
-      "ledger_sha256": "c126bc4a29213caa8831c3a0c5b3eddd79afe1ac69cb1579e39b61fa5bb14ec3",
-      "receipt_directory": ".research-cache/evidence/surface-batch-residents-linux-20261118-local",
-      "prior_batch_report": "docs/research/results/surface-batch-collections-linux-20261118.json",
-      "limits": [
-        "Finite accumulated regression, not performance/size/token, native refinement or database parity.",
-        "All 3082 prior batch IDs remain present with 26 new methods; all 3108 lifecycle IDs are unique.",
-        "Core library retains its separate original pin; no current Core/std source diff from it. Earlier failed and qualified cohorts retain their own pins. Release retention pending."
-      ],
-      "report": "docs/research/results/surface-batch-residents-linux-20261118.json"
-    },
-    "earlier_batch_full": {
-      "actual_exit": 0,
-      "logical_methods": 3041,
-      "imported_fixture_repeats": 5,
-      "source": "04f625881f8bc513abef8d60d0b2f446fe211031",
-      "tools_source": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
-      "methods": 3046,
-      "failures": 0,
-      "errors": 0,
-      "skips": 0,
-      "events": 9138,
-      "unique_ids": 3046,
-      "tools_unchanged": true,
-      "unittest_seconds": 661.689,
-      "suite_seconds": 664.6750589500298,
-      "supervisor_seconds": 667.401549940987,
-      "cargo_target_created": false,
-      "cargo_target": "/tmp/vive-surface-batch-full-library-composition-20261118/cargo-target",
-      "ledger_sha256": "be344326baea693c31d02c21e812b6a49071e31e145a2fb82be350d52a39b603",
-      "receipt_directory": ".research-cache/evidence/surface-batch-library-composition-linux-20261118-local",
-      "post_import_cleanup": {
-        "revision": "b07aaedb73f473d39bb2599bf7314a55927bc966",
-        "discovered_methods": 3041,
-        "focused_actual_exit": 0,
-        "focused_methods": 57,
-        "unittest_seconds": 18.36,
-        "supervisor_seconds": 18.60693608102156,
-        "full_rerun": false
-      },
-      "limits": [
-        "Finite accumulated regression; not a native refinement theorem or performance/size/token/database parity result.",
-        "The full receipt retains five imported-fixture repeats; the later change only corrects Python test discovery.",
-        "Release retention remains pending."
-      ]
-    },
-    "earlier_batch_full_report": "docs/research/results/surface-batch-library-composition-linux-20261118.json",
-    "latest_batch_report": "docs/research/results/surface-batch-residents-linux-20261118.json",
-    "earlier_vector_access_batch_full": {
-      "actual_exit": 0,
-      "logical_methods": 3062,
-      "imported_fixture_repeats": 0,
-      "source": "3fe3de2a4ee13e1774c32064228b594dd51d5581",
-      "tools_source": "eaae8c3bead5490412b44853fe00ba85f5272f95",
-      "methods": 3062,
-      "failures": 0,
-      "errors": 0,
-      "skips": 0,
-      "events": 9186,
-      "unique_ids": 3062,
-      "tools_unchanged": true,
-      "unittest_seconds": 695.309,
-      "suite_seconds": 697.9933521210332,
-      "supervisor_seconds": 702.386499440996,
-      "cargo_target_created": false,
-      "cargo_target": "/tmp/vive-surface-batch-full-vector-access-20261118/cargo-target",
-      "ledger_sha256": "57db7079fc0dfedfebb7825f2cd42845cf130d4d5d750617d395847321dfed69",
-      "receipt_directory": ".research-cache/evidence/surface-batch-vector-access-linux-20261118-local",
-      "prior_batch_report": "docs/research/results/surface-batch-library-composition-linux-20261118.json",
-      "limits": [
-        "Finite accumulated regression at these exact source/tools pins; not a native refinement, performance/size/token or database parity result.",
-        "The earlier 3046 executions/3041 logical methods plus five imported fixture repeats and subsequent 57-method cleanup retain their original report and source pins.",
-        "This run does not change language semantics, APIs, paired specifications or source-lock review. Release retention remains pending."
-      ]
-    },
-    "previous_batch_report": "docs/research/results/surface-batch-collections-linux-20261118.json",
-    "attempted_batch_full": {
-      "status": "failed",
-      "actual_exit": 1,
-      "source": "c646dcf43d1702fcb1dca9ee153bcbd0f054c115",
-      "tools_source": "588ee8bc84df75f6cb40571649d8292e53c4c1b7",
-      "library_source": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a",
-      "methods": 3133,
-      "logical_methods": 3133,
-      "failures": 1,
-      "errors": 0,
-      "skips": 0,
-      "events": 9399,
-      "unique_ids": 3133,
-      "phase_counts": {
-        "start": 3133,
-        "success": 3132,
-        "stop": 3133,
-        "failure": 1
-      },
-      "tools_unchanged": true,
-      "ledger_sha256": "1ad5d9132b439d296f7a304dac69df3b5cba17d5c35fc4a52e903896a76cda36",
-      "unittest_seconds": 637.066,
-      "suite_seconds": 638.9316062210128,
-      "supervisor_seconds": 641.1795874380041,
-      "cargo_target_created": false,
-      "receipt_directory": ".research-cache/evidence/surface-batch-loan-returns-linux-20261118-local",
-      "latest_successful_batch_report": "docs/research/results/surface-batch-residents-linux-20261118.json",
-      "failure_method": "component.test_count_sequential_families.CountSequentialFamilies.test_second_acquisition_refuses_while_first_owner_is_live",
-      "failure_kind": "Historical global count-owner expectation conflicts with delivered function-local count owner caps (S-ITER-005); original failed run is retained.",
-      "corrected_focused": {
-        "actual_exit": 0,
-        "methods": 16,
-        "source": "e4542e9c9c88da690580c3e63e501ea9ff75bad9",
-        "tools_source": "588ee8bc84df75f6cb40571649d8292e53c4c1b7",
-        "unittest_seconds": 4.792,
-        "supervisor_seconds": 5.001219054043759,
-        "receipt": "/tmp/vive-sequential-count-limit-adoption-focused-20261118/summary.json"
-      },
-      "limits": [
-        "The 3133-method full failed; it is not relabeled as passing after a test-only adoption.",
-        "Separate corrected focused admission/Core checks are finite evidence at their own source pin, not a rerun of the entire suite.",
-        "Latest successful accumulated batch remains 3108 at its original pins; no semantic/API/spec edition/source-lock change. No performance/native-proof/database-parity claim. Release retention pending."
-      ]
-    },
-    "latest_batch_attempt_report": "docs/research/results/surface-batch-loan-returns-linux-20261118.json",
-    "status": "S-LOAN-007 numeric resident query references qualified",
-    "implementation_revision": "bc6e032646dafb6e61bd804437c233744cefbeb9",
-    "library_revision": "bc6e032646dafb6e61bd804437c233744cefbeb9",
-    "tools_source": "bc6e032646dafb6e61bd804437c233744cefbeb9",
-    "frozen_packet_revision": "b77fbc4c3b46b0d8300a7c0bd8f35c83a2d10a85",
-    "qualification_source_revision": "4243565258b79d4b16ada1530d02487700726494",
-    "checks": {
-      "first_focused": {
-        "actual_exit": 1,
-        "methods": 37,
-        "seconds": 29.92105027200887,
-        "revision": "23894ab9f7ed486200552e8df81e7e0fff7d2214"
-      },
-      "earlier_interrupted_runtime": {
-        "status": "incomplete",
-        "commands_recorded": 21,
-        "revision": "45106a8f9238f769dc67820b504eac9d3b3f64b4"
-      },
-      "build": {
-        "actual_exit": 0,
-        "seconds": 192.45728380500805,
-        "revision": "bc6e032646dafb6e61bd804437c233744cefbeb9"
-      },
-      "focused": {
-        "actual_exit": 0,
-        "methods": 37,
-        "unittest_seconds": 27.179,
-        "seconds": 27.728931668039877,
-        "revision": "86380d1e859a4c11e92b7fc5f57f0709ce611f01"
-      },
-      "runtime": {
-        "actual_exit": 0,
-        "seconds": 27.306625791999977,
-        "counts": {
-          "commands": 44,
-          "Reference": 20,
-          "native": 60,
-          "maps": 4,
-          "ELFs": 12,
-          "new_independent_histories": 0,
-          "reused_input_histories": 5
-        }
-      },
-      "ordinary_gate": {
-        "actual_exit": 0,
-        "status": "passed",
-        "commands": 36,
-        "Reference": 20,
-        "native": 40,
-        "maps": 4,
-        "ELFs": 8
-      },
-      "ASan_UBSan": {
-        "actual_exit": 0,
-        "commands": 8,
-        "native": 20,
-        "ELFs": 4
-      }
-    },
-    "guide": "surface/tests/resources/scalar-reference-residents/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/scalar-reference-residents-linux-20261120-local",
-    "next": [
-      "The search facade supply adoption landed with checked per-call bindings (S-MODULE-011, S-LIBRARY-044). Every facade in surface/std is now either fully exposed or explicitly deferred with a recorded decision. Remaining Core-transport questions (nested named-sum Result payloads beyond the entry procedures, anchored iterators, drain resources) are recorded as Jeff's-team design work. Surface continues with reviews, cross-slice audits and coordination."
-    ],
-    "previous_checkpoint": {
-      "guide": "surface/tests/stdlib/hashmap/QUALIFIED.md",
-      "qualification_source_revision": "229735de13b5dcb0194aa1014867fcfac2ab1e16"
-    },
-    "limits": [
-      "Five exact previous map case/input/output objects reused; internal get assertions are additional observations, not a new independent corpus.",
-      "One explicit numeric value/refword, retained both exits without loans, exact owner-only fresh result; other origins/types/modes/references remain excluded.",
-      "Ordinary-edge reference/home cleanup is not arbitrary provider fault unwinding or body purity. No address syntax/Core/native ABI/general key/performance/native theorem/fresh full claim."
-    ],
-    "latest_word_map_removal": {
-      "status": "qualified",
-      "implementation_revision": "2961679cdde49fa1cd9f4226903c9b714190d164",
-      "guide": "surface/tests/stdlib/hashmap-remove/QUALIFIED.md",
-      "focused_methods": 7,
-      "reference_observations": 6,
-      "native_observations": 18
-    },
-    "latest_word_map_upsert": {
-      "status": "qualified",
-      "implementation_revision": "75f53de11da83fd7313855d327c2963b0a1ef663",
-      "guide": "surface/tests/stdlib/hashmap-upsert/QUALIFIED.md",
-      "focused_methods": 8,
-      "reference_observations": 12,
-      "native_observations": 36
-    },
-    "latest_word_map_membership": {
-      "status": "qualified",
-      "implementation_revision": "4b4ff06acbf8673ba320c44707a9ce0461ff7403",
-      "guide": "surface/tests/stdlib/hashmap-membership/QUALIFIED.md",
-      "focused_methods": 9,
-      "reference_observations": 12,
-      "native_observations": 36
-    },
-    "latest_word_map_capacity": {
-      "status": "qualified",
-      "implementation_revision": "5611906b79eedb4374ac74f59ce3f938536f2d3d",
-      "guide": "surface/tests/stdlib/hashmap-capacity/QUALIFIED.md",
-      "focused_methods": 10,
-      "reference_observations": 12,
-      "native_observations": 36
-    },
-    "latest_word_map_clearing": {
-      "status": "qualified",
-      "implementation_revision": "75ffcce306a959db32017a820b076ccfc3be476f",
-      "guide": "surface/tests/stdlib/hashmap-clearing/QUALIFIED.md",
-      "focused_methods": 11,
-      "reference_observations": 10,
-      "native_observations": 30
-    },
-    "latest_deque_reserve": {
-      "status": "qualified",
-      "implementation_revision": "e828dff43cf54fd4296775d6db8cad1259f3388b",
-      "guide": "surface/tests/stdlib/deque-reserve/QUALIFIED.md",
-      "focused_methods": 15,
-      "reference_observations": 12,
-      "native_observations": 36
-    },
-    "latest_vector_edits": {
-      "status": "qualified",
-      "implementation_revision": "9e38926c90cc4218adf6a9c572a04bbcaa7f382b",
-      "guide": "surface/tests/stdlib/vector-edits/QUALIFIED.md",
-      "focused_methods": 16,
-      "reference_observations": 12,
-      "native_observations": 36
-    },
-    "latest_deque_edits": {
-      "status": "qualified",
-      "implementation_revision": "26bc66d0e2bf088e2d3f45f3f40d1370799579fe",
-      "guide": "surface/tests/stdlib/deque-edits/QUALIFIED.md",
-      "focused_methods": 16,
-      "reference_observations": 14,
-      "native_observations": 42
-    },
-    "latest_deque_remainder": {
-      "status": "qualified",
-      "implementation_revision": "4065280726577262dfea96208d6af766150d0e2b",
-      "guide": "surface/tests/stdlib/deque-remainder/QUALIFIED.md",
-      "focused_methods": 17,
-      "reference_observations": 12,
-      "native_observations": 36
-    },
-    "bytes_supply_blocked": {
-      "status": "resolved-adopted",
-      "finding": "Adding --core-library to the shared std.bytes module breaks the vendored three-module consumer graph (S_VIEW two-module client/library authority).",
-      "evidence": "surface/tests/component/test_byte_module_dag.py positive case exits 1 at the adopted facade; independently reproduced with the real byte-order provider.",
-      "preserved": ".research-cache/evidence/surface-bytes-comparison-blocked-linux-20261121-local/ (validated packet, adopted facade draft, pre-adoption facade).",
-      "validated": "Six hand-derived histories matched by Reference (byte-tape harness) and native (24 observations, O0/O3, allocations zero).",
-      "resolution": "byteProviderLeafDAG profile landed (1588fa3ff); facade adopted with BREAKING CHANGE supply requirement (534a7da56)"
-    },
-    "latest_bytes_comparison": {
-      "status": "qualified",
-      "implementation_revision": "534a7da56300081349ee87c0108367e68c808c73",
-      "guide": "surface/tests/stdlib/bytes-comparison/QUALIFIED.md",
-      "focused_methods": 29,
-      "reference_observations": 12,
-      "native_observations": 24
-    },
-    "latest_hashmap_remove_entry": {
-      "status": "qualified",
-      "implementation_revision": "376eccd5a19bb69f4d82ddc63f15bd08164c4142",
-      "guide": "surface/tests/stdlib/hashmap-remove-entry/QUALIFIED.md",
-      "focused_methods": 10,
-      "reference_observations": 12,
-      "native_observations": 36
-    },
-    "latest_search_provider": {
-      "status": "qualified",
-      "implementation_revision": "d0ec409937ffc2cfe3e7e001c408c73b30db6770",
-      "guide": "surface/tests/stdlib/search-provider/QUALIFIED.md",
-      "focused_methods": 44,
-      "reference_observations": 92,
-      "native_observations": 184
-    }
+    "joint_plan": "docs/surface-core-plan.md",
+    "handover": "HANDOVER.md",
+    "library_guide": "surface/std/README.md",
+    "typed_library_guide": "core/std/README.md",
+    "traversal_replay": "surface/tests/libraries/scoped-traversal-bridge/README.md",
+    "authoring_acceptance": "surface/authoring/acceptance/README.md",
+    "application_history": "ports/defradb/tests/upstream/INDEXED-REOPEN.md"
   },
+  "implemented_feature_catalogue": "surface/spec/SPEC.md",
+  "updated_at": "2026-12-02",
   "history": {
     "index": "surface/history/README.md",
     "revision": "3f0b0e0466cb2fa91d2ae91bb3a2b265781f7145",
@@ -1375,6 +499,70 @@
           "word_window_modules"
         ],
         "reason": "Retire superseded run narratives from active context; preserve original values in immutable Git and owning qualification guides."
+      },
+      {
+        "revision": "6110b259231a82b4e64c41c01f124ffa4aa8aaa2",
+        "progress_path": "surface/PROGRESS.json",
+        "state_path": "surface/STATE.md",
+        "archived_top_level_keys": [
+          "phase",
+          "implementation_status",
+          "implemented_surface_features",
+          "core_boundary_status",
+          "next_milestone",
+          "milestones",
+          "proof_boundary",
+          "parity_status",
+          "workflow",
+          "external_followups",
+          "token_targets",
+          "preservation",
+          "count_iteration",
+          "resource_count_composition",
+          "full_regression_integration_correction",
+          "post_full_peer_intake",
+          "facade_dispositions"
+        ],
+        "archived_active_work_keys": [
+          "attempted_batch_full",
+          "batch_full",
+          "bytes_supply_blocked",
+          "checks",
+          "earlier_batch_full",
+          "earlier_batch_full_report",
+          "earlier_vector_access_batch_full",
+          "frozen_packet_revision",
+          "guide",
+          "implementation_revision",
+          "latest_batch_attempt_report",
+          "latest_batch_report",
+          "latest_bytes_comparison",
+          "latest_deque_edits",
+          "latest_deque_remainder",
+          "latest_deque_reserve",
+          "latest_hashmap_remove_entry",
+          "latest_search_provider",
+          "latest_vector_edits",
+          "latest_word_map_capacity",
+          "latest_word_map_clearing",
+          "latest_word_map_membership",
+          "latest_word_map_removal",
+          "latest_word_map_upsert",
+          "library_revision",
+          "limits",
+          "next",
+          "previous_batch_report",
+          "previous_checkpoint",
+          "qualification_source_revision",
+          "receipt_directory",
+          "status",
+          "tools_source"
+        ],
+        "archived_specifications_keys": [
+          "status",
+          "known_core_source_gap"
+        ],
+        "scope": "Count iteration, resource composition, collection qualification and the milestone assessments recorded with those runs."
       }
     ],
     "active_work_archive": {
@@ -1551,79 +739,5 @@
         "status": "S025 delivered and accumulated3016 full passed at84a/tools474; original full/evidence retained separately."
       }
     ]
-  },
-  "implemented_feature_catalogue": "surface/spec/SPEC.md",
-  "full_regression_integration_correction": {
-    "revision": "b654cfeb8",
-    "status": "failed",
-    "methods": 2876,
-    "seconds": 510.438,
-    "failures": 2,
-    "errors": 107,
-    "actual_test_exit": 1,
-    "supervisor_exit": 1,
-    "raw": "/tmp/vive-consuming-variant-full-20261116",
-    "causes": {
-      "module_adapter_protocol": 82,
-      "system_python_missing_tiktoken": 25,
-      "brittle_jump_count": 1,
-      "host_admission_total_after_adapter_error": 1
-    },
-    "fixes": [
-      "6cc10603f",
-      "63fb071d4"
-    ],
-    "affected_tests": {
-      "module_host_calls": 43,
-      "direct_conditions": 3
-    },
-    "boolean_runtime": {
-      "reference": 10,
-      "native": 20,
-      "scope": "five inputs repeated across modes/O0/O2"
-    },
-    "next": "Preserve both fulls; later ec93 peer intake has34affected tests and byte-identical standalone Core products, not a new full.",
-    "corrected": {
-      "revision": "662c4667a",
-      "status": "passed",
-      "methods": 2877,
-      "seconds": 518.44,
-      "supervisor_seconds": 522.464,
-      "actual_test_exit": 0,
-      "supervisor_exit": 0,
-      "HEAD_unchanged": true,
-      "retained_evidence": "docs/research/results/consuming-variant-linux.json"
-    }
-  },
-  "post_full_peer_intake": {
-    "revision": "ec93ac206",
-    "affected_tests": 34,
-    "exit": 0,
-    "standalone_Core_products_byte_identical": true,
-    "scope": "No repeated full/native gate claimed; inherited peer production-lift and boundary tests retain their own qualification."
-  },
-  "updated_at": "2026-11-24",
-  "facade_dispositions": {
-    "hashmap": "23 operations exposed; drain_next and into_next are privately qualified, not public",
-    "deque": {
-      "exposed": 38,
-      "complete": true,
-      "unexposed_core_members": {
-        "is_empty": "deferred: duplicate of len==0; needs a Words profile decision",
-        "append": "deferred: requires the two-edit-owner pattern (non-pub impl + pub wrapper), same as vector.append; ready for a follow-up slice",
-        "split_off": "not exposed by the current word deque facade",
-        "entry_ticket_family": "deferred: requires owner-carrying sealed variant transport (Core-transport question)",
-        "filter_family": "deferred: requires scanner resource transport (Core-transport question)",
-        "shrink_to/shrink_to_fit": "deferred: deque_shrink.vive sits outside the supplied --core-library graph"
-      }
-    },
-    "vector": "25 operations exposed; complete",
-    "bytes": "4 members exposed (fill, reverse, equal, compare); complete",
-    "search": "4 members exposed (lower, upper, find, bounds); complete",
-    "utf8": "2 members exposed (validate, valid); view-only complete; owned-Text frontier blocked by the missing Core release procedure",
-    "hashset": "10 operations exposed; complete",
-    "words": "no Core provider for total/count/find; self-contained",
-    "be/le": "no admissible Core providers (width/offset mismatches); self-contained",
-    "order": "no admissible Core providers (self-contained generic Source); complete"
   }
 }

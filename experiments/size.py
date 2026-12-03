@@ -113,7 +113,7 @@ pub extern "C" fn bl_fn_kernel(n: i64) -> i64 {
         except (subprocess.CalledProcessError, OSError) as error:
             unrun.append(dict(target='Rust native', reason=str(error), stderr=getattr(error, 'stderr', b'').decode(errors='replace')[:1200]))
     unrun += [dict(target='Rust Wasm', reason='Cross-target baseline not run; no target install performed'),
-              dict(target='Full DefraDB', reason='No Vive database port; pinned Rust requires rust-version 1.98, installed rustc is 1.87'),
+              dict(target='Full DefraDB', reason='The workload is a standalone arithmetic kernel'),
               dict(target='Startup/peak-memory/throughput', reason='Kernel behavior and artifact sizes only; no representative application timing study'),
               dict(target='Windows/macOS/ARM64/WASI/components', reason='Not executed in this Linux-host experiment')]
     return dict(scope='checked pure arithmetic kernels; shared libraries are not complete application executables',

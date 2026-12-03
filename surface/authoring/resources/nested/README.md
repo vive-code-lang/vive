@@ -67,6 +67,13 @@ and [source counts](../../../../docs/spec/results/surface-nested-authoring-sourc
 are checked against the unchanged literal cases. `count.py` additionally checks
 that counted files match the Git source that actually passed qualification.
 
+To recount the historical inputs, use a clean checkout of
+[`7ab091b4`](https://github.com/vive-code-lang/vive/tree/7ab091b48ea83e379f94c3c7646e2ff60ce114cb) with its
+Git history. The shared provider has changed since these controls were qualified.
+Run from that checkout's root with `surface/authoring/requirements.txt`
+installed in `.venv`. The first two commands also require the matching Lake
+executable and Core tools. Substitute their path and build revision.
+
 ```sh
 python3 surface/authoring/resources/nested/qualify.py --lake /path/to/pinned/lake \
   --cc clang --artifacts /tmp/vive-nested-core --report /tmp/vive-nested-core.json \

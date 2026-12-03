@@ -4,10 +4,12 @@ Enable `--enable-libvive-ffplay-audio` in a normal FFmpeg build with SDL2. The S
 
 Run the differential against two configured builds and an FFmpeg executable with the Matroska, rawvideo, PCM and SRT input support used by the fixture.
 
+Use the variables from the [paired player setup](../README.md#build-and-compare).
+
 ```sh
 python3 ports/ffmpeg/play/upstream/audio/check.py \
-  --stock /path/to/stock/ffplay --vive /path/to/checked/ffplay \
-  --encoder /path/to/ffmpeg --sdl-prefix /path/to/SDL2 --out /tmp/ffplay-audio
+  --stock "$STOCK/ffplay" --vive "$VIVE/ffplay" \
+  --encoder "$STOCK/ffmpeg" --sdl-prefix "$SDL_PREFIX" --out "$WORK/audio"
 ```
 
 The check compares every queued PCM byte, timestamp, duration, position, and packet serial. It exercises stream selection, seeking, resampling, device retries and errors with SDL's dummy driver. It also compares FFplay's treatment of packed and planar formats across channel counts, including mono.

@@ -6,4 +6,6 @@ Reads withhold a ciphertext block until EOF reveals its padding. A seek restarts
 
 There is one deliberate memory-safety difference. With an explicit, valid decryption IV and a longer default IV, FFmpeg 8.1.1 can copy more than 16 bytes into its active IV when seeking to the first block. The Surface copy uses the common extent of the two views. A candidate-only case verifies the resulting plaintext independently without invoking the original overflowing copy.
 
-`python3 ports/ffmpeg/avformat/protocols/crypto/check.py BUILD` checks 32 stock-versus-Surface callback histories, including multiple buffer refills, seek/reset, direction-specific options and short or malformed end blocks. It also checks real `ffmpeg` encryption and decryption against OpenSSL AES-CBC ciphertext. OpenSSL is used by the test, and the protocol itself calls FFmpeg's public AES library.
+From the Vive root, set `OUT` to the directory containing the [paired builds](../../../libraries.md#choose-the-build). Select `--enable-libvive-url-crypto` in the candidate for [`libavformat/crypto.c`](ffmpeg.patch).
+
+`python3 ports/ffmpeg/avformat/protocols/crypto/check.py "$OUT"` checks 32 stock-versus-Surface callback histories, including multiple buffer refills, seek/reset, direction-specific options and short or malformed end blocks. It also checks real `ffmpeg` encryption and decryption against OpenSSL AES-CBC ciphertext. OpenSSL is used by the test, and the protocol itself calls FFmpeg's public AES library.

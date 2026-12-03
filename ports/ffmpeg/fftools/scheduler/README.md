@@ -42,14 +42,14 @@ Checked procedures also order mutex operations around task failure and wakeup,
 mux completion, stream DTS and EOF publication, encoder sample-size negotiation
 and task retirement.
 
-From the repository root, set `stock` to the configured stock build directory
-and `out` to a scratch directory, then run the following commands.
+Follow the [command test setup](../README.md#prepare-command-tests) to set `STOCK` and `WORK`.
 
 ```sh
-python3 ports/ffmpeg/fftools/qualify.py --stock-build "$stock" --out "$out" ffmpeg_scheduler
-python3 ports/ffmpeg/fftools/scheduler/check.py "$stock/ffmpeg" "$out/ffmpeg"
-python3 ports/ffmpeg/fftools/scheduler/check_graph.py "$stock" "$out"
-python3 ports/ffmpeg/fftools/scheduler/check_controls.py "$stock" "$out"
+CHECKED="$WORK/scheduler"
+python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --out "$CHECKED" ffmpeg_scheduler
+python3 ports/ffmpeg/fftools/scheduler/check.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg"
+python3 ports/ffmpeg/fftools/scheduler/check_graph.py "$STOCK" "$CHECKED"
+python3 ports/ffmpeg/fftools/scheduler/check_controls.py "$STOCK" "$CHECKED"
 ```
 
 The CLI check compares full output bytes for stream copy, filtering, decoder

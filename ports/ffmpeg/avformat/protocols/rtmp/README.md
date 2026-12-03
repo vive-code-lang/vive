@@ -21,12 +21,14 @@ The separate [packet module](packets/) implements RTMP chunks and AMF.
 [HTTP](../http/) supplies the HTTP and HTTPS lower transports. The optional
 [librtmp adapter](../librtmp/) runs when FFmpeg selects the external library.
 
-With upstream and checked builds in `BUILD/stock` and `BUILD/vive`, run
+From the Vive root, set `OUT` to the directory containing the [paired builds](../../../libraries.md#choose-the-build). Select `--enable-libvive-url-rtmp` in the candidate for [`libavformat/rtmphttp.c`](ffmpeg.patch).
+
+With upstream and checked builds in `$OUT/stock` and `$OUT/vive`, run
 
 ```sh
-python3 ports/ffmpeg/avformat/protocols/rtmp/check.py BUILD
-python3 ports/ffmpeg/avformat/protocols/rtmp/packets/peer.py BUILD
-python3 ports/ffmpeg/avformat/protocols/rtmp/challenges.py BUILD
+python3 ports/ffmpeg/avformat/protocols/rtmp/check.py "$OUT"
+python3 ports/ffmpeg/avformat/protocols/rtmp/packets/peer.py "$OUT"
+python3 ports/ffmpeg/avformat/protocols/rtmp/challenges.py "$OUT"
 ```
 
 The first command tests RTMPT requests and crosses both FFmpeg binaries as

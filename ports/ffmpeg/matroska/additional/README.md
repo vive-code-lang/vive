@@ -15,9 +15,11 @@ the enhancement bytes are only available as opaque Matroska side data. Its
 30 typed packets supply the enhancement for all 30 images. With a CPU libaom
 decoder and LCEVC SDK, the corrected path returns 854×480 display images.
 
+Use `STOCK` and `CHECKED` from the [build guide](../../libraries.md#choose-the-build)
+and `SAMPLES` from the [FATE setup](../../upstream/fate/README.md#add-the-official-samples).
+
 ```sh
-PYTHONPATH=ports/ffmpeg python3 -m matroska.additional.build /tmp/mkv-additional/link
-python3 ports/ffmpeg/matroska/additional/check.py "$STOCK_BUILD" "$SURFACE_BUILD" "$FATE_SAMPLES/lcevc/L_AV1_854x480p_8bit8bit_2D_dd.mkv" --hdr-sample "$FATE_SAMPLES/mkv/hdr10_plus_vp9_sample.webm" --sdk
+python3 ports/ffmpeg/matroska/additional/check.py "$STOCK" "$CHECKED" "$SAMPLES/lcevc/L_AV1_854x480p_8bit8bit_2D_dd.mkv" --hdr-sample "$SAMPLES/mkv/hdr10_plus_vp9_sample.webm"
 ```
 
 Use a Matroska demuxer in both builds and enable `--enable-libvive-mkv-additional`

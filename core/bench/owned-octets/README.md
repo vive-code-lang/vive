@@ -62,3 +62,11 @@ The ordinary compiler and original-byte library at `b6a4c8ce` ran the same 118 m
 The reverse primitive searches bounded two-KiB blocks. A search with no matching byte returns through the reference model’s ordinary refusal edge. The extended corpus compared 29,772 nested-slice searches with Rust, including 25,272 misses, and checked 324 full Reference frames. Both directions stayed within subranges cut through block boundaries. The original-byte library also reproduced 60,133 split histories, 21,163 match histories and 89,282 ASCII whitespace histories. [Typed search and Rust control](check_fields.py)
 
 The earlier growing-block trial measured 8,168 instructions for the reverse miss but increased the dense split to 917,730. Keeping the fixed bound preserves the 884,953-instruction dense case. The previously published append timings above use their recorded string and compiler revisions.
+
+## Replay the octet view checks
+
+The runner saves the Rust answers, native traces and sampled Reference inputs. Read `qualification.json` in the output directory for the slice counts and rejection diagnostics. From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run the probe.
+
+```sh
+lake env python3 bench/owned-octets/check.py "$PWD" "$(mktemp -d)/owned-octets"
+```

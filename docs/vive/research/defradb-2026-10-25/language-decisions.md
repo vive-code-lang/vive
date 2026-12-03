@@ -1,6 +1,6 @@
 # DefraDB-driven language decision ledger
 
-Research decisions proposed on 2026-10-25; none is an implemented capability or a syntax freeze. This ledger supplements the [main study](../../19-defradb-language-design.md). It maps decisions to the existing [requirements](../../05-requirements.md#L5) and [machine-readable registry](../../data/requirements.json), without changing their IDs, acceptance thresholds or statuses.
+Research decisions proposed on 2026-10-25; none is an implemented capability or a syntax freeze. This ledger supplements the [main study](../../19-defradb-language-design.md). It maps decisions to the existing [requirements](https://github.com/vive-code-lang/vive/blob/24c01c056e8c6a5c406d775234351200fd46a930/docs/vive/05-requirements.md?plain=1#L5) and [machine-readable registry](../../data/requirements.json), without changing their IDs, acceptance thresholds or statuses.
 
 **Classification:** confirmation retains an existing design direction; refinement makes it concrete; revision changes a proposed mechanism; reprioritization changes the implementation order. “Acceptance” below is the experiment that would justify adopting a mechanism, not evidence that it passed. Stages refer to the main study: **0** unified implementation/FFI; **1** pure planner; **2** probe policy; **3** access-path planner; **4** execution operator; **5** stateful data; **6** runtime policy; **7** product migration.
 
@@ -109,6 +109,6 @@ Do not mark REQ-015 complete from stages 0–6. Its full-parity and improvement 
 - **S8:** [study §8, FFI and portability](../../19-defradb-language-design.md).
 - **S9:** [study §9, footprint and measurement limits](../../19-defradb-language-design.md).
 - **S10:** [study §10, current implementation](../../19-defradb-language-design.md), and the [source-backed capability audit](vive-gap-analysis.md).
-- **V1:** [proposed cross-task borrow restriction](../../06-language-specification.md#L105); [core disjoint-view model](../../../../core/Vive/Memory.lean#L13).
-- **V2:** [proposed cleanup policy](../../06-language-specification.md#L111); [existing Rust primary-error precedence](https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/crates/query/src/runner/plan_drive.rs#L8-L28).
-- **V3:** [first-principles agent and compiler gates](../../17-first-principles.md#L109).
+- **V1:** [proposed cross-task borrow restriction](https://github.com/vive-code-lang/vive/blob/24c01c056e8c6a5c406d775234351200fd46a930/docs/vive/06-language-specification.md?plain=1#L105); [core disjoint-view model](https://github.com/vive-code-lang/vive/blob/24c01c056e8c6a5c406d775234351200fd46a930/core/Vive/Memory.lean#L13).
+- **V2:** [proposed cleanup policy](https://github.com/vive-code-lang/vive/blob/24c01c056e8c6a5c406d775234351200fd46a930/docs/vive/06-language-specification.md?plain=1#L111); [existing Rust primary-error precedence](https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/crates/query/src/runner/plan_drive.rs#L8-L28).
+- **V3:** [first-principles agent and compiler gates](https://github.com/vive-code-lang/vive/blob/24c01c056e8c6a5c406d775234351200fd46a930/docs/vive/17-first-principles.md?plain=1#L109).

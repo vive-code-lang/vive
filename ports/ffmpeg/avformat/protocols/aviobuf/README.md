@@ -20,8 +20,10 @@ C entry points retained in the configured source are the two convenience
 initializers, context allocation and release, and the three checksum wrappers
 that choose a table for `av_crc`.
 
-Run `python3 ports/ffmpeg/avformat/protocols/aviobuf/check.py BUILD` with paired
-`BUILD/stock`, `BUILD/vive` and the provider's `BUILD/link` directory. The test
+From the Vive root, set `OUT` to the directory containing the [paired builds](../../../libraries.md#choose-the-build).
+
+Run `python3 ports/ffmpeg/avformat/protocols/aviobuf/check.py "$OUT"` with paired
+`$OUT/stock`, `$OUT/vive` and the provider's `$OUT/link` directory. The test
 compares the exact callback arguments and order, public positions and errors,
 and bytes delivered or retained. It covers short transfers, errors, seekback,
 refills, checksums and callbacks that change the context during a transfer.

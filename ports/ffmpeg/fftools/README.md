@@ -16,7 +16,18 @@ The `ffmpeg` executable reads FFmpeg’s configured option and media registries.
 
 Each component contains its Surface sources, a header for the operations it imports from the host, and a patch that connects the pinned FFmpeg caller to the checked worker. The library handles remain owned by FFmpeg. The [package builder](command_package.py) exports each worker and links its service into the original command translation unit.
 
-To build the complete command against an existing configured stock build, use the compiler from `core/` and a separate output directory. A short list of package names builds just those components for debugging.
+## Prepare command tests
+
+[Prepare the FFmpeg 8.1.1 archive and the Core exporter](../upstream/README.md#prepare-the-source-and-compiler), then build the original FFmpeg command and libraries. Skip the first command when the configured stock build is already present. Keep its source directory, objects and Makefile for relinking.
+
+```sh
+python3 ports/ffmpeg/upstream/media_build.py --profile builtin --mode stock
+STOCK="$PWD/.research-cache/ffmpeg/vive-media-builtin/stock"
+NATIVE="$PWD/core/.lake/build/bin/nativeC"
+WORK=$(mktemp -d)
+```
+
+Run command tests from the repository root in the same shell. `qualify.py` selects all `ffmpeg_*` packages by default. To try just the mux workers, name their packages as in the last command. Each candidate relinks the selected command objects with the stock media libraries. [Registered FFprobe](../probe/registered/README.md) · [Registered FFplay](../play/upstream/README.md)
 
 ```sh
 python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --native-c "$NATIVE" --out "$WORK/full"
@@ -38,7 +49,7 @@ Changing the checked `--` branch made the real tool reject a filename that stock
 
 On Linux, application source `84baa650` and Core `e7c2ebc4` reproduced the argument and media cases and matched stock in all nine option-application cases, in optimized and sanitized builds. Both allocation refusals also matched in independently sanitized stock and checked objects. The optimized object imports `vive_ff_cli_apply` as well as the two grouping functions. Changing only the group's scope decision made FFmpeg accept an input-only option on an output and write 2,048 PCM bytes. Stock exited 234 before writing any bytes. [Option-application traces and build details](group-results-linux.json)
 
-To reproduce from a pinned stock build, set `STOCK` to its build directory, `NATIVE` to the Core compiler and `WORK` to an empty output directory. This recompiles one original FFmpeg translation unit and relinks the real executable with the stock codec and tool objects.
+Use the same shell as the [command test setup](#prepare-command-tests). This recompiles one original FFmpeg translation unit and relinks the real executable with the stock codec and tool objects.
 
 ```sh
 python3 ports/ffmpeg/fftools/build.py --stock-build "$STOCK" --native-c "$NATIVE" --out "$WORK/checked"

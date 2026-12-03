@@ -15,4 +15,10 @@ The first receiver compares every selected tag and the complete final map. It co
 
 The second receiver follows 720 original key allocations, 720 original values and 400 query allocations in the ordinary histories. It drops the query vector before draining the map, checks each original key/value pair, and compares allocator IDs and destruction order with a no-query baseline. Its stock Rust map uses boxed two-word keys and independent query boxes of equal contents. [Value histories](check.py) · [Owned-key histories](check_owned.py) · [Rust control](stock.rs)
 
-From `core`, run `python3 bench/hash-disjoint/check.py --issuer <core> --out <new-directory>` and `python3 bench/hash-disjoint/check_owned.py --issuer <core> --out <another-new-directory>`. Use a built Core issuer with its matching Lean library, Rust 1.88 as `RUSTC`, and a sanitizer-capable `CC`.
+From `core/`, follow the [collection setup](../collections/README.md#check-the-operation). Compare the returned values and restoration of the complete map.
+
+```sh
+lake env python3 bench/hash-disjoint/check.py --issuer "$PWD" --out "$(mktemp -d)/map-values"
+```
+
+For a query built from independent heap owners, use `check_owned.py` with the same options and a fresh output directory.

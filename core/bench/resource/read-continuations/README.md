@@ -21,9 +21,18 @@ The reference and native cases cross five generations with independently matchin
 
 The checked program has 25 procedures including provider and observation code. Normal issuers at `07792f6d` and the D57 byte-position source `c7cb6a58` emitted byte-identical C (15,799 bytes). Clang 18 ran the ordinary and fault inputs at `-O2` and under fatal ASan/UBSan. The uninstrumented complete probe object reports 630 text bytes at `-O3` and 692 at `-Oz` with GNU `size` on x86-64. This count includes setup, observers and cleanup. The one allocation creates the test read's backing. The control dispatch allocates nothing. Runtime latency and physical device completion remain unmeasured.
 
-Run with the matching Lean toolchain on `PATH` and an existing Core build.
+## Replay the four handlers
+
+For a general custody check, start with [the resource harness](../README.md). To replay this historical control from `core/` with the [compiler built](../../../README.md#try-it), pass a Lean launcher that resolves the workspace dependencies. The original runner sets `LEAN_PATH` to the root build directory, which causes an `unknown module prefix 'ViveSourceIO'` error during the Reference check. Running Lean through `lake env` restores the dependency search path.
 
 ```sh
-python3 bench/resource/read-continuations/check.py /path/to/built/core /tmp/read-edges --cc clang-18
-python3 bench/resource/read-continuations/check.py /path/to/built/core /tmp/read-edges-asan --cc clang-18 --sanitize
+out=$(mktemp -d)
+cat > "$out/lean" <<'EOF'
+#!/bin/sh
+exec lake env lean "$@"
+EOF
+chmod +x "$out/lean"
+python3 bench/resource/read-continuations/check.py . "$out/replay" --lean "$out/lean" --cc gcc --sanitize
 ```
+
+The launcher runs from the same `core/` directory. The replay writes its products under `$out/replay` and reports 20 ordinary calls, 20 denied allocations and 40 Reference outcomes. The command uses GCC with its address and undefined-behavior sanitizer runtimes. Omit `--sanitize` for the optimized native run.

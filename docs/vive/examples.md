@@ -1,6 +1,6 @@
 # Proposed program examples and agent failure modes
 
-These examples illustrate the full proposed language and APIs; they are not accepted by the arithmetic prototype. Executable examples live in `examples/prototype/`. Effects, generic libraries, packages, resources and async remain specification-level work.
+These sketches use the [proposed grammar](06-language-specification.md) to illustrate data transformation, effects, resources and concurrency. To check and run source, start with the [Surface examples](../../surface/README.md) or the [Core examples](../../core/examples/README.md). The [numeric control guide](../numeric-control.md) covers the arithmetic prototype from this study.
 
 ## Data transformation
 

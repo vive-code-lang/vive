@@ -11,8 +11,10 @@ Build pinned FFmpeg with the `sphere-mux` package. Enable `sphere-formats` and
 `spherical` in the same build to use the Surface readers and public mapping
 helpers. This command compares the candidate with a stock build.
 
+Use the [paired build paths](../../libraries.md#choose-the-build) and run from the Vive root. Set `SAMPLES` to the root of your [FATE sample tree](../../upstream/fate/README.md).
+
 ```sh
-python3 ports/ffmpeg/avformat/spherical_mux/check.py STOCK VIVE --samples FATE_SAMPLES
+python3 ports/ffmpeg/avformat/spherical_mux/check.py "$STOCK" "$CHECKED" --samples "$SAMPLES"
 ```
 
 The callback probe checks byte order, logging, AVIO errors and seek position,

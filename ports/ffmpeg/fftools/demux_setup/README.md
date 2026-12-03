@@ -17,8 +17,13 @@ primitives and refcounting remain native. When appending to an existing
 `side_data_prefer_packet` option, the adapter terminates the comma prefix.
 The pinned C writes only the comma into an uninitialized local buffer.
 
+Follow the [command test setup](../README.md#prepare-command-tests) to set `STOCK` and `WORK`.
+
 ```sh
+CHECKED="$WORK/demux_setup"
 python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --out "$CHECKED" ffmpeg_demux_setup
-python3 ports/ffmpeg/fftools/demux_setup/check.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg" --full --samples "$FATE_SAMPLES"
+python3 ports/ffmpeg/fftools/demux_setup/check.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg" --full
 python3 ports/ffmpeg/fftools/demux_setup/check_native.py "$STOCK" "$CHECKED"
 ```
+
+Add `--samples PATH` to `check.py` to include the HEIF fixtures from a FATE sample root containing `heif/` and `heif-conformance/`.

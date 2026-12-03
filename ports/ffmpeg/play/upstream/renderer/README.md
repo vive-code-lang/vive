@@ -6,12 +6,14 @@
 
 Use matching FFmpeg builds configured with Vulkan, libplacebo and SDL. The checked build also needs `--enable-libvive-ffplay-renderer`.
 
+Use the variables from the [paired player setup](../README.md#build-and-compare).
+
 ```sh
 python3 ports/ffmpeg/play/upstream/renderer/check.py \
-  --stock "$STOCK/ffplay" --vive "$VIVE/ffplay" --sdl-prefix "$SDL" \
-  --input "$SHORT_VIDEO" --faults --out "$WORK/renderer"
+  --stock "$STOCK/ffplay" --vive "$VIVE/ffplay" --sdl-prefix "$SDL_PREFIX" \
+  --faults --out "$WORK/renderer"
 ```
 
 Supply `--vulkan-prefix` and `--icd` for an isolated loader or driver. The public-API check opens a hidden native window, creates both kinds of device, uploads a patterned NV12 picture, and presents CPU and Vulkan frames with each background. It compares actual pixel bytes as well as driver results. On drivers that cannot read or copy the swapchain, it renders the same image again to a readable texture with the same format and parameters. The receipt records the readback method.
 
-`--input` compares the full players' decoded frames and the ordered sequence of presented pictures. Repaints of the same pixels at the same timestamp are counted separately. `--faults` exercises device refusals, cache replacement, a failed initialization followed by a retry, and transfers across device types. `--frames-only` runs those frame decisions on a machine with the build headers and no display.
+Add `--input PATH` with a short video to compare the full players' decoded frames and the ordered sequence of presented pictures. Repaints of the same pixels at the same timestamp are counted separately. `--faults` exercises device refusals, cache replacement, a failed initialization followed by a retry, and transfers across device types. `--frames-only` runs those frame decisions on a machine with the build headers and no display.

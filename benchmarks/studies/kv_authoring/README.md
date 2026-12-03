@@ -4,14 +4,31 @@ Does splitting a change across two authors shorten the time to a correct, review
 
 ## Run
 
-Use Python 3.11+, Clang, Cargo, rustc and `patch` on macOS or Linux. Build the package compiler at the revision being tested. Use a fresh private output directory outside the checkout.
+### Verify the offline controls
+
+From the repository root on macOS or Linux, use Python 3.11+, the [pinned Lean toolchain](../../../core/README.md#try-it), Clang, Cargo, rustc, Git and `patch`. Choose a new private output directory outside the checkout. The driver creates it.
 
 ```sh
 (cd core && lake build packageCore)
 ./benchmarks/bench study kv-authoring -- --out /tmp/kv-controls
 ```
 
-The first command builds the compiler. The second runs offline controls with no provider requests. For a live trial, sign in to the Codex CLI with ChatGPT, choose a model, reasoning effort and aggregate token budget, then run
+The second command checks the baseline, reference and two deliberately broken changes in each language. Expect `pass` for both baselines and references, and a recorded failure stage for each negative control. A successful run exits 0 and lists all eight outcomes in `report.json`. See [Independent checks](#independent-checks) for the expected failure mechanisms.
+
+### Replay a patch
+
+Grade a saved patch against the current service and oracle, without calling a provider. This example uses the Vive reference patch.
+
+```sh
+./benchmarks/bench study kv-authoring -- --out /tmp/kv-replay \
+  --replay vive benchmarks/studies/kv_authoring/vive.patch
+```
+
+Pass one or more patch paths from a single language. Each patch gets a new service tree and cache. The driver writes a grade per patch and exits 1 if any grade fails. To restore the original service for a [saved submission](../../results/2026-12-02-checked-composition/README.md#saved-inputs), add `--fixture-revision REV`. Git and tar restore service inputs from that commit. The compiler, standard library, Rust package split and oracle come from the current environment. Read both `revision` and `fixture_revision` in `report.json`.
+
+### Run a live trial
+
+Sign in to the Codex CLI with ChatGPT. Choose a model available to you, a reasoning effort and a token budget per condition. The example runs the offline controls before submitting the four conditions.
 
 ```sh
 ./benchmarks/bench study kv-authoring -- --out /tmp/kv-trial \
@@ -19,8 +36,6 @@ The first command builds the compiler. The second runs offline controls with no 
 ```
 
 This submits the four source files and the task to the model. Authors and reviewers use read-only, ephemeral sessions in empty working directories. The harness builds and executes generated native programs with the caller's permissions. Use an isolated development environment. Raw CLI output can contain local paths and provider metadata. Keep the receipt directory private.
-
-For [saved submissions](../../results/2026-12-02-checked-composition/README.md#saved-inputs), pass `--fixture-revision REV` with `--replay LANGUAGE`. Git and tar restore the original service inputs from that commit in the temporary directory. The compiler, standard library, Rust package split and oracle still come from the current environment. Without that option, replay uses the current service. The report gives the driver and fixture revisions separately.
 
 ## What varies
 

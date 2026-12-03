@@ -15,6 +15,9 @@ ABI with the child schema and its original record address. [Walker](walk.vive)
 The public test covers repeated seek heads, nested and empty tags, multiple
 attachments and damage at different nesting depths on both files and pipes.
 
+Use the [paired build directories and scratch path](../../libraries.md#choose-the-build)
+(`STOCK`, `CHECKED` and `WORK`) from the repository root.
+
 ```sh
 python3 ports/ffmpeg/matroska/schema/check.py --stock "$STOCK" --checked "$CHECKED" \
     --work "$WORK/schema" --report "$WORK/schema.json"

@@ -2,6 +2,29 @@
 
 FFmpeg binds its H.264 parser and software decoder through their normal public APIs. A registered decoder can call both Surface workers and original FFmpeg code on the same picture. To find what still runs in C, inspect the configured branches and profile a real decode. A reference to a Surface worker in an object file establishes that the compiler linked that worker. It does not establish which branch ran. [Combined build](qualify_avc.py) · [Pinned FFmpeg sources](https://github.com/FFmpeg/FFmpeg/tree/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec)
 
+## Reproduce a source audit
+
+From the repository root, prepare the compiler and pinned archive. Set `ARCHIVE` to the archive path and `SAMPLES` to the absolute FATE sample directory. The source audit uses Clang and its corresponding `llvm-profdata` and `llvm-cov` tools. Supply `--llvm-bin DIR` to `audit_decode.py` for a specific LLVM installation. [Source and compiler setup](../upstream/README.md#prepare-the-source-and-compiler)
+
+```sh
+out=$(mktemp -d)
+jobs=$(python3 -c 'import os; print(os.cpu_count())')
+python3 ports/ffmpeg/h26x/qualify_avc.py --out "$out/build" --archive "$ARCHIVE" --cc clang
+python3 ports/ffmpeg/h26x/test_avc.py --build "$out/build" --out "$out/fate" \
+  --samples "$SAMPLES" -j "$jobs"
+python3 ports/ffmpeg/h26x/audit_decode.py --codec h264 --build "$out/build/vive" --out "$out/profile" \
+  --caller-map "$out/build/vive-roots.json" \
+  --sample "$SAMPLES/h264-conformance/CABREF3_Sand_D.264" \
+  --sample "$SAMPLES/h264-conformance/MR2_TANDBERG_E.264" \
+  --sample "$SAMPLES/h264-conformance/Sharp_MP_PAFF_1r2.jvt" \
+  --sample "$SAMPLES/h264-444/444_10bit_cavlc.h264" \
+  --pipe "$SAMPLES/h264-conformance/BA1_FT_C.264"
+```
+
+The test runner runs the configured upstream H.264 FATE catalog with one decoder thread, three frame threads and three slice threads. Each directory contains the original make log and a per-target verdict. The separate damage probe exercises invalid references and truncated pictures under two FFmpeg error policies. It controls the initial contents of each decoded picture allocation and records the public decoder events and a digest of every frame's visible pixels. This makes it possible to compare frames even when the input leaves some output pixels untouched.
+
+The script recompiles selected FFmpeg translation units into the scratch directory with their configured compiler flags. It links those objects ahead of the ordinary static libraries, checks the decoded frame output, and writes the sample/frame counts to `run.json`. `executed-functions.tsv` identifies the translation unit, source line and entry count. Inspect covered regions or the configured source to distinguish an adapter from an original algorithm. `build/providers.json` records the provider selection for that run. Generated Surface workers in separately compiled libraries and the bodies of platform assembly kernels are outside these C source counts.
+
 ## Combined qualification on Apple M5 and Intel Xeon
 
 Both machines built FFmpeg with 83 registered providers. The 46 AVC and shared caller objects imported all 367 expected checked symbols. Their stock counterparts imported zero. Each build passed all 249 upstream AVC FATE cases with one thread, three frame threads and three slice threads. Another 24 paired runs covered damaged references, truncated slices and two error policies. The public decoder clients agreed on every event and all 796 emitted frames when given the same starting contents for each output allocation. With strict error handling, 48 of the 137 frames in `h264refframeregression.mp4` retained pixels from those starting contents. [Build](qualify_avc.py) · [Tests](test_avc.py)
@@ -32,25 +55,3 @@ We also ran the other four streams with three frame threads and three slice thre
 FFmpeg still supplies AVFrame and buffer-pool objects, memory allocation, logging, thread waits and AVIO. Its platform layers expose CPU prefetch and hardware decode APIs. Hardware command submission belongs to those APIs. The codec-specific parameter packing and reference mapping that FFmpeg performs before submission are separate porting work. The experiment disabled hardware acceleration and did not exercise an encoder, a metadata bitstream filter, every chroma/depth combination or every malformed stream.
 
 The original source profile recorded a base H.264 DSP table before the registered workers replaced its entries. Fully configured builds now install the checked transform, weighting and edge-filter callbacks directly. Partial configurations retain the selected native callbacks. The change removed 124 original callback bodies from the compiled DSP object on M5 and Xeon. Its native text fell from 96,283 to 39,573 bytes on M5 and from 131,420 to 48,216 bytes on Xeon. Compiling an assembly or portable kernel into libavcodec does not show it processed pixels. Constant scan and dequantization tables can also appear in the archive without adding native control flow. Direct pixel differentials and checks of the registered callbacks complement the instrumented software decode. [AVC pixel DSP](avc_pixel_dsp/README.md) · [AVC CABAC](avc_cabac/README.md)
-
-## Reproduce a source audit
-
-Use a Clang build with static FFmpeg libraries. Supply the release archive and FFmpeg FATE samples outside the checkout. Run from the Vive repository root.
-
-```sh
-out=/tmp/vive-avc-audit
-python3 ports/ffmpeg/h26x/qualify_avc.py --out "$out/build" --archive "$archive"
-python3 ports/ffmpeg/h26x/test_avc.py --build "$out/build" --out "$out/fate" \
-  --samples "$samples" -j "$jobs"
-python3 ports/ffmpeg/h26x/audit_decode.py --codec h264 --build "$out/build/vive" --out "$out/profile" \
-  --caller-map "$out/build/vive-roots.json" \
-  --sample "$samples/h264-conformance/CABREF3_Sand_D.264" \
-  --sample "$samples/h264-conformance/MR2_TANDBERG_E.264" \
-  --sample "$samples/h264-conformance/Sharp_MP_PAFF_1r2.jvt" \
-  --sample "$samples/h264-444/444_10bit_cavlc.h264" \
-  --pipe "$samples/h264-conformance/BA1_FT_C.264"
-```
-
-Set `jobs` to the number of make jobs per build. The test runner runs the configured upstream H.264 FATE catalog with one decoder thread, three frame threads and three slice threads. Each directory contains the original make log and a per-target verdict. The separate damage probe exercises invalid references and truncated pictures under two FFmpeg error policies. It controls the initial contents of each decoded picture allocation and records the public decoder events and a digest of every frame's visible pixels. This makes it possible to compare frames even when the input leaves some output pixels untouched.
-
-The script recompiles selected FFmpeg translation units into the scratch directory with their configured compiler flags. It links those objects ahead of the ordinary static libraries, checks the decoded frame output, and writes the sample/frame counts to `run.json`. `executed-functions.tsv` identifies the translation unit, source line and entry count. Inspect covered regions or the configured source to distinguish an adapter from an original algorithm. `build/providers.json` records the provider selection for that run. Generated Surface workers in separately compiled libraries and the bodies of platform assembly kernels are outside these C source counts.

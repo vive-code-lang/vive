@@ -17,13 +17,20 @@ FFmpeg lends its frame planes and owns its buffer references, thread primitives 
 
 The [device adapters](device/README.md) submit checked frame state to hardware and compare decoded output through the native driver.
 
-Build the selected providers with the [upstream FFmpeg builder](../upstream/README.md). Compare raw decoded frames and rewritten packet bytes against a stock build, using the same FATE sample root for both. The two corpus checks accept individual filenames for a focused replay. The DSP check compares the registered functions with FFmpeg’s scalar reference, including negative line strides and coefficient-buffer clearing.
+## Compare with stock
+
+Run from the repository root with `OUT` pointing to the paired build and `SAMPLES` pointing to the FATE sample tree. The first command compares decoded frames. The second compares the coded-bitstream rewrite. Append a vector filename to either command for a focused replay. [Paired build](../upstream/media.md#build-and-compare)
 
 ```sh
-python3 ports/ffmpeg/vp9/check.py --stock /tmp/stock/ffmpeg --vive /tmp/vive/ffmpeg --samples /tmp/fate-suite
-python3 ports/ffmpeg/vp9/check_dsp.py /tmp/vive
-python3 ports/ffmpeg/vp9/storage/check.py /tmp/vive
-python3 ports/ffmpeg/vp9/cbs/check.py --stock /tmp/stock/ffmpeg --vive /tmp/vive/ffmpeg --samples /tmp/fate-suite
+python3 ports/ffmpeg/vp9/check.py --stock "$OUT/stock/ffmpeg" --vive "$OUT/vive/ffmpeg" --samples "$SAMPLES"
+python3 ports/ffmpeg/vp9/cbs/check.py --stock "$OUT/stock/ffmpeg" --vive "$OUT/vive/ffmpeg" --samples "$SAMPLES"
+```
+
+For a DSP or storage change, pass the candidate build directory to the direct probes. The DSP probe compares the registered functions with FFmpeg’s scalar reference, including negative line strides and coefficient-buffer clearing.
+
+```sh
+python3 ports/ffmpeg/vp9/check_dsp.py "$OUT/vive"
+python3 ports/ffmpeg/vp9/storage/check.py "$OUT/vive"
 ```
 
 The decoder and the coded-bitstream grammar derive from FFmpeg under LGPL-2.1-or-later. The upstream source retains its author notices.

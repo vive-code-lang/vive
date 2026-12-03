@@ -1,14 +1,18 @@
 # G.711 and QOI in one FFmpeg build
 
-`combined.py` exports both checked codecs, applies the [G.711 patch](vive-g711.patch) and [QOI patch](qoi.patch) to the same pinned FFmpeg 8.1.1 source, and builds a separate unmodified control. Both builds use the same compiler, formats and filters. The substituted build enables `--enable-libvive-g711`, `--enable-libvive-qoi`, and FFmpeg’s `--enable-version3` option. Build products and generated FATE fixtures stay in the ignored research cache.
+Use this runner to isolate the G.711 and QOI callbacks in a single FFmpeg executable. It builds an unmodified control and a patched command with both codecs, then exercises the registered callbacks. For the build that includes the other providers, use the [paired media guide](media.md). [Two-codec driver](combined.py) · [G.711 patch](vive-g711.patch) · [QOI patch](qoi.patch)
+
+## Build and check
+
+Complete the [shared source and compiler setup](README.md#prepare-the-source-and-compiler), then run the following from the Vive root.
 
 ```sh
-(cd core && lake build nativeC)
-python3 ports/ffmpeg/reference.py
 python3 ports/ffmpeg/upstream/combined.py --report .research-cache/ffmpeg/combined.json
 ```
 
-On x86-64, place NASM on `PATH` for FFmpeg’s assembly optimizations. `--out` selects a new build root. The runner exports all four G.711 procedures unless `--g711-lib` supplies a previously built archive. `--check-only` reruns the tests against an existing pair. The [individual G.711](README.md) and [QOI](QOI.md) builds each have their own directories.
+Use `--out` to select the build root and `--g711-lib` to supply a previously built archive. With `--check-only --stock-build DIR --vive-build DIR`, the driver runs against an existing pair. To build the codecs separately, follow the [G.711](README.md#g711) or [QOI](QOI.md) guide.
+
+## Recorded comparison
 
 The results below use Vive commit `03f6e1a1c7f4bfe6e516251a53689e27664217cf` and FFmpeg commit `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. We took the codec sources, runtime headers, both adapters, and their checkers from that Vive revision and added the combined runner. At this revision G.711 traversed packets with explicit Vive loops and used `tabulate` for its four scalar lookup tables. The FFmpeg patches each apply once to a fresh copy of the upstream source.
 
@@ -22,5 +26,3 @@ The runner reads all eight FATE result files from each build. It also records th
 [macOS arm64 receipt](../results/combined/macos-arm64.json) · [Linux x86-64 receipt](../results/combined/linux-x86_64.json)
 
 All eight targets passed on the stock and combined binaries on both hosts, for 32 FATE results. Each link and callback reported the same archive names, eight Vive exports, and four compiler-generated G.711 lookup tables. macOS used Apple Clang 21 and an exact-source Core compiler relinked with the system linker. Linux used Ubuntu Clang 18.1.3 and NASM 2.16.01 unpacked in a private build directory.
-
-Use `combined.py --check-only` with `--stock-build` and `--vive-build` to inspect an existing pair without rebuilding it; `--report` chooses the new receipt.

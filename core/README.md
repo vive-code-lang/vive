@@ -1,49 +1,49 @@
 # Vive Core
 
-Core checks the places a procedure owns or borrows on entry, success and refusal. Surface lowers into the same procedure graph. Reference executes the checked graph, and the native backend emits C from its optimizer plan. The scheduler theorem covers its modeled machine. Native C, host providers and the OS have separate [trust boundaries](DESIGN.md#implementation-boundary).
-
-Use the [package guide](design/packages.md) to build an application or library and the [standard library](std/README.md) to find a checked operation. The [durable key-value server](../examples/durable-kv/README.md) combines file and network I/O with joined workers and a generic map. See [CPU targets and compatibility](../docs/spec/CPU.md) before shipping native interfaces.
-
-Run `./dev check formal` at the repository root for the Lean audit and program checks. The [typing rules](design/explicit-typing.md) explain when a resolved Core graph has a typing and how the checker reconstructs it. Use [proof coverage](design/checked-declarations.md#check-proof-coverage) to inspect one entry or check an entire package.
+A Core procedure declares what its caller gives it and what the caller gets back on success or refusal. Core checks those contracts on every reachable path. You can write a procedure directly or lower it from Surface. The reference interpreter runs the checked program, and the native backend turns it into C.
 
 ## Try it
 
-Run these commands from `core/`. Use the Lean version in [lean-toolchain](lean-toolchain). With a standalone distribution, set `LEAN_SYSROOT` to its installation directory and append its `bin` to `PATH` so the system C compiler stays first. The Lean project has no external package dependencies. On macOS arm64 with standalone Lean 4.19, set `MACOSX_DEPLOYMENT_TARGET=14.0` before building so the resulting executables run locally.
+Install [elan](https://github.com/leanprover/elan#installation) and start a shell with `lake` on your path. In `core/`, elan selects the [pinned Lean toolchain](lean-toolchain). The Lean project has no external package dependencies. On macOS arm64, set `export MACOSX_DEPLOYMENT_TARGET=14.0` before invoking Lake directly. If you use a standalone Lean distribution, set `LEAN_SYSROOT` to its installation directory and append its `bin` to `PATH` so the system C compiler stays first.
 
+From the repository root, run the [two-child buffer example](examples/split-view.vive). Lake builds the compiler on first use.
+
+<!-- vive:run -->
 ```sh
-lake build
-lake env lean Audit.lean
-lake exe vive run examples/service.vive --lost-ack
-lake exe vive run examples/service.vive --cancel
-lake exe vive run examples/relay.vive
-lake exe vive run examples/chain.vive
-lake exe vive check examples/double-release.vive
+cd core
+lake exe vive run examples/split-view.vive
 ```
 
-The service combines the FIFO, a published cell, an owned buffer and a transaction. A lost acknowledgment reconciles to one finish receipt. Cancellation before the submission produces an abort receipt. The relay sends the word 713 to a worker over a bounded FIFO. The worker writes that word into its owned buffer and the parent reloads it after join. The graph walk returns digest 284 after visiting four nodes. The last command demonstrates the diagnostic for releasing a buffer a second time. The source syntax and the runnable library packages are described in the [examples guide](examples/README.md).
+```json
+{
+  "status": "ok",
+  "rows": [
+    {"bank": 0, "next": 1, "receipts": [0], "saved": [], "word": null},
+    {"bank": 1, "next": 0, "receipts": [], "saved": [], "word": 11}
+  ]
+}
+```
 
-The [Python wheel](../python/README.md) builds packages and exports C without a Lean installation.
+The children write `7` and `11` to disjoint parts of one buffer. After they finish, the parent reads index 1 and releases the buffer. The first row records the release of allocation 0. The second holds the returned word `11`.
 
-Use the [native manual](tools/native.md) to compile standalone programs, export callable C workers or generate Rust bindings. Run `python3 bench/native/check.py` for the native differential fixture; its [guide](bench/native/README.md) explains observation receipts.
+Still in `core/`, try `lake exe vive run examples/split-view.vive --allocation-fails`. The program takes its declared `err` exit. Both receipt lists are empty because allocation failed before the children started. To see a *compiler diagnostic*, run `lake exe vive check examples/double-release.vive`. It identifies the parent’s `release packet` after the child has already released it. The [examples guide](examples/README.md) continues with calls, communication and recovery.
 
-The file loader accepts complete Surface modules and `surface {` bodies alongside ordinary Core procedures. The Surface CLI and the package driver use the same Lean body parser, elaborator and lowerer. A framed body keeps its declared Core places. All three routes enter the Core checker and native emitter. [File procedure reference](spec/SPEC.md#file-authored-procedures) · [Surface entry points](../surface/BUILDING.md#choose-the-entry-point)
+## Choose your next step
 
-Run `./dev check source packages tooling differential` to share one compiler build across frontend, separate compilation, debugger, editor and differential tests. Choose any subset for faster iteration. Run `./dev check differential` from the repository root for [seeded differential testing](tests/integration/differential/README.md) across Reference, optimized native workers and a C provider. For breakpoints, stack traces, profiling and sanitizer reports, see [native debugging](design/debugging.md). For checked navigation, completion and body edits, see the [language server](../editors/vive/README.md).
-
-The [checked declarations](design/checked-declarations.md) describe types, permissions and loan origins at each boundary. Use [`inspect` and `coverage`](design/checked-declarations.md#inspect-a-call) to try calls at a source line and see which guarantees are proved for each export. For implementation and specific measurements, see [compiler design](DESIGN.md), the [optimizer guide](tools/optimizer.md) and the [compiler-scaling study](../benchmarks/results/2026-11-14-linear-compiler/README.md).
+| Task | Start here |
+| --- | --- |
+| Write or read a procedure | [Core syntax and contracts](spec/SPEC.md#ordinary-source-and-grammar), [Surface entry points](../surface/BUILDING.md#choose-the-entry-point) |
+| Build a program with dependencies | [Packages, builds and tests](design/packages.md), [durable key-value server](../examples/durable-kv/README.md) |
+| Find a checked library operation | [Standard library](std/README.md), [inspect a call](design/checked-declarations.md#inspect-a-call) |
+| Use Vive from another language | [Python wheel](../python/README.md), [C and Rust bindings](tools/native.md), [supported targets](../docs/spec/CPU.md) |
+| Diagnose a source or native failure | [Editor and language server](../editors/vive/README.md), [breakpoints, profiling and sanitizers](design/debugging.md) |
+| Understand what the compiler checks | [Follow a procedure through Core](DESIGN.md), [typing rules](design/explicit-typing.md), [proof coverage by entry](design/checked-declarations.md#check-proof-coverage) |
+| Change the compiler | [Optimizer guide](tools/optimizer.md), [fixture guide](bench/README.md), [repository test map](../docs/repository-architecture.md#test-locations-and-entry-points), [Core plan](PLAN.md) |
 
 ### Native code generation and handwritten instructions
 
-See [native instructions and module selection](tools/native.md#native-instructions-and-module-selection).
+The [native manual](tools/native.md#native-instructions-and-module-selection) shows how to select an instruction implementation for a target. Use the [native differential fixture](bench/native/README.md) to compare returned values and resource receipts with the reference interpreter.
 
 ## Import provenance
 
-This core was imported from the completed systems-language work at commit
-`2e1614ad189f911498260097195af4cadc0c304f`. Its source namespace, CLI, C symbols
-and examples now use Vive names. The original Git history is retained.
-Raw benchmark tables, captured C/assembly/IR and experiment diffs are preserved
-unchanged and retain their original labels; they are historical measurements,
-not new measurements of this import. The parent repository's Python numeric
-frontend and research atlas remain available through `../vive`.
-
-For scoped byte-read and standard-library tests, see the [repository test map](../docs/repository-architecture.md#test-locations-and-entry-points).
+Core entered Vive from revision `2e1614ad189f911498260097195af4cadc0c304f`. The original Git history and labels in archived tables, generated code and experiment diffs identify the implementation that was measured. The repository’s `./vive` runs a separate [numeric research frontend](../docs/vive/18-domain-frontend.md). See the [documentation map](../docs/README.md) for other entry points.

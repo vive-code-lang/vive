@@ -1,82 +1,60 @@
 # Public typed outcomes
 
-Status: implemented and qualified at `8e9c8718`, using coherent Core tools
-built at `06a1e940`. Clang and GCC each pass **182 Reference and 546 native
-observations**, eleven source refusals, three standalone refusals, four historical
-promotions and six admitted mutation controls. Both inline and shared emission
-run at O0, O2 and ASan/UBSan; all 56 sanitizer execution batch logs are empty.
-The [retained evidence](../../../docs/spec/results/surface-public-outcomes.json)
-keeps literal observations, command records and failed attempts. This finite
-qualification is not a native-correctness proof or a token-efficiency result.
+Use [these exports](entry.vive) to test passing a `Result` or a named sum
+across a public function boundary. For example, `identity` returns a report
+declared in the [imported contracts](contracts.vive), and `pick` chooses
+between two results. Both inputs of `pick` must be valid even when the body
+uses only one. The callable entry checks the tag, the selected payload and
+zero padding before the body can produce a result or an effect. See
+[S-OUTCOME-006](../../spec/SPEC.md#s-outcome-006).
 
-The independent [contract](PROTOCOL.md), 79 literal cases, eleven refusal
-witnesses and four historical promotions were frozen at `7ab539a4`, before
-compiler edits. `34ccf770` corrects only the filename expectation for two legacy
-import-free diagnostics; codes and behavior remain unchanged.
+## Check the compiler
 
-After merging Core through `c134a37d`, coherent tools built at `d3b571f7`
-re-admit all 28 main/promotion exports and pass the same 182 Reference
-observations. Every generated Core and C file is byte-identical to the original
-qualified artifact. The [separate reconciliation record](../../../docs/spec/results/surface-public-outcomes-reconciled.json)
-is a Reference replay and emission comparison, not a new native run.
-
-The original reconciliation used a local, uncommitted driver. The maintained
-[replay tool](reconcile.py) exposes that procedure with explicit input/artifact
-paths and independently checks the old observations against the frozen corpus.
-Supply the raw successful qualification report and its retained Core/C files:
+From the repository root, after `./dev build`, run these commands.
 
 ```sh
-python3 surface/tests/public-outcomes/reconcile.py --lake /path/to/pinned/lake \
-  --core-tools-built-from FULL_BUILD_COMMIT --prior-report /tmp/qualified.json \
-  --prior-artifacts /tmp/qualified --artifacts /tmp/reconciled \
-  --report /tmp/reconciled.json
+./surface/vive check surface/tests/public-outcomes/entry.vive
+python3 -m unittest surface.tests.component.test_public_outcomes
 ```
 
-Artifact custody remains a runner obligation; equality is not attestation. The
-[committed-writer reproduction](../../../docs/spec/results/surface-public-outcomes-reproduced.json)
-at `6235ea7f` passes the same 28 byte comparisons and 182 Reference observations,
-using the same `d3b571f7` Core tools. The earlier record remains unchanged.
+The CLI should report `status: checked`. The tests inspect emission, located
+refusals, selected API types, alias identity and edits. Use the
+[physical-effect cases](effects/README.md) if a change could delay an input
+guard until after a file operation. Use the [nullary cases](nullary/README.md)
+if a change removes payload dispatch for a sum whose alternatives have no
+fields.
 
-Later [physical-effect holdouts](effects/README.md) add 248 Reference and 744
-native observations per compiler, including a delayed guard detected only by
-the file-event observer. They retain all earlier public-input cases separately.
+## Replay the callable boundary
 
-The first Clang/GCC replay attempts remain failed at the fourth promotion:
-its original `[2,1,3]` input contains error code 3, outside the preexisting
-`outcomes.Code = 0..1` declaration. The compiler's trap agrees with that contract;
-the fixture had incorrectly expected a returned pair. Keep that input as a
-trap, and add valid Pair(1,0) and Value(7) boundaries as later holdouts. This
-corrects the oracle from the unchanged source contract, not from a desired
-implementation result. The original 79-case cohort remains unchanged.
-
-Public functions use existing Result and named-sum annotations. Imported policies
-can accept the complete typed value, preserving nominal domains, copy semantics
-and closed API retrieval. No policy keyword, match expression, runtime outcome
-object or public owner is added. Source and whole-agent token effects remain
-unmeasured.
-
-Callable exports flatten input words in parameter order and validate the declared
-tag, selected payload domains and zero inactive padding before executing the
-body. Invalid or unused malformed inputs trap without publishing any output.
-Standalone execution remains scalar-only. See the frozen protocol for exact
-limits and actual Surface → Core → Reference/native checks.
+The [protocol](PROTOCOL.md) separates [literal cases](cases.json),
+[refusals](rejections.json) and [previously rejected programs](promotions.json).
+The [runner](replay.py) takes each emitted Core unit through admission,
+Reference and native C at O0, O2 and with sanitizers. It mutates tags,
+padding checks and argument order to exercise the oracle. Use a clean
+checkout, `LAKE` set to the absolute path of Core’s pinned Lake executable,
+and `CORE_BUILD_REVISION` set to the full commit that built the Core tools.
+From the repository root, use a fresh output directory for each compiler.
 
 ```sh
-python3 surface/tests/public-outcomes/replay.py --lake /path/to/pinned/lake \
-  --cc clang --core-tools-built-from FULL_BUILD_COMMIT \
-  --artifacts /tmp/vive-public-outcomes-clang --report /tmp/vive-public-outcomes-clang.json
+out=$(mktemp -d)
+python3 surface/tests/public-outcomes/replay.py --lake "$LAKE" --cc clang \
+  --core-tools-built-from "$CORE_BUILD_REVISION" \
+  --artifacts "$out/artifacts" --report "$out/report.json"
 ```
 
-Use committed, unchanged source and fresh artifact paths. Repeat with GCC.
-Qualification includes both call strategies, O0/O2/ASan+UBSan, all frozen
-observations, explicit promotions, located refusals, standalone refusals and
-admitted tag/padding/argument mutations. Initial failed attempts stay separate.
+For GCC, repeat with a fresh `out` and `--cc gcc`. To compare emitted Core
+and C with an earlier run, [reconcile.py](reconcile.py) takes that run’s
+report and artifact directory and repeats the Reference observations.
 
-An authorized read-only Opus 5.5 max-effort review recommended deriving imported
-provider declarations instead. The live checked query at `06a1e940` exposes word
-types and custody for this provider, but no Surface numeric bounds, nominal error
-domains or chosen trap finalizer. Those semantic contracts cannot be inferred
-from a word signature. Keep them explicit; do not treat a proposed derivation
-as available metadata or ask Core to guess client semantics. Public outcome
-interfaces expand ordinary checked composition while that separate question
-remains open.
+## Recorded results
+
+The [qualification](../../../docs/spec/results/surface-public-outcomes.json)
+at `8e9c8718` used Core tools built at `06a1e940`. Clang and GCC each
+recorded 182 Reference and 546 native observations. In the first attempts,
+a promoted fixture supplied error code 3 to a domain bounded by `0..1`.
+The corrected expectation retains the input as a trap and tracks the
+additional valid boundaries separately from the original 79 cases.
+The [reconciliation](../../../docs/spec/results/surface-public-outcomes-reconciled.json)
+and [reproduction](../../../docs/spec/results/surface-public-outcomes-reproduced.json)
+record Reference results and byte comparisons. The
+[original report guide](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/public-outcomes/README.md) details the failures, promotions and tool pins.

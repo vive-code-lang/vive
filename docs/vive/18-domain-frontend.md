@@ -1,5 +1,8 @@
 # First development milestone: checked numeric domains
 
+> **Historical checkpoint from October 2026.** Follow the [standalone numeric control guide](../numeric-control.md) for current commands or the [Surface quick start](../../surface/README.md) for the language built on Core.
+> This chapter describes the 0.2.0 milestone and the work proposed at that time. The [original verification report](https://github.com/vive-code-lang/vive/blob/da0c48525601165a5de2fdd453c483fd8bd21f30/docs/vive/results/domain-frontend.json) records its measurements.
+
 Vive 0.2.0-research implements source-level numeric domains, local inference and monomorphic private helper inference. It compiles these programs through the existing C/Clang bridge to Linux shared libraries and bare Wasm. It remains a research frontend, with a signed 64-bit numeric transport. Automatic narrow storage, rank-1 polymorphism, full effects/resources and a production compiler are still future work.
 
 ## Try a program with inferred locals and helpers

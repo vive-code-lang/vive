@@ -1,189 +1,80 @@
-# Value use and call transport: Core qualification plan
+# Passing values between Core workers
 
-This additive plan follows the [joint research review](../../docs/research/value-use-and-call-transport.md).
-It changes no source contract, ABI, default copying, resource settlement or
-assembly authority. [Independent controls](../../docs/research/object-model-controls.md)
-retain their exact source/tool pins and evidence limits.
+Before changing a worker signature, identify what each caller can observe when the call returns. A caller might need the original address of a field, the word it held when the call began, or the new word written by the callee. The same C type can serve all three uses. The checked procedure determines which one the worker must implement. [Core specification](../spec/SPEC.md) · [Surface specification](../../surface/spec/SPEC.md)
+
+This guide traces an implemented call and sets out the experiments for changing how calls pass arguments or publish results. The S1–S7 plan comes from the [joint research review](../../docs/research/value-use-and-call-transport.md). Its [independent controls](../../docs/research/object-model-controls.md) record the revisions, toolchains and limits of the original experiments.
 
 ## Start from the implemented compiler
 
-Inventory checked SSA/places, call inputs/outputs, FormalPlan/ScalarInputs,
-native input plans and worker prototypes before adding another analysis.
-Current Core already promotes suitable inputs. Native inlining and instruction
-selection remain downstream work; the target-neutral C policy stays intact.
+In `borrowed_copy`, the caller reads a big-endian word into `raw`, copies it into `copy`, borrows `copy`, then overwrites `raw`. The helper reads through the borrow. With 42 in the input and 3 as the replacement, the result must be `3 ^ 42 = 41`. A rewrite that treats the two slots as interchangeable after the assignment would compute `3 ^ 3 = 0`. [Source fixture](../tests/integration/checked_optimizer/accesses.vive) · [Independent expected results](../tests/integration/fixed_byte_reads.py)
 
-Core tracks the SSA contents and original home of a borrowed object separately.
-The optimizer folds shared reads and record projections at the use, preserves
-the original address for returned loans, and passes an incoming shared reference
-as a pointer value between C workers. The checked-optimizer receiver exercises
-two equal copies whose contents later diverge, joined references with different
-roots, nested returned fields, and word-bit demand through a helper.
-[Implementation](../Vive/Core/Optimize/Borrows.lean) ·
-[Executable cases](../tests/integration/checked_optimizer/accesses.vive)
+From the repository root with the [Core toolchain](../README.md#try-it), inspect the borrow, follow it into C, and check the result.
 
-Inventory `ScalarInputs.checkCalls`/`preserves` first: its body-derived facts admit
-certain repeated, literal and projected scalar actuals in the current closed
-checked graph. That is deterministic semantic checking, not optional ABI
-profitability or a current defect. Separate callers require a published promise
-or an explicit defining-body recheck dependency before relying on those facts.
-Native module selection and declaring-module foreign/assembly authority are
-distinct. The ordinary checker verifies an assembly frame; trusted instructions
-remain responsible for their actual footprint, bounds and nonretention.
+```sh
+fixture=core/tests/integration/checked_optimizer/accesses.vive
+./dev opt inspect "$fixture" borrowed_copy --through borrows
+./dev opt inspect "$fixture" borrowed_copy --through c
+./dev probe "$fixture" borrowed_copy hex:000000000000002a 0 3 --expect '{"status":"ok","result":41}'
+```
 
-Map each available fact to its owner, validity interval, importer and observable
-meaning. Separate data types from custody/access/copy/discard obligations and
-physical placement. Operation typing may depend on capabilities and effects;
-optimizer success may not decide source legality.
-Declared foreign/representation contracts and explicit target variants remain
-semantic inputs. Check each profile's declared outcome, including portable
-refusal; infer no universal equality across variant graphs.
+The graph shows `borrow &copy` followed by `bind raw = %mode`. In C, follow the address assigned to the loan into the helper and find the dereference. The probe checks the reference and native results against the supplied expectation. In the same fixture, `borrowed_join` selects a different place on each branch, and `borrowed_result` returns a loan into one of two fields. Use these cases when a proposed optimization relies on knowing the address across a join or return. [Optimizer workflow](../tools/optimizer.md)
+
+| Question | Where to inspect |
+| --- | --- |
+| Can a caller supply a literal, repeated word or projected field? | [Scalar input checking](../Vive/Core/ScalarInputs.lean) applies the read-only requirement at the call. [Preservation analysis](../Vive/Core/ScalarInputs/Forwarding.lean) follows writes and forwarded arguments in the checked graph. |
+| Which value is visible through a shared reference? | [Borrow lowering](../Vive/Core/Optimize/Borrows.lean) follows the contents at the use and the place from which a returned loan originates. |
+| What does the C worker receive? | [Call operands](../Vive/Core/Native/CallOperands.lean) selects an address, a value, a distinct scalar temporary or a view descriptor. Compare the actual argument with the formal in the [worker prototype](../Vive/Core/Native/WorkerPrototype.lean). |
+| How does that plan relate to the checked call? | [Transfer certificates](../Vive/Core/Native/Transfers/Check.lean) relate the selected operands to the modeled entry, refusal, return and caller slots under the stated premises. C execution and downstream compilation remain trusted. |
+| What does the host see? | [Wrapper selection](../Vive/Core/Native.lean) chooses the callable entry. [Host ABI lowering](../Vive/Core/Native/HostABI.lean) checks host ranges and publishes selected outputs. |
 
 ## Qualification sequence
 
-| Phase | Action | Evidence required before adoption |
-| --- | --- | --- |
-| S1 | Freeze read-policy and custody counterexamples | Exact accepted/refused programs, values, identities, lifecycle events and outcomes; model/adapter limits explicit |
-| S2 | Select one current-Core opportunity after code inspection | A useful missed legal case or justified compile/native cost; no pass justified by extra fact counts alone |
-| S3/G2 | Supply strong direct-Core controls for matched agent tasks | Equivalent library access, complete source/context/repair costs and independent behavior; no generated Surface lowering as baseline |
-| S4/G3 | Publish closed semantic interfaces and qualify invalidation | Required promise removal, optional fact removal, stale/corrupt summaries, effect-neutral growth and deterministic diagnostics |
-| S5 | Extend opaque/callback/resource boundaries in stages | Scripted histories first, then real adapters; exact grants, captures, partial effects and completion custody |
-| S6 | Compare physical conventions and code sharing | Matched native behavior, useful work, complete compile cost and retained roots; canonical adapters and bounded variants |
-| S7/G6 | Qualify a complete feature-matched application | Full integration/feature suite, deployed bytes, startup/RSS and throughput; kernel results cannot substitute |
+Pick the phase that answers the question raised by the change. For example, replacing a temporary at one private call needs the S1 observations and an S2 case where the temporary survives downstream compilation. Changing a separately compiled entry also raises S4 and S6 questions.
 
-These are evidence obligations, not a waterfall that postpones required
-checking. Keep the collection prerequisites and scripted-then-real adapter
-sequence from the Nuclei study. No scheduler/runtime becomes a pure-kernel root
-because the research mentions asynchronous work.
+| Phase | What to establish |
+| --- | --- |
+| S1 · Read and ownership rules | Freeze accepted and refused programs with independent expected values, identities, lifecycle events and outcomes. State which observations require a real adapter. |
+| S2 · One compiler opportunity | Find a legal case the current compiler misses or a measurable cost in its compile or native path. Identify the operation in the checked graph and in the emitted code. |
+| S3/G2 · Agent authoring | Give independent authors matched tasks with equivalent library access. Use idiomatic handwritten Core as the control. Count source, context, repairs and validation across successes and failures. |
+| S4/G3 · Reusable interfaces | Remove a required promise and an optional fact separately. Check diagnostics and caller invalidation after edits, stale or corrupt summaries, and growth that preserves effects. |
+| S5 · Foreign calls and resources | Exercise grants, captures, partial effects, cancellation and who owns the resource at completion. Test scripted histories before real adapters. Follow the collection prerequisites in the [Nuclei study](../../docs/research/async-operation-contracts.md). |
+| S6 · Calling convention and sharing | Compare equivalent complete clients, including adapters and retained code. Measure compile cost, native work and bytes for each compiler and target. |
+| S7/G6 · Application | Run the feature-matched integration suite and measure the entire deployment, startup, RSS and throughput. |
 
 ## Semantic facts to compare
 
-Use per-parameter/use facts for origins, capture destinations, address/identity
-observations, validity, exact storage stability, semantic copy/discard duties and
-outcomes. A single escapable-T Boolean conflates different requirements.
-Declared nonescapable view/region types may complement these judgments where
-containment needs them; no new universal source category is selected.
+For each formal, record its origin, who can write through aliases, when the caller takes a snapshot, where a loan may escape, and who must release the object on each exit. Include writes during evaluation of later arguments and during callbacks. Copying a handle can preserve access to shared mutable storage. Moving a handle can preserve the address of a pinned pointee. When identity, atomics, volatile operations or disposal are observable, include those events in the expected history. [Read-contract controls](../../docs/research/read-contract-controls.md) · [Pinning and ownership controls](../../docs/research/pinning-and-duty-controls.md)
 
-Keep snapshot, place-observation and mutation-stable borrowing as distinct
-policy controls. Specify the shallow representation footprint and the semantic
-observation interval, potentially beginning before later arguments execute.
-A copied handle can keep referring to shared mutable data. Identity, provenance,
-atomic/volatile operations and lifecycle behavior require their own preservation.
-Pointer fallback cannot repair a violated semantic freeze promise. Callee-only
-copy-on-write cannot protect a snapshot from another allowed writer.
-Different read policies can admit different programs or return different values;
-that comparison chooses semantics and is not an equivalent-contract performance
-trial. A transport optimization must preserve the selected contract.
+Core `val` and marked copies, ordinary Core formals with per-exit write-back and occupancy, and Surface snapshots have distinct rules. A Surface caller can give a Core callee a fresh scalar snapshot that the callee may mutate or consume. A take transfers the existing ownership obligation, including cleanup. Passing the representation in registers grants the caller only the permissions specified in the source. [Surface–Core interface](../../surface/CORE_INTERFACE.md)
 
-Compare strict all-value linearity, capability-constrained generics and existing
-copyable scalar/outcome semantics. Include duplication, discard, branching,
-dependent loans and fallible settlement. Take transfers the existing obligation
-without duplicating it; specified transfer, lifecycle and cleanup effects remain.
-It grants no universal zero-bit-copy promise or unrequested duplicate/destructor.
-Compare nominal nonmovability with per-state/place stability;
-moving a handle need not move its pinned pointee. Test stack storage retained
-beyond its caller and pinned/aliased result placement before selecting an API.
-Preserve Core `val`/marked copies, Surface scalar/copyable-outcome snapshots and
-view permissions. Ordinary unmarked Core word formals keep their declared
-per-exit write-back and occupancy; they are not universally snapshots. Surface
-supplies distinct caller snapshots that a Core callee may mutate or consume.
-Cost/repair evidence and an explicit owner policy decision precede any new default.
+A proposal to change read policy or require every value to be used exactly once needs an authoring comparison and an explicit language decision. Compare snapshots, reads from the original place and borrows protected against mutation. Compare strict linearity, capability-constrained generics and existing copyable scalars and outcomes. Include duplication, discard, branches, dependent loans and fallible cleanup. For timing a transport change, hold the selected semantics fixed.
 
 ## Reusable interfaces and physical entries
 
-Maintain three different artifacts:
+| Artifact | What a caller can rely on |
+| --- | --- |
+| Semantic interface | A separately checked caller needs a published promise or a dependency that rechecks the defining body. Recheck inferred promises on body edits. Record foreign grants and profile-specific outcomes, including portable refusal. |
+| Binary interface | For a reusable binary entry, declare layout, symbols, compiler, target and adapters. A private convention requires control of its callers or a compatible adapter. Include function pointers, callbacks and foreign entry points. |
+| Optimization summary | Record which body facts generated callers consumed. Invalidate those callers when the facts change, even if the public signature stays identical. Recheck source legality independently of optimizer profitability and fuel. |
 
-1. Required semantic promises, explicit or inferred then published/pinned and
-   checked whenever the defining body changes.
-2. A physical manifest only where an actual reusable binary boundary is adopted:
-   named compiler/target convention, layout/resilience, symbols and adapters.
-3. Optional body-derived optimization evidence, with dependencies and validation.
-   Availability is optional; evidence actually consumed by the compiler is trusted.
-
-Invalidate generated callers that consumed changed body facts even when the
-public semantic API stays identical. Required private mode inference can follow
-body constraints, but must remain independent of optimizer profitability/fuel.
-
-Source-package checking does not require promising a stable binary package
-system today. Internal callable values need compatible entries in their artifact.
-A pre-agreed direct entry needs its published contract and named ABI, without
-enumerating callers. Rewriting an existing entry or routing a private variant
-requires appropriately controlled callers or compatible adapters;
-opaque foreign pointer conventions keep their shape. Register operands in
-trusted assembly are not source object-model classes.
-
-A proven word-shaped entry can be a guaranteed lowering choice from the
-declared use/representation contract, rather than an optimizer hope. Carrying
-a borrowed representation in registers grants no duplicate owner or destructor.
-Other types/observations may still require original places or indirect transport.
-
-Compare shared generic bodies, monomorphization and bounded specialization.
-Charge descriptors, dispatch, adapters, symbols and relocations. Preserve any
-promised callback identity. Do not add a mandatory runtime to obtain sharing.
+For assembly, track the selected module and the declaring module's authority separately. Core checks the frame. The provider must honor its declared memory footprint, bounds and retention behavior. For shared generic bodies, compare monomorphization and selective specialization, counting descriptors, dispatch, adapters, relocations and required runtime code. Attribute scheduler and adapter costs to the clients that actually retain them. [Checked declarations](checked-declarations.md) · [Core plan](../PLAN.md)
 
 ## Preserve outcomes and publication
 
-Do not generalize one profile's Boolean into every call's result meaning.
-Preserve success, ordinary refusal payloads, preflight refusal, Core Fault,
-Surface domain validation and selected-output publication. An early-writing
-worker can violate a wrapper's refusal sentinel; a wrapper can also reject an
-otherwise successful payload after the worker returns. Partial input effects
-and specified allocation/release observations survive either transformation.
+A host wrapper can reject input before calling a worker, and a Surface wrapper can reject a payload after the worker succeeds. Trace preflight refusal, ordinary refusal with its payload, Core fault, domain validation and successful publication separately. Include earlier writes to mutable views, allocation and release in the observations.
 
-Direct output forwarding needs an applicable argument for aliases, lifetime,
-pinning and the complete commit point. It cannot legalize a formerly forbidden
-alias. Compare target result carriers behind unchanged canonical entries.
-Physical exhaustion is qualified under named profiles, rather than promised
-identical across incidental stack/heap layouts.
-Inspect the historical #205 candidate against current HostABI.byValue and
-staging/guards first. The issue author's older measured gap is a lead, not
-evidence it survives today or a mandate to reorder all compiler work.
+For example, initialize a host result word to a sentinel, then call a worker that writes a byte and refuses. The byte write survives and the result pointer retains the sentinel. Forwarding that pointer directly to a worker that writes its result early would publish a value on refusal. A direct-output proposal must establish the final publication point and account for aliases, lifetime and pinning. Compare exhaustion under the named stack and heap configuration. [Named host results](../bench/host-results/README.md)
 
 ## Small-result carrier candidate from the Fable review
 
-The [second review corrections](../../docs/research/fable-second-review.md)
-identify an existing host implementation: `HostABI` already emits `--value-root`
-status/word structures, and `Native.prepareCallable` fuses selected wrappers.
-A new pilot must demonstrate a missed internal worker or package boundary,
-comparing those controls plus embedding/inlining and LTO first. Ordinary bool
-workers, faulting int workers and host `ok=false` do not have interchangeable
-status obligations. Conservative pilot restrictions are not new language rules.
+The existing `--value-root` host entry returns a C structure with an `ok` flag and named fields. `Native.prepareCallable` can fuse selected wrappers. The historical staging cost in [issue 205](https://github.com/vive-code-lang/vive/issues/205) was reported at `4e50932`. To pursue the S2/S6 pilot, first find a remaining cost at an internal worker or package boundary and compare against the current pointer and value entries, embedding, inlining and link-time optimization. [Review corrections](../../docs/research/fable-second-review.md) · [Pilot rationale](../../docs/research/fable-direction-review.md)
 
-The [independent review and corrections](../../docs/research/fable-direction-review.md)
-adds an S2/S6 pilot candidate, not a mandatory priority or default change. Inspect
-existing `WorkerPrototype`, `CallOperands` and `HostABI.byValue` first: selected
-inputs already pass by value. Do not characterize every current worker as
-pointer-only or assume an older no-LTO gap survives current code.
+Two unrestricted 64-bit results already occupy all `2^128` bit patterns in two words. Encoding a distinct failure needs additional state. Start with one unrestricted word and explicit status, or prove a bound that leaves a spare tag. Test status collisions, including `Err0`, ordinary refusal and faults, and inspect write-back and publication on each exit. Keep the canonical public entry and test the candidate behind its adapter.
 
-A two-word carrier cannot encode two arbitrary full words plus a distinct failure
-without restricting the state space. Start with **one unrestricted word and an
-explicit status**, or a declared, proved bounded tag/payload representation.
-Preserve ordinary refusal versus Fault, Err0, original input write-back, aliases,
-selected output publication and unchanged public sentinels. Keep wider/pointer
-entries and canonical adapters available. Result placement follows the named
-target ABI and declared contract, not optimizer success.
-
-Freeze independent boundary values and fault/status collision counterexamples;
-run actual cross-object callers with and without LTO against current worker and
-host-wrapper controls. Measure native time, full object/library bytes, compile
-CPU/RSS and wrapper costs. A C aggregate is not universally a register return.
-A local win may justify a named target profile; it establishes neither a universal
-ABI nor complete deployment superiority. Follow paired-spec review for adoption.
+Use cross-object callers with and without link-time optimization. Inspect the generated calling sequence to see where the target ABI places the aggregate. Measure native time, full object or library bytes, compiler CPU and RSS, and wrapper cost. Scope any adoption decision to the tested profile. [Paired specification workflow](../../docs/spec/README.md#choose-the-change-path)
 
 ## Solver and adoption limits
 
-Current FormalPlan.closed proves empty-or-fixed-point; buildPlan_closed validates
-selected facts. These alone establish neither greatestness nor complete abstract
-inference. The independent finite probe is useful evidence for its tested
-dependency fragment, not a replacement theorem or a missed-promotion finding.
+`FormalPlan.closed` proves that the solver returns an empty plan or a fixed point. `buildPlan_closed` validates the selected scalar facts. Greatestness and completeness require separate arguments. The finite oracle compares a specific dependency fragment against independently computed answers. [Solver](../Vive/Core/FormalPlan.lean) · [Scalar plan](../Vive/Core/ScalarInputs/Plan.lean) · [Oracle and limits](../../docs/research/results/object-model/root/README.md)
 
-Admission-relevant finite constraints need deterministic structural completion
-for their specified abstraction. Keep termination, fixed-point, soundness and
-completeness statements separate. Optional optimizer fuel may lose opportunities
-while keeping checked baseline code. Infrastructure exhaustion is a tool-limit
-result; it must not manufacture a typing verdict or waive a required promise.
-
-Retire the flow-sensitive pilot if current Core or downstream compilation
-already supplies the useful result more cheaply. Actual semantic/ABI adoption
-requires paired specification review and new independent full-flow evidence.
-No current research result establishes a new native-refinement proof,
-whole-agent minimum 2x or complete deployment win.
+Admission needs deterministic completion for its specified abstraction. Report infrastructure exhaustion as a tool limit. Optional optimization can fall back to checked code when its search runs out of fuel. Retire a pilot if existing Core or downstream compilation achieves the same result at lower cost. A semantic or ABI change needs paired specification review and fresh independent checks through the affected callers. Assess agent task cost at S3 and complete deployment behavior at S7.

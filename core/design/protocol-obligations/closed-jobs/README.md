@@ -1,6 +1,6 @@
 # Checking progress in a closed worker group
 
-The existing job checker tracks who can send, receive, and release a resource. A locally accepted worker can send its owner to mailbox 5 and then wait forever for it on mailbox 6. This experiment adds a source-level check a library can request when it controls all workers of a finite group. [Local job checker](../../../Vive/Transfer.lean) · [Scheduler](../../../Vive/Concurrent.lean)
+A worker can send its resource to mailbox 5 and wait forever on mailbox 6. Its local ownership check succeeds because the resource is accounted for in mailbox 5. If a library controls all the workers, it can also ask whether their sends and receives will meet. This study implements that second check in a standalone Lean program for a group sharing one resource. [Local job checker](../../../Vive/Transfer.lean) · [Scheduler](../../../Vive/Concurrent.lean) · [Core progress contract](../../../spec/SPEC.md#vc-010)
 
 The checker explores every enabled local task using the actual scheduler step. It accepts only if every reachable branch finishes within the number of instructions plus one exit per worker. Completion means all jobs have exited and the resource has reached cleanup or its receipt. Lean proves that arbitrary finite schedules, including polling blocked jobs, preserve an available next step until completion. It also proves that any sequence that spends the budget running ready tasks has finished. The same decision applies to every concrete resource ID, so the frontend can check once on a formal template. [Definitions and proofs](ClosedJobs.lean)
 
@@ -33,8 +33,24 @@ One sender and one receiver hand off and release a single resource. Adding worke
 
 With `k` empty workers the four base orders each admit `(5+k)!/5!` interleavings. This reference checker works as an oracle for small protocols. Its cost makes it unsuitable as the default admission rule for general worker groups.
 
-The original 72 observations used the reference checker at `af48c015`. The current runner rebuilds all three methods from fresh imports, checks a short-program corpus, and compares the algorithms on handoffs, relays, chains and pools. On Linux, run from `core` with the pinned toolchain.
+The original 72 observations used the reference checker at `af48c015`.
+
+## Verify the counts or measure the checker
+
+From `core/`, check the recorded comparison with Python 3. The independent scheduler reconstructs each search tree and checks the decision and five counts before printing the paired timing summary. The timings come from the input table. [Recorded study](RESULTS.md) · [Expected summary](results/summary.tsv)
 
 ```sh
-python3 design/protocol-obligations/closed-jobs/replay.py --lean "$(command -v lean)" --out /tmp/vive-closed-results
+study=design/protocol-obligations/closed-jobs
+python3 "$study/summarize.py" "$study/results/comparison.tsv"
 ```
+
+For fresh timings, run the [producer](replay.py) from `core/` on Linux with `taskset`, `lscpu` and the [pinned toolchain](../../../lean-toolchain). It needs the toolchain's `lean` and sibling `leanc`. It builds all three methods in temporary storage and pins each checker process to the first available CPU by default. Use `--cpu` to select a logical CPU.
+
+```sh
+study=design/protocol-obligations/closed-jobs
+out=$(mktemp -d)
+python3 "$study/replay.py" --lean "$(lean --print-prefix)/bin/lean" --out "$out"
+python3 "$study/summarize.py" "$out/comparison.tsv"
+```
+
+Inspect `corpus.tsv` for decision agreement, `comparison.tsv` for per-process observations and `bounded.tsv` for the separate time-limited trials. The output directory also contains the proof log and command ledger. Compare runs using the timing boundary and host details in the [reproduction notes](RESULTS.md#reproduction-and-scope).

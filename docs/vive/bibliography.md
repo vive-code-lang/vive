@@ -146,4 +146,4 @@ Follow-up source retrievals, content hashes and pinned Defra paths: [size resear
 
 `scripts/fetch_sources.py` retrieves primary references, records redirects/content hashes, and keeps full downloaded material in an ignored local cache. [Supporting references](data/supporting-sources.json) deepen the original-reference-language audit without adding inventory entries. `scripts/build_research.py` reconstructs dossiers and the two canonical catalogues from curated audit records. `scripts/build_matrices.py` attaches requirements. `scripts/check_inventory.py` checks a fresh numbered-heading extraction against the preserved snapshot. Failed network fetches never become successful evidence merely because a URL exists.
 
-Font licenses are under assets/fonts. Authored project visuals are provisional. No repository-wide license was invented for the owner; choose a project license before external distribution.
+For project terms, font licenses and notices required in a distribution, consult the [licensing guide](../licensing.md). The [identity guide](../design-identity.md) identifies approved artwork.

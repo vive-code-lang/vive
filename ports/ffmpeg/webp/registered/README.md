@@ -6,7 +6,7 @@ The registered reader follows the upstream decoder's behavior for RIFF padding, 
 
 Build the provider with `python3 ports/ffmpeg/webp/registered/build.py --out "$LINK"`. Apply the integration patch to a clean FFmpeg 8.1.1 source tree, then configure it with `--enable-libvive-webp-decoder --extra-cflags="-I$LINK" --extra-ldflags="-L$LINK"`. The combined native build discovers the same provider through the package registry. [Package definition](../../upstream/packages/webp_decoder.py)
 
-Run `make fate-webp fate-exif-image-webp` in the reference and checked FFmpeg builds with the upstream samples configured. The tests need IMAGE2, IMAGE_WEBP_PIPE, WEBP, RAWVIDEO, FRAMECRC and SCALE, along with ffmpeg and ffprobe. The following comparison uses those same builds and the original WebP and EXIF sample directories.
+Run `make fate-webp fate-exif-image-webp` in the reference and checked FFmpeg builds with the upstream samples configured. The tests need IMAGE2, IMAGE_WEBP_PIPE, WEBP, RAWVIDEO, FRAMECRC and SCALE, along with ffmpeg and ffprobe. The following comparison uses those same builds, the original WebP and EXIF samples, and Pillow with WebP support. [Check the Python environment](../README.md#reproduce)
 
 ```sh
 python3 ports/ffmpeg/webp/registered/check.py \

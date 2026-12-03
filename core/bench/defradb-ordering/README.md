@@ -1,5 +1,9 @@
 # Rust DefraDB ordering pilot
 
+The current [DefraDB port](../../../ports/defradb/README.md) borrows planner inputs through the [ordering worker](../../../ports/defradb/index_order_prefix/ordering.vive). This pilot explores what it costs to pack those inputs and copy them across the call boundary. Follow [the interop experiments](INTEROP.md) from prepared tokens to direct host fields. For comparisons involving the query planner, see the [DefraDB study guide](../../../benchmarks/studies/defradb/README.md).
+
+## What crosses the boundary
+
 `ordering.vive` implements the whole `can_be_ordered_by_index` helper from Rust
 DefraDB `76e33a06a85d4e5108a59f2aac92070df70e51de`. It is a Core library procedure,
 not a complete executable or a port of the query engine. The
@@ -27,37 +31,34 @@ bool vive_ordering(const uint64_t *words, size_t word_count, uint64_t *result);
 ```
 
 The Rust caller retains ownership. The first Core export copies the input into
-Core-owned storage and releases that copy before returning. Export generation
-belongs to the Core workstream. The callable command is
-`lake exe nativeC export ordering.vive can_be_ordered_by_index vive_ordering`;
-it requires callable-export compiler commit
-`686030fe99247086547a1313311142c062f7f9bc`, beyond the initial pilot commit.
+Core-owned storage and releases that copy before returning. The first measurement used the callable export introduced at `686030fe99247086547a1313311142c062f7f9bc`. The steps below build the fixture with the compiler in the current checkout.
 
-From `core/`, the source/check/compiler entry points for this pilot are:
+## Build the callable pilot
+
+From `core/`, use the [pinned toolchain](../../README.md#try-it) and Clang. On Linux, build a shared library in a new scratch directory.
 
 ```sh
-lake build
-lake exe vive check bench/defradb-ordering/ordering.vive
-lake exe nativeC export bench/defradb-ordering/ordering.vive can_be_ordered_by_index vive_ordering > /tmp/ordering.c
-clang -O3 -std=c11 -fPIC -shared -pthread -Iruntime /tmp/ordering.c runtime/runtime.c -o /tmp/ordering.so
+lake build vive nativeC
+out=$(mktemp -d)
+.lake/build/bin/vive check bench/defradb-ordering/ordering.vive
+.lake/build/bin/nativeC export bench/defradb-ordering/ordering.vive can_be_ordered_by_index vive_ordering > "$out/ordering.c"
+clang -O3 -std=c11 -fPIC -shared -pthread -Iruntime "$out/ordering.c" runtime/runtime.c -o "$out/libvive_ordering.so"
 ```
 
-The final command is for Linux; use `-dynamiclib` in place of `-fPIC -shared`
-on macOS. This procedure is a library entry with arguments, so `vive run` is
-not its host adapter. Surface can start by emitting the same Core source and
-calling this export from the existing Rust planner.
+On macOS, use `-dynamiclib` in place of `-fPIC -shared`. The harness loads the resulting library and calls `vive_ordering` with packed words.
 
 ## Checks and timings
 
-Generate the independent semantic corpus with the DefraDB workstream's
-`ordering-oracle/check.py --cases cases.jsonl` at its published revision. Then:
+Set `DEFRADB_REPO` to an absolute path to an isolated Rust DefraDB checkout containing `76e33a06a85d4e5108a59f2aac92070df70e51de`. Install `rustc` on `PATH`. In the same shell, generate the original-string corpus and compare each result with the pilot. Both scripts read the pinned helper using Git.
 
 ```sh
-python3 core/bench/defradb-ordering/check.py \
-  --rust-repo .research-cache/defradb-rust-substitution \
-  --corpus /path/to/cases.jsonl \
-  --library /path/to/libvive_ordering.so \
-  --output /path/to/ordering-result.json
+python3 ../docs/vive/research/defradb-2026-10-25/ordering-oracle/check.py \
+  --rust-repo "$DEFRADB_REPO" --cases "$out/cases.jsonl"
+python3 bench/defradb-ordering/check.py \
+  --rust-repo "$DEFRADB_REPO" \
+  --corpus "$out/cases.jsonl" \
+  --library "$out/libvive_ordering.so" \
+  --output "$out/ordering-result.json"
 ```
 
 The runner extracts the unchanged Rust helper from the exact source commit,
@@ -82,8 +83,7 @@ and results belong outside Git until a reviewed measurement is intentionally
 retained. Record the Core source revision, export build command/compiler and
 flags alongside the result; the runner only records its own Rust build.
 
-The [isolated Rust adapter and planner tests](integration/README.md) now pass
-with the replacement enabled. They verify typed scan parameters and fetched
+The [isolated Rust adapter and planner tests](integration/README.md) record a successful run with the replacement enabled. They verified typed scan parameters and fetched
 ordering, beyond an explain string or helper call counter. The test fetcher
 simulates physical index ordering; this does not establish storage-engine or
 database-server performance.
@@ -114,8 +114,6 @@ estimate allocation or FFI cost. The packed Rust control can inline, while
 Vive is called through a dynamically loaded function pointer.
 
 The useful first finding is that rebuilding the symbol map on every call is
-expensive relative to this tiny helper. Reusing packed schema identities and
-moving a larger eligibility/scoring decision across the interface are the
-next experiments. These measurements establish neither a database speedup nor
+expensive relative to this tiny helper. The [borrowed-input experiment](INTEROP.md) moves preparation outside the measured call. These measurements establish neither a database speedup nor
 a deployment-size result. Cold compiler timing and retained code-size
 comparison remain unmeasured for this native pilot.

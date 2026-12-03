@@ -52,8 +52,7 @@ void *realloc(void *old, size_t size) {
         } else if (p) {
             ++resizes;
 #ifdef OWNED_AUDIT_HEAP
-            heap_release(old_address);
-            heap_acquire(p, size);
+            heap_resize(old_address, p, size);
 #endif
         }
     }

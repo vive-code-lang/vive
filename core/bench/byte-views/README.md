@@ -1,6 +1,6 @@
 # Borrowed byte views
 
-A `bytes` argument can read an external byte buffer. A `mutbytes` argument can also write it. Both have fixed length, own no memory, and must stay live on both normal procedure exits. A procedure can forward a view to another procedure, but it cannot move or drop it, return a new one, or keep one in a record or collection. A caller can pass either view to a `bytes` parameter. Several readers can share the same writable buffer during one call. A `mutbytes` parameter requires exclusive use of its argument. The caller regains its original access on return.
+A `bytes` argument can read an external byte buffer. A `mutbytes` argument can also write it. Both have fixed length, own no memory, and must stay live on both normal procedure exits. Forwarding reborrows the caller’s buffer for the callee. An anchored record can hold a read-only window derived from its named input. See [fields and anchors](../../spec/SPEC.md#vc-005) for the exact placement rule and [positions](../../spec/SPEC.md#positions-in-immutable-bytes) for returning a child under its parent descriptor. A caller can pass either view to a `bytes` parameter. Several readers can share the same writable buffer during one call. A `mutbytes` parameter requires exclusive use of its argument. The caller regains its original access on return.
 
 The [call proof](../../Vive/Core/ByteCalls.lean) shows that every byte formal in an accepted concrete argument list inherits a loan from its caller. The loans in the callee stay pairwise compatible when the caller supplies correctly typed, compatible views. The result covers arbitrary argument order, including non-byte parameters.
 
@@ -18,7 +18,9 @@ The C caller must supply live objects with at least the stated length and an ali
 
 `runHostObserved` accepts word, `bytes`, and `mutbytes` inputs and returns a `RunReport` and the final buffers in byte-input order. Each host input describes its own logical region in the reference model. The native wrapper checks overlap between physical addresses supplied by C callers. Existing `span` arguments remain read-only views over owned **words**, with word-relative bounds; they are a distinct type.
 
-From `core/`, run `python3 bench/byte-views/check.py` for the reference tests, source capability rejections, and native host ABI checks. Pass `--sanitize` to enable ASan/UBSan for the native tests. The reference tests also cover `shl`: as with `shr`, the word shift count is masked to the low six bits.
+From `core/`, run `lake build vive nativeC` and run `python3 bench/byte-inputs/check.py --cc gcc --sanitize`. The [host fixture](../byte-inputs/README.md) exercises shared, overlapping and writable windows across calls. For writes within one view, use [byte moves and fills](../byte-ranges/README.md). For separate buffers, use [byte copy](../byte-copy/README.md).
+
+The older [aggregate test](check.py) includes a `forged_local` case that expects the declaration of a local byte view to fail. At `6110b25923` the checker accepts the declaration and the harness stops at that assertion.
 
 Run `python3 bench/byte-views/packed-write.py --sanitize` from `core/` to compare exact-width stores against Python byte encoding, the Lean interpreter and both native and portable C byte-order paths.
 

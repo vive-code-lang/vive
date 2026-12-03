@@ -1,10 +1,19 @@
 # Porting FFmpeg
 
-FFmpeg 8.1.1 is the executable target. The standalone tools establish what Vive itself implements. Paired builds of upstream FFmpeg run selected Vive modules through the original registered APIs, which preserves the surrounding scheduler, option handling, demuxers and optimized stock dispatch. A passing upstream transcoding command counts as a Vive result only for the paths it actually exercised. [Component inventory](results/inventory.json) · [Release builds](upstream/media.md)
-
-For runnable entry points, use the [command and component guide](README.md#find-a-command-or-component). Historical native `map` timings used a compiler-rendered traversal; Core `fc13a806` removed that path. Those timings remain evidence only for their named revisions. [Native boundary](../../core/runtime/README.md)
+Choose a public operation in FFmpeg 8.1.1 and identify the work that should run in Vive. For example, a command that decodes H.264 and writes YUV4MPEG2 exercises a decoder, a format writer and the command driver. A trace can show which callbacks ran in each stage. The result of the complete command tells you whether those stages worked together. [Command and component guide](README.md#find-a-command-or-component) · [Upstream integration guides](upstream/README.md#integration-guides)
 
 ## Full-port acceptance
+
+Full coverage includes the three tools, seven library APIs, configured formats and codecs, errors, resource lifetimes and applicable hardware on named platforms. For one source-owned role, account for its setup, options, media operation, failures and teardown. The following records use different units of coverage.
+
+| Question | Where to look |
+| --- | --- |
+| Which public registration names exist upstream? | The [role inventory](results/inventory.md) counts each configurable role/name pair once. Encoding and decoding contribute separate roles. Its review revision is printed below. |
+| Which providers go into the build I’m working on? | Inspect the [provider definitions](upstream/packages/) and the [paired build report](upstream/media.md#read-the-reports). A package can serve multiple callers. |
+| Which stock C function bodies did a particular build retain? | Use the [definition audit](definition-audit.md#run-the-audit). Its source queue lists candidate files by owning library and role. |
+| Which comparisons passed for a combined release? | The [November 18 qualification at `451d9f652d`](checkpoints/2026-11-18/combined-988.md) records FATE outcomes, focused probes, performance and open correctness issues on M5 and Xeon. |
+
+### Recorded role inventory
 
 <!-- inventory-summary -->
 
@@ -12,28 +21,22 @@ At Vive `94d4da86`, 0 of FFmpeg's 2,304 configurable role/name pairs have cleare
 
 <!-- /inventory-summary -->
 
-Use the inventory to select an unported role or a registered role awaiting qualification. It contains every configurable name and its upstream declaration. The implementation cards identify the checked source, FFmpeg services still used, and the receipt or call site supporting the classification. The immutable historical inventories remain linked from the guide.
+Query the committed snapshot from the repository root. The result names the upstream declaration, status and evidence with its review revision. For subsequent work on that role, follow the component guide and inspect the current caller and provider. [Inventory generator](inventory.py) · [FLAC decoder guide](upstream/flac.md)
 
-A complete port must run the three commands and cover the configured public APIs, media behavior, error paths, resource lifetimes and applicable hardware on named platforms. The standalone commands exercise what Vive can run without upstream libavcodec or libavformat. Registered substitutions use upstream option handling and isolate the exact procedures reached inside real commands. Comparisons retain whole decoded media, packet timing, output/exit behavior, and evidence of executed checked code. Feature, API and performance claims need separate evidence.
+```sh
+python3 ports/ffmpeg/inventory.py --component decoders:flac
+```
 
-| Workload | Verified behavior | Work still open |
-|---|---|---|
-| Audio | Registered PCM processing covers 35 software decoders and 31 encoders. FLAC streams 4–32-bit PCM at one to eight channels. Explicit fixed MP3 decoding to S16LE matched stock on 30 sources over files and pipes. | Other codec modes, rate changes, resampling and channel mixing. [PCM registrations](pcm/registry-framing.json) · [FLAC](flac_stream.md) · [MP3](mpaudio/fixed_command.md) |
-| Static and animated images | Standalone PNG covers all 15 legal color-type/depth combinations and Adam7. Other checked profiles include P1–P7 Netpbm, 8/12-bit JPEG with alpha, static lossless WebP, and APNG. | Lossy and animated WebP, remaining image profiles and options. [PNG](png_file.md) · [JPEG](mjpeg/) · [WebP](webp/) · [APNG](apng/) |
-| Stateful video | QTRLE covers all decoder depths and four encode formats. Registered H.264 decoding exercises residuals, intra prediction, CAVLC and subsampled chroma motion. FFV1 exercises full Rice rows, selected range-row operations and slice footers, plus a standalone gray8 v0 codec. | Remaining H.264 prediction and entropy modes, reference management, other codecs and profiles. [QTRLE](upstream/qtrle_encode.md) · [H.264 chroma](h264_mc_chroma/) · [FFV1](ffv1/rows/) |
-| Containers | Checked profiles read and write AVI, Ogg FLAC and Matroska. The Matroska reader handles selected Opus packets, lacing and discard padding. Registered filters cover timed text, audio packet conversion, Annex B framing and selected video transformations. | General format registration, seeks, codec mappings, protocols and the remaining bitstream filters. [AVI](avi/) · [Ogg](ogg/) · [Matroska](matroska/) · [Registered filters](bsf/) |
-| Commands | Real FFmpeg runs a checked option splitter. Standalone ffprobe emits selected WAVE, AIFF and Matroska records through six writers. Standalone ffplay exercises WAVE/FLAC audio and Y4M video on SDL2 dummy backends. | Complete option behavior, probe formats/fields, multiplexed A/V playback, physical device coverage and upstream CLI parity. [Argument handling](fftools/) · [Probe](probe/) · [Player](play/) |
-| Libraries and language | Five checked timestamp routines cover public packet clocks. Seventeen packed-pixel conversions have stock comparisons. A resumable checked unary reader now handles FLAC frames spanning an open pipe. Typed finite byte layouts share the 21 ordinary PCM maps. | Broader libavutil, libavfilter, libswscale and libswresample APIs, compiler throughput, and whole-application cost. [Time arithmetic](avutil/time/) · [Packed pixels](swscale/) · [PCM source and compiler comparison](pcm/README.md) |
-| Surface authoring | The Surface Paeth predictor runs in registered PNG and APNG decodes. Framed Surface procedures now implement production codec and format helpers. | Trace entire registrations and native adapters before claiming full Surface ownership. [Authoring trials](authoring/) · [Measured production lifts](../../benchmarks/results/2026-11-16-surface-lift/README.md) |
+## Qualify one change
 
-For a new format profile, fix the supported sample formats, options and timing semantics before implementation. Retain actual stock media or independently generated pixels and samples. Run both implementations through the same API, including malformed input, allocation refusal and partial I/O. When the codec can produce different valid encodings, compare the decoded media and packet timeline and record both compressed sizes. A refusal probe or call trace distinguishes executed checked code from an upstream fallback.
+1. Name the operation, inputs, options, expected output and failure behavior. Record the FFmpeg pin and the Vive revision. Locate the adapter, the checked procedures and any path that falls back to FFmpeg.
+2. For a standalone tool, run the supported command against the stock executable with the same input. For an upstream substitution, use the same public API on both builds and confirm dispatch with a call trace or a refusing worker. [Standalone tools](README.md) · [Paired builds](upstream/media.md)
+3. Compare the observable behavior. For a fixed encoding, compare bytes. For encodings with multiple valid bitstreams, cross-decode both writers' files with both readers and compare pixels or PCM, timestamps and durations. Compare exit status, partial outputs and cleanup on malformed input, short I/O and allocation failures. [FLAC comparison](upstream/flac_encode.md#compare-against-stock)
+4. Exercise the affected upstream tests and identify the registered calls they reach. Name the configured suite and report both make exits and target verdicts. Hardware work needs the device and backend recorded alongside the result. [FATE runner](upstream/fate/README.md)
+5. Update the owning guide with the supported profile, command, expected observation, remaining native work and evidence link. Store the dated receipt with the test conditions and any failures. Link a new public entry point from the relevant guide. [Documentation standard](../../docs/documentation.md) · [Evidence storage](../../docs/artifacts/README.md)
 
-The compressed-video reference compares a direct FFmpeg transcode with raw decoded pixels reopened in a second process. On the 29-frame source the decoder released its last picture at 1,168 ms after EOF, and the stock encoder emitted two more packets after its own flush. All four checked build profiles matched twelve cases on each of two hosts. Native ARM and x86 encoders produced four different packets on the same input, so the checked pipeline is graded against stock on the same host. [Reference commands](results/recode/stock/) · [Checked output and frame custody](results/recode/checked/) · [Whole-command performance](results/recode/bench-runs/a096baa/)
+## Measure the intended operation
 
-The parallel recoder cut elapsed time by 32% and 33% relative to serial Vive on the two longer M5 clips and by 38% on the two-core Xeon. It took 1.027× and 1.030× stock time on M5 and 0.982× and 1.005× stock time on Xeon. The worker procedures own send, receive, retry and drain. The native adapter owns pthread startup, queue synchronization and cancellable I/O. [Two-worker measurements, source cost and ownership checks](results/recode/parallel/)
+Time a registered callback through the same API on both builds to measure codec cost. Time the entire command to include startup, I/O, demux and mux. Record hardware, compiler, dispatch settings, workload, timer boundaries and paired observations. The [parallel recoder study](results/recode/parallel/) timed a complete command, while the [G.711 study](results/README.md) measured AVCodec callbacks across several compiler revisions. Historical native `map` timings used the C traversal removed in Core `fc13a806`. [Native boundary](../../core/runtime/README.md)
 
-The horizontal-flip path keeps decoded reference pixels immutable and writes the filtered result into fresh planes. On each host, refusing the fourth picture’s allocation preserved all three original planes and every subsequent decoded picture, including the one released at EOF. At 320×192 and 640×360 the full filtered command took 1.038× and 1.041× stock time on the M5 and 0.949× and 0.990× on the two-core Xeon. [Filtered command](recode/README.md#horizontal-flip) · [Measurements and source-language implications](results/recode/hflip/)
-
-The audio/video command binds a pending audio packet to its writer. Its three natural-EOF cases matched stock’s 56 output packets, decoded pictures and PCM on each host. The `00f9b02` release also matched stock’s physical Matroska duration, including the case where the duration is unknown. Its medium and large elapsed times were 1.055× and 1.029× stock on the M5, and 0.983× and 1.013× on the two-core Xeon. [Two-stream command, source costs and both benchmark cohorts](results/recode/av/)
-
-Measure registered callbacks separately from process startup and file I/O. Keep scalar, optimized stock and checked code in the same workload and compiler cohort when comparing performance. Source-token claims use frozen files and named tokenizers. A first-author trial also records build success, held-out results and repairs; claims about total model cost need separate usage evidence. [Language changes and measurements](language.md) · [First-author trials](authoring/)
+For source-size comparisons, use frozen inputs and name the tokenizer. Measuring agent effort also requires the agent's usage, task outcome and repairs. [Authoring trials](authoring/README.md) · [Language and measurement notes](language.md) · [Earlier workload review and recoder results](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/ports/ffmpeg/PORTING.md)

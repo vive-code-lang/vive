@@ -1,77 +1,66 @@
 # Explicit dependencies for embedded Lean text
 
-A six-control isolated Lean4.19/Lake toy reproduces stale embedded text after an
-unregistered include changes. An explicit `input_file` referenced by the library's
-`needs` fixes the tested incremental invalidation. This is development-tooling
-evidence for [issue314](https://github.com/vive-code-lang/vive/issues/314), not a
-measurement of Vive compiler speed or evidence that any current Core artifact
-contains stale text.
+When Lean evaluates `include_str`, the file contents become part of the compiled module. Lake needs a dependency on that file to rebuild the module after an edit. The example below shows the failure with a warm build, verifies the edited contents in a cold build, then repairs the dependency and tests a second edit. [Original issue](https://github.com/vive-code-lang/vive/issues/314)
 
-The two-module toy embeds watched.txt and hidden.txt through `include_str`; its
-initial Lake configuration registers only watched.txt. The witness executable
-prints the captured strings and does not read either file at runtime. Expected
-literals were authored in the independent UNRUN recipe before Root executed it.
+## Check an embedded Core source
 
-| Control | Mutation/build | Exact stdout |
+In Core, declare the file as an `input_file` in [the Lake configuration](../../../core/lakefile.toml) and add its target to the embedding library’s `needs`. For example, `ViveScanSources` depends on `wordByteLanes`, which names `std/word_byte_lanes.vive`.
+
+With the [Core toolchain](../../../core/lean-toolchain) and Python installed, run the integration target from the repository root.
+
+```sh
+make test-core-build-inputs
+```
+
+The [embedded-source check](../../../core/tests/integration/embedded_sources.py) edits each included `.vive` file in a temporary Core checkout. It checks that the embedding module needs a rebuild and that an unrelated module stays fresh. Finally it appends invalid source to `word_byte_lanes.vive` and requires the rebuilt exporter to diagnose that file. The target also runs the [native artifact checks](../../../core/tests/integration/native_artifacts_check.py).
+
+## Reproduce the missing dependency
+
+The [toy project](tests/lakefile.toml) embeds two files in `Toy.Payload` and registers only `watched.txt`. The [fixed configuration](tests/lakefile.fixed.toml) registers both. The witness prints two strings from its compiled module. Run this block from the repository root with the [toy’s Lean 4.19.0 toolchain](tests/lean-toolchain). It uses two disposable copies of the fixture.
+
+```sh
+(
+  set -e
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  fixture=docs/research/embedded-build-inputs/tests
+  cp -R "$fixture" "$work/warm"
+  cp -R "$fixture" "$work/cold"
+  cd "$work/warm"
+
+  lake exe witness
+  printf 'H1\n' > input/hidden.txt
+  lake exe witness
+  cp input/hidden.txt "$work/cold/input/"
+  (cd "$work/cold" && lake exe witness)
+  printf 'W1\n' > input/watched.txt
+  lake exe witness
+  cp lakefile.fixed.toml lakefile.toml
+  lake exe witness
+  printf 'H2\n' > input/hidden.txt
+  lake exe witness
+)
+```
+
+| Control | Build | Witness output |
 | --- | --- | --- |
-| A | Initial warm build | `W0:H0\n` |
-| B | Only unregistered hidden changes to H1; warm build | `W0:H0\n` |
-| C | Fresh cold workspace with W0/H1 | `W0:H1\n` |
-| D | Watched changes to W1 in warm workspace | `W1:H1\n` |
-| E | Register hidden with an input target and needs | `W1:H1\n` |
-| F | Only hidden changes to H2; fixed warm build | `W1:H2\n` |
+| A | Initial build with `W0` and `H0` | `W0:H0` |
+| B | Change only the unregistered input to `H1` and rebuild | `W0:H0` |
+| C | Build the same inputs in a cold workspace | `W0:H1` |
+| D | Change the watched input to `W1` in the warm workspace | `W1:H1` |
+| E | Register the hidden input and rebuild | `W1:H1` |
+| F | Change only the newly registered input to `H2` and rebuild | `W1:H2` |
 
-All twelve recorded build/witness commands return0. A/B have identical recorded
-witness size/SHA256 and independently compared saved Payload products, despite
-the changed hidden file. The cold control and registered-input control distinguish
-stale compilation from an ineffective mutation. F matters because changing
-configuration alone in E could rebuild without proving later tracking works.
-The saved audit verifies sixty retained Payload products, complete permitted
-source mutations and all stdout/stderr files. It invokes no compiler or witness.
+B and C compile the same files. Their different outputs isolate the stale warm build. D shows that changing the registered file also picks up the edit to the hidden file. E changes the configuration, which can trigger a rebuild on its own. F demonstrates that subsequent edits to the second file now trigger a rebuild. The [independent expected outputs](cases.json) include the final newlines.
 
-Primary installed sources explain the result: `Lean/Elab/BuiltinTerm.lean:339`
-reads `include_str` text without registering a build dependency. Lake's
-`Build/Module.lean` parses module-import headers and combines source/import/
-explicit-extra-dependency traces; `Build/Library.lean` selects library needs and
-`Build/InputFile.lean` traces the configured input file. The installed Lake
-inputFile fixture also labels includes outside its selected inputs untraced.
-The original primary-source review and unexecuted recipe remain separate records.
+## Inspect the recorded Linux run
 
-Root ran this small sequential control in an owned `/tmp` tree with low priority
-and LEAN_NUM_THREADS=1, without changing Core, its tools or shared caches. The
-sixteen existing Core/compiler/embedded-input objects did not change. Current
-Core explicitly names four Lake inputs but embeds five source members, including
-word_byte_lanes. The toy supports coordinating a focused fifth-input control
-with Core's owner; it does not reproduce stale Core behavior or authorize a Core
-edit. Existing build/source approvals and their trust limitations remain intact.
+The original run used Lean 4.19.0 and byte-traced inputs (`text = false`). All twelve build and witness commands exited 0. The study recorded identical witness sizes and digests for A and B and compared their saved module products. Its scope is dependency tracking in this toy. Core uses text-mode inputs and has its own integration check above. For the implementation, see the [Lean elaborator](https://github.com/leanprover/lean4/blob/v4.19.0/src/Lean/Elab/BuiltinTerm.lean#L339), [Lake dependency traces](https://github.com/leanprover/lean4/blob/v4.19.0/src/lake/Lake/Build/Module.lean), and [Lake input-file tests](https://github.com/leanprover/lean4/blob/v4.19.0/src/lake/tests/inputFile/test.lean).
 
-Witness executables and both live toy caches were retired after inspection;
-cleanup reports16,785,408 allocated bytes reclaimed. Raw evidence retains sixty
-small saved Payload products, including six relocatable object files, outside
-those retired caches. It contains no witness executable or Lean toolchain.
-Because full witness binaries are gone, their historical A/B equality is a
-recorded size/digest observation, not a fresh independent binary comparison.
-Initial tool identities are saved; final equality is the producer's guarded
-successful result rather than separately serialized final tool records.
+From the repository root, use authenticated `gh` to [restore the evidence](../../artifacts/README.md#restore-evidence).
 
-These finite Linux controls use byte-traced (`text=false`) inputs and do not
-qualify Core's separate line-ending policy, complete dependency extraction,
-artifact-to-source proof, native correctness, cross-platform behavior, a new
-qualification default or whole-agent efficiency. Root owns any later promotion,
-Core-owner coordination and Conventional Commits.
+```sh
+python3 scripts/artifacts.py restore embedded-build-inputs --from release
+```
 
-The focused Core fix and its warm/cold qualification are owned by Jeff's team.
-The toy and its dependency profiles are separate from current Surface/native
-qualification and do not change its pinned compiler artifacts.
-
-Primary references: [Lean 4.19 include elaborator](https://github.com/leanprover/lean4/blob/v4.19.0/src/Lean/Elab/BuiltinTerm.lean#L339),
-[Lake's input-file fixture](https://github.com/leanprover/lean4/blob/v4.19.0/src/lake/tests/inputFile/test.lean),
-and [Lake module build dependencies](https://github.com/leanprover/lean4/blob/v4.19.0/src/lake/Lake/Build/Module.lean).
-The result also has independent local execution evidence; source reading alone
-was not treated as a reproduced failure.
-
-Raw evidence is retained in the [private evidence release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05),
-asset `core-include-trace-control-20261107.tar.gz`, optional restore group
-`embedded-build-inputs`. The archive contains 130 members and 284,073 bytes,
-without witness executables or live caches. Restore with
-`python3 scripts/artifacts.py restore embedded-build-inputs --from release`.
+The [release asset](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05) `core-include-trace-control-20261107.tar.gz` restores to `docs/research/results/core-include-trace/`. It retains 130 members totaling 284,073 bytes, including 60 module products, the source edits, command output and an audit that reads the saved files. The producer retired both build caches and the witness executables after inspection. Their A/B equality is a recorded observation. The [original study report](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/docs/research/embedded-build-inputs/README.md) describes the tooling and cleanup at that checkpoint.

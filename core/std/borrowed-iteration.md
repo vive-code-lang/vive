@@ -1,36 +1,58 @@
 # Borrowed collection iteration
 
-A borrowed iterator is tied to the exact view used to construct it. Call the constructor with a shared view and keep that view until you drop the iterator and its returned items. A scoped record such as `VectorIter<T>@vec` belongs to that exact `vec`, including on an error return. Another view with the same type cannot advance it. The iterator carries its position and the generated code takes the view as an argument. There is no stored runtime anchor pointer. [Checker](../Vive/Core/Check.lean) · [Scope regression cases](../bench/scoped-records/check.py)
+Use a borrowed iterator to inspect elements in place and keep the collection. Open a shared view, construct a position from it, and pass that same view on every step. The position determines which resident comes next. The view determines how long a returned reference is valid.
 
-| Collection | Constructors | Traversal |
+## Walk a bounded set
+
+After [building Core](../README.md#try-it), run the [bounded clone example](../spec/examples/ordered-iterator-clone.vive) from `core/`.
+
+```sh
+.lake/build/bin/vive check-exe spec/examples/ordered-iterator-clone.vive
+.lake/build/bin/vive run spec/examples/ordered-iterator-clone.vive
+```
+
+The first command checks the entry and both exits. The second prints `{"status":"ok","result":45}`. The example builds the set `{2, 4, 5, 7}` and opens the range `[3, 7)`. The lower flag `0` includes 3 and the upper flag `1` excludes 7. The two matching keys are 4 and 5.
+
+1. `ref.local root tree` opens the shared set view. Once the range is open, the caller releases the two bound references. The position still borrows `root`.
+2. `btree_set_range_try_clone` makes a second position over `root`. The original reads 4 from the front. Its clone reads 5 from the back. The positions advance independently.
+3. The program drops both positions, then reads the two resident references to compute `4 × 10 + 5`. It releases the references before dropping `root` and then the tree. The refusal labels release the objects live at the failing step.
+
+## Choose a traversal
+
+| Collection | Open with | What each step reads |
 | --- | --- | --- |
-| `Vector<T>` | `vector_iter` | `next` and `next_back` share a half-open interval and `len` reports the remainder. [Source](vector_iter.vive) |
-| `Deque<T>` | `deque_iter` | Both ends follow logical order across a wrapped ring. `len` tracks the unvisited interval. [Source](owned_deque.vive) |
-| `LinkedList<T>` | `list_iter` | Both ends follow private node links. `len` counts unvisited nodes after mixed traversal. [Source](linked_list.vive) |
-| `HashMap<K,V>` | `map_iter`, `map_keys`, `map_values` | Pair, key and value iterators share one bucket scan. A projection can be cloned at its current position. Its length counts unvisited residents, and yielded references remain anchored to the map after the iterator closes. Physical order depends on the table. [Source](owned_hash_map.vive) |
-| `HashSet<K>` | `set_iter` | `next` returns a borrowed key and skips vacant cells. `len` counts remaining keys. [Source](owned_hash_set.vive) |
-| `BTreeMap<K,V>` | `btree_range_all`, `btree_range_from`, `btree_range_to`, `btree_range` | `btree_range_next` and `btree_range_next_back` meet once and remain exhausted. Each endpoint selects inclusive or exclusive bounds. [Source](btree.vive) |
-| `BTreeSet<K>` | `btree_set_range_all`, `btree_set_range_from`, `btree_set_range_to`, `btree_set_range` | `btree_set_range_next` and `btree_set_range_next_back` borrow resident keys from the same shared set and stay empty after meeting. [Source](btree_set.vive) |
-| `BTreeMap<K,V>` | `btree_read_start`, `btree_read_from` | A forward or reverse walk holds one search path. `btree_read_next` returns the resident binding. `btree_bound` and `btree_set_bound` also return a single borrowed result. [Map](btree.vive) · [Set](btree_set.vive) |
+| [Vector](owned-vector.md) | `vector_iter` | `vector_iter_next` and `vector_iter_next_back` share a half-open interval. `vector_iter_len` counts what remains. [Source](vector_iter.vive) |
+| [Deque](owned-collections.md) | `deque_iter` | Both ends follow logical order through the wrap. The length counts unvisited elements. [Source](owned_deque.vive) |
+| [Linked list](linked-list.md) | `list_iter` | Both ends follow private node links and maintain one remaining count. [Source](linked_list.vive) |
+| [Hash map](owned-collections.md) | `map_iter`, `map_keys`, `map_values` | Pairs, keys or values in bucket order, skipping vacancies. A cloned projection starts at the current position. The count includes only unvisited residents. [Source](owned_hash_map.vive) |
+| [Hash set](owned-collections.md) | `set_iter` | One borrowed key per occupied slot. The count excludes vacancies. [Source](owned_hash_set.vive) |
+| [Ordered map or set](btree.md#shared-iteration) | `btree_iter`, `btree_set_iter` | Both ends in key order, with an exact remaining count. [Map](btree.vive) · [Set](btree_set.vive) |
+| [Bounded map or set](btree.md#shared-set-ranges) | `btree_range` or `btree_set_range` | Choose inclusivity for each endpoint. Use the `_from`, `_to` or `_all` forms to omit bounds. The two ends stay exhausted after meeting. |
+| [Directional map scan](btree.md#shared-iteration) | `btree_read_start`, `btree_read_from` | `btree_read_next` walks one search path forward or backward. For a single result, call `btree_bound` or `btree_set_bound`. |
 
-The declaration query reports both the nominal anchor type and the formal's `loanFrom` view. A scoped record requires a live Vive view, so the owning host exporter rejects a freestanding handle to it. The small host fixture exercises a word-only position. Removing the anchor and its view association gives an ordinary control that the exporter accepts. [Declaration query](../design/checked-declarations.md) · [Owning export test](../bench/scoped-records/check_host.py)
+## Diagnose a loan error
+
+A scoped type such as `VectorIter<T>@vec` names a particular view, including when a procedure returns the position on its error exit. Advancing the position with another view of the same type violates that contract. Check that the constructor and the step use the same view. Before mutating the owner, end the position, every outstanding item loan and the view itself. [Scope rejection checks](../bench/scoped-records/check.py) · [Rejected root substitution](../bench/btree-iteration/incompatible-owner.vive) · [Vector client retaining an item across steps](../bench/scoped-records/walk.vive)
+
+The checker verifies the association statically. Generated code passes the view alongside the position, without storing an anchor pointer inside the iterator. The declaration query reports the anchor type and the formal’s `loanFrom` view. An owning host export rejects a freestanding scoped position because it needs a live Vive view. The host fixture exercises a word-only position and an exportable control with its anchor removed. [Checker](../Vive/Core/Check.lean) · [Declaration query](../design/checked-declarations.md) · [Host export check](../bench/scoped-records/check_host.py)
 
 ## Checking the implementations
 
-From `core`, build the default targets and `nativeOwn`. The following drivers cover exact iterator length, alternating ends, early termination, allocation refusal, resource disposal, invalid root substitution and outstanding item loans. The map/set controls compare returned rows with Rust independently of hash table order. The B-tree suite compares actual ordered histories with `std::collections::BTreeMap`.
+From `core/`, use the [pinned Lean toolchain](../README.md#try-it), Python, a C compiler with sanitizer support and Rust for the comparison drivers. Build the default targets and `nativeOwn` once, then select the driver for the behavior you changed.
 
 ```sh
 lake build
 lake build nativeOwn
-python3 bench/scoped-records/check.py --sanitize
-python3 bench/scoped-records/check_host.py
-python3 bench/shared-iteration/check.py --sanitize
-python3 bench/btree-bounds/check.py --sanitize
-python3 bench/btree-bounds/range_check.py --sanitize
-python3 bench/btree-bounds/range_check.py --set --sanitize
-python3 bench/btree-bounds/range_check.py --sanitize --directional
 ```
 
-The auxiliary store driver also compares every callback key and payload, destination bytes on short writes, and the result of callback cancellation. Its control links the release `MemoryNodeStore` from DefraDB Rust revision `76e33a06`. Build that control with the release artifacts and pass it to `aux_full_check.py` through `--oracle`. `--entry aux_scan_range` selects the double-ended implementation. The default entry uses the one-path reader. [Link the release oracle](../bench/btree-bounds/build_oracle.py) · [Callback comparison](../bench/btree-bounds/aux_full_check.py) · [Matched prefix benchmark](../bench/btree-bounds/aux_study.py)
+| Change | Check from `core/` |
+| --- | --- |
+| Position moves, root substitution or outstanding loans | `python3 bench/scoped-records/check.py --sanitize` |
+| Owning host export | `python3 bench/scoped-records/check_host.py` |
+| Remaining length, alternating ends, early close, allocation refusal or disposal | `python3 bench/shared-iteration/check.py --sanitize` compares returned map and set rows with Rust independently of bucket order. |
+| Single-result tree bounds | `python3 bench/btree-bounds/check.py --sanitize` |
+| Ordered map ranges | `python3 bench/btree-bounds/range_check.py --sanitize` compares traversal histories with Rust. Add `--set` for set ranges or `--directional` for a one-path reader. |
 
-The shared-iteration benchmark times construction, optional deletion or rotation, a chosen number of complete passes, and disposal. It links Vive and Rust in one executable, verifies each result independently and keeps setup-only controls. [Benchmark driver](../bench/shared-iteration/perf/measure.py)
+For the auxiliary store, build the release `MemoryNodeStore` control from DefraDB Rust revision `76e33a06` and pass its path to `aux_full_check.py` with `--oracle`. The default entry uses the directional reader. `--entry aux_scan_range` selects the double-ended range. The driver compares callback keys and payloads, destination contents on short writes and cancellation results. [Oracle builder](../bench/btree-bounds/build_oracle.py) · [Callback check](../bench/btree-bounds/aux_full_check.py) · [Prefix benchmark](../bench/btree-bounds/aux_study.py)
+
+The shared-iteration benchmark times construction, optional deletion or rotation, a chosen number of full passes and disposal. It links Vive and Rust in one executable, verifies the results independently and includes setup-only controls. [Benchmark driver](../bench/shared-iteration/perf/measure.py)

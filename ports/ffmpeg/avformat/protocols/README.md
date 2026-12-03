@@ -1,18 +1,39 @@
 # Local and nested URL protocols
 
-FFmpeg's `file`, `pipe`, `fd`, `data`, `subfile`, `concat` and `concatf` registrations use the checked Surface procedures in this directory. FFmpeg continues to own its `URLContext`, native file descriptors, `AVOptions`, allocator, diagnostic output and nested URL dispatch.
+For `concat:file:a|file:b`, FFmpeg first selects the `concat` protocol and then selects the `file` protocol for each child. The checked concatenation worker opens each child, keeps its size, and advances across children on a read. Each file worker holds a native descriptor. The buffered AVIO layer above the URL can combine several reads into one response to a demuxer. Choose a test at the layer where the difference first appears.
 
-- `file.vive` handles descriptor selection, block sizes, follow/EOF behavior, directory iteration, file operations, and streamed/seekable status. Its adapter maps the host's file types, permissions, directory entries and system calls.
-- `data.vive` parses the MIME type and options, retains the URI or owns a decoded buffer, and copies only the requested bytes. Encoded data uses the public `av_base64_decode` ABI. For example, FFmpeg accepts `;B` as the `base64` option. Its allocation formula makes unpadded `MTI` deliver one byte and padded `MTI=` deliver two.
-- `subfile.vive` handles open, extent, reads, relative seeks and child seek failures. It preserves the pinned release's signed-C-`int` clipping before adding the 64-bit base, including for sparse files larger than 2 GiB.
-- `concat.vive` owns inline and quoted file-list parsing, child open/close sequencing, size accounting, reads across children, and seeks from each origin. `concatf` permits quoted newlines and escaped trailing spaces in a filename.
+## Compare local URLs
 
-From the repository root, build the two configurations from the same FFmpeg 8.1.1 source archive and run the observer. Replace `/path/to` with the local paths.
+From the Vive root, complete the [source and compiler setup](../../upstream/README.md#prepare-the-source-and-compiler). Keep `ARCHIVE` set to the pinned codeload archive. The following builds the local protocols and the data demuxer and muxer in a fresh directory. The checker generates its own inputs.
 
 ```sh
-python3 ports/ffmpeg/avformat/protocols/build.py stock --out /tmp/protocols --archive /path/to/ffmpeg-8.1.1.tar.gz
-python3 ports/ffmpeg/avformat/protocols/build.py vive --out /tmp/protocols --archive /path/to/ffmpeg-8.1.1.tar.gz
-python3 ports/ffmpeg/avformat/protocols/check.py /tmp/protocols
+urls=ports/ffmpeg/avformat/protocols
+pair=$(mktemp -d)
+python3 "$urls/build.py" stock --out "$pair" --archive "$ARCHIVE"
+python3 "$urls/build.py" vive --out "$pair" --archive "$ARCHIVE"
+python3 "$urls/check.py" "$pair"
 ```
 
-`check.py` calls the registered protocol callbacks in both libraries, so buffering cannot hide a short read or a seek. It exercises stock and candidate `ffmpeg` binaries through the data demuxer, stream copy, data muxer and pipe. The combined media build also checks which Surface symbols each original FFmpeg object calls.
+The [checker](check.py) calls registered protocol callbacks directly to compare short reads, seeks, EOF and errors. It also sends `data:application/octet-stream;base64,AAEC/yA=` through stream copy to a pipe. Both commands must emit the bytes `00 01 02 ff 20`. On success the checker prints the number of matching callback histories and confirms that both binaries copied the expected payload.
+
+| Scheme | Checked behavior |
+| --- | --- |
+| `file`, `pipe`, `fd` | [Descriptor selection, block size, EOF and seek](file.vive) and [filesystem operations](filesystem.vive). The host supplies descriptors, permissions and system calls. |
+| `data` | [MIME and option parsing](data.vive) and a borrowed URI or owned decoded buffer. The parser accepts the abbreviated base64 flag `;B` and calls FFmpeg’s `av_base64_decode`. With the pinned allocation rule, `MTI` delivers one byte and `MTI=` delivers two. |
+| `subfile` | [Bounded reads and relative seeks](subfile.vive), including the pinned signed C `int` clipping before adding a 64-bit base. |
+| `concat`, `concatf` | [File-list parsing, child lifetime and offsets](concat.vive). A quoted `concatf` filename can contain a newline or an escaped trailing space. |
+
+## Find a protocol or transport
+
+For the other providers, [choose a paired build](../../libraries.md#choose-the-build) with the required scheme and backend enabled. `OUT` is the common directory containing `stock/`, `vive/` and `link/`. [List the configured protocols](registry/README.md) to see what each executable can read and write. Follow the component guide for additional SDKs, services or test binaries.
+
+| Task | Component guides |
+| --- | --- |
+| Parse a URL and establish a stream | [URI syntax](uri/README.md), [query options](udp/query/README.md), [URL contexts](url_context/README.md) and [buffered AVIO](aviobuf/README.md). |
+| Transform or fan out bytes | [Asynchronous reads](async_url/README.md), [cache](cache/README.md), [encryption](crypto/README.md), [tee and MD5](output/README.md). |
+| Open sockets | [Connection attempts and timeouts](network/support/README.md), [TCP, Unix and Gopher](network/README.md), [UDP](udp/README.md), [SCTP](sctp/README.md). |
+| Transfer files or use a gateway | [HTTP, HTTPS and CONNECT](http/README.md), [FTP](ftp/README.md), [SFTP](sftp/README.md), [SMB](smb/README.md), [IPFS and IPNS](gateway/README.md), [Blu-ray](bluray/README.md), [Android content](android/README.md). |
+| Connect over TLS or DTLS | [Shared transport](tls/README.md), then the configured backend for [Apple](tls_apple/README.md), [GnuTLS](tls_gnutls/README.md), [libtls](tls_libtls/README.md), [Mbed TLS](tls_mbedtls/README.md), [OpenSSL](tls_openssl/README.md) or [Schannel](tls_schannel/README.md). |
+| Stream media in real time | [RTP and SRTP](rtp/README.md), [Pro-MPEG repair packets](prompeg/README.md), [RIST](rist/README.md), [SRT](srt/README.md), [Icecast](icecast/README.md), [MMS](mms/README.md). |
+| Exchange RTMP messages | [FFmpeg RTMP sessions](rtmp/README.md), [packets](rtmp/packets/README.md), [encryption](rtmp/encryption/README.md) or the [external librtmp adapter](librtmp/README.md). |
+| Publish or receive messages | [AMQP](amqp/README.md) and [ZeroMQ](zmq/README.md). |

@@ -11,3 +11,15 @@ Separate owned buffers exercise both a returned subrange and a local slice chose
 The ordered client borrows the rank field of the first member of a two-set union, including shared aliases of one set, equal residents in separately allocated trees, and empty inputs. Rust’s `BTreeSet::union().next()` supplies the stock comparison. [Ordered client](ordered.vive) · [Rust control](union.rs)
 
 From `core/`, build `vive`, `nativeC`, `nativeOwn` and `Vive.Core.Declarations`, then run `python3 bench/borrow-origins/check.py --sanitize`. The runner exercises success and refusal forwarding, early release, narrowing a choice to one root, declaration metadata and the owning host boundary.
+
+## Choose a loan fixture
+
+| What the caller needs | Statement to inspect |
+| --- | --- |
+| Read a field of one resident | [`ref.field` in a local loan](../read-ref/README.md) follows the enclosing place. |
+| Return one projection from a known input | [`item?:ref<T>@view`](../borrow-results/README.md) names its backing on the relevant exit. |
+| Return one item selected between inputs | [`@left\|right`](choose.vive) protects both inputs for the lifetime of the result. |
+| Keep a cursor that requires both exact views in order | [`@a&b`](../paired-positions/README.md) records two dependencies. Swapping them is a type error. |
+| Return a contiguous range | [`slice<T>`](../slices/README.md) keeps its underlying elements in place. |
+
+The [Core specification](../../spec/SPEC.md#vc-005) defines the rules for placing borrowed fields in an anchored record or variant.

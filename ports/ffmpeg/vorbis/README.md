@@ -6,10 +6,22 @@ The C adapters handle FFmpeg structures, allocation, logging, queues, Xiph heade
 
 ## Build and iterate
 
-The [combined builder](../upstream/media.md) discovers the [package](../upstream/packages/vorbis.py). To isolate the codec, start from the repository root with the pinned FFmpeg codeload archive in `$ARCHIVE`, a fresh absolute scratch directory in `$WORK`, and the official FATE sample tree in `$SAMPLES`. Use Clang and install NASM for x86. Initial setup builds the two commands once.
+To iterate in a paired build, set `OUT` to its root. From the repository root, the following command rebuilds the Vorbis package, relinks its callers and compares a short stereo encode, the PCM decoded from the stock Ogg packets and the duration parser. A mismatch saves the input for replay. Add `--samples "$SAMPLES"` to compare a FATE clip too. [Paired build](../upstream/media.md#build-and-compare) · [Package](../upstream/packages/vorbis.py)
+
+```sh
+STOCK="$OUT/stock"
+BUILD="$OUT/vive"
+./dev consumer ffmpeg vorbis --stock "$STOCK" --build "$BUILD"
+```
+
+### Build the provider in isolation
+
+For an isolated candidate, set `ARCHIVE` to the pinned FFmpeg codeload archive and `SAMPLES` to the absolute FATE sample directory. Use Clang and install NASM for x86. Supply a separately configured stock build at `$STOCK` with matching host and codec options. [Source and compiler setup](../upstream/README.md#prepare-the-source-and-compiler)
 
 ```sh
 (cd core && lake build nativeC)
+WORK=$(mktemp -d)
+BUILD="$WORK/build"
 export PYTHONPATH="$PWD/ports/ffmpeg"
 export SAMPLES
 d="$PWD/ports/ffmpeg/vorbis"
@@ -24,15 +36,11 @@ python3 -m vorbis.build "$WORK/link"
 make -C "$WORK/build" -j"$jobs" ffmpeg ffprobe
 ```
 
-After editing a Surface module or adapter, rebuild through the registered package. Supply a separately configured stock build at `$STOCK` with the same host and codec options. The command relinks affected callers and compares a short stereo encode, the decoded PCM from the stock Ogg packet stream, and the duration parser. It saves any mismatch with the input that produced it. Add `--samples "$SAMPLES"` for the first real Vorbis clip too.
-
-```sh
-./dev consumer ffmpeg vorbis --stock "$STOCK" --build "$WORK/build"
-```
+After editing a Surface module or adapter, run the same `./dev consumer` comparison with `BUILD` set to the isolated build directory.
 
 The round trip exercises inverse coupling at zero magnitude. FFmpeg's scalar kernel treats positive zero as nonpositive, while its NEON and SSE kernels treat it as positive. The adapter follows FFmpeg's dispatcher and runs the corresponding arithmetic in Surface. Use `-cpuflags 0` to test the scalar rule on either host. [Coupling worker](spectrum.vive) · [Dispatcher](dsp_host.h)
 
-For the decode, encode and chained-copy FATE smoke tests, run the following command. In a combined build, pass its `link/providers/vorbis` directory as the archive destination.
+For the decode, encode and chained-copy FATE smoke tests, run the following command. For the paired build, set the archive destination to `$OUT/link/providers/vorbis` and pass `$OUT/vive` to `--smoke`.
 
 ```sh
 python3 -m vorbis.build "$WORK/link" --smoke "$WORK/build"
@@ -40,19 +48,21 @@ python3 -m vorbis.build "$WORK/link" --smoke "$WORK/build"
 
 ## Qualify
 
-Use an independent stock 8.1.1 build at `$STOCK` with the same host and codec options. Capture stock once. The comparison covers complete float PCM, frame timestamps and boundaries, deterministic Ogg bytes, packet metadata, truncated setup, mode parsing, reset and error returns. The import check detects a stale build that compiled the stock files for both sides.
+Set `STOCK` and `BUILD` to the independent reference and candidate build directories from the chosen workflow. Set `SAMPLES` to the FATE sample tree. Capture stock once. The comparison covers complete float PCM, frame timestamps and boundaries, deterministic Ogg bytes, packet metadata, truncated setup, mode parsing, reset and error returns. The import check detects a stale build that compiled the stock files for both sides.
 
 ```sh
+export PYTHONPATH="$PWD/ports/ffmpeg"
+WORK=$(mktemp -d)
 python3 -m vorbis.check capture --build "$STOCK" --samples "$SAMPLES" --out "$WORK/ref" --fate
-python3 -m vorbis.check capture --build "$WORK/build" --samples "$SAMPLES" --out "$WORK/candidate" --fate
+python3 -m vorbis.check capture --build "$BUILD" --samples "$SAMPLES" --out "$WORK/candidate" --fate
 python3 -m vorbis.check compare "$WORK/ref" "$WORK/candidate" --out "$WORK/parity.json"
 ```
 
 Each capture retains the exact inputs in its scratch directory. On a mismatch, the report gives the first different byte and the affected field, such as a parser result, a sample and channel within a decoded frame, or a byte within an encoded packet. With matching inputs and a successful stock probe, the comparison saves the first failing case next to the report. Replay it against the two builds from the repository root. The case includes the original media, so replay needs only the case directory and builds.
 
 ```sh
-./dev replay "$WORK/parity.json.case" --stock "$STOCK" --build "$WORK/build"
-./dev replay "$WORK/parity.json.case" --stock "$STOCK" --build "$WORK/build" --reduce "$WORK/reduced"
+./dev replay "$WORK/parity.json.case" --stock "$STOCK" --build "$BUILD"
+./dev replay "$WORK/parity.json.case" --stock "$STOCK" --build "$BUILD" --reduce "$WORK/reduced"
 ```
 
 Replay exits 1 while the builds disagree, 0 when they agree and 2 for an invocation error. Reduction tries shorter prefixes ending on WAV sample frames or complete Ogg packets at page boundaries. It keeps a prefix only when stock runs successfully and the same field still differs. The command exits 0 after writing the reduced case. [Material placement guide](../../../docs/artifacts/README.md)

@@ -18,28 +18,36 @@ The checked muxer parses global and track duration hints directly from borrowed 
 
 ## Run
 
-The Linux cohort compares the complete command with stock FFmpeg and the same Vive application relinked to use FFmpeg's muxer. [Wall time and linked size](bench/)
+Start with the [Matroska reader example](../matroska/README.md#copy-an-audio-track).
+Keep `WORK`, `STOCK` and the generated two-track `input` from that example.
+The recode build links FFmpeg libraries for the codec stages and writes the
+Matroska container with the checked muxer. Create a file and a pipe capture,
+then check their packets and the seekable file's cue positions.
 
 ```sh
-python3 ports/ffmpeg/build.py --parallel-recode --ffmpeg-build "$FFMPEG_BUILD" \
-  --native-c "$CORE/.lake/build/bin/nativeC" --out "$WORK/app"
-"$WORK/app/vive-ffmpeg" -v error -y -threads:v 1 -f matroska -i input.mkv \
+./dev build vive nativeC
+CORE="$PWD/core"
+python3 ports/ffmpeg/build.py --parallel-recode --ffmpeg-build "$STOCK" \
+  --native-c "$CORE/.lake/build/bin/nativeC" --out "$WORK/recode"
+"$WORK/recode/vive-ffmpeg" -v error -y -threads:v 1 -f matroska -i "$input" \
   -map 0:v:0 -map 0:a:0 -c:v mpeg4 -bf 2 -g 12 -q:v 3 -threads:v 1 \
-  -c:a copy -f matroska output.mkv
+  -c:a copy -f matroska "$WORK/output.mkv"
 python3 ports/ffmpeg/mkv_mux/check.py --native "$CORE/.lake/build/bin/nativeC" \
   --runtime "$CORE/runtime" --stock-build "$STOCK" --work "$WORK/wire"
 python3 ports/ffmpeg/mkv_mux/check_custody.py --bin-dir "$CORE/.lake/build/bin"
-python3 ports/ffmpeg/mkv_mux/check_scope.py --ffmpeg-build "$FFMPEG_BUILD" \
-  --app-build "$WORK/app" --out "$WORK/writer-test"
+python3 ports/ffmpeg/mkv_mux/check_scope.py --cc clang --ffmpeg-build "$STOCK" \
+  --app-build "$WORK/recode" --out "$WORK/writer-test"
 python3 ports/ffmpeg/matroska/build.py --native-c "$CORE/.lake/build/bin/nativeC" \
   --runtime "$CORE/runtime" --out "$WORK/demux"
-"$WORK/app/vive-ffmpeg" -v error -y -threads:v 1 -f matroska -i input.mkv \
+"$WORK/recode/vive-ffmpeg" -v error -y -threads:v 1 -f matroska -i "$input" \
   -map 0:v:0 -map 0:a:0 -c:v mpeg4 -bf 2 -g 12 -q:v 3 -threads:v 1 \
-  -c:a copy -f matroska pipe:1 > stdout-capture.mkv
+  -c:a copy -f matroska pipe:1 > "$WORK/stdout-capture.mkv"
 python3 ports/ffmpeg/mkv_mux/check_readers.py --probe "$WORK/demux/mkv-probe" \
-  --stock "$STOCK/ffmpeg" --file output.mkv --pipe stdout-capture.mkv --report "$WORK/readers.json"
+  --stock "$STOCK/ffmpeg" --file "$WORK/output.mkv" --pipe "$WORK/stdout-capture.mkv" --report "$WORK/readers.json"
 python3 ports/ffmpeg/mkv_mux/check_index.py --ffprobe "$STOCK/ffprobe" \
-  --report "$WORK/seeks.json" output.mkv
+  --report "$WORK/seeks.json" "$WORK/output.mkv"
 ```
+
+Run `check_scope.py` with the compiler used for the stock build (Clang in the example). For timing and size of the full command, see the [matched muxer study](bench/README.md).
 
 The Linux replay used Core `e293808d`, FFmpeg `239f2c73` and the demuxer from `e2cd381`. The public, diagnostic and ASan/UBSan binaries each passed eight input cases over file and stdout. The three retained workloads matched stock packet order, timestamps, payloads, 177 decoded pictures and 322,008 PCM samples. On the medium file the independent Vive reader and stock FFprobe both consumed all 132 packets in nine Clusters. The same packets occupied 99 Clusters on stdout. The native scope tests also exercise stale, fabricated, cross-thread and exhausted tickets and empty audio/video packet behavior. These are functional runs. [Recorded observations](results.json) · [Stock media and Duration comparison](../results/recode/av/00f9b02/linux/admit.py)

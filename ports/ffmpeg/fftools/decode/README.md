@@ -17,13 +17,13 @@ scheduler, timestamp, AVOption, device, allocator, logging and OS APIs. The
 existing launch interface and decoder callbacks remain available to other
 command components.
 
-From the repository root, set `stock` to a configured stock FFmpeg build
-directory and `out` to a scratch directory, then run the following commands.
+Follow the [command test setup](../README.md#prepare-command-tests) to set `STOCK` and `WORK`.
 
 ```sh
-python3 ports/ffmpeg/fftools/qualify.py --stock-build "$stock" --out "$out" ffmpeg_decode
-python3 ports/ffmpeg/fftools/decode/check.py "$stock/ffmpeg" "$out/ffmpeg"
-python3 ports/ffmpeg/fftools/decode/check_state.py "$stock" "$out"
+CHECKED="$WORK/decode"
+python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --out "$CHECKED" ffmpeg_decode
+python3 ports/ffmpeg/fftools/decode/check.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg"
+python3 ports/ffmpeg/fftools/decode/check_state.py "$STOCK" "$CHECKED"
 ```
 
 The command checks compare output bytes, per-decoder timestamps, and exit

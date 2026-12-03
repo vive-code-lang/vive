@@ -97,7 +97,7 @@ live on both, the existing direct export returns `(bool,u64)`, including the
 declared refusal field. By contrast, the public Core reference host observer
 publishes **no output words on false**. Its empty output cannot establish the
 value of an internally retained error field. See
-[Rust ABI selection](../../core/Vive/Core/Rust/ABI.lean) and
+[Rust ABI selection at intake](https://github.com/vive-code-lang/vive/blob/122bed27952f9848b63f154dca33e9714ff219ac/core/Vive/Core/Rust/ABI.lean) and
 [VC-013](../../core/spec/SPEC.md#vc-013).
 
 A proposed Surface wrapper with a named outcome such as

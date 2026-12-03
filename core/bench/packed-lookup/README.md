@@ -1,28 +1,38 @@
 # Borrowed byte keys
 
-An owned `PackedBytes` key can be looked up with a byte view. The caller can pass a window of a larger input, including an empty window at its end. The map returns either both the original resident key and value or just the value. The set returns its resident key. All returned references borrow the collection.
+Search a collection of owned `PackedBytes` keys directly with `query[offset,count]`. The window may span part of a larger input or consist of zero bytes at its end. The lookup hashes the window and compares it to resident keys without allocating a temporary key. Use the [packed-key construction fixture](../packed-bytes/README.md) when you need to keep your own copy.
 
-The borrowed hash folds the owner’s word count, the big-endian words with a zero-padded tail, and the exact byte count, then applies the structural hash finalizer once. Equality checks byte length and every packed word. Distinct keys that share a bucket or a full hash are compared by contents.
+| Operation | Result on a hit |
+| --- | --- |
+| `map_get_key_value_bytes` | References to the key and value stored together in the map. |
+| `map_get_bytes` | A reference to the resident value. |
+| `set_get_bytes` | A reference to the resident key. |
+| `map_remove_entry_bytes` or `set_take_bytes` | Ownership of the removed entry or key. |
 
-The native suite checks valid and invalid windows, empty keys, prefixes differing only in trailing zeros, lengths across aligned and unaligned word boundaries, duplicates, growth, misses and three distinct keys with the same complete hash. Hits overwrite the mutable input before reading either resident reference. The independent allocator model counts every allocation made while building the collection. Lookup succeeds when the allocator would deny its next request, and the caller cannot drop a map while a result reference is live.
+A reference returned by a lookup borrows the collection. In the [client](probe.vive), a successful map lookup is followed by a write to the query window, then a read of the original key and value through those references. The caller must keep the map alive through the final read. The removal fixtures exercise the transfer of ownership by reinserting the returned key.
 
-From `core/`, run the independent Python oracle, native allocator and Lean interpreter.
+The borrowed hash folds the packed word count, big-endian words with zero padding at the tail, and exact byte count. It applies the structural hash finalizer once. Equality compares the lengths and contents, distinguishing a trailing zero from padding and different keys with the same full hash. [Map implementation](../../std/owned_hash_map.vive) · [Set implementation](../../std/owned_hash_set.vive)
+
+## Check a window lookup
+
+From `core/` with the [pinned toolchain](../../lean-toolchain), Python 3 and GCC with sanitizer support, run the [lookup driver](check.py).
 
 ```sh
+lake build vive nativeC
 CC=gcc python3 bench/packed-lookup/check.py --sanitize
 ```
 
+The driver prints a native summary for each operation followed by the reference summary. It checks full-hash collisions, unaligned and invalid windows, duplicates, growth and misses against an independent model. The allocator can refuse the next request after construction. A successful lookup under that condition exercises the allocation-free path.
+
 ## Native lifecycles
 
-The four arms reserve a table, build it with the same `n` distinct owned byte keys, issue `n` permuted lookups, read the resident key length and its end bytes, and destroy the collection. Maps also allocate and read a separate two-word value per key. The input and query buffers are prepared before timing. Short ASCII route IDs are 7–10 bytes long. Long IDs add a shared 17-byte path. Modes 0 and 2 are all hits. Modes 1 and 3 replace every fourth query with an absent key of the same length.
+The [measurement driver](measure.py) runs two Vive arms, Rust and C++. Each arm reserves a table, builds it with `n` owned keys, makes `n` permuted queries, reads the resident key length and end bytes, and destroys the collection. The map also allocates and reads a separate two-word value per key. Input and query buffers are ready before timing. Short IDs contain 7–10 bytes, long IDs add a shared 17-byte path, and the mixed cases miss on every fourth query.
 
-Both Vive arms run the same lifecycle. The borrowing arm passes an interior byte view, while the copying arm builds and frees a temporary `PackedBytes` for each lookup. The allocator checks that the copying arm performs exactly `n` additional allocations. Rust uses `HashMap<Box<[u8]>, _>` and `HashSet<Box<[u8]>>` with slice queries. C++ uses `unordered_map` and `unordered_set` with transparent span queries. Both controls use the same structural hash as Vive, with the hash stream checked independently for boundary lengths, route keys and three full-hash collisions.
+The copying Vive arm constructs and frees one temporary key per lookup. The allocation audit checks for exactly `n` extra allocations compared with borrowing. Rust queries boxed byte slices by slice, and C++ uses transparent span queries. All arms use the same structural hash.
 
-From `core/`, choose an available physical core for the 24 balanced four-arm blocks. Each timed sample includes four complete lifecycles.
+From `core/`, run the following on Linux with Clang, clang++ and Rust for digests, allocator counts and hash-stream checks. To include timing, append `--cpu "$CPU"` with the logical CPU assigned to the run. Each timed sample covers four complete lifecycles, with 24 balanced four-arm blocks. [Recorded timing and allocation results](RESULTS.md)
 
 ```sh
 CC=clang CXX=clang++ RUSTC=rustc python3 bench/packed-lookup/measure.py \
-  --out /tmp/vive-packed-lookup --source-revision "$(git rev-parse HEAD)" --cpu 30
+  --out /tmp/vive-packed-lookup --source-revision "$(git rev-parse HEAD)"
 ```
-
-[Recorded timing and allocation results](RESULTS.md)

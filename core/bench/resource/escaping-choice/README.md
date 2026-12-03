@@ -24,10 +24,10 @@ All four combinations of file and pair ran with five pairs of input words, inclu
 
 The normal issuer is the sealed D57 `345fa285` checkout with the `64c40a5e` reviewed interface. It admits 16 procedures and emits 8,206 bytes of C. The standalone object for that output, excluding the provider and driver, contains 783 bytes of text at `-O3` and 1,226 at `-Oz` under GNU `size`. This experiment measures carrier layout, allocation behavior, ownership and code size. It has no elapsed-time samples. The comparison makes an inline tagged representation with one move-only payload a concrete target for further type-system work.
 
-Run from a checkout with a built Core, its matching Lean installation on `PATH`, Clang 18 with its sanitizer runtimes, Rust and a C++20 compiler.
+Run from `core/` with the [compiler built](../../../README.md#try-it), its matching Lean installation on `PATH`, Clang 18, Rust and a C++20 compiler on Linux. The default sanitizer build also needs the Clang runtimes. Pass `--sanitizer-cc gcc --cxx g++` to use GCC’s sanitizer runtimes and C++ compiler.
 
 ```sh
-python3 bench/resource/escaping-choice/check.py /path/to/built/core /tmp/vive-escaping-choice
+python3 bench/resource/escaping-choice/check.py . /tmp/vive-escaping-choice
 ```
 
 ## Inline alternative
@@ -56,8 +56,8 @@ The ordinary Core client stores either a mandatory Linux file or an owning heap 
 
 The stock compiler refuses a possibly faulting call while the mandatory choice remains hidden. It also refuses the call when the matched file remains live. Its ordinary library choice is itself a mandatory resource, even when both payload types happen to have disposers. Conditional disposal of a hidden inline sum remains a design result.
 
-Run the receiver with a built Core checkout and its matching Lean toolchain.
+Run the unwind receiver from the same `core/` directory. It also accepts `--sanitizer-cc gcc`.
 
 ```sh
-python3 core/bench/resource/escaping-choice/unwind_check.py /path/to/core /tmp/vive-choice-unwind
+python3 bench/resource/escaping-choice/unwind_check.py . /tmp/vive-choice-unwind
 ```

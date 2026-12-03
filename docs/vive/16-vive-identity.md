@@ -1,19 +1,17 @@
-# Vive: naming and identity
+# Vive identity in the research archive
 
-The language is **Vive**. Use `Vive` in prose, lowercase `vive` for the wordmark, `./vive` for the command, `.vive` for source files and `docs/vive/` for language documentation.
+The feasibility studies use **Vive** as the language name, `vive` for the wordmark and `.vive` for source files. This page explains how to read those labels in retained records. For current commands and language references, start at the [documentation map](../README.md).
 
 ## Design identity
 
-**Golden Swing** is the approved primary identity. Jive Club and Soft Shuffle are approved supporting art, all in the Yuzu palette. The [design identity and GitHub asset guide](../design-identity.md) contains the file map, colors, logo rules, animation details and regeneration commands.
-
-Open `http://localhost:8787/brand/` for the complete asset kit or `http://localhost:8787/brand/mascots/yuzu.html` for the three approved styles and both color configurations. Earlier mascot/palette studies have been removed from the active tree.
+Golden Swing is the primary illustration, Jive Club and Soft Shuffle are supporting styles, and Butter & Ink supplies the light and dark interface colors. The [current identity guide](../design-identity.md) links to the artwork, gallery, voice and regeneration workflow.
 
 ## Canonical records
 
-Stored language labels, source extensions and command names use Vive. Machine-specific repository prefixes in retained research records are normalized to `$VIVE_ROOT`. The [record normalization log](data/record-label-normalization.json) and [record hashes](data/vive-rename.json) make this explicit. Numeric measurements were not changed by label normalization.
+The archive normalizes language labels, extensions and command names. `$VIVE_ROOT` stands for the original machine’s checkout prefix. The numeric measurements come from the original runs. The normalization records describe the path and label edits. [Normalization log](data/record-label-normalization.json) · [Rename record](data/vive-rename.json)
 
-The existing `bl_fn_` internal C ABI preserves interoperability with the independent arithmetic fixtures. This implementation detail does not change the language name.
+The `bl_fn_` prefix identifies C symbols in the numeric control’s arithmetic fixtures. Interpret those symbols as an internal ABI used by the recorded experiments. [Numeric frontend](18-domain-frontend.md)
 
 ## Verification
 
-The current [brand manifest](data/vive-brand-manifest.json) records production assets. Browser and Chrome DevTools Protocol reviews are retained under `results/`. Safari remains unverified on this host; selected checks are not a complete accessibility audit.
+The archived browser reports identify which engine and pages were inspected at the time. The local README review exercised a GitHub-style preview through Chrome DevTools. Safari coverage was outside that review. For a new visual change, follow the current browser workflow and report the engine and pages you tested. [Recorded Chromium review](results/vive-identity-chromium.json) · [Recorded Firefox review](results/vive-identity-firefox.json) · [Local README review](results/readme-devtools.json) · [Current verification workflow](../design/DESIGN.md#8-assets-and-verification)

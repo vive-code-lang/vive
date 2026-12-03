@@ -205,7 +205,7 @@ def run():
         for name in ('candidate-shared','candidate-hybrid','rust-shared','rust-shared-proven','rust-monomorphized','rust-monomorphized-proven','rust-hybrid-proven'):
             samples=[r['ns_per_call'] for r in timings if r['layouts']==count and r['implementation']==name]
             summaries.append(dict(layouts=count,implementation=name,median_ns=statistics.median(samples),minimum_ns=min(samples),maximum_ns=max(samples)))
-    return dict(scope='Layout-sharing backend experiment; full Vive generics and Defra query execution are unimplemented',
+    return dict(scope='Shared, specialized and hybrid code for a checked sum over synthetic record layouts',
                 environment=environment(),pinned_cpu=selected,artifacts=artifacts,timing_samples=timings,summaries=summaries,index_proofs=proof,
                 protocol='O3 checked addition; identical ABI, record layouts, error statuses and fixture corpus; shuffled timing order, nine repeats, common ctypes host',
                 safety='Caller must provide the actual len-byte allocation and writable result pointer. Both implementations use audited raw FFI loads after shape checks; no comparison to stronger checked-slice semantics is claimed.',

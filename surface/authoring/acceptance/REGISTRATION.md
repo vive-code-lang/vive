@@ -1,120 +1,161 @@
 # Register before generating
 
-**Draft protocol; no acceptance cohort is registered here.** This extends
-[the published token target](../../TOKENS.md), preserving the previous pilots
-as development studies. Exact tasks and settings must be frozen before the
-first accepted measurement request; an accountant pass cannot supply that freeze.
+**Draft protocol.** The held-out study asks whether agents can solve the same
+tasks with the same guarantees using at most half as many tokens in Surface
+as in handwritten Core. The [token target](../../TOKENS.md) covers both the
+finished source and the work it took to produce it. This directory contains
+the protocol and [accounting tools](README.md). The evaluation owners still
+need to select, qualify and freeze the private tasks for [issue #76](https://github.com/vive-code-lang/vive/issues/76).
 
 ## Capability and oracle readiness
 
-Use 24 independent tasks, initially allocating four slots to each family below.
-The table identifies coverage obligations, not final tasks or hidden answers.
-An independent task author must select concrete inputs, expected observations,
-misuse refusals and repairs without looking for favorable language ratios.
+Ask an independent author to select at least 24 fresh tasks, starting with
+four in each family and including both generation and repair in the roster.
+Choose inputs and expected observations before seeing token counts. Use the
+public examples to identify the required capabilities. Keep the study tasks
+and hidden answers with the grader owners.
 
-| Family | Coverage the task author must preserve | Current boundary to review |
+| Family in the registration | What a grader should exercise | Where to check the supported behavior |
 | --- | --- | --- |
-| Scalar/domains | Checked arithmetic, control flow, nominal distinctions and helper composition | Normal scalar/copyable-outcome profile; fixed transport limits |
-| Records/collections | Useful client composition, allocation refusal, relocation and final custody | Bounded explicit collection instances; no assumption of general Surface generics |
-| Resource protocols | Success/error cleanup, partial effects, wrong-instance duties and fallible finalization | Synchronous scoped profiles; include SSH alongside other relevant resource examples |
-| Concurrent work | Disjoint/overlapping access, child results, cancellation versus quiescence | General Surface concurrency remains an integration prerequisite |
-| Foreign/query integration | Exact grants, byte windows, malformed results, alias/publication and context discovery | Qualified word/read-only byte connectors; richer host contracts remain separate |
-| Maintenance | Imported dependency edits, invalid contracts, stale revisions and behavioral repairs | Actual context/edit tools and independent full-flow acceptance |
+| `scalar` | Domain boundaries, checked arithmetic, branches, nominal types and helper calls | [Value representation](../../spec/SPEC.md#vc-001) |
+| `collections` | Build a collection, refuse an allocation, relocate elements and account for each owner at exit | [Aggregate types and allocation](../../spec/SPEC.md#vc-007) |
+| `resources` | Exercise success and failure after a partial effect, wrong-instance use and fallible cleanup. Include SSH among the protocols reviewed. | [Ownership rules](../../spec/SPEC.md#vc-004) and [resource coverage](../../RESOURCES.md) |
+| `concurrency` | Check who owns each input at launch refusal and after join, which accesses overlap, and when work ends after cancellation | [Joined workers](../../spec/SPEC.md#vc-008) and [cancellation](../../spec/SPEC.md#vc-009) |
+| `foreign` | Verify host permissions, byte windows, malformed results, aliasing and what becomes visible to the caller. Include discovery of the required host contract. | [Host calls](../../spec/SPEC.md#vc-013) |
+| `maintenance` | Edit a caller after an imported contract changes, reject a stale edit and verify the repaired behavior | [Checked editing](../../EDITING.md) |
 
-For each selected task, qualify independently authored Surface and idiomatic
-direct-Core controls through actual admission, Reference and appropriate native
-profiles. Also qualify wrong-result/guard/order/custody mutations. Give both
-treatments equivalent libraries, setup and target capabilities. Review direct
-Core for avoidable verbosity; generated Surface lowering is not that control.
+For each task, choose an implemented [CPU profile](../../spec/SPEC.md#typed-cpu-programs)
+that both treatments can exercise. Write the Surface and direct Core
+controls independently. Give both the same libraries and host capabilities.
+Review the handwritten Core control for avoidable work. Keep generated Core
+as a compiler product.
 
-Do not run the broad acceptance cohort until every registered task has a usable
-grader and required capability. If a capability is unavailable before any model
-request, record readiness as blocked and continue implementation or a separately
-named development study. If a defect emerges during the cohort, retain all
-failures and consumed usage; stop and register a separately labeled cohort after
-repair. Never remove the losing task or silently modify its oracle/primer.
+Run both controls through admission, reference execution and the applicable
+native profiles. Then give the grader deliberately wrong programs. For
+example, a cleanup test should reject a program that returns the correct
+value but releases the wrong resource. Check that the grader catches
+incorrect results, guards, ordering and ownership as applicable. Record
+missing capabilities before starting the cohort. A smaller development study
+can exercise the delivered subset under its own name.
+
+## Metering readiness
+
+Use prompts outside the held-out roster to exercise generation, repetition,
+repair and interruption. Retain the exact response and process exit for
+each request. Establish which counters are disjoint before adding them.
+For example, if output already includes reasoning, record reasoning as a
+breakdown. An interrupted request with no final meter has unknown usage.
+Retain every known subtotal.
+
+- For Claude Code, run a live preflight with the intended configuration and
+  [normalize the saved receipt](README.md#normalize-a-claude-code-receipt).
+  Check that the aggregate and the selected model agree on uncached input,
+  cache creation, cache reads and output.
+- For GLM, collect the CLI and gateway views of **the same request** for
+  cold, cached and interrupted calls. Record the resolved model, exact
+  versions and a correlation key confirmed by the gateway. Use the
+  [receipt inspector](README.md#inspect-a-glm-gateway-receipt) to check the
+  reported counters, then reconcile their meanings before assigning them to
+  accountant fields. Publish the reconciliation and retain raw keys and
+  headers privately. Use complete pairs to establish the mapping.
+
+For the limits observed with earlier configurations, see the
+[November 2026 probes](#provider-probes-in-november-2026).
 
 ## Freeze the experiment
 
-Retain a reviewed Git revision and explicit paths for tasks, hidden tests,
-handwritten controls, library contracts, primers, tools and the grader. Specify
-which facts each agent may retrieve; grader answers and handwritten solutions
-must not be included in its task context. Publish them after the study when
-appropriate for reproducibility. Keep credentials and private board history out
-of prompts and retained artifacts.
+Before the first held-out request, record the following in the reviewed
+registration.
 
-Register model/provider IDs, observable version/settings, effort, CLI/API
-versions, tokenizer versions, repetitions and deterministic run ordering.
-Alternate treatment order within paired tasks and disclose residual drift;
-a named provider model is not an attestation of immutable weights. Preregister
-success floors, all attempt/token/time budgets and stop rules. Retain every
-attempt and the exact model-visible material, including repeated repair context.
+| Decision | What to pin |
+| --- | --- |
+| Tasks and graders | Git revisions and paths for tasks, hidden tests, handwritten controls, treatment builds, library contracts, primers, tools and graders. Specify what the model can retrieve. Keep answers and controls outside its context. |
+| Models and tokenizers | At least two distinct model configurations and two named, versioned source tokenizers. Record provider, model, settings, effort, CLI/API versions and the observable backend version. Disclose residual model drift. |
+| Run order and budgets | Repetitions, deterministic ordering that alternates which treatment goes first within pairs, attempt/token/time budgets, stopping rules and success floors. |
+| Setup and reuse | Define cold setup and finite reuse counts. Charge task-specific source, declarations and adapters to the side that needs them. Report shared library implementation and API exposure consistently. An adapter may expose a contract. The authored program must perform the task. |
+| Analysis | Define success and non-inferiority criteria, paired uncertainty analysis and the sampling unit. Repetitions on one task share that task. Report results by model and family. |
 
-Choose a cold-start policy and explicit finite reuse counts. Charge task-specific
-declarations, adapters, context retrieval and tool output wherever incurred.
-Separate shared library implementation costs and API exposure consistently.
-Adapters may expose a contract, not precompute one treatment's task. Do not hide
-source/setup in an unlimited prelude or multiply independent small savings.
+Run the [registration-only check](README.md#before-a-real-cohort) and review
+the planned record count. The checker inspects declared fields. Verify that
+the recorded revisions resolve to the reviewed materials and that every
+task has a working grader. Keep credentials and private coordination history
+outside the study artifacts. Publish reproducible materials after the study
+where appropriate.
 
-### Metering readiness
+## Grade before counting a success
 
-Two tool-free connectivity probes on 2026-11-23 returned the expected
-literal response and exited 0. Claude Code 2.1.331 reported
-`claude-opus-5-5` and the four provider usage fields audited by the
-[development pilot](../resource-pilot/provider.py). The `codex-glm` launcher
-reported Codex CLI 0.171.0, with `input_tokens`, `cached_input_tokens`,
-`cache_write_input_tokens`, `output_tokens` and `reasoning_output_tokens` in
-its completed turn. The GLM CLI receipt did not identify the resolved model.
+Retain every attempt, its exact model-visible context, tool replies,
+diagnostics, repairs, process exit and usage receipt. Record first parse,
+first admission and first independent behavior success separately. Count a
+task as accepted when the grader observes the required values, ordinary
+outcomes, modeled traps or faults, externally visible writes, resource
+effects and permitted schedules. Identify observations from real adapters
+and sanitizers alongside those from scripted models.
 
-The [Claude receipt adapter](README.md#normalize-a-claude-code-receipt)
-matched every category in four retained E05 results at study revision
-`1d63a712d748744b04cb3ba3732c5b0ba9bd0a35`, using the verified
-`e05-supplied-study` release payload. Each original process and adapter
-invocation exited 0. The categories sum to 3,010 for Surface/full, 3,118 for
-Core/full, 3,157 for Core/focused and 3,575 for Surface/focused. The [study
-summary](../resources/maintenance/results/study-01.json) records the original
-counts and asset digest.
+Distinguish a language refusal from an invalid host call, compiler defect,
+provider error or grader failure. Charge known usage for failures, timeouts
+and repairs. If a study defect requires changing a frozen task, grader or
+primer, stop the cohort, preserve its attempts and register the corrected
+study separately.
 
-Three new tool-free Claude Code 2.1.331 probes on 2026-11-24 ended with
-credit-balance errors (process exit 1). The adapter exited 2 on each saved
-receipt and all four categories remained unknown. The active Claude
-configuration still needs a successful live preflight before registration.
+## Report without hiding the difficult cases
 
-Before selecting the GLM configuration, capture the resolved model identity
-and verify the gateway's raw counter mapping against the CLI receipt for
-cold, cached and interrupted requests. Include generation and repair probes
-with nontrivial output outside the held-out roster. Confirm which counters are subsets
-and which are disjoint before computing an aggregate. Pin the model settings
-and exact model-visible context on both treatments. The initial probes
-establish connectivity and field presence.
+Audit the records against the original receipts, then [run the accountant](README.md).
+Publish the task, family, model, mode and repetition for every planned pair,
+including unfinished rows. Show first successes, eventual successes, repairs,
+which tasks each treatment solved and any undefined ratios.
 
-An additional development check used three fresh CLI sessions with no tools.
-The first two prompts requested a JSON array of the integers 1 through 128.
-The third gave a rejection reason for the earlier length and requested 1
-through 129. The three arrays matched exactly. These prompts are outside the
-held-out roster.
+For each model, apply the registered success criteria and report the three
+Surface/Core comparisons below. Each ratio must be at most **0.50**.
 
-| Probe | Exit | Input | Cached input | Cache write | Output | Reasoning output |
+1. Median source ratio across pairs accepted in both languages, for each tokenizer.
+2. Median provider-token ratio across those pairs, charging all attempts on each task.
+3. Ratio of provider tokens per accepted task. For each treatment, divide
+   tokens spent on **all** attempts by its accepted task count. The cost is
+   undefined when that count is zero or metering is incomplete.
+
+Report paired uncertainty and the limits of the sampled tasks. S3/G2 stays
+open until the registered study meets the token and independent behavior
+criteria. Continue improving beyond the minimum. Use separate controls for
+compile cost, runtime, safety, deployment size, comparisons with Rust, C++,
+Python or Mojo, and S7 application parity.
+
+## Provider probes in November 2026
+
+These development prompts were outside the held-out roster. The
+[original metering record](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/authoring/acceptance/REGISTRATION.md#metering-readiness)
+retains the commands' observed fields, counts and limitations.
+
+On November 23, Claude Code 2.1.331 and Codex CLI 0.171.0 via `codex-glm`
+both returned the expected literal and exited 0. Claude reported
+`claude-opus-5-5` and the four fields used by the [pilot](../resource-pilot/provider.py).
+The Claude adapter also matched all four retained E05 receipts from the
+`e05-supplied-study` asset at `1d63a712d748744b04cb3ba3732c5b0ba9bd0a35`.
+The original processes and adapters exited 0. Totals were 3,010 (Surface/full),
+3,118 (Core/full), 3,157 (Core/focused) and 3,575 (Surface/focused).
+The [study summary](../resources/maintenance/results/study-01.json) records
+the counts and asset digest. Three Claude probes on November 24 ended with
+credit-balance errors (process exit 1, adapter exit 2, all categories unknown).
+
+Three fresh GLM CLI sessions produced exact JSON arrays. Generation and repeat
+requested integers 1–128, and repair requested 1–129 after feedback about
+length. The CLI omitted the resolved model. A separate interrupted session
+emitted `turn.started` and exited 1 on SIGINT before `turn.completed`, leaving
+usage unknown.
+
+| CLI probe | Exit | Input | Cached input | Cache write | Output | Reasoning output |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Generate | 0 | 90,132 | 87,898 | 0 | 267 | 8 |
 | Repeat the same prompt | 0 | 90,132 | 90,132 | 0 | 286 | 27 |
 | Repair the requested length | 0 | 90,149 | 87,898 | 0 | 271 | 10 |
 
-The repeat reported fully cached input, and the first request already reported
-cache reuse. In a separate interruption probe the CLI emitted `turn.started`,
-received SIGINT, and exited 1 without `turn.completed` or an observed usage
-value. Record that usage as unknown. The completed receipts still lack a
-resolved model identity, and the gateway's counters remain to be reconciled
-before assigning disjoint token buckets or registering this configuration.
+### Direct gateway development probe, 2026-11-24
 
-#### Direct gateway development probe, 2026-11-24
-
-The configured Chat Completions route reported `vllm/GLM-5.3-NVFP4` on
-all four complete tool-free requests. A literal smoke passed. A generation
-prompt with a fixed 760-record prefix requested a bare JSON array of 1 through
-128, then repeated the same prompt. The repair requested 1 through 129. The
-first generation matched exactly. The repeat and repair responses included
-extra content and failed the exact JSON-only check.
+The gateway reported `vllm/GLM-5.3-NVFP4` on four completed requests. The
+generation prompt included a fixed 760-record prefix and requested a bare
+array of integers 1–128. The repeat used the same prompt and repair requested
+1–129. Extra content made the repeat and repair fail the exact JSON check
+even though their usage counters passed inspection.
 
 | Request | Process exit | Inspector exit | Exact result | Prompt | Completion | Total | Cache read | Cache create | Reasoning |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -124,61 +165,12 @@ extra content and failed the exact JSON-only check.
 | Repair | 0 | 0 | Fail | 7,108 | 827 | 7,935 | 6,656 | 256 | 231 |
 | Interrupt | 130 | 2 | Unobserved | Unknown | Unknown | Unknown | Unknown | Unknown | Unknown |
 
-The interrupt observer saw a streamed chunk without usage and sent SIGINT
-before consuming a final meter. The inspector received a zero-byte receipt.
-The request could still have consumed provider tokens. The [offline receipt
-inspector](README.md#inspect-a-glm-gateway-receipt) checked the four completed
-bodies and three separate read-only review replies. These probes establish
-which counters the gateway reports and demonstrate observed cache reuse.
-Backend version attestation, CLI reconciliation and a disjoint bucket mapping
-remain open for cohort registration.
-
-An offline reread of the four saved completed bodies found one shared
-reported `system_fingerprint` digest:
-`786879f08487370a393d99f4be43ca62317c355993f929f593902dbf4c3da36a`.
-The interrupted receipt had no fingerprint or usage. This provides a
-comparison key for future matched probes, not an attestation of which
-backend handled the requests. No tokens were reassigned.
-
-The four saved Chat Completions bodies each contain a completion `id`; none
-contains a separate body `request_id`. The interrupted probe retained neither
-an identifier nor a final meter. These probes were separate from the CLI
-probes, so neither the completion IDs nor the shared fingerprint join the
-two sets. Before normalizing counters, capture both views of the *same*
-requests and record a gateway-confirmed correlation key and the exact CLI
-and gateway versions. Keep the raw keys and headers private, publish only
-the reconciliation result, and keep incomplete pairs out of approved
-normalization evidence without dropping their known usage.
-
-## Grade before counting a success
-
-Record first parse, semantic/admission and independent behavior successes
-separately. A zero compiler exit is not a completed task. Require the same
-values, ordinary outcomes, modeled traps/Faults, publication, resource effects
-and permitted schedule observations in both treatments. Retain relevant native
-sanitizers and real adapter evidence separately from a scripted model.
-
-Grader infrastructure failures, invalid host calls, provider errors, compiler
-defects and language refusals need distinct records. An infrastructure limit is
-not a type verdict. Failed attempts and timeouts stay in cost totals. An
-unobservable final meter leaves accounting incomplete; it never becomes zero.
-Preserve source/tool pins and actual command receipts for replay.
-
-## Report without hiding the difficult cases
-
-Run [the accountant](accounting.py) only after independently auditing the supplied
-records. Publish every task, family, model and repetition, successful-pair ratios,
-failure-inclusive totals, success sets, first successes, repairs and undefined
-values. Do not pool model configurations to conceal a regression.
-
-Preregister paired uncertainty analysis and its sampling unit. Repeated attempts
-on one task are not independent tasks; model configurations and task families
-are separate strata. Small finite samples do not establish worldwide or
-population superiority. Match compilation, runtime, safety and deployed-feature
-guards separately. A source-token win establishes neither faster native code
-nor a smaller complete deployment.
-
-S3/G2 remains open until the actual registered study meets both minimum 0.50
-ratios and its independent success/behavior criteria. Reaching that floor starts
-the next improvement cycle. Rust/C++/Python/Mojo comparisons and S7 application
-parity need their own strong controls; Core-only results do not establish them.
+The observer interrupted the stream after a chunk without usage and before
+the final meter. The resulting receipt was empty. The inspector checked the
+four completed bodies and three separate read-only review replies. Each of
+the four completed bodies carried a completion `id`, omitted a separate
+`request_id` and reported the same `system_fingerprint` digest
+(`786879f08487370a393d99f4be43ca62317c355993f929f593902dbf4c3da36a`).
+The CLI and gateway probes were different requests. Reconciling their
+counters requires paired receipts with a confirmed request identity. The
+backend version and disjoint usage categories remained unresolved.

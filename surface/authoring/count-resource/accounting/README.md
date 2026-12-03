@@ -24,7 +24,7 @@ Before any tokenizer import, the accountant must verify every Git source
 binding and run both public independent readers against restored evidence.
 Receipt identity alone is insufficient. A failed positive/negative reader or
 changed source inventory must stop accounting. The public accountant binds that freeze. Execution and a blind independent
-recount now agree; every selected local2x threshold fails. See [RESULTS.md](RESULTS.md)
+recount now agree; every selected scope falls short of the 2× target. See [RESULTS.md](RESULTS.md)
 and the exact [component ledger](results.json).
 
 The handwritten guarded-word protocol has an explicit static nominal,
@@ -35,10 +35,15 @@ no compile-time, runtime or binary-size gain. Keep losses and first failures.
 
 ## Run the gated accountant
 
-Restore the optional `count-resource` evidence group, then use the pinned
-research Python environment:
+From the repository root, restore the recorded observations and install the
+[pinned tokenizer](../../requirements.txt) in your Python environment. The
+accountant reads the inventory from Git at `9b2b4f181` and resolves each
+recorded source revision, so the checkout needs those historical objects.
 
 ```sh
+python3 scripts/artifacts.py restore count-resource --from release
+python3 -m venv .venv
+.venv/bin/python -m pip install -r surface/authoring/requirements.txt
 .venv/bin/python surface/authoring/count-resource/accounting/test_preflight.py \
   --report /tmp/vive-owner-cost-preflight.json
 .venv/bin/python surface/authoring/count-resource/accounting/account.py \

@@ -1,6 +1,6 @@
 # Parallel checking and runtime execution
 
-These are separate requirements, measurements, schedulers and risk areas. Parallel backend code generation cannot stand in for parallel type checking; goroutines/tasks cannot stand in for compiler parallelism.
+This study asked two questions. How many independent checks can a compiler schedule after a source edit? What must the runtime guarantee when a program starts concurrent tasks? The [scheduling experiment](12-results.md#synthetic-query-scheduling) measured a synthetic query graph. For the implemented compiler pipeline, see the [Core design](../../core/DESIGN.md). For runnable concurrent programs, see the [Core examples](../../core/examples/README.md).
 
 ## Compiler pipeline
 

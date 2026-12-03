@@ -1,80 +1,67 @@
 # What the media port changed in Vive
 
-Implementation correction: historical `map` results here used a compiler-generated C loop that bypassed the checked map body. Core `fc13a806` removes that path and compiles the ordinary checked source. The recorded measurements and source-token counts retain their named revisions; they do not establish current-source performance or completion of the native-Vive migration. [Current native boundary](../../core/runtime/README.md)
-
-The compiler work here came from running checked Vive inside FFmpeg's own codec and format callbacks. The port also has a standalone CLI, which provides a way to exercise complete transformations. The pinned FFmpeg registry gives a reproducible list of remaining components. Each supported profile has its own corpus and failure cases. [Port and inventory](README.md)
+A PNG filter operates on one row of a larger buffer. A FLAC decoder needs
+to report how far it advanced in two buffers. An MPEG-4 encoder may ask its
+caller to retry a frame. The port uses a different part of Core to express
+each of these contracts. Start with the smallest example that resembles
+your operation, then follow its call into FFmpeg.
 
 ## Compiling packed media
 
-`bytes` and `mutbytes` admit nonescaping host buffers with a checked length. A native export refuses overlapping writable ranges. A procedure may synchronously lend a mutable view to read-only arguments, then resume writing after the call returns. Byte offsets, endian conversion and finite-width stores can be exercised under both the reference interpreter and generated C. Most C in the port adapts `FILE`, `AVFrame`, `AVPacket` and FFmpeg allocation lifetimes to those views. [Byte views](../../core/bench/byte-views/README.md)
+**Lend the active byte range.** The PNG rasterizer calls
+`png_unfilter_inplace filtered[pos,n] row[0,n] .. count ?`. The first window
+starts at the current input position and spans `n` bytes. The second covers
+the first `n` bytes of the reusable output row. Core checks both ranges
+before the call. Inside the filter, byte zero is the start of the window.
+The caller recovers its full views on return. Writes completed before a
+subsequent refusal can still be visible. This lets the filter process
+Adam7 passes of different row widths without copying each residual into a
+full-width row. [Rasterizer](png_file_raster.vive) · [Call-scoped windows](../../core/bench/byte-windows/README.md) · [Window, offset and copy comparison](results/png/windows/README.md)
 
-The standalone PNG renderer can now lend only the active part of a scanline. A call such as `png_unfilter_inplace filtered[pos,n] row[0,n]` checks both ranges before entering the callee, whose offsets start at zero. It preserves the original caller views and the existing filter code. Compared with copying each residual into a full-width row, the two source files shrank from 4,899 to 4,661 `o200k_base` tokens. Passing numeric offsets through five filters took 5,059 tokens and had comparable whole-file speed. The windowed renderer took 0.897× and 0.856× the original time on the two interlaced files. [Language semantics and ownership limits](../../core/bench/byte-windows/) · [Measured variants, ordinary images and raw timings](results/png/windows/)
+**Give each count a name and a unit.** The FLAC `frame` procedure returns
+`pcmBytes` for the decoded output and `consumedBytes` for the compressed
+input. The first determines how many output bytes the caller can publish.
+The second locates the next compressed frame. The native export receives
+two result pointers and publishes the counts on success. For reading the
+compressed fields, the shared bit reader supports bounded unary codes,
+so the decoder can derive a limit from the valid residual range.
+[Frame implementation](flac.vive) · [Native result ABI](../../core/bench/host-results/README.md) · [Bit reader](../../core/std/bit_reader.vive) · [Decoder checks](flac_decode.md)
 
-Horizontal flip exposed a second cost. The first checked planar loops ran 2.56–3.45× as long as an independently authored C row on the M5. Rewriting the ordinary loop to make the last legal offset explicit recovered C speed there. The general `map name reverse input-layout output-layout mapper` form preflights the complete views and invokes the same checked mapper from the last source element to the first, writing the destination from its start. It requires disjoint views. If a mapper refuses or faults, earlier writes remain visible. The recorded RGB and planar rows used a library identity function with this form and the former specialized C map emitter. On two long RGB QTRLE commands the M5 took 0.840× and 0.818× the matched C time; the YUV whole-command comparisons spanned parity. Xeon isolated RGB rows took 0.414–0.595× C time. [Language and proof boundary](../../core/bench/byte-map/) · [Source controls, both hosts and raw timing order](results/transcode/hflip/optimization/)
-
-The first G.711 arithmetic implementation spent about 7.4 times stock FFmpeg’s encode time on 4,096 samples. `tabulate` let the compiler calculate finite tables from the same checked scalar procedures, bringing that ratio to 2.30–2.32. In that measured compiler, a `map` declaration selected a separate C loop with one preflight and unaligned-safe loads and stores. The reference evaluated the checked source loop. The separate native implementation has since been removed. The final median ratios were 0.989 and 0.992 for the two encoders. The decoders measured 1.000 and 1.017. All four interquartile ranges included 1.0. These are paired Apple M5 Max `AVCodec` measurements. [Raw results and method](results/README.md) · [Map semantics](../../core/bench/byte-map/README.md)
-
-`divmod` computes a quotient and a remainder from the original words. It can reuse either operand, checks both write permissions, and preserves both destinations when the divisor is zero. IMA used to count full and partial blocks with a handwritten binary division loop. After replacing that loop, the entire file went from 2,132 to 1,983 `o200k_base` tokens. YUV4MPEG2 uses the same operation for decimal frame rates, reduced fractions, seek offsets and packet timestamps. [Division semantics](../../core/bench/word-division/README.md) · [Measured source](results/source-spelling.json)
-
-FLAC uses reusable MSB-first unsigned, signed and bounded unary reads. A failed read leaves the bit cursor untouched. The Rice decoder derives a unary limit from the valid residual range. A malformed 8 KiB zero suffix now refuses within 300 instructions in the reference interpreter. Frame decoding checks the header, padding and CRC before publishing PCM and releases channel scratch on refused allocations. [Bit reader](../../core/std/bit_reader.vive) · [Framing checks](flac_framing_check.py) · [Frame outcomes](results/flac/frames.json)
-
-The frame decoder originally packed two byte counts into halves of one result word. A public checked procedure can now declare separate vacant `word` results. The C export checks all output-pointer ranges before it calls the procedure and publishes them together on success. The reference interpreter identifies each returned word by name. FFmpeg receives the number of PCM bytes written and the number of compressed bytes consumed directly. [Named-result ABI](../../core/bench/host-results/README.md) · [Decoder ABI checks](results/flac/upstream-final.json)
-
-H.264 packet scanning exposed the cost of assembling an unaligned word from eight separately checked byte operations. `bytes.read value view offset layout else short` reads one packed unsigned field in a single checked action. The three-way M5 comparison kept the scalar port, stock FFmpeg and packed port on identical payloads. The packed scanner took 0.95–0.98× stock time on clean 8 KiB payloads, 0.61–0.63× with 40 escapes, and 1.20–1.47× on 24-byte payloads. These measure extraction and bit length. [Packed-read semantics](../../core/bench/byte-views/README.md) · [NAL timing protocol and data](results/h264/README.md)
-
-The packed PCM24 decoder revealed that Apple’s fortified `memcpy` macro kept Clang from vectorizing its already range-checked map. Calling the C function directly preserved unaligned access and let Clang emit a vectorized loop. In 18 balanced three-program blocks on M5, 4,096-sample decode fell from 2.227× stock time to 1.013×. The entire released binary matched the independently measured candidate byte-for-byte. [PCM24 release and controls](upstream/pcm24.md)
-
-The fixed-point volume filter and H.264 inverse transform both need signed arithmetic at a declared width. `sext` extends the low 8, 16, 32 or 64 bits of a word, and `sar` shifts its signed value by a count modulo that width. This removed manual sign decoding and rounding from the volume filter. At 4,096 samples and Q8 gain 384, the M5 filter took 0.521× stock time on writable packed frames and 0.525× on writable planar frames. Shared frames took 2.233× and 2.161×. H.264 uses the same operations for signed coefficients and rounding inside its two-pass transform. [Word semantics and native controls](../../core/bench/signed-words/README.md) · [Volume measurements and controls](results/mac-volume-controls/README.md) · [H.264 transform comparisons](upstream/h264_idct.md)
+**Encode ownership in the operation's result.** In the MPEG-4 encoder, a
+send that would block returns a `RetryFrame` containing the original frame
+and its encoder. Receiving a packet allows the caller to write that packet
+and resubmit the same frame. After a successful flush, the encoder can
+only drain packets. A mux write consumes its packet even if the write
+fails. The simpler packet probe alternates between `EmptyPacket` and
+`Packet`, reusing the shell once its payload is released.
+[Encoder loop](encode/driver.vive) · [Ownership tests](encode/custody_check.py) · [Probe loop](packet_probe/probe.vive) · [Host bindings](packet_probe/demux.vive)
 
 ## Source and maintenance cost
 
-| Workload or declaration | Earlier `o200k_base` tokens | Later tokens | Change |
-|---|---:|---:|---|
-| G.711, complete codec | 1,337 arithmetic, 1,672 table-only | 1,170 | Maps replace four packet loops |
-| IMA step declaration, 89 entries | 1,048 | 242 | A width-checked literal table replaces unpacking logic |
-| IMA, complete codec with the literal table | 2,132 | 1,983 | `divmod` replaces binary division |
-| QOI, complete codec | 4,211 | 4,197 | Compact exits save 83 tokens; readable hexadecimal tags and masks add back 69 |
-
-`ok = result err =` means the procedure retains its initially live arguments and adds `result` on success. QOI’s six public native exports produced identical C, optimized objects and a shared library before and after its spelling change. The two WAVE exports produced byte-identical C. Token counts include comments. They measure authored source, while agent prompts, troubleshooting turns, wall time to write a change and billed tokens have no matched experiment in these results. [Exact G.711 revisions](results/source-mapped.json) · [IMA declaration](results/ima/step-tokens.json) · [QOI and WAVE spellings](results/source-spelling.json)
-
-The 24-bit PCM pilot measured first-attempt authoring as well as source length. Two independent agents submitted a C11 file and a Core file before seeing compiler diagnostics or held-out vectors. Both built and passed all 228 native checks. The Core version used 457 `o200k_base` tokens against 306 for C. Its agent had to walk three-byte samples manually. With `u24be` and `u24le` accepted by the ordinary checked map, the integrating agent implemented the same two conversions in 103 tokens. The mapped codec passed the same checks and the standalone pipe conversions. [Protocol, exact submissions and outcomes](authoring/README.md)
-
-In the independent PNG Paeth row trial, both first submissions also compiled and passed without repairs. The C11 source used 275 `o200k_base` tokens and Core used 358. Both matched stock PNG pixels, refused invalid geometry before writing, and handled all 16,777,216 predictor inputs. The Core author identified a concrete cost: each byte access repeated the failure edge, even after the loop had established the row bound. [Brief, first submissions and measurements](authoring/paeth/README.md)
-
-Core now accepts a standalone trailing `?` when the failure edge of an operation should return the procedure’s declared error state. The normal checker still rejects propagation when a live owner needs cleanup or a promised result is missing. The native fault path is unchanged. In a source experiment on PNG and the five FLAC modules, 292 such edges saved 803 of 14,812 `o200k_base` tokens (5.42%). The Paeth trial’s frozen source would go from 358 to 335 tokens. All thirteen host-exportable procedures emitted byte-identical C under the two spellings, and the three checked FLAC decoder modules use that form in the published port. [Per-file counts](results/source-refusal.tsv) · [Semantics and negative cases](../../core/tests/integration/source_forms/README.md)
+For a source-size comparison, count the code needed for the same public
+operation, including its bindings. The [PCM pilot](authoring/README.md)
+retains the first independent C and Core submissions, the held-out checks
+and a later revision using packed layouts. The [buffered recoder study](results/recode/authoring/README.md)
+counts the driver, stage protocol and bindings separately. Its compiler
+study follows a private helper name shared by the encoder and decoder
+modules through the [resolver regression](../../core/bench/foreign/private_names.py).
+The [counting script](source_cost.py) measures authored text with
+`o200k_base` and `cl100k_base`. Total agent cost also depends on prompts,
+tool calls and repairs.
 
 ## Differences that still matter
 
-The checked video driver has a separate module that turns native packet and frame handles into owned types. Eleven operations could use `?` directly, and three exits could express the returned error word with an additive result. This reduced the module from 1,699 to 1,619 tokens under `o200k_base` and from 1,695 to 1,615 under `cl100k_base`. Both produced the same C, optimized object and instrumented object. Moving four handle restores earlier saved another 20 tokens but changed the generated C. The port uses the smaller change. [Frozen sources, matched controls and replay](results/transcode/ergonomics/)
+To reproduce a timing, identify what the driver times. The
+[G.711 comparison](results/README.md) times the same `AVCodec` API in two
+builds. The [complete recoder comparison](results/recode/bench-runs/a096baa/README.md)
+includes command startup, decoding, encoding, muxing and I/O. Match the
+input, host, compiler and build configuration before comparing either
+ratio to a fresh run.
 
-The Matroska and decode programs also have sixteen small native-resource constructors or consuming closes. Two experimental source templates saved 377 application tokens under each tokenizer and produced byte-identical C and native objects. They check the foreign signature on both exits. A close that retains its handle on refusal needs a wrapper that restores the owner. The templates are an opt-in authoring experiment, and production modules continue to use explicit checked procedures. [Reusable template bodies, caller-authority checks and raw outcomes](authoring/resource-forms/)
-
-MPEG-4 put those declarations under pressure. A refused send must hold the same frame and encoder together. A failed mux write consumes its packet. A successful null send changes which operations the encoder accepts. The checked scheduler uses 1,124 `o200k_base` tokens, compared with 1,010 for the repaired C scheduler including its ABI declarations. The Vive resource bindings add 2,296 tokens. On the earlier frozen scheduler, the two unchanged templates removed 260 boundary tokens from 11 constructors and closes, while leaving all 14 multi-owner or state-changing wrappers explicit. Generated C and optimized and instrumented objects were identical. [Scheduler and failure cases](encode/) · [Independent C trial](authoring/encode/) · [Held-out template measurements](authoring/resource-forms/encode/)
-
-Both video modules named a private helper `raw_input`. Importing them together exposed a compiler error even though each module worked alone. Core now resolves a private helper in its defining module and keeps the module’s foreign-call grant attached to the resolved declaration. A linked test selected each real scheduler through one generated entry. It encoded eight frames and decoded the resulting MPEG-4 to the same 6,144 bytes as stock. The separately exported schedulers retained their original generated C. [Module lookup and cyclic-import regression](../../core/bench/foreign/private_names.py) · [Core lookup rule](../../core/spec/SPEC.md)
-
-The first implementation scanned the declaration list for every private name. An index by module and public name removed that cost. On a program with 1,024 procedures, the indexed checker used 5.29 ms less CPU than the compiler before the feature and 12.15 ms less than the first implementation. On the video decoder, encoder and collections checks, median CPU changed by less than 0.08 ms against the original compiler. Both compiler experiments used matched source and kept every process observation. [Compiler workloads, intervals and raw timings](results/compiler/private-procs/)
-
-The combined command added 3,792 `o200k_base` tokens of checked source. Its two modules still define their original 45 procedures verbatim. A nominal `RecodeInput` now distinguishes the compressed input from the older decode-only input. Before that change, a checked client could call the wrong closer and leak the 49-byte file identity allocation. Another client retained an encoder, replaced its source and truncated the old file. The shipping adapter ties release to the opened handle and admits one successful input per command. [Source counts and frozen revisions](results/recode/authoring/) · [Executable ownership witnesses](results/recode/native/)
-
-Checked code drove both codecs in a single process. On the two larger M5 clips the serial Vive command took 1.48× and 1.53× stock time. All 177 output pictures across the three clips matched stock. In four separately observed stock runs, the decoder and encoder together accumulated 1.69–1.70 CPU seconds per elapsed second while both threads were active. The checked command showed one active thread. Its standalone decoder and encoder each ran near stock elapsed time. This makes a frame that can move safely between workers a practical type-system requirement. [Paired throughput and full inputs](results/recode/bench-runs/a096baa/) · [Stage and thread measurements](results/recode/diagnostics/)
-
-On the Xeon, Vive took 0.957× and 0.977× stock time with one physical core, then 1.506× and 1.619× with two. On the M5, substituting a hand-written serial C scheduler while retaining the other 42 objects gave almost the same wall times as checked Vive. Both serial schedules passed the same 12 stock media cases and all 12 injected failures. [Linux affinity intervention](results/recode/diagnostics/linux/) · [Serial C control](authoring/recode/)
-
-Two checked workers now pass each complete `AVFrame` through a single-slot queue. A full-queue refusal returns the same picture to the sender, and an encoder refusal retains the original shell and all three plane buffers. On the larger M5 inputs the new command took 0.683× and 0.665× serial time, or 1.027× and 1.030× stock time. The checked changes use 3,423 `o200k_base` source tokens and the native host changes use 4,159. A generic checked mailbox can enforce moves locally. The actual thread launch and handoff still require private native functions specific to this transferable frame type. Expressing thread mobility and the obligation to join would let another media stage reuse this protocol. [Complete command and timings](results/recode/parallel/) · [Generic transfer experiment](recode/experiments/transfer/)
-
-Flipping compressed frames exposed the difference between owning a frame shell and having sole access to its pixels. The decoder can retain a reference picture after handing off that shell. The filter writes fresh planes and commits them only after the last checked row succeeds. An injected short span after 65 successful row writes preserved the decoder’s original image. This release reused the existing row without changing Vive source. Its native parsing, frame adapter and diagnostics grew by 740 net `o200k_base` tokens. A separate 371-token Core experiment traverses borrowed planes safely in either source row order, including padding. Its native caller still has to establish the real bounds and lifetime of each plane. [Product and measurements](results/recode/hflip/) · [Checked plane traversal](results/recode/hflip/plane-views/)
-
-A pending audio packet must be written through the specific writer that accepted it. Giving each handle a separate owner did not express that relationship. `PendingAudio` packages the packet with that writer. Both exits restore the writer and an empty packet shell. Core rejects substituting a second writer, writing the same packet twice or extracting it outside the declaring module. The checked command grew by 702 `o200k_base` tokens and reused 74 procedure bodies verbatim. Native adapters and CLI wiring grew by 1,595 tokens, including the queue and FFmpeg operations. Each host matched 56 output packets on three inputs whose streams ended independently. Checking the physical Matroska header exposed another responsibility of the native adapter. It now copies the global and selected tracks’ duration hints to output-owned metadata before releasing the input. The correction changed no generated Vive C. [Source accounting](results/recode/av/authoring/) · [Command, clock and timing evidence](results/recode/av/)
-
-Full-range YUV input exposed a rounding detail in the color conversion. The source expresses it with two checked in-place byte maps, 205 tokens including their comments; the recorded native run used the former C map emitter. Across two CPU architectures, both scalar and SIMD paths in libswscale agreed with the maps for every code value. The complete encoder produced the same packets as the libswscale control. [Range data and tested profiles](results/encode/range/) · [Whole-command measurements](results/encode/bench.md)
-
-QOI timings depend on both content and host. The larger noisy photo took 1.085 and 1.103 times stock encode time in two Xeon runs, with decode ratios of 0.619 and 0.615. The two M5 runs for the same input gave encode ratios of 0.966 and 0.985 and decode ratios of 1.017 and 1.009. The repeating pattern compresses differently and has its own rows. IMA’s tested stereo 1,024-byte blocks measured 1.031 times stock on M5, while mono measured 0.619. A source-level count or a process-startup benchmark cannot stand in for these paired callback results. [Xeon QOI](results/qoi/bench/linux-x86_64/) · [M5 QOI](results/qoi/bench/) · [IMA packet timings](upstream/ima.md)
-
-Composing the checked QTRLE decoder, optional horizontal flip and QOI encoder gave an end-to-end comparison on the same M5. Across the four 96-frame inputs and filter settings, the checked command took 0.959–0.995× stock FFmpeg’s time. Both implementations produced the same 121,082,044 compressed bytes across the six measured outputs. Independent image decoding recovered all 386 frames per implementation. Several timing intervals span parity. [Paired timing order, intervals and source revisions](results/transcode/qoi/bench.md) · [Functional runs and retained streams](results/transcode/qoi/)
-
-The combined release uses Core for complete PNG scanlines. In a separate three-way decoder build, the published Surface compiler at `1301137` lowered a bounded Paeth predictor to a callable Core function. FFmpeg invoked it 7,774 times across ordinary and Adam7 PNG/APNG rows. Its result matched stock and direct Core for all 16,777,216 byte triples. All 21 out-of-domain calls left the result word untouched. The matched Surface scalar took 150 source tokens versus 208 in Core under both tokenizers. The complete row remains in Core, and the comparison measures source length and behavior only. [Surface sources and registered decoder](surface/runtime.md) · [Core specification](../../core/spec/SPEC.md) · [Surface specification](../../surface/spec/SPEC.md)
-
-QuickTime Animation tests a different guarantee. A malformed delta can arrive while another consumer still holds the previous image. The checked decoder validates the packet before requesting a writable frame. A damaged delta preserved the prior image in the registered codec test, and the next valid frame decoded correctly. Repeating one RGB pixel at a time initially took 1.16–1.37× stock time on the M5. Using the existing packed stores to write eight pixels in three words brought repeat-only keys to 0.33–0.58× stock time on the M5 and 0.59–0.79× on the Xeon. Caching the color alone made the Xeon literal and mixed traces slower, so the final port also copies literal bytes in words. On a released 640×360 sparse delta the M5 took 1.028× the previous Vive time. [Original measurements](results/qtrle/) · [Selected loops and both-host comparisons](results/qtrle/opt/)
-
-The standalone packet probe expresses the transition from `EmptyPacket` to `Packet` and back with checked ownership. Its next read can reuse the shell only after the previous payload has been released. A reference-count probe observed that release before shell reuse or destruction. The long FLAC and Matroska scans went from 32,769 and 36,046 shell allocations to one each. Their paired median times were 0.983× and 0.988× the original probe, with both interquartile ranges crossing parity. Reading only selected audio took 0.974× (0.945–0.991). Stock pushed this selection into libavformat and read fewer packets than either Vive variant. [Ownership, failure paths and paired observations](packet_probe/README.md)
+Early `map` experiments used a separate C loop emitted by the compiler.
+Core `fc13a806` removed that path. For current compilation, consult the
+[native runtime boundary](../../core/runtime/README.md). The
+[original study at `6110b259`](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/ports/ffmpeg/language.md)
+retains the source counts, timings, unsuccessful designs and links to
+per-case results for their measured revisions. Use the
+[porting guide](PORTING.md) for a fresh profile.

@@ -16,16 +16,18 @@ buffer references, the hardware registry, the scheduler, AVExpr, libraries for
 I/O and floating-point functions, and diagnostics. The loopback registration
 setter and thread-name formatting remain at the C ABI.
 
-From the repository root, run the video suite with a configured stock build
-directory in `stock` and a scratch directory in `out`. The audio, subtitle and
+The audio, subtitle and
 native fixtures require a configuration with PCM, AAC, ASS, DVB subtitle and
 video encoding.
 
+Follow the [command test setup](../README.md#prepare-command-tests) to set `STOCK` and `WORK`.
+
 ```sh
-python3 ports/ffmpeg/fftools/qualify.py --stock-build "$stock" --out "$out" ffmpeg_encode
-python3 ports/ffmpeg/fftools/encode/check.py "$stock/ffmpeg" "$out/ffmpeg"
-python3 ports/ffmpeg/fftools/encode/check_media.py "$stock/ffmpeg" "$out/ffmpeg"
-python3 ports/ffmpeg/fftools/encode/check_native.py "$stock" "$out"
+CHECKED="$WORK/encode"
+python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --out "$CHECKED" ffmpeg_encode
+python3 ports/ffmpeg/fftools/encode/check.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg"
+python3 ports/ffmpeg/fftools/encode/check_media.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg"
+python3 ports/ffmpeg/fftools/encode/check_native.py "$STOCK" "$CHECKED"
 ```
 
 The native fixture sends encoded subtitle packets through a real scheduler and

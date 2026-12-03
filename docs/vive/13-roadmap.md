@@ -1,6 +1,6 @@
 # Build plan, backlog and risks
 
-The immediate priority is now [G0-G2 in the first-principles review](17-first-principles.md#a-falsifiable-next-implementation-plan): numeric contracts, domain-directed inference, and a held-out familiar/compact/structured authoring pilot. Complete these before freezing production syntax or numeric defaults. Re-evaluate memory, specialization and backend costs through the same measured gates. The intervals below describe larger engineering phases, not a reason to skip those experiments.
+This roadmap records the initial milestones and estimates. The [first-principles review](17-first-principles.md#a-falsifiable-next-implementation-plan) prioritized numeric contracts, inference and a held-out authoring pilot before a syntax decision. To find the next implementation task, consult the [Surface plan](../../surface/PLAN.md) or the [Core plan](../../core/PLAN.md).
 
 Effort ranges below are estimates for two experienced compiler/systems engineers plus part-time database/testing review. They are calendar ranges assuming sustained work, available target runners and reusable dependencies, not commitments. Staffing or required guarantees can change them substantially. Work proceeds around uncertainties before a broad implementation.
 

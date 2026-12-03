@@ -4,6 +4,17 @@
 
 The word-vector provider validates the range and reserves once through the same checked token used by the generic clone API. If capacity was already sufficient, it uses `buffer.extend_within`. If reserve grew the backing, it initializes the tail and calls `buffer.copy_within`. Generic element cloning continues through the caller’s token, including partial progress. [Vector source](../../std/vector_extend_within.vive) · [Rust range and ownership checks](../vector-extend-within/README.md)
 
+## Check the copied bits
+
+From `core/`, with the [Core tools](../README.md) built and GCC with ASan/UBSan installed, run
+
+```sh
+work=$(mktemp -d)
+CC=gcc lake env python3 bench/scalar-extend/check.py "$PWD" "$work/append"
+```
+
+The [runner](check.py) compares accepted and refused ranges against the original input for words, f32 and f64. The floating-point cases include signed zero and NaN payloads. It checks the resulting bits in release, sanitizer and selected reference runs. On success it writes `$work/append/qualification.json`, including the issuing revision and the [checked example](../../spec/examples/storage-scalar-extend.vive) returning 323. For the public vector operation see [extending from a range](../vector-extend-within/README.md).
+
 ## Original elapsed comparison
 
 The compiler implementation at `d0692faa` and the library client at `736caa089` ran with the original `904a86cb` vector source on an Intel Xeon Platinum 8573C. The native worker includes range validation, reservation and scalar writes. Setup and final observation occur outside the interval. Each cell used eight admitted alternating pairs across two code layouts. The 40 cells had 832 native process observations and 320 admitted pairs. The source records 930 Rust word histories, 990 allocator denials, 48 Reference executions and independent scalar bit comparisons for all three element types. [Paired elapsed nanoseconds](results/hybrid-elapsed.tsv) · [Instruction counts](results/hybrid-instructions.tsv)

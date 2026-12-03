@@ -1,6 +1,6 @@
 # From tiny kernels to pinned DefraDB baselines
 
-This follow-up builds the real pinned applications, inspects retained code, and implements the first Defra-specific arithmetic primitive. Application baselines, scalar-kernel results and full database parity are separate evidence. No candidate full database exists; no feature-equivalent deployment reduction has been established.
+The baseline study built the Go and Rust applications at the revisions below, inspected the code in the resulting binaries and tested a single arithmetic operation from the database. The CLI builds enabled different features, so their sizes cannot establish a saving at equivalent functionality. For components with runnable Vive implementations, see the [DefraDB port](../../ports/defradb/README.md).
 
 ## Fixed sources and toolchains
 
@@ -182,6 +182,8 @@ Reproduce with `.venv/bin/python experiments/defra_counter_ffi.py`. [Fixture/bui
 4. Compare shared/hybrid code generation and workload-selected specialization on real query/storage kernels, retaining tuned Rust as the control.
 
 ## Reproduction
+
+Start in a disposable copy of the Vive repository with a Python environment in `.venv`. The commands fetch both database sources and toolchains, write reports under `docs/vive/results/` and regenerate this page. For the counter probe alone, see the [experiment guide](../../experiments/README.md).
 
 ```bash
 # Create isolated checkouts; do not replace an existing working directory.

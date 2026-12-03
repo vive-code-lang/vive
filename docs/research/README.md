@@ -1,83 +1,68 @@
 # Vive research
 
-Research that spans the language, compiler, runtime and agent workflow belongs
-here. Each study distinguishes inspected source, tested behavior, modeled
-guarantees and proposed work. The implementation plans remain with their layers. Use the scope and state column to distinguish completed measurements, bounded qualifications and unresolved proposals. A study can retain a finished experiment while its proposed design remains open; follow the linked module guide for current behavior.
+Use this collection to trace a language or compiler decision back to its question, alternatives and evidence. For the rule that applies to a program today, start with the [Surface specification](../../surface/spec/SPEC.md) or the [Core specification](../../core/spec/SPEC.md). For work in progress, use the [Surface plan](../../surface/PLAN.md) or the [Core plan](../../core/PLAN.md).
+
+## Follow a decision
+
+The [type system RFCs](type-system-rfcs.md) pair each original proposal with the behavior that shipped. For example, RFC 04 asks how a server can prevent an early acknowledgement. The [journal implementation](../../examples/durable-kv/journal/journal.vive) issues a receipt after writing and syncing. The [proof](../../core/Vive/Examples/DurableKV/Journal.lean) follows the reported writes and sync on the same file. Persistence depends on what the provider and filesystem actually do. The [qualification report](../../benchmarks/results/2026-12-02-formal/README.md) identifies the programs, compiler revisions and machines that were checked.
+
+Read the studies below at their recorded revisions. A source review can explain a mechanism. A replay shows what happened on the selected inputs. A theorem states a property under its premises. For a new program, [inspect its own proof coverage](../../core/design/checked-declarations.md#check-proof-coverage). For a new performance comparison, start with the [benchmark suite](../../benchmarks/README.md).
 
 ## Compiler, optimizer and native code
 
-| Study | Scope and state |
+To inspect a decision in your checkout, use the [optimizer workflow](../../core/tools/optimizer.md). For a package with both languages, follow the [package guide](../../core/design/packages.md).
+
+| Question | Studies |
 | --- | --- |
-| [Type system RFCs](type-system-rfcs.md) | Accepted proposals, current implementations and the scope of their proofs. |
-| [AI-assisted proof and compiler research](ai-assisted-verification.md) | Three Astra reviews, primary-source scope and a staged Surface/Core plan for fixed proof obligations, refusal-preserving optimization and repair-first syntax; no implementation or benchmark claim |
-| [Math corpus coverage and Vive design experiments](math-corpus-coverage/README.md) | Source ledger for the pinned OpenAI and Google releases, correction and proof-scope notes, and proposed Surface/Core experiments with independent controls |
-| [Second Fable direction review](fable-second-review.md) | Resumed Fable 5.2 max consultation completed; corrected module/native recommendations preserve unread-source and estimated-claim limits |
-| [Lean binding derivation](lean-surface-contract-derivation.md) | Current-source follow-up: derive mechanical declarations while preserving explicit refinements and policy; second Fable run exhausted quota without a report |
-| [Mixing Surface and Core in one package](surface-core-interop.md) | Implemented bidirectional calls, stable declarations and separate compilation. The original UTF-8 code generation control and linked package tests distinguish proposal from qualification. |
-| [Native library layout](native-library-layout.md) | Same-object linker size controls: 14,736 to 5,832 bytes in one word worker; mapping policy differs, no default/performance/deployment claim |
-| [Independent Fable direction review](fable-direction-review.md) | Verified Fable 5.2 source review with corrected dispositions: shared call plans first; cleanup, authoring, carrier and sharing experiments remain bounded candidates |
-| [Core compiler design review](core-compiler-design-review.md) | Checked loop semantics, typed lowering plans, SSA fact ownership and the Core/LLVM boundary, informed by the measured byte-fold change. |
-| [Linear-space compiler algorithms](compiler-scaling-design.md) | The [implementation and scaling measurements](../../benchmarks/results/2026-11-14-linear-compiler/README.md) cover type admission, SSA, bounds and package loading. The design records the outstanding whole-build memory bounds. |
-| [Embedded build inputs](embedded-build-inputs/README.md) | Six isolated warm/cold/fix controls reproduce missing include invalidation; focused Core fix owned by Jeff, no existing-artifact staleness or speed claim |
-| [Qualification dependencies](qualification-footprints.md) | Proposed command-specific installation/provider profiles and causal invalidation controls; existing exact-tree policy remains unchanged |
-| [Generated control depth](generated-control-depth.md) | Retained rustc parser-stack failure on checked Surface/Core output; explicit tool-envelope replay and proposed renderer-depth controls, without performance or default-stack qualification |
-| [Core optimization and standard-library representations](optimization-policy.md) | Proposed storage and value analyses, loop and scan abstractions, and target-aware decisions grounded in the 44-case native suite |
-| [Trusted tool installations](trusted-tool-installations.md) | Relocatable producer/query selection; tool trust, provenance and fresh admission stay separate; proposed installation gates only |
-| [Cross-root native sharing](cross-root-native-sharing.md) | Source review of separate root lowering and internal export-local wrappers; matched LTO and joint multi-root planning remain unselected experiments |
-| [Native code ownership and runtime qualification](native-code-boundary.md) | Core, standard-library and application-port ownership and qualification boundaries. |
+| How do Surface and Core call each other? | [Mixed packages](surface-core-interop.md) follows a UTF-8 example from the original design to separately compiled callers. |
+| When can an agent help construct a proof? | [AI-assisted verification](ai-assisted-verification.md) proposes witnesses that an independent checker can validate. The [math corpus study](math-corpus-coverage/README.md) links the source reviews, proposed experiments and completed replays. |
+| How does the compiler decide which loop to emit? | The [compiler design review](core-compiler-design-review.md) traces a CRC loop. The [optimization policy](optimization-policy.md) explains how legality, cost and library guarantees enter the choice. |
+| What makes a build expensive or fragile? | [Compiler scaling](compiler-scaling-design.md) examines memory growth. [Generated control depth](generated-control-depth.md) traces a downstream parser failure. [Embedded inputs](embedded-build-inputs/README.md) reproduces a missed rebuild after an include changed. |
+| What belongs in a native adapter? | [Native code ownership](native-code-boundary.md) follows byte operations, codec APIs, file descriptors and independent test oracles across the boundary. |
+| Can several exports share code? | [Cross-root sharing](cross-root-native-sharing.md) compares separate exports with link-time optimization. [Library layout](native-library-layout.md) measures how linker placement affects delivered bytes. |
 
 ## Language values, storage and ownership
 
-| Study | Scope and state |
+For everyday use, see [Surface resource handling](../../surface/RESOURCES.md) and the [Core library](../../core/std/README.md). For the underlying judgments, see [Core typing](../../core/design/explicit-typing.md).
+
+| Question | Studies |
 | --- | --- |
-| [Values, use contracts and call transport](value-use-and-call-transport.md) | Independent Astra/Opus review and resolved corrections; staged Core/Surface work with existing defaults preserved |
-| [Read, identity and capture controls](read-contract-controls.md) | First bounded S1 comparison of explicit snapshot/place/stable-shallow policies; finite model only, no new language default |
-| [Pinning, places and duties](pinning-and-duty-controls.md) | Explicit handle/place/loan and exact protocol-duty histories with separately frozen additions; prospective finite models, not compiler admission |
-| [Object-model controls](object-model-controls.md) | Source, tool pins, failed predictions, fresh replay and finite actual-Core summary checks; no native theorem or performance claim |
-| [Stored resource outcomes](stored-resource-outcomes.md) | Core library and separate inline research; custody, scope, refusal and fault gates before any Surface storage extension |
-| [Read-only word-span entry](readonly-word-spans.md) | Qualified bounded Source/Core/Reference/native connector; raw carrier versus element-domain validity, scalar limits, host duties and retained independent evidence |
-| [Checked projection catalogs](checked-projection-catalogs.md) | Bounded private groups are implemented and qualified; [complete accounting](../../surface/tests/projection-catalog/accounting/README.md) misses the minimum 2× gate, with broader catalogs still proposed |
-| [Signed domain admission](signed-domain-admission.md) | Source-reviewed Core support and unresolved Surface semantic and transport work; no new signed default. |
+| What does a caller pass when it reads or moves a value? | [Value use and call transport](value-use-and-call-transport.md) develops the design. [Read policies](read-contract-controls.md), [pinning and duties](pinning-and-duty-controls.md) and [object-model controls](object-model-controls.md) test where the alternatives produce different observations. |
+| Where can checked arithmetic refuse? | [Conversion operands](domain-conversion-operands.md) explains which domain checks the intermediate expression. [Operation constants](operation-constants-and-value-bounds.md) traces a lowering defect exposed by a large literal. [Full-word arithmetic](full-word-checked-arithmetic.md) and [signed domains](signed-domain-admission.md) record the early proposals. |
+| How can a library lend data without giving up ownership? | [Word spans](readonly-word-spans.md) follows a read-only input into an export. [Resident word loans](resident-word-loans.md) follows one element borrowed from its parent. [Byte windows](byte-window-resource-boundary-2026-10-30/README.md) examines which bounds the library establishes. |
+| Which borrowed inputs can joined workers share? | The October 30 source reviews trace [incoming word spans](incoming-word-spans-2026-10-30/README.md), [scalar references and slices](incoming-scalar-views-2026-10-30/README.md) and [generic readers](generic-joined-views-2026-10-30/README.md). |
+| Who owns a resource inside a returned variant? | [Stored outcomes](stored-resource-outcomes.md) compares library and inline representations. The [payload correction](stored-payload-guard-correction.md) identifies the match that checks the selected scalar field. [Consuming call inputs](owning-variant-call-inputs.md) records a caller that the inspected compiler refused. |
 
 ## Operations, resources and host boundaries
 
-| Study | Scope and state |
+For current interfaces, see the [Core resource](../../core/std/resource.md), [OS](../../core/std/os.md) and [synchronization](../../core/std/sync.md) guides.
+
+| Question | Studies |
 | --- | --- |
-| [Checked async operation contracts](async-operation-contracts.md) | Nuclei source research and independent Opus 5.5 xhigh review; staged cancellation, completion and buffer-custody work; no async/runtime adoption |
-| [Write progress and terminal custody](write-progress-and-terminal-custody.md) | Buffered-writer contract selection: zero-progress refusal, known prefixes, uncertainty and consumed terminal errors; eight-history profile qualified separately; broader progress remains open |
-| [Consuming owners and multi-arm result bindings](owning-variant-call-inputs.md) | Concrete Source binder gap versus an authored Core factory workaround; prospective uncertainty cases, no admission or runtime result |
-| [Query cancellation ownership](query-cancellation-ownership.md) | Parent-death, supervisor and cgroup alternatives; six proposed leaf controls; no changed runtime approval or cancellation execution |
-| [Operation-contract corpus](operation-contracts.md) | Prospective S1 owned-read histories, intermediate access/custody observations and explicit unresolved shutdown; Surface/OS adapters pending |
-| [Operation source boundary](operation-source-boundary.md) | Core-reviewed S5 boundary for exact views and split duties; private terminal and whole-operation forwarding subsets are implemented; branch plans have separate internal qualification, while owning Surface bodies and OS adapters remain pending |
-| [Complete operation composition](operation-composition.md) | D60 qualifies one private lexical client with explicit incoming roles and static handlers; original unequal-frame forms still refuse; stored alternatives and physical I/O remain separate |
-| [Borrowed bytes and library outcomes](borrowed-byte-calls.md) | Internal word/byte, mutation and host-publication evidence; 432 actual FFmpeg packet histories with 288 complete checked records matching stock; normal admission and matched cost gates remain pending |
-| [Borrowed host contracts for ordering](host-ordering-contracts.md) | Separate S2/S5 host-schema, outcome, lifetime/stability and original-object connector plan; metadata completeness does not admit host objects into Source |
+| Who has access to a buffer while an operation is pending? | The [async design](async-operation-contracts.md) motivates the [owned-read histories](operation-contracts.md). The [source boundary](operation-source-boundary.md) and [operation composition](operation-composition.md) trace the duties through one private caller and its handlers. |
+| What can a caller know after an interrupted write or cancelled query? | [Write progress](write-progress-and-terminal-custody.md) distinguishes a known prefix from an uncertain write. [Query cancellation](query-cancellation-ownership.md) follows the process responsible for settling a child. |
+| How does Vive read data owned by another library? | [Borrowed bytes](borrowed-byte-calls.md) follows FFmpeg packets. [Host ordering](host-ordering-contracts.md) follows DefraDB records. [Host declaration identity](host-kind-metadata.md) explains how the compiler recognizes a host record with the same fields as an ordinary record. |
 
 ## Source studies and agent workflows
 
-| Study | Scope and state |
+For current editing commands, use the [Surface editing guide](../../surface/EDITING.md). The [Surface research map](../../surface/RESEARCH.md) links experiments specific to that frontend.
+
+| Question | Studies |
 | --- | --- |
-| [Bend 2 source study](bend-2-source-study.md) | Pinned checker/kernel/codegen/runtime/history review, eight local probes and bounded cross-layer experiments; no Bend backend or runtime adoption |
-| [Authored origins through elaboration](authored-origin-correspondence.md) | Pinned Rust MIR, MLIR and Clang source review; explicit source/lookup/lineage/final-Binding distinctions for a default-off internal Surface experiment, with no public authority or native proof |
-| [Agent authoring and deployment](agent-authoring-and-deployment.md) | Prior art and experiments connecting compact agent decisions, checked editing and code sharing; candidates and measured subsets stay distinct |
-| [Staged schema maintenance](staged-schema-maintenance.md) | Source-only Surface/Core task candidate separating count, flush/sync order, consuming close and publication; no registered study or runtime result |
-| [Future leads](future.md) | Deferred work, including ra-jit-style incremental compilation after feature/performance gates |
+| Which source facts should an editor return? | [Authored origins](authored-origin-correspondence.md) traces locations through elaboration. [Checked context](checked-context-provenance.md) examines which inputs produced a reply. [Projection catalogs](checked-projection-catalogs.md) measures the cost of sharing repeated facts. |
+| When can a tool reuse a previous result? | [Trusted installations](trusted-tool-installations.md) and [qualification dependencies](qualification-footprints.md) review tool selection and invalidation. The N07 study has a [frozen protocol](n07-guard-comparison.md), [measurements](results/n07-guard-comparison/README.md) and [replay guide](qualification_guard/README.md) for repeated input checks. |
+| Do smaller edits save work on a complete task? | [Agent authoring and deployment](agent-authoring-and-deployment.md) separates edit size from program size. [Schema maintenance](staged-schema-maintenance.md) proposes a task with observable write, sync and close operations. |
+| Which ideas informed the design? | The [Bend 2 source review](bend-2-source-study.md) examines the checker and runtime. The [first Fable review](fable-direction-review.md), [binding study](lean-surface-contract-derivation.md) and [resumed review](fable-second-review.md) document the recommendations and their corrections. [Deferred research](future.md) records when to revisit live updates. |
 
 ## Retained research and evidence
 
-The earlier research series and experiment bundles keep their recorded locations
-so source pins, reproduction scripts and historical result paths stay together.
-Use this index to find the cross-layer material without duplicating it.
+The [original feasibility atlas](../vive/index.md) covers the [100-language audit](../vive/02-language-audit.md), [first principles](../vive/17-first-principles.md), [architecture](../vive/04-architecture.md) and [recovered Surface/Core design](../vive/20-vive-2-design.md). Start with the relevant original study if you need its inputs or assumptions.
 
-| Collection | Read first |
+| Collection | Original studies |
 | --- | --- |
-| Language design and prior art | [100-language audit](../vive/02-language-audit.md), [first principles](../vive/17-first-principles.md), [architecture](../vive/04-architecture.md) |
-| Resource and concurrency guarantees | [Recovered Surface/Core design](../vive/20-vive-2-design.md), [resources and SSH](../vive/07-resources-and-ssh.md), [parallelism](../vive/08-parallelism.md) |
-| Binary size and deployment | [Size studies](../vive/14-size-optimization.md), [deployment](../vive/09-deployment-and-size.md), [evaluation](../vive/11-evaluation.md) |
-| Application research | [DefraDB source investigation](../vive/research/defradb-2026-10-25/README.md), [substitution study](../vive/research/defradb-substitution.md) |
-| Formal evidence | [Independent Lean model](../vive/19-lean-core.md), [Core guarantee boundaries](../../core/DESIGN.md) |
+| Resources and concurrency | [Resource and SSH fixtures](../vive/07-resources-and-ssh.md) · [Parallelism](../vive/08-parallelism.md) |
+| Binary size and deployment | [Size experiments](../vive/14-size-optimization.md) · [Deployment](../vive/09-deployment-and-size.md) · [Evaluation protocols](../vive/11-evaluation.md) |
+| Applications | [DefraDB investigation](../vive/research/defradb-2026-10-25/README.md) · [Substitution study](../vive/research/defradb-substitution.md) |
+| Formal models | [Independent Lean machine](../vive/19-lean-core.md) · [Core design and guarantees](../../core/DESIGN.md) |
 
-Layer-specific syntax, decisions and active progress belong in
-[`surface/`](../../surface/README.md) and [`core/`](../../core/README.md).
-Tests and raw measurements stay beside the code or in their established result
-bundles. Broad new research goes here and links to the relevant development phase.
+For a missing payload, follow the [artifact restoration guide](../artifacts/README.md#restore-evidence) from the study's recorded group. When adding a cross-layer study, link it under the question it answers, identify the revision and observation, and link the guide that owns any resulting behavior. Follow the [documentation standard](../documentation.md) for changes to that guide.

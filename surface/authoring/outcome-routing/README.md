@@ -81,6 +81,12 @@ These are prior-art lessons, not novelty claims. Exact nominal joins, zero-value
 failures, same-typed outer/inner roles, stable legacy tags and explicit operation
 order remain necessary. Neither a value product nor a policy chooses cleanup.
 
+To recount the historical inputs, use a clean checkout of
+[`92eb9f31`](https://github.com/vive-code-lang/vive/tree/92eb9f316adf7dd64f03563ac5ea1717749bd033) with its
+Git history. The counter checks the candidate controls against their execution revisions.
+Run from that checkout's root with `surface/authoring/requirements.txt`
+installed in `.venv`.
+
 ```sh
 .venv/bin/python surface/authoring/outcome-routing/survey.py --output /tmp/vive-sites.json
 .venv/bin/python surface/authoring/outcome-routing/count.py --output /tmp/vive-routing.json
