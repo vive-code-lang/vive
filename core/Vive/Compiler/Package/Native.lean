@@ -50,6 +50,7 @@ structure Node where
   concrete : Bool
   privateWorker : Bool
   materialized : Bool
+  scalarLeaf : Bool
   saves : Bool
   calls : List String
   price : Option Nat
@@ -119,11 +120,15 @@ private def nativeReferences (byName : Std.HashMap String CheckedProc) (workers 
 
 /-- Count distinct owning procedures before optional body imports. Several
     calls from one procedure and a helper's own recursion keep the same owner. -/
-private def objectRoots (byName : Std.HashMap String CheckedProc) (workers : List String) (exports : List String)
+private def objectRoots (byName : Std.HashMap String CheckedProc) (workers exports hostLeaves : List String)
     (dependencies : CheckedProc → List String) (objects : Std.HashMap String (List String))
     (closed : Bool) : List String := Id.run do
   let materialized := Std.HashSet.ofList workers
-  let required := (nativeReferences byName materialized objects).insertMany exports
+  let mut required := (nativeReferences byName materialized objects).insertMany exports
+  let mut leaves : Std.HashSet String := {}
+  for n in hostLeaves do
+    if leaves.contains n then required := required.insert n
+    leaves := leaves.insert n
   -- Compiler-generated local bodies inherit their concrete caller. A second
   -- caller changes their owner to none, which propagates sharing to their callees.
   let mut callers : Std.HashMap String (Option String) := {}
@@ -140,7 +145,8 @@ private def objectRoots (byName : Std.HashMap String CheckedProc) (workers : Lis
       callers := callers.insert n next
       unless materialized.contains n do pending := (n,next) :: pending
   return workers.filter fun n =>
-    (!closed && !byName[n]!.decl.isPrivate) || required.contains n || callers[n]?.join.isNone
+    if leaves.contains n then required.contains n || callers.contains n
+    else (!closed && !byName[n]!.decl.isPrivate) || required.contains n || callers[n]?.join.isNone
 
 private def recordsFor (program : Checked) (roots : List Ty) : Result (List Record) := do
   let types ← Native.reachableTypes program roots
@@ -218,6 +224,8 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
       !unsafeWorkers.contains n, !isolation.blocked.contains n, none, grants.getD n []⟩ : LinkedWorker)
   let residents := Std.HashMap.ofList g.residentEdits
   let dependencies := fun (q : CheckedProc) => calls q ++ (residents[q.decl.name]?).toList.map (·.target)
+  let scalarLeaf := fun (q : CheckedProc) =>
+    (dependencies q).isEmpty && q.decl.slots.all (·.ty.isScalar)
   let nodes := g.procs.map fun q =>
     let n := q.decl.name
     let inst := instances[n]?
@@ -225,11 +233,15 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
          generatedTypes := if inst.isSome then [] else q.decl.args.map (·.ty),
          providers := bindings.getD n [],
          privateWorker := q.decl.isPrivate, materialized := q.decl.nativeLeaf.isNone,
+         scalarLeaf := scalarLeaf q,
          price := if q.decl.cold || q.decl.nativeLeaf.isSome then none else some q.code.size,
          saves := closed && saves q, calls := dependencies q : Node})
   let entries := match selection with
     | some s => s.boundaries.filter byName.contains
-    | none => objectRoots byName workers (published ++ exports.map exportRoot) dependencies objects closed
+    | none =>
+      let (leaves, others) := exports.partition fun e => e.host && scalarLeaf byName[exportRoot e]!
+      objectRoots byName workers (published ++ others.map exportRoot) (leaves.map exportRoot)
+        dependencies objects closed
   let boundaries := Std.HashSet.ofList entries
   let selected := selection.map fun s => Std.HashSet.ofList s.selected
   let wanted := fun n => selected.all (·.contains n)
@@ -292,17 +304,20 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     unless entry.host && wanted entry.symbol do continue
     let root := exportRoot entry
     let q := byName[root]!
-    let worker := fact root
-    let wrapper := worker.body
+    -- A sole host of a scalar leaf owns its definition. Sliced replans
+    -- retain the global boundaries, even when other callers are out of view.
+    let direct := !boundaries.contains root
+    let wrapper := if direct then Body.pack q else (fact root).body
     let records ← recordsFor g (wrapper.decl.slots.map (·.ty))
     let host := {
       symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true, optimize, debugDirs?, entryRanges := entry.entryRanges
       runtime := (env.getD root 0) &&& 9 != 0 || q.decl.args.head?.any (·.ty == .owner)
       bodies := [wrapper], records
-      effects := [(root,worker.effects)], residents := [], imports := [] : Recipe}
+      effects := if wrapper.decl.nativeLeaf.isSome then [(root,(fact root).effects)] else []
+      residents := [], imports := [] : Recipe}
     if symbols.contains host.symbol then throw s!"duplicate export symbol '{host.symbol}'"
     symbols := symbols.insert host.symbol
-    uses := (host.symbol,if q.decl.nativeLeaf.isSome then ⟨[root],[],[]⟩ else ⟨[],[root],[]⟩) :: uses
+    uses := (host.symbol,if direct then ⟨[root],[],[]⟩ else ⟨[],[root],[]⟩) :: uses
     recipes := host :: recipes
   let reads := if named.isEmpty then names.toList.map Prod.fst else (Std.HashSet.ofList (named.map (·.1.name))).toList
   return {units := recipes, reads, nodes, uses, facts := entries.map fun n => (n, fact n),

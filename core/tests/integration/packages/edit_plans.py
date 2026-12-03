@@ -54,6 +54,16 @@ end
     assert value(lib, "other", 10) == (True, 11)
     assert "vive_other" not in refusal["planned"], refusal
 
+    # The host owns the leaf until another procedure calls it.
+    leaf = source.read_text().replace("add out n 1", "add out n 2")
+    source.write_text(leaf)
+    edit = build(work, "leaf")
+    assert edit["objects"] == ["vive_other"], edit
+    assert value(ctypes.CDLL(edit["output"]), "other", 10) == (True, 12)
+    source.write_text(leaf.replace("call read<word> n copied out ?", "call other n out ?", 1))
+    lib = ctypes.CDLL(build(work, "shared-leaf")["output"])
+    assert value(lib, "a", 10) == value(lib, "other", 10) == (True, 12)
+
 
 def loop(work):
     (work/"vive.toml").write_text('[package]\nname="sum"\nversion="1"\n[exports]\ntotal="vive_total"\n')
