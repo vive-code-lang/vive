@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Mapped.Worker.Syntax
+import Vive.C.Mapped.Worker.Products
 
 namespace Vive.C.Mapped.Body.Parser
 open Scalar (Tokens)
@@ -13,7 +13,7 @@ def recordType : Tokens → Option (String × Tokens)
     return (alias,rest)
   | _ => none
 
-def typeName : Tokens → Option (CType × Tokens)
+def typeName (types : Products) : Tokens → Option (CType × Tokens)
   | .name "uint64_t" :: rest => some (.word,rest)
   | .name "bool" :: rest => some (.flag,rest)
   | .name "vv_bytes" :: rest => some (.text,rest)
@@ -21,31 +21,37 @@ def typeName : Tokens → Option (CType × Tokens)
   | .name "const" :: rest => do
     let (ty,.symbol "*" :: rest) ← recordType rest | none
     return (.object ty,rest)
+  | .name alias :: ts => do return (.product alias (← types.lookup alias),ts)
   | _ => none
 
-def declaration (param : Bool) (ts : Tokens) : Option (Variable × Tokens) := do
-  let (ty,rest) ← typeName ts
+def declaration (param : Bool) (ts : Tokens) (types : Products := []) : Option (Variable × Tokens) := do
+  let (ty,rest) ← typeName types ts
   let (ptr,rest) := match rest with
     | .symbol "*" :: .name "restrict" :: tail | .symbol "*" :: .name "VV_RESTRICT" :: tail => (true,tail)
     | tail => (false,tail)
   let .name id :: rest := rest | none
   guard ((param || !ptr) && Scalar.Lexer.identifier id)
-  return (⟨id,ty,ptr⟩,rest)
+  return (⟨0,id,ty,ptr⟩,rest)
 
-private def locals : Nat → Tokens → Vars × Tokens
+private def locals (types : Products) : Nat → Tokens → Vars × Tokens
   | 0,ts => ([],ts)
-  | n+1,ts => match declaration false ts with
+  | n+1,ts => match declaration false ts types with
     | some (x,.symbol ";" :: rest) =>
-      let (vs,rest) := locals n rest
-      (x :: vs,rest)
+      match if x.name.startsWith "s" then (x.name.drop 1).toNat? else none with
+      | some slot =>
+        let (vs,rest) := locals types n rest
+        ({x with slot} :: vs,rest)
+      | none => ([],ts)
     | _ => ([],ts)
 
-private def signature : Tokens → Option (String × Vars × Tokens)
-  | .name "bool" :: ts => Scalar.Parser.functionHeadWith (declaration true) ts
+private def signature (types : Products) : Tokens → Option (String × Vars × Tokens)
+  | .name "bool" :: ts => do
+    let (name,params,rest) ← Scalar.Parser.functionHeadWith (fun ts => declaration true ts types) ts
+    return (name,params.zipIdx.map (fun (v,i) => {v with slot := i}),rest)
   | _ => none
 
-def declarations : Scalar.Parser.Declarations Variable :=
-  ⟨signature,fun ts => locals ts.length ts,Variable.name⟩
+def declarations (types : Products) : Scalar.Parser.Declarations Variable :=
+  ⟨signature types,fun ts => locals types ts.length ts,Variable.name⟩
 
 def place (ts : Tokens) : Option (Scalar.Place × Tokens) := do
   let (.outer p,rest) ← Scalar.Parser.object {} ts | none

@@ -63,10 +63,11 @@ theorem place (base : Placement.prepare p es trusted summaries objects archive c
   have first : Workers.prepare p (rootsFor (some s) es) trusted archive = .ok w := by
     change Workers.prepare p s.roots _ _ = _
     rw [roots]; exact original
+  have hosts := Layout.change_mask original ok (Selection.mask (some s))
   cases done
   have same := convention prev banks
   unfold Placement.prepare
-  simp only [first,bind,Except.bind,ok,faults,grants,concurrent,isolated,same,writes]
+  simp only [first,bind,Except.bind,hosts,faults,grants,concurrent,isolated,same,writes]
   rfl
 
 theorem prepare (base : Placement.prepare p es trusted summaries objects archive closed none = .ok l)

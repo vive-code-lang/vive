@@ -7,7 +7,7 @@ namespace ViveProofs.ABI.Mapped.Bodies
 open Vive.Core Native.MappedC Native.MappedC.Bodies Reference
 open Vive.C.Mapped.Body (Cells Space Invocation)
 variable {schema : Schema} {space : Space} {mem : Memory} {r : Row} {c : Cells} {s out : Slots}
-variable {src dest : Context} {xs : List Nat} {call : Invocation}
+variable {src : Context} {dest : Receiver} {xs : List Nat} {call : Invocation}
 
 theorem Holds.within (have_ : Holds schema space mem r c s) (mem_ : (i,t) ∈ r) : i < s.size := by
   obtain ⟨_,_,_,sy⟩ := (have_ mem_).present
@@ -22,11 +22,11 @@ theorem restored_size (s : Slots) (xs : List Nat) (out : Slots) :
     (SlotTransfer.restored s xs out).size = s.size := by
   simp [SlotTransfer.restored,restoreArgs_size,moveArgs_size]
 
-theorem entered (send : passes src dest r xs call) (current : Holds schema space mem r c s) :
-    call.ready c ∧ (entrySlots dest.proc (SlotTransfer.actuals s xs)).size = dest.proc.decl.slots.length ∧
-      Holds schema space mem (inputs dest.proc) (call.passed c) (entrySlots dest.proc (SlotTransfer.actuals s xs)) := by
+theorem passed (send : passes src dest r xs call) (current : Holds schema space mem r c s) :
+    call.ready c ∧ (SlotTransfer.actuals s xs).size = dest.proc.decl.args.length ∧
+      Holds schema space mem (inputs dest.proc) (call.passed c) (SlotTransfer.actuals s xs) := by
   obtain ⟨_,_,size,_,ready,items⟩ := send
-  refine ⟨?_,entry_size (by simpa using size),?_⟩
+  refine ⟨?_,by simpa using size,?_⟩
   · intro a h
     rcases ready a h with addr|⟨⟨i,t⟩,fact,rfl⟩
     · exact .inl addr
@@ -38,11 +38,23 @@ theorem entered (send : passes src dest r xs call) (current : Holds schema space
     split at supply <;> try contradiction
     rename_i a pos
     have room := current.within supply.2
-    rw [SlotTransfer.entered_slot supply.1 room]
+    rw [SlotTransfer.actuals_slot supply.1 room]
     simpa [Invocation.passed,pos] using current supply.2
 
+theorem entered (send : passes src dest r xs call) (current : Holds schema space mem r c s) :
+    call.ready c ∧ (entrySlots dest.proc (SlotTransfer.actuals s xs)).size = dest.proc.decl.slots.length ∧
+      Holds schema space mem (inputs dest.proc) (call.passed c) (entrySlots dest.proc (SlotTransfer.actuals s xs)) := by
+  obtain ⟨ready,sz,live⟩ := passed send current
+  refine ⟨ready,entry_size sz,?_⟩
+  intro i ty fact
+  have inside := live.within fact
+  simpa [entrySlots,Array.getElem?_append_left inside] using live fact
+
+def Same (dest : Receiver) (before after_ : Vive.C.Mapped.Body.Cells) :=
+  ∀ i, dest.fixed i → after_ i = before i
+
 private theorem retained (how : route dest call i j)
-    (kept : Vive.C.Mapped.Body.Same dest.worker (call.passed c) child) :
+    (kept : Same dest (call.passed c) child) :
     call.restore c child i = child j := by
   rcases how with ptr | ⟨none_,fixed,pos⟩
   · simp [Invocation.restore,ptr]
@@ -51,7 +63,7 @@ private theorem retained (how : route dest call i j)
 
 theorem restored (size : s.size = src.proc.decl.slots.length) (sent : restores src dest r xs call b k)
     (current : Holds schema space mem r c s)
-    (kept : Vive.C.Mapped.Body.Same dest.worker (call.passed c) child)
+    (kept : Same dest (call.passed c) child)
     (returned : Holds schema space mem (results dest.proc b) child out) :
     Holds schema space mem (src.row k) (call.restore c child) (SlotTransfer.restored s xs out) := by
   intro i t hit

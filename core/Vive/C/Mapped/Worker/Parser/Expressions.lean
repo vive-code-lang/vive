@@ -51,6 +51,7 @@ private def direct (ty : CType) (path : Path) : Option Projection :=
   | .text => some (.descriptor true path)
   | .sequence => some (.descriptor false path)
   | .word => some (.word path)
+  | .product .. => none
 
 private def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr := do
   if let some x := operand vars e then return .value x
@@ -71,8 +72,7 @@ private def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr 
     let .reg a ← operand vars x | none
     let .reg b ← operand vars y | none
     return .different a b
-  | .binary op x y => return .binary (← WordOp.parse op) (← operand vars x) (← operand vars y)
-  | _ => none
+  | term => return .numeric term
 
 def expression (vars : Vars) (ty : CType) : Tokens → Option (Expr × Tokens)
   | .symbol "(" :: .name "vv_slice" :: .symbol ")" :: .symbol "{" :: ts => span vars false ts

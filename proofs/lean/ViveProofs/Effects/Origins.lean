@@ -142,7 +142,7 @@ theorem linked (ok : linkGraph g hasLibrary = .ok out) (qualified : (Names.colle
 
 theorem replaces (done : state.resolved[d.name.text]? = some f) :
     (replace root moduleName (state : ForwardState) (d : Decl)).value = .function f := by
-  unfold replace
+  unfold replace forwardedDecl
   simp only [done]
   split <;> rfl
 

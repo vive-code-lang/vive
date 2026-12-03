@@ -7,6 +7,8 @@ import ViveProofs.Scheduling.Lexical.Execute
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
+variable {α : Type} [Origin α] {src : Result α}
+
 open Vive.Compiler.Correspondence.Lexical (Packet emitted resultWidth)
 open Vive.Compiler.Correspondence.Lexical.Borrowed (Actuals aligned returned)
 open Vive.Compiler.Correspondence.Tasks.History (hosted_log)
@@ -22,15 +24,15 @@ def Runs (graph : Checked) (worker : CheckedProc) (policy : RunPolicy) (driver :
     Hosted.run driver graph cfg policy start.1 (start.2,host) ticks vote = .ok (.returned (.returned answer.isSome slots) hs bs,w,host) ∧
       w.memory = final ∧ emitted args.length (resultWidth worker) answer slots ∧ returned args slots
 
-abbrev Executes (c : Views.Certificate src compiled root target) (policy : RunPolicy) (driver : Hosted.Driver σ) :=
+abbrev Executes (c : Translation src compiled root target nominal) (policy : RunPolicy) (driver : Hosted.Driver σ) :=
   Runs c.graph c.lexical.entry.proc policy driver
 
 theorem Mask.unmapped {mask : Mask} {t : Scheduler.Task} (done : mask.task t = .returned out hs bs) :
     t = .returned out hs bs := by cases t <;> cases done; rfl
 
 namespace Instance
-variable {c : Views.Certificate src compiled root target} {mask : Mask} {driver : Hosted.Driver σ}
-variable (cert : Instance c keys mask) (ok : cert.memory xs mem)
+variable {c : Translation src compiled root target nominal} {mask : Mask} {driver : Hosted.Driver σ}
+variable (cert : Instance c keys mask) (ok : cert.assumptions xs mem)
 
 include cert ok in
 /-- A static launch policy can be chosen independently for each

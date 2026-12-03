@@ -18,8 +18,9 @@ private theorem launched : enabled.holds x.env ↔ x.workers ≠ 0 := by
   simp only [decide_eq_true_eq,UInt64.lt_iff_toNat_lt,ne_eq,←UInt64.toNat_inj,zero]
   omega
 
-theorem Supply.run (given : Supply l x oracle load) (valid : l.valid x.prepared) (initial : live x (load h) clones flag) :
-    Guarantees p oracle l.bindings.script x.env h (post l.act x (load h) clones flag load) := by
+theorem Workflow.run {journal : Journal α} {allowed : Prop} {bindings : Bindings}
+    (given : Workflow p oracle load bindings ty journal allowed x) (valid : allowed) (initial : live x (load h) clones flag) :
+    Guarantees p oracle bindings.script x.env h (received journal x (load h) clones flag load) := by
   apply Guarantees.branch
   split
   · rename_i enabled_
@@ -36,6 +37,10 @@ theorem Supply.run (given : Supply l x oracle load) (valid : l.valid x.prepared)
   · rename_i absent
     apply Guarantees.done
     exact .disabled (Classical.not_not.mp (mt launched.mpr absent))
+
+theorem Supply.run (given : Supply l x oracle load) (valid : l.valid x.prepared) (initial : live x (load h) clones flag) :
+    Guarantees p oracle l.bindings.script x.env h (post l.act x (load h) clones flag load) :=
+  given.workflow.run valid initial
 
 def Returned (p : Checked) (q : CheckedProc) (oracle : Oracle σ) (x : Input)
     (h : σ) (stop : Machine.Stop) (mem : Memory) (k : σ) :=

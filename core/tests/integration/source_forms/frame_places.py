@@ -165,6 +165,14 @@ def edit_origins(work):
     message = refusal('  return update(edit counters)\n')
     assert 'counts:mutbytes' in message and "Remove 'edit'" in message, message
 
+    source = ('import counter.vive\nrecord Pair left:word right:word\n'
+              'private fn inspect(src:ref<word>, ignored:word) -> out:word\n  ref.word(out, src)\n'
+              'fn entry(edit p:Pair) -> out:word\n')
+    client.write_text(source + '  return inspect(&p.left, bump(edit p.right)?)?\n')
+    subprocess.run([BIN/'vive', 'check', client], check=True, capture_output=True)
+    message = refusal('  return inspect(&p.left, bump(edit p.left)?)?\n')
+    assert "'p.left' has a live read span or reference" in message, message
+
 
 def package_calls(work):
     project = work/'packet'

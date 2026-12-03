@@ -314,6 +314,35 @@ theorem reachableFromRoots_transport (ran : reachableFromRoots roots callees = .
     (same : ∀ a ∈ found, ∀ xs, callees a = .ok xs → next a = .ok xs) : reachableFromRoots roots next = .ok found :=
   result_of_scan ((reachableFromRoots_scan ran).transport same)
 
+omit [Hashable α] in
+theorem Scan.rename [BEq β] [LawfulBEq β] (f : α → β) {next : β → Except String (List β)}
+    (run : Scan callees pending seen found) (one : ∀ a ∈ found, ∀ b ∈ found, f a = f b → a = b)
+    (edges : ∀ a ∈ found, ∀ xs, callees a = .ok xs → next (f a) = .ok (xs.map f)) :
+    Scan next (pending.map f) (seen.map f) (found.map f) := by
+  induction run with
+  | finish => rw [List.map_reverse]; exact .finish
+  | @skip _ a _ _ old rest ih =>
+    exact .skip (by simpa using List.mem_map.mpr ⟨_,List.contains_iff_mem.mp old,rfl⟩) (ih one edges)
+  | @visit seen a cs todo found fresh got rest ih =>
+    have m := rest.covered _ (.inl List.mem_cons_self)
+    have out := ih one edges
+    rw [List.map_append,List.map_cons] at out
+    refine .visit ?_ (edges _ m _ got) out
+    apply Bool.eq_false_iff.mpr
+    intro present
+    obtain ⟨b,seen_,same⟩ := List.mem_map.mp (List.contains_iff_mem.mp present)
+    have eq := one _ (rest.covered _ (.inl (List.mem_cons_of_mem _ seen_))) _ m same
+    exact Bool.eq_false_iff.mp fresh (List.contains_iff_mem.mpr (eq ▸ seen_))
+
+/-- An injective renaming on the visited set preserves traversal order.
+    It suffices to translate the children of those visited nodes. -/
+theorem reachableFromRoots_rename [BEq β] [LawfulBEq β] [Hashable β] (f : α → β)
+    {next : β → Except String (List β)} (ran : reachableFromRoots roots callees = .ok found)
+    (one : ∀ a ∈ found, ∀ b ∈ found, f a = f b → a = b)
+    (edges : ∀ a ∈ found, ∀ xs, callees a = .ok xs → next (f a) = .ok (xs.map f)) :
+    reachableFromRoots (roots.map f) next = .ok (found.map f) :=
+  result_of_scan ((reachableFromRoots_scan ran).rename f one edges)
+
 private theorem Scan.replay {other : α → β} (run : Scan (getCalls ∘ inspect) pending seen found)
     (same : ∀ x ∈ found, other x = inspect x)
     (prior : (Collected.mk idx acc).Matches inspect add start seen.reverse) :

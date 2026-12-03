@@ -39,9 +39,10 @@ def certifyFiles (files : Vive.Source.Files) (spec name symbol : String) (style 
   return ⟨c,← check c.issued⟩
 
 def run (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang : Bool)
-    (hints : Vive.C.Scalar.Helpers) (heap : Heap) (space : Space) (caller : Store) (fuel : Nat) : Option TupleResult := do
+    (hints : Vive.C.Scalar.Helpers) (heap : Heap) (space : Space) (caller : Store) (fuel : Nat)
+    (words : Vive.C.Scalar.Helpers := .specified) : Option TupleResult := do
   let (wrap,rt) ← Mapped.parse product inputs header clang hints
-  return wrap.runBody product.unit.definitions rt heap space caller fuel
+  return wrap.runBody product.unit.definitions rt heap space caller fuel words
 
 variable (e : Export input name req) (c : CheckedBody e)
 variable (runtime : Vive.C.Views.Runtime.Checked clang header) (hints : Vive.C.Scalar.Helpers)

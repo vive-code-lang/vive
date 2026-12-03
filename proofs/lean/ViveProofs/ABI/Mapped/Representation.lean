@@ -24,6 +24,8 @@ def bytes (m : Memory) (v : ByteView) := (m.regions[v.region]?).map fun b =>
   (b.extract v.start (v.start+v.length)).data
 
 inductive Rep (s : Schema) (m : Space) (h : Memory) : Logical → Option Datum → Option Value → Prop where
+  | product (size : s.arity name = some words.length) :
+      Rep s m h (.product name) (some (.product words)) (some (.record (words.map Value.word)))
   | word : Rep s m h .word (some (.word n)) (some (.word n))
   | flag : Rep s m h .flag (some (.flag b)) (some (.word (truth b)))
   | text {v : Span} {b : ByteView} (valid : v.valid 1) (size : v.count.toNat = b.length)

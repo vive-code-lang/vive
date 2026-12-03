@@ -6,29 +6,52 @@ import Vive.Surface.Lexer
     inside a maximal lexical span belongs to its enclosing comment. -/
 namespace Vive.Surface.Lexer
 
+def opensBlock (source : String) (pos : Nat) := byteAt source pos == ascii '/' && byteAt source (pos+1) == ascii '*'
+
 /-- Find an opener in a byte range before starting a token scan. -/
 def mayOpenBlock (source : String) (pos stop : Nat) : Bool :=
   if pos+1 < stop then
-    if byteAt source pos == ascii '/' && byteAt source (pos+1) == ascii '*' then true
+    if opensBlock source pos then true
     else mayOpenBlock source (pos+1) stop
   else false
 termination_by stop - pos
 
-/-- Count the additional physical rows through the first exposed LF.
-    A comment can close on a row that opens another block comment. -/
-def joinedRows (source : String) (pos line column : Nat) : Except String Nat :=
+structure BlockRange where
+  first : Nat
+  stop : Nat
+  deriving Inhabited
+
+structure LineInfo where
+  count : Nat := 0
+  closesTable : Bool := false
+  blocks : Array BlockRange := #[]
+
+def LineInfo.add (info : LineInfo) (first stop line : Nat) (text : Option String) (block : Bool) : LineInfo :=
+  { count := line
+    closesTable := info.closesTable || text == some "]"
+    blocks := if block then info.blocks.push ⟨first,stop⟩ else info.blocks }
+
+/-- Inspect maximal spans through the first exposed LF. A comment
+    can close on a row that opens another block comment. -/
+def inspectLine (source : String) (pos column : Nat) (info : LineInfo) : Except String LineInfo :=
   if inside : pos < source.utf8ByteSize then
-    if source.getUtf8Byte pos inside == ascii '\n' then .ok line
-    else scanStep source "" true pos line column inside fun i l c _ => joinedRows source i.val l c
-  else .ok line
+    if source.getUtf8Byte pos inside == ascii '\n' then .ok info
+    else scanStep source "" true pos info.count column inside fun i l c t =>
+      inspectLine source i.val c (info.add pos i.val l t (opensBlock source pos))
+  else .ok info
 termination_by source.utf8ByteSize - pos
 decreasing_by have := i.property; omega
 
+def joinedRows (source : String) (pos line column : Nat) :=
+  (inspectLine source pos column {count:=line}).map LineInfo.count
+
+def lineInfo (row : Substring) (table := false) :=
+  if table || mayOpenBlock row.str row.startPos.byteIdx row.stopPos.byteIdx then
+    ((inspectLine row.str row.startPos.byteIdx 1 {}).toOption).getD {}
+  else {}
+
 /-- Number of subsequent row starts hidden by comments beginning on
     this row. Malformed spans remain the responsibility of the parser. -/
-def continued (row : Substring) :=
-  if mayOpenBlock row.str row.startPos.byteIdx row.stopPos.byteIdx then
-    ((joinedRows row.str row.startPos.byteIdx 0 1).toOption).getD 0
-  else 0
+def continued (row : Substring) := (lineInfo row).count
 
 end Vive.Surface.Lexer

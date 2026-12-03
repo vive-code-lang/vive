@@ -32,7 +32,11 @@ private theorem supported (s : op.answers (oracle d) id item) : op.answers (port
 
 private theorem ignores (again : op.retry) (no : out.ok = false) : reported (received op id item out) = [] := by
   cases op <;> try contradiction
-  all_goals unfold received; rw [no]; rfl
+  all_goals unfold received; rw [no]
+  · rename_i wait
+    change wait = true at again
+    rw [again]; rfl
+  · rfl
 
 private theorem attempted (call : op.attempt (port d) id item m start n out log) :
     ∃ memory, port d (.external op.symbol) (op.raw id item false) memory start out log := by

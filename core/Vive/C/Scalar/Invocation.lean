@@ -81,11 +81,15 @@ def Invocation.separate (call : Invocation) (addr : Address) :=
 instance (call : Invocation) (addr : Address) : Decidable (call.separate addr) :=
   inferInstanceAs (Decidable (List.Nodup _))
 
+/-- Parameter bindings must be defined, with distinct restricted objects. -/
+abbrev Invocation.accepts (call : Invocation) (formals : List Variable) (addr : Address) (store : Store) :=
+  call.separate addr ∧ call.args.length = formals.length ∧
+    ∀ i ∈ List.range formals.length, (call.transferred formals addr store i).isSome
+
 def Invocation.enter (call : Invocation) (formals : List Variable) (fresh : Store)
     (addr : Address) (store : Store) : Option Store :=
-  let passed := call.transferred formals addr store
-  if call.separate addr ∧ call.args.length = formals.length ∧ ∀ i ∈ List.range formals.length, (passed i).isSome then
-    some (fun i => if i < formals.length then passed i else fresh i)
+  if call.accepts formals addr store then
+    some (fun i => if i < formals.length then call.transferred formals addr store i else fresh i)
   else none
 
 def Invocation.referent (call : Invocation) (addr : Address) (cell : Nat) : Option Nat :=

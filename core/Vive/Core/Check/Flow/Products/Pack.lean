@@ -33,9 +33,7 @@ theorem kept (h : Holds (ids.foldl (fun a j => mark a j false) s) i true) : Kept
     have here : s[i]? = some v := by simpa [mark,ne] using slot
     exact ⟨⟨v,here,occ⟩,by simp [Ne.symm ne,outside]⟩
 
-def moved (s : Live) (dst : Nat) (ids : List Nat) := ids.foldl (fun a j => mark a j false) (mark s dst false)
-
-theorem survives {u : Unit} (h : requireState d (moved s dst ids) i true = .ok u) : Kept s ids i := by
+theorem survives {u : Unit} (h : requireState d (moveFields s dst ids) i true = .ok u) : Kept s ids i := by
   have ready := kept (ids := dst::ids) (s := s) (live h)
   exact ⟨ready.1,fun hit => ready.2 (.tail _ hit)⟩
 
@@ -60,23 +58,19 @@ def Parts (c : TransferScope) (s : Live) (dst : Nat) (ids : List Nat) : Roots �
 def Mutable (c : TransferScope) (s : Live) (dst : Nat) (ids : List Nat) (root : Nat) :=
   (c.slot dst).ty.scopeRoot? c.program.records = some .mutbytes →
     (partition c.slot dst ids ∧ (s[dst]! matches .partitioned ..)) ∨
-      ScopedRecords.canPackMutable (moved s dst ids) c.slot dst root
+      ScopedRecords.canPackMutable (moveFields s dst ids) c.slot dst root
 
-private theorem guarded {bad : Bool} {body : Result α} (out : (if bad then .error why else body) = .ok x) :
-    bad = false ∧ body = .ok x := by
-  cases bad
-  · exact ⟨rfl,out⟩
-  · contradiction
-
-private theorem mutable_ok {dst : Nat} (ok : (!(partition c.slot dst ids && (s[dst]! matches .partitioned ..)) &&
-    (c.slot dst).ty.scopeRoot? c.program.records == some .mutbytes &&
-    !ScopedRecords.canPackMutable (moved s dst ids) c.slot dst root) = false) : Mutable c s dst ids root := by
-  intro byte
-  by_cases yes : partition c.slot dst ids ∧ (s[dst]! matches .partitioned ..)
-  · exact .inl yes
-  have no := Bool.eq_false_iff.mpr (fun e => yes (Bool.and_eq_true_iff.mp e))
-  right
-  simpa [byte,no] using ok
+theorem parent_ok {restored : Bool} {u : Unit} (h : requireParent c s dst root restored = .ok u) :
+    requireState c.decl s root true = .ok () ∧
+    ((c.slot dst).ty.scopeRoot? c.program.records = some .mutbytes → restored ∨ ScopedRecords.canPackMutable s c.slot dst root) := by
+  unfold requireParent at h
+  obtain ⟨_,active,h⟩ := bind_ok h
+  refine ⟨active,fun bytes => ?_⟩
+  cases restored
+  · right
+    simp only [bytes,beq_self_eq_true,Bool.not_false,Bool.true_and] at h
+    split at h <;> first | contradiction | simpa using (by assumption : ¬!ScopedRecords.canPackMutable s c.slot dst root)
+  exact .inl rfl
 
 private theorem validated {condition : Bool} {left right : Result Unit} {body : Result α}
     (h : (if condition then left >>= fun _ => body else right >>= fun _ => body) = .ok x) : body = .ok x := by
@@ -94,9 +88,9 @@ theorem source_pack (named : (c.slot dst).origins = some ns)
     obtain ⟨_,_,action⟩ := bind_ok action
     rw [named] at action
     obtain ⟨roots,decl,action⟩ := bind_ok action
-    obtain ⟨_,active,action⟩ := bind_ok action
-    obtain ⟨allowed,action⟩ := guarded action
-    refine ⟨roots,decl,survives active,mutable_ok allowed,?_⟩
+    obtain ⟨_,check,action⟩ := bind_ok action
+    obtain ⟨active,allowed⟩ := parent_ok check
+    refine ⟨roots,decl,survives active,fun mut_ => (allowed mut_).imp_left Bool.and_eq_true_iff.mp,?_⟩
     cases roots <;> simp only [pure_bind,LoanOrigin.first] at action
   all_goals
     obtain ⟨_,pre,action⟩ := bind_ok action

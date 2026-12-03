@@ -3,19 +3,21 @@ import Vive.C.Mapped.Worker.Projection
 import Vive.C.Scalar.Worker
 import Vive.Core.IR.Word
 
-/-! Storage and control flow in the subset of C used by immutable
-record workers. Slot numbers are lexical variable positions. A record
-value is a pointer and a restricted formal can itself point to a
-record-pointer variable. -/
+/-! Storage and control flow of C workers using borrowed records
+and automatic word products. Parameters use declaration order, and
+locals take the index given by their C names. A borrowed record is a
+pointer. An automatic product holds its fields in the worker frame. -/
 namespace Vive.C.Mapped.Body
 
 open Vive.Core.IR (Arg Cmp)
 
 inductive CType where
   | word | flag | text | sequence | object (name : String)
+  | product (alias : String) (width : Nat)
   deriving DecidableEq, Repr
 
 structure Variable where
+  slot : Nat
   name : String
   ty : CType
   pointer : Bool
@@ -26,29 +28,16 @@ def Variable.place (v : Variable) : Scalar.Place :=
 
 abbrev Vars := List Variable
 
-def Vars.id? (vs : Vars) (p : Scalar.Place) := vs.findIdx? (fun v => v.place == p)
-def Vars.type? (vs : Vars) (i : Nat) := vs[i]?.map Variable.ty
-
-/-- Full-width unsigned operations with no signed promotions. -/
-inductive WordOp where
-  | add | sub | mul | band | bor | xor
-  deriving Repr, DecidableEq
-
-def WordOp.code : WordOp → Core.IR.Bin
-  | .add => .add | .sub => .sub | .mul => .mul
-  | .band => .band | .bor => .bor | .xor => .xor
-
-def WordOp.parse : Scalar.Binary → Option WordOp
-  | .add => some .add | .sub => some .sub | .mul => some .mul
-  | .band => some .band | .bor => some .bor | .xor => some .xor
-  | _ => none
+def Vars.id? (vs : Vars) (p : Scalar.Place) := (vs.find? (fun v => v.place == p)).map Variable.slot
+def Vars.slot? (vs : Vars) (i : Nat) := vs.find? (·.slot == i)
+def Vars.type? (vs : Vars) (i : Nat) := (vs.slot? i).map Variable.ty
 
 inductive Expr where
   | value (x : Arg)
   | fromFlag (src : Nat)
   | literal (value : Bool)
   | different (x y : Nat)
-  | binary (op : WordOp) (x y : Arg)
+  | numeric (term : Scalar.Expr)
   | field (src : Nat) (p : Projection)
   | item (src : Nat) (elem : Element) (at_ : Arg)
   | length (src : Nat)
@@ -72,9 +61,17 @@ structure Invocation where
   no : String
   deriving Repr, DecidableEq
 
+structure ProductMove where
+  pack : Bool
+  object : Nat
+  fields : List Nat
+  deriving DecidableEq, Repr
+
 inductive Block where
+  | product (op : ProductMove) (next : String)
   | ret (ok : Bool)
   | jump (target : String)
+  | fragment (part : Scalar.Fragment)
   | assign (dst : Nat) (value : Expr) (next : String)
   | get (dst src : Nat) (elem : Element) (index : Arg) (yes no : String)
   | branch (test : Test) (yes no : String)

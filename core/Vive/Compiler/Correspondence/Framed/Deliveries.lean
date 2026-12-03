@@ -74,12 +74,7 @@ abbrev Valid (d : Delivery) (p : Frame.Order.Program) (q : CheckedProc) (inv : I
 theorem Valid.received {d : Delivery} (v : d.Valid p q inv first last)
     (position : inv.args[d.pos]? = some d.slot) (width : (slots : Slots).size = q.decl.slots.length) (reply : Slots) :
     (restoreArgs (moveArgs slots inv.args) inv.args reply)[d.slot]? = some reply[d.pos]! := by
-  obtain ⟨bound,hit⟩ := List.getElem?_eq_some_iff.mp position
-  have parts : inv.args.take d.pos ++ d.slot :: inv.args.drop (d.pos+1) = inv.args := by
-    rw [←hit,←List.drop_eq_getElem_cons bound,List.take_append_drop]
-  have ok := Range.restore_last_actual (moveArgs slots inv.args) reply (inv.args.take d.pos) (inv.args.drop (d.pos+1))
-    d.slot (by rw [moveArgs_size,width]; exact v.1) v.2.1
-  simpa [parts,List.length_take,Nat.min_eq_left (Nat.le_of_lt bound)] using ok
+  exact inv.restored position (width ▸ v.1) v.2.1 reply
 
 theorem Valid.delivered {d : Delivery} (v : d.Valid p q inv first last)
     (seen : Frame.Order.Arrived p q policy first last start last out) : liveAt out d.target = liveAt start d.slot := by

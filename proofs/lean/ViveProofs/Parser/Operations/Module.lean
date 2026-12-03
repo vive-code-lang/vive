@@ -42,9 +42,11 @@ private theorem absent (h : forIn (ds : List Decl) init (inspect path) = .ok t) 
       cases head
       obtain ⟨none_,others⟩ := ih tail
       refine ⟨none_,List.forall_mem_cons.mpr ⟨?_,others⟩⟩
-      rintro ts ⟨⟨_,_,_,_,_,_,_⟩,eq,body⟩
+      rintro ts ⟨fn,eq,body⟩
+      cases fn
       cases body
-      exact no _ _ _ _ _ _ _ eq
+      apply no
+      exact eq
 
 theorem Retains.standalone (op : Retains d ts) (member : d ∈ m.declarations)
     (checked : checkModule path m catalog options = .ok units) : m.declarations = #[d] := by

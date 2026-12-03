@@ -41,18 +41,18 @@ theorem History.allows (h : History e driver t s ticks u z) : Allows e driver e.
   cases reply.symm.trans got
   exact ok
 
-private theorem Allows.tail (h : Allows e driver rule t s (i::ticks)) (step : e.step driver i t s = .ok (u,z)) :
+theorem Allows.tail (h : Allows e driver rule t s (i::ticks)) (step : e.step driver i t s = .ok (u,z)) :
     Allows e driver rule u z ticks := by
   intro xs j ys t s r eq ran seen
   exact h (xs := i::xs) (ys := ys) (by simp [eq]) (by rw [Session.next,step]; exact ran) seen
 
-private theorem Allows.head (h : Allows e driver rule t s (i::ticks)) (next : Next e i t s)
+theorem Allows.head (h : Allows e driver rule t s (i::ticks))
     (step : e.step driver i t s = .ok (u,z)) :
     e.step (restricted rule driver) i t s = .ok (u,z) := by
-  cases next with
-  | move _ act _ => exact (act _ _).trans ((act _ _).symm.trans step)
-  | @request r seen offer =>
-    obtain ⟨_,_,_,uses,_⟩ := offer
+  obtain ⟨⟨t',v,req⟩,seen⟩ := probe step
+  cases interaction seen with
+  | local_ act => exact (act _ _).trans ((act _ _).symm.trans step)
+  | @call path r k _ uses =>
     rw [Session.step,uses] at step ⊢
     cases reply : r.reply driver s.2 with
     | error _ => simp [reply,Except.map] at step
@@ -62,14 +62,20 @@ private theorem Allows.head (h : Allows e driver rule t s (i::ticks)) (next : Ne
       rw [(restricted_ok.mpr ⟨reply,permitted⟩),←reply]
       exact step
 
-theorem History.replay (h : History e driver t s ticks u z) (ready : Valid e t s)
-    (allow : Allows e driver rule t s ticks) :
+/-- Replay a successful schedule using a condition only on the
+    actual native requests selected by its visited prefixes. -/
+theorem Allows.replay (allow : Allows e driver rule t s ticks) (run : e.run driver t s ticks = .ok (u,z)) :
     e.run (restricted rule driver) t s ticks = .ok (u,z) := by
-  induction h with
-  | empty => rfl
-  | step clean ran _ ih =>
-    rw [Session.next,allow.head (ready.next _) ran]
-    exact ih ((ready.next _).retains clean ran) (allow.tail ran)
+  induction ticks generalizing t s with
+  | nil => exact run
+  | cons i ticks ih =>
+    obtain ⟨⟨v,k⟩,step,tail⟩ := Result.bind_ok run
+    rw [Session.next,allow.head step]
+    exact ih (allow.tail step) tail
+
+theorem History.replay (h : History e driver t s ticks u z) (_ready : Valid e t s)
+    (allow : Allows e driver rule t s ticks) :
+    e.run (restricted rule driver) t s ticks = .ok (u,z) := allow.replay h.run
 
 theorem History.restricted (h : History e driver t s ticks u z) (ready : Valid e t s) :
     e.run (restricted e.permits driver) t s ticks = .ok (u,z) :=

@@ -63,7 +63,7 @@ private def formals (t : Surface.TypeEnv) (ty : Surface.FunctionType) : Result B
     if let .view k := param then return [.view n k]
     return List.replicate (← Shape.read t param).width .word
 
-private def actual (index : Nat) := Scalar.project ⟨index,.atom .word⟩ (.var .actuals)
+def actual (index : Nat) := Scalar.project ⟨index,.atom .word⟩ (.var .actuals)
 
 /-- An explicit window contributes its endpoints to the packet. A
     readonly borrow of a mutable argument has the full measured extent. -/

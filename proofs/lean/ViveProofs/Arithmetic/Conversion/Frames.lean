@@ -27,38 +27,21 @@ private theorem get_join (a : Array (Option α)) (i : Nat) : a[i]! = a[i]?.join 
   rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
   cases a[i]? <;> rfl
 
-theorem Model.slot (h : Model vars tbl slots) (found : tbl[i]! = some x) : slots[i]! = some (x.eval vars) := by
+theorem Model.slot (h : Model vars tbl slots relation) (found : tbl[i]! = some x) : relation x slots[i]! := by
   rw [get_join] at found ⊢
   exact h.value _ _ found
 
-private theorem Model.replace (h : Model vars tbl slots) (i : Nat) (x : Option Expression) (y : Option Value)
-    (ok : ∀ v, x = some v → y = some (v.eval vars)) : Model vars (tbl.set! i x) (slots.set! i y) := by
-  cases x with
-  | some expr =>
-    rw [ok expr rfl]
-    exact h.put _ _
-  | none =>
-    refine ⟨by simp [h.size], fun j z hit => ?_⟩
-    unfold Table.get at hit
-    by_cases same : i = j
-    · subst j
-      have bound := (Array.getElem?_eq_some_iff.mp (Option.join_eq_some.mp hit)).1
-      simp at bound
-      simp [Array.set!_eq_setIfInBounds, bound] at hit
-    · simp only [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne same] at hit ⊢
-      exact h.value _ _ hit
-
-theorem Model.clear (h : Model vars tbl slots) (i : Nat) : Model vars (tbl.set! i none) (slots.set! i none) :=
+theorem Model.clear (h : Model vars tbl slots relation) (i : Nat) : Model vars (tbl.set! i none) (slots.set! i none) relation :=
   h.replace i none none (by simp)
 
-theorem Model.move (h : Model vars tbl slots) (xs : List Nat) :
-    Model vars (xs.foldl (fun t i => t.set! i none) tbl) (moveArgs slots xs) := by
+theorem Model.move (h : Model vars tbl slots relation) (xs : List Nat) :
+    Model vars (xs.foldl (fun t i => t.set! i none) tbl) (moveArgs slots xs) relation := by
   induction xs generalizing tbl slots with
   | nil => exact h
   | cons i _ ih => exact ih (h.clear i)
 
-theorem Model.gathered (h : Model vars tbl slots) (xs : List Nat) :
-    Model vars (CallSlots.gather tbl xs) (gather slots xs) := by
+theorem Model.gathered (h : Model vars tbl slots relation) (xs : List Nat) :
+    Model vars (CallSlots.gather tbl xs) (gather slots xs) relation := by
   rw [← CallSlots.gather_eq]
   refine ⟨by simp [gather], fun j x hit => ?_⟩
   simp only [Table.get, gather, List.getElem?_toArray, List.getElem?_map] at hit ⊢
@@ -68,8 +51,8 @@ theorem Model.gathered (h : Model vars tbl slots) (xs : List Nat) :
     rw [at_] at hit
     exact h.slot hit
 
-private theorem Model.extend (h : Model vars tbl slots) (extra : Slots) (count : extra.size = n) :
-    Model vars (tbl ++ Array.replicate n none) (slots ++ extra) := by
+private theorem Model.extend (h : Model vars tbl slots relation) (extra : Slots) (count : extra.size = n) :
+    Model vars (tbl ++ Array.replicate n none) (slots ++ extra) relation := by
   refine ⟨by simp [h.size, count], fun i x hit => ?_⟩
   unfold Table.get at hit
   by_cases idx : i < tbl.size
@@ -79,16 +62,16 @@ private theorem Model.extend (h : Model vars tbl slots) (extra : Slots) (count :
   · rw [Array.getElem?_append_right (by omega), Array.getElem?_replicate] at hit
     split at hit <;> contradiction
 
-theorem Model.child (h : Model vars tbl slots) (xs : List Nat) (q : CheckedProc) :
-    Model vars (entered tbl q xs) (entrySlots q (gather slots xs)) := by
+theorem Model.child (h : Model vars tbl slots relation) (xs : List Nat) (q : CheckedProc) :
+    Model vars (entered tbl q xs) (entrySlots q (gather slots xs)) relation := by
   unfold entered entrySlots
   apply (h.gathered xs).extend
   simp
 
-theorem Model.restore (h : Model vars tbl slots) (returned : Model vars b t) (xs : List Nat) :
-    Model vars (CallSlots.restore tbl xs b) (restoreArgs slots xs t) := by
+theorem Model.restore (h : Model vars tbl slots relation) (returned : Model vars b t relation) (xs : List Nat) :
+    Model vars (CallSlots.restore tbl xs b) (restoreArgs slots xs t) relation := by
   have all (writes : List (Nat × Nat)) : Model vars (writes.foldl (fun s (i,j) => s.set! i b[j]!) tbl)
-      (writes.foldl (fun s (i,j) => s.set! i t[j]!) slots) := by
+      (writes.foldl (fun s (i,j) => s.set! i t[j]!) slots) relation := by
     induction writes generalizing tbl slots with
     | nil => exact h
     | cons pair _ ih =>
@@ -97,9 +80,21 @@ theorem Model.restore (h : Model vars tbl slots) (returned : Model vars b t) (xs
   rw [← CallSlots.restore_eq]
   exact all xs.zipIdx
 
-inductive Parked (vars : Vive.Compiler.Correspondence.Lexical.Inputs) : List Pending → List Machine.Continuation → Prop where
-  | nil : Parked vars [] []
-  | cons (ok : Model vars saved live) (tail : Parked vars stack ks) :
-      Parked vars (⟨q,saved,xs,y,z⟩ :: stack) (⟨⟨q,pc,live⟩,xs,[],y,z⟩ :: ks)
+inductive Suspended (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (relation : Relation) : List Pending → List Machine.Continuation → Prop where
+  | nil : Suspended vars relation [] []
+  | cons (ok : Model vars saved live relation) (tail : Suspended vars relation stack ks) :
+      Suspended vars relation (⟨q,saved,xs,y,z⟩ :: stack) (⟨⟨q,pc,live⟩,xs,[],y,z⟩ :: ks)
+
+abbrev Parked (vars : Vive.Compiler.Correspondence.Lexical.Inputs) := Suspended vars (fixed vars)
+
+theorem enter_call {q child : CheckedProc} {pc : Nat}
+    (site : q.code[pc]? = some (.step (.call name ts xs []) y z)) (found : p.findProc? name = some child)
+    (ordinary : child.decl.nativeLeaf.isNone) :
+    Machine.advance p policy ⟨q,pc,slots⟩ stack m =
+      .ok (.next (Machine.frame child (gather slots xs)) (⟨⟨q,pc,moveArgs slots xs⟩,xs,[],y,z⟩ :: stack) m) := by
+  have prep : prepareCall slots xs [] = .ok (some (gather slots xs, [])) := rfl
+  have local_ := Option.isNone_iff_eq_none.mp ordinary
+  simp only [Machine.advance, site, prep, Machine.findProc, found, local_,
+    Option.isSome_none, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, bind, Except.bind]
 
 end ViveProofs.Arithmetic.Conversion

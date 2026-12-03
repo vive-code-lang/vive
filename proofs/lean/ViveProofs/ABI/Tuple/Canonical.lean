@@ -56,19 +56,19 @@ theorem canonical_receipt (proof : ValueABI.Results.OnSuccess source q n shape w
       have e := transport_eq h.size cells matched
       exact ⟨v,raw,h,e ▸ transferred⟩
 
-theorem direct_encoding (c : Call sig graph root style action)
+theorem direct_encoding (c : Call sig graph root style action mode)
     (proof : ValueABI.Results.Returns graph sig c.body.image.proc)
     (objects : Objects c.public_.adapter dst caller)
     (returned : run c w dst caller fuel = .returned true fields store) :
     Canonical sig.output style dst caller (.returned true fields store) := by
   by_cases ranges : DestinationsOK c.public_.adapter dst
-  · obtain ⟨_,done,receipt⟩ := receipt_reference c.body.origin c.body
-      (direct (policy := {}) (m := {}) c objects ranges fuel) returned
+  · obtain ⟨_,_,_,ok⟩ := direct_within (policy := {}) (m := {}) (w := w) c objects ranges fuel
+    obtain ⟨_,done,receipt⟩ := receipt_reference c.body.origin c.body ok returned
     exact canonical_receipt (proof w) c.body.frame.1 done receipt
   · rw [invalid_destination c ranges] at returned
     cases returned
 
-theorem optimized_encoding {c : Lowered sig graph root style action} (link : Link c source)
+theorem optimized_encoding {c : Lowered sig graph root style action mode} (link : Link c source)
     (proof : ValueABI.Results.Returns source sig link.proc)
     (objects : Objects c.call.public_.adapter dst caller)
     (returned : run c.call w dst caller fuel = .returned true fields store) :

@@ -10,9 +10,8 @@ import ViveProofs.Inference.Persistence.Published
 import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
-import ViveProofs.Inference.Package.Intervals.Domain
-import ViveProofs.Inference.Package.Spans
-import ViveProofs.Inference.Templates.Origins
+import ViveProofs.Inference.Package.Archive.Producer
+import ViveProofs.Inference.Package.Workers.Publication
 import ViveProofs.Inference.Templates.Termination
 
 /-! Surface constraint generation for the scalar expression fragment of
@@ -137,6 +136,39 @@ import ViveProofs.Inference.Templates.Termination
     brace of each parsed numeric definition. The compiler can
     always extract this span. `Package.Required.window` gives
     the same result for a recovered logical interface row.
+
+    `Package.Archive.present` identifies every required row of
+    `Interface.api` by its origin, name and source text. Its
+    names are sorted and distinct. `Archive.changed` guarantees
+    the logical input changes when a required definition changes.
+    `Archive.issue` identifies a row for each public generic declaration
+    in the original source implementation. `Issued.differs` shows
+    that editing any character within its source window changes the
+    logical API. `Issued.readback` connects that exact declaration
+    text with its parser derivation on a successful consumer reload.
+
+    `Package.Workers.load_iff` identifies exactly which external
+    units join the consumer's sources and which public schemes
+    receive consumer-specific symbols. `Workers.transmitted` follows the
+    original archived declaration through this load, proving its
+    complete header is preserved at the canonical package key.
+    `Templates.checkUnits_instances`
+    carries the entire typed instance report through the ordinary
+    effects and ownership pipeline. `Workers.arguments_iff` shows
+    that its physical naming function distinguishes exactly the
+    declaration and nominal argument keys within a consumer.
+    `Workers.consumer_apart` separates public instances across
+    consumer packages. `Workers.Requests.lowered` locates the
+    primary declaration with this symbol in the emitted unit
+    of every request after body lowering and helper sharing.
+    `Workers.prepare_workers` follows every requested worker
+    through the package's physical layout selection and local
+    file routing. The compiler supplies its ABI and imported
+    target tables, both free of reserved keys. `Placement.same`
+    and `WorkerFile.different` characterize the symbols of the
+    actual emitted procedures. `Workers.package_transfer` connects
+    a prepared producer's logical output to its consumer's
+    parser, linked declaration and complete instance report.
 
     `Package.Intervals.checkScheme_canonical` proves the published
     requirements are normalized and satisfiable on legal intervals.

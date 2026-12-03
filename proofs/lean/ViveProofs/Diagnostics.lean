@@ -12,7 +12,7 @@ import ViveProofs.Diagnostics.Linking.Reports
 import ViveProofs.Diagnostics.Signatures.Checked
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
-import ViveProofs.Diagnostics.Debug.Unit
+import ViveProofs.Diagnostics.Debug.Export.Placement
 
 /-!
 # VC-018. Where did a diagnostic originate?
@@ -72,7 +72,13 @@ and `runHostObserved` results and a fault in the report. It recovers
 the issuing activation and its exact declaration and fault PC in the
 frontend program for the submitted files or the embedded structural-key
 library. `Specialization.Located.message` derives the full runtime
-diagnostic from that original row and the issuing worker's symbol.
+diagnostic from that original row and the authored procedure name.
+The issuing frame also identifies the specialized worker symbol.
+`Authored.identity` links the printed procedure to the declaration
+before layout resolution. `Authored.identifier` gives its exact
+original physical identifier, including after nominal substitution
+and import renaming. `Captured.Spelling.packed` derives the head of
+the written declaration for packed generic parameter lists.
 `Specialization.words` gives the exact error seen by `runWords`.
 `Specialization.reachable` identifies the original reachable fault
 and its new label position for each reified fault in a generic clone.
@@ -96,6 +102,13 @@ instruction required by that case. `physical_submitted` excludes it
 when the selected instances have no reachable key operand.
 `single_file` takes this condition directly from the supplied
 graph's `noKeys` test and recovers the literal line in that file.
+`Captured.restored` derives the physical row correspondence for
+multi-file snapshots of standalone Core restored against their
+supplied import edges, including populated nominal scopes.
+`Specialization.restored` locates a fault at its original file
+ordinal and literal row in those snapshots without any selected
+reachable key operand. `Specialization.textual` includes the key
+library case and allows imported nominal types.
 
 `Specialization.lowered` and `reachableNamed` trace every PC of
 the two production root selectors. `Recorded.pc` yields its actual
@@ -181,6 +194,26 @@ declaration besides the private symbol comes from one input declaration.
 Context clones retain the entire body array, lexical name and definition
 site. `Debug.CallPruning.calls` proves that pruning keeps a subsequence
 of declarations in their original order.
+
+`Debug.Export.compiled` and `Debug.Export.direct` start with the file
+loader and an export from `Compiler.exporter` or `Core.renderExport`
+in stepping mode. Every ordinary optimized worker has a stream in
+the returned C unit. `Stream.placement` locates every retained PC
+at a unique emitted block. Private parallel calls share the block
+of their owning launch. The proof recovers the original rows of
+both the instruction and the associated debugger marker. Across access
+rewrites, constant propagation, context clones and call pruning,
+`Optimizer.SourcePC` proves that a fault or successful return refers
+to the identical instruction at its pre-optimization PC.
+`Stream.fault` locates each retained fault in the original captured
+module and identifies its marker and block for every emitted variant.
+An explicit fault is always outside those private calls.
+`Stream.literal` reads the final marker as the remapped source path
+and exact physical line, given standalone Core files and no selected
+reachable structural-key operand. `Receipt.worker` covers both debug
+modes and includes the helper-level markers for native leaves and
+direct resident edits. These claims concern the supplied C text.
+The subsequent compiler and debugger determine machine addresses.
 
 `Debug.Unit.compiled` follows every selected worker through the final
 C unit under both native debug modes. Each native leaf or optimized

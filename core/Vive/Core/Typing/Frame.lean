@@ -317,12 +317,11 @@ def Obligations (g : Env) (f : Frame) : Op → Prop
   | .take _ dst | .stake _ _ dst | .compactNext _ dst | .compactNextBack _ dst => Holds f dst false
   | .hash _ a => Available f a
   | .equal a b | .compareKeys _ a b => Available f a ∧ Available f b
-  | .pack a ids => Product g f a ids true ∧
+  | op@(.pack a ids) | op@(.inject a _ ids) => Product g f a ids true ∧
       ((g.ty a).scopeRoot? g.records == some .mutbytes →
-        (partitioned g (.pack a ids) ∧ (f[a]? matches some (.partitioned ..))) ∨
+        (partitioned g op ∧ (f[a]? matches some (.partitioned ..))) ∨
           ∀ origin ∈ (g.roots a).toList,
-            ScopedRecords.canPackMutable ((result g f (.pack a ids) true).setIfInBounds a .vacant) g.slot a origin.first)
-  | .inject a _ ids => Product g f a ids true
+            ScopedRecords.canPackMutable ((result g f op true).setIfInBounds a .vacant) g.slot a origin.first)
   | .unpack a ids | .caseOf a _ ids false => Product g f a ids false
   | _ => True
 

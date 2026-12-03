@@ -14,7 +14,7 @@ theorem Valid.point (v : Valid r p size) (member : r ∈ p.script.reads) :
   refine Lifetime.Valid.point v ?_
   intro i op permit active
   have safe := of_decide_eq_true (Bool.and_eq_true_iff.mp permit).2
-  exact safe _ member active
+  exact safe _ (List.mem_append_right _ member) active
 
 abbrev Active (p : Order.Program) (i : Nat) (r : ReadUse) := r ∈ p.script.reads ∧ during r i
 
@@ -92,23 +92,23 @@ theorem Expansion.at_call (t : Expansion commands ctx graph q)
 
 variable {start : Slots}
 
-theorem prepared_value {j : Nat} {slots : Slots}
+theorem prepared_value_iff {j : Nat} {slots : Slots}
     (arg : args[j]? = some index) (plain : ∀ w ∈ windows, w.position ≠ j)
-    (source : liveAt slots index = .ok v) (ready : prepareCall slots args windows = .ok (some (actual,parents))) :
-    (entrySlots proc actual)[j]? = some (some v) := by
-  have stored : slots[index]! = some v := by
-    unfold liveAt at source
-    split at source
-    · rename_i x found
-      cases source
-      rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
-      cases e : slots[index]? <;> simp [e] at found ⊢
-      exact found
-    · contradiction
+    (ready : prepareCall slots args windows = .ok (some (actual,parents))) :
+    liveAt slots index = .ok v ↔ (entrySlots proc actual)[j]? = some (some v) := by
   have bound : j < actual.size := by rw [prepare_size ready]; exact (List.getElem?_eq_some_iff.mp arg).1
   rw [entrySlots,Array.getElem?_append_left bound,(prepare_plain ready plain).1,
       List.getElem?_toArray,List.getElem?_map,arg]
-  simpa using stored
+  change liveAt slots index = .ok v ↔ some slots[index]! = some (some v)
+  rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,liveAt]
+  cases slots[index]? with
+  | none => simp [Option.join]
+  | some x => cases x <;> simp [Option.join]
+
+theorem prepared_value {j : Nat} {slots : Slots}
+    (arg : args[j]? = some index) (plain : ∀ w ∈ windows, w.position ≠ j)
+    (source : liveAt slots index = .ok v) (ready : prepareCall slots args windows = .ok (some (actual,parents))) :
+    (entrySlots proc actual)[j]? = some (some v) := (prepared_value_iff arg plain ready).mp source
 
 /-- A plain actual position receives the operand when the reference
     call prepares its arguments, also when other positions use windows. -/

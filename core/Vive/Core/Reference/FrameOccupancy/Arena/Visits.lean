@@ -14,7 +14,11 @@ private theorem Active.live (a : Active c policy q args f) (control : Hosted.Con
   have known := Hosted.stays control a.start.proc a.past.choose_spec.1
   obtain ⟨_,here,_⟩ := a.now
   have inside := Hosted.currentPC (control.body known) (Hosted.plain a.start.body a.past.choose_spec.1) a.past.choose_spec.2
-  refine ⟨a.past,inside,⟨known,typed,?_,?_⟩,parked,a.start.valid⟩
+  refine ⟨a.past,inside,⟨known,typed,Hosted.plain a.start.body a.past.choose_spec.1,?_,?_,?_⟩,parked,a.start.valid⟩
+  · intro _ _ _ _ _ site value
+    obtain ⟨_,body,point⟩ := here
+    cases (point.atSite body site).1 with
+    | op check => exact Nat.le_of_eq (FrameOccupancy.Composition.unpack_size point.matched check value)
   · intro _ _ _ _ _ _ _ _ _ site target prep
     obtain ⟨member,cap,_⟩ := here.called site target prep
     exact ⟨⟨_,member,Hosted.found target⟩,cap.typed⟩

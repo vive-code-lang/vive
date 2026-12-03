@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Captured
-import Vive.Compiler.Correspondence.Framed.CallSyntax
+import Vive.Compiler.Correspondence.Framed.FieldLoans
 
 /-! Locate a logical call in its typed lexical schedule. For a retained
     scalar operand, follow the evaluated value through its snapshot and
@@ -9,42 +8,23 @@ namespace Vive.Compiler.Correspondence.Framed
 open Core Core.Reference
 open Frame (Lifetime)
 
-structure Invocation where
-  pc : Nat
-  name : String
-  types : List Ty
-  args : List Nat
-  windows : List CallWindow
-  edge : Check.Continuation
+def input (p : Frame.Order.Program) (place : String) : Option (List String) → Result (Arg × Lifetime.Mode)
+  | none => (Capture.operand p.script place).map (·, .value)
+  | some fields => do
+    let .reg root ← Capture.operand p.script place | throw "reference operand requires storage"
+    let (base,path) ← FieldLoan.locate p root fields
+    return (.reg base, .borrow path)
 
-def Invocation.form (i : Invocation) : Frame.Statement :=
-  .effect (.call i.name i.types i.args i.windows) i.edge
-
-private def here (s : Frame.Script) (i : Nat) : Option Invocation :=
-  match s.forms[i]? with
-  | some (.effect (.call n ts args ws) edge) => some ⟨i,n,ts,args,ws,edge⟩
-  | _ => none
-
-def InvocationPlan.call (plan : InvocationPlan) (s : Frame.Script) : Result Invocation := do
-  let lo ← Capture.lookup s plan.first
-  let hi ← Capture.lookup s plan.last
-  let some at_ := (List.range' lo (hi-lo)).findSome? (here s) | throw "missing logical call"
-  return at_
-
-theorem InvocationPlan.form {plan : InvocationPlan} {s : Frame.Script} (h : plan.call s = .ok i) :
-    s.forms[i.pc]? = some i.form := by
-  unfold call at h
-  obtain ⟨_,_,tail⟩ := Result.bind_ok h
-  obtain ⟨_,_,h⟩ := Result.bind_ok tail
-  split at h
-  · rename_i hit
-    cases h
-    obtain ⟨_,_,found⟩ := List.exists_of_findSome?_eq_some hit
-    unfold here at found
-    split at found
-    · cases found; assumption
-    · contradiction
-  · contradiction
+theorem input.loan (sample : input p place (some fields) = .ok (arg,mode)) :
+    ∃ owner base path, Capture.operand p.script place = .ok (.reg owner) ∧
+      FieldLoan.locate p owner fields = .ok (base,path) ∧ arg = .reg base ∧ mode = .borrow path := by
+  obtain ⟨x,hit,rest⟩ := Result.bind_ok sample
+  cases x with
+  | lit _ => contradiction
+  | reg i =>
+    obtain ⟨⟨base,path⟩,part,eq⟩ := Result.bind_ok rest
+    cases eq
+    exact ⟨i,base,path,hit,part,rfl,rfl⟩
 
 namespace Invocation
 def Argument (i : Invocation) (sig : Source.Signature) (name : String) (j slot : Nat) : Prop :=
@@ -79,17 +59,17 @@ private def publication (s : Frame.Order.Program) (i : Invocation) (initial : Na
       | _ => false).getD i.pc
 
 def resolve (s : Frame.Order.Program) (i : Invocation) (arg : NamedInput) (r : InputRead)
-    (actual : Nat) : Result Capture := do
-  let src ← Capture.operand s.script r.place
+    (actual : Nat) : Result (Capture × Lifetime.Mode) := do
+  let (src,mode) ← input s r.place r.fields?
   let held ← Capture.operand s.script arg.actual
   let first ← Capture.lookup s.script r.first
   let commit := publication s i first held actual
-  return ⟨src,held,actual,actual,0,first,commit⟩
+  return (⟨src,held,actual,actual,0,first,commit⟩,mode)
 
-theorem resolve_source (h : resolve s i arg r actual = .ok c) :
-    Capture.operand s.script r.place = .ok c.value ∧ Capture.operand s.script arg.actual = .ok c.held ∧
+theorem resolve_source (h : resolve s i arg r actual = .ok (c,mode)) :
+    input s r.place r.fields? = .ok (c.value,mode) ∧ Capture.operand s.script arg.actual = .ok c.held ∧
       Capture.lookup s.script r.first = .ok c.readAt ∧ c.destination = actual := by
-  obtain ⟨_,src,rest⟩ := Result.bind_ok h
+  obtain ⟨⟨_,_⟩,src,rest⟩ := Result.bind_ok h
   obtain ⟨_,saved,rest⟩ := Result.bind_ok rest
   obtain ⟨_,at_,eq⟩ := Result.bind_ok rest
   cases eq
@@ -98,7 +78,7 @@ theorem resolve_source (h : resolve s i arg r actual = .ok c) :
 def Holds (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
     (arg : NamedInput) :=
   ∃ pos slot, inv.Argument sig arg.formal pos slot ∧ ∀ r, arg.read? = some r →
-    ∃ c, resolve s inv arg r slot = .ok c ∧ c.Valid s q inv.pc ∧ ∀ w ∈ inv.windows, w.position ≠ pos
+    ∃ c mode, resolve s inv arg r slot = .ok (c,mode) ∧ c.Valid s q inv.pc mode ∧ ∀ w ∈ inv.windows, w.position ≠ pos
 
 private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
     (arg : NamedInput) : Result (PLift (Holds s q inv sig arg)) := do
@@ -110,11 +90,11 @@ private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocatio
     | some r =>
       match hc : resolve s inv arg r slot with
       | .error e => throw e
-      | .ok c =>
-        if valid : c.Valid s q inv.pc ∧ ∀ w ∈ inv.windows, w.position ≠ pos then
+      | .ok (c,mode) =>
+        if valid : c.Valid s q inv.pc mode ∧ ∀ w ∈ inv.windows, w.position ≠ pos then
           return ⟨pos,slot,position h,fun r' eq => by
             cases Option.some.inj (eq.symm.trans item)
-            exact ⟨c,hc,valid⟩⟩
+            exact ⟨c,mode,hc,valid⟩⟩
         else throw s!"operand '{arg.formal}' may change before invocation"
 
 def all (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature) :
@@ -124,5 +104,16 @@ def all (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : So
     let head ← checked s q inv sig x
     let rest ← all s q inv sig xs
     return ⟨List.forall_mem_cons.mpr ⟨head.down,rest.down⟩⟩
+theorem restored (inv : Invocation) {slots : Slots} {pos : Nat}
+    (position : inv.args[pos]? = some slot) (inside : slot < slots.size)
+    (last : slot ∉ inv.args.drop (pos+1)) (reply : Slots) :
+    (restoreArgs (moveArgs slots inv.args) inv.args reply)[slot]? = some reply[pos]! := by
+  obtain ⟨bound,hit⟩ := List.getElem?_eq_some_iff.mp position
+  have parts : inv.args.take pos ++ slot :: inv.args.drop (pos+1) = inv.args := by
+    rw [←hit,←List.drop_eq_getElem_cons bound,List.take_append_drop]
+  have ok := Range.restore_last_actual (moveArgs slots inv.args) reply (inv.args.take pos) (inv.args.drop (pos+1))
+    slot (by rw [moveArgs_size]; exact inside) last
+  simpa [parts,List.length_take,Nat.min_eq_left (Nat.le_of_lt bound)] using ok
+
 end Invocation
 end Vive.Compiler.Correspondence.Framed

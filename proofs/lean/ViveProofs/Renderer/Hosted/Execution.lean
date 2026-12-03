@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Hosted.Transitions
 
-/-! Lift the one-step bisimulation through a finite run of either
-    machine. All nondeterminism comes from the same external service. -/
+/-! Lift one C block and its corresponding Core instructions through
+    a finite run. Each external call uses the same service response. -/
 namespace ViveProofs.Renderer.Hosted
 open Vive.Core Native Reference Reference.Machine
 open Vive.C.Scalar
@@ -22,24 +22,46 @@ abbrev Run (u : Vive.C.TranslationUnit) (service : Host σ) := Vive.C.Scalar.For
 abbrev Published (img : Image registry p root symbol u n ds) (ok : Bool) (s : Slots) (store : Store) :=
   Stored img.root store s ∧ Workers.SuppliedExit img.root.proc ok s
 
-theorem realized (typed : Typing.WellTyped p root n) (sup : Supplies registry service)
+private theorem realizedFrom (typed : Typing.WellTyped p root n) (sup : Supplies registry service)
     (ran : Source p policy registry service f stack m st out endMem final)
-    (rel : Related img policy base (.next f stack m) target) :
+    (rel : Aligned img policy base (.next f stack m) target) :
     ∃ ok slots dest, out = .returned ok slots ∧ endMem = base ∧ Run u service target st ok dest final ∧
       Published img ok slots dest := by
   induction ran generalizing target with
   | stop last =>
     cases rel with
-    | next active parents =>
-      obtain ⟨_,hit,paired⟩ := (transitions typed sup active parents).forward last
-      cases paired with
-      | done objects gives => exact ⟨_,_,_,rfl,rfl,.step hit .done,objects,gives⟩
+    | ready cur =>
+      cases cur with
+      | next active parents =>
+        obtain ⟨_,hit,paired⟩ := (transitions typed sup active parents).forward last
+        cases paired with
+        | ready pair =>
+          cases pair with
+          | done objects gives => exact ⟨_,_,_,rfl,rfl,.step hit .done,objects,gives⟩
+    | pending finish pair =>
+      obtain ⟨eq,rfl⟩ := unique finish last
+      rw [←eq] at pair
+      cases pair with
+      | done objects gives => exact ⟨_,_,_,rfl,rfl,.done,objects,gives⟩
   | next first _ ih =>
     cases rel with
-    | next active parents =>
-      obtain ⟨_,hit,paired⟩ := (transitions typed sup active parents).forward first
-      obtain ⟨ok,s,out,same,mem,body,goal⟩ := ih paired
-      exact ⟨ok,s,out,same,mem,.step hit body,goal⟩
+    | ready cur =>
+      cases cur with
+      | next active parents =>
+        obtain ⟨_,hit,paired⟩ := (transitions typed sup active parents).forward first
+        obtain ⟨ok,s,out,same,mem,body,goal⟩ := ih paired
+        exact ⟨ok,s,out,same,mem,.step hit body,goal⟩
+    | pending finish pair =>
+      obtain ⟨eq,rfl⟩ := unique finish first
+      rw [←eq] at pair
+      exact ih (.ready pair)
+
+theorem realized (typed : Typing.WellTyped p root n) (sup : Supplies registry service)
+    (ran : Source p policy registry service f stack m st out endMem final)
+    (rel : Related img policy base (.next f stack m) target) :
+    ∃ ok slots dest, out = .returned ok slots ∧ endMem = base ∧ Run u service target st ok dest final ∧
+      Published img ok slots dest :=
+  realizedFrom typed sup ran (.ready rel)
 
 def Starting (p : Checked) (policy : RunPolicy) (registry : Catalog) (service : Host σ)
     (src : Next) (st : σ) (out : Stop) (m : Memory) (final : σ) :=
@@ -67,8 +89,13 @@ theorem reflected (typed : Typing.WellTyped p root n) (sup : Supplies registry s
     cases rel with
     | next active parents =>
       obtain ⟨_,ran,paired⟩ := (transitions typed sup active parents).reverse first
-      obtain ⟨slots,body,out⟩ := ih paired
-      exact ⟨slots,before ran body,out⟩
+      cases paired with
+      | ready pair =>
+        obtain ⟨slots,body,out⟩ := ih pair
+        exact ⟨slots,before ran body,out⟩
+      | pending finish pair =>
+        obtain ⟨slots,body,out⟩ := ih pair
+        exact ⟨slots,before ran (before (.ordinary finish) body),out⟩
 
 inductive PrefixWith (u : Vive.C.TranslationUnit) (host : Host σ) (read : Worker.Resolver) :
     Program.State → σ → Program.State → σ → Prop where
@@ -87,6 +114,7 @@ theorem prefix_safe (typed : Typing.WellTyped p root n) (sup : Supplies registry
     cases rel with
     | next active parents =>
       obtain ⟨_,_,paired⟩ := (transitions typed sup active parents).reverse first
-      exact ih paired
+      obtain ⟨_,rel⟩ := paired.reached
+      exact ih rel
 
 end ViveProofs.Renderer.Hosted

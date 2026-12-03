@@ -33,6 +33,23 @@ end" | return false
 
 #guard forgedRestoration
 
+/-- A configured tag table used to admit an injection with its two
+    scoped operands reversed, losing both declared dependencies. -/
+private def forgedPair : Bool :=
+  let source := "private record Position anchored word offset:word
+private variant Pair paired left right = Both left:Position right:Position
+proc subject in a:ref<word> b:ref<word> x:Position@a y:Position@b ok a b err =
+  locals pair:Pair@a&b
+  inject pair Both y x
+  drop pair
+  return ok
+end"
+  let configure (p : Program) := {p with records := p.records.map fun r =>
+    if r.pairedFields.isSome then {r with pairedFields := some ("Both.left","Both.right")} else r}
+  !(Vive.Compiler.fromFiles {texts := [("pair.vive",source)]} (pure ∘ configure)).isOk
+
+#guard forgedPair
+
 /-- A recursive component preserves its argument on refusal. A write
     before success invalidates the promise for both callers on that exit. -/
 private def retained : Bool := Id.run do

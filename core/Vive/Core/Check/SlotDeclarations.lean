@@ -1,3 +1,4 @@
+import Vive.Core.Result.Lists
 import Vive.Core.ScopedRecords
 import Vive.Core.Check.CallAccess
 
@@ -86,12 +87,50 @@ def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
     else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
       throw s!"borrowed parameter '{a.name}' must remain live on both exits"
   for s in d.locals do
+    if s.origins.isSome && (s.ty.scopedRoots? p.records).isNone then
+      throw "only borrowed results or scoped records can declare a borrow source"
     if s.byteSource.isSome then
       unless s.ty == .bytes && s.live do throw "a byte initializer requires a live immutable view"
       unless s.byteSource.all (·.admitted d.args) do throw "a shared capture requires a live immutable byte parameter"
       continue
-    if s.origins.isSome && (s.ty.scopedRoots? p.records).isNone then
-      throw "only borrowed results or scoped records can declare a borrow source"
     if s.live then throw s!"local '{s.name}' must start vacant"
+
+/-- A local with storage at entry is initialized from an immutable
+    byte source. Only a scoped record can declare a separate anchor. -/
+structure Check.InitialLocal (rs : List Record) (d : Proc) (s : Slot) : Prop where
+  origin : s.ty.scopedRoots? rs = none → s.origins = none
+  live : s.live = s.byteSource.isSome
+  admitted : s.byteSource.all (·.admitted d.args)
+  bytes : s.byteSource.isSome → s.ty = .bytes
+
+theorem Check.initial_locals (done : Check.checkSlotDeclarations p d = .ok ()) :
+    ∀ s ∈ d.locals, Check.InitialLocal p.records d s := by
+  unfold Check.checkSlotDeclarations at done
+  obtain ⟨_,_,done⟩ := Result.bind_ok done
+  obtain ⟨_,_,done⟩ := Result.bind_ok done
+  obtain ⟨_,loop,_⟩ := Result.bind_ok done
+  refine Result.each loop ?_
+  intro s prev ack step
+  dsimp only at step
+  split at step
+  · contradiction
+  rename_i source
+  have origin : s.ty.scopedRoots? p.records = none → s.origins = none := by
+    intro plain
+    simpa [plain] using source
+  simp only [pure_bind] at step
+  split at step
+  · rename_i present
+    split at step <;> try contradiction
+    rename_i typed
+    split at step <;> try contradiction
+    rename_i valid
+    obtain ⟨bytes,lives⟩ := Bool.and_eq_true_iff.mp typed
+    exact ⟨⟨_,(Except.ok.inj step).symm⟩,origin,lives.trans present.symm,valid,fun _ => eq_of_beq bytes⟩
+  · rename_i missing
+    split at step <;> try contradiction
+    rename_i vacant
+    have empty : s.byteSource = none := by simpa using missing
+    exact ⟨⟨_,(Except.ok.inj step).symm⟩,origin,by simp [empty,vacant],by simp [empty],by simp [empty]⟩
 
 end Vive.Core

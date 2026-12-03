@@ -9,6 +9,7 @@ open Scalar (Place Tokens Expr)
 structure Variable where
   name : String
   mode : Mode
+  word32 : Bool := false
   deriving DecidableEq, Repr
 
 def Variable.place (v : Variable) : Place :=
@@ -17,9 +18,13 @@ def Variable.place (v : Variable) : Place :=
 abbrev Vars := List Variable
 def index? (vars : Vars) (p : Place) := (vars.map Variable.place).idxOf? p
 
-def word? (vars : Vars) (p : Place) : Option Nat :=
+def word32 (vars : Vars) (i : Nat) := vars[i]?.any Variable.word32
+
+def number? (vars : Vars) (p : Place) : Option Nat :=
   if p matches .field .. then none else
   (index? vars p).filter fun i => vars[i]?.any (·.mode.kind == .word)
+
+def word? (vars : Vars) (p : Place) := (number? vars p).filter (!word32 vars ·)
 
 def view? (vars : Vars) (p : Place) (store := false) : Option Nat :=
   (index? vars p).filter fun i => vars[i]?.any fun v =>
@@ -32,7 +37,7 @@ namespace Parser
 private def param (ts : Tokens) : Option (Variable × Tokens) := do
   if let some (v,tail) := Scalar.Parser.variable? .restricted ts then
     guard (v.ty == .u64)
-    return (⟨v.name,⟨.word,v.pointer⟩⟩,tail)
+    return (⟨v.name,⟨.word,v.pointer⟩,false⟩,tail)
   let tail := match ts with | .name "const" :: rest => rest | _ => ts
   let .name ty :: rest := tail | none
   let edit := ty == descriptor true
@@ -42,11 +47,17 @@ private def param (ts : Tokens) : Option (Variable × Tokens) := do
     | _ => (false,rest)
   let .name id :: rest := rest | none
   guard (Scalar.Lexer.identifier id)
-  return (⟨id,⟨.bytes edit,pointer⟩⟩,rest)
+  return (⟨id,⟨.bytes edit,pointer⟩,false⟩,rest)
+
+private def automatic : Tokens → Option (Variable × Tokens)
+  | .name "uint32_t" :: .name id :: ts => do
+    guard (Scalar.Lexer.identifier id)
+    return (⟨id,⟨.word,false⟩,true⟩,ts)
+  | ts => param ts
 
 private def locals : Nat → Tokens → Vars × Tokens
   | 0,ts => ([],ts)
-  | n+1,ts => match param ts with
+  | n+1,ts => match automatic ts with
     | some (v,.symbol ";" :: tail) =>
       if v.mode.pointer then ([],ts) else
       let (more,tail) := locals n tail
@@ -78,18 +89,23 @@ def readView (s : Slots) (i : Nat) := match s[i]? with
 
 def getView (vars : Vars) (s : Slots) (p : Place) (edit := false) := (view? vars p edit).bind (readView s)
 
-def putWord (vars : Vars) (s : Slots) (target : Place) (word : UInt64) : Option Slots := do
-  let i ← word? vars target
-  guard (i < s.size)
-  return s.set! i (some (.word word))
+def convert (word32 : Bool) (x : UInt64) := if word32 then x.toUInt32.toUInt64 else x
 
-private def integer (x : UInt64) : Scalar.Cell := ⟨.u64,some (x.toNat : Int),true⟩
+def putWord (vars : Vars) (s : Slots) (target : Place) (word : UInt64) : Option Slots := do
+  let i ← number? vars target
+  guard (i < s.size)
+  return s.set! i (some (.word (convert (word32 vars i) word)))
+
+def integerCell (x : UInt64) (word32 : Bool := false) : Scalar.Cell :=
+  ⟨if word32 then .u32 else .u64,some (x.toNat : Int),true⟩
 
 /-- The scalar evaluator reads a word variable or the size_t member
     of a descriptor. Reads require an initialized slot. -/
 def lookup (vars : Vars) (s : Slots) : Scalar.Lookup
-  | .outer (.field p "len") => (getView vars s p).map (integer ∘ Descriptor.len)
-  | .outer p => ((word? vars p).bind (readWord s)).map integer
+  | .outer (.field p "len") => (getView vars s p).map (fun d => integerCell d.len)
+  | .outer p => do
+    let i ← number? vars p
+    return integerCell (← readWord s i) (word32 vars i)
   | .temp _ => none
 
 def toWord (v : Scalar.Number) := (Scalar.CType.u64.convert v.val).toNat.toUInt64

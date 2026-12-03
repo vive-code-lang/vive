@@ -92,8 +92,8 @@ private theorem project (site : q.code[pc]? = some (.step op yes no)) (x : Value
     (read : runOp pol (packed n s) m op = .ok ⟨true,packed n (s.set 3 (some x)),m⟩)
     (next : At p pol q n yes m (s.set 3 (some x)) P) : At p pol q n pc m s P := At.advance site read next
 
-private theorem readBits (site : q.code[pc]? = some (.step (.scalar i (.integer (convert r) (.reg 3) (.lit 0))) yes no))
-    (x : Value) (ok : Plain x) (live : liveAt (packed n s) 3 = .ok x)
+theorem readBits (site : q.code[pc]? = some (.step (.scalar i (.integer (convert r) (.reg src) (.lit 0))) yes no))
+    (x : Value) (ok : Plain x) (live : liveAt (packed n s) src = .ok x)
     (update : (packed n s).set! i (word (bits r x)) = packed n (s.put i (bits r x)))
     (next : At p pol q n yes m (s.put i (bits r x)) P) : At p pol q n pc m s P := by
   refine At.write site i (bits r x) ?_ next
@@ -101,7 +101,7 @@ private theorem readBits (site : q.code[pc]? = some (.step (.scalar i (.integer 
   simp [runOp,scalarResult,ok.read live,show readInteger (packed n s) (.lit 0) = .ok 0 from rfl,eval,int,
     bind,pure,Except.bind,Except.pure,update,-Array.set!_eq_setIfInBounds]
 
-private theorem compare (body : Body q (code r) 3) (left : Plain x) (right : Plain y) :
+theorem compare (body : Body q (code r) 3) (left : Plain x) (right : Plain y) :
     let tag := Words.rank (biased r x) (biased r y)
     ∃ fuel, Returns p pol fuel (Machine.frame q (pair x y 1)) m true (pair x y tag) m := by
   let tag := Words.rank (biased r x) (biased r y)

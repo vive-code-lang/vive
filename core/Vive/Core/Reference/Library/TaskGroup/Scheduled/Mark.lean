@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.CallTree.Replay
-import Vive.Core.Reference.Library.TaskGroup.Recovery.Journal
+import Vive.Core.Reference.Library.TaskGroup.Scheduled.Wire
 
 /-! Observed synchronization points of a task dispatcher. Internal
     value operations and unsuccessful lock attempts contribute
@@ -22,26 +22,17 @@ inductive Mark where
   | fill (pool : Nat) (index : UInt64) (v : Value)
   | other
 
-private def contents (v : Option Value) := SharedCell.payload (.word 0) v
+def Notice.marks : Notice x → List Mark
+  | .acquire key ok slots => if ok then [.acquired key (SharedCell.payload (.word 0) slots[2]!)] else []
+  | .unlock key value ok _ => if ok then [.returned key value] else []
+  | .retain key .. => [.retain key]
+  | .release key .. => [.release key]
+  | .read key _ slots => match slots[1]! with
+    | some (.word w) => [.atomic (.load key w)]
+    | _ => [.other]
+  | .atomic event _ => [.atomic event]
 
-def reported : Exchange → List Mark
-  | ⟨.external name,args,ok,slots⟩ =>
-    match name,args.toList with
-    | "vv_shared_lock", [some (.word id_),some (.word _),none] =>
-      if ok then [.acquired id_ (contents slots[2]!)] else []
-    | "vv_shared_unlock", [some (.word id_),some value] =>
-      if ok then [.returned id_ (contents (some value))] else []
-    | "vv_shared_acquire", [some (.word id_)] => [.retain id_]
-    | "vv_shared_release", [some (.word id_)] => [.release id_]
-    | "vv_atomic_load", [some (.word id_),none] =>
-      match slots[1]! with
-      | some (.word n) => [.atomic (.load id_ n)]
-      | _ => [.other]
-    | "vv_atomic_store", [some (.word id_),some (.word n)] => if n == 1 then [.atomic (.set id_)] else [.other]
-    | "vv_atomic_clone", [some (.word id_)] => [.atomic (.cloned id_)]
-    | "vv_atomic_release", [some (.word id_)] => [.atomic (.released id_)]
-    | _,_ => [.other]
-  | _ => [.other]
+def reported (x : Exchange) := (notice? x).elim [Mark.other] Notice.marks
 
 def instruction (op : Op) (s : Slots) (out : Effect) : List Mark :=
   if Interleaving.CallTree.portable op then [] else
