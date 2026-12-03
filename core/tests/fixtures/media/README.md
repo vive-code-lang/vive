@@ -1,6 +1,6 @@
 # Media examples for compiler regressions
 
-These small inputs isolate compiler behavior that surfaced while porting FFmpeg. The original Vive procedures and benchmark callers are preserved at the revision used to extract the fixtures. Change a fixture when its compiler test needs a different input. The media project maintains the full codecs and filters. [Original workers](https://github.com/vive-code-lang/vive/tree/0d2ec4862d4a9201d8c8d13208c0890411f0cb4c/ports/ffmpeg) · [Original callers](https://github.com/vive-code-lang/vive/tree/0d2ec4862d4a9201d8c8d13208c0890411f0cb4c/benchmarks/cases/ports/ffmpeg) · [FFmpeg port](https://github.com/vive-code-lang/ffmpeg)
+These small inputs isolate compiler behavior that surfaced while porting FFmpeg. The original Vive procedures and benchmark callers are preserved at the revision used to extract the fixtures. Change a fixture when its compiler test needs a different input. The archived media corpus contains the original codecs and filters. [Original workers](https://github.com/vive-code-lang/vive/tree/0d2ec4862d4a9201d8c8d13208c0890411f0cb4c/ports/ffmpeg) · [Original callers](https://github.com/vive-code-lang/vive/tree/0d2ec4862d4a9201d8c8d13208c0890411f0cb4c/benchmarks/cases/ports/ffmpeg) · [Archived media corpus](https://github.com/vive-code-lang/vive/tree/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg)
 
 | Input | What the compiler test observes |
 | --- | --- |
