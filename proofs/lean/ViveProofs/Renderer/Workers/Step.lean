@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Workers.Storage
+import ViveProofs.Renderer.Workers.Tables
 
 /-! One defined Reference step of a matched worker executes its entire
     C block and agrees on the successor, store and return status. -/
@@ -8,15 +8,6 @@ namespace ViveProofs.Renderer.Workers
 open Vive.Core Native Reference Reference.Machine Arithmetic
 open Vive.C.Scalar
 open ScalarC.Workers (layout HasType Types Copy Rule jump copy)
-
-/-- Finite executions in the scalar fragment stay in one procedure.
-    The outer Reference memory is carried through every step. -/
-inductive Related (q : CheckedProc) (w : Worker) (pcs : List Nat) (addr : Address) (mem : Memory) :
-    Next → Status → Prop where
-  | next (atPC : pc ∈ pcs) (aligned : Aligned w addr store slots) :
-    Related q w pcs addr mem (.next ⟨q,pc,slots⟩ [] mem) (.running ⟨Vive.C.label pc,store⟩)
-  | done (aligned : Aligned w addr store slots) :
-    Related q w pcs addr mem (.stop (.returned ok slots) mem) (.returned ok store)
 
 variable {q : CheckedProc} {w : Worker} {addr : Address} {store : Store} {slots : Slots}
 variable {op : IntOp} {x y : Arg} {dst pc yes no : Nat} {m : Memory} {pcs : List Nat}
@@ -67,7 +58,7 @@ private theorem integer_step (types : Types w op dst x y)
   | none => exact .next onNo live
   | some n =>
     have fit := meaning_range types.1 h
-    have put := live.put sep var (show destination.ty.Fits n from ty.symm ▸ fit) (stored fit)
+    have put := live.put sep var (show destination.ty.Fits n from ty.symm ▸ fit) (ty.symm ▸ stored fit)
     apply Related.next onYes
     simpa [writeVar, homeEq, ty, written, finish, successor] using put
 
@@ -112,11 +103,14 @@ theorem matched_step (valid : ScalarC.Workers.Certificate q w) (atPC : pc ∈ va
   | integer ty c ok err =>
     obtain ⟨_,exec,done⟩ := integer_step ty c ok err live sep hit ran
     simpa only [exec] using done
+  | table var ty size ok err =>
+    obtain ⟨_,exec,done⟩ := table_step var ty size ok err live sep hit ran
+    simpa only [exec] using done
   | @copy _ _ _ move x y yes _ op left right same ok =>
     obtain ⟨_,get,rfl⟩ := copy_source op hit ran
     obtain ⟨n,src,fit,eq⟩ := live.read left get
     obtain ⟨old,dst⟩ := live.allocated right
-    rw [same] at fit
+    rw [same] at fit eq
     simp only [copy,transfer src dst fit]
     apply Related.next ok
     cases move with
