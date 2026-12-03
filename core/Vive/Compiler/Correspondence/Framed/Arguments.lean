@@ -137,7 +137,7 @@ def Timeline (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc)
     ∀ (k : Nat) e, plan.arguments.expanded[k]? = some e →
       ∃ x f pos slot, plan.arguments.inputs[k]? = some x ∧ plan.arguments.formals[k]? = some f ∧
         x.formal = f.name ∧ i.Argument plan.signature x.formal pos slot ∧ ∀ r, x.read? = some r →
-          ∃ src mode, Framed.Invocation.input p r.place r.access = .ok (src,mode) ∧
+          ∃ src mode, Custody.Owned p q slot r.place r.access ∧ Framed.Invocation.input p r.place r.access = .ok (src,mode) ∧
             let at_ := position p.script r
             Capture.lookup p.script r.first = .ok at_ ∧ Projected p q policy start at_ (seen at_).slots (seen at_).events ∧
               (seen at_).events <+: events ∧ mode.Initialized (seen at_).slots src ∧ liveAt out slot = mode.load (seen at_).slots src ∧
@@ -167,9 +167,9 @@ theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     obtain ⟨j,slot,arg,holds⟩ := ok _ (List.mem_of_getElem? actual)
     refine ⟨x,f,j,slot,actual,formal,name,arg,?_⟩
     intro r obs
-    obtain ⟨c,mode,got,cv,plain⟩ := holds r obs
+    obtain ⟨c,mode,got,cv,own,plain⟩ := holds r obs
     obtain ⟨key,marker,dest⟩ := Invocation.resolve_source got
-    refine ⟨c.value,mode,key,?_⟩
+    refine ⟨c.value,mode,own,key,?_⟩
     rw [position_eq got,←dest]
     obtain ⟨past,pre,same⟩ := cv.observed h false
     exact ⟨marker,past,pre,cv.initialized size h,same,plain⟩
