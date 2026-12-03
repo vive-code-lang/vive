@@ -32,6 +32,9 @@ class ApplicationInputs(unittest.TestCase):
         self.assertEqual(sorted(source.iterdir()), [packet])
         self.assertEqual(packet.read_text(), "first")
 
+        (source / "generated.vive").write_text("generated")
+        self.assertEqual(list(inputs.tracked_paths(["ffmpeg"], "*.vive")), ["ports/ffmpeg/packet.vive"])
+
         pins["ffmpeg"] = revisions[1]
         packet.write_text("working copy")
         with self.assertRaises(RuntimeError):

@@ -61,14 +61,30 @@ def install(project):
     return source
 
 
-def provenance(projects):
-    """Record which application revisions the selected kernels actually use."""
-    names = sorted(set(projects))
-    missing = [name for name in names if not (ROOT / "ports" / name).is_dir()]
+def require_inputs(missing):
     if missing:
         raise ValueError(
             "Fetch the selected application sources with ./benchmarks/bench inputs " + " ".join(missing)
         )
+
+
+
+def tracked_paths(projects, pattern):
+    """Enumerate installed application files through their own Git indexes."""
+    require_inputs([name for name in projects
+                    if not (ROOT / "ports" / name).is_dir() or not source_store(name).is_dir()])
+    for name in projects:
+        store = source_store(name)
+        with issuer_lock(store):
+            paths = git(store, "ls-files", "--", pattern).splitlines()
+        for path in paths:
+            yield f"ports/{name}/{path}"
+
+
+def provenance(projects):
+    """Record which application revisions the selected kernels actually use."""
+    names = sorted(set(projects))
+    require_inputs([name for name in names if not (ROOT / "ports" / name).is_dir()])
     inputs = {}
     for name in names:
         store = source_store(name)
