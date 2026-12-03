@@ -1,5 +1,22 @@
 import ../../fixtures/media/planar.vive
 
+proc mark_bits in src:bytes dst:mutbytes seed:word start:word ok = err =
+  locals bit:word x:word flag:word value:word acc:word
+  set bit start
+  set acc seed
+  set value 0
+head: lt bit 64 else done
+  bytes.load x src bit ?
+  select.lt flag x 127 1 0
+  shl value flag bit
+  add acc acc value
+  add bit bit 1
+  jump head
+done: bytes.write dst 0 u64le acc ?
+  bytes.write dst 8 u64le value ?
+  return ok
+end
+
 private proc sample_exponent in distance:word bias:f32 value?:word ok = value err =
   locals sample:f32 shifted:f32 root:f32 bits:word
   fp.of_word sample distance

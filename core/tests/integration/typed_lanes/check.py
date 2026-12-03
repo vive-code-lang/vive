@@ -56,6 +56,14 @@ def sobel_frames():
 
 
 def map_frames():
+    src = bytes((37*i) % 256 for i in range(65))
+    seed = 2**64 - 1
+    for start in (0, 17):
+        bits = [1 << i if src[i] < 127 else 0 for i in range(start, 64)]
+        expected = struct.pack("<QQ", (sum(bits) + seed) & seed, bits[-1])
+        yield Frame("mark_bits", (src,), bytes(16), (seed, start), True, expected)
+    yield Frame("mark_bits", (src[:63],), bytes(16), (seed, 0), False, bytes(16))
+
     # A store feeds the next row only in the forward order.
     dst = b"!" + bytes(34)
     full = 2**64 - 1
