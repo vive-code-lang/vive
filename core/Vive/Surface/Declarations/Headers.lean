@@ -106,17 +106,22 @@ def parseExits : Parse (Array ExitDecl) := do
     exits := exits.push ⟨edge,live,tag,payload⟩
   return exits
 
+def parseMode : Parse ParamMode := do
+  match (← peek).text with
+  | "view" => discard take; return .view
+  | "edit" => discard take; return .edit
+  | "take" => discard take; return .take
+  | _ => return .value
+
 def parseParam (isPublic : Bool) : Parse ParamDecl := do
-  let mode ← match (← peek).text with
-    | "view" => do discard take; pure ParamMode.view
-    | "edit" => do discard take; pure .edit
-    | "take" => do discard take; pure .take
-    | _ => pure .value
+  let mode ← parseMode
   let p ← identifier
-  let ty ← if ← accept ":" then some <$> typeRef else pure none
-  if isPublic && ty.isNone then parseError p "S_SIGNATURE" "public parameters require explicit contracts"
-  let origin ← if ty.isSome && (← accept "@") then some <$> identifier else pure none
-  return ⟨p,mode,ty,origin⟩
+  unless ← accept ":" do
+    if isPublic then parseError p "S_SIGNATURE" "public parameters require explicit contracts"
+    return {name := p, mode}
+  let ty ← typeRef
+  let origin ← if ← accept "@" then some <$> identifier else pure none
+  return ⟨p,mode,some ty,origin⟩
 
 def parseParams (isPublic : Bool) : Parse (Array ParamDecl) := parens (parseParam isPublic)
 
