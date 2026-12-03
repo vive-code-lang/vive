@@ -41,14 +41,14 @@ private theorem lane_exact (w x s : Nat) (hw : 0 < w) (width : w < 64) (count : 
 
 /-- The C fallback rotates the low lane with 32-bit unsigned shifts. The
     corresponding host builtin rotates the same bits modulo the lane width. -/
-private def rotateLane (w x n : Nat) (left : Bool) : Nat :=
+def rotateLane (w x n : Nat) (left : Bool) : Nat :=
   let low := x % 2^w
   let k := n &&& (w-1)
   let d := ((2^32-k)%2^32) &&& (w-1)
   (if left then ((low <<< k) % 2^32) ||| (low >>> d)
    else (low >>> k) ||| ((low <<< d) % 2^32)) % 2^w
 
-private def assemble (w x s rotated : Nat) : Nat :=
+def assemble (w x s rotated : Nat) : Nat :=
   let mask := 2^w - 1
   if s ≤ w then
     (rotated ||| ((((x >>> w) <<< (w-s)) % 2^64) % 2^32)) &&& mask
@@ -71,6 +71,28 @@ private theorem widthMask (w : WordWidth) (small : w ≠ .u64) (n : Nat) :
 private theorem reverseCount (w : WordWidth) (small : w ≠ .u64) (n : Nat) :
     ((2^32 - n%w.bits)%2^32)%w.bits = (w.bits-n%w.bits)%w.bits := by
   cases w <;> simp_all only [IR.WordWidth.bits] <;> omega
+
+def circular (w : WordWidth) (x n : Nat) (left : Bool) :=
+  let bits := BitVec.ofNat w.bits x
+  if left then (bits.rotateLeft n).toNat else (bits.rotateRight n).toNat
+
+/-- A circular permutation on the low bits gives exactly the same field
+    as the two unsigned 32-bit operations after narrowing. -/
+theorem circular_eq (w : WordWidth) (small : w ≠ .u64) (x n : Nat) (left : Bool) :
+    circular w x n left = rotateLane w.bits x n left := by
+  have pos : 0 < w.bits := by cases w <;> decide
+  have width : w.bits ≤ 32 := by cases w <;> simp_all [IR.WordWidth.bits]
+  have low32 : 2^w.bits ∣ 2^32 := Nat.pow_dvd_pow 2 width
+  have count : n % w.bits < w.bits := Nat.mod_lt n pos
+  have room : x % 2^w.bits < 2^w.bits := Nat.mod_lt x (Nat.pow_pos (by decide))
+  have fits (k : Nat) : ((x % 2^w.bits) >>> k) % 2^w.bits = (x % 2^w.bits) >>> k :=
+    Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.shiftRight_le _ _) room)
+  unfold circular rotateLane
+  simp only [widthMask w small,reverseCount w small,BitVec.toNat_rotateLeft,BitVec.toNat_rotateRight,BitVec.toNat_ofNat]
+  by_cases zero : n % w.bits = 0
+  · cases left <;> simp [zero,Nat.or_mod_two_pow,Nat.mod_mod_of_dvd _ low32, Nat.shiftLeft_eq,Nat.shiftRight_eq_div_pow,Nat.div_eq_of_lt room]
+  · have d : (w.bits - n%w.bits)%w.bits = w.bits - n%w.bits := Nat.mod_eq_of_lt (by omega)
+    cases left <;> simp only [Bool.false_eq_true,↓reduceIte,d,Nat.or_mod_two_pow,Nat.mod_mod_of_dvd _ low32,fits]
 
 private theorem emitted_lane (w : WordWidth) (small : w ≠ .u64) (x s : Nat) :
     nativeValue w.bits x s = lane w.bits x s := by
