@@ -6,8 +6,7 @@ import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
-import ViveProofs.CoreSyntax.Frame.Mask
-import ViveProofs.CoreSyntax.Frame.Exit
+import ViveProofs.CoreSyntax.Frame.Groups.Plan
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
@@ -109,7 +108,13 @@ token and live bit. `visibility` and `foreign_word` enforce visibility
 by origin or word exposure. `exit_contains` requires the whole branded
 layout for a grouped exit. `exit_public` excludes hidden names from
 individual exits. `takes_all` covers every field in an explicit cut.
-`Schemas.inferred_iff` connects physical
+`Schemas.Groups.groups_iff` gives the complete physical signature plan
+for a named-frame use. Each member keeps its type, nominal identity,
+ordinal and selected live bit. Group exits list exactly their live
+fields. `Groups.unspellable` excludes internal private bindings from
+the physical lexer, and `Expansion.requirement` follows each original
+read-only requirement to the same formal when expanded names are
+unique. `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 
 `Layouts.Index.signatures_grounded` finds the declared slot or first
