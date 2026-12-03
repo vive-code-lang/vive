@@ -39,4 +39,4 @@ Use the [research index](research/README.md) for proposals and their evidence, t
 
 ## Read offline
 
-From the repository root, run `make setup` once to install the documentation dependencies. Run `./vive docs` and open [localhost:8787](http://localhost:8787). To build the static reader in `site/`, use `./vive docs --build-only`.
+From the repository root, run `make setup` after cloning or updating the [documentation dependencies](../requirements.txt). Run `./vive docs` and open [localhost:8787](http://localhost:8787). Press Ctrl+C to stop the server. To write the static reader to `site/`, use `./vive docs --build-only`.
