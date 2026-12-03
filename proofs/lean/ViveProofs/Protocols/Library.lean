@@ -39,6 +39,12 @@ def taskClaim := capture (kind := Vive.Core.Reference.Library.TaskGroup.Claim.Ce
 def taskLane := capture (kind := Vive.Core.Reference.Library.TaskGroup.Lane.Certificate) fun p q =>
   (Vive.Core.Reference.Library.TaskGroup.Lane.certify? p q).map .ok
 
+abbrev LinkedLane (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.TaskGroup.Lane.Linked (Vive.Compiler.Inspect.declarations p) p q
+
+def linkedLane := capture (kind := LinkedLane) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Lane.link? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
 def sharedNew := capture Vive.Core.Reference.Library.SharedCell.Creation.assess
 
 def sharedCell := capture Vive.Core.Reference.Library.SharedCell.assess
