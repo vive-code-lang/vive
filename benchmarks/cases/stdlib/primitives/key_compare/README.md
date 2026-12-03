@@ -1,6 +1,6 @@
 # DefraDB public DocID comparison
 
-When two live documents compete for a unique index entry during replication, DefraDB assigns the entry to the smaller public document ID. This case measures the byte comparison after the holder’s ID has been resolved. Each timed native call borrows two 40-byte strings, checks the input and output ranges, and writes `0`, `1` or `2` for less, equal or greater. The reported unit is one comparison. ID lookup and index writes happen outside this workload. [Upstream decision](https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/crates/db/src/index/manager/unique.rs#L84-L116) · [Port binding](../../../../../ports/defradb/unique_index/binding.rs)
+When two live documents compete for a unique index entry during replication, DefraDB assigns the entry to the smaller public document ID. This case measures the byte comparison after the holder’s ID has been resolved. Each timed native call borrows two 40-byte strings, checks the input and output ranges, and writes `0`, `1` or `2` for less, equal or greater. The reported unit is one comparison. ID lookup and index writes happen outside this workload. [Upstream decision](https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/crates/db/src/index/manager/unique.rs#L84-L116) · [Port binding](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/unique_index/binding.rs)
 
 ## Choose a prefix length
 
@@ -25,4 +25,4 @@ From the repository root, use the quoted pattern to include the equal case along
 
 Before timing, the harness checks each pair against a byte-by-byte comparison and verifies that both inputs still match their originals. It also checks proper prefixes, unsigned bytes, overlapping readers and empty views. Refused calls cover null pointers, wrapping address ranges and overlap with the result word. [Harness](workload.cpp) · [Byte-order checks](../../../../../core/bench/byte-order/README.md)
 
-Field ordering also compares strings in the port. For earlier implementations, see the original integration and library extraction. [Field ordering](../../../../../ports/defradb/order_by/field_order.rs) · [Original integration](https://github.com/vive-code-lang/vive/commit/3330324b6) · [Library extraction](https://github.com/vive-code-lang/vive/commit/e72de58ae)
+Field ordering also compares strings in the port. For earlier implementations, see the original integration and library extraction. [Field ordering](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/order_by/field_order.rs) · [Original integration](https://github.com/vive-code-lang/vive/commit/3330324b6) · [Library extraction](https://github.com/vive-code-lang/vive/commit/e72de58ae)
