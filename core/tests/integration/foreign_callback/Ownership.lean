@@ -219,15 +219,14 @@ private def exchange (p : Checked) : IO Unit := do
     unless (failed != 0) == refused && (bank 19 matches .closed) do throw <| IO.userError "bad close"
     IO.println s!"KV exchange through Reference. {label}, journal bytes = {state.journal.length}, reply = {state.response}."
 
-private def runCallbacks (p : Checked) (policy : RunPolicy := {}) : Driver Nat := fun driver inputs m turns => do
+private def runCallbacks (p : Checked) (policy : RunPolicy := {}) (second : UInt64 := 5) : Synchronous.Service Nat := fun driver inputs m turns => do
   let some (name,_) := driver.callback | throw "missing callback"
   let handler ← Machine.findProc p name
   if driver.foreignSymbol == some "visit_lines" then
     let (answer,mem,calls) ← Library.VisitLines.play p driver handler policy 200 inputs m []
-    let .returned ok slots := answer | throw "callback fault"
-    return (⟨ok,slots,mem⟩,turns+calls.length)
+    return (answer,mem,turns+calls.length)
   let tails : List Slots ← match driver.foreignSymbol with
-    | some "vv_update" => pure [#[some (.word 2)], #[some (.word 5)]]
+    | some "vv_update" => pure [#[some (.word 2)], #[some (.word second)]]
     | some "call_weigh" =>
       pure [#[some (.reference (.record [.word 7,.word 65534])),some (.slice #[.word 3,.word 1] 0 2),none]]
     | _ => throw "unexpected callback driver"
@@ -239,7 +238,7 @@ private def runCallbacks (p : Checked) (policy : RunPolicy := {}) : Driver Nat :
   for tail in tails do
     let args := callbackArgs current tail
     let (result,after) ← Machine.exec p policy 200 (Machine.frame handler args) [] mem
-    let .returned ok slots := result | throw "callback fault"
+    let .returned ok slots := result | return (result,after,count+1)
     current := current.set! 0 slots[0]!
     count := count+1
     mem := after
@@ -248,7 +247,7 @@ private def runCallbacks (p : Checked) (policy : RunPolicy := {}) : Driver Nat :
       break
     if tail[tail.size-1]!.isNone then total := total + (← readArg slots (.reg tail.size))
   let staged := Array.replicate inputs.size (some (.word total))
-  return (⟨success,commit driver current staged success,mem⟩,count)
+  return (.returned success (commit driver current staged success),mem,count)
 
 private def callbacks : IO Unit := do
   let data := "a\nbb\nccc\n\nz\n".toUTF8
@@ -273,7 +272,7 @@ private def callbacks : IO Unit := do
       else [(#[some (.word 21),none],1,some 42)]
     for (args,count,result) in samples do
       let run ← IO.ofExcept ((runCallbacks p).run p {} 500 (Machine.frame root args) [] m 0)
-      let (.returned ok slots,_,calls) := run.val | throw <| IO.userError "unexpected callback fault"
+      let (.returned ok slots,_,calls) := run | throw <| IO.userError "unexpected callback fault"
       unless calls == count && ok == result.isSome &&
           (readArg slots (.reg (args.size-1))).toOption == result do
         throw <| IO.userError "unexpected callback return"
@@ -286,6 +285,8 @@ private def ownedCallback : IO Unit := do
 record Stash data:buffer<word>
 private fn replace(edit bag:Stash, n:word)
   let item:buffer<word>
+  if n == 3
+    fault()
   buffer.init item n ?
   unpack bag old
   drop old
@@ -295,6 +296,9 @@ extern c noescape update(edit bag:Stash) = vv_update via replace
 
 fn use(edit bag:Stash)
   invoke update bag ?
+
+fn outer(edit bag:Stash, edit spare:Stash)
+  invoke use bag ?
 "
   let q ← IO.ofExcept (Machine.findProc p "use")
   let update ← IO.ofExcept (Machine.findProc p "update")
@@ -304,9 +308,15 @@ fn use(edit bag:Stash)
   let driver := runCallbacks p policy
   let args : Slots := #[some (.record [.buffer 1 #[]])]
   let run ← IO.ofExcept (driver.run p policy 50 (Machine.frame q args) [] {held := 1} 0)
-  let (.returned false slots,mem,2) := run.val | throw <| IO.userError "wrong callback outcomes"
+  let (.returned false slots,mem,2) := run | throw <| IO.userError "wrong callback outcomes"
   unless (slots[0]! matches some (.record [.buffer 2 _])) && mem.held == 2 do
     throw <| IO.userError "lost changes to the owned receiver on refusal"
+  let outer ← IO.ofExcept (Machine.findProc p "outer")
+  let pair := args.push (some (.record [.buffer 2 #[]]))
+  let run ← IO.ofExcept ((runCallbacks p {} 3).run p {} 50 (Machine.frame outer pair) [] {held := 8} 0)
+  let (.fault _,mem,2) := run | throw <| IO.userError "callback fault entered an ordinary continuation"
+  unless mem.held == 5 && mem.attempts == 1 do throw <| IO.userError "wrong receiver or caller disposal"
+  IO.println "Callback fault retired its replacement and the caller’s other buffer."
   IO.println "Driver refusal retained the edited buffer from a previous callback."
 
 private def windows : IO Unit := do
