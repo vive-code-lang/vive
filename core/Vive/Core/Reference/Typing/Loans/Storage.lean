@@ -8,13 +8,6 @@ open Typing
 
 variable {g : Env} {t : Ty}
 
-theorem no_loan (h : Formed lookup ps b t) : t.isLoan = false := by cases h <;> rfl
-
-theorem declared (sig : Signature g) (bound : i < g.slots.size) :
-    SlotType g.records g.caller.params (g.ty i) ∧ RootsMatch g (g.slot i) := by
-  obtain ⟨shape,roots,_⟩ := sig.2.2.2.2.2.2.2 _ (slot_member g bound)
-  exact ⟨shape,roots⟩
-
 private theorem anchors {rs : List Record} (lookup : findDecl? rs Record.name n = some r)
     (anchor : r.anchor.isSome) : ((Ty.named n args).scopedRoots? rs).isSome := by
   have hit : rs.find? (·.name == n) = some r := by simpa [findDecl?] using lookup
@@ -55,7 +48,7 @@ private theorem anchored (nominal : ∀ r ∈ rs, Nominal rs r)
       have ok := nom.2.2.2 f mem
       simp only [FieldType,host,empty,Bool.false_eq_true,Bool.false_and,↓reduceIte] at ok
       have before := ok.1.substitute (.zip count actual)
-      rcases before with h | h <;> exact Bool.noConfusion ((no_loan h).symm.trans loan)
+      rcases before with h | h <;> exact Bool.noConfusion ((h.noLoan).symm.trans loan)
     exact ⟨anchors lookup required, anchoring (by simp [Record.isScoped,required])⟩
 
 private theorem packed (nominal : ∀ r ∈ g.records, Nominal g.records r)
@@ -66,7 +59,7 @@ private theorem packed (nominal : ∀ r ∈ g.records, Nominal g.records r)
   case array =>
     cases read
     obtain rfl := (List.mem_replicate.mp member).2
-    cases formation with | array child => exact Bool.noConfusion ((no_loan child).symm.trans loan)
+    cases formation with | array child => exact Bool.noConfusion ((child.noLoan).symm.trans loan)
   case named =>
     obtain ⟨r,lookup,layout⟩ := Option.bind_eq_some.mp read
     obtain ⟨_,_,fields⟩ := Option.bind_eq_some.mp layout
@@ -91,7 +84,7 @@ private theorem packed_roots (sig : Signature g) (nominal : ∀ r ∈ g.records,
     (bound : d < g.slots.size)
     (fields : g.fields (g.ty d) = some ts ∨ ∃ tag, g.payload (g.ty d) tag false false = some ts)
     (member : t ∈ ts) (loan : t.isLoan) : (g.roots d).isSome := by
-  obtain ⟨type_,roots⟩ := declared sig bound
+  obtain ⟨type_,roots⟩ := sig.declared bound
   apply has_roots roots
   rcases fields with read | ⟨_,read⟩
   · have form : Formed g.record g.caller.params true (g.ty d) := by
@@ -119,7 +112,7 @@ theorem unconsumed (sig : Signature g) (nominal : ∀ r ∈ g.records, Nominal g
 theorem exchange_field (sig : Signature g) (nominal : ∀ r ∈ g.records, Nominal g.records r)
     (bound : d < g.slots.size) (shape : Shape g (.exchangeField d ix field item)) : (g.ty item).isLoan = false := by
   obtain ⟨_,what,selected⟩ := shape
-  have form := (declared sig bound).1
+  have form := (sig.declared bound).1
   split at what <;> try contradiction
   rename_i name args eq
   rw [eq] at form selected

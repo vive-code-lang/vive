@@ -11,13 +11,13 @@ open FrameOccupancy.Composition (layout Shaped chose source_slot)
 
 variable {r : Resources}
 
-private def hostValue (t : Ty) := t matches .word | .boolean | .host _ | .bytes
+def hostValue (t : Ty) := t matches .word | .boolean | .host _ | .bytes
 
 private theorem host_light {t : Ty} (value : hostValue t) :
     disposable rs (.data (layout rs t)) ∧ disposable rs (.store (layout rs t)) := by
   cases t <;> first | contradiction | exact ⟨rfl,rfl⟩ | rename_i kind; cases kind <;> exact ⟨rfl,rfl⟩
 
-private theorem host_field (nominals : ∀ r ∈ g.records, Nominal g.records r)
+theorem host_field (nominals : ∀ r ∈ g.records, Nominal g.records r)
     (shape : Host g (.field d i name member j)) : hostValue (g.ty d) := by
   obtain ⟨_,r,hit,view,field,pos,_,eq⟩ := shape
   have found : g.records.find? (·.name == name) = some r := by simpa [Env.record,findDecl?] using hit
@@ -27,7 +27,7 @@ private theorem host_field (nominals : ∀ r ∈ g.records, Nominal g.records r)
   have allowed := ty.1
   split at allowed <;> first | contradiction | rename_i eq; rw [eq]; rfl
 
-private theorem host_get (shape : Host g (.get d i x)) : hostValue (g.ty d) := by
+theorem host_get (shape : Host g (.get d i x)) : hostValue (g.ty d) := by
   simp only [Host,Ty.hostElement?] at shape
   split at shape <;> try contradiction
   all_goals rw [← Option.some.inj shape]; rfl
