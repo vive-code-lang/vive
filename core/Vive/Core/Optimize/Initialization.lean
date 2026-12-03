@@ -1,33 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
+import Vive.Core.Optimize.Initialization.Written
 
 namespace Vive.Core.Initialization
-
-/-- Definitely written word offsets. A consecutive run costs one counter,
-    independent of allocation size. Out-of-order writes use the sparse set. -/
-structure Written where
-  contiguous : Nat := 0
-  other : Std.HashSet Nat := {}
-  deriving Inhabited
-
-def Written.contains (s : Written) (i : Nat) := i < s.contiguous || s.other.contains i
-
-def Written.size (s : Written) := s.contiguous + s.other.size
-
-def Written.write (s : Written) (i : Nat) : Written := Id.run do
-  if i < s.contiguous then return s
-  if i > s.contiguous then return {s with other := s.other.insert i}
-  let mut next := i+1
-  let mut other := s.other
-  for _ in [:other.size] do
-    unless other.contains next do break
-    other := other.erase next
-    next := next+1
-  return ⟨next,other⟩
-
-def Written.meet (a b : Written) : Written :=
-  let (short,long) := if a.contiguous ≤ b.contiguous then (a,b) else (b,a)
-  {short with other := short.other.filter long.contains}
 
 private structure Point where
   proc : CheckedProc
