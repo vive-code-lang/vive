@@ -18,13 +18,13 @@ def emits (p : Checked) (q : CheckedProc) (cfg : RunOptions) (policy : RunPolicy
       w.memory = final ∧ emitted xs.length (resultWidth q) value slots ∧ returned xs slots
 
 namespace Certificate
-variable (c : Certificate src p name target denials)
+variable (c : Certificate src p name target denials nominal)
 
 /-- The source semantics includes capture, admission, await,
     ordinary refusal, returned constructors and the continuation. -/
 theorem emits_iff (args : c.input xs mem) :
     (src.serial policy denials).produces name xs mem value final ↔ emits p c.proc cfg policy xs mem value final := by
-  rw [c.lexical.emits_iff]
+  rw [serial_iff c.lexical (requirements.mp args).1]
   constructor
   · rintro ⟨aligned_,fuel,slots,run,out⟩
     obtain ⟨ticks,held,banks,world,done,memory⟩ := (c.equivalent (cfg := cfg) args).mp ⟨fuel,run⟩
@@ -38,7 +38,7 @@ theorem backward (args : c.input xs mem) (align : aligned c.proc xs)
     ∃ value slots, (src.serial policy denials).produces name xs mem value w.memory ∧
       stop = .returned value.isSome slots ∧ output c.lexical.entry.profile xs value slots := by
   obtain ⟨_,done⟩ := (c.equivalent args).mpr ⟨ticks,held,banks,w,run,rfl⟩
-  obtain ⟨v,slots,produced,_,st,values⟩ := c.lexical.backward align
+  obtain ⟨v,slots,produced,_,st,values⟩ := serial_back c.lexical (requirements.mp args).1 align
     (Provider.Execution.of_exec (oracle := Provider.closed) (host := ()) done)
   exact ⟨v,slots,produced,st,values⟩
 

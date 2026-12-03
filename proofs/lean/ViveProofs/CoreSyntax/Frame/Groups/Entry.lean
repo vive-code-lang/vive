@@ -14,13 +14,14 @@ open Header (bind_iff)
 
 def WellFormed : Field → Prop
   | .group token => marked '%' token
-  | _ => True
+  | .capability token => marked '@' token
+  | .slot f => Header.Name f.name ∧ f.brand = none
 
 theorem valid_item (h : Header.EntryItem tok val item) : WellFormed item := by
   cases h
-  case group cs eq => rw [WellFormed,marked,eq]; rfl
-  case typed => unfold Header.typed; split <;> exact True.intro
-  all_goals exact True.intro
+  case group cs eq | capability cs eq => rw [WellFormed,marked,eq]; rfl
+  case typed => unfold Header.typed; split <;> exact ⟨by assumption,rfl⟩
+  case bare valid => exact ⟨valid,rfl⟩
 
 theorem valid_entry (h : Header.Entry ws items) : ∀ f ∈ items, WellFormed f := by
   induction h with

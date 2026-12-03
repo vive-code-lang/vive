@@ -65,7 +65,7 @@ abbrev Here (b : CheckedProc) (pc : Nat) := ∃ full, Banks.Visits {} b pc full
 theorem Here.entry : Here b 0 := ⟨_,.entry⟩
 theorem Here.next {next : Nat} (prior : Here b pc) (site : b.code[pc]? = some ins) (edge : next ∈ ins.successors) : Here b next := by
   obtain ⟨_,v⟩ := prior
-  exact ⟨_,v.next site edge⟩
+  exact ⟨_,v.next site edge (Banks.allDirect rfl)⟩
 
 def Pointwise (p : Checked) (names : Names) (a b : CheckedProc) (pc : Nat) :=
   ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Rule names a b pc (positions p a b) (readings p a pc) i j

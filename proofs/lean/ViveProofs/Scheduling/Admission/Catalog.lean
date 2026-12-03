@@ -22,10 +22,10 @@ abbrev covers (p : Checked) (keys : Denials) (rank : Rank) :=
 
 def skipped (keys : Denials) (rank : Rank) (id : Option String) := (id.map (identify keys rank)).toList
 
-abbrev Version (c : Translation src compiled root target) (keys : Denials) (rank : Rank) (id : Option String) :=
+abbrev Version (c : Translation src compiled root target nominal) (keys : Denials) (rank : Rank) (id : Option String) :=
   Instance c (skipped keys rank id) id.toList
 
-private def checkChoices (c : Translation src compiled root target) (keys : Denials) (rank : Rank) :
+private def checkChoices (c : Translation src compiled root target nominal) (keys : Denials) (rank : Rank) :
     (names : List (Option String)) → Result (∀ name ∈ names, Version c keys rank name)
   | [] => .ok (fun _ mem => (List.not_mem_nil mem).elim)
   | x::xs => do
@@ -35,8 +35,8 @@ private def checkChoices (c : Translation src compiled root target) (keys : Deni
 
 /-- Each case describes no denial or one denied observation.
     The order proof makes these cases exhaustive for a host. -/
-structure Catalog (src : Result α) (compiled : Result Checked) (root target : String) where
-  original : Translation src compiled root target
+structure Catalog (src : Result α) (compiled : Result Checked) (root target : String) (nominal := false) where
+  original : Translation src compiled root target nominal
   plan : Order.Plan original.graph
   keys : Denials
   parsed : observations original.front root = .ok keys
@@ -45,7 +45,7 @@ structure Catalog (src : Result α) (compiled : Result Checked) (root target : S
   covered : covers original.graph keys plan.rank
   instances : ∀ id ∈ options original.graph, Version original keys plan.rank id
 
-def catalog (c : Translation src compiled root target) : Result (Catalog src compiled root target) :=
+def catalog (c : Translation src compiled root target nominal) : Result (Catalog src compiled root target nominal) :=
   match parsed : observations c.front root with
   | .error why => .error why
   | .ok keys => do
@@ -55,18 +55,18 @@ def catalog (c : Translation src compiled root target) : Result (Catalog src com
       return ⟨c,plan,keys,parsed,h.1,h.2.1,h.2.2,variants⟩
     throw "the launch count or lexical names differ from the selected gates"
 
-abbrev Text (text name : String) (target := name) := Catalog (resolveText text) (Vive.Compiler.fromSource text) name target
-abbrev Files (files : Vive.Source.Files) (name : String) (target := name) :=
-  Catalog (resolveFiles files) (Vive.Compiler.fromFiles files) name target
+abbrev Text (text name : String) (target := name) (nominal := false) := Catalog (resolveText text) (Vive.Compiler.fromSource text) name target nominal
+abbrev Files (files : Vive.Source.Files) (name : String) (target := name) (nominal := false) :=
+  Catalog (resolveFiles files) (Vive.Compiler.fromFiles files) name target nominal
 
-def certifyText (text name : String) (target := name) : Result (Text text name target) :=
-  translate (resolveText text) (Vive.Compiler.fromSource text) name target >>= catalog
+def certifyText (text name : String) (target := name) (nominal := false) : Result (Text text name target nominal) :=
+  translate (resolveText text) (Vive.Compiler.fromSource text) name target nominal >>= catalog
 
-def certifyFiles (files : Vive.Source.Files) (name : String) (target := name) : Result (Files files name target) :=
-  translate (resolveFiles files) (Vive.Compiler.fromFiles files) name target >>= catalog
+def certifyFiles (files : Vive.Source.Files) (name : String) (target := name) (nominal := false) : Result (Files files name target nominal) :=
+  translate (resolveFiles files) (Vive.Compiler.fromFiles files) name target nominal >>= catalog
 
 namespace Catalog
-variable (c : Catalog src compiled root target)
+variable (c : Catalog src compiled root target nominal)
 
 abbrev worker := c.original.lexical.entry.proc
 abbrev choices := options c.original.graph
@@ -74,6 +74,9 @@ abbrev caseKeys := skipped c.keys c.plan.rank
 
 def memory (args : Vive.Compiler.Correspondence.Lexical.Borrowed.Actuals) (mem : Memory) :=
   ∀ i (yes : i ∈ c.choices), (c.instances i yes).memory args mem
+
+def assumptions (args : Vive.Compiler.Correspondence.Lexical.Borrowed.Actuals) (mem : Memory) :=
+  ∀ i (yes : i ∈ c.choices), (c.instances i yes).assumptions args mem
 
 theorem closed : Closed c.original.graph := Mask.closed [] (c.instances none List.mem_cons_self).parallel.closed
 

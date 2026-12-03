@@ -29,29 +29,29 @@ private theorem ordinary (h : graph.procs.any Capabilities.usesSchedule = false)
   simp only [Scheduler.callable,h,Bool.false_eq_true,↓reduceIte]
   cases Machine.exec graph policy n (Machine.frame q slots) [] m <;> rfl
 
-variable (c : Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate program graph name target)
+variable (c : Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate program graph name target [] false nominal)
     (r : Route graph target)
 
 include r in
-theorem invoked_iff (valid : Capabilities.checkCallable graph = .ok ())
+theorem invoked_iff (domain : Domains nominal c.entry.defn.decl xs) (valid : Capabilities.checkCallable graph = .ok ())
     (apart : Hosted.ExclusiveArgs graph.records c.entry.proc (arguments c.entry.proc xs)) :
     (program.serial policy).produces name xs mem value final ↔ invokes graph c.entry.proc policy xs mem value final := by
   cases r with
-  | plain no => rw [c.emits_iff]; unfold invokes; simp only [ordinary no]; rfl
+  | plain no => rw [serial_iff c domain]; unfold invokes; simp only [ordinary no]; rfl
   | scheduled _ group replay =>
-    let proof : Certificate program graph name target := ⟨c,group,replay⟩
-    exact proof.callable_iff (proof.separate apart) (fun _ => valid)
+    let proof : Certificate program graph name target [] nominal := ⟨c,group,replay⟩
+    exact proof.callable_iff (requirements.mpr ⟨domain,proof.separate (mem := mem) apart⟩) (fun _ => valid)
 
 include r in
-private theorem serial (apart : Hosted.ExclusiveArgs graph.records c.entry.proc (arguments c.entry.proc xs))
+private theorem serial (domain : Domains nominal c.entry.defn.decl xs) (apart : Hosted.ExclusiveArgs graph.records c.entry.proc (arguments c.entry.proc xs))
     (types : aligned c.entry.proc xs)
     (run : Scheduler.callable graph c.entry.proc (arguments c.entry.proc xs) policy fuel mem = .ok (out,final)) :
     ∃ n, Machine.exec graph policy n (Machine.frame c.entry.proc (arguments c.entry.proc xs)) [] mem = .ok (out,final) := by
   cases r with
   | plain no => rw [ordinary no] at run; exact ⟨_,run⟩
   | scheduled active group replay =>
-    let proof : Certificate program graph name target := ⟨c,group,replay⟩
-    have ok := proof.accepts types (proof.separate (mem := mem) apart)
+    let proof : Certificate program graph name target [] nominal := ⟨c,group,replay⟩
+    have ok : proof.input xs mem := proof.accepts types (requirements.mpr ⟨domain,proof.separate (mem := mem) apart⟩)
     simp only [Scheduler.callable,active,↓reduceIte,pure_bind] at run
     obtain ⟨_,_,run⟩ := Result.bind_ok run
     obtain ⟨_,exec,eq⟩ := Result.bind_ok run
@@ -60,13 +60,13 @@ private theorem serial (apart : Hosted.ExclusiveArgs graph.records c.entry.proc 
     exact (proof.equivalent (cfg := {}) ok).mpr ⟨_,hs,bs,w,ran,rfl⟩
 
 include r in
-theorem backward (apart : Hosted.ExclusiveArgs graph.records c.entry.proc (arguments c.entry.proc xs))
+theorem backward (domain : Domains nominal c.entry.defn.decl xs) (apart : Hosted.ExclusiveArgs graph.records c.entry.proc (arguments c.entry.proc xs))
     (types : aligned c.entry.proc xs)
     (run : Scheduler.callable graph c.entry.proc (arguments c.entry.proc xs) policy fuel mem = .ok (out,final)) :
     ∃ v slots, (program.serial policy).produces name xs mem v final ∧ out = .returned v.isSome slots ∧
       emitted c.entry.profile.arity c.entry.profile.result.width v slots := by
-  obtain ⟨_,done⟩ := serial c r apart types run
-  obtain ⟨v,slots,h,_,st,emitted_,_⟩ := c.backward types
+  obtain ⟨_,done⟩ := serial c r domain apart types run
+  obtain ⟨v,slots,h,_,st,emitted_,_⟩ := serial_back c domain types
     (Provider.Execution.of_exec (oracle := Provider.closed) (host := ()) done)
   exact ⟨v,slots,h,st,emitted_.1⟩
 

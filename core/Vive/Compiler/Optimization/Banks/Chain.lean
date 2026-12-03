@@ -33,13 +33,14 @@ theorem Chain.returning (path : Chain env policy base inner a b) (current : Matc
     unfold due at eq
     split at eq <;> try contradiction
     cases eq
-    exact current.fresh.widen (post (by assumption) rfl)
-  | push prev prior site body back =>
+    obtain ⟨mask,allowed⟩ := post (by assumption) _ rfl
+    exact ⟨current.fresh.widen mask,allowed⟩
+  | push prev prior site body status back =>
     simp only [Context.call] at start_ end_
     rw [resume_tick start_,resume_tick end_]
     cases (rejoin _ _ _).toOption with
     | none => exact .error
-    | some h => exact prev.matching (.next (prior.resume site current.same (current.fresh.widen (post rfl rfl)) back))
+    | some h => exact prev.matching (.next (prior.resume site (status current.seen end_) current.same (current.fresh.widen (post rfl _ rfl).1) back))
 
 theorem Chain.entering (path : Chain env policy base inner a b) (links : Linked p q env)
     (current : Match env policy a.proc b.proc pc full s ls rs)
@@ -59,6 +60,6 @@ theorem Chain.entering (path : Chain env policy base inner a b) (links : Linked 
   | none => exact path.matching .error
   | some h =>
     obtain ⟨_,_⟩ := h
-    exact (path.push current end_ worker.accepted (worker.outgoing passed)).matching (.next (current.enter (worker.incoming passed) layout worker.arity))
+    exact (path.push current end_ worker.accepted worker.permitted (worker.outgoing passed)).matching (.next (current.enter (worker.incoming passed) layout worker.arity))
 
 end Vive.Compiler.Optimization.Banks

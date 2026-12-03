@@ -68,7 +68,7 @@ private theorem passed (h : Match env policy a.proc b.proc pc full s ls rs)
     exact h.keep (h.seen.next site (.head _)) rfl (.jump site) left right
   | step op y n =>
     cases raw : runOp policy s mem op <;> simp [perform,raw] at ran <;> cases ran
-    have go := h.seen.next site (runOp_successor raw)
+    have go := h.seen.next site (runOp_successor raw) (directScalar ok)
     rw [clean ok] at go
     exact h.keep go (run_size raw) (.op site raw) left right
 
@@ -98,7 +98,7 @@ theorem ordinary (h : Match env policy a.proc b.proc pc full s ls rs) (before : 
   cases ran : runOp policy s w.memory op with
   | error _ => exact .error
   | ok e =>
-    have go := h.seen.next after (runOp_successor ran)
+    have go := h.seen.next after (runOp_successor ran) (directScalar simple)
     rw [clean simple] at go
     exact .next (h.keep go (run_size ran) (.op after ran) changes_keeps changes_keeps)
 
