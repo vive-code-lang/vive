@@ -240,7 +240,7 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
     let retained := input.getD n []
     (⟨n, retained, scalarPermissions g byName[n]! retained, faulty.contains n,
       convention.banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 2,
-      !unsafeWorkers.contains n, !isolation.blocked.contains n, none, grants.getD n []⟩ : LinkedWorker)
+      !unsafeWorkers.contains n, !isolation.blocked.contains n, none, orderedGrants (grants.getD n [])⟩ : LinkedWorker)
   let facts := BoundaryCache.build g fun n =>
     boundary byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n)
   let entries := candidates workers convention deps exports objects closed selection

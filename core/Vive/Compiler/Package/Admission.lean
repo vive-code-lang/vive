@@ -60,7 +60,7 @@ def mergeMethods (units : List Unit) : Result MethodTable := do
 /-- Combine two copies of one member from separate dependency paths. -/
 def Member.merge (old m : Member) : Result Member := do
   let n := m.signature.name
-  unless toJson old.signature == toJson m.signature && toJson old.abi == toJson m.abi &&
+  unless toJson old.signature == toJson m.signature && toJson (canonicalGrants old.abi) == toJson (canonicalGrants m.abi) &&
       old.withoutRefusal == m.withoutRefusal && old.requirements == m.requirements do
     throw s!"conflicting package procedure '{n}'"
   if let some a := old.body then
@@ -249,7 +249,7 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
     let retained := inputs.getD n []
     let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]! retained,faulty.blocked.contains n,
       bits.testBit 0,bankWrites.getD n [],
-      bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,origins.getD n []⟩
+      bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,orderedGrants (origins.getD n [])⟩
     return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.published n abi.symbol),
             retained,requirements,calls := calls q,mayFault := abi.mayFault,workerSafe := abi.workerSafe}
 

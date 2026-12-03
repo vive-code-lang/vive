@@ -4,6 +4,7 @@ import ViveProofs.Packages.Permission
 import ViveProofs.Packages.Resolution.Winner
 import ViveProofs.Packages.Origins
 import ViveProofs.Packages.Calls
+import ViveProofs.Packages.Grants.Sites
 import ViveProofs.Packages.BodyGrants
 import ViveProofs.Packages.Runtime
 import ViveProofs.Packages.Publication
