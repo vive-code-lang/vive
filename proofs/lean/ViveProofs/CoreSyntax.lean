@@ -13,7 +13,7 @@ import ViveProofs.CoreSyntax.Protocol.Resolve
 import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
-import ViveProofs.CoreSyntax.Call.PolicyInputs
+import ViveProofs.CoreSyntax.Call.Installation
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
@@ -228,7 +228,10 @@ source import of any protocol used at a worker boundary.
 bindings, including each `input => result` at one position. `positions`
 shows that the cut selects the same bindings after introducing the
 private places for writebacks, and `policy` gives the original root of
-each resulting permit.
+each resulting permit. `Forwarding.line` proves that the accepted statement
+emits the specified limit on a call at the same location. `Installed.bindings`
+relates the selected policy to the input order in both the type constraints
+and the actual emitted instruction.
 
 `Call.Permissions.limit_iff` gives the exact effect, operand and field
 selection of every restricted call. `reparse` preserves the policy under
