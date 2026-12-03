@@ -19,6 +19,7 @@ import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
+import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Physical
 
 /-!
@@ -348,6 +349,14 @@ word returned on success alone. `typed_iff` links the full foreign
 header, callback types and resolved effects to the emitted worker.
 `linked` locates that worker for each header in the original module
 set through layout inference.
+`Ebnf.Provider.Rules.declaration_iff` links the physical header
+reader with lexical name checks and the maintained `storage-foreign`
+production. Its prefix contains the mode, name, direct C or indirect
+vtable target, optional callback and packed effect specification.
+`Ebnf.Framed` joins these terminal groups to the ordered signature
+clauses. `Rules.typed` obtains the name, callback and effect syntax
+from the typed provider under the native target’s name condition.
+`Ebnf.Reference.readProvider` certifies a raw physical header.
 
 `Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
 and ordered target sections. `requirement_iff` describes architecture
