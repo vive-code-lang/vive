@@ -285,26 +285,44 @@ def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (poli
     Result CallRestrictions := do
   (← p.restrictionGraph policy).resolve p instances
 
+namespace CallRestrictions
+
+abbrev Witness := Proc × List String × PolicyViolation
+abbrev Pending := List (ProcInstance × List String)
+
+def advance (r : CallRestrictions) (parents : List String) (next : List ProcInstance) (rest : Pending) :=
+  next.foldr (fun i pending => if r.callEffect i.name i.types == .excluded then (i,parents)::pending else pending) rest
+
+def search (r : CallRestrictions) (methods : MethodTable) (policy : CallPolicy) (procs : Std.HashMap String CheckedProc)
+    (pending : Pending) (seen : Std.HashSet ProcInstance) : Option (Result Witness) :=
+  match pending with
+  | [] => none
+  | (req,parents)::rest =>
+    let i := (methods.select req).toOption.getD req
+    if seen.contains i then search r methods policy procs rest seen
+    else
+      let seen := seen.insert i
+      match procs[i.name]? with
+      | none => search r methods policy procs rest seen
+      | some q =>
+        let path := q.decl.sourceName :: parents
+        match q.violation? policy r.nativeTypes with
+        | .error err => some (.error err)
+        | .ok (some why) => some (.ok (q.decl,path.reverse,why))
+        | .ok none =>
+          match q.calleesAt i.types with
+          | .error err => some (.error err)
+          | .ok children => search r methods policy procs (r.advance path children rest) seen
+partial_fixpoint
+
 /-- On refusal, follow only the selected edges to the first excluded body.
     Successful queries never construct a path or store diagnostic strings. -/
-def CallRestrictions.witness (r : CallRestrictions) (p : Checked) (policy : CallPolicy)
-    (first : ProcInstance) : Result (Option (Proc × List String × PolicyViolation)) := do
-  let mut seen : Std.HashSet ProcInstance := {}
-  let mut pending := [(first, ([] : List String))]
-  let procs := p.proceduresByName
-  while !pending.isEmpty do
-    let (inst,parents) := pending.head!
-    pending := pending.tail!
-    let selected := (p.methods.select inst).toOption.getD inst
-    if seen.contains selected then continue
-    seen := seen.insert selected
-    let some q := procs[selected.name]? | continue
-    let path := q.decl.sourceName :: parents
-    if let some why ← q.violation? policy r.nativeTypes then
-      return some (q.decl, path.reverse, why)
-    for next in (← q.calleesAt selected.types).reverse do
-      if r.callEffect next.name next.types == .excluded then pending := (next,path) :: pending
-  return none
+def witness (r : CallRestrictions) (p : Checked) (policy : CallPolicy) (first : ProcInstance) : Result (Option Witness) :=
+  match r.search p.methods policy p.proceduresByName [(first,[])] {} with
+  | none => .ok none
+  | some result => result.map some
+
+end CallRestrictions
 
 def CallRestrictions.explain (r : CallRestrictions) (p : Checked) (policy : CallPolicy)
     (first : ProcInstance) : Result String := do
