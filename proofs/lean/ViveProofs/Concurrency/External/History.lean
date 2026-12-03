@@ -56,7 +56,7 @@ theorem Request.invalid (bad : ¬r.delivers e driver host) :
   | error msg => exact .inl ⟨msg,rfl⟩
   | ok pair => exact .inr ⟨_,_,h,fun ok => bad ⟨_,_,h,ok⟩⟩
 
-private theorem Next.choice (v : Next e i t s) :
+theorem Next.choice (v : Next e i t s) :
     (∃ u z, Honors e driver i t s ∧ e.step driver i t s = .ok (u,z)) ∨
     (∃ r, e.inspect i t s.1 = .ok (t,s.1,some r) ∧ ¬r.delivers e driver s.2) := by
   cases v with
