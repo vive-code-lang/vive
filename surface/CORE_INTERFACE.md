@@ -90,7 +90,7 @@ For a signature or rule change, start with the paired specifications and identif
 
 Core’s scheduler certificate covers the operations projected into its formal model. The translation from Surface to Core, native C rendering, the host compiler and external adapters each have their own evidence. For a target claim, identify the profile, checked revision, host and actual caller. [CPU support and trust boundaries](../docs/spec/CPU.md) · [Core specification](../core/spec/SPEC.md)
 
-The independent Lean project studies numerical domains and a two-stack machine. Its theorems apply to those mathematical models. [Model definitions and audit](../proofs/lean/README.md)
+For a certified entry, the expanded Surface program and the Core graph selected by the compiler have the same finite serial Reference traces under the same policy and provider replies. The Lean guide shows how to certify a module and which expressions have an independent interpretation before expansion. [Lean specification and proof guide](../proofs/lean/README.md)
 
 ## Profile reviews and historical qualifications
 

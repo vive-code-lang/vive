@@ -52,9 +52,11 @@ how to choose the right record.
   counts native checks, sampled traps and Wasm cases. For the Surface-to-Core
   path, use the [scalar conformance result](../docs/spec/results/surface-scalar.json)
   and the [independent test workflow](TESTING.md).
-- **Proofs.** The [independent Lean project](../proofs/lean/README.md) gives the
-  toolchain and command for the model with unbounded lists. Its
-  [original proof report](../docs/vive/19-lean-core.md) records that study.
+- **Proofs.** The [Lean specification](../proofs/lean/README.md) links each
+  paired language contract to its proof or open obligations. Run `make proof`
+  to check the compiler theorems and certify the example programs. The
+  [earlier proof report](../docs/vive/19-lean-core.md) records the interval
+  model and the two-stack machine with unbounded lists.
   The [Core design](../core/DESIGN.md)
   names the machine, operations and assumptions covered by the compiler's
   theorems. The [latch study](tests/count-iteration/latch/RESEARCH.md) shows

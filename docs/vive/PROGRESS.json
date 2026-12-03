@@ -9,7 +9,7 @@
   },
   "architecture": "Three alternatives documented; B recommended as research design, A required as competing experiment",
   "implementation_scope": "Python numeric-domain frontend and independent Lean-checked systems core; no integrated production compiler",
-  "resume": "Read core/README.md, core/DESIGN.md, 18-domain-frontend.md and AGENTS.md. The verified core is available under core/; integration with the Python numeric frontend and DefraDB parity remain future work. Independent formal-model checkpoint: read 19-lean-core.md and run make proof. For the checked Core collections, see core/std/README.md and core/bench/collections/RESULTS.md.",
+  "resume": "Read core/README.md, core/DESIGN.md, 18-domain-frontend.md and AGENTS.md. The verified core is available under core/. Integration with the Python numeric frontend and DefraDB parity remain future work. For the formal language specification, start at proofs/lean/README.md and run make proof. For the checked Core collections, see core/std/README.md and core/bench/collections/RESULTS.md.",
   "evidence_gaps": [
     16,
     19,
@@ -114,7 +114,7 @@
     "domain_frontend": "3,774 valid native checks, 48 sampled native traps, 4,647 Wasm cases across dev/size/speed; 11 frontend tests",
     "theme_motion": "Chromium and Firefox each passed four theme configurations, four new variants, animation controls, reduced motion, real downloads and 20 theme/viewport cases",
     "theme_asset_integrity": "4 new transparent originals, 18 self-contained animated SVGs, eight 30-frame GIFs and eight VP9 WebMs checked; 24 text-role contrast pairs exceed4.5",
-    "lean_core": "13 kernel-checked theorems; axiom audit uses only propext; includes finite-trace, halting/nontermination and idealized-core Turing-completeness proofs"
+    "lean_core": "The original 13-theorem Lean 4.35 model is archived in results/lean-core.json. The current specification uses the Core compiler and audits the complete ViveProofs library. See formal_verification."
   },
   "next_steps": [
     "Integrate the verified systems core with the numeric frontend while preserving the core theorems and independent native conformance tests",
@@ -266,6 +266,20 @@
     "limits": "Research recommendations and focused observations; no Vive planner port, full parity result, release-profile validation or language-level performance win."
   },
   "formal_verification": {
+    "toolchain": "Lean 4.19.0",
+    "source": "proofs/lean/",
+    "guide": "proofs/lean/README.md",
+    "entry": "ViveProofs.Specification",
+    "syntax": "ViveProofs.Grammar reads the maintained Surface EBNF. Its certificate ties a token derivation and a typed entry to the same brace source.",
+    "status": "Proof-producing readers for captured files, standalone brace text and linked package units",
+    "guarantees": "Validated expansions and their selected graphs preserve finite observations, blocking, divergence and serial total correctness. Execution certificates account for ownership on return and fault. Separate theorems cover worker isolation, channel progress, protocol histories and checked native integer plans.",
+    "commands": ["make proof", "./dev check formal"],
+    "inventory": "python3 scripts/check_lean.py --report /tmp/vive-proofs.json",
+    "axioms": ["propext", "Classical.choice", "Quot.sound"],
+    "limits": "Claims depend on the certificate and its inputs. Full parser correspondence, general lexical expansion and native backend correctness remain open. Provider assumptions are explicit.",
+    "historical_model": "initial_formal_verification"
+  },
+  "initial_formal_verification": {
     "toolchain": "Lean 4.35.0",
     "status": "kernel-checked core model",
     "required_theorems": 13,

@@ -7,7 +7,7 @@ Look up a source construct in **Surface S0**. Follow its `VC-` identifier into *
 | How do I spell a declaration or handle a refusal? | [Surface language rules](../../surface/spec/SPEC.md) and the [Surface quick start](../../surface/README.md) |
 | Which values, loans and grants must be available on each path? | [Core language rules](../../core/spec/SPEC.md) and the [Core tools](../../core/README.md) |
 | Will this program or library work on my target? | [CPU interfaces and release checks](CPU.md) and [edition changes](CHANGES.md) |
-| What has a proof, and under which assumptions? | [Per-entry proof coverage](../../core/design/checked-declarations.md#check-proof-coverage) and the [independent Lean models](../../proofs/lean/README.md) |
+| What has a proof, and under which assumptions? | [Per-entry proof coverage](../../core/design/checked-declarations.md#check-proof-coverage) and the [Lean specification](../../proofs/lean/README.md) |
 
 Open the [Surface reader](../../surface/spec/SPEC.html) or [Core reader](../../core/spec/SPEC.html) from disk to search by chapter, term or rule ID. The paired readers include local fonts, diagrams, keyboard navigation and a print layout. The [local documentation site](../README.md) serves the same editions at `/surface/spec/SPEC.html` and `/core/spec/SPEC.html`.
 

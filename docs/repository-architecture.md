@@ -53,7 +53,7 @@ The Surface implementation is under `core/Vive/Surface/`. The top-level `surface
 | Integrate an application | [FFmpeg](../ports/ffmpeg/README.md), [DefraDB](../ports/defradb/README.md) | Each port owns its host bindings, upstream build, fixtures and public observations. |
 | Measure a change | [Benchmark suite](../benchmarks/README.md), [case policy](../benchmarks/POLICY.md) | The workload defines matched inputs, observable outputs and the timing boundary. |
 
-The [independent Lean proof project](../proofs/lean/README.md) has its own model and toolchain. For the compiler's proofs, start at the [Core audit](../core/Audit.lean).
+The [Lean specification](../proofs/lean/README.md) imports the Core compiler with its pinned toolchain. Its [certificate reader](../proofs/lean/ViveProofs/Specification.lean) checks an entry selected from a Surface module, captured files or a package. Follow the [contract index](../proofs/lean/README.md#find-a-language-contract) for individual theorems.
 
 ## Iterate on the compiler
 
@@ -81,13 +81,13 @@ Run the commands in this table from the checkout root. `./dev check calls source
 | Core source, packages or editor | `./dev check source packages tooling` | [Source forms](../core/tests/integration/source_forms/README.md), [mixed packages](../core/tests/integration/packages/) and [editor fixtures](../core/tests/integration/tooling/) exercise the selected consumer. |
 | Linked calls and host storage | `./dev check calls host differential` | Check argument transfer, both exits and observable memory. The [differential suite](../core/tests/integration/differential/README.md) compares Reference and native executions. |
 | Word SSA, byte bounds or loops | `./dev check words bounds loops` | [Lean units](../core/tests/unit/) check local transfer rules. Integration cases exercise the selected worker and its behavior. Use `./dev check optimizer` separately for optimizer tooling. |
-| Core proof or correspondence | `./dev check formal` | Check the audit and the program correspondence fixtures named by the runner. |
+| Lean specification or compiler proof | `make proof` or `./dev check formal` | The first builds the specification, audits its axioms and checks the source examples. The second includes those checks, the [Core audit](../core/Audit.lean) and the correspondence fixtures. |
 | Storage or collections | `./dev check stdlib` | [Library clients](../core/std/tests/) observe mutation, growth, refusal and cleanup. For rebuilding an embedded source, use `make test-core-build-inputs`. |
 | FFmpeg QOI or DefraDB query policy | `make test-ffmpeg-unit` or `make test-defradb-unit` | Use the corresponding `-bindings` target for the ABI and `-upstream` for the public application. The [FFmpeg](../ports/ffmpeg/README.md) and [DefraDB](../ports/defradb/README.md) guides identify build prerequisites and other feature suites. |
 | Python distribution | Follow the [wheel guide](../python/README.md) | The [installed-wheel smoke test](../python/smoke.py) exercises the compiler and a native caller outside the source package. |
 | Language specification | `make spec-conformance` | Follow the [paired workflow](spec/README.md) for generated editions, reviewed sources and executable fixtures. |
 | Benchmark harness | `make test-bench-unit PYTHON=python3` or `make test-bench-integration PYTHON=python3` | Unit cases cover sampling and statistics. Integration cases use real builds and subprocesses. For workload verification see the [benchmark guide](../benchmarks/README.md). |
-| Root research controls | `make test-root`, `make verify` or `make proof` | Choose Python regressions, native/Wasm arithmetic verification or the independent Lean project respectively. |
+| Root research controls | `make test-root` or `make verify` | Choose Python regressions or native/Wasm arithmetic verification. |
 
 For `make test-ffmpeg-upstream`, pass `FFMPEG_TEST_ARGS="--stock-build PATH --vive-build PATH"` to select the two configured build directories. For `make test-defradb-upstream`, set `DEFRA_ORIGINAL` and `DEFRA_CANDIDATE` to the two built CLI executables.
 

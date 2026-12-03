@@ -24,7 +24,7 @@
 
 ## Develop the compiler
 
-Use the [repository map](repository-architecture.md) to find the implementation and the smallest test that exercises a change. For work that crosses the frontend boundary, read the [Surface–Core interface](../surface/CORE_INTERFACE.md) and [Core design](../core/DESIGN.md). To understand a formal guarantee, start with [proof coverage for a procedure](../core/design/checked-declarations.md#check-proof-coverage) or the [independent Lean models](../proofs/lean/README.md).
+Use the [repository map](repository-architecture.md) to find the implementation and the smallest test that exercises a change. For work that crosses the frontend boundary, read the [Surface–Core interface](../surface/CORE_INTERFACE.md) and [Core design](../core/DESIGN.md). The [Lean specification](../proofs/lean/README.md) links the language contracts to individual theorems and their assumptions. Use [proof coverage](../core/design/checked-declarations.md#check-proof-coverage) to see which guarantees apply to a procedure.
 
 - Find planned work in the [Surface plan](../surface/PLAN.md) and [Core plan](../core/PLAN.md). The [Surface checkpoint](../surface/STATE.md) has the context for resuming that work.
 - Follow the [contributor instructions](../AGENTS.md) and [coordination workflow](agent-coordination.md) when sharing a change. For artwork and UI, use the [design guide](design/DESIGN.md).
