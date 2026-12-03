@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Parser.Recursive
 import Vive.C.TranslationUnit
+import Vive.C.Views.Search.Parser
 import Vive.C.Service.Body.Parser.Cleanup
 import Vive.C.Service.Body.Parser.Forwarding
 import Vive.C.Service.Body.Parser.Fork
@@ -119,7 +120,10 @@ def linked (u : C.TranslationUnit) (context : Storage.Catalog) : Definitions :=
     (workers++extra).map Recursive.link
   else workers
 
-def translation (u : C.TranslationUnit) := linked u (catalog u.declarations)
+def catalogOfUnit (u : C.TranslationUnit) : Storage.Catalog :=
+  {catalog u.declarations with searches := Views.Search.Parser.kernels u.definitions}
+
+def translation (u : C.TranslationUnit) := linked u (catalogOfUnit u)
 
 theorem found (h : find? (unit texts context) name = some f) :
     ∃ text ∈ texts, ∃ fs, family text context = some fs ∧ f ∈ fs ∧ f.symbol = name := by
