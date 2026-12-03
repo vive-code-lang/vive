@@ -100,11 +100,10 @@ theorem Item.extract (item : Item parserBodies path role s d t) (op : Operations
     exact c.extract body marked
 
 theorem Item.checkedOperation (item : Item parserBodies path role s d t) (op : Operations.Retains d raw)
-    (member : d ∈ m.declarations)
-    (checked : Operations.Validated path m)
+    (checked : Operations.ValidatedAt path d)
     (shapes : Grammar.Supplies g Operations.operationShapes) (safe : excludesSentinel g) (marked : Terminated s.tokens) :
     Syntax g (.ref "declaration") s t := by
-  obtain ⟨_,parsed,valid⟩ := checked d member raw op
+  obtain ⟨_,parsed,valid⟩ := checked raw op
   obtain ⟨rfl,limit⟩ := item.extract op marked
   obtain ⟨fn,eq,body⟩ := op
   have span := item.span (by simp [eq,Unframed,body])

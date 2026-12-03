@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Declarations.Module
+import ViveProofs.Parser.Declarations.Boundaries
 import ViveProofs.Parser.Operations.Shapes
 import ViveProofs.Parser.StatementSyntax
 import ViveProofs.Grammar.Lexer.ParserInput
@@ -29,13 +30,15 @@ structure ProgramRules (g : Rules) : Prop where
   statements : Supplies g statementShapes
   operations : Supplies g Operations.operationShapes
   sentinel : excludesSentinel g
+  boundaries : BoundaryRules g
 
 def checkProgramRules (g : Rules) : Except String (PLift (ProgramRules g)) := do
   let shapes ← Grammar.supply g programShapes
   let statements ← Grammar.supply g statementShapes
   let operations ← Grammar.supply g Operations.operationShapes
+  let bounds ← boundaryRules g
   if closed : Closed g then
-    if safe : excludesSentinel g then return ⟨closed,shapes.down,statements.down,operations.down,safe⟩
+    if safe : excludesSentinel g then return ⟨closed,shapes.down,statements.down,operations.down,safe,bounds.down⟩
     throw "the grammar admits the end marker as a literal"
   throw "the module grammar is not closed"
 
