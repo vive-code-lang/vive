@@ -2,6 +2,8 @@
 import ViveProofs.CoreSyntax.Resolved.Header
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
+import ViveProofs.CoreSyntax.Call.Normalize
+import ViveProofs.CoreSyntax.Call.Reify
 
 /-!
 # Physical Core syntax
@@ -16,5 +18,9 @@ and trusted provider frames through resolution of argument roles and both
 typed exits. `Header.foreignBinding_iff` describes the provider modifiers.
 `Body.read_positions` maps authored labels to instruction positions after
 physical statement expansion. `Body.finished` gives the source label order,
-uniqueness, bounds and preservation of the resolved header.
+uniqueness, bounds and preservation of the resolved header. `Call.call_iff`
+specifies the operands, grants and edge of a textual call, and
+`Call.words_normalize` proves that rendering it preserves its meaning.
+`Call.recheck_call` recovers the target, continuation and ordered operands
+from the invocation used during specialization.
 -/
