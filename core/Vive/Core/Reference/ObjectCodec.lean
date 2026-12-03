@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.ObjectCodec.Observed
+import Vive.Core.Reference.ObjectCodec.Published
+import Vive.Core.Reference.ObjectCodec.Relations
 
 /-!
 # Inline object representation
@@ -39,4 +40,19 @@ identifies its exact physical result. `Current.roundtrip` gives the
 necessary and sufficient representability condition at a selected
 write, and `Current.exact` discharges it for unrestricted 64-bit
 integers, octets, floats and their aggregates.
+
+`generated` and `describes_iff` relate the descriptor to the result
+of computing its shape from the declared type. `resolved` follows the
+compiler’s `ObjectShape.projection` through the exact instantiated
+record members. It connects their spellings to logical ordinals, the
+accumulated physical offset and the optional expansion of a final
+fixed array. `Current.published` retrieves the source and the actual
+window emitted by a successful instruction. `Published.read` returns
+precisely the child selected by the same path in the decoded parent.
+`Published.write` stores a representable child with the same result
+as replacing that child and storing the logical parent. `Focus.nested`
+composes projections and `Focus.reused` covers a read through the same
+descriptor after the store. `Focus.differentFields` and
+`Focus.differentElements` establish commutation in the complete machine
+memory for writes to sibling names or distinct projected array members.
 -/
