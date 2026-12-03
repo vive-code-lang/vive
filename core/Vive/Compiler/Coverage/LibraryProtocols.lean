@@ -25,8 +25,17 @@ private def workerClaim : Client → String
   | .cancelAndJoin => "Both cancellation replies lead to one join of the original handle, which can still supply a read"
   | .readJobs => "The two-job client joins each started handle in start order, including when the second start or first join refuses. Success publishes both corresponding pairs"
 
+private def cancellationClaim : Reference.Library.Cancellation.Operation → String
+  | .create => "One atomic creation with initial value zero. Success returns a token with the supplied identity"
+  | .clone => "One clone of the token's atomic handle. Both resulting tokens carry that handle"
+  | .request => "One atomic store of one on the token's handle. The token keeps its identity"
+  | .requested => "One atomic load on the token's handle supplies the requested flag"
+  | .check => "One atomic load on the token's handle. Check succeeds exactly when the loaded value is zero, retaining the token on both outcomes"
+  | .release => "One atomic release consumes the token on return"
+
 private def targets (p : Checked) : Script → List String
   | .done .. => []
+  | .branch _ y n => (targets p y ++ targets p n).eraseDups
   | .call name _ _ y n =>
     let label := match name with
       | .external symbol => symbol
@@ -36,6 +45,12 @@ private def targets (p : Checked) : Script → List String
 private def details (p : Checked) (instance_ : Instance p q) : Details :=
   let called := targets p instance_.script
   match instance_ with
+  | .cancellation op _ =>
+    let ns := "Vive.Core.Reference.Library.Cancellation."
+    ⟨called,[ns ++ "Operation.recorded",ns ++ "Operation.effect",ns ++ "Uses.history",
+             ns ++ "History.balance",ns ++ "History.monotone",ns ++ "check_after_request"],
+      [cancellationClaim op, "In a sequence of token operations, each reference is accounted for. After a request every surviving clone observes one and its check returns refusal"],
+      ["The logical ABI stages the declared word outputs. For the history claims, the provider implements fresh creation, reference counting and atomic loads and stores in one order. A surviving token addresses the same cell throughout"]⟩
   | .shared .. =>
     ⟨called,["Vive.Core.Reference.Library.SharedEdit.shared_with"],
       ["The wrapper locks once, calls the selected editor on the context and payload, then unlocks with the same guard and the edited payload on either result",

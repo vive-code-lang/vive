@@ -70,6 +70,25 @@ def step (loc : q.code[pc]? = some (.step op y n)) (effect : Adapter.Effect worl
     (rest : Plan p q (if effect.ok then y else n) effect.out stack) : Plan p q pc s stack :=
   rest.before fun e => Library.advance_step loc (effect.sound e)
 
+def branch (loc : q.code[pc]? = some (.step (.cmp f a b) y n))
+    (left : s.number? a = some lhs) (right : s.number? b = some rhs)
+    (yes : Plan p q y s stack) (no : Plan p q n s stack) : Plan p q pc s stack where
+  script := .branch ⟨f,lhs,rhs⟩ yes.script no.script
+  sound := by
+    intro σ oracle e host out mem last supplied
+    let c : Condition := ⟨f,lhs,rhs⟩
+    have raw : runOp e.policy ((world e).slots s) e.mem (.cmp f a b) =
+        .ok ⟨c.holds e,(world e).slots s,e.mem⟩ := by
+      simp only [runOp,Adapter.Env.arg _ left,Adapter.Env.arg _ right,Condition.holds,c,
+        bind,Except.bind,pure,Except.pure]
+    have one : advance p e.policy (site q pc s e) (e.stack stack) e.mem =
+        .ok (.next (site q (if c.holds e then y else n) s e) (e.stack stack) e.mem) :=
+      Library.advance_step loc raw
+    rw [Execution.after one,Runs.branch]
+    cases choice : c.holds e <;> simp only [c,Supplied,choice,Bool.false_eq_true,↓reduceIte] at supplied ⊢
+    · exact no.sound supplied
+    · exact yes.sound supplied
+
 def resume (loc : q.code[pc]? = some (.ret ok))
     (rest : Plan p k.proc (k.next ok) (k.receive s) stack) : Plan p q pc s (k::stack) :=
   rest.before fun e => by

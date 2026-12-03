@@ -19,8 +19,18 @@ def target (name : String) (callee : CheckedProc) : Target :=
   | some (.external symbol) => .external symbol
   | _ => .procedure name
 
+structure Condition where
+  test : IR.Cmp
+  lhs : Adapter.Number Key
+  rhs : Adapter.Number Key
+  deriving DecidableEq
+
+def Condition.holds (c : Condition) (e : Env) :=
+  c.test.eval ((world e).number c.lhs) ((world e).number c.rhs)
+
 inductive Script
   | done (tag : Bool) (values : Cells)
+  | branch (test : Condition) (yes no : Script)
   | call (name : Target) (args : Cells) (replies : Replies) (yes no : Script)
   deriving DecidableEq
 
@@ -47,6 +57,7 @@ theorem invoked_at (found : findProc p name = .ok callee) :
     provider that remains pending forever at a selected call. -/
 def Supplied (p : Checked) (oracle : Provider.Oracle σ) : Script → Env → σ → Prop
   | .done .., _, _ => True
+  | .branch c y n, e, h => if c.holds e then Supplied p oracle y e h else Supplied p oracle n e h
   | .call name args replies yes no, e, host =>
     ∀ stop mem next, Invoked p oracle e host name args stop mem next →
       ∃ ok slots, stop = .returned ok slots ∧ (replies.on ok).holds (e.slots args) slots ∧
@@ -63,6 +74,8 @@ structure Exchange where
 inductive Trace (p : Checked) (oracle : Provider.Oracle σ) :
     Script → Env → σ → List Exchange → Stop → Memory → σ → Prop
   | done : Trace p oracle (.done ok values) e host [] (.returned ok (e.slots values)) e.mem host
+  | branch {c : Condition} (rest : Trace p oracle (if c.holds e then yes else no) e host xs stop mem final) :
+      Trace p oracle (.branch c yes no) e host xs stop mem final
   | call (used : Invoked p oracle e host name args (.returned ok slots) mem next)
       (valid : (replies.on ok).holds (e.slots args) slots)
       (rest : Trace p oracle (if ok then yes else no) (e.bind slots mem) next xs stop final last) :
@@ -79,6 +92,14 @@ theorem Runs.done : Runs p oracle (.done ok values) e host stop mem final ↔
   · rintro ⟨_,run⟩; cases run; exact ⟨rfl,rfl,rfl⟩
   · rintro ⟨rfl,rfl,rfl⟩; exact ⟨_,.done⟩
 
+theorem Trace.selected (t : Trace p oracle (.branch c y n) e host xs stop mem final) :
+    Trace p oracle (if c.holds e then y else n) e host xs stop mem final := by
+  cases t; assumption
+
+theorem Runs.branch : Runs p oracle (.branch c y n) e host stop mem final ↔
+    Runs p oracle (if c.holds e then y else n) e host stop mem final :=
+  ⟨fun ⟨_,h⟩ => ⟨_,h.selected⟩,fun ⟨_,h⟩ => ⟨_,.branch h⟩⟩
+
 theorem Runs.call : Runs p oracle (.call name args replies yes no) e host stop mem final ↔
     ∃ ok slots mid next, Invoked p oracle e host name args (.returned ok slots) mid next ∧
       (replies.on ok).holds (e.slots args) slots ∧
@@ -92,7 +113,7 @@ theorem Trace.ordinary (trace : Trace p oracle script e host xs out mem final) :
     ∃ tag slots, out = .returned tag slots := by
   induction trace with
   | done => exact ⟨_,_,rfl⟩
-  | call _ _ _ ih => exact ih
+  | branch _ ih | call _ _ _ ih => exact ih
 
 theorem Trace.exchange (t : Trace p oracle (.call name args r yes no) e host xs stop mem final) :
     ∃ ok slots m k tail,

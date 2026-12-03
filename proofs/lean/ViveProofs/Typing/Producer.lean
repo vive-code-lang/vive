@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Frames
+import Vive.Core.Check.Visible
 import ViveProofs.Typing.Allocation
 
 /-! Masks on the graph emitted by ordinary admission are those of
@@ -15,6 +15,7 @@ structure Issued (q : CheckedProc) (c : Config) (table : Arrivals) : Prop where
   graph : Allocation.Allocates c.code q.code
   slots : c.slots = c.scope.decl.slots.toArray
   layout : Admission.layout q.decl = Admission.layout c.scope.decl
+  visible : Admission.frameDecl (ValueInputs.bodyScope q.decl) = Admission.frameDecl c.scope.decl
   recorded : Recorded c (q.cleanup,q.occupancy,q.implicitForgets) table
 
 theorem emitted {o : Admission.Origin} (done : o.Produces p concrete excluded checked)
@@ -24,7 +25,7 @@ theorem emitted {o : Admission.Origin} (done : o.Produces p concrete excluded ch
   obtain ⟨decl,h,b,resolve,frame⟩ := done.frame member
   obtain ⟨leaf,method⟩ := Bool.and_eq_true_iff.mp body
   obtain ⟨table,report⟩ := frame.recorded leaf (by simpa using method)
-  exact ⟨decl,h,b,table,resolve,frame.reads,rfl,frame.layout resolve,report⟩
+  exact ⟨decl,h,b,table,resolve,frame.reads,rfl,frame.layout resolve,frame.visible resolve body,report⟩
 
 theorem check_issued (done : check p = .ok checked) (member : q ∈ checked.procs) (body : Vive.Core.Typing.body q) :
     ∃ c table, Issued q c table := by

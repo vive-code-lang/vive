@@ -28,4 +28,23 @@ instance (d : Contract) (e : Entry s root) : Decidable (d.matches e) := by
 def Entry.interval (e : Entry s root) (ty : Ty) : Option (Int × Int) :=
   (e.source.types.domain ty).map fun t => (t.lower,t.upper)
 
+open Vive.Core (Checked CheckedProc Result)
+
+structure Bound (s : Supplied.Snapshot) (root : String) (spec : Contract)
+    (domains : Entry s root → Prop) (proof : Checked → CheckedProc → Type) where
+  entry : Entry s root
+  nominal : domains entry
+  public_ : spec.matches entry
+  worker : proof entry.graph entry.proc
+
+def bindContract (t : Supplied.Translation s root) (name : String) (spec : Contract)
+    (domains : Entry s root → Prop) [∀ e, Decidable (domains e)]
+    {proof : Checked → CheckedProc → Type} (check : (p : Checked) → (q : CheckedProc) → Option (proof p q)) :
+    Result (Bound s root spec domains proof) := do
+  let e ← Entry.ofSelection t
+  if h : domains e ∧ spec.matches e then
+    let some w := check e.graph e.proc | throw s!"'{root}' does not implement {name}"
+    return ⟨e,h.1,h.2,w⟩
+  else throw s!"'{root}' has a different declaration from {name}"
+
 end ViveProofs.Libraries

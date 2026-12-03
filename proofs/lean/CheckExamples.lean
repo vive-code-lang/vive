@@ -3,6 +3,7 @@ import Lean
 import ViveProofs.Examples
 import ViveProofs.Expressions
 import ViveProofs.Grammar
+import ViveProofs.Parser.Declarations.Source
 
 /-! Read maintained examples anew on each audit. The readers produce
     certificates for these snapshots. The kernel checks the theorems
@@ -23,6 +24,7 @@ private def grammarCases : IO (Array System.FilePath) := do
 run_cmd
   let ebnf ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let rules := (← IO.ofExcept (Grammar.readEdition ebnf)).rules
+  discard <| IO.ofExcept (Parser.Declarations.checkProgramRules rules)
   let cases ← grammarCases
   for path in cases do
     discard <| IO.ofExcept (Grammar.recognize rules "program" path.toString (← IO.FS.readFile path))
