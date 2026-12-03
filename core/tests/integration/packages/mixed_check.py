@@ -239,7 +239,7 @@ def package_codes(tmp):
                                   '  Other ITEM\n  Small=0x21 Large Sqall\n'
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
     (tags/'getter.vive').write_text("""import codes.vive
-codes Channel c VIVE_CODES_CHANNEL lookup channel
+codes Channel c VIVE_CODES_CHANNEL lookup channel by label
   columns kind:u8 label:bytes
   First Kind::Small "one"
   Second Kind::Large "\\xffA\\07"
@@ -316,8 +316,9 @@ int main(void) {
     if (vive_sample(3, &a, &b) || a != 1 || b != 2) return 1;
     if (Large != 34 || MultiwordTestCode != 65536) return 1;
     if (!vive_known(Large, &n) || !n || !vive_known(32, &n) || n) return 1;
-    if (!vive_route((const uint8_t *)"Second", 6, &n) || n != Large || n != channels[1].kind) return 1;
     const unsigned char *label = (const unsigned char *)channels[1].label;
+    if (!vive_route(label, 4, &n) || n != Large || n != channels[1].kind) return 1;
+    if (vive_route((const uint8_t *)"Second", 6, &n) || n != Large) return 1;
     if (label[0] != 255 || label[1] != 'A' || label[2] || label[3] != '7') return 1;
     #define CHECK(name, id) if (!vive_read((const uint8_t *)#name, sizeof(#name)-1, &n) || n != id) return 1;
     VIVE_CODES_KIND(CHECK)
@@ -339,6 +340,9 @@ int main(void) {
 
     getter = tags/'getter.vive'
     original = getter.read_text()
+    for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
+        getter.write_text(original.replace('"one"', key))
+        command('check', tags, cache, error=error + " lookup key")
     for invalid in ('1e-', '2147483648'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
         command('check', tags, cache, error="Sample_gain: expected a decimal f32 literal")

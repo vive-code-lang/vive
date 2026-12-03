@@ -193,7 +193,7 @@ Use a `columns` line when each name has several attributes. Each following
 line supplies one name and one value per column, in declaration order.
 
 ```text
-codes Action c VIVE_CODES_ACTION lookup action
+codes Action c VIVE_CODES_ACTION lookup action by label
   columns event:u8 cost:u16 label:bytes
   Begin Event::Start 40 "begin stream"
   End   Event::Stop  12 "end stream"
@@ -204,8 +204,14 @@ fn event_for name:bytes -> code:word
   return Action_event[row]
 ```
 
-The row number is the key. In this example the rows are 0 and 1, and
-the wire codes are 32 and 255. Unsigned columns accept word literals or
+The optional `by label` selects a single `bytes` column for lookup.
+Here `action` matches `"begin stream"` and `"end stream"`. Omit `by label`
+to match `"Begin"` and `"End"`. Selected keys must be nonempty and distinct
+after decoding UTF-8 text and byte escapes. Comparison uses every byte,
+including embedded zeros, with no case folding or normalization.
+
+A group with columns uses dense row numbers. Here the rows are 0 and 1
+and the wire codes are 32 and 255. Unsigned columns accept word literals or
 visible code names and must fit their declared `u8`, `u16`, `u32` or
 `u64` width. Each becomes an indexed table named `Family_column`.
 An absent name or an out-of-range index refuses.
@@ -218,8 +224,9 @@ its exact bits and exposes a numeric constant in the C99 or C++17 macro.
 
 The C macro supplies the name, row number and all attributes. A
 `bytes` column is a C string literal, including any embedded zero bytes.
-It takes no storage in the Vive procedure. For example, a C++ caller
-can build a constant array of the labels.
+Only a selected lookup key contributes bytes to the search tables.
+Bytes columns do not generate indexed Vive tables. A C++ caller can
+build a constant array of the labels.
 
 ```cpp
 #define LABEL(name, row, event, cost, text) text,
