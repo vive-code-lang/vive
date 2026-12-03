@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.352 / contract 365.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `81052f82e17dabcd4f68b6d0b65d57dff95272e8`.
+> **Paired edition 0.1-draft.353 / contract 366.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c7fa0708df3fcc990e2c339f3fba5323539a8535`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -237,6 +237,8 @@ destinations in that order. A generic call infers temporary storage
 types by matching the formals to known argument and destination
 types. A concrete type argument supplies missing type information.
 
+A field borrow becomes live when its argument is evaluated. In `inspect(&b.x, bump(edit b)?)?`, the second argument cannot edit `b` or `b.x` while `&b.x` is live. An edit confined to a disjoint sibling `b.y` is permitted. To read after a conflicting edit, perform the edit in a separate statement, retain its result and then call `inspect`. [Argument cases](../../core/tests/integration/source_forms/frame_places.py)
+
 ```vive
 places: word
 pub extern c select_vps job id -> present base layers = ff_hsei_select_vps
@@ -318,6 +320,8 @@ A frame guard tests a word predicate. `guard i < limit;` takes the procedure’s
 ### Select word arithmetic and floating precision
 
 Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for subsequent logical procedure bodies. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
+
+A logical compound assignment uses a single name and a numeric operator. A name like `tot{n}` in a static family qualifies when it expands to a single name. To increment a field or indexed element, write `p.stamp = p.stamp + 1` or `xs[i] = xs[i] + 1`. Bind an effectful index to a local first to evaluate it once. Whitespace calls begin with a named operation and separate operands. In a static body, `invoke {op} {value} out ?` substitutes the target and operand before call resolution. [Update grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/Update.lean)
 
 A header can pin the body to `[checked]` or `[wrapping]` immediately after its name, type parameters and optional `cold`. For example, `fn next [wrapping] (n:word) -> r:word = n + 1` returns zero for the largest word. The override applies to that procedure, including its lexical closures, and leaves subsequent procedures alone. It has no ABI effect. The [batch editor](../EDITING.md) preserves the resolved mode when moving a procedure between files.
 
@@ -764,11 +768,16 @@ logical-group = [ "edit" | "take" | "val" | "?" ], CORE-NAME, { CORE-NAME }, [ "
 logical-statements = { logical-line | logical-control } ;
 (* Packed stores resolve the width (u16, u24, u32, u48 or u64) after
    family substitution. The order, index and value are expressions. *)
-frame-index-store = ( CORE-NAME | family-name ), ".", ( CORE-NAME | family-name ), "(", logical-value, ")",
+frame-index-store = ( CORE-NAME | family-name ), ".", ( CORE-NAME | family-name ), [ "(", logical-value, ")" ],
                     "[", logical-value, "]", [ "?" ], "=", logical-value ;
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
 frame-assignment = frame-index-store | frame-place, { ",", frame-place }, "=", logical-values ;
+(* A space-delimited call starts with a named operation. Its operands
+   begin with a symbol, literal or forwarded range. Their parts are adjacent. *)
+logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
+logical-operand = ( CORE-NAME | family-name | INT | FLOAT | BYTE-STRING | ".." ), { frame-part } ;
+logical-update = ( CORE-NAME | family-name ), numeric-op, "=", logical-value ;
 frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", logical-value, "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
 logical-membership-set = code-set | BYTE-STRING | "[", [ code-number, { ",", code-number } ], "]" ;
@@ -784,13 +793,15 @@ logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-condition = logical-value | "try", ( [ call-policy ], frame-word, frame-arguments | parallel-call ) ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } ;
-logical-line = ( "let", logical-group, { ",", logical-group } | parallel-call, [ frame-successors | "either" ] | [ call-policy ], frame-word, frame-word, { frame-word }, [ frame-successors ]
+(* Each initialized local binds one destination. *)
+logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", frame-word ], "=", logical-value ;
+logical-line = ( "let", logical-local, { ",", logical-local } | parallel-call, [ frame-successors | "either" ] | [ call-policy ], logical-operation, logical-operand, { logical-operand }, [ frame-successors ]
                  | "expand", CORE-NAME, "(", [ family-constant, { ",", family-constant } ], ")"
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment, [ "or", "return", [ logical-values ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
-                 | frame-place, binary-op, "=", logical-value
-                 | [ call-policy ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
+                 | logical-update
+                 | [ call-policy ], logical-operation, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
                  | "if", logical-condition, ( ( "return" | "fail" ), [ logical-values ] | "break" | "continue" | "goto", CORE-NAME )
                  | "return", [ logical-values ] | "fail", [ logical-values ]
@@ -2653,7 +2664,7 @@ An optional optimizer summary can say that an index fits a particular view and w
 #### Declaring spawn authority
 
 <a id="s-effect-001"></a>
-**S-EFFECT-001 - Explicit bounded spawn authority.** An ordinary Surface value function MAY put `!{spawn}` or `!{}` between its result contract and body. An explicit annotation contributes an `effects` array to the public API and its canonical fingerprint, including an empty array for `!{}`. Omission leaves the field absent. Unknown or duplicate effects, an annotation on a Core binding, or an annotation on a bodyless declaration raise `S_EFFECT`. Malformed punctuation is a syntax error.
+**S-EFFECT-001 - Explicit bounded spawn authority.** An ordinary Surface value function MAY put `!{spawn}` or `!{}` between its result contract and body. An explicit annotation contributes an `effects` array to the public API and its canonical fingerprint, including an empty array for `!{}`. Omission leaves the field absent. Unknown or duplicate effects, an annotation on a Core binding, or an annotation on an ordinary bodyless function outside a shared package declaration raise `S_EFFECT`. Malformed punctuation is a syntax error.
 
 | Declaration | Spawn requirement |
 | --- | --- |
@@ -2662,6 +2673,8 @@ An optional optimizer summary can say that an index fits a particular view and w
 | Private, no annotation | Infer the requirement from the checked call graph. An explicit private annotation sets an upper bound. |
 
 A public function MUST declare any spawn authority required transitively. Every originally public declaration MUST retain its explicit or omitted bound across imports and forwarding, including when linking makes its native representation private. Only genuinely private unannotated helpers use private inference. Changing an unrelated private body preserves the selected public API. A body edit uses the parsed body span after the effect annotation.
+
+A shared package declaration supplies the callable effect bound, including when the separate implementation is an ordinary function of the same name. For `pub leaf(x:N)->N !{spawn};`, both `implements leaf(x) { return x; }` and `leaf(x:N)->N { return x; }` give callers the declared `!{spawn}` requirement. The ordinary implementation can additionally promise `!{}` for its own body. The checker then rules out task scopes and calls requiring spawn within that body. An implementation that declares `!{spawn}` needs a shared signature that permits it. [Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)
 
 The annotation authorizes the source-level interaction. [S-TASK-001](#s-task-001) defines which child executions the value connector admits. Host operations require their own Core grants. The **candidate** general effect system also names finite capabilities such as `alloc`, `io`, `net`, `clock`, `random` and `unsafe`. Its public signatures would declare the full bound, with omission denoting purity. Private effects could be inferred within the bound. Implementations must satisfy the published bound. Progress and external responses require separate guarantees. The proposal leaves dynamic dispatch optional.
 
@@ -4243,6 +4256,8 @@ Native [debug information](../../core/design/debugging.md) maps selected instruc
 The [language server](../../editors/vive/README.md) resolves visible symbols through checked declarations. With `--project DIR` it uses the package's modules, features, selected implementations and archived contracts. Unsaved editor contents take precedence over disk. A versioned edit proposal does not write the file or buffer. An archive can supply a signature without a navigable definition.
 
 Diagnostics identify an originating source span, rule/contract ID, relevant prior declaration/transition and a stable error category. Generated Core errors are mapped back to the Surface operation and preserved as diagnostic detail. A suggestion is not an automatic semantic change. Structured edits must preserve comments, names, visibility and the canonical source meaning.
+
+A Reference fault reports the recorded file and line and the procedure’s source name. Import qualification and generic specialization retain the lexical name for this message. The issuing frame also identifies the selected worker symbol. [Source of the name](../../proofs/lean/ViveProofs/Diagnostics/Specialization/Restored.lean)
 
 The CLI must distinguish syntax, type and admission errors, unsupported capabilities, Reference limits, runtime outcomes and host failures. Use `./surface/vive` for standalone Surface modules and `./vive` for project directories. The [build guide](../BUILDING.md) lists the commands for each source form.
 

@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.352 / contract 365.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `81052f82e17dabcd4f68b6d0b65d57dff95272e8`.
+> **Paired edition 0.1-draft.353 / contract 366.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c7fa0708df3fcc990e2c339f3fba5323539a8535`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -600,6 +600,8 @@ A synchronous C provider may borrow shared or exclusive byte views through a `no
 `bytes.read dst view offset layout` reads one unsigned packed element at a byte offset using any `byte-layout` listed in VC-007. The complete element must fit within the view; otherwise the failure edge preserves every slot and byte. Successful reads zero-extend into a word, except that a 64-bit layout fills the word. A six-byte `u48le` or `u48be` field occupies exactly six bytes at its offset. Its decoded word ranges from `0` through `0xffffffffffff`. Alignment is not required, and reading through a mutable view does not modify its bytes. `bytes.load` remains the one-byte form.
 
 A quoted byte literal can also supply the source view for `bytes.len`, `bytes.load`, `bytes.read`, or `bytes.window`. It has the same read-only backing and decoded length as a byte literal passed to a procedure.
+
+A live immutable byte local obtains its entry value from its byte initializer. In a program supplied through the Core API, the slot must omit a separate loan-origin annotation. The initializer identifies either the literal or the live immutable byte parameter providing the capture. [Initial slot theorem](../Vive/Core/Check/SlotDeclarations.lean)
 
 `bytes.write view offset layout value` writes one unsigned packed element through a `mutbytes` view, using any `byte-layout` listed in VC-007. Before any byte changes, the complete element must fit at the byte offset and the word must fit the selected unsigned width. All words fit a 64-bit layout. Either failure takes the ordinary failure edge with all slots and bytes unchanged. Alignment is not required. `bytes.store` remains the one-byte form. Earlier successful writes retain their existing visibility after a later refusal or fault.
 
@@ -1212,6 +1214,8 @@ A field marked `order` participates in shared lexicographic comparison in declar
 
 Key operations derive ordinary checked Vive procedures before interpretation/native emission. Record traversal uses the resolved concrete layout; word/owner algorithms, seed and finalizer come from `std/structural_keys.vive`. Normal returns restore owned fields, including both equality outcomes; an explicit fault follows disposal instead. `ref.hash`, `ref.eq` and `ref.cmp` read referenced keys without moving them, and their derived expansions must be non-faulting. Referenced hashing uses the same owner-length, word and record-field stream, seed and finalizer as owning hashing. A library can project and compare the key of an entry with an unsettled payload without making that payload a key or disposable. The interpreter charges the derived instructions, including traversal. Lake tracks the embedded library text. None of this is a derivation-pass or native correctness theorem.
 
+The [structural key reader](../../proofs/lean/ViveProofs/Libraries/StructuralKeys.lean) verifies each requested worker retained by specialization. Its contract assumes the declared Reference input shape and word-sized lengths for the owners it reads. Each checked worker terminates, restores its operands and preserves memory. For a structural key, a three-way comparison ties exactly when equality succeeds and the two operands emit the same sequence of hash inputs. This sequence includes each owner’s length before its contents. Owning and borrowed hashing return the same seeded fold and final mix. Borrowed comparison of a resource visits its marked fields in declaration order. [Checked clients](../../proofs/lean/checks/StructuralKeys.lean)
+
 #### Searching and sorting slices
 
 A shared slice exposes its emptiness and borrows its original first or last resident. Both endpoint queries refuse on an empty slice. A projected-key binary search compares borrowed keys and advances the pending probe for the same slice. [Slice endpoints](../std/slice.vive) · [Search protocol](../std/slice_search_by.vive)
@@ -1495,6 +1499,8 @@ Local type declarations and explicit specializations in physical procedures use 
 #### Named frames and private representations
 
 Named frames are elaboration-time storage descriptions. `frame Name fields...` declares physical fields; `expose` permits selected word fields as arguments; `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. `%Name` expands all declared fields; `%Name.state` selects a declared live state; `%Name.empty` selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
+
+The header requires a name and at least one field. A live state can list declared `word` and `owner` fields. A bare field or an explicitly `vacant` field keeps its physical position in every layout and cannot be listed as live. For example, `frame Buffer pending:vacant` followed by `state filled pending` rejects at the state clause. Declare the intended live type for `pending` if `filled` holds a value. Each explicit state emits its live mask over the same physical fields, and two distinct explicit states must have distinct masks. [Frame schema proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Mask.lean)
 
 A frame's defining file may use its representation. Other files cannot directly name hidden members, manufacture a differently branded result layout or call private procedures. Only word fields can be exposed as ordinary arguments. Calls/cuts still include the hidden physical storage, preserving its ownership checks.
 
@@ -2392,6 +2398,8 @@ Under `[native]`, `local = ["vive_scale"]` lets the selected C export import eli
 
 For a package with inline exports, `split_headers = true` under `[native]` gives `vive.export_package`, `vive.stage` and `vive_generate` one body header per declaring source. `package-decls.h` holds the declarations and code macros, so an edit confined to an inline body preserves the declaration header. `inline/reader.h` includes those declarations and the bodies from `reader.vive`. Source subdirectories are preserved, and package dependencies use `inline/@name@version/`. The generator percent-encodes special characters and prefixes a runtime-header collision with `@`. Distribute these files together. `package.h` includes the complete set. `vive.build` produces a self-contained library header. [Packaging options](../../python/README.md)
 
+In a mixed link, each selected host export requires a concrete source binding. Exports outside the requested slice can lack a binding. The compiler follows each selected host’s original source dependencies for its required capabilities. A generated monomorphic object symbol resolves directly to its worker, even if an unused source method has the same spelling. [Host admission](../../proofs/lean/ViveProofs/Packages/Reselection/Hosts.lean)
+
 Checked procedure archives can encode occupancy masks wider than 64 bits as `xor64`. Each row stores the words changed since the preceding mask. The [inverse proof](../Vive/Compiler/Package/MaskDeltas.lean) recovers the original sequence. The reader also accepts dense masks. To supply an archive to a compiler predating `xor64`, pack the source with that compiler. [Archive reuse](../design/packages.md)
 
 `nativeC export-many --interface FILE SOURCE OUT_DIR (PROCEDURE C_SYMBOL)... [flags]` writes a JSON report and a `C_SYMBOL.abi.h` header for each root alongside its C unit. The header contains the public wrapper and reachable provider declarations. `export-local --interface FILE` writes the report for all source groups and sends the embedded C to standard output. The leading `--interface` option can appear in either order with other leading options. Each group supplies its own grants, module selections and C host binding.
@@ -2893,6 +2901,8 @@ The [language server](../../editors/vive/README.md) resolves visible symbols thr
 
 Source diagnostics retain file/line, procedure and relevant block/instruction where available. Dispatch lowering maps synthesized tests back to their source call site. Compiler parse/name/type/admission failures are distinguished from program error returns and reference fuel limits.
 
+A Reference fault reports the recorded file and line and the procedure’s source name. Import qualification and generic specialization retain the lexical name for this message. The issuing frame also identifies the selected worker symbol. [Source of the name](../../proofs/lean/ViveProofs/Diagnostics/Specialization/Restored.lean)
+
 `./dev signature FILE [NAME]` describes calls in the entry file's scope.
 The query reports the declaration location, visibility, parameters and
 their modes, ordered results on success and refusal, and example call
@@ -3067,10 +3077,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/81052f82e17dabcd4f68b6d0b65d57dff95272e8/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/c7fa0708df3fcc990e2c339f3fba5323539a8535/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 81052f82e17dabcd4f68b6d0b65d57dff95272e8:core/Vive/Core/Check.lean
+git show c7fa0708df3fcc990e2c339f3fba5323539a8535:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
