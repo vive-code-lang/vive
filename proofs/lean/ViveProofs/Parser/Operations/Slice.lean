@@ -7,20 +7,6 @@ optional semicolon, strictly before the file's unique end marker. -/
 namespace ViveProofs.Parser
 open Vive.Surface (Token)
 
-private theorem segment (limit : i+n ≤ ts.size) : Segment ts i ((ts.toList.drop i).take n) (i+n) := by
-  induction n generalizing i with
-  | zero => simpa using (Segment.nil (ts := ts) (i := i))
-  | succ n ih =>
-    have pos : i < ts.size := by omega
-    have tail := ih (i := i+1) (by omega)
-    rw [List.drop_eq_getElem_cons (show i < ts.toList.length by simpa)]
-    simpa [pos,Nat.add_right_comm,Nat.add_assoc] using tail.next
-
-theorem Segment.extract (order : i ≤ j) (limit : j ≤ ts.size) :
-    Segment ts i (ts.extract i j).toList j := by
-  have eq : i+(j-i) = j := by omega
-  simpa [eq,Array.toList_extract,List.extract] using (segment (ts := ts) (i := i) (n := j-i) (by omega))
-
 namespace Declarations
 
 theorem Terminated.clean (marked : Terminated ts) (limit : j < ts.size) :
@@ -107,7 +93,7 @@ theorem Item.checkedOperation (item : Item parserBodies path role s d t) (op : O
   obtain ⟨rfl,limit⟩ := item.extract op marked
   obtain ⟨fn,eq,body⟩ := op
   have span := item.span (by simp [eq,Unframed,body])
-  exact ⟨span.tokens,_,Segment.extract span.forward (Nat.le_of_lt limit),
+  exact ⟨span.tokens,_,Segment.array span.forward (Nat.le_of_lt limit),
     parsed.derives valid shapes safe (marked.clean limit)⟩
 
 end Declarations
