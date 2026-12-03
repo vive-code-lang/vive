@@ -16,18 +16,24 @@ variable {policy : RunPolicy} {m : Memory} {store : Store}
 theorem simulates (img : Image p root symbol u notes) (typed : Typing.WellTyped p root notes) :
     Simulates img policy m 2 := by
   intro f initial pc slots store parents saved_ active stack
-  obtain ⟨i,b,src,tgt,rs⟩ := img.blocks f active.member pc active.atPC
-  rcases rs with h|h
-  · obtain ⟨_,step_,rel⟩ := ordinary src tgt h typed active stack
+  cases choice : f.projected? (root,symbol) with
+  | some leaf =>
+    obtain ⟨_,step_,rel⟩ := projected choice typed active stack
     exact ⟨1,_,by decide,by decide,.step step_ .refl,rel⟩
-  cases h with
-  | pair found spec =>
-    obtain ⟨_,_,left,right⟩ := Words.pair_reads spec.2.1 spec.2.2.1 (reads typed active.source src)
-      active.source.supplied active.objects
-    obtain ⟨_,one,two,ready,hist⟩ := source_steps (m := m) (stack := parents) typed active.source active.history src found left right
-    obtain ⟨_,run,held⟩ := c_step (defs := u.definitions) (stack := saved_) tgt spec left right active.objects (indexedMember f).distinct
-    rw [run]
-    exact ⟨2,_,by decide,by decide,.step one (.step two .refl),.next ⟨active.member,spec.1,ready,held,hist⟩ stack⟩
+  | none =>
+    obtain ⟨i,b,src,tgt,rs⟩ := img.blocks f active.member choice pc active.atPC
+    rcases rs with h|h
+    · obtain ⟨_,step_,rel⟩ := ordinary choice src tgt h typed active stack
+      exact ⟨1,_,by decide,by decide,.step step_ .refl,rel⟩
+    cases h with
+    | pair found spec =>
+      have cells := active.objects.full choice
+      obtain ⟨_,_,left,right⟩ := Words.pair_reads spec.2.1 spec.2.2.1 (reads typed active.source src)
+        active.source.supplied cells
+      obtain ⟨_,one,two,ready,hist⟩ := source_steps (m := m) (stack := parents) typed active.source active.history src found left right
+      obtain ⟨_,run,held⟩ := c_step (defs := u.definitions) (stack := saved_) tgt spec left right cells (indexedMember f).distinct
+      rw [run]
+      exact ⟨2,_,by decide,by decide,.step one (.step two .refl),.next ⟨active.member,spec.1,ready,Cells.start held,hist⟩ stack⟩
 
 /-- Every finite budget of the executable C interpreter agrees with
     a Reference budget from one to two times as large. -/
