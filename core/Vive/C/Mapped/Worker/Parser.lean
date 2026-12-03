@@ -71,6 +71,7 @@ def block (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
 
 def parse (text : String) : Option Function := do
   let w ← Scalar.Parser.parseWorkerIn declarations block text
+  guard w.helpers.isEmpty
   let vs := w.vars
   guard (decide ((w.name :: vs.map Variable.name ++ ["memcmp","vv_slice","vv_bytes"]).Nodup))
   guard (w.blocks.all (·.2.compatible vs))

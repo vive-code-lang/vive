@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision.Walk
+import ViveProofs.Renderer.Words.Branches
 import ViveProofs.ABI.Mapped.Bodies.Frames
 
 /-! The generated C access may omit its local bounds check. Replay
@@ -20,6 +21,13 @@ theorem enter (shape : s.size = w.proc.decl.slots.length) : Path w policy 0 s :=
 theorem next (path : Path w policy pc s) (step : RawStep w.proc policy pc s dst t) : Path w policy dst t := by
   obtain ⟨init,size,prior⟩ := path
   exact ⟨init,size,.edge prior rfl rfl step⟩
+
+theorem visit (path : Path w policy pc s) : ∃ init, Vive.Analysis.Visit (RawStep w.proc policy) init pc s := by
+  obtain ⟨init,_,seen⟩ := path
+  refine ⟨init,?_⟩
+  induction seen with
+  | enter => exact .entry
+  | edge _ _ _ step ih => exact ih.next step
 
 private theorem extent (h : Holds schema space mem row cells s) (has : (i,.host (.slice el)) ∈ row)
     (src : cells i = some (.sequence v)) : Optimizer.Elision.extent s i = v.count.toNat := by

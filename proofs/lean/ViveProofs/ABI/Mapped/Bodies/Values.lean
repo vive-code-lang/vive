@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Mapped.Bodies.Frames
+import ViveProofs.Renderer.Words.Progress
 
 /-! One paired operation of the Reference machine and mapped C
 interpreter, including field projection and short-circuit text tests. -/
 namespace ViveProofs.ABI.Mapped.Bodies
 open Vive.Core Native.MappedC Native.MappedC.Bodies Reference
+open Vive.C.Mapped
 open Vive.C.Mapped.Body (Space Datum Cells Expr Test)
 variable {schema : Schema} {space : Space} {mem : Memory} {r : Row} {c : Cells} {s : Slots}
 
@@ -13,8 +15,32 @@ theorem dropped (current : Holds schema space mem r c s) (live : (dst,t) ∈ r) 
   obtain ⟨_,_,_,have_,rep⟩ := current.get live
   cases rep <;> simp [runOp,have_,release,bind,Except.bind,pure,Except.pure]
 
-private theorem wordOp (f : Vive.C.Mapped.Body.WordOp) (a b : UInt64) : f.eval a b = f.code.eval a b := by
-  cases f <;> rfl
+private theorem resolves {vs : Body.Vars} (use : home vs i = some p) : vs.id? p = some i := by
+  obtain ⟨v,_,hit⟩ := Option.bind_eq_some.mp use
+  by_cases ok : v.ty = .word ∧ vs.id? v.place = some i
+  · have same : v.place = p := by simpa [guard,ok] using hit
+    exact same ▸ ok.2
+  · simp [guard,ok] at hit
+    cases hit
+
+private theorem operand (current : Holds schema space mem r c s) (live : hasWord r x)
+    (link : (homes vs).arg x = some term) (read : readArg s x = .ok w) :
+    Renderer.Workers.WordVal (Body.values vs c) term w := by
+  obtain ⟨_,got,same⟩ := current.word live
+  cases Except.ok.inj (same.symm.trans read)
+  cases x with
+  | lit a =>
+    cases read
+    cases Option.some.inj link
+    exact Renderer.eval_literal (Renderer.word_range _)
+  | reg i =>
+    cases find : home vs i with
+    | none => simp [homes,Native.ScalarC.Homes.arg,find] at link
+    | some place =>
+      simp [homes,Native.ScalarC.Homes.arg,find] at link
+      subst term
+      change c i = _ at got
+      simp [Renderer.Workers.WordVal,Renderer.Eval,Vive.C.Scalar.Expr.eval,Body.values,resolves find,Body.scalars,got]
 
 private theorem comparison (op : IR.Cmp) (a b : UInt64) : Vive.C.Mapped.Body.compare op a b = op.eval a b := by
   cases op <;> rfl
@@ -25,8 +51,8 @@ private theorem equal (u v : Bool) : (truth u == truth v) = (u == v) := by
 private theorem different (u v : Bool) : (truth u != truth v) = (u != v) := by
   cases u <;> cases v <;> decide
 
-theorem computes (current : Holds schema space mem r c s) (rule : Computes schema r op dst ty e) :
-    ∃ x y, e.eval space c = some x ∧ runOp policy s mem op = .ok ⟨true,s.set! dst (some y),mem⟩ ∧
+theorem computes (current : Holds schema space mem r c s) (rule : Computes vs schema r op dst ty e) :
+    ∃ x y, e.eval space c vs = some x ∧ runOp policy s mem op = .ok ⟨true,s.set! dst (some y),mem⟩ ∧
       Rep schema space mem ty (some x) (some y) := by
   cases rule with
   | set arg =>
@@ -48,10 +74,16 @@ theorem computes (current : Holds schema space mem r c s) (rule : Computes schem
     refine ⟨.flag (a != b),.word (truth (a != b)),by simp [Expr.eval,x,y],?_,.flag⟩
     simp only [runOp,scalarResult,x',y',bind,Except.bind,pure,Except.pure,different]
     rfl
-  | binary f hx hy =>
-    obtain ⟨a,x,x'⟩ := current.wordAt hx
-    obtain ⟨b,y,y'⟩ := current.wordAt hy
-    exact ⟨.word (f.code.eval a b),_,by simp [Expr.eval,x,y,wordOp],by simp [runOp,bind,Except.bind,pure,Except.pure,x',y',IR.Bin.eval],.word⟩
+  | numeric f reads target =>
+    have available : Renderer.Words.Readable s f := fun x h => by
+      obtain ⟨k,_,source⟩ := current.word (reads x h)
+      exact ⟨k,source⟩
+    have args : Renderer.Words.OperandValues (homes vs) (Body.values vs c) s f :=
+      fun x h {_ _} => operand current (reads x h)
+    obtain ⟨k,read⟩ := Renderer.Words.formula_reads_of available
+    obtain ⟨ty,got⟩ := Renderer.Words.formula_eval_of args target read
+    unfold Renderer.Eval at got
+    exact ⟨.word k,.word k,by simp [Expr.eval,got,Renderer.intWord_nat],Renderer.Words.formula_run read,.word⟩
   | length arg ext =>
     obtain ⟨n,load,len⟩ := current.extent arg ext
     obtain ⟨v,cell,sz⟩ := Option.bind_eq_some.mp load

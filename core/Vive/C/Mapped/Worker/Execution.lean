@@ -23,14 +23,16 @@ def boolean (s : Cells) (i : Nat) : Option Bool := do
   let .flag b ← s i | none
   return b
 
-def WordOp.eval (f : WordOp) (a b : UInt64) :=
-  match f with
-  | .add => a+b
-  | .sub => a-b
-  | .mul => a*b
-  | .band => a &&& b
-  | .bor => a ||| b
-  | .xor => a ^^^ b
+/-- Scalar operations see the word and flag cells in the same worker frame. -/
+def scalars (cells : Cells) : Scalar.Store := fun i =>
+  match cells i with
+  | some (.word w) => some ⟨.u64,some w.toNat,true⟩
+  | some (.flag flag) => some ⟨.int,some (if flag then 1 else 0),true⟩
+  | _ => none
+
+def values (vs : Vars) (s : Cells) : Scalar.Lookup
+  | .outer p => (vs.id? p).bind (scalars s)
+  | _ => none
 
 def compare (cmp : Vive.Core.IR.Cmp) (a b : UInt64) : Bool :=
   match cmp with
@@ -38,14 +40,17 @@ def compare (cmp : Vive.Core.IR.Cmp) (a b : UInt64) : Bool :=
   | .lt => a < b
   | .le => a ≤ b
 
-def Expr.eval (m : Space) (s : Cells) : Expr → Option Datum
+def Expr.eval (m : Space) (s : Cells) (vs : Vars) (e : Expr) (helpers : Scalar.Helpers := .specified) : Option Datum :=
+  match e with
   | .value x => Body.value s x
   | .fromFlag i => do
     let .flag b ← s i | none
     return .word (if b then 1 else 0)
   | .literal v => some (.flag v)
   | .different i j => do return .flag ((← boolean s i) != (← boolean s j))
-  | .binary op a b => do return .word (op.eval (← word s a) (← word s b))
+  | .numeric term => do
+    let n ← term.eval (values vs s) helpers
+    return .word (Core.intWord n.val)
   | .field src access => do
     let .object ptr ← s src | none
     access.read m ptr
@@ -66,9 +71,10 @@ structure Point where
   label : String
   cells : Cells
 
-def Block.execute (m : Space) (s : Cells) : Block → Option Point
+def Block.execute (m : Space) (s : Cells) (vs : Vars) (b : Block) (helpers : Scalar.Helpers := .specified) : Option Point :=
+  match b with
   | .jump l => some ⟨l,s⟩
-  | .assign d e next => do return ⟨next,put s d (← e.eval m s)⟩
+  | .assign d e next => do return ⟨next,put s d (← e.eval m s vs helpers)⟩
   | .branch b y n => do return ⟨if ← b.eval m s then y else n,s⟩
   | .get d src e at_ y n => do
     let .sequence v ← s src | none
@@ -125,18 +131,20 @@ def enter (defs : Unit) (w : Function) (s : Cells) (call : Invocation) (stack : 
       .running f ⟨f.entry,call.passed s⟩ (⟨w,s,call⟩ :: stack)
     else .undefined
 
-def step (m : Space) (defs : Unit) (w : Function) (x : Point) (stack : List Saved) : State :=
+def step (m : Space) (defs : Unit) (w : Function) (x : Point) (stack : List Saved)
+    (helpers : Scalar.Helpers := .specified) : State :=
   match w.fetch x.label with
   | some (.ret ok) => finish ok x.cells stack
   | some (.call args) => enter defs w x.cells args stack
   | some b =>
-    match b.execute m x.cells with
+    match b.execute m x.cells w.vars helpers with
     | some next => .running w next stack
     | none => .undefined
   | none => .undefined
 
-def run (m : Space) (defs : Unit) : Nat → State → State
-  | n+1,.running w x ks => run m defs n (step m defs w x ks)
+def run (m : Space) (defs : Unit) (fuel : Nat) (state : State) (helpers : Scalar.Helpers := .specified) : State :=
+  match fuel,state with
+  | n+1,.running w x ks => run m defs n (step m defs w x ks helpers) helpers
   | _,s => s
 
 def start (defs : Unit) (name : String) (cells : Cells) : State :=
@@ -144,8 +152,9 @@ def start (defs : Unit) (name : String) (cells : Cells) : State :=
   | none => .undefined
   | some w => .running w ⟨w.entry,cells⟩ []
 
-def invoke (m : Space) (texts : List String) (name : String) (cells : Cells) (fuel : Nat) :=
+def invoke (m : Space) (texts : List String) (name : String) (cells : Cells) (fuel : Nat)
+    (helpers : Scalar.Helpers := .specified) :=
   let defs := parseUnit texts
-  run m defs fuel (start defs name cells)
+  run m defs fuel (start defs name cells) helpers
 
 end Vive.C.Mapped.Body
