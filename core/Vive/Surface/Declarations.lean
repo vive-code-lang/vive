@@ -24,17 +24,19 @@ def importStep (file : Option String) (mixed : Bool) (places : Frame.Pending) :
 def readImports (file : Option String) (mixed : Bool) : Parse (Array ImportDecl × Frame.Pending) :=
   collect (·.text == "import") {unit := {file},ordinary := true} (importStep file mixed)
 
+def placeName? (d : Source.Declaration) : Option String :=
+  d.procedure.map (Source.Targets.name ·.name) <|> Frame.TypeNames.declared? d
+
+def claimPlace (site : Token) (seen : Std.HashSet String) (entry : Frame.Entry) : Parse (Std.HashSet String) := do
+  let some n := placeName? entry.declaration | return seen
+  if seen.contains n then duplicate site s!"duplicate declaration {n}"
+  return seen.insert n
+
 def readPlace (places : Frame.Pending) (used : Std.HashSet String) : Parse (Frame.Pending × Std.HashSet String) := do
-  let cursor ← get
-  let first := places.unit.declarations.size
-  let places ← Frame.readDeclaration places true
-  let mut seen := used
-  for i in [first:places.unit.declarations.size] do
-    let d := places.unit.declarations[i]!
-    let some n := (d.procedure.map (Source.Targets.name ·.name)) <|> Frame.TypeNames.declared? d | continue
-    if seen.contains n then duplicate cursor.tokens[cursor.pos]! s!"duplicate declaration {n}"
-    seen := seen.insert n
-  return (places,seen)
+  let site ← peek
+  let entries ← Frame.readEntries places.unit.file true
+  let names ← entries.foldlM (claimPlace site) used
+  return (places.addEntries entries,names)
 
 def itemStep (path : String) (role : ModuleRole) (mixed scalarRecords : Bool)
     (state : Frame.Pending × Std.HashSet String) : Parse (Option Decl × (Frame.Pending × Std.HashSet String)) := do
