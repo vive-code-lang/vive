@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Arithmetic.Packed.Admission
+import ViveProofs.Arithmetic.Floating
 import ViveProofs.Arithmetic.Word.Execution
 
 /-!
-# VC-001 · Fixed integers and words
+# VC-001 and VC-007 · Numeric operations
 
 `parseRange_iff` characterizes physical representation selection. `meaning`
 specifies the resolved `int.*` instructions on mathematical values.
@@ -16,4 +18,6 @@ for every binary word instruction in a reachable typed frame. For `lane.*`,
 `Packed.eval_field` gives the mathematical value of any output digit.
 `Packed.eval_reduction` gives the low 64 bits of the sum
 of digits or of full digit products.
+
+See `Arithmetic.Floating` for the binary32 and binary64 rules.
 -/

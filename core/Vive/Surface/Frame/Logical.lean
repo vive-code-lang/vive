@@ -26,12 +26,22 @@ private def symbol : Parse String := do
   unless Identifier.valid t.text (allowHyphen := true) do Surface.syntaxError t "expected a place name"
   return t.text
 
-private def parameters (stop : List String) (withMode : Bool) (defaults : PlaceTypes) : Parse (List Parameter) := do
+private inductive HeaderPart where
+  | places | inputs | results
+
+private def parameterMode : HeaderPart → Parse String
+  | .places => pure ""
+  | .results => do discard <| Surface.accept "?"; return ""
+  | .inputs => do
+    if ← Surface.accept "?" then return "out"
+    if Identifier.valid (← Surface.peekAt 1).text && ["edit","take","val"].contains (← Surface.peek).text then
+      return (← Surface.take).text
+    return ""
+
+private def parameters (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
   let mut fields := #[]
   while !stop.contains (← Surface.peek).text do
-    let mode ← if withMode && (← Surface.accept "?") then pure "out"
-      else if withMode && Identifier.valid (← Surface.peekAt 1).text && ["edit","take","val"].contains (← Surface.peek).text then
-        pure (← Surface.take).text else pure ""
+    let mode ← parameterMode part
     let mut names := #[← symbol]
     while !(":" :: "," :: stop).contains (← Surface.peek).text do names := names.push (← symbol)
     let ty ← if ← Surface.accept ":" then some <$> parseWord ("," :: stop) else pure none
@@ -47,7 +57,7 @@ def placeTypes (path : String) (line : Nat) (text : String) (known : PlaceTypes)
     if ← Surface.accept ":" then
       let ty ← parseWord ["<eof>"]
       return {known with defaultType := some ty}
-    let xs ← parameters ["<eof>"] false {}
+    let xs ← parameters ["<eof>"] .places {}
     let mut types := known.named
     for x in xs do
       if types.contains x.name then Surface.syntaxError (← Surface.peek) s!"duplicate place type for '{x.name}'"
@@ -154,13 +164,13 @@ def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse Header :=
     let frame ← liftM <| Source.Signature.parse words
     let header : Source.Line := ⟨site.line,prefixWords ++ words,file,site.column⟩
     return ⟨{header,procedure := some ⟨n,frame,cold⟩},[],[],[],#[]⟩
-  let declared ← parameters [")"] true defaults
+  let declared ← parameters [")"] .inputs defaults
   Surface.expect ")"
   let inputs := declared.filter (·.mode != "out")
   let explicit := declared.filter (·.mode == "out")
   let byName := Std.HashMap.ofList (declared.map fun p => (p.name,p))
   let types := { defaults with named := declared.foldl (fun env p => env.insert p.name p.ty) defaults.named }
-  let outputs ← if ← Surface.accept "->" then parameters ["!","=","<eof>"] false types else pure []
+  let outputs ← if ← Surface.accept "->" then parameters ["!","=","<eof>"] .results types else pure []
   let mut failure := #[]
   let mut errorOutputs := #[]
   if ← Surface.accept "!" then

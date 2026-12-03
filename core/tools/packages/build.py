@@ -23,6 +23,7 @@ from compiler import execute, package_compiler, write
 from manifest import encode, lock, resolve
 
 CORE = Path(__file__).resolve().parents[2]
+GENERATED_INPUT = ("-x", "c", "-")
 
 
 def code_macros(headers):
@@ -261,7 +262,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     objects, tasks, object_keys = [], [], []
     for i, unit in enumerate(plan):
         name = unit["symbol"]
-        key = encode([name, native_config])
+        key = encode([name, native_config, GENERATED_INPUT])
         previous = store.json("recipe", key, {})
         obj = work / f"unit{i}.o"
         objects.append(obj)
@@ -286,7 +287,10 @@ def build(args, packages, store, work, compiler, compiler_id):
         code = c.read_text()
         changed = code != store.get("c", key)
         if changed and not emit_only:
-            execute([cc, *flags, "-c", c, "-o", obj])
+            # The same worker can occur at different positions in two archives.
+            # Its object must not record the temporary unit number as its source.
+            with c.open("rb") as source:
+                execute([cc, *flags, "-c", *GENERATED_INPUT, "-o", obj], stdin=source)
         if plan[i]["host"]:
             store.save("entry-header", key, Path(str(c) + ".h").read_bytes())
         return task, code, Path(str(c) + ".remarks").read_text(), changed

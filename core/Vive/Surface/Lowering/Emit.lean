@@ -248,7 +248,8 @@ def bind (t : Token) (v : Binding) : Emit Unit := do
     v.tail.foldl (fun homes name => homes.insert name) (b.mutableHomes.insert v.name)
     else b.mutableHomes
   if b.scope.contains t.text then problem t.toSite "S_DUPLICATE" s!"duplicate local binding '{t.text}'"
-  set {b with vars := b.vars.insert t.text v, scope := b.scope.insert t.text, mutableHomes}
+  let observed := b.observed.map fun o => {o with homes := o.homes.push ((t.toSite.key,t.text),v.name)}
+  set {b with vars := b.vars.insert t.text v, scope := b.scope.insert t.text, mutableHomes, observed}
 
 def withScope (action : Emit Bool) : Emit Bool := do
   let before ← get

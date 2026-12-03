@@ -72,7 +72,7 @@ guarded_read = "vive_guarded_read"
 - **Sources.** File imports resolve relative to their defining file. Dependencies supply public declarations. Private functions have module-qualified identities. Nominal types, methods and host providers retain their defining package. The resolver diagnoses conflicting public declarations and dependency cycles.
 - **Standard modules.** `std = { modules = ["ascii"] }` selects modules from the [Core library](../std/README.md). Packages can request different modules. The driver admits their union and imports once, then Core code calls the public names directly.
 - **Features and revisions.** A dependency can specify a Git `revision` and `features`. A `[features.NAME]` table adds sources and can override the default `[providers]` files. `--locked` checks identities, paths, features, provider choices and revisions. Editable sources come from the working tree.
-- **Native authority.** The final host grants foreign and assembly access in `[native].trust` with origins such as `wire@1/provider.vive` and `asm:wire@1/instructions.vive`. An archived worker carries the grants required by its reachable providers. Supply the corresponding object files with `--provider-object FILE`.
+- **Native authority.** The final host grants foreign, assembly and [ambient arithmetic](#use-the-callers-floating-point-rounding-mode) access in `[native].trust` with origins such as `wire@1/provider.vive`, `asm:wire@1/instructions.vive` and `std@1/ambient_f32.vive`. An archived worker carries the grants required by its reachable providers. Supply external provider objects with `--provider-object FILE`.
 
 ### Mix Surface and Core procedures
 
@@ -192,6 +192,47 @@ The header declares `vive_guarded_read` and `vive_direct_read` with the types of
 Choose `--kind shared` for a dynamic library. On macOS the install name defaults to `@rpath/<output filename>`. A client linked with `-Wl,-rpath,@loader_path` can move with the library beside it. Override the install name at build time with `--ldflag=-Wl,-install_name,NAME`.
 
 If the host build owns compilation, run `./vive package emit "$readers" -o "$products/c"`. It writes `package.h` and generated C. Use the report’s `units` list to compile the current files, `runtime` for required sources under `core/runtime` and `sources` for input dependencies. Include `core/runtime` and supply the foreign providers. Repeated emissions preserve timestamps for unchanged files and can leave older units in the directory. Emission needs the bodies of all reachable workers. For a relocatable CMake source bundle see [Python staging](../../python/README.md).
+
+### Use the caller’s floating-point rounding mode
+
+If a C caller sets the rounding mode for an addition, call
+`ambient_f32_add` from the package and grant its declaring module in
+`vive.toml`. The [rounding example](../tests/integration/packages/ambient/vive.toml)
+imports the operation and grants it separately.
+
+```toml
+[dependencies]
+std = { modules = ["ambient_f32"] }
+
+[native]
+trust = ["std@1/ambient_f32.vive"]
+```
+
+The [package](../tests/integration/packages/ambient/client.vive) exports two
+procedures. `vive_sum` uses the caller’s rounding mode for the addition.
+`vive_double_sum` then doubles the sum with a checked `fp.add`, so its
+wrapper requires the checked floating-point environment at entry. The
+grant authorizes the ambient addition in both procedures.
+
+Build the library and run its [C caller](../tests/integration/packages/ambient/client.c).
+
+<!-- vive:run -->
+```sh
+example=core/tests/integration/packages/ambient
+work=$(mktemp -d)
+./vive package build "$example" --cache "$work/cache" --kind static \
+  --header "$work/rounding.h" -o "$work/rounding.a"
+cc -I"$work" "$example/client.c" "$work/rounding.a" -lm -o "$work/client"
+"$work/client"
+```
+
+The client sets `FE_TOWARDZERO` and calls `vive_sum` to add 1 and
+three quarters of the gap between 1 and the next binary32 value.
+The call succeeds and writes the encoding of 1 (`0x3f800000`). In the
+same mode, `vive_double_sum` returns `false` and leaves the previous
+result in the output slot because its checked operation requires rounding
+to nearest. The client checks that its rounding mode survives both calls.
+On x86-64 it also exercises flush-to-zero. A passing client exits with status 0.
 
 ### Inline an export in a C or C++ caller
 

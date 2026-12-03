@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Iteration.Reader
 import Vive.Compiler.Correspondence.Specialization
 
 /-! Substitute every retained definition of a closed instance graph at
@@ -36,6 +36,7 @@ structure Member (catalog : Catalog) (v : Selection.Validation src linked graph 
   original : v.meaning.findProc? proc.decl.name = some chosen
   checked : graph.findProc? proc.decl.name = some actual
   basis : Basis v.context graph chosen actual authored proc
+  ranges : Iteration.Summary v.context graph actual authored
 
 private def worker (catalog : Catalog) (v : Selection.Validation src linked graph named root)
     (name : String) : Result (Member catalog v) := do
@@ -48,15 +49,16 @@ private def worker (catalog : Catalog) (v : Selection.Validation src linked grap
     match found : read catalog named name with
     | .error why => throw why
     | .ok none =>
-      return ⟨chosen,chosen,actual,none,by rwa [sourceName],by rwa [sourceName],by rwa [sourceName],.original⟩
+      return ⟨chosen,chosen,actual,none,by rwa [sourceName],by rwa [sourceName],by rwa [sourceName],.original,
+        .ok ⟨0,rfl⟩⟩
     | .ok (some (.value e)) =>
       let t ← Values.translate e v.context graph actual
       have h := t.checked.name.trans checkedName
-      return ⟨t.checked.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],.value t⟩
+      return ⟨t.checked.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],.value t,Iteration.brace t⟩
     | .ok (some (.framed s)) =>
       let t ← Frame.translate s v.context graph actual
       have h := t.name.trans checkedName
-      return ⟨t.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],.framed t⟩
+      return ⟨t.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],.framed t,Iteration.framed t⟩
   | _,_ => throw s!"missing selected worker '{name}'"
 
 structure Certificate (catalog : Catalog) (v : Selection.Validation src linked graph named root) where

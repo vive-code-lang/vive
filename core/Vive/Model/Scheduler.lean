@@ -149,7 +149,8 @@ structure Returned (a : Grants) (id : Nat) (issued : List System.Identity) (x : 
     else x.2.1 = none
   transaction : if a.transaction then ProtocolLibrary.Settled id g.2.2 else x.2.2 = none
 
-private theorem returned {a : Grants} {id : Nat} {t : Ctx}
+/-- Extract the observations promised by a represented terminal grant state. -/
+theorem returned {a : Grants} {id : Nat} {t : Ctx}
     (rep : (Standard.model 1 Standard.ticket id).rep a.territory t x g)
     (world : (Standard.model 1 Standard.ticket id).world g) (exitTy : a.terminal t)
     (births : (System.born x.1.1).Perm issued) : Returned a id issued x g := by

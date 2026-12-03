@@ -1349,12 +1349,17 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
     let lower ← expressionValue source
     let indexed ← accept ".."
     let upper ← freshWord
-    let span ← if indexed then do expressionInto upper; pure false else do
+    let (lower,span) ← if indexed then Observe.group do
+      let bound ← syntaxP Surface.expression
+      let first ← holdBefore source lower bound
+      expressionTo upper bound
+      pure (first,false)
+    else do
       let ty ← placeType lower
       unless ty == some "bytes" || ty == some "mutbytes" || ty == some "span" do
         problem index "expected a byte or word view"
       emit s [if ty == some "span" then "span.len" else "bytes.len",upper,lower]
-      pure (ty == some "span")
+      pure (lower,ty == some "span")
     withScope do
       let visible ← declare index "word"
       let i ← freshWord
@@ -1362,7 +1367,13 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       let body ← freshLabel
       let advance ← freshLabel
       let stop ← freshLabel
-      emit s ["set",i,if indexed then lower else "0"]
+      let first := if indexed then lower else "0"
+      if (← get).observed.isSome then
+        let item := if indexed then RangeItem.index visible
+          else if span then .word visible lower else .byte visible lower
+        modify fun st => {st with observed := st.observed.map fun o =>
+          {o with counts := o.counts.push ⟨index,first,upper,i,test,body,advance,stop,some item⟩}}
+      emit s ["set",i,first]
       mark s test; emit s ["lt",i,upper,"->",body,stop]
       mark s body
       if indexed then emit s ["set",visible,i]

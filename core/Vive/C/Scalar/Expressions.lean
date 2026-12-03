@@ -15,10 +15,15 @@ grammar.
 
 namespace Vive.C.Scalar.Parser
 
-abbrev Scope := List String
+structure Scope where
+  names : List String := []
+  tables : List (String × Table) := []
+
+def Scope.contains (scope : Scope) (id : String) : Bool :=
+  scope.names.contains id || (scope.tables.lookup id).isSome
 
 private def lookup (scope : Scope) (id : String) : Object :=
-  if let some i := scope.idxOf? id then .temp i else .outer (.name id)
+  if let some i := scope.names.idxOf? id then .temp i else .outer (.name id)
 
 private def fields (value : Expr) : Tokens → Option (Expr × Tokens)
   | .symbol "." :: .name id :: rest => do
@@ -39,10 +44,11 @@ private def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
   | .name "true" :: rest => some (.literal .int 1,rest)
   | .name "false" :: rest => some (.literal .int 0,rest)
   | .name id :: rest => do
-    guard (Lexer.identifier id)
+    guard (Lexer.identifier id && (scope.tables.lookup id).isNone)
     fields (.load (lookup scope id)) rest
   | .number n :: rest =>
     fields (.literal (if n < 2^31 then .int else .i64) n) rest
+  | .unsigned n :: rest => fields (.literal .u64 n) rest
   | _ => none
 
 private def infix? : String → Option (Nat × (Expr → Expr → Expr))
@@ -67,6 +73,10 @@ private def unary? : String → Option Unary
 mutual
   private def head : Nat → Scope → Tokens → Option (Expr × Tokens)
     | 0,_,_ => none
+    | k+1,scope,.name id :: .symbol "[" :: ts => do
+      let table ← scope.tables.lookup id
+      let (index,.symbol "]" :: rest) ← read k scope 1 ts | none
+      return (.index table index,rest)
     | k+1,scope,.symbol "(" :: ts => do
       if let .name ty :: .symbol ")" :: rest := ts then
         if let some t := CType.parse? ty then
@@ -111,7 +121,7 @@ def object (scope : Scope) (tokens : Tokens) : Option (Object × Tokens) := do
   return (p,rest)
 
 def parseExpr (text : String) : Option Expr := do
-  let (x,[]) ← expression [] (← Lexer.tokenize text) | none
+  let (x,[]) ← expression {} (← Lexer.tokenize text) | none
   return x
 
 def parsePlace (text : String) : Option Place := do

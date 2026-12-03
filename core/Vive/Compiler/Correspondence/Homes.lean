@@ -133,7 +133,7 @@ private theorem evolved (ready : Holds facts s) (raw : runOp policy s m op = .ok
 
 /-- Follow the copy facts from newest to oldest. Updating either side
     of a copy removes it before this visit. Literal values stay fixed. -/
-private def original : Facts → Arg → Arg
+def original : Facts → Arg → Arg
   | [],a => a
   | (dst,src)::rest,a => original rest (if a = .reg dst then src else a)
 
@@ -256,6 +256,10 @@ private theorem equal_reads (same : meaning s a = meaning s b) :
   case lit.reg => simp [readArg,readInteger,←same,bind,Except.bind,pure,Except.pure]
   case reg.lit => simp [readArg,readInteger,same,bind,Except.bind,pure,Except.pure]
   case reg.reg => simp only [readArg,readInteger,same,and_self]
+
+theorem original_reads (held : Holds facts s) (a : Arg) :
+    readArg s (original facts a) = readArg s a ∧ readInteger s (original facts a) = readInteger s a :=
+  equal_reads (original_value held)
 
 def sameWord (facts : Facts) (a b : Arg) :=
   a == b || original facts a == original facts b

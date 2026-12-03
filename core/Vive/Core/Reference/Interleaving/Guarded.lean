@@ -66,7 +66,8 @@ theorem Watch.machine {p : Checked} {k : Watch p.records} (authority : k.carries
   | @call name _ _ _ _ _ _ _ child site prepared callee _ =>
     have found : p.findProc? _ = some _ := Checked.findProc?_eq _ _ ▸ callee
     have target : Machine.findProc p name = .ok child := by rw [Machine.findProc,found]
-    obtain ⟨known,arity⟩ := body.call site target prepared
+    obtain ⟨known,inputs⟩ := body.call site target prepared
+    have arity := inputs.arity
     have child := has_rights grants known
     have granted := Watch.delegated authority.current (callRights grants registered site target) prepared
     refine ⟨⟨Watch.entry child arity granted,fun out after => ?_⟩,Watch.refl valid⟩
