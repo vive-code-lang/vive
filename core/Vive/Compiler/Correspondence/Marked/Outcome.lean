@@ -44,7 +44,7 @@ private theorem upperCheck (value : Atom.value env v = some (.word w))
 theorem Accepts.inside (value : Atom.value env v = some (.word w))
     (seen : Accepts env ok out (Domain.guard d v y n) trace) :
     Accepts env ok out (if d.Contains w then y else n) trace := by
-  unfold Domain.guard at seen
+  unfold Domain.guard Domain.select at seen
   by_cases low : d.lower = 0
   · rw [if_pos low] at seen
     have here : d.lower ≤ w := by rw [low, UInt64.le_iff_toNat_le]; exact Nat.zero_le _
@@ -90,7 +90,7 @@ def Published (ports : Ports) (ok : Bool) (out : Slots) : Option UInt64 → Prop
   | none => ok = false
   | some value => ok = true ∧ out[ports.tag]! = some (.word 1) ∧ out[ports.payload]! = some (.word value)
 
-private inductive HasError (env : Tape) : Failure Atom → Option UInt64 → Prop where
+inductive HasError (env : Tape) : Failure Atom → Option UInt64 → Prop where
   | trap : HasError env .trap none
   | error (value : Atom.value env v = some (.word w)) : HasError env (.error v) (some w)
 
@@ -109,7 +109,7 @@ private theorem publication (seen : Accepts env ok out (Failure.publish ports mo
       simp only [Ports.outputs, Fits, List.forall_mem_cons] at written
       exact ⟨rfl, written.1, written.2.1.trans value⟩
 
-private theorem publishes (seen : Accepts env ok out (settle ports i duties mode) calls)
+theorem publishes (seen : Accepts env ok out (settle ports i duties mode) calls)
     (tape : env.calls.drop i = calls) (failure_ : HasError env mode initial)
     (readable : ReadableReplies (duties.map (·.held env)) calls) :
     Published ports ok out (carried (duties.map (·.held env)) calls initial) := by
