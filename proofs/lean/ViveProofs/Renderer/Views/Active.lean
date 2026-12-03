@@ -19,6 +19,11 @@ theorem byteAtom (rule : ViewC.byteWith bnd fits vars cond_ t op) : atom op := b
   unfold ViewC.byteWith at rule
   split at rule <;> first | rfl | contradiction
 
+theorem packedAtom (rule : ViewC.packedWith bounds size vars y n t op) : atom op := by
+  have h := rule.2.2.2
+  unfold ViewC.field at h
+  split at h <;> first | rfl | contradiction
+
 theorem atomic (rule : ViewC.operation vars y n op b) : atom op := by
   unfold ViewC.operation at rule
   split at rule <;> try rfl
@@ -26,6 +31,7 @@ theorem atomic (rule : ViewC.operation vars y n op b) : atom op := by
     unfold ViewC.assignments at rule
     split at rule <;> first | rfl | contradiction
   · exact byteAtom rule.2.2
+  · exact packedAtom rule
   · contradiction
 
 private theorem atomAt {pc : Nat} (fit : ViewC.Fits q w) (site : q.code[pc]? = some (.step op y n)) : atom op := by
