@@ -48,7 +48,7 @@ theorem separated (prev : Option Token) (h : reset c) : Boundary prev (some c) :
   | some t =>
     cases t with
     | symbol s => exact symbol_before h.2
-    | name | number | unsigned => simp [Boundary,stays,h.1.1,h.1.2]
+    | name | number | unsignedInt | unsigned => simp [Boundary,stays,h.1.1,h.1.2]
 
 theorem Lexed.spaced (left : Lexed a xs) (right : Lexed b ys) : Lexed (a ++ " " ++ b) (xs ++ ys) := by
   have following := separated xs.getLast? (c := ' ') (by decide)

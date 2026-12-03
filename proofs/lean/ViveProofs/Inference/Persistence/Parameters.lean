@@ -79,7 +79,7 @@ private theorem finish_params (ok : Reads (Elaboration.finish row) q f z) :
   obtain ⟨_, _, _, rest⟩ := (reads_bind ..).mp rest
   obtain ⟨ps, u, params, rest⟩ := (reads_bind ..).mp rest
   have values := (params_end (Sequence.array params)).2
-  have k := (Preserving.success (by retains_types) rest).store
+  have k := (Closing.success (by retains_types) rest).store
   have result := values.grow k
   suffices f.params = ps by rw [this]; exact result
   repeat' first

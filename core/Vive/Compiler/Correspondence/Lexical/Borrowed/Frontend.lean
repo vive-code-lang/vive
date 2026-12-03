@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Borrowed.Validation
+import Vive.Compiler.Correspondence.Lexical.Borrowed.FrameLaw
 import Vive.Compiler.Correspondence.Lexical.Frontend
 
 /-! Read the original checked functions with their named view and value
