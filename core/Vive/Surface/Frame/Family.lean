@@ -36,11 +36,19 @@ private def parameters (tuple : Bool) : Parse (Array String) := do
   unless Vive.allDistinct names.toList do Surface.syntaxError (← Surface.peek) "duplicate family parameter"
   return names
 
-def familyHeader : Parse Family := do
+def familyHeader (scope : Option Codes) : Parse Family := do
   Surface.expect "static"; Surface.expect "for"
   let tuple ← Surface.accept "("
   let names ← parameters tuple
-  Surface.expect "in"; Surface.expect "["
+  Surface.expect "in"
+  if let some codes := scope then
+    unless (← Surface.peek).text == "[" do
+      let group ← Surface.identifier
+      if tuple then Surface.syntaxError group "a code family binds one name"
+      let some rows := codes.group? group.text
+        | Surface.syntaxError group s!"unknown code family '{group.text}'"
+      return ⟨names,rows.members.map fun (name,_) => #[name]⟩
+  Surface.expect "["
   let mut rows := #[]
   unless ← Surface.accept "]" do
     repeat
@@ -177,7 +185,7 @@ private def staticBlock (path : String) (lines : Array String) (start : Nat) :
     if i == lines.size then failAt path (Site.atPosition lineNumber 1) "S_SYNTAX" "unterminated family rows"
     let header := String.intercalate "\n" (lines.extract (lineNumber-1) (i+1)).toList
     tokens ← lexFrame path header lineNumber
-  let (f,_) ← Pass.finish (familyHeader <* Surface.expect "<eof>") {path,tokens}
+  let (f,_) ← Pass.finish (familyHeader none <* Surface.expect "<eof>") {path,tokens}
   let first := i+1
   let stop := bodyEnd lines first
   let indent ← bodyIndent path (first+1) (lines.extract first stop)

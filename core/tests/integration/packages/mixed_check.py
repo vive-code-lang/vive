@@ -266,7 +266,7 @@ instantiate Select(selected)
     command('pack', tags, cache, '-o', tmp/'tags.vpkg')
     (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
-        'read_kind="vive_read"\nknown="vive_known"\nroute="vive_route"\nsample="vive_sample"\n')
+        'read_kind="vive_read"\nknown="vive_known"\nrank="vive_rank"\nroute="vive_route"\nsample="vive_sample"\n')
     (app/'lib.vive').write_text("""family Choose(big)
   fn size tag:word -> value:word
     match tag
@@ -276,6 +276,13 @@ instantiate Select(selected)
 instantiate Choose(Kind::Large)
 fn read_kind name:bytes -> tag:word = kind_decode(name)?
 fn known tag:word -> yes:word = tag in Kind::*
+fn rank tag:word -> position:word
+  i = 0
+  static for member in Kind
+    if tag == Kind::{member}
+      return i
+    i = i +% 1
+  fail
 fn route name:bytes -> kind:word
   id = channel(name)?
   return Channel_kind[id]
@@ -314,6 +321,9 @@ int main(void) {
     if (label[0] != 255 || label[1] != 'A' || label[2] || label[3] != '7') return 1;
     #define CHECK(name, id) if (!vive_read((const uint8_t *)#name, sizeof(#name)-1, &n) || n != id) return 1;
     VIVE_CODES_KIND(CHECK)
+    uint64_t index = 0;
+    #define RANK(name, id) if (!vive_rank(id, &n) || n != index++) return 1;
+    VIVE_CODES_KIND(RANK)
     const uint8_t *name = (const uint8_t *)" MultiwordTestCode" + 1;
     if (!vive_read(name, 17, &n) || n != MultiwordTestCode) return 1;
     n = 17;

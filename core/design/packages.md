@@ -163,15 +163,15 @@ fn known tag:word -> yes:word = tag in Event::*
 
 `known` accepts 32, 33, 34 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
 
-A static row can supply a whole name or part of one. For example, if the three procedures below take the same arguments, this loop expands into three direct calls guarded by their color codes.
+Inside a procedure, a static loop can visit the names of a visible code family in declaration order. The loop below expands into a direct call for each color, even when the codes are sparse.
 
 ```text
-static for name in [Red, Green, Blue]
+static for name in Color
   if tag == Color::name
     return shade_{name}(sample)?
 ```
 
-The first row selects `shade_Red` for `Color::Red`. Use braces for part of a name, as in `Color::Dark{name}`. A nested row can also take a qualified code from an outer row.
+The first row selects `shade_Red` for `Color::Red`. Use braces for part of a name, as in `Color::Dark{name}`. A nested row can also take a qualified code from an outer row. Use a list such as `[Red, Blue]` for a subset. Top-level static loops require a list.
 
 The optional trailing `lookup read_color` defines a public `fn read_color name:bytes -> tag:word` in the current namespace. It compares the complete spelling, including case, and refuses on a miss. Three byte probes select a range of names for binary search. Only declarations requesting lookup generate the private tables and [search procedure](../std/code_lookup.vive). Each generated table must fit Core's 65,536-element limit.
 
