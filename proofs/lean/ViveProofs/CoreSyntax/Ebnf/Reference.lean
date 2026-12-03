@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.Ebnf.Reader
 import ViveProofs.CoreSyntax.Ebnf.Storage
 import ViveProofs.CoreSyntax.Ebnf.Instructions
+import ViveProofs.CoreSyntax.Ebnf.Slots
 
 /-! A successful link supplies the maintained productions together
     with the hypotheses of the parser correspondence theorems. -/
@@ -14,18 +15,48 @@ structure Reference (markdown : String) where
   edges : Edges rules
   storage : Storage rules
   forms : Grammar.Supplies rules instructions
+  numbers : Numbers rules
+  types : Grammar.Supplies rules constructors
+  fields : Grammar.Supplies rules slots
+
+private def witness (part : String) (p : Prop) [Decidable p] : Except String (PLift p) :=
+  if h : p then .ok ⟨h⟩ else .error ("unrecognized Core " ++ part)
 
 def link (markdown : String) : Except String (Reference markdown) := do
   match result : read markdown with
   | .error e => throw e
   | .ok rules =>
-    if v : Views rules then
-      if e : Edges rules then
-        if s : Storage rules then
-          let forms ← Grammar.supply rules instructions
-          return ⟨rules,read_iff.mp result,v,e,s,forms.down⟩
-        else throw "unrecognized Core foreign mode or table width"
-      else throw "unrecognized Core continuation syntax"
-    else throw "unrecognized Core view program or access mode"
+    let v ← witness "view program or access mode" (Views rules)
+    let e ← witness "continuation syntax" (Edges rules)
+    let s ← witness "foreign mode or table width" (Storage rules)
+    let f ← Grammar.supply rules instructions
+    let n ← witness "signed bound or fixed integer" (Numbers rules)
+    let t ← Grammar.supply rules constructors
+    let slots ← Grammar.supply rules slots
+    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,f.down,n.down,t.down,slots.down⟩
 
+namespace Reference
+open Vive.Core
+
+/-- The production reader returns a syntax tree. With the reference
+    linked, its canonical spelling has a storage-type derivation.
+    Angle-bracket input also has one for its compact source spelling. -/
+def readType (r : Reference md) (source : String) : Result {t : TypeExpr //
+    Types.Form source t ∧ Packed r.rules storageType t.render ∧
+      ('.' ∉ source.toList → Packed r.rules storageType (Text.compact source))} :=
+  match h : TypeExpr.read source with
+  | .error msg => .error msg
+  | .ok t =>
+    have term := Types.read_iff.mp h
+    .ok ⟨t,term,rendered_type r.types r.numbers term,source_type r.types r.numbers term⟩
+
+def readSlot (r : Reference md) (scope : TypeScope) (params : List String) (location word : String) :
+    Result {slot : Slot // Resolved.TypedSlot scope params location word slot ∧
+      ('.' ∉ word.toList → Packed r.rules (.ref "typed-slot") (Text.compact word))} :=
+  match h : Vive.Frontend.Header.slot scope.resolve params location word with
+  | .error msg => .error msg
+  | .ok slot =>
+    .ok ⟨slot,(Resolved.slot_iff _).mp h,typed_slot r.fields r.types r.numbers scope h⟩
+
+end Reference
 end ViveProofs.CoreSyntax.Ebnf

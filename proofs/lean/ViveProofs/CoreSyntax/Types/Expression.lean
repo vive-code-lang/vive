@@ -48,6 +48,38 @@ inductive Form : String → TypeExpr → Prop where
   | named (app : Application s name args) (kind : Regular name args) (children : Each Form args ts) :
       Form s (.app name ts)
 
+/-- Structural induction for the type reader, including all children of
+    a generic application in their corresponding positions. -/
+theorem Form.induct {P : String → TypeExpr → Prop} (h : Form s t)
+    (array : ∀ {s elem size n t}, Application s "array" [elem,size] → Text.Natural size n → 0 < n →
+      P elem t → P s (.array n t))
+    (range : ∀ {s args d}, Application s "range" args → Arithmetic.RangeAdmission args d → P s (.integer d))
+    (app : ∀ {s name args ts}, Application s name args → Regular name args → Each P args ts → P s (.app name ts)) : P s t := by
+  cases h with
+  | array a size pos child => exact array a size pos (child.induct array range app)
+  | range a rep => exact range a rep
+  | named a kind children => exact app a kind (children.imp (fun _ _ _ h => h.induct array range app))
+termination_by s.length
+decreasing_by all_goals apply app.smaller <;> first | assumption | simp
+
+theorem Each.left (h : Each r xs ys) (m : x ∈ xs) : ∃ y ∈ ys, r x y := by
+  induction h with
+  | nil => simp at m
+  | cons a _ ih =>
+    rcases List.mem_cons.mp m with rfl | mem
+    · exact ⟨_,by simp,a⟩
+    obtain ⟨y,hit,val⟩ := ih mem
+    exact ⟨_,List.mem_cons_of_mem _ hit,val⟩
+
+theorem Each.right (h : Each r xs ys) (m : y ∈ ys) : ∃ x ∈ xs, r x y := by
+  induction h with
+  | nil => simp at m
+  | cons a _ ih =>
+    rcases List.mem_cons.mp m with rfl | mem
+    · exact ⟨_,by simp,a⟩
+    obtain ⟨x,hit,val⟩ := ih mem
+    exact ⟨_,List.mem_cons_of_mem _ hit,val⟩
+
 private theorem nonempty (h : Arithmetic.RangeAdmission args d) : args ≠ [] := by
   rintro rfl; exact h
 
