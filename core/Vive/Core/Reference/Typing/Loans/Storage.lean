@@ -114,7 +114,7 @@ theorem unconsumed (sig : Signature g) (nominal : ∀ r ∈ g.records, Nominal g
   simp only [loan,↓reduceIte] at covered
   cases covered True.intro with
   | named mem => exact (survives _ mem).2 hit
-  | projection atSlot _ | choices atSlot _ => simp [original] at atSlot
+  | projection | choices => simp [original] at *
 
 theorem exchange_field (sig : Signature g) (nominal : ∀ r ∈ g.records, Nominal g.records r)
     (bound : d < g.slots.size) (shape : Shape g (.exchangeField d ix field item)) : (g.ty item).isLoan = false := by
