@@ -50,16 +50,21 @@ def rounding(lib):
 
 
 def binary16(lib):
+    exact = lib.vive_f16_bits_to_f32_bits
     quiet = lib.vive_f16_bits_to_quiet_f32_bits
     canonical = lib.vive_f16_bits_to_canonical_f32_bits
     narrow = lib.vive_f32_bits_to_f16_bits
+    narrow64 = lib.vive_f64_bits_to_f16_bits
+    raw64 = lib.vive_f64_bits_to_raw_f16_bits
     out = C.c_uint64()
-    for fn in (quiet, canonical, narrow):
+    cases = {fn.__name__: [] for fn in (exact, quiet, canonical, narrow)}
+    for fn in (exact, quiet, canonical, narrow, narrow64, raw64):
         fn.argtypes = [C.c_uint64, C.POINTER(C.c_uint64)]
         fn.restype = C.c_bool
 
     def check(fn, bits, expected):
         assert fn(bits, out) and out.value == expected, (fn.__name__, hex(bits), hex(out.value))
+        cases[fn.__name__].append((bits, expected))
 
     def f32(x):
         return int.from_bytes(struct.pack('<f', x), 'little')
@@ -68,7 +73,10 @@ def binary16(lib):
         x = struct.unpack('<e', bits.to_bytes(2, 'little'))[0]
         wide = f32(x)
         if math.isnan(x):
-            wide = ((bits & 0x8000) << 16) | 0x7fc00000 | ((bits & 1023) << 13)
+            wide = ((bits & 0x8000) << 16) | 0x7f800000 | ((bits & 1023) << 13)
+        check(exact, bits, wide)
+        if math.isnan(x):
+            wide |= 0x400000
         check(quiet, bits | 0xabcd0000, wide)
         check(canonical, bits, 0x7fc00000 if math.isnan(x) else wide)
         check(narrow, wide | (1 << 32), 0x7e00 if math.isnan(x) else bits)
@@ -79,8 +87,54 @@ def binary16(lib):
             for raw, rounded in [(mid-1, bits), (mid, bits + bits % 2), (mid+1, bits+1)]:
                 check(narrow, raw, rounded)
                 check(narrow, raw | 0x80000000, rounded | 0x8000)
+            # Both binary64 neighbors would collapse to the midpoint via binary32.
+            mid64 = int.from_bytes(struct.pack('<d', (x + y) / 2), 'little')
+            for raw, rounded in [(mid64-1, bits), (mid64, bits + bits % 2), (mid64+1, bits+1)]:
+                for sign in (0, 1):
+                    assert narrow64(raw | sign << 63, out) and out.value == rounded | sign << 15
     for bits in (0x7f800001, 0xff800001):
         check(narrow, bits, 0x7e00)
+    for sign in (0, 1):
+        for payload in (1, 0x155 << 42, 0x201 << 42, (1 << 52)-1):
+            bits = sign << 63 | 0x7ff0000000000000 | payload
+            assert narrow64(bits, out) and out.value == 0x7e00
+            assert raw64(bits, out) and out.value == (sign << 15 | 0x7c00 | max(1, payload >> 42))
+    return cases
+
+
+def binary16_rows(work, cases):
+    source = CORE/'std/binary16_rows.vive'
+    subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', source, work,
+                    '--public-prefix', 'vive_', '--trust-asm-module', source], check=True)
+    for variant, flags in [('native', []), ('portable', ['-DVIVE_DISABLE_ASM'])]:
+        target = work/f'{variant}.so'
+        subprocess.run([os.getenv('CC', 'cc'), '-shared', '-fPIC', '-O2', *flags, '-I', CORE/'runtime',
+                        *work.glob('*.c'), '-o', target], check=True)
+        lib = C.CDLL(str(target))
+
+        def row(fn, src, expected, *args):
+            fn.argtypes = [C.c_void_p, C.c_size_t] * 2 + [C.c_uint64] * len(args)
+            fn.restype = C.c_bool
+            out = C.create_string_buffer(len(expected))
+            assert not fn(out, len(out), src, len(src)-1, *args) and not any(out.raw)
+            assert fn(out, len(out), src, len(src), *args) and out.raw == expected, fn.__name__
+
+        for policy in ('', 'quiet_', 'canonical_'):
+            pairs = cases[f'vive_f16_bits_to_{policy}f32_bits']
+            pairs = pairs + pairs[-3:]
+            expected = b''.join(y.to_bytes(4, 'little') for _, y in pairs)
+            for stride in (2, 4, 7):
+                src = (b'\xa5'*(stride-2)).join((x & 65535).to_bytes(2, 'little') for x, _ in pairs)
+                row(getattr(lib, f'vive_f16_to_{policy}f32_row'), src, expected, stride)
+                if not policy and stride == 4:
+                    buf = C.create_string_buffer(src + b'\xa5\xa5', len(expected))
+                    lib.vive_f16_to_f32_words.restype = C.c_bool
+                    assert lib.vive_f16_to_f32_words(buf, C.c_size_t(len(buf))) and buf.raw == expected
+        pairs = cases['vive_f32_bits_to_f16_bits']
+        src = b''.join((x & 0xffffffff).to_bytes(4, 'little') for x, _ in pairs)
+        row(lib.vive_f32_to_f16_row, src, b''.join(y.to_bytes(2, 'little') for _, y in pairs))
+        words = b''.join((0xabcd0000 | y).to_bytes(4, 'little') for _, y in pairs)
+        row(lib.vive_f32_to_f16_words, src, words, 0xabcd)
 
 
 if __name__ == '__main__':
@@ -95,6 +149,6 @@ if __name__ == '__main__':
         order(lib, 32, 0x7f800000, 0x7fc00000)
         order(lib, 64, 0x7ff0000000000000, 0x7ff8000000000000)
         rounding(lib)
-        binary16(lib)
+        binary16_rows(out/'rows', binary16(lib))
     print('IEEE order matched 144 pairs per precision. Ceiling and truncation matched 16,384 inputs each.')
     print('All binary16 encodings and both signs of each rounding boundary matched.')

@@ -31,14 +31,14 @@ def continuationAt (s : Cursor) (i : Nat) :=
   let word := (s.tokens[i]?.map (·.text)).getD ""
   word = "{" ∨ word = "else"
 
-inductive Redirect (start : Nat) (s : Cursor) : FunctionDecl → Cursor → Prop
+inductive Redirect (forms : BodyRules) (start : Nat) (s : Cursor) : FunctionDecl → Cursor → Prop
   | operation (target : Target s n u) (close : Extent "(" ")" u i) (continuation : continuationAt u i)
-      (roles : Group "(" ")" u v) (tail : Retained start v f t) : Redirect start s f t
+      (roles : Group "(" ")" u v) (tail : Retained start v f t) : Redirect forms start s f t
   | forwarding (target : Target s n u) (close : Extent "(" ")" u i) (immediate : ¬continuationAt u i)
-      (args : Bindings ScalarRead u bindings v) (semi : (token v).text = ";") :
-      Redirect start s {body := .forwarding n bindings} (advance v)
+      (args : Bindings forms.scalar u bindings v) (semi : (token v).text = ";") :
+      Redirect forms start s {body := .forwarding n bindings} (advance v)
 
-theorem redirect_iff : Reads (forwarded start) s f t ↔ Redirect start s f t := by
+theorem redirect_iff : Reads (forwarded start) s f t ↔ Redirect parserBodies start s f t := by
   simp [forwarded,target_iff,reads_ite,balancedEnd_iff,group_iff,retained_iff,BindingLoop.bindings_iff,
     and_assoc,exists_and_left]
   constructor
@@ -52,13 +52,13 @@ theorem redirect_iff : Reads (forwarded start) s f t ↔ Redirect start s f t :=
       simp only [continuationAt,not_or] at no
       exact ⟨_,_,target,_,extent,.inr ⟨no.1,no.2,_,_,args,semi,rfl,rfl⟩⟩
 
-inductive Call (pub : Bool) (start : Nat) (role : ModuleRole) (s : Cursor) : FunctionDecl → Cursor → Prop
-  | redirect (eq : (token s).text = "=") (rest : Redirect start (advance s) f t) : Call pub start role s f t
+inductive Call (forms : BodyRules) (pub : Bool) (start : Nat) (role : ModuleRole) (s : Cursor) : FunctionDecl → Cursor → Prop
+  | redirect (eq : (token s).text = "=") (rest : Redirect forms start (advance s) f t) : Call forms pub start role s f t
   | lexical (no : (token s).text ≠ "=") (binders : Binders role s bs u)
-      (dispatch : Routes bs u true) (tail : LexicalTail start u f t) : Call pub start role s f t
-  | value (body : Procedure pub role s f t) : Call pub start role s f t
+      (dispatch : Routes bs u true) (tail : LexicalTail start u f t) : Call forms pub start role s f t
+  | value (body : Procedure forms pub role s f t) : Call forms pub start role s f t
 
-theorem call_iff : Reads (functionDecl pub start role) s f t ↔ Call pub start role s f t := by
+theorem call_iff : Reads (functionDecl pub start role) s f t ↔ Call parserBodies pub start role s f t := by
   simp [functionDecl,redirect_iff,binders_iff,route_iff,lexicalTail_iff,signature_iff,definition_iff,and_assoc,exists_and_left]
   constructor
   · rintro (⟨no,bs,u,bind,(⟨route,h,v,sig,body⟩ | ⟨dispatch,tail⟩)⟩ | ⟨eq,rest⟩)
@@ -73,12 +73,12 @@ theorem call_iff : Reads (functionDecl pub start role) s f t ↔ Call pub start 
       obtain ⟨no,bind,route,sig,body⟩ := proc
       exact .inl ⟨no,_,_,bind,.inl ⟨route,_,_,sig,body⟩⟩
 
-theorem Redirect.span (h : Redirect start s f t) : Span s t := by
+theorem Redirect.span (h : Redirect parserBodies start s f t) : Span s t := by
   cases h with
   | operation target _ _ roles tail => exact (target.span.trans roles.span).trans tail.span
   | forwarding target _ _ args => exact (target.span.trans (args.span scalar_span)).trans .advance
 
-theorem Call.span (h : Call pub start role s f t) : Span s t := by
+theorem Call.span (h : Call parserBodies pub start role s f t) : Span s t := by
   cases h with
   | redirect _ rest => exact Span.advance.trans rest.span
   | lexical _ binders _ tail => exact binders.span.trans tail.span
@@ -100,7 +100,7 @@ def Immediate (f : FunctionDecl) : Prop :=
   | .framed .. | .operation .. => False
   | _ => True
 
-theorem Call.syntax (c : Call pub start role u f t) (src : role ≠ .interface)
+theorem Call.syntax (c : Call parserBodies pub start role u f t) (src : role ≠ .interface)
     (name : Name s n u) (immediate : Immediate f) (blocks : Blocks g u)
     (rules : Supplies g functionShapes) (bindings : Supplies g forwardingShapes)
     (plain : PlainNames s) (mode : s.logicalFrame = false) :

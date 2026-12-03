@@ -66,7 +66,7 @@ def Emitter.byteWindow (e : Emitter) (ty : Ty) (parent : String) (start count : 
        s!"({first} + {index} * {pitch})")
   let atByte := s!"{parent}.data + (size_t){off}"
   let data := if nonempty then atByte else s!"({n} ? {atByte} : {parent}.data)"
-  (outside,"(" ++ e.layout.ctype ty ++ "){ " ++ data ++ ", (size_t)" ++ n ++ " }")
+  (outside,"VV_LITERAL(" ++ e.layout.ctype ty ++ "){ " ++ data ++ ", (size_t)" ++ n ++ " }")
 
 namespace Instructions
 export C (label go)

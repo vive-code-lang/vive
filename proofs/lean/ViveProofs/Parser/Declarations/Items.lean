@@ -32,12 +32,12 @@ theorem Visibility.syntax (h : Visibility s p t) : Syntax g (optional (literal "
   | public_ kw => exact (Syntax.literal kw).present
   | private_ => exact .absent
 
-inductive Item (path : String) (role : ModuleRole) (s : Cursor) : Decl → Cursor → Prop
-  | defined (vis : Visibility s pub u) (body : Body path role pub s.pos u (n,v,opening) t) :
-      Item path role s (located s.pos pub n v opening t) t
+inductive Item (forms : BodyRules) (path : String) (role : ModuleRole) (s : Cursor) : Decl → Cursor → Prop
+  | defined (vis : Visibility s pub u) (body : Body forms path role pub s.pos u (n,v,opening) t) :
+      Item forms path role s (located s.pos pub n v opening t) t
 
 theorem item_iff : Reads (valueItem path role seen) s (d,used) t ↔
-    Item path role s d t ∧ Claims seen (namesOf d) used := by
+    Item parserBodies path role s d t ∧ Claims seen (namesOf d) used := by
   simp only [valueItem,reads_bind,reads_get,visibility_iff,body_iff,claimNames_iff,reads_pure,
     and_assoc,exists_and_left,exists_eq_left',Prod.exists,Prod.mk.injEq]
   constructor
@@ -50,12 +50,23 @@ def OrdinaryValue : DeclValue → Prop
   | .function f => Immediate f
   | _ => True
 
-private theorem from_frame (h : Vive.Surface.valueSignature? d = some decl) : ¬ OrdinaryValue decl.value := by
+def Unframed : DeclValue → Prop
+  | .function f => match f.body with
+    | .framed .. => False
+    | _ => True
+  | _ => True
+
+theorem OrdinaryValue.unframed (h : OrdinaryValue v) : Unframed v := by
+  cases v <;> try trivial
+  case function f =>
+    cases eq : f.body <;> simp_all [OrdinaryValue,Immediate,Unframed]
+
+private theorem from_frame (h : Vive.Surface.valueSignature? d = some decl) : ¬ Unframed decl.value := by
   simp [Vive.Surface.valueSignature?,Option.bind_eq_some] at h
   obtain ⟨proc,_,_,_,_,_,rfl⟩ := h
   exact id
 
-theorem frame_special (h : Reads (framedFunction path) s (n,v) t) : ¬ OrdinaryValue v := by
+theorem frame_special (h : Reads (framedFunction path) s (n,v) t) : ¬ Unframed v := by
   simp only [framedFunction,reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left'] at h
   obtain ⟨f,u,_,d,w,_,read⟩ := h
   split at read
@@ -71,7 +82,7 @@ theorem Nominal.span (h : Nominal k s v t) : Span s t := by
   | sum read => exact read.span (fun f => f.span)
   | resource read => exact read.span
 
-theorem Body.span (h : Body path role pub start s v t) (ok : OrdinaryValue v.2.1) : Span s t := by
+theorem Body.span (h : Body parserBodies path role pub start s v t) (ok : Unframed v.2.1) : Span s t := by
   cases h with
   | nominal _ _ read => exact (Span.advance.trans .advance).trans read.span
   | projection _ read => exact read.span
@@ -79,7 +90,7 @@ theorem Body.span (h : Body path role pub start s v t) (ok : OrdinaryValue v.2.1
   | implementation _ read => exact read.span
   | frame _ read => exact (frame_special read ok).elim
 
-theorem Item.span (h : Item path role s d t) (ok : OrdinaryValue d.value) : Span s t := by
+theorem Item.span (h : Item parserBodies path role s d t) (ok : Unframed d.value) : Span s t := by
   obtain ⟨vis,body⟩ := h
   exact vis.span.trans (body.span ok)
 
@@ -117,11 +128,11 @@ private theorem Nominal.syntax (h : Nominal k (advance (advance s)) v t)
   | sum read => exact visible vis (SumDecl.syntax read ds types plain kw name) ok (by simp [productions])
   | resource read => exact visible vis (read.syntax kw name parts plain) ok (by simp [productions])
 
-theorem Body.syntax (h : Body path .source pub start s out t) (ordinary : OrdinaryValue out.2.1)
+theorem Body.syntax (h : Body parserBodies path .source pub start s out t) (ordinary : OrdinaryValue out.2.1)
     (vis : Visibility base pub s) (blocks : Blocks g s) (ok : Supplies g declShapes)
     (plain : PlainNames s) (mode : s.logicalFrame = false) : Syntax g (ref "declaration") base t := by
   cases h with
-  | frame _ read => exact (frame_special read ordinary).elim
+  | frame _ read => exact (frame_special read ordinary.unframed).elim
   | implementation pkg _ => cases pkg
   | nominal kw n read => exact read.syntax kw n vis ok plain
   | projection priv read =>
@@ -134,7 +145,7 @@ theorem Body.syntax (h : Body path .source pub start s out t) (ordinary : Ordina
     rcases read.syntax (by simp) (.token name) ordinary (blocks.at_ .advance) functions forwarding plain mode with form | form
     all_goals exact visible vis form ok (by simp [productions])
 
-theorem Item.syntax (h : Item path .source s d t) (ordinary : OrdinaryValue d.value)
+theorem Item.syntax (h : Item parserBodies path .source s d t) (ordinary : OrdinaryValue d.value)
     (blocks : Blocks g s) (ok : Supplies g declShapes) (plain : PlainNames s) (mode : s.logicalFrame = false) :
     Syntax g (ref "declaration") s t := by
   obtain ⟨vis,body⟩ := h

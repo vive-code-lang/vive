@@ -65,6 +65,8 @@ private theorem collected {xs : List RecordSource} {step : RecordSource → Head
 theorem linked_issued (ran : parseLinked modules = .ok decls) :
     ∀ r ∈ decls.program.records, RecordSource.Issued r := by
   unfold parseLinked at ran
+  obtain ⟨_, _, ran⟩ := Vive.Core.Result.bind_ok ran
+  obtain ⟨_, _, ran⟩ := Vive.Core.Result.bind_ok ran
   obtain ⟨files, _, ran⟩ := Vive.Core.Result.bind_ok ran
   obtain ⟨aliases, _, ran⟩ := Vive.Core.Result.bind_ok ran
   obtain ⟨raw, source, ran⟩ := Vive.Core.Result.bind_ok ran

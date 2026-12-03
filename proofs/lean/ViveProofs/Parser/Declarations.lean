@@ -7,5 +7,6 @@ import ViveProofs.Parser.Declarations.Parameters
 import ViveProofs.Parser.Declarations.Functions
 import ViveProofs.Parser.Declarations.Module
 import ViveProofs.Parser.Declarations.Source
+import ViveProofs.Parser.Declarations.Trees
 
 /-! Syntax and result relations for the production declaration readers. -/

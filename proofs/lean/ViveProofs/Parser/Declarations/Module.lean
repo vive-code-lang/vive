@@ -27,10 +27,10 @@ theorem recordCalls_span : Span s (recordCalls role imports s) := by
 def assembled (name : Token) (imports : Array ImportDecl) (declarations : Array Decl) (t : Cursor) : ParsedModule :=
   {name, imports, declarations, statementHeads := t.statementHeads, calledValues := t.collectedCalls.getD []}
 
-inductive ModuleForm (path : String) (role : ModuleRole) (s : Cursor) : ParsedModule → Cursor → Prop
+inductive ModuleForm (forms : BodyRules) (path : String) (role : ModuleRole) (s : Cursor) : ParsedModule → Cursor → Prop
   | source (kw : (token s).text = "module") (name : Path (advance s) n u) (semi : (token u).text = ";")
-      (imports : Imports (advance u) imps.toList v) (items : Items path role (recordCalls role imps v) ds.toList t)
-      (distinct_ : Distinct ds.toList) : ModuleForm path role s (assembled n imps ds t) t
+      (imports : Imports (advance u) imps.toList v) (items : Items forms path role (recordCalls role imps v) ds.toList t)
+      (distinct_ : Distinct ds.toList) : ModuleForm forms path role s (assembled n imps ds t) t
 
 private theorem calls_iff (p : Parse α) : Reads (if !imports.isEmpty || role == .implementation then
     modify (fun s : Cursor => {s with collectedCalls := some []}) >>= (fun _ => p) else p) s a t ↔
@@ -39,7 +39,7 @@ private theorem calls_iff (p : Parse α) : Reads (if !imports.isEmpty || role ==
   split <;> rfl
 
 theorem module_iff : Reads (readParts path role file false) s m t ↔
-    ModuleForm path role s m.values t ∧ initialPlaces file = m.places := by
+    ModuleForm parserBodies path role s m.values t ∧ initialPlaces file = m.places := by
   cases m
   simp only [readParts,reads_bind,reads_expect,reference_iff,reads_pure,imports_iff,items_iff,Prod.exists,
     reads_get,Bool.false_or,pure_bind,calls_iff,and_assoc,exists_and_left,exists_eq_left',ModuleParts.mk.injEq]
@@ -50,14 +50,14 @@ theorem module_iff : Reads (readParts path role file false) s m t ↔
   · rintro ⟨⟨kw,name,semi,deps,decls,distinct_⟩,rfl⟩
     exact ⟨kw,_,_,name,semi,_,_,_,deps,rfl,_,_,_,decls,distinct_,rfl,rfl,rfl,rfl⟩
 
-theorem ModuleForm.distinct (h : ModuleForm path role s m t) : Distinct m.declarations.toList := by
+theorem ModuleForm.distinct (h : ModuleForm parserBodies path role s m t) : Distinct m.declarations.toList := by
   cases h; assumption
 
-theorem ModuleForm.eof (h : ModuleForm path role s m t) : (token t).text = "<eof>" := by
+theorem ModuleForm.eof (h : ModuleForm parserBodies path role s m t) : (token t).text = "<eof>" := by
   cases h with | source _ _ _ _ ds _ => exact ds.eof
 
 private theorem parser_iff : parseParts path ts role file false = .ok m ↔
-    (∃ t, ModuleForm path role (start path ts) m.values t) ∧ initialPlaces file = m.places := by
+    (∃ t, ModuleForm parserBodies path role (start path ts) m.values t) ∧ initialPlaces file = m.places := by
   unfold parseParts
   constructor
   · intro h
@@ -80,7 +80,7 @@ private theorem bind_iff (r : Except String α) (f : α → Except String β) :
   cases r <;> simp [bind,Except.bind]
 
 theorem parseModule_iff : parseModule path source role = .ok m ↔
-    ∃ ts t, valueTokens path source = .ok ts ∧ ModuleForm path role (start path ts) m t := by
+    ∃ ts t, valueTokens path source = .ok ts ∧ ModuleForm parserBodies path role (start path ts) m t := by
   simp only [parseModule,bind_iff,parser_iff,pure,Except.pure,Except.ok.injEq]
   constructor
   · rintro ⟨ts,lex,p,⟨⟨t,h⟩,_⟩,rfl⟩
@@ -100,7 +100,7 @@ private theorem recorded (h : Syntax g r (recordCalls role imps s) t) : Syntax g
   unfold recordCalls at h
   split at h <;> exact h
 
-theorem ModuleForm.syntax (h : ModuleForm path .source s m t) (plain : PlainNames s)
+theorem ModuleForm.syntax (h : ModuleForm parserBodies path .source s m t) (plain : PlainNames s)
     (ordinary : Plain m.declarations.toList) (ok : Supplies g programShapes) (blocks : Blocks g s) (mode : s.logicalFrame = false) :
     Syntax g (ref "value-program") s t := by
   have forms : Supplies g declShapes := fun n r mem => ok n r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ mem))
@@ -119,7 +119,7 @@ theorem start_plain : PlainNames (start path ts) := by
   intro name h
   simpa [Named,Vive.Surface.Cursor.hasPlace,start] using h
 
-theorem ModuleForm.derives (h : ModuleForm path .source (start path ts) m t)
+theorem ModuleForm.derives (h : ModuleForm parserBodies path .source (start path ts) m t)
     (ordinary : Plain m.declarations.toList) (ok : Supplies g programShapes) (safe : excludesSentinel g)
     (blocks : Blocks g (start path ts)) (terminated : Terminated ts) :
     t.pos + 1 = ts.size ∧ Grammar.Derives g Grammar.Lexical.vocabulary (ref "program") ts.toList.dropLast := by

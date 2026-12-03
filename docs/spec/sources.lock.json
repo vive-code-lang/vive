@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "aa8ae0b6451eb9e49b94928d9edd468ee9d4c66c",
+  "reviewed_commit": "bad97e60081aa50f611c75c147c1c555df56cd0a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -5804,7 +5804,10 @@
     },
     {
       "path": "core/std/ieee_order.vive"
+    },
+    {
+      "path": "core/tools/packages/compiler.py"
     }
   ],
-  "review_reason": "Reviewed annotated result origins, structural key operand identities during allocation, source marker parsing, range bound capture and unavailable module diagnostics. Reviewed the new source, typing, interleaving, provider, wrapper and cost witnesses and the standalone JSON transport implementation. The application split relocates the relevant source fixtures. Reviewed the generated key snapshot and its package codec, exclusive product and array edits, inline native exports, CPU assembly alternatives, ambient floating-point helpers and region comparisons."
+  "review_reason": "Reviewed the package builder and compiler invocation for reproducible object emission. Generated C now uses the same standard-input filename across archive positions and includes that input mode in its cache key. The Lean implementation and source contracts are those reviewed at aa8ae0b645."
 }
