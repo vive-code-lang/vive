@@ -25,6 +25,12 @@ missing:
   return err
 end
 """
+BORROW = """private record Box item:word
+proc choose in left:ref<Box> right:ref<Box> found?:ref<word>@left ok = found:ref<word>@left err =
+  ref.field found left item
+  return ok
+end
+"""
 
 
 def reject(path, source, error):
@@ -45,6 +51,10 @@ def main():
         reject(path, DIMS.replace("ok = w h", "ok = w w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w missing"), "unknown exit slot 'missing'")
         reject(path, DIMS.replace("  shr h packed 8\n", ""), "'h' is not definitely live")
+        path.write_text(BORROW)
+        subprocess.run([VIVE, "check", path], capture_output=True, check=True)
+        reject(path, BORROW.replace("@left err", "@right err"), "wrong loan origin")
+        reject(path, BORROW.replace("@left err", "@left@right err"), "expected one borrow-source annotation")
     print("Core source forms: additive multi-result exits, clean refusal, invalid names and missing initialization passed")
 
 

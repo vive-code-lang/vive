@@ -50,9 +50,12 @@ def liveOnExit (resolve : Resolve) (params : List String) (exit : Source.Exit)
     (token name : String) (kind : Option String) (arg : Slot) : Result Bool := do
   if kind == some "vacant" then return false
   if let some type := kind then
-    let ty ← resolve params ((type.splitOn "@").head!)
+    let (spelling, origins) ← annotation name type
+    let ty ← resolve params spelling
     if exit.fields.contains token && ty.isHostBorrow then throw "borrowed host values cannot escape as results"
     unless ty == arg.ty do throw s!"exit slot '{name}' has the wrong type"
+    if let some source := origins then
+      unless arg.origins = some source do throw s!"exit slot '{name}' has the wrong loan origin"
   return true
 
 /-- Live names on this exit, in authored order. A vacant name is
