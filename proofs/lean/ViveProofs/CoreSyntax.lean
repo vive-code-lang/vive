@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Comments.Region
+import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Mixed
 import ViveProofs.CoreSyntax.Resolved.Header
@@ -35,7 +35,9 @@ and their exact positions after the preceding declarations.
 adjacent scalars. `Comments.continued_iff` counts LF boundaries within
 maximal lexical spans through the last continued row. `Comments.hidden_iff`
 characterizes which one-based rows the import and declaration prepasses
-skip inside comments in recognized Surface regions.
+skip inside comments in recognized Surface regions. `Comments.spans_iff`
+recovers the contiguous source span and original line number read by
+private parameter inference for each visible row.
 For an indented logical declaration, `Logical.indexed_iff` recovers
 the exact authored body text and cursor from its row number.
 `Logical.step_iff` relates the dispatch of its prepared header to
