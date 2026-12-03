@@ -91,4 +91,14 @@ theorem fromScalar {t : Ty} (k : stage (.scalar t) = some st) (read : decode t r
     · exact unsigned .u32 raw
     · exact unsigned .u64 raw
 
+theorem equalBits (a : Carrier v x) (b : Carrier v y) : x = y := by cases a <;> cases b <;> rfl
+
+theorem fromStored (form : Stored data s off v) : Packed data s off v := by
+  apply ObjectCodec.Image.weaken form
+  intro t v raw logical_
+  refine ⟨logical_.carrier,?_⟩
+  intro k stage_
+  have leaf := fromScalar stage_ logical_.recovered
+  exact (equalBits leaf logical_.carrier) ▸ normalized k _
+
 end Vive.Core.Native.ObjectC.Machine
