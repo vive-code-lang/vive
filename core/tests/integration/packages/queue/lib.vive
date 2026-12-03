@@ -29,3 +29,17 @@ refused:
 lost:
   fault
 end
+
+proc pop in state:slots<Queue> out?:word ok = out err =
+  locals mode:word value:word
+  set mode 0
+  set value 0
+  call queue state mode value out ?
+  return ok
+end
+
+record Other items:Deque<word>
+proc reserve in state:slots<Other> count:word ok = err =
+  slots.reserve state count ?
+  return ok
+end

@@ -572,12 +572,17 @@ def propagated_effect(work):
 
 
 def resident_queue(work):
-    src = HERE/"queue"
-    archive = invoke(src, work/"queue-cache", "build", "--header", work/"queue.h", "--kind", "static",
-                     "-o", work/"queue.a")
-    subprocess.run(["c++", "-std=c++20", "-I", work, "-I", ROOT/"core/runtime", src/"client.cc",
-                    archive["output"], "-o", work/"queue"], check=True)
-    subprocess.run([work/"queue"], check=True)
+    src = shutil.copytree(HERE/"queue", work/"queue-source")
+    source = src/"lib.vive"
+    original = source.read_text()
+    # A signature edit joins and leaves the group while the other workers stay cached.
+    for shared in (False, True, False):
+        source.write_text(original.replace("slots<Other>", "slots<Queue>") if shared else original)
+        archive = invoke(src, work/"queue-cache", "build", "--header", work/"queue.h", "--kind", "static",
+                         "-o", work/"queue.a")
+        subprocess.run(["c++", "-std=c++20", "-I", work, "-I", ROOT/"core/runtime", src/"client.cc",
+                        archive["output"], "-o", work/"queue"], check=True)
+        subprocess.run([work/"queue", *(["shared"] if shared else [])], check=True)
 
 
 def saved_move(work):
