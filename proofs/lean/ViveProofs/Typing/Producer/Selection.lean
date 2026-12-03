@@ -124,4 +124,20 @@ theorem lowered_inferred (lower : lowerKeys input root = .ok p) (mem : q ∈ p.p
   obtain ⟨_,_,_,_,_,accepted,pruned⟩ := KeyLower.lowerKeys_build lower
   exact pruned_inferred accepted pruned mem impl local_ form
 
+def SelectedFrames (g : Env) (b : CheckedProc) :=
+  ∃ a c rows, unhide a = unhide b ∧ Issued a c rows ∧ Synchronized g b rows
+
+theorem WorkerSource.frames (origin : WorkerSource graph b) (form : FormedBody graph b plan) :
+    SelectedFrames (env graph b.decl plan) b := by
+  obtain ⟨p,a,published,mem,impl,same,contexts⟩ := origin
+  have c := contexts plan
+  obtain ⟨cfg,rows,issued,tab,valid,report,eq⟩ := published.frames mem impl (c.formed same.symm form)
+  have back := c.symm
+  have code := congrArg CheckedProc.code same
+  change a.code = b.code at code
+  rw [←code] at back
+  refine ⟨a,cfg,rows,same,issued,tab,?_,back.report same report,eq⟩
+  rw [←code]
+  exact back.table valid
+
 end ViveProofs.Typing.Producer
