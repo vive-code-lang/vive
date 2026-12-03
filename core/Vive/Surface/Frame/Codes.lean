@@ -4,7 +4,15 @@ import Vive.Source.Syntax
 
 namespace Vive.Surface.Frame
 
-abbrev Codes := Std.HashMap String (Std.HashMap String Nat)
+abbrev CodeGroup := Std.HashMap String Nat
+
+structure Codes where
+  direct : Std.HashMap String CodeGroup := {}
+  indirect : Option (String → Option CodeGroup) := none
+  deriving Inhabited
+
+def Codes.includeDirect (scope provider : Codes) : Codes :=
+  {scope with direct := scope.direct.insertMany provider.direct.toList}
 
 /-- Keep the ordered names in the source vocabulary. Only ordinal literals
     enter procedure bodies. -/
@@ -25,7 +33,7 @@ def Codes.add (codes : Codes) (d : Source.Declaration) : Except String Codes := 
       if values.contains member then line.problem s!"duplicate code '{name}::{member}'"
       values := values.insert member values.size
   if values.isEmpty then d.header.problem s!"empty code family '{name}'"
-  return codes.insert name values
+  return {codes with direct := codes.direct.insert name values}
 
 /-- Join adjacent pieces of a code name after the static row has supplied
     the values inside braces. A qualified row argument is already one token. -/
@@ -53,13 +61,13 @@ private def codeAt? (tokens : Array Token) (i : Nat) : Option (String × String 
   return (name,member,j)
 
 def Codes.resolve (codes : Codes) (path : String) (tokens : Array Token) : Except String (Array Token) := do
-  if codes.isEmpty then return tokens
   let mut result := #[]
   let mut i := 0
   while h : i < tokens.size do
     let token := tokens[i]
     if let some (name,member,after) := codeAt? tokens i then
-      let some value := codes[name]?.bind (fun values => values[member]?)
+      let group := codes.direct[name]? <|> codes.indirect.bind (· name)
+      let some value := group.bind (fun values => values[member]?)
         | failAt path token.toSite "S_SYNTAX" s!"unknown code '{name}::{member}'"
       result := result.push {token with text := toString value}
       i := after

@@ -424,7 +424,8 @@ private def placeCalls (tokens : Array Token) : Array Token := Id.run do
 
 private def transfers := ["return","fail","goto","break","continue"]
 
-private def layout (path : String) (tokens : Array Token) : Except String (Array Token) := do
+private def layout (path : String) (tokens : Array Token) (codes : Codes) : Except String (Array Token) := do
+  let hasCodes := !codes.direct.isEmpty || codes.indirect.isSome
   let mut result := #[tokens[0]!.toSite.token "{"]
   let mut levels := [tokens[0]!.column]
   let mut i := 0
@@ -441,8 +442,15 @@ private def layout (path : String) (tokens : Array Token) : Except String (Array
       i := i+1
       continue
     let start := i
-    while i < tokens.size - 1 && tokens[i]!.line == first.line do i := i+1
+    let mut qualified := false
+    while i < tokens.size - 1 && tokens[i]!.line == first.line do
+      if hasCodes && !qualified then
+        let text := tokens[i]!.text
+        qualified := if text == ":" then tokens[i+1]!.text == ":" else text.contains ':'
+      i := i+1
     let line := tokens.extract start i
+    let line ← if qualified then codes.resolve path line else pure line
+    let first := line[0]!
     let arm := if line[1]?.any (·.text == "=>") then some 1
       else if line[1]?.any (fun t => t.text == "|" || t.text == "(") then line.findIdx? (·.text == "=>") else none
     let assigned := line[1]?.any (fun t => ["=",":="].contains t.text) || line[2]?.any (·.text == "=")
@@ -532,7 +540,7 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
 
 private def prepareBody (path : String) (tokens : Array Token) (codes : Codes) := do
   let expanded ← expandStatic path (placeCalls tokens)
-  layout path (← codes.resolve path expanded)
+  layout path expanded codes
 
 def Header.expressionBody (h : Header) (path : String) (codes : Codes := {}) : Except String (Array Token) := do
   let s := h.expression[0]!.toSite

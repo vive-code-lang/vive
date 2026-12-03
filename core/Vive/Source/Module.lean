@@ -62,7 +62,7 @@ structure FrameInterface where
 
 private def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface :=
   {calls := env.calls,
-   codes := env.codes.insertMany provider.codes.toList,
+   codes := env.codes.includeDirect provider.codes,
    shapes := provider.shapes.fold (fun m n s => m.insert n s) env.shapes,
    tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
    families := provider.families.fold (fun m n f => m.insert n f) env.families}
@@ -687,7 +687,7 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
   let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
   let mut preparedFrames := {}
   let mut headers : Std.HashMap String FrameInterface := {}
-  let mut codeGroups := #[]
+  let mut codeGroups : Std.HashMap String (String × Surface.Frame.CodeGroup) := {}
   for (file,src) in files.texts do
     let families := files.importedFamilies available file
     let mut provider : FrameInterface := {}
@@ -701,7 +701,7 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
       preparedFrames := preparedFrames.insert file prepared
     let rename := (files.names[file]?).elim (symbol file) fun names => (symbol file) ∘ names.symbol
     publicCalls := publicCalls.publish provider.calls rename
-    if !provider.codes.isEmpty then codeGroups := codeGroups.push (file,provider.codes)
+    for (name,values) in provider.codes.direct do codeGroups := codeGroups.insert name (file,values)
     headers := headers.insert file {provider with calls := {}, families := available.getD file {}}
   publicCalls := publicCalls.bindAliases
   let mut imported := {}
@@ -714,11 +714,14 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
     let mut env : FrameInterface := {calls}
     for dep in deps do
       env := env.importFields (headers.getD dep {})
-    -- A template can refer to codes imported by its defining file. Code
-    -- family names are unique across the linked graph.
-    for (origin,codes) in codeGroups do
-      if !calls.directImports.contains origin && paths.get.contains origin then
-        env := {env with codes := env.codes.insertMany codes.toList}
+    -- The linked graph admits only one origin per family. Force reachability
+    -- only if a body actually requests a code outside its direct imports.
+    if !codeGroups.isEmpty && !deps.isEmpty then
+      let indirect := fun name => do
+        let (origin,values) ← codeGroups[name]?
+        guard (paths.get.contains origin)
+        return values
+      env := {env with codes := {env.codes with indirect := some indirect}}
     imported := imported.insert file env
   return {files with frameImports := imported, preparedFrames, publicCalls}
 
