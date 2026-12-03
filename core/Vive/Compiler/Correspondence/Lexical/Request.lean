@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Shape
 import Vive.Core.ByteLayout
+import Vive.Compiler.Correspondence.Lexical.Hosted.Signature
 
 /-! An activation requests a named procedure or an operation on a
     borrowed binding. Each loan names its source binding. A window's
@@ -28,6 +29,7 @@ inductive Request where
   | procedure (name : String) (loans : List Loan)
   | access (name : String) (kind : Access)
   | launch (group observation : String)
+  | foreign (target : HostFrame)
   deriving Repr, DecidableEq, Inhabited
 
 instance : Coe String Request := ⟨fun n => .procedure n []⟩
@@ -36,10 +38,12 @@ def Request.name : Request → String
   | .procedure key _ => key
   | .access key _ => key
   | .launch _ name => name
+  | .foreign key => key.symbol
 
 instance : ToString Request where
   toString
     | .procedure key _ => key
+    | .foreign key => key.symbol
     | .launch group name => s!"spawn {group}.{name}"
     | .access key kind => s!"{key}.{repr kind}"
 

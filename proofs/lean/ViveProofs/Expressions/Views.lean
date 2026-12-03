@@ -25,7 +25,7 @@ def CompiledEmits (compiled : Result Checked) (root : String) (args : Actuals) (
   ∃ input graph names q, compiled = .ok input ∧ input.prepareRoots root = .ok (graph,names) ∧
     graph.findProc? root = some q ∧ emits graph q policy args mem value final
 
-structure Translation (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String) where
+structure Translation (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String) (enabled := false) where
   front : α
   resolved : source = .ok front
   input : Checked
@@ -33,11 +33,11 @@ structure Translation (meaning : α → Lexical.Borrowed.Program) (source : Resu
   graph : Checked
   names : Selection.Names
   selected : input.prepareRoots target = .ok (graph,names)
-  lexical : Lexical.Borrowed.Certificate (meaning front) graph root target
+  lexical : Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled
 
 def Translation.check (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String)
-    (verify : ∀ front graph (_ : Selection.Names), Result (Lexical.Borrowed.Certificate (meaning front) graph root target)) :
-    Result (Translation meaning source compiled root target) := do
+    {enabled : Bool} (verify : ∀ front graph (_ : Selection.Names), Result (Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled)) :
+    Result (Translation meaning source compiled root target enabled) := do
   match source, compiled with
   | .error why, _ | _, .error why => throw why
   | .ok front, .ok input =>
