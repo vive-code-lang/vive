@@ -298,10 +298,15 @@ structure AccessRemark where
   proved : Bool
   deriving ToJson
 
+/-- Retain definitions and the selected host adapter together. The
+source and public header project from the same objects. -/
 structure NativeProduct where
-  code : String
-  header : Option String
+  unit : C.TranslationUnit
+  host? : Option Native.HostABI.Wrapper
   remarks : Array AccessRemark
+
+def NativeProduct.code (p : NativeProduct) := p.unit.render
+def NativeProduct.header (p : NativeProduct) := p.host?.map (·.publicHeader)
 
 def Recipe.prepare (recipe : Recipe) : Result (Checked × Native.Lowering) := do
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
@@ -329,11 +334,11 @@ def render (recipe : Recipe) : Result NativeProduct := do
   if concurrent then decls := "#include <pthread.h>" :: decls
   let providers ← Native.checkForeignSymbols l symbol
   let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
-  let (wrappers, header) ← if recipe.host then do
+  let (wrappers, host) ← if recipe.host then do
     let q ← graph.procedure root
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
       (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
-    pure ([wrapper.code], some wrapper.publicHeader)
+    pure ([wrapper.code], some wrapper)
   else do
     let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
     pure (workers, none)
@@ -343,7 +348,7 @@ def render (recipe : Recipe) : Result NativeProduct := do
     for h : pc in [:worker.proc.code.size] do
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
-  let code := {unit with declarations := decls ++ unit.declarations ++ prototypes}
-  return ⟨code.render, header, remarks⟩
+  let unit := {unit with declarations := decls ++ unit.declarations ++ prototypes}
+  return ⟨unit, host, remarks⟩
 
 end Vive.Compiler.Package
