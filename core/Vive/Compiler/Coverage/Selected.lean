@@ -40,7 +40,10 @@ def selectedExecution (p q : Checked) (name : String) (old : Optimization.Select
     | .ok c =>
       let options := if c.arbitrary then "arbitrary" else "default"
       let cfg := if c.arbitrary then "any common scheduler options" else "the default scheduler options"
-      let method := match c with | .direct d => describe d.method | .switched _ => "serial replay"
+      let method := match c with
+        | .direct d => describe d.method
+        | .switched _ => "serial replay"
+        | .replayed _ => "schedule replay"
       let cert := proved
         ["Vive.Compiler.Optimization.Selected.Comparison.runWith","Vive.Compiler.Optimization.Selected.Comparison.callable",
          "Vive.Compiler.Optimization.Selected.invoke","Vive.Compiler.Optimization.Selected.reject"]

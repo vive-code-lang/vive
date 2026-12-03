@@ -35,6 +35,8 @@ def compare (p q : Checked) (name : String) (old : Ordinary p q name) (choices :
   | .ok proof => .ok (.direct proof)
   | .error why => match switched? p q name choices with
     | some proof => .ok (.switched proof)
-    | none => .error why
+    | none => match replayed? p q name with
+      | some proof => .ok (.replayed proof)
+      | none => .error why
 
 end Vive.Compiler.Optimization.Selected
