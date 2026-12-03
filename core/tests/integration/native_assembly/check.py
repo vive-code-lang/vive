@@ -65,6 +65,10 @@ def check():
         bad.write_text(lanes.read_text().replace("LaneProbe(movq, 16)", 'LaneProbe("movq", 16)'))
         refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
         assert refused.returncode and b"needs an integer or identifier" in refused.stderr
+        bad.write_text(lanes.read_text().replace("in - ok - err -", "in x:word ok = err =")
+                       .replace("call supported ->", "call supported 0 ->"))
+        refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
+        assert refused.returncode and b"empty assembly implementation" in refused.stderr
         bad.write_text(SOURCE.read_text().replace("bswapq %[y]", "bswapq %[absent]"))
         refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
         assert refused.returncode and b"unknown assembly operand 'absent'" in refused.stderr

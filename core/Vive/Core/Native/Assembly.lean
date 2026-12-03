@@ -69,6 +69,7 @@ private def Emitter.assemblyVariant (e : Emitter) (v : Assembly.Variant) (i : Na
   let enabled := "#if " ++ String.intercalate " && " guards
   let checks := cpu.map fun name => s!"  if (!__builtin_cpu_supports({quoted name})) break;"
   let branch := fun body => [enabled, "  do {"] ++ checks ++ dispatch v.features ++ body ++ ["  } while (0);", "#endif"]
+  if v.instructions.isEmpty then return ([], branch ["  return true;"])
   let body := e.instructions v
   if cpu.isEmpty || v.clobbers.isEmpty then return ([], branch body)
   let suffix := s!"_asm{i}"

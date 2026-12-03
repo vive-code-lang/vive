@@ -310,6 +310,12 @@ writing any result. The checked caller can take its portable fallback.
 Assembly authors must declare every clobber, including implicit writes to
 parts of registers, and use labels that tolerate duplication by the compiler.
 
+A private assembly procedure with no inputs or outputs may list just
+its targets. It succeeds if one of them is available. For example, the
+[lane probe](../tests/integration/native_assembly/lanes.vive) branches
+on this result without executing an instruction in the probe. It uses
+the same grant and feature checks as an assembly implementation.
+
 A `slice<bytes>` input borrows a C array of `vv_bytes` descriptors
 and its element count. In Vive, `block = entries[i]` borrows one
 immutable byte view. Keep the array and every nonempty region live for
