@@ -41,7 +41,8 @@ abbrev Paired (c : Issued p l name) (policy : RunPolicy) (m : Memory) (host : Pl
   Agreement c policy choose m 0 (entrySlots c.proc args) fuel (observe c host args fuel)
 
 theorem enter (valid : Arguments c args) : Here c 0 (entrySlots c.proc args) (initial c.worker args) := by
-  have active := Typed.Active.enter (policy := {}) c.typed (.enter c.selected) valid
+  have literals : Typed.Literals c.proc.decl := by unfold Typed.Literals; intros; trivial
+  have active := Typed.Active.enter (policy := {}) c.typed (.enter c.selected) valid literals
   exact ⟨c.body.starts, .of_active c.typed active, Objects.enter (indexed c.definition) c.body.signature valid⟩
 
 theorem issued (c : Issued p l name) (valid : Arguments c args) (model : Contract platform choose) (fuel : Nat) :
