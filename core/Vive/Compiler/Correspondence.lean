@@ -231,6 +231,22 @@ private def schedule {v : Selection.Validation src linked graph named root}
       (unsupported d e,act)
   [("sourceSchedule",clock),("sourceInterleaving",actions)]
 
+private def framed {v : Selection.Validation src linked graph named root}
+    (cert : Whole.Certificate catalog v) (entry : Proc) : List (String × Value) := Id.run do
+  unless cert.members.any (fun m => (Framed.retained m.authored).isSome) do return []
+  let status := match Framed.certify cert with
+    | .ok _ =>
+      proved ["Framed.Body.source","Framed.Certificate.replaces","Framed.Certificate.framed",
+        "Framed.Certificate.run","Frame.Expansion.operands","Frame.Expansion.word","Frame.Predicate.Valid.branch"]
+        ["Every retained framed worker has an independent interpretation from its whole block of source tokens",
+         "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
+        ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",
+         "Expression parsing, types, record layouts and named Core primitive resolution",
+         "Other definitions retain the sourceProgram interpretation, including brace bodies, generated wrappers and Core providers",
+         "Reference execution under the same run policy and provider oracle, with instruction counts and fault locations abstracted"]
+    | .error e => unsupported entry e
+  return [("sourceFramed",status)]
+
 structure Reader where
   packageInput : Bool
   catalog : Catalog
@@ -255,7 +271,7 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
     | .error e => return report_ (selected packageInput) (unsupported q.decl e) false none
     | .ok cert =>
       let extra := if scheduled then some (schedule q.decl cert) else none
-      return report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert
+      return framed cert q.decl ++ report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert
 
 def report (files : Option Source.Files) (input : Checked) : Reader :=
   let catalog := match files with

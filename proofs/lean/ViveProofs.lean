@@ -10,6 +10,7 @@ import ViveProofs.Effects
 import ViveProofs.Examples
 import ViveProofs.Execution
 import ViveProofs.Expressions
+import ViveProofs.Framed
 import ViveProofs.Grammar
 import ViveProofs.Grammar.Lexer
 import ViveProofs.HostEntry

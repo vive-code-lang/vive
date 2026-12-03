@@ -1,0 +1,198 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Names
+import Vive.Compiler.Correspondence.Framed.Places
+import Vive.Compiler.Correspondence.Framed.Phrases
+import Vive.Compiler.Correspondence.Commands
+
+/-! Interpret a framed body as named actions and symbolic continuations.
+    Lexical references are resolved before physical slot placement. The
+    meaning supplies its own locals and labels, so the selected worker
+    contributes no instructions or bindings to this interpretation. -/
+namespace Vive.Compiler.Correspondence.Framed
+
+open Core (Result)
+open Core.Check (Continuation)
+open Surface (Site)
+
+inductive Command where
+  | label (place : String)
+  | goto (place : String)
+  | effect (operator : String) (operands : List String) (edge : Continuation)
+  | finish (ok : Bool)
+
+def Command.instruction : Command → Source.Instruction
+  | .label name => .text [name ++ ":"]
+  | .goto name => .text ["jump", name]
+  | .effect operator args edge => Source.Instruction.ofWords (operator :: args ++ edge.words)
+  | .finish ok => .text ["return", if ok then "ok" else "err"]
+
+structure Program where
+  locals : Array (String × String) := #[]
+  commands : Array (Site × Command) := #[]
+  calculations : Array Surface.Frame.Calculation := #[]
+  reads : Array Surface.Frame.ScalarRead := #[]
+  predicates : Array Surface.Frame.Predicate := #[]
+
+def Program.lines (p : Program) (file : String) : Array Source.Line :=
+  p.commands.map fun (site, c) => ⟨site.line, c.instruction, some file, site.column⟩
+
+/-- Core resolves the primitive operands, indexed fields, call grants
+    and frame layouts of the interpreted actions in the ordinary way. -/
+def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name origin : String) :=
+  Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
+    p.calculations {} p.reads p.predicates
+
+structure Context where
+  source : Frame.Source
+  origin : String
+  calls : Surface.Frame.Callables
+  clearSuccess : List String
+  clearFailure : List String
+
+structure Scope where
+  names : Names := {}
+  declared : Std.HashSet String := {}
+  handler : Option String := none
+  retry : Option String := none
+  loop : Option (String × String) := none
+
+structure Environment where
+  scope : Scope := {}
+  implicitPlaces : Std.HashSet String := {}
+  types : Std.HashMap String String := {}
+  labelCount : Nat := 0
+  propagated : Bool := false
+  program : Program := {}
+
+abbrev Read := ReaderT Context (StateT Environment (Except String))
+
+def initial (source : Frame.Source) (origin : String) : Context × Environment := Id.run do
+  let sig := source.signature
+  let declared := sig.formals
+  let types := declared.map (fun f => (f.name, source.types.resolve ((f.type <|> sig.resultType f.name).getD "word")))
+  let types := Std.HashMap.ofList types
+  let scalar := fun x =>
+    let ty := types.getD x ""
+    ["word", "bool"].contains ty || source.environment.shapes.fixedInteger ty
+  let clearSuccess := source.body.logical.elim [] (fun l => l.clearSuccess.filter scalar)
+  let clearFailure := source.body.logical.elim [] (fun l => l.clearFailure.filter scalar)
+  let calls := source.environment.calls.enter source.declaration.procedure.get!.name
+  return (⟨source, origin, calls, clearSuccess, clearFailure⟩,
+          {types, implicitPlaces := Std.HashSet.ofList (declared.map (·.name))})
+
+def syntaxContext : Read SyntaxContext := do
+  let c ← read
+  let s ← get
+  return ⟨c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared⟩
+
+def name (place : String) : Read String := do return (← get).scope.names.place place
+
+def typeOf (place : String) : Read (Option String) := do
+  let place ← name place
+  let env ← get
+  if let some ty := env.types[place]? then return some ty
+  let root :: fields := place.splitOn "." | return none
+  let some ty := env.types[root]? | return none
+  return ((← read).source.environment.shapes.project ty fields).toOption
+
+private def slot (place ty : String) : Read String := do
+  modify fun st =>
+    {st with program := {st.program with locals := st.program.locals.push (place, ty)},
+             types := st.types.insert place ty}
+  return place
+
+/-- Private positions have reserved names outside the identifier grammar. -/
+def temporary (ty : String := "word") : Read String := do
+  slot s!"(slot {(← get).program.locals.size})" ty
+
+def introduce (key ty : String) : Read String := do
+  let place ← temporary ty
+  modify fun e =>
+    let bound := e.scope.names.bindings.insert key place
+    {e with scope := {e.scope with names := {e.scope.names with bindings := bound},
+                                   declared := e.scope.declared.insert key}}
+  return place
+
+def ensure (key ty : String) : Read String := do
+  let dst ← name key
+  if (← get).types.contains dst then return dst
+  modify fun st => {st with implicitPlaces := st.implicitPlaces.insert key}
+  slot dst ty
+
+def label : Read String := do
+  let n := (← get).labelCount
+  modify fun s => {s with labelCount := n + 1}
+  return s!"(edge {n})"
+
+def append (site : Site) (command : Command) : Read Unit :=
+  modify fun s => {s with program := {s.program with commands := s.program.commands.push (site, command)}}
+
+def mark (s : Site) (l : String) := append s (.label l)
+def goto (s : Site) (l : String) := append s (.goto l)
+
+def failure : Read String := do
+  if let some label := (← get).scope.handler then return label
+  modify fun s => {s with propagated := true}
+  return "(ordinary refusal)"
+
+def effect (site : Site) (op : String) (operands : List String) (edge : Continuation := .next) : Read Unit := do
+  let route ← match edge with
+    | .propagate => do pure (Continuation.otherwise (← failure))
+    | other => pure other
+  append site (.effect op operands route)
+
+def finish (site : Site) (ok : Bool) : Read Unit := do
+  let ctx ← read
+  let clears := if ok then ctx.clearSuccess else ctx.clearFailure
+  for n in clears do effect site "clear" [n]
+  append site (.finish ok)
+
+def endBody (site : Site) : Read Unit := do
+  if (← read).source.body.logical.isSome then finish site true
+  if (← get).propagated then
+    mark site "(ordinary refusal)"
+    finish site false
+
+def nested (action : Read α) : Read α := do
+  let outer := (← get).scope
+  let a ← action
+  modify fun s => {s with scope := outer}
+  return a
+
+def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
+  let named := ctx.calls.nominals.call spelling
+  if let some member := ctx.calls.memberTarget? named then return member
+  if let some l := ctx.source.body.logical then
+    let stem := (named.splitOn "<").head!
+    if !(stem.startsWith l.qualifier) && ctx.calls.lexical (l.qualifier ++ stem) then
+      return l.qualifier ++ named
+  return named
+
+/-- Select the formal slice by the forwarding relation. Operand expressions
+    and target symbols are kept distinct during lexical lookup. -/
+def forwarded (xs fields : List α) (spelling : α → String) : Result (List α) := do
+  let (actual, _) ← Surface.Pass.finish (Surface.Frame.forwardPlaces default xs fields spelling)
+    {cursor := {path := "", tokens := #[]}, signature := default, file := none}
+  return actual
+
+theorem forwarded_iff : forwarded xs fields spelling = .ok actual ↔ Forward spelling xs fields actual := by
+  let s : Surface.Frame.State := {cursor := {path := "", tokens := #[]}, signature := default, file := none}
+  constructor
+  · intro h
+    unfold forwarded at h
+    obtain ⟨⟨a, t⟩, read, eq⟩ := Core.Result.bind_ok h
+    cases eq
+    have run : Surface.Frame.forwardPlaces default xs fields spelling s = .ok actual t := by
+      unfold Surface.Pass.finish at read
+      split at read <;> try contradiction
+      cases read
+      assumption
+    exact (forwardPlaces_iff.mp run).1
+  · intro h
+    have run : Surface.Frame.forwardPlaces default xs fields spelling s = .ok actual s :=
+      forwardPlaces_iff.mpr ⟨h, rfl⟩
+    simp only [forwarded, Surface.Pass.finish]
+    rw [run]
+    rfl
+
+end Vive.Compiler.Correspondence.Framed
