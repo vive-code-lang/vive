@@ -20,7 +20,7 @@ abbrev Context := Vive.Surface.Package.Names
 private theorem bool_ref (ctx : Context) (n : Token) (h : n.text = "Bool") (mode) :
     ctx.scope.resolveRef ctx.owner (.named n) mode = .ok (.named n) := by
   have ty : ctx.scope.resolveTy ctx.owner (.named n) mode = .ok (.named "Bool") := by
-    simp [Scope.resolveTy,h]
+    simp [Scope.resolveTy,h,Scope.named,Scope.builtin?,Interface.builtin,Vive.Surface.Package.builtinType?]
     rfl
   unfold Scope.resolveRef
   rw [ty]

@@ -10,7 +10,7 @@ open Vive.Surface.Driver (SignatureInfo)
 open ViveProofs.Json (field?)
 open Lean (toJson)
 
-private theorem listing (t : Json.Tree.Tree Lean.Json) :
+theorem listing (t : Json.Tree.Tree Lean.Json) :
     jsonPairs (.obj t) = .ok (Json.Tree.entries t).reverse := by
   have fold (xs ys : Json.Fields) : xs.foldl (fun s p => p::s) ys = xs.reverse ++ ys := by
     induction xs generalizing ys <;> simp_all

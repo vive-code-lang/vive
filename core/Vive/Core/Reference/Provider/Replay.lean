@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Provider.Call
+import Vive.Core.Reference.Provider.Request
 
 /-! Replay explicit host responses for a checked graph. This reader calls
     the same interpreter as the closed machine. It never runs host code. -/
@@ -15,23 +15,15 @@ def Driver.oracle (driver : Driver σ) : Oracle σ :=
 def Driver.advance (driver : Driver σ) (p : Checked) (policy : RunPolicy)
     (f : Frame) (stack : List Continuation) (m : Memory) (host : σ) :
     Result {s : Next × σ // Step p policy driver.oracle f stack m host s.1 s.2} :=
-  match ran : Machine.advance p policy f stack m with
-  | .ok result => .ok ⟨(result,host),.ordinary ran⟩
-  | .error error =>
-    match site : f.proc.code[f.pc]? with
-    | some (.step (.call name _ xs ws) yes no) =>
-      match prepared : prepareCall f.slots xs ws, found : findProc p name with
-      | .ok (some (args,parents)), .ok callee =>
-        match native : callee.decl.nativeLeaf with
-        | some _ =>
-          match response : driver callee.decl args m host with
-          | .error message => .error message
-          | .ok (out,next) =>
-            .ok ⟨(.next (resume f xs parents yes no out) stack out.mem,next),
-              .foreign (.dispatch site prepared found native ⟨callee.decl,native,response⟩)⟩
-        | none => .error error
-      | _,_ => .error error
-    | _ => .error error
+  match Replay.instruction p policy f stack m with
+  | .error why => .error why
+  | .ok (.ordinary result ran) => .ok ⟨(result,host),.ordinary ran⟩
+  | .ok (.ask q) =>
+    match response : driver q.callee.decl q.values m host with
+    | .error message => .error message
+    | .ok (out,next) =>
+      .ok ⟨(.next (q.continue_ out) stack out.mem,next),
+        .foreign (.dispatch q.site q.prepared q.found q.native ⟨q.callee.decl,q.native,response⟩)⟩
 
 def Driver.run (driver : Driver σ) (p : Checked) (policy : RunPolicy) :
     (fuel : Nat) → (f : Frame) → (stack : List Continuation) → (m : Memory) → (host : σ) →

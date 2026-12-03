@@ -8,10 +8,11 @@ open C.Objects.Locals (Block)
 open C.Objects.Machine (Loan)
 variable {ctx : Scope} {m : Memory} {c : Cells} {s : Slots} {src : Source}
 
-def Follows (ctx : Scope) (base : C.Objects.Machine.Bases) (m : Memory) (c : Cells) (b : Block)
+def Follows (ctx : Scope) (base : C.Objects.Machine.Bases) (m : Memory) (c : Cells) (outer : List Cells) (pins : List Nat) (op : Core.Op) (b : Block)
     (out : Effect) (y n : String) :=
-  ∃ dest, out.mem = m ∧ b.eval ctx.vars c base m.regions = some ⟨if out.ok then y else n,dest,m.regions⟩ ∧
-    Match ctx base m out.slots dest ∧ Signal ctx dest (b.gives out.ok)
+  ∃ dest, out.mem = m ∧ b.eval ctx.vars c outer base m.regions = some ⟨if out.ok then y else n,dest,m.regions⟩ ∧
+    Match ctx base m out.slots dest ∧ Signal ctx dest outer (after pins op out.ok) (b.gives out.ok) ∧
+    Machine.Change c (Machine.writesSlot op) (b.gives out.ok) dest
 
 private theorem present (read : readPlace s i path_ = .ok x) : ∃ v, liveAt s i = .ok v := by
   obtain ⟨_,h,_⟩ := Result.bind_ok read
@@ -19,10 +20,11 @@ private theorem present (read : readPlace s i path_ = .ok x) : ∃ v, liveAt s i
   exact ⟨_,h⟩
 
 private theorem loaned (dst : ctx.kind i = .reference sh) (st : Match ctx base m s c) (in_ : i < ctx.vars.length)
-    (item : Holds ctx c p sh v) :
+    (item : Holds ctx c outer pins p sh v) :
     Match ctx base m (s.set! i (some (.reference v))) (c.set! i (some (.loan p))) ∧
-    Signal ctx (c.set! i (some (.loan p))) (some i) := by
-  refine ⟨st.updated in_ ?_,keep item.origin dst (by rw [st.size]; exact in_)⟩
+    Signal ctx (c.set! i (some (.loan p))) outer pins (some i) ∧
+    Machine.Change c (some i) (some i) (c.set! i (some (.loan p))) := by
+  refine ⟨st.updated in_ ?_,keep item.origin dst (by rw [st.size]; exact in_),.set rfl⟩
   rw [dst]; exact .loan item.extent item.fields
 
 private theorem selected (xs : List Value) (h : readFields (.record xs) [i] = .ok v) : xs[i]? = some v := by
@@ -39,8 +41,10 @@ private theorem logical (read : readArg s idx = .ok j) (live : liveAt s src.slot
   cases h : vs[j.toNat]? <;> cases p : src.indirect <;>
     simp [runOp,read,live,wrapped,p,h,bind,Except.bind,pure,Except.pure]
 
-theorem transfer (st : Match ctx base m s c) (sig_ : Signal ctx c b.needs) (rule : Rule ctx op y n b)
-    (ran : runOp policy s m op = .ok out) : Follows ctx base m c b out y n := by
+private theorem numeric : Machine.introduced none i (C.Objects.Locals.copy k p w) := by cases k <;> trivial
+
+theorem transfer (st : Match ctx base m s c) (sig_ : Frozen ctx c outer pins) (rule : Rule ctx op y n b)
+    (ran : runOp policy s m op = .ok out) : Follows ctx base m c outer pins op b out y n := by
   cases rule with
   | move spec dst bound =>
     obtain ⟨v,live,done⟩ := Result.bind_ok ran
@@ -49,27 +53,27 @@ theorem transfer (st : Match ctx base m s c) (sig_ : Signal ctx c b.needs) (rule
     subst val
     cases done
     have data := materialize (req := ctx.alignments) (base := base) (m := m) img.fields (spec.path.form spec.parent.2).1 img.extent
-    refine ⟨_,rfl,?_,(st.clear _).updated bound (dst.symm ▸ data),silent rfl⟩
+    refine ⟨_,rfl,?_,(st.clear _).updated bound (dst.symm ▸ data),silent rfl,.set numeric⟩
     simp [Block.eval,C.Objects.Locals.write,st.size,source,bound]
   | @flag i val _ _ dst bound =>
     cases ran
     have scalar : Machine.Holds ctx.alignments base m (ctx.kind i) (.word (if val then 1 else 0)) (.number (if val then 1 else 0)) := by
       rw [dst]; exact .number .word (by cases val <;> decide)
-    refine ⟨_,rfl,?_,st.updated bound scalar,silent rfl⟩
+    refine ⟨_,rfl,?_,st.updated bound scalar,silent rfl,.set trivial⟩
     simp [Block.eval,C.Objects.Locals.write,st.size,bound]
   | pack form =>
     obtain ⟨_,input,done⟩ := Result.bind_ok ran
     cases done
     obtain ⟨data,assemble_,ok⟩ := form.resulting (Items.all input) st
     have bound := form.form.2.2.1
-    refine ⟨_,rfl,?_,(st.retire _).updated bound ok,silent rfl⟩
+    refine ⟨_,rfl,?_,(st.retire _).updated bound ok,silent rfl,.set trivial⟩
     simp [Block.eval,C.Objects.Locals.write,assemble_,st.size,bound]
   | fill form =>
     obtain ⟨_,input,done⟩ := Result.bind_ok ran
     cases done
     obtain ⟨data,assemble_,ok⟩ := form.resulting (Items.repeated input) st
     have bound := form.form.2.2.1
-    refine ⟨_,rfl,?_,st.updated bound ok,silent rfl⟩
+    refine ⟨_,rfl,?_,st.updated bound ok,silent rfl,.set trivial⟩
     simp [Block.eval,C.Objects.Locals.write,assemble_,st.size,bound]
   | copy spec dst bound =>
     obtain ⟨_,got,_⟩ := Result.bind_ok ran
@@ -78,7 +82,7 @@ theorem transfer (st : Match ctx base m s c) (sig_ : Signal ctx c b.needs) (rule
     obtain ⟨p,val,read,source,img⟩ := use st sig_ spec live
     simp [runOp,scalarResult,read,bind,Except.bind,pure,Except.pure] at ran
     cases ran
-    refine ⟨_,rfl,?_,st.updated bound (dst.symm ▸ materialize img.fields (spec.path.form spec.parent.2).1 img.extent),silent rfl⟩
+    refine ⟨_,rfl,?_,st.updated bound (dst.symm ▸ materialize img.fields (spec.path.form spec.parent.2).1 img.extent),silent rfl,.set numeric⟩
     simp [Block.eval,C.Objects.Locals.write,st.size,source,bound]
   | borrow spec dst bound =>
     obtain ⟨_,got,_⟩ := Result.bind_ok ran
@@ -108,7 +112,7 @@ theorem transfer (st : Match ctx base m s c) (sig_ : Signal ctx c b.needs) (rule
     · have tooFar : ¬ j.toNat < vs.length := by simpa only [len] using small
       rw [getElem?_neg vs j.toNat tooFar] at ref
       cases ref
-      refine ⟨c,rfl,?_,st,silent rfl⟩
+      refine ⟨c,rfl,?_,st,silent rfl,.same⟩
       simp [Block.eval,target_,Nat.le_of_not_gt small]
 
 end Vive.Core.Native.ObjectC.Locals

@@ -84,17 +84,6 @@ private theorem public_exits (q : CheckedProc) : ExitNames (unhide q).decl = Exi
   dsimp
   split <;> rfl
 
-theorem Context.reaching (c : Context g h code) (prop : SlotState → Bool) :
-    Residence.every prop g code = Residence.every prop h code := by
-  have choices : Residence.destinations g code = Residence.destinations h code := by
-    funext pc
-    unfold Residence.destinations
-    split <;> try rfl
-    rename_i hit
-    simp only [Residence.writes,c.entry,c.policy hit,c.effects hit]
-  funext pc i
-  simp only [Residence.every,Residence.seed,c.slots,c.entry,Residence.edges,choices]
-
 private theorem Context.unlocked (c : Context g h code) :
     Residence.unlocked g code = Residence.unlocked h code := by
   funext pc i

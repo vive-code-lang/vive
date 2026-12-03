@@ -172,25 +172,29 @@ private theorem frames_in_order (frames : List Machine.Frame) (m : Memory) :
     rw [ih, slots_in_order]
     rfl
 
+/-- Unwinding these frames applies their entire destruction inventory. -/
+theorem unwind_inventory {frames : List Machine.Frame} (held : Accounts frames entries) (m : Memory) :
+    (unwindValues frames).foldl (fun state v => release v state) m = (total entries).apply m := by
+  obtain ⟨order,each⟩ := held
+  rw [←order,List.foldl_map]
+  have empty : ({} : Inventory).apply m = m := by simp [Inventory.apply]
+  have execution := in_order entries {} m each
+  rw [empty] at execution
+  exact execution
+
 /-- A fault appends precisely the owners and host handles of the current and saved frames,
     returns the recorded capacity and preserves the rest of memory. -/
 theorem fault_inventory (p : Checked) (policy : RunPolicy) (f : Machine.Frame)
     (stack : List Machine.Continuation) (m : Memory) (fault : f.proc.code[f.pc]? = some .fault)
     (held : Accounts (f :: stack.map (·.caller)) entries) :
     ∃ message, Machine.advance p policy f stack m = .ok (.stop (.fault message) ((total entries).apply m)) := by
-  obtain ⟨order, each⟩ := held
   have actual : ∃ message, Machine.advance p policy f stack m = .ok (.stop (.fault message)
         ((f :: stack.map (·.caller)).foldl (fun state frame => slotsRelease frame state) m)) := by
     simp only [Machine.advance, fault, List.foldl_cons, List.foldl_map]
     exact ⟨_, rfl⟩
   obtain ⟨message, ran⟩ := actual
   refine ⟨message, ?_⟩
-  rw [ran, frames_in_order, ← order, List.foldl_map]
-  have empty : ({} : Inventory).apply m = m := by simp [Inventory.apply]
-  have execution := in_order entries {} m each
-  rw [empty] at execution
-  rw [execution]
-  rfl
+  rw [ran,frames_in_order,unwind_inventory held]
 
 /-- Adding suspended callers to a fault preserves its diagnostic and releases
     precisely their live slots in the machine's usual destruction order. -/

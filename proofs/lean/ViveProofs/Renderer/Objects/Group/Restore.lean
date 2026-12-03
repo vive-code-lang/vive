@@ -55,4 +55,46 @@ theorem regain (input : prepareCall s xs [] = .ok (some (Transfers.enter s e.pla
     rw [dest] at k
     rw [k]; exact same
 
+private theorem silent (safe : available (f.scope req) pins e.plan) (slot : i ∈ pins) :
+    e.plan.zipIdx.find? (puts i) = none := by
+  apply List.find?_eq_none.mpr
+  rintro ⟨a,j⟩ h hit
+  have eq : a.slot = i ∧ a.writes := by simpa [puts] using hit
+  exact (safe a (List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp h)) eq.2).1 (eq.1.symm ▸ slot)
+
+private theorem preserve (safe : available (f.scope req) pins e.plan) :
+    ObjectC.Locals.keeps c (C.Objects.Group.restore c out (e.plan.map route)) pins := by
+  intro i h
+  by_cases in_ : i < c.size
+  · rw [target e in_,silent e safe h,getElem?_pos c i in_]
+  · rw [C.Objects.Group.restore,Array.getElem?_ofFn,dif_neg in_,getElem?_neg c i in_]
+
+/-- When the child returns, the homes pointed into by the caller
+    are intact. References passed to the child by value never
+    escape into a writable parent slot. -/
+theorem regainPointers (old : ObjectC.Locals.Frozen (f.scope req) c outer (guards f.anchors pc))
+    (child : ObjectC.Locals.Frozen (g.scope req) out their ps) (ok : e.permits pc) (flag : Bool) :
+    ObjectC.Locals.Frozen (f.scope req) (C.Objects.Group.restore c out (e.plan.map route)) outer
+      (guards f.anchors (if flag then y else n)) := by
+  intro i p present
+  have bound := (Array.getElem?_eq_some_iff.mp (Option.join_eq_some.mp present)).1
+  simp only [C.Objects.Group.restore,Array.size_ofFn] at bound
+  rw [target e bound] at present
+  cases find : e.plan.zipIdx.find? (puts i) with
+  | none =>
+    have prev : c[i]?.join = some (.loan p) := by simpa [find,bound] using present
+    obtain ⟨ty,loc⟩ := old _ _ prev
+    exact ⟨ty,loc.retain (ok.2 flag) (preserve e ok.1)⟩
+  | some pair =>
+    obtain ⟨a,j⟩ := pair
+    have loc : e.plan[j]? = some a := List.mem_zipIdx_iff_getElem?.mp (List.mem_of_find?_eq_some find)
+    have writes : a.writes := ((show a.slot = i ∧ a.writes by simpa [puts] using List.find?_some find)).2
+    have inh : out[j]?.join = some (.loan p) := by
+      simp only [find] at present
+      cases h : out[j]? <;> simp [getElem!_def,h] at present ⊢; exact present
+    obtain ⟨⟨t,ty⟩,_⟩ := child _ _ inh
+    have eq := (e.fit loc).1.trans ty
+    have bad := (ok.1 a (List.mem_of_getElem? loc) writes).2
+    simp [pointer,eq] at bad
+
 end ViveProofs.Renderer.Objects.Group

@@ -27,6 +27,7 @@ def target : Block → Block
   | .byte cond t => .byte cond (byte t)
   | .packed t => .packed (packed t)
   | .gate t => .gate (gate t)
+  | .capacity c => .capacity c
   | .bounded b => .bounded b
   | .tiled s => .tiled s
   | .counted t => .counted t

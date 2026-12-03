@@ -28,7 +28,7 @@ def opening (arg : DidOpenTextDocumentParams) (k : String) : Action :=
 
 def revision (arg : DidChangeTextDocumentParams) (f : OpenFile) : Action :=
   .set f.index.doc.path arg.textDocument.uri (arg.textDocument.version?.getD f.version)
-    (Lean.Server.foldDocumentChanges arg.contentChanges f.index.doc.map).source
+    (Document.applyChanges arg.contentChanges f.index.doc.map).source
 
 /-- The buffer action for a successfully processed protocol notification.
     File identity comes from the editor's actual path resolver. -/

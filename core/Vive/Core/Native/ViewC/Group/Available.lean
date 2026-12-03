@@ -40,4 +40,12 @@ def accessible? (f : Member p texts) (limits : List C.Views.Tiling.Limit) : Opti
   let h ← availableAll? f (limits.map C.Views.Tiling.Limit.view)
   return ⟨fun _ mem => h.down _ (List.mem_map_of_mem mem)⟩
 
+inductive FirstLimit (f : Member p texts) (i : Nat) : Prop where
+  | retained (held : Transfers.Retention p [(f.key.1,i)])
+  | vacant (no : (f.proc.decl.args[i]?).any (·.live) = false)
+
+def firstLimit? (f : Member p texts) (i : Nat) : Option (PLift (FirstLimit f i)) := do
+  if h : (f.proc.decl.args[i]?).any (·.live) = false then return ⟨.vacant h⟩
+  return ⟨.retained (← (Transfers.Retention.inspect p [(f.key.1,i)]).toOption)⟩
+
 end Vive.Core.Native.ViewC.Group
