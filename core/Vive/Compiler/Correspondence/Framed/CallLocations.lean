@@ -45,7 +45,7 @@ def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List
   for site in calls do
     for arg in site.arguments.inputs do
       let some read := arg.read? | continue
-      unless read.fields?.isSome do continue
+      let some (.loan,_) := read.access | continue
       let .reg src ← Capture.operand s read.place | throw "missing loan source"
       let .reg dst ← Capture.operand s arg.actual | throw "missing loan destination"
       let first ← Capture.lookup s read.first
