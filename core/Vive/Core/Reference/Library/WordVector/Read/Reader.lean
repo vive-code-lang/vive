@@ -127,7 +127,7 @@ private def reader (p : Checked) (q : Query) (s : Bool) : Reader (env q s) p whe
         obtain ⟨rfl,rfl⟩ := h; exact empty x⟩ else none
     | _,_,_ => none
 
-private def cases_ (p : Checked) (q : Query) : Cases q.call Bool Mark (Payload Mark Unit) p where
+def cases_ (p : Checked) (q : Query) : Cases q.call Bool Mark (Payload Mark Unit) p where
   all := [false,true]
   covers := by intro s; cases s <;> decide
   classify r := branch r q

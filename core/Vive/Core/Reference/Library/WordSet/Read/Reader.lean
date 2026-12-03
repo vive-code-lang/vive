@@ -32,7 +32,7 @@ private def reader (p : Checked) (b : Bool) : Reader (world b) p where
     | .add,.ref .dirs,.ref .idx => some ⟨.ref .addr,fun _ => (UInt64.ofNat_add ..).symm⟩
     | _,_,_ => none
 
-private def paths (p : Checked) (spec : Request → Call) (pat : Bool → Pattern Mark Part)
+def paths (p : Checked) (spec : Request → Call) (pat : Bool → Pattern Mark Part)
     (m : ∀ b x, (pat b).eval (world b x)=spec x.val) : Cases spec Bool Mark Part p :=
   ⟨[true,false],by decide,Request.has,world,pat,m,reader p⟩
 abbrev Search (p : Checked) (proc : CheckedProc) := Implementation rawSpec p proc

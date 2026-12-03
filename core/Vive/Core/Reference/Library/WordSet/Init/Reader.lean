@@ -10,8 +10,8 @@ inductive Mark where | need | cap | mask deriving DecidableEq
 abbrev Status := Bool × Bool
 def classify (r : Request) := (r.choice.ok,Alloc.ok r.alloc)
 abbrev Group := Sample classify
-private theorem plan (x : Group s) : x.val.choice.ok=s.1 := congrArg Prod.fst x.property
-private theorem made (x : Group s) : Alloc.ok x.val.alloc=s.2 := congrArg Prod.snd x.property
+theorem plan (x : Group s) : x.val.choice.ok=s.1 := congrArg Prod.fst x.property
+theorem made (x : Group s) : Alloc.ok x.val.alloc=s.2 := congrArg Prod.snd x.property
 def values (r : Request) : Env Mark Bool where
   scalar
     | .need => r.need | .cap => r.cap.toUInt64 | .mask => mask r.cap
@@ -58,7 +58,7 @@ private def calls (p : Checked) (s : Status) : Summarize (world s) p := fun q f 
     let c ← Alloc.raw? p q
     return h.1 ▸ h.2 ▸ allocate c s
   none
-private def paths (p : Checked) : Cases spec Status Mark Part p where
+def paths (p : Checked) : Cases spec Status Mark Part p where
   all := [(false,false),(false,true),(true,false),(true,true)]
   covers := by rintro ⟨a,b⟩; cases a <;> cases b <;> decide
   classify := classify

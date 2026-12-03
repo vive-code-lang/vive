@@ -16,3 +16,10 @@ run_cmd
   let req ← IO.ofExcept (lib.query "utf8_validate")
   let cert ← IO.ofExcept (Catalog.utf8.certify req)
   IO.println s!"utf8_validate: {cert.proof.cost.rate} instructions per byte"
+
+  let src ← Vive.Source.load "../../core/std/owned_vector.vive"
+  let lib ← IO.ofExcept (discover src)
+  for name in ["vector_init","vector_get"] do
+    let req ← IO.ofExcept (lib.query name [.word])
+    let some model := chooseRule registry req | throwError "missing model for {name}"
+    discard <| IO.ofExcept (model.certify req)
