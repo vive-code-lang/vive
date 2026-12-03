@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Protocols.Reference.History
+import ViveProofs.Protocols.Reference.Custody
 import Vive.Compiler.Load
 
 /-! Load a service through the production compiler, restrict it to
@@ -8,7 +8,7 @@ import Vive.Compiler.Load
 namespace ViveProofs.Protocols.Reference
 
 open Vive
-open Core.Reference.Interleaving.Authority (Plan Action Trace Seen boot Path Retired)
+open Core.Reference.Interleaving.Authority (Plan Action Trace Seen boot Path Retired FaultAware certifyUnwind)
 open Core.Reference.Scheduler (Task World)
 open Runtime.Service (Grants)
 variable {id : Nat} {p : Core.Checked}
@@ -44,6 +44,15 @@ theorem Service.history (s : Service files)
     (prefix_ : Path s.program s.initial.1 s.initial.2 cmds t w) :
     Snapshot s.grants 17 (journal cmds) t w.protocols :=
   mixed_history s.plan s.entry prefix_
+
+/-- Verifying the fault classification adds unique transaction custody
+    and retirement on every explicit stop. -/
+theorem Service.custody (s : Service files) (issued : (certifyUnwind s.program).isOk)
+    (path : Path s.program s.initial.1 s.initial.2 cmds t w) :
+    Custody s.grants 17 (journal cmds) t w.protocols := by
+  cases checked : certifyUnwind s.program with
+  | error e => simp [checked,Except.isOk,Except.toBool] at issued
+  | ok cert => exact Reference.custody cert.val cert.property s.entry path
 
 /-- The stock executable runner's reported store is the journal at the
     end of an actual path. The tag can indicate success or refusal. -/
