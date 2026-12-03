@@ -24,6 +24,12 @@ private def hostStep (path : Surface.Host.Path) (base : Input) (coordinate : Opt
   if directly then return dst
   put base.term.site target dst
 
+private def borrowCell (site : Site) (step : Subscript) (place index : String) : Read String := do
+  let loan ← temporary ("ref<" ++ step.element ++ ">")
+  let get_ := if step.kind == "buffer" then "buffer.borrow" else step.kind ++ ".get"
+  effect site get_ [loan, place, index] .propagate
+  return loan
+
 /-- Copy the selected cell. A slice of byte views lends the descriptor
     itself, whereas a storage element needs a short-lived reference. -/
 private def cell (site : Site) (step : Subscript) (place index dst : String)
@@ -31,10 +37,8 @@ private def cell (site : Site) (step : Subscript) (place index dst : String)
   match step.kind, step.element with
   | "view", _ => effect site "view.read" [dst, place, index] .propagate
   | "slice", "bytes" => effect site "slice.get" [dst, place, index] .propagate
-  | kind, ty =>
-    let loan ← temporary ("ref<" ++ ty ++ ">")
-    let get_ := if kind == "buffer" then "buffer.borrow" else kind ++ ".get"
-    effect site get_ [loan, place, index] .propagate
+  | _, _ =>
+    let loan ← borrowCell site step place index
     effect site "dup" [dst, loan]
     effect site "drop" [loan]
     if borrowed then effect site "drop" [place]
@@ -62,6 +66,33 @@ private def viewPath (site : Site) (ty : String) (access : Access) (root : Strin
     viewPath site ty access child rest
     effect site "drop" [child]
 
+private def resident (site : Site) (root dst : String) : List (Subscript × Input) → Read Unit
+  | [] => throw "missing resident"
+  | (step,pos) :: rest => do
+    let index ← pos.word
+    let loan ← borrowCell site step root index
+    if rest.isEmpty then
+      if step.fields.isEmpty then effect site "dup" [dst,loan]
+      else effect site "read.place" ([dst,loan] ++ step.fields)
+    else if step.fields.isEmpty then resident site loan dst rest
+    else
+      let ty ← liftM ((← read).source.environment.shapes.project step.element step.fields)
+      let member ← temporary ("ref<" ++ ty ++ ">")
+      effect site "borrow.place" ([member,loan] ++ step.fields)
+      resident site member dst rest
+      effect site "drop" [member]
+    effect site "drop" [loan]
+
+private def residents (site : Site) (p : Selected) (out : String) (coordinates : Array Input) : Read Unit := do
+  let steps := p.steps.toList.zip coordinates.toList
+  let root :: fields := p.root.splitOn "." | throw "missing indexed receiver"
+  if fields.isEmpty then return ← resident site root out steps
+  let ty := (← typeOf p.root).get!
+  let view ← temporary ("ref<" ++ ty ++ ">")
+  effect site "borrow.place" ([view,root] ++ fields)
+  resident site view out steps
+  effect site "drop" [view]
+
 private def selectedRead (site : Site) (p : Selected) (base : Term)
     (index : Option Input) (coordinates : Array Input) (target : Option String) : Read String := do
   let some step := p.steps.back? | throw "missing subscript"
@@ -74,16 +105,15 @@ private def selectedRead (site : Site) (p : Selected) (base : Term)
     return out
   let out ← result target p.ty
   let late := coordinates.toList.tail.any (mayWrite ·.term)
-  if p.steps[0]?.any (·.kind == "view") && !late then
-    viewPath site p.ty (.read out) p.root (p.steps.toList.zip (coordinates.toList.map Input.word))
-  else
+  if late then
     -- Observe the enclosing value before any inner index can edit it.
-    let row ← (base.element?.getD base.toInput).word
-    if let some pos := index then
-      let fields := p.steps.pop.back?.elim [] Subscript.fields
-      cell site step (".".intercalate (row :: fields)) (← pos.word) out
+    let row ← if index.isSome then base.toInput.word else (base.element?.getD base.toInput).word
+    if let some pos := index then cell site step row (← pos.word) out
     else effect site "read.place" ([out,row] ++ step.fields)
     effect site "clear" [row]
+  else if p.steps[0]?.any (·.kind == "view") then
+    viewPath site p.ty (.read out) p.root (p.steps.toList.zip (coordinates.toList.map Input.word))
+  else residents site p out coordinates
   return out
 
 private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
@@ -111,7 +141,11 @@ private def positions (xs : List Input) (rhs : Expr) : Read (List Surface.Frame.
 /-- Replace a nested value by rebuilding its enclosing elements from
     the inside out. Each exchange occurs after its child succeeded. -/
 private def exchange (site : Site) (value root : String) : List (Subscript × String) → Read Unit
-  | [] => publishValue site value root
+  | [] => do
+    let old ← temporary ((← typeOf value).get!)
+    effect site "move" [root,old]
+    effect site "move" [value,root]
+    effect site "move" [old,value]
   | (step, i) :: rest => do
     let item ← if rest.isEmpty && step.fields.isEmpty then pure value else do
       let tmp ← temporary step.element
@@ -119,7 +153,7 @@ private def exchange (site : Site) (value root : String) : List (Subscript × St
       exchange site value (".".intercalate (tmp :: step.fields)) rest
       pure tmp
     effect site (step.kind ++ ".exchange") [root,i,item] .propagate
-    effect site "clear" [item]
+    if item != value then effect site "clear" [item]
 
 def replaceCell? (site : Site) (target : Term) (rhs : Input) : Read Bool := do
   let some p ← selected? target.term | return false
@@ -129,8 +163,8 @@ def replaceCell? (site : Site) (target : Term) (rhs : Input) : Read Bool := do
   consumes coords
   if p.steps[0]?.any (·.kind == "view") then
     viewPath site p.ty (.write item) p.root (p.steps.toList.zip (coords.map (pure ·.saved)))
-    effect site "clear" [item]
   else exchange site item p.root (p.steps.toList.zip (coords.map (·.saved)))
+  effect site "clear" [item]
   return true
 
 end Vive.Compiler.Correspondence.Framed

@@ -25,6 +25,7 @@ def CType.parse? : String → Option CType
   | "int64_t" => some .i64
   | "uint64_t" => some .u64
   | "__int128" => some .wide
+  | "__uint128_t" => some .uwide
   | _ => none
 
 inductive Token where

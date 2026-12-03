@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.SignedShift
+import Vive.C.Scalar.WordProduct
 
 /-!
 # Reading scalar C expressions
@@ -91,6 +92,10 @@ mutual
       if let some fn := Counter.parse? id then
         let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
         return (.wordCount fn arg,rest)
+      if id == "vv_word_product" then
+        let (x,.symbol "," :: ts) ← read k scope 1 ts | none
+        let (y,.symbol ")" :: .symbol "." :: .name field :: rest) ← read k scope 1 ts | none
+        return (← WordProduct.field? field (WordProduct.full x y),rest)
       if let some width := SignedShift.width? id then
         let (x,.symbol "," :: ts) ← read k scope 1 ts | none
         let (y,.symbol ")" :: rest) ← read k scope 1 ts | none
