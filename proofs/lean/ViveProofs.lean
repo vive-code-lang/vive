@@ -6,7 +6,7 @@ import ViveProofs.Compiler
 import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
 import ViveProofs.Concurrency.Blocking
-import ViveProofs.Concurrency.Locking
+import ViveProofs.Concurrency.Locking.Cells
 import ViveProofs.Concurrency.Bridge
 import ViveProofs.Concurrency.External
 import ViveProofs.Concurrency.Fairness
@@ -25,6 +25,7 @@ import ViveProofs.Grammar
 import ViveProofs.HostEntry.ByteOrigins
 import ViveProofs.Imports
 import ViveProofs.Grammar.Lexer
+import ViveProofs.Concurrency.Communication.Agreement
 import ViveProofs.Concurrency.Communication.Service
 import ViveProofs.HostEntry.Confluence
 import ViveProofs.HostEntry.ObjectCodec

@@ -37,6 +37,41 @@ private theorem stable {worker : Scheduler.Activation} {r : Hosted.Request p wor
     have check := Foreign.transfers r.checked (List.mem_of_getElem? formal)
     rw [same,fail,(buffer formal ty check present).1]
 
+/-- The asset exchange of one actual typed reply. -/
+theorem exchanged {bank : σ → Bank} {worker : Scheduler.Activation} {r : Hosted.Request p worker} (profile : covered p = true)
+    (h : Hosted.Receipt driver r m host out next)
+    (behavior : accepts r.callee.decl r.actual out (bank host) (bank next)) (a : Asset) :
+    bond bank host a + a.frame r.actual = bond bank next a + a.frame out.slots := by
+  have selected := List.mem_of_find?_eq_some (resolved r.found)
+  have ok := List.all_eq_true.mp profile _ selected
+  simp only [r.native,Option.isNone_some,Bool.false_or,decide_eq_true_eq] at ok
+  have size : r.actual.size = out.slots.size := by
+    obtain ⟨_,_,staged⟩ := h.contract.frame
+    simp [r.typed.arity,staged,commit]
+  have unchanged (same : bank next = bank host)
+      (kept : ∀ j < r.actual.size, a.slot r.actual[j]! = a.slot out.slots[j]!) :
+      bond bank host a + a.frame r.actual = bond bank next a + a.frame out.slots := by
+    rw [equal_frames a size kept]; unfold bond; rw [same]
+  unfold accepts at behavior
+  cases result : out.ok
+  · simp only [result,Bool.false_eq_true,if_false] at behavior
+    exact unchanged behavior fun j bound => stable h ok a j bound (.inl result)
+  simp only [result,if_true] at behavior
+  cases choice : port? r.callee.decl with
+  | none =>
+    rw [choice] at behavior
+    exact unchanged behavior fun j bound => stable h ok a j bound (.inr (by simp [choice]))
+  | some port =>
+    rw [choice] at behavior
+    obtain ⟨key,_,move⟩ := behavior
+    have credit := Posting.account move a
+    have inside : port.position < r.actual.size := by
+      rw [r.typed.arity]; exact (List.getElem?_eq_some_iff.mp port.formal).1
+    have debit := one_formal a size inside (fun j bound different =>
+      stable h ok a j bound (.inr (by simp [choice,Ne.symm different])))
+    simp only [Port.post] at credit
+    omega
+
 /-- The scheduler's full ownership balance follows from the bank's
     four local transitions. It does not have to be assumed separately
     for each opaque family, owner and allocation capacity. -/
@@ -48,35 +83,6 @@ theorem accounted (profile : covered p = true) (law : Law p driver bank) :
     unfold bond
     rw [law.wait _ _ _ _ _ waiting]
   · intro worker r m host out next h a
-    have selected := List.mem_of_find?_eq_some (resolved r.found)
-    have ok := List.all_eq_true.mp profile _ selected
-    simp only [r.native,Option.isNone_some,Bool.false_or,decide_eq_true_eq] at ok
-    have behavior := law.transfer _ _ _ _ _ _ r.typed h.reply
-    have size : r.actual.size = out.slots.size := by
-      obtain ⟨_,_,staged⟩ := h.contract.frame
-      simp [r.typed.arity,staged,commit]
-    have unchanged (same : bank next = bank host)
-        (kept : ∀ j < r.actual.size, a.slot r.actual[j]! = a.slot out.slots[j]!) :
-        bond bank host a + a.frame r.actual = bond bank next a + a.frame out.slots := by
-      rw [equal_frames a size kept]; unfold bond; rw [same]
-    unfold accepts at behavior
-    cases result : out.ok
-    · simp only [result,Bool.false_eq_true,if_false] at behavior
-      exact unchanged behavior fun j bound => stable h ok a j bound (.inl result)
-    simp only [result,if_true] at behavior
-    cases choice : port? r.callee.decl with
-    | none =>
-      rw [choice] at behavior
-      exact unchanged behavior fun j bound => stable h ok a j bound (.inr (by simp [choice]))
-    | some port =>
-      rw [choice] at behavior
-      obtain ⟨key,_,move⟩ := behavior
-      have credit := Posting.account move a
-      have inside : port.position < r.actual.size := by
-        rw [r.typed.arity]; exact (List.getElem?_eq_some_iff.mp port.formal).1
-      have debit := one_formal a size inside (fun j bound different =>
-        stable h ok a j bound (.inr (by simp [choice,Ne.symm different])))
-      simp only [Port.post] at credit
-      omega
+    exact exchanged profile h (law.transfer _ _ _ _ _ _ r.typed h.reply) a
 
 end Vive.Core.Reference.Provider.Shared

@@ -12,6 +12,7 @@ open Scheduler (Activation Task World)
 namespace FIFO
 open Vive.Channel
 open Exchanges (At)
+export Vive.Core.Reference.Interleaving.Agreement.FIFO (localTest directed eligible shape)
 
 private theorem sendReceive : At (Vive.Channel.runtime 1) (.send true msg) (.recv true ty) io i j g := by
   intro x y u z h k s t
@@ -65,18 +66,10 @@ private theorem closing : At (Vive.Channel.runtime 1) (.close .tx) (.close .rx) 
   refine ⟨(g.close .rx).close .tx,?_⟩
   simp [Vive.Channel.runtime,raw,Rights.has,Rights.drop,Queue.close,mine,open_,yours,peer]
 
-def localTest : Vive.Channel.Op → Bool
-  | .matches _ | .wasClosed => true
-  | _ => false
-
 private theorem reads (local_ : localTest o) : At (Vive.Channel.runtime 1) o v io i j g := by
   intro x y u z h k s t
   cases o <;> try contradiction
   all_goals cases s; exact ⟨k,t,rfl⟩
-
-def directed : Vive.Channel.Op → Vive.Channel.Op → Bool
-  | .send true _,.recv true _ | .close .tx,.recv true _ | .close .tx,.close .rx => true
-  | o,_ => localTest o
 
 private theorem first (ok : directed o v) : At (Vive.Channel.runtime 1) o v io i j g := by
   unfold directed at ok
@@ -86,16 +79,10 @@ private theorem first (ok : directed o v) : At (Vive.Channel.runtime 1) o v io i
   · exact closing
   · exact reads ok
 
-def eligible (o v : Vive.Channel.Op) := directed o v || directed v o
-
 theorem allows (ok : eligible o v) : At (Vive.Channel.runtime 1) o v io i j g := by
   rcases Bool.or_eq_true_iff.mp ok with h | h
   · exact first h
   · exact At.symm (first h)
-
-def shape : Vive.Channel.Op → Vive.Channel.Op
-  | .send block _ => .send block (.word 0)
-  | o => o
 
 private theorem directed_shape : directed (shape o) (shape v) = directed o v := by
   cases o <;> cases v <;> try rfl
