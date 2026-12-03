@@ -19,6 +19,7 @@ import ViveProofs.Grammar
 import ViveProofs.Imports
 import ViveProofs.Grammar.Lexer
 import ViveProofs.HostEntry.Schedules
+import ViveProofs.Concurrency.Communication
 import ViveProofs.Inference
 import ViveProofs.Libraries
 import ViveProofs.Optimization
