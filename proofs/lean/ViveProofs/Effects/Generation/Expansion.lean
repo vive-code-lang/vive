@@ -37,7 +37,7 @@ theorem infer_all (reads : Sequence infer ws q rows z) (shapes : ∀ w ∈ ws, w
     | head => exact (first.ready (shapes _ (.head _))).grow later
     | tail _ inRest => exact good row inRest
 
-private theorem made_function (h : Templates.instantiate tmpl arg name = .ok d) : ∃ f, d.value = .function f := by
+theorem made_function (h : Templates.instantiate tmpl arg name = .ok d) : ∃ f, d.value = .function f := by
   unfold Templates.instantiate at h
   split at h
   · split at h
