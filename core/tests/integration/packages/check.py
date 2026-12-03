@@ -968,13 +968,18 @@ ambient_bits = "vive_ambient"
 accumulate = "vive_add"
 mix = "vive_mix"
 lookup = "vive_lookup"
+segment = "vive_segment"
 [native]
-inline = ["vive_lanes", "vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_mix", "vive_lookup"]
+inline = ["vive_lanes", "vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_mix", "vive_lookup", "vive_segment"]
 """
     src = app / "lib.vive"
     src.write_text("""places: word
 record Counter repr C value:word derive copy forget
 record Key repr C align 8 index:range<0,5> derive copy forget
+fn segment(parts:slice<bytes>, index) -> value
+  let row:bytes
+  slice.get row parts index ?
+  value = row.u32le[0]
 fn lookup(keys:slice<Key>, src:view<Key>, dst:mutview<Key>)
   let key:ref<Key>, item:Key, idx:range<0,5>, i:word
   slice.get key keys 0 ?
@@ -1026,6 +1031,10 @@ int main(void) {
     else if (__builtin_cpu_supports("avx2")) expected = 8;
 #endif
     if (!vive_lanes(&width) || width != expected) return 15;
+    const uint8_t bytes[] = {1, 2, 3, 4};
+    vv_bytes parts[] = {{bytes, 4}, {(const uint8_t *)&width, sizeof width}};
+    if (vive_segment(parts, 2, 0, &width) || width != expected) return 16;
+    if (!vive_segment(parts, 1, 0, &width) || width != 0x04030201) return 17;
     vv_obj_Key key[2], rows[2], dst_key;
     key[0].f0 = 1;
     key[1].f0 = rows[0].f0 = 6;

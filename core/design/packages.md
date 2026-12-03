@@ -278,6 +278,14 @@ writing any result. The checked caller can take its portable fallback.
 Assembly authors must declare every clobber, including implicit writes to
 parts of registers, and use labels that tolerate duplication by the compiler.
 
+A `slice<bytes>` input borrows a C array of `vv_bytes` descriptors
+and its element count. In Vive, `block = entries[i]` borrows one
+immutable byte view. Keep the array and every nonempty region live for
+the entire call. Read-only regions may overlap each other. On entry
+the wrapper checks the array and its regions against every writable
+argument and output. A zero-length region can have a null pointer.
+Byte accesses still check the selected region's length.
+
 A function-like macro routes `vive_scale(x, &result)` to a private
 `static inline` implementation. The host compiler decides whether to inline
 the call. `&vive_scale` and `(vive_scale)(x, &result)` use the external

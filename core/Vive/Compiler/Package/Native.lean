@@ -299,6 +299,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
         let member := byName[n]!
         let localBody := member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _)
         let plain := member.decl.slots.all fun s => match s.ty with
+          | .slice .bytes => true
           | .slice t | .view _ t | .ref t => plainValue t
           | ty => ty.isByteView || plainValue ty
         unless localBody && plain && !saves member && (env.getD n 0) &&& 12 == 0 do

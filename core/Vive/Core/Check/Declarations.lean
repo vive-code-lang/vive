@@ -141,7 +141,7 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
     for s in d.slots do
       let validate := match s.ty with
         | .host kind => checkHostKind p kind
-        | .span | .bytes | .mutbytes => pure ()
+        | .span | .bytes | .mutbytes | .slice .bytes => pure ()
         | .view _ t => do
           validTy p d.params false t
           discard <| ObjectShape.ofType p.records t
