@@ -5,18 +5,6 @@ import Vive.Core.Reference.ObjectCodec.Schema
 namespace Vive.Core.Reference.ObjectCodec
 open FrameOccupancy.Composition (Shaped layout Layout)
 
-theorem paired {xs : List α} {ys : List β} : (a,b) ∈ xs.zip ys ↔ ∃ i : Nat, xs[i]? = some a ∧ ys[i]? = some b := by
-  constructor
-  · intro hit
-    obtain ⟨i, bound, get⟩ := List.getElem_of_mem hit
-    rw [List.getElem_zip, Prod.mk.injEq] at get
-    exact ⟨i, List.getElem?_eq_some_iff.mpr ⟨_,get.1⟩, List.getElem?_eq_some_iff.mpr ⟨_,get.2⟩⟩
-  · rintro ⟨i, x, y⟩
-    obtain ⟨ha, rfl⟩ := List.getElem?_eq_some_iff.mp x
-    obtain ⟨hb, rfl⟩ := List.getElem?_eq_some_iff.mp y
-    have from_ := List.getElem_mem (l := xs.zip ys) (show i < (xs.zip ys).length by rw [List.length_zip]; omega)
-    simpa only [List.getElem_zip] using from_
-
 private theorem between {fs : List ObjectShape} {ts : List Ty} {ks : List Nat} {vs : List Value}
     (length : fs.length = ts.length) (h : ((c,k),v) ∈ (fs.zip ks).zip vs) :
     ∃ f : {x // x ∈ fs}, ∃ t, f.val = c ∧ (f,t) ∈ fs.attach.zip ts ∧ (t,v) ∈ ts.zip vs := by

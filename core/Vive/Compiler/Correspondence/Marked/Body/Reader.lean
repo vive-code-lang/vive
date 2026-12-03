@@ -51,7 +51,7 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
     let value ← eval c e
     assign n.text (← setField c.types name.text (← lookup n.text) value)
   | .patternBind t ns e failure =>
-    unless ← pattern c t ns (← eval c e) do inScope <| block c failure.toList
+    unless ← refutable c t ns (← eval c e) do inScope <| block c failure.toList
   | .branch expr y n =>
     if ← condition c expr then inScope <| block c y.toList
     else inScope <| block c n.toList

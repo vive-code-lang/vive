@@ -35,9 +35,13 @@ private theorem original {p : Program} (h : Linked p.procs out) : Linked (catalo
 
 private theorem fromTemplate (t : KeySources.Renamed d q targets) : Retains d q := by
   refine ⟨⟨t.origin,t.lexical,t.location⟩,?_⟩
-  intro row member fault
+  intro row member
   obtain ⟨i,hit⟩ := Array.mem_iff_getElem?.mp member
-  exact ⟨i,row,t.fault hit fault,rfl⟩
+  refine ⟨?_,fun fault => ⟨i,row,t.fault hit fault,rfl⟩⟩
+  obtain ⟨src,read,rfl⟩ := t.site hit
+  refine .inr ⟨i,_,read,?_⟩
+  unfold Keys.renameCall
+  split <;> rfl
 
 private theorem templates (built : Keys.generate records requests name helpers = .ok out) : Links (catalog p) out := by
   intro worker mem

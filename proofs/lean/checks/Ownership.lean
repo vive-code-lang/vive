@@ -365,3 +365,21 @@ run_cmd do
       throwError "accepted a different host subscript across a consuming call"
   unless count == 2 do throwError "missing nested host projections"
 
+  -- A refutable binding names the second constructor of choices.Read.
+  let guardSource := "../../surface/tests/pattern-scope-composition/sources/modules/entry.vive"
+  let guardProvider := "../../surface/tests/resources/count-iteration/preserved/provider.vive"
+  let files ← Coverage.loadFile guardSource (some guardProvider)
+  let .client catalog := files.evidence | throwError "missing guard catalog"
+  let some target := files.program.procs.find? (·.decl.sourceName == "guard") | throwError "missing guard worker"
+  let check ← IO.ofExcept (ViveProofs.Ownership.certifyBody files.program catalog target.decl.name)
+  let cases_ := check.source.types.alternatives (.named "choices.Read")
+  unless cases_.map (·.1) == #["No","Yes"] do throwError "unexpected constructor order"
+  let mut found := false
+  for (instr,pc) in check.proc.code.zipIdx do
+    let .step (.cmp .eq test (.lit 1)) y n := instr | continue
+    found := true
+    let wrong := check.proc.withCode (check.proc.code.set! pc (.step (.cmp .eq test (.lit 0)) y n))
+    if (Marked.Body.certify check.source wrong (some check.graph)).isOk then
+      throwError "accepted No in the successful Yes binding"
+  unless found do throwError "missing Yes tag comparison"
+
