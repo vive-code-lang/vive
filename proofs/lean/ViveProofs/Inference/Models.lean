@@ -20,16 +20,20 @@ theorem AgreesOn.then (h : AgreesOn n σ τ) (bound : n ≤ m) (rest : AgreesOn 
 
 theorem represents_model (ok : Valid s) : Represents s (Model s) := ⟨ok, fun _ => Iff.rfl⟩
 
-theorem Model.of_agrees (h : Model s σ) (valid : Valid s) (same : AgreesOn s.size σ τ) : Model s τ := by
+theorem fits_of_agrees (h : Fits nodes σ) (bound : Bounded nodes) (same : AgreesOn nodes.size σ τ) :
+    Fits nodes τ := by
   constructor
   · intro i r p
-    by_cases hi : i < s.forest.nodes.size
-    · exact (same i hi).trans ((h.same p).trans (same r (valid.bounded p hi)).symm)
+    by_cases hi : i < nodes.size
+    · exact (same i hi).trans ((h.same p).trans (same r (bound p hi)).symm)
     rw [p.unique (.root (by simp [Fixed, parent, cell, hi]))]
   · intro r ty root value
-    by_cases hi : r < s.forest.nodes.size
+    by_cases hi : r < nodes.size
     · exact (same r hi).trans (h.typed root value)
     simp [cell, hi] at value
+
+theorem Model.of_agrees (h : Model s σ) (valid : Valid s) (same : AgreesOn s.size σ τ) : Model s τ :=
+  fits_of_agrees h valid.bounded same
 
 /-- An explicit request yields the requested type. For an unannotated
     literal any choice is possible without changing a caller's assignment. -/
