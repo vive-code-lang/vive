@@ -802,6 +802,18 @@ receiving module recovers the exact original declaration.
 [Bound qualifiers](../../proofs/lean/ViveProofs/Effects/Package/Types/Binding.lean) ·
 [Nominal reexport](../../proofs/lean/ViveProofs/Effects/Package/Types.lean)
 
+A consumer can have its own module named `source` or `owner.source`.
+The provider records the defining origin of each qualified name
+in its published type graph, including references nested in records,
+sums and Result payloads. The consumer looks up the recorded module
+identity. `Nominal.visit_iff` characterizes the graph traversal by
+inductive reachability from public types, public function signatures
+and private finalizers. `Nominal.pinned` proves the metadata contains
+a qualifier and origin exactly when a reachable type has that
+qualifier and its lookup selects that origin in the producer.
+[Type closure](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Graph.lean) ·
+[Owner selection](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Bindings.lean)
+
 The logical package resolver carries a token array in each member
 signature. `Package.member_name_iff` proves that its physical keys
 identify the full package, module and procedure names, including

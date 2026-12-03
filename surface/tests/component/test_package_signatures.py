@@ -214,6 +214,35 @@ class PackageSignatures(unittest.TestCase):
             result = self.invoke(folder, 'run', pkg, '--entry', 'client.fixed', '--inputs', '5')
             self.assertEqual(result['result'], 3)
 
+    def test_imported_signatures_keep_their_types_when_the_consumer_shadows_a_module(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            owner, app = folder / 'owner', folder / 'app'
+            owner.mkdir()
+            app.mkdir()
+            (owner / 'vive.toml').write_text('[package]\nname="owner"\nversion="1"\n'
+                '[[module]]\nname="source"\nsurface=["source.vive"]\n'
+                '[[module]]\nname="relay"\nsurface=["relay.vive"]\n')
+            (owner / 'source.vive').write_text('module source; pub domain N=0..7; pub id(x:N)->N {return x;}')
+            (owner / 'relay.vive').write_text('module relay; import source as other; '
+                'pub id(x:other.N)->other.N {return x;} pub pick = other.id();')
+            self.invoke(folder, 'pack', owner, '-o', folder / 'owner.vpkg', '--body', '*')
+            for member, local, original, dep in (
+                ('id', 'source', 'owner.source', 'path="../owner"'),
+                ('pick', 'owner.source', 'source', 'artifact="../owner.vpkg"'),
+            ):
+                with self.subTest(member=member, local=local):
+                    (app / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\n'
+                        f'[[module]]\nname="{local}"\nsurface=["client.vive"]\n[dependencies]\nowner={{{dep}}}\n')
+                    header = f'module {local}; import {original} as original; import relay as r; pub domain N=0..7;'
+                    body = f'{{ return r.{member}(x); }}'
+                    client = app / 'client.vive'
+                    client.write_text(f'{header} pub go(x:original.N)->original.N {body}')
+                    run = self.invoke(folder, 'run', app, '--entry', local + '.go', '--inputs', '5')
+                    self.assertEqual(run['result'], 5)
+                    client.write_text(f'{header} pub go(x:N)->N {body}')
+                    self.assertIn('S_TYPE', self.invoke(folder, 'check', app, expected=1))
+
     def test_paired_implementation_supplies_the_declared_nominal_contract(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)

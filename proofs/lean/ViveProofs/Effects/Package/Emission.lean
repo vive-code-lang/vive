@@ -10,13 +10,13 @@ open ViveProofs.Json (field?)
 open Signatures (qualified)
 
 theorem prepared_field (run : Preparation.Run i provider retain deps t out) (key_ : String) :
-    field? out.logical key_ = (pick i.modules key_).map (fun m => (view t.checked.env m).api) := by
+    field? out.logical key_ = (pick i.modules key_).map (fun m => (view i.scope t.checked.env m).api) := by
   rw [run.logical,Preparation.Stages.published,field]
 
 theorem prepared (read : prepare i provider retain deps = .ok result) (pick_ : pick i.modules m.origin = some m) :
     Sent result.logical m := by
   obtain ⟨t,run⟩ := Preparation.stages read
-  exact ⟨t.checked.env,by rw [prepared_field run,pick_]; rfl⟩
+  exact ⟨i.scope,t.checked.env,by rw [prepared_field run,pick_]; rfl⟩
 
 theorem prepared_header (read : prepare i provider retain deps = .ok result) (members : Loaded i.scope i.modules)
     (mem : m ∈ i.modules) : Sent result.logical m := prepared read (selects mem (owned members mem))

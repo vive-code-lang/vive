@@ -22,8 +22,8 @@ structure Offered (s : Scope) (env : TypeEnv) (doc : Lean.Json) (m : Interface) 
     (f : Member) (logical physical : FunctionType) : Prop where
   registered : env.signatures[key m n]? = some physical
   checked : Agreement s m f logical physical (loans env (key m n))
-  field : field? doc m.origin = some (Emission.view env m).api
-  visible : published env m n f ∈ exported (Emission.view env m)
+  field : field? doc m.origin = some (Emission.view s env m).api
+  visible : published env m n f ∈ exported (Emission.view s env m)
 
 theorem Offered.distinct (h : Offered s env doc m n f logical physical) :
     Transfer.distinct (published env m n f).params := by
@@ -41,7 +41,7 @@ theorem offered (cap : Manifest.Captured o pkg ordinary specs docs trace i)
   have order := (Effects.Package.Headers.acquired cap (known_ _ mem) n).mpr (by
     simp [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,defined])
   obtain ⟨logical,physical,_,registered,info⟩ := prepared_table cap run m (known_ _ mem) n f defined
-  have visible : (Emission.view env m).members[n]? = some (published env m n f) := by
+  have visible : (Emission.view i.scope env m).members[n]? = some (published env m n f) := by
     rw [Emission.lookup,if_pos order,defined]
     change some (Emission.advertised env m n f) = _
     rw [advertised f pub]
