@@ -189,8 +189,15 @@ def Plan.operandCap (plan : Plan p) (stored : StoredWord.Plan p) (v : Value) : N
 def Plan.signed32 (plan : Plan p) (value : Value) : Bool :=
   (value.range plan.ranges.get.facts).signed32
 
+def Plan.fitsInt32 (plan : Plan p) (signed : Bool) (value : Value) : Bool :=
+  if signed then plan.signed32 value else decide (plan.wordCap value < UInt32.size)
+
+def Plan.checkConversion (plan : Plan p) : Term → Bool
+  | .fromInt32 _ signed a => !plan.fitsInt32 signed a
+  | term => term.checkedConversion
+
 def Plan.hasFloat (plan : Plan p) : Bool :=
-  plan.body.terms.any fun t => t matches .scalar _ | .truncWord ..
+  plan.body.terms.any fun t => (t matches .scalar _) || t.checkedConversion
 
 def Plan.spans (plan : Plan p) : List Span :=
   plan.body.requiredSpans.eraseDups
@@ -301,7 +308,8 @@ def AmbientEffects.staged (effects : AmbientEffects) : Bool :=
 /-- A final store or an input to another status-changing operation is
     consumed each lap. A word expression may discard bits or select the
     other arm. A final register writeback observes only the last lap. -/
-def Body.ambientEffects (body : Body) : AmbientEffects := Id.run do
+def Plan.ambientEffects (plan : Plan p) : AmbientEffects := Id.run do
+  let body := plan.body
   unless body.ambient do return {}
   let mut effects : AmbientEffects := {}
   let mut used := Array.replicate body.terms.size false
@@ -314,7 +322,7 @@ def Body.ambientEffects (body : Body) : AmbientEffects := Id.run do
     let i := body.terms.size - 1 - n
     let node := body.terms[i]!
     if node.changesFPStatus then
-      if node matches .truncWord .. then effects := {effects with mayRefuse := true}
+      if plan.checkConversion node then effects := {effects with mayRefuse := true}
       unless used[i]! do effects := {effects with observe := effects.observe.push i}
       used := node.operands.foldl markTerm used
   return effects

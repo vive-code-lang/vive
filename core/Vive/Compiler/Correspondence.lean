@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.Correspondence.Framed
 import Vive.Compiler.Correspondence.Whole
 import Vive.Compiler.Correspondence.Iteration.Report
@@ -120,11 +121,13 @@ private def lexical (catalog : Catalog) (graph : Checked) (named : Selection.Nam
   | .error _ =>
     match Lexical.Borrowed.certifyProgram catalog graph named q.decl.name with
     | .error why => unsupported q.decl why
-    | .ok _ => proved ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward"]
+    | .ok _ => proved ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward",
+        "Lexical.Borrowed.Certificate.locality","Lexical.Borrowed.Certificate.exchange"]
       ["Each finite lexical result or refusal agrees with the selected worker, including the complete final memory",
        "Lengths, span elements and packed byte reads use the named input view. Stores check the index and byte value",
        "Calls pass their evaluated words and named views in declaration order. Each loan returns its original descriptor",
-       "A later refusal preserves preceding writes. Lexical scope and control transfers govern the remaining requests"]
+       "A later refusal preserves preceding writes. Joined tasks follow the serial Reference admission policy",
+       "The outcome depends only on readable views. Writes are confined to editable views. Invocations with independent read and write footprints can exchange order"]
       ["Retained declarations with resolved names and nominal type annotations",
        "Initial word and view arguments with the declared storage media, vacant outputs and supplied Reference memory"]
   | .ok _ => proved ["Lexical.ProgramCertificate.emits_iff","Lexical.ProgramCertificate.observe"]
@@ -284,15 +287,20 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.Certificate.run","Framed.Certificate.traversals","Framed.rangeHead_written",
         "Framed.readProgram_resident","Framed.ResidentSource.arity","Framed.path_coordinates",
         "Framed.Certificate.properties","Framed.Body.Publications.scope","Framed.Body.Publications.execution",
-        "Framed.Body.Properties.delivered","Framed.CallOutputs.Delivered.worker","Frame.Order.Passage.crossed",
+        "Framed.failure_role","Framed.Body.Properties.settled","Framed.Body.Properties.delivered","Framed.CallOutputs.Delivered.worker","Frame.Order.Passage.crossed",
+        "Framed.branch_recorded","Framed.Body.Properties.decides","Framed.Condition.Evaluation.written",
+        "Framed.inspectOperand_scope","Framed.Condition.Evaluation.interpreted","Framed.Condition.Leaf.Run.original",
+        "Framed.Condition.Answers.join_iff","Framed.Condition.Leaf.Run.tested",
         "Framed.Callee.recorded","Framed.Body.Properties.invocation","Framed.InvocationPlan.Targets.selected",
         "Framed.InvocationPlan.Timeline.supplied","Framed.InvocationPlan.Timeline.worker",
         "Frame.Expansion.ordered_operands","Frame.Expansion.at_call","Frame.ReadUse.Timeline.worker",
         "Frame.Expansion.word","Frame.Predicate.Valid.branch"]
         ["Every retained framed worker has an independent interpretation from its whole block of source tokens",
+         "From a recorded condition’s start, a returning caller evaluates the demanded operands of its written Boolean tree in order until the branch is decided or interrupted",
+         "Each demanded word test answers its written unsigned relation. A plain left word or literal retains its value at its lexical read before the right operand runs",
          "Each written for header in the active lexical body corresponds in order to a checked typed traversal",
          "For each recorded logical call, the selected worker receives unmarked word names at the declared input positions with their values from the ordered lexical reads",
-         "A caller returning after a successful logical call passes the publication point where each destination holds its last corresponding reply value",
+         "For either logical call exit with a result plan, a returning caller passes the point where each destination holds its last corresponding reply value and unbound fresh refusal results are vacant",
          "Each explicit logical return or fail with several operands has ordered evaluation and publication prefixes carrying its final named results",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
         ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",
@@ -348,5 +356,41 @@ def reportLink (before after : Checked) (rename : Link.Renaming) (entry : String
     return proved ["Move.Certificate.target","Move.Certificate.key","Move.Certificate.run","Move.Certificate.provider"]
       ["Rechecking the moved entry preserves selected typed targets, frame ownership, and Reference execution"]
       ["Proposed procedure renaming, unchanged nominal types and the same provider oracle", "Fault locations may differ"]
+
+open ProofReport (field? verdict?)
+
+private theorem status_whole {v : Selection.Validation src linked graph named root}
+    (cert : Whole.Certificate catalog v) : field? (whole cert) "status" = some (.string "proved") := by
+  rfl
+
+private theorem status_unsupported (d : Proc) (why) :
+    field? (unsupported d why) "status" = some (.string "unsupported") := by rfl
+
+private theorem framed_skip {v : Selection.Validation src linked graph named root}
+    (cert : Whole.Certificate catalog v) (d : Proc) : (framed cert d).lookup "sourceProgram" = none := by
+  simp only [framed]
+  split <;> (first | rfl | split <;> rfl)
+
+/-- The validation performed for the sourceProgram claim. -/
+def Reader.ProgramValidated (r : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc) : Prop :=
+  (q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone) ∧
+  ∃ v, Selection.validate r.src r.input graph named q.decl.name = .ok v ∧
+  ∃ cert, Whole.certify r.catalog v = .ok cert
+
+theorem Reader.program_verdict (r : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
+    (checks : ProofReport.EntryChecks graph q.decl.name) (tail : List (String × Value))
+    (packet := Lexical.packetCheck r.catalog graph named q.decl.name) :
+    verdict? "sourceProgram" (r.claims graph named q checks packet ++ tail) = some (.string "proved") ↔
+      r.ProgramValidated graph named q := by
+  cases r with
+  | mk packageInput catalog src input =>
+    simp only [ProgramValidated,claims,verdict?]
+    split <;> rename_i concrete
+    · cases h : Selection.validate src input graph named q.decl.name with
+      | error why => simp +decide [Id.run,List.lookup_append,List.lookup,h,status_unsupported,concrete]
+      | ok v =>
+        cases hc : Whole.certify catalog v <;>
+          simp +decide [Id.run,List.lookup_append,List.lookup,h,hc,framed_skip,status_whole,status_unsupported,concrete]
+    · simp +decide [Id.run,List.lookup_append,List.lookup,status_unsupported,concrete]
 
 end Vive.Compiler.Correspondence

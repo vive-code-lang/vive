@@ -1,0 +1,161 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Image
+import ViveProofs.Packages.Receipts.Residents
+import ViveProofs.Packages.BodyGrants
+import ViveProofs.Packages.WorkerRecipe
+
+/-! VC-017/019. Inputs to the construction of a single translation
+    unit. Body reads and boundary reads carry different information. -/
+namespace ViveProofs.Packages.Receipts
+open Vive.Core Vive.Compiler.Package
+
+def packed (l : Placement) (n : String) := Body.pack (source l n)
+
+def contact (l : Placement) (n : String) := ((l.facts.read n).body,(l.facts.read n).effects)
+
+def substituted (l : Placement) (n : String) :=
+  let (q,imports) := Optimizer.ImportBody.atCalls l.workers.graph (source l n)
+  (Body.pack q,imports)
+
+structure Context (l r : Placement) : Prop where
+  old : l.dependencies = Layout.deps l.workers
+  new : r.dependencies = Layout.deps r.workers
+  first : Quoted l
+  next : Quoted r
+  records : l.workers.graph.records = r.workers.graph.records
+
+structure Inputs (l r : Placement) (u : UnitReads) : Prop where
+  residents : kept l (keys l u) = kept r (keys l u)
+  shared : ∀ n, n ∈ u.bodies ∨ n ∈ u.boundaries → l.boundaries.contains n = r.boundaries.contains n
+  bodies : ∀ n ∈ u.bodies, packed l n = packed r n
+  contacts : ∀ n ∈ u.boundaries, contact l n = contact r n
+
+structure Optimization (l r : Placement) (o : RecipeOptions) (root : String) (u : UnitReads) : Prop where
+  localMode : o.optimize → l.localImports root = r.localImports root
+  copies : ∀ n, n ∈ u.bodies ∨ n ∈ u.boundaries →
+    (WorkerRecipe.copies l o root).contains n = (WorkerRecipe.copies r o root).contains n
+  inspected : WorkerRecipe.examined l o root = WorkerRecipe.examined r o root
+  calls : o.inlineCalls → ∀ n ∈ u.bodies, substituted l n = substituted r n
+
+variable {l r : Placement} {o : RecipeOptions} {u : UnitReads} {root n : String} {a b : CheckedProc}
+
+theorem Context.layouts (h : Layout.Derived l p es trust sums objects archive closed selection)
+    (k : Layout.Derived r p' es' trust' sums' objects' archive' closed' selection')
+    (records : l.workers.graph.records = r.workers.graph.records) : Context l r :=
+  ⟨h.deps,k.deps,quoted h,quoted k,records⟩
+
+theorem Optimization.plain (off : o.optimize = false) : Optimization l r o root u := by
+  constructor
+  · simp [off]
+  · simp [WorkerRecipe.copies,Placement.copies,off]
+  · simp [WorkerRecipe.examined,Placement.copies,off]
+  · simp [RecipeOptions.inlineCalls,off]
+
+theorem declaration (same : Body.pack a = Body.pack b) : a.decl = b.decl := congrArg Body.decl same
+
+theorem Inputs.types (h : Inputs l r u) (ctx : Context l r) (read : n ∈ u.bodies ∨ n ∈ u.boundaries) :
+    formals (source l n).decl = formals (source r n).decl := by
+  rcases read with used|used
+  · rw [declaration (h.bodies n used)]
+  · have ⟨body,_⟩ := Prod.mk.inj (h.contacts n used)
+    rw [←ctx.first,←ctx.next,body]
+
+theorem Inputs.arguments (h : Inputs l r u) (ctx : Context l r) (read : n ∈ u.bodies ∨ n ∈ u.boundaries) :
+    byteInput l n = byteInput r n ∧ owner l n = owner r n := formals_eq (h.types ctx read)
+
+theorem sites (same : Body.pack a = Body.pack b) : a.callSites = b.callSites := by
+  have one := Image.sites a a.graph.calls
+  have two := Image.sites b a.graph.calls
+  change ((Body.pack a).open _).callSites = _ at one
+  rw [same] at one
+  exact one.symm.trans two
+
+theorem Inputs.callees (h : Inputs l r u) (ctx : Context l r) (same : Body.pack a = Body.pack b)
+    (known : a.decl.name ∈ keys l u) : l.dependencies a = r.dependencies b := by
+  rw [ctx.old,ctx.new]
+  simp only [Layout.deps,dependencies,calls,←declaration same,sites same,target h.residents known]
+
+theorem Context.includes (h : Context l r) : recordsFor l.workers.graph types = recordsFor r.workers.graph types := by
+  unfold recordsFor
+  rw [Native.reachableTypes_congr h.records,h.records]
+
+private def observed (l : Placement) (o : RecipeOptions) (n : String) :=
+  let (q,imports) := Contents.included l o (source l n)
+  (Body.pack q,imports)
+
+theorem Optimization.opened (op : Optimization l r o root u) (same : Inputs l r u) (seen : n ∈ u.bodies) :
+    Body.pack (Contents.localBody l o n) = Body.pack (Contents.localBody r o n) ∧
+      (Contents.included l o (source l n)).2 = (Contents.included r o (source r n)).2 := by
+  have eq : observed l o n = observed r o n := by
+    unfold observed Contents.included
+    by_cases run : o.optimize && o.debugDirs?.isNone
+    · simp only [run,↓reduceIte]
+      exact op.calls run n seen
+    · simp only [run,Bool.false_eq_true,↓reduceIte]
+      exact congrArg (fun q : Body => (q,([] : List String))) (same.bodies n seen)
+  exact Prod.mk.inj eq
+
+def supplied (o : RecipeOptions) (body : Body) (count : Nat) :=
+  match body.decl.nativeLeaf with
+  | some (.linked w) => some ((o.summaries[w.symbol]?).getD (CallSummary.unknown count))
+  | _ => none
+
+def watch (l : Placement) (o : RecipeOptions) (root n : String) :=
+  (o.inlineCalls && byteInput l n) || (o.optimize && l.localImports root && (source l n).decl.cold)
+
+def hidden (l : Placement) (o : RecipeOptions) (root n : String) : Part :=
+  ⟨n,(l.facts.read n).body,[],some (l.facts.read n).effects,.signature (watch l o root n)⟩
+
+def localRow (l : Placement) (o : RecipeOptions) (root n : String) : Part :=
+  let q := Contents.localBody l o n
+  let imports := (Contents.included l o (source l n)).2
+  ⟨n,Body.pack q,l.dependencies q,supplied o (Body.pack q) (source l n).decl.args.length,
+    .definition (n != root && l.boundaries.contains n) imports⟩
+
+theorem shape : WorkerRecipe.part l o root n =
+    if n != root && l.boundaries.contains n && !(WorkerRecipe.copies l o root).contains n then
+      hidden l o root n else localRow l o root n := by
+  unfold WorkerRecipe.part Placement.part
+  dsimp only
+  split <;> rfl
+
+theorem cut_iff : (n != root && l.boundaries.contains n && !(WorkerRecipe.copies l o root).contains n) ↔
+    WorkerRecipe.Cut l o root n := by simp [WorkerRecipe.Cut,Contents.Cut,Std.HashSet.mem_iff_contains,and_assoc]
+
+private theorem present (h : ¬WorkerRecipe.Cut l o root n) : Contents.Read (WorkerRecipe.part l o root n) n := by
+  simp only [shape,cut_iff,h,↓reduceIte]
+  exact .inl rfl
+
+theorem needed (cert : WorkerRecipe.Certificate l o root v u order) (site : WorkerRecipe.Needed l o root n) :
+    (WorkerRecipe.Cut l o root n ∧ n ∈ u.boundaries) ∨ (¬WorkerRecipe.Cut l o root n ∧ n ∈ u.bodies) := by
+  by_cases cut : WorkerRecipe.Cut l o root n
+  · exact .inl ⟨cut,(cert.boundaries _).mpr ⟨site,cut⟩⟩
+  · exact .inr ⟨cut,(cert.reads _).mpr (.inr ⟨n,site,present cut⟩)⟩
+
+theorem inspected (cert : WorkerRecipe.Certificate l o root v u order) (site : WorkerRecipe.Needed l o root n)
+    (context : Context l r) (inputs : Inputs l r u) (op : Optimization l r o root u) :
+    WorkerRecipe.part l o root n = WorkerRecipe.part r o root n := by
+  have read : n ∈ u.bodies ∨ n ∈ u.boundaries := (needed cert site).elim (fun h => .inr h.2) (fun h => .inl h.2)
+  have copies := op.copies n read
+  rw [shape,shape,←copies]
+  rcases needed cert site with ⟨cut,mem⟩|⟨open_,mem⟩
+  · rw [←inputs.shared n (.inr mem)]
+    simp only [cut_iff,cut,↓reduceIte]
+    have ⟨body,effects⟩ := Prod.mk.inj (inputs.contacts n mem)
+    have cold : (source l n).decl.cold = (source r n).decl.cold := (Prod.mk.inj (inputs.types context read)).2
+    unfold hidden watch
+    rw [body,effects,(inputs.arguments context read).1,cold]
+    cases opt : o.optimize
+    · rfl
+    · rw [op.localMode opt]
+  · have boundary := inputs.shared n (.inl mem)
+    rw [←boundary]
+    simp only [cut_iff,open_,↓reduceIte]
+    have ⟨body,calls⟩ := op.opened inputs mem
+    have formals := declaration (inputs.bodies n mem)
+    have name : (Contents.localBody l o n).decl.name ∈ keys l u := by
+      rw [(BodyGrants.localBody _ _ _).name]; exact keys_body mem
+    unfold localRow
+    simp only [inputs.callees context body name,formals,body,calls,boundary]
+
+end ViveProofs.Packages.Receipts

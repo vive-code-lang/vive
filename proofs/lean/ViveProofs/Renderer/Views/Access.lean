@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.ABI
+import ViveProofs.Renderer.Views.ABI.Postcondition
 import Vive.Core.Reference.Library.Bytes.Access.Provider
 
 /-! # The mutable-byte provider at the C boundary
@@ -12,19 +12,6 @@ import Vive.Core.Reference.Library.Bytes.Access.Provider
 namespace ViveProofs.Renderer.Views
 open Vive Vive.Core Reference
 open Renderer.Optimization (Completed)
-
-theorem completed_prefix {q : CheckedProc} {s out : Slots} (arity : out.size = q.decl.args.length)
-    (body : Library.Returns p policy fuel (Machine.frame q s) m ok out final) :
-    Completed p q policy s m (some (ok,out.toList)) final := by
-  obtain ⟨slots,run,prefix_⟩ := body
-  have equal : (List.range q.decl.args.length).map (fun i => slots[i]!) = out.toList := by
-    apply List.ext_getElem
-    · simp [arity]
-    intro i hi hj
-    have fit : i < out.size := by simpa using hj
-    simp only [List.getElem_map,List.getElem_range,prefix_.read i fit,getElem!_pos out i fit]
-    rfl
-  exact ⟨fuel,_,run,by simp only [Compiler.Optimization.observed,equal]⟩
 
 namespace Access
 open Library.Bytes.Access (Operation Probe Answer)
@@ -53,10 +40,7 @@ def query (m : Memory) (d : Descriptor) (i v : UInt64) : Probe := ⟨{},m,ABI.vi
     publishes the bytes into the result object. Refusal preserves the
     worker's final heap and the initial value of that object. -/
 def ReplyTo (w : Wrapper) (h : Caller) (m : Memory) (x : Answer) (reply : Reply) (heap : Heap) :=
-  if x.success then
-    if w.byValue then reply = Reply.record true [x.value] ∧ heap = x.final.regions
-    else reply = Reply.flag true ∧ ABI.publish h [x.value] x.final.regions = some heap ∧ h.read 0 heap = some x.value
-  else reply = ABI.decline w ∧ heap = x.final.regions ∧ (w.byValue = false → h.read 0 heap = h.read 0 m.regions)
+  ABI.Answer w h m x.final (if x.success then some [x.value] else none) reply heap
 
 variable {a : Artifact req source root} {h : Caller} {m : Memory} {op : Operation} {d : Descriptor} {i v : UInt64}
 
@@ -78,18 +62,9 @@ private theorem result (service : Service a op) (ok : ABI.Supplied a.header.wrap
   cases op <;> rfl
 
 private theorem respond {w : Wrapper} (x : Answer) (adm : C.Views.Admitted h.addresses w.regions)
-    (one : w.outputs.length = 1) (fieldEq : ABI.fields w raw = [x.value])
+    (fieldEq : ABI.fields w raw = [x.value])
     (effect : ABI.Effect w h m (some (x.success,raw)) x.final reply heap) : ReplyTo w h m x reply heap := by
-  have reply_ := effect.publication
-  cases status : x.success <;> simp only [status,ABI.Response,ReplyTo,Bool.false_eq_true,↓reduceIte] at reply_ ⊢
-  · obtain ⟨rfl,rfl⟩ := reply_
-    exact ⟨rfl,rfl,fun ptr => ABI.read_preserved adm effect.worker ptr (by simp [one])⟩
-  · rw [fieldEq] at reply_
-    cases mode : w.byValue <;> simp only [mode,Bool.false_eq_true,↓reduceIte] at reply_ ⊢
-    · obtain ⟨_,flag,upload,write⟩ := reply_
-      have written : ABI.Writes h [x.value] (ABI.positions [x.value].length) x.final.regions heap := by simpa [one] using write
-      exact ⟨flag,upload,written.read (i := 0) (by simp)⟩
-    · exact reply_.2
+  simpa only [ReplyTo,fieldEq] using effect.answer adm
 
 variable (rt : C.Views.Runtime.Checked clang header) (macros : C.Scalar.Helpers)
 include rt in
@@ -103,7 +78,7 @@ theorem Service.call (service : Service a op) (ok : ABI.Supplied a.header.wrappe
   have input : h.logical a.header.wrapper.outputs.length = op.slots x none := by rw [service.count,slots got]
   rw [←input] at src
   obtain ⟨fuel,reply,heap,run,effect⟩ := ABI.returns a rt macros ok src
-  exact ⟨fuel,reply,heap,run,respond _ ok.admitted service.count (result service ok got _) effect⟩
+  exact ⟨fuel,reply,heap,run,respond _ ok.admitted (result service ok got _) effect⟩
 
 include rt in
 theorem Service.retained (service : Service a .writeThenRefuse) (ok : ABI.Supplied a.header.wrapper h m)
@@ -114,9 +89,9 @@ theorem Service.retained (service : Service a .writeThenRefuse) (ok : ABI.Suppli
   obtain ⟨fuel,reply,heap,run,out⟩ := service.call rt macros ok got
   have fits : (query m d i v).storable := by
     exact decide_eq_true ⟨UInt64.lt_iff_toNat_lt.mp within,width⟩
-  simp only [Operation.answer,fits,↓reduceIte,ReplyTo,Bool.false_eq_true] at out
+  simp only [Operation.answer,fits,↓reduceIte,ReplyTo,ABI.Answer,Bool.false_eq_true] at out
   obtain ⟨rfl,rfl,unchanged⟩ := out
-  refine ⟨fuel,_,?_,run,unchanged⟩
+  refine ⟨fuel,_,?_,run,fun mode => unchanged mode 0 (by simp [service.count])⟩
   have mode : 0 < a.header.wrapper.inputs.length := by rw [←ok.args.size,got]; simp
   have arg := ok.args.supplied 0 _ (.view d) (List.getElem?_eq_getElem mode) (by simp [got])
   have same := arg.holds

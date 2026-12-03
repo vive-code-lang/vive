@@ -218,6 +218,12 @@ theorem within {s : Slots} {i : Nat} (seen : Matches rs args f s) (h : disposabl
   rw [getElem!_neg f i outside] at h
   contradiction
 
+/-- A slot can receive a new payload when overwriting it loses zero assets. -/
+def Room (s : Slots) (i : Nat) := i < s.size ∧ ∀ a : Asset, a.slot s[i]! = 0
+
+theorem room (seen : Matches rs args row s) (ok : disposable rs row[i]!) : Room s i :=
+  ⟨within seen ok,fun a => omitted a (seen.slot i) ok⟩
+
 /-- Counts before and after a transfer include assets outside the active
     frame when it suspends. The allocator issues exactly one ID per owner. -/
 def Balance (before : Asset → Nat) (m : Memory) (after : Asset → Nat) (n : Memory) :=

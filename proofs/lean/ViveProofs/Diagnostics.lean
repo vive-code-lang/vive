@@ -2,6 +2,7 @@
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
+import ViveProofs.Diagnostics.FlowIssues.Admission
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
@@ -40,6 +41,17 @@ the cause rendered at its source location. `SourceRows.rejected` proves
 that every resolver rejection begins at a position of its input signature.
 `SourceRows.fromFiles` carries the first such rejection through the
 file loader, with preceding declarations successfully inspected.
+
+`FlowIssues.fromFiles` identifies the first rejected local declaration
+once binding succeeds and body preparation fails. A resolver rejection
+has its original signature location. For an invalid initial loan,
+`Invalid.missing` identifies the first missing root in the first
+rejected live slot. An instruction failure identifies the complete
+history of successful visits, the last worklist frontier, its exact
+cause, the originating header or body row in the selected signature
+and the rendered message. `First.unique` proves that history, site,
+cause and message are unique. `flow_iff` and `states_iff` characterize
+the errors for both production flow reports on in-range graphs.
 
 `Dispatch.reported` identifies the first rejected dispatch by its
 source PC. The reported error contains the source location and the

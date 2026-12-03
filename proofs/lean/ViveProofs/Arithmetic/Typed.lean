@@ -71,18 +71,25 @@ private theorem read_slots (reads : Typing.Reads g held (.scalar dst (.integer o
     apply reads.1
     cases a <;> exact .head _
 
-/-- Checked arithmetic uses a common representation for the operands and
-    destination. A cast carries its own source representation. -/
-theorem typed_same (typed : Typing.HasOperands g (.scalar dst (.integer op a b)))
-    (checked : op.fn.checked) (notCast : op.fn ≠ .cast) : op.src = op.dst.rep := by
+/-- Only casts, bit casts and comparisons select their source type
+    independently of the destination. -/
+theorem typed_rep (typed : Typing.HasOperands g (.scalar dst (.integer op a b))) :
+    op.fn = .cast ∨ op.fn == .bits ∨ op.fn.compares ∨ op.src = op.dst.rep := by
   obtain ⟨target, _, ty, source, d, domain, src, _⟩ := typed.1
-  cases fn : op.fn <;> simp [IntFn.checked, fn] at checked notCast
+  cases fn : op.fn <;> simp +decide
   all_goals
     rw [fn] at source target
     change some (g.ty dst) = some ty at source
     change (g.ty dst).intDomain? = some op.dst at target
     rw [Option.some.inj source, domain] at target
     rw [← Option.some.inj target, src]
+
+/-- Checked arithmetic uses a common representation for the operands and
+    destination. A cast carries its own source representation. -/
+theorem typed_same (typed : Typing.HasOperands g (.scalar dst (.integer op a b)))
+    (checked : op.fn.checked) (notCast : op.fn ≠ .cast) : op.src = op.dst.rep := by
+  have rep := typed_rep typed
+  cases fn : op.fn <;> simp +decide [fn] at checked notCast rep <;> exact rep
 
 theorem typed_inputs (typed : Typing.HasOperands g (.scalar dst (.integer op lhs rhs)))
     (reads : Typing.Reads g held (.scalar dst (.integer op lhs rhs)))
@@ -175,4 +182,3 @@ theorem typed_integer (f : Frame)
   | some n => exact write_frame aligned operands (contains n value)
 
 end ViveProofs.Arithmetic
-

@@ -180,4 +180,14 @@ theorem path_coordinates (hit : PlacePath.parse e = some path) :
     simp [PlacePath.coordinates,ih seen,term_written]
   | case4 => simp [PlacePath.parse] at hit
 
+theorem branch_recorded (e : Expr) (route : Route)
+    (ok : ((branch e route).run ctx).run initial_ = .ok (value_,done)) :
+    ∃ site ∈ done.program.conditions.toList, site.term = e ∧ (site.yes,site.no) = successors route := by
+  obtain ⟨⟨atoms,st⟩,_,written⟩ := Core.Result.bind_ok ok
+  let r := successors route
+  let site : Condition.Site := ⟨(term e).term,atoms,r.1,r.2⟩
+  have pushed : done.program.conditions = st.program.conditions.push site :=
+    congrArg (fun p => p.2.program.conditions) (Except.ok.inj written).symm
+  exact ⟨site,by simp [pushed],term_written e,rfl⟩
+
 end Vive.Compiler.Correspondence.Framed

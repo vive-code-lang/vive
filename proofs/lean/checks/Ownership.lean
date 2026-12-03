@@ -349,3 +349,19 @@ run_cmd do
   if (Marked.Series.certify source skip (some proof.graph)).isOk then
     throwError "accepted a skipped acquisition and settlement"
 
+  -- A captured slice spans a call which consumes the box to
+  -- calculate the next index. The earlier subscript can fail first.
+  let dir := "../../surface/tests/modules/composition/"
+  let host ← Coverage.loadFile (dir ++ "capture.vive") (some (dir ++ "host-provider.vive"))
+  let .client cat := host.evidence | throwError "missing host source"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers host.program cat "run" .owners)
+  let captured ← IO.ofExcept (ViveProofs.Ownership.certifyBody host.program cat "select")
+  let mut count := 0
+  for (instr,pc) in captured.proc.code.zipIdx do
+    let .step (.host (.get dst src _)) y n := instr | continue
+    count := count+1
+    let wrong := captured.proc.withCode (captured.proc.code.set! pc (.step (.host (.get dst src (.lit 7))) y n))
+    if (Marked.Body.certify captured.source wrong (some captured.graph)).isOk then
+      throwError "accepted a different host subscript across a consuming call"
+  unless count == 2 do throwError "missing nested host projections"
+

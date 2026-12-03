@@ -28,6 +28,7 @@ inductive Atom where
   | emptyRecord
   | consField (head tail : Atom)
   | field (record_ : Atom) (index : Nat)
+  | element (slice_ index : Atom)
   | deref (view : Atom)
   | reference (parent : Atom)
   | length (parent : Atom)
@@ -53,6 +54,10 @@ def Atom.value (env : Tape) : Atom → Option Value
   | .field parent i => do
     let .record fields ← parent.value env | none
     fields[i]?
+  | .element parent index => do
+    let .slice cells first stop ← parent.value env | none
+    let .word i ← index.value env | none
+    if first + i.toNat ≥ stop then none else some cells[first + i.toNat]!
   | .deref view => do
     let .reference v ← view.value env | none
     return v

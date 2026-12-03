@@ -40,6 +40,7 @@ def Value.minShift (width : IR.WordWidth) : Value → Nat
   | _ => 0
 
 def Term.range (facts : Array WordRange) (upper : Nat) : Term → WordRange
+  | .truncInt32 _ true _ => .capped upper 0xffffffff
   | .magnitude x => .unsigned (min upper (x.range facts).radius)
   | .select _ a b => .capped upper (max (a.range facts).diameter (b.range facts).diameter)
   | .binary .add a b | .binary .sub a b => .symmetric upper ((a.range facts).radius + (b.range facts).radius)

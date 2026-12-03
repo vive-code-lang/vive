@@ -24,7 +24,7 @@ theorem inert_byteView (bytes : t.isByteView) : Inert rs t := by
   apply inert_borrowed
   cases t <;> first | contradiction | rfl
 
-private theorem member (g : Env) (inside : i < g.slots.size) : (g.slot i,i) ∈ g.slots.toList.zipIdx := by
+theorem slot_member (g : Env) (inside : i < g.slots.size) : (g.slot i,i) ∈ g.slots.toList.zipIdx := by
   apply List.mem_zipIdx_iff_getElem?.mpr
   simp [Env.slot,inside]
 
@@ -35,7 +35,7 @@ theorem discards (typed : WellTyped p root n) (hit : q ∈ p.procs) (mono : q.de
   obtain ⟨_,_,_,_,_,_,_,slots⟩ := boundary.1
   change Discards g
   intro i inside reason
-  have mem := member g inside
+  have mem := slot_member g inside
   obtain ⟨ty,_,_,extra⟩ := slots _ mem
   change SlotType p.records q.decl.params (g.ty i) at ty
   rw [mono] at ty
@@ -96,7 +96,7 @@ theorem Realizes.publicOnly (h : Realizes g f s) (perm : Discards g) (exit_ : Re
     PublicOnly g.caller s := by
   intro a i bound
   by_cases inside : i < g.slots.size
-  · have row := exit_ _ (member g inside)
+  · have row := exit_ _ (slot_member g inside)
     simp only [if_neg (Nat.not_lt.mpr bound)] at row
     rcases row with allowed | init | off
     · exact h.unowned (perm i inside (.inl allowed)) a

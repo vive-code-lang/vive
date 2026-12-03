@@ -1,11 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
+import Vive.Surface.Frame.Logical.Calls
 
 /-!
 The offside rule of the logical EBNF is stated on the located tokens of
 `lexMixed`, before expansion of families or statements. A token-bearing
-line ends with NEWLINE. A deeper first token opens one level. A return to
-an earlier column closes all intervening levels. Layout starts at column
+line ends with NEWLINE. Within an explicit static family table the
+brackets delimit the rows. Elsewhere a deeper first token opens one
+level, and a return to an earlier column closes all intervening
+levels. Layout starts at column
 one and closes any remaining levels after the last line. Blank lines and
 comments are handled by the lexer.
 -/
@@ -33,19 +35,36 @@ inductive Shift (t : Token) : List Nat → List Token → List Nat → Prop
   | align (d : Dedents t.column levels k out) :
       Shift t levels (List.replicate k (dedent t)) out
 
-/-- Layout of the remaining tokens after `prev`. -/
-inductive Rows : Token → List Nat → List Token → List Token → Prop
-  | done : Rows prev levels [] (newline prev :: List.replicate (levels.length-1) (dedent prev))
-  | same (ok : marker t = false) (line : prev.line = t.line) (after : Rows t levels xs ys) :
-      Rows prev levels (t :: xs) (t :: ys)
-  | next (ok : marker t = false) (later : prev.line < t.line) (shift : Shift t levels marks next)
-      (after : Rows t next xs ys) : Rows prev levels (t :: xs) (newline prev :: (marks ++ t :: ys))
+/-- The literal table prefix from the production place-call reader,
+    scoped to the opening physical line. -/
+def tableStart (head : Token) (rest : List Token) :=
+  let onLine := fun t : Token => t.line == head.line
+  match rest with
+  | [] => false
+  | t :: _ => onLine t &&
+    Vive.Surface.Frame.Logical.Calls.literalPrefix head t (rest[1]?.filter onLine) (rest[3]?.filter onLine)
+
+def within (table : Bool) (t : Token) := table && t.text != "]"
+
+/-- A family table retains each physical newline. The first row after
+    its closing bracket resumes at the header's indentation level. -/
+inductive Rows : Token → List Nat → Bool → List Token → List Token → Prop
+  | done : Rows prev levels table [] (newline prev :: List.replicate (levels.length-1) (dedent prev))
+  | same (ok : marker t = false) (line : prev.line = t.line)
+      (after : Rows t levels (within table t) xs ys) :
+      Rows prev levels table (t :: xs) (t :: ys)
+  | continued (ok : marker t = false) (later : prev.line < t.line) (inside : table = true)
+      (after : Rows t levels (within table t) xs ys) :
+      Rows prev levels table (t :: xs) (newline prev :: t :: ys)
+  | next (ok : marker t = false) (later : prev.line < t.line) (outside : table = false)
+      (shift : Shift t levels marks next) (after : Rows t next (tableStart t xs) xs ys) :
+      Rows prev levels table (t :: xs) (newline prev :: (marks ++ t :: ys))
 
 /-- A token list with markers inserted according to the offside rule.
     The input ends just before the lexer's EOF marker. -/
 inductive Valid : List Token → List Token → Prop
   | empty : Valid [] []
-  | start (ok : marker t = false) (shift : Shift t [1] marks levels) (after : Rows t levels xs ys) :
+  | start (ok : marker t = false) (shift : Shift t [1] marks levels) (after : Rows t levels (tableStart t xs) xs ys) :
       Valid (t :: xs) (marks ++ t :: ys)
 
 end ViveProofs.Grammar.Layout

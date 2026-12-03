@@ -66,35 +66,52 @@ private structure AdmissionRequest extends SourceRequest where
   reuseBodies : Option Bool
   deriving FromJson
 
-private structure MemoRow extends Previous where
-  details : Option Json
-  deriving FromJson, ToJson
+/-- Two JSON lines per procedure. Only the name, frame and source metadata
+    need decoding. The next line holds the complete admission key. -/
+private abbrev MemoHeader := String × SavedFrame × Option Json
 
 /-- The persistent driver already holds the body from each matching row.
     Ordinary admission always returns a self-contained image. -/
 private def publishAdmission (output : String) (result : Product)
     (encoded : Std.HashMap String (String × Option Json)) (incremental : Bool) : IO Json := do
   let hits := Std.HashSet.ofList result.reused
+  let report := result.toAdmissionReport
+  let cache := result.cache
   IO.FS.withFile (output ++ ".memo") .write fun h => do
     let mut members := #[]
     let mut cached := #[]
-    for (name,prev) in result.cache, m in result.image.members do
+    for (name,prev) in cache, m in report.image.members do
       let details := if incremental then m.body.bind Body.details? else none
       let old := if hits.contains name then encoded[name]? else none
-      if let some (line,_) := old.filter (·.2 == details) then
-        h.putStrLn line
-        if details.isSome then
-          cached := cached.push name
-          members := members.push {m with body := none}
-          continue
+      let same := old.filter (·.2 == details)
+      h.putStrLn <| match same with
+        | some (line,_) => line
+        | none => (toJson ((name,prev.toSavedFrame,details) : MemoHeader)).compress
+      h.putStrLn prev.key.encode
+      if same.isSome && details.isSome then
+        cached := cached.push name
+        members := members.push {m with body := none}
       else
-        let row := if details.isNone then toJson (name,prev)
-          else toJson (name, ({toPrevious := prev, details} : MemoRow))
-        h.putStrLn row.compress
-      members := members.push m
-    let report := {result.toAdmissionReport with image := {result.image with members := members.toList}}
-    let data := toJson report
+        members := members.push m
+    let data := toJson {report with image := {report.image with members := members.toList}}
     return if incremental then data.setObjVal! "cachedBodies" (toJson cached) else data
+
+/-- Only linkage and cache decisions cross into the build driver. Keep
+    each recipe encoded until Core consumes it, even on a partial replan. -/
+private def publishPlan (output : String) (plan : LinkPlan) : IO Json := do
+  let units ← IO.FS.withFile (output ++ ".recipes") .write fun h => do
+    let mut units := #[]
+    for r in plan.units do
+      h.putStrLn (toJson r).compress
+      let mut calls : Std.HashSet String := {}
+      for body in r.bodies do
+        if let some (.linked w) := body.decl.nativeLeaf then calls := calls.insert w.symbol
+      units := units.push <| Json.mkObj [
+        ("symbol",toJson r.symbol), ("root",toJson r.roots.head!.1), ("host",toJson r.host),
+        ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("state",toJson r.stateType),
+        ("calls",toJson calls.toList.mergeSort)]
+    return units
+  return (toJson {plan with units := []}).setObjVal! "units" (.arr units)
 
 private def run (mode input output : String) : IO PUnit := do
   let data ← match mode with
@@ -105,10 +122,13 @@ private def run (mode input output : String) : IO PUnit := do
       let mut old := #[]
       let mut encoded : Std.HashMap String (String × Option Json) := {}
       if let some f := r.previous then
-        for line in ← IO.FS.lines f do
-          let row : String × MemoRow ← IO.ofExcept (JsonInput.parse line >>= fromJson?)
-          old := old.push (row.1,row.2.toPrevious)
-          encoded := encoded.insert row.1 (line,row.2.details)
+        let lines ← IO.FS.lines f
+        for h : i in [:lines.size:2] do
+          let line := lines[i]
+          let (name,frame,details) ← IO.ofExcept (JsonInput.parse line >>= fromJson? (α := MemoHeader))
+          let some key := lines[i+1]? | throw (IO.userError s!"missing admission key for {name}")
+          old := old.push (name,⟨frame,.stored key⟩)
+          encoded := encoded.insert name (line,details)
       let ⟨result,modules,paths,prepared,_⟩ ← admitSources r deps old.toList
       let rules := prepared.rules
       let clients := result.image.members.filterMap fun m =>
@@ -176,7 +196,7 @@ private def run (mode input output : String) : IO PUnit := do
       let r : LinkRequest ← read input
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
       let result ← IO.ofExcept (r.compile units)
-      pure (toJson result)
+      publishPlan output result
     | "loops" => do
       let paths : List String ← read input
       let profiles ← paths.mapM fun path => do

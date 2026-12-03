@@ -27,6 +27,36 @@ fn store(dst:mutbytes, big:word)
             with self.subTest(text=text), self.assertRaises(ValueError):
                 self.grammar.accepts(text)
 
+    def test_logical_else_if_tuple_arms_and_template_binding(self):
+        self.grammar.accepts("""places: word
+static for op in [first, second]
+  extern c leaf_{op}(x) -> y = vive_{op}
+fn classify tag -> y
+  if tag == 1
+    return 2
+  else if tag == 2
+    return 3
+  else
+    return 4
+fn pair tag -> left right
+  match tag
+    1 => 1, 2
+    _ => 3, 4
+""")
+
+    def test_fragment_transfers_and_variant_bindings(self):
+        self.grammar.accepts("""places: word
+variant Choice = Left x:word | Right
+fragment Scan()
+  for i in 0..n
+    if i == 1 break
+fn pick(take choice:Choice,n:word) -> out:word
+  expand Scan()
+  match choice
+    Left(x) => x
+    Right => 0
+""")
+
     def test_canonical_grammar_covers_every_admitted_frozen_source_file(self):
         for case in PLAN['cases']:
             if case['candidate']['status'] != 'checked': continue

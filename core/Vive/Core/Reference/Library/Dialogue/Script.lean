@@ -9,7 +9,20 @@ namespace Vive.Core.Reference.Library.Dialogue
 
 open Machine (Stop findProc)
 
+/-- A storage instruction observed at its value boundary. The
+    canonical frame holds its sole input and result in slot zero. -/
+inductive Primitive
+  | length | initialize | prepare | finish
+  deriving Repr, DecidableEq
+
+def Primitive.code : Primitive → Op
+  | .length => .len 0 0
+  | .initialize => .sinit 0 (.reg 0)
+  | .prepare => .destination (.prepare 0 (.reg 0))
+  | .finish => .destination (.finish 0 0)
+
 inductive Target
+  | primitive (op : Primitive)
   | procedure (name : String)
   | external (symbol : String)
   deriving DecidableEq, Repr
@@ -37,6 +50,9 @@ inductive Script
 def Target.invoke (dst : Target) (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (args : Slots) (before : Memory) (host : σ) (result : Stop) (m : Memory) (next : σ) : Prop :=
   match dst with
+  | .primitive op =>
+    ∃ out, runOp policy args before op.code = .ok out ∧
+      result = .returned out.ok out.slots ∧ m = out.mem ∧ next = host
   | .procedure name =>
     ∃ callee, findProc p name = .ok callee ∧
       Provider.Invocation p policy oracle callee args before host result m next

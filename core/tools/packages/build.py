@@ -333,7 +333,7 @@ def build(args, packages, store, work, compiler, compiler_id):
                        objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
             dest = work / "plan.json"
             compiler("plan", write(work / "link-request", req), dest)
-            return json.loads(dest.read_bytes())
+            return planning.read(dest)
 
         changed = None
         if shared:
@@ -399,7 +399,9 @@ def build(args, packages, store, work, compiler, compiler_id):
         paths = [(str(objects[i].with_suffix(".input")), str(objects[i].with_suffix(".c")))
                  for i, *_ in tasks]
         boundaries = work / "inline-boundaries"
+        started = time.perf_counter()
         compiler("emit-many", write(work / "emit-request", paths), boundaries)
+        stats["render_seconds"] = time.perf_counter() - started
         sizes = dict(json.loads(boundaries.read_bytes()))
     with ThreadPoolExecutor() as pool:
         for task, code, remarks, changed in pool.map(compile_unit, tasks):

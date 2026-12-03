@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Rendered.Host
 import ViveProofs.ABI.Mapped.Publication
 import ViveProofs.ABI.Inputs
 import ViveProofs.Exports.Source
@@ -25,26 +26,34 @@ open Native
 def request (symbol : String) (byValue : Bool) (b : Binding) : Request :=
   {symbol,options := {cBinding := some b, valueRoots := if byValue then [symbol] else []}}
 
-structure Export (input : Checked) (name : String) (req : Request) where
-  binding : Binding
-  mapped : req.options.cBinding = some binding
-  graph : Checked
-  selected : ∃ ns, input.prepareRoots name = .ok (graph,ns)
-  proc : CheckedProc
-  found : graph.procedure name = .ok proc
-  product : Vive.C.Export
-  emitted : req.emit input name = .ok product
-  result : MappedC.Public graph.records binding proc (req.options.valueRoots.contains req.symbol) product
+abbrev Export (input : Checked) (name : String) (req : Request) :=
+  Vive.Compiler.Rendered.Host.Artifact input name req (req.emit input name)
 
-def certify (input : Checked) (name : String) (req : Request) : Result (Export input name req) := do
-  match b : req.options.cBinding with
-  | none => throw "missing C application mapping"
-  | some binding =>
-    let ⟨(graph,ns),selected⟩ ← Inputs.get (input.prepareRoots name)
-    let ⟨proc,found⟩ ← Inputs.get (graph.procedure name)
-    let ⟨unit,emitted⟩ ← Inputs.get (req.emit input name)
-    let proof ← MappedC.read graph.records binding proc (req.options.valueRoots.contains req.symbol) unit
-    return ⟨binding,b,graph,⟨ns,selected⟩,proc,found,unit,emitted,proof⟩
+def certify (input : Checked) (name : String) (req : Request) : Result (Export input name req) :=
+  Vive.Compiler.Rendered.Host.readArtifact input name req (req.emit input name)
+
+theorem Export.application {e : Export input name req} (spec : req.options.cBinding = some b) : e.binding = b := by
+  rw [e.mapped,Vive.Compiler.Rendered.Host.mapping,spec]
+
+theorem Export.declarations {e : Export input name req} (default_ : req.options.cBinding = none)
+    (required : MappedC.Declarations.Required ⟨e.graph.records,e.binding⟩ (MappedC.Declarations.types e.proc) key) :
+    ∃ r physical, MappedC.Declarations.lookup ⟨e.graph.records,e.binding⟩ key = some r ∧
+      MappedC.Declarations.declaration ⟨e.graph.records,e.binding⟩ r = some physical ∧
+      (∃ part ∈ e.product.unit.declarations, ∃ line, Vive.C.Mapped.Declarations.parse ((part.splitOn "\n").drop line) = some physical) ∧
+      ∃ line, Vive.C.Mapped.Declarations.parse ((e.product.publicHeader.splitOn "\n").drop line) = some physical := by
+  obtain ⟨r,record,p,hdr,impl,shape⟩ := e.types (by simp [default_]) _ required
+  obtain ⟨_,hit,i,seen⟩ := Vive.C.Mapped.Declarations.found hdr
+  cases List.mem_singleton.mp hit
+  exact ⟨r,p,record,shape,Vive.C.Mapped.Declarations.found impl,i,seen⟩
+
+structure Document (files : Vive.Source.Files) (name : String) (req : Request) where
+  input : Checked
+  built : Vive.Compiler.fromFiles files = .ok input
+  issued : Export input name req
+
+def document (files : Vive.Source.Files) (name : String) (req : Request) : Result (Document files name req) := do
+  let ⟨input,built⟩ ← Inputs.get (Vive.Compiler.fromFiles files)
+  return ⟨input,built,← certify input name req⟩
 
 structure Files (files : Vive.Source.Files) (spec name symbol : String) (style : Bool) where
   input : Checked

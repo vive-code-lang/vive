@@ -15,6 +15,12 @@ run_cmd
   for expr in ["first<word,word>(x,y)", "x in y +% 1 .. z", "first<word,ref<word>>(x,y)", "x < y >> (z)"] do
     discard <| IO.ofExcept (Parser.Logical.certify schema.down "expression" expr)
 
+  let continued := "fn probe() -> out:word
+  static for (x, y) in [(2,3),
+                        (5,7)]
+    out = x + y"
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "continued" continued .logical)
+
   let terms ← IO.ofExcept (Grammar.read "program = term | \"pair\", term, term; term = \">\" | IDENT, [ \"<\", term, \">\" ];")
   discard <| IO.ofExcept (Grammar.recognize terms "program" "nested" "A<B<C>>" .mixed)
   if (Grammar.recognize terms "program" "operators" "pair >>" .mixed).isOk then

@@ -67,6 +67,7 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) (scope : Scope) 
      "Vive.Compiler.Correspondence.Marked.Body.signedSub_exact",
      "Vive.Compiler.Correspondence.Marked.Domain.signed_range",
      "Vive.Compiler.Correspondence.Marked.Atom.window_value",
+     "Vive.Compiler.Correspondence.Marked.Atom.element_value",
      "Vive.Compiler.Correspondence.Marked.Body.iteration",
      "Vive.Compiler.Correspondence.Marked.Body.Procedure.visits",
      "Vive.Compiler.Correspondence.Marked.Observes.sized",
