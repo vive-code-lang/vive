@@ -3,6 +3,7 @@ import Lean
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
+import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
@@ -17,6 +18,15 @@ private def bodyWords (path : String) : IO (List (List String)) := return body (
 
 run_cmd
   let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"
+  let grammar ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
+  let pair ← IO.ofExcept (CoreSyntax.Composition.link grammar markdown)
+  let sha := "../../core/std/native/sha256.vive"
+  let original ← IO.FS.readFile sha
+  discard <| IO.ofExcept (pair.read sha original)
+  let expanded ← IO.ofExcept (pair.prepare sha original)
+  if expanded.out.isNone then throwError "expected expansion of the round constants"
+  let broken := original.replace "target aarch64" "clobber x0\n  target aarch64"
+  if (pair.read sha broken).isOk then throwError "clobber before the first target"
   let reference ← IO.ofExcept (CoreSyntax.Ebnf.link markdown)
   let lines ← bodyWords "../../core/examples/split-view.vive"
   let some words := lines.find? (·.head? == some "views") | throwError "missing split-view instruction"

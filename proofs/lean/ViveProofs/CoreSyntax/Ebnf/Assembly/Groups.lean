@@ -16,7 +16,7 @@ def Group (g : Grammar.Rules) (src : List Line) :=
   ∃ hd rest target, src = hd::rest ∧ hd.words = "target"::target ∧
     Accepts g (ref "assembly-target") target ∧ Members g rest
 
-private theorem Group.add (h : Group g src) (line : Accepts g (ref "assembly-member") (ln : Line).words) :
+theorem Group.add (h : Group g src) (line : Accepts g (ref "assembly-member") (ln : Line).words) :
     Group g (src ++ [ln]) := by
   obtain ⟨_,rest,_,rfl,head,ready,members⟩ := h
   refine ⟨_,_,_,rfl,head,ready,?_⟩
