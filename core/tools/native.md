@@ -2,7 +2,7 @@
 
 Use `nativeC` when your build needs generated C, a header or a Rust binding. For an application with a manifest, start with the [package build guide](../design/packages.md). It handles dependency selection, compilation and linking.
 
-Build the exporter from the repository root with the [pinned Core toolchain](../README.md#try-it). Start each shell block from the repository root. The examples change into `core/`, use Clang and write into a temporary directory. The Rust example also needs Python 3, `rustc` and `ar`. See the [CPU profiles](../../docs/spec/CPU.md) for target support and [native debugging](../design/debugging.md) for source locations in generated code.
+Build the exporter from the repository root with the [pinned Core toolchain](../README.md#try-it). Start each shell block from the repository root. The examples change into `core/`, use Clang and write into a temporary directory. The Rust example also needs Python 3, `ar` and `rustc` 1.82 or later to compile the generated `unsafe extern` block. See the [CPU profiles](../../docs/spec/CPU.md) for target support and [native debugging](../design/debugging.md) for source locations in generated code.
 
 ```sh
 ./dev build nativeC
