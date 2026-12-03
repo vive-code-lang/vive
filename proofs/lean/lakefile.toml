@@ -2,5 +2,11 @@ name = "viveProofs"
 version = "0.1.0"
 defaultTargets = ["ViveProofs"]
 
+[[require]]
+name = "vive"
+path = "../../core"
+
 [[lean_lib]]
 name = "ViveProofs"
+globs = ["ViveProofs.*"]
+moreLeanArgs = ["--error=hasSorry"]

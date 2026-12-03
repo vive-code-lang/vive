@@ -2,6 +2,9 @@
 import Vive.Core.Optimize.LinearByteFold.Product
 import Lean
 import Vive
+import Vive.HostPartition
+import Vive.ScopedTraversal
+import Vive.Core.CopyRuns
 import Vive.Core.IndexedBuffer
 import Vive.Core.Native
 import Vive.Core.Run

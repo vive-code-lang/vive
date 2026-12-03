@@ -17,6 +17,7 @@ PROOFS = [CORE / 'Audit.lean', CORE / 'examples/check-service.lean', CORE / 'exa
 # Build targets include compile-time unit checks. Every integration runs fresh.
 SUITES = {
     'core-formal': (['Vive', 'viveLsp', 'vive', '+unit.CoreTyping', '+unit.ReferenceOwnership', '+unit.SurfaceInference'], [
+        ROOT / 'scripts/check_lean.py',
         *PROOFS, CORE / 'std/tests/sync/Arena.lean', 'tooling/programs.py', 'tooling/Correspondence.lean', 'tooling/SurfacePrograms.lean',
         'tooling/Linking.lean', 'tooling/NativeTransfers.lean', 'foreign_callback/Ownership.lean',
         'checked_optimizer/Elision.lean', (CORE / 'bench/concurrency/network-effects/replay.py', '--proof-only'),

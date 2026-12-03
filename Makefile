@@ -51,6 +51,7 @@ size-research:
 verify:
 	./vive verify
 
+proof: PYTHON := python3
 proof:
 	$(PYTHON) scripts/check_lean.py
 
