@@ -44,7 +44,7 @@ theorem returning (path : Chain p policy names a b) (live : Live p policy a.proc
 
 theorem calling (path : Chain p policy names a b) (live : Live p policy a.proc b.proc pc s t ls rs) (links : Linked p q names)
     (left : a.proc.code[pc]? = some (.step (.call name ty xs []) y n)) (right : b.proc.code[pc]? = some (.step (.call name ty xs []) y n))
-    (found : (name,xs.length) ∈ names) (visible : ∀ i ∈ xs, (positions p a.proc b.proc pc).visible i)
+    (found : (name,xs.length) ∈ names.entries) (visible : ∀ i ∈ xs, (positions p a.proc b.proc pc).visible i)
     (marks : Covered (positions p a.proc b.proc pc) (positions p a.proc b.proc) y n)
     (cut : (metadata a.proc pc).grantCut = (metadata b.proc pc).grantCut)
     (tail : (metadata a.proc pc).tailCall = (metadata b.proc pc).tailCall) :
