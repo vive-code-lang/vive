@@ -123,9 +123,9 @@ private theorem group_all (done : lowerProc records scope ids edits n pairs boun
         first | refine ⟨by rfl,?_⟩ | skip
         exact optional _ _ _ (by rfl) (by rfl)
 
-private theorem optionalHead (flag : Bool) (op : Proc) (ops : List Proc)
-    (head : NoChildren op) (rest : ∀ d ∈ ops, NoChildren d) :
-    ∀ d ∈ (if flag then op :: ops else ops), NoChildren d := by
+theorem optionalHead {P : Proc → Prop} (flag : Bool) (op : Proc) (ops : List Proc)
+    (head : P op) (rest : ∀ d ∈ ops, P d) :
+    ∀ d ∈ (if flag then op :: ops else ops), P d := by
   split
   · exact List.forall_mem_cons.mpr ⟨head,rest⟩
   · exact rest
