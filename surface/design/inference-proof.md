@@ -814,6 +814,23 @@ qualifier and its lookup selects that origin in the producer.
 [Type closure](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Graph.lean) ·
 [Owner selection](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Bindings.lean)
 
+The consumer’s decoded type table has an exact source interpretation.
+`Nominal.source_reload` ties each entry to a reachable declaration
+in the parsed shared header or implementation files acquired for
+that module. Its visibility, domain endpoints, ordered record fields,
+sum variants with their payloads and resource finalizer are
+preserved, with tokens placed at the archive position.
+`Nominal.input_snapshot` supplies the logical document from successful
+file acquisition and preparation, and characterizes every successful
+reload. For each used lexical qualifier or explicit defining origin,
+`Snapshot.rebind` proves that a coherent consumer looks up the
+provider’s saved origin, including when the consumer has a local
+module with a colliding name. The lookup succeeds precisely when
+that origin is available in the consumer registry.
+[Declaration shapes](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Shape.lean) ·
+[Source entries](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Names.lean) ·
+[Archive transfer](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Transfer.lean)
+
 The logical package resolver carries a token array in each member
 signature. `Package.member_name_iff` proves that its physical keys
 identify the full package, module and procedure names, including

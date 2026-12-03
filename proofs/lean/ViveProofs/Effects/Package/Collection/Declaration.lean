@@ -66,10 +66,10 @@ theorem imported (read : Interface.collectImport path m i = .ok out) : Extends m
     | (cases read; exact untouched rfl rfl (fun _ => rfl) id)
 
 theorem declaration (read : Interface.collectDeclaration u path body text state d = .ok out) :
-    Shape body d ∧ Extends state.1 (entry? body d).toList out.1 := by
+    Shape body d ∧ Extends state.1 (entry? body d).toList out.1 (if nominal d.value then [d] else []) := by
   obtain ⟨m,doc⟩ := state
   unfold Interface.collectDeclaration at read
-  cases val : d.value <;> simp only [val,Shape,entry?] at read ⊢
+  cases val : d.value <;> simp only [val,Shape,entry?,nominal,Bool.false_eq_true,↓reduceIte] at read ⊢
   case function f =>
     have record := noted m d.name.text path d.name.toSite (!d.isPublic)
     split at read <;> rename_i private_
@@ -114,6 +114,7 @@ theorem declaration (read : Interface.collectDeclaration u path body text state 
     repeat' first
       | split at read
       | contradiction
-      | (cases read; exact ⟨True.intro,untouched rfl rfl (fun _ => rfl) id⟩)
+      | (cases read; exact ⟨True.intro,Extends.refl _⟩)
+      | (rename_i fresh; cases read; refine ⟨True.intro,Catalog.declared m d ?_⟩; simp only [Bool.or_eq_true,not_or] at fresh; exact fresh.1)
 
 end ViveProofs.Effects.Package.Collection
