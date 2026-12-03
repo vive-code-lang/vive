@@ -230,6 +230,7 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
     Result DescribeMember := do
   let graph ← publicationGraph p
   let byName := graph.proceduresByName
+  let ctx := ScalarInputs.Forwarding.indexed graph (Thunk.pure byName)
   let inputs := InputPlan.analyze graph
   let known := Std.HashMap.ofList <| (dependencies.flatMap (·.members)).filterMap fun m => m.effects.map (m.signature.name,·)
   let effects := EffectPlan.build graph inputs {lookup := fun n k => (known[n]?).getD (CallSummary.unknown k)}
@@ -246,7 +247,7 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
     let signature := {Admission.header source with location := source.location}
     let bits := env.getD n 0
     let retained := inputs.getD n []
-    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]! retained,faulty.blocked.contains n,
+    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]! retained ctx,faulty.blocked.contains n,
       bits.testBit 0,bankWrites.getD n [],
       bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,origins.getD n []⟩
     return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.published n abi.symbol),

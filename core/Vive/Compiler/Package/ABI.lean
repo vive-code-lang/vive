@@ -46,11 +46,12 @@ def selectedProviders (p : Checked) (named : List (ProcInstance × String)) :
 
 /-- On ordinary bodies, retained words already have a closed forwarding
     certificate. Specializations and published leaves need their own checks. -/
-def scalarPermissions (p : Checked) (q : CheckedProc) (retained : List Nat := []) : List Nat :=
+def scalarPermissions (p : Checked) (q : CheckedProc) (retained : List Nat := [])
+    (ctx := ScalarInputs.Forwarding.indexed p) : List Nat :=
   let certified := if p.methods.isEmpty && q.decl.nativeLeaf.isNone then retained else []
   q.decl.args.zipIdx.filterMap fun (s,i) =>
     if s.live && s.ty.isScalar &&
-        ((s.ty == .word && certified.contains i) || ScalarInputs.acceptsReadOnly p q i) then some i else none
+        ((s.ty == .word && certified.contains i) || ScalarInputs.acceptsReadOnly p q i ctx) then some i else none
 
 def calls (q : CheckedProc) := (q.callSites.toOption.getD []).map Prod.fst
 

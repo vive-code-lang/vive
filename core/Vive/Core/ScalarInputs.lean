@@ -9,24 +9,25 @@ namespace Vive.Core.ScalarInputs
 
 /-- Callable language-level permission also covers scalars carried in an
     address ABI. A published worker owns the evidence for its formals. -/
-def acceptsReadOnly (p : Checked) (target : CheckedProc) (i : Nat) : Bool := Id.run do
+def acceptsReadOnly (p : Checked) (target : CheckedProc) (i : Nat)
+    (ctx := Forwarding.direct p) : Bool := Id.run do
   if let some (.linked w) := target.decl.nativeLeaf then return w.readOnly.contains i
   if target.decl.nativeLeaf.isSome then return Foreign.retainedInput target.decl i
-  if preserves p target i then return true
-  unless p.procs.any (fun q => q.decl.nativeLeaf matches some (.linked _)) do return false
+  if preserves p target i ctx then return true
+  unless ctx.linked.get do return false
   let key := (target.decl.name,i)
-  let formals := forwardingPlan p key
+  let formals := forwardingPlan p key ctx
   return formals.contains key && formals.all fun pair =>
-    match (p.findProc? pair.1).bind (·.decl.nativeLeaf) with
+    match (ctx.find? pair.1).bind (·.decl.nativeLeaf) with
     | some (.linked w) => w.readOnly.contains pair.2
-    | _ => validates p formals pair
+    | _ => validates p formals pair ctx
 
 /-- On refusal, find the operation that failed the same preservation test in
     the forwarding graph. Report its location even if the write is in a helper. -/
-private def writeOrigin (program : Checked) (proc : CheckedProc) (i : Nat) : String := Id.run do
-  let formals := forwardingPlan program (proc.decl.name,i)
+private def writeOrigin {p : Checked} (ctx : Forwarding p) (proc : CheckedProc) (i : Nat) : String := Id.run do
+  let formals := forwardingPlan p (proc.decl.name,i) ctx
   for (name,pos) in formals.reverse do
-    let some worker := program.findProc? name | continue
+    let some worker := ctx.find? name | continue
     let some pc := worker.code.findIdx? (fun op => !permits formals pos op) | continue
     let line := worker.decl.body[pc]!
     let input := worker.decl.args[pos]!.name
@@ -37,19 +38,20 @@ private def writeOrigin (program : Checked) (proc : CheckedProc) (i : Nat) : Str
     Explicit Core procedures carry no requests. Non-scalars keep their existing
     resource/view rules; abstract parameters are checked again in concrete views. -/
 def checkRequiredReadOnly (program : Checked) : Result Unit := do
+  let ctx := Forwarding.indexed program
   for proc in program.procs do
     for i in proc.decl.requiredReadOnly do
       let some input := proc.decl.args[i]? |
         throw s!"{proc.decl.location}: invalid logical readonly input position {i}"
       unless input.live do
         throw s!"{proc.decl.location}: logical readonly input '{input.name}' must be live"
-      if input.ty.isScalar && !acceptsReadOnly program proc i then
-        throw s!"{input.location.getD proc.decl.location}: logical input '{input.name}' requires edit. {writeOrigin program proc i} Declare 'edit {input.name}' to update it or 'val {input.name}' to work on a copy."
+      if input.ty.isScalar && !acceptsReadOnly program proc i ctx then
+        throw s!"{input.location.getD proc.decl.location}: logical input '{input.name}' requires edit. {writeOrigin ctx proc i} Declare 'edit {input.name}' to update it or 'val {input.name}' to work on a copy."
 
-private def requireReadOnly (p : Checked) (target : CheckedProc) (position : Nat) (actual : String) : Result Unit :=
-  let accepted := acceptsReadOnly p target position
-  if accepted then .ok ()
-  else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.name}.{target.decl.args[position]!.name}' may write back. {writeOrigin p target position} Supply a distinct writable place for this argument."
+private def requireReadOnly {p : Checked} (ctx : Forwarding p) (target : CheckedProc)
+    (position : Nat) (actual : String) : Result Unit :=
+  if acceptsReadOnly p target position ctx then .ok ()
+  else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.name}.{target.decl.args[position]!.name}' may write back. {writeOrigin ctx target position} Supply a distinct writable place for this argument."
 
 private def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat) : List (Nat × ProcInstance × List Nat) := Id.run do
   let mut calls := []
@@ -64,6 +66,7 @@ private def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat)
     checked program can use that result. -/
 def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
   let byName := Thunk.mk fun _ => program.proceduresByName
+  let ctx := Forwarding.indexed program byName
   let tables := Thunk.mk fun _ => BankEffects.index byName.get
   let mut shared : Std.HashSet BankEffects.Formal := {}
   let mut verified : Std.HashSet Formal := {}
@@ -96,7 +99,7 @@ def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
           if verified.contains key then continue
           let what := if FieldProjection.isActual actual.name then actual.name
             else if slot ≥ firstLiteral then "a word literal" else s!"repeated '{actual.name}'"
-          problemAt location (requireReadOnly program byName.get[inst.name]! position what)
+          problemAt location (requireReadOnly ctx byName.get[inst.name]! position what)
           verified := verified.insert key
 
 end Vive.Core.ScalarInputs
