@@ -8,6 +8,7 @@ import Vive.Core.Reference.Library.Bytes.Order.Read
 import Vive.Core.Reference.Library.WordMap.Read
 import Vive.Core.Reference.Library.WordMap.Init.Read
 import Vive.Core.Reference.Library.WordMap.Clear.Read
+import Vive.Core.Reference.Library.WordMap.Size.Read
 
 namespace Vive.Compiler.Coverage
 open Core Reference.Library ProofReport
@@ -101,6 +102,15 @@ private def mapClaim : WordMap.Query → String
   | .contains => "Returns Ok(true) exactly when the requested key is stored"
   | .release => "Returns Ok(0), consumes the owner and subtracts its backing size from held memory"
 
+private def mapAssumptions :=
+  ["Word map in the representation of Table.owner with Table.Valid, and vacant output slots",
+   "Bucket count zero or power of two from 8 to 2^63, load at most three quarters, unique keys and no holes before a resident on its probe path"]
+
+private def mapSize (q : WordMap.Size.Operation) := match q with
+  | .reserve => "Ensures enough usable capacity for the live count plus the additional amount. Overflow refuses with original memory"
+  | .shrink => "Chooses the smallest legal backing for the live count and minimum, keeping the current backing if the minimum is at or above capacity"
+  | .fit => "Chooses the smallest legal backing for all live entries. An empty map releases its backing"
+
 private def wordMap (p : Checked) (proc : CheckedProc) : Option Value := do
   if let some d := WordMap.Clear.certify? p proc then
     let spec := proved ["Vive.Core.Reference.Library.WordMap.Clear.Certificate.clears"]
@@ -108,6 +118,15 @@ private def wordMap (p : Checked) (proc : CheckedProc) : Option Value := do
       ["Word map in the representation of Table.owner, backing width < 2^64 and vacant outputs"]
     let cost := s!"{d.cost.fixed} + {d.cost.rate} per resident"
     return operation "S-LIBRARY-037" "hashmap.clear" (withField spec "referenceInstructionBound" (encode cost))
+  for q in WordMap.Size.Operation.all do
+    if let some d := WordMap.Size.certify? p proc q then
+      let ns := "Vive.Core.Reference.Library.WordMap."
+      let spec := proved [ns ++ "Size.Certificate.manages",ns ++ "Size.Request.guarantee",ns ++ "Rehash.Certificate.rehashes"]
+        [mapSize q,"Preserves all stored pairs, map validity, and the argument snapshot on both outcomes",
+         "Returns Ok(0) on success, Err(0) with the original table on refusal, and the exact allocation effects"]
+        mapAssumptions
+      let cost := s!"{d.cost.fixed} + {d.cost.rate} * Size.Request.units"
+      return operation "S-LIBRARY-036" ("hashmap." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   for q in WordMap.Query.all do
     if let some d := WordMap.Inspect.certify? p proc q then
       let rule := if q == .contains || q == .isEmpty then "S-LIBRARY-035" else "S-LIBRARY-032"
@@ -116,8 +135,7 @@ private def wordMap (p : Checked) (proc : CheckedProc) : Option Value := do
         else ["Preserves the map, any query key, and all memory including allocation counters"]
       let spec := proved [ns ++ "Read.executes",ns ++ "Table.Unique.lookup",ns ++ "Table.Valid.terminal"]
         (mapClaim q :: extra)
-        ["Word map in the representation of Table.owner with Table.Valid, and vacant output slots",
-         "Bucket count zero or power of two from 8 to 2^63, load at most three quarters, unique keys and no holes before a resident on its probe path"]
+        mapAssumptions
       let cost := s!"{d.cost.fixed} + {d.cost.rate} per skipped bucket"
       return operation rule ("hashmap." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
