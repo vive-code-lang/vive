@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Whole
-import Vive.Compiler.Correspondence.Marked.Body.Reader
+import Vive.Compiler.Correspondence.Marked.Graph
 
 /-!
 # S-OWNER-012 through S-OWNER-016 · marked ownership
@@ -21,8 +20,10 @@ all-acquired body has its own `certifyBody` reader. Each completed
 history splits into direct calls during source evaluation and the
 implicit terminals at its exit. This covers explicit errors, postfix
 propagation and guard traps within the supported statement bodies.
-Faults in callees and physical provider effects have separate
-obligations. See `checks/Ownership.lean` for the real clients.
+`certifyWorkers` checks all the marked bodies in one selected graph.
+Its theorems apply at each prepared call and each reached worker
+return, even while a caller is suspended. Physical provider effects have separate obligations.
+See `checks/Ownership.lean` for the real clients.
 -/
 
 namespace ViveProofs.Ownership
@@ -116,5 +117,54 @@ theorem Certificate.execution (c : Certificate input catalog root)
       PartialFailure c.prefix_.plan (entrySlots c.proc args) trace ok out := by
   obtain ⟨trace, history⟩ := Marked.History.ofExecution ran
   exact ⟨trace, history, c.partialFailure count history⟩
+
+structure Workers (input : Checked) (catalog : Catalog) (root : String) where
+  graph : Checked
+  named : Vive.Compiler.Correspondence.Selection.Names
+  prepared : input.prepareRoots root = .ok (graph, named)
+  proc : CheckedProc
+  selected : graph.findProc? root = some proc
+  protocols : Marked.Graph.Certificate catalog named graph
+
+def certifyWorkers (input : Checked) (catalog : Catalog) (root : String) : Result (Workers input catalog root) := do
+  match prepared : input.prepareRoots root with
+  | .error why => throw why
+  | .ok (graph, named) =>
+    match selected : graph.findProc? root with
+    | none => throw s!"missing worker '{root}'"
+    | some proc =>
+      let scan := Marked.Graph.scan catalog named graph
+      let proof ← scan.checked
+      return ⟨graph, named, prepared, proc, selected, proof.down⟩
+
+/-- On each finite serial prefix from this root, every reached return of
+a marked worker follows that worker's authored protocol. Its `actual`
+values are those of the entry or dispatch on this invocation stack. -/
+theorem Workers.atReturn (w : Workers input catalog root) (size : args.size = w.proc.decl.args.length)
+    (run : Provider.Prefix w.graph policy oracle w.proc args m₀ h₀ f ks m h)
+    (source : Whole.read catalog w.named f.proc.decl.name = .ok (some (.value c))) (marked : Marked.count c ≠ 0)
+    (fetch : f.proc.code[f.pc]? = some (.ret ok)) :
+    ∃ actual before host trace procedure,
+      Marked.Started w.graph policy oracle w.proc args m₀ h₀ f.proc actual before host ks ∧
+      Marked.History w.graph policy oracle f.proc 0 (entrySlots f.proc actual) before host trace ok f.slots m h ∧
+      Marked.Body.read (Marked.selectProviders w.named c) = .ok procedure ∧
+      Marked.Body.Responds ⟨entrySlots f.proc actual,trace⟩ procedure.script procedure.ports ok f.slots :=
+  w.protocols.atReturn (List.mem_of_find?_eq_some (by simpa using w.selected)) size run source marked fetch
+
+/-- The protocol gives the prepared call's name and arguments before
+the provider or child replies. In cleanup `Body.Issues.terminal` locates
+the next duty after the already settled owners. -/
+theorem Workers.atRequest (w : Workers input catalog root) (size : args.size = w.proc.decl.args.length)
+    (run : Provider.Prefix w.graph policy oracle w.proc args m₀ h₀ f ks m h)
+    (source : Whole.read catalog w.named f.proc.decl.name = .ok (some (.value c))) (marked : Marked.count c ≠ 0)
+    (fetch : f.proc.code[f.pc]? = some (.step (.call name ts xs ws) y n))
+    (prepared : prepareCall f.slots xs ws = .ok (some (given,parents))) :
+    ∃ actual before host trace procedure,
+      Marked.Started w.graph policy oracle w.proc args m₀ h₀ f.proc actual before host ks ∧
+      Marked.Observes w.graph policy oracle f.proc 0 (entrySlots f.proc actual) before host trace
+        (.request name given) m h ∧
+      Marked.Body.read (Marked.selectProviders w.named c) = .ok procedure ∧
+      Marked.Body.Issues ⟨entrySlots f.proc actual,trace⟩ procedure.script trace name given :=
+  w.protocols.atRequest (List.mem_of_find?_eq_some (by simpa using w.selected)) size run source marked fetch prepared
 
 end ViveProofs.Ownership

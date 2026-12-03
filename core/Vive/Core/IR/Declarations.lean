@@ -336,6 +336,8 @@ structure Line where
   effectLimit : Option (List Effects.Permit) := none
   totalFork : Bool := false
   tailCall : Bool := false
+  /-- Preserve the input home of a key snapshot during worker rechecking. -/
+  keySnapshot : Bool := false
   deriving Repr, Inhabited
 
 def Line.words (ln : Line) := ln.content.words

@@ -61,7 +61,8 @@ theorem forward : Forward := by
     | ⟨expr, op, member, post, atom, block, stmt, from_⟩ =>
       ⟨expr, op, member, post, atom, block, stmt, from_⟩
   all_goals intros
-  all_goals motions
+  all_goals try simp only [Vive.Surface.Parser.matchArms, Vive.Surface.Parser.braces]
+  all_goals try motions
   all_goals intros; split <;> motions
 
 end ViveProofs.Parser

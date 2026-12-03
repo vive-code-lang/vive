@@ -6,14 +6,17 @@ namespace Vive.Core.KeyLower
 
 private def blockName (pc : Nat) := "block_" ++ toString pc
 
+private def wordName (slot : Nat → String) : Arg → String
+  | .reg i => slot i
+  | .lit v => toString v
+
 /-- Recover an invocation from the checked positional operands. A place
-    name may itself be a surface delimiter such as `with` or `else`. -/
+    name may itself be a textual call marker such as `with` or `else`. -/
 def reifyCall (slot : Nat → String) (target : String) (args : List Nat)
     (windows : List CallWindow) (edge : Check.Continuation) : Vive.Source.Invocation :=
-  let bound := fun (a : Arg) => match a with | .reg i => slot i | .lit v => toString v
   let actuals := args.zipIdx.map fun (i, position) =>
     match windows.find? (·.position == position) with
-    | some w => s!"{slot i}[{bound w.start},{bound w.count}]"
+    | some w => s!"{slot i}[{wordName slot w.start},{wordName slot w.count}]"
     | none => slot i
   ⟨target, ⟨some actuals, []⟩, edge⟩
 
@@ -51,7 +54,7 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
     pending := rest
     let line := d.body[pc]!
     labels := (blockName pc, body.size) :: labels
-    let (instructions, extra) ← show Result (List Vive.Source.Instruction × Option Slot) from match ins with
+    let (instructions, extra) ← show Result (List Vive.Source.Instruction × Option (Slot × String)) from match ins with
       | .ret ok => pure ([.text ["return", if ok then "ok" else "err"]], none)
       | .fault => pure ([.text ["fault"]], none)
       | .jump target => pure ([.text ["jump", blockName target]], none)
@@ -64,6 +67,11 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
           let target ← p.selectMethod (ProcInstance.ofCall name types bindings)
           let some symbol := named.lookup target | throw s!"missing procedure instance '{name}'"
           pure ([.invoke (reifyCall slot symbol args windows edge)], none)
+        -- Removing dead predecessors can change which word home is preferred
+        -- at a join. Start from the comparison admitted in the checked frame.
+        | .cmp fn a b =>
+          let name := match fn with | .eq => "eq" | .lt => "lt" | .le => "le"
+          pure ([.text ([name,wordName slot a,wordName slot b] ++ edge.words)], none)
         | .hashRef dst key =>
           let .ref t := keyTy key | throw "expected a borrowed key"
           pure ([.text ["set", slot dst, "0"], invoke (keyName .hashRef t) [slot key, slot dst]], none)
@@ -72,8 +80,8 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
           if dst == key then
             let mut temp := "key_snapshot"
             while (d.slots ++ locals).any (·.name == temp) do temp := temp ++ "_"
-            pure ([.text ["set", temp, slot key], .text ["set", slot dst, "0"], invoke (keyName .hash t) [temp, slot dst]],
-              some ({ name := temp, ty := .word } : Slot))
+            pure ([.text ["set", slot dst, "0"], invoke (keyName .hash t) [temp, slot dst]],
+              some (({ name := temp, ty := .word } : Slot),slot key))
           else pure ([.text ["set", slot dst, "0"], invoke (keyName .hash t) [slot key, slot dst]], none)
         | .choice => pure ([.text ["branch", blockName yes, blockName no]], none)
         | .equal left right =>
@@ -97,7 +105,9 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
           pure (if op.mayFail then ([.text (raw ++ edge.words)], none)
             else if rest.head?.map Prod.snd == some yes then ([.text raw], none)
             else ([.text raw, .text ["jump", blockName yes]], none))
-    if let some fresh := extra then locals := locals ++ [fresh]
+    if let some (fresh,source) := extra then
+      locals := locals ++ [fresh]
+      body := body.push {line with content := ["set",fresh.name,source], keySnapshot := true, resolvedCall := none}
     for content in instructions do
       let resolvedCall := match content with
         | .invoke _ | .text ("call" :: _) => some []

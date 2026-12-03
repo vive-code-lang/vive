@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.345 / contract 358.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `91d679bda17b72f8f747b28c4a85a4161d7fdeed`.
+> **Paired edition 0.1-draft.346 / contract 359.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `aa8ae0b6451eb9e49b94928d9edd468ee9d4c66c`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -280,6 +280,8 @@ A statement such as `split(x, high, low)?` also selects its physical frame when 
 
 In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. A checked expression failure uses the caller's current failure continuation. Core checks the resulting windows before entering the callee. A bounds failure takes the call's refusal edge without transferring its arguments. The same rules apply when a visible callee lets the statement omit `invoke`. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls.py)
 
+A logical count loop evaluates its bounds once from left to right. In `for j in n..tick(edit n)? +% 1`, suppose `n` is 5 and `tick` increments the slot and returns its old value. The loop captures 5, evaluates the upper bound as 6, and visits index 5 once. The slot `n` holds 6 inside the loop. [Source and native result](../../core/tests/integration/source_forms/logical_calls.py)
+
 ### Update places and branch on a condition
 
 Assignment to a fresh name introduces a procedure-local place. A word expression gives it type `word`. A call result gives it the type from the resolved signature. An explicit `let` introduces a lexical binding.
@@ -317,7 +319,7 @@ A logical frame can use `+`, `-`, `*`, `/` and unary `-` on places declared `f32
 
 ### Open records and borrow their fields
 
-A borrow can be bound or returned as a value. In `needle = &key`, the frontend infers the reference type from the local place. In `return &visit.key`, the declared result supplies the reference type and the Core checker verifies its loan origin. A field read such as `tag = bucket.hash` reads the scalar value. Field visibility and the right to duplicate the value come from the record declaration. An explicit local reference type can supply the field type when the declaration lives in an imported module. A private record anchored to an immutable view can own several positions on that exact view alongside ordinary stored state. The checker validates each field’s origin on both construction and destructuring.
+A borrow can be bound or returned as a value. In `needle = &key`, the frontend infers the reference type from the local place. In `return &visit.key`, the declared result supplies the reference type and the Core checker verifies its loan origin. A field read such as `tag = bucket.hash` reads the scalar value. A writable field can receive that value directly. For example, `p.serial = other.serial` reads through `other:ref<Packet>` and updates `edit p:Packet`. To assign a borrow such as `dst.loan = &src.value` to an anchored record, the source must satisfy the field’s declared origin. Field visibility and the right to duplicate the value come from the record declaration. An explicit local reference type can supply the field type when the declaration lives in an imported module. A private record anchored to an immutable view can own several positions on that exact view alongside ordinary stored state. The checker validates each field’s origin on both construction and destructuring.
 
 A storage place exposes its element count as `.len`. Growable buffers and sparse slots also expose `.capacity` in elements. The receiver's checked type chooses the operation. A type alias such as `type Backing<T> = slots<T>` therefore has both properties. A record with fields named `len` or `capacity` reads its declared fields. A mutable slice child reports its own window length. The same property expression applies to a borrowed buffer or sparse store and to a store opened from a record. A nested selection such as `drain.entries.cells.len` measures the resident store. An expression such as `&entry.state.key` borrows the original key. Inside `with edit`, a nested path starts at the opened field. Core checks visibility and loan origin for the entire path.
 
@@ -1167,7 +1169,12 @@ Ambient formulas also support exact `bits` constants, conditional selection
 and admitted native math names. `call_expr` and `native_expr` select a
 private scalar calling policy. `region_expr` uses a native loop when
 its geometry passes preflight and falls back to the original worker
-otherwise. Mixed helper parameters preserve the public word ABI.
+otherwise. A single comparison such as `private ambient below f32.region_expr x0 < x1`
+can supply a word in the data pass, 1 for true and 0 for false. If a
+preflight decision depends on that word, the planner selects the ordinary
+worker. See [native loop arithmetic](../../core/spec/SPEC.md#native-loop-arithmetic)
+for eligible operands and floating-point status. Mixed helper parameters
+preserve the public word ABI.
 Generated includes restore the enclosing compiler's floating settings.
 Reserved math C symbols preclude conflicting foreign exports. The
 conditional RISC-V control adapter has its own RV64D qualification.
@@ -1468,6 +1475,8 @@ Monomorphic inference determines one type for a parameter or result across all u
 **S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type` when the module's calls and bodies determine its exact type. Conflicting nominal domains, conflicting Boolean and numeric uses, and unconstrained parameters all reject, including in an unused function. The compiler resolves conversion contexts after call and body constraints. Declaration order cannot choose the domain. Multiple incompatible contexts for an unresolved conversion operand require an annotation. Ordinary public value functions specify parameter and result types. [S-MODULE-004](#s-module-004) derives an entire forwarding signature from a selected imported public contract.
 
 In `inc(n) -> Tiny { return n + 1; }`, the result type fixes `n` to `Tiny`. In `narrow(n) -> Tiny { return Tiny(n); }`, calls can establish a distinct input domain because the conversion supplies the return type. A second incompatible caller is an error.
+
+An origin annotation follows an explicit parameter type. For example, `edit it:d.Iter@q` ties the iterator to parameter `q`. Use a bare name for an inferred scalar. The parser rejects an orphaned marker such as `f(n@)`. [Parameter grammar](#read-the-grammar) · [Iterator parameters](#s-loan-001)
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private function with a body MAY omit the type of a copyable Result, named alternative or closed record when calls, typed locals or an explicit return contract determine its complete nominal type. Direct forwarding and local aliases can carry that information. All calls and uses MUST agree, even for an otherwise unused input. For example, the return annotation determines the type of `work`, allowing a caller to supply a contextual constructor.
@@ -3853,15 +3862,35 @@ Add `--bundle` to name the roots `bundle_entry_0`, `bundle_entry_1` and so on in
 
 #### Native wrapper and target admission
 
-The native value ABI passes scalars, inline arrays and C products by value. An `edit` product or array fails export admission. An edited scalar is eligible only if the compiler establishes that both ordinary exits preserve its input value. To return a changed value, copy a `val` input into a local place, edit it and return the result explicitly. If an edit must reach the host on refusal, handle that edge in the wrapper and return the value alongside a status. Writes through a borrowed descriptor reach its original storage. [Core wrapper](../../core/spec/SPEC.md#native-c-wrapper)
+For a public `repr C` record or a fixed array with a C object representation, `p:T` gives the worker a copy, `p:ref<T>` lends the caller’s object for reading and `edit p:T` lends it for writing. The wrapper checks alignment, conflicting ranges and field refinements before the worker starts. After entry the caller sees completed edits on both success and refusal. For example, `mark` copies `other.serial` into `p.serial` before reading `p.values[index]`. If the index is out of bounds, the caller sees the copied serial and the original value at the result pointer. [Packet example](../../core/tests/integration/objects/packets.vive) · [C caller](../../core/tests/integration/objects/client.c) · [C and Rust parameter types](../../core/spec/SPEC.md#native-c-wrapper)
+
+Scalars pass by value. An edited scalar can be exported if the compiler establishes that both ordinary exits preserve its input value. To publish a scalar edit, take a `val` input in a wrapper, edit the local and return the updated value. If the caller needs that value on refusal, handle the refusal in the wrapper and return a status and the value together. [Core result publication](../../core/spec/SPEC.md#result-publication-and-visible-writes)
 
 The native host must preserve each entry's types, backing, outcomes and validity guards. An external batch checks provider signatures and public names before emitting C files. A package can place several workers in one object. Private declarations still require their own grants. The binding contract covers invalid representations, ownership, aliasing, callback reentry, threads, suspension and unwind policy. A wire codec defines transport independently of in-memory layout. Supply explicit layouts for C objects and use the generated bindings for Rust. [Checked packages](../../core/design/packages.md) · [Core host admission](../../core/spec/SPEC.md#vc-013)
 
+To call `ambient_f32_add` from a logical procedure in a package, select
+`ambient_f32` from `std`. In the final host manifest, set
+`trust = ["std@1/ambient_f32.vive"]` under `[native]`. The addition uses
+the caller’s rounding mode and can set sticky flags or trap on an
+enabled exception. If the entry also reaches an ordinary `fp.add`,
+its wrapper checks for deterministic
+floating-point controls before executing either operation. See the
+[paired rule and rounding example](../../core/spec/SPEC.md#declaring-ambient-operations).
+
 A status-only Core C export in the default pointer ABI returns `bool` without result pointers and spells an empty parameter list `(void)`. Preflight checks the views, and each exit follows its declared write and refusal rules. Surface scalar exports publish scalar words or a tag and payload. The optional Core C11 struct carrier places its call status alongside the word results. A successful call can carry a Surface `Err`. Check the call status before interpreting the outcome tag. [Core host results](../../core/bench/host-results/README.md)
+
+**Calling a Core assembly leaf.** A leaf can provide several implementations
+of one checked frame. For example, `target x86_64 cpu.avx512f cpu.avx512cd`
+requires both features at runtime. The first matching alternative in source
+order runs. If none qualifies, the leaf refuses and the caller can take a
+portable path. Grant the declaring module's `asm:` origin in `[native].trust`
+when building the package. [Core assembly rules](../../core/spec/SPEC.md#native-assembly)
 
 Core rejects C11 keywords as foreign symbols and granted destructor symbols. Sparse storage reserves the exact helper names `vv_slots_find` and `vv_slots_mask`. Banked and copied-owner wrappers also reserve `vive_allocation_policy`. Choose another `vive_` wrapper symbol when migrating a conflicting export. Target admission and declaring-module grants apply independently of the generated Core name. [Core symbol rules](../../core/spec/SPEC.md#vc-013)
 
-**Native arithmetic.** A framed declaration such as `private ambient scale f32.region_expr x0 * from_i32(x1)` permits target arithmetic in a checked loop. The signed input must fit its width. Use `private ambient energy f64.region_expr ordered x0 + x1*x1` for an ordered recurrence, including an accumulator stored in a byte view. The target compiler's policy controls multiply-add contraction. Core checks the loop's access bounds and input widths before entering the native region. If those checks cannot establish the required geometry, execution uses the ordinary checked worker. Private `lrint` and `llrint` expressions return integers under the native rounding environment and target C widths. Core's native module selection and private typed assembly require authority from the declaring module. These are Core target capabilities. [Arithmetic policy](../../core/spec/SPEC.md#native-loop-arithmetic) · [Target admission](../../core/spec/SPEC.md#vc-013)
+**Native arithmetic.** A framed declaration such as `private ambient scale f32.region_expr x0 * from_i32(x1)` permits target arithmetic in a checked loop. The signed input must fit its width. Use `private ambient energy f64.region_expr ordered x0 + x1*x1` for an ordered recurrence, including an accumulator stored in a byte view. The target compiler controls multiply-add contraction and the exception flags raised by a comparison in the data pass. For example, a vectorized less-than on a quiet NaN can set `FE_INVALID` while producing 0. Core checks the loop's access bounds and input widths before entering the native region. If those checks cannot establish the required geometry, execution uses the ordinary checked worker. [Native loop arithmetic](../../core/spec/SPEC.md#native-loop-arithmetic)
+
+Private `lrint` and `llrint` expressions return integers under the native rounding environment and target C widths. Core's native module selection and private typed assembly require authority from the declaring module. These are Core target capabilities. [Target admission](../../core/spec/SPEC.md#vc-013)
 
 ### Rust bindings and owned values
 
@@ -3960,6 +3989,14 @@ A host can build a package's `[exports]` from C sources with
 lists the generated units and required runtime sources. C and C++ callers
 include `package.h` and use the same C ABI and provider grants.
 
+To expose a procedure's checked body to a C or C++ compiler, add its
+exported C symbol to `inline` under `[native]` in `vive.toml`. For
+`scale = "vive_scale"` under `[exports]`, use `inline = ["vive_scale"]`.
+Core checks the entire set of reachable workers, including any ambient
+grants, before emitting the header. A direct `vive_scale(x, &out)` call
+uses the header body. Taking `&vive_scale` uses the library symbol.
+[Eligible workers and caller requirements](../../core/spec/SPEC.md#native-export-metadata)
+
 **Native projects.** A root `vive.toml` can select programs in `[bin]` and tests in `[test]`. Each entry takes no inputs. Success with no result exits zero. A single result word supplies an exit code from 0 to 255. Refusal and larger values exit 1. The host supplies arguments as bytes. A `std` dependency selects installed modules. Foreign authority still comes from the final host. [Project commands](../../core/design/packages.md) · [Formatting and serialization](../../core/std/serialization.md)
 
 The [OS library](../../core/std/os.md) uses mobile resources for files, TCP streams and child processes. Close consumes a stream on either exit. Wait consumes a child. Refusal outputs carry platform errno. Full transfers can fail after a visible prefix. The provider and OS implement the system calls. The scheduler certificate supplies no guarantee of disk durability or network completion.
@@ -4052,6 +4089,8 @@ mode mismatch identifies the formal and the required argument form.
 The CLI decodes integer arguments before checking their declared domains. A domain with a negative lower bound uses a signed 64-bit carrier. Other domains use an unsigned 64-bit carrier. A bare unsafe number, a quoted small integer, a fractional number, a malformed decimal string or an integer outside the carrier is an input error (`S_INPUT`, exit status 2). Bool requires a JSON boolean. A well-encoded input can still fail the entry's domain check.
 
 Surface applies this encoding to public API data before fingerprinting, Core query reports, editor and context metadata, CLI results and integer fields in source maps. Existing safe integer encodings and their fingerprints are stable. Text and null retain their JSON types. The checker uses exact integers internally. The C and Rust ABI and [standalone observation executables](#s-build-001) carry raw Core words. `run` decodes the word using the declared result type before formatting the JSON value. For example, the unsigned word 2⁶⁴−1 represents −1 in a [signed result](#s-numeric-005). [Wire implementation](../../core/Vive/Surface/Driver/Wire.lean) · [Full-word and JavaScript cases](../tests/numeric/full-word/README.md)
+
+For a scalar signature, the [binding theorem](../../proofs/lean/ViveProofs/Wire/Arguments.lean) characterizes exactly which decoded JSON arrays the driver accepts. The [rejection theorem](../../proofs/lean/ViveProofs/Wire/Diagnostics.lean) places every invalid input at the declaration site with code `S_INPUT`. When a successful observation carries the word of a parameter of the same type, the [result theorem](../../proofs/lean/ViveProofs/Wire.lean) recovers the original JSON value.
 
 #### Inspect a package's public callables
 

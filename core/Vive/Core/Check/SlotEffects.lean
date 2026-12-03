@@ -29,6 +29,9 @@ private def readWord (d : Proc) (slot : Nat → Slot) (s : Live) : Arg → Resul
 
 private def mark (s : Live) (i : Nat) (live : Bool) : Live := s.set! i (if live then .live else .vacant)
 
+@[simp] private theorem mark_size (s : Live) (i : Nat) (live : Bool) :
+    (mark s i live).size = s.size := by simp [mark,Array.set!]
+
 /-- Straight-line scalar assignments often leave occupancy unchanged. Share
     that state with the predecessor instead of copying the entire frame. -/
 private def updateMark (s : Live) (i : Nat) (live : Bool) : Live :=

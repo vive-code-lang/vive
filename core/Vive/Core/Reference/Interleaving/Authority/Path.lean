@@ -74,8 +74,8 @@ inductive Step (p : Checked) (task : Task) (w : World) : Option Action → Task 
       (ran : Hosted.step driver p cfg policy tick (w,host) task admit = .ok (t,v,after)) :
       Step p task w (selected cfg tick task) t v
 
-theorem Ready.advance {w : World} (state : Ready plan id w.protocols d q t) (valid : (model id).world w.protocols)
-    (step : Step p t w mark u v) : Move plan id d q mark w.protocols u v.protocols := by
+theorem Ready.advance {w : World} (state : Ready plan id w.protocols d q t cursor) (valid : (model id).world w.protocols)
+    (step : Step p t w mark u v) : Move plan id d q mark w.protocols u v.protocols cursor := by
   cases step with
   | stock ran => exact state.step valid ran
   | provider ran => exact state.hosted_step valid ran
@@ -135,6 +135,6 @@ theorem Ready.path {w : World} (state : Ready plan id w.protocols d q t) (valid 
   | next turn rest ih =>
     obtain ⟨mid,world,change,seen⟩ := state.advance valid turn
     obtain ⟨done_,trace,effect⟩ := ih mid world
-    exact ⟨done_,trace.prepend valid seen,compose change effect⟩
+    exact ⟨done_,trace.prepend valid seen,compose change.1 effect⟩
 
 end Vive.Core.Reference.Interleaving.Authority

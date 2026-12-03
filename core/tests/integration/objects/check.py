@@ -15,7 +15,7 @@ SOURCE = HERE / 'packets.vive'
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        names = ['make', 'sample', 'lookup', 'roundtrip', 'reserve']
+        names = ['make', 'sample', 'lookup', 'mark', 'roundtrip', 'reserve']
         pairs = [a for n in names for a in (n, 'vive_' + n)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         storage = HERE / 'storage.vive'

@@ -18,7 +18,7 @@ private theorem here : (withEntry g q).findProc? q.decl.name = some q := by
 structure Expansion (commands : Result Script) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc) where
   script : Script
   parsed : commands = .ok script
-  schedule : Schedule script ctx
+  schedule : Schedule script ctx graph
   proc : CheckedProc
   layout : script.interpret ctx graph = .ok proc
   ordered : Order.Valid ⟨script,ctx,graph,schedule⟩ q
@@ -37,7 +37,7 @@ def certifyCommands (ctx : Selection.Context) (graph : Checked) (q : CheckedProc
   match commands with
   | .error e => throw e
   | .ok script =>
-    let schedule ← script.schedule ctx
+    let schedule ← script.schedule ctx graph
     match h : script.interpret ctx graph with
     | .error e => throw e
     | .ok proc =>

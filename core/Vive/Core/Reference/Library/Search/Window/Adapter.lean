@@ -92,7 +92,7 @@ private def directOut (q : Query) : Frame := #[.object .child,arg .key] ++ field
 
 private def summary (d : Direct p proc q) (public_ : q ≠ .binary) :
     Summary (env q (status := .ready)) p (entry (env q) proc (directArgs q)) m :=
-  ⟨true,directOut q,m,d.steps,false,fun x => by
+  ⟨true,directOut q,m,⟨d.steps,0⟩,false,fun x => by
     have before : (env q x).slots (directArgs q) = q.args x.child x.key := by
       simp [directArgs,Env.slots,Env.value,Query.args,arg,env,Env.number]
     have after : (env q x).slots (directOut q) = q.out x.child x.key := by
@@ -194,7 +194,7 @@ private def validate [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q :
     (if valid then out params q else args params q) valid (!valid)
 
 private theorem Admitted.success (a : Admitted p proc q params .ready) (d : Sample .ready)
-    (enough : a.steps ≤ n) :
+    (enough : a.cost.fixed ≤ n) :
     Returns p d.policy n (Machine.frame proc (inputs params q d.parent d.first d.last d.key)) d.memory
       true (outputs params q d.parent d.child d.first d.last d.key) d.memory := by
   have h := (a.executes d).extend enough
@@ -203,7 +203,7 @@ private theorem Admitted.success (a : Admitted p proc q params .ready) (d : Samp
   exact h
 
 private theorem Admitted.refused (a : Admitted p proc q params state) (d : Sample state) (bad : state ≠ .ready)
-    (enough : a.steps ≤ n) :
+    (enough : a.cost.fixed ≤ n) :
     let args := inputs params q d.parent d.first d.last d.key
     Returns p d.policy n (Machine.frame proc args) d.memory false args d.memory ∧
       Preflight d.policy (Machine.frame proc args) d.memory := by
@@ -223,7 +223,7 @@ def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Query) 
   let reversed ← validate p proc q params .reversed
   let beyond ← validate p proc q params .beyond
   let ready ← validate p proc q params .ready
-  return ⟨shape.down,max ready.steps (max reversed.steps beyond.steps),by
+  return ⟨shape.down,max ready.cost.fixed (max reversed.cost.fixed beyond.cost.fixed),by
     intro parent child fit sorted key first last selected policy m
     exact ready.success ⟨parent,child,fit,key,first,last,⟨selected,sorted⟩,policy,m⟩ (by omega),by
     intro parent fit key first last failed policy m

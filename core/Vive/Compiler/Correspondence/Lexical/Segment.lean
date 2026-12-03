@@ -1,53 +1,81 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Target
+import Vive.Compiler.Correspondence.Lexical.Dispatch
+import Vive.Compiler.Correspondence.Lexical.Prediction
 
-/-! Validate a straight-line region and its alternative exits. Each
-    successor can stop at an independently checked continuation.
-    Reaching the same instruction twice belongs to a loop obligation. -/
+/-! Check a segment of the physical worker up to its next lexical
+    boundary. Silent instructions update facts and places. A call
+    requires an independently predicted request at the same point. -/
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.Reference
-open Region.Reference (Span)
+open Region.Reference (World activation Local)
 
-abbrev Goal := Inputs → Site → Slots → Prop
+def Endpoint.presence (w : Worker) (out : Endpoint) (world : World σ) (x : Region.Reference.State σ) :=
+  ∃ site slots, out.holds w site slots ∧ x = site.pack w.proc slots world
 
-def Settled (q : CheckedProc) (goal : Goal) (x : Node) : Prop :=
-  ∀ {v s}, x.state.Valid v s q.decl.slots.length → goal v x.site s
+def Delivers (w : Worker) (f : Scope → Computation α) (post : α → Endpoint) (cost : Nat) (j : Journal) (x : Node) :=
+  ∀ {v slots} (σ : Type) p policy (oracle : Provider.Oracle σ) calls meaning world,
+    Agreement w.imports p policy oracle calls meaning → x.state.Valid v slots w.proc.decl.slots.length →
+    Follows (activation p policy oracle calls) meaning (j.resume f v) world (x.site.pack w.proc slots world)
+      (fun a => (post a).presence w) cost
 
-def Delivers (q : CheckedProc) (goal : Goal) (minimum : Nat) (x : Node) : Prop :=
-  ∀ {v s}, x.state.Valid v s q.decl.slots.length → ∃ n y t, goal v y t ∧ minimum ≤ n ∧
-    ∀ p policy m, Span p policy n (x.site.target q s m) (y.target q t m)
+variable {w : Worker} {j : Journal} {x : Node} {f : Scope → Computation α} {post : α → Endpoint}
 
-private theorem finish (h : Settled q goal x) : Delivers q goal 0 x :=
-  fun seen => ⟨0,_,_,h seen,Nat.le_refl _,fun _ _ _ => .nil⟩
+private def finish (w : Worker) (reify : Reify f post) (j : Journal) (x : Node) :
+    Result (PLift (Delivers w f post 0 j x)) := do
+  let ⟨.done end_,h⟩ ← reify j x.state.facts | throw "unanswered request at boundary"
+  let out ← end_.check w x
+  return ⟨by
+    intro v slots σ p policy oracle calls meaning world _ valid
+    obtain ⟨a,eq,post⟩ := h v valid.facts
+    rw [eq]
+    apply Follows.done
+    exact ⟨x.site,slots,post ▸ out.down valid,rfl⟩⟩
 
-private theorem visit (m : Move q pc s)
-    (valid : ∀ next ∈ m.children, Delivers q goal (minimum-1) next) :
-    Delivers q goal minimum (.here pc s) := by
-  intro v t seen
-  obtain ⟨next,inside,u,facts,first⟩ := m.valid seen
-  obtain ⟨n,y,w,res,bnd,rest⟩ := valid next inside facts
-  exact ⟨n+1,y,w,res,by omega,fun p policy m => .next (first p policy m) (rest p policy m)⟩
+private theorem visit (m : Move w.proc pc s)
+    (valid : ∀ next ∈ m.children, Delivers w f post (cost-1) j next) :
+    Delivers w f post cost j (.here pc s) := by
+  intro v slots σ p policy oracle calls meaning world ok seen
+  obtain ⟨c,mem,t,after_,exec⟩ := m.valid seen
+  have ran := exec p policy world.1
+  apply Follows.advance (y := c.site.pack w.proc t world)
+  · exact fun h => h
+  · exact Local.direct (.ordinary ran) c.site.zero
+  · intro tr z r
+    exact Local.unique ran c.site.zero r
+  · exact valid c mem _ _ _ _ _ _ _ ok after_
 
-def verifyAll {P : α → Prop} (check : (x : α) → Result (PLift (P x))) :
-    (xs : List α) → Result (PLift (∀ x ∈ xs, P x))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let p ← check x
-    let q ← verifyAll check xs
-    return ⟨List.forall_mem_cons.mpr ⟨p.down,q.down⟩⟩
+private theorem requested (ready : Expected j f post s.facts (.pending n args)) (d : Dispatch w pc s n args)
+    (next : ∀ b, Delivers w f post (cost-1) (j.reply b) (d.next b)) :
+    Delivers w f post cost j (.here pc s) := by
+  intro v slots σ p policy oracle calls meaning world ok seen
+  obtain ⟨k,eq⟩ := ready v seen.facts
+  rw [eq]
+  apply d.issue ok seen
+  rintro out x _ ⟨slots,h,rfl⟩
+  have called := next out.isSome _ _ _ _ _ _ x ok h
+  rwa [Journal.respond eq out] at called
 
-def search (q : CheckedProc) (goal : Goal) (accept : (x : Node) → Result (PLift (Settled q goal x)))
-    (stops : List Nat) (fuel minimum : Nat) (x : Node) : Result (PLift (Delivers q goal minimum x)) := do
+private def calling (q : CheckedProc) (pc : Nat) :=
+  q.code[pc]? matches some (.step (.call ..) ..)
+
+def search (w : Worker) (read : Reify f post) (stops : List Nat) (fuel minimum : Nat) (j : Journal) (x : Node) :
+    Result (PLift (Delivers w f post minimum j x)) := do
   let boundary := match x.site with | .stop _ => true | .here pc => stops.contains pc
   if ok : minimum = 0 then
     if boundary then
-      let h ← accept x
-      return ⟨ok ▸ finish h.down⟩
+      let h ← finish w read j x
+      return ⟨ok ▸ h.down⟩
   match fuel, x with
   | 0, _ => throw "cycle before the next lexical boundary"
   | k+1, ⟨.here pc,s⟩ =>
-    let m ← Move.read q pc s
-    let all ← verifyAll (search q goal accept stops k (minimum-1)) m.children
+    if calling w.proc pc then
+      let ⟨.pending n args,h⟩ ← read j s.facts | throw s!"no source request at PC {pc}"
+      let d ← Dispatch.read w pc s n args
+      let y ← search w read stops k (minimum-1) (j.reply true) (d.next true)
+      let z ← search w read stops k (minimum-1) (j.reply false) (d.next false)
+      return ⟨requested h d (fun b => Bool.casesOn b z.down y.down)⟩
+    let m ← Move.read w.proc pc s
+    let all ← verifyAll (search w read stops k (minimum-1) j) m.children
     return ⟨visit m all.down⟩
   | _, ⟨.stop _,_⟩ => throw "no step before a terminal exit"
 

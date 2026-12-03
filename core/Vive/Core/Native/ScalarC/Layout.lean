@@ -4,17 +4,25 @@ import Vive.C.Scalar.Worker
 namespace Vive.Core.Native.ScalarC.Workers
 open Vive.C.Scalar
 
+/-- Lowering names the outer locals after their original slot number,
+    and can omit an unobserved intermediate entirely. -/
+def localIndex? (v : Variable) : Option Nat :=
+  if v.name.startsWith "s" then (v.name.drop 1).toNat? else none
+
+def binding (w : Worker) (slot : Nat) : Option Variable :=
+  w.params[slot]? <|> w.locals.find? (localIndex? · == some slot)
+
 def layout (w : Worker) : Homes :=
-  ⟨fun i => (w.vars[i]?).map Variable.place, fun _ => false⟩
+  ⟨fun i => (binding w i).map Variable.place, fun _ => false⟩
 
 def storage (ty : Ty) : Option CType :=
   ty.intDomain?.map fun d => .fixed d.rep
 
 abbrev Signature (q : CheckedProc) (w : Worker) :=
   q.decl.args.map (storage ·.ty) = w.params.map (some ·.ty) ∧
-  q.decl.locals.map (storage ·.ty) = w.locals.map (some ·.ty)
+  ∀ v ∈ w.locals, (localIndex? v).any fun i => w.params.length ≤ i && i < q.decl.slots.length
 
-abbrev HasType (w : Worker) (i : Nat) (ty : CType) := (w.vars[i]?).map Variable.ty = some ty
+abbrev HasType (w : Worker) (i : Nat) (ty : CType) := (binding w i).map Variable.ty = some ty
 
 def ArgType (w : Worker) (r : IntRep) : Arg → Prop
   | .lit n => intWord (r.decode n) = n

@@ -115,12 +115,15 @@ fn caller(edit lane:mutbytes, val n) -> x y end
   lane[i] = move i
   for j in n..tick(edit n)? +% 1
     lane[0] = j
+  pos = 1
+  write lane[edit pos] u8(tick(edit pos)?)
+  lane[3] = pos
   return lhs,rhs,n
 """, [BYTE, c.c_size_t, WORD])
     data = (c.c_uint8 * 5)()
     result = observe(fn, data, len(data), 1)
     assert result == (2, 4, 6), result
-    assert list(data) == [5, 0, 2, 0, 4]
+    assert list(data) == [5, 1, 2, 2, 4], list(data)
 
 
 def check_window_expressions(work):
@@ -344,30 +347,9 @@ fn caller(x select_check) -> low high rest
 
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
-        (work / "data.vive").write_text('table values u16 offsets starts u8\n  257 2\n  5 8 13\nend\n')
-        fn = export(work, """import data.vive
-places: word
-private table letters u8 offsets boundaries u8
-  "x"
-  ""
-  "ab"
-end
-private fn visit(index, edit seen total)
-  for value in values.rows[index]
-    seen +%= 1
-    if value == 2 continue
-    total +%= value
-private fn read(index, edit byte)
-  byte = letters[index]
-fn caller(index) -> seen total byte
-  seen, total, byte = 0, 0, 99
-  on fail goto done
-  visit(index, edit seen, edit total)?
-  for value in letters.rows[index]
-    total +%= value
-  read(index *% 4, edit byte)?
-  done:
-""", [WORD])
+        fixtures = Path(__file__).with_name("table_rows")
+        (work / "data.vive").write_text((fixtures / "data.vive").read_text())
+        fn = export(work, (fixtures / "caller.vive").read_text(), [WORD])
         for index, expected in [(0, (2, 377, 120)), (1, (3, 26, 99)),
                                 (2, (0, 0, 99)), (2**64 - 1, (0, 0, 99))]:
             assert observe(fn, index) == expected

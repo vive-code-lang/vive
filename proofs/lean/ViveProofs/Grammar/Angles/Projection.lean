@@ -114,4 +114,45 @@ theorem project_ref (closed : Closed g) (h : check (rules g) (vocabulary v) (.re
     check g v (.ref name) (xs.map Mark.token) t :=
   project_check closed (by simp [Rule.symbols]) h
 
+private theorem keep (xs : List Token) : Expansion xs (xs.map Mark.raw) := by
+  induction xs with
+  | nil => exact .nil
+  | cons _ _ ih => exact .keep ih
+
+private theorem retain (closed : Closed g) (h : Grammar.Derives g v r xs) (pr : Projects p r) :
+    Grammar.Derives (rules g) (vocabulary v) p (xs.map Mark.raw) := by
+  induction h generalizing p with
+  | literal lit =>
+    cases pr with
+    | literal => exact .literal lit
+    | close => exact .token lit
+  | token lex =>
+    cases pr with
+    | token ne => exact .token (by simpa [vocabulary,ne] using lex)
+  | @ref name body xs hit _ ih =>
+    cases pr
+    have found : (rules g).lookup name = some (if closes name then mark body else body) := by
+      simp [lookup_roles,hit]
+    obtain ⟨_,eq,roles⟩ := projects_ref closed found
+    cases Option.some.inj (eq.symm.trans hit)
+    exact .ref found (ih roles)
+  | seq _ _ l r =>
+    cases pr with
+    | seq a b => rw [List.map_append]; exact .seq (l a) (r b)
+  | left _ ih => cases pr with | alt a b => exact .left (ih a)
+  | right _ ih => cases pr with | alt a b => exact .right (ih b)
+  | absent => cases pr; exact .absent
+  | nil => cases pr; exact .nil
+  | present _ ih => cases pr with | optional a => exact .present (ih a)
+  | more _ _ h ih =>
+    cases pr with
+    | many a => rw [List.map_append]; exact .more (h a) (ih (.many a))
+
+/-- A derivation on the original tokens is also a derivation in the
+angle-aware grammar, by keeping every token intact. -/
+theorem Derives.original (closed : Closed g) (h : Grammar.Derives g v (.ref name) xs) :
+    Derives g v (.ref name) xs := by
+  refine ⟨_,keep xs,retain closed h .ref,?_⟩
+  simpa [List.map_map,Function.comp_def,Mark.token] using h
+
 end ViveProofs.Grammar.Angles

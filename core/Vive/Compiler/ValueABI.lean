@@ -1,10 +1,26 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Preflight
+import Vive.Compiler.ValueABI.Codec
 
 /-! Preflight of public value inputs in the selected Core procedure and
 the worker graph prepared for a native export. -/
 namespace Vive.Compiler.ValueABI
 open Core
+
+/-- At the declared arity, both workers take the valid-input path
+exactly for canonical encodings of a mathematical value. -/
+theorem Signature.encoding_iff (layout : Signature env fn) (arity : xs.length = layout.inputs.width) :
+    layout.legal (words xs) ↔ ∃ v, layout.inputs.encode? v = some xs := by
+  change layout.inputs.legal (words xs) 0 ↔ _
+  rw [layout.inputs.legal_iff layout.parameters.valid, ← arity, word_window]
+  exact ⟨fun ⟨v,h⟩ => ⟨v,h.serialize⟩, fun ⟨v,h⟩ => ⟨v, Shape.encode_sound h⟩⟩
+
+/-- The check has access to exactly the raw words belonging to the
+declared input. Its decision coincides with decoding that array. -/
+theorem Signature.decode_iff (layout : Signature env fn) (arity : xs.length = layout.inputs.width) :
+    layout.legal (words xs) ↔ (layout.inputs.decode? xs).isSome := by
+  rw [layout.encoding_iff arity,Option.isSome_iff_exists]
+  exact exists_congr (fun _ => layout.inputs.roundtrip layout.parameters.valid)
 
 /-- Both workers perform precisely the expected ordered comparisons.
 On a legal input they enter their respective continuations. A malformed

@@ -13,8 +13,8 @@ variable {k : Continuation} {test x y : Expr} {no : String}
 theorem execute_append (xs ys : List Action) : execute addr (xs ++ ys) k = execute addr xs (execute addr ys k) :=
   List.foldr_append
 
-theorem execute_cons (a : Action) (xs : List Action) :
-    execute addr (a :: xs) k = a.exec addr (execute addr xs k) := rfl
+theorem execute_cons (a : Action) (xs : List Action) (s : State) :
+    execute addr (a :: xs) k s = a.exec addr (execute addr xs k) s := rfl
 
 theorem execute_nil : execute addr [] k = k := rfl
 

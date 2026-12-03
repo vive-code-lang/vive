@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Tables
+import Vive.Core.Native.ScalarC.Division
 import Vive.Core.Instantiation.Callees
 import Vive.C.Scalar.Worker
 
@@ -7,7 +8,7 @@ import Vive.C.Scalar.Worker
 # Translation validation for a scalar C worker
 
 The parser supplies the function's real parameter and local declarations.
-Their order determines physical homes. At every paired Core PC and C
+Parameter positions and local names determine logical slots. At every paired Core PC and C
 label, the checker compares the operation, values, and both successors.
 The table of pairs contains the entry and is closed under the required
 successors. A loop needs one pair per label.
@@ -26,20 +27,22 @@ inductive Copy : Op → Nat → Nat → Bool → Prop where
   | move : Copy (.move src dst) src dst true
 
 inductive Rule (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
+  | division (h : Division.Certifies w pcs q r x y yes no b) : Rule w pcs (.step (.divmod q r x y) yes no) b
+  | word (h : WordRule w pcs i b) : Rule w pcs i b
   | ret : Rule w pcs (.ret ok) (.ret ok)
   | jump (next : pc ∈ pcs) : Rule w pcs (.jump pc) (jump pc)
   | integer (typed : Types w op dst x y) (c : ScalarC.Certificate (layout w) op x y dst
       (C.label yes) (C.label no) (some fragment)) (ok : yes ∈ pcs) (err : no ∈ pcs) :
       Rule w pcs (.step (.scalar dst (.integer op x y)) yes no) (.transfer fragment)
-  | copy (op : Copy i src dst move) (left : w.vars[src]? = some x) (right : w.vars[dst]? = some y)
+  | copy (op : Copy i src dst move) (left : binding w src = some x) (right : binding w dst = some y)
       (same : x.ty = y.ty) (ok : yes ∈ pcs) : Rule w pcs (.step i yes no) (copy x y yes)
   | clear (ok : yes ∈ pcs) : Rule w pcs (.step (.clear dst) yes no) (jump yes)
-  | table (found : w.vars[i]? = some v) (typed : v.ty = .u64) (size : t.words.size < 2^64)
+  | table (found : binding w i = some v) (typed : v.ty = .u64) (size : t.words.size < 2^64)
       (ok : yes ∈ pcs) (err : no ∈ pcs) : Rule w pcs (.step (.lookup i t) yes no) (.transfer (lookup v t yes no))
 
 private def checkCopy (w : Worker) (pcs : List Nat) (op : Copy i src dst move) (b : Block) (yes no : Nat) :
     Option (PLift (Rule w pcs (.step i yes no) b)) :=
-  match left : w.vars[src]?, right : w.vars[dst]? with
+  match left : binding w src, right : binding w dst with
   | some x,some y =>
     if h : x.ty = y.ty ∧ yes ∈ pcs ∧ copy x y yes = b then
       some ⟨h.2.2 ▸ Rule.copy op left right h.1 h.2.1⟩
@@ -48,6 +51,8 @@ private def checkCopy (w : Worker) (pcs : List Nat) (op : Copy i src dst move) (
 
 def checkRule (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PLift (Rule w pcs i b)) :=
   match i,b with
+  | .step (.divmod q r x y) yes no,b =>
+    if h : Division.Certifies w pcs q r x y yes no b then some ⟨.division h⟩ else none
   | .ret value,b =>
     if same : Block.ret value = b then some ⟨same ▸ Rule.ret⟩ else none
   | .jump j,b =>
@@ -62,13 +67,13 @@ def checkRule (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PL
   | .step (.clear _) yes _,b =>
     if h : yes ∈ pcs ∧ jump yes = b then some ⟨h.2 ▸ Rule.clear h.1⟩ else none
   | .step (.lookup i t) yes no,.transfer actual =>
-    match found : w.vars[i]? with
+    match found : binding w i with
     | some v =>
       if h : v.ty = .u64 ∧ t.words.size < 2^64 ∧ yes ∈ pcs ∧ no ∈ pcs ∧ lookup v t yes no = actual then
         some ⟨h.2.2.2.2 ▸ Rule.table found h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
       else none
     | none => none
-  | _,_ => none
+  | i,b => (checkWord w pcs i b).map (fun h => ⟨.word h.down⟩)
 
 abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
   ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule w pcs i b
@@ -109,7 +114,8 @@ def outside? (q : CheckedProc) : Option (Option Nat × String) := Id.run do
   for (ins,pc) in q.reachable.toOption.getD [] do
     let supported := match ins with
       | .ret _ | .jump _ | .step (.scalar _ (.copy _)) .. | .step (.move ..) .. | .step (.clear _) .. => true
-      | .step (.lookup ..) .. => true
+      | .step (.lookup ..) .. | .step (.divmod ..) .. => true
+      | .step (.set ..) .. | .step (.bin ..) .. | .step (.cmp ..) .. | .step (.select ..) .. => true
       | .step (.scalar _ (.integer op ..)) .. => op.fn.checked
       | _ => false
     if !supported then return some (some pc, "instruction outside the scalar C rules")

@@ -3,6 +3,7 @@ import Vive.Compiler.ValueABI
 import Vive.Compiler.Load
 import Vive.Compiler.Correspondence.Sources
 import Vive.Core.Native
+import ViveProofs.ABI.Tuple.Publication
 
 /-!
 # Public record inputs (S-RECORD-006 through S-RECORD-008)
@@ -31,8 +32,10 @@ def Request.select (r : Request) (input : Checked) :=
 def Request.prepare (r : Request) (graph : Checked) :=
   Native.prepareCallable graph r.name r.symbol false r.byValue r.policy r.options
 
-structure Certificate (s : Expression.Source) (input : Checked) (r : Request) where
-  layout : ValueABI.Signature s.types s.fn
+structure Prepared (types : Vive.Surface.TypeEnv) (fn : Vive.Surface.CheckedFunction)
+    (input : Checked) (r : Request) where
+  layout : ValueABI.Signature types fn
+  described : ValueABI.signature types fn = .ok layout
   graph : Checked
   selected : ∃ names, r.select input = .ok (graph, names)
   proc : CheckedProc
@@ -43,19 +46,30 @@ structure Certificate (s : Expression.Source) (input : Checked) (r : Request) wh
   workerFound : Native.lookupProc callable.lowering.graph r.name = .ok worker
   validation : ValueABI.Validation layout proc worker
 
-private def get (action : Result α) : Result {x // action = .ok x} :=
+/-- Recover a complete word adapter with the expected arity and result
+style. Direct Surface value inputs are checked in the worker. -/
+def Prepared.adapter {r : Request} (p : Prepared types fn input r) :=
+  Tuple.inspect p.callable.wrapper.code r.symbol r.byValue p.layout.inputs.width p.layout.output.width
+
+abbrev Certificate (s : Expression.Source) := Prepared s.types s.fn
+
+def get (action : Result α) : Result {x // action = .ok x} :=
   match action with
   | .ok x => .ok ⟨x, rfl⟩
   | .error e => .error e
 
-def check (s : Expression.Source) (input : Checked) (r : Request) : Result (Certificate s input r) := do
-  let layout ← ValueABI.signature s.types s.fn
+def prepare (types : Vive.Surface.TypeEnv) (fn : Vive.Surface.CheckedFunction) (input : Checked)
+    (r : Request) : Result (Prepared types fn input r) := do
+  let ⟨layout, described⟩ ← get (ValueABI.signature types fn)
   let ⟨(graph, names), selected⟩ ← get (r.select input)
   let ⟨proc, refFound⟩ ← get (Native.lookupProc graph r.name)
   let ⟨callable, prepared⟩ ← get (r.prepare graph)
   let ⟨worker, workerFound⟩ ← get (Native.lookupProc callable.lowering.graph r.name)
   let validation ← (ValueABI.check layout proc worker).mapError ValueABI.Failure.explain
-  return ⟨layout,graph,⟨names, selected⟩,proc,refFound,callable,prepared,worker,workerFound,validation⟩
+  return ⟨layout,described,graph,⟨names, selected⟩,proc,refFound,callable,prepared,worker,workerFound,validation⟩
+
+def check (s : Expression.Source) (input : Checked) (r : Request) : Result (Certificate s input r) :=
+  prepare s.types s.fn input r
 
 structure File (files : Vive.Source.Files) (r : Request) where
   input : Checked
