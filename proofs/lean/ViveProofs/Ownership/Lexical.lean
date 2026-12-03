@@ -67,6 +67,13 @@ literal assignments on every edge into a successful return. A nested
 count can use that ceiling when an acquiring helper supplies its
 endpoint after settling its own resources.
 
+For successive matches `Marked.Series.pieces_exact` identifies the
+sequence of authored statements. `Exact.Joins.sequence` introduces a
+fresh lexical phase for each piece. Its input vector has the current
+values of the named formals in declaration order. `Exact.Joins.join`
+composes the path to that boundary with the proof of its tail. All
+earlier branches reaching the same join share the tail proof.
+
 `Certificate.equivalence` checks the stronger protocol for the whole
 family. `Exact.progress` checks accessibility of the intervening
 silent transitions. At a loop head, `Exact.Progress.Counter.decreases`

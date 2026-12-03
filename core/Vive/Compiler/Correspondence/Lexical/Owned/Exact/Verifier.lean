@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Forward
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Sequence
 import Vive.Compiler.Correspondence.Lexical.Owned.Reader
 
 /-! Check public headers and lexical continuation protocols for all
@@ -10,19 +11,23 @@ open Core Reference
 open FrameOccupancy.Composition (Inputs)
 variable {g : Checked} {prog : Program}
 
+private def validateScripts (p : Program) (name : String) (g : Checked) (q : CheckedProc) (s : Scripts) :
+    Result (PLift (Marked.Validation q (completeRoles p.contracts (p.contracts name) [] (s.protocol (p.contracts name))) (some g))) :=
+  match s with
+  | .body plan => Marked.validate q (completeRoles p.contracts (p.contracts name) [] plan) (some g)
+  | .series target parts => Joins.validate (some g) q p.contracts (p.contracts name) target parts
+
 private def member (p : Program) (g : Checked) (name : String) (q : CheckedProc) (sel : g.findProc? name = some q) :
     Result (Member p g name q) :=
-  if (p.source name).any (fun body => (Marked.Series.candidate body).isSome) then
-    .error "requires a proof at successive joins"
-  else if local_ : q.decl.nativeLeaf.isSome = false then
+  if local_ : q.decl.nativeLeaf.isSome = false then
     if exec : q.code.all (enabled g q) then
-      match authored : p.plan name with
+      match authored : p.scripts name with
       | none => .error "missing the lexical source protocol"
-      | some body => do
+      | some scripts => do
         let finish ← progress g q
-        let roles := completeRoles p.contracts (p.contracts name) [] body
-        let ok ← Marked.validate q roles (some g)
-        return ⟨sel,local_,body,authored,ok.down,exec,finish.down⟩
+        let ok ← validateScripts p name g q scripts
+        let body := scripts.protocol (p.contracts name)
+        return ⟨sel,local_,body,by simp [Program.plan,authored,body],ok.down,exec,finish.down⟩
     else .error "unsupported operation in a lexical continuation"
   else .error "missing local implementation"
 

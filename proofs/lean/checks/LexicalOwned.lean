@@ -53,6 +53,7 @@ run_cmd do
 
   -- The converse reconstructs each request from public operands.
   let heap := "../../core/bench/algorithms/heap.vive"
+  let repeated := "temporary-words/slot-budget/peer/"
   let countResource := "../../surface/authoring/count-resource/control.vive"
   let quiet := "resources/stack-four/controls/count-single-owner.vive"
   let counted := "collections/counted/candidate.vive"
@@ -64,6 +65,7 @@ run_cmd do
       ("host-fields/captures/text-slice.vive",host,"run"),
       ("numeric/shifts/host.vive",host,"run"),
       ("resources/count-iteration/acquirers/refusals/inner-for-endpoint-in-while/source.vive",countResource,"run"),
+      (repeated ++ "retained-16.vive",dir ++ repeated ++ "provider.vive","run"),
       ("modules/composition/entry.vive",dir ++ "modules/composition/host-provider.vive","compute"),
       ("libraries/utf8/source.vive","../../core/bench/owned-octets/measure.vive","window"),
       ("algorithms/one-head-history/source.vive",heap,"run"),
