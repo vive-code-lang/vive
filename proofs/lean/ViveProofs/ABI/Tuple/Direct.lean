@@ -15,7 +15,7 @@ variable {sig : Vive.Compiler.ValueABI.Signature env fn}
 
 def run (c : Call sig graph root style action) (w : Vive.Compiler.ValueABI.Words)
     (dst : Destinations) (caller : Store) (fuel : Nat) : TupleResult :=
-  runTuple c.text c.body.image.definition.text (args w sig.inputs.width) dst caller fuel
+  runTuple c.text c.body.image.definition.text (args w sig.inputs.width) dst caller fuel c.product.unit.definitions
 
 variable (c : Call sig graph root style action)
 

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.Build
+import Vive.Compiler.Package.Workers
 import Vive.Compiler.Package.Admission
 import Vive.Compiler.Package.Refinements
 import Vive.Core.Native
@@ -104,21 +104,6 @@ private def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
   let decl := {clientSignature (Admission.header q.decl) with nativeLeaf := some call}
   CheckedProc.ofCode decl #[] #[] #[] q.graph.calls
 
-/-- Rebase concrete names on the defining symbol and concrete type arguments.
-    File-local numbers assigned while lowering a different host root cannot
-    affect worker identity or its calling convention. -/
-private def rename (q : CheckedProc) (names : Std.HashMap String String)
-    (sigs : SSA.Signatures) : CheckedProc :=
-  let change := fun n => names.getD n n
-  let decl := {q.decl with
-    name := change q.decl.name
-    callback := q.decl.callback.map fun (n,ts) => (change n,ts)
-    byteMap := q.decl.byteMap.map fun m => {m with mapper := change m.mapper}}
-  let code := q.code.map fun
-    | .step (.call n ts args ws) yes no => .step (.call (change n) ts args ws) yes no
-    | ins => ins
-  {q with decl, graph := SSA.build decl code sigs}
-
 private def recordsFor (program : Checked) (roots : List Ty) : Result (List Record) := do
   let types ← Native.reachableTypes program roots
   let required := Std.HashSet.ofList ((types.filterMap fun | .named n _ => some n | _ => none) ++
@@ -131,38 +116,10 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     (debugDirs? : Option (List (String × String)) := none) (closed := false)
     (selection : Option Selection := none) : Result LinkPlan := do
   let roots := selection.elim (exports.map (·.name)) (·.roots)
-  let (g,named) ← program.specializeRoots roots
-  checkForeignOrigins g trusted
-  checkNativeOrigins g trusted
-  let links := Std.HashMap.ofList (named.map fun (i,n) => (n,i))
-  let providers ← selectedProviders program named
-  let originalBodies := program.proceduresByName
-  let mut names := {}
-  let mut instances : Std.HashMap String ProcInstance := {}
-  let mut bindings : Std.HashMap String (List String) := {}
-  let mut concrete : Std.HashMap String String := {}
-  let mut workers := []
-  let mut published := []
-  for q in g.procs do
-    if !named.isEmpty && !links.contains q.decl.name then continue
-    let inst := links[q.decl.name]?.getD ⟨q.decl.name,[]⟩
-    if let some original := originalBodies[inst.name]? then
-      let selected := (providers.getD q.decl.name []).mergeSort
-      let n := workerSymbol program.records original inst (if inst.types.isEmpty then [] else selected)
-      names := names.insert q.decl.name n
-      instances := instances.insert n inst
-      unless selected.isEmpty do bindings := bindings.insert n selected
-      if inst.types.isEmpty then concrete := concrete.insert inst.name n
-      if q.decl.nativeLeaf.isNone then
-        workers := n :: workers
-        if archiveWorkers.contains inst.name then published := n :: published
-  let change := fun (n : String) => names.getD n n
-  let sigs := SSA.signatures <| g.procs.map fun q => {q.decl with name := change q.decl.name}
-  let g := {g with
-    procs := g.procs.map (rename · names sigs)
-    residentEdits := g.residentEdits.map fun (n,e) => (change n,{e with target := change e.target})}
-  let byName := g.proceduresByName
-  let exportRoot := fun (entry : Export) => concrete[entry.name]!
+  let workers ← Workers.prepare program roots trusted archiveWorkers
+  let g := workers.graph
+  let byName := workers.byName
+  let exportRoot := fun (entry : Export) => workers.root entry.name
   -- Specialization already took the union of the roots. Mixed host/archive
   -- requests need only one further traversal, over the host roots together.
   if exports.all (·.host) then Capabilities.checkCallable g
@@ -195,10 +152,10 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     (dependencies q).isEmpty && q.decl.slots.all fun s => plainValue s.ty
   let nodes := g.procs.map fun q =>
     let n := q.decl.name
-    let inst := instances[n]?
+    let inst := workers.index.instances[n]?
     (n, {source := inst.map (·.name), concrete := inst.any (·.types.isEmpty),
          generatedTypes := if inst.isSome then [] else q.decl.args.map (·.ty),
-         providers := bindings.getD n [],
+         providers := workers.index.bindings.getD n [],
          privateWorker := q.decl.isPrivate, materialized := q.decl.nativeLeaf.isNone,
          scalarLeaf := scalarLeaf q,
          price := importPrice q,
@@ -207,7 +164,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let bankRoots ← match selection with
     | some s => pure s.bankRoots
     | none => if !hostOnly then pure [] else
-        bankComponents nodes (nativeReferences byName (.ofList workers) objects)
+        bankComponents nodes (nativeReferences byName (.ofList workers.index.definitions) objects)
   let observed := Std.HashSet.ofList bankRoots
   let fresh := fun n => hostOnly && !observed.contains n
   let banked := fun n => !fresh n && (env.getD n 0).testBit 0
@@ -222,7 +179,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     | some s => s.boundaries.filter byName.contains
     | none =>
       let (leaves, others) := exports.partition fun e => e.host && scalarLeaf byName[exportRoot e]!
-      objectRoots byName workers (published ++ others.map exportRoot) (leaves.map exportRoot)
+      objectRoots byName workers.index.definitions (workers.index.published ++ others.map exportRoot) (leaves.map exportRoot)
         dependencies objects closed
   let boundaries := Std.HashSet.ofList entries
   let selected := selection.map fun s => Std.HashSet.ofList s.selected
@@ -316,9 +273,8 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     let bodyReads := if entry.headerInline then inlineBodies.map (·.decl.name) else if direct then [root] else []
     uses := (host.symbol,⟨bodyReads,if direct then [] else [root],[]⟩) :: uses
     recipes := host :: recipes
-  let reads := if named.isEmpty then names.toList.map Prod.fst else (Std.HashSet.ofList (named.map (·.1.name))).toList
-  return {units := recipes, reads, nodes, uses, facts := entries.map fun n => (n, fact n),
-          specialized := !named.isEmpty, bankRoots}
+  return {units := recipes, reads := workers.reads, nodes, uses, facts := entries.map fun n => (n, fact n),
+          specialized := !workers.named.isEmpty, bankRoots}
 
 private def publicWorker (l : Native.Lowering) (n symbol : String) : Result String := do
   let q ← l.graph.procedure n

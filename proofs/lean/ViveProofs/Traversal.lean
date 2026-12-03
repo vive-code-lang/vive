@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Iteration.Programs
+import Vive.Compiler.Correspondence.WindowCalls
 import ViveProofs.Surface.Frontend
 
 /-! # Serial range traversal
@@ -19,7 +20,13 @@ import ViveProofs.Surface.Frontend
     `Valid.rowExact` to the marks returned with its range certificate.
     `Valid.authoredRow` identifies this slice with the decoded line at
     the same key in the lexical table declaration. `Chain.rejected`
-    identifies absence of an endpoint. -/
+    identifies absence of an endpoint.
+
+    At a call with a one-byte window, `Frame.Order.Performs.cell`
+    identifies its child descriptor and the worker history. For an
+    ordinary worker `Performs.parent` follows the saved parent back to
+    the caller. `Reference.Machine.leave_window` also identifies the
+    memory resumed after either worker return. -/
 
 namespace ViveProofs.Traversal
 open Vive.Core Reference Vive.Compiler.Correspondence

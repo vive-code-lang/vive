@@ -2,6 +2,7 @@
 import Vive.Compiler.ValueABI.Rendered.Adapter
 import Vive.Compiler.ValueABI.Preflight
 import Vive.Compiler.Rendered.Export
+import Vive.Core.Native.ScalarC.Unit
 import Vive.C.Export
 
 /-!
@@ -17,7 +18,7 @@ open Core
 open Vive.C.Scalar
 
 structure Body (a : TupleAdapter) (n k : Nat) (graph : Checked) (root : String) (u : C.TranslationUnit) where
-  image : Native.ScalarC.Image graph root a.target u
+  image : Native.ScalarC.UnitImage graph root a.target u
   called : a.Calls image.definition.worker
   frame : WordFrame image.proc.decl n k
   vacant : ∀ v ∈ image.proc.decl.locals, v.live = false ∧ v.byteSource.isNone
@@ -25,10 +26,11 @@ structure Body (a : TupleAdapter) (n k : Nat) (graph : Checked) (root : String) 
 
 def inspectBody (a : TupleAdapter) (n k : Nat) (graph : Checked) (root : String) (u : C.TranslationUnit)
     (types := Typing.certify graph root) : Result (Body a n k graph root u) := do
-  let image ← Native.ScalarC.inspectUnit graph root a.target u
+  let typed ← types.mapError (·.reason)
+  let build ← Native.ScalarC.inspectBodies graph root a.target u typed.val
+  let image := build typed.property
   if fits : a.Calls image.definition.worker ∧ WordFrame image.proc.decl n k ∧
       ∀ v ∈ image.proc.decl.locals, v.live = false ∧ v.byteSource.isNone then
-    let typed ← types.mapError (·.reason)
     return ⟨image,fits.1,fits.2.1,fits.2.2,typed.val,typed.property⟩
   throw s!"{a.name}: C worker parameters, results or entry state differ from the word signature"
 

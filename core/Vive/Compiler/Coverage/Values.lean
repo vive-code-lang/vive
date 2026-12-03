@@ -30,7 +30,7 @@ private def valuePreflight (graph : Checked) (q : CheckedProc) (layout : Signatu
          ("loweredContinuation",encode certificate.lowered.continuation.pc)]
 
 private def inputs := [
-  "The public word wrapper and its called worker parse from the same emitted translation unit",
+  "The public word wrapper and its called workers parse from the same emitted translation unit",
   "Every malformed nominal input, including an unknown tag or nonzero padding, refuses for all sufficient worker budgets",
   "For multiple result pointers the wrapper checks each eight-byte extent and rejects every overlap before calling the worker",
   "Success delivers all initialized result words in order. Refusal preserves every caller cell"]
@@ -47,7 +47,8 @@ private def matched := ["ViveProofs.ABI.Tuple.definitions","ViveProofs.ABI.Tuple
 private def describe {sig : Signature env fn} (call : ValueABI.Rendered.Call sig graph root style action)
     (comparison : String) (result : Value) :=
   let report := withField result "comparison" (encode comparison)
-  counted report [("blocks",encode call.body.image.certificate.pcs.length),
+  let certificate := call.body.image.certificate
+  counted report [("blocks",encode certificate.blockCount),("workers",encode certificate.workerCount),
     ("inputWords",encode sig.inputs.width),("resultWords",encode sig.output.width),
     ("destinationChecks",encode call.public_.adapter.ranges.length)]
 
