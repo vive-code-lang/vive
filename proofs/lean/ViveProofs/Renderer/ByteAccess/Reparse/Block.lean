@@ -19,7 +19,7 @@ private theorem header (inner : Phrase n src expr) (power : 1 ≤ n) (no : Nat) 
   obtain ⟨test,atom,rule⟩ := inner
   have first : Lexer.Lexed "if (!(" [.name "if",.symbol "(",.symbol "!",.symbol "("] := Lexer.tokenize_iff.mp rfl
   have last : Lexer.Lexed "))" [.symbol ")",.symbol ")"] := Lexer.tokenize_iff.mp rfl
-  have lead := first.before atom.lexed (p := "(") rfl atom.start
+  have lead := first.followed atom (c := '(') rfl (by decide)
   have close := lead.terminated last (c := ')') (by decide) rfl
   have answer := close.spaced (control no)
   refine ⟨[.name "if",.symbol "(",.symbol "!",.symbol "("] ++ test ++ [.symbol ")",.symbol ")"] ++ labels no,?_,?_⟩

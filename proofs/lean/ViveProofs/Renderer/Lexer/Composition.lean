@@ -68,4 +68,38 @@ theorem number (n : Nat) : Lexed (toString n) [.number n] := by
   rw [List.append_nil] at k
   exact k
 
+/-- A punctuator that cannot begin a longer compound token. -/
+def closed (c : Char) := !(outside ++ pairTokens ++ assigned).any (fun code => code.toList.head? == some c)
+
+private theorem no_extension (h : closed c) (d : Char) :
+    String.singleton c ++ String.singleton d ∉ outside ++ pairTokens ++ assigned := by
+  intro hit
+  have yes : (outside ++ pairTokens ++ assigned).any (fun code => code.toList.head? == some c) = true :=
+    List.any_eq_true.mpr ⟨_,hit,beq_iff_eq.mpr rfl⟩
+  unfold closed at h
+  rw [yes] at h
+  contradiction
+
+theorem followed (ok : closed c) : Boundary (some (.symbol (String.singleton c))) next_ := by
+  cases next_ with
+  | none => rfl
+  | some d =>
+    have bad := no_extension ok d
+    simp only [List.mem_append,not_or] at bad
+    simp [Boundary,stays,bad.1.1,bad.1.2,bad.2]
+
+theorem Lexed.followed (left : Lexed a xs) (right : Lexed b ys)
+    (at_ : xs.getLast? = some (.symbol (String.singleton c))) (ok : closed c) : Lexed (a++b) (xs++ys) :=
+  left.append right (by rw [at_]; exact Lexer.followed ok)
+
+theorem Lexed.group (inside : Lexed src ts) :
+    Lexed ("(" ++ src ++ ")") (.symbol "(" :: ts ++ [.symbol ")"]) := by
+  have first : Lexed "(" [.symbol "("] := tokenize_iff.mp rfl
+  have before := first.followed inside (c := '(') rfl (by decide)
+  exact before.append (tokenize_iff.mp rfl) (separated _ (c := ')') (by decide))
+
+theorem Lexed.operator (first : Lexed left ts) (middle : Lexed op [.symbol op]) (second : Lexed right us) :
+    Lexed (left ++ " " ++ op ++ " " ++ right) (ts ++ .symbol op :: us) := by
+  simpa using (first.spaced middle).spaced second
+
 end ViveProofs.Renderer.Lexer
