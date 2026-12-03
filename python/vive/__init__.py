@@ -11,6 +11,7 @@ _ROOT = Path(__file__).resolve().parent
 compiler = _ROOT / "libexec/vive/bin/compiler"
 runtime = _ROOT / "runtime"
 stdlib = _ROOT / "std"
+cmake = _ROOT / "Vive.cmake"
 
 
 def _package(*args):
@@ -28,6 +29,14 @@ def build(project: str | Path, output: str | Path, *, kind: str = "shared",
         if value is not None:
             args.extend((option, value))
     command, env = _package(*args)
+    return json.loads(subprocess.run(command, env=env, check=True, capture_output=True, text=True).stdout)
+
+
+def export_package(project: str | Path, directory: str | Path, *,
+                   cache: str | Path | None = None) -> dict:
+    """Emit package.h and C units for manifest exports. Return units, runtime and inputs."""
+    options = [] if cache is None else ["--cache", cache]
+    command, env = _package("emit", project, "-o", directory, *options)
     return json.loads(subprocess.run(command, env=env, check=True, capture_output=True, text=True).stdout)
 
 

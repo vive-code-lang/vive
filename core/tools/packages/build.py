@@ -1,6 +1,7 @@
 """Incremental Core package admission, native compilation and linking."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ import distribution
 import planning
 from admission import admit, public_contracts
 from cache import CacheRace, Store, file_stamps, publish, stamp
+from native_build_inputs import publish_if_changed
 from compiler import execute, package_compiler, write
 from manifest import encode, lock, resolve
 
@@ -46,6 +48,22 @@ def exported_member(pkg, image, name):
     if local in api.get('core', {}):
         return api['core'][local]
     raise ValueError(f'{pkg.path}: unknown or private export {name}')
+
+
+def native_toolchain(args):
+    cc = shutil.which(args.cc)
+    if not cc:
+        raise ValueError(f"C compiler {args.cc!r} was not found")
+    flags = ["-std=c11", "-fPIC", "-O3" if args.profile == "release" else "-O0", "-I", str(CORE / "runtime")]
+    if args.thinlto:
+        flags.append("-flto=thin")
+    if args.target:
+        flags.append("--target=" + args.target)
+    flags.extend(args.cflag)
+    native_config = [cc, stamp(cc), flags, platform.system(), platform.machine(),
+                     os.environ.get("MACOSX_DEPLOYMENT_TARGET"), os.environ.get("SDKROOT"),
+                     file_stamps(sorted((CORE / "runtime").glob("*.h")))]
+    return cc, flags, native_config
 
 
 def build(args, packages, store, work, compiler, compiler_id):
@@ -112,18 +130,8 @@ def build(args, packages, store, work, compiler, compiler_id):
             raise ValueError(f"{args.program}: a program takes no inputs and returns at most one word")
         sources["program"] = (["-DVV_STATUS"] if formals else []) + (["-DVV_OS"] if "os" in sources else [])
     runtime = CORE / "runtime"
-    cc = shutil.which(args.cc)
-    if not cc:
-        raise ValueError(f"C compiler {args.cc!r} was not found")
-    flags = ["-std=c11", "-fPIC", "-O3" if args.profile == "release" else "-O0", "-I", str(CORE / "runtime")]
-    if args.thinlto:
-        flags.append("-flto=thin")
-    if args.target:
-        flags.append("--target=" + args.target)
-    flags.extend(args.cflag)
-    native_config = [cc, stamp(cc), flags, platform.system(), platform.machine(),
-                     os.environ.get("MACOSX_DEPLOYMENT_TARGET"), os.environ.get("SDKROOT"),
-                     file_stamps(sorted((CORE / "runtime").glob("*.h")))]
+    emit_only = args.action == "emit"
+    cc, flags, native_config = (None, [], None) if emit_only else native_toolchain(args)
     index = images.call_index(packages) if args.action == "pack" else None
     archive_workers = index.archive_workers() if index else []
     source_dirs = [[p.identity, str(p.path.parent)] for p in packages if not p.binary] if args.debug_info else []
@@ -208,7 +216,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         c = obj.with_suffix(".c")
         code = c.read_text()
         changed = code != store.get("c", key)
-        if changed:
+        if changed and not emit_only:
             execute([cc, *flags, "-c", c, "-o", obj])
         if plan[i]["host"]:
             store.save("entry-header", key, Path(str(c) + ".h").read_bytes())
@@ -230,8 +238,9 @@ def build(args, packages, store, work, compiler, compiler_id):
             stats["optimized"].append(name)
             if changed:
                 store.save("c", key, code)
-                store.save("object", key, objects[i].read_bytes())
-                stats["objects"].append(name)
+                if not emit_only:
+                    store.save("object", key, objects[i].read_bytes())
+                    stats["objects"].append(name)
     if args.emit_dir:
         args.emit_dir.mkdir(parents=True, exist_ok=True)
         for i, ((key, _), recipe) in enumerate(zip(object_keys, plan)):
@@ -250,6 +259,8 @@ def build(args, packages, store, work, compiler, compiler_id):
         if name in compiled or name in native_deps:
             continue
         path, built, record = installed[name]
+        if emit_only:
+            raise ValueError(f"{path}: cannot emit C for prebuilt worker {name}")
         if built != target:
             raise ValueError(f"{path} provides {built} objects, requested {target}")
         native_deps[name] = (distribution.object_bytes(path, record), record["calls"], record["runtime"])
@@ -273,6 +284,22 @@ def build(args, packages, store, work, compiler, compiler_id):
         (work / "program-entry.h").write_bytes(header)
     if any(r["runtime"] for r in plan) or any(row[2] for row in native_deps.values()):
         sources["runtime"] = []
+
+    if emit_only:
+        inputs = {str(p.path) for p in packages}
+        for p in packages:
+            inputs.update(store.json("admission", p.key)["files"])
+            if p.contract:
+                inputs.add(str(p.path.parent / p.contract))
+        if args.locked:
+            inputs.add(str(root.path.with_name("vive.lock")))
+        # Generic worker symbols can exceed the filename limit. Name each unit
+        # by its linkage identity so edits and plan reorderings keep its path.
+        units = {"unit_" + sha256(r["symbol"].encode()).hexdigest() + ".c": store.get("c", key).encode()
+                 for r, (key, _) in zip(plan, object_keys)}
+        stats.update(sources=sorted(inputs), units=sorted(units),
+                     runtime=[name + ".c" for name in sources])
+        return stats, {**units, "package.h": header}
 
     def compile_runtime(item):
         name, options = item
@@ -399,6 +426,9 @@ def compile_project(args, packages, binary, compiler, outputs):
             continue
         finally:
             store.close()
+    if args.action == "emit":
+        for name, data in product.items():
+            publish_if_changed(args.output / name, data)
     if args.action == "pack":
         root = packages[-1]
         out = args.output or root.path.parent / ".vive-build" / (root.name + ".vpkg")
@@ -411,7 +441,7 @@ def compile_project(args, packages, binary, compiler, outputs):
 
 def main(args=None):
     p = argparse.ArgumentParser(prog="vive package")
-    p.add_argument("action", choices=("build", "check", "interface", "contract", "signature", "lock", "pack", "run", "test", "deps", "inspect"))
+    p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "lock", "pack", "run", "test", "deps", "inspect"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
     p.add_argument("--feature", action="append", default=[])
@@ -450,6 +480,8 @@ def main(args=None):
         p.error("--bin requires package build or run")
     if (ns.kind or ns.header) and (ns.bin or ns.action in ("run", "test")):
         p.error("--kind and --header select library targets")
+    if ns.action == "emit" and not ns.output:
+        p.error("package emit requires -o DIRECTORY")
     ns.program = None
     if ns.debug:
         ns.profile = "dev"

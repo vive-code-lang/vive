@@ -77,6 +77,7 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
         for path in sorted((HERE / "vive").glob("*.py")):
             w.write(path, "vive/" + path.name)
         # The compiler resolves std/ three levels above the executable directory.
+        w.write(HERE / "vive/Vive.cmake", "vive/Vive.cmake")
         w.write(binary, "vive/libexec/vive/bin/compiler")
         for pattern in ("runtime/*.[ch]", "std/*.vive", "std/native/*.vive", "std/vive.toml",
                         "tools/packages/*.py", "tools/native_build_inputs.py"):

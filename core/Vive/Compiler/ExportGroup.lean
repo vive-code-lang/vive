@@ -89,7 +89,8 @@ def ExportGroup.describe (group : ExportGroup) (proc : String) (u : C.Export)
   let metadata := Json.mkObj [
     ("root", toJson group.root), ("procedure", toJson proc), ("symbol", toJson u.symbol),
     ("declaration", toJson u.declaration), ("placement", toJson mode), ("inlineRequested", toJson requested),
-    ("workers", toJson workers), ("providers", toJson providers), ("files", toJson files)]
+    ("workers", toJson workers), ("providers", toJson providers), ("files", toJson files),
+    ("runtime", toJson u.runtime)]
   return { names with metadata := some metadata }
 
 open Lean (Json toJson) in

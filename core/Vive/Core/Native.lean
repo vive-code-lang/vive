@@ -93,6 +93,7 @@ structure Native.Callable where
   wrapper : Native.HostABI.Wrapper
   providers : List (String × Native.Provider)
   includes : List String
+  runtime : Bool
   fuseResultAdapter : Bool
 
 /-- Prepare workers for the specialized program after checking its foreign grants. -/
@@ -118,12 +119,13 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
     | some b => Native.BorrowedABI.render l.toModule decl symbol b
     | none => Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue workspace
   let header := if embedded then [] else [Native.exportHeader l.fpEnvironment]
-  let header := (if copied || l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ header
+  let runtime := copied || l.frames.runtime
+  let header := (if runtime then ["#include \"vive_frame.h\""] else []) ++ header
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
   let results := decl.decl.args.countP fun s => !s.live && s.ty.isScalar &&
     (decl.decl.liveOnExit true s || decl.decl.liveOnExit false s)
   let fuse := results > 1 && !l.frames.banked proc
-  return ⟨l,wrapper,providers,header,fuse⟩
+  return ⟨l,wrapper,providers,header,runtime,fuse⟩
 
 private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
     (placement : C.Placement) (tables : PreparedTables := .empty)
@@ -147,7 +149,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let providerObjects ← Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers
   return { providerObjects, toInterface := entry.wrapper.toInterface, symbol, unit, workers := describe entry.lowering,
            requiresUnsafe := !entry.lowering.layout.allocators.isEmpty || p.procs.any (·.decl.nativeLeaf.isSome),
-           providers := entry.providers, fpEnvironment := entry.lowering.fpEnvironment,
+           providers := entry.providers, runtime := entry.runtime, fpEnvironment := entry.lowering.fpEnvironment,
            usesIeeeRuntime := entry.lowering.usesIeeeRuntime }
 
 /-- Render one checked root with its own foreign grants. Embedded roots give their

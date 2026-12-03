@@ -49,6 +49,69 @@ python -m vive package --help
 The console command `vive` accepts the same arguments. The developer
 checkout supplies proof inspection, the editor and research tooling.
 
+## Stage sources for a C or C++ build
+
+Run the generator before configuring the downstream build. Select procedures
+from a single file or use the exports declared in a package.
+
+```sh
+python -m vive.stage index.vive generated/index run=vive_index --depfile index.d
+python -m vive.stage packets generated/packets
+```
+
+The output directory contains the generated C, public headers
+(`vive_index.abi.h` or `package.h`), runtime sources and headers,
+`LICENSE`, `NOTICE` and `sources.cmake`. You can move this directory
+to a machine without Vive, Python or Lean. Include the public header in
+the caller and compile the generated units as C11. For example, in a
+Linux CMake project with C and C++ enabled and an existing target `app`,
+
+```cmake
+include("${CMAKE_CURRENT_SOURCE_DIR}/generated/index/sources.cmake")
+target_sources(app PRIVATE ${VIVE_SOURCES} ${VIVE_RUNTIME_SOURCES})
+target_include_directories(app PRIVATE ${VIVE_INCLUDE_DIRS})
+target_compile_features(app PRIVATE c_std_11)
+find_package(Threads REQUIRED)
+target_link_libraries(app PRIVATE Threads::Threads m)
+```
+
+Provide any foreign functions used by the program. When combining groups
+from the same compiler, compile each required runtime file only once.
+Use the fragment's list of current units even if an earlier run left
+other files in the directory.
+
+For package generation without copying runtime files, call
+`vive.export_package("packets", "generated/packets")`. Its report lists
+the generated C filenames in `units`, required runtime filenames in
+`runtime` and transitive inputs in `sources`. A reachable worker
+supplied only as a prebuilt object cannot be emitted as C.
+
+Staging preserves timestamps for unchanged files. The optional Ninja depfile
+targets `OUTPUT/sources.cmake` and tracks transitive sources, the compiler
+and copied runtime files. Keep it on the generator machine. When running
+staging from Ninja, declare the generated C and headers as additional outputs
+and use `restat = 1`.
+
+For a development build with the wheel installed, CMake 3.19 or newer
+can regenerate a package when its inputs change. Replace the `include`
+line above with the following. Select the wheel's environment with
+`-DPython3_EXECUTABLE=/path/to/venv/bin/python`.
+
+```cmake
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+execute_process(COMMAND "${Python3_EXECUTABLE}" -I -c "import vive; print(vive.cmake)"
+                OUTPUT_VARIABLE module OUTPUT_STRIP_TRAILING_WHITESPACE
+                COMMAND_ERROR_IS_FATAL ANY)
+include("${module}")
+vive_generate(packets generated/packets)
+```
+
+Input paths are relative to the source directory and output paths to the
+build directory. For a file, use `vive_generate(index.vive generated/index run=vive_index)`.
+CMake refreshes the source list before scheduling compilation, including
+when a package edit adds or removes a worker. Compile with strict floating
+point flags and keep C++ precompiled headers off the C units.
+
 ## Build and test the wheel
 
 From a clean Git checkout with Core's pinned Lean release installed, run

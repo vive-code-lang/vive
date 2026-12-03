@@ -1,0 +1,86 @@
+"""Stage generated C, its runtime and a relocatable CMake source list."""
+import argparse
+from importlib.metadata import distribution
+from pathlib import Path
+import subprocess
+import tempfile
+
+import vive
+
+from .tools.native_build_inputs import publish_if_changed
+
+
+def _dep(path: Path) -> str:
+    return (str(path).replace("$", "$$").replace("#", "\\#")
+            .replace(" ", "\\ ").replace(":", "\\:"))
+
+
+def _cmake(name: str, paths: list[str]) -> str:
+    entries = "".join(f'  "${{CMAKE_CURRENT_LIST_DIR}}/{path}"\n' for path in paths)
+    return f"set({name}\n{entries})\n"
+
+
+def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | None = None) -> list[Path]:
+    wheel = distribution("vive-compiler")
+    licenses = wheel.locate_file(f"vive_compiler-{wheel.version}.dist-info/licenses")
+    tools = vive.runtime.parent / "tools"
+    inputs = [Path(__file__), Path(vive.__file__), vive.compiler, tools / "native_build_inputs.py"]
+    if symbols:
+        with tempfile.TemporaryDirectory() as tmp:
+            generated = Path(tmp)
+            report = vive.export(source, symbols, generated)
+            units = [entry["symbol"] + ".c" for entry in report["exports"]]
+            runtime = ["runtime.c"] if any(entry["runtime"] for entry in report["exports"]) else []
+            for path in generated.iterdir():
+                publish_if_changed(output / path.name, path.read_bytes())
+    else:
+        report = vive.export_package(source, output)
+        units, runtime = report["units"], report["runtime"]
+        inputs.extend((tools / "packages").glob("*.py"))
+    inputs.extend(map(Path, report["sources"]))
+
+    for path in [*vive.runtime.glob("*.h"), *(vive.runtime / name for name in runtime)]:
+        inputs.append(path)
+        publish_if_changed(output / "runtime" / path.name, path.read_bytes())
+    for name in ("LICENSE", "NOTICE"):
+        inputs.append(licenses / name)
+        publish_if_changed(output / name, (licenses / name).read_bytes())
+
+    fragment = output / "sources.cmake"
+    cmake = (_cmake("VIVE_SOURCES", units)
+             + _cmake("VIVE_RUNTIME_SOURCES", ["runtime/" + name for name in runtime])
+             + _cmake("VIVE_INCLUDE_DIRS", [".", "runtime"]))
+    publish_if_changed(fragment, cmake.encode())
+    dependencies = sorted({p.absolute() for p in inputs})
+    if depfile is not None:
+        deps = " ".join(map(_dep, dependencies))
+        publish_if_changed(depfile, f"{_dep(fragment)}: {deps}\n".encode())
+    return dependencies
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path, help="Vive source file or package directory")
+    parser.add_argument("output", type=Path, help="directory for staged files")
+    parser.add_argument("exports", nargs="*", metavar="PROC=SYMBOL")
+    parser.add_argument("--depfile", type=Path, help="Ninja dependencies for sources.cmake")
+    parser.add_argument("--print-inputs", action="store_true", help="print one build input per line")
+    args = parser.parse_args()
+    symbols = {}
+    for pair in args.exports:
+        proc, _, symbol = pair.partition("=")
+        if not proc or not symbol or proc in symbols:
+            parser.error(f"expected a unique PROC=SYMBOL, got {pair!r}")
+        symbols[proc] = symbol
+    if args.source.suffix == ".vive" and not symbols:
+        parser.error("a source file requires at least one PROC=SYMBOL")
+    try:
+        inputs = stage(args.source, args.output, symbols, args.depfile)
+    except subprocess.CalledProcessError as err:
+        parser.exit(err.returncode, err.stderr)
+    if args.print_inputs:
+        print(*inputs, sep="\n")
+
+
+if __name__ == "__main__":
+    main()

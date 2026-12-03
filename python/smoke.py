@@ -38,16 +38,76 @@ def exercise(work):
     src = work / "index.vive"
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
-    metadata = vive.export(src, {"run": "vive_index"}, work)
-    assert any(Path(name).resolve() == vive.stdlib / "map.vive" for name in metadata["sources"])
-    lib = work / "index.so"
-    subprocess.run([CC, "-std=c11", "-O2", "-shared", "-fPIC", "-pthread", "-I", vive.runtime,
-                    work / "vive_index.c", vive.runtime / "runtime.c", "-lm", "-o", lib], check=True)
-    run = C.CDLL(str(lib)).vive_index
-    run.restype = C.c_bool
-    run.argtypes = [Word, C.POINTER(Word)]
-    assert run(91, C.byref(result)) and result.value == 91
-    print("Mixed package, warm cache, borrowed bytes and installed map passed.")
+    stage_native(work, package, src)
+    print("Mixed package, warm cache, borrowed bytes, staged C++ build and installed map passed.")
+
+
+def stage_native(work, package, src):
+    bundle = work / "staged"
+
+    def stage(name, source, *args):
+        subprocess.run([sys.executable, "-I", "-m", "vive.stage", source, bundle / name,
+                        *args, "--depfile", work / (name + ".d")], check=True,
+                       env=dict(os.environ, CC="/missing", XDG_CACHE_HOME=str(work)))
+
+    stage("map", src, "run=vive_index")
+    assert "std/map.vive" in (work / "map.d").read_text()
+    stage("packet", package)
+    assert "policy.vive" in (work / "packet.d").read_text()
+
+    def timestamps():
+        return {p.name: p.stat().st_mtime_ns for p in (bundle / "packet").glob("*.c")}
+
+    initial = timestamps()
+    (bundle / "main.cc").write_text("""#include "vive_index.abi.h"
+#include "package.h"
+int main(int argc, char**) {
+    uint64_t result;
+    uint8_t input[4] = {};
+    if (!vive_packet_accept(input, 4, 0, &result) || result != unsigned(argc - 1)) return 1;
+    return !(vive_index(91, &result) && result == 91);
+}
+""")
+    (bundle / "CMakeLists.txt").write_text("""cmake_minimum_required(VERSION 3.19)
+project(consumer LANGUAGES C CXX)
+add_executable(consumer main.cc)
+target_compile_features(consumer PRIVATE c_std_11 cxx_std_20)
+target_compile_options(consumer PRIVATE -fno-fast-math -ffp-contract=off)
+if(VIVE_MODULE)
+  include("${VIVE_MODULE}")
+  vive_generate("../packet" "${CMAKE_CURRENT_SOURCE_DIR}/packet")
+endif()
+foreach(group packet map)
+  include(${group}/sources.cmake)
+  target_sources(consumer PRIVATE ${VIVE_SOURCES} ${VIVE_RUNTIME_SOURCES})
+  target_include_directories(consumer PRIVATE ${VIVE_INCLUDE_DIRS})
+endforeach()
+find_package(Threads REQUIRED)
+target_link_libraries(consumer PRIVATE Threads::Threads m)
+""")
+    def configure(directory, *options):
+        subprocess.run(["cmake", "-S", bundle, "-B", directory, "-DCMAKE_BUILD_TYPE=Release",
+                        "-DCMAKE_C_COMPILER=" + CC, *options], check=True, env=env)
+
+    def run(directory, *args):
+        subprocess.run(["cmake", "--build", directory, "--parallel"], check=True, env=env)
+        subprocess.run([directory / "consumer", *args], check=True)
+
+    env = dict(os.environ, XDG_CACHE_HOME=str(work))
+    build = work / "build"
+    configure(build, f"-DVIVE_MODULE={vive.cmake}", f"-DPython3_EXECUTABLE={sys.executable}")
+    run(build)
+    assert timestamps() == initial
+    policy = package / "policy.vive"
+    policy.write_text(policy.read_text().replace("value != 0", "value == 0"))
+    run(build, "edited")
+    updated = timestamps()
+    assert updated.keys() == initial.keys()
+    assert sum(updated[k] != initial[k] for k in initial) == 1
+
+    bundle = bundle.rename(work / "native sources")
+    configure(work / "offline")
+    run(work / "offline", "edited")
 
 
 if __name__ == "__main__":
