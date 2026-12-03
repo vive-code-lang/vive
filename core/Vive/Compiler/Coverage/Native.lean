@@ -8,6 +8,7 @@ import Vive.Compiler.Optimization.Banks
 import Vive.Compiler.Optimization.Scheduled
 import Vive.Compiler.Coverage.Selected
 import Vive.Compiler.Coverage.Rendered
+import Vive.Compiler.Coverage.RenderedCallbacks
 import Vive.Compiler.Coverage.RenderedObjects
 import Vive.Compiler.Coverage.Values
 import Vive.Core.Native.Transfers.Check
@@ -296,6 +297,7 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
     (packet := Correspondence.Lexical.packetCheck catalog graph named root)
     (links : List (String × Value) := []) : List (String × Value) :=
   if !concrete then [] else
+    (renderedCallbacks? graph root units).toList.map ("renderedCallbacks", ·) ++
     (renderedObjects? graph root units).toList.map ("renderedObjects", ·) ++
     cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match units.lowering.get with
     | .error why =>
