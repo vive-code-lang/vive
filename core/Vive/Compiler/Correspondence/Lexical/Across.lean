@@ -10,8 +10,9 @@ open Region
 open Region.Reference (ended)
 namespace Nested
 
-structure Across (m : Steps σ) (meaning : Meaning Event δ) (ks : Saved) (c : Computation α)
+structure Across (m : Steps σ) (meaning : Meaning Event δ) (permit : SmallStep.Permission) (ks : Saved) (c : Computation α)
     (world : δ) (state : MachineState σ) (post : α → δ → MachineState σ → Prop) (cost : Nat) : Prop where
+  pending : SmallStep.Pending permit meaning c world
   forward : ∀ {log a w}, c.Run log a → Trace meaning world log w →
     ∃ n y, route m ks n state y ∧ post a w y ∧ cost ≤ n
   backward : ∀ {n z}, route m ks n state z → ended z →
@@ -19,23 +20,24 @@ structure Across (m : Steps σ) (meaning : Meaning Event δ) (ks : Saved) (c : C
       route m ks i state y ∧ Walk m.step j y [] z ∧ n = i+j ∧ cost ≤ i
 
 namespace Across
-variable {m : Steps σ} {meaning : Meaning Event δ} {ks : Saved} {c : Computation α} {post : α → δ → MachineState σ → Prop}
+variable {m : Steps σ} {meaning : Meaning Event δ} {permit : SmallStep.Permission} {ks : Saved} {c : Computation α} {post : α → δ → MachineState σ → Prop}
 
-theorem root (stop : m.ended = ended) : Across m meaning [] c w x post k ↔ Follows m meaning c w x post k := by
+theorem root (stop : m.ended = ended) : Across m meaning permit [] c w x post k ↔ Follows m meaning permit c w x post k := by
   constructor
   · intro h
-    refine ⟨h.forward,?_⟩
+    refine ⟨h.pending,h.forward,?_⟩
     intro n tr z path done
     rw [empty tr] at path ⊢
     rw [stop] at done
     exact h.backward path done
   · intro h
-    exact ⟨h.forward,fun path done => h.backward path (stop.symm ▸ done)⟩
+    exact ⟨h.pending,h.forward,fun path done => h.backward path (stop.symm ▸ done)⟩
 
 theorem advance (active : ¬ended x) (step : m.step x [] y)
     (only : ∀ z, m.step x [] z → z = y)
-    (h : Across m meaning ks c w y post (cost - count ks 1)) :
-    Across m meaning ks c w x post cost where
+    (h : Across m meaning permit ks c w y post (cost - count ks 1)) :
+    Across m meaning permit ks c w x post cost where
+  pending := h.pending
   forward := by
     intro log a world run trace
     obtain ⟨n,y,r,out,min⟩ := h.forward run trace
@@ -48,9 +50,16 @@ theorem advance (active : ¬ended x) (step : m.step x [] y)
     exact ⟨v,log,world,_,y,j,run,tr,out,prepend (i := 1) (.cons step .nil) start,rest,by omega,by omega⟩
 
 theorem ask {P : Option Packet → δ → MachineState σ → Prop} (done : m.ended = ended)
-    (offer : Follows m meaning (.ask name args .done) w x P 1)
-    (next : ∀ {v a y}, P v a y → Across m meaning ks (k v) a y post (cost - count ks 1)) :
-    Across m meaning ks (.ask name args k) w x post cost where
+    (offer : Follows m meaning permit (.ask name args .done) w x P 1)
+    (next : ∀ {v a y}, P v a y → Across m meaning permit ks (k v) a y post (cost - count ks 1)) :
+    Across m meaning permit ks (.ask name args k) w x post cost where
+  pending := by
+    cases offer.pending with
+    | ask possible _ =>
+      apply SmallStep.Pending.ask possible
+      intro _ _ reply
+      obtain ⟨_,_,_,ok,_⟩ := offer.forward (.ask .done) (.cons reply .nil)
+      exact (next ok).pending
   forward := by
     intro log a world run trace
     cases run with

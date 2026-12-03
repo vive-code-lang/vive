@@ -26,7 +26,7 @@ private def Hints.caseLayout (h : Hints) (arm : Arm) (outer : Layout) : Result L
 
 structure Derivation (w : Worker) (block : Block) (edges : Edges) where
   start : Destination
-  sound : Implements w start.accept block.run edges.resolve
+  sound : Implements w start.accept (syntaxPlan.block block) edges.resolve
 
 private def atSite (s : Surface.Site) (r : Result α) :=
   r.mapError (fun why => s!"{s.line}:{s.column}: {why}")
@@ -120,6 +120,9 @@ def origin (params : Nat) : Position := ⟨0,rawLayout params⟩
 def invocation (p : Procedure) : Action :=
   after (.pure (fun vars => arguments p (vars.flatMap Prod.snd))) p.body.run
 
+def entryPlan (p : Procedure) : Script (invocation p) :=
+  syntaxPlan.after (.pure (fun (vars : Scope) => arguments p (vars.flatMap Prod.snd))) (syntaxPlan.block p.body)
+
 def resultWidth (q : CheckedProc) := (q.decl.args.filter (!·.live)).length
 
 def ABI (q : CheckedProc) (ins outs : Nat) :=
@@ -139,7 +142,7 @@ structure Valid (p : Procedure) (w : Worker) : Prop where
   vector : w.encoding = .packet
   output : w.output = p.arity
   abi : ABI w.proc w.output w.result.width
-  sound : Implements w (Destination.of (origin w.output)).accept (invocation p) ({} : Edges).resolve
+  sound : Implements w (Destination.of (origin w.output)).accept (entryPlan p) ({} : Edges).resolve
 
 theorem Valid.arity (h : Valid p w) : w.proc.decl.args.length = w.output+w.result.width := h.abi.arity
 
@@ -147,7 +150,7 @@ def Procedure.worker (p : Procedure) (q : CheckedProc) (imports : Imports := iso
   ⟨q,p.arity,p.result,imports,[],.packet⟩
 
 def deriveProcedure (hints : Hints) (w : Worker) (p : Procedure) (pos : Position) :
-    Result (PLift (Implements w (Destination.of pos).accept (invocation p) ({} : Edges).resolve)) := do
+    Result (PLift (Implements w (Destination.of pos).accept (entryPlan p) ({} : Edges).resolve)) := do
   let layout ← p.params.mapM fun (n,d) => do return (Binding.named n,Home.mk (← hints.parameter n) d)
   let knowledge := Knowledge.infer w.proc
   let b ← derive w knowledge hints layout {} p.body
