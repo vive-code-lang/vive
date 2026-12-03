@@ -23,7 +23,11 @@ theorem optimized (ran : Optimizer.run graph root fresh policy options ctx = .ok
   obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok ran
   cases done
   dsimp only
-  split <;> simp only [List.map_map] <;> rfl
+  split <;> simp only [List.map_map]
+  all_goals
+    change List.map _ ((CallBounds.plan _).map _) = _
+    rw [List.map_map]
+    rfl
 
 theorem preparedFrames (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
     ∃ pr, Optimizer.run graph entry fresh policy opts {lookup := imports, isCallback := abi.isCallback} = .ok pr ∧

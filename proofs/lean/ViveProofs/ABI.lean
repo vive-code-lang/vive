@@ -5,6 +5,7 @@ import ViveProofs.ABI.Exports
 import ViveProofs.ABI.Tuple.Services
 import ViveProofs.ABI.Document
 import ViveProofs.ABI.Aggregates
+import ViveProofs.ABI.Aggregates.Public
 import ViveProofs.ABI.Mapped.Host.Profile
 import ViveProofs.ABI.Mapped.Owners.Receipts
 import ViveProofs.ABI.Mapped.Owners.Words.Receipts

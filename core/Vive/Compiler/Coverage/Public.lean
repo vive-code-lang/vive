@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Profiles
 import Vive.Compiler.Coverage.Tuple
+import Vive.Compiler.Coverage.RenderedAggregates
 import Vive.Compiler.Coverage.ObjectExports
 import Vive.Compiler.Coverage.FloatingPublic
 import Vive.Compiler.ProofReport
@@ -57,6 +58,7 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof 
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone)
   if let some r := objectExport? graph q units.external then return r
+  if let some r := aggregateExport? graph q units.lowering units.external then return r
   let width := d.args.countP (!·.live)
   if width != 1 && d.args.all (fun a => a.ty == .word) then
     let schema := ValueABI.Rendered.Schema.framed (d.args.length-width) width
