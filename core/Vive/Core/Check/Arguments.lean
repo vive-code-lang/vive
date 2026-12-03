@@ -60,7 +60,9 @@ theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat ×
   obtain ⟨unique, matchesTy⟩ := checkCallArg_admitted (checkCallArgs_member ok _ member)
   have atMost : indices.count i ≤ 1 := by simpa [Ty.requiresUniqueActual] using unique
   have present : i ∈ indices := slots ▸ List.mem_map.mpr ⟨_, member, rfl⟩
-  exact ⟨eq_of_beq matchesTy, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
+  rcases (Ty.acceptsCallArg_iff _ _).mp matchesTy with eq | shared
+  · exact ⟨eq, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
+  rcases Ty.sharedView_cases shared with ⟨_,bad⟩ | ⟨_,_,bad⟩ <;> cases bad
 
 private def WindowActual.spelling (d : Proc) (a : WindowActual) : String :=
   let name := d.slots[a.slot]!.name
@@ -169,10 +171,11 @@ def Check.callTarget (p : Program) (methods : MethodTable) (d : Proc) (types : L
   unless target.params.isEmpty do throw s!"'{name}' expects {target.params.length} type arguments"
   return (target,[])
 
-def Check.checkFrameArg (d requested target : Proc) (i : Nat) (window : Option CallWindow) (formal : Slot) : Result Unit := do
+def Check.checkFrameArg (d requested target : Proc) (bindings : List (String × Ty)) (i : Nat) (window : Option CallWindow) (formal : Slot) : Result Unit := do
   if window.isSome && !formal.ty.isByteView then throw "byte window requires a byte formal"
-  if !formal.live && formal.ty.isByteView then
-    unless (slotAt d i).ty == formal.ty && window.isNone do throw "a byte view result needs its exact descriptor type"
+  if !formal.live && (slotAt d i).ty.isWindow then
+    unless (slotAt d i).ty == formal.ty.subst bindings && window.isNone do
+      throw "a view result needs its exact descriptor type"
   let actual := (slotAt d i).brand
   let owned := fun (b : Option Vive.Core.IR.FieldIdentity) => b.all (·.owner == d.origin)
   unless actual == formal.brand || (d.origin == requested.origin && d.origin == target.origin &&
@@ -181,11 +184,11 @@ def Check.checkFrameArg (d requested target : Proc) (i : Nat) (window : Option C
 
 /-- Visit the issued slots in declaration order. Both lists must end
     together for every argument to have a checked formal position. -/
-def Check.checkFrameArgs (d requested target : Proc) : List (Nat × Option CallWindow) → List Slot → Result Unit
+def Check.checkFrameArgs (d requested target : Proc) (bindings : List (String × Ty)) : List (Nat × Option CallWindow) → List Slot → Result Unit
   | [], [] => pure ()
   | (i,w) :: more, f :: fs => do
-    checkFrameArg d requested target i w f
-    checkFrameArgs d requested target more fs
+    checkFrameArg d requested target bindings i w f
+    checkFrameArgs d requested target bindings more fs
   | _, _ => throw s!"'{target.name}' expects {target.args.length} arguments"
 
 def Check.resolveCall (p : Program) (methods : MethodTable) (d requested : Proc) (types : List Ty)
@@ -195,7 +198,7 @@ def Check.resolveCall (p : Program) (methods : MethodTable) (d requested : Proc)
   Requirements.checkArguments p.records requested (requested.params.zip types)
   let (callee,types) ← callTarget p methods requested types
   let bindings := callee.params.zip types
-  checkFrameArgs d requested callee actuals callee.args
+  checkFrameArgs d requested callee bindings actuals callee.args
   let indices := actuals.map Prod.fst
   let windows := actuals.filterMap Prod.snd
   if windows.isEmpty then

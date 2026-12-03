@@ -13,7 +13,7 @@ open ViveProofs.Text (Suffix width)
 open Vive.Surface (Token Site lexFrame)
 open Grammar.Lexer (SingleLine Located advance tick)
 
-private theorem parts (pre : List Char) : ∃ rows tail, Boundary rows ∧ SingleLine tail ∧ pre = rows ++ tail := by
+theorem parts (pre : List Char) : ∃ rows tail, Boundary rows ∧ SingleLine tail ∧ pre = rows ++ tail := by
   induction pre with
   | nil => exact ⟨[],[],.inl rfl,List.forall_mem_nil _,rfl⟩
   | cons c cs ih =>

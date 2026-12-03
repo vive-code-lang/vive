@@ -1,0 +1,59 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Expansion.Address
+import ViveProofs.CoreSyntax.Headers.Frame
+
+/-! The physical header preparation first decides whether the
+    source has an expansion. It reads the selected text once,
+    mapping calls back through its generated origins. -/
+namespace ViveProofs.Parser.Family
+open Vive.Source (Files Texts FrameSource FrameInterface FamilyMap prepareFrame)
+open Vive.Surface.Frame (TypeNames Callables DeclarationFamilies)
+open Vive.Core.Result (bind_ok)
+namespace Loader
+open CoreSyntax.Headers (Bound mapped)
+open Fragment (packed joined)
+
+def Original (file : Option String) (text : String) (deps : DeclarationFamilies) :=
+  ¬Directive.Requested text ∨ Expansion.Plain (file.getD "<source>") text deps
+
+inductive Ready (text : String) (file : Option String) (deps : DeclarationFamilies) (exports : Bool) (types : TypeNames) :
+    FrameSource → Prop
+  | authored (original : Original file text deps) (headers : Bound text file exports types id p) :
+      Ready text file deps exports types p
+  | generated (changed : Expansion.File file text deps rows) (headers : Bound (joined rows) file exports types id raw) :
+      Ready text file deps exports types (mapped (packed rows) raw)
+
+theorem prepare_iff : prepareFrame text file deps exports types = .ok p ↔ Ready text file deps exports types p := by
+  rw [CoreSyntax.Headers.prepareFrame_iff]
+  constructor
+  · rintro (⟨plain,body⟩|⟨_,_,res,body,rfl⟩)
+    · exact .authored (Expansion.original_iff.mp plain) body
+    · obtain ⟨_,changed,rfl⟩ := Expansion.source_iff.mp res
+      exact .generated changed body
+  · intro frame
+    cases frame with
+    | authored original headers => exact .inl ⟨Expansion.original_iff.mpr original,headers⟩
+    | generated changed headers => exact .inr ⟨_,_,Expansion.source_iff.mpr ⟨_,changed,rfl⟩,headers,rfl⟩
+
+theorem Ready.expand (prep : Ready text file deps exports types p) :
+    Vive.Source.expandFrame file text deps = .ok p.expansion := by
+  cases prep with
+  | authored no headers =>
+    obtain ⟨_,_,rfl⟩ := headers
+    exact Expansion.original_iff.mpr no
+  | generated changed => exact Expansion.source_iff.mpr ⟨_,changed,rfl⟩
+
+theorem Ready.selected (prep : Ready text file deps exports types p) (hit : p.expansion = some e) :
+    ∃ rows headers, Expansion.File file text deps rows ∧ packed rows = e ∧
+      Bound (joined rows) file exports types id headers ∧ mapped e headers = p := by
+  cases prep with
+  | authored _ headers => obtain ⟨_,_,rfl⟩ := headers; cases hit
+  | generated site hd => cases hit; exact ⟨_,_,site,rfl,hd,rfl⟩
+
+theorem Ready.addresses_iff (prep : Ready text file deps exports types p) (loaded : p.expansion = some e) :
+    e.site? (i+1) = some site ↔ ∃ addr r, Expansion.Reached file text deps i addr r ∧ r.origin = site :=
+  Expansion.addresses_iff (prep.expand.trans (congrArg Except.ok loaded))
+
+end Loader
+
+end ViveProofs.Parser.Family

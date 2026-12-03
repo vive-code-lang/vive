@@ -11,10 +11,10 @@ def Brand (d f : Proc) (a s : Slot) :=
   a.brand = s.brand ∨ (d.origin = f.origin ∧
     a.brand.all (·.owner == f.origin) ∧ s.brand.all (·.owner == f.origin))
 
-def Frame (d f : Proc) (pair : Actual × Slot) :=
+def Frame (d f : Proc) (bs : Substitution) (pair : Actual × Slot) :=
   let s := pair.2
   let v := slotAt d pair.1.1
-  Brand d f v s ∧ ((!s.live ∧ s.ty.isByteView) → v.ty = s.ty ∧ pair.1.2 = none)
+  Brand d f v s ∧ ((!s.live ∧ v.ty.isWindow) → v.ty = s.ty.subst bs ∧ pair.1.2 = none)
 
 def Access (d f : Proc) (ts : List Ty) (xs : List Actual) :=
   let ws := projections xs
@@ -25,7 +25,7 @@ def Access (d f : Proc) (ts : List Ty) (xs : List Actual) :=
 structure Checks (p : Program) (d f : Proc) (ts : List Ty) (xs : List Actual) : Prop where
   size : ts.length = f.params.length
   formed : ∀ t ∈ ts, Typing.Formed (findDecl? p.records Record.name) d.params false t
-  frame : ∀ a ∈ xs.zip f.args, Frame d f a
+  frame : ∀ a ∈ xs.zip f.args, Frame d f (f.params.zip ts) a
   access : Access d f ts xs
 
 inductive Destination (p : Program) (methods : MethodTable) (requested : Proc) (types : List Ty) : Proc → List Ty → Prop
@@ -58,13 +58,13 @@ private theorem choose (ok : callTarget p ms requested types = .ok (f,ts)) :
     rw [←(findDecl?_member at_).2] at read selection
     exact .concrete selection read (List.isEmpty_iff.mp closed)
 
-private theorem one (ok : checkFrameArg d original f i w arg = .ok ()) :
-    Frame d f ((i,w),arg) ∧ (w.isSome → arg.ty.isByteView) := by
+private theorem one (ok : checkFrameArg d original f bs i w arg = .ok ()) :
+    Frame d f bs ((i,w),arg) ∧ (w.isSome → arg.ty.isByteView) := by
   simp only [checkFrameArg,pure_bind] at ok
   split at ok <;> try contradiction
   rename_i win
   refine ⟨?_,fun h => by simpa [h] using win⟩
-  have exact_ : (!arg.live ∧ arg.ty.isByteView) → (slotAt d i).ty = arg.ty ∧ w = none := by
+  have exact_ : (!arg.live ∧ (slotAt d i).ty.isWindow) → (slotAt d i).ty = arg.ty.subst bs ∧ w = none := by
     rintro ⟨fresh,view⟩
     simp only [fresh,view,Bool.true_and,if_true] at ok
     split at ok <;> try contradiction
@@ -79,8 +79,8 @@ private theorem one (ok : checkFrameArg d original f i w arg = .ok ()) :
     · exact .inl same
     · exact .inr ⟨owner,owner ▸ left,owner ▸ right⟩
 
-private theorem arguments (ok : checkFrameArgs d requested target xs fs = .ok ()) (positions : Order i xs) :
-    Sequence i xs fs ∧ ∀ a ∈ xs.zip fs, Frame d target a := by
+private theorem arguments (ok : checkFrameArgs d requested target bs xs fs = .ok ()) (positions : Order i xs) :
+    Sequence i xs fs ∧ ∀ a ∈ xs.zip fs, Frame d target bs a := by
   induction positions generalizing fs with
   | nil => cases fs <;> first | contradiction | exact ⟨.nil,by simp⟩
   | @cons j a xs at_ more ih =>

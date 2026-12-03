@@ -61,7 +61,23 @@ private theorem Seen.method (h : Seen l r (root l e)) (bound : root l e = root r
   rw [method,method,←bound,h.cut,h.body]
 
 private theorem Seen.wrapper (h : Seen l r (root l e)) (ctx : Context l r) (site : Host l r e u)
-    (header : l.inlineBodies e = r.inlineBodies e) : buildWrapper l o e = buildWrapper r o e := by
+    (inputs : Inputs l r u) (info : HostRecipe.Wrapper l e v u) (old : HostRecipe.Header l e v.inlineBodies)
+    (header : r.inlineBodies e = .ok v.inlineBodies) : buildWrapper l o e = buildWrapper r o e := by
+  let names := v.inlineBodies.map (·.decl.name)
+  have editors : headerResidents l.workers.graph.residentEdits names =
+      headerResidents r.workers.graph.residentEdits names := by
+    unfold headerResidents
+    split
+    · rfl
+    · apply residents (f := (Std.HashSet.ofList names).contains) inputs.residents
+      intro key found
+      have mem : key ∈ names := by simpa only [Std.HashSet.contains_ofList,List.contains_iff_mem] using found
+      apply keys_read (.inl ?_)
+      by_cases ask : e.headerInline
+      · simpa only [info.reads,if_pos ask] using mem
+      · have empty : v.inlineBodies = [] := by simpa [HostRecipe.Header,ask] using old
+        simp [names,empty] at mem
+  unfold names at editors
   let n := l.workers.exportRoot e
   have key : r.workers.exportRoot e = n := site.binding.symm
   have owned : l.workers.byName[n]!.decl.args.head?.any (·.ty == .owner) =
@@ -78,7 +94,7 @@ private theorem Seen.wrapper (h : Seen l r (root l e)) (ctx : Context l r) (site
   unfold n at *
   simp only [effects]
   simp only [body]
-  simp only [header,ctx.includes,owned,use,cut]
+  simp only [HostRecipe.header_iff.mpr old,header,bind,Except.bind,ctx.includes,owned,use,cut,editors]
 
 private theorem host' (ran : buildHost l o e = .ok (v,u)) (ctx : Context l r) (inputs : Inputs l r u)
     (site : Host l r e u) (direct : l.hostDefinition e)
@@ -115,7 +131,7 @@ theorem host (ran : buildHost l o e = .ok (v,u)) (ctx : Context l r) (inputs : I
     have witness := seen inputs site ctx (leaves wrapper cert.header site.inline)
     have choice := witness.method site.binding
     have body := header wrapper cert.header ctx inputs site.binding site.inline
-    have value := witness.wrapper (o := o) ctx site ((HostRecipe.header_iff.mpr cert.header).trans body.symm)
+    have value := witness.wrapper (o := o) ctx site inputs wrapper cert.header body
     rw [←ran]
     unfold buildHost
     have off : l.hostDefinition e = false := by simpa using direct

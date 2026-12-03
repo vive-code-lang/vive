@@ -10,8 +10,8 @@ open Admission Typing
 
 def header (q : Proc) := {callBoundary q with byteMap := none}
 
-private def acceptsPair (g : Env) (q : Proc) (v : Nat × Slot) :=
-  Brand g.caller q (g.slot v.1) v.2 ∧ ((!v.2.live ∧ v.2.ty.isByteView) → g.ty v.1 = v.2.ty)
+private def acceptsPair (g : Env) (q : Proc) (ts : List Ty) (v : Nat × Slot) :=
+  Brand g.caller q (g.slot v.1) v.2 ∧ ((!v.2.live ∧ (g.ty v.1).isWindow) → g.ty v.1 = v.2.ty.subst (q.params.zip ts))
 
 private def compatible (q : Proc) (root s : Slot) :=
   !s.ty.isByteView ∧ (s.live ∨ q.liveOnExit true s ∨ q.liveOnExit false s) → root.name ∉ s.roots
@@ -20,14 +20,14 @@ private def span (q : Proc) (w : CallWindow) :=
   Found q.args[w.position]? fun root => root.live ∧ ∀ s ∈ q.args, compatible q root s
 
 private def allowed (g : Env) (use_ : WindowActual) :=
-  (g.ty use_.slot = use_.formal ∨ (g.ty use_.slot = .mutbytes ∧ use_.formal = .bytes)) ∧
+  (g.ty use_.slot = use_.formal ∨ (g.ty use_.slot).sharedView? = some use_.formal) ∧
     (use_.window.isSome → use_.formal.isByteView)
 
 private theorem application (g : Env) (q : Proc) (ts : List Ty) (args : List Nat) (ws : List CallWindow) :
     Application g q ts args ws ↔
     ts.length = q.params.length ∧ args.length = q.args.length ∧
       (∀ t ∈ ts, Formed g.record g.caller.params false t) ∧ (ws.map (·.position)).Nodup ∧
-      (∀ x ∈ args.zip q.args, acceptsPair g q x) ∧ (∀ w ∈ ws, span q w) ∧
+      (∀ x ∈ args.zip q.args, acceptsPair g q ts x) ∧ (∀ w ∈ ws, span q w) ∧
       (∀ x ∈ actuals q ts args ws, allowed g x) ∧ (actuals q ts args ws).Pairwise (fun a b => a.compatible b) := Iff.rfl
 
 private def mapPair (a : Nat × Slot) := (a.1,parameter a.2)
@@ -42,7 +42,7 @@ private theorem formals (q : Proc) : (header q).args = q.args.map parameter := r
 private theorem types (q : Proc) : (header q).params = q.params := rfl
 
 private theorem paired (g : Env) (q : Proc) (a : Nat × Slot) :
-    acceptsPair g (header q) (mapPair a) ↔ acceptsPair g q a := Iff.rfl
+    acceptsPair g (header q) ts (mapPair a) ↔ acceptsPair g q ts a := Iff.rfl
 
 private theorem protected_ (q : Proc) (a b : Slot) :
     compatible (header q) (parameter a) (parameter b) ↔ compatible q a b := Iff.rfl

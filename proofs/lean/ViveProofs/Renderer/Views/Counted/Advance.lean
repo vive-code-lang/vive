@@ -10,27 +10,23 @@ variable {c : Cursor} {w : C.Views.Worker} {f dst : Frame} {x n : UInt64} {i j :
 private theorem body (h : At c w f i j x n) (live : c.lap.toNat < c.laps.toNat)
     (inside : c.loop.has dst.label) (idx : readWord dst.slots i = some (borrowed c.loop dst.label x))
     (lim : readWord dst.slots j = some n) : At c w dst i j x n :=
-  ⟨h.shape,inside,h.room,fun _ => live,h.remains,h.cache,idx,lim⟩
-
-private theorem plusOne {x n : UInt64} (h : x.toNat < n.toNat) : (x+1).toNat = x.toNat+1 := by
-  have bound := UInt64.toNat_lt n
-  rw [UInt64.toNat_add]
-  change (x.toNat + 1) % 2^64 = _
-  exact Nat.mod_eq_of_lt (by omega)
+  ⟨h.shape,inside,h.room,fun _ => live,h.remains,h.cache,idx,lim,h.grid⟩
 
 private theorem repeatAt (h : At c w f i j x n) (here : f.label ≠ c.loop.head) (tail : c.loop.tail f.label) :
     At c.advance w {f with label := c.loop.head} i j (x+1) n := by
   have live := h.active here
   have remains := h.remains
-  have step_ := plusOne live
-  have next := plusOne (x := x) (n := n) (by omega)
-  refine ⟨h.shape,h.shape.2.1,?_,fun impossible => (impossible rfl).elim,?_,?_,?_,h.limit⟩
-  · change (c.lap+1).toNat ≤ c.laps.toNat
+  have step_ := Tile.plusOne live
+  have next := Tile.plusOne (x := x) (n := n) (by omega)
+  obtain ⟨lap,band⟩ := h.grid.advance live
+  refine ⟨h.shape,h.shape.2.1,?_,fun impossible => (impossible rfl).elim,?_,?_,?_,h.limit,?_⟩
+  · simp only [Cursor.advance,lap]
     omega
-  · change (x+1).toNat + (c.laps.toNat - (c.lap+1).toNat) = n.toNat
+  · simp only [Cursor.advance,lap]
     omega
   · simp [Cursor.advance,h.cache,UInt64.mul_add]
   · simpa [Cursor.advance,borrowed,tail,h.shape.2.2.1] using h.index
+  · simpa only [Cursor.advance,lap] using band
 
 private theorem untouched {vars : Vars} {s t : Slots} {b : Statement} (ok : retains vars b.block i)
     (upd : Update vars s b.block t) : readWord t i = readWord s i := by

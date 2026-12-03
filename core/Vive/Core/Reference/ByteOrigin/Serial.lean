@@ -51,15 +51,21 @@ private theorem one [Measure] (plan : Plan p) (cert : Certificate src p name hos
       obtain ⟨_,saved,seen⟩ := path
       exact ⟨⟨_,saved,.native seen site prep (Provider.resolved resolved) leaf output⟩,state.response here site resolved prep valid⟩
 
+theorem Plan.active [Measure] (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
+    (typed : Inputs p.records q.decl args) (init : Backing p args m (stride p q)) (packed : (store m).Packed) (host : Replies p oracle)
+    (ran : Provider.Prefix p policy oracle q args m before f ks n final) :
+    Provider.Current p policy (FrameOccupancy.Composition.Supply p.records) q (entrySlots q args) f ks ∧
+      Session p (stock m) (Summary p q args) (stock m) f ks n := by
+  induction ran with
+  | begin => exact ⟨⟨_,.root,.entry⟩,.initial plan found typed.arity init packed⟩
+  | next _ step ih => exact one plan cert found typed host ih.1 ih.2 step
+
 theorem Plan.prefix [Measure] (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
     (typed : Inputs p.records q.decl args) (init : Backing p args m (stride p q)) (packed : (store m).Packed) (host : Replies p oracle)
     (ran : Provider.Prefix p policy oracle q args m before f ks n final) :
     Typed p f ∧ Session p (stock m) (Summary p q args) (stock m) f ks n := by
-  suffices Provider.Current p policy (layout p) q (entrySlots q args) f ks ∧
-      Session p (stock m) (Summary p q args) (stock m) f ks n from ⟨typedAt cert found typed this.1,this.2⟩
-  induction ran with
-  | begin => exact ⟨⟨_,.root,.entry⟩,.initial plan found typed.arity init packed⟩
-  | next _ step ih => exact one plan cert found typed host ih.1 ih.2 step
+  obtain ⟨here,loans⟩ := plan.active cert found typed init packed host ran
+  exact ⟨typedAt cert found typed here,loans⟩
 
 private theorem finish [Measure] (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
     (typed : Inputs p.records q.decl args) (host : Replies p oracle)

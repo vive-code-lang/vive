@@ -56,9 +56,10 @@ private def localPlace (x : Local) : Read Unit := do
   let dst ← introduce x.token.text ty
   if let some e := x.initial then discard <| value e (some dst)
 
-private def write (site : Site) (target e : Expr) (origin : Option WrittenStore) : Read Unit := do
-  let target := requested target
-  if ← replaceCell? site (term target) (term e).toInput origin then return
+private def write (site : Site) (origin : WrittenStore) : Read Unit := do
+  let target := requested origin.target
+  let e := origin.value
+  if ← replaceCell? site origin then return
   match target with
   | .index (.call t #[order]) _ offset =>
     let endian ← hold order (← word order) (mayWrite offset || mayWrite e)
@@ -102,12 +103,13 @@ private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
   let rhs ← if simple then word v else do value v (some (← temporary))
   for (n, dst) in names.reverse.zip slots do effect n.toSite "set" [dst, rhs]
 
-def Statement.act (stmt : Statement) (site : Site) (origin : Option WrittenStore := none) : Read Unit := do
+def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (words : Phrase)
+    (h : Statement.parse parser words = .ok stmt) : Read Unit := do
   match stmt with
   | .locals xs => xs.forM localPlace
   | .tuple names es => Framed.tuple names es
   | .chain names e => Framed.chain names e
-  | .write target e => Framed.write site target e origin
+  | .write target e => Framed.write site ⟨words,parser,target,e,h⟩
   | .assign token fresh e =>
     if (← read).source.body.logical.isSome then
       if ← applyCall? e (some [.binding token.text fresh]) then return
@@ -160,6 +162,6 @@ def atom (words : Phrase) : Read Unit := do
     if let .operation op suffix := stmt then
       if let some e ← valueCall? ctx words op suffix then
         if ← applyCall? e none then return
-    stmt.act first.val.toSite (WrittenStore.ofStatement ctx words stmt h)
+    stmt.act first.val.toSite ctx words h
 
 end Vive.Compiler.Correspondence.Framed

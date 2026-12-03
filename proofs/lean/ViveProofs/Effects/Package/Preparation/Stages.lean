@@ -18,7 +18,7 @@ structure Stages where
   physical : PhysicalMembers
   files : Materialized
 
-def Stages.published (t : Stages) (inputs : Inputs) := Publication.build t.checked.env inputs.modules
+def Stages.published (t : Stages) (inputs : Inputs) := Publication.build inputs.scope t.checked.env inputs.modules
 
 structure Run (inputs : Inputs) (provider : Option Provider.Catalog) (retain : Bool)
     (deps : Frame.Callables) (t : Stages) (out : Prepared) : Prop where

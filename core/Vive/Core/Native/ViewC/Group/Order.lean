@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Worker.Control
+import Vive.Core.Native.ViewC.Group.Bounded
+import Vive.Core.Native.ViewC.Group.Capacity
 import Vive.C.Views.Counted.Shape
 import Vive.Core.Native.ViewC.Rules
 
@@ -18,16 +19,36 @@ def ready (vars : C.Views.Vars) : Instr → Expr → Prop
   | _,_ => False
 
 instance : Decidable (ready vars ins count) := by unfold ready; split <;> infer_instance
-inductive Choice (w : C.Views.Worker) : Instr → C.Views.Block → C.Views.Ordered → Prop where
-  | gate (h : ready w.vars ins t.count) : Choice w ins (.gate t) t
-  | loop (h : C.Views.Counted.Loop.shape t w i j) : Choice w (.step (.cmp .lt (.reg i) (.reg j)) y n) (.counted t) t.gate
 
-def choice? (w : C.Views.Worker) (ins : Instr) (b : C.Views.Block) : Option {t // Choice w ins b t} :=
+inductive Choice (f : Member p texts) : Instr → C.Views.Block → C.Views.Edges → Prop where
+  | gate (h : ready f.worker.vars ins t.count) : Choice f ins (.gate t) t.edges
+  | loop (h : C.Views.Counted.Loop.shape t f.worker i j) : Choice f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.counted t) t.gate.edges
+  | tile (s : C.Views.Tiling.Strip) (shape : s.shape f.worker.vars) (body : s.loop.shape f.worker i j)
+      (view : Accessible f s.limits) : Choice f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.tiled s) s.loop.gate.edges
+  | bounded (h : BoundedCheck f d i j) : Choice f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.bounded d) d.edges
+
+  | capacity (count : ready f.worker.vars (.step (.cmp op a (.reg j)) y n) c.trip.count)
+      (valid : CapacityCheck f c j) : Choice f (.step (.cmp op a (.reg j)) y n) (.capacity c) c.trip.edges
+
+def choice? (f : Member p texts) (ins : Instr) (b : C.Views.Block) : Option {t // Choice f ins b t} :=
   match ins,b with
-  | ins,.gate t => if h : ready w.vars ins t.count then some ⟨t,.gate h⟩ else none
-  | .step (.cmp .lt (.reg i) (.reg j)) ..,.counted t => if h : t.shape w i j then some ⟨t.gate,.loop h⟩ else none
+  | ins,.gate t => if h : ready f.worker.vars ins t.count then some ⟨_,.gate h⟩ else none
+  | .step (.cmp .lt (.reg i) (.reg j)) ..,.counted t => if h : t.shape f.worker i j then some ⟨_,.loop h⟩ else none
+  | .step (.cmp .lt (.reg i) (.reg j)) ..,.tiled s => do
+    if h : s.shape f.worker.vars ∧ s.loop.shape f.worker i j then
+      let view ← accessible? f s.limits
+      return ⟨_,.tile s h.1 h.2 view.down⟩
+    none
+  | .step (.cmp .lt (.reg i) (.reg j)) ..,.bounded d => do
+    let ok ← boundedCheck? f d i j
+    return ⟨_,.bounded ok⟩
+  | .step (.cmp op a (.reg j)) y n,.capacity c => do
+    if h : ready f.worker.vars (.step (.cmp op a (.reg j)) y n) c.trip.count then
+      let ok ← capacityCheck? f c j
+      return ⟨_,.capacity h ok⟩
+    none
   | _,_ => none
 
-theorem Choice.edges (h : Choice w ins b t) : b.targets = [t.yes,t.no] := by cases h <;> rfl
+theorem Choice.edges (h : Choice f ins b t) : b.targets = [t.yes,t.no] := by cases h <;> rfl
 
 end Vive.Core.Native.ViewC.Group

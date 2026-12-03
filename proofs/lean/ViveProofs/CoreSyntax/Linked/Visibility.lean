@@ -53,6 +53,7 @@ structure AuthoredWorker (ms : List Module) (v : Vocabulary) (m : Module) (d : D
     extends Worker v m d p where
   original : Vive.Source.Procedure
   opening : d.procedure = some original
+  canonical : Fields original.frame
   references : Schemas.Groups.Supported ms original.frame
   libraries : Libraries.Scope m p.imports
   prepared : Schemas.Groups.Prepared ms (m.file.getD "") original.frame source.frame
@@ -74,7 +75,7 @@ theorem declarations_prepared (run : declarations modules = .ok out) :
   have libs : Libraries.Scope m p.imports := by
     rw [typed.lexical.2.2.2.2.2.2]
     exact (Libraries.scope input).original (Libraries.same kept fun _ _ r => r.1.header)
-  exact ⟨p,present,⟨⟨⟨file,fpath,prepared,h,src,parse,typed⟩,raw,hit,refs,libs,see (lexical _ hit)⟩⟩⟩
+  exact ⟨p,present,⟨⟨⟨file,fpath,prepared,h,src,parse,typed⟩,raw,hit,lexical _ hit,refs,libs,see (lexical _ hit)⟩⟩⟩
 
 theorem AuthoredWorker.visibility (w : AuthoredWorker ms v m d p) : ForeignFields ms (m.file.getD "") v p := by
   have names := w.typed.signature.2.1.names ▸ w.typed.signature.2.2.1

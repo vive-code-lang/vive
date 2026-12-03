@@ -17,7 +17,7 @@ def Concrete (p : Checked) : Prop :=
 def Permitted (p : Checked) (root : String) (policy : Core.CallPolicy) : Prop :=
   Concrete p ∧ ¬ policy.Excludes p root
 
-private theorem concrete_iff (p : Checked) :
+theorem concrete_iff (p : Checked) :
     (p.methods.isEmpty && p.procs.all (fun q => q.decl.params.isEmpty && !q.decl.isMethod)) = true ↔ Concrete p := by
   simp [Concrete]
 
@@ -38,8 +38,11 @@ theorem callPolicy_iff {report : Value} (run : callPolicy graph root policy = .o
     · rename_i denied
       simp only [pure_bind] at run
       obtain ⟨_,_,run⟩ := Result.bind_ok run
-      split at run <;> cases Except.ok.inj run <;>
-        change (some (Value.string "unsupported") = some (.string "proved")) ↔ _ <;> simp [denied]
+      split at run <;> cases Except.ok.inj run
+      · change (some (Value.string "refuted") = some (.string "proved")) ↔ _
+        simp [denied]
+      · change (some (Value.string "unsupported") = some (.string "proved")) ↔ _
+        simp [denied]
     · cases Except.ok.inj run
       change (some (Value.string "proved") = some (.string "proved")) ↔ _
       simp_all
@@ -52,18 +55,18 @@ theorem callPolicy_iff {report : Value} (run : callPolicy graph root policy = .o
 
 end Policy
 
-private theorem IssuedClaims.policies (h : IssuedClaims p e d brief output i) :
+theorem IssuedClaims.policies (h : IssuedClaims p e d brief output i) :
     ∃ w a, callPolicy h.graph d.name .concurrent = .ok w ∧ callPolicy h.graph d.name .isolated = .ok a ∧
       h.rows.lookup "workerSafety" = some w ∧ h.rows.lookup "isolation" = some a := by
   have run := h.read
-  generalize h.rows = rows at run ⊢
-  revert rows
-  rw [←Result.Ensures]
-  simp only [proofRows,ensures_if,Result.ensures_bind,Result.ensures_pure]
-  repeat' first
-    | (intro w worker a alone; exact ⟨w,a,worker,alone,rfl,rfl⟩)
-    | intro h'
-    | apply And.intro
+  unfold proofRows at run
+  obtain ⟨_,_,run⟩ := Result.bind_ok run
+  obtain ⟨w,worker,run⟩ := Result.bind_ok run
+  obtain ⟨a,alone,run⟩ := Result.bind_ok run
+  refine ⟨w,a,worker,alone,?_⟩
+  generalize h.rows = out at run ⊢
+  cases Except.ok.inj run
+  constructor <;> rfl
 
 theorem IssuedClaims.workerSafety_iff (h : IssuedClaims p e d brief output i) :
     verdictAt? output i "workerSafety" = some (.string "proved") ↔ Policy.Permitted h.graph d.name .concurrent := by

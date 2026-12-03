@@ -60,7 +60,7 @@ theorem Links.bounded (h : Links p q c) (sent : Issued q c t) : Check.Flow.InRan
     rw [mapWithin,sent.graph.size] at ok
     rwa [getElem!_pos c.code _ bound]
 
-theorem Links.targets (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code)
+theorem Links.targets (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code (supported p q plan))
     (best : PrincipalFacts (env p q.decl plan) q.code a) (hit : a pc = some f) (bound : pc < q.code.size) :
     k ∈ Check.Flow.targets c pc ↔ ∃ t, (k,t) ∈ Flat.edges (Vacancies.transfer (env p q.decl plan)) q.code pc f := by
   obtain ⟨r,eq⟩ := sent.graph pc
@@ -77,7 +77,7 @@ theorem Links.targets (h : Links p q c) (sent : Issued q c t) (stable : StablePo
     cases allowed : Producer.feasible (env p q.decl plan) pc f (r.operation op) <;> simp [allowed,or_comm]
   all_goals simp [enabled,ReadMap.instruction,Vacancies.transfer,VacantSuffix.outcomes]
 
-theorem Links.reaches (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code)
+theorem Links.reaches (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code (supported p q plan))
     (best : PrincipalFacts (env p q.decl plan) q.code a) (path : Reaches c pc) : pc < q.code.size ∧ (a pc).isSome := by
   induction path with
   | entry =>
@@ -89,7 +89,7 @@ theorem Links.reaches (h : Links p q c) (sent : Issued q c t) (stable : StablePo
     obtain ⟨bound,_,here,_⟩ := best.1.next _ _ at_ _ _ next
     exact ⟨bound,by simp [here]⟩
 
-theorem Links.active_iff (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code)
+theorem Links.active_iff (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code (supported p q plan))
     (best : PrincipalFacts (env p q.decl plan) q.code a) (inside : pc < q.code.size) :
     (t pc).isSome ↔ (a pc).isSome := by
   classical
@@ -115,7 +115,7 @@ theorem Links.active_iff (h : Links p q c) (sent : Issued q c t) (stable : Stabl
   unfold filtered at hit
   split at hit <;> first | assumption | contradiction
 
-theorem Links.required_iff (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code)
+theorem Links.required_iff (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code (supported p q plan))
     (exists_ : ∃ a, Flow.Solution (env p q.decl plan) q.code a) (inside : pc < q.code.size) :
     RequiredSite (env p q.decl plan) q.code pc ↔ (t pc).isSome := by
   obtain ⟨table,infer,bound⟩ := Flow.solution_iff.mpr exists_

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Exports.Floating.Hosted.Source
+import ViveProofs.Exports.Floating.Hosted.Optimized
 import ViveProofs.Renderer.Floating.Hosted.File
 import ViveProofs.Renderer.Floating.Ambient.MXCSR
 import ViveProofs.Renderer.Floating.Ambient.Leaves.Binding
@@ -110,3 +110,31 @@ run_cmd do
     let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files root request)
     let t := public_.artifact.call
     IO.println s!"Certified public {root}, input arity {t.arity}, worker count {t.image.members.length}."
+
+run_cmd do
+  let files ← Vive.Source.load "../../core/tests/integration/ambient_f32/policy.vive"
+  let worker ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile files "policy")
+  let req : Vive.Compiler.Rendered.Request := { symbol := "vive_policy", options.trusted := files.texts.map Prod.fst }
+  let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.optimizedFile files "policy" req)
+  let image := public_.proof.artifact.call.image
+  unless image.primitives.isEmpty && worker.issued.artifact.image.primitives.isEmpty do throwError "unexpected ordinary IEEE operation"
+  IO.println s!"Certified the original policy source through optimized C worker and public entry ({image.root.pcs.length} root sites)."
+
+run_cmd do
+  let text := String.intercalate "\n" [
+    "places: word",
+    "private ambient add f64.add",
+    "fn ratio n d -> result",
+    "  let q r:word, x y z:f64",
+    "  divmod q r n d ?",
+    "  fp.from_bits x q",
+    "  fp.from_bits y r",
+    "  invoke add x y z ?",
+    "  return z.bits"]
+  let files : Vive.Source.Files := { texts := [("divide.vive",text)] }
+  let request : Vive.Compiler.Rendered.Request := { symbol := "vive_ratio", options.trusted := ["divide.vive"] }
+  let certificate ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files "ratio" request)
+  let w := certificate.artifact.call.image
+  unless w.root.worker.blocks.any (fun (_,b) => b matches .compound _) do
+    throwError "missing scoped quotient and remainder"
+  IO.println s!"Certified division with both result snapshots feeding ambient addition ({w.root.pcs.length} sites)."

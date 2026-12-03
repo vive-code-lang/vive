@@ -11,15 +11,13 @@ def Permissions (d : Proc) (actuals : List WindowActual) :=
   (∀ a ∈ actuals, a.formal.acceptsCallArg (slotAt d a.slot).ty) ∧
     actuals.Pairwise (fun a b => a.compatible b)
 
-theorem accepts {t a : Ty} (given : t.acceptsCallArg a) : a = t ∨ (a = .mutbytes ∧ t = .bytes) := by
-  cases t <;> simp only [Ty.acceptsCallArg] at given
-  all_goals first | exact .inl (eq_of_beq given) | (cases a <;> simp_all [Ty.isByteView])
-
 private theorem shared {t a : Ty} (perm : t.acceptsCallArg a) (copy : t.requiresUniqueActual = false) :
     (a.isScalar ∧ t.isScalar) ∨ (a.isByteView ∧ t = .bytes) := by
-  rcases accepts perm with rfl | ⟨rfl,rfl⟩
+  rcases (Ty.acceptsCallArg_iff _ _).mp perm with rfl | borrowed
   · cases a <;> simp_all [Ty.isScalar,Ty.isByteView,Ty.requiresUniqueActual]
+  rcases Ty.sharedView_cases borrowed with ⟨rfl,rfl⟩ | ⟨_,_,rfl⟩
   · exact .inr ⟨rfl,rfl⟩
+  · contradiction
 
 private theorem disjoint (a : Ty) (byte : a.isByteView) (scalar : a.isScalar) : False := by
   cases a <;> contradiction

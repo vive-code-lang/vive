@@ -3,18 +3,22 @@ import Vive.Core.Typing.Frame
 
 namespace Vive.Core
 
-theorem ObjectShape.projection_within (made : projection rs parent child path = .ok pr) :
+theorem ObjectShape.selectWindow_within (made : selectWindow rs parent child path = .ok pr) :
     pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size := by
   suffices h : Result.Ensures (fun p : Projection =>
-      p.offset + p.count * p.layout.size ≤ p.parent.layout.size) (projection rs parent child path) from
+      p.offset + p.count * p.layout.size ≤ p.parent.layout.size) (selectWindow rs parent child path) from
     (by unfold Result.Ensures at h; exact h pr made)
-  simp only [projection]
+  simp only [selectWindow]
   repeat' first
     | intro _
     | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
     | assumption
     | contradiction
     | split
+
+theorem ObjectShape.projection_within (made : projection rs parent child path = .ok pr) :
+    pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size :=
+  selectWindow_within made
 
 namespace Typing
 
@@ -40,8 +44,8 @@ theorem projection_custody (typed : Object g (.project dst src idx pr)) :
   constructor
   · have exactResult (x : Result ObjectShape.Projection) (hit : x.toOption = some pr) : x = .ok pr := by
       cases x <;> cases hit; rfl
-    exact ObjectShape.projection_within (exactResult _ made)
-  have window : (g.ty dst).isWindow := by simp [Ty.isWindow,view]
+    exact ObjectShape.selectWindow_within (exactResult _ made)
+  have window : (g.ty dst).isWindow := view
   cases idx <;>
     change [(dst, issued g dst (.exact src none))] = _ ∧ [] = ([] : List (Nat × SlotState)) <;>
     simp [issued,window]

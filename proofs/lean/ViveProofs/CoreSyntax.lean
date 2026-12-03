@@ -21,6 +21,8 @@ import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
+import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
+import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.Physical
 
 /-!
@@ -173,11 +175,20 @@ inputs with zero schemas by absence of group references.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 
+`Ebnf.Reference.headers` and `.loaded_headers` recover the storage
+header and all three ordinary C0 clause derivations of every indexed
+physical proc in an admitted original file. `Ordinary.HeaderProof.derives`
+combines those clauses with a simple name and admissible body rows.
 `Ebnf.Ordinary.Syntax.physical` derives a complete lexical Core procedure
 from its header, admissible fields and body rows in the ordinary vocabulary.
 `Ebnf.Reference.readProcedure` searches the actual grammar for the whole
 procedure after splitting attached punctuation. `Ordinary.blocks_pack`
 recovers the exact original word boundaries from those terminals.
+`SystemOp.resolve_iff` and `instruction_iff` describe the slot indices,
+literals, types and resolved instruction of each documented System form.
+`Ebnf.SystemRules.form_iff` gives its exact lexical alternatives, including
+bounded decimal bank operands and decimal/hexadecimal word operands.
+`SystemRules.resolved_iff` combines that derivation with the typed reader.
 `Ebnf.LibraryRule.lower_iff` relates the maintained `library-op`
 production to successful physical lowering in a scope of ordinary
 slot names. `LibraryRule.resolved` derives the maintained `instruction`
@@ -370,6 +381,30 @@ clauses. `Rules.typed` obtains the name, callback and effect syntax
 from the typed provider under the native target’s name condition.
 `Ebnf.Reference.readProvider` certifies a raw physical header.
 
+`Composition.link` links both maintained grammars. `Reference.read`
+tries the original Surface profile and then the composition of logical
+Surface declarations with physical Core intervals. An interval starts
+at a column-zero header. It can contain an immediate provider, method,
+binding, bytefield or nominal header, a named frame, an assembly block
+with Surface fragment calls, a Surface fragment with assembly members
+or a single-line static header with an indented physical frame.
+
+`Composition.window` locates each interval in the original rows and
+`reconstruct` recovers the complete text. `closed` and `embed` show
+that adding a physical alternative to `logical-declaration` preserves
+grammar closure and every Surface derivation. `document_iff` relates
+a complete sequence of certified intervals to one derivation of
+`program` in that extended grammar. Interval-local Surface tokens
+retain their original lexical text, layout and angle witnesses.
+`Reference.read_iff` decides the source language at these boundaries.
+
+`Composition.Reference.prepare_iff` checks the input produced by the
+compiler’s family and fragment passes. `Prepared.actual` identifies
+its exact expansion in a successful `Source.prepareFrame` result
+using the same imports. At this stage `Assembly.original` derives
+the concrete `storage-assembly` production including the closing
+row. The maintained replay checks both stages on the SHA-256 source.
+
 `Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
 and ordered target sections. `requirement_iff` describes architecture
 macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
@@ -377,6 +412,13 @@ macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
 `Header.assembly_iff` describes the signature indexed at the block header.
 `inventory` locates the corresponding worker in the frontend, where
 `Indexed.signature` recovers its expanded frame.
+
+`Ebnf.Reference.assembly_iff` proves that the physical reader succeeds
+exactly when the header and all target sections admit their Core grammar
+productions at the original row and clause boundaries.
+`Ebnf.Assembly.Source.original` derives `storage-assembly` for the same
+words, including each raw instruction and the final `end`.
+
 `Physical.Assembly.template_iff` characterizes named input and output
 references with an optional register modifier and a closing bracket.
 `checked` traces operand names and live slots from Core admission to

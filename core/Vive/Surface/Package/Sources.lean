@@ -110,7 +110,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
     let m := inputs.scope.modules[k]!
     for n in m.order do
       if let some abi := layouts[memberName m.package m.name n]? then rules := rules.push abi.contract
-  let published := Publication.build env inputs.modules
+  let published := Publication.build inputs.scope env inputs.modules
   let files ← materialize inputs env checked.pipeline required sources.privateNames sources.targets physical published.sealed retainSyntax
   return {
     index? := files.index?

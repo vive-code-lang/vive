@@ -42,6 +42,16 @@ private theorem index (seq : Sequence i xs fs) (hit : a ∈ rows bs xs fs) : a.s
     · exact .head _
     · exact .tail _ (ih m)
 
+private theorem paired (seq : Sequence i xs fs) (found : (x,s) ∈ xs.zip fs) :
+    WindowActual.mk x.1 (s.ty.subst bs) x.2 ∈ rows bs xs fs := by
+  induction seq with
+  | nil => contradiction
+  | cons _ _ ih =>
+    rcases List.mem_cons.mp found with eq|mem
+    · obtain ⟨rfl,rfl⟩ := Prod.mk.inj eq
+      exact .head _
+    · exact .tail _ (ih mem)
+
 theorem Checks.application (h : Checks p d f ts xs) (seq : Sequence 0 xs f.args) (scope : Scope p d xs g) :
     Typing.Application g f ts (indices xs) (projections xs) := by
   obtain ⟨perm,position⟩ := h.permissions seq
@@ -53,7 +63,7 @@ theorem Checks.application (h : Checks p d f ts xs) (seq : Sequence 0 xs f.args)
   · rintro ⟨j,s⟩ m
     obtain ⟨idx,w,mem⟩ := original m
     obtain ⟨brand,result⟩ := h.frame _ mem
-    change Brand g.caller f (g.slot j) s ∧ ((!s.live ∧ s.ty.isByteView) → g.ty j = s.ty)
+    change Brand g.caller f (g.slot j) s ∧ ((!s.live ∧ (g.ty j).isWindow) → g.ty j = s.ty.subst (f.params.zip ts))
     rw [scope.types j idx]
     refine ⟨?_,fun hold => (result hold).1⟩
     unfold Brand
@@ -64,7 +74,11 @@ theorem Checks.application (h : Checks p d f ts xs) (seq : Sequence 0 xs f.args)
     rw [Nat.zero_add] at pos
     have live : s.live := by
       cases isLive : s.live
-      · have gone := (h.frame _ inside).2 ⟨by simp [isLive],byte⟩
+      · have term := paired (bs := f.params.zip ts) seq inside
+        have view := seq.bytes term (by simp [win])
+        have actual := Ty.byteView_actual view (perm.1 _ term)
+        have whole : (slotAt d a.1).ty.isWindow := by simp [Ty.isWindow,actual]
+        have gone := (h.frame _ inside).2 ⟨by simp [isLive],whole⟩
         rw [win] at gone
         cases gone.2
       · rfl
@@ -75,6 +89,6 @@ theorem Checks.application (h : Checks p d f ts xs) (seq : Sequence 0 xs f.args)
     exact checked_position_unprojected position cell holds w m pos
   · intro a hit
     rw [scope.types a.slot (index seq hit)]
-    exact ⟨accepts (perm.1 a hit),seq.bytes hit⟩
+    exact ⟨(Ty.acceptsCallArg_iff _ _).mp (perm.1 a hit),seq.bytes hit⟩
 
 end Vive.Core.Check.CallTyping

@@ -1,0 +1,25 @@
+private proc stamp cold in out:word ok out err out
+  locals item:word
+  set item 13
+  drop out
+  move item out
+  return ok
+end
+
+private proc nested in a:word b:word ok a b err a b
+  locals tag:word
+  fork stamp stamp with a -> done done
+done:
+  return ok
+end
+
+proc main in a?:word b?:word c?:word ok a b c err a b c
+  set a 0
+  set b 0
+  set c 0
+  parallel nested a b | stamp c -> done done done done fallback
+fallback:
+  call stamp c -> done done
+done:
+  return ok
+end

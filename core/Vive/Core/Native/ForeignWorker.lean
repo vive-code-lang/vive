@@ -22,6 +22,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let actuals := args.flatMap fun (s, i) =>
     if i == 0 && indirect then [receiver ++ "->state"]
     else if i == 0 && !cb.arguments.isEmpty then cb.arguments
+    else if Foreign.editsInput e.proc.decl s then [arg i]
     else if s.ty.isByteView || (s.ty matches .slice _) then
       let view := arg i ++ (if e.valueInputs.contains i then "." else "->")
       [view ++ "data", view ++ "len"]

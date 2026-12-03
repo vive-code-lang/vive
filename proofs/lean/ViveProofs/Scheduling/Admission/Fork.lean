@@ -58,7 +58,7 @@ private theorem enabled (ds : Mask) (kept : ds.rejects a.frame.proc a.frame.pc =
   have now := Interleaving.hit after_
   simp only [Scheduler.active,leaf,frame,now,here,declaration,ds.site_eq _ _ kept,same]
   split
-  · simp [pair,task,leaf,frame,kept,Except.map,pure,Except.pure]
+  · simp [pair,leaf,frame,kept,Except.map,pure,Except.pure]
   · simp only [bind,Except.bind,pure,Except.pure,resolve,Machine.frame]
     cases Parallel.site a.frame.proc a.frame.pc with
     | error => rfl
@@ -68,7 +68,7 @@ private theorem enabled (ds : Mask) (kept : ds.rejects a.frame.proc a.frame.pc =
       simp only [Capabilities.forkCut,declaration,entrySlots_eq]
       split
       · rfl
-      · simp [pair,task,leaf,frame,kept,stack]
+      · simp [pair,leaf,frame,kept,stack]
 
 private theorem disabled (ds : Mask) (mask : ds.rejects a.frame.proc a.frame.pc)
     (hit : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart y n))
@@ -79,7 +79,7 @@ private theorem disabled (ds : Mask) (mask : ds.rejects a.frame.proc a.frame.pc)
     simp [code,mask,hit,suppress]
   have now := Interleaving.hit after_
   simp [Scheduler.active,frame,leaf,before,now,after_,denyOp,off,Scheduler.advanceFrame,Machine.advance,
-    runOp,readArg,IR.Cmp.eval,bind,Except.bind,pure,Except.pure,Except.map,pair,task]
+    runOp,readArg,IR.Cmp.eval,bind,Except.bind,pure,Except.pure,Except.map,pair]
 
 theorem fork (ds : Mask) (hit : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart y n))
     (fits : ds.matchesVote policy a choice) :

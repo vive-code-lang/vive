@@ -15,7 +15,7 @@ structure Selected where
   steps : Array Subscript
   ty : String
 
-private def PlacePath.resolve : PlacePath → Read (Option Selected)
+def PlacePath.resolve : PlacePath → Read (Option Selected)
   | .root key fields => do
     let place := ".".intercalate (key.text :: fields.reverse.map Token.text)
     let some ty ← typeOf place | return none

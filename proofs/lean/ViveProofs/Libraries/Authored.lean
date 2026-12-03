@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Report
 import ViveProofs.Libraries.Authored.Chunks
+import ViveProofs.Libraries.Authored.Boxed
+import ViveProofs.Libraries.Authored.Linked
 
 /-!
 # Authored Core library contracts
@@ -83,6 +85,48 @@ rows and their remainder. `Sliding.step_exact` identifies the window
 at each legal start of an overlapping traversal. The ranged mutable
 owner satisfies `Take.create_exact` and `Take.close_exact`.
 
+For allocating constructors, use `Catalog.Allocation.tree`, `list`,
+`vector`, `text` or `row`. Each rule returns a certificate for a
+`Construction.Plan` defined using natural-number counts. Its preflight
+checks the representable arena size, row-width product or byte
+capacity. `Text.least` identifies the least eight-byte aligned size
+at or above the requested byte capacity. `Bundle.firstDenied`
+identifies the longest granted prefix. `Plan.acquired` identifies
+the published owner and each charge. `Plan.refused` gives the exact
+input frame and original outstanding capacity after any refusal.
+`Bundle.rollback` identifies the final memory after a denied request,
+including its attempt index and newly released word owners in reverse
+acquisition order.
+
+For populated vectors, heaps, byte vectors and strings,
+`Catalog.Capacity.reserve` and `shrink` certify `Capacity.spec`
+for arbitrary resident values. Inputs have a representable capacity
+at least as large as their length. Byte backing has its aligned
+size. `next` computes the destination using natural counts.
+`invariant` preserves the bounds, and `denied` shows that refusal
+retains the owner and records exactly one attempt if preflight
+succeeded. `Boxed.certify` binds all three procedures in
+`core/std/boxed_slice.vive`. Its `Family.roundTrip` gives the
+actual input and output frames of successful boxing, a shared
+view and a transfer back to a vector, with the same items and
+capacity trimmed to length.
+
+For a linked list, `Linked.certify` checks the procedures in
+`core/std/linked_list.vive` at the requested element type.
+`Arena.Represents` associates a logical sequence with its resident
+slots and two links per node. It admits noncontiguous and reused
+handles. `Family.traversal` follows any sequence of front and back
+calls and reads the remaining count from the returned token.
+`Family.complete` identifies every node exactly once on exhaustion.
+`Family.afterReserve` preserves that traversal through a successful
+or refused reservation. `Family.retry` handles a denial injected
+at the second allocation with budget for both. The first call
+retains its enlarged link array, and retrying under the same policy
+obtains the entries with one further attempt. `Navigation.roundTrip`
+checks cursor creation, current-item loans, arbitrary direction
+changes and recovery of the owner. Moving past an end yields a
+persistent exhausted focus.
+
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization
 and derives a candidate decision tree over its public inputs. Its leaves
@@ -90,6 +134,9 @@ give the full output frame and ordered memory effects. Arithmetic in the
 tree uses the indicated word operators. `window(data, start, count)`
 uses positions relative to the supplied descriptor. `present` checks
 occupancy, `inside` checks a subrange, and a null slot is vacant.
+An edit such as `takeSlot` or `replace` produces a success flag,
+a revised storage value (`.table`) and the displaced value (`.item`).
+Nested expressions retain the exact state from each preceding edit.
 
 `Closed.issued` recovers the certificate underlying a positive report.
 The certificate rechecks the tree on both the named graph and the

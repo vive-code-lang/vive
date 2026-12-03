@@ -15,7 +15,7 @@ open Vive.Compiler.ValueABI.Rendered (Profiled Schema)
 open Renderer.Optimization (Completed)
 variable {sig : Schema} {xs : List UInt64}
 
-private theorem observed (take : Receipt style dst caller n k actual result) : ∃ b f s, actual = .returned b f s := by
+theorem observed (take : Receipt style dst caller n k actual result) : ∃ b f s, actual = .returned b f s := by
   rcases result with _ | ⟨b,r⟩
   · exact take.elim
   cases b

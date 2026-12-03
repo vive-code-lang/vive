@@ -33,22 +33,21 @@ theorem FormedBody.positioned (ok : FormedBody p q plan) (sent : Issued q c tabl
     intro pc pt ins legal _ old fetch inspected
     cases ins with
     | step op y n =>
-      obtain ⟨raw,r,_,rfl,_,ran⟩ := inspected
+      obtain ⟨raw,r,_,rfl,ready,_,ran⟩ := inspected
       obtain ⟨types,header_,copy⟩ := typed fetch
       have schema : Schema g := ⟨scope_.signature,scope_.nominals,links.anchors⟩
       have open_ := schema.openFields links.roles types
       have matched := sent.aggregates (plan:=plan) ok.1.1 links.records
-      have use_ : PositionUse g pt.frame (r.operation raw) :=
-        matched.positionUse schema (sent.reuse legal) scope_.protects old types ran (by
+      have formed := ready.formed legal
+      have use_ : PositionUse g (retire g pt.frame (r.operation raw)) (r.operation raw) :=
+        matched.positionUse schema (sent.reuse formed) scope_.protects old.retire types ran (by
           intro n ts args ws eq
           subst raw
           rw [Allocation.map_call] at types ⊢
-          exact links.call_duties sent ok.1.1 legal types ran)
-      have same : retire g pt.frame (r.operation raw) = pt.frame := (ok.1.stationary fetch).retired
+          exact links.call_duties sent ok.1.1 formed types ran)
       apply follows_position old
       intro outcome
-      simp only [advance,same]
-      exact old.advance scope_ header_ homes types use_ open_ copy
+      exact old.retire.advance scope_ header_ homes types use_ open_ copy
     | _ => intro k t edge; cases edge <;> exact old
   exact ok.maintains sent links best rule hit
 

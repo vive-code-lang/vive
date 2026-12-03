@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Unseen
+import Vive.Surface.Package.TypeGraph
 import Vive.Core.Result
 import Vive.Surface.Document
 import Vive.Surface.Declarations
@@ -195,15 +195,7 @@ def typeFromJson (j : Json) : Result TypeRef := do
     if let #[a,b] := args then return .result (textToken a) (textToken b)
   return .host (textToken (← j.getObjValAs? String "host"))
 
-private def typeChildren : TypeRef → List String
-  | .named n => [n.text] | .result a b => [a.text,b.text] | .host _ => []
-
-private def declChildren (d : Decl) : List String := match d.value with
-  | .record fs => fs.toList.flatMap (fun (_,ty) => typeChildren ty)
-  | .sum vs => vs.toList.flatMap (fun (_,terms) => terms.toList.flatMap typeChildren)
-  | _ => []
-
-private def typeDeclJson (d : Decl) : Json :=
+def typeDeclJson (d : Decl) : Json :=
   let pair := fun (label : String) (fields : Json) => Json.arr #[.str label,fields]
   match d.value with
   | .domain lo hi => pair "domain" (toJson #[lo,hi])
@@ -212,7 +204,7 @@ private def typeDeclJson (d : Decl) : Json :=
   | .sum vs => pair "sum" (toJson (vs.map fun (tag,ts) => (tag.text,ts.map typeToJson)))
   | _ => .null
 
-private def typeDeclFrom (j : Json) : Result DeclValue := do
+def typeDeclFrom (j : Json) : Result DeclValue := do
   let #[.str label,fields] ← j.getArr? | throw "invalid shared type declaration"
   match label with
   | "domain" =>
@@ -269,12 +261,19 @@ def jsonPairs (j : Json) : Result (List (String × Json)) := do
   let tree ← j.getObj?
   return tree.fold (fun xs k v => (k,v) :: xs) []
 
-def readNames (j : Json) (key : String) : Result (Std.HashMap String String) := do
-  let xs ← jsonPairs (← j.getObjVal? key)
-  return Std.HashMap.ofList (← xs.mapM fun (k,v) => do return (k,← v.getStr?))
+def readTable (j : Json) (key : String) (decode : String → Json → Result α)
+    (optional := false) : Result (Std.HashMap String α) :=
+  match j.getObjVal? key with
+  | .error e => if optional then .ok {} else .error e
+  | .ok value => do
+    let rows ← jsonPairs value
+    rows.foldlM (fun table (n,v) => do return table.insert n (← decode n v)) {}
 
-def optionalNames (j : Json) (key : String) : Result (Std.HashMap String String) :=
-  if (j.getObjVal? key).isOk then readNames j key else pure {}
+def readNames (j : Json) (key : String) (optional := false) :=
+  readTable j key (fun _ v => v.getStr?) optional
+
+def readDecl (exports : Std.HashSet String) (n : String) (v : Json) : Result Decl := do
+  return {name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom v}
 
 def nameObject (names : Std.HashMap String String) :=
   Json.mkObj (names.toList.map fun (k,v) => (k,toJson v))
@@ -285,16 +284,11 @@ def baseFromApi (j : Json) : Result Interface := do
   let exports := Std.HashSet.ofList (← j.getObjValAs? (List String) "public_types")
   let core ← readNames j "core"
   let imports ← readNames j "imports"
-  let typeBindings ← optionalNames j "typeBindings"
-  let carriers ← optionalNames j "carriers"
-  let nominals ← optionalNames j "nominals"
-  let mut residents := {}
-  if let .ok rs := j.getObjVal? "residents" then
-    for (n,entry) in (← jsonPairs rs) do
-      residents := residents.insert n (← fromJson? (α := String × Nat) entry)
-  let mut types : Std.HashMap String Decl := {}
-  for (n,t) in (← jsonPairs (← j.getObjVal? "types")) do
-    types := types.insert n {name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom t}
+  let typeBindings ← readNames j "typeBindings" true
+  let carriers ← readNames j "carriers" true
+  let nominals ← readNames j "nominals" true
+  let residents ← readTable j "residents" (fun _ v => fromJson? (α := String × Nat) v) true
+  let types ← readTable j "types" (readDecl exports)
   return {name,package := pkg,path := pkg ++ "/" ++ name,core,imports,typeBindings,carriers,nominals,residents,types}
 
 def Interface.readMember (m : Interface) (row : Json) : Result Interface := do
@@ -334,22 +328,31 @@ def Interface.schemeRows (m : Interface) : Array Json :=
   let names := (m.schemes.toList.map Prod.fst).mergeSort
   (names.map fun name => schemeRow m.origin name m.schemes[name]!.source).toArray
 
-def Interface.api (m : Interface) : Json := Id.run do
+def Member.typeNames (f : Member) :=
+  typeChildren f.result ++ f.params.toList.flatMap (fun p => p.type.toList.flatMap typeChildren)
+
+structure HeaderPayload where
+  publicTypes : List String
+  functions : Array Member
+  finalizers : Array Member
+  names : List String
+
+def Interface.payload (m : Interface) : HeaderPayload :=
   let publicTypes := m.types.toList.filterMap fun (n,d) => if d.isPublic then some n else none
   let functions := m.order.filterMap fun n => m.members[n]?.bind (fun f => if f.public then some f else none)
-  let mut types : Std.HashMap String Json := {}
   let finalizers := m.privateFinalizers.map (m.members[·]!)
-  let mut pending := publicTypes ++ (functions ++ finalizers).toList.flatMap fun f =>
-    typeChildren f.result ++ f.params.toList.flatMap (fun p => p.type.toList.flatMap typeChildren)
-  while !pending.isEmpty do
-    let h :: rest := pending | break
-    pending := rest
-    unless types.contains h do
-      if let some d := m.types[h]? then
-        types := types.insert h (typeDeclJson d)
-        pending := declChildren d ++ pending
+  let roots := publicTypes ++ (functions ++ finalizers).toList.flatMap Member.typeNames
+  ⟨publicTypes,functions,finalizers,(TypeGraph.visit m.types {} roots).toList⟩
+
+def Interface.typeRows (m : Interface) (names : List String) : List (String × Json) :=
+  names.filterMap fun n => m.types[n]?.map fun d => (n,typeDeclJson d)
+
+def Interface.encode (m : Interface) (payload : HeaderPayload) : Json := Id.run do
+  let publicTypes := payload.publicTypes
+  let functions := payload.functions
+  let finalizers := payload.finalizers
   let api := Json.mkObj [("module",toJson m.name),("package",toJson m.package),("core",nameObject m.core),
-    ("types",Json.mkObj types.toList),("public_types",toJson publicTypes.mergeSort),("imports",nameObject m.imports),
+    ("types",Json.mkObj (m.typeRows payload.names)),("public_types",toJson publicTypes.mergeSort),("imports",nameObject m.imports),
     ("functions",toJson (functions.map fun f => f.api.mergeObj (Json.mkObj [("symbol",toJson (memberName m.package m.name f.name.text))])))]
 
   let api := if m.typeBindings.isEmpty then api else api.setObjVal! "typeBindings" (nameObject m.typeBindings)
@@ -362,6 +365,8 @@ def Interface.api (m : Interface) : Json := Id.run do
     (Json.mkObj (m.residents.toList.map fun (n,r) => (n,toJson r)))
   if m.carriers.isEmpty then return api
   return api.mergeObj (Json.mkObj [("carriers",nameObject m.carriers)])
+
+def Interface.api (m : Interface) := m.encode m.payload
 
 /-- Both unqualified imports of unique modules and package-qualified imports select
     the original module identity. A local module shadows imported short names. -/
@@ -407,12 +412,42 @@ def Scope.binding? (s : Scope) (m : Interface) (qualifier : String) : Result Int
     return owner
   s.module? (m.imports.getD qualifier qualifier)
 
+def Scope.typeOrigin (s : Scope) (m : Interface) (name : String) : Option (String × String) := do
+  let (q,_) ← qualified name
+  let owner ← (s.binding? m q).toOption
+  return (q,owner.origin)
+
+def Interface.pin (m : Interface) (s : Scope) (names : List String) : Interface :=
+  {m with typeBindings := Std.HashMap.ofList (names.filterMap (s.typeOrigin m))}
+
+/-- Keep type spellings from the public headers and record where each
+    qualifier resolved in the declaring package's scope. -/
+def Interface.publish (m : Interface) (s : Scope) : Json :=
+  let payload := m.payload
+  (m.pin s payload.names).encode payload
+
 def Scope.type (s : Scope) (m : Interface) (name : String) : Result (Interface × Decl) := do
   if let some (alias,n) := qualified name then
     let other ← s.binding? m alias
     if let some d := other.types[n]? then if d.isPublic then return (other,d)
   if let some d := m.types[name]? then return (m,d)
   throw s!"{m.path}: unknown or private shared type {name}"
+
+/-- The declaring module may provide a nominal with a view type's
+    ordinary spelling. An exact origin selects the original context. -/
+def Interface.builtin (m : Interface) (label : String) :=
+  label == "Bool" || (["Word","Bytes","Words"].contains label && !m.types.contains label)
+
+def Scope.builtin? (s : Scope) (m : Interface) (name : String) : Option (Interface × String) := do
+  if m.builtin name then return (m,name)
+  unless name.contains '/' do none
+  let (origin,label) ← qualified name
+  let owner ← s.modules[origin]?
+  if owner.builtin label then return (owner,label)
+  none
+
+def builtinSpelling (here owner : Interface) (name : String) :=
+  if here.builtin name then name else owner.origin ++ "." ++ name
 
 /-- Keep the familiar package-qualified spelling when it selects the
     intended owner here. A collision uses its full registry origin. -/
@@ -421,7 +456,8 @@ def reexportQualifier (s : Scope) (here owner : Interface) : String :=
   else owner.origin
 
 def reexportName (scope : Scope) (source from_ : Interface) (n : Token) : Result Token := do
-  if ["Bool","Bytes","Words"].contains n.text && !from_.types.contains n.text then return n
+  if let some (owner,label) := scope.builtin? from_ n.text then
+    return {n with text := builtinSpelling source owner label}
   let (owner,d) ← scope.type from_ n.text
   if owner.origin == source.origin then return {n with text := d.name.text}
   return {n with text := reexportQualifier scope source owner ++ "." ++ d.name.text}

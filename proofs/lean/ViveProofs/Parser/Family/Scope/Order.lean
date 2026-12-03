@@ -61,6 +61,19 @@ theorem fold {f : σ → α → σ} {lookup : σ → β → Prop}
   | nil => simp [Search,Last,Absent]
   | cons x xs ih => rw [List.foldl_cons,ih,step]; simp only [Search,one]
 
+theorem iterate {xs : List α} {f : α → σ → Except String (ForInStep σ)} {lookup : σ → β → Prop}
+    (ok : forIn xs s f = .ok t)
+    (one : ∀ x s u, f x s = .ok u → ∃ next, u = .yield next ∧
+      ∀ v, lookup next v ↔ Prefer (pick x) (lookup s) v) : lookup t v ↔ Search pick xs (lookup s) v := by
+  induction xs generalizing s with
+  | nil => cases ok; simp [Search,Last,Absent]
+  | cons x xs ih =>
+    rw [List.forIn_cons] at ok
+    obtain ⟨_,add,rest⟩ := Vive.Core.Result.bind_ok ok
+    obtain ⟨next,rfl,change_⟩ := one _ _ _ add
+    rw [ih rest,step]
+    simp only [Search,change_]
+
 end Scope
 
 end ViveProofs.Parser.Family

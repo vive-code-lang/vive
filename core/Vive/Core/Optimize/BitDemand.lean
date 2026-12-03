@@ -26,7 +26,7 @@ def shifts (op : Bin) (need : Mask) (amount : Known) : Mask := Id.run do
   | .add | .sub | .mul => pure (through need,through need)
   | _ => pure (all,all)
 
-private structure Demand where
+structure Demand where
   masks : Std.HashMap SSA.Value Mask := {}
   pending : List SSA.Value := []
 
@@ -74,32 +74,38 @@ private def seed (p : CheckedProc) (inputs : Inputs) (exitMask : Exits) : Demand
     | _ => d := d.observe op
   return d
 
-private def solve (c : Context) (inputs : Inputs) (exits : Exits) : StateM Cache Demand := do
-  let mut d := seed c.p inputs exits
-  while true do
-    let v :: rest := d.pending | break
-    d := {d with pending := rest}
-    let need := d.masks.get! v
-    match v with
-    | .param .. =>
-      if let some p := c.params[v]? then
-        for src in p.inputs do d := d.add src need
-    | .result pc _ true =>
-      let .step op .. := c.p.graph.sites[pc]!.instruction | continue
-      match op with
-      | .scalar _ (.project src ⟨true,[]⟩) | .borrow _ src ⟨false,[]⟩ => d := d.input src need
-      | .set _ w => d := d.word w need
-      | .select cmp _ a b x y =>
-        d := (d.word a all).word b all
-        match compare? cmp (← wordFacts c a) (← wordFacts c b) with
-        | some yes => d := d.word (if yes then x else y) need
-        | none => d := (d.word x need).word y need
-      | .bin f _ a b =>
-        let (ma,mb) ← operands (wordFacts c) f a b need
-        d := (d.word a ma).word b mb
-      | _ => pure ()
-    | _ => pure ()
-  return d
+@[inline] def propagate (c : Context) (v : SSA.Value) (d : Demand) : StateM Cache Demand := do
+  let need := d.masks.get! v
+  match v with
+  | .param .. =>
+    let some p := c.params[v]? | return d
+    return p.inputs.foldl (fun out src => out.add src need) d
+  | .result pc _ true =>
+    let .step op .. := c.p.graph.sites[pc]!.instruction | return d
+    match op with
+    | .scalar _ (.project src ⟨true,[]⟩) | .borrow _ src ⟨false,[]⟩ => return d.input src need
+    | .set _ w => return d.word w need
+    | .select cmp _ a b x y =>
+      let d := (d.word a all).word b all
+      match compare? cmp (← wordFacts c a) (← wordFacts c b) with
+      | some yes => return d.word (if yes then x else y) need
+      | none => return (d.word x need).word y need
+    | .bin f _ a b =>
+      let (ma,mb) ← operands (wordFacts c) f a b need
+      return (d.word a ma).word b mb
+    | _ => return d
+  | _ => return d
+
+def drain (c : Context) (d : Demand) (cache : Cache) : Lean.Order.FlatOrder (({}, {}) : Demand × Cache) :=
+  match d.pending with
+  | [] => (d,cache)
+  | v :: rest =>
+    let (d,cache) := propagate c v {d with pending := rest} cache
+    drain c d cache
+partial_fixpoint
+
+def solve (c : Context) (inputs : Inputs) (exits : Exits) : StateM Cache Demand :=
+  drain c (seed c.p inputs exits)
 
 /-- Every physical read lives inside the logical access whose success or refusal
     Core observes. Both backends take the checked extent from this record. -/
@@ -169,7 +175,7 @@ structure Observation where
   arguments : Array Mask
   calls : Array OutputUse
 
-private def projection (c : Context) (demands : Demand) : StateM Cache Plan := do
+def projection (c : Context) (demands : Demand) : StateM Cache Plan := do
   let mut out : Plan := {}
   for h : pc in [:c.p.graph.sites.size] do
     let .step op .. := c.p.graph.sites[pc].instruction | continue

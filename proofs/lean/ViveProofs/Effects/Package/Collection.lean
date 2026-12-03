@@ -19,7 +19,7 @@ private theorem imports {xs : List ImportDecl} (ok : xs.foldlM (Interface.collec
 
 private theorem declarations {xs : List Decl}
     (run : xs.foldlM (Interface.collectDeclaration u path body text) state = .ok out) :
-    (∀ d ∈ xs, Shape body d) ∧ Extends state.1 (xs.filterMap (entry? body)) out.1 := by
+    (∀ d ∈ xs, Shape body d) ∧ Extends state.1 (xs.filterMap (entry? body)) out.1 (xs.filter fun d => nominal d.value) := by
   induction xs generalizing state with
   | nil => cases run; exact ⟨by simp,.refl _⟩
   | cons d xs ih =>
@@ -28,14 +28,14 @@ private theorem declarations {xs : List Decl}
     obtain ⟨other,last⟩ := ih more
     refine ⟨by simpa using And.intro first other,?_⟩
     have appended := part.append last
-    cases eq : entry? body d <;> simpa [eq] using appended
+    cases eq : entry? body d <;> cases h : nominal d.value <;> simpa [eq,h] using appended
 
 def entries (body : Bool) (u : ParsedModule) := u.declarations.toList.filterMap (entry? body)
 
 structure Collected (body : Bool) (u : ParsedModule) (m out : Interface) : Prop where
   named : u.name.text = m.name
   shape : ∀ d ∈ u.declarations, Shape body d
-  catalog : Extends m (entries body u) out
+  catalog : Extends m (entries body u) out (definitions u)
 
 theorem stages (pass : Interface.collect m u path body text = .ok out) :
     u.name.text = m.name ∧ ∃ mid doc, u.imports.foldlM (Interface.collectImport path) m = .ok mid ∧
@@ -93,7 +93,7 @@ structure Includes (body : Bool) (u : ParsedModule) (m : Interface) : Prop where
 theorem Collected.includes (c : Collected body u m out) : Includes body u out :=
   ⟨c.named.trans (congrArg Prod.snd c.catalog.address).symm,c.shape,fun _ mem => c.catalog.stored mem⟩
 
-theorem Includes.later (c : Includes body u m) (h : Extends m xs out) : Includes body u out :=
+theorem Includes.later (c : Includes body u m) (h : Extends m xs out ts) : Includes body u out :=
   ⟨c.named.trans (congrArg Prod.snd h.address).symm,c.shape,fun e mem => h.retained (c.stores e mem)⟩
 
 theorem Includes.request (c : Includes body u out) (src : SourceAlias body u d) : Stored out (.alias d) :=
