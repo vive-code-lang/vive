@@ -101,7 +101,7 @@ def run_tests(work, lean):
         "sqrt-mixed": ("locals x:f32 y:f64\nfp.from_bits x 0 ?\nfp.sqrt y x", "expected f64"),
         "mixed": ("locals x:f32 y:f64\nfp.from_bits x 0 ?\nfp.from_bits y 0\nfp.add x x y", "expected f32"),
         "same": ("locals x:f32\nfp.from_bits x 0 ?\nfp.convert x x", "different precisions"),
-        "unchecked": ("locals x:f32\nfp.from_bits x 8", "requires a failure edge"),
+        "unchecked": ("locals x:f32\nfp.from_bits x 0x100000000", "requires a failure edge"),
         "word": ("locals x:f64\nfp.from_bits x 0\nadd out x 1", "expected word"),
         "unset": ("locals x:f64\nfp.bits out x", "not definitely live"),
         "leak": ("locals x:f64 t:Ticket\nfp.from_bits x 0\npack t x\ndrop t", "no implicit disposer"),
