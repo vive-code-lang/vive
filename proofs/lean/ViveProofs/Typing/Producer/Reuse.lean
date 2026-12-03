@@ -23,11 +23,7 @@ private theorem Kept.lookup (h : Kept p g) (mem : b ∈ g.procs) : g.findProc? b
 
 private theorem method_absent (ok : reusableBody p b) (site : Mentions b.code n) : p.methods.lookup n = none := by
   obtain ⟨pc,ts,args,ws,y,no,hit⟩ := site
-  obtain ⟨hi,found⟩ := Array.getElem?_eq_some_iff.mp hit
-  simp only [reusableBody,Bool.and_eq_true,Bool.not_eq_true'] at ok
-  have missing := Array.any_eq_false.mp ok.2 pc hi
-  rw [found] at missing
-  cases h : p.methods.lookup n <;> simp only [keyOperand?,h,Option.isSome_none,Option.isSome_some,Bool.false_or] at missing <;> first | rfl | contradiction
+  exact reusable_call ok hit
 
 private theorem invoked (impl : body b) (all_ : b.allReachable = .ok true) (site : Mentions b.code n) :
     ∃ ts, b.Invokes n ts := by

@@ -11,7 +11,7 @@ import ViveProofs.Packages.Promises
 import ViveProofs.Packages.Replay
 import ViveProofs.Packages.Slice
 import ViveProofs.Packages.Receipts
-import ViveProofs.Packages.Reselection.Authority
+import ViveProofs.Packages.Reselection.Plan
 import ViveProofs.Packages.Symbol
 import ViveProofs.Packages.Colocation
 

@@ -159,10 +159,10 @@ def Grant (p : Checked) (n k : String) :=
 
 variable (idx : WorkerIndex) (p : Checked)
 
-private def body := renameWorker idx.change
+def body : CheckedProc → CheckedProc := renameWorker idx.change
   (SSA.signatures (p.procs.map fun q => {q.decl with name := idx.change q.decl.name}))
 
-private theorem bodies : (idx.rename p).procs = p.procs.map (body idx p) := rfl
+theorem bodies : (idx.rename p).procs = p.procs.map (body idx p) := rfl
 
 theorem uses (src dst) : Environment.Calls (idx.rename p) src dst ↔ Uses idx.change p src dst := by
   constructor
