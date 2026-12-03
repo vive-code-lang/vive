@@ -34,22 +34,22 @@ structure Certificate (catalog : Catalog) (input : Checked) (name : String) wher
 private def require (condition : Prop) [Decidable condition] (why : String) : Result (PLift condition) :=
   if h : condition then .ok ⟨h⟩ else .error why
 
-def certify (catalog : Catalog) (input : Checked) (name : String) : Result (Certificate catalog input name) :=
-  match ok : prepareHostEntry input name with
-  | .error why => .error why
-  | .ok host => do
-    let graph := host.program
-    let names ← selectedNames input name
-    let c ← Lexical.Owned.Exact.certifyProgram catalog graph names name
-    let sel ← Selection.validate (Selection.standalone input) input graph names name
-    let src ← Whole.certify catalog sel
-    let ⟨family⟩ ← require (covers src.forward ∧ covers src.backward) "a worker lies outside the checked source family"
-    let ⟨inputs⟩ ← require (HostProducts graph.records) "unsupported host record"
-    let ⟨outputs⟩ ← require (visible c.worker.decl (c.source.contracts name).projection) "a host output has no public lexical role"
-    let ⟨serial⟩ ← require (graph.procs.any Capabilities.usesSchedule = false) "owned execution requires a scheduler proof"
-    let ⟨exits⟩ ← require (faultFree graph) "an owned worker can fault"
-    have prepared := Prepared.checked ok
-    have same : host.proc = c.worker := Option.some.inj (prepared.resolved.symm.trans c.original.selected)
-    return ⟨graph,names,sel,src,family.1,family.2,c,same ▸ prepared,inputs,outputs,serial,exits⟩
+def check (host : Host.Target input name) (catalog : Catalog) : Result (Certificate catalog input name) := do
+  let graph := host.graph
+  let names ← host.names
+  let c ← Lexical.Owned.Exact.certifyProgram catalog graph names name
+  let sel ← Selection.validate (Selection.standalone input) input graph names name
+  let src ← Whole.certify catalog sel
+  let ⟨family⟩ ← require (covers src.forward ∧ covers src.backward) "a worker lies outside the checked source family"
+  let ⟨inputs⟩ ← require (HostProducts graph.records) "unsupported host record"
+  let ⟨outputs⟩ ← require (visible c.worker.decl (c.source.contracts name).projection) "a host output has no public lexical role"
+  let ⟨serial⟩ ← require (graph.procs.any Capabilities.usesSchedule = false) "owned execution requires a scheduler proof"
+  let ⟨exits⟩ ← require (faultFree graph) "an owned worker can fault"
+  have prepared := host.prepared
+  have same : host.proc = c.worker := Option.some.inj (prepared.resolved.symm.trans c.original.selected)
+  return ⟨graph,names,sel,src,family.1,family.2,c,same ▸ prepared,inputs,outputs,serial,exits⟩
+
+def certify (catalog : Catalog) (input : Checked) (name : String) : Result (Certificate catalog input name) := do
+  check (← Host.prepare input name) catalog
 
 end ViveProofs.Scheduling.Lexical.Host.Owned

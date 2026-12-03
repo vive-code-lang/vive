@@ -28,21 +28,41 @@ def selectedNames (p : Checked) (target : String) : Result (List (ProcInstance �
   let all ← KeyLower.concreteInstances p target
   return (← KeyLower.ConcreteImage.build p target all (← KeyLower.requests p all)).named
 
-def certify (src : Result α) (compiled : Result Checked) (name : String) (target := name) (nominal := false)
-    (layout := Encoding.packet) : Result (Certificate src compiled name target nominal layout) :=
+/-- A single host preparation can serve multiple source readers.
+    Its failure is already the final host diagnostic. -/
+structure Target (input : Checked) (name : String) where
+  graph : Checked
+  proc : CheckedProc
+  prepared : Prepared input name graph proc
+  names : Result Vive.Compiler.Correspondence.Selection.Names
+
+def prepare (input : Checked) (name : String) : Result (Target input name) :=
+  match ok : prepareHostEntry input name with
+  | .error why => .error why
+  | .ok entry => .ok ⟨entry.program,entry.proc,Prepared.checked ok,selectedNames input name⟩
+
+theorem unavailable (failed : prepare input name = .error why) :
+    runHostObserved input name args n policy = .error why := by
+  unfold prepare at failed
+  split at failed
+  · rename_i made; cases failed; unfold runHostObserved; rw [made]; rfl
+  · cases failed
+
+def check (t : Target input target) (src : Result α) (name : String) (nominal := false) (layout := Encoding.packet) :
+    Result (Certificate src (.ok input) name target nominal layout) :=
   match src with
   | .error why => .error why
-  | .ok original =>
-    match compiled with
-    | .error why => .error why
-    | .ok input =>
-      match made : prepareHostEntry input target with
-      | .error why => .error why
-      | .ok entry => do
-        let root ← Origin.check original entry.program (← selectedNames input target) name target [] nominal layout
-        have prep := Prepared.checked made
-        have same := Option.some.inj (prep.resolved.symm.trans root.selected)
-        return ⟨original,rfl,input,rfl,entry.program,root,same ▸ prep,← route entry.program target⟩
+  | .ok original => do
+    let root ← Origin.check original t.graph (← t.names) name target [] nominal layout
+    have same := Option.some.inj (t.prepared.resolved.symm.trans root.selected)
+    return ⟨original,rfl,input,rfl,t.graph,root,same ▸ t.prepared,← route t.graph target⟩
+
+def certify (src : Result α) (compiled : Result Checked) (name : String) (target := name) (nominal := false)
+    (layout := Encoding.packet) : Result (Certificate src compiled name target nominal layout) :=
+  match src,compiled with
+  | .error why,_ | _,.error why => .error why
+  | .ok a,.ok input => do
+    check (← prepare input target) (.ok a) name nominal layout
 
 def certifyFiles (files : Vive.Source.Files) (name : String) (target := name) (nominal := false) :=
   certify (resolveFiles files) (Vive.Compiler.fromFiles files) name target nominal
