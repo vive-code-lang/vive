@@ -136,7 +136,7 @@ theorem extension (typed : Typing.WellTyped p name notes) (bound : Carriers img.
     preflight_correct img bound]
   cases valid img.inputs xs
   · rfl
-  simp only []
+  simp only [show Worker.resolveWith Parser.parseWorker = Worker.resolve from rfl]
   rw [Renderer.Groups.inUnit_append (more := more) defined]
 
 end ViveProofs.Exports

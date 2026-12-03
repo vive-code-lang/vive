@@ -25,7 +25,7 @@ private def condition (p : Profile) : String → Option Bool
   | "#if __has_builtin(__builtin_elementwise_max)" => some p.elementMax
   | _ => none
 
-private def preprocessing (condition : String → Option Bool) (stack : List Bool) (selected : List String) :
+def preprocessing (condition : String → Option Bool) (stack : List Bool) (selected : List String) :
     List String → Option String
   | [] => if stack.isEmpty then some (String.intercalate "\n" selected.reverse) else none
   | line :: lines => do

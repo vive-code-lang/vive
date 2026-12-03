@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Execution
-import Vive.C.Scalar.Lexer
+import Vive.C.Scalar.SignedShift
 
 /-!
 # Reading scalar C expressions
@@ -91,6 +90,10 @@ mutual
       if let some fn := Counter.parse? id then
         let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
         return (.wordCount fn arg,rest)
+      if let some width := SignedShift.width? id then
+        let (x,.symbol "," :: ts) ← read k scope 1 ts | none
+        let (y,.symbol ")" :: rest) ← read k scope 1 ts | none
+        return (SignedShift.call width x y,rest)
       if scope.intrinsics && (id == "__builtin_constant_p" || id == "__builtin_unpredictable") then
         let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
         return ((if id == "__builtin_constant_p" then .compileTime arg else .unpredictable arg),rest)

@@ -28,8 +28,8 @@ theorem validated_result (img : ScalarC.BodyImage p name symbol u) (typed : Typi
       Publishes img.proc (exec p policy fuel (frame img.proc args) [] m) := by
   cases img.certificate with
   | exact check =>
-    exact Workers.validated_result ⟨img.proc,img.selected,img.definition,check⟩ typed sep has cells fuel
+    exact Workers.validated_result (img.withRules check) typed sep has cells fuel
   | projected check =>
-    exact Low.validated_result ⟨img.proc,img.selected,img.definition,check⟩ typed sep has cells fuel
+    exact Low.validated_result (img.withRules check) typed sep has cells fuel
 
 end ViveProofs.Renderer.Body
