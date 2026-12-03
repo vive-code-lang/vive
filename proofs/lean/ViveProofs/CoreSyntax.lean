@@ -6,8 +6,7 @@ import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
-import ViveProofs.CoreSyntax.Layouts.Inference.Target
-import ViveProofs.CoreSyntax.Layouts.Inference.Host
+import ViveProofs.CoreSyntax.Layouts.Rules.Parameter
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -90,7 +89,17 @@ non-vacant typed exit for every signature seed used by physical type
 inference. `Index.selected_iff` identifies the precise declaration
 chosen at each call, giving same-file names priority over exports.
 `Index.host_iff` and `Index.member_origin` identify hosts and qualified
-fields by their declaration tokens. `Layouts.Inference.close_spec` gives finite derivations for the physical
+fields by their declaration tokens. `Layouts.Rules.Deduces` defines
+inference directly over source signatures and instructions, including
+host/owner operations, slice reads, moves, positional/explicit calls
+and fork partitions. `Rules.parameter` identifies a finite source
+derivation for every changed formal at its exact position. Under
+consistent source constraints `Rules.inferred_iff` and `resolved_iff`
+characterize all solutions to a bare parameter without typed exits.
+The latter applies when the file set needs no frame expansion.
+`Rules.hole_stays_bare` excludes a default type in any ungrounded
+component, including recursive call cycles.
+`Layouts.Inference.close_spec` gives finite derivations for the physical
 type solver, preservation of initial facts and saturation of reachable
 keys. For a coherent constraint graph, `close_iff` and
 `order_independent` establish exact lookup and queue-order independence.
