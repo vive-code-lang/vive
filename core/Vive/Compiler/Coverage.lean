@@ -140,7 +140,7 @@ def waits (p : Checked) (name : String) : Result Value := do
 def recorded : String → Bool
   | "status" | "direction" | "comparison" | "firstUnsupported" | "counts" | "workers" | "requiresTicketEvidence" | "service" => true
   | "stage" | "stageTheorem" | "loweringError" | "semantics" | "preparedSemantics" | "inputClaims" => true
-  | "serviceMode" | "serviceInput" | "launchProfiles" | "interpretationFailure" => true
+  | "workerSchedule" | "pendingProfiles" | "faultProfiles" | "serviceMode" | "serviceInput" | "launchProfiles" | "interpretationFailure" => true
   | "samePreflight" | "directSourceCallable" | "directTargetCallable" | "scheduleOptions" | "sourceEngine" | "targetEngine" | "sourceCallable" | "targetCallable" | "sourceDenial" | "targetDenial" | "callableComparison" => true
   | _ => false
 
@@ -198,8 +198,9 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
     ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
     (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
     executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units named packet links ++
-    (service.map Prod.fst).toList.map ("serviceExecution", ·) ++
-    (service.map Prod.snd).toList.map ("serviceWrapper", ·) ++
+    (service.map ServiceReports.entry).toList.map ("serviceExecution", ·) ++
+    (service.map ServiceReports.wrapper).toList.map ("serviceWrapper", ·) ++
+    (service.map ServiceReports.worker).toList.map ("serviceWorker", ·) ++
     (renderedExport p graph target checks.types units).toList.map ("renderedExport", ·) ++
     (renderedViews correspondence.catalog correspondence.input graph target checks.types units named).toList.map ("renderedViews", ·) ++
     (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
