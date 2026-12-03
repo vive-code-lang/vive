@@ -67,3 +67,15 @@ run_cmd
   for (before,after) in [("a0.data[a1]","a0.data[a2]"),("return false;","return true;")] do
     let u := { a.product.unit with definitions := [a.image.definition.text.replace before after] }
     if (Native.ViewC.inspectUnit a.graph name a.header.wrapper.target u).isOk then throwError "accepted altered byte worker"
+
+  -- Named fields commit the kind byte before the count can refuse.
+  -- The native copy and portable stores must encode the same order.
+  let named ← Vive.Compiler.load "../../core/spec/examples/named-byte-fields.vive"
+  let packet ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) named "header_write")
+  let defs := packet.product.unit.definitions.map (·.replace "VV_BIG_WORD" "VV_LITTLE_WORD")
+  let altered := {packet.product.unit with definitions := defs}
+  if (Native.ViewC.Group.inspect packet.graph "header_write" packet.header.wrapper.target altered).isOk then
+    throwError "accepted host-dependent field order"
+
+  let pairs ← Vive.Compiler.load "../../core/spec/examples/storage-u48.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) pairs "swap_field")

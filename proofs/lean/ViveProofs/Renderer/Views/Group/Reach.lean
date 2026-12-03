@@ -17,6 +17,7 @@ theorem callee (im : Image p root sym unit) (caller : f ∈ im.all)
   cases rule with
   | plain h => have := atomic h; contradiction
   | access _ h => have := byteAtom h.1; contradiction
+  | field _ h => obtain ⟨_,_,rule,_⟩ := h; have := packedAtom rule; contradiction
   | scalar h => cases h
   | call f mem path => exact ⟨f,mem,rfl,rfl⟩
 
