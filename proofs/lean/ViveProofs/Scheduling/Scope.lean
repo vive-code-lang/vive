@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Effects.Authority
-import ViveProofs.Scheduling.Scope.Windows
+import ViveProofs.Scheduling.Scope.Windows.Frontend
 import ViveProofs.Scheduling.Scope.Transfers
 
 /-! S-TASK-001. Inference traverses each task scope in a function's
