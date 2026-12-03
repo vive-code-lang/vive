@@ -40,7 +40,8 @@ family-member = logical-procedure | logical-provider | "arithmetic", ( "checked"
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-parameters = CORE-NAME | "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
 family-rows = "[", [ family-row, { ",", family-row } ], "]"
-            | "[", NEWLINE, { family-row, ",", NEWLINE }, [ family-row, NEWLINE ], "]" ;
+            | "[", NEWLINE, [ family-lines | INDENT, family-lines, DEDENT ], "]" ;
+family-lines = family-row, { ",", [ NEWLINE ], family-row }, [ "," ], NEWLINE ;
 family-row = family-constant | "(", family-constant, { ",", family-constant }, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
