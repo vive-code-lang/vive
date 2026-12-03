@@ -197,4 +197,50 @@ theorem combined (a : p.instancesFrom left = .ok xs) (b : p.instancesFrom right 
   obtain ⟨distinct,exact_⟩ := instances_exact selected
   exact ⟨zs,selected,distinct,fun i => by rw [exact_,needed_append,(instances_exact a).2,(instances_exact b).2]⟩
 
+private theorem map_agree {f g : α → Result β} {as : List α} {bs : List β}
+    (ran : as.mapM f = .ok bs) (same : ∀ x y, f x = .ok y → y ∈ bs → g x = .ok y) :
+    as.mapM g = .ok bs := by
+  induction as generalizing bs with
+  | nil => exact ran
+  | cons x xs ih =>
+    rw [List.mapM_cons] at ran ⊢
+    obtain ⟨y,first,next⟩ := Result.bind_ok ran
+    obtain ⟨ys,more,done⟩ := Result.bind_ok next
+    cases done
+    have head := same x y first List.mem_cons_self
+    have tail := ih more (fun a b got used => same a b got (List.mem_cons_of_mem _ used))
+    simp [head,tail,bind,Except.bind,pure,Except.pure]
+
+private theorem replay {f g : ProcInstance → Result (List ProcInstance)} {all : List ProcInstance}
+    (h : Scan f todo seen xs) (mem : todo ⊆ all)
+    (edges : ∀ x ∈ all, ∀ ys, f x = .ok ys → g x = .ok ys ∧ ys ⊆ all) : Scan g todo seen xs := by
+  induction h with
+  | finish => exact .finish
+  | skip found _ ih => exact .skip found (ih (fun {_} m => mem (List.mem_cons_of_mem _ m)))
+  | visit fresh next _ ih =>
+    obtain ⟨found,children⟩ := edges _ (mem List.mem_cons_self) _ next
+    exact .visit fresh found (ih fun {_} m =>
+      (List.mem_append.mp m).elim (fun k => children k) (fun k => mem (List.mem_cons_of_mem _ k)))
+
+/-- A pruned graph can use the same selection if it keeps each needed
+    worker's calls and the resolutions of all needed instances. -/
+theorem transport {p q : Checked} (ran : p.instancesFrom roots = .ok xs)
+    (sites : ∀ i ∈ xs, ∃ a b, p.procedure i.name = .ok a ∧ q.procedure i.name = .ok b ∧
+      a.calleesAt i.types = b.calleesAt i.types)
+    (picked : ∀ x y, p.selectMethod x = .ok y → y ∈ xs → q.selectMethod x = .ok y) :
+    q.instancesFrom roots = .ok xs := by
+  have c := covers ran
+  rw [instances_eq] at ran ⊢
+  apply result_of_scan
+  apply replay (all := xs) (reachableFromRoots_scan ran) (fun {_} h => c.roots _ h)
+  intro i mem ys hit
+  have sub : ys ⊆ xs := fun {_} h => c.closed i mem _ ((targets_iff hit).mp h)
+  refine ⟨?_,sub⟩
+  obtain ⟨a,b,left,right,eq⟩ := sites i mem
+  have alike : requests p i = requests q i := by simp only [requests,left,right,bind,Except.bind,eq]
+  obtain ⟨_,found,more⟩ := Result.bind_ok hit
+  rw [selection] at more
+  have calls := map_agree more fun x y done h => picked x y done (sub h)
+  simp only [targets,←alike,found,bind,Except.bind,selection,calls]
+
 end ViveProofs.Packages.Instances

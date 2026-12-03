@@ -18,6 +18,13 @@ theorem ConcreteImage.build_records (done : ConcreteImage.build p entry all want
   cases done
   rfl
 
+theorem ConcreteImage.prune_records (image : ConcreteImage)
+    (done : image.prune source checked entry roots = .ok graph) : graph.records = checked.records := by
+  obtain ⟨_, _, done⟩ := bind_ok done
+  obtain ⟨_, _, done⟩ := bind_ok done
+  cases flag : (source.procs.filter fun proc => !proc.decl.valueInputs.isEmpty).isEmpty <;>
+    simp only [flag, Bool.false_eq_true, ↓reduceIte, pure_bind] at done <;> cases done <;> rfl
+
 theorem lowerInstances_records (done : lowerInstances p entry all keep roots = .ok result) :
     result.1.records.Perm p.records := by
   unfold lowerInstances at done
@@ -30,9 +37,18 @@ theorem lowerInstances_records (done : lowerInstances p entry all keep roots = .
     obtain ⟨checked, accepted, done⟩ := bind_ok done
     have perm := ConcreteImage.recheck_records accepted
     rw [ConcreteImage.build_records built] at perm
+    have retain (g f : Checked) (ok : image.prune p g entry roots = .ok f)
+        (eq : g.records = checked.records) : f.records.Perm p.records := by
+      rw [ConcreteImage.prune_records image ok, eq]
+      exact perm
     cases edits : p.residentEdits.isEmpty <;> simp only [edits, Bool.false_eq_true, ↓reduceIte] at done
     all_goals
       repeat' first
+        | solve
+          | obtain ⟨f, h, done⟩ := bind_ok done
+            have valid := retain _ f h rfl
+            cases done
+            exact valid
         | obtain ⟨_, _, done⟩ := bind_ok done
         | solve | cases done; exact perm
         | split at done
