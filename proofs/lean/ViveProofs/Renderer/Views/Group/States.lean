@@ -19,7 +19,7 @@ namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open C.Views.Call (Site)
 open Interleaving (Addresses Confined)
-variable {p : Checked} {unit : C.TranslationUnit} {root sym : String} {policy : RunPolicy}
+variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {root sym : String} {policy : RunPolicy}
 section
 variable {notes : Core.Typing.Notes} {f g : Member p unit.definitions}
 variable {site : Site} {xs : List Nat} {ws : List CallWindow} {y n pc : Nat}
@@ -40,7 +40,7 @@ end
 def Received (p : Checked) (q : CheckedProc) (start : Slots) :=
   ∃ args, FrameOccupancy.Composition.Inputs p.records q.decl args ∧ start = entrySlots q args
 
-structure Current (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
+structure Current (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
     (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) (loc : String := C.label pc) : Prop where
   member : f ∈ im.all
   gates : Allowed (f.under loc) start
@@ -53,7 +53,7 @@ structure Current (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (
   storage : Storage f.worker.vars.length m s c
   permits : Within (footprint f.worker.vars c) scope
 
-inductive Stack (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses) (m : Memory) :
+inductive Stack (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses) (m : Memory) :
     Member p unit.definitions → Slots → List Machine.Continuation → List C.Views.Program.Saved → Prop where
   | root (form : Interface im.top f) : Stack im notes policy scope m f start [] []
   | push {f g : Member p unit.definitions} {site : Site} (b : Bridge f g site xs ws y n) (where_ : Invocation b pc)
@@ -63,7 +63,7 @@ inductive Stack (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (po
       (older : Stack im notes policy scope m f start ks ls) (form : Interface g current) :
       Stack im notes policy scope m current (input b s) (parked b pc s parents :: ks) (saved b c :: ls)
 
-inductive Related (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
+inductive Related (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
     (initial : Memory) : Machine.Next → C.Views.Program.Next → Prop where
   | next (cur : Current im notes policy scope m f start pc s c loc)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m) :
@@ -79,7 +79,7 @@ inductive Related (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (
       (st : Storage im.definition.worker.vars.length m s c) (edits : Confined scope initial m) :
       Related im notes policy scope initial (.stop (.returned ok s) m) (.stop ok c m.regions)
 
-variable {cfg : Fields p root} {im : Image p root sym unit cfg} {m next : Memory} {scope : Addresses}
+variable {cfg : Fields p root} {im : Image p root sym unit cfg extraRule} {m next : Memory} {scope : Addresses}
 
 theorem Related.follow (h : Related im notes policy scope m src base) (link : CountedLoop.Follows base actual) :
     Related im notes policy scope m src actual := by

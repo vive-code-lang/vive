@@ -12,7 +12,7 @@ open C.Views (Vars Block)
 open ScalarC.Workers (Formula)
 variable {vars : Vars} {pc : Nat} {s : Slots} {c : C.Views.Slots} {m : Memory}
 
-theorem helper {cfg : Fields p root} {im : Image p root sym unit cfg} (mem : f ∈ im.all)
+theorem helper {cfg : Fields p root} {im : Image p root sym unit cfg extraRule} (mem : f ∈ im.all)
     (use_ : WordHelpers.Uses f.definition.text name kind C.Views.Packed.tokens) :
     ∃ text ∈ unit.declarations, C.Scalar.WordHelper.Matches name kind text := by
   obtain ⟨ts,got,uses⟩ := use_

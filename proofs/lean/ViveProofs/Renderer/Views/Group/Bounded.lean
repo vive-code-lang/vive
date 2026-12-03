@@ -11,7 +11,7 @@ open Vive Vive.Core Reference Native ViewC.Group
 open C.Views (Bounded)
 open C.Views.Counted (operand constant)
 open Workers (WordVal)
-variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Image p root sym unit cfg}
+variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
 variable {f : Member p unit.definitions} (cur : Current im notes policy scope m f start pc s cs loc)
 variable {idx bound : C.Scalar.Place} {i j : Nat} {x n : UInt64}
 

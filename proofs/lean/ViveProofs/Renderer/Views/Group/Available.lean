@@ -5,7 +5,7 @@ import ViveProofs.Renderer.Views.Group.States
     when the checked source retains it on every path to the guard. -/
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
-variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Image p root sym unit cfg}
+variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
 
 theorem lengthRetained (cur : Current im notes policy scope m f start pc s cs loc) (reads : Available f v) :
     ∃ i n, C.Views.view? f.worker.vars v = some i ∧ Workers.WordVal (C.Views.lookup f.worker.vars cs) (C.Views.Tiling.extent v) n ∧
