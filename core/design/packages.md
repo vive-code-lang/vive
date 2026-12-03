@@ -479,6 +479,13 @@ Lean returns its admission evidence separately. The driver caches it
 without parsing it and uses the reported procedure and type names to
 track dependencies. A warm build with unchanged inputs skips admission.
 
+For a replan, the driver streams the selected checked bodies from the
+cache. Lean returns a linkage index and an ordered file of native
+recipes. The driver compares and caches each recipe in the form the
+renderer reads. Only the renderer needs the instructions inside it.
+The [staging report](../../python/README.md#stage-sources-for-a-c-or-c-build)
+separates checking, planning and rendering from native compilation.
+
 Run `./vive package loops PROJECT --entry MODULE.MEMBER` to inspect one export.
 `package loops` plans the library with the same exports, profile and worker
 placement as a native build. It needs no C compiler. Omit `--entry` to see
