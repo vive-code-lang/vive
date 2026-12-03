@@ -307,10 +307,12 @@ end"
   allClaims p (report files p)
   let request : Compiler.Package.SourceRequest :=
     {identity := "embedded@1",directory := (← IO.currentDir).toString,sources := ["source.vive"]}
-  let a ← Compiler.Package.admitSources request [] [] (some (Std.HashMap.ofList files.texts))
-  let units := [a.product.image]
-  let linked ← IO.ofExcept (Compiler.Package.link units)
-  allClaims linked (reportPackage units [a] linked)
+  let module : Surface.Package.ModuleSpec := {name := "embedded",core := some request.sources}
+  for spec in [request,{request with sources := [],logicalModules := some [module]}] do
+    let a ← Compiler.Package.admitSources spec [] [] (some (Std.HashMap.ofList files.texts))
+    let units := [a.product.image]
+    let linked ← IO.ofExcept (Compiler.Package.link units)
+    allClaims linked (reportPackage units [a] linked)
   let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
   let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p graph named "run"
   for edit in [body.replace "next(x)" "x",body.replace "x +% 1" "x + 1"] do

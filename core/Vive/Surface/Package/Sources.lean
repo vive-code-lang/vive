@@ -145,12 +145,14 @@ structure FramedText where
   headers : Std.HashMap Nat Frame.Logical.Header
   names : Source.FileNames
   tables : Frame.Tables
+  owner? : Option Names := none
 
 def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
-    (scope : Source.FileNames) (imports : Frame.Tables) : FramedText :=
+    (scope : Source.FileNames) (imports : Frame.Tables) (owner? : Option Names := none) : FramedText :=
   let tables := imports.insertMany prepared.scope.tables.toList
-  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, scope,
-    tables.insertMany prepared.privateTables.toList⟩
+  let types := owner?.elim scope.types fun ctx => scope.types.insertMany ctx.typeNames
+  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, {scope with types},
+    tables.insertMany prepared.privateTables.toList,owner?⟩
 
 structure Prepared where
   direct : Std.HashMap String FramedText := {}

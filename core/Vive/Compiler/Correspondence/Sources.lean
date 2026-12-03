@@ -322,7 +322,13 @@ private def packageSource (layouts : Thunk (Result Layouts)) (v : Source.FrameIn
   let own := v.2.getD q.decl.origin {}
   let shared := {v.1 with calls := {v.1.calls with directImports := own.calls.directImports}}
   let env := environment shared own
+  let inModule := fun (ctx : Surface.Package.Names) name => do
+    let target ← (ctx.resolve ((Surface.Site.atPosition 0 0).token name)).toOption
+    resolve target.text
   if let some captured := a.sources.direct[q.decl.origin]? then
+    if let some ctx := captured.owner? then
+      let calls := a.sources.frameScope ctx v.1.calls env.calls
+      return ← direct layouts {env with calls} q.decl.origin n captured (inModule ctx ∘ captured.names.symbol)
     return ← direct layouts env q.decl.origin n captured (resolve ∘ captured.names.symbol)
   let some index := a.sources.index? | return none
   let checked : Surface.CheckedModule := {types := index.types,functions := index.functions}
@@ -334,11 +340,8 @@ private def packageSource (layouts : Thunk (Result Layouts)) (v : Source.FrameIn
     let ctx ← info.names a.sources.scope
     if q.decl.origin != ctx.owner.package ++ "/" ++ file.disk then continue
     let ctx := {ctx with privateNames := a.sources.privateNames.getD file.disk {}}
-    let local_ := fun name => do
-      let target ← (ctx.resolve ((Surface.Site.atPosition 0 0).token name)).toOption
-      resolve target.text
     let calls := a.sources.frameScope ctx v.1.calls env.calls
-    let some definition ← frameSource layouts {env with calls} unit q.decl.origin n ctx.typeNames local_ | missing
+    let some definition ← frameSource layouts {env with calls} unit q.decl.origin n ctx.typeNames (inModule ctx) | missing
     return some definition
   return none
 

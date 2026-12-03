@@ -117,13 +117,13 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
       compiled := compiled.erase ctx.file
       let m := {m with declarations := m.declarations ++ values.map (locate m.file)}
       modules := modules.push m
-    else
-      modules := modules.push m
-      if overlay.isSome then
-        let raw := files.preparedFrames.getD path {}
-        if !raw.headers.isEmpty || Source.hasEmbedded src then
-          let imports := files.frameImports.getD path {}
-          direct := direct.insert (origin path) (.ofFile src raw (files.names.getD path {}) imports.tables)
+    else modules := modules.push m
+    if overlay.isSome && !files.frames.contains path then
+      let raw := files.preparedFrames.getD path {}
+      if !raw.headers.isEmpty || Source.hasEmbedded src then
+        let imports := files.frameImports.getD path {}
+        direct := direct.insert (origin path)
+          (.ofFile src raw (files.names.getD path {}) imports.tables ((logical[path]?).map Prod.snd))
   for info in prepared.infos do
     if let some m := compiled[info.disk]? then
       let path := some (r.identity ++ "/" ++ info.disk)
