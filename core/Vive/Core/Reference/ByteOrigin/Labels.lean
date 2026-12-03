@@ -1,0 +1,107 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.ByteOrigin.Descent
+
+namespace Vive.Core.Reference.ByteOrigin
+open FrameOccupancy.Composition (layout)
+open Interleaving
+variable {p : Checked} {q : CheckedProc} {i : Nat}
+
+/-- Descriptors may originate in an argument, an embedded byte
+    literal, or an outstanding local loan. Unresolved slots are
+    permitted only while their contents are unobserved. -/
+inductive Label where
+  | arg (index : Nat)
+  | literal
+  | loan (index : Nat)
+  | unresolved
+  deriving DecidableEq, Repr, Inhabited
+
+abbrev Roots := List Label
+abbrev Row := Array Roots
+def roots (r : Row) (i : Nat) := r[i]?.getD []
+def combine (row : Row) (ids : List Nat) := ids.flatMap (roots row)
+def select (row : Row) (ids : List Nat) (j : Nat) := (ids[j]?.map (roots row)).getD []
+
+def tracks (p : Checked) (q : CheckedProc) (i : Nat) := !detached p.records (layout p.records (Check.slotAt q.decl i).ty)
+
+def inputs (q : CheckedProc) (i : Nat) : Roots :=
+  if i < q.decl.args.length then [.arg i]
+  else match q.decl.slots[i]!.byteSource with
+    | some (.literal _) => [.literal]
+    | some (.input j) => [.arg j]
+    | _ => []
+
+def literalMatches (p : Checked) (arg : Slot) := match arg.byteSource with
+  | some (.literal b) => (p.byteData[b.region]?.map Array.size) == some b.data.size
+  | _ => true
+
+def depends (s : Slot) (names : List String) := names.contains s.name ||
+  s.origins.any fun origin => origin.roots.any names.contains
+
+def relatives (q : CheckedProc) (names : List String) :=
+  (List.range q.decl.args.length).filter (fun j => depends q.decl.args[j]! names)
+
+def allArgs (q : CheckedProc) : Roots := .literal :: (List.range q.decl.args.length).map Label.arg
+
+/-- Returned byte fields respect declared loan sources. An incoming
+    parameter can retain its own descriptor on either ordinary exit. -/
+def gives (q : CheckedProc) (i : Nat) : Roots :=
+  if Schedule.descriptor q i then [.arg i] else
+  match q.decl.slots[i]!.origins with
+  | none => allArgs q
+  | some sources =>
+    .arg i :: (relatives q sources.roots).map Label.arg
+
+def substitute (caller : Row) (ids : List Nat) : Label → Roots
+  | .arg i => select caller ids i
+  | .literal => [.literal]
+  | _ => [.unresolved]
+
+def outputs (callee : CheckedProc) (before : Row) (ids : List Nat) (j : Nat) :=
+  (gives callee j).flatMap (substitute before ids)
+
+def call (p : Checked) (row : Row) (name : String) (ids : List Nat) (i : Nat) : Roots :=
+  match p.findProc? name with
+  | none => [.unresolved]
+  | some child =>
+    roots row i ++ ids.zipIdx.flatMap fun (k,j) => if k = i then outputs child row ids j else []
+
+def sources (dst src i : Nat) := if i = dst then [src,i] else [i]
+
+def routed (p : Checked) (q : CheckedProc) (tag : Bool) (i : Nat) : Op → Option (List Nat)
+  | .scalar dst (.copy src) => some (sources dst src i)
+  | .host (.field dst src ..) | .host (.get dst src _) => some (sources dst src i)
+  | .object (.view dst src _ _ repr) => if repr.size > 0 then some (sources dst src i) else none
+  | .endLoans ids => some (if i ∈ ids then [] else [i])
+  | .clear dst | .drop dst => some (if i = dst then [] else [i])
+  | .move src dst => some (if i = dst then [src] else if i = src then [] else [i])
+  | .openWindow w => some (if tag && i == w.dst then [w.source] else [i])
+  | .pack dst fields | .inject dst _ fields =>
+    some (if i = dst then fields else if i ∈ fields then [] else [i])
+  | .unpack src fields => some (if i ∈ fields then [src,i] else if i = src then [] else [i])
+  | .caseOf src _ fields borrowed =>
+    some (if !tag then [i] else if i ∈ fields then [src,i] else if !borrowed && i == src then [] else [i])
+  | op => if Schedule.preserves p q.decl i (.step op 0 0) then some [i] else none
+
+def expire (slot : Nat) (l : Label) := if l = .loan slot then Label.unresolved else l
+
+def fromSlots (p : Checked) (q : CheckedProc) (row : Row) (tag : Bool) (i : Nat) (op : Op) : Roots :=
+  ((routed p q tag i op).map (combine row)).getD [.unresolved]
+
+def after (p : Checked) (q : CheckedProc) (row : Row) (tag : Bool) (i : Nat) : Op → Roots
+  | .lendOctets j _ => if i = j then [.loan j] else roots row i
+  | .returnOctets j .. => (roots row i).map (expire j)
+  | .call name _ ids _ => call p row name ids i
+  | op => fromSlots p q row tag i op
+
+def both (p : Checked) (before : Row) (gate : Parallel.Site) (i : Nat) :=
+  call p before gate.left.name gate.left.slots i ++ call p before gate.right.name gate.right.slots i
+
+/-- A pointer can be observed as an argument, through a borrowed
+    aggregate, or by a direct read. A dead slot can be cleared. -/
+def uses (op : Op) := op.foldOperands ([] : List Nat)
+  (fun out role i => if role matches .write | .clear then out else i :: out) (fun out _ => out)
+
+def validInputs (r : Row) (ids : List Nat) := ids.all (fun i => !(roots r i).contains .unresolved)
+
+end Vive.Core.Reference.ByteOrigin

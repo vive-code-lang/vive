@@ -55,11 +55,14 @@ def copy (dst : Destinations) (caller : Store) (start : Nat) : List Int → Opti
     guard (cell.ty == .u64 && cell.writable)
     copy dst (put caller i ⟨.u64,some x,true⟩) (start+1) xs
 
-def success (a : TupleAdapter) (dst : Destinations) (caller : Store) (values : List Int) : TupleResult :=
-  if a.byValue then .returned true (some values) caller
+def publish (byValue : Bool) (dst : Destinations) (caller : Store) (values : List Int) : TupleResult :=
+  if byValue then .returned true (some values) caller
   else match copy dst caller 0 values with
     | some updated => .returned true none updated
     | none => .undefined
+
+def success (a : TupleAdapter) (dst : Destinations) (caller : Store) (values : List Int) : TupleResult :=
+  publish a.byValue dst caller values
 
 def finish (a : TupleAdapter) (dst : Destinations) (caller : Store) : Status → TupleResult
   | .running state => .running state
