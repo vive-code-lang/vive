@@ -25,6 +25,7 @@ structure Worker (B : Type := Block) where
   locals : List Variable
   entry : String
   blocks : List (String × B)
+  shifts : List SignedShift.Key := []
   deriving DecidableEq, Repr
 
 def Worker.vars (w : Worker B) := w.params ++ w.locals
@@ -59,17 +60,26 @@ private def definition? (readBlock : Tokens → Option (B × Tokens)) (ts : Toke
   let (vars,rest) := localDecls rest
   let (first,rest) ← jump rest
   let body ← blocks readBlock rest.length rest
-  return ⟨name,args,vars,first,body⟩
+  return ⟨name,args,vars,first,body,[]⟩
+
+private def declared (ts : Tokens) (w : Worker B) :=
+  {w with shifts := SignedShift.references ts}
 
 /-- Parse the complete definition, including its signature, prologue
     and labels. The ordinary scalar profile has one fallthrough-free
     function with uniquely named variables and control labels. -/
 def parseWorkerWith (readBlock : Tokens → Option (B × Tokens)) (text : String) (expand : Tokens → Tokens := id) :
     Option (Worker B) :=
-  let w := (Lexer.functionTokens text).bind (definition? readBlock ∘ expand)
+  let w := (Lexer.functionTokens text).bind fun ts => (definition? readBlock (expand ts)).map (declared ts)
   w.filter fun worker => decide ((worker.vars.map Variable.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
 
 def parseWorker (text : String) : Option Worker := parseWorkerWith block text
+
+theorem shift_references (read : parseWorkerWith readBlock text expand = some w) :
+    ∃ ts, Lexer.functionTokens text = some ts ∧ w.shifts = SignedShift.references ts := by
+  obtain ⟨ts,hit,got⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp read).1
+  obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp got
+  exact ⟨ts,hit,rfl⟩
 
 end Parser
 

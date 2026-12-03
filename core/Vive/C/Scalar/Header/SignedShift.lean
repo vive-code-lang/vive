@@ -97,4 +97,15 @@ def expected (w : WordWidth) (native : Bool) : Function :=
 abbrev Matches (name : String) (w : WordWidth) (text : String) :=
   Parser.read true name w text = some (expected w true) ∧ Parser.read false name w text = some (expected w false)
 
+def resolves (decls : List String) (key : Key) : Bool :=
+  decls.any fun text => text.startsWith s!"static inline int{key.2.bits}_t {key.1}(" &&
+    decide (Matches key.1 key.2 text)
+
+abbrev Linked (decls : List String) (refs : List Key) := refs.all (resolves decls) = true
+
+theorem Linked.find (links : Linked decls refs) (member : (name,w) ∈ refs) :
+    ∃ text ∈ decls, Matches name w text := by
+  obtain ⟨text,mem,found⟩ := List.any_eq_true.mp (List.all_eq_true.mp links _ member)
+  exact ⟨text,mem,of_decide_eq_true (Bool.and_eq_true_iff.mp found).2⟩
+
 end Vive.C.Scalar.SignedShift

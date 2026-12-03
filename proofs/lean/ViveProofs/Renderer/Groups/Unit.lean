@@ -72,11 +72,12 @@ theorem unit_result (img : ScalarC.UnitImage p root symbol u) (typed : Typing.We
       Workers.Publishes img.proc (exec p policy fuel (frame img.proc args) [] m) := by
   cases img.certificate with
   | isolated check =>
-    let single : ScalarC.BodyImage p root symbol u := ⟨img.proc,img.selected,img.definition,check⟩
+    let single : ScalarC.BodyImage p root symbol u := img.withRules check
     obtain ⟨ok,pub⟩ := Body.validated_result (policy := policy) (m := m) single typed (Workers.indexed single).distinct has cells fuel
     let w := img.definition.worker
     have agree : Workers.AgreementFor (Body.represent check) w w.address m (exec p policy fuel (frame img.proc args) [] m)
-        (w.run w.address fuel ⟨w.entry,store⟩) := by simpa only [single,runWorker,img.definition.parsed] using ok
+        (w.run w.address fuel ⟨w.entry,store⟩) := by
+      simpa only [single,ScalarC.Image.withRules,runWorker,img.definition.parsed] using ok
     have safe : w.run w.address fuel ⟨w.entry,store⟩ ≠ .undefined := by
       intro bad
       rw [bad] at agree

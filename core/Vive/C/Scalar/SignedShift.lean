@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Execution
+import Vive.C.Scalar.Lexer
 
 /-! A signed right-shift call returns a signed value at its declared
     width. After argument conversion, inline the two's-complement
@@ -26,5 +27,27 @@ def call (w : WordWidth) (x y : Expr) : Expr :=
 
 def word (w : WordWidth) (x y : Expr) :=
   Expr.cast .u64 (call w (.cast (unsigned w) x) y)
+
+abbrev Key := String × WordWidth
+
+/-- Retain the full identifier, including the translation-unit prefix.
+    Each distinct helper body only needs to be linked once per worker. -/
+def candidate : Token → Tokens → Option Key
+  | .name name, .symbol "(" :: _ => (width? name).map (name,·)
+  | _,_ => none
+
+local instance : BEq Key := instBEqOfDecidableEq
+
+def add (uses : List Key) : Option Key → List Key
+  | none => uses
+  | some id => if id ∈ uses then uses else id :: uses
+
+def collect : Tokens → List Key → List Key
+  | [],uses => uses
+  | t :: rest,uses => collect rest (add uses (candidate t rest))
+
+def body (ts : Tokens) := ts.dropWhile (· != .symbol "{")
+
+def references (ts : Tokens) := collect (body ts) []
 
 end Vive.C.Scalar.SignedShift
