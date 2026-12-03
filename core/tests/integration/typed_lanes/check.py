@@ -123,6 +123,10 @@ def map_frames():
     after = bytes(64 - part.bit_length() for x in words for part in (x, x & 0xffffffff))
     yield Frame("count_prefix", (src,), bytes(len(after)), (), True, after)
     yield Frame("count_prefix", (src,), bytes(len(after) - 1), (), False, after[:-2] + b"\0")
+    counts = [after[2*i] + (after[2*i+1] << 7) + (((x & -x).bit_length() - 1 if x else 64) << 14)
+              for i, x in enumerate(words)]
+    floats = struct.pack(f"<{len(words)}f", *counts)
+    yield Frame("zero_counts", (src,), bytes(len(floats)), (), True, floats)
 
     words = [0x93f106ad8000ffc0 | k for k in range(65)]
     src = struct.pack(f"<{len(words)}Q", *words)

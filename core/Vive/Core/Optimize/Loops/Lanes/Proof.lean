@@ -79,6 +79,7 @@ def Term.eval? (input : Inputs) (terms : Array UInt64) : Term → Option UInt64
   | .scalar op => do
     scalarBits (← op.traverse (Value.eval? input terms) (Value.eval? input terms))
   | .extent slot => do return (← (readByteView input.slots slot).toOption).length.toUInt64
+  | .zeros side x => do return side.count (← x.eval? input terms)
   | .magnitude x => do return wordMagnitude (← x.eval? input terms)
   | .binary op x y => do return op.eval (← x.eval? input terms) (← y.eval? input terms)
   | .select test a b => do

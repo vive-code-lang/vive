@@ -278,6 +278,18 @@ fn count_prefix(src:bytes, edit dst:mutbytes)
     clz low x
     dst.u16le[i *% 2] = full | (low <<% 8)
 
+fn zero_counts(src:bytes, edit dst:mutbytes)
+  for i in 0..(dst.len >> 2)
+    raw = src.u64le[8 *% i]
+    low = raw & 0xffffffff
+    clz a raw
+    clz b low
+    ctz c raw
+    code = a +% (b <<% 7) +% (c <<% 14)
+    let value:f32
+    fp.of_word value code
+    dst.u32le[4 *% i] = value.bits
+
 family ResizeFields(name, source, dest, stride, step, offset)
   fn name(edit dst:mutbytes, stop:word)
     for i in 0..stop
