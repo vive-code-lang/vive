@@ -39,21 +39,24 @@ def Form.body (mode : Form) (shape : ObjectShape) (name : String) : List Instr :
 
 /-- Captured snapshot, ordinary frontend selection, and the exact call
     and workers implementing the declared sort. -/
-structure Capture (files : Vive.Source.Files) (root : String) (mode : Form) (shape : ObjectShape) (ord : Order Value) where
+structure Caller (files : Vive.Source.Files) (root : String) where
   source : Surface.Translation files root
   proc : CheckedProc
   entry : source.selected.graph.findProc? root = some proc
   serial : source.selected.graph.procs.any Capabilities.usesSchedule = false
   callee : Target source.selected.graph
   name : callee.proc.decl.sourceName = "view_sort_unstable"
+
+abbrev Caller.graph (s : Caller files root) := s.source.selected.graph
+
+structure Capture (files : Vive.Source.Files) (root : String) (mode : Form) (shape : ObjectShape) (ord : Order Value)
+    extends Caller files root where
   body : Body proc (mode.body shape callee.name) mode.locals
   sorter : Sorter source.selected.graph callee.proc shape ord
 
 abbrev Capture.graph (c : Capture files root mode shape ord) := c.source.selected.graph
 
-def capture (files : Vive.Source.Files) (root : String) (mode : Form)
-    (reader : (p : Checked) → (q : CheckedProc) → Option (Sorter p q shape ord)) :
-    Result (Capture files root mode shape ord) := do
+def caller (files : Vive.Source.Files) (root : String) (mode : Form) : Result (Caller files root) := do
   let source ← Surface.certify files root
   let graph := source.selected.graph
   match found : graph.findProc? root with
@@ -61,12 +64,23 @@ def capture (files : Vive.Source.Files) (root : String) (mode : Form)
   | some proc =>
     let some sort := target graph proc mode.call | throw "sort: missing ordinary call at entry"
     if h : sort.proc.decl.sourceName = "view_sort_unstable" then
-      let some body := body? proc (mode.body shape sort.name) mode.locals | throw "sort: expected forwarding entry"
-      let some sorter := reader graph sort.proc | throw "sort: unsupported worker graph or comparison"
       if serial : graph.procs.any Capabilities.usesSchedule = false then
-        return ⟨source,proc,found,serial,sort,h,body.down,sorter⟩
+        return ⟨source,proc,found,serial,sort,h⟩
       else throw "sort: expected serial dispatch"
     else throw "sort: entry invokes a different procedure"
+
+def Caller.body (s : Caller files root) (mode : Form) (shape : ObjectShape) :
+    Result (PLift (Body s.proc (mode.body shape s.callee.name) mode.locals)) := do
+  let some b := body? s.proc (mode.body shape s.callee.name) mode.locals | throw "sort: expected forwarding entry"
+  return b
+
+def capture (files : Vive.Source.Files) (root : String) (mode : Form)
+    (reader : (p : Checked) → (q : CheckedProc) → Option (Sorter p q shape ord)) :
+    Result (Capture files root mode shape ord) := do
+  let s ← caller files root mode
+  let body ← s.body mode shape
+  let some sorter := reader s.graph s.callee.proc | throw "sort: unsupported worker graph or comparison"
+  return ⟨s,body.down,sorter⟩
 
 def certifyWords (files : Vive.Source.Files) (root : String) (mode : Form := .borrowed) :=
   capture files root mode word?
