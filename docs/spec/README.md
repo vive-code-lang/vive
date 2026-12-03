@@ -1,104 +1,105 @@
 # Maintaining the Vive specifications
 
-Vive has one paired language reference: [Surface S0](../../surface/spec/SPEC.md) and [Core C0](../../core/spec/SPEC.md). Each has a committed, generated `SPEC.html` beside its Markdown source. Shared contract IDs, a compatibility manifest, a reviewed Git revision and executable fixtures keep the references aligned.
+Look up a source construct in **Surface S0**. Follow its `VC-` identifier into **Core C0** to see what the checker requires and what a caller can observe. For example, `VC-005` connects a borrowed result in a signature to the place that must stay live in the caller. Both references describe the same draft edition. [Surface VC-005](../../surface/spec/SPEC.md#vc-005) · [Core VC-005](../../core/spec/SPEC.md#vc-005)
 
-The pair is a living draft. The [CPU profiles and compatibility policy](CPU.md) describe source, native ABI and project support on Linux and macOS. Both value functions and logical place procedures lower through Core. The formal models and traversal API have separate boundaries. Matching editions establish editorial consistency.
+| Question | Where to look |
+| --- | --- |
+| How do I spell a declaration or handle a refusal? | [Surface language rules](../../surface/spec/SPEC.md) and the [Surface quick start](../../surface/README.md) |
+| Which values, loans and grants must be available on each path? | [Core language rules](../../core/spec/SPEC.md) and the [Core tools](../../core/README.md) |
+| Will this program or library work on my target? | [CPU interfaces and release checks](CPU.md) and [edition changes](CHANGES.md) |
+| What has a proof, and under which assumptions? | [Per-entry proof coverage](../../core/design/checked-declarations.md#check-proof-coverage) and the [independent Lean models](../../proofs/lean/README.md) |
+
+Open the [Surface reader](../../surface/spec/SPEC.html) or [Core reader](../../core/spec/SPEC.html) from disk to search by chapter, term or rule ID. The paired readers include local fonts, diagrams, keyboard navigation and a print layout. The [local documentation site](../README.md) serves the same editions at `/surface/spec/SPEC.html` and `/core/spec/SPEC.html`.
 
 ## Choose the change path
 
-For an editorial change, edit the authored Markdown, preserve rule IDs and semantics, then regenerate and check both HTML editions. For a language or interface change, follow [A change to either language](#a-change-to-either-language), review both references and the compatibility manifest, and run the affected conformance cases. Refresh the source lock only after deliberately reviewing changed interface source. For reader CSS, JavaScript or navigation changes, also run the browser checks.
-
-The executable implementation of this development profile uses the [Lean Surface frontend](../../core/Vive/Surface/Frontend.lean) and the [Core checker](../../core/Vive/Core/Check.lean). The [independent grammar probe](../../scripts/spec_grammar.py) recognizes examples for the document checks. Run actual compiler and native tests separately when qualifying a language or implementation change.
+| What changed? | Edit | Verify |
+| --- | --- | --- |
+| Wording, organization or links | Edit the owning Markdown section. Preserve the public anchors and the rule's meaning. | [Regenerate and check the readers](#normal-commands). Run a worked example if you edit its commands or expected output. |
+| Syntax, admission, outcomes, API, ABI or target support | Follow the [paired change procedure](#a-change-to-either-language). | Run the affected compiler or host client, the full spec check and any relevant [release checks](CPU.md#release-checks). |
+| An interface source file in the review inventory | Inspect the change relative to the recorded commit. | [Record the source review](#source-review-and-revisions) when it is complete. |
+| Reader layout, navigation, diagrams or controls | Edit the shared reader assets or generator. | Rebuild both readers and [test the pages in a browser](#check-the-browser-readers). |
 
 ## Files and authority
 
-| File | Responsibility |
+| Maintained source | What it defines |
 | --- | --- |
-| `surface/spec/SPEC.md` | Candidate source grammar, values, outcomes, resources, concurrency and lowering obligations |
-| `surface/spec/grammar.ebnf` | Canonical grammar included in the Surface reference |
-| `core/spec/SPEC.md` | Actual source profiles, operations, admission, modeled execution and native/host boundaries |
-| `docs/spec/compatibility.json` | One edition/revision, 20 shared VC contracts, target profiles, all 42 recovered-feature mappings and conformance fixtures |
-| `docs/spec/sources.lock.json` | Reviewed Core Git revision, interface paths and review reason |
-| `docs/spec/CHANGES.md` | Edition changes, compatibility impact and migration notes |
-| `assets/spec/` | Shared reader CSS/JS, diagrams, conceptual GIF and static alternatives |
-| `scripts/specs.py` | Deterministic generation, parity/source/link checks and executable Core conformance |
-| `scripts/spec_grammar.py` | Grammar notation/recognition probe for S0 examples; no semantic checker or lowering |
-| `scripts/spec_browser_check.cjs` | Real-browser reader, theme, responsive, offline, motion and keyboard checks |
+| [Surface rules](../../surface/spec/SPEC.md), [grammar](../../surface/spec/grammar.ebnf), [Core rules](../../core/spec/SPEC.md) | Syntax, static conditions, observable behavior and boundaries for each profile |
+| [Compatibility manifest](compatibility.json) | Paired edition, contract revision, shared rules, profiles, feature mappings and executable clients |
+| [Source review](sources.lock.json) | Reviewed commit, inventory of interface paths and reason for the review |
+| [Feature catalog](../../surface/features.json), [resource catalog](../../surface/RESOURCES.md) | Surface coverage and links to individual studies |
+| [Changes](CHANGES.md) | Compatibility impact and migration advice for each edition or contract revision |
+| [Reader generator](../../scripts/specs.py), [shared assets](../../assets/spec/), [grammar probe](../../scripts/spec_grammar.py) | HTML rendering, checks and example recognition |
 
-Authored Markdown and the canonical EBNF define this draft's rules. Generated appendix blocks mirror the shared manifest, resource catalogue, recovered features and source inventory. Edit those sources, then rebuild; do not edit generated HTML or appendix bodies independently.
-
-If source, text and tests disagree, record a defect and resolve the intended behavior explicitly. Neither an accidental implementation behavior nor an unimplemented prose promise silently wins. Retain a regression test and update the affected contract. This follows the [editorial practices reviewed for the project](RESEARCH.md).
+Edit the prose outside the marked generated blocks in `SPEC.md`. For a generated table, change its catalog or manifest. For a grammar production, edit `grammar.ebnf`. Regeneration replaces the marked blocks and both `SPEC.html` files. Include those outputs with their sources in the same commit.
 
 ## Normal commands
 
-Set `VIVE_SPEC_RESULTS` to keep the fixture and browser reports and screenshots outside Git. Run these commands from the repository root.
+From the repository root, run `make setup` once to install the pinned documentation dependencies. After an editorial change, regenerate the pair. This command also checks the result.
+
+```sh
+.venv/bin/python scripts/specs.py --write --readers
+```
+
+To check a checkout without writing files, run `.venv/bin/python scripts/specs.py --readers`. It verifies generated content, edition and rule IDs, local targets, fragments within the paired HTML, coverage tables and grammar examples. Both commands work offline after setup. Read the generated diff before committing. If the check reports stale HTML, regenerate from the authored sources.
+
+The full `make spec-check` also validates retained research receipts, restoring the `research` artifact group on demand. `make specs` regenerates the pair and runs that full check. For a missing receipt, see [evidence restoration](../artifacts/README.md#restore-evidence).
+
+### Run executable cases
+
+Install the [Core toolchain](../../core/README.md#try-it) and the C and Rust compilers for the selected host. The Core harness builds its Lake targets. It writes a JSON report to `VIVE_SPEC_RESULTS`.
 
 ```sh
 export VIVE_SPEC_RESULTS=$(mktemp -d)
-make specs spec-check spec-conformance PYTHON=.venv/bin/python
-.venv/bin/python scripts/specs.py --cpu-conformance /tmp/vive-cpu.json
-./dev build
-./dev check surface
-python3 surface/tests/cross_layer/integration.py --report /tmp/vive-surface-tests.json
-python3 surface/tests/cross_layer/exports.py --artifacts /tmp/vive-surface-exports
-./vive docs --build-only
-.venv/bin/python scripts/check_site.py
-./vive docs --port 8787
+make spec-conformance
 ```
 
-The local browser routes are `/surface/spec/SPEC.html` and `/core/spec/SPEC.html`. The committed HTML files also open directly from disk, with local styles, fonts, diagrams and reader controls. Optional research/source links remain ordinary references; the reader needs no CDN, account or network service.
+For a Surface change, run the [affected Surface tests](../../surface/TESTING.md) through `./dev check surface` or a focused client. For CPU releases, the [target harness](CPU.md#release-checks) records the individual client outcomes. Use the [storage replay](../../core/spec/storage/README.md) or [foreign-provider harness](../../core/bench/foreign/check.py) when the rule depends on those adapters.
 
-`--check` rejects stale generated Markdown blocks/HTML, mismatched editions or rule sets, missing evidence/feature/resource mappings, grammar defects and broken local links. Git records source identity; the review record identifies the inspected revision and paths without computing source hashes. Review interface changes and preserve the SSH worked example when updating that record. Document checks do not establish source equivalence or claim that a Surface program has been semantically checked.
+### Check the browser readers
 
-`--conformance` runs the selected executable fixtures through the public Core tools. The maintained case catalog and commands live in [`scripts/specs.py`](../../scripts/specs.py); individual studies retain their own receipts, including the [storage boundary replay](../../core/spec/storage/README.md). Use the JSON report to identify the profiles actually exercised. A missing tool is a failure, not a skipped pass. Conformance is finite functional evidence; it does not establish timing, general native refinement or a broader Surface connector. The separate Linux foreign-provider run is [`core/bench/foreign/check.py`](../../core/bench/foreign/check.py).
+Start `./vive docs --port 8787` from the repository root. In a second shell with Node, Playwright and Chromium available, run the browser matrix against the running site. Keep the site in place until the check exits.
 
-`--cpu-conformance REPORT` builds the CPU tools and runs the value, storage, provider, task, package and editor clients listed in the manifest. It saves each status and output even if another case fails. The historical scalar-0 receipts remain separate. A run using an exported tree without Git metadata reports no Git base.
+```sh
+export VIVE_SPEC_RESULTS=$(mktemp -d)
+VIVE_DOCS_URL=http://127.0.0.1:8787 node scripts/spec_browser_check.cjs
+```
 
-The script accepts `--lake PATH` for a standalone Lake installation. Build the required executables from `core/` first, or let the harness build them with the configured Lake. Do not use the independent `proofs/lean/` toolchain as a substitute.
+The [browser harness](../../scripts/spec_browser_check.cjs) also opens the committed readers from disk. Inspect its report and screenshots for both themes and the desktop, tablet and mobile layouts. `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH` select local installations.
 
 ## A change to either language
 
-1. Read both affected VC rules, the current manifest and project-board claims. Agree any cross-owner interface work before editing it.
-2. Identify whether the change affects meaning, outcomes, custody, dependencies, validity, mobility, public visibility, host transport, admission or target availability. Record the affected VC/SF IDs.
-3. Update the implementation and its independent accepted/rejected examples where applicable. For a proposed Surface-only feature, keep its connector status pending and define the intended Core admission obligations.
-4. Update both specifications in the same logical change. If the companion text needs no semantic change, record that compatibility conclusion in `CHANGES.md`; do not manufacture a claim that its implementation changed.
-5. Update the shared manifest, profile support and conformance cases. Required information cannot disappear to shorten the source. A newly supported adapter needs its real behavior and trust boundary documented.
-6. Review changed interface files before refreshing their lock. The lock records a review, not a proof or an automatic endorsement of arbitrary new source.
-7. Rebuild both HTML editions, run static and affected executable/browser checks, and publish their exact scope. Commit intended source and HTML only; keep builds, private credentials and screenshots out of Git.
-8. Push on `main`, preserve incoming work and send the mandatory verified broadcast with the contract revision, checks and remaining integration limits.
+1. Find the shared `VC-` rule in both layers. Identify the relevant layer rule, feature or resource profile. Agree on ownership before changing a shared interface.
+2. Describe what the caller supplies and observes on success, refusal and fault. Identify any change to ownership, lifetime, effects, visibility, native transport or target support. Give a representative accepted program and the rejection case that distinguishes the rule.
+3. Update the implementation, independent fixtures and the affected text together. Where code and prose disagree, resolve the intended behavior and capture the discrepancy in a regression case. Mark proposed connectors as candidates and spell out the admission obligation for Core.
+4. Update the manifest and [change record](CHANGES.md). Record the compatibility conclusion for the companion layer. Retain stable `VC-`, `SF-` and `RP-` IDs and the worked SSH example. Give a superseded rule a disposition and a link to its successor.
+5. Review affected interface source, regenerate both readers, then run the checks for the changed behavior. Report the revision, environment, cases, observations and remaining limits in the [publication handoff](../agent-coordination.md).
 
 ## Source review and revisions
 
-After reviewing interface changes, refresh the lock deliberately:
+The **edition** names the paired reference. Advance the **contract revision** when a shared observable contract changes. A breaking change advances the edition as well and needs migration instructions. An editorial correction can retain both numbers.
+
+The **reviewed commit** identifies the source inspected for the interface inventory. Compare that commit with the intended implementation revision. Update the inventory if paths moved. At the reviewed implementation commit, record the reason, then regenerate. The following example assumes a completed review of export admission.
 
 ```sh
 .venv/bin/python scripts/specs.py --refresh-lock --reason "Reviewed VC-013 export admission and both outcome fixtures"
-.venv/bin/python scripts/specs.py --write
-.venv/bin/python scripts/specs.py --check --conformance
+make specs
 ```
 
-Refresh records the current Git revision and review reason in the source inventory, manifest and Surface checkpoint. It does not compute source hashes, inspect uncommitted work, repair semantics or replace fixture review. Compare the intended Git revisions before recording a review, and keep the source-path inventory current. Compiler placement/optimization internals outside the public boundary may change without a spec rule change; relevant behavior still must conform.
-
-The Core reader links to the frozen Git tree from its source appendix.
-Individual paths open local files when available; those local files may have
-changed since the recorded review. The editorial check reports the locked
-revision, not a new review of the current checkout.
-
-The manifest's edition identifies the paired reference. `contract_revision` increases when shared observable contracts change. A breaking source/API/behavior change also advances the edition and includes migration notes. Editorial corrections with unchanged contracts may retain the revision. Stable IDs are retained; superseded IDs need a redirect/disposition rather than silent reuse.
+The refresh records `HEAD` in the lock, manifest, Surface checkpoint and change record. Commit the implementation before recording its revision. To inspect an inventoried path as reviewed, use `git show COMMIT:PATH` with the commit and path from the [lock](sources.lock.json).
 
 ## Conformance levels
 
-| Level | Evidence required | What it does not establish |
-| --- | --- | --- |
-| Editorial parity | Same manifest/VC set, complete mapping, current generated files and source review | Runtime behavior or a working Surface compiler |
-| Core fixture conformance | Actual public checker/interpreter/export/native outcomes for declared cases | Every program, scheduler, platform or driver |
-| Surface connector conformance | Real Surface source translated into retained Core; independent behavior and rejection checks | Automatic inheritance of every Core theorem |
-| Formal/native correspondence | A named theorem or independent native validation covering the exact translation/adapter | Unrelated profiles or full database parity |
-
-The CPU client inventory covers implemented interfaces at the tested revision. The separate Surface scalar harness compares generated Core, Reference and native observations with independent expectations at `-O0` and `-O2`. Keep the revision, target, toolchain and exact passing or failing cases with each claim.
+| Claim | Evidence to cite |
+| --- | --- |
+| The paired texts agree | Edition, shared IDs, mappings, generated-reader check and recorded source review |
+| Core admits, rejects or executes this case | Public checker, interpreter, export or native client with an independent expected outcome |
+| Surface lowers this program correctly | Actual Surface source, retained Core and observed Reference or native behavior, including the applicable rejection cases |
+| A property holds for a modeled program | Named theorem, premises, modeled operations and the translation or adapter covered |
+| A native target passed the release cases | Target, compiler and package revisions, client identities, exit codes and observations |
 
 ## Editorial and visual rules
 
-Write precise, connected prose. Give each construct its syntax, static conditions, dynamic behavior, outcome/ownership policy, example and implementation boundary. Keep rationale and experiment history outside normative rules. Use terms consistently and link definitions. Avoid promising performance from syntax or model proofs.
+Follow the [documentation standard](../documentation.md). Put a construct's syntax, requirements and observable behavior together. Link to a runnable example and identify which profile implements it. Keep dated qualification in the owning study so readers can find the rule without reconstructing its history. The [editorial research](RESEARCH.md) records the references used to design this workflow.
 
-Preserve Golden Swing/Yuzu, the self-hosted Bricolage/Source Sans/Source Code typography and both themes. The reader's primary job is finding and reading a rule. Diagrams are explanatory; the GIF is conceptual, not a recorded compiler run. Keep static alternatives, explicit motion controls, keyboard navigation, readable code/tables, print layout and small-screen access. No runtime web framework or remote font is required.
+Use the [shared visual identity](../design/DESIGN.md) and self-hosted typography. Give animated diagrams a static alternative and explicit motion controls. Check that keyboard users can reach the rule and that code and tables scroll within the available width.
