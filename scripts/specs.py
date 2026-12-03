@@ -131,10 +131,9 @@ def render(layer, *, atlas=None):
             target = target.with_suffix('.html')
         elif atlas and target in atlas:
             target = ROOT / atlas[target]
-        elif atlas and target.suffix == '.md':
-            return urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/' + rel.as_posix(), parsed.query, parsed.fragment))
-        elif atlas and rel.parts[0] in ('core', 'surface', 'ports', 'editors', 'vive') and not target.is_relative_to(ROOT / rel.parts[0] / 'spec'):
-            return urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/' + rel.as_posix(), parsed.query, parsed.fragment))
+        elif atlas:
+            kind = 'tree' if target.is_dir() else 'blob'
+            return urlunsplit(('https', 'github.com', f'/vive-code-lang/vive/{kind}/main/{rel.as_posix()}', parsed.query, parsed.fragment))
         return urlunsplit(('', '', relative(target, base), parsed.query, parsed.fragment))
 
     content = re.sub(r'(href|src)="([^"]+)"', lambda m: m[1] + '="' + html.escape(link_target(m[2]), quote=True) + '"', content)
