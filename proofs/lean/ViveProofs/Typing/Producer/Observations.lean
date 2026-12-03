@@ -93,10 +93,10 @@ theorem focus_next (edge : Next code pc k) (eq : focus code pc x = focus code pc
     simpa only [focus_some,old,seen,and_true] using Iff.of_eq (congrArg (· = some z) eq)
   simp [focus_some,seen]
 
-def Keeps (code : Array Instr) (pc : Nat) (p q : CallFrame.Plan) (a b : Op) :=
-  ∀ i, Sees code i pc → ∀ side, CallFrame.keeps p i side a = CallFrame.keeps q i side b
+def Keeps (code : Array Instr) (pc : Nat) (p q : CallFrame.Plan) (a b : Op) (side : Bool) :=
+  ∀ i, Sees code i pc → CallFrame.keeps p i side a = CallFrame.keeps q i side b
 
-theorem Keeps.retained (h : Keeps code pc p q a b) (go : Next code pc k)
+theorem Keeps.retained (h : Keeps code k p q a b ok) (go : Next code pc k)
     (eq : focus code pc x = focus code pc y) :
     focus code k (retain x p ok a) = focus code k (retain y q ok b) := by
   apply same
@@ -105,7 +105,7 @@ theorem Keeps.retained (h : Keeps code pc p q a b) (go : Next code pc k)
   · have old := Sees.prior go seen
     have iff_ : x = some z ↔ y = some z := by
       simpa only [focus_some,old,and_true] using Iff.of_eq (congrArg (· = some z) eq)
-    simp [focus_some,seen,retain,iff_,h _ old]
+    simp [focus_some,seen,retain,iff_,h _ seen]
   simp [focus_some,seen]
 
 end ViveProofs.Typing.Producer.Observations

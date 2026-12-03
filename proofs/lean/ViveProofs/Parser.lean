@@ -7,7 +7,9 @@ import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Family.Checked
 import ViveProofs.Parser.Family.Scope.Interface
 import ViveProofs.Parser.Family.Output.Source
-import ViveProofs.Parser.Family.Lookup.Checked
+import ViveProofs.Parser.Family.Pass.Origin
+import ViveProofs.Parser.Family.Pass.Determinism
+import ViveProofs.Parser.Family.Pass.Refusal
 import ViveProofs.Parser.Family.Collection.Determinism
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
@@ -165,6 +167,14 @@ specified byte column, including decoding, order and uniqueness.
 of the selected procedure. `Built.hit_iff` and `Built.refuses_iff`
 characterize its reference result on every input by membership among
 the byte and tag pairs supplied to table generation.
+`Family.Pass.prepare_iff` and `refused_iff` specify the declaration
+pass for a complete source file. Its unique event sequence covers
+the masked input in disjoint intervals. Each input row has exactly
+one covering event, and every output row is located by its event
+and offset. `Document.provider` identifies the original declaration
+and mapped rows of an imported instance. `ordinal` locates a static
+selection in its table and template. `worker` connects a lookup event
+to a selected worker with the same captured vocabulary.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.

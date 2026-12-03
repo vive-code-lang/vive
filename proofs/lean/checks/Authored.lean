@@ -26,12 +26,21 @@ run_cmd
 
   let nested := Vive.Core.Ty.buf .owner
   for (file,name,types) in [("slice","slice_split_at",[nested]),("slice_iter","slice_iter_nth_back",[nested]),
-      ("btree","btree_release_empty",[.word,nested])] do
+      ("btree","btree_release_empty",[.word,nested]),("btree","btree_init",[.word,nested])] do
     let src ← Vive.Source.load ("../../core/std/"++file++".vive")
     let lib ← IO.ofExcept (discover src)
     let req ← IO.ofExcept (lib.query name types)
     let some model := chooseRule registry req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
+    if name == "btree_init" then
+      let s ← IO.ofExcept (select req)
+      let cert ← IO.ofExcept (Closed.certify s)
+      let m : Vive.Core.Reference.Memory := {owners:=41,held:=7,attempts:=5,released := #[2]}
+      let some out := cert.evaluate? {denyAttempt:=some 7} m #[none,some (.word 0)]
+        | throwError "failed to decode B-tree creation"
+      let ⟨false,#[none,some (.word 0)],after⟩ := out.val | throwError "expected ordinary B-tree refusal"
+      unless after.owners=43 && after.held=7 && after.released = #[2,42,41] && after.attempts=8 do
+        throwError "incorrect B-tree allocation rollback"
     if name == "slice_iter_nth_back" then
       let s ← IO.ofExcept (select req)
       let c ← IO.ofExcept (Closed.certify s)

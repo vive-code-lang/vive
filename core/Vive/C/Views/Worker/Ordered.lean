@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Worker.Variables
+import Vive.C.Views.Worker.Bounded
 
 /-! Read a scoped loop-count test. The true edge enters the labeled
     copy inside the scope and the false edge falls through to the
@@ -15,6 +15,8 @@ structure Ordered where
   yes : String
   no : String
   deriving DecidableEq, Repr
+
+def Ordered.edges (t : Ordered) : Edges := ⟨t.yes,t.no⟩
 
 namespace Ordered
 

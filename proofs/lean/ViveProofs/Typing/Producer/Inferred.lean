@@ -51,7 +51,7 @@ theorem Reports.inferred (h : Reports g q a) : Inferred g q := by
   obtain ⟨t,infer,scope⟩ := Flow.solution_iff.mpr ⟨a,h.principal.1⟩
   exact ⟨t,infer,h.equivalent (Flow.principal infer scope)⟩
 
-theorem Published.inferred (src : Published p) (mem : q ∈ p.procs) (impl : body q) (form : FormedBody p q) :
+theorem Published.inferred (src : Published p) (mem : q ∈ p.procs) (impl : body q) (form : FormedBody p q plan) :
     Inferred (env p q.decl plan) q := by
   obtain ⟨_,_,sent,links⟩ := src q mem impl
   obtain ⟨facts,best⟩ := principal_facts (env p q.decl plan) links.graph
@@ -59,33 +59,33 @@ theorem Published.inferred (src : Published p) (mem : q ∈ p.procs) (impl : bod
   exact (valid.reports sent links best).inferred
 
 theorem check_inferred (ok : Vive.Core.check input = .ok p) (mem : q ∈ p.procs) (impl : body q)
-    (form : FormedBody p q) : Inferred (env p q.decl plan) q := (check_published ok).inferred mem impl form
+    (form : FormedBody p q plan) : Inferred (env p q.decl plan) q := (check_published ok).inferred mem impl form
 
 theorem recheck_inferred {img : KeyLower.ConcreteImage} (ok : img.recheck = .ok p) (mem : q ∈ p.procs) (impl : body q)
-    (form : FormedBody p q) : Inferred (env p q.decl plan) q := (recheck_published ok).inferred mem impl form
+    (form : FormedBody p q plan) : Inferred (env p q.decl plan) q := (recheck_published ok).inferred mem impl form
 
 theorem files_inferred (ok : Vive.Compiler.fromFiles files configure = .ok p) (mem : q ∈ p.procs) (impl : body q)
-    (form : FormedBody p q) : Inferred (env p q.decl plan) q := (files_published ok).inferred mem impl form
+    (form : FormedBody p q plan) : Inferred (env p q.decl plan) q := (files_published ok).inferred mem impl form
 
-def FormedProgram (p : Checked) := ∀ q ∈ p.procs, body q → FormedBody p q
+def FormedProgram (p : Checked) (plan : CallFrame.Plan := {}) := ∀ q ∈ p.procs, body q → FormedBody p q plan
 
-instance : Decidable (FormedProgram p) := by unfold FormedProgram; infer_instance
+instance : Decidable (FormedProgram p plan) := by unfold FormedProgram; infer_instance
 
-theorem Published.masks (src : Published p) (form : FormedProgram p) : MaskFidelity p plan := by
+theorem Published.masks (src : Published p) (form : FormedProgram p plan) : MaskFidelity p plan := by
   intro q mem impl pc hi needs_
   obtain ⟨_,_,rows⟩  := src.inferred (plan:=plan) mem impl (form _ mem impl)
   exact rows.faithful hi needs_
 
-theorem check_masks (ok : Vive.Core.check input = .ok p) (form : FormedProgram p) : MaskFidelity p plan :=
+theorem check_masks (ok : Vive.Core.check input = .ok p) (form : FormedProgram p plan) : MaskFidelity p plan :=
   (check_published ok).masks form
 
-theorem recheck_masks {img : KeyLower.ConcreteImage} (ok : img.recheck = .ok p) (form : FormedProgram p) :
+theorem recheck_masks {img : KeyLower.ConcreteImage} (ok : img.recheck = .ok p) (form : FormedProgram p plan) :
     MaskFidelity p plan := (recheck_published ok).masks form
 
-theorem files_masks (ok : Vive.Compiler.fromFiles files configure = .ok p) (form : FormedProgram p) :
+theorem files_masks (ok : Vive.Compiler.fromFiles files configure = .ok p) (form : FormedProgram p plan) :
     MaskFidelity p plan := (files_published ok).masks form
 
-theorem source_masks (ok : Vive.Compiler.fromSource text = .ok p) (form : FormedProgram p) :
+theorem source_masks (ok : Vive.Compiler.fromSource text = .ok p) (form : FormedProgram p plan) :
     MaskFidelity p plan := (source_published ok).masks form
 
 /-- The successful source walk and the independent solver use the

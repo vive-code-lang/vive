@@ -1,11 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ObjectC.Locals.Path
+import Vive.Core.Native.ObjectC.Locals.Construction
 
 namespace Vive.Core.Native.ObjectC.Locals
 open Machine (Scope)
 open C.Objects.Locals (Block)
 
 inductive Rule (ctx : Scope) : Core.Op → String → String → Block → Prop where
+  | move {x : Source} (v : Selection ctx x plain) (dst : ctx.kind i = target v.leaf) (bound : i < ctx.vars.length) :
+      Rule ctx (.move x.slot i) y n (.copy i x v.leaf.layout.size (stage v.leaf) y)
+  | flag (dst : ctx.kind i = .number .flag) (bound : i < ctx.vars.length) :
+      Rule ctx (.scalar i (.boolSet b)) y n (.flag i b y)
+  | pack (form : Construction ctx i xs width pieces) : Rule ctx (.pack i xs) y n (.build i width pieces y)
+  | fill (form : Construction ctx i (List.replicate count x) width pieces) :
+      Rule ctx (.object (.fill i x count)) y n (.build i width pieces y)
   | copy {x : Source} (v : Selection ctx x place) (dst : ctx.kind i = target v.leaf) (bound : i < ctx.vars.length) :
       Rule ctx (.scalar i (.project x.slot place)) y n (.copy i x v.leaf.layout.size (stage v.leaf) y)
   | borrow {x : Source} (v : Selection ctx x place) (dst : ctx.kind i = .reference v.leaf) (bound : i < ctx.vars.length) :
@@ -15,6 +22,27 @@ inductive Rule (ctx : Scope) : Core.Op → String → String → Block → Prop 
       Rule ctx (.borrowCell i x.slot j) y n (.cell i x term count elem.layout.size y n)
 
 def inspect (ctx : Scope) (y n : String) : (op : Core.Op) → (b : Block) → Option (PLift (Rule ctx op y n b))
+  | .move src d,.copy i x width storage yes => do
+    let sel ← select ctx x plain
+    if h : d = i ∧ src = x.slot ∧ width = sel.leaf.layout.size ∧ storage = stage sel.leaf ∧ yes = y then
+      if dst : ctx.kind i = target sel.leaf ∧ i < ctx.vars.length then
+        return ⟨by obtain ⟨rfl,rfl,rfl,rfl,rfl⟩ := h; exact .move sel dst.1 dst.2⟩
+      else none
+    else none
+  | .scalar d (.boolSet v),.flag i val yes =>
+    if h : d = i ∧ v = val ∧ yes = y ∧ ctx.kind i = .number .flag ∧ i < ctx.vars.length then
+      some ⟨by obtain ⟨rfl,rfl,rfl,kind_,bound⟩ := h; exact .flag kind_ bound⟩
+    else none
+  | .pack d fields,.build i width ps yes => do
+    if h : d = i ∧ yes = y then
+      let made ← construct ctx i fields width ps
+      return ⟨by obtain ⟨rfl,rfl⟩ := h; exact .pack made⟩
+    else none
+  | .object (.fill d src count),.build i width ps yes => do
+    if h : d = i ∧ yes = y then
+      let made ← construct ctx i (List.replicate count src) width ps
+      return ⟨by obtain ⟨rfl,rfl⟩ := h; exact .fill made⟩
+    else none
   | .scalar d (.project src place),.copy i x width storage yes => do
     let sel ← select ctx x place
     if h : d = i ∧ src = x.slot ∧ width = sel.leaf.layout.size ∧ storage = stage sel.leaf ∧ yes = y then

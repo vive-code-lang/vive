@@ -41,11 +41,14 @@ theorem same_modes {a b : Proc} (pin : SameParameters a b) : a.args.map Slot.liv
 theorem source_modes (c : Artifact source name product) : Modes c.original.decl c.call.arity :=
   (same_modes c.parameters).trans c.call.signature.modes
 
-theorem Legal.target (h : Legal c xs) : Arguments c.call xs := by
-  have types := congrArg (fun ts => (ts.take c.call.arity).map Prod.fst) c.parameters
-  have eq : parameters c.original.decl c.call.arity = parameters c.call.image.proc.decl c.call.arity := by
+theorem accepted_of {a b : Proc} {n : Nat} (same : SameParameters a b) (h : Accepted a n xs) : Accepted b n xs := by
+  have types := congrArg (fun ts => (ts.take n).map Prod.fst) same
+  have eq : parameters a n = parameters b n := by
     simpa [parameters, key, List.map_take, List.map_map, Function.comp_def] using types
   exact h.trans eq
+
+theorem Legal.target (h : Legal c xs) : Arguments c.call xs :=
+  accepted_of c.parameters h
 
 theorem Legal.source (h : Legal c xs) : Inputs source.records c.original.decl (slots xs) :=
   supplied_modes (source_modes c) h

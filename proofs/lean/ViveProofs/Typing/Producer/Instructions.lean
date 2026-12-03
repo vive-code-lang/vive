@@ -42,7 +42,7 @@ private theorem direct_local (one : direct op) : Plain.localOp op := by
   unfold Plain.localOp
   split <;> first | contradiction | rfl
 
-private theorem LinkedBody.backing (h : LinkedBody q) (made : Issued q c t) (r : ReadMap) (one : direct op) {pc : Nat}
+private theorem LinkedBody.backing (h : LinkedBody q support) (made : Issued q c t) (r : ReadMap) (one : direct op) {pc : Nat}
     (fetch : q.code[pc]? = some (.step (r.operation op) y n)) :
     Allocated.Backing c.scope (env p q.decl plan) op ∨ (¬Unrooted q.decl ∧ Check.Flow.Product.composite op) := by
   have ready := h.write ((Plain.local_eq r op).trans (direct_local one)) fetch

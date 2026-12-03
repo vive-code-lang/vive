@@ -10,7 +10,11 @@ open Vive.Surface.Package
 open Publication
 open Std (HashMap)
 
-def view (env : TypeEnv) (m : Interface) := (header env m {}).1
+def base (env : TypeEnv) (m : Interface) := (header env m {}).1
+
+def view (scope : Scope) (env : TypeEnv) (m : Interface) :=
+  let original := base env m
+  original.pin scope original.payload.names
 
 private abbrev Carriers := HashMap String String × Std.HashSet String
 
@@ -25,20 +29,20 @@ private theorem carrier (xs : List Ty) (a b : Carriers) (same : a.1 = b.1) :
 
 /-- The set of previously sealed types affects only the accumulated
     sealed set, so every public header depends on its own module. -/
-theorem header_eq (env m prior) : (header env m prior).1 = view env m := by
+theorem header_eq (env m prior) : (header env m prior).1 = base env m := by
   let exposed := m.order.foldl (expose env m) ⟨nominalTypes m,m.members⟩
   have eq := carrier (env := env) exposed.types (m.carriers,prior) (m.carriers,{}) rfl
-  unfold view header
+  unfold base header
   dsimp only [exposed] at eq
   dsimp only
   rw [eq]
 
-@[simp] theorem view_package : (view env m).package = m.package := rfl
-@[simp] theorem view_name : (view env m).name = m.name := rfl
-@[simp] theorem view_origin : (view env m).origin = m.origin := rfl
-@[simp] theorem view_order : (view env m).order = m.order := rfl
-@[simp] theorem view_schemes : (view env m).schemes = m.schemes := rfl
-@[simp] theorem view_finalizers : (view env m).privateFinalizers = m.privateFinalizers := rfl
+@[simp] theorem view_package : (view scope env m).package = m.package := rfl
+@[simp] theorem view_name : (view scope env m).name = m.name := rfl
+@[simp] theorem view_origin : (view scope env m).origin = m.origin := rfl
+@[simp] theorem view_order : (view scope env m).order = m.order := rfl
+@[simp] theorem view_schemes : (view scope env m).schemes = m.schemes := rfl
+@[simp] theorem view_finalizers : (view scope env m).privateFinalizers = m.privateFinalizers := rfl
 
 def revision (env : TypeEnv) (m : Interface) (k : String) (f : Member) : Option Member :=
   if f.public then env.residentInputs[memberName m.package m.name k]?.map (loanOrigins f) else none
@@ -90,21 +94,21 @@ private theorem revised : replacing env m k m.members[k]? = m.members[k]?.map (a
     cases revision env m k f <;> rfl
 
 theorem lookup (env : TypeEnv) (m : Interface) (k : String) :
-    (view env m).members[k]? = if k ∈ m.order then m.members[k]?.map (advertised env m k) else m.members[k]? := by
+    (view scope env m).members[k]? = if k ∈ m.order then m.members[k]?.map (advertised env m k) else m.members[k]? := by
   change (m.order.foldl (expose env m) ⟨nominalTypes m,m.members⟩).members[k]? = _
   rw [←Array.foldl_toList,fold,revised]
   simp only [Array.mem_toList]
 
 theorem member (src : f ∈ Transport.exported m) :
-    ∃ g ∈ Transport.exported (view env m), g = {f with params := g.params} := by
+    ∃ g ∈ Transport.exported (view scope env m), g = {f with params := g.params} := by
   obtain ⟨k,order,hit,pub⟩ := Transport.exported_iff.mp src
   let g := advertised env m k f
   have form := advertised_eq env m k f
-  have present : (view env m).members[k]? = some g := by rw [lookup,if_pos order,hit]; rfl
+  have present : (view scope env m).members[k]? = some g := by rw [lookup,if_pos order,hit]; rfl
   have public_ : g.public := by unfold g; rw [form]; exact pub
   exact ⟨g,Transport.exported_iff.mpr ⟨k,order,present,public_⟩,form⟩
 
-theorem original (mem : g ∈ Transport.exported (view env m)) :
+theorem original (mem : g ∈ Transport.exported (view scope env m)) :
     ∃ f ∈ Transport.exported m, g = {f with params := g.params} := by
   obtain ⟨k,order,hit,pub⟩ := Transport.exported_iff.mp mem
   rw [view_order] at order

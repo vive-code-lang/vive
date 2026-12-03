@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ObjectC.Locals.Copy
+import Vive.Core.Native.ObjectC.Locals.Assembly
 
 namespace Vive.Core.Native.ObjectC.Locals
 open Reference
@@ -42,6 +42,35 @@ private theorem logical (read : readArg s idx = .ok j) (live : liveAt s src.slot
 theorem transfer (st : Match ctx base m s c) (sig_ : Signal ctx c b.needs) (rule : Rule ctx op y n b)
     (ran : runOp policy s m op = .ok out) : Follows ctx base m c b out y n := by
   cases rule with
+  | move spec dst bound =>
+    obtain ⟨v,live,done⟩ := Result.bind_ok ran
+    obtain ⟨p,val,read,source,img⟩ := use st sig_ spec live
+    simp [readPlace,plain,readRoot,readFields,live,bind,Except.bind,pure,Except.pure] at read
+    subst val
+    cases done
+    have data := materialize (req := ctx.alignments) (base := base) (m := m) img.fields (spec.path.form spec.parent.2).1 img.extent
+    refine ⟨_,rfl,?_,(st.clear _).updated bound (dst.symm ▸ data),silent rfl⟩
+    simp [Block.eval,C.Objects.Locals.write,st.size,source,bound]
+  | @flag i val _ _ dst bound =>
+    cases ran
+    have scalar : Machine.Holds ctx.alignments base m (ctx.kind i) (.word (if val then 1 else 0)) (.number (if val then 1 else 0)) := by
+      rw [dst]; exact .number .word (by cases val <;> decide)
+    refine ⟨_,rfl,?_,st.updated bound scalar,silent rfl⟩
+    simp [Block.eval,C.Objects.Locals.write,st.size,bound]
+  | pack form =>
+    obtain ⟨_,input,done⟩ := Result.bind_ok ran
+    cases done
+    obtain ⟨data,assemble_,ok⟩ := form.resulting (Items.all input) st
+    have bound := form.form.2.2.1
+    refine ⟨_,rfl,?_,(st.retire _).updated bound ok,silent rfl⟩
+    simp [Block.eval,C.Objects.Locals.write,assemble_,st.size,bound]
+  | fill form =>
+    obtain ⟨_,input,done⟩ := Result.bind_ok ran
+    cases done
+    obtain ⟨data,assemble_,ok⟩ := form.resulting (Items.repeated input) st
+    have bound := form.form.2.2.1
+    refine ⟨_,rfl,?_,st.updated bound ok,silent rfl⟩
+    simp [Block.eval,C.Objects.Locals.write,assemble_,st.size,bound]
   | copy spec dst bound =>
     obtain ⟨_,got,_⟩ := Result.bind_ok ran
     obtain ⟨_,h,_⟩ := Result.bind_ok got

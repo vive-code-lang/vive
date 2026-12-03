@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
+import ViveProofs.Renderer.Views.Tiling.Visits
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.RoundTrip
@@ -29,6 +30,13 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     array objects. [Range dispatch](Views/Group/Dispatch.lean)
     reads each entry test and follows the selected worker, using
     its tested bounds to justify unchecked accesses on backedges.
+    [Inside a worker](Views/Group/Bounded.lean), comparisons of the
+    remaining trips with the remaining bytes establish the exact
+    extent assumptions for a bounded copy. Every incoming edge
+    must supply the assumptions used by its destination.
+    [Fused multiplication](Views/Group/Products.lean) retains the
+    full product between its two assignment steps. The two fields
+    agree with both implementations in the supplied runtime header.
     Each completed worker returns the exact shared
     heap and public slots. An empty view can carry a null pointer.
 
@@ -45,7 +53,14 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     `Document.Call.configured_iff` relates the selected definition
     to the same lexical source. Pass `profile := some false` for
     size optimization or disabled optimization, and `some true`
-    for speed optimization.
+    for speed optimization. A [counted loop](Views/Counted/Machine.lean)
+    keeps the original statement labels, lap count and cached
+    product. Its header test is equivalent to the selected index
+    comparison, and each cached load equals the product at that
+    index. For a [tiled row](Views/Tiling/Visits.lean), the nested
+    loops visit exactly the consecutive columns. Both the final
+    short tile and the assignment of the outer limit preserve the
+    expected index.
 
     [Public ABI](Views/ABI.lean) follows the parsed guards and
     worker through return. Source and C admit the same completed
@@ -66,5 +81,6 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     [Field codecs](Views/Services/RoundTrip.lean) prove both
     round trips through consecutive public function calls on the
     resulting host heap, even across different publication modes.
-    The maintained replay instantiates both round trips on std.be
-    and the write contract of std.le with size or no optimization. -/
+    The [replay](../../checks/ViewC.lean) obtains the reader and
+    writer certificates for std.be and both profiles of std.le
+    in both publication modes. -/

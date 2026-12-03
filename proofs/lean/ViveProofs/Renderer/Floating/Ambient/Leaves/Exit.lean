@@ -26,21 +26,21 @@ variable (c : Leaf p ts n sym)
 private theorem live_exit (role : Role d i port true a) : d.liveOnExit ok a = true := by
   cases ok <;> first | exact role.refusal | exact role.success
 
-theorem parameters [Resources] (valid : Supplied c.handler.inputs xs) (fit : Fitted c.handler out) :
-    Parameters rs c.proc.decl (c.proc.decl.liveOnExit out.isSome) (slots c.handler xs out) := by
+theorem frame_parameters [Resources] (shape : Vive.Core.Native.FloatingC.Ambient.FrameShape d ins outs) (valid : Supplied ins xs) (fit : Fit outs out) :
+    Parameters rs d (d.liveOnExit out.isSome) (packet ins outs xs out) := by
   intro i a declared
-  obtain ⟨p,port,role⟩ := at_slot c declared
+  obtain ⟨p,port,role⟩ := frame_slot shape declared
   rw [role.kind,Vive.Core.Reference.CallInventory.value_eq_join]
-  by_cases before : i < c.handler.inputs.length
-  · have pp : c.handler.inputs[i]? = some p := by rwa [List.getElem?_append_left before] at port
-    have h : Role c.proc.decl i p true a := by simpa [before] using role
+  by_cases before : i < ins.length
+  · have pp : ins[i]? = some p := by rwa [List.getElem?_append_left before] at port
+    have h : Role d i p true a := by simpa [before] using role
     obtain ⟨x,word,_⟩ := supply_at valid pp
     rw [live_exit h, input_at valid pp word]
     exact Payload.live (boxed p x)
-  · let k := i-c.handler.inputs.length
-    have pos : i = c.handler.inputs.length+k := by dsimp [k]; omega
-    have pp : c.handler.outputs[k]? = some p := by rwa [List.getElem?_append_right (by omega)] at port
-    have h : Role c.proc.decl i p false a := by simpa [before] using role
+  · let k := i-ins.length
+    have pos : i = ins.length+k := by dsimp [k]; omega
+    have pp : outs[k]? = some p := by rwa [List.getElem?_append_right (by omega)] at port
+    have h : Role d i p false a := by simpa [before] using role
     cases out with
     | none =>
       have hi := (List.getElem?_eq_some_iff.mp pp).1
@@ -50,6 +50,10 @@ theorem parameters [Resources] (valid : Supplied c.handler.inputs xs) (fit : Fit
       obtain ⟨x,word,_⟩ := supply_at (fit _ rfl) pp
       rw [Option.isSome_some,h.success,pos,filled_at valid pp word]
       exact Payload.live (boxed p x)
+
+theorem parameters [Resources] (valid : Supplied c.handler.inputs xs) (fit : Fitted c.handler out) :
+    Parameters rs c.proc.decl (c.proc.decl.liveOnExit out.isSome) (slots c.handler xs out) :=
+  frame_parameters c.shape valid fit
 
 theorem typed [Resources] (r : Ready c.handler args store xs) (reply : Reply c.handler m xs store out) :
     Parameters rs c.proc.decl (c.proc.decl.liveOnExit out.ok) out.slots := by
@@ -74,7 +78,7 @@ theorem carries (r : Ready h args store xs) (align : Aligned h args store) (repl
   | some values =>
     intro i p port
     by_cases original : i < h.inputs.length
-    · have same := retained (res := some values) r.valid original
+    · have same : (slots h xs (some values))[i]? = (initial h xs)[i]? := retained r.valid original
       rw [same,installed_outside (Or.inl original),← r.logical]
       exact align i p port
     · let k := i-h.inputs.length

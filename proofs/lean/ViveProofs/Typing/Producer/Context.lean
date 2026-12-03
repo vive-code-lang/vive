@@ -128,7 +128,7 @@ private theorem unhide_names (a : CheckedProc) :
   simp only [Check.names,same]
   rfl
 
-private theorem unhide_linked (a : CheckedProc) : LinkedBody (unhide a) = LinkedBody a := by
+private theorem unhide_linked (a : CheckedProc) : LinkedBody (unhide a) s = LinkedBody a s := by
   have retained : Retained (unhide a).decl = Retained a.decl := by
     unfold Retained ValueInputs.bodyScope unhide
     dsimp
@@ -144,13 +144,23 @@ theorem Context.aggregates (c : Context g h code) (ok : AggregateBody g code) : 
   have same : localRegistry g = localRegistry h := by simp only [localRegistry,c.records,c.caller,c.slots]
   simpa only [AggregateBody,same] using ok
 
+theorem support_transfer (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) :
+    Supply.Includes (supported p a plan) (supported q b plan) := by
+  intro k has
+  have slots := congrArg (fun d : CheckedProc => Sparse d.decl) same
+  change Sparse a.decl = Sparse b.decl at slots
+  have code := congrArg CheckedProc.code same
+  change a.code = b.code at code
+  simp only [supported_iff,slots,code] at has ⊢
+  exact ⟨has.1,carry has.2.1,has.2.2⟩
+
 theorem Context.formed {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (same : unhide a = unhide b) (formed : FormedBody p a plan) : FormedBody q b plan := by
+    (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (formed : FormedBody p a plan) : FormedBody q b plan := by
   obtain ⟨linked,entry_,steps,fields⟩ := formed
   rw [←unhide_linked a,same,unhide_linked] at linked
   have code : a.code = b.code := by have eq := congrArg CheckedProc.code same; exact eq
   rw [c.entry,c.slots] at entry_
-  refine ⟨linked,entry_,?_⟩
+  refine ⟨linked.more (support_transfer same carry),entry_,?_⟩
   rw [←code]
   exact ⟨c.forms steps,c.aggregates fields⟩
 

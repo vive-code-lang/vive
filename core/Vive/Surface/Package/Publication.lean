@@ -54,11 +54,11 @@ def header (env : TypeEnv) (m : Interface) (prior : Std.HashSet String) : Interf
   let carrier := visible.types.foldl (includeCarrier env) (m.carriers,prior)
   ({m with members := visible.members, carriers := carrier.1, residents},carrier.2)
 
-def add (env : TypeEnv) (acc : Publication) (m : Interface) : Publication :=
+def add (s : Scope) (env : TypeEnv) (acc : Publication) (m : Interface) : Publication :=
   let (view,sealed) := header env m acc.sealed
-  ⟨acc.entries.push (m.origin,view.api),sealed⟩
+  ⟨acc.entries.push (m.origin,view.publish s),sealed⟩
 
-def build (env : TypeEnv) (modules : Array Interface) := modules.foldl (add env) {}
+def build (s : Scope) (env : TypeEnv) (modules : Array Interface) := modules.foldl (add s env) {}
 
 def logical (publication : Publication) := Lean.Json.mkObj publication.entries.toList
 

@@ -25,19 +25,21 @@ private theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : 
   case call => cases eval
   case product => cases eval
   case counted => cases eval
+  case bounded => cases eval
+  case tiled => cases eval
   all_goals simp [C.Views.Program.ordinary,fetch,C.Views.step,eval]
 
-private theorem jump {k : Nat} (rule : Rule root all f pc (.jump k) b) : b = .jump (C.label k) := by
+private theorem jump {k : Nat} (rule : Rule root all f pc loc (.jump k) b) : b = .jump (C.label k) := by
   cases rule with
   | plain h => cases b <;> first | contradiction | cases h; rfl
   | scalar _ h => cases h
 
-private theorem returnAt {flag : Bool} (rule : Rule root all f pc (.ret flag) b) : b = .ret flag := by
+private theorem returnAt {flag : Bool} (rule : Rule root all f pc loc (.ret flag) b) : b = .ret flag := by
   cases rule with
   | plain h => cases b <;> first | contradiction | cases h; rfl
   | scalar _ h => cases h
 
-private theorem noFault (rule : Rule root all f pc .fault b) : False := by
+private theorem noFault (rule : Rule root all f pc loc .fault b) : False := by
   cases rule with
   | plain h => cases b <;> contradiction
   | scalar _ h => cases h
@@ -70,7 +72,7 @@ private theorem continuing {e : Effect} (fetch : f.worker.fetch loc = some rawBl
   obtain ⟨edge,upd⟩ := C.Views.Block.successor eval
   have pinned := Loans.changed fetch edge cur.pins (Member.anchors fetch) upd
   have current : Current im notes policy scope e.mem f start (if e.ok then y else n) e.slots out physical :=
-    ⟨cur.member,cur.gates,nextLabel fetch eval mark,act,history,pinned,C.Views.Normalized.statement cur.normalized eval,st,fun r j h => cur.permits r j (change_.permits _ _ h)⟩
+    ⟨cur.member,continueAt cur.gates fetch eval,cur.received,nextLabel fetch eval mark,act,history,pinned,C.Views.Normalized.statement cur.normalized eval,st,fun r j h => cur.permits r j (change_.permits _ _ h)⟩
   refine ⟨_,go,?_⟩
   rw [advanced fetch eval]
   exact .next current (stack.after modified) (edits.trans modified)
@@ -84,7 +86,7 @@ private theorem transfer (ins : f.proc.code[pc]? = some (.step op y n)) (fetch :
 
 include typed in
 private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = b)
-    (rule : Rule root im.all f pc ins b) : Ordinary cur stack edits := by
+    (rule : Rule root im.all f pc loc ins b) : Ordinary cur stack edits := by
   cases ins with
   | fault => exact (noFault rule).elim
   | ret flag =>
@@ -99,7 +101,7 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
     obtain ⟨l,ran,mark⟩ := Targets.running src
     have live := nextLabel fetch ran mark
     have next : Current im notes policy scope m f start k s c l :=
-      ⟨cur.member,cur.gates,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,
+      ⟨cur.member,continueAt cur.gates fetch ran,cur.received,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,
         Loans.stay fetch (Block.successor ran).1 cur.pins,cur.normalized,cur.storage,cur.permits⟩
     refine ⟨.next ⟨f.proc,k,s⟩ ks m,by simp [Machine.advance,site,pure,Except.pure],?_⟩
     rw [advanced fetch ran]
@@ -142,7 +144,7 @@ private abbrev OrdinaryWith (cur : Current im notes policy scope m f start pc s 
 include typed in
 private theorem load (site : f.proc.code[pc]? = some (.step (.byteLoad dst src i l) y n))
     (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = .packed t) (plan : AccessPlan p root f.proc)
-    (h : permittedRead cfg.read f plan pc dst src i l y n t) : OrdinaryWith cur stack edits := by
+    (h : permittedRead cfg.read f plan pc loc dst src i l y n t) : OrdinaryWith cur stack edits := by
   let pick := cfg.read f.proc.decl.name pc
   let op := Op.byteLoad dst src i l
   have step_ (mem : Memory) := activeStep (m := mem) (op := op) rfl typed (dispatch im) cur.typed site
@@ -188,8 +190,8 @@ theorem selectedStep : AdvancesWith cur stack edits := by
     rw [direct fetch h]
     exact match_
   | choose t fetch ready yes no y n =>
-    obtain ⟨l,taken,physical⟩ := selectBranch (get:=C.Views.Program.resolve unit.definitions) (ls:=ls)
-      typed (dispatch im) cur.typed site cur.storage fetch ready
+    obtain ⟨l,taken,premises,physical⟩ := selectBranch (get:=C.Views.Program.resolve unit.definitions) (ls:=ls)
+      typed cur site fetch ready
     have edge : l ∈ [t.yes,t.no] := by simpa using taken
     rw [←ready.edges] at edge
     obtain ⟨here,proof⟩ : C.Views.Control.Attached f.worker l pc ∧ At cfg im.all f pc ins l := by
@@ -197,7 +199,7 @@ theorem selectedStep : AdvancesWith cur stack edits := by
       · exact ⟨yes,y⟩
       · exact ⟨no,n⟩
     let next : Current im notes policy scope m f start pc s c l :=
-      {cur with live := here, pins := Loans.stay fetch edge cur.pins}
+      {cur with live := here, gates := carryExtent cur.gates fetch edge premises, pins := Loans.stay fetch edge cur.pins}
     obtain ⟨out,run_,rel⟩ := mappedStep typed next stack edits site proof
     exact ⟨out,run_,rel.follow physical⟩
 
