@@ -17,7 +17,7 @@ import ViveProofs.Expressions
 import ViveProofs.Framed
 import ViveProofs.Grammar
 import ViveProofs.Grammar.Lexer
-import ViveProofs.HostEntry
+import ViveProofs.HostEntry.Confluence
 import ViveProofs.Inference
 import ViveProofs.Libraries
 import ViveProofs.Optimization

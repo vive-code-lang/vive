@@ -13,9 +13,9 @@ open Scheduler (Activation)
 open Vive.Runtime.Service (RunOptions)
 
 def advance (p : Checked) (cfg : RunOptions) (policy : RunPolicy) : Action Memory := fun a m =>
-  match a.frame.proc.code[a.frame.pc]! with
-  | .step .joinStart _ no => (Confluence.fork p policy a no).map (·,m)
-  | .step .choice y n => .ok (.live {a with frame := {a.frame with pc := if cfg.branch then y else n}},m)
+  match a.frame.proc.code[a.frame.pc]? with
+  | some (.step .joinStart _ no) => (Confluence.fork p policy a no).map (·,m)
+  | some (.step .choice y n) => .ok (.live {a with frame := {a.frame with pc := if cfg.branch then y else n}},m)
   | _ => (Machine.advance p policy a.frame a.stack m).map (fun v => (Confluence.body v,Confluence.memory v))
 
 def basic (d : Proc) : Instr → Bool
@@ -28,10 +28,21 @@ def allowed (d : Proc) : Instr → Bool
 
 def supports (a : Thread) := a.frame.proc.code[a.frame.pc]?.any (allowed a.frame.proc.decl)
 
+def direct : Instr → Bool
+  | .step .joinStart .. | .step .choice .. => false
+  | _ => true
+
+theorem agrees {a : Thread} (pc : a.frame.proc.code[a.frame.pc]? = some i) (plain : direct i) :
+    advance p cfg policy a m = (Machine.advance p policy a.frame a.stack m).map
+      (fun v => (Confluence.body v,Confluence.memory v)) := by
+  simp only [advance,pc]
+  cases i <;> try rfl
+  case step op _ _ => cases op <;> first | contradiction | rfl
+
 theorem ordinary {a : Thread} (pc : a.frame.proc.code[a.frame.pc]? = some ins) (fit : basic a.frame.proc.decl ins) :
     advance p cfg policy a m = (Machine.advance p policy a.frame a.stack m).map
       (fun v => (Confluence.body v,Confluence.memory v)) := by
-  simp only [advance,Interleaving.hit pc]
+  apply agrees pc
   cases ins <;> try rfl
   case step op _ _ => cases op <;> first | contradiction | rfl
 
@@ -51,13 +62,13 @@ theorem active (ok : supports (thread a)) (ran : Scheduler.active p cfg policy a
   unfold allowed at ok
   split at ok
   · obtain ⟨next,mem⟩ := Confluence.started pc ran
-    simp only [advance,thread,Interleaving.hit pc]
+    simp only [advance,thread,pc]
     change (Confluence.fork p policy (thread a) _).map _ = _
     rw [next,mem]
     rfl
   · simp only [Scheduler.active,Interleaving.hit pc] at ran
     cases ran
-    simp only [advance,thread,Interleaving.hit pc]
+    simp only [advance,thread,pc]
     rfl
   · obtain ⟨same,free⟩ := normal (p := p) (cfg := cfg) (policy := policy) (w := w) pc ok
     rw [same] at ran

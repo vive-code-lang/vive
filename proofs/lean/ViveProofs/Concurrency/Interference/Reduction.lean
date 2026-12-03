@@ -14,6 +14,16 @@ inductive Chain (R : α → α → Prop) : α → Nat → α → Prop where
   | stop : Chain R x 0 x
   | next (step : R x y) (suffix : Chain R y n z) : Chain R x (n+1) z
 
+theorem Chain.append (a : Chain R x i y) (b : Chain R y j z) : Chain R x (i+j) z := by
+  induction a with
+  | stop => simpa using b
+  | next one _ ih => simpa only [Nat.succ_add] using Chain.next one (ih b)
+
+theorem Chain.map {R : α → α → Prop} {S : β → β → Prop} (c : Chain R x n y) (f : α → β) (link : ∀ {a b}, R a b → S (f a) (f b)) : Chain S (f x) n (f y) := by
+  induction c with
+  | stop => exact .stop
+  | next one _ ih => exact .next (link one) ih
+
 theorem Chain.zero (h : Chain R a 0 b) : a = b := by cases h; rfl
 
 private theorem Chain.remove (h : Chain R a k x) (diamond : Diamond R) (terminal : Normal R x) (take : R a b) :
