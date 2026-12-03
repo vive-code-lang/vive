@@ -24,7 +24,7 @@ private def angled (marked : Bool) := Rule.literal "<" ⋅ suffix false ⋅ clos
     version permits a half of a double closer in this role. -/
 def argumentShapes (marked : Bool) : Rules := [
   ("frame-word", part ⋅ .many part),
-  ("frame-part", .token "INT"), ("frame-part", .token "CORE-NAME"),
+  ("frame-part", .token "INT"), ("frame-part", .token "FLOAT"), ("frame-part", .token "CORE-NAME"),
   ("frame-part", .literal "."), ("frame-part", .literal "-"),
   ("frame-part", group), ("frame-type-arguments", angled marked)]
 
@@ -76,9 +76,10 @@ private theorem right {c : Mark} (ok : c.token.text = ">") : ReadsAs g marked (c
 
 private theorem atom (forms : Supplies g (argumentShapes marked)) (d : Data t) :
     ReadsAs g marked part [.raw t] := by
-  rcases d with name | num | dot | minus
+  rcases d with name | num | fl | dot | minus
   · exact forms _ _ (by simp [argumentShapes]) _ (classified (by decide) name)
   · exact forms _ _ (by simp [argumentShapes]) _ (classified (by decide) num)
+  · exact forms _ _ (by simp [argumentShapes]) _ (classified (by decide) fl)
   · exact forms _ _ (by simp [argumentShapes]) _ (symbol dot)
   · exact forms _ _ (by simp [argumentShapes]) _ (symbol minus)
 

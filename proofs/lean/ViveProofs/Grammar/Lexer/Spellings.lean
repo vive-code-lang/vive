@@ -87,7 +87,7 @@ private theorem WordChar.route (piece : WordChar c) : select true c rest = .toke
 private theorem WordChar.single (piece : WordChar c) : Lexeme true [c] := by
   rcases piece with init | digit | mark
   · exact .name ⟨init,by simp⟩
-  · exact .integer (.decimal ⟨digit,.nil⟩)
+  · exact .number (.integer (.decimal ⟨digit,.nil⟩))
   · exact .punctuation (.one (.inl ((by decide : ∀ x ∈ ['+', '-', '.'], x ∈ singles) _ mark)))
 
 /-- A sequence entirely in the unquoted alphabet has a scan with

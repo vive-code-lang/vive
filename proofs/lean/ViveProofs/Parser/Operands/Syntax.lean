@@ -46,9 +46,11 @@ private theorem part_of {t : Token} (ok : Lexeme true t.text.toList) (alphabet :
     refine .inl ⟨"CORE-NAME",by decide,(Grammar.Lexical.core_name_iff t).mpr (physical.mpr (.inl ?_))⟩
     rw [←eq] at n
     exact n
-  | integer i =>
-    rw [←eq] at i
-    exact .inl ⟨"INT",by decide,(Grammar.Lexical.int_iff t).mpr i⟩
+  | number numeric =>
+    rw [←eq] at numeric
+    cases numeric with
+    | integer i => exact .inl ⟨"INT",by decide,(Grammar.Lexical.int_iff t).mpr i⟩
+    | float _ f => exact .inl ⟨"FLOAT",by decide,(Grammar.Lexical.float_iff t).mpr f⟩
   | punctuation h =>
     have allowed := mark_of h alphabet
     rw [←eq] at allowed

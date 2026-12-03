@@ -27,21 +27,23 @@ theorem Separated.tail (h : Separated (x :: xs)) : Separated xs := by
   rintro a b ⟨left,right,eq⟩
   exact h _ _ ⟨x :: left,right,congrArg (x :: ·) eq⟩
 
-/-- Numeric pieces in a type argument have a complete integer spelling. -/
-def Numbers (xs : List Token) := ∀ t ∈ xs, t.text.front.isDigit → vocabulary.token "INT" t
+/-- Numeric pieces in a type argument have a complete numeric spelling. -/
+def Numbers (xs : List Token) := ∀ t ∈ xs, t.text.front.isDigit → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t
 
 theorem Numbers.located (stream : Grammar.Lexer.LocatedStream mode site src ts) : Numbers ts := by
   intro t member start
   rcases stream.member member with eof | lexeme
   · rw [eof] at start
     contradiction
-  · rw [Grammar.Lexical.int_iff]
+  · rw [Grammar.Lexical.int_iff, Grammar.Lexical.float_iff]
     cases t with
     | mk site text =>
       rcases text with ⟨_ | ⟨c,cs⟩⟩
       · exact (Grammar.Lexer.Lexeme.not_nil lexeme).elim
       · have digit : c.isDigit := start
-        exact lexeme.as_numeral (.inl (by simpa [Char.isDigit] using digit))
+        cases lexeme.as_number (.inl (by simpa [Char.isDigit] using digit)) with
+        | integer h => exact .inl h
+        | float _ h => exact .inr h
 
 theorem Numbers.slice (h : Numbers ts.toList) : Numbers (slice ts p stop) :=
   fun t m => h t (List.mem_of_mem_drop (List.mem_of_mem_take m))
@@ -74,7 +76,7 @@ theorem expanded (ts : List Token) : Grammar.Angles.Expansion ts (marks ts) := b
     · exact .split (by assumption) ih
     · exact .keep ih
 
-def Data (t : Token) := vocabulary.token "CORE-NAME" t ∨ vocabulary.token "INT" t ∨ t.text = "." ∨ t.text = "-"
+def Data (t : Token) := vocabulary.token "CORE-NAME" t ∨ vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t ∨ t.text = "." ∨ t.text = "-"
 
 /-- The remaining marked tokens while inside a group. A close or
     comma requires that the current word already has a part. Ending
@@ -91,14 +93,14 @@ inductive TrailParts : Nat → Bool → List Mark → Prop
 private def ready (t : Token) := decide (t.text ∉ ["<",","])
 
 private theorem data_of (h : piece t.text) (noncomma : t.text ≠ ",")
-    (number : t.text.front.isDigit → vocabulary.token "INT" t) : Data t := by
+    (number : t.text.front.isDigit → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t) : Data t := by
   rcases h with name | digit | mark
   · left
     rw [Grammar.Lexical.core_name_iff]
     left
     exact Grammar.Lexer.name_hyphen ((Grammar.Lexical.name_iff _).mp name)
-  · exact .inr (.inl (number digit))
-  · exact .inr (.inr (by simpa [noncomma] using mark))
+  · exact .inr ((number digit).imp_right .inl)
+  · exact .inr (.inr (.inr (by simpa [noncomma] using mark)))
 
 private theorem Trail.parts (h : Trail d ts) (prev : Token) (sep : Separated (prev :: ts)) (valid : Numbers ts) :
     TrailParts d (ready prev) (marks ts) := by

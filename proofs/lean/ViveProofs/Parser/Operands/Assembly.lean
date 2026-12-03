@@ -82,9 +82,9 @@ private theorem read_fragments (delims : ∀ d ∈ stops, Delimiter d)
   refine ⟨body,eof,[],rfl,⟨live,passes delims pieces,.inr mark⟩,rfl,?_⟩
   simp [forward]
 
-/-- Compound assembly recovers every complete spelling. In particular
-    floating literals and hyphenated names may consist of several scanner
-    tokens. A backtick-delimited symbol contributes its enclosed text. -/
+/-- Compound assembly recovers every complete spelling. Hyphenated
+    names may consist of several scanner tokens. A backtick-delimited
+    symbol contributes its enclosed text. -/
 theorem assemble (t : Token) (h : BareWord t.text ∨ Quoted t.text) (delims : ∀ d ∈ stops, Delimiter d)
     (path : String) (line : Nat) :
     ∃ tokens, lexMixed path t.text line = .ok tokens ∧
