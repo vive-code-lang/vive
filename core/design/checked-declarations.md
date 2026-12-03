@@ -403,6 +403,14 @@ by origin, including those that retain a check. `scheduledBounds`
 checks the transformed graph at live workers, even when the right worker
 runs first. Open the named result for any additional `providerFacts`.
 
+`nativeWordDecisions` counts the comparisons that an ordinary instruction
+plan would replace with fixed branches. For each such comparison reached
+from the selected root in the optimized graph, a successful Reference step
+has the same target as the emitted jump. The proof follows caller inputs
+and loop backedges. A conditional result lists the provider inputs that
+must retain their values. Try `./dev coverage core/std/adler32.vive adler32_update`.
+[Reader](../Vive/Compiler/Optimization/WordDecisions.lean) · [Step proof](../../proofs/lean/ViveProofs/Renderer/Words/Decisions.lean)
+
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and
 the OS remain trusted. A proof of an emitted access or transfer does

@@ -89,12 +89,12 @@ theorem arrivals (h : Provider.Arrival g policy (mode.grant g) q initial f start
 
 /-- The outer option records whether any path enters the worker.
     Its local solution uses the entry facts common to all calls. -/
-def localTable (g : Checked) (root : String) (mode : Assumptions) (q : CheckedProc)
-    (entries := inputs g root (Optimization.preserved g mode)) : Option (Option Table) :=
-  (atPC entries (index g root q.decl.name)).map (solve (Optimization.preserved g mode) q)
+def localTable (g : Checked) (root : String) (plan : Thunk CallFrame.Plan) (q : CheckedProc)
+    (entries := inputs g root plan) : Option (Option Table) :=
+  (atPC entries (index g root q.decl.name)).map (solve plan q)
 
 def facts (g : Checked) (root : String) (mode : Assumptions) (q : CheckedProc) (pc : Nat) :=
-  (localTable g root mode q).bind (atPC · pc)
+  (localTable g root (Optimization.preserved g mode) q).bind (atPC · pc)
 
 theorem visit (entry : g.findProc? root = some q)
     (arrived : Provider.Arrival g policy (mode.grant g) q initial f start)

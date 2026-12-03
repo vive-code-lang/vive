@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Intervals.Learn
 import Vive.Core.Reference.Refusal
+import Vive.Core.StoredWordPlan
 
 /-! A checked forward solution at every visited instruction. Calls
     retain facts only about slots preserved by the corresponding
@@ -38,34 +39,11 @@ private theorem possible (h : Holds fs s) (raw : runOp policy s m op = .ok out) 
     exact h.choose hit l r
   all_goals cases hit; exact (runOp_outcome raw).resolve_right (by intro h; cases h)
 
-private def widen (k : Known) : Known :=
-  if k.low == k.high then k else {k with low := min k.low 1, high := SSA.WordFacts.largest}
-
-private theorem wide (p : Matches k v) : Matches (widen k) v := by
-  unfold widen
-  split
-  · exact p
-  refine ⟨?_,(SSA.WordFacts.unknown v).upper,p.bits⟩
-  change (min k.low 1).toNat ≤ v.toNat
-  rw [SSA.WordFacts.min_nat]
-  exact Nat.le_trans (Nat.min_le_left ..) p.lower
-
-def arrive (pc target : Nat) (row : Row) :=
-  if target ≤ pc then row.map fun p => (p.1,widen p.2) else row
-
-private theorem arrived (h : Holds fs s) : Holds (arrive pc target fs) s := by
-  unfold arrive
-  split <;> try exact h
-  intro p mem x read
-  obtain ⟨q,old,rfl⟩ := List.mem_map.mp mem
-  exact wide (h _ old _ read)
-
 def advance (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) (fs : Row) : List (Nat × Row) :=
-  let route := fun dest row => (dest,arrive pc dest row)
   match q.code[pc]? with
-  | some (.jump j) => [route j fs]
+  | some (.jump j) => [(j,fs)]
   | some (.step op y n) =>
-    let edge := fun ok => route (if ok then y else n) (update plan fs op ok)
+    let edge := fun ok => ((if ok then y else n),update plan fs op ok)
     match predict fs op with
     | some ok => [edge ok]
     | none => [edge true,edge false]
@@ -74,7 +52,7 @@ def advance (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) (fs : Row
 private theorem move (site : q.code[pc]? = some (.step op y n)) (step : Holds (update plan fs op ok) t)
     (go : j = if ok then y else n) (ok_ : ∀ b, predict fs op = some b → ok = b) :
     ∃ f, (j,f) ∈ advance plan q pc fs ∧ Holds f t := by
-  refine ⟨arrive pc j (update plan fs op ok),?_,arrived step⟩
+  refine ⟨_,?_,step⟩
   cases same : predict fs op
   · cases ok <;> simp [advance,go,site,same]
   · simp [advance,go,site,same,ok_ _ same]
@@ -87,7 +65,7 @@ private theorem transition (valid : Holds fs s) (edge : CallFrame.Step plan.get 
       ∃ f, (j,f) ∈ advance plan q pc fs ∧ Holds f t :=
     move site (updated valid (no.symm ▸ empty t) keep) go (by simp [unk])
   cases edge with
-  | jump site => exact ⟨arrive pc j fs,by simp [advance,site],arrived valid⟩
+  | jump site => exact ⟨_,by simp [advance,site],valid⟩
   | @op _ m op out y n site raw =>
     exact move site (updated valid (learned valid raw) (fun _ k => Flow.keeps raw k)) rfl (fun _ => possible valid raw)
   | @denied op _ _ y site may =>
@@ -98,8 +76,25 @@ private theorem transition (valid : Holds fs s) (edge : CallFrame.Step plan.get 
 
 abbrev Table := Array (Option Row)
 
+/-- On a backedge, move a growing bound to the next range supported
+    by the store analysis. Keep bounds that already cover the edge. -/
+private def broaden (old new : Known) : Known :=
+  let combined := old.join new
+  let low := if new.low < old.low then min new.low 1 else old.low
+  let high := if old.high < new.high then StoredWord.ceiling (StoredWord.loopBound new.high.toNat) else old.high
+  {combined with low,high}
+
+private def merge (pc dst : Nat) (old new : Row) : Row :=
+  if pc < dst then join old new else
+  old.filterMap fun p => (new.find? (·.1 == p.1)).map fun q => (p.1,broaden p.2 q.2)
+
 def solve (plan : Thunk CallFrame.Plan) (q : CheckedProc) (initial : Row) : Option Table :=
-  Analysis.forward q.code.size initial join (advance plan q)
+  let transfer := advance plan q
+  (Analysis.iterate q.code.size initial merge transfer).2.filter (Analysis.closed initial join transfer)
+
+theorem solve_closed (ran : solve plan q initial = some table) :
+    Analysis.closed initial join (advance plan q) table := by
+  exact (Option.filter_eq_some.mp ran).2
 
 /-- A missing solution carries an empty set of facts. In a checked
     solution, an absent row proves that its location is unreachable. -/
@@ -116,7 +111,7 @@ theorem reached (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) s
     ∃ row, atPC (solve plan q fs) pc = some row ∧ Holds row slots := by
   cases found : solve plan q fs
   · exact ⟨[],rfl,empty slots⟩
-  · exact Analysis.closed_facts_on_visit (Analysis.forward_closed found) given merged
+  · exact Analysis.closed_facts_on_visit (solve_closed found) given merged
       (fun h step => transition h step.1) path
 
 def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) (params : Correspondence.Frame.Homes.Facts) :=
