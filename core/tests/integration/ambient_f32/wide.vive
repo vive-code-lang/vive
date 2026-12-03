@@ -43,7 +43,7 @@ fn evaluate64 op a b c d -> out
   if op == 5
     invoke ambient_f32_from_f64 w small ?
     return small.bits
-  static for (code, leaf) in [(6, ambient_f64_add), (7, ambient_f64_sub), (8, ambient_f64_mul), (9, ambient_f64_div)]
+  static for (code, leaf) in [(6, ambient_f64_add), (7, ambient_f64_sub), (8, ambient_f64_mul), (9, ambient_f64_div), (27, ambient_f64_max_first), (28, ambient_f64_min_first)]
     if op == code
       invoke leaf w x result ?
       return result.bits
@@ -94,4 +94,11 @@ fn evaluate64 op a b c d -> out
     fp.from_bits small a ?
     invoke ambient_f32_trunc_u32 small out ?
     return
+  static for (code, leaf) in [(29, ambient_f32_max_first), (30, ambient_f32_min_first)]
+    if op == code
+      let other peak:f32
+      fp.from_bits small a ?
+      fp.from_bits other b ?
+      invoke leaf small other peak ?
+      return peak.bits
   invoke ambient_f64_trunc_i64 w out ?
