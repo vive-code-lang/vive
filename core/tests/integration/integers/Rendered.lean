@@ -131,14 +131,21 @@ private def groupCase : IO Unit := do
   unless (out 0).bind Cell.contents == some 0 do throw (IO.userError "lost the recursively updated object")
 
 private def countCase : IO Unit := do
+  let header ← IO.FS.readFile "runtime/vive_core.h"
   let (proc,w,text) ← readImage "std/word_byte_lanes.vive" "word_byte_matching_lane"
-  for (mask,rev,expected) in [(0,0,8),(0,1,18446744073709551615),(0x0000800000008000,0,2),(0x0000800000008000,1,6)] do
-    let .returned true store := runWorker text w.address w.blocks.length (w.storage [mask,rev])
-      | throw (IO.userError "expected the lane lookup to return")
-    unless (store 2).bind Cell.contents == some expected do throw (IO.userError "incorrect matching lane")
+  for profile in [Header.Counters.Profile.mk false false, ⟨true,true⟩] do
+    let some calls := Header.Counters.inspect profile header | throw (IO.userError "failed to inspect count helpers")
+    let helpers := calls.library.link .specified 64
+    for (mask,rev,expected) in [(0,0,8),(0,1,18446744073709551615),(1,0,7),(2^63,1,0),
+                                (0x0000800000008000,0,2),(0x0000800000008000,1,6)] do
+      let .returned true store := runWorker text w.address w.blocks.length (w.storage [mask,rev]) helpers
+        | throw (IO.userError "expected the lane lookup to return")
+      unless (store 2).bind Cell.contents == some expected do throw (IO.userError "incorrect matching lane")
   let wrong := text.replace "vv_ctz64" "vv_clz64"
   let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
   if (ScalarC.Workers.certify proc parsed).isOk then throw (IO.userError "validated a reversed bit scan")
+  if (Header.Counters.inspect ⟨false,false⟩ (header.replace "word >>= 1;" "word <<= 1;")).isSome then
+    throw (IO.userError "validated an incorrect portable shift")
 
 def main : IO Unit := do
   countCase
