@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Core
-import Vive.Surface.Package.Schemes
+import Vive.Surface.Package.Materialize
 import Vive.Source.Module
 import Vive.Surface.Provider.Model
 import Vive.Surface.Elaboration.Environment
@@ -17,33 +17,6 @@ structure ModuleSpec where
   core : Option (List String) := none
   surface : Option (List String) := none
   deriving FromJson
-
-structure InputFile where
-  disk : String
-  module : String
-  contents : String
-  parsed : Option ParsedModule := none
-  framed : Option Frame.Pending := none
-  definitions : List (String × Nat) := []
-  deriving Inhabited
-
-structure Inputs where
-  scope : Scope
-  modules : Array Interface
-  units : Array InputFile
-  paths : Array String
-  frameCalls : Std.HashMap String Frame.Callable
-
-def Inputs.localModules (inputs : Inputs) := Std.HashSet.ofList (inputs.modules.toList.map (·.origin))
-
-def Inputs.consumer (inputs : Inputs) := (inputs.modules[0]?.map (·.package)).getD ""
-
-def Inputs.usesProvider (inputs : Inputs) := inputs.units.any fun unit =>
-  unit.parsed.any fun m => m.declarations.any fun d =>
-    match d.value with
-    | .projection .. | .function {body := .provider ..,..} | .function {body := .operation ..,..} |
-      .function {body := .signature,..} => true
-    | _ => false
 
 private def readFile (overlay : Std.HashMap String String) (root : System.FilePath) (identity file : String) : IO (String × String) := do
   let path := root / file
@@ -134,15 +107,6 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
   let (closed,publicModules) ← IO.ofExcept (closeExports scope modules)
   return ⟨closed,publicModules,units,paths,frameCalls⟩
 
-structure SourceIndex where
-  units : Array InputFile
-  functions : Array CheckedFunction
-  types : TypeEnv
-  layouts : Std.HashMap String ProcedureLayout := {}
-  providers : Provider.Plans := {}
-  ownership : Array Ownership.Plan := #[]
-  deriving Inhabited
-
 /-- Keep the expanded headers and lexical names. Imported and private
     table declarations distinguish indexed calls from view loads. -/
 structure FramedText where
@@ -194,32 +158,6 @@ private def claim (claims : Std.HashMap String String) (m : Interface) (n file :
   if let some previous := claims[key]? then
     throw s!"{site}: duplicate implementation of {m.name}.{n}; first at {previous}"
   return claims.insert key site
-
-/-- Provider bindings are type-checked against the selected native declaration.
-    Give an exported binding its own package worker that directly invokes that
-    checked plan, including ownership and split-exit projection. -/
-private def exportedBinding (f : CheckedFunction) : CheckedFunction := Id.run do
-  let .function fn := f.decl.value | return f
-  unless fn.body matches .provider .. do return f
-  let target := f.decl.name
-  let mut info := f.exprs.insert target.toSite.key {type := f.result,call := some (.procedure target.text)}
-  let mut args := #[]
-  for p in fn.params, (_,ty) in f.params do
-    args := args.push (.name p.name)
-    info := info.insert p.name.toSite.key {type := ty}
-  let body := .statements #[.ret target.toSite (some (.call target args))]
-  return {f with exprs := info,decl := {f.decl with value := .function {fn with body}}}
-
-/-- Forward a checked acquisition directly into the caller's vacant
-    anchored slot. It cannot be packed in a first-class Result. -/
-private def exportedAcquisition (f : CheckedFunction) (l : ProcedureLayout)
-    (p : Provider.CallPlan) (loan : Provider.ResidentPlan) : Source.Declaration :=
-  let site := f.decl.name.toSite
-  let actuals := p.formals.toList.zipIdx.map fun (_,i) =>
-    if i == loan.output then l.outputs[0]! else l.inputs[p.inputs.idxOf i]![0]!
-  let line := fun (args : List String) =>
-    ({number := site.line, column := site.column, file := some f.path, content := .ofWords args} : Source.Line)
-  l.declaration f.path site #[line (["call",p.callee] ++ actuals ++ ["?"]),line ["return","ok"]]
 
 /-- A value caller interprets raw word inputs in its own full-word domain.
     The checked frame and target still belong to the defining package. -/
@@ -315,16 +253,8 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
   let env ← match pipeline with
     | some p => pure p.checked.types
     | none => Ownership.Signatures.imported imported externalParams
-  let mut signatures : Std.HashMap String Frame.Callable := {}
-  let mut layouts : Std.HashMap String ABI := {}
-  for (_,m) in inputs.scope.modules do
-    for n in m.order do
-      let abi ← memberABI env m m.members[n]!
-      layouts := layouts.insert abi.layout.name abi
-      let (path,site) := m.procedureSite n
-      let origin : Source.Line := ⟨site.line,["proc",n],some path,site.column⟩
-      let (_,call) ← Frame.Callable.ofProcedure origin ⟨n,abi.layout.frame,false⟩
-      signatures := signatures.insert abi.layout.name call
+  let physical ← PhysicalMembers.load env inputs.scope
+  let layouts := physical.layouts
   let mut coreText := #[]
   let mut physicalSources : Std.HashMap String Frame.Pending := {}
   for unit in inputs.units do
@@ -378,70 +308,10 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
         carriers := carriers.insert t.spelling raw
         if env.isOutcome t && !env.ownerTypes.contains t.spelling then sealed := sealed.insert raw
     exports := exports.push (m.origin,{m with carriers,residents,members}.api)
-  let mut retained : Option SourceIndex := if retainSyntax then
-    some {units := inputs.units,functions := #[],types := env} else none
-  let mut lowered : Std.HashMap String Source.Module := {}
-  if let some p := pipeline then
-    let localSymbols := Std.HashSet.ofList (inputs.modules.toList.flatMap fun m =>
-      m.order.toList.map (memberName m.package m.name ·))
-    let adapters := p.checked.functions.filter fun f =>
-      localSymbols.contains f.decl.name.text && p.providers.contains f.decl.name.text
-    let mut providers := adapters.foldl (fun ps f => ps.erase f.decl.name.text) p.providers
-    for (n,abi) in layouts do
-      if let some producer := abi.producer then providers := providers.insert n producer
-    let adapterNames := Std.HashSet.ofList (adapters.toList.map (·.decl.name.text))
-    let symbol := required.symbol inputs.consumer targets
-    let mut sourceNames := Std.HashMap.ofList <| inputs.scope.modules.toList.flatMap fun (_,m) =>
-      (m.order.toList ++ m.schemes.toList.map Prod.fst).map fun n =>
-        (memberName m.package m.name n, m.name ++ "." ++ n)
-    for (_,locals) in privateNames do
-      for (name,id) in locals do sourceNames := sourceNames.insert id name
-    for f in p.checked.functions do
-      if let some origin := f.templateOrigin then
-        if let some name := sourceNames[origin.declaration]? then
-          sourceNames := sourceNames.insert (symbol f) name
-    let frames := p.layouts symbol (fun f => layouts.contains f.decl.name.text)
-    let frames := layouts.fold (init := frames) fun map name abi => map.insert name abi.layout
-    if retainSyntax then
-      retained := some {
-        units := inputs.units,functions := p.checked.functions,types := env,
-        layouts := frames,providers,ownership := p.ownership}
-    let mut wrappers : Std.HashMap String (Array Source.Declaration) := {}
-    for f in adapters do
-      let layout := frames[f.decl.name.text]!
-      let plan := p.providers[f.decl.name.text]!
-      let ds ← match plan.resident with
-        | some loan => pure #[exportedAcquisition f layout plan loan]
-        | none => lowerProcedureGroup f.path p.checked.types (exportedBinding f) layout frames p.providers
-      wrappers := wrappers.alter f.path fun earlier => some (earlier.getD #[] ++ ds)
-    let rest := p.checked.functions.filter fun f =>
-      !adapterNames.contains f.decl.name.text && !targets.contains f.decl.name.text
-    let p := {p with providers,checked := {p.checked with functions := rest}}
-    let localSources := inputs.units.filter (·.parsed.isSome)
-    for (authoredPath,ds) in (← p.lowerUnits frames) do
-      let ds := (ds ++ wrappers.getD authoredPath #[])
-      if ds.isEmpty then continue
-      -- Command.loadSources ingests compiled modules only for actual local files.
-      -- Required external definitions never become disk paths or file-stamp inputs.
-      let path ← if localSources.any (·.disk == authoredPath) then pure authoredPath else do
-        let some home := localSources[0]? | throw "a demanded package scheme requires a local Source consumer"
-        pure home.disk
-      let ds := ds.map fun d =>
-        let d := {d with sourceName? := d.procedure.bind fun proc => sourceNames[proc.name]?}
-        match d.header.words with
-        | "private" :: "variant" :: n :: args =>
-          if sealed.contains n then {d with header := {d.header with content := "sealed" :: "variant" :: n :: args}} else d
-        | _ => d
-      for d in ds do
-        if let some p := d.procedure then
-          unless signatures.contains p.name do
-            let (_,call) ← Frame.Callable.ofProcedure d.header p
-            signatures := signatures.insert p.name call
-      let previous := (lowered[path]?).map (·.declarations) |>.getD #[]
-      lowered := lowered.insert path ⟨some path,previous ++ ds,[]⟩
+  let files ← materialize inputs env pipeline required privateNames targets physical sealed retainSyntax
   return {
-    index? := retained
-    scope := inputs.scope, infos, coreText, privateNames, frames := physicalSources, signatures, compiled := lowered
+    index? := files.index?
+    scope := inputs.scope, infos, coreText, privateNames, frames := physicalSources, signatures := files.signatures, compiled := files.compiled
     logical := Json.mkObj exports.toList, rules := rules.toList, paths := inputs.paths, uses := imports.map ("module/" ++ ·)
   }
 

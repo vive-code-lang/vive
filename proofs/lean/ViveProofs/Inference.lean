@@ -13,6 +13,8 @@ import ViveProofs.Inference.Templates.Purity.Sites
 import ViveProofs.Inference.Package.Archive.Producer
 import ViveProofs.Inference.Package.Workers.Linked
 import ViveProofs.Inference.Package.Workers.Generated
+import ViveProofs.Inference.Package.Workers.Placement
+import ViveProofs.Inference.Package.Workers.Local
 import ViveProofs.Inference.Templates.Termination
 
 /-! Surface constraint generation for the scalar expression fragment of
