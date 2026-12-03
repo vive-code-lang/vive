@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.WorkerExecution
+import Vive.Core.Reference.Fuel
 
 /-! Identify the resident returned by the checked deque read chain. -/
 namespace Vive.Core.Reference.DequeRead
@@ -268,25 +269,13 @@ structure Certificate (p : Checked) (name : String) where
   exact : ∀ policy mem (q : Ring), q.bounded → ∀ i,
     exec p policy kind.steps (frame proc (kind.args q i)) [] mem = .ok (kind.result q i,mem)
 
-private theorem more_fuel (done : exec p policy n f stack mem = .ok result) (enough : n ≤ fuel) :
-    exec p policy fuel f stack mem = .ok result := by
-  induction n generalizing f stack mem fuel with
-  | zero => contradiction
-  | succ n ih =>
-    cases fuel with
-    | zero => omega
-    | succ fuel =>
-      obtain ⟨step,advanced,rest⟩ := Result.bind_ok done
-      rw [exec,advanced]
-      cases step <;> first | exact rest | exact ih rest (by omega)
-
 /-- The real machine returns the logical resident, or refuses exactly when
     the index is outside the length or the selected cell is vacant. Its
     entire physical frame is determined and memory stays unchanged. -/
 theorem execute (cert : Certificate p name) (q : Ring) (bounded : q.bounded) (i : UInt64)
     (enough : cert.kind.steps ≤ fuel) :
     exec p policy fuel (frame cert.proc (cert.kind.args q i)) [] mem = .ok (cert.kind.result q i,mem) :=
-  more_fuel (cert.exact policy mem q bounded i) enough
+  exec_mono (cert.exact policy mem q bounded i) enough
 
 /-- Recognize the lowered instructions and resolve the actual callees.
     Procedure names and generic type arguments need not be fixed. -/

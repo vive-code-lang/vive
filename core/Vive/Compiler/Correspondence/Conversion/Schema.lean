@@ -34,6 +34,13 @@ structure Implements (q : CheckedProc) (s : Schema) : Prop where
 def Schema.check? (s : Schema) (q : CheckedProc) : Option (PLift (Implements q s)) :=
   if api : Interface q.decl s then (recognize? q 1 s.tree).map (fun h => ⟨api, h.down⟩) else none
 
+structure Verified (p : Checked) (q : CheckedProc) (s : Schema) where
+  interface : Interface q.decl s
+  program : Program p q 1 s.tree
+
+def Schema.program? (s : Schema) (p : Checked) (q : CheckedProc) : Option (Verified p q s) :=
+  if api : Interface q.decl s then (recognizeProgram? p q 1 s.tree).map (fun h => ⟨api, h⟩) else none
+
 def signed (p : Precision) : Schema :=
   let input := Term.input 0
   let nonnegative := Test.ofCmp .lt input (.lit 0x8000000000000000)
