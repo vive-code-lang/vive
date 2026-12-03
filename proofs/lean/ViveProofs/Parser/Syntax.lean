@@ -48,6 +48,22 @@ theorem Segment.slice (a : Segment ts i xs j) (stop : j ≤ ts.size) :
     rw [List.drop_eq_getElem_cons (show i < ts.toList.length by simpa), show j-i = (j-(i+1))+1 by omega]
     simp [atPos, ih stop]
 
+theorem Segment.extract (ts : Array Token) (lo hi : Nat) (order : lo ≤ hi) (bound : hi ≤ ts.size) :
+    Segment ts lo ((ts.toList.drop lo).take (hi-lo)) hi := by
+  by_cases same : lo = hi
+  · subst hi
+    simpa using (Segment.nil (i := lo) (ts := ts))
+  have here : lo < ts.size := by omega
+  rw [List.drop_eq_getElem_cons (show lo < ts.toList.length by simpa),show hi-lo = (hi-(lo+1))+1 by omega]
+  have next := extract ts (lo+1) hi (by omega) bound
+  simpa [here] using Segment.next next
+termination_by hi-lo
+
+theorem Segment.array (order : i ≤ j) (limit : j ≤ ts.size) :
+    Segment ts i (ts.extract i j).toList j := by
+  rw [Array.toList_extract]
+  exact Segment.extract ts i j order limit
+
 /-- The grammar production accounts for the entire segment read between
     the two cursors, including source positions on all its tokens. -/
 def Syntax (g : Rules) (r : Rule) (s t : Cursor) : Prop :=

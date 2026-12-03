@@ -46,6 +46,41 @@ theorem mapM_exists {f : α → Result β} {xs : List α} :
     rw [List.forall_mem_cons,←ih,List.mapM_cons]
     cases f x <;> cases xs.mapM f <;> simp [bind,Except.bind,pure,Except.pure]
 
+theorem visits {read : α → Result Unit} (xs : List α) :
+    xs.forM read = .ok () ↔ ∀ x ∈ xs, read x = .ok () := by
+  induction xs with
+  | nil => simp [pure,Except.pure]
+  | cons x xs ih =>
+    change (read x >>= fun _ => xs.forM read) = .ok () ↔ _
+    rw [List.forall_mem_cons,←ih]
+    cases read x <;> simp [bind,Except.bind]
+
+theorem mapM_value {read : α → Result β} {p : α → Prop} {f : α → β}
+    (ok : ∀ x y, read x = .ok y ↔ p x ∧ y = f x) (xs : List α) :
+    xs.mapM read = .ok bs ↔ (∀ x ∈ xs, p x) ∧ bs = xs.map f := by
+  induction xs generalizing bs with
+  | nil => simp [pure,Except.pure]
+  | cons x xs ih =>
+    rw [List.mapM_cons,List.forall_mem_cons,List.map_cons]
+    constructor
+    · intro run
+      obtain ⟨y,first,next⟩ := Result.bind_ok run
+      obtain ⟨ys,more,done⟩ := Result.bind_ok next
+      obtain ⟨good,rfl⟩ := (ok x y).mp first
+      obtain ⟨all,rfl⟩ := ih.mp more
+      exact ⟨⟨good,all⟩,(Except.ok.inj done).symm⟩
+    · rintro ⟨⟨good,all⟩,rfl⟩
+      rw [(ok x (f x)).mpr ⟨good,rfl⟩,ih.mpr ⟨all,rfl⟩]
+      rfl
+
+theorem exists_image {f : α → β} {p : α → Prop} {q : β → Prop} :
+    (∃ y, (∃ x, p x ∧ f x = y) ∧ q y) ↔ ∃ x, p x ∧ q (f x) := by
+  constructor
+  · rintro ⟨_,⟨x,hit,rfl⟩,more⟩
+    exact ⟨x,hit,more⟩
+  · rintro ⟨x,hit,more⟩
+    exact ⟨_,⟨x,hit,rfl⟩,more⟩
+
 theorem table_has [BEq α] [LawfulBEq α] [Hashable α] {rows : List (α × β)} {key : α} :
     (Std.HashMap.ofList rows)[key]?.isSome ↔ ∃ x, (key,x) ∈ rows := by
   rw [←Std.HashMap.contains_eq_isSome_getElem?,←Std.HashMap.mem_iff_contains,Std.HashMap.mem_ofList]

@@ -1,0 +1,220 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Workers
+import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Refinements
+import Vive.Core.Native
+import Vive.Core.Optimize.ImportBody
+import Vive.Compiler.Package.LoopBodies
+import Vive.Compiler.Package.Objects
+
+/-! A link first resolves the calling conventions of its rebased
+    workers, then assigns them to native object boundaries. -/
+namespace Vive.Compiler.Package
+open Core Lean
+
+structure Export where
+  name : String
+  symbol : String
+  host : Bool := true
+  entryRanges : List WordContract := []
+  headerInline : Bool := false
+  deriving ToJson, FromJson
+
+/-- Placement depends on the concrete graph, including shared helpers and
+    symbols referenced by prebuilt objects. A slice keeps those boundaries. -/
+structure Selection where
+  roots : List String
+  boundaries : List String
+  selected : List String
+  bankRoots : List String
+  deriving FromJson
+
+structure Node where
+  source : Option String
+  generatedTypes : List Ty
+  providers : List String
+  concrete : Bool
+  privateWorker : Bool
+  materialized : Bool
+  scalarLeaf : Bool
+  carriesBanks : Bool
+  saves : Bool
+  calls : List String
+  price : Option Nat
+  deriving ToJson
+
+/-- What another object can observe across this boundary. The syntax-level
+    refusal fact is also used when rechecking a composed byte access. -/
+structure Boundary where
+  body : Body
+  effects : CallSummary
+  flags : Nat
+  neverRefuses : Bool
+  deriving ToJson
+
+def rootsFor (selection : Option Selection) (exports : List Export) :=
+  selection.elim (exports.map (·.name)) (·.roots)
+
+def Selection.mask (selection : Option Selection) := selection.map fun s => Std.HashSet.ofList s.selected
+
+def wanted (mask : Option (Std.HashSet String)) (n : String) := mask.all (·.contains n)
+
+def Workers.exportRoot (workers : Workers) (entry : Export) := workers.root entry.name
+
+def Workers.checkHosts (workers : Workers) (exports : List Export) : Result _root_.Unit := do
+  let g := workers.graph
+  -- Specialization already took the union of the roots. Mixed host/archive
+  -- requests need only one further traversal, over the host roots together.
+  if exports.all (·.host) then Capabilities.checkCallable g
+  else if exports.any (·.host) then
+    let hosts := (exports.filter (·.host)).map fun e => ProcInstance.mk (workers.exportRoot e) []
+    let reachable ← g.instancesFrom hosts
+    Capabilities.checkCallable {g with procs := reachable.map fun i => workers.byName[i.name]!}
+
+def saves (closed : Bool) (q : CheckedProc) :=
+  (match q.decl.nativeLeaf with | some (.linked w) => w.banks | _ => false) ||
+  (!closed && q.decl.slots.any (·.ty == .owner)) ||
+  q.code.any fun ins => match ins with
+    | .step op .. => BankEffects.needsBank q.decl.args.length false false op
+    | _ => false
+
+/-- A resident operation can delegate to an additional callback. -/
+def dependencies (residents : Std.HashMap String ResidentCall) (q : CheckedProc) :=
+  calls q ++ (residents[q.decl.name]?).toList.map (·.target)
+
+def plainValue (g : Checked) (ty : Ty) := (ObjectShape.ofType g.records ty).isOk
+
+def scalarLeaf (g : Checked) (deps : CheckedProc → List String) (q : CheckedProc) :=
+  (deps q).isEmpty && q.decl.slots.all fun s => plainValue g s.ty
+
+def describe (workers : Workers) (deps : CheckedProc → List String) (flags : Std.HashMap String Nat)
+    (closed hostOnly : Bool) (q : CheckedProc) : Node :=
+  let n := q.decl.name
+  let inst := workers.index.instances[n]?
+  { source := inst.map (·.name), concrete := inst.any (·.types.isEmpty)
+    generatedTypes := if inst.isSome then [] else q.decl.args.map (·.ty)
+    providers := workers.index.bindings.getD n []
+    privateWorker := q.decl.isPrivate, materialized := q.decl.nativeLeaf.isNone
+    scalarLeaf := scalarLeaf workers.graph deps q, price := importPrice q
+    carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q, calls := deps q }
+
+/-- Host-only entries start with empty banks. Archive entries can receive
+    saved words from their callers. -/
+def hostOnly (closed : Bool) (exports : List Export) (archive : Std.HashSet String) :=
+  closed || (exports.all (·.host) && archive.isEmpty)
+
+def bankSeeds (nodes : List (String × Node)) (external : Std.HashSet String) :=
+  nodes.filterMap fun (n, node) =>
+    if node.saves || (node.carriesBanks && external.contains n) then some n else none
+
+def bankEdges (nodes : List (String × Node)) :=
+  let carrying := Std.HashSet.ofList (nodes.filterMap fun (n, node) =>
+    if node.carriesBanks then some n else none)
+  nodes.flatMap fun (n, node) => node.calls.flatMap fun callee =>
+    if carrying.contains callee then [(n,callee), (callee,n)] else [(n,callee)]
+
+/-- A saved stack can enter a shared worker through any caller. Follow
+    calls both ways, stopping at callees that cannot use or pass on banks.
+    Slices reuse this result until calls or either bank fact changes. -/
+def bankComponents (nodes : List (String × Node)) (external : Std.HashSet String) : Result (List String) :=
+  let seeds := bankSeeds nodes external
+  if seeds.isEmpty then pure [] else dependents (bankEdges nodes) seeds
+
+structure Convention where
+  flags : Std.HashMap String Nat
+  hostOnly : Bool
+  bankRoots : List String
+  observed : Std.HashSet String
+
+def Convention.fresh (c : Convention) (n : String) := c.hostOnly && !c.observed.contains n
+
+def Convention.banked (c : Convention) (n : String) := !c.fresh n && (c.flags.getD n 0).testBit 0
+
+def Convention.runtime (c : Convention) (n : String) := c.banked n || (c.flags.getD n 0).testBit 3
+
+def Convention.prepare (w : Workers) (flags : Std.HashMap String Nat) (hostOnly : Bool)
+    (nodes : List (String × Node)) (objects : Std.HashMap String (List String))
+    (selection : Option Selection) : Result Convention := do
+  let bankRoots ← match selection with
+    | some s => pure s.bankRoots
+    | none => if !hostOnly then pure [] else
+        bankComponents nodes (nativeReferences w.byName (.ofList w.index.definitions) objects)
+  return ⟨flags,hostOnly,bankRoots,Std.HashSet.ofList bankRoots⟩
+
+def candidates (workers : Workers) (deps : CheckedProc → List String) (exports : List Export)
+    (objects : Std.HashMap String (List String)) (closed : Bool) (selection : Option Selection) : List String :=
+  let table := workers.byName
+  let root := workers.exportRoot
+  match selection with
+  | some s => s.boundaries.filter table.contains
+  | none =>
+    let (leaves, others) := exports.partition fun e => e.host && scalarLeaf workers.graph deps table[root e]!
+    objectRoots table workers.index.definitions (workers.index.published ++ others.map root)
+      (leaves.map root) deps objects closed
+
+def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
+  let call := NativeLeaf.linked ⟨w, q.decl.linkageOrigin.isNone && q.decl.withoutRefusal q.code⟩
+  let decl := {clientSignature (Admission.header q.decl) with nativeLeaf := some call}
+  CheckedProc.ofCode decl #[] #[] #[] q.graph.calls
+
+def boundary (q : CheckedProc) (worker : _root_.Unit → LinkedWorker) (flags : Nat) (effects : CallSummary) : Boundary :=
+  let wrapper := if q.decl.nativeLeaf.isSome then q else opaqueBody q (worker ())
+  {body := Body.pack wrapper, effects, flags, neverRefuses := q.decl.withoutRefusal q.code}
+
+structure BoundaryCache where
+  read : String → Boundary
+
+/-- Share each inspection across every recipe that references this boundary. -/
+def BoundaryCache.build (g : Checked) (read : String → Boundary) : BoundaryCache :=
+  let facts := g.procs.foldl (init := ({} : Std.HashMap String (Thunk Boundary))) fun facts q =>
+    facts.insert q.decl.name (Thunk.mk fun _ => read q.decl.name)
+  ⟨fun n => (facts.getD n (Thunk.mk fun _ => read n)).get⟩
+
+structure Placement where
+  workers : Workers
+  convention : Convention
+  dependencies : CheckedProc → List String
+  closed : Bool
+  mask : Option (Std.HashSet String)
+  boundaries : Std.HashSet String
+  entries : List String
+  nodes : List (String × Node)
+  prices : Std.HashMap String (Option Nat)
+  facts : BoundaryCache
+
+def Placement.prepare (program : Checked) (exports : List Export) (trusted : List String)
+    (summaries : Std.HashMap String CallSummary) (objects : Std.HashMap String (List String))
+    (archive : Std.HashSet String) (closed : Bool) (selection : Option Selection) : Result Placement := do
+  let workers ← Workers.prepare program (rootsFor selection exports) trusted archive
+  workers.checkHosts exports
+  let g := workers.graph
+  let byName := workers.byName
+  let input := InputPlan.analyze g
+  let effects := EffectPlan.build g input {
+    lookup := fun n k => (summaries[n]?).getD (CallSummary.unknown k)
+    isCallback := (HostView.ABI.direct none).isCallback }
+  let faulty := (← g.callRestrictions [] .noFault).blocked
+  let env := environment g
+  let grants ← originGrants g
+  let unsafeWorkers := (← g.callRestrictions [] .concurrent).blocked
+  let isolation ← g.callRestrictions [] .isolated
+  let standalone := hostOnly closed exports archive
+  let residents := Std.HashMap.ofList g.residentEdits
+  let deps := Package.dependencies residents
+  let nodes := g.procs.map fun q => (q.decl.name,describe workers deps env closed standalone q)
+  let convention ← Convention.prepare workers env standalone nodes objects selection
+  let bankWrites ← BankEffects.byteBankWrites g byName convention.banked
+  let abi := fun n =>
+    let flags := env.getD n 0
+    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n,
+      convention.banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 2,
+      !unsafeWorkers.contains n, !isolation.blocked.contains n, none, grants.getD n []⟩ : LinkedWorker)
+  let facts := BoundaryCache.build g fun n =>
+    boundary byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n)
+  let entries := candidates workers deps exports objects closed selection
+  let mask := Selection.mask selection
+  return { workers, convention, closed, dependencies := deps, mask, facts
+           boundaries := Std.HashSet.ofList entries, entries := entries.filter (wanted mask), nodes
+           prices := Std.HashMap.ofList (nodes.map fun (n,node) => (n,node.price)) }
+
+end Vive.Compiler.Package
