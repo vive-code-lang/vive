@@ -644,6 +644,16 @@ private theorem walk (cert : Certificate source program root hosted)
     have typed := (Step.enters rule before found prepared).2
     simpa only [apply_ite] using Step.resumed rule before (fromList found) prepared (given typed) (.inr (by simp [leaf]))
 
+/-- All flow facts at a visited instruction refer to the arguments this
+    activation received, including after nested calls and provider replies. -/
+theorem suppliedHistory (cert : Certificate source program name hosted)
+    (resolved : program.findProc? name = some proc) (inputs : Inputs program.records proc.decl args)
+    (path : Provider.History program policy (Supply program.records) proc (entrySlots proc args) pc slots) :
+    ∃ rows, Check.flowStates source proc.decl proc.code program.withoutErr (CallFrame.infer program) = .ok rows ∧
+      Matches program.records args (factsAt program.records proc.decl rows pc) slots := by
+  obtain ⟨rows,body⟩ := cert.body cert.root resolved (.inr (.inl rfl))
+  exact ⟨rows,body.flow,walk cert path body (body.enter inputs)⟩
+
 /-- At every visited PC of the certified entry frame, including ordinary
     returns from nested calls, the physical slots realize the flow analysis. -/
 theorem history (cert : Certificate source program name)
@@ -651,8 +661,8 @@ theorem history (cert : Certificate source program name)
     (path : History program policy proc (entrySlots proc args) pc slots) :
     ∃ rows, Check.flowStates source proc.decl proc.code program.withoutErr (CallFrame.infer program) = .ok rows ∧
       Realizes (rows[pc]?.join.getD #[]) slots := by
-  obtain ⟨rows,body⟩ := cert.body cert.root resolved (.inr (.inl rfl))
-  exact ⟨rows,body.flow,(walk cert (Provider.History.lift path) body (body.enter inputs)).realizes⟩
+  obtain ⟨rows,flow,seen⟩ := suppliedHistory cert resolved inputs (Provider.History.lift path)
+  exact ⟨rows,flow,seen.realizes⟩
 
 private theorem savedEntry (cert : Certificate source program name)
     (resolved : program.findProc? name = some proc) (inputs : Inputs program.records proc.decl args)
