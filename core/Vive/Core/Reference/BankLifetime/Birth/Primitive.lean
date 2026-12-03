@@ -13,10 +13,11 @@ variable {p : Checked} {q : CheckedProc} {ss us : Slots} {rs ts : Array Row}
 variable {a : Activation} {w z : World} {t : Task} {i y n : Nat}
 
 inductive Advanced (p : Checked) (a : Activation) (w : World) (yes no : Nat) : Task → World → Prop
-  | next {z : World} (tag : Bool) (width : rows.size = a.banks.size) (cursor : z.nextBank = w.nextBank)
+  | wait : Advanced p a w yes no (.active a) w
+  | next {z : World} {held : Standard.Local} (tag : Bool) (width : rows.size = a.banks.size) (cursor : z.nextBank = w.nextBank)
       (flow : Flow (frame a.frame.slots a.banks (pending p a.frame.proc a.frame.pc)) w.nextBank
         (frame slots rows (pending p a.frame.proc (if tag then yes else no))) w.nextBank) :
-      Advanced p a w yes no (.active (continued a (if tag then yes else no) slots rows)) z
+      Advanced p a w yes no (.active {continued a (if tag then yes else no) slots rows with held := held}) z
 
 theorem Body.advanced (body : Body p a.frame.proc) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (tag : Bool) (width : rs.size = a.banks.size) (cursor : z.nextBank = w.nextBank)

@@ -33,6 +33,11 @@ theorem Active.advance (plan : Covers p) (h : Active p need a) (ran : Scheduler.
     split at kind
     · exact h.raw site (h.code.issue .alloc site ran)
     · exact h.raw site (h.code.issue .words site ran)
+    · exact h.raw site (h.code.bank site h.size ran)
+    · exact h.raw site (h.code.reserve site ran)
+    · exact h.raw site (h.code.protocol site ran)
+    · exact h.raw site (h.code.choice site ran)
+    · exact h.raw site (h.code.move site h.size ran)
     · exact h.raw site (h.code.drop site ran)
     · exact h.launch plan site ran
     · exact h.call plan site typed ran

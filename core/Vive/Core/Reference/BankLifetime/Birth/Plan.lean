@@ -56,6 +56,9 @@ instance (p q pc site) : Decidable (Worker p q pc site) := by unfold Worker; inf
 
 def permitted (p : Checked) (q : CheckedProc) (pc : Nat) : Op → Bool
   | .alloc .. | .fromWords .. => true
+  | .bank op => bank q.decl q.decl.slots.length op
+  | .reserve .. | .protocol .. | .choice => true
+  | .move i j => i < q.decl.slots.length && j < q.decl.slots.length && decide (Away [i,j] (pending p q pc))
   | .drop i => !(pending p q pc).contains i
   | .joinStart => (Parallel.site q pc).toOption.any (fun site => decide (Worker p q pc site))
   | .call name _ ids _ => decide (Fits p q name ids ∧ Transfer p q ids ∧ Away ids (pending p q pc))
