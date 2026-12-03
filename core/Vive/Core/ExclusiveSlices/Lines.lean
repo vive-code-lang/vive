@@ -1,5 +1,6 @@
 import Vive.Core.SourceScope
 import Vive.Core.Aliases
+import Vive.Core.FieldProjection
 
 /-! Lower an exclusive-slice instruction using its child views and generated worker names. -/
 namespace Vive.Core.ExclusiveSlices
@@ -34,27 +35,32 @@ private def calleeName (target name : String) : String :=
 
 inductive EditOwner where
   | child | buffer | slots | view
-  deriving BEq
+  deriving BEq, Hashable
 
-abbrev EditTargets := List ((String × EditOwner) × String)
+abbrev EditTargets := Std.HashMap (String × EditOwner) String
 
-def editOwner (d : Proc) (owner : String) : EditOwner :=
-  match (d.slots.find? (·.name == owner)).map (·.ty) with
+def editOwner (records : List Record) (d : Proc) (owner : String) : EditOwner :=
+  let slot := fun name => (d.slots.find? (·.name == name)).map (·.ty)
+  let ty := slot owner <|> do
+    let (root,path) ← FieldProjection.path? owner
+    let (_,field) ← (FieldProjection.resolve records d.origin (← slot root) path).toOption
+    pure field
+  match ty with
   | some (Ty.buf _) => .buffer
   | some (Ty.slots _) => .slots
   | some (Ty.view true _) => .view
   | _ => .child
 
-def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
+def lowerLine (records : List Record) (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
     (d : Proc) (spans : List Child) (line : Line) : Result Line := do
   let get := fun name => (spans.find? (·.name == name)).elim
     (throw s!"expected an exclusive slice parameter, found '{name}'") pure
   match line.words with
   | "edit.call" :: target :: parent :: index :: tail =>
-    let kind := editOwner d parent
+    let kind := editOwner records d parent
     let (name,_) ← nameArg target
     let callee ← scope.resolve d.origin name
-    let some worker := edits.lookup (callee.name,kind) | throw "missing resident edit procedure"
+    let some worker := edits[(callee.name,kind)]? | throw "missing resident edit procedure"
     if kind != .child then
       return {line with content := ["call",calleeName target worker,parent,index] ++ tail}
     let c ← get parent

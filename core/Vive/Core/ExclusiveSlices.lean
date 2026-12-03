@@ -111,20 +111,20 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind :
       loc d ["compact.close",n.root,cur,"else","close_no"], loc d ["return","err"],
       loc d ["compact.close",n.root,cur,"else","restore"], loc d ["return","err"]]}, some resident)
 
-private def editTargets (scope : ProcedureScope) (n : Names) (stem : String)
+private def editTargets (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
     (procs : List Proc) : Result (EditTargets × List (Proc × Option ResidentCall)) := do
-  let mut ids := []
+  let mut ids : EditTargets := {}
   let mut workers := []
   for d in procs do
     for line in d.body do
       if let "edit.call" :: target :: parent :: _ := line.words then
         let (sourceName, _) ← nameArg target
         let callee ← scope.resolve d.origin sourceName
-        let kind := editOwner d parent
-        unless (ids.lookup (callee.name,kind)).isSome do
-          let name := stem ++ "edit_" ++ toString ids.length
+        let kind := editOwner records d parent
+        unless ids.contains (callee.name,kind) do
+          let name := stem ++ "edit_" ++ toString ids.size
           let worker ← (editWorker n sourceName name callee kind).mapError fun e => s!"{line.location}: {e}"
-          ids := ((callee.name,kind),name) :: ids
+          ids := ids.insert (callee.name,kind) name
           workers := worker :: workers
   return (ids,workers)
 
@@ -189,7 +189,7 @@ private def rangeWrappers (d template : Proc) (n : Names) (name : String) (root 
       loc d ["return","ok"],loc d ["return","err"]]}
   return [direct,inside]
 
-private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
+private def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
     (pairs : PairTargets) (bound : List String) (d : Proc) :
     Result (List Proc) := do
   let cs := children d
@@ -199,7 +199,7 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
   for c in cs do
     unless c.live && d.yes.contains c.name && d.no.contains c.name && c.origins.isNone do
       throw s!"exclusive child '{c.name}' must stay in its parameter on both exits"
-  let rewrite := fun spans => d.body.mapM fun l => (lowerLine scope ids edits n d spans l).mapError fun e => s!"{l.location}: {e}"
+  let rewrite := fun spans => d.body.mapM fun l => (lowerLine records scope ids edits n d spans l).mapError fun e => s!"{l.location}: {e}"
   if cs.isEmpty then return [{d with body := ← rewrite []}]
   if d.nativeLeaf.isSome then throw "an exclusive child requires a checked callee"
   let some t := element? cs.head!.ty | throw "expected an exclusive child"
@@ -314,12 +314,12 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let publicPairs := if packageName.isEmpty then [] else
     (locals.procs.filter fun d => !d.isPrivate && (children d).length == 2).map (·.name)
   let pairs := {nestedSplits := publicPairs ++ pairs.nestedSplits, ranges := publicPairs ++ pairs.ranges : PairTargets}
-  let (edits, editWorkers) ← editTargets scope n stem p.procs
+  let (edits, editWorkers) ← editTargets p.records scope n stem p.procs
   let bound ← p.bindings.flatMapM fun b => do
     let generic ← scope.resolve b.origin b.method "procedure"
     if (children generic).isEmpty then return []
     return [generic.name, (← scope.resolve b.origin b.target).name]
-  let replay := lowerProc scope ids edits n pairs bound
+  let replay := lowerProc p.records scope ids edits n pairs bound
   let ps ← p.procs.mapM fun d => (replay d).mapError fun e => s!"{d.location}: {e}"
   let workers := (p.procs.zip ps).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group

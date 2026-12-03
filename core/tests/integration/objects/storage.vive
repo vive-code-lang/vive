@@ -85,6 +85,71 @@ fn update(first, delta) -> total
 
 private record Pair tag:word payload:word derive copy forget
 
+private record Group samples:array<word,2> stamp:word derive forget
+
+private fn mark_group(edit groups:buffer<Group>, edit index:word) -> value:word
+  groups[index].stamp = 11
+  index = 1
+  return 17
+
+private fn replace_sample(edit groups:buffer<Group>, i:word) -> column:word
+  groups[0].samples[i] = 3
+  return i
+
+fn selected(i:word) -> out:word
+  let groups:buffer<Group>, cells:array<word,2>, view:slice<Group>
+  buffer.init groups 1 ?
+  on fail drop(groups)
+  x = 11
+  array.fill cells x
+  row = Group(move cells, 0)
+  buffer.put groups row ?
+  index = 0
+  groups[index].samples[i] = mark_group(edit groups, edit index)?
+  guard index == 1 && groups[0].stamp == 11
+  a = groups[0].samples[replace_sample(edit groups, i)?]
+  slice.open view groups 0 1 ?
+  guard view[0].samples[i] == 3
+  b = groups[0].samples[0]
+  drop view
+  drop groups
+  return a +% b
+
+private record Grid row:array<Pair,2> derive forget
+private record Sheet grids:buffer<Grid>
+
+private fn step(edit state:word, before:word, value:word) -> next:word
+  guard state == before
+  state = state +% 1
+  return value
+
+private fn set_item(edit sheet:Sheet, edit state:word, i:word)
+  sheet.grids[0].row[1].payload = 23
+  sheet.grids[step(edit state,0,0)?].row[step(edit state,1,i)?].tag = step(edit state,2,17)?
+
+private fn new_sheet() -> sheet:Sheet
+  let grid:buffer<Grid>, items:array<Pair,2>
+  buffer.init grid 1 ?
+  on fail drop(grid)
+  pair = Pair(7,9)
+  array.fill items pair
+  row = Grid(move items)
+  buffer.put grid row ?
+  sheet = Sheet(move grid)
+
+fn nested(i:word) -> result:word
+  sheet = new_sheet()?
+  on fail drop(sheet)
+  state = 0
+  if try invoke set_item(sheet,state,i)
+    guard i < 2
+  else
+    guard i >= 2 && sheet.grids[0].row[0].tag == 7
+  guard state == 3
+  guard sheet.grids[0].row[1].payload == 23
+  result = sheet.grids[0].row[1].tag
+  drop sheet
+
 # A stale snapshot must write its original tag back. The displaced
 # value is still observable after both exchanges.
 fn replace_twice(seed) -> result

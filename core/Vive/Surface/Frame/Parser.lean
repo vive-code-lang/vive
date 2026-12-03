@@ -66,6 +66,7 @@ structure ObservedFrame extends Observed where
 
 structure State where
   observed : Option ObservedFrame := none
+  procedure : String := ""
   localCalls : Std.HashMap String LocalCall := {}
   helpers : Array Source.Declaration := #[]
   outer : Std.HashSet String := {}
@@ -101,6 +102,21 @@ structure State where
   serial : Nat := 0
 
 abbrev Compile := Pass State
+
+structure WorkerName where
+  stem : String
+  declaration : String
+  target : String
+
+/-- Lift a worker in its caller's type scope. The declaration retains the
+    bounds on parameters and the call supplies just their names. -/
+def State.workerName (s : State) (kind suffix : String) : WorkerName := Id.run do
+  let name := s.procedure.takeWhile (· != '<')
+  let mut stem := "_" ++ kind ++ "_" ++ Identifier.component name ++ "_" ++ suffix
+  while s.calls.contains stem do stem := stem ++ "_"
+  let args := s.calls.parameters
+  let target := if args.isEmpty then stem else stem ++ "<" ++ String.intercalate "," args ++ ">"
+  return ⟨stem, stem ++ s.procedure.drop name.length, target⟩
 
 @[inline] def syntaxP (p : Parse α) : Compile α := fun st =>
   match p st.cursor with

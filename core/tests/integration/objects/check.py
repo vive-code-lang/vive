@@ -12,23 +12,28 @@ NATIVE = CORE / '.lake/build/bin/nativeC'
 SOURCE = HERE / 'packets.vive'
 
 
+def export(source, root, names):
+    pairs = [a for name in names for a in (name, 'vive_' + name)]
+    subprocess.run([NATIVE, 'export-many', source, root, *pairs], check=True)
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        names = ['make', 'sample', 'lookup', 'mark', 'roundtrip', 'reserve', 'copied_array']
-        pairs = [a for n in names for a in (n, 'vive_' + n)]
-        subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
+        export(SOURCE, root, ['make', 'sample', 'lookup', 'mark', 'roundtrip', 'reserve', 'copied_array'])
         storage = HERE / 'storage.vive'
-        subprocess.run([NATIVE, 'export-many', storage, root, 'chain', 'vive_chain',
-                        'edit_buffer', 'vive_edit_buffer', 'fan', 'vive_fan', 'update', 'vive_update', 'edit_entry', 'vive_edit_entry',
-                        'replace_twice', 'vive_replace_twice', 'scale_rows', 'vive_scale_rows'], check=True)
-        for proc, args, result in [('edit_entry', [], 31), ('edit_buffer', [], 0), ('chain', [7], 6), ('fan', [], 9), ('replace_twice', [7], 21787),
-                                   ('scale_rows', [117, 3], 239), ('scale_rows', [299, 3], 199),
-                                   ('update', [41, 1], 42), ('update', [2**64-1, 1], 2**64-1)]:
+        cases = [('edit_entry', [], 31), ('edit_buffer', [], 0), ('chain', [7], 6), ('fan', [], 9),
+                 ('replace_twice', [7], 21787),
+                 ('selected', [1], 28), ('selected', [2], None),
+                 ('nested', [1], 17), ('nested', [2], 7),
+                 ('scale_rows', [117, 3], 239), ('scale_rows', [299, 3], 199),
+                 ('update', [41, 1], 42), ('update', [2**64-1, 1], 2**64-1)]
+        export(storage, root, dict.fromkeys(name for name, _, _ in cases))
+        for proc, args, result in cases:
             ref = json.loads(subprocess.check_output([VIVE, 'run', storage, proc, *map(str, args)]))
             assert ref['result'] == result, ref
         generic = HERE / 'generic.vive'
-        subprocess.run([NATIVE, 'export-many', generic, root, 'probe', 'vive_probe'], check=True)
+        export(generic, root, ['probe'])
         local = subprocess.check_output([NATIVE, 'export-local', SOURCE,
                                          'owners', 'vive_first', 'owners', 'vive_second'], text=True)
         (root / 'owners.c').write_text(local + """
