@@ -187,6 +187,16 @@ head: lt i stop else done
 done: return ok
 end
 
+fn shift_fields(src:bytes, edit dst:mutbytes, stop:word)
+  for i in 0..stop
+    x = src.u64le[i *% 8]
+    y = src.u32le[i *% 8]
+    k = x & 31
+    high = (x >> k) & 0xffffffff
+    low = y >> k
+    other = y >> (x & 63)
+    dst.u32le[i *% 4] = high ^ low ^ other
+
 family ResizeFields(name, source, dest, stride, step, offset)
   fn name(edit dst:mutbytes, stop:word)
     for i in 0..stop

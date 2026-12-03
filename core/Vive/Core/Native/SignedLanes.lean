@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.C.Word
+import Vive.Core.WordNarrow.Shift
 
 namespace Vive.Core.Native.SignedLanes
 
@@ -25,6 +26,10 @@ private def low (s : Syntax) (plan : Plan p) : Value → String
   | .term k => s!"((uint32_t)lv{k})"
   | v => s!"((uint32_t)({s.value plan v}))"
 
+private def shiftCap (plan : Plan p) : Value → Nat
+  | .literal k => k.toNat % 64
+  | v => plan.wordCap v
+
 /-- Only the low 32 bits reach a narrow choice. Wrapping arithmetic and
     bitwise operations need only those bits of their inputs. A logical
     right shift can bring higher bits down, so require a bounded input.
@@ -35,14 +40,10 @@ private def lowExpr (s : Syntax) (plan : Plan p) (uses : Array Nat)
   let .term i := v | return none
   unless uses[i]! == 1 do return none
   let .binary op a b := plan.body.terms[i]! | return none
-  let bounds := plan.wordBounds.get
-  let smallShift : Bool := match b with
-    | .literal k => k.toNat % 64 < 32
-    | _ => false
-  let allowed := match op with
+  let allowed : Bool := match op with
     | .add | .sub | .mul | .band | .bor | .xor => true
-    | .shl => smallShift
-    | .shr => smallShift && StoredWord.argBound bounds (a.boundArg bounds) < UInt32.size
+    | .shl => shiftCap plan b < 32
+    | .shr => WordNarrow.fitsShift32 (plan.wordCap a) (shiftCap plan b)
     | _ => false
   unless allowed do return none
   modify (·.set! i false)
@@ -104,8 +105,12 @@ private def shift32? (plan : Plan p) (node : Term) : Option (Value × UInt64) :=
 def needsShift32 (plan : Plan p) : Bool :=
   (ranges? plan).isSome && plan.body.terms.any ((·.isSome) ∘ shift32? plan)
 
-private def narrow? (s : Syntax) (plan : Plan p) (node : Term) : Option String := do
+private def narrow? (s : Syntax) (plan : Plan p) (rep : WordRep) (node : Term) : Option String := do
   let .binary op a b := node | none
+  if op matches .shr then
+    guard (WordNarrow.fitsShift32 (plan.wordCap a) (shiftCap plan b))
+    return C.binary op (low s plan a) (low s plan b)
+  guard (rep != .word)
   match op with
   | .add | .sub | .mul | .band | .bor | .xor =>
     return C.binary op (low s plan a) (low s plan b)
@@ -123,7 +128,7 @@ def bind (ranges : Option WordRanges) (s : Syntax) (plan : Plan p)
   let bits := storageBits (StoredWord.decode bounds[i]!)
   let rep := ranges.elim .word fun rs => (Value.term i).wordRep rs
   let width := if rep == .signed32 then 32 else bits
-  let expr := match choice.orElse (fun _ => if rep == .word then none else narrow? s plan node) with
+  let expr := match choice.orElse (fun _ => narrow? s plan rep node) with
     | some short => short
     | none => s.expression plan bounds node
   s!"        const uint{width}_t lv{i} = {expr};"

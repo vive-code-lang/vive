@@ -67,6 +67,15 @@ def map_frames():
         for count in (67, 68):
             yield Frame(name, (), src, (count,), count == 67, bytes(after))
 
+    words = [0x93f106ad8000ffc0 | k for k in range(65)]
+    shifted = []
+    for x in words:
+        y = x & 0xffffffff
+        shifted.append(((x >> (x & 31)) ^ (y >> (x & 31)) ^ (y >> (x & 63))) & 0xffffffff)
+    src = struct.pack(f"<{len(words)}Q", *words)
+    after = struct.pack(f"<{len(words)}I", *shifted)
+    yield Frame("shift_fields", (src,), bytes(len(after)), (len(words),), True, after)
+
     words = [0, 1, 1 << 32, (1 << 63) - 1, 1 << 63, (1 << 64) - 1] * 8 + [1 << 62]
     folded = [((x << 31) ^ (x >> 31)) if x < 1 << 63 else x + (x >> 32) for x in words]
     src = struct.pack(f"<{len(words)}Q", *words)
