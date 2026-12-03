@@ -139,6 +139,10 @@ to the program supplied to the caller’s configuration function.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 
+`Ebnf.LibraryRule.lower_iff` relates the maintained `library-op`
+production to successful physical lowering in a scope of ordinary
+slot names. `LibraryRule.resolved` derives the maintained `instruction`
+production for accepted protocol operations and their continuations.
 `Protocol.lower_iff` gives the exact qualified spellings, operands
 and imports for all 16 standard channel, publication and transaction
 operations. `Protocol.resolve_iff` proves dispatch through the actual

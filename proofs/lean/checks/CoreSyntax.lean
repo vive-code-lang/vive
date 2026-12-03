@@ -16,6 +16,13 @@ run_cmd
   let some words := lines.find? (·.head? == some "views") | throwError "missing split-view instruction"
   let some _ := Grammar.search reference.rules CoreSyntax.Ebnf.vocabulary (.ref "instruction") words
     | throwError "split-view instruction does not derive from the Core EBNF"
+  let service ← bodyWords "../../core/examples/service.vive"
+  let protocol := (service.map (Vive.Source.statement · |>.2)).filter fun ws =>
+    let head := ws.headD ""
+    head.contains '.' && (Vive.Std.Library.resolve (head.splitOn ".").head!).isOk
+  for line in protocol do
+    let some _ := Grammar.search reference.rules CoreSyntax.Ebnf.vocabulary (.ref "instruction") line
+      | throwError "protocol instruction does not derive from the Core EBNF: {line}"
   let path := "../../core/spec/examples/projected-owned-value.vive"
   let packed ← bodyWords path
   let some (_ :: slots) := packed.find? (·.head? == some "locals") | throwError "missing projection locals"
@@ -33,4 +40,4 @@ run_cmd
   let some binding := heads.find? (·.header.words.head? == some "bind") | throwError "missing binding"
   discard <| IO.ofExcept (reference.readMethod method)
   discard <| IO.ofExcept (reference.readBinding {} pair (Vive.Frontend.locatedLine pair binding.header))
-  IO.println s!"Checked method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
+  IO.println s!"Checked method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {protocol.length} library operations and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
