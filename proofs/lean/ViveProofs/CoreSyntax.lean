@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Comments.Spans
+import ViveProofs.CoreSyntax.File.Immediate.Site
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
@@ -46,6 +47,15 @@ physical cursors in the selected text. `File.parse_complete` applies the
 two-pass relation when format dispatch selects the physical reader.
 `File.embeddedBodies_iff` describes the same walk with token and value
 body capture enabled.
+
+`File.Immediate.site` locates every one-line declaration in the
+original indexed physical rows, tracking nominal substitution and
+the parsed method or foreign signature. The source file, row and
+column survive the substitution. `File.Immediate.here` specializes
+to standalone input. `Here.original` gives the exact UTF-8 interval,
+source line and Unicode sentence producing its header words.
+`Here.signature` gives the signature grammar on those original words
+for a method or foreign header.
 
 `File.parse_iff` characterizes `Source.parse` for standalone
 physical files (`File.standalone`). It relates Unicode LF boundaries and
