@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Programs
+import Vive.Compiler.Correspondence.Framed.Windows
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
@@ -51,7 +51,10 @@ def actuals (op : Operation) (target : String) : Read Actuals := do
   let c ← read
   let signature ← liftM (c.calls.lookup target)
   let formals := signature.elim [] (·.frame.formals)
-  let args ← liftM (forwarded op.operands (formals.map (·.name)) id)
+  let written ← match c.source.body.logical, op.windows? with
+    | some _, some xs => Windows.arguments xs
+    | _, _ => pure op.operands
+  let args ← liftM (forwarded written (formals.map (·.name)) id)
   if c.source.body.logical.isSome then
     if let some callee := signature then freshResults callee args
   return ⟨signature, args, args.map (← get).scope.names.argument⟩

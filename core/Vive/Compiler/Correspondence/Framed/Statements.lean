@@ -163,7 +163,7 @@ private def marked : Expr → Bool
 private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (suffix : Suffix) :
     Read (Option Expr) := do
   let c ← read
-  if !ctx.logical || !(op.policy matches .infer) then return none
+  if !ctx.logical || !(op.policy matches .infer) || op.windows?.isSome then return none
   unless suffix matches .edge .next | .edge .propagate do return none
   let target := resolveTarget c op.target
   let some sig := c.calls.find? (Source.Targets.name target) | return none
