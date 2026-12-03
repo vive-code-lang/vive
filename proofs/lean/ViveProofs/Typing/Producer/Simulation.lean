@@ -31,17 +31,20 @@ theorem Issued.aligned (built : Issued q c table) : Check.Join.Aligned (env p q.
 def Under (g : Env) (code : Array Instr) (upper : Flow.AtPC) (pc : Nat) (frame : Frame) : Prop :=
   pc < code.size ∧ ∃ point, upper pc = some point ∧ Fits g frame point.frame
 
+abbrev Relation := Frame → Frame → Prop
+
 structure Sending (g : Env) (valid : Nat → Frame → Prop)
-    (pc : Nat) (s : Point) (ins : Instr) (children : List Edge) : Prop where
+    (pc : Nat) (s : Point) (ins : Instr) (children : List Edge) (rel : Relation := Fits g) : Prop where
   forward : ∀ e ∈ children, valid e.1 e.2.live
-  back : ∀ k u, Next g pc s ins k u → ∃ e ∈ children, e.1 = k ∧ Fits g u.frame e.2.live
+  back : ∀ k u, Next g pc s ins k u → ∃ e ∈ children, e.1 = k ∧ rel u.frame e.2.live
 
 abbrev Step (g : Env) (code : Array Instr) (upper : Flow.AtPC) := Sending g (Under g code upper)
 
-structure Discipline (g : Env) (slots : Array Slot) (valid : Nat → Frame → Prop) : Prop where
+structure Discipline (g : Env) (slots : Array Slot) (valid : Nat → Frame → Prop) (rel : Relation := Fits g) : Prop where
+  refl : ∀ {f}, f.size = g.slots.size → rel f f
   width : ∀ {pc f}, valid pc f → f.size = g.slots.size
   merge : ∀ {pc a b t}, valid pc a → valid pc b → Check.joinLive slots a b = .ok t →
-    valid pc (t.getD a) ∧ Fits g a (t.getD a) ∧ Fits g b (t.getD a)
+    valid pc (t.getD a) ∧ rel a (t.getD a) ∧ rel b (t.getD a)
 
 def Follows (g : Env) (valid : Nat → Frame → Prop) (pc : Nat) (p : Point) (ins : Instr) :=
   ∀ k out, Next g pc p ins k out → valid k out.frame
@@ -69,7 +72,7 @@ theorem Under.join (spec : Flow.Solution g code upper) (slotsOk : Check.Join.Ali
   exact ⟨⟨bound,value,stored,f⟩,x,y⟩
 
 theorem Under.discipline (spec : Flow.Solution g code upper) (slotsOk : Check.Join.Aligned g slots) :
-    Discipline g slots (Under g code upper) := ⟨Under.width,Under.join spec slotsOk⟩
+    Discipline g slots (Under g code upper) := ⟨Fits.refl,Under.width,Under.join spec slotsOk⟩
 
 private def order (h : Simulates c g code upper) (spec : Flow.Solution g code upper)
     (layout : Check.Join.Aligned g c.slots) : Check.Flow.FrameOrder c where

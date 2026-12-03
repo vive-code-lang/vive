@@ -339,8 +339,16 @@ family\tF(n,v)
   fn n() -> out:word
     expand\tSet(v)
 instantiate\tF(probe,7)"
-  let selected := "static\tfor(n,v) in [(probe,7)]
-  fn n() -> out:word = v"
+  let selected := "static\tfor(n,v) in [ /* rows
+] inside comment
+  */
+  (probe,7)
+]
+  fn n() -> out:word
+    /* ignored
+import missing.vive
+    */
+    out = v"
   for source in [family,table,call,named,selected] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]

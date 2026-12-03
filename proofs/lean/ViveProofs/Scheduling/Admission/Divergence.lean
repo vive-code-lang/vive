@@ -14,7 +14,7 @@ open Vive.Compiler.Correspondence.Scheduling (driven Diverges)
 open Vive.Runtime.Service (RunOptions)
 
 namespace Catalog
-variable (c : Catalog src compiled root target) {driver : Hosted.Driver σ}
+variable (c : Catalog src compiled root target nominal) {driver : Hosted.Driver σ}
 
 abbrev initial (xs : Actuals) (mem : Memory) (host : σ) := ((c.start xs mem).1,(c.start xs mem).2,host)
 
@@ -59,7 +59,7 @@ theorem unfinished_iff : c.Unfinished policy xs mem ↔ ¬c.Total policy xs mem 
 /-- If one source decision pattern has no finite result, fixing
     that same pattern at the host leaves a live tree after every
     finite sequence of worker selections. -/
-theorem unending (inputs : aligned c.worker xs) (valid : c.memory xs mem) (allowed : Pattern c.keys missed)
+theorem unending (inputs : aligned c.worker xs) (valid : c.assumptions xs mem) (allowed : Pattern c.keys missed)
     (exhaust : c.exhausted policy missed xs mem) :
     ∃ key ∈ c.choices, c.caseKeys key = missed ∧
       Endless driver c.original.graph cfg policy (choose key) (c.initial xs mem host) := by
@@ -75,7 +75,7 @@ theorem unending (inputs : aligned c.worker xs) (valid : c.memory xs mem) (allow
 /-- Exact agreement between absence of a finite lexical answer
     for some admission pattern and an actual infinite live
     execution under some host and worker selections. -/
-theorem diverges_iff (inputs : aligned c.worker xs) (valid : c.memory xs mem) :
+theorem diverges_iff (inputs : aligned c.worker xs) (valid : c.assumptions xs mem) :
     c.Unfinished policy xs mem ↔ ∃ vote, Diverges (driven driver c.original.graph cfg policy vote) (c.initial xs mem host) := by
   constructor
   · rintro ⟨missed,ok,ex⟩

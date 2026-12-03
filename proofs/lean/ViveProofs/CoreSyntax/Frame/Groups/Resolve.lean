@@ -1,0 +1,76 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Frame.Groups.Protected
+
+/-! Physical inference can fill a bare formal. It preserves a
+    previously typed exposed word and its nominal identity. -/
+namespace ViveProofs.CoreSyntax.Schemas.Groups
+open Vive.Source (Field Formal Signature Module Declaration)
+open Vive.Frontend.Layouts (Facts Site annotate annotateField annotated infer)
+open Layouts (Matches)
+open Header (bind_iff)
+
+private def fill (facts : Facts) (site : Site) (x : Formal) := {x with type := x.type.orElse (fun _ => facts[(site,x.name)]?)}
+private def applyFacts (facts : Facts) (site : Site) (s : Signature) :=
+  {s with entry := s.entry.map (annotateField facts site)}
+
+private theorem formals (xs : Signature) (facts : Facts) (site : Site) :
+    (applyFacts facts site xs).formals = xs.formals.map (fill facts site) := by
+  unfold applyFacts Signature.formals
+  dsimp only
+  generalize xs.entry = fields_
+  induction fields_ with
+  | nil => rfl
+  | cons f fs ih =>
+    cases f <;> simp only [List.map_cons,annotateField,List.filterMap_cons,ih]
+    case slot => rfl
+
+private theorem unique (ns : UniqueNames (applyFacts facts site s)) : UniqueNames s := by
+  simpa [UniqueNames,formals,List.map_map,fill,Function.comp_def] using ns
+
+private theorem keeps (h : Safe ms path s) (facts : Facts) (site : Site) : Safe ms path (applyFacts facts site s) := by
+  intro f m id_ source tag external lex
+  rw [formals] at m
+  obtain ⟨x,at_,rfl⟩ := List.mem_map.mp m
+  obtain ⟨e,t⟩ := h _ at_ _ _ tag external lex
+  exact ⟨e,by simp [fill,t,Option.orElse]⟩
+
+theorem Retained.annotated (h : Retained ms file d e) (facts : Facts) :
+    Retained ms file d (annotate facts file e) := by
+  refine ⟨h.1.trans (Layouts.annotated_decl ..),?_⟩
+  intro q got
+  cases at_ : e.procedure <;> simp only [annotate,at_,Option.some.injEq,reduceCtorEq] at got
+  case some p =>
+    subst q
+    obtain ⟨raw,mem,property⟩ := h.2 p at_
+    exact ⟨raw,mem,fun lexical names => keeps (property lexical (unique names)) facts _⟩
+
+private theorem post {f : β → β} {rel : α → β → Prop} (xs : Matches rel as bs) (step : ∀ a b, rel a b → rel a (f b)) :
+    Matches rel as (bs.map f) := by
+  induction xs with
+  | nil => exact .nil
+  | cons x _ ih => exact .cons (step _ _ x) ih
+
+theorem Kept.annotated (h : Kept ms a b) (facts : Facts) : Kept ms a (Vive.Frontend.Layouts.annotated facts b) := by
+  obtain ⟨file,original⟩ := h
+  refine ⟨file,?_⟩
+  simp only [Vive.Frontend.Layouts.annotated,Array.toList_map,file]
+  exact post original (fun _ _ h => h.annotated facts)
+
+theorem preserved (ok : Matches (Kept ms) ms us) : Matches (Kept ms) ms (infer us) := by
+  unfold infer
+  split
+  · exact post ok (fun _ _ h => h.annotated _)
+  · exact ok
+
+theorem resolved (ok : Vive.Frontend.Layouts.resolve ms = .ok us) : Matches (Kept ms) ms us := by
+  unfold Vive.Frontend.Layouts.resolve at ok
+  obtain ⟨fs,spec,tail⟩ := bind_iff.mp ok
+  have c := frames_iff.mp spec
+  split at tail
+  · cases tail; exact preserved (Matches.refl (fun _ => Kept.refl) ms)
+  · obtain ⟨_,run,done⟩ := bind_iff.mp tail
+    cases done
+    exact preserved (Matches.mapM (fun _ _ h => produced c h) run)
+
+end ViveProofs.CoreSyntax.Schemas.Groups
+

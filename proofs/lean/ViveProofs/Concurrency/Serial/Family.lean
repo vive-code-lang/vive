@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Interference.Calls
+import Vive.Core.Reference.Interleaving.Bridge.Sites
 
 /-! A serial worker invocation stays in its transitive call graph
     until it gives its result back to the caller. Only these callees
@@ -15,9 +16,7 @@ def Closed (p : Checked) (P : CheckedProc → Prop) :=
   ∀ {q : CheckedProc} {pc : Nat} {name ts args ws y n target}, P q →
     q.code[pc]? = some (.step (.call name ts args ws) y n) → findProc p name = .ok target → P target
 
-private def ordinaryExit : Instr → Bool
-  | .fault => false
-  | _ => true
+export Vive.Core.Reference.Interleaving.Bridge.Sites (ordinaryExit check guarded)
 
 def Within.after (P : CheckedProc → Prop) : Next → Prop
   | .next f stack _ => Within P f stack
@@ -54,16 +53,12 @@ theorem Known.entry (found : findProc p name = .ok q) : Known p (frame q args) [
   ⟨List.mem_of_find?_eq_some (Interleaving.procedure found),by simp⟩
 
 def Quiet (p : Checked) (name : String) := ∀ q, Member p name q → q.code.all ordinaryExit
-private def check (p : Checked) (name : String) := (bodies p name).toOption.any (part · ordinaryExit)
 
 private theorem checked (h : check p name) : Quiet p name := by
   intro q member
   cases eq : bodies p name <;> simp only [check,eq,Except.toOption,Option.any] at h
   · contradiction
   · exact List.all_eq_true.mp h q (member.included eq)
-
-def guarded (p : Checked) :=
-  part p.procs ordinaryExit || eachGate p fun site => check p site.left.name && check p site.right.name
 
 theorem guarded.workers (g : guarded p) (member : parent ∈ p.procs) (site : Parallel.site parent pc = .ok s) :
     Quiet p s.left.name ∧ Quiet p s.right.name := by

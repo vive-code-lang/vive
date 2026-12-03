@@ -12,11 +12,11 @@ open Optimizer.Workers (SelectedFrame)
 open Vive.Compiler.Rendered (Request)
 
 variable {files : Vive.Source.Files} {input : Checked} {req : Request} {root : String} {out : Vive.C.Export}
-  {r : Receipt files input req root out} {w : WorkerPlan} {info : DebugInfo}
+  {mode : Selector} {r : Receipt files input req root out mode} {w : WorkerPlan} {info : DebugInfo}
 
 /-- The ordinary instruction stream actually selected by a callable
     export, with every variant's position in the final C text. -/
-structure Stream (r : Receipt files input req root out) (w : WorkerPlan) (info : DebugInfo) where
+structure Stream (r : Receipt files input req root out mode) (w : WorkerPlan) (info : DebugInfo) where
   member : w ∈ r.plan.workers
   sites : List Parallel.Site
   regions : (Parallel.gates w.proc).mapM (Parallel.site w.proc) = .ok sites
@@ -27,7 +27,7 @@ structure Stream (r : Receipt files input req root out) (w : WorkerPlan) (info :
   variants : ∀ frame ∈ w.bodies, Produces (adjusted w) r.plan.read code sites plans frame out.code ∧
     Emission.Indexed w frame w.proc.decl.body info code sites plans out.code
 
-theorem Receipt.stream (r : Receipt files input req root out) (member : w ∈ r.plan.workers)
+theorem Receipt.stream (r : Receipt files input req root out mode) (member : w ∈ r.plan.workers)
     (enabled : req.options.optimizer.debugInfo = some info) (stepping : info.stepping)
     (normal : w.proc.decl.nativeLeaf = none) : Nonempty (Stream r w info) := by
   obtain ⟨_,sites,_,regions,route⟩ := r.worker member enabled
@@ -108,18 +108,31 @@ theorem literal (belongs : frame ∈ w.bodies) (retained : (.fault,pc) ∈ s.cod
 
 end Stream
 
+def Receipt.Streams (r : Receipt files input req root out mode) (info : DebugInfo) : Prop :=
+  ∀ q ∈ r.entry.lowering.graph.procs, q.decl.nativeLeaf = none →
+    ∃ w ∈ r.plan.workers, w.proc = q ∧ Nonempty (Stream r w info)
+
+theorem Receipt.streams (r : Receipt files input req root out mode)
+    (enabled : req.options.optimizer.debugInfo = some info) (stepping : info.stepping) : r.Streams info := by
+  intro q member normal
+  obtain ⟨w,m,rfl⟩ := r.member member
+  exact ⟨w,m,rfl,r.stream m enabled stepping normal⟩
+
 /-- From the file compiler and the public exporter, recover an
     actual stream for every ordinary optimized worker in stepping
     mode. Its methods locate each explicit fault in the final C. -/
 theorem compiled (checked : Vive.Compiler.fromFiles files = .ok input) (made : req.emit input root = .ok out)
     (enabled : req.options.optimizer.debugInfo = some info) (stepping : info.stepping) :
-    ∃ r : Receipt files input req root out, ∀ q ∈ r.entry.lowering.graph.procs, q.decl.nativeLeaf = none →
-      ∃ w ∈ r.plan.workers, w.proc = q ∧ Nonempty (Stream r w info) := by
+    ∃ r : Receipt files input req root out, r.Streams info := by
   obtain ⟨r⟩ := receive checked made
-  refine ⟨r,?_⟩
-  intro q member normal
-  obtain ⟨w,m,rfl⟩ := r.member member
-  exact ⟨w,m,rfl,r.stream m enabled stepping normal⟩
+  exact ⟨r,r.streams enabled stepping⟩
+
+theorem direct (checked : Vive.Compiler.fromFiles files = .ok input)
+    (made : renderExport input root symbol trusted placement policy options = .ok out)
+    (enabled : options.debugInfo = some info) (stepping : info.stepping) :
+    ∃ r : Receipt files input (single symbol trusted placement policy options) root out .direct, r.Streams info := by
+  obtain ⟨r⟩ := receive_single checked made
+  exact ⟨r,r.streams enabled stepping⟩
 
 end Export
 

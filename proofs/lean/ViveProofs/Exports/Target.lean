@@ -37,7 +37,7 @@ def call (macros : Macros) (action : Result Vive.C.Export) (wrapper worker : Str
     (xs : List Int) (dst : Nat) (caller : Store) (n : Nat) : Status :=
   match product macros action with
   | none => .undefined
-  | some chosen => runExport wrapper worker xs dst caller n chosen.unit.definitions Parser.parsePhysical
+  | some chosen => Shared.runExport wrapper worker xs dst caller n chosen.unit.definitions Parser.parsePhysical
 
 def serviceCall (macros : Macros) (action : Result Vive.C.Export) (provider : Service σ)
     (xs : List Int) (dst : Nat) (caller : Store) (n : Nat) (state : σ) : Status × σ :=
@@ -64,7 +64,7 @@ theorem source_iff (c : Closed s r fast) (flags : speed macros = fast) (bound : 
     (∃ n out, call macros (r.emit input root) c.call.text c.call.image.definition.text xs dst caller n = .returned ok out ∧
       hostResult dst ok out = bits) ↔
       Answer s.whole.meaning root policy (Exports.arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
-  simp only [call,produced flags c.emitted]
+  simp only [call,produced flags c.emitted,Renderer.Shared.export_eq]
   simpa only [Answer,AnswerWith,Specification.completed_iff s.whole,(Artifact.physical c).returns] using
     c.selected_iff bound good dstReady
 

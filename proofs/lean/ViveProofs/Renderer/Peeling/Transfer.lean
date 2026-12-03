@@ -15,7 +15,7 @@ theorem storage (w : Worker) (xs : List Int) : Declared w (w.storage xs) := by
   funext i
   simp [Worker.storage,kinds,Option.map_map,Function.comp_def]
 
-private theorem passed (h : a.pass formal addr parent = some cell) :
+theorem passed (h : a.pass formal addr parent = some cell) :
     cell.ty = formal.ty ∧ (a.pointer → parent (addr a.place) = some cell) := by
   cases ptr : a.pointer <;> simp [Actual.pass,ptr,guard,Option.bind_eq_some] at h
   · obtain ⟨_,_,_,_,_,rfl⟩ := h
@@ -32,7 +32,6 @@ structure Transfer (site : Invocation) (formals : List Variable) (fresh : Store)
 theorem transfer (h : site.enter formals fresh addr parent = some child) :
     Transfer site formals fresh addr parent child := by
   unfold Invocation.enter at h
-  dsimp only at h
   split at h <;> try contradiction
   rename_i ok
   cases h

@@ -88,4 +88,31 @@ theorem files_masks (ok : Vive.Compiler.fromFiles files configure = .ok p) (form
 theorem source_masks (ok : Vive.Compiler.fromSource text = .ok p) (form : FormedProgram p) :
     MaskFidelity p plan := (source_published ok).masks form
 
+/-- The successful source walk and the independent solver use the
+    same slot frame at each PC, including the order of loan parents. -/
+def Synchronized (g : Env) (q : CheckedProc) (rows : Check.Flow.Arrivals) :=
+  ∃ tab, Flow.Inferred g q.code tab ∧ Reports g q (Flow.lookup tab) ∧
+    ∀ pc, (Flow.lookup tab pc).map Point.frame = (rows pc).map Check.Flow.Payload.live
+
+theorem FormedBody.synchronized (ok : FormedBody p q plan) (issued : Issued q c rows) (links : Links p q c) :
+    Synchronized (env p q.decl plan) q rows := by
+  obtain ⟨facts,best⟩ := principal_facts (env p q.decl plan) links.graph
+  obtain ⟨tab,run,report⟩ := (ok.reports issued links best).inferred
+  refine ⟨tab,run,report,fun pc => ?_⟩
+  rw [ok.assignment_eq issued links best run]
+  unfold assignment
+  cases rows pc <;> rfl
+
+theorem Published.frames (src : Published p) (mem : q ∈ p.procs) (impl : body q) (ok : FormedBody p q plan) :
+    ∃ c rows, Issued q c rows ∧ Synchronized (env p q.decl plan) q rows := by
+  obtain ⟨c,rows,issued,links⟩ := src q mem impl
+  exact ⟨c,rows,issued,ok.synchronized issued links⟩
+
+theorem check_frames (src : Vive.Core.check program = .ok p) (mem : q ∈ p.procs) (impl : body q) (ok : FormedBody p q plan) :
+    ∃ c rows, Issued q c rows ∧ Synchronized (env p q.decl plan) q rows := (check_published src).frames mem impl ok
+
+theorem files_frames (src : Vive.Compiler.fromFiles files configure = .ok p)
+    (mem : q ∈ p.procs) (impl : body q) (ok : FormedBody p q plan) :
+    ∃ c rows, Issued q c rows ∧ Synchronized (env p q.decl plan) q rows := (files_published src).frames mem impl ok
+
 end ViveProofs.Typing.Producer

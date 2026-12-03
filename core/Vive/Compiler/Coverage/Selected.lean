@@ -29,10 +29,10 @@ private def status (links : List (String × Value)) (key : String) :=
   | _ => Value.null
 
 def selectedExecution (p q : Checked) (name : String) (old : Optimization.Selected.Ordinary p q name)
-    (links : List (String × Value) := []) : Value :=
+    (links : List (String × Value) := []) (choices : List Optimization.Worker := []) : Value :=
   let left := gate p
   let right := gate q
-  let pair := Optimization.Selected.inspect p q name old
+  let pair := Optimization.Selected.inspect p q name old choices
   let call := pair.isOk && left.isOk && right.isOk
   let earlier := if Optimization.Banks.scheduled p then "sourceSchedule" else "sourceProgram"
   let body := match pair with

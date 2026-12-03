@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Borrowed.FrameLaw
 import Vive.Compiler.Correspondence.Lexical.Frontend
+import Vive.Compiler.Correspondence.Lexical.Services.Exits
 
 /-! Read the original checked functions with their named view and value
     formals. The stateful model resolves module calls directly. The
@@ -80,13 +81,20 @@ def certifyFrontend (f : Surface.Frontend) (graph : Checked) (named : Selection.
   let (read,symbol) ← frontendVerifier f named
   verify read graph symbol name target denials false nominal
 
+def plans (catalog : Catalog) : Conventions := fun key =>
+  let source := (catalogValue catalog key).toOption
+  let layout := source.bind (fun s => s.layouts[s.fn.decl.name.text]?)
+  layout.elim {} (fun l => ⟨l.checkedInputs,(Encoding.ofLayout l).toOption.getD .packet⟩)
+
 def catalogVerifier (catalog : Catalog) : Verifier (Program.catalog catalog) :=
   let hint := fun key (_ : Authored) q => do hints (← catalogValue catalog key) q
-  verifier (catalogSource catalog) hint catalog.bodies.size
+  let v := verifier (catalogSource catalog) hint catalog.bodies.size
+  {v with plans := plans catalog}
 
 def certifyProgram (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String)
-    (denials : Denials := []) (nominal := false) : Result (Certificate (Program.catalog catalog) graph root root denials false nominal) :=
-  verify (catalogVerifier catalog) graph (physical named) root root denials false nominal
+    (denials : Denials := []) (nominal := false) (encoding := Encoding.packet) :
+    Result (Certificate (Program.catalog catalog) graph root root denials false nominal encoding) :=
+  verify (catalogVerifier catalog) graph (physical named) root root denials false nominal encoding
 
 def Program.resolved (source : Result Surface.Frontend) : Result Program :=
   source.map (fun front => ofModule front.checked)

@@ -94,6 +94,12 @@ def grantSite (allocators : AllocatorLookup) (q : CheckedProc) : Result (Depende
   let storage ← allocators.elim (pure []) fun selected => selected (q.decl.slots.map (·.ty))
   return ⟨q.decl.name,calls q,(grants ++ storage.map (·.1.origin)).eraseDups⟩
 
+/-- An ABI exposes a set of provider grants. Its serialized order
+    is independent of root traversal and dependency order. -/
+def orderedGrants (names : List String) := names.mergeSort.eraseReps
+
+def canonicalGrants (w : LinkedWorker) := {w with grants := orderedGrants w.grants}
+
 /-- Host trust follows each reachable foreign/assembly provider into opaque packages. -/
 def originGrants (p : Checked) : Result (Std.HashMap String (List String)) :=
   let allocators := StorageAllocator.required? p.records

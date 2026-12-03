@@ -30,6 +30,20 @@ abbrev Row := List (Nat × Logical)
 def select (slots : List Slot) (keep : Slot → Nat → Bool) : Row :=
   slots.zipIdx.filterMap fun (v,i) => if keep v i then (logical v.ty).map (i,·) else none
 
+theorem select_iff {slots : List Slot} {keep : Slot → Nat → Bool} :
+    (i,t) ∈ select slots keep ↔ ∃ s, slots[i]? = some s ∧ keep s i ∧ logical s.ty = some t := by
+  constructor
+  · intro has
+    obtain ⟨⟨slot,j⟩,rank,eq⟩ := List.mem_filterMap.mp has
+    change (if keep slot j then (logical slot.ty).map (j,·) else none) = some (i,t) at eq
+    split at eq <;> try contradiction
+    rename_i ok
+    obtain ⟨_,ty,same⟩ := Option.map_eq_some'.mp eq
+    cases same
+    exact ⟨slot,List.mem_zipIdx_iff_getElem?.mp rank,ok,ty⟩
+  · rintro ⟨v,rank,ok,ty⟩
+    exact List.mem_filterMap.mpr ⟨(v,i),List.mem_zipIdx_iff_getElem?.mpr rank,by simp [ok,ty]⟩
+
 def inputs (p : CheckedProc) := select p.decl.args fun s _ => s.live
 def results (p : CheckedProc) (ok : Bool) := select p.decl.args fun s _ => p.decl.liveOnExit ok s
 

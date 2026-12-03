@@ -6,6 +6,8 @@ import ViveProofs.Compiler
 import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
 import ViveProofs.Concurrency.Blocking
+import ViveProofs.Concurrency.Locking
+import ViveProofs.Concurrency.Bridge
 import ViveProofs.Concurrency.External
 import ViveProofs.Concurrency.Fairness
 import ViveProofs.Concurrency.External.Visit
@@ -31,6 +33,7 @@ import ViveProofs.Inference
 import ViveProofs.Libraries
 import ViveProofs.Objects
 import ViveProofs.Optimization
+import ViveProofs.Optimization.BitDemand
 import ViveProofs.Optimization.BitDemand.Operands
 import ViveProofs.Ownership
 import ViveProofs.Packages

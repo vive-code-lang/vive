@@ -76,20 +76,36 @@ theorem Poll.next (poll : Poll e driver env rel res t w i host) (valid : Externa
 def Serves (e : Session σ) (driver : Hosted.Driver σ) (t : Task) (w : World) (host : σ) (ticks : List Nat) :=
   ∃ xs i ys next, ticks = xs ++ i::ys ∧ Delayed e driver t w host xs next ∧ Executes e driver i t w next
 
+/-- Scan to a priority known to be eligible. Each earlier suspension
+    preserves a predicate of the host state and comes from another
+    priority. The resulting trace stops at its first non-waiting turn. -/
+theorem seek {P : σ → Prop} (hit : wanted ∈ ticks) (initial : P host)
+    (poll : ∀ {xs i ys current}, ticks = xs++i::ys → Delayed e driver t w host xs current → P current →
+       Executes e driver i t w current ∨ ∃ next, Suspends e driver t w i current next ∧ wanted ≠ i ∧ P next) :
+    Serves e driver t w host ticks := by
+  induction ticks generalizing host with
+  | nil => contradiction
+  | cons i tail ih =>
+    rcases poll (xs := []) rfl .empty initial with done | ⟨next,pause,other,valid⟩
+    · exact ⟨[],i,tail,host,rfl,.empty,done⟩
+    have later := (List.mem_cons.mp hit).resolve_left other
+    obtain ⟨xs,j,ys,fin,rfl,wait,execute⟩ := ih later valid (by
+      intro xs j ys z eq delay ok
+      exact poll (xs := i::xs) (ys := ys) (by simp [eq]) (.step pause delay) ok)
+    exact ⟨i::xs,j,ys,fin,rfl,.step pause wait,execute⟩
+
 theorem Polls.serves (polls : Polls e driver env rel t w host ticks) (same : rel host res)
     (valid : External.Valid e t (w,host)) (local_ : ∀ i, Waiting.blocked e.cfg w.protocols t i = false)
     (enabled : ∃ i ∈ ticks, Opportunity e env res i t w) : Serves e driver t w host ticks := by
-  induction ticks generalizing host with
-  | nil => obtain ⟨i,mem,_⟩ := enabled; contradiction
-  | cons i tail ih =>
-    have poll := polls (xs := []) rfl .empty same
-    obtain ⟨turn,mem,offer⟩ := enabled
-    rcases List.mem_cons.mp mem with rfl | later
-    · exact ⟨[],_,_,_,rfl,.empty,offer.executed poll.responds (local_ _)⟩
-    rcases poll.next valid (local_ i) with done | ⟨next,pause⟩
-    · exact ⟨[],i,tail,host,rfl,.empty,done⟩
-    obtain ⟨xs,j,ys,fin,rfl,wait,execute⟩ :=
-      ih (polls.tail pause) (poll.preserves pause) (pause.history.valid valid) ⟨turn,later,offer⟩
-    exact ⟨i::xs,j,ys,fin,rfl,.step pause wait,execute⟩
+  obtain ⟨turn,mem,offer⟩ := enabled
+  apply seek (P := fun h => rel h res) mem same
+  intro xs i ys next eq delay held
+  have poll := polls eq delay held
+  by_cases hit : turn = i
+  · subst turn
+    exact .inl (offer.executed poll.responds (local_ _))
+  rcases poll.next (delay.history.valid valid) (local_ i) with done | ⟨next,pause⟩
+  · exact .inl done
+  · exact .inr ⟨next,pause,hit,poll.preserves pause⟩
 
 end ViveProofs.Concurrency.Blocking

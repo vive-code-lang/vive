@@ -12,7 +12,7 @@ private theorem reaching (run : Marked.Observes p policy oracle q pc s m h calls
     (complete : point = .returned ok slots) :
     ∃ j, q.code[j]? = some (.ret ok) ∧ Prefix p policy oracle root args mem state ⟨q,j,slots⟩ stack n k := by
   induction run generalizing stack ok slots with
-  | request | release => contradiction
+  | request | release | text => contradiction
   | ret fetch => cases complete; exact ⟨_,fetch,reached⟩
   | jump fetch _ ih =>
     exact ih (reached.next (.ordinary (by simp [advance,fetch,pure,Except.pure]))) complete

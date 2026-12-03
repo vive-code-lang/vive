@@ -94,7 +94,7 @@ def main():
                     fault = row['fault']
                     if fault:
                         require(fault == dict(procedure='probe', line=4), 'unreviewed Fault oracle')
-                    message = str(provider)+":4: fault in procedure '"+sites[0]['procedure']+"'" if fault else None
+                    message = f"{provider}:{fault['line']}: fault in procedure '{fault['procedure']}'" if fault else None
                     expected.append(dict(id=row['id'], ok=row['ok'], words=row['words'],
                                          fault=message, unchanged_memory=True, allocations=0))
                 require(actual == dict(cases=len(rows), fault_sites=sites, observations=expected), 'Fault Reference mismatch')

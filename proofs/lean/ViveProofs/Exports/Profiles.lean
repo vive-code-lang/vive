@@ -29,9 +29,9 @@ theorem returns (c : Public strategy p root action) (macros : Macros)
     (∃ n, call c macros xs dst caller n = .returned ok out) ↔
       ∃ n, Artifact.run c.cold xs dst caller n = .returned ok out := by
   cases flags : speed macros
-  · simp only [call,flags,Bool.false_eq_true,↓reduceIte,Target.call,Target.produced flags c.cold.emitted,
+  · simp only [call,flags,Bool.false_eq_true,↓reduceIte,Target.call,Renderer.Shared.export_eq,Target.produced flags c.cold.emitted,
       (Artifact.physical c.cold).returns]
-  simp only [call,flags,↓reduceIte,Target.call,Target.produced flags c.other.produced,Artifact.run,
+  simp only [call,flags,↓reduceIte,Target.call,Renderer.Shared.export_eq,Target.produced flags c.other.produced,Artifact.isolated,
     ← (Renderer.Control.public_ _ _).returns]
   simp only [runExport,c.cold.call.parsed,c.other.body.parsed,c.cold.call.image.definition.parsed]
   exact Renderer.Profiles.wrapper (covers c.other.units c.other.pair)

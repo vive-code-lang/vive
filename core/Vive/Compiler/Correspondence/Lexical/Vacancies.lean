@@ -14,9 +14,9 @@ def Worker.vacancies (w : Worker) (pc : Nat) : List Nat :=
     match instr with
     | .step (.call _ _ args _) .. => args.filter (!w.proc.occupiedAt site ·)
     | _ => []
-  destinations.eraseDups.filter fun i => Initial.empty w.proc (w.output+w.result.width) i && !w.proc.occupiedAt pc i
+  destinations.eraseDups.filter fun i => Initial.empty w.proc (w.output+w.width) i && !w.proc.occupiedAt pc i
 
-theorem Worker.holes {w : Worker} {args : Slots} (n : args.size = w.output + w.result.width) :
+theorem Worker.holes {w : Worker} {args : Slots} (n : args.size = w.output + w.width) :
     vacant (entrySlots w.proc args) (Worker.vacancies w pc) := by
   intro i hi
   unfold Worker.vacancies at hi

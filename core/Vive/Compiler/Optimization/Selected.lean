@@ -9,7 +9,8 @@ open Banks (scheduled)
 
 abbrev Ordinary (p q : Checked) (name : String) := Except Failure ((mode : Assumptions) × Optimization.Certificate p q name mode)
 
-def inspect (p q : Checked) (root : String) (old : Ordinary p q root) : Result (Certificate p q root) :=
+def inspect (p q : Checked) (root : String) (old : Ordinary p q root) (choices : List Worker := []) :
+    Result (Certificate p q root) :=
   match left : p.findProc? root,right : q.findProc? root with
   | some a,some b => do
     if plain : scheduled p = false ∧ scheduled q = false then
@@ -19,7 +20,7 @@ def inspect (p q : Checked) (root : String) (old : Ordinary p q root) : Result (
     if sync : scheduled p ∧ scheduled q then
       if let .ok pair := stage then
         return ⟨a,b,left,right,.clock,fromClock pair left right sync.1 sync.2⟩
-    if let some c := Banks.select p q root then
+    if let some c := Banks.select p q root choices then
       return ⟨c.before,c.after,c.source,c.target,.banks,fromBanks c⟩
     if let some c := Scheduled.select p q root then
       return ⟨c.worker.before,c.worker.after,c.worker.source,c.worker.target,.projected,fromProjection c⟩

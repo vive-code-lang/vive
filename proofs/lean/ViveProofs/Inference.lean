@@ -11,10 +11,7 @@ import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
 import ViveProofs.Inference.Package.Archive.Producer
-import ViveProofs.Inference.Package.Workers.Linked
-import ViveProofs.Inference.Package.Workers.Generated
-import ViveProofs.Inference.Package.Workers.Placement
-import ViveProofs.Inference.Package.Workers.Local
+import ViveProofs.Inference.Package.Workers.Publication
 import ViveProofs.Inference.Templates.Termination
 
 /-! Surface constraint generation for the scalar expression fragment of
@@ -164,6 +161,14 @@ import ViveProofs.Inference.Templates.Termination
     consumer packages. `Workers.Requests.lowered` locates the
     primary declaration with this symbol in the emitted unit
     of every request after body lowering and helper sharing.
+    `Workers.prepare_workers` follows every requested worker
+    through the package's physical layout selection and local
+    file routing. The compiler supplies its ABI and imported
+    target tables, both free of reserved keys. `Placement.same`
+    and `WorkerFile.different` characterize the symbols of the
+    actual emitted procedures. `Workers.package_transfer` connects
+    a prepared producer's logical output to its consumer's
+    parser, linked declaration and complete instance report.
 
     `Package.Intervals.checkScheme_canonical` proves the published
     requirements are normalized and satisfiable on legal intervals.

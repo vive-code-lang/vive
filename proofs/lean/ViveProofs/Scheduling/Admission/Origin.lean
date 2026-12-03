@@ -19,32 +19,35 @@ class Origin (α : Type) where
   program : α → Borrowed.Program
   parent : α → String → Result Vive.Surface.CheckedFunction
   check : (src : α) → (p : Checked) → Vive.Compiler.Correspondence.Selection.Names →
-    (name target : String) → (denials : Denials) →
-      Result (Borrowed.Certificate (program src) p name target denials)
+    (name target : String) → (denials : Denials) → (nominal : Bool) → (layout : Encoding) →
+      Result (Borrowed.Certificate (program src) p name target denials false nominal layout)
 
 instance : Origin Frontend where
   program := fun f => Borrowed.Program.ofModule f.checked
   parent f name := match f.checked.functions.find? (·.decl.name.text == name) with
     | some fn => .ok fn
     | none => .error s!"missing scope parent '{name}'"
-  check f graph names key target denials := Borrowed.certifyFrontend f graph names key target denials
+  check f graph names key target denials nominal layout := do
+    let (read,symbol) ← Borrowed.frontendVerifier f names
+    Borrowed.verify read graph symbol key target denials false nominal layout
 
 instance : Origin Declarations where
   program := Borrowed.Program.catalog
   parent cat name := do
     let some (.value value) ← cat name | throw s!"missing lexical scope parent '{name}'"
     return value.fn
-  check cat graph names key target denials := Borrowed.verify
+  check cat graph names key target denials nominal layout := Borrowed.verify
     (Borrowed.catalogVerifier cat) graph
-    (Vive.Compiler.Correspondence.Lexical.physical names) key target denials
+    (Vive.Compiler.Correspondence.Lexical.physical names) key target denials false nominal layout
 
 variable {α : Type} [Origin α]
 
-abbrev Translation (src : Result α) := Views.Translation Origin.program src
+abbrev Translation (src : Result α) (built : Result Checked) (root target : String) (nominal := false) :=
+  Views.Translation Origin.program src built root target false nominal
 
-def translate (src : Result α) (input : Result Checked) (name target : String) :
-    Result (Translation src input name target) :=
-  Views.Translation.check _ src input name target (fun f graph names => Origin.check f graph names name target [])
+def translate (src : Result α) (input : Result Checked) (name target : String) (nominal := false) :
+    Result (Translation src input name target nominal) :=
+  Views.Translation.check _ src input name target (fun f graph names => Origin.check f graph names name target [] nominal .packet)
 
 /-- Extract the names of the single authored scope in order of
     launch, retaining each observable binder's original spelling. -/

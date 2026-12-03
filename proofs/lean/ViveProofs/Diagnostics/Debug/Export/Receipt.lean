@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Debug.Unit
-import ViveProofs.Diagnostics.Specialization.Issued
-import ViveProofs.Exports.Emission
+import ViveProofs.Diagnostics.Debug.Export.Single
 
 /-! Trace the selected workers of an actual public native export back to the compiler input. -/
 namespace ViveProofs.Diagnostics.Debug
@@ -16,13 +15,14 @@ def kernels (r : Request) (input : Checked) := ((tables r input).mapSuccess Line
 
 /-- The stages used by one public export, with either single-root
     or shared table preparation, in its actual C translation unit. -/
-structure Receipt (files : Vive.Source.Files) (input : Checked) (req : Request) (root : String) (product : Vive.C.Export) where
+structure Receipt (files : Vive.Source.Files) (input : Checked) (req : Request) (root : String) (product : Vive.C.Export)
+    (mode : Selector := .group) where
   declarations : Vive.Frontend.SourceDeclarations
   loaded : Vive.Frontend.fromFiles files = .ok declarations
   checked : Vive.Core.check declarations.program = .ok input
   graph : Checked
   symbols : List (ProcInstance × String)
-  selected : input.reachableNamed root = .ok (graph,symbols)
+  selected : mode.select input root = .ok (graph,symbols)
   entry : Callable
   emission : Exports.Emission req input graph root entry product
   proc : CheckedProc
@@ -32,10 +32,10 @@ structure Receipt (files : Vive.Source.Files) (input : Checked) (req : Request) 
   definition : entry.lowering.definitions chosen (tables req input) (kernels req input)
     [entry.wrapper.code] = .ok product.unit.definitions
 
-theorem receive {r : Request} (compiled : Vive.Compiler.fromFiles files = .ok input) (made : r.emit input target = .ok output) :
-    Nonempty (Receipt files input r target output) := by
+private theorem make {mode : Selector} (compiled : Vive.Compiler.fromFiles files = .ok input)
+    (selected : mode.select input target = .ok (graph,syms)) (emitted : Exports.Emission req input graph target entry out) :
+    Nonempty (Receipt files input req target out mode) := by
   obtain ⟨src,loaded,checked⟩ := Specialization.frontend compiled
-  obtain ⟨graph,syms,entry,selected,emitted⟩ := Exports.emission made
   have prep := emitted.prepared
   unfold Request.prepare Native.prepareCallable at prep
   obtain ⟨q,found,_⟩ := Result.bind_ok prep
@@ -46,9 +46,21 @@ theorem receive {r : Request} (compiled : Vive.Compiler.fromFiles files = .ok in
   obtain ⟨chosen,defs⟩ := emitted.definitions
   exact ⟨⟨src,loaded,checked,graph,syms,selected,entry,emitted,q,resolved,emitted.lowered resolved,chosen,defs⟩⟩
 
+theorem receive {r : Request} (compiled : Vive.Compiler.fromFiles files = .ok input) (made : r.emit input target = .ok output) :
+    Nonempty (Receipt files input r target output) := by
+  obtain ⟨graph,syms,entry,selected,emitted⟩ := Exports.emission made
+  exact make compiled selected emitted
+
+theorem receive_single (compiled : Vive.Compiler.fromFiles files = .ok input)
+    (made : renderExport input target symbol trusted placement policy options = .ok out) :
+    Nonempty (Receipt files input (single symbol trusted placement policy options) target out .direct) := by
+  obtain ⟨graph,entry,choice,emission⟩ := single_emission made
+  obtain ⟨syms,selected⟩ := named choice
+  exact make compiled selected emission
+
 namespace Receipt
 variable {files : Vive.Source.Files} {input : Checked} {req : Request} {root : String} {out : Vive.C.Export}
-  (r : Receipt files input req root out)
+  {mode : Selector} (r : Receipt files input req root out mode)
 
 def plan := r.entry.lowering.planWorkers ((tables req input).words r.entry.lowering.graph) (kernels req input)
 
@@ -66,7 +78,7 @@ theorem indexed (member : w ∈ r.plan.workers) : ContextCalls.Indexed r.graph w
 
 theorem recorded (member : w ∈ r.plan.workers) : Specialization.Recorded r.declarations.program input root w.proc := by
   obtain ⟨base,original,id_,pc⟩ := r.indexed member
-  have pos := Specialization.reachableNamed r.checked r.selected original
+  have pos := positions r.checked r.selected original
   exact pos.copy pc.width (by rw [id_]) (by rw [id_])
 
 /-- Every explicit fault in the final optimizer graph, prior to the
@@ -75,7 +87,7 @@ theorem recorded (member : w ∈ r.plan.workers) : Specialization.Recorded r.dec
 theorem fault {pc : Nat} (member : w ∈ r.plan.workers) (hit : w.proc.code[pc]? = some .fault) :
     Nonempty (Specialization.Source files input root w.proc.decl pc) := by
   obtain ⟨base,original,renamed,positions⟩ := r.indexed member
-  obtain ⟨cmd⟩ := Specialization.reachable_fault r.checked r.selected original (positions.fault hit)
+  obtain ⟨cmd⟩ := cause r.checked r.selected original (positions.fault hit)
   have hdr : Clone.Header base.decl w.proc.decl := by rw [renamed]; exact ⟨rfl,rfl,rfl⟩
   exact (cmd.move hdr (by rw [renamed])).sourceOf r.loaded
 

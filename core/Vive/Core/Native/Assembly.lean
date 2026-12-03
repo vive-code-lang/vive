@@ -26,7 +26,7 @@ private def dispatch (features : List Assembly.Feature) : List String := Id.run 
      "  }", "  if (capability != 2) break;", "#endif"]
 
 private def Emitter.instructions (e : Emitter) (v : Assembly.Variant) : List String := Id.run do
-  let used := v.instructions.toList.flatMap (fun line => Assembly.operands line.toList)
+  let used := v.references?.getD []
   let mut inputs := []
   let mut outputs := []
   let mut declarations := []

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Bytes.Model
+import Vive.Core.Reference.Library.Bytes.Paint
 import Vive.Core.Reference.Library.Body
 import Vive.Core.Reference.Library.Adapter.Proof
 
@@ -84,7 +85,7 @@ private theorem done (k : Certificate proc) (v : ByteView) (b : UInt64) :
 private def stage (v : ByteView) (m : Memory) (b : UInt8) (i j : Nat) :=
   if j < i then b else byte m v j
 
-private theorem loop (k : Certificate proc) (valid : valid mem v) (size : sized v) (b : UInt8)
+private theorem loop (k : Certificate proc) (valid : Backed mem v) (size : sized v) (b : UInt8)
     (left : Nat) (end_ : i+left = v.length) (partial_ : Edited v mem current (stage v mem b i)) :
     ∃ final, Edited v mem final (fun _ => b) ∧
       Returns p policy (4*left+3) ⟨proc,5,work v b.toUInt64 i⟩ current true (outputs v b.toUInt64) final := by
@@ -96,7 +97,7 @@ private theorem loop (k : Certificate proc) (valid : valid mem v) (size : sized 
   | succ n ih =>
     have inside : i < v.length := by omega
     have next : Edited v mem (write current v i b) (stage v mem b (i+1)) := by
-      apply (partial_.write valid inside b).agrees
+      apply (partial_.write (valid.nonempty inside) inside b).agrees
       intro j _
       simp only [stage]
       split <;> split <;> first | rfl | omega | (split <;> first | rfl | omega)
@@ -106,12 +107,17 @@ private theorem loop (k : Certificate proc) (valid : valid mem v) (size : sized 
 
 /-- Every selected byte is set to the input; all other bytes and
     allocator state stay fixed. The returned word is the selected length. -/
-theorem Certificate.fills (k : Certificate proc) (valid : valid mem v) (size : sized v) (b : UInt8) :
+theorem Certificate.forView (k : Certificate proc) (valid : Backed mem v) (size : sized v) (b : UInt8) :
     ∃ final, Edited v mem final (fun _ => b) ∧
       Returns p policy (steps v) (frame proc (inputs v b.toUInt64)) mem true (outputs v b.toUInt64) final := by
   obtain ⟨final,updated,slots,ran,pref⟩ := loop (p := p) (policy := policy) k valid size b v.length
     (i := 0) (by omega) ((Edited.same v mem).agrees (by simp [stage]))
   exact ⟨final,updated,slots,(setup k v b).trans ran,pref⟩
+
+theorem Certificate.fills (k : Certificate proc) (valid : valid mem v) (size : sized v) (b : UInt8) :
+    ∃ final, Edited v mem final (fun _ => b) ∧
+      Returns p policy (steps v) (frame proc (inputs v b.toUInt64)) mem true (outputs v b.toUInt64) final :=
+  k.forView (.inr valid) size b
 
 /-- A word outside the Byte domain refuses before accessing any element,
     regardless of the view length or memory. -/
