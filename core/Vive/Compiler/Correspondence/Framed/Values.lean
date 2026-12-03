@@ -1,22 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.CallResults
+import Vive.Compiler.Correspondence.Framed.Membership
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token Site Comparison)
-
-def predicate (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (negate := false) : Read Unit := do
-  let s ← get
-  let p := Surface.Frame.Predicate.mk operator negate lhs rhs s.program.commands.size route
-  set {s with program := {s.program with predicates := s.program.predicates.push p}}
-
-private def choose (token : Token) (cmp : Comparison) (a b : String) (dst : Option String)
-    (yes no : Nat := 1) : Read String := do
-  let out ← result dst
-  let (op, x, y) := cmp.operands a b
-  let (pass, fail) := if cmp.reversed then (no, yes) else (yes, no)
-  predicate token.text a b (.select out yes no)
-  effect token.toSite ("select." ++ op) [out, x, y, toString pass, toString fail]
-  return out
 
 private def intrinsic (ctx : Context) (n : String) :=
   ctx.source.body.logical.isSome && !(ctx.calls.contains n) &&
@@ -42,71 +28,82 @@ private def application (token : Token) (args : List Input) (dst : Option String
     let d ← arg.eval dst
     if dst.isSome then return d else return ← boolWord token.toSite d
   if intrinsic ctx target then
-    let mut remaining := args.countP fun x => mayWrite x.term
-    let mut reads := #[]
-    for arg in args do
-      if mayWrite arg.term then remaining := remaining - 1
-      let x ← boolWord arg.term.site (← arg.eval none)
-      reads := reads.push (← hold arg.term x (remaining != 0))
-    consumes reads.toList
-    return ← builtin token.toSite target (reads.toList.map (·.saved)) dst
+    return ← builtin token.toSite target (← inputWords args) dst
   let some callee ← callee? token | throw s!"unknown value constructor '{token.text}'"
   match ← callee.bind args (dst.map (fun n => [.place n])) with
   | [out] => return out
   | [] => return ""
   | _ => throw "expected one call result"
 
-/-- Inspect the source operands from left to right. Each checked action
-    has a refusal edge to the current handler. The terms of a binary
-    operator share the ordinary word semantics and its overflow proof. -/
-def value (e : Expr) (dst : Option String := none) : Read String := do
-  match e with
-  | .propagate _ v => value v dst
-  | .name n => put n.toSite dst (← name n.text)
-  | .literal site n => put site dst (toString n)
-  | .boolean site b =>
-    if let some d := dst then
-      if (← typeOf d) == some "bool" then
-        effect site "bool-set" [d, toString b]
-        return d
-    put site dst (if b then "1" else "0")
-  | .field .. => projection e dst
-  | .index (.call t args) site i =>
-    let mut given := #[]
-    for arg in args do given := given.push (Input.mk arg (fun d => value arg d))
-    let [order] := given.toList | throw "expected one packed order"
-    let out ← result dst
-    let endian ← hold order.term (← boolWord order.term.site (← order.eval none)) (mayWrite i)
-    let index ← boolWord i.site (← value i none)
-    consumes [endian]
-    packed site t.text endian.saved fun base fmt =>
-      effect site "bytes.read" [out, base, index, fmt] .propagate
-    return out
-  | .index base site i => load site base (value i none >>= boolWord i.site) dst
-  | .unary token arg =>
-    match token.text with
-    | "&" => borrow token.toSite arg dst
-    | "move" => move token.toSite arg dst
-    | "-" => arithmetic token "0" (← boolWord arg.site (← value arg none)) dst
-    | "!" =>
-      let x ← boolWord arg.site (← value arg none)
-      choose {token with text := "=="} ⟨.eq, false, false⟩ x "0" dst 1 0
-    | other => throw s!"unsupported unary operator '{other}'"
-  | .binary token left right =>
-    let a ← boolWord left.site (← value left none)
-    let held ← hold left a (mayWrite right)
-    let b ← boolWord right.site (← value right none)
-    consumes [held]
-    if let some cmp := Surface.comparison? token.text then
-      return ← choose token cmp held.saved b dst 1 0
-    arithmetic token held.saved b dst
-  | .call token args =>
-    let mut given := #[]
-    for arg in args do given := given.push (Input.mk arg (fun d => value arg d))
-    application token given.toList dst
+private def invokeTerm (e : Expr) (t : Token) (args : List Term) : Term :=
+  let inputs := args.map Term.toInput
+  if let some (subject, members) := members? t.text inputs then
+    decision e (members.decision t.toSite subject)
+  else if t.text == "if word" then
+    scalar e fun dst => do
+      let [test, yes, no] := args | throw "expected a ternary conditional"
+      conditional t.toSite test yes.toInput no.toInput dst
+  else scalar e (application t inputs)
 
-  | _ => throw s!"unsupported value at line {e.site.line}"
+private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
+  if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
+  else if let some cmp := Surface.comparison? t.text then
+    compareTerms e t cmp lhs.toInput rhs.toInput
+  else scalar e fun dst => do
+    let (x, y) ← lhs.toInput.pair rhs.toInput
+    arithmetic t x y dst
+
+private def unary (e : Expr) (t : Token) (x : Term) : Term :=
+  if t.text == "!" then negation e x
+  else scalar e fun dst => do
+    match t.text with
+    | "&" => borrow t.toSite x.term dst
+    | "move" => move t.toSite x.term dst
+    | "-" => arithmetic t "0" (← x.toInput.word) dst
+    | other => throw s!"unsupported unary operator '{other}'"
+
+private def readPacked (site : Site) (path : String) (args : List Input) (index : Input)
+    (dst : Option String) : Read String := do
+  let [order] := args | throw "expected one packed order"
+  let out ← result dst
+  let (endian, i) ← order.pair index
+  packed site path endian fun base fmt =>
+    effect site "bytes.read" [out, base, i, fmt] .propagate
+  return out
+
+/-- Fold the expression syntax to its value and conditional readings.
+    Each binary decision selects which continuation can inspect the next
+    term. Arithmetic and calls capture inputs in their written order. -/
+def term (e : Expr) : Term :=
+  match e with
+  | .propagate _ arg => scalar e (term arg).eval
+  | .name n => scalar e fun dst => do put n.toSite dst (← name n.text)
+  | .literal site n => scalar e fun dst => put site dst (toString n)
+  | .boolean site b => scalar e fun dst => assignBool site dst b
+  | .field .. => scalar e (projection e)
+  | .index (.call t args) site i =>
+    let given := args.map fun a => (term a).toInput
+    scalar e (readPacked site t.text given.toList (term i).toInput)
+  | .index base site i => scalar e (load site base (term i).toInput.word)
+  | .unary t arg => unary e t (term arg)
+  | .binary t lhs rhs => binary e t (term lhs) (term rhs)
+  | .call t args => invokeTerm e t (args.map term).toList
+  | _ => scalar e fun _ => throw s!"unsupported value at line {e.site.line}"
 termination_by sizeOf e
+
+def value (e : Expr) (dst : Option String := none) := (term e).eval dst
+
+def word (e : Expr) := (term e).toInput.word
+
+def pair (a b : Expr) := (term a).toInput.pair (term b).toInput
+
+def branch (e : Expr) := (term e).branch
+
+def literalGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := do
+  let .call token args := arg | return false
+  let inputs := args.toList.map fun e => (term e).toInput
+  let some (subject, members) := members? token.text inputs | return false
+  members.guard? token.toSite subject fail negated
 
 def invocation : Expr → Option (Token × Array Expr)
   | .call t args => some (t, args)
@@ -118,16 +115,8 @@ def invocation : Expr → Option (Token × Array Expr)
 def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
   let some (token, args) := invocation e | return false
   let some callee ← callee? token | return false
-  let given := args.toList.map fun e => Input.mk e (fun d => value e d)
+  let given := args.toList.map fun e => (term e).toInput
   discard <| callee.bind given dest
   return true
-
-def word (e : Expr) := value e >>= boolWord e.site
-
-def pair (left right : Expr) : Read (String × String) := do
-  let x ← hold left (← word left) (mayWrite right)
-  let y ← word right
-  consumes [x]
-  return (x.saved, y)
 
 end Vive.Compiler.Correspondence.Framed

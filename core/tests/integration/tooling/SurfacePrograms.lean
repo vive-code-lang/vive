@@ -264,9 +264,14 @@ fn count val first last -> n
 fn swap bytes:mutbytes, big i j -> result
   x = bytes.u16(big)[i]?
   bytes.u16(big)[j] = x
-  return x"
+  return x
+fn includes val x -> result
+  guard x in 0..255
+  y = x in \"abcd\" || x in [3, 4]
+  return if y then 1 else 0"
   framedEdits (fileCatalog loops q) q
-    [("count", "break", "continue"), ("count", "last", "first"), ("swap", "big", "j")]
+    [("count", "break", "continue"), ("count", "last", "first"), ("swap", "big", "j"),
+      ("includes", "255", "254"), ("includes", "||", "&&")]
 
 private def callSyntax := "places: word
 
