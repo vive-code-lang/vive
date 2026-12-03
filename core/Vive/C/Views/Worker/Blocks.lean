@@ -109,7 +109,7 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
   match ← Packed.failure t.refusal (Packed.locals get offset arg) with
   | some label => return ⟨label,s,m⟩
   | none => t.apply profile vars s m offset arg
-def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) : Option Status := do
+def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .call _ => none
   | .ret ok => return .returned ok s m
@@ -120,11 +120,11 @@ def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) : Option Status 
   | .branch e y n =>
     let ok ← test (lookup vars s) e
     return .running ⟨if ok then y else n,s,m⟩
-  | .packed t => return .running (← Views.packed Packed.portable vars s m t)
+  | .packed t => return .running (← Views.packed host vars s m t)
   | .byte guard t => return .running (← access vars guard t s m)
 
-def step (w : Worker) (current : Frame) : Status :=
-  ((w.fetch current.label).bind (Block.eval w.vars current.slots current.heap)).getD .undefined
+def step (w : Worker) (current : Frame) (host : ByteIO.Host := Packed.portable) : Status :=
+  ((w.fetch current.label).bind (fun b => Block.eval w.vars current.slots current.heap b host)).getD .undefined
 
 def run (w : Worker) (fuel : Nat) (f : Frame) : Status := match fuel with
   | 0 => .running f
