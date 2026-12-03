@@ -4,6 +4,8 @@ import ViveProofs.Scheduling.Admission.Possibilities
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
+variable {α : Type} [Origin α] {src : Result α}
+
 open Vive.Compiler.Correspondence.Lexical (Packet resolveFiles resolveText)
 open Vive.Compiler.Correspondence.Lexical.Borrowed (Actuals)
 open Vive.Runtime.Service (RunOptions)
@@ -11,7 +13,7 @@ open Interleaving
 
 /-- Outcomes of the parsed source under any first denied launch,
     including the case that every reached launch is admitted. -/
-def SourceResult (source : Result Vive.Surface.Frontend) (name : String) (policy : RunPolicy)
+def SourceResult (source : Result α) (name : String) (policy : RunPolicy)
     (args : Actuals) (mem : Memory) (v : Option Packet) (final : Memory) :=
   ∃ front keys, source = .ok front ∧ observations front name = .ok keys ∧
     ∃ missed, Pattern keys missed ∧ Produced source name policy missed args mem v final

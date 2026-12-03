@@ -25,6 +25,7 @@ structure Member (p : Checked) (texts : List String) where
   body : Typing.body proc
   callback : proc.decl.callback.isNone
   linked : C.Views.linked definition.worker
+  params : ∀ v ∈ definition.worker.params, v.word32 = false
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
 
@@ -33,8 +34,9 @@ def labeled (f : Member p texts) (pc : Nat) := (f.worker.fetch (C.label pc)).isS
 def member (p : Checked) (t : Index texts) (key : Key) : Result (Member p texts) :=
   match h : p.findProc? key.1,t.worker key.2 with
   | some q,some ⟨d,seen⟩ =>
-    if good : ViewC.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.linked d.worker then
-      .ok ⟨key,q,h,d,(C.Views.Program.resolved t _).symm.trans seen,good.1,good.2.1,good.2.2.1,good.2.2.2⟩
+    if good : ViewC.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.linked d.worker ∧
+        ∀ v ∈ d.worker.params, v.word32 = false then
+      .ok ⟨key,q,h,d,(C.Views.Program.resolved t _).symm.trans seen,good.1,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2⟩
     else .error s!"{key.1}: unsupported byte worker layout"
   | none,_ => .error s!"{key.1}: missing worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"

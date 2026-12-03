@@ -51,6 +51,8 @@ structure FunctionDecl where
   exits : Array ExitDecl := #[]
   body : FunctionBody := .signature
   bodySpan : Option (Token × Token) := none
+  /-- The original explicit bound of a body paired with a separate callable declaration. -/
+  implementationEffects : Option (Array Token) := none
   deriving Inhabited, Repr
 
 inductive DeclValue where

@@ -94,7 +94,7 @@ def Check.nestedPositions (p : Program) (d : Proc) (s : Live) (wrapper root : Na
 
 /-- A payload may borrow through an intermediate projection. Every path
     must reach the one view that remains live when this value changes hands. -/
-private def checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (fields : List Nat)
+def Check.checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (fields : List Nat)
     (kind : String) : Result Unit := do
   for i in fields do
     if (scope.slot i).ty.isLoan && !CoveredBy.accepts (fun i => (scope.slot i).ty.isLoan) s [root] i then
@@ -218,7 +218,11 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     fresh dst; read src
     if (slot dst).ty == .mutbytes then available src
     pure (s.set! dst (← borrowState d s dst src))
-  | .returnOctets .. => return (s,s)
+  | .returnOctets view root _ =>
+    unless s[view]! == .borrowed root do
+      throw s!"'{(slot view).name}' must hold the octet loan of '{(slot root).name}'"
+    read root
+    return (s,s)
   | .endLoans loans => unchanged do
     let rest := loans.foldl (fun live i => mark live i false) s
     for i in loans do

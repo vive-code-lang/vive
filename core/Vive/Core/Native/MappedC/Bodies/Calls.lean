@@ -18,7 +18,8 @@ instance : Decidable (supplies r xs call f) := by unfold supplies; split <;> inf
 
 def passes (source dest : Context) (r : Row) (xs : List Nat) (call : Invocation) :=
   call.form dest.worker ∧ call.args.map Actual.slot = xs ∧ xs.length = dest.proc.decl.args.length ∧
-  xs.map source.sort = dest.proc.decl.args.map (logical ∘ (·.ty)) ∧
+  (xs.map source.sort = dest.proc.decl.args.map (logical ∘ (·.ty)) ∧
+    xs.map (Vive.C.Mapped.Body.Vars.type? source.worker.vars) = dest.worker.params.map (some ∘ (·.ty))) ∧
   (∀ arg ∈ call.args, arg.pointer = true ∨ ∃ fact ∈ r, fact.1 = arg.slot) ∧
   (∀ fact ∈ inputs dest.proc, supplies r xs call fact)
 

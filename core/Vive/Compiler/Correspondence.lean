@@ -13,7 +13,7 @@ import Vive.Compiler.Correspondence.Marked.Report
 import Vive.Compiler.Correspondence.Operation.Report
 import Vive.Compiler.ProofReport
 import Vive.Surface.Annotation
-import Vive.Compiler.Correspondence.Lexical.Services.Verifier
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Report
 import Vive.Compiler.Correspondence.Lexical.Owned.Report
 
 /-! Optional translation validation for the actual inputs of a coverage query.
@@ -124,7 +124,10 @@ private def lexical (catalog : Catalog) (input graph : Checked) (named : Selecti
   match proof with
   | .error _ =>
     match Lexical.Borrowed.certifyClient catalog input graph named q.decl.name with
-    | .error why => Lexical.Owned.fallback catalog graph named q types why
+    | .error why => match Lexical.HostFrame.report catalog input graph named q <|>
+        Lexical.Borrowed.nominalReport catalog input graph named q with
+      | some proved => proved
+      | none => Lexical.Owned.fallback catalog graph named q types why
     | .ok _ => equivalent ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward",
         "Lexical.Borrowed.Certificate.locality","Lexical.Borrowed.Certificate.exchange"]
       ["Each finite lexical result or refusal agrees with the selected worker, including the complete final memory",
@@ -299,6 +302,8 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.inspectOperand_scope","Framed.Condition.Evaluation.interpreted","Framed.Condition.Leaf.Run.original",
         "Framed.Condition.Answers.join_iff","Framed.Condition.Leaf.Run.tested",
         "Framed.Callee.recorded","Framed.Body.Properties.invocation","Framed.InvocationPlan.Targets.selected",
+        "Framed.InvocationPlan.Timeline.issued","Framed.InvocationPlan.Issued.reference","Framed.Arguments.observed",
+        "Framed.Address.Valid.place","Framed.Address.Restored.worker","Framed.InvocationPlan.Valid.worker",
         "Framed.InvocationPlan.Timeline.supplied","Framed.InvocationPlan.Timeline.worker",
         "Frame.Expansion.ordered_operands","Frame.Expansion.at_call","Frame.ReadUse.Timeline.worker",
         "Frame.Expansion.word","Frame.Predicate.Valid.branch"]
@@ -308,8 +313,10 @@ private def framed {v : Selection.Validation src linked graph named root}
          "A returning caller visiting a recorded word-list, literal byte-set or interval membership test with evaluated inputs passes the continuation selected by membership in the original set",
          "Each written for header in the active lexical body corresponds in order to a checked typed traversal",
          "For each recorded logical call, the selected worker receives unmarked word names at the declared input positions with their values from the ordered lexical reads",
+         "An explicit shared reference to a whole place reaches the worker with the value of its owner at the loan’s lexical evaluation, in the same order as scalar arguments",
+         "Explicit edit and move of a named whole place pass its invocation-time contents and restore its last corresponding slot in the reply",
          "For either logical call exit with a result plan, a returning caller passes the point where each destination holds its last corresponding reply value and unbound fresh refusal results are vacant",
-         "Each explicit logical return or fail with one operand per declared destination has ordered evaluation and publication prefixes carrying its final named results",
+         "Each nonempty logical return or fail with one operand per declared destination has ordered evaluation and publication prefixes carrying its final named results",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
         ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",
          "Expression parsing, types, record layouts and named Core primitive resolution",

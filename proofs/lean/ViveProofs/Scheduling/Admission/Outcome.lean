@@ -5,6 +5,8 @@ import ViveProofs.Scheduling.Admission.Check
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
+variable {α : Type} [Origin α] {src : Result α}
+
 open Vive.Compiler.Correspondence.Lexical (Packet emitted resultWidth Denials)
 open Vive.Compiler.Correspondence.Lexical.Borrowed (Actuals aligned returned Formals)
 open Vive.Compiler.Correspondence.Tasks.History (Recorded)
@@ -12,18 +14,18 @@ open Vive.Compiler.Correspondence.Scheduling (driven)
 open ViveProofs.Expressions
 open Interleaving
 
-variable {c : Views.Certificate src compiled root target} {mask : Mask} {driver : Hosted.Driver σ}
+variable {c : Translation src compiled root target} {mask : Mask} {driver : Hosted.Driver σ}
 
-def boot (c : Views.Certificate src compiled root target) (args : Actuals) (mem : Memory) :=
+def boot (c : Translation src compiled root target) (args : Actuals) (mem : Memory) :=
   let q := c.lexical.entry.proc
   Runnable.boot q (Lexical.arguments q args) mem
 
-def Produced (src : Result Vive.Surface.Frontend) (name : String) (policy : RunPolicy) (declined : Denials)
+def Produced (src : Result α) (name : String) (policy : RunPolicy) (declined : Denials)
     (xs : Actuals) (mem : Memory) (answer : Option Packet) (final : Memory) :=
-  ∃ program, Vive.Compiler.Correspondence.Lexical.Borrowed.Program.resolved src = .ok program ∧
+  ∃ program, src.map Origin.program = .ok program ∧
     (program.serial policy declined).produces name xs mem answer final
 
-def Answer (c : Views.Certificate src compiled root target) (declined : Denials) (policy : RunPolicy)
+def Answer (c : Translation src compiled root target) (declined : Denials) (policy : RunPolicy)
     (xs : Actuals) (mem : Memory) (stop : Machine.Stop) (final : Memory) :=
   ∃ v slots, Produced src root policy declined xs mem v final ∧ stop = .returned v.isSome slots ∧
     emitted xs.length (resultWidth c.lexical.entry.proc) v slots ∧ returned xs slots

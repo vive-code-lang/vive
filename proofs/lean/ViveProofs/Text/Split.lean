@@ -134,4 +134,20 @@ theorem splitOn_two (s : String) (sep : Char) :
       s.toList = a.toList ++ sep :: b.toList ∧ sep ∉ a.toList ∧ sep ∉ b.toList := by
   rw [splitOn_iff,Delimited.two]
 
+theorem Delimited.initial (fields : Delimited sep chars parts) :
+    parts.head! = String.mk (chars.takeWhile (· != sep)) := by
+  have plain (xs : List Char) (no : sep ∉ xs) : ∀ c ∈ xs, c != sep := by
+    intro c mem
+    exact bne_iff_ne.mpr (fun eq => no (eq ▸ mem))
+  cases fields with
+  | last no =>
+    have same := List.takeWhile_append_of_pos (l₂ := []) (plain _ no)
+    simp only [List.append_nil,List.takeWhile_nil] at same
+    rw [same]; rfl
+  | more no rest => rw [List.takeWhile_append_of_pos (plain _ no)]; simp; rfl
+
+theorem splitOn_head (s : String) (sep : Char) :
+    (s.splitOn (String.singleton sep)).head! = String.mk (s.toList.takeWhile (· != sep)) :=
+  ((splitOn_iff _ _).mp rfl).initial
+
 end ViveProofs.Text

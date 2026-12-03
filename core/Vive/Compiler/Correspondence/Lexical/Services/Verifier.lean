@@ -16,26 +16,26 @@ def Verifier.supply (p : Program) (v : Lexical.Verifier p) (impl : Contracts) :
   calls := fun n => (v.calls n).filter fun k => (p k).isSome
   size := v.size
 
-def certifyContracts (c : Catalog) (impl : Contracts) (graph : Checked) (named : Selection.Names) (root : String) :
-    Result (Certificate ((Program.catalog c).supply impl) graph root root) :=
-  verify (Verifier.supply (Program.catalog c) (catalogVerifier c) impl) graph (physical named) root root
+def certifyContracts (c : Catalog) (impl : Contracts) (graph : Checked) (named : Selection.Names) (root : String)
+    (enabled := false) (nominal := false) : Result (Certificate ((Program.catalog c).supply impl) graph root root [] enabled nominal) :=
+  verify (Verifier.supply (Program.catalog c) (catalogVerifier c) impl) graph (physical named) root root [] enabled nominal
 
 def Program.linked (front : Surface.Frontend) (env : Services.Declarations) :=
   (Program.ofModule front.checked).supply (Services.supplied front env)
 
 def certifyLinked (front : Surface.Frontend) (env : Services.Declarations) (graph : Checked)
-    (named : Selection.Names) (root target : String) :
-    Result (Certificate (Program.linked front env) graph root target) := do
+    (named : Selection.Names) (root target : String) (enabled := false) :
+    Result (Certificate (Program.linked front env) graph root target [] enabled) := do
   let p := Program.ofModule front.checked
   let (reader,symbol) ← frontendVerifier front named
-  verify (Verifier.supply p reader (Services.supplied front env)) graph symbol root target
+  verify (Verifier.supply p reader (Services.supplied front env)) graph symbol root target [] enabled
 
 def Program.client (c : Catalog) (input : Checked) :=
   (Program.catalog c).supply (Services.declared c input)
 
-def certifyClient (c : Catalog) (input : Checked) (graph : Checked) (named : Selection.Names) (root : String) :
-    Result (Certificate (Program.client c input) graph root root) :=
-  certifyContracts c (Services.declared c input) graph named root
+def certifyClient (c : Catalog) (input : Checked) (graph : Checked) (named : Selection.Names) (root : String)
+    (enabled := false) (nominal := false) : Result (Certificate (Program.client c input) graph root root [] enabled nominal) :=
+  certifyContracts c (Services.declared c input) graph named root enabled nominal
 
 end Borrowed
 

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Concurrency.Interference.Residency.Replay
 import ViveProofs.Concurrency.Interference.Sites
 import ViveProofs.Concurrency.Interference.Writes
 import ViveProofs.Concurrency.Confluence.Graph
@@ -48,22 +49,32 @@ theorem offers {a : Thread} (rights : Hosted.rights p a.frame.proc) (write : a.w
   simp only [permit.2,Interleaving.Objects.scale,covers,Nat.mul_one,true_and,Confluence.Field.start]
   omega
 
-/-- One descriptor (even an empty one) can name any resident region. -/
-def Occupied (m : Memory) := ∀ r, r < m.regions.size → valid m ⟨r,0,0⟩
+private theorem fit_index {q : CheckedProc} {i : Nat} (h : Schedule.descriptor q i) : i < q.decl.args.length := by
+  by_cases ok : i < q.decl.args.length
+  · exact ok
+  · have abs : q.decl.args[i]? = none := List.getElem?_eq_none_iff.mpr (Nat.le_of_not_gt ok)
+    simp [Schedule.descriptor,abs] at h
 
-theorem Occupied.host (initial : m.vacantRegions = {}) : Occupied m := by
-  intro r hr
-  exact ⟨hr,Nat.zero_le _,by simp [initial]⟩
+/-- A single editable input needs no address-separation premise
+    when each other supplied formal is a value. -/
+def isolatedInput (q : CheckedProc) := decide (∀ i j : Fin q.decl.args.length, Hosted.Incompatible q i.val q j.val → i = j)
 
-theorem compatible {p : Checked} {m : Memory} (exists_ : Occupied original)
+theorem isolatedArgs (ok : isolatedInput q) : Hosted.ExclusiveArgs rs q slots := by
+  intro i j ne inc _ _ _ _ _ _
+  obtain ⟨pair_,r⟩ := Bool.and_eq_true_iff.mp inc
+  obtain ⟨l,_⟩ := Bool.and_eq_true_iff.mp pair_
+  have key := of_decide_eq_true ok ⟨i,fit_index l⟩ ⟨j,fit_index r⟩ inc
+  exact ((ne.resolve_left Bool.false_ne_true) (congrArg Fin.val key)).elim
+
+theorem compatible {p : Checked} {m original : Memory}
     (size : m.regions.size = original.regions.size)
-    (tree : Hosted.Workers p original (Hosted.Isolated p.records) t)
+    (tree : Hosted.Workers p (Residency.fill original) (Hosted.Isolated p.records) t)
     (right : ∀ a ∈ leaves (job t), Hosted.rights p a.frame.proc) : Pairs (Compatible m) t := by
   intro xs ys a b one two ne x y hx hy loc reg i j same
   have A := offers (right _ (present one)) hx i
   have B := offers (right _ (present two)) hy j
   rw [←reg,←same] at B
-  have memory := exists_ _ (size ▸ loc)
+  have memory := Residency.present (m := original) (size ▸ loc)
   exact (ne (tree.exclusive memory one two A B)).elim
 
 private theorem count (xs : List Confluence.Field) (m : Memory) :
@@ -78,7 +89,7 @@ private theorem count (xs : List Confluence.Field) (m : Memory) :
 theorem writing {scope : Hosted.Certificate src p name} (profile : Confluence.covers p)
     (grants : Hosted.permissions p scope.frame.names) (plan : Hosted.Partitions p scope.frame.names)
     (typed : FrameOccupancy.Composition.Inputs p.records scope.proc.decl args)
-    (apart : Hosted.ExclusiveArgs p.records scope.proc args) (occupied : Occupied m)
+    (apart : Hosted.ExclusiveArgs p.records scope.proc args)
     (ready : Runnable.Progress p cfg policy scope.proc args m Hosted.closed () (fun _ _ => true)) :
     Connection (Source.entry p cfg policy scope.proc args m) := by
   refine ⟨ready,?_⟩
@@ -92,8 +103,10 @@ theorem writing {scope : Hosted.Certificate src p name} (profile : Confluence.co
     have good := List.all_eq_true.mp all
     have eq := (Confluence.project good ran).2.performs good
     have size : w.memory.regions.size = m.regions.size := by rw [eq,count]; rfl
-    have tree := Hosted.stockSeparated (c := scope) typed grants plan apart ran
-    have isolation : Pairs (Compatible w.memory) t := compatible occupied size tree (fun a h => Hosted.has_rights grants (active a h).1)
+    have again := Residency.run (fun _ mem => Confluence.accepts.mono (mode := fun _ => Confluence.instruction)
+      (good _ mem) (fun _ _ fit => Bool.or_eq_true_iff.mpr (.inl fit))) ran
+    have tree := Hosted.stockSeparated (c := scope) typed grants plan apart again
+    have isolation : Pairs (Compatible w.memory) t := compatible size tree (fun a h => Hosted.has_rights grants (active a h).1)
     apply pairs
     exact fun one two ne => Commute.stores (ok _ (present one)) (ok _ (present two)) (isolation one two ne)
 

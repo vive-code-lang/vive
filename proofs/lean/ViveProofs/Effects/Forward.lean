@@ -57,6 +57,7 @@ structure Checked (ds : Declarations) (key : String) (fn : FunctionDecl)
   extends_ : Extends initial final
   restored : ∀ n, final.active.contains n = initial.active.contains n
   stored : Alias ds key → final.resolved[key]? = some fn
+  writes : ∀ k ∈ final.resolved, k ∈ initial.resolved ∨ Alias ds k
 
 theorem checked (start : Records ds st) (ok : resolveForward ds n st = .ok (fn,out)) :
     Checked ds n fn st out := by
@@ -64,7 +65,7 @@ theorem checked (start : Records ds st) (ok : resolveForward ds n st = .ok (fn,o
   | case1 name st f hit _ =>
     rw [resolveForward,hit] at ok
     obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj ok)
-    exact ⟨start _ _ hit,start,fun _ _ => id,fun _ => rfl,fun _ => hit⟩
+    exact ⟨start _ _ hit,start,fun _ _ => id,fun _ => rfl,fun _ => hit,fun _ m => .inl m⟩
   | case2 name st fresh ih =>
     have miss : st.resolved[name]? = none := by
       cases h : st.resolved[name]? with
@@ -82,10 +83,10 @@ theorem checked (start : Records ds st) (ok : resolveForward ds n st = .ok (fn,o
         rename_i idle
         obtain ⟨⟨next,s⟩,called,ok⟩ := bind_ok ok
         obtain ⟨ready,filled,ok⟩ := bind_ok ok
-        obtain ⟨linked,seen,extended,restored,_⟩ := ih _ has _ idle start called
+        obtain ⟨linked,seen,extended,restored,_,writes⟩ := ih _ has _ idle start called
         obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj ok)
         have typed : Resolves ds name ready := .next has alias linked filled
-        refine ⟨typed,?_,?_,?_,fun _ => by simp⟩
+        refine ⟨typed,?_,?_,?_,fun _ => by simp,?_⟩
         · intro n fn read
           by_cases eq : name = n
           · subst n
@@ -103,9 +104,14 @@ theorem checked (start : Records ds st) (ok : resolveForward ds n st = .ok (fn,o
           · have miss : (name == n) = false := by simpa using eq
             have rev : (n == name) = false := by simpa using Ne.symm eq
             simp [miss,rev]
+        · intro k present
+          rcases Std.HashMap.mem_insert.mp present with new_|old
+          · cases beq_iff_eq.mp new_
+            exact .inr ⟨f,target,bs,has,alias⟩
+          · exact writes k old
       · rename_i terminal
         obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj ok)
-        refine ⟨.direct has terminal,start,fun _ _ => id,fun _ => rfl,?_⟩
+        refine ⟨.direct has terminal,start,fun _ _ => id,fun _ => rfl,?_,fun _ m => .inl m⟩
         rintro ⟨_,_,_,other,route⟩
         cases DeclValue.function.inj (has.symm.trans other)
         exact (terminal _ _ route).elim

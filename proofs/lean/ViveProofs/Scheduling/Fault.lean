@@ -21,7 +21,7 @@ def Occurred (p : Checked) (run : Run σ) (memory : σ → Memory)
 
 theorem Occurred.worker (h : Occurred p run memory start state ticks msg) :
     ∃ (q : CheckedProc) (pc : Nat), p.findProc? q.decl.name = some q ∧ q.code[pc]? = some .fault ∧
-      msg = s!"{(q.decl.body[pc]?.map (·.location)).getD q.decl.location}: fault in procedure '{q.decl.name}'" := by
+      msg = s!"{(q.decl.body[pc]?.map (·.location)).getD q.decl.location}: fault in procedure '{q.decl.sourceName}'" := by
   obtain ⟨_,_,_,_,_,_,_,_,w,_,_,raised⟩ := h
   exact ⟨w.frame.proc,w.frame.pc,raised.resolved,raised.site,raised.message⟩
 
@@ -108,7 +108,7 @@ theorem callable (found : p.findProc? name = some q) (uses : p.procs.any Capabil
 
 theorem Origin.worker (h : Origin p root args grants cfg policy fuel m msg) :
     ∃ (q : CheckedProc) (pc : Nat), p.findProc? q.decl.name = some q ∧ q.code[pc]? = some .fault ∧
-      msg = s!"{(q.decl.body[pc]?.map (·.location)).getD q.decl.location}: fault in procedure '{q.decl.name}'" := by
+      msg = s!"{(q.decl.body[pc]?.map (·.location)).getD q.decl.location}: fault in procedure '{q.decl.sourceName}'" := by
   obtain ⟨_,_,h⟩ := h
   exact h.worker
 

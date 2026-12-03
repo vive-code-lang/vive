@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.MappedC.Bodies.Local
 import Vive.Core.Reference.Machine
-import ViveProofs.ABI.Mapped.Bodies.Values
+import ViveProofs.ABI.Mapped.Bodies.Division
+import ViveProofs.ABI.Mapped.Bodies.Products
 import ViveProofs.ABI.Mapped.Bodies.Index
 import ViveProofs.ABI.Mapped.Bodies.Bounds
 
@@ -25,7 +26,7 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
     (site : w.proc.code[pc]? = some ins) (path : Path w policy pc s) (pair_ : Local schema w pc r ins b) :
     ∃ k next cells, (advance p policy ⟨w.proc,pc,s⟩ stack mem = .ok (.next ⟨w.proc,k,next⟩ stack mem) ∧
       RawStep w.proc policy pc s k next) ∧
-      b.execute space c = some ⟨Vive.C.label k,cells⟩ ∧ w.active k ∧
+      b.execute space c w.worker.vars = some ⟨Vive.C.label k,cells⟩ ∧ w.active k ∧
       next.size = w.proc.decl.slots.length ∧ Holds schema space mem (w.row k) cells next := by
   cases pair_ with
   | jump at_ => exact ⟨_,s,c,⟨by simp [advance,site,pure,Except.pure],.jump site⟩,rfl,at_.1,sized,current.restrict at_.2⟩
@@ -36,6 +37,12 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
   | drop live at_ =>
     exact ⟨_,_,c,ordinary site (dropped current live),rfl,at_.1,by simpa using sized,
       Holds.restrict (current.lost none) at_.2⟩
+  | product rule target =>
+    obtain ⟨logical,physical,ran,ok,sz,paired⟩ := product_step sized current rule
+    exact ⟨_,logical,physical,ordinary site ran,by simp [Block.execute,ok],target.1,sz.trans sized,paired.restrict target.2⟩
+  | divide checked =>
+    obtain ⟨flag,slots,cells,ran,jump,active,sz,paired⟩ := divide_step sized current checked
+    exact ⟨_,slots,cells,ordinary site ran,jump,active,sz,paired⟩
   | assign a valid at_ =>
     obtain ⟨x,y,ev,run_,paired⟩ := computes current a.computes
     have inside : a.dst < s.size := sized ▸ valid.1
@@ -49,6 +56,14 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
     cases flag with
     | false => exact ⟨_,s,c,ordinary site run_,by simp [Block.execute,ev],no.1,sized,current.restrict no.2⟩
     | true => exact ⟨_,s,c,ordinary site run_,by simp [Block.execute,ev],yes.1,sized,current.restrict yes.2⟩
+  | @folded x z op dir y n left right seen at_ =>
+    obtain ⟨a,_,lhs⟩ := current.word left
+    obtain ⟨b,_,rhs⟩ := current.word right
+    obtain ⟨_,visit⟩ := path.visit
+    have decided := Renderer.Words.Branches.decided seen visit lhs rhs
+    have took : runOp policy s mem (.cmp op x z) = .ok ⟨dir,s,mem⟩ := by
+      simp [runOp,lhs,rhs,decided,bind,Except.bind,pure,Except.pure]
+    exact ⟨_,s,c,ordinary site took,rfl,at_.1,sized,current.restrict at_.2⟩
   | @get src idx dst y n a valid yes no =>
     obtain ⟨v,i,atSrc,val,h⟩ := indexed current a dst
     split at h

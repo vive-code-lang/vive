@@ -32,18 +32,22 @@ private structure Group where
   lastSite : Nat
   count : Nat
 
-private structure Variant (decl : Proc) where
+private structure Variant (input : CheckedProc) where
   group : Group
   worker : CheckedProc
   residual : Nat
-  original : worker.decl = decl
+  original : worker.decl = input.decl
+  positions : Optimizer.SourcePC input.code worker.code
 
 /-- Private clone names can differ. The rest of the declaration, including
     the lexical name and every source row, comes from one input worker. -/
 def HasSource (g : Checked) (q : CheckedProc) :=
   ∃ p ∈ g.procs, q.decl = {p.decl with name := q.decl.name}
 
-private abbrev Sourced (g : Checked) := {q : CheckedProc // HasSource g q}
+def Indexed (g : Checked) (q : CheckedProc) :=
+  ∃ p ∈ g.procs, q.decl = {p.decl with name := q.decl.name} ∧ Optimizer.SourcePC p.code q.code
+
+private abbrev Sourced (g : Checked) := {q : CheckedProc // Indexed g q}
 
 private def issued (p : CheckedProc) : Nat :=
   (p.reachable.toOption.getD []).foldl (fun n (ins,_) => n + match ins with
@@ -82,14 +86,14 @@ private def groups (g : Checked) (root : String) : Std.HashMap String (List Grou
   for ((name,_),g) in index.toList do grouped := grouped.alter name fun gs => some ((gs.getD #[]).push g)
   return grouped.map fun _ gs => (gs.qsort (fun a b => a.lastSite > b.lastSite)).toList
 
-private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (original : Nat) : Option (Variant q.decl) := do
+private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (original : Nat) : Option (Variant q) := do
   guard (!group.arguments.isEmpty)
   let seed : SSA.Environment := Std.HashMap.ofList (group.arguments.map fun (i,n) => (SSA.Value.input i,n))
   let facts ← Optimizer.WordPropagation.analyze q inputs seed
   let worker := facts.materialize inputs
   let cost := issued worker
   guard (cost < original)
-  return ⟨group,worker,cost,facts.materialize_decl inputs⟩
+  return ⟨group,worker,cost,facts.materialize_decl inputs,facts.materialize_sites inputs⟩
 
 /-- Price a private calling context by constant-propagating its actual SSA
     inputs and counting the reachable operations in the residual worker.
@@ -117,7 +121,7 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
       work := work - q.code.size
       if let some v := residual? q inputs group original then variants := variants.push v
     let ranked := variants.qsort fun a b =>
-      let gain := fun (v : Variant q.decl) => v.group.count*(original-v.residual)
+      let gain := fun (v : Variant q) => v.group.count*(original-v.residual)
       gain a * b.residual > gain b * a.residual
     let mut budget := original
     for v in ranked do
@@ -132,13 +136,13 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
         while names.contains target do target := target ++ "_"
         names := names.insert target
         let worker := {v.worker with decl := {v.worker.decl with name := target}}
-        newWorkers := newWorkers.push ⟨worker,q,member,by simp [worker,v.original]⟩
+        newWorkers := newWorkers.push ⟨worker,q,member,by simp [worker,v.original],v.positions⟩
         for site in v.group.sites do redirect := redirect.insert (site.caller,site.pc) target
-      else replace := replace.insert name ⟨v.worker,q,member,by rw [v.original]⟩
+      else replace := replace.insert name ⟨v.worker,q,member,by rw [v.original],v.positions⟩
       chosen := chosen.insert target ⟨name,v.group.arguments,count,original,v.residual⟩
       budget := budget-charge
   if chosen.isEmpty then return ⟨g,{}⟩
-  let existing := g.procs.attach.map fun ⟨p,member⟩ => replace.getD p.decl.name ⟨p,p,member,rfl⟩
+  let existing := g.procs.attach.map fun ⟨p,member⟩ => replace.getD p.decl.name ⟨p,p,member,rfl,.refl _⟩
   let all := existing ++ newWorkers.toList
   let signatures := SSA.signatures (all.map (·.val.decl))
   let patched := Std.HashSet.ofList (redirect.toList.map (fun entry => entry.1.1))
@@ -151,19 +155,22 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
     return {p with graph := SSA.build p.decl changed signatures (inputs.getD · [])}
   return ⟨{g with procs},chosen⟩
 
-private def Retains (g : Checked) (p : Plan) := ∀ q ∈ p.graph.procs, HasSource g q
+private def Retains (g : Checked) (p : Plan) := ∀ q ∈ p.graph.procs, Indexed g q
 
 private theorem preserve {g : Checked} {test : Prop} [Decidable test] {rest : Plan}
     (kept : Retains g rest) : Retains g (if test then ⟨g,{}⟩ else rest) := by
   split
-  · exact fun q h => ⟨q,h,rfl⟩
+  · exact fun q h => ⟨q,h,rfl,.refl _⟩
   · exact kept
 
-private theorem patch (s : Sourced g) {test : Prop} [Decidable test] {graph : SSA.Graph} :
-    HasSource g (if test then {s.val with graph} else s.val) := by
-  split <;> exact s.property
+private theorem patch (s : Sourced g) {test : Prop} [Decidable test] (edits : Optimizer.SourcePC s.val.code code) :
+    Indexed g (if test then {s.val with graph := SSA.build s.val.decl code calls inputs} else s.val) := by
+  split
+  · obtain ⟨q,mem,src,prior⟩ := s.property
+    exact ⟨q,mem,src,(prior.trans edits).trans (.built ..)⟩
+  · exact s.property
 
-theorem source (member : q ∈ (prepare g root inputs).graph.procs) : HasSource g q := by
+theorem indexed (member : q ∈ (prepare g root inputs).graph.procs) : Indexed g q := by
   suffices Retains g (prepare g root inputs) from this _ member
   unfold prepare
   apply preserve
@@ -171,5 +178,14 @@ theorem source (member : q ∈ (prepare g root inputs).graph.procs) : HasSource 
   intro w hit
   obtain ⟨s,_,rfl⟩ := List.mem_map.mp hit
   apply patch s
+  apply Optimizer.SourcePC.map
+  intro pc ins h
+  split at h
+  · cases h
+  · rfl
+
+theorem source (member : q ∈ (prepare g root inputs).graph.procs) : HasSource g q := by
+  obtain ⟨p,mem,src,_⟩ := indexed member
+  exact ⟨p,mem,src⟩
 
 end Vive.Core.ContextCalls

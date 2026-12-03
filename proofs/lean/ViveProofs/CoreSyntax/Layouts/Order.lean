@@ -67,4 +67,30 @@ theorem Matches.array {f : α → Except String β} (ok : ∀ x y, f x = .ok y �
   rw [←Array.toList_mapM,h]
   rfl
 
+theorem Matches.mapM_iff {rule : α → β → Prop} {f : α → Except String β}
+    (exact_ : ∀ a b, f a = .ok b ↔ rule a b) : (xs : List α).mapM f = .ok ys ↔ Matches rule xs ys := by
+  constructor
+  · exact Matches.mapM (fun a b => (exact_ a b).mp)
+  · intro run
+    induction run with
+    | nil => rfl
+    | cons step _ ih => simp [List.mapM_cons,(exact_ ..).mpr step,ih,pure,Except.pure,bind,Except.bind]
+
+def Segments (rule : α → List β → Prop) (xs : List α) (ys : List β) :=
+  ∃ parts, Matches rule xs parts ∧ parts.flatten = ys
+
+theorem Segments.flatMapM_iff {rule : α → List β → Prop} {f : α → Except String (List β)}
+    (exact_ : ∀ a b, f a = .ok b ↔ rule a b) : (xs : List α).flatMapM f = .ok ys ↔ Segments rule xs ys := by
+  induction xs generalizing ys with
+  | nil =>
+    constructor
+    · intro yes; cases yes; exact ⟨[],.nil,rfl⟩
+    · rintro ⟨_,run,rfl⟩; cases run; rfl
+  | cons x xs ih =>
+    simp only [List.flatMapM_cons,bind_iff,exact_,ih,pure,Except.pure,Except.ok.injEq]
+    constructor
+    · rintro ⟨_,head,_,⟨_,tail,rfl⟩,rfl⟩; exact ⟨_,.cons head tail,rfl⟩
+    · rintro ⟨_,run,rfl⟩
+      cases run with | cons first rest => exact ⟨_,first,_,⟨_,rest,rfl⟩,rfl⟩
+
 end ViveProofs.CoreSyntax.Layouts

@@ -6,19 +6,12 @@ import Vive.Surface.Concurrency.Admission
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
+variable {α : Type} [Origin α] {src : Result α}
+
 open Vive.Compiler.Correspondence.Lexical (Denials resolveText resolveFiles)
 open Vive.Surface.Concurrency (checkedStatements scopes scope)
 open ViveProofs.Expressions
 open Order (Rank owners)
-
-/-- Extract the names of the single authored scope in order of
-    launch, retaining each observable binder's original spelling. -/
-def observations (front : Vive.Surface.Frontend) (name : String) : Result Denials := do
-  let some fn := front.checked.functions.find? (·.decl.name.text == name) | throw s!"missing scope parent '{name}'"
-  let some body := checkedStatements fn | throw "missing parent statements"
-  let [(token,block)] := (body.flatMap scopes).toList | throw "expected one lexical task scope"
-  let plan ← scope fn.path token block
-  return plan.children.toList.map (fun job => (token.text,job.name.text))
 
 def options (p : Checked) := none :: (owners p).map some
 
@@ -29,10 +22,10 @@ abbrev covers (p : Checked) (keys : Denials) (rank : Rank) :=
 
 def skipped (keys : Denials) (rank : Rank) (id : Option String) := (id.map (identify keys rank)).toList
 
-abbrev Version (c : Views.Certificate src compiled root target) (keys : Denials) (rank : Rank) (id : Option String) :=
+abbrev Version (c : Translation src compiled root target) (keys : Denials) (rank : Rank) (id : Option String) :=
   Instance c (skipped keys rank id) id.toList
 
-private def checkChoices (c : Views.Certificate src compiled root target) (keys : Denials) (rank : Rank) :
+private def checkChoices (c : Translation src compiled root target) (keys : Denials) (rank : Rank) :
     (names : List (Option String)) → Result (∀ name ∈ names, Version c keys rank name)
   | [] => .ok (fun _ mem => (List.not_mem_nil mem).elim)
   | x::xs => do
@@ -42,8 +35,8 @@ private def checkChoices (c : Views.Certificate src compiled root target) (keys 
 
 /-- Each case describes no denial or one denied observation.
     The order proof makes these cases exhaustive for a host. -/
-structure Catalog (src : Result Vive.Surface.Frontend) (compiled : Result Checked) (root target : String) where
-  original : Views.Certificate src compiled root target
+structure Catalog (src : Result α) (compiled : Result Checked) (root target : String) where
+  original : Translation src compiled root target
   plan : Order.Plan original.graph
   keys : Denials
   parsed : observations original.front root = .ok keys
@@ -52,7 +45,7 @@ structure Catalog (src : Result Vive.Surface.Frontend) (compiled : Result Checke
   covered : covers original.graph keys plan.rank
   instances : ∀ id ∈ options original.graph, Version original keys plan.rank id
 
-def catalog (c : Views.Certificate src compiled root target) : Result (Catalog src compiled root target) :=
+def catalog (c : Translation src compiled root target) : Result (Catalog src compiled root target) :=
   match parsed : observations c.front root with
   | .error why => .error why
   | .ok keys => do
@@ -67,10 +60,10 @@ abbrev Files (files : Vive.Source.Files) (name : String) (target := name) :=
   Catalog (resolveFiles files) (Vive.Compiler.fromFiles files) name target
 
 def certifyText (text name : String) (target := name) : Result (Text text name target) :=
-  Views.certifyText text name target >>= catalog
+  translate (resolveText text) (Vive.Compiler.fromSource text) name target >>= catalog
 
 def certifyFiles (files : Vive.Source.Files) (name : String) (target := name) : Result (Files files name target) :=
-  Views.certifyFiles files name target >>= catalog
+  translate (resolveFiles files) (Vive.Compiler.fromFiles files) name target >>= catalog
 
 namespace Catalog
 variable (c : Catalog src compiled root target)

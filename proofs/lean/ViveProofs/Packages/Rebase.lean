@@ -95,7 +95,7 @@ theorem calls_eq : calls (renameWorker f sigs q) = (calls q).map f := by
   rw [sites]
   cases q.callSites <;> simp [Except.map,Except.toOption,Function.comp_def]
 
-private theorem gather (take : Instr → α)
+theorem gather (take : Instr → α)
     (stable : ∀ r : ReadMap, ∀ ins, take (r.instruction (renameCall f ins)) = take ins) :
     (renameWorker f sigs q).code.map take = q.code.map take := by
   apply Array.ext
@@ -159,10 +159,10 @@ def Grant (p : Checked) (n k : String) :=
 
 variable (idx : WorkerIndex) (p : Checked)
 
-private def body := renameWorker idx.change
+def body : CheckedProc → CheckedProc := renameWorker idx.change
   (SSA.signatures (p.procs.map fun q => {q.decl with name := idx.change q.decl.name}))
 
-private theorem bodies : (idx.rename p).procs = p.procs.map (body idx p) := rfl
+theorem bodies : (idx.rename p).procs = p.procs.map (body idx p) := rfl
 
 theorem uses (src dst) : Environment.Calls (idx.rename p) src dst ↔ Uses idx.change p src dst := by
   constructor

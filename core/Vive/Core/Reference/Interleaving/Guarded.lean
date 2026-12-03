@@ -43,10 +43,14 @@ def Watch.after (k : Watch rs) (post : Slots → Prop) (before : Memory) : Machi
   | .stop (.returned _ slots) mem => post slots ∧ k.guards before mem
   | .stop (.fault _) mem => k.guards before mem
 
-theorem Watch.machine {p : Checked} {k : Watch p.records} (authority : k.carries post f.proc f.slots stack)
-    (body : Site source p names f) (grants : permissions p names) (valid : Interleaving.valid m k.view)
+theorem Watch.advance {p : Checked} {k : Watch p.records} (authority : k.carries post f.proc f.slots stack)
+    (registered : Registered p names f.proc) (stored : Stored p f.proc f.slots)
+    (calls : ∀ {name ts xs ws y n child actual parents},
+      f.proc.code[f.pc]? = some (.step (.call name ts xs ws) y n) → Machine.findProc p name = .ok child →
+      prepareCall f.slots xs ws = .ok (some (actual,parents)) →
+      Registered p names child ∧ actual.size = child.decl.args.length)
+    (grants : permissions p names) (valid : Interleaving.valid m k.view)
     (ran : Machine.advance p policy f stack m = .ok next) : k.after post m next := by
-  have registered := body.known
   cases InstructionStep.observed ran with
   | fault site =>
     obtain ⟨_,records⟩ := Destruction.stack_accounts (f :: stack.map Machine.Continuation.caller)
@@ -59,20 +63,26 @@ theorem Watch.machine {p : Checked} {k : Watch p.records} (authority : k.carries
     | nil => exact ⟨authority.2 _ ⟨SameSlots.refl,authority.1⟩,Watch.refl valid⟩
     | cons => exact ⟨authority.2 _ ⟨SameSlots.refl,authority.1⟩,Watch.refl valid⟩
   | op site raw =>
-    obtain ⟨_,_,_,_,_,values⟩ := body.typed
-    obtain ⟨backed,allowed,kept⟩ := Watch.ordinary grants registered site raw authority.current valid
-      (fun _ _ live => values.typedSlot live)
+    obtain ⟨backed,allowed,kept⟩ := Watch.ordinary grants registered site raw authority.current valid stored
     exact ⟨authority.next ⟨kept,allowed⟩,backed⟩
   | @call name _ _ _ _ _ _ _ child site prepared callee _ =>
     have found : p.findProc? _ = some _ := Checked.findProc?_eq _ _ ▸ callee
     have target : Machine.findProc p name = .ok child := by rw [Machine.findProc,found]
-    obtain ⟨known,inputs⟩ := body.call site target prepared
-    have arity := inputs.arity
+    obtain ⟨known,arity⟩ := calls site target prepared
     have child := has_rights grants known
     have granted := Watch.delegated authority.current (callRights grants registered site target) prepared
     refine ⟨⟨Watch.entry child arity granted,fun out after => ?_⟩,Watch.refl valid⟩
     exact authority.next (Watch.receive grants registered site target prepared authority.current
       ((SameSlots.entry arity).trans after.1) (fun _ => after.2))
+
+theorem Watch.machine {p : Checked} {k : Watch p.records} (authority : k.carries post f.proc f.slots stack)
+    (body : Site source p names f) (grants : permissions p names) (valid : Interleaving.valid m k.view)
+    (ran : Machine.advance p policy f stack m = .ok next) : k.after post m next := by
+  obtain ⟨_,_,_,_,_,values⟩ := body.typed
+  refine Watch.advance authority body.known (fun _ _ live => values.typedSlot live) ?_ grants valid ran
+  intro _ _ _ _ _ _ _ _ _ site target prepared
+  obtain ⟨known,inputs⟩ := body.call site target prepared
+  exact ⟨known,inputs.arity⟩
 
 private theorem Watch.carries.rejoin {p : Checked} {k : Watch p.records} {arm : Parallel.Arm} {pc : Nat}
     (ready : k.carries post caller slots stack) (known : permissions p names)

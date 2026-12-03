@@ -47,6 +47,9 @@ instance Row.decides : (r : Row) → (ws : Packet) → Decidable (r.holds ws)
   | [],_::_ => isFalse id
   | _::_,[] => isFalse id
 
+theorem raw_words (args : List UInt64) : Row.holds (List.replicate args.length .word) args := by
+  induction args <;> simp_all [Row.holds,List.replicate_succ,Domain.contains_word]
+
 theorem Row.size {r : Row} (ok : r.holds ws) : ws.length = r.length := by
   induction r generalizing ws with
   | nil => cases ws <;> first | rfl | cases ok

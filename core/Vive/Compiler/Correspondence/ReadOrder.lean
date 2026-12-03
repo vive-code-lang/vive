@@ -27,6 +27,6 @@ theorem Valid.saved (v : Valid r p initial.size) (member : r ∈ p.script.reads)
   refine Lifetime.Valid.saved v ?_ ran inside
   intro i op permit active
   have safe := of_decide_eq_true (Bool.and_eq_true_iff.mp permit).2
-  exact safe _ member active
+  exact safe _ (List.mem_append_right _ member) active
 
 end Vive.Compiler.Correspondence.Frame.ReadUse

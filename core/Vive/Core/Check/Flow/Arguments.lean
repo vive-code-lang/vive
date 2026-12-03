@@ -52,15 +52,54 @@ private theorem allowed (records : SameLookup c.program.records rs) (ty : formal
   rw [records.root] at root
   exact ⟨(k,t),arg,Option.some.inj selected,live,root⟩
 
+theorem window_available (granted : ChildLoans.allows s i ws) : Typing.Available s i (some ws) := by
+  intro cell mem held
+  have ok : s.any (ChildLoans.conflicts i ws) = false := by simpa [ChildLoans.allows] using granted
+  have no := Array.any_eq_false.mp ok
+  obtain ⟨j,hj,eq⟩ := Array.mem_iff_getElem.mp (show cell ∈ s by simpa using mem)
+  have free := no j hj
+  rw [eq] at free
+  have retains := (PlaceLoans.retained _).mpr held
+  cases cell <;> try exact (free retains).elim
+  rename_i owner first
+  refine ⟨ws,rfl,first,List.mem_cons_self,fun h => ?_⟩
+  apply free
+  have same := List.mem_singleton.mp held
+  simp [ChildLoans.conflicts,same,h]
+
+private theorem windows_eq (same : a.childWindows = b.childWindows) :
+    ChildLoans.callWindows? a d args = ChildLoans.callWindows? b d args := by
+  simp only [ChildLoans.callWindows?,ChildLoans.window?,same]
+
+private theorem head_actual {d : Proc} {args : List Nat} (unique : (d.args.map (·.name)).Nodup) (used : (i,slot) ∈ args.zip d.args)
+    (first : d.args.head?.any (·.name == slot.name)) : args.head? = some i := by
+  cases xs : d.args with
+  | nil => simp [xs] at first
+  | cons x rest =>
+    have name : x.name = slot.name := by simpa [xs] using first
+    cases args with
+    | nil => simp at used
+    | cons first_ more =>
+      rw [xs,List.zip_cons_cons] at used
+      rcases List.mem_cons.mp used with here | tail
+      · exact congrArg some (Prod.mk.inj here).1.symm
+      have bad : slot.name ∈ rest.map (·.name) := List.mem_map_of_mem (List.of_mem_zip tail).2
+      simp only [xs,List.map_cons,List.nodup_cons,name] at unique
+      exact (unique.1 bad).elim
+
 private structure Actual (c : TransferScope) (pc : Nat) (s : Live) (args : List Nat) (d : Proc) (i : Nat) (formal : Slot) : Prop where
   present : Present s i formal.live
   mutable_ : mutableLoans c pc s (args.zip d.args) i formal = .ok ()
   named : formal.origins.isSome → formal.ty.scopedRoots? c.program.records = none
-  free : formal.origins = none → formal.ty.isBorrowed = false → Free s i
+  free : formal.origins = none → formal.ty.isBorrowed = false → Free s i ∨
+    ∃ ws, d.args.head?.any (·.name == formal.name) ∧ ChildLoans.callWindows? c.decl d args = some ws ∧ Typing.Available s i (some ws)
+
+def Matching (c : TransferScope) (g : Env) (d : Proc) :=
+  c.decl.childWindows = [] ∨ (c.decl.childWindows = g.caller.childWindows ∧ (d.args.map (·.name)).Nodup)
 
 private theorem Actual.formal (h : Actual c pc s args d i slot) (inside : i < s.size)
     (law : Typing.InputLaw c.program.records d slot) (records : SameLookup c.program.records g.records)
-    (roots : Typing.Plain.Unbound g) : Formal g s d args i slot := by
+    (roots : Typing.Plain.Unbound g) (use_ : (i,slot) ∈ args.zip d.args) (matching_ : Matching c g d) : Formal g s d args i slot := by
   have borrowed : slot.origins.isSome → slot.ty.isBorrowed := fun named => law.bare (h.named named) named
   refine ⟨(AccessFacts.holds_iff inside).mpr h.present,?_,fun ty => allowed records ty h.mutable_,?_⟩
   · intro no
@@ -70,7 +109,13 @@ private theorem Actual.formal (h : Actual c pc s args d i slot) (inside : i < s.
       have impossible := borrowed (by rw [ns]; rfl)
       rw [no] at impossible
       contradiction
-    exact (h.free plain no).available
+    rcases h.free plain no with free | ⟨ws,first,range,ok⟩
+    · exact free.available
+    rcases matching_ with empty | ⟨same,names⟩
+    · rw [no_windows empty] at range
+      contradiction
+    rw [if_pos (head_actual names use_ first),←windows_eq same,range]
+    exact ok
   intro src found
   cases ns : slot.origins
   · simp [Typing.formalRoots,Typing.origins,ns] at found
@@ -78,7 +123,7 @@ private theorem Actual.formal (h : Actual c pc s args d i slot) (inside : i < s.
   rw [if_pos yes]
   simp [Typing.From,roots i]
 
-private theorem examined (plain : ∀ i, (c.slot i).origins = none) (windows_ : c.decl.childWindows = [])
+private theorem examined (plain : ∀ i, (c.slot i).origins = none)
     (checked : transfer c pc (SlotState.hasLoan s) s (.call name ts args ws) = .ok result) :
     ∃ d, findProc c.program name = .ok d ∧ ∀ pair ∈ args.zip d.args, Actual c pc s args d pair.1 pair.2 := by
   dsimp only [transfer] at checked
@@ -106,23 +151,36 @@ private theorem examined (plain : ∀ i, (c.slot i).origins = none) (windows_ : 
   intro nil take
   change slot.origins = none at nil
   rw [nil] at h
-  simp only [take,Bool.not_false,if_true,no_windows windows_] at h
+  simp only [take,Bool.not_false,if_true] at h
   by_cases head : d.args.head?.any (·.name == slot.name)
   all_goals
     simp only [head,↓reduceIte] at h
     obtain ⟨_,free,_⟩ := bind_ok h
-    exact AccessFacts.unheld free
+  · cases range : ChildLoans.callWindows? c.decl d args <;> simp only [range] at free
+    · exact .inl (AccessFacts.unheld free)
+    split at free <;> try contradiction
+    exact .inr ⟨_,head,rfl,window_available (by assumption)⟩
+  exact .inl (AccessFacts.unheld free)
+
+theorem formal_windows (plain : ∀ i, (c.slot i).origins = none)
+    (windows_ : ∀ d, findProc c.program name = .ok d → Matching c g d)
+    (records : SameLookup c.program.records g.records) (roots : Typing.Plain.Unbound g)
+    (described : ∀ d, findProc c.program name = .ok d → Described c.program.records d)
+    (bound : ∀ i ∈ args, i < s.size)
+    (checked : transfer c pc (SlotState.hasLoan s) s (.call name ts args ws) = .ok result) :
+    ∃ d, findProc c.program name = .ok d ∧ Admission.Actuals g s d args := by
+  obtain ⟨d,found,query⟩ := examined plain checked
+  refine ⟨d,found,fun pair mem => ?_⟩
+  obtain ⟨actual,formal⟩ := List.of_mem_zip mem
+  exact (query pair mem).formal (bound _ actual) (described _ found _ formal) records roots mem (windows_ _ found)
 
 theorem formals (plain : ∀ i, (c.slot i).origins = none) (windows_ : c.decl.childWindows = [])
     (records : SameLookup c.program.records g.records) (roots : Typing.Plain.Unbound g)
     (described : ∀ d, findProc c.program name = .ok d → Described c.program.records d)
     (bound : ∀ i ∈ args, i < s.size)
     (checked : transfer c pc (SlotState.hasLoan s) s (.call name ts args ws) = .ok result) :
-    ∃ d, findProc c.program name = .ok d ∧ Admission.Actuals g s d args := by
-  obtain ⟨d,found,query⟩ := examined plain windows_ checked
-  refine ⟨d,found,fun pair mem => ?_⟩
-  obtain ⟨actual,formal⟩ := List.of_mem_zip mem
-  exact (query pair mem).formal (bound _ actual) (described _ found _ formal) records roots
+    ∃ d, findProc c.program name = .ok d ∧ Admission.Actuals g s d args :=
+  formal_windows plain (fun _ _ => Or.inl windows_) records roots described bound checked
 
 private theorem touched (notAll : refreshAll op = false) (h : touches op i) :
     ∃ role, (role,i) ∈ (Typing.operands op).1 := by

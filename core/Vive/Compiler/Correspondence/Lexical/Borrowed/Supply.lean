@@ -69,7 +69,7 @@ theorem Formals.provided {fs : Formals} {words : Packet} (h : fs.provide ctx key
     ∃ vs env, fs.read xs = some (vs,env) := by
   cases key with
   | procedure _ _ => exact available h
-  | launch _ _ => cases h
+  | launch _ _ | foreign _ => cases h
   | access _ _ => cases h
 
 def plain (n : Nat) : Formals := List.replicate n .word
@@ -90,7 +90,7 @@ private theorem supply_plain (h : (plain n).supply ctx loans ws = some xs) :
 theorem provided_plain (h : (plain n).provide ctx key ws = some xs) : ws.length = n ∧ xs = ws.map Actual.word := by
   cases key with
   | procedure _ _ => exact supply_plain h
-  | access _ _ | launch _ _ => cases h
+  | access _ _ | launch _ _ | foreign _ => cases h
 
 @[simp] theorem returned_words (ws : Packet) : returned (ws.map Actual.word) slots := by
   intro i d h

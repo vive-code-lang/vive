@@ -33,7 +33,7 @@ structure Public (q : CheckedProc) (symbol : String) (value : Bool) (product : C
   named : wrapper.name = symbol
   result : wrapper.byValue = value
   layout : shape q = some (wrapper.inputs.map C.Views.Mode.kind,wrapper.outputs.length)
-  checks : Covers wrapper.regions wrapper.tests
+  checks : Coverage wrapper.regions wrapper.grouped wrapper.tests
 
 def inspect (q : CheckedProc) (symbol : String) (value : Bool) (product : C.Export) :
     Result (Public q symbol value product) := do
@@ -44,14 +44,14 @@ def inspect (q : CheckedProc) (symbol : String) (value : Bool) (product : C.Expo
     | none => throw "unrecognized byte-view wrapper"
     | some w =>
       if form : w.name = symbol ∧ w.byValue = value ∧ shape q = some (w.inputs.map C.Views.Mode.kind,w.outputs.length) then
-        if guards : Covers w.regions w.tests then
+        if guards : Coverage w.regions w.grouped w.tests then
           return ⟨text,last,w,parsed,form.1,form.2.1,form.2.2,guards⟩
         else throw "incomplete or excessive byte-range tests"
       else throw "different public input or result layout"
 
 def preflight (unit : C.Export) (a : Addresses) (helpers := C.Views.Helpers.specified) : Option Bool := do
   let w ← C.Views.Public.Parser.parse (← unit.unit.definitions.getLast?)
-  return passed a w.tests helpers
+  return allowed a w.grouped w.tests helpers
 
 theorem Public.regions (v : Public q symbol value product) : footprints q value = some v.wrapper.regions := by
   simp only [footprints,v.layout,Wrapper.regions,v.result]; rfl

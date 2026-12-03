@@ -306,6 +306,13 @@ def Interface.fromApi (j : Json) : Result Interface := do
     m ← finalizers.foldlM Interface.readFinalizer m
   return m
 
+def schemeRow (origin name source : String) : Json := Json.mkObj [
+  ("name",toJson name),("origin",toJson origin),("source",toJson source)]
+
+def Interface.schemeRows (m : Interface) : Array Json :=
+  let names := (m.schemes.toList.map Prod.fst).mergeSort
+  (names.map fun name => schemeRow m.origin name m.schemes[name]!.source).toArray
+
 def Interface.api (m : Interface) : Json := Id.run do
   let publicTypes := m.types.toList.filterMap fun (n,d) => if d.isPublic then some n else none
   let functions := m.order.filterMap fun n => m.members[n]?.bind (fun f => if f.public then some f else none)
@@ -324,10 +331,8 @@ def Interface.api (m : Interface) : Json := Id.run do
     ("types",Json.mkObj types.toList),("public_types",toJson publicTypes.mergeSort),("imports",Json.mkObj (m.imports.toList.map fun (k,v) => (k,toJson v))),
     ("functions",toJson (functions.map fun f => f.api.mergeObj (Json.mkObj [("symbol",toJson (memberName m.package m.name f.name.text))])))]
 
-  let names := (m.schemes.toList.map Prod.fst).mergeSort
-  let api := if names.isEmpty then api else api.mergeObj (Json.mkObj [
-    ("sourceSchemes",toJson (names.map fun name => Json.mkObj [
-      ("name",toJson name),("origin",toJson m.origin),("source",toJson m.schemes[name]!.source)]))])
+  let schemes := m.schemeRows
+  let api := if schemes.isEmpty then api else api.mergeObj (Json.mkObj [("sourceSchemes",.arr schemes)])
   let api := if finalizers.isEmpty then api else api.mergeObj (Json.mkObj [("privateFinalizers",toJson (finalizers.map Member.api))])
   let api := if m.nominals.isEmpty then api else api.mergeObj (Json.mkObj [
     ("nominals",Json.mkObj (m.nominals.toList.map fun (n,t) => (n,toJson t)))])
