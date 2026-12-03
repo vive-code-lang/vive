@@ -217,7 +217,7 @@ third file gives each its own scope. To supply a procedure at composition
 time, put <code>import proc NAME</code> in the file that uses it. The selected provider's
 actual signature determines argument modes and both continuations. The call
 requires a public definition when the program is linked. For example, the
-<a href="https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/aac/coupling/apply.vive">shared AAC coupling pass</a> declares
+<a href="https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/aac/coupling/apply.vive">shared AAC coupling pass</a> declares
 <code>import proc aac_cce_span</code>. Its fixed and floating roots each supply a
 definition. Package implementations use their package binding environment.</p>
 </section><section class="chapter"><h2 id="physical-values-and-arithmetic">Physical values and arithmetic</h2>
@@ -1263,7 +1263,7 @@ controls when the finished object becomes visible to the host. For instance,
 the FFmpeg stream constructor adds a stream to its context after initializing
 the stream. An earlier failure passes the partially initialized stream to its
 disposer. <a href="../std/construction.vive">Construction library</a> ·
-<a href="https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/avformat/context/context.vive">Stream constructor</a></p>
+<a href="https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/avformat/context/context.vive">Stream constructor</a></p>
 <h4 id="frame-states-and-protocol-obligations">Frame states and protocol obligations</h4>
 <p>Ordinary named-frame state labels describe live physical fields. The source elaborator rejects two explicitly declared states of one frame with the same live-field membership, even when the fields are written in a different order or the declarations are unused. <code>Frame.checkLayouts_ok_iff</code> proves that this declaration check accepts exactly when the normalized explicit layouts have no duplicates. It does not make a frame state a nominal protocol phase. The implicit full <code>%Frame</code> and empty <code>%Frame.empty</code> layouts are not additional declarations, so one explicit alias of either remains legal.</p>
 <p>The <a href="../design/protocol-obligations/README.md">published obligation study</a> retains the earlier two-state counterexample; its library is now rejected before execution. A single-state structural library still permits raw cleanup and an implicit-full finalizer without a transition. Allocation receipts alone do not establish protocol completion. Built-in transaction phases are real checked context facts. Separate Lean custody/two-instance experiments model stronger obligations for statically identified instances, but their generic source/frontend/native integration remains pending.</p>
