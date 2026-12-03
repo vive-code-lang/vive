@@ -2,6 +2,7 @@
 import Vive.Compiler.Coverage.File
 import Vive.Core.Check.ProcedureNames
 import Vive.Core.Check.MethodNames
+import Vive.Core.Check.Visibility
 
 /-! Name uniqueness on the entry points that admit source declarations. -/
 namespace Vive.Compiler
