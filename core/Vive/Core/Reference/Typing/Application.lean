@@ -11,6 +11,8 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (layout Inputs WordOperand WindowsReady)
 
+variable {resources : Resources}
+
 variable {i j : Nat} {slot : Slot} {xs : List Nat} {ws : List CallWindow}
 
 private theorem zipped {xs : List α} {ys : List β} (hx : xs[j]? = some x) (hy : ys[j]? = some y) :
@@ -105,7 +107,7 @@ theorem windows_ready (types : HasOperands g (.call name ts xs ws)) (reads : Rea
 theorem Realizes.prepares (st : Realizes g f s)
     (types : HasOperands g (.call name ts xs ws)) (reads : Reads g f (.call name ts xs ws)) :
     ∃ result, prepareCall s xs ws = .ok result :=
-  (st.facts (args := #[])).prepares (windows_ready types reads)
+  (st.forget.facts (args := #[])).prepares (windows_ready types reads)
 
 
 theorem Payload.cast (h : Payload rs ty b v) (eq : layout rs ty = layout rs t) : Payload rs t b v :=
@@ -122,14 +124,24 @@ private theorem Realizes.gather (st : Realizes g f s) (app : Application g d [] 
   rw [getElem!_pos _ j (by simpa using inside)]
   simpa using typed
 
+theorem Realizes.windowRegions (st : Realizes g f s) (app : Application g d ts xs ws) :
+    ∀ w ∈ ws, ∀ parent, readByteView s xs[w.position]! = .ok parent → Resources.bytes parent.region := by
+  intro w hit parent read
+  obtain ⟨i, slot, actual, _, _, _, byte⟩ := window_type app (List.mem_map_of_mem hit)
+  obtain ⟨inside, rfl⟩ := List.getElem?_eq_some_iff.mp actual
+  rw [getElem!_pos xs w.position inside] at read
+  exact st.byteRegion (byte_layout byte) read
+
 theorem Parameters.views (h : Parameters rs d live values) (views : List (Nat × ByteView))
+    (regions : ∀ pair ∈ views, Resources.bytes pair.2.region)
     (allowed : ∀ j ∈ views.map Prod.fst, ∀ a, d.args[j]? = some a → live a = true ∧ a.ty.isByteView) :
     Parameters rs d live (restoreParents views values) := by
   induction views generalizing values with
   | nil => exact h
   | cons v rest ih =>
     obtain ⟨j, view⟩ := v
-    refine ih (values := values.set! j (some (.byteView view))) ?_ (fun i mem => allowed i (.tail _ mem))
+    obtain ⟨region, rest⟩ := List.forall_mem_cons.mp regions
+    refine ih (values := values.set! j (some (.byteView view))) ?_ rest (fun i mem => allowed i (.tail _ mem))
     intro i a hit
     by_cases same : j = i
     · subst i
@@ -137,7 +149,7 @@ theorem Parameters.views (h : Parameters rs d live values) (views : List (Nat ×
       by_cases valid : j < values.size
       · simp only [CallInventory.value_eq_join, Array.set!_eq_setIfInBounds,
           Array.getElem?_setIfInBounds_self_of_lt valid, Option.join, active]
-        exact .live (by rw [byte_layout bytes]; constructor)
+        exact .live (by rw [byte_layout bytes]; exact .bytes region)
       · simpa [Array.set!_eq_setIfInBounds, Array.setIfInBounds, valid] using h j a hit
     · simpa [CallInventory.value_eq_join, Array.set!_eq_setIfInBounds, same] using h i a hit
 
@@ -153,9 +165,9 @@ theorem Realizes.arguments (st : Realizes g f s) (app : Application g d [] xs ws
     (target : g.callee name = some d) (reads : Reads g f (.call name [] xs ws))
     (preflight : prepareCall s xs ws = .ok (some (values, parents))) : Inputs g.records d values := by
   apply Parameters.inputs _ ((prepare_size preflight).trans app.2.1)
-  obtain ⟨windows, values_, positions, _⟩ := prepare_views preflight
+  obtain ⟨windows, values_, positions, _, regions, _⟩ := prepare_regions preflight _ (st.windowRegions app)
   rw [values_]
-  apply (st.gather app target reads).views
+  apply (st.gather app target reads).views windows regions
   rw [positions]
   exact fun _ win _ slot => window_formal app win slot
 

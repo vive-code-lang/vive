@@ -26,7 +26,7 @@ private def fieldList (tokens : List String) : Option (List (String × String)) 
   return shape.toList
 
 partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
-  if ty.toInt?.isSome then return ty
+  if (Core.decimalInt? ty).isSome then return ty
   if let some actual := bindings.lookup ty then return actual
   let (name,args) ← Core.typeApplication ty
   if args.isEmpty then return ty

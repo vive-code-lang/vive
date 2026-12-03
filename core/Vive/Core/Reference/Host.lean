@@ -72,7 +72,7 @@ def prepareHostEntry (p : Checked) (name : String) : Result HostEntry := do
     throw s!"reference execution does not support trusted foreign leaf '{foreign.decl.name}'"
   let proc ← findProc p name
   Capabilities.checkCallable p
-  let outputs := (← proc.decl.hostEntryResults).filter fun (s,_) => proc.decl.liveOnExit true s
+  let outputs := (← proc.decl.hostEntryResults (byteSlices := true)).filter fun (s,_) => proc.decl.liveOnExit true s
   return ⟨p, proc, outputs, (proc.decl.args.filter (·.live)).length⟩
 
 /-- Bind a host value against its checked declaration. Nested strings share
@@ -101,11 +101,12 @@ def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
       values := v :: values
       memory := next
     return (.reference (.record values.reverse),memory)
-  | .host (.slice elem), .slice items =>
+  | _, .slice items =>
+    let some elem := ty.hostElement? | throw s!"expected {ty.spelling} host input"
     let mut values := #[]
     let mut memory := regions
     for item in items do
-      let (v,next) ← bindHostInput p (.host elem.type) item memory
+      let (v,next) ← bindHostInput p elem item memory
       values := values.push v
       memory := next
     return (.slice values 0 values.size,memory)

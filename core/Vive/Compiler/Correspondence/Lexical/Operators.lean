@@ -10,7 +10,7 @@ open Core.IR
 abbrev Symbolic (f : Facts) (answer : Inputs → Option UInt64) :=
   {out : Option Term // Fact f fun v => answer v = out.map (Term.eval v)}
 
-private def guard {P : Inputs → Prop} [∀ v, Decidable (P v)] {value : Inputs → Option UInt64}
+def guarded {P : Inputs → Prop} [∀ v, Decidable (P v)] {value : Inputs → Option UInt64}
     (known : Option (Decision f P)) (w : Term) (rule : ∀ v, value v = if P v then some (w.eval v) else none) :
     Option (Symbolic f value) := do
   let ⟨b,h⟩ ← known
@@ -20,7 +20,7 @@ private def guard {P : Inputs → Prop} [∀ v, Decidable (P v)] {value : Inputs
 
 def restrict? (f : Facts) (d : Domain) (x : Term) :
     Option (Symbolic f fun v => if d.contains (x.eval v) then some (x.eval v) else none) :=
-  guard (within? f x d) x (fun _ => rfl)
+  guarded (within? f x d) x (fun _ => rfl)
 
 private theorem arith_iff (k : Arithmetic) (x y : UInt64) :
     Word.arithmetic k false x y = if k.fits x y then some (k.op.eval x y) else none := by
@@ -31,7 +31,7 @@ private theorem arith_iff (k : Arithmetic) (x y : UInt64) :
 private def arithmetic? (f : Facts) (k : Arithmetic) (wrap : Bool) (x y : Term) :
     Option (Symbolic f fun v => Word.arithmetic k wrap (x.eval v) (y.eval v)) :=
   match wrap with
-  | false => guard (fits? f k x y) (.binary k.op x y) (fun _ => by simp [arith_iff])
+  | false => guarded (fits? f k x y) (.binary k.op x y) (fun _ => by simp [arith_iff])
   | true => some ⟨some (.binary k.op x y),fun _ _ => by simp [Word.arithmetic,←Arithmetic.wraps]⟩
 
 private def division? (f : Facts) (rem : Bool) (x y : Term) :
@@ -67,7 +67,7 @@ private def shiftVal? (f : Facts) (left wrap : Bool) (x y : Term) :
     Option (Symbolic f fun v => shift left wrap (x.eval v) (y.eval v)) :=
   match wrap with
   | true => some ⟨some (.binary (bin left) x y),fun _ _ => by simp [wraps]⟩
-  | false => guard (shift? f left x y) (.binary (bin left) x y) (fun _ => by simp [checked])
+  | false => guarded (shift? f left x y) (.binary (bin left) x y) (fun _ => by simp [checked])
 
 def operator? (f : Facts) (op : String) (x y : Term) :
     Option (Symbolic f fun v => Word.applyWord op false (x.eval v) (y.eval v)) :=

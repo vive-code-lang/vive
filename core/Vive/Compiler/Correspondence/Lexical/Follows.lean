@@ -46,7 +46,7 @@ theorem advance (active : ¬m.ended x) (first : m.step x [] y)
       obtain ⟨a,log,w,i,v,j,r,t,h,u,b,count,k⟩ := rest.backward tail stop
       exact ⟨a,log,w,i+1,v,j,r,t,h,.cons first u,b,by omega,by omega⟩
 
-theorem ask (active : ¬m.ended x) {P : Option UInt64 → δ → σ → Prop}
+theorem ask (active : ¬m.ended x) {P : Option Packet → δ → σ → Prop}
     (invoke : ∀ {out s}, meaning ⟨name,args,out⟩ w s → ∃ y, m.step x [] y ∧ P out s y)
     (observe : ∀ {tr y}, m.step x tr y → tr = [] ∧ ∃ out s, meaning ⟨name,args,out⟩ w s ∧ P out s y)
     (rest : ∀ {out s y}, P out s y → Follows m meaning (k out) s y post (cost-1)) :

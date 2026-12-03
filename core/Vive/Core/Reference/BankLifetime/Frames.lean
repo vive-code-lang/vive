@@ -82,6 +82,53 @@ theorem Evolution.change (there : ∀ (j : Nat), i ≠ j → us[j]! = ss[j]!)
     rw [there j eq]
     exact ⟨_,at_,.same _ _⟩
 
+
+/-- A transfer or edit preserves the name and cursor. Every surviving
+    direct owner came from the same generation, without issuance. -/
+structure Carries (r : Row) (v : Option Value) (t : Row) (u : Option Value) : Prop where
+  name : r.bank = t.bank
+  cursor : r.next = t.next
+  origin : ∀ id ys, u = some (.owner id ys) → ∃ xs, v = some (.owner id xs) ∧ epoch r = epoch t ∧ xs.size ≤ ys.size
+
+theorem Carries.since (h : Carries r v t u) : Since r v t u :=
+  ⟨h.name,Nat.le_of_eq h.cursor,fun _ _ held => .inl (h.origin _ _ held)⟩
+
+theorem Carries.trans (a : Carries r v t u) (b : Carries t u s w) : Carries r v s w := by
+  refine ⟨a.name.trans b.name,a.cursor.trans b.cursor,?_⟩
+  intro id zs held
+  obtain ⟨ys,mid,age,more⟩ := b.origin id _ held
+  obtain ⟨xs,first,old,size⟩ := a.origin id _ mid
+  exact ⟨xs,first,old.trans age,Nat.le_trans size more⟩
+
+theorem carries (grow : Grows u v) : Carries r u r v := by
+  refine ⟨rfl,rfl,?_⟩
+  intro id ys held
+  obtain ⟨xs,first,more⟩ := grow id _ held
+  exact ⟨xs,first,rfl,more⟩
+
+theorem Carries.same (r : Row) (u : Option Value) : Carries r u r u := carries (.same _)
+
+def Maps (loc : Nat → Nat) (ss : Slots) (rs : Array Row) (us : Slots) (ts : Array Row) :=
+  ∀ i t, ts[i]? = some t → ∃ r, rs[loc i]? = some r ∧ Carries r ss[loc i]! t us[i]!
+
+theorem Maps.evolution (h : Maps loc ss rs us ts) (injective : ∀ i j, loc i = loc j → i = j) : Evolution ss rs us ts := by
+  apply Evolution.remap loc injective
+  intro i t at_
+  obtain ⟨r,held,rel⟩ := h i t at_
+  exact ⟨r,held,rel.since⟩
+
+abbrev Fixed (ss : Slots) (rs : Array Row) (us : Slots) (ts : Array Row) :=
+  ∀ (i : Nat) t, ts[i]? = some t → ∃ r, rs[i]? = some r ∧ Carries r ss[i]! t us[i]!
+
+theorem Fixed.evolution (h : Fixed ss rs us ts) : Evolution ss rs us ts :=
+  Maps.evolution (loc := id) h (fun _ _ e => e)
+
+theorem Fixed.trans (a : Fixed ss rs us ts) (b : Fixed us ts vs fs) : Fixed ss rs vs fs := by
+  intro i t at_
+  obtain ⟨r,held,post⟩ := b i t at_
+  obtain ⟨q,first,pre⟩ := a i r held
+  exact ⟨q,first,pre.trans post⟩
+
 def flip (i j k : Nat) := if k = i then j else if k = j then i else k
 
 private theorem twice (i j k : Nat) : flip i j (flip i j k) = k := by
@@ -90,9 +137,11 @@ private theorem twice (i j k : Nat) : flip i j (flip i j k) = k := by
 def swap (rs : Array Row) (i j : Nat) :=
   (rs.set! i (rs[j]?.getD (Row.empty 0))).set! j (rs[i]?.getD (Row.empty 0))
 
-theorem Evolution.move (left : i < rs.size) (right : j < rs.size) :
-    Evolution ss rs ((ss.set! i none).set! j ss[i]!) (swap rs i j) := by
-  apply Evolution.remap (flip i j) (fun a b h => by simpa [twice] using congrArg (flip i j) h)
+theorem flip_injective (a b : Nat) (h : flip i j a = flip i j b) : a = b := by
+  simpa [twice] using congrArg (flip i j) h
+
+theorem Maps.move (left : i < rs.size) (right : j < rs.size) :
+    Maps (flip i j) ss rs ((ss.set! i none).set! j ss[i]!) (swap rs i j) := by
   intro k r held
   by_cases toDest : k = j
   · subst k
@@ -100,7 +149,7 @@ theorem Evolution.move (left : i < rs.size) (right : j < rs.size) :
     rw [swap_]
     simp [swap,Array.set!_eq_setIfInBounds,right,left] at held
     subst r
-    refine ⟨_,getElem?_pos rs i left,Grows.since ?_ rfl rfl rfl⟩
+    refine ⟨_,getElem?_pos rs i left,carries ?_⟩
     exact (Grows.same _).setAt _ _
   rw [Ownership.set_other _ _ (Ne.symm toDest)]
   by_cases fromSrc : k = i
@@ -108,11 +157,15 @@ theorem Evolution.move (left : i < rs.size) (right : j < rs.size) :
     simp [swap,Array.set!_eq_setIfInBounds,left,right,Ne.symm toDest] at held
     subst r
     rw [show flip i j i = j by simp [flip]]
-    refine ⟨_,getElem?_pos rs j right,Grows.since ?_ rfl rfl rfl⟩
+    refine ⟨_,getElem?_pos rs j right,carries ?_⟩
     exact (show Grows ss[j]! none by simp [Grows]).setAt _ _
   · simp [swap,Array.set!_eq_setIfInBounds,Ne.symm fromSrc,Ne.symm toDest] at held
     simp only [flip,fromSrc,toDest,↓reduceIte]
     rw [Ownership.set_other _ _ (Ne.symm fromSrc)]
     exact ⟨_,held,.same _ _⟩
+
+theorem Evolution.move (left : i < rs.size) (right : j < rs.size) :
+    Evolution ss rs ((ss.set! i none).set! j ss[i]!) (swap rs i j) :=
+  (Maps.move left right).evolution flip_injective
 
 end Vive.Core.Reference.BankLifetime

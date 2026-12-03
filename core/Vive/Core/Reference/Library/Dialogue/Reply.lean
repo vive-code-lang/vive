@@ -74,4 +74,9 @@ theorem Layout.restored {args : List Nat} {s : Cells} {layout : Layout} {e : Env
   · exact Adapter.Env.restore_slots (world (e.bind out m)) _ _ _ (fun k inside => read h k (size ▸ inside))
   · rw [Env.shifted]
 
+def Replies.uniform (row : Layout) : Replies := ⟨row,row⟩
+
+@[simp] theorem Replies.on_uniform (row : Layout) (b : Bool) : (Replies.uniform row).on b = row := by
+  cases b <;> rfl
+
 end Vive.Core.Reference.Library.Dialogue

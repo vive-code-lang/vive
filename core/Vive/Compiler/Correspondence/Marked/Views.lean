@@ -23,6 +23,25 @@ theorem Agrees.borrow (agree : Agrees env regs s) (value : readPlace s i ⟨fals
   cases same
   simp [Atom.value, agree.live live]
 
+theorem Agrees.deref (agree : Agrees env regs s) (value : readPlace s i ⟨true,[]⟩ = .ok owner) :
+    Atom.value env (.deref regs[i]!) = some owner := by
+  obtain ⟨_, root, same⟩ := Result.bind_ok value
+  obtain ⟨v, live, returned⟩ := Result.bind_ok root
+  cases v <;> try contradiction
+  cases returned
+  cases same
+  simp [Atom.value, agree.live live]
+
+theorem Agrees.select (agree : Agrees env regs s) (ran : runOp policy s m (.select fn dst a b y n) = .ok out) :
+    ∃ bit, (Test.mk fn (regs.read a) (regs.read b)).value env = some bit ∧ out.ok = true ∧
+      Agrees env (regs.set! dst (regs.read (if bit then y else n))) out.slots := by
+  obtain ⟨x,left,rest⟩ := Result.bind_ok ran
+  obtain ⟨z,right,rest⟩ := Result.bind_ok rest
+  obtain ⟨w,value,done⟩ := Result.bind_ok rest
+  cases done
+  exact ⟨fn.eval x z, by simp [Test.value,Atom.word?,agree.read left,agree.read right],
+    rfl,agree.put (agree.read value) dst⟩
+
 def Test.present (value : Atom) := Test.mk .eq (.present value) (.literal 1)
 
 theorem Test.present_value (atom : Atom) :

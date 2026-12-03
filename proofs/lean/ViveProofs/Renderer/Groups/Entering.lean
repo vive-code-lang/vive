@@ -20,22 +20,30 @@ abbrev copied (b : Bridge p texts) (store : Store) := b.site.transferred b.calle
 def privateFrame (b : Bridge p texts) (store : Store) : Store :=
   fun i => if i < b.callee.worker.params.length then copied b store i else b.callee.worker.storage [] i
 
+theorem passed {caller : Member p texts} {site : Invocation} {params : List Variable} {src dst : Variable}
+    (parent : binding caller.worker i = some src) (child : params[j]? = some dst)
+    (actual : site.args[j]? = some ⟨src.place,dst.pointer⟩) (same : src.ty = dst.ty)
+    (present : dst.pointer = false → Present s i) (live : Stored caller store s) :
+    site.transferred params caller.worker.address store j = store (caller.worker.address src.place) := by
+  simp only [Invocation.transferred,actual,child,Option.bind_some]
+  cases hp : dst.pointer
+  · obtain ⟨u,seen⟩ := present hp
+    obtain ⟨n,cell,value,_⟩ := live.read parent seen
+    rw [same] at cell value
+    simp [Actual.pass,hp,cell,convert_id value,guard]
+  · obtain ⟨old,cell⟩ := live.allocated parent
+    rw [same] at cell
+    simp [Actual.pass,hp,cell,guard]
+
 theorem incoming (path : Route b notes claims i j) (live : Stored b.caller store s) (ready : Before b notes s) :
     copied b store j = store (b.caller.worker.address path.source.place) := by
-  simp only [copied, Invocation.transferred, path.actual, path.child, Option.bind_some]
-  cases hp : path.target.pointer
-  · obtain ⟨u,seen⟩ := ready _ (path.live (by simp [hp])) (live.bound path.parent)
-    obtain ⟨n,cell,value,_⟩ := live.read path.parent seen
-    rw [path.same] at cell value
-    simp [Actual.pass,hp,cell,convert_id value,guard]
-  · obtain ⟨old,cell⟩ := live.allocated path.parent
-    rw [path.same] at cell
-    simp [Actual.pass,hp,cell,guard]
+  refine passed path.parent path.child path.actual path.same ?_ live
+  exact fun hp => ready _ (path.live (by simp [hp])) (live.bound path.parent)
 
 theorem entered (valid : b.Valid notes claims types) (live : Stored b.caller store s) (ready : Before b notes s) :
     b.site.enter b.callee.worker.params (b.callee.worker.storage []) b.caller.worker.address store =
       some (privateFrame b store) := by
-  have ar := valid.2.2.2.2.1.trans (arity valid)
+  have ar := valid.2.2.2.1.trans (arity valid)
   have passed : ∀ j ∈ List.range b.callee.worker.params.length, (copied b store j).isSome := by
     intro j hj
     obtain ⟨i,_,⟨path⟩⟩ := routeAt valid (List.mem_range.mp hj)

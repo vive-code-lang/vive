@@ -120,13 +120,4 @@ theorem Term.eval_choose (t : Test) (yes no : Term) :
   · rcases t with ⟨op,x,y⟩
     cases op <;> simp [Test.holds,eval,WordRelation.holds]
 
-abbrev Facts := List Test
-
-def Facts.holds (facts : Facts) (v : Inputs) := ∀ t ∈ facts, t.holds v
-
-def Facts.entails (facts : Facts) (t : Test) := ∀ v, facts.holds v → t.holds v
-
-theorem Facts.add {facts : Facts} {t : Test} (h : facts.holds v) (p : t.holds v) : holds (t :: facts) v :=
-  List.forall_mem_cons.mpr ⟨p,h⟩
-
 end Vive.Compiler.Correspondence.Lexical

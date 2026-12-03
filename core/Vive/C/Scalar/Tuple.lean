@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Tuple.Parser
+import Vive.C.Scalar.Program
 import Vive.Core.ByteRanges
 
 /-!
@@ -70,23 +71,23 @@ def finish (a : TupleAdapter) (dst : Destinations) (caller : Store) : Status →
   | .undefined => .undefined
 
 def invoke (a : TupleAdapter) (w : Worker) (xs : List Int) (dst : Destinations) (caller : Store)
-    (fuel : Nat) : TupleResult :=
+    (fuel : Nat) (texts : List String := []) : TupleResult :=
   if a.Calls w then
     match admitted (a.lookup xs) a.checks with
     | none => .undefined
     | some false => a.refused caller
     | some true =>
       if a.ranges.all (·.passes dst) then
-        a.finish dst caller (w.run w.address fuel ⟨w.entry, w.storage xs⟩)
+        a.finish dst caller (Program.inUnit texts w fuel (w.storage xs))
       else a.refused caller
   else .undefined
 
 end TupleAdapter
 
 def runTuple (wrapper worker : String) (xs : List Int) (dst : Destinations) (caller : Store)
-    (fuel : Nat) : TupleResult :=
+    (fuel : Nat) (texts : List String := []) : TupleResult :=
   match Parser.Tuple.parse wrapper, Parser.parseWorker worker with
-  | some a, some w => a.invoke w xs dst caller fuel
+  | some a, some w => a.invoke w xs dst caller fuel texts
   | _, _ => .undefined
 
 end Vive.C.Scalar

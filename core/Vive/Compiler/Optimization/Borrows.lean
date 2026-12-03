@@ -115,18 +115,12 @@ private theorem access (known : Holds facts s) (pathOK : (place facts src path).
   obtain ⟨v,read,_⟩ := shape.projects hit
   exact ⟨v,read⟩
 
-private theorem omitBorrow (hidden : m d = false) (known : (place facts i path).isSome) :
-    Local m facts (.step (.borrow d i path) y n) (.jump y) := by
-  refine ⟨rfl,rfl,?_,?_⟩
-  · intro s mem policy valid _
-    obtain ⟨v,read⟩ := access valid known
-    simp only [perform,runOp,read,bind,Except.bind,pure,Except.pure,Except.map,After.visible,erase_write hidden]
-    rfl
-  · intro s mem policy post valid clean ran
-    obtain ⟨v,read⟩ := access valid known
-    simp only [perform,runOp,read,bind,Except.bind,pure,Except.pure,Except.map] at ran
-    cases ran
-    exact clean.write (by funext m; simp [release])
+private theorem omitBorrow (removed : Removed m (positions y) facts d) (known : (place facts i path).isSome) :
+    Local m positions facts (.step (.borrow d i path) y n) (.jump y) := by
+  apply Local.skip removed rfl
+  intro s mem policy valid
+  obtain ⟨v,read⟩ := access valid known
+  exact ⟨.reference v,by funext m; simp [release],by simp only [runOp,read,bind,Except.bind,pure,Except.pure]⟩
 
 private def borrowed (facts : Point) (i : Nat) := (facts.shape.get[i]!.kind matches some (.reference _))
 
@@ -139,27 +133,24 @@ private theorem loan (valid : Holds facts s) (known : borrowed facts i) : ∃ v,
   cases shape
   exact ⟨_,live⟩
 
-private theorem loanEnd (known : borrowed facts i) : Local m facts (.step (.drop i) y n) (.step (.endLoans [i]) y z) := by
-  refine ⟨rfl,rfl,?_,?_⟩
-  · intro s mem policy valid clean
-    obtain ⟨v,read⟩ := loan valid known
-    simp only [perform,runOp,read,bind,Except.bind,pure,Except.pure,Except.map,After.visible,erase,
-      List.foldl_cons,List.foldl_nil,release,Visibility.clear,↓reduceIte]
-  · intro s mem policy post valid clean ran
-    obtain ⟨v,read⟩ := loan valid known
-    simp only [perform,runOp,read,bind,Except.bind,pure,Except.pure,Except.map] at ran
-    cases ran
-    exact clean.clear
+private theorem loanEnd (known : borrowed facts i) (reached : (m.reveal i).covered (positions y)) :
+    Local m positions facts (.step (.drop i) y n) (.step (.endLoans [i]) y z) := by
+  refine ⟨rfl,rfl,?_⟩
+  intro s t mem policy valid eq
+  obtain ⟨v,read⟩ := loan valid known
+  simp only [perform,runOp,read,bind,Except.bind,pure,Except.pure,Except.map,
+    List.foldl_cons,List.foldl_nil,release,↓reduceIte]
+  exact .done ((eq.clear i).widen reached)
 
-private def loanEdit (mask : Mask) (facts : Point) (i j : Instr) : Option (PLift (Local mask facts i j)) :=
+private def loanEdit (mask : Hidden) (positions : Positions) (facts : Point) (i j : Instr) : Option (PLift (Local mask positions facts i j)) :=
   match i,j with
   | .step (.borrow d src path) y _,.jump target =>
-    if h : y = target ∧ mask d = false ∧ (place facts src path).isSome then
+    if h : y = target ∧ Removed mask (positions y) facts d ∧ (place facts src path).isSome then
       some ⟨by rw [←h.1]; exact omitBorrow h.2.1 h.2.2⟩
     else none
   | .step (.drop k) y _,.step (.endLoans [l]) dst _ =>
-    if h : y = dst ∧ k = l ∧ borrowed facts k then
-      some ⟨by rw [←h.1,←h.2.1]; exact loanEnd h.2.2⟩
+    if h : y = dst ∧ k = l ∧ borrowed facts k ∧ (mask.reveal k).covered (positions y) then
+      some ⟨by rw [←h.1,←h.2.1]; exact loanEnd h.2.2.1 h.2.2.2⟩
     else none
   | _,_ => none
 
@@ -168,8 +159,8 @@ private def canonical (facts : Point) (i : Instr) := normalized facts (projectPl
 private theorem canonical_eq (i : Instr) : Equivalent facts i (canonical facts i) :=
   fun known => (projectPlaces_eq known).trans (normalize known).symm
 
-def checkPlaces (m : Mask) (facts : Point) (i j : Instr) : Option (PLift (Local m facts i j)) := do
-  if let some h := loanEdit m facts i j then return h
-  checkCanonical m facts (canonical facts) canonical_eq i j
+def checkPlaces (m : Hidden) (positions : Positions) (facts : Point) (i j : Instr) : Option (PLift (Local m positions facts i j)) := do
+  if let some h := loanEdit m positions facts i j then return h
+  checkCanonical m positions facts (canonical facts) canonical_eq i j
 
 end Vive.Compiler.Optimization

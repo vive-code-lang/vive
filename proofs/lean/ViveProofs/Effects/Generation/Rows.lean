@@ -82,7 +82,7 @@ local macro "pass_prefix" h:ident : tactic => `(tactic|
     | split at $h:ident)
 
 theorem infer_produced (h : Reads (infer w) q row z) : Produced w row q z := by
-  unfold infer at h
+  unfold infer Work.checkContract at h
   repeat' first
     | exact generate_produced h
     | (rw [reads_bind] at h

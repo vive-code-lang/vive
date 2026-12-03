@@ -27,8 +27,11 @@ def Env.initial (inputs : Slots) (mem : Memory) (policy : RunPolicy) : Env :=
 private def value (e : Env) (k : Key) := ((e.values k.1)[k.2]!).getD (.word 0)
 private def scalar (e : Env) (k : Key) : UInt64 := match value e k with | .word w => w | _ => 0
 
-def parameters (e : Env) : Adapter.Env Key Key :=
-  ⟨scalar e, value e,e.policy,fun _ => e.mem,0⟩
+def parameters (e : Env) : Adapter.Env Key Key where
+  scalar := scalar e
+  object := value e
+  policy := e.policy
+  memory := fun _ => e.mem
 
 abbrev world := Adapter.World.structured parameters
 
@@ -51,9 +54,9 @@ mutual
 end
 
 def shift : Cell → Cell
-  | .vacant => .vacant
   | .word n => .word (shiftNumber n)
   | .object p => .object (shiftPayload p)
+  | other => other
 
 def shifted (s : Cells) := s.map shift
 
@@ -80,10 +83,10 @@ mutual
 end
 
 @[simp] theorem carry (x : Cell) : (world (e.bind reply m)).value (shift x) = (world e).value x := by
-  cases x with
-  | vacant => rfl
-  | word n => exact congrArg (fun w => some (Value.word w)) (number n)
-  | object p => exact congrArg some (payload p)
+  cases x
+  case word n => exact congrArg (fun w => some (Value.word w)) (number n)
+  case object p => exact congrArg some (payload p)
+  all_goals rfl
 
 @[simp] theorem Env.shifted (e : Env) (s : Cells) :
     (e.bind reply m).slots (Dialogue.shifted s) = e.slots s := by

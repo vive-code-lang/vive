@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization
-import Vive.Core.Native.ScalarC
+import Vive.Core.Native.ScalarC.Body
 
 /-!
 # Matching a source worker to optimized C text
@@ -15,7 +15,7 @@ namespace Vive.Compiler.Rendered
 open Core
 
 structure Chain (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit)
-    (ImageOf : Checked → Typing.Notes → Type := fun p _ => Native.ScalarC.Image p root symbol unit) where
+    (ImageOf : Checked → Typing.Notes → Type := fun p _ => Native.ScalarC.BodyImage p root symbol unit) where
   original : CheckedProc
   selected : source.findProc? root = some original
   target : Typing.Reconstruction optimized root (CallFrame.infer optimized)
@@ -35,7 +35,7 @@ def composeWith (source optimized : Checked) (root symbol : String) (unit : C.Tr
 
 def compose (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit) :
     Result (Chain source optimized root symbol unit) :=
-  composeWith source optimized root symbol unit (fun p _ => Native.ScalarC.inspectUnit p root symbol unit)
+  composeWith source optimized root symbol unit (fun p _ => Native.ScalarC.inspectBody p root symbol unit)
 
 structure Issued (source : Checked) (l : Native.Lowering) (root : String) where
   unit : C.TranslationUnit

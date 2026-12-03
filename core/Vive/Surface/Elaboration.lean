@@ -26,69 +26,90 @@ structure Inferred where
   calls : Array String
   task : Bool
 
-def formals (w : Work) : Solve Signature := do
-  let env := (← get).env
+/-- Check the access mode and any declared contract before allocating
+    the corresponding signature slot. -/
+def Work.checkParameter (w : Work) (env : TypeEnv) (path : String) (nativeProvider : Bool) (p : ParamDecl)
+    (ty : Option Ty) : Except String Unit := do
+  if let some t := ty then
+    if let some parent := p.origin then
+      unless env.residents[t.spelling]?.any (·.kind == .anchored) do
+        failAt path parent.toSite "S_RESOURCE" "only an anchored resident input can name its parent"
+    match t with
+    | .view .bytes | .view .words =>
+      if p.mode != .view then failAt path p.name.toSite "S_VIEW" "read-only roots require explicit view access"
+    | .view .mutableBytes => pure ()
+    | .host _ => if p.mode != .view then failAt path p.name.toSite "S_VIEW" "host inputs require explicit view access"
+    | _ =>
+      if env.isOutcome t && (Ownership.coreType? env t).isSome then
+        if nativeProvider then
+          failAt path p.name.toSite "S_UNSUPPORTED" "owning outcome parameters require a Source implementation"
+        unless p.mode == .take do
+          failAt path p.name.toSite "S_RESOURCE" "owning input requires explicit take"
+      else if env.isOutcome t then
+        if nativeProvider || p.mode != .value then
+          failAt path p.name.toSite "S_UNSUPPORTED" "copyable outcome inputs require a Surface body and value access"
+      if env.isRecord t && (nativeProvider || ((Ownership.coreType? env t).isNone && p.mode != .value)) then
+        failAt path p.name.toSite "S_UNSUPPORTED" "copyable record inputs require a Surface body and value access"
+      if env.isResource t && p.mode == .value then failAt path p.name.toSite "S_RESOURCE" "opaque owner parameters require explicit access modes"
+      if env.isScalar t && p.mode != .value then failAt path p.name.toSite "S_RESOURCE" "access modes require an opaque owner input"
+  else
+    if w.decl.isPublic || nativeProvider then failAt path p.name.toSite "S_SIGNATURE" "public or provider parameters require explicit contracts"
+    unless p.mode == .value ||
+        (p.mode == .view && Ownership.Signatures.privateViewInference w.decl w.function) do
+      failAt path p.name.toSite "S_RESOURCE" "access modes require an explicit owner or view type"
+
+abbrev FormalParams := Array (Token × Var × ParamMode)
+
+def Work.addParameter (w : Work) (env : TypeEnv) (nativeProvider : Bool)
+    (acc : FormalParams × Std.HashSet String) (p : ParamDecl) : Solve (FormalParams × Std.HashSet String) := do
+  let (params, seen) := acc
+  if seen.contains p.name.text then atSite p.name.toSite "S_DUPLICATE" "duplicate parameter"
+  let ty := p.type.map (paramType env · p.mode)
+  liftM <| w.checkParameter env (← get).path nativeProvider p ty
+  return (params.push (p.name, ← fresh ty, p.mode), seen.insert p.name.text)
+
+/-- An inherited result supplies an exact type for an omitted annotation.
+    A private scalar helper can instead start with a fresh result slot. -/
+def Work.checkedResult (w : Work) (env : TypeEnv) (path : String) : Except String (Option Ty) := do
   let fn := w.function
-  let nativeProvider := (fn.body matches .signature | .provider ..) && !(← get).externalNames.contains w.decl.name.text
-  let mut params := #[]
-  let mut seen : Std.HashSet String := {}
-  for p in fn.params do
-    if seen.contains p.name.text then atSite p.name.toSite "S_DUPLICATE" "duplicate parameter"
-    seen := seen.insert p.name.text
-    let ty := p.type.map (paramType env · p.mode)
-    if let some t := ty then
-      if let some parent := p.origin then
-        unless env.residents[t.spelling]?.any (·.kind == .anchored) do
-          atSite parent.toSite "S_RESOURCE" "only an anchored resident input can name its parent"
-      match t with
-      | .view .bytes | .view .words =>
-        if p.mode != .view then atSite p.name.toSite "S_VIEW" "read-only roots require explicit view access"
-      | .view .mutableBytes => pure ()
-      | .host _ => if p.mode != .view then atSite p.name.toSite "S_VIEW" "host inputs require explicit view access"
-      | _ =>
-        if env.isOutcome t && (Ownership.coreType? env t).isSome then
-          if nativeProvider then
-            atSite p.name.toSite "S_UNSUPPORTED" "owning outcome parameters require a Source implementation"
-          unless p.mode == .take do
-            atSite p.name.toSite "S_RESOURCE" "owning input requires explicit take"
-        else if env.isOutcome t then
-          if nativeProvider || p.mode != .value then
-            atSite p.name.toSite "S_UNSUPPORTED" "copyable outcome inputs require a Surface body and value access"
-        if env.isRecord t && (nativeProvider || ((Ownership.coreType? env t).isNone && p.mode != .value)) then
-          atSite p.name.toSite "S_UNSUPPORTED" "copyable record inputs require a Surface body and value access"
-        if env.isResource t && p.mode == .value then atSite p.name.toSite "S_RESOURCE" "opaque owner parameters require explicit access modes"
-        if env.isScalar t && p.mode != .value then atSite p.name.toSite "S_RESOURCE" "access modes require an opaque owner input"
-    else
-      if w.decl.isPublic || nativeProvider then atSite p.name.toSite "S_SIGNATURE" "public or provider parameters require explicit contracts"
-      unless p.mode == .value ||
-          (p.mode == .view && Ownership.Signatures.privateViewInference w.decl fn) do
-        atSite p.name.toSite "S_RESOURCE" "access modes require an explicit owner or view type"
-    params := params.push (p.name,← fresh ty,p.mode)
   let some res := fn.result | do
-    if let some f := env.signatures[w.decl.name.text]? then return ⟨params,← fresh (some f.result)⟩
+    if let some f := env.signatures[w.decl.name.text]? then return some f.result
     unless !w.decl.isPublic && fn.typeParameters.isEmpty && (fn.body matches .statements _) &&
         fn.params.all (·.mode == .value) && fn.effects.isNone do
-      atSite w.decl.name.toSite "S_SIGNATURE" "an explicit return contract is required"
-    return ⟨params,← fresh⟩
+      failAt path w.decl.name.toSite "S_SIGNATURE" "an explicit return contract is required"
+    return none
   let result := env.resolve res
-  if result matches .view _ | .host _ then atSite w.decl.name.toSite "S_TYPE" "a borrowed descriptor cannot be returned"
+  if result matches .view _ | .host _ then failAt path w.decl.name.toSite "S_TYPE" "a borrowed descriptor cannot be returned"
   if (env.alternatives result).any (·.1 == w.decl.name.text) then
-    atSite w.decl.name.toSite "S_DUPLICATE" s!"{w.decl.name.text} also names an alternative of {result}; rename the helper"
-  return ⟨params,← fresh (some result)⟩
+    failAt path w.decl.name.toSite "S_DUPLICATE" s!"{w.decl.name.text} also names an alternative of {result}; rename the helper"
+  return some result
+
+def formals (w : Work) : Solve Signature := do
+  let q ← get
+  let nativeProvider := (w.function.body matches .signature | .provider ..) && !q.externalNames.contains w.decl.name.text
+  let (params, _) ← w.function.params.foldlM (w.addParameter q.env nativeProvider) (#[], {})
+  let result ← liftM <| w.checkedResult q.env q.path
+  return ⟨params, ← fresh result⟩
+
+def importedFormals (f : FunctionType) : Solve Signature := do
+  let args ← f.params.zipIdx.mapM fun ((key, ty), i) =>
+    return ((Site.atPosition 1 1).token key, ← fresh (some ty), f.modes[i]?.getD .value)
+  return ⟨args, ← fresh (some f.result)⟩
+
+def registerWork (w : Work) : Solve Unit := do
+  modify fun q => {q with path := w.path}
+  let f ← formals w
+  modify fun q => {q with signatures := q.signatures.insert w.decl.name.text f}
+
+def registerImport (name : String) (f : FunctionType) : Solve Unit := do
+  unless (← get).signatures.contains name do
+    let sig ← importedFormals f
+    modify fun q => {q with signatures := q.signatures.insert name sig}
 
 def registerSignatures (work : Array Work) : Solve Unit := do
   let env := (← get).env
-  for w in work do
-    modify fun q => {q with path := w.path}
-    let f ← formals w
-    modify fun q => {q with signatures := q.signatures.insert w.decl.name.text f}
-  for (n,f) in env.signatures do
-    unless (← get).signatures.contains n do
-      let mut args := #[]
-      for ((key,ty),i) in f.params.zipIdx do
-        args := args.push ((Site.atPosition 1 1).token key,← fresh (some ty),f.modes[i]?.getD .value)
-      let result ← fresh (some f.result)
-      modify fun q => {q with signatures := q.signatures.insert n ⟨args,result⟩}
+  for w in work do registerWork w
+  for (n, f) in env.signatures do registerImport n f
 
 /-- Collect the effects and constraints appropriate to this source form. -/
 def Work.checkBody (w : Work) : Solve Unit := do
@@ -114,9 +135,9 @@ def Work.generate (w : Work) (f : Signature) (result : Ty) : Solve Inferred := d
   let q ← get
   return ⟨w,q.exprs,q.bindings,q.origins,q.stored,q.synthetic,q.calls.toArray,q.task⟩
 
-def infer (w : Work) : Solve Inferred := do
-  modify fun q => {q with path := w.path}
-  let f := (← get).signatures.get! w.decl.name.text
+/-- Before body checking, resolve the return slot and any omitted
+    views or parameters of a helper with an inferred scalar result. -/
+def Work.checkContract (w : Work) (f : Signature) : Solve Ty := do
   let result ← known w.decl.name.toSite f.result "unresolved private result contract; add an annotation"
   let inputs <- get
   if Ownership.Signatures.privateViewInference w.decl w.function then
@@ -132,6 +153,12 @@ def infer (w : Work) : Solve Inferred := do
       let ty ← known name.toSite v "unresolved private parameter contract; add an annotation"
       unless (← get).env.isScalar ty do
         atSite name.toSite "S_UNSUPPORTED" "inferred private results require scalar value parameters"
+  return result
+
+def infer (w : Work) : Solve Inferred := do
+  modify fun q => {q with path := w.path}
+  let f := (← get).signatures.get! w.decl.name.text
+  let result ← w.checkContract f
   w.generate f result
 
 /-- Resolve each inference variable in the recorded site map. -/

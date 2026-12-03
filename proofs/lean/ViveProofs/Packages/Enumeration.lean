@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std
 import Vive.Core.Result
 
 /-! Package inventories enumerate successful lookups, retaining one copy
@@ -44,5 +45,25 @@ theorem mapM_exists {f : α → Result β} {xs : List α} :
   | cons x xs ih =>
     rw [List.forall_mem_cons,←ih,List.mapM_cons]
     cases f x <;> cases xs.mapM f <;> simp [bind,Except.bind,pure,Except.pure]
+
+theorem table_has [BEq α] [LawfulBEq α] [Hashable α] {rows : List (α × β)} {key : α} :
+    (Std.HashMap.ofList rows)[key]?.isSome ↔ ∃ x, (key,x) ∈ rows := by
+  rw [←Std.HashMap.contains_eq_isSome_getElem?,←Std.HashMap.mem_iff_contains,Std.HashMap.mem_ofList]
+  simp
+
+theorem table_iff [BEq α] [LawfulBEq α] [Hashable α] {rows : List (α × β)}
+    (distinct : (rows.map Prod.fst).Nodup) : (Std.HashMap.ofList rows)[k]? = some v ↔ (k,v) ∈ rows := by
+  have get (value) (m : (k,value) ∈ rows) : (Std.HashMap.ofList rows)[k]? = some value :=
+    Std.HashMap.getElem?_ofList_of_mem (by simp) (by simpa [List.Nodup,List.pairwise_map] using distinct) m
+  refine ⟨fun hit => ?_, get v⟩
+  obtain ⟨w,has⟩ := table_has.mp (show (Std.HashMap.ofList rows)[k]?.isSome by rw [hit]; rfl)
+  have eq := Option.some.inj ((get w has).symm.trans hit)
+  exact eq ▸ has
+
+theorem found_value {xs : List α} {accept : α → Bool} {f : α → β} (hit : a ∈ xs) (match_ : accept a)
+    (same : ∀ x ∈ xs, accept x → f x = f a) : (xs.find? accept).map f = some (f a) := by
+  cases got : xs.find? accept with
+  | none => exact False.elim (List.find?_eq_none.mp got a hit match_)
+  | some v => exact congrArg some (same v (List.mem_of_find?_eq_some got) (List.find?_some got))
 
 end ViveProofs.Packages

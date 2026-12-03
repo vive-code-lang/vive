@@ -113,10 +113,9 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
     unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
   Capabilities.checkCallable l.graph
   let providers ← Native.checkForeignSymbols l symbol
-  let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign ||
-    (match q.decl.nativeLeaf with | some (.linked w) => w.parallel | _ => false)
+  let concurrent := Native.Mask.required p
   let wrapper ← match binding with
-    | some b => Native.BorrowedABI.render l.toModule decl symbol b
+    | some b => Native.BorrowedABI.render l.toModule decl symbol b concurrent
     | none => Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue workspace
   let header := if embedded then [] else [Native.exportHeader l.fpEnvironment]
   let runtime := copied || l.frames.runtime
@@ -165,10 +164,10 @@ def prepareExports (p : Checked) (trusted : List String) (shareTables := false) 
     (cBinding : Option HostView.C.Binding := none) (withInterface := false) : Result (String → String → C.Placement → Result C.Export) := do
   let tables := PreparedTables.forExports p shareTables
   let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
-  let program := if shareTables then p.prepareRoots else p.reachableNamed
+  let program : RootReader := if shareTables then p.rootReader else ⟨p.reachableNamed⟩
   let originals := if withInterface then p.proceduresByName else {}
   return fun proc symbol placement => do
-    let (graph,named) ← program proc
+    let (graph,named) ← program.select proc
     let describe := if withInterface then Native.workerProvenance originals named graph else fun _ => []
     renderSpecialized graph proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol) policy options (workspaceRoots.contains symbol) binding cBinding describe
 

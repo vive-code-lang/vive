@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.BankLifetime.Plain
+import Vive.Core.Reference.BankLifetime.Targets
 
 namespace Vive.Core.Reference.BankLifetime
 open Scheduler (Activation World Task)
@@ -23,7 +24,7 @@ theorem Advances.stays (tag : Bool) (cursor : z.nextBank = w.nextBank) :
     Advances a w y n (.active (continued a (if tag then y else n) a.frame.slots)) z :=
   .next (branch tag) rfl rfl rfl rfl cursor (.same _ _)
 
-private theorem step_ordinary (plain : ordinary op)
+theorem step_ordinary (plain : ordinary op || (destinations op).isSome)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n)) :
     Scheduler.active p cfg policy a w = (runOp policy a.frame.slots w.memory op).map fun out =>
       (.active (continued a (if out.ok then y else n) out.slots),{w with memory := out.mem}) := by
@@ -33,10 +34,19 @@ private theorem step_ordinary (plain : ordinary op)
 
 theorem step_plain (ok : ordinary op) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) : Advances a w y n t z := by
-  rw [step_ordinary ok site] at ran
+  rw [step_ordinary (by simp [ok]) site] at ran
   cases raw : runOp policy a.frame.slots w.memory op <;> simp [raw,Except.map] at ran
   obtain ⟨rfl,rfl⟩ := ran
   exact .next (branch _) rfl rfl rfl rfl rfl (retains ok raw).evolution
+
+theorem step_targets (ok : onlyValues p a.frame.proc op) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
+    (ran : Scheduler.active p cfg policy a w = .ok (t,z))
+    (typed : ∀ b, t = .active b → Interleaving.Hosted.Stored p b.frame.proc b.frame.slots) : Advances a w y n t z := by
+  have output : (destinations op).isSome := by cases h : destinations op <;> simp [onlyValues,h] at ok ⊢
+  rw [step_ordinary (by simp [output]) site] at ran
+  cases raw : runOp policy a.frame.slots w.memory op <;> simp [raw,Except.map] at ran
+  obtain ⟨rfl,rfl⟩ := ran
+  exact .next (branch _) rfl rfl rfl rfl rfl (targets_retain ok raw (typed _ rfl)).evolution
 
 theorem step_move (site : a.frame.proc.code[a.frame.pc]? = some (.step (.move i j) y n))
     (left : i < a.banks.size) (right : j < a.banks.size)

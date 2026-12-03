@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Operands.Procedure
-import ViveProofs.Parser.Operands.Rendering
+import ViveProofs.Parser.Operands.Syntax
 import ViveProofs.Grammar.Lexer.Locations
 
 /-! Compound operand reads from actual Surface token streams. -/

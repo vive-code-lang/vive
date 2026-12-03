@@ -63,7 +63,8 @@ theorem Binding.shaped (bound : Binding rs ty x start v added) (forms : HostProd
   case octet => exact .octet
   case integer => exact Shaped.integer _ _
   case span => exact .span
-  case bytes | mutable | text => exact .bytes
+  case bytes | mutable => exact .bytes
+  case text => exact .text True.intro
   case nil => exact .product rfl (by simp)
   case cons head tail ih it ps valid =>
     exact shape_cons (ih (valid _ (.head _))) (it ps (fun p h => valid p (.tail _ h)))
@@ -82,11 +83,14 @@ theorem Binding.shaped (bound : Binding rs ty x start v added) (forms : HostProd
       exact ok.2)
     rw [List.map_fst_zip (by simp [arity])] at items
     exact items
-  case slice _ ih =>
-    apply shape_slice
-    have items := ih ps (fun pair h => by
-      obtain ⟨_, _, rfl⟩ := List.mem_map.mp h
-      exact slotType_element valid)
-    simpa [Function.comp_def] using items
+  case slice element _ ih =>
+    unfold Ty.hostElement? at element
+    split at element <;> cases element
+    all_goals
+      apply shape_slice
+      have items := ih ps (fun pair h => by
+        obtain ⟨_, _, rfl⟩ := List.mem_map.mp h
+        first | exact slotType_element valid | exact True.intro)
+      simpa [Function.comp_def] using items
 
 end ViveProofs.HostEntry

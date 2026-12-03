@@ -48,8 +48,14 @@ private def walk (ports : Ports) (p : Checked) (child : Continue p → Continue 
               return .enter loc found ordinary vacant body
           none
     | some (.step op y n) =>
-      let eff ← (localReader p).effect? op s 0
-      return .step loc eff (← next q (if eff.ok then y else n) eff.out stack)
+      if let some eff := (localReader p).effect? op s 0 then
+        return .step loc eff (← next q (if eff.ok then y else n) eff.out stack)
+      match op with
+      | .cmp _ a b =>
+        let ⟨_,left⟩ ← Adapter.Reader.number s a
+        let ⟨_,right⟩ ← Adapter.Reader.number s b
+        return .branch loc left right (← next q y s stack) (← next q n s stack)
+      | _ => none
     | _ => none
 
 private def read (ports : Ports) (p : Checked) : Nat → Continue p → Continue p

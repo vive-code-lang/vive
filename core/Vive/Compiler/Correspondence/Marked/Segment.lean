@@ -23,7 +23,7 @@ inductive Segment (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle �
       Segment p policy oracle q args m₀ h₀ dst s m h trace
   | op (past : Segment p policy oracle q args m₀ h₀ pc s m h trace)
       (fetch : q.code[pc]? = some (.step op y n)) (ran : runOp policy s m op = .ok out) :
-      Segment p policy oracle q args m₀ h₀ (if out.ok then y else n) out.slots out.mem h trace
+      Segment p policy oracle q args m₀ h₀ (if out.ok then y else n) out.slots out.mem h (trace ++ releases q op s)
   | denied (past : Segment p policy oracle q args m₀ h₀ pc s m h trace)
       (fetch : q.code[pc]? = some (.step (.call name ts xs ws) y n))
       (pre : prepareCall s xs ws = .ok none) :
@@ -35,7 +35,7 @@ inductive Segment (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle �
       (body : History p policy oracle child 0 (entrySlots child actual) m h nested ok r mem host) :
       Segment p policy oracle q args m₀ h₀ (if ok then y else n)
         (restoreArgs (moveArgs s xs) xs (restoreParents parents r)) mem host
-        (trace ++ [⟨name, actual, ok, r⟩])
+        (trace ++ [⟨.procedure name, actual, ok, r⟩])
   | native (past : Segment p policy oracle q args m₀ h₀ pc s m h trace)
       (fetch : q.code[pc]? = some (.step (.call name ts xs ws) y n))
       (pre : prepareCall s xs ws = .ok (some (actual, parents)))
@@ -43,7 +43,7 @@ inductive Segment (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle �
       (reply : oracle provider actual m h out host) :
       Segment p policy oracle q args m₀ h₀ (if out.ok then y else n)
         (restoreArgs (moveArgs s xs) xs (restoreParents parents out.slots)) out.mem host
-        (trace ++ [⟨name, actual, out.ok, out.slots⟩])
+        (trace ++ [⟨.procedure name, actual, out.ok, out.slots⟩])
 
 private theorem Segment.follow (seen : Segment p policy oracle q args m₀ h₀ pc s m h trace)
     (tail : Observes p policy oracle q pc s m h rest point mem host) :
@@ -51,12 +51,17 @@ private theorem Segment.follow (seen : Segment p policy oracle q args m₀ h₀ 
   induction seen generalizing rest with
   | start => exact tail
   | jump _ site ih => exact ih (.jump site tail)
-  | op _ site ran ih => exact ih (.op site ran tail)
+  | op _ site ran ih => simpa using ih (.op site ran tail)
   | denied _ site pre ih => exact ih (.denied site pre tail)
   | call _ site pre found local_ body ih =>
     simpa using ih (.call site pre found local_ body tail)
   | native _ site pre found leaf reply ih =>
     simpa using ih (.native site pre found leaf reply tail)
+
+theorem Segment.observes (seen : Segment p policy oracle q args m₀ h₀ pc s m h trace)
+    (now : Observes p policy oracle q pc s m h [] point m h) :
+    Observes p policy oracle q 0 (entrySlots q args) m₀ h₀ trace point m h := by
+  simpa using seen.follow now
 
 /-- A reached return completes exactly the exchanges of its own activation. -/
 theorem Segment.returned (seen : Segment p policy oracle q args m₀ h₀ pc s m h trace)
@@ -69,7 +74,7 @@ completed replies that precede this request. -/
 theorem Segment.request (seen : Segment p policy oracle q args m₀ h₀ pc s m h trace)
     (fetch : q.code[pc]? = some (.step (.call name ts xs ws) y n))
     (prepared : prepareCall s xs ws = .ok (some (actual,parents))) :
-    Observes p policy oracle q 0 (entrySlots q args) m₀ h₀ trace (.request name actual) m h := by
+    Observes p policy oracle q 0 (entrySlots q args) m₀ h₀ trace (.request (.procedure name) actual) m h := by
   simpa using seen.follow (.request fetch prepared)
 
 /-- The actual path into each suspended call, including its caller's

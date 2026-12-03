@@ -2,6 +2,8 @@
 import ViveProofs.CoreSyntax.Resolved.Arguments
 import ViveProofs.CoreSyntax.Resolved.Promises
 import ViveProofs.CoreSyntax.Header.Dispatch
+import ViveProofs.CoreSyntax.Types.Declaration
+import ViveProofs.CoreSyntax.Types.Resolve
 
 /-!
 # Physical signature resolution (VC-003, VC-005, VC-012)
@@ -53,6 +55,12 @@ namespace Contract
 variable (h : Contract resolve imports loc file name private_ s n p)
 include h
 
+/-- The generic parameter roles in the finished header derive from
+    the procedure's physical name and bound annotations. -/
+theorem parameters : Types.Declaration name ⟨p.name,p.params,p.keyParams,p.orderParams,p.floatFamily⟩ := by
+  rw [h.result]
+  exact Types.declaredProc_iff.mp h.declaration
+
 theorem formals :
     (p.args.map (·.name)) = (s.formals.map (·.name)) ∧ (s.formals.map (·.name)).Nodup :=
   ⟨h.inputs.names,h.inputs.names ▸ h.unique⟩
@@ -86,6 +94,17 @@ theorem origin {spelling result : String} (ok : Bool) (source : LoanOrigin Strin
   · simpa [Proc.liveOnExit, name] using live
 
 end Contract
+
+/-- When the declaration is read in its module type scope, each
+    indexed formal has a type derived from its argument spelling. -/
+theorem Contract.typedAt (scope : TypeScope) (h : Contract scope.resolve imports loc file name private_ s n p)
+    {i : Nat} (at_ : s.formals[i]? = some f) :
+    ∃ a raw, p.args[i]? = some a ∧ Annotation (spelling s f) raw a.origins ∧ Types.Denotes scope p.params raw a.ty := by
+  obtain ⟨slot,hit,raw,ty,origins,ann,read,eq⟩ := h.inputs.atIndex at_
+  have params : p.params = n.params := congrArg Proc.params h.result
+  refine ⟨slot,raw,hit,?_,?_⟩
+  · rw [eq]; exact ann
+  · rw [params,eq]; exact (Types.resolve_iff _).mp read
 
 /-- Compose both production header stages at a tokenized physical line.
     Frame declarations with lexical expansion start after that expansion.

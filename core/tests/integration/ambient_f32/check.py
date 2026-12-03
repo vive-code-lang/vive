@@ -18,6 +18,7 @@ def main():
             *(("rows", "row_" + op, [CORE / "std/ambient_f32.vive"]) for op in ("add", "sub", "mul", "div", "chain")),
             ("half", "half_bits", [HERE / "half.vive"]),
             ("wide", "evaluate64", [CORE / "std/ambient_f32.vive", CORE / "std/ambient_f64.vive", HERE / "wide.vive"]),
+            ("wide", "row_ratio", [CORE / "std/ambient_f64.vive"]),
         ):
             source = work / (root + ".c")
             with source.open("wb") as output:

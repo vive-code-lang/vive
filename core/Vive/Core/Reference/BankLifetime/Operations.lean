@@ -13,17 +13,17 @@ def bank (d : Proc) (width : Nat) : IR.Bank → Bool
   | .cleanup => decide (Cleans d width)
   | _ => true
 
-private theorem bank_effect (law : bank a.frame.proc.decl a.banks.size op)
+theorem bank_effect (law : bank a.frame.proc.decl a.banks.size op)
     (ran : Scheduler.runBank cfg a w op y n = .ok (.active b,z)) :
-    b.banks.size = a.banks.size ∧ Later a b := by
+    b.banks.size = a.banks.size ∧ Fixed a.frame.slots a.banks b.frame.slots b.banks := by
   have simple (k : Payload op) :=
-    And.intro (k.rebuilt ran).width ((k.rebuilt ran).evolution (k.refresh ran).retains)
+    And.intro (k.rebuilt ran).width ((k.rebuilt ran).fixed (k.refresh ran).retains)
   cases op with
   | save => exact simple .save
   | copy => exact simple .copy
   | views => exact simple .views
-  | restore => exact restored ran
-  | cleanup => exact cleaned (of_decide_eq_true law) ran
+  | restore => exact restoredSlots ran
+  | cleanup => exact cleanedSlots (of_decide_eq_true law) ran
 
 private theorem step_bank (law : bank a.frame.proc.decl a.banks.size op)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step (.bank op) y n))
@@ -32,7 +32,7 @@ private theorem step_bank (law : bank a.frame.proc.decl a.banks.size op)
   cases Interleaving.Hosted.bank_step ran with
   | advance _ _ _ =>
     obtain ⟨width,flow⟩ := bank_effect law ran
-    exact .next (branch _) rfl rfl rfl width rfl flow
+    exact .next (branch _) rfl rfl rfl width rfl flow.evolution
 
 private theorem step_protocol (site : a.frame.proc.code[a.frame.pc]? = some (.step (.protocol service) y n))
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) : Advances a w y n t z := by

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Rendered.Groups
+import Vive.Compiler.Rendered.Hosted
 import Vive.Compiler.Coverage.RenderedFloating
 
 namespace Vive.Compiler.Coverage
@@ -25,6 +26,34 @@ private def completed := [
 
 private def original := "Ordinary Reference execution with typed arguments and the closed provider"
 
+private def stack := [
+  "Synchronous calls with private scalar storage, separate pointer arguments and no pointer escape",
+  "The C implementation supplies a call stack for the execution depth"]
+
+private def groupCounts (members : List (Native.ScalarC.Group.Member p definitions)) :=
+  [("blocks",encode ((members.map (·.pcs.length)).sum)),("workers",encode members.length),("optimized",encode true)]
+
+private def providers (l : Native.Lowering) :=
+  (l.workerFrames.filterMap fun f => match f.proc.decl.nativeLeaf with
+    | some (.external symbol) => some symbol
+    | _ => none).eraseDups
+
+private def hosted (graph : Checked) (l : Native.Lowering) (root : String) (symbols : List String) : Value :=
+  match Rendered.Hosted.verify graph l root with
+  | .error why => unsupported graph root none why
+  | .ok checked =>
+    let body := proved
+      ["ViveProofs.Renderer.Hosted.source_to_c","ViveProofs.Renderer.Hosted.c_to_source",
+       "ViveProofs.Renderer.Hosted.defined","ViveProofs.Renderer.Hosted.status_iff"]
+      ["Completed runs of the source with its provider oracle and the emitted C group correspond both ways",
+       "Each external adapter captures ordered inputs and publishes exactly the stages promised by the returned status",
+       "Status, live scalar parameters and final host state agree. Every C prefix avoids modeled undefined operations"]
+      (["Typed inputs and a shared synchronous external word service",
+        "The host initializes the stages promised by its selected exit, preserving managed heap objects",
+        "Host implementation, external declarations, linkage and normal return without unwinding"] ++ stack ++ target)
+    let b := withField body "providerSymbols" (encode symbols)
+    counted b (groupCounts checked.checked.chain.image.members)
+
 private def group (graph : Checked) (l : Native.Lowering) (root : String) : Value :=
   match Rendered.Groups.verify graph l root with
   | .error why => unsupported graph root none why
@@ -34,11 +63,8 @@ private def group (graph : Checked) (l : Native.Lowering) (root : String) : Valu
        "ViveProofs.Renderer.Groups.defined","ViveProofs.Renderer.Groups.validated_result"]
       (execution ++ completed ++ ["Each direct call resolves to a parsed definition in the same unit",
         "Borrowed cells return to the caller on both exits. Each retained value argument is proved unchanged"])
-      ([original, "Synchronous calls with private scalar storage, separate pointer arguments and no pointer escape",
-        "The C implementation supplies a call stack for the execution depth"] ++ target)
-    let members := checked.chain.image.members
-    counted body [("blocks",encode ((members.map (·.pcs.length)).sum)),("workers",encode members.length),
-      ("optimized",encode true)]
+      ([original] ++ stack ++ target)
+    counted body (groupCounts checked.chain.image.members)
 
 /-- Compare the original specialized source graph to the complete
     emitted worker, either directly or using an optimization certificate. -/
@@ -47,7 +73,10 @@ def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String) : Val
   let outside := fun (g : Checked) => (g.findProc? root).bind (Native.ScalarC.Workers.outside? · true)
   if let some (pc,why) := outside graph then
     if (outside l.graph).isSome then return unsupported graph root pc why
-  if (l.graph.findProc? root).any Native.ScalarC.Workers.hasCalls then return group graph l root
+  if (l.graph.findProc? root).any Native.ScalarC.Workers.hasCalls then
+    let symbols := providers l
+    if symbols.isEmpty then return group graph l root
+    return hosted graph l root symbols
   match Rendered.verify graph l root with
   | .error why => return unsupported graph root none why
   | .ok (.direct checked) =>
@@ -62,6 +91,8 @@ def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String) : Val
        "ViveProofs.Renderer.Optimization.defined"]
       (execution ++ completed)
       (original :: target)
-    return counted body [("blocks",encode checked.chain.image.certificate.pcs.length),("optimized",encode true)]
+    let layout := checked.chain.image.certificate
+    return counted body [("blocks",encode layout.pcs.length),("optimized",encode true),
+      ("narrowedLocals",encode layout.narrowed)]
 
 end Vive.Compiler.Coverage

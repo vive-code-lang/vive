@@ -8,6 +8,11 @@ open Vive.Surface Vive.Surface.Elaboration
 open ViveProofs.Parser (Reads reads_bind)
 
 @[effect_steps] theorem formals_records (w) : Records False (formals w) := by
+  have inputs (env native) : Records False (w.function.params.foldlM (w.addParameter env native) (#[], {})) := by
+    apply Relates.array_fold
+    intro acc p
+    unfold Work.addParameter
+    preserves_scopes
   unfold formals
   preserves_scopes
 
@@ -20,7 +25,7 @@ open ViveProofs.Parser (Reads reads_bind)
   preserves_scopes
 
 theorem registered (work : Array Work) : Records False (registerSignatures work) := by
-  unfold registerSignatures
+  unfold registerSignatures registerWork registerImport importedFormals
   simp only [Std.HashMap.forIn_eq_forIn_toList]
   preserves_scopes
 

@@ -11,15 +11,16 @@ def sequence (action : α → m Unit) : List α → m Unit
   | [] => pure ()
   | a :: rest => action a >>= fun _ => sequence action rest
 
+theorem list_sequence [LawfulMonad m] (action : α → m Unit) (items : List α) :
+    forIn items () (fun a _ => action a >>= fun _ => pure (ForInStep.yield ())) = sequence action items := by
+  induction items with
+  | nil => rfl
+  | cons x xs ih => simp only [List.forIn_cons, bind_assoc, pure_bind, sequence, ih]
+
 theorem forIn_sequence [LawfulMonad m] (action : α → m Unit) (xs : Array α) :
     (do for x in xs do action x) = sequence action xs.toList := by
-  have each (items : List α) :
-      forIn items () (fun a _ => action a >>= fun _ => pure (ForInStep.yield ())) = sequence action items := by
-    induction items with
-    | nil => rfl
-    | cons x xs ih => simp only [List.forIn_cons, bind_assoc, pure_bind, sequence, ih]
   change (forIn xs () (fun a _ => action a >>= fun _ => pure (ForInStep.yield ())) >>= fun _ => pure ()) = _
-  rw [← Array.forIn_toList, each]
+  rw [← Array.forIn_toList, list_sequence]
   simp
 
 private def remaining (s : Subarray α) := (s.array.toList.take s.stop).drop s.start
