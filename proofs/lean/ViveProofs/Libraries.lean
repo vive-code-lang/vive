@@ -20,7 +20,12 @@ every stored pair, with the exact tagged result and allocation effects.
 The selected rehash transfers residents to a new backing of minimum
 sufficient width. `WordMap.certifyWrite` (S-LIBRARY-032/034) proves
 exact pair insertion and in-place replacement. A duplicate insert
-keeps the stored value. A refused request retains the original table. See `checks/WordMap.lean`
+keeps the stored value. A refused request retains the original table.
+`WordMap.certifyRemove` (S-LIBRARY-033/043) follows the backshift
+loop, proving that every remaining key is reachable even in wrapped
+clusters. The two pair-returning forms publish the same ordered words.
+Their transport proofs distinguish a direct query from a loan of a
+fresh snapshot and verify that both temporary slots are released. See `checks/WordMap.lean`
 for a client of the public provider bindings.
 
 For S-LIBRARY-042, `ViveProofs.Libraries.Bytes.certifyFill` and

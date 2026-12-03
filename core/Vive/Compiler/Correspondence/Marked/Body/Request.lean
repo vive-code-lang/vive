@@ -48,7 +48,7 @@ private theorem issues (seen : Allows env (.request name args) (Script.protocol 
   | unsupported => cases seen
   | stop x =>
     cases x with
-    | success => cases seen
+    | success | again => cases seen
     | cleanup site why pending mode => exact .inr ⟨[],calls,site,why,pending,mode,rfl,.stop,seen.nextTerminal⟩
   | test t k ih =>
     cases seen with
@@ -89,6 +89,12 @@ theorem Certificate.issues (cert : Certificate c q scope) (count : args.size = q
 def Procedure.Conforms (p : Procedure) (env : Tape) : Observation → Prop
   | .returned ok slots => Responds env p.script p.ports ok slots
   | .request name args => Issues env p.script env.calls name args
+
+theorem Procedure.conforms (p : Procedure)
+    (seen : Allows env point (p.script.protocol p.ports 0) env.calls) : p.Conforms env point := by
+  cases point with
+  | returned => exact responds seen
+  | request => exact issues seen
 
 theorem Certificate.conforms (cert : Certificate c q scope) (count : args.size = q.decl.args.length)
     (ran : Observes p policy_ oracle q 0 (entrySlots q args) m h trace point n k)

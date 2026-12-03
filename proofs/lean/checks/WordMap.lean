@@ -9,6 +9,9 @@ open ViveProofs Vive.Core.Reference.Library.WordMap
 run_cmd
   let source := "module maps;
 import std.hashmap as h;
+pub remove(edit m:h.Map,k:h.Key)->Result[h.Value,h.Empty] { return h.remove(m,k); }
+pub take_entry(edit m:h.Map,k:h.Key)->h.Removal { return h.take_entry(m,k); }
+pub remove_entry(edit m:h.Map,k:h.Key)->h.Removal { return h.remove_entry(m,k); }
 pub insert(edit m:h.Map,k:h.Key,v:h.Value)->Result[h.Inserted,h.Refused] { return h.insert(m,k,v); }
 pub upsert(edit m:h.Map,k:h.Key,v:h.Value)->Result[h.Done,h.Refused] { return h.upsert(m,k,v); }
 pub reserve(edit m:h.Map,n:h.Count)->Result[h.Done,h.Refused] { return h.reserve(m,n); }
@@ -30,6 +33,12 @@ pub release(take m:h.Map)->Result[h.Done,h.Done] { return h.release(m); }"
   IO.println s!"std.hashmap.init: at most {init.worker.steps} Reference instructions"
   let clear ← IO.ofExcept <| select "clear" >>= Libraries.WordMap.inspectClear
   IO.println s!"std.hashmap.clear: {clear.worker.cost.fixed} + {clear.worker.cost.rate} per resident"
+  for q in Remove.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun x => Libraries.WordMap.inspectRemove x q
+    IO.println s!"std.hashmap.{q.name}: exact single-key removal"
+  let borrowed ← IO.ofExcept (select "remove_entry")
+  if (Libraries.WordMap.inspectRemove borrowed .takeEntry).isOk then
+    throwError "a borrowed query was certified as a word passed by value"
   for q in Write.Operation.all do
     discard <| IO.ofExcept <| select q.name >>= fun x => Libraries.WordMap.inspectWrite x q
     IO.println s!"std.hashmap.{q.name}: exact single-key update"

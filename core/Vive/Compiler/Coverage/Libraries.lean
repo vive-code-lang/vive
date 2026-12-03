@@ -10,6 +10,7 @@ import Vive.Core.Reference.Library.WordMap.Init.Read
 import Vive.Core.Reference.Library.WordMap.Clear.Read
 import Vive.Core.Reference.Library.WordMap.Size.Read
 import Vive.Core.Reference.Library.WordMap.Write.Read
+import Vive.Core.Reference.Library.WordMap.Remove.Read
 
 namespace Vive.Compiler.Coverage
 open Core Reference.Library ProofReport
@@ -119,6 +120,24 @@ private def wordMap (p : Checked) (proc : CheckedProc) : Option Value := do
       ["Word map in the representation of Table.owner, backing width < 2^64 and vacant outputs"]
     let cost := s!"{d.cost.fixed} + {d.cost.rate} per resident"
     return operation "S-LIBRARY-037" "hashmap.clear" (withField spec "referenceInstructionBound" (encode cost))
+  for q in WordMap.Remove.Operation.all do
+    if let some d := WordMap.Remove.certify? p proc q then
+      let ns := "Vive.Core.Reference.Library.WordMap.Remove."
+      let claim := match q with
+        | .remove => "Returns Ok with the stored value, including zero"
+        | .removeEntry => "Passes a reference to a separate key snapshot. Both the loan and its snapshot are dropped on either return. A hit publishes the key followed by its value"
+        | .takeEntry => "Passes the query as a word. A hit publishes the key followed by its value"
+      let route := match q with
+        | .remove => []
+        | .removeEntry => ["Binding.Certificate.passes","Binding.releaseTemps","Binding.snapshots"]
+        | .takeEntry => ["Binding.Certificate.passes","Binding.invocation"]
+      let spec := proved ((["Certificate.removes","guarantee","Close.Certificate.repairs"] ++ route).map (ns ++ ·))
+        [claim,"Removes exactly the queried key on a hit, keeping every other resident reachable under cyclic probing",
+         "A miss returns Err(0) with the original map. Both outcomes preserve usable capacity, key snapshot and all memory"]
+        mapAssumptions
+      let cost := s!"{d.public_.cost.fixed} + {d.public_.cost.rate} per bucket"
+      let rule := if q.pair then "S-LIBRARY-043" else "S-LIBRARY-033"
+      return operation rule ("hashmap." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   for q in WordMap.Write.Operation.all do
     if let some d := WordMap.Write.certify? p proc q then
       let ns := "Vive.Core.Reference.Library.WordMap.Write."
