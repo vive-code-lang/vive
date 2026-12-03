@@ -17,17 +17,21 @@ theorem returnedWords_byValue : ByValue d args ok (Foreign.returnedWords d args 
   fun _ retained => Foreign.returned_input retained
 
 inductive Assumptions where
-  | frame | byValue
+  | frame | byValue | unrestricted
+  deriving DecidableEq
 
 def Assumptions.grant (mode : Assumptions) (p : Checked) : Provider.Supply :=
   match mode with
   | .frame => FrameOccupancy.Composition.Supply p.records
+  | .unrestricted => fun _ _ _ _ => True
   | .byValue => fun d args ok ret => FrameOccupancy.Composition.Supply p.records d args ok ret ∧ ByValue d args ok ret
 
-theorem Assumptions.typed {mode : Assumptions} {p : Checked} (given : mode.grant p d args ok ret) : FrameOccupancy.Composition.Supply p.records d args ok ret := by
+theorem Assumptions.typed {mode : Assumptions} {p : Checked} (provided : mode ≠ .unrestricted)
+    (given : mode.grant p d args ok ret) : FrameOccupancy.Composition.Supply p.records d args ok ret := by
   cases mode with
   | frame => exact given
   | byValue => exact given.1
+  | unrestricted => contradiction
 
 structure Scope where
   program : Program
@@ -93,7 +97,7 @@ private def enriched (p : Checked) : CallFrame.Plan :=
 
 def preserved (p : Checked) (mode : Assumptions := .frame) := Thunk.mk fun _ =>
   match mode with
-  | .frame => Flow.retention p
+  | .frame | .unrestricted => Flow.retention p
   | .byValue => enriched p
 
 private theorem classify (accepted : CallFrame.keeps (enriched p) i ok (.call name ts args ws))
@@ -114,7 +118,7 @@ private theorem classify (accepted : CallFrame.keeps (enriched p) i ok (.call na
 theorem visited {mode : Assumptions} (path : Provider.History p policy (mode.grant p) proc start pc s) :
     Analysis.Visit (CallFrame.SizedStep (preserved p mode).get proc policy) start pc s := by
   cases mode
-  · exact CallFrame.suppliedSizedVisit Flow.validated path
+  case frame | unrestricted => exact CallFrame.suppliedSizedVisit Flow.validated path
   induction path with
   | entry => exact .entry
   | jump _ atPC prior => exact .next prior ⟨.jump atPC,rfl⟩
