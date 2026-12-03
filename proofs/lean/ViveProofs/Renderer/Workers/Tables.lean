@@ -7,6 +7,7 @@ import ViveProofs.Renderer.Workers.WordStorage
 namespace ViveProofs.Renderer.Workers
 open Vive.Core Native Reference Reference.Machine
 open Vive.C.Scalar
+open ScalarC.Workers (binding)
 open ScalarC.Workers (lookup outside table)
 variable {q : CheckedProc} {w : Worker} {addr : Address} {store : Store} {slots : Slots}
 variable {pc i yes no : Nat} {m : Memory} {pcs : List Nat} {v : Variable} {t : WordTable}
@@ -52,7 +53,7 @@ private theorem lookup_exec (ready : store (addr v.place) = some ⟨v.ty,old,tru
     simp only [inside, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     exact assign_var ready (table_value read h) (word.symm ▸ word_range n)
 
-theorem table_step (var : w.vars[i]? = some v) (typed : v.ty = .u64) (size : t.words.size < 2^64)
+theorem table_step (var : binding w i = some v) (typed : v.ty = .u64) (size : t.words.size < 2^64)
     (ok : yes ∈ pcs) (err : no ∈ pcs) (live : Aligned w addr store slots) (sep : Distinct w addr)
     (hit : q.code[pc]? = some (.step (.lookup i t) yes no))
     (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) :

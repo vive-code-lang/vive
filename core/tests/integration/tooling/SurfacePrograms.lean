@@ -273,6 +273,19 @@ fn includes val x -> result
     [("count", "break", "continue"), ("count", "last", "first"), ("swap", "big", "j"),
       ("includes", "255", "254"), ("includes", "||", "&&")]
 
+  let (owners,r) ← unit "private record Cell value:word
+places: word
+fn change edit left right:Cell val amount
+  with edit left as a
+    on fail
+      a = 8
+      fail
+    with edit right as b
+      guard amount != 0
+      a = b
+      b = amount"
+  framedEdits (fileCatalog owners r) r [("change", "edit", "move"), ("change", "8", "9")]
+
 private def callSyntax := "places: word
 
 fn bump edit x -> previous

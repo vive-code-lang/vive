@@ -23,12 +23,12 @@ private theorem settle {f : Stepper σ} {g : Stepper τ}
        rw [frame.slots,frame.banks,sites.left,sites.right]
        exact ⟨.active (frame.restart (sites.resume _ _) _ held _),states⟩)
 
-theorem Tasks.transfer (h : Tasks p scope t u) (handlers : Handlers p scope rel f g) (hosts : rel s v) :
-    Transfers p scope rel f g tick t s u v := by
+theorem Tasks.coupled (h : Tasks p scope t u) (handlers : Handlers p scope rel f g) (hosts : rel s v) :
+    Coupled p scope rel f g tick t s u v := by
   induction h generalizing tick with
-  | active here => exact handlers.transfer hosts here
-  | ret => exact ⟨_,.one,.ret,hosts⟩
-  | fault => exact ⟨_,.one,.fault,hosts⟩
+  | active here => exact handlers.coupled hosts here
+  | ret => exact .common rfl ⟨.ret,hosts⟩
+  | fault => exact .common rfl ⟨.fault,hosts⟩
   | @joining a b i j l l' r r' cut parked joins left right il ir =>
     have route : turn tick l r = turn tick l' r' := by rw [turn,turn,left.phase_eq,right.phase_eq]
     cases choice : turn tick l r with
@@ -36,14 +36,27 @@ theorem Tasks.transfer (h : Tasks p scope t u) (handlers : Handlers p scope rel 
       have choice' := route.symm.trans choice
       cases side with
       | left =>
-        exact Transfers.nest ⟨a,i,cut,.left,r⟩ ⟨b,j,cut,.left,r'⟩ rfl choice choice'
+        exact Coupled.nest ⟨a,i,cut,.left,r⟩ ⟨b,j,cut,.left,r'⟩ rfl choice choice'
           (fun _ _ next => .joining parked joins next right) il
       | right =>
-        exact Transfers.nest ⟨a,i,cut,.right,l⟩ ⟨b,j,cut,.right,l'⟩ rfl choice choice'
+        exact Coupled.nest ⟨a,i,cut,.right,l⟩ ⟨b,j,cut,.right,l'⟩ rfl choice choice'
           (fun _ _ next => .joining parked joins left next) ir
     | collect _ _ | propagate _ =>
-      apply Transfers.same
+      apply Coupled.common
       · simp only [action,←route,choice]
       · exact settle parked joins left right hosts (by simp [choice])
+
+theorem Tasks.transfer (h : Tasks p scope t u) (handlers : Handlers p scope rel f g) (hosts : rel s v) :
+    Transfers p scope rel f g tick t s u v := by
+  cases h.coupled (tick := tick) handlers hosts with
+  | common label step => exact Transfers.same label step
+  | source jump next =>
+    rw [Transfers,jump.silent,jump.ran]
+    exact ⟨_,.stay,next,hosts⟩
+  | target jump next =>
+    obtain ⟨out,span,pair⟩ := next.transfer (tick := tick) handlers hosts
+    exact ⟨out,.delay jump.silent jump.ran jump.unchanged span,pair⟩
+termination_by remaining u
+decreasing_by exact jump.decreases
 
 end Vive.Compiler.Correspondence.Scheduling

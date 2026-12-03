@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered
-import ViveProofs.Renderer.Workers
+import ViveProofs.Renderer.Workers.Parameters
 
 /-!
 # Complete C workers after source-graph optimization

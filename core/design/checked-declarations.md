@@ -221,8 +221,14 @@ An inserted jump can cost a worker a tick and make `sourceSchedule` fail.
 `sourceInterleaving` checks whether repeating or omitting that tick gives
 the same visible execution. Each action keeps its tick number, the path
 from the root to its worker, and the entire tree and world after the step.
-All provider polls, joins and failed visits remain visible. For example,
-inspect `./dev coverage core/std/tests/sync/tasks.vive grouped`. Its linked
+All provider polls, joins and failed visits remain visible. An infinite
+schedule of live visits exists on one graph exactly when it exists on the
+other. A [total correctness proof](../Vive/Compiler/Correspondence/Scheduling/Total.lean)
+requires every visit to succeed and every schedule to reach a permitted
+terminal outcome. This proof transfers in both directions for any
+postcondition on the outcome, held grants, banks, world and provider state.
+
+For example, inspect `./dev coverage core/std/tests/sync/tasks.vive grouped`. Its linked
 worker takes an extra jump after releasing a loan. The interleaving proof
 allows that jump and the built-in round-robin schedule can allocate a
 different tick to the next action.

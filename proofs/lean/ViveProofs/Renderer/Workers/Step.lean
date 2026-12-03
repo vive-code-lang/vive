@@ -8,6 +8,7 @@ import ViveProofs.Renderer.Words.Step
 namespace ViveProofs.Renderer.Workers
 open Vive.Core Native Reference Reference.Machine Arithmetic
 open Vive.C.Scalar
+open ScalarC.Workers (binding)
 open ScalarC.Workers (layout HasType Types Copy Rule jump copy)
 
 variable {q : CheckedProc} {w : Worker} {addr : Address} {store : Store} {slots : Slots}
@@ -40,14 +41,14 @@ private theorem integer_step (types : Types w op dst x y)
   obtain ⟨b,hb,rfl⟩ := live.arg types.2.2.2.2 right
   obtain ⟨destination,var,ty⟩ := Option.map_eq_some'.mp types.2.2.1
   obtain ⟨argX,argY,home⟩ := operands c.inputs
-  change (w.vars[dst]?).map Variable.place = some c.args.dst at home
+  change (binding w dst).map Variable.place = some c.args.dst at home
   rw [var] at home
   have homeEq : destination.place = c.args.dst := Option.some.inj home
   have writable : Writable store addr c.args.dst op.dst.rep := by
     obtain ⟨v,slot⟩ := live.allocated var
     exact ⟨v,by simpa [homeEq,ty] using slot⟩
   have input : Reads store addr c.args op.src op.dst.rep a b :=
-    ⟨live.encodes.operand argX left ha, live.encodes.operand argY right hb, writable⟩
+    ⟨live.operand argX left ha, live.operand argY right hb, writable⟩
   have target := block_correct (yes := Vive.C.label yes) (no := Vive.C.label no)
     c.selected (same_types types) types.1 input
   rw [← Option.some.inj c.parsed] at target

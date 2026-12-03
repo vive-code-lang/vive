@@ -59,19 +59,17 @@ private def widthCase : IO Unit := do
     throw (IO.userError "incorrect EBML marker or width")
   let .returned false _ := run 50 7 | throw (IO.userError "expected width refusal")
 
-private def optimizedCase : IO Unit := do
-  let path := "std/slice_chunks_mut.vive"
-  let name := "last_chunk_start"
+private def optimizedCase (path name : String) (cases_ : List (Int × Int × Option Int)) : IO Unit := do
   let source ← Vive.Compiler.load path
   let (graph,_) ← IO.ofExcept (source.prepareRoots name)
   let l ← IO.ofExcept (Lowering.prepare graph name "" false)
   let .optimized v ← IO.ofExcept (Vive.Compiler.Rendered.verify graph l name)
     | throw (IO.userError "expected optimizer and C certificates")
-  worker v.chain.image 8 3 (some 5)
-  worker v.chain.image 2 3 none
+  for (x,y,out) in cases_ do worker v.chain.image x y out
 
 def main : IO Unit := do
-  optimizedCase
+  optimizedCase "std/slice_chunks_mut.vive" "last_chunk_start" [(8,3,some 5),(2,3,none)]
+  optimizedCase "std/checked_word.vive" "word_shift_left_exact" [(1,63,some (2^63)),(1,64,none),(2,63,none)]
   tableCase
   widthCase
   let graph ← Vive.Compiler.load "tests/integration/integers/kernels.vive"
