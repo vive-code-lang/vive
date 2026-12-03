@@ -64,11 +64,18 @@ def parse (t : Text) (name : String) (args : List String) : Result ProbeABI := d
   let fmt ← codec (← t.read) name
   fmt.bind name args
 
-structure Interface (t : Text) (units : List Vive.Compiler.Package.Unit) (name : String) where
+structure PackageInput (t : Text) (units : List Vive.Compiler.Package.Unit) where
   source : Meaning
   read : t.read = .ok source
   input : Checked
   linked : referenceProgram units = .ok input
+
+def setup (t : Text) (units : List Vive.Compiler.Package.Unit) : Result (PackageInput t units) :=
+  match read : t.read, built : referenceProgram units with
+  | .error why, _ | _, .error why => .error why
+  | .ok m, .ok input => .ok ⟨m,read,input,built⟩
+
+structure Interface (t : Text) (units : List Vive.Compiler.Package.Unit) (name : String) extends PackageInput t units where
   entry : CheckedProc
   hit : input.entry name = .ok entry
   fields : codec source name = Codec.ofHeader entry.decl
@@ -76,15 +83,19 @@ structure Interface (t : Text) (units : List Vive.Compiler.Package.Unit) (name :
 local instance : DecidableEq (Result Codec) := fun a b => by
   cases a <;> cases b <;> simp <;> infer_instance
 
-def readInterface (t : Text) (units : List Vive.Compiler.Package.Unit) (name : String) : Result (Interface t units name) :=
-  match read : t.read, built : referenceProgram units with
-  | .error why, _ | _, .error why => .error why
-  | .ok m, .ok input =>
-    match hit : input.entry name with
-    | .error why => .error why
-    | .ok proc =>
-      if eq : codec m name = Codec.ofHeader proc.decl then .ok ⟨m,read,input,built,proc,hit,eq⟩
-      else .error "source and linked command interfaces differ"
+def PackageInput.inspect (p : PackageInput t units) (name : String) : Result (Interface t units name) :=
+  match hit : p.input.entry name with
+  | .error why => .error why
+  | .ok proc =>
+    if eq : codec p.source name = Codec.ofHeader proc.decl then .ok ⟨p,proc,hit,eq⟩
+    else .error "source and linked command interfaces differ"
+
+def readInterface (t : Text) (units : List Vive.Compiler.Package.Unit) (name : String) : Result (Interface t units name) := do
+  (← setup t units).inspect name
+
+theorem unlinked (failed : referenceProgram units = .error why) :
+    invokeReference units name args ranges fuel = .error why := by
+  simp [invokeReference,failed,bind,Except.bind]
 
 theorem Interface.prepared (c : Interface t units name) :
     ProbeABI.prepare c.input {root := name,inputs := args} = parse t name args := by

@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ObjectCodec.Bits
+import Vive.Core.IR.Integer.Encoding
 
 namespace Vive.Core.Reference.ObjectCodec
-theorem intWord_nat (x : Int) : ((intWord x).toNat : Int) = x % 2^64 := by
-  change ((x % 2^64).toNat % 2^64 : Nat) = x % 2^64
-  omega
+theorem intWord_nat (x : Int) : ((intWord x).toNat : Int) = x % 2^64 := intWord_mod x
 
 theorem decoded (r : IntRep) (raw : UInt64) : r.lower ≤ r.decode raw ∧ r.decode raw ≤ r.upper := by
   obtain ⟨s,w⟩ := r

@@ -3,37 +3,53 @@ import Vive.Core.Check.Operands
 
 namespace Vive.Core.Check
 
-private def domain (t : Ty) : Result IntDomain :=
+def integerDomain (t : Ty) : Result IntDomain :=
   t.intDomain?.elim (.error s!"expected an integer, found {t.spelling}") .ok
 
 def intLiteral? (s : String) : Result (Option Int) := do
   if s.startsWith "-" then return decimalInt? s
   return (← wordLiteral? s).map (Int.ofNat ·.toNat)
 
+/-- Only a register operand can supply the representation for a cast
+    or comparison. A literal keeps its spelling even when a programmatic
+    slot happens to have that name. -/
+def OperandScope.integerRegister? (scope : OperandScope) (text : String) : Option Nat := do
+  let i ← (scope.index text).toOption
+  guard (intLiteral? text).toOption.join.isNone
+  return i
+
+def integerTarget (scope : OperandScope) (op : IntFn) (i : Nat) : Result IntDomain := do
+  if op.compares then
+    expectTy (scope.slot i) .boolean
+    return .word
+  integerDomain (scope.slot i).ty
+
+def integerSource (scope : OperandScope) (op : IntFn) (target : Ty) (args : List String) : Result Ty := do
+  if op.compares || op == .cast || op == .bits then
+    let some i := args.findSome? scope.integerRegister? | throw "expected an integer slot"
+    return (scope.slot i).ty
+  return target
+
+def integerOperand (scope : OperandScope) (source : Ty) (src : IntDomain) (assign : Bool) (text : String) : Result Arg := do
+  if let some n ← intLiteral? text then
+    unless (IntDomain.full src.rep).contains n && (!assign || src.contains n) do
+      let allowed := if assign && !src.contains n then src else .full src.rep
+      throw s!"'{text}' is outside {allowed.spelling}"
+    return .lit (intWord n)
+  return .reg (← scope.typed text source)
+
 /-- Slot operands agree exactly. Literal operands have the selected integer
     representation. Only direct assignment must also satisfy its refinement. -/
 def resolveInteger (scope : OperandScope) (op : IntFn) (out : String) (args : List String) : Result Op := do
   let i ← scope.index out
   let target := (scope.slot i).ty
-  let dst ← if op.compares then do
-    expectTy (scope.slot i) .boolean
-    pure IntDomain.word
-  else domain target
+  let dst ← integerTarget scope op i
   unless args.length == (if op.unary then 1 else 2) do throw "wrong integer operand count"
-  let source ← if op.compares || op == .cast || op == .bits then do
-    let some name := args.find? fun n => (scope.index n).isOk
-      | throw "expected an integer slot"
-    pure (scope.slot (← scope.index name)).ty
-  else pure target
-  let src ← domain source
+  let source ← integerSource scope op target args
+  let src ← integerDomain source
   unless op.checked || op == .set || dst.unrestricted do
     throw "bit operations require an unrestricted integer result"
-  let operands : List Arg ← args.mapM fun a => do
-    if let some n ← intLiteral? a then
-      let allowed := if op == .set then dst else .full src.rep
-      unless allowed.contains n do throw s!"'{a}' is outside {allowed.spelling}"
-      return .lit (intWord n)
-    return .reg (← scope.typed a source)
+  let operands ← args.mapM (integerOperand scope source src (op == .set))
   return .scalar i (.integer ⟨op,src.rep,dst⟩ operands.head! (operands[1]?.getD (.lit 0)))
 
 end Vive.Core.Check
