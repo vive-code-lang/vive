@@ -1,3 +1,5 @@
+import ../../../std/signed_divmod.vive
+
 type Score = range<-40,100>
 type WideScore = range<-40,100,i32>
 record Pair left:i16 right:i16 derive copy forget
@@ -22,6 +24,12 @@ fn wrapping(x:u16, y:u16) -> result:u16 = x *% y
 fn unsigned(x:u64, y:u64) -> result:u64 = x * y
 fn quotient(x:i64, y:i64) -> result:i64 = x / y
 fn remainder(x:i64, y:i64) -> result:i64 = x % y
+
+static for op in [signed_divmod, signed_divmod32]
+  fn result_{op}(a b part:word) -> result:word
+    q, r = op(a, b)?
+    select.eq result part 0 q r
+
 fn shift(x:i32, count:i32) -> result:i32 = x << count
 fn magnitude(x:i8) -> result:u8 = u8(x)
 fn negative(x:u32) -> result:i8 = i8(x)

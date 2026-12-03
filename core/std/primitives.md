@@ -71,6 +71,7 @@ To include trailing padding, use `byte_plane_padded` or `byte_plane_mut_padded` 
 
 ## Compute with words
 
+- [Signed division](signed_divmod.vive) reads two's-complement words. `signed_divmod` uses all 64 bits and `signed_divmod32` uses the low 32. Both return sign-extended words. The quotient truncates toward zero and a nonzero remainder has the dividend's sign. A zero divisor refuses. Dividing the signed minimum by −1 returns the minimum and zero remainder.
 - `word_shift_left_exact` returns the exact unsigned shift or refuses with a vacant result. Counts of 64 or more refuse even for zero. Apply narrower domain limits after success. [Source](checked_word.vive)
 - `word_round_mask` computes `(value + mask) & ~mask` and refuses sums above `UINT64_MAX`. The mask can have any bit pattern. For example, value 7 and mask 4 produce 11. FFmpeg uses this rule in sample and frame layouts. [Source](word_align.vive) · [128-bit reference](../bench/word-align/check.c)
 - `word_gcd` computes the greatest common divisor of two unsigned words. `word_fraction` divides numerator and denominator by their GCD and refuses a zero denominator. [Source](rational.vive)
