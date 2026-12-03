@@ -172,6 +172,64 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
     (viewGuards [group]).map ("  " ++ ·) ++ ["  } else {"] ++
     separate.map ("  " ++ ·) ++ ["  }"]
 
+/-- The C++ owner carries integer addresses, never loans. The first entry
+    is the owner's own address so relocating it invalidates separation. -/
+private structure CallSite where
+  words : Nat := 0
+  miss : Array String := #[]
+  remember : Array String := #[]
+
+private def CallSite.add (p : CallSite) (addr : String) (count : Option String := none)
+    (exact := false) : CallSite :=
+  let base := s!"(uintptr_t){addr}"
+  let saved := s!"site->ranges[{p.words}]"
+  let changed := s!"{base} != {saved}"
+  let remember := p.remember.push s!"    {saved} = {base};"
+  match count with
+  | none => ⟨p.words + 1, p.miss.push changed, remember⟩
+  | some n =>
+    let limit := s!"site->ranges[{p.words+1}]"
+    let miss := if exact then s!"({changed} || {n} != {limit})"
+                else s!"({n} && ({changed} || {n} > {limit}))"
+    ⟨p.words + 2, p.miss.push miss, remember.push s!"    {limit} = {n};"⟩
+
+private def CallSite.plan (views : List (Slot × Nat)) (results : List String)
+    (minimum : Option Nat) : CallSite := Id.run do
+  let mut site := ({} : CallSite).add "site"
+  for (s,i) in views do
+    if (Object.address? s).isSome || (s.ty matches .slots _) then
+      site := site.add s!"x{i}"
+    else
+      -- A specialized worker may rely on a minimum span length.
+      site := site.add s!"p{i}" (some s!"n{i}") (minimum == some i)
+  for output in results do site := site.add output
+  return site
+
+private def CallSite.checks (p : CallSite) (checks : List String) : List String :=
+  ["  if (" ++ String.intercalate " || " p.miss.toList ++ ") {"] ++
+    checks.map ("  " ++ ·) ++ p.remember.toList ++ ["  }"]
+
+private def CallSite.name (symbol : String) := "vv_ranges_" ++ symbol
+
+private def CallSite.storage (p : CallSite) (symbol : String) (cpp : Bool) :=
+  "struct " ++ CallSite.name symbol ++ " { " ++ (if cpp then "private: " else "") ++
+    s!"uintptr_t ranges[{p.words}]" ++ (if cpp then "{}" else "") ++ "; };"
+
+private def CallSite.header (p : CallSite) (symbol signature : String) :=
+  String.intercalate "\n" [
+    s!"#if defined(__cplusplus) && !defined(VV_CALL_SITE_{symbol})",
+    s!"#define VV_CALL_SITE_{symbol}",
+    "extern \"C++\" { namespace vive {",
+    "#ifndef VV_CALL_SITE_DECLARED", "#define VV_CALL_SITE_DECLARED",
+    "template<auto Entry, class = decltype(Entry)> class call_site;", "#endif",
+    "namespace detail {", p.storage symbol true, "extern \"C\" " ++ signature ++ ";", "}",
+    "template<class... Args> class call_site<&" ++ symbol ++ ", bool (*)(Args...)> {",
+    "    detail::" ++ CallSite.name symbol ++ " ranges_;",
+    "public:",
+    "    bool operator()(Args... args) noexcept {",
+    s!"        return detail::vv_site_{symbol}(&ranges_, args...);",
+    "    }", "};", "} }", "#endif", ""]
+
 structure Interface where
   signature : String
   typedHeader : Option String := none
@@ -305,7 +363,7 @@ private def stateBindings (layout : Layout) (states : List (Slot × Nat)) : List
 /-- Emit the host checks and publish result words after a successful call. -/
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     (protectCancellation embedded byValue : Bool) (workspace := false)
-    (invalidInputs : List String := []) : Result Wrapper := do
+    (invalidInputs : List String := []) (withSite := false) : Result Wrapper := do
   let layout := module.layout
   let target := module.symbol proc.decl.name
   let mayFault := module.faulty.contains proc.decl.name
@@ -340,9 +398,13 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let status := Publication.Status.of mayFault (!states.isEmpty)
   let locals := (vacantParams args).map fun (s,i) => "  " ++ layout.ctype s.ty ++ " x" ++ toString i ++ ";"
   let ret := publication.resultType.getD "bool"
-  let params := inputs.flatMap (Input.cParameters layout) ++
+  let results := publication.pointers.map (·.name)
+  let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
+  let site := if withSite then some (CallSite.plan views results (minimum.map (·.source))) else none
+  let symbolName := if withSite then "vv_site_" ++ symbol else symbol
+  let params := (site.toList.map fun _ => "struct " ++ CallSite.name symbol ++ " *site") ++ inputs.flatMap (Input.cParameters layout) ++
     publication.pointers.map fun l => layout.ctype l.carrier ++ " *" ++ l.name
-  let signature := (if embedded then "static inline " else "") ++ ret ++ " " ++ symbol ++ "(" ++ cParameters params ++ ")"
+  let signature := (if embedded then "static inline " else "") ++ ret ++ " " ++ symbolName ++ "(" ++ cParameters params ++ ")"
   let typeDecl := if byValue then
     resultType symbol (publication.fields.map fun l => "  " ++ layout.ctype l.carrier ++ " " ++ l.name ++ ";")
     else ""
@@ -350,14 +412,21 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let dispose := if banked then module.frames.dispose entry.name "rows" 0 args.length else []
   let finish := publication.finish status invocation protectCancellation banked dispose
   let refinements ← exposed.flatMapM fun (s,i) => Object.inputChecks module.graph s i failure
+  let ranges := match site with
+    | none => guardHostRanges layout views results (publication.lanes.all (·.carrier == .word))
+        module.fixedReads minimum failure
+    | some p => p.checks (guardHostRanges layout views ("site" :: results) false
+        module.fixedReads minimum failure)
   let guards := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
     (if module.fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []) ++
-    guardHostRanges layout views (publication.pointers.map (·.name)) (publication.lanes.all (·.carrier == .word)) module.fixedReads (if module.fixedReads then LoadRuns.entryMinimum? proc else none) failure ++ refinements
+    ranges ++ refinements
   let binding := stateBindings layout states
-  let code := typeDecl ++ definition entry embedded signature ++ " {\n" ++
+  let data := site.elim "" fun p => p.storage symbol false ++ "\n"
+  let code := data ++ typeDecl ++ definition entry embedded signature ++ " {\n" ++
     String.intercalate "\n" (guards ++ binding ++ (if banked then bankInit else []) ++ descriptors ++ locals) ++ "\n" ++ finish
   let needsHostTypes := !states.isEmpty || inputs.any fun i => i matches .host .. | .object _ (.slice .bytes)
-  let typedHeader := if byValue || needsHostTypes || !objects.isEmpty then
+  let typedHeader := if let some p := site then some (p.header symbol signature)
+    else if byValue || needsHostTypes || !objects.isEmpty then
     let hostIncludes := if needsHostTypes then
       let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?
       "#include \"vive_core.h\"\n" ++ String.intercalate "\n" hostTypes ++ "\n"
@@ -368,6 +437,16 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   return { code, signature, typedHeader, emitHeader := !embedded,
            valueSignature := if byValue && !embedded then
              some ⟨inputs, publication.fields.map (fun l => (l.name, Object.rustType l.carrier)), rustObjects⟩ else none }
+
+/-- A companion shares the standard admission, invocation and publication
+    rules. Only flat address ranges can be reused across calls. -/
+def callSite (m : Module) (proc : CheckedProc) (symbol : String)
+    (protectCancellation : Bool) (invalidInputs : List String) : Result (String × String) := do
+  if proc.decl.args.any (fun s => s.ty matches .owner | .host _ | .slice .bytes) then
+    throw s!"{symbol}: a call site requires flat borrowed inputs"
+  let w ← exportWrapper m proc symbol protectCancellation false false
+    (invalidInputs := invalidInputs) (withSite := true)
+  return (w.code, w.publicHeader)
 
 end HostABI
 

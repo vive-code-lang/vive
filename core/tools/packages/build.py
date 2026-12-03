@@ -251,10 +251,12 @@ def build(args, packages, store, work, compiler, compiler_id):
     entries = {args.program: "vive_program"} if args.program else root.exports
     local = set(root.local)
     inline = set(root.inline)
-    for option, symbols in (("inline", inline), ("local", local)):
+    call_sites = set(root.call_sites)
+    for option, symbols in (("inline", inline), ("local", local), ("call_sites", call_sites)):
         if unknown := symbols.difference(root.exports.values()):
             raise ValueError(f"{root.path}: unknown native.{option} export {min(unknown)}")
     exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": [],
+                "callSite": not args.program and symbol in call_sites,
                 "headerInline": not args.program and symbol in inline,
                 "localBodies": not args.program and symbol in local}
                for name, symbol in sorted(entries.items())]
@@ -264,7 +266,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             export["entryRanges"] = images.header(root).get("entryRanges",{}).get(export["name"],[])
     if args.action == "pack":
         exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False,
-                    "entryRanges": [], "headerInline": False, "localBodies": False}
+                    "entryRanges": [], "callSite": False, "headerInline": False, "localBodies": False}
                    for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
     if not exports and args.action != "pack":
@@ -526,12 +528,14 @@ def build(args, packages, store, work, compiler, compiler_id):
             if linux and args.thinlto and shutil.which("ld.lld") and not any("-fuse-ld=" in f for f in args.ldflag):
                 linker_flags.append("-fuse-ld=lld")
             if args.kind == "shared" and (not args.target or linux or apple_target(args.target)):
+                public = [e["symbol"] for e in exports]
+                public.extend("vv_site_" + e["symbol"] for e in exports if e["callSite"])
                 symbols = work / "exports"
                 if apple_target(args.target):
-                    symbols.write_text("".join("_" + e["symbol"] + "\n" for e in exports))
+                    symbols.write_text("".join("_" + name + "\n" for name in public))
                     linker_flags.extend(["-Wl,-dead_strip", "-Xlinker", "-exported_symbols_list", "-Xlinker", str(symbols)])
                 elif platform.system() == "Linux" or args.target:
-                    symbols.write_text("{ global: " + " ".join(e["symbol"]+";" for e in exports) + " local: *; };\n")
+                    symbols.write_text("{ global: " + " ".join(name + ";" for name in public) + " local: *; };\n")
                     linker_flags.append("-Wl,--version-script=" + str(symbols))
             if args.kind == "shared":
                 linker_flags.append("-shared")

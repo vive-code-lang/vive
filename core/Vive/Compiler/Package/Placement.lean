@@ -17,6 +17,7 @@ structure Export where
   symbol : String
   host : Bool := true
   entryRanges : List WordContract := []
+  callSite : Bool := false
   headerInline : Bool := false
   localBodies : Bool := false
   deriving ToJson, FromJson

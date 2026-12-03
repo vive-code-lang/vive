@@ -40,3 +40,16 @@ fn append_pair(mode:word, edit left:slots<Queue>, value:word, edit notes:slots<w
   if mode == 2
     fault()
   return a + b
+
+record Key repr C align 8 index:range<0,5> derive copy forget
+
+fn copy_byte(edit dst:mutbytes, src:bytes, key:ref<Key>) -> out:word
+  let i:word
+  index = key.index
+  int.cast i index ?
+  if dst.len == 0 return i
+  value = src[i]?
+  dst[0] = value
+  if i == 4
+    fault()
+  return value

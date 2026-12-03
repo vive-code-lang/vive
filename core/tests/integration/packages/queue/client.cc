@@ -3,18 +3,14 @@
 #include <initializer_list>
 #include <utility>
 
-static void check_pair() {
+static void check_pair(auto &pair) {
     vive::slot_state left, right, notes;
     uint64_t out = 99;
     auto append = [&](uint64_t mode, uint64_t value) {
-        return vive_append_pair(mode, left.get(), value, notes.get(), right.get(), &out);
+        return pair(mode, left.get(), value, notes.get(), right.get(), &out);
     };
-    assert(!vive_append_pair(0, left.get(), 10, notes.get(), left.get(), &out));
-    assert(!left.get()->drop && !notes.get()->drop);
-    assert(!vive_take_note(right.get(), &out));
-    assert(!append(0, 10) && out == 99);
-    assert(!left.get()->drop && !notes.get()->drop);
-    right.reset();
+    assert(!pair(0, left.get(), 10, notes.get(), left.get(), &out));
+    assert(!left.get()->drop && !notes.get()->drop && out == 99);
 
     assert(append(0, 10) && out == 21);
     assert(vive_take_note(notes.get(), &out) && out == 10);
@@ -30,11 +26,53 @@ static void check_pair() {
         assert(s->get()->failed && !s->get()->drop);
         s->reset();
     }
+    // Rebind a previously valid address to the wrong resident type.
+    assert(!vive_take_note(right.get(), &out));
+    assert(!append(0, 40) && !left.get()->drop && !notes.get()->drop && out == 21);
+    right.reset();
     assert(append(0, 40) && out == 81);
 }
 
+static void check_bytes(auto &copy) {
+    uint8_t bytes[9] = {10, 11, 12, 13, 14, 15, 16, 17};
+    vv_obj_Key key{};
+    uint64_t out = 99;
+    auto read = [&](size_t n) {
+        return copy(bytes + 8, 1, bytes, n, &key, &out);
+    };
+    assert(read(8) && out == 10 && bytes[8] == 10);
+    key.field_index = 6;
+    assert(!read(8) && out == 10 && bytes[8] == 10);
+    key.field_index = 2;
+    assert(!read(9) && out == 10 && bytes[8] == 10);
+    assert(copy(bytes, 0, bytes, 8, &key, &out) && out == 2);
+    assert(!copy(bytes, 1, bytes, 8, &key, &out) && bytes[0] == 10 && out == 2);
+    assert(read(8) && out == 12 && bytes[8] == 12);
+    assert(!copy(reinterpret_cast<uint8_t *>(&out), 1, bytes, 8, &key, &out) && out == 12);
+    key.field_index = 4;
+    assert(!read(8) && out == 12 && bytes[8] == 14);
+    key.field_index = 1;
+    assert(read(8) && out == 11 && bytes[8] == 11);
+}
+
 int main(int argc, char **) {
-    check_pair();
+    vive::call_site<&vive_append_pair> pair;
+    vive::call_site<&vive_copy_byte> copy;
+    check_pair(vive_append_pair);
+    check_pair(pair);
+    check_bytes(vive_copy_byte);
+    check_bytes(copy);
+
+    // Moving a warm site can make an otherwise unchanged range alias the site.
+    vive::call_site<&vive_copy_byte> moved;
+    auto src = reinterpret_cast<const uint8_t *>(&moved);
+    vv_obj_Key key{};
+    uint8_t dst = 1;
+    uint64_t out = 2;
+    assert(copy(&dst, 1, src, 1, &key, &out));
+    moved = std::move(copy);
+    assert(!moved(&dst, 1, src, 1, &key, &out));
+
     vive::slot_state queue;
     uint64_t value = 0;
     for (unsigned i = 0; i < 17; ++i)

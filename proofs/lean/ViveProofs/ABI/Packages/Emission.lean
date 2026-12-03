@@ -20,12 +20,13 @@ private theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨w,_,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,embedded,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,rendered,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,last⟩ := Result.bind_ok emitted
     cases last
     have present := Exports.wrapper_included l rendered _ (List.mem_cons_self ..)
-    exact ⟨w,rfl,present,embedded⟩
+    exact ⟨_,rfl,present,embedded⟩
 
 /-- A successful host emission includes the external wrapper as one
 definition of the exact unit used to render the returned text. -/

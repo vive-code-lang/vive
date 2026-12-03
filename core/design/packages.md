@@ -435,6 +435,43 @@ The [C++ queue client](../tests/integration/packages/queue/client.cc)
 passes two queues and a note store to one call, then reads each store
 through its own export.
 
+### Reuse range checks across C++ calls
+
+For repeated calls over the same storage, list the status exports in
+the manifest.
+
+```toml
+[native]
+call_sites = ["vive_append_pair"]
+```
+
+The [queue client](../tests/integration/packages/queue/client.cc)
+calls the same worker through a C++17 object and the ordinary C function.
+
+```cpp
+vive::slot_state left, right, notes;
+vive::call_site<&vive_append_pair> append;
+uint64_t total;
+bool ok = append(0, left.get(), 10, notes.get(), right.get(), &total);
+```
+
+Keep a call site with the instance that owns the inputs. Its private
+storage records numeric addresses and counts. Each call checks that the
+current ranges fit inside the last validated ones. A new address or a
+larger count triggers full range validation, including separation from
+the call site. A previously checked range can shrink to zero. A span
+with a minimum length must still satisfy that minimum.
+
+Input values, handle types and faults are checked on every call.
+The caller supplies live storage for each invocation and can release
+it between calls. Use a separate call site for concurrent invocations.
+The object requires no allocation. Its first use after relocation runs
+the full checks again.
+
+This option supports flat views, C objects and persistent stores.
+Copied owners, nested host views and arrays of byte descriptors use the
+ordinary API. Measure both forms when addresses change frequently.
+
 ## Pin a public promise
 
 Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees inferred for a public member. Omit `--entry` to inspect all members. Save the fields you intend to enforce in `api.json` and set `contract = "api.json"` under `[package]`. For a generic reader, the promise might be

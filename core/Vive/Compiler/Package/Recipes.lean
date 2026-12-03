@@ -22,6 +22,7 @@ structure Recipe where
   effects : List (String × CallSummary)
   imports : List String
   entryRanges : List WordContract := []
+  callSite : Bool := false
   inlineBodies : List Body := []
   stateTypes : List Ty := []
   deriving ToJson, FromJson
@@ -193,6 +194,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
   let records ← recordsFor layout.workers.graph types
   let recipe := {
     symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
+    callSite := entry.callSite
     optimize := options.optimize, debugDirs? := options.debugDirs?, entryRanges := entry.entryRanges
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
     stateTypes := storeTypes wrapper.decl
@@ -214,6 +216,7 @@ def buildHost (layout : Placement) (options : RecipeOptions) (entry : Export) : 
   let (worker,uses) ← buildWorker layout options root
   return ({worker with
     symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
+    callSite := entry.callSite
     entryRanges := entry.entryRanges, stateTypes := storeTypes q.decl
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)},uses)
 

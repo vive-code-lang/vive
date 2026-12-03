@@ -96,10 +96,15 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
   let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
+    let invalid := recipe.entryRanges.map WordContract.invalidInput
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
-      (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
+      (invalidInputs := invalid)
+    let site ← if recipe.callSite then
+      some <$> Native.HostABI.callSite l.toModule q symbol concurrent invalid
+      else pure none
+    let typedHeader := site.elim wrapper.typedHeader fun (_,h) => some (wrapper.publicHeader ++ "\n" ++ h)
     let embedded ← recipe.inlineHost?
-    pure ([wrapper.code], some wrapper, embedded)
+    pure (wrapper.code :: (site.map Prod.fst).toList, some {wrapper with typedHeader}, embedded)
   else do
     let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
     pure (workers, none, none)

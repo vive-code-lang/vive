@@ -36,6 +36,7 @@ class Package:
     binaries: dict = field(default_factory=dict)
     tests: dict = field(default_factory=dict)
     contract: str | None = None
+    call_sites: list = field(default_factory=list)
     inline: list = field(default_factory=list)
     local: list = field(default_factory=list)
     split_headers: bool = False
@@ -88,6 +89,7 @@ def resolve(root, requested):
         pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
                       data.get("exports", {}), native.get("trust", []), binary, modules,
                       data.get("bin", {}), data.get("test", {}), decl.get("contract"),
+                      call_sites=native.get("call_sites", []),
                       inline=native.get("inline", []), local=native.get("local", []),
                       split_headers=native.get("split_headers", False))
         active.add(path)

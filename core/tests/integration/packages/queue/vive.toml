@@ -11,3 +11,7 @@ pop = "vive_pop"
 reserve = "vive_reserve"
 take_note = "vive_take_note"
 append_pair = "vive_append_pair"
+copy_byte = "vive_copy_byte"
+
+[native]
+call_sites = ["vive_append_pair", "vive_copy_byte"]

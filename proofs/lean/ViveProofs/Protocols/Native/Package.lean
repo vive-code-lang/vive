@@ -43,6 +43,7 @@ theorem packaged {r : Recipe} (host : r.host)
     obtain ⟨q,selected,emitted⟩ := Result.bind_ok emitted
     obtain ⟨w,built,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,rendered,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,last⟩ := Result.bind_ok emitted
     cases last
