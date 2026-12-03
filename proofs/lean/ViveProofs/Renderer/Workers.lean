@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC
+import Vive.Core.Reference.InstructionStep
 import ViveProofs.Renderer.Workers.Progress
 
 /-!
@@ -108,13 +109,32 @@ def Agreement (w : Worker) (addr : Address) (m : Memory) (source : Result (Stop 
   | .running _ => source = .error "value execution exhausted its instruction fuel"
   | .returned ok store => ∃ slots, source = .ok (.returned ok slots,m) ∧ Aligned w addr store slots
 
+/-- Every formal promised on an edge has a value in the returned frame. -/
+def SuppliedExit (q : CheckedProc) (ok : Bool) (slots : Slots) :=
+  ∀ (i : Nat) v, q.decl.args[i]? = some v → q.decl.liveOnExit ok v → Present slots i
+
+private theorem Ready.suppliedExit (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (site : q.code[pc]? = some (.ret ok)) : SuppliedExit q ok slots := by
+  cases ready.localRule typed site with
+  | ret h =>
+    intro i v hit needed
+    have inside := (List.getElem?_eq_some_iff.mp hit).1
+    have where_ : (environment graph q notes).slots.toList[i]? = some v := by
+      simpa only [environment, Typing.env, List.toList_toArray, Proc.slots, List.getElem?_append_left inside] using hit
+    have returned := h (v,i) (List.mem_zipIdx_iff_getElem?.mpr where_)
+    simp only [environment, Typing.env, inside, if_true, needed] at returned
+    exact ready.supplied i returned.1
+
+def Publishes (q : CheckedProc) (ran : Result (Stop × Memory)) :=
+  ∀ ok slots m, ran = .ok (.returned ok slots,m) → SuppliedExit q ok slots
+
 private theorem agrees_from (sep : Distinct w addr) (atPC : pc ∈ cert.pcs)
     (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
     (live : Aligned w addr store slots) (fuel : Nat) :
     Agreement w addr m (exec graph policy fuel ⟨q,pc,slots⟩ [] m)
-      (w.run addr fuel ⟨Vive.C.label pc,store⟩) := by
+      (w.run addr fuel ⟨Vive.C.label pc,store⟩) ∧ Publishes q (exec graph policy fuel ⟨q,pc,slots⟩ [] m) := by
   induction fuel generalizing pc store slots with
-  | zero => rfl
+  | zero => exact ⟨rfl, fun _ _ _ impossible => by cases impossible⟩
   | succ fuel ih =>
     obtain ⟨_,first,more⟩ := progress (policy := policy) (m := m) cert atPC typed ready live
     have step := matched_step cert atPC live sep first
@@ -122,7 +142,12 @@ private theorem agrees_from (sep : Distinct w addr) (atPC : pc ∈ cert.pcs)
     generalize w.step addr ⟨Vive.C.label pc,store⟩ = status at step ⊢
     cases step with
     | next next live => exact ih next more live
-    | done live => exact ⟨_,rfl,live⟩
+    | done live =>
+      refine ⟨⟨_,rfl,live⟩,?_⟩
+      intro ok out after eq
+      cases eq
+      cases InstructionStep.observed first with
+      | ret hit => exact ready.suppliedExit typed hit
 
 def Initialized (q : CheckedProc) (slots : Slots) : Prop :=
   ∀ (i : Nat) v, q.decl.slots[i]? = some v → v.live → Present slots i
@@ -140,14 +165,22 @@ private theorem initialized_entry (h : Initialized q slots) :
 /-- The typed certificate removes the defined-execution premise.
     Every fuel budget yields matching return or continued execution.
     In particular, the scalar C worker never reaches undefined behavior. -/
+theorem validated_result (image : ScalarC.Image p name symbol u) (typed : Typing.WellTyped p name notes)
+    (sep : Distinct image.definition.worker addr) (initialized : Initialized image.proc (entrySlots image.proc args))
+    (live : Aligned image.definition.worker addr store (entrySlots image.proc args)) (fuel : Nat) :
+    Agreement image.definition.worker addr m (exec p policy fuel (frame image.proc args) [] m)
+      (runWorker image.definition.text addr fuel store) ∧
+      Publishes image.proc (exec p policy fuel (frame image.proc args) [] m) := by
+  have ready := Ready.start typed image.selected (initialized_entry initialized)
+  simp only [runWorker,image.definition.parsed,image.certificate.entry]
+  exact agrees_from sep image.certificate.starts typed ready live fuel
+
 theorem validated_agreement (image : ScalarC.Image p name symbol u) (typed : Typing.WellTyped p name notes)
     (sep : Distinct image.definition.worker addr) (initialized : Initialized image.proc (entrySlots image.proc args))
     (live : Aligned image.definition.worker addr store (entrySlots image.proc args)) (fuel : Nat) :
     Agreement image.definition.worker addr m (exec p policy fuel (frame image.proc args) [] m)
-      (runWorker image.definition.text addr fuel store) := by
-  have ready := Ready.start typed image.selected (initialized_entry initialized)
-  simp only [runWorker,image.definition.parsed,image.certificate.entry]
-  exact agrees_from sep image.certificate.starts typed ready live fuel
+      (runWorker image.definition.text addr fuel store) :=
+  (validated_result image typed sep initialized live fuel).1
 
 /-- Executing the emitted C definition and its checked Core worker
     agree for every fuel budget. The certificate includes typing of
