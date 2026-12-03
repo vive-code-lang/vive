@@ -18,9 +18,6 @@ theorem Prefix.of_reachable (h : Reachable p policy root args initial proc pc sl
   | entry => exact .begin
   | step _ ran ih => exact .next ih (.ordinary ran)
 
-theorem closed_supplies : Supplies p (closed (σ := σ)) supply :=
-  fun _ _ _ _ _ _ _ _ _ _ reply => reply.elim
-
 /-- Relate the initial and current slots of one activation at its PC. -/
 abbrev Invariant := CheckedProc → Slots → Nat → Slots → Prop
 
