@@ -4,7 +4,7 @@ import Vive.Surface.Package.Schemes
 import Vive.Source.Module
 import Vive.Surface.Provider.Model
 import Vive.Surface.Elaboration.Environment
-import Vive.Surface.Resolve.Contracts
+import Vive.Surface.Package.Forward
 import Vive.Surface.Pipeline
 import Vive.Surface.Frame.Module
 
@@ -194,37 +194,6 @@ private def claim (claims : Std.HashMap String String) (m : Interface) (n file :
   if let some previous := claims[key]? then
     throw s!"{site}: duplicate implementation of {m.name}.{n}; first at {previous}"
   return claims.insert key site
-
-private def resolveForwards (units : Array (String × ParsedModule)) (scope : Scope) :
-    Result (Array (String × ParsedModule)) := do
-  let requests := units.flatMap fun (_,m) => m.declarations.filterMap fun d =>
-    if d.value matches .function {body := .forwarding ..,..} then some d else none
-  if requests.isEmpty then return units
-  let mut entries : Resolve.Declarations := {}
-  for (file,m) in units do
-    let owner : Resolve.Scope := ⟨⟨file,file,"",m⟩,{},{}⟩
-    for d in m.declarations do entries := entries.insert d.name.text ⟨d,owner⟩
-  for (_,m) in scope.modules do
-    let owner : Resolve.Scope := ⟨⟨m.path,m.path,"",{name := textToken m.name,imports := #[],declarations := #[]}⟩,{},{}⟩
-    for name in m.order do
-      let n := memberName m.package m.name name
-      unless entries.contains n do
-        let member := m.members[name]!
-        let f : FunctionDecl := {params := member.params,result := some member.result,effects := some member.effects}
-        let fn ← resolvedFn ⟨scope,m,m.path,{}⟩ f
-        let d := {name := {member.name with text := n},isPublic := member.public,value := .function fn : Decl}
-        entries := entries.insert n ⟨d,owner⟩
-  let mut state : Resolve.ForwardState := {}
-  for d in requests do
-    if let .function {body := .forwarding t _,..} := d.value then
-      unless entries.contains t.text do throw s!"unknown forwarding target {t.text}"
-    state := (← (Resolve.resolveForward entries d.name.text).run state).2
-  return units.map fun (file,m) =>
-    let declarations := m.declarations.map fun d =>
-      match state.resolved[d.name.text]? with
-      | some fn => {d with value := .function fn}
-      | none => d
-    (file,{m with declarations})
 
 /-- Provider bindings are type-checked against the selected native declaration.
     Give an exported binding its own package worker that directly invokes that

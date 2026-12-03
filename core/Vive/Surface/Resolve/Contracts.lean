@@ -146,6 +146,11 @@ structure ForwardState where
   active : Std.HashSet String := {}
   deriving Inhabited
 
+def forwardedDecl (s : ForwardState) (d : Decl) : Decl :=
+  match s.resolved[d.name.text]? with
+  | some fn => {d with value := .function fn}
+  | none => d
+
 /-- Construct the forwarding signature and its call to the immediate alias. -/
 def applyForward (declarations : Declarations) (a : Authored) (f : FunctionDecl)
     (target : Token) (bindings : Array (Token × Expr)) (targetFn : FunctionDecl) :
@@ -205,5 +210,8 @@ def resolveForward (declarations : Declarations) (name : String) :
   | _ => a.owner.problem a.decl.name "S_FORWARD" "forwarding requires a function"
 termination_by st => (Analysis.unseen declarations.keys st.active).length
 decreasing_by exact _decreases
+
+def resolveRequest (table : Declarations) (st : ForwardState) (name : String) : Except String ForwardState :=
+  Prod.snd <$> resolveForward table name st
 
 end Vive.Surface.Resolve
