@@ -10,7 +10,6 @@ import Vive.Core.Native
 import Vive.Core.Run
 import Vive.Core.Loans
 import Vive.Core.Proofs
-import Vive.Core.Reference.Refusal
 import Vive.Examples.DurableKV.Journal
 import Vive.Compiler.Correspondence
 import Vive.Compiler.Correspondence.Safety

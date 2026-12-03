@@ -2,6 +2,7 @@
 import ViveProofs.Arithmetic
 import ViveProofs.Compiler
 import ViveProofs.Concurrency
+import ViveProofs.Cost
 import ViveProofs.Domains
 import ViveProofs.Examples
 import ViveProofs.Execution

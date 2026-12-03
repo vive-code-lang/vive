@@ -37,7 +37,8 @@ private theorem returned_refusal (chosen : p.methods.select ⟨name, types⟩ = 
     change (true && (VacantSuffix.put? s.vacancy (.call name ts args (w :: rest))).isNone) = true
     cases s.vacancy <;> rfl
   | nil =>
-    simp only [refuses, Bool.not_eq_true']
+    have notPut : VacantSuffix.put? s.vacancy (.call name ts args []) = none := by cases s.vacancy <;> rfl
+    simp only [refuses, notPut, Option.isNone_none, Bool.and_true, Proc.mayRefuse, Bool.not_eq_true']
     cases quiet : (env p d plan).withoutErr name
     · rfl
     obtain ⟨_, source, fixed⟩ := selected_exit quiet chosen

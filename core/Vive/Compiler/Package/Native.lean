@@ -5,6 +5,7 @@ import Vive.Compiler.Package.Refinements
 import Vive.Core.Native
 import Vive.Core.Optimize.ImportBody
 import Vive.Compiler.Package.LoopBodies
+import Vive.Compiler.Package.Objects
 
 namespace Vive.Compiler.Package
 open Core Lean
@@ -100,53 +101,6 @@ private def rename (q : CheckedProc) (names : Std.HashMap String String)
     | .step (.call n ts args ws) yes no => .step (.call (change n) ts args ws) yes no
     | ins => ins
   {q with decl, graph := SSA.build decl code sigs}
-
-/-- The ordinary call graph ends at a precompiled worker. Its object index
-    names the native symbols that still need a separately linkable definition. -/
-private def nativeReferences (byName : Std.HashMap String CheckedProc) (workers : Std.HashSet String)
-    (objects : Std.HashMap String (List String)) : Std.HashSet String := Id.run do
-  if objects.isEmpty then return {}
-  let mut pending := []
-  for (_,q) in byName do
-    if let some (.linked w) := q.decl.nativeLeaf then pending := w.symbol :: pending
-  let mut seen := {}
-  while !pending.isEmpty do
-    let n := pending.head!
-    pending := pending.tail!
-    if seen.contains n then continue
-    seen := seen.insert n
-    unless workers.contains n do pending := objects.getD n [] ++ pending
-  return seen
-
-/-- Count distinct owning procedures before optional body imports. Several
-    calls from one procedure and a helper's own recursion keep the same owner. -/
-private def objectRoots (byName : Std.HashMap String CheckedProc) (workers exports hostLeaves : List String)
-    (dependencies : CheckedProc → List String) (objects : Std.HashMap String (List String))
-    (closed : Bool) : List String := Id.run do
-  let materialized := Std.HashSet.ofList workers
-  let mut required := (nativeReferences byName materialized objects).insertMany exports
-  let mut leaves : Std.HashSet String := {}
-  for n in hostLeaves do
-    if leaves.contains n then required := required.insert n
-    leaves := leaves.insert n
-  -- Compiler-generated local bodies inherit their concrete caller. A second
-  -- caller changes their owner to none, which propagates sharing to their callees.
-  let mut callers : Std.HashMap String (Option String) := {}
-  let mut pending := workers.map fun n => (n, some n)
-  while !pending.isEmpty do
-    let (name, owner) := pending.head!
-    pending := pending.tail!
-    for n in dependencies byName[name]! do
-      if owner == some n then continue
-      let mut next := owner
-      if let some previous := callers[n]? then
-        if previous.isNone || previous == owner then continue
-        next := none
-      callers := callers.insert n next
-      unless materialized.contains n do pending := (n,next) :: pending
-  return workers.filter fun n =>
-    if leaves.contains n then required.contains n || callers.contains n
-    else (!closed && !byName[n]!.decl.isPrivate) || required.contains n || callers[n]?.join.isNone
 
 private def recordsFor (program : Checked) (roots : List Ty) : Result (List Record) := do
   let types ← Native.reachableTypes program roots
