@@ -1,5 +1,20 @@
 # Copied index-ordering frames
 
-From the repository root, run `./benchmarks/bench check defradb-ordering-sixteen` to check this workload or `./benchmarks/bench run defradb-ordering-sixteen` to time it. Maintained shapes: `defradb-ordering-sixteen`. Additional catalog shapes are selectable by explicit name; use `./benchmarks/bench list '*'` to find them.
+Can the index satisfy the query's requested field order? Each timed call copies a packed frame, tests the field names and directions, then frees the copy. The driver cycles through four decisions. A match returns forward (`1`), reversing every direction returns reverse (`2`), and a name mismatch at the first or last position returns no match (`0`). Time is reported per **decision**. [Case definitions](case.toml) · [Decision driver](workload.cpp)
 
-The original planner pilot encodes each query field as a path length, name ID and direction, followed by the index's name IDs and directions. The cases replay its alternating ascending/descending fields at widths 2 and 16. Each cycles through forward, reverse, first-name rejection and last-name rejection. The two prepacked cases allocate, copy the words, decide, and release the copy in every arm. The packing-inclusive case starts with the original field names and directions. On each decision the common C++ caller builds a fresh name table and word vector, then invokes the same copied export. The original Linux study measured the corresponding Rust HashMap implementation and a direct Rust helper separately. [Original input generator](../../../../../core/bench/defradb-ordering/harness.rs) · [Packing-inclusive Linux study](../../../../../core/bench/defradb-ordering/integration/README.md) · [Direct Rust host substitution](../../../../../core/bench/defradb-ordering/integration/direct/README.md)
+| Selector | Fields | Input at the start of the timed call |
+| --- | ---: | --- |
+| `defradb-ordering-two` | 2 | Packed words |
+| `defradb-ordering-sixteen` | 16 | Packed words |
+| `defradb-ordering-pack-sixteen` | 16 | Field names and directions. The common C++ caller interns names and constructs the word vector on every call. |
+
+To measure the cost of packing at fixed width, run both 16-field cases from the repository root using the [suite](../../../../README.md).
+
+```sh
+./benchmarks/bench check 'defradb-ordering-*'
+./benchmarks/bench run defradb-ordering-sixteen defradb-ordering-pack-sixteen
+```
+
+Before timing, the driver checks both representations, mixed directions and malformed frames. A valid no-match decision writes `0`. Refusal leaves the decision slot untouched. Both outcomes preserve the caller's frame.
+
+The [original planner pilot](../../../../../core/bench/defradb-ordering/harness.rs) defines the word layout. The [Linux packing study](../../../../../core/bench/defradb-ordering/integration/README.md) measures a Rust caller that interns names with a `HashMap`. The [direct Rust helper](../../../../../core/bench/defradb-ordering/integration/direct/README.md) has its own integration results.
