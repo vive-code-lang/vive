@@ -60,7 +60,7 @@ def GraphValue (path text : String) (out : ParsedModule) : Prop :=
 theorem graph_tree_iff : readGraphUnit path text file = .ok (m,none) ∧ WithoutFrames m.declarations.toList ↔
     GraphValue path text m := by
   rw [raw]
-  have ordinary {ts} (lexed : lex path text 1 = .ok ts) : Parser.Ordinary (start path ts) := ⟨rfl,lex_ranked lexed⟩
+  have ordinary {ts} (lexed : lex path text 1 = .ok ts) : Parser.Ordinary (start path ts) := Parser.Ordinary.ofLex lexed rfl
   constructor
   · rintro ⟨⟨ex,ts,t,lexed,untyped,form⟩,valid⟩
     exact ⟨ex,ts,t,lex_ok_iff.mp lexed,untyped,(module_tree (ordinary lexed)).mp ⟨form,valid⟩⟩
