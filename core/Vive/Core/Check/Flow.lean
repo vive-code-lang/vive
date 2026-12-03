@@ -36,7 +36,9 @@ def Check.expandRefusals (d : Proc) : Proc := Id.run do
   if let some origins := slot.origins then return .loan (← declaredLoan d origins)
   return .live
 
-private def remainingParents (live : Live) (ending : List Nat) (parents : List Nat) : List Nat := Id.run do
+namespace Check.Flow
+
+def remainingParents (live : Live) (ending : List Nat) (parents : List Nat) : List Nat := Id.run do
   let mut pending := parents
   let mut visited : Std.HashSet Nat := {}
   let mut kept := []
@@ -52,7 +54,7 @@ private def remainingParents (live : Live) (ending : List Nat) (parents : List N
 /-- An outgoing window keeps its immediate loans through the body. When
     intermediate local descriptors expire, transfer their outstanding
     result loans to the nearest surviving parents before ending them. -/
-private def retireWindows (results : List Nat) (live : Live) (op : Op) :
+def retireWindows (results : List Nat) (live : Live) (op : Op) :
     Option {out : Live // out.size = live.size} := Id.run do
   if results.isEmpty then return none
   let ending ← match op with
@@ -67,8 +69,6 @@ private def retireWindows (results : List Nat) (live : Live) (op : Op) :
         let prior := updated.getD ⟨live, rfl⟩
         updated := some ⟨prior.val.set! i (.fromOrigins first rest), by simpa [Array.set!] using prior.property⟩
   return updated
-
-namespace Check.Flow
 
 structure Payload where
   live : Live

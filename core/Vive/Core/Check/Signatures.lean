@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Contract
+import Vive.Core.Check.CallableOrder
 import Vive.Core.Check.Nominals
 
 /-! Callable signatures checked in the intermediate unit survive
