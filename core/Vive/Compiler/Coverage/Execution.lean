@@ -2,6 +2,7 @@
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Coverage.Locators
 import Vive.Compiler.Coverage.Octets
+import Vive.Compiler.Coverage.ByteOrigin
 import Vive.Core.Reference.Interleaving.Partitions
 import Vive.Core.Reference.Interleaving.Projected
 import Vive.Core.Reference.Interleaving.Runnable.Execute
@@ -320,7 +321,8 @@ def executionReports (graph : Checked) (root : String) (checks : EntryChecks gra
       (if checks.hosted.isSome then "hostedExecution" else "scheduledOwnership",
         hostedExecution graph root r checks.hosted.isSome)) ++
     checks.arena.toList.map (fun a => ("destinationOwnership",arenaReport graph root a)) ++
-    retainedLocators graph root checks ++ octetLoans graph root checks ++ byteReports graph root checks ++
+    retainedLocators graph root checks ++ octetLoans graph root checks ++
+    byteOrigins graph root checks ++ byteReports graph root checks ++
     (providerABI graph).toList.map ("providerABI", ·) ++
     (if graph.methods.isEmpty then dequeRead graph root else none).toList.map ("dequeRead", ·) ++ interleavings graph root checks
 
