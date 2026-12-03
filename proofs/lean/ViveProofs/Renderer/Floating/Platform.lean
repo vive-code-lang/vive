@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Floating.Model
+import Vive.C.Floating.Exact
 import ViveProofs.Arithmetic.Floating.Policy
 
 /-!
@@ -33,12 +33,7 @@ def meaning (p : Precision) {method : Type} : Invocation p method → Root
 
 def IEEEPlatform (host : Platform) := ∀ p call, (meaning p call).permitted p (host p call)
 
-def canonical {method : Type} : (p : Precision) → Invocation p method → Raw p
-  | p, .ofInt n => pack p (decide (n < 0)) n.natAbs 1 0
-  | p, .convert src x => convert src p x
-  | p, .sqrt _ x => sqrt p x
-  | p, .binary op x y => op.apply p x y
-  | p, .fma x y z => fma p x y z
+abbrev canonical {method : Type} := @Vive.C.Floating.ExactPlatform.canonical method
 
 theorem reference_implements (p : Precision) (call : Invocation p method) :
     (meaning p call).bits p (canonical p call) := by
@@ -48,6 +43,54 @@ theorem reference_implements (p : Precision) (call : Invocation p method) :
   | sqrt => exact sqrt_spec ..
   | binary => exact binary_spec ..
   | fma => exact fma_spec ..
+
+private theorem validity (p : Precision) (call : Invocation p method) : (meaning p call).valid p := by
+  cases call with
+  | ofInt => exact Nat.zero_lt_one
+  | convert => exact operand_valid ..
+  | sqrt => exact root_valid ..
+  | binary => exact Exact.binary_valid (operand_valid ..) (operand_valid ..)
+  | fma => exact Exact.add_valid (Exact.mul_valid (operand_valid ..) (operand_valid ..)) (operand_valid ..)
+
+open Vive.C.Floating (Formula Fragment)
+open Vive.C.Floating.ExactPlatform (determined)
+
+theorem IEEEPlatform.exact (platform : IEEEPlatform host) (h : determined p op) :
+    host p op = canonical p op := by
+  have agree := (Root.agreement (reference_implements p op) (validity p op)).mpr (platform p op)
+  change (! (decode p (canonical p op)).isNaN) = true at h
+  cases e : decode p (canonical p op) <;> simp [e, Number.isNaN] at h
+  all_goals simp [agrees,e] at agree; exact agree.symm
+
+theorem IEEEPlatform.formula {get : Vive.C.Scalar.Lookup} (platform : IEEEPlatform host) (expr : Formula) (h : expr.determined get) :
+    expr.eval host get = expr.eval canonical get := by
+  cases expr with
+  | integer => rfl
+  | bits p c =>
+    cases req : c.request get p with
+    | none => simp [Formula.determined,req] at h
+    | some op =>
+      simp only [Formula.determined,req,Option.any_some] at h
+      simp [Formula.eval,req,platform.exact h]
+
+theorem IEEEPlatform.fragment (platform : IEEEPlatform host) (f : Fragment)
+    (exact_ : f.exact addr store = some out) : f.exec host addr store = some out := by
+  let read := (Vive.C.Scalar.State.enter [] store).lookup addr
+  unfold Fragment.exact at exact_
+  cases red : Vive.C.Floating.redirect read f.branch with
+  | none => simp [read] at red; simp [red] at exact_
+  | some label =>
+    simp only [read] at red
+    cases label with
+    | some label => simpa [Fragment.exec,red] using exact_
+    | none =>
+      cases determined : f.rhs.determined read
+      · simp only [read] at determined
+        simp [red,determined,guard] at exact_
+        contradiction
+      · have calc_ := platform.formula f.rhs determined
+        simp only [read] at determined calc_
+        simpa [Fragment.exec,red,determined,calc_,guard] using exact_
 
 theorem reference_platform : IEEEPlatform canonical := fun p call => Root.allows (reference_implements p call)
 

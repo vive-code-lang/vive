@@ -8,7 +8,7 @@ import ViveProofs.Renderer.Views.Paint.Machine
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open Workers (WordVal)
-variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Image p root sym unit cfg}
+variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
 variable {f : Member p unit.definitions}
 
 private theorem savedWord (cur : Current im notes policy scope m f start pc s cs loc) (h : Captured f arg) :
@@ -18,7 +18,7 @@ private theorem savedWord (cur : Current im notes policy scope m f start pc s cs
   | @kept i given kept =>
     obtain ⟨args,input,eq⟩ := cur.received
     obtain ⟨n,read⟩ := wordInput input given
-    have same := kept.kept (Provider.History.lift cur.history) (kept.seed (.head [])) f.found
+    have same := kept.kept (cur.history.preserves kept) (kept.seed (.head [])) f.found
     have valid : i < args.size := by
       obtain ⟨_,hit,_⟩ := Result.bind_ok read
       exact (Array.getElem?_eq_some_iff.mp (Workers.live_cell hit)).1

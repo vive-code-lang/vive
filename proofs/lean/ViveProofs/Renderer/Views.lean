@@ -1,11 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Ordered.Span
 import ViveProofs.Renderer.Ordered.Trips
+import ViveProofs.Renderer.Views.Search
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Tiling.Visits
 import ViveProofs.Renderer.Views.Paint
 import ViveProofs.Renderer.Views.Document
+import ViveProofs.Renderer.Views.Providers
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.Edits
 import ViveProofs.Renderer.Views.Services.Comparison

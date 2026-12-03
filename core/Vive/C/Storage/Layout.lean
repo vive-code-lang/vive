@@ -80,6 +80,12 @@ def Types.fields (ts : Types) (t : Ty) : Option (List Field) := do
 def Types.field (ts : Types) (t : Ty) (name : String) : Option Field := do
   (← ts.fields t).find? (·.name == name)
 
+def Types.offset (ts : Types) (t : Ty) : List String → Option Nat
+  | [] => some 0
+  | part::more => do
+    let f ← ts.field t part
+    return f.offset + (← ts.offset f.ty more)
+
 def Types.same (ts : Types) (x y : Ty) : Bool :=
   x == y || (ts.layout x).any (fun s => ts.layout y == some s)
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Storage.Layout
+import Vive.C.Views.Search.Syntax
 
 /-! The set of locations visited by a generated cleanup operation.
 Both its argument type and child symbol come from the C declaration. -/
@@ -27,6 +28,7 @@ structure Destructor where
 structure Catalog where
   types : Types := []
   cleanup : List Destructor := []
+  searches : List Views.Search.Kernel := []
   deriving DecidableEq, Repr
 
 end Vive.C.Storage
