@@ -1,0 +1,188 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Authored.Catalog.Projection
+import Vive.Compiler.Correspondence.Equality
+import Vive.Core.Reference.Library.WordDeque.Init.Reader
+import Vive.Core.Reference.Library.WordDeque.Reserve.Reader
+import Vive.Core.Reference.Library.WordDeque.Endpoint
+import Vive.Core.Reference.Library.WordDeque.Runs.Reader
+import Vive.Core.Reference.Library.WordDeque.Iter.Reader
+import Vive.Core.Reference.Library.WordDeque.Acquire.Reader
+import Vive.Core.Reference.Library.WordDeque.Rotate.Reader
+import Vive.Core.Reference.Library.WordDeque.Into.Reader
+import Vive.Core.Reference.Library.WordDeque.Insert.Reader
+import Vive.Core.Reference.Library.WordDeque.Remove.Reader
+import Vive.Core.Reference.Library.WordDeque.Swap.Reader
+import Vive.Core.Reference.Library.WordDeque.Contiguous.Reader
+import Vive.Core.Reference.Library.WordDeque.Resize.Reader
+import Vive.Core.Reference.Library.WordDeque.Drain.Reader
+
+/-! Core word deque operations and their borrowed and owning cursors. -/
+namespace ViveProofs.Libraries.Authored
+open Vive.Core
+
+namespace Catalog
+open Reference Reference.Library Adapter
+namespace Deque
+open WordDeque
+
+private def ring := "A valid word ring with capacity at most 2^63 and a valid head"
+private def cursor := "A valid drain of a word ring with a selected window and two active endpoints"
+private def always := "Always succeeds"
+private def bad := "Refuses an invalid index, retaining the ring"
+private def exhausted := "Refuses when empty, retaining the receiver"
+private def readOnly := "Retains inputs and memory"
+private def local_ := "Preserves capacity and memory"
+private def cost := "shorter side of the split"
+private def alloc := "Refuses an unrepresentable capacity or denied allocation"
+private def account := "Retains the items in order, tracking exact allocation effects"
+private def dispose := "Consumes the owner, releasing its capacity"
+private def model (name success refusal frame : String) (unit := "constant") (input := ring) : Meaning :=
+  ⟨"Vive.Core.Reference.Library.WordDeque."++name,input,success,refusal,frame,unit⟩
+
+def init := project (model "Init.Request.spec" "Creates an empty ring at the least legal capacity covering the request"
+  alloc "Retains the capacity argument and tracks any allocation request" (input:="Any capacity word"))
+  (packed [none,some 0] 1) Init.Request.spec Init.cases_
+def reserve (q : Reserve.Operation) (mode : String) : Rule :=
+  ⟨model "Reserve.Operation.spec" ("Reserves the additional room with "++mode++" growth") alloc account,
+    _,q.spec true,fun p proc => Reserve.worker? p proc q⟩
+def read (q : Read.Query) (result : String) (layout : Layout) :=
+  project (model "Read.Query.spec" result (if q=.get then bad else always) (if q=.release then dispose else readOnly))
+    layout q.spec (fun p => Read.cases_ p q)
+def endpoint (s : Side) : Rule :=
+  ⟨model "Endpoint.observed" ("Returns a loan of the "++s.name++" word") exhausted readOnly,
+    _,Endpoint.observed s,fun p => (Endpoint.paths p s).certify?⟩
+def isEmpty : Rule :=
+  ⟨model "Endpoint.isEmpty" "Returns 1 iff the ring is empty" always readOnly,
+    _,Endpoint.isEmpty,fun p => (Endpoint.emptyPaths p).certify?⟩
+def runs : Rule :=
+  ⟨model "Runs.spec" "Returns two disjoint contiguous runs whose concatenation is the logical sequence" always readOnly,
+    _,Runs.spec,fun p => (Runs.Open.paths p).certify?⟩
+private def piece := "A contiguous window of a valid word ring"
+def runLen : Rule :=
+  ⟨model "Runs.Input.length" "Returns the length of the run" always readOnly (input:=piece),
+    _,Runs.Input.length,fun p => (Runs.Read.lengths p).certify?⟩
+def runGet : Rule :=
+  ⟨model "Runs.Input.get" "Returns a loan of the indexed logical item of the run"
+    "Refuses an out-of-range index within the run" readOnly (input:=piece),
+    _,Runs.Input.get,fun p => (Runs.Read.paths p).certify?⟩
+
+def push (q : Insert.Operation) (n : Nat) (where_ : String) :=
+  project (model "Insert.Operation.spec" ("Inserts the supplied word "++where_) (alloc++" or an invalid insertion point")
+    "Consumes the item on success. Failed insertion retains the item and ring, with exact request effects" cost)
+    (scalar n false [n-1]) q.spec (fun p => Insert.cases_ p q)
+def pop (q : Pop.Operation) : Rule :=
+  ⟨model "Pop.Operation.spec" ("Removes and returns the "++q.side.name++" item") exhausted local_
+    (input:=if q.kind=.deque then ring else "An iterator owning a valid word ring"),
+    _,q.spec true,fun p proc => Pop.raw? p proc q⟩
+def remove := project (model "Remove.spec" "Removes and returns the indexed item, preserving the order of the others"
+  bad local_ cost) (scalar 2 true) Remove.spec Remove.cases_
+def swap (q : Swap.Operation) (success : String) :=
+  project (model "Swap.Operation.spec" success bad local_) (if q=.swap then scalar 3 else scalar 2 true)
+    q.spec (fun p => Swap.cases_ p q)
+def rotate (q : Rotate.Operation) (direction : String) :=
+  project (model "Rotate.Operation.spec" ("Rotates the logical sequence "++direction++" by the count")
+    "Refuses a count larger than the length" local_ "positions moved in a partially filled ring")
+    (scalar 2) q.spec (fun p => Rotate.Public.cases_ p q)
+def contiguous := project (model "Contiguous.spec" "Moves the complete sequence into one contiguous run" always local_)
+  (scalar 1) Contiguous.spec Contiguous.paths
+def resize (k : Resize.Kind) (success : String) : Rule :=
+  ⟨model "Resize.Kind.raw" success (if k=.cut then always else alloc)
+    "Preserves the owner's prefix and scalar inputs. Tracks exact allocation effects" "items inserted or removed",
+    _,k.raw,fun p proc => Resize.raw? p proc k⟩
+def clear := project (model "Resize.Operation.spec" "Removes all items and resets the head" always local_ "input length")
+  (scalar 1) Resize.Operation.clear.spec (fun p => Resize.Public.paths p .clear)
+
+def acquire (q : Acquire.Operation) : Rule :=
+  ⟨model "Acquire.Operation.spec" (if q=.iter then "Borrows the whole sequence" else "Borrows the requested half-open interval")
+    (if q=.iter then always else "Refuses reversed or out-of-range endpoints") readOnly,
+    _,q.spec true,fun p proc => (Acquire.provider? p proc q).map (fun c => c.worker)⟩
+def iter (q : Iter.Operation) (success : String) :=
+  project (model "Iter.Operation.spec" success (if q=.len then always else exhausted)
+    "Retains the underlying ring and memory, returning the precise remaining window"
+    (input:="A valid word ring and its anchored window"))
+    (if q=.len then scalar 2 true else borrow 2) q.spec (fun p => Iter.cases_ p q)
+def into (q : Into.Operation) (result frame : String) (layout : Layout) :=
+  project (model "Into.Operation.spec" result always frame "live items"
+    (if q=.construct then ring else "An iterator owning a valid word ring"))
+    layout q.spec (fun p => Into.cases_ p q)
+def remaining : Layout :=
+  ⟨[.input 0,.vacant],.original,[.vacant,(Layout.Place.output 0).field 0],[]⟩
+
+def drainLayout : Layout := {packed [some 0,some 1,some 2,none] 3 with
+  refusal := [(Layout.Place.output 3).field 1,.output 1,.output 2,.vacant]}
+def drain := project (model "Drain.start" "Creates a drain over the selected half-open interval"
+  "Refuses reversed or out-of-range endpoints, returning the original ring" "Transfers the ring on success, with memory retained")
+  drainLayout Drain.start Drain.Open.paths
+def drainLen := project (model "Drain.length" "Returns the number of remaining selected items" always readOnly (input:=cursor))
+  (scalar 1 true) Drain.length Drain.Read.lenPaths
+def drainNext (s : Side) : Rule :=
+  ⟨model "Drain.advanceRaw" ("Returns the "++s.name++" selected word, advancing that endpoint") exhausted local_ (input:=cursor),
+    _,Drain.advanceRaw s,fun p proc => Drain.Read.next? p proc s true⟩
+def finish : Rule :=
+  ⟨model "Drain.Close.spec" "Closes the gap and returns the ring with the entire selected interval removed"
+    "Refuses a drain with live items, retaining the drain" "Transfers custody of the ring. Preserves capacity and memory" cost cursor,
+    _,Drain.Close.spec,Drain.Close.raw?⟩
+def closeAll : Rule :=
+  ⟨model "Drain.Dispose.closeAll" "Disposes every unread selected item and returns the survivor ring"
+    always "Transfers the ring with its original capacity and preserves memory"
+    "remaining items and shorter side of the gap" cursor,_,Drain.Dispose.closeAll,Drain.Dispose.closeAll?⟩
+def discard := project (model "Drain.discard" "Consumes remaining items, closes the gap and drops the ring" always dispose
+  "remaining items and shorter side of the gap" cursor) (scalar 1) Drain.discard Drain.Dispose.releasePaths
+
+def base : String → Option Rule
+  | "deque_init" => some init
+  | "deque_reserve" => some (reserve .reserve "geometric")
+  | "deque_reserve_exact" => some (reserve .exact "exact")
+  | "deque_len" | "deque_len_ref" => some (read .len "Returns the length" (scalar 1 true))
+  | "deque_capacity_ref" => some (read .capacity "Returns the capacity" (scalar 1 true))
+  | "deque_get" => some (read .get "Returns a shared reference to the indexed word" (borrow 2))
+  | "deque_front" => some (endpoint .front)
+  | "deque_back" => some (endpoint .back)
+  | "deque_is_empty" => some isEmpty
+  | "deque_runs" => some runs
+  | "deque_run_len" => some runLen
+  | "deque_run_get" => some runGet
+  | "deque_drop" => some (read .release "Disposes the ring" (scalar 1))
+  | "deque_push_front" => some (push (.push .front) 2 "at the front")
+  | "deque_push_back" => some (push (.push .back) 2 "at the back")
+  | "deque_insert" => some (push .insert 3 "at the requested position")
+  | "deque_remove" => some remove
+  | "deque_pop_front" => some (pop ⟨.deque,.front⟩)
+  | "deque_pop_back" => some (pop ⟨.deque,.back⟩)
+  | "deque_swap" => some (swap .swap "Exchanges the two indexed items")
+  | "deque_swap_remove_front" => some (swap (.remove .front) "Exchanges the indexed item with the front, then removes and returns it")
+  | "deque_swap_remove_back" => some (swap (.remove .back) "Exchanges the indexed item with the back, then removes and returns it")
+  | "deque_rotate_left" => some (rotate .left "left")
+  | "deque_rotate_right" => some (rotate .right "right")
+  | "deque_make_contiguous" => some contiguous
+  | "deque_clear" => some clear
+  | "deque_truncate" => some (resize .cut "Keeps at most the requested prefix")
+  | "deque_iter" => some (acquire .iter)
+  | "deque_range" => some (acquire .range)
+  | "deque_iter_len" => some (iter .len "Returns the window length")
+  | "deque_iter_next" => some (iter .next "Borrows the first remaining word and advances the front")
+  | "deque_iter_next_back" => some (iter .back "Borrows the last remaining word and retreats the back")
+  | "deque_into_iter" => some (into .construct "Returns an owning iterator" "Transfers the ring to the iterator" (packed [some 0,none] 1))
+  | "deque_into_len" => some (into .len "Returns the number of remaining items" readOnly (scalar 1 true))
+  | "deque_into_remaining" => some (into .len "Returns the remaining ring" "Transfers the ring from the iterator, retaining memory" remaining)
+  | "deque_into_next" => some (pop ⟨.iter,.front⟩)
+  | "deque_into_next_back" => some (pop ⟨.iter,.back⟩)
+  | "deque_into_discard" => some (into .discard "Disposes the remaining ring" dispose (scalar 1))
+  | "deque_drain" => some drain
+  | "deque_drain_len" => some drainLen
+  | "deque_drain_next" => some (drainNext .front)
+  | "deque_drain_next_back" => some (drainNext .back)
+  | "deque_drain_finish_empty" => some finish
+  | "deque_drain_close" => some closeAll
+  | "deque_drain_discard" => some discard
+  | _ => none
+
+def get : Registry
+  | "deque_resize_words",[] => some (resize .resize "Truncates to the requested length or extends with the seed word")
+  | name,[.word] => base name
+  | _,_ => none
+
+end Deque
+end Catalog
+
+end ViveProofs.Libraries.Authored

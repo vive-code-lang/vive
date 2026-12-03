@@ -64,7 +64,7 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Label)
     | _,_,_ => none
 
 private def both (f : Bool → List Label) := f false ++ f true
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Label Mark (Payload Mark State) p where
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Label Mark (Payload Mark State) p where
   all := both fun a => both fun b => both fun c => both fun d => both fun e => [⟨a,b,c,d,e⟩]
   covers := by rintro ⟨_ | _,_ | _,_ | _,_ | _,_ | _⟩ <;> decide
   classify := classify

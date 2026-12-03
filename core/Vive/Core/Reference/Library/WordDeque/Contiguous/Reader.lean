@@ -16,7 +16,7 @@ private def reader (s : Route) (p : Checked) : Reader (env (s := s)) p where
   calculate := calculate s
   primitive op f m := movement s op f m <|> metrics.effect? op f m <|> structured? values op f m
 
-private def paths (p : Checked) : Cases spec Route Mark (Payload Mark State) p where
+def paths (p : Checked) : Cases spec Route Mark (Payload Mark State) p where
   all := Route.all
   covers := Route.covers
   classify := fun r => classify r.deq

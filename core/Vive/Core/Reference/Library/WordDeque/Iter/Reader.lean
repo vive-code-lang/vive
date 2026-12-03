@@ -85,7 +85,7 @@ private def reader [DecidableEq Instr] (p : Checked) (s : Case) : Reader (env (s
     | _,.add,.ref .front,.ref .rem => some ⟨.ref .sum,fun _ => (UInt64.ofNat_add ..).symm⟩
     | _,_,_,_ => none
 
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Case Mark (Payload Mark Unit) p where
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Case Mark (Payload Mark Unit) p where
   all := [.exhausted,.active false,.active true]
   covers := by rintro (_ | ⟨_ | _⟩) <;> decide
   classify := classify
