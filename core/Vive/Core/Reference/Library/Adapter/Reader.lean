@@ -56,7 +56,8 @@ private theorem live (a : Env W V) {s : Template W V} (h : s[i]? = some sym) (fi
   | word w => exact ⟨_,rfl,a.live h rfl⟩
   | object o => exact ⟨_,rfl,a.live h rfl⟩
 
-private def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
+/-- Check one local primitive using the symbolic inputs and library-specific facts. -/
+def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
     Option (Effect e op s m) := do
   match op with
   | .set dst arg =>

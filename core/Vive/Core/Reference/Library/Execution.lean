@@ -13,13 +13,15 @@ abbrev words (xs : Subarray UInt64) : Option Value := some (.span xs)
 abbrev run (p : Checked) (policy : RunPolicy) (proc : CheckedProc) (mem : Memory)
     (fuel pc : Nat) (s : Slots) := exec p policy fuel ⟨proc,pc,s⟩ [] mem
 
+theorem advance_step (site : proc.code[pc]? = some (.step op yes no))
+    (ran : runOp policy s mem op = .ok ⟨ok,t,after⟩) :
+    advance p policy ⟨proc,pc,s⟩ stack mem = .ok (.next ⟨proc,if ok then yes else no,t⟩ stack after) := by
+  cases op <;> first | contradiction | simp [advance,site,ran,bind,Except.bind,pure,Except.pure]
+
 theorem step (site : proc.code[pc]? = some (.step op yes no))
     (ran : runOp policy s mem op = .ok ⟨ok,t,after⟩) :
     run p policy proc mem (n+1) pc s = run p policy proc after n (if ok then yes else no) t := by
-  have next : advance p policy ⟨proc,pc,s⟩ [] mem =
-      .ok (.next ⟨proc,if ok then yes else no,t⟩ [] after) := by
-    cases op <;> first | contradiction | simp [advance,site,ran,bind,Except.bind,pure,Except.pure]
-  simp [run,exec,next,bind,Except.bind]
+  simp [run,exec,advance_step site ran,bind,Except.bind]
 
 theorem jump (site : proc.code[pc]? = some (.jump dst)) :
     run p policy proc mem (n+1) pc s = run p policy proc mem n dst s := by
