@@ -3,7 +3,7 @@ import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Report
 import ViveProofs.Diagnostics.Editor.Reply
-import ViveProofs.Diagnostics.Editor.Buffers
+import ViveProofs.Diagnostics.Editor.Snapshot.Route
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.FlowIssues.Position
@@ -42,6 +42,21 @@ contain colons, spaces and numbers. `Editor.publication` recovers the
 URI, diagnostics and current open version from the outgoing payload.
 `Editor.Buffers.texts` identifies the exact text of each open buffer
 in the validation snapshot.
+
+`Editor.Capture.loadRoots` follows the production filesystem reader
+through canonical path resolution, implementation selection, recursive
+imports and lexical binding. A successful result includes each root
+under its selected path, with distinct physical names. For every
+captured physical file present in the overlay, its stored text is
+the supplied text. `Capture.physical` recovers a successful public
+`Compiler.fromFiles` check on that actual snapshot from a successful
+physical editor validation. `Accepted.buffer` identifies the open
+text in the snapshot. `Capture.validate` distinguishes a package
+index, a checked Surface program and physical Core admission.
+`Capture.proposal` applies this result to the draft used to validate
+an edit. Its target uses the replacement and other open physical
+inputs use their current buffers when captured. Path selection uses
+the actual results of filesystem canonicalization.
 
 `Editor.bodyEdit_iff` characterizes a successful versioned proposal.
 The compiler parses the replacement fragment, refreshes the project
