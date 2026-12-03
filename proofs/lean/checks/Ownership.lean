@@ -231,6 +231,20 @@ pub run(limit:Count)->Result[Count,Code] {
     let .client catalog := direct.evidence | throwError "missing vector ownership catalog"
     discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody direct.program catalog "run")
 
+  -- A count nested under a while and a while nested under a count
+  -- use the guards and transfers of their own iteration scopes.
+  let nested ← Coverage.loadFile "../../surface/tests/resources/count-iteration/additional/nested/candidate.vive"
+    (some "../../surface/tests/resources/loops/provider.vive")
+  let .client catalog := nested.evidence | throwError "missing nested provider"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers nested.program catalog "scan_nested" .owners)
+
+  -- The walk shares literal inputs on early-return calls. Preserve
+  -- these snapshots only on paths that can reach the backedge.
+  let walk ← Coverage.loadFile "../../surface/tests/algorithms/one-head-history/source.vive"
+    (some "../../core/std/owned_vector.vive")
+  let .client catalog := walk.evidence | throwError "missing walk provider"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers walk.program catalog "run" .owners)
+
   -- The vendored Deque client holds two nested iterator loans while
   -- acquiring scratch through a helper. On Err the worker releases
   -- inner, outer and the shared parent adapter before finalizing scratch.

@@ -107,7 +107,7 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
   match left : p.findProc? w.source, right : q.findProc? w.name with
   | some a, some b =>
     if headers : Link.SameFrame a.decl b.decl ∧ a.decl.nativeLeaf = b.decl.nativeLeaf then
-      let info := information source.program p a cache.frames cache.kept w.seed
+      let info := information source.program p a cache.frames cache.kept w.seed source.mode
       let views := info.site p.records a.decl
       let masks := differences a b views
       let positions := Flow.row masks

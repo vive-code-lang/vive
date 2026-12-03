@@ -9,7 +9,8 @@ import ViveProofs.Scheduling.Scope.Usage
     a payload variable for each child and a checked continuation.
     Await consumes a live lexical observation at its original loop
     depth. Continuing branches agree on the remaining observations.
-    Returns and error propagation require that all are settled. -/
+    Each finite lexical path through the continuation consumes a
+    permutation of exactly the distinct launch names. -/
 
 namespace ViveProofs.Scheduling.Scope
 open Vive.Surface Vive.Surface.Concurrency
@@ -68,5 +69,13 @@ theorem frontend_scope (ok : Frontend.admit graph provider opts = .ok front)
     (fn : f ∈ front.checked.functions) (found : checkedStatements f = some xs) (member : Within xs group raw) :
     Admitted group raw :=
   from_inference ((Effects.frontend_effects ok).inferred fn) found member
+
+/-- Every scope in the admitted module has distinct child observations.
+    On each ordinary lexical path its continuation consumes every one
+    exactly once, including paths leaving by return or loop transfer. -/
+theorem frontend_once (ok : Frontend.admit graph provider opts = .ok front)
+    (fn : f ∈ front.checked.functions) (found : checkedStatements f = some xs) (member : Within xs group raw) :
+    ∃ plan, Parsed group raw plan ∧ Usage.ExactlyOnce plan :=
+  Usage.in_scope (frontend_scope ok fn found member)
 
 end ViveProofs.Scheduling.Scope

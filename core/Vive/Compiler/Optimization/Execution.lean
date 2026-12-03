@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Step
+import Vive.Compiler.Optimization.Basis
 
 /-! Lift the projected step relation to complete executions in both
 directions. Source prefixes establish the live-word facts required at
@@ -12,7 +13,7 @@ variable {source : Scope} {p q : Checked} {name : String} {a b : CheckedProc}
 
 structure Evidence (source : Scope) (p q : Checked) (root : String) where
   workers : Projection source p q root
-  frames : Composition.Certificate source.program p root true
+  basis : Basis source p root
 
 theorem Projection.entry (cert : Projection source p q name)
     (left : p.findProc? name = some a) (right : q.findProc? name = some b) :
@@ -24,41 +25,11 @@ theorem Projection.entry (cert : Projection source p q name)
     simpa only [left,Option.any_some,Option.isNone_iff_eq_none] using cert.local_
   exact .enter body local_ .nil
 
-private theorem typedHistory {mode : Assumptions} (path : Provider.History p policy (mode.grant p) proc start pc s) :
-    Provider.History p policy (Composition.Supply p.records) proc start pc s := by
-  induction path with
-  | entry => exact .entry
-  | jump _ site prior => exact .jump prior site
-  | op _ site raw prior => exact .op prior site raw
-  | denied _ site permitted prior => exact .denied prior site permitted
-  | scheduled _ site obs prior => exact .scheduled prior site obs
-  | windowRefused _ site prepared prior => exact .windowRefused prior site prepared
-  | call _ site prep found _ ret prior child => exact .call prior site prep found child ret
-  | native _ site prep found leaf grant prior => exact .native prior site prep found leaf (Assumptions.typed grant)
-
-private theorem typedPath {mode : Assumptions} (saved : Provider.SavedPath p policy (mode.grant p) a args proc start ks) :
-    Provider.SavedPath p policy (Composition.Supply p.records) a args proc start ks := by
-  induction saved with
-  | root => exact .root
-  | push _ path site prep found internal prior => exact .push prior (typedHistory path) site prep found internal
-
 variable (cert : Evidence source p q name) (left : p.findProc? name = some a)
   (inputs : Composition.Inputs p.records a.decl args)
   (supply : Provider.Supplies p oracle (source.mode.grant p))
 
 include cert left inputs supply
-
-omit supply in
-private theorem Evidence.arity
-    (saved : Provider.SavedPath p policy (source.mode.grant p) a (entrySlots a args) proc start ks) :
-    start.size = proc.decl.slots.length := by
-  cases saved with
-  | root => simp [entrySlots,Proc.slots,inputs.arity]
-  | @push caller start stack pc s name ts xs ws y z vals parents child prior path site prep found _ =>
-    have active : Provider.Current p policy (Composition.Supply p.records) a (entrySlots a args)
-        ⟨caller,pc,s⟩ stack := ⟨start,typedPath prior,typedHistory path⟩
-    have got := cert.frames.prepare (child := proc) left inputs active site (by simp [findProc,found]) prep
-    simp [entrySlots,Proc.slots,got.arity]
 
 omit supply in
 /-- Follow the actual stack of parked callers. Each specialized
@@ -71,18 +42,16 @@ private theorem Evidence.parameters
   | push prior path site prepared _ _ ih =>
     cases pair with
     | cons body _ _ _ _ pass rest =>
-      have held := WordFlow.onVisit (visited path) (cert.arity left inputs prior) (ih rest)
+      have held := WordFlow.onVisit (visited path) (cert.basis.arity left inputs prior) (ih rest)
       exact pass site held prepared
 
 private theorem Evidence.atSite (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
     (paired : Saved source p cert.workers.entries n f.proc.decl.args.length seed (exits p f.proc) ks ls) :
     Holds (shapes source p f.proc f.pc seed) f.slots := by
   obtain ⟨start,saved,path⟩ := prior.current supply
-  have typed : Provider.Current p policy (Composition.Supply p.records) a (entrySlots a args) f ks := ⟨start,typedPath saved,typedHistory path⟩
-  obtain ⟨rows,found,_,held⟩ := Composition.suppliedCurrent cert.frames left inputs typed
-  have count := cert.arity left inputs saved
+  have count := cert.basis.arity left inputs saved
   constructor
-  · simpa only [shapes,information,Information.site,Thunk.get,found,Except.toOption,Option.getD_some] using held
+  · exact cert.basis.atSite left inputs ⟨start,saved,path⟩
   · exact WordFlow.onVisit (visited path) count (cert.parameters left inputs saved paired)
   · exact Loans.onVisit (visited path) count
   · exact Cells.onVisit (visited path) count

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Total.Diagnostics
-import ViveProofs.Parser.Layout.Retained.Replay
+import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Stack
 
 /-!
@@ -73,5 +73,8 @@ interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.
 The last visible arithmetic and namespace directives determine
 its exit metadata. `AuthoredAt.lower` reuses that metadata during
-forward lowering in the same ambient scope.
+forward lowering in the same ambient scope. `Embedded.authored` recovers
+the earlier Core procedure header and the later `surface frame`
+directive, with both indexed rows, the matched braced interval and
+the mixed scalar scan that produced the exact selected tokens.
 -/

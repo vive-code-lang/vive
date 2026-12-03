@@ -30,7 +30,7 @@ theorem identifier_iff : identifier s = true ↔
   rw [←prefix_iff]
   simp [identifier,and_assoc]
 
-private def numbered? (s : String) := stems.any fun stem =>
+def numbered? (s : String) := stems.any fun stem =>
   (s.toList.take stem.toList.length == stem.toList) &&
     (s.toList.drop stem.toList.length).head?.any Char.isDigit
 
@@ -83,6 +83,14 @@ theorem slot (e : Emitter) (allowed : stem ∈ stems) (i : Nat) : Valid (e.slotN
   · exact (numbered allowed i).ok
   · rw [String.append_assoc (stem ++ toString i)]
     exact numbered_id allowed i _
+
+theorem issued_slot (e : Emitter) (allowed : stem ∈ stems) (i : Nat) : numbered? (e.slotName stem i) := by
+  unfold Emitter.slotName
+  dsimp only
+  split
+  · simpa using number stem i "" allowed
+  · rw [String.append_assoc (stem ++ toString i)]
+    exact number stem i _ allowed
 
 theorem label (pc : Nat) : Valid (Vive.C.label pc) := numbered (by decide) pc
 theorem field (n : Nat) : Valid ("f" ++ toString n) := numbered (by decide) n

@@ -20,9 +20,32 @@ def lastEdge (q : CheckedProc) (pc : Nat) : Option Nat := Id.run do
     if i ≥ pc && enters pc instr then last := some i
   return last
 
-private def changed (q : CheckedProc) (pc last : Nat) : Std.HashSet Nat := Id.run do
-  let mut result := {}
+/-- A call that exits the loop may take a constant-pool slot which
+survives every backedge. Follow predecessors of the header so only
+writes on a recurrent path need to invalidate such a proposal. -/
+private def repeated (q : CheckedProc) (pc last : Nat) : Std.HashSet Nat := Id.run do
+  let mut prior := Array.replicate q.code.size ([] : List Nat)
   for i in [pc:last+1] do
+    let next := match q.code[i]? with
+      | some (.jump n) => [n]
+      | some (.step _ y n) => [y,n]
+      | _ => []
+    for n in next do
+      prior := prior.set! n (i :: prior[n]!)
+  let mut seen : Std.HashSet Nat := {pc}
+  let mut queue := [pc]
+  for _ in [0:q.code.size] do
+    let i :: rest := queue | break
+    queue := rest
+    for j in prior[i]! do
+      unless seen.contains j do
+        seen := seen.insert j
+        queue := j :: queue
+  return seen
+
+private def changed (q : CheckedProc) (region : List Nat) : Std.HashSet Nat := Id.run do
+  let mut result := {}
+  for i in region do
     let some (.step op ..) := q.code[i]? | continue
     let written := match op with
       | .borrow dst .. => [dst]
@@ -69,11 +92,16 @@ private def positions (regs : Registers) (keep : Nat → Bool) (xs : SavedInputs
 
 def suggest (q : CheckedProc) (pc last : Nat) (regs : Registers) (facts : Facts) (xs : SavedInputs) :
     Result (Snapshot × List Placement) := do
-  let updates := changed q pc last
+  let updates := changed q (List.range' pc (last+1-pc))
   let keep := fun i => !updates.contains i
   let shared := fixed regs keep xs.values
   let ps ← positions regs keep xs shared
   let limits := Limits.propose regs facts ps
-  return (⟨limits,shared⟩, ps)
+  let taken := changed q (repeated q pc last).toList
+  let pool := regs.zipIdx.toList.filterMap fun (v,i) => do
+    let .literal w := v | none
+    guard (!taken.contains i && !ps.contains (.home i) && (shared.lookup i).isNone)
+    return (i,Placement.constant w)
+  return (⟨limits,shared ++ pool⟩, ps)
 
 end Vive.Compiler.Correspondence.Marked

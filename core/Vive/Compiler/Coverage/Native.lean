@@ -148,12 +148,14 @@ private def optimizedGraph (p : Checked) (l : Native.Lowering) (root : String) (
        "The return status, returned slots, final memory and provider state agree, including memory after a fault"]
       ["Identical inputs, run policy and provider relation. The comparison uses Reference execution of both graphs and erases fault text"]
   | .ok ⟨mode,.projected _⟩ =>
-    let local_ := Optimization.providerFree p
-    let retention := !local_ && (mode matches .byValue)
-    let inputs := if local_ then [] else ["Provider replies satisfy their declared output frame"]
+    let arbitrary := mode matches .unrestricted
+    let independent := arbitrary || Optimization.providerFree p
+    let retention := !independent && (mode matches .byValue)
+    let inputs := if independent then [] else ["Provider replies satisfy their declared output frame"]
     let inputs := if retention then inputs ++ ["The positions listed in providerFacts retain their input value on both returns"] else inputs
-    let result := (if local_ then proved else conditional)
-      ["Vive.Compiler.Optimization.Certificate.outcomes","Vive.Compiler.Optimization.Evidence.run"]
+    let outcomes := if arbitrary then "Vive.Compiler.Optimization.Certificate.unrestricted" else
+      "Vive.Compiler.Optimization.Certificate.outcomes"
+    let result := (if independent then proved else conditional) [outcomes,"Vive.Compiler.Optimization.Evidence.run"]
       ["Every completed serial execution of the selected graph corresponds in both directions to a run of the graph prepared for native lowering",
        "The return status, public argument slots, final memory and provider state agree. Fault cleanup releases the same owners in the same order"]
       (["Typed inputs and the same run policy and provider relation. The comparison uses Reference execution of both graphs and erases fault text"]

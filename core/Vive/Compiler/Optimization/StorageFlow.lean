@@ -82,13 +82,20 @@ private theorem joined (eq : meet old out == old) (h : Holds tracker.meaning out
   intro x mem
   exact h x (List.contains_iff_mem.mp (List.mem_filter.mp mem).2)
 
-def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) :=
-  Analysis.forward q.code.size [] meet (tracker.advance plan q)
+def inferWith (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : List α) (join : List α → List α → List α) :=
+  Analysis.forward q.code.size seed join (tracker.advance plan q)
+
+theorem onVisitWith (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)
+    (arity : start.size = q.decl.slots.length) (init : Holds tracker.meaning seed start)
+    (merge : ∀ {old out s}, join old out == old → Holds tracker.meaning out s → Holds tracker.meaning old s) :
+    Holds tracker.meaning (row (tracker.inferWith plan q seed join) pc) slots :=
+  Flow.onVisit (fun _ => by simp [Holds]) merge (fun _ h step => tracker.transition h step) path arity init
+
+def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) := tracker.inferWith plan q [] meet
 
 theorem onVisit (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)
     (arity : start.size = q.decl.slots.length) : Holds tracker.meaning (row (tracker.infer plan q) pc) slots :=
-  Flow.onVisit (fun _ => by simp [Holds]) tracker.joined (fun _ h step => tracker.transition h step)
-    path arity (by simp [Holds])
+  tracker.onVisitWith path arity (by simp [Holds]) tracker.joined
 
 theorem knowledge (checked : CallFrame.validates p plan.get) (path : Provider.History p policy supplied q start pc slots)
     (arity : start.size = q.decl.slots.length) : Holds tracker.meaning (row (tracker.infer plan q) pc) slots :=

@@ -8,6 +8,7 @@ import ViveProofs.Inference.Headers.Decide
 import ViveProofs.Inference.Persistence.Admission
 import ViveProofs.Inference.Persistence.Published
 import ViveProofs.Inference.Templates.Packed
+import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Origins
 import ViveProofs.Inference.Templates.Termination
 

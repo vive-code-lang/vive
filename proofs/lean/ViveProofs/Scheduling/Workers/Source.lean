@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Workers.Source.Plan
-import ViveProofs.Scheduling.Workers.Readers
+import ViveProofs.Scheduling.Workers.Source.Permissions
 import ViveProofs.Scheduling.Workers.Frontend
 import ViveProofs.Effects.Link.Graph
 
@@ -69,6 +69,7 @@ structure Authorized (m : CheckedModule) (f : CheckedFunction) (plan : Concurren
   mode : (partition? plan).isSome → edit = true
   workers : Launches m f plan edit
   captures : partition? plan = none → ReadPolicy m.types f plan.workers
+  tail : Body m.types f (if (partition? plan).isSome then .editable else .readonly) plan.tail
 
 theorem authored_workers (ok : Frontend.admit graph provider opts = .ok front)
     (published : Published graph provider opts u d src front.checked row fn)
@@ -78,9 +79,11 @@ theorem authored_workers (ok : Frontend.admit graph provider opts = .ok front)
   obtain ⟨plan,edit,parsed,mode,workers⟩ := frontend_workers ok published.member checked hit
   obtain ⟨original,source,units,_,pair⟩ := Source.original rel parsed
   have sites := engine_sites {graph with modules := units} u src
-  refine ⟨original,edit,source,fun h => mode (pair.partition ▸ h),(pair.launches sites).mpr workers,?_⟩
-  intro reads
-  exact (pair.readers sites).mpr (frontend_captures ok published.member checked hit parsed (pair.partition ▸ reads))
+  refine ⟨original,edit,source,fun h => mode (pair.partition ▸ h),(pair.launches sites).mpr workers,?_,?_⟩
+  · intro reads
+    exact (pair.readers sites).mpr (frontend_captures ok published.member checked hit parsed (pair.partition ▸ reads))
+  · rw [pair.partition,Source.body pair.tail sites]
+    exact frontend_tail ok published.member checked hit parsed
 
 /-- For a non-template source procedure in a restored graph, the
     ordinary frontend has a checked row authorizing every lexical

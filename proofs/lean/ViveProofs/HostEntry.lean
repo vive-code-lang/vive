@@ -344,6 +344,33 @@ theorem run_files (compiled : Vive.Compiler.fromFiles files = .ok p) (prep : Pre
     Response g proc xs policy fuel (runHostObserved p name xs fuel policy) :=
   run_typed prep (Vive.Compiler.file_forms compiled) serial values
 
+theorem Serial.image (h : Execution.Image g name) (typed : Typing.WellTyped g name n)
+    (admit : policy.admitParallel) (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) :
+    Serial g name n policy :=
+  ⟨typed, h.dispatch typed admit, (h.code.executable typed).instantiated, tags,
+    (h.code.executable typed).sequential typed ordinary, ordinary⟩
+
+/-- A freshly named file selection and the public host runner force the
+    same specialization. The host then applies assembly refusal. -/
+theorem Prepared.generated {files : Vive.Source.Files} {t : Surface.Translation files name}
+    (prep : Prepared t.input name graph proc) (fresh : t.selected.named ≠ []) :
+    graph = t.selected.graph.declineAssembly := by
+  have forced := Checked.reachableNamed_forced t.selected.reachableNamed fresh
+  obtain ⟨_,done,rfl⟩ := prep.specialized
+  rw [Except.ok.inj (done.symm.trans forced)]
+
+theorem run_generated {files : Vive.Source.Files} (t : Surface.Translation files name)
+    (fresh : t.selected.named ≠ []) (helpers : Correspondence.Selection.ResolvedProgram t.selected.selection.keys.library)
+    (made : prepareHostEntry t.input name = .ok e) (typed : Typing.WellTyped e.program name n)
+    (admit : policy.admitParallel) (tags : Typed.WordTags e.program.records) (ordinary : Typed.Unscheduled e.program)
+    (values : ValidInputs e.program.records e.proc.decl.args xs) :
+    Response e.program e.proc xs policy fuel (runHostObserved t.input name xs fuel policy) := by
+  have prep := Prepared.checked made
+  have same := prep.generated fresh
+  have selected := (Execution.Image.translation t helpers).decline (same ▸ typed)
+  rw [← same] at selected
+  exact run_files t.loaded prep (.image selected typed admit tags ordinary) values
+
 /-- Every ID in the owner count occurs once in the release stream. Release
 order may differ from creation order. No live capacity remains at the host. -/
 def Accounted (report : RunReport) : Prop :=
