@@ -3,6 +3,14 @@ import Vive.Compiler.Coverage.File
 
 open Vive Core Compiler.Correspondence
 
+-- A standalone source retains the import alias but has no provider unit.
+#guard match Source.parse "module client;
+import missing as p;
+pub record R { x:p.T; }
+pub echo(x:R)->R { return x; }" (some "client.vive") with
+  | .error msg => msg.startsWith "client.vive:3:18: S_IMPORT:"
+  | .ok _ => false
+
 private def unit (source : String) : IO (Source.Files × Checked) := do
   let file := (← IO.currentDir) / "source.vive"
   let files ← Source.load file [(file.toString,source)]
