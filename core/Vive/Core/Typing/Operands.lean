@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Objects
 import Vive.Core.Check.Operands
 import Vive.Core.Check.Refusals
 import Vive.Core.CallFrame
@@ -173,8 +174,9 @@ def Object (g : Env) : ObjectOp Nat Arg → Prop
   | .fill d a n => g.ty d = .array n (g.ty a)
   | .view d a .. => (g.ty d).isTypedView ∧ (g.ty a).isByteView ∧
       ((g.ty d).isExclusiveView → g.ty a = .mutbytes)
-  | .read d a .. => (g.ty a).isTypedView ∧ element (g.ty a) = some (g.ty d)
-  | .write a _ v _ => g.ty a = .view true (g.ty v)
+  | .read d a _ shape => (g.ty a).isTypedView ∧ element (g.ty a) = some (g.ty d) ∧
+      shape.describes g.records (g.ty d)
+  | .write a _ v shape => g.ty a = .view true (g.ty v) ∧ shape.describes g.records (g.ty v)
 
 instance : Decidable (Object g op) := by unfold Object; split <;> infer_instance
 
