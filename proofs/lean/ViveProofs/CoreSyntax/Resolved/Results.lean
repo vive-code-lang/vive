@@ -13,10 +13,12 @@ open Vive.Frontend.Header (Resolve liveOnExit exitSlot annotation)
 open CoreSyntax.Header (bind_iff)
 
 def ResultToken (token name : String) (kind : Option String) : Prop :=
-  token.splitOn ":" = name :: kind.toList
+  Text.Delimited ':' token.toList (name :: kind.toList)
 
 theorem exitSlot_iff : exitSlot token = .ok (name,kind) ↔ ResultToken token name kind := by
   unfold exitSlot ResultToken
+  rw [← Text.splitOn_iff]
+  change _ ↔ token.splitOn ":" = _
   generalize token.splitOn ":" = parts
   cases kind <;> split <;> simp_all [pure, Except.pure, throw, Option.toList]
 

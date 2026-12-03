@@ -46,9 +46,9 @@ private def logicalExit (site : Site) (ok : Bool) (exprs : List Expr) : Read Uni
   let some exits := (← read).source.body.logical | throw "expected logical return"
   if exprs.isEmpty then return ← finish site ok
   let destinations := if ok then exits.success else exits.failure
-  if let [e] := exprs then
-    if destinations.length != 1 && (← applyCall? e (some (destinations.map Destination.place))) then
-      return ← finish site ok
+  if destinations.length != 1 then
+    if let [e] := exprs then
+      if ← applyCall? e (some (destinations.map Destination.place)) then return ← finish site ok
   unless destinations.length = exprs.length do throw "result arity on a logical exit"
   if destinations.length > 1 then
     if let some actual ← Tuple.propose destinations exprs then
@@ -84,6 +84,12 @@ private def localPlace (x : Local) : Read Unit := do
 private def write (site : Site) (target e : Expr) : Read Unit := do
   let target := match target with | .propagate _ inner => inner | _ => target
   match target with
+  | .index (.call t #[order]) _ offset =>
+    let endian ← hold order (← word order) (mayWrite offset || mayWrite e)
+    let (i, v) ← pair offset e
+    consumes [endian]
+    packed site t.text endian.saved fun base fmt =>
+      effect site "bytes.write" [base, i, fmt, v] .propagate
   | .index base _ offset =>
     let (root, fields) ← address base
     let (i, v) ← pair offset e
@@ -127,7 +133,8 @@ def Statement.act (stmt : Statement) (site : Site) : Read Unit := do
   | .chain names e => Framed.chain names e
   | .write target e => Framed.write site target e
   | .assign token fresh e =>
-    if (← read).source.body.logical.isSome && (← applyCall? e (some [.binding token.text fresh])) then return
+    if (← read).source.body.logical.isSome then
+      if ← applyCall? e (some [.binding token.text fresh]) then return
     let ty ← typeFor e
     let dst ← if fresh then introduce token.text ty else ensure token.text ty
     discard <| value e (some dst)
