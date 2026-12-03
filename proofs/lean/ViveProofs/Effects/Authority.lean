@@ -22,7 +22,7 @@ theorem Admits.source (a : Admits units ext pub out) : CheckedEffects units pub 
   have graph := (admitted_bodies checked).trans views.bodies
   have same (n : String) (apart : Absent out n) : env.signatures[n]? = out.types.signatures[n]? := by
     have missing := graph.symm.absent apart
-    rw [←views.1,reported_external checked missing,incoming made missing]
+    rw [←views.signatures,reported_external checked missing,incoming made missing]
   have group := (Generation.check_prepared made).1
   refine ⟨?_,?_,?_,?_,bounds⟩
   · unfold Generation.InOrder

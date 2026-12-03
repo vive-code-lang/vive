@@ -73,6 +73,46 @@ numeric type. Repeated occurrences of `T` at one call share one variable.
 Separate calls may request different domains, including domains with the
 same bounds.
 
+### Private signatures by source position
+
+For a resolved group of helpers, assign a nominal type to each parameter
+and result by declaration name and position. An assignment must respect
+the written and imported contracts and satisfy the lexical equations of
+every body. Calls to a helper share its contract. Each template call
+chooses its own binder. The grammar covers literals, names, operators,
+ordinary calls, record construction, conversions, numeric templates,
+typed bindings, aliases, branches, loops and returns. A call head must
+be unambiguous under every expected type. [Source model](../../proofs/lean/ViveProofs/Inference/Headers/Equations.lean)
+
+Given successful header preparation and one such assignment,
+`prepared_inputs` proves that an eligible hole has type `T` after
+private discovery exactly when every assignment gives it `T`. The
+compiler establishes the allocation bounds and creates a distinct
+cell for each hole. For two successful preparations of the same
+distinct declarations, `prepared_order` proves equal answers at
+every source position, including positions whose cells get different
+numbers. This includes recursive and unused helpers. [Preparation and
+discovery](../../proofs/lean/ViveProofs/Inference/Headers/Principal.lean) ·
+[Template examples](../../proofs/lean/ViveProofs/Inference/Discovery/Examples.lean)
+
+Installation admits copyable scalars, records and outcomes. A resource
+hole requires an eligible private `view` position and a prepared
+nominal whose finalizer takes that exact resource and returns a scalar
+`Result`. The typed CPU profile applies these checks per position.
+The historical S-INFER-008/009 examples used one view and narrower
+helper results. [Source position](../../proofs/lean/ViveProofs/Inference/Headers/Origins.lean) ·
+[Resource and finalizer](../../proofs/lean/ViveProofs/Inference/Discovery/Views.lean) ·
+[S-MODULE-023](../spec/SPEC.md#s-module-023)
+
+The ordinary body solver then checks operation restrictions. In the
+scalar expression grammar, `infer_ground_iff` connects this solver to
+source equations and operator demands. `return_iff` includes the
+expected type from a return annotation. A numeric result can anchor
+both literals in `1 + 2`. A Bool result leaves the operand domain of
+`1 < 2` open. The theorem ends before constant evaluation.
+[Scalar generation](../../proofs/lean/ViveProofs/Inference/Source.lean) ·
+[Return statements](../../proofs/lean/ViveProofs/Inference/Returns.lean)
+
 ## Solver theorems
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)
@@ -161,6 +201,32 @@ solver run for any selected row, including its work item, declaration
 and source path. Worker capture, dispatch and scheduler progress have
 separate rules.
 See the [recursive helper example](../tests/component/test_spawn_authority.py).
+
+The [worker check](../../proofs/lean/ViveProofs/Scheduling/Workers/Policy.lean)
+requires a closed statement body, a copyable result and permissible
+formals at every reached helper. `validate_closed` characterizes
+acceptance in terms of the root queue and its transitive calls.
+[`walk_eq`](../../proofs/lean/ViveProofs/Scheduling/Workers/Traversal.lean)
+identifies the first diagnostic in breadth-first order. The queue keys
+a helper by its name and the calling scope’s access mode, so a shared
+helper reached in both modes is checked under both policies.
+[`frontend_workers`](../../proofs/lean/ViveProofs/Scheduling/Workers/Frontend.lean)
+covers every child and foreground worker at every nested scope.
+`frontend_worker_pure` rules out a path from its reported target to
+spawn authority in the returned graph. [S-TASK-001](../spec/SPEC.md#s-task-001)
+
+A positive payload check has a finite derivation. Each node is absent
+from the owner table. Its shape is a Boolean, declared domain, nonempty
+record, named outcome or Result. Each field in every alternative has
+its own derivation. The parent’s Result pairs a copyable success with
+an error domain of exactly `0..0`. [Payload rules](../../proofs/lean/ViveProofs/Scheduling/Workers/Payload.lean)
+
+At each scope with readonly captures, every view operand names the
+same parent formal by binding site. Bytes can be repeated. With Words,
+each worker, including the foreground, takes exactly one view operand.
+The theorem uses the returned frontend’s type and binding tables.
+[Capture theorem](../../proofs/lean/ViveProofs/Scheduling/Workers/Readers.lean) ·
+[Root identity and operand counts](../../proofs/lean/ViveProofs/Scheduling/Workers/Sharing.lean)
 
 ## Proof for one source body
 
