@@ -1,12 +1,25 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Logical.Certificate
+import ViveProofs.Parser.Total.Diagnostics
+import ViveProofs.Parser.Layout.Retained.Replay
+import ViveProofs.Parser.Layout.Stack
 
 /-!
 # Production Surface parsing
 
 `forward.expression`, `forward.statement` and `forward.block` prove
 that successful reads preserve the token array, source path and scope
-and move the cursor forward. `reference_iff` and `typeRef_iff` specify
+and move the cursor forward. The `consumes_expression`, `consumes_statement`
+and `consumes_block` theorems give strict progress for all raw inputs.
+`Total.results` and `Total.defined` include diagnostic outcomes. In
+either profile, a token array with its unique end marker and a scope
+that cannot name the marker gives a defined result at every positive
+expression floor and for every statement or block. The final cursor
+preserves its input context on success and failure. A failed parse
+carries a located diagnostic on the input path. `Total.parseBody_diagnostic`
+traces the error to the scanner or the body reader.
+
+`reference_iff` and `typeRef_iff` specify
 qualified names and types with their original source locations.
 
 `value_iff`, `statement_iff` and `block_iff` equate the ordinary
@@ -35,4 +48,24 @@ and an unshadowed-spawn exclusion. `Logical.value_syntax` permits a
 spawned block with its own ordinary grammar derivation. `Logical.certify`
 checks the lexical conditions on a standalone mixed source and returns
 its scalar scan, exact AST and complete logical-value derivation.
+
+`Layout.body_iff` characterizes both physical and inline logical
+bodies. The physical case starts from the mixed scalar scan. After
+place-call and static expansion, `Layout.Rows` describes the exact
+sequence of located tokens produced by stack alignment, code-family
+resolution, line emission and final closure. `Layout.Printed.opens_iff`
+and `.shift` connect pending blocks with the EBNF offside rule.
+`Layout.lower_iff` supplies these tokens to the production frame
+lowerer with the selected header and exit names.
+
+`Layout.Retained.file_origin` and `package_origin` trace every logical
+worker returned by its catalog to a checked procedure and its original
+source. Captured text has a specific header map key and an exact body
+derivation. A prepared mixed module retains the same body at the
+declaration's line and column. A lifted worker is a helper produced
+by elaborating that source, with the same tokens and enclosing
+signature. Package lookup selects the first image publishing the name.
+`Captured.authored` identifies the exact indexed LF-delimited source
+interval. `AuthoredAt.step` shows that the forward loader at this row
+and header uses precisely the tokens in the retained catalog.
 -/

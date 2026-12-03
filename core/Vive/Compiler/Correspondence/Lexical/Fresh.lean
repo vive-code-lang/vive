@@ -5,69 +5,88 @@ import Vive.Compiler.Correspondence.Lexical.Target
     earlier reference preserves its interpretation under the extended
     valuation, including replies captured in nested operands. -/
 namespace Vive.Compiler.Correspondence.Lexical
-def Inputs.add (v : Inputs) (x : UInt64) : Inputs
-  | 0 => x
-  | n+1 => v n
+def Inputs.prepend (v : Inputs) (xs : Packet) : Inputs := fun i =>
+  if h : i < xs.length then xs[i] else v (i-xs.length)
 
-def Term.shift : Term → Term
+def Valuation.prepend (v : Valuation) (xs : Packet) : Valuation := ⟨v.words.prepend xs,v.roots⟩
+
+def Term.shift (n : Nat) : Term → Term
   | .lit x => .lit x
-  | .input i => .input (i+1)
-  | .bin op a b => .bin op a.shift b.shift
-  | .quotient rem a b => .quotient rem a.shift b.shift
-  | .select r a b x y => .select r a.shift b.shift x.shift y.shift
+  | .input i => .input (n+i)
+  | .bin op a b => .bin op (a.shift n) (b.shift n)
+  | .quotient rem a b => .quotient rem (a.shift n) (b.shift n)
+  | .select r a b x y => .select r (a.shift n) (b.shift n) (x.shift n) (y.shift n)
 
-@[simp] theorem Term.eval_shift (t : Term) (v : Inputs) (w : UInt64) : t.shift.eval (v.add w) = t.eval v := by
-  induction t <;> simp [shift,eval,Inputs.add, *]
+@[simp] theorem Term.eval_shift (t : Term) (v : Inputs) (ws : Packet) :
+    (t.shift ws.length).eval (v.prepend ws) = t.eval v := by
+  induction t <;> simp [shift,eval,Inputs.prepend, *]
+  split <;> first | omega | (congr 1; omega)
 
-def Test.shift (t : Test) := Test.mk t.relation t.left.shift t.right.shift
+def Terms.shift (n : Nat) (xs : Terms) : Terms := xs.map (Term.shift n)
 
-theorem Facts.shift {f : Facts} (h : f.holds v) : Facts.holds (f.map Test.shift) (v.add w) := by
+@[simp] theorem Terms.eval_shift (ts : Terms) (v : Inputs) (ws : Packet) :
+    (ts.shift ws.length).eval (v.prepend ws) = ts.eval v := by
+  simp [shift,eval,Function.comp_def]
+
+def Test.shift (n : Nat) (t : Test) := Test.mk t.relation (t.left.shift n) (t.right.shift n)
+
+theorem Facts.shift {f : Facts} (h : f.holds v) : Tests.hold (f.rules.map (Test.shift ws.length)) (v.prepend ws) := by
   intro t hit
   obtain ⟨x,hx,rfl⟩ := List.mem_map.mp hit
   simpa [Test.shift,Test.holds] using h x hx
 
-def Cell.shift : Cell → Cell
+def Cell.shift (n : Nat) : Cell → Cell
   | .unknown => .unknown
   | .vacant => .vacant
-  | .word t => .word t.shift
+  | .word t => .word (t.shift n)
+  | .borrow n k => .borrow n k
 
-theorem Cell.shift_holds {c : Cell} (h : c.holds v slot) : c.shift.holds (v.add w) slot := by
-  cases c <;> simp_all [shift,holds]
+theorem Cell.shift_holds {c : Cell} (h : c.holds v slot) : (c.shift ws.length).holds (v.prepend ws) slot := by
+  cases c <;> simp_all [shift,holds,Valuation.prepend]
 
 structure Journal where
-  vars : Scope Term
+  vars : Scope Terms
   replies : Replies := []
 
 def Journal.resume (j : Journal) (f : Scope → Computation α) (v : Inputs) :=
   (f (j.vars.eval v)).resume (j.replies.values v)
 
-def replyTerm (ok : Bool) : Option Term := if ok then some (.input 0) else none
+def Terms.fresh (width : Nat) : Terms := (List.range width).map Term.input
 
-def Journal.reply (j : Journal) (ok : Bool) : Journal :=
-  ⟨j.vars.mapValues Term.shift,j.replies.map (Option.map Term.shift) ++ [replyTerm ok]⟩
+@[simp] theorem Terms.eval_fresh (v : Inputs) (ws : Packet) :
+    (fresh ws.length).eval (v.prepend ws) = ws := by
+  apply List.ext_getElem (by simp [fresh])
+  intro i hi hw
+  simp [eval,fresh,Term.eval,Inputs.prepend,hw]
 
-def Inputs.next (v : Inputs) (r : Option UInt64) := v.add (r.getD 0)
+def Journal.reply (j : Journal) (width : Option Nat) : Journal :=
+  let n := width.getD 0
+  ⟨j.vars.mapValues (Terms.shift n),j.replies.map (Option.map (Terms.shift n)) ++ [width.map Terms.fresh]⟩
 
-@[simp] theorem reply_value (v : Inputs) (r : Option UInt64) :
-    (replyTerm r.isSome).map (Term.eval (v.next r)) = r := by cases r <;> rfl
+def Inputs.next (v : Inputs) (r : Option Packet) := v.prepend (r.getD [])
 
-@[simp] theorem Journal.vars_reply (j : Journal) (ok : Bool) (r) :
-    (j.reply ok).vars.eval (v.next r) = j.vars.eval v := by
-  simp [reply,Scope.eval,Scope.mapValues,Inputs.next,Function.comp_def]
+def Valuation.next (v : Valuation) (r : Option Packet) := v.prepend (r.getD [])
 
-private theorem values_shift (xs : Replies) :
-    Replies.values (v.next r) (xs.map (Option.map Term.shift)) = Replies.values v xs := by
+@[simp] theorem Journal.vars_reply (j : Journal) (r : Option Packet) :
+    (j.reply (r.map List.length)).vars.eval (v.next r) = j.vars.eval v := by
+  have : (r.map List.length).getD 0 = (r.getD []).length := by cases r <;> rfl
+  simp [reply,Scope.eval,Scope.mapValues,Inputs.next,Function.comp_def,this]
+
+private theorem values_shift (xs : Replies) (ws : Packet) :
+    Replies.values (v.prepend ws) (xs.map (Option.map (Terms.shift ws.length))) = Replies.values v xs := by
   induction xs with
   | nil => rfl
-  | cons a xs ih => cases a <;> simp [Replies.values,Inputs.next] at * <;> exact ih
+  | cons a xs ih => cases a <;> simp [Replies.values] at * <;> exact ih
 
-@[simp] theorem Journal.replies_reply (j : Journal) (r : Option UInt64) :
-    (j.reply r.isSome).replies.values (v.next r) = j.replies.values v ++ [r] := by
-  simp only [reply,Replies.values,List.map_append,List.map_cons,List.map_nil,reply_value]
-  rw [show List.map (Option.map (Term.eval (v.next r))) _ = _ from values_shift j.replies]
+@[simp] theorem Journal.replies_reply (j : Journal) (r : Option Packet) :
+    (j.reply (r.map List.length)).replies.values (v.next r) = j.replies.values v ++ [r] := by
+  have eq : (r.map List.length).getD 0 = (r.getD []).length := by cases r <;> rfl
+  simp only [reply,Replies.values,Inputs.next,List.map_append,List.map_cons,List.map_nil,eq]
+  rw [show List.map (Option.map (Terms.eval (v.prepend (r.getD [])))) _ = _ from values_shift j.replies _]
+  cases r <;> simp
 
-theorem Journal.respond {j : Journal} (pending : j.resume f v = .ask name args k) (r : Option UInt64) :
-    (j.reply r.isSome).resume f (v.next r) = k r := by
+theorem Journal.respond {j : Journal} (pending : j.resume f v = .ask name args k) (r : Option Packet) :
+    (j.reply (r.map List.length)).resume f (v.next r) = k r := by
   simp only [resume,vars_reply,replies_reply,Computation.resume_append]
   rw [show (f (j.vars.eval v)).resume _ = _ from pending]
   simp [Computation.resume]

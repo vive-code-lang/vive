@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.File.Label
+import ViveProofs.CoreSyntax.File.Mixed
 import ViveProofs.CoreSyntax.Resolved.Header
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
@@ -9,6 +11,31 @@ import ViveProofs.CoreSyntax.Ebnf.Reference
 
 /-!
 # Physical Core syntax
+
+`File.parse_iff` characterizes `Source.parse` for standalone
+physical files (`File.standalone`). It relates Unicode LF boundaries and
+exact line tokens to the declaration, header and body reader. `File.Document.index`
+recovers every source row number and interval. `File.procedure_site`
+locates each ordinary procedure’s contiguous header, body and closing
+`end`. `File.Site.positions` identifies its header and all instructions
+at their original line numbers. `File.Interval.labels_iff` relates
+the first expansion of a body label to its original row. Table offset expansion
+uses the production table builder. `File.parseCore_iff` also handles
+physical rows under an imported lexical context.
+
+For an embedded Surface body, `Embedded.body_iff` characterizes
+the module reader’s transition at each of the three tokenized openers.
+`Embedded.ending_at_iff` and `Capture.interval` specify its balanced
+body, source positions, trailing trivia and closing Core row. Visible
+braces come from the selected production Surface lexical profile.
+For an indented logical declaration, `Logical.indexed_iff` recovers
+the exact authored body text and cursor from its row number.
+`Logical.step_iff` relates the dispatch of its prepared header to
+that source span, its mixed lexical tokens and offside layout, and
+the declaration group returned by frame elaboration. `File.coreBodies_iff`
+combines all routes in a walk over the original row indices, with
+an alignment premise for cached interface endpoints. `File.prepared_iff`
+includes the final source remapping of a prepared expansion.
 
 For C-LEX-001, `CoreSyntax.physicalLine` gives the unique line boundary
 and source intervals whose spellings the module reader sees. Its

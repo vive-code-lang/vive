@@ -8,6 +8,28 @@ import Vive.Core.Result
     Comparing a supplied descriptor descends through its own finite tree. -/
 namespace Vive.Core.ObjectShape
 
+mutual
+  private def eqShape : ObjectShape → ObjectShape → Bool
+    | .scalar a, .scalar b => a == b
+    | .array i a, .array j b => i == j && eqShape a b
+    | .product i a, .product j b => i == j && eqFields a b
+    | _, _ => false
+  private def eqFields : List ObjectShape → List ObjectShape → Bool
+    | [], [] => true
+    | x::xs, y::ys => eqShape x y && eqFields xs ys
+    | _, _ => false
+end
+
+private theorem eqShape_iff (a b : ObjectShape) : eqShape a b = true ↔ a = b := by
+  induction a using ObjectShape.rec (motive_2 := fun xs => ∀ ys, eqFields xs ys = true ↔ xs = ys) generalizing b
+  case nil ys => cases ys <;> simp [eqFields]
+  case cons _ _ _ _ ys => cases ys <;> simp_all [eqFields]
+  all_goals cases b <;> simp_all [eqShape]
+
+instance : DecidableEq ObjectShape := fun a b => decidable_of_iff (eqShape a b) (eqShape_iff a b)
+
+deriving instance DecidableEq for Layout, Projection
+
 private def atom (t : Ty) := t.isScalar || (t matches .var _)
 
 def describes (rs : List Record) : ObjectShape → Ty → Bool

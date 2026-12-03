@@ -17,7 +17,7 @@ namespace Vive.C.Scalar
 
 inductive CType where
   | fixed (rep : Core.IntRep)
-  | wide
+  | wide | uwide
   deriving DecidableEq, Repr
 
 namespace CType
@@ -28,11 +28,12 @@ abbrev u64 : CType := .fixed ⟨false,.u64⟩
 
 def bits : CType → Nat
   | .fixed r => r.bits
-  | .wide => 128
+  | .wide | .uwide => 128
 
 def signed : CType → Bool
   | .fixed r => r.signed
   | .wide => true
+  | .uwide => false
 
 def lower (t : CType) : Int := if t.signed then -(2 ^ (t.bits - 1)) else 0
 def upper (t : CType) : Int := 2 ^ (if t.signed then t.bits - 1 else t.bits) - 1

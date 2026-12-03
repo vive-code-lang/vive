@@ -17,6 +17,20 @@ inductive RangeTest where
   | apart (i j : Nat)
   deriving DecidableEq, Repr
 
+/-- The public wrapper's branch after a worker returns. A worker
+with an explicit fault code succeeds exactly on status one. -/
+inductive StatusTest where
+  | nonzero | one
+  deriving DecidableEq, Repr
+
+def StatusTest.accepts (t : StatusTest) (status : Int) :=
+  match t with
+  | .nonzero => status != 0
+  | .one => status == 1
+
+theorem StatusTest.boolean (test : StatusTest) (ok : Bool) : test.accepts (if ok then 1 else 0) = ok := by
+  cases test <;> cases ok <;> rfl
+
 structure TupleAdapter where
   name : String
   inputs : List Variable
@@ -29,14 +43,14 @@ structure TupleAdapter where
 
 namespace Parser.Tuple
 
-private structure ResultType where
+structure ResultType where
   macroName : String
   tag : String
   fields : List Variable
 
 /-- Parse the declaration guarded by the same macro in the header
 and implementation. Its fields are the initializer's destinations. -/
-private def declaration (text : String) : Option (Option ResultType × Tokens) := do
+def declaration (text : String) : Option (Option ResultType × Tokens) := do
   match text.splitOn "\n" with
   | first :: second :: rest =>
     if !first.startsWith "#ifndef " then return (none,← Lexer.functionTokens text)
@@ -50,28 +64,21 @@ private def declaration (text : String) : Option (Option ResultType × Tokens) :
     return (some ⟨macroName,tag,fields⟩, ← Lexer.functionTokens (String.intercalate "\n" body))
   | _ => return (none, ← Lexer.functionTokens text)
 
-private structure Signature where
-  name : String
-  inputs : List Variable
-  outputs : List Variable
+/-- Read the public declaration using the parameter grammar for this
+interface. A struct result must be the one guarded for this symbol. -/
+def functionWith (parameter : Tokens → Option (α × Tokens)) (text : String) :
+    Option (Option ResultType × String × List α × Tokens) := do
+  let (result,ts) ← declaration text
+  let ts := match ts with | .name "static" :: .name "inline" :: tail => tail | _ => ts
+  let ts ← match result,ts with
+    | none,.name "bool" :: tail => some tail
+    | some d,.name "struct" :: .name tag :: tail => if d.tag == tag then some tail else none
+    | _,_ => none
+  let (name,params,.symbol "{" :: ts) ← functionHeadWith parameter ts | none
+  if let some d := result then guard (d.macroName == "VV_RESULT_TYPE_" ++ name)
+  return (result,name,params,ts)
 
-private def signature (decl : Option ResultType) (ts : Tokens) : Option (Signature × Tokens) := do
-  let ts := match ts with
-    | .name "static" :: .name "inline" :: rest => rest
-    | _ => ts
-  match decl with
-  | none =>
-    let (name,params,.symbol "{" :: rest) ← boolSignature .ordinary ts | none
-    let (xs,ys) := params.span (!·.pointer)
-    guard (ys.all (·.pointer))
-    return (⟨name,xs,ys⟩,rest)
-  | some result =>
-    let .name "struct" :: .name tag :: rest := ts | none
-    let (name,xs,.symbol "{" :: rest) ← functionHead .valueOnly rest | none
-    guard (tag == result.tag && result.macroName == "VV_RESULT_TYPE_" ++ name)
-    return (⟨name,xs,result.fields⟩,rest)
-
-private def decline : Option ResultType → Tokens → Option Tokens
+def decline : Option ResultType → Tokens → Option Tokens
   | none, .name "return" :: .name "false" :: .symbol ";" :: rest => some rest
   | some d, .name "return" :: .symbol "(" :: .name "struct" :: .name tag :: .symbol ")" ::
       .symbol "{" :: .number 0 :: .symbol "}" :: .symbol ";" :: rest => do
@@ -104,14 +111,28 @@ private def ranges (names : List String) : Nat → Tokens → List RangeTest × 
     | _ => ([],ts)
   | _,ts => ([],ts)
 
-private def addresses : List Variable → Tokens → Option Tokens
-  | [last], .symbol "&" :: .name id :: .symbol ")" :: rest => do
-    guard (last.name == id)
-    return rest
-  | v :: vs, .symbol "&" :: .name id :: .symbol "," :: rest => do
-    guard (v.name == id)
-    addresses vs rest
-  | _,_ => none
+structure Call where
+  staged : List Variable
+  target : String
+  actuals : List Actual
+  status : StatusTest
+
+def caller (ts : Tokens) : Option (Call × Tokens) := do
+  let (staged,.name "if" :: .symbol "(" :: ts) := localDecls ts | none
+  let (status,ts) := match ts with
+    | .symbol "!" :: rest => (StatusTest.nonzero,rest)
+    | _ => (.one,ts)
+  let (target,actuals,ts) ← callHead ts
+  let tail ← match status,ts with
+    | .nonzero,.symbol ")" :: rest => some rest
+    | .one,.symbol "!=" :: .number 1 :: .symbol ")" :: rest => some rest
+    | _,_ => none
+  return (⟨staged,target,actuals,status⟩,tail)
+
+/-- Every staged output is passed by address, in declaration order. -/
+def Call.supplied (c : Call) (inputs : List String) :=
+  c.actuals.map Actual.place == (inputs ++ c.staged.map Variable.name).map Place.name &&
+    (c.actuals.drop inputs.length).all Actual.pointer
 
 private def stores : List (Variable × Variable) → Tokens → Bool
   | [], [.name "return",.name "true",.symbol ";",.symbol "}"] => true
@@ -131,29 +152,32 @@ private def initializer (ty : ResultType) (locals : List Variable) : Tokens → 
     ty.tag == tag && fields (ty.fields.zip locals) rest
   | _ => false
 
+/-- Match each staged local to its destination in a returning wrapper. -/
+def publication (decl : Option ResultType) (outputs locals : List Variable) (ts : Tokens) :=
+  match decl with
+  | none => stores (outputs.zip locals) ts
+  | some result => initializer result locals ts
+
 /-- Parse the complete word wrapper, binding comparison operands to
 input positions and each private result local to one destination. -/
 def parse (text : String) : Option TupleAdapter := do
-  let (decl,ts) ← declaration text
-  let (sig,ts) ← signature decl ts
-  let inputs := sig.inputs.map Variable.name
-  let outputs := sig.outputs.map Variable.name
+  let (decl,name,params,ts) ← functionWith (variable? .ordinary) text
+  let (xs,ptrs) := params.span (!·.pointer)
+  guard (ptrs.all (·.pointer) && (decl.isNone || ptrs.isEmpty))
+  let ys := decl.elim ptrs ResultType.fields
+  let inputs := xs.map Variable.name
+  let outputs := ys.map Variable.name
   let (tests,ts) := if decl.isNone then checks {names := inputs} ts else ([],ts)
   let (regions,ts) := if decl.isNone then ranges outputs ts.length ts else ([],ts)
-  let (vars,.name "if" :: .symbol "(" :: .symbol "!" :: .name target :: .symbol "(" :: ts) := localDecls ts | none
-  guard (vars.length == sig.outputs.length)
-  guard ((sig.inputs ++ sig.outputs ++ vars).all (·.ty == .u64))
-  guard (Lexer.identifier target && target != sig.name)
-  let names := target :: inputs ++ (if decl.isNone then outputs else []) ++ vars.map Variable.name
+  let (call,ts) ← caller ts
+  let vars := call.staged
+  guard (vars.length == ys.length && (xs ++ ys ++ vars).all (·.ty == .u64))
+  guard (call.target != name && call.status == .nonzero && call.supplied inputs)
+  let names := call.target :: inputs ++ (ptrs ++ vars).map Variable.name
   guard (("vv_byte_range_valid" :: "vv_byte_ranges_overlap" :: names).Nodup)
-  let (passed,ts) ← arguments sig.inputs ts
-  let .symbol ")" :: ts ← addresses vars ts | none
-  let ts ← decline decl ts
-  let complete : Bool := match decl with
-    | none => stores (sig.outputs.zip vars) ts
-    | some result => initializer result vars ts
-  guard complete
-  return ⟨sig.name,passed,outputs,decl.map (·.tag),tests,regions,target⟩
+  let passed := xs.zipWith (fun v arg => {v with pointer := arg.pointer}) call.actuals
+  guard (publication decl ys vars (← decline decl ts))
+  return ⟨name,passed,outputs,decl.map (·.tag),tests,regions,call.target⟩
 
 end Parser.Tuple
 end Vive.C.Scalar

@@ -36,6 +36,8 @@ structure Node where
   concrete : Bool
   privateWorker : Bool
   materialized : Bool
+  /-- A store change can join or split a host group during incremental planning. -/
+  stateType : Option Ty
   scalarLeaf : Bool
   carriesBanks : Bool
   saves : Bool
@@ -95,6 +97,7 @@ def describe (workers : Workers) (deps : CheckedProc → List String) (flags : S
     generatedTypes := if inst.isSome then [] else q.decl.args.map (·.ty)
     providers := workers.index.bindings.getD n []
     privateWorker := q.decl.isPrivate, materialized := q.decl.nativeLeaf.isNone
+    stateType := (Native.HostABI.stateSlot? q.decl).map (·.ty)
     scalarLeaf := scalarLeaf workers.graph deps q, price := importPrice q
     carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q, calls := deps q }
 
@@ -141,16 +144,29 @@ def Convention.prepare (w : Workers) (flags : Std.HashMap String Nat) (hostOnly 
         bankComponents nodes (nativeReferences w.byName (.ofList w.index.definitions) objects)
   return ⟨flags,hostOnly,bankRoots,Std.HashSet.ofList bankRoots⟩
 
-def candidates (workers : Workers) (deps : CheckedProc → List String) (exports : List Export)
+/-- A sole fresh host may own its worker. Keep shared stores in one host
+    group for destructor identity and leave header closures independent. -/
+def divideHosts (workers : Workers) (deps : CheckedProc → List String) (c : Convention)
+    (exports : List Export) :=
+  let state := fun (n : String) => (Native.HostABI.stateSlot? workers.byName[n]!.decl).map (·.ty)
+  let states := (exports.filter (·.host)).filterMap fun e => state (workers.exportRoot e)
+  let counts := states.foldl (fun (m : Std.HashMap Ty Nat) ty =>
+    m.insert ty (m.getD ty 0 + 1)) {}
+  exports.partition fun e =>
+    let n := workers.exportRoot e
+    e.host && (scalarLeaf workers.graph deps workers.byName[n]! ||
+      (!e.headerInline && c.fresh n && (state n).all (counts.getD · 0 == 1)))
+
+def candidates (workers : Workers) (c : Convention) (deps : CheckedProc → List String) (exports : List Export)
     (objects : Std.HashMap String (List String)) (closed : Bool) (selection : Option Selection) : List String :=
   let table := workers.byName
   let root := workers.exportRoot
   match selection with
   | some s => s.boundaries.filter table.contains
   | none =>
-    let (leaves, others) := exports.partition fun e => e.host && scalarLeaf workers.graph deps table[root e]!
+    let (hosts, others) := divideHosts workers deps c exports
     objectRoots table workers.index.definitions (workers.index.published ++ others.map root)
-      (leaves.map root) deps objects closed
+      (hosts.map root) deps objects closed
 
 def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
   let call := NativeLeaf.linked ⟨w, q.decl.linkageOrigin.isNone && q.decl.withoutRefusal q.code⟩
@@ -206,12 +222,13 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   let bankWrites ← BankEffects.byteBankWrites g byName convention.banked
   let abi := fun n =>
     let flags := env.getD n 0
-    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n,
+    let retained := input.getD n []
+    (⟨n, retained, scalarPermissions g byName[n]! retained, faulty.contains n,
       convention.banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 2,
       !unsafeWorkers.contains n, !isolation.blocked.contains n, none, grants.getD n []⟩ : LinkedWorker)
   let facts := BoundaryCache.build g fun n =>
     boundary byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n)
-  let entries := candidates workers deps exports objects closed selection
+  let entries := candidates workers convention deps exports objects closed selection
   let mask := Selection.mask selection
   return { workers, convention, closed, dependencies := deps, mask, facts
            boundaries := Std.HashSet.ofList entries, entries := entries.filter (wanted mask), nodes

@@ -44,12 +44,13 @@ theorem external_eq (yes : external q h) : q.decl.nativeLeaf = some (.external h
     exact hit
   · contradiction
 
-def inspect (registry : Catalog) (p : Checked) (texts : List String) (name symbol : String) :
+def inspect (registry : Catalog) (p : Checked) (texts : List String) (name symbol : String)
+    (found : {value // Vive.C.Scalar.Foreign.resolve texts symbol = value} := ⟨_,rfl⟩) :
     Result (Adapter registry p texts name symbol) :=
-  match proc : p.findProc? name, parsed : Vive.C.Scalar.Foreign.resolve texts symbol with
+  match proc : p.findProc? name, parsed : found.val with
   | some q,some h =>
     if check : external q h ∧ Direct q.decl ∧ registry h.symbol = some (ports q.decl) ∧ Signature h (ports q.decl) then
-      .ok ⟨q,proc,h,parsed,external_eq check.1,check.2.1,check.2.2.1,check.2.2.2⟩
+      .ok ⟨q,proc,h,found.property.trans parsed,external_eq check.1,check.2.1,check.2.2.1,check.2.2.2⟩
     else .error s!"{name}: incompatible word provider ABI"
   | _,_ => .error s!"{name}: missing external word adapter '{symbol}'"
 

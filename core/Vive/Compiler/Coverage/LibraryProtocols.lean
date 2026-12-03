@@ -71,6 +71,20 @@ private def details (p : Checked) (instance_ : Instance p q) : Details :=
        supplied ++ ["For the host inventory and result claims, start issues a fresh handle, cancellation retains that reservation, and join retires it on either reply with data for the corresponding job"]⟩
     else ⟨called,issued,[workerClaim role],supplied⟩
 
+private def transferClaim : Reference.Library.SharedCell.Operation → String
+  | .lock true => "A blocking lock retries refusals on the same handle. It returns the resident payload with the original identity and its empty buffer in the guard"
+  | .lock false => "Try-lock calls the provider once. A held or closed cell returns refusal and restores the share. Success returns the resident payload and guard"
+  | .unlock => "Unlock fills the guard's buffer with the given payload and retries until the provider accepts it. The cell is ready with that value and the share has its original identity"
+  | .close => "Successful close returns the resident payload, retires its buffer slot and closes the cell. Refusal restores the root"
+  | .retain => "One acquire request returns a second handle with the same identity. The original handle and the bank payload are retained"
+  | .release => "One release request consumes the handle. The logical bank payload is retained"
+
+private def transfers (c : Reference.Library.SharedCell.Handler p q) : Details :=
+  let ns := "Vive.Core.Reference.Library.SharedCell."
+  ⟨[c.operation.symbol],[ns ++ "Binding.returns",ns ++ "Binding.recorded"],
+    [transferClaim c.operation, "Every completed call corresponds to the exact raw transcript, including the number of retries and their operands"],
+    ["The provider publishes through its declared ABI and implements the typed shared-bank transfer law. Lock and close receive a one-element buffer when the key is ready"]⟩
+
 private def body (row : CheckedProc × Result Details) : Value :=
   let (q,r) := row
   let fields := [("procedure",encode q.decl.name),("sourceName",encode q.decl.sourceName),("location",encode q.decl.location)]
@@ -80,7 +94,8 @@ private def body (row : CheckedProc × Result Details) : Value :=
 
 def libraryProtocolReports (p : Checked) : List (String × Value) :=
   let rows := p.procs.filterMap fun q =>
-    (Reference.Library.Protocols.assess p q).map fun outcome => (q,outcome.map (details p))
+    if let some outcome := Reference.Library.SharedCell.assess p q then some (q,outcome.map transfers)
+    else (Reference.Library.Protocols.assess p q).map fun outcome => (q,outcome.map (details p))
   if rows.isEmpty then [] else
   let certs := rows.filterMap (·.2.toOption)
   let all (field : Details → List String) := (certs.flatMap field).eraseDups

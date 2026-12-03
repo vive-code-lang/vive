@@ -5,7 +5,10 @@
 #include "vive_lookup.h"
 #include "vive_mark.h"
 extern bool vive_chain(uint64_t, uint64_t *);
+extern bool vive_edit_buffer(uint64_t *);
 extern bool vive_edit_entry(uint64_t *);
+extern bool vive_nested(uint64_t, uint64_t *);
+extern bool vive_selected(uint64_t, uint64_t *);
 extern bool vive_replace_twice(uint64_t, uint64_t *);
 extern bool vive_fan(uint64_t *);
 extern bool vive_scale_rows(uint64_t, uint64_t, uint64_t *);
@@ -23,6 +26,7 @@ _Static_assert(offsetof(Packet, tag) == offsetof(vv_obj_Packet, field_tag), "tag
 _Static_assert(offsetof(Packet, values) == offsetof(vv_obj_Packet, field_values), "values offset");
 _Static_assert(offsetof(Packet, serial) == offsetof(vv_obj_Packet, field_serial), "serial offset");
 
+extern bool vive_copied_array(uint64_t, uint64_t *);
 extern bool vive_roundtrip(int16_t, int16_t *);
 extern bool vive_probe(uint64_t, uint64_t *);
 extern bool through_owners(uint64_t, uint64_t *);
@@ -32,7 +36,12 @@ int main(void) {
     uint64_t value;
     assert(vive_chain(0, &value) && value == 42);
     assert(vive_chain(200000, &value) && value == 199999);
+    assert(vive_edit_buffer(&value) && value == 0);
     assert(vive_edit_entry(&value) && value == 31);
+    assert(vive_selected(1, &value) && value == 28);
+    assert(!vive_selected(2, &value) && value == 28);
+    assert(vive_nested(1, &value) && value == 17);
+    assert(vive_nested(2, &value) && value == 7);
     assert(vive_replace_twice(7, &value) && value == 21787);
     assert(vive_scale_rows(117, 3, &value) && value == 239);
     assert(vive_scale_rows(299, 3, &value) && value == 199);
@@ -66,6 +75,7 @@ int main(void) {
     assert(!vive_mark(rows, &rows[1], 3, &result) && result == 7 && rows[0].field_serial == 81);
     assert(vive_mark(rows, &rows[1], 2, &result) && result == -7);
     uint64_t word;
+    assert(vive_copied_array(7, &word) && word == 14);
     assert(vive_probe(3, &word) && word == 3);
     assert(through_owners(19, &word) && word == 19);
     assert(vive_roundtrip(-13, &result) && result == -13);

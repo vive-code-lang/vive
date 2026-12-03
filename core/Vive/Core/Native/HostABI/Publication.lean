@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Declarations
 import Vive.Identifier
+import Vive.Core.Native.Mask
 
 /-! A native value wrapper receives results in initially vacant parameter
 slots. Both the public prototype and the writes on return use the same
@@ -69,19 +70,27 @@ def Status.failed (s : Status) (call : String) := match s with
   | .code => call ++ " != 1"
   | .store => "!vv_slot_state_result(state, " ++ call ++ ")"
 
+def writes (p : Publication) := (p.reply true).stores.map fun l =>
+  "  *" ++ l.name ++ " = x" ++ toString l.index ++ ";"
+
+def region (p : Publication) (test : Status) (call : String) (dispose : List String) : Mask.Region where
+  invoke := "  bool ok = !(" ++ test.failed call ++ ");"
+  retire := dispose
+  publish := match p.resultType with
+    | none => ["  if (ok) {"] ++ p.writes.map ("  " ++ ·) ++ ["  }"]
+    | some ty => ["  " ++ ty ++ " reply = ok ? " ++ (p.reply true).result.render ++ " : " ++ p.decline ++ ";"]
+
+def guard (p : Publication) (test : Status) (call : String) (dispose : List String) :=
+  Mask.parent p.decline (if p.resultType.isSome then "reply" else "ok") (p.region test call dispose)
+
 def finish (p : Publication) (test : Status) (call : String) (protect banked : Bool)
     (dispose : List String) : String :=
   let failed := test.failed call
   let failure := p.decline
   let transfer := p.reply true
   let success := transfer.result.render
-  let stores := transfer.stores.map fun l => "  *" ++ l.name ++ " = x" ++ toString l.index ++ ";"
-  if protect then
-    let publish := if p.resultType.isSome then [] else ["  if (ok) {"] ++ stores.map ("  " ++ ·) ++ ["  }"]
-    String.intercalate "\n" (["  int prior;", "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &prior)) return " ++ failure ++ ";",
-      "  bool ok = !(" ++ failed ++ ");"] ++ dispose ++ publish ++
-      ["  if (pthread_setcancelstate(prior, NULL)) abort();",
-       "  return " ++ (if p.resultType.isSome then "ok ? " ++ success ++ " : " ++ failure else "ok") ++ ";", "}"])
+  let stores := p.writes
+  if protect then Mask.render (p.guard test call dispose) ++ "\n}"
   else if banked then String.intercalate "\n" (["  bool ok = !(" ++ failed ++ ");"] ++ dispose ++
     ["  if (!ok) return " ++ failure ++ ";"] ++ stores ++ ["  return " ++ success ++ ";","}"])
   else "  if (" ++ failed ++ ") return " ++ failure ++ ";\n" ++ String.intercalate "\n" stores ++ "\n  return " ++ success ++ ";\n}"

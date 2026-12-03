@@ -230,7 +230,7 @@ def BodyChecker.check (c : BodyChecker) (path : String) (header : Decl) (stmts :
 def checkScheme (path : String) (source : ParsedModule) (d : Decl) : Except String NumericRequirements := do
   let templates ← Templates.collect #[(path,source)] {} (.ofList [d.name.text])
   let scheme := templates.get! d.name.text
-  unless (← Templates.calls {} scheme).isEmpty do
+  unless (← Templates.calls {} scheme templates.contains).isEmpty do
     failAt path d.name.toSite "S_UNSUPPORTED" "package schemes cannot depend on helper procedures"
   let binder := Ty.named s!"numeric parameter '{scheme.binder.text}'"
   let decl ← Templates.instantiate scheme binder d.name.text
@@ -342,7 +342,7 @@ def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (ex
   let mut numericSchemes : Array NumericScheme := #[]
   for (name,template) in templates do
     if publicNames.contains name then
-      numericSchemes := numericSchemes.push {path := template.path,decl := template.decl,calls := ← Templates.calls env template}
+      numericSchemes := numericSchemes.push {path := template.path,decl := template.decl,calls := ← Templates.calls checked.types template templates.contains}
   return {checked with numericSchemes}
 
 def checkProgram (sources : Array (String × ParsedModule)) (imports : TypeEnv := {}) : Except String CheckedModule := do

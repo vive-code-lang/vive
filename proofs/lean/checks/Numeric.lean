@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Renderer.Floating.Header
+import ViveProofs.Exports.Conversion.BFloat16
+import ViveProofs.Renderer.Floating.Conversion.Signed
+import ViveProofs.Renderer.Floating.Conversion.Unsigned
 import ViveProofs.Expressions.Reader
 
 open ViveProofs.Expressions
@@ -35,3 +37,48 @@ run_cmd
       count := count + 1
       actions := actions + cert.issued.image.source.actions.length
   IO.println s!"Certified Reference and rendered C for {count} workers containing {actions} floating-point instructions with {headers.size} runtime profiles."
+
+  let mut blocks := 0
+  let mixed := [
+    ("core/std/int_float.vive", "i64_to_f64"),
+    ("core/std/float_int.vive", "f64_ceil_u64"),
+    ("core/design/ieee/consumers/number.vive", "number_negative"),
+    ("core/design/ieee/consumers/resample.vive", "swr_linear_f32_arm")]
+  for (path, name) in mixed do
+    let files ← Vive.Source.load ("../../" ++ path)
+    let cert ← IO.ofExcept (ViveProofs.Renderer.Floating.Flow.certifyFile files name)
+    for ⟨_, header⟩ in headers do
+      let some _ := cert.issued.withHeader? header | throwError "cannot link IEEE helpers for {name}"
+    unless decide cert.issued.Forward do throwError "expected a termination certificate for {name}"
+    blocks := blocks + cert.issued.body.pcs.length
+  IO.println s!"Certified {mixed.length} mixed workers with {blocks} control labels and input-independent termination."
+  let files ← Vive.Source.load "../../core/std/float_int.vive"
+  let trunc ← IO.ofExcept (ViveProofs.Renderer.Floating.Flow.Optimized.certifyFile files "f64_trunc_u64")
+  let target := trunc.issued.steps.image
+  unless decide target.Forward do throwError "expected a termination certificate for f64_trunc_u64"
+  IO.println s!"Certified f64_trunc_u64 through optimization and {target.body.pcs.length} C blocks."
+
+open Vive.Compiler.Correspondence.Conversion in
+run_cmd
+  let files ← Vive.Source.load "../../core/std/int_float.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Conversion.certify files "i64_to_f64" (signed .binary64))
+  IO.println "Certified signed nearest-even rounding from every i64_to_f64 input to the emitted result."
+
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/float_int.vive"
+  for (name, up) in [("f64_ceil_u64", true), ("f64_trunc_u64", false)] do
+    discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Conversion.certifyUnsigned files name up)
+  IO.println "Certified exact integer ceiling, truncation and refusal from every binary64 encoding through C."
+
+open Vive.Compiler.Correspondence.Conversion.BFloat16 in
+run_cmd do
+  let mut count := 0
+  for (file, raw, canonical, small) in [
+      ("bfloat16_bits","bf16_bits_to_f32_bits","bf16_bits_to_canonical_f32_bits","f32_bits_to_bf16_bits"),
+      ("bfloat16","widen_bits","widen_canonical","narrow")] do
+    let files ← Vive.Source.load ("../../core/std/" ++ file ++ ".vive")
+    for (name, schema) in [(raw, widen false), (canonical, widen true), (small, narrow)] do
+      let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
+      discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request schema)
+      count := count + 1
+  IO.println s!"Certified all-input bfloat16 conversion laws on {count} emitted public C functions."

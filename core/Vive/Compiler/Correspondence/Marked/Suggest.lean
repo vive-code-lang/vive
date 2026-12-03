@@ -1,0 +1,79 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.WrittenSlots
+import Vive.Compiler.Correspondence.Marked.Snapshot
+
+/-! Propose locations for recurrent lexical bindings according to the
+present symbolic values, assignments in the source body and possible
+writes in the target interval. The validator independently checks the
+proposal, including its fixed values and limits, on each arrival. -/
+namespace Vive.Compiler.Correspondence.Marked
+open Core
+
+private def enters (pc : Nat) : Instr → Bool
+  | .jump target => target == pc
+  | .step _ y n => y == pc || n == pc
+  | _ => false
+
+def lastEdge (q : CheckedProc) (pc : Nat) : Option Nat := Id.run do
+  let mut last := none
+  for (instr,i) in q.code.zipIdx do
+    if i ≥ pc && enters pc instr then last := some i
+  return last
+
+private def changed (q : CheckedProc) (pc last : Nat) : Std.HashSet Nat := Id.run do
+  let mut result := {}
+  for i in [pc:last+1] do
+    let some (.step op ..) := q.code[i]? | continue
+    let written := match op with
+      | .borrow dst .. => [dst]
+      | .move src dst => [src,dst]
+      | _ => (Range.writtenSlots true op).getD []
+    result := written.foldl (fun acc k => acc.insert k) result
+  return result
+
+private def fixed (regs : Registers) (keep : Nat → Bool) (xs : List Atom) : List (Nat × Placement) := Id.run do
+  let mut places := []
+  let mut origins := []
+  for (v,i) in regs.zipIdx do
+    if !keep i || !xs.contains v then continue
+    if let .literal w := v then
+      places := (i,Placement.constant w) :: places
+    else if let some home := origins.lookup v then
+      places := (i,.home home) :: places
+    else origins := (v,i) :: origins
+  return places
+
+private def positions (regs : Registers) (keep : Nat → Bool) (xs : SavedInputs)
+    (aliases : List (Nat × Placement)) : Result (List Placement) := do
+  let mut used := []
+  let mut slots := []
+  let indices := (List.range regs.size).reverse
+  for (v,moves) in xs.values.zip xs.moving do
+    if !moves then
+      if let .literal w := v then
+        slots := Placement.constant w :: slots
+        continue
+    let matches_ := indices.filter (fun i => decide (regs[i]! = v))
+    let group := matches_.filter (fun i => keep i != moves)
+    let possible := if group.isEmpty then matches_ else group
+    let preferred := match v with
+      | .input i => if possible.contains i then some i else none
+      | _ => none
+    let fresh := possible.find? (fun i => !used.contains i)
+    if let some i := preferred <|> fresh <|> possible.head? then
+      slots := (aliases.lookup i).getD (.home i) :: slots
+      used := i :: used
+    else if let .literal w := v then slots := .constant w :: slots
+    else throw "missing a carried lexical value"
+  return slots.reverse
+
+def suggest (q : CheckedProc) (pc last : Nat) (regs : Registers) (facts : Facts) (xs : SavedInputs) :
+    Result (Snapshot × List Placement) := do
+  let updates := changed q pc last
+  let keep := fun i => !updates.contains i
+  let shared := fixed regs keep xs.values
+  let ps ← positions regs keep xs shared
+  let limits := Limits.propose regs facts ps
+  return (⟨limits,shared⟩, ps)
+
+end Vive.Compiler.Correspondence.Marked

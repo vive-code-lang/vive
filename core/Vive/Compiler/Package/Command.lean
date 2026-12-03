@@ -59,13 +59,54 @@ private def emit (input output : String) : IO PUnit := do
   IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
   if let some header := product.header then IO.FS.writeFile (output ++ ".h") header
 
+private structure AdmissionRequest extends SourceRequest where
+  reuseBodies : Option Bool
+  deriving FromJson
+
+private structure MemoRow extends Previous where
+  details : Option Json
+  deriving FromJson, ToJson
+
+/-- The persistent driver already holds the body from each matching row.
+    Ordinary admission always returns a self-contained image. -/
+private def publishAdmission (output : String) (result : Product)
+    (encoded : Std.HashMap String (String × Option Json)) (incremental : Bool) : IO Json := do
+  let hits := Std.HashSet.ofList result.reused
+  IO.FS.withFile (output ++ ".memo") .write fun h => do
+    let mut members := #[]
+    let mut cached := #[]
+    for (name,prev) in result.cache, m in result.image.members do
+      let details := if incremental then m.body.bind Body.details? else none
+      let old := if hits.contains name then encoded[name]? else none
+      if let some (line,_) := old.filter (·.2 == details) then
+        h.putStrLn line
+        if details.isSome then
+          cached := cached.push name
+          members := members.push {m with body := none}
+          continue
+      else
+        let row := if details.isNone then toJson (name,prev)
+          else toJson (name, ({toPrevious := prev, details} : MemoRow))
+        h.putStrLn row.compress
+      members := members.push m
+    let report := {result.toAdmissionReport with image := {result.image with members := members.toList}}
+    let data := toJson report
+    return if incremental then data.setObjVal! "cachedBodies" (toJson cached) else data
+
 private def run (mode input output : String) : IO PUnit := do
   let data ← match mode with
     | "admit" => do
-      let r : SourceRequest ← read input
+      let request : AdmissionRequest ← read input
+      let r := request.toSourceRequest
       let deps ← r.imports.mapM (fun f => read (α := Unit) f)
-      let old ← r.previous.elim (pure []) (fun f => read f)
-      let ⟨result,modules,paths,prepared,_⟩ ← admitSources r deps old
+      let mut old := #[]
+      let mut encoded : Std.HashMap String (String × Option Json) := {}
+      if let some f := r.previous then
+        for line in ← IO.FS.lines f do
+          let row : String × MemoRow ← IO.ofExcept (JsonInput.parse line >>= fromJson?)
+          old := old.push (row.1,row.2.toPrevious)
+          encoded := encoded.insert row.1 (line,row.2.details)
+      let ⟨result,modules,paths,prepared,_⟩ ← admitSources r deps old.toList
       let rules := prepared.rules
       let clients := result.image.members.filterMap fun m =>
         m.signature.linkageOrigin.map fun _ =>
@@ -83,8 +124,8 @@ private def run (mode input output : String) : IO PUnit := do
           if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
           for name in d.missingCalls?.getD [] do
             missingCalls := missingCalls.insert name
-      IO.FS.writeFile (output ++ ".memo") (toJson result.cache).compress
-      pure <| (toJson result.toAdmissionReport).mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
+      let data ← publishAdmission output result encoded (request.reuseBodies.getD false)
+      pure <| data.mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
         ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
         ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",Json.mkObj ranges),("clientSignatures",Json.mkObj clients)])
     | "contract" => do

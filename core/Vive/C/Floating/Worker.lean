@@ -6,8 +6,8 @@ import Vive.C.Floating.Parser
 # Floating-point C workers
 
 The parser shares the scalar C function grammar for its signature,
-automatic storage, entry jump and labeled blocks. Each block either
-returns its exit status or executes a floating fragment. The caller
+automatic storage, entry jump and labeled blocks. A block returns
+its exit status, transfers control, or executes an assignment. The caller
 supplies an address for each allocated object. A result records the
 status and the physical store at return.
 -/
@@ -18,6 +18,7 @@ open Scalar (Tokens Address Store Exit Status)
 
 inductive Block where
   | transfer (fragment : Fragment)
+  | control (test : Option (Scalar.Expr × String)) (next : String)
   | ret (ok : Bool)
   deriving DecidableEq, Repr
 
@@ -27,8 +28,10 @@ private def Parser.block : Tokens → Option (Block × Tokens)
   | .name "return" :: .name "true" :: .symbol ";" :: rest => some (.ret true, rest)
   | .name "return" :: .name "false" :: .symbol ";" :: rest => some (.ret false, rest)
   | ts => do
-    let (f, tail) ← Parser.fragment ts
-    return (.transfer f, tail)
+    if let some (f, tail) := Parser.fragment ts then return (.transfer f, tail)
+    let (test, tail) ← Parser.branch ts
+    let (next, tail) ← Scalar.Parser.jump tail
+    return (.control test next, tail)
 
 def Parser.parseWorker (text : String) : Option Worker :=
   Scalar.Parser.parseWorkerWith block text expandLimits
@@ -37,6 +40,10 @@ def Worker.step (w : Worker) (host : Platform) (addr : Address) (state : Exit) :
   match w.fetch state.label with
   | none => .undefined
   | some (.ret ok) => .returned ok state.store
+  | some (.control test next) =>
+    match redirect ((Scalar.State.enter [] state.store).lookup addr) test with
+    | none => .undefined
+    | some label => .running ⟨label.getD next, state.store⟩
   | some (.transfer block) =>
     match block.exec host addr state.store with
     | none => .undefined

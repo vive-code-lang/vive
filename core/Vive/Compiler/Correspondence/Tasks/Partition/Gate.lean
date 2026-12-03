@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Tasks.Partition.Prepared
 import Vive.Compiler.Correspondence.Tasks.Partition.Guard
-import Vive.Core.Reference.Interleaving.Running
+import Vive.Compiler.Correspondence.Tasks.Calls
 import Vive.Core.Reference.Interleaving.Execute
 
 namespace Vive.Compiler.Correspondence.Tasks.Partition
@@ -25,7 +25,7 @@ structure Gate (p : Checked) (q : CheckedProc) (forward : Bool) (n : Nat) where
   child : Body p site.right.name
   split : Capabilities.forkCut dispatch.proc site next.proc.decl child.proc.decl = plainCut
 
-private def ordinary (p : Checked) (name : String) : Result (Body p name) :=
+def ordinary (p : Checked) (name : String) : Result (Body p name) :=
   match eq : Machine.findProc p name with
   | .error why => .error why
   | .ok q => if h : q.decl.nativeLeaf.isSome = false then .ok ⟨q,eq,h⟩ else .error s!"'{name}' needs a provider"
@@ -49,6 +49,30 @@ def original (q : CheckedProc) (args : Slots) (stack : List Machine.Continuation
     (banks : Array System.Row) (saved : List Scheduler.Saved) : Activation :=
   ⟨Machine.frame q args,stack,noGrants,banks,saved⟩
 
+def helperCall (a : Activation) (parent : ByteView) (pivot : Nat) (rest : Slots) : Calls.Call :=
+  ⟨position a 3 (splitAt parent pivot.toUInt64 rest),arguments rest.size,[(1,parent),(0,parent)],4,5⟩
+
+/-- Four visits enter the dispatcher with the partition's exact
+    continuation, including every descriptor saved for restoration. -/
+theorem Gate.calling (g : Gate p q dir rest.size) (wide : parent.length < UInt64.size) (valid : pivot ≤ parent.length) :
+    let a := original q (supplied parent pivot.toUInt64 rest) stack banks saved
+    ∃ bs w, Interleaving.Schedule.run p cfg policy (.active a) world [i,j,m,n] =
+        .ok (.active ((helperCall a parent pivot rest).enter g.dispatch.proc (sent dir parent pivot rest) bs),w) ∧
+      w.memory = world.memory := by
+  let a := original q (supplied parent pivot.toUInt64 rest) stack banks saved
+  have frame : position a 0 (begin_ parent pivot.toUInt64 rest) = a := by
+    simp [position,a,original,Machine.frame,own_slots g.helper.vacant]
+  have prefix_ := preflight (i := i) (j := j) (k := m) (a := a) (w := world) (p := p) (cfg := cfg)
+    (policy := policy) g.helper wide valid
+  rw [frame] at prefix_
+  obtain ⟨bs,w,enter,mem⟩ := (helperCall a parent pivot rest).passed (cfg := cfg) (policy := policy)
+    (world := world) (tick := n) rfl (g.helper.site 3) (prepared wide valid) g.dispatch g.cut
+  dsimp only
+  rw [show [i,j,m,n] = [i,j,m] ++ [n] from rfl,Interleaving.Schedule.run_append,prefix_]
+  change Scheduler.step p cfg policy n world (.active (position a 3 (splitAt parent pivot.toUInt64 rest))) = _ at enter
+  simp only [bind,Except.bind,Interleaving.Schedule.run,enter]
+  exact ⟨bs,w,rfl,mem⟩
+
 /-- A valid compiled helper enters its following join with the exact
     two views after four actual visits. The saved caller retains both
     original descriptors for restoration on either ordinary return. -/
@@ -57,20 +81,8 @@ theorem Gate.enter (g : Gate p q dir rest.size) (wide : parent.length < UInt64.s
     ∃ d w k, Interleaving.Schedule.run p cfg policy (.active a) world [i,j,m,n] = .ok (.active d,w) ∧
       w.memory = world.memory ∧ d.frame = Machine.frame g.dispatch.proc (sent dir parent pivot rest) ∧
       d.held = noGrants ∧ d.stack = k :: stack ∧ k.parents = [(1,parent),(0,parent)] := by
-  let a := original q (supplied parent pivot.toUInt64 rest) stack banks saved
-  have frame : position a 0 (begin_ parent pivot.toUInt64 rest) = a := by
-    simp [position,a,original,Machine.frame,own_slots g.helper.vacant]
-  have prefix_ := preflight (i := i) (j := j) (k := m) (a := a) (w := world) (p := p) (cfg := cfg)
-    (policy := policy) g.helper wide valid
-  rw [frame] at prefix_
-  obtain ⟨_,v,enter,mem⟩ := Interleaving.enterCall (cfg := cfg) (policy := policy) (w := world)
-    (banks := banks) (saved := saved) (stack := stack)
-    (g.helper.site 3) (prepared (forward := dir) (rest := rest) wide valid) g.dispatch.found g.dispatch.plain g.cut
-  dsimp only
-  rw [show [i,j,m,n] = [i,j,m] ++ [n] from rfl,Interleaving.Schedule.run_append,prefix_]
-  simp only [bind,Except.bind,Interleaving.Schedule.run,Scheduler.step,Scheduler.visit]
-  change Scheduler.active p cfg policy (position a 3 (splitAt parent pivot.toUInt64 rest)) world = _ at enter
-  rw [enter]
-  exact ⟨_,v,_,rfl,mem,rfl,rfl,rfl,rfl⟩
+  obtain ⟨bs,w,run,mem⟩ := g.calling (i := i) (j := j) (m := m) (n := n) (policy := policy) (cfg := cfg)
+    (world := world) (stack := stack) (banks := banks) (saved := saved) wide valid
+  exact ⟨_,w,_,run,mem,rfl,rfl,rfl,rfl⟩
 
 end Vive.Compiler.Correspondence.Tasks.Partition

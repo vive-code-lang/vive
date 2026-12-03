@@ -6,22 +6,38 @@ namespace Vive.Core.Native.Object
 
 open Vive.C (Statement go)
 
-/-- Walk array elements at run time. A padding byte is never published from
-    a local object. Scalar memcpy also permits storage with byte effective type. -/
-private partial def transfer (load : Bool) (shape : ObjectShape)
+/-- Pair each initialized member with its byte address. Skip padding and
+    omit array traversals when the element requires no work. -/
+private partial def members (scalar : Ty → String → String → String) (shape : ObjectShape)
     (bytes value : String) (depth : Nat := 0) : String :=
   match shape with
-  | .scalar _ =>
-    let addr := s!"&({value})"
-    let (dst,src) := if load then (addr,bytes) else (bytes,addr)
-    s!"memcpy({dst}, {src}, sizeof({value}));"
+  | .scalar t => scalar t bytes value
   | .array n elem =>
     let i := s!"i{depth}"
-    let item := transfer load elem s!"{bytes} + {i} * {elem.layout.size}" s!"{value}.data[{i}]" (depth + 1)
-    s!"for (size_t {i} = 0; {i} < {n}; ++{i}) " ++ "{ " ++ item ++ " }"
+    let item := members scalar elem s!"{bytes} + {i} * {elem.layout.size}" s!"{value}.data[{i}]" (depth + 1)
+    if item.isEmpty then "" else s!"for (size_t {i} = 0; {i} < {n}; ++{i}) " ++ "{ " ++ item ++ " }"
   | .product _ fields =>
-    String.intercalate " " ((fields.zip shape.layout.offsets).zipIdx.map fun ((field,off),i) =>
-      transfer load field s!"{bytes} + {off}" s!"{value}.f{i}" depth)
+    let actions := (fields.zip shape.layout.offsets).zipIdx.map fun ((field,off),i) =>
+      members scalar field s!"{bytes} + {off}" s!"{value}.f{i}" depth
+    String.intercalate " " (actions.filter (!·.isEmpty))
+
+private def transfer (load : Bool) (shape : ObjectShape) (bytes value : String) : String :=
+  members (fun _ addr field =>
+    let ptr := s!"&({field})"
+    let (dst,src) := if load then (ptr,addr) else (addr,ptr)
+    s!"memcpy({dst}, {src}, sizeof({field}));") shape bytes value
+
+/-- A projection checks restricted siblings without copying unrelated fields.
+    Scalar memcpy also permits storage with byte effective type. -/
+private def inspect (e : Emitter) (shape : ObjectShape) (start : String) : String :=
+  members (fun t addr _ =>
+    let tests := checks (.scalar t) "value" "valid = false;" (raw := true)
+    if tests.isEmpty then "" else
+      "{ " ++ e.layout.ctype t ++ s!" value; memcpy(&value, {addr}, sizeof(value)); " ++
+        String.intercalate " " tests ++ " }") shape start ""
+
+private def validate (tests : String) (invalid : Statement) : Statement :=
+  if tests.isEmpty then "" else "{ bool valid = true; " ++ tests ++ " " ++ invalid ++ "} "
 
 def render (e : Emitter) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Statement := do
   let r := e.place
@@ -38,20 +54,25 @@ def render (e : Emitter) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Stateme
       s!" || ({a count} && (uintptr_t)({r src}.data + {a off}) % alignof({t}))"
     let data := s!"({a count} ? {r src}.data + {a off} : {r src}.data)"
     return reject test ++ r dst ++ " = VV_LITERAL(" ++ e.layout.ctype ty ++ "){" ++ data ++ ", (size_t)" ++ a count ++ "}; " ++ go yes
+  | .project dst src index field =>
+    let .view _ elem ← e.typeAt src | throw "expected typed view"
+    let ty := e.layout.ctype elem
+    let target := e.layout.ctype (← e.typeAt dst)
+    let start := s!"{r src}.data + {a index} * sizeof({ty})"
+    return reject s!"{a index} >= {r src}.len" ++ validate (inspect e field.parent start) (reject "!valid") ++
+      r dst ++ " = VV_LITERAL(" ++ target ++ "){" ++ start ++ s!" + {field.offset}, {field.count}" ++ "}; " ++ go yes
   | .read dst src index shape =>
     let ty := e.layout.ctype (← e.typeAt dst)
-    let validate := checks shape "value" "valid = false;" (raw := true)
     let start := s!"{r src}.data + {a index} * sizeof(value)"
-    -- Expose independent loads so unused fields disappear without a stack copy.
+    let tests := checks shape "value" "valid = false;" (raw := true)
+    -- Separate scalar loads let the native compiler discard unused fields.
     let flat := match shape with
       | .product _ fields => !fields.isEmpty && fields.all (· matches .scalar _)
       | _ => false
-    let copy := if flat && validate.isEmpty then transfer true shape start "value" ++ " "
+    let copy := if flat && tests.isEmpty then transfer true shape start "value" ++ " "
       else s!"memcpy(&value, {start}, sizeof(value)); "
-    let checked : Statement := if validate.isEmpty then "" else
-      "bool valid = true; " ++ String.intercalate " " validate ++ " " ++ reject "!valid"
     return reject s!"{a index} >= {r src}.len" ++ "{ " ++ ty ++ " value; " ++ copy ++
-      checked ++ r dst ++ " = value; } " ++ go yes
+      validate (String.intercalate " " tests) (reject "!valid") ++ r dst ++ " = value; } " ++ go yes
   | .write dst index src shape =>
     let ty := e.layout.ctype (← e.typeAt src)
     let start := s!"{r dst}.data + {a index} * sizeof({ty})"

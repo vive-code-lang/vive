@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI
+import Vive.Compiler.ValueABI.Results.Sources
 import Vive.Compiler.Load
 import Vive.Compiler.Correspondence.Sources
 import Vive.Core.Native
@@ -87,6 +88,9 @@ def certify (files : Vive.Source.Files) (r : Request) : Result (File files r) :=
   | _ => throw s!"expected a retained value function for '{r.name}'"
 
 open ValueABI
+
+def File.results {r : Request} (f : File files r) :=
+  Results.read f.certificate.graph r.name f.certificate.layout (Results.fromCatalog (fileCatalog files f.input))
 
 theorem Certificate.inspects (c : Certificate s input r) (w : Words) :
     Inspects c.layout w c.proc c.validation.reference.continuation.pc ∧

@@ -146,6 +146,40 @@ def Check.openPositions (scope : TransferScope) (s opened : Live) (src : Nat) (f
     return ← borrowed.foldlM (init := opened) fun live i => do return live.set! i (← borrowState d s i parent)
   pure opened
 
+/-- Resolve a formal origin into the caller's argument slots. -/
+def Check.actualRoots (d : Proc) (args : List Nat) (ns : LoanOrigin String) :
+    Result (LoanOrigin Nat (Option Nat)) :=
+  ns.mapM (fun n => do return args[← slotIndex d n]!) (fun _ => none)
+
+/-- A scoped position retains exactly its named view. A returned
+    reference may lend through an intermediate descriptor. -/
+@[inline] def Check.callLoan (scope : TransferScope) (s : Live) (available : Nat → Result Unit)
+    (callee : Proc) (args : List Nat) (actual : Nat) (formal : Slot) (named : LoanOrigin String) : Result SlotState := do
+  let origins ← actualRoots callee args named
+  let parent := origins.first
+  if (formal.ty.scopedRoots? scope.program.records).isNone then
+    return ← borrowState scope.decl s actual parent (otherSources := origins.roots.tail)
+  let some actualRoots := (scope.slot actual).origins | throw "scoped actual must name its view"
+  let actualOrigins ← declaredLoan scope.decl actualRoots
+  if actualOrigins != origins then
+    throw (if origins matches .product .. then "paired position belongs to a different ordered pair of views"
+           else "scoped record belongs to a different view")
+  if formal.live then
+    match origins with
+    | .product a b => ScopedRecords.checkPair s[actual]! a b
+    | _ => ScopedRecords.checkSource s[actual]! parent
+  available actual
+  return .loan origins
+
+@[inline] def Check.mutableLoans (scope : TransferScope) (pc : Nat) (s : Live)
+    (bindings : List (Nat × Slot)) (actual : Nat) (formal : Slot) : Result Unit := do
+  if formal.ty == .mutbytes && SlotState.hasLoan s actual then
+    let passed := bindings.filterMap fun (i,arg) =>
+      if arg.live && arg.ty.scopeRoot? scope.program.records == some .mutbytes then some i else none
+    unless ScopedRecords.coversMutableLoans s actual passed.contains do
+      throw (s!"mutable byte call would bypass a live record position on '{(scope.slot actual).name}'" ++
+        scope.loanNote pc s (fun j st => st.retains actual && !passed.contains j))
+
 def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live) (op : Op) : Result (Live × Live) := do
   let p := scope.program
   let d := scope.decl
@@ -290,6 +324,10 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
   | .object (.fill dst elem _) => unchanged do fresh dst; read elem; pure (mark s dst true)
   | .object (.read dst view idx _) => unchanged do fresh dst; read view; word idx; pure (mark s dst true)
   | .object (.write view idx src _) => unchanged do need view; word idx; read src; pure s
+  | .object (.project dst src index _) => unchanged do
+    fresh dst; read src; word index
+    if (slot dst).ty.isExclusiveView then available src
+    pure (s.set! dst (← borrowState d s dst src))
   | .object (.view dst src first count _) => unchanged do
     fresh dst; read src; word first; word count
     if (slot dst).ty.isExclusiveView then available src
@@ -403,32 +441,11 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     let mut no := s
     for (actual, formal) in bindings do
       requireState d s actual formal.live
-      if formal.ty == .mutbytes && SlotState.hasLoan s actual then
-        let passed := bindings.filterMap fun (i, arg) =>
-          if arg.live && arg.ty.scopeRoot? p.records == some .mutbytes then some i else none
-        unless ScopedRecords.coversMutableLoans s actual passed.contains do
-          throw (s!"mutable byte call would bypass a live record position on '{(slot actual).name}'" ++
-            scope.loanNote pc s (fun j st => st.retains actual && !passed.contains j))
+      mutableLoans scope pc s bindings actual formal
       if let some named := formal.origins then
-        let origins ← named.mapM (fun n => do return args[← slotIndex callee n]!) (fun _ => none)
-        let parent := origins.first
-        let mut held := SlotState.loan origins
-        let isPosition := (formal.ty.scopedRoots? p.records).isSome
-        if isPosition then
-          let some actualRoots := (slot actual).origins | throw "scoped actual must name its view"
-          let actualOrigins ← declaredLoan d actualRoots
-          if actualOrigins != origins then
-            throw (if origins matches .product .. then "paired position belongs to a different ordered pair of views"
-                   else "scoped record belongs to a different view")
-          if formal.live then
-            match origins with
-            | .product a b => ScopedRecords.checkPair s[actual]! a b
-            | _ => ScopedRecords.checkSource s[actual]! parent
-          available actual
-        else
-          held ← borrowState d s actual parent (otherSources := origins.roots.tail)
-        if callee.liveOnExit true formal then yes := yes.set! actual held else if isPosition then yes := yes.set! actual .vacant
-        if callee.liveOnExit false formal then no := no.set! actual held else if isPosition then no := no.set! actual .vacant
+        let held ← callLoan scope s available callee args actual formal named
+        yes := if callee.liveOnExit true formal then yes.set! actual held else mark yes actual false
+        no := if callee.liveOnExit false formal then no.set! actual held else mark no actual false
       else if !formal.ty.isBorrowed then
         if callee.args.head?.any (·.name == formal.name) then
           availableIn actual (ChildLoans.callWindows? d callee args)

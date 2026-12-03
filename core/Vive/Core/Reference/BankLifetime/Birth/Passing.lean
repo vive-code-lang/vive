@@ -33,13 +33,13 @@ private theorem forward (p : path ids i x) (q : path ids i y) : x = y := by
   · exact (p.2 (List.mem_of_getElem? q.1)).elim
   · exact congrArg Sum.inr (p.1.trans q.1.symm)
 
-theorem dispatch (unique : Singular ss ids) (width : ∀ i ∈ ids, i < rs.size) (apart : Away ids skip)
+theorem dispatch (grant : Grants ids req wait) (unique : Singular ss ids) (width : ∀ i ∈ ids, i < rs.size) (apart : Away ids skip)
     (passed : Picked ss ids args) (held : ∀ i ∉ skip ++ ids, parked[i]! = ss[i]!) :
     Flow (frame ss rs wait skip) n
-      (pair (frame args (CallSlots.gather rs ids) []) (frame parked rs wait (skip ++ ids))) n := by
+      (pair (frame args (CallSlots.gather rs ids) req) (frame parked rs wait (skip ++ ids))) n := by
   apply Flow.reindex (path ids) (fun _ _ _ p q => forward p q)
   rintro (j | i) y got
-  · change (frame args (CallSlots.gather rs ids) []).get j = _ at got
+  · change (frame args (CallSlots.gather rs ids) req).get j = _ at got
     obtain ⟨_,want,r,bank,rfl⟩ := get.mp got
     have inside := (Array.getElem?_eq_some_iff.mp bank).1
     rw [gatherSize] at inside
@@ -51,10 +51,14 @@ theorem dispatch (unique : Singular ss ids) (width : ∀ i ∈ ids, i < rs.size)
       rw [collected actual,getElem!_pos rs i room] at bank
       rw [getElem?_pos rs i room]; exact bank
     have grow := passed _ _ actual
-    obtain ⟨id,ys,owner⟩ := owner_of_needed want (by simp)
-    obtain ⟨xs,old,_⟩ := grow _ _ owner
-    obtain ⟨x,found,link⟩ := follows (wait := wait) (apart _ member) want previous (by simp) grow
-    exact ⟨i,x,found,⟨actual,unique i member _ _ old⟩,link⟩
+    have obtain_ : ids.Nodup := by
+      by_cases reserved : j ∈ req
+      · exact (grant.at reserved actual).2
+      obtain ⟨id,ys,owner⟩ := owner_of_needed want reserved
+      obtain ⟨xs,old,_⟩ := grow _ _ owner
+      exact unique i member _ _ old
+    obtain ⟨x,found,link⟩ := follows (wait := wait) (apart _ member) want previous (fun h => (grant.at h actual).1) grow
+    exact ⟨i,x,found,⟨actual,obtain_⟩,link⟩
   · change (frame parked rs wait (skip ++ ids)).get i = _ at got
     obtain ⟨keep,want,r,bank,slot⟩ := get.mp got
     have same := held i keep

@@ -51,7 +51,7 @@ def adapter (e : Receiver) (site : Site) (target : String) (captures : List Capt
           commands := (code.map (site, ·)).toArray}
 
 def registerReceiver (local_ : Token) (name : String) (e : Receiver) (caps : List Capture)
-    (moveAll : Bool) : Read Context := do
+    (moveAll : Bool) (path : List Nat) : Read Context := do
   let fields ← caps.mapM fun x => do
     if moveAll || x.mode != .read then return x.actual
     let tmp ← temporary x.ty
@@ -66,7 +66,7 @@ def registerReceiver (local_ : Token) (name : String) (e : Receiver) (caps : Lis
   let dst ← introduce local_.text e.receiver
   effect local_.toSite "pack" (dst :: fields)
   let worker := Surface.Frame.Interface.applied (e.constructor ++ "_call") e.params
-  let plan := adapter e local_.toSite name caps
+  let plan := {adapter e local_.toSite name caps with scopePath := path}
   modify fun s => {s with workers := s.workers.push (worker, plan), helperCount := s.helperCount + 3}
   return {ctx with source := {ctx.source with environment := env}, calls := {ctx.calls with associated}}
 

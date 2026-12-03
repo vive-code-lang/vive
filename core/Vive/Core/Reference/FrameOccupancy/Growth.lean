@@ -3,6 +3,8 @@ import Vive.Core.Reference.FrameOccupancy.Storage
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
+variable {resources : Resources}
+
 /-- A successful reserve either keeps the complete store or installs the
     growth function of that very store. A declined request retains it. -/
 inductive Reserve (policy : RunPolicy) (s : Slots) (m : Memory) (i : Nat) : Effect → Prop where

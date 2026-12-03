@@ -15,14 +15,22 @@ include ok in
 private theorem backwards (runs : entails calls (actual b.graph policy oracle)) (correct : entails calls b.correct) :
     Agreement (b.imports d) b.graph policy oracle calls
       (fun e x y => b.answers d e x y ∧ Offered (b.imports d) b.graph oracle calls e x y) where
+  access := fun h => by cases h
   runs := runs
-  produce := fun h _ answer => Offered.get h answer.2
+  produce := by
+    intro key sig args xs a val z imp prepared answer
+    obtain ⟨_,rfl⟩ := ok.plain imp prepared
+    rw [callArgs_words]
+    obtain ⟨s,ran,out⟩ := Offered.get imp answer.2
+    exact ⟨s,ran,out,Borrowed.returned_words args⟩
   observe := by
-    intro name sig args a stop z imported arity ran
+    intro name sig args xs a stop z imported supplied_ ran
+    obtain ⟨arity,rfl⟩ := ok.plain imported supplied_
+    rw [callArgs_words] at ran
     obtain ⟨key,resolved,m,rfl⟩ := ok.imported imported
     obtain ⟨v,slots,returns,out,rfl,same⟩ := m.invoked correct arity ran
     have reply : b.answers d ⟨name,args,v⟩ a z := ⟨by rw [resolved]; exact returns,same⟩
-    exact ⟨v,slots,⟨reply,m.profile,imported,slots,ran,out⟩,rfl,out⟩
+    exact ⟨v,slots,⟨reply,m.profile,imported,slots,ran,out⟩,rfl,out,Borrowed.returned_words args⟩
 
 include ok in
 theorem correct : entails (actual b.graph policy oracle) b.correct := by
@@ -43,13 +51,13 @@ theorem correct : entails (actual b.graph policy oracle) b.correct := by
 end Family.Closed
 
 theorem Member.backward {b : Family} (m : Member b key) (ok : b.Closed) (count : args.length = m.profile.arity)
-    (run : Provider.Execution b.graph policy oracle (start m.proc args) [] mem host stop final last) :
+    (run : Provider.Execution b.graph policy oracle (start m.proc args m.profile.result.width) [] mem host stop final last) :
     m.correct args (mem,host) stop (final,last) := ok.correct run m args count rfl
 
 def Member.realizes (m : Member b key) (policy : Core.RunPolicy) (oracle : Provider.Oracle σ)
-    (world : World σ) (args : List UInt64) (value : Option UInt64) :=
-  ∃ slots, actual b.graph policy oracle (start m.proc args) world.1 world.2
-    (.returned value.isSome slots) world.1 world.2 ∧ produced m.profile.arity m.profile.result value slots
+    (world : World σ) (args : List UInt64) (value : Option Packet) :=
+  ∃ slots, actual b.graph policy oracle (start m.proc args m.profile.result.width) world.1 world.2
+    (.returned value.isSome slots) world.1 world.2 ∧ published m.profile.arity m.profile.result value slots
 
 private theorem supplied {m : Region.Meaning Event δ} (ok : ∀ ev ∈ log, m ev a a) :
     Region.Trace m a log a := by
@@ -58,23 +66,29 @@ private theorem supplied {m : Region.Meaning Event δ} (ok : ∀ ev ∈ log, m e
   | cons x _ ih => exact .cons (ok x (by simp)) (ih (fun e h => ok e (List.mem_cons_of_mem _ h)))
 
 private theorem forwards {b : Family} (ok : b.Closed) (d : Definition) (log : List Event)
-    (ih : ∀ e ∈ log, ∀ {key}, d.resolve e.name = some key → ∀ (m : Member b key) x,
+    (ih : ∀ e ∈ log, ∀ {key}, d.target e.request = some key → ∀ (m : Member b key) x,
       m.realizes policy oracle x e.args e.answer) :
     Agreement (b.imports d) b.graph policy oracle (actual b.graph policy oracle)
       (fun e x y => (e ∈ log ∧ x = y) ∨ Offered (b.imports d) b.graph oracle (actual b.graph policy oracle) e x y) where
+  access := fun h => by cases h
   runs := fun h => h
   produce := by
-    intro n sig args a value z imp _ offer
+    intro n sig args xs a value z imp prepared offer
+    obtain ⟨_,rfl⟩ := ok.plain imp prepared
+    rw [callArgs_words]
     rcases offer with ⟨mem,rfl⟩|seen
     · obtain ⟨key,resolved,m,rfl⟩ := ok.imported imp
       obtain ⟨slots,ran,out⟩ := ih ⟨n,args,value⟩ mem resolved m a
-      exact ⟨slots,.internal m.selected m.internal ran,out⟩
-    · exact Offered.get imp seen
+      exact ⟨slots,.internal m.selected m.internal ran,out,Borrowed.returned_words args⟩
+    · obtain ⟨s,ran,out⟩ := Offered.get imp seen
+      exact ⟨s,ran,out,Borrowed.returned_words args⟩
   observe := by
-    intro n sig args a stop z imported arity ran
+    intro n sig args xs a stop z imported supplied_ ran
+    obtain ⟨arity,rfl⟩ := ok.plain imported supplied_
+    rw [callArgs_words] at ran
     obtain ⟨key,_,m,rfl⟩ := ok.imported imported
     obtain ⟨v,slots,_,out,rfl,_⟩ := m.invoked ok.correct arity ran
-    exact ⟨v,slots,.inr ⟨m.profile,imported,slots,ran,out⟩,rfl,out⟩
+    exact ⟨v,slots,.inr ⟨m.profile,imported,slots,ran,out⟩,rfl,out,Borrowed.returned_words args⟩
 
 private theorem realize {b : Family} (ok : b.Closed) (run : b.program.Answers name args value) :
     ∀ {key}, name = some key → ∀ (m : Member b key) world, m.realizes policy oracle world args value := by
@@ -87,13 +101,13 @@ private theorem realize {b : Family} (ok : b.Closed) (run : b.program.Answers na
       (supplied (a := x) (fun _ h => Or.inl ⟨h,rfl⟩))
     exact ⟨slots,Activated.actual (fun h => h) ran,out⟩
 
-theorem Member.forward {b : Family} (m : Member b key) (ok : b.Closed) (r : b.program.returns key args value) :
+theorem Member.forward {b : Family} (m : Member b key) (ok : b.Closed) (r : b.program.produces key args value) :
     m.realizes policy oracle world args value := realize ok r rfl m world
 
 theorem Member.exec_iff {b : Family} (m : Member b key) (ok : b.Closed) (count : args.length = m.profile.arity) :
-    b.program.returns key args value ↔ ∃ fuel slots,
-      Machine.exec b.graph policy fuel (start m.proc args) [] mem = .ok (.returned value.isSome slots,mem) ∧
-      slots[m.profile.arity]? = some (value.map Value.word) := by
+    b.program.produces key args value ↔ ∃ fuel slots,
+      Machine.exec b.graph policy fuel (start m.proc args m.profile.result.width) [] mem = .ok (.returned value.isSome slots,mem) ∧
+      emitted m.profile.arity m.profile.result.width value slots := by
   constructor
   · intro source
     obtain ⟨slots,run,out⟩ := m.forward (policy := policy) (oracle := Provider.closed) (world := (mem,())) ok source
@@ -102,9 +116,7 @@ theorem Member.exec_iff {b : Family} (m : Member b key) (ok : b.Closed) (count :
   · rintro ⟨k,slots,run,e⟩
     obtain ⟨v,t,source,live,eq,_⟩ := m.backward ok count
       (Provider.Execution.of_exec (oracle := Provider.closed) (host := ()) run)
-    obtain ⟨_,rfl⟩ := Machine.Stop.returned.inj eq
-    have x := live.1
-    rw [e] at x
-    cases value <;> cases v <;> simp_all
+    obtain ⟨flag,rfl⟩ := Machine.Stop.returned.inj eq
+    rwa [e.unique live.1 flag]
 
 end Vive.Compiler.Correspondence.Lexical

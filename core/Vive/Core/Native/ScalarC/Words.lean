@@ -17,12 +17,14 @@ def wordBinary (f : Bin) (x y : Expr) : Option Expr :=
   | .add => some (.binary .add x y)
   | .sub => some (.binary .sub x y)
   | .mul => some (.binary .mul x y)
+  | .mulHi => some (WordProduct.high (WordProduct.full x y))
   | .band => some (.binary .band x y)
   | .bor => some (.binary .bor x y)
   | .xor => some (.binary .xor x y)
   | .shl => some (.binary .shl x (masked y))
   | .shr => some (.binary .shr x (masked y))
   | .order => some (.binary .add (.binary .ge x y) (.binary .gt x y))
+  | .ashr w => some (SignedShift.word w x y)
   | _ => none
 
 def compare (f : Cmp) (x y : Expr) : Expr :=
@@ -50,13 +52,15 @@ def Formula.args : Formula → List Arg
   | .binary _ a b => [a,b]
   | .select _ x y t n => [x,y,t,n]
 
-def Formula.target (w : Worker) : Formula → Option Expr
-  | .word x => (layout w).arg x
+def Formula.targetAt (homes : Homes) : Formula → Option Expr
+  | .word x => homes.arg x
   | .zeros side (.lit n) => some (.literal .u64 (side.count n).toNat)
-  | .zeros side (.reg i) => ((layout w).arg (.reg i)).map (.wordCount (.full side))
-  | .binary f a b => do wordBinary f (← (layout w).arg a) (← (layout w).arg b)
+  | .zeros side (.reg i) => (homes.arg (.reg i)).map (.wordCount (.full side))
+  | .binary f a b => do wordBinary f (← homes.arg a) (← homes.arg b)
   | .select cmp x y t n => do
-    return selection cmp x y t n (← (layout w).arg x) (← (layout w).arg y) (← (layout w).arg t) (← (layout w).arg n)
+    return selection cmp x y t n (← homes.arg x) (← homes.arg y) (← homes.arg t) (← homes.arg n)
+
+abbrev Formula.target (w : Worker) := Formula.targetAt (layout w)
 
 abbrev Formula.typed (w : Worker) (f : Formula) := ∀ arg ∈ f.args, WordArg w arg
 
@@ -71,11 +75,13 @@ def fits32 (plan : StoredWord.Plan q) (pc : Nat) (a : Arg) : Bool :=
 
 def small (e : Expr) := Expr.cast .u32 e
 
-def Formula.mask32 (w : Worker) : Formula → Option Expr
+def Formula.mask32At (homes : Homes) : Formula → Option Expr
   | .binary .band x y => do
     guard (LowWord.smallMask x || LowWord.smallMask y)
-    return .binary .band (small (← (layout w).arg x)) (small (← (layout w).arg y))
+    return .binary .band (small (← homes.arg x)) (small (← homes.arg y))
   | _ => none
+
+abbrev Formula.mask32 (w : Worker) := Formula.mask32At (layout w)
 
 def shift32 (x : Expr) (n : UInt64) : Expr :=
   let k := n.toNat % 64
@@ -84,8 +90,8 @@ def shift32 (x : Expr) (n : UInt64) : Expr :=
 def choice32 (op : Cmp) (x y yes no : Expr) : Expr :=
   .cond (compare op (small x) (small y)) (small yes) (small no)
 
-def Formula.narrow (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) (w : Worker) : Option Expr := do
-  let read := (layout w).arg
+def Formula.narrowAt (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) (homes : Homes) : Option Expr := do
+  let read := homes.arg
   match f with
   | .zeros .high arg =>
     guard (fits32 plan pc arg)
@@ -101,10 +107,26 @@ def Formula.narrow (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) (w : Work
     return choice32 cmp (← read x) (← read y) (← read yes) (← read no)
   | _ => none
 
-inductive Target (q : CheckedProc) (pc : Nat) (w : Worker) (form : Formula) (e : Expr) : Prop where
-  | ordinary (eq : form.target w = some e)
-  | masked (eq : form.mask32 w = some e)
-  | narrow (plan : StoredWord.Plan q) (eq : form.narrow plan pc w = some e)
+abbrev Formula.narrow (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) (w : Worker) :=
+  f.narrowAt plan pc (layout w)
+
+def blend (cmp : Cmp) (a b : Expr) (yes no : UInt64) : Expr :=
+  let test := Expr.cast .u64 (compare cmp a b)
+  let mask := Expr.binary .sub (.literal .u64 0) test
+  let bits := Expr.binary .band mask (.literal .u64 (yes ^^^ no).toNat)
+  .binary .xor (.literal .u64 no.toNat) bits
+
+def Formula.blendAt (homes : Homes) : Formula → Option Expr
+  | .select cmp x y (.lit a) (.lit b) => do return blend cmp (← homes.arg x) (← homes.arg y) a b
+  | _ => none
+
+inductive Rendered (q : CheckedProc) (pc : Nat) (wide raw : Homes) (form : Formula) (e : Expr) : Prop where
+  | ordinary (eq : form.targetAt wide = some e)
+  | blended (eq : form.blendAt wide = some e)
+  | masked (eq : form.mask32At raw = some e)
+  | narrow (plan : StoredWord.Plan q) (eq : form.narrowAt plan pc raw = some e)
+
+abbrev Target (q : CheckedProc) (pc : Nat) (w : Worker) := Rendered q pc (layout w) (layout w)
 
 def assignment (dst : Variable) (x : Expr) (yes : Nat) : Block :=
   .transfer ⟨[],[.assign (.outer dst.place) x],C.label yes⟩
@@ -119,29 +141,30 @@ def decided (plan : Bounds q) (pc : Nat) (cmp : Cmp) (x y : Arg) (yes no : Nat) 
   else if x = y then some (if cmp.eval 0 0 then yes else no)
   else (Branches.decision plan.get pc cmp x y).map fun flag => if flag then yes else no
 
-inductive Branch (q : CheckedProc) (pc : Nat) (w : Worker) (pcs : List Nat) (cmp : Cmp)
+inductive Branch (q : CheckedProc) (pc : Nat) (homes : Homes) (pcs : List Nat) (cmp : Cmp)
     (x y : Arg) (yes no : Nat) : Block → Prop where
-  | test (left : (layout w).arg x = some l) (right : (layout w).arg y = some r)
-      (first : yes ∈ pcs) (second : no ∈ pcs) : Branch q pc w pcs cmp x y yes no (branching cmp l r yes no)
+  | test (left : homes.arg x = some l) (right : homes.arg y = some r)
+      (first : yes ∈ pcs) (second : no ∈ pcs) : Branch q pc homes pcs cmp x y yes no (branching cmp l r yes no)
   | decided (plan : Bounds q) (folded : decided plan pc cmp x y yes no = some target)
-      (next : target ∈ pcs) : Branch q pc w pcs cmp x y yes no (jump target)
+      (next : target ∈ pcs) : Branch q pc homes pcs cmp x y yes no (jump target)
 
 inductive WordRule (q : CheckedProc) (pc : Nat) (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
   | assign {formula : Formula} (typed : formula.typed w) (target : Target q pc w formula expr)
       (var : binding w dst = some out) (ty : out.ty = .u64) (next : yes ∈ pcs) :
       WordRule q pc w pcs (.step (Formula.source dst formula) yes no) (assignment out expr yes)
-  | branch (lhs : WordArg w x) (rhs : WordArg w y) (control : Branch q pc w pcs cmp x y yes no b) :
+  | branch (lhs : WordArg w x) (rhs : WordArg w y) (control : Branch q pc (layout w) pcs cmp x y yes no b) :
       WordRule q pc w pcs (.step (.cmp cmp x y) yes no) b
 
-private def assigned : Block → Option Expr
+def assigned : Block → Option Expr
   | .transfer ⟨_,[.assign _ expr],_⟩ => some expr
   | _ => none
 
-private def checkTarget (plan : Bounds q) (pc : Nat) (w : Worker) (form : Formula) (expr : Expr) :
-    Option (PLift (Target q pc w form expr)) :=
-  if same : form.target w = some expr then some ⟨.ordinary same⟩
-  else if mask : form.mask32 w = some expr then some ⟨.masked mask⟩
-  else if narrowed : form.narrow plan.get pc w = some expr then some ⟨.narrow plan.get narrowed⟩
+def checkTarget (plan : Bounds q) (pc : Nat) (wide raw : Homes) (form : Formula) (expr : Expr) :
+    Option (PLift (Rendered q pc wide raw form expr)) :=
+  if same : form.targetAt wide = some expr then some ⟨.ordinary same⟩
+  else if blend : form.blendAt wide = some expr then some ⟨.blended blend⟩
+  else if mask : form.mask32At raw = some expr then some ⟨.masked mask⟩
+  else if narrowed : form.narrowAt plan.get pc raw = some expr then some ⟨.narrow plan.get narrowed⟩
   else none
 
 private def checkAssign (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Nat) (dst : Nat) (form : Formula)
@@ -151,13 +174,13 @@ private def checkAssign (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Na
   | none => none
   | some out =>
     if h : form.typed w ∧ out.ty = .u64 ∧ yes ∈ pcs ∧ assignment out expr yes = b then
-      let target ← checkTarget plan pc w form expr
+      let target ← checkTarget plan pc (layout w) (layout w) form expr
       return ⟨h.2.2.2 ▸ WordRule.assign h.1 target.down var h.2.1 h.2.2.1⟩
     else none
 
-private def checkBranch (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Nat) (cmp : Cmp)
-    (x y : Arg) (yes no : Nat) (b : Block) : Option (PLift (Branch q pc w pcs cmp x y yes no b)) := do
-  match l : (layout w).arg x, r : (layout w).arg y with
+def checkBranch (plan : Bounds q) (pc : Nat) (homes : Homes) (pcs : List Nat) (cmp : Cmp)
+    (x y : Arg) (yes no : Nat) (b : Block) : Option (PLift (Branch q pc homes pcs cmp x y yes no b)) := do
+  match l : homes.arg x, r : homes.arg y with
   | some a,some c =>
     if h : yes ∈ pcs ∧ no ∈ pcs ∧ branching cmp a c yes no = b then
       return ⟨h.2.2 ▸ Branch.test l r h.1 h.2.1⟩
@@ -168,16 +191,28 @@ private def checkBranch (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Na
     if same : target ∈ pcs ∧ jump target = b then return ⟨same.2 ▸ Branch.decided plan found same.1⟩
     none
 
+structure Write (op : Op) where
+  dst : Nat
+  formula : Formula
+  same : formula.source dst = op
+
+def writes : (op : Op) → Option (Write op)
+  | .set dst x => some ⟨dst,.word x,rfl⟩
+  | .countZeros side dst x => some ⟨dst,.zeros side x,rfl⟩
+  | .bin op dst x y => some ⟨dst,.binary op x y,rfl⟩
+  | .select f dst x y t n => some ⟨dst,.select f x y t n,rfl⟩
+  | _ => none
+
 def checkWord (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PLift (WordRule q pc w pcs i b)) :=
   match i with
-  | .step (.set dst x) yes no => checkAssign plan pc w pcs dst (.word x) b yes no
-  | .step (.countZeros side dst x) yes no => checkAssign plan pc w pcs dst (.zeros side x) b yes no
-  | .step (.bin f dst x y) yes no => checkAssign plan pc w pcs dst (.binary f x y) b yes no
-  | .step (.select f dst x y t n) yes no => checkAssign plan pc w pcs dst (.select f x y t n) b yes no
   | .step (.cmp f x y) yes no =>
     if h : WordArg w x ∧ WordArg w y then
-      (checkBranch plan pc w pcs f x y yes no b).map (fun proof => ⟨.branch h.1 h.2 proof.down⟩)
+      (checkBranch plan pc (layout w) pcs f x y yes no b).map (fun proof => ⟨.branch h.1 h.2 proof.down⟩)
     else none
+  | .step op yes no => do
+    let ⟨dst,formula,same⟩ ← writes op
+    let checked ← checkAssign plan pc w pcs dst formula b yes no
+    return ⟨same ▸ checked.down⟩
   | _ => none
 
 end Vive.Core.Native.ScalarC.Workers

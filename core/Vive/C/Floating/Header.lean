@@ -110,4 +110,19 @@ def Library.method (lib : Library) : Primitive Bool → Primitive Method
 
 def Library.required (lib : Library) (w : Worker) := w.primitives.map lib.method
 
+/-- A definition using arithmetic helpers lies in the strict scope
+    following the IEEE include. A bit-only definition is independent
+    of the helper library. -/
+abbrev Placed (unit : TranslationUnit) (text : String) (w : Worker) :=
+  w.primitives = [] ∨ Scoped unit text
+
+structure Binding (unit : TranslationUnit) (text : String) (w : Worker) (profile : Profile) (source : String) where
+  header : Certificate profile source
+  placed : Placed unit text w
+
+def bind? (unit : TranslationUnit) (text : String) (w : Worker) (header : Certificate profile source) :
+    Option (Binding unit text w profile source) :=
+  if raw : w.primitives.isEmpty then some ⟨header, .inl (by simpa using raw)⟩
+  else if inside : Scoped unit text then some ⟨header, .inr inside⟩ else none
+
 end Vive.C.Floating.Header

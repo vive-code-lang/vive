@@ -19,24 +19,24 @@ private def indexDomain (endpoint : Domain) (inside : Bool) : Domain :=
   ⟨0, if inside then (endpoint.hi.toNat-1).toUInt64 else max 1 endpoint.hi, false⟩
 
 def Places.layout (p : Places) (name : String) (d : Domain) (inside : Bool) (outer : Layout) : Layout :=
-  let i := Home.mk p.index (indexDomain d inside)
-  (.named name,i)::(.cursor,i)::(.limit,⟨p.limit,d⟩)::outer
+  let i := Home.mk [p.index] (indexDomain d inside)
+  (.named name,i)::(.cursor,i)::(.limit,⟨[p.limit],d⟩)::outer
 
 def entered (n : String) (bound : Scalar) (out : Edges) : Reify (setup n bound) out.resolve :=
-  Reify.scalar bound (f := captured n 0) fun vars _ w =>
-    .ok ⟨out.resolve (captured n (.lit 0) vars w),fun v _ => by
+  Reify.scalar bound (f := fun vars w => captured n [0] vars (Packet.atom w)) (fun _ => rfl) fun vars _ w =>
+    .ok ⟨out.resolve (captured n [.lit 0] vars (Packet.atom w)),fun v _ => by
       cases w with
       | none => rfl
       | some w =>
-        simp only [captured,Option.map_some,Edges.resolve,Sum.elim_inl,Destination.eval]; rfl⟩
+        simp only [captured,optional,Packet.atom_some,Option.map_some,Edges.resolve,Sum.elim_inl,Destination.eval]; rfl⟩
 
 def advanced (n : String) (out : Edges) : Reify (advance n) out.resolve :=
-  Reify.scalar increment (f := move n) fun vars _ i =>
-    .ok ⟨out.resolve (move n vars i),fun v _ => by
+  Reify.scalar increment (f := fun vars i => move n vars (Packet.atom i)) (fun _ => rfl) fun vars _ i =>
+    .ok ⟨out.resolve (move n vars (Packet.atom i)),fun v _ => by
       cases i with
       | none => rfl
       | some w =>
-        simp only [move,Option.map_some,Edges.resolve,Sum.elim_inl,Destination.eval,Scope.eval,Scope.assign_map]; rfl⟩
+        simp only [move,optional,Packet.atom_some,Option.map_some,Edges.resolve,Sum.elim_inl,Destination.eval,Scope.eval,Scope.assign_map]; rfl⟩
 
 def latch (w : Worker) (known : Knowledge w.proc) (name : String) (layout : Layout) (route : Edges) (pc : Option Nat) :
     Core.Result {at_ : Destination // Implements w at_.accept (Computation.action (advance name)) route.resolve} := do
@@ -47,9 +47,9 @@ def latch (w : Worker) (known : Knowledge w.proc) (name : String) (layout : Layo
     return ⟨.of pos,r.down⟩
   | none =>
     return ⟨{},by
-      intro _ _ _ _ _ _ _
+      intro _ _ _ _ _ _ _ _
       apply Follows.tracks
-      rintro _ _ _ ⟨⟨_,_,bad,_⟩,_⟩
+      rintro _ _ _ ⟨⟨_,_,_,bad,_⟩,_⟩
       cases bad⟩
 
 def stop (tail : Destination) := tail.nested.nested.nested

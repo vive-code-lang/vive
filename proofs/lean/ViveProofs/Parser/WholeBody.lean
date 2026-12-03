@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.StatementSyntax
-import ViveProofs.Grammar.Lexer.Locations
+import ViveProofs.Parser.Terminal
 
 /-! Complete standalone body syntax over the characters of the input.
     The scanner emits a unique final marker. The closing brace places
@@ -9,33 +9,6 @@ import ViveProofs.Grammar.Lexer.Locations
 namespace ViveProofs.Parser
 open Vive.Surface
 open Grammar.Lexer
-
-structure Terminal (tokens : Array Token) : Prop where
-  last : tokens.back?.map (·.text) = some "<eof>"
-  unique : ∀ {t} {i : Nat}, tokens[i]? = some t → (t.text = "<eof>" ↔ i + 1 = tokens.size)
-
-theorem lex_terminal (h : lex path source line = .ok ts) : Terminal ts := ⟨lex_back h,lex_eof_iff h⟩
-
-theorem mixed_terminal (h : lexMixed path source line = .ok ts) : Terminal ts :=
-  ⟨lexMixed_back h,lexMixed_eof_iff h⟩
-
-theorem Terminal.back (h : Terminal ts) : ts.back!.text = "<eof>" := by
-  have last := h.last
-  unfold Array.back? at last
-  by_cases at_ : ts.size - 1 < ts.size
-  · simpa [Array.back!, getElem!_pos ts (ts.size - 1) at_, at_] using last
-  · simp [Array.getElem?_eq_none (Nat.le_of_not_gt at_)] at last
-
-/-- The cursor's fallback beyond the array is the final marker as well. -/
-theorem Terminal.marker (h : Terminal s.tokens) :
-    (token s).text = "<eof>" ↔ s.tokens.size ≤ s.pos + 1 := by
-  unfold token
-  by_cases index : s.pos < s.tokens.size
-  · have eq := h.unique (i := s.pos) (t := s.tokens[s.pos]) (by simp [index])
-    simp [index,eq]
-    omega
-  · simp [Array.getElem?_eq_none (Nat.le_of_not_gt index),h.back]
-    omega
 
 private theorem lastItem (h : Steps (Item p) xs s ys t) : ∃ u, (token u).text = "}" ∧ t = advance u := by
   induction h with

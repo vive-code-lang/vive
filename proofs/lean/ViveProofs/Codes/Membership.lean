@@ -7,7 +7,7 @@ open Vive.Core.Result (bind_ok)
 
 open Vive.Surface (Token Site)
 
-private theorem equal_size {xs ys : List α} (distinct : xs.Nodup) (sub : xs ⊆ ys)
+theorem perm_of_subset {xs ys : List α} (distinct : xs.Nodup) (sub : xs ⊆ ys)
     (size : xs.length = ys.length) : xs.Perm ys := by
   induction xs generalizing ys with
   | nil => cases ys <;> simp_all
@@ -48,7 +48,7 @@ private theorem dense {values : Array Nat} (distinct : values.toList.Nodup) (lo 
     rw [Array.foldl_toList] at upper
     rw [List.mem_range'_1]
     omega
-  have same := equal_size distinct sub (by simp [count])
+  have same := perm_of_subset distinct sub (by simp [count])
   intro v
   rw [same.mem_iff,List.mem_range'_1]
   omega

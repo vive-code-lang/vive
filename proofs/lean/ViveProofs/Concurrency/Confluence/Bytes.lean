@@ -104,4 +104,16 @@ theorem Field.commute {x y : Field} (ok : x.compatible y) (m : Memory) : x.apply
       · simp [a]
   exact congrArg (fun r => {m with regions := r}) eq
 
+@[simp] theorem Field.size (x : Field) (m : Memory) : (x.apply m).regions.size = m.regions.size := by
+  simp [Field.apply,RepeatedStores.writeField,Array.set!_eq_setIfInBounds]
+
+private theorem Field.missing (x : Field) (absent : ¬x.view.region < m.regions.size) : x.apply m = m := by
+  simp [Field.apply,RepeatedStores.writeField,Array.set!_eq_setIfInBounds,Array.setIfInBounds,absent]
+
+theorem Field.commute_present {x y : Field} {m : Memory} (ok : x.view.region < m.regions.size → x.compatible y) :
+    x.apply (y.apply m) = y.apply (x.apply m) := by
+  by_cases h : x.view.region < m.regions.size
+  · exact Field.commute (ok h) m
+  · rw [x.missing h,x.missing (by simpa using h)]
+
 end ViveProofs.Concurrency.Confluence

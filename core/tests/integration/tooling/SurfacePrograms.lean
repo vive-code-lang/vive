@@ -157,6 +157,41 @@ pub fn joined(edit left:mutbytes,edit right:mutbytes) {
 
 /-- Toggling total dispatch changes which workers start when admission
     refuses a conditional launch. The serial instruction graph is intact. -/
+private def partitions : IO Unit := do
+  let source := "module cuts;
+domain Index = 0..127;
+domain Failure = 0..0;
+worker(edit part:Bytes,value:Index)->Index { return Index(part.len)+value; }
+pub run(edit data:Bytes,a:Index,b:Index)->Result[Index,Failure] !{spawn} {
+  extent := Index(data.len);
+  scope jobs {
+    x := (spawn jobs { return worker(data[0..a],1); })?;
+    y := (spawn jobs { return worker(data[a..b],2); })?;
+    z := worker(data[b..extent],a);
+    return Ok((await x)+(await y)+z);
+  }
+}"
+  let (files,p) ← unit source
+  let (g,named) ← IO.ofExcept (p.prepareRoots "run")
+  let .ok (some (.value c)) := fileCatalog files p "run" | throw (IO.userError "missing scope")
+  let check := fun graph => Tasks.Prefix.certify (c.concrete named) graph "run"
+  let initial ← IO.ofExcept (check g)
+  let result ← IO.ofExcept (Tasks.Observe.certify initial)
+  let parent := initial.body.proc
+  let errorPC := result.observe.branch.failure
+  let some (.step (.set dst _) yes no) := (parent.code[errorPC]? : Option Instr)
+    | throw (IO.userError "expected result publication")
+  let broken := parent.withCode (parent.code.set! errorPC (.step (.set dst (.lit 7)) yes no))
+  let graph := {g with procs := g.procs.map fun q => if q.decl.name == parent.decl.name then broken else q}
+  let launched ← IO.ofExcept (check graph)
+  if (Tasks.Observe.certify launched).isOk then throw (IO.userError "accepted wrong launch error constructor")
+  let swapped := ((source.replace "0..a" "0..b").replace "a..b" "b..a").replace "b..extent" "a..extent"
+  for edit in [swapped,source.replace "a..b],2" "a..b],1",source.replace "b..extent],a" "b..extent],b"] do
+    let (changed,_) ← unit edit
+    let .ok (some (.value other)) := fileCatalog changed p "run" | throw (IO.userError "missing edited scope")
+    if (Tasks.Prefix.certify (other.concrete named) g "run").isOk then
+      throw (IO.userError "accepted different launch windows or captured values")
+
 private def scheduling : IO Unit := do
   let (files,p) ← unit providerJoin
   let root := "joined"
@@ -301,6 +336,46 @@ fn literal dst:mutbytes, pos -> result
     let input ← Source.load (System.FilePath.mk ("tests/integration/callable/" ++ file ++ ".vive"))
     let app ← IO.ofExcept (Compiler.fromFiles input)
     framedEdits (fileCatalog input app) app edits_
+  let (nested, ranges) ← unit "module ranges;
+
+pub fn run(n:word) -> result:word {
+  let add = fn(x:word) -> value:word {
+    let total:word = 0;
+    for i in 1..x { total = total +% i; }
+    return total;
+  };
+  let total:word = 0;
+  for j in 2..n {
+    total = total +% add(j)?;
+  }
+  return total;
+}"
+  framedEdits (fileCatalog nested ranges) ranges [("run", "2", "3"), ("_closure_3_run_0", "1", "2")]
+  let input ← Source.load "tests/integration/object_views/access.vive"
+  let views ← IO.ofExcept (Compiler.fromFiles input)
+  framedEdits (fileCatalog input views) views [("update_batch", "1", "0"), ("nested_edit", "inner", "0")]
+  let (editor, r) ← unit "module resident;
+record Cell { stamp:word; }
+pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
+  let bump = fn(x:word) -> new:word { return x +% 1; };
+  groups[index].stamp = bump(17)?;
+  return groups[index].stamp;
+}"
+  framedEdits (fileCatalog editor r) r [("put", "17", "18")]
+  let input ← Source.load "tests/integration/objects/storage.vive"
+  let buffers ← IO.ofExcept (Compiler.fromFiles input)
+  framedEdits (fileCatalog input buffers) buffers [("set_item", "17", "18")]
+  let input ← Source.load "tests/integration/ambient_f32/policy.vive"
+  let floats ← IO.ofExcept (Compiler.fromFiles input)
+  framedEdits (fileCatalog input floats) floats [("policy", "+", "/")]
+  let entries ← Source.load "tests/integration/native_assembly/segments.vive"
+  let segments ← IO.ofExcept (Compiler.fromFiles entries)
+  framedEdits (fileCatalog entries segments) segments [("read_word", "u32le", "u32be")]
+
+  let rows ← Source.load "tests/integration/source_forms/table_rows/caller.vive"
+  let tables ← IO.ofExcept (Compiler.fromFiles rows)
+  framedEdits (fileCatalog rows tables) tables [("caller", "letters", "values")]
+
   let (owners,r) ← unit "private record Cell value:word
 places: word
 fn change edit left right:Cell val amount
@@ -339,6 +414,36 @@ fn kind data:bytes -> result
   framedEdits (fileCatalog match_ cases) cases [
     ("choose", "x", "1"), ("unpacked", "0", "1"), ("category", "73", "74"), ("kind", "1", "0")]
 
+/-- The old value of pos must survive the nested call in both exits.
+    Reject the proposed shortcut that reads pos again at publication. -/
+private def returnOrder : IO Unit := do
+  let (files,p) ← unit "places: word
+fn tick edit pos -> old
+  old = pos
+  pos +%= 1
+fn staged val n -> pos old last
+  stage(results)
+  pos = n
+  return pos, tick(edit pos)?, pos +% 5
+fn refusal val n -> pos old ! pos old
+  pos = n
+  if n == 0
+    fail pos, tick(edit pos)?
+  return tick(edit pos)?, pos"
+  for n in ["staged", "refusal"] do
+    let (g, names) ← IO.ofExcept (p.prepareRoots n)
+    let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names n)
+    let .ok (some (.framed s)) := fileCatalog files p n | throw (IO.userError s!"missing {n}")
+    let q ← IO.ofExcept (g.procedure n)
+    let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify s v.context g q)
+    let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
+    let some row := plan.exits.toList.findSome? (·.tuple?) | throw (IO.userError "missing return tuple")
+    let some x := row.result.values.head? | throw (IO.userError "missing first operand")
+    let last ← IO.ofExcept (row.result.returnPC b.script)
+    let lost := {x with saved := x.place}
+    if (Framed.Capture.certify (Frame.Expansion.source b) q row.spec.1 last lost).isOk then
+      throw (IO.userError s!"{n}: accepted an operand overwritten by a later call")
+
 private def callSyntax := "places: word
 
 fn bump edit x -> previous
@@ -371,6 +476,8 @@ fn copy edit x y
 fn forward edit x y
   copy(.., edit y)?
 
+fn decimal val x:f32 -> value:f32
+  value = x * (1.5 + -0.25)
 fn times val x y:f64 -> result:f64
   result = x * y
 fn plus val x y:i64 -> result:i64
@@ -390,7 +497,8 @@ fn local_result val x -> result
 private def framedCalls : IO Unit := do
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
-  framedEdits catalog p [("cut", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"), ("plus", "+%", "-%")]
+  framedEdits catalog p [("cut", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
+    ("decimal", "1.5", "1.25"), ("plus", "+%", "-%")]
   for name in ["result","observed","tail","forward","local_result"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
@@ -424,6 +532,7 @@ pub echo(value:Reply) -> Reply { return value; }"
 
 def main : IO Unit := do
   framedCalls
+  returnOrder
   framedSyntax
   recordABI
   mixed
@@ -436,5 +545,6 @@ def main : IO Unit := do
   packages
   forwarding
   scheduling
+  partitions
   skippedCleanup
   IO.println "Mixed controls, scalar and host reads, windows, specialized layouts and numeric packages passed."

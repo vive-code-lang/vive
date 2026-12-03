@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Ops
-import Vive.Compiler.Correspondence.Marked.Replies
-import Vive.Compiler.Correspondence.Marked.Phase
+import Vive.Compiler.Correspondence.Marked.Retention
+import Vive.Compiler.Correspondence.Marked.Round
+import Vive.Compiler.Correspondence.Marked.Suggest
 
 /-! Check the protocol against the executable instructions of a selected
 procedure. Only the protocol and values identified by concrete call
@@ -126,7 +127,7 @@ private theorem Valid.release (site : q.code[pc]? = some (.step op yes no))
 
 private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types args []) yes no))
     (actuals : binds (Registers.actuals regs args) inputs)
-    (rest : ∀ bit, scope.possible name bit → Valid turn scope q (if bit then yes else no) (i+1) (regs.resume args i) facts (next bit)) :
+    (rest : ∀ bit, scope.possible name bit → Valid turn scope q (if bit then yes else no) (i+1) (regs.resume args i (scope.retains name args.length)) facts (next bit)) :
     Valid turn scope q pc i regs facts (.call (.procedure name) inputs next) := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, Operation.call.injEq]
@@ -144,7 +145,12 @@ private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types a
     obtain ⟨rfl, rfl⟩ := pre
     exact .call rfl ((agree.actuals args).fits actuals)
       (rest _ (by first | apply Scope.localReply admitted <;> assumption | apply Scope.nativeReply admitted <;> assumption)
-        admitted suffix (agree.resume reply args) known tail)
+        admitted suffix (agree.resume reply args (scope.retains name args.length) (by
+          intro j retained
+          first
+          | exact Scope.preserved admitted (by assumption) (by assumption) (by simpa using retained)
+          | rw [Scope.nativeUntracked admitted (by assumption) (by assumption)] at retained
+            contradiction)) known tail)
 
 private theorem Valid.free : Valid turn scope q pc i regs facts .free := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted _ _ _ _
@@ -197,7 +203,7 @@ private def checkCall (visit : Visit turn scope q) (index : Nat) (regs : Registe
   | .call expected inputs next =>
     if target : expected = .procedure name then
       if owned : binds (regs.actuals args) inputs then do
-        let after := regs.resume args index
+        let after := regs.resume args index (scope.retains name args.length)
         let valid ← branches (scope.possible name) fun b =>
           visit (if b then yes else no) (index+1) after facts (next b)
         return ⟨by subst expected; exact Valid.call site owned valid.down⟩
@@ -296,6 +302,46 @@ private def checkInstr (visit : Visit turn scope q) (pc index : Nat) (regs : Reg
   | some (.step ..) => checkOp visit index regs facts site goal
   | _ => .error s!"PC {pc}: missing instruction or Core fault"
 
+private theorem Valid.phase {cs : Snapshot}
+    (valid : Valid turn scope q pc 0 (cs.regs q.decl.slots.length empty) cs.facts plan) :
+    PhaseCheck scope q pc empty turn plan cs := by
+  constructor
+  intro slots _ _ _ _ _ _ trace _ _ _ admitted width vacant held ran
+  let env : Tape := ⟨slots,trace⟩
+  apply valid (env := env) admitted rfl _ (Limits.start held.1 trace) ran
+  rw [← width]
+  exact Snapshot.started held vacant
+
+private theorem Valid.enter {xs : SavedInputs} (pinned : pin layout xs.values = some bs)
+    (ready : binds regs bs) (size : regs.size = q.decl.slots.length)
+    (limits : Snapshot.checked cs regs facts) (progress : Protocol.guarded (round layout))
+    (phase : PhaseCheck scope q pc [] (some (.recurrent pc cs)) (round layout) cs) :
+    Valid turn scope q pc i regs facts (.enter xs round) := by
+  intro _ _ _ _ _ _ _ _ _ _ _ _ admitted _ agree known run
+  obtain ⟨_,_,visits,final⟩ := phase.repeats admitted progress (agree.size.symm.trans size) (Snapshot.sound limits agree known) run
+  exact .inl (.enter ⟨bs,pinned,agree.fits ready⟩ visits final)
+
+private def enter (visit : (turn : Option Header) → Visit turn scope q) (pc index : Nat)
+    (regs : Registers) (facts : Facts) (goal : Protocol) : Option (Check turn scope q pc index regs facts goal) :=
+  match goal with
+  | .enter xs round =>
+    if let some last := lastEdge q pc then some <| do
+      let (cs,ps) ← suggest q pc last regs facts xs
+      match pinned : pin ps xs.values with
+      | none => throw s!"PC {pc}: incomplete lexical placement"
+      | some values =>
+        if valid : binds regs values ∧ regs.size = q.decl.slots.length then
+          let next := round ps
+          if event : next.guarded then
+            if bounds : cs.checked regs facts then
+              let phase ← visit (some (.recurrent pc cs)) pc 0 (cs.regs q.decl.slots.length []) cs.facts next
+              return ⟨Valid.enter pinned valid.1 valid.2 bounds event (Valid.phase phase.down)⟩
+            else throw s!"PC {pc}: unproved word limits"
+          else throw s!"PC {pc}: possible silent loop backedge"
+        else throw s!"PC {pc}: invalid lexical placement"
+    else none
+  | _ => none
+
 private def derive (turn : Option Header) (scope : Scope) (q : CheckedProc) (fuel pc index : Nat)
     (regs : Registers) (facts : Facts) (plan : Protocol) : Check turn scope q pc index regs facts plan := do
   let goal := plan.reduce facts
@@ -307,6 +353,9 @@ private def derive (turn : Option Header) (scope : Scope) (q : CheckedProc) (fue
   match fuel with
   | 0 => throw s!"PC {pc}: possible cycle during ownership validation"
   | depth+1 =>
+    if let some cycle := enter (turn := turn) (fun head => derive head scope q depth) pc index regs facts goal then
+      let valid ← cycle
+      return ⟨Valid.reduce valid.down⟩
     let checked ← checkInstr (derive turn scope q depth) pc index regs facts goal
     return ⟨Valid.reduce checked.down⟩
 
@@ -327,24 +376,10 @@ theorem Validation.accepts (valid : Validation q plan) (count : args.size = q.de
     Accepts ⟨entrySlots q args, trace⟩ ok out plan trace :=
   valid.allows count ran
 
-/-- A single phase begins at a specified program point. The vacant
-slots are proved at entry and on each pass through a loop head. -/
-structure PhaseCheck (scope : Scope) (q : CheckedProc) (pc : Nat) (empty : List Nat)
-    (turn : Option Header) (plan : Protocol) : Prop where
-  passes : ∀ {slots p policy σ} {oracle : Provider.Oracle σ} {m h trace point n k},
-    scope.Includes p → slots.size = q.decl.slots.length → EmptyAt slots empty →
-    Observes p policy oracle q pc slots m h trace point n k →
-    Passes turn p policy oracle q ⟨slots,trace⟩ point n k plan trace
-
 def checkPhase (scope : Scope) (q : CheckedProc) (pc : Nat) (empty : List Nat) (turn : Option Header)
     (plan : Protocol) : Result (PLift (PhaseCheck scope q pc empty turn plan)) := do
-  let valid ← derive turn scope q q.code.size pc 0 (Registers.begin q.decl.slots.length empty) [] plan
-  return ⟨⟨by
-    intro slots _ _ _ _ _ _ trace _ _ _ admitted width vacant ran
-    let env : Tape := ⟨slots,trace⟩
-    apply valid.down (env := env) admitted rfl _ (by simp [Holds]) ran
-    rw [← width]
-    exact Agrees.begin env vacant⟩⟩
+  let valid ← derive turn scope q (2*q.code.size) pc 0 (Registers.begin q.decl.slots.length empty) [] plan
+  return ⟨Valid.phase (cs := {}) valid.down⟩
 
 /-- Validate a single protocol against the selected frame. -/
 def validate (q : CheckedProc) (plan : Protocol) (scope : Scope := none) : Result (PLift (Validation q plan scope)) := do

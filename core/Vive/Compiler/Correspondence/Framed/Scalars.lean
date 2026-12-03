@@ -18,6 +18,17 @@ def floatPlace? (x : String) : Read (Option String) := do
   let some ty ← typeOf x | return none
   if ← floating ty then return some ty else return none
 
+def decimal (t : Token) (negative : Bool) (dst : Option String) : Read String := do
+  let slot ← result dst "f64"
+  let precision ← match ← typeOf slot with
+    | some "f32" => pure IEEE.Precision.binary32
+    | some "f64" => pure IEEE.Precision.binary64
+    | _ => throw "decimal requires a floating place"
+  let magnitude := IEEE.ofDecimal precision t.text
+  let bits := if negative then IEEE.negate precision magnitude else magnitude
+  effect t.toSite "fp.from_bits" [slot, toString bits.toNat]
+  return slot
+
 def negative? : Expr → Option String
   | .unary sign (.literal _ n) => if sign.text == "-" then some ("-" ++ toString n) else none
   | _ => none
@@ -45,9 +56,16 @@ private def typed (site : Site) (dst : Option String) (ty op : String) (args : L
   effect site op (out :: args) (if checked then .propagate else .next)
   return out
 
+private def ambient (site : Site) (ty op a b out : String) (dst : Option String) : Read String := do
+  let (worker,_) ← intern "ambient" (ty ++ "_" ++ op)
+  let tmp ← temporary out
+  effect site "call" [worker.stem,a,b,tmp] .propagate
+  scalarResult site tmp dst
+
 def calculate (t : Token) (a b : String) (dst : Option String) : Read String := do
   if let some ty ← floatPlace? a then
     let some op := floatOp t.text | throw s!"unknown floating operator '{t.text}'"
+    if (← get).scope.ambient then return ← ambient t.toSite ty (op.drop 3) a b ty dst
     return ← typed t.toSite dst ty op [a, b]
   if let some ty := (← fixedPlace? a) <|> (← fixedPlace? b) <|> (← fixedDestination? dst) then
     let wrapping := (← read).source.body.logical.any (·.arithmetic == .wrapping)
@@ -61,6 +79,8 @@ def minus (t : Token) (a : String) (dst : Option String) : Read String := do
 
 def operands (site : Site) (cmp : Comparison) (a b : String) : Read (String × String × String) := do
   let (operator, l, r) := cmp.operands a b
+  if (← get).scope.ambient then
+    if let some ty ← floatPlace? a then return ("eq",← ambient site ty operator l r "word" none,"1")
   if operator == "eq" && (← typeOf a) == some "str" then return ("str-eq", a, b)
   if ((← fixedPlace? a) <|> (← fixedPlace? b)).isSome then
     let test ← typed site none "bool" ("int." ++ operator) [l, r]

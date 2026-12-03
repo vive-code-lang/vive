@@ -8,10 +8,16 @@ open Vive.Surface Vive.Surface.Effects
 
 private def row (f : CheckedFunction) := (bodyView f, f.effects)
 
+def typeView (env : TypeEnv) := {env with residentInputs := {}}
+
 /-- The pipeline may annotate resident sites after effect admission.
     It retains the declared bounds, resolved callees and inferred effects. -/
 def Same (initial final : CheckedModule) :=
-  initial.types.signatures = final.types.signatures ∧ initial.functions.map row = final.functions.map row
+  typeView initial.types = typeView final.types ∧ initial.functions.map row = final.functions.map row
+
+theorem Same.signatures (h : Same a b) : a.types.signatures = b.types.signatures := by
+  have eq := congrArg TypeEnv.signatures h.1
+  exact eq
 
 theorem Same.refl (m : CheckedModule) : Same m m := ⟨rfl,rfl⟩
 theorem Same.trans (h : Same a b) (j : Same b c) : Same a c := ⟨h.1.trans j.1,h.2.trans j.2⟩

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Admission
 import Vive.Core.Check.Decoration
-import Vive.Core.SourceScope.Names
+import Vive.Core.Check.MethodNames
 
 /-! The package linker installs one worker per advertised procedure. The
     first declaration sets its position. A later dependency path can supply
@@ -222,5 +222,30 @@ theorem link_exact (linked : link units = .ok graph) :
 theorem link_unique (linked : link units = .ok graph) : (graph.procs.map (·.decl.name)).Nodup := by
   obtain ⟨names,unique⟩ := link_exact linked
   rwa [names]
+
+theorem mergeMethods_unique (done : mergeMethods units = .ok table) : table.Unique := by
+  obtain ⟨state,loop,last⟩ := Result.bind_ok done
+  cases Except.ok.inj last
+  refine ProcedureScope.scan_prefix (prior := []) (state := []) (fun _ table => MethodTable.Unique table) ?_ .nil loop
+  intro prior u before out inv step
+  obtain ⟨_,inner,step⟩ := Result.bind_ok step
+  cases step
+  refine ⟨_,rfl,ProcedureScope.scan_prefix (prior := []) (fun _ table => MethodTable.Unique table) ?_ inv inner⟩
+  intro prev row current next unique hit
+  obtain ⟨k,bindings⟩ := row
+  obtain ⟨_,_,hit⟩ := Result.bind_ok hit
+  obtain ⟨_,_,hit⟩ := Result.bind_ok hit
+  obtain ⟨_,_,hit⟩ := Result.bind_ok hit
+  cases hit
+  exact ⟨_,rfl,unique.replace _ _⟩
+
+theorem link_methodNames (linked : link units = .ok graph) : graph.methods.Unique := by
+  obtain ⟨_,_,rest⟩ := Result.bind_ok linked
+  obtain ⟨_,loaded,rest⟩ := Result.bind_ok rest
+  cases Except.ok.inj rest
+  rw [ByteLiterals.intern_methods]
+  obtain ⟨_,merged,loaded⟩ := Result.bind_ok loaded
+  cases Except.ok.inj loaded
+  exact mergeMethods_unique merged
 
 end Vive.Compiler.Package

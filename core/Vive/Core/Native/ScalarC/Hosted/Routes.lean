@@ -65,11 +65,14 @@ instance : Decidable (b.Enter n) := by unfold Enter; infer_instance
 abbrev Refuses (n : Typing.Notes) :=
   Typing.refuses (Typing.env p b.caller.proc.decl n.plan) b.pc (Group.info n b.caller.proc b.pc) b.operation ∨ b.yes = b.no
 
-abbrev Valid (decls : Option (List String)) (n : Typing.Notes) :=
-  (Worker.resolve texts b.site.symbol).isNone ∧ (∀ ds ∈ decls.toList, Prototype ds b.handler) ∧
+abbrev Handles (decls : Option (List String)) (n : Typing.Notes) :=
+  (∀ ds ∈ decls.toList, Prototype ds b.handler) ∧
     b.Enter n ∧ b.Refuses n ∧ b.Exit n true ∧ b.Exit n false
 
-instance : Decidable (b.Valid ds n) := by unfold Valid; infer_instance
+instance : Decidable (b.Handles ds n) := by unfold Handles; infer_instance
+
+abbrev Valid (decls : Option (List String)) (n : Typing.Notes) :=
+  (Worker.resolve texts b.site.symbol).isNone ∧ b.Handles decls n
 
 end Bridge
 
@@ -78,13 +81,16 @@ inductive Bound (registry : Catalog) (decls : Option (List String)) :
   | checked (b : Bridge registry p texts) (valid : b.Valid decls n) :
       Bound registry decls n b.caller b.pc b.instruction (.call b.site)
 
-private def readCall (registry : Catalog) (decls : Option (List String)) : Group.Reader (Bound registry (p := p) (texts := texts) decls) :=
+private def readCall (registry : Catalog) (decls : Option (List String)) (workers : Worker.Index texts)
+    (handlers : DefinitionIndex Vive.C.Scalar.Foreign.Parser.read texts) : Group.Reader (Bound registry (p := p) (texts := texts) decls) :=
   fun n f pc i block => match i,block with
     | .step (.call name types args []) yes no,.call site => do
       unless (p.findProc? name).any (·.decl.nativeLeaf.isSome) do return none
       let callee ← inspect registry p texts name site.symbol
+        ⟨handlers.get (·.name) site.symbol, (handlers.first (·.name) site.symbol).symm⟩
       let b : Bridge registry p texts := ⟨f,pc,name,types,args,yes,no,site,callee⟩
-      if h : b.Valid decls n then return some ⟨.checked b h⟩
+      if h : (workers.get (·.name) site.symbol).isNone ∧ b.Handles decls n then
+        return some ⟨.checked b ⟨by simpa only [Worker.indexed] using h.1,h.2⟩⟩
       throw s!"{name}: unproved external argument transfer or return path"
     | _,_ => .ok none
 
@@ -94,6 +100,8 @@ abbrev Image (registry : Catalog) (p : Checked) (name symbol : String) (u : C.Tr
 
 def inspectUnit (registry : Catalog) (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)
     (decls : Option (List String) := none) : Result (Image registry p name symbol u notes decls) :=
-  Group.inspectUnitWith p name symbol u notes (readCall registry decls)
+  let workers := DefinitionIndex.prepare Parser.parseWorker u.definitions
+  let handlers := DefinitionIndex.prepare Vive.C.Scalar.Foreign.Parser.read u.definitions
+  Group.inspectUnitWith p name symbol u notes (readCall registry decls workers handlers) workers
 
 end Vive.Core.Native.ScalarC.Hosted

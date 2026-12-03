@@ -22,6 +22,11 @@ cases = ["core-record-root-partial-16-fit", "core-record-root-partial-16-short-s
 
 [[workload]]
 area = "core"
+name = "Nested updates in borrowed records"
+cases = ["core-typed-histogram-batch"]
+
+[[workload]]
+area = "core"
 name = "Recursive call-frame boundary"
 cases = ["core-activation-frames-32", "core-activation-frames-33"]
 

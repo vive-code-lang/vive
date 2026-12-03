@@ -197,10 +197,13 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `sourceTraversal` | Does each recorded `for` range deliver consecutive indices, bytes, span elements or the decoded source line at the selected table key to its body? The report counts the sites and the selected workers containing them. An interruption visits a prefix. A false guard exhausts the half-open interval. In a typed [scheduled worker tree](../../proofs/lean/ViveProofs/Traversal/Scheduled.lean), the range history applies to each active frame, suspended caller and completed child. [Traversal theorem](../../proofs/lean/ViveProofs/Traversal.lean) |
 | `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
 | `valuePreflight` | For public value functions with a flat word ABI, do the selected and lowered workers check each domain, variant tag and unused payload word before writing any public slot? A malformed tuple returns refusal with unchanged memory. [Preflight proofs](../Vive/Compiler/ValueABI/Preflight.lean) |
-| `renderedValue` | Do the complete emitted C wrapper and its worker return the same status and ordered result words as the selected Reference graph? Checks the nominal input preflight, destination ranges and publication. `comparison` identifies a direct or optimized proof. A `lowered` comparison records the intermediate theorem under `established` and the missing source link under `firstUnsupported`. [Public call](../../proofs/lean/ViveProofs/ABI/Tuple/Direct.lean), [optimizer correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Optimization.lean) |
+| `valueResults` | For every successful return in the selected Reference graph, do the words encode a value of the declared result type, with a valid tag, in-range active fields and zero padding? Checks the helper contracts and inductive loop assertions used along the return paths. When `renderedValue` proves correspondence, the public C stores deliver the same encoding. [Result reader](../Vive/Compiler/ValueABI/Results.lean), [C delivery](../../proofs/lean/ViveProofs/ABI/Tuple/Canonical.lean) |
+| `renderedValue` | Do the complete emitted C wrapper and its worker return the same status and ordered result words as the selected Reference graph? Checks the nominal input preflight, destination ranges and publication. With the vector `sourceLexical` witness this also establishes agreement with the retained lexical program for every finite reply. `comparison` identifies a direct or optimized proof. A `lowered` comparison records the intermediate theorem under `established` and the missing source link under `firstUnsupported`. [Public call](../../proofs/lean/ViveProofs/ABI/Tuple/Direct.lean), [optimizer correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Optimization.lean), [captured files](../../proofs/lean/ViveProofs/ABI/Document.lean) |
 | `sourceProgram` | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
+| `sourceTaskWindows` | For a mutable scope, do the [selected caller and its launch helpers](../Vive/Compiler/Correspondence/Tasks/Prefix.lean) check the lexical bounds and send each worker its exact byte range and scalar arguments? |
+| `sourceTaskResults` | Does every [ordinary scheduler completion](../Vive/Compiler/Correspondence/Tasks/History.lean) account for the lexical calls and their actual outcomes, including nested launch denial? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
 The [qualification report](../../benchmarks/results/2026-12-02-formal/README.md) counts the results for local entries, package members and clients with an explicit Core provider.
@@ -219,6 +222,34 @@ and run options, a proved entry has matching live workers, saved calls, grants,
 memory and release records. Hosted runs require corresponding launch decisions
 and provider replies, including waits. The [built-in runner](../Vive/Compiler/Correspondence/Scheduling/Execute.lean)
 agrees at every fuel budget. The comparison erases PCs and fault location text.
+For a converted byte extent followed by a scope, `sourceTaskWindows` reads
+the unsigned domains, endpoints and worker identities from the checked
+Surface declaration. It follows the selected caller symbolically and checks
+every nested partition and fork. The Reference scheduler returns false at
+a failed check. With valid bounds and permission to launch, a schedule
+visiting each left continuation first issues all workers before their
+bodies run. Worker slots contain their authored scalar arguments, including
+literals, input values and the converted extent. Each nonempty window starts at the requested address, every
+window has its requested length, and each byte of the original view belongs
+to one worker. Launch preserves memory. The inputs are an editable byte
+view of length below 2⁶⁴ and one word per remaining parameter.
+
+`sourceTaskResults` checks every dispatcher against the source workers'
+output layouts. Every ordinary completion has an account of the launches,
+joins and denials in its actual schedule. Each issued worker starts with
+its specified byte range and scalar captures. Its subtrace records both
+ends of every visit, including changes to the world. This holds for the
+built-in scheduled executor and for a host choosing admission at each gate.
+
+When all jobs succeed, the parent resumes with their returned fields,
+including error constructors carried as values. A worker refusal takes
+priority over a nested launch denial. Otherwise, denial identifies the
+first unstarted job after a successful prefix, and the parent publishes
+`Err(0)` in its declared result layout. The scope restores the original
+byte descriptor on each of these paths. With valid bounds and launch
+permission disabled from the first gate, the parent can return `Err(0)`
+with the entire initial memory.
+
 An inserted jump can cost a worker a tick and make `sourceSchedule` fail.
 `sourceInterleaving` checks whether repeating or omitting that tick gives
 the same visible execution. Each action keeps its tick number, the path
@@ -299,10 +330,20 @@ reachable actions. For [substitutions and constant folding](../Vive/Compiler/Opt
 it relates registers holding the same value at the reached source instruction.
 The [analysis](../Vive/Compiler/Optimization/WordFlow.lean) records
 equalities established by successful comparisons, copies and folded
-arithmetic. A fact at a join must follow from every incoming edge.
+arithmetic. A projection from a whole borrowed slot can record its base
+register as the source. The analysis tracks the original register when
+folding a copy or an arithmetic identity, so that its value can remain
+equal across a loop even when individual iterations carry different
+literals. A fact at a join must follow from every incoming edge.
 It survives a call when its registers retain their values on the
 selected exit. The operand shapes justify removing a read, and the
 folded operation produces the same next instruction and memory.
+
+When both arms of a [conditional branch](../Vive/Compiler/Optimization/Convergence.lean)
+reach the same label, the reader follows each arm through the original
+instructions. Every discarded assignment must be safe to skip in the
+projection at that label. The proof retains the finite source steps,
+so a target jump corresponds to the complete original branch and arm.
 
 After a foreign call, a substitution may depend on a word passed by value.
 In that case the claim lists the input positions in `providerFacts`. A
