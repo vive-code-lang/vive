@@ -112,7 +112,7 @@ end
 /-- The active site on any actual prefix can take a reference step or
     issue its declared provider request. The pending request carries
     the actual checked operands after completing window preflight. -/
-theorem prefix_progress (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem prefix_progress (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (noFinish : NoPoolFinish p root n) (executes : Sequential p root n)
     (lookup : p.findProc? root = some q) (inputs : Inputs p.records q.decl args)
@@ -151,7 +151,7 @@ inductive Outcome (records : List Record) (proc : Proc) : Result (Machine.Stop Ã
 
 /-- For closed sequential calls, any fuel budget produces an explicit
     fault, a typed ordinary return or the machine's fuel diagnostic. -/
-theorem execution {initial : Memory} (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem execution {initial : Memory} (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (noFinish : NoPoolFinish p root n) (executes : Sequential p root n) (closed : LocalCalls p root n)
     (lookup : p.findProc? root = some q) (inputs : Inputs p.records q.decl args)
