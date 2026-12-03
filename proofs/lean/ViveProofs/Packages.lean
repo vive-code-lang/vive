@@ -4,7 +4,8 @@ import ViveProofs.Packages.Resolution
 import ViveProofs.Packages.Origins
 import ViveProofs.Packages.Calls
 import ViveProofs.Packages.Objects
-import ViveProofs.Packages.Inventory
+import ViveProofs.Packages.Providers
+import ViveProofs.Packages.Grants
 
 /-! VC-012/015/017. What can a linked entry observe? The decoded units
     and retained sources are inputs to the production package linker.

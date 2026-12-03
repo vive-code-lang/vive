@@ -4,6 +4,7 @@ import Vive.Core.Instantiation
 import Vive.Core.Parallel.Site
 import Vive.Core.StorageAllocator
 import Vive.Identifier
+import Vive.Compiler.Package.Dependencies
 
 namespace Vive.Compiler.Package
 open Core
@@ -21,38 +22,26 @@ def workerSymbol (records : List Record) (p : CheckedProc) (i : ProcInstance) (p
   let types := i.types.flatMap fun t => t.spelling :: nominalIdentities records t
   "vive_pkg_" ++ String.join ((p.decl.linkageOrigin.getD p.decl.origin :: i.name :: (types ++ providers)).map Vive.Identifier.component)
 
+/-- Direct method bindings and selected callees of a typed worker. -/
+def providerSite (p : Checked) (named : List (ProcInstance × String)) :
+    ProcInstance × String → Result (Dependencies.Row (List String)) :=
+  let procedures := p.proceduresByName
+  let symbols := Std.HashMap.ofList named
+  fun (i,name) => do
+    let calls ← procedures[i.name]!.calleesAt i.types
+    let (callees,own) ← calls.foldlM (init := ([],[])) fun (callees,own) call => do
+      let chosen ← p.selectMethod call
+      let own := if call == chosen then own else workerSymbol p.records procedures[chosen.name]! chosen :: own
+      return (symbols[chosen]! :: callees,own)
+    return ⟨name,callees,own.eraseDups⟩
+
 /-- Bindings selected by an instance participate in its linkage identity,
     including selections forwarded by another generic. The common case
     without overridable procedures never walks this graph. -/
 def selectedProviders (p : Checked) (named : List (ProcInstance × String)) :
     Result (Std.HashMap String (List String)) := do
   if p.methods.isEmpty then return {}
-  let procedures := p.proceduresByName
-  let families := named.foldl (init := ({} : Std.HashMap String (List (List Ty × String)))) fun idx (i,n) =>
-    idx.alter i.name fun old => some ((i.types,n) :: old.getD [])
-  let mut callers : Std.HashMap String (List String) := {}
-  let mut facts : Std.HashMap String (List String) := {}
-  let mut work := []
-  for (i,name) in named do
-    let mut own := []
-    for call in ← procedures[i.name]!.calleesAt i.types do
-      let chosen ← p.selectMethod call
-      let callee := ((families.getD chosen.name []).lookup chosen.types).get!
-      callers := callers.alter callee fun old => some (name :: old.getD [])
-      if call != chosen then own := workerSymbol p.records procedures[chosen.name]! chosen :: own
-    unless own.isEmpty do
-      facts := facts.insert name own.eraseDups
-      work := name :: work
-  while !work.isEmpty do
-    let child := work.head!
-    work := work.tail!
-    for caller in callers.getD child [] do
-      let old := facts.getD caller []
-      let extra := (facts.getD child []).filter (!old.contains ·)
-      unless extra.isEmpty do
-        facts := facts.insert caller (extra ++ old)
-        work := caller :: work
-  return facts
+  Dependencies.names.analyzeM named (providerSite p named)
 
 def scalarPermissions (p : Checked) (q : CheckedProc) : List Nat :=
   q.decl.args.zipIdx.filterMap fun (s,i) =>
@@ -60,68 +49,44 @@ def scalarPermissions (p : Checked) (q : CheckedProc) : List Nat :=
 
 def calls (q : CheckedProc) := (q.callSites.toOption.getD []).map Prod.fst
 
-/-- These native calling-convention properties must hold through nested and
-    recursive calls. Use reverse edges and propagate only newly added bits. -/
-def environment (p : Checked) : Std.HashMap String Nat := Id.run do
-  let mut flags := {}
-  let mut callers : Std.HashMap String (List String) := {}
-  let mut pending := []
-  for q in p.procs do
-    let arity := q.decl.args.length
-    let mut mask := if Parallel.hasGate q || q.decl.threadSafeForeign then 4 else 0
-    if let some (.linked w) := q.decl.nativeLeaf then
-      mask := mask ||| (if w.banks then 1 else 0) ||| (if w.fp then 2 else 0) ||| (if w.parallel then 4 else 0)
-    for ins in q.code do
-      let .step op .. := ins | continue
-      if BankEffects.needsBank arity true true op then mask := mask ||| 1
-      else match op with
-        | .bank _ | .choice | .protocol _ => mask := mask ||| 8
-        -- Bit 1 requires a deterministic FP environment. Ambient leaves
-        -- observe the caller's controls and retain their own origin grants.
-        | .scalar _ scalar => if scalar.arithmetic then mask := mask ||| 2
-        | _ => pure ()
-    flags := flags.insert q.decl.name mask
-    if mask != 0 then pending := q.decl.name :: pending
-    for n in calls q do callers := callers.alter n fun xs => some (q.decl.name :: xs.getD [])
-  repeat
-    let n :: rest := pending | break
-    pending := rest
-    for c in callers.getD n [] do
-      let old := flags.getD c 0
-      let new := old ||| flags.getD n 0
-      if new != old then
-        flags := flags.insert c new
-        pending := c :: pending
-  return flags
+/-- Per-instruction ABI requirements, before propagation to callers. -/
+@[inline] def instructionFlag (arity : Nat) : Instr → Nat
+  | .step op .. => if BankEffects.needsBank arity true true op then 1 else match op with
+    | .bank _ | .choice | .protocol _ => 8
+    -- Bit 1 requires a deterministic FP environment. Ambient leaves
+    -- observe the caller's controls and retain their own origin grants.
+    | .scalar _ scalar => if scalar.arithmetic then 2 else 0
+    | _ => 0
+  | _ => 0
 
+@[inline] def providerFlags : Option NativeLeaf → Nat
+  | some (.linked w) => (if w.banks then 1 else 0) ||| (if w.fp then 2 else 0) ||| (if w.parallel then 4 else 0)
+  | _ => 0
 
-/-- Host trust follows each reachable foreign/assembly provider into opaque packages. -/
-def originGrants (p : Checked) : Result (Std.HashMap String (List String)) := do
+def localFlags (q : CheckedProc) : Nat :=
+  let parallel := if Parallel.hasGate q || q.decl.threadSafeForeign then 4 else 0
+  let arity := q.decl.args.length
+  q.code.foldl (fun mask ins =>
+    let flag := instructionFlag arity ins
+    if flag == 0 then mask else mask ||| flag) (parallel ||| providerFlags q.decl.nativeLeaf)
+
+/-- A calling convention includes requirements of all nested calls. -/
+def environment (p : Checked) : Std.HashMap String Nat :=
+  Dependencies.flags.analyze p.procs fun q => ⟨q.decl.name,calls q,localFlags q⟩
+
+def grantSite (p : Checked) : CheckedProc → Result (Dependencies.Row (List String)) :=
   let allocators := StorageAllocator.required? p.records
-  let mut result := {}
-  let mut callers : Std.HashMap String (List String) := {}
-  let mut work := []
-  for q in p.procs do
+  fun q => do
     let grants := match q.decl.nativeLeaf with
       | some (.assembly _) => ["asm:" ++ q.decl.origin]
       | some (.external _) | some (.indirect _) | some (.ambient _) => [q.decl.origin]
       | some (.linked w) => w.grants
       | none => []
     let storage ← allocators.elim (pure []) fun selected => selected (q.decl.slots.map (·.ty))
-    let grants := (grants ++ storage.map (·.1.origin)).eraseDups
-    if !grants.isEmpty then
-      result := result.insert q.decl.name grants
-      work := q.decl.name :: work
-    for n in calls q do callers := callers.alter n fun xs => some (q.decl.name :: xs.getD [])
-  while !work.isEmpty do
-    let n := work.head!
-    work := work.tail!
-    for caller in callers.getD n [] do
-      let old : List String := result.getD caller []
-      let more := (result.getD n []).filter (!old.contains ·)
-      if !more.isEmpty then
-        result := result.insert caller (more ++ old)
-        work := caller :: work
-  return result
+    return ⟨q.decl.name,calls q,(grants ++ storage.map (·.1.origin)).eraseDups⟩
+
+/-- Host trust follows each reachable foreign/assembly provider into opaque packages. -/
+def originGrants (p : Checked) : Result (Std.HashMap String (List String)) :=
+  Dependencies.names.analyzeM p.procs (grantSite p)
 
 end Vive.Compiler.Package
