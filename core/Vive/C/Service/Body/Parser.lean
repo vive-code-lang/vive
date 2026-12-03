@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Service.Body.Parser.Blocks
+import Vive.C.Service.Body.Parser.Control
 import Vive.C.TranslationUnit
 import Vive.C.Service.Body.Parser.Cleanup
 import Vive.C.Service.Body.Parser.Forwarding
@@ -63,15 +63,17 @@ private def worker (helpers : List Trampoline) (tokens : Tokens) : Option Functi
   let (vars,literals,ts) := locals tail.length tail
   let first := (vars.map Variable.slot).foldl max h.params.length + 1
   let vars := vars.map (fun v => if v.name.startsWith "place" then {v with slot := first+v.slot} else v)
-  let (pre,ts) ← prologue (h.params++vars) ts
+  let (pre,ts) := (prologue (h.params++vars) ts).getD (none,ts)
   let scope := {decls with locals := fun _ => (vars,ts)}
   guard (!h.reserved)
   let tokens := .name "static" :: .name "inline" :: (← linkage tokens)
   let read := fun vs ts => forkBlock helpers vs ts <|> block vs ts
-  let w ← Scalar.Parser.readFunction scope (fun vs ts => (labels (read vs) ts.length ts).map ([],·)) "" (lex := fun _ => some tokens)
+  let plain := Scalar.Parser.readFunction scope (fun vs ts => (labels (read vs) ts.length ts).map ([],·)) "" (lex := fun _ => some tokens)
+  let rich := fun rs => forkBlock helpers (h.params++vars) rs <|> block (h.params++vars) rs true
+  let (w,tempCount) ← plain.map (·,0) <|> readControl h.name h.params vars ts rich
   guard (w.name.startsWith "vv_p_" && decide (w.vars.map Variable.slot).Nodup)
   guard (w.vars.all (fun v => Types.supports v.ty))
-  return {symbol := w.name,proc := dispatch w pre,signed := h.signed,banked := h.banked,literals}
+  return {symbol := w.name,proc := dispatch w pre,signed := h.signed,banked := h.banked,literals,tempCount}
 
 private def first (level : Nat) (seen : Tokens) : Tokens → Option (Tokens × Tokens)
   | [] => none

@@ -28,6 +28,7 @@ def Prefix.run (a : Active) (op : Prefix) : Option Active := do
   let f := a.frame
   let w := a.world
   match op with
+  | .scope visible id => Objects.scope a visible id
   | .drop src => return {a with world := ← Body.drop w f src}
   | .transfer dst src => return {a with world := ← set w f dst (← get w f src)}
   | .swap i j => return {a with world := ← Body.swap a i j}

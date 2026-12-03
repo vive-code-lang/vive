@@ -94,7 +94,25 @@ def store (ts : Types) (w : World) (l : Location) (v : Value) : Option World := 
 def automatic (ts : Types) (ty : Ty) (slot life : Nat) : Option Location := do
   return ⟨ty,Address.whole (.automatic slot life ty) (← ts.size ty),false⟩
 
-def binding (f : Frame) (_w : World) (name : String) : Option Result := do
+private def temp (f : Frame) (index : Nat) := f.endCell - f.fn.tempCount + index
+
+def scope (a : Active) (visible : Storage.Bindings) (fresh : Option Nat) : Option Active := do
+  let mut w := a.world
+  for v in a.frame.visible do
+    unless visible.any (·.index == v.index) do
+      w := {w with life := w.life.set! (temp a.frame v.index) 0}
+  for v in visible do
+    guard (v.index < a.frame.fn.tempCount)
+    let i := temp a.frame v.index
+    if (← w.life[i]?) == 0 || fresh == some v.index then
+      w := {w with life := w.life.set! i w.serial,cells := w.cells.set! i none,serial := w.serial+1}
+  return {a with world := w,frame := {a.frame with visible}}
+
+def binding (f : Frame) (w : World) (name : String) : Option Result := do
+  if let some v := f.visible.find? (·.name == name) then
+    let i := temp f v.index
+    let loc ← automatic f.fn.types v.ty i (← w.life[i]?)
+    return .lvalue {loc with readOnly := v.readOnly}
   let decl ← f.vars.find? (·.name == name)
   let loc ← f.at? decl.slot
   return if decl.pointer then .rvalue (.pointer loc) else .lvalue loc

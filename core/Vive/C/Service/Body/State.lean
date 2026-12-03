@@ -106,6 +106,7 @@ structure Frame where
   base : Nat
   endCell : Nat
   rowBase : Nat
+  visible : Storage.Bindings := []
 
 def Frame.at? (f : Frame) (x : Nat) := f.refs[x]?
 def Frame.vars (f : Frame) : Vars := f.fn.proc.vars

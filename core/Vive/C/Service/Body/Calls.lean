@@ -42,7 +42,7 @@ def Definitions.bindArgs (defs : Definitions) (name : String) (w : World) (args 
     (rows : Option (List Nat)) (reserved : Option UInt64) (seen : Local) : Option Active := do
   let fn ← find? defs name
   guard (fn.proc.params.length == args.length && fn.banked == rows.isSome)
-  guard (decide (args.filterMap (referenced fn.types)).Pairwise (fun p q => p.together q = true))
+  guard (decide ((args.filterMap (referenced fn.types)).Pairwise (fun p q => p.together q = true)))
   let localAddr := fun ty idx => Objects.automatic fn.types (storageType ty) idx w.serial
   let mut refs : Std.HashMap Nat Storage.Location := {}
   let mut cells := w.cells
@@ -58,16 +58,17 @@ def Definitions.bindArgs (defs : Definitions) (name : String) (w : World) (args 
   for x in fn.proc.locals do
     refs := refs.insert x.slot (← localAddr x.ty cells.size)
     cells := cells.push ((fn.literals.lookup x.slot).map Datum.bytes)
+  let reservedTemps := Array.replicate fn.tempCount none
   let banks := (rows.getD []).take args.length
   guard (!fn.banked || (banks.length == args.length && banks.all (· < w.rows.size)))
   let base := reserved.getD w.nextBank
   let (fresh,after_) := Vive.C.Service.Banks.enter [] fn.privateRows base
   let nextBank := if reserved.isSome then w.nextBank else after_
   let bankIds := banks ++ List.range' w.rows.size fn.privateRows
-  let frame := Frame.mk fn fn.proc.entry refs bankIds w.cells.size cells.size w.rows.size
-  let life := w.life ++ Array.replicate (cells.size-w.cells.size) w.serial
+  let frame := Frame.mk fn fn.proc.entry refs bankIds w.cells.size (cells.size + fn.tempCount) w.rows.size []
+  let life := w.life ++ Array.replicate (cells.size-w.cells.size) w.serial ++ Array.replicate fn.tempCount 0
   let serial := if w.cells.size == cells.size then w.serial else w.serial+1
-  return {frame,seen,world := {w with cells,life,serial,rows := w.rows ++ fresh.toArray,nextBank}}
+  return {frame,seen,world := {w with cells := cells ++ reservedTemps,life,serial,rows := w.rows ++ fresh.toArray,nextBank}}
 
 /-- Resolve a child's actuals without pushing the current continuation.
 A fork may supply the first identity from an already reserved pair. -/
