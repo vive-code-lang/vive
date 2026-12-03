@@ -185,7 +185,7 @@ private fn emit_run edit dst, pos edit index run, interrupted -> end next
   return p, index
 
 # The immutable encoder rows start at sample[-2], top[-1], and older[0].
-fn line_put row top older q:bytes edit bank dst, w cell big bits start edit run_index -> end next symbols
+fn line_put row top older q:bytes edit bank dst, w cell big bits start val run_index -> end next symbols
   let result1 result2
   zero, one, bound = 0, 1, 31
   guard bits <= 19

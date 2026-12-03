@@ -7,8 +7,7 @@ namespace netpbm
 places: word
 
 fn readable address base capacity borrowed pitch width rows packet length
-  w, h = width, rows
-  encoder_readable_plane(address, base, capacity, borrowed, pitch, edit w, edit h, packet, length)?
+  encoder_readable_plane(..)?
 
 fn writable extent offset pitch width rows base packet readable -> low step
   low, step = decoder_writable_plane(..)?

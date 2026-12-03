@@ -1,0 +1,81 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Effects.Pipeline
+import ViveProofs.Effects.Projections
+
+/-! The effect check for a graph of ordinary value modules uses the original
+    linked exports, including the declarations in dependencies. -/
+namespace ViveProofs.Effects
+open Vive.Surface
+
+open Vive.Core.Result (bind_ok)
+
+theorem prepared (ok : Frontend.admit graph provider options = .ok front)
+    (ordinary : front.operations = none) :
+    ∃ expanded linked, linkGraph {graph with modules := expanded} provider.isSome = .ok linked ∧
+      (∀ n, Visibility.Authored graph n → n ∈ linked.publicDeclarations) ∧
+      front.linked.publicDeclarations = linked.publicDeclarations ∧ front.linked.units = linked.units ∧
+      Admits linked.units {} linked.publicDeclarations front.checked := by
+  unfold Frontend.admit at ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨ops,_,ok⟩ := bind_ok ok
+  cases ops with
+  | some _ => cases Except.ok.inj ok; contradiction
+  | none =>
+    obtain ⟨_,_,ok⟩ := bind_ok ok
+    obtain ⟨_,_,ok⟩ := bind_ok ok
+    obtain ⟨expanded,expand,ok⟩ := bind_ok ok
+    obtain ⟨linked,found,ok⟩ := bind_ok ok
+    have visible (n : String) (source : Visibility.Authored graph n) : n ∈ linked.publicDeclarations :=
+      (Visibility.public_iff found).mpr (Visibility.survives source expand)
+    obtain ⟨single,_,ok⟩ := bind_ok ok
+    obtain ⟨p,checked,ok⟩ := bind_ok ok
+    obtain ⟨result,merge,ok⟩ := bind_ok ok
+    let kept := fun (r : Linked) => r.publicDeclarations = linked.publicDeclarations ∧ r.units = linked.units
+    have same : kept result := by
+      refine Visibility.retaining kept (fun _ => False) merge ?_ (.inl ⟨rfl,rfl⟩)
+      intro f before after step
+      dsimp only at step
+      split at step
+      · split at step
+        · cases Except.ok.inj step
+          exact ⟨_,rfl,fun h => h.resolve_right id⟩
+        · cases step
+      · cases Except.ok.inj step
+        exact ⟨_,rfl,fun h => h.resolve_right id⟩
+    dsimp only at ok
+    split at ok <;>
+      obtain ⟨_,_,ok⟩ := bind_ok ok <;>
+      cases Except.ok.inj ok <;>
+      exact ⟨expanded,linked,by simpa using found,visible,same.1,same.2,pipeline checked⟩
+
+theorem frontend (ok : Frontend.admit graph provider options = .ok front)
+    (ordinary : front.operations = none) :
+    ∃ expanded linked, linkGraph {graph with modules := expanded} provider.isSome = .ok linked ∧
+      Admits linked.units {} linked.publicDeclarations front.checked := by
+  obtain ⟨expanded,linked,hit,_,_,_,h⟩ := prepared ok ordinary
+  exact ⟨expanded,linked,hit,h⟩
+
+theorem public_declarations (ok : Frontend.admit graph provider options = .ok front)
+    (ordinary : front.operations = none) (name : Visibility.Authored graph n) :
+    n ∈ front.linked.publicDeclarations := by
+  obtain ⟨_,_,_,exports,same,_⟩ := prepared ok ordinary
+  rw [same]
+  exact exports n name
+
+theorem ordinary_frontend (ok : Frontend.admit graph provider options = .ok front)
+    (ordinary : front.operations = none) :
+    Admits front.linked.units {} front.linked.publicDeclarations front.checked := by
+  obtain ⟨_,_,_,_,exports,units,h⟩ := prepared ok ordinary
+  rwa [units,exports]
+
+/-- In a successful value-module admission, a checked function that had a
+    public declaration in any original module reports exactly its declared
+    spawn authority. This includes imported functions now marked private. -/
+theorem public_bound (ok : Frontend.admit graph provider options = .ok front)
+    (ordinary : front.operations = none) (member : f ∈ front.checked.functions)
+    (original : Visibility.Authored graph f.decl.name.text) :
+    "spawn" ∈ f.effects ↔ Declared f := by
+  exact (ordinary_frontend ok ordinary).bound member (.inr (.inl (public_declarations ok ordinary original)))
+
+end ViveProofs.Effects

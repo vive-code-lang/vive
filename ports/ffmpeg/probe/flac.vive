@@ -6,7 +6,7 @@ places: word
 
 namespace probe_flac
 
-fn info extra:bytes edit channels -> maxBlock mask
+fn info extra:bytes val channels -> maxBlock mask
   guard extra.len == 34
   limit = extra.u16be[2]
   invoke flac_layout_default channels ?

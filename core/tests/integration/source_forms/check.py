@@ -25,6 +25,12 @@ missing:
   return err
 end
 """
+BORROW = """private record Box item:word
+proc choose in left:ref<Box> right:ref<Box> found?:ref<word>@left ok = found:ref<word>@left err =
+  ref.field found left item
+  return ok
+end
+"""
 
 
 def reject(path, source, error):
@@ -40,11 +46,17 @@ def main():
         for packed, expected in [(773, {"status": "ok", "result": 15}), (0, {"status": "err", "result": None})]:
             actual = subprocess.check_output([VIVE, "run", path, "area", str(packed)], text=True)
             assert json.loads(actual) == expected, actual
+        reject(path, "places ? x:word\nfn f(take x) -> x\n  return\n", "expected a place name")
+        reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "expected ;, found =")
         reject(path, DIMS.replace("w?:word", "w??:word"), "invalid name 'w?'")
         reject(path, DIMS.replace("ok = w h", "ok = packed w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w missing"), "unknown exit slot 'missing'")
         reject(path, DIMS.replace("  shr h packed 8\n", ""), "'h' is not definitely live")
+        path.write_text(BORROW)
+        subprocess.run([VIVE, "check", path], capture_output=True, check=True)
+        reject(path, BORROW.replace("@left err", "@right err"), "wrong loan origin")
+        reject(path, BORROW.replace("@left err", "@left@right err"), "expected one borrow-source annotation")
     print("Core source forms: additive multi-result exits, clean refusal, invalid names and missing initialization passed")
 
 

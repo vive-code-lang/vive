@@ -155,8 +155,8 @@ theorem certified_sites (ok : certify p root = .ok proof) (entered : Reached p r
     have atSite : proof.val.point q.decl.name = Flow.lookup t := by
       funext i
       simp [Notes.point,hit,Flow.lookup]
-    have shape := ((Domain.arrays_iff _).mp path.closed.1).1
-    have size : t.size = q.code.size := by simpa [Flow.start] using shape.symm
+    have shape := ((Analysis.Domain.arrays_iff _).mp path.closed.1).1
+    have size : t.size = q.code.size := by simpa [Analysis.Propagation.start] using shape.symm
     obtain ⟨s,hs⟩ := Option.isSome_iff_exists.mp active
     rw [atSite] at hs
     have bound : pc < q.code.size := by

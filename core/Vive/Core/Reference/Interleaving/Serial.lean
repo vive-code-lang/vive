@@ -32,7 +32,7 @@ private theorem here (cert : Composition.Certificate src p name hosted)
   obtain ⟨known,arity⟩ := reached path.choose_spec.1
   refine ⟨known,⟨path.choose_spec.2.frame_size.trans arity,Composition.suppliedCurrent cert resolved argsOK path⟩,?_,?_⟩
   · intro _ _ _ _ _ _ _ _ _ at_ target ready
-    exact ⟨member (found target),(cert.prepare resolved argsOK path at_ target ready).arity⟩
+    exact ⟨member (found target),cert.prepare resolved argsOK path at_ target ready⟩
   · intro _ _ _ gate left right
     obtain ⟨l,r,_⟩ := cert.dispatch resolved argsOK path gate left right
     exact ⟨⟨member (found left),l⟩,member (found right),r⟩

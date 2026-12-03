@@ -479,7 +479,7 @@ private fn chroma_dc_order edit block, depth rows qmul big -> out
 # FFmpeg stores coefficients, sample words and signed block offsets in the
 # target machine's order. Both root families share the same transform.
 static for (root, order) in [(h264_idct_group, 0), (h264_idct_group_be, 1)]
-  fn root edit pixels block, offsets nnz:bytes stride depth edit kind -> out
+  fn root edit pixels block, offsets nnz:bytes stride depth val kind -> out
     group_order pixels block offsets nnz stride depth kind order out ?
 
 static for (root, order) in [(h264_idct_luma_dc, 0), (h264_idct_luma_dc_be, 1)]

@@ -88,7 +88,7 @@ private fn finish_packet take packet, index -> code
 
 namespace wv
 
-fn encoder_frame job channels samples fmt depth hz edit index, padding invalid nomem external -> status
+fn encoder_frame job channels samples fmt depth hz val index, padding invalid nomem external -> status
   let key present extent next flags, packet
   guard 1 <= channels, channels <= 255, samples <= 0x1fffffff else bad
   bytes = samples << 2

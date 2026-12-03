@@ -14,7 +14,7 @@ fn evc_ps_capacity picture -> slots
   return if picture == 0 then 16 else 64
 
 # Parse into a fresh record. A failed replacement leaves the old slot intact.
-fn evc_ps_read src:bytes edit pos, cap job picture -> next status
+fn evc_ps_read src:bytes val pos, cap job picture -> next status
   id = evc_short(src, edit pos, cap)?
   slots = evc_ps_capacity(picture)?
   if id >= slots

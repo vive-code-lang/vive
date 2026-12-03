@@ -207,7 +207,7 @@ arithmetic wrapping
 # as in bmp_decode_frame. Reasons 10 and 11 are internal row transitions.
 namespace bmp
 
-fn decode_rle src edit prefix suffix:mutbytes edit first pitch, suffix_at width height signed_height comp depth big -> diagnostic consumed column line run published_first published_pitch
+fn decode_rle src edit prefix suffix:mutbytes val first pitch, suffix_at width height signed_height comp depth big -> diagnostic consumed column line run published_first published_pitch
   initial, step = first, pitch
   left = prefix.len
   n = src.len

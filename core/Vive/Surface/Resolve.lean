@@ -20,11 +20,11 @@ structure Linked where
   publicDeclarations : Std.HashSet String := {}
   deriving Inhabited
 
-def linkGraph (graph : ModuleGraph) (hasLibrary := true) : Except String Linked := do
-  let names := Resolve.Names.collect graph
+namespace Resolve
+
+private def checkRoot (graph : ModuleGraph) (names : Names) (hasLibrary : Bool) : Except String Unit := do
   let root := names.modules.get! graph.root
-  let linked := names.qualifiedTypes
-  if linked && !hasLibrary then
+  if names.qualifiedTypes && !hasLibrary then
     let external := graph.modules.find? fun u => u.parsed.declarations.any fun d =>
       match d.value with
       | .resource _ => true
@@ -40,43 +40,73 @@ def linkGraph (graph : ModuleGraph) (hasLibrary := true) : Except String Linked 
         failAt u.label owner.name.toSite "S_LIBRARY" "resource modules require an explicit checked Core library"
   unless root.unit.parsed.declarations.any (fun d => d.value matches .function _ | .projection ..) do
     root.problem root.unit.parsed.name "S_ENTRY" "entry module has no function"
-  let mut result : Linked := {}
-  let mut all : Resolve.Declarations := {}
-  let mut forwards := #[]
-  for u in graph.modules do
-    let m := u.parsed
-    let owner := names.modules.get! m.name.text
-    let mut decls := #[]
-    for d in m.declarations do
-      let renamed ← if linked then Resolve.declaration names owner d else pure d
-      if let .function {body := .forwarding t _, ..} := renamed.value then
-        unless linked do owner.problem t "S_FORWARD" "forwarding requires an imported public function"
-        forwards := forwards.push renamed.name.text
-      let members := match d.value with | .projection ms _ => ms | _ => #[d.name]
-      for n in members do
-        let symbol := names.canonical m.name.text n.text (Resolve.isType d.value)
-        let o : Origin := ⟨m.name.text,n.text,u.path,u.label,d.isPublic⟩
-        result := {result with origins := result.origins.insert symbol o}
-        if d.isPublic then
-          result := {result with publicDeclarations := result.publicDeclarations.insert symbol}
-          if m.name.text == graph.root && !Resolve.isType d.value then
-            result := {result with publicNames := result.publicNames.insert n.text symbol}
-        if linked then all := all.insert symbol ⟨renamed,owner⟩
-      decls := decls.push renamed
-    result := {result with units := result.units.push (u.label,{m with declarations := decls})}
-  if !linked then return result
+
+/-- Declaration collection precedes expansion of forwarding bodies and
+    privatization of imported procedures. -/
+structure Collected where
+  linked : Linked := {}
+  all : Declarations := {}
+  forwards : Array String := #[]
+
+def members (d : Decl) :=
+  match d.value with | .projection fields _ => fields | _ => #[d.name]
+
+def collectName (names : Names) (owner : Scope) (u : UnitSource) (d renamed : Decl)
+    (s : Collected) (n : Token) : Collected :=
+  let moduleName := u.parsed.name.text
+  let symbol := names.canonical moduleName n.text (isType d.value)
+  let origin : Origin := ⟨moduleName,n.text,u.path,u.label,d.isPublic⟩
+  let exports := s.linked.publicDeclarations
+  let roots := s.linked.publicNames
+  {s with
+    linked := {s.linked with
+      origins := s.linked.origins.insert symbol origin
+      publicDeclarations := if d.isPublic then exports.insert symbol else exports
+      publicNames := if d.isPublic && moduleName == names.root && !isType d.value then roots.insert n.text symbol else roots}
+    all := if names.qualifiedTypes then s.all.insert symbol ⟨renamed,owner⟩ else s.all}
+
+def collectDeclaration (names : Names) (owner : Scope) (u : UnitSource)
+    (state : Collected × Array Decl) (d : Decl) : Except String (Collected × Array Decl) := do
+  let renamed ← if names.qualifiedTypes then declaration names owner d else pure d
+  let forwards ← match renamed.value with
+    | .function {body := .forwarding t _, ..} =>
+      if names.qualifiedTypes then pure (state.1.forwards.push renamed.name.text)
+      else owner.problem t "S_FORWARD" "forwarding requires an imported public function"
+    | _ => pure state.1.forwards
+  let next := (members d).foldl (collectName names owner u d renamed) {state.1 with forwards}
+  return (next, state.2.push renamed)
+
+def collectUnit (names : Names) (s : Collected) (u : UnitSource) : Except String Collected := do
+  let owner := names.modules.get! u.parsed.name.text
+  let (state,decls) ← u.parsed.declarations.foldlM (collectDeclaration names owner u) (s,#[])
+  let units := state.linked.units.push (u.label,{u.parsed with declarations := decls})
+  return {state with linked := {state.linked with units}}
+
+def collectForwards (table : Declarations) (requests : Array String) : Except String ForwardState :=
+  requests.foldlM (fun st name => Prod.snd <$> resolveForward table name st) {}
+
+def replace (root moduleName : String) (expanded : ForwardState) (d : Decl) : Decl :=
+  let d := if let some f := expanded.resolved[d.name.text]? then {d with value := .function f} else d
+  if (d.value matches .function _) && moduleName != root then {d with isPublic := false} else d
+
+/-- Populate forwarding bodies and privatize functions in dependencies.
+    The public declaration set still describes the original source. -/
+def materialize (root : String) (expanded : ForwardState) (result : Linked) : Linked :=
+  let units := result.units.map fun (path,m) =>
+    (path,{m with declarations := m.declarations.map (replace root m.name.text expanded)})
+  {result with units}
+
+end Resolve
+
+def linkGraph (graph : ModuleGraph) (hasLibrary := true) : Except String Linked := do
+  let names := Resolve.Names.collect graph
+  Resolve.checkRoot graph names hasLibrary
+  let ⟨result,all,forwards⟩ ← graph.modules.foldlM (Resolve.collectUnit names) {}
+  if !names.qualifiedTypes then return result
   for (_,m) in result.units do
     let s := names.modules.get! m.name.text
     for d in m.declarations do Resolve.checkContract all s d
-  let mut expanded : Resolve.ForwardState := {}
-  for name in forwards do
-    let (_,next) ← (Resolve.resolveForward all name).run expanded
-    expanded := next
-  let units := result.units.map fun (path,m) =>
-    let ds := m.declarations.map fun d =>
-      let d := if let some f := expanded.resolved[d.name.text]? then {d with value := .function f} else d
-      if (d.value matches .function _) && m.name.text != graph.root then {d with isPublic := false} else d
-    (path,{m with declarations := ds})
-  return {result with units}
+  let expanded ← Resolve.collectForwards all forwards
+  return Resolve.materialize graph.root expanded result
 
 end Vive.Surface

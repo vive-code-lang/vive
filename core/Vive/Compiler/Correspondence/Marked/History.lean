@@ -1,0 +1,186 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Provider.Execution
+
+/-!
+# Calls observed by one invocation
+
+For a marked owner the relevant identity is the value returned by its
+acquisition, and the consuming operation receives it as a call argument.
+`History` records the direct calls of an invocation, whether answered by
+a Core procedure or a native leaf. The prepared arguments include any
+child windows. The history threads the actual memory and provider states
+through each child. A failed window preflight never calls the worker.
+-/
+
+namespace Vive.Compiler.Correspondence.Marked
+open Core Reference Reference.Machine
+
+structure Exchange where
+  name : String
+  args : Slots
+  ok : Bool
+  returned : Slots
+
+inductive History (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) :
+    CheckedProc → Nat → Slots → Memory → σ → List Exchange → Bool → Slots → Memory → σ → Prop where
+  | ret (fetch : q.code[pc]? = some (.ret ok)) :
+      History p policy oracle q pc s m h [] ok s m h
+  | jump (fetch : q.code[pc]? = some (.jump dst))
+      (tail : History p policy oracle q dst s m h trace ok r n k) :
+      History p policy oracle q pc s m h trace ok r n k
+  | op (fetch : q.code[pc]? = some (.step op yes no))
+      (ran : runOp policy s m op = .ok out)
+      (tail : History p policy oracle q (if out.ok then yes else no) out.slots out.mem h trace ok r n k) :
+      History p policy oracle q pc s m h trace ok r n k
+  | denied (fetch : q.code[pc]? = some (.step (.call name types args ws) yes no))
+      (pre : prepareCall s args ws = .ok none)
+      (tail : History p policy oracle q no s m h trace ok r n k) :
+      History p policy oracle q pc s m h trace ok r n k
+  | call (fetch : q.code[pc]? = some (.step (.call name types args ws) yes no))
+      (pre : prepareCall s args ws = .ok (some (actual, parents)))
+      (target : findProc p name = .ok child) (local_ : child.decl.nativeLeaf.isSome = false)
+      (body : History p policy oracle child 0 (entrySlots child actual) m h nested answer returned after mid)
+      (tail : History p policy oracle q (if answer then yes else no)
+        (restoreArgs (moveArgs s args) args (restoreParents parents returned)) after mid trace ok r n k) :
+      History p policy oracle q pc s m h (⟨name, actual, answer, returned⟩ :: trace) ok r n k
+  | native (fetch : q.code[pc]? = some (.step (.call name types args ws) yes no))
+      (pre : prepareCall s args ws = .ok (some (actual, parents)))
+      (target : findProc p name = .ok child) (leaf : child.decl.nativeLeaf = some provider)
+      (reply : oracle provider actual m h out mid)
+      (tail : History p policy oracle q (if out.ok then yes else no)
+        (restoreArgs (moveArgs s args) args (restoreParents parents out.slots)) out.mem mid trace ok r n k) :
+      History p policy oracle q pc s m h (⟨name, actual, out.ok, out.slots⟩ :: trace) ok r n k
+
+private def resume (c : Continuation) (ok : Bool) (s : Slots) : Frame :=
+  { c.caller with
+    pc := if ok then c.yes else c.no
+    slots := restoreArgs c.caller.slots c.args (restoreParents c.parents s) }
+
+private inductive Returns (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) :
+    List Continuation → Bool → Slots → Memory → σ → Bool → Slots → Memory → σ → Prop where
+  | nil : Returns p policy oracle [] ok s m h ok s m h
+  | cons (tail : History p policy oracle c.caller.proc (resume c ok s).pc (resume c ok s).slots m h trace a v x j)
+      (rest : Returns p policy oracle cs a v x j done r n k) :
+      Returns p policy oracle (c :: cs) ok s m h done r n k
+
+private def Split (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
+    (f : Frame) (stack : List Continuation) (m : Memory) (h : σ)
+    (ok : Bool) (r : Slots) (n : Memory) (k : σ) :=
+  ∃ trace a v x j, History p policy oracle f.proc f.pc f.slots m h trace a v x j ∧
+    Returns p policy oracle stack a v x j ok r n k
+
+private def Continues (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
+    (next : Next) (mid : σ) (ok : Bool) (r : Slots) (n : Memory) (k : σ) :=
+  match next with
+  | .next f stack m => Split p policy oracle f stack m mid ok r n k
+  | .stop result m => result = Stop.returned ok r ∧ m = n ∧ mid = k
+
+private theorem splitStep (first : Provider.Step p policy oracle f stack m h next mid)
+    (after : Continues p policy oracle next mid ok r n k) : Split p policy oracle f stack m h ok r n k := by
+  cases first with
+  | foreign foreign =>
+    cases foreign with
+    | dispatch fetch pre target leaf reply =>
+      obtain ⟨_, _, _, _, _, tail, rest⟩ := after
+      exact ⟨_, _, _, _, _, .native fetch pre target leaf reply tail, rest⟩
+  | ordinary step =>
+    cases InstructionStep.observed step with
+    | fault => cases after.1
+    | ret fetch =>
+      cases stack with
+      | nil =>
+        obtain ⟨same, rfl, rfl⟩ := after
+        cases same
+        exact ⟨_, _, _, _, _, .ret fetch, .nil⟩
+      | cons _ _ =>
+        obtain ⟨_, _, _, _, _, tail, rest⟩ := after
+        exact ⟨_, _, _, _, _, .ret fetch, .cons tail rest⟩
+    | jump fetch =>
+      obtain ⟨_, _, _, _, _, tail, rest⟩ := after
+      exact ⟨_, _, _, _, _, .jump fetch tail, rest⟩
+    | op fetch raw =>
+      obtain ⟨_, _, _, _, _, tail, rest⟩ := after
+      exact ⟨_, _, _, _, _, .op fetch raw tail, rest⟩
+    | refused fetch pre =>
+      obtain ⟨_, _, _, _, _, tail, rest⟩ := after
+      exact ⟨_, _, _, _, _, .denied fetch pre tail, rest⟩
+    | call fetch pre target local_ =>
+      obtain ⟨_, _, _, _, _, child, rest⟩ := after
+      cases rest with
+      | cons tail rest =>
+        exact ⟨_, _, _, _, _, .call fetch pre (by simp [findProc, Checked.findProc?_eq, target])
+          local_ child tail, rest⟩
+
+private theorem splitExecution (ran : Provider.Execution p policy oracle f stack m h stop n k)
+    (returns : stop = .returned ok r) : Split p policy oracle f stack m h ok r n k := by
+  induction ran with
+  | stop last => exact splitStep last ⟨returns, rfl, rfl⟩
+  | next first _ ih => exact splitStep first (ih returns)
+
+/-- Every ordinary execution has a direct call history with the same exit,
+output slots, memory and provider state. -/
+theorem History.ofExecution (ran : Provider.Execution p policy oracle f [] m h (.returned ok r) n k) :
+    ∃ trace, History p policy oracle f.proc f.pc f.slots m h trace ok r n k := by
+  obtain ⟨trace, _, _, _, _, body, rest⟩ := splitExecution ran rfl
+  cases rest
+  exact ⟨trace, body⟩
+
+private def Follows (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
+    (stack : List Continuation) (ok : Bool) (r : Slots) (n : Memory) (k : σ)
+    (stop : Stop) (final : Memory) (state : σ) : Prop :=
+  match stack with
+  | [] => stop = Stop.returned ok r ∧ n = final ∧ k = state
+  | c :: cs => Provider.Execution p policy oracle (resume c ok r) cs n k stop final state
+
+private theorem stepOp (fetch : q.code[pc]? = some (.step op yes no))
+    (ran : runOp policy s m op = .ok out) :
+    advance p policy ⟨q, pc, s⟩ stack m =
+      .ok (.next ⟨q, if out.ok then yes else no, out.slots⟩ stack out.mem) := by
+  cases op <;> first
+    | solve | simp [advance, fetch, ran, bind, Except.bind, pure, Except.pure]
+    | simp [runOp, throw] at ran
+
+private theorem stepCall (fetch : q.code[pc]? = some (.step (.call name types args ws) yes no))
+    (pre : prepareCall s args ws = .ok (some (actual, parents)))
+    (target : findProc p name = .ok child) (local_ : child.decl.nativeLeaf.isSome = false) :
+    advance p policy ⟨q, pc, s⟩ stack m = .ok (.next (frame child actual)
+      (⟨⟨q, pc, moveArgs s args⟩, args, parents, yes, no⟩ :: stack) m) := by
+  simp [advance, fetch, pre, target, local_, bind, Except.bind, pure, Except.pure]
+
+private theorem joinHistory (body : History p policy oracle q pc s m h trace ok r n k)
+    (after : Follows p policy oracle stack ok r n k stop final state) :
+    Provider.Execution p policy oracle ⟨q, pc, s⟩ stack m h stop final state := by
+  induction body generalizing stack with
+  | ret fetch =>
+    cases stack with
+    | nil =>
+      obtain ⟨rfl, rfl, rfl⟩ := after
+      exact .stop (.ordinary (by simp [advance, fetch, pure, Except.pure]))
+    | cons _ _ =>
+      exact .next (.ordinary (by simp [advance, fetch, resume, pure, Except.pure])) after
+  | jump fetch _ ih =>
+    exact .next (.ordinary (by simp [advance, fetch, pure, Except.pure])) (ih after)
+  | op fetch ran _ ih =>
+    exact .next (.ordinary (stepOp fetch ran)) (ih after)
+  | denied fetch pre _ ih =>
+    exact .next (.ordinary (by simp [advance, fetch, pre, bind, Except.bind, pure, Except.pure])) (ih after)
+  | native fetch pre target leaf reply _ ih =>
+    exact .next (.foreign (.dispatch fetch pre target leaf reply)) (ih after)
+  | call fetch pre target local_ _ _ child tail =>
+    exact .next (.ordinary (stepCall fetch pre target local_)) (child (tail after))
+
+theorem History.execution (body : History p policy oracle q pc s m h trace ok r n k) :
+    Provider.Execution p policy oracle ⟨q, pc, s⟩ [] m h (.returned ok r) n k :=
+  joinHistory body ⟨rfl, rfl, rfl⟩
+
+/-- Erasing the exchanges gives exactly the ordinary returns of the
+provider-extended Reference machine, including its final memory and host state. -/
+theorem history_iff :
+    (∃ trace, History p policy oracle q 0 (entrySlots q args) m h trace ok r n k) ↔
+      Provider.Execution p policy oracle (frame q args) [] m h (.returned ok r) n k := by
+  constructor
+  · rintro ⟨_, body⟩
+    exact body.execution
+  · exact History.ofExecution
+
+end Vive.Compiler.Correspondence.Marked

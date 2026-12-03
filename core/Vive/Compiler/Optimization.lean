@@ -1,0 +1,120 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Alignment
+import Vive.Compiler.Optimization.Reader
+
+/-! Validate the optimizer's output against its input. An alignment follows
+the reachable instruction pairs in both directions, including through
+recursive calls and inserted or shortened chains of jumps. A projection
+can hide private locals whose pure writes disappear. -/
+
+namespace Vive.Compiler.Optimization
+open Core Reference Correspondence
+
+/-- Evidence of an unchanged sequence of ordinary operations. Both graphs
+resolve the entry to a body, and every reached provider has the same contract. -/
+structure Exact (p q : Checked) (root : String) where
+  local_ : (p.findProc? root).any (·.decl.nativeLeaf.isNone) = true
+  forward : Alignment.Certificate p q root
+  backward : Alignment.Certificate q p root
+
+def align (p q : Checked) (root : String) : Result (Exact p q root) := do
+  if h : (p.findProc? root).any (·.decl.nativeLeaf.isNone) then
+    return ⟨h, ← Alignment.certify p q root, ← Alignment.certify q p root⟩
+  throw s!"no local body for '{root}'"
+
+/-- The complete return frame, refusal bit, final memory and provider state
+are preserved. A fault retains its terminal memory, including unwind effects. -/
+theorem Exact.run (cert : Exact p q root)
+    (left : p.findProc? root = some a) (right : q.findProc? root = some b) :
+    (∃ r, Provider.Execution p policy oracle (Machine.frame a args) [] m s r n t ∧ Link.outcome r = v) ↔
+    (∃ r, Provider.Execution q policy oracle (Machine.frame b args) [] m s r n t ∧ Link.outcome r = v) := by
+  have source : a.decl.nativeLeaf = none := by simpa only [left, Option.any_some, Option.isNone_iff_eq_none] using cert.local_
+  obtain ⟨_, _, before, after, pair⟩ := cert.forward.lookup root cert.forward.rootMem
+  cases Option.some.inj (left.symm.trans before)
+  cases Option.some.inj (right.symm.trans after)
+  have target := pair.header.2.1.symm.trans source
+  constructor
+  · rintro ⟨r, ran, same⟩
+    obtain ⟨other, match_, eq⟩ := cert.forward.run left right source ran
+    exact ⟨other, match_, eq.symm.trans same⟩
+  · rintro ⟨r, ran, same⟩
+    obtain ⟨other, match_, eq⟩ := cert.backward.run right left target ran
+    exact ⟨other, match_, eq.symm.trans same⟩
+
+inductive Certificate (p q : Checked) (root : String) where
+  | exact (aligned : Exact p q root)
+  | projected (checked : Evidence (Inspect.declarations p) p q root)
+
+open FrameOccupancy
+
+abbrev Frames (p : Checked) (root : String) :=
+  Except Failure (Composition.Certificate (Inspect.declarations p) p root true)
+
+def validate (p q : Checked) (root : String)
+    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied (Inspect.declarations p) p root) :
+    Except Failure (Certificate p q root) := do
+  if let .ok aligned := align p q root then return .exact aligned
+  let workers ← checkProjection (Inspect.declarations p) p q root
+  return .projected ⟨workers,← frames.get⟩
+
+/-- Alignment requires the same foreign replies. A projection can also
+rely on the provider's typed return contract to justify a deleted read. -/
+def Certificate.requires {p q : Checked} {root : String} (cert : Certificate p q root)
+    (args : Slots) (oracle : Provider.Oracle σ) : Prop :=
+  match cert with
+  | .exact _ => True
+  | .projected _ =>
+    (∀ proc, p.findProc? root = some proc → Composition.Inputs p.records proc.decl args) ∧
+      Provider.Supplies p oracle (Composition.Supply p.records)
+
+theorem Certificate.requires_of (cert : Certificate p q root) (entry : p.findProc? root = some proc)
+    (inputs : Composition.Inputs p.records proc.decl args)
+    (supply : Provider.Supplies p oracle (Composition.Supply p.records)) : cert.requires args oracle := by
+  cases cert with
+  | exact _ => trivial
+  | projected _ => exact ⟨fun _ found => by cases Option.some.inj (found.symm.trans entry); exact inputs,supply⟩
+
+def providerFree (p : Checked) := p.procs.all (·.decl.nativeLeaf.isNone)
+
+theorem supplies (local_ : providerFree p) : Provider.Supplies p oracle contract := by
+  intro name proc leaf resolved native
+  have member := List.mem_of_find?_eq_some (Provider.resolved resolved)
+  have absent := List.all_eq_true.mp local_ proc member
+  simp [native] at absent
+
+def Outcome (g : Checked) (name : String) (policy : RunPolicy) (oracle : Provider.Oracle σ)
+    (args : Slots) (m : Memory) (s : σ) (v : Option (Bool × List (Option Value))) (n : Memory) (t : σ) : Prop :=
+  ∃ proc r, g.findProc? name = some proc ∧ Provider.Execution g policy oracle (Machine.frame proc args) [] m s r n t ∧
+    observed proc.decl.args.length r = v
+
+private theorem ofOutcome (found : p.findProc? name = some a) :
+    Outcome p name policy oracle args m s v n t ↔
+      ∃ r, Provider.Execution p policy oracle (Machine.frame a args) [] m s r n t ∧ observed a.decl.args.length r = v := by
+  unfold Outcome
+  rw [found]
+  simp
+
+theorem Exact.outcomes (cert : Exact p q root) :
+    Outcome p root policy oracle args m s v n t ↔ Outcome q root policy oracle args m s v n t := by
+  obtain ⟨a,b,l,r,body⟩ := cert.forward.lookup root cert.forward.rootMem
+  rw [ofOutcome l,ofOutcome r,←body.header.1.1]
+  constructor
+  · rintro ⟨out,ran,seen⟩
+    obtain ⟨new,matched,same⟩ := (cert.run l r).mp ⟨out,ran,rfl⟩
+    exact ⟨new,matched,by simpa only [observed_eq,same] using seen⟩
+  · rintro ⟨out,ran,seen⟩
+    obtain ⟨new,matched,same⟩ := (cert.run l r).mpr ⟨out,ran,rfl⟩
+    exact ⟨new,matched,by simpa only [observed_eq,same] using seen⟩
+
+/-- Each graph permits exactly the same serial completions, including
+the entire public frame, the provider state and memory after cleanup. -/
+theorem Certificate.outcomes (cert : Certificate p q root) (req : cert.requires args oracle) :
+    Outcome p root policy oracle args m s v n t ↔ Outcome q root policy oracle args m s v n t := by
+  cases cert with
+  | exact aligned => exact aligned.outcomes
+  | projected checked =>
+    obtain ⟨a,b,l,r,⟨body⟩⟩ := checked.workers.lookup root checked.workers.rootMem
+    rw [ofOutcome l,ofOutcome r,←body.layout.1]
+    exact checked.run l (req.1 a l) req.2 r
+
+end Vive.Compiler.Optimization

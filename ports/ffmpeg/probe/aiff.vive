@@ -85,7 +85,7 @@ fn header src pipe -> codec channels rate frames tag bits align layout origin ex
 
 # Iterate visible text in original chunk order. Embedded NUL ends an AIFF text
 # field when exposed via the stock dictionary.
-fn text src edit cursor, limit -> next key at length
+fn text src val cursor, limit -> next key at length
   let action body logical count after
   total = src.len
   scan:

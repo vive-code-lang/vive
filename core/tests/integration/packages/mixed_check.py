@@ -32,6 +32,39 @@ def native(library, symbol, cases):
         assert fn(data,len(data),index,ctypes.byref(result)) and result.value == expected, (data,index,result.value)
 
 
+def renamed_edit(tmp):
+    """The edited slot follows both carriers of a product and changes only on refusal."""
+    p = tmp/'renamed'
+    p.mkdir()
+    (p/'vive.toml').write_text('''[package]
+name = "cursor"
+version = "1"
+[[module]]
+name = "cursor"
+interface = "interface.vive"
+core = ["step.vive"]
+[exports]
+"cursor.step" = "vive_step"
+''')
+    (p/'interface.vive').write_text('''module cursor;
+pub domain W = 0..18446744073709551615;
+pub record Pair { left: W; right: W; }
+pub sum Outcome { Hit(W), Miss }
+pub step(pair:Pair, edit offset:W) -> Outcome
+    exits ok(old) = Hit(old), err() = Miss;
+''')
+    (p/'step.vive').write_text('''implements step in a b pos old?
+  eq a b else miss
+  set old pos
+  return ok
+miss:
+  add pos pos 1
+  return err
+end
+''')
+    command('build', p, tmp/'cache', '-o', tmp/'cursor.so', error="edit input 'pos'")
+
+
 def framed_calls(tmp):
     """Cross a real file import on both exits, including caller-visible retained words."""
     source = tmp/'ops.vive'
@@ -270,6 +303,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='vive-mixed-check-') as td:
         tmp=Path(td)
         framed_calls(tmp)
+        renamed_edit(tmp)
         framed_call_graph(tmp)
         package_recursion(tmp)
         signed_view(tmp)

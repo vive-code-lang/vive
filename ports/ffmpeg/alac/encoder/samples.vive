@@ -14,7 +14,7 @@ private fn input_sample src:bytes i depth big -> sample
     sar value value 8 32
   return value & 0xffffffff
 
-fn alac_verbatim_samples edit dst:mutbytes, left right:bytes edit pos, count channels depth big -> next
+fn alac_verbatim_samples edit dst:mutbytes, left right:bytes val pos, count channels depth big -> next
   mask = (1 << depth) - 1
   for i in 0..count
     value = input_sample(left, i, depth, big)?
@@ -37,7 +37,7 @@ fn alac_prepare_samples src:bytes edit samples low:mutbytes, count depth extra b
       value &= 0xffffffff
     samples.u32le[at] = value
 
-fn alac_write_low edit dst:mutbytes, left right:bytes edit pos, count channels width -> next
+fn alac_write_low edit dst:mutbytes, left right:bytes val pos, count channels width -> next
   mask = (1 << width) - 1
   for i in 0..count
     at = i << 2

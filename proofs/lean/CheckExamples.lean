@@ -54,6 +54,12 @@ run_cmd
   let split ← Vive.Source.load "../../core/examples/split-view.vive"
   discard <| IO.ofExcept (Specification.certify split "main")
 
+  -- Workers lend the pool, fill reserved cells, then recover its payloads.
+  let pools ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"
+  discard <| IO.ofExcept (Specification.certify pools "scatter")
+  let tasks ← Vive.Source.load "../../core/std/tests/sync/tasks.vive"
+  discard <| IO.ofExcept (Specification.certify tasks "grouped")
+
 -- The client calls a byte reader and a generic copier from its dependency.
 open Vive.Compiler.Package in
 run_cmd

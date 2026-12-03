@@ -10,7 +10,7 @@ places src:bytes
 
 namespace probe_mkv
 
-fn child src edit cursor, limit wanted -> next body stop
+fn child src val cursor, limit wanted -> next body stop
   next, body, stop = mkv_child(..)?
 
 fn metadata src media -> infoStart infoEnd
@@ -88,7 +88,7 @@ fn mkv_track_info src start stop -> uid flags
   flags, uid = out, value
 
 # Read the MPEG-4 Visual sequence profile/level indication from CodecPrivate.
-fn m4v_profile src edit start, length -> profile level
+fn m4v_profile src val start, length -> profile level
   n = src.len
   guard start <= n
   guard length <= n -% start
@@ -157,7 +157,7 @@ private fn vol_header src -> reorder aspectNum aspectDen
 
 # Vol control parameters declare picture reordering even if this file has
 # only one coded reference picture. Reading them never crosses CodecPrivate.
-fn m4v_vol src edit start, length -> reorder aspectNum aspectDen
+fn m4v_vol src val start, length -> reorder aspectNum aspectDen
   n = src.len
   guard start <= n
   guard length <= n -% start

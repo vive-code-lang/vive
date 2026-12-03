@@ -8,7 +8,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[3]))
 sys.path.insert(0, str(HERE.parents[5]))
-from ports.observations import Difference, deletions, first_difference, report_failure, run_case
+from core.tools.observations import Difference, deletions, first_difference, report_failure, run_case
 from upstream.registered_client import cached_client
 
 ADAPTER = "aac-encoder-twoloop"

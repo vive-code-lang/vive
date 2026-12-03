@@ -126,7 +126,7 @@ private fn parse_video_parameters src edit pos, end cap job existing explode -> 
 
 # Retain a previous set on parse failure. Repeating an identical entry only
 # consumes its four-bit identifier, even if its dependants are still in use.
-fn hevc_decode_vps src edit pos, end cap job explode -> final result
+fn hevc_decode_vps src val pos, end cap job explode -> final result
   id = vps_bits(src, edit pos, cap, 4)?
   size = (end + 7) >> 3
   invoke cached job id src[0,size] existing same ?

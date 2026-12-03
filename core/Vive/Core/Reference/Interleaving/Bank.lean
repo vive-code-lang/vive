@@ -49,29 +49,40 @@ def Scoped (op : IR.Bank) (s : Slots) (ok : Bool) : Prop :=
 
 inductive BankStep (op : IR.Bank) (a : Activation) (w : World) (yes no : Nat) : Task → World → Prop
   | advance (observed : Provider.Observed a.frame.proc.decl (.bank op) a.frame.slots ok slots)
-      (effects : Update (.bank op) a.frame.slots w.memory slots memory) (views : Scoped op a.frame.slots ok) :
+      (effects : Update (.bank op) a.frame.slots w.memory slots memory) (views : Scoped op a.frame.slots ok)
+      (width : banks.size = a.banks.size) :
       BankStep op a w yes no (.active {a with frame := {a.frame with pc := if ok then yes else no,slots},banks})
         {w with memory}
 
 private abbrev Rows := MProd (Array System.Row) (MProd Memory Slots)
 
+private theorem execution_width {op : IR.Bank} (ran : System.exec op.model (Scheduler.physical slots banks) env = some (ok,rows)) :
+    rows.toArray.size = banks.size := by
+  cases op <;> simp only [IR.BankOp.model,System.exec,Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def] at ran
+  case' save => obtain ⟨_,_,_,_,ran⟩ := ran
+  case' restore | views => obtain ⟨_,_,ran⟩ := ran
+  case' copy => obtain ⟨_,_,_,_,_,_,_,_,_,_,ran⟩ := ran
+  all_goals repeat' split at ran
+  all_goals cases ran <;> simp [Scheduler.physical,System.putWord]
+
 private theorem sweep (d : Proc) (rows : List (Slot × Nat))
     {update : Slot × Nat → Rows → Result (ForInStep Rows)}
     (ran : forIn rows before update = .ok after)
     (one : ∀ pair s tick, update pair s = .ok tick →
-      ∃ t, tick = .yield t ∧ match Provider.clearing d pair with
+      ∃ t, tick = .yield t ∧ t.fst.size = s.fst.size ∧ match Provider.clearing d pair with
         | none => t.snd = s.snd
         | some i => t.snd.snd = s.snd.snd.set! i none ∧
           t.snd.fst = s.snd.snd[i]!.elim s.snd.fst (fun v => release v s.snd.fst)) :
-    after.snd.snd = moveArgs before.snd.snd (rows.filterMap (Provider.clearing d)) ∧
+    after.fst.size = before.fst.size ∧ after.snd.snd = moveArgs before.snd.snd (rows.filterMap (Provider.clearing d)) ∧
       Clears before.snd.snd before.snd.fst after.snd.snd after.snd.fst := by
   induction rows generalizing before with
-  | nil => cases ran; exact ⟨rfl,.done⟩
+  | nil => cases ran; exact ⟨rfl,rfl,.done⟩
   | cons pair rows ih =>
     rw [List.forIn_cons] at ran
     obtain ⟨_,act,next⟩ := Result.bind_ok ran
-    obtain ⟨mid,rfl,kept⟩ := one _ _ _ act
-    obtain ⟨result,rest⟩ := ih next
+    obtain ⟨mid,rfl,size,kept⟩ := one _ _ _ act
+    obtain ⟨width,result,rest⟩ := ih next
+    refine ⟨width.trans size,?_⟩
     cases what : Provider.clearing d pair <;> simp only [List.filterMap_cons,what] at kept ⊢
     · rw [kept] at result rest
       exact ⟨result,rest⟩
@@ -88,25 +99,25 @@ private theorem cleanup (ran : Scheduler.runBank cfg a w .cleanup y n = .ok (nex
   simp only [Scheduler.runBank,IR.BankOp.model,System.exec,Option.pure_def,if_true] at ran
   obtain ⟨endState,loop,done⟩ := Result.bind_ok ran
   cases done
-  obtain ⟨values,effects⟩ := sweep a.frame.proc.decl _ loop (by
+  obtain ⟨width,values,effects⟩ := sweep a.frame.proc.decl _ loop (by
     intro item s t change
     simp only [pure_bind] at change
     unfold Provider.clearing
     split at change
     · rename_i retained
       simp only [retained,Bool.not_true,Bool.false_and,Bool.false_eq_true,if_false]
-      cases change; exact ⟨_,rfl,rfl⟩
+      cases change; exact ⟨_,rfl,by simp [Array.set!_eq_setIfInBounds],rfl⟩
     rename_i unbound
     split at change
     · rename_i eligible
       simp only [Bool.eq_false_iff.mpr unbound,eligible,Bool.not_false,Bool.true_and,if_true]
-      cases old : s.snd.snd[item.2]! <;> simp only [old] at change <;> cases change <;> exact ⟨_,rfl,rfl,rfl⟩
+      cases old : s.snd.snd[item.2]! <;> simp only [old] at change <;> cases change <;> exact ⟨_,rfl,rfl,rfl,rfl⟩
     · rename_i other
       simp only [Bool.eq_false_iff.mpr other,Bool.and_false,Bool.false_eq_true,if_false]
-      cases change; exact ⟨_,rfl,rfl⟩)
+      cases change; exact ⟨_,rfl,rfl,rfl⟩)
   have event : Provider.Observed a.frame.proc.decl (.bank .cleanup) a.frame.slots true endState.snd.snd := by
     rw [values]; exact .cleared
-  exact .advance event (.cleanup effects) (by simp [Scoped])
+  exact .advance event (.cleanup effects) (by simp [Scoped]) (by simpa [Scheduler.physical] using width)
 
 private theorem copy_owner {dst src row : System.Row} (h : dst.copy? src d s n = some row) :
     ∃ old e new, dst.val = .owner e old ∧ row.val = .owner e new ∧ new.size = old.size := by
@@ -114,7 +125,7 @@ private theorem copy_owner {dst src row : System.Row} (h : dst.copy? src d s n =
   obtain ⟨_,_,rfl⟩ := h
   exact ⟨_,_,_,rfl,rfl,by simp; omega⟩
 
-private theorem physical_owner {i : Nat} (slot : slots[i]! = some (.owner token xs))
+theorem physical_owner {i : Nat} (slot : slots[i]! = some (.owner token xs))
     (atIndex : (Scheduler.physical slots banks)[i]? = some row) : ∃ e, row.val = .owner e xs := by
   obtain ⟨inside,rfl⟩ := List.getElem?_eq_some_iff.mp atIndex
   simp only [Scheduler.physical,List.getElem_map,List.getElem_zipIdx,Nat.zero_add,slot]
@@ -183,24 +194,26 @@ theorem bank_step (ran : Scheduler.runBank cfg a w op y n = .ok (next,v)) : Bank
       obtain ⟨_,_,_,_,done⟩ := run
       exact congrArg Prod.fst (Option.some.inj done).symm
     subst b; cases ran
-    exact .advance .save (.same (by simp)) (by simp [Scoped])
+    exact .advance .save (.same (by simp)) (by simp [Scoped]) (execution_width (op := .save bank arg) run)
   | restore dst bank =>
     simp only [Scheduler.runBank,IR.BankOp.model] at ran
     split at ran <;> try contradiction
     rename_i tag rows read
+    have width := execution_width (op := .restore dst bank) read
     cases tag
-    · cases ran; exact .advance .missing (.same (by simp)) (by simp [Scoped])
+    · cases ran; exact .advance .missing (.same (by simp)) (by simp [Scoped]) width
     simp only [if_true] at ran
     split at ran <;> try contradiction
-    cases ran; exact .advance .restored (.same (by simp)) (by simp [Scoped])
+    cases ran; exact .advance .restored (.same (by simp)) (by simp [Scoped]) width
   | views | copy =>
     simp only [Scheduler.runBank,IR.BankOp.model] at ran
     split at ran <;> try contradiction
     rename_i tag rows read
+    first | have width := execution_width (op := .views _ _) read | have width := execution_width (op := .copy _ _ _ _ _) read
     cases tag
     · cases ran
-      first | exact .advance .noView (.same (by simp)) (by simp [Scoped]) |
-        exact .advance .noCopy (.same (by simp)) (by simp [Scoped])
+      first | exact .advance .noView (.same (by simp)) (by simp [Scoped]) width |
+        exact .advance .noCopy (.same (by simp)) (by simp [Scoped]) width
     simp only [if_true] at ran
     split at ran <;> try contradiction
     split at ran <;> try contradiction
@@ -209,10 +222,10 @@ theorem bank_step (ran : Scheduler.runBank cfg a w op y n = .ok (next,v)) : Bank
     simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] at result
     first
     | obtain ⟨length,free⟩ := viewed read input result
-      refine .advance (.viewed input length) (.same (by simp)) ?_
+      refine .advance (.viewed input length) (.same (by simp)) ?_ width
       intro i body op _
       cases op
       exact ⟨_,_,input,free⟩
-    | exact .advance (.copied input (copied read input result)) (.same (by simp)) (by simp [Scoped])
+    | exact .advance (.copied input (copied read input result)) (.same (by simp)) (by simp [Scoped]) width
 
 end Vive.Core.Reference.Interleaving.Hosted

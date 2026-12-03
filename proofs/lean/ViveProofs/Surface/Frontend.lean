@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Compiler.Correspondence.Whole
+import ViveProofs.Surface.RootSelection
 
 /-! The captured-file path used by the standalone coverage query. The signature
     of a translation fixes the original files, host configuration and root.
@@ -157,6 +158,18 @@ private theorem in_table {graph : Checked} (found : graph.findProc? name = some 
 
 namespace Selected
 variable (t : Selected input src catalog root)
+
+/-- This certificate identifies the full ordinary compiler selection. -/
+theorem reachableNamed : input.reachableNamed root = .ok (t.graph, t.named) := by
+  rw [← RootSelection.cached_eq]
+  exact t.prepared
+
+theorem reachable : input.reachable root = .ok t.graph := by
+  rw [Checked.reachable, t.reachableNamed]
+  rfl
+
+theorem specializeRoots : input.specializeRoots [root] = .ok (t.graph, t.named) :=
+  (RootSelection.singleton_iff input root).mpr t.reachableNamed
 
 /-- Both alignments cover every named procedure selected by the compiler. -/
 theorem covered (found : t.graph.findProc? name = some q) :

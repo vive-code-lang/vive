@@ -87,7 +87,7 @@ private fn update_layers job last
   previous = layers(job)?
   put_layers(job, max(previous, last + 1))?
 
-fn mux_vvc_vps src edit pos, cap job -> next
+fn mux_vvc_vps src val pos, cap job -> next
   pos = min(cap, pos + 4)
   max_layer = ff_read_capped(src, edit pos, cap, 6)?
   temporal = ff_read_capped(src, edit pos, cap, 3)?
@@ -188,7 +188,7 @@ private fn subpictures src edit pos, cap ctu width height
         back = (0x100000000 - bits) * (last + 1)
         pos -= min(pos, back)
 
-fn mux_vvc_sps src edit pos, cap job -> next
+fn mux_vvc_sps src val pos, cap job -> next
   pos = min(cap, pos + 8)
   temporal = ff_read_capped(src, edit pos, cap, 3)?
   update_layers job temporal ?

@@ -13,7 +13,7 @@ from .avclient import client_link
 root = str(Path(__file__).resolve().parents[3])
 if root not in sys.path:
     sys.path.insert(0, root)
-from ports.observations import Difference, first_difference, report_failure, run_case
+from core.tools.observations import Difference, first_difference, report_failure, run_case
 
 
 @cache

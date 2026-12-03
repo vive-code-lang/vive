@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <stdio.h>
 
+void binary_rows(void);
 bool vive_after_callback(uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
 bool vive_import_after_write(uint8_t *, size_t, uint64_t, uint64_t *);
 bool vive_point(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
@@ -84,6 +85,7 @@ static void *check_thread(void *argument) {
 }
 
 int main(void) {
+    binary_rows();
     unsigned count = 3;
 #if defined(__linux__) && defined(__x86_64__)
     count = 4;

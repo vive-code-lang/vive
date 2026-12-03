@@ -14,7 +14,7 @@ namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Check
 
 def simple (d : Proc) (a : Facts) : Op → Option Edges
-  | .divmod q r _ d => some ⟨(a.set! q (.data .scalar)).set! r (.data .scalar),
+  | .divmod q r _ d => some ⟨(a.set! q (.data .word)).set! r (.data .word),
       match d with | .lit n => if n == 0 then some a else none | _ => some a⟩
   | .releaseEmpty src => some ⟨a.set! src .vacant,some a⟩
   | .openWindow w => some ⟨a.set! w.dst .bytes,some a⟩
@@ -24,13 +24,13 @@ def simple (d : Proc) (a : Facts) : Op → Option Edges
   | .cmp .. | .boolEq .. | .shas .. | .joinStart | .choice | .byteStore .. => some ⟨a,some a⟩
   | .bank bank => some <| match bank with
     | .save .. => ⟨a,none⟩
-    | .restore dst _ => ⟨a.set! dst (.data .scalar),some a⟩
+    | .restore dst _ => ⟨a.set! dst (.data .word),some a⟩
     | .views i _ | .copy i .. => ⟨a.set! i (.data .owner),some a⟩
     | .cleanup => ⟨clear a (Provider.cleanup d),none⟩
-  | .protocol op => some ⟨match op with | .recvWord _ i => a.set! i (.data .scalar) | _ => a,some a⟩
-  | .load dst .. | .byteLoad dst .. | .octetLoad dst .. | .octetFind dst .. | .lookup dst _ => some ⟨a.set! dst (.data .scalar),some a⟩
+  | .protocol op => some ⟨match op with | .recvWord _ i => a.set! i (.data .word) | _ => a,some a⟩
+  | .load dst .. | .byteLoad dst .. | .octetLoad dst .. | .octetFind dst .. | .lookup dst _ => some ⟨a.set! dst (.data .word),some a⟩
   | .equalViews dst .. | .sfind dst .. | .smask dst .. | .countZeros _ dst _ | .set dst _ | .bin _ dst .. | .select _ dst .. | .len dst _ | .capacity dst _ | .slen dst _ | .scap dst _ =>
-    some { yes := a.set! dst (.data .scalar) }
+    some { yes := a.set! dst (.data .word) }
   | .lendOctets dst _ => some {yes := a.set! dst .bytes}
   | .endLoans xs => some { yes := clear a xs }
   | _ => none
@@ -131,7 +131,7 @@ theorem simple_sound (seen : Matches records args a s)
       · cases read; simp [zero]
       · rfl
     · cases done
-      exact (seen.put q (f := (.data .scalar)) (v := some (.word (n/d))) (Fact.stored .word)).put r (Fact.stored .word)
+      exact (seen.put q (f := (.data .word)) (v := some (.word (n/d))) (Fact.stored .word)).put r (Fact.stored .word)
   case store dst _ _ =>
     obtain ⟨v,_,body⟩ := Result.bind_ok ran
     cases v <;> try cases body

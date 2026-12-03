@@ -28,7 +28,7 @@ fn plane_slide(edit dst, from count)
 
 # Preserve the native forward pass, the all-channel cache snapshot, the
 # second forward pass and the reverse pass, including the one-block delay.
-fn channel job selected same block eof edit samples, delayed
+fn channel job selected same block eof val samples, delayed
   if selected == 0
     guard same == 0 else done
     invoke copy_plane job 0 1 0 0 samples ?
