@@ -32,6 +32,7 @@ import ViveProofs.Scheduling
 import ViveProofs.Specification
 import ViveProofs.Surface
 import ViveProofs.Traversal.Scheduled
+import ViveProofs.Traversal.Stores
 import ViveProofs.Turing
 import ViveProofs.Typing
 import ViveProofs.Wire
