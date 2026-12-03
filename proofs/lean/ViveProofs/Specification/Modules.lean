@@ -49,6 +49,9 @@ theorem ModuleCertificate.input_eq (c : ModuleCertificate files configure) (root
     (c.get root member).translation.input = c.input :=
   Except.ok.inj ((c.get root member).translation.loaded.symm.trans c.admitted)
 
+theorem ModuleCertificate.callable_names (c : ModuleCertificate files configure) : CallableNames c.input :=
+  fromFiles_names c.admitted
+
 /-- Each member name denotes one compiled procedure, including private workers. -/
 theorem ModuleCertificate.distinct (c : ModuleCertificate files configure) : c.roots.Nodup :=
   Inventory.names_unique (fromFiles_unique c.admitted)
@@ -96,6 +99,10 @@ theorem PackageModuleCertificate.input_names (c : PackageModuleCertificate units
     c.input.procs.map (·.decl.name) = Package.procedureNames units :=
   (Package.link_exact c.admitted).1
 
+theorem PackageModuleCertificate.callable_names (c : PackageModuleCertificate units sources identity) :
+    CallableNames c.input :=
+  ⟨Package.link_unique c.admitted,Package.link_methodNames c.admitted⟩
+
 theorem PackageModuleCertificate.distinct (c : PackageModuleCertificate units sources identity) :
     c.roots.Nodup :=
   Inventory.names_unique (Package.link_unique c.admitted)
@@ -134,12 +141,15 @@ theorem ClientModuleCertificate.input_eq (c : ClientModuleCertificate s) (root) 
     (c.get root member).translation.input = c.input :=
   Except.ok.inj ((c.get root member).translation.compiled.symm.trans c.admitted)
 
-theorem ClientModuleCertificate.input_unique (c : ClientModuleCertificate s) :
-    (c.input.program.procs.map (·.decl.name)).Nodup := by
+theorem ClientModuleCertificate.callable_names (c : ClientModuleCertificate s) : CallableNames c.input.program := by
   have loaded : s.compile = .ok c.input := c.admitted
   obtain ⟨provider,_,loaded⟩ := Result.bind_ok loaded
   obtain ⟨_,_,loaded⟩ := Result.bind_ok loaded
-  exact provider.bind_unique loaded
+  exact provider.bind_names loaded
+
+theorem ClientModuleCertificate.input_unique (c : ClientModuleCertificate s) :
+    (c.input.program.procs.map (·.decl.name)).Nodup :=
+  c.callable_names.procedures
 
 theorem ClientModuleCertificate.distinct (c : ClientModuleCertificate s) : c.roots.Nodup :=
   Inventory.names_unique c.input_unique
