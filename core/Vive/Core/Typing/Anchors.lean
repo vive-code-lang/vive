@@ -23,6 +23,7 @@ theorem payload_owns {g : Env} (p : g.payload t tag opening false = some ts) : t
 structure Anchors (r : Record) : Prop where
   projection : r.anchorField.isSome → r.anchor.isSome
   paired : r.pairedFields.isSome → r.anchor.isNone
+  product : r.pairedFields.isSome → r.cases.isEmpty
 
 theorem Anchors.direct (h : Anchors r) (empty : r.anchor = none) : r.anchorField = none := by
   cases f : r.anchorField
