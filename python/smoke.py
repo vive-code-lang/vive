@@ -42,7 +42,7 @@ def exercise(work):
 
     queue = FIXTURES / "packages/queue"
     vive.build(queue, work / "queue.a", kind="static", cc=CC, cache=work / "cache", header=work / "queue.h")
-    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++11", "-I", work, "-I", vive.runtime,
+    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-I", work, "-I", vive.runtime,
                     queue / "client.cc", work / "queue.a", "-o", work / "queue"], check=True)
     subprocess.run([work / "queue"], check=True)
 
