@@ -10,6 +10,7 @@ import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Linked.Authority
 import ViveProofs.CoreSyntax.Protocol.Resolve
 import ViveProofs.CoreSyntax.Linked.LibraryOrigin
+import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -163,7 +164,9 @@ clause in the same interval. `Grant.positions` locates the header
 and grant before the first end marker. `Diagnostics.Captured.restored_grants`
 applies to restored snapshots of standalone physical texts. The guarantee refers
 to the program supplied to the caller’s configuration function.
-`Schemas.Groups.covered` and `Linked.AuthoredWorker.references` give every
+`Layouts.Cuts.direct_iff` and `Layouts.Rules.direct` give the same
+grouped operands and inferred call constraints to ordinary, isolated,
+restricted and tail calls. `Schemas.Groups.covered` and `Linked.AuthoredWorker.references` give every
 named signature group its original frame, selected state and live slots.
 `Schemas.Groups.without_schemas` characterizes layout success on canonical
 inputs with zero schemas by absence of group references.
