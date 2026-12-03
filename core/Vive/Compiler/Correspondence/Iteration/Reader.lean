@@ -15,17 +15,20 @@ private def literal (s : Script) (name : String) : Result Literal := do
 def resolve (s : Script) (loop : Surface.Frame.CountLoop) : Result Range := do
   let operands := Check.OperandScope.ofProc (ValueInputs.bodyScope s.frame)
   let label := fun n => (s.frame.labels.lookup n).elim (throw s!"unknown loop label '{n}'") pure
-  let item ← loop.item.mapM fun
+  let item : Option Item ← loop.item.mapM fun
     | .index dst => do return Surface.Frame.RangeItem.index (← operands.index dst)
     | .byte dst src => do return .byte (← operands.index dst) (← operands.index src)
     | .word dst src => do return .word (← operands.index dst) (← operands.index src)
-  let row ← loop.tables.mapM fun (offsets,payload) => do
-    let some (.index dst) := item | throw "expected a table index"
-    return (⟨dst,← literal s offsets,← literal s payload⟩ : Row)
+  let delivery : Delivery ← match loop.tables,item with
+    | some (offsets,payload),some (.index dst) => do
+      pure (Delivery.row ⟨dst,← literal s offsets,← literal s payload⟩)
+    | some _,_ => throw "expected a table index"
+    | none,some it => pure (.item it)
+    | none,none => pure .counter
   let test ← label loop.test
   let body ← loop.body.elim (pure (test+1)) label
   return ⟨← operands.word loop.first, ← operands.index loop.limit, ← operands.index loop.index,
-    test,body,← label loop.advance,← label loop.stop,item,row⟩
+    test,body,← label loop.advance,← label loop.stop,delivery⟩
 
 def CheckedRange (s : Order.Program) (width : Nat) (loop : Surface.Frame.CountLoop) : Prop :=
   ∃ r, resolve s.script loop = .ok r ∧ Valid r s width

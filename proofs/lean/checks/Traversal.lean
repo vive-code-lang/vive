@@ -72,5 +72,5 @@ fn wrapped(index) -> seen total byte
   if row.issued (declarations.insert row.payload.name {raw with body := raw.body.reverse}) then
     throwError "accepted a reordered literal declaration"
   let wrong := {row with payload := {row.payload with words := #[0]}}
-  if (Iteration.certify {range with row := some wrong} body width).isOk then
+  if (Iteration.certify {range with delivery := .row wrong} body width).isOk then
     throwError "accepted different table contents from the selected worker"
