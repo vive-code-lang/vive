@@ -55,6 +55,7 @@ def sobel_frames():
 
 
 def map_frames():
+    yield Frame("add_ratio", (), struct.pack("<9Q", *range(9)), (), True, struct.pack("<9Q", *range(2, 11)))
     for name, read, write, offset in (("shrink", 4, 2, 0), ("shifted", 4, 2, 3), ("expand", 2, 4, 0)):
         src = bytes((i * 37) % 256 for i in range(4 * 67 + 1))
         after = bytearray(src)

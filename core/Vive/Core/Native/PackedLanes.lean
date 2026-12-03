@@ -136,7 +136,7 @@ private def replayTest (plan : Plan p) (arg : Arg → String) (n : String) : Sca
 
 /-- Execute only complete, disjoint groups. On an exceptional group, preserve
     the last committed indices and status and resume at the checked header. -/
-def render? (plan : Plan p) (place : Nat → String) (arg : Arg → String)
+def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
     (admittedByteLoans : Bool) : Option (String × String) := do
   guard (plan.fittedMap && plan.reductions.isEmpty)
   let (dst, result) ← plan.body.singleStore?
@@ -178,7 +178,7 @@ def render? (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     s!"      {outType} output = {convert (inWidth plan arg .unsigned32 result) outType};"]
   lines := lines ++ byteOrder dst "output"
   lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
-  for (i,v) in plan.writebacks do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"
+  for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"
   for i in plan.cursors do lines := lines.push s!"      {place i} += VV_IEEE_LANES;"
   return (target, String.intercalate "\n" ((lines ++ #["      lane_count -= VV_IEEE_LANES;",
     "    } while (lane_count >= VV_IEEE_LANES);", "  }", "}"]).toList))

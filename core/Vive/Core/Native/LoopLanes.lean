@@ -19,7 +19,7 @@ private def partialBits (plan : Plan p) (r : Reduction) (fitted : Bool) :=
 
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
-private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → String) (admittedByteLoans := false) (namePrefix := "") : String := Id.run do
+private def ordered (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String) (admittedByteLoans := false) (namePrefix := "") : String := Id.run do
   let compact := plan.compactionWidth?
   let groupWidth := compact.getD plan.groupWidth
   let idx := arg (.reg plan.counter)
@@ -72,7 +72,7 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
       lines := lines.push s!"      uint8_t {staged i}[{groupWidth * span.layout.bytes}];"
   let validating := !total && !plan.body.tests.isEmpty
   if validating then lines := lines.push "      uint8_t lane_ok = 1;"
-  for (i,_) in plan.writebacks do lines := lines ++ #[s!"      uint64_t last{i} = 0;"]
+  for (i,_) in writes do lines := lines ++ #[s!"      uint64_t last{i} = 0;"]
   for r in plan.reductions do lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
   if fitted && plan.stridedMapCandidate then
     lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)", "#endif"]
@@ -108,7 +108,7 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
       if plan.body.fields.size > 1 then lines := lines.push "        }"
   for r in plan.reductions do
     lines := lines ++ #[s!"        part{r.slot} = {C.binary r.op.binary (s!"part{r.slot}") (exprs.value plan r.value)};"]
-  for (i,v) in plan.writebacks do lines := lines ++ #[s!"        last{i} = {exprs.value plan v};"]
+  for (i,v) in writes do lines := lines ++ #[s!"        last{i} = {exprs.value plan v};"]
   lines := lines ++ #["      }"]
   if validating then lines := lines.push "      if (!lane_ok) break;"
   unless fitted do
@@ -118,7 +118,7 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
       else
         lines := lines ++ #[s!"      for (uint64_t lane = 0; lane < {groupWidth}; ++lane)",
           s!"        (memcpy)({place span.view}.data + {exprs.index span (some "lane")}, {staged i} + lane * {span.layout.bytes}, {span.layout.bytes});"]
-  for (i,_) in plan.writebacks do lines := lines ++ #[s!"      {place i} = last{i};"]
+  for (i,_) in writes do lines := lines ++ #[s!"      {place i} = last{i};"]
   for r in plan.reductions do
     lines := lines ++ #[s!"      {place r.slot} = {C.binary r.op.binary (arg (.reg r.slot)) (s!"part{r.slot}")};"]
   for i in plan.cursors do lines := lines.push s!"      {place i} += {count};"
@@ -128,16 +128,17 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
 
 /-- A native SIMD version uses only instructions enabled for the translation
     unit. Other targets still consume the checked, ordered lane schedule. -/
-def render (plan : Plan p) (place : Nat → String) (arg : Arg → String)
+def render (plan : Plan p) (discarded : List Nat) (place : Nat → String) (arg : Arg → String)
     (admittedByteLoans := false) (namePrefix := "") (minimum := 0) : String := Id.run do
-  let orderedBody := ordered plan place arg admittedByteLoans namePrefix
+  let writes := plan.writebacks.filter fun (slot, _) => !discarded.contains slot
+  let orderedBody := ordered plan writes place arg admittedByteLoans namePrefix
   let start := place plan.counter
   let stop := arg plan.limit
   let minimum := max minimum (plan.compactionWidth?.getD 0)
   let guardLength := fun (body : String) => if minimum ≤ 1 then body else
     s!"if ({start} < {stop} && {stop} - {start} >= UINT64_C({minimum})) " ++ "{" ++ "\n" ++ body ++ "\n}"
   return guardLength <| if plan.hasFloat then
-    match PackedLanes.render? plan place arg admittedByteLoans with
+    match PackedLanes.render? plan writes place arg admittedByteLoans with
     | some (target,packed) => String.intercalate "\n" ["{", "#if " ++ target, packed, "#else", orderedBody, "#endif", "}"]
     | none => orderedBody
   else orderedBody

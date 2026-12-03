@@ -254,7 +254,7 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
       | some (.ordered plan) => do
         pure (gate ++ (← LoopOrdered.render e plans mode plan (choice.minimumTrips i)) ++ "\n" ++ original)
       | some (.lanes plan) => do
-        pure (gate ++ Statement.text (LoopLanes.render plan e.place e.arg e.admittedByteLoans e.layout.namePrefix (choice.minimumTrips i)) ++ "\n" ++ original)
+        pure (gate ++ Statement.text (LoopLanes.render plan e.discardedDivResults e.place e.arg e.admittedByteLoans e.layout.namePrefix (choice.minimumTrips i)) ++ "\n" ++ original)
       | some (.channels plan) => do
         pure (gate ++ ChannelLoop.render e plan ++ "\n" ++ original)
       | some (.affine plan) => do

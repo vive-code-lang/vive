@@ -200,6 +200,11 @@ instantiate ResizeFields(shrink, u32be, u16le, 4, 2, 0)
 instantiate ResizeFields(shifted, u32be, u16le, 4, 2, 3)
 instantiate ResizeFields(expand, u16be, u32le, 2, 4, 0)
 
+fn add_ratio(edit dst:mutbytes)
+  for i in 0..9
+    x = dst.u64le[8 *% i]
+    dst.u64le[8 *% i] = x +% (8 / 4)
+
 # Update unaligned f32 records in place with a separate stream of unsigned deltas.
 proc add_deltas in src:bytes dst:mutbytes stop:word ok = err =
   locals i:word pos:word offset:word x:word d:word value:f32 delta:f32
