@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Variants.Origin
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.ValuePath
 
 /-! The checked frame supplies the valid tag bound at each prefix,
     even for a value introduced by a separately bound provider. -/
@@ -45,15 +45,32 @@ theorem tag_lt (hit : count? rs ty.referent = some n) (typed_ : Shaped rs (layou
     cases typed_ with
     | reference view => exact below hit view (extracted found)
 
+theorem bounded {q : CheckedProc} {rs : List Record} (width : alternatives? rs q i = some n)
+    (shapes : ValuesAt rs q.decl slots) : Holds i (allTags n) slots := by
+  intro k h
+  obtain ⟨v,seen,val⟩ := Option.bind_eq_some.mp h
+  have got : liveAt slots i = .ok v := by rw [liveAt,seen]
+  simpa using tag_lt width (shapes _ _ got) val
+
 theorem within {p : Checked} {frame : Machine.Frame} (width : alternatives? p.records frame.proc i = some n)
     (cert : Certificate src p root hosted) (resolved : p.findProc? root = some first)
     (input : Inputs p.records first.decl args)
     (state : Provider.Current p policy (Supply p.records) first (entrySlots first args) frame stack) :
-    Holds i (allTags n) frame.slots := by
-  intro k h
-  obtain ⟨v,seen,val⟩ := Option.bind_eq_some.mp h
-  have got : liveAt frame.slots i = .ok v := by rw [liveAt,seen]
-  exact (by simpa using tag_lt width (cert.value resolved input state got) val)
+    Holds i (allTags n) frame.slots :=
+  bounded width (fun _ _ read => cert.value resolved input state read)
+
+theorem path_case {q : CheckedProc} {initial : Slots}
+    (path : ValuePath rs q initial pc s)
+    (fixed : (decisions rs q)[pc]?.join = some take)
+    (site : q.code[pc]? = some (.step (.caseOf i t fs b) y n))
+    (ran : runOp policy s mem (.caseOf i t fs b) = .ok out) : out.ok = take := by
+  obtain ⟨k,read,eq⟩ := examined ran
+  obtain ⟨width,_,_,type_,solved,at_,use_⟩ := issued _ _ site fixed
+  obtain ⟨_,found,known⟩ := Analysis.closed_facts_on_visit (Analysis.forward_closed solved)
+    (bounded type_ path.entry) merged
+    (fun h ⟨⟨_,step⟩,typed_⟩ => next h step (bounded type_ typed_)) path.visits
+  cases Option.some.inj (at_.symm.trans found)
+  exact eq.symm.trans (predicted use_ (known _ read))
 
 theorem observed_case {p : Checked} {q : CheckedProc}
     (cert : Certificate src p root hosted) (resolved : p.findProc? root = some first)
