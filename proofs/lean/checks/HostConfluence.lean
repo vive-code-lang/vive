@@ -38,6 +38,10 @@ run_cmd
   discard <| IO.ofExcept (check files 0 204 #[33,17,33,33,33,33])
   discard <| IO.ofExcept (check files 1 10219 #[33,17,33,40,50,60])
 
+  -- The two children can each give back their buffer on an ordinary return.
+  let refund ← Vive.Compiler.load "../../core/bench/concurrency/owned-channel/outcomes.vive"
+  discard <| IO.ofExcept (select refund "outcomes")
+
   -- Three returns, a launch and a collection take five scheduled turns.
   -- The two explicit calls bring the serial budget to six.
   let empty := "private proc idle in - ok - err -
