@@ -4,9 +4,9 @@ import Vive.Compiler.Correspondence.Iteration.Check
 namespace Vive.Compiler.Correspondence.Iteration
 open Core Reference Frame Frame.Order
 
-theorem privateWord.stable (h : privateWord s i = true) (inserted : allowed s pc op = true) :
+theorem privateSlot.stable (h : privateSlot s i = true) (inserted : allowed s pc op = true) :
     Homes.stable op i = true := by
-  simp only [privateWord,Bool.and_eq_true,List.all_eq_true,Array.all_eq_true] at h
+  simp only [privateSlot,Bool.and_eq_true,List.all_eq_true,Array.all_eq_true] at h
   have aux := (Bool.and_eq_true_iff.mp inserted).1
   unfold transfer at aux
   split at aux
@@ -19,8 +19,8 @@ theorem privateWord.stable (h : privateWord s i = true) (inserted : allowed s pc
     have apart : i ∉ fields := by
       intro yes
       have got := List.all_eq_true.mp aux i yes
-      cases hs : s.frame.slots[i]? <;> simp [hs] at h got
-      simp_all
+      have released : transfer s (.endLoans [i]) := by simpa [transfer] using got
+      simp [released] at h
     simp [Homes.stable,Core.Range.preservesSlot,Core.Range.writtenSlots,apart]
   case h_4 dst src edit =>
     obtain ⟨st,in_,same⟩ := Array.any_eq_true.mp (Bool.and_eq_true_iff.mp aux).2
@@ -90,16 +90,34 @@ theorem test_index (step : Performs g decl policy s (.cmp .lt (.reg i) (.reg b))
     cases done
     exact ⟨x,y,left,right,rfl,rfl⟩
 
-theorem next_index (step : Performs g decl policy s (.bin .add i arg (.lit 1)) sample ok t)
-    (held : readArg s arg = .ok x) : t = s.set! i (some (.word (x+1))) := by
-  cases step with
+theorem binary_words (performed : Performs g d policy s (.bin f dst a b) sample ok t) :
+    ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ t = s.set! dst (some (.word (f.eval x y))) := by
+  cases performed with
+  | primitive raw =>
+    obtain ⟨x,left,more⟩ := Result.bind_ok raw
+    obtain ⟨y,right,done⟩ := Result.bind_ok more
+    cases done
+    exact ⟨x,y,left,right,rfl⟩
   | denied h => contradiction
   | scheduled event => cases event
-  | primitive raw =>
-    obtain ⟨_,found,done⟩ := Result.bind_ok raw
-    cases Except.ok.inj (found.symm.trans held)
-    cases done
-    rfl
+
+theorem next_index (step : Performs g decl policy s (.bin .add i arg (.lit 1)) sample ok t)
+    (held : readArg s arg = .ok x) : t = s.set! i (some (.word (x+1))) := by
+  obtain ⟨_,_,found,unit_,after⟩ := binary_words step
+  cases Except.ok.inj (found.symm.trans held)
+  cases unit_
+  exact after
+
+theorem word_slot (read : readArg s (.reg i) = .ok index) : s[i]! = some (.word index) := by
+  obtain ⟨v,held,done⟩ := Result.bind_ok read
+  cases v <;> cases done
+  simp only [liveAt] at held
+  split at held
+  · cases held
+    by_cases fits : i < s.size
+    · simp_all [getElem!_pos]
+    · simp [Array.getElem?_eq_none (Nat.le_of_not_gt fits)] at *
+  · contradiction
 
 theorem read_index {s : Slots} (inside : i < s.size) (x : UInt64) :
     readArg (s.set! i (some (.word x))) (.reg i) = .ok x := by

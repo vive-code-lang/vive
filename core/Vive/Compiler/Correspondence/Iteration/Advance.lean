@@ -185,6 +185,27 @@ def Range.marks (r : Range) (pc : Nat) (s : Slots) (ok : Bool) (sample : Event) 
   if r.delivery.watches (targetEvent sample) then r.callMarks s sample
   else r.normalMarks pc s ok sample t
 
+theorem Range.opened (picked : r.delivery = .call name)
+    (hit : .begin lo hi ∈ r.marks pc s ok sample t) :
+    ∃ a b, pc = r.seed ∧ readArg s r.first = .ok a ∧ readArg s (.reg r.limit) = .ok b ∧
+      lo = a.toNat ∧ hi = b.toNat := by
+  unfold marks at hit
+  split at hit
+  · unfold callMarks at hit
+    split at hit <;> simp at hit
+  have noRow : r.rowAt pc = none := by simp [Range.rowAt,Range.row,picked]
+  simp only [normalMarks,noRow,directMarks] at hit
+  split at hit
+  · rename_i seed
+    cases x : readArg s r.first <;> cases y : readArg s (.reg r.limit) <;>
+      simp [opening,x,y,Except.toOption] at hit
+    exact ⟨_,_,seed,rfl,rfl,hit⟩
+  split at hit
+  · cases ok <;> cases z : readArg s (.reg r.index) <;> simp [z,delayed,picked] at hit
+  split at hit
+  · cases z : readArg t (.reg r.index) <;> simp [z,Except.toOption] at hit
+  simp [item,picked] at hit
+
 def returnedTo (target : String) : Event → Bool
   | .returned call .. => call.name == target
   | _ => false

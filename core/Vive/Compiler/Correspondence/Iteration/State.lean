@@ -50,7 +50,7 @@ theorem Range.tracks_stable (inv : r.tracks phase s cursor)
 
 theorem Valid.local_keeps (valid : Valid r p width) (inserted : allowed p.script pc op) : r.stableAt op phase := by
   obtain ⟨_,_,_,_,_,_,_,idx,bound⟩ := valid.reserved
-  have keeps : r.stable op := Bool.and_eq_true_iff.mpr ⟨privateWord.stable idx inserted,privateWord.stable bound inserted⟩
+  have keeps : r.stable op := Bool.and_eq_true_iff.mpr ⟨privateSlot.stable idx inserted,privateSlot.stable bound inserted⟩
   cases phase <;> simp only [Range.stableAt,keeps,Bool.true_and]
   case row pending =>
     cases h : r.row with
@@ -60,7 +60,7 @@ theorem Valid.local_keeps (valid : Valid r p width) (inserted : allowed p.script
       have held : onRegister (Homes.stable op) r.first := by
         cases key : r.first with
         | lit _ => rfl
-        | reg i => rw [key] at src; exact privateWord.stable src inserted
-      simp [held,privateWord.stable dst inserted]
+        | reg i => rw [key] at src; exact privateSlot.stable src inserted
+      simp [held,privateSlot.stable dst inserted]
 
 end Vive.Compiler.Correspondence.Iteration

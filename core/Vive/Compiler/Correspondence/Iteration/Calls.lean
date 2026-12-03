@@ -91,7 +91,7 @@ theorem Valid.invocations (valid : Valid r p start.size) (picked : r.delivery = 
 def portion (name : String) (events : List Event) (pre part : List Mark) :=
   ((events.filter (returnedTo name)).drop (positions .binder pre).length).take (positions .binder part).length
 
-private theorem Accounts.during (h : Accounts r p d policy start name events (pre ++ .begin lo hi :: xs ++ post)) :
+theorem Accounts.during (h : Accounts r p d policy start name events (pre ++ .begin lo hi :: xs ++ post)) :
     ∃ visits : List (Occurrence r p d policy start name), visits.map Occurrence.index = positions .binder xs ∧
       visits.map Occurrence.event = portion name events pre xs := by
   obtain ⟨visits,indices,calls⟩ := h

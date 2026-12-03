@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Iteration.Programs
-import Vive.Compiler.Correspondence.Iteration.Calls
+import Vive.Compiler.Correspondence.Iteration.Cells.Order
 import ViveProofs.Surface.Frontend
 
 /-! # Serial range traversal
@@ -33,7 +33,16 @@ import ViveProofs.Surface.Frontend
     checks that each continuing lap passes through one such invocation.
     `CallRange.returned` relates the receipt indices to the actual
     returned-call events in order. `Valid.callPrefix` and
-    `Valid.callExact` select an activation from that history. -/
+    `Valid.callExact` select an activation from that history.
+
+    `Cells.certify` connects those visits to a writable byte view and
+    the caller’s original `first` and `count` arguments. The designated
+    callee receives its key and a one-byte loan at that position. When
+    the parent length fits in a word, `Cells.Certificate.returned`
+    identifies each activation’s consecutive keys starting at `first`,
+    bounded by `count` and the available bytes. Exhaustion accounts for
+    all `count` calls. The [client replay](../checks/TraversalCalls.lean)
+    checks the supplied byte walker and three altered callers. -/
 
 namespace ViveProofs.Traversal
 open Vive.Core Reference Vive.Compiler.Correspondence
