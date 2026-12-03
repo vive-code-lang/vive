@@ -27,6 +27,8 @@ private def word (vs : Vars) (ts : Tokens) : Option (Arg × Tokens) := do
 private def index (vs : Vars) (ts : Tokens) : Option (Nat × Arg × Tokens) := do
   let (i,.symbol "[" :: ts) ← part vs "data" ts | none
   guard (vs.type? i == some .owner)
+  if let some (n,.symbol "]" :: tail) := Vive.C.Owners.Allocation.offset ts then
+    return (i,.lit (n.eval (2^64-1)).toUInt64,tail)
   let (a,.symbol "]" :: ts) ← word vs ts | none
   return (i,a,ts)
 
