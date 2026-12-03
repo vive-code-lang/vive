@@ -29,14 +29,13 @@ private fn store_sample edit dst:mutbytes at mode big value
 private fn emit_sample side:bytes edit dst:mutbytes at mode extension big edit cursor, limit cap padding edit sample, extra width mask_and mask_or shift hybrid minimum maximum post flags float_flags scale exponent edit checksum
   let after crc
   if mode == 2
-    value, after, crc = wv_float_sample(side, edit cursor, .., float_flags, scale, exponent, edit checksum)?
+    value, after, crc = wv_float_sample(side, cursor, .., float_flags, scale, exponent, checksum)?
     goto output
   if extension == 0
     value = sample
     wv_clip_shift(..)?
     goto store
-  effective, low, high, aligned = shift, minimum, maximum, post
-  value, after, crc = wv_integer_sample(side, edit cursor, .., edit effective, hybrid, edit low, edit high, edit aligned, flags, edit checksum)?
+  value, after, crc = wv_integer_sample(side, cursor, ..)?
   output:
   cursor, checksum = after, crc
   store:

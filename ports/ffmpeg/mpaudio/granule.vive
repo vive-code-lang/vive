@@ -33,7 +33,7 @@ fn read_granule main row previous:bytes edit factors work out:mutbytes edit star
   mixed = row[9]
   scfsi = row[19]
   initial = row[16]
-  pos, pre = scalefactors(main, previous, factors, edit start, ..)?
+  pos, pre = scalefactors(main, previous, factors, start, ..)?
   used, coded = quantized(main, row, pos, stop, ..)?
   return stop, pre, used
 

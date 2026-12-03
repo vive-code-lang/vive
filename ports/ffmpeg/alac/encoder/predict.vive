@@ -10,7 +10,7 @@ fn alac_fixed_coefficients edit coeffs:mutbytes -> order quant
     coeffs.u32le[offset] = value
   return 6, 6
 
-fn alac_write_coefficients edit dst:mutbytes, coeffs:bytes edit pos, order quant -> next
+fn alac_write_coefficients edit dst:mutbytes, coeffs:bytes val pos, order quant -> next
   header = quant << 8 | 128 | order
   bits_write(edit dst, edit pos, 16, header)?
   for i in 0..order

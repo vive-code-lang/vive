@@ -33,7 +33,7 @@ fn alac_encode_cookie edit dst, channels depth level capacity rate
   if level
     write dst[18] u8(40, 10, 14)
 
-fn alac_element_header edit dst pos, tag instance samples extra plain -> next
+fn alac_element_header edit dst val pos, tag instance samples extra plain -> next
   select.lt short samples 4096 1 0
   value = (tag << 4 | instance) << 13 | short
   value = (value << 2 | (extra >> 3)) << 1 | plain
@@ -42,13 +42,13 @@ fn alac_element_header edit dst pos, tag instance samples extra plain -> next
     bits_write(edit dst, edit pos, 32, samples)?
   return pos
 
-fn alac_end_packet edit dst pos -> used
+fn alac_end_packet edit dst val pos -> used
   bits_write(edit dst, edit pos, 3, 7)?
   pad = (0 - pos) & 7
   bits_write(edit dst, edit pos, pad, 0)?
   return pos >> 3
 
-fn alac_stereo_header edit dst pos, shift weight -> next
+fn alac_stereo_header edit dst val pos, shift weight -> next
   value = shift << 8 | weight
   bits_write(edit dst, edit pos, 16, value)?
   return pos

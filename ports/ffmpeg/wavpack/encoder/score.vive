@@ -21,7 +21,7 @@ private fn score_sample plane:bytes at big limit edit sum -> prune
   stop:
   prune = 1
 
-fn wv_search_score left right:bytes samples channels edit limit, big -> result
+fn wv_search_score left right:bytes samples channels val limit, big -> result
   guard samples <= 0x7fffffff
   bytes = samples <<% 2
   guard bytes <= left.len

@@ -198,7 +198,7 @@ private fn reduce(edit num den)
 # Emit FFmpeg's progressive C420jpeg / C420mpeg2 spelling, including its
 # redundant XYSCSS extension. Validate the dimensions, ratios and the entire
 # destination capacity before the first write.
-fn write_header edit dst edit width height fn fd an, ad chroma -> written
+fn write_header edit dst val width height fn fd an, ad chroma -> written
   size = size(..)?
   guard fn in 1..2147483648 && fd in 1..2147483648
   reduce(edit fn, edit fd)?

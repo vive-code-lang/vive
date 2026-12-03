@@ -21,7 +21,8 @@ def checkEdits (p : Checked) (entry : CheckedProc) : Result Unit := do
   for (s,i) in entry.decl.args.zipIdx do
     let some (.edit _) := s.binding | continue
     if (s.ty.isScalar && !ScalarInputs.acceptsReadOnly p entry i) || (s.ty matches .named .. | .array ..) then
-      throw s!"'{entry.decl.sourceName}': native export passes edit input '{s.name}' by value. Wrap the call and return the edited value explicitly"
+      let site := s.location.getD entry.decl.location
+      throw s!"{site}: '{entry.decl.sourceName}': native export passes edit input '{s.name}' by value. Use 'val' for a local copy. To expose the edit, export a wrapper that returns the updated value."
 
 private def isSymbol (s : String) : Bool :=
   s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>

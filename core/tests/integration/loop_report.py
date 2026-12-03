@@ -79,6 +79,11 @@ def main():
         assert {s["pc"] for s in sites} == {s["pc"] for s in region["facts"]["spans"] if not ordinary[s["pc"]]}
 
     source = CORE / "tests/integration/typed_lanes/maps.vive"
+    for path, proc in [(TRANSFERS, "scatter"), (source, "mark_rows")]:
+        status, data = report(binary, path, proc, proc, "c")
+        assert status == 0 and any(o["kind"] == "counted" and o["disposition"] == "selected"
+                                   for p in data["profiles"] for o in p["plan"]["offers"]), proc
+
     status, scatter = report(binary, source, "scatter", "scatter", "c")
     assert status == 0
     output = next(o["laneOutput"] for p in scatter["profiles"] for o in p["plan"]["offers"]

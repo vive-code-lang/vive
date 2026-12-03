@@ -127,7 +127,7 @@ private fn get_pair src edit pos, stride -> value
   until !count
   return packed
 
-fn aes3_pack src edit dst, channels bits big edit phase -> out next
+fn aes3_pack src edit dst, channels bits big val phase -> out next
   let pairs stride lane align size first second
   aes_shape .. ?
   guard phase < 192

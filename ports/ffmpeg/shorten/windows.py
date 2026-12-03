@@ -25,7 +25,7 @@ def build(stock, work, native):
     entry = work / "reader.vive"
     entry.write_text("import " + os.path.relpath(HERE / "rice.vive", work.resolve()) + """
 places: word
-fn result src:bytes edit pos, limit width sign -> bits next
+fn result src:bytes val pos, limit width sign -> bits next
   if sign
     raw = shn_sr(src, edit pos, limit, width)?
   else

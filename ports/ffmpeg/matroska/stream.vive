@@ -9,7 +9,7 @@ places: word
 # drain body (4), read time (5), borrow SimpleBlock (6), borrow BlockGroup (7).
 namespace mkv
 
-fn stream_plan edit phase, pos edit segmentEnd clusterEnd stamp, tag width size unknown -> op nextPhase nextSegment nextCluster nextStamp
+fn stream_plan val phase, pos val segmentEnd clusterEnd stamp, tag width size unknown -> op nextPhase nextSegment nextCluster nextStamp
   guard pos <= 0x7fffffffffffffff
   guard width <= 0x7fffffffffffffff -% pos
   data = pos +% width

@@ -135,7 +135,7 @@ private fn sf_plan lsf edit sf, block mixed scfsi intensity initial -> counts wi
   cost = sf_bits(edit costC, edit costW, edit costM)?
   return c, w, s, flag, mask, cost
 
-fn scalefactor_bits lsf edit sf, block mixed scfsi intensity -> required
+fn scalefactor_bits lsf val sf, block mixed scfsi intensity -> required
   let counts widths span pre copy bits
   counts, widths, span, pre, copy, bits = sf_plan(.., 0)?
   required = bits
@@ -193,10 +193,10 @@ private fn read_scales src prev:bytes dst:mutbytes edit pos, part lsf edit sf, b
     goto padding
   return pos, pre
 
-fn scalefactors src prev:bytes dst:mutbytes edit pos, part lsf edit sf, block mixed scfsi intensity initial -> next preflag
+fn scalefactors src prev:bytes dst:mutbytes val pos, part lsf val sf, block mixed scfsi intensity initial -> next preflag
   padded, cap = 0, 0xffffffffffffffff
   read_scales(..)?
 
-fn scalefactors_padded src prev:bytes dst:mutbytes edit pos, lsf edit sf, block mixed scfsi intensity initial cap -> next preflag
+fn scalefactors_padded src prev:bytes dst:mutbytes val pos, lsf val sf, block mixed scfsi intensity initial cap -> next preflag
   part, padded = 0, 1
   read_scales(..)?
