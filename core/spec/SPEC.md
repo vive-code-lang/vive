@@ -1027,8 +1027,16 @@ storage-proc = [ "private" ], "proc", storage-header,
                { storage-directive }, { STORAGE-LINE }, "end", NL ;
 storage-method = [ "private" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
+storage-assembly = "private", "asm", "proc", NAME, storage-signature,
+                   assembly-section, { assembly-section }, "end", NL ;
+assembly-section = "target", assembly-target, NL, { assembly-member, NL } ;
+assembly-target = "x86_64", { X86-FEATURE } | ( "aarch64" | TARGET-MACRO ), { ASM-NAME } ;
+assembly-member = "clobber", { ASM-NAME } | "|", ASM-TEXT ;
 storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GENERIC-NAME,
-                  "c", C-SYMBOL, [ "via", GENERIC-NAME ], storage-signature ;
+                  foreign-target, [ "via", GENERIC-NAME ], [ provider-effect ], storage-signature ;
+foreign-target = "c", C-SYMBOL | "vtable", NAME ;
+provider-effect = "effect", provider-spec | "nowait", provider-spec ;
+provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
 foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape" ] | "transfer", "nounwind" ;
 storage-parallel = "parallel", GENERIC-NAME, { NAME }, "|", GENERIC-NAME, { NAME },
                    "->", LABEL, LABEL, LABEL, LABEL, LABEL, NL ;
@@ -1050,6 +1058,8 @@ storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
 ```
 
 `GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
+
+A `provider-spec` occupies one physical word. `pure` has no operands. A named effect such as `lock.acquire@id:wait` has an ASCII identifier in each dot-separated label component. Its identity and optional wait flag name formal slots in the same provider. Lock and channel transitions determine their own wait behavior. For a custom effect label, `nowait` marks the provider as immediate. [Provider effect reader](../Vive/Frontend/Provider.lean)
 
 A shared reference or typed-slice result slot can append `@origin` or `@left|right` to its type. The origin names and their lifetime obligations are checked under [VC-005](#vc-005).
 
@@ -2307,6 +2317,8 @@ policy-specific cases use binary64 and cover selected exception flags.
 #### Native assembly
 
 A private assembly procedure with no parameters or results can serve as a capability probe. Give it target alternatives containing only architecture and feature requirements. Every alternative omits instructions and clobbers. A granted probe succeeds when an alternative qualifies on the caller’s target. Reference execution and a caller defining `VIVE_DISABLE_ASM` take the refusal edge. [Probe example](../tests/integration/native_assembly/lanes.vive)
+
+In the storage grammar, `ASM-NAME` starts with an ASCII letter or underscore and continues with ASCII letters, digits or underscores. A `TARGET-MACRO` is an `ASM-NAME` beginning with `__`. An `X86-FEATURE` is a feature macro, a CPUID test or a compiler CPU query, as defined below. Each `ASM-TEXT` token holds the verbatim remainder of a physical instruction row after its `|` marker and leading whitespace. The row ends at the following line boundary.
 
 A Core source module may declare a private instruction leaf with `private asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live words, call-scoped `bytes` and `mutbytes`, and fresh word results. Both exits retain the byte loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
 

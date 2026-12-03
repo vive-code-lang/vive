@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Writes
 import ViveProofs.Optimization.BitDemand.Machine
+import ViveProofs.Renderer.Views.Counted.Machine
 import ViveProofs.Renderer.Views.Loans.Resumption
 import ViveProofs.Renderer.Views.Group.Reach
-import ViveProofs.Renderer.Views.Group.Dispatch
+import ViveProofs.Renderer.Views.Group.Scopes
 import ViveProofs.Renderer.Views.Group.Labels
 import ViveProofs.Renderer.Views.Group.Preflight
 import ViveProofs.Renderer.Views.Group.Entering
@@ -36,10 +37,14 @@ def input (b : Bridge f g site xs ws y n) (s : Slots) := entrySlots g.proc (Tran
 
 end
 
+def Received (p : Checked) (q : CheckedProc) (start : Slots) :=
+  ∃ args, FrameOccupancy.Composition.Inputs p.records q.decl args ∧ start = entrySlots q args
+
 structure Current (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
     (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) (loc : String := C.label pc) : Prop where
   member : f ∈ im.all
-  gates : Allowed f.gates start
+  gates : Allowed (f.under loc) start
+  received : Received p f.proc start
   live : C.Views.Control.Attached f.worker loc pc
   typed : Typed.Active p root notes policy f.proc start pc s
   history : Reference.History p policy f.proc start pc s
@@ -63,6 +68,10 @@ inductive Related (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (
   | next (cur : Current im notes policy scope m f start pc s c loc)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.go f.worker ⟨loc,c,m.regions⟩ ls)
+  | inside (cur : Current im notes policy scope m f start pc s c loc)
+      (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
+      (track : CountedLoop.Tracked cursor f.worker ⟨loc,c,m.regions⟩) :
+      Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.inside f.worker ⟨loc,c,m.regions⟩ cursor ls)
   | writing (more : ViveProofs.Optimization.BitDemand.advance cfg.read p policy a ks m = .ok next)
       (final : Related im notes policy scope initial next (C.Views.Program.last w f place lo dst ls)) :
       Related im notes policy scope initial (.next a ks m) (.writing w f place lo dst ls)
@@ -72,9 +81,15 @@ inductive Related (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (
 
 variable {cfg : Fields p root} {im : Image p root sym unit cfg} {m next : Memory} {scope : Addresses}
 
+theorem Related.follow (h : Related im notes policy scope m src base) (link : CountedLoop.Follows base actual) :
+    Related im notes policy scope m src actual := by
+  cases link with
+  | same => exact h
+  | active track => cases h with | next cur stack edit => exact .inside cur stack edit track
+
 theorem Current.after (cur : Current im notes policy scope m f start pc s c loc) (edit : Confined scope m next) :
     Current im notes policy scope next f start pc s c loc :=
-  ⟨cur.member,cur.gates,cur.live,cur.typed,cur.history,cur.pins,cur.normalized,cur.storage.after edit,cur.permits⟩
+  ⟨cur.member,cur.gates,cur.received,cur.live,cur.typed,cur.history,cur.pins,cur.normalized,cur.storage.after edit,cur.permits⟩
 
 theorem Stack.after (stack : Stack im notes policy scope m f start ks ls) (edit : Confined scope m next) :
     Stack im notes policy scope next f start ks ls := by

@@ -2,6 +2,7 @@
 import ViveProofs.Concurrency.Communication.Service.Check
 import ViveProofs.Concurrency.Communication
 import Vive.Compiler.Reference
+import Vive.Compiler.Service.Run
 
 /-! The service ABI prepares vacant arguments and initial grants, and
     encodes the terminal words, banks, FIFO and transaction receipts
@@ -17,17 +18,7 @@ open Waiting (Recurrent)
 open FrameOccupancy.Composition (Inputs)
 open Runnable (grants)
 
-def args (q : CheckedProc) : Slots := Array.replicate q.decl.args.length none
-def memory (p : Checked) : Memory := {regions := p.byteData.map ByteArray.mk}
-
-def text (q : CheckedProc) (out : Scheduler.Outcome) (ok : Bool) (slots : Slots) :=
-  let rows := (Scheduler.physical slots out.banks).take q.decl.args.length
-  Vive.Runtime.Service.observe (grants q) ok ((rows,out.held.1.2),out.held.2) out.protocols
-
-def encode (q : CheckedProc) (out : Scheduler.Outcome) : Result String :=
-  match out.stop with
-  | .fault message => .error message
-  | .returned b slots => .ok (text q out b slots)
+export Vive.Compiler.Service.Launch (args memory text encode)
 
 def input (p : Checked) (q : CheckedProc) : Input (Result String) :=
   ⟨p,Runnable.boot q (args q) (memory p),encode q⟩

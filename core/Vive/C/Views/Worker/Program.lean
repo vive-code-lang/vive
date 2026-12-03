@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Dispatch
+import Vive.C.Views.Tiling.Run
 
 /-! Interpret calls in a supplied unit. Each activation owns its
     local words and descriptors. The heap is shared across the
@@ -15,6 +16,7 @@ structure Saved where
 
 inductive Next where
   | go (worker : Worker) (f : Frame) (stack : List Saved)
+  | inside (worker : Worker) (f : Frame) (c : Counted.Cursor) (stack : List Saved)
   | writing (worker : Worker) (f : Frame) (place : Scalar.Place) (lo : UInt64) (finish : String) (stack : List Saved)
   | stop (ok : Bool) (slots : Slots) (heap : Heap)
   | undefined
@@ -52,21 +54,41 @@ def ordinary (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (ho
     | .returned ok s m => leave ok s m stack
     | .undefined => .undefined
 
+def inside (w : Worker) (f : Frame) (c : Counted.Cursor) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
+  match c.step w.vars f host with
+  | some (next,some cursor) => .inside w next cursor stack
+  | some (next,none) => .go w next stack
+  | none => .undefined
+
+def startLoop (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host)
+    (loop : Counted.Loop) (opened : Option (Option Counted.Cursor)) : Next :=
+  match opened with
+  | none => .undefined
+  | some none => ordinary find w {f with label := loop.gate.no} stack host
+  | some (some c) => inside w {f with label := loop.head} c stack host
+
+def decideBranch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host)
+    (chosen : Option String) : Next :=
+  match chosen with
+  | none => .undefined
+  | some label => ordinary find w {f with label} stack host
+
 /-- One instruction includes any dispatch at its entry. The
     selected physical label executes with the same frame and heap. -/
 def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
-  | some (.gate t) =>
-    match t.choose (lookup w.vars f.slots) with
-    | none => .undefined
-    | some label => ordinary find w {f with label} stack host
+  | some (.tiled s) => startLoop find w f stack host s.loop (s.open? (lookup w.vars f.slots))
+  | some (.counted t) => startLoop find w f stack host t (t.open? (lookup w.vars f.slots))
+  | some (.gate t) => decideBranch find w f stack host (t.choose (lookup w.vars f.slots))
+  | some (.bounded b) => decideBranch find w f stack host (b.choose (lookup w.vars f.slots))
   | _ => ordinary find w f stack host
 
 def runFrom (find : Resolver) (host : ByteIO.Host) : Nat → Next → Status
   | _,.stop ok s m => .returned ok s m
   | _,.undefined => .undefined
-  | 0,.go _ f _ | 0,.writing _ f .. => .running f
+  | 0,.go _ f _ | 0,.inside _ f .. | 0,.writing _ f .. => .running f
   | n+1,.go w f stack => runFrom find host n (advance find w f stack host)
+  | n+1,.inside w f c stack => runFrom find host n (inside w f c stack host)
   | n+1,.writing w f place lo finish stack => runFrom find host n (last w f place lo finish stack)
 
 def execute (find : Resolver) (fuel : Nat) (w : Worker) (f : Frame) (stack : List Saved)

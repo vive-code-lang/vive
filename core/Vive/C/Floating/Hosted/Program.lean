@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Floating.Program
-import Vive.C.Floating.Ambient.Definitions
+import Vive.C.Floating.Hosted.Services
 
 /-!
 # A mixed C call stack with synchronous numeric handlers
@@ -24,13 +24,13 @@ structure Pending where
   parents : List Saved
   memory : Store
   call : Scalar.Invocation
-  handler : Ambient.Handler
+  handler : Handler
 
 def pending (texts : List String) : State → Option Pending
   | .running w cur parents => do
     let some (.call site) := w.fetch cur.label | none
     guard ((Program.resolve texts site.symbol).isNone)
-    let h ← Ambient.resolve texts site.symbol
+    let h ← resolve texts site.symbol
     return ⟨w,parents,cur.store,site,h⟩
   | _ => none
 
@@ -39,11 +39,11 @@ abbrev Pending.input (q : Pending) := q.call.transferred q.handler.params q.call
 def Pending.restore (q : Pending) (ok : Bool) (ret : Store) : State :=
   .running q.caller ⟨q.call.exit ok,q.call.restore q.caller.address q.memory ret⟩ q.parents
 
-def Pending.step (q : Pending) (host : IEEE.Ambient.Formula.Host σ) (st : σ) (next : State) (after : σ) :=
+def Pending.step (q : Pending) (host : Services σ) (st : σ) (next : State) (after : σ) :=
   q.call.accepts q.handler.params q.caller.address q.memory ∧
     ∃ ok ret, q.handler.Run host q.input st ok ret after ∧ next = q.restore ok ret
 
-def Step (texts : List String) (platform : Platform) (host : IEEE.Ambient.Formula.Host σ)
+def Step (texts : List String) (platform : Platform) (host : Services σ)
     (current : State) (st : σ) (next : State) (after : σ) :=
   match current with
   | .running .. =>
@@ -52,7 +52,7 @@ def Step (texts : List String) (platform : Platform) (host : IEEE.Ambient.Formul
     | none => next = Program.step (Program.resolve texts) platform current ∧ after = st
   | _ => False
 
-inductive Trace (texts : List String) (platform : Platform) (host : IEEE.Ambient.Formula.Host σ) :
+inductive Trace (texts : List String) (platform : Platform) (host : Services σ) :
     Nat → State → σ → State → σ → Prop where
   | refl : Trace texts platform host 0 x st x st
   | step (first : Step texts platform host x st y next) (tail : Trace texts platform host n y next z final) :

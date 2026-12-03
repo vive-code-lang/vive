@@ -6,6 +6,7 @@ import ViveProofs.ABI.Tuple.Services
 import ViveProofs.ABI.Document
 import ViveProofs.ABI.Aggregates
 import ViveProofs.ABI.Mapped.Host.Profile
+import ViveProofs.ABI.Mapped.Owners.Receipts
 import ViveProofs.ABI.Packages.Execution
 
 /-! # Public native calling conventions

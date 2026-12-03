@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.FloatingC.Group.Budget
-import Vive.Core.Native.FloatingC.Ambient.Catalog
+import Vive.Core.Native.FloatingC.Hosted.Leaf
 import Vive.C.Floating.Hosted.Program
 
 /-!
@@ -20,7 +20,7 @@ open Flow (Request)
 variable {p : Checked} {u : C.TranslationUnit} {f : Member p u}
 
 structure Site (f : Member p u) (r : Request) where
-  leaf : Ambient.Leaf p u.definitions r.name r.site.symbol
+  leaf : Leaf p u r.name r.site.symbol
   terminal : C.Floating.Program.resolve u.definitions r.site.symbol = none
 
 abbrev Site.wiring (s : Site f r) : Wiring.Layout :=

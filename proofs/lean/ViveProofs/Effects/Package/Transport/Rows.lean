@@ -25,7 +25,7 @@ private theorem carries (m : Interface) : Carries "functions" (toJson (rows m)) 
     Carries "module" (.str m.name) m.api ∧ Carries "package" (.str m.package) m.api := by
   refine ⟨?_,?_,?_⟩
   all_goals
-    unfold Interface.api
+    unfold Interface.api Interface.encode
     dsimp only [Id.run,bind,pure]
     repeat' first | apply append_when | apply set_when | decide
     refine ⟨Json.object _,?_⟩

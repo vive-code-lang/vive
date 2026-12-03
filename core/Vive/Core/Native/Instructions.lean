@@ -6,6 +6,7 @@ import Vive.Core.ValueInputs
 import Vive.NativeViews
 import Vive.Std.Native
 import Vive.Core.Native.CallOperands
+import Vive.Core.Check.Refusals
 import Vive.Core.CallEffects
 import Vive.Core.Parallel.Site
 import Vive.Core.Native.Operands
@@ -49,6 +50,17 @@ private abbrev cond := C.branch
 def Instructions.finiteFmaTarget := Target.speed ++ " && VV_HAS_BUILTIN(__builtin_elementwise_fma) && VV_HAS_BUILTIN(__builtin_reduce_or)"
 
 def Instructions.binExpr (namePrefix : String) (op : Bin) (x y : String) := C.binary op x y namePrefix
+
+/-- C guarantees at least 65535 for SIZE_MAX. A larger literal offset
+    can exceed the target's largest array. Convert it to size_t in the
+    runtime helper after the logical bounds check. -/
+def Instructions.wordIndex (offset : Arg) (spelling : String) :=
+  match offset with
+  | .lit n => if n.toNat < 65535 / 8 then spelling else s!"vv_word_index({spelling})"
+  | .reg _ => spelling
+
+def Instructions.defaultIndex (n : Nat) :=
+  wordIndex (.lit n.toUInt64) s!"UINT64_C({n})"
 
 private def elemType (e : Emitter) (i : Nat) : Result Ty := do
   match ← e.typeAt i with
@@ -208,6 +220,11 @@ def PlaceMove.render (t : PlaceMove) (layout : Layout) : String :=
   let exchange := t.banks.elim "" fun (a,b) => s!"vive_swap_banks({a}, {b}); "
   exchange ++ layout.transfer t.ty t.destination t.source
 
+/-- With no body, only a sealed worker's published exit can rule out refusal.
+    This affects the reply, never the caller's window preflight or fault cleanup. -/
+def refusalTarget (d : Proc) (yes no : Nat) :=
+  if d.fixedExit #[] then yes else no
+
 def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (callee : CheckedProc)
     (name : String) (args : List Nat) (windows : List CallWindow) (operands : Array String × Array String) : Result Statement := do
   let (actuals,guards) := operands
@@ -225,6 +242,7 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
   if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !direct then
     let selected := "vv_finite_inputs ? " ++ target ++ "_finite" ++ arguments ++ " : " ++ invocation
     return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
+  let no := refusalTarget callee.decl yes no
   let channel := callee.decl.capabilities.entry.ends
   if !e.proc.decl.body[pc]!.tailCall && (channel.tx || channel.rx) then
     let fault : Statement ← if e.faulty.contains name then do
@@ -422,8 +440,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let allocation := if defaults.isSome then "vv_owner_overwrite" else "vv_owner_new"
     let allocate := s!"{allocation}(&{r i}, {a n})"
     let zeros := (defaults.getD []).map fun (lo,hi) =>
-      if hi == lo+1 then s!"{r i}.data[{lo}] = 0;"
-      else s!"(memset)({r i}.data + {lo}, 0, {hi-lo} * sizeof(uint64_t));"
+      if hi == lo+1 then s!"{r i}.data[{defaultIndex lo}] = 0;"
+      else s!"(memset)({r i}.data + {defaultIndex lo}, 0, {defaultIndex (hi-lo)} * sizeof(uint64_t));"
     if e.banked then
       let test := s!"vive_allocation_allowed({e.bank i}, {a n}) && {e.bank i}->next != UINT64_MAX && " ++ allocate
       return guarded test (String.intercalate " " (zeros ++ [s!"vv_issue_owner({e.bank i}, &{r i});"]))
@@ -436,12 +454,12 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if e.banked then return guarded (s!"vive_allocation_allowed({e.bank i}, {words.length}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vv_issue_owner({e.bank i}, &{r i});"
     return cond allocate yes no
   | .store i idx val =>
-    let write := r i ++ ".data[" ++ position idx ++ "] = " ++ a val ++ ";"
+    let write := r i ++ ".data[" ++ wordIndex idx (position idx) ++ "] = " ++ a val ++ ";"
     return elementAccess (position idx ++ " < " ++ r i ++ ".len") write
   | .load dst i idx =>
     let src ← e.contents i
     let (test,read) := e.storageLoad pc op (position idx ++ " < " ++ src ++ ".len")
-      (r dst) (src ++ ".data[" ++ position idx ++ "]")
+      (r dst) (src ++ ".data[" ++ wordIndex idx (position idx) ++ "]")
     return elementAccess test read
   | .octetFind dst src needle reverse =>
     let view := r src

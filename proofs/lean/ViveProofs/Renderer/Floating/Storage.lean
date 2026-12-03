@@ -44,7 +44,7 @@ def install (addr : Address) (store : Store) (dst : Place) (v : Option Reference
   | none => store
   | some n => put store (addr dst) ⟨n.ty, some n.val, true⟩
 
-private theorem Represents.load (rep : Represents h addr store slots) (stored : slots[i]? = some (some v))
+theorem Represents.load (rep : Represents h addr store slots) (stored : slots[i]? = some (some v))
     (encoded : representation v = some n) :
     ∃ place, h.place i = some place ∧ Eval (lookup addr store) (.load (.outer place)) n.ty n.val := by
   obtain ⟨place, cell, home, found, ty, bits⟩ := rep i v n stored encoded

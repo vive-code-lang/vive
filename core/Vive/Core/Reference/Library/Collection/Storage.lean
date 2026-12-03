@@ -6,7 +6,7 @@ import Vive.Core.Reference.Library.Adapter.Payload
     remember their underlying array and their absolute endpoints. -/
 namespace Vive.Core.Reference.Library.Collection
 
-inductive Form where | buffer | sparse | slice | compact
+inductive Form where | buffer | sparse | slice | compact | owner | span | bytes
   deriving DecidableEq
 
 abbrev Store : Form → Type
@@ -14,22 +14,29 @@ abbrev Store : Form → Type
   | .sparse => Array (Option Value)
   | .slice => Subarray Value
   | .compact => Nat × Compaction Value
+  | .owner => Nat × Array UInt64
+  | .span => Subarray UInt64
+  | .bytes => ByteView
 
 namespace Store
 def blank : (f : Form) → Store f
   | .buffer => (0,#[]) | .sparse => #[] | .slice => #[].toSubarray | .compact => (0,.startAt #[] 0)
+  | .owner => (0,#[]) | .span => #[].toSubarray | .bytes => default
 def count (rows : Array (Option Value)) := (rows.toList.filterMap id).length
 def len : {f : Form} → Store f → Nat
   | .buffer,b => b.2.size | .sparse,b => count b | .slice,b => b.size | .compact,b => b.2.pending.size
+  | .owner,b => b.2.size | .span,b => b.size | .bytes,b => b.length
 def cap : {f : Form} → Store f → Nat
   | .buffer,b => b.1 | .sparse,b => b.size | .slice,b => b.size | .compact,b => b.1
+  | .owner,b => b.2.size | .span,b => b.size | .bytes,b => b.length
 def slice (s : Subarray Value) := Value.slice s.array s.start s.stop
 def raw : {f : Form} → Store f → Value
   | .buffer,b => .buffer b.1 b.2 | .sparse,b => .indexed (count b) b
   | .slice,b => slice b | .compact,b => .compact b.1 b.2
+  | .owner,b => .owner b.1 b.2 | .span,b => .span b | .bytes,b => .byteView b
 def range : {f : Form} → Store f → Subarray Value
   | .buffer,b => b.2.toSubarray | .slice,b => b | .compact,b => b.2.pending.toArray.toSubarray
-  | .sparse,_ => #[].toSubarray
+  | _,_ => #[].toSubarray
 def get : {f : Form} → Store f → Nat → Option Value
   | .sparse,rows,i => (rows[i]?).join
   | _,s,i => (range s)[i]?
@@ -38,7 +45,13 @@ def part {f : Form} (s : Store f) (i n : Nat) :=
   let v := range s
   Value.slice v.array (v.start+i) (v.start+i+n)
 
-theorem length {f : Form} (s : Store f) (dense : f ≠ .sparse) : (range s).size = len s := by
+def dense : Form → Bool | .buffer | .slice | .compact => true | _ => false
+def words : {f : Form} → Store f → Subarray UInt64
+  | .owner,b => b.2.toSubarray | .span,b => b | _,_ => #[].toSubarray
+def bytes : {f : Form} → Store f → ByteView | .bytes,b => b | _,_ => default
+def wordPart {f : Form} (s : Store f) (i n : Nat) := Value.span ((Span.project (words s) i n).getD #[].toSubarray)
+def bytePart {f : Form} (s : Store f) (i n : Nat) := Value.byteView (((bytes s).window i n).getD default)
+theorem length {f : Form} (s : Store f) (dense : dense f) : (range s).size = len s := by
   cases f <;> try contradiction
   all_goals simp [range,len,Array.toSubarray,Subarray.size,Compaction.pending_size,Compaction.pending_toArray]
 

@@ -18,7 +18,7 @@ def moves (label : String) : Instr → Prop
 instance : Decidable (moves l i) := by unfold moves; split <;> infer_instance
 
 def Scope.len (s : Scope) (a : Nat) (e : Expr) :=
-  (s.home a).map (fun p => Expr.load (.outer (.field p "len"))) = some e
+  (s.kind a).descriptor ∧ (s.home a).map (fun p => Expr.load (.outer (.field p "len"))) = some e
 
 instance : Decidable (Scope.len s a x) := by unfold Scope.len; infer_instance
 

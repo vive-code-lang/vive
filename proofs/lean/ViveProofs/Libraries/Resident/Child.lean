@@ -58,7 +58,7 @@ def Compares (p : Checked) (q : CheckedProc) (w : Window) :=
     Returns p pol fuel (Machine.frame q (w.cmpArgs xs i j none)) m r.isSome (w.cmpArgs xs i j r) m ∧
       Response w (w.read xs i) (w.read xs j) r
 
-theorem Layout.compares (g : Layout p q) (cmp : Policy p g.view_.cmp.proc w) : Compares p q w := by
+theorem Layout.compares (g : Layout p q) (cmp : Callable p g.view_.cmp.proc w g.view_.fallible) : Compares p q w := by
   intro pol m xs valid i j a b
   obtain ⟨fuel,r,ran,post⟩ := g.view_.compares cmp pol m xs valid i j a b
   have result_ : ∃ n, Returns p pol n (Machine.frame q (w.cmpArgs xs i j none)) m r.isSome (w.cmpArgs xs i j r) m := by

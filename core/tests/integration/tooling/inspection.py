@@ -122,6 +122,14 @@ def check():
     native, = query("coverage", "bench/foreign/writable-view/writes.vive", "joined")["exports"]
     assert all(native["proofs"][k]["status"] == "conditional"
                for k in ("hostedExecution", "byteAuthority", "workerSeparation", "scheduledBounds")), native
+    assert nested["proofs"]["workerService"]["status"] == "proved"
+    supplied = native["proofs"]["workerService"]
+    assert supplied["status"] == "conditional" and supplied["service"]["providers"] == ["zero"]
+    rows = query("coverage", "design/protocol-obligations/fifo-progress/stranded-join.vive", "--entries")["exports"]
+    stranded = next(row for row in rows if row["procedure"] == "main")
+    blocked = stranded["proofs"]["workerService"]
+    assert blocked["status"] == "refuted" and blocked["service"]["stockTurns"] == 9
+    assert [w["procedure"] for w in blocked["service"]["blockedWorkers"]] == ["receive"]
     for source, entry in (("place_values/values.vive", "nested_loan"), ("typed_modules/consumer.vive", "exercise")):
         scoped, = query("coverage", "tests/integration/" + source, entry)["exports"]
         assert all(scoped["proofs"][k]["status"] == "proved" for k in ("referenceFrame", "byteAuthority")), scoped

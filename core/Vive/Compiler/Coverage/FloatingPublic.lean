@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Coverage.FloatingHosted
 import Vive.Compiler.RenderedFloating.Export
 import Vive.Compiler.Correspondence.Conversion.Floating
 import Vive.Compiler.Correspondence.Conversion.Unsigned
@@ -103,6 +104,7 @@ private def describe (a : Artifact graph root action) : Value :=
 def floatingExport? (graph : Checked) (q : CheckedProc) (public_ : Thunk (Result C.Export))
     (optimized : Thunk (Result Checked)) : Option Value := do
   guard (RenderedFloating.Group.usesFloating graph q && q.decl.args.all (fun s => (Native.FloatingC.Workers.storage s.ty).isSome))
+  if let some report := mixedPublic? graph q.decl.name public_ optimized then return report
   match RenderedFloating.Export.read graph q.decl.name public_.get optimized with
   | .ok a => return describe a
   | .error e =>

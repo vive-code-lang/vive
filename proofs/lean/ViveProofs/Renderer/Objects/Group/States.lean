@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Group.Restore
+import Vive.Core.Native.ObjectC.Locals.Location
 import ViveProofs.Renderer.Objects.Group.Reach
 
 namespace ViveProofs.Renderer.Objects.Group
@@ -30,6 +31,7 @@ structure Current (im : Image p root sym u) (notes : Core.Typing.Notes) (policy 
   typed : Typed.Active p root notes policy f.proc start pc s
   history : Reference.History p policy f.proc start pc s
   store : Match (im.context f) base m s c
+  signal : ObjectC.Locals.Signal (im.context f) c (needs f.worker pc)
 
 /-- A suspended invocation retains its live storage with respect to
     the *current* heap. Its values may describe byte ranges edited by
@@ -56,7 +58,7 @@ theorem Stack.after (st : Stack im notes policy base m f start ks ls) (valid : K
   induction st with
   | root => exact .root
   | push e site cur prep older ih =>
-    exact .push e site ⟨cur.member,cur.typed,cur.history,valid cur.store⟩ prep ih
+    exact .push e site ⟨cur.member,cur.typed,cur.history,valid cur.store,cur.signal⟩ prep ih
 
 theorem frame (g : Member p u) (st : Store g.worker.worker.params.length (g.scope req) base m args c) :
     Match (g.scope req) base m (entrySlots g.proc args) (c ++ Array.replicate g.worker.worker.locals.length none) := by

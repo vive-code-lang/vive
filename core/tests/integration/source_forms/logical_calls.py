@@ -92,7 +92,7 @@ fn caller(x) -> value accepted input
             entry.write_text(text)
             proc = subprocess.run([CORE / ".lake/build/bin/vive", "check", entry], capture_output=True)
             assert proc.returncode == 1 and b"requires import" in proc.stderr, proc.stderr
-            reader.write_text("import proc choose\n" + body)
+            reader.write_text("import\tproc\tchoose\n" + body)
         fn = export(folder, text, [WORD])
         assert observe(fn, 0) == (99, 0, 0)
         assert observe(fn, 4) == (5, 1, 4)

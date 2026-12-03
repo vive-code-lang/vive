@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Report
+import ViveProofs.Libraries.Authored.Chunks
 
 /-!
 # Authored Core library contracts
@@ -68,6 +69,32 @@ and `Window.moves` gives its remaining length. `Handle.retain` and
 order of auxiliary releases. These laws use natural-number bounds when
 converting stored words to positions. The raw rules provide each exit
 frame even when a caller supplies invalid endpoints.
+
+For the two-ended chunk iterator, load `core/std/slice_chunks.vive`
+and call `ChunkFamily.certify` with its inventory, element type and
+exact-width flag. The result retains the source queries and proofs for
+both orientations and both step procedures. `Family.traversal` starts
+with the actual returned token. For any mix of front and back calls
+long enough to exhaust it, the emitted windows account for each
+position of the starting interval exactly once. `Chunks.remainder_exact`
+identifies the fixed excluded portion of an exact-width partition.
+`Rows.create_exact`, `row_exact` and `Grid.cover` describe indexed
+rows and their remainder. `Sliding.step_exact` identifies the window
+at each legal start of an overlapping traversal. The ranged mutable
+owner satisfies `Take.create_exact` and `Take.close_exact`.
+
+For allocating constructors, use `Catalog.Allocation.tree`, `list`,
+`vector`, `text` or `row`. Each rule returns a certificate for a
+`Construction.Plan` defined using natural-number counts. Its preflight
+checks the representable arena size, row-width product or byte
+capacity. `Text.least` identifies the least eight-byte aligned size
+at or above the requested byte capacity. `Bundle.firstDenied`
+identifies the longest granted prefix. `Plan.acquired` identifies
+the published owner and each charge. `Plan.refused` gives the exact
+input frame and original outstanding capacity after any refusal.
+`Bundle.rollback` identifies the final memory after a denied request,
+including its attempt index and newly released word owners in reverse
+acquisition order.
 
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization

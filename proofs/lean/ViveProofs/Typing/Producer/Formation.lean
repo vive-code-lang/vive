@@ -15,13 +15,15 @@ def forms (g : Env) (op : Op) := decide (Applicable g op ∧ Check.Produces g op
 
 def FormedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
   let g := env p q.decl plan
-  LinkedBody q ∧ MergeableFrame g.slots (entry g) ∧ Every q.code (forms g) ∧ AggregateBody g q.code
+  LinkedBody q (supported p q plan) ∧ MergeableFrame g.slots (entry g) ∧ Every q.code (forms g) ∧ AggregateBody g q.code
 
-theorem formed_plan (p : Checked) (q : CheckedProc) (a b : CallFrame.Plan) :
-    FormedBody p q a = FormedBody p q b := by
-  have same : localRegistry (env p q.decl a) = localRegistry (env p q.decl b) := rfl
-  simp only [FormedBody,AggregateBody,same]
-  rfl
+theorem FormedBody.any (f : FormedBody p q) : FormedBody p q plan := by
+  obtain ⟨linked,init,ops,fields⟩ := f
+  rw [supported_empty] at linked
+  refine ⟨linked.more Supply.Includes.empty,init,ops,?_⟩
+  have same : localRegistry (env p q.decl {}) = localRegistry (env p q.decl plan) := rfl
+  simp only [AggregateBody,same] at fields
+  exact fields
 
 instance : Decidable (FormedBody p q plan) := by unfold FormedBody; infer_instance
 
@@ -85,8 +87,8 @@ private theorem FormedBody.uniform (ok : FormedBody p q plan) (sent : Issued q c
   · intro s hit; exact sent.start ok.1.1 hit
   · intro pc s op r y n at_ raw map
     exact links.feasible sent ok.1.2.1 best (uniform_fact at_) r raw map
-  intro pc s op r y n row held a b _ _ map fit ran
-  exact ok.1.action sent links r map (ok.instruction map).1 (ok.aggregate map) s row fit.1 ran
+  intro pc s op r y n row held a b _ raw map fit ran
+  exact ok.1.action sent links r raw map (ok.instruction map).1 (ok.aggregate map) s row fit.1 ran
 
 theorem next_fact (best : PrincipalFacts g code facts) (at_ : facts pc = some pt.vacancy)
     (fetch : code[pc]? = some ins) (next : Next g pc pt ins k out) :

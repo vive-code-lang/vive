@@ -19,6 +19,9 @@ private def shape (r : Names) (env : Params) : Ty → Recipe
   | .ref ty => fun id => (shape r env ty id).ref
   | .named type args => r type (shapes r env args)
   | .var a => (env.lookup a).getD object
+  | .owner => view .owner
+  | .span => view .span
+  | .bytes | .mutbytes => view .bytes
   | .buf _ => view .buffer
   | .slots _ => view .sparse
   | .slice _ => view .slice

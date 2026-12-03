@@ -17,7 +17,7 @@ theorem Unplaced.partition (h : Unplaced c) (dst : Nat) (args : List Nat) : Chec
   rename_i x xs
   simp [h x]
 
-private theorem eachM {xs : List α} {f : α → Result Unit} {u : Unit} (h : xs.forM f = .ok u) :
+theorem eachM {xs : List α} {f : α → Result Unit} {u : Unit} (h : xs.forM f = .ok u) :
     ∀ x ∈ xs, f x = .ok () := by
   induction xs with
   | nil => simp

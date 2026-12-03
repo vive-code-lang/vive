@@ -19,14 +19,13 @@ namespace ViveProofs.Renderer.Floating.Hosted
 
 open Vive.Core Reference
 open Native.FloatingC.Hosted (Image)
-open Vive.IEEE.Ambient.Formula (Host)
 open Vive.C.Floating (Platform)
 
 variable {p : Checked} {u : Vive.C.TranslationUnit} (img : Image p name sym u)
 
 abbrev Inputs := Flow.Arguments img.root.view
 
-def SourceResult (policy : RunPolicy) (host : Host σ) (args : Slots)
+def SourceResult (policy : RunPolicy) (host : Environment p σ) (args : Slots)
     (m : Memory) (start : σ) (ok : Bool) (values : Slots) (stop : σ) :=
   ∃ s, Execution p policy host (Machine.frame img.proc args) [] m start (.returned ok s) m stop ∧
     visible img.proc.decl s = values
@@ -34,10 +33,12 @@ def SourceResult (policy : RunPolicy) (host : Host σ) (args : Slots)
 def begin (args : Slots) : Vive.C.Floating.Program.State :=
   .running img.worker ⟨img.worker.entry, Renderer.Floating.initial img.worker args⟩ []
 
-def TargetResult (platform : Platform) (host : Host σ) (args : Slots)
+def TargetResult (platform : Platform) (host : Environment p σ) (args : Slots)
     (start : σ) (ok : Bool) (values : Slots) (stop : σ) :=
   ∃ n store, Trace u platform host n (begin img args) start (.returned ok store) stop ∧
     observed img.proc.decl ok store = values
+
+variable {host : Environment p σ}
 
 theorem worker_iff (args : Inputs img xs) (model : Compatible img platform) :
     TargetResult img platform host xs start ok values stop ↔ SourceResult img policy host xs m start ok values stop := by

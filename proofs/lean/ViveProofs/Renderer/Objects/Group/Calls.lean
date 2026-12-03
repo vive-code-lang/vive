@@ -25,7 +25,7 @@ theorem call (e : Edge f g (alignments im.all) site xs y n) (ins : invocation e 
   obtain ⟨args,given,store⟩ := gather e input cur.store
   let target := args ++ Array.replicate g.worker.worker.locals.length none
   have fresh : Current im notes policy base m g (child e s) 0 (child e s) target :=
-    ⟨known,.enter typed (.call cur.typed.position.reached ins g.found g.body) input,.entry,frame g store⟩
+    ⟨known,.enter typed (.call cur.typed.position.reached ins g.found g.body) input,.entry,frame g store,ObjectC.Locals.silent g.start⟩
   refine ⟨_,_,?_,?_,.active fresh (.push e ins cur open_ prev)⟩
   · simp [Machine.advance,ins,open_,find,ordinary,Machine.frame,pure,Except.pure,bind,Except.bind,child,parent]
   · simp [enter,e.called,g.parsed,e.routes,given,C.Objects.Machine.initial,g.layout.1,target,saved]
@@ -45,7 +45,8 @@ private theorem resume (e : Edge f g (alignments im.all) site xs y n) (ins : inv
   have st := regain e open_ (e.retains cur.history) before.store cur.store
   let locals := restoreArgs (moveArgs s xs) xs (restoreParents parents out)
   have cont : Current im notes policy base m f init (if ok then y else n) locals
-      (C.Objects.Group.restore c values (e.plan.map route)) := ⟨before.member,act,hist,st⟩
+      (C.Objects.Group.restore c values (e.plan.map route)) :=
+    ⟨before.member,act,hist,st,ObjectC.Locals.silent (by split <;> first | exact e.returns.1 | exact e.returns.2)⟩
   have at_ : site.exit ok = C.label (if ok then y else n) := by cases ok <;> first | exact e.failure | exact e.success
   simp only [leave,saved,at_]
   refine ⟨_,?_,.active cont earlier⟩

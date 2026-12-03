@@ -18,10 +18,7 @@ open Std (HashMap)
 namespace Scope
 
 private theorem raw (h : Authored src row) : defines row.slice ↔ Directive.Defines row.slice.toString := by
-  have win : window src row.slice.startPos.byteIdx row.slice.toString.toList = row.slice := by
-    unfold window
-    have size : row.slice.stopPos.byteIdx = row.slice.startPos.byteIdx + width row.slice.toString.toList := h.width
-    rw [←size,←h.source]
+  have win := h.window
   obtain ⟨rest,whole⟩ := h.spelling
   have word (tag) := Directive.starts_iff (name:=tag) whole
   rw [win] at word
