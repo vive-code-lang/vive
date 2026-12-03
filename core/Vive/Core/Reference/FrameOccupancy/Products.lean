@@ -36,12 +36,53 @@ theorem Matches.packed (seen : Matches records args a s)
       · cases first; exact item
       · exact others u x later
 
-def unpack (records : List Record) (a : Facts) (fields : List Nat) (ts : List Ty) :=
-  (fields.zip ts).foldl (fun row (i,t) => row.set! i (Fact.store (layout records t))) a
+private def storedBasis (rs : List Record) (f : Fact) :=
+  if f.kind.any (plain rs) then some [] else f.payload
+
+private theorem Fact.storedBasis {f : Fact} (seen : f.Holds rs args (some x))
+    (known : storedBasis rs f = some deps) : Bound args deps x := by
+  unfold Composition.storedBasis at known
+  split at known
+  · rename_i plain_
+    cases k : f.kind <;> simp [k] at plain_
+    obtain ⟨_,same,typed⟩ := Fact.shaped seen (.inr k)
+    cases same
+    exact fun _ _ => typed.plain plain_
+  · exact Fact.linked seen known
+
+private def sources (rs : List Record) (a : Facts) (fields : List Nat) :=
+  Basis.collect (fun i => storedBasis rs a[i]!) fields
+
+private theorem values {ids : List Nat} (read : ids.mapM (liveAt s) = .ok vs) (hit : v ∈ vs) :
+    ∃ i ∈ ids, s[i]! = some v := by
+  induction ids generalizing vs with
+  | nil => cases read; contradiction
+  | cons i ids ih =>
+    rw [List.mapM_cons] at read
+    obtain ⟨_,head,more⟩ := Result.bind_ok read
+    obtain ⟨_,tail,done⟩ := Result.bind_ok more
+    cases done
+    rcases List.mem_cons.mp hit with rfl | mem
+    · exact ⟨i,.head _,source_slot head⟩
+    · obtain ⟨j,h,same⟩ := ih tail mem
+      exact ⟨j,.tail _ h,same⟩
+
+private theorem Matches.attached {ids : List Nat} (seen : Matches rs args a s) (read : ids.mapM (liveAt s) = .ok vs)
+    (deps : sources rs a ids = some claims) (valid : Sources args base claims) :
+    ∀ x ∈ vs, Attached base x := by
+  intro x hit
+  obtain ⟨i,hi,same⟩ := values read hit
+  obtain ⟨_,known,basis⟩ := Sources.collected deps valid hi
+  exact Fact.storedBasis (same ▸ seen.slot i) known base basis
+
+def unpack (records : List Record) (a : Facts) (fields : List Nat) (ts : List Ty)
+    (basis : Option (List Basis)) :=
+  (fields.zip ts).foldl (fun row (i,t) => row.set! i (Fact.relate basis (layout records t))) a
 
 theorem Matches.unpack (seen : Matches records args a s) (dst : List Nat)
-    (shape : Shaped records (.product ts) (.record vs)) :
-    Matches records args (unpack records a dst ts) ((dst.zip vs).foldl (fun frame (i,v) => frame.set! i (some v)) s) := by
+    (shape : Shaped records (.product ts) (.record vs))
+    (bound : ∀ deps, basis = some deps → ∀ v ∈ vs, Bound args deps v) :
+    Matches records args (unpack records a dst ts basis) ((dst.zip vs).foldl (fun frame (i,v) => frame.set! i (some v)) s) := by
   induction dst generalizing a s ts vs with
   | nil => exact seen
   | cons i dst ih =>
@@ -53,26 +94,27 @@ theorem Matches.unpack (seen : Matches records args a s) (dst : List Nat)
       · contradiction
       · rename_i t ts v vs
         have head := each t v (.head _)
-        exact ih (seen.put i (Fact.stored head)) (.product size (fun t v h => each t v (.tail _ h)))
+        exact ih (seen.put i (Fact.related head (fun _ h => bound _ h _ (.head _))))
+          (.product size (fun t v h => each t v (.tail _ h))) (fun _ h x m => bound _ h x (.tail _ m))
 
 def aggregate (records : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
   | .pack dst fields => do
     let .product ts := typed dst | none
-    if CanPack records a fields ts then return {yes := (clear a fields).set! dst (.data (.product ts))}
+    if CanPack records a fields ts then return {yes := (clear a fields).set! dst (Fact.relate (sources records a fields) (.product ts))}
     none
   | .unpack src fields => do
-    let .data (.product ts) := a[src]! | none
-    if fields.length = ts.length then return {yes := unpack records (a.set! src .vacant) fields ts}
+    let some (.product ts) := a[src]!.kind | none
+    if fields.length = ts.length then return {yes := unpack records (a.set! src .vacant) fields ts a[src]!.payload}
     none
   | .inject dst tag fields => do
     let .choice tags := typed dst | none
     let ts ← tags[tag.toUInt64.toNat]?
-    if CanPack records a fields ts then return {yes := (clear a fields).set! dst (.data (.choice tags))}
+    if CanPack records a fields ts then return {yes := (clear a fields).set! dst (Fact.relate (sources records a fields) (.choice tags))}
     none
   | .caseOf src tag fields false => do
-    let .data (.choice tags) := a[src]! | none
+    let some (.choice tags) := a[src]!.kind | none
     let ts ← tags[tag]?
-    if fields.length = ts.length then return ⟨unpack records (a.set! src .vacant) fields ts,some a⟩
+    if fields.length = ts.length then return ⟨unpack records (a.set! src .vacant) fields ts a[src]!.payload,some a⟩
     none
   | _ => none
 
@@ -89,21 +131,21 @@ theorem aggregate_sound (seen : Matches records args a s)
     split at known <;> cases known
     obtain ⟨vs,read,done⟩ := Result.bind_ok ran
     cases done
-    exact (seen.clear fields).put dst (Fact.stored (seen.packed ‹_› read))
+    exact (seen.clear fields).put dst (Fact.related (seen.packed ‹_› read)
+      (fun _ deps _ valid => .records (seen.attached read deps valid)))
   case unpack src fields =>
     simp only [aggregate] at known
     split at known <;> try contradiction
     rename_i ts shape
     split at known <;> cases known
-    have srcVal := seen.slot src
-    rw [shape] at srcVal
-    obtain ⟨v,here,ok⟩ := srcVal
+    obtain ⟨v,here,ok⟩ := Fact.shaped (seen.slot src) (.inr shape)
     cases ok with
     | product size each =>
       obtain ⟨x,read,done⟩ := Result.bind_ok ran
       cases Option.some.inj ((source_slot read).symm.trans here)
       cases done
       exact (seen.put src (f := .vacant) rfl).unpack fields (.product size each)
+        (fun _ h _ mem _ valid => (Fact.linked (here ▸ seen.slot src) h _ valid).field mem)
   case inject dst tag fields =>
     simp only [aggregate] at known
     split at known <;> try contradiction
@@ -113,7 +155,9 @@ theorem aggregate_sound (seen : Matches records args a s)
     split at known <;> cases known
     obtain ⟨vs,read,done⟩ := Result.bind_ok ran
     cases done
-    exact (seen.clear fields).put dst (Fact.stored (.choice member (seen.packed ‹_› read)))
+    apply (seen.clear fields).put dst (Fact.related (.choice member (seen.packed ‹_› read)) ?_)
+    intro _ deps _ valid
+    exact .records (List.forall_mem_cons.mpr ⟨.plain rfl,seen.attached read deps valid⟩)
   case caseOf src tag fields borrowed =>
     cases borrowed <;> try contradiction
     simp only [aggregate] at known
@@ -122,9 +166,7 @@ theorem aggregate_sound (seen : Matches records args a s)
     cases member : tags[tag]? <;> simp only [member,bind,Option.bind] at known
     · contradiction
     split at known <;> cases known
-    have srcVal := seen.slot src
-    rw [shape] at srcVal
-    obtain ⟨v,here,ok⟩ := srcVal
+    obtain ⟨v,here,ok⟩ := Fact.shaped (seen.slot src) (.inr shape)
     cases ok with
     | choice alt body =>
       obtain ⟨pair,read,done⟩ := Result.bind_ok ran
@@ -140,5 +182,6 @@ theorem aggregate_sound (seen : Matches records args a s)
         rw [eq,member] at alt
         cases alt
         exact (seen.put src (f := .vacant) rfl).unpack fields body
+          (fun _ h _ mem _ valid => (Fact.linked (here ▸ seen.slot src) h _ valid).field (.tail _ mem))
 
 end Vive.Core.Reference.FrameOccupancy.Composition

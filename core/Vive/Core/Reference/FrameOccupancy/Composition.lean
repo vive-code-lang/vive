@@ -44,18 +44,29 @@ theorem Matches.views (seen : Matches records args a s) (views : List (Nat × By
       exact ⟨view,by simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,inside]⟩
     · simpa [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,same] using seen.slot j
 
+private def Basis.actual (actuals : Facts) : Basis → Option (List Basis)
+  | .root i => actuals[i]!.root
+  | .payload i => actuals[i]!.payload
+
 private def Fact.subst (actuals : Facts) : Fact → Fact
   | .input j _ => actuals[j]!
-  | .loan j shape => actuals[j]!.borrow shape
+  | .loan needs shape => Fact.relate (Basis.collect (Basis.actual actuals) needs) shape
   | other => other
 
 private theorem Fact.subst_holds (seen : Matches records args actuals values)
     (returned : Fact.Holds records values v f) : (f.subst actuals).Holds records args v := by
   cases f <;> try exact returned
   case input j _ => rw [returned.1]; exact seen.slot j
-  case loan j shape =>
-    obtain ⟨root,child,read,rfl,path,typed⟩ := returned
-    exact Fact.project (read ▸ seen.slot j) path typed
+  case loan needs shape =>
+    obtain ⟨child,rfl,typed,path⟩ := returned
+    apply Fact.related typed
+    intro _ collected base valid
+    apply path base
+    intro b mem
+    obtain ⟨_,which,sources⟩ := Sources.collected collected valid mem
+    cases b with
+    | root i => exact fun _ hit => Fact.earlier (hit ▸ seen.slot i) which sources
+    | payload i => exact fun _ hit => Fact.linked (hit ▸ seen.slot i) which base sources
 
 /-- Read every substituted origin from the pre-call frame. Apply physical
     return writes in declaration order, even if actual arguments repeat. -/
@@ -128,7 +139,9 @@ def initial (records : List Record) (d : Proc) (s : Live) : Facts :=
     | some false => .vacant
     | some true => if i.val < d.args.length then
         let shape := layout records d.args[i.val]!.ty
-        if d.args[i.val]!.ty matches .ref _ | .slice _ then .input i shape else Fact.store shape
+        if d.args[i.val]!.ty matches .ref _ | .slice _ then .input i shape
+        else if d.args[i.val]!.ty matches .named .. then .loan [.payload i] shape
+        else Fact.store shape
       else .bytes
 
 theorem Matches.initial (inputs : Inputs records proc.decl args) (entered : Realizes live (entrySlots proc args)) :
@@ -154,7 +167,15 @@ theorem Matches.initial (inputs : Inputs records proc.decl args) (entered : Real
           have live := inputs.present i _ found
           rw [← CallInventory.value_eq_join, ← same,occupied] at live
           obtain ⟨v,here,shape⟩ := inputs.stored i _ found live.symm
-          split <;> first | exact ⟨same,v,same.trans here,shape⟩ | rw [same,here]; exact Fact.stored shape
+          have carried : Fact.Holds records args (entrySlots proc args)[i]!
+              (.loan [.payload i] (layout records proc.decl.args[i].ty)) :=
+            ⟨v,same.trans here,shape,fun _ valid => valid (.payload i) (by simp) v here⟩
+          by_cases ref : (proc.decl.args[i].ty matches .ref _ | .slice _) = true
+          · simp only [ref,if_true]; exact ⟨same,v,same.trans here,shape⟩
+          simp only [ref]
+          by_cases rec_ : (proc.decl.args[i].ty matches .named ..) = true
+          · simpa [rec_] using carried
+          · simp only [rec_,same,here]; exact Fact.stored shape
         · have past : args.size ≤ i := by rw [inputs.arity]; omega
           have within : i < (entrySlots proc args).size := entered.size_eq.symm ▸ inside
           have valid : i - args.size < proc.decl.locals.length := by
@@ -172,18 +193,27 @@ theorem Matches.initial (inputs : Inputs records proc.decl args) (entered : Real
   · rw [getElem!_neg (Composition.initial records proc.decl live) i (by simpa [Composition.initial] using inside)]
     trivial
 
+/-- Byte-view grants use the separate descriptor and backing rules.
+    This proof traces typed loans through a product or variant. -/
+def carries (d : Proc) (s : Slot) (j : Nat) : Bool :=
+  (s.ty matches .named ..) && (d.args[j]?.any fun arg => arg.ty matches .ref _ | .slice _)
+
 /-- An initially live unscoped reference is returned unchanged. An exact
     reference result denotes a projection from its declared entry argument. -/
-def occupied (records : List Record) (slot : Slot) (i : Nat) (root : Option Nat) : Fact :=
+def occupied (records : List Record) (d : Proc) (slot : Slot) (i : Nat) (root : Option Nat) : Fact :=
   if slot.ty matches .ref _ | .slice _ then
     match root with
-    | some j => .loan j (layout records slot.ty)
+    | some j => .loan (bases records d j) (layout records slot.ty)
     | none => if slot.live then .input i (layout records slot.ty) else Fact.store (layout records slot.ty)
   else if slot.ty.isByteView then .bytes
-  else Fact.store (layout records slot.ty)
+  else match root with
+    | some j => if carries d slot j && !plain records (layout records slot.ty) then
+        .loan (bases records d j) (layout records slot.ty)
+      else Fact.store (layout records slot.ty)
+    | none => Fact.store (layout records slot.ty)
 
 theorem occupied_kind (slot : Slot) (i : Nat) (root : Option Nat) :
-    (occupied records slot i root).kind = some (layout records slot.ty) := by
+    (occupied records d slot i root).kind = some (layout records slot.ty) := by
   have store (k : Layout) : (Fact.store k).kind = some k := by cases k <;> rfl
   unfold occupied
   cases root <;> cases slot.ty <;>
@@ -192,7 +222,7 @@ theorem occupied_kind (slot : Slot) (i : Nat) (root : Option Nat) :
     simp only [Fact.kind, ite_self] <;> rfl
 
 private theorem occupied_present (slot : Slot) (i : Nat) (root : Option Nat) :
-    (occupied records slot i root).present = some true := by
+    (occupied records d slot i root).present = some true := by
   unfold occupied
   cases root <;> simp only [apply_ite Fact.present,Fact.store_present] <;> simp only [Fact.present,ite_self]
 
@@ -208,15 +238,16 @@ private def original (d : Proc) (s : Live) : Nat → Nat → Option Nat
       return i
 
 private def observed (records : List Record) (d : Proc) (s : Live) : Facts :=
+  let slots := d.slots.toArray
   Array.ofFn fun i : Fin s.size => match s[i].present with
-    | none => if s[i] matches .partitioned .. then .vacant else .possible (layout records (slotAt d i).ty)
+    | none => if s[i] matches .partitioned .. then .vacant else .possible (layout records slots[i.val]!.ty)
     | some false => .vacant
     -- A loan rooted in a temporary retains its shape without claiming
     -- a projection from an immutable entry argument.
-    | some true => occupied records (slotAt d i) i (s[i].origin?.bind (original d s s.size))
+    | some true => occupied records d slots[i.val]! i (s[i].origin?.bind (original d s s.size))
 
 def result (records : List Record) (d : Proc) (ok : Bool) (i : Nat) (arg : Slot) : Fact :=
-  if d.liveOnExit ok arg then occupied records arg i (arg.exactRoot?.bind fun name => (slotIndex d name).toOption)
+  if d.liveOnExit ok arg then occupied records d arg i (arg.exactRoot?.bind fun name => (slotIndex d name).toOption)
   else .vacant
 
 private def localOutput (records : List Record) (s : Slot) : Fact :=
@@ -253,7 +284,7 @@ structure Returned (d : Proc) (args : Slots) (ok : Bool) (slots : Slots) : Prop 
   slice : ∀ (i : Nat) (a : Slot) t, d.args[i]? = some a → a.ty = .slice t → a.origins = none →
     a.live = true → d.liveOnExit ok a = true → slots[i]?.join = args[i]?.join
   origin : ∀ (i : Nat) (a : Slot) t name j, d.args[i]? = some a → a.ty = .ref t →
-    a.exactRoot? = some name → slotIndex d name = .ok j → d.liveOnExit ok a = true →
+    a.exactRoot? = some name → slotIndex d name = .ok j → d.liveOnExit ok a = true → Anchored d args j →
     ∃ root target, args[j]?.join = some root ∧ slots[i]?.join = some (.reference target) ∧
       Projection root (.reference target)
 
@@ -271,16 +302,36 @@ theorem Outputs.stored {i : Nat} (done : Outputs records d args ok slots) (found
   simp only [result,retained,if_true] at seen
   exact Fact.shaped seen (.inr (occupied_kind a i _))
 
+/-- Projected fields can pass through nested anchored products and
+    variants. The declaration selects the incoming source and any
+    already-formed aggregates that must belong to that source. -/
+theorem Outputs.aggregateOrigin {i : Nat} (done : Outputs records d args ok slots)
+    (found : d.args[i]? = some a) (kind : a.ty = .named n ts) (retained : d.liveOnExit ok a = true)
+    (named : a.exactRoot? = some name) (rootIndex : slotIndex d name = .ok j)
+    (descriptor : carries d a j = true) (input : Anchored d args j) :
+    ∃ v, slots[i]! = some v ∧ Shaped records (layout records a.ty) v ∧ Attached args[j]! v := by
+  have seen := done.formal found
+  simp only [result,occupied,kind,Ty.isByteView,named,Option.bind,rootIndex,Except.toOption,
+    retained,descriptor,Bool.false_eq_true,if_false,if_true] at seen
+  by_cases free : plain records (layout records (.named n ts)) = true
+  · obtain ⟨_,here,typed⟩ := done.stored found retained
+    exact ⟨_,here,typed,typed.plain (by rwa [kind])⟩
+  simp only [Bool.eq_false_iff.mpr free,Bool.not_false,Bool.and_true,if_true] at seen
+  obtain ⟨_,here,typed,bound⟩ := seen
+  exact ⟨_,here,by simpa [kind] using typed,bound _ input.sources⟩
+
 theorem Outputs.sliceOrigin {i : Nat} (done : Outputs records d args ok slots)
     (found : d.args[i]? = some a) (kind : a.ty = .slice t) (retained : d.liveOnExit ok a = true)
-    (named : a.exactRoot? = some name) (rootIndex : slotIndex d name = .ok j) :
+    (named : a.exactRoot? = some name) (rootIndex : slotIndex d name = .ok j) (input : Anchored d args j) :
     ∃ parent xs lo hi, args[j]! = some parent ∧ slots[i]! = some (.slice xs lo hi) ∧
       Projection parent (.slice xs lo hi) ∧ lo ≤ hi ∧ hi ≤ xs.size := by
   have seen := done.formal found
   simp only [result,occupied,kind,named,Option.bind,rootIndex,Except.toOption,retained,if_true] at seen
-  obtain ⟨parent,child,source,output,path,typed⟩ := seen
+  obtain ⟨_,output,typed,bound⟩ := seen
   cases typed with
-  | slice _ bounds => exact ⟨parent,_,_,_,source,output,path,bounds⟩
+  | slice _ bounds =>
+    obtain ⟨parent,source,path⟩ := (bound _ input.sources).path rfl
+    exact ⟨parent,_,_,_,source,output,path,bounds⟩
 
 /-- No owning occurrence can be left in a returned local. -/
 theorem Outputs.free (done : Outputs records d args ok slots) (a : Ownership.Asset)
@@ -316,11 +367,12 @@ theorem Outputs.returned (done : Outputs records d args ok slots) : Returned d a
     have seen := done.formal found
     simp only [result,occupied,sliceType,Slot.exactRoot?,noRoot,Option.bind_none,live,retained,if_true] at seen
     simpa only [CallInventory.value_eq_join] using seen.1
-  · intro i a t name j found refType named rootIndex retained
+  · intro i a t name j found refType named rootIndex retained input
     have seen := done.formal found
     simp only [result,occupied,refType,named,Option.bind,rootIndex,Except.toOption,retained,if_true] at seen
-    obtain ⟨root,child,source,output,path,typed⟩ := seen
+    obtain ⟨_,output,typed,bound⟩ := seen
     cases typed
+    obtain ⟨root,source,path⟩ := (bound _ input.sources).path rfl
     exact ⟨root,_,(CallInventory.value_eq_join args j).symm.trans source,
       (CallInventory.value_eq_join slots i).symm.trans output,path⟩
 
@@ -341,7 +393,7 @@ theorem Matches.typedSlot {i : Nat} {value : Value} (seen : Matches records args
   have room : i < s.size := by simpa [observed] using inside
   have here := seen.slot i
   rw [getElem!_pos (observed records d s) i inside,held] at here
-  simp only [observed,Array.getElem_ofFn,Fin.getElem_fin] at here
+  simp only [observed,Array.getElem_ofFn,Fin.getElem_fin,Check.indexedSlot] at here
   cases state : s[i].present <;> simp only [state] at here
   · split at here <;> first | contradiction | exact here _ rfl
   · rename_i b

@@ -62,6 +62,9 @@ def check():
     native, = query("coverage", "bench/foreign/writable-view/writes.vive", "joined")["exports"]
     assert all(native["proofs"][k]["status"] == "conditional"
                for k in ("hostedExecution", "byteAuthority", "workerSeparation", "scheduledBounds")), native
+    for source, entry in (("place_values/values.vive", "nested_loan"), ("typed_modules/consumer.vive", "exercise")):
+        scoped, = query("coverage", "tests/integration/" + source, entry)["exports"]
+        assert all(scoped["proofs"][k]["status"] == "proved" for k in ("referenceFrame", "byteAuthority")), scoped
     table, = query("coverage", "tests/integration/typed_modules/frame.vive", "insert_or_default")["exports"]
     assert all(table["proofs"][k]["status"] == "proved" for k in ("referenceFrame", "scheduledBounds")), table
     sliced, = query("coverage", "bench/owned-octets/joined-slice.vive")["exports"]

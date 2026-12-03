@@ -202,7 +202,7 @@ theorem omitted (a : Asset) (present : Fact.Holds rs args v fact)
     obtain ⟨_,_,rfl,typed⟩ := present
     exact light_value a typed plain
   case loan =>
-    obtain ⟨_,_,_,rfl,_,typed⟩ := present
+    obtain ⟨_,rfl,typed,_⟩ := present
     exact light_value a typed plain
 
 theorem inFrame {s : Slots} {i : Nat} (hit : s[i]! = some v) : i < s.size := by

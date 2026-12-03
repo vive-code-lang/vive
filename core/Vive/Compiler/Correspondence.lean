@@ -61,11 +61,11 @@ private def values (transitive : Bool) :=
 private def ownership (graph : Checked) (root : String) (checks : ProofReport.EntryChecks graph root)
     (framed : Bool) : Value :=
   let claims := ["Both ordinary exits meet the authored frame occupancy"] ++ if framed then
-    ["Retained unscoped references preserve their value. Exact-root reference results project from their declared input"]
+    ["Retained unscoped references preserve their value. Typed loans inside an anchored result refer to the declared input"]
     else []
   let theorem_ := "Vive.Compiler.Correspondence." ++
     if framed then "Frame.Contract.returned" else "Expression.Certificate.returned"
-  let assumptions := ["Resolved source types and parameter modes", "Declared inputs with valid recursive storage layouts",
+  let assumptions := ["Resolved source types and parameter modes", "Declared inputs with valid aggregate loan roots and recursive storage layouts",
     "An ordinary return"]
   match checks.frame, checks.hosted with
   | .ok _, _ => ProofReport.proved

@@ -1,29 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.FrameOccupancy.Layout
+import Vive.Core.Reference.FrameOccupancy.Projections
 
-/-! Reference values and physical slot facts across ordinary calls. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Check
-
-/-- One resident in a directly held or borrowed collection. -/
-def resident (storage : Value) (i : Nat) : Option Value :=
-  match storage with
-  | .record fields | .reference (.record fields) => fields[i]?
-  | .buffer _ cells | .reference (.buffer _ cells) => cells[i]?
-  | .slice cells lo hi => (cells.toSubarray lo hi)[i]?
-  | .indexed _ cells | .reference (.indexed _ cells) => cells[i]?.join
-  | _ => none
-
-/-- A nonempty chain of successful field, slice and resident projections.
-    Reference represents a loan by its target value. -/
-inductive Projection : Value → Value → Prop where
-  | place (read : readPlace #[some parent] 0 path = .ok v) : Projection parent (.reference v)
-  | cell (read : resident parent index = some v) : Projection parent (.reference v)
-  | slice {s : Slots} {src dst : Nat} (input : s[src]! = some parent)
-      (opened : runOp policy s memory (.openSlice dst src first count) = .ok out)
-      (success : out.ok = true) (value : out.slots[dst]! = some (.slice xs lo hi)) :
-      Projection parent (.slice xs lo hi)
-  | trans (outer : Projection parent mid) (inner : Projection mid child) : Projection parent child
 
 /-- Facts are relative to the original entry arguments of the current activation. -/
 inductive Fact where
@@ -31,7 +10,7 @@ inductive Fact where
   | possible (ty : Layout)
   | data (ty : Layout)
   | input (position : Nat) (shape : Layout)
-  | loan (root : Nat) (shape : Layout)
+  | loan (sources : List Basis) (shape : Layout)
   deriving DecidableEq, Inhabited, Repr
 
 def Fact.present : Fact → Option Bool
@@ -45,7 +24,7 @@ def Fact.Holds (records : List Record) (args : Slots) (v : Option Value) : Fact 
   | .possible shape => ∀ x, v = some x → Shaped records shape x
   | .data shape => ∃ x, v = some x ∧ Shaped records shape x
   | .input j shape => v = args[j]! ∧ ∃ x, v = some x ∧ Shaped records shape x
-  | .loan j shape => ∃ root child, args[j]! = some root ∧ v = some child ∧ Projection root child ∧ Shaped records shape child
+  | .loan deps shape => ∃ x, v = some x ∧ Shaped records shape x ∧ Bound args deps x
 
 theorem Fact.occupied {f : Fact} (seen : f.Holds records args v) (known : f.present = some b) :
     v.isSome = b := by
@@ -56,7 +35,7 @@ theorem Fact.occupied {f : Fact} (seen : f.Holds records args v) (known : f.pres
   case bytes => obtain ⟨_,rfl⟩ := seen; rfl
   case data => obtain ⟨_,rfl,_⟩ := seen; rfl
   case input => obtain ⟨_,_,rfl,_⟩ := seen; rfl
-  case loan => obtain ⟨_,_,_,rfl,_⟩ := seen; rfl
+  case loan => obtain ⟨_,rfl,_⟩ := seen; rfl
 
 def Fact.store : Layout → Fact
   | .value => .live
@@ -97,19 +76,55 @@ theorem Fact.shaped {a : Fact} (held : a.Holds records args v) (h : a.fits shape
     case bytes => obtain ⟨v,hv⟩ := held; exact ⟨_,hv,.bytes⟩
     case data => exact held
     case input => exact held.2
-    case loan => obtain ⟨_,y,_,hv,_,ok⟩ := held; exact ⟨y,hv,ok⟩
-def Fact.borrow (shape : Layout) : Fact → Fact
-  | .input j _ | .loan j _ => .loan j shape
-  | _ => Fact.store shape
+    case loan => obtain ⟨y,hv,ok,_⟩ := held; exact ⟨y,hv,ok⟩
+
+def Fact.root : Fact → Option (List Basis)
+  | .input i _ => some [.root i]
+  | .loan deps (.reference _) | .loan deps (.slice _) => some deps
+  | _ => none
+
+def Fact.payload : Fact → Option (List Basis)
+  | .loan deps _ => some deps
+  | _ => none
+
+def Fact.relate (basis : Option (List Basis)) (shape : Layout) : Fact :=
+  match basis with
+  | none => Fact.store shape
+  | some deps => .loan deps shape
+
+theorem Fact.related (typed : Shaped records shape child)
+    (known : ∀ deps, basis = some deps → Bound args deps child) :
+    (Fact.relate basis shape).Holds records args (some child) := by
+  cases basis
+  · exact Fact.stored typed
+  · exact ⟨_,rfl,typed,known _ rfl⟩
+
+theorem Fact.earlier {f : Fact} (held : f.Holds records args (some v)) (known : f.root = some deps)
+    (valid : Sources args base deps) : Earlier base v := by
+  cases f <;> try contradiction
+  case input j _ =>
+    cases known
+    exact valid (.root j) (by simp) _ held.1.symm
+  case loan deps shape =>
+    obtain ⟨_,same,typed,go⟩ := held
+    cases same
+    cases shape <;> try contradiction
+    all_goals cases known; cases typed; exact .inr ((go _ valid).path rfl)
+
+theorem Fact.linked {f : Fact} (held : f.Holds records args (some v)) (known : f.payload = some deps) :
+    Bound args deps v := by
+  cases f <;> try contradiction
+  cases known
+  obtain ⟨_,same,_,go⟩ := held
+  cases same
+  exact go
+
+def Fact.borrow (shape : Layout) (src : Fact) := Fact.relate src.root shape
 
 theorem Fact.project {f : Fact} (seen : f.Holds records args (some parent)) (path : Projection parent child)
     (typed : Shaped records shape child) :
-    (f.borrow shape).Holds records args (some child) := by
-  cases f <;> try exact Fact.stored typed
-  · exact ⟨parent, child, seen.1.symm, rfl, path, typed⟩
-  · obtain ⟨root,_,input,same,earlier,_⟩ := seen
-    cases same
-    exact ⟨root,child,input,rfl,earlier.trans path,typed⟩
+    (f.borrow shape).Holds records args (some child) :=
+  Fact.related typed (fun _ name _ valid => (Fact.earlier seen name valid).project path)
 
 abbrev Facts := Array Fact
 
@@ -117,6 +132,8 @@ def Fact.implies (a b : Fact) : Prop :=
   a = b ∨ match b with
     | .unknown => True
     | .live => a.present = some true
+    | .loan deps k => a.fits k ∧ a.payload.any (fun xs => xs.all deps.contains) = true
+    | .bytes => a.fits .bytes
     | .data k => a.fits k
     | .possible k => a = .vacant ∨ a.fits k
     | _ => False
@@ -130,7 +147,17 @@ theorem Fact.weaker (held : Fact.Holds records args v a) (fits : a.implies b) : 
   cases b <;> try contradiction
   case unknown => trivial
   case live => exact Fact.occupied held weaker
+  case bytes =>
+    obtain ⟨_,eq,typed⟩ := Fact.shaped held weaker
+    cases typed; exact ⟨_,eq⟩
   case data => exact Fact.shaped held weaker
+  case loan deps k =>
+    obtain ⟨y,rfl,typed⟩ := Fact.shaped held weaker.1
+    cases found : a.payload with
+    | none => simp [found] at weaker
+    | some xs =>
+      have allowed : ∀ b ∈ xs, b ∈ deps := by simpa [found,List.all_eq_true] using weaker.2
+      exact ⟨_,rfl,typed,fun base valid => Fact.linked held found base (fun b mem => valid b (allowed b mem))⟩
   case possible =>
     intro y same
     rcases weaker with rfl | valid
@@ -141,7 +168,11 @@ theorem Fact.weaker (held : Fact.Holds records args v a) (fits : a.implies b) : 
 def Refines (a b : Facts) : Prop :=
   a.size = b.size ∧ ∀ j : Fin b.size, a[j.val]!.implies b[j.val]!
 
-instance (a b : Facts) : Decidable (Refines a b) := by unfold Refines; infer_instance
+/-- Use a direct traversal. The generic finite quantifier builds a fresh
+    predicate for each shorter prefix of a wide frame. -/
+instance (a b : Facts) : Decidable (Refines a b) :=
+  decidable_of_iff (a.size = b.size ∧ Nat.all b.size (fun j _ => decide (a[j]!.implies b[j]!)))
+    (by simp [Refines,Nat.all_eq_finRange_all,List.all_eq_true,List.finRange])
 
 structure Matches (records : List Record) (args : Slots) (facts : Facts) (s : Slots) : Prop where
   size : facts.size = s.size

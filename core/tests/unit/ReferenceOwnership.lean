@@ -58,3 +58,47 @@ private def projected : Bool := Id.run do
   return !(FrameOccupancy.Composition.certify input {graph with procs := [edited]} "pick").isOk
 
 #guard projected
+
+private def wrapped := "record Point x:word
+sealed variant Found anchored Point = Missing | Present field:ref<word>
+
+private proc find_x in point:ref<Point> choice?:Found@point ok = choice err =
+  locals x:ref<word>
+  ref.local x point.x
+  return choice Present x
+end
+
+proc extract in point:ref<Point> choice:Found@point x?:ref<word>@point ok point x err point
+  match choice Missing -> absent | Present x -> present
+present: return ok
+absent: return err
+end
+
+proc recover in point:ref<Point> other:ref<Point> x?:ref<word>@point ok = x err =
+  locals choice:Found@point
+  call find_x point choice ?
+  call extract point choice x ?
+  return ok
+end"
+
+open FrameOccupancy.Composition in
+/-- The returned reference crosses two calls inside an anchored variant.
+    Check the operation against the original successor facts after swapping
+    just the parent with another, identically typed input. -/
+private def anchored : Bool := Id.run do
+  let .ok p := Vive.Compiler.fromSource wrapped | return false
+  let input := Vive.Compiler.Inspect.declarations p
+  let some q := p.findProc? "recover" | return false
+  let .ok cert := certify input p "recover" | return false
+  let point := fun x => some (Value.reference (.record [.word x]))
+  let args := #[point 17,point 42,none]
+  let .ok (.returned true slots,_) := Machine.exec p {} 32 (Machine.frame q args) [] {} | return false
+  let some (.reference (.word 17)) := slots[2]! | return false
+  let .ok rows := Check.flowStates input q.decl q.code p.withoutErr (CallFrame.infer p) | return false
+  let check := checkAt p cert.names q.decl (factsAt p.records q.decl rows)
+  for (ins,i) in q.code.toList.zipIdx do
+    if let .step (.call "extract" ts [0,choice,x] []) y n := ins then
+      return (check i ins).isOk && !(check i (.step (.call "extract" ts [1,choice,x] []) y n)).isOk
+  return false
+
+#guard anchored

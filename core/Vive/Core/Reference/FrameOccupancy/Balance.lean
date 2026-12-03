@@ -48,7 +48,7 @@ private theorem products (seen : Matches rs args row s) (guard : safeOp rs row o
     rename_i ts kind
     split at known <;> try contradiction
     obtain ⟨v,read,done⟩ := Result.bind_ok raw
-    cases seen.value (shape := .product ts) (.inr (by rw [kind];rfl)) read
+    cases seen.value (shape := .product ts) (.inr kind) read
     cases done
     obtain ⟨uniq,clean⟩ := Bool.and_eq_true_iff.mp guard
     exact preserved fun a => a.unpack (source_slot read) (by simp) (of_decide_eq_true uniq) (by omega)
@@ -63,7 +63,7 @@ private theorem products (seen : Matches rs args row s) (guard : safeOp rs row o
     split at known <;> try contradiction
     obtain ⟨_,read,done⟩ := Result.bind_ok raw
     obtain ⟨_,held,rest⟩ := Result.bind_ok read
-    cases seen.value (shape := .choice tags) (.inr (by rw [kind];rfl)) held with
+    cases seen.value (shape := .choice tags) (.inr kind) held with
     | choice alt body =>
       cases rest
       dsimp only at done

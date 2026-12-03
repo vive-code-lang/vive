@@ -14,12 +14,13 @@ def loan (s : Slot) := s.ty.isByteView || (s.ty matches .ref _ | .slice _)
 /-- A direct ABI can keep its loans but cannot manufacture a new loan.
     This reader also rules out locals in a native declaration. -/
 def direct (d : Proc) := d.locals.isEmpty && d.args.all fun s =>
-  !loan s || (s.origins.isNone && s.live && d.liveOnExit true s && d.liveOnExit false s)
+  (!loan s || (s.origins.isNone && s.live && d.liveOnExit true s && d.liveOnExit false s)) &&
+    !(s.exactRoot?.bind fun n => (Check.slotIndex d n).toOption).any (carries d s)
 
 theorem loans {i : Nat} (h : direct d = true) (slot : d.args[i]? = some s) (borrow : loan s = true) :
     s.origins = none ∧ Foreign.Retained d s := by
   have row := List.all_eq_true.mp (Bool.and_eq_true_iff.mp h).2 s (List.mem_of_getElem? slot)
-  simpa [borrow,Foreign.Retained,and_assoc] using row
+  simpa [borrow,Foreign.Retained,and_assoc] using (Bool.and_eq_true_iff.mp row).1
 
 /-- Mutable callback contexts may change their contents. Ordinary loans
     must keep the exact input descriptor, even after a refused callback. -/
@@ -51,7 +52,9 @@ theorem Written.ownership {current : Slots} (abi : direct d = true) (h : Incomin
   have descriptor (borrow : loan a = true) : a.origins = none ∧ a.live = true ∧ returned = entry[i]! := by
     obtain ⟨root,alive,_⟩ := loans abi atSlot borrow
     exact ⟨root,alive,by simp [returned,commit_at atSlot,live,alive,h.loans i a atSlot borrow]⟩
-  change (occupied records a i _).Holds records entry returned
+  have row := List.all_eq_true.mp (Bool.and_eq_true_iff.mp abi).2 a (List.mem_of_getElem? atSlot)
+  have plain := (Bool.and_eq_true_iff.mp row).2
+  change (occupied records d a i _).Holds records entry returned
   cases ty : a.ty
   case ref | slice =>
     obtain ⟨root,alive,same⟩ := descriptor (by simp [loan,ty])
@@ -62,7 +65,10 @@ theorem Written.ownership {current : Slots} (abi : direct d = true) (h : Incomin
     have ⟨_,alive,_⟩ := descriptor (by simp [loan,bytes])
     simpa [occupied,ty,Ty.isByteView,Fact.Holds,returned,commit_at atSlot,live,alive] using
       h.typed.views i a atSlot alive bytes
-  all_goals simpa [occupied,ty,Ty.isByteView,value] using (Fact.stored (args := entry) shape)
+  all_goals
+    cases dep : a.exactRoot?.bind (fun n => (Check.slotIndex d n).toOption) <;>
+      simp only [dep,Option.any_some,Bool.not_eq_true'] at plain
+    all_goals simpa [occupied,ty,Ty.isByteView,value,dep,plain] using (Fact.stored (args := entry) shape)
 
 theorem Contract.supply (abi : direct d = true)
     (host : Contract (stored records) d args m out) :

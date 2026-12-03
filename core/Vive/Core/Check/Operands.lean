@@ -55,6 +55,10 @@ private theorem slotAt_spec (d : Proc) (i : Nat) : Check.slotAt d i = d.slots[i]
       | succ j => simpa [Check.slotAt.search] using ih j
   exact search_eq d.args i
 
+theorem Check.indexedSlot (d : Proc) (i : Nat) : d.slots.toArray[i]! = Check.slotAt d i := by
+  rw [slotAt_spec]
+  simp [getElem!_def]
+
 private partial def scopedTy : Ty → String
   | .var n => "parameter " ++ n
   | .named n [] => "record " ++ n

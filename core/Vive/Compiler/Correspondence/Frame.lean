@@ -127,7 +127,7 @@ theorem Contract.returned {i : Nat} {f : Port} (cert : Contract s q)
     (field : cert.authored[i]? = some f) :
     slots[i]?.join.isSome = f.live ok ∧
     (∀ t, f.ty = .ref t → f.entry = true → f.roots = none → f.live ok = true → slots[i]?.join = args[i]?.join) ∧
-    (∀ t j, f.ty = .ref t → f.exact = some j → f.live ok = true →
+    (∀ t j, f.ty = .ref t → f.exact = some j → f.live ok = true → Composition.Anchored q.decl args j →
       ∃ parent child, args[j]?.join = some parent ∧ slots[i]?.join = some (.reference child) ∧
         Composition.Projection parent (.reference child)) := by
   rw [cert.same,List.getElem?_map] at field

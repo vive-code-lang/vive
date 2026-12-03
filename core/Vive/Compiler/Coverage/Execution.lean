@@ -15,6 +15,7 @@ private def referenceFrame (graph : Checked) (root : String) (frame : FrameProof
   | .error e => unsupported graph e.procedure e.pc e.reason
   | .ok _ => proved
     ["Vive.Core.Reference.FrameOccupancy.Composition.history","Vive.Core.Reference.FrameOccupancy.Composition.returned",
+     "Vive.Core.Reference.FrameOccupancy.Composition.Outputs.aggregateOrigin",
      "Vive.Core.Reference.FrameOccupancy.Composition.Certificate.owners",
      "Vive.Core.Reference.FrameOccupancy.Composition.Certificate.value",
      "Vive.Core.Reference.FrameOccupancy.Composition.Certificate.separated",
@@ -25,7 +26,7 @@ private def referenceFrame (graph : Checked) (root : String) (frame : FrameProof
      "Either ordinary return meets the declared occupancy and vacates required locals",
      "Each allocated owner is live exactly once or released exactly once. Accounts include saved callers, nested storage and fault unwinding",
      "Retained root references and slices preserve their input value and exact-root reference results project from the named input value"]
-    ["Declared input arity, occupancy, byte descriptors and recursive storage layouts", "Initially funded storage, a valid initial partition of live and released owners, and the Reference execution"]
+    ["Declared input arity, occupancy, descriptors, aggregate loan roots and recursive storage layouts", "Initially funded storage, a valid initial partition of live and released owners, and the Reference execution"]
 
 private def hostedFrame (graph : Checked) (root : String) : FrameProof graph root true → Value
   | .error e => unsupported graph e.procedure e.pc e.reason
@@ -36,7 +37,7 @@ private def hostedFrame (graph : Checked) (root : String) : FrameProof graph roo
        "Vive.Core.Reference.FrameOccupancy.Composition.suppliedReturn","Vive.Core.Reference.Provider.responds"]
       ["Live slots have the inferred occupancy and recursive storage shape, including both worker captures",
        "Ordinary exits satisfy the declared ownership and preserve retained references and exact loan roots"]
-      ["Valid initial frame, typed storage and byte descriptors",
+      ["Valid initial frame, anchored aggregate loans, typed storage and byte descriptors",
        "Providers supply the declared output shapes and preserve scoped inputs on each exit"]
 
 private def hostedExecution (graph : Checked) (root : String) (frames : TreeProof graph root) (external_ : Bool) : Value :=
@@ -253,7 +254,7 @@ private def interleavings (graph : Checked) (root : String) (frame : FrameProof 
          "On either actual caller return, required locals are vacant and the declared slot occupancy and exact reference origins hold",
          "Each incoming byte or word span and retained root slice preserves its original descriptor",
          "This includes unstarted dispatch and arbitrary nested joins without assuming a serial memory order"]
-        ["Declared input arity, occupancy, byte descriptors and recursive storage layouts",
+        ["Declared input arity, occupancy, descriptors, aggregate loan roots and recursive storage layouts",
          "An actual finite Reference schedule and, for the exit facts, an ordinary return"]
   return [("interleaving",object (("sites",encode sites) :: fields)),("dispatchEntry",setup),("scheduledReturn",result),
     ("parallelExecution",parallelExecution graph root scheduled.isOk)]

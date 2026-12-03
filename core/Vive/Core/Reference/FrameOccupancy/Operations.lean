@@ -219,7 +219,7 @@ theorem unpack_size (seen : Matches records args a s)
   split at known <;> try contradiction
   rename_i ts ty
   split at known <;> try contradiction
-  have product := seen.value (shape := .product ts) (.inr (by rw [ty]; rfl)) held
+  have product := seen.value (shape := .product ts) (.inr ty) held
   cases product
   omega
 
