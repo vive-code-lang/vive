@@ -134,6 +134,7 @@ private def entryViews (layout : Layout) (decl : Proc) (members : List Member) :
 def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Request := {}) : Result HostABI.Wrapper := do
   let concrete := request.host
   let decl := proc.decl
+  HostABI.checkEdits m.graph proc
   HostABI.checkSymbol symbol m.frames.runtime
   if !m.layout.allocators.isEmpty || m.graph.procs.any (·.decl.needsHost) then throw "a safe Rust binding cannot call a foreign provider"
   let outputs := (← decl.hostEntryResults true).filter fun (s,_) => decl.liveOnExit true s || decl.liveOnExit false s

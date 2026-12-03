@@ -1,0 +1,209 @@
+import ../../../std/channel_scan.vive
+
+places: word
+
+# W3C PNG §9. Byte lanes are independent within each scanline. A lane starts
+# with a zero left byte and a zero upper-left byte. Arithmetic wraps at 8 bits.
+namespace png
+
+private fn row_shape(n capacity kind bpp)
+  guard kind <= 4, bpp <= n, n <= capacity
+  guard bpp == 6 -> valid, other
+  other:
+  guard bpp == 8 -> valid, small
+  small:
+  guard 1 <= bpp, bpp <= 4
+  valid:
+
+# Paeth chooses the closer neighbour on either side of the upper-left
+# value. Comparing 3*c with a+b+min or a+b+max avoids signed subtraction.
+private fn paeth edit a b c -> prediction
+  lo = min(a, b)
+  hi = max(a, b)
+  sum = a +% b
+  triple = c *% 3
+  near_hi = sum +% lo
+  near_lo = sum +% hi
+  select.le prediction near_lo triple lo c
+  select.le prediction triple near_hi hi prediction
+
+places src:bytes
+places dst:mutbytes
+
+private fn pixel kind edit left above corner value
+  if kind != 0
+    if kind == 1
+      prediction = left
+      goto reconstruct
+    if kind == 2
+      prediction = above
+      goto reconstruct
+    if kind == 3
+      prediction = left +% above >> 1
+      goto reconstruct
+    paeth left above corner prediction?
+    reconstruct:
+    value = value +% prediction & 255
+
+# An empty previous view denotes the first row. For all other rows the
+# filtered source, prior reconstructed row and output are disjoint loans.
+private fn general edit src previous:bytes edit dst edit kind bpp -> written
+  n = src.len
+  cap = dst.len
+  row_shape n cap .. ?
+  previous_n = previous.len
+  if previous_n != 0
+    guard n <= previous_n
+  limit = n -% bpp
+  lane = 0
+  lane_start:
+  i, left, corner = lane, 0, 0
+  pixel:
+  if previous_n == 0
+    above = 0
+    goto residual
+  bytes.load above previous i ?
+  residual:
+  bytes.load value src i ?
+  pixel .. ?
+  bytes.store dst i value ?
+  left, corner = value, above
+  drop value, above
+  if i < limit
+    i +%= bpp
+    goto pixel
+  lane +%= 1
+  guard lane < bpp -> lane_start, done
+  done:
+  written = n
+
+private record PngAverage
+private record PngPaeth
+
+namespace reconstruct
+
+private fn average val left above corner edit sample
+  sample = (sample +% ((left +% above) >> 1)) & 255
+  return
+
+private fn paeth val left above corner edit sample
+  png_paeth left above corner prediction?
+  sample = sample +% prediction & 255
+
+bind channel_step<PngAverage> reconstruct_average
+bind channel_step<PngPaeth> reconstruct_paeth
+
+namespace png
+
+private fn predict_inplace edit src edit row:mutbytes edit n bpp, kind
+  if kind == 3
+    channel_scan<PngAverage> .. n bpp ?
+    return
+  channel_scan<PngPaeth> .. n bpp ?
+
+# Independent bytes share one modular addition inside every native word.
+private fn add8 a b -> sum
+  high = (a ^ b) & 0x8080808080808080
+  return ((a & 0x7f7f7f7f7f7f7f7f) +% (b & 0x7f7f7f7f7f7f7f7f)) ^ high
+
+private fn identity(sample)
+  return
+
+private map png_copy u8 u8 png_identity
+
+# Add the first n residual bytes into an initialized plane.
+private fn add_plane edit src edit dst, n
+  limit = n -% (n & 7)
+  i = 0
+  group:
+  guard i < limit else tail_test
+  bytes.read a src i u64le ?
+  bytes.read b dst i u64le ?
+  add8 .. out ?
+  bytes.write dst i u64le out ?
+  drop a, b, out
+  i +%= 8
+  goto group
+  tail_test:
+  if i < n
+    bytes.load a src i ?
+    bytes.load b dst i ?
+    out = a +% b & 255
+    bytes.store dst i out ?
+    drop a, b, out
+    i +%= 1
+    goto tail_test
+
+# Reconstruct eight adjacent bytes using a parallel prefix sum. The carry
+# contains the last bpp reconstructed bytes, oldest at its low end.
+private fn sub edit src edit dst, n edit bpp
+  let y
+  limit = n -% (n & 7)
+  shift = bpp <<% 3
+  back = 64 -% shift
+  last = shift -% 8
+  i = carry = 0
+  group:
+  guard i < limit else tail_test
+  bytes.read a src i u64le ?
+  add8 a carry x?
+  drop(a)
+  distance = shift
+  while distance < 64
+    b = x <<% distance
+    add8 x b y?
+    x = y
+    drop b, y
+    distance +%= distance
+  bytes.write dst i u64le x ?
+  carry = x >>% back
+  drop(x)
+  i +%= 8
+  goto group
+  tail_test:
+  if i < n
+    bytes.load a src i ?
+    x = a +% (carry & 255) & 255
+    bytes.store dst i x ?
+    carry >>= 8
+    b = x <<% last
+    carry ^= b
+    drop a, b, x
+    i +%= 1
+    goto tail_test
+
+fn unfilter edit src previous:bytes edit dst edit kind bpp -> written
+  let scratch
+  n = src.len
+  cap = dst.len
+  row_shape n cap .. ?
+  prev = previous.len
+  if prev != 0
+    guard n <= prev
+  guard kind == 0 -> copy, other
+  other:
+  guard kind == 1 -> sub, other_prior
+  other_prior:
+  if kind != 2
+    guard kind == 4 else predict
+    guard prev == 0 -> sub, predict
+    predict:
+    guard prev == n else fallback
+    invoke png_copy previous dst scratch ?
+    predict_inplace src dst .. ?
+    goto done
+  guard prev == 0 -> copy, add_prior
+  add_prior:
+  invoke png_copy src dst scratch ?
+  add_plane previous .. ?
+  goto done
+  copy:
+  invoke png_copy src dst written ?
+  return
+  sub:
+  sub .. ?
+  done:
+  written = n
+  return
+  fallback:
+  general .. ?

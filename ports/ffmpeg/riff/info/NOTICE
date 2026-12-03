@@ -1,7 +1,0 @@
-The checked RIFF INFO and chunk framing procedures and FFmpeg adapters
-adapt FFmpeg 8.1.1 libavformat/riff.c, riffdec.c and riffenc.c,
-copyright 2000 Fabrice Bellard. These files are licensed under the GNU
-Lesser General Public License, version 2.1 or later.
-
-The RIFF INFO wire cases build on this project's retained work at
-a8a2e0dd3acf11e9aec66296d569c1103a82d1f4.

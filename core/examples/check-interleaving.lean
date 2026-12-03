@@ -3,8 +3,22 @@ import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Reference.Interleaving.Projected
 import Vive.Core.Reference.Interleaving.UnwindProof
+import Vive.Core.Reference.Interleaving.Waiting
+import Vive.Core.Reference.Interleaving.Authority.Service
+import Vive.Core.Reference.Interleaving.Authority.Check
 
 open Vive.Core Vive.Core.Reference
+
+private def stranded : Result Unit := do
+  let loaded ← Vive.Compiler.fromSource (include_str "../design/protocol-obligations/fifo-progress/stranded-join.vive")
+  let (graph,_) ← loaded.prepareRoots "main"
+  let (caller,grants) ← Vive.Compiler.Service.entry graph
+  let (task,world) := Interleaving.Authority.boot caller (Array.replicate caller.decl.args.length none) grants {} 17
+  let .ok _ := Interleaving.Authority.certify graph | throw "stranded example lacks a grant plan"
+  for (turns,policy) in [(9,({} : RunPolicy)),(7,{denyAttempt := some 0})] do
+    if (Interleaving.Waiting.exhibit graph {} policy task world (List.range (turns-1))).isOk then
+      throw "the last sibling still has a return instruction"
+    let _ ← Interleaving.Waiting.exhibit graph {} policy task world (List.range turns)
 
 private def results := include_str "../std/tests/sync/results.vive"
 
@@ -174,6 +188,7 @@ private def unwind (graph : Checked) : Result Unit := do
 
 private def exercise : Result Unit := do
   recursive
+  stranded
   objects
   visitor
   let copies := include_str "../bench/optimizer/copy/moved.vive"

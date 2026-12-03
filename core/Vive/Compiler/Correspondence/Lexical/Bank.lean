@@ -1,0 +1,86 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Terms
+
+/-! A bank associates a physical place with its current symbolic value.
+    Unmentioned places have no required contents. -/
+namespace Vive.Compiler.Correspondence.Lexical
+open Core Core.IR Core.Reference
+
+inductive Cell where
+  | unknown
+  | vacant
+  | word (value : Term)
+
+def Cell.holds (v : Inputs) (slot : Option (Option Value)) : Cell → Prop
+  | .unknown => True
+  | .vacant => slot = some none
+  | .word t => slot = some (some (.word (t.eval v)))
+
+abbrev Bank := Nat → Cell
+
+def Bank.holds (b : Bank) (v : Inputs) (slots : Slots) := ∀ i, (b i).holds v slots[i]?
+
+def Bank.put (b : Bank) (dst : Nat) (cell : Cell) : Bank :=
+  fun i => if i = dst then cell else b i
+
+theorem Bank.updated {b : Bank} (h : b.holds v slots) (inside : dst < slots.size)
+    (put : Cell.holds v (some val) cell) :
+    (b.put dst cell).holds v (slots.set! dst val) := by
+  intro i
+  by_cases e : i = dst
+  · subst i
+    simpa [Bank.put,inside,Array.set!_eq_setIfInBounds] using put
+  · simpa only [Bank.put,if_neg e,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne (Ne.symm e)] using h i
+
+def Bank.get (b : Bank) (i : Nat) : Option Term :=
+  match b i with
+  | .word t => some t
+  | _ => none
+
+theorem Bank.value {b : Bank} (h : b.holds v slots) (read : b.get i = some t) :
+    slots[i]? = some (some (.word (t.eval v))) := by
+  have val := h i
+  unfold get at read
+  split at read <;> simp_all [Cell.holds]
+
+def Bank.arg (b : Bank) : Arg → Option Term
+  | .reg i => b.get i
+  | .lit w => some (.lit w)
+
+theorem Bank.read {b : Bank} (h : b.holds v slots) (a : b.arg x = some t) :
+    readArg slots x = .ok (t.eval v) := by
+  cases x with
+  | reg i =>
+    have found := Bank.value h a
+    simp [readArg,liveAt,found,bind,Except.bind,pure,Except.pure]
+  | lit k =>
+    cases a
+    rfl
+
+def Bank.operand (b : Bank) (a : Arg) : Result {t // b.arg a = some t} :=
+  match b.arg a with
+  | some t => .ok ⟨t,rfl⟩
+  | none => .error s!"unknown operand {repr a}"
+
+structure State where
+  facts : Facts
+  bank : Bank
+
+structure State.Valid (s : State) (v : Inputs) (slots : Slots) (width : Nat) : Prop where
+  facts : s.facts.holds v
+  bank : s.bank.holds v slots
+  size : slots.size = width
+
+def State.put (s : State) (dst : Nat) (t : Term) := {s with bank := s.bank.put dst (.word t)}
+
+theorem State.Valid.put (h : State.Valid s v slots width) (ok : i < width) (t : Term) :
+    (s.put i t).Valid v (slots.set! i (some (.word (t.eval v)))) width :=
+  ⟨h.facts, Bank.updated h.bank (by rwa [h.size]) rfl, by simpa using h.size⟩
+
+def State.assume (s : State) (t : Test) := {s with facts := t :: s.facts}
+
+theorem State.Valid.assume (h : State.Valid s v slots width) (t : Test.holds v p) :
+    (s.assume p).Valid v slots width :=
+  ⟨Facts.add h.facts t,h.bank,h.size⟩
+
+end Vive.Compiler.Correspondence.Lexical

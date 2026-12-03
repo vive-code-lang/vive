@@ -19,8 +19,6 @@ RECORDS = (
     "benchmarks/studies/defradb/service_history/",
     "benchmarks/studies/ffmpeg/reservation_products/",
     "docs/vive/",
-    "ports/defradb/bench/query_policy/link-results/",
-    "ports/defradb/bench/query_policy/stored-link-results/",
     "surface/design/token-syntax/",
     "surface/design/resource-copyable-matches.md",
 )
@@ -45,13 +43,14 @@ def is_guide(path):
 def archive_files():
     """Enumerate a source download without scanning local tools or generated pages."""
     generated = {"site", "node_modules", "playwright-report", "__pycache__"}
-    build_outputs = {ROOT / "experiments/out", ROOT / "assets/brand/generated"}
+    local_outputs = {ROOT / "experiments/out", ROOT / "assets/brand/generated",
+                     ROOT / "ports/defradb", ROOT / "ports/ffmpeg"}
     for directory, folders, files in os.walk(ROOT):
         base = Path(directory)
         folders[:] = [
             name for name in folders
             if (not name.startswith(".") or name == ".github")
-            and name not in generated and base / name not in build_outputs
+            and name not in generated and base / name not in local_outputs
         ]
         for name in files:
             if name not in {"LOCAL_AGENTS.md", "CLAUDE.local.md"}:

@@ -1,0 +1,102 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Values
+
+/-!
+# Tokens of the emitted scalar C fragment
+
+Only ASCII names, decimal integer tokens, punctuation and whitespace
+are in this fragment. Numeric tokens with a leading zero must be zero
+itself. The parser recognizes the standard exact-width constant macros
+before preprocessing. It assumes the standard typedefs and macro
+definitions, without local redefinitions. Directives and comments
+require a preprocessor and fall outside these blocks.
+-/
+
+namespace Vive.C.Scalar
+
+def CType.parse? : String → Option CType
+  | "int" => some .int
+  | "int8_t" => some (.fixed ⟨true,.u8⟩)
+  | "uint8_t" => some (.fixed ⟨false,.u8⟩)
+  | "int16_t" => some (.fixed ⟨true,.u16⟩)
+  | "uint16_t" => some (.fixed ⟨false,.u16⟩)
+  | "int32_t" => some .int
+  | "uint32_t" => some (.fixed ⟨false,.u32⟩)
+  | "int64_t" => some .i64
+  | "uint64_t" => some .u64
+  | "__int128" => some .wide
+  | _ => none
+
+inductive Token where
+  | name (s : String)
+  | number (n : Nat)
+  | unsigned (n : Nat)
+  | symbol (s : String)
+  deriving DecidableEq, Repr
+
+abbrev Tokens := List Token
+
+namespace Lexer
+
+private def startsName (c : Char) := c.isAlpha || c == '_'
+private def continuesName (c : Char) := startsName c || c.isDigit
+
+private def spaces (c : Char) := c == ' ' || ('\t' ≤ c && c ≤ '\r')
+
+private def reserved : List String := [
+  "auto","break","case","char","const","continue","default","do","double","else","enum","extern",
+  "float","for","goto","if","inline","int","long","register","restrict","return","short","signed",
+  "sizeof","static","struct","switch","typedef","union","unsigned","void","volatile","while",
+  "_Alignas","_Alignof","_Atomic","_Bool","_Complex","_Generic","_Imaginary","_Noreturn",
+  "_Static_assert","_Thread_local","bool","true","false","NULL","INT64_C","UINT64_C"]
+
+/-- Name tokens include C keywords. Only unreserved names name objects. -/
+def identifier (s : String) : Bool :=
+  (CType.parse? s).isNone && !reserved.contains s && !s.startsWith "__"
+
+private def decimal (chars : List Char) : Option Nat :=
+  match chars with
+  | '0' :: _ :: _ => none
+  | _ => (String.mk chars).toNat?
+
+private def pairTokens := ["<<",">>","<=",">=","==","!=","&&","||","->"]
+
+-- Reject longer punctuators and transformations that could otherwise
+-- be interpreted as two independently accepted tokens.
+private def outside := ["++","--","+=","-=","*=","/=","%=","^=","|=","&=",
+  "<:",":>","<%","%>","%:","/*","//","??",".."]
+
+private def symbol (x : Char) (tail : List Char) : Option (Token × List Char) := do
+  if let y::rest := tail then
+    let pair := String.mk [x,y]
+    if outside.contains pair then none
+    if pairTokens.contains pair then
+      if (pair == "<<" || pair == ">>") && rest.head? == some '=' then none
+      return (.symbol pair,rest)
+  guard ("{}[](),.?:;~!+-*/%<>=^|&".contains x)
+  return (.symbol (String.singleton x),tail)
+
+private def scan : Nat → List Char → Tokens → Option Tokens
+  | _, [], acc => some acc.reverse
+  | 0, _, _ => none
+  | k+1, x::xs, acc => do
+    if spaces x then scan k xs acc
+    else if startsName x then
+      let name := String.mk (x :: xs.takeWhile continuesName)
+      scan k (xs.dropWhile continuesName) (.name name :: acc)
+    else if x.isDigit then
+      let n ← decimal (x :: xs.takeWhile Char.isDigit)
+      let (t,rest) := match xs.dropWhile Char.isDigit with
+        | 'U' :: 'L' :: 'L' :: rest => (Token.unsigned n,rest)
+        | rest => (Token.number n,rest)
+      guard (!rest.head?.any fun c => continuesName c || c == '.')
+      scan k rest (t :: acc)
+    else
+      let (t,rest) ← symbol x xs
+      scan k rest (t :: acc)
+
+def tokenize (source : String) : Option Tokens :=
+  scan source.length source.toList []
+
+end Lexer
+end Vive.C.Scalar

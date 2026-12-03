@@ -1,0 +1,164 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Owners
+import Vive.Compiler.Correspondence.Framed.Statements
+import Vive.Compiler.Correspondence.Framed.Loops
+
+/-! Control syntax after layout. A statement keeps its complete operand
+    phrase until lexical bindings are available. Branch alternatives are
+    attached to their owning condition before interpreting a block. -/
+namespace Vive.Compiler.Correspondence.Framed
+open Surface (Site)
+
+inductive Flow where
+  | atom (words : Phrase)
+  | label (token : Part)
+  | scope (body : List Flow)
+  | openRecord (site : Site) (header : Phrase) (body : List Flow)
+  | choose (site : Site) (test : Phrase) (yes no : List Flow)
+  | loop (site : Site) (test : Phrase) (body : List Flow)
+  | each (site : Site) (header : Phrase) (body : List Flow)
+  | repeatBody (site : Site) (ending : Repetition) (body : List Flow)
+  | retry (site : Site) (body : List Flow)
+  | handler (site : Site) (body : List Flow)
+  | recover (name : String)
+
+private structure Tail where
+  alternative : Option (List Flow)
+  rest : List Flow
+
+private def Tail.complete (tail : Tail) : Core.Result (List Flow) :=
+  if tail.alternative.isNone then .ok tail.rest else .error "unexpected else"
+
+private def Tail.insert (tail : Tail) (form : Flow) : Core.Result Tail := do
+  return ⟨none, form :: (← tail.complete)⟩
+
+private def recovery (site : Site) (instruction : Phrase) : Flow :=
+  match instruction with
+  | [head, name] =>
+    if head.val.text == "goto" then .recover (Surface.Frame.symbolText name.val)
+    else .handler site [.atom instruction]
+  | _ => .handler site [.atom instruction]
+
+private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result Tail := do
+  match head with
+  | [] => after.insert (.scope body)
+  | token :: value =>
+    let site := token.val.toSite
+    let choice := fun test => Flow.choose site test body (after.alternative.getD [])
+    match token.val.text, value with
+    | "if", test => return ⟨none, choice test :: after.rest⟩
+    | "else", [] => return ⟨some body, ← after.complete⟩
+    | "else", next :: test =>
+      unless next.val.text == "if" do throw "unexpected conditional alternative"
+      return ⟨some [choice test], after.rest⟩
+    | "while", test => after.insert (.loop site test body)
+    | "with", header => after.insert (.openRecord site header body)
+    | "for", header => after.insert (.each site header body)
+    | "repeat", [] =>
+      let .atom (k :: test) :: rest ← after.complete | throw "missing repeat condition"
+      unless k.val.text == "until" do throw "missing repeat condition"
+      return ⟨none, .repeatBody site (.post test) body :: rest⟩
+    | "repeat", count => after.insert (.repeatBody site (.times count) body)
+    | "retry", [] => after.insert (.retry site body)
+    | "on", [word] =>
+      unless word.val.text == "fail" do throw "expected a refusal handler"
+      after.insert (.handler site body)
+    | kind, _ => throw s!"line {site.line}: unsupported '{kind}' block"
+
+private def statement (words : Phrase) : Flow :=
+  match words with
+  | a :: b :: rest =>
+    if a.val.text == "on" && b.val.text == "fail" then recovery a.val.toSite rest else .atom words
+  | _ => .atom words
+
+private def collect : List Row → Core.Result Tail
+  | [] => .ok ⟨none, []⟩
+  | row :: rest => do
+    let after ← collect rest
+    match row with
+    | .label name _ => after.insert (.label name)
+    | .statement words _ => after.insert (statement words)
+    | .block header _ body _ => form header (← (← collect body).complete) after
+
+def shape (rows : List Row) : Core.Result (List Flow) := collect rows >>= Tail.complete
+
+private def alternative (site : Site) (test : Phrase) (yes : Read Unit) (no : Option (Read Unit)) : Read Unit := do
+  let pass ← label
+  let fail ← label
+  condition test pass fail
+  mark site pass
+  nested yes
+  match no with
+  | none => mark site fail
+  | some body =>
+    let done_ ← label
+    goto site done_
+    mark site fail
+    nested body
+    mark site done_
+
+private def repeating (site : Site) (test : Phrase) (body : Read Unit) : Read Unit := do
+  let again ← label
+  let next ← label
+  let done_ ← label
+  mark site again
+  condition test next done_
+  mark site next
+  iteration again done_ body
+  goto site again
+  mark site done_
+
+private def retry (site : Site) (body : Read Unit) : Read Unit := do
+  let again ← label
+  mark site again
+  nested do
+    modify fun s => {s with scope := {s.scope with retry := some again}}
+    body
+
+private def install (handler : String) : Read Unit :=
+  modify fun s => {s with scope := s.scope.install handler}
+
+private def handler (site : Site) (body : Read Unit) : Read Unit := do
+  let rescue ← label
+  let body_ ← label
+  goto site body_
+  mark site rescue
+  nested body
+  decline site
+  mark site body_
+  install rescue
+
+def interpret : List Flow → Read Unit
+  | [] => pure ()
+  | head :: rest => do
+    match head with
+    | .atom words => atom words
+    | .label token => mark token.val.toSite (Surface.Frame.symbolText token.val)
+    | .scope body => nested (interpret body)
+    | .openRecord site header body => openRecord site header (interpret body)
+    | .choose site test yes no =>
+      alternative site test (interpret yes) (if no.isEmpty then none else some (interpret no))
+    | .loop site test body => repeating site test (interpret body)
+    | .each site header body => each site header (interpret body)
+    | .repeatBody site ending body => repeatBody site ending (interpret body)
+    | .retry site body => retry site (interpret body)
+    | .handler site body => handler site (interpret body)
+    | .recover target => install target
+    interpret rest
+
+def readFlow (source : Frame.Source) : Core.Result (List Flow) := do
+  let some rows := block source.body.tokens | throw "expected a retained framed block"
+  shape rows
+
+def meaning (source : Frame.Source) (origin : String) (flow : List Flow) : Core.Result Program := do
+  let (ctx, state) := initial source origin
+  let site := source.body.tokens[0]!.toSite
+  let (_, out) ← ((interpret flow *> endBody site).run ctx).run state
+  return out.program
+
+def script (s : Frame.Source) (input : Core.Checked) (name origin : String) : Core.Result Frame.Script := do
+  let flow ← readFlow s
+  let program ← meaning s origin flow
+  program.script s input name origin
+
+end Vive.Compiler.Correspondence.Framed

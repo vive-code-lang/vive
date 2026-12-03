@@ -1,4 +1,4 @@
-import ../../../../../../ports/ffmpeg/av1_obu/header.vive
+import ../header.vive
 
 proc surface_export in input:bytes tag?:word span?:word payload?:word kind?:word ok = tag span payload kind err =
   call av1_sized_obu_header input span payload kind -> valid refused

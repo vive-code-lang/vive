@@ -33,11 +33,11 @@ Each of the 54 cells contains 32 two-arm blocks, balanced 16 in each order. Sear
 
 The candidate is `004fb2b` and its parent is `dacf037`. The frozen parent compiler inputs match `96ea31c`. For all eight procedures both compilers emitted byte-identical C. Parent and candidate shared the clock, bridge and optimization flags and differed in the included range helper. The assembler placed public functions at three offsets while keeping the same offset for each pair. The compiler tests and fixtures passed with 5,152 candidate public theorem declarations audited. A C oracle using 128-bit arithmetic agreed on 128,561 address/extent combinations under GCC and Clang, including 57,427 admitted disjoint pairs. Source building and the C toolchain remain outside the Lean theorem. [Proof](../../Vive/Core/ByteRanges.lean) · [Native oracle](../byte-views/ranges.c)
 
-To reproduce, set `PARENT` and `CANDIDATE` to their built Core directories. The harness uses both revisions’ compiler executables and runtime headers. Run from `core/` on Linux with Clang 18.1.3, GNU binutils, and a chosen CPU.
+To reproduce, set `PARENT` and `CANDIDATE` to their built Core directories. Set `DEFRADB` to the absolute path of `ports/defradb` in a Vive checkout at `2c77020`. The harness uses both revisions’ compiler executables and runtime headers. Run from `core/` on Linux with Clang 18.1.3, GNU binutils, and a chosen CPU.
 
 ```sh
 CC=clang python3 bench/read-span/timing/measure_ranges.py \
-  --parent "$PARENT" --candidate "$CANDIDATE" --ports ../ports/defradb \
+  --parent "$PARENT" --candidate "$CANDIDATE" --ports "$DEFRADB" \
   --parent-revision dacf037b36e7b2606337b9513889e13c026836a2 \
   --candidate-revision 004fb2ba403b27049f1163bc4f517b778ac8408a \
   --port-revision 2c77020fb8d22f93370182dec1376c52d8c56313 --cpu "$CPU" --out /tmp/vive-range-timing

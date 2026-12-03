@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Syntax
+
 namespace Vive.Surface.Frame
 
 /-- Typed operands of an expression before its individual word operations
@@ -46,10 +48,37 @@ structure Predicate where
   alternatives : Alternatives
   deriving Inhabited
 
+/-- Framed loops publish the visible value before the body starts. -/
+inductive RangeItem (place : Type) where
+  | index (dst : place)
+  | byte (dst src : place)
+  | word (dst src : place)
+  deriving Repr
+
+/-- The binder identifies the authored loop. Keep its initial index,
+    captured upper bound and labels for the traversal proof reader. -/
+structure CountLoop where
+  binder : Token
+  first : String
+  limit : String
+  index : String
+  test : String
+  body : Option String
+  advance : String
+  stop : String
+  item : Option (RangeItem String)
+  tables : Option (String × String)
+  deriving Repr
+
 structure Observed where
+  /-- The lexical checker validates these homes and entry points against
+      the actual selected instructions. A parameter uses its procedure's site. -/
+  homes : Array (((Nat × Nat) × String) × String) := #[]
+  starts : Array ((Nat × Nat) × Nat) := #[]
   calculations : Array Calculation := #[]
   reads : Array ScalarRead := #[]
   pending : Array ScalarRead := #[]
   predicates : Array Predicate := #[]
+  counts : Array CountLoop := #[]
 
 end Vive.Surface.Frame

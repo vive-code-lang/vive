@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Scheduler
 import Vive.Core.Typing.Grants
 import Vive.Model.Scheduler
+import Vive.Protocol.Linked
 
 /-! The data interpreter keeps physical slots in its frame. Only the
     channel endpoints, publication and transaction live in `Activation.held`.

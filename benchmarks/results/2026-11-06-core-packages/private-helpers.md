@@ -1,6 +1,6 @@
 # Private helper placement on M5 Max
 
-Core now emits a private worker with its sole concrete caller. On the DefraDB ranker, Clang folded three private helpers into the scoring worker at ordinary `-O3`. Five native objects became two, and the five internal call sites became one call from the public host wrapper. The linked library shrank from 17,208 to 16,872 bytes. [Package planner](../../../core/Vive/Compiler/Package/Native.lean) · [Ranker source](../../../ports/defradb/index_ranker/rank.vive)
+Core now emits a private worker with its sole concrete caller. On the DefraDB ranker, Clang folded three private helpers into the scoring worker at ordinary `-O3`. Five native objects became two, and the five internal call sites became one call from the public host wrapper. The linked library shrank from 17,208 to 16,872 bytes. [Package planner](../../../core/Vive/Compiler/Package/Native.lean) · [Ranker source](https://github.com/vive-code-lang/vive/blob/c1a0df675290ca71c4316ddfd4e8d7f04114d58b/ports/defradb/index_ranker/rank.vive)
 
 ## Runtime without ThinLTO
 

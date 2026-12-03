@@ -4,6 +4,12 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 345 / contract 358 — arithmetic scope and native edit transport
+
+- VC-001 and VC-017 apply the [definition’s arithmetic mode](../../surface/spec/SPEC.md#expand-declarations-at-compile-time) to an imported declaration family. If a caller previously supplied wrapping arithmetic, move `arithmetic wrapping` to the defining file before the family or use explicit wrapping operators such as `-%`. A directive within a family affects that instance. A statement fragment uses its expanding procedure’s mode. [Regression](../../core/tests/integration/source_forms/logical_calls.py)
+- VC-013 and VC-017 reject [native exports](../../core/spec/SPEC.md#native-c-wrapper) that would lose a by-value edit. An edited product or inline array needs a wrapper. For a scalar, the compiler must establish that the input survives both exits unchanged. To publish an update, pass a value to a wrapper and return the edited local. If a refusal also needs to publish the edit, return a status and the value together. This applies to source and archived declarations. [Migration example](../../core/tests/integration/packages/check.py)
+- S-LEX-001 now handles an incomplete hexadecimal prefix or separator consistently at end of input. VC-002 follows the feasible result of `divmod` with a literal divisor when inferring sparse vacancies. VC-016 exposes the [graph alignment check](../../core/spec/SPEC.md#inspecting-a-native-plan) for the graph prepared for native emission.
+
 ## Draft 344 / contract 357 — identifier spelling
 
 The [Surface token rule](../../surface/spec/SPEC.md#s-lex-001) and [syntax probe](../../scripts/spec_grammar.py) now follow the parser's existing rules for value identifiers and frame places. For example, `then` can name a value function, and a frame can bind and read a place named `view`. This editorial correction retains the edition and contract revision because it describes the names the compiler already accepts.
@@ -6319,3 +6325,7 @@ Interface review at `91fb6caa5fe09ad54b8d5154c591027070cf887c`: Ordered loops ca
 Interface review at `3762c20126a5a14886d8cc958d38b0374b5ee14e`: Review native exports, package emission, C++ linkage and BF16 row conversion.
 
 Interface review at `ca3802140b85997a67a21c916b7bdbb732252fa8`: Reviewed the checked integer plans and their use by the native emitter (VC-001, VC-016), the proofs for expression evaluation and control flow (VC-002, VC-015), and the ownership and scheduler proofs (VC-004, VC-008, VC-010). The plan theorem relates the selected integer operation to Reference execution. C rendering and platform execution remain trusted.
+
+Interface review at `e527382b0bbe81170209f8dd347a00d445a01a65`: Reviewed definition-scoped arithmetic for imported families (including generated directives) and native value exports of edited inputs from source and archives (including renamed physical slots). Draft 345 records both caller migrations. Also reviewed EOF lexing, feasible refusal edges and sparse mask inference, scoped provider and scheduler state, and alignment of the graph prepared for native emission. The alignment theorem compares completed serial Reference runs.
+
+Interface review at `91d679bda17b72f8f747b28c4a85a4161d7fdeed`: Reviewed definition-site arithmetic in generated family members and rejection of discarded by-value native edits, including the located diagnostic and caller migrations. Reviewed numeric lookahead at EOF, optimized graph validation, standalone and packaged loop reports, guarded counted products and windows, and independent packed arithmetic. The additional optimizer work retains the source contract and has its own native proof boundaries. Checked the corrected counted-spine proof for window and field selection.

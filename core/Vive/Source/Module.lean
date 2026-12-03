@@ -45,7 +45,7 @@ private def needsFrameImports (s : String) (includeValues := false) : Bool := ha
   logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.dropPrefix? "signature ".toSubstring).isSome || ((row.trimLeft.dropPrefix? "surface ".toSubstring).isSome &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
-private def expand (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
+def expandFrame (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
   if hasHeader source familyHead then Surface.Frame.expandFamilies (file.getD "<source>") source families else pure none
 
 /-- The lexical interface needed to elaborate a logical procedure. Types and
@@ -121,7 +121,7 @@ structure FrameSource where
   privateTables : Surface.Frame.Tables := {}
   deriving Inhabited
 
-private def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
+def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
     (types : Surface.Frame.TypeNames := {}) : Except String FrameSource := do
   let mut privateTypes : Std.HashMap Nat Surface.Frame.PlaceTypes := {}
   let mut headers := {}
@@ -247,19 +247,18 @@ private def finishBlock (result : Module) (d : Declaration) : Except String Modu
   let tables := result.declarations.push {d with header := header name width}
   return {result with declarations := tables.push {header := header index indexWidth, body := endpoints}}
 
-private def locateExpanded (expanded : Surface.Frame.Expansion) (line : Line) : Line :=
-  match expanded.templates[line.number-1]? with
-  | some (template,n) => {line with file := some template, number := n}
-  | none => {line with number := expanded.origins[line.number-1]?.getD line.number}
+/-- Map locations in expanded source back to the originating file or template. -/
+def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : Declaration :=
+  let locate := expanded.locate
+  {d with header := locate d.header, body := d.body.map locate}
 
-private def prepareFrame (source : String) (file : Option String)
+def prepareFrame (source : String) (file : Option String)
     (families : Surface.Frame.DeclarationFamilies) (exportsOnly := false)
     (types : Surface.Frame.TypeNames := {}) : Except String FrameSource := do
-  let expansion ← expand file source families
-  let source := (expansion.map (·.source)).getD source
-  let parsed ← frameHeaders source file exportsOnly types
-  let some e := expansion | return parsed
-  let calls := parsed.scope.calls.mapOrigins (locateExpanded e)
+  let expansion ← expandFrame file source families
+  let some e := expansion | return ← frameHeaders source file exportsOnly types
+  let parsed ← (frameHeaders e.source file exportsOnly types).mapError (e.locateError file)
+  let calls := parsed.scope.calls.mapOrigins e.locate
   return {parsed with expansion, scope := {parsed.scope with calls}}
 
 def hasEmbedded (src : String) :=
@@ -269,7 +268,7 @@ structure Embedded where
   frames : Array (Declaration × Array Surface.Token × Surface.Frame.RecordShapes) := #[]
   values : Array (Nat × Option String × Nat × String) := #[]
 
-private def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
+def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
     (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) := do
   let path := file.getD "<source>"
   let interface := imports.includeProvider prepared.scope
@@ -325,10 +324,9 @@ private def coreBodies (source : String) (file : Option String) (imports : Frame
         current := none
         continue
     if current.isNone && (slice.dropPrefix? "arithmetic ".toSubstring).isSome then
-      arithmetic ← match lineTokens slice with
-        | ["arithmetic", "checked"] => pure .checked
-        | ["arithmetic", "wrapping"] => pure .wrapping
-        | _ => Surface.failAt path (Surface.Site.atPosition number 1) "S_SYNTAX" "expected arithmetic checked or wrapping"
+      let some mode := Surface.Frame.arithmeticMode? slice
+        | Surface.failAt path (Surface.Site.atPosition number 1) "S_SYNTAX" "expected arithmetic checked or wrapping"
+      arithmetic := mode
       continue
     if current.isNone && (slice.dropPrefix? "import proc ".toSubstring).isSome then continue
     if current.isNone && isNamespace slice then
@@ -408,16 +406,14 @@ def embeddedBodies (source file : String) (scope : FrameInterface) : Except Stri
   let prepared ← frameHeaders source (some file) false scope.calls.nominals
   coreBodies source (some file) scope prepared true
 
-private def parseCore (source : String) (file : Option String := none) (imports : FrameInterface := {})
+def parseCore (source : String) (file : Option String := none) (imports : FrameInterface := {})
     (prepared? : Option FrameSource := none) : Except String Module := do
   let prepared ← match prepared? with
     | some p => pure p
     | none => if needsFrameImports source then prepareFrame source file imports.families else pure {}
   if let some expanded := prepared.expansion then
-    let (m,_) ← coreBodies expanded.source file imports prepared false
-    let locate := locateExpanded expanded
-    return {m with declarations := m.declarations.map fun d =>
-      {d with header := locate d.header, body := d.body.map locate}}
+    let (m,_) ← (coreBodies expanded.source file imports prepared false).mapError (expanded.locateError file)
+    return {m with declarations := m.declarations.map (locateDeclaration expanded)}
   Prod.fst <$> coreBodies source file imports prepared false
 
 private def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do

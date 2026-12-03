@@ -1,0 +1,17 @@
+# PNG checksum control from ports/ffmpeg/png_file.vive at 0d2ec4862d.
+import ../../../../../core/std/crc32.vive
+
+places: word
+
+places src:bytes
+
+# PNG CRC32 is reflected, including the four-byte type and all chunk data.
+namespace png_file
+
+fn crc src start end
+  crc = 0xffffffff
+  if start < end
+    size = end -% start
+    invoke crc32_ieee_update src[start,size] crc ?
+  crc ^= 0xffffffff
+  guard src.u32be[end] == crc

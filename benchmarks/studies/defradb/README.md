@@ -1,6 +1,6 @@
 # DefraDB application studies
 
-Choose the operation you want to observe. The [DefraDB port guide](../../../ports/defradb/README.md) describes which operations Vive implements. The application studies exercise the programs in the table. For an isolated native operation, start with `./benchmarks/bench list --area defradb`.
+Choose the operation you want to observe. The [DefraDB port guide](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/README.md) describes which operations Vive implements. The application studies exercise the programs in the table. For an isolated native operation, start with `./benchmarks/bench list --area defradb`.
 
 | Question | Study | What the result describes |
 | --- | --- | --- |
@@ -26,11 +26,12 @@ In `/tmp/vive-index/report.json`, `result.observations[].create_index_request_ns
 
 ## Patch a document and reopen the store
 
-For the Vive service alone, use Linux, the built [Core exporter](../../../core/README.md) and Clang. This runs the configured HTTP and batch fixtures. A supplied `--go` CLI adds the directory fixture. On other hosts, the driver reads the archived document corpus unless you supply a runnable `--rest-build`. Check `result.source` in the result to see which path ran. [Service build and examples](../../../ports/defradb/natural_rest_server/README.md)
+For the Vive service alone, use Linux, the built [Core exporter](../../../core/README.md) and Clang. This runs the configured HTTP and batch fixtures. A supplied `--go` CLI adds the directory fixture. On other hosts, the driver reads the archived document corpus unless you supply a runnable `--rest-build`. Check `result.source` in the result to see which path ran. [Service build and examples](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/natural_rest_server/README.md)
 
 ```sh
 (cd core && lake build nativeC)
 work=$(mktemp -d)
+./benchmarks/bench inputs defradb
 ./benchmarks/bench study defradb-natural-rest -- --core core --artifacts "$work"
 ```
 
