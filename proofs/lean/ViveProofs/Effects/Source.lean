@@ -7,10 +7,12 @@ open Vive.Surface Vive.Surface.Elaboration
 
 def Grants (env : TypeEnv) (n : String) := ∃ sig, env.signatures[n]? = some sig ∧ "spawn" ∈ sig.effects
 
+def Absent (m : CheckedModule) (n : String) := ∀ f ∈ m.functions, f.decl.name.text ≠ n
+
 /-- An entering signature supplies an external requirement when the
     module has no declaration of its own under the same name. -/
 def Imported (env : TypeEnv) (m : CheckedModule) (n : String) :=
-  (∀ f ∈ m.functions, f.decl.name.text ≠ n) ∧ Grants env n
+  Absent m n ∧ Grants env n
 
 /-- The intrinsic sources of spawn authority in a resolved module. -/
 def SourceRoot (env : TypeEnv) (m : CheckedModule) (n : String) :=
@@ -32,6 +34,14 @@ private theorem untouched (fs : List CheckedFunction) (apart : ∀ f ∈ fs, f.d
   | nil => rfl
   | cons f fs ih =>
     rw [List.foldl_cons,ih (fun x mem => apart x (.tail _ mem)),other (apart _ (.head _))]
+
+theorem incoming (ok : checkPrepared units env ext pub = .ok m) (absent : Absent m n) :
+    m.types.signatures[n]? = env.signatures[n]? := by
+  rw [(Generation.check_prepared ok).2]
+  change (m.functions.foldl installSignature env).signatures[n]? = _
+  rw [← Array.foldl_toList]
+  apply untouched
+  simpa [Absent] using absent
 
 private theorem installed_source (fs : List CheckedFunction) (forms : ∀ f ∈ fs, Generation.Seeded f)
     (has : Grants (fs.foldl installSignature env) n) :
@@ -60,12 +70,12 @@ theorem direct_lexical (ok : checkPrepared units env ext pub = .ok m) (n) :
     · change Grants m.types n at sig
       rw [table] at sig
       rcases installed_source _ (by simpa using group.seeded) sig with ⟨apart,given⟩ | ⟨f,mem,name,bound⟩
-      · exact .inl ⟨by simpa using apart,given⟩
+      · exact .inl ⟨by simpa [Absent] using apart,given⟩
       · exact .inr ⟨f,Array.mem_toList.mp mem,name,.inr bound⟩
     · exact .inr ⟨f,mem,name,root.imp_left (group.seeded f mem).task.mp⟩
   · rintro (⟨apart,given⟩ | ⟨f,mem,name,root⟩)
     · left
-      rw [table,untouched _ (by simpa using apart)]
+      rw [table,untouched _ (by simpa [Absent] using apart)]
       exact given
     · exact .inr ⟨f,mem,name,root.imp_left (group.seeded f mem).task.mpr⟩
 

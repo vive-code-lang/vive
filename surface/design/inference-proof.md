@@ -148,8 +148,18 @@ has the initial task flag of its own body and a call edge for each
 typed procedure target. [`check_lexical`](../../proofs/lean/ViveProofs/Effects/Source.lean)
 gives the acceptance condition over these rows. A path to a scope, a
 declared grant or an unshadowed external grant requires each bounded
-caller to declare `spawn`. Worker capture, dispatch and scheduler
-progress have separate rules.
+caller to declare `spawn`.
+
+[`frontend_effects`](../../proofs/lean/ViveProofs/Effects/Authority.lean)
+states the result directly on the frontend’s returned value functions.
+A function reports `spawn` exactly when a path in that module’s graph
+reaches one of these sources. `CheckedEffects.typed_call` propagates
+the requirement through any typed procedure target. `public_pure`
+excludes such a path for an originally public function whose resolved
+bound omits `spawn`. `CheckedEffects.inferred` retrieves the successful
+solver run for any selected row, including its work item, declaration
+and source path. Worker capture, dispatch and scheduler progress have
+separate rules.
 See the [recursive helper example](../tests/component/test_spawn_authority.py).
 
 ## Proof for one source body
