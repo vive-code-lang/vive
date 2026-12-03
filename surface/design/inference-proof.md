@@ -238,6 +238,18 @@ member. The physical name contains a length-prefixed, escaped
 consumer identity followed by the encoded worker. [Imported
 units](../../proofs/lean/ViveProofs/Inference/Package/Workers/Sources.lean) · [Pipeline](../../proofs/lean/ViveProofs/Inference/Templates/Pipeline.lean) · [Physical names](../../proofs/lean/ViveProofs/Inference/Package/Workers/Names.lean) · [Requested worker](../../proofs/lean/ViveProofs/Inference/Package/Workers/Required.lean)
 
+`Surface.Emission.primary` identifies the primary physical declaration
+of every successfully lowered statement body in an input unit. It
+retains the selected layout name and frame, the declaration position,
+the original parameter slot names and the exact instructions returned
+by body compilation. `Emission.sharing` proves helper coalescing
+preserves the primary position and suppresses a helper only when a
+definition in the same scope already has identical header and
+instruction words. `Workers.Requests.lowered` follows each solved
+template request into its primary declaration under the selected
+physical naming and visibility functions. [Helper sharing](../../proofs/lean/ViveProofs/Surface/Emission/Groups.lean) · [Primary
+procedure](../../proofs/lean/ViveProofs/Surface/Emission/Primary.lean) · [Source units](../../proofs/lean/ViveProofs/Surface/Emission/Pipeline.lean) · [Requested instance](../../proofs/lean/ViveProofs/Inference/Package/Workers/Generated.lean)
+
 `Package.Intervals.check_iff_domain` proves that after the isolated
 header, lexical and rigid body checks, the final admission condition
 is the existence of a legal signed or unsigned interval satisfying the
