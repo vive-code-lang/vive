@@ -85,7 +85,7 @@ theorem Links.entry (sig : Signature g) : Links g (Typing.entry g) s := by
   apply nonempty
   by_cases h : i < g.slots.size
   · have same : g.slot i = g.slots[i] := by simp [Env.slot,h]
-    have roots := (declared sig h).2
+    have roots := (sig.declared h).2
     cases live : (g.slot i).live
     · simp [parents,Typing.entry,h,←same,live,SlotState.parents]
     · have none_ := origin_none roots read live

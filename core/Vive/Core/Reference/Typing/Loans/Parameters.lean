@@ -67,11 +67,11 @@ theorem captures (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.recor
   all_goals
     first
     | rw [shape] at loan; contradiction
-    | have ty := (declared sig bounds).1
+    | have ty := (sig.declared bounds).1
       rw [shape] at ty
       cases ty
       rename_i child
-      rw [no_loan child] at loan
+      rw [child.noLoan] at loan
       contradiction
 
 private theorem no_action (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.records r)

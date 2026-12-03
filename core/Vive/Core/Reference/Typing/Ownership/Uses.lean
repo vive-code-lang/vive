@@ -22,9 +22,8 @@ theorem copy_form (sig : Signature g) (mono : g.caller.params = []) (types : Has
     (copy : (.copy,t) ∈ usedBy g op) : Representation g.records [] t := by
   have bounds := types.2.1
   have slot (i : Nat) (hi : i < g.slots.size) : SlotType g.records [] (g.ty i) := by
-    have mem := slot_member g hi
     rw [← mono]
-    exact (sig.2.2.2.2.2.2.2 _ mem).1
+    exact (sig.declared hi).1
   cases op <;> try contradiction
   case relateRefs r _ _ _ => cases r <;> simp [usedBy] at copy
   case call => simp [usedBy] at copy

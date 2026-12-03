@@ -88,11 +88,11 @@ theorem Rule.issues (rule : Rule g f op) (read : readType (g.ty i))
   case divmod => rcases write with eq | eq <;> subst i <;> simp [shape.1,shape.2.1,readType] at read
   case openSpan => rw [shape.2.1] at read; contradiction
   case cellTake | take | stake | compactNext | compactNextBack =>
-    have form := (declared rule.sig bounds.2).1
+    have form := (rule.sig.declared bounds.2).1
     rw [shape] at form
     cases form
     rename_i child
-    rw [no_loan child] at loan
+    rw [child.noLoan] at loan
     contradiction
   case returnOctets.true => rw [mutable_lender rule.types.1] at read; contradiction
   case move => rw [shape.2.1] at loan; rw [loan_borrowed loan] at shape; simp at shape
