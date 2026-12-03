@@ -1,4 +1,5 @@
 import Vive.ControlFlow.LoopEntry
+import Vive.Core.Instantiation.ReachProof
 import Vive.IEEE.SqrtBounds
 import Vive.Core.CursorReference
 import Vive.Core.ExclusiveSliceBounds
