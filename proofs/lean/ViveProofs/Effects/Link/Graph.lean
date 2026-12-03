@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Effects.Link.Headings
 import ViveProofs.Effects.Link
-import ViveProofs.Parser.Capture.Graph
-import ViveProofs.Parser.Declarations.Graph
+import ViveProofs.Parser.Capture.Admission
 
 namespace ViveProofs.Effects.Link
 open Vive.Surface
@@ -52,21 +51,24 @@ theorem ModuleNames.procedure {g : ModuleGraph} (names : ModuleNames u.parsed)
     (ordinary : fn.typeParameters.isEmpty) : Procedure g u d fn :=
   ⟨here,mem,source,ordinary,names.unique distinct here mem source⟩
 
-theorem restored_names (read : ModuleGraph.restore c docs = .ok g) (here : u ∈ g.modules)
-    (value : g.frames[u.parsed.name.text]? = none) : ModuleNames u.parsed := by
-  obtain ⟨_,_,parse⟩ := (ViveProofs.Parser.Capture.restore_provenance read).origin u here
-  rw [value] at parse
-  obtain ⟨_,_,_,_,doc⟩ := ViveProofs.Parser.Declarations.graph_value_iff.mp parse
-  exact document_names (ViveProofs.Parser.Declarations.parseModule_document_iff.mp doc)
+theorem mixed_names (doc : ViveProofs.Parser.Modules.Document label text file m p) : ModuleNames m := by
+  obtain ⟨_,_,_,plain,route,eq⟩ := doc.name
+  refine ⟨eq ▸ path_clean route plain,doc.distinct,?_⟩
+  intro d mem
+  obtain ⟨_,_,_,_,span,read⟩ := doc.member mem
+  exact item_heading read (ViveProofs.Parser.Declarations.start_plain.span span)
+
+theorem restored_names (read : ModuleGraph.restore c docs = .ok g) (here : u ∈ g.modules) : ModuleNames u.parsed :=
+  mixed_names (ViveProofs.Parser.Capture.restore_document read here).2
 
 /-- Input facts about declarations before linking. -/
 structure GraphNames (g : ModuleGraph) : Prop where
   distinct : (ViveProofs.Parser.Capture.names g.modules).Nodup
   units : ∀ u ∈ g.modules, ModuleNames u.parsed
 
-theorem restored_graph_names (read : ModuleGraph.restore c docs = .ok g) (values : g.frames = ∅) : GraphNames g :=
+theorem restored_graph_names (read : ModuleGraph.restore c docs = .ok g) : GraphNames g :=
   ⟨(ViveProofs.Parser.Capture.restore_provenance read).namesUnique,
-    fun _ here => restored_names read here (by simp [values])⟩
+    fun _ here => restored_names read here⟩
 
 theorem GraphNames.procedure {g : ModuleGraph} (names : GraphNames g) (unit : u ∈ g.modules)
     (mem : d ∈ u.parsed.declarations) (value : d.value = .function f) (closed : f.typeParameters.isEmpty) :

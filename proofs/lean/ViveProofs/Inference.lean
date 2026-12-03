@@ -8,7 +8,8 @@ import ViveProofs.Inference.Headers.Decide
 import ViveProofs.Inference.Persistence.Admission
 import ViveProofs.Inference.Persistence.Published
 import ViveProofs.Inference.Templates.Packed
-import ViveProofs.Inference.Templates.Sources
+import ViveProofs.Inference.Templates.Origins
+import ViveProofs.Inference.Templates.Termination
 
 /-! Surface constraint generation for the scalar expression fragment of
     S-INFER-001. The source judgment `Equations` gives each expression
@@ -90,6 +91,17 @@ import ViveProofs.Inference.Templates.Sources
     proves existence with the requested nominal argument at all
     binder positions before ordinary body checking. These authored
     plans supply the positional model in `Templates.checkProgram_output`.
+
+    `Templates.checkPrepared_finite` proves the actual specialization
+    queue ends, with a checked result or a diagnostic, whenever the
+    ordinary compiler reaches it. `Templates.checkProgram_instances`
+    traces the queue of every successfully checked module. Each request
+    has a declared numeric argument uniquely determined by its solver
+    equations. `Report.workers` gives the emitted worker count and order
+    from the distinct declaration and argument pairs. `Report.origin_iff`
+    connects the final origin table to the complete ordered list of
+    requesting sites. `Complete.same_worker` states the precise sharing
+    rule. The claims cover every accepted body form.
 
     `Discovery.Replacement.finishScan_iff` characterizes the batch
     of unresolved replacements at the end of a discovery round.

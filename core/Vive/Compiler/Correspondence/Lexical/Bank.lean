@@ -18,12 +18,15 @@ inductive Cell where
   | vacant
   | word (value : Term)
   | borrow (name : String) (medium : Medium)
+  | slice (name : String) (first count : Term)
 
 def Cell.holds (v : Valuation) (slot : Option (Option Value)) : Cell → Prop
   | .unknown => True
   | .vacant => slot = some none
   | .word t => slot = some (some (.word (t.eval v)))
   | .borrow n k => retained v.roots n k slot
+  | .slice n x y => ∃ p child, v.roots n = some (.words p) ∧
+    Span.project p (x.eval v).toNat (y.eval v).toNat = some child ∧ slot = some (some (.span child))
 
 structure Bank where
   cells : Array Cell

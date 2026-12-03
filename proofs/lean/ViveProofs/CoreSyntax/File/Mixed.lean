@@ -15,7 +15,7 @@ open Header (bind_iff)
 
 theorem agreement (p : Aligned text (ctx : Context).interfaces) :
     Agreement text ctx.step (Event text ctx) :=
-  ⟨fun _ a _ _ _ => event_iff a ctx,fun _ a cur _ _ _ h => h.resume p a cur⟩
+  ⟨fun _ a _ _ _ _ => event_iff a ctx,fun _ a cur _ _ _ h => h.resume p a cur⟩
 
 def Finish (ctx : Context) (s : State) (m : Module) (saved : Vive.Source.Embedded) :=
   s.blocks.current = none ∧

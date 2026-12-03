@@ -31,3 +31,8 @@ run_cmd
   for q in Reserve.Operation.all do
     discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordDeque.inspectReserve selected q
     IO.println s!"std.deque.{q.name}: exact allocation and logical order through overlapping moves"
+  for q in Insert.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordDeque.inspectInsert selected q
+    IO.println s!"std.deque.{q.name}: ordered placement by shifting the nearer end"
+  discard <| IO.ofExcept <| select "remove" >>= Libraries.WordDeque.inspectRemove
+  IO.println "std.deque.remove: complete S-LIBRARY-040 effect"

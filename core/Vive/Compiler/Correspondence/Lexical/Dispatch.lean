@@ -63,15 +63,17 @@ variable (d : Dispatch w pc s name terms)
 def next (r : Option Row) :=
   Node.here (if r.isSome then d.yes else d.no) (s.reply d.inputs d.outputs r)
 
+def modes := d.profile.result.options.filter (fun r => d.profile.exits r.isSome)
+
 def outcome (v : Valuation) (value : Option Packet) (x : World σ) (y : Region.Reference.State σ) :=
-  ∃ r ∈ d.profile.result.options, fitsReply r value ∧ ∃ slots,
+  ∃ r ∈ d.modes, fitsReply r value ∧ ∃ slots,
     (d.next r).state.Valid (v.next value) slots w.proc.decl.slots.length ∧ y = (d.next r).site.pack w.proc slots x
 
 theorem outcome_of_published (seen : s.Valid v slots w.proc.decl.slots.length)
     (wires_ : Windows.Chain slots d.windows 0 d.inputs args)
     (prep : prepareCall slots (d.inputs++d.outputs) d.windows = .ok (some (Borrowed.callArgs args count,parents)))
     (lends : Borrowed.returned args returned)
-    (got : published d.profile.arity d.profile.result value returned) :
+    (can : d.profile.exits value.isSome) (got : published d.profile.arity d.profile.result value returned) :
     d.outcome v value x (Region.Reference.answerTo
       (Region.Reference.saved ⟨w.proc,pc,slots⟩ (d.inputs++d.outputs) parents d.yes d.no)
       (.returned value.isSome returned) x) := by
@@ -79,7 +81,7 @@ theorem outcome_of_published (seen : s.Valid v slots w.proc.decl.slots.length)
   have out : emitted d.inputs.length d.outputs.length value returned := by rw [d.places,d.width]; exact got.1
   have stays := keptViews.writeback (wires_.restored prep lends) (d.fresh seen)
   have h := seen.reply (d.fresh seen) d.once stays (d.scope.emits prep out) mode
-  refine ⟨r,hit,mode,_,h,?_⟩
+  refine ⟨r,List.mem_filter.mpr ⟨hit,by simpa [mode.flag] using can⟩,mode,_,h,?_⟩
   rw [next,mode.flag]; rfl
 
 theorem issue (a : Agreement w.imports p policy oracle calls meaning (Valuation.roots v)) (seen : s.Valid v slots w.proc.decl.slots.length)
@@ -96,11 +98,11 @@ theorem issue (a : Agreement w.imports p policy oracle calls meaning (Valuation.
   refine Follows.ask (P := d.outcome v) (k := k) (fun h => h) ?_ ?_ rest
   · intro x state r
     obtain ⟨s,ran,out,lends⟩ := a.produce d.imported given r
-    exact ⟨_,ran.step at_ prep,d.outcome_of_published seen wired prep lends out⟩
+    exact ⟨_,ran.step at_ prep,d.outcome_of_published seen wired prep lends (a.exits d.imported ran) out⟩
   · intro tr y step
     obtain ⟨rfl,stop,state,observed,rfl⟩ := Region.Reference.invoked at_ prep step
     obtain ⟨val,ret,called,rfl,output,lends⟩ := a.observe d.imported given observed
-    exact ⟨rfl,val,state,called,d.outcome_of_published seen wired prep lends output⟩
+    exact ⟨rfl,val,state,called,d.outcome_of_published seen wired prep lends (a.exits d.imported observed) output⟩
 
 end Dispatch
 

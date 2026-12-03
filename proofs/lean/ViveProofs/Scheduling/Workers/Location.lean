@@ -11,10 +11,7 @@ namespace Location
 open ViveProofs.Surface.Rewrite
 
 theorem index {i : Nat} (paired : Paired rel xs ys) (source : xs[i]? = some x) :
-    ∃ y, ys[i]? = some y ∧ rel x y := by
-  obtain ⟨a,rfl⟩ := Array.getElem?_eq_some_iff.mp source
-  have b := paired.1 ▸ a
-  exact ⟨_,Array.getElem?_eq_getElem b,paired.2 i a b⟩
+    ∃ y, ys[i]? = some y ∧ rel x y := paired.index source
 
 theorem forward (has : Encloses group body st) (same : Statement p st checked) :
     ∃ mapped, Encloses group mapped checked ∧ Block p body mapped := by

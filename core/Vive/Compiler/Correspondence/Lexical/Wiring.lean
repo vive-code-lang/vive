@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Lengths
+import Vive.Compiler.Correspondence.Lexical.Slices
 
 /-! The source signature accounts for each physical input in order.
     A view operand supplies the root descriptor or the child determined
@@ -16,6 +16,25 @@ private def projected (ws : List CallWindow) (j : Nat) :
   let some w := ws.find? (·.position == j) | throw "missing projected argument"
   if h : w ∈ ws ∧ w.position = j ∧ ∀ q ∈ ws, q.position = j → q = w then return ⟨w,h⟩
   throw "duplicate projection"
+
+private def projectedHead (s : State) (ws : List CallWindow) (j i : Nat) (k : Medium) (root : String) (lo hi : Term) :
+    Result (PLift (∀ {v slots width}, s.Valid v slots width → ∃ d, d.medium = k ∧ Windows.tie slots ws j i (.view d) ∧
+      ∀ rest, Loan.take v.roots ⟨root,true⟩ (lo.eval v::hi.eval v::rest) = some (d,rest))) := do
+  match k with
+  | .bytes =>
+    let ⟨w,meta⟩ ← projected ws j
+    let head ← s.byteWindow root i lo hi w
+    return ⟨fun hv => by
+      obtain ⟨b,d,see,le,window_,read,slice⟩ := head.down hv
+      exact ⟨.bytes d,rfl,Windows.window meta.1 meta.2.1 meta.2.2 read slice,by
+        simp [Loan.take,see,Nat.not_lt.mpr le,Borrow.slice,window_]⟩⟩
+  | .words =>
+    let direct ← unprojected ws j
+    let head ← s.wordWindow root i lo hi
+    return ⟨fun hv => by
+      obtain ⟨p,d,see,le,window_,at_⟩ := head.down hv
+      exact ⟨.words d,rfl,Windows.direct direct.down at_,by
+        simp [Loan.take,see,Nat.not_lt.mpr le,Borrow.slice,window_]⟩⟩
 
 def supplies (s : State) (get : Roots → Packet → Option Actuals) (ws : List CallWindow) (j : Nat)
     (ins : List Nat) (values : Terms) :=
@@ -50,17 +69,16 @@ private def matchInputs (s : State) (ws : List CallWindow) (j : Nat) :
         simp [Formals.supply,Loan.take,see,kind,fresh,ok]⟩
     throw "repeated view name"
   | .view n k::fs,⟨root,true⟩::ls,i::ins,lo::hi::ts => do
-    if parts : Medium.ofView k = .bytes ∧ n ∉ Formals.names fs then
-      let ⟨w,meta⟩ ← projected ws j
-      let head ← s.byteWindow root i lo hi w
+    if fresh : n ∉ Formals.names fs then
+      let head ← projectedHead s ws j i (.ofView k) root lo hi
       let tail ← matchInputs s ws (j+1) fs ls ins ts
       return ⟨fun {v} _ _ hv => by
         obtain ⟨xs,ok,chain⟩ := tail.down hv
-        obtain ⟨b,d,see,le,window_,read,slice⟩ := head.down hv
-        refine ⟨.view (.bytes d)::xs,?_,.cons (Windows.window meta.1 meta.2.1 meta.2.2 read slice) chain⟩
+        obtain ⟨d,kind,tie_,see⟩ := head.down hv
+        refine ⟨.view d::xs,?_,.cons tie_ chain⟩
         simp only [Terms.eval] at ok ⊢
-        simp [Formals.supply,Loan.take,see,Nat.not_lt.mpr le,Borrow.slice,window_,Borrow.medium,parts.1,parts.2,ok]⟩
-    throw "expected a byte window"
+        simp [Formals.supply,see,kind,fresh,ok]⟩
+    throw "repeated view name"
   | _,_,_,_ => .error "call argument layouts differ"
 
 def givenAt (s : State) (fs : Formals) (key : Request) (ws : List CallWindow) (ins : List Nat) (ts : Terms) :=

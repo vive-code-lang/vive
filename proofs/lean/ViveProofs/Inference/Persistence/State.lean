@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Persistence.Store
+import ViveProofs.Inference.Persistence.Requests
 import ViveProofs.Effects.Generation.Flow
 
 /-! A successful body step can refine the store and record new sites.
@@ -16,16 +17,20 @@ open ViveProofs.Effects.Generation (Relates)
 open scoped ViveProofs.Effects.Generation
 
 structure Progress (q z : Problem) : Prop where
-  store : Retains q.store z.store
+  update : Update q.store z.store
   env : z.env = q.env
   signatures : z.signatures = q.signatures
+  carries : Carries q z
 
-theorem Progress.fixed (s : z.store = q.store) (e : z.env = q.env) (f : z.signatures = q.signatures) : Progress q z :=
-  ⟨by rw [s]; exact .refl _, e, f⟩
+theorem Progress.store (h : Progress q z) : Retains q.store z.store := h.update.retains
 
-theorem Progress.refl (q : Problem) : Progress q q := .fixed rfl rfl rfl
+theorem Progress.fixed (s : z.store = q.store) (e : z.env = q.env) (f : z.signatures = q.signatures)
+    (req : requestState z = requestState q) : Progress q z :=
+  ⟨by rw [s]; exact .refl _, e, f, .fixed req⟩
+
+theorem Progress.refl (q : Problem) : Progress q q := .fixed rfl rfl rfl rfl
 theorem Progress.then (h : Progress q z) (k : Progress z u) : Progress q u :=
-  ⟨h.store.then k.store, k.env.trans h.env, k.signatures.trans h.signatures⟩
+  ⟨h.update.then k.update, k.env.trans h.env, k.signatures.trans h.signatures, h.carries.then k.carries⟩
 
 theorem Progress.known (h : Progress q z) (ok : (q.store.typeOf i).1 = some t) :
     (z.store.typeOf i).1 = some t := h.store.known ok
@@ -52,7 +57,7 @@ register_simp_attr infer_steps
 scoped macro "retain_step" : tactic => `(tactic|
   first
     | with_reducible apply Preserving.reject
-    | exact Progress.fixed rfl rfl rfl
+    | exact Progress.fixed rfl rfl rfl rfl
     | (intro)
     | with_reducible apply Relates.bind
     | with_reducible apply Relates.choose

@@ -70,20 +70,23 @@ private theorem replyFacts_holds (mode : fitsReply r value) (h : State.Valid s v
 
 private def Cell.passed : Cell → Cell
   | .borrow n k => .borrow n k
+  | .slice name x y => .slice name x y
   | _ => .unknown
 
 private theorem Cell.passed_ok {i : Nat} {c : Cell} (h : c.holds v slots[i]?) (keep : keptViews slots other) :
-    c.passed.holds (v.next r) other[i]? := by
+    c.passed.holds v other[i]? := by
   cases c <;> try exact True.intro
-  obtain ⟨d,eq,k,seen⟩ := h
-  exact ⟨d,eq,k,keep i d seen⟩
+  · obtain ⟨d,eq,k,seen⟩ := h
+    exact ⟨d,eq,k,keep i d seen⟩
+  · obtain ⟨p,d,eq,k,seen⟩ := h
+    exact ⟨p,d,eq,k,keep i (.words d) seen⟩
 
 def State.reply (s : State) (ins outs : List Nat) (mode : Option Row) : State :=
   let row := mode.getD []
   let k := row.length
   let bank := Bank.ofFn s.bank.cells.size fun i =>
     if i ∈ outs then if mode.isSome then Cell.word (.input (outs.idxOf i)) else .vacant
-    else if i ∈ ins then (s.bank i).passed else (s.bank i).shift k
+    else if i ∈ ins then (s.bank i).passed.shift k else (s.bank i).shift k
   ⟨replyFacts s mode,bank,s.sizes.shift k⟩
 
 private theorem State.Valid.remeasure (h : State.Valid s v slots width) (mode : fitsReply r value) :
@@ -116,7 +119,7 @@ theorem State.Valid.reply (h : State.Valid s v slots width) (fresh : vacant slot
         simp [Cell.holds,Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend,idx]
     simp only [if_neg hit]
     by_cases arg : i ∈ ins
-    · rw [if_pos arg]; exact Cell.passed_ok (h.bank i) kept
+    · rw [if_pos arg]; exact Cell.shift_holds (ws := value.getD []) (Cell.passed_ok (h.bank i) kept)
     rw [if_neg arg,writeback,Range.call_other _ _ _ _ (by simp [arg,hit])]
     exact Cell.shift_holds (h.bank i)
 

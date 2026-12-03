@@ -20,21 +20,27 @@ def Verifier.targets (fn : Surface.CheckedFunction) (resolve : String → Option
     let .procedure name ← info.call | none
     resolve name).eraseDups
 
-private def required {program : String → Option α} (verify : Verifier program) (graph : Checked) (symbol : String → String) (key : String) : List String :=
-  match graph.findProc? (symbol key) with
-  | some q =>
-    let names := q.code.toList.filterMap fun i =>
-      match i with
-      | .step (.call n ..) .. => some n
-      | _ => none
-    if names.isEmpty then [] else (verify.calls key).filter (names.contains ∘ symbol)
-  | none => []
-
 private def discover (dependencies : String → List String) : Nat → List String → Std.HashSet String → List String
   | k+1,n::rest,seen =>
     let more := (dependencies n).filter (!seen.contains ·)
     n :: discover dependencies k (more ++ rest) (more.foldl Std.HashSet.insert seen)
   | _,_,_ => []
+
+private def targetsOf (graph : Checked) (name : String) :=
+  (graph.findProc? name).toList.flatMap fun q => q.code.toList.filterMap fun i =>
+    match i with
+    | .step (.call n ..) .. => some n
+    | _ => none
+
+private def required {program : String → Option α} (verify : Verifier program)
+    (graph : Checked) (symbol : String → String) (key : String) : List String := Id.run do
+  let direct := targetsOf graph (symbol key)
+  if direct.isEmpty then return []
+  let wanted := verify.calls key
+  if wanted.all (direct.contains ∘ symbol) then return wanted
+  let descend := fun name => if wanted.any (fun k => symbol k == name) then [] else targetsOf graph name
+  let reached := discover descend graph.procs.length direct.eraseDups (Std.HashSet.ofList direct)
+  return wanted.filter (reached.contains ∘ symbol)
 
 def Verifier.tail {program : String → Option α} (verify : Verifier program) (graph : Checked)
     (symbol : String → String) (root : String) :=
