@@ -27,9 +27,55 @@ private theorem operand (ok : (homes vars).arg a = some e) : ViewC.reads vars a 
   | lit n => cases ok; exact ⟨rfl,rfl⟩
   | reg i =>
     obtain ⟨p,pos,eq⟩ := Option.bind_eq_some.mp ok
-    have valid := (Option.filter_eq_some.mp pos).2
+    have valid : C.Views.number? vars p = some i := eq_of_beq (Option.filter_eq_some.mp pos).2
     cases eq
-    exact eq_of_beq valid
+    by_cases low : C.Views.word32 vars i <;> simp [homes,low,ViewC.reads,C.Views.word?,valid]
+
+private theorem rawOperand (h : Storage vars.length m s c) (norm : C.Views.Normalized vars c) (ok : (raw vars).arg a = some e)
+    (read : readArg s a = .ok x) : ByteAccess.Parsing.Word (C.Views.lookup vars c) e x := by
+  cases a with
+  | lit n =>
+    cases ok
+    exact asWord (h.arg read ⟨rfl,rfl⟩)
+  | reg i =>
+    obtain ⟨p,pos,eq⟩ := Option.bind_eq_some.mp ok
+    have valid : C.Views.number? vars p = some i := eq_of_beq (Option.filter_eq_some.mp pos).2
+    cases eq
+    refine ⟨_,numberCell valid (h.word read),?_⟩
+    split
+    · have := norm.read (h.word read) (by assumption)
+      change (x.toNat : Int) ≤ 2^32 - 1
+      omega
+    · exact (word_range x).2
+
+private theorem present (h : Storage vars.length m s c) (norm : C.Views.Normalized vars c) (ok : presented vars a e)
+    (read : readArg s a = .ok x) : ByteAccess.Parsing.Word (C.Views.lookup vars c) e x :=
+  ok.elim (fun hit => asWord (h.arg read (operand hit))) (fun hit => rawOperand h norm hit read)
+
+private theorem test (h : Storage vars.length m s c) (norm : C.Views.Normalized vars c) (ok : tested vars cmp a b e)
+    (lhs : readArg s a = .ok x) (rhs : readArg s b = .ok y) : C.Views.test (C.Views.lookup vars c) e = some (cmp.eval x y) := by
+  unfold tested at ok
+  split at ok <;> try contradiction
+  obtain ⟨rfl,l,r⟩ := ok
+  have left := present h norm l lhs
+  have right := present h norm r rhs
+  cases cmp with
+  | eq => exact condition (left.equal right)
+  | lt => exact condition (left.lt right)
+  | le => exact condition (left.le right)
+
+private theorem stored {i : Nat} (bound : i < s.size) (n : UInt64) :
+    readArg (s.set! i (some (.word n))) (.reg i) = .ok n := by
+  simp [readArg,liveAt,Array.set!_eq_setIfInBounds,bound,bind,pure,Except.bind,Except.pure]
+
+private theorem fitting {plan : ScalarC.Workers.Bounds q} (permits : storable plan vars pc i)
+    (trace : Reference.History p policy q start pc s) (hit : readArg s (.reg i) = .ok n) : C.Views.Fits vars i n := by
+  intro low
+  simp only [storable,low,Bool.not_true,Bool.false_or] at permits
+  cases cap : plan.get.upper? pc (.reg i) with
+  | none => simp [cap] at permits
+  | some k =>
+    exact Nat.lt_of_le_of_lt (plan.get.upper_on_visit trace.toRaw cap hit) (by simpa [cap] using permits)
 
 private theorem converted {get : C.Scalar.Lookup} {x : UInt64} (term : Eval get e t x.toNat) :
     C.Views.value get e = some x := by
@@ -51,8 +97,8 @@ private theorem decided {bounds : ScalarC.Workers.Bounds q} (valid : edge bounds
 
 theorem scalarAtom (h : ViewC.Group.Scalar q pc vars (.step op y n) b) : atom op := by
   cases h with
-  | known => rfl
-  | assigned w _ _ =>
+  | known | compared | copied => rfl
+  | assigned w _ _ _ _ =>
     rw [←w.same]
     cases w.formula <;> rfl
 
@@ -75,7 +121,8 @@ private theorem readable (typed : Core.Typing.WellTyped p root notes) (here : Ty
   exact fun j hj => args j (List.mem_flatMap.mpr ⟨x,List.mem_reverse.mpr mem,hj⟩)
 
 theorem scalar (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q start pc s)
-    (site : q.code[pc]? = some (.step op yes no)) (state : Storage vars.length m s c) (rule : ViewC.Group.Scalar q pc vars (.step op yes no) b)
+    (site : q.code[pc]? = some (.step op yes no)) (state : Storage vars.length m s c) (norm : C.Views.Normalized vars c)
+    (rule : ViewC.Group.Scalar q pc vars (.step op yes no) b)
     (history : Reference.History p policy q start pc s) (ran : runOp policy s m op = .ok effect) :
     Follows b vars m c yes no effect := by
   have seen := history.toRaw
@@ -86,15 +133,36 @@ theorem scalar (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active
     cases e
     have found := decided valid seen left right
     exact ⟨c,by simp [Block.eval,found],state,.refl⟩
-  | assigned w expr bind_ =>
+  | @compared cmp x y e yes no rule =>
+    obtain ⟨a,left,rest⟩ := Result.bind_ok ran
+    obtain ⟨b,right,eq⟩ := Result.bind_ok rest
+    cases eq
+    refine ⟨_,?_,state,.refl⟩
+    simp [Block.eval,test state norm rule left right]
+    cases cmp.eval a b <;> rfl
+  | copied plan perm bind_ value_ =>
+    obtain ⟨x,read,eq⟩ := Result.bind_ok ran
+    cases eq
+    have fit := fitting perm (history.op site ran) (stored (state.width.symm ▸ number_bound bind_) x)
+    obtain ⟨_,term,_⟩ := present state norm value_ read
+    exact assignedWithin state bind_ fit (converted term)
+  | assigned w plan permits expr bind_ =>
     obtain ⟨dst,form,rfl⟩ := w
     obtain ⟨n,got⟩ := Words.formula_reads_of (readable typed here form site)
     have values : Words.OperandValues (homes vars) (C.Views.lookup vars c) s form :=
       fun _ _ _ _ read val => state.arg val (operand read)
-    obtain ⟨_,term⟩ := Words.Narrow.rendered_of (fun plan => plan.upper_on_visit seen)
-      values (fun a mem _ _ h value_ => ⟨.u64,values a mem h value_⟩) expr got
-    rw [Words.formula_run got] at ran
+    have physical : Words.Narrow.Operands (raw vars) (C.Views.lookup vars c) s form := by
+      intro _ _ _ _ h val
+      obtain ⟨_,term,_⟩ := rawOperand state norm h val
+      exact ⟨_,term⟩
+    obtain ⟨_,term⟩ := expr.elim
+      (fun h => Words.Narrow.rendered_of (fun plan => plan.upper_on_visit seen) values physical h got)
+      (fun h => Words.Narrow.rendered_of (fun plan => plan.upper_on_visit seen) values
+        (fun a mem _ _ place val => ⟨.u64,values a mem place val⟩) h got)
+    have written := Words.formula_run (policy := policy) (m := m) (dst := dst) got
+    have fit := fitting permits (history.op site written) (stored (state.width.symm ▸ number_bound bind_) n)
+    rw [written] at ran
     cases ran
-    exact assigned state bind_ (converted term)
+    exact assignedWithin state bind_ fit (converted term)
 
 end ViveProofs.Renderer.Views.Group
