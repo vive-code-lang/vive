@@ -397,19 +397,34 @@ def qualified (s : String) : Option (String × String) := do
   let _ :: _ :: _ := k | none
   return (String.intercalate "." k.dropLast,k.getLast!)
 
+/-- A qualified nominal may carry its defining module's exact origin.
+    An archived type binding also refers to an origin in this registry.
+    Source qualifiers use the declaring module's lexical imports. -/
+def Scope.binding? (s : Scope) (m : Interface) (qualifier : String) : Result Interface := do
+  if let some owner := s.modules[qualifier]? then return owner
+  if let some origin := m.typeBindings[qualifier]? then
+    let some owner := s.modules[origin]? | throw s!"unknown imported type owner {origin}"
+    return owner
+  s.module? (m.imports.getD qualifier qualifier)
+
 def Scope.type (s : Scope) (m : Interface) (name : String) : Result (Interface × Decl) := do
   if let some (alias,n) := qualified name then
-    let other ← s.module? (m.imports.getD alias alias)
+    let other ← s.binding? m alias
     if let some d := other.types[n]? then if d.isPublic then return (other,d)
   if let some d := m.types[name]? then return (m,d)
   throw s!"{m.path}: unknown or private shared type {name}"
+
+/-- Keep the familiar package-qualified spelling when it selects the
+    intended owner here. A collision uses its full registry origin. -/
+def reexportQualifier (s : Scope) (here owner : Interface) : String :=
+  if (s.binding? here owner.qualifiedName).toOption.any (·.origin == owner.origin) then owner.qualifiedName
+  else owner.origin
 
 def reexportName (scope : Scope) (source from_ : Interface) (n : Token) : Result Token := do
   if ["Bool","Bytes","Words"].contains n.text && !from_.types.contains n.text then return n
   let (owner,d) ← scope.type from_ n.text
   if owner.origin == source.origin then return {n with text := d.name.text}
-  let pkg := (owner.package.splitOn "@").head!
-  return {n with text := pkg ++ "." ++ owner.name ++ "." ++ d.name.text}
+  return {n with text := reexportQualifier scope source owner ++ "." ++ d.name.text}
 
 def reexported (scope : Scope) (source from_ : Interface) (t : TypeRef) : Result TypeRef := do
   let reference := reexportName scope source from_

@@ -73,4 +73,39 @@ theorem linked (check : Checked observe header) : check.library.link = .specifie
   rw [get]
   exact congrArg _ drop_
 
+/-- A zero-length owner is issued without an external allocation.
+Positive sizes require a representable byte count and a grant. -/
+def permits (alloc : Allocator) (book : Ledger) (kind : Flavor) (n : UInt64) :=
+  n.toNat ≤ limit ∧ (n.toNat = 0 ∨ alloc book kind n.toNat = true)
+instance : Decidable (permits alloc book kind n) := by unfold permits; infer_instance
+
+theorem issued (check : Checked observe header) (alloc : Allocator) (book : Ledger) (kind : Flavor) (n : UInt64) :
+    (check.library.link.new alloc book kind n).map Prod.fst =
+      some (if permits alloc book kind n then some (Vive.C.Mapped.Owners.fresh kind book.created n.toNat) else none) := by
+  rw [linked check]
+  unfold Vive.C.Mapped.Owners.Helpers.specified Vive.C.Mapped.Owners.allocate
+  by_cases over : limit < n.toNat
+  · simp [over,permits,Nat.not_le_of_gt over]
+  have fit := Nat.le_of_not_gt over
+  by_cases z : n.toNat = 0
+  · simp [z,permits,ask]
+  cases call : alloc book kind n.toNat <;> simp [permits,fit,z,ask,over,call]
+
+theorem acquired_iff (check : Checked observe header) (alloc : Allocator) (book : Ledger)
+    (kind : Flavor) (n : UInt64) (b : Buffer) :
+    (∃ after_, check.library.link.new alloc book kind n = some (some b,after_)) ↔
+      permits alloc book kind n ∧ b = Vive.C.Mapped.Owners.fresh kind book.created n.toNat := by
+  have out := issued check alloc book kind n
+  constructor
+  · rintro ⟨_,ok⟩
+    rw [ok] at out
+    split at out
+    · exact ⟨by assumption,Option.some.inj (Option.some.inj out)⟩
+    · cases Option.some.inj out
+  · rintro ⟨yes,rfl⟩
+    rw [if_pos yes] at out
+    obtain ⟨⟨_,l⟩,hit,flag⟩ := Option.map_eq_some'.mp out
+    cases flag
+    exact ⟨l,hit⟩
+
 end ViveProofs.ABI.Mapped.Owners.Header

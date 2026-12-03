@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Public
 import Vive.Compiler.Rendered.Host.Profile
-import Vive.Compiler.Rendered.Host.Owners
+import Vive.Compiler.Rendered.Host.Accounts
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -50,7 +50,10 @@ private def certificate (a : Artifact p name req output) (im : Rendered.Host.Cer
 private def managed (a : Artifact p name req output) (im : Rendered.Host.Owners.Image a) : Value :=
   let theorems := declarations ++ ["ViveProofs.ABI.Mapped.Owners.preflight","ViveProofs.ABI.Mapped.Owners.correspondence",
     "ViveProofs.ABI.Mapped.Owners.Header.linked","ViveProofs.ABI.Mapped.Owners.linked_packet_iff"]
-  let result := proved theorems (claims ++ [sameBudget,
+  let (receipts,once) := if (Rendered.Host.Owners.accounts? im.host.program name).isSome then
+    (["ViveProofs.ABI.Mapped.Owners.released_once"],["Each issued identity occurs exactly once in the release stream"])
+    else ([],[])
+  let result := proved (theorems ++ receipts) (claims ++ once ++ [sameBudget,
     "Each read and forwarded value is initialized within its allocation. Both machines agree on attempts, created owners and release order. Released and issued counts match on return, with zero held elements"])
     (premises ++ ["Mapped.Owners.runtime? accepts the owner helpers and layout in the same header. Reached allocator outcomes match the Reference policy. The allocation-result hook preserves pointer identity, successful allocations provide fresh storage, calloc initializes it, and free releases the supplied allocation"])
   let worker := im.worker.worker.root.worker
