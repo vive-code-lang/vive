@@ -9,21 +9,21 @@ All 14 proposals were accepted on December 2, 2026. The original questions and e
 | 01 | Extract a helper without losing a vacancy it leaves intact. | [Per-exit frame analysis](../../core/Vive/Core/CallFrame.lean) and [a retry after refusal](../../core/tests/integration/typed_modules/frame.vive) |
 | 02 | Decode a request once and borrow its validated fields. | [KV requests](../../examples/durable-kv/wire/wire.vive) retain the original packet. |
 | 03 | Hand a worker permission to fill one slot exactly once, or return it vacant. | [Task groups and destinations](../../core/std/sync.md#reserve-a-result-slot) |
-| 04 | Require a sync receipt to acknowledge a revision. | [KV journal](../../examples/durable-kv/journal/journal.vive). The issuing code, storage provider and filesystem remain trusted. |
+| 04 | Require a sync receipt to acknowledge a revision. | [KV journal](../../examples/durable-kv/journal/journal.vive). The [receipt proof](../../core/Vive/Examples/DurableKV/Journal.lean) follows partial writes and sync on the same file. The provider and filesystem determine persistence. |
 | 05 | Share a record when its reachable fields are safe to read concurrently. | [Worker admission](../../core/spec/SPEC.md#vc-008). Transfer and sharing are separate. |
 | 06 | Permit only named effects on a particular input or field. | [Resource policies](../../core/std/sync.md#resource-scoped-calls) follow selected callbacks and sealed imports. |
-| 07 | Opt into checking for cycles in lock, join and channel waits. | [Finite interaction model](../../core/std/sync.md#check-for-deadlock). Unknown waits prevent certification. |
+| 07 | Opt into checking for cycles in lock, join and channel waits. | [Interaction model and instruction replay](../../core/std/sync.md#check-for-deadlock). Unknown waits prevent certification. This requires valid, distinct handles and declared provider behavior. |
 | 08 | Reuse a returned index bound for the same view on the same exit. | [Package summaries](../../core/design/packages.md#what-a-library-publishes) are optional for optimization. |
 | 09 | Keep public guarantees stable as generic bodies and dependencies change. | [Export promises](../../core/design/packages.md#pin-a-public-promise) apply in the compiler and editor. |
 | 10 | Inspect a missing expression and test fills without writing or executing a draft. | [Typed holes](../../editors/vive/README.md#typed-holes). Unresolved holes cannot compile. |
-| 11 | Verify an annotated Core graph against independent typing rules. | [Exact decision theorem](../../core/design/explicit-typing.md). Inference is outside the equivalence. |
-| 12 | Check caller ownership after nested joins and worker memory safety for supported operations. | [Per-entry proofs](../../core/design/checked-declarations.md#check-proof-coverage) report supported instructions and assumptions. |
-| 13 | Check the source contract, evaluation, exit ownership and link selection separately. | [Translation certificates](../../core/Vive/Compiler/Correspondence.lean). Unsupported lowering and opaque workers have no implementation proof. |
-| 14 | Validate a bounds-check removal against the final memory access. | [Validation and fallback](../../core/design/loop-optimizer.md#when-a-check-can-disappear). Loop models and native code remain trusted. |
+| 11 | Reconstruct the types, loan states and requirements of a resolved Core graph. | [Exact decisions](../../core/design/explicit-typing.md) cover explicit and inferred judgments at the selected preservation plan. Lexical resolution is a premise. |
+| 12 | Account for live, pending and released owners and exclusive byte writes during nested joins. | [Per-entry proofs](../../core/design/checked-declarations.md#check-proof-coverage) report supported instructions and assumptions. |
+| 13 | Check each selected body and the whole mixed program. | [Composed proofs](../../core/Vive/Compiler/Correspondence/Safety.lean) transport Reference guarantees to expanded source. Providers must meet the reported obligations. |
+| 14 | Validate a bounds-check removal against the final memory access. | [Validation and fallback](../../core/design/loop-optimizer.md#when-a-check-can-disappear). Lean relates ordinary and guarded removals to the actual addresses and extents. Rendering, native execution and other optimizations remain trusted. |
 
-The concrete typing and signature checks covered all 33 durable KV procedures and 10 Benchmarks Game entry points. All 10 wire procedures and two journal helpers also earned the separate execution and linking certificates. Native providers, unsupported source forms and worker-memory operations outside the Reference model remain outside those proofs.
+All 33 durable KV procedures and ten Benchmarks Game entry points have typing, linking and whole-program certificates. Ownership is proved without provider replies for 18 of these entries. The other 25 depend on explicit provider contracts.
 
-The [qualification report](../../benchmarks/results/2026-12-02-typed-programs/README.md) separates build time, rebuild time and native execution. To inspect an entry, run `./dev coverage examples/durable-kv/wire wire.request`. Its claims describe individual checked or proved properties. They do not imply an end-to-end compiler proof.
+The [formal qualification report](../../benchmarks/results/2026-12-02-formal/README.md) includes the repository sweep, exclusions, compiler cost and native comparisons. The [original evaluation](../../benchmarks/results/2026-12-02-typed-programs/README.md) records the first 12 execution proofs. To see the evidence for one program, run `./dev coverage examples/durable-kv/service service.main`.
 
 ## Original proposals
 
