@@ -4,7 +4,7 @@ import ViveProofs.Renderer.Objects.Group.Gather
 namespace ViveProofs.Renderer.Objects.Group
 open Vive Core Reference Native ObjectC.Group
 open ObjectC.Machine (Match Store Cells)
-variable {p : Checked} {u : C.TranslationUnit} {f g : Member p u} {site : C.Scalar.Invocation} {req xs : List Nat}
+variable {p : Checked} {u : C.TranslationUnit} {f g : Member p u} {site : C.Objects.Group.Invocation} {req xs : List Nat}
 variable (e : Edge f g req site xs y n) {s t : Slots} {c out : Cells} {i : Nat}
 
 private def puts (i : Nat) (row : Native.Argument × Nat) := row.1.slot == i && row.1.writes

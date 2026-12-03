@@ -110,7 +110,7 @@ private theorem Appends.opened {children : List Slot} {n : String} {args : List 
   · exact valid _ prior
   cases List.mem_singleton.mp now
   simp only [frame,Array.toList_append,List.map_append,List.toList_toArray] at compatible
-  have item : (frame slots)[root]?.map Prod.fst = some (.named n args) := by
+  have item : (frame slots)[root]?.map Cell.ty = some (.named n args) := by
     simpa [frame,List.getElem?_map,Function.comp_def] using parent
   rw [←findDecl?_eq] at found
   have result := compatible.fresh item found opened (by simpa [Function.comp_def] using types)

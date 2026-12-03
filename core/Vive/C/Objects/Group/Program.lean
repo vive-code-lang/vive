@@ -4,7 +4,6 @@ import Vive.C.Objects.Machine.Index
 
 namespace Vive.C.Objects.Group
 open Machine (Code Slots Frame Status Bases extents)
-open Scalar (Invocation)
 abbrev Resolver := String → Option Code
 
 structure Saved (W : Type := Code) where

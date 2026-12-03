@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Motion.Syntax
+import Vive.C.Objects.Group.Parameters
 
 namespace Vive.C.Objects.Motion
-open Scalar (Place Expr Invocation)
+open Scalar (Place Expr)
+open Group (Invocation)
 open Scalar.Motion (Need Memo sources)
 open Machine (Vars index)
 
@@ -43,10 +45,7 @@ abbrev Retains (stable fresh : Place → Prop) (before after : Need) :=
 abbrev Assigns (vs : Vars) (dst : Place) (val : Expr) := Retains
     (fun p => index vs dst ≠ index vs p) (fun p => defines vs dst val p = true)
 
-abbrev Untouched (vs : Vars) (site : Invocation) (p : Place) :=
-  ∀ arg ∈ site.args, arg.pointer = true → index vs arg.place ≠ index vs p
-
-abbrev Lends (vs : Vars) (site : Invocation) := Retains (Untouched vs site) (fun _ => False)
+abbrev Lends (vs : Vars) (site : Invocation) := Retains (Group.Unbound vs site) (fun _ => False)
 
 abbrev Remembers (m : Memo) (before after : Need) :=
   sources m.expr ⊆ before.inputs ∧ after.inputs ⊆ before.inputs ∧
