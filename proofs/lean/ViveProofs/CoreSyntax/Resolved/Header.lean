@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.Resolved.Arguments
 import ViveProofs.CoreSyntax.Resolved.Promises
 import ViveProofs.CoreSyntax.Header.Physical
+import ViveProofs.CoreSyntax.Unicode.Lines
 
 /-!
 # Physical signature resolution (VC-003, VC-005, VC-012)
@@ -104,5 +105,25 @@ theorem from_line {d : Vive.Source.Declaration} (normal : d.words.head? ≠ some
     exact ⟨ts,raw,n,lex,header,contract⟩
   · rintro ⟨ts,raw,n,lex,header,c⟩
     exact ⟨raw,⟨ts,lex,header⟩,n,c⟩
+
+/-- A complete character grammar for the ordinary header at an aligned
+    physical line. Type resolution and grant admission use the supplied
+    lexical scope. The declaration carries the direct physical tokens. -/
+theorem from_source {d : Vive.Source.Declaration} (normal : d.words.head? ≠ some "foreign")
+    (cursor : Text.Suffix text first source)
+    (input : d.header.words = Vive.Source.lineTokens ⟨text,⟨first⟩,⟨Vive.Source.lineEnd text first⟩⟩) :
+    (do let raw ← d.parseProcedure
+        Vive.Frontend.Header.read resolve imports loc file raw.name d.isPrivate raw.frame) = .ok p ↔
+      ∃ part rest words raw name, Unicode.FirstLine source part rest ∧ Unicode.Sentence part words ∧
+        Header.Physical words raw ∧ Contract resolve imports loc file raw.name d.isPrivate raw.frame name p := by
+  rw [bind_iff]
+  simp only [Header.physical_iff normal,read_iff]
+  constructor
+  · rintro ⟨raw,header,name,contract⟩
+    obtain ⟨part,rest,first,lex⟩ := (Unicode.lineWords_iff cursor).mp input.symm
+    exact ⟨part,rest,_,raw,name,first,lex,header,contract⟩
+  · rintro ⟨part,rest,words,raw,name,first,lex,header,contract⟩
+    have eq := input.trans ((Unicode.lineWords_iff cursor).mpr ⟨part,rest,first,lex⟩)
+    exact ⟨raw,eq.symm ▸ header,name,contract⟩
 
 end ViveProofs.CoreSyntax.Resolved
