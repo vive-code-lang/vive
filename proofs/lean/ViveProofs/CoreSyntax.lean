@@ -195,4 +195,8 @@ malformed-hex and overflow diagnostics and the register operand case.
 characterizes the byte declaration’s grammar terminals, and
 `Ebnf.Reference.readByteFields` recovers them from an accepted layout.
 The five terminals of each field concatenate to its original word.
+`Physical.Bytes.collection` connects the published byte-layout list to
+all matching original headers in module and declaration order. The
+layouts have distinct names. `member_iff` recovers a declaration in
+either direction across inference and layout expansion.
 -/

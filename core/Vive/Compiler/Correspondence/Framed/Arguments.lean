@@ -121,7 +121,7 @@ def Timeline (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc)
           ∃ src, Capture.operand p.script r.place = .ok src ∧
             let at_ := position p.script r
             Projected p q policy start at_ (seen at_).slots (seen at_).events ∧
-              (seen at_).events <+: events ∧ liveAt out slot = Frame.Lifetime.content (seen at_).slots src ∧
+              (seen at_).events <+: events ∧ liveAt out slot = r.mode.load (seen at_).slots src ∧
               ∀ w ∈ i.windows, w.position ≠ pos
 
 /-- Every operand supplied or forwarded to the call has a live formal
@@ -152,7 +152,7 @@ theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     obtain ⟨key,_,_,dest⟩ := Invocation.resolve_source got
     refine ⟨c.value,key,?_⟩
     rw [position_eq got,←dest]
-    obtain ⟨past,pre,same⟩ := cv.record h false
+    obtain ⟨past,pre,same⟩ := cv.observed h false
     exact ⟨past,pre,same,plain⟩
 
 def all (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
