@@ -48,7 +48,7 @@ def KeyLower.requests (p : Checked) (all : List ProcInstance) : Result (List (Ke
         requests ← request p requests kind t
   return requests
 
-private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
+def lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
     (keepConcrete : Bool) (otherRoots : List String := []) : Result (Checked × List (ProcInstance × String)) := do
   let requests ← KeyLower.requests p all
   if keepConcrete && p.methods.isEmpty && requests.isEmpty && all.all (·.types.isEmpty) then return (p, [])
