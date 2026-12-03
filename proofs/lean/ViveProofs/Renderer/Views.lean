@@ -4,6 +4,7 @@ import ViveProofs.Renderer.Ordered.Trips
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Tiling.Visits
+import ViveProofs.Renderer.Views.Paint
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.RoundTrip
@@ -49,6 +50,10 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     the optimizer's span, including descending and stationary
     accesses. The exact criterion accounts for the multiplication
     checked before an offset is applied.
+    The [bulk fill model](Views/Paint.lean) reads the conditional
+    `memset` and the following counter update. A completed fill
+    writes the captured byte at every address of the selected
+    interval in the original allocation.
     [Fused multiplication](Views/Group/Products.lean) retains the
     full product between its two assignment steps. The two fields
     agree with both implementations in the supplied runtime header.
