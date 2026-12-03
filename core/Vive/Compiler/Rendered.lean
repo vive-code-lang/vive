@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Literals
-import Vive.Compiler.Optimization
+import Vive.Compiler.Optimization.Lowering
 import Vive.Core.Native.ScalarC.Body
 
 /-!
@@ -16,24 +16,26 @@ namespace Vive.Compiler.Rendered
 open Core
 
 structure Chain (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit)
-    (ImageOf : Checked → Typing.Notes → Type := fun p _ => Native.ScalarC.BodyImage p root symbol unit) where
+    (ImageOf : Checked → Typing.Notes → Type := fun p _ => Native.ScalarC.BodyImage p root symbol unit)
+    (mode : Optimization.Assumptions := .frame) where
   original : CheckedProc
   selected : source.findProc? root = some original
   target : let graph := Literals.candidate optimized root symbol unit
            Typing.Reconstruction graph root (CallFrame.infer graph)
-  optimization : Optimization.Certificate source target.graph root
+  optimization : Optimization.Certificate source target.graph root mode
   image : ImageOf target.graph target.notes
 
 def composeWith (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit)
-    {ImageOf : Checked → Typing.Notes → Type} (inspect : ∀ p notes, Result (ImageOf p notes)) :
-    Result (Chain source optimized root symbol unit ImageOf) := do
+    {ImageOf : Checked → Typing.Notes → Type} (inspect : ∀ p notes, Result (ImageOf p notes))
+    (choices : List Optimization.Worker := []) (mode := Optimization.Assumptions.frame) :
+    Result (Chain source optimized root symbol unit ImageOf mode) := do
   match h : source.findProc? root with
   | none => throw s!"missing source worker '{root}'"
   | some original =>
     let graph := Literals.candidate optimized root symbol unit
     let target ← (Typing.reconstruct graph root (CallFrame.infer graph)).mapError (·.reason)
     let image ← inspect target.graph target.notes
-    let optimization ← (Optimization.validate source target.graph root).mapError (·.reason)
+    let optimization ← (Optimization.validate source target.graph root (choices := choices) (mode := mode)).mapError (·.reason)
     return ⟨original,h,target,optimization,image⟩
 
 def compose (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit) :
