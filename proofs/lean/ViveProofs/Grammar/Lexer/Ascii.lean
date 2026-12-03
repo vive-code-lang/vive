@@ -86,6 +86,13 @@ theorem Suffix.head_eq (h : Suffix s i xs) (small : Ascii c) (nz : c.toNat ≠ 0
     simp [zero]
   | cons x xs => rw [h.byte, lead_eq small]; simp
 
+theorem Suffix.pair_eq (h : Suffix s i (c :: cs)) (first : Ascii a) (second : Ascii b) (nz : b.toNat ≠ 0) :
+    (lead c == ascii a && byteAt s (i+1) == ascii b) ↔ c = a ∧ cs.head? = some b := by
+  simp only [Bool.and_eq_true, beq_iff_eq, lead_eq first]
+  constructor <;> rintro ⟨rfl, hit⟩
+  · exact ⟨rfl, ((h.forward first).head_eq second nz).mp hit⟩
+  · exact ⟨rfl, ((h.forward first).head_eq second nz).mpr hit⟩
+
 theorem lead_letter (c : Char) : letter (lead c) ↔ Lexical.Initial c := by
   simp only [letter, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq,
     lead_eq (d := '_') (by decide),
