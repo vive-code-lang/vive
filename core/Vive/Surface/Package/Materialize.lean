@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.ABI
+import Vive.Surface.Package.Contracts
 import Vive.Surface.Package.Files
 import Vive.Surface.Package.Schemes
 
@@ -9,15 +10,18 @@ structure PhysicalMembers where
   signatures : Std.HashMap String Frame.Callable := {}
   layouts : Std.HashMap String ABI := {}
 
-def PhysicalMembers.add (env : TypeEnv) (m : Interface) (out : PhysicalMembers) (n : String) : Result PhysicalMembers := do
-  let abi ← memberABI env m m.members[n]!
+def PhysicalMembers.add (shared : Std.HashMap String FunctionType) (env : TypeEnv) (m : Interface) (out : PhysicalMembers) (n : String) : Result PhysicalMembers := do
+  let member := m.members[n]!
+  let key := memberName m.package m.name n
   let (path,site) := m.procedureSite n
+  member.checkImplementation path shared[key]! env.signatures[key]? (env.residentInputs.getD key #[])
+  let abi ← memberABI env m member
   let origin : Source.Line := ⟨site.line,["proc",n],some path,site.column⟩
   let (_,call) ← Frame.Callable.ofProcedure origin ⟨n,abi.layout.frame,false⟩
   return ⟨out.signatures.insert abi.layout.name call,out.layouts.insert abi.layout.name abi⟩
 
-def PhysicalMembers.load (env : TypeEnv) (scope : Scope) : Result PhysicalMembers :=
-  scope.modules.foldM (init := {}) fun out _ m => m.order.foldlM (add env m) out
+def PhysicalMembers.load (shared : Std.HashMap String FunctionType) (env : TypeEnv) (scope : Scope) : Result PhysicalMembers :=
+  scope.modules.foldM (init := {}) fun out _ m => m.order.foldlM (add shared env m) out
 
 def PhysicalMembers.frames (members : PhysicalMembers) (p : Pipeline) (symbol : CheckedFunction → String) :=
   let initial := p.layouts symbol (fun f => members.layouts.contains f.decl.name.text)
