@@ -195,6 +195,36 @@ run_cmd
     changed := true
   unless changed do throwError "missing search backedge"
 
+  -- Retain a marked owner across an arbitrary number of iterations
+  -- which contain no request or release. The endpoint spans all words.
+  let file ← IO.FS.withTempDir fun dir => do
+    let path := dir / "silent.vive"
+    IO.FS.writeFile path "module silent_owner;
+domain Count = 0..18446744073709551615;
+domain Code = 0..0;
+resource Numbers using release;
+acquire(cap:Count)->Result[Numbers,Code] = vector_init[word];
+release(take owner:Numbers)->Result[Code,Code] = vector_drop[word];
+pub run(limit:Count)->Result[Count,Code] {
+  using keep owner := acquire(0);
+  i:Count := 0;
+  while i < limit { i = i + 1; }
+  if i == 1 { return Err(0); }
+  done := release(owner);
+  return Ok(i);
+}"
+    Coverage.loadFile path (some "../../core/std/owned_vector.vive")
+  let .client catalog := file.evidence | throwError "missing silent loop provider"
+  let owner ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog "run")
+  let mut testedLimit := false
+  for (instr,pc) in owner.proc.code.zipIdx do
+    let .step (.cmp .lt x y) a b := instr | continue
+    let widened := owner.proc.code.set! pc (.step (.cmp .le x y) a b)
+    if (Marked.Body.certify owner.toSelection.source (owner.proc.withCode widened) (some owner.graph)).isOk then
+      throwError "accepted a changed bound in a silent loop"
+    testedLimit := true
+  unless testedLimit do throwError "missing implicit comparison before silent iteration"
+
   -- The two loops share an owner and carry its latest edited value.
   for path in ["direct/candidate.surface.vive","counted/candidate.vive"] do
     let direct ← Coverage.loadFile ("../../surface/tests/collections/" ++ path) (some "../../core/std/owned_vector.vive")

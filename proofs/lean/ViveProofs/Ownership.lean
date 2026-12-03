@@ -23,7 +23,8 @@ encountered so far.
 At a recurrent `while` condition, `Marked.Body.Procedure.visits`
 decomposes an observation into complete visits and a final phase
 under the same procedure contract. Every completed visit consumes a
-direct reply or release. `Marked.Body.handoff_preserves` gives the
+physical transition. `Marked.Observes.sized` counts those transitions
+in the caller frame, including silent steps between calls. `Marked.Body.handoff_preserves` gives the
 exact current owner values, nominal roles and policies, in order,
 across the checked assignment. The validator checks any shared homes
 and range bounds used at the first entry and each backedge. These
