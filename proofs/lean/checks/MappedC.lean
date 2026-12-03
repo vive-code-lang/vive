@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.ABI.Mapped.Host
+import ViveProofs.ABI.Mapped.Host.Optimization
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -87,5 +87,10 @@ run_cmd
   let bad := p.unit.definitions.map (·.replace "if (!(a1 < s4.len)) goto L5; " "")
   if (Vive.Core.Native.MappedC.Bodies.inspect entry.issued.graph entry.issued.binding bad "dynamic"
       entry.issued.wrapper.call.target).isOk then throwError "accepted an unguarded dynamic index"
+
+run_cmd
+  let path := "../../surface/tests/host-fields/captures/direct-core.vive"
+  let files ← Vive.Source.load path
+  let _ ← IO.ofExcept (Host.verifyFiles files "core_iterated")
 
 end ViveChecks.Mapped
