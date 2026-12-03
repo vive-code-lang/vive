@@ -2,7 +2,7 @@
 import ViveProofs.Diagnostics.Specialization.Host
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
-import ViveProofs.Diagnostics.FlowIssues.Admission
+import ViveProofs.Diagnostics.FlowIssues.Position
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
@@ -52,6 +52,13 @@ cause, the originating header or body row in the selected signature
 and the rendered message. `First.unique` proves that history, site,
 cause and message are unique. `flow_iff` and `states_iff` characterize
 the errors for both production flow reports on in-range graphs.
+`FlowIssues.fromFiles_site` traces the exact diagnostic prefix
+through linked binding to the frontend input. `Signatures.inventory`
+assigns each bound declaration to a retained source or a generated
+adapter with a single originating location. Shared exchange and swap
+intrinsics have their respective synthetic locations. An invalid loan
+can also identify an explicit slot location. `Signatures.checked_site`
+applies the same provenance to every instruction of a checked graph.
 
 `Dispatch.reported` identifies the first rejected dispatch by its
 source PC. The reported error contains the source location and the

@@ -20,13 +20,13 @@ private theorem atWidth (ok : FloatFamilies.lineAtWidth args t w line = .ok out)
 
 private theorem rows {d out : Proc}
     (same : d.body.toList.map (FloatFamilies.lineAtWidth d.params t w) = out.body.toList.map Except.ok) :
-    SourceRows.All (Preserved d) out.body := by
-  intro row at_ _
+    SourceRows.All (Positioned d) out.body := by
+  intro row at_
   obtain ⟨pc,hit⟩ := Array.mem_iff_getElem?.mp at_
   have mapped := congrArg (fun xs : List (Result Line) => xs[pc]?) same
   simp only [List.getElem?_map,Array.getElem?_toList,hit,Option.map_some] at mapped
   obtain ⟨original,seen,done⟩ := Option.map_eq_some'.mp mapped
-  exact ⟨pc,_,seen,atWidth done⟩
+  exact Match.retained ⟨pc,_,seen,atWidth done⟩
 
 theorem float (ok : floatImplementations scope d = .ok ds) (member : out ∈ ds) : Retains d out := by
   refine ⟨header ok member,?_⟩
