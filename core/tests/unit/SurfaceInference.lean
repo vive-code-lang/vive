@@ -66,6 +66,28 @@ private def shadowedPayload (input body : String) : Bool := Id.run do
   "answer := match work { Ok(value) => value == target; Err(_) => false; }; return answer;"
 #guard shadowedPayload "Item" "if true { (value,) := work; return value == target; } return false;"
 
+/-- The comparison anchors a chain of replacements after the helper
+    call. A separate setter waits for its caller's record type. Both
+    helpers need their private signatures before ordinary checking. -/
+private def replacementContracts : Bool := Id.run do
+  let leaf := "Leaf(arg) { return 2; } "
+  let field := "fieldValue() { return 3; } "
+  let set := "update(r) -> Bool { r.value = fieldValue(); return true; } "
+  let run := "pub run() -> Bool {
+    p := 1; x := 1; y := 1;
+    x = y; y = Leaf(p); p = A(2);
+    if x < A(3) { return update(Item(1)); }
+    return false;
+  } "
+  for body in #[leaf ++ field ++ set ++ run, run ++ set ++ field ++ leaf] do
+    let .ok m := check ("module values; pub domain A=0..15; record Item { value:A; } sum Report { Leaf(A), Empty } " ++ body) | return false
+    let some f := m.functions.find? (·.decl.name.text == "Leaf") | return false
+    let some g := m.functions.find? (·.decl.name.text == "fieldValue") | return false
+    if f.params != #[("arg", .named "A")] || f.result != .named "A" || g.result != .named "A" then return false
+  return true
+
+#guard replacementContracts
+
 private def contracts := "module values;
 pub domain A = 0..15;
 pub domain B = 0..15;

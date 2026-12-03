@@ -81,6 +81,7 @@ structure Data where
   locals : Std.HashMap String Var := {}
   forest : Unification.Forest
   tags : Std.HashSet String
+  deferred : Std.HashMap Nat (List (Var × Var)) := {}
 
 structure Snapshot (old : Agenda) extends Data where
   pending : Pending old
@@ -133,6 +134,9 @@ def pattern (ty : Option Ty) (tag : Token) (names : Array Token) : Discover old 
   let payloads := (ty.bind fun t => (env.alternatives t).find? (fun arm => arm.1 == tag.text)).map (·.2)
   fields names fun i => payloads.bind (·[i]?)
 
+def fieldType (env : TypeEnv) (ty : Ty) (name : String) :=
+  ((env.fields ty).find? (·.1 == name)).map Prod.snd
+
 def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Discover old Var := do
   match expr with
   | .name t =>
@@ -174,8 +178,8 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
   | .field a t =>
     let v ← probe a
     let some typ ← observe v | return ← allocate
-    let f := ((← get).types.fields typ).find? (fun x => x.1 == t.text)
-    return ← attach (← allocate (f.map (·.2))) expected
+    let ty := fieldType (← get).types typ t.text
+    return ← attach (← allocate ty) expected
   | .unary t a =>
     if t.text == "!" then
       let v ← allocate (some (.named "Bool")); discard <| probe a (some v); attach v expected
@@ -221,17 +225,73 @@ def scope (action : Discover old Unit) : Discover old Unit := do
 def setLocal (t : Token) (v : Var) : Discover old Unit :=
   modify fun q => {q with locals := q.locals.insert t.text v}
 
+/-- An established destination supplies the replacement context. Only
+    a scalar replacement can determine an unknown entry contract. -/
+def replacement (name : Token) (e : Expr) : Discover old Unit := do
+  let some dst := (← get).locals[name.text]? | discard (probe e)
+  if let some t ← observe dst then
+    discard <| probe e (some (← allocate (some t)))
+    return
+  let src ← probe e
+  modify fun q =>
+    let deferred := q.deferred.alter q.pending.queue.current (fun edges => some ((dst, src) :: edges.getD []))
+    {q with deferred}
+
+def fieldReplacement (name field : Token) (e : Expr) : Discover old Unit := do
+  let base ← ((← get).locals[name.text]?).mapM observe
+  let env := (← get).types
+  let contract := base.join.bind (fieldType env · field.text)
+  discard <| probe e (← contract.mapM (fun t => allocate (some t)))
+
+/-- A later use may anchor a chain of replacements with open
+    destinations. Try their equalities together. Only
+    a component with a scalar anchor contributes to the real forest. -/
+def replacementTypes (forest : Unification.Forest) (edges : List (Var × Var)) :=
+  edges.foldl (fun f pair => (f.learn pair.1 pair.2).1) forest
+
+def observedType (forest : Unification.Forest) (i : Var) :=
+  (Unification.cell forest.nodes (forest.find i).index).type
+
+def scalarPair (env : TypeEnv) (trial : Unification.Forest) (edge : Var × Var) : Bool :=
+  (observedType trial edge.1).any (fun t => env.isScalar t && observedType trial edge.2 == some t)
+
+def touchesScalar (env : TypeEnv) (forest : Unification.Forest) (edge : Var × Var) : Bool :=
+  (observedType forest edge.1).any env.isScalar || (observedType forest edge.2).any env.isScalar
+
+def settleReplacements (edges : List (Var × Var)) : Discover old Unit := do
+  let q ← get
+  let env := q.types
+  if edges.any (touchesScalar env q.forest) then
+    let trial := replacementTypes q.forest edges
+    for edge in edges do
+      if scalarPair env trial edge then learn edge.1 edge.2
+
+def deferredEdges (q : Data) : List (Var × Var) :=
+  q.deferred.fold (fun xs _ edges => edges ++ xs) []
+
+/-- Subscribe under the body that read the replacement, after its
+    lexical temporaries have joined the classes of any related formals. -/
+def watchReplacements (edges : List (Var × Var)) : Discover old Unit := do
+  for (a, b) in edges do
+    discard <| observe a
+    discard <| observe b
+
+/-- Revisit a replacement under the last known destination contract.
+    A tag spelling can also denote an ordinary helper. Resolve all
+    independent contexts before propagating scalar replacements. -/
+def finishScan (q : Snapshot old) : Snapshot old :=
+  if q.deferred.isEmpty then q else
+  let localEdges := q.deferred.getD q.pending.queue.current []
+  let z := (watchReplacements localEdges q).2
+  if z.pending.queue.todo.isEmpty then (settleReplacements (deferredEdges q.toData) z).2 else z
+
 @[specialize] def scanStatement (stmt : Stmt) (out : Var)
     (block : (xs : Array Stmt) → sizeOf xs < sizeOf stmt → Discover old Unit) : Discover old Unit := do
   match stmt with
   | .bind t ann e =>
     let v ← probe e (← annotate ann)
     setLocal t v
-  | .assign t e =>
-    -- Replacement constrains its RHS when the incoming contract is known. It
-    -- cannot select the missing entry type of a private aggregate parameter.
-    let ty ← ((← get).locals[t.text]?).mapM observe
-    discard <| probe e (← ty.join.mapM (fun t => allocate (some t)))
+  | .assign t e => replacement t e
   | .usingOwner _ t e =>
     let acquired ← probe e
     let ok := match ← observe acquired with | some (.result owner _) => some owner | _ => none
@@ -263,7 +323,7 @@ def setLocal (t : Token) (v : Var) : Discover old Unit :=
     let members := (← observe v).map (← get).types.fields |>.getD #[]
     fields names fun i => members[i]?.map (·.2)
   | .store _ i val => discard <| probe i; discard <| probe val
-  | .assignField _ _ e => discard <| probe e
+  | .assignField t f e => fieldReplacement t f e
   | .taskScope _ body => scope (block body (by simp; omega))
   | _ => pure ()
 
@@ -289,8 +349,9 @@ def visit (decls : Array Decl) (n : Nat) : Discover old Unit := do
 def advance (decls : Array Decl) (ctx : Data) (work : Agenda) (n : Nat) (rest : List Nat)
     (next : work.todo = n :: rest) : Snapshot work :=
   let queue := {work with current := n,todo := rest,scheduled := work.scheduled.set! n false}
-  let start : Snapshot work := ⟨{ctx with locals := {}},⟨queue,.inr ⟨rfl,by simp [queue,next]⟩⟩⟩
-  (visit decls n start).2
+  let start : Snapshot work := ⟨{ctx with locals := {}, deferred := ctx.deferred.erase n},
+    ⟨queue, .inr ⟨rfl, by simp [queue, next]⟩⟩⟩
+  finishScan (visit decls n start).2
 
 /-- A scan can schedule more bodies only after retiring an unresolved
     class. Lexical temporaries may grow without affecting this measure. -/
@@ -339,8 +400,7 @@ def discover (q : Problem) (decls : Array Decl) : Unification.Forest :=
 def install (q : Problem) (slots : Std.HashSet Var) (forest : Unification.Forest) : Solve Unit := do
   for (i,n) in q.store.forest.nodes.zipIdx do
     if i.type.isNone then
-      let found := forest.find n
-      if let some t := (Unification.cell forest.nodes found.index).type then
+      if let some t := observedType forest n then
         if eligible q.env slots n t then
           specify (Site.atPosition 1 1) n t
 
