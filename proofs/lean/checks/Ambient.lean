@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Exports.Floating.Hosted.Source
+import ViveProofs.Exports.Floating.Hosted.Optimized
 import ViveProofs.Renderer.Floating.Hosted.File
 import ViveProofs.Renderer.Floating.Ambient.MXCSR
 import ViveProofs.Renderer.Floating.Ambient.Leaves.Binding
@@ -110,3 +110,12 @@ run_cmd do
     let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files root request)
     let t := public_.artifact.call
     IO.println s!"Certified public {root}, input arity {t.arity}, worker count {t.image.members.length}."
+
+run_cmd do
+  let files ← Vive.Source.load "../../core/tests/integration/ambient_f32/policy.vive"
+  let worker ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile files "policy")
+  let req : Vive.Compiler.Rendered.Request := { symbol := "vive_policy", options.trusted := files.texts.map Prod.fst }
+  let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.optimizedFile files "policy" req)
+  let image := public_.proof.artifact.call.image
+  unless image.primitives.isEmpty && worker.issued.artifact.image.primitives.isEmpty do throwError "unexpected ordinary IEEE operation"
+  IO.println s!"Certified the original policy source through optimized C worker and public entry ({image.root.pcs.length} root sites)."

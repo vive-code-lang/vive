@@ -39,9 +39,9 @@ def fields (p : Checked) (root : String) (all : List (Member p texts)) : Result 
   let some cert := BitDemand.Flow.audit p root pick | throw "unproved bits after shortened read"
   return .chosen pick ⟨cert⟩
 
-abbrev permittedRead (take : Reads) (f : Member p texts) (a : AccessPlan p root f.proc) (pc : Nat)
+abbrev permittedRead (take : Reads) (f : Member p texts) (a : AccessPlan p root f.proc) (pc : Nat) (loc : String)
     (dst src : Nat) (index : Arg) (l : ByteLayout) (y n : Nat) (t : C.Views.Packed) :=
   ∃ bounds, selectedField (take f.proc.decl.name pc l) bounds f.worker.vars dst src index l y n t ∧
-    (bounds = false → a.positionAt pc (.byteLoad dst src index l) f.gates)
+    (bounds = false → a.positionAt pc (.byteLoad dst src index l) (f.under loc))
 
 end Vive.Core.Native.ViewC.Group

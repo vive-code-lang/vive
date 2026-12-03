@@ -33,7 +33,7 @@ private theorem joined (ready : ∀ side, turn tick l r ≠ .child side) :
   intro t v run
   induction l using forms <;> induction r using forms
   all_goals try exact (ready _ rfl).elim
-  all_goals simp only [task,Scheduler.visit] at run ⊢
+  all_goals simp only [active_eq,joining_eq,returned_eq,Scheduler.visit] at run ⊢
   all_goals first
     | (cases run; exact ⟨_,rfl,rfl⟩)
     | (obtain ⟨_,merge,done⟩ := Result.bind_ok run; cases done; rw [merge]; exact ⟨_,rfl,rfl⟩)

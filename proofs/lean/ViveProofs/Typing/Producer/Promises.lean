@@ -119,4 +119,29 @@ theorem Preserving.checks (valid : Preserving q) (enc : SSA.Encodes q.graph raw)
     rename_i ins; cases ins <;> rfl
   simp only [CallFrame.checks,before,after,Option.any_some,valid.edges enc map_,same]
 
+abbrev Supply := CallFrame.Claim → Bool
+
+def noClaims : Supply := fun _ => false
+
+def Supply.Includes (p q : Supply) := ∀ k, p k → q k
+
+theorem Supply.Includes.empty : Supply.Includes noClaims q := fun _ h => Bool.noConfusion h
+
+def supported (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan) : Supply := fun k =>
+  plan.contains k && Sparse q.decl && (CallFrame.demands q.code).contains (CallFrame.formal k) && decide (Portable p plan)
+
+theorem supported_iff : supported p q plan k ↔
+    Sparse q.decl ∧ Portable p plan ∧ CallFrame.formal k ∈ CallFrame.demands q.code ∧ plan.contains k := by
+  simp only [supported,Bool.and_eq_true,decide_eq_true_eq,List.contains_iff_mem]
+  constructor
+  · exact fun ⟨⟨⟨a,b⟩,c⟩,d⟩ => ⟨b,d,c,a⟩
+  exact fun ⟨b,d,c,a⟩ => ⟨⟨⟨a,b⟩,c⟩,d⟩
+
+theorem supported_plan : Supply.Includes (supported p q plan) plan.contains :=
+  fun _ h => (supported_iff.mp h).2.2.2
+
+theorem supported_empty (p : Checked) (q : CheckedProc) : supported p q {} = noClaims := by
+  funext k
+  simp [supported,noClaims]
+
 end ViveProofs.Typing.Producer

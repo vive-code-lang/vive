@@ -29,6 +29,8 @@ def write (s : Slots) (m : Memory) (dst : Nat) (v : Datum) (label : String) : Op
   if dst < s.size then some ⟨label,s.set! dst (some v),m⟩ else none
 
 def Block.eval (vars : Machine.Vars) (s : Slots) (base : Bases) (m : Memory) : Block → Option Frame
+  | .flag dst val y => write s m dst (.number (if val then 1 else 0)) y
+  | .build dst width ps y => do write s m dst (.inline (← assemble s ps (blank width))) y
   | .copy dst src width k y => do write s m dst (Locals.copy k (← src.locate s 0 width) width) y
   | .borrow dst src width y => do write s m dst (.loan (← src.locate s 0 width)) y
   | .cell dst src idx count width y n => do
@@ -40,7 +42,8 @@ private theorem write_kept (h : write s m i v k = some f) : f.heap = m := by
 
 theorem Block.heap {b : Block} (h : b.eval vars s base m = some f) : f.heap = m := by
   cases b with
-  | copy | borrow =>
+  | flag => exact write_kept h
+  | copy | borrow | build =>
     obtain ⟨_,_,put⟩ := Option.bind_eq_some.mp h
     exact write_kept put
   | cell =>
