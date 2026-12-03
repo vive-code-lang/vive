@@ -414,6 +414,22 @@ def Scope.type (s : Scope) (m : Interface) (name : String) : Result (Interface �
   if let some d := m.types[name]? then return (m,d)
   throw s!"{m.path}: unknown or private shared type {name}"
 
+/-- The declaring module may provide a nominal with a view type's
+    ordinary spelling. An exact origin selects the original context. -/
+def Interface.builtin (m : Interface) (label : String) :=
+  label == "Bool" || (["Word","Bytes","Words"].contains label && !m.types.contains label)
+
+def Scope.builtin? (s : Scope) (m : Interface) (name : String) : Option (Interface × String) := do
+  if m.builtin name then return (m,name)
+  unless name.contains '/' do none
+  let (origin,label) ← qualified name
+  let owner ← s.modules[origin]?
+  if owner.builtin label then return (owner,label)
+  none
+
+def builtinSpelling (here owner : Interface) (name : String) :=
+  if here.builtin name then name else owner.origin ++ "." ++ name
+
 /-- Keep the familiar package-qualified spelling when it selects the
     intended owner here. A collision uses its full registry origin. -/
 def reexportQualifier (s : Scope) (here owner : Interface) : String :=
@@ -421,7 +437,8 @@ def reexportQualifier (s : Scope) (here owner : Interface) : String :=
   else owner.origin
 
 def reexportName (scope : Scope) (source from_ : Interface) (n : Token) : Result Token := do
-  if ["Bool","Bytes","Words"].contains n.text && !from_.types.contains n.text then return n
+  if let some (owner,label) := scope.builtin? from_ n.text then
+    return {n with text := builtinSpelling source owner label}
   let (owner,d) ← scope.type from_ n.text
   if owner.origin == source.origin then return {n with text := d.name.text}
   return {n with text := reexportQualifier scope source owner ++ "." ++ d.name.text}

@@ -102,6 +102,21 @@ class PackageSignatures(unittest.TestCase):
             run = self.invoke(folder, 'run', pkg, '--entry', 'next.again', '--inputs', '5')
             self.assertEqual(run['result'], 5)
 
+    def test_forwarded_builtin_views_survive_local_nominal_names(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            names = ('lib', 'relay', 'next')
+            (pkg / 'vive.toml').write_text('[package]\nname="types"\nversion="1"\n' + ''.join(
+                f'[[module]]\nname="{n}"\nsurface=["{n}.vive"]\n' for n in names))
+            (pkg / 'lib.vive').write_text('module lib; pub use(view b:Bytes,view w:Words)->Bool { return true; }')
+            (pkg / 'relay.vive').write_text('module relay; import lib as q; pub domain Bytes=0..7; '
+                                           'pub domain Words=0..7; pub pick = q.use();')
+            (pkg / 'next.vive').write_text('module next; import relay as q; pub again = q.pick();')
+            rows = {r['name']: r for r in self.invoke(folder, 'signature', pkg)['signatures']}
+            self.assertEqual(rows['lib.use']['parameters'], rows['next.again']['parameters'])
+
     def test_import_alias_selects_its_owner_when_named_after_the_calling_module(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
