@@ -141,7 +141,7 @@ private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
         "Claims descend by original index. At most one job can be claimed after a failure signals cancellation. All outstanding tickets are filled before the group returns",
         "Either return restores the shared bank, reference counts and other storage. Success retains exactly the capacity of the indexed result"]
       assumptions := serial.assumptions ++ [
-        "The hosted contract concerns only reached requests. Each suspension preserves the projection of shared cells, counts and cancellation tokens. Each successful lock finds a resident typed queue with a word-sized length"] }
+        "The hosted contract concerns only reached requests. Each suspension preserves the projection of shared cells, counts and cancellation tokens"] }
   return serial
 
 private def body (row : CheckedProc × Result Details) : Value :=

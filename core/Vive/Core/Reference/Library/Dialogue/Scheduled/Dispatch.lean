@@ -39,17 +39,18 @@ def Plan.dispatch {gate : Parallel.Site} {left right : CheckedProc} {s : Cells}
     (yes : At o p q gate.both s end_) (no : At o p q gate.unstarted s end_) : At o p q pc s end_ where
   route := .dispatch (.procedure gate.left.name) (.procedure gate.right.name) (s.gather gate.left.slots)
     (s.gather gate.right.slots) yes.route no.route
-  follows := by
-    intro σ d e post log tag out given run
+  covers := by
+    intro σ d e post log tag out except given run
     rcases run.dispatched loc lp rp lh rh silent with stopped | ⟨xs,ys,a,b,l,r,merged,zs,rfl,came,other,order,tail⟩
-    · exact no.follows given.1 stopped
+    · exact no.covers given.1 stopped
     · change Eval _ _ _ _ (Machine.frame _ (Interleaving.gather (e.slots s) gate.left)) _ _ _ at came
       change Eval _ _ _ _ (Machine.frame _ (Interleaving.gather (e.slots s) gate.right)) _ _ _ at other
       rw [gathered] at came other
-      obtain ⟨rfl,rfl,first,second,next⟩ := given.2 a b l r xs ys merged ⟨_,lp,came⟩ ⟨_,rp,other⟩ order
+      apply Exception.then_ (given.2 a b l r xs ys merged ⟨_,lp,came⟩ ⟨_,rp,other⟩ order)
+      rintro ⟨rfl,rfl,first,second,next⟩
       rw [←gathered] at first second
-      apply Then.prior
-      apply yes.follows next
+      refine Exception.map ?_ Then.prior
+      apply yes.covers next
       unfold Interleaving.CallTree.merge Interleaving.CallTree.save at tail
       simp only [ParallelReturn.joined_slots] at tail
       rw [putBack (s := (site q pc s e).slots) first,putBack (s := (site q pc s e).slots) second] at tail

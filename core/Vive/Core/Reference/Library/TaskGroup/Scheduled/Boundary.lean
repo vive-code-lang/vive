@@ -22,9 +22,10 @@ def again (p : Checked) (q : CheckedProc) : Dialogue.Scheduled.Ending Mark :=
 
 private def done {s : Cells} (here : q.code[pc]? = some (.ret true)) : At observe p q pc s (again p q) where
   route := .done true (s.toList.take 3).toArray
-  follows := by
-    intro _ d e _ _ _ _ expected path
+  covers := by
+    intro _ d e _ _ _ _ except expected path
     obtain ⟨rfl,rfl,rfl⟩ := path.finished here
+    apply Dialogue.Scheduled.Exception.normal
     refine ⟨[],[],true,_,rfl,expected,rfl,rfl,?_⟩
     simp [Prefix,Dialogue.site,Adapter.site,Env.slots,Adapter.Env.slots]
 
@@ -38,10 +39,11 @@ private def fill (here : q.code[pc]? = some (.step (.destination (.fill v i j)) 
     (back : Lane.Starts q y) (vacant : VacantLocals q n)
     (shape : Lane.vacate s i j = Lane.returned (Lane.vacate s i j) n) : At observe p q pc s (again p q) where
   route := .done false (Lane.packet s v i j)
-  follows := by
-    intro _ d e _ log tag out expected path
+  covers := by
+    intro _ d e _ log tag out except expected path
     obtain ⟨m,eff,xs,step,rfl,rest⟩ := path.effect here rfl
     obtain ⟨pool,k,x,sel,rfl⟩ := Lane.fill_effect.mp step.destination
+    apply Dialogue.Scheduled.Exception.normal
     refine ⟨[],_,false,_,rfl,expected,pool,k,x,xs,?_,?_,?_⟩
     · obtain ⟨a,b,c⟩ := Lane.fillPacket (s := s) e v i j
       rw [a,b,c]; exact sel

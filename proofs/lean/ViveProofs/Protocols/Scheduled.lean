@@ -53,6 +53,7 @@ variable {x : Input} {load : σ → Store} (body : Body files root name Schedule
 theorem task_group {a : Activation} {w : World}
     (raw : Contract body.protocol.methods x
       (replies (context body.program cfg x.policy admit) d load (.active a) (w,before) ticks))
+    (valid : body.protocol.methods.valid x.prepared)
     (paused : waits (context body.program cfg x.policy admit) d load (.active a) (w,before) ticks)
     (initial : Vive.Core.Reference.Library.TaskGroup.Group.live x (load before) clones flag) (outer : a.stack = [])
     (frame : a.frame = Machine.frame body.proc x.args) (memory : w.memory = x.memory)
@@ -63,7 +64,7 @@ theorem task_group {a : Activation} {w : World}
   let e : Session σ := context body.program cfg x.policy admit
   have replay := observed_run (e := e) run
   rw [←projected] at raw
-  exact body.protocol.plan.output (raw.service (waiting paused)) initial outer frame memory replay
+  exact body.protocol.plan.output (raw.service valid (waiting paused)) initial outer frame memory replay
 
 def boot (body : Body files root name ScheduledGroup) (x : Input) (seed : Nat) :=
   Scheduler.boot body.proc x.args (Vive.Runtime.Service.Grants.ofEntry body.proc.decl.capabilities.entry.model) x.memory seed
@@ -71,12 +72,13 @@ def boot (body : Body files root name ScheduledGroup) (x : Input) (seed : Nat) :
 theorem from_source
     (raw : Contract body.protocol.methods x (replies (context body.program cfg x.policy admit)
       d load (boot body x seed).1 ((boot body x seed).2,before) ticks))
+    (valid : body.protocol.methods.valid x.prepared)
     (paused : waits (context body.program cfg x.policy admit) d load (boot body x seed).1 ((boot body x seed).2,before) ticks)
     (initial : Vive.Core.Reference.Library.TaskGroup.Group.live x (load before) clones flag)
     (run : Interleaving.Hosted.run d body.program cfg x.policy (boot body x seed).1 ((boot body x seed).2,before) ticks admit =
       .ok (.returned (.returned ok slots) grants banks,v,after)) :
     ∃ out, Vive.Core.Reference.Library.Prefix out slots ∧
       Report body.protocol.methods x (load before) clones flag (.returned ok out) v.memory (load after) :=
-  task_group body raw paused initial rfl rfl rfl run
+  task_group body raw valid paused initial rfl rfl rfl run
 
 end ViveProofs.Protocols.Scheduled

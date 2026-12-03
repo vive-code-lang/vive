@@ -23,6 +23,8 @@ def writable (m : Memory) (pool : Nat) (i : UInt64) := Destination.claim? m.aren
 inductive Update : Memory → Store → Mark → Memory → Store → Prop
   | acquire {h : Store} (has : h.bank key_ = .ready ty (full jobs)) :
     Update m h (.acquired key_ jobs) m {h with bank := install h.bank key_ (.held ty)}
+  | malformed {h : Store} (has : h.bank key_ = .ready ty desc) (bad : readFull (some desc) = none) :
+    Update m h (.malformed key_) m {h with bank := install h.bank key_ (.held ty)}
   | unlock {h : Store} (has : h.bank key_ = .held ty) :
     Update m h (.returned key_ jobs) m {h with bank := install h.bank key_ (.ready ty (full jobs))}
   | retain : Update m h (.retain key_) m {h with shares := writeCount h.shares key_ (h.shares key_ + 1)}
