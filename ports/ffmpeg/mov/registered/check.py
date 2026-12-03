@@ -11,8 +11,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import fixtures
-from registered.build import NAMES
 from check import invoke, public_args
+from registered.build import NAMES
 
 
 def subtitle_tables(ffmpeg, work):
