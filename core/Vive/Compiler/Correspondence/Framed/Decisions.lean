@@ -84,12 +84,14 @@ structure Test where
 def Test.nonzero (input : Input) : Read Test :=
   return ⟨input.term.site, "!=", ⟨.eq, false, true⟩, ← input.word, "0"⟩
 
-def Test.route (test : Test) (ctx : Route) : Read Unit := do
+def Test.route (test : Test) (ctx : Route) : Read (String × Bool) := do
   let (yes, no) := successors ctx
   let (op, x, y) ← operands test.site test.cmp test.lhs test.rhs
+  let at_ ← checkpoint test.site
   predicate test.written test.lhs test.rhs (.condition ctx)
   let (first, second) := if test.cmp.reversed then (no, yes) else (yes, no)
   effect test.site op [x, y] (.branch first second)
+  return (at_,test.cmp.reversed)
 
 def Test.select (test : Test) (dst : Option String) (yes no : Nat) : Read String := do
   let out ← result dst
@@ -105,46 +107,67 @@ def Test.select (test : Test) (dst : Option String) (yes no : Nat) : Read String
   effect test.site ("select." ++ op) [out, x, y, toString pass, toString fail]
   return out
 
+abbrev Inspect := Route → Read (List (Condition.Atom String))
+
+private def scan (e : Expr) (action : Route → Read (Option (String × Bool))) : Inspect := fun ctx => do
+  let first ← checkpoint e.site
+  let at_ ← action ctx
+  let last ← checkpoint e.site
+  return [⟨first,last,at_⟩]
+
+private def inspectTest (e : Expr) (test : Read Test) : Inspect :=
+  scan e fun ctx => do return some (← (← test).route ctx)
+
+def inspectCondition (e : Expr) (inspect : Inspect) : Decision := fun ctx => do
+  let atoms ← inspect ctx
+  let (yes,no) := successors ctx
+  modify fun s => {s with program := {s.program with conditions := s.program.conditions.push ⟨e,atoms,yes,no⟩}}
+
 /-- Three observations of one source expression. The literal arms of an
     if-expression can be selected by its predicate in a single action. -/
 structure Term extends Input where
   test : Read Test
-  branch : Decision
+  inspect : Inspect
   coordinates : Array Input := #[]
   element? : Option Input := none
+
+def Term.branch (t : Term) : Decision := inspectCondition t.term t.inspect
 
 def scalar (e : Expr) (eval : Option String → Read String) : Term :=
   let input := Input.mk e eval none
   let test := Test.nonzero input
-  {toInput := input, test, branch := fun ctx => do (← test).route ctx}
+  {toInput := input, test, inspect := inspectTest e test}
+
+private def planned (e : Expr) (inspect : Inspect) : Term :=
+  {scalar e (materialize e.site (inspectCondition e inspect)) with inspect}
 
 def decision (e : Expr) (branch : Decision) : Term :=
-  {scalar e (materialize e.site branch) with branch}
+  planned e (scan e fun ctx => do branch ctx; return none)
 
 def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : Term :=
   let test : Read Test := do
     let (x, y) ← a.pair b
     return ⟨token.toSite, token.text, cmp, x, y⟩
-  let branch := fun ctx => do (← test).route ctx
+  let inspect := inspectTest e test
   let eval := fun dst => do
-    if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site branch dst
+    if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site (inspectCondition e inspect) dst
     (← test).select dst 1 0
-  {toInput := ⟨e, eval, none⟩, test, branch}
+  {toInput := ⟨e, eval, none⟩, test, inspect}
 
 def negation (e : Expr) (arg : Term) : Term :=
-  let branch := fun ctx => arg.branch (.negate ctx)
+  let inspect := fun ctx => arg.inspect (.negate ctx)
   let eval := fun dst => do
-    if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site branch dst
+    if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site (inspectCondition e inspect) dst
     let zero := Test.mk e.site "==" ⟨.eq, false, false⟩ (← arg.toInput.word) "0"
     zero.select dst 1 0
-  {scalar e eval with branch}
+  {scalar e eval with inspect}
 
 def shortCircuit (e : Expr) (both : Bool) (a b : Term) : Term :=
-  decision e fun ctx => do
+  planned e fun ctx => do
     let next ← label
-    a.branch (if both then .both next ctx else .either next ctx)
+    let left ← a.inspect (if both then .both next ctx else .either next ctx)
     mark e.site next
-    b.branch ctx
+    return left ++ (← b.inspect ctx)
 
 def conditional (site : Site) (test : Term) (yes no : Input) (dst : Option String) : Read String := do
   let out ← result dst
