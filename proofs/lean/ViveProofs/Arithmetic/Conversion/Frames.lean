@@ -87,4 +87,14 @@ inductive Suspended (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (relati
 
 abbrev Parked (vars : Vive.Compiler.Correspondence.Lexical.Inputs) := Suspended vars (fixed vars)
 
+theorem enter_call {q child : CheckedProc} {pc : Nat}
+    (site : q.code[pc]? = some (.step (.call name ts xs []) y z)) (found : p.findProc? name = some child)
+    (ordinary : child.decl.nativeLeaf.isNone) :
+    Machine.advance p policy ⟨q,pc,slots⟩ stack m =
+      .ok (.next (Machine.frame child (gather slots xs)) (⟨⟨q,pc,moveArgs slots xs⟩,xs,[],y,z⟩ :: stack) m) := by
+  have prep : prepareCall slots xs [] = .ok (some (gather slots xs, [])) := rfl
+  have local_ := Option.isNone_iff_eq_none.mp ordinary
+  simp only [Machine.advance, site, prep, Machine.findProc, found, local_,
+    Option.isSome_none, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, bind, Except.bind]
+
 end ViveProofs.Arithmetic.Conversion

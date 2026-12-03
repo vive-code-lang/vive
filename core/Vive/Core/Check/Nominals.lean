@@ -129,7 +129,7 @@ theorem SameLookup.root (same : SameLookup rs ts) (ty : Ty) : ty.scopeRoot? rs =
   change (findDecl? rs Record.name n).bind _ = (findDecl? ts Record.name n).bind _
   rw [same]
 
-private theorem SameLookup.pair (same : SameLookup rs ts) (r : Record) :
+theorem SameLookup.pair (same : SameLookup rs ts) (r : Record) :
     r.pairRoots? rs args = r.pairRoots? ts args := by
   simp only [Record.pairRoots?,same.root]
 

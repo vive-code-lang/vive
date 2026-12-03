@@ -9,10 +9,11 @@ import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
 import ViveProofs.Diagnostics.KeySources.Origin
 import ViveProofs.Diagnostics.Linking.Reports
+import ViveProofs.Diagnostics.SliceIssues.Origin
 import ViveProofs.Diagnostics.Signatures.Checked
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
-import ViveProofs.Diagnostics.Debug.Unit
+import ViveProofs.Diagnostics.Debug.Export.Placement
 
 /-!
 # VC-018. Where did a diagnostic originate?
@@ -29,6 +30,20 @@ reason from all three parser formats given the file being read.
 `Substitution.situated` identifies the original span behind any
 character produced by the template scanner. `Substitution.binding`
 recovers the exact parameter or interpolation that supplied its value.
+
+`SliceIssues.fromFiles` follows the public compiler's rejection through
+input expansion, parallel-provider forwarding, and exclusive-slice
+lowering. Given successful scope installation, `SliceIssues.selected`
+locates a failed adapter request at a signature, body row or method
+binding of the frontend input and carries its exact diagnostic to the
+caller. Pair discovery precedes resident discovery and method bindings.
+`Issue.unique` identifies the rejected procedure, instruction and both
+successful prefix states. `Pair.causeOf`, `Edit.causeOf` and
+`Bound.causeOf` expose the malformed target, failed name lookup or
+incompatible resident signature. `RowProblem.causeOf` identifies a
+failure during subsequent rewriting at the first invalid instruction.
+`ExclusiveSlices.editTargets_produced` locates the source request
+responsible for each generated resident adapter on success.
 
 `Bindings.fromFiles_instruction` connects the exact issued PC and
 reason to the final file-loader error. `Bindings.prepare_error_iff`
@@ -194,6 +209,26 @@ declaration besides the private symbol comes from one input declaration.
 Context clones retain the entire body array, lexical name and definition
 site. `Debug.CallPruning.calls` proves that pruning keeps a subsequence
 of declarations in their original order.
+
+`Debug.Export.compiled` and `Debug.Export.direct` start with the file
+loader and an export from `Compiler.exporter` or `Core.renderExport`
+in stepping mode. Every ordinary optimized worker has a stream in
+the returned C unit. `Stream.placement` locates every retained PC
+at a unique emitted block. Private parallel calls share the block
+of their owning launch. The proof recovers the original rows of
+both the instruction and the associated debugger marker. Across access
+rewrites, constant propagation, context clones and call pruning,
+`Optimizer.SourcePC` proves that a fault or successful return refers
+to the identical instruction at its pre-optimization PC.
+`Stream.fault` locates each retained fault in the original captured
+module and identifies its marker and block for every emitted variant.
+An explicit fault is always outside those private calls.
+`Stream.literal` reads the final marker as the remapped source path
+and exact physical line, given standalone Core files and no selected
+reachable structural-key operand. `Receipt.worker` covers both debug
+modes and includes the helper-level markers for native leaves and
+direct resident edits. These claims concern the supplied C text.
+The subsequent compiler and debugger determine machine addresses.
 
 `Debug.Unit.compiled` follows every selected worker through the final
 C unit under both native debug modes. Each native leaf or optimized

@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Owned.Reader
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Verifier
 
 /-!
-# Lexical derivations for owners and host views
+# Lexical derivations for owners, host views and framed calls
 
 `Lexical.Owned.program` reads the retained value definitions under
 their selected names. `program_authored` identifies each original
@@ -11,7 +11,12 @@ cleanup over the supplied inputs, vacant extra cells and ordered
 replies. `Effects` interprets every authored helper recursively and
 applies each release to the current memory. Calls across the source
 boundary use the actual selected worker or native provider. This
-includes an explicit Core provider and any generated adapter.
+includes an explicit Core provider and any generated adapter. In
+`typed_modules/places.vive`, the lexical body of `run` invokes the
+framed `project` worker. In `typed_modules/reader.vive`, `read`
+evaluates the imported `round_trip` call through its selected
+adapter before the subtraction and the `Digit` check. In both cases
+the supplied transition includes the physical helper’s memory effects.
 
 The `sourceLexical` report gives the direction `referenceToSource`
 when a completed serial Reference invocation has this derivation.
@@ -31,12 +36,44 @@ field, including a helper call used to calculate the position.
 `Effects.textDecision` identifies the text views at a comparison and
 its response in the current memory. `Marked.equalText_iff` gives
 equality of their byte ranges, including views in different regions.
+`Marked.compareTextRun` reconstructs the physical comparison from
+those ranges and preserves the entire memory and slot vector.
 Unsigned division checks the divisor. A shift checks the count,
 and a left shift checks whether the result fits the word.
 
-The `equivalence` direction identifies lexical profiles with both
-implications. The converse for owning declarations calls for
-constructing a physical run from a lexical derivation.
+The `equivalence` direction also constructs a physical invocation from
+a finite lexical derivation. `Lexical.Owned.Exact.Runs` computes each
+request from the source protocol, the declared parameter roles and the
+public part of each earlier reply. A source helper runs recursively.
+External calls use their supplied response. The visible result lanes
+of a value definition start after its parameter lanes. Their full
+width comes from the source result type, as stated by
+`Exact.Certificate.projection`. The same public reply includes each
+nominal view or edit grant in its original position. The lexical
+state retains the current grant at the binding site through an
+ordinary return or cleanup, as checked by `Exact.granted_value`.
+
+A loop captures its lexical bindings in order. `Exact.Seeks` carries
+them across any finite sequence of backedges and consumes earlier
+replies in order. `Exact.canonical_handoff` identifies the current
+operand of every binding in the next visit. `Exact.captured` and
+`Exact.visits` justify the physical placements the checker proposes
+for those values. Each round includes the current grants at its exits.
+
+`Certificate.equivalence` checks the stronger protocol for the whole
+family. `Exact.progress` checks accessibility of the intervening
+silent transitions. At a loop head, `Exact.Progress.Counter.decreases`
+uses the strict upper-bound test and an exact increment at the
+backedge. The increment advances the index in natural numbers. A
+static rank decreases on every remaining silent edge.
+`Exact.exhaustive_passes` discharges the self-edge at a final variant
+test when every other tag was excluded on arrival. The active tag
+belongs to the declared alternatives by physical slot typing.
+`Exact.Member.locate` finds the physical request or return matching
+the next source action. `Exact.Certificate.emits_iff` equates
+`Exact.Produces` with the existence of a serial Reference return with
+that outcome, exact public result, memory and provider state. Both
+directions use the typed input and native response conditions above.
 -/
 namespace ViveProofs.Ownership.Lexical
 open Vive.Core Reference Vive.Compiler.Correspondence
@@ -62,5 +99,9 @@ theorem Certificate.backward (cert : Certificate input catalog name)
     Owned.Produces (Owned.program catalog cert.named cert.graph.records)
       (Owned.External cert.graph policy oracle) name args m h ok slots n k :=
   cert.family.backward inputs provider run
+
+def Certificate.equivalence (cert : Certificate input catalog name) :
+    Result (Owned.Exact.Certificate catalog cert.graph cert.named name) :=
+  Owned.Exact.upgrade cert.family
 
 end ViveProofs.Ownership.Lexical

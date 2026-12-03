@@ -66,6 +66,18 @@ theorem Parents.sources (parent : Parents c g) (out : borrowState c.decl s i fir
   have included : j ∈ first :: rest := by cases rest <;> exact member
   exact List.all_eq_true.mp ok j included
 
+theorem loan_eq {a b : Roots} (same : (a == b) = true) : a = b := by
+  cases a <;> cases b <;> try contradiction
+  case exact.exact x a y b =>
+    change (x == y && a == b) = true at same
+    simp_all
+  case product.product x a y b =>
+    change (x == y && a == b) = true at same
+    simp_all
+  case alternatives.alternatives x y xs u v vs =>
+    change (x == u && (y == v && xs == vs)) = true at same
+    simp_all
+
 theorem Parents.borrow (h : Parents c g) (out : borrowState c.decl s i first none rest = .ok v) :
     v = issued g i (.choices first rest none) := by
   simp only [borrowState,←h.slots] at out

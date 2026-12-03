@@ -7,13 +7,13 @@ import Vive.Core.TypeGrowth
     Putting another constructor around it must increase its rank. -/
 namespace Vive.Core.Typing.Nominals
 
-private def parts : Ty → List Ty
+def parts : Ty → List Ty
   | .named _ ts => ts
   | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t
   | .slots t | .compact t | .ref t | .slice t => [t]
   | _ => []
 
-private theorem smaller (h : u ∈ parts t) : sizeOf u < sizeOf t := by
+theorem smaller (h : u ∈ parts t) : sizeOf u < sizeOf t := by
   cases t <;> simp [parts] at h
   case named n ts => have := List.sizeOf_lt_of_mem h; simp; omega
   all_goals subst u; simp <;> omega
@@ -22,11 +22,11 @@ def terms (t : Ty) : List Ty := t :: (parts t).attach.flatMap (fun c => terms c.
 termination_by sizeOf t
 decreasing_by exact smaller c.property
 
-private theorem mem_terms : u ∈ terms t ↔ u = t ∨ ∃ c ∈ parts t, u ∈ terms c := by
+theorem mem_terms : u ∈ terms t ↔ u = t ∨ ∃ c ∈ parts t, u ∈ terms c := by
   rw [terms,List.mem_cons,List.mem_flatMap]; simp
 
-private theorem self (t) : t ∈ terms t := mem_terms.mpr (.inl rfl)
-private theorem nested (h : u ∈ terms t) : terms u ⊆ terms t := by
+theorem self (t) : t ∈ terms t := mem_terms.mpr (.inl rfl)
+theorem nested (h : u ∈ terms t) : terms u ⊆ terms t := by
   rcases mem_terms.mp h with rfl | ⟨c,hc,k⟩
   · simp
   exact fun _ hu => mem_terms.mpr (.inr ⟨c,hc,nested k hu⟩)
@@ -132,6 +132,31 @@ private def links (names : Std.HashMap String (List String)) (caller : String) :
 def dependencies (rs : List Record) :=
   let names := parameters rs
   rs.flatMap fun r => r.fields.flatMap fun f => (terms f.ty).flatMap (links names r.name)
+
+/-- Recover the original declaration, field, nominal parameter and
+    variable occurrence responsible for a growth constraint. -/
+inductive Origin (rs : List Record) : Edge → Prop
+  | field {r : Record} {f : Field} (declared : r ∈ rs) (source : f ∈ r.fields)
+      (site : Ty.named n args ∈ terms f.ty) (slot : (key,t) ∈ (((findDecl? rs Record.name n).map Record.params).getD []).zip args)
+      (used : .var x ∈ terms t) : Origin rs ⟨(r.name,x),(n,key),t != .var x⟩
+
+theorem origin_iff : e ∈ dependencies rs ↔ Origin rs e := by
+  constructor
+  · intro mem
+    obtain ⟨r,declared,m⟩ := List.mem_flatMap.mp mem
+    obtain ⟨f,source,m⟩ := List.mem_flatMap.mp m
+    obtain ⟨t,site,m⟩ := List.mem_flatMap.mp m
+    cases t <;> try contradiction
+    simp only [links,indexed] at m
+    obtain ⟨⟨key,t⟩,slot,m⟩ := List.mem_flatMap.mp m
+    obtain ⟨x,used,rfl⟩ := List.mem_map.mp m
+    exact .field declared source site slot (isVar.mp used)
+  intro h
+  cases h with
+  | field declared src site arg used =>
+    refine List.mem_flatMap.mpr ⟨_,declared,List.mem_flatMap.mpr ⟨_,src,List.mem_flatMap.mpr ⟨_,site,?_⟩⟩⟩
+    simp only [links,indexed]
+    exact List.mem_flatMap.mpr ⟨_,arg,List.mem_map_of_mem (isVar.mpr used)⟩
 
 def Ranked (rs : List Record) (rank : Vertex → Nat) :=
   ∀ edge ∈ dependencies rs, rank edge.src + (if edge.grows then 1 else 0) ≤ rank edge.dst

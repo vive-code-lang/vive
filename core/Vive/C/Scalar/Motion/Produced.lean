@@ -7,16 +7,23 @@ import Vive.C.Scalar.Peeling.Writes
     The backward computation proposes facts for the edge validator. -/
 namespace Vive.C.Scalar.Motion
 
-def assigned : Block → Option Place
-  | .transfer ⟨_,[.assign (.outer p) _],_⟩ => some p
-  | _ => none
+/-- Every path to this exit contains a write to the selected
+    object. A different direct exit skips the remaining actions. -/
+def writesBefore (addr : Address) (i : Nat) (label : String) : List Action → Bool
+  | [] => false
+  | op :: rest => Peeling.writes addr op == some i ||
+    (Peeling.destination op != some label && writesBefore addr i label rest)
 
-abbrev Produced (w : Worker) (b : Block) (x : Place) :=
-  assigned b = some x ∧ (w.vars[w.address x]?).map Variable.ty = some .u64
+def produces (w : Worker) (b : Block) (label : String) (p : Place) :=
+  match b with
+  | .transfer f =>
+    let i := w.address p
+    writesBefore w.address i label f.body && ((w.vars[i]?).map Variable.ty == some CType.u64)
+  | _ => false
 
 abbrev Requests (α : Type) := Std.HashMap String (List α)
 
-def requirements [BEq α] (w : Worker) (establish : Block → Option α) (seeds : List (String × List α)) :
+def requirements [BEq α] (w : Worker) (establish : Block → String → α → Bool) (seeds : List (String × List α)) :
     Requests α := Id.run do
   let mut needed : Requests α := {}
   if seeds.isEmpty then return needed
@@ -27,10 +34,9 @@ def requirements [BEq α] (w : Worker) (establish : Block → Option α) (seeds 
     for (pc,b) in sequence do
       let before := needed.getD pc []
       let mut args := before
-      let written := establish b
       for next in Peeling.edges b do
         for x in needed.getD next [] do
-          if written != some x && !args.contains x then args := x :: args
+          if !args.contains x && !establish b next x then args := x :: args
       if before.length != args.length then
         changed := true
         needed := needed.insert pc args

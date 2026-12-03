@@ -121,8 +121,8 @@ theorem start_offsets (ok : prepareLines p scope methods d names = .ok (last,sta
   rw [Diagnostics.Preparation.read_eq, Diagnostics.Instructions.fold_eq] at ok
   exact positions _ ok
 
-private theorem finished (d : Proc) (b : PlaceOperands.Builder) (names : Std.HashSet String) (lines : Array Line) :
-    let out := PlaceOperands.finish d b names lines
+private theorem finished (d : Proc) (b : PlaceOperands.Builder) (lines : Array Line) :
+    let out := (PlaceOperands.finish d b lines).decl
     out.body.size = lines.size ∧ out.labels = d.labels := by
   by_cases h : b.plan.products.isEmpty <;> simp [PlaceOperands.finish,Id.run,h]
 
@@ -132,15 +132,13 @@ theorem prepared (start : Labelled d) (ok : prepare p scope methods d names = .o
   · obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     obtain ⟨⟨b,index⟩,mapped,ok⟩ := Result.bind_ok ok
     have points := start_offsets mapped
-    dsimp only at ok
-    split at ok <;> try contradiction
-    simp only [pure_bind] at ok
+    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     cases Except.ok.inj ok
     let locs := d.labels.map fun (l,i) => (l,b.initializers.size + index[i]?.getD (b.lines.size+(i-d.body.size)))
-    let dest := {d with labels := locs}
-    let out := PlaceOperands.finish dest b.toBuilder names (b.initializers ++ b.lines)
+    let dest := {d with labels := locs, locals := names.originals d}
+    let out := (PlaceOperands.finish dest b.toBuilder (b.initializers ++ b.lines)).decl
     change Labelled out
-    obtain ⟨width,labels⟩ := finished dest b.toBuilder names (b.initializers ++ b.lines)
+    obtain ⟨width,labels⟩ := finished dest b.toBuilder (b.initializers ++ b.lines)
     change out.body.size = _ at width
     change out.labels = locs at labels
     constructor

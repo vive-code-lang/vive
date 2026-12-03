@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.File.Site
+import ViveProofs.CoreSyntax.File.Frame
 
-/-! Every retained procedure row identifies its exact original line
+/-! Every retained procedure or frame row identifies its exact original line
     in the source file. The header and all body instructions have
     source byte intervals and one-based physical line numbers. -/
 namespace ViveProofs.CoreSyntax.File
@@ -30,9 +31,9 @@ theorem Interval.source_header (i : Interval file r body d) (pos : Authored text
   refine ⟨_,p,at_,found,_,_,_,first,lex,sig,?_⟩
   rw [Declaration.isPrivate,i.opening]; rfl
 
-theorem Interval.line_iff (i : Interval file r body d) :
+private theorem body_line {d : Declaration} (instr : d.body.toList = retained file body) :
     ln ∈ d.body.toList ↔ ∃ x ∈ body, written x ≠ [] ∧ ln = lineAt file x := by
-  rw [i.instructions,retained,List.mem_filterMap]
+  rw [instr,retained,List.mem_filterMap]
   constructor
   · rintro ⟨x,mem,ok⟩
     split at ok
@@ -40,6 +41,9 @@ theorem Interval.line_iff (i : Interval file r body d) :
     · exact ⟨x,mem,by assumption,(Option.some.inj ok).symm⟩
   · rintro ⟨x,mem,full,rfl⟩
     exact ⟨x,mem,if_neg full⟩
+
+theorem Interval.line_iff (i : Interval file r body d) :
+    ln ∈ d.body.toList ↔ ∃ x ∈ body, written x ≠ [] ∧ ln = lineAt file x := body_line i.instructions
 
 /-- The physical ordinal is an index into this document's row stream.
     It locates the exact tokens and source interval. -/
@@ -53,11 +57,14 @@ private theorem at_loc (doc : Document text rows stop) (split : rows = pre ++ r 
   change rows[r.number-1]? = some r
   rw [n,split]; simp
 
-theorem Site.positions (d_ : Site file rows d) (doc : Document text rows stop) :
-    At text file rows d.header ∧
+def Positions (text : String) (file : Option String) (rows : List Row) (d : Declaration) :=
+  At text file rows d.header ∧
       ∃ end_ : Row, rows[end_.number - 1]? = some end_ ∧ written end_ = ["end"] ∧
-        ∀ ln ∈ d.body.toList, At text file rows ln ∧ d.header.number < ln.number ∧ ln.number < end_.number := by
-  obtain ⟨pre,head,body,last,more,split,i,close⟩ := d_
+        ∀ ln ∈ d.body.toList, At text file rows ln ∧ d.header.number < ln.number ∧ ln.number < end_.number
+
+private theorem positions_of (doc : Document text rows stop) (split : rows = pre ++ head :: (body ++ last :: more))
+    (opening : d.header = lineAt file head) (lines : d.body.toList = retained file body) (close : written last = ["end"]) :
+    Positions text file rows d := by
   have headerPos : rows = pre ++ head :: (body ++ last :: more) := split
   have markerPos : rows = (pre ++ head :: body) ++ last :: more := by simp [split]
   have start := (doc.position headerPos).1
@@ -65,17 +72,25 @@ theorem Site.positions (d_ : Site file rows d) (doc : Document text rows stop) :
   have closing : rows[last.number - 1]? = some last := by
     rw [finish,Nat.add_sub_cancel,markerPos]
     rw [List.getElem?_append_right (Nat.le_refl _)]; simp
-  refine ⟨by rw [i.opening]; exact at_loc doc headerPos, last,closing,close,?_⟩
+  refine ⟨by rw [opening]; exact at_loc doc headerPos, last,closing,close,?_⟩
   intro ln mem
-  obtain ⟨x,m,_,rfl⟩ := i.line_iff.mp mem
+  obtain ⟨x,m,_,rfl⟩ := (body_line lines).mp mem
   obtain ⟨before,after,eq⟩ := List.append_of_mem m
   have sight : rows = (pre ++ head :: before) ++ x :: (after ++ last :: more) := by simp [split,eq]
   have rowAt := (doc.position sight).1
   refine ⟨at_loc doc sight,?_⟩
-  rw [i.opening]
+  rw [opening]
   change head.number < x.number ∧ x.number < last.number
   rw [start,rowAt,finish,eq]
   simp only [List.length_append,List.length_cons]
   omega
+
+theorem Site.positions (site : Site file rows d) (doc : Document text rows stop) : Positions text file rows d := by
+  obtain ⟨_,_,_,_,_,split,i,close⟩ := site
+  exact positions_of doc split i.opening i.instructions close
+
+theorem FrameSite.positions (site : FrameSite file rows d) (doc : Document text rows stop) : Positions text file rows d := by
+  obtain ⟨_,_,_,_,_,split,_,close,rfl⟩ := site
+  exact positions_of doc split rfl rfl close
 
 end ViveProofs.CoreSyntax.File

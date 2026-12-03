@@ -1,3 +1,4 @@
+import Vive.Core.Result.Lists
 import Vive.Core.ScopedRecords
 import Vive.Core.Check.CallAccess
 
@@ -54,10 +55,9 @@ theorem Check.mutable_positions_exclusive {d : Proc} {earlier after : List Slot}
       List.any_eq_true.mpr ⟨a, member, by simp [same, h]⟩
     simp [addMutablePosition, clash] at admitted
 
-/-- Check the declared views, returned loans and initial state of procedure slots. -/
-def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
+def Check.checkPositions (p : Program) (d : Proc) (slots : List Slot) : Result Unit := do
   let mut mutableArgs : List Slot := []
-  for s in d.slots do
+  for s in slots do
     match s.ty.scopedRoots? p.records with
     | some (.pair left right) =>
       let some (first,second) := s.productRoots? | throw s!"paired position '{s.name}' must name both exact views"
@@ -70,6 +70,8 @@ def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
         mutableArgs ← addMutablePosition d mutableArgs s
     | none =>
       if s.productRoots?.isSome then throw "an ordered pair of exact views requires a paired position"
+
+def Check.checkFormalLoans (p : Program) (d : Proc) : Result Unit := do
   for a in d.args do
     if (a.ty.scopedRoots? p.records).isSome then continue
     if let some origins := a.origins then
@@ -85,13 +87,68 @@ def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
               else s!"borrow source '{origin}' must be an incoming reference or slice on both exits")
     else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
       throw s!"borrowed parameter '{a.name}' must remain live on both exits"
-  for s in d.locals do
+
+def Check.checkInitialLocals (p : Program) (d : Proc) (slots : List Slot) : Result Unit := do
+  for s in slots do
+    if s.origins.isSome && (s.ty.scopedRoots? p.records).isNone then
+      throw "only borrowed results or scoped records can declare a borrow source"
     if s.byteSource.isSome then
       unless s.ty == .bytes && s.live do throw "a byte initializer requires a live immutable view"
       unless s.byteSource.all (·.admitted d.args) do throw "a shared capture requires a live immutable byte parameter"
       continue
-    if s.origins.isSome && (s.ty.scopedRoots? p.records).isNone then
-      throw "only borrowed results or scoped records can declare a borrow source"
     if s.live then throw s!"local '{s.name}' must start vacant"
+
+/-- Check the declared views, returned loans and initial state of procedure slots. -/
+def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
+  checkPositions p d d.slots
+  checkFormalLoans p d
+  checkInitialLocals p d d.locals
+
+/-- A local with storage at entry is initialized from an immutable
+    byte source. Only a scoped record can declare a separate anchor. -/
+structure Check.InitialLocal (rs : List Record) (d : Proc) (s : Slot) : Prop where
+  origin : s.ty.scopedRoots? rs = none → s.origins = none
+  live : s.live = s.byteSource.isSome
+  admitted : s.byteSource.all (·.admitted d.args)
+  bytes : s.byteSource.isSome → s.ty = .bytes
+
+theorem Check.initial_checked (done : Check.checkInitialLocals p d slots = .ok ()) :
+    ∀ s ∈ slots, Check.InitialLocal p.records d s := by
+  unfold Check.checkInitialLocals at done
+  obtain ⟨_,loop,_⟩ := Result.bind_ok done
+  refine Result.each loop ?_
+  intro s prev ack step
+  dsimp only at step
+  split at step
+  · contradiction
+  rename_i source
+  have origin : s.ty.scopedRoots? p.records = none → s.origins = none := by
+    intro plain
+    simpa [plain] using source
+  simp only [pure_bind] at step
+  split at step
+  · rename_i present
+    split at step <;> try contradiction
+    rename_i typed
+    split at step <;> try contradiction
+    rename_i valid
+    obtain ⟨bytes,lives⟩ := Bool.and_eq_true_iff.mp typed
+    exact ⟨⟨_,(Except.ok.inj step).symm⟩,origin,lives.trans present.symm,valid,fun _ => eq_of_beq bytes⟩
+  · rename_i missing
+    split at step <;> try contradiction
+    rename_i vacant
+    have empty : s.byteSource = none := by simpa using missing
+    exact ⟨⟨_,(Except.ok.inj step).symm⟩,origin,by simp [empty,vacant],by simp [empty],by simp [empty]⟩
+
+theorem Check.declared_checks (done : Check.checkSlotDeclarations p d = .ok ()) :
+    checkPositions p d d.slots = .ok () ∧ checkFormalLoans p d = .ok () ∧
+      checkInitialLocals p d d.locals = .ok () := by
+  obtain ⟨_,positions,done⟩ := Result.bind_ok done
+  obtain ⟨_,formals,locals⟩ := Result.bind_ok done
+  exact ⟨positions,formals,locals⟩
+
+theorem Check.initial_locals (done : Check.checkSlotDeclarations p d = .ok ()) :
+    ∀ s ∈ d.locals, Check.InitialLocal p.records d s :=
+  initial_checked (declared_checks done).2.2
 
 end Vive.Core

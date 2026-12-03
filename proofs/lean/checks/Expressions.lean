@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Expressions.Document
-import ViveProofs.Expressions.Clients
+import ViveProofs.Expressions.Hosted
 
 open Vive.Compiler.Correspondence.Lexical
 open ViveProofs.Expressions
@@ -130,3 +130,16 @@ run_cmd
   let mem : Vive.Core.Reference.Memory := {regions := #["$123456789$".toUTF8]}
   unless ((entry.front.meaning.evaluate 256 "window" xs mem).map (·.2.1)) == some (some [1,0xcbf43926]) do
     throwError "incorrect CRC-32 of the selected window"
+
+  -- The first field of the selected Pair calls the host and then
+  -- fails its nominal check. Evaluation finishes after that call.
+  let snap ← ViveProofs.Supplied.Snapshot.load "../../surface/tests/record-match-value/candidate.vive"
+    "../../surface/tests/modules/owning-call-arguments/trace/native.vive"
+  let entry ← IO.ofExcept (Clients.certify snap "run_effect" (enabled := true))
+  let fn : HostFrame.ProviderFn (List UInt64) := fun _ slots m log => do
+    let [some (Vive.Core.Reference.Value.word tag),none] := slots.toList | none
+    return (⟨false,#[none,none],m⟩,log ++ [tag])
+  let p := entry.front.meaning.on (.host true (HostFrame.oracle fn))
+  let some (_,none,_,tags) := p.evaluate 16 "run_effect" [.word 0,.word 1] ({},[])
+    | throwError "unexpected value after host reply"
+  unless tags == [10,20] do throwError "incorrect host invocation order"

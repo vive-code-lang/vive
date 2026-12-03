@@ -10,7 +10,7 @@ open Result
 
 variable {g : Env} {ids : List Nat} {tag dst i : Nat}
 
-private theorem selected (good : g.payload (g.ty dst) tag take false = some (ids.map g.ty)) :
+theorem case_fields (good : g.payload (g.ty dst) tag take false = some (ids.map g.ty)) :
     ∃ n args r, g.ty dst = .named n args ∧ g.record n = some r ∧ r.cases.isEmpty = false ∧
       ∀ i ∈ ids, ∃ f ∈ r.fields, f.ty.subst (r.params.zip args) = g.ty i := by
   cases t : g.ty dst <;> rw [t] at good <;> try contradiction
@@ -38,7 +38,7 @@ structure Tagged (g : Env) (w : Nat) (ids : List Nat) : Prop where
 theorem Schema.tagged (schema : Schema g) (bound : Bounded g dst ids)
     (good : g.payload (g.ty dst) tag take false = some (ids.map g.ty)) (named : (g.roots dst).isSome) :
     Tagged g dst ids := by
-  obtain ⟨n,args,r,ty,read,flags,each_⟩ := selected good
+  obtain ⟨n,args,r,ty,read,flags,each_⟩ := case_fields good
   have mem := List.mem_of_find?_eq_some (show g.records.find? (·.name == n) = some r from by simpa [Env.record,findDecl?] using read)
   obtain ⟨host,subst⟩ := named_slot schema bound.1 ty read
   have pair : r.pairedFields = none := by

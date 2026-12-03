@@ -71,7 +71,7 @@ def Endpoint.holds (w : Worker) (here : Site) (slots : Slots) : Endpoint → Pro
   | .impossible => False
   | .active pos vars => here = .here pos.pc ∧ slots.size = w.proc.decl.slots.length ∧
     vacant slots w.outputs ∧ vacant slots (w.vacancies pos.pc) ∧ Located slots pos.layout vars
-  | .answer value => here = .stop value.isSome ∧ published w.output w.result value slots
+  | .answer value => here = .stop (w.encoding.flag value) ∧ w.encoding.present w.output w.result value slots
 
 private theorem read_outputs (h : represents slots ((List.range' i width).map IR.Arg.reg) ws) :
     emitted i width (some ws) slots := by
@@ -89,6 +89,39 @@ private theorem read_outputs (h : represents slots ((List.range' i width).map IR
       · exact head
       · simpa [Nat.add_assoc,Nat.add_comm 1 j] using read j (by omega)
 
+private def finish (format : Encoding) (base : Nat) (result : Shape) (n : Node) (ts : Option Terms) :
+    Result (PLift (∀ {v slots width}, n.state.Valid v slots width →
+      let value := ts.map (Terms.eval v)
+      n.site = .stop (format.flag value) ∧ format.present base result value slots)) := do
+  match format,ts with
+  | .packet,none =>
+    if hit : n.site = .stop false then
+      let vac ← checkVacant n.state (List.range' base result.width)
+      return ⟨fun hv => ⟨hit,vacant.published (vac.down hv)⟩⟩
+    throw "expected refusal"
+  | .packet,some t =>
+    if hit : n.site = .stop true then
+      let match_ ← n.state.matchPlaces ((List.range' base result.width).map IR.Arg.reg) t
+      let inside ← n.state.inside t result
+      return ⟨fun {v} _ _ hv => ⟨hit,read_outputs (match_.down hv),by simpa using inside.down v hv.facts⟩⟩
+    throw "expected successful publication"
+  | .split _,none => throw "expected one of the projected exits"
+  | .split f,some t =>
+    match hit : n.site with
+    | .stop ok =>
+      let copied ← n.state.matchPlaces (f.places ok base) t
+      let holes ← checkVacant n.state (f.missing ok base)
+      let inside ← n.state.inside t result
+      if tags : f.yes.tag ≠ f.no.tag then
+        return ⟨fun {v} _ _ hv => by
+          have flag : (Encoding.split f).flag (some (t.eval v)) = ok := Split.status tags (copied.down hv)
+          refine ⟨?_,⟨rfl,t.eval v,rfl,?_⟩,by simpa using inside.down v hv.facts⟩
+          · simp [flag]
+          · change f.projects ((Encoding.split f).flag (some (t.eval v))) base _ _
+            rw [flag]; exact ⟨copied.down hv,holes.down hv⟩⟩
+      throw "expected distinct exit tags"
+    | _ => throw "expected a projected result"
+
 def Endpoint.check (w : Worker) (n : Node) (at_ : Endpoint Terms) :
     Result (PLift (∀ {v slots}, n.state.Valid v slots w.proc.decl.slots.length →
       (at_.eval v).holds w n.site slots)) := do
@@ -101,16 +134,8 @@ def Endpoint.check (w : Worker) (n : Node) (at_ : Endpoint Terms) :
       let valid ← n.state.locate pos.layout vars
       return ⟨fun hv => ⟨hit,hv.size,vac.down hv,holes.down hv,valid.down hv⟩⟩
     throw s!"expected continuation {pos.pc}"
-  | .answer none =>
-    if hit : n.site = .stop false then
-      let vac ← checkVacant n.state w.outputs
-      return ⟨fun hv => ⟨hit,vacant.published (vac.down hv)⟩⟩
-    throw "expected refusal"
-  | .answer (some t) =>
-    if hit : n.site = .stop true then
-      let match_ ← n.state.matchPlaces (w.outputs.map IR.Arg.reg) t
-      let inside ← n.state.inside t w.result
-      return ⟨fun {v} _ hv => ⟨hit,read_outputs (match_.down hv),by simpa using inside.down v hv.facts⟩⟩
-    throw "expected successful publication"
+  | .answer v =>
+    let ok ← finish w.encoding w.output w.result n v
+    return ⟨fun h => ok.down h⟩
 
 end Vive.Compiler.Correspondence.Lexical

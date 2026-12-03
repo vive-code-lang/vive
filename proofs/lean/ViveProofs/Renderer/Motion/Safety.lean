@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Motion.Source
-import ViveProofs.Renderer.Profiles.Safety
+import ViveProofs.Renderer.Motion.Combined.Safety
 
 /-! A prefix of the selected physical execution avoids undefined
     operations, including intermediate initialization blocks. -/
@@ -15,7 +15,7 @@ variable {h : Worker}
 theorem closed_defined (c : Closed p l root) (current : WorkerAt c macros (l.toModule.symbol root) h)
     (bound : Inputs (closedWorker c) xs) (init : Groups.Initial c.proof ((closedWorker c).storage xs) args) :
     Target.call macros c.original (l.toModule.symbol root) n (h.storage xs) ≠ .undefined := by
-  have safe := no_undefined (n := n) (Profiles.units c macros) current (Groups.root_resolved _) bound (Groups.defined c.proof init {} {})
+  have safe := Combined.no_undefined (n := n) (Profiles.units c macros) current (Groups.root_resolved _) bound (Groups.defined c.proof init {} {})
   simpa only [Target.call,Profiles.active,Control.invoke,ne_eq,Control.undefined] using safe
 
 theorem hosted_defined (c : Open p l root) (current : WorkerAt c macros (l.toModule.symbol root) h)
@@ -25,13 +25,9 @@ theorem hosted_defined (c : Open p l root) (current : WorkerAt c macros (l.toMod
       (h.storage xs) (Worker.physical (choice c macros).definitions)) st last final) : last ≠ .undefined := by
   have walk := Profiles.physical_prefix ran
   rw [←Control.initial] at walk
-  have link := Profiles.units c macros
-  have first := begin_ link current (Groups.root_resolved _) bound
-  let proof := system (root := Vive.C.Scalar.Scoped.frame h (openWorker c)) link
-  obtain ⟨_,steps,ends⟩ := Profiles.retreat proof walk (proof.inspect first)
   intro bad
-  rw [bad] at ends
-  cases ends
+  rw [bad] at walk
+  have steps := Combined.failed (Profiles.units c macros) current (Groups.root_resolved _) bound walk
   exact Hosted.defined c.proof init host steps rfl
 
 end ViveProofs.Renderer.Motion

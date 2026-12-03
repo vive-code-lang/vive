@@ -27,7 +27,7 @@ structure Emission (r : Request) (source graph : Checked) (root : String)
     ∃ chosen, entry.lowering.definitions chosen tables (tables.mapSuccess LinearByteFold.Analysis.ofWords).find?
       [entry.wrapper.code] = .ok product.unit.definitions
 
-private theorem rendered_defs (l : Native.Lowering)
+theorem rendered_defs (l : Native.Lowering)
     (ran : l.render chosen tables kernels wrappers = .ok workers) :
     l.definitions chosen tables kernels wrappers = .ok workers.definitions := by
   obtain ⟨_, _, h⟩ := Result.bind_ok ran

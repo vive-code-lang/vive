@@ -1,8 +1,27 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ObjectC.Siblings
+import Vive.Core.Native.ObjectC.Unit
 
 /-!
 # Typed object operations in emitted C
+
+`ObjectC.verify` checks every reachable object instruction in each
+ordinary worker of the complete default lowering. `Captured` links
+the parsed block at its generated label to the statement emitted
+for the selected PC. `Issued.exec` gives its exact local effect.
+`Vive.Compiler.Rendered.Objects.verify` checks the ordinary export
+through the request's actual specialization and emission path.
+
+`Covers.step` uses a C evaluator with the emitted translation unit,
+symbol and label as its program input. `Vive.C.Objects.step` infers
+the context from the C declarations, worker variables and statement.
+For inline object arrays and records the registry reads the typedef
+and its C-branch size, alignment and offsetof assertions. The check
+links their nested types to the declared shape. `Linked.projected`
+recovers the same route through public C aliases, numeric fields and
+array indices. A private array fill uses its declared element type
+and count. `ViveProofs.Renderer.Objects.source` and `.asserted`
+locate the relevant definitions and declarations in the complete
+rendered C text.
 
 `ObjectC.inspect?` reads the single statement issued by the selected
 worker's production instruction renderer. The independent C reader
@@ -32,8 +51,9 @@ They preserve a sibling's decoded value and establish identical
 allocation tables for either order of distinct member stores.
 
 The target profile has 64-bit size_t and uintptr_t, little-endian
-scalars, one-byte flags and two's-complement integers. The declaration
-environment supplies physical sizes, alignments and field offsets.
+scalars, one-byte flags and two's-complement integers. The generated
+declarations and standard header macros are active under the C
+profile, and their layout assertions hold after compilation.
 Exterior lvalues provide the stated inputs, with separate valid
 storage for memcpy, stable source values during fill and the declared
 type for each assigned object. The statement evaluator models a

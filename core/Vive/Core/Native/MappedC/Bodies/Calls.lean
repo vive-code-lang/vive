@@ -16,21 +16,31 @@ def supplies (r : Row) (xs : List Nat) (call : Invocation) (f : Fact) : Prop :=
 
 instance : Decidable (supplies r xs call f) := by unfold supplies; split <;> infer_instance
 
-def passes (source dest : Context) (r : Row) (xs : List Nat) (call : Invocation) :=
-  call.form dest.worker ∧ call.args.map Actual.slot = xs ∧ xs.length = dest.proc.decl.args.length ∧
-  xs.map source.sort = dest.proc.decl.args.map (logical ∘ (·.ty)) ∧
+/-- A call names a logical signature, a physical parameter list and
+the parameters whose value survives every response. -/
+structure Receiver where
+  proc : CheckedProc
+  params : Vive.C.Mapped.Body.Vars
+  fixed : Nat → Bool
+
+instance : Coe Context Receiver := ⟨fun w => ⟨w.proc,w.worker.params,Vive.C.Mapped.Body.constant w.worker⟩⟩
+
+def passes (source : Context) (dest : Receiver) (r : Row) (xs : List Nat) (call : Invocation) :=
+  call.params dest.params ∧ call.args.map Actual.slot = xs ∧ xs.length = dest.proc.decl.args.length ∧
+  (xs.map source.sort = dest.proc.decl.args.map (logical ∘ (·.ty)) ∧
+    xs.map (Vive.C.Mapped.Body.Vars.type? source.worker.vars) = dest.params.map (some ∘ (·.ty))) ∧
   (∀ arg ∈ call.args, arg.pointer = true ∨ ∃ fact ∈ r, fact.1 = arg.slot) ∧
   (∀ fact ∈ inputs dest.proc, supplies r xs call fact)
 
 instance : Decidable (passes s d r xs call) := by unfold passes; infer_instance
 
-def route (dest : Context) (call : Invocation) (i j : Nat) :=
-  call.referent i = some j ∨ (call.referent i = none ∧ Vive.C.Mapped.Body.constant dest.worker j ∧
+def route (dest : Receiver) (call : Invocation) (i j : Nat) :=
+  call.referent i = some j ∨ (call.referent i = none ∧ dest.fixed j ∧
     (call.args[j]?).map Actual.slot = some i)
 
 instance : Decidable (route d c i j) := by unfold route; infer_instance
 
-def receives (caller callee : Context) (r : Row) (xs : List Nat) (call : Invocation)
+def receives (caller : Context) (callee : Receiver) (r : Row) (xs : List Nat) (call : Invocation)
     (returned : Row) (f : Fact) : Prop :=
   (f.1 ∉ xs ∧ call.referent f.1 = none ∧ f ∈ r) ∨
   (f.1 ∈ xs ∧ f.1 < caller.proc.decl.slots.length ∧ ∀ j ∈ List.range xs.length,
@@ -38,13 +48,13 @@ def receives (caller callee : Context) (r : Row) (xs : List Nat) (call : Invocat
 
 instance : Decidable (receives s d r xs call ret f) := by unfold receives; infer_instance
 
-def restores (src dest : Context) (r : Row) (xs : List Nat) (call : Invocation) (b : Bool) (pc : Nat) :=
+def restores (src : Context) (dest : Receiver) (r : Row) (xs : List Nat) (call : Invocation) (b : Bool) (pc : Nat) :=
   (if b then call.yes else call.no) = C.label pc ∧ src.active pc ∧
   ∀ fact ∈ src.row pc, receives src dest r xs call (results dest.proc b) fact
 
 instance : Decidable (restores s d r xs call b pc) := by unfold restores; infer_instance
 
-def binds (src dest : Context) (r : Row) (xs : List Nat) (call : Invocation) (yes no : Nat) :=
+def binds (src : Context) (dest : Receiver) (r : Row) (xs : List Nat) (call : Invocation) (yes no : Nat) :=
   passes src dest r xs call ∧ restores src dest r xs call true yes ∧ restores src dest r xs call false no
 
 instance : Decidable (binds s d r xs call yes no) := by unfold binds; infer_instance

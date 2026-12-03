@@ -260,6 +260,29 @@ theorem root (m : n ∈ roots) :
   rw [bound,←local_]
   exact ⟨source,worker,find,ident,(h.change ma).symm,found⟩
 
+theorem available : n ∈ w.index.concrete ↔ ∃ a ∈ assignments p g w.named prov, a.instance_ = concrete n := by
+  rw [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,h.table.roots]
+  have condition (a : Assignment) : WorkerTable.concrete n a ↔ a.instance_ = concrete n := by
+    unfold WorkerTable.concrete concrete
+    cases a.instance_ <;> simp [and_comm]
+  simp [WorkerTable.pick,condition]
+
+theorem available_root (m : n ∈ roots) : n ∈ w.index.concrete := by
+  obtain ⟨a,ma,_,eq⟩ := h.localRoot m
+  exact h.available.mpr ⟨a,ma,eq⟩
+
+theorem binding_origin (m : n ∈ w.index.concrete) :
+    Instances.Needed p (roots.map concrete) (concrete n) ∧ ∃ source body, p.findProc? n = some source ∧
+      w.root n = workerSymbol p.records source (concrete n) ∧ w.byName[w.root n]? = some body := by
+  obtain ⟨a,ma,inst⟩ := h.available.mp m
+  obtain ⟨source,get_,name⟩ := (h.origin ma).identity
+  rw [inst] at get_ name
+  have needed := (h.origin ma).instance_
+  rw [inst] at needed
+  obtain ⟨body,found⟩ := Option.isSome_iff_exists.mp (h.present ma)
+  rw [h.concrete_name ma inst]
+  exact ⟨needed,source,body,get_,name,found⟩
+
 /-- Rebuilding dependencies of a link requires exactly the declarations
     visited by source instance selection, ignoring type multiplicity. -/
 theorem reads_iff : n ∈ w.reads ↔ ∃ i, Instances.Needed p (roots.map concrete) i ∧ i.name = n := by

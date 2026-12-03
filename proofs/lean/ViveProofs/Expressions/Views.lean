@@ -25,7 +25,7 @@ def CompiledEmits (compiled : Result Checked) (root : String) (args : Actuals) (
   ∃ input graph names q, compiled = .ok input ∧ input.prepareRoots root = .ok (graph,names) ∧
     graph.findProc? root = some q ∧ emits graph q policy args mem value final
 
-structure Translation (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String) where
+structure Translation (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String) (enabled nominal := false) where
   front : α
   resolved : source = .ok front
   input : Checked
@@ -33,11 +33,11 @@ structure Translation (meaning : α → Lexical.Borrowed.Program) (source : Resu
   graph : Checked
   names : Selection.Names
   selected : input.prepareRoots target = .ok (graph,names)
-  lexical : Lexical.Borrowed.Certificate (meaning front) graph root target
+  lexical : Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal
 
 def Translation.check (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String)
-    (verify : ∀ front graph (_ : Selection.Names), Result (Lexical.Borrowed.Certificate (meaning front) graph root target)) :
-    Result (Translation meaning source compiled root target) := do
+    {enabled nominal : Bool} (verify : ∀ front graph (_ : Selection.Names), Result (Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal)) :
+    Result (Translation meaning source compiled root target enabled nominal) := do
   match source, compiled with
   | .error why, _ | _, .error why => throw why
   | .ok front, .ok input =>
@@ -68,7 +68,7 @@ namespace Translation
 variable {α : Type} {meaning : α → Lexical.Borrowed.Program} {src : Result α}
 variable (c : Translation meaning src compiled root target)
 
-theorem original : src.map meaning = .ok (meaning c.front) := by
+theorem original (c : Translation meaning src compiled root target enabled nominal) : src.map meaning = .ok (meaning c.front) := by
   simp [c.resolved,Except.map]
 
 theorem compiled_iff : CompiledEmits compiled target args policy mem value final ↔

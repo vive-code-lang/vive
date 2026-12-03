@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.BankRoots
 import ViveProofs.Packages.Workers
+import ViveProofs.Packages.Grants.Order
 
 /-! VC-012/017. Placement and calling convention of a native package,
     including the exported hosts, source workers and prebuilt objects. -/
@@ -51,7 +52,7 @@ structure Linked (w : Workers) (c : Convention) (grants : Links) (name : String)
   parallel : abi.parallel = ((flags w).getD name 0).testBit 2
   workers : ∃ r, w.graph.callRestrictions [] .concurrent = .ok r ∧ abi.workerSafe = !r.blocked.contains name
   isolated : ∃ r, w.graph.callRestrictions [] .isolated = .ok r ∧ abi.isolated = !r.blocked.contains name
-  grants : abi.grants = grants.getD name []
+  grants : abi.grants = orderedGrants (grants.getD name [])
 
 structure Fact (w : Workers) (c : Convention) (summaries : Summaries) (grants : Links)
     (name : String) (fact : Boundary) : Prop where
@@ -73,7 +74,7 @@ def initial (w : Workers) (c : Convention) (exports : List Export) (objects : Li
 structure Derived (l : Placement) (p : Checked) (exports : List Export) (trusted : List String)
     (summaries : Summaries) (objects : Links) (archive : Names) (closed : Bool) (selection : Option Selection) : Prop where
   prepared : Workers.prepare p (rootsFor selection exports) trusted archive = .ok l.workers
-  hosts : l.workers.checkHosts exports = .ok ()
+  hosts : l.workers.checkHosts exports (Selection.mask selection) = .ok ()
   deps : l.dependencies = Layout.deps l.workers
   policy : l.closed = closed
   nodes : l.nodes = describeNodes l.workers closed (hostOnly closed exports archive)
@@ -114,6 +115,40 @@ def Requested : Option Selection → String → Prop
 
 theorem wanted_iff : wanted (Selection.mask selection) n ↔ Requested selection n := by
   cases selection <;> simp [Selection.mask,wanted,Requested,Std.HashSet.contains_ofList]
+
+
+theorem checkHosts_iff (w : Workers) (es : List Export) (mask : Option Names) :
+    w.checkHosts es mask = .ok () ↔ w.missingHost es mask = none ∧ w.checkHosts es = .ok () := by
+  have no : w.missingHost es none = none := rfl
+  unfold Workers.checkHosts
+  rw [no]
+  cases w.missingHost es mask <;> simp [bind,Except.bind]
+
+theorem coverage (w : Workers) (es : List Export) (mask : Names) :
+    w.missingHost es (some mask) = none ↔
+      ∀ e ∈ es, e.host → mask.contains e.symbol → e.name ∈ w.index.concrete := by
+  simp [Workers.missingHost,Std.HashMap.mem_iff_contains]
+
+theorem change_mask (original : Workers.prepare p (exports.map (·.name)) trusted archive = .ok w)
+    (ok : w.checkHosts exports = .ok ()) (mask : Option Names) : w.checkHosts exports mask = .ok () := by
+  rw [checkHosts_iff]
+  refine ⟨?_,ok⟩
+  cases mask with
+  | none => rfl
+  | some s =>
+    obtain ⟨_,_,b⟩ := NativeWorkers.basis original
+    exact (coverage _ _ _).mpr (fun e m _ _ => b.available_root (List.mem_map.mpr ⟨e,m,rfl⟩))
+
+theorem Derived.host (h : Derived l p exports trusted summaries objects archive closed selection)
+    (m : e ∈ exports) (host : e.host) (chosen : Requested selection e.symbol) :
+    e.name ∈ l.workers.index.concrete := by
+  cases selection with
+  | none =>
+    obtain ⟨_,_,b⟩ := NativeWorkers.basis h.prepared
+    exact b.available_root (List.mem_map.mpr ⟨e,m,rfl⟩)
+  | some s =>
+    have available := ((checkHosts_iff _ _ _).mp h.hosts).1
+    exact (coverage _ _ _).mp available e m host ((wanted_iff).mpr chosen)
 
 def divide (w : Workers) (c : Convention) (exports : List Export) :=
   divideHosts w (deps w) c exports
@@ -208,6 +243,16 @@ theorem flags_exact : (l.facts.read n).flags.testBit bit ↔ Environment.Require
 
 /-- A separately compiled worker exposes precisely the transitive
     permissions and environment requirements of its selected body. -/
+theorem ordered {w : LinkedCall} (defined : l.workers.byName[n]!.decl.nativeLeaf = none)
+    (emit : (l.facts.read n).body.decl.nativeLeaf = some (.linked w)) : Grants.Ordered w.grants := by
+  obtain ⟨_,_,get⟩ := h.facts
+  obtain ⟨abi,auth,shape⟩ := (get n).defined defined
+  rw [shape] at emit
+  cases emit
+  change Grants.Ordered abi.grants
+  rw [auth.grants]
+  exact Grants.ordered _
+
 theorem linked (defined : l.workers.byName[n]!.decl.nativeLeaf = none) :
     ∃ abi, (l.facts.read n).body = Body.pack (opaqueBody l.workers.byName[n]! abi) ∧ abi.symbol = n ∧
       (∀ k, k ∈ abi.grants ↔ Grants.Requires l.workers.graph n k) ∧ abi.grants ⊆ trusted ∧
@@ -216,11 +261,11 @@ theorem linked (defined : l.workers.byName[n]!.decl.nativeLeaf = none) :
   obtain ⟨table,read,get⟩ := h.facts
   obtain ⟨abi,auth,shape⟩ := (get n).defined defined
   refine ⟨abi,shape,auth.symbol,fun k => ?_,?_,?_,?_,auth.banks⟩
-  · rw [auth.grants,Grants.originGrants_iff read]
+  · rw [auth.grants,Grants.ordered_mem,Grants.originGrants_iff read]
   · obtain ⟨_,same,ok⟩ := Grants.authorized h.grants
     cases Except.ok.inj (same.symm.trans read)
     rw [auth.grants]
-    exact ok n
+    exact fun {_} hit => ok n ((Grants.ordered_mem _).mp hit)
   · rw [auth.fp,flags,Environment.environment_iff]
   · rw [auth.parallel,flags,Environment.environment_iff]
 
@@ -237,23 +282,26 @@ theorem referenced (h : Derived l p exports trusted summaries objects archive cl
 def ProtocolFree (q : CheckedProc) := q.decl.capabilities.used = false ∧
   ∀ op yes no, IR.Instruction.step (.protocol op) yes no ∉ q.code.toList
 
-private def protocol (ins : Instr) := ins matches .step (.protocol _) ..
+def protocol (ins : Instr) := ins matches .step (.protocol _) ..
 
 private theorem protocol_iff (ins : Instr) : protocol ins ↔ ∃ op yes no, ins = .step (.protocol op) yes no := by
   unfold protocol
   split <;> simp_all
 
+theorem free_iff (q : CheckedProc) :
+    (q.decl.capabilities.used || q.code.any protocol) = false ↔ ProtocolFree q := by
+  simp [ProtocolFree,←Array.any_toList,List.any_eq_false,←Bool.not_eq_true,protocol_iff]
+  intro _
+  exact ⟨fun ok op yes no hit => ok _ hit op yes no rfl,fun ok _ hit op yes no eq => ok op yes no (eq ▸ hit)⟩
+
 theorem callable_iff (g : Checked) : Capabilities.checkCallable g = .ok () ↔ ∀ q ∈ g.procs, ProtocolFree q := by
   let check := fun (q : CheckedProc) => q.decl.capabilities.used || q.code.any protocol
-  have safe (q : CheckedProc) : check q = false ↔ ProtocolFree q := by
-    simp [check,ProtocolFree,←Array.any_toList,List.any_eq_false,←Bool.not_eq_true,protocol_iff]
-    intro _
-    exact ⟨fun ok op yes no hit => ok _ hit op yes no rfl,fun ok _ hit op yes no eq => ok op yes no (eq ▸ hit)⟩
+  have safe (q : CheckedProc) : check q = false ↔ ProtocolFree q := free_iff q
   change (if g.procs.any check then Except.error _ else .ok ()) = .ok () ↔ _
   simp [List.any_eq_false,safe]
 
 def hostRoots (w : Workers) (exports : List Export) :=
-  (exports.filter (·.host)).map fun e => Instances.concrete (w.exportRoot e)
+  w.presentHosts exports
 
 private theorem impossible (h : Instances.Needed graph [] i) : False := by
   induction h with
@@ -265,8 +313,8 @@ private theorem impossible (h : Instances.Needed graph [] i) : False := by
 theorem Derived.callable (h : Derived l p exports trusted summaries objects archive closed selection)
     (needed : Instances.Needed l.workers.graph (hostRoots l.workers exports) i)
     (found : l.workers.graph.findProc? i.name = some q) : ProtocolFree q := by
-  have hosts := h.hosts
-  unfold Workers.checkHosts at hosts
+  have hosts := ((checkHosts_iff _ _ _).mp h.hosts).2
+  simp only [Workers.checkHosts,Workers.missingHost,Option.bind_none,pure_bind] at hosts
   let graph := l.workers.graph
   by_cases all : exports.all (·.host)
   · simp only [all,↓reduceIte] at hosts
@@ -281,8 +329,11 @@ theorem Derived.callable (h : Derived l p exports trusted summaries objects arch
     refine List.mem_map.mpr ⟨i,mem,?_⟩
     simp [Std.HashMap.getElem!_eq_get!_getElem?,index]
   · have none_ : hostRoots l.workers exports = [] := by
-      simp [hostRoots,List.filter_eq_nil_iff,List.any_eq_false] at *
-      assumption
+      unfold hostRoots Workers.presentHosts
+      apply List.filterMap_eq_nil_iff.mpr
+      intro e m
+      have flag := List.any_eq_false.mp (Bool.eq_false_iff.mpr some_) e m
+      simp [flag]
     exact (impossible (none_ ▸ needed)).elim
 
 end ViveProofs.Packages.Layout

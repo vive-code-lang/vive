@@ -24,20 +24,7 @@ theorem plan (h : Plan modules files scope out) : Collection (modules.flatMap li
   rw [←inventories h.sources,h.layouts]
   exact vocabulary h.types
 
-private theorem original_same (h : Matches SameDecl ds es) :
-    es.filterMap (original path) = ds.filterMap (original path) := by
-  induction h with
-  | nil => rfl
-  | @cons a b _ _ hd _ ih =>
-    have eq : original path b = original path a := by rw [original,hd.header,original]
-    cases src : original path a <;> simp [src,eq,ih]
-
-theorem retained (h : Retains ms ns) : ns.flatMap lines = ms.flatMap lines := by
-  induction h with
-  | nil => rfl
-  | @cons a b _ _ hd _ ih =>
-    have eq : lines b = lines a := by rw [lines,lines,hd.file,original_same hd.decls]
-    simp [eq,ih]
+theorem retained (h : Retains ms ns) : ns.flatMap lines = ms.flatMap lines := Linked.RowKind.fields.retained h
 
 theorem collection (h : Vive.Frontend.declarations modules = .ok out) :
     Collection (modules.flatMap lines) out.byteLayouts := by

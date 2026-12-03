@@ -1,0 +1,109 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.TypeGrowth.Indexed
+
+/-! Every constraint endpoint has an in-range index. A graph successor
+    is precisely the target of an input constraint at that source. -/
+namespace Vive.Core.TypeGrowth
+
+def Within (ids : IDs) := ∀ v ∈ ids, ids[v]! < ids.size
+
+private theorem interned : x ∈ intern ids v ↔ x = v ∨ x ∈ ids := by
+  unfold intern
+  by_cases h : ids.contains v
+  · rw [if_pos h]
+    exact ⟨.inr,fun k => k.elim (fun e => e.symm ▸ h) id⟩
+  · rw [if_neg h,Std.HashMap.mem_insert,beq_iff_eq,eq_comm (a := v) (b := x)]
+
+private theorem within (ok : Within ids) : Within (intern ids v) := by
+  unfold intern
+  split <;> try exact ok
+  rename_i absent
+  have notHere : v ∉ ids := absent
+  intro key mem
+  rw [Std.HashMap.getElem!_insert,Std.HashMap.size_insert,if_neg notHere]
+  split
+  · omega
+  rename_i other
+  have found := (Std.HashMap.mem_insert.mp mem).resolve_left other
+  have prior := ok key found
+  omega
+
+private theorem intern_size (ids) (v) : (intern ids v).size ≤ ids.size + 1 := by
+  unfold intern
+  split
+  · omega
+  · rw [Std.HashMap.size_insert]; split <;> omega
+
+private theorem numbered (es : List Edge) (ids : IDs) (ok : Within ids) :
+    let all := es.foldl endpoints ids
+    Within all ∧ all.size ≤ ids.size + 2 * es.length ∧
+      (∀ key ∈ ids, key ∈ all) ∧ (∀ e ∈ es, e.src ∈ all ∧ e.dst ∈ all) := by
+  induction es generalizing ids with
+  | nil => exact ⟨ok,by simp,fun _ h => h,by simp⟩
+  | cons e es ih =>
+    let next := endpoints ids e
+    have good : Within next := within (within ok)
+    have cap : next.size ≤ ids.size + 2 := by
+      have one := intern_size ids e.src
+      have two := intern_size (intern ids e.src) e.dst
+      unfold next endpoints
+      omega
+    obtain ⟨inside,size,keep,tail⟩ := ih next good
+    refine ⟨inside,?_,fun v m => keep _ (interned.mpr (.inr (interned.mpr (.inr m)))),?_⟩
+    · change (es.foldl endpoints next).size ≤ _
+      simp only [List.length_cons]; omega
+    intro x m
+    rcases List.mem_cons.mp m with same | later
+    · subst x; exact ⟨keep _ (by simp [next,endpoints,interned]),keep _ (by simp [next,endpoints,interned])⟩
+    · exact tail _ later
+
+theorem size (es : List Edge) : (index es).size ≤ 2*es.length := by
+  simpa [index] using (numbered es {} (by simp [Within])).2.1
+
+theorem present (h : e ∈ es) : e.src ∈ index es ∧ e.dst ∈ index es :=
+  (numbered es {} (by simp [Within])).2.2.2 _ h
+
+theorem index_bound (h : v ∈ index es) : (index es)[v]! < (index es).size :=
+  (numbered es {} (by simp [Within])).1 _ h
+
+private theorem connect_size : (connect ids out e).size = out.size := by simp [connect]
+
+private theorem gathered (ids : IDs) (es : List Edge) (initial : Network) :
+    (es.foldl (connect ids) initial).size = initial.size := by
+  induction es generalizing initial <;> simp_all [connect_size]
+
+@[simp] theorem graph_size : (graph ids es).size = ids.size := by simp [graph,gathered]
+
+def Arc (ids : IDs) (e : Edge) (x y : Nat) := y = ids[e.dst]! ∧ x = ids[e.src]!
+
+private theorem outgoing (ids : IDs) (es : List Edge) (out : Network) (hi : x < out.size) :
+    y ∈ (es.foldl (connect ids) out)[x]! ↔ y ∈ out[x]! ∨ ∃ e ∈ es, Arc ids e x y := by
+  induction es generalizing out with
+  | nil => simp
+  | cons e es ih =>
+    have add : y ∈ (connect ids out e)[x]! ↔ y ∈ out[x]! ∨ Arc ids e x y :=
+      Vive.ControlFlow.Forest.inserted hi
+    rw [List.foldl_cons,ih _ (by rw [connect_size]; exact hi),add]
+    simp [or_assoc]
+
+theorem arc_iff (hi : x < ids.size) : y ∈ (graph ids es)[x]! ↔ ∃ e ∈ es, Arc ids e x y := by
+  let initial : Network := Array.replicate ids.size []
+  have ok : x < initial.size := by simpa [initial]
+  change y ∈ (es.foldl (connect ids) initial)[x]! ↔ _
+  rw [outgoing _ _ _ ok,getElem!_pos initial x ok]
+  simp [initial]
+
+theorem valid (es : List Edge) : Vive.ControlFlow.Forest.Valid (graph (index es) es) := by
+  intro x bound y next
+  rw [graph_size] at bound ⊢
+  obtain ⟨edge,m,rfl,_⟩ := (arc_iff bound).mp next
+  exact index_bound (present m).2
+
+theorem rows (es : List Edge) :
+    Vive.ControlFlow.Components (graph (index es) es) (groups es) := by
+  obtain ⟨gs,done⟩ := Option.isSome_iff_exists.mp (Vive.ControlFlow.components_iff.mpr (valid es))
+  unfold groups
+  rw [done]
+  exact Vive.ControlFlow.components done
+
+end Vive.Core.TypeGrowth

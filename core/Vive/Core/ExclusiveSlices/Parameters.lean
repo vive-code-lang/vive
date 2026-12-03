@@ -25,29 +25,51 @@ private theorem edit_regular (done : editWorker n sourceName name d kind = .ok (
   split at done <;> try contradiction
   cases kind <;> cases done <;> rfl
 
-private def Edited (old : MProd EditTargets (List (Proc × Option ResidentCall))) :=
-  ∀ d ∈ old.2, NoChildren d.1
+theorem discover_inv {read : Proc → α → Line → Result α} (run : discover ps init read = .ok out)
+    (P : α → Prop) (start : P init)
+    (advance : ∀ d ∈ ps, ∀ line ∈ d.body, ∀ seen next, P seen → read d seen line = .ok next → P next) : P out := by
+  unfold discover at run
+  simp only [bind_pure] at run
+  refine forIn_inv run P start ?_
+  intro d mem _ _ prev step
+  obtain ⟨_,body,step⟩ := bind_ok step
+  cases step
+  rw [←Array.forIn_toList] at body
+  refine forIn_inv body P prev ?_
+  intro line belongs _ _ prior call
+  obtain ⟨_,single,call⟩ := bind_ok call
+  cases call
+  exact advance d mem line (by simpa using belongs) _ _ prior (of_mapError single)
+
+/-- The operation in the source inventory that caused this adapter to be built. -/
+def Requested (ps : List Proc) (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
+    (entry : Proc × Option ResidentCall) :=
+  ∃ d ∈ ps, ∃ line ∈ d.body, ∃ target parent rest spelling args callee, ∃ i : Nat,
+    line.words = "edit.call" :: target :: parent :: rest ∧ nameArg target = .ok (spelling,args) ∧
+    scope.resolve d.origin spelling = .ok callee ∧
+    editWorker n spelling (stem ++ "edit_" ++ toString i) callee (editOwner records d parent) = .ok entry
+
+theorem editTargets_produced (done : editTargets records scope n stem ps = .ok (ids,edits)) :
+    ∀ entry ∈ edits, Requested ps records scope n stem entry := by
+  let produced (out : Editors) := ∀ entry ∈ out.2, Requested ps records scope n stem entry
+  refine discover_inv done produced (by simp [produced]) ?_
+  intro d mem line has seen next prev run
+  simp only [editRequest,pure_bind] at run
+  split at run <;> try {cases run;exact prev}
+  obtain ⟨⟨spelling,args⟩,name,run⟩ := bind_ok run
+  obtain ⟨callee,resolve,run⟩ := bind_ok run
+  obtain ⟨old,ws⟩ := seen
+  dsimp only at run
+  split at run <;> try {cases run;exact prev}
+  obtain ⟨v,made,run⟩ := bind_ok run
+  cases run
+  exact List.forall_mem_cons.mpr ⟨⟨d,mem,line,has,_,_,_,spelling,args,callee,old.size,by assumption,name,resolve,made⟩,prev⟩
 
 private theorem edit_all (done : editTargets records scope n stem ps = .ok (ids,edits)) :
     ∀ d ∈ edits, NoChildren d.1 := by
-  obtain ⟨⟨_,_⟩,loop,done⟩ := bind_ok done
-  cases done
-  apply forIn_inv loop Edited (by simp [Edited])
-  intro proc _ a b prev run
-  obtain ⟨state,inner,run⟩ := bind_ok run
-  cases run
-  simp only [← Array.forIn_toList] at inner
-  apply forIn_inv inner Edited prev
-  intro line _ a b prev run
-  split at run <;> try {cases run;exact prev}
-  obtain ⟨⟨_,_⟩,_,run⟩ := bind_ok run
-  obtain ⟨callee,_,run⟩ := bind_ok run
-  split at run <;> try {cases run;exact prev}
-  obtain ⟨⟨v,r⟩,produced,run⟩ := bind_ok run
-  have regular : NoChildren v := by
-    exact edit_regular (of_mapError produced)
-  cases run
-  exact List.forall_mem_cons.mpr ⟨regular,prev⟩
+  rintro ⟨d,r⟩ found
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,made⟩ := editTargets_produced done _ found
+  exact edit_regular made
 
 private theorem pass {c : Prop} [Decidable c] {next : Result α}
     (done : (if c then Except.error reason else next) = .ok v) : next = .ok v := by
@@ -87,7 +109,7 @@ private theorem group_all (done : lowerProc records scope ids edits n pairs boun
     obtain ⟨worker,hdr,done⟩ := bind_ok done
     have marked : NoChildren worker := by
       split at hdr
-      · exact (regular_args (generated hdr)).mpr (by rfl)
+      · exact (regular_args (generated (of_mapError hdr))).mpr (by rfl)
       · cases hdr; rfl
     obtain ⟨windows,_,done⟩ := bind_ok done
     split at done
@@ -132,7 +154,7 @@ theorem lower_noChildren (done : lower p hs ext pkg retain = .ok (q,ws,a,rs)) :
       intro d inside
       obtain ⟨g,mem,hit⟩ := List.mem_flatMap.mp inside
       obtain ⟨_,_,made⟩ := mapM_produced run mem
-      exact group_all (of_mapError made) d hit
+      exact group_all made d hit
     have edited : ∀ d ∈ edits.map Prod.fst, NoChildren d := by
       intro d inside
       obtain ⟨pair,mem,rfl⟩ := List.mem_map.mp inside

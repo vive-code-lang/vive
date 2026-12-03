@@ -6,42 +6,41 @@ workers. The bank marks at each pending return follow its formals. -/
 namespace Vive.Compiler.Optimization.Banks
 open Core Reference Scheduler
 
-/-- The mask expected by the frame waiting on this task. The
-top-level task may return any stack, while a joined worker owes a
-mask to its parent. -/
-def due (env : Methods) (worker : Bool) (b : CheckedProc) : Option Mask :=
-  if worker then some (env.bound b) else none
+/-- Each joined worker returns the bank marks and a status admitted by its method. -/
+def due (worker : Bool) (b : CheckedProc) : Option String :=
+  if worker then some b.decl.name else none
 
-inductive Chain (env : Methods) (policy : RunPolicy) : Option Mask → Bool → Context → Context → Prop where
+inductive Chain (env : Methods) (policy : RunPolicy) : Option String → Bool → Context → Context → Prop where
   | root {a b : CheckedProc} (body : Body a b ⟨env,worker⟩) :
-      Chain env policy (due env worker b) worker a b
+      Chain env policy (due worker b) worker a b
   | push {a b : Context} {c d : CheckedProc} (prev : Chain env policy base inner a b)
       (prior : Match env policy a.proc b.proc pc mask s ls rs)
       (site : b.proc.code[pc]? = some (.step (.call name types args []) y n))
-      (body : Body c d ⟨env,true⟩) (back : Outward args (env.bound d) (env.bound b.proc)) :
+      (body : Body c d ⟨env,true⟩) (ret : Allowed env d name) (back : Outward args (env.bound d) (env.bound b.proc)) :
       Chain env policy base true (a.call c pc s args y n cut kept ls tail) (b.call d pc s args y n cut kept rs tail)
 
 theorem Chain.code (path : Chain env policy base inner a b) : Body a.proc b.proc ⟨env,inner⟩ := by
   cases path <;> assumption
 
-def Fulfilled (quota : Option Mask) (rows : Rows) := ∀ bound, quota = some bound → Empty (keys rows) bound
+def Fulfilled (env : Methods) (quota : Option String) (ok : Bool) (rows : Rows) :=
+  ∀ name, quota = some name → Empty (keys rows) (env.mark name) ∧ env.mayReturn name ok
 
 def parked (a : Context) (pc : Nat) (s : Slots) (h : Standard.Local) (ls : Rows) (fork : Parallel.Site) :=
   atFrame a pc (moveArgs s (fork.left.slots ++ fork.right.slots)) h ls
 
-inductive Tree (env : Methods) (policy : RunPolicy) : Option Mask → Task → Task → Prop where
-  | done (banks : keys l = keys r) (paid : Fulfilled quota l) :
+inductive Tree (env : Methods) (policy : RunPolicy) : Option String → Task → Task → Prop where
+  | done (banks : keys l = keys r) (paid : Fulfilled env quota ok l) :
       Tree env policy quota (.returned (.returned ok s) h l) (.returned (.returned ok s) h r)
   | next (path : Chain env policy quota inner a b) (live : Match env policy a.proc b.proc pc full s l r) :
       Tree env policy quota (.active (atFrame a pc s h l)) (.active (atFrame b pc s h r))
   | fork (fixed : env.fixed = true) (path : Chain env policy quota inner a b)
       (prior : Match env policy a.proc b.proc pc full s ls rs)
-      (site : Parallel.site b.proc pc = .ok arms) (binds : Arms env b.proc full arms)
-      (left : Tree env policy (some (env.mark arms.left.name)) l l')
-      (right : Tree env policy (some (env.mark arms.right.name)) r r') :
-      Tree env policy quota (.joining (parked a pc s h ls arms) arms cut l r) (.joining (parked b pc s h rs arms) arms cut l' r')
+      (site : Parallel.site b.proc pc = .ok arms) (binds : Arms env b.proc pc full arms) (same : Siblings env original arms)
+      (left : Tree env policy (some arms.left.name) l l')
+      (right : Tree env policy (some arms.right.name) r r') :
+      Tree env policy quota (.joining (parked a pc s h ls arms) original cut l r) (.joining (parked b pc s h rs arms) arms cut l' r')
 
-inductive Couple (env : Methods) (policy : RunPolicy) (quota : Option Mask) : Process → Process → Prop where
+inductive Couple (env : Methods) (policy : RunPolicy) (quota : Option String) : Process → Process → Prop where
   | error : Couple env policy quota none none
   | tree (pair : Tree env policy quota a b) : Couple env policy quota (some (a,w)) (some (b,w))
 
@@ -64,6 +63,6 @@ theorem Whole.result (paired : Whole env policy i j before after) : observe Bank
 
 theorem Certificate.initial (ok_ : Certificate p q root) (arity : input.size = ok_.before.decl.args.length) :
     Whole ok_.methods policy 0 0 (some (boot ok_.before input prior mem 17)) (some (boot ok_.after input prior mem 17)) :=
-  ⟨fun _ => rfl,(Chain.root ok_.accepted).matching (start ok_.accepted arity)⟩
+  ⟨fun _ => rfl,(Chain.root ok_.accepted).matching (start ok_.accepted ok_.vacant arity)⟩
 
 end Vive.Compiler.Optimization.Banks

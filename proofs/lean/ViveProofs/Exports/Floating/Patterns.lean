@@ -28,15 +28,15 @@ open Vive.Compiler.Correspondence.Conversion.Floating (checkedWidth)
 variable {p : Precision} {expr : FloatTerm}
 
 theorem width_outcome (p : Precision) (i : Nat) (body : Tree) :
-    Outcome vars (checkedWidth p i body) val ↔
-      if (vars i).toNat < 2^p.width then Outcome vars body val else val = none := by
+    Outcome Root.permitted vars (checkedWidth p i body) val ↔
+      if (vars i).toNat < 2^p.width then Outcome Root.permitted vars body val else val = none := by
   cases p with
   | binary64 => rw [if_pos (show (vars i).toNat < 2^Precision.binary64.width from (vars i).toNat_lt)]; rfl
   | binary32 => simp only [checkedWidth, limits_input, Outcome, width32]
 
 theorem widths_outcome (p : Precision) (indices : List Nat) (body : Tree) :
-    Outcome vars (indices.foldr (checkedWidth p) body) val ↔
-      if Widths p vars indices then Outcome vars body val else val = none := by
+    Outcome Root.permitted vars (indices.foldr (checkedWidth p) body) val ↔
+      if Widths p vars indices then Outcome Root.permitted vars body val else val = none := by
   induction indices with
   | nil => simp [Widths]
   | cons i tail ih =>
@@ -97,5 +97,13 @@ theorem public_carried (form : Verified source c.original (carriedForm p n expr)
   · rw [if_neg (by assumption)] at result
     subst v
     exact ⟨ok,pub⟩
+
+theorem source_carried (form : Verified source c.original (carriedForm p n expr)) (ws : List UInt64) (size : ws.length = n) :
+    Permitted source c.original policy mem c.call.arity (words ws) answer ↔
+      if Fits p ws then ∃ raw, Arithmetic.Floating.Options expr.variableNaN p (expr.eval (operands ws) p) raw ∧
+        answer = some (bitsWord raw)
+      else answer = none := by
+  rw [permitted_formula_iff form (words_legal form ws size), expects_bits size]
+  simp only [Calculates.options]
 
 end ViveProofs.Exports.Floating

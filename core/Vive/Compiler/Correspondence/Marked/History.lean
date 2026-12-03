@@ -105,6 +105,8 @@ inductive Observation where
 
 inductive Observes (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) :
     CheckedProc → Nat → Slots → Memory → σ → List Exchange → Observation → Memory → σ → Prop where
+  | text (fetch : q.code[pc]? = some (.step (.host (.textEq x y)) yes no)) :
+      Observes p policy oracle q pc s m h [] (.request .textEq #[s[x]!,s[y]!]) m h
   | request (fetch : q.code[pc]? = some (.step (.call name types args ws) yes no))
       (pre : prepareCall s args ws = .ok (some (actual, parents))) :
       Observes p policy oracle q pc s m h [] (.request (.procedure name) actual) m h
@@ -145,6 +147,7 @@ index supports induction through even a silent lexical backedge. -/
 inductive Depth {p : Checked} {policy : RunPolicy} {oracle : Provider.Oracle σ} :
     {q : CheckedProc} → {pc : Nat} → {s : Slots} → {m : Memory} → {h : σ} → {trace : List Exchange} →
     {point : Observation} → {n : Memory} → {k : σ} → Observes p policy oracle q pc s m h trace point n k → Nat → Prop where
+  | text : Depth (.text site) 0
   | request : Depth (.request site pre) 0
   | release : Depth (.release site mark live) 0
   | ret : Depth (.ret site) 0
@@ -156,6 +159,7 @@ inductive Depth {p : Checked} {policy : RunPolicy} {oracle : Provider.Oracle σ}
 
 theorem Observes.sized (run : Observes p policy oracle q pc s m h trace point n k) : ∃ d, Depth run d := by
   induction run with
+  | text site => exact ⟨_,.text (site := site)⟩
   | request site pre =>
     exact ⟨_,.request (site := site) (pre := pre)⟩
   | release site mark live =>
@@ -284,7 +288,7 @@ private theorem joinHistory (body : Observes p policy oracle q pc s m h trace po
     (complete : point = .returned ok r) (after : Follows p policy oracle stack ok r n k stop final state) :
     Provider.Execution p policy oracle ⟨q, pc, s⟩ stack m h stop final state := by
   induction body generalizing stack ok r with
-  | request | release => contradiction
+  | request | release | text => contradiction
   | ret fetch =>
     cases complete
     cases stack with

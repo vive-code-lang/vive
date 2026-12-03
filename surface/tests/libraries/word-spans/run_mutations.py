@@ -18,6 +18,7 @@ ROOT = HERE.parents[3]
 CORE = ROOT/'core'
 PLAN_FREEZE = '30c450b39'
 sys.path.insert(0, str(ROOT))
+from surface.tests.cross_layer.fault_diagnostics import FaultDiagnostic
 from surface.tests.cross_layer.processes import run_process
 runtime = import_module('surface.tests.libraries.word-spans.run_runtime')
 
@@ -83,13 +84,13 @@ def campaigns(contract, metadata, effects, behavior):
     return result
 
 
-def reference_expected(row, shape, provider=None, sites=(), effects=None):
+def reference_expected(row, shape, provider=None, sites=(), effects=None, diagnostic=FaultDiagnostic.AUTHORED):
     if row['source']['outcome'] == 'fault':
         anchor = runtime.fault_site(effects['reference_provider'], 'probe') if effects else row['fault_anchor']
         text = effects['reference_provider'] if effects else (HERE/'provider.vive').read_text()
         same(anchor, runtime.fault_site(text, anchor['procedure']), 'Fault source anchor changed')
         row = {**row,'fault_anchor':anchor}
-    return runtime.expected_reference(row,shape,provider,sites)
+    return runtime.expected_reference(row, shape, provider, sites, diagnostic)
 
 
 def validate_runtime(data, selected=None, metadata=None, effects=None):
@@ -99,6 +100,7 @@ def validate_runtime(data, selected=None, metadata=None, effects=None):
     receipt check does not load tools or treat a claimed count as executed work.
     The caller separately checks Git dependencies and retained on-disk products.
     """
+    diagnostic = FaultDiagnostic.recorded(data)
     metadata = runtime.load('runtime-shapes.json') if metadata is None else metadata
     effects = runtime.load_effects() if effects is None else effects
     selected = campaigns(runtime.load('source-cases.json'), metadata, effects,
@@ -192,7 +194,10 @@ def validate_runtime(data, selected=None, metadata=None, effects=None):
                 unique(sites, lambda s:(s['entry'],s['source_procedure'],s['procedure'],s['location']), 'Fault mapping')
                 same(observed['fault_sites'],sites,'Fault mapping command/summary mismatch')
                 provider = '$RUN_ROOT/reference-provider.vive' if case['effects'] else '$VIVE_ROOT/surface/tests/libraries/word-spans/provider.vive'
-                expected = [reference_expected(row,shape,provider,sites,effects if case['effects'] else None) for row in rows]
+                expected = [
+                    reference_expected(row, shape, provider, sites, effects if case['effects'] else None, diagnostic)
+                    for row in rows
+                ]
                 same(observed['observations'], expected, 'raw Reference values/Fault mapping differ')
             else:
                 require(case['id'] == 'unreachable-word-helper' and len(rows) == 1, 'unexpected scalar-only prerequisite')

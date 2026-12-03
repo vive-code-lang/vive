@@ -4,6 +4,8 @@ import ViveProofs.Scheduling.Admission.Observed
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
+variable {α : Type} [Origin α] {src : Result α}
+
 open Vive.Compiler.Correspondence.Lexical (Denials emitted)
 open Interleaving
 
@@ -20,7 +22,7 @@ theorem Launches.pattern (log : Launches keys items) : Pattern keys (Admission.d
     · exact .inr ⟨k,List.mem_cons_of_mem _ mem,e⟩
 
 namespace Catalog
-variable (c : Catalog src compiled root target) {id : Option String}
+variable (c : Catalog src compiled root target nominal) {id : Option String}
 
 theorem pattern (h : id ∈ c.choices) : Pattern c.keys (c.caseKeys id) := by
   rcases List.mem_cons.mp h with rfl | h
@@ -36,7 +38,7 @@ theorem pick (p : Pattern c.keys missed) : ∃ id ∈ c.choices, c.caseKeys id =
 
 /-- Possible return packets with their complete final memories,
     over all launch choices and interleavings of the real host. -/
-theorem outcomes_iff {driver : Hosted.Driver σ} (valid : c.memory xs mem) :
+theorem outcomes_iff {driver : Hosted.Driver σ} (valid : c.assumptions xs mem) :
     (∃ missed, Pattern c.keys missed ∧ Produced src root policy missed xs mem value final) ↔
       ∃ vote, Executes c.original policy driver cfg host vote xs mem value final := by
   constructor

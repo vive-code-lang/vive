@@ -15,11 +15,17 @@ def Follows (b : Block) (vars : Vars) (m : Memory) (c : C.Views.Slots) (yes no :
     some (.running ⟨C.label (if effect.ok then yes else no),out,effect.mem.regions⟩) ∧
     Storage vars.length effect.mem effect.slots out ∧ Effects vars c out m effect.mem
 
-theorem assigned (h : Storage vars.length m s c) (dst : C.Views.word? vars target = some i)
+theorem assignedWithin (h : Storage vars.length m s c) (dst : C.Views.number? vars target = some i)
+    (ok : C.Views.Fits vars i x)
     (value : C.Views.value (C.Views.lookup vars c) expr = some x) :
     Follows (.assign target expr (C.label yes)) vars m c yes no ⟨true,s.set! i (some (.word x)),m⟩ := by
-  refine ⟨_,?_,h.updated (word_bound dst) .word,.assign _ _⟩
-  simp [Block.eval,value,h.target dst x]
+  refine ⟨_,?_,h.updated (number_bound dst) .word,.assign _ _⟩
+  simp [Block.eval,value,h.boundedTarget dst ok]
+
+theorem assigned (h : Storage vars.length m s c) (dst : C.Views.word? vars target = some i)
+    (value : C.Views.value (C.Views.lookup vars c) expr = some x) :
+    Follows (.assign target expr (C.label yes)) vars m c yes no ⟨true,s.set! i (some (.word x)),m⟩ :=
+  assignedWithin h (wide dst).1 (by simp [C.Views.Fits,(wide dst).2]) value
 
 theorem assignments (h : Storage vars.length m s c) (source : ViewC.assignments vars target expr op)
     (ran : runOp policy s m op = .ok effect) :

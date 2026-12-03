@@ -21,7 +21,7 @@ def pair (strategy : Strategy) (cold : Target.Selected false emission proof) : R
   match active : specialize true cold.original with
   | none => throw "unsupported conditional C directives"
   | some hot =>
-    let checks ← C.Scalar.Profiles.compare strategy hot.definitions cold.unit.definitions
+    let checks ← C.Scalar.Profiles.compare strategy hot.definitions cold.unit.definitions cold.original.definitions
     return ⟨cold,hot,active,checks.down⟩
 
 abbrev Closed (strategy : Strategy) (p : Checked) (l : Native.Lowering) (root : String) :=
@@ -56,8 +56,9 @@ def second (strategy : Strategy) (cold : Artifact source root (Target.output fal
       match found : Worker.locate cold.call.adapter.target hot.unit.definitions with
       | none => throw "missing hot worker"
       | some body =>
-        let checked ← strategy.validate body.worker cold.call.image.definition.worker
-        let units ← C.Scalar.Profiles.compare strategy hot.unit.definitions cold.product.unit.definitions
+        let raw := action.toOption.elim [] (·.unit.definitions)
+        let checked ← strategy.validate body.worker cold.call.image.definition.worker raw
+        let units ← C.Scalar.Profiles.compare strategy hot.unit.definitions cold.product.unit.definitions raw
         return ⟨hot,made,h,body,by rw [Worker.resolve,found];rfl,checked,units.down⟩
     else throw "different public adapters between target profiles"
 
