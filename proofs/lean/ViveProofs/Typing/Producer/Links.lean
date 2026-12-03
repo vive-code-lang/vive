@@ -5,7 +5,8 @@ import Vive.Core.Check.Declared.Representation
 import Vive.Core.Check.ProcedureNames
 import ViveProofs.Typing.Producer.Exits
 import ViveProofs.Typing.Producer.Records
-import ViveProofs.Typing.Producer.Focus
+import ViveProofs.Typing.Producer.Forwarding
+import ViveProofs.Typing.Producer.FramePlan
 import Vive.Compiler.Load
 import ViveProofs.ControlFlow
 
@@ -27,14 +28,14 @@ structure Links (p : Checked) (q : CheckedProc) (c : Check.Flow.Config) : Prop w
   calls : Admission.Binds c.scope.program p
   names : ∀ d ∈ c.scope.program.procs, (d.args.map (·.name)).Nodup
   inputs : ∀ d ∈ c.scope.program.procs, Vive.Core.Typing.Described c.scope.program.records d
-  policy : ∃ plan, c.possible = predicate (env p q.decl plan) c.code
+  policy : ∃ plan, c.possible = predicate (env p q.decl plan) c.code ∧ ∀ known, Supply.Includes (supported p q known) plan.contains
 
 def Published (p : Checked) := ∀ q ∈ p.procs, body q → ∃ c t, Issued q c t ∧ Links p q c
 
 theorem publishes {o : Admission.Origin} (made : o.Produces source concrete exclude p)
     (names : (p.procs.map (·.decl.name)).Nodup) (methods : p.methods.Unique) : Published p := by
   intro q mem impl
-  obtain ⟨d,_,b,t,_,sent⟩ := emitted made mem impl
+  obtain ⟨d,decl,b,t,resolved,frame,sent⟩ := emitted_frame made mem impl
   let raw := o.candidate b
   obtain ⟨leaf,method⟩ := Bool.and_eq_true_iff.mp impl
   have graph := (ControlFlow.produced made mem leaf (by simpa using method)).toGraph
@@ -48,10 +49,13 @@ theorem publishes {o : Admission.Origin} (made : o.Produces source concrete excl
     exact Check.declaration_roles made.declarations
   let plan := o.batch.plan raw
   have quiet := quiet_names (d:=q.decl) (plan:=plan) made names methods
-  refine ⟨plan,?_⟩
-  change VacantSuffix.possible (VacantSuffix.analyze raw.code plan (raw.input.mayRefuse o.batch.withoutErr.contains)) = _
-  rw [quiet]
-  rfl
+  refine ⟨plan,?_,?_⟩
+  · change VacantSuffix.possible (VacantSuffix.analyze raw.code plan (raw.input.mayRefuse o.batch.withoutErr.contains)) = _
+    rw [quiet]
+    rfl
+  intro known key hit
+  obtain ⟨sparse,valid,need,found⟩ := supported_iff.mp hit
+  exact promised made names decl resolved frame sparse valid need found
 
 theorem check_published (hit : check program = .ok q) : Published q := by
   obtain ⟨_,made⟩ := check_bodies hit
@@ -74,21 +78,19 @@ theorem source_published (hit : Vive.Compiler.fromSource text = .ok p) : Publish
   obtain ⟨_,_,hit⟩ := Result.bind_ok hit
   exact modules_published hit
 
-theorem Links.feasible (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code)
+theorem Links.feasible (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code (supported p q plan))
     (best : Vacancies.PrincipalFacts (env p q.decl plan) q.code a) (hit : a pc = some f) (r : ReadMap)
     (source : c.code[pc]? = some (.step op y n)) (target : q.code[pc]? = some (.step (r.operation op) y n)) :
     c.possible pc op = Producer.feasible (env p q.decl plan) pc f (r.operation op) := by
-  obtain ⟨pre,eq⟩ := h.policy
+  obtain ⟨pre,eq,known⟩ := h.policy
   rw [eq]
-  exact stable.feasible (pre:=pre) sent.graph best hit r source target
+  exact stable.agrees (known plan) supported_plan sent.graph best hit r source target
 
-theorem Links.branch (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code)
+theorem Links.branch (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code (supported p q plan))
     (best : PrincipalAssignment (env p q.decl plan) q.code a) (atPC : a pc = some s) (r : ReadMap)
     (source : c.code[pc]? = some (.step op y n)) (target : q.code[pc]? = some (.step (r.operation op) y n)) :
     c.possible pc op = Vive.Core.Typing.refuses (env p q.decl plan) pc s (r.operation op) := by
-  obtain ⟨pre,eq⟩ := h.policy
-  rw [eq]
-  exact stable.feasible (pre:=pre) sent.graph (Vacancies.principal_facts best)
+  exact h.feasible sent stable (Vacancies.principal_facts best)
     (show Vacancies.project a pc = some s.vacancy by simp [Vacancies.project,atPC]) r source target
 
 end ViveProofs.Typing.Producer
