@@ -212,8 +212,35 @@ end
     );
   }
 end
+
+fragment Complete()
+  return ok(result = end);
+
+proc generated in val end:word result?:word ok = result err =
+  surface\tframe {
+    /* These rows are hidden from import, family and header discovery.
+import missing.vive
+  expand Missing()
+family Broken
+fragment Bad
+instantiate Nothing
+codes Fake lookup missing
+static for name in nowhere
+fn broken
+proc broken
+signature bad
+    */
+    expand Complete()
+  }
+end
+
+fn logical(val x:word) -> result:word
+/* The physical indentation belongs to a block comment.
+import missing.vive
+*/
+  result = x
 """)
-    for name in ('value', 'physical'):
+    for name in ('value', 'physical', 'generated', 'logical'):
         run_cases(source, name, work, [(7, 7), (2**64 - 1, 2**64 - 1)])
 
 

@@ -75,6 +75,6 @@ theorem Logical.Capture.resume (found : Logical.Capture text r code stop) (auth 
   have source := congrArg Prod.snd ((Logical.indented_iff auth).mpr found)
   simp only [Vive.Source.Rows.indented,auth.source] at source
   rw [←source]
-  exact cur.seek
+  exact cur.seekBy _ _
 
 end ViveProofs.CoreSyntax
