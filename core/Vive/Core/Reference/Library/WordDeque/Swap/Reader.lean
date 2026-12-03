@@ -61,7 +61,7 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Tags) 
     | _,_,_ => none
 
 private def both (f : Bool → List Tags) := f false ++ f true
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Tags Mark (Payload Mark State) p where
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Tags Mark (Payload Mark State) p where
   all := both fun a => both fun b => both fun c => both fun d => [⟨a,b,c,d⟩]
   covers := by rintro ⟨_ | _,_ | _,_ | _,_ | _⟩ <;> decide
   classify := classify q

@@ -76,8 +76,10 @@ private def paths [DecidableEq Instr] (p : Checked) (s : Side) (spec_ : Context 
   meaning := h
   reader := reader p s
 
+def lenPaths [DecidableEq Instr] (p : Checked) := paths p .front length (fun _ => lenPattern) (fun _ _ => rfl)
+
 def length? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Implementation length p proc) :=
-  (paths p .front length (fun _ => lenPattern) (fun _ _ => rfl)).certify? proc
+  (lenPaths p).certify? proc
 def next? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (s : Side) (raw : Bool) :
     Option (Implementation (spec s raw) p proc) :=
   (paths p s (spec s raw) (pattern s raw) (meaning s raw)).certify? proc
