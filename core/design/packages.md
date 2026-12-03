@@ -390,10 +390,12 @@ own arithmetic too.
 
 ### Keep private state between C or C++ calls
 
-Use a leading `edit state:slots<T>` input. The handle owns the store
-across calls. Any auxiliary banks the worker needs belong to one call.
-The store must stay live on both ordinary exits. Its residents must
-support disposal and contain no call-scoped loans.
+Use one `edit state:slots<T>` input per persistent store. A call can
+edit several stores of the same or different types. Pass one handle
+per store in input order, interleaved with the other arguments.
+Each store stays live on both ordinary exits. Its residents must
+support disposal and contain no call-scoped loans. Auxiliary banks
+belong to one call.
 
 For a single resident, include `slot_state` in the standard modules.
 The [queue example](../tests/integration/packages/queue/) keeps a deque
@@ -414,19 +416,24 @@ be retried. The editor retains the resident on both ordinary exits.
 Refusal keeps edits already made and leaves the caller’s scalar result
 pointers untouched.
 
-Zero-initialize a `vv_slot_state` and pass its address to each export.
-Exports in the same build with the same resident type share a private
-disposer. Keep the handle exclusive and disjoint from inputs and results.
-Do not copy it. A fault unwinds the live owners and marks the handle
-failed. Call `vv_slot_state_dispose(&state)` to release any remaining
-storage and reset the handle, including after a fault. Dispose every
-handle before unloading its library.
+In C, zero-initialize each `vv_slot_state` and pass its address.
+Exports in one package share a disposer for each resident type.
+The wrapper rejects overlapping handles and incompatible types before
+binding any handle or entering the worker. Keep each handle and its
+owned storage exclusive and disjoint from other inputs and results.
+Do not copy a handle. A worker fault unwinds the live owners and marks
+**all** the handles in that call failed. Call
+`vv_slot_state_dispose(&state)` to release remaining storage and
+reset the handle, including after a fault. Dispose every handle
+before unloading the library.
 
 In C++, the generated header also provides `vive::slot_state`. Pass
 `state.get()` to the same exports. Destruction or `state.reset()`
 disposes the handle. A move transfers ownership and leaves the source
 empty and reusable. Move assignment disposes the previous destination.
-Keep the library loaded until all its owners are reset or destroyed.
+The [C++ queue client](../tests/integration/packages/queue/client.cc)
+passes two queues and a note store to one call, then reads each store
+through its own export.
 
 ## Pin a public promise
 

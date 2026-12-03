@@ -23,7 +23,7 @@ structure Recipe where
   imports : List String
   entryRanges : List WordContract := []
   inlineBodies : List Body := []
-  stateType : Option Ty := none
+  stateTypes : List Ty := []
   deriving ToJson, FromJson
 
 structure UnitReads where
@@ -195,7 +195,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
     symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
     optimize := options.optimize, debugDirs? := options.debugDirs?, entryRanges := entry.entryRanges
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
-    stateType := (Native.HostABI.stateSlot? wrapper.decl).map (·.ty)
+    stateTypes := storeTypes wrapper.decl
     bodies := [wrapper], records, inlineBodies
     effects := if wrapper.decl.nativeLeaf.isSome then [(root,(layout.facts.read root).effects)] else []
     residents := [], imports := [] : Recipe}
@@ -214,7 +214,7 @@ def buildHost (layout : Placement) (options : RecipeOptions) (entry : Export) : 
   let (worker,uses) ← buildWorker layout options root
   return ({worker with
     symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
-    entryRanges := entry.entryRanges, stateType := (Native.HostABI.stateSlot? q.decl).map (·.ty)
+    entryRanges := entry.entryRanges, stateTypes := storeTypes q.decl
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)},uses)
 
 structure Units where

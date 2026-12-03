@@ -27,7 +27,7 @@ structure Certificate (l : Placement) (o : RecipeOptions) (member : String) (r :
   debug : r.debugDirs? = o.debugDirs?
   ranges : r.entryRanges = []
   header : r.inlineBodies = []
-  state : r.stateType = none
+  state : r.stateTypes = []
   bodies : r.bodies = (order.map (part l o member)).map Part.body
   records : recordsFor l.workers.graph (types r.bodies) = .ok r.records
   residents : ∀ row, row ∈ r.residents ↔ row ∈ l.workers.graph.residentEdits ∧ Needed l o member row.1

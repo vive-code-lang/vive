@@ -38,7 +38,7 @@ structure Node where
   privateWorker : Bool
   materialized : Bool
   /-- A store change can join or split a host group during incremental planning. -/
-  stateType : Option Ty
+  stateTypes : List Ty
   scalarLeaf : Bool
   carriesBanks : Bool
   saves : Bool
@@ -102,6 +102,10 @@ def plainValue (g : Checked) (ty : Ty) := (ObjectShape.ofType g.records ty).isOk
 def scalarLeaf (g : Checked) (deps : CheckedProc → List String) (q : CheckedProc) :=
   (deps q).isEmpty && q.decl.slots.all fun s => plainValue g s.ty
 
+/-- Count a store type once per host, even if several formals use it. -/
+def storeTypes (d : Proc) : List Ty :=
+  ((Native.HostABI.stateSlots d).map (·.1.ty)).eraseDups
+
 def describe (workers : Workers) (deps : CheckedProc → List String) (flags : Std.HashMap String Nat)
     (closed hostOnly : Bool) (q : CheckedProc) : Node :=
   let n := q.decl.name
@@ -110,7 +114,7 @@ def describe (workers : Workers) (deps : CheckedProc → List String) (flags : S
     generatedTypes := if inst.isSome then [] else q.decl.args.map (·.ty)
     providers := workers.index.bindings.getD n []
     privateWorker := q.decl.isPrivate, materialized := q.decl.nativeLeaf.isNone
-    stateType := (Native.HostABI.stateSlot? q.decl).map (·.ty)
+    stateTypes := storeTypes q.decl
     scalarLeaf := scalarLeaf workers.graph deps q, price := importPrice q
     carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q, calls := deps q }
 
@@ -161,8 +165,8 @@ def Convention.prepare (w : Workers) (flags : Std.HashMap String Nat) (hostOnly 
     group for destructor identity and leave header closures independent. -/
 def divideHosts (workers : Workers) (deps : CheckedProc → List String) (c : Convention)
     (exports : List Export) :=
-  let state := fun (n : String) => (Native.HostABI.stateSlot? workers.byName[n]!.decl).map (·.ty)
-  let states := (exports.filter (·.host)).filterMap fun e => state (workers.exportRoot e)
+  let state := fun (n : String) => storeTypes workers.byName[n]!.decl
+  let states := (exports.filter (·.host)).flatMap fun e => state (workers.exportRoot e)
   let counts := hostCounts states
   exports.partition fun e =>
     let n := workers.exportRoot e

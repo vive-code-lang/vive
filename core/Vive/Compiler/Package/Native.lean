@@ -122,13 +122,10 @@ def render (recipe : Recipe) : Result NativeProduct := do
 def stateProducts (entries : List Recipe) : Result (List NativeProduct) := do
   let mut records : Std.HashMap String Record := {}
   let mut types := []
-  let mut state := none
   for entry in entries do
     let [body] := entry.bodies | throw "expected a linked state entry"
-    let some slot := Native.HostABI.stateSlot? body.decl | throw "expected a retained store"
     unless entry.host && (body.decl.nativeLeaf matches some (.linked _)) &&
-        state.all (· == slot.ty) do throw "incompatible retained store entries"
-    state := some slot.ty
+        !(Native.HostABI.stateSlots body.decl).isEmpty do throw "expected a linked state entry"
     types := body.decl.slots.map (·.ty) ++ types
     for r in entry.records do records := records.insert r.name r
   let graph : Checked := {records := records.toList.map Prod.snd, procs := []}

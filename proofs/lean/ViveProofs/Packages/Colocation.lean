@@ -3,19 +3,19 @@ import ViveProofs.Packages.Runtime
 
 /-! VC-017. Placement of a materialized worker in its host's
     translation unit. For a full plan the decision depends on the
-    worker's uses, its state type and its bank convention. -/
+    worker's uses, its store types and its bank convention. -/
 namespace ViveProofs.Packages.Colocation
 open Vive.Core Vive.Compiler.Package
 
 variable {w : Workers} {c : Convention} {es : List Export} {e : Export}
   {n : String} {objects : Layout.Links} {closed : Bool} {q : CheckedProc}
 
-def state (w : Workers) (n : String) := (Native.HostABI.stateSlot? w.byName[n]!.decl).map (·.ty)
+def state (w : Workers) (n : String) := storeTypes w.byName[n]!.decl
 
-def states (w : Workers) (es : List Export) := (es.filter (·.host)).filterMap fun e => state w (w.exportRoot e)
+def states (w : Workers) (es : List Export) := (es.filter (·.host)).flatMap fun e => state w (w.exportRoot e)
 
 def Independent (w : Workers) (es : List Export) (n : String) :=
-  ∀ ty, state w n = some ty → (states w es).count ty = 1
+  ∀ ty ∈ state w n, (states w es).count ty = 1
 
 def Fits (w : Workers) (c : Convention) (es : List Export) (e : Export) :=
   let n := w.exportRoot e
@@ -32,7 +32,7 @@ private def fits (w : Workers) (c : Convention) (es : List Export) (e : Export) 
     (!e.headerInline && c.fresh n && (state w n).all ((hostCounts (states w es)).getD · 0 == 1)))
 
 private theorem eligible : fits w c es e ↔ Fits w c es e := by
-  cases h : state w (w.exportRoot e) <;> simp [fits,Fits,Independent,Objects.hostCounts_exact,and_assoc,h]
+  simp [fits,Fits,Independent,List.all_eq_true,Objects.hostCounts_exact,and_assoc]
 
 private theorem divide : Layout.divide w c es = es.partition (fits w c es) := rfl
 

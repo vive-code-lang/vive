@@ -842,16 +842,26 @@ static inline uint64_t vv_runs_mask(const unsigned char *p,unsigned tag,
     return result;
 }
 
-static inline bool vv_slot_state_bind(vv_slot_state *state, void (*drop)(vv_slots *)) {
-    if (!state || state->failed || (state->drop && state->drop != drop)) return false;
-    state->drop = drop;
+typedef struct {
+    vv_slot_state *state;
+    void (*drop)(vv_slots *);
+} vv_slot_binding;
+
+/* The wrapper has checked the handle addresses and disjointness. A failed
+   admission must leave even a previously unbound handle untouched. */
+static inline bool vv_slot_states_bind(const vv_slot_binding *states, size_t count) {
+    for (size_t i = 0; i < count; ++i) {
+        vv_slot_state *s = states[i].state;
+        if (s->failed || (s->drop && s->drop != states[i].drop)) return false;
+    }
+    for (size_t i = 0; i < count; ++i) states[i].state->drop = states[i].drop;
     return true;
 }
 
-static inline bool vv_slot_state_result(vv_slot_state *state, int status) {
+static inline bool vv_slot_states_result(const vv_slot_binding *states, size_t count, int status) {
     if (status < 0) {
         /* Fault unwinding has already dropped every live argument. */
-        *state = (vv_slot_state){.failed = true};
+        for (size_t i = 0; i < count; ++i) *states[i].state = (vv_slot_state){.failed = true};
     }
     return status == 1;
 }

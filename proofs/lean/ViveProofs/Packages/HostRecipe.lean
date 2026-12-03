@@ -134,7 +134,7 @@ structure Certificate (l : Placement) (o : RecipeOptions) (e : Export) (r : Reci
   runtime : r.runtime ↔ l.convention.runtime (root l e) ∨ owner l e
   optimize : r.optimize = o.optimize
   debug : r.debugDirs? = o.debugDirs?
-  state : r.stateType = (Native.HostABI.stateSlot? (wrapper l e).decl).map (·.ty)
+  state : r.stateTypes = storeTypes (wrapper l e).decl
   header : Header l e r.inlineBodies
   records : recordsFor l.workers.graph (WorkerRecipe.types (r.bodies ++ r.inlineBodies)) = .ok r.records
   contents : if l.hostDefinition e then
