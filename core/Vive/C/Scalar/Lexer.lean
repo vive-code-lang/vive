@@ -38,12 +38,12 @@ abbrev Tokens := List Token
 
 namespace Lexer
 
-private def startsName (c : Char) := c.isAlpha || c == '_'
-private def continuesName (c : Char) := startsName c || c.isDigit
+def startsName (c : Char) := c.isAlpha || c == '_'
+def continuesName (c : Char) := startsName c || c.isDigit
 
-private def spaces (c : Char) := c == ' ' || ('\t' ≤ c && c ≤ '\r')
+def spaces (c : Char) := c == ' ' || ('\t' ≤ c && c ≤ '\r')
 
-private def reserved : List String := [
+def reserved : List String := [
   "auto","break","case","char","const","continue","default","do","double","else","enum","extern",
   "float","for","goto","if","inline","int","long","register","restrict","return","short","signed",
   "sizeof","static","struct","switch","typedef","union","unsigned","void","volatile","while",
@@ -55,19 +55,29 @@ private def reserved : List String := [
 def identifier (s : String) : Bool :=
   (CType.parse? s).isNone && !reserved.contains s && !s.startsWith "__"
 
-private def decimal (chars : List Char) : Option Nat :=
+def decimal (chars : List Char) : Option Nat :=
   match chars with
   | '0' :: _ :: _ => none
   | _ => (String.mk chars).toNat?
 
-private def pairTokens := ["++","<<",">>","<=",">=","==","!=","&&","||","->"]
+/-- Recognize the supported unsigned suffixes and enforce a token boundary. -/
+@[inline] def finish (n : Nat) (chars : List Char) : Option (Token × List Char) :=
+  let done (t : Token) (rest : List Char) :=
+    if !rest.head?.any (fun c => continuesName c || c == '.') then some (t,rest) else none
+  match chars with
+  | 'U' :: 'L' :: 'L' :: rest | 'U' :: 'L' :: rest => done (.unsigned n) rest
+  | rest => done (.number n) rest
+
+def pairTokens := ["++","<<",">>","<=",">=","==","!=","&&","||","->"]
 
 -- Reject longer punctuators and transformations that could otherwise
 -- be interpreted as two independently accepted tokens.
-private def outside := ["--","+=","-=","*=","/=","%=","^=","|=","&=",
+def outside := ["--","+=","-=","*=","/=","%=","^=","|=","&=",
   "<:",":>","<%","%>","%:","/*","//","??",".."]
 
-private def symbol (x : Char) (tail : List Char) : Option (Token × List Char) := do
+def singles := "{}[](),.?:;~!+-*/%<>=^|&".toList
+
+def symbol (x : Char) (tail : List Char) : Option (Token × List Char) := do
   if let y::rest := tail then
     let pair := String.mk [x,y]
     if outside.contains pair then none
@@ -75,10 +85,11 @@ private def symbol (x : Char) (tail : List Char) : Option (Token × List Char) :
       if (pair == "<<" || pair == ">>") then
         if let '=' :: more := rest then return (.symbol (pair ++ "="),more)
       return (.symbol pair,rest)
-  guard ("{}[](),.?:;~!+-*/%<>=^|&".contains x)
+  guard (singles.contains x)
   return (.symbol (String.singleton x),tail)
 
-private def scan : Nat → List Char → Tokens → Option Tokens
+/-- Internal scan with source-length fuel and a reverse token accumulator. -/
+def scan : Nat → List Char → Tokens → Option Tokens
   | _, [], acc => some acc.reverse
   | 0, _, _ => none
   | k+1, x::xs, acc => do
@@ -88,10 +99,7 @@ private def scan : Nat → List Char → Tokens → Option Tokens
       scan k (xs.dropWhile continuesName) (.name name :: acc)
     else if x.isDigit then
       let n ← decimal (x :: xs.takeWhile Char.isDigit)
-      let (t,rest) := match xs.dropWhile Char.isDigit with
-        | 'U' :: 'L' :: 'L' :: rest | 'U' :: 'L' :: rest => (Token.unsigned n,rest)
-        | rest => (Token.number n,rest)
-      guard (!rest.head?.any fun c => continuesName c || c == '.')
+      let (t,rest) ← finish n (xs.dropWhile Char.isDigit)
       scan k rest (t :: acc)
     else
       let (t,rest) ← symbol x xs

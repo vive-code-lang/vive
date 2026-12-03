@@ -33,6 +33,7 @@ import ViveProofs.Protocols
 import ViveProofs.Renderer
 import ViveProofs.Renderer.ByteAccess
 import ViveProofs.Renderer.ByteIO
+import ViveProofs.Renderer.Lexer
 import ViveProofs.Renderer.Lines
 import ViveProofs.Renderer.Places
 import ViveProofs.Renderer.Procedures
