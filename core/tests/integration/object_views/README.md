@@ -11,6 +11,13 @@ end
 
 `first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
 
+You can read fields of a record in a view and assign them in a mutable
+view, as in `rows[index].row.on = rows[1].row.on`. The assignment evaluates the
+index once, evaluates the right-hand side, then reads the whole element,
+replaces the field and writes the element back. This preserves any sibling
+fields changed by the right-hand side. An invalid index or malformed field
+prevents the final write. Earlier effects of the right-hand side remain.
+
 ## Inspect one replacement
 
 From the repository root, run `./dev build vive` with the [Core toolchain](../../../README.md#try-it). Then inspect the bytes after `replace` writes a `Sample`.

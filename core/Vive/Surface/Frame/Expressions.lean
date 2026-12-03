@@ -277,12 +277,16 @@ private def writeBytes (t : Token) (dst at_ src : String) (dest : Option String)
   mark s done_
   return out
 
-private def placePath (e : Expr) : Option (Token × List String) := collect e []
+private def fieldPath (e : Expr) : Expr × List String := collect e []
 where
-  collect : Expr → List String → Option (Token × List String)
-    | .name n, fields => some (n,fields)
+  collect : Expr → List String → Expr × List String
     | .field base field, fields => collect base (field.text :: fields)
-    | _, _ => none
+    | base, fields => (base,fields)
+
+private def placePath (e : Expr) : Option (Token × List String) :=
+  match fieldPath e with
+  | (.name n, fields) => some (n,fields)
+  | _ => none
 
 /-- Check the argument against the resolved contract before lowering it to a slot.
     A caller may need to change both its own declaration and the call. -/
@@ -369,6 +373,14 @@ private def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
   placeType (String.intercalate "." (base.text :: fields))
 
+private def viewField? (e : Expr) : Compile (Option (Expr × List String × String)) := do
+  let (item,fields) := fieldPath e
+  let .index base .. := item | return none
+  let some ty ← fieldType? base | return none
+  let shapes := (← get).shapes
+  let some ("view",elem) := shapes.indexed? ty | return none
+  return some (item,fields,← liftM <| shapes.project elem fields)
+
 /-- An explicit callable has priority in expression position, even if its
     name is also an integer type. Type annotations use their own scope. -/
 private def integerConstructor (name : String) : Compile Bool := do
@@ -381,6 +393,7 @@ partial def bindingType (e : Expr) : Compile String := do
   | .propagate _ v => return ← bindingType v
   | .name n => if let some ty ← integerType? n.text then return ty
   | .field .. =>
+    if let some (_,_,ty) ← viewField? e then return ty
     if let some ty ← fieldType? e then return ty
   | .index base .. =>
     if let some ty ← fieldType? base then
@@ -629,6 +642,12 @@ mutual
       let (x,y) ← pair lhs rhs dest
       arithmetic op x y dest
     | .field base field => do
+      if let some (item,fields,ty) ← viewField? e then
+        let row ← word item
+        let out ← match dest with | some d => pure d | none => freshSlot ty
+        emit field.toSite (["read.place",out,row] ++ fields)
+        emit field.toSite ["clear",row]
+        return out
       let place ← resolvePlace field base
       if field.text == "bits" && place.fields.isEmpty && (← floatType? place.root).isSome then
         let r ← resultPlace dest
@@ -1065,12 +1084,22 @@ def store : Compile Unit := do
     let root ← writablePlace t
     expect "["
     let index ← syntaxP Surface.expression
-    expect "]"; discard <| accept "?"; expect "="
+    expect "]"; discard <| accept "?"
+    let mut fields := #[]
+    if kind == "view" then
+      while ← accept "." do fields := fields.push (← name).text
+    expect "="
     let rhs ← syntaxP Surface.expression
     let (idx,tmp) ← Observe.group do
       let idx ← holdBefore index (← word index) rhs
       let tmp ← freshSlot elem
-      expressionTo tmp rhs
+      if fields.isEmpty then expressionTo tmp rhs
+      else
+        let value ← freshSlot (← liftM <| (← get).shapes.project elem fields.toList)
+        expressionTo value rhs
+        -- The right side may edit other fields of the same element.
+        emit t.toSite ["view.read",tmp,root,idx,"?"]
+        publishResult t.toSite (String.intercalate "." (tmp :: fields.toList)) value
       return (idx,tmp)
     expect ";"
     let op := if kind == "view" then "view.write" else kind ++ ".exchange"
