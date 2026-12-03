@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.Broadcast.Delivery
-import ViveProofs.Diagnostics.Editor.State.Responses
+import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
 import ViveProofs.Diagnostics.Admission
@@ -81,6 +80,16 @@ published diagnostic for a known path and positive line.
 `Position.inside` proves that a column inside an indexed token
 highlights its full spelling. A supplementary scalar occupies
 two UTF-16 units.
+
+`Editor.Position.inverted` maps the LSP position of every scalar
+prefix back to its exact byte boundary. `Position.slices` also
+specifies offsets between surrogate units and beyond the end of the
+file. `Text.LineEndings.exact_` proves Lean’s CRLF normalization.
+`Position.changes_exact` interprets an entire batch of full and
+ranged changes on scalars in client order. `State.changed` derives
+the text, version and outgoing notification from an actual didChange.
+`State.inspected` and `State.splice` identify the exact source slice
+validated by a versioned body replacement.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive
