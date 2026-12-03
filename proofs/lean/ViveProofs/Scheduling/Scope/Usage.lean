@@ -1,12 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Scope.Usage.Expressions
+import ViveProofs.Scheduling.Scope.Usage.Blocks
 
 /-! S-TASK-001. The production inference pass tracks each pending
     observation by its lexical name. Independently interpret the
     observation sequence of every path through the source syntax.
     Paths account for short-circuiting, matches and propagation.
     The number of uses on a continuing path is exactly the decrease
-    in the pending set. An explicit return settles every live name. -/
+    in the pending set. An explicit return settles every live name.
+    At each task scope the complete path is a permutation of its
+    distinct child observations. Nested scopes account for their
+    own observation names independently. -/
 namespace ViveProofs.Scheduling.Scope.Usage
 open Vive.Surface
 open ViveProofs.Parser (Reads)
