@@ -1,73 +1,99 @@
 # Exact resource duties and represented exits
 
-This prospective S1 protocol model separates a linear binding, its exact
-resource instance, scoped observers, explicit terminal actions and an enclosing
-caller's returned ownership. It is not Vive grammar or a new default for all
-values. The fixture's resources are noncopyable and require protocol settlement;
-an ordinary representation destructor is not that protocol's terminal action.
+Who must finish a resource after an operation returns an error? This Python
+model follows an obligation, called a *duty*, through local bindings, loans
+and caller outputs. Each duty belongs to one resource instance. Two resources
+can share a protocol type and still require separate terminal actions.
 
-`cases.json` freezes thirteen histories before their model. Each step fixes
-admission, reason, exact outcome, complete state and ordered adapter events.
-The initial resources A/B have the same protocol type. Knowing that type cannot
-justify settling B when the current binding owns A.
+The histories describe a proposed contract using fixture instructions. The
+[research guide](../../../docs/research/pinning-and-duty-controls.md) connects
+the model to a separately tested [Surface retained-owner
+example](../../../surface/tests/transitions/retained/README.md).
 
-| Instruction | Declared fixture contract |
-| --- | --- |
-| `acquire binding instance outcome code` | Success creates one obligation; error creates none. Both record the adapter event. Error zero is still an error. |
-| `terminal binding expected-instance outcome code replacement` | Requires that exact instance and no live loan. Consumes the old binding on every admitted outcome. `ok` and `err-consumed` settle its duty; `err-retained` publishes a fresh replacement binding to the same unsettled instance. |
-| `move source destination` | Explicit local binding transfer, without a protocol terminal action or owner duplication. Loan origins designate the instance. |
-| `duplicate source destination` | Refused for these noncopyable protocol resources. No all-scalar linearity policy is implied. |
-| `dispose binding` | Refused while a terminal protocol duty is open. Representation disposal cannot substitute for settlement. |
-| `borrow binding loan` / `drop-loan loan` | Create/end one scoped observer. Ending it neither settles the duty nor destroys the resource. |
-| `return-owner binding expected-instance output` | Transfers the exact duty to a declared enclosing-caller result. Requires no local borrower. It does not discharge the obligation. |
-| `exit ok-or-err` | Both represented exits require no local duty and no live observer. Returned duties stay with the caller; they are not implicitly finalized. |
+## Run the checks
 
-An admitted terminal error is distinct from a rejected fixture operation. The
-former records its error code, event and declared custody effect. A rejected
-operation has no event, no outcome and preserves the complete state. The
-fixture records only the represented exit branch, not general error-composition
-payloads, native faults, cancellation or eventual cleanup under process death.
-
-Factored states list `bindings, duties, loans, outputs, events, exited` in that
-order. Bindings/loans/outputs are sorted name-instance pairs. Duties are sorted
-instance-custodian pairs (`local` or `result:NAME`). Events retain execution
-order. `exited` is null until an admitted represented exit. A later operation
-cannot reactivate an ended scope. Initial input selects zero, one or two local
-resources; acquisition histories use fresh instance labels within that history.
-
-These are informed logical controls, not blinded holdouts or an OS/SSH adapter.
-The same bookkeeping needs distinct actual contracts for SSH, files, sockets,
-transactions, cursors and other RP families. Keep the SSH example and every
-profile intact; never infer that an actual close error necessarily consumed or
-retained its resource. The selected adapter must establish that outcome.
-
-The original freeze is `d3f7c7b60`. Its finite model matches all 56 checkpoints
-and detects fourteen targeted implementation faults. Four regression groups
-exercise literals, crashes/malformed fixtures, ordered events and optimized
-Python's handling of an erased error-zero observation.
+Run from the repository root with the project’s Python 3.11+ environment and Git history containing
+`d3f7c7b60` and `3df74314c`. The first command tests the model and checker,
+including event ordering and preservation of error code zero under `python -O`.
 
 ```sh
 python3 -m unittest discover -s tests -p 'test_duty_contracts.py' -v
-python3 tests/value_contracts/duties/check.py --report /tmp/vive-duties.json
+reports=$(mktemp -d)
+python3 tests/value_contracts/duties/check.py --report "$reports/duties.json"
 ```
 
-Use a new report path. Source provenance and frozen bytes are checked by the
-same explicit-failure harness as pinning. Errors are not mutation witnesses.
+Expect four passing tests and a report with `status` set to
+`passed-model-only`. The runner verifies both frozen inputs against Git and
+writes to a new path. In the JSON, `observations` records each step and
+`controls` gives the first mismatch for each deliberately introduced fault.
+`post_model_holdouts` contains the results for the later histories. Check
+`source_revision` and `sources_committed_and_clean` before citing the run.
+The latter covers the listed `source_paths`, including this guide.
+[Report runner](check.py) · [Regression tests](../../test_duty_contracts.py)
 
-Post-freeze clarification: `return-owner` transfers custody immediately; that
-output remains the enclosing caller's duty on either represented exit. Output
-names are in a separate namespace and are never locally callable bindings.
-A retained replacement must name a currently vacant local slot, different from
-the still-occupied input slot at preflight. Names need not be globally unique
-forever. Acquisition preflight rejects occupied local slots or currently active
-instance identities before an adapter event; an admitted acquisition error is
-different. General naming/reacquisition combinations are not qualified here.
+## Trace a retained error
 
-Independent static review accepted the original outcomes but identified missing
-live-borrower moves, returned duties on error exits, exact return-instance and
-pre-exit output-namespace checks. Freeze those additions separately.
+In `VCDUTY-002-retained-zero`, local binding `a` initially owns instance `A`.
+The fixture supplies the outcome of the terminal action. The model decides
+whether the action may proceed and tracks who owns the duty afterward.
+[Original histories](cases.json)
 
-Those three informed post-model histories were frozen at `3df74314c` after
-baseline model `26aa69f56`. Their thirteen checkpoints now pass and distinguish
-four additional targeted faults. Receipts retain the original 56 and later
-13 separately. These are not blinded or original preimplementation cases.
+| Step | Result | Duty for `A` |
+| --- | --- | --- |
+| Finish `a` with `err-retained`, code `0`, replacement `kept` | Admitted. The error is recorded and `a` is consumed. | Local, under `kept`. |
+| Retry using `a` | Refused with `missing-binding`. The event log still has one entry. | Local, under `kept`. |
+| Finish `kept` with `ok` | Admitted. A second terminal event is recorded. | Settled. |
+| Exit with `err` | Admitted. The scope ends. | Settled. |
+
+The outcome tag determines custody. In `VCDUTY-003-consumed-error`,
+`err-consumed` with code `9` settles the duty immediately. In
+`VCDUTY-015-return-error-and-namespace`, `return-owner` transfers the duty to
+the caller's `out` slot immediately. A local attempt to finish `out` fails
+with `missing-binding`, and the caller still owns `A` after `exit err`.
+[Additional histories](holdouts.json)
+
+## Read a history
+
+A history starts with zero, one or two local resources. Each step is
+`[instruction, admitted, reason, value, shape]`. A refusal sets a reason,
+returns `null` and preserves the complete state. An admitted adapter error
+records the event and returns its tagged outcome, including the error code.
+
+| Instruction | Rule in the fixture |
+| --- | --- |
+| `acquire binding instance outcome code` | The slot must be vacant and the instance free of active duties. An admitted `ok` creates a local duty. An admitted `err` records the failed attempt with zero new duties. |
+| `terminal binding instance outcome code replacement` | The binding must own the named instance with all its loans ended. Every admitted outcome consumes the binding. `ok` and `err-consumed` settle the duty. `err-retained` requires a replacement slot vacant before the action, while the original slot is still occupied. |
+| `move source destination` | Transfer the binding to a vacant slot. Live loans follow the instance. |
+| `duplicate source destination` / `dispose binding` | Duplication is refused for these resources. Disposal is refused while a duty is open. |
+| `borrow binding loan` / `drop-loan loan` | Start or end one observer of the instance. Dropping a loan preserves the duty. The owner of `B` may settle it while `A` is borrowed. |
+| `return-owner binding instance output` | Transfer the exact duty to a vacant caller output after all loans on that instance end. Output names have their own namespace. |
+| `exit ok` / `exit err` | Both paths require all local duties settled or transferred and all local loans ended. Later operations are refused with `scope-ended`. |
+
+Look up `shape` in `shapes` using `snapshot_fields` for column order.
+`bindings`, `loans` and `outputs` map names to instances. `duties` maps each
+instance with an outstanding obligation to `local` or `result:NAME`. These
+pairs are sorted by their first field. `events` keeps execution order.
+`exited` is `null` until a represented exit succeeds.
+
+## Evidence and scope
+
+The original expectations were frozen before model `26aa69f56`. Independent
+review informed the later cases for moving a borrowed binding, returning
+the exact instance, and preserving caller custody on an error exit. See the
+[recorded summary](../../../docs/research/results/value-contracts/duties/summary.json).
+
+| Input | Freeze | Histories | Checked steps | Faults detected |
+| --- | --- | ---: | ---: | ---: |
+| [Original](cases.json) | `d3f7c7b60` | 13 | 56 | 14 |
+| [Added after model review](holdouts.json) | `3df74314c` | 3 | 13 | 4 |
+
+The [checker](../history_check.py) compares the [model](model.py) against
+literal outcomes and states. Malformed fixtures and model crashes fail the
+run. Keep new expectations independent of the model and freeze additions
+separately so the original results remain reproducible.
+
+Coverage is limited to the named resource histories and represented exits.
+Reacquisition, general naming rules, cancellation, process death and remote
+completion require separate evidence. For a concrete adapter such as SSH,
+establish which errors consume or retain its resource from that adapter's
+contract and execution.

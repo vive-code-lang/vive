@@ -1,71 +1,98 @@
 # Place stability and moving handles
 
-This independent S1 profile is prospective test machinery, not Vive syntax or
-an implemented pinning API. It fixes logical objects, storage places and explicit
-handles separately. It chooses no nominal-versus-state pinning default.
+A handle names an object, and the object occupies a storage place. In this
+Python model, moving the handle changes which local slot names the object.
+Relocating the object changes its place. A *pin* keeps the object at its
+current place. A shared *loan* also protects its word from writes.
 
-Each object owns one word. A pin token preserves the exact object's storage
-place until explicitly unpinned. A scoped shared loan additionally prevents
-writing, relocating or destroying its referent. A loan may depend on a named
-pin token; unpinning that token requires releasing those dependent loans first.
-Unrelated objects remain independent. A pin alone does not freeze the word.
+These histories test a proposed contract with logical places such as `p0`.
+Use the [Core specification](../../../core/spec/SPEC.md) for implemented
+owner-slot rules and the [duty model](../duties/README.md) for obligations
+that survive the end of a loan.
 
-`move-handle` explicitly transfers a handle between local slots without moving
-its storage. This is permitted even with pins/loans because this fixture's loan
-origins designate the object, not its handle slot. Current Core can impose
-stricter owner-slot rules; this profile does not broaden its admission.
-`relocate` moves storage and therefore requires no pin or loan. Destruction
-requires no live access. A dropped loan releases only that loan.
+## Run the checks
 
-Two objects can both contain 7. Equal payloads do not make their identities,
-places or pin tokens interchangeable. `observe` returns the exact triple
-`[object, place, word]`; it never returns a native address.
-
-`cases.json` freezes twelve histories before their model. Every step has a
-literal expected admission, reason, observation and complete state. State rows
-are factored under `shapes`, in the fixed order `handles, storage, pins, loans`:
-
-| Column | Row fields |
-| --- | --- |
-| handles | slot, object |
-| storage | object, place, word |
-| pins | token, object, place |
-| loans | loan, object, place, optional pin token |
-
-All rows are sorted by their first field. A refused operation preserves the
-entire state and has no observation. Invalid fixture opcodes/shapes are tool
-errors; they are not successful negative cases. Histories initialize one or
-two objects at `p0`/`p1`; each contains 7 and has handle `a`/`b`.
-
-The instructions and reasons are fixture vocabulary only. These informed
-controls are not blinded holdouts, compiler evidence, an inference algorithm,
-an OS adapter, a native no-copy promise or a proof of soundness. Actual Source,
-Core and native support must be qualified separately before adopting contracts.
-
-The first finite model matches all 78 checkpoints and detects eleven targeted
-implementation faults. Four regression groups cover exact observations, model
-crashes, malformed fixtures and optimized-Python qualification. Its constructor
-imports no answer data. The first source freeze is `7cbbb0caf`.
+Run from the repository root with the project’s Python 3.11+ environment and Git history containing
+`7cbbb0caf` and `b25405cec`. The first command tests the model and checker,
+including detection of an erased observation under `python -O`.
 
 ```sh
 python3 -m unittest discover -s tests -p 'test_pinning_contracts.py' -v
-python3 tests/value_contracts/pinning/check.py --report /tmp/vive-pinning.json
+reports=$(mktemp -d)
+python3 tests/value_contracts/pinning/check.py --report "$reports/pinning.json"
 ```
 
-Use a new report path. The CLI verifies frozen Git data, keeps report creation
-exclusive, and reports whether its listed sources are committed and clean.
-Independent static review accepted the original observations but identified
-missing loan-only destruction, already-borrowed handle transfer and independent
-loan/unpin cases. Add those separately before claiming that coverage.
+Expect four passing tests and a report with `status` set to
+`passed-model-only`. The runner verifies both frozen inputs against Git and
+writes to a new path. In the JSON, `observations` records each step and
+`controls` gives the first mismatch for each deliberately introduced fault.
+`post_model_holdouts` contains the results for the later histories. Check
+`source_revision` and `sources_committed_and_clean` before citing the run.
+The latter covers the listed `source_paths`, including this guide.
+[Report runner](check.py) · [Regression tests](../../test_pinning_contracts.py)
 
-Post-freeze clarifications: handle transfer does not relocate the referenced
-object's storage. `live-access` means any live pin or loan on that object.
-Explicit unpinning before destruction is this fixture's chosen protocol.
-A loan with no named pin dependency permits unpinning while the loan itself
-continues to prevent relocation, writes and destruction. Multiple simultaneous
-pin tokens for one object remain outside the reported coverage.
+## Trace a handle transfer and a relocation
 
-The three informed post-model additions were frozen at `b25405cec` after the
-baseline model `e1a46765e`. Their nineteen checkpoints now pass and distinguish
-three additional targeted faults. The report keeps the original 78 and later
-19 separate. These are not blinded or preimplementation baseline observations.
+In `VCPIN-001-handle-and-place`, handle `a` names object `A` at place `p0`.
+A loan observes the triple `[object, place, word]`. Follow the two observations
+in the [original history](cases.json).
+
+| Instructions | Handle | Observation |
+| --- | --- | --- |
+| Pin `A` with token `P`, move the handle from `a` to `c`, then borrow through `c` using `P`. | `c` | `["A", "p0", 7]` |
+| End the loan, release `P`, relocate `A` to `p2`, then borrow through `c` again. | `c` | `["A", "p2", 7]` |
+
+A loan captured *before* a handle transfer can still observe its object.
+`VCPIN-013-borrowed-handle-transfer` borrows through `a`, transfers the
+handle to `c` and observes `["A", "p0", 7]` through the original loan.
+[Additional histories](holdouts.json)
+
+## Read a history
+
+Each history starts with handle `a` for `A` at `p0` and optionally `b` for
+`B` at `p1`. Both words start at `7`. In `VCPIN-006-exact-pin-origin`,
+a loan of `A` using `B`'s pin is refused with `pin-origin` even though the
+words match.
+
+| Instruction | Rule in the fixture |
+| --- | --- |
+| `move-handle source target` | Transfer the handle to a vacant slot. Pins and loans keep their object and place. |
+| `pin handle token` / `unpin token` | Pin the object's current place. Release the token once every loan naming that token has ended. |
+| `borrow handle loan token` | Capture the object's identity and place. A named token must pin that object there. A `null` token gives the loan an independent lifetime. |
+| `observe loan` / `drop-loan loan` | Read the captured object, place and current word, or end that single loan. |
+| `write handle word` | A pin alone permits writes. A live loan on the object prevents them. |
+| `relocate handle place` / `drop handle` | Release all pins and loans on the object before moving or destroying its storage. Relocation also requires a vacant place. |
+
+A step is `[instruction, admitted, reason, value, shape]`. A refusal sets a
+reason, returns `null` and preserves the complete state. Look up `shape`
+in `shapes` using `snapshot_fields` for column order. Each column contains
+rows sorted by their first field.
+
+| Column | Row |
+| --- | --- |
+| `handles` | `[slot, object]` |
+| `storage` | `[object, place, word]` |
+| `pins` | `[token, object, place]` |
+| `loans` | `[loan, object, place, token]`, with `null` for an independent loan |
+
+## Evidence and scope
+
+The original expectations were frozen before model `e1a46765e`. Independent
+review informed the later cases for transferring a borrowed handle, preventing
+destruction while an independent loan is live and releasing a pin while an independent loan
+stays live. See the [recorded summary](../../../docs/research/results/value-contracts/pinning/summary.json)
+and [research guide](../../../docs/research/pinning-and-duty-controls.md).
+
+| Input | Freeze | Histories | Checked steps | Faults detected |
+| --- | --- | ---: | ---: | ---: |
+| [Original](cases.json) | `7cbbb0caf` | 12 | 78 | 11 |
+| [Added after model review](holdouts.json) | `b25405cec` | 3 | 19 | 3 |
+
+The [checker](../history_check.py) compares the [model](model.py) against
+literal outcomes and states. Malformed fixtures and model crashes fail the
+run. Keep new expectations independent of the model and freeze additions
+separately so the original results remain reproducible.
+
+The observations establish what happens to named places in these finite
+histories. Multiple pins on one object, arbitrary aliases, concurrent access
+and physical addresses in native code require separate evidence.
