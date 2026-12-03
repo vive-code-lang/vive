@@ -28,10 +28,10 @@ private theorem take {a : Thread} (simple : a.eligible) (ran : advance p cfg pol
     · contradiction
     cases ran
     exact Confluence.replayed ok before other
-  · simp only [advance,Interleaving.hit pc] at ran ⊢
+  · simp only [advance,pc] at ran ⊢
     cases ran
     simp [Thread.write,pc,Confluence.record,Confluence.apply]
-  · simp only [advance,Interleaving.hit pc] at ran ⊢
+  · simp only [advance,pc] at ran ⊢
     cases before : Confluence.fork p policy a n <;> simp only [before,Except.map] at ran
     · contradiction
     cases ran

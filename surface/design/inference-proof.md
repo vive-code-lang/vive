@@ -126,6 +126,18 @@ helper results. [Source position](../../proofs/lean/ViveProofs/Inference/Headers
 [Resource and finalizer](../../proofs/lean/ViveProofs/Inference/Discovery/Views.lean) ·
 [S-MODULE-023](../spec/SPEC.md#s-module-023)
 
+Before checking a body, the compiler needs its result type. A result
+inferred without an inherited signature must be scalar, and every
+parameter must have a known scalar type. Each omitted private view in
+an eligible header needs a known resource with the finalizer above.
+For legal distinct headers in the source profile, `contracts_iff`
+proves these exact conditions in terms of the declared and forced
+position types after discovery. Once the contract is ready, processing
+other bodies preserves its readiness. For every ordinary name outside
+the instance namespace, `checkProgram_policy` proves the emitted
+signature satisfies the two policies after successful elaboration,
+including for bodies outside this profile. [Admission decision](../../proofs/lean/ViveProofs/Inference/Persistence/Admission.lean) · [Emitted contracts](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
+
 The ordinary body solver then checks operation restrictions. In the
 scalar expression grammar, `infer_ground_iff` connects this solver to
 source equations and operator demands. `return_iff` includes the

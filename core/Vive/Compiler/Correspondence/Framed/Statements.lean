@@ -43,6 +43,28 @@ private def physical (site : Site) (ok : Bool) (items : List Output) : Read Unit
   publish site saved
   finish site ok
 
+private def stageReturn (destinations : List String) (exprs : List Expr) : Read (List Publication) := do
+  let mut saved := #[]
+  let mut reads := #[]
+  let mut later := exprs.countP mayWrite
+  for (dst, e) in destinations.zip exprs do
+    if mayWrite e then later := later - 1
+    let ty := (← typeOf dst).getD "word"
+    if let .name token := e then
+      if (← name token.text) == dst then
+        let held ← hold e dst (later > 0)
+        reads := reads.push held
+        if held.saved != dst then saved := saved.push (Publication.mk dst held.saved (ty != "word"))
+        continue
+    if destinations.length == 1 || Surface.Frame.isBorrowedPlace (ty.splitOn "@").head! then
+      discard <| value e (some dst)
+    else
+      let temp ← temporary (Surface.Frame.callPlaceType ty id)
+      let src ← value e (some temp)
+      saved := saved.push (Publication.mk dst src (ty != "word"))
+  consumes reads.toList
+  return saved.toList
+
 private def logicalExit (site : Site) (ok : Bool) (exprs : List Expr) : Read Unit := do
   let some exits := (← read).source.body.logical | throw "expected logical return"
   if exprs.isEmpty then return ← finish site ok
@@ -56,17 +78,7 @@ private def logicalExit (site : Site) (ok : Bool) (exprs : List Expr) : Read Uni
       for (dst, src) in destinations.zip actual.val do
         if dst != src then effect site "set" [dst, src]
       return ← finish site ok
-  let saved ← (destinations.zip exprs).filterMapM fun (dst, e) => do
-    if let .name token := e then
-      if (← name token.text) == dst then return none
-    let ty := (← typeOf dst).getD "word"
-    if destinations.length == 1 || Surface.Frame.isBorrowedPlace (ty.splitOn "@").head! then
-      discard <| value e (some dst)
-      return none
-    let temp ← temporary (Surface.Frame.callPlaceType ty id)
-    let src ← value e (some temp)
-    return some (Publication.mk dst src (ty != "word"))
-  publish site saved
+  publish site (← stageReturn destinations exprs)
   finish site ok
 
 private def localPlace (x : Local) : Read Unit := do

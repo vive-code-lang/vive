@@ -30,7 +30,7 @@ def Arms.enter (arms : Arms) (dest : Fin arms.size → Destination) (e : Edges) 
 
 def Arms.branch (arms : Arms) (subject : Scalar) (out : Edges) (enter : Fin arms.size → Destination) :
     Reify (arms.subject subject) (arms.enter enter out) :=
-  Reify.value subject (f := arms.route) fun vars f w => do
+  Reify.value subject (f := arms.route) (fun _ => rfl) fun vars f w => do
     match w with
     | none => return ⟨.answer none,fun _ _ => rfl⟩
     | some ws =>

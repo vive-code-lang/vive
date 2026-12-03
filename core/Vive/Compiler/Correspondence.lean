@@ -119,6 +119,7 @@ private def lexical (catalog : Catalog) (graph : Checked) (named : Selection.Nam
   | .ok _ => proved ["Lexical.ProgramCertificate.emits_iff","Lexical.ProgramCertificate.observe"]
     ["Each finite lexical result or refusal is possible exactly when the selected Reference worker returns it",
      "Records concatenate fields in declaration order. Tagged values carry the active payload and zero padding",
+     "Postfix propagation forwards the exact error immediately, padding it for the enclosing Result",
      "Statement matches, pattern bindings and record unpacking evaluate the subject once and snapshot the chosen fields",
      "Domain checks, mutable bindings, lexical scopes, branches and loops follow the resolved statements",
      "Counted loops capture the endpoint once and visit consecutive indices below it until exhaustion or an early exit",
@@ -266,8 +267,10 @@ private def framed {v : Selection.Validation src linked graph named root}
   let status := match Framed.certify cert with
     | .ok _ =>
       proved ["Framed.Body.source","Framed.Certificate.replaces","Framed.Certificate.framed",
-        "Framed.Certificate.run","Frame.Expansion.operands","Frame.Expansion.word","Frame.Predicate.Valid.branch"]
+        "Framed.Certificate.run","Framed.Certificate.traversals","Framed.rangeHead_written",
+        "Frame.Expansion.operands","Frame.Expansion.word","Frame.Predicate.Valid.branch"]
         ["Every retained framed worker has an independent interpretation from its whole block of source tokens",
+         "Each written for header in the active lexical body corresponds in order to a checked typed traversal",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
         ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",
          "Expression parsing, types, record layouts and named Core primitive resolution",

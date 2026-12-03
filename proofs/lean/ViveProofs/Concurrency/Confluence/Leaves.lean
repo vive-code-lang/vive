@@ -16,7 +16,7 @@ def instruction : Instr → Bool
 
 def Thread.eligible (a : Thread) := a.frame.proc.code[a.frame.pc]?.any instruction
 
-private def child (p : Checked) (s : Slots) (arm : Parallel.Arm) : Result Machine.Frame := do
+def child (p : Checked) (s : Slots) (arm : Parallel.Arm) : Result Machine.Frame := do
   let q ← Machine.findProc p arm.name
   return Machine.frame q (Interleaving.gather s arm)
 

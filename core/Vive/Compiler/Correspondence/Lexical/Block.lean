@@ -47,18 +47,20 @@ def save (fresh : Bool) (name : String) (vars : Scope α) : Option α → Flow �
   | none => .inr (.answer none)
   | some w => .inl (if fresh then (.named name,w) :: vars else vars.assign (.named name) w)
 
+def publishNow (ws : Packet) : α ⊕ Signal := .inr (.answer (some ws))
+
 def enter (fresh : Bool) (name : String) (d : Shape) (e : Scalar) (vars : Scope) : Computation Flow :=
-  ((e.restrict d).value vars).bind fun v => .done (save fresh name vars v)
+  ((e.restrict d).value vars).handle (save fresh name vars) publishNow
 
 def decideBranch (vars : Scope) : Option UInt64 → Choice
   | none => .inr (.answer none)
   | some b => .inl (if b = 1 then .inl vars else .inr vars)
 
 def choice (cond : Scalar) (vars : Scope) : Computation Choice :=
-  (cond.eval vars).bind fun v => .done (decideBranch vars v)
+  (cond.eval vars).handle (decideBranch vars) publishNow
 
 def returnValue (e : Option Scalar) (vars : Scope) : Computation Flow :=
-  (e.elim (.done none) (Scalar.value vars)).bind fun v => .done (.inr (.answer v))
+  (e.elim (.done none) (Scalar.value vars)).handle (fun v => .inr (.answer v)) publishNow
 
 def after (a b : Action) : Action := a.seq (.cases b (.pure Sum.inr))
 
@@ -86,7 +88,7 @@ def route (arms : Arms) (vars : Scope) : Option Packet → arms.Choice
     | some i => .inl (i,arms[i].scope ws vars)
 
 def subject (arms : Arms) (arg : Scalar) (vars : Scope) :=
-  (arg.value vars).bind fun xs => .done (arms.route vars xs)
+  (arg.value vars).handle (arms.route vars) publishNow
 
 def handler (arms : Arms) (bodies : Fin arms.size → Action) (i : Fin arms.size) :=
   (bodies i).seq (.pure (Flow.remove arms[i].names.length))
@@ -105,7 +107,7 @@ def captured (name : String) (zero : α) (vars : Scope α) : Option α → Flow 
   | some bound => .inl ((.named name,zero)::(.cursor,zero)::(.limit,bound)::vars)
 
 def setup (name : String) (bound : Scalar) (vars : Scope) : Computation Flow :=
-  (bound.eval vars).bind fun value => .done (captured name [0] vars (Packet.atom value))
+  (bound.eval vars).handle (fun value => captured name [0] vars (Packet.atom value)) publishNow
 
 def condition := Scalar.compare .less (.var .cursor) (.var .limit)
 
@@ -116,7 +118,7 @@ def move (name : String) (vars : Scope α) : Option α → Flow α
   | some i => .inl ((vars.assign (.named name) i).assign .cursor i)
 
 def advance (name : String) (vars : Scope) : Computation Flow :=
-  (increment.eval vars).bind fun value => .done (move name vars (Packet.atom value))
+  (increment.eval vars).handle (fun value => move name vars (Packet.atom value)) publishNow
 
 def finish : Flow → Flow
   | .inr (.again vars) => .inl vars

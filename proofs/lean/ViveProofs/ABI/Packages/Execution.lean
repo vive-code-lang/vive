@@ -95,8 +95,10 @@ namespace Call
 open Vive.Compiler.ValueABI.Results (OnSuccess conditional)
 variable {p : Emitted c header} (cert : Call p input)
 
-def results := conditional cert.source cert.origin.proc c.schema.shape p.output
-  c.schema.parameters.valid p.result.valid cert.origin.physical
+def results (hints : Vive.Compiler.ValueABI.Results.Hints := fun _ => .error "missing retained declaration") :=
+  let helpers := Vive.Compiler.ValueABI.Results.contracts cert.source request.name hints
+  conditional cert.source cert.origin.proc c.schema.shape p.output c.schema.parameters.valid p.result.valid
+    cert.origin.physical helpers
 
 theorem canonical (proof : ∀ w, c.schema.shape.legal w 0 →
     OnSuccess cert.source cert.origin.proc c.schema.shape.width p.output w)

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Computation
+import Vive.Compiler.Correspondence.Lexical.Propagation
 import Vive.Compiler.Correspondence.Lexical.Pattern
 import Vive.Compiler.Correspondence.SignedWord.Operations
 
@@ -82,6 +82,7 @@ inductive Scalar where
   | invoke (name : String) (args : List Scalar)
   | tuple (args : List Scalar)
   | variant (tag width : Nat) (args : List Scalar)
+  | propagate (contract : Propagation) (arg : Scalar)
   | project (part : Projection) (x : Scalar)
   | update (part : Projection) (x replacement : Scalar)
   | withVar (name : Binding) (value body : Scalar)
@@ -105,6 +106,7 @@ def Scalar.value (vars : Scope) : Scalar → Computation (Option Packet)
   | .tuple args => Scalar.operands vars args
   | .variant tag cap args => (Scalar.operands vars args).thenSome fun xs =>
     .done (some (Packet.pack cap tag.toUInt64 0 xs))
+  | .propagate contract arg => (value vars arg).thenSome contract.apply
   | .project p arg => (value vars arg).thenSome fun x => .done (some (p.get x))
   | .update p arg rhs => (value vars arg).thenSome fun x =>
     (value vars rhs).thenSome fun r => .done (some (p.set x r))
@@ -119,6 +121,18 @@ def Scalar.operands (vars : Scope) : List Scalar → Computation (Option Packet)
 end
 
 def Scalar.eval (vars : Scope) (e : Scalar) := (e.value vars).asWord
+
+theorem Scalar.propagate_ok {p : Propagation} {arg : Scalar} (ok : p.source.contains xs)
+    (source : (arg.value vars).Run log (some (Packet.pack p.incoming 0 0 xs))) :
+    ((arg.propagate p).value vars).Run log (some xs) := by
+  rw [←List.append_nil log]
+  exact source.bind (by simp [p.success ok])
+
+theorem Scalar.propagate_error {p : Propagation} {arg : Scalar} (ok : p.error.contains xs)
+    (source : (arg.value vars).Run log (some (Packet.pack p.incoming 1 0 xs))) :
+    ((arg.propagate p).value vars).Early log (Packet.pack p.outgoing 1 0 xs) := by
+  rw [←List.append_nil log]
+  exact source.bind_early (by simp only [Option.elim_some,(p.failure ok).1]; exact .here)
 
 def Scalar.cast (fromSigned : Bool) (toDomain : Domain) (e : Scalar) :=
   let inner := if fromSigned = toDomain.signed then e else e.restrict (.atom .nonnegative)
@@ -169,8 +183,10 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     let d ← scalarDomain types fn op.toSite
     return .restrict d (.binary op.text lhs rhs d.signed)
   | .propagate _ arg =>
-    if types.isOutcome (← typeOf fn arg.site) then throw "expected early outcome propagation"
-    read types fn arg
+    let t ← typeOf fn arg.site
+    let expr ← read types fn arg
+    if types.isOutcome t then return .propagate (← Propagation.read types t fn.result) expr
+    return expr
   | .field root name =>
     let p ← Projection.field types (← typeOf fn root.site) name.text
     return .project p (← read types fn root)
