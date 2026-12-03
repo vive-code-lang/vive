@@ -1,9 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.SearchWindow
 import ViveProofs.Libraries.Bytes
+import ViveProofs.Libraries.WordMap
 
 /-!
 # Functional specifications of authored libraries
+
+For S-LIBRARY-032 and S-LIBRARY-035, `Libraries.WordMap.certify`
+checks lookup, membership, length, usable capacity, emptiness and
+release. `WordMap.Table.get` scans the occupied key/value pairs. The
+selected hash probe calculates the same lookup on a valid backing
+with unique reachable keys and spare capacity. See `checks/WordMap.lean`
+for a client of the public provider bindings.
 
 For S-LIBRARY-042, `ViveProofs.Libraries.Bytes.certifyFill` and
 `certifyReverse` inspect the actual selected byte editing loops. They

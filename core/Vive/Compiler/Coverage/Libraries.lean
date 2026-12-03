@@ -5,6 +5,7 @@ import Vive.Core.Reference.Library.Search.Window.Adapter
 import Vive.Core.Reference.Library.Bytes.Fill
 import Vive.Core.Reference.Library.Bytes.Reverse
 import Vive.Core.Reference.Library.Bytes.Order.Read
+import Vive.Core.Reference.Library.WordMap.Read
 
 namespace Vive.Compiler.Coverage
 open Core Reference.Library ProofReport
@@ -79,6 +80,30 @@ private def byteRead (p : Checked) (proc : CheckedProc) : Option Value := do
       ["The Boolean result is true exactly when the lengths and all corresponding bytes match"]
   none
 
+
+private def mapClaim : WordMap.Query → String
+  | .len => "Returns Ok with the exact number of occupied buckets"
+  | .capacity => "Returns Ok with the usable capacity, the bucket count minus its integer quarter"
+  | .isEmpty => "Returns Ok(true) exactly when the map contains zero entries"
+  | .get => "Returns Ok with the stored value, including zero, or Err(0) on a miss"
+  | .contains => "Returns Ok(true) exactly when the requested key is stored"
+  | .release => "Returns Ok(0), consumes the owner and subtracts its backing size from held memory"
+
+private def wordMap (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordMap.Query.all do
+    if let some d := WordMap.Inspect.certify? p proc q then
+      let rule := if q == .contains || q == .isEmpty then "S-LIBRARY-035" else "S-LIBRARY-032"
+      let ns := "Vive.Core.Reference.Library.WordMap."
+      let extra := if q == .release then ["Preserves all other memory fields"]
+        else ["Preserves the map, any query key, and all memory including allocation counters"]
+      let spec := proved [ns ++ "Read.executes",ns ++ "Table.Unique.lookup",ns ++ "Table.Valid.terminal"]
+        (mapClaim q :: extra)
+        ["Word map in the representation of Table.owner with Table.Valid, and vacant output slots",
+         "Bucket count zero or power of two from 8 to 2^63, load at most three quarters, unique keys and no holes before a resident on its probe path"]
+      let cost := s!"{d.cost.fixed} + {d.cost.rate} per skipped bucket"
+      return operation rule ("hashmap." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
 /-- Functional specifications are identified by their checked effect
     on the public parameters, independent of the worker's spelling. -/
 def librarySemantics (p : Checked) (proc : CheckedProc) : Option Value :=
@@ -86,5 +111,6 @@ def librarySemantics (p : Checked) (proc : CheckedProc) : Option Value :=
   | some Ty.span => search p proc
   | some Ty.mutbytes => byteEdit proc
   | some Ty.bytes => byteRead p proc
+  | some (.named "HashMap" _) | some (.ref (.named "HashMap" _)) => wordMap p proc
   | _ => none
 end Vive.Compiler.Coverage
