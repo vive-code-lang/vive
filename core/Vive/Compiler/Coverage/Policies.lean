@@ -38,8 +38,11 @@ theorem callPolicy_iff {report : Value} (run : callPolicy graph root policy = .o
     · rename_i denied
       simp only [pure_bind] at run
       obtain ⟨_,_,run⟩ := Result.bind_ok run
-      split at run <;> cases Except.ok.inj run <;>
-        change (some (Value.string "unsupported") = some (.string "proved")) ↔ _ <;> simp [denied]
+      split at run <;> cases Except.ok.inj run
+      · change (some (Value.string "refuted") = some (.string "proved")) ↔ _
+        simp [denied]
+      · change (some (Value.string "unsupported") = some (.string "proved")) ↔ _
+        simp [denied]
     · cases Except.ok.inj run
       change (some (Value.string "proved") = some (.string "proved")) ↔ _
       simp_all
