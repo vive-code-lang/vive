@@ -9,7 +9,7 @@ def CheckedProc.reachableMask (p : CheckedProc) : Result (Array Bool) :=
 
 /-- A foreign driver has no Vive instructions. Its scoped callback still
     contributes a call edge for specialization, fault effects and linkage. -/
-private def CheckedProc.bodyFlow (p : CheckedProc) : Result ProcFlow :=
+def CheckedProc.bodyFlow (p : CheckedProc) : Result ProcFlow :=
   if p.decl.nativeLeaf.isSome || p.decl.isMethod then .ok ⟨#[], p.decl.callback.toList, p.code.isEmpty⟩
   else p.graph.flow.get
 

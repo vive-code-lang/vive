@@ -95,6 +95,41 @@ These results require allocated indices, a well-formed starting store and
 normalized numeric requirements. The empty store and initial requirements
 satisfy those conditions. The proved operations preserve them.
 
+## Which functions need spawn authority?
+
+Follow the calls from a function until you reach a task scope, a declaration
+annotated `!{spawn}` or an imported signature with that effect. A function
+needs spawn authority exactly when such a path exists in the checked graph.
+Two mutually recursive helpers therefore have the same requirement. A cycle
+with no path to a spawn requirement needs none. Only private functions with
+an omitted annotation can acquire the effect by inference. A public function
+that needs spawn authority must declare `!{spawn}`. [S-EFFECT-001](../spec/SPEC.md#s-effect-001)
+
+[`inferred`](../../proofs/lean/ViveProofs/Effects/Spawn.lean) proves that the
+worklist terminates with exactly these names. [`check_eq`](../../proofs/lean/ViveProofs/Effects/Bounds.lean)
+identifies the first declaration violating its bound, in declaration order.
+On success, [`functions` and `signature`](../../proofs/lean/ViveProofs/Effects/Results.lean)
+give the exact requirement in the returned bodies and signature table.
+[`Visibility.public_iff`](../../proofs/lean/ViveProofs/Effects/Visibility.lean)
+identifies the linker's public names from the declarations of every module.
+[`public_bound`](../../proofs/lean/ViveProofs/Effects/Frontend.lean) follows
+each originally public function through projection expansion and admission.
+It can become a private worker in the linked graph. Its resolved declaration
+still has to carry the authority that its checked body needs.
+
+A forwarding declaration such as `pub run = lib.work();` inherits the
+target's result and effect annotation. [`Forward.collect_iff`](../../proofs/lean/ViveProofs/Effects/Memo.lean)
+proves the linker resolves all requests exactly when each has a finite
+chain of valid forwards. [`Forward.cycle`](../../proofs/lean/ViveProofs/Effects/Forward.lean)
+rules out cyclic aliases. [`Forward.linked`](../../proofs/lean/ViveProofs/Effects/Origins.lean)
+identifies the original declaration at the end of the chain whose effect
+tokens reach the alias. This includes the distinction between omission
+and `!{}`. The function still calls its immediate target.
+
+The effect check takes the recorded calls and direct task flags as inputs.
+Worker capture, dispatch and scheduler progress have separate rules.
+See the [recursive helper example](../tests/component/test_spawn_authority.py).
+
 ## Proof for one source body
 
 Run `./dev coverage FILE --entries` from the repository root. For a

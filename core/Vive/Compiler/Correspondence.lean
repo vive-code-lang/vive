@@ -1,9 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed
 import Vive.Compiler.Correspondence.Whole
+import Vive.Compiler.Correspondence.Iteration.Report
 import Vive.Compiler.Correspondence.Move
 import Vive.Compiler.Correspondence.Progress
+import Vive.Compiler.Correspondence.Scheduling
 import Vive.Compiler.Correspondence.Unpack
+import Vive.Compiler.Correspondence.Marked.Report
 import Vive.Compiler.ProofReport
 import Vive.Surface.Annotation
 
@@ -133,7 +136,7 @@ private def sourceClaims (transitive : Bool) (source : Result Authored) (input g
         if transitive then expanded true else match Values.certify c input graph named q with
           | .ok _ => expanded false
           | .error e => bad e
-    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: rows
+    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: rows ++ Marked.claims c q
   | .ok (.framed s) =>
     if let .error e := Frame.contract s q then return ("sourceContract",fail e) :: bad e
     let sig := match checks.types with
@@ -204,6 +207,30 @@ private def whole {v : Selection.Validation src linked graph named root}
     ("framed",encode framed),("values",encode values),("generated",encode generated),
     ("core",encode core),("providers",encode foreign)])])
 
+private def schedule {v : Selection.Validation src linked graph named root}
+    (d : Proc) (cert : Whole.Certificate catalog v) : List (String × Value) :=
+  let assumptions := ["Source expansion and selection as in sourceProgram. Common inputs, grants, run options and policy",
+    "Matching launch decisions and replies from corresponding native leaves, including waits",
+    "Observations erase program counters and fault messages"]
+  let replay := proved ["Scheduling.stock_equivalent","Scheduling.hosted_equivalent","Scheduling.recording_stock","Scheduling.recording_driven"]
+    ["Every finite Reference schedule in either graph has a schedule in the other with the same actions, worker paths and intermediate states",
+     "A tick can be repeated or omitted for unconditional jumps. The ticks of all other actions agree, including waits, cancellation polls and joins",
+     "The trace preserves memory, leases, grant and bank state, pending workers, provider state and the first failed visit"]
+    assumptions
+  let (clock,actions) := match Scheduling.certify cert.meaning graph root with
+    | .ok _ =>
+      let exact_ := proved ["Scheduling.stock_clock","Scheduling.hosted_clock","Scheduling.schedule","Scheduling.hosted","Scheduling.execute"]
+        ["At the same ticks, both graphs select the same worker actions, including forks, joins, provider waits and cancellation polls",
+         "The frame data, saved callers, memory, grants, banks, protocols and host state agree after each visit",
+         "At each fuel budget, the built-in Reference runner has the same result, including fuel exhaustion"] assumptions
+      (exact_,replay)
+    | .error e =>
+      let act := match Scheduling.certify cert.meaning graph root .actions with
+        | .error reason => unsupported d reason
+        | .ok _ => replay
+      (unsupported d e,act)
+  [("sourceSchedule",clock),("sourceInterleaving",actions)]
+
 structure Reader where
   packageInput : Bool
   catalog : Catalog
@@ -216,15 +243,19 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
   unless q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone do
     let no := unsupported q.decl "requires a concrete local procedure"
     return [("sourceEvaluation",no),("sourceOwnership",no),("selectedLink",no),("sourceProgram",no)]
-  let report_ := fun link program all =>
-    ("selectedLink",link) :: ("sourceProgram",program) ::
+  let scheduled := graph.procs.any (fun body => Parallel.hasGate body || Capabilities.usesSchedule body)
+  let report_ := fun link program all (extra : Option (List (String × Value))) =>
+    [("selectedLink",link),("sourceProgram",program)] ++
+      (if scheduled then extra.getD [("sourceSchedule",program),("sourceInterleaving",program)] else []) ++
       sourceClaims all (catalog.retained q.decl.name) input graph named q checks
   match Selection.validate src input graph named q.decl.name with
-  | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false
+  | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false none
   | .ok validation =>
     match Whole.certify catalog validation with
-    | .error e => return report_ (selected packageInput) (unsupported q.decl e) false
-    | .ok cert => return report_ (selected packageInput) (whole cert) true
+    | .error e => return report_ (selected packageInput) (unsupported q.decl e) false none
+    | .ok cert =>
+      let extra := if scheduled then some (schedule q.decl cert) else none
+      return report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert
 
 def report (files : Option Source.Files) (input : Checked) : Reader :=
   let catalog := match files with

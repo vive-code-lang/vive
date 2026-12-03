@@ -70,6 +70,27 @@ theorem LocatedStream.tokens (s : LocatedStream mode site source ts) :
   have present := all t m
   exact ⟨fun eq => Lexeme.not_eof (eq ▸ present.form), present⟩
 
+theorem LocatedStream.eof_at (s : LocatedStream mode site source ts) {i : Nat} (at_ : ts[i]? = some t) :
+    t.text = "<eof>" ↔ i + 1 = ts.length := by
+  obtain ⟨body, rfl, all⟩ := s
+  have inside := (List.getElem?_eq_some_iff.mp at_).1
+  simp only [List.length_append, List.length_singleton] at inside ⊢
+  by_cases last : i = body.length
+  · subst i
+    simp at at_
+    cases at_
+    simp [Site.token]
+  · have before : i < body.length := by omega
+    have seen : body[i]? = some t := by simpa [List.getElem?_append, before] using at_
+    have member := List.mem_of_getElem? seen
+    have no : t.text ≠ "<eof>" := fun eq => Lexeme.not_eof (eq ▸ (all t member).form)
+    simp [no, last]
+
+theorem LocatedStream.back (h : LocatedStream mode site src (Array.toList ts)) :
+    ts.back?.map (·.text) = some "<eof>" := by
+  rw [←Array.getLast?_toList, h.tokens.1]
+  rfl
+
 private theorem LocatedStream.next (best : Longest ((select mode c cs).form mode c) (c :: cs) piece rest)
     (live : piece ≠ []) (tail : LocatedStream mode (advance site piece) rest ts) :
     LocatedStream mode site (c :: cs) ((select mode c cs).keep site piece ++ ts) := by
@@ -114,6 +135,20 @@ theorem lex_located (h : lex path source line = .ok ts) :
 
 theorem lexMixed_located (h : lexMixed path source line = .ok ts) :
     LocatedStream true (.atPosition line 1) source.toList ts.toList := (lexMixed_ok_iff.mp h).locations
+
+theorem lex_back (h : lex path source line = .ok ts) : ts.back?.map (·.text) = some "<eof>" :=
+  (lex_located h).back
+
+theorem lexMixed_back (h : lexMixed path source line = .ok ts) : ts.back?.map (·.text) = some "<eof>" :=
+  (lexMixed_located h).back
+
+theorem lex_eof_iff (h : lex path source line = .ok ts) {i : Nat} (at_ : ts[i]? = some t) :
+    t.text = "<eof>" ↔ i + 1 = ts.size :=
+  (lex_located h).eof_at (by simpa using at_)
+
+theorem lexMixed_eof_iff (h : lexMixed path source line = .ok ts) {i : Nat} (at_ : ts[i]? = some t) :
+    t.text = "<eof>" ↔ i + 1 = ts.size :=
+  (lexMixed_located h).eof_at (by simpa using at_)
 
 theorem lex_member (h : lex path source line = .ok ts) (m : t ∈ ts.toList) :
     t.text = "<eof>" ∨ Lexeme false t.text.toList := (lex_located h).member m

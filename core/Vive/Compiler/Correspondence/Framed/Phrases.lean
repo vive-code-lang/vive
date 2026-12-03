@@ -1,0 +1,190 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Rows
+import Vive.Surface.Frame.Operands
+import Vive.Source.Instruction
+
+/-! Statement syntax for a physical proc or a logical fn. The expression
+    parser reads operands in the source place scope. Its results here
+    contain the operands and lexical successors before any instruction,
+    temporary or recovery label has been emitted. -/
+namespace Vive.Compiler.Correspondence.Framed
+open Vive.Surface
+
+inductive Suffix where
+  | edge (route : Core.Check.Continuation)
+  | either
+  | retry
+
+inductive Policy where
+  | infer
+  | invoke
+  | isolated
+  | permit (items : List String)
+
+structure Operation where
+  policy : Policy
+  target : String
+  operands : List String
+
+structure Local where
+  token : Token
+  ty? : Option String
+  initial : Option Expr
+
+inductive Value where
+  | scalar (expr : Expr)
+  | moved (place : String)
+
+structure Output where
+  target : Option String
+  value : Value
+
+inductive Statement where
+  | locals (items : List Local)
+  | write (to_ : Expr) (value : Expr)
+  | assign (place : Token) (introduced : Bool) (expr : Expr)
+  | exit (success : Bool) (items : List Output)
+  | returnValues (success : Bool) (values : List Expr)
+  | operation (op : Operation) (suffix : Suffix)
+  | cleanup (op : String) (places : List String)
+  | goto (label : String)
+  | guard (conditions : List Expr) (suffix : Suffix)
+  | transfer (leave : Bool)
+
+structure SyntaxContext where
+  path : String
+  logical : Bool
+  places : Std.HashSet String
+
+def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
+  let tokens := words.tokens.toArray
+  let eof := (tokens.back?.getD default).toSite.token "<eof>"
+  {path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places, logicalFrame := ctx.logical}
+
+def Phrase.read (ctx : SyntaxContext) (words : Phrase) (reader : Parse α) : Except String α := do
+  let (value, rest) ← Pass.finish reader (words.cursor ctx)
+  if rest.pos = words.length then return value
+  let token := rest.tokens[rest.pos]?.getD rest.tokens.back!
+  failAt ctx.path token.toSite "S_SYNTAX" s!"unconsumed token '{token.text}'"
+
+/-- The operand reader starts at the recorded phrase and must consume
+    all of it before the surrounding statement can be interpreted. -/
+theorem Phrase.read_iff (reader : Parse α) (words : Phrase) :
+    words.read ctx reader = .ok value ↔
+      ∃ rest, reader (words.cursor ctx) = .ok value rest ∧ rest.pos = words.length := by
+  unfold Phrase.read
+  cases h : reader (words.cursor ctx) with
+  | error => simp [Pass.finish, h, bind, Except.bind]
+  | ok x rest =>
+    by_cases full : rest.pos = words.length <;>
+      simp [Pass.finish, h, full, failAt, and_assoc, EStateM.Result.ok.injEq, bind, Except.bind, pure, Except.pure]
+
+private def named : Parse Token := do
+  let t ← take
+  let text := Frame.symbolText t
+  unless Identifier.valid text (allowHyphen := true) do syntaxError t "expected a physical symbol"
+  return {t with text}
+
+private def commaList (p : Parse α) : Parse (List α) := do
+  let mut xs := #[← p]
+  while ← accept "," do xs := xs.push (← p)
+  return xs.toList
+
+private def locals (logical : Bool) : Parse Statement := do
+  let group := do
+    let mut places := #[← named]
+    discard <| accept "?"
+    if logical then
+      while ![":", ",", "<eof>", "="].contains (← peek).text do places := places.push (← named)
+    let ty? ← if ← accept ":" then some <$> Frame.parseWord [",", "="] else pure none
+    let initial ← if places.size == 1 && (← accept "=") then some <$> expression else pure none
+    return places.toList.map (fun n => Local.mk n ty? initial)
+  return .locals (← commaList group).flatten
+
+private def output : Parse Output := do
+  let target ← if (← peekAt 1).text == "=" then do
+    let dst ← named
+    expect "="
+    pure (some dst.text)
+  else pure none
+  let value ← if (← peek).text == "move" && (← peekAt 1).text == "(" then do
+    discard take
+    expect "("
+    let src ← named
+    expect ")"
+    pure (Value.moved src.text)
+  else Value.scalar <$> expression
+  return ⟨target, value⟩
+
+private def exit : Parse Statement := do
+  let arm ← take
+  unless ["ok", "err"].contains arm.text do syntaxError arm "expected a frame exit"
+  let items ← if (← accept "(") && !(← accept ")") then do
+    let xs ← commaList output
+    expect ")"
+    pure xs
+  else pure []
+  return .exit (arm.text == "ok") items
+
+private def suffix (propagate := false) : Parse Suffix := do
+  if ← accept "either" then return .either
+  if ← accept "or" then
+    expect "retry"
+    return .retry
+  if ← accept "?" then return .edge .propagate
+  if ← accept "else" then return .edge (.otherwise (← named).text)
+  if ← accept "->" then
+    let yes ← named
+    if ← accept "," then return .edge (.branch yes.text (← named).text)
+    return .edge (.target yes.text)
+  return .edge (if propagate then .propagate else .next)
+
+private def operation : Parse Operation := do
+  let policy ← if (← peek).text == "permit" && (← peekAt 1).text == "[" then do
+    discard take
+    expect "["
+    let items ← if (← peek).text == "]" then pure [] else (·.splitOn ",") <$> Frame.parseWord ["]"]
+    expect "]"
+    discard <| accept "invoke"
+    pure (Policy.permit items)
+  else if (← peek).text == "isolated" && (← peekAt 1).text != "(" then do
+    discard take
+    discard <| accept "invoke"
+    pure Policy.isolated
+  else if ← accept "invoke" then pure Policy.invoke else pure Policy.infer
+  let target ← Frame.parseWord ["("]
+  return ⟨policy, target, ← Frame.parseArguments⟩
+
+private def values (ok : Bool) : Parse Statement := do
+  if (← peek).text == "<eof>" then return .returnValues ok []
+  return .returnValues ok (← commaList expression)
+
+private def statement (logical : Bool) : Parse Statement := do
+  let first := (← peek).text
+  let next := (← peekAt 1).text
+  if next == "=" || next == ":=" then
+    let dst ← named
+    discard take
+    return .assign dst (next == ":=") (← expression)
+  if (next == "[" || next == ".") && (← get).tokens.any (·.text == "=") then
+    let target ← expression
+    expect "="
+    return .write target (← expression)
+  if first == "let" && next != "(" then discard take; return ← locals logical
+  if first == "goto" && next != "(" then discard take; return .goto (← named).text
+  if logical && ["return", "fail"].contains first then discard take; return ← values (first == "return")
+  if first == "return" && next != "(" then discard take; return ← exit
+  if first == "guard" then
+    discard take
+    return .guard (← commaList expression) (← suffix true)
+  if logical && ["drop", "clear"].contains first && next != "(" then
+    discard take
+    return .cleanup first ((← commaList named).map Token.text)
+  if first == "break" || first == "continue" then discard take; return .transfer (first == "break")
+  if logical && next == "<eof>" then return ← values true
+  return .operation (← operation) (← suffix)
+
+def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String Statement :=
+  words.read ctx (statement ctx.logical)
+
+end Vive.Compiler.Correspondence.Framed

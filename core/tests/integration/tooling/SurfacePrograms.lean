@@ -3,6 +3,14 @@ import Vive.Compiler.Coverage.File
 
 open Vive Core Compiler.Correspondence
 
+-- A standalone source retains the import alias but has no provider unit.
+#guard match Source.parse "module client;
+import missing as p;
+pub record R { x:p.T; }
+pub echo(x:R)->R { return x; }" (some "client.vive") with
+  | .error msg => msg.startsWith "client.vive:3:18: S_IMPORT:"
+  | .ok _ => false
+
 private def unit (source : String) : IO (Source.Files × Checked) := do
   let file := (← IO.currentDir) / "source.vive"
   let files ← Source.load file [(file.toString,source)]
@@ -135,6 +143,39 @@ pub fn joined(edit left:mutbytes,edit right:mutbytes) {
   if try parallel zero(left) | zero(right) {} else { fail; }
 }"
 
+/-- Toggling total dispatch changes which workers start when admission
+    refuses a conditional launch. The serial instruction graph is intact. -/
+private def scheduling : IO Unit := do
+  let (files,p) ← unit providerJoin
+  let root := "joined"
+  let (g,named) ← IO.ofExcept (p.prepareRoots root)
+  let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g named root)
+  let cert ← IO.ofExcept (Whole.certify (fileCatalog files p) v)
+  discard <| IO.ofExcept (Scheduling.certify cert.meaning g root)
+  let q ← IO.ofExcept (g.procedure root)
+  let [pc] := Parallel.gates q | throw (IO.userError "expected one worker split")
+  let line := q.decl.body[pc]!
+  let altered := {q with decl := {q.decl with body := q.decl.body.set! pc {line with totalFork := !line.totalFork}}}
+  let changed := {g with procs := g.procs.map fun x => if x.decl.name == root then altered else x}
+  discard <| IO.ofExcept (Alignment.certify cert.meaning changed root)
+  if (Scheduling.certify cert.meaning changed root).isOk then
+    throw (IO.userError "accepted a changed worker launch policy")
+
+  -- A finite jump to the relocated entry preserves the worker actions.
+  -- A cycle in front of that entry prevents the worker from running.
+  let gate ← IO.ofExcept (Parallel.site q pc)
+  let q ← IO.ofExcept (g.procedure gate.left.name)
+  let moved := fun dst =>
+    let decl := {q.decl with body := q.decl.body.push q.decl.body[0]!}
+    let code := (q.code.set! 0 (.jump dst)).push q.code[0]!
+    let after := CheckedProc.ofCode decl code (calls := SSA.signatures (g.procs.map (·.decl)))
+    {g with procs := g.procs.map fun x => if x.decl.name == q.decl.name then after else x}
+  let delayed := moved q.code.size
+  discard <| IO.ofExcept (Scheduling.certify cert.meaning delayed root .actions)
+  if (Scheduling.certify cert.meaning delayed root).isOk then throw (IO.userError "missed an inserted tick")
+  if (Scheduling.certify cert.meaning (moved 0) root .actions).isOk then
+    throw (IO.userError "accepted a worker spinning before a foreign call")
+
 /-- The two frames agree on either exit, so reversing the adapter's
     branches would pass an occupancy check and change the caller's status. -/
 private def forwarding : IO Unit := do
@@ -202,5 +243,6 @@ def main : IO Unit := do
   specialized
   packages
   forwarding
+  scheduling
   skippedCleanup
   IO.println "Mixed controls, scalar and host reads, windows, specialized layouts and numeric packages passed."

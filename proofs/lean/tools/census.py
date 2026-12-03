@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+"""Measure the published proof claims and the combined certificate on a Git source tree."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from fnmatch import fnmatchcase
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tarfile
+from tempfile import TemporaryDirectory
+
+import census_inputs as inputs
+import census_report as report
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT))
+from benchmarks.build import lake_for
+
+
+def build(compiler, work, source, needs_pack):
+    """Compile the probe against this checkout's actual reader implementation."""
+    work.mkdir()
+    lib = compiler / 'proofs/lean'
+    lake = lake_for(lib, os.getenv('LAKE'))
+    if os.path.dirname(lake):
+        lake = str(Path(lake).absolute())
+        os.environ['PATH'] += os.pathsep + str(Path(lake).parent)
+    version = subprocess.check_output([lake, 'env', 'lean', '--version'], cwd=lib, text=True).strip()
+    if needs_pack:
+        subprocess.run([lake, 'build', 'packageCore'], cwd=compiler / 'core', check=True, stdout=sys.stderr)
+    (work / 'lakefile.toml').write_text(f"""name = "viveCensus"
+[[require]]
+name = "viveProofs"
+path = {json.dumps(str(lib), ensure_ascii=False)}
+[[lean_exe]]
+name = "census"
+root = "Census"
+""")
+    shutil.copyfile(lib / 'lean-toolchain', work / 'lean-toolchain')
+    shutil.copyfile(HERE / 'Census.lean', work / 'Census.lean')
+    # ModuleGraph.bundled looks three levels above the executable for std.
+    (work / 'std').symlink_to(source / 'core/std', target_is_directory=True)
+    subprocess.run([lake, 'build', 'census'], cwd=work, check=True, stdout=sys.stderr)
+    return work / '.lake/build/bin/census', version
+
+
+def query(source, prepared, exe, job):
+    directory = prepared if job['kind'] == 'fixture' else source
+    request = {'path': job['path'], 'provider': job.get('provider')}
+    if job['kind'] in ('package', 'fixture'):
+        cmd = [sys.executable, source / 'core/tools/packages/editor.py', directory / job['path']]
+        resolver = subprocess.run(cmd, capture_output=True, text=True, cwd=source)
+        if resolver.returncode:
+            return dict(unavailable=resolver.stderr.strip(), stage='manifest', resolverExit=resolver.returncode)
+        request['packages'] = json.loads(resolver.stdout)
+    run = subprocess.run([exe], input=json.dumps(request), capture_output=True, text=True, cwd=directory)
+    if run.returncode:
+        return dict(failed=run.stderr.strip(),exit=run.returncode)
+    row = json.loads(run.stdout)
+    if 'unavailable' in row:
+        row['stage'] = 'load/admit'
+    return dict(exit=run.returncode, **row)
+
+
+def repeat(previous, prepared):
+    with tarfile.open(previous) as f:
+        meta = json.load(f.extractfile('meta.json'))
+        cohort = json.load(f.extractfile('cohort.json'))
+        for member in f:
+            if member.name.startswith('fixture/'):
+                f.extract(member, prepared.parent, filter='data')
+        return meta, cohort
+
+
+def run(args, work):
+    compiler = args.compiler.resolve()
+    current = inputs.git(compiler, 'rev-parse', 'HEAD')
+    source = work / 'source'
+    prepared = work / 'fixture'
+    prepared.mkdir()
+
+    def selected(path):
+        return not args.select or any(fnmatchcase(str(path), pat) for pat in args.select)
+
+    if args.repeat:
+        meta, cohort = repeat(args.repeat, prepared)
+        revision, built = meta['sourceRevision'], meta['fixtureCompiler']
+    else:
+        revision = inputs.git(compiler, 'rev-parse', args.source_revision or 'HEAD')
+        built = current
+    inputs.extract(compiler, revision, source)
+    if not args.repeat:
+        cohort = inputs.contexts(source)
+    cohort = [job for job in cohort if selected(job['path'])]
+    if not cohort:
+        raise ValueError('no input matched this selection')
+    pack = not args.repeat and any(job['kind'] == 'package' for job in cohort)
+    exe, version = build(compiler, work / 'build', source, pack)
+    if pack:
+        cohort.extend(inputs.prepare(source, prepared, compiler, selected))
+    raw = work / 'raw'
+    raw.mkdir()
+
+    def survey(job_number):
+        n, job = job_number
+        row = dict(input=job, **query(source, prepared, exe, job))
+        line = json.dumps(row, separators=(',', ':')).replace(str(work), '$CENSUS')
+        path = raw / f'{n}.json'
+        path.write_text(line + '\n')
+
+    # Start the large files first. Preserve cohort order in the archive.
+    jobs = sorted(enumerate(cohort), key=lambda pair: (source / pair[1]['path']).stat().st_size, reverse=True)
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(survey, jobs))
+    result_file = work / 'results.jsonl'
+    with result_file.open('wb') as output:
+        for n in range(len(cohort)):
+            path = raw / f'{n}.json'
+            with path.open('rb') as f:
+                shutil.copyfileobj(f, output)
+            path.unlink()
+
+    meta = dict(sourceRevision=revision, compilerRevision=current, fixtureCompiler=built,
+                harnessRevision=inputs.git(ROOT, 'rev-parse', 'HEAD'),
+                trackedCompilerChanges=inputs.git(compiler, 'diff', '--name-only', 'HEAD', '--', 'core', 'proofs/lean').splitlines(),
+                toolchain=version, machine=platform.machine())
+    with result_file.open() as f:
+        summary = report.summary(map(json.loads, f))
+    for name, data in [('meta', meta), ('cohort', cohort), ('summary', summary)]:
+        (work / f'{name}.json').write_text(json.dumps(data, indent=2) + '\n')
+    with TemporaryDirectory(dir=args.report.parent) as d:
+        result = Path(d) / 'census.tar.xz'
+        with tarfile.open(result, 'w:xz', preset=1) as archive:
+            for name in ('meta.json', 'cohort.json', 'summary.json', 'fixture', 'results.jsonl'):
+                archive.add(work / name, arcname=name)
+        result.replace(args.report)
+    report.print_totals(summary)
+    return int(any(v['inputs'].get('failed') for v in summary.values()))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='command', required=True)
+    p = commands.add_parser('run', help='produce a tar.xz with inputs and per-entry reader results')
+    p.add_argument('report', type=Path)
+    p.add_argument('--compiler', type=Path, default=ROOT, help='checkout to build the readers from')
+    choice = p.add_mutually_exclusive_group()
+    choice.add_argument('--source-revision', help='Git revision of the source corpus, defaults to compiler HEAD')
+    choice.add_argument('--repeat', type=Path, help='replay the source revision, queries and fixtures from this archive')
+    p.add_argument('--select', action='append', help='include sources or manifests matching this glob')
+    p = commands.add_parser('compare', help='compare per-entry coverage for two runs')
+    p.add_argument('before', type=Path)
+    p.add_argument('after', type=Path)
+    args = parser.parse_args()
+    if args.command == 'compare':
+        print(json.dumps(report.compare(args.before, args.after), indent=2))
+        return 0
+    with TemporaryDirectory(prefix='vive-proof-census-') as d:
+        return run(args, Path(d).resolve())
+
+
+if __name__ == '__main__':
+    sys.exit(main())

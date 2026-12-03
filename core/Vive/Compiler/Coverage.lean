@@ -7,6 +7,7 @@ import Vive.Core.KeyLower
 import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
+import Vive.Compiler.Coverage.Libraries
 
 /-! Each theorem is reported only after its certifier accepts this entry. -/
 namespace Vive.Compiler.Coverage
@@ -150,6 +151,17 @@ private def compact : Value → Value
   | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "firstUnsupported" || k == "counts" || k == "workers" || k == "requiresTicketEvidence")
   | v => v
 
+/-- The selection table enumerates source instances even when the
+    specialized graph also contains derived key workers. -/
+private def instanceClosure (graph : Checked) (named : List (ProcInstance × String)) : Value :=
+  let result := proved
+    ["ViveProofs.Packages.Instances.query", "ViveProofs.Packages.Instances.native",
+     "ViveProofs.Packages.Instances.combined", "Vive.Core.CheckedProc.callSites_iff"]
+    ["The source instance inventory contains exactly the concrete root and all instances reachable through feasible calls and declared callbacks, once each",
+     "Each call substitutes its caller's type arguments before method selection. Joint native roots need the union of their source instances"]
+    ["Resolved declarations and a concrete root. Source reachability uses feasible control-flow edges before further specialization or optimization"]
+  counted result [("sourceInstances", encode (if named.isEmpty then graph.procs.length else named.length))]
+
 /-- Share source loading and the specialization index across the selected
     roots. Compact inventories retain individual refusal sites. -/
 def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brief := false) : Result Value := do
@@ -182,7 +194,9 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       else pure [("progress",unsupported graph name none "select a concrete worker to check its waits")]
     let proofs := [("typing",typing graph name checks.types),("scheduler",schedule),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
+      (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
       executionReports graph name checks ++ nativeReports graph name concrete ++
+      (librarySemantics graph target).toList.map ("librarySemantics", ·) ++
       correspondence.claims graph named target checks ++
       waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
     let label := [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location)]
