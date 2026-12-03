@@ -3,6 +3,7 @@ import ViveProofs.Compiler.ByteLiterals.Native.Declaration
 import ViveProofs.Compiler.ByteLiterals.Reference
 import ViveProofs.Renderer.Lines
 import ViveProofs.Renderer.Places
+import ViveProofs.Renderer.Procedures
 import ViveProofs.Diagnostics.Debug.Unit
 
 /-! The complete rendered declaration for each literal local

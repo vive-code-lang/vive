@@ -11,22 +11,6 @@ import Vive.Compiler.Correspondence.Framed.Loops
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
 
-inductive Flow where
-  | atom (words : Phrase)
-  | label (token : Part)
-  | scope (body : List Flow)
-  | letFn (header : Phrase) (body : List Flow)
-  | dispatch (site : Site) (subject : Phrase) (arms : List Flow)
-  | arm (pattern : Phrase) (body : List Flow)
-  | openRecord (site : Site) (header : Phrase) (body : List Flow)
-  | choose (site : Site) (test : Phrase) (yes no : List Flow)
-  | loop (site : Site) (test : Phrase) (body : List Flow)
-  | each (site : Site) (header : Phrase) (body : List Flow)
-  | repeatBody (site : Site) (ending : Repetition) (body : List Flow)
-  | retry (site : Site) (body : List Flow)
-  | handler (site : Site) (body : List Flow)
-  | recover (name : String)
-
 private structure Tail where
   alternative : Option (List Flow)
   rest : List Flow
@@ -221,6 +205,19 @@ def meaning (source : Frame.Source) (origin : String) (flow : List Flow) : Core.
 def script (s : Frame.Source) (input : Core.Checked) (name origin : String) : Core.Result Frame.Script := do
   let flow ← readFlow s
   let program ← meaning s origin flow
-  program.script s input name origin
+  if CompleteHeaders flow program then program.script s input name origin
+  else throw "the ordered traversal headers differ from their lexical scope"
+
+theorem script_read {s : Frame.Source} {input : Core.Checked} {target origin : String} {built : Frame.Script}
+    (run : script s input target origin = .ok built) :
+    ∃ flow p, readFlow s = .ok flow ∧ meaning s origin flow = .ok p ∧ CompleteHeaders flow p ∧
+      p.script s input target origin = .ok built := by
+  unfold script at run
+  obtain ⟨flow, loaded, ran⟩ := Core.Result.bind_ok run
+  obtain ⟨p, plan, done_⟩ := Core.Result.bind_ok ran
+  split at done_
+  · rename_i complete
+    exact ⟨flow, p, loaded, plan, complete, done_⟩
+  · contradiction
 
 end Vive.Compiler.Correspondence.Framed

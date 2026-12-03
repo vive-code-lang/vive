@@ -60,6 +60,12 @@ theorem machine (ok : f.proc.code[f.pc]?.any basic)
   have same := Except.ok.inj (move.symm.trans (lifted ok move m))
   exact ⟨rfl,(congrArg memory same).trans (memory_replace u)⟩
 
+theorem replayed (ok : f.proc.code[f.pc]?.any basic)
+    (move : Machine.advance p policy f stack m = .ok u) (other : Memory) :
+    (Machine.advance p policy f stack other).map (fun v => (body v,memory v)) =
+      .ok (body u,apply other (Thread.write ⟨f,stack⟩)) := by
+  rw [lifted ok move other,Except.map,body_replace,memory_replace]
+
 /-- The call/return path also moves grant and bank records. Project
     only the resulting frame, continuation stack and byte store. -/
 theorem framed {a : Activation} (none_ : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! = none)

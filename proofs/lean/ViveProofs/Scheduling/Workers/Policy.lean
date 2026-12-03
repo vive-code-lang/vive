@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Workers.Roots
 import ViveProofs.Scheduling.Workers.Closure
-import ViveProofs.Scheduling.Workers.Inputs
+import ViveProofs.Scheduling.Workers.Statements
 
 namespace ViveProofs.Scheduling.Workers
 open Vive.Surface Vive.Surface.Concurrency Vive.Surface.Concurrency.WorkerGraph
@@ -54,7 +54,7 @@ theorem formals_iff (xs : List Parameter) (base : Nat) :
 def ValidWorker (types : TypeEnv) (fn : CheckedFunction) (edit : Bool) :=
   ∃ body, checkedStatements fn = some body ∧ fn.effects = #[] ∧ Copyable types fn.result ∧
     (∀ p ∈ formals fn, Permitted types edit p) ∧ (formals fn).countP (editRoot edit) ≤ 1 ∧
-    pureBlock types fn body (if edit then .editable else .readonly) = .ok ()
+    Body types fn (if edit then .editable else .readonly) body
 
 theorem worker_iff (types : TypeEnv) : Implements (checkWorker types) (ValidWorker types) := by
   intro request fn
@@ -63,7 +63,7 @@ theorem worker_iff (types : TypeEnv) : Implements (checkWorker types) (ValidWork
   cases b : checkedStatements fn with
   | none => simp [b,missing,failAt]
   | some body =>
-    simp [b,condition,binds,copyable_iff,and_assoc,exists_and_left,← Array.foldlM_toList,formals_iff,formals,failAt,pure,Except.pure]
+    simp [b,condition,binds,pure_block_iff,copyable_iff,and_assoc,exists_and_left,← Array.foldlM_toList,formals_iff,formals,failAt,pure,Except.pure]
 
 private theorem accepts_unit (r : Except String α) : discard r = .ok () ↔ ∃ v, r = .ok v := by
   cases r <;> simp [discard,Functor.mapConst,Functor.map,Except.map,Function.comp_def,Bind.bind,Except.bind,pure,Except.pure]

@@ -51,3 +51,11 @@ run_cmd
   let pattern ← IO.ofExcept (Document.certifyFiles bindings "snapshot_value" (form := .vector))
   unless (Program.ofModule pattern.front.checked).execute 1 (some "snapshot_value") [1,6] == some ([],some 6) do
     throwError "lost the saved payload after replacing its source"
+
+  -- An error in the first operand publishes before the overflowing
+  -- second operand can execute. Swapping them produces ordinary refusal.
+  let failures ← Vive.Source.load "../../surface/tests/propagation/program.vive"
+  for (name,v) in [("error_first",some [1,5]),("trap_first",(none : Option Packet))] do
+    let ordered ← IO.ofExcept (Document.certifyFiles failures name (form := .vector))
+    let actual := (Program.ofModule ordered.front.checked).evaluate 2 (some name) [1,4,5]
+    unless actual.map Prod.snd == some v do throwError "incorrect early exit in {name}"

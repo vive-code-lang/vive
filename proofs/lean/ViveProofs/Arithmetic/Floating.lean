@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Floating.Worker
 import ViveProofs.Arithmetic.Floating.Typed
+import ViveProofs.Arithmetic.Floating.Signed
 
 /-!
 # VC-007 · Binary32 and binary64
@@ -20,7 +21,10 @@ theorem that allows any quiet NaN when the exact result is invalid.
 up to 24 magnitude bits in binary32 and 53 in binary64.
 `widen_exact` preserves the exact dyadic value across widening, and
 `convert_roundtrip` describes the bits after conversion back to the
-source precision.
+source precision. `signedConvert_iff` gives nearest-even rounding on
+every two’s-complement input, with positive zero and normal nonzero
+results. `signedConvert_exact` identifies an exact representation
+for inputs with a magnitude fitting the significand.
 
 `sqrt_iff` and `sqrt_agrees` specify each square root by its squared
 midpoints. `sqrt_positive_normal` covers every positive finite operand.

@@ -13,6 +13,7 @@ abbrev Interpreter (r : Region Event α β) := Region.Evaluator permits r
 
 def Computation.execute (p : Answerer) : Computation α → Option (List Event × α)
   | .done x => some ([],x)
+  | .early _ => none
   | .ask n args k => do
     let reply ← p n args
     let (log,v) ← execute p (k reply)
@@ -21,6 +22,7 @@ def Computation.execute (p : Answerer) : Computation α → Option (List Event �
 theorem Computation.execute_sound {task : Computation α} (h : task.execute p = some (log,x)) :
     task.Run log x ∧ Region.Allowed (permits p) log := by
   induction task generalizing log x with
+  | early _ => cases h
   | done a => cases h; exact ⟨.done,by simp [Region.Allowed]⟩
   | ask n args k ih =>
     cases r : p n args with

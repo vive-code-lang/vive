@@ -603,7 +603,7 @@ private def construct? (evalField : Expr → Option String → Compile String)
     return some dst
   return some tmp
 
-private def mayEdit : Expr → Bool
+def mayEdit : Expr → Bool
   | .call .. => true
   | .unary op e => op.text == "move" || mayEdit e
   | .propagate _ e | .field e _ => mayEdit e
@@ -628,7 +628,7 @@ private def snapshot (e : Expr) (src : String) (later : Bool) : Compile String :
   emit e.site [if ty == "word" then "set" else "dup",dst,src]
   return dst
 
-private def hold (e : Expr) (src : String) (later : Bool) : Compile String :=
+def hold (e : Expr) (src : String) (later : Bool) : Compile String :=
   Observe.read src (snapshot e src later)
 
 /-- A move into a temporary vacates only its source. Keeping unrelated

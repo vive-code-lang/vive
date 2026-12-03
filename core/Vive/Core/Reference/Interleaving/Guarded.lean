@@ -106,13 +106,7 @@ private theorem Watch.fork {p : Checked} {k : Watch p.records} {a : Activation} 
   intro xs ys first last
   let s := a.frame.slots
   let after := restoreArgs (moveArgs s gate.left.slots) gate.left.slots xs
-  have same : gather after gate.right = gather s gate.right := by
-    unfold gather
-    apply congrArg List.toArray
-    apply List.map_congr_left
-    intro i member
-    have unchanged := (ParallelReturn.sibling_captures gate s xs ys).1 i member
-    simp only [CallInventory.value_eq_join,after,unchanged]
+  have same : gather after gate.right = gather s gate.right := gather_right gate s xs
   change k.carries post a.frame.proc (restoreArgs (restoreArgs (moveArgs s _) _ xs) _ ys) a.stack
   rw [ParallelReturn.joined_slots]
   have middle := authority.rejoin (arm := gate.left) grants atGate ls left first

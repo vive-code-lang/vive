@@ -76,6 +76,33 @@ end
         assert obs['native']['mutableBytes'] == [prefix + [170]*(n-len(prefix))]
 
 
+def repeated_byte_results(tmp):
+    source = tmp/'results.vive'
+    source.write_text("""proc pick in src:bytes first?:bytes@src second?:bytes@src ok = first second err =
+  bytes.window second src 0 2 ?
+  bytes.window first src 0 1 else crash
+  return ok
+crash:
+  fault
+end
+
+proc main in out?:word ok = out err =
+  locals result:bytes
+  call pick "abc" result result ?
+  bytes.len out result
+  return ok
+end
+""")
+    # The caller receives the second formal, even when it was written first.
+    seen = json.loads(opt('probe', source, 'main'))
+    assert seen['match'] and seen['native']['result'] == 2, seen
+    # If the last formal returns vacant, reading it is an ownership error.
+    source.write_text(source.read_text().replace('ok = first second err =', 'ok = first err = second')
+                      .replace('  bytes.window second src 0 2 ?\n', ''))
+    error = subprocess.run([VIVE, 'check', source], capture_output=True, text=True)
+    assert error.returncode and "'result' is not definitely live" in error.stderr, error.stderr
+
+
 def joined_accesses(tmp):
     source = tmp/'joined.vive'
     source.write_text("""private proc put in data:mutbytes value:word ok = err =
@@ -289,6 +316,7 @@ def main():
         joined_word_guards(CORE/'tests/integration/checked_optimizer/accesses.vive')
         partitioned_bounds(tmp)
         window_calls(tmp)
+        repeated_byte_results(tmp)
         joined_accesses(tmp)
         host_probes(tmp)
         native_faults(tmp)

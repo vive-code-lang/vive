@@ -46,7 +46,7 @@ def ProcedureScope.index (procs : List Proc) : Result (ProcedureScope × Std.Has
 def ProcedureScope.checkNames (procs : List Proc) : Result Unit := do
   discard <| ProcedureScope.index procs
 
-private def assignName (shared : Std.HashSet String) (stablePrivate : Bool) (p : Proc) (i : Nat) : Proc :=
+def ProcedureScope.assignName (shared : Std.HashSet String) (stablePrivate : Bool) (p : Proc) (i : Nat) : Proc :=
   if stablePrivate && p.isPrivate then
     {p with name := s!"{p.name}@{p.origin}"}
   else if p.isPrivate && shared.contains p.name then
@@ -61,7 +61,7 @@ def ProcedureScope.bind (procs : List Proc) (stablePrivate := false) : Result Pr
   let mut linked := #[]
   let mut ids : Std.HashSet String := {}
   for (p, i) in procs.zipIdx do
-    let d := assignName shared stablePrivate p i
+    let d := ProcedureScope.assignName shared stablePrivate p i
     if d.name != p.name then locals := locals.insert (p.origin, p.name) d
     -- '@' is unspellable in source; a programmatic declaration could still collide with a generated ID.
     if ids.contains d.name then throw "duplicate procedure name"

@@ -32,6 +32,8 @@ def bind? {i : Interpret α β} {j : Interpret γ δ} {a : Inputs → Computatio
     (next : (t : α) → (rest : Replies) → Option (Shown j f (fun v => k v (i v t)) rest)) :
     Option (Shown j f (fun v => (a v).bind (k v)) rs) := do
   match ← first with
+  | ⟨.early ws,eq⟩ =>
+    return ⟨.early ws,fun v h => by simp [Computation.replay_bind,eq v h,View.map,View.andThen]⟩
   | ⟨.pending n args,eq⟩ =>
     return ⟨.pending n args,fun v h => by simp [Computation.replay_bind,eq v h,View.map,View.andThen]⟩
   | ⟨.done w replies,eq⟩ =>

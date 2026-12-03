@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Total.Diagnostics
+import ViveProofs.Parser.Layout.Origin
+import ViveProofs.Parser.Layout.Stack
 
 /-!
 # Production Surface parsing
@@ -46,4 +48,13 @@ and an unshadowed-spawn exclusion. `Logical.value_syntax` permits a
 spawned block with its own ordinary grammar derivation. `Logical.certify`
 checks the lexical conditions on a standalone mixed source and returns
 its scalar scan, exact AST and complete logical-value derivation.
+
+`Layout.body_iff` characterizes both physical and inline logical
+bodies. The physical case starts from the mixed scalar scan. After
+place-call and static expansion, `Layout.Rows` describes the exact
+sequence of located tokens produced by stack alignment, code-family
+resolution, line emission and final closure. `Layout.Printed.opens_iff`
+and `.shift` connect pending blocks with the EBNF offside rule.
+`Layout.lower_iff` supplies these tokens to the production frame
+lowerer with the selected header and exit names.
 -/

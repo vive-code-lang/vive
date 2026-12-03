@@ -102,7 +102,7 @@ def instanceBody (v : Var) (plan : NumericTemplate) (args : Array Expr) (expecte
   return out
 
 /-- Equations after choosing a declared head. -/
-def perform (env : TypeEnv) (target : Calls.Target) (args : Array Expr) (expected : Option Var) : Discover old Var := do
+def perform (name : Token) (env : TypeEnv) (target : Calls.Target) (args : Array Expr) (expected : Option Var) : Discover old Var := do
   match target with
   | .procedure f =>
     procArgs args f
@@ -114,12 +114,18 @@ def perform (env : TypeEnv) (target : Calls.Target) (args : Array Expr) (expecte
     for a in args do discard (probe a)
     fixed t expected
   | .template plan => instanceBody (← allocate) plan args expected
+  | .unknown =>
+    if (Vive.Core.IR.LaneOp.parse? name.text).isSome then
+      let v ← attach (← allocate) expected
+      for arg in args do discard <| probe arg (some v)
+      return v
+    return ← allocate
   | _ => allocate
 
 theorem probe_selected {q : Snapshot old} {target : Calls.Target} (single : Unambiguous (language q) name)
     (head : Calls.Named (language q).calls name target) (expected : Option Var) (defer : Bool) :
     probe (.call name args) expected defer q =
-      perform q.types target args expected (ask expected q).2 := by
+      perform name q.types target args expected (ask expected q).2 := by
   let z := (ask expected q).2
   have lang : language z = language q := by cases expected <;> rfl
   have direct : z.tags.contains name.tagName = false := by
@@ -136,12 +142,18 @@ theorem probe_selected {q : Snapshot old} {target : Calls.Target} (single : Unam
     dsimp only [z, ask, state_pure] at direct select
     simp only [probe.eq_5, state_bind, state_get, direct, Bool.and_false, Bool.false_eq_true, ↓reduceIte,
       state_pure, select]
-    cases target <;> first | exact head.elim | rfl
+    cases target with
+    | alternative _ _ => exact head.elim
+    | unknown => simp only [perform]; split <;> rfl
+    | _ => rfl
   | some i =>
     dsimp only [z, ask] at direct select
     simp only [probe.eq_4, state_bind, state_get, direct, Bool.and_false, Bool.false_eq_true, ↓reduceIte,
       state_pure, select]
-    cases target <;> first | exact head.elim | rfl
+    cases target with
+    | alternative _ _ => exact head.elim
+    | unknown => simp only [perform]; split <;> rfl
+    | _ => rfl
 
 theorem probe_procedure {q : Snapshot old} (single : Unambiguous (language q) name)
     (head : Calls.Named (language q).calls name (.procedure f)) (expected : Option Var) (defer : Bool) :
