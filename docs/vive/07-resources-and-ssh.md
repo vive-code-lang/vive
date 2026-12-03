@@ -1,8 +1,8 @@
 # General resource protocols and lifecycle checking
 
-Status: proposed general Surface rules, an executable acyclic resource-IR experiment, and controlled fake-resource runtime validation. Current Core also has named resource, concurrency and device models with their own proof/test boundaries. A complete Surface protocol checker and real SSH implementation are not supplied by this chapter.
+The [SSH example](#ssh-lifecycle-contract) works through a proposed cleanup rule. A channel borrows its parent session, so cleanup must release the channel before the session. The examples below use the original proposal's notation. The [prototype tests](#prototype-validation-boundary) exercised an acyclic checker and a simulated SSH driver.
 
-SSH is one required worked example, retained below. The same design must apply to other resources and user-defined libraries. The active [Surface resource contract](../../surface/RESOURCES.md) defines 24 coverage profiles and the [recovered feature ledger](../../surface/FEATURES.md) preserves earlier guarantees. This chapter keeps its existing URL so the SSH example and research links remain available.
+For the language rules and coverage by resource family, use the [Surface resource guide](../../surface/RESOURCES.md) and [specification](../../surface/spec/SPEC.md#resource-coverage-appendix). The [Core specification](../../core/spec/SPEC.md) identifies the modeled resource transitions and the responsibilities of each host adapter.
 
 ## Shared contract for many resource families
 

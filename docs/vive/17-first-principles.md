@@ -1,8 +1,8 @@
 # First principles: design for agents, account for every cost
 
-Revision 0.2 design review, 2026-10-25. The owner explicitly reopened language decisions, including numeric types, rather than accepting the arithmetic prototype as the future language. This review supersedes the assumption that familiar syntax or a default `i64` should define Vive's final design. It does not implement a new full compiler. The existing executable subset remains a differential control.
+The October 25, 2026 review reopened decisions about source syntax, numeric types, memory and backends. It asked whether those choices improved the cost of completing a whole agent task. The [numeric milestone](18-domain-frontend.md) tested one candidate with declared domains and signed 64-bit transport. To run that implementation, use the [numeric control guide](../numeric-control.md).
 
-Development update: the [first numeric-domain frontend milestone](18-domain-frontend.md) now implements declared domains, monomorphic local/private inference, guarded native/Wasm lowering and API fingerprints. Its numeric transport is still signed 64-bit; the wider design, storage inference and held-out agent evaluation remain open.
+The review's proposed experiments appear in the [original plan](#a-falsifiable-next-implementation-plan). For the rules adopted in the language, read the [Surface](../../surface/spec/SPEC.md) and [Core](../../core/spec/SPEC.md) specifications.
 
 ## Start with the job, not an inherited language
 

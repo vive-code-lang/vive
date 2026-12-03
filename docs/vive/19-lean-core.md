@@ -1,5 +1,8 @@
 # Lean proof checkpoint and merge handoff
 
+> **Historical checkpoint from October 2026.** For current models and commands, start with the [Lean proof guide](../../proofs/lean/README.md).
+> The theorem counts, build instructions and merge handoff below refer to the [proof source at `5cb5b145`](https://github.com/vive-code-lang/vive/tree/5cb5b145579bd51a3f041fb5f5861d73f84b5f94/proofs/lean) and its [recorded axiom audit](https://github.com/vive-code-lang/vive/blob/5cb5b145579bd51a3f041fb5f5861d73f84b5f94/docs/vive/results/lean-core.json).
+
 The first formal checkpoint is **kernel-checked with Lean 4.35.0**. Thirteen theorems cover mathematical domain checks and a small idealized Vive core. The full language and current compiler are not proved correct.
 
 ## What is checked
@@ -31,7 +34,7 @@ The domain theorems concern mathematical integers and an option-valued check. Th
 make proof
 ```
 
-The pinned version is in `proofs/lean/lean-toolchain`. The project uses Lean's standard library, with no Mathlib dependency. `scripts/check_lean.py` builds the model, runs all 13 transitive axiom reports, rejects proof shortcuts and writes the [verification record](results/lean-core.json).
+The pinned version is in `proofs/lean/lean-toolchain`. The project uses Lean's standard library, with no Mathlib dependency. `scripts/check_lean.py` builds the model, runs all 13 transitive axiom reports, rejects proof shortcuts and writes the [verification record](https://github.com/vive-code-lang/vive/blob/5cb5b145579bd51a3f041fb5f5861d73f84b5f94/docs/vive/results/lean-core.json).
 
 The current transitive axiom set is **`propext` only**. There are no added proof axioms or incomplete proof placeholders, and no native-decision shortcut. Lean's kernel, its standard logical foundations and the accuracy of the formal statement remain part of the trust boundary. See the official [proof validation guide](https://lean-lang.org/doc/reference/latest/ValidatingProofs/) and [axiom reference](https://lean-lang.org/doc/reference/latest/Axioms/).
 

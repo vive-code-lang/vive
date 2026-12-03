@@ -1,37 +1,44 @@
-# Executive recommendation
+# Original Vive feasibility study
 
-This page preserves the October 2026 feasibility recommendation and its original results. For the language and compiler as implemented, start at the [documentation map](../README.md). The [first-principles review](17-first-principles.md) records why the team reopened numeric defaults, syntax and architecture and kept the arithmetic subset as a control.
+In October 2026 the team asked whether a new language could help an agent deliver correct software at lower cost. It surveyed 100 languages, prototyped checked arithmetic and resource handling, and chose DefraDB to test whether the benefits would hold across an application. The [original recommendation](https://github.com/vive-code-lang/vive/blob/6541c8cf978eafc670cfc33ae39fe82ced3d7a34/docs/vive/index.md) records the decisions and measurements at that stage.
 
-Pursue a small, statically checked systems core as a research candidate, and keep restricted Rust with equivalent agent tooling as its required competitor. The central question is whether the complete cost of producing correct software improves enough to justify a new language and ecosystem.
+To write a program, start with the [first program](../first-program.md). To run the study's arithmetic compiler, follow the [numeric control guide](../numeric-control.md). To repeat a measurement, use the [experiment guide](../../experiments/README.md). For subsequent investigations, see the [research index](../research/README.md).
 
-The [DefraDB source study](19-defradb-language-design.md) now connects that direction to both database implementations and the current Vive core. It recommends an initial index-planner and probe-policy port through a generated C boundary, with Rust retaining storage and execution. The [decision ledger](research/defradb-2026-10-25/language-decisions.md) maps the findings to existing requirements; the [first-port contract](research/defradb-2026-10-25/first-port-contract.md) makes the proposed interface and acceptance gates concrete.
+## Read the study
 
-The proposed design uses familiar source, local inference, declared module interfaces, explicit options/results/effects, unique ownership, checked cleanup obligations, bounded structured tasks, and independent native/Wasm host profiles. Those mechanisms are explained in [the provisional specification](06-language-specification.md), with alternatives and reversibility in [the architecture decisions](04-architecture.md).
+| Question | Starting point |
+| --- | --- |
+| Why consider a new language? | The [feasibility review](01-feasibility.md) lays out the competing approaches. The [100-language audit](02-language-audit.md) links each dossier and its evidence gaps. |
+| How did a finding become a requirement? | Trace a finding from the [advantages](MASTER_PROS.md) or [limitations](MASTER_CONS.md) through the [design decisions](design-coverage.md) to the [acceptance criteria](05-requirements.md). |
+| How did the source language evolve? | Read the [architecture alternatives](04-architecture.md), [first grammar](06-language-specification.md) and [proposed programs](examples.md), then the [first-principles review](17-first-principles.md) and [Surface and Core design](20-vive-2-design.md). For implemented rules, use the [Surface](../../surface/spec/SPEC.md) and [Core](../../core/spec/SPEC.md) specifications. |
+| What could the prototypes check? | The [numeric frontend](18-domain-frontend.md) checked declared ranges. The [SSH study](07-resources-and-ssh.md) traced cleanup on each exit. The [independent Lean model](19-lean-core.md) proved properties of an idealized machine. Each chapter identifies the implementation or model behind its claims. |
+| What did the team measure? | Read the [evaluation protocol](11-evaluation.md) beside the [recorded results](12-results.md). The [parallel checking](08-parallelism.md), [deployment](09-deployment-and-size.md) and [binary size](14-size-optimization.md) chapters explain the workloads and controls. |
+| How was DefraDB used? | The [parity criteria](10-defradb-parity.md) define equivalent behavior. The [baseline builds](15-defra-baselines.md), [source study](19-defradb-language-design.md), [planner experiment](research/defradb-substitution.md) and [K-means proposal](21-defradb-compute-port.md) cover specific parts of the database. For runnable integrations, use the [port guide](../../ports/defradb/README.md). |
 
-## Delivered evidence
+The [bibliography](bibliography.md) and [supplemental research](03-supplemental-research.md) identify the sources. The [study checkpoint](PROGRESS.json) and [original roadmap](13-roadmap.md) record the work and priorities at the time. Find ongoing work in the [Surface plan](../../surface/PLAN.md) and [Core plan](../../core/PLAN.md).
 
-The source checklist has exactly 100 entries. Every entry has a dossier. The two canonical catalogues contain 47 distinct advantages and 44 distinct costs/failure modes. All 91 have design dispositions and requirement traces. Thirteen dossiers retain a retrieval limitation or deeper evidence gap; coverage is complete, semantic verification is explicitly bounded. [Audit and provenance](02-language-audit.md).
+## Executive recommendation
 
-Executable feasibility work includes a primitive checked arithmetic frontend with a C/Clang native/Wasm bridge; 20 resource-IR accept/reject fixtures; nine controlled fake-SSH fault scenarios; and a synthetic concurrent query/cache experiment. [Results](12-results.md) disclose exact limits and raw data. A full compiler, resource type system, runtime, real SSH driver, agent-token study and DefraDB port are not implemented.
+The study recommended evaluating a small, statically checked systems language against restricted Rust with equivalent agent tooling. Its proposed language used local inference, declared interfaces, explicit failure and effect types, unique ownership, checked cleanup and bounded tasks. The decision depended on the total cost of completing a task correctly, including the time and tokens an agent spent learning the interface and repairing mistakes.
 
-## What the results support
+### Delivered evidence
 
-A tiny checked kernel can run through native and bare Wasm paths. Explicit resource-path accounting catches selected misuse in an acyclic IR; bounded local cleanup works in the controlled fake driver. A dependency-query/cache model can reuse checks and schedule independent work deterministically. These are feasibility observations, not production guarantees.
+The survey produced 100 dossiers, 47 distinct advantages and 44 failure modes. All 91 findings mapped to design decisions and requirements. Thirteen dossiers recorded a retrieval or evidence gap. [Audit and provenance](02-language-audit.md)
 
-The size follow-up reduced the native checked kernel from 13,256 to 1,848 bytes, retaining both exports and unwind tables; the strongest equally linked direct-trap Rust controls are 1,904 bytes. Most file savings are linker padding; the arithmetic helper also becomes smaller and faster. A controlled 64-layout backend experiment uses 1,896 bytes with sharing versus 9,104 bytes with tuned full specialization. Shared Rust is 1,920 bytes. Sharing policy accounts for most of that gain and is available in Rust too. [Attribution, timings and proof limits](14-size-optimization.md).
+The arithmetic prototype compiled through C and Clang to a native shared library and a bare Wasm module. A separate resource checker ran 20 acceptance and rejection fixtures over an acyclic intermediate representation. A simulated SSH driver exercised nine failure and cleanup scenarios. A synthetic compiler workload measured how much checking an edit invalidated. [Experiment results](12-results.md)
 
-More workers help clean synthetic work but can hurt small edits. Release optimization and hot specialization also have measurable build/speed costs. The evidence argues for selective policies and a serious Rust baseline.
+### What the results support
 
-## The ultimate test
+The native arithmetic kernel shrank from 13,256 to 1,848 bytes with both exports and unwind tables retained. Linker padding accounted for most of the savings. A Rust control using direct traps and the same linking policy occupied 1,904 bytes. In a separate 64-layout experiment, shared code occupied 1,896 bytes and full specialization occupied 9,104 bytes. The Rust implementation with sharing occupied 1,920 bytes. [Size attribution and timings](14-size-optimization.md)
 
-DefraDB must retain the selected current Go/Rust capabilities, serialized data/IDs, CRDT convergence, queries, authorization, encryption, migrations, networking and embedding behavior. Public commits and tests are pinned in [the parity plan](10-defradb-parity.md). A lean build cannot beat a full build by dropping features. Retained foreign code and host runtimes count toward complete deployment footprint.
+More workers reduced the time for a clean synthetic build. Some small edits took longer with more workers. The resource fixtures established which paths the checker rejected and whether the simulated driver released its local handles. [Scheduling results](12-results.md#synthetic-query-scheduling) · [Resource results](12-results.md#resource-paths-and-controlled-faults)
 
-Provisional hurdles are 20% lower whole-task token cost, 20% smaller complete deployment on declared equivalent workloads, no correctness regression and at most 5% throughput loss. These thresholds need calibration. None is achieved by this research delivery.
+### The ultimate test
 
-## Next decision
+The proposed application comparison required equivalent behavior in serialized data and IDs, conflict resolution, queries, authorization, encryption, migrations, networking and embedding. It counted foreign code and host runtimes toward total installed size. The provisional targets were 20% fewer agent tokens per completed task, a 20% smaller deployment, equivalent correctness and at most a 5% throughput loss. All four remained open at the end of the study. [Parity plan](10-defradb-parity.md)
 
-The [application follow-up](15-defra-baselines.md) now builds both pinned CLIs and attributes retained code. The Rust default CLI is 60,249,696 bytes; its capabilities differ from the Go bundle, so there is no paired parity size ratio. In its actual code, 852 repeated generic families occupy 10.3 MB; those bytes are investigation targets, not predicted savings. Prioritize layout-compatible ordinary destruction and sorting bodies alongside database/query/network code. Keep Lens as a separately validated runtime experiment rather than assuming it dominates.
+### Next decision
 
-The first explicit wrapping-add operand primitive also passes a native FFI comparison with pinned stored-document merge code. Canonical encoding, shipping-path replacement and full independent integration suites remain next. Run the agent/syntax pilot and review resource/async rules before building the production frontend. Choose restricted Rust/tooling if it matches the benefits. The roadmap postpones self-hosting, GPU support, a registry, an IDE and final naming.
+The Rust baseline CLI occupied 60,249,696 bytes. Its enabled features differed from the Go build, which prevented a like-for-like size comparison. The Rust binary contained 852 families of repeated generic code totaling 10.3 MB. The study proposed measuring how much of that code could be shared in destruction and sorting routines. [Baseline builds and attribution](15-defra-baselines.md)
 
-The [resumable checkpoint](PROGRESS.json) records completed artifacts, validation limits, evidence gaps and the next experiments.
+A wrapping-add primitive passed a native comparison against the pinned stored-document merge code. The team proposed testing canonical encoding and integration through the database's actual callers. The [first-port contract](research/defradb-2026-10-25/first-port-contract.md) specified an index planner and probe policy with Rust retaining storage and execution. The [decision ledger](research/defradb-2026-10-25/language-decisions.md) ties those proposals to their acceptance criteria.

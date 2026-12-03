@@ -1,6 +1,6 @@
 # Evaluation protocols and observed results
 
-For the next language candidate, use the [first-principles gates and held-out agent pilot](17-first-principles.md). Compare width-oriented, domain-inferred and exact numeric models; familiar text, compact text and structured authoring; and all teaching/schema/repair costs. The protocols below remain controls and reproducibility requirements, not a frozen source design.
+These protocols defined the comparisons for the first feasibility study. The [results](12-results.md) identify which experiments ran. The [first-principles review](17-first-principles.md) later proposed comparing numeric models and source forms on held-out agent tasks, including the cost of teaching and repair. For current measurement procedures, see the [benchmark guide](../../benchmarks/README.md).
 
 Claims use these labels: **documented** (source description), **measured** (executed here with raw results), **estimated** (planning range), **hypothesized** (proposed benefit), and **unrun/unresolved**. There is no measured reduction in total agent tokens or complete DefraDB footprint.
 

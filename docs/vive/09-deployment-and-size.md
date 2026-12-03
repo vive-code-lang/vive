@@ -1,6 +1,6 @@
 # Deployment reach and binary-size design
 
-Status: a tested Linux native shared-kernel path and bare Wasm arithmetic path; other targets are proposed or unrun. The compiler itself is a Python feasibility tool with Clang as a dependency. Compiler distribution size and application deployment size are separate metrics.
+The deployment study built the arithmetic kernel as a Linux shared library and a bare Wasm module using the Python frontend and Clang. Its target matrix describes what the team tested and what it proposed at that stage. For platform support and release checks, see the [CPU target guide](../spec/CPU.md). For the kernel measurements, see the [artifact table](12-results.md#checked-arithmetic-artifacts) and [size attribution](14-size-optimization.md).
 
 ## Target and capability matrix
 
