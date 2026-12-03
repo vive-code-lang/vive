@@ -294,6 +294,19 @@ entry reports `spawn` exactly when its procedure needs the grant.
 [Annotation origin](../../proofs/lean/ViveProofs/Effects/Link/Provenance.lean) ·
 [Published signatures](../../proofs/lean/ViveProofs/Effects/Link/Signatures.lean)
 
+The public API distinguishes an omitted declaration bound from an
+explicitly empty one. `Api.definition_iff` identifies the functions
+in the returned JSON by the actual entry or bulk selection rule.
+`Api.effect_field` follows a selected row into the semantic contract
+supplied to `apiFingerprint` and into the returned JSON document.
+The two contain the same function object. Its `effects` lookup returns
+the ordered token names for an explicit bound and is absent for an
+omitted bound. The returned fingerprint equals `apiFingerprint`
+applied to that contract. This uses a proof of key lookup after the
+actual JSON object's red-black tree rotations and field insertions.
+[Public API](../../proofs/lean/ViveProofs/Effects/Api/Report.lean) ·
+[Object lookup](../../proofs/lean/ViveProofs/Json/Object.lean)
+
 The located group token also survives linking. At its original
 enclosing statement index, `source_location` gives the same enclosing
 site and group, with the scope body transformed by the exact module
