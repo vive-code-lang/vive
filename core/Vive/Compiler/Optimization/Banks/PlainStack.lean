@@ -34,7 +34,7 @@ theorem Body.runnable (code : Body a b ⟨names,inner⟩) (allow : plain q names
   exact ⟨_,site,of_decide_eq_true allow ⟨pc,index⟩⟩
 
 def Ready (q : Checked) (names : Methods) :=
-  ∀ m ∈ names.signatures, ∃ c, q.findProc? m.1 = some c ∧ c.decl.nativeLeaf = none ∧ Runnable q names c
+  ∀ m ∈ names.signatures, ∃ c, q.findProc? m.1 = some c ∧ c.decl.nativeLeaf = none ∧ Runnable q names c ∧ Allowed names c m.1
 
 theorem Certificate.ready (c : Certificate p q root) (ok : serial q c.methods c.after) :
     Runnable q c.methods c.after ∧ Ready q c.methods := by
@@ -44,7 +44,7 @@ theorem Certificate.ready (c : Certificate p q root) (ok : serial q c.methods c.
   obtain ⟨body⟩ := c.linked _ member
   have worker := List.all_eq_true.mp all m member
   rw [body.target] at worker
-  exact ⟨body.after,body.target,body.ordinary.2,body.accepted.runnable worker⟩
+  exact ⟨body.after,body.target,body.ordinary.2,body.accepted.runnable worker,body.permitted⟩
 
 /-- On a plain cut all capabilities remain with the suspended
 activation. Each plain callee starts with the empty grant. -/
@@ -68,7 +68,7 @@ theorem Supplied.resumed (h : Supplied held) : tailGrants tail noGrants held = h
 inductive PlainStack (q : Checked) (names : Methods) : Context → Standard.Local → Prop where
   | root {b : CheckedProc} (body : Runnable q names b) (granted : Supplied held) : PlainStack q names b held
   | push (caller : PlainStack q names b held) (prior : Visits names b.proc pc full)
-      (site : b.proc.code[pc]? = some (.step (.call name types args []) y n)) (child : Runnable q names c) :
+      (site : b.proc.code[pc]? = some (.step (.call name types args []) y n)) (child : Runnable q names c) (ret : Allowed names c name) :
       PlainStack q names (b.call c pc s args y n plainCut held rows tail) noGrants
 
 theorem PlainStack.current (path : PlainStack q names b held) : Runnable q names b.proc := by

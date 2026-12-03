@@ -24,17 +24,17 @@ private theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : 
 private theorem jump {k : Nat} (rule : Rule root all f pc (.jump k) b) : b = .jump (C.label k) := by
   cases rule with
   | plain h => cases b <;> first | contradiction | cases h; rfl
-  | scalar h => cases h
+  | scalar _ h => cases h
 
 private theorem returnAt {flag : Bool} (rule : Rule root all f pc (.ret flag) b) : b = .ret flag := by
   cases rule with
   | plain h => cases b <;> first | contradiction | cases h; rfl
-  | scalar h => cases h
+  | scalar _ h => cases h
 
 private theorem noFault (rule : Rule root all f pc .fault b) : False := by
   cases rule with
   | plain h => cases b <;> contradiction
-  | scalar h => cases h
+  | scalar _ h => cases h
 
 variable (typed : Core.Typing.WellTyped p root notes)
 variable (cur : Current im notes policy scope m f start pc s c)
@@ -97,7 +97,10 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
       exact transfer typed cur stack edits site fetch (packedAtom field) fun _ ran =>
         (Packed.transfer cur.storage field (fun off => positioned cur stack plan (room off))
           (fun off => narrow cur plan (size off)) ran).follows
-    | scalar h => exact transfer typed cur stack edits site fetch (scalarAtom h) (fun _ => scalar typed cur.typed site cur.storage cur.normalized h cur.history)
+    | scalar ctx h =>
+      obtain ⟨_,entered⟩ := arrival (grant := Compiler.Optimization.Assumptions.unrestricted.grant p) stack
+      exact transfer typed cur stack edits site fetch (scalarAtom h)
+        (fun _ => scalarWith (ctx.valid im.found entered) typed cur.typed site cur.storage cur.normalized h cur.history)
     | call child known path =>
       obtain ⟨src,tgt,ran,actual,post⟩ := invoking typed path site fetch known cur stack edits
       refine ⟨src,ran,?_⟩

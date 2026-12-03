@@ -255,5 +255,58 @@ theorem Available.point (v : Available r p q mode) :
         ⟨Nat.lt_of_le_of_lt lo active.1, Nat.le_trans active.2 hi⟩
     · exact all _ found ordinary
 
+/-- Crossing a borrow's first position requires actually reading the
+    referenced value. Every later position until publication holds
+    that initialized reference. -/
+private theorem Begins.issues (h : Begins r op (.borrow path))
+    (ran : Performs g d policy s op sample ok t) : ∃ v, (Mode.borrow path).load s r.source = .ok (.reference v) := by
+  unfold Begins at h
+  cases src : r.source <;> cases dst : r.saved <;> simp only [src,dst] at h
+  subst op
+  cases ran with
+  | denied no => cases no
+  | scheduled obs => cases obs
+  | primitive raw =>
+    obtain ⟨v,value,_⟩ := Result.bind_ok raw
+    exact ⟨v,by simp [Mode.load,value]; rfl⟩
+
+theorem Available.issues (v : Available r p q (.borrow path)) (width : initial.size = q.decl.slots.length)
+    (visit : Projected p q policy initial pc out events) (live : r.during pc) :
+    ∃ x, content out r.saved = .ok (.reference x) := by
+  obtain empty|⟨h,_⟩ := (show Available r p q (.borrow path) from v)
+  · exact empty.2.elim
+  have next {i j : Nat} {s t : Slots} (size : s.size = q.decl.slots.length)
+      (edge : Edge p.graph q.decl p.read (emitted p q) policy i s j t) (inside_ : r.during j)
+      (known : r.during i → ∃ x, content s r.saved = .ok (.reference x)) :
+      ∃ x, content t r.saved = .ok (.reference x) := by
+    obtain ⟨⟨lo,hi⟩,same⟩ := v.point size edge inside_.1 inside_.2
+    rw [inside inside_] at same
+    by_cases here : i = r.start
+    · subst i
+      rw [loadFirst] at same
+      cases edge with
+      | act hit ran =>
+        rcases h.atPC hit (by split at inside_ <;> first | exact .inl inside_ | exact .inr inside_) with ⟨prev,_⟩|⟨_,begin_⟩
+        · exact (Nat.lt_irrefl _ prev.1).elim
+        · obtain ⟨x,get⟩ := begin_.issues ran
+          exact ⟨x,same.trans get⟩
+      | jump hit =>
+        rcases h.atPC hit inside_ with prev|⟨_,skip⟩
+        · exact (Nat.lt_irrefl _ prev.1).elim
+        · exact skip.elim
+      | insert => exact (Nat.lt_irrefl _ inside_.1).elim
+    · have prior : r.during i := ⟨Nat.lt_of_le_of_ne lo (Ne.symm here),hi⟩
+      rw [inside prior] at same
+      obtain ⟨x,get⟩ := known prior
+      exact ⟨x,same.trans get⟩
+  induction visit with
+  | start => exact (Nat.not_lt_zero _ live.1).elim
+  | jump past hit ih => exact next (past.size.trans width) (.jump hit) live ih
+  | act past hit ran ih => exact next (past.size.trans width) (.act hit ran) live ih
+  | localTransfer past ok ran ih => exact next (past.size.trans width) (.insert ok ran) live ih
+
+def Mode.Initialized (mode : Mode) (s : Slots) (src : Arg) :=
+  ∀ path, mode = .borrow path → ∃ v, mode.load s src = .ok (.reference v)
+
 end Lifetime
 end Vive.Compiler.Correspondence.Frame

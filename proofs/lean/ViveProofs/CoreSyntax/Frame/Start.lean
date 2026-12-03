@@ -18,13 +18,8 @@ def Start (origin name : String) (tokens : List String) (f : Frame) :=
   ∃ fields, Matches Spells tokens fields ∧ fields ≠ [] ∧ (fields.map Field.name).Nodup ∧ Name name ∧
     f = {origin,name,fields}
 
-theorem fields_iff : (tokens : List String).mapM parse = .ok fields ↔ Matches Spells tokens fields := by
-  constructor
-  · intro h; exact Matches.mapM (fun _ _ h => parse_iff.mp h) h
-  · intro h
-    induction h with
-    | nil => rfl
-    | cons item _ ih => simp [List.mapM_cons,parse_iff.mpr item,ih,pure,Except.pure,bind,Except.bind]
+theorem fields_iff : (tokens : List String).mapM parse = .ok fields ↔ Matches Spells tokens fields :=
+  Matches.mapM_iff (fun _ _ => parse_iff)
 
 private theorem shape (origin name : String) (tokens : List String) :
     declare origin name tokens = .ok f ↔

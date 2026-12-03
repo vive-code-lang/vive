@@ -9,14 +9,13 @@ open Vive.Core Check
 
 open ExclusiveSlices
 
-private theorem groups {ps : List Proc} {why : Proc → String → String}
-    (ok : ps.mapM (fun d => (lowerProc records scope ids targets n pairs bound d).mapError (why d)) = .ok gs) :
+private theorem groups {ps : List Proc}
+    (ok : ps.mapM (lowerProc records scope ids targets n pairs bound) = .ok gs) :
     Inventory ps deps (gs.flatMap Group.members) := by
   intro p mem
   obtain ⟨g,from_,one⟩ := List.mem_flatMap.mp mem
   obtain ⟨d,parent,read⟩ := Result.mapM_produced ok from_
-  cases h : lowerProc records scope ids targets n pairs bound d <;> simp [h,Except.mapError] at read
-  obtain ⟨kept,extras⟩ := generated (read ▸ h)
+  obtain ⟨kept,extras⟩ := generated read
   rcases List.mem_cons.mp one with rfl | wrapper
   · exact .retained d parent kept
   · obtain ⟨shape,loc⟩ := extras _ wrapper

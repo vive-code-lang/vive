@@ -100,21 +100,57 @@ run_cmd
   for copies in [[original,changed],[changed,original]] do
     if (link copies).isOk then throwError "conflicting defaults linked for score"
 
--- A source method may share its spelling with a native object name.
 open Vive.Compiler.Package in
-run_cmd
+private def sourceImage (id text : String) (deps : List Vive.Compiler.Package.Unit := []) :
+    IO Vive.Compiler.Package.Unit := do
   let file := "lib.vive"
   let dir := "../../core/tests/integration/packages/wire"
   let path := (← IO.FS.realPath (dir ++ "/" ++ file)).toString
-  let load (text : String) := admitSources {identity := "sample", directory := dir, sources := [file]} [] []
-    (some (.ofList [(path,text)]))
+  let unit ← admitSources {identity := id, directory := dir, sources := [file]} deps [] (some (.ofList [(path,text)]))
+  return unit.product.image
+
+-- A source method may share its spelling with a native object name.
+open Vive.Compiler.Package in
+run_cmd
   let code := "proc leaf in out?:word ok out err -\n  set out 7\n  return ok\nend\n" ++
     "proc root in out?:word ok out err -\n  call leaf out ?\n  return ok\nend\n"
-  let g ← IO.ofExcept (link [(← load code).product.image])
+  let g ← IO.ofExcept (link [← sourceImage "sample" code])
   let leaf ← IO.ofExcept (g.procedure "leaf")
   let symbol := workerSymbol g.records leaf ⟨"leaf",[]⟩
-  let p ← load (code ++ s!"method {symbol}<T> in out?:word ok out err -\n")
+  let p ← sourceImage "sample" (code ++ s!"method {symbol}<T> in out?:word ok out err -\n")
   let req : LinkRequest := {
     packages := []
     exports := [{name := "root", symbol := "entry"},{name := "leaf", symbol := "helper", host := false}] }
-  discard <| IO.ofExcept (req.compile [p.product.image])
+  discard <| IO.ofExcept (req.compile [p])
+  let worker := {req with selection := some ⟨["leaf"],[symbol],[symbol],[]⟩}
+  let built ← IO.ofExcept (worker.compile [p])
+  unless built.units.map (·.symbol) == [symbol] do throwError "slicing the helper also emitted the host"
+  let skipped := {req with exports := req.exports.take 1, selection := some ⟨[],[],["entry"],[]⟩}
+  if (skipped.compile [p]).isOk then throwError "a host was emitted with an absent source worker"
+
+-- The same caller is compiled along two paths in a dependency diamond.
+open Vive.Compiler.Package in
+run_cmd
+  let a ← sourceImage "left" "foreign trusted nounwind proc foo c first in out?:word ok out err -\n"
+  let b ← sourceImage "right" "foreign trusted nounwind proc bar c second in out?:word ok out err -\n"
+  let code := "proc both in out?:word ok out err -\n  locals x:word\n  call foo x ?\n  drop x\n  call bar out ?\n  return ok\nend\n"
+  let left ← sourceImage "caller" code [a,b]
+  let right ← sourceImage "caller" code [b,a]
+  unless left.members.map (·.abi.grants) == right.members.map (·.abi.grants) do
+    throwError "dependency order changed the published grants"
+  let previous := right.members.map fun (m : Member) => {m with abi := {m.abi with grants := m.abi.grants.reverse}}
+  discard <| IO.ofExcept (link [left,{right with members := previous},a,b])
+
+-- The private callee of root has the same spelling as another public entry.
+open Vive.Compiler.Package in
+run_cmd
+  let leaf := "proc aux in out?:word ok out err -\n  set out 7\n  return ok\nend\n"
+  let root := "proc root in out?:word ok out err -\n  call aux out ?\n  return ok\nend\n"
+  let other ← sourceImage "other" (leaf.replace "7" "8")
+  let unit ← sourceImage "local" ("private " ++ leaf ++ root) [other]
+  let p ← IO.ofExcept (link [unit,other])
+  for roots in [["root"],["root","aux"]] do
+    let w ← IO.ofExcept (Workers.prepare p roots [] {})
+    let q := w.byName[w.root "root"]!
+    unless Vive.Source.Targets.ofInstruction q.decl.body[0]!.content == calls q do
+      throwError "the retained call operand differs from the resolved callee"

@@ -999,7 +999,8 @@ mutual
         let v ← if let some n := temporary then pure n
         else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
           let c ← get
-          if mode == "&" && fields.isEmpty then
+          -- Acquire the projected loan before any later argument runs.
+          if mode == "&" then
             let ty ← if callee.typeParams.isEmpty then pure (f.type.getD "") else (← resolvePlace n arg).borrowType n
             let tmp ← freshSlot ty
             borrowValue n arg (some tmp)

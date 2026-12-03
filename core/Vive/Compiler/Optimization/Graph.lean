@@ -28,19 +28,24 @@ structure Information where
   loans : Thunk (Option (Array (Option Loans.Facts)))
   cells : Thunk (Option (Array (Option Cells.Facts)))
 
+def Information.track (a : CheckedProc) (kept : Thunk CallFrame.Plan) (seed : Homes.Facts) (rows : Thunk Composition.Rows)
+    (tags : Option (Thunk (Option (Array (Option Tags.Table))))) : Information :=
+  let cells := Cells.table kept a
+  let loans := Loans.table kept a
+  { tags
+    intervals := Thunk.mk fun _ => Intervals.infer kept a seed
+    rows
+    copies := Thunk.mk fun _ => WordFlow.infer kept a seed cells loans
+    loans
+    cells }
+
 /-- Share the analyses across all sites of a procedure. Force one only
 when a proposed rewrite needs its result. -/
 @[noinline] def information (source : Program) (p : Checked) (a : CheckedProc)
     (plan : Thunk CallFrame.Plan := Thunk.mk fun _ => CallFrame.infer p)
     (kept : Thunk CallFrame.Plan := preserved p) (seed : Homes.Facts := []) (mode : Assumptions := .frame) : Information :=
-  let cells := Cells.table kept a
-  let loans := Loans.table kept a
-  { tags := if mode = .unrestricted then some (Tags.table p a kept) else none
-    intervals := Thunk.mk fun _ => Intervals.infer kept a seed
-    rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
-    copies := Thunk.mk fun _ => WordFlow.infer kept a seed cells loans
-    loans
-    cells }
+  let rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
+  Information.track a kept seed rows (if mode = .unrestricted then some (Tags.table p a kept) else none)
 
 def Information.site (f : Information) (records : List Record) (proc : Proc) (pc : Nat) : Point where
   records

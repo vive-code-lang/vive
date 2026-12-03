@@ -34,18 +34,10 @@ private theorem grant_iff (only : Exclusive g f) :
     Rebase.Grant f g n k ↔ Propagates g f (Grants.Direct g · k) n := by
   apply Inherits.congr (fun _ _ => Iff.rfl)
   intro key
-  constructor
-  · rintro ⟨q,pick,need⟩
-    obtain ⟨m,same⟩ := Symbols.pick_origin pick
-    exact ⟨q,m,same,need⟩
-  · rintro ⟨q,m,same,need⟩
-    classical
-    have has : ∃ k, Grants.Direct g q k := ⟨k,need⟩
-    refine ⟨q,?_,need⟩
-    unfold Symbols.pick
-    apply find m (by simp [Rebase.origins,same,has])
-    intro d hit ok
-    exact only _ hit _ m ((of_decide_eq_true ok).1.trans same.symm)
+  apply Symbols.offers_iff
+  intro x m y n eq h
+  cases only _ m _ n eq
+  exact h
 
 def Feature (p : Checked) (name : String) (bit : Nat) := SourceRequires p name (Environment.Direct · bit)
 

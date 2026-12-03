@@ -8,6 +8,7 @@ several value parameters to originate in the same caller cell. -/
 namespace Vive.C.Mapped.Body
 
 def Block.keeps (vs : Vars) (i : Nat) : Block → Bool
+  | .product op _ => decide (i ∉ op.writes)
   | .fragment f => decide (Scalar.Peeling.Stable vs.address i (.transfer f))
   | .assign d .. | .get d .. => i != d
   | .call site => (site.referent i).isNone

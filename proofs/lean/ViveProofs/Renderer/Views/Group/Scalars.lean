@@ -68,9 +68,11 @@ private theorem stored {i : Nat} (bound : i < s.size) (n : UInt64) :
     readArg (s.set! i (some (.word n))) (.reg i) = .ok n := by
   simp [readArg,liveAt,Array.set!_eq_setIfInBounds,bound,bind,pure,Except.bind,Except.pure]
 
-private theorem fitting {plan : ScalarC.Workers.Bounds q} (permits : storable plan vars pc i)
+private theorem fitting {plan : ScalarC.Workers.Bounds q} (correct : Accurate rows p policy q start) (permits : storableWith rows plan vars pc i)
     (trace : Reference.History p policy q start pc s) (hit : readArg s (.reg i) = .ok n) : C.Views.Fits vars i n := by
   intro low
+  rcases Bool.or_eq_true_iff.mp permits with permits | bound
+  case inr => exact correct.bound trace bound hit
   simp only [storable,low,Bool.not_true,Bool.false_or] at permits
   cases cap : plan.get.upper? pc (.reg i) with
   | none => simp [cap] at permits
@@ -95,7 +97,17 @@ private theorem decided {bounds : ScalarC.Workers.Bounds q} (valid : edge bounds
     obtain ⟨flag,found,eq⟩ := Option.map_eq_some'.mp valid
     rwa [StoredWord.Threshold.decides found history lhs rhs]
 
-theorem scalarAtom (h : ViewC.Group.Scalar q pc vars (.step op y n) b) : atom op := by
+private theorem decidedWith {bounds : ScalarC.Workers.Bounds q} (correct : Accurate rows p policy q start)
+    (history : Reference.History p policy q start pc s) (valid : edgeWith rows bounds pc cmp a b y n = some d)
+    (lhs : readArg s a = .ok x) (rhs : readArg s b = .ok v) : (if cmp.eval x v then y else n) = d := by
+  cases get : edge bounds pc cmp a b y n with
+  | some dest => simp [edgeWith,get] at valid; exact valid ▸ decided get history.toRaw lhs rhs
+  | none =>
+    simp only [edgeWith,get] at valid
+    obtain ⟨flag,found,eq⟩ := Option.map_eq_some'.mp valid
+    rwa [correct.selected history found lhs rhs]
+
+theorem scalarAtom (h : ScalarWith rows q pc vars (.step op y n) b) : atom op := by
   cases h with
   | known | compared | copied => rfl
   | assigned w _ _ _ _ =>
@@ -120,9 +132,9 @@ private theorem readable (typed : Core.Typing.WellTyped p root notes) (here : Ty
   apply Typed.word_registers.mp
   exact fun j hj => args j (List.mem_flatMap.mpr ⟨x,List.mem_reverse.mpr mem,hj⟩)
 
-theorem scalar (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q start pc s)
+theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q start pc s)
     (site : q.code[pc]? = some (.step op yes no)) (state : Storage vars.length m s c) (norm : C.Views.Normalized vars c)
-    (rule : ViewC.Group.Scalar q pc vars (.step op yes no) b)
+    (rule : ScalarWith rows q pc vars (.step op yes no) b)
     (history : Reference.History p policy q start pc s) (ran : runOp policy s m op = .ok effect) :
     Follows b vars m c yes no effect := by
   have seen := history.toRaw
@@ -131,7 +143,7 @@ theorem scalar (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active
     obtain ⟨x,left,rest⟩ := Result.bind_ok ran
     obtain ⟨y,right,e⟩ := Result.bind_ok rest
     cases e
-    have found := decided valid seen left right
+    have found := decidedWith correct history valid left right
     exact ⟨c,by simp [Block.eval,found],state,.refl⟩
   | @compared cmp x y e yes no rule =>
     obtain ⟨a,left,rest⟩ := Result.bind_ok ran
@@ -143,7 +155,7 @@ theorem scalar (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active
   | copied plan perm bind_ value_ =>
     obtain ⟨x,read,eq⟩ := Result.bind_ok ran
     cases eq
-    have fit := fitting perm (history.op site ran) (stored (state.width.symm ▸ number_bound bind_) x)
+    have fit := fitting correct perm (history.op site ran) (stored (state.width.symm ▸ number_bound bind_) x)
     obtain ⟨_,term,_⟩ := present state norm value_ read
     exact assignedWithin state bind_ fit (converted term)
   | assigned w plan permits expr bind_ =>
@@ -160,9 +172,16 @@ theorem scalar (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active
       (fun h => Words.Narrow.rendered_of (fun plan => plan.upper_on_visit seen) values
         (fun a mem _ _ place val => ⟨.u64,values a mem place val⟩) h got)
     have written := Words.formula_run (policy := policy) (m := m) (dst := dst) got
-    have fit := fitting permits (history.op site written) (stored (state.width.symm ▸ number_bound bind_) n)
+    have fit := fitting correct permits (history.op site written) (stored (state.width.symm ▸ number_bound bind_) n)
     rw [written] at ran
     cases ran
     exact assignedWithin state bind_ fit (converted term)
+
+theorem scalar (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q start pc s)
+    (site : q.code[pc]? = some (.step op yes no)) (state : Storage vars.length m s c) (norm : C.Views.Normalized vars c)
+    (rule : ViewC.Group.Scalar q pc vars (.step op yes no) b)
+    (history : Reference.History p policy q start pc s) (ran : runOp policy s m op = .ok effect) :
+    Follows b vars m c yes no effect :=
+  scalarWith (rows := blank) (by intro _ _ _ _ bad; contradiction) typed here site state norm rule history ran
 
 end ViveProofs.Renderer.Views.Group

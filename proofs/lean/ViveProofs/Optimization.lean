@@ -2,6 +2,7 @@
 import ViveProofs.Optimization.Graph
 import Vive.Compiler.Optimization.Banks
 import Vive.Compiler.Optimization.Scheduled
+import ViveProofs.Optimization.Selected
 import Vive.Core.Native.Prepare
 import ViveProofs.Specification.Refinement
 

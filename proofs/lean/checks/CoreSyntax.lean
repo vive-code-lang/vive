@@ -24,4 +24,6 @@ run_cmd
   let fieldPath := "../../core/spec/examples/named-byte-fields.vive"
   let some first := (← IO.FS.lines fieldPath)[0]? | throwError "missing bytefields declaration"
   let layout ← IO.ofExcept (reference.readByteFields first)
-  IO.println s!"Checked {layout.val.fields.length} byte fields, split-view syntax and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
+  let schema := "../../core/spec/examples/structural-frame.vive"
+  let frames ← IO.ofExcept (reference.readFrames (← IO.FS.readFile schema) (some schema))
+  IO.println s!"Checked named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."

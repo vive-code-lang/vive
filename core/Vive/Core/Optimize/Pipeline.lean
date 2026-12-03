@@ -46,6 +46,12 @@ structure Procedure extends CallBounds.Worker where
 
 def Procedure.bounds (p : Procedure) := p.elisions.data
 
+/-- The constant outcome of an ordinary word comparison, in emission order. -/
+@[inline] def Procedure.wordDecision? (p : Procedure) (pc : Nat) (cmp : Cmp) (x y : Arg) : Option Bool :=
+  if x == y then some (cmp.eval 0 0) else
+  p.wordDecisions[pc]? <|>
+    if p.wordGuards && p.storedWords.isSome then p.storedWords.comparison? pc cmp x y else none
+
 def Procedure.inBounds (p : Procedure) (pc : Nat) (body := Body.ordinary) : Bool :=
   p.elisions.at pc body
 

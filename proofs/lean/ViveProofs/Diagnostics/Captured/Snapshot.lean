@@ -2,6 +2,7 @@
 import ViveProofs.Diagnostics.Captured.Physical
 import ViveProofs.CoreSyntax.File.Names.Original
 import ViveProofs.Diagnostics.Signatures.Origin
+import ViveProofs.CoreSyntax.Linked.CapturedFields
 
 /-! Physical rows of snapshots restored against their full import environment. -/
 namespace ViveProofs.Diagnostics.Captured
@@ -89,5 +90,12 @@ theorem restored (all : standalone texts) (done : (snapshot texts deps).restore 
   obtain ⟨_,_,done⟩ := Result.bind_ok done
   cases Except.ok.inj done
   exact checked all rfl rfl rfl stored
+
+/-- A restored physical snapshot supplies the lexical preconditions
+    for every source worker's frame visibility at admission. -/
+theorem restored_visibility {checked : Vive.Core.Checked} (all : standalone texts) (read : (snapshot texts deps).restore #[] = .ok out)
+    (done : Vive.Compiler.fromFiles out configure = .ok checked) :
+    CoreSyntax.Linked.Admission out (fun _ _ => True) configure checked :=
+  CoreSyntax.Linked.admission done (fun path text mem _ => (restored all read).2 path text mem)
 
 end ViveProofs.Diagnostics.Captured

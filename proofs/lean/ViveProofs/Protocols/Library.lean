@@ -51,6 +51,9 @@ abbrev LinkedWorkers (p : Checked) (q : CheckedProc) :=
 def taskWorkers := capture (kind := LinkedWorkers) fun p q =>
   (Vive.Core.Reference.Library.TaskGroup.Workers.link? (Vive.Compiler.Inspect.declarations p) p q).map .ok
 
+def taskPair := capture (kind := Vive.Core.Reference.Library.TaskPair.Pair) fun p q =>
+  (Vive.Core.Reference.Library.TaskPair.pair? p q).map .ok
+
 def taskRecovery := capture (kind := Vive.Core.Reference.Library.TaskGroup.Recovery.Linked) fun p q =>
   (Vive.Core.Reference.Library.TaskGroup.Recovery.link? p q).map .ok
 
@@ -59,6 +62,12 @@ abbrev LinkedGroup (p : Checked) (q : CheckedProc) :=
 
 def taskGroup := capture (kind := LinkedGroup) fun p q =>
   (Vive.Core.Reference.Library.TaskGroup.Group.link? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
+abbrev ScheduledGroup (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.TaskGroup.Scheduled.Public.Certificate (Vive.Compiler.Inspect.declarations p) p q
+
+def scheduledGroup := capture (kind := ScheduledGroup) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Scheduled.Public.certify? (Vive.Compiler.Inspect.declarations p) p q).map .ok
 
 def sharedNew := capture Vive.Core.Reference.Library.SharedCell.Creation.assess
 

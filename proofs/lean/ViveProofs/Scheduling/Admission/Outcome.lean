@@ -5,6 +5,8 @@ import ViveProofs.Scheduling.Admission.Check
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
+variable {α : Type} [Origin α] {src : Result α}
+
 open Vive.Compiler.Correspondence.Lexical (Packet emitted resultWidth Denials)
 open Vive.Compiler.Correspondence.Lexical.Borrowed (Actuals aligned returned Formals)
 open Vive.Compiler.Correspondence.Tasks.History (Recorded)
@@ -12,24 +14,24 @@ open Vive.Compiler.Correspondence.Scheduling (driven)
 open ViveProofs.Expressions
 open Interleaving
 
-variable {c : Views.Certificate src compiled root target} {mask : Mask} {driver : Hosted.Driver σ}
+variable {c : Translation src compiled root target nominal} {mask : Mask} {driver : Hosted.Driver σ}
 
-def boot (c : Views.Certificate src compiled root target) (args : Actuals) (mem : Memory) :=
+def boot (c : Translation src compiled root target nominal) (args : Actuals) (mem : Memory) :=
   let q := c.lexical.entry.proc
   Runnable.boot q (Lexical.arguments q args) mem
 
-def Produced (src : Result Vive.Surface.Frontend) (name : String) (policy : RunPolicy) (declined : Denials)
+def Produced (src : Result α) (name : String) (policy : RunPolicy) (declined : Denials)
     (xs : Actuals) (mem : Memory) (answer : Option Packet) (final : Memory) :=
-  ∃ program, Vive.Compiler.Correspondence.Lexical.Borrowed.Program.resolved src = .ok program ∧
+  ∃ program, src.map Origin.program = .ok program ∧
     (program.serial policy declined).produces name xs mem answer final
 
-def Answer (c : Views.Certificate src compiled root target) (declined : Denials) (policy : RunPolicy)
+def Answer (c : Translation src compiled root target nominal) (declined : Denials) (policy : RunPolicy)
     (xs : Actuals) (mem : Memory) (stop : Machine.Stop) (final : Memory) :=
   ∃ v slots, Produced src root policy declined xs mem v final ∧ stop = .returned v.isSome slots ∧
     emitted xs.length (resultWidth c.lexical.entry.proc) v slots ∧ returned xs slots
 
 private theorem packet (cert : Instance c keys mask) (align : aligned c.lexical.entry.proc xs)
-    (ok : cert.memory xs mem)
+    (ok : cert.assumptions xs mem)
     (run : (Lexical.entry (mask.graph c.graph) cert.proc cfg policy xs mem).run ticks = .ok (.returned stop hs bs,w)) :
     Answer c keys policy xs mem stop w.memory := by
   have fits : aligned cert.proc xs := by simpa [Instance.worker cert] using align
@@ -57,7 +59,7 @@ theorem Instance.prepared (cert : Instance c keys mask) :
     matched lexical admission policy. Memory agrees even for the
     writes that precede a later admission denial. -/
 theorem Instance.observed (cert : Instance c keys mask) (align : aligned c.lexical.entry.proc xs)
-    (ok : cert.memory xs mem)
+    (ok : cert.assumptions xs mem)
     (run : Recorded (driven driver c.graph cfg policy vote) Prod.fst
       (boot c xs mem).1 ((boot c xs mem).2,host) ticks log (.returned stop hs bs) (w,last))
     (same : mask.agrees policy log) : Answer c keys policy xs mem stop w.memory ∧ last = host := by

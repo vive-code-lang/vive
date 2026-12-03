@@ -38,7 +38,7 @@ theorem distinct (h : v.Args call.args) : call.separate v.outer = call.separate 
 theorem enter (h : v.Args call.args) (public_ : ∀ i, i < names.length → keep i) :
     call.enter names (clip keep fresh) v.outer (v.cut s) =
       (call.enter names fresh v.inner s).map (clip keep) := by
-  simp only [Invocation.enter,params h,distinct h]
+  simp only [Invocation.enter,Invocation.accepts,params h,distinct h]
   split
   · simp only [Option.map]
     congr 1
@@ -50,6 +50,6 @@ theorem enter (h : v.Args call.args) (public_ : ∀ i, i < names.length → keep
 
 theorem opening (h : v.Args call.args) :
     call.enter names fresh v.outer (v.cut s) = call.enter names fresh v.inner s := by
-  simp only [Invocation.enter,params h,distinct h]
+  simp only [Invocation.enter,Invocation.accepts,params h,distinct h]
 
 end ViveProofs.Renderer.Scoped

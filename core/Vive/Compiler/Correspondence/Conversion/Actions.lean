@@ -89,13 +89,19 @@ inductive Walk (find : Lookup) (out : Nat) : Nat → CheckedProc → Nat → Tab
       (yes : Walk find out n q y (update tbl a) stack left) (no : Walk find out n q z tbl stack right) :
       Walk find out (n+1) q pc tbl stack (.branch c left right)
 
-private def descend (c : Test) : Option Tree → Option (Option Tree × Option Tree)
-  | none => some (none, none)
-  | some (.branch t a b) => if t = c then some (some a, some b) else none
+private inductive Shape where
+  | any
+  | guards
+  | given (tree : Tree)
+
+private def descend (c : Test) : Shape → Option (Shape × Shape)
+  | .any => some (.any, .any)
+  | .guards => some (.guards, .given .reject)
+  | .given (.branch t a b) => if t = c then some (.given a, .given b) else none
   | _ => none
 
 private def readWith (find : Lookup) (out : Nat) :
-    (n : Nat) → (q : CheckedProc) → (pc : Nat) → (tbl : Table) → (stack : List Pending) → Option Tree →
+    (n : Nat) → (q : CheckedProc) → (pc : Nat) → (tbl : Table) → (stack : List Pending) → Shape →
     Option {t // Walk find out n q pc tbl stack t}
   | 0, _, _, _, _, _ => none
   | n+1, q, pc, tbl, stack, expected =>
@@ -139,13 +145,13 @@ private def readWith (find : Lookup) (out : Nat) :
 abbrev Path (q : CheckedProc) (out n pc : Nat) (tbl : Table) := Walk (fun _ => none) out n q pc tbl []
 
 def read (q : CheckedProc) (out n pc : Nat) (tbl : Table) : Option {t // Path q out n pc tbl t} :=
-  readWith (fun _ => none) out n q pc tbl [] none
+  readWith (fun _ => none) out n q pc tbl [] .any
 
 abbrev Computes (q : CheckedProc) (out : Nat) := Path q out q.code.size 0 (initial q)
 
 private def recognize (find : Lookup) (q : CheckedProc) (out n : Nat) (tree : Tree) :
     Option (PLift (Walk find out n q 0 (initial q) [] tree)) := do
-  let actual ← readWith find out n q 0 (initial q) [] (some tree)
+  let actual ← readWith find out n q 0 (initial q) [] (.given tree)
   if eq : actual.val = tree then return ⟨eq ▸ actual.property⟩ else none
 
 def recognize? (q : CheckedProc) (out : Nat) (tree : Tree) : Option (PLift (Computes q out tree)) :=
@@ -155,13 +161,22 @@ structure Program (p : Checked) (q : CheckedProc) (out : Nat) (tree : Tree) wher
   fuel : Nat
   walk : Walk p.findProc? out fuel q 0 (initial q) [] tree
 
-/-- Recover a formula with the proposed branching structure. Leaves
-    come from the selected source and its ordinary callees. -/
-def readProgram (p : Checked) (q : CheckedProc) (out : Nat) (shape : Tree) :
+private def readShape (p : Checked) (q : CheckedProc) (out : Nat) (shape : Shape) :
     Option (Σ tree, Program p q out tree) := do
   let n ← budget p q
-  let actual ← readWith p.findProc? out n q 0 (initial q) [] (some shape)
+  let actual ← readWith p.findProc? out n q 0 (initial q) [] shape
   return ⟨actual.val, n, actual.property⟩
+
+/-- Recover a formula with the proposed branching structure. Leaves
+    come from the selected source and its ordinary callees. -/
+def readProgram (p : Checked) (q : CheckedProc) (out : Nat) (shape : Tree) :=
+  readShape p q out (.given shape)
+
+/-- Follow a chain of input guards. The failure path of each guard
+    must reach a leaf directly, keeping discovery linear in branch
+    count even when many paths share subsequent instructions. -/
+def readGuards (p : Checked) (q : CheckedProc) (out : Nat) :=
+  readShape p q out .guards
 
 def recognizeProgram? (p : Checked) (q : CheckedProc) (out : Nat) (tree : Tree) :
     Option (Program p q out tree) := do

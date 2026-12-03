@@ -349,10 +349,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     | .step code ok => return Statement.join " " (code.map Statement.text ++ [go (if ok then yes else no)])
   | .joinStart => e.joined (← Parallel.site e.proc pc)
   | .cmp f x y =>
-    if x == y then return go (if f.eval 0 0 then yes else no)
-    if let some take := e.wordDecisions[pc]? then return go (if take then yes else no)
-    if e.wordGuards && e.storedWords.isSome then
-      if let some take := e.storedWords.comparison? pc f x y then return go (if take then yes else no)
+    if let some take := e.toProcedure.wordDecision? pc f x y then return go (if take then yes else no)
     let test := C.compare f (a x) (a y)
     if e.debugInfo.any (·.stepping) then return cond test yes no
     if let some choice := LiteralBranches.find? e.proc yes no then

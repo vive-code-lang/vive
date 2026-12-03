@@ -2,36 +2,59 @@
 import ViveProofs.CoreSyntax.File.Names.Header
 
 /-! Opening a declaration in a populated lexical environment.
-    A procedure starts with the authored header and the scope
-    substitution. Immediately published signatures have other kinds. -/
+    A procedure starts with a substituted signature, and a named
+    frame opens with its original header. -/
 namespace ViveProofs.CoreSyntax.File.Names
 open Vive.Source
 open Vive.Surface.Frame (TypeNames)
 
-structure Opening (types : TypeNames) (line : Line) (s t : Blocks.State) : Prop where
-  owner : ∀ d, t.current = some d → ProcedureBlock d →
-    ∃ raw, Declared line raw ∧ types.declaration raw = d
-  members : ∀ d ∈ t.result.declarations.toList, ProcedureBlock d → d ∈ s.result.declarations.toList
+def Produced (types : TypeNames) (line : Line) (owner : Declaration) :=
+  ∃ raw, Declared line raw ∧ types.declaration raw = owner
 
-private theorem published (clear : s.current = none) (notProc : ¬ProcedureBlock d) :
-    Opening types line s (s.publish d) := by
+def Started (types : TypeNames) (line : Line) (owner : Declaration) :=
+  (ProcedureBlock owner ∧ Produced types line owner) ∨ (FrameBlock owner ∧ owner = File.header line)
+
+theorem Started.empty (h : Started types line owner) : owner.body = #[] := by
+  rcases h with ⟨_,raw,⟨p,rfl,_⟩,eq⟩ | ⟨_,rfl⟩
+  · rw [←eq,body (d := annotated line p) types rfl]; rfl
+  · rfl
+
+theorem Started.procedure (h : Started types line owner) (proc : ProcedureBlock owner) : Produced types line owner := by
+  rcases h with ⟨_,ok⟩ | ⟨f,_⟩
+  · exact ok
+  · have := f.head
+    simp [ProcedureBlock,this] at proc
+
+theorem Started.layout (h : Started types line owner) (f : FrameBlock owner) : owner = File.header line := by
+  rcases h with ⟨proc,_⟩ | ⟨_,ok⟩
+  · simp [ProcedureBlock,f.head] at proc
+  · exact ok
+
+structure Admission (types : TypeNames) (line : Line) (s t : Blocks.State) : Prop where
+  owner : ∀ d, t.current = some d → NamedBlock d → Started types line d
+  members : ∀ d ∈ t.result.declarations.toList, NamedBlock d → d ∈ s.result.declarations.toList
+
+private theorem published (clear : s.current = none) (other : ¬NamedBlock d) :
+    Admission types line s (s.publish d) := by
   constructor
   · simp [Blocks.State.publish,clear]
-  · intro n hit proc
+  · intro n hit shape
     simp only [Blocks.State.publish,Array.push,List.concat_eq_append,List.mem_append,List.mem_singleton] at hit
-    exact hit.resolve_right (fun eq => notProc (eq ▸ proc))
+    exact hit.resolve_right (fun eq => other (eq ▸ shape))
 
 private theorem external {base : Declaration} (types : TypeNames) (p : Procedure) (w : base.words = k :: args)
-    (kw : k ∈ ["method","foreign"]) : ¬ProcedureBlock (types.declaration {base with procedure := some p}) := by
+    (kw : k ∈ ["method","foreign"]) : ¬NamedBlock (types.declaration {base with procedure := some p}) := by
   have mark : ({base with procedure := some p} : Declaration).words.head? = some k := by
     change base.words.head? = some k
     simp [w]
-  have know := kind (d := {base with procedure := some p}) types rfl mark (List.mem_cons_of_mem _ kw)
-  simp [ProcedureBlock,know]
+  have known := kind (d := {base with procedure := some p}) types rfl mark (List.mem_cons_of_mem _ kw)
+  intro has
+  have h := has.head
+  simp only [known,Option.some.injEq] at h
   simp at kw
-  rcases kw with rfl | rfl <;> decide
+  rcases kw with rfl | rfl <;> simp at h
 
-theorem opening (clear : s.current = none) (step : s.header types line = .ok t) : Opening types line s t := by
+theorem admits (clear : s.current = none) (step : s.header types line = .ok t) : Admission types line s t := by
   unfold Blocks.State.header at step
   dsimp only at step
   generalize init : types.declaration {header := line} = base at step
@@ -46,31 +69,49 @@ theorem opening (clear : s.current = none) (step : s.header types line = .ok t) 
     rename_i args words
     have proc : ProcedureBlock base := by simp [ProcedureBlock,words]
     have same : base = {header := line} := init.symm.trans (plain_header types rfl (init ▸ proc))
-    rw [same] at step
+    rw [same] at step proc
     obtain ⟨p,parsed,done⟩ := Vive.Core.Result.bind_ok step
     cases done
-    refine ⟨fun _ hit _ => ⟨annotated line p,⟨p,rfl,(Header.declared_iff rfl).mp parsed⟩,Option.some.inj hit⟩,?_⟩
-    exact fun _ mem _ => mem
+    refine ⟨?_,fun _ mem _ => mem⟩
+    intro _ hit _
+    cases Option.some.inj hit
+    refine .inl ⟨?_,annotated line p,⟨p,rfl,(Header.declared_iff rfl).mp parsed⟩,rfl⟩
+    exact kind (d := annotated line p) types rfl proc (by simp)
   case h_4 =>
+    rename_i n fs words
+    have frame : FrameBlock base := ⟨n,fs,words⟩
+    have same : base = File.header line := init.symm.trans (plain_kind types rfl (.inr rfl) (init ▸ frame.head))
     obtain ⟨_,_,done⟩ := Vive.Core.Result.bind_ok step
     cases done
     refine ⟨?_,fun _ mem _ => mem⟩
-    intro _ hit proc
+    intro _ hit _
     cases Option.some.inj hit
-    simp_all [ProcedureBlock]
+    exact .inr ⟨frame,same⟩
   case h_5 | h_6 =>
     cases step
     refine ⟨?_,fun _ mem _ => mem⟩
     intro _ hit proc
     cases Option.some.inj hit
-    simp_all [ProcedureBlock]
+    have := proc.head
+    simp_all
   case h_7 =>
     cases step
-    have other : ¬ProcedureBlock base := by
-      unfold ProcedureBlock
-      cases eq : base.words <;> simp_all
+    rename_i foreign method proc_ layout table_ asm_
+    have other : ¬NamedBlock base := by
+      rintro (proc | ⟨_,_,eq⟩)
+      · obtain ⟨_,h⟩ := List.head?_eq_some_iff.mp proc
+        exact proc_ _ h
+      · exact layout _ _ eq
     have pub := published (types := types) (line := line) clear other
     exact ⟨pub.owner,pub.members⟩
+
+structure Opening (types : TypeNames) (line : Line) (s t : Blocks.State) : Prop where
+  owner : ∀ d, t.current = some d → ProcedureBlock d → Produced types line d
+  members : ∀ d ∈ t.result.declarations.toList, ProcedureBlock d → d ∈ s.result.declarations.toList
+
+theorem opening (clear : s.current = none) (step : s.header types line = .ok t) : Opening types line s t := by
+  obtain ⟨first,old⟩ := admits clear step
+  exact ⟨fun d hit proc => (first d hit (.inl proc)).procedure proc,fun d mem proc => old d mem (.inl proc)⟩
 
 end ViveProofs.CoreSyntax.File.Names
 

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.FrameSyntax
+import Vive.Frontend.Layouts.Groups
 import Vive.Frontend.Layouts.Constraints
 import Vive.Source.Module
 
@@ -24,50 +24,6 @@ def schema (origin : String) (prior : List FrameSyntax.Frame) (d : Source.Declar
 def frames (modules : List Source.Module) : Except String (List FrameSyntax.Frame) := do
   let all ← modules.foldlM (fun seen m => m.declarations.foldlM (schema (m.file.getD "")) seen) []
   return all.reverse
-
-private def nameOf (field : FrameCalls.Slot) (visible : String) :=
-  if visible.isEmpty then s!"(private field {field.name})" else field.name
-
-def groups (frames : List FrameSyntax.Frame) (origin : String) (p : Source.Procedure) :
-    Except String (Source.Procedure × List (String × String)) := do
-  unless p.frame.entry.any (fun f => f matches .group _) ||
-      (p.frame.ok.fields ++ p.frame.err.fields).any (·.startsWith "%") do return (p,[])
-  let layout ← FrameSyntax.entry frames (p.frame.entry.map (·.entryToken))
-  let symbol : FrameCalls.Proc := ⟨p.name,origin,false,layout.slots⟩
-  let fields := layout.slots.zip (FrameSyntax.visible frames symbol)
-  let names := fields.map fun (f,visible) => (f.name,nameOf f visible)
-  let rename := fun token =>
-    match token.splitOn ":" with
-    | name :: rest => String.intercalate ":" ((names.lookup name |>.getD name) :: rest)
-    | [] => token
-  let mut entry : List Source.Field := []
-  for field in p.frame.entry do
-    match field with
-    | .slot f => entry := entry ++ [.slot f]
-    | .capability token => entry := entry ++ [.capability token]
-    | .group token =>
-      let members ← FrameSyntax.entry frames [token]
-      for (member,state) in members.slots.zip members.tokens do
-        let some (name,k) := member.brand | throw "missing layout field"
-        let some group := frames.find? (·.name == name) | throw s!"unknown frame '{name}'"
-        let some f := group.fields[k]? | throw "missing layout member"
-        let kind := match f.kind with | .word => some "word" | .owner => some "owner" | .vacant => none
-        let field : Formal := {
-          name := (names.lookup f.name).getD f.name, type := kind
-          live := state.contains ':', brand := some ⟨name,k,group.origin⟩ }
-        entry := entry ++ [.slot field]
-  let exit := fun (e : Source.Exit) => do
-    let tokens ← e.fields.flatMapM fun token => do
-      let ws ← FrameSyntax.exitTokens frames symbol [token]
-      if token.startsWith "%" then return (ws.filter (·.contains ':')).map rename
-      return ws.map rename
-    return {e with fields := tokens}
-  let expanded := entry.filterMap fun | .slot f => some f | _ => none
-  let requiredReadOnly := p.frame.requiredReadOnly.map fun i =>
-    match p.frame.formals[i]? with
-    | none => expanded.length
-    | some old => (expanded.findIdx? (·.name == old.name)).getD expanded.length
-  return ({p with frame := {p.frame with entry,ok := ← exit p.frame.ok,err := ← exit p.frame.err,requiredReadOnly}}, names)
 
 def bindArguments (frames : List FrameSyntax.Frame) (names : List (String × String)) (args : List String) :
     Except String (List String) := args.flatMapM fun token => do

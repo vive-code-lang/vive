@@ -46,8 +46,8 @@ local macro "progress" : tactic => `(tactic|
 theorem inject : Ensures (Both c (.inject dst tag xs) s) (transfer c pc held s (.inject dst tag xs)) := by
   let op : Op := Operation.inject dst tag xs
   have target : touches op dst := by simp [op]
-  have moved : Edited c op s (xs.foldl (fun live i => mark live i false) s) :=
-    Edited.mark_all .refl (by intro i hi; simp [op,hi]) false
+  have moved : Edited c op s (moveFields s dst xs) :=
+    Edited.mark_all (Edited.mark .refl target false) (by intro i hi; simp [op,hi]) false
   dsimp only [transfer]
   apply unchanged
   progress
@@ -55,7 +55,7 @@ theorem inject : Ensures (Both c (.inject dst tag xs) s) (transfer c pc held s (
 theorem pack : Ensures (Both c (.pack dst xs) s) (transfer c pc held s (.pack dst xs)) := by
   let op : Op := Operation.pack dst xs
   have target : touches op dst := by simp [op]
-  have moved : Edited c op s (xs.foldl (fun a i => mark a i false) (mark s dst false)) :=
+  have moved : Edited c op s (moveFields s dst xs) :=
     Edited.mark_all (Edited.mark .refl target false) (by intro i hi; simp [op,hi]) false
   dsimp only [transfer]
   apply unchanged

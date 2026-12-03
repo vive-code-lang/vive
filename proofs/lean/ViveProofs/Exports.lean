@@ -26,6 +26,9 @@ import ViveProofs.Exports.Target
     reference IEEE primitives.
     `Exports.Floating.linked_forward` gives its bounded return and
     permitted source values under an admitted numerical host.
+    `Exports.Floating.permitted_formula_iff` characterizes all source
+    results, and `optimized_iff` equates them across distinct formulas
+    with a common payload policy.
     `Exports.Floating.public_formula` composes the permitted source
     computation with an independently verified arithmetic expression.
     `runtime_direct` and `runtime_carried` give the bounded result,

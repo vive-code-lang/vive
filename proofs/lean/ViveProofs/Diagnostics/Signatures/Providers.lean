@@ -8,19 +8,40 @@ open Vive.Core Check
 
 open SourceRows (All loop)
 
+/-- A provider adapter is introduced at a particular input call.
+    The ordinary workers retain their individual source rows. -/
+inductive Forward (inputs : List Proc) (q : Proc) : Prop
+  | retained (d : Proc) (mem : d ∈ inputs) (source : Retains d q)
+  | adapter (d : Proc) (mem : d ∈ inputs) (source : Position d q.location) (made : Adapter q)
+
+theorem Forward.source (has : Forward inputs q) (loc : Position q site) : ∃ d ∈ inputs, Position d site := by
+  cases has with
+  | retained d mem source => exact ⟨d,mem,source.position loc⟩
+  | adapter d mem source made => rw [made.uniform.site loc]; exact ⟨d,mem,source⟩
+
+theorem Forward.issued (has : Forward inputs q) : Issued inputs deps q := by
+  cases has with
+  | retained d mem source => exact .retained d mem source
+  | adapter d mem source made => exact made.issued (.original d (List.mem_append_left _ mem) source)
+
+def Family (inputs workers : List Proc) := ∀ q ∈ workers, Forward inputs q
+
+private theorem Family.refl (ds : List Proc) : Family ds ds := fun q mem => .retained q mem (.refl q)
+private theorem Family.empty : Family ds [] := by simp [Family]
+
 private abbrev Names := Std.HashMap (String × String) String
 
 private abbrev Outer := MProd Names (MProd (Array Proc) (Array Proc))
 
-private def Workers (ds deps : List Proc) (s : Outer) := Inventory ds deps s.2.1.toList ∧ Inventory ds deps s.2.2.toList
+private def Workers (ds : List Proc) (s : Outer) := Family ds s.2.1.toList ∧ Family ds s.2.2.toList
 
 private abbrev Inner := MProd (Array Line) (MProd Names (Array Proc))
 
-private def Calls (srcs deps : List Proc) (d : Proc) (s : Inner) :=
-  All (Positioned d) s.1 ∧ Inventory srcs deps s.2.2.toList
+private def Calls (srcs : List Proc) (d : Proc) (s : Inner) :=
+  All (Positioned d) s.1 ∧ Family srcs s.2.2.toList
 
-private theorem push {arr : Array Proc} (before : Inventory srcs deps arr.toList) (next : Issued srcs deps d) :
-    Inventory srcs deps (arr.push d).toList := by simp [before,next]
+private theorem push {arr : Array Proc} (before : Family srcs arr.toList) (next : Forward srcs d) :
+    Family srcs (arr.push d).toList := by simpa [Family,or_imp,forall_and] using And.intro before next
 
 private theorem update {lines : Array Line} (before : All (Positioned d) lines)
     (loc : Position d line.location) (extra : multiple line.words) : All (Positioned d) (lines.set! n line) := by
@@ -41,31 +62,35 @@ private theorem position {n : Nat} (op : d.body[n]!.words = "call" :: spelling :
   contradiction
 
 private theorem nested {step : α → Inner → Result (ForInStep Inner)}
-    (before : Calls srcs deps d init) (run : forIn (xs : List α) init step = .ok out)
-    (each : ∀ x v result, Calls srcs deps d v → step x v = .ok result → ControlFlow.Yields (Calls srcs deps d) result) :
-    Calls srcs deps d out :=
-  loop (Calls srcs deps d) run before (by
+    (before : Calls srcs d init) (run : forIn (xs : List α) init step = .ok out)
+    (each : ∀ x v result, Calls srcs d v → step x v = .ok result → ControlFlow.Yields (Calls srcs d) result) :
+    Calls srcs d out :=
+  loop (Calls srcs d) run before (by
     intro x _ v prior
     unfold Result.Ensures
     exact fun y read => each x v y prior read)
 
-theorem forwarded (ok : parallelProviders p hs = .ok out) : Inventory p.procs deps out.procs := by
+structure ProviderResult (p out : Program) : Prop where
+  family : Family p.procs out.procs
+  bindings : out.bindings = p.bindings
+
+theorem providerResult (ok : parallelProviders p hs = .ok out) : ProviderResult p out := by
   simp only [parallelProviders,pure_bind,Std.Range.forIn_eq_forIn_range'] at ok
-  split at ok <;> try {cases Except.ok.inj ok; exact Inventory.refl _}
-  split at ok <;> try {cases Except.ok.inj ok; exact Inventory.refl _}
+  split at ok <;> try {cases Except.ok.inj ok; exact ⟨Family.refl _,rfl⟩}
+  split at ok <;> try {cases Except.ok.inj ok; exact ⟨Family.refl _,rfl⟩}
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨⟨names,edited,workers⟩,scan,ok⟩ := Result.bind_ok ok
-  have all := loop (Workers p.procs deps) scan ⟨Inventory.empty,Inventory.empty⟩ (by
+  have all := loop (Workers p.procs) scan ⟨Family.empty,Family.empty⟩ (by
     rintro d mem ⟨keys,ds,ws⟩ ⟨earlier,helpers⟩
     unfold Result.Ensures
     intro out ok
     dsimp only at ok
     split at ok
     · cases Except.ok.inj ok
-      exact ⟨push earlier (.original mem),helpers⟩
+      exact ⟨push earlier (.retained d mem (.refl d)),helpers⟩
     obtain ⟨⟨rows,newKeys,newWorkers⟩,read,ok⟩ := Result.bind_ok ok
-    have swapped := nested (deps := deps) (srcs := p.procs) (d := d) ⟨(Retains.refl d).positions,helpers⟩ read (by
+    have swapped := nested (srcs := p.procs) (d := d) ⟨(Retains.refl d).positions,helpers⟩ read (by
       intro pc v next prior step
       repeat' first
         | cases Except.ok.inj step; exact prior
@@ -83,14 +108,18 @@ theorem forwarded (ok : parallelProviders p hs = .ok out) : Inventory p.procs de
                 refine ⟨update body loc rfl,?_⟩
                 first
                 | exact workers
-                | exact push workers (Adapter.issued (.fixed rfl rfl) (.original d (List.mem_append_left _ mem) loc))))
+                | exact push workers (.adapter d mem loc (.fixed rfl rfl))))
         | obtain ⟨_,_,one⟩ := Result.bind_ok one
         | simp only [pure_bind] at one
         | split at one)
     cases Except.ok.inj ok
     exact ⟨push earlier (.retained d mem ⟨⟨rfl,rfl,rfl⟩,swapped.1⟩),swapped.2⟩)
   cases Except.ok.inj ok
-  simpa [Workers] using all
+  refine ⟨?_,rfl⟩
+  simpa [Workers,Family,or_imp,forall_and] using all
+
+theorem forwarded (ok : parallelProviders p hs = .ok out) : Inventory p.procs deps out.procs :=
+  fun q mem => ((providerResult ok).family q mem).issued
 
 theorem providers (ok : parallelProviders p hs = .ok out) : Links p.procs out.procs :=
   (forwarded (deps := []) ok).links

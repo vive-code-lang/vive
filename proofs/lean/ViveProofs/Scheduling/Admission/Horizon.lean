@@ -4,6 +4,8 @@ import ViveProofs.Scheduling.Admission.Timing
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
+variable {α : Type} [Origin α] {src : Result α}
+
 open Vive.Compiler.Correspondence.Lexical.Borrowed (aligned Actuals)
 open Vive.Runtime.Service (RunOptions)
 open Interleaving
@@ -36,7 +38,7 @@ private theorem latest_iff {α : Type} (items : List α) (f : α → Option Nat)
     exact le
 
 namespace Catalog
-variable (c : Catalog src compiled root target)
+variable (c : Catalog src compiled root target nominal)
 
 /-- Probe one order of turns for the ordinary launch and each
     possible first denial. The maximum is the precise number of
@@ -44,7 +46,7 @@ variable (c : Catalog src compiled root target)
 def horizon (cfg : RunOptions) (policy : RunPolicy) (xs : Actuals) (mem : Memory) (ticks : List Nat) :=
   latest (c.choices.map (c.clock cfg policy xs mem ticks))
 
-theorem horizon_iff (args : aligned c.worker xs) (ok : c.memory xs mem) :
+theorem horizon_iff (args : aligned c.worker xs) (ok : c.assumptions xs mem) :
     c.horizon cfg policy xs mem ticks = some n ↔ c.Maximum cfg policy xs mem n ∧ n ≤ ticks.length := by
   rw [horizon,latest_iff]
   constructor
@@ -62,7 +64,7 @@ theorem horizon_iff (args : aligned c.worker xs) (ok : c.memory xs mem) :
 
 variable {driver : Hosted.Driver σ}
 
-theorem measured (args : aligned c.worker xs) (ok : c.memory xs mem)
+theorem measured (args : aligned c.worker xs) (ok : c.assumptions xs mem)
     (sample : c.horizon cfg policy xs mem probe = some n) :
     ∀ ticks : List Nat, n ≤ ticks.length ↔ ∀ vote, Stops (c.run driver cfg policy host xs mem vote ticks) :=
   c.sharp args ((c.horizon_iff args ok).mp sample).1

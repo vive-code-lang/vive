@@ -4,7 +4,8 @@ import ViveProofs.Arithmetic.Floating.Typed
 import ViveProofs.Arithmetic.Floating.Signed
 import ViveProofs.Arithmetic.Floating.Unsigned
 import ViveProofs.Arithmetic.Floating.Decimal.Columns
-import ViveProofs.Arithmetic.Floating.Formula
+import ViveProofs.Arithmetic.Floating.Selection
+import ViveProofs.Arithmetic.Floating.Options
 
 /-!
 # VC-007 · Binary32 and binary64
@@ -23,7 +24,9 @@ theorem that allows any quiet NaN when the exact result is invalid.
 `Calculates` describes evaluation of a nested floating formula on
 ordered operands. Every arithmetic node rounds its own result.
 `formula_iff` gives the reference value. With `Root.permitted`,
-the relation retains the chosen encoding of each arithmetic NaN.
+`Calculates.options` gives the full set of final encodings. An
+invalid arithmetic result admits every quiet NaN, while transported
+patterns and all other results have their reference bits.
 
 `Decimal.ofDecimal_iff` specifies rounding from an original decimal
 spelling, including digit separators, a fractional part and a signed

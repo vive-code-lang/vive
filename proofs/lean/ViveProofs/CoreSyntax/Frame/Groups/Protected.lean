@@ -1,0 +1,71 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Frame.Groups.Policy
+import ViveProofs.CoreSyntax.Layouts.Declaration
+
+/-! Foreign words in physical signatures retain evidence of the
+    exposing declaration, including exact field position and owner. -/
+namespace ViveProofs.CoreSyntax.Schemas.Groups
+open Vive.Source (Field Formal Signature Module Declaration)
+open Vive.Core.IR (FieldIdentity)
+open Vive.FrameSyntax (Frame)
+open Vive.Frontend.Layouts (groups expandDeclaration expandModule)
+open Layouts (Matches SameDecl)
+open Header (bind_iff)
+
+def Exposed (ms : List Module) (id_ : FieldIdentity) (name : String) :=
+  ∃ f : Frame, Origin ms f ∧ id_.frame = f.name ∧ id_.owner = f.origin ∧
+    ∃ x, f.fields[id_.index]? = some x ∧ x.name = name ∧ name ∈ f.exposed ∧ x.kind = .word
+
+def UniqueNames (s : Signature) := (s.formals.map Formal.name).Nodup
+
+def Safe (ms : List Module) (path : String) (s : Signature) :=
+  ∀ f ∈ s.formals, ∀ id_ src, f.brand = some id_ → id_.owner ≠ path → f.name ∈ Vive.Source.tokens src →
+    Exposed ms id_ f.name ∧ f.type = some "word"
+
+theorem Expansion.safe (ex : Expansion fs path p q ns) (schemas : Collection ms fs) (source : Fields p.frame)
+    (distinct_ : UniqueNames q.frame) : Safe ms path q.frame := by
+  intro f mem id_ src brand foreign spelled
+  obtain ⟨u,x,orig,name_,grant,k,t⟩ := ex.foreign schemas source distinct_ mem brand foreign spelled
+  exact ⟨⟨u.frame,orig.source schemas,orig.2.1,orig.2.2.1,x,orig.2.2.2,name_,name_ ▸ grant,k⟩,t⟩
+
+theorem plain_safe (original : Fields s) : Safe ms path s := by
+  intro f mem _ _ tag
+  have no := (original _ (Layouts.Index.formal_iff.mp mem)).2
+  rw [no] at tag
+  cases tag
+
+def Retained (ms : List Module) (path : String) (d e : Declaration) :=
+  SameDecl d e ∧ ∀ q, e.procedure = some q → ∃ p, d.procedure = some p ∧
+    (Fields p.frame → UniqueNames q.frame → Safe ms path q.frame)
+
+def Kept (ms : List Module) (a b : Module) :=
+  b.file = a.file ∧ Matches (Retained ms (a.file.getD "")) a.declarations.toList b.declarations.toList
+
+theorem Retained.refl : Retained ms path d d :=
+  ⟨.refl d,fun _ p => ⟨_,p,fun h _ => plain_safe h⟩⟩
+
+theorem Kept.refl : Kept ms m m := ⟨rfl,Matches.refl (fun _ => Retained.refl) _⟩
+
+private theorem read {x : Except String α} : x.mapError err = .ok y ↔ x = .ok y := by cases x <;> simp [Except.mapError]
+
+theorem produces (schemas : Collection ms fs) (expanded : expandDeclaration fs path d = .ok e) :
+    Retained ms path d e := by
+  refine ⟨Layouts.declaration expanded,?_⟩
+  intro q parsed
+  unfold expandDeclaration at expanded
+  cases first : d.procedure <;> simp only [first] at expanded
+  case none => cases expanded; rw [first] at parsed; cases parsed
+  case some p =>
+    obtain ⟨⟨p',ns⟩,shape,post⟩ := bind_iff.mp expanded
+    obtain ⟨_,_,final⟩ := bind_iff.mp post
+    cases final
+    cases Option.some.inj parsed
+    exact ⟨p,rfl,((groups_iff schemas).mp (read.mp shape)).safe schemas⟩
+
+theorem produced (schemas : Collection ms fs) (expand : expandModule fs m = .ok t) : Kept ms m t := by
+  obtain ⟨_,map,eq⟩ := bind_iff.mp expand
+  cases eq
+  exact ⟨rfl,Matches.array (fun _ _ h => produces schemas h) map⟩
+
+end ViveProofs.CoreSyntax.Schemas.Groups
+

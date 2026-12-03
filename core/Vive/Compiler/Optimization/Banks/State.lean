@@ -40,16 +40,21 @@ theorem receipts (eq : keys ls = keys rs) :
   have same := congrArg (List.map (fun k : Identity => (k,history[k.bank]?.getD []))) eq
   simpa [keys,List.map_map,Function.comp_def,key] using same
 
-def Past (policy : RunPolicy) (b : CheckedProc) (pc : Nat) (s : Slots) :=
-  ∃ input, input.size = b.decl.slots.length ∧ Analysis.Visit (RawStep b policy) input pc s
+def Past (env : Methods) (policy : RunPolicy) (b : CheckedProc) (pc : Nat) (s : Slots) :=
+  ∃ input, input.size = b.decl.slots.length ∧ Correspondence.Frame.Homes.Holds (env.worker b.decl.name).seed input ∧
+    Analysis.Visit (RawStep b policy) input pc s
 
-theorem Past.words (trace : Past policy b pc s) : Correspondence.Frame.Homes.Holds (aliases b pc) s := by
-  obtain ⟨_,width,path⟩ := trace
+theorem Past.words (trace : Past env policy b pc s) : Correspondence.Frame.Homes.Holds (aliases b pc) s := by
+  obtain ⟨_,width,seed,path⟩ := trace
   exact Correspondence.Frame.Homes.knowledge width path
 
-theorem Past.step (trace : Past policy b pc s) (raw : RawStep b policy pc s next t) : Past policy b next t := by
-  obtain ⟨_,width,path⟩ := trace
-  exact ⟨_,width,.next path raw⟩
+theorem Past.observed (trace : Past env policy b pc s) : Optimization.Holds (knowledge env b pc) s := by
+  obtain ⟨_,width,seed,path⟩ := trace
+  exact observations path width (by simp [Tags.Held,Flow.Holds]) seed
+
+theorem Past.step (trace : Past env policy b pc s) (raw : RawStep b policy pc s next t) : Past env policy b next t := by
+  obtain ⟨_,width,seed,path⟩ := trace
+  exact ⟨_,width,seed,.next path raw⟩
 
 structure Match (env : Methods) (policy : RunPolicy) (a b : CheckedProc) (pc : Nat) (full : Mask) (s : Slots) (left right : Rows) : Prop where
   seen : Visits env b pc full
@@ -57,7 +62,7 @@ structure Match (env : Methods) (policy : RunPolicy) (a b : CheckedProc) (pc : N
   banks : s.size = left.size
   same : keys left = keys right
   fresh : Empty (keys left) full
-  history : Past policy b pc s
+  history : Past env policy b pc s
 
 namespace Match
 variable (h : Match env policy a b pc full s left right)
@@ -91,7 +96,7 @@ private theorem fresh {args : Slots} (q : CheckedProc) :
   rcases List.mem_append.mp (List.mem_of_getElem? at_) with h|h <;>
     obtain ⟨_,_,rfl⟩ := List.mem_map.mp h <;> rfl
 
-theorem start (ok : Body a b scope) (arity : args.size = a.decl.args.length) :
+theorem start (ok : Body a b scope) (empty : (scope.methods.worker b.decl.name).seed = []) (arity : args.size = a.decl.args.length) :
     Related scope.methods policy a b (some (boot a args grants memory id_)) (some (boot b args grants memory id_)) := by
   have count : a.decl.locals.length = b.decl.locals.length := by
     simpa using congrArg Array.size ok.layout.2.2.2.2
@@ -99,7 +104,7 @@ theorem start (ok : Body a b scope) (arity : args.size = a.decl.args.length) :
   apply Related.next (full := scope.methods.bound b)
   have width : (entrySlots a args).size = b.decl.slots.length := by
     simp [entrySlots,Proc.slots,arity,count,ok.layout.1]
-  refine ⟨.entry,by simp [entrySlots,Proc.slots,arity],?_,rfl,fresh a,_,width,.entry⟩
+  refine ⟨.entry,by simp [entrySlots,Proc.slots,arity],?_,rfl,fresh a,_,width,by simp [empty,Correspondence.Frame.Homes.Holds],.entry⟩
   simp [entrySlots,privateBanks,System.initial]
 
 end Vive.Compiler.Optimization.Banks

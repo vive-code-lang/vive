@@ -184,6 +184,8 @@ def check_layouts(root, binaries):
     source = root / "layouts.vive"
     source.write_text("frame\n" + CRATE)
     rejected(binaries / "vive", source, "nameless frame", "name", "frame")
+    source.write_text("frame Buffer pending:vacant\n  state idle\n  state filled pending\nend\n" + CRATE)
+    rejected(binaries / "vive", source, "unrepresentable live state", "vacant", "pending")
     distinct = CRATE.replace(
         "state capacity value", "state capacity value\n  state first data secret\n  state second value secret")
     source.write_text(distinct)

@@ -3,6 +3,7 @@ import ViveProofs.ABI.Publication
 import ViveProofs.ABI.Routes
 import ViveProofs.ABI.Exports
 import ViveProofs.ABI.Document
+import ViveProofs.ABI.Aggregates
 import ViveProofs.ABI.Mapped.Host.Runtime
 import ViveProofs.ABI.Packages.Execution
 
@@ -33,6 +34,11 @@ files. `Mapped.Export.allows` checks the wrapper's ordered root and
 count guards and its interval policy against a certified runtime
 header. `Mapped.Export.refusal`, `.invoke` and `.stores` describe the
 effects on each side of its call to a supplied worker.
+`Aggregates.inspect` checks automatically stored word records and
+resources in a worker group. `Aggregates.agreement` includes the
+ordered transfers of member values through helper calls.
+`Aggregates.Providers.source_to_c` and `c_to_source` include the final
+state of every synchronous word service and the optimizer link.
 `Mapped.Bodies.certifyFiles` attaches the parsed worker and each
 called helper. `Mapped.Bodies.packet_iff` equates the entire public
 reply with the selected Reference result at each budget, under the

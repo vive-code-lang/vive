@@ -286,6 +286,28 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
     return CFG.index (slots.map (·.live)) code effects (preds.modify 0 (.entry :: ·))
   return assemble (preserveHome d.body slots) cfg live returns code calls
 
+private theorem signature_read (pc : Nat) (ins : Core.Instr) (a b : Signatures)
+    (same : ∀ name ts args windows yes no, ins = .step (.call name ts args windows) yes no → a.get! name = b.get! name) :
+    footprint pc ins returns cleanup a retained = footprint pc ins returns cleanup b retained := by
+  cases ins <;> try rfl
+  rename_i op _ _
+  cases op <;> try rfl
+  case call name _ _ _ =>
+    have eq : a.get! name = b.get! name := same _ _ _ _ _ _ rfl
+    simp only [footprint,eq]
+
+/-- The allocated frame depends on the signatures of physical call
+    targets. Other declarations may be added, removed or reordered. -/
+theorem build_frame_congr (a b : Signatures) (d : Proc) (code : Array Core.Instr) (retained)
+    (same : ∀ (pc : Nat) name ts args windows yes no,
+      code[pc]? = some (.step (.call name ts args windows) yes no) → a.get! name = b.get! name) :
+    (build d code a retained).frame = (build d code b retained).frame := by
+  have read (pc : Nat) (h : pc < code.size) (returns cleanup) :
+      footprint pc code[pc] returns cleanup a retained = footprint pc code[pc] returns cleanup b retained :=
+    signature_read _ _ _ _ fun _ _ _ _ _ _ hit => same pc _ _ _ _ _ _ (Array.getElem?_eq_some_iff.mpr ⟨h,hit⟩)
+  simp only [build,read]
+  split <;> rfl
+
 /-- A source step encodes a register argument using its site's value
     row and retains each slot's original storage index in its binding. -/
 def Encodes (g : Graph) (code : Array Core.Instr) :=

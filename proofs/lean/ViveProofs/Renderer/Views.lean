@@ -3,6 +3,7 @@ import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Services.UTF8
+import ViveProofs.Renderer.Views.Services.RoundTrip
 
 /-! # Byte views in emitted C
 
@@ -37,6 +38,15 @@ import ViveProofs.Renderer.Views.Services.UTF8
     instruction count. Inputs relate the logical frame to the actual
     scalar values and array-backed byte descriptors.
 
+    [Target profiles](Views/ABI/Profile.lean) take the original
+    export and recover decisions of nested speed directives from
+    the actual macro environment. The byte-order alternatives and
+    function attributes retain their original control groups.
+    `Document.Call.configured_iff` relates the selected definition
+    to the same lexical source. Pass `profile := some false` for
+    size optimization or disabled optimization, and `some true`
+    for speed optimization.
+
     [Public ABI](Views/ABI.lean) follows the parsed guards and
     worker through return. Source and C admit the same completed
     observations, accounting for publication into each word result
@@ -52,4 +62,9 @@ import ViveProofs.Renderer.Views.Services.UTF8
     mutable-byte library for arbitrary admitted inputs.
     [UTF-8 validation](Views/Services/UTF8.lean) returns the length
     of the longest complete Unicode scalar prefix and identifies the
-    first malformed or truncated encoding in the original C view. -/
+    first malformed or truncated encoding in the original C view.
+    [Field codecs](Views/Services/RoundTrip.lean) prove both
+    round trips through consecutive public function calls on the
+    resulting host heap, even across different publication modes.
+    The maintained replay instantiates both round trips on std.be
+    and the write contract of std.le with size or no optimization. -/

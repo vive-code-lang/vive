@@ -9,7 +9,7 @@ open Vive Vive.Core Reference
 open Compiler.Correspondence.Lexical
 open Renderer.Optimization (Completed)
 open ABI (Caller)
-variable {origin : Checked} (a : Artifact req graph target origin) (l : Borrowed.Certificate program graph root target)
+variable {origin : Checked} (a : Artifact req graph target origin profile) (l : Borrowed.Certificate program graph root target)
 variable {h : Caller} {m final : Memory} {policy : RunPolicy} {v : Option Packet}
 
 theorem original : l.entry.proc = a.original := Option.some.inj (l.selected.symm.trans a.selected)
@@ -47,7 +47,7 @@ theorem selected_iff : (program.serial policy).produces root (arguments h) m v f
     rw [← initial a l] at run
     have invoked := Provider.Execution.of_exec (oracle := Provider.closed) (host := ()) run
     obtain ⟨v',slots,src,_,rfl,out⟩ := l.backward (aligned (signature a l) supplied.args) invoked
-    have emit := out.1.1
+    have emit : emitted l.entry.profile.arity l.entry.profile.result.width v' slots := out.1.1
     rw [(counts a l).1,(counts a l).2] at emit
     rw [extracted arity emit] at eq
     rwa [eq] at src

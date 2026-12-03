@@ -65,11 +65,7 @@ theorem follows (path : Walk find out n q pc tbl parked_ tree)
     simpa [Nat.add_succ, Machine.exec, Machine.advance, site, runOp, model.live live,
       pure, Except.pure, bind, Except.bind] using ih ((model.clear _).put _ _) pending
   | @call pc name child n tbl xs q y z ks t ts site found local_ _ ih =>
-    have prep : prepareCall slots xs [] = .ok (some (FrameOccupancy.Composition.gather slots xs, [])) := rfl
-    have got := okLookup _ _ found
-    have noNative := Option.isNone_iff_eq_none.mp local_
-    simp only [Nat.add_succ, Machine.exec, Machine.advance, site, prep, Machine.findProc, got, noNative,
-      Option.isSome_none, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, bind, Except.bind]
+    rw [Nat.add_succ, Machine.exec, enter_call site (okLookup _ _ found) local_]
     exact ih (model.child ..) (.cons (model.move _) pending)
   | return_ site k _ ih =>
     cases pending with

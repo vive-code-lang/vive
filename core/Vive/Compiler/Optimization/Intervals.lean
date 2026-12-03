@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Local
-import Vive.Compiler.Optimization.Intervals.History
+import Vive.Compiler.Optimization.Intervals.Program
 
 /-! Validate a comparison in the original worker against a single
     target jump. The shape certifies both source reads, and the

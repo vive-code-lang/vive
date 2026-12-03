@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Control.Public
+import ViveProofs.Renderer.Shared.Wrapper
 import ViveProofs.Exports.Projection
 import ViveProofs.Exports.Emission
 import ViveProofs.Specification.Refinement
@@ -37,23 +38,30 @@ variable (c : Artifact source root action family)
 /-- Run the complete C definitions witnessed in the product. The result
     carries the caller's memory for success and refusal. -/
 def Artifact.run (xs : List Int) (dst : Nat) (caller : Store) (fuel : Nat) : Status :=
-  runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions
+  Shared.runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions
+
+theorem Artifact.isolated : c.run xs dst caller fuel =
+    runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions := by
+  rw [Artifact.run,Renderer.Shared.export_eq]
 
 /-- The result is the same on the graph with the original C labels.
     This includes the private copies of a structured loop body. -/
 theorem Artifact.physical : Renderer.Control.Preserved (c.run xs dst caller fuel)
-    (runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions Parser.parsePhysical) :=
-  Renderer.Control.public_ _ _
+    (runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions Parser.parsePhysical) := by
+  rw [c.isolated]
+  exact Renderer.Control.public_ _ _
 
 theorem Artifact.append (c : Artifact source root action) (bound : Carriers c.call.inputs xs) :
     runExport c.call.text c.call.image.definition.text xs dst caller fuel (c.product.unit.definitions ++ more) =
       c.run xs dst caller fuel := by
   obtain ⟨_, typed⟩ := c.typed
+  rw [c.isolated]
   exact extension c.call typed bound
 
 theorem Artifact.refuses_input (bound : Carriers c.call.inputs xs) (bad : valid c.call.inputs xs = false) :
-    c.run xs dst caller fuel = .returned false caller :=
-  rejects c.call bound bad
+    c.run xs dst caller fuel = .returned false caller := by
+  rw [c.isolated]
+  exact rejects c.call bound bad
 
 theorem Artifact.agreement (c : Artifact source root action) (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
     (dstReady : Writable c.call.adapter.result dst caller) (fuel : Nat) :
@@ -61,6 +69,7 @@ theorem Artifact.agreement (c : Artifact source root action) (bound : Carriers c
       (Machine.exec c.target policy fuel (Machine.frame c.call.image.proc (arguments c.call.inputs xs)) [] m)
       (c.run xs dst caller fuel) := by
   obtain ⟨_, typed⟩ := c.typed
+  rw [c.isolated]
   exact behavior c.call typed bound good dstReady fuel
 
 theorem completed_iff_exec {p : Checked} (found : p.findProc? root = some q) :
@@ -81,13 +90,12 @@ private theorem Artifact.target_iff (mode : Vive.Compiler.Rendered.Groups.Mode) 
     (dstReady : Writable c.call.adapter.result dst caller) :
     (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
       Answer c.target root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
-  simp only [Answer, AnswerWith, completed_iff_exec c.call.image.selected]
+  simp only [Answer, AnswerWith, completed_iff_exec c.call.image.selected,c.isolated]
   obtain ⟨_,typed⟩ := c.typed
   have agree := behavior_within (m := m) (policy := policy) mode c.call typed bound good dstReady
   constructor
   · rintro ⟨fuel, out, ran, observed⟩
     obtain ⟨n,_,_,h⟩ := agree fuel
-    unfold Artifact.run at ran
     rw [ran] at h
     obtain ⟨slots, done, actual⟩ := h
     exact ⟨slots,⟨n,done⟩,actual.same.symm.trans observed⟩
