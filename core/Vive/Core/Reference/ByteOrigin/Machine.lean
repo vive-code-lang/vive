@@ -86,6 +86,7 @@ theorem Session.valid (here : Session p outside post (add outside other) f ks m)
   omega
 
 structure Spans (p : Checked) (f : Frame) (m : Memory) : Prop where
+  registered : f.proc ∈ p.procs
   body : Body p f.proc
   typed : Typed p f
   valid : ∀ {op y n}, f.proc.code[f.pc]? = some (.step op y n) →
@@ -96,7 +97,7 @@ theorem Spans.reads (h : Spans p f m) : Reads f m :=
 
 theorem Session.spans (here : Session p outside post (add outside other) f ks m) (typed : Typed p f) : Spans p f m := by
   have ⟨_,⟨_,_,pos,_⟩,_⟩ := here
-  exact ⟨pos.body, typed, fun ins i member _ present => here.valid typed (pos.body.step ins true).1 member (.sized present _)⟩
+  exact ⟨pos.registered, pos.body, typed, fun ins i member _ present => here.valid typed (pos.body.step ins true).1 member (.sized present _)⟩
 
 theorem Session.reads (here : Session p outside post (add outside other) f ks m) (typed : Typed p f) : Reads f m :=
   (here.spans typed).reads
