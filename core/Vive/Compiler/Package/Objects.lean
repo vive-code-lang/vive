@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Reachable
 import Vive.Core.IR.Program
+import Vive.Compiler.Package.Propagation
 
 namespace Vive.Compiler.Package
 open Core
@@ -32,27 +33,36 @@ def nativeReferences (byName : Std.HashMap String CheckedProc) (workers : Std.Ha
       (fun n => .ok (installedCalls workers objects n))
     Std.HashSet.ofList (refs.toOption.getD [])
 
-/-- Count distinct owning procedures before optional body imports. Several
-    calls from one procedure and a helper's own recursion keep the same owner. -/
+/-- A generated helper transmits its owner's identity to its callees.
+    After a second owner it transmits a requirement for shared linkage. -/
+inductive WorkerOwner where
+  | missing
+  | one (name : String)
+  | shared
+  deriving DecidableEq, Repr
+
+/-- A recursive call from the current owner contributes no other owner. -/
+def WorkerOwner.receive (n : String) (owner : WorkerOwner) :=
+  if owner == .one n then WorkerOwner.missing else owner
+
+def WorkerOwner.extend : WorkerOwner → WorkerOwner → Option WorkerOwner
+  | _, .missing | .shared, _ => none
+  | .missing, v => some v
+  | .one a, .one b => if a == b then none else some .shared
+  | .one _, .shared => some .shared
+
+def placement (materialized : Std.HashSet String) (successors : String → List String) :
+    Propagation WorkerOwner :=
+  { empty := .missing, targets := successors
+    fixed := fun n => if materialized.contains n then some (.one n) else none
+    extend := fun n current offered => current.extend (offered.receive n) }
+
+/-- Materialized workers offer their own identities to their callees.
+    Generated helpers pass on the identities of the workers containing them. -/
 def workerOwners (byName : Std.HashMap String CheckedProc) (workers : List String)
     (materialized : Std.HashSet String) (dependencies : CheckedProc → List String) :
-    Std.HashMap String (Option String) := Id.run do
-  -- Compiler-generated local bodies inherit their concrete caller. A second
-  -- caller changes their owner to none, which propagates sharing to their callees.
-  let mut callers : Std.HashMap String (Option String) := {}
-  let mut pending := workers.map fun n => (n, some n)
-  while !pending.isEmpty do
-    let (name, owner) := pending.head!
-    pending := pending.tail!
-    for n in dependencies byName[name]! do
-      if owner == some n then continue
-      let mut next := owner
-      if let some previous := callers[n]? then
-        if previous.isNone || previous == owner then continue
-        next := none
-      callers := callers.insert n next
-      unless materialized.contains n do pending := (n,next) :: pending
-  return callers
+    Std.HashMap String WorkerOwner :=
+  (placement materialized fun name => dependencies byName[name]!).solve {} workers
 
 /-- Multiple host wrappers can name one scalar leaf. They share its object. -/
 def hostCounts (names : List String) : Std.HashMap String Nat :=
@@ -69,9 +79,10 @@ def objectRoots (byName : Std.HashMap String CheckedProc) (workers exports hostL
   let hosts := hostCounts hostLeaves
   let callers := workerOwners byName workers materialized dependencies
   workers.filter fun n =>
+    let owner := callers.getD n .missing
     required.contains n || match hosts.getD n 0 with
-      | 0 => (!closed && !byName[n]!.decl.isPrivate) || callers[n]?.join.isNone
-      | 1 => callers.contains n
+      | 0 => (!closed && !byName[n]!.decl.isPrivate) || !(owner matches .one _)
+      | 1 => owner != .missing
       | _ => true
 
 end Vive.Compiler.Package

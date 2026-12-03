@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Objects
+import ViveProofs.Packages.Owners
 
 /-! VC-017. A package may call a prebuilt worker with no Vive body. Its
     archive lists links to other symbols. Local definitions cut those paths,
@@ -109,28 +109,30 @@ theorem hostCounts_exact (hosts : List String) (n : String) :
     Other workers are kept when publicly visible or without a unique owner. -/
 def Separate (byName : Std.HashMap String CheckedProc) (workers exports hosts : List String)
     (objects : Std.HashMap String (List String)) (closed : Bool)
-    (owner : Option (Option String)) (name : String) (q : CheckedProc) : Prop :=
+    (deps : CheckedProc → List String) (name : String) (q : CheckedProc) : Prop :=
+  let children := fun n : String => deps byName[n]!
+  let called := ∃ caller, Owners.Caller workers children caller name
   name ∈ exports ∨
   (objects.isEmpty = false ∧ Reference byName (.ofList workers) objects name) ∨
   1 < hosts.count name ∨
-  (hosts.count name = 1 ∧ owner ≠ none) ∨
-  (hosts.count name = 0 ∧ ((closed = false ∧ q.decl.isPrivate = false) ∨ ¬∃ n, owner = some (some n)))
+  (hosts.count name = 1 ∧ called) ∨
+  (hosts.count name = 0 ∧ ((closed = false ∧ q.decl.isPrivate = false) ∨ ¬called ∨ Owners.Shared workers children name))
 
 /-- Exact placement in the full plan, before a sliced request selects a
     subset of these boundaries and before optional loop body imports. -/
 theorem objectRoots_exact {ws : List String} (found : byName[name]? = some (q : CheckedProc)) :
     name ∈ objectRoots byName ws exports hosts deps objects closed ↔
-      name ∈ ws ∧ Separate byName ws exports hosts objects closed
-        (workerOwners byName ws (.ofList ws) deps)[name]? name q := by
+      name ∈ ws ∧ Separate byName ws exports hosts objects closed deps name q := by
   have needed : ((nativeReferences byName (.ofList ws) objects).insertMany exports).contains name = true ↔
       name ∈ exports ∨ (objects.isEmpty = false ∧ Reference byName (.ofList ws) objects name) := by
     rw [←Std.HashSet.mem_iff_contains, Std.HashSet.mem_insertMany_list, List.contains_iff_mem,
       nativeReferences_exact, or_comm]
+  have proc : byName[name]! = q := by rw [Std.HashMap.getElem!_eq_get!_getElem?,found]; rfl
   simp only [objectRoots, List.mem_filter, Bool.or_eq_true, needed, hostCounts_exact, Separate,
-    Std.HashMap.getElem!_eq_get!_getElem?, found, Option.get!_some, Std.HashMap.contains_eq_isSome_getElem?]
-  generalize (workerOwners byName ws (Std.HashSet.ofList ws) deps)[name]? = owner
+    proc, Owners.claimed_iff, Owners.shared_iff]
+  generalize (workerOwners byName ws (Std.HashSet.ofList ws) deps).getD name .missing = owner
   rcases hosts.count name with _|_|c
-  · rcases owner with _|_|n <;> simp [or_assoc]
+  · cases owner <;> simp [or_assoc]
   · cases owner <;> simp [or_assoc]
   · simp [or_assoc]
 
