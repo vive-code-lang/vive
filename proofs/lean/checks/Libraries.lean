@@ -8,8 +8,10 @@ open ViveProofs Vive.Core.Reference.Library.Search
 
 run_cmd
   let files ← Supplied.Snapshot.load "../../surface/std/search.vive" "../../core/std/search.vive"
-  for query in [Query.bound .lower, .bound .upper, .find, .bounds] do
-    let cert ← IO.ofExcept (Libraries.Search.certify files query.name query)
+  let check ← IO.ofExcept (Libraries.Search.certifyModule files)
+  for member in Libraries.Search.spec.operations do
+    let query := member.query
+    let cert : Libraries.Search.Certificate files _ _ := check.checked member
     IO.println s!"std.search.{query.name}: at most {cert.direct.steps} Reference instructions"
   -- Both bounds have the same scalar signature. A mismatched query
   -- must be distinguished through its selected behavior.
@@ -27,8 +29,5 @@ run_cmd
 
 run_cmd
   let bytes ← Supplied.Snapshot.load "../../surface/std/bytes.vive" "../../core/std/byte_order.vive"
-  discard <| IO.ofExcept (Libraries.Bytes.certifyFill bytes)
-  discard <| IO.ofExcept (Libraries.Bytes.certifyReverse bytes)
-  discard <| IO.ofExcept (Libraries.Bytes.certifyRead bytes "compare" .compare)
-  discard <| IO.ofExcept (Libraries.Bytes.certifyRead bytes "equal" .equal)
+  discard <| IO.ofExcept (Libraries.Bytes.certifyModule bytes)
   IO.println "std.bytes.fill, reverse, compare and equal: certified exact byte effects"
