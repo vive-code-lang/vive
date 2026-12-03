@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Retained.Binding
 import ViveProofs.Parser.Layout.Retained.Owners
+import ViveProofs.CoreSyntax.Logical.Capture
 
 /-! Provenance of the lexical tokens selected by a captured
     header. The declaration, code environment and expansion originate
@@ -12,12 +13,29 @@ open Vive.Core.Result (bind_ok)
 open LogicalSource (Header candidate targets)
 open Vive.Surface.Package (FramedText)
 
+open Vive.Source.Rows (Row Cursor all indented)
+open LogicalSource (row?)
+
 def contents (text : String) (i : Nat) :=
-  String.intercalate "\n" (LogicalSource.bodyRows (text.splitOn "\n") i)
+  ((row? (all text) i).map (fun row => (indented row).1)).getD ""
+
+def Interval (text : String) (line : Nat) :=
+  ∃ row stop, row? (all text) line = some row ∧ row.number = line ∧
+    CoreSyntax.Logical.Capture text row (contents text line) stop
+
+theorem numbered (key : row? (all text) line = some row) :
+    row.number = line ∧ CoreSyntax.Logical.Capture text row (contents text line) (indented row).2 := by
+  have same : contents text line = (indented row).1 := by simp [contents,key]
+  rw [same]
+  cases line with
+  | zero => cases key
+  | succ n => exact (CoreSyntax.Logical.indexed_iff key).mp rfl
 
 /-- The original logical procedure before any helper selection. -/
 structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface.Frame.Codes)
     (resolve : String → Option String) (line : Nat) (h : Header) (owner : Frame.Source) : Prop where
+  ordinary : h.declaration.words.head? ≠ some "foreign"
+  interval : Interval snapshot.text line
   declaration : owner.declaration = h.declaration
   original : owner.enclosing = none
   unprojected : owner.slice? = none
@@ -34,7 +52,7 @@ def Selected (file proc : String) (direct : Bool) (owner worker : Frame.Source) 
   if direct then worker = owner else Helper file proc owner worker
 
 theorem candidate_read (ok : candidate schemas environment file proc captured resolve
-    (captured.text.splitOn "\n") direct (line,h) = .ok (some authored)) :
+    (all captured.text) direct (line,h) = .ok (some authored)) :
     ∃ owner worker, AtHeader captured file environment.codes resolve line h owner ∧
       Selected file proc direct owner worker ∧ authored = .framed worker := by
   unfold candidate at ok
@@ -44,25 +62,31 @@ theorem candidate_read (ok : candidate schemas environment file proc captured re
     obtain ⟨sig,read,ok⟩ := bind_ok ok
     split at ok
     · cases ok
+    rename_i ordinary
     obtain ⟨_,_,ok⟩ := bind_ok ok
     split at ok
+    · rename_i row indexed
+      split at ok
+      · cases ok
+      obtain ⟨_,_,ok⟩ := bind_ok ok
+      obtain ⟨tokens,b,ok⟩ := bind_ok ok
+      obtain ⟨scope,_,ok⟩ := bind_ok ok
+      obtain ⟨exits,e,ok⟩ := bind_ok ok
+      obtain ⟨owner,made,ok⟩ := bind_ok ok
+      have k := bound made
+      obtain ⟨number,span⟩ := numbered indexed
+      have text : contents captured.text line = (indented row).1 := by simp [contents,indexed]
+      have at_ : AtHeader captured file environment.codes resolve line h owner :=
+        ⟨by simpa using ordinary,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
+          by rw [k.body,text,←number]; exact (body_iff h).mp b,
+          ⟨scope.arithmetic,scope.qualifier,exits,e,congrArg Vive.Surface.Frame.Body.logical k.body⟩,
+          ⟨decl,sig,found,read,k.params,k.signature⟩⟩
+      cases direct
+      · obtain ⟨worker,eq,helper⟩ := lifted_iff.mp ok
+        exact ⟨owner,worker,at_,helper,eq⟩
+      · cases ok
+        exact ⟨owner,owner,at_,rfl,rfl⟩
     · cases ok
-    obtain ⟨_,_,ok⟩ := bind_ok ok
-    obtain ⟨tokens,b,ok⟩ := bind_ok ok
-    obtain ⟨scope,_,ok⟩ := bind_ok ok
-    obtain ⟨exits,e,ok⟩ := bind_ok ok
-    obtain ⟨owner,made,ok⟩ := bind_ok ok
-    have k := bound made
-    have at_ : AtHeader captured file environment.codes resolve line h owner :=
-      ⟨k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
-        by rw [k.body]; exact (body_iff h).mp b,
-        ⟨scope.arithmetic,scope.qualifier,exits,e,congrArg Vive.Surface.Frame.Body.logical k.body⟩,
-        ⟨decl,sig,found,read,k.params,k.signature⟩⟩
-    cases direct
-    · obtain ⟨worker,eq,helper⟩ := lifted_iff.mp ok
-      exact ⟨owner,worker,at_,helper,eq⟩
-    · cases ok
-      exact ⟨owner,owner,at_,rfl,rfl⟩
   · cases ok
 
 /-- A direct worker is named by the retained declaration. A lifted
