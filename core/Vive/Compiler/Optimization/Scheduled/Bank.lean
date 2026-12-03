@@ -20,13 +20,13 @@ theorem copied (h : Agree m s t) (valid : Exposed m d off src start len) :
 theorem snapshot (h : Agree m s t) (v : Option Banks.Payload) : Agree m (Banks.copySlots s d v) (Banks.copySlots t d v) := by
   cases v <;> first | exact h | exact installed h
 
-theorem copy (path : Chain p policy names a b) (live : Live p policy a.proc b.proc pc s t ls rs)
+theorem copy (path : Chain p policy names total a b) (live : Live p policy a.proc b.proc pc s t ls rs)
     (site₁ : a.proc.code[pc]? = some (.step (.bank (.copy d off src start len)) y n))
     (site₂ : b.proc.code[pc]? = some (.step (.bank (.copy d off src start len)) y n))
     (width₁ : d < a.proc.decl.slots.length) (width₂ : src < a.proc.decl.slots.length)
     (visible : Exposed (positions p a.proc b.proc pc) d off src start len)
     (mark : Covered (positions p a.proc b.proc pc) (positions p a.proc b.proc) y n) :
-    Moves p q names cfg policy i a b pc s t held ls rs w := by
+    Moves p q names total cfg policy i a b pc s t held ls rs w := by
   have match_ := copied live.agree visible
   have same := Banks.keys_size live.banks
   have size₁ : s.size = ls.size := live.past.width.trans live.width.symm
@@ -47,11 +47,11 @@ private theorem width (ks : List Banks.Identity) (d : Proc) :
     (absent (List.mem_range.mpr (List.getElem?_eq_some_iff.mp hit).1)).elim
   exact (Banks.regular any).count
 
-theorem sweep (path : Chain p policy names a b) (live : Live p policy a.proc b.proc pc s t ls rs)
+theorem sweep (path : Chain p policy names total a b) (live : Live p policy a.proc b.proc pc s t ls rs)
     (site₁ : a.proc.code[pc]? = some (.step (.bank .cleanup) y n))
     (site₂ : b.proc.code[pc]? = some (.step (.bank .cleanup) y n))
     (mark : (swept b.proc.decl (positions p a.proc b.proc pc)).covered (positions p a.proc b.proc y)) :
-    Moves p q names cfg policy i a b pc s t held ls rs w := by
+    Moves p q names total cfg policy i a b pc s t held ls rs w := by
   obtain ⟨r,one,k₁⟩ := Banks.cleanup_tick (ls := ls) (w := w) (i := i) (p := p) (cfg := cfg) (policy := policy) (s := s) (held := held) site₁
   obtain ⟨u,two,k₂⟩ := Banks.cleanup_tick (ls := rs) (w := w) (i := i) (p := q) (cfg := cfg) (policy := policy) (s := t) (held := held) site₂
   obtain ⟨ids,mem,eq⟩ := cleanup (mem := w.memory) live.agree live.banks path.code.layout.2.2.2
