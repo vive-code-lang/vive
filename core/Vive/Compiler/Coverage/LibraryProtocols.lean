@@ -36,6 +36,11 @@ private def targets (p : Checked) : Script → List String
 private def details (p : Checked) (instance_ : Instance p q) : Details :=
   let called := targets p instance_.script
   match instance_ with
+  | .shared .. =>
+    ⟨called,["Vive.Core.Reference.Library.SharedEdit.shared_with"],
+      ["The wrapper locks once, calls the selected editor on the context and payload, then unlocks with the same guard and the edited payload on either result",
+       "It forwards the editor's result and updated context along with the handle returned by unlock"],
+      ["Live share and context inputs. Lock supplies a guard and payload. The editor returns both context and payload on both exits. Unlock consumes the guard and payload and returns the share. These calls are fault-free on the reached inputs"]⟩
   | .construction .. =>
     ⟨called,["Vive.Core.Reference.Library.Construction.publish_or_discard"],
       ["The wrapper invokes the selected publisher once. It forwards its result on success. On refusal it calls the disposer once with the actual returned draft, then returns refusal"],
