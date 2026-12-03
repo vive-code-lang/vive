@@ -80,14 +80,14 @@ theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodu
   rw [Worker.vars,← (Control.valid p).params, ← (Control.valid p).locals]
   exact raw
 
-private theorem references (read : readFunction decls entries text expand = some w) :
-    ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts := by
+private theorem references (read : readFunction decls entries text expand lex = some w) :
+    ∃ ts, lex text = some ts ∧ w.helpers = WordHelper.references ts := by
   obtain ⟨ts,hit,got⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp read).1
   obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp got
   exact ⟨ts,hit,rfl⟩
 
-theorem helper_referencesIn (read : parseWorkerIn decls readBlock text expand = some w) :
-    ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts :=
+theorem helper_referencesIn (read : parseWorkerIn decls readBlock text expand lex = some w) :
+    ∃ ts, lex text = some ts ∧ w.helpers = WordHelper.references ts :=
   references read
 
 theorem helper_referencesWith (read : parseWorkerWith readBlock text expand = some w) :
