@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Paths.Evaluation
-import ViveProofs.Scheduling.Admission.Paths.History
+import ViveProofs.Scheduling.Admission.Paths.Infinite
 import ViveProofs.Scheduling.Admission.Declarations
 import ViveProofs.Scheduling.Admission.Divergence
 import ViveProofs.Scheduling.Admission.Horizon
@@ -44,4 +43,11 @@ import ViveProofs.Scheduling.Admission.Memory
     memories when each path policy completes. `Certificate.evaluated`
     proves that list exact. Repeated visits through the same path,
     such as a loop over one call site, require a further argument
-    that its decisions agree. -/
+    that its decisions agree.
+
+    `Paths.Certificate.total_iff` relates finite enumeration
+    to a scheduler deadline that suffices under every policy.
+    The bound is necessary on schedules with distinct ticks.
+    `Paths.Certificate.diverges_iff` gives an infinite live
+    scheduler run exactly when the source never finishes all
+    choices. One bit per consecutive turn realizes such a run. -/

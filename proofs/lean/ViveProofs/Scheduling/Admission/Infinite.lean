@@ -17,18 +17,26 @@ def Endless (driver : Hosted.Driver σ) (p : Checked) (cfg : RunOptions) (policy
     (initial : Task × World × σ) :=
   ∀ ticks, ∃ u, Hosted.run driver p cfg policy initial.1 initial.2 ticks vote = .ok u ∧ phase u.1 = .live
 
+theorem Endless.live (h : Endless driver p cfg policy vote s) : phase s.1 = .live := by
+  obtain ⟨_,old,live⟩ := h []
+  cases old
+  exact live
+
+theorem Endless.next (all : Endless driver p cfg policy vote state) (tick : Nat) :
+    ∃ s, Hosted.step driver p cfg policy tick state.2 state.1 (vote tick) = .ok s ∧ Endless driver p cfg policy vote s := by
+  obtain ⟨_,one,_⟩ := all [tick]
+  obtain ⟨u,move,_⟩ := Result.bind_ok one
+  refine ⟨u,move,?_⟩
+  intro ticks
+  obtain ⟨v,run,cont⟩ := all (tick::ticks)
+  rw [Hosted.run,move] at run
+  exact ⟨v,run,cont⟩
+
 theorem Endless.infinite (h : Endless driver p cfg policy vote state) : Diverges (driven driver p cfg policy vote) state := by
   apply Vive.Analysis.Infinite.coinduct h
   intro s all
-  obtain ⟨_,old,live⟩ := all []
-  cases old
-  obtain ⟨t,one,_⟩ := all [0]
-  obtain ⟨u,move,_⟩ := Result.bind_ok one
-  refine ⟨u,⟨live,0,move⟩,?_⟩
-  intro ticks
-  obtain ⟨v,run,cont⟩ := all (0::ticks)
-  rw [Hosted.run,move] at run
-  exact ⟨v,run,cont⟩
+  obtain ⟨t,one,rest⟩ := all.next 0
+  exact ⟨t,⟨all.live,0,one⟩,rest⟩
 
 theorem live_prefix (h : Diverges (driven driver p cfg policy vote) state) (n : Nat) :
     ∃ ticks, ticks.length = n ∧ ¬Stops (Hosted.run driver p cfg policy state.1 state.2 ticks vote) := by
