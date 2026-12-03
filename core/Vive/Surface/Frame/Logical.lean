@@ -640,7 +640,7 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
 
 def prepareBody (path : String) (tokens : Array Token) (codes : Codes) := do
   let expanded ← expandStatic codes path (placeCalls tokens)
-  layout path expanded codes
+  Layout.read path expanded codes
 
 def Header.expressionBody (h : Header) (path : String) (codes : Codes := {}) : Except String (Array Token) := do
   let s := h.expression[0]!.toSite
