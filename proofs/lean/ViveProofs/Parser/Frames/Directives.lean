@@ -156,4 +156,9 @@ theorem Directive.span (h : Directive file modifier s d t) : Span s t := by
   | dep _ spec => exact spec.span
   | formed _ tag args body => obtain ⟨_,args,_⟩ := args; exact (tag.span.trans args.span).trans body.span
 
+theorem Directive.raw (h : Directive file mods s d t) : d.procedure = none := by
+  cases h with
+  | dep _ ent => cases ent; rfl
+  | formed => rfl
+
 end ViveProofs.Parser.Frames.Directives

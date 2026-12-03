@@ -29,32 +29,37 @@ theorem Supports.then (h : Supports pool v) (sub : Within v w) : Supports pool w
 /-- Nested arguments draw backing from the caller's original
     regions and outstanding leases. Allocations made by a sibling
     after the fork do not form part of this grant. -/
-structure Input (p : Checked) (args : Slots) (pool : Counts) : Prop where
-  arg : ∀ (i : Nat) v, Present args[i]! v → Supports pool v
+structure Input (p : Checked) (args : Slots) (pool : Counts) (sizes : Nat → Nat := fun _ => 1) : Prop where
+  arg : ∀ (i : Nat) v, Present args[i]! v → Supports pool (extent v (sizes i))
   lit : ∀ v, Literal p v → Supports pool v
 
-structure Backing (p : Checked) (args : Slots) (m : Memory) : Prop where
-  args : ∀ (i : Nat) v, Present args[i]! v → Interleaving.valid m v
+structure Backing (p : Checked) (args : Slots) (m : Memory) (sizes : Nat → Nat := fun _ => 1) : Prop where
+  args : ∀ (i : Nat) v, Present args[i]! v → Interleaving.valid m (extent v (sizes i))
   literals : ∀ (i : Nat) data, p.byteData[i]? = some data → Interleaving.valid m ⟨i,0,data.size⟩
 
-theorem Backing.input (initial : Backing p args m) : Input p args (stock m) := by
+theorem Backing.input (initial : Backing p args m sizes) : Input p args (stock m) sizes := by
   refine ⟨fun i v h => bound.mpr (initial.args i v h),?_⟩
   rintro v ⟨data,found,size⟩
   have whole := bound.mpr (initial.literals _ _ found)
   exact whole.then ⟨rfl,Nat.zero_le _,by simpa using size⟩
 
-theorem Input.supports (input : Input p args pool) (derived : Derived args[i]! v) : Supports pool v := by
+theorem Input.supports (input : Input p args pool sizes) (derived : Derived args[i]! v (sizes i)) : Supports pool v := by
   obtain ⟨w,root,inside⟩ := derived
   exact (input.arg i w root).then inside
 
-theorem Returned.backed (initial : Backing p args m) (h : Returned p q args out)
+theorem Returned.covered [Measure] (initial : Backing p args m (stride p q)) (h : Returned p q args out)
     (restored : OctetLifetime.Restored m n) (formal : i < q.decl.args.length) (has : Present out[i]! v) :
-    Interleaving.valid n v := by
+    Interleaving.valid n (span p q i v) := by
   apply restored.valid.mpr
   apply bound.mp
   rcases h.source formal has with lit | ⟨_,arg⟩
   · exact initial.input.lit _ lit
   · exact initial.input.supports arg
+
+theorem Returned.backed [Measure] (initial : Backing p args m (stride p q)) (h : Returned p q args out)
+    (restored : OctetLifetime.Restored m n) (formal : i < q.decl.args.length) (has : Present out[i]! v) :
+    Interleaving.valid n v :=
+  (Within.unscaled v p q i).backed (h.covered initial restored formal has)
 
 private theorem loan (loans : OctetLifetime.Holds q s live) (unique : live.Nodup) (taken : i ∈ live)
     (seen : s[i]! = some (.byteView v)) : Supports (locals s live) v := by
@@ -64,8 +69,8 @@ private theorem loan (loans : OctetLifetime.Holds q s live) (unique : live.Nodup
   rw [OctetLifetime.apart unique taken,seen]
   simp [OctetLifetime.claim,OctetLifetime.Counts.ticket,add]; omega
 
-theorem Permitted.supports (roots : Permitted (scope p args live s) names v) (safe : Label.unresolved ∉ names)
-    (initial : Input p args pool) (leases : OctetLifetime.Holds q s live) (unique : live.Nodup) :
+theorem Permitted.supports [Measure] (roots : Permitted (scope p q args live s) names v) (safe : Label.unresolved ∉ names)
+    (initial : Input p args pool (stride p q)) (leases : OctetLifetime.Holds q s live) (unique : live.Nodup) :
     Supports (add (locals s live) pool) v := by
   obtain ⟨src,mem,origin⟩ := roots
   cases src with

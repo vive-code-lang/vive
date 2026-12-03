@@ -18,6 +18,10 @@ abbrev Local (p : Checked) (q : CheckedProc) (ending : Ending) :=
 private abbrev Boundary (p : Checked) (ending : Ending) := (q : CheckedProc) → Local p q ending
 
 private def localReader (p : Checked) : Adapter.Reader world p where
+  calculate := fun f a b => match f with
+    | .sub => some ⟨.ref (.sub (.of a) (.of b)),by intro; cases a <;> cases b <;> rfl⟩
+    | .shr => some ⟨.ref (.shr (.of a) (.of b)),by intro; cases a <;> cases b <;> rfl⟩
+    | _ => none
   primitive := Adapter.structured? parameters
 
 variable {ending : Ending}
@@ -53,6 +57,7 @@ private def one (ports : Ports) (p : Checked) (child resume : Boundary p ending)
     if let some eff := (localReader p).effect? op s 0 then
       return .step loc eff (← next (if eff.ok then y else n) eff.out stack)
     match op with
+    | .joinStart => return .workers loc (← next y s stack) (← next n s stack)
     | .cmp _ a b =>
       let ⟨_,left⟩ ← Adapter.Reader.number s a
       let ⟨_,right⟩ ← Adapter.Reader.number s b

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Interface.Declaration
+import ViveProofs.Parser.Headers.Source
 import ViveProofs.Parser.Frames.Prefix
 import ViveProofs.Parser.Frames.Procedure
 import ViveProofs.Parser.Declarations.Names
@@ -67,13 +68,13 @@ def inHeader (t _ : Token) := ![";","}","<eof>"].contains t.text
 
 def Method (file : Option String) (s : Cursor) (d : Declaration) (t : Cursor) :=
   (token s).text = "fn" ∧ ∃ tail : Array Token, TokenPrefix inHeader (advance s) tail.toList t ∧
-    ∃ h, Vive.Surface.Frame.Logical.parseTokens t.path file (#[token s] ++ tail.push ((token t).toSite.token "<eof>")) = .ok h ∧
+    ∃ h, Headers.Tokens t.path file (#[token s] ++ tail.push ((token t).toSite.token "<eof>")) {} {} "" h ∧
       Vive.Identifier.valid h.declaration.procedure.get!.name ∧ h.expression.isEmpty ∧
       h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) ∧ h.declaration = d
 
 theorem method_iff : Reads (Interface.memberHeader file) s d t ↔ Method file s d t := by
   unfold Method inHeader
-  simp [Interface.memberHeader,takePrefix_iff,lift_iff,reads_ite,and_assoc,exists_and_left]
+  simp [Interface.memberHeader,Headers.parseTokens_iff,takePrefix_iff,lift_iff,reads_ite,and_assoc,exists_and_left]
   intro _
   constructor
   · rintro ⟨_,_,src,_,h,n,no,ty,rfl,rfl⟩
@@ -84,6 +85,12 @@ theorem method_iff : Reads (Interface.memberHeader file) s d t ↔ Method file s
 theorem Method.span (h : Method file s d t) : Span s t := by
   obtain ⟨_,_,pre,_⟩ := h
   exact Span.advance.trans pre.span
+
+theorem Method.checked (read : Method file s d t) :
+    ∃ q, d.procedure = some q ∧ Vive.Identifier.valid q.name ∧ d.header.file = file := by
+  obtain ⟨_,_,_,_,parsed,valid,_,_,rfl⟩ := read
+  obtain ⟨_,present,location⟩ := parsed.procedure
+  exact ⟨_,present,by simpa [present] using valid,location⟩
 
 inductive Member (file : Option String) (s : Cursor) : Interface.Member → Cursor → Prop
   | associated (kw : (token s).text = "type") (id : Declarations.Name (advance s) n t) :

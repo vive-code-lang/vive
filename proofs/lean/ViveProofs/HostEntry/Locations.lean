@@ -136,4 +136,35 @@ theorem Initial.packed (init : Initial g d xs args m) : (OctetLifetime.store m).
   rw [init.memory]
   constructor <;> simp [OctetLifetime.Store.Bounded, OctetLifetime.store, HostEntry.memory]
 
+private theorem Binding.ordinary (h : Binding rs ty x start val extra) : ty.isTypedView = false := by
+  cases h <;> try rfl
+  case slice => cases ty <;> first | rfl | contradiction
+
+private theorem Arguments.ordinary {i : Nat} {s : Slot} (bound : Arguments rs ss xs start args extra)
+    (slot : ss[i]? = some s) (live : s.live) : s.ty.isTypedView = false := by
+  induction bound generalizing i with
+  | nil => simp at slot
+  | vacant empty _ ih =>
+    cases i
+    · cases slot; rw [empty] at live; contradiction
+    · exact ih slot
+  | live _ input _ ih =>
+    cases i
+    · cases slot; exact input.ordinary
+    · exact ih slot
+
+theorem Initial.unit [ByteOrigin.Measure] {q : CheckedProc} (init : Initial g q.decl xs args m) (hit : Present args[i]! v) :
+    ByteOrigin.stride g q i = 1 := by
+  obtain ⟨s, _, at_, live, _⟩ := (init.locations _).mp hit
+  obtain ⟨_, bound, _⟩ := init
+  apply ByteOrigin.stride_one
+  rw [ByteOrigin.formalSlot at_]
+  simp [ByteOrigin.ordinary, bound.ordinary at_ live]
+
+/-- Host arguments supply complete byte intervals. Callees can
+    interpret those intervals as objects of a declared element type. -/
+theorem Initial.measured [ByteOrigin.Measure] {q : CheckedProc} (init : Initial g q.decl xs args m) :
+    ByteOrigin.Backing g args m (ByteOrigin.stride g q) :=
+  ⟨fun i v h => by simpa only [init.unit h, ByteOrigin.extent_one] using init.backing.args i v h, init.backing.literals⟩
+
 end ViveProofs.HostEntry

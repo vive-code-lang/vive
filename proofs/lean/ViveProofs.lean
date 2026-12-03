@@ -39,6 +39,7 @@ import ViveProofs.Renderer.Lexer
 import ViveProofs.Renderer.Lines
 import ViveProofs.Renderer.Operands
 import ViveProofs.Renderer.Places
+import ViveProofs.Renderer.Plain
 import ViveProofs.Renderer.Procedures
 import ViveProofs.Renderer.Views
 import ViveProofs.Renderer.Workers.Parameters

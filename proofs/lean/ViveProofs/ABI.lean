@@ -3,7 +3,7 @@ import ViveProofs.ABI.Publication
 import ViveProofs.ABI.Routes
 import ViveProofs.ABI.Exports
 import ViveProofs.ABI.Document
-import ViveProofs.ABI.Mapped
+import ViveProofs.ABI.Mapped.Bodies
 import ViveProofs.ABI.Packages.Execution
 
 /-! # Public native calling conventions
@@ -32,4 +32,8 @@ full packet published by that export, including ordinary refusal.
 files. `Mapped.Export.allows` checks the wrapper's ordered root and
 count guards and its interval policy against a certified runtime
 header. `Mapped.Export.refusal`, `.invoke` and `.stores` describe the
-effects on each side of its call to a supplied worker. -/
+effects on each side of its call to a supplied worker.
+`Mapped.Bodies.certifyFiles` attaches the parsed worker and each
+called helper. `Mapped.Bodies.packet_iff` equates the entire public
+reply with the selected Reference result at each budget, under the
+application’s representation of its records, arrays and bytes. -/

@@ -10,26 +10,30 @@ def Declaration.lower (d : Declaration) (path : String) (file : Option String) :
 def headPosition (ts : Array Token) (start : Nat) :=
   if ts[start]!.text == "pub" then start+1 else start
 
-def placeHead (ts : Array Token) (start : Nat) (scalarRecords places : Bool) : Bool := Id.run do
+/-- Recognize a type argument or a reserved Core type among the
+    fields preceding this record's closing brace. -/
+def hasCoreField (ts : Array Token) (i : Nat) : Bool :=
+  if h : i < ts.size then
+    let word := ts[i].text
+    word != "}" && (word == "<" || (ts[i-1]!.text == ":" && Core.reservedTypeName word) || hasCoreField ts (i+1))
+  else false
+termination_by ts.size - i
+
+def recordHead (ts : Array Token) (i : Nat) (resource scalarRecords : Bool) :=
+  let marker := ts[i+2]?.map (·.text) |>.getD ""
+  ["<","anchored","paired","derive","align","repr","allocator"].contains marker ||
+    (marker == "{" && (resource || !scalarRecords || hasCoreField ts (i+3)))
+
+def placeHead (ts : Array Token) (start : Nat) (scalarRecords places : Bool) : Bool :=
   let i := headPosition ts start
   let t := ts[i]!.text
   let after := ts[i+1]?.map (·.text) |>.getD ""
-  if t == "proc" then return after != "("
-  unless places do return false
-  if t == "import" then return after.startsWith "\""
-  if t == "impl" && after == "<" then return true
-  if ["fn","extern","variant","type","private","mobile","policy","interface","impl","dynamic"].contains t then
-    return Identifier.valid after
-  if t == "record" || t == "resource" then
-    let marker := ts[i+2]?.map (·.text) |>.getD ""
-    if ["<","anchored","paired","derive","align","repr","allocator"].contains marker then return true
-    if marker != "{" then return false
-    if t == "resource" || !scalarRecords then return true
-    for j in [i+3:ts.size] do
-      let word := ts[j]!.text
-      if word == "}" then break
-      if word == "<" || (ts[j-1]!.text == ":" && Core.reservedTypeName word) then return true
-  return false
+  if t == "proc" then after != "("
+  else if !places then false
+  else if t == "import" then after.startsWith "\""
+  else if t == "record" || t == "resource" then recordHead ts i (t == "resource") scalarRecords
+  else (t == "impl" && after == "<") ||
+    (["fn","extern","variant","type","private","mobile","policy","interface","impl","dynamic"].contains t && Identifier.valid after)
 
 /-- A value declaration and a place declaration can share one lexical
     module. Parentheses after `fn` still name an ordinary function called fn. -/

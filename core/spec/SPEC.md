@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.349 / contract 362.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c84048c1b29815b146a9c0bcbca11c56223dab39`.
+> **Paired edition 0.1-draft.350 / contract 363.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `570319af1a2f251780e6be11f0102251a8be9592`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -264,6 +264,8 @@ end
 A `frame module` names the physical places and both continuation signatures in Surface source. In a mixed file, `surface frame {` introduces this body grammar inside an existing Core `proc`. The frame can declare type parameters, ownership transfers, borrows and several outputs on either exit. Its lowered slots and operations undergo the same specialization, control-flow checking and loan checks as handwritten Core. See [physical frame procedures](../../surface/spec/SPEC.md#physical-frame-procedures) for a success/failure example.
 
 For an embedded Surface body, the closing brace matches the opening brace at the current lexical nesting depth. Braces and the word `end` in strings or comments do not close the body. A Surface identifier spelled `end` is an ordinary token inside the braces. The Core `end` marker follows the completed block. The loader accepts Core whitespace at the introducer and `#` comments after the closing brace or marker. [Lexical boundary proof](../../proofs/lean/ViveProofs/CoreSyntax/Embedded/Opening.lean)
+
+A multiline Surface comment can contain text at the left margin. The file loader skips the hidden rows when discovering imports, signatures, declarations and templates. It retains any live tokens following a closing comment marker and their physical positions for body checking. An active fragment expands in its original scope. Enclosing namespace and arithmetic directives come from the latest visible declarations. A lowered frame can publish a group of private helpers together with its procedure. [Source prepasses](../Vive/Source/Comments.lean) · [Embedding cases](../tests/integration/source_forms/frame_places.py)
 
 In the example, `src` and `pos` are live at entry. The Surface body reads a big-endian 32-bit value and publishes it to the fresh `out` slot on success. The surrounding Core declaration sets the parameters, visibility, symbol and both exits. `return expression;` initializes the fresh word. `return;` takes the refusal exit with the result vacant. A `surface -> place {` body targets an already live writable word. It publishes the replacement on success and preserves the original on refusal. Other scalar parameters become local copies. The implicit `Word` domain spans the unsigned 64-bit carrier.
 
@@ -1212,6 +1214,8 @@ The [shared slice library](../std/slice_match.vive) supplies membership, prefix 
 
 A lexical mutable child can use its element type’s declared order. `slice_sort` is stable. `slice_sort_unstable` sorts in place. `slice_select_nth_unstable` places the element of the requested zero-based rank in its sorted position and partitions the child around it. An out-of-range rank refuses before moving any resident. Each move carries the complete resident, including owned fields outside the ordering projection. The sibling retains its original order. [Library](../std/slice_natural_order.vive) · [Executable example](../bench/slice-bound-sort/natural-order.vive)
 
+For a borrowed `mutview<T>` with a declared order, `view_sort_unstable(edit rows)?` sorts in place. Each exchange reads and validates both elements before writing either value. The shared indexed routine tries insertion with a bounded repair credit, then builds and extracts a heap if the credit is exhausted. It uses the view’s existing storage. A refused read may leave earlier successful swaps visible. [View sort](../std/view_sort.vive) · [Shared routines](../std/indexed_sort.vive) · [Typed record client](../tests/integration/object_views/access.vive)
+
 The [cached-key slice helpers](../std/slice_stable_by.vive) bind `cache_key<P,T,K:ord>`. Projection runs at most once per resident; a child of length zero or one requires none. `slice_sort_by_cached_key` uses normally disposable keys. `slice_sort_by_cached_key_with_settlement` instead binds `settle_cached_key<P,K:ord>` to a procedure that consumes its key on both ordinary exits. It settles every acquired key even if one settlement refuses. Both variants finish key disposal or settlement before the first resident moves. Projection, scratch-allocation and settlement refusal preserve the original child and encounter order. These are ordinary library calls under the existing static binding, borrow and outcome rules. The key needs borrowed ordering, without a structural-key requirement. [Independent Rust, ownership and allocation checks](../bench/slice-bound-sort/README.md)
 
 #### Vectors, deques, lists and heaps
@@ -1268,6 +1272,8 @@ A mutable map or set can also remove an entry using an independently borrowed ke
 ### VC-008 - Scopes own child work
 
 A fallible `parallel` names five continuations. Four describe the possible pairs of worker outcomes. The fifth handles a launch refusal before either worker starts. A total `fork` has no ordinary unstarted outcome. The Reference interpreter enters both workers for a total `fork` even when its launch policy refuses fallible `parallel`. Each started worker can publish distinct owners on success and refusal. Grouping continuations requires valid custody on every incoming path. Workers may recurse. Writes before launch happen before a worker runs, and worker writes happen before the parent resumes after join.
+
+A graph supplied through `Compiler.fromFiles` with a program transformation must satisfy the slot conditions at the physical unstarted successor as well as the start successor. The unstarted edge carries the incoming state, including vacant results. An authored total fork directs both edges to the first worker. A transformed gate that jumps directly to a return requiring the workers’ results fails definite-initialization checking. [Refusal edges](../Vive/Core/Check/Refusals.lean) · [Typed dispatch](../../proofs/lean/ViveProofs/Execution/Image.lean)
 
 In the [two-worker example](examples/storage-parallel.vive), each worker adds one to its input. Starting the workers with 7 and 11 gives 8 and 12, so the joined branch returns 20. If the launch is refused, the parent receives its original inputs and returns `7 + 11 = 18`. The other three continuations share a label because the parent returns `err` when either worker refuses.
 
@@ -2062,6 +2068,8 @@ A private ambient instruction observes the native calling thread’s floating-po
 
 A logical `with ambient` block selects a private leaf for each concrete floating binary arithmetic operator and comparison. The containing file supplies the ambient grant. Nested control flow uses the selected mode, and a callee uses its own declaration’s mode. [Surface operator scope](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision)
 
+A packed ambient loop can convert unsigned words through 2⁵³ exactly to binary64 and use a signed cast when truncating a positive floating encoding below 2⁶³. If a lane needs the ordinary unsigned conversion, the group restores floating status and resumes from the original loop before publishing writes. The observable writes and flags include only iterations through the first refusal. [Conversion ranges](../Vive/Core/Optimize/Loops/Lanes/Proof.lean) · [Host cases](../tests/integration/ambient_f32/wide.c)
+
 Core raw declarations and logical-frame headers share the checked
 `Vive.Source.Ambient` operation parser and typed signature. After
 `private ambient add f64.add`, a logical frame may write `x = add(x,y)?`
@@ -2367,6 +2375,10 @@ translation unit. Both wrappers have the same C signature, check the
 caller's inputs and publish results on the declared exits. Recompile
 the caller when an embedded callee changes.
 [Package example](../design/packages.md#inline-an-export-in-a-c-or-c-caller) · [C and C++ clients](../tests/integration/packages/check.py)
+
+Under `[native]`, `local = ["vive_scale"]` lets the selected C export import eligible reachable worker bodies across package boundaries in an optimized build. These imports are exempt from the normal body-size budget. Cold and opaque calls keep external definitions, and provider grants and saved state still determine eligibility. Editing an imported body rebuilds that caller. The C compiler makes its own inlining decisions. [Host-local imports](../design/packages.md#compile-a-host-export-with-its-callees)
+
+For a package with inline exports, `split_headers = true` under `[native]` gives `vive.export_package`, `vive.stage` and `vive_generate` one body header per declaring source. `package-decls.h` holds the declarations and code macros, so an edit confined to an inline body preserves the declaration header. `inline/reader.h` includes those declarations and the bodies from `reader.vive`. Source subdirectories are preserved, and package dependencies use `inline/@name@version/`. The generator percent-encodes special characters and prefixes a runtime-header collision with `@`. Distribute these files together. `package.h` includes the complete set. `vive.build` produces a self-contained library header. [Packaging options](../../python/README.md)
 
 `nativeC export-many --interface FILE SOURCE OUT_DIR (PROCEDURE C_SYMBOL)... [flags]` writes a JSON report and a `C_SYMBOL.abi.h` header for each root alongside its C unit. The header contains the public wrapper and reachable provider declarations. `export-local --interface FILE` writes the report for all source groups and sends the embedded C to standard output. The leading `--interface` option can appear in either order with other leading options. Each group supplies its own grants, module selections and C host binding.
 
@@ -3029,10 +3041,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/c84048c1b29815b146a9c0bcbca11c56223dab39/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/570319af1a2f251780e6be11f0102251a8be9592/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show c84048c1b29815b146a9c0bcbca11c56223dab39:core/Vive/Core/Check.lean
+git show 570319af1a2f251780e6be11f0102251a8be9592:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

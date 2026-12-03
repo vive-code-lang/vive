@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.ABI.Mapped
+import ViveProofs.ABI.Mapped.Bodies
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -20,7 +20,8 @@ run_cmd
   let files ← Vive.Source.load (dir ++ "/members.vive")
   let binding ← IO.FS.readFile (dir ++ "/members.c-host")
   for style in [true,false] do
-    let code := (← IO.ofExcept (certifyFiles files binding "inspect" "vive_inspect" style)).issued
+    let checked ← IO.ofExcept (Bodies.certifyFiles files binding "inspect" "vive_inspect" style)
+    let code := checked.captured.issued
     let image := code.result.image
     let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
     for clang in [true,false] do
@@ -39,5 +40,15 @@ run_cmd
         ("&(x0)->active","&(x0)->observed"),
         ("{ p1, n1 }","{ p1, n2 }")] do
       if valid (code.result.text.replace before after_) then throwError "accepted a changed host binding"
+
+    for (before,after_) in [
+        ("->active.size","->observed"),
+        ("->values","->name"),
+        ("->ready","->amount"),
+        ("->hits","->values.amount"),
+        ("vv_p_1(&s11, &s12)", "vv_p_1(&s11, &s13)")] do
+      let changed := code.product.unit.definitions.map (·.replace before after_)
+      if (Vive.Core.Native.MappedC.Bodies.inspect code.graph code.binding changed "inspect"
+          code.wrapper.call.target).isOk then throwError "accepted a changed member or worker call"
 
 end ViveChecks.Mapped

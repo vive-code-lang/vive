@@ -25,10 +25,12 @@ theorem optimized (ran : Optimizer.run graph root fresh policy options ctx = .ok
   dsimp only
   split <;> simp only [List.map_map] <;> rfl
 
-theorem prepared (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
-    l.workerFrames.map (·.proc) = l.graph.procs := by
+theorem preparedFrames (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
+    ∃ pr, Optimizer.run graph entry fresh policy opts {lookup := imports, isCallback := abi.isCallback} = .ok pr ∧
+      l.graph = pr.graph ∧ l.workerFrames = Optimizer.Workers.frames pr.graph pr.procedures l.inputs l.frames.banked
+        l.faulty (l.fpEnvironment && l.admittedByteLoans) := by
   obtain ⟨pr,computed,eq,_⟩ := Bounds.prepared_program ran
-  rw [eq,←optimized computed]
+  refine ⟨pr,computed,eq,?_⟩
   unfold Lowering.prepare at ran
   cases binding : abi.cBinding? <;> rw [binding] at ran <;> obtain ⟨_,_,h⟩ := Result.bind_ok ran
   all_goals
@@ -42,8 +44,14 @@ theorem prepared (ran : Lowering.prepare graph entry names observe fresh loans l
       all_goals
         obtain ⟨_,_,done⟩ := Result.bind_ok h
         cases done
-        simp only [Optimizer.Workers.frames,List.map_map]
         rfl
+
+theorem prepared (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
+    l.workerFrames.map (·.proc) = l.graph.procs := by
+  obtain ⟨pr,computed,eq,frames⟩ := preparedFrames ran
+  rw [eq,←optimized computed,frames]
+  simp only [Optimizer.Workers.frames,List.map_map]
+  rfl
 
 theorem workers (l : Lowering) :
     (l.planWorkers words kernels).workers.map (·.proc) = l.workerFrames.map (·.proc) := by

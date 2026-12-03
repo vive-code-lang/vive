@@ -133,8 +133,7 @@ private def recursive : Result Unit := do
   unless (← readArg slots (.reg 6)) == 2 && world.memory.regions[0]!.data == #[1,2,0x33,0x44] do
     throw "nested refusal disturbed its sibling"
 
-private def objects : Result Unit := do
-  let declarations ← Vive.Compiler.fromSource (include_str "../tests/integration/object_views/access.vive")
+private def objects (declarations : Checked) : Result Unit := do
   let (p,_) ← declarations.prepareRoots "replace"
   hosted p "replace"
   let (increment,_) ← declarations.prepareRoots "increment"
@@ -197,7 +196,6 @@ private def unwind (graph : Checked) : Result Unit := do
 private def exercise : Result Unit := do
   recursive
   stranded
-  objects
   visitor
   let copies := include_str "../bench/optimizer/copy/moved.vive"
   bankExample copies {branch := false} true [(4,3)] #[0,1]
@@ -291,5 +289,6 @@ private def exercise : Result Unit := do
         throw "disjoint writes or partial refusal changed the wrong bytes"
 
 #eval show IO Unit from do
+  IO.ofExcept (objects (← Vive.Compiler.load "tests/integration/object_views/access.vive"))
   IO.ofExcept exercise
   IO.ofExcept (unwind (← Vive.Compiler.load "examples/joined-sibling-fault-receiver/joined.vive"))

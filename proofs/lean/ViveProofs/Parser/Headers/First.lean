@@ -1,0 +1,62 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Headers.Substitution
+
+/-! The leading token survives arithmetic normalization, named
+    substitution, qualification and direct-parameter grouping. -/
+namespace ViveProofs.Parser.Headers
+open Vive.Surface (Token)
+open Vive.Surface.Frame.Logical (nameIndex)
+open Direct (Start Normal)
+
+private theorem first_take {xs : List Token} (found : xs[0]? = some t) (positive : 0 < i) (rest : List Token) :
+    (xs.take i ++ rest)[0]? = some t := by
+  cases xs <;> cases i <;> simp_all
+
+theorem index_pos (ts : Array Token) : 0 < nameIndex ts := by unfold nameIndex; split <;> decide
+
+theorem Direct.Start.pos (h : Start ts i) : 0 < i := by have := h.forward; omega
+
+theorem Direct.Normal.first (h : Normal ts out) (orig : ts[0]? = some x) : out[0]? = some x := by
+  rw [←Array.getElem?_toList] at orig
+  cases h with
+  | missing | given => exact orig
+  | inserted begin_ => exact first_take orig begin_.pos _
+
+private theorem remove_first (orig : ts[0]? = some x) (pos : 0 < i) :
+    (Vive.Surface.Frame.Logical.removeMarker ts i)[0]? = some x := by
+  rw [←Array.getElem?_toList,Direct.removed]
+  exact first_take (by simpa using orig) pos _
+
+theorem Direct.Arithmetic.first (h : Direct.Arithmetic ts out) (orig : ts[0]? = some x) : out.1[0]? = some x := by
+  obtain ⟨i,at_,raw,progress,mode⟩ := h
+  have clean : raw[0]? = some x := by
+    rcases progress with ⟨_,rfl⟩ | ⟨_,rfl⟩
+    · exact remove_first orig at_.pos
+    · exact orig
+  unfold Direct.At at mode
+  split at mode
+  · rw [mode]; exact clean
+  split at mode
+  · obtain ⟨_,_,rfl⟩ := mode
+    exact remove_first clean at_.pos
+  · rw [mode]; exact clean
+
+theorem Replaced.first (h : Replaced table ts i out) (orig : ts[0]? = some x) (pos : 0 < i) : out[0]? = some x := by
+  unfold Replaced at h
+  split at h
+  · obtain ⟨sig,_,rfl⟩ := h
+    rw [←Array.getElem?_toList]
+    simp only [Array.toList_append,Array.toList_extract,List.append_assoc,List.drop_zero,Nat.sub_zero]
+    exact first_take (by simpa using orig) pos _
+  · rw [h]; exact orig
+
+theorem Qualified.first (h : Qualified ts i q out) (pos : 0 < i) : out[0]? = ts[0]? := by
+  rw [h 0]
+  simp [qualifyAt,show i ≠ 0 by omega]
+
+theorem Substituted.first (h : Substituted ts table q out) (orig : ts[0]? = some x) : out[0]? = some x := by
+  obtain ⟨_,read,qual⟩ := h
+  rw [qual.first (index_pos ts)]
+  exact read.first orig (by omega)
+
+end ViveProofs.Parser.Headers

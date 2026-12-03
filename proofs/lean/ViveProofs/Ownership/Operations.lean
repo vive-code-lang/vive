@@ -1,0 +1,63 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Operation.Reader
+
+/-!
+# Private operation continuations, S-OWNER-008 through S-OWNER-011
+
+`Vive.Compiler.Correspondence.Operation.client_source` relates a
+successfully elaborated unit to its original operation syntax and
+provider resolver. The prescription starts from that syntax. It
+supplies the initial literals, additional anchored inputs, explicit
+or inferred call arguments, selected branches and named results.
+`Dispatch.exactRoot` and `Represents.anchor` check the root identity
+in both the lexical and physical frames. `Dispatch.returned` gives
+the current value and occupancy of a role on each reply.
+`Dispatch.ambient` identifies the roles preserved across a handler.
+
+The certificate checks the prescription against the selected worker.
+On an ordinary serial return, the calls, indexed exchanges and buffer
+drops occur with their actual arguments in the specified order. Each
+reply selects the next lexical action. The ordinary outcome and the
+values at all public positions follow the completed path. With literal
+forwarding, `Operation.forwarded` identifies exactly one call and its
+identical outcome. `Operation.publish_complete` identifies every live
+role of a named return, including its implicit root.
+
+The inputs are the retained parsed declaration, physical role frame
+and provider signatures. The checks compare each signature with the
+selected graph's types, direct root dependencies, and occupancy on
+entry, success and refusal. An invocation supplies the declared arity.
+An interpretation of the occupancy masks as live values uses the
+supplier's input and reply contract. The separate `ownerLifecycle`
+profile covers the value-language body of a view-tied terminal in
+S-OWNER-007. See `checks/Operations.lean` for both forms.
+-/
+namespace ViveProofs.Ownership.Operations
+open Vive.Core Reference Vive.Compiler.Correspondence
+
+structure Certificate (input : Checked) (catalog : Catalog) (root : String) where
+  graph : Checked
+  named : Selection.Names
+  prepared : input.prepareRoots root = .ok (graph,named)
+  worker : CheckedProc
+  selected : graph.findProc? root = some worker
+  stored : Operation.Stored catalog named graph worker
+
+def certify (input : Checked) (catalog : Catalog) (root : String) : Result (Certificate input catalog root) := do
+  match prepared : input.prepareRoots root with
+  | .error why => throw why
+  | .ok (graph,named) =>
+    match selected : graph.findProc? root with
+    | none => throw s!"missing selected worker '{root}'"
+    | some worker =>
+      let some stored ← Operation.stored catalog named graph worker | throw "requires a private operation declaration"
+      return ⟨graph,named,prepared,worker,selected,stored⟩
+
+theorem Certificate.execution (cert : Certificate input catalog root) (arity : args.size = cert.worker.decl.args.length)
+    (seen : Provider.Execution cert.graph policy oracle (Machine.frame cert.worker args) [] m h (.returned ok out) n k) :
+    ∃ calls, Marked.History cert.graph policy oracle cert.worker 0 (entrySlots cert.worker args) m h calls ok out n k ∧
+      Operation.Follows ⟨entrySlots cert.worker args,calls⟩ cert.stored.meaning.plan calls (.returned ok out) ∧
+        ∀ e ∈ calls, e.indexed :=
+  cert.stored.meaning.execution arity seen
+
+end ViveProofs.Ownership.Operations

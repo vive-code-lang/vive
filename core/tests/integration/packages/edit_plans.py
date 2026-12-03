@@ -152,9 +152,43 @@ def checkouts(work):
         assert not emit(project)["optimized"]
 
 
+def report_sites(work):
+    (work/"vive.toml").write_text('[package]\nname="sites"\nversion="1"\n[exports]\ntotal="vive_total"\nread="vive_read"\n')
+    original = """places: word
+fn total n -> result
+  sum = 0
+  for i in 0..n
+    sum += i
+  return sum
+proc read in data:bytes index:word out?:word ok = out err =
+  bytes.read out data index u32le ?
+  return ok
+end
+"""
+    source = work/"lib.vive"
+    cache, emitted = work/"cache", work/"c"
+
+    def regions():
+        report = json.loads(subprocess.check_output([driver, "package", "loops", work, "--cache", cache]))
+        return {r["location"] for p in report["units"]["vive_total"]["profiles"] for r in p["plan"]["regions"]}
+
+    def bounds():
+        subprocess.check_output([driver, "build", work, "--cache", cache, "--emit-dir", emitted, "-o", work/"sites.so"])
+        return {r["location"] for r in json.loads((emitted/"bounds.json").read_text())}
+
+    source.write_text(original)
+    assert regions() == {"sites@1/lib.vive:4"}
+    assert bounds() == {"sites@1/lib.vive:8"}
+    source.write_text("\n" * 7 + original)
+    assert regions() == {"sites@1/lib.vive:11"}
+    source.write_text("\n" * 2 + original)
+    assert bounds() == {"sites@1/lib.vive:10"}
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:
         shared(Path(tmp))
         loop(Path(tmp))
         checkouts(Path(tmp))
+        report_sites(Path(tmp))
     print("Shared specialization, propagated refusal and changed loop imports passed.")

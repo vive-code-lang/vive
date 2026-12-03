@@ -12,7 +12,7 @@ private theorem detachedOutput (ok : native p q) (leaf : q.decl.nativeLeaf = som
   have check := List.all_eq_true.mp ok _ (List.mem_of_getElem? slot)
   cases flag <;> simp [vacant,promised] at check <;> exact check
 
-theorem Body.published (plan : Body p q) (leaf : q.decl.nativeLeaf = some provider)
+theorem Body.published [Measure] (plan : Body p q) (leaf : q.decl.nativeLeaf = some provider)
     (typed : Provider.Written (Provider.stored p.records) q.decl tag staged)
     (keep : ∀ (i : Nat) v, i < q.decl.args.length → Present (last : Slots)[i]! v → Present args[i]! v) :
     Returned p q args (Provider.commit q.decl last staged tag) := by
@@ -26,23 +26,23 @@ theorem Body.published (plan : Body p q) (leaf : q.decl.nativeLeaf = some provid
     rw [found] at actual
     exact (excludes shape (detachedOutput plan.1 leaf slot was acc) actual.spec).elim
   · rw [Provider.commit_at slot,acc,was] at actual
-    exact ⟨.arg i,gives_self q bound,Derived.same (keep i v bound actual)⟩
+    exact ⟨.arg i,gives_self q bound,Derived.sized (keep i v bound actual) _⟩
 
-theorem Body.nativeResult (plan : Body p q) (leaf : q.decl.nativeLeaf = some provider)
+theorem Body.nativeResult [Measure] (plan : Body p q) (leaf : q.decl.nativeLeaf = some provider)
     (answer : Provider.Contract (Provider.stored p.records) q.decl args m effect) :
     Returned p q args effect.slots := by
   obtain ⟨staged,typed,pub⟩ := answer.frame
   rw [pub]
   exact plan.published leaf typed (fun _ _ _ h => h)
 
-structure Plan (p : Checked) : Prop where
+structure Plan [Measure] (p : Checked) : Prop where
   borrow : Covers p
   octets : OctetLifetime.Covers p
 
-def Answer (p : Checked) (q : CheckedProc) (args : Slots) (m : Memory) (effect : Effect) :=
+def Answer [Measure] (p : Checked) (q : CheckedProc) (args : Slots) (m : Memory) (effect : Effect) :=
   OctetLifetime.Response q args m effect ∧ Returned p q args effect.slots
 
-theorem Plan.answer (plan : Plan p) (found : p.findProc? name = some q) (leaf : q.decl.nativeLeaf = some provider)
+theorem Plan.answer [Measure] (plan : Plan p) (found : p.findProc? name = some q) (leaf : q.decl.nativeLeaf = some provider)
     (arity : args.size = q.decl.args.length) (answer : Provider.Contract (Provider.stored p.records) q.decl args m effect) :
     Answer p q args m effect :=
   ⟨.ofContract (plan.octets.body found) leaf arity answer,(plan.borrow.body found).nativeResult leaf answer⟩

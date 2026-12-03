@@ -12,6 +12,7 @@ import Vive.Core.Reference.Library.WordDeque.Insert.Reader
 import Vive.Core.Reference.Library.WordDeque.Remove.Reader
 import Vive.Core.Reference.Library.WordDeque.Rotate.Reader
 import Vive.Core.Reference.Library.WordDeque.Contiguous.Reader
+import Vive.Core.Reference.Library.WordDeque.Resize.Reader
 
 namespace Vive.Compiler.Coverage.Libraries
 open Core Reference.Library ProofReport
@@ -167,10 +168,23 @@ private def dequeContiguous (p : Checked) (proc : CheckedProc) : Option Value :=
   let cost := s!"{c.worker.cost.fixed}"
   return operation "S-LIBRARY-041" "deque.make_contiguous" (withField spec "referenceInstructionBound" (encode cost))
 
+private def dequeResize (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordDeque.Resize.Operation.all do
+    if let some c := WordDeque.Resize.certify? p proc q then
+      let meaning := match q with
+        | .truncate => "Keeps the requested prefix at the original head and capacity"
+        | .clear => "Disposes of the resident words and resets the head to zero at the original capacity"
+        | .resize => "Retains the prefix and fills the requested growth with the supplied word. Refused reservation preserves the original owner and live capacity"
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordDeque.Resize.Operation.properties"] [meaning] dequeAssumptions
+      let cost := s!"{c.worker.cost.fixed} + {c.worker.cost.rate} per removed or appended word"
+      return operation (if q = .resize then "VC-007" else "S-LIBRARY-041") ("deque." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
 def deque? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.named "Deque" [.word])) => dequeRead p proc <|> dequeAcquire p proc <|> dequeIter p proc
-  | some (Ty.named "Deque" [.word]) => dequeRead p proc <|> dequePop p proc <|> dequeInto p proc <|> dequeSwap p proc <|> dequeReserve p proc <|> dequeInsert p proc <|> dequeRemove p proc <|> dequeRotate p proc <|> dequeContiguous p proc
+  | some (Ty.named "Deque" [.word]) => dequeRead p proc <|> dequePop p proc <|> dequeInto p proc <|> dequeSwap p proc <|> dequeReserve p proc <|> dequeInsert p proc <|> dequeRemove p proc <|> dequeRotate p proc <|> dequeContiguous p proc <|> dequeResize p proc
   | some (Ty.named "DequeIntoIter" [.word]) => dequePop p proc <|> dequeInto p proc
   | some Ty.word => dequeInit p proc
   | _ => none

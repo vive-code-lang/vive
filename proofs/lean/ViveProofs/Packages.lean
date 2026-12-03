@@ -9,6 +9,7 @@ import ViveProofs.Packages.Runtime
 import ViveProofs.Packages.Publication
 import ViveProofs.Packages.Promises
 import ViveProofs.Packages.Replay
+import ViveProofs.Packages.Slice
 import ViveProofs.Packages.Colocation
 
 /-! VC-012/015/017. What can a linked entry observe? The decoded units
