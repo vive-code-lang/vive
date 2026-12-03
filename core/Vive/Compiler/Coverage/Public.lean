@@ -61,6 +61,7 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof 
   if let some r := aggregateExport? graph q units.lowering units.external then return r
   let width := d.args.countP (!·.live)
   if width != 1 && d.args.all (fun a => a.ty == .word) then
+    if let some r := mixedTuple? graph q units.external units.lowering then return r
     let schema := ValueABI.Rendered.Schema.framed (d.args.length-width) width
     return tupleReport graph d.name schema types units.lowering.get units.external
   guard (width == 1)
