@@ -25,6 +25,8 @@ def vocabulary : Grammar.Vocabulary String where
     | "X86-FEATURE" => (Vive.Core.Assembly.Feature.parse .x86_64 text).isSome
     | "ASM-NAME" | "PERMIT-SEGMENT" => Vive.Identifier.valid text
     | "ASM-TEXT" => true
+    | "QUOTED-BYTES" => (Vive.Core.ByteLiterals.decode text).isOk
+    | "BE-QUOTED-BYTES" => text.startsWith "be\"" && (Vive.Core.ByteLiterals.decode (text.drop 2)).isOk
     | "TARGET-MACRO" => text.startsWith "__" && Vive.Identifier.valid text
     | "GENERIC-NAME" => (Vive.Core.nameArg text).isOk || (Vive.Core.declaredProc text).isOk
     | "WORD-LITERAL" => if let .ok (some _) := Vive.Core.wordLiteral? text then true else false

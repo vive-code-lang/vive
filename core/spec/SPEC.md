@@ -1060,8 +1060,8 @@ storage-directive = "locals", TYPED-SLOTS, NL
 table-width = "u8" | "u16" | "u32" | "u64" ;
 table-row = table-entry, { table-entry }, NL ;
 table-entry = WORD-LITERAL | BE-QUOTED-BYTES | QUOTED-BYTES ;
-storage-table = [ "private" ], "table", NAME, table-width, NL,
-                { table-row }, "end", NL ;
+table-header = [ "private" ], "table", NAME, table-width, [ "offsets", NAME, table-width ] ;
+storage-table = table-header, NL, { table-row }, "end", NL ;
 byte-layout = "u8" | "u16le" | "u16be" | "u24le" | "u24be"
             | "u32le" | "u32be" | "u48le" | "u48be" | "u64le" | "u64be" ;
 storage-bytefields = "bytefields", NAME, WORD-LITERAL, byte-field, { byte-field }, NL ;
