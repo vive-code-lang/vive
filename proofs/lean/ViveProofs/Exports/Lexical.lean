@@ -40,7 +40,9 @@ variable (c : Artifact graph target action)
 theorem Artifact.input_arity : c.call.inputs.length = lex.entry.profile.arity := by
   have n := width c
   have arity := lex.entry.valid.arity
-  change lex.entry.proc.decl.args.length = lex.entry.profile.arity + 1 at arity
+  have scalar : lex.entry.profile.result.width = 1 := lex.formOk.2
+  change lex.entry.proc.decl.args.length = lex.entry.profile.arity + lex.entry.profile.result.width at arity
+  rw [scalar] at arity
   rw [Option.some.inj (c.found.symm.trans lex.selected)] at n
   omega
 
@@ -55,7 +57,7 @@ theorem Artifact.lexical_iff (words : IntDomain.octet ∉ c.call.inputs)
   have arity : (xs.map intWord).length = c.call.inputs.length := by simp [bound.length]
   have len := arity.trans (input_arity c lex)
   rw [c.selected_iff (policy := {}) (m := {}) bound good dstReady, bind_words bound words, ←arity]
-  simp only [Answer, completed_iff_exec lex.selected]
+  simp only [Answer, AnswerWith, completed_iff_exec lex.selected]
   constructor
   · intro source
     obtain ⟨fuel,slots,ran,result⟩ := (lex.exec_iff (policy := {}) (mem := {}) len).mp source
@@ -175,7 +177,7 @@ variable {s : Surface.Selected input src catalog root} (v : ValueCall s r)
 theorem retained_arity : v.body.entry.profile.arity = v.source.fn.params.size := by
   obtain ⟨_, hit, declared, _⟩ := v.body.retained
   cases Except.ok.inj (hit.symm.trans v.read)
-  exact Lexical.Procedure.arity declared
+  exact v.body.formOk.1.trans (Lexical.Procedure.param_count declared)
 
 theorem returns_iff (xs : List UInt64) (count : xs.length = v.source.fn.params.size)
     (out : Writable v.code.call.adapter.result dst caller) :

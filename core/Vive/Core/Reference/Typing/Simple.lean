@@ -9,6 +9,8 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (simple simple_sound layout Fact Edges)
 
+variable {resources : Resources}
+
 macro "reduce_writes" : tactic =>
   `(tactic| (simp only [Typing.result, Typing.updates, Bool.not_true, Bool.false_eq_true, ↓reduceIte]; operand_facts at ⊢))
 
@@ -20,11 +22,21 @@ theorem byte_of_lends (ok : Ty.lendsOctets t loan) : loan.isByteView := by
   unfold Ty.lendsOctets at ok
   split at ok <;> first | contradiction | rfl
 
+def Fresh [Resources] (m : Memory) (op : Op) :=
+  ∀ dst src, op = .lendOctets dst src → Resources.bytes m.regions.size
+
+private theorem window_source (parent : Ty.isByteView dst) (ok : Ty.acceptsCallArg dst t) : t.isByteView := by
+  cases dst <;> try contradiction
+  · exact ok
+  · cases t <;> first | rfl | contradiction
+
 theorem Realizes.simple (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
     (ran : runOp policy s m op = .ok out) (success : out.ok)
-    (known : simple g.caller (row g f) op = some e) :
+    (known : simple g.caller (row g f) op = some e) (fresh : Fresh m op) :
     Realizes g (result g f op true) out.slots := by
-  have matched := simple_sound (st.facts (args := #[])) ran known
+  have matched := simple_sound (st.facts (args := #[])) ran known ⟨by
+    rintro w view rfl read
+    exact st.byteRegion (byte_layout (window_source shape.2.1 shape.2.2)) read, fresh⟩
   simp only [Edges.observed, success, if_true] at matched
   apply Describes.realizes _ matched
   have base := st.describes

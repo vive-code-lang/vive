@@ -48,18 +48,17 @@ private partial def freshPrefix (words : List String) (n := 0) : String :=
 -- Park a buffer in a compaction cursor while the checked callee edits its
 -- resident. Keeping the item refills exactly the slot that was taken. The
 -- next unread position and the retained prefix coincide again on either exit.
-private def editWorker (n : Names) (sourceName name : String) (d : Proc) (sparse : Bool) : Result (Proc × ResidentCall) := do
+private def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwner) : Result (Proc × Option ResidentCall) := do
   let item :: extra := d.args | throw "edit.call requires a resident parameter"
   unless d.nativeLeaf.isNone && !d.isMethod && (children d).isEmpty do
     throw "edit.call requires an ordinary checked resident procedure"
   unless d.args.all (fun a => a.live && d.yes.contains a.name && d.no.contains a.name) do
     throw "edit.call requires its resident and state to stay live on both exits"
-  let owner := if sparse then [slot n.root (.slots item.ty)]
-    else [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word]
+  let owner := match kind with
+    | .view => [slot n.root (.view true item.ty)]
+    | .slots => [slot n.root (.slots item.ty)]
+    | .child => [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word]
   let args := owner ++ slot n.cut .word :: extra
-  let resident : ResidentCall := {
-    target := sourceName, root := 0, window := if sparse then none else some (1,2), index := owner.length
-    stateArgs := List.range' (owner.length+1) extra.length }
   let cur := n.root ++ "_cursor"
   let pos := n.root ++ "_position"
   let invoke := {loc d (["call", sourceName, item.name] ++ extra.map (·.name) ++ ["->","keep_yes","keep_no"]) with
@@ -73,14 +72,26 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) (sparse
     name, args, requiredReadOnly, locals := [{item with live := false}],
     yes := args.map (·.name), no := args.map (·.name), isPrivate := true,
     tabulate := none, byteMap := none, valueInputs := [], stagedResults := []}
-  if sparse then
+  if kind == .view then
+    -- A typed view can cover byte storage. Read and validate a snapshot,
+    -- then use the ordinary field writer on both exits to preserve padding.
+    let put := loc d ["view.write",n.root,n.cut,item.name,"else","discard"]
+    let discard := loc d ["drop",item.name]
+    return ({worker with
+      labels := [("keep_yes",2),("keep_no",5),("discard",6),(n.refusal,7)],
+      body := #[loc d ["view.read",item.name,n.root,n.cut,"else",n.refusal], invoke,
+        put, discard, loc d ["return","ok"], put, discard, loc d ["return","err"]]},none)
+  let resident : ResidentCall := {
+    target := sourceName, root := 0, window := if kind == .child then some (1,2) else none, index := owner.length
+    stateArgs := List.range' (owner.length+1) extra.length }
+  if kind == .slots then
     -- The callback cannot access the owner or index. After a successful
     -- take the same position is vacant, so both restoring puts succeed.
     let put := fun dest => loc d ["slots.put",n.root,n.cut,item.name,"else",dest]
     return ({worker with
       labels := [("keep_yes",2),("keep_no",4),(n.refusal,5)],
       body := #[loc d ["slots.take",n.root,n.cut,item.name,"else",n.refusal], invoke,
-        put "keep_yes", loc d ["return","ok"], put "keep_no", loc d ["return","err"]]},resident)
+        put "keep_yes", loc d ["return","ok"], put "keep_no", loc d ["return","err"]]},some resident)
   return ({worker with
     locals := {name := pos, ty := .word} :: {name := cur, ty := .compact item.ty} :: worker.locals,
     childWindows := [⟨1,2⟩],
@@ -92,10 +103,10 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) (sparse
       loc d ["compact.close",n.root,cur,"else","close_yes"], loc d ["return","ok"],
       loc d ["compact.keep",cur,item.name,"else","keep_no"],
       loc d ["compact.close",n.root,cur,"else","close_no"], loc d ["return","err"],
-      loc d ["compact.close",n.root,cur,"else","restore"], loc d ["return","err"]]}, resident)
+      loc d ["compact.close",n.root,cur,"else","restore"], loc d ["return","err"]]}, some resident)
 
 private def editTargets (scope : ProcedureScope) (n : Names) (stem : String)
-    (procs : List Proc) : Result (EditTargets × List (Proc × ResidentCall)) := do
+    (procs : List Proc) : Result (EditTargets × List (Proc × Option ResidentCall)) := do
   let mut ids := []
   let mut workers := []
   for d in procs do
@@ -103,11 +114,11 @@ private def editTargets (scope : ProcedureScope) (n : Names) (stem : String)
       if let "edit.call" :: target :: parent :: _ := line.words then
         let (sourceName, _) ← nameArg target
         let callee ← scope.resolve d.origin sourceName
-        let sparse := sparseEdit d parent
-        unless (ids.lookup (callee.name,sparse)).isSome do
+        let kind := editOwner d parent
+        unless (ids.lookup (callee.name,kind)).isSome do
           let name := stem ++ "edit_" ++ toString ids.length
-          let worker ← (editWorker n sourceName name callee sparse).mapError fun e => s!"{line.location}: {e}"
-          ids := ((callee.name,sparse),name) :: ids
+          let worker ← (editWorker n sourceName name callee kind).mapError fun e => s!"{line.location}: {e}"
+          ids := ((callee.name,kind),name) :: ids
           workers := worker :: workers
   return (ids,workers)
 
@@ -172,9 +183,20 @@ private def rangeWrappers (d template : Proc) (n : Names) (name : String) (root 
       loc d ["return","ok"],loc d ["return","err"]]}
   return [direct,inside]
 
+/-- A source declaration emits its callable worker first, followed by
+    any wrappers needed to adapt split or range arguments. -/
+structure Group where
+  worker : Proc
+  wrappers : List Proc
+
+def Group.members (g : Group) := g.worker :: g.wrappers
+
+def Group.targets (sources : List Proc) (groups : List Group) :=
+  Std.HashMap.ofList (sources.zipWith (fun d g => (d.name, (g.worker.origin, g.worker.name))) groups)
+
 private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
     (pairs : PairTargets) (bound : List String) (d : Proc) :
-    Result (List Proc) := do
+    Result Group := do
   let cs := children d
   let ordinary := d.args.drop cs.length
   if ordinary.any (fun s => (element? s.ty).isSome) || d.locals.any (fun s => (element? s.ty).isSome) then
@@ -183,7 +205,7 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
     unless c.live && d.yes.contains c.name && d.no.contains c.name && c.origins.isNone do
       throw s!"exclusive child '{c.name}' must stay in its parameter on both exits"
   let rewrite := fun spans => d.body.mapM fun l => (lowerLine scope ids edits n d spans l).mapError fun e => s!"{l.location}: {e}"
-  if cs.isEmpty then return [{d with body := ← rewrite []}]
+  if cs.isEmpty then return ⟨{d with body := ← rewrite []}, []⟩
   if d.nativeLeaf.isSome then throw "an exclusive child requires a checked callee"
   let some t := element? cs.head!.ty | throw "expected an exclusive child"
   let spans : List Child ← match cs with
@@ -211,7 +233,7 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
     let some count := body.findIdx? (·.name == c.count) | throw "missing child count"
     pure (⟨first,count⟩ : ChildWindow)
   let worker := {worker with childWindows := windows}
-  if cs.length == 1 then return [worker]
+  if cs.length == 1 then return ⟨worker, []⟩
   let splitHead := [root,slot n.cut .word]
   let call := {loc d (["call",name,n.root,"0",n.cut,n.cut,n.right] ++ ordinary.map (·.name) ++ ["else",n.refusal]) with
     resolvedCall := some (d.params.map Ty.var)}
@@ -225,7 +247,7 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
       loc d ["sub",n.right,n.size,n.cut],call,loc d ["return","ok"],loc d ["return","err"]]}
   let ranges := if pairs.ranges.contains linked.name then
     rangeWrappers d wrapper n name root ordinary outputs else []
-  if !pairs.nestedSplits.contains linked.name then return [worker,wrapper] ++ ranges
+  if !pairs.nestedSplits.contains linked.name then return ⟨worker, wrapper :: ranges⟩
   let rangeHead := [root,slot n.first .word,slot n.count .word,slot n.cut .word]
   let boundary := n.first++"_end"
   let tail := ordinary.map (·.name) ++ ["else",n.refusal]
@@ -238,7 +260,7 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
     yes := outputs rangeHead d.yes, no := outputs rangeHead d.no
     body := #[loc d ["le",n.cut,n.count,"else",n.refusal],loc d ["add",boundary,n.first,n.cut],
       loc d ["sub",n.right,n.count,n.cut],invoke,loc d ["return","ok"],loc d ["return","err"]]}
-  return [worker,wrapper,reborrow] ++ ranges
+  return ⟨worker, wrapper :: reborrow :: ranges⟩
 
 /-- Policy bindings are checked against authored signatures. Only afterwards do
     their targets acquire the final name of an ordinary procedure or child worker. -/
@@ -302,17 +324,18 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
     let generic ← scope.resolve b.origin b.method "procedure"
     if (children generic).isEmpty then return []
     return [generic.name, (← scope.resolve b.origin b.target).name]
-  let replay := lowerProc scope ids edits n pairs bound
-  let ps ← p.procs.mapM fun d => (replay d).mapError fun e => s!"{d.location}: {e}"
-  let workers := (p.procs.zip ps).flatMap fun (source, group) =>
-    if (children source).isEmpty then [] else group
+  let emit := lowerProc scope ids edits n pairs bound
+  let groups ← p.procs.mapM fun d => (emit d).mapError fun e => s!"{d.location}: {e}"
+  let workers := (p.procs.zip groups).flatMap fun (source, group) =>
+    if (children source).isEmpty then [] else group.members
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
   let operations := exchange n.exchange :: ((if usesSwap then [swap n.swap] else []) ++ editWorkers.map Prod.fst)
   let operations := if packageName.isEmpty then operations else operations.map fun d =>
     if d.origin == "<mutslice>" then {d with origin := packageName ++ "/<mutslice>"} else d
-  let targets : Std.HashMap String (String × String) :=
-    (p.procs.zip locals.procs).foldl (init := {}) fun names (source, linked) =>
-      names.insert linked.name (source.origin, (ids.lookup linked.name).getD source.name)
-  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some ⟨scope, targets, aliases, if retain then some replay else none⟩, editWorkers)
+  let targets := Group.targets locals.procs groups
+  let replay := if retain then some (fun d => (emit d).map Group.members) else none
+  let residents := editWorkers.filterMap fun (worker,edit) => edit.map (worker,·)
+  return ({p with procs := operations ++ groups.flatMap Group.members}, operations ++ workers,
+    some ⟨scope, targets, aliases, replay⟩, residents)
 
 end Vive.Core.ExclusiveSlices

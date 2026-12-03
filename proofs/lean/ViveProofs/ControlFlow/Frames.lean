@@ -52,7 +52,8 @@ private theorem read_can (r : ReadMap) (op : Op) :
   case destination op | object op | host op | protocol op | bank op => cases op <;> try rfl
   case scalar d expr =>
     cases expr <;> try rfl
-    case fromBits width val => cases width <;> rfl
+    case fromBits width val => cases width <;> cases val <;> rfl
+    case octetOfWord val => cases val <;> rfl
   case divmod a b lhs rhs => cases rhs <;> rfl
   case compactOpen a b arg => cases arg <;> rfl
 

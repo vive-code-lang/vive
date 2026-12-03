@@ -4,6 +4,8 @@ import Vive.Core.Reference.FrameOccupancy.Slices
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
 
+variable {resources : Resources}
+
 private def copyable (rs : List Record) (row : Facts) (buf : Nat) (src : Option Nat) : Bool :=
   match row[buf]! with
   | .data (.buffer t) =>
@@ -31,7 +33,7 @@ private theorem append (l : ∀ v ∈ (xs : Array Value), Shaped rs k v)
 
 /-- Copying preserves the buffer's element representation. For
     disposable elements it also preserves resource accounting. -/
-structure Copied (rs : List Record) (args : Slots) (row : Facts) (s : Slots) (m : Memory) (out : Effect) (t : Ty) : Prop where
+structure Copied [Resources] (rs : List Record) (args : Slots) (row : Facts) (s : Slots) (m : Memory) (out : Effect) (t : Ty) : Prop where
   frame : Matches rs args row out.slots
   cost : disposable rs (Fact.store (layout rs t)) → Asset.capacity.frame s ≤ m.held → Ownership.Step s m out
 

@@ -61,7 +61,7 @@ theorem series_inputs (types : HasOperands g (.openWindow w)) (reads : Reads g f
       word_registers] at refs args
   all_goals
     change (g.ty src).isByteView = true at byte
-    have source := refs .read src (.inl ⟨rfl, rfl⟩) rfl
+    have source := refs .address src (.inl ⟨rfl, rfl⟩) rfl
     simp [ByteOperands, SeriesOperands, source, byte_layout byte, data_fits, args]
 
 end Vive.Core.Reference.Typed

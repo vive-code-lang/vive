@@ -62,19 +62,22 @@ private theorem Rebuilt.at (h : Rebuilt a bs) (i : Nat) :
   simp only [List.getElem?_map,Array.getElem?_toList,physical_at,Option.map_map,Function.comp_def] at same
   exact same
 
-theorem Rebuilt.evolution (h : Rebuilt a b.banks) (values : Retains a.frame.slots b.frame.slots) :
-    Later a b := by
-  apply Evolution.pointwise
+theorem Rebuilt.fixed (h : Rebuilt a b.banks) (values : Retains a.frame.slots b.frame.slots) :
+    Fixed a.frame.slots a.banks b.frame.slots b.banks := by
   intro i t found
   have same := h.at i
   rw [found,Option.map_some'] at same
   obtain ⟨r,origin,eq⟩ := Option.map_eq_some.mp same.symm
   obtain ⟨name,ptr⟩ := overlay_name r a.frame.slots[i]!
   simp only [stamp,Prod.mk.injEq,name,ptr] at eq
-  refine ⟨r,origin,eq.1,Nat.le_of_eq eq.2.1,?_⟩
+  refine ⟨r,origin,eq.1,eq.2.1,?_⟩
   intro id ys slot
   obtain ⟨xs,held,extent⟩ := values i id _ slot
-  exact .inl ⟨xs,held,by simpa [held,overlay,epoch] using eq.2.2,extent⟩
+  exact ⟨xs,held,by simpa [held,overlay,epoch] using eq.2.2,extent⟩
+
+theorem Rebuilt.evolution (h : Rebuilt a b.banks) (values : Retains a.frame.slots b.frame.slots) :
+    Later a b :=
+  (h.fixed values).evolution
 
 theorem Rebuilt.keeps (h : Rebuilt a b.banks) (values : Refresh a.frame.slots b.frame.slots)
     (loc : Locates key realm a i token xs) :

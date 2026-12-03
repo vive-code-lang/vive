@@ -2,8 +2,7 @@
 import Vive.Compiler.Correspondence.Framed.Boundaries
 import Vive.Compiler.Correspondence.Framed.ClosureFrames
 import Vive.Compiler.Correspondence.Framed.Places
-import Vive.Compiler.Correspondence.Framed.Phrases
-import Vive.Compiler.Correspondence.Commands
+import Vive.Compiler.Correspondence.Framed.RangeSyntax
 
 /-! Interpret a framed body as named actions and symbolic continuations.
     Lexical references are resolved before physical slot placement. The
@@ -29,6 +28,8 @@ def Command.instruction : Command → Source.Instruction
 
 structure Program where
   origin : FrameOrigin := .authored
+  scopePath : List Nat := []
+  ranges : Array RangeSite := #[]
   locals : Array (String × String) := #[]
   commands : Array (Site × Command) := #[]
   calculations : Array Surface.Frame.Calculation := #[]
@@ -40,10 +41,11 @@ def Program.lines (p : Program) (file : String) : Array Source.Line :=
 
 /-- Core resolves the primitive operands, indexed fields, call grants
     and frame layouts of the interpreted actions in the ordinary way. -/
-def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name origin : String) :=
+def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name origin : String) : Result Frame.Script := do
   let s := {s with signature := p.origin.signature s.signature}
+  let counts ← s.resolveCounts (p.ranges.map RangeSite.count)
   Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
-    p.calculations {} p.reads p.predicates
+    p.calculations {} p.reads p.predicates counts
 
 structure Context where
   source : Frame.Source
@@ -73,6 +75,7 @@ structure Environment where
   uses : Requests := {}
   workers : Array (String × Program) := #[]
   helperCount : Nat := 0
+  nextChild : Nat := 0
   program : Program := {}
 
 abbrev Read := ReaderT Context (StateT Environment (Except String))

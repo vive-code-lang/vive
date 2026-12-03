@@ -1,41 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Concurrency.Scope
+import Vive.Surface.Concurrency.Purity
 import Vive.Surface.Concurrency.Workers
 
 namespace Vive.Surface.Concurrency
-
-/-- Only carrier words are copied into a task frame. Named records and cases
-    keep their declared shape; types with a loan, owner or host leaf cannot
-    acquire copy semantics by being wrapped in a record. -/
-partial def copyable (types : TypeEnv) (ty : Ty) : Bool :=
-  !types.ownerTypes.contains ty.spelling && (types.isScalar ty ||
-    (types.isRecord ty && !(types.fields ty).isEmpty &&
-      (types.fields ty).all fun field => copyable types field.2) ||
-    (types.isOutcome ty &&
-      (types.alternatives ty).all fun ctor => ctor.2.all (copyable types)))
-
-def readonly : Ty → Bool
-  | .view .bytes | .view .words => true
-  | _ => false
-
-def parentResult (types : TypeEnv) : Ty → Bool
-  | .result ok err => copyable types ok && (types.domain err).any fun d => d.lower == 0 && d.upper == 0
-  | _ => false
-
-def functionDecl (fn : CheckedFunction) : FunctionDecl :=
-  match fn.decl.value with | .function d => d | _ => default
-
-private def incoming (fn : CheckedFunction) (token : Token) : Bool :=
-  let decl := functionDecl fn
-  let origin := (fn.origins[token.toSite.key]?).map (·.toSite.key)
-  decl.params.any fun p => p.mode == .view && origin == some p.name.toSite.key
-
-def origin (fn : CheckedFunction) (token : Token) : Option (Prod Nat Nat) :=
-  (fn.origins[token.toSite.key]?).map (·.toSite.key)
-
-def incomingEdit (fn : CheckedFunction) (token : Token) : Bool :=
-  ((functionDecl fn).params.zip fn.params).any fun (p,(_,ty)) =>
-    p.mode == .edit && ty == .view .mutableBytes && origin fn token == some p.name.toSite.key
 
 /-- An original extent binding is not a current-value proof after assignment.
     Reject writes and shadowing anywhere in the setup, including nested paths. -/
@@ -92,36 +59,10 @@ def partition (types : TypeEnv) (fn : CheckedFunction) (setup : Array Stmt) (p :
   checkExtent types fn setup p
   checkParent types fn p.root.toSite
 
-def typeAt (fn : CheckedFunction) (e : Expr) : Except String Ty := do
-  let some info := fn.exprs[e.site.key]? |
-    failAt fn.path e.site "S_TYPE" "missing checked type for task operand"
-  return info.type
-
 def sourceTarget (fn : CheckedFunction) (e : Expr) : Except String String := do
   let some (.procedure name) := (fn.exprs[e.site.key]?).bind (·.call) |
     failAt fn.path e.site "S_UNSUPPORTED" "a task worker must be an ordinary Source function"
   return name
-
-private def captureRoot (fn : CheckedFunction) (value : Expr) : Except String Token := do
-  let .name token := value |
-    failAt fn.path value.site "S_UNSUPPORTED" "a task view must name an incoming readonly root"
-  unless incoming fn token do
-    failAt fn.path token.toSite "S_UNSUPPORTED" "a task view must be the incoming readonly formal"
-  return token
-
-private def captures (types : TypeEnv) (fn : CheckedFunction) (expr : Expr) : Except String (Array (Prod Ty Token)) := do
-  let .call _ args := expr | failAt fn.path expr.site "S_UNSUPPORTED" "expected a Source worker call"
-  unless copyable types (← typeAt fn expr) do
-    failAt fn.path expr.site "S_UNSUPPORTED" "worker return requires a closed copyable value"
-  let mut views := #[]
-  for arg in args do
-    let ty ← typeAt fn arg
-    if readonly ty then
-      let root <- captureRoot fn arg
-      views := views.push (ty, root)
-    else unless copyable types ty do
-      failAt fn.path arg.site "S_UNSUPPORTED" "worker capture is neither copyable nor an incoming readonly view"
-  return views
 
 def partitionCaptures (types : TypeEnv) (fn : CheckedFunction) (expr : Expr) : Except String Unit := do
   let .call _ args := expr | failAt fn.path expr.site "S_UNSUPPORTED" "expected a Source worker call"
@@ -134,71 +75,8 @@ def partitionCaptures (types : TypeEnv) (fn : CheckedFunction) (expr : Expr) : E
     else unless copyable types (<- typeAt fn arg) do
       failAt fn.path arg.site "S_UNSUPPORTED" "partitioned workers cannot mix mutable and readonly captures"
 
-inductive Access where
-  | readonly | extent | editable
-  deriving BEq
-
 def checkedStatements (fn : CheckedFunction) : Option (Array Stmt) :=
   match (functionDecl fn).body with | .statements body => some body | _ => none
-
-/-- Classify executable expressions from typing facts. A host field and a
-    scalar record field have identical syntax but different authority. -/
-private partial def pureExpr (types : TypeEnv) (fn : CheckedFunction) (e : Expr) (access := Access.readonly) : Except String Unit := do
-  let bad := fun (site : Site) => failAt (α := Unit) fn.path site "S_UNSUPPORTED" "task control requires closed copyable values or an incoming readonly view"
-  match e with
-  | .literal .. | .boolean .. => pure ()
-  | .name t =>
-    let ty ← typeAt fn e
-    unless copyable types ty || (readonly ty && incoming fn t) ||
-        (access == .editable && incomingEdit fn t) do bad e.site
-  | .call _ args => for a in args do pureExpr types fn a access
-  | .unary _ a | .propagate _ a => pureExpr types fn a access
-  | .binary _ l r => pureExpr types fn l access; pureExpr types fn r access
-  | .field base f =>
-    let ty ← typeAt fn base
-    if f.text == "len" && access != .readonly then
-      if let .name t := base then
-        if incomingEdit fn t then return
-    if readonly ty && f.text == "len" then discard <| captureRoot fn base
-    else unless types.isRecord ty && copyable types ty do bad f.toSite
-    pureExpr types fn base access
-  | .index base _ index =>
-    if access == .editable && (match base with | .name t => incomingEdit fn t | _ => false) then
-      pureExpr types fn index access
-    else
-      unless readonly (<- typeAt fn base) do bad e.site
-      discard <| captureRoot fn base
-      pureExpr types fn index access
-  | .awaitTask .. => pure ()
-  | .matchValue _ scrutinee arms =>
-    pureExpr types fn scrutinee access
-    for (_,_,_,expr) in arms do pureExpr types fn expr access
-  | .window .. | .spawn .. => bad e.site
-
-partial def pureBlock (types : TypeEnv) (fn : CheckedFunction) (body : Array Stmt) (access := Access.readonly) : Except String Unit := do
-  for stmt in body do
-    match stmt with
-    | .bind _ _ e | .assign _ e | .unpack _ _ e | .assignField _ _ e => pureExpr types fn e access
-    | .ret _ e => for a in e do pureExpr types fn a access
-    | .branch test yes no =>
-      pureExpr types fn test access
-      pureBlock types fn yes access
-      pureBlock types fn no access
-    | .loop test next | .count _ test next | .patternBind _ _ test next =>
-      pureExpr types fn test access
-      pureBlock types fn next access
-    | .store root index value =>
-      unless access == .editable do
-        failAt fn.path stmt.site "S_UNSUPPORTED" "task control cannot reach mutable or owning operations"
-      unless incomingEdit fn root do
-        failAt fn.path root.toSite "S_UNSUPPORTED" "a mutable task may store only through its incoming edit Bytes formal"
-      pureExpr types fn index access
-      pureExpr types fn value access
-    | .transfer _ | .taskScope .. => pure ()
-    | .matchValue _ value arms =>
-      pureExpr types fn value access
-      for arm in arms do pureBlock types fn arm.2.2 access
-    | _ => failAt fn.path stmt.site "S_UNSUPPORTED" "task control cannot reach mutable or owning operations"
 
 /-- Locate all scopes in the ordinary statement tree, including
     scopes in the continuation of another launch. -/
@@ -214,18 +92,6 @@ decreasing_by
   all_goals simp_wf
   all_goals have sm := Array.sizeOf_lt_of_mem _mem
   all_goals first | omega | have sub := Array.sizeOf_lt_of_mem _arm; simp at sub; omega
-
-private def checkViews (types : TypeEnv) (fn : CheckedFunction) (group : Token)
-    (workers : Array Worker) : Except String Unit := do
-  let capturesByWorker ← workers.mapM fun w => captures types fn w.call
-  let views := capturesByWorker.flatten
-  let some (ty, root) := views[0]? | return
-  let mismatch := views.find? fun (kind, token) => kind != ty || origin fn token != origin fn root
-  if ty == .view .words && views.all (fun (kind, _) => kind == ty) then
-    unless capturesByWorker.all (·.size == 1) && mismatch.isNone do
-      failAt fn.path group.toSite "S_UNSUPPORTED" "word readers require the same incoming Words root in every worker"
-  else if let some (_, conflict) := mismatch then
-    failAt fn.path conflict.toSite "S_UNSUPPORTED" "task workers require one exact incoming readonly root"
 
 /-- Check the captures and continuation of a single lexical scope.
     The caller uses the result to track the first mutable dispatch. -/

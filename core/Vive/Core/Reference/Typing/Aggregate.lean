@@ -8,6 +8,8 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (layout Fact Facts CanPack aggregate aggregate_sound variants variants_sound unpack borrowFields)
 
+variable {resources : Resources}
+
 private theorem can_pack {a : Facts} {ids : List Nat} {g : Env}
     (src : ∀ i ∈ ids, a[i]! = .data (layout g.records (g.ty i))) : CanPack g.records a ids (ids.map g.ty) := by
   refine ⟨by simp, ?_⟩

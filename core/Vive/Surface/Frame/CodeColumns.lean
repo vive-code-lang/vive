@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.Tables
+import Vive.IEEE
 import Vive.Core.ByteLiterals
 import Vive.Source.Word
 
@@ -19,22 +21,39 @@ def vocabulary (d : Declaration) : Declaration :=
   {d with body := (d.body.extract 1 d.body.size).map fun row =>
     {row with content := .text (row.words.take 1)}}
 
-structure Column where
-  name : String
-  width : Option Core.IR.WordWidth
+inductive Encoding where
+  | bytes
+  | unsigned (width : Core.IR.WordWidth)
+  | floating (precision : IEEE.Precision)
   deriving Inhabited
 
-def Column.parseWidth (site : Line) (ty : String) : Except String (Option Core.IR.WordWidth) :=
-  if ty == "bytes" then pure none else do
-    let some bits := ty.dropPrefix? "u" | site.problem "expected an unsigned width or bytes"
+structure Column where
+  name : String
+  encoding : Encoding
+  deriving Inhabited
+
+def Column.width (col : Column) : Option Core.IR.WordWidth :=
+  match col.encoding with
+  | .bytes => none
+  | .unsigned w => some w
+  | .floating .binary32 => some .u32
+  | .floating .binary64 => some .u64
+
+def Column.parseEncoding (site : Line) (ty : String) : Except String Encoding :=
+  match ty with
+  | "bytes" => pure .bytes
+  | "f32" => pure (.floating .binary32)
+  | "f64" => pure (.floating .binary64)
+  | _ => do
+    let some bits := ty.dropPrefix? "u" | site.problem "expected an unsigned width, f32, f64 or bytes"
     let w ← (Core.IR.WordWidth.parseBits bits.toString).mapError (site.location ++ ": " ++ ·)
-    pure (some w)
+    pure (.unsigned w)
 
 def Column.read (family : String) (site : Line) (field : String) : Except String Column := do
   let [name,ty] := field.splitOn ":" | site.problem "expected a named code column"
   unless Identifier.valid name do site.problem s!"invalid column name '{name}'"
-  let width ← Column.parseWidth site ty
-  return ⟨family ++ "_" ++ name,width⟩
+  let encoding ← Column.parseEncoding site ty
+  return ⟨family ++ "_" ++ name,encoding⟩
 
 def columns (d : Declaration) (locate : Line → Line) : Except String (Array Column) := do
   let some fields := schema? d | return #[]
@@ -45,8 +64,9 @@ def columns (d : Declaration) (locate : Line → Line) : Except String (Array Co
   unless Vive.allDistinct (result.toList.map Column.name) do site.problem "duplicate code column"
   return result
 
-def tables (d : Declaration) (locate : Line → Line := id) : Except String (List String) := do
-  return (← columns d locate).toList.filterMap fun c => c.width.map fun _ => c.name
+def tables (d : Declaration) (locate : Line → Line := id) : Except String (List (String × TableKind)) := do
+  return (← columns d locate).toList.filterMap fun c => c.width.map fun _ =>
+    (c.name, match c.encoding with | .floating p => .floating p | _ => .word)
 
 def header (group : CodeGroup) (d : Declaration) (locate : Line → Line) : Except String Declaration := do
   if (schema? d).isNone then return group.header d
@@ -55,9 +75,22 @@ def header (group : CodeGroup) (d : Declaration) (locate : Line → Line) : Exce
       (locate d.body[i+1]!).problem "code columns use dense row numbers. Put a sparse wire code in a column"
   return d
 
+/-- Lex the complete cell before rounding at the declared precision.
+    Normalized headers and the indexed table carry the same bit word. -/
+def decimalBits? (p : IEEE.Precision) (raw : String) : Option (IEEE.Raw p) := do
+  let negative := raw.startsWith "-"
+  let magnitude := if negative then raw.drop 1 else raw
+  let .ok #[t,_] := lexFrame "" magnitude 1 | none
+  guard (t.text == magnitude && t.isDecimal)
+  let bits := IEEE.ofDecimal p magnitude
+  return if negative then IEEE.negate p bits else bits
+
 def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String := do
   let atRow := fun msg => site.location ++ ": " ++ col.name ++ ": " ++ msg
-  let some width := col.width | do
+  if let .floating p := col.encoding then
+    let some bits := decimalBits? p raw | throw (atRow s!"expected a decimal {p.spelling} literal, got '{raw}'")
+    return toString bits.toNat
+  let .unsigned width := col.encoding | do
     let data ← (Core.ByteLiterals.decode raw).mapError atRow
     -- A compiled header carries exact bytes, independent of the host's string escapes.
     return data.foldl (fun out b => out ++ b.toBitVec.toHex) ""

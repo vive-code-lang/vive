@@ -4,6 +4,7 @@ import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
+import ViveProofs.Diagnostics.Clone.Image
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Debug.Unit
 
@@ -50,6 +51,16 @@ removal. The certificate inspects the captured source text and checks
 each fault reached by control-flow alignment. For scheduled graphs it
 also checks that this alignment covers every fault instruction.
 
+`Clone.named` recovers every named generic instance and its original
+checked procedure at the same index in the image sent for rechecking.
+The lexical name, file and declaration site survive cloning. `Clone.Output.site`
+identifies the source PC, original operation and exact generated segment
+behind a row carrying a source location. `Clone.Output.slice` gives the
+reverse direction. Each reachable instruction reifies to one to three
+rows starting at its assigned label, including a key snapshot when
+needed. `Clone.Output.fault` identifies the single row for each reachable
+fault. Native leaves and byte maps retain their existing body rows.
+
 `Debug.atPC` recovers the local file and line from the native emitter’s
 actual directive. `Debug.sourceLine` separates the decimal line field
 from a path containing colons. `Debug.readPath_quote` recovers every
@@ -65,13 +76,17 @@ Context clones retain the entire body array, lexical name and definition
 site. `Debug.CallPruning.calls` proves that pruning keeps a subsequence
 of declarations in their original order.
 
-`Debug.Unit.prepared` follows these source declarations through the
-emitter’s `Lowering.render` with stepping enabled. For every selected variant, it identifies each
-reachable PC outside a parallel region by its index in the merged blocks.
-The final C text contains its independently decoded directive immediately
-before the complete block for each choice of target features.
-`Debug.Rendering.locateText` also tracks the marker on every physical
-line of a multiline expansion.
+`Debug.Unit.compiled` follows every selected worker through the final
+C unit under both native debug modes. Each native leaf or optimized
+resident edit marks its helper’s physical lines at the input declaration,
+then resets the source location. For workers emitting instructions, the
+selected variants are nonempty. Each retained PC outside a parallel
+region has the same index as its actual merged block. The final C text
+contains its independently decoded directive immediately before the
+complete block for each choice of target features. Invalid coordinates
+use the generated-source marker. `Debug.Unit.prepared` specializes this
+result to stepping and valid source rows. `Debug.Rendering.locateText`
+also tracks the marker on every physical line of a literal expansion.
 
 `Diagnostics.check` extends a whole-program translation with a location
 check at corresponding fault PCs. `Certificate.execution_iff` preserves

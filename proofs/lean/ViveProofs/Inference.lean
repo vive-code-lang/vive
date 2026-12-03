@@ -4,6 +4,8 @@ import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples
 import ViveProofs.Inference.Discovery.Replacement.Finish
 import ViveProofs.Inference.Headers.Decide
+import ViveProofs.Inference.Persistence.Admission
+import ViveProofs.Inference.Persistence.Published
 
 /-! Surface constraint generation for the scalar expression fragment of
     S-INFER-001. The source judgment `Equations` gives each expression
@@ -44,7 +46,7 @@ import ViveProofs.Inference.Headers.Decide
     and binary operators, calls whose heads are independent of context,
     aliases, typed bindings, guards, loops and returns. A fallible launch
     introduces the worker result type and await reads that slot. A call can be a
-    procedure, record constructor, conversion or numeric template.
+    procedure, record constructor, conversion, numeric template or packed lane operation.
     `Discovery.pick_installed` derives the two omitted inputs of a
     helper returning `pick(flag,x)` from the fixed Bool parameter and
     the binder-valued result. The theorem permits recursion and
@@ -60,7 +62,22 @@ import ViveProofs.Inference.Headers.Decide
     requires an original private view slot, the exact prepared nominal
     and its consuming finalizer with a scalar Result. It describes a
     resource hole initially independent of the other slots. The
-    ordinary body checks follow this pass.
+    ordinary body checks follow this pass. `Persistence.contracts_iff`
+    characterizes the exact pre-body decision in terms of the specified
+    source answers. `Persistence.checkProgram_policy` ensures the
+    final ordinary signatures satisfy the private resource-view and
+    omitted scalar result policies, for all body forms.
+
+    `Persistence.statements_keep` covers all successful statement
+    traversals, including task scopes. Each model after the traversal
+    satisfies the initial equations. `Persistence.solve_keeps`
+    includes defaults and operation checks. For every authored name
+    outside the reserved instance namespace, `Persistence.checkPrepared_result`
+    shows the return type supplied to body generation agrees with
+    the emitted result. `Persistence.checkProgram_output` carries the
+    source-position answers into each successfully checked function
+    across the entire instance queue. Its premise is a compatible
+    source derivation with unambiguous call heads.
 
     `Discovery.Replacement.finishScan_iff` characterizes the batch
     of unresolved replacements at the end of a discovery round.

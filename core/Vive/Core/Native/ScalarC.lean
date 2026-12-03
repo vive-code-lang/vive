@@ -21,13 +21,17 @@ structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit)
   definition : Definition u.definitions symbol
   certificate : Rules proc definition.worker
 
-def inspectUnit (p : Checked) (name symbol : String) (u : C.TranslationUnit) : Result (Image p name symbol u) := do
+def inspectWith {rules : CheckedProc → Worker → Type} (certify : ∀ q w, Result (rules q w))
+    (p : Checked) (name symbol : String) (u : C.TranslationUnit) : Result (Image p name symbol u rules) := do
   match selected : p.findProc? name with
   | none => throw s!"missing worker '{name}'"
   | some q =>
     let some d := Worker.locate symbol u.definitions
       | throw s!"'{name}' has no complete definition in the scalar C grammar"
-    return ⟨q,selected,d,← Workers.certify q d.worker⟩
+    return ⟨q,selected,d,← certify q d.worker⟩
+
+def inspectUnit (p : Checked) (name symbol : String) (u : C.TranslationUnit) : Result (Image p name symbol u) :=
+  inspectWith Workers.certify p name symbol u
 
 structure Issued (p : Checked) (l : Lowering) (name : String) where
   unit : C.TranslationUnit

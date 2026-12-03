@@ -192,6 +192,31 @@ end
         assert json.loads(response) == {'result':expected,'status':'ok'}
 
 
+def embedded_markers(work):
+    source = work / 'markers.vive'
+    source.write_text("""proc value in val end:word result?:word ok = result err =
+  surface\t{
+    /* The next line belongs to this comment.
+end
+    */
+    return
+end
+    ;
+  } # done
+end # next procedure
+
+proc physical in val end:word result?:word ok = result err =
+  surface\tframe {
+    return ok(result =
+end
+    );
+  }
+end
+""")
+    for name in ('value', 'physical'):
+        run_cases(source, name, work, [(7, 7), (2**64 - 1, 2**64 - 1)])
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
@@ -207,6 +232,7 @@ def main():
         run_cases(caller, 'client', work)
         edit_origins(work)
         imported_split(work)
+        embedded_markers(work)
         mixed_calls(work)
         selector_shadowing(work)
         packed_words(work)

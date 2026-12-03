@@ -14,7 +14,7 @@ The statement rules are supplied by the same grammar edition. -/
 namespace ViveProofs.Parser.Declarations
 
 open Vive.Surface (Token parseModule lex lexMixed)
-open Grammar (Rules Profile Closed Supplies)
+open Grammar (Rules Closed Supplies)
 open Grammar.Lexer (ParserInput)
 open Grammar.Rule (ref)
 
@@ -61,7 +61,7 @@ theorem terminated (h : ParserInput path text places ts) : Terminated ts := by
 
 /-- The strict value lexer is preferred. A successful lexical fallback
 has a declaration head accepted by the physical procedure reader. -/
-def readerProfile (path text : String) : Profile :=
+def readerProfile (path text : String) : Grammar.Profile :=
   if (lex path text 1).isOk then .value else .mixed
 
 theorem parseModule_derives (read : parseModule path text = .ok m)

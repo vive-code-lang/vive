@@ -17,6 +17,8 @@ abbrev Contracts := Token → List Ty → Ty → Prop
 
 def actualTypes (σ : Assignment) (f : Signature) := f.params.toList.map (fun p => σ p.2.1)
 
+def arity (op : Vive.Core.IR.LaneOp) := if op.unary then 2 else 3
+
 inductive Contract (lang : Language) (σ : Assignment) (name : Token) : List Ty → Ty → Prop where
   | procedure (head : Calls.Named lang.calls name (.procedure f)) :
       Contract lang σ name (actualTypes σ f) (σ f.result)
@@ -26,6 +28,8 @@ inductive Contract (lang : Language) (σ : Assignment) (name : Token) : List Ty 
       Contract lang σ name ((lang.calls.env.fields t).toList.map Prod.snd) t
   | conversion (head : Calls.Named lang.calls name (.conversion t)) (fromTy : Ty) :
       Contract lang σ name [fromTy] t
+  | lanes (head : Calls.Named lang.calls name .unknown) (named : Vive.Core.IR.LaneOp.parse? name.text = some op) (t : Ty) :
+      Contract lang σ name (List.replicate (arity op) t) t
 
 def HeaderSlots (n : Nat) (f : Signature) := f.result < n ∧ ∀ p ∈ f.params, p.2.1 < n
 
@@ -52,6 +56,7 @@ theorem Headers.contracts (h : Headers n lang) : Captures n (Contract lang) := b
     | template head binder => exact .template head binder
     | record head => exact .record head
     | conversion head fromTy => exact .conversion head fromTy
+    | lanes head found _ => exact .lanes head found _
   funext name slots result
   exact propext ⟨holds τ σ (fun i hi => (same i hi).symm) name slots result, holds σ τ same name slots result⟩
 
@@ -69,6 +74,7 @@ theorem Contract.of_procedure (h : Contract lang σ name inputs result)
   | template found _ => cases named_unique found head
   | record found => cases named_unique found head
   | conversion found _ => cases named_unique found head
+  | lanes found _ _ => cases named_unique found head
 
 /-- Any expected type chooses the same call head. The profile excludes
     spellings that can name a contextual outcome constructor. -/
@@ -179,6 +185,9 @@ inductive Static (lang : Language) (keys : List String) : Expr → Prop where
       Static lang keys (.call t args)
   | conversion (single : Unambiguous lang t) (head : Calls.Named lang.calls t (.conversion r))
       (arg : Static lang keys a) : Static lang keys (.call t #[a])
+  | lanes (single : Unambiguous lang name) (head : Calls.Named lang.calls name .unknown)
+      (parsed : Vive.Core.IR.LaneOp.parse? name.text = some op) (count : args.size = arity op)
+      (children : ∀ a ∈ args, Static lang keys a) : Static lang keys (.call name args)
 
 def wanted (lang : Language) (q : Data) (e : Expr) (σ : Assignment) := Value (Contract lang σ) (named q σ) e
 

@@ -14,3 +14,19 @@ run_cmd
   for q in Edit.Operation.all do
     discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordVector.inspectEdit selected q
     IO.println s!"std.vector.{q.name}: exact owner and payload"
+  discard <| IO.ofExcept <| select "init" >>= Libraries.WordVector.inspectInit
+  IO.println "std.vector.init: exact allocation decision and owner"
+  for q in Capacity.Operation.public do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordVector.inspectCapacity selected q
+    IO.println s!"std.vector.{q.name}: exact capacity and allocation history"
+  for q in Insert.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordVector.inspectInsert selected q
+    IO.println s!"std.vector.{q.name}: ordered insertion and exact growth"
+  for q in Erase.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordVector.inspectErase selected q
+    IO.println s!"std.vector.{q.name}: ordered compaction in the original backing"
+  for q in Transfer.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordVector.inspectTransfer selected q
+    IO.println s!"std.vector.{q.name}: ordered suffix transfer and both owners"
+  discard <| IO.ofExcept <| select "resize" >>= Libraries.WordVector.inspectResize
+  IO.println "std.vector.resize: exact prefix and requested fill"

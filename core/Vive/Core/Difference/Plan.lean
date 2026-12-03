@@ -269,7 +269,10 @@ private def replaySlices (p : CheckedProc) (slices : Array DemandSlice) (hi lo :
   slices.toList.reverse.flatMap fun batch =>
     if batch.basis.tracks hi && batch.basis.tracks lo then (solve p batch.uses batch.basis).certificates else []
 
-private def relational (p : CheckedProc) (uses : Array Demand) : Plan p := Id.run do
+/-- For a fixed set of query sites, remember the strongest answer from
+    every slice tracking each pair. A missing or narrower answer then
+    needs no replay. The dense certificate is discarded after each slice. -/
+private def relational (p : CheckedProc) (uses : Array Demand) (closedDemands : Bool := false) : Plan p := Id.run do
   let slices := demandSlices p uses
   if slices.isEmpty then return {}
   if let [single] := slices.toList then return solve p single.uses single.basis
@@ -281,13 +284,13 @@ private def relational (p : CheckedProc) (uses : Array Demand) : Plan p := Id.ru
     edges := edges+part.projectedEdges
     visits := visits+part.visits
     for c in part.certificates do
-      answers := batch.uses.foldl (fun a u => a.remember c u) answers
+      answers := (if closedDemands then uses else batch.uses).foldl (fun a u => a.remember c u) answers
   return {
     answers
     replayCount := slices.size
     projectedEdges := edges
     visits := visits
-    additional := some (replaySlices p slices)}
+    additional := if closedDemands then none else some (replaySlices p slices)}
 
 /-- Propagate on the single forward incoming edge of a block, retaining facts
     about values its consumer needs. Joins start from the empty conjunction.
@@ -333,14 +336,14 @@ private def localFacts (p : CheckedProc) (uses : Array Demand) : Plan p := Id.ru
     return {certificates := [⟨basis,compact,closed⟩],projectedEdges := edges, visits := graph.size}
   return {}
 
-def analyze (p : CheckedProc) (uses : Array Demand) : Plan p := Id.run do
+private def analyzeDemands (p : CheckedProc) (uses : Array Demand) (closedDemands : Bool) : Plan p := Id.run do
   if uses.isEmpty then return {}
   let endpoints := uses.foldl (fun (set : Std.HashSet Value) u => set.insert u.high |>.insert u.low) {}
-  if endpoints.size ≤ Analysis.factLimit then return relational p uses
+  if endpoints.size ≤ Analysis.factLimit then return relational p uses closedDemands
   let direct := localFacts p uses
-  if direct.certificates.isEmpty then return relational p uses
+  if direct.certificates.isEmpty then return relational p uses closedDemands
   let missing := uses.filter fun u => !direct.proves u
-  if missing.size == uses.size then return relational p uses
+  if missing.size == uses.size then return relational p uses closedDemands
   let dependencies := SSA.Dependencies.build p.graph
   let unobserved := missing.foldl (fun (set : Std.HashSet Nat) u => match u.high with
     | .extent i => if !dependencies.observes (({} : Std.HashSet Nat).insert i) then set.insert i else set
@@ -356,6 +359,13 @@ def analyze (p : CheckedProc) (uses : Array Demand) : Plan p := Id.run do
     additional := some (fun hi lo => replaySlices p original.get hi lo)
     answers := rest.answers
     replayCount := rest.replayCount}
+
+def analyze (p : CheckedProc) (uses : Array Demand) : Plan p := analyzeDemands p uses false
+
+/-- The caller knows every (pc, high, low) it will query. Widths can still
+    vary, so keep the largest certified gap even when it comes from an
+    overlapping slice. Queries outside these sites may lose precision. -/
+def forSites (p : CheckedProc) (uses : Array Demand) : Plan p := analyzeDemands p uses true
 
 def planAccesses (p : CheckedProc) (resolved : Nat → Bool := fun _ => false) : Plan p := Id.run do
   let mut uses := #[]

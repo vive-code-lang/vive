@@ -28,15 +28,10 @@ theorem variable_index {vs : List Variable} {i : Nat} {v : Variable}
         fresh ((names eq) ▸ List.mem_map_of_mem (f := Variable.name) (List.mem_iff_getElem?.mpr ⟨i,hit⟩))
       simp [List.idxOf_cons, cond_eq_if, distinct, ih rest hit]
 
-private theorem parsed_unique (h : Parser.parseWorker text = some worker) :
-    (worker.vars.map Variable.name).Nodup := by
-  unfold Parser.parseWorker at h
-  exact (of_decide_eq_true (Option.filter_eq_some.mp h).2).1
-
 abbrev Indexed (w : Worker) := ∀ (i : Nat) v, w.vars[i]? = some v → w.address v.place = i
 
 theorem indexed_definition (d : Worker.Definition texts symbol) : Indexed d.worker :=
-  fun _ _ hit => variable_index (parsed_unique d.parsed) hit
+  fun _ _ hit => variable_index (Parser.unique d.parsed) hit
 
 theorem indexed (image : ScalarC.Image graph name symbol product rules) : Indexed image.definition.worker :=
   indexed_definition image.definition

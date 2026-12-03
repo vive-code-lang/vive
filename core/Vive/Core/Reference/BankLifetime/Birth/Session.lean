@@ -28,24 +28,25 @@ structure Session (p : Checked) (driver : Driver σ) (cfg : Runtime.Service.RunO
   checked : Available p driver cfg policy admit t w host
 
 private theorem start (supported : Supports p q) (found : p.findProc? name = some q)
-    (arity : args.size = q.decl.args.length)
+    (input : Inputs p.records q.decl args)
     (typed : Available p driver cfg policy admit (boot q args m).1 (boot q args m).2 host) :
     Session p driver cfg policy admit (boot q args m).1 (boot q args m).2 host := by
+  have arity := input.arity
   have body := supported.2.body found
   refine ⟨supported.2,.live ⟨body,?_,body.2.2.1,.root (Nat.zero_le _)⟩,?_,typed⟩
   · simp [boot,Scheduler.boot,Scheduler.privateBanks,System.initial,Machine.frame,Proc.slots,arity]
   · apply Table.Flow.pad.valid
-    exact initial body arity (arity ▸ supported.1)
+    exact initial body input (arity ▸ supported.1)
 
 theorem ordinary (scope : Interleaving.Hosted.Certificate src p name) (supported : Supports p scope.proc)
     (typed : Inputs p.records scope.proc.decl args) :
     Session p driver cfg policy admit (boot scope.proc args m).1 (boot scope.proc args m).2 host :=
-  start supported scope.resolved typed.arity (Available.ordinary scope typed supported.2.replies)
+  start supported scope.resolved typed (Available.ordinary scope typed supported.2.replies)
 
 theorem unwind (scope : Interleaving.Hosted.Unwind src p name) (supported : Supports p scope.proc)
     (typed : Inputs p.records scope.proc.decl args) :
     Session p driver cfg policy admit (boot scope.proc args m).1 (boot scope.proc args m).2 host :=
-  start supported scope.resolved typed.arity (Available.unwind scope typed supported.2.replies)
+  start supported scope.resolved typed (Available.unwind scope typed supported.2.replies)
 
 theorem Session.schedule (h : Session p driver cfg policy admit t w host)
     (ran : run driver p cfg policy t (w,host) ticks admit = .ok (u,z,next)) :

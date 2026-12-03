@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Lanes
 import Vive.Surface.Elaboration.Calls
 import Vive.Surface.Ownership.Signatures
 
@@ -174,6 +175,10 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
     if let .procedure f := target then
       for a in args, (_,v,_) in f.params do discard <| probe a (some v) true
       return ← attach f.result expected
+    if (Core.IR.LaneOp.parse? n.text).isSome then
+      let v ← attach (← allocate) expected
+      for arg in args do discard <| probe arg (some v)
+      return v
     return ← allocate
   | .field a t =>
     let v ← probe a

@@ -32,10 +32,17 @@ private def calleeName (target name : String) : String :=
   | _ :: args@(_ :: _) => name ++ "<" ++ String.intercalate "<" args
   | _ => name
 
-abbrev EditTargets := List ((String × Bool) × String)
+inductive EditOwner where
+  | child | slots | view
+  deriving BEq
 
-def sparseEdit (d : Proc) (owner : String) :=
-  d.slots.any fun s => s.name == owner && (s.ty matches .slots _)
+abbrev EditTargets := List ((String × EditOwner) × String)
+
+def editOwner (d : Proc) (owner : String) : EditOwner :=
+  match (d.slots.find? (·.name == owner)).map (·.ty) with
+  | some (Ty.slots _) => .slots
+  | some (Ty.view true _) => .view
+  | _ => .child
 
 def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
     (d : Proc) (spans : List Child) (line : Line) : Result Line := do
@@ -43,11 +50,11 @@ def lowerLine (scope : ProcedureScope) (ids : List (String × String)) (edits : 
     (throw s!"expected an exclusive slice parameter, found '{name}'") pure
   match line.words with
   | "edit.call" :: target :: parent :: index :: tail =>
-    let sparse := sparseEdit d parent
+    let kind := editOwner d parent
     let (name,_) ← nameArg target
     let callee ← scope.resolve d.origin name
-    let some worker := edits.lookup (callee.name,sparse) | throw "missing resident edit procedure"
-    if sparse then
+    let some worker := edits.lookup (callee.name,kind) | throw "missing resident edit procedure"
+    if kind != .child then
       return {line with content := ["call",calleeName target worker,parent,index] ++ tail}
     let c ← get parent
     return {line with content := ["call",calleeName target worker,n.root,c.first,c.count,index] ++ tail}

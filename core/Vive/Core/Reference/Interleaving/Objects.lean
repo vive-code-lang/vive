@@ -47,8 +47,25 @@ private theorem member {left : List α} {right : List β} {i : Nat}
   have pair := List.getElem_mem (l := left.zip right) (show i < (left.zip right).length by simp only [List.length_zip]; omega)
   rwa [List.getElem_zip] at pair
 
-theorem outside {obj : ObjectShape} (typed : Shaped rs ty item) (size : fits rs obj ty)
-    (data : ByteArray) (off pos : Nat) (apart : pos < off ∨ off + obj.layout.size ≤ pos) :
+/-- Bytes occupied by scalar members at their declared offsets. Product
+    alignment gaps and trailing padding have no member. -/
+inductive MemberByte (pos : Nat) : ObjectShape → Nat → Prop where
+  | scalar (lo : off ≤ pos) (hi : pos < off + (ObjectShape.scalar t).layout.size) :
+      MemberByte pos (.scalar t) off
+  | item (room : (i+1)*e.layout.size ≤ (ObjectShape.array n e).layout.size)
+      (hit : MemberByte pos e (off+i*e.layout.size)) : MemberByte pos (.array n e) off
+  | field {fs : List ObjectShape} {f : {x // x ∈ fs}} (member : (f,shift) ∈ fs.attach.zip (ObjectShape.product a fs).layout.offsets)
+      (room : shift+f.val.layout.size ≤ (ObjectShape.product a fs).layout.size)
+      (hit : MemberByte pos f.val (off+shift)) : MemberByte pos (.product a fs) off
+
+theorem MemberByte.inside (hit : MemberByte pos obj off) : off ≤ pos ∧ pos < off+obj.layout.size := by
+  induction hit with
+  | scalar lo hi => exact ⟨lo,hi⟩
+  | item room _ ih => simp only [Nat.add_mul,Nat.one_mul] at room; omega
+  | field _ room _ ih => omega
+
+theorem untouched {obj : ObjectShape} (typed : Shaped rs ty item) (size : fits rs obj ty)
+    (data : ByteArray) (off pos : Nat) (apart : ¬MemberByte pos obj off) :
     (writeObject obj data off item).data[pos]? = data.data[pos]? := by
   rw [writeObject.eq_def]
   split
@@ -64,11 +81,11 @@ theorem outside {obj : ObjectShape} (typed : Shaped rs ty item) (size : fits rs 
       have hit := List.mem_zipIdx_iff_getElem?.mp inList
       have valid : i < ts.length := arity.symm ▸ (List.getElem?_eq_some_iff.mp hit).1
       have spec := List.all_eq_true.mp each ts[i] (List.getElem_mem valid)
-      refine outside (fields _ v (member (getElem?_pos ts i valid) hit)) spec bs _ pos ?_
+      refine untouched (fields _ v (member (getElem?_pos ts i valid) hit)) spec bs _ pos ?_
       have limit := Nat.mul_le_mul_right elem.layout.size valid
       have top := of_decide_eq_true length
-      simp only [Nat.succ_mul] at limit
-      omega
+      intro byte
+      exact apart (.item (Nat.le_trans limit top) byte)
   · rename_i align fs items
     rw [fits.eq_def] at size
     cases ty <;> try contradiction
@@ -87,18 +104,31 @@ theorem outside {obj : ObjectShape} (typed : Shaped rs ty item) (size : fits rs 
       obtain ⟨room,fit⟩ := Bool.and_eq_true_iff.mp (List.all_eq_true.mp size _ (member x t))
       have top : shift + field.val.layout.size ≤ (ObjectShape.product align fs).layout.size := of_decide_eq_true room
       dsimp only at fit
-      exact outside (obj := field.val) (fields _ v (member t y)) fit bs (off+shift) pos (by omega)
+      exact untouched (fields _ v (member t y)) fit bs (off+shift) pos
+        (fun byte => apart (.field (List.mem_of_getElem? x) top byte))
   · dsimp only [Id.run,bind,pure]
     rw [Std.Range.forIn_eq_forIn_range']
     apply scalar
     intro i known
     simp [List.mem_range'] at known
-    omega
+    intro hit
+    cases obj
+    case scalar t => exact apart (.scalar (by omega) (by omega))
+    all_goals
+      rw [fits.eq_def] at size
+      cases ty <;> try contradiction
+      cases typed
+      solve_by_elim
 termination_by sizeOf obj
 decreasing_by
   · simp_all; omega
   · have := List.sizeOf_lt_of_mem field.property
     simp_all; omega
+
+theorem outside {obj : ObjectShape} (typed : Shaped rs ty item) (size : fits rs obj ty)
+    (data : ByteArray) (off pos : Nat) (apart : pos < off ∨ off + obj.layout.size ≤ pos) :
+    (writeObject obj data off item).data[pos]? = data.data[pos]? :=
+  untouched typed size data off pos (fun hit => by have := hit.inside; omega)
 
 def scale (v : ByteView) (width : Nat) := {v with length := v.length * width}
 
@@ -168,5 +198,20 @@ theorem opened {layout : ObjectShape.Layout} (raw : runOp policy s mem (.object 
     obtain ⟨region,lower,upper⟩ := ByteView.window_within formed
     exact .inr ⟨p,_,read,rfl,by unfold scale covers; dsimp only; omega⟩
   · cases done; exact .inl rfl
+
+theorem projected (raw : runOp policy s mem (.object (.project dst src index pr)) = .ok out)
+    (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
+    out.slots = s ∨ ∃ p v, readByteView s src = .ok p ∧ out.slots = s.set! dst (some (.byteView v)) ∧
+      ∀ r i, covers (scale v pr.layout.size) r i → covers (scale p pr.parent.layout.size) r i := by
+  obtain ⟨p,read,next⟩ := Result.bind_ok raw
+  obtain ⟨idx,_,done⟩ := Result.bind_ok next
+  dsimp only at done
+  split at done
+  · cases done; exact .inl rfl
+  have bound := Nat.mul_le_mul_right pr.parent.layout.size (show idx.toNat + 1 ≤ p.length by omega)
+  split at done <;> cases done
+  · exact .inl rfl
+  · simp only [Nat.add_mul,Nat.one_mul] at bound
+    exact .inr ⟨p,_,read,rfl,by unfold scale covers; dsimp only; omega⟩
 
 end Vive.Core.Reference.Interleaving.Objects
