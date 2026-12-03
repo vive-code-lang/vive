@@ -51,6 +51,15 @@ theorem first (name : α → String) (sym : String) :
     t.get name sym = texts.findSome? fun text => (read text).filter (fun w => name w == sym) := by
   rw [get,find,t.complete,scan]
 
+def worker {read : String → Option (Worker B V)} (index : DefinitionIndex read texts) (sym : String) :
+    Option {d : Worker.DefinitionWith read texts sym // index.get (·.name) sym = some d.worker} :=
+  match h : index.find (·.name) sym with
+  | none => none
+  | some row =>
+    let proof := index.selected h
+    let d : Worker.DefinitionWith read texts sym := ⟨row.1,row.2,proof.1,proof.2.1,proof.2.2⟩
+    some ⟨d,by rw [get,h]; rfl⟩
+
 end DefinitionIndex
 
 namespace Worker
@@ -71,13 +80,7 @@ theorem indexed (sym : String) : t.get (·.name) sym = resolve texts sym := by
 
 def locateIndexed (sym : String) :
     Option {d : Definition texts sym // resolve texts sym = some d.worker} :=
-  match h : t.find (·.name) sym with
-  | none => none
-  | some row =>
-    let proof := t.selected h
-    let d : Definition texts sym := ⟨row.1,row.2,proof.1,proof.2.1,proof.2.2⟩
-    have same : resolve texts sym = some d.worker := by rw [← indexed t,DefinitionIndex.get,h]; rfl
-    some ⟨d,same⟩
+  (t.worker sym).map fun ⟨d,h⟩ => ⟨d,(indexed t sym).symm.trans h⟩
 
 end Worker
 end Vive.C.Scalar
