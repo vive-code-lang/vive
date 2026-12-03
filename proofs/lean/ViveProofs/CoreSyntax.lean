@@ -1,5 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Resolved.Header
+import ViveProofs.CoreSyntax.Import.Discover
+import ViveProofs.CoreSyntax.Comments.Spans
+import ViveProofs.CoreSyntax.File.Label
+import ViveProofs.CoreSyntax.Preamble.Format
+import ViveProofs.CoreSyntax.Linked.Profile
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -9,6 +13,77 @@ import ViveProofs.CoreSyntax.Ebnf.Reference
 
 /-!
 # Physical Core syntax
+
+`Preamble.skip_spec` gives the first visible scalar suffix after maximal
+comment and whitespace spans. `Preamble.name_iff` recognizes the
+optional `frame` keyword, the `module` keyword, a qualified spelling
+and the semicolon. `Preamble.framed_iff`, `scalar_iff` and `physical_iff`
+describe source dispatch, including the complete mixed scan and its
+declaration heads. `Grammar.Lexer.placeDeclaration_iff` characterizes
+these heads, including physical record markers and type evidence
+before the first closing brace. `hasPlaceHead_iff` locates one at
+a top-level declaration boundary. `Preamble.physical_parse` selects the two-pass Core
+reader from that lexical grammar.
+
+`Import.list_iff` and `Import.member_iff` derive the full dependency
+list or one import from its authored physical row, with path syntax,
+alias and visibility. `Import.ordered` proves strictly increasing
+line numbers, and `Import.module_iff` covers pre-parsed declarations.
+
+`File.parseCore_complete` characterizes successful reading of any physical
+Core text with any imported lexical context. `Headers.frameHeaders_iff`
+and `prepareFrame_iff` recover the indexed header pass, optional family
+expansion, and remapped callable origins. `Bound.logical_origin` identifies
+the visible row and parameter evidence for each cached logical header.
+`Prepared.ready` establishes that all cached interface endpoints are
+physical cursors in the selected text. `File.parse_complete` applies the
+two-pass relation when format dispatch selects the physical reader.
+`File.embeddedBodies_iff` describes the same walk with token and value
+body capture enabled.
+
+`File.parse_iff` characterizes `Source.parse` for standalone
+physical files (`File.standalone`). It relates Unicode LF boundaries and
+exact line tokens to the declaration, header and body reader. `File.Document.index`
+recovers every source row number and interval. `File.procedure_site`
+locates each ordinary procedure’s contiguous header, body and closing
+`end`. `File.Site.positions` identifies its header and all instructions
+at their original line numbers. `File.Interval.labels_iff` relates
+the first expansion of a body label to its original row. Table offset expansion
+uses the production table builder. `File.parseCore_iff` also handles
+physical rows under an imported lexical context.
+
+For an embedded Surface body, `Embedded.body_iff` characterizes
+the module reader’s transition at each of the three tokenized openers.
+`Embedded.ending_at_iff` and `Capture.interval` specify its balanced
+body, source positions, trailing trivia and closing Core row. Visible
+braces come from the selected production Surface lexical profile.
+`Embedded.Payload.frame_group` identifies the generated declarations
+and their exact positions after the preceding declarations.
+`Comments.mayOpenBlock_iff` specifies the byte search for `/*` as
+adjacent scalars. `Comments.continued_iff` counts LF boundaries within
+maximal lexical spans through the last continued row. `Comments.hidden_iff`
+characterizes which one-based rows the import and declaration prepasses
+skip inside comments in recognized Surface regions. `Comments.spans_iff`
+recovers the contiguous source span and original line number read by
+private parameter inference for each visible row.
+For an indented logical declaration, `Logical.indexed_iff` recovers
+the exact authored body text and cursor from its row number.
+`Logical.step_iff` relates the dispatch of its prepared header to
+that source span, its mixed lexical tokens and offside layout, and
+the declaration group returned by frame elaboration. `File.coreBodies_iff`
+combines all routes in a walk over the original row indices, with
+the alignment premise for externally supplied interface endpoints. `File.prepared_iff`
+includes the final source remapping of a prepared expansion.
+
+`Linked.parseLinked_iff` describes the linked declaration stage after
+layout resolution. `Linked.inventory` preserves the order of the raw
+procedure roots selected from each source module. `Plan.members` and
+`Plan.each` trace each published worker to its declaration and include
+every selected instance. `Plan.physical` yields a typed worker for
+every ordinary procedure. `Typed.lexical`, `signature` and `labels`
+recover its file, location, lexical name and slot names, the resolved
+type parameters, arguments and exits, and the authored labels and
+their in-bounds positions.
 
 For C-LEX-001, `CoreSyntax.physicalLine` gives the unique line boundary
 and source intervals whose spellings the module reader sees. Its

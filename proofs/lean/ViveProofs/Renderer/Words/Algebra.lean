@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Words
-import ViveProofs.Renderer.Workers.WordStorage
+import ViveProofs.Renderer.Product.Wide
+import ViveProofs.Renderer.Shift.Helper
 
 /-! Operations of C's unsigned 64-bit type. The operands retain that
     type under promotion. Each shift count is masked before use. -/
@@ -126,12 +127,17 @@ theorem eval_masked (hy : WordVal get y b) :
     WordVal get (ScalarC.Workers.masked y) (b % 64) :=
   (eval_binary .band hy (show Eval get (.literal .int 63) .int 63 from rfl)).trans (mask b)
 
-theorem binary_exact (hx : WordVal get x a) (hy : WordVal get y b)
-    (found : ScalarC.Workers.wordBinary f x y = some e) :
-    ∃ t, Eval get e t (f.eval a b).toNat := by
-  cases f <;> simp only [ScalarC.Workers.wordBinary, Option.some.injEq] at found <;>
-    first | contradiction | subst e
+theorem binary_exact (f : Bin) (hx : WordVal get x a) (hy : WordVal get y b) :
+    ∃ t, Eval get (ScalarC.Workers.wordBinary f x y) t (f.eval a b).toNat := by
+  cases f <;> simp only [ScalarC.Workers.wordBinary]
   case order => exact ⟨.int,order hx hy⟩
+  case mulHi => exact ⟨.u64,Product.high (Product.full hx hy)⟩
+  case ashr w => exact ⟨.u64,Shift.word w hx hy⟩
+  case lanes op w =>
+    refine ⟨.u64,?_⟩
+    unfold Eval
+    rw [Expr.eval,hx,hy]
+    simp [Packed.invoke,intWord_nat,IR.Bin.eval]
   case shl => exact ⟨.u64,(eval_binary .shl hx (eval_masked hy)).trans (shl a b)⟩
   case shr => exact ⟨.u64,(eval_binary .shr hx (eval_masked hy)).trans (shr a b)⟩
   all_goals refine ⟨.u64,(eval_binary _ hx hy).trans ?_⟩

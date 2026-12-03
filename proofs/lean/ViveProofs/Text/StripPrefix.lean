@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Text.Cursor
+import ViveProofs.Text.Window
 
 namespace ViveProofs.Text
 
@@ -26,15 +26,16 @@ private theorem shared_iff (xs ys : List Char) :
         simp [shared,ih]
       · simp [shared,same]; omega
 
-private theorem loop (a : Suffix s i xs) (b : Suffix t j ys) :
-    Substring.commonPrefix.loop s.toSubstring t.toSubstring ⟨i⟩ ⟨j⟩ = ⟨i+shared xs ys⟩ := by
+private theorem loop (src : Substring) (a : Suffix src.str i (xs ++ extra)) (limit : src.stopPos.byteIdx = i + width xs)
+    (b : Suffix t j ys) :
+    Substring.commonPrefix.loop src t.toSubstring ⟨i⟩ ⟨j⟩ = ⟨i+shared xs ys⟩ := by
   induction xs generalizing i j ys with
   | nil =>
     rw [Substring.commonPrefix.loop.eq_1,dif_neg]
     · simp [shared]
     · rintro ⟨h,_⟩
-      change i < s.utf8ByteSize at h
-      simp [a.empty] at h
+      change i < src.stopPos.byteIdx at h
+      simp [limit] at h
   | cons c cs ih =>
     cases ys with
     | nil =>
@@ -44,54 +45,68 @@ private theorem loop (a : Suffix s i xs) (b : Suffix t j ys) :
         change j < t.utf8ByteSize at h
         simp [b.empty] at h
     | cons d ds =>
-      rw [Substring.commonPrefix.loop.eq_1,dif_pos ⟨a.inside,b.inside⟩]
-      have get : s.toSubstring.str.get ⟨i⟩ = c := a.char
+      have inside : i < src.stopPos.byteIdx := by rw [limit]; exact Nat.lt_add_of_pos_right (width_pos (by simp))
+      rw [Substring.commonPrefix.loop.eq_1,dif_pos ⟨inside,b.inside⟩]
       have get' : t.toSubstring.str.get ⟨j⟩ = d := b.char
-      rw [get,get']
+      rw [a.char,get']
       by_cases same : c = d
       · cases same
         rw [if_pos (beq_self_eq_true _)]
         have move' : t.toSubstring.str.next ⟨j⟩ = _ := move b
-        have move_ : s.toSubstring.str.next ⟨i⟩ = _ := move a
-        rw [move_,move',ih a.tail b.tail]
+        have bound : src.stopPos.byteIdx = i + c.utf8Size + width cs := by simp [limit,Nat.add_assoc]
+        rw [move a,move',ih a.tail bound b.tail]
         simp [shared,Nat.add_assoc]
       · simp [shared,same]
 
-private theorem exact_prefix (s pre : String) :
-    (s.toSubstring.commonPrefix pre.toSubstring).bsize = pre.toSubstring.bsize ↔
-      ∃ rest, s.toList = pre.toList ++ rest := by
-  have h := loop (Suffix.start s) (Suffix.start pre)
-  change (Substring.commonPrefix.loop s.toSubstring pre.toSubstring ⟨0⟩ ⟨0⟩).byteIdx - 0 = pre.utf8ByteSize - 0 ↔ _
-  rw [h]
-  have sz := (Suffix.start pre).size
-  simpa [sz] using shared_iff s.toList pre.toList
-
-private theorem after {s pre : String} (prefix_ : s.toList = pre.toList ++ cs) :
-    (s.dropPrefix? pre).map Substring.toString = some (String.mk cs) := by
-  have full := (exact_prefix s pre).mpr ⟨cs,prefix_⟩
-  have start : Suffix s (width pre.toList) cs := ⟨pre.toList,congrArg String.mk prefix_,rfl⟩
-  have last := Suffix.extract (s := s) (i := width pre.toList) (xs := cs) (ys := []) (by simpa using start)
-  have pos := loop (Suffix.start s) (Suffix.start pre)
-  rw [(shared_iff ..).mpr ⟨cs,prefix_⟩] at pos
-  rw [String.dropPrefix?,Substring.dropPrefix?,if_pos full]
-  change some (s.extract (Substring.commonPrefix.loop s.toSubstring pre.toSubstring ⟨0⟩ ⟨0⟩) ⟨s.utf8ByteSize⟩) = _
-  simp only [pos,Nat.zero_add,start.size,last]
+theorem Suffix.dropPrefix_window {tail : Substring} (h : Suffix s i (xs ++ extra)) (pre : String) :
+    (window s i xs).dropPrefix? pre.toSubstring = some tail ↔
+      ∃ more, xs = pre.toList ++ more ∧ tail = window s (i + width pre.toList) more := by
+  let src := window s i xs
+  have pos := loop src (xs := xs) h rfl (Suffix.start pre)
+  have end_ : (src.commonPrefix pre.toSubstring).stopPos = ⟨i+shared xs pre.toList⟩ := pos
+  have size : (src.commonPrefix pre.toSubstring).bsize = shared xs pre.toList := by
+    change (src.commonPrefix pre.toSubstring).stopPos.byteIdx - i = _
+    rw [end_]; exact Nat.add_sub_cancel_left ..
+  have sz : pre.toSubstring.bsize = width pre.toList := rfl
+  change src.dropPrefix? pre.toSubstring = some tail ↔ _
+  rw [Substring.dropPrefix?,size,sz,end_]
+  constructor
+  · intro yes
+    split at yes
+    · rename_i full
+      obtain ⟨more,eq⟩ := (shared_iff ..).mp full
+      refine ⟨more,eq,?_⟩
+      rw [full] at yes
+      rw [←Option.some.inj yes]
+      simp [src,window,eq,Nat.add_assoc]
+    · cases yes
+  · rintro ⟨more,eq,rfl⟩
+    rw [(shared_iff ..).mpr ⟨more,eq⟩,if_pos rfl]
+    simp [src,window,eq,Nat.add_assoc]
 
 /-- Prefix removal uses scalar spelling and returns the complete suffix,
     including for empty prefixes and multibyte delimiters. -/
 theorem dropPrefix_iff (s pre rest : String) :
     (s.dropPrefix? pre).map Substring.toString = some rest ↔ s = pre ++ rest := by
+  have h : Suffix s 0 (s.toList ++ []) := by simpa using Suffix.start s
+  have sub : window s 0 s.toList = s.toSubstring := by
+    unfold window String.toSubstring; rw [Nat.zero_add]; rfl
+  have spelling {tail : List Char} (eq : s.toList = pre.toList ++ tail) :
+      (window s (0+width pre.toList) tail).toString = String.mk tail := by
+    rw [eq,List.append_assoc] at h
+    exact h.advance.window_string
+  rw [String.dropPrefix?,←sub]
   constructor
-  · intro passed
-    have full : (s.toSubstring.commonPrefix pre.toSubstring).bsize = pre.toSubstring.bsize := by
-      by_cases h : (s.toSubstring.commonPrefix pre.toSubstring).bsize = pre.toSubstring.bsize
-      · exact h
-      · simp [String.dropPrefix?,Substring.dropPrefix?,h] at passed
-    obtain ⟨tail,eq⟩ := (exact_prefix s pre).mp full
-    have := Option.some.inj ((after eq).symm.trans passed)
-    rw [←this]
-    exact congrArg String.mk eq
-  · intro eq
-    exact after (congrArg String.toList eq)
+  · intro yes
+    cases q : (window s 0 s.toList).dropPrefix? pre.toSubstring with
+    | none => rw [q] at yes; cases yes
+    | some win =>
+      obtain ⟨more,eq,rfl⟩ := (h.dropPrefix_window pre).mp q
+      rw [q,Option.map,spelling eq] at yes
+      rw [←Option.some.inj yes]
+      exact congrArg String.mk eq
+  · intro e
+    have eq : s.toList = pre.toList ++ rest.toList := congrArg String.toList e
+    rw [(h.dropPrefix_window pre).mpr ⟨_,eq,rfl⟩,Option.map,spelling eq]; rfl
 
 end ViveProofs.Text

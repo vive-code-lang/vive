@@ -17,6 +17,12 @@ inductive Arguments (rs : List Record) : List Slot → List HostInput → Nat �
       (tail : Arguments rs ss inputs (start + first.size) args extra) :
       Arguments rs (s :: ss) (x :: inputs) start (some v :: args) (first ++ extra)
 
+theorem Arguments.emitted (h : Arguments rs ss xs start args extra) : extra.toList = (HostEntry.emitted xs).map Region.data := by
+  induction h with
+  | nil => rfl
+  | vacant _ _ ih => exact ih
+  | live _ head _ ih => simp [HostEntry.emitted, head.emitted, ih]
+
 theorem Arguments.arity (h : Arguments rs formals xs start slots added) :
     xs.length = (formals.filter Slot.live).length := by
   induction h <;> simp_all
@@ -44,23 +50,30 @@ theorem Initial.free (b : Initial graph d inputs args m) (a : Ownership.Asset) :
   obtain ⟨_, frame, _⟩ := b
   exact frame.free a
 
-private def Cell (rs : List Record) (s : Slot) (cell : Option Value) : Prop :=
+section
+variable {resources : Resources}
+
+private def Cell [Resources] (rs : List Record) (s : Slot) (cell : Option Value) : Prop :=
   cell.isSome = s.live ∧ ∀ v, cell = some v → Shaped rs (layout rs s.ty) v
 
 private theorem Arguments.cells (h : Arguments rs ss xs start slots added) (forms : HostProducts rs)
-    (fields : ∀ r ∈ rs, Typing.Nominal rs r) (tys : ∀ s ∈ ss, Typing.SlotType rs ps s.ty) :
+    (fields : ∀ r ∈ rs, Typing.Nominal rs r) (tys : ∀ s ∈ ss, Typing.SlotType rs ps s.ty)
+    (ready : Issued resources start (HostEntry.emitted xs)) :
     slots.length = ss.length ∧ ∀ (i : Nat) s, ss[i]? = some s → Cell rs s slots[i]?.join := by
   induction h with
   | nil => simp
   | vacant empty _ ih =>
-    obtain ⟨count, check⟩ := ih (fun t hit => tys t (.tail _ hit))
+    obtain ⟨count, check⟩ := ih (fun t hit => tys t (.tail _ hit)) ready
     refine ⟨by simp [count], ?_⟩
     intro i s found
     cases i with
     | zero => cases found; simp [Cell,empty]
     | succ i => exact check i s found
   | live occupied head _ ih =>
-    obtain ⟨count, check⟩ := ih (fun t hit => tys t (.tail _ hit))
+    rw [HostEntry.emitted, List.flatMap_cons] at ready
+    have right := ready.right
+    rw [← head.size] at right
+    obtain ⟨count, check⟩ := ih (fun t hit => tys t (.tail _ hit)) right
     refine ⟨by simp [count], ?_⟩
     intro i s found
     cases i with
@@ -68,7 +81,7 @@ private theorem Arguments.cells (h : Arguments rs ss xs start slots added) (form
       cases found
       refine ⟨occupied.symm, fun v eq => ?_⟩
       cases eq
-      exact head.shaped forms fields (tys _ (.head _))
+      exact head.interpreted forms fields (tys _ (.head _)) ready.left
     | succ i => exact check i s found
 
 private theorem asView (ty : Ty) (h : ty.isByteView) : layout rs ty = .bytes := by
@@ -76,8 +89,9 @@ private theorem asView (ty : Ty) (h : ty.isByteView) : layout rs ty = .bytes := 
 
 /-- Successful binding establishes the public entry precondition used by the
 serial and scheduled execution proofs. -/
-theorem Initial.typed (h : Initial graph proc.decl xs slots m) (forms : HostProducts graph.records)
-    (typing : Typing.WellTyped graph name notes) (resolved : graph.findProc? name = some proc) :
+theorem Initial.interpreted (h : Initial graph proc.decl xs slots m) (forms : HostProducts graph.records)
+    (typing : Typing.WellTyped graph name notes) (resolved : graph.findProc? name = some proc)
+    (ready : Issued resources graph.byteData.size (emitted xs)) :
     Inputs graph.records proc.decl slots := by
   obtain ⟨_, args, _⟩ := h
   have member : proc ∈ graph.procs := List.mem_of_find?_eq_some (by simpa using resolved)
@@ -89,7 +103,7 @@ theorem Initial.typed (h : Initial graph proc.decl xs slots m) (forms : HostProd
     obtain ⟨i, inside, rfl⟩ := List.getElem_of_mem all
     exact (ty (proc.decl.slots[i], i) (by
       simp [Typing.env, List.mk_mem_zipIdx_iff_getElem?, inside])).1
-  obtain ⟨size, facts⟩ := args.cells forms typing.fields types
+  obtain ⟨size, facts⟩ := args.cells forms typing.fields types ready
   have inSlot (i : Nat) s (hit : proc.decl.args[i]? = some s) : Cell graph.records s slots[i]?.join :=
     by simpa using facts i s hit
   have storage (i : Nat) s (hit : proc.decl.args[i]? = some s) (live : s.live = true) :
@@ -103,6 +117,13 @@ theorem Initial.typed (h : Initial graph proc.decl xs slots m) (forms : HostProd
   rw [asView s.ty view] at typed
   cases typed
   exact ⟨_, eq⟩
+
+end
+
+theorem Initial.typed (h : Initial graph proc.decl xs slots m) (forms : HostProducts graph.records)
+    (typing : Typing.WellTyped graph name notes) (resolved : graph.findProc? name = some proc) :
+    Inputs graph.records proc.decl slots :=
+  h.interpreted forms typing resolved .any
 
 namespace Arguments
 

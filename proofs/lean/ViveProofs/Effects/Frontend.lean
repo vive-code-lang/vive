@@ -9,11 +9,15 @@ open Vive.Surface
 
 open Vive.Core.Result (bind_ok)
 
-theorem prepared (ok : Frontend.admit graph provider options = .ok front)
+abbrev Expanded (g : ModuleGraph) (provider : Option Provider.Catalog) (options : Frontend.Options) (xs : Array UnitSource) :=
+  Visibility.Expansion g xs (provider.map fun c => {c with access := Provider.Access.ofJson options.providerOptions})
+    (Operations.Options.ofWire options.features options.providerOptions)
+
+theorem prepared_link (ok : Frontend.admit graph provider options = .ok front)
     (ordinary : front.operations = none) :
-    ∃ expanded linked, linkGraph {graph with modules := expanded} provider.isSome = .ok linked ∧
-      (∀ n, Visibility.Authored graph n → n ∈ linked.publicDeclarations) ∧
-      front.linked.publicDeclarations = linked.publicDeclarations ∧ front.linked.units = linked.units ∧
+    ∃ expanded linked, Expanded graph provider options expanded ∧
+      linkGraph {graph with modules := expanded} provider.isSome = .ok linked ∧
+      front.linked.publicNames = linked.publicNames ∧ front.linked.publicDeclarations = linked.publicDeclarations ∧ front.linked.units = linked.units ∧
       Admits linked.units {} linked.publicDeclarations front.checked := by
   unfold Frontend.admit at ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
@@ -26,14 +30,12 @@ theorem prepared (ok : Frontend.admit graph provider options = .ok front)
     obtain ⟨_,_,ok⟩ := bind_ok ok
     obtain ⟨expanded,expand,ok⟩ := bind_ok ok
     obtain ⟨linked,found,ok⟩ := bind_ok ok
-    have visible (n : String) (source : Visibility.Authored graph n) : n ∈ linked.publicDeclarations :=
-      (Visibility.public_iff found).mpr (Visibility.survives source expand)
     obtain ⟨single,_,ok⟩ := bind_ok ok
     obtain ⟨p,checked,ok⟩ := bind_ok ok
     obtain ⟨result,merge,ok⟩ := bind_ok ok
-    let kept := fun (r : Linked) => r.publicDeclarations = linked.publicDeclarations ∧ r.units = linked.units
+    let kept := fun (r : Linked) => r.publicNames = linked.publicNames ∧ r.publicDeclarations = linked.publicDeclarations ∧ r.units = linked.units
     have same : kept result := by
-      refine Visibility.retaining kept (fun _ => False) merge ?_ (.inl ⟨rfl,rfl⟩)
+      refine Visibility.retaining kept (fun _ => False) merge ?_ (.inl ⟨rfl,rfl,rfl⟩)
       intro f before after step
       dsimp only at step
       split at step
@@ -47,7 +49,26 @@ theorem prepared (ok : Frontend.admit graph provider options = .ok front)
     split at ok <;>
       obtain ⟨_,_,ok⟩ := bind_ok ok <;>
       cases Except.ok.inj ok <;>
-      exact ⟨expanded,linked,by simpa using found,visible,same.1,same.2,pipeline checked⟩
+      exact ⟨expanded,linked,expand,by simpa using found,same.1,same.2.1,same.2.2,pipeline checked⟩
+
+theorem prepared_units (ok : Frontend.admit graph provider options = .ok front)
+    (ordinary : front.operations = none) :
+    ∃ expanded linked, Expanded graph provider options expanded ∧
+      linkGraph {graph with modules := expanded} provider.isSome = .ok linked ∧
+      front.linked.publicDeclarations = linked.publicDeclarations ∧ front.linked.units = linked.units ∧
+      Admits linked.units {} linked.publicDeclarations front.checked := by
+  obtain ⟨expanded,linked,read,run,_,exports,units,admitted⟩ := prepared_link ok ordinary
+  exact ⟨expanded,linked,read,run,exports,units,admitted⟩
+
+theorem prepared (ok : Frontend.admit graph provider options = .ok front)
+    (ordinary : front.operations = none) :
+    ∃ expanded linked, linkGraph {graph with modules := expanded} provider.isSome = .ok linked ∧
+      (∀ n, Visibility.Authored graph n → n ∈ linked.publicDeclarations) ∧
+      front.linked.publicDeclarations = linked.publicDeclarations ∧ front.linked.units = linked.units ∧
+      Admits linked.units {} linked.publicDeclarations front.checked := by
+  obtain ⟨expanded,linked,read,found,scope_,units,admission⟩ := prepared_units ok ordinary
+  exact ⟨expanded,linked,found,fun _ h => (Visibility.public_iff found).mpr (Visibility.survives h read),
+    scope_,units,admission⟩
 
 theorem frontend (ok : Frontend.admit graph provider options = .ok front)
     (ordinary : front.operations = none) :

@@ -52,9 +52,9 @@ theorem Suffix.tail (h : Suffix s i (c :: cs)) : Suffix s (i + c.utf8Size) cs :=
   simpa using Suffix.advance (taken := [c]) h
 
 private theorem get_after (xs : List Char) (pos : Nat) :
-    String.utf8GetAux (xs ++ (c :: cs)) ⟨pos⟩ ⟨pos + width xs⟩ = c := by
+    String.utf8GetAux (xs ++ cs) ⟨pos⟩ ⟨pos + width xs⟩ = cs.head?.getD default := by
   induction xs generalizing pos with
-  | nil => simp [String.utf8GetAux]
+  | nil => cases cs <;> simp [String.utf8GetAux]
   | cons a xs ih =>
     have ne : pos ≠ pos + width (a :: xs) := by
       have h := width_pos (xs := a :: xs) (by simp)
@@ -62,10 +62,12 @@ private theorem get_after (xs : List Char) (pos : Nat) :
     rw [List.cons_append, String.utf8GetAux, if_neg (fun h => ne (String.Pos.mk.inj h)),
       shift_pos, width_cons, ← Nat.add_assoc, ih]
 
-theorem Suffix.char (h : Suffix s i (c :: cs)) : s.get ⟨i⟩ = c := by
+theorem Suffix.get (h : Suffix s i cs) : s.get ⟨i⟩ = cs.head?.getD default := by
   obtain ⟨before, rfl, rfl⟩ := h
-  change String.utf8GetAux _ ⟨0⟩ _ = c
-  simpa using get_after (c := c) (cs := cs) before 0
+  change String.utf8GetAux _ ⟨0⟩ _ = cs.head?.getD default
+  simpa using get_after (cs := cs) before 0
+
+theorem Suffix.char (h : Suffix s i (c :: cs)) : s.get ⟨i⟩ = c := h.get
 
 theorem Suffix.next (h : Suffix s i (c :: cs)) : (s.next ⟨i⟩).byteIdx = i + c.utf8Size := by
   simp only [String.next, h.char, shift_pos]
@@ -96,45 +98,54 @@ theorem contains_false (s : String) (c : Char) : s.contains c = false ↔ c ∉ 
   rw [none]
   exact ⟨fun h mem => h c mem rfl, fun no _ mem eq => no (eq ▸ mem)⟩
 
-private theorem extract_prefix (xs ys : List Char) (pos : Nat) :
-    String.extract.go₂ (xs ++ ys) ⟨pos⟩ ⟨pos + width xs⟩ = xs := by
+private theorem extract_prefix (xs ys : List Char) (pos pad : Nat) (past : pad = 0 ∨ ys = []) :
+    String.extract.go₂ (xs ++ ys) ⟨pos⟩ ⟨pos + width xs + pad⟩ = xs := by
   induction xs generalizing pos with
-  | nil => cases ys <;> simp [String.extract.go₂]
+  | nil =>
+    rcases past with rfl | rfl
+    · cases ys <;> simp [String.extract.go₂]
+    · rfl
   | cons a xs ih =>
-    have ne : pos ≠ pos + width (a :: xs) := by
+    have ne : pos ≠ pos + width (a :: xs) + pad := by
       have h := width_pos (xs := a :: xs) (by simp)
       omega
     rw [List.cons_append, String.extract.go₂, if_neg (fun h => ne (String.Pos.mk.inj h)),
-      shift_pos, width_cons, ← Nat.add_assoc, ih]
+      shift_pos, width_cons, ← Nat.add_assoc pos, ih]
 
-private theorem extract_after (before xs ys : List Char) (pos : Nat) :
+private theorem extract_after (before xs ys : List Char) (pos pad : Nat) (past : pad = 0 ∨ ys = []) :
     String.extract.go₁ (before ++ (xs ++ ys)) ⟨pos⟩ ⟨pos + width before⟩
-      ⟨pos + width before + width xs⟩ = xs := by
+      ⟨pos + width before + width xs + pad⟩ = xs := by
   induction before generalizing pos with
   | nil =>
     simp only [width_nil, List.nil_append, Nat.add_zero]
-    have e : String.extract.go₁ (xs ++ ys) ⟨pos⟩ ⟨pos⟩ ⟨pos + width xs⟩ =
-        String.extract.go₂ (xs ++ ys) ⟨pos⟩ ⟨pos + width xs⟩ := by
+    have e : String.extract.go₁ (xs ++ ys) ⟨pos⟩ ⟨pos⟩ ⟨pos + width xs + pad⟩ =
+        String.extract.go₂ (xs ++ ys) ⟨pos⟩ ⟨pos + width xs + pad⟩ := by
       cases xs ++ ys <;> simp [String.extract.go₁, String.extract.go₂]
-    exact e.trans (extract_prefix ..)
+    exact e.trans (extract_prefix xs ys pos pad past)
   | cons a as ih =>
     have ne : pos ≠ pos + width (a :: as) := by
       have h := width_pos (xs := a :: as) (by simp)
       omega
     rw [List.cons_append, String.extract.go₁, if_neg (fun h => ne (String.Pos.mk.inj h)),
-      shift_pos, width_cons, ← Nat.add_assoc, ih]
+      shift_pos, width_cons, ← Nat.add_assoc pos, ih]
 
-theorem Suffix.extract (h : Suffix s i (xs ++ ys)) :
-    s.extract ⟨i⟩ ⟨i + width xs⟩ = String.mk xs := by
+/-- At EOF a cursor can have advanced past the final character.
+    Extracting to that position still returns the exact suffix. -/
+theorem Suffix.extract_pad (h : Suffix s i (xs ++ ys)) (past : pad = 0 ∨ ys = []) :
+    s.extract ⟨i⟩ ⟨i + width xs + pad⟩ = String.mk xs := by
   obtain ⟨before, rfl, rfl⟩ := h
   unfold String.extract
-  by_cases nil : xs = []
-  · cases nil; simp
-  · have pos := width_pos nil
-    dsimp only
-    rw [if_neg (by omega)]
-    congr 1
-    simpa using extract_after before xs ys 0
+  dsimp only
+  split
+  · by_cases empty : xs = []
+    · rw [empty]
+    · have := width_pos empty
+      omega
+  · congr 1
+    simpa using extract_after before xs ys 0 pad past
+
+theorem Suffix.extract (h : Suffix s i (xs ++ ys)) :
+    s.extract ⟨i⟩ ⟨i + width xs⟩ = String.mk xs := h.extract_pad (pad := 0) (.inl rfl)
 
 /-- First byte of a scalar in its UTF-8 encoding. -/
 def lead (c : Char) : UInt8 :=

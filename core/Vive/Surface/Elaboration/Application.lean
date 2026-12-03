@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.Calls
-import Vive.Core.IR.Lanes
+import Vive.Surface.Lanes
 
 namespace Vive.Surface.Elaboration.Calls
 
@@ -103,12 +103,8 @@ def viewArgument (s : Site) (actual required : Ty) : Solve Unit := do
     let result ← Calls.slot @fresh v template.resultType
     return <- note t.toSite result (some (.procedure t.text))
   | .unknown =>
-    if let some op := Core.IR.LaneOp.parse? t.text then
-      let arity := if op.unary then 2 else 3
-      unless args.size == arity do atSite t.toSite "S_ARITY" s!"{t.text} expects {arity} arguments"
-      let .literal _ bits := args.back! | atSite t.toSite "S_TYPE" "expected a static lane width"
-      unless (Core.IR.LaneWidth.parse? (toString bits)).isSome do
-        atSite t.toSite "S_TYPE" "expected a static lane width of 8, 16 or 32"
+    if let some op := Lanes.parse? t then
+      liftM <| Lanes.validate q.path t op args
       let v ← fresh
       require (.wrapping t.toSite v)
       for _mem : a in args do discard <| value a _mem (some v)

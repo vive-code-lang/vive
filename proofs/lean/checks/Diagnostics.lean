@@ -107,6 +107,23 @@ run_cmd
     unless msg == s!"order.vive:2: {cause}" do throwError "incorrect first diagnostic {msg}"
 
 run_cmd
+  -- Generated temporary names can coincide with programmatic slots.
+  -- The conflict concerns the whole procedure, whose header owns it.
+  let cases_ := [
+    ("7", "private proc id in n:word ok n:word err n:word", [], ScalarInputs.literalSlot 8, "call literal"),
+    ("_", "private proc id in n ok n:word err -", ["  set n 9"], "unused result 8.1", "discarded result")]
+  for (actual,header,body,name,cause) in cases_ do
+    let main := ["proc main in - ok - err -", s!"  call id {actual} ?", "  return ok", "end"]
+    let text := String.intercalate "\n" (main ++ [header] ++ body ++ ["  return ok", "end"])
+    let inject (p : Program) : Result Program := pure {p with procs := p.procs.map fun d =>
+      if d.name == "main" then {d with locals := [{name, ty := .word}]} else d}
+    let files : Vive.Source.Files := {texts := [("conflict.vive",text)]}
+    discard <| IO.ofExcept (Vive.Compiler.fromFiles files)
+    let .error msg := Vive.Compiler.fromFiles files inject | throwError "accepted reserved name {name}"
+    unless msg == s!"conflict.vive:1: reserved {cause} name in procedure" do
+      throwError "incorrect diagnostic for reserved name {name}: {msg}"
+
+run_cmd
   -- Offer an old procedure even for the edited key. Resolution of
   -- the changed source precedes the cache lookup.
   let text := "proc first in - ok - err -\n  return ok\nend"
@@ -119,3 +136,26 @@ run_cmd
   let .error msg := checkPackage decls.program {} memo (fun _ _ _ _ => ())
     | throwError "reused an invalid edit"
   unless msg == "cache.vive:2: unknown procedure 'missing'" do throwError "masked resolution error {msg}"
+
+run_cmd
+  -- Moving a faulting callee changes both the source position and
+  -- the runtime symbol. The corresponding issuing PC is the same.
+  let text := String.intercalate "\n" [
+    "private proc stop in - ok - err -", "  fault", "end",
+    "proc main in - ok - err -", "  call stop ?", "  return ok", "end"]
+  let moved := "\n\n" ++ text.replace "stop" "moved"
+  let name := fun s => if s == "stop" then "moved" else s
+  let p ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("left.vive",text)]})
+  let q ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("right.vive",moved)]})
+  discard <| IO.ofExcept (Link.certify p q name "main")
+  discard <| IO.ofExcept (Move.certify p q name "main")
+  let run (graph : Checked) := do
+    let main ← graph.procedure "main"
+    Reference.Machine.exec graph {} 8 (Reference.Machine.frame main #[]) [] {}
+  let .ok (.fault original,_) := run p | throwError "missing source fault"
+  let .ok (.fault linked,_) := run q | throwError "missing relocated fault"
+  let src ← IO.ofExcept (p.procedure "stop")
+  let predicted := Diagnostics.Linking.relocated q name (Reference.Machine.frame src #[])
+  unless original == "left.vive:2: fault in procedure 'stop'" &&
+      linked == "right.vive:4: fault in procedure 'moved'" && predicted == some linked do
+    throwError "incorrect linked fault diagnostics {original} {linked}"

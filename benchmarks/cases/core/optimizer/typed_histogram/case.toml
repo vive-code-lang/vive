@@ -1,0 +1,22 @@
+source = "benchmarks/cases/core/optimizer/typed_histogram/tally.vive"
+procedure = "tally"
+description = "Count samples in nested fixed arrays through a mutable typed view."
+evidence = "benchmarks/cases/core/optimizer/typed_histogram/README.md"
+
+[files]
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+
+[[cases]]
+name = "core-typed-histogram-one"
+shape = "one"
+unit = "sample"
+units_per_call = 1
+probe_calls = 4096
+
+[[cases]]
+name = "core-typed-histogram-batch"
+shape = "batch"
+unit = "sample"
+units_per_call = 192
+probe_calls = 128

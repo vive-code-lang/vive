@@ -44,6 +44,38 @@ theorem principal_of_resolved (resolved : Resolved p root plan) (member : q ∈ 
   rw [Masks.same_env] at best
   exact ⟨_,best⟩
 
+theorem signature_of_resolved (typed : Resolved p root plan) (mem : q ∈ p.procs) :
+    Signature (env p q.decl plan) := by
+  obtain ⟨labels,n,h⟩ := typed
+  have s := (h.typed.atProc (Masks.put labels q) (List.mem_map_of_mem mem)).1.1
+  rw [h.fixed,Masks.same_env] at s
+  exact s
+
+theorem local_of_resolved {pc : Nat} (resolved : Resolved p root plan) (member : q ∈ p.procs) (impl : body q)
+    (principal : PrincipalAssignment (env p q.decl plan) q.code a)
+    (atPC : a pc = some s) (ins : q.code[pc]? = some i) : ∃ t, Local (env p q.decl plan) t i := by
+  obtain ⟨labels,n,typed⟩ := resolved
+  let r := Masks.put labels q
+  have hr : r ∈ (Masks.mark p labels).procs := List.mem_map_of_mem member
+  have width := (Array.getElem?_eq_some_iff.mp ins).1
+  have other := principal_assignment typed hr impl
+  rw [Masks.same_env] at other
+  obtain ⟨t,ht,_⟩ := principal.2 _ other.1 pc width _ atPC
+  have proc := (typed.typed.atProc r hr).2
+  simp only [show body r = true from impl,if_true] at proc
+  obtain ⟨_,u,fetch,_,rule,_⟩ := proc.2.2 pc width t ht
+  change q.code[pc]? = some u at fetch
+  rw [ins] at fetch
+  cases Option.some.inj fetch
+  rw [typed.fixed,Masks.same_env] at rule
+  exact ⟨t,rule⟩
+
+theorem shape_of_resolved {pc : Nat} (resolved : Resolved p root plan) (member : q ∈ p.procs) (impl : body q)
+    (principal : PrincipalAssignment (env p q.decl plan) q.code a)
+    (atPC : a pc = some s) (ins : q.code[pc]? = some (.step op y n)) : Shape (env p q.decl plan) op := by
+  obtain ⟨_,rule⟩ := local_of_resolved resolved member impl principal atPC ins
+  cases rule with | step operands _ => exact operands.1
+
 /-- Every solution supplies a context for this instruction. -/
 def RequiredSite (g : Env) (code : Array Instr) (pc : Nat) : Prop :=
   ∀ a, Flow.Solution g code a → (a pc).isSome

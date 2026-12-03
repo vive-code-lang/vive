@@ -36,20 +36,19 @@ private theorem actual_cell {j : Nat} (h : Valid codes fields m) (at_ : fields[j
   rw [getElem!_pos fields j bound] at this
   exact this
 
-private theorem width_eq (w : WordWidth) : s!"u{w.bits}" = typeName (some w) := by
+private theorem width_eq (w : WordWidth) : s!"u{w.bits}" = typeName (.unsigned w) := by
   cases w <;> decide
 
 /-- Every emitted numeric column has one table cell per data row. Its
     checked value and original source location are those of the corresponding
     field on that row. The schema occupies source index zero. -/
-theorem numeric_table {c : Column} {j : Nat} (h : Schema d layout) (read : columns d locate = .ok fields)
+theorem stored_table {c : Column} {j : Nat} (h : Schema d layout) (read : columns d locate = .ok fields)
     (ok : elaborate codes d locate = .ok out) (col : fields[j]? = some c) (typed : c.width = some w) :
-    ∃ table ∈ out.toList.tail, table.header = line d.header ["table",c.name,typeName (some w)] ∧
+    ∃ table ∈ out.toList.tail, table.header = line d.header ["table",c.name,typeName (.unsigned w)] ∧
       table.body.size = d.body.size - 1 ∧ ∀ k src, d.body[k+1]? = some src →
-        ∃ n, Value codes src.words.tail[j]! n ∧ n < 2^w.bits ∧
-          table.body[k]? = some (line src [toString n]) := by
+        ∃ text, Meaning codes c src.words.tail[j]! text ∧ table.body[k]? = some (line src [text]) := by
   obtain ⟨rows,valid,eq⟩ := materialized h read ok
-  let table : Declaration := {header := line d.header ["table",c.name,typeName (some w)],
+  let table : Declaration := {header := line d.header ["table",c.name,typeName (.unsigned w)],
                                body := (rows.map (·.entry j)).toArray}
   refine ⟨table,?_,rfl,?_,?_⟩
   · rw [eq,document,List.tail_cons]
@@ -61,17 +60,44 @@ theorem numeric_table {c : Column} {j : Nat} (h : Schema d layout) (read : colum
     simpa [table] using this
   · intro k src at_
     obtain ⟨m,found,rfl,good⟩ := valid.located at_
-    have meaning := actual_cell good col
-    rw [Meaning,typed] at meaning
-    obtain ⟨n,value,bound,rendered⟩ := meaning
-    refine ⟨n,value,bound,?_⟩
-    simp [table,Material.entry,found]
-    simpa using congrArg (fun s => line m.source [s]) rendered
+    exact ⟨_,actual_cell good col,by simp [table,Material.entry,found]⟩
+
+theorem numeric_table {c : Column} {j : Nat} (h : Schema d layout) (read : columns d locate = .ok fields)
+    (ok : elaborate codes d locate = .ok out) (col : fields[j]? = some c) (typed : c.encoding = .unsigned w) :
+    ∃ table ∈ out.toList.tail, table.header = line d.header ["table",c.name,typeName (.unsigned w)] ∧
+      table.body.size = d.body.size - 1 ∧ ∀ k src, d.body[k+1]? = some src →
+        ∃ n, Value codes src.words.tail[j]! n ∧ n < 2^w.bits ∧
+          table.body[k]? = some (line src [toString n]) := by
+  obtain ⟨table,mem,head,size,entries⟩ := stored_table (w := w) h read ok col (by simp [Column.width,typed])
+  refine ⟨table,mem,head,size,fun k src idx => ?_⟩
+  obtain ⟨_,meaning,entry⟩ := entries k src idx
+  rw [Meaning,typed] at meaning
+  obtain ⟨n,val,fit,rfl⟩ := meaning
+  exact ⟨n,val,fit,entry⟩
+
+def carrier : Vive.IEEE.Precision → WordWidth
+  | .binary32 => .u32
+  | .binary64 => .u64
+
+/-- A floating attribute stores the bits of its original complete decimal at
+    the schema precision, including its sign, in the word table at that row. -/
+theorem floating_table {c : Column} {j : Nat} (h : Schema d layout) (read : columns d locate = .ok fields)
+    (ok : elaborate codes d locate = .ok out) (col : fields[j]? = some c) (typed : c.encoding = .floating p) :
+    ∃ table ∈ out.toList.tail, table.header = line d.header ["table",c.name,typeName (.unsigned (carrier p))] ∧
+      table.body.size = d.body.size - 1 ∧ ∀ k src, d.body[k+1]? = some src →
+        Decimal src.words.tail[j]! ∧ table.body[k]? = some (line src [toString (rounded p src.words.tail[j]!).toNat]) := by
+  have width : c.width = some (carrier p) := by cases p <;> simp [Column.width,typed,carrier]
+  obtain ⟨table,mem,head,size,entries⟩ := stored_table h read ok col width
+  refine ⟨table,mem,head,size,fun k src idx => ?_⟩
+  obtain ⟨_,meaning,entry⟩ := entries k src idx
+  rw [Meaning,typed] at meaning
+  obtain ⟨decimal,rfl⟩ := meaning
+  exact ⟨decimal,entry⟩
 
 /-- At each byte attribute the exported lexical header stores exactly the
     decoded source bytes in hexadecimal, with its original row location. -/
 theorem header_bytes {c : Column} {j : Nat} (h : Schema d layout) (read : columns d locate = .ok fields)
-    (ok : elaborate codes d locate = .ok out) (col : fields[j]? = some c) (typed : c.width = none)
+    (ok : elaborate codes d locate = .ok out) (col : fields[j]? = some c) (typed : c.encoding = .bytes)
     (source : d.body[k+1]? = some src) :
     ∃ decl row data, out[0]? = some decl ∧ decl.body[k+1]? = some row ∧ row.number = src.number ∧
       row.words[j+1]? = some (Text.Hex.encode data) ∧ Grammar.ByteLiterals.Literal src.words.tail[j]! data := by
@@ -97,13 +123,30 @@ private theorem names_of_tables (d : Declaration) (rows : List Material) (cols :
     simp only [List.zipIdx_cons,List.filterMap_cons]
     cases w : c.width <;> simp [proposedTable,Column.table,w,ih (start+1),Line.words,Vive.Source.Instruction.words]
 
+def kind (c : Column) : TableKind := match c.encoding with
+  | .floating p => .floating p
+  | _ => .word
+
+def offered (c : Column) : Option (String × TableKind) := c.width.map fun _ => (c.name,kind c)
+
+theorem offerings (read : columns d locate = .ok fields) :
+    tables d locate = .ok (fields.toList.filterMap offered) := by
+  rw [tables,read]
+  rfl
+
+private theorem names (fields : List Column) :
+    (fields.filterMap offered).map Prod.fst = fields.filterMap (fun c => c.width.map (fun _ => c.name)) := by
+  induction fields with
+  | nil => rfl
+  | cons c cs ih => cases h : c.width <;> simp [offered,h,ih]
+
 /-- The names advertised during import preparation are exactly the numeric
     table names emitted during row elaboration, in schema order. -/
 theorem advertised (h : Schema d layout) (ok : elaborate codes d locate = .ok out) :
-    tables d locate = .ok (out.toList.tail.map fun t => t.header.words[1]!) := by
+    (tables d locate).map (List.map Prod.fst) = .ok (out.toList.tail.map fun t => t.header.words[1]!) := by
   obtain ⟨fields,read,_⟩ := bind_ok ok
   obtain ⟨rows,_,eq⟩ := materialized h read ok
-  rw [tables,read,eq,document,List.tail_cons,←names_of_tables]
-  rfl
+  rw [offerings read,eq,document,List.tail_cons,←names_of_tables]
+  exact congrArg Except.ok (names _)
 
 end ViveProofs.CodeColumns

@@ -85,15 +85,12 @@ def Located (e : Emitter) (code : List (Instr × Nat)) (sites : List Parallel.Si
     (indices sites code)[idx]? = some pc ∧ body.blocks[idx]? = some stmt ∧ ∀ flags, ∃ unit,
       pick flags stmt = .located (marker e pc) unit ∧ Displayed uses (marker e pc) unit text
 
-theorem emission (enabled : e.debugInfo = some info)
+theorem position (enabled : e.debugInfo = some info)
     (out : e.emitBody table code sites plans frame declaration entry = .ok text)
-    (recorded : e.proc.decl.body[pc]? = some line) (loc : line.location = s!"{path}:{n}") (pos : n > 0)
     (included : (ins,pc) ∈ code) (external_ : covered sites pc = false) :
-    readDirective (marker e pc) = some (info.sourcePath path,n) ∧ Located e code sites plans frame pc text := by
-  constructor
-  · obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp recorded
-    rw [marker,getElem!_pos e.proc.decl.body pc inside,loc]
-    exact directive e enabled path pos
+    readDirective (marker e pc) = some (destination info e.proc.decl.body[pc]!.location) ∧
+      Located e code sites plans frame pc text := by
+  refine ⟨resolved e enabled _,?_⟩
   obtain ⟨prelude,body,aux,exits,compile,rfl⟩ := assembled out
   obtain ⟨i,idx⟩ := List.mem_iff_getElem?.mp (member included external_)
   obtain ⟨stmt,hit,all⟩ := (merged enabled compile).lookup idx
@@ -101,5 +98,14 @@ theorem emission (enabled : e.debugInfo = some info)
   intro flags
   obtain ⟨unit,sel⟩ := all flags
   exact ⟨unit,sel,function enabled (List.mem_append_left _ (List.mem_of_getElem? hit)) sel⟩
+
+theorem emission (enabled : e.debugInfo = some info)
+    (out : e.emitBody table code sites plans frame declaration entry = .ok text)
+    (recorded : e.proc.decl.body[pc]? = some line) (loc : line.location = s!"{path}:{n}") (pos : n > 0)
+    (included : (ins,pc) ∈ code) (external_ : covered sites pc = false) :
+    readDirective (marker e pc) = some (info.sourcePath path,n) ∧ Located e code sites plans frame pc text := by
+  have record := position enabled out included external_
+  obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp recorded
+  rwa [getElem!_pos e.proc.decl.body pc inside,loc,destination_source info path pos] at record
 
 end ViveProofs.Diagnostics.Debug.Worker

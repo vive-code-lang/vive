@@ -93,8 +93,8 @@ def main(argv=None):
         p.add_argument("--out", type=Path, help="artifact directory (default: timestamped research cache)")
         p.add_argument("--after-without", action="append", default=[], metavar="PASS",
                        help="disable an optional optimizer pass in the after arm (repeatable)")
-        p.add_argument("--after", type=Path, default=ROOT, help="post-unification compiler checkout")
-        p.add_argument("--before", type=Path, help="comparison compiler checkout")
+        p.add_argument("--after", type=Path, default=ROOT, help="candidate checkout or Python with vive-compiler installed")
+        p.add_argument("--before", type=Path, help="baseline checkout or Python with vive-compiler installed")
         p.add_argument("--lake", help="Lake executable (default: PATH or the pinned repository toolchain cache)")
         p.add_argument("--jobs", type=int, default=4, help="parallel exports and native builds")
         if action != "prepare":

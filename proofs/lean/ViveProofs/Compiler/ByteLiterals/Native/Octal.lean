@@ -17,10 +17,10 @@ private def magnitude (a b c : Char) :=
 def Octet (a b c : Char) (byte : UInt8) :=
   digit a 4 ∧ digit b 8 ∧ digit c 8 ∧ magnitude a b c = byte.toNat
 
-private def octet? (a b c : Char) : Option UInt8 :=
+def octet? (a b c : Char) : Option UInt8 :=
   if digit a 4 ∧ digit b 8 ∧ digit c 8 then some (magnitude a b c).toUInt8 else none
 
-private theorem octet_iff : octet? a b c = some byte ↔ Octet a b c byte := by
+theorem octet_iff : octet? a b c = some byte ↔ Octet a b c byte := by
   unfold octet? Octet
   split
   · rename_i bounds
@@ -76,6 +76,17 @@ private theorem octet (n : UInt8) : Octet (n.toNat/64).digitChar (n.toNat/8%8).d
   unfold Octet digit magnitude
   rw [value _ (by omega), value _ (by omega), value _ (by omega)]
   omega
+
+theorem no_newline (b : UInt8) : '\n' ∉ escape b := by
+  have digits (n : Nat) (h : n < 8) : '\n' ≠ n.digitChar := by
+    intro eq
+    have := value n h
+    rw [←eq] at this
+    change 10 = 48+n at this
+    omega
+  have bound := b.toNat_lt
+  simp [escape, digits (b.toNat / 64) (by omega),
+    digits (b.toNat / 8 % 8) (by omega), digits (b.toNat % 8) (by omega)]
 
 theorem written (bytes : List UInt8) : Body (bytes.flatMap escape ++ '"' :: rest) bytes rest := by
   induction bytes with

@@ -2,6 +2,7 @@
 import Vive.Core.Native.ScalarC.Unit
 import ViveProofs.Renderer.Groups.Execution
 import ViveProofs.Renderer.Groups.Extension
+import ViveProofs.Renderer.Body
 
 /-! The public caller observes one result from the complete program.
     In a defined isolated worker, supplying additional definitions
@@ -50,21 +51,33 @@ private theorem shared (g : ScalarC.Group.Image p root symbol u notes) (agrees :
     cases eq
     exact present
 
+def represent : ScalarC.Bodies p root symbol u q w → Slots → Slots
+  | .isolated body => Body.represent body
+  | .linked .. => id
+
+theorem parameter (proof : ScalarC.Bodies p root symbol u q w) (formal : i < q.decl.args.length) :
+    (represent proof slots)[i]? = slots[i]? := by
+  cases proof with
+  | isolated body => exact Body.parameter body formal
+  | linked => rfl
+
 /-- Execute the root in its actual C unit. The public return relation
     includes the status and every live parameter. -/
 theorem unit_result (img : ScalarC.UnitImage p root symbol u) (typed : Typing.WellTyped p root notes)
     (has : Workers.Initialized img.proc (entrySlots img.proc args))
     (cells : Workers.Aligned img.definition.worker img.definition.worker.address store (entrySlots img.proc args)) (fuel : Nat) :
-    Workers.Agreement img.definition.worker img.definition.worker.address m (exec p policy fuel (frame img.proc args) [] m)
+    Workers.AgreementFor (represent img.certificate) img.definition.worker img.definition.worker.address m
+      (exec p policy fuel (frame img.proc args) [] m)
       (Program.inUnit u.definitions img.definition.worker fuel store) ∧
       Workers.Publishes img.proc (exec p policy fuel (frame img.proc args) [] m) := by
   cases img.certificate with
   | isolated check =>
-    let single : ScalarC.Image p root symbol u := ⟨img.proc,img.selected,img.definition,check⟩
-    obtain ⟨ok,pub⟩ := Workers.validated_result (policy := policy) (m := m) single typed (Workers.indexed single).distinct has cells fuel
+    let single : ScalarC.BodyImage p root symbol u := img.withRules check
+    obtain ⟨ok,pub⟩ := Body.validated_result (policy := policy) (m := m) single typed (Workers.indexed single).distinct has cells fuel
     let w := img.definition.worker
-    have agree : Workers.Agreement w w.address m (exec p policy fuel (frame img.proc args) [] m)
-        (w.run w.address fuel ⟨w.entry,store⟩) := by simpa only [single,runWorker,img.definition.parsed] using ok
+    have agree : Workers.AgreementFor (Body.represent check) w w.address m (exec p policy fuel (frame img.proc args) [] m)
+        (w.run w.address fuel ⟨w.entry,store⟩) := by
+      simpa only [single,ScalarC.Image.withRules,runWorker,img.definition.parsed] using ok
     have safe : w.run w.address fuel ⟨w.entry,store⟩ ≠ .undefined := by
       intro bad
       rw [bad] at agree
@@ -72,6 +85,7 @@ theorem unit_result (img : ScalarC.UnitImage p root symbol u) (typed : Typing.We
     rw [Program.inUnit,isolated safe]
     exact ⟨agree,pub⟩
   | linked group typed_ src dst =>
+    simp only [represent]
     rw [←src] at has cells ⊢
     rw [←dst] at cells ⊢
     have result := shared group (validated_result (policy := policy) (m := m) group typed_ has cells fuel)

@@ -28,7 +28,11 @@ private def positions (q : CheckedProc) (lines : Array Vive.Source.Line) : Posit
     let (name,instr) := Vive.Source.statement l.words
     if let some name := name then
       if let some i := actual then labels := labels.insert name i
-    unless instr.isEmpty do pc := pc+1
+    -- Frontend.appendParallel emits one gate and three call sites.
+    match instr with
+    | [] => pure ()
+    | "parallel" :: _ => pc := pc+4
+    | _ => pc := pc+1
   return ⟨result.push (physical pc),labels⟩
 
 /-- The suggested locations have no effect on the source interpretation.
@@ -46,11 +50,13 @@ def hints (src : Expression.Source) (q : CheckedProc) : Result Hints := do
     match (starts[s.key]?).bind (fun k => table.lines[k]?.join) <|> refuse with
     | some i => pure i
     | none => throw s!"no entry for statement at {s.line}:{s.column}"
-  let home := fun (t : Surface.Token) => do
-    let some place := homes[(t.toSite.key,t.text)]? | throw s!"no home for '{t.text}'"
+  let arg := fun (place : String) => do
     if let some i := indices[place]? then return Vive.Core.IR.Arg.reg i
     if let some w := place.toNat? then return Vive.Core.IR.Arg.lit w.toUInt64
     throw s!"missing place '{place}'"
+  let home := fun (t : Surface.Token) => do
+    let some places := homes[(t.toSite.key,t.text)]? | throw s!"no home for '{t.text}'"
+    places.mapM arg
   let count := fun (t : Surface.Token) => do
     let some loop := usage.counts.find? (·.binder.toSite.key == t.toSite.key)
       | throw s!"missing range for '{t.text}'"
@@ -76,12 +82,12 @@ private theorem arity_of_map {f : α → Result β} {xs : List α} (h : xs.mapM 
     cases done
     simp [ih rest]
 
-theorem Procedure.arity (read : Procedure.read types fn = .ok p) : p.params.length = fn.params.size := by
-  simp only [Procedure.read] at read
+theorem Procedure.param_count (read : Procedure.read types fn = .ok p) : p.params.length = fn.params.size := by
+  obtain ⟨_,ps,read⟩ := Result.bind_ok read
+  simp only [Procedure.fromParams] at read
   split at read <;> try contradiction
   all_goals
     obtain ⟨_,_,r⟩ := Result.bind_ok read
-    obtain ⟨_,ps,r⟩ := Result.bind_ok r
     obtain ⟨_,_,r⟩ := Result.bind_ok r
     obtain ⟨_,_,r⟩ := Result.bind_ok r
     cases r
@@ -90,7 +96,8 @@ theorem Procedure.arity (read : Procedure.read types fn = .ok p) : p.params.leng
 structure Certificate (c : Expression.Source) (q : CheckedProc) where
   declaration : Procedure
   source : Procedure.read c.types c.fn = .ok declaration
-  checked : Valid declaration ⟨q,c.fn.params.size,declaration.result,isolated⟩
+  one : declaration.result.width = 1
+  checked : Valid declaration ⟨q,c.fn.params.size,declaration.result,isolated,[]⟩
 
 def certify (c : Expression.Source) (q : CheckedProc) : Result (Certificate c q) := do
   if c.adapter?.isSome then throw "generated adapter requires its own interpretation"
@@ -98,7 +105,9 @@ def certify (c : Expression.Source) (q : CheckedProc) : Result (Certificate c q)
   | .error reason => throw reason
   | .ok proc =>
     let verified ← validate (← hints c q) proc q
-    return ⟨proc,h,by rw [←Procedure.arity h]; exact verified.down⟩
+    if scalar : proc.result.width = 1 ∧ proc.arity = c.fn.params.size then
+      return ⟨proc,h,scalar.1,by rw [←scalar.2]; exact verified.down⟩
+    throw "expected a scalar calling interface"
 
 /-- A finite source execution evaluates the resolved declaration in its
     own lexical environment. Its loops may take arbitrarily many turns. -/
@@ -114,7 +123,7 @@ theorem Certificate.backward (cert : Certificate c q) (count : args.length = c.f
     (run : Provider.Execution graph policy oracle (start q args) [] m host stop final last) :
     ∃ value slots, Returns c args value ∧ slots[c.fn.params.size]? = some (value.map Value.word) ∧
       stop = .returned value.isSome slots ∧ final = m ∧ last = host := by
-  simpa only [cert.returns] using cert.checked.backward count run
+  simpa only [cert.returns] using cert.checked.backward cert.one count run
 
 /-- A mathematical answer, including refusal, is possible exactly when
     the actual selected worker returns it at some finite fuel. -/
@@ -123,6 +132,6 @@ theorem Certificate.exec_iff (cert : Certificate c q) (count : args.length = c.f
       Machine.exec graph policy fuel (start q args) [] m = .ok (.returned value.isSome slots,m) ∧
       slots[c.fn.params.size]? = some (value.map Value.word) := by
   rw [cert.returns]
-  exact cert.checked.exec_iff count
+  exact cert.checked.exec_iff cert.one count
 
 end Vive.Compiler.Correspondence.Lexical

@@ -36,17 +36,18 @@ private theorem copy_supplies (op : Copy i src dst mv) (post : Supplied held slo
   | duplicate => exact post.write
   | move => exact post.move
 
-private theorem reads_integer (types : ScalarC.Workers.Types w op dst x y) (check : Typing.Reads g held (.scalar dst (.integer op x y)))
+private theorem reads_integer (tx : ScalarC.Workers.ArgType w op.src x) (ty : ScalarC.Workers.ArgType w op.src y)
+    (check : Typing.Reads g held (.scalar dst (.integer op x y)))
     (supplied : Supplied held slots) (live : Aligned w addr store slots) :
     ∃ a b, readInteger slots x = .ok a ∧ readInteger slots y = .ok b := by
-  obtain ⟨a,left⟩ := live.readableArg types.2.2.2.1 (by
+  obtain ⟨a,left⟩ := live.readableArg tx (by
     rintro i rfl
     apply supplied
     apply check.1
     cases y with
     | lit _ => exact .head _
     | reg _ => exact .tail _ (.head _))
-  obtain ⟨b,right⟩ := live.readableArg types.2.2.2.2 (by
+  obtain ⟨b,right⟩ := live.readableArg ty (by
     rintro i rfl
     apply supplied
     apply check.1
@@ -57,21 +58,23 @@ private theorem integer_supplies (supply : Supplied held slots) :
     Supplied (Typing.result g held (.scalar dst (.integer op x y)) true) (slots.set! dst (some v)) := by
   cases x <;> cases y <;> exact supply.write
 
-private theorem refuses_integer (plan : Integer.checkedPlan? op = some p) :
+private theorem refuses_integer (ev : op.eval a b = none) :
     Typing.refuses g pc ctx (.scalar dst (.integer op x y)) := by
-  have checked : op.fn.checked := by rw [← Compiler.checked_plan_iff,plan]; rfl
+  have checked : op.fn.checked := by
+    obtain ⟨fn,r,d⟩ := op
+    cases fn <;> first | rfl | simp +decide [IntOp.eval,IntFn.checked] at ev
   obtain ⟨f,vacancy⟩ := ctx
   cases vacancy <;> change (op.fn.checked && true) = true <;> rw [checked] <;> rfl
 
 private theorem integer_progress (typed : Typing.WellTyped graph root notes)
     (ready : Ready graph root notes q pc slots) (live : Aligned w addr store slots)
     (hit : q.code[pc]? = some (.step (.scalar dst (.integer op x y)) yes no))
-    (plan : Integer.checkedPlan? op = some p) (types : ScalarC.Workers.Types w op dst x y) :
+    (tx : ScalarC.Workers.ArgType w op.src x) (ty : ScalarC.Workers.ArgType w op.src y) :
     Progress graph root notes policy q pc slots m := by
-  obtain ⟨a,b,readX,readY⟩ := reads_integer types (ready.reads typed hit) ready.supplied live
+  obtain ⟨a,b,readX,readY⟩ := reads_integer tx ty (ready.reads typed hit) ready.supplied live
   cases ev : op.eval a b with
   | none =>
-    refine ⟨.next ⟨q,no,slots⟩ [] m,?_,ready.next typed hit (.refusal (refuses_integer plan)) ready.supplied⟩
+    refine ⟨.next ⟨q,no,slots⟩ [] m,?_,ready.next typed hit (.refusal (refuses_integer ev)) ready.supplied⟩
     simp [advance,hit,runOp,scalarResult,readX,readY,ev,bind,Except.bind,pure,Except.pure]
   | some n =>
     refine ⟨.next ⟨q,yes,slots.set! dst (some (integerValue op.dst n))⟩ [] m,?_,
@@ -90,11 +93,16 @@ theorem progress_point (proved : ScalarC.Workers.Point q w pcs pc)
   | @jump k _ =>
     exact ⟨.next ⟨q,k,slots⟩ [] m,by simp [advance,hit,pure,Except.pure],
       ready.next typed hit .jump ready.supplied⟩
+  | drop plain bound _ =>
+    obtain ⟨ran,after_⟩ := drop_step (policy := policy) (m := m) typed ready hit plain bound live
+    exact ⟨_,ran,after_⟩
   | @clear _ dst _ _ =>
     exact ⟨.next ⟨q,_,slots.set! dst none⟩ [] m,
       by simp [advance,hit,runOp,bind,Except.bind,pure,Except.pure],ready.next typed hit .success ready.supplied.clear⟩
-  | integer ty c _ _ =>
-    exact integer_progress typed ready live hit c.selected ty
+  | integer ty _ _ _ => exact integer_progress typed ready live hit ty.2.2.2.1 ty.2.2.2.2
+  | plainInteger ty _ _ =>
+    obtain ⟨_,_,_,_,left,right⟩ := ty
+    exact integer_progress typed ready live hit left right
   | @table i v yes no t var ty _ _ _ =>
     have read := ready.reads typed hit
     have need := (read.2.1 (.update,i) (.head _)).1.1

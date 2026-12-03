@@ -13,6 +13,7 @@ abbrev Inputs := Nat → UInt64
 inductive Term where
   | lit (w : UInt64)
   | input (i : Nat)
+  | count (side : BitEnd) (x : Term)
   | bin (op : Bin) (a b : Term)
   | quotient (rem : Bool) (a b : Term)
   | select (test : WordRelation) (lhs rhs yes no : Term)
@@ -23,6 +24,7 @@ def div (rem : Bool) (a b : UInt64) : UInt64 := if rem then a%b else a/b
 def Term.eval (v : Inputs) : Term → UInt64
   | .lit w => w
   | .input i => v i
+  | .count side x => side.count (x.eval v)
   | .bin op x y => op.eval (x.eval v) (y.eval v)
   | .quotient rem x y => div rem (x.eval v) (y.eval v)
   | .select test a b x y =>
@@ -40,6 +42,7 @@ theorem Term.read_literal {x : Term} (h : x.literal? = some w) : x.eval v = w :=
   cases x <;> simp_all [literal?,eval]
 
 def Term.binary (op : Bin) (a b : Term) : Term :=
+  if op = .sub ∧ b = .lit 0 then a else
   match a.literal?, b.literal? with
   | some x, some y => .lit (op.eval x y)
   | _, _ => .bin op a b
@@ -47,6 +50,9 @@ def Term.binary (op : Bin) (a b : Term) : Term :=
 @[simp] theorem Term.eval_binary (op : Bin) (a b : Term) :
     (binary op a b).eval v = op.eval (a.eval v) (b.eval v) := by
   unfold binary
+  split
+  · rename_i eq
+    simp [eq.1,eq.2,eval,Bin.eval]
   split
   · rename_i x y l r
     simp [eval,read_literal l,read_literal r]
@@ -119,14 +125,5 @@ theorem Term.eval_choose (t : Test) (yes no : Term) :
     split <;> rfl
   · rcases t with ⟨op,x,y⟩
     cases op <;> simp [Test.holds,eval,WordRelation.holds]
-
-abbrev Facts := List Test
-
-def Facts.holds (facts : Facts) (v : Inputs) := ∀ t ∈ facts, t.holds v
-
-def Facts.entails (facts : Facts) (t : Test) := ∀ v, facts.holds v → t.holds v
-
-theorem Facts.add {facts : Facts} {t : Test} (h : facts.holds v) (p : t.holds v) : holds (t :: facts) v :=
-  List.forall_mem_cons.mpr ⟨p,h⟩
 
 end Vive.Compiler.Correspondence.Lexical

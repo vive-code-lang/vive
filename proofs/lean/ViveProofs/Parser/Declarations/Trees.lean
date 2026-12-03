@@ -12,10 +12,14 @@ on every input in each module role, through the returned AST and its
 source ranges. A framed procedure goes through separate lowering.
 -/
 namespace ViveProofs.Parser.Declarations
-open Vive.Surface (Cursor Decl DeclValue ModuleRole ParsedModule parseModule)
+open Vive.Surface (Token Cursor Decl DeclValue ModuleRole ParsedModule parseModule)
 open Grammar.Lexer (ParserInput)
 
-def valueBodies : BodyRules := ⟨Block,Literal,fun _ _ _ _ => False⟩
+abbrev FrameRule := String → ReadRule (Token × DeclValue)
+
+def treeBodies (frame : FrameRule) : BodyRules := ⟨Block,Literal,frame⟩
+
+def valueBodies : BodyRules := treeBodies (fun _ _ _ _ => False)
 
 def WithoutFrames (ds : List Decl) := ∀ d ∈ ds, Unframed d.value
 
@@ -26,10 +30,10 @@ private structure Translate (src dst : BodyRules) : Prop where
   blocks : ∀ {s xs t}, Parser.Ordinary s → src.block s xs t → dst.block s xs t
   bindings : ∀ {s xs t}, s.logicalFrame = false → Bindings src.scalar s xs t → Bindings dst.scalar s xs t
 
-private theorem describe : Translate parserBodies valueBodies :=
+private theorem describe : Translate parserBodies (treeBodies frame) :=
   ⟨fun ctx => (block_iff ctx).mp,fun mode => (Bindings.literal mode).mp⟩
 
-private theorem interpret : Translate valueBodies parserBodies :=
+private theorem interpret : Translate (treeBodies frame) parserBodies :=
   ⟨fun ctx => (block_iff ctx).mpr,fun mode => (Bindings.literal mode).mpr⟩
 
 private theorem Definition.convert (h : Definition a f s out t) (to_ : Translate a b) (ctx : Parser.Ordinary s) :
@@ -80,63 +84,100 @@ theorem Nominal.unframed (h : Nominal k s v t) : Unframed v := by
   cases h with
   | domain r | record r | sum r | resource r => cases r; trivial
 
-private theorem body_tree (ctx : Parser.Ordinary s) :
-    Body parserBodies path role pub i s v t ∧ Unframed v.2.1 ↔ Body valueBodies path role pub i s v t := by
+/-- To interpret a module tree, supply the meaning of a framed
+    declaration and the class of supported declaration results. -/
+structure FrameMeaning (rule : FrameRule) (supported : DeclValue → Prop) (tokens : Array Token) : Prop where
+  ordinary : ∀ {v}, Unframed v → supported v
+  framed : ∀ {path s name v t}, s.tokens = tokens → IsFrame s →
+    (parserBodies.frame path s (name,v) t ∧ supported v ↔ rule path s (name,v) t)
+  move : ∀ {path s x t}, rule path s x t → Span s t
+
+theorem FrameMeaning.next (m : FrameMeaning rule ok s.tokens) (span : Span s t) : FrameMeaning rule ok t.tokens :=
+  span.tokens.symm ▸ m
+
+private theorem value_meaning : FrameMeaning valueBodies.frame Unframed tokens :=
+  ⟨id,fun _ _ => ⟨fun ⟨r,valid⟩ => frame_special r valid,False.elim⟩,False.elim⟩
+
+private theorem body_tree (ctx : Parser.Ordinary s) (m : FrameMeaning rule ok s.tokens) :
+    Body parserBodies path role pub i s v t ∧ ok v.2.1 ↔ Body (treeBodies rule) path role pub i s v t := by
   constructor
-  · rintro ⟨p,unframed⟩
+  · rintro ⟨p,supported⟩
     cases p with
-    | frame _ read => exact (frame_special read unframed).elim
+    | frame at_ read => exact .frame at_ ((m.framed rfl at_).mp ⟨read,supported⟩)
     | implementation role impl => exact .implementation role (impl.convert describe ctx)
     | nominal kw n body => exact .nominal kw n body
     | projection priv p => exact .projection priv p
-    | callable ok n f => exact .callable ok n (f.convert describe (ctx.next .advance))
+    | callable valid n f => exact .callable valid n (f.convert describe (ctx.next .advance))
   · intro p
     cases p with
-    | frame _ bad => exact bad.elim
-    | implementation role impl => exact ⟨.implementation role (impl.convert interpret ctx),by cases impl; trivial⟩
-    | nominal kw n body => exact ⟨.nominal kw n body,body.unframed⟩
-    | projection priv p => exact ⟨.projection priv p,by cases p; trivial⟩
-    | callable ok n f => exact ⟨.callable ok n (f.convert interpret (ctx.next .advance)),f.unframed⟩
+    | frame at_ meaning =>
+      obtain ⟨read,supported⟩ := (m.framed rfl at_).mpr meaning
+      exact ⟨.frame at_ read,supported⟩
+    | implementation role impl =>
+      exact ⟨.implementation role (impl.convert interpret ctx),m.ordinary (by cases impl; trivial)⟩
+    | nominal kw n body => exact ⟨.nominal kw n body,m.ordinary body.unframed⟩
+    | projection priv p => exact ⟨.projection priv p,m.ordinary (by cases p; trivial)⟩
+    | callable valid n f => exact ⟨.callable valid n (f.convert interpret (ctx.next .advance)),m.ordinary f.unframed⟩
 
-private theorem item_tree (ctx : Parser.Ordinary s) :
-    Item parserBodies path role s d t ∧ Unframed d.value ↔ Item valueBodies path role s d t := by
+theorem Item.supportedSpan (h : Item parserBodies path role s d t) (m : FrameMeaning rule ok s.tokens)
+    (valid : ok d.value) : Span s t := by
+  by_cases plain : Unframed d.value
+  · exact h.span plain
+  obtain ⟨vis,body⟩ := h
+  cases body with
+  | frame at_ read => exact vis.span.trans (m.move ((m.framed vis.span.tokens at_).mp ⟨read,valid⟩))
+  | implementation _ impl => cases impl; exact (plain trivial).elim
+  | nominal _ _ read => exact (plain read.unframed).elim
+  | projection _ p => cases p; exact (plain trivial).elim
+  | callable _ _ f => exact (plain f.unframed).elim
+
+theorem item_tree (ctx : Parser.Ordinary s) (m : FrameMeaning rule ok s.tokens) :
+    Item parserBodies path role s d t ∧ ok d.value ↔ Item (treeBodies rule) path role s d t := by
   constructor
   · rintro ⟨⟨vis,body⟩,yes⟩
-    exact .defined vis ((body_tree (ctx.next vis.span)).mp ⟨body,yes⟩)
+    exact .defined vis ((body_tree (ctx.next vis.span) (m.next vis.span)).mp ⟨body,yes⟩)
   · rintro ⟨vis,body⟩
-    obtain ⟨b,yes⟩ := (body_tree (ctx.next vis.span)).mpr body
+    obtain ⟨b,yes⟩ := (body_tree (ctx.next vis.span) (m.next vis.span)).mpr body
     exact ⟨.defined vis b,yes⟩
 
-private theorem items_tree (ctx : Parser.Ordinary s) :
-    Items parserBodies path role s ds t ∧ WithoutFrames ds ↔ Items valueBodies path role s ds t := by
+private theorem items_tree (ctx : Parser.Ordinary s) (m : FrameMeaning rule ok s.tokens) :
+    Items parserBodies path role s ds t ∧ (∀ d ∈ ds, ok d.value) ↔ Items (treeBodies rule) path role s ds t := by
   constructor
   · rintro ⟨seq,valid⟩
     induction seq with
     | stop no => exact .stop no
     | next go x xs ih =>
       obtain ⟨head,tail⟩ := List.forall_mem_cons.mp valid
-      exact .next go ((item_tree ctx).mp ⟨x,head⟩) (ih (ctx.next (x.span head)) tail)
+      have span := x.supportedSpan m head
+      exact .next go ((item_tree ctx m).mp ⟨x,head⟩) (ih (ctx.next span) (m.next span) tail)
   · intro seq
     induction seq with
-    | stop no => exact ⟨.stop no,by simp [WithoutFrames]⟩
+    | stop no => exact ⟨.stop no,by simp⟩
     | next go x xs ih =>
-      obtain ⟨item,yes⟩ := (item_tree ctx).mpr x
-      obtain ⟨rest,tail⟩ := ih (ctx.next (item.span yes))
+      obtain ⟨item,yes⟩ := (item_tree ctx m).mpr x
+      have span := item.supportedSpan m yes
+      obtain ⟨rest,tail⟩ := ih (ctx.next span) (m.next span)
       exact ⟨.next go item rest,List.forall_mem_cons.mpr ⟨yes,tail⟩⟩
 
-theorem module_tree (ctx : Parser.Ordinary s) :
-    ModuleForm parserBodies path role s output t ∧ WithoutFrames output.declarations.toList ↔
-      ModuleForm valueBodies path role s output t := by
+theorem module_meaning (ctx : Parser.Ordinary s) (m : FrameMeaning rule ok s.tokens) :
+    ModuleForm parserBodies path role s output t ∧ (∀ d ∈ output.declarations.toList, ok d.value) ↔
+      ModuleForm (treeBodies rule) path role s output t := by
   constructor
   · rintro ⟨⟨kw,n,semi,imports,ds,distinct_⟩,valid⟩
     have header := (Span.advance.trans n.span.1).trans .advance
-    have before := ctx.next (header.trans imports.span)
-    exact .source kw n semi imports ((items_tree (before.next recordCalls_span)).mp ⟨ds,valid⟩) distinct_
+    let before := header.trans imports.span
+    exact .source kw n semi imports ((items_tree (ctx.next (before.trans recordCalls_span))
+      (m.next (before.trans recordCalls_span))).mp ⟨ds,valid⟩) distinct_
   · rintro ⟨kw,n,semi,imports,ds,distinct_⟩
     have header := (Span.advance.trans n.span.1).trans .advance
-    have before := ctx.next (header.trans imports.span)
-    obtain ⟨items,valid⟩ := (items_tree (before.next recordCalls_span)).mpr ds
+    let before := header.trans imports.span
+    obtain ⟨items,valid⟩ := (items_tree (ctx.next (before.trans recordCalls_span))
+      (m.next (before.trans recordCalls_span))).mpr ds
     exact ⟨.source kw n semi imports items distinct_,valid⟩
+
+theorem module_tree (ctx : Parser.Ordinary s) :
+    ModuleForm parserBodies path role s output t ∧ WithoutFrames output.declarations.toList ↔
+      ModuleForm valueBodies path role s output t := module_meaning ctx value_meaning
 
 theorem parseModule_tree_iff :
     parseModule path text role = .ok m ∧ WithoutFrames m.declarations.toList ↔ SourceModule path text role m := by

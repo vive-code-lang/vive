@@ -95,12 +95,13 @@ def State.canPass (s : State) (args : List Operand) :=
   decide (identities args).Nodup && s.residents.all (parentSafe args) &&
     n ≤ keys.length && (keys.take n).all (fun k => !kept args k) && (keys.drop n).all (kept args)
 
-def ask (target : String) (args : List Operand) (keep : Option Nat := none) : Action (Nat × Bool) :=
+def ask (target : String) (args : List Operand) (keep copied : Option Nat := none) : Action (Nat × Bool) :=
   ⟨fun s k => if !s.canPass args then .unsupported "invalid owner transfer" else .call target (args.map (·.actual)) fun ok =>
     let ended := args.reverse.filterMap fun op =>
       if op.temporary && (!ok || keep != some op.actual.slot) then some (Atom.reply s.index op.actual.slot)
       else none
-    (retire ended).run (s.after args) fun _ => k (s.index, ok)⟩
+    let snapshot := if ok then copied.toList.map (Atom.reply s.index) else []
+    (retire (snapshot ++ ended)).run (s.after args) fun _ => k (s.index, ok)⟩
 
 def resident (key : Key) (i : Nat) (args : List Operand) (loan : Surface.Provider.ResidentPlan) : Action Datum := do
   let some op := args.find? (·.actual.slot == loan.reference) | missing "missing resident reference"

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
 import Vive.Core.Reference.BankLifetime.Birth.Session
+import Vive.Core.Reference.BankLifetime.Unsaved.Schedule
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport Reference.BankLifetime
@@ -34,7 +35,8 @@ private def introductions (via : String) : JsonOutput.Value :=
     [matching,continuous,"If a previously observed locator no longer names its token in any resident slot, it fails throughout every later successful prefix"]
     (setup ++ [entryLayout])
 
-private def acceptedLocators (graph : Checked) (d : Proc) (via birth : Option String) : JsonOutput.Value :=
+private def acceptedLocators (graph : Checked) (d : Proc) (via birth : Option String)
+    (beforeSave := false) : JsonOutput.Value :=
   let startsEmpty := decide (ClosedInputs graph.records d)
   let providers := graph.procs.any (·.decl.nativeLeaf.isSome)
   let proof := match via with
@@ -43,13 +45,14 @@ private def acceptedLocators (graph : Checked) (d : Proc) (via birth : Option St
     | some base => ["Linked.Typed." ++ base,"Linked.Typed.Recorded.schedule","Linked.Typed.Recorded.observations"] ++
         (if startsEmpty then ["Linked.Typed.Recorded.continuous"] else [])
   let supplement := if startsEmpty then none else birth
+  let rest := if beforeSave then ["Unsaved.restore","Unsaved.BeforeSave.prefix","Unsaved.State.through"] else ["imported","Table.Flow.continuous"]
   let proofs := ["Table.Flow.retired"] ++ proof ++
-    (if startsEmpty then ["ClosedInputs.ready"] else (supplement.map introduced).getD ["imported","Table.Flow.continuous"]) ++
+    (if startsEmpty then ["ClosedInputs.ready"] else (supplement.map introduced).getD rest) ++
     (if providers then [] else ["Linked.Compatible.localOnly"])
   let facts := [matching,
     "Each successful scheduler prefix has distinct bank names across active workers, parked callers and ordinary returns. Calls and forks transfer their argument banks and issue disjoint private names",
     "Once the named bank occupies a vacant slot with its cursor past the observed generation, the locator fails in every bank throughout all later successful prefixes"] ++
-    if startsEmpty || supplement.isSome then [continuous]
+    if startsEmpty || supplement.isSome || beforeSave then [continuous]
     else
       ["Two successful observations of the same locator imply continuous backing by one token if the earlier bank cursor has passed its generation or the later cursor is still at that generation",
        "The only possible ambiguity starts at a direct owner supplied at entry with epoch and cursor zero. The same epoch can name the bank's first issued allocation once the cursor advances"]
@@ -66,7 +69,7 @@ private def locatorReport (graph : Checked) (root : String) (checks : EntryCheck
     | some (.ok (.unwind c)) => if decide (Birth.Supports graph c.proc) then some "unwind" else none
     | _ => none
   match Linked.certify graph root with
-  | .ok c => acceptedLocators graph c.root.decl none birth
+  | .ok c => acceptedLocators graph c.root.decl none birth (decide (Unsaved.BeforeSave c.root))
   | .error original =>
     match checks.tree with
     | some (.ok w) =>

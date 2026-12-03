@@ -51,8 +51,16 @@ def Formula.primitive? : Formula → Option (Primitive Bool)
 
 def Block.primitive? : Block → Option (Primitive Bool)
   | .transfer fragment => fragment.rhs.primitive?
-  | .ret .. => none
+  | .ret .. | .control .. => none
 
 def Worker.primitives (w : Worker) := w.blocks.filterMap (fun (_, b) => b.primitive?)
+
+/-- Integer conversion has a unique rounded encoding for every input.
+    Its exact mathematical operand is always a finite rational. -/
+def Primitive.singleResult : Primitive selector → Bool
+  | .ofInt .. => true
+  | _ => false
+
+def Worker.singleResult (w : Worker) := w.primitives.all Primitive.singleResult
 
 end Vive.C.Floating

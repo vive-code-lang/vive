@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Dispatch
-import Vive.Compiler.Optimization.Inlined
+import Vive.Compiler.Optimization.Convergence
+import Vive.Compiler.Optimization.Fusion
 import Vive.Compiler.Optimization.LoanFlow
 import Vive.Compiler.Optimization.Retention
+import Vive.Compiler.Optimization.TagEntry
 import Vive.Compiler.Correspondence.Link
 import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.FrameOccupancy.Composition
@@ -18,6 +20,7 @@ open FrameOccupancy Correspondence.Frame
 open Analysis.Reachable
 
 structure Information where
+  tags : Option (Thunk (Option (Array (Option Tags.Table))))
   rows : Thunk Composition.Rows
   copies : Thunk (Option (Array (Option Frame.Homes.Facts)))
   loans : Thunk (Option (Array (Option Loans.Facts)))
@@ -27,22 +30,29 @@ structure Information where
 when a proposed rewrite needs its result. -/
 @[noinline] def information (source : Program) (p : Checked) (a : CheckedProc)
     (plan : Thunk CallFrame.Plan := Thunk.mk fun _ => CallFrame.infer p)
-    (kept : Thunk CallFrame.Plan := preserved p) (seed : Homes.Facts := []) : Information :=
+    (kept : Thunk CallFrame.Plan := preserved p) (seed : Homes.Facts := []) (mode : Assumptions := .frame) : Information :=
   let cells := Cells.table kept a
-  { rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
-    copies := Thunk.mk fun _ => WordFlow.infer kept a seed cells
-    loans := Thunk.mk fun _ => Loans.infer kept a
+  let loans := Loans.table kept a
+  { tags := if mode = .unrestricted then some (Tags.table p a kept) else none
+    rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
+    copies := Thunk.mk fun _ => WordFlow.infer kept a seed cells loans
+    loans
     cells }
 
 def Information.site (f : Information) (records : List Record) (proc : Proc) (pc : Nat) : Point where
   records
-  shape := Thunk.mk fun _ => Composition.factsAt records proc f.rows.get pc
+  shape := Thunk.mk fun _ => match f.tags with
+    | none => Composition.factsAt records proc f.rows.get pc
+    | some table => Tags.shape (Flow.row table.get pc) proc.slots.length
   copies := Thunk.mk fun _ => Flow.row f.copies.get pc
   loans := Thunk.mk fun _ => Flow.row f.loans.get pc
   cells := Thunk.mk fun _ => Flow.row f.cells.get pc
 
 def shapes (source : Scope) (p : Checked) (a : CheckedProc) (pc : Nat) (seed : Homes.Facts := []) :=
-  (information source.program p a (kept := preserved p source.mode) (seed := seed)).site p.records a.decl pc
+  (information source.program p a (kept := preserved p source.mode) (seed := seed) (mode := source.mode)).site p.records a.decl pc
+
+def sites (source : Scope) (p : Checked) (a : CheckedProc) (seed : Homes.Facts) : Sites :=
+  fun pc => shapes source p a pc seed
 
 private def next (hints : ExitHints) (graph : Checked) (before : Option Instr) : Instr → List Nat
   | .step (.call ..) y n =>
@@ -59,7 +69,7 @@ abbrev Reached (graph : Checked) (a b : CheckedProc) := Reach [0] (edges (Optimi
 
 theorem Reached.entry : Reached p a b 0 := .root (by simp)
 
-private theorem Reached.jump (prior : Reached p a b pc) (site : b.code[pc]? = some (.jump dst)) :
+theorem Reached.jump (prior : Reached p a b pc) (site : b.code[pc]? = some (.jump dst)) :
     Reached p a b dst :=
   .step prior (by simp [edges,site,next,Instr.successors,Instr.edges] : edges (Optimizer.silentReturns p) p a b pc = .ok [dst]) (by simp)
 
@@ -85,23 +95,25 @@ theorem Reached.performed (prior : Reached p a b pc) (site : b.code[pc]? = some 
         cases op <;> first | rfl | contradiction
       exact .step prior usual (runOp_successor raw)
 
-inductive Rule (exit : Bool → Bool) (graph : Checked) (workers : List Worker) (mask : Hidden) (positions : Positions) (shape : Point) : Instr → Instr → Prop where
-  | local_ (step : Local mask positions shape i j) : Rule exit graph workers mask positions shape i j
-  | inlined (plan : InlineAccess.Expansion graph name args shape.shape.get.size)
-      (reads : Composition.Ready shape.records shape.shape.get plan.action)
-      (step : Local mask positions shape (.step plan.action y n) j) :
-      Rule exit graph workers mask positions shape (.step (.call name [] args []) y n) j
-  | ret (ok) (accept : exit ok) : Rule exit graph workers mask positions shape (.ret ok) (.ret ok)
-  | fault : Rule exit graph workers mask positions shape .fault .fault
-  | call (w : Worker) (src dst : Arm) (transfer : Invocation graph workers mask positions shape w src dst ts xs) :
-      Rule exit graph workers mask positions shape (src.ins w.source ts xs) (dst.ins w.name ts xs)
+inductive Rule (exit : Bool → Bool) (graph : Checked) (proc : CheckedProc) (workers : List Worker) (mask : Hidden) (positions : Positions) (views : Sites) (pc : Nat) : Instr → Instr → Prop where
+  | local_ (step : Local mask positions (views pc) i j) : Rule exit graph proc workers mask positions views pc i j
+  | expanded (plan : Expansion graph proc (views pc).shape.get.size i)
+      (reads : Composition.Ready (views pc).records (views pc).shape.get plan.action)
+      (step : Local mask positions (views pc) (.step plan.action plan.yes plan.no) j) :
+      Rule exit graph proc workers mask positions views pc i j
+  | converged (path : Convergence.Fork proc views mask (positions dst) pc x z y n dst) :
+      Rule exit graph proc workers mask positions views pc (.step (.cmp fn x z) y n) (.jump dst)
+  | ret (ok) (accept : exit ok) : Rule exit graph proc workers mask positions views pc (.ret ok) (.ret ok)
+  | fault : Rule exit graph proc workers mask positions views pc .fault .fault
+  | call (w : Worker) (src dst : Arm) (transfer : Invocation graph workers mask positions (views pc) w src dst ts xs) :
+      Rule exit graph proc workers mask positions views pc (src.ins w.source ts xs) (dst.ins w.name ts xs)
 
 def publishes (hints : ExitHints) (proc : CheckedProc) (m : Hidden) (ok : Bool) :=
   accepts hints proc ok && m.all (proc.decl.args.length ≤ ·)
 
 abbrev Valid (source : Scope) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (positions : Positions)
     (a b : CheckedProc) (pc : Nat) :=
-  ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Rule (publishes (Optimizer.silentReturns p) a (positions pc)) p workers (positions pc) positions (shapes source p a pc seed) i j
+  ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Rule (publishes (Optimizer.silentReturns p) a (positions pc)) p a workers (positions pc) positions (sites source p a seed) pc i j
 
 structure Body (source : Scope) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (a b : CheckedProc) where
   positions : Positions

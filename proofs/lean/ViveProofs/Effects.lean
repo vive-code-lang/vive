@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Effects.Authority
-import ViveProofs.Effects.Origins
+import ViveProofs.Effects.Link.Signatures
+import ViveProofs.Effects.Link.Bodies
+import ViveProofs.Effects.Api.Frontend
 
 /-! S-EFFECT-001, the production transitive spawn-authority check for
     resolved Surface value functions and its module-admission path. -/

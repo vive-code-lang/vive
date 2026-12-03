@@ -14,10 +14,25 @@ theorem Holds.add (prior : Holds env fs) (given : Test.value t env = some bit) :
     Holds env ((t, bit) :: fs) :=
   List.forall_mem_cons.mpr ⟨given, prior⟩
 
+private def opposite : IR.Cmp → IR.Cmp
+  | .le => .lt
+  | .lt => .le
+  | .eq => .eq
+
+private def Test.flipped (t : Test) := Test.mk (opposite t.cmp) t.rhs t.lhs
+private def Test.flipAnswer (t : Test) (b : Bool) := if t.cmp = .eq then b else !b
+
+private theorem Test.flip_value (t : Test) (answer_ : t.flipped.value env = some b) :
+    t.value env = some (t.flipAnswer b) := by
+  obtain ⟨cmp,x,y⟩ := t
+  cases hx : x.word? env <;> cases hy : y.word? env <;> simp [flipped,value,hx,hy] at answer_ ⊢
+  cases cmp <;> cases b <;> simp [opposite,IR.Cmp.eval,flipAnswer,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt] at answer_ ⊢
+  all_goals first | omega | exact Eq.symm answer_ | exact Ne.symm answer_
+
 private def Test.exactly (t : Test) (facts : Facts) :=
   match t.lhs, t.rhs with
   | .literal a, .literal b => some (t.cmp.eval a b)
-  | _, _ => facts.lookup t
+  | _, _ => (facts.lookup t).orElse fun _ => (facts.lookup t.flipped).map t.flipAnswer
 
 private theorem known_fact (valid : Holds env facts) (hit : facts.lookup t = some answer) :
     Test.value t env = some answer := by
@@ -39,7 +54,12 @@ private theorem Test.exactly_sound (valid : Holds env facts) (hit : exactly t fa
   split at hit
   · rename_i a b lhs rhs
     simpa [value, lhs, rhs, Atom.word?, Atom.value] using hit
-  · exact known_fact valid hit
+  · cases direct : facts.lookup t with
+    | some b => apply known_fact valid; simpa [direct,Option.orElse] using hit
+    | none =>
+      simp only [direct,Option.orElse,Option.map_eq_some'] at hit
+      obtain ⟨b,found,rfl⟩ := hit
+      exact t.flip_value (known_fact valid found)
 
 
 private def Upper (env : Tape) (a : Atom) (u : Nat) :=
@@ -52,6 +72,13 @@ private theorem guarded_upper (test : Test.value ⟨.le, x, .literal m⟩ env = 
   rename_i v
   cases v <;> simp [IR.Cmp.eval] at test
   exact ⟨_, e, test⟩
+
+private theorem equal_upper (test : Test.value ⟨.eq, x, .literal m⟩ env = some true) : Upper env x m.toNat := by
+  cases e : x.value env <;> simp [Test.value, Atom.word?, e, Atom.value] at test
+  rename_i v
+  cases v <;> simp [IR.Cmp.eval] at test
+  cases test
+  exact ⟨_,e,Nat.le_refl _⟩
 
 private def tighter (l r : Option (Limit fs a)) :=
   match l, r with
@@ -71,6 +98,10 @@ private def upperFact (facts : Facts) (a : Atom) : Option (Limit facts a) :=
         tighter (more ⟨.le, lhs, .literal m⟩ true)
           (some ⟨m.toNat, fun _ valid => same ▸ guarded_upper (List.forall_mem_cons.mp valid).1⟩)
       else more ⟨.le, lhs, .literal m⟩ true
+    | ⟨.eq, lhs, .literal m⟩, true =>
+      if same : lhs = a then
+        some ⟨m.toNat, fun _ valid => same ▸ equal_upper (List.forall_mem_cons.mp valid).1⟩
+      else more ⟨.eq, lhs, .literal m⟩ true
     | t, b => more t b
 
 private def ceiling (op : IR.Bin) (x y : Nat) :=
@@ -171,7 +202,25 @@ private theorem Upper.not_lt (left : Upper env a x) (fit : x ≤ n.toNat) :
   have no : ¬ n < w := by rw [UInt64.lt_iff_toNat_lt]; omega
   simp [Test.value, Atom.word?, value, Atom.value, IR.Cmp.eval, no]
 
+/-- Discriminants are exclusive even when the source tests its arms
+in a different order from the physical carrier. -/
+private theorem mismatch (found : Test.value ⟨.eq,a,.literal k⟩ env = some true) (other : k ≠ n) :
+    Test.value ⟨.eq,a,.literal n⟩ env = some false := by
+  cases value : a.word? env <;> simp [Test.value, value, IR.Cmp.eval] at found ⊢
+  simp [Atom.word?,Atom.value] at found ⊢
+  rw [found]
+  exact other
+
+private def otherTag (facts : Facts) (a : Atom) (n : UInt64) :=
+  facts.findSome? fun
+    | (⟨.eq,b,.literal k⟩,true) => if a == b && k != n then some k else none
+    | _ => none
+
 private def excluded (fs : Facts) : (t : Test) → Option (PLift (∀ env, Holds env fs → t.value env = some false))
+  | ⟨.eq,a,.literal n⟩ => do
+    let k ← otherTag fs a n
+    if hit : k ≠ n ∧ fs.lookup (Test.mk .eq a (.literal k)) = some true then
+      return ⟨fun _ ok => mismatch (known_fact ok hit.2) hit.1⟩ else none
   | ⟨.lt, .literal n, a⟩ => do
     let lim ← upper fs a
     if atEnd : lim.val ≤ n.toNat then return ⟨fun env valid => (lim.property env valid).not_lt atEnd⟩ else none

@@ -1,9 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Surface.Rewrite
 import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples
 import ViveProofs.Inference.Discovery.Replacement.Finish
 import ViveProofs.Inference.Headers.Decide
+import ViveProofs.Inference.Persistence.Admission
+import ViveProofs.Inference.Persistence.Published
+import ViveProofs.Inference.Templates.Packed
+import ViveProofs.Inference.Templates.Original
+import ViveProofs.Inference.Templates.Purity.Sites
+import ViveProofs.Inference.Templates.Origins
+import ViveProofs.Inference.Templates.Termination
 
 /-! Surface constraint generation for the scalar expression fragment of
     S-INFER-001. The source judgment `Equations` gives each expression
@@ -44,7 +52,7 @@ import ViveProofs.Inference.Headers.Decide
     and binary operators, calls whose heads are independent of context,
     aliases, typed bindings, guards, loops and returns. A fallible launch
     introduces the worker result type and await reads that slot. A call can be a
-    procedure, record constructor, conversion or numeric template.
+    procedure, record constructor, conversion, numeric template or packed lane operation.
     `Discovery.pick_installed` derives the two omitted inputs of a
     helper returning `pick(flag,x)` from the fixed Bool parameter and
     the binder-valued result. The theorem permits recursion and
@@ -60,7 +68,59 @@ import ViveProofs.Inference.Headers.Decide
     requires an original private view slot, the exact prepared nominal
     and its consuming finalizer with a scalar Result. It describes a
     resource hole initially independent of the other slots. The
-    ordinary body checks follow this pass.
+    ordinary body checks follow this pass. `Persistence.contracts_iff`
+    characterizes the exact pre-body decision in terms of the specified
+    source answers. `Persistence.checkProgram_policy` ensures the
+    final ordinary signatures satisfy the private resource-view and
+    omitted scalar result policies, for all body forms.
+
+    `Persistence.statements_keep` covers all successful statement
+    traversals, including task scopes. Each model after the traversal
+    satisfies the initial equations. `Persistence.solve_keeps`
+    includes defaults and operation checks. For every authored name
+    outside the reserved instance namespace, `Persistence.checkPrepared_result`
+    shows the return type supplied to body generation agrees with
+    the emitted result. `Persistence.checkProgram_output` carries the
+    source-position answers into each successfully checked function
+    across the entire instance queue. Its premise is a compatible
+    source derivation with unambiguous call heads.
+
+    `Templates.headers_iff` characterizes production numeric header
+    collection by the resolved declarations, including visibility
+    of fixed scalar positions and intrinsic Bool. `Templates.collected`
+    locates each plan in its source unit. `Templates.instantiate_iff`
+    specifies the exact lexical substitution, and `Templates.specialize`
+    proves existence with the requested nominal argument at all
+    binder positions before ordinary body checking. These authored
+    plans supply the positional model in `Templates.checkProgram_output`.
+
+    `Templates.Lexical.collect_iff` characterizes all of template
+    collection from source. The declaration rules cover each
+    signature, the lexical references in each body, and the argument
+    contracts of direct ordinary helpers. Exported schemes must admit
+    a full derivation of binding scopes and terminal control flow.
+
+    `Templates.checkPrepared_finite` proves the actual specialization
+    queue ends, with a checked result or a diagnostic, whenever the
+    ordinary compiler reaches it. `Templates.checkProgram_instances`
+    traces the queue of every successfully checked module. Each request
+    has a declared numeric argument uniquely determined by its solver
+    equations. `Report.workers` gives the emitted worker count and order
+    from the distinct declaration and argument pairs. `Report.origin_iff`
+    connects the final origin table to the complete ordered list of
+    requesting sites. `Complete.same_worker` states the precise sharing
+    rule. The claims cover every accepted body form.
+
+    `Templates.Purity.accepts` identifies the remaining obligations
+    after the ordinary compiler generates the closed rows. Every
+    checked function reachable from a worker or ordinary helper
+    of an exported scheme must satisfy the scalar purity policy.
+    `Templates.Purity.checkPrepared_reachable` follows the actual
+    procedure annotations and excludes lexical task scopes.
+    `Templates.checkPrepared_exports` describes the public signature
+    table and its source references, including unused schemes.
+    `Templates.checkPrepared_scheme_name` and `Exports.unique` give
+    exact membership and uniqueness of the emitted names.
 
     `Discovery.Replacement.finishScan_iff` characterizes the batch
     of unresolved replacements at the end of a discovery round.

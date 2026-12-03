@@ -19,7 +19,7 @@ def body : Next → Job
 def memory : Next → Memory
   | .stop _ m | .next _ _ m => m
 
-private def replace (m : Memory) : Next → Next
+def replace (m : Memory) : Next → Next
   | .stop s _ => .stop s m
   | .next f ks _ => .next f ks m
 
@@ -33,7 +33,7 @@ private theorem useOp (site : f.proc.code[f.pc]? = some (.step op y n)) (admit :
   simp [Machine.advance,site,bind,Except.bind,pure,Except.pure]
   split <;> simp_all [primitive,plain]
 
-private theorem lifted {f : Machine.Frame} (ok : f.proc.code[f.pc]?.any basic)
+theorem lifted {f : Machine.Frame} (ok : f.proc.code[f.pc]?.any basic)
     (move : Machine.advance p policy f stack m = .ok u) (other : Memory) :
     Machine.advance p policy f stack other = .ok (replace (apply other (Thread.write ⟨f,stack⟩)) u) := by
   cases InstructionStep.observed move with
@@ -60,6 +60,12 @@ theorem machine (ok : f.proc.code[f.pc]?.any basic)
   have same := Except.ok.inj (move.symm.trans (lifted ok move m))
   exact ⟨rfl,(congrArg memory same).trans (memory_replace u)⟩
 
+theorem replayed (ok : f.proc.code[f.pc]?.any basic)
+    (move : Machine.advance p policy f stack m = .ok u) (other : Memory) :
+    (Machine.advance p policy f stack other).map (fun v => (body v,memory v)) =
+      .ok (body u,apply other (Thread.write ⟨f,stack⟩)) := by
+  rw [lifted ok move other,Except.map,body_replace,memory_replace]
+
 /-- The call/return path also moves grant and bank records. Project
     only the resulting frame, continuation stack and byte store. -/
 theorem framed {a : Activation} (none_ : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! = none)
@@ -80,5 +86,50 @@ theorem framed {a : Activation} (none_ : Scheduler.allocation? a.frame.proc.decl
       | contradiction
       | split at done
       | (obtain ⟨_,_,done⟩ := Result.bind_ok done)
+
+private instance : Inhabited Vive.System.Row := ⟨Vive.System.Row.empty 0⟩
+
+def Permit (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) :=
+  ∀ i n fresh, Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! = some (i,n,fresh) →
+    (!cfg.allocation || cfg.deny == some (a.banks[i]!.bank,a.banks[i]!.next) || (fresh && a.banks[i]!.next ≥ 2^64-1)) = false
+
+theorem Permit.none (h : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! = none) : Permit cfg a := by
+  intro _ _ _ hit
+  rw [h] at hit
+  cases hit
+
+private inductive Issuer : Instr → Prop where
+  | allocate : Issuer (.step (.alloc i src) y n)
+  | words : Issuer (.step (.fromWords i src) y n)
+  | reserve : Issuer (.step (.reserve i src) y n)
+
+private theorem kind (h : Scheduler.allocation? d ins = some value) : Issuer ins := by
+  unfold Scheduler.allocation? at h
+  split at h <;> first | contradiction | constructor
+
+theorem permitted {a : Activation} (allow : Permit cfg a)
+    (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) :
+    ∃ u, Machine.advance p policy a.frame a.stack w.memory = .ok u ∧ body u = job t ∧ memory u = v.memory := by
+  cases alloc : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]!
+  · exact framed alloc ran
+  rename_i info
+  obtain ⟨i,n,fresh⟩ := info
+  unfold Scheduler.advanceFrame at ran
+  dsimp only at ran
+  simp only [alloc,allow i n fresh alloc,Bool.false_eq_true,if_false] at ran
+  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+  obtain ⟨u,move,done⟩ := Result.bind_ok ran
+  refine ⟨u,move,?_⟩
+  cases u with
+  | stop => cases done; exact ⟨rfl,rfl⟩
+  | next f ks m =>
+    have shape := kind alloc
+    generalize site : a.frame.proc.code[a.frame.pc]! = ins at shape done
+    cases shape <;> dsimp only at done
+    all_goals
+      repeat' first
+        | (cases done; exact ⟨rfl,rfl⟩)
+        | split at done
+        | (obtain ⟨_,_,done⟩ := Result.bind_ok done)
 
 end ViveProofs.Concurrency.Confluence

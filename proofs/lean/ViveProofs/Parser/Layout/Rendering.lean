@@ -1,0 +1,83 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Layout.Indent
+import ViveProofs.Parser.Layout.Resolution
+
+/-! A physical row is selected by its maximal line extent. Its
+    optional code expansion preserves the column used for the
+    indentation decision. The local statement expansion retains
+    its header's site on the delimiter it contributes. -/
+namespace ViveProofs.Parser.Layout
+open Vive.Surface
+open Vive.Surface.Frame.Logical.Layout
+theorem bind_result (m : Except String α) (f : α → Except String β) :
+    (m >>= f) = .ok y ↔ ∃ x, m = .ok x ∧ f x = .ok y := by cases m <;> simp [bind,Except.bind]
+
+/-- A block header has a strictly deeper following row. -/
+def Deeper (ts : Array Token) (pos stop : Nat) :=
+  stop+1 < ts.size ∧ ts[pos]!.column < ts[stop]!.column
+
+instance : Decidable (Deeper ts pos stop) := by unfold Deeper; infer_instance
+
+theorem render_iff (raw : Line ts i j) (live : i+1 < ts.size) :
+    render path ts codes i j hit = .ok e ↔
+      ∃ line, Resolved codes path hit (ts.extract i j) line ∧
+        emit path line (decide (Deeper ts i j)) = .ok e ∧ (e.ending.opens → Deeper ts i j) := by
+  unfold render
+  dsimp only
+  rw [bind_result]
+  simp only [resolved_iff]
+  apply exists_congr
+  intro line
+  apply and_congr_right
+  intro resolved
+  obtain ⟨_,eq⟩ := resolved.origin raw live
+  have first := congrArg Site.column eq
+  rw [first]
+  simp only [Deeper, Bool.decide_and]
+  cases emit path line (decide (j+1 < ts.size) && decide (ts[i]!.column < ts[j]!.column)) with
+  | error _ => simp [bind,Except.bind]
+  | ok value =>
+    rcases value with ⟨tokens,ending⟩
+    cases ending <;> by_cases h : j+1 < ts.size ∧ ts[i]!.column < ts[j]!.column <;>
+      simp [bind,Except.bind,pure,Except.pure,failAt,h] <;> rintro rfl <;> simp [Ending.opens]
+
+/-- The output of the local expansion including the delimiter. -/
+def spelling (e : Emission) :=
+  e.tokens.toList ++ match e.ending with
+    | .complete => []
+    | .semi site => [semi site]
+    | .block head => [opened head]
+
+theorem writes (e : Emission) (out : Array Token) :
+    (e.write out).toList = out.toList ++ spelling e := by
+  cases e with
+  | mk ts ending => cases ending <;> simp [Emission.write,spelling,semi,opened,List.append_assoc]
+
+structure Printed (path : String) (ts : Array Token) (codes : Frame.Codes) (enabled : Bool)
+    (i j : Nat) (e : Emission) : Prop where
+  extent : Line ts i j
+  expanded : ∃ hit line, (hit = true ↔ enabled = true ∧ Qualified ts i j) ∧
+    Resolved codes path hit (ts.extract i j) line ∧ emit path line (decide (Deeper ts i j)) = .ok e
+  child : e.ending.opens → Deeper ts i j
+
+theorem print_iff (live : i+1 < ts.size) :
+    (let row := scan ts ts[i]!.line enabled i false
+     row.1 = j ∧ render path ts codes i j row.2 = .ok e) ↔ Printed path ts codes enabled i j e := by
+  cases eq : scan ts ts[i]!.line enabled i false with
+  | mk k hit =>
+    dsimp only
+    obtain ⟨extent,flag⟩ := (scan_iff (by omega)).mp eq
+    simp only [Bool.false_eq_true,false_or] at flag
+    constructor
+    · rintro ⟨rfl,h⟩
+      obtain ⟨line,h,res,child⟩ := (render_iff extent live).mp h
+      exact ⟨extent,⟨hit,line,flag,h,res⟩,child⟩
+    · rintro ⟨extent',⟨hit',line,flag',h,res⟩,child⟩
+      have idx := extent.unique extent'
+      subst k
+      have both := flag.trans flag'.symm
+      have same : hit' = hit := by cases hit <;> cases hit' <;> simp_all
+      subst hit'
+      exact ⟨rfl,(render_iff extent live).mpr ⟨line,h,res,child⟩⟩
+
+end ViveProofs.Parser.Layout

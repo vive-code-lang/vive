@@ -4,7 +4,7 @@ import Vive.C.Statement
 
 namespace Vive.Core.Native.Integer
 
-private def constant (n : Int) : String :=
+def constant (n : Int) : String :=
   if n < 0 then s!"(-INT64_C({(-n-1).toNat}) - 1)" else s!"UINT64_C({n.toNat})"
 
 def lowerTest? (d : IntDomain) : Option Int :=
@@ -19,16 +19,16 @@ def invalid (d : IntDomain) (x : String) : List String :=
   ((lowerTest? d).map fun n => s!"(__int128)({x}) < {constant n}").toList ++
   ((upperTest? d).map fun n => s!"(__int128)({x}) > {constant n}").toList
 
-private def cast (r : IntRep) (x : String) := "((" ++ r.ctype ++ ")(" ++ x ++ "))"
+def cast (r : IntRep) (x : String) := "((" ++ r.ctype ++ ")(" ++ x ++ "))"
 
-private def quotient (a b : String) := s!"({a} / {b})"
+def quotient (a b : String) := s!"({a} / {b})"
 
-private def remainder (zeroOnNegOne : Bool) (a b : String) :=
+def remainder (zeroOnNegOne : Bool) (a b : String) :=
   if zeroOnNegOne then s!"({b} == -1 ? 0 : {a} % {b})" else s!"({a} % {b})"
 
-private def shiftCount (mask : Nat) (b : String) := s!"((uint64_t){b} & {mask})"
+def shiftCount (mask : Nat) (b : String) := s!"((uint64_t){b} & {mask})"
 
-private def shiftRight (mask : Nat) (a b : String) := s!"({a} >> {shiftCount mask b})"
+def shiftRight (mask : Nat) (a b : String) := s!"({a} >> {shiftCount mask b})"
 
 /-- Wrapping arithmetic uses unsigned operands before C integer promotions.
     The destination conversion selects the low bits. -/
@@ -91,34 +91,42 @@ def checkedPlan? (op : IntOp) : Option CheckedPlan :=
   | .rem => plan (.divisor none) (.remainder op.src.signed)
   | _ => none
 
-private def Operand.render (a b : String) : Operand → String
+def Operand.render (a b : String) : Operand → String
   | .left => a | .right => b | .zero => "0"
   | .scale mask => s!"(UINT64_C(1) << {shiftCount mask b})"
 
-private def Builtin.name : Builtin → String
+def Builtin.name : Builtin → String
   | .add => "add" | .sub => "sub" | .mul => "mul"
+
+def reject (refused : C.Statement) (test : String) : C.Statement :=
+  "if (" ++ test ++ ") " ++ refused ++ " "
+
+def Stage.render (s : Stage) (a b : String) (refused : C.Statement) : C.Statement :=
+  let store := fun (expr : String) => C.Statement.text ("value = " ++ expr ++ "; ")
+  match s with
+  | .overflow fn lhs rhs => reject refused s!"__builtin_{fn.name}_overflow({lhs.render a b}, {rhs.render a b}, &value)"
+  | .shiftRight mask => store (Integer.shiftRight mask a b)
+  | .quotient => store (Integer.quotient a b)
+  | .remainder zeroOnNegOne => store (Integer.remainder zeroOnNegOne a b)
+
+def Precheck.render (g : Precheck) (a b : String) (refused compute : C.Statement) : C.Statement :=
+  match g with
+  | .none => compute
+  | .count limit => reject refused s!"(uint64_t){b} >= {limit}" ++ compute
+  | .divisor min =>
+    let check := match min with
+      | Option.none => compute
+      | some n => reject refused s!"{a} == {constant n} && {b} == -1" ++ compute
+    reject refused (b ++ " == 0") ++ check
 
 /-- Commit to the destination only after all guards on the staged value.
     Refusal preserves it even when it aliases an operand. -/
 def CheckedPlan.render (p : CheckedPlan) (x y dst : String) (refused : C.Statement) : C.Statement :=
   let a := cast p.src x
   let b := cast p.src y
-  let reject := fun (test : String) => "if (" ++ test ++ ") " ++ refused ++ " "
-  let store := fun (expr : String) => C.Statement.text ("value = " ++ expr ++ "; ")
-  let compute := match p.compute with
-    | .overflow fn lhs rhs => reject s!"__builtin_{fn.name}_overflow({lhs.render a b}, {rhs.render a b}, &value)"
-    | .shiftRight mask => store (shiftRight mask a b)
-    | .quotient => store (quotient a b)
-    | .remainder zeroOnNegOne => store (remainder zeroOnNegOne a b)
-  let guarded := match p.precheck with
-    | .none => compute
-    | .count limit => reject s!"(uint64_t){b} >= {limit}" ++ compute
-    | .divisor min =>
-      let check := match min with
-        | none => compute
-        | some n => reject s!"{a} == {constant n} && {b} == -1" ++ compute
-      reject (b ++ " == 0") ++ check
+  let compute := p.compute.render a b refused
+  let guarded := p.precheck.render a b refused compute
   "{ " ++ p.dst.rep.ctype ++ " value; " ++ guarded ++
-    C.Statement.join "" ((invalid p.dst "value").map reject) ++ dst ++ " = value; }"
+    C.Statement.join "" ((invalid p.dst "value").map (reject refused)) ++ dst ++ " = value; }"
 
 end Vive.Core.Native.Integer

@@ -1,0 +1,107 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.SourceScope
+import Vive.Core.Syntax.RawProc
+import Vive.Source.Procedure
+
+/-! Collect located declarations into their lexical module inventories
+    before resolving layout families, names, types and bodies. -/
+namespace Vive.Frontend
+open Vive.Core
+open Vive.Core.Syntax (RawProc)
+
+structure Inputs where
+  path : String
+  started : Bool := false
+  imports : List Vive.Std.Library := []
+  aliases : Array Line := #[]
+  layouts : Array Line := #[]
+  byteFields : Array Line := #[]
+  records : Array Line := #[]
+  procs : Array RawProc := #[]
+  bindings : Array Line := #[]
+  deriving Inhabited
+
+/-- Attach the authored file and line to a Core instruction. The
+    declaration and its reconstructed lexical commands share this address. -/
+def locatedLine (path : String) (ln : Vive.Source.Line) : Line :=
+  { location := s!"{ln.file.getD path}:{ln.number}", content := ln.content }
+
+namespace Inputs
+
+inductive Item where
+  | skip
+  | library (lib : Vive.Std.Library)
+  | alias (line : Line)
+  | layout (line : Line)
+  | byteFields (line : Line)
+  | record (line : Line)
+  | proc (raw : RawProc)
+  | binding (line : Line)
+
+def ordinary (path : String) (d : Vive.Source.Declaration) (p : Vive.Source.Procedure) : RawProc :=
+  {header := locatedLine path d.header,name := p.name,sourceName? := d.sourceName?,sourceSlots := d.sourceSlots,
+   sig := [],frame := some p.frame,cold := p.cold,isPrivate := d.isPrivate,body := d.body.map (locatedLine path)}
+
+def classify (path : String) (d : Vive.Source.Declaration) : Result Item := do
+  let ln := locatedLine path d.header
+  let loc := ln.location
+  if d.words.head? == some "proc" then
+    let some p := d.procedure | throw s!"{loc}: expected a procedure signature"
+    if d.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
+    return .proc (ordinary path d p)
+  match ln.words with
+  | "frame" :: _ | "codes" :: _ :: _ => return .skip
+  | ["import", dep] =>
+    if let .ok lib := Vive.Std.Library.resolve dep then return .library lib
+    unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
+      throw s!"{loc}: expected a standard library or a relative .vive import, got '{dep}'"
+    return .skip
+  | "sealed" :: "variant" :: _ | "variant" :: _ | "private" :: "variant" :: _ | "host" :: _
+  | "record" :: _ | "resource" :: _ | "opaque" :: _ | "mobile" :: "resource" :: _
+  | "mobile" :: "record" :: _ | "private" :: "mobile" :: "record" :: _
+  | "private" :: "record" :: _ | "private" :: "resource" :: _ => return .record ln
+  | "type" :: _ => return .alias ln
+  | "layouts" :: _ => return .layout ln
+  | "bytefields" :: _ => return .byteFields ln
+  | "map" :: args => return .proc (RawProc.pendingMap ln false args)
+  | "private" :: "map" :: args => return .proc (RawProc.pendingMap ln true args)
+  | "table" :: args | "private" :: "table" :: args =>
+    let raw ← problemAt loc (RawProc.table ln d.isPrivate args)
+    return .proc {raw with body := d.body.map (locatedLine path)}
+  | "private" :: "ambient" :: name :: spelling :: expr =>
+    return .proc (← problemAt loc (RawProc.ambient ln name spelling expr))
+  | "private" :: "asm" :: args =>
+    return .proc (← problemAt loc (RawProc.assembly ln args (d.body.map (locatedLine path))))
+  | "foreign" :: _ | "private" :: "foreign" :: _ =>
+    let binding ← d.foreignBinding
+    return .proc {
+      header := ln,name := binding.procedure.name,sig := [],frame := some binding.procedure.frame,
+      isPrivate := d.isPrivate,nativeLeaf := some binding.target,foreignMode := binding.mode,
+      callback := binding.callback,effect := binding.effect}
+  | "method" :: name :: sig | "private" :: "method" :: name :: sig =>
+    return .proc {header := ln,name,sig,frame := d.procedure.map (·.frame),isPrivate := d.isPrivate,isMethod := true}
+  | "bind" :: _ => return .binding ln
+  | _ => throw s!"{loc}: {Syntax.expectedDeclaration}"
+
+def append (doc : Inputs) : Item → Inputs
+  | .skip => doc
+  | .library lib => {doc with imports := lib :: doc.imports}
+  | .record ln => {doc with records := doc.records.push ln}
+  | .alias ln => {doc with aliases := doc.aliases.push ln}
+  | .layout ln => {doc with layouts := doc.layouts.push ln}
+  | .byteFields ln => {doc with byteFields := doc.byteFields.push ln}
+  | .proc raw => {doc with procs := doc.procs.push raw}
+  | .binding ln => {doc with bindings := doc.bindings.push ln}
+
+def add (doc : Inputs) (d : Vive.Source.Declaration) : Result Inputs := do
+  let item ← classify doc.path d
+  if let .library _ := item then
+    if doc.started then throw s!"{(locatedLine doc.path d.header).location}: imports must precede declarations"
+  let started := doc.started || d.header.words.head? != some "import"
+  return ({doc with started} : Inputs).append item
+
+end Inputs
+
+def parseModule (m : Vive.Source.Module) : Result Inputs := m.declarations.foldlM Inputs.add {path := m.file.getD ""}
+
+end Vive.Frontend

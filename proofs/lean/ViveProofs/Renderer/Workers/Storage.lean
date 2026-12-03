@@ -69,9 +69,9 @@ theorem Aligned.allocated (h : Aligned w addr store slots) (var : binding w i = 
   obtain ⟨old,phys,_⟩ := h.object i v var
   exact ⟨old,phys⟩
 
-theorem Aligned.operand (live : Aligned w addr store slots) (src : (layout w).arg x = some expr)
-    (read : readInteger slots x = .ok (intWord n)) (fit : InRange r n) :
-    Eval ((initial store out).lookup addr) (.cast (.fixed r) expr) (.fixed r) n := by
+theorem Aligned.operandIn (live : Aligned w addr store slots) (src : (layout w).arg x = some expr)
+    (read : readInteger slots x = .ok (intWord n)) (fit : InRange r n) (locals : List CType) :
+    Eval ((State.enter locals store).lookup addr) (.cast (.fixed r) expr) (.fixed r) n := by
   cases x with
   | lit u =>
     cases Option.some.inj src
@@ -84,6 +84,11 @@ theorem Aligned.operand (live : Aligned w addr store slots) (src : (layout w).ar
     obtain ⟨v,cell,_,encoded,_⟩ := live.read var seen
     exact cast_bits (t := arg.ty) (by simp [Eval,Expr.eval,State.lookup,initial,State.enter,cell])
       (Option.some.inj (encoded.symm.trans bits)) fit
+
+theorem Aligned.operand (live : Aligned w addr store slots) (src : (layout w).arg x = some expr)
+    (read : readInteger slots x = .ok (intWord n)) (fit : InRange r n) :
+    Eval ((initial store out).lookup addr) (.cast (.fixed r) expr) (.fixed r) n :=
+  live.operandIn src read fit [.fixed out]
 
 theorem Aligned.arg (h : Aligned w addr store slots) (typed : ArgType w r x)
     (read : readInteger slots x = .ok word) : ∃ n, InRange r n ∧ intWord n = word := by
@@ -139,11 +144,17 @@ open Vive.C.Scalar
 
 /-- Finite executions in the scalar fragment stay in one procedure.
     The outer Reference memory is carried through every step. -/
-inductive Related (q : CheckedProc) (w : Worker) (pcs : List Nat) (addr : Address) (mem : Memory) :
+inductive RelatedBy (view : Slots → Slots) (q : CheckedProc) (w : Worker) (pcs : List Nat) (addr : Address) (mem : Memory) :
     Next → Status → Prop where
-  | next (atPC : pc ∈ pcs) (aligned : Aligned w addr store slots) :
-    Related q w pcs addr mem (.next ⟨q,pc,slots⟩ [] mem) (.running ⟨Vive.C.label pc,store⟩)
-  | done (aligned : Aligned w addr store slots) :
-    Related q w pcs addr mem (.stop (.returned ok slots) mem) (.returned ok store)
+  | next (atPC : pc ∈ pcs) (aligned : Aligned w addr store (view slots)) :
+    RelatedBy view q w pcs addr mem (.next ⟨q,pc,slots⟩ [] mem) (.running ⟨Vive.C.label pc,store⟩)
+  | done (aligned : Aligned w addr store (view slots)) :
+    RelatedBy view q w pcs addr mem (.stop (.returned ok slots) mem) (.returned ok store)
+
+abbrev Related := RelatedBy id
+
+namespace Related
+export RelatedBy (next done)
+end Related
 
 end ViveProofs.Renderer.Workers

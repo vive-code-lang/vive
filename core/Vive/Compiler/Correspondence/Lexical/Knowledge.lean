@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Layout
-import Vive.Compiler.Correspondence.Homes
+import Vive.Compiler.Correspondence.Lexical.Dominance
 import Vive.Core.Reference.Provider.Execution
 import Vive.Core.Difference.Reference
 
@@ -50,9 +49,6 @@ private theorem home_iff : content slots a = .ok (.word w) ↔ atHome slots w a 
     | none => simp [atHome,content,liveAt,h,throw]
     | some val => cases val <;> simp [atHome,content,liveAt,h,throw]
 
-/-- Computing an alias produces the next state eagerly. Returning a
-    bare lookup function here would repeat both operand reads whenever
-    a later instruction reads any slot in the resulting bank. -/
 private def learn (s : State) (i : Nat) (a : Arg) : State :=
   match s.bank.get i, s.bank.arg a with
   | none, some t => s.put i t
@@ -68,8 +64,8 @@ private theorem hold_put {b : Bank} (h : b.holds v slots) (home : atHome slots (
   intro k
   by_cases eq : k = i
   · subst k
-    simpa [Bank.put,Cell.holds,atHome] using home
-  · simpa [Bank.put,eq] using h k
+    simpa [Bank.put_at,Cell.holds,atHome] using home
+  · simpa [Bank.put_at,eq] using h k
 
 private theorem learn_valid {s : State} (h : s.Valid v slots width)
     (same : content slots (.reg i) = content slots a) : (learn s i a).Valid v slots width := by
@@ -77,12 +73,12 @@ private theorem learn_valid {s : State} (h : s.Valid v slots width)
   split
   · rename_i t _ hit
     have known := home_iff.mp (same.trans (home_iff.mpr (Bank.home h.bank hit)))
-    exact ⟨h.facts,hold_put h.bank known,h.size⟩
+    exact ⟨h.facts,hold_put h.bank known,h.size,h.measured⟩
   · rename_i t hit _
     cases a with
     | reg j =>
       have known := home_iff.mp (same.symm.trans (home_iff.mpr (Bank.value h.bank hit)))
-      exact ⟨h.facts,hold_put h.bank known,h.size⟩
+      exact ⟨h.facts,hold_put h.bank known,h.size,h.measured⟩
     | lit _ => exact h
   · rename_i t u l r
     split
@@ -90,7 +86,7 @@ private theorem learn_valid {s : State} (h : s.Valid v slots width)
     · have known := home_iff.mp (same.trans (home_iff.mpr (Bank.home h.bank r)))
       rw [home_iff.mpr (show atHome slots _ (.reg i) from Bank.value h.bank l),home_iff.mpr (Bank.home h.bank r)] at same
       have eq : Test.holds v ⟨.equal,t,u⟩ := congrArg UInt64.toNat (Value.word.inj (Except.ok.inj same))
-      exact ⟨(h.assume eq).facts,hold_put h.bank known,h.size⟩
+      exact ⟨(h.assume eq).facts,hold_put h.bank known,h.size,h.measured⟩
   · exact h
 
 private def copies (s : State) : Frame.Homes.Facts → State
@@ -119,12 +115,13 @@ structure Knowledge (q : CheckedProc) where
   copies : Option (Array (Option Frame.Homes.Facts))
   known : copies = Frame.Homes.infer q
   order : GapPlan.Plan q
+  comparisons : Dominance.Plan q
 
 def Knowledge.infer (q : CheckedProc) : Knowledge q :=
   let inputs := (Array.range q.code.size).filterMap fun pc => do
     let (hi,lo) ← subtraction q pc
     return demand pc hi lo
-  ⟨Frame.Homes.infer q,rfl,GapPlan.analyze q inputs⟩
+  ⟨Frame.Homes.infer q,rfl,GapPlan.analyze q inputs,Dominance.infer q⟩
 
 private def ordered (order : GapPlan.Plan q) (pc : Nat) (s : State) : State :=
   match subtraction q pc with
@@ -161,7 +158,7 @@ private theorem ordered_valid (order : GapPlan.Plan q) (path : Analysis.Visit (R
 
 def State.known (hints : Knowledge q) (pc : Nat) (s : State) :=
   let aliases := (hints.copies.bind (fun table => table[pc]?.join)).getD []
-  ordered hints.order pc (copies (copies s aliases) aliases.reverse)
+  hints.comparisons.use pc (ordered hints.order pc (copies (copies s aliases) aliases.reverse))
 
 theorem Reached.known (seen : Reached p policy q (.next ⟨q,pc,slots⟩ [] m)) (hints : Knowledge q)
     (hv : State.Valid s v slots q.decl.slots.length) :
@@ -170,6 +167,7 @@ theorem Reached.known (seen : Reached p policy q (.next ⟨q,pc,slots⟩ [] m)) 
   have copy := Frame.Homes.knowledge size path
   unfold Frame.Homes.known at copy
   rw [←hints.known] at copy
+  apply hints.comparisons.established path
   apply ordered_valid _ path
   exact copies_valid (copies_valid hv copy) (fun eq h => copy eq (List.mem_reverse.mp h))
 

@@ -50,13 +50,20 @@ open FrameOccupancy
 abbrev Frames (p : Checked) (root : String) :=
   Except Failure (Composition.Certificate (Inspect.declarations p) p root true)
 
+def projectWith (p q : Checked) (root : String) (frames : Thunk (Frames p root)) (choices : List Worker) (mode : Assumptions) :
+    Except Failure (Certificate p q root mode) := do
+  let workers ← checkProjection ⟨Inspect.declarations p,mode⟩ p q root choices
+  if h : mode = .unrestricted then
+    if widths : Widths p then return .projected ⟨workers,.widths h widths⟩
+    throw ⟨root,none,"cannot establish the width of a called frame"⟩
+  else return .projected ⟨workers,.frames h (← frames.get)⟩
+
 def validate (p q : Checked) (root : String)
     (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied (Inspect.declarations p) p root)
     (choices : List Worker := []) (mode : Assumptions := .frame) :
     Except Failure (Certificate p q root mode) := do
   if let .ok aligned := align p q root then return .exact aligned
-  let workers ← checkProjection ⟨Inspect.declarations p,mode⟩ p q root choices
-  return .projected ⟨workers,← frames.get⟩
+  projectWith p q root frames choices mode
 
 /-- Alignment requires the same foreign replies. A projection can also
 rely on the selected reply contract to justify a deleted read or a substitution. -/
@@ -119,5 +126,15 @@ theorem Certificate.outcomes (cert : Certificate p q root mode) (req : cert.requ
     change q.findProc? root = some b at r
     rw [ofOutcome l,ofOutcome r,←body.layout.1]
     exact checked.run l (req.1 a l) req.2 r
+
+/-- For a projection justified by the observed scalar writes alone,
+the foreign service may modify every returned slot and its own state.
+The same service is used on both sides. -/
+theorem Certificate.unrestricted (cert : Certificate p q root .unrestricted)
+    (entry : p.findProc? root = some proc) (inputs : Composition.Inputs p.records proc.decl args) :
+    Outcome p root policy oracle args m s v n t ↔ Outcome q root policy oracle args m s v n t :=
+  cert.outcomes (cert.requires_of entry inputs (by
+    intro _ _ _ _ _ _ _ _ _ _ _
+    trivial))
 
 end Vive.Compiler.Optimization

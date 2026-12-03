@@ -123,7 +123,7 @@ theorem SameLookup.slot (same : SameLookup rs ts) : Typing.SlotType rs ps t = Ty
   unfold Typing.SlotType
   rw [same]
 
-private theorem SameLookup.root (same : SameLookup rs ts) (ty : Ty) : ty.scopeRoot? rs = ty.scopeRoot? ts := by
+theorem SameLookup.root (same : SameLookup rs ts) (ty : Ty) : ty.scopeRoot? rs = ty.scopeRoot? ts := by
   cases ty <;> try rfl
   rename_i n args
   change (findDecl? rs Record.name n).bind _ = (findDecl? ts Record.name n).bind _
@@ -133,7 +133,7 @@ private theorem SameLookup.pair (same : SameLookup rs ts) (r : Record) :
     r.pairRoots? rs args = r.pairRoots? ts args := by
   simp only [Record.pairRoots?,same.root]
 
-private theorem SameLookup.roots (same : SameLookup rs ts) (ty : Ty) : ty.scopedRoots? rs = ty.scopedRoots? ts := by
+theorem SameLookup.roots (same : SameLookup rs ts) (ty : Ty) : ty.scopedRoots? rs = ty.scopedRoots? ts := by
   cases ty <;> try rfl
   rename_i n args
   simp only [Ty.scopedRoots?,same.pair]

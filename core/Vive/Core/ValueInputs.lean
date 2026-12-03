@@ -6,7 +6,7 @@ private def incoming (name : String) := s!"(value input {name})"
 private def copySlot (name : String) := s!"(value copy {name})"
 
 /-- Give each new value binding private storage. Labels skip the entry copies on a back edge. -/
-private def copyInputs (d : Proc) (names : List String) : Result Proc := do
+def copyInputs (d : Proc) (names : List String) : Result Proc := do
   let mut copies : Array Slot := #[]
   let mut init : Array Line := #[]
   for name in names do

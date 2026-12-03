@@ -181,14 +181,15 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       else if concrete then do
         pure [("progress",interaction graph name),("projectedProgress",← projectedProgress graph name)]
       else pure [("progress",unsupported graph name none "select a concrete worker to check its waits")]
+    let packet := Correspondence.Lexical.packetCheck correspondence.catalog graph named name
     let units := products p graph name
     let proofs := [("typing",typing graph name checks.types),("scheduler",schedule),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
       (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
-      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units ++
+      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units named packet ++
       (renderedExport p graph target checks.types units).toList.map ("renderedExport", ·) ++
       (librarySemantics graph target).toList.map ("librarySemantics", ·) ++
-      correspondence.claims graph named target checks ++ protocolReports graph name ++
+      correspondence.claims graph named target checks packet ++ protocolReports graph name ++
       waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
     let label := [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location)]
     if brief then

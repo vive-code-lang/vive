@@ -1,12 +1,26 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Logical.Certificate
+import ViveProofs.Parser.Total.Diagnostics
+import ViveProofs.Parser.Layout.Retained.Physical
+import ViveProofs.Parser.Layout.Template.Binding
+import ViveProofs.Parser.Layout.Stack
 
 /-!
 # Production Surface parsing
 
 `forward.expression`, `forward.statement` and `forward.block` prove
 that successful reads preserve the token array, source path and scope
-and move the cursor forward. `reference_iff` and `typeRef_iff` specify
+and move the cursor forward. The `consumes_expression`, `consumes_statement`
+and `consumes_block` theorems give strict progress for all raw inputs.
+`Total.results` and `Total.defined` include diagnostic outcomes. In
+either profile, a token array with its unique end marker and a scope
+that cannot name the marker gives a defined result at every positive
+expression floor and for every statement or block. The final cursor
+preserves its input context on success and failure. A failed parse
+carries a located diagnostic on the input path. `Total.parseBody_diagnostic`
+traces the error to the scanner or the body reader.
+
+`reference_iff` and `typeRef_iff` specify
 qualified names and types with their original source locations.
 
 `value_iff`, `statement_iff` and `block_iff` equate the ordinary
@@ -35,4 +49,40 @@ and an unshadowed-spawn exclusion. `Logical.value_syntax` permits a
 spawned block with its own ordinary grammar derivation. `Logical.certify`
 checks the lexical conditions on a standalone mixed source and returns
 its scalar scan, exact AST and complete logical-value derivation.
+
+`Layout.body_iff` characterizes both physical and inline logical
+bodies. The physical case starts from the mixed scalar scan.
+`Layout.Calls.place_iff` derives the exact normalization of whitespace
+call operands. `Calls.preservation` keeps every original token in
+order and locates each inserted delimiter at an original site.
+`Layout.Template.template_iff` specifies how a static family rejoins
+interpolated names. Their spellings consist of exact contiguous
+token intervals on the same physical row. `Template.row_iff` then
+derives each substitution and column shift under the row bindings.
+After static expansion, `Layout.Rows` describes the exact
+sequence of located tokens produced by stack alignment, code-family
+resolution, line emission and final closure. `Layout.Printed.opens_iff`
+and `.shift` connect pending blocks with the EBNF offside rule.
+`Layout.lower_iff` supplies these tokens to the production frame
+lowerer with the selected header and exit names.
+
+The `Layout.Retained.file_frame` and `package_frame` theorems
+trace every framed catalog entry to its checked procedure. A window
+adapter with no original body retains its projection. Other entries
+identify a captured logical header, an embedded physical frame, or
+a prepared mixed-module declaration at the exact source site. A
+lifted worker, including a resident buffer edit, is a helper from
+elaborating that parent with the same tokens and enclosing signature.
+Package lookup selects the first image publishing the name.
+`file_origin` and `package_origin` specialize this result to logical
+bodies.
+`Captured.authored` identifies the exact indexed LF-delimited source
+interval. `AuthoredAt.step` shows that the forward loader at this row
+and header uses precisely the tokens in the retained catalog.
+The last visible arithmetic and namespace directives determine
+its exit metadata. `AuthoredAt.lower` reuses that metadata during
+forward lowering in the same ambient scope. `Embedded.authored` recovers
+the earlier Core procedure header and the later `surface frame`
+directive, with both indexed rows, the matched braced interval and
+the mixed scalar scan that produced the exact selected tokens.
 -/

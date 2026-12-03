@@ -56,16 +56,20 @@ private def verifier (catalog : Catalog) : Verifier (Program.read catalog) where
     | _ => []
   size := catalog.bodies.size
 
-abbrev ProgramCertificate (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String) :=
-  Validation (Program.read catalog) graph (physical named) root root
+abbrev ProgramCertificate (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String) (form := Interface.scalar) :=
+  Validation (Program.read catalog) graph (physical named) root root form
 
-def certifyProgram (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String) :
-    Result (ProgramCertificate catalog graph named root) :=
-  (verifier catalog).certify graph (physical named) root root
+def certifyProgram (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String) (form := Interface.scalar) :
+    Result (ProgramCertificate catalog graph named root form) :=
+  (verifier catalog).certify graph (physical named) root root form
+
+/-- The source and native coverage rows use the same vector proof. -/
+def packetCheck (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String) :=
+  Thunk.mk fun _ => certifyProgram catalog graph named root .vector
 
 namespace ProgramCertificate
 
-variable (cert : ProgramCertificate catalog graph named root)
+variable (cert : ProgramCertificate catalog graph named root form)
 
 theorem retained :
     ∃ source, catalog.retained root = .ok (.value source) ∧
@@ -73,28 +77,53 @@ theorem retained :
       cert.entry.defn.resolve = (source.names[·]?) := Program.retained cert.entry.body
 
 /-- Every finite computation of the resolved program runs in the selected
-    graph, under any provider, publishing the answer in its result place. -/
+    graph, under any provider, publishing the answer in its result places. -/
+theorem produce (src : (Program.read catalog).produces root args value) :
+    ∃ slots, Provider.Execution graph policy oracle (start cert.entry.proc args cert.entry.profile.result.width) [] mem host
+      (.returned value.isSome slots) mem host ∧ published args.length cert.entry.profile.result value slots :=
+  Validation.produce cert src
+
+/-- Every completed execution recovers a source computation. -/
+theorem observe (count : args.length = cert.entry.profile.arity)
+    (run : Provider.Execution graph policy oracle (start cert.entry.proc args cert.entry.profile.result.width) [] mem host stop final last) :
+    ∃ v slots, (Program.read catalog).produces root args v ∧ published args.length cert.entry.profile.result v slots ∧
+      stop = .returned v.isSome slots ∧ final = mem ∧ last = host :=
+  Validation.observe cert count run
+
+/-- Exact agreement for all finite executions, including ordinary refusal. -/
+theorem emits_iff (count : args.length = cert.entry.profile.arity) :
+    (Program.read catalog).produces root args value ↔ ∃ fuel slots,
+      Machine.exec graph policy fuel (start cert.entry.proc args cert.entry.profile.result.width) [] mem = .ok (.returned value.isSome slots,mem) ∧
+      emitted args.length cert.entry.profile.result.width value slots :=
+  Validation.emits_iff cert count
+
+/-- The executable source interpreter produces an answer at some
+    sufficient budget exactly when the compiled worker returns it. -/
+theorem evaluate_iff (count : args.length = cert.entry.profile.arity) :
+    (∃ fuel trace, (Program.read catalog).evaluate fuel (some root) args = some (trace,value)) ↔ ∃ fuel slots,
+      Machine.exec graph policy fuel (start cert.entry.proc args cert.entry.profile.result.width) [] mem = .ok (.returned value.isSome slots,mem) ∧
+      emitted args.length cert.entry.profile.result.width value slots :=
+  Validation.evaluate_iff cert count
+
+variable (cert : ProgramCertificate catalog graph named root)
+
 theorem forward (src : (Program.read catalog).returns root args value) :
     ∃ slots, Provider.Execution graph policy oracle (start cert.entry.proc args) [] mem host
       (.returned value.isSome slots) mem host ∧ produced args.length cert.entry.profile.result value slots :=
   Validation.forward cert src
 
-/-- Every completed execution recovers a source computation. -/
 theorem backward (count : args.length = cert.entry.profile.arity)
     (run : Provider.Execution graph policy oracle (start cert.entry.proc args) [] mem host stop final last) :
     ∃ v slots, (Program.read catalog).returns root args v ∧ produced args.length cert.entry.profile.result v slots ∧
       stop = .returned v.isSome slots ∧ final = mem ∧ last = host :=
   Validation.backward cert count run
 
-/-- Exact agreement for all finite executions, including ordinary refusal. -/
 theorem exec_iff (count : args.length = cert.entry.profile.arity) :
     (Program.read catalog).returns root args value ↔ ∃ fuel slots,
       Machine.exec graph policy fuel (start cert.entry.proc args) [] mem = .ok (.returned value.isSome slots,mem) ∧
       slots[args.length]? = some (value.map Value.word) :=
   Validation.exec_iff cert count
 
-/-- The executable source interpreter produces an answer at some
-    sufficient budget exactly when the compiled worker returns it. -/
 theorem execute_iff (count : args.length = cert.entry.profile.arity) :
     (∃ fuel trace, (Program.read catalog).execute fuel (some root) args = some (trace,value)) ↔ ∃ fuel slots,
       Machine.exec graph policy fuel (start cert.entry.proc args) [] mem = .ok (.returned value.isSome slots,mem) ∧

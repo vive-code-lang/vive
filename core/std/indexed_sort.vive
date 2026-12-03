@@ -1,0 +1,157 @@
+# Shared in-place range operations. The comparison forwards any ordering policy.
+# A swap preserves every element on both exits.
+fragment IndexedSift(compare, swap)
+  let order
+  at = start
+  parents = stop >> 1
+  next:
+  guard at < parents else done
+  best = at <<% 1
+  best +%= 1
+  other = best +% 1
+  if other < stop
+    chosen_pos = base +% best
+    other_pos = base +% other
+    compare .. chosen_pos other_pos order ?
+    if order == 0
+      best = other
+    drop(order)
+  parent_pos = base +% at
+  chosen_pos = base +% best
+  compare .. parent_pos chosen_pos order ?
+  guard order == 0 else done
+  drop(order)
+  swap child parent_pos chosen_pos ?
+  at = best
+  goto next
+  done:
+
+fragment IndexedHeap(swap)
+  n = end -% base
+  i = n >> 1
+  zero = 0
+  while i
+    i -%= 1
+    sift .. i n ?
+  stop = n
+  while stop > 1
+    stop -%= 1
+    last = base +% stop
+    swap child base last ?
+    sift .. zero stop ?
+
+fragment IndexedInsertion(compare, swap)
+  i, moved = base, 0
+  next:
+  i += 1
+  guard i < end else done
+  j = i
+  insert:
+  guard base < j else next
+  before = j - 1
+  compare .. j before order ?
+  if order == 0
+    drop(order)
+    if probing != 0
+      progress = i - base
+      available = order_repair_credit(progress)?
+      guard moved < available else stopped
+      drop(available)
+      moved += 1
+    swap child j before ?
+    j = before
+    goto insert
+  drop(order)
+  goto next
+  done:
+  return 1
+  stopped:
+  complete = 0
+
+# Choose among three original residents without moving any of them.
+fragment IndexedPivot(compare)
+  compare .. first mid order ?
+  if order != 2
+    smaller, larger = first, mid
+    goto check_larger
+  smaller, larger = mid, first
+  check_larger:
+  drop(order)
+  compare .. larger last order ?
+  if order != 2 return larger
+  drop(order)
+  compare .. smaller last order ?
+  select.eq pivot order 2 smaller last
+
+# Recurse only on the shorter partition. After two levels per bit of the
+# original length, heapsort bounds the work on the remaining range.
+fragment IndexedQuick()
+  let left right complete
+  lo, hi, depth = base, end, limit
+  next:
+  width = hi - lo
+  order_small_partition width -> small, budget
+  budget:
+  if depth != 0
+    depth -= 1
+    partition .. lo hi left right ?
+    nleft = left - lo
+    nright = hi - right
+    if nleft < nright
+      if nleft > 1
+        quick .. lo left depth ?
+      lo = right
+      goto release
+    if nright > 1
+      quick .. right hi depth ?
+    hi = left
+    release:
+    drop left, right
+    goto next
+    small:
+    insertion .. lo hi 0 complete ?
+    return
+  heap .. lo hi ?
+
+# Equal neighbors leave the direction undecided. Once a pair differs,
+# only the opposite ordering can end the run.
+fragment IndexedDirection(compare)
+  i = 1
+  prefix:
+  guard i < n else ordered
+  prior = i - 1
+  compare .. prior i order ?
+  i += 1
+  if order == 1
+    drop(order)
+    goto prefix
+  guard order == 0 else down
+  up:
+  drop(order)
+  guard i < n else ordered
+  prior = i - 1
+  compare .. prior i order ?
+  i += 1
+  guard order == 2 -> mixed, up
+  down:
+  drop(order)
+  guard i < n else reversed
+  prior = i - 1
+  compare .. prior i order ?
+  i += 1
+  guard order == 0 -> mixed, down
+  ordered:
+  return 0
+  reversed:
+  return 1
+  mixed:
+  direction = 2
+
+fragment IndexedFinish(insert_range, sort_range)
+  insert_range .. zero n 1 complete ?
+  guard complete != 1 else done
+  width, limit = n, 0
+  while width > 1
+    width >>= 1
+    limit +%= 2
+  sort_range .. zero n limit ?

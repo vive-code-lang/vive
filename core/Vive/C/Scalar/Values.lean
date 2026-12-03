@@ -17,7 +17,7 @@ namespace Vive.C.Scalar
 
 inductive CType where
   | fixed (rep : Core.IntRep)
-  | wide
+  | wide | uwide | boolean
   deriving DecidableEq, Repr
 
 namespace CType
@@ -26,13 +26,16 @@ abbrev int : CType := .fixed ⟨true,.u32⟩
 abbrev i64 : CType := .fixed ⟨true,.u64⟩
 abbrev u64 : CType := .fixed ⟨false,.u64⟩
 
+/-- Value width for integer conversion and promotion. -/
 def bits : CType → Nat
   | .fixed r => r.bits
-  | .wide => 128
+  | .wide | .uwide => 128
+  | .boolean => 1
 
 def signed : CType → Bool
   | .fixed r => r.signed
   | .wide => true
+  | .uwide | .boolean => false
 
 def lower (t : CType) : Int := if t.signed then -(2 ^ (t.bits - 1)) else 0
 def upper (t : CType) : Int := 2 ^ (if t.signed then t.bits - 1 else t.bits) - 1
@@ -40,9 +43,13 @@ abbrev Fits (t : CType) (n : Int) := t.lower ≤ n ∧ n ≤ t.upper
 
 def pattern (t : CType) (n : Int) := (n % 2 ^ t.bits).toNat
 
+/-- C11 6.3.1.2 normalizes zero and nonzero values when storing
+    to a boolean object. Other integer types select their low bits. -/
 def convert (t : CType) (n : Int) : Int :=
-  let low := n % 2 ^ t.bits
-  if t.signed ∧ 2 ^ (t.bits - 1) ≤ low then low - 2 ^ t.bits else low
+  if t = .boolean then if n = 0 then 0 else 1
+  else
+    let low := n % 2 ^ t.bits
+    if t.signed ∧ 2 ^ (t.bits - 1) ≤ low then low - 2 ^ t.bits else low
 
 def promote (t : CType) : CType := if t.bits < 32 then int else t
 

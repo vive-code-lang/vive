@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Program
+import Vive.Compiler.Correspondence.Lexical.Runner
 import Vive.Compiler.Correspondence.Regions.Evaluator
 
 /-! A concrete interpretation of a block follows its lexical scope and
@@ -7,12 +8,13 @@ import Vive.Compiler.Correspondence.Regions.Evaluator
     iterations along a nested path. The relational specification covers
     all finite paths. -/
 namespace Vive.Compiler.Correspondence.Lexical
-abbrev Answerer := String → List UInt64 → Option (Option UInt64)
-def permits (p : Answerer) (e : Event) := p e.name e.args = some e.answer
+abbrev Answerer := Request → List UInt64 → Option (Option Packet)
+def permits (p : Answerer) (e : Event) := p e.request e.args = some e.answer
 abbrev Interpreter (r : Region Event α β) := Region.Evaluator permits r
 
 def Computation.execute (p : Answerer) : Computation α → Option (List Event × α)
   | .done x => some ([],x)
+  | .early _ => none
   | .ask n args k => do
     let reply ← p n args
     let (log,v) ← execute p (k reply)
@@ -21,6 +23,7 @@ def Computation.execute (p : Answerer) : Computation α → Option (List Event �
 theorem Computation.execute_sound {task : Computation α} (h : task.execute p = some (log,x)) :
     task.Run log x ∧ Region.Allowed (permits p) log := by
   induction task generalizing log x with
+  | early _ => cases h
   | done a => cases h; exact ⟨.done,by simp [Region.Allowed]⟩
   | ask n args k ih =>
     cases r : p n args with
@@ -44,45 +47,26 @@ theorem Computation.Run.execute {task : Computation α} (run : task.Run log x) (
     dsimp [permits] at head
     simp [Computation.execute,head,ih tail]
 
-namespace Interpreter
+private def selectResult : Option (List Event × Option β) → Option (List Event × β)
+  | some (log,some v) => some (log,v)
+  | _ => none
 
-def compute (f : α → Computation β) : Interpreter (Computation.action f) where
-  exec := fun _ p a => (f a).execute p
-  sound := Computation.execute_sound
-  enough := fun h => ⟨0,fun _ ok => Computation.Run.execute h ok⟩
+private theorem selectResult_iff : selectResult x = some (tr,v) ↔ x = some (tr,some v) := by
+  rcases x with _|⟨_,_|v⟩ <;> simp [selectResult]
 
-def after (a : Interpreter r) (b : Interpreter s) : Interpreter (Lexical.after r s) :=
-  a.seq (b.cases (.pure Sum.inr))
+def Runner.interpreter (r : Runner run) : Interpreter run where
+  exec n p a := selectResult ((r.task n a).execute p)
+  sound := fun eq => by
+    obtain ⟨src,permitted⟩ := Computation.execute_sound (selectResult_iff.mp eq)
+    exact ⟨r.sound src,permitted⟩
+  enough := fun known => by
+    obtain ⟨n,large⟩ := r.enough known
+    exact ⟨n,fun h valid => selectResult_iff.mpr ((large h).execute valid)⟩
 
-def select (cond : Scalar) (a : Interpreter r) (b : Interpreter s) : Interpreter (Lexical.select cond r s) :=
-  (compute (choice cond)).seq ((a.cases b).cases (.pure Sum.inr))
+def Block.interpreter (b : Block) : Interpreter b.run := b.runner.interpreter
+def Procedure.interpreter (p : Procedure) : Interpreter p.run := p.runner.interpreter
 
-def iteration (cond : Scalar) (b : Interpreter r) : Interpreter (Lexical.iteration cond r) :=
-  (select cond b (.pure (fun (s : Scope) => (.inr (.leave s) : Flow)))).seq (.pure Flow.recur)
-
-def count (name : String) (bound : Scalar) (body : Interpreter r) (rest : Interpreter s) :
-    Interpreter (Count.run name bound r s) :=
-  let pass := after (body.seq (.pure Count.finish)) (compute (Count.advance name))
-  after (compute (Count.setup name bound))
-    (after (iteration Count.condition pass).loop ((Region.Evaluator.pure Count.exitScope).seq rest))
-
-end Interpreter
-
-open Interpreter (compute) in
-def Block.interpreter : (b : Block) → Interpreter b.run
-  | .done => .pure Sum.inl
-  | .declare n d e b => Interpreter.after (compute (enter true n.text d e)) (b.interpreter.seq (.pure Flow.pop))
-  | .assign n d e b => Interpreter.after (compute (enter false n.text d e)) b.interpreter
-  | .branch _ e y n b => Interpreter.after (Interpreter.select e y.interpreter n.interpreter) b.interpreter
-  | .loop _ e body b => Interpreter.after (Interpreter.iteration e body.interpreter).loop b.interpreter
-  | .count n _ v a b => Interpreter.count n.text v a.interpreter b.interpreter
-  | .transfer _ again => .pure fun (s : Scope) => (.inr (if again then .again s else .leave s) : Flow)
-  | .ret _ v => compute (returnValue v)
-
-def Procedure.interpreter (p : Procedure) : Interpreter p.run :=
-  (Region.Evaluator.pure (arguments p)).seq (p.body.interpreter.cases (.pure Sum.inr))
-
-abbrev Output := List Event × Option UInt64
+abbrev Output := List Event × Option Packet
 
 private def publish : Option (List Event × Flow) → Option Output
   | some (log,.inr (.answer r)) => some (log,r)

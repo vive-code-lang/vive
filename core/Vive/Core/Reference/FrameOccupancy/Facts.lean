@@ -4,6 +4,8 @@ import Vive.Core.Reference.FrameOccupancy.Projections
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Check
 
+variable {resources : Resources}
+
 /-- Facts are relative to the original entry arguments of the current activation. -/
 inductive Fact where
   | unknown | vacant | live | bytes
@@ -16,11 +18,11 @@ inductive Fact where
 def Fact.present : Fact → Option Bool
   | .unknown | .possible _ => none | .vacant => some false | _ => some true
 
-def Fact.Holds (records : List Record) (args : Slots) (v : Option Value) : Fact → Prop
+def Fact.Holds [Resources] (records : List Record) (args : Slots) (v : Option Value) : Fact → Prop
   | .unknown => True
   | .vacant => v = none
   | .live => v.isSome = true
-  | .bytes => ∃ view, v = some (.byteView view)
+  | .bytes => ∃ view, v = some (.byteView view) ∧ Resources.bytes view.region
   | .possible shape => ∀ x, v = some x → Shaped records shape x
   | .data shape => ∃ x, v = some x ∧ Shaped records shape x
   | .input j shape => v = args[j]! ∧ ∃ x, v = some x ∧ Shaped records shape x
@@ -32,7 +34,7 @@ theorem Fact.occupied {f : Fact} (seen : f.Holds records args v) (known : f.pres
   all_goals subst b
   case vacant => simp [seen]
   case live => exact seen
-  case bytes => obtain ⟨_,rfl⟩ := seen; rfl
+  case bytes => obtain ⟨_,rfl,_⟩ := seen; rfl
   case data => obtain ⟨_,rfl,_⟩ := seen; rfl
   case input => obtain ⟨_,_,rfl,_⟩ := seen; rfl
   case loan => obtain ⟨_,rfl,_⟩ := seen; rfl
@@ -45,11 +47,11 @@ def Fact.store : Layout → Fact
 theorem Fact.store_present (shape : Layout) : (Fact.store shape).present = some true := by
   cases shape <;> rfl
 
-theorem Fact.stored (shaped : Shaped records shape v) :
+theorem Fact.stored [Resources] (shaped : Shaped records shape v) :
     (Fact.store shape).Holds records args (some v) := by
   cases shape
   case value => rfl
-  case bytes => cases shaped; exact ⟨_,rfl⟩
+  case bytes => cases shaped; exact ⟨_,rfl,by assumption⟩
   all_goals exact ⟨v,rfl,shaped⟩
 
 def Fact.kind : Fact → Option Layout
@@ -73,7 +75,7 @@ theorem Fact.shaped {a : Fact} (held : a.Holds records args v) (h : a.fits shape
     case live =>
       obtain ⟨x,hx⟩ := Option.isSome_iff_exists.mp held
       exact ⟨x,hx,.value⟩
-    case bytes => obtain ⟨v,hv⟩ := held; exact ⟨_,hv,.bytes⟩
+    case bytes => obtain ⟨v,hv,issued⟩ := held; exact ⟨_,hv,.bytes issued⟩
     case data => exact held
     case input => exact held.2
     case loan => obtain ⟨y,hv,ok,_⟩ := held; exact ⟨y,hv,ok⟩
@@ -149,7 +151,7 @@ theorem Fact.weaker (held : Fact.Holds records args v a) (fits : a.implies b) : 
   case live => exact Fact.occupied held weaker
   case bytes =>
     obtain ⟨_,eq,typed⟩ := Fact.shaped held weaker
-    cases typed; exact ⟨_,eq⟩
+    cases typed; exact ⟨_,eq,by assumption⟩
   case data => exact Fact.shaped held weaker
   case loan deps k =>
     obtain ⟨y,rfl,typed⟩ := Fact.shaped held weaker.1
@@ -174,7 +176,7 @@ instance (a b : Facts) : Decidable (Refines a b) :=
   decidable_of_iff (a.size = b.size ∧ Nat.all b.size (fun j _ => decide (a[j]!.implies b[j]!)))
     (by simp [Refines,Nat.all_eq_finRange_all,List.all_eq_true,List.finRange])
 
-structure Matches (records : List Record) (args : Slots) (facts : Facts) (s : Slots) : Prop where
+structure Matches [Resources] (records : List Record) (args : Slots) (facts : Facts) (s : Slots) : Prop where
   size : facts.size = s.size
   slot : ∀ i : Nat, facts[i]!.Holds records args s[i]!
 
@@ -247,7 +249,7 @@ structure Edges where
   yes : Facts
   no : Option Facts := none
 
-def Edges.observed (records : List Record) (args : Slots) (out : Effect) (edges : Edges) : Prop :=
+def Edges.observed [Resources] (records : List Record) (args : Slots) (out : Effect) (edges : Edges) : Prop :=
   if out.ok then Matches records args edges.yes out.slots
   else ∃ a, edges.no = some a ∧ Matches records args a out.slots
 

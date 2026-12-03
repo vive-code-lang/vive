@@ -25,6 +25,16 @@ run_cmd
       throwError "accepted {after_}"
 
 run_cmd
+  let files ← Vive.Source.load "../../core/std/bfloat16.vive"
+  let selected ← IO.ofExcept (Surface.certify files "narrow")
+  let c ← IO.ofExcept (Exports.certify selected.selected {symbol := "vive_narrow"})
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
+  -- Halfway values rounding down and up, and a signaling NaN with high padding.
+  for (bits,value) in [(0x3f808000,0x3f80),(0x3f818000,0x3f82),(0xffffffff7f800001,0x7fc0)] do
+    let .returned true store := c.run [bits] 0 caller 50 | throwError "missing BF16 result"
+    unless Exports.hostResult 0 true store == some value do throwError "incorrect BF16 result for {bits}"
+
+run_cmd
   let file := "../../surface/spec/examples/checked-division.vive"
   let text ← IO.FS.readFile file
   let files ← Vive.Source.load file
@@ -109,3 +119,67 @@ run_cmd
       let result := if choose then 17 else 23
       unless (out 1).bind (·.contents) == some result && (out 2).bind (·.contents) == some 42 do
         throwError "lost a promised stage"
+
+open Vive.C.Scalar.Foreign in
+run_cmd
+  let path ← IO.FS.realPath "../../core/bench/scalar-inputs/foreign.vive"
+  let files ← Vive.Source.load path
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 999) true)
+  for name in ["foreign_inputs","forwarded_inputs"] do
+    let selected := (← IO.ofExcept (Surface.certify files name)).selected
+    let req : Exports.Request := {symbol := "vive_" ++ name, options := {trusted := [path.toString]}}
+    let c ← IO.ofExcept (Exports.Hosted.certify selected req)
+    for accept in [true,false] do
+      let service : Service (List (String × Words)) := fun sym args trace =>
+        (⟨accept,#[none,none,none,some 17]⟩,(sym,args) :: trace)
+      let (.returned ok out,trace) := runExport c.product service [5] 0 caller 50 []
+        | throwError "missing public provider return"
+      let (status,result) := if name == "foreign_inputs" then (true, if accept then 22 else 5)
+                             else (accept, if accept then 17 else 999)
+      unless trace == [("vive_probe_words",#[some 5,some 5,some 43,none])] && ok == status &&
+          (out 0).bind (·.contents) == some result && out 1 == caller 1 do
+        throwError "incorrect public provider call"
+    let unit := {c.product.unit with declarations := c.product.unit.declarations.map (·.replace "extern bool vive_probe_words(" "extern bool other(")}
+    if (Vive.Compiler.Rendered.Hosted.readArtifact selected.graph name (.ok {c.product with unit})
+        (Thunk.pure (.ok c.target))).isOk then throwError "unresolved provider declaration"
+
+-- The dynamic inner loop has a target-specific peeled entry on speed builds.
+private def nested := "proc accumulate in limit:word result?:word ok = result err =
+  locals index:word lap:word
+  set result 1
+  set lap 0
+outer:
+  lt lap 3 else done
+  set index 0
+inner:
+  lt index limit else advance
+  xor result result index
+  mul result result 29
+  add index index 1
+  jump inner
+advance:
+  add lap lap 1
+  jump outer
+done: return ok
+end"
+
+run_cmd
+  let files : Vive.Source.Files := {texts := [("nested.vive",nested)]}
+  let t ← IO.ofExcept (Surface.certify files "accumulate")
+  let req : Exports.Request := {symbol := "vive_accumulate"}
+  let issued := req.emit t.input "accumulate"
+  let c ← IO.ofExcept (Exports.Peeling.certify t.selected req)
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
+  for optimizeSize in [false,true] do
+    let macros := fun key => key == "__OPTIMIZE__" || (optimizeSize && key == "__OPTIMIZE_SIZE__")
+    for n in [0,1,2,3,11] do
+      let fold := fun (v : UInt64) => (List.range n).foldl (fun x i => (x ^^^ i.toUInt64) * 29) v
+      let expected := fold (fold (fold 1))
+      let .returned true out := Exports.Peeling.call c macros [n] 0 caller 500
+        | throwError "missing nested loop result"
+      unless Exports.hostResult 0 true out == some expected do throwError "incorrect nested loop result"
+  let raw ← IO.ofExcept issued
+  let wrong := raw.unit.definitions.map (·.replace "> UINT64_C(2)" "> UINT64_C(3)")
+  let edited := {raw with unit := {raw.unit with definitions := wrong}}
+  if (Vive.Compiler.Rendered.Peeling.readArtifact t.selected.graph "accumulate" (.ok edited)
+      (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated a missing third lap"

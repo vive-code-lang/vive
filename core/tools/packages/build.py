@@ -3,15 +3,18 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
+import math
 import os
 from pathlib import Path
 import platform
 import shutil
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import distribution
@@ -36,14 +39,28 @@ def code_string(encoded):
                          else f'\\{b:03o}' for b in bytes.fromhex(encoded)) + '"'
 
 
+def code_attribute(ty, value):
+    if ty == "bytes":
+        return code_string(value)
+    if ty in ("f32", "f64"):
+        # The checked header contains IEEE bits. Binary32 widens exactly
+        # here and a hexadecimal literal keeps that value in C and C++.
+        single = ty == "f32"
+        raw = int(value).to_bytes(4 if single else 8, "little")
+        number, = struct.unpack("<f" if single else "<d", raw)
+        if math.isinf(number):
+            return ("-" if number < 0 else "") + ("HUGE_VALF" if single else "HUGE_VAL")
+        return number.hex() + ("f" if single else "")
+    return code_number(int(value))
+
+
 def code_rows(body):
     head = body[0]["words"]
     if head[0] == "columns" and any(":" in field for field in head[1:]):
-        strings = [field.endswith(":bytes") for field in head[1:]]
+        types = [field.split(":")[1] for field in head[1:]]
         for n, row in enumerate(body[1:]):
             name, *values = row["words"]
-            attrs = [code_string(v) if string else code_number(int(v))
-                     for v, string in zip(values, strings, strict=True)]
+            attrs = [code_attribute(ty, v) for ty, v in zip(types, values, strict=True)]
             yield name, code_number(n), *attrs
     else:
         for i, member in enumerate(name for row in body for name in row["words"]):
@@ -58,6 +75,8 @@ def code_macros(headers):
             if words[:1] != ["codes"] or len(words) != 4:
                 continue
             rows = list(code_rows(declaration["body"]))
+            if any(v in ("HUGE_VALF", "HUGE_VAL", "-HUGE_VALF", "-HUGE_VAL") for row in rows for v in row[2:]):
+                yield b"#include <math.h>\n"
             members = {row[0] for row in rows}
             parameter = "ITEM"
             while parameter in members:
@@ -65,6 +84,44 @@ def code_macros(headers):
             lines = [f"#define {words[3]}({parameter})"]
             lines.extend(f"  {parameter}({', '.join(row)})" for row in rows)
             yield (" \\\n".join(lines) + "\n").encode()
+
+
+SPLIT_HEADER = b"/* Generated package header by Vive. */\n#pragma once\n"
+
+
+def inline_path(origin, root):
+    package, source = origin["package"], origin["path"]
+    prefix = "" if package == root else "@" + quote(package, safe="@") + "/"
+    path = Path(source)
+    if path.is_absolute() or ".." in path.parts:
+        raise ValueError(f"expected a package-relative source, got {source!r}")
+    path = Path(quote(source)).with_suffix(".h")
+    # Quoted includes in the body must still resolve to the runtime.
+    if (CORE / "runtime" / path.name).is_file():
+        path = path.with_name("@" + path.name)
+    return "inline/" + prefix + path.as_posix()
+
+
+def split_headers(entries, codes, store, origins, root):
+    declarations, bodies = [], {}
+    for name, key in sorted(entries):
+        fragment = store.get("entry-header", key)
+        size = store.json("recipe", key)["declaration_bytes"]
+        declarations.append(fragment[:size])
+        if size is not None:
+            origin = origins[unit_filename(name)]
+            path = inline_path(origin, root)
+            bodies.setdefault(path, []).append(fragment[size:])
+    headers = {"package-decls.h": SPLIT_HEADER + b"\n".join([*declarations, *codes])}
+    umbrella = ['#pragma once', '#include "package-decls.h"']
+    for path, fragments in sorted(bodies.items()):
+        # Load declarations before any function-like macros, in any include order.
+        prefix = "../" * path.count("/")
+        include = f'#include "{prefix}package-decls.h"\n'.encode()
+        headers[path] = SPLIT_HEADER + include + b"\n".join(fragments)
+        umbrella.append(f'#include "{path}"')
+    headers["package.h"] = ("\n".join(umbrella) + "\n").encode()
+    return headers
 
 
 def apple_target(target):
@@ -186,17 +243,20 @@ def build(args, packages, store, work, compiler, compiler_id):
         return json.loads(dest.read_bytes()), None
     if args.action == "interface":
         header = images.header(root)
+        public = {m["signature"]["name"]: m for m in header["members"] if not m["signature"]["isPrivate"]}
         return {"package": root.identity, "contracts": public_contracts(indices[root.key], indices.values()),
                 **({"modules":header["logical"]} if header.get("logical") else {}),
-                "optimization": {m["signature"]["name"]: m["effects"] for m in
-                                 images.header(root)["members"] if not m["signature"]["isPrivate"]}}, None
+                "requires_default_fp": sorted(n for n, m in public.items() if m["abi"]["fp"]),
+                "optimization": {n: m["effects"] for n, m in public.items()}}, None
     entries = {args.program: "vive_program"} if args.program else root.exports
+    local = set(root.local)
     inline = set(root.inline)
-    unknown = inline.difference(root.exports.values())
-    if unknown:
-        raise ValueError(f"{root.path}: unknown native.inline export {min(unknown)}")
+    for option, symbols in (("inline", inline), ("local", local)):
+        if unknown := symbols.difference(root.exports.values()):
+            raise ValueError(f"{root.path}: unknown native.{option} export {min(unknown)}")
     exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": [],
-                "headerInline": not args.program and symbol in inline}
+                "headerInline": not args.program and symbol in inline,
+                "localBodies": not args.program and symbol in local}
                for name, symbol in sorted(entries.items())]
     if root.modules:
         for export in exports:
@@ -204,7 +264,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             export["entryRanges"] = images.header(root).get("entryRanges",{}).get(export["name"],[])
     if args.action == "pack":
         exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False,
-                    "entryRanges": [], "headerInline": False}
+                    "entryRanges": [], "headerInline": False, "localBodies": False}
                    for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
     if not exports and args.action != "pack":
@@ -235,17 +295,21 @@ def build(args, packages, store, work, compiler, compiler_id):
     # Persist the exact reachable definitions from the preceding successful link.
     plan_key = encode([root.key, args.action == "pack", args.program, args.profile, args.debug_info])
     prior = store.json("plan-reads", plan_key, {})
-    def reads(names):
+    # Breakpoints, loop profiles and bounds remarks use physical sites.
+    # Keep a separate receipt for reports that share the ordinary native plan.
+    report_sites = not args.debug_info and (args.action == "loops" or bool(args.emit_dir))
+
+    def reads(names, sites=args.debug_info):
         versions = {n: body_versions.get(n) for n in names}
-        if args.debug_info:
-            # A line-only edit preserves admission but moves a breakpoint.
+        if sites:
             for n, v in versions.items():
                 if v:
                     versions[n] = [*v, store.expected("body", encode([v[0], n]))]
         return versions
-    shared = prior.get("base") == plan_base
-    current = reads(prior["versions"]) if shared else {}
-    valid_plan = shared and prior["versions"] == current
+    observed = prior.get("sites" if report_sites else "versions")
+    shared = prior.get("base") == plan_base and observed is not None
+    current = reads(observed, args.debug_info or report_sites) if shared else {}
+    valid_plan = shared and observed == current
     selection = [plan_base, prior.get("versions"), provider_stamps, file_stamps(
         runtime / (name + ".c") for name in [*sources, "runtime"])]
     last = store.json("selection", output_key)
@@ -273,13 +337,16 @@ def build(args, packages, store, work, compiler, compiler_id):
 
         changed = None
         if shared:
-            names = {n for n, v in prior["versions"].items() if v != current[n]}
+            names = {n for n, v in observed.items() if v != current[n]}
             if names <= body_versions.keys():
                 changed = names
         link = planning.update(store, plan_key, compile_plan, changed, stats)
         versions = reads(link["reads"])
         selection[1] = versions
-        store.save("plan-reads", plan_key, encode(dict(base=plan_base, versions=versions)))
+        receipt = dict(base=plan_base, versions=versions)
+        if report_sites:
+            receipt["sites"] = reads(link["reads"], True)
+        store.save("plan-reads", plan_key, encode(receipt))
         stats["plan_rebuilt"] = True
         stats["plan_seconds"] = time.perf_counter() - started
     if args.action == "loops":
@@ -331,13 +398,16 @@ def build(args, packages, store, work, compiler, compiler_id):
     if tasks:
         paths = [(str(objects[i].with_suffix(".input")), str(objects[i].with_suffix(".c")))
                  for i, *_ in tasks]
-        compiler("emit-many", write(work / "emit-request", paths), work)
+        boundaries = work / "inline-boundaries"
+        compiler("emit-many", write(work / "emit-request", paths), boundaries)
+        sizes = dict(json.loads(boundaries.read_bytes()))
     with ThreadPoolExecutor() as pool:
         for task, code, remarks, changed in pool.map(compile_unit, tasks):
             i, key, reference, recipe = task
             name = plan[i]["symbol"]
             object_keys[i][1] += int(changed)
-            store.save("recipe", key, encode(dict(input=reference, compiler=compiler_id, generation=object_keys[i][1])))
+            store.save("recipe", key, encode(dict(input=reference, compiler=compiler_id,
+                                                  generation=object_keys[i][1], declaration_bytes=sizes.get(name))))
             store.save("rendered-input", key, recipe)
             store.save("remarks", key, remarks)
             stats["optimized"].append(name)
@@ -383,11 +453,13 @@ def build(args, packages, store, work, compiler, compiler_id):
         member.write_bytes(payload)
         objects.append(member)
         object_keys.append([name, file_stamps([installed[name][0]])])
-    fragments = (store.get("entry-header", key) for recipe, (key, _) in zip(plan, object_keys) if recipe["host"])
+    entries = [(r["symbol"], key) for r, (key, _) in zip(plan, object_keys) if r["host"]]
     codes = code_macros(m for pkg in packages for m in images.header(pkg)["headers"])
-    header = b"#pragma once\n" + b"\n".join([*fragments, *codes])
-    if args.program:
-        (work / "program-entry.h").write_bytes(header)
+
+    def public_header():
+        fragments = (store.get("entry-header", key) for _, key in entries)
+        return b"#pragma once\n" + b"\n".join([*fragments, *codes])
+
     if any(r["runtime"] for r in plan) or any(row[2] for row in native_deps.values()):
         sources["runtime"] = []
 
@@ -413,7 +485,13 @@ def build(args, packages, store, work, compiler, compiler_id):
                 origins[filename] = {"package": package, "path": origin.removeprefix(package + "/")}
         stats.update(sources=sorted(inputs), units=sorted(units), origins=origins,
                      runtime=[name + ".c" for name in sources])
-        return stats, {**units, "package.h": header}
+        if root.split_headers:
+            return stats, {**units, **split_headers(entries, codes, store, origins, root.identity)}
+        return stats, {**units, "package.h": public_header()}
+
+    header = public_header()
+    if args.program:
+        (work / "program-entry.h").write_bytes(header)
 
     def compile_runtime(item):
         name, options = item
@@ -541,6 +619,13 @@ def compile_project(args, packages, binary, compiler, outputs):
         finally:
             store.close()
     if args.action == "emit":
+        # Retire our old inline definitions when exports disappear.
+        for path in [args.output / "package-decls.h", *(args.output / "inline").rglob("*.h")]:
+            if path.relative_to(args.output).as_posix() not in product and path.is_file():
+                with path.open("rb") as f:
+                    generated = f.read(len(SPLIT_HEADER)) == SPLIT_HEADER
+                if generated:
+                    path.unlink()
         for name, data in product.items():
             publish_if_changed(args.output / name, data)
     if args.action == "pack":

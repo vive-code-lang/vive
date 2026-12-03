@@ -19,9 +19,9 @@ theorem primitive_eq (r : ReadMap) (op : Op) : primitive (r.operation op) = prim
   cases op <;> try rfl
   case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
 
-theorem mayRefuse_eq {d d' : Proc} (h : d.body = d'.body) (op : Op) (prim : primitive op) :
+theorem mayRefuse_eq {d d' : Proc} (op : Op) (prim : primitive op) :
     d.mayRefuse quiet pc op = d'.mayRefuse other pc op := by
-  simp only [Proc.mayRefuse,h]
+  simp only [Proc.mayRefuse]
   split <;> first | contradiction | rfl
 
 theorem put_eq (r : ReadMap) (op : Op) : put? f (r.operation op) = put? f op := by
@@ -83,12 +83,12 @@ def Every (code : Array Instr) (p : Op → Bool) := ∀ (pc : Nat) op y n, code[
 
 def LocalPolicy (code : Array Instr) := Every code primitive ∧ (UsesFacts code → Every code stable)
 
-theorem LocalPolicy.compatible (h : LocalPolicy after) (body : src.caller.body = dst.caller.body) :
+theorem LocalPolicy.compatible (h : LocalPolicy after) (_body : src.caller.body = dst.caller.body) :
     Compatible src dst before after := by
   intro r pc op y n _ target
   have prim := h.1 _ _ _ _ target
   rw [primitive_eq] at prim
-  refine ⟨(mayRefuse_eq body _ prim).trans (Allocation.mayRefuse_eq _ r _).symm,?_⟩
+  refine ⟨(mayRefuse_eq _ prim).trans (Allocation.mayRefuse_eq _ r _).symm,?_⟩
   intro seeded i ok
   have avail := h.2 seeded _ _ _ _ target
   rw [stable_eq] at avail
@@ -149,8 +149,8 @@ theorem Compatible.facts (h : Compatible src dst before after) (graph : Allocati
 def suppress (g : Env) (code : Array Instr) (pc : Nat) (op : Op) :=
   (VacantSuffix.analyze code g.plan (g.caller.mayRefuse g.withoutErr)).any (·.provesPut pc op)
 
-theorem Compatible.suppresses (h : Compatible src dst before after) (graph : Allocation.Allocates before after)
-    (best : PrincipalAssignment dst after a) (hit : a pc = some s) (r : ReadMap)
+theorem Compatible.suppresses_fact (h : Compatible src dst before after) (graph : Allocation.Allocates before after)
+    (best : Vacancies.PrincipalFacts dst after a) (hit : a pc = some f) (r : ReadMap)
     (target : after[pc]? = some (.step (r.operation op) y n)) :
     suppress src before pc op = suppress dst after pc (r.operation op) := by
   have bound := (Array.getElem?_eq_some_iff.mp target).1
@@ -158,26 +158,43 @@ theorem Compatible.suppresses (h : Compatible src dst before after) (graph : All
   by_cases seeded : after.any VacantSuffix.seeds
   · by_cases lit : literal (r.operation op)
     · have use_ : UsesFacts after := ⟨seeded,pc,_,_,_,target,lit⟩
-      have pr := h.facts graph use_ (Vacancies.principal_facts best)
-      have found : Vacancies.project a pc = some s.vacancy := by simp [Vacancies.project,hit]
-      rw [Vacancies.suppressed_fact pr (graph.size ▸ bound) found,Vacancies.suppressed_put best bound hit,put_eq]
+      have pr := h.facts graph use_ best
+      rw [Vacancies.suppressed_fact pr (graph.size ▸ bound) hit,Vacancies.suppressed_fact best bound hit,put_eq]
     have noPut (f) : put? f (r.operation op) = none := no_literal (Bool.eq_false_iff.mpr lit)
-    rw [Vacancies.suppressed_put best bound hit,noPut]
+    rw [Vacancies.suppressed_fact best bound hit,noPut]
     cases VacantSuffix.analyze before src.plan _ <;> simp [VacantSuffix.Certificate.provesPut,←put_eq r op,noPut]
   have no : ¬before.any VacantSuffix.seeds := by rwa [←graph.any_eq _ seed_eq]
   simp [VacantSuffix.analyze,seeded,no]
+
+theorem Compatible.suppresses (h : Compatible src dst before after) (graph : Allocation.Allocates before after)
+    (best : PrincipalAssignment dst after a) (hit : a pc = some s) (r : ReadMap)
+    (target : after[pc]? = some (.step (r.operation op) y n)) :
+    suppress src before pc op = suppress dst after pc (r.operation op) :=
+  h.suppresses_fact graph (Vacancies.principal_facts best)
+    (show Vacancies.project a pc = some s.vacancy by simp [Vacancies.project,hit]) r target
+
+def feasible (g : Env) (pc : Nat) (f : Option VacantSuffix.Fact) (op : Op) :=
+  g.caller.mayRefuse g.withoutErr pc op && (put? f op).isNone
+
+theorem Compatible.feasible (h : Compatible src dst before after) (graph : Allocation.Allocates before after)
+    (best : Vacancies.PrincipalFacts dst after a) (hit : a pc = some f) (r : ReadMap)
+    (source : before[pc]? = some (.step op y n)) (target : after[pc]? = some (.step (r.operation op) y n)) :
+    VacantSuffix.possible (VacantSuffix.analyze before src.plan (src.caller.mayRefuse src.withoutErr)) pc op =
+      Producer.feasible dst pc f (r.operation op) := by
+  have base := (h _ _ _ _ _ source target).1
+  have skip := h.suppresses_fact graph best hit r target
+  have bound := (Array.getElem?_eq_some_iff.mp target).1
+  change (_ && !(suppress src before pc op)) = _
+  rw [base,skip,suppress,Vacancies.suppressed_fact best bound hit]
+  unfold Producer.feasible
+  cases put? f (r.operation op) <;> rfl
 
 theorem Compatible.possible (h : Compatible src dst before after) (graph : Allocation.Allocates before after)
     (best : PrincipalAssignment dst after a) (hit : a pc = some s) (r : ReadMap)
     (source : before[pc]? = some (.step op y n)) (target : after[pc]? = some (.step (r.operation op) y n)) :
     VacantSuffix.possible (VacantSuffix.analyze before src.plan (src.caller.mayRefuse src.withoutErr)) pc op =
       refuses dst pc s (r.operation op) := by
-  have base := (h _ _ _ _ _ source target).1
-  have skip := h.suppresses graph best hit r target
-  have bound := (Array.getElem?_eq_some_iff.mp target).1
-  rw [←Vacancies.production_refusal best bound hit]
-  change (_ && !(suppress src before pc op)) = (_ && !(suppress dst after pc (r.operation op)))
-  rw [base,skip]
+  exact h.feasible graph (Vacancies.principal_facts best) (show Vacancies.project a pc = some s.vacancy by simp [Vacancies.project,hit]) r source target
 
 theorem Issued.branch (sent : Issued q c t) (local_ : LocalPolicy q.code)
     (best : PrincipalAssignment (env p q.decl plan) q.code a) (hit : a pc = some s) (r : ReadMap)

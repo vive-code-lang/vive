@@ -30,9 +30,9 @@ structure Issued (source : Checked) (l : Native.Lowering) (root : String) where
   rendered : l.render = .ok unit
   checked : Certified source l.graph root (l.toModule.symbol root) unit
 
-def verify (source : Checked) (l : Native.Lowering) (root : String) : Result (Issued source l root) := do
-  match h : l.render with
-  | .error why => throw why
-  | .ok u => return ⟨u,h,← compose source l.graph root (l.toModule.symbol root) u⟩
+def verify (source : Checked) (l : Native.Lowering) (root : String) (product := Emitted.read l) :
+    Result (Issued source l root) := do
+  let ⟨u,h⟩ ← product
+  return ⟨u,h,← compose source l.graph root (l.toModule.symbol root) u⟩
 
 end Vive.Compiler.Rendered.Hosted

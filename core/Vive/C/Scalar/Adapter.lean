@@ -52,14 +52,17 @@ def arguments : List Variable → Tokens → Option (List Variable × Tokens)
     let (args, ts) ← arguments xs rest
     return ({v with pointer} :: args, ts)
 
-/-- Read the complete function, including each refusal and both uses of
-    the result local. Names in a preflight test resolve to input positions. -/
-def parseAdapter (text : String) : Option Adapter := do
+/-- Read the declaration and leave the wrapper body at its first instruction. -/
+def adapterStart (text : String) : Option (String × List Variable × Tokens) := do
   let tokens ← Lexer.functionTokens text
   let tokens := match tokens with
     | .name "static" :: .name "inline" :: rest => rest
     | _ => tokens
   let (name, params, .symbol "{" :: rest) ← boolSignature .ordinary tokens | none
+  return (name, params, rest)
+
+/-- Resolve the positional inputs, staged result and output pointer. -/
+def adapterBody (name : String) (params : List Variable) (rest : Tokens) : Option Adapter := do
   let out :: rev := params.reverse | none
   let inputs := rev.reverse
   let (checks, rest) := checks {names := inputs.map Variable.name} rest
@@ -75,11 +78,17 @@ def parseAdapter (text : String) : Option Adapter := do
   guard (tmp == slot.name && src == tmp && dest == out.name)
   return ⟨name, passed, out.ty, checks, target⟩
 
+/-- Read the complete function, including each refusal and both uses of
+    the result local. Names in a preflight test resolve to input positions. -/
+def parseAdapter (text : String) : Option Adapter := do
+  let (name, params, rest) ← adapterStart text
+  adapterBody name params rest
+
 end Parser
 
 def Variable.mode (v : Variable) := (v.ty, v.pointer)
 
-abbrev Adapter.Calls (a : Adapter) (w : Worker) :=
+abbrev Adapter.Calls (a : Adapter) (w : Worker B) :=
   a.target = w.name ∧ w.params.map Variable.mode = a.inputs.map Variable.mode ++ [(a.result, true)]
 
 @[simp] def lookupInputs (inputs : List Variable) (xs : List Int) : Lookup
@@ -112,21 +121,27 @@ def Adapter.finish (a : Adapter) (dest : Nat) (caller : Store) : Status → Stat
     | none => .undefined
   | other => other
 
+/-- A preflight either returns immediately or initializes the worker frame. -/
+def Adapter.start (a : Adapter) (w : Worker B) (xs : List Int) (caller : Store) : Except Status Store :=
+  if a.Calls w then
+    match admitted (a.lookup xs) a.checks with
+    | none => .error .undefined
+    | some false => .error (.returned false caller)
+    | some true => .ok (w.storage xs)
+  else .error .undefined
+
 /-- Execute one modeled wrapper call. Inputs are the mathematical values
     of its C parameters after argument conversion. Fuel counts worker blocks. -/
 def Adapter.invoke (a : Adapter) (w : Worker) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat)
-    (texts : List String := []) : Status :=
-  if a.Calls w then
-    match admitted (a.lookup xs) a.checks with
-    | none => .undefined
-    | some false => .returned false caller
-    | some true => a.finish dest caller (Program.inUnit texts w fuel (w.storage xs))
-  else .undefined
+    (texts : List String := []) (read := Worker.resolve texts) : Status :=
+  match a.start w xs caller with
+  | .error status => status
+  | .ok initial => a.finish dest caller (Program.inUnit texts w fuel initial read)
 
 def runExport (wrapper worker : String) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat)
-    (texts : List String := []) : Status :=
-  match Parser.parseAdapter wrapper, Parser.parseWorker worker with
-  | some a, some w => a.invoke w xs dest caller fuel texts
+    (texts : List String := []) (read := Parser.parseWorker) : Status :=
+  match Parser.parseAdapter wrapper, read worker with
+  | some a, some w => a.invoke w xs dest caller fuel texts (Worker.resolveWith read texts)
   | _, _ => .undefined
 
 end Vive.C.Scalar

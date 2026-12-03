@@ -156,38 +156,61 @@ decreasing_by have := i.next_gt s; omega
     let (count,symbol) := punctuation b (byteAt s next.val) (byteAt s (next.val+1))
     (next.add count,symbol)
 
-def scanTokens (source path : String) (physical : Bool)
-    (pos line column : Nat) (out : Array Token) : Except String (Array Token) :=
+/-- Leading trivia either advances the cursor or leaves a visible
+    byte for the token reader. Only a block comment can be incomplete. -/
+inductive Leading (pos : Nat) where
+  | skip (i : Offset pos) (line column : Nat)
+  | visible (byte : UInt8)
+  | unfinished
+
+@[inline] def leading (source : String) (physical : Bool) (pos line column : Nat)
+    (h : pos < source.utf8ByteSize) : Leading pos :=
+  let b := source.getUtf8Byte pos h
+  let next := Offset.first pos
+  if b == ascii '\n' then .skip next (line+1) 1
+  else if b == ascii ' ' || b == ascii '\t' || b == ascii '\r' then
+    .skip next line (column+1)
+  else if (physical && b == ascii '#') || (b == ascii '/' && byteAt source next.val == ascii '/') then
+    let (i,col) := lineEnd source next (column+1)
+    .skip i line col
+  else if b == ascii '/' && byteAt source next.val == ascii '*' then
+    match blockEnd source (next.add 1) line (column+2) with
+    | some (i,l,c) => .skip i l c
+    | none => .unfinished
+  else .visible b
+
+/-- Consume one maximal span. The continuation receives its endpoint,
+    the next source coordinate and the spelling of a visible token. -/
+@[inline] def scanStep (source path : String) (physical : Bool) (pos line column : Nat)
+    (h : pos < source.utf8ByteSize)
+    (continueAt : Offset pos → Nat → Nat → Option String → Except String α) : Except String α :=
   let site := Site.atPosition line column
-  if h : pos < source.utf8ByteSize then
-    let b := source.getUtf8Byte pos h
+  match leading source physical pos line column h with
+  | .skip i l c => continueAt i l c none
+  | .unfinished => failAt path site "S_SYNTAX" "unterminated block comment"
+  | .visible b =>
     let next := Offset.first pos
-    if b == ascii '\n' then scanTokens source path physical next.val (line+1) 1 out
-    else if b == ascii ' ' || b == ascii '\t' || b == ascii '\r' then
-      scanTokens source path physical next.val line (column+1) out
-    else if (physical && b == ascii '#') || (b == ascii '/' && byteAt source next.val == ascii '/') then
-      let (i,col) := lineEnd source next (column+1)
-      scanTokens source path physical i.val line col out
-    else if b == ascii '/' && byteAt source next.val == ascii '*' then
-      match blockEnd source (next.add 1) line (column+2) with
-      | some (i,l,c) => scanTokens source path physical i.val l c out
-      | none => failAt path site "S_SYNTAX" "unterminated block comment"
-    else if physical && (b == ascii '"' || b == ascii '`') then
+    if physical && (b == ascii '"' || b == ascii '`') then
       match quoteEnd source b next (column+1) false with
       | some (i,col) =>
         let spelling := source.extract ⟨pos⟩ ⟨i.val⟩
-        scanTokens source path physical i.val line col (out.push (site.token spelling))
+        continueAt i line col (some spelling)
       | none => failAt path site "S_SYNTAX" "unterminated quoted operand"
     else
       let (i,spelling) := word source physical pos b
       if spelling.isEmpty then failAt path site "S_SYNTAX" s!"unexpected character '{source.get ⟨pos⟩}'"
-      else scanTokens source path physical i.val line (column+(i.val-pos)) (out.push (site.token spelling))
+      else continueAt i line (column+(i.val-pos)) (some spelling)
+
+def scanTokens (source path : String) (physical : Bool)
+    (pos line column : Nat) (out : Array Token) : Except String (Array Token) :=
+  let site := Site.atPosition line column
+  if h : pos < source.utf8ByteSize then
+    scanStep source path physical pos line column h fun i l c spelling =>
+      let out := match spelling with | some s => out.push (site.token s) | none => out
+      scanTokens source path physical i.val l c out
   else .ok (out.push (site.token "<eof>"))
 termination_by source.utf8ByteSize - pos
-decreasing_by
-  all_goals
-    first | have := i.property | have := (Offset.first pos).property
-    omega
+decreasing_by have := i.property; omega
 
 end Lexer
 

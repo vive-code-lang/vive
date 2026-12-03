@@ -2,15 +2,13 @@
 import Lean
 import ViveProofs.Libraries.WordVector
 
-open ViveProofs Vive.Core.Reference.Library.WordVector
+open ViveProofs Libraries.WordVector
 
 run_cmd
   let files ← Supplied.Snapshot.load "../../surface/std/vector.vive" "../../core/std/vector_transfer.vive"
-  let f ← IO.ofExcept (Libraries.Forwarding.parse files)
-  let select ← IO.ofExcept (Supplied.prepare f.client)
-  for q in Read.Query.all do
-    let cert ← IO.ofExcept <| select q.name >>= fun selected => Libraries.WordVector.inspectRead selected q
-    IO.println s!"std.vector.{q.name}: {cert.worker.worker.cost.fixed} + {cert.worker.worker.cost.rate} per earlier word"
-  for q in Edit.Operation.all do
-    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordVector.inspectEdit selected q
-    IO.println s!"std.vector.{q.name}: exact owner and payload"
+  let cert ← IO.ofExcept (certifyModule files)
+  IO.println s!"std.vector: certified {cert.forwarding.names.length} public functions"
+
+  let swap : EditCertificate _ "swap_remove" .swapRemove := cert.checked (.edit .swapRemove)
+  if (inspectErase swap.entry.translation .remove).isOk then
+    throwError "swap-removal was certified as ordered removal"

@@ -3,6 +3,8 @@ import Vive.Core.Reference.FrameOccupancy.Facts
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
+variable {resources : Resources}
+
 def CanPack (records : List Record) (a : Facts) (src : List Nat) (ts : List Ty) :=
   src.length = ts.length ∧ ∀ p ∈ src.zip ts, a[p.1]!.fits (layout records p.2)
 
@@ -53,7 +55,7 @@ private theorem Fact.storedBasis {f : Fact} (seen : f.Holds rs args (some x))
 private def sources (rs : List Record) (a : Facts) (fields : List Nat) :=
   Basis.collect (fun i => storedBasis rs a[i]!) fields
 
-private theorem values {ids : List Nat} (read : ids.mapM (liveAt s) = .ok vs) (hit : v ∈ vs) :
+theorem gathered_value {ids : List Nat} (read : ids.mapM (liveAt s) = .ok vs) (hit : v ∈ vs) :
     ∃ i ∈ ids, s[i]! = some v := by
   induction ids generalizing vs with
   | nil => cases read; contradiction
@@ -71,7 +73,7 @@ private theorem Matches.attached {ids : List Nat} (seen : Matches rs args a s) (
     (deps : sources rs a ids = some claims) (valid : Sources args base claims) :
     ∀ x ∈ vs, Attached base x := by
   intro x hit
-  obtain ⟨i,hi,same⟩ := values read hit
+  obtain ⟨i,hi,same⟩ := gathered_value read hit
   obtain ⟨_,known,basis⟩ := Sources.collected deps valid hi
   exact Fact.storedBasis (same ▸ seen.slot i) known base basis
 

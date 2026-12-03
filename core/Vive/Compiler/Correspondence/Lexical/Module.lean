@@ -25,10 +25,10 @@ theorem ofModule_iff : ofModule m key = some defn ↔
 /-- The operands of each request are the values computed by this
     resolved body. Its reply comes from the named declaration, whose
     own execution is interpreted by the same rule. -/
-theorem module_return : (ofModule m).returns name args value ↔
+theorem module_produces : (ofModule m).produces name args value ↔
     ∃ fn proc log, findFunction m name = some fn ∧ Procedure.read m.types fn = .ok proc ∧
-      args.length = proc.params.length ∧ proc.yields args log value ∧
-      ∀ ev ∈ log, (ofModule m).returns ev.name ev.args ev.answer := by
+      args.length = proc.arity ∧ proc.yields args log value ∧
+      ∀ ev ∈ log, (ofModule m).Answers (Request.localKey some ev.request) ev.args ev.answer := by
   constructor
   · intro h
     cases h with
@@ -37,6 +37,11 @@ theorem module_return : (ofModule m).returns name args value ↔
       exact ⟨fn,proc,_,found,src,count,run,replies⟩
   · rintro ⟨fn,proc,tr,found,src,count,run,replies⟩
     exact .invoke (ofModule_iff.mpr ⟨fn,proc,found,src,rfl⟩) count run replies
+
+theorem module_return : (ofModule m).returns name args value ↔
+    ∃ fn proc log, findFunction m name = some fn ∧ Procedure.read m.types fn = .ok proc ∧
+      args.length = proc.arity ∧ proc.yields args log (Packet.atom value) ∧
+      ∀ ev ∈ log, (ofModule m).Answers (Request.localKey some ev.request) ev.args ev.answer := module_produces
 
 end Program
 

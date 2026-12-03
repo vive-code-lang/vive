@@ -8,12 +8,15 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (Inputs)
 
+section
+variable {resources : Resources}
+
 /-- The reachable code is in the instruction set of the value machine.
     Calls have a separate transition from direct primitive operations. -/
 def machineOp (op : Op) := direct op || (op matches .call ..)
 
 def Sequential (p : Checked) (root : String) (n : Notes) :=
-  ∀ {q pc op y z}, Reached p root n q pc → q.code[pc]? = some (.step op y z) → machineOp op
+  ∀ {q pc op y z}, Visited p root n q pc → q.code[pc]? = some (.step op y z) → machineOp op
 
 def LocalCalls (p : Checked) (root : String) (n : Notes) :=
   ∀ {q pc name ts xs ws y z target}, Reached p root n q pc → q.code[pc]? = some (.step (.call name ts xs ws) y z) →
@@ -22,7 +25,7 @@ def LocalCalls (p : Checked) (root : String) (n : Notes) :=
 def TextAt (f : Machine.Frame) (m : Memory) :=
   ∀ {op y z}, f.proc.code[f.pc]? = some (.step op y z) → TextRegions f.slots m op
 
-inductive Progress (p : Checked) (policy : RunPolicy) (f : Machine.Frame) (ks : List Machine.Continuation)
+inductive Progress [Resources] (p : Checked) (policy : RunPolicy) (f : Machine.Frame) (ks : List Machine.Continuation)
     (m : Memory) : Prop where
   | step (ran : Machine.advance p policy f ks m = .ok next)
   | request (site : f.proc.code[f.pc]? = some (.step (.call name [] xs ws) y z))
@@ -30,7 +33,7 @@ inductive Progress (p : Checked) (policy : RunPolicy) (f : Machine.Frame) (ks : 
       (found : Machine.findProc p name = .ok target) (native : target.decl.nativeLeaf = some leaf)
       (args : Inputs p.records target.decl values)
 
-def Responds (p : Checked) (oracle : Provider.Oracle σ) (m : Memory) (state : σ) :=
+def Responds [Resources] (p : Checked) (oracle : Provider.Oracle σ) (m : Memory) (state : σ) :=
   ∀ name target leaf args, Machine.findProc p name = .ok target → target.decl.nativeLeaf = some leaf →
     Inputs p.records target.decl args → ∃ out final, oracle leaf args m state out final
 
@@ -57,7 +60,7 @@ private theorem primitive (f : Machine.Frame) (fetch : f.proc.code[f.pc]? = some
   simp only [Machine.advance, fetch]
   split <;> rename_i eq <;> cases eq <;> first | cases ran | simp [ran, bind, Except.bind, pure, Except.pure]
 
-private theorem call (f : Machine.Frame) (site : f.proc.code[f.pc]? = some (.step (.call name [] xs ws) y z))
+private theorem invoke (f : Machine.Frame) (site : f.proc.code[f.pc]? = some (.step (.call name [] xs ws) y z))
     (st : Realizes (env p f.proc.decl plan) frame_ f.slots)
     (types : HasOperands (env p f.proc.decl plan) (.call name [] xs ws))
     (reads : Reads (env p f.proc.decl plan) frame_ (.call name [] xs ws)) : Progress p policy f ks m := by
@@ -96,18 +99,20 @@ theorem Active.progress {f : Machine.Frame} (h : Active p root n policy f.proc i
   | fault => apply of_isOk; simp [Machine.advance, fetch, pure, Except.pure, Except.isOk, Except.toBool]
   | ret _ => cases ks <;> apply of_isOk <;> simp [Machine.advance, fetch, pure, Except.pure, Except.isOk, Except.toBool]
   | step types reads =>
-    rcases Bool.or_eq_true_iff.mp (instructions reached fetch) with regular | invoke
+    rcases Bool.or_eq_true_iff.mp (instructions h.position.toVisited fetch) with regular | call_
     · obtain ⟨_, step⟩ := (h.physical.retire _).runs forms sig types reads regular (regions fetch) (policy := policy)
       exact .step (primitive f fetch step)
-    · split at invoke <;> try contradiction
-      cases concrete reached fetch
-      exact call f fetch h.physical types reads
+    · split at call_ <;> try contradiction
+      cases concrete h.position.toVisited fetch
+      exact invoke f fetch h.physical types reads
 
+
+end
 
 /-- The active site on any actual prefix can take a reference step or
     issue its declared provider request. The pending request carries
     the actual checked operands after completing window preflight. -/
-theorem prefix_progress (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem prefix_progress (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (noFinish : NoPoolFinish p root n) (executes : Sequential p root n)
     (lookup : p.findProc? root = some q) (inputs : Inputs p.records q.decl args)
@@ -120,7 +125,7 @@ theorem prefix_progress (typed : WellTyped p root n) (dispatch : Dispatch p root
 def TextAvailable (p : Checked) (policy : RunPolicy) (root : CheckedProc) (args : Slots) (initial : Memory) :=
   ∀ {f stack m}, Provider.Prefix p policy Provider.closed root args initial () f stack m () → TextAt f m
 
-private theorem only_exhaustion {initial : Memory}
+theorem only_exhaustion {initial : Memory}
     (canStep : ∀ {f stack m}, Provider.Prefix p policy Provider.closed root args initial () f stack m () →
       ∃ next, Machine.advance p policy f stack m = .ok next)
     (run : Machine.exec p policy fuel (Machine.frame root args) [] initial = .error message) :
@@ -146,7 +151,7 @@ inductive Outcome (records : List Record) (proc : Proc) : Result (Machine.Stop �
 
 /-- For closed sequential calls, any fuel budget produces an explicit
     fault, a typed ordinary return or the machine's fuel diagnostic. -/
-theorem execution {initial : Memory} (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem execution {initial : Memory} (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (noFinish : NoPoolFinish p root n) (executes : Sequential p root n) (closed : LocalCalls p root n)
     (lookup : p.findProc? root = some q) (inputs : Inputs p.records q.decl args)

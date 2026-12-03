@@ -8,10 +8,12 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (Matches Fact Facts layout Layout Edges)
 
-private def Entails (rs : List Record) (ty : Ty) (state : SlotState) (fact : Fact) :=
+variable {resources : Resources}
+
+private def Entails [Resources] (rs : List Record) (ty : Ty) (state : SlotState) (fact : Fact) :=
   ∀ {args v}, fact.Holds rs args v → Cell rs ty state v
 
-structure Describes (g : Env) (f : Frame) (a : Facts) : Prop where
+structure Describes [Resources] (g : Env) (f : Frame) (a : Facts) : Prop where
   width : f.size = g.slots.size
   size : a.size = f.size
   slot : ∀ (i : Nat), i < f.size → Entails g.records (g.ty i) f[i]! a[i]!
@@ -93,7 +95,12 @@ theorem stored_kind (shape : Layout) : (Fact.store shape).kind = some shape := b
 theorem data_fits : (Fact.data shape).fits shape := .inr rfl
 
 
-def Published (rs : List Record) (slots : Slots) (check : Option Edges) :=
+def Derived [Resources] (g : Env) (f : Frame) (rule : Option Edges) :=
+  ∃ edges, rule = some edges ∧ Describes g f edges.yes
+
+@[simp] theorem derived_some : Derived g f (some e) ↔ Describes g f e.yes := by simp [Derived]
+
+def Published [Resources] (rs : List Record) (slots : Slots) (check : Option Edges) :=
   ∀ edges, check = some edges → Matches rs #[] edges.yes slots
 
 theorem published_some : Published rs slots (some e) ↔ Matches rs #[] e.yes slots := by simp [Published]

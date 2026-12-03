@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Targets
-import Vive.Core.IR.Lanes
+import Vive.Surface.Lanes
 import Vive.Surface.ModuleGraph
 import Vive.Source.Visibility
 import Vive.Surface.Resolve.Rewrite
@@ -115,8 +115,8 @@ def functionName (names : Names) (s : Scope) (t : Token) : Except String Token :
   unless d.any (fun d => !isType d.value) do s.problem t "S_NAME" s!"unknown function {t.text}"
   return {t with text := names.canonical owner.unit.parsed.name.text n false}
 
-private def callName (names : Names) (s : Scope) (t : Token) : Except String Token := do
-  if (Core.IR.LaneOp.parse? t.text).isSome && !s.imports.contains "lane" then return t
+def callName (names : Names) (s : Scope) (t : Token) : Except String Token := do
+  if let some lane := Lanes.resolve? t (s.imports.contains "lane") then return lane
   let (owner,n,d) ← member names s t
   let tag := names.tags.contains t.text
   if let some decl := d then
@@ -126,7 +126,7 @@ private def callName (names : Names) (s : Scope) (t : Token) : Except String Tok
   if tag then return {t with text := names.canonical owner.unit.parsed.name.text n false,constructorName := some t.text}
   s.problem t "S_NAME" s!"unknown function {t.text}"
 
-private def rewrite (ns : Names) (s : Scope) (parameters : Array Token) : NameRewrite where
+def rewrite (ns : Names) (s : Scope) (parameters : Array Token) : NameRewrite where
   call := fun t =>
     if parameters.any (·.text == t.text) then pure {t with constructorName := some t.text}
     else callName ns s t

@@ -18,14 +18,17 @@ def successors : Route → String × String
 def Input.word (x : Input) : Read String :=
   x.eval none >>= boolWord x.term.site
 
-private def Input.signed (x : Input) (other : Expr) (dst : Option String) : Read String := do
+def Input.number (x : Input) (other : Expr) (dst : Option String) : Read String := do
+  if decimals x.term then
+    if let some ty := (← dst.mapM floatPlace?).join then return ← x.eval (some (← temporary ty))
+    if (← typeFor other) == "f32" then return ← x.eval (some (← temporary "f32"))
   if let some lit := negative? x.term then
     if (← fixedDestination? dst).isSome || (← fixed (← typeFor other)) then return lit
   x.word
 
 def Input.pair (a b : Input) (dst : Option String := none) : Read (String × String) := do
-  let held ← holdBefore a.term (← a.signed b.term dst) b.term
-  let y ← b.signed a.term dst
+  let held ← holdBefore a.term (← a.number b.term dst) b.term
+  let y ← b.number a.term dst
   consumes [held]
   return (held.saved, y)
 
@@ -107,11 +110,13 @@ def Test.select (test : Test) (dst : Option String) (yes no : Nat) : Read String
 structure Term extends Input where
   test : Read Test
   branch : Decision
+  coordinates : Array Input := #[]
+  element? : Option Input := none
 
 def scalar (e : Expr) (eval : Option String → Read String) : Term :=
   let input := Input.mk e eval none
   let test := Test.nonzero input
-  ⟨input, test, fun ctx => do (← test).route ctx⟩
+  {toInput := input, test, branch := fun ctx => do (← test).route ctx}
 
 def decision (e : Expr) (branch : Decision) : Term :=
   {scalar e (materialize e.site branch) with branch}
@@ -124,7 +129,7 @@ def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : T
   let eval := fun dst => do
     if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site branch dst
     (← test).select dst 1 0
-  ⟨⟨e, eval, none⟩, test, branch⟩
+  {toInput := ⟨e, eval, none⟩, test, branch}
 
 def negation (e : Expr) (arg : Term) : Term :=
   let branch := fun ctx => arg.branch (.negate ctx)

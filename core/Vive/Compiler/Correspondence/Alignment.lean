@@ -58,6 +58,16 @@ def edges (left right : Checked) (a b : CheckedProc) (pc : Nat × Nat) :
     return []
   | none => throw (error ())
 
+theorem edges_congr {a : CheckedProc} {pc : Nat × Nat} (flags : ∀ op y z, a.code[pc.1]? = some (.step op y z) → refusal p q op = refusal p' q' op) :
+    edges p q a b pc = edges p' q' a b pc := by
+  unfold edges
+  cases hit : a.code[pc.1]? with
+  | none => rfl
+  | some ins =>
+    cases ins <;> try rfl
+    have same := flags _ _ _ hit
+    simp only [branches, same]
+
 abbrev Point (p q : Checked) (a b : CheckedProc) (i j : Nat) :=
   Reach [(0,0)] (edges p q a b) (i,j)
 
@@ -215,10 +225,13 @@ theorem Site.step (s : Site p q names a b i j) (hit : a.code[i]? = some (.step o
   · unfold branches; split <;> simp
   · unfold branches; split <;> simp_all
 
+theorem Body.calls {pc : Nat} (pair : Body p q names a b)
+    (fetch : a.code[pc]? = some (.step (.call n ts xs ws) y z)) : n ∈ names := by
+  apply pair.header.2.2.2.2
+  exact List.mem_filterMap.mpr ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? fetch),rfl⟩
+
 theorem Site.calls (s : Site p q names a b i j)
-    (hit : a.code[i]? = some (.step (.call name ts args windows) y z)) : name ∈ names := by
-  apply s.body.header.2.2.2.2
-  exact List.mem_filterMap.mpr ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? hit),rfl⟩
+    (hit : a.code[i]? = some (.step (.call name ts args windows) y z)) : name ∈ names := s.body.calls hit
 
 theorem refused (ran : runOp policy slots m op = .ok e) (fail : e.ok = false) :
     refusal p q op = true := by
@@ -238,9 +251,9 @@ theorem foreign (found : p.findProc? n = some a) (leaf : a.decl.nativeLeaf = som
   · simp only [refusal,found]; cases q.findProc? n <;> simp [leaf]
   · rfl
 
-private def canFail (a b : CheckedProc) := (.ret false : Instr) ∈ a.code ∧ (.ret false : Instr) ∈ b.code
+def canFail (a b : CheckedProc) := (.ret false : Instr) ∈ a.code ∧ (.ret false : Instr) ∈ b.code
 
-private theorem canFail.refusal (returned : canFail a b) (left : p.findProc? n = some a)
+theorem canFail.refusal (returned : canFail a b) (left : p.findProc? n = some a)
     (right : q.findProc? n = some b) : refusal p q (.call n ts args ws) = true := by
   have holds (d : CheckedProc) (hit : (.ret false : Instr) ∈ d.code) :
       d.code.any (· matches .ret false) = true :=

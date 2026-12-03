@@ -1,0 +1,112 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Logical.Ports
+import ViveProofs.Parser.Headers.Groups
+
+/-! Outputs may inherit names and types from the input section.
+    Failure places record the optional annotation before resolution. -/
+namespace ViveProofs.Parser.Headers
+open Vive.Surface (Cursor)
+open Vive.Surface.Frame (PlaceTypes)
+open Vive.Surface.Frame.Logical (Parameter FailurePlace Ports resultTypes results failures failurePlace readPorts)
+open Declarations (Series manyWhile_iff)
+
+def Results (types : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
+  if (token s).text = "->" then Groups ["!","=","<eof>"] .results types (advance s) ps t else ps = [] ∧ s = t
+
+theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := by
+  unfold Results
+  split <;> simp_all [results,accept_bind,parameters_iff]
+
+theorem Results.span (h : Results ty s ps t) : Span s t := by
+  unfold Results at h
+  split at h
+  · exact Span.advance.trans h.span
+  · rw [←h.2]; exact .refl
+
+theorem Results.valid (h : Results ty s ps t) : ∀ x ∈ ps, Grammar.Lexical.Name x.name true ∧ x.mode = "" := by
+  unfold Results at h
+  split at h
+  · exact h.valid
+  · simp [h.1]
+
+def ErrorPlace (s : Cursor) (p : FailurePlace) (t : Cursor) :=
+  ∃ u, Symbol s p.1 u ∧ ∃ v, Annotation ["=","<eof>"] u p.2 v ∧
+    t = if (token v).text = "," then advance v else v
+
+theorem errorPlace_iff : Reads failurePlace s p t ↔ ErrorPlace s p t := by
+  cases p
+  simp [failurePlace,ErrorPlace,symbol_iff,annotation_iff,accept_bind,and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨_,u,name,_,v,ty,finish,rfl,rfl⟩
+    refine ⟨u,name,v,ty,?_⟩
+    rcases finish with ⟨no,rfl⟩ | ⟨yes,rfl⟩ <;> simp_all
+  · rintro ⟨u,name,v,ty,end_⟩
+    refine ⟨_,u,name,_,v,ty,?_,rfl,rfl⟩
+    split at end_ <;> simp_all
+
+theorem ErrorPlace.span (h : ErrorPlace s p t) : Span s t := by
+  obtain ⟨_,n,_,ty,rfl⟩ := h
+  split
+  · exact (n.span.trans ty.span).trans .advance
+  · exact n.span.trans ty.span
+
+def moreError (s : Cursor) := (token s).text ≠ "=" ∧ (token s).text ≠ "<eof>"
+
+inductive Failure (s : Cursor) : List FailurePlace → Cursor → Prop
+  | absent (no : (token s).text ≠ "!") : Failure s [] s
+  | listed (kw : (token s).text = "!") (first : ErrorPlace (advance s) x u)
+      (tail : Series moreError ErrorPlace u xs t) : Failure s (x :: xs) t
+
+theorem failure_iff : Reads failures s ps t ↔ Failure s ps t := by
+  simp [failures,accept_bind,errorPlace_iff,manyWhile_iff errorPlace_iff,and_assoc,exists_and_left]
+  constructor
+  · rintro (⟨no,rfl,rfl⟩ | ⟨kw,_,_,_,first,_,tail,rfl⟩)
+    · exact .absent no
+    · exact .listed kw first tail
+  · intro h
+    cases h with
+    | absent no => exact .inl ⟨no,rfl,rfl⟩
+    | @listed x u xs _ kw first tail => exact .inr ⟨kw,x.1,x.2,u,first,xs.toArray,tail,rfl⟩
+
+theorem Failure.span (h : Failure s vals t) : Span s t := by
+  cases h with
+  | absent => exact .refl
+  | listed _ first tail => exact (Span.advance.trans first.span).trans (tail.span (fun p => p.span))
+
+theorem Failure.valid (h : Failure s vals t) : ∀ x ∈ vals, Grammar.Lexical.Name x.1 true := by
+  have first {s p t} (item : ErrorPlace s p t) : Grammar.Lexical.Name p.1 true := by
+    obtain ⟨_,n,_⟩ := item
+    exact n.2.1
+  have rest {s xs t} (seq : Series moreError ErrorPlace s xs t) : ∀ x ∈ xs, Grammar.Lexical.Name x.1 true := by
+    induction seq with
+    | stop => simp
+    | next _ item _ ih => exact List.forall_mem_cons.mpr ⟨first item,ih⟩
+  cases h with
+  | absent => simp
+  | listed _ p ps => exact List.forall_mem_cons.mpr ⟨first p,rest ps⟩
+
+def Declared (defaults : PlaceTypes) (s : Cursor) (p : Ports) (t : Cursor) :=
+  ∃ u, Groups [")"] .inputs defaults s p.declared u ∧ (token u).text = ")" ∧
+    ∃ v, Results (resultTypes defaults p.declared) (advance u) p.outputs v ∧ Failure v p.failure t
+
+theorem declared_iff : Reads (readPorts defaults) s ports t ↔ Declared defaults s ports t := by
+  cases ports
+  simp [readPorts,Declared,parameters_iff,results_iff,failure_iff,and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨_,u,ps,cl,_,v,success,_,failure,rfl,rfl,rfl⟩
+    exact ⟨u,ps,cl,v,success,failure⟩
+  · rintro ⟨u,ps,cl,v,success,failure⟩
+    exact ⟨_,u,ps,cl,_,v,success,_,failure,rfl,rfl,rfl⟩
+
+theorem Declared.span (h : Declared defaults s p t) : Span s t := by
+  obtain ⟨_,args,_,_,success,failure⟩ := h
+  exact ((args.span.trans .advance).trans success.span).trans failure.span
+
+theorem Declared.valid (h : Declared defaults s p t) :
+    (∀ x ∈ p.declared, Grammar.Lexical.Name x.name true ∧ permitted .inputs x.mode) ∧
+    (∀ x ∈ p.outputs, Grammar.Lexical.Name x.name true ∧ x.mode = "") ∧
+    (∀ x ∈ p.failure, Grammar.Lexical.Name x.1 true) := by
+  obtain ⟨_,args,_,_,success,failure⟩ := h
+  exact ⟨args.valid,success.valid,failure.valid⟩
+
+end ViveProofs.Parser.Headers

@@ -19,6 +19,9 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (Inputs)
 
+section
+variable {resources : Resources}
+
 theorem Realizes.refused (st : Realizes g f s) (ran : runOp policy s m op = .ok out)
     (no : out.ok = false) : Realizes g (result g f op false) out.slots := by
   rw [runOp_refused ran no]
@@ -29,11 +32,13 @@ theorem Realizes.refused (st : Realizes g f s) (ran : runOp policy s m op = .ok 
     At pool finish the backing cells carry the declared element type. -/
 theorem Realizes.step (forms : RecordForms g.records) (tags : WordTags g.records) (st : Realizes g f s)
     (types : HasOperands g op) (reads : Reads g f op) (store : Backing g s m op)
-    (ran : runOp policy s m op = .ok out) : Realizes g (result g f op out.ok) out.slots := by
+    (ran : runOp policy s m op = .ok out) (fresh : Fresh m op := by unfold Vive.Core.Reference.Typed.Fresh; intros; trivial)
+    (mint : Mints g m op out.ok := by unfold Vive.Core.Reference.Typed.Mints; intros; trivial) :
+    Realizes g (result g f op out.ok) out.slots := by
   cases pass : out.ok
   · exact st.refused ran pass
   cases op
-  case destination => exact st.destination types.1 ran pass store
+  case destination => exact st.destination types.1 ran pass store mint
   case scalar => simpa only [pass] using st.scalar types reads ran
   case object => exact st.objects types.1 ran pass
   case host => exact st.hostSlots forms types.1 ran pass
@@ -45,7 +50,9 @@ theorem Realizes.step (forms : RecordForms g.records) (tags : WordTags g.records
   case compactOpen | compactClose | compactNext | compactNextBack | compactKeep | compactLast =>
     exact st.cursor types reads ran pass rfl
   case borrow | borrowCell | openSlice | openSpan => exact st.views types reads ran pass rfl
-  all_goals first | exact st.simple types.1 reads ran pass rfl | cases ran
+  all_goals first | exact st.simple types.1 reads ran pass rfl fresh | cases ran
+
+end
 
 def NoPoolFinish (p : Checked) (root : String) (notes : Notes) :=
   ∀ {q pc d pool y z}, Reached p root notes q pc → q.code[pc]? ≠ some (.step (.destination (.finish d pool)) y z)
@@ -61,7 +68,7 @@ theorem preservation (forms : RecordForms p.records) (tags : WordTags p.records)
 
 /-- The slot values on every ordinary finite prefix of a concrete
     activation realize the frame derived by the typing rules. -/
-theorem prefix_typed (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem prefix_typed (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (noFinish : NoPoolFinish p root n) (lookup : p.findProc? root = some q) (inputs : Inputs p.records q.decl args)
     (supplied : Provider.Supplies p oracle (Reply p.records))
@@ -71,7 +78,7 @@ theorem prefix_typed (typed : WellTyped p root n) (dispatch : Dispatch p root n 
 
 /-- A complete return on either edge carries exactly its declared
     parameters with their physical layout, including nested payloads. -/
-theorem returns_typed (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem returns_typed (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (noFinish : NoPoolFinish p root n) (lookup : p.findProc? root = some q) (inputs : Inputs p.records q.decl args)
     (supplied : Provider.Supplies p oracle (Reply p.records))
@@ -80,7 +87,7 @@ theorem returns_typed (typed : WellTyped p root n) (dispatch : Dispatch p root n
   obtain ⟨_, active, ret⟩ := return_active typed dispatch concrete (preservation forms tags noFinish) lookup inputs supplied run
   exact active.outputs typed ret
 
-theorem reachable_typed (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem reachable_typed (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (noFinish : NoPoolFinish p root n) (lookup : p.findProc? root = some q) (inputs : Inputs p.records q.decl args)
     (run : Reachable p policy q args m proc pc slots) :
@@ -88,7 +95,7 @@ theorem reachable_typed (typed : WellTyped p root n) (dispatch : Dispatch p root
   obtain ⟨_, _, observed⟩ := Provider.Prefix.of_reachable (oracle := Provider.closed) (host := ()) run
   exact prefix_typed typed dispatch concrete forms tags noFinish lookup inputs (Provider.closed_supplies _ _) observed
 
-theorem exec_typed (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem exec_typed (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (noFinish : NoPoolFinish p root n) (lookup : p.findProc? root = some q) (inputs : Inputs p.records q.decl args)
     (run : Machine.exec p policy fuel (Machine.frame q args) [] m = .ok (.returned ok slots, mem)) :

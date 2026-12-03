@@ -31,6 +31,12 @@ theorem Matches.byteView (seen : Matches rs args a s) (typed : a[i]!.fits .bytes
   cases shape with
   | @bytes v => exact ⟨v,by simp [readByteView,held,bind,Except.bind,pure,Except.pure]⟩
 
+theorem Matches.textView (seen : Matches rs args a s) (typed : a[i]!.fits .text) :
+    ∃ v, readByteView s i = .ok v := by
+  obtain ⟨_,held,shape⟩ := seen.operand typed
+  cases shape with
+  | @text v _ => exact ⟨v,by simp [readByteView,held,bind,Except.bind,pure,Except.pure]⟩
+
 theorem traverseList (xs : List α) (s : β) {f : α → β → Result (ForInStep β)}
     (take : ∀ x ∈ xs, ∀ s, ∃ y, f x s = .ok y) :
     ∃ t, forIn xs s f = .ok t := by
