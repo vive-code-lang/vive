@@ -222,6 +222,28 @@ private theorem permitted {hint : Option Bool} {bit : Bool} (found : ∀ v, hint
   | none => simp
   | some b => simp [found b rfl]
 
+private theorem Valid.select (site : q.code[pc]? = some (.step (.select fn dst a b y n) yes no))
+    (test : t = Test.mk fn (regs.read a) (regs.read b))
+    (next : ∀ bit, ((t.known facts).getD bit == bit) →
+      Valid turn scope q yes i (regs.set! dst (regs.read (if bit then y else n))) ((t,bit)::facts) plan) :
+    Valid turn scope q pc i regs facts plan := by
+  intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known run
+  cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, false_and]
+  case release => contradiction
+  case op fetch raw tail =>
+    obtain ⟨bit,value,ok,slots⟩ := agree.select raw
+    simp only [ok,if_true] at tail
+    apply next bit (permitted (fun _ h => Option.some.inj (value.symm.trans (Test.known_sound known h))))
+      admitted tape slots (known.add value) tail
+
+private def checkSelect (visit : Visit turn scope q) (index : Nat) (regs : Registers) (facts : Facts)
+    (site : q.code[pc]? = some (.step (.select fn dst a b y n) yes no)) (goal : Protocol) :
+    Check turn scope q pc index regs facts goal := do
+  let t := Test.mk fn (regs.read a) (regs.read b)
+  let valid ← branches (fun b => (t.known facts).getD b == b) fun bit =>
+    visit yes index (regs.set! dst (regs.read (if bit then y else n))) ((t,bit)::facts) goal
+  return ⟨Valid.select site rfl valid.down⟩
+
 private def checkBranch (visit : Visit turn scope q) (index : Nat) (regs : Registers) (facts : Facts)
     (site : q.code[pc]? = some (.step op yes no)) (test : inspect regs op = some (t, updated)) (goal : Protocol) :
     Check turn scope q pc index regs facts goal := do
@@ -269,6 +291,7 @@ private def checkInstr (visit : Visit turn scope q) (pc index : Nat) (regs : Reg
   | some (.jump dst) => do
     let valid ← visit dst index regs facts goal
     return ⟨Valid.jump site valid.down⟩
+  | some (.step (.select ..) ..) => checkSelect visit index regs facts site goal
   | some (.step (.call _ _ _ []) ..) => checkCall visit index regs facts site goal
   | some (.step ..) => checkOp visit index regs facts site goal
   | _ => .error s!"PC {pc}: missing instruction or Core fault"
