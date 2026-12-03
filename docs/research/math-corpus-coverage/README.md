@@ -1,13 +1,24 @@
 # Math corpus coverage and Vive design experiments
 
-Snapshot: November 25, 2026. This expands the [initial Vive research review](../ai-assisted-verification.md) from selected sources to an item-by-item reading record. The most useful changes are **better evidence for existing semantics**, not a new mathematical runtime. Start with a read-only Core report that preserves facts tied to a particular predecessor and descriptor, and a read-only Surface query that explains which argument supplied an outgoing owner. Test an optional `from` assertion only if the query exposes an actual repair gap.
+The November 25, 2026 reading record covers 1,061 items from the pinned OpenAI math and Google Cogentic releases. The review asked which methods could help Vive explain a compiler decision or test it independently. Follow a [proposal](proposals.md) to see the motivating question, then use the [pilot guide](experiments.md#replay-a-pilot) to find a fixture, run the check and inspect its scope. The [Surface](../../../surface/spec/SPEC.md) and [Core](../../../core/spec/SPEC.md) references describe the language rules in the current checkout.
 
-- [Surface and Core experiments](proposals.md): six candidates, rule IDs, counterexamples, controls and promotion gates.
-- [Implemented pilots](experiments.md): frontier, owner origin, refusal expansion, scatter publication, decision receipts, explicit wide arithmetic, lookup refresh, selected loop motion, signed predicate validation, and scalar return drafts.
-- [Corrections and formalization limits](evidence.md): source states that must survive any reuse.
-- [Related AI, verification and compiler work](related.md): the primary-source reading record for the earlier review's lab bibliography plus relevant follow-ups.
-- [Indexed manuscripts](manuscripts.tsv) and [companion resources](artifacts.tsv): searchable UTF-8 tab-separated ledgers, with one note and limitation per source.
-- [Surface and Core follow-ups](../../surface-core-plan.md#research-follow-ups-after-the-bounded-pilots): concrete studies and rejection gates drawn from additional primary sources.
+## Follow a question from source to experiment
+
+| If you want to… | Start here |
+| --- | --- |
+| Find the passage that motivated a proposal | Search the [manuscript ledger](manuscripts.tsv) and [companion ledger](artifacts.tsv) by title, publisher family or item ID. Each row includes a source URL, locator, description and limitation. |
+| Check the status of an edition or a Lean claim | Read the [correction and formalization notes](evidence.md) alongside the ledger’s `edition` and `formalization` fields. |
+| Understand how the mathematical method applies to a compiler | Read the [six proposed experiments](proposals.md). Each names an existing rule, a counterexample and an observation that would rule out the change. The [original review](../ai-assisted-verification.md) and [related work](related.md) describe the sources behind those choices. |
+| Replay a result | Use the [pilot selector](experiments.md#replay-a-pilot). For example, the [branch controls](experiments.md#frozen-decision-controls) pair a span with its read index on each incoming edge and check whether all branches have room for four bytes. |
+| Find the next decision | Consult the [Surface and Core plan](../../surface-core-plan.md#research-follow-ups-after-the-bounded-pilots) for the remaining questions and their controls. |
+
+For example, from the repository root, find the indexed manuscript `O730` in the tab-separated ledger.
+
+```sh
+rg '^O730\t' docs/research/math-corpus-coverage/manuscripts.tsv
+```
+
+The row belongs to family `337`. Use its `source_url` and `locator` to read the passage. Check `related_ids` for other editions and `scope_or_limit` before citing the mathematical claim. The `vive_disposition` field records how the reviewers assessed its relevance.
 
 ## What was read
 
@@ -35,15 +46,18 @@ The OpenAI source is [`openai/math@3344da59991ed94f9ba711217b29c1d760badfa6`][op
 
 ## What to take into Vive
 
-| Priority | Surface/Core experiment | Evidence that could stop it |
-| --- | --- | --- |
-| 1 | Core read-only frontier report: retain correlations for exact predecessor edges, SSA lengths and actual descriptors. | An independently reachable predecessor is lost, or current interval/difference analysis already covers the useful cases. |
-| 1 | Surface read-only origin/refusal query, then optionally test `Refused(owner from request)`. | It selects a same-layout owner from the wrong argument, or merely adds spelling without improving independently graded repairs. |
-| 2 | Replace sprawling refusal output with a short, expandable checked cause. Meter complete tasks, including failed retrieval/repair. | It recommends a bad edit, removes a live duty, or loses against full context once retrieval and retries are charged. |
-| 2 | Validate one group's observable prefix on failure, not just final bytes. | A duplicate, early, or out-of-order publication passes the frozen observer despite an admitted consumer being able to see it. |
-| 3 | Test receipts with positive and negative dependencies, then a separate exact numeric library case. | Adding an eligible shadowing declaration leaves a stale hit, or exact arithmetic accidentally removes an intermediate narrow trap. |
+The original review prioritized the following questions. Each linked pilot reports what happened when the researchers tried the idea on a small fixture. Use the stopping condition to judge whether the result supports a broader change.
 
-Read the [current Surface](../../../surface/spec/SPEC.md) and [Core](../../../core/spec/SPEC.md) specifications together before touching either. No normative specification, public grammar, ABI, checker default, library, or measured performance changes in this review. Several sources are valuable precisely because their goals do **not** transfer: asymptotic factoring and fixed-characteristic logarithms do not justify a crypto change; algebraic circuit bounds do not imply Boolean complexity or compiler-speed bounds; a game solver is not a scheduler. See the [initial review](../ai-assisted-verification.md#google-research-the-november-25-papers) for the exact Google assumptions.
+| Original priority | Question and pilot | What would stop the proposed change? |
+| --- | --- | --- |
+| 1 | Can a [Core report](experiments.md#run-the-reports) preserve the relationship between an incoming edge, the descriptor it selects and the length at that point? | It loses a reachable predecessor, or existing interval and difference analysis already proves the useful cases. |
+| 1 | Can a [Surface query](experiments.md#observed-results) identify which argument supplied a returned owner? | It selects an owner from the wrong argument when two owners share a layout. An optional `from` assertion would need evidence that it improves independently graded repairs. |
+| 2 | Can a [short refusal diagnostic](experiments.md#expand-a-refusal-diagnosis-without-choosing-a-repair) reveal more context on demand? | It omits a live duty or suggests an incorrect edit. Compare complete repair tasks, including failed retrievals and retries, with giving the agent full context at the start. |
+| 2 | Can a [scatter check](experiments.md#observe-publication-around-a-grouped-scatter-refusal) catch an incorrect write before a refusal? | A duplicate, early or out-of-order write visible to a caller passes the observer. |
+| 3 | Can a [cached decision](experiments.md#revalidate-a-closed-decision-receipt) track both the declarations present and the ones absent at lookup? | Adding an eligible declaration that shadows the old one yields a stale answer. |
+| 3 | When is [wide arithmetic](experiments.md#qualify-explicit-wide-arithmetic-at-the-boundary) useful at a numeric boundary? | A transformation silently removes a narrow trap that the original program could observe. |
+
+The [source review](../ai-assisted-verification.md#google-research-the-november-25-papers) gives the assumptions behind the Google results. Transferring a method requires a separate Vive argument about the relevant semantics and a control that can detect failure. For example, an algebraic circuit bound concerns a specific arithmetic model. A compiler-speed claim would require a workload and measurements on the compiler itself.
 
 [openai]: https://github.com/openai/math/tree/3344da59991ed94f9ba711217b29c1d760badfa6
 [google]: https://github.com/google-research/google-research/tree/ff7ba34ff3028a22bd7ff3b7a89b6fdcc306b690/cogentic_research_papers

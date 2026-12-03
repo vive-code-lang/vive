@@ -1,10 +1,40 @@
 # Bounded Core and Surface pilots
 
-The first two [research proposals](proposals.md) inspect current checked programs.
-The later pilots test diagnosis expansion, native publication order, reuse of
-one checked decision, and explicit numeric boundaries. None changes grammar,
-admission, optimization selection, or ABI. A report is not proof or permission
-to erase a guard.
+These pilots exercise possible improvements to Core and Surface. The early studies ask what a checked program can tell us about a byte access or an owner. Later studies test optimizer decisions, cached answers, signed arithmetic, and ways to help an agent repair a rejected edit. Each section names its control, revision and result. For the original hypotheses and decisions that would rule them out, see the [six proposals](proposals.md).
+
+## Replay a pilot
+
+From the repository root, use the [pinned Core toolchain](../../../core/README.md#try-it), Python 3.11 or newer, and a host Clang with its C headers and linker on `PATH`. The native controls below were developed on x86-64 Linux. Build the Lean imports once.
+
+```sh
+cd core
+lake build +FrontendMain +SurfaceMain +NativeMain \
+  +Vive.Surface.Authoring.OwnerOrigin +Vive.Core.Reference.WorkerExecution
+```
+
+Choose a script from the table and set `pilot` to its filename. Run the block from `core/`. Each script accepts the path to the Lean executable and uses temporary files for its own controls. Setting `LEAN_PATH` supplies the built imports while leaving the host Clang first on the shell’s search path. Running the whole script through `lake env` can select the Clang bundled with Lean, which may lack the headers needed to compile Vive’s generated C.
+
+```sh
+pilot=check_experiments.py
+lean_bin="$(lean --print-prefix)/bin/lean"
+imports=$(lake env printenv LEAN_PATH)
+LEAN_PATH="$imports" python3 -B "../docs/research/math-corpus-coverage/$pilot" "$lean_bin"
+```
+
+The default script reports ten Core and nine Surface comparisons between reference and native execution. Append `core` or `surface` after `"$lean_bin"` to run one half. A successful replay of any script exits 0 and prints its observations. The recorded counts and timings below belong to their named revisions.
+
+| Question | Script | Read the result |
+| --- | --- | --- |
+| Does each incoming branch have room for a four-byte read? Which argument supplied a returned owner? | [check_experiments.py](check_experiments.py) | [Branch and owner controls](#observed-results) |
+| Which live owner blocks a transfer on a refusal path? | [check_refusal_evidence.py](check_refusal_evidence.py) | [Expand the diagnostic](#expand-a-refusal-diagnosis-without-choosing-a-repair) |
+| Which destination writes are visible when grouped scatter refuses? | [check_commit_prefix.py](check_commit_prefix.py) | [Publication order](#observe-publication-around-a-grouped-scatter-refusal) |
+| Which edits invalidate a previously computed answer? | [check_decision_receipt.py](check_decision_receipt.py) | [Decision reuse](#revalidate-a-closed-decision-receipt) |
+| Which operations trap before a result can be narrowed? | [check_wide_arithmetic.py](check_wide_arithmetic.py) | [Wide arithmetic](#qualify-explicit-wide-arithmetic-at-the-boundary) |
+| What happens to a failed lookup when an import points to a different module? | [check_lookup_refresh.py](check_lookup_refresh.py) | [Lookup refresh](#refresh-a-missing-surface-lookup-after-retargeting) |
+| Does moving an expression preserve its value and the paths on which it runs? | [check_motion_placement.py](check_motion_placement.py) | [Loop motion](#validate-the-selected-core-motion-plan) |
+| Does a lowered comparison agree with signed `>` on the original operands? | [check_signed_predicate.py](check_signed_predicate.py) | [Signed predicate](#qualify-a-signed-predicate-against-its-checked-export) and [shared frame proof](#prove-the-generated-shared-signed-reference-frame) |
+
+The Surface editing experiments have their own fixtures, model trials and replay instructions. Start with [previewing a return](#preview-a-scalar-surface-return-without-executable-holes) for repair trials or [localizing failures](#localize-independent-surface-return-failures) for independent diagnostics.
 
 ## Frozen decision controls
 
@@ -22,17 +52,15 @@ The experiments cover bounded acyclic projections only. The Core body and select
 
 ## Run the reports
 
-From `core/`, with the repository's pinned toolchain:
+To inspect one case from each of the first two pilots, [build the imports](#replay-a-pilot) and run both reports from `core/`. The first report returns `allFit: false` because the shorter span has only one byte left. The second reports `same-input` for the selected argument and payload field.
 
 ```sh
-lake build +FrontendMain +SurfaceMain +Vive.Surface.Authoring.OwnerOrigin
 lake env lean --run -- FrontendMain.lean opt inspect \
   tests/integration/checked_optimizer/frontier.vive crossed \
   --through frontier --at bytes.read --json
 lake env lean --run -- tools/OwnerOrigin.lean \
   ../surface/tests/context/owner-origin/source.vive \
   ../surface/tests/context/owner-origin/provider.vive run 18:28 20:21
-lake env python3 -B ../docs/research/math-corpus-coverage/check_experiments.py lean
 ```
 
 Core reports the checked predecessor and outcome, reaching descriptor definition,
@@ -84,14 +112,15 @@ reports the complete live stack for this rejection (at most eight duties),
 in innermost-first order. Generated bindings and temporary duties are not
 silently discarded: they make this diagnosis unsupported.
 
-From `core/` with the pinned Lean and the imports built:
+After [building the imports](#replay-a-pilot), run the example from `core/`.
 
 ```sh
-lake env lean --run -- tools/OwnerRefusal.lean SOURCE PROVIDER
-lake env lean --run -- tools/OwnerRefusal.lean SOURCE PROVIDER --expand RECEIPT
-lake env python3 ../docs/research/math-corpus-coverage/check_refusal_evidence.py \
-  "$(lake env which lean)"
+case_dir=../surface/tests/context/owner-origin
+lake env lean --run -- tools/OwnerRefusal.lean \
+  "$case_dir/refusal-evidence.vive" "$case_dir/provider.vive"
 ```
+
+The returned JSON has `status` set to `explained`. Run the same command again with `--expand` followed by the value of its `receipt` field. The expanded report names the held `inner` and selected `outer` bindings. The [pilot script](check_refusal_evidence.py) also edits the caller and provider to check when a receipt becomes stale.
 
 Expansion rechecks instead of trusting the receipt. The address binds
 captured Source and provider closures, their selections, the normal
@@ -118,11 +147,7 @@ and group authorization decisions. Store order is compared exactly on
 scalar paths and within each row; only rows of a fully authorized,
 disjoint group may be reordered in the comparison.
 
-```sh
-# From core/ with the pinned Lean, built imports, and Clang on PATH.
-lake env python3 ../docs/research/math-corpus-coverage/check_commit_prefix.py \
-  "$(lake env which lean)"
-```
+For the [replay](#replay-a-pilot), select `check_commit_prefix.py`.
 
 `check_commit_prefix.py` exited 0 at base `d8cdd2042` plus this pilot:
 five Reference controls, 20 untouched native endpoint checks and 20
@@ -198,13 +223,7 @@ ELFs were 14,688-15,112 bytes; one compile/link sample per treatment was
 deployments or a performance comparison. Keep explicit conversions and
 the trap/refusal controls; no implicit widening or new arithmetic syntax.
 
-Run both focused checks from `core/` with the pinned Lean 4.19.0 imports
-built and Clang on `PATH`:
-
-```sh
-lake env python3 -B ../docs/research/math-corpus-coverage/check_decision_receipt.py "$(lake env which lean)"
-lake env python3 -B ../docs/research/math-corpus-coverage/check_wide_arithmetic.py "$(lake env which lean)"
-```
+For the [replay](#replay-a-pilot), select `check_decision_receipt.py` or `check_wide_arithmetic.py`.
 
 The local replay rebuilt 514 Lean modules from matching sources and reused
 59 source-matched imports. The counts above describe the focused controls,
@@ -273,13 +292,7 @@ control flow, general termination or the C compiler. The modeled checks
 are not a Lean refinement theorem; the trace is not a trace of untouched
 machine code. No new optimization or compiler fallback was installed.
 
-Reproduce from `core/` with the pinned Lean imports built on Linux and Clang
-on `PATH`:
-
-```sh
-lake env python3 -B ../docs/research/math-corpus-coverage/check_lookup_refresh.py "$(lake env which lean)"
-lake env python3 -B ../docs/research/math-corpus-coverage/check_motion_placement.py "$(lake env which lean)"
-```
+For the [replay](#replay-a-pilot), select `check_lookup_refresh.py` or `check_motion_placement.py`.
 
 The final checks ran on base `bc0b2c186` plus these pilots, pinned Lean
 4.19.0 and Clang 18.1.8 on x86-64 Linux. The source-matched replay exited 0
@@ -332,11 +345,7 @@ exact boolean/word observations. The broader Codex attempt timed out; the
 focused review returned concrete findings. No syntax, ABI, optimizer
 selection or paired-specification change follows.
 
-Reproduce from `core/` with the pinned Lean imports built and Clang on `PATH`:
-
-```sh
-lake env python3 -B ../docs/research/math-corpus-coverage/check_signed_predicate.py "$(lake env which lean)"
-```
+For the [replay](#replay-a-pilot), select `check_signed_predicate.py`. This script also exercises the later proof controls below.
 
 ### Connect checked predicate sites to Reference steps
 
