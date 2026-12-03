@@ -149,6 +149,35 @@ run_cmd
   if (Marked.Counted.certify {source with fn := {source.fn with decl}} ws.graph proc).isOk then
     throwError "accepted an iteration without the consuming close"
 
+  -- The imported product nests two owners under a variant. Its trap
+  -- after unpacking must settle the right-hand field first.
+  for name in ["throughPair","throughBatch","settleBatch","finishPair"] do
+    let some q := file.program.procs.find? (·.decl.sourceName == name) | throwError "missing aggregate worker"
+    let cert ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog q.decl.name)
+    if name != "settleBatch" then continue
+    let proc := cert.proc
+    let mut tested := false
+    for instr in proc.code do
+      let .step (.unpack _ [_,left,right]) j _ := instr | continue
+      let some (.step (.call n ts [actual] ws) y b) := proc.code[j]? | continue
+      if actual != right || left == right then continue
+      let wrong := proc.code.set! j (.step (.call n ts [left] ws) y b)
+      if (Marked.Body.certify cert.toSelection.source (proc.withCode wrong) (some cert.graph)).isOk then
+        throwError "accepted earlier owning field as the first trap finalizer argument"
+      tested := true
+    unless tested do throwError "missing reversed product cleanup"
+
+  for client in ["call-returns","result-propagation"] do
+    let path := "../../surface/tests/records/owned-wrappers/" ++ client ++ "/source.vive"
+    let wrapper ← Coverage.loadFile path (some "../../core/std/owned_vector.vive")
+    let .client catalog := wrapper.evidence | throwError "missing wrapper provider"
+    discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody wrapper.program catalog "run")
+
+  let baseTicket := "../../surface/tests/resources/commit-ticket/"
+  let ticket ← Coverage.loadFile (baseTicket ++ "program.vive") (some (baseTicket ++ "provider.vive"))
+  let .client catalog := ticket.evidence | throwError "missing ticket provider"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody ticket.program catalog "run")
+
   -- The vendored Deque client holds two nested iterator loans while
   -- acquiring scratch through a helper. On Err the worker releases
   -- inner, outer and the shared parent adapter before finalizing scratch.

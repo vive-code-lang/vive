@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Marked.Outcome
+import Vive.Compiler.Correspondence.Marked.Unwind
 
 /-!
 # The point where the source starts cleanup
@@ -26,12 +26,14 @@ inductive Exit where
   | success (v : Atom)
   | output (values : List Binding)
   | again (values : List Binding)
+  | unwind (site : Surface.Site) (cause : Cause) (work : Unwind)
   | cleanup (site : Surface.Site) (cause : Cause) (pending : List Duty) (mode : Failure Atom)
 
 def Exit.protocol (ports : Ports) (i : Nat) : Exit → Protocol
   | .output values => .returns true values
   | .again values => .again values
   | .success v => .returns true (ports.outputs true v)
+  | .unwind _ _ work => work.protocol
   | .cleanup _ _ pending mode => settle ports i pending mode
 
 /-- Control before a source return or cleanup. The conditional branches
@@ -103,6 +105,7 @@ def Disposition (env : Tape) (ports : Ports) (calls : List Exchange) (ok : Bool)
   | .again _ => False
   | .output values => calls = [] ∧ ok = true ∧ Fits env values out
   | .success value => calls = [] ∧ ok = true ∧ ports.Written true (value.value env) out
+  | .unwind _ _ work => ok = false ∧ ∃ owners, work.active env = some owners ∧ Finalized owners calls
   | .cleanup _ _ pending mode =>
     let live := pending.map (·.held env)
     Finalized live calls ∧ ∀ initial, HasError env mode initial → ReadableReplies live calls →
@@ -118,6 +121,7 @@ theorem disposition (ok_ : Accepts env ok out (Exit.protocol ports i stop) calls
   | success atom =>
     cases ok_ with
     | returns same => exact ⟨rfl,rfl,ports.written same⟩
+  | unwind _ _ _ => exact Unwind.finalized ok_
   | cleanup site why pending mode =>
     exact ⟨ok_.finalized, fun _ initial readable => publishes ok_ current initial readable⟩
 

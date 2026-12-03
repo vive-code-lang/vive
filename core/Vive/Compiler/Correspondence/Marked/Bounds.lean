@@ -53,6 +53,13 @@ private theorem guarded_upper (test : Test.value ⟨.le, x, .literal m⟩ env = 
   cases v <;> simp [IR.Cmp.eval] at test
   exact ⟨_, e, test⟩
 
+private theorem equal_upper (test : Test.value ⟨.eq, x, .literal m⟩ env = some true) : Upper env x m.toNat := by
+  cases e : x.value env <;> simp [Test.value, Atom.word?, e, Atom.value] at test
+  rename_i v
+  cases v <;> simp [IR.Cmp.eval] at test
+  cases test
+  exact ⟨_,e,Nat.le_refl _⟩
+
 private def tighter (l r : Option (Limit fs a)) :=
   match l, r with
   | some x, some y => if x.val ≤ y.val then l else r
@@ -71,6 +78,10 @@ private def upperFact (facts : Facts) (a : Atom) : Option (Limit facts a) :=
         tighter (more ⟨.le, lhs, .literal m⟩ true)
           (some ⟨m.toNat, fun _ valid => same ▸ guarded_upper (List.forall_mem_cons.mp valid).1⟩)
       else more ⟨.le, lhs, .literal m⟩ true
+    | ⟨.eq, lhs, .literal m⟩, true =>
+      if same : lhs = a then
+        some ⟨m.toNat, fun _ valid => same ▸ equal_upper (List.forall_mem_cons.mp valid).1⟩
+      else more ⟨.eq, lhs, .literal m⟩ true
     | t, b => more t b
 
 private def ceiling (op : IR.Bin) (x y : Nat) :=
@@ -171,7 +182,25 @@ private theorem Upper.not_lt (left : Upper env a x) (fit : x ≤ n.toNat) :
   have no : ¬ n < w := by rw [UInt64.lt_iff_toNat_lt]; omega
   simp [Test.value, Atom.word?, value, Atom.value, IR.Cmp.eval, no]
 
+/-- Discriminants are exclusive even when the source tests its arms
+in a different order from the physical carrier. -/
+private theorem mismatch (found : Test.value ⟨.eq,a,.literal k⟩ env = some true) (other : k ≠ n) :
+    Test.value ⟨.eq,a,.literal n⟩ env = some false := by
+  cases value : a.word? env <;> simp [Test.value, value, IR.Cmp.eval] at found ⊢
+  simp [Atom.word?,Atom.value] at found ⊢
+  rw [found]
+  exact other
+
+private def otherTag (facts : Facts) (a : Atom) (n : UInt64) :=
+  facts.findSome? fun
+    | (⟨.eq,b,.literal k⟩,true) => if a == b && k != n then some k else none
+    | _ => none
+
 private def excluded (fs : Facts) : (t : Test) → Option (PLift (∀ env, Holds env fs → t.value env = some false))
+  | ⟨.eq,a,.literal n⟩ => do
+    let k ← otherTag fs a n
+    if hit : k ≠ n ∧ fs.lookup (Test.mk .eq a (.literal k)) = some true then
+      return ⟨fun _ ok => mismatch (known_fact ok hit.2) hit.1⟩ else none
   | ⟨.lt, .literal n, a⟩ => do
     let lim ← upper fs a
     if atEnd : lim.val ≤ n.toNat then return ⟨fun env valid => (lim.property env valid).not_lt atEnd⟩ else none
