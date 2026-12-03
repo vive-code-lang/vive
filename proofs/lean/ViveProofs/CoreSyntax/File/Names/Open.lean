@@ -87,7 +87,18 @@ theorem admits (clear : s.current = none) (step : s.header types line = .ok t) :
     intro _ hit _
     cases Option.some.inj hit
     exact .inr ⟨frame,same⟩
-  case h_5 | h_6 =>
+  case h_6 =>
+    rename_i args words
+    obtain ⟨p,_,done⟩ := Vive.Core.Result.bind_ok step
+    cases done
+    refine ⟨?_,fun _ mem _ => mem⟩
+    intro _ hit proc
+    cases Option.some.inj hit
+    have key := signatureTag (d := {base with procedure := some p}) types rfl (k := "asm") (congrArg List.head? words) (by simp)
+    have tag := proc.head
+    rw [key] at tag
+    simp at tag
+  case h_5 =>
     cases step
     refine ⟨?_,fun _ mem _ => mem⟩
     intro _ hit proc
@@ -114,4 +125,3 @@ theorem opening (clear : s.current = none) (step : s.header types line = .ok t) 
   exact ⟨fun d hit proc => (first d hit (.inl proc)).procedure proc,fun d mem proc => old d mem (.inl proc)⟩
 
 end ViveProofs.CoreSyntax.File.Names
-
