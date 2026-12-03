@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Body.Expression
 import Vive.Compiler.Correspondence.Marked.Body.Transfer
+import Vive.Compiler.Correspondence.Marked.Body.Loop
 
 /-! Interpret ownership-relevant source effects before lexical lowering.
 Branches select their own scopes. Both an explicit error and a propagated
@@ -31,6 +32,8 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
   | .usingOwner pol name e => use c pol name e
   | .bind n _ e => bindName n (← eval c e)
   | .assign n e => assign n.text (← eval c e)
+  | .transfer tok => loopTransfer tok.text
+  | .count name endpoint body => counted c name endpoint.site (← eval c endpoint) (block c body.toList)
   | .assignField n name e =>
     let value ← eval c e
     assign n.text (← setField c.types name.text (← lookup n.text) value)
@@ -50,7 +53,7 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
           break
       unless hit do missing "missing Result arm"
   | _ => missing s!"unsupported statement on line {st.site.line}"
-  block c tail
+  if (← current).motion == .ordinary then block c tail
 termination_by sizeOf stmts
 decreasing_by
   all_goals simp_wf
@@ -59,6 +62,7 @@ decreasing_by
     | have := listSize failure; omega
     | have := listSize y; omega
     | have := listSize n; omega
+    | have := listSize body; omega
     | obtain ⟨⟨x, y, body⟩, mem⟩ := arm
       have := listSize body
       have sm := Array.sizeOf_lt_of_mem (Array.mem_toList_iff.mp mem)

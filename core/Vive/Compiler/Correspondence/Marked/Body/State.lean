@@ -13,7 +13,12 @@ inductive Datum where
   | packed (ty : Surface.Ty) (lanes : List Atom)
   deriving Inhabited
 
+inductive Motion where
+  | ordinary | nextIteration | finish
+  deriving BEq
+
 structure State where
+  motion : Motion := .ordinary
   index : Nat := 0
   names : List (String × Key) := []
   vars : Surface.SiteMap Datum := {}
@@ -64,9 +69,11 @@ def assign (name : String) (v : Datum) : Action Unit := do
   changeState fun s => {s with vars := s.vars.insert key v}
 
 def inScope (body : Action α) : Action α := do
-  let names := (← current).names
+  let before ← current
   let v ← body
-  changeState fun s => {s with names}
+  unless (← current).pending.all (fun (key, _) => (before.pending.lookup key).isSome) do
+    missing "a marked owner escapes its lexical block"
+  changeState fun s => {s with names := before.names}
   return v
 
 def word : Datum → Action Atom

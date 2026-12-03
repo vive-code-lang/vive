@@ -46,7 +46,8 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) : Value :=
     ["Vive.Compiler.Correspondence.Marked.Body.Certificate.execution",
      "Vive.Compiler.Correspondence.Marked.Body.Evaluates.unique",
      "Vive.Compiler.Correspondence.Marked.Body.Responds.disposition",
-     "Vive.Compiler.Correspondence.Marked.Body.fits_exact"]
+     "Vive.Compiler.Correspondence.Marked.Body.fits_exact",
+     "Vive.Compiler.Correspondence.Marked.Body.iteration"]
     ["Direct calls arise from the resolved source in lexical order, with the expected arguments. Their replies determine the branch and the value of each edited owner",
      "A propagation or explicit error starts cleanup with the owners remaining after operand evaluation and transfer",
      "Each remaining marked owner reaches its designated finalizer exactly once in reverse acquisition order. A refusing replace terminal supplies the next error",
