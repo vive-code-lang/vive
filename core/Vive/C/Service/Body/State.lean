@@ -29,6 +29,7 @@ def Buffer.get (buf : Buffer) (i : Nat) : Option UInt64 := do
 
 inductive Datum where
   | word (bits : UInt64)
+  | bytes (data : Array UInt8)
   | owner (address : Option Nat)
   deriving Repr
 
@@ -41,6 +42,7 @@ def prepare : InitialSlot → Datum
   | .owner => .owner none
 
 def Datum.hasType : Datum → Mapped.Body.CType → Bool
+  | .bytes _,.text => true
   | .owner _,.owner | .word _,.word => true
   | _,_ => false
 

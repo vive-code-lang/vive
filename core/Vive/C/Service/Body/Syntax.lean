@@ -23,6 +23,7 @@ inductive Banks where
 
 inductive Actual where
   | reference (i : Nat)
+  | read (i : Nat)
   | value (term : Expr)
   deriving DecidableEq, Repr
 
@@ -99,11 +100,17 @@ inductive Allocation where
   | grow
   deriving DecidableEq, Repr
 
+inductive ByteOp where
+  | length (src dst : Nat) (next : String)
+  | load (src dst : Nat) (index : Expr) (yes : String) (no : Option String)
+  deriving DecidableEq, Repr
+
 inductive Last where
   | ret (code : Int)
   | raw (block : Scalar.Fragment)
   | invoke (call : Call)
   | fork (site : Fork)
+  | bytes (op : ByteOp)
   | test (req : Request) (yes no : String)
   | allocate (bank dst : Nat) (words : Expr) (mode : Allocation) (yes no : String)
   | access (op : Mapped.Owners.Operation)
@@ -123,6 +130,7 @@ structure Function where
   banked : Bool
   privateRows : Nat := 0
   reserved : Bool := false
+  literals : List (Nat × Array UInt8) := []
   deriving DecidableEq, Repr
 
 abbrev Definitions := List Function

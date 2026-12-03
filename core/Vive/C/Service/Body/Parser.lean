@@ -13,12 +13,12 @@ open Scalar (Tokens Token)
 open Scalar.Parser (Declarations)
 
 private def quoted : List String → Option Tokens
-  | [code] => Scalar.Lexer.tokenize code
-  | code::decimal::args => do
-    let xs ← Scalar.Lexer.tokenize code
-    let n ← decimal.toNat?
-    guard (toString n == decimal)
-    return xs ++ [.symbol ("\"" ++ decimal ++ "\"")] ++ (← quoted args)
+  | [code] => tokenize code
+  | code::raw::args => do
+    let xs ← tokenize code
+    let field := "\"" ++ raw ++ "\""
+    guard (raw.toNat?.any (toString · == raw) || (octets field).isSome)
+    return xs ++ [.symbol field] ++ (← quoted args)
   | _ => none
 
 def lex (text : String) : Option Tokens := do
@@ -41,14 +41,15 @@ private def labels (read : Parse Block) : Nat → Tokens → Option (List (Strin
   | 0,_ => none
 
 private def worker (helpers : List Trampoline) (tokens : Tokens) : Option Function := do
-  let (h,_) ← header tokens
+  let (h,.symbol "{" :: tail) ← header tokens | none
+  let (_,literals,_) := locals tail.length tail
   guard (!h.reserved)
   let tokens := .name "static" :: .name "inline" :: (← linkage tokens)
   let read := fun vs ts => forkBlock helpers vs ts <|> block vs ts
   let w ← Scalar.Parser.readFunction decls (fun vs ts => (labels (read vs) ts.length ts).map ([],·)) "" (lex := fun _ => some tokens)
   guard (w.name.startsWith "vv_p_" && decide (w.vars.map Variable.slot).Nodup)
-  guard (w.vars.all (fun v => v.ty == .word || v.ty == .owner))
-  return {symbol := w.name,proc := w,signed := h.signed,banked := h.banked}
+  guard (w.vars.all (fun v => Types.supports v.ty))
+  return {symbol := w.name,proc := w,signed := h.signed,banked := h.banked,literals}
 
 private def first (level : Nat) (seen : Tokens) : Tokens → Option (Tokens × Tokens)
   | [] => none
