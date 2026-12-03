@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Scheduler
 import Vive.Analysis.Flow
+import Vive.Compiler.Optimization.Arguments
 
 /-! A bit of information per physical bank suffices to identify
 an empty restore. An unsuccessful restore clears that bank's mark
@@ -15,6 +16,7 @@ structure Methods where
   signatures : List (String × Nat) := []
   mark : String → Mask := fun _ => []
   fixed : Bool := false
+  worker : String → Worker := Worker.ordinary
   mayReturn : String → Bool → Bool := fun _ _ => true
 
 abbrev Methods.bound (m : Methods) (q : CheckedProc) := m.mark q.decl.name

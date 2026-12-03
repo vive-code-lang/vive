@@ -59,11 +59,12 @@ theorem locals (h : Correspondence.Link.SameFrame c.decl d.decl) : c.decl.locals
   simpa using congrArg Array.size h.2.2.2.2
 
 theorem Match.enter (h : Match env policy a.proc b.proc pc full s ls rs) (passed : Inward args full (env.bound d))
+    (installed : Correspondence.Frame.Homes.Holds (env.worker d.decl.name).seed (entrySlots c (actuals s args)))
     (layout : Correspondence.Link.SameFrame c.decl d.decl) (arity : c.decl.args.length = args.length) :
     Match env policy c d 0 (env.bound d) (entrySlots c (actuals s args))
       (privateBanks w (child ls args) c.decl.locals.length).1 (privateBanks w (child rs args) c.decl.locals.length).1 := by
   have width : (entrySlots c (actuals s args)).size = c.decl.slots.length := by simp [entrySlots,actuals,Proc.slots,arity]
-  refine ⟨.entry,width,?_,private_keys (child_keys h.same),h.fresh.child passed,_,?_,.entry⟩
+  refine ⟨.entry,width,?_,private_keys (child_keys h.same),h.fresh.child passed,_,?_,installed,.entry⟩
   · simp [entrySlots,actuals,privateBanks,child_size]
   · rw [width]; simp [Proc.slots,layout.1,locals layout]
 

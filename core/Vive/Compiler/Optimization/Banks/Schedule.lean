@@ -49,7 +49,7 @@ theorem Tree.steady (fixed : env.fixed = true) (linked : Linked p q env) (tree :
       cases rejoin cut _ _ with
       | error => exact .error
       | ok =>
-        rw [same.1,same.2.1,arrive same (by assumption) (by assumption)]
+        rw [same.1.2,same.2.1.2,arrive same (by assumption) (by assumption)]
         apply Couple.tree
         refine Tree.next path (prior.rejoin fixed site binds ?_ ?_ ?_ ?_) <;> assumption
     all_goals first | exact updateL | exact updateR | split <;> assumption

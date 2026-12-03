@@ -29,7 +29,7 @@ theorem Prior.width (h : Prior p policy q pc s) : s.size = q.decl.slots.length :
 
 theorem Prior.holds (h : Prior p policy q pc s) : Optimization.Holds (readings p q pc) s := by
   obtain ⟨_,arity,init,path⟩ := h
-  exact observations path arity init
+  exact observations path arity init (by simp [Correspondence.Frame.Homes.Holds])
 
 theorem Prior.scheduled (h : Prior p policy q pc s) (site : q.code[pc]? = some (.step op y n))
     (ok : Provider.Observed q.decl op s exit t) : Prior p policy q (if exit then y else n) t :=

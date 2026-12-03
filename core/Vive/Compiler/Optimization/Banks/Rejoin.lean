@@ -20,15 +20,15 @@ def joinedSlots (s : Slots) (f : Parallel.Site) (xs ys : Slots) :=
 def joinedRows (banks : Rows) (f : Parallel.Site) (left right : Rows) :=
   reassign (reassign banks f.left.slots left) f.right.slots right
 
-theorem Past.rejoin (h : Past policy c pc s) (site : Parallel.site c pc = .ok f) :
-    Past policy c (f.continuation lp rp) (joinedSlots s f xs ys) := by
-  refine Interleaving.replayJoin (trace := Past policy c) site ?_ ?_ ?_
+theorem Past.rejoin (h : Past env policy c pc s) (site : Parallel.site c pc = .ok f) :
+    Past env policy c (f.continuation lp rp) (joinedSlots s f xs ys) := by
+  refine Interleaving.replayJoin (trace := Past env policy c) site ?_ ?_ ?_
   · intro _ _ gate
     exact h.step (.scheduled gate .gate)
   all_goals intro _ _ _ _ _ call prior _; exact prior.step (.call call _ _)
 
 theorem Match.rejoin (fixed : env.fixed = true) (prior : Match env policy a.proc b.proc pc full s ls rs)
-    (site : Parallel.site b.proc pc = .ok f) (binds : Arms env b.proc full f)
+    (site : Parallel.site b.proc pc = .ok f) (binds : Arms env b.proc pc full f)
     (left : keys l = keys l') (right : keys r = keys r')
     (ready₁ : Fulfilled env (some f.left.name) lp l) (ready₂ : Fulfilled env (some f.right.name) rp r) :
     Match env policy a.proc b.proc (f.continuation lp rp) (env.bound b.proc ++ (env.bound b.proc ++ full))
@@ -37,7 +37,7 @@ theorem Match.rejoin (fixed : env.fixed = true) (prior : Match env policy a.proc
   obtain ⟨_,gate,_⟩ := ParallelReturn.site_calls _ _ _ site
   exact ⟨prior.seen.joined gate site fixed (ready₁ _ rfl).2 (ready₂ _ rfl).2,width.trans prior.width,by simp [width,joinedRows,reassign_size,prior.banks],
     reassign_keys (reassign_keys prior.same left) right,
-    (prior.fresh.reassigned (ready₁ _ rfl).1 binds.1.2.2).reassigned (ready₂ _ rfl).1 binds.2.2.2,
+    (prior.fresh.reassigned (ready₁ _ rfl).1 binds.1.2.2.1).reassigned (ready₂ _ rfl).1 binds.2.2.2.1,
     prior.history.rejoin site⟩
 
 end Vive.Compiler.Optimization.Banks
