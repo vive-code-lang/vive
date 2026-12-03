@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Operation.Identity
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Verifier
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Trace
 
 /-!
 # Executions of private lexical operations
@@ -85,18 +85,37 @@ def Produces (catalog : Catalog) (ns : Selection.Names) (g : Checked) (policy : 
   let source := program catalog ns g
   Exact.Produces source (Exact.replies source.contracts (External g policy oracle))
 
+def Certificate.session (c : Certificate catalog ns g q) (policy : RunPolicy) {oracle : Provider.Oracle σ}
+    (inputs : Inputs g.records q.decl args) (supplied : Provider.Supplies g oracle (Typed.Reply g.records))
+    (m : Memory) (h : σ) : Exact.Session g σ :=
+  ⟨policy,oracle,q.decl.name,c.notes,q,c.selected,c.available,c.typed,args,inputs,supplied,m,h⟩
+
+theorem Certificate.included (c : Certificate catalog ns g q) : ((program catalog ns g).definition q.decl.name).isSome := by
+  unfold Exact.Program.definition
+  rw [original c.stored]
+  rfl
+
+def ProducesTree (catalog : Catalog) (ns : Selection.Names) (g : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) :=
+  let source := program catalog ns g
+  Exact.ProducesTree source (Exact.replies source.contracts (External g policy oracle))
+
+theorem Certificate.tree_iff (c : Certificate catalog ns g q) (inputs : Inputs g.records q.decl args)
+    (supplied : Provider.Supplies g oracle (Typed.Reply g.records)) :
+    ProducesTree catalog ns g policy oracle q.decl.name args m h ok result n k tree ↔
+      ∃ raw body, Exact.Detailed g policy oracle q 0 (entrySlots q args) m h ok raw n k body ∧
+        (Array.range c.stored.origin.frame.roles.size).map (fun i => raw[i]!) = result ∧
+        (program catalog ns g).visibleTree body = tree := by
+  have proof := c.family.tree_iff (c.session policy inputs supplied m h) c.included
+    (bit := ok) (slots := result) (n := n) (k := k) (tree := tree)
+  simpa only [Exact.EmitsTree,Certificate.session,roleSlots c.stored,ProducesTree,Exact.Program.environment] using proof
+
 theorem Certificate.emits_iff (c : Certificate catalog ns g q) (inputs : Inputs g.records q.decl args)
     (supplied : Provider.Supplies g oracle (Typed.Reply g.records)) :
     Produces catalog ns g policy oracle q.decl.name args m h ok result n k ↔
       ∃ raw, Provider.Execution g policy oracle (Machine.frame q args) [] m h (.returned ok raw) n k ∧
         (Array.range c.stored.origin.frame.roles.size).map (fun i => raw[i]!) = result := by
-  let ctx : Exact.Session g _ := ⟨policy,oracle,q.decl.name,c.notes,q,c.selected,c.available,c.typed,args,inputs,supplied,m,h⟩
-  have own : ((program catalog ns g).definition q.decl.name).isSome := by
-    unfold Exact.Program.definition
-    rw [original c.stored]
-    rfl
-  have result := c.family.definition_iff ctx own (bit := ok) (slots := result) (n := n) (k := k)
-  simpa only [Exact.Emits,ctx,roleSlots c.stored,Produces,Exact.Program.environment] using result
+  have result := c.family.definition_iff (c.session policy inputs supplied m h) c.included (bit := ok) (slots := result) (n := n) (k := k)
+  simpa only [Exact.Emits,Certificate.session,roleSlots c.stored,Produces,Exact.Program.environment] using result
 
 theorem Certificate.retains (c : Certificate catalog ns g q) (tracks : c.stored.meaning.retains)
     (inputs : Inputs g.records q.decl args) (supplied : Provider.Supplies g oracle (Typed.Reply g.records))

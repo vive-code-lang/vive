@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Order
+import ViveProofs.Renderer.Views.Group.Products
 import ViveProofs.Renderer.Views.Group.Targets
 import ViveProofs.Renderer.Views.Group.Calls
 import ViveProofs.Renderer.Views.Group.Access
@@ -22,6 +23,7 @@ private theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : 
     C.Views.Program.ordinary get w ⟨l,slots,heap⟩ ks = .go w next ks := by
   cases block
   case call => cases eval
+  case product => cases eval
   all_goals simp [C.Views.Program.ordinary,fetch,C.Views.step,eval]
 
 private theorem jump {k : Nat} (rule : Rule root all f pc (.jump k) b) : b = .jump (C.label k) := by
@@ -104,6 +106,11 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
   | step op y n =>
     cases rule with
     | plain h => exact transfer typed cur stack edits site fetch same (atomic h) (fun _ => follows cur.storage h)
+    | @product _ _ _ _ _ _ t _ src spec =>
+      have b : rawBlock = .product t := by cases rawBlock <;> first | contradiction | exact same
+      rw [b] at fetch
+      obtain ⟨next,go,relation⟩ := multiplication typed cur stack edits site src fetch spec
+      exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using relation⟩
     | loan h =>
       exact transfer typed cur stack edits site fetch same (Loans.atomic h) (fun _ => Loans.transfer typed cur.typed site cur.storage cur.pins h)
     | access plan h => exact transfer typed cur stack edits site fetch same (byteAtom h.1) (fun _ => guarded cur stack plan h)

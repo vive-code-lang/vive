@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Backward
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Response
 
 /-!
 # Reconstructing the selected worker execution
@@ -25,88 +25,74 @@ private theorem Member.retained (member : Member prog g name q) : (prog.definiti
     simp [Program.plan,Program.scripts,src] at this
   · rfl
 
-private theorem Runs.provider (source : prog.definition name = none)
-    (eval : Runs prog supply name args prior m h ok out n k) : supply name args m h ok out n k := by
-  cases eval with
-  | external _ h => exact h
-  | done signal | call signal _ _ | release signal _ | text signal _ _ | item signal _ _ =>
-    simp [Program.Next,Program.plan,Program.scripts,source] at signal
-
-private theorem Family.supplies (family : Family prog g) (found : Machine.findProc g name = .ok q)
-    (eval : Evaluation prog ctx name args [] m h ok out n k)
-    (source : Member prog g name q → Realized prog name ctx q 0 (entrySlots q args) m h ok out n k) :
-    prog.environment ctx name args m h ok out n k := by
-  cases local_ : prog.definition name with
-  | none => exact Runs.provider local_ eval
-  | some c =>
-    obtain ⟨member⟩ := family.local_ found (by simp [local_])
-    obtain ⟨_,_,run,result⟩ := source member
-    exact ⟨_,.worker found member.internal run.execution,result⟩
-
 private theorem Running.replace {s : Slots} {x y : Nat} (_past : Running ctx q args pc s m h prior)
     (diff : x ≠ y) (result : Marked.Exchange.replace i s[x]! s[y]! = some reply) :
     ∃ out, runOp ctx.policy s m (.exchange x (.lit i) y) = .ok out ∧ Marked.Exchange.item i x y s out = reply ∧ out.mem = m :=
   Marked.Exchange.run_of_replace diff result
 
-theorem Family.forwardAt (family : Family prog g) (run : Evaluation prog ctx name args log m h ok out n k)
-    (member : Member prog g name q) (past : Running ctx q args pc s m h prior) (seen : log = prog.history prior) :
-    Realized prog name ctx q pc s m h ok out n k := by
-  induction run generalizing q pc s prior with
+theorem Family.forwardTree (family : Family prog g) {run : Evaluation prog ctx name args log m h ok out n k}
+    (info : Records run tree) (member : Member prog g name q) (past : Running ctx q args pc s m h prior)
+    (seen : log = prog.history prior) :
+    RealizedTree prog name ctx q pc s m h ok out n k tree := by
+  induction info generalizing q pc s prior with
   | external none_ _ =>
-    have := member.retained
-    simp [none_] at this
+    have h := member.retained
+    rw [none_] at h
+    contradiction
   | done signal =>
     rw [seen] at signal
-    obtain ⟨j,t,_,last,more⟩ := member.locate family.aligned past signal
+    obtain ⟨_,_,_,last,path⟩ := member.locatePath family.aligned past signal
     cases last with
-    | ret fetch => exact ⟨[],t,more (.ret fetch),rfl⟩
+    | ret fetch => exact ⟨_,_,path.prepend (Detailed.ret fetch),rfl,rfl⟩
   | item signal eq _ ih =>
     rw [seen] at signal
-    obtain ⟨j,t,here,last,more⟩ := member.locate family.aligned past signal
+    obtain ⟨_,_,here,last,path⟩ := member.locatePath family.aligned past signal
     cases last with
     | item fetch diff =>
       obtain ⟨out,ran,values,same⟩ := here.replace diff eq
       have step := here.step fetch ran
       rw [same] at step
-      obtain ⟨_,raw,next,output⟩ := ih member step
+      obtain ⟨raw,_,next,output,vis⟩ := ih member step
         (by simp [seen,Marked.effects,Marked.interactions,Marked.items,Marked.releases,Marked.releaseAt,←values])
       rw [←same] at next
-      exact ⟨_,raw,more (.op fetch ran next),output⟩
+      refine ⟨raw,_,path.prepend (Detailed.operation fetch ran next),output,?_⟩
+      simp [Marked.effects,Marked.interactions,Marked.items,Marked.releases,Marked.releaseAt,same,←values,vis]
   | text signal eq _ ih =>
     rw [seen] at signal
-    obtain ⟨j,t,here,last,more⟩ := member.locate family.aligned past signal
+    obtain ⟨_,_,here,last,path⟩ := member.locatePath family.aligned past signal
     cases last with
     | text fetch =>
       have ran := Marked.compareTextRun (policy := ctx.policy) eq
-      obtain ⟨_,raw,next,output⟩ := ih member (here.step fetch ran)
+      obtain ⟨raw,_,next,output,vis⟩ := ih member (here.step fetch ran)
         (by simp [seen,Marked.effects,Marked.interactions,Marked.releases,Marked.releaseAt])
-      exact ⟨_,raw,more (.op fetch ran next),output⟩
+      refine ⟨raw,_,path.prepend (Detailed.operation fetch ran next),output,?_⟩
+      simp [Marked.effects,Marked.interactions,Marked.releases,Marked.releaseAt,vis]
   | release signal _ ih =>
     rw [seen] at signal
-    obtain ⟨j,t,here,at_,more⟩ := member.locate family.aligned past signal
-    cases at_ with
+    obtain ⟨_,_,here,last,path⟩ := member.locatePath family.aligned past signal
+    cases last with
     | release fetch ran _ _ event effect =>
-      have after := here.step fetch ran
-      rw [effect] at after
-      obtain ⟨events,raw,next,output⟩ := ih member after (by simp [seen,event])
+      have step := here.step fetch ran
+      rw [effect] at step
+      obtain ⟨raw,_,next,output,vis⟩ := ih member step (by simp [seen,event])
       rw [←effect] at next
-      exact ⟨_,raw,more (.op fetch ran next),output⟩
-  | call signal eval _ next rest =>
+      refine ⟨raw,_,path.prepend (Detailed.operation fetch ran next),output,?_⟩
+      simp [event,effect,vis]
+  | call signal sub _ next rest =>
     rw [seen] at signal
-    obtain ⟨j,t,here,at_,more⟩ := member.locate family.aligned past signal
-    cases at_ with
+    obtain ⟨_,_,here,last,path⟩ := member.locatePath family.aligned past signal
+    cases last with
     | call fetch prep found =>
-      obtain ⟨raw,reply,same⟩ := family.supplies found eval (fun mem => next mem (here.child fetch prep found mem.internal) rfl)
-      change prog.publicSlots _ raw = _ at same
-      cases reply with
-      | worker target local_ ran =>
-        obtain ⟨_,child⟩ := Marked.History.ofExecution ran
-        have after := here.call fetch prep target local_ child
-        obtain ⟨_,slots,tail,out⟩ := rest member after (by simp [seen,same])
-        exact ⟨_,slots,more (.call fetch prep target local_ child tail),out⟩
-      | native target leaf reply =>
-        have after := here.native fetch prep target leaf reply
-        obtain ⟨_,slots,tail,out⟩ := rest member after (by simp [seen,same])
-        exact ⟨_,slots,more (.native fetch prep target leaf reply tail),out⟩
+      obtain ⟨_,_,reply,same,nested⟩ := family.suppliesTree found sub
+        (fun mem => next mem (here.child fetch prep found mem.internal) rfl)
+      obtain ⟨raw,_,tail,out,equal⟩ := rest member (reply.resumed here fetch prep) (by simp [seen,same])
+      exact ⟨raw,_,path.prepend (reply.follow fetch prep tail),out,by simp [same,nested,equal]⟩
+
+theorem Family.forwardAt (family : Family prog g) (run : Evaluation prog ctx name args log m h ok out n k)
+    (member : Member prog g name q) (past : Running ctx q args pc s m h prior) (seen : log = prog.history prior) :
+    Realized prog name ctx q pc s m h ok out n k := by
+  obtain ⟨_,tree⟩ := run.records
+  obtain ⟨raw,_,trail,same,_⟩ := family.forwardTree tree member past seen
+  exact ⟨_,raw,trail.history,same⟩
 
 end Vive.Compiler.Correspondence.Lexical.Owned.Exact

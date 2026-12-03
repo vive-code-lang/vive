@@ -6,15 +6,15 @@ open Vive Core Reference Native ObjectC.Machine
 open C.Objects.Machine (Code Status Block Bases)
 variable {q : CheckedProc} {ctx : Scope} {w : Code}
 
-private theorem ret (rule : Rule q pc ctx (.ret ok) b) : b = .ret ok := by
+theorem ret (rule : Rule q pc ctx (.ret ok) b) : b = .ret ok := by
   cases rule with
   | plain spec => cases b <;> first | contradiction | cases spec; rfl
 
-private theorem jump (rule : Rule q pc ctx (.jump d) b) : b = .jump (C.label d) := by
+theorem jump (rule : Rule q pc ctx (.jump d) b) : b = .jump (C.label d) := by
   cases rule with
   | plain spec => cases b <;> first | contradiction | cases spec; rfl
 
-private theorem noFault (rule : Rule q pc ctx .fault b) : False := by
+theorem noFault (rule : Rule q pc ctx .fault b) : False := by
   cases rule with
   | plain spec => cases b <;> contradiction
 
@@ -54,7 +54,7 @@ theorem progress (fit : Body q p.records w) (typed : Core.Typing.WellTyped p roo
     exact .next (here.jump typed call selected) (.jump trace selected) store
   | step op y n =>
     obtain ⟨effect,ran,act⟩ := active (m := m) (allowed rule) typed call here selected
-    obtain ⟨src,step,matched⟩ := transfer store trace typed here selected rule ran
+    obtain ⟨src,step,matched,_⟩ := transfer store trace typed here selected rule ran
     have label : (if effect.ok then C.label y else C.label n) = C.label (if effect.ok then y else n) := by split <;> rfl
     rw [label] at step
     rw [evaluated found step]
