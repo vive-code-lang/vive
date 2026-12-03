@@ -4,6 +4,7 @@ import Vive.Compiler.Correspondence.Move
 import Vive.Compiler.Correspondence.Progress
 import Vive.Compiler.Correspondence.Unpack
 import Vive.Compiler.Correspondence.Marked.Report
+import Vive.Compiler.Correspondence.Operation.Report
 import Vive.Compiler.ProofReport
 import Vive.Surface.Annotation
 
@@ -219,7 +220,8 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
     return [("sourceEvaluation",no),("sourceOwnership",no),("selectedLink",no),("sourceProgram",no)]
   let report_ := fun link program all =>
     ("selectedLink",link) :: ("sourceProgram",program) ::
-      sourceClaims all (catalog.retained q.decl.name) input graph named q checks ++ Marked.graphClaim catalog named graph q
+      sourceClaims all (catalog.retained q.decl.name) input graph named q checks ++
+        Marked.graphClaim catalog named graph q ++ Operation.claims catalog named graph q
   match Selection.validate src input graph named q.decl.name with
   | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false
   | .ok validation =>
