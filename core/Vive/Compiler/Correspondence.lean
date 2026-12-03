@@ -290,7 +290,7 @@ private def framed {v : Selection.Validation src linked graph named root}
       proved ["Framed.retained_iff","Framed.Body.source","Framed.Certificate.replaces","Framed.Certificate.framed",
         "Framed.Certificate.run","Framed.Certificate.traversals","Framed.rangeHead_written",
         "Framed.readProgram_resident","Framed.ResidentSource.arity","Framed.path_coordinates",
-        "Framed.Certificate.properties","Framed.Body.Publications.scope","Framed.Body.Publications.execution",
+        "Framed.Certificate.properties","Framed.Body.Properties.singleton","Framed.Body.Publications.scope","Framed.Body.Publications.execution",
         "Framed.failure_role","Framed.Body.Properties.settled","Framed.Body.Properties.delivered","Framed.CallOutputs.Delivered.worker","Frame.Order.Passage.crossed",
         "Framed.branch_recorded","Framed.Body.Properties.decides","Framed.Condition.Evaluation.written",
         "Framed.Collection.written_bytes","Framed.Collection.select_mask","Framed.Collection.bit_selected",
@@ -308,7 +308,7 @@ private def framed {v : Selection.Validation src linked graph named root}
          "Each written for header in the active lexical body corresponds in order to a checked typed traversal",
          "For each recorded logical call, the selected worker receives unmarked word names at the declared input positions with their values from the ordered lexical reads",
          "For either logical call exit with a result plan, a returning caller passes the point where each destination holds its last corresponding reply value and unbound fresh refusal results are vacant",
-         "Each explicit logical return or fail with several operands has ordered evaluation and publication prefixes carrying its final named results",
+         "Each explicit logical return or fail with one operand per declared destination has ordered evaluation and publication prefixes carrying its final named results",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
         ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",
          "Expression parsing, types, record layouts and named Core primitive resolution",
