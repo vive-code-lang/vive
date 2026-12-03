@@ -133,13 +133,15 @@ private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
      "Capacity accounting requires funding the input frame. Identity uniqueness requires an initially valid ownership inventory"]⟩
   if (Reference.Library.TaskGroup.Scheduled.Public.plan? l).isSome then
     let scheduled := ["Public.Plan.output","Public.Report.success","Public.Report.storage","Public.Report.arenas",
-      "Team.settles","Settlement.order","Settlement.after_signal","Public.Contract.service"]
+      "Team.settles","Settlement.order","Settlement.after_signal","Public.Contract.service",
+      "Public.Report.refines","Public.Partition.cancelled","Public.Complete.store","Public.Complete.value"]
     return {serial with
       theorems := serial.theorems ++ scheduled.map (ns ++ "Scheduled." ++ ·)
       claims := serial.claims ++ [
         "For every ordinary hosted return under arbitrary worker visits and launch refusals, success returns the unstarted prefix and an indexed suffix with the exact standalone result for each original job. The flag is set exactly when initially set or a task failed",
         "Claims descend by original index. At most one job can be claimed after a failure signals cancellation. All outstanding tickets are filled before the group returns",
-        "Either return restores the shared bank, reference counts and other storage. Success retains exactly the capacity of the indexed result"]
+        "Either return restores the shared bank, reference counts and other storage. Success retains exactly the capacity of the indexed result",
+        "All successful schedules agree on final provider state. They preserve every indexed callback result of the successful serial run. Extra positions can be occupied only when the serial run ended on a failing job"]
       assumptions := serial.assumptions ++ [
         "The hosted contract concerns only reached requests. Each suspension preserves the projection of shared cells, counts and cancellation tokens"] }
   return serial
