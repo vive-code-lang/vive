@@ -25,18 +25,14 @@ open Vive.Core Vive.Core.Reference
 open FrameOccupancy.Composition (Facts Matches layout)
 namespace Sequence
 
-/-- Only live input parameters supply facts at entry. -/
-def entry (rs : List Record) (q : CheckedProc) : Facts :=
-  Array.ofFn fun i : Fin q.decl.slots.length => match q.decl.args[i.val]? with
-    | some a => if a.live then .data (layout rs a.ty) else .unknown
-    | none => .unknown
+abbrev entry := FloatingSequence.entry
 
 theorem matches_entry (supplied : FrameOccupancy.Composition.Inputs rs q.decl args) :
     Matches rs args (entry rs q) (entrySlots q args) := by
-  refine ⟨by simp [entry, Proc.slots, entrySlots, supplied.arity], fun i => ?_⟩
+  refine ⟨by simp [entry, FloatingSequence.entry, Proc.slots, entrySlots, supplied.arity], fun i => ?_⟩
   by_cases inside : i < (entry rs q).size
   · rw [getElem!_pos (entry rs q) i inside]
-    simp only [entry, Array.getElem_ofFn]
+    simp only [entry, FloatingSequence.entry, Array.getElem_ofFn]
     cases h : q.decl.args[i]? with
     | none => trivial
     | some a =>
@@ -49,13 +45,8 @@ theorem matches_entry (supplied : FrameOccupancy.Composition.Inputs rs q.decl ar
   · rw [getElem!_neg (entry rs q) i inside]
     trivial
 
-structure Worker (rs : List Record) (q : CheckedProc) where
-  actions : List Action
-  path : Path q rs 0 (entry rs q) actions
-
-def certify (rs : List Record) (q : CheckedProc) : Option (Worker rs q) := do
-  let seen ← read q rs q.code.size 0 (entry rs q)
-  return ⟨seen.val, seen.property⟩
+abbrev Worker := FloatingSequence.Worker
+abbrev certify := FloatingSequence.certify
 
 /-- Exact arithmetic determines a complete interpreter result for
     every physical input tuple satisfying the declared contract. -/
@@ -63,8 +54,8 @@ theorem Worker.exec (w : Worker p.records q) (argsOK : FrameOccupancy.Compositio
     ∃ ok out, Evaluation Prediction.reference w.actions (entrySlots q args) ok out ∧
       ∀ extra, Machine.exec p policy (extra + w.actions.length + 1) (Machine.frame q args) [] mem =
         .ok (.returned ok out, mem) := by
-  obtain ⟨ok, out, ev⟩ := w.path.total (matches_entry argsOK)
-  exact ⟨ok, out, ev, w.path.exec ev⟩
+  obtain ⟨ok, out, ev⟩ := Path.total w.path (matches_entry argsOK)
+  exact ⟨ok, out, ev, Path.exec w.path ev⟩
 
 /-- The interpreter returns exactly the mathematical result for any
     fuel at least one larger than the number of operations. -/
@@ -86,7 +77,7 @@ theorem Worker.completion_iff (w : Worker p.records q) :
     Completion p policy oracle (Machine.frame q args) [] mem host result final state ↔
       ∃ ok out, Evaluation Prediction.permitted w.actions (entrySlots q args) ok out ∧
         result = .returned ok out ∧ final = mem ∧ state = host :=
-  w.path.completion_iff
+  Path.completion_iff w.path
 
 structure FileCertificate (files : Vive.Source.Files) (name : String) where
   translation : ViveProofs.Surface.Translation files name

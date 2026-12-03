@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Arithmetic.Floating.Worker
+import ViveProofs.Renderer.Floating.Worker
 import ViveProofs.Expressions.Reader
 
 open ViveProofs.Expressions
@@ -22,7 +22,7 @@ run_cmd
       ("core/spec/examples/sqrt-zero.vive", ["main"])] do
     let files ← Vive.Source.load ("../../" ++ path)
     for name in roots do
-      let cert ← IO.ofExcept (ViveProofs.Arithmetic.Floating.Sequence.certifyFile files name)
+      let cert ← IO.ofExcept (ViveProofs.Renderer.Floating.certifyFile files name)
       count := count + 1
-      actions := actions + cert.worker.actions.length
-  IO.println s!"Certified {count} selected workers containing {actions} floating-point instructions."
+      actions := actions + cert.issued.image.source.actions.length
+  IO.println s!"Certified Reference and rendered C for {count} workers containing {actions} floating-point instructions."
