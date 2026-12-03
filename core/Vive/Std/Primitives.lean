@@ -8,7 +8,7 @@ namespace Vive.Std.Primitives
 
 open Vive.Frontend
 
-private def channelPrimitive (locals words : List String) : Result Operation := do
+def channelPrimitive (locals words : List String) : Result Operation := do
   let slot := fun name => nameIndex "slot" name locals
   match words with
   | ["send", name] => return .sendWord true (← slot name)
@@ -20,7 +20,7 @@ private def channelPrimitive (locals words : List String) : Result Operation := 
   | ["peer-closed"] => return .channel .wasClosed
   | _ => throw s!"unknown channel instruction or wrong operands: '{String.intercalate " " words}'"
 
-private def libraryPrimitive (lib : Library) (locals words : List String) : Result Operation := do
+def libraryPrimitive (lib : Library) (locals words : List String) : Result Operation := do
   match lib, words with
   | .channel, _ => return ← channelPrimitive locals words
   | .publication, ["publish", n] =>

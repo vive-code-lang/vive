@@ -7,6 +7,7 @@ import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Linked.Authority
+import ViveProofs.CoreSyntax.Protocol.Resolve
 import ViveProofs.CoreSyntax.Protocol.Profile
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Frame.Cut
@@ -138,6 +139,11 @@ to the program supplied to the caller’s configuration function.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 
+`Protocol.lower_iff` gives the exact qualified spellings, operands
+and imports for all 16 standard channel, publication and transaction
+operations. `Protocol.resolve_iff` proves dispatch through the actual
+Core opcode reader, and `instruction_iff` includes the continuation
+and physical label targets.
 `Protocol.grants_iff` recognizes exactly the permutations of the
 canonical inspected grant list with the needed library imports.
 `roundtrip` and `exact_identity` connect the inspector to its reader.
