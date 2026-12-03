@@ -27,7 +27,7 @@ def sources (p : Checked) : Symbols CheckedProc where
 
 def Requires (p : Checked) (worker grant : String) := (sources p).Requires p.procs worker grant
 
-private theorem describes (h : grantSite p q = .ok r) : (sources p).Describes q r := by
+private theorem describes (h : grantSite (StorageAllocator.required? p.records) q = .ok r) : (sources p).Describes q r := by
   obtain ⟨used,hit,done⟩ := Result.bind_ok h
   change Storage.required p.records (Storage.slots q) = .ok used at hit
   cases done

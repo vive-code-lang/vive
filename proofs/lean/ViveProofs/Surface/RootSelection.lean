@@ -78,7 +78,7 @@ private theorem callee (p : Checked) (q : CheckedProc) (ts : List Ty) :
     This includes generic callees and the fallback through rechecking. -/
 theorem cached_eq (p : Checked) : p.prepareRoots = p.reachableNamed := by
   funext root
-  unfold Checked.prepareRoots Checked.reachableNamed
+  unfold Checked.prepareRoots Checked.rootReader Checked.reachableNamed
   dsimp only
   simp only [lookup, cached_bind, Thunk.get, callee, ← instances, map_bind, bind_pure, cached_reuse]
   unfold concreteInstances Checked.reachableInstances sourceGraph?
@@ -86,6 +86,10 @@ theorem cached_eq (p : Checked) : p.prepareRoots = p.reachableNamed := by
   congr 1
   funext q
   split <;> rfl
+
+/-- The shared batch reader has the same selection function. -/
+theorem reader_eq (p : Checked) : p.rootReader = ⟨p.reachableNamed⟩ :=
+  congrArg RootReader.mk (cached_eq p)
 
 /-- Linking a single export accepts the same roots and returns the same
     graph and instance names. The linker's generic-root error names the export. -/
