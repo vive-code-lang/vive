@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Submitted
 import ViveProofs.Diagnostics.Captured.Snapshot
+import ViveProofs.Diagnostics.Captured.Spelling
 
 /-! VC-018. Faults of a restored project with populated nominal import scopes. -/
 namespace ViveProofs.Diagnostics.Specialization
@@ -8,9 +9,9 @@ open Vive.Core
 
 open Captured (Textual Literal)
 
-def rendered (path : String) (number : Nat) (worker : String) :=
+def rendered (path : String) (number : Nat) (procedure : String) :=
   let location := s!"{path}:{number}"
-  s!"{location}: fault in procedure '{worker}'"
+  s!"{location}: fault in procedure '{procedure}'"
 
 theorem Capture.command (c : Capture files site) (mode : Captured.Reads c.snapshot c.path) :
     Nonempty (Captured.Command c.snapshot c.path c.text c.original.index site.line) :=
@@ -21,14 +22,29 @@ theorem Capture.textual (c : Capture files site) (mode : Textual c.snapshot c.pa
   obtain ⟨cmd⟩ := c.command mode.toReads
   exact cmd.textual mode
 
+theorem Authored.identity (r : Authored files g root args fuel policy msg) :
+    Captured.Name r.source.original.declaration r.issued.source.declaration.sourceName :=
+  .worker r.source.original.worker
+
 def Authored.atLine (r : Authored files g name args fuel policy msg) :=
   ∃ source : Literal r.source.path r.source.text r.issued.source.line,
-    msg = rendered r.source.path source.instruction.original.number r.issued.host.frame.proc.decl.name
+    source.declared r.issued.source.declaration.sourceName ∧
+    msg = rendered r.source.path source.instruction.original.number r.issued.source.declaration.sourceName
 
 theorem Authored.textual (r : Authored files g name args fuel policy msg)
     (mode : Textual r.source.snapshot r.source.path r.source.text) : r.atLine := by
-  obtain ⟨src⟩ := r.source.textual mode
-  exact ⟨src,by simp only [rendered,←src.instruction.address]; exact r.issued.message⟩
+  obtain ⟨cmd,name_⟩ := Captured.source r.source.original mode.toReads r.source.loaded
+  obtain ⟨src,same⟩ := cmd.linked mode
+  exact ⟨src,src.name (same name_),by simp only [rendered,←src.instruction.address]; exact r.issued.message⟩
+
+/-- For a plain identifier the fault text names the procedure token
+    in the original physical header, including after alias linking. -/
+theorem Authored.identifier (r : Authored files g root args fuel policy msg) (src : r.atLine) :
+    ∃ l : Literal r.source.path r.source.text r.issued.source.line, ∃ p, l.source.procedure = some p ∧
+      CoreSyntax.Header.Declared l.source.header.words p ∧ (CoreSyntax.Header.Name p.name →
+        msg = rendered r.source.path l.instruction.original.number p.name) := by
+  obtain ⟨l,⟨p,found,header,token⟩,shown⟩ := src
+  exact ⟨l,p,found,header,fun valid => (token.identifier valid) ▸ shown⟩
 
 /-- The source inventory can include nominal information computed
     from the original texts when assembling a multi-file snapshot. -/
