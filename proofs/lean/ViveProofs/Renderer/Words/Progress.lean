@@ -35,27 +35,42 @@ theorem pair_reads (lhs : WordArg w x) (rhs : WordArg w y) (both : Uses held x y
   obtain ⟨b,r⟩ := word_read live rhs (fun i h => ready i (both i (by simp [ids,h])))
   exact ⟨a,b,l,r⟩
 
-theorem formula_reads (types : f.typed w) (reads : Typing.Reads g held (f.source dst))
-    (ready : Supplied held slots) (live : Aligned w addr store slots) :
-    ∃ n, value slots f = .ok n := by
+/-- Each register used by a formula must already be live, including
+    both possible results of a selection. -/
+theorem formula_inputs (reads : Typing.Reads g held (f.source dst)) (mem : (.reg i : Arg) ∈ f.args) :
+    Typing.Holds held i true := by
+  have need : ∀ j ∈ f.args.reverse.flatMap ids, Typing.Holds held j true := by
+    cases f with
+    | word x | zeros _ x => cases x <;> exact reads.1
+    | binary op x y => cases x <;> cases y <;> exact reads.1
+    | select op x y t n => cases x <;> cases y <;> cases t <;> cases n <;> exact reads.1
+  apply need
+  exact List.mem_flatMap.mpr ⟨.reg i,List.mem_reverse.mpr mem,.head _⟩
+
+abbrev Readable (slots : Slots) (f : Formula) := ∀ arg ∈ f.args, ∃ v, readArg slots arg = .ok v
+
+/-- Read all source operands before evaluating a word formula. -/
+theorem formula_reads_of (available : Readable slots f) : ∃ n, value slots f = .ok n := by
   cases f with
-  | word x =>
-    exact word_read live (types x (.head _)) (by rintro i rfl; exact ready i (reads.1 i (.head _)))
+  | word x => exact available x (.head _)
   | zeros side x =>
-    obtain ⟨a,got⟩ := word_read live (types x (.head _)) (by rintro i rfl; exact ready i (reads.1 i (.head _)))
+    obtain ⟨a,got⟩ := available x (.head _)
     exact ⟨side.count a,by simp [value,got,bind,Except.bind,pure,Except.pure]⟩
   | binary op x y =>
-    have both : Uses held x y := by cases x <;> cases y <;> exact reads.1
-    obtain ⟨a,b,left,right⟩ := pair_reads (types x (.head _)) (types y (.tail _ (.head _))) both ready live
-    exact ⟨op.eval a b,by simp [value,left,right,bind,Except.bind,pure,Except.pure]⟩
+    obtain ⟨a,hx⟩ := available x (.head _)
+    obtain ⟨b,hy⟩ := available y (.tail _ (.head _))
+    exact ⟨op.eval a b,by simp [value,hx,hy,bind,Except.bind,pure,Except.pure]⟩
   | select op x y t n =>
-    have allReads : ∀ i ∈ ids n ++ ids t ++ ids y ++ ids x, Typing.Holds held i true := by
-      cases x <;> cases y <;> cases t <;> cases n <;> exact reads.1
-    have xy : Uses held x y := fun i hit => allReads i (by simpa only [List.append_assoc] using List.mem_append_right (ids n ++ ids t) hit)
-    have tn : Uses held t n := fun i hit => allReads i (List.mem_append_left _ (List.mem_append_left _ hit))
-    obtain ⟨a,b,hx,hy⟩ := pair_reads (types x (by simp [Formula.args])) (types y (by simp [Formula.args])) xy ready live
-    obtain ⟨u,v,ht,hn⟩ := pair_reads (types t (by simp [Formula.args])) (types n (by simp [Formula.args])) tn ready live
+    obtain ⟨a,hx⟩ := available x (by simp [Formula.args])
+    obtain ⟨b,hy⟩ := available y (by simp [Formula.args])
+    obtain ⟨u,ht⟩ := available t (by simp [Formula.args])
+    obtain ⟨v,hn⟩ := available n (by simp [Formula.args])
     exact ⟨if op.eval a b then u else v,by simp [value,hx,hy,ht,hn,bind,Except.bind,pure,Except.pure]⟩
+
+theorem formula_reads (types : f.typed w) (reads : Typing.Reads g held (f.source dst))
+    (ready : Supplied held slots) (live : Aligned w addr store slots) :
+    ∃ n, value slots f = .ok n :=
+  formula_reads_of (fun arg mem => word_read live (types arg mem) (fun i eq => ready i (formula_inputs reads (eq ▸ mem))))
 
 theorem retire_formula : Typing.retire g held (f.source dst) = held := by cases f <;> rfl
 
