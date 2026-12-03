@@ -80,16 +80,20 @@ decreasing_by
   simp only [row,Cursor.row,Row.after,Cursor.advance]
   omega
 
-def collect (source : String) (c : Cursor) (out : Array Row) : Array Row :=
+/-- Collect selected rows from the original stream in order. -/
+@[specialize] def collectWith (source : String) (pick : Row → Option α) (c : Cursor) (out : Array α) : Array α :=
   if _h : c.byte < source.utf8ByteSize then
     let row := c.row source
-    collect source row.after (out.push row)
+    let next := match pick row with | some x => out.push x | none => out
+    collectWith source pick row.after next
   else out
 termination_by source.utf8ByteSize - c.byte
 decreasing_by
   have := lineEnd_ge source c.byte
   simp only [row,Cursor.row,Row.after]
   omega
+
+@[inline] def collect (source : String) (c : Cursor) (out : Array Row) := collectWith source some c out
 
 /-- Physical rows in file order, each referencing its original substring. -/
 def all (source : String) := collect source {} #[]
