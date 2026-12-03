@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import uuid
+import zipfile
 
 from wheel.wheelfile import WheelFile
 
@@ -66,14 +68,17 @@ def compiler(flags, link):
 def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
     spec = tomllib.loads((HERE / "pyproject.toml").read_text())["project"]
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    version = tomllib.loads((CORE / "lakefile.toml").read_text())["version"] + "+g" + revision
+    base = tomllib.loads((CORE / "lakefile.toml").read_text())["version"]
+    dev = (config_settings or {}).get("dev") == "true"
+    version = f"{base}.dev0+g{revision}.wip{uuid.uuid4().hex}" if dev else f"{base}+g{revision}"
     host, flags, link = target()
     binary, lean = compiler(flags, link)
     tag = "py3-none-" + host
     name = spec["name"].replace("-", "_")
     filename = f"{name}-{version}-{tag}.whl"
     info = f"{name}-{version}.dist-info"
-    with WheelFile(os.path.join(wheel_directory, filename), "w") as w:
+    compression = zipfile.ZIP_STORED if dev else zipfile.ZIP_DEFLATED
+    with WheelFile(os.path.join(wheel_directory, filename), "w", compression=compression) as w:
         for path in sorted((HERE / "vive").glob("*.py")):
             w.write(path, "vive/" + path.name)
         # The compiler resolves std/ three levels above the executable directory.

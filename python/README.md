@@ -130,6 +130,11 @@ the host platform. Its version includes the Git commit, so consumers can
 pin an exact build. No CPython extension is needed. Share the wheel via
 an authorized artifact store and keep generated binaries out of Git.
 
+For a private build of uncommitted changes, add `-Cdev=true` to
+`pip wheel`. Each build gets a unique development version with the base
+commit and skips compression for faster local iteration. Keep the edits
+to reproduce it. Use a clean, committed revision for release builds.
+
 The wheel build uses its own Lake cache in `core/.lake/wheel`. It links the
 native and package commands into one executable. Lean's JSON modules need
 runtime initialization, without the interactive Lean compiler. This
