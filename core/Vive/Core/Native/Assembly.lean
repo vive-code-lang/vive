@@ -40,14 +40,14 @@ private def Emitter.instructions (e : Emitter) (v : Assembly.Variant) : List Str
       outputs := s!"[{s.name}] \"=&r\" ({localName})" :: outputs
       publish := s!"  *{arg} = {localName};" :: publish
     else
-      let bindings := if s.ty.isByteView then
+      let bindings := if Foreign.assemblyView s.ty then
         let view := arg ++ (if e.valueInputs.contains i then "." else "->")
         [(s.name,view ++ "data"), (s.name ++ "_len",view ++ "len")]
         else [(s.name,value)]
       for (name,expr) in bindings do
         if used.contains name then
           inputs := s!"[{name}] \"r\" ({expr})" :: inputs
-  let clobbers := (["cc"] ++ (if e.proc.decl.args.any (·.ty.isByteView) then ["memory"] else []) ++ v.clobbers).eraseDups
+  let clobbers := (["cc"] ++ (if e.proc.decl.args.any (Foreign.assemblyView ·.ty) then ["memory"] else []) ++ v.clobbers).eraseDups
   return declarations.reverse ++
     (if e.fpEnvironment then ["  vv_ieee_control saved_env = vv_ieee_save();"] else []) ++
     ["  __asm__ volatile ("] ++ (v.instructions.toList.map fun line => "    " ++ quoted line ++ " \"\\n\\t\"") ++

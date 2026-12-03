@@ -703,8 +703,9 @@ mutual
           let place ← resolvePlace (s.token "[") base
           let root ← if place.fields.isEmpty then pure place.root else borrowValue (s.token "[") base none
           let out ← match dest with | some d => pure d | none => freshSlot elem
-          if kind == "view" then
-            emit s ["view.read",out,root,← word idx,"?"]
+          if kind == "view" || (kind == "slice" && elem == "bytes") then
+            let read := if kind == "view" then "view.read" else "slice.get"
+            emit s [read,out,root,← word idx,"?"]
             return out
           let cell ← freshSlot ("ref<" ++ elem ++ ">")
           emit s [if kind == "buffer" then "buffer.borrow" else kind ++ ".get",cell,root,← word idx,"?"]

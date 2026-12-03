@@ -32,12 +32,17 @@ def code_macros(headers):
             words = declaration["header"]["words"]
             if words[:1] != ["codes"] or len(words) != 4:
                 continue
-            members = [name for row in declaration["body"] for name in row["words"]]
+            members = {}
+            for row in declaration["body"]:
+                for member in row["words"]:
+                    name, _, ordinal = member.partition("=")
+                    members[name] = int(ordinal) if ordinal else len(members)
             parameter = "ITEM"
             while parameter in members:
                 parameter += "_"
             lines = [f"#define {words[3]}({parameter})"]
-            lines.extend(f"  {parameter}({name}, {i})" for i, name in enumerate(members))
+            lines.extend(f"  {parameter}({name}, {n if n < 2**63 else hex(n)})"
+                         for name, n in members.items())
             yield (" \\\n".join(lines) + "\n").encode()
 
 
@@ -74,6 +79,8 @@ def loop_report(link, plan_key, entry, packages, images, installed, store, work,
     # Follow the selected export only after planning the whole library.
     # Removing other roots before planning could change worker placement.
     pending = [entry] if entry else list(link["order"])
+    files = {name: unit_filename(obj["symbol"]) for obj in planning.objects(link)
+             for name in obj.get("members", [obj["symbol"]])}
     units, paths, relevant = {}, [], set()
     while pending:
         name = pending.pop()
@@ -82,7 +89,7 @@ def loop_report(link, plan_key, entry, packages, images, installed, store, work,
         if name in link["units"]:
             unit = link["units"][name]
             units[name] = {key: unit[key] for key in ("root", "host", "imports", "calls")}
-            units[name]["file"] = unit_filename(name)
+            units[name]["file"] = files[name]
             path = work / f"loops-{len(paths)}.input"
             path.write_text(store.get("plan-unit", planning.unit_key(plan_key, name)))
             paths.append(str(path))
@@ -258,7 +265,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         if args.entry and args.entry not in entries:
             raise ValueError(f"{root.path}: unknown export {args.entry!r}")
         return loop_report(link, plan_key, entries.get(args.entry), packages, images, installed, store, work, compiler), None
-    plan = [link["units"][n] for n in link["order"]]
+    plan = list(planning.objects(link))
     objects, tasks, object_keys = [], [], []
     for i, unit in enumerate(plan):
         name = unit["symbol"]
@@ -273,7 +280,11 @@ def build(args, packages, store, work, compiler, compiler_id):
         same_compiler = previous.get("compiler") == compiler_id
         if same_compiler and previous["input"] == reference:
             continue
-        recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
+        if "members" in unit:
+            recipe = "[" + ",".join(store.get("plan-unit", planning.unit_key(plan_key, n))
+                                    for n in unit["members"]) + "]"
+        else:
+            recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
         # Another target of this project may have rendered the same worker.
         if same_compiler and store.get("rendered-input", key) == recipe:
             continue

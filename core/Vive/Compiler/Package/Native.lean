@@ -35,6 +35,7 @@ structure Recipe where
   imports : List String
   entryRanges : List WordContract := []
   inlineBodies : List Body := []
+  stateType : Option Ty := none
   deriving ToJson, FromJson
 
 /-- Placement depends on the concrete graph, including shared helpers and
@@ -296,8 +297,9 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
       let closure ← Analysis.Reachable.reachableFromRoots [root] fun n => pure (dependencies byName[n]!)
       closure.mapM fun n => do
         let member := byName[n]!
-        let localBody := member.decl.nativeLeaf.all (· matches .ambient _)
+        let localBody := member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _)
         let plain := member.decl.slots.all fun s => match s.ty with
+          | .slice .bytes => true
           | .slice t | .view _ t | .ref t => plainValue t
           | ty => ty.isByteView || plainValue ty
         unless localBody && plain && !saves member && (env.getD n 0) &&& 12 == 0 do
@@ -308,6 +310,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     let host := {
       symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true, optimize, debugDirs?, entryRanges := entry.entryRanges
       runtime := runtime root || q.decl.args.head?.any (·.ty == .owner)
+      stateType := (Native.HostABI.stateSlot? wrapper.decl).map (·.ty)
       bodies := [wrapper], records, inlineBodies
       effects := if wrapper.decl.nativeLeaf.isSome then [(root,(fact root).effects)] else []
       residents := [], imports := [] : Recipe}
@@ -380,19 +383,8 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
     (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))
   return (graph, l)
 
-def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
-  if recipe.inlineBodies.isEmpty then return none
-  let (root,symbol) := recipe.roots.head!
-  let localRecipe := {recipe with bodies := recipe.inlineBodies, effects := []}
-  let (graph,l) ← localRecipe.prepare (embeddedPrefix symbol)
-  let q ← graph.procedure root
-  let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
-    (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
-  let unit ← l.render (wrappers := [wrapper.code])
-  return some ⟨symbol,l.fpEnvironment,wrapper,unit⟩
-
-def render (recipe : Recipe) : Result NativeProduct := do
-  let (graph, l) ← recipe.prepare
+private def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
+    (types : String) : Result NativeProduct := do
   let (root, symbol) := recipe.roots.head!
   let mut decls := [Native.exportHeader l.fpEnvironment]
   if l.frames.runtime || recipe.runtime then decls := "#include \"vive_frame.h\"" :: decls
@@ -409,14 +401,45 @@ def render (recipe : Recipe) : Result NativeProduct := do
     pure ([wrapper.code], some wrapper, embedded)
   else do
     let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
-    pure (workers, none, none)
-  let unit ← l.render (some ⟨root, true⟩) (wrappers := wrappers)
+    pure (workers, none)
+  let defs ← l.definitions (some ⟨root, true⟩) (wrappers := wrappers)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
-  let unit := {unit with declarations := decls ++ unit.declarations ++ prototypes}
-  return ⟨unit, host, embedded, remarks⟩
+  let code : C.TranslationUnit := ⟨decls ++ [types] ++ l.wordHelpers ++ prototypes, defs⟩
+  return ⟨code.render, header, remarks⟩
+
+def render (recipe : Recipe) : Result NativeProduct := do
+  let (graph, l) ← recipe.prepare
+  renderUnit recipe graph l (← l.layout.emit l.graph)
+
+/-- Within one checked link, the local drop function identifies a retained
+    store. Share its layout and definition, keeping each entry's admission,
+    calling convention and effects independent. -/
+def renderState (entries : List Recipe) : Result NativeProduct := do
+  let mut records : Std.HashMap String Record := {}
+  let mut types := []
+  let mut state := none
+  for entry in entries do
+    let [body] := entry.bodies | throw "expected a linked state entry"
+    let some slot := Native.HostABI.stateSlot? body.decl | throw "expected a retained store"
+    unless entry.host && (body.decl.nativeLeaf matches some (.linked _)) &&
+        state.all (· == slot.ty) do throw "incompatible retained store entries"
+    state := some slot.ty
+    types := body.decl.slots.map (·.ty) ++ types
+    for r in entry.records do records := records.insert r.name r
+  let graph : Checked := {records := records.toList.map Prod.snd, procs := []}
+  let layout ← Native.Layout.make graph types
+  let layout := {layout with separate := true}
+  let decls ← layout.emit graph
+  let products ← entries.zipIdx.mapM fun (entry,i) => do
+    let (g,l) ← entry.prepare
+    -- Each linked proxy is procedure zero in its own single-entry graph.
+    let name := l.toModule.symbol entry.roots.head!.1 ++ "_" ++ toString i
+    renderUnit entry g {l with layout, debugSymbols := #[name]} (if i == 0 then decls else "")
+  return ⟨String.join (products.map (·.code)), some (String.intercalate "\n"
+    (products.filterMap (·.header))), #[]⟩
 
 end Vive.Compiler.Package

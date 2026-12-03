@@ -122,7 +122,7 @@ def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Uni
 
 def Check.checkSlotType (p : Program) (params : List String) : Ty → Result Unit
   | .host kind => checkHostKind p kind
-  | .span | .bytes | .mutbytes => pure ()
+  | .span | .bytes | .mutbytes | .slice .bytes => pure ()
   | .view _ t => do
     validTy p params false t
     discard <| ObjectShape.ofType p.records t

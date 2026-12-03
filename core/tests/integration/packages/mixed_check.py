@@ -236,7 +236,8 @@ def package_codes(tmp):
     app.mkdir()
     (tags/'vive.toml').write_text('[package]\nname="tags"\nversion="1"\n')
     (tags/'codes.vive').write_text('namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
-                                  '  Other ITEM\n  Small Large Sqall\nend\n')
+                                  '  Other ITEM\n  Small=0x21 Large Sqall\n'
+                                  '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
     (tags/'getter.vive').write_text("""import codes.vive
 family Select(operation)
   fn operation() -> result:word
@@ -250,11 +251,11 @@ family Select(operation)
 record Size Large:u8 derive copy forget
 instantiate Select(selected)
 """)
-    assert command('run', tags, cache, '--entry', 'selected') == {'status': 'ok', 'result': 2}
+    assert command('run', tags, cache, '--entry', 'selected') == {'status': 'ok', 'result': 33}
     command('pack', tags, cache, '-o', tmp/'tags.vpkg')
     (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
-        'read_kind="vive_read"\n')
+        'read_kind="vive_read"\nknown="vive_known"\n')
     (app/'lib.vive').write_text("""family Choose(big)
   fn size tag:word -> value:word
     match tag
@@ -263,6 +264,7 @@ instantiate Select(selected)
       _ => fail
 instantiate Choose(Kind::Large)
 fn read_kind name:bytes -> tag:word = kind_decode(name)?
+fn known tag:word -> yes:word = tag in Kind::*
 """)
     command('build', app, cache, '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
     (tmp/'use.c').write_text("""#include "tags.h"
@@ -270,9 +272,15 @@ fn read_kind name:bytes -> tag:word = kind_decode(name)?
 enum Kind { VIVE_CODES_KIND(ENTRY) };
 int main(void) {
     uint64_t n;
+    if (Large != 34 || MultiwordTestCode != 65536) return 1;
+    if (!vive_known(Large, &n) || !n || !vive_known(32, &n) || n) return 1;
     #define CHECK(name, id) if (!vive_read((const uint8_t *)#name, sizeof(#name)-1, &n) || n != id) return 1;
     VIVE_CODES_KIND(CHECK)
+    const uint8_t *name = (const uint8_t *)" MultiwordTestCode" + 1;
+    if (!vive_read(name, 17, &n) || n != MultiwordTestCode) return 1;
     n = 17;
+    if (vive_read(name, 0, &n) || vive_read(name, 16, &n) || n != 17) return 1;
+    if (vive_read((const uint8_t *)"MultiwordTestCade", 17, &n) || n != 17) return 1;
     if (vive_read((const uint8_t *)"S\\0all", 5, &n) || n != 17) return 1;
     return !(vive_size(Large, &n) && n == 8 && vive_size(ITEM, &n) && n == 4);
 }
