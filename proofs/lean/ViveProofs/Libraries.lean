@@ -3,6 +3,7 @@ import ViveProofs.Libraries.SearchWindow
 import ViveProofs.Libraries.Bytes
 import ViveProofs.Libraries.WordMap
 import ViveProofs.Libraries.WordVector
+import ViveProofs.Libraries.WordDeque
 
 /-!
 # Functional specifications of authored libraries
