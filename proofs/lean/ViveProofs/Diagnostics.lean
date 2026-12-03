@@ -12,7 +12,7 @@ import ViveProofs.Diagnostics.Linking.Reports
 import ViveProofs.Diagnostics.Signatures.Checked
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
-import ViveProofs.Diagnostics.Debug.Export.Stream
+import ViveProofs.Diagnostics.Debug.Export.Placement
 
 /-!
 # VC-018. Where did a diagnostic originate?
@@ -195,11 +195,13 @@ Context clones retain the entire body array, lexical name and definition
 site. `Debug.CallPruning.calls` proves that pruning keeps a subsequence
 of declarations in their original order.
 
-`Debug.Export.compiled` starts with the public file loader and one
-export issued through `Compiler.exporter` in stepping mode. Every
-ordinary optimized worker has a stream in the returned C unit.
-`Stream.position` obtains an in-bounds source row for every retained
-PC outside the private worker calls of a parallel gate. Across access
+`Debug.Export.compiled` and `Debug.Export.direct` start with the file
+loader and an export from `Compiler.exporter` or `Core.renderExport`
+in stepping mode. Every ordinary optimized worker has a stream in
+the returned C unit. `Stream.placement` locates every retained PC
+at a unique emitted block. Private parallel calls share the block
+of their owning launch. The proof recovers the original rows of
+both the instruction and the associated debugger marker. Across access
 rewrites, constant propagation, context clones and call pruning,
 `Optimizer.SourcePC` proves that a fault or successful return refers
 to the identical instruction at its pre-optimization PC.
