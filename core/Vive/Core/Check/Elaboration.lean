@@ -23,7 +23,7 @@ structure Builder extends PlaceOperands.Builder where
   lines : Array Line := #[]
   calls : Std.TreeMap Nat (Op × Continuation) := {}
 
-private def Builder.frame (b : Builder) (visible : Proc) : Proc :=
+def Builder.frame (b : Builder) (visible : Proc) : Proc :=
   if b.slots.size == b.originalArity then visible else
     {visible with locals := b.slots.extract visible.args.length b.slots.size |>.toList}
 
@@ -42,12 +42,12 @@ def Builder.literal (b : Builder) (d : Proc) (line : Line) (token : String) : Re
                   wordLiterals := b.wordLiterals.insert n
                   initializers := b.initializers.push {location := d.location, content := ["set",name,toString n]}},name)
 
-private inductive Operand where
+inductive Operand where
   | discard
   | place (name : String) (slot : Nat) (window : Option CallWindow)
   deriving Inhabited
 
-private def Operand.actual? : Operand → Option (Nat × Option CallWindow)
+def Operand.actual? : Operand → Option (Nat × Option CallWindow)
   | .discard => none | .place _ i w => some (i,w)
 
 private def unusedResult (pc pos : Nat) := s!"unused result {pc}.{pos}"

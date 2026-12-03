@@ -6,8 +6,12 @@ import Vive.Core.Check.Declared.Representation
 namespace Vive.Core.Check.Homes
 open Typing Result
 
-abbrev Cell := Ty × Option (Nat × Nat)
-abbrev cell (s : Slot) : Cell := (s.ty,s.placeHome)
+structure Cell where
+  ty : Ty
+  home : Option (Nat × Nat)
+  brand : Option Vive.Core.IR.FieldIdentity
+
+abbrev cell (s : Slot) : Cell := ⟨s.ty,s.placeHome,s.brand⟩
 abbrev Frame := List Cell
 abbrev frame (slots : Array Slot) := slots.toList.map cell
 
@@ -15,11 +19,11 @@ def field (rs : List Record) (origin : String) :=
   (env {records := rs,procs := []} {(default : Proc) with origin} {}).projectField
 
 def read (rs : List Record) (origin : String) (slots : Frame) (parent : Nat × Nat) :=
-  slots[parent.1]?.bind fun c => field rs origin c.1 parent.2
+  slots[parent.1]?.bind fun c => field rs origin c.ty parent.2
 
 def Valid (rs : List Record) (origin : String) (slots : Frame) :=
-  ∀ (i : Nat) c, slots[i]? = some c → ∀ parent, c.2 = some parent →
-    parent.1 < i ∧ read rs origin slots parent = some c.1
+  ∀ (i : Nat) c, slots[i]? = some c → ∀ parent, c.home = some parent →
+    parent.1 < i ∧ read rs origin slots parent = some c.ty
 
 private theorem step (g : Env) (i j : Nat) :
     read g.records g.caller.origin (frame g.slots) (i,j) = g.project i ⟨false,[j]⟩ := by
@@ -46,7 +50,7 @@ theorem valid_iff (g : Env) : Valid g.records g.caller.origin (frame g.slots) �
   rw [step]
   exact ⟨pos.1,eq_of_beq pos.2⟩
 
-theorem valid_plain {xs : Frame} (all : ∀ c ∈ xs, c.2 = none) : Valid rs origin xs := by
+theorem valid_plain {xs : Frame} (all : ∀ c ∈ xs, c.home = none) : Valid rs origin xs := by
   intro i c mem _ some_
   rw [all c (List.mem_of_getElem? mem)] at some_
   contradiction
@@ -61,8 +65,8 @@ theorem Appends.trans (a : Appends rs origin xs ys) (b : Appends rs origin ys zs
   ⟨a.pref.trans b.pref,fun v => b.keeps (a.keeps v)⟩
 
 theorem Appends.add (xs ys : Frame)
-    (links : ∀ c ∈ ys, ∀ parent, c.2 = some parent →
-      parent.1 < xs.length ∧ read rs origin xs parent = some c.1) : Appends rs origin xs (xs ++ ys) := by
+    (links : ∀ c ∈ ys, ∀ parent, c.home = some parent →
+      parent.1 < xs.length ∧ read rs origin xs parent = some c.ty) : Appends rs origin xs (xs ++ ys) := by
   refine ⟨List.prefix_append ..,?_⟩
   intro ok i c hit parent link
   by_cases old : i < xs.length
@@ -72,7 +76,7 @@ theorem Appends.add (xs ys : Frame)
   obtain ⟨prior,read_⟩ := links c (List.mem_of_getElem? hit) parent link
   exact ⟨by omega,by simpa [read,List.getElem?_append_left prior] using read_⟩
 
-theorem Appends.plain (xs ys : Frame) (none_ : ∀ c ∈ ys, c.2 = none) : Appends rs origin xs (xs ++ ys) := by
+theorem Appends.plain (xs ys : Frame) (none_ : ∀ c ∈ ys, c.home = none) : Appends rs origin xs (xs ++ ys) := by
   apply add
   intro c mem p hit
   rw [none_ c mem] at hit
