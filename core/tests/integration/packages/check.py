@@ -788,6 +788,18 @@ def helper_objects(work):
                                       '[dependencies]\nhelpers={artifact="../helpers.vpkg"}\n' + exports)
     assert symbol["bump"] in observe(consumer, "mixed-objects", (13, 10), work/"consumer-cache")
 
+    # A selected host imports a shared helper. Its other caller still uses
+    # the external worker. Changing the helper must refresh both copies.
+    manifest = src/"vive.toml"
+    manifest.write_text(manifest.read_text() + '[native]\nlocal=["vive_compute"]\n')
+    hot = source.read_text()
+    source.write_text(hot.replace("proc bump in", "proc bump cold in"))
+    observe(src, "local-cold", (13, 10))
+    source.write_text(hot)
+    assert "vive_compute" in observe(src, "local-host", (13, 10))
+    source.write_text(source.read_text().replace("add out n 3", "add out n 4"))
+    assert observe(src, "local-rebuild", (15, 11)) == {"vive_compute", symbol["bump"]}
+
 
 def held_callback(work):
     provider, client = work/"callbacks", work/"receipt-client"

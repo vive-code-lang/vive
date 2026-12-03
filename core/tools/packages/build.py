@@ -248,12 +248,14 @@ def build(args, packages, store, work, compiler, compiler_id):
                 "optimization": {m["signature"]["name"]: m["effects"] for m in
                                  images.header(root)["members"] if not m["signature"]["isPrivate"]}}, None
     entries = {args.program: "vive_program"} if args.program else root.exports
+    local = set(root.local)
     inline = set(root.inline)
-    unknown = inline.difference(root.exports.values())
-    if unknown:
-        raise ValueError(f"{root.path}: unknown native.inline export {min(unknown)}")
+    for option, symbols in (("inline", inline), ("local", local)):
+        if unknown := symbols.difference(root.exports.values()):
+            raise ValueError(f"{root.path}: unknown native.{option} export {min(unknown)}")
     exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": [],
-                "headerInline": not args.program and symbol in inline}
+                "headerInline": not args.program and symbol in inline,
+                "localBodies": not args.program and symbol in local}
                for name, symbol in sorted(entries.items())]
     if root.modules:
         for export in exports:
@@ -261,7 +263,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             export["entryRanges"] = images.header(root).get("entryRanges",{}).get(export["name"],[])
     if args.action == "pack":
         exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False,
-                    "entryRanges": [], "headerInline": False}
+                    "entryRanges": [], "headerInline": False, "localBodies": False}
                    for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
     if not exports and args.action != "pack":
