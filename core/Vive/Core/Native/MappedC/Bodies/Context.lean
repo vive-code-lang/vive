@@ -81,8 +81,7 @@ def Context.sort (c : Context) (i : Nat) := c.proc.decl.slots[i]?.bind (logical 
 
 def Context.layout (c : Context) (s : Schema) :=
   c.proc.decl.args.length = c.worker.params.length ∧
-  (c.proc.decl.slots.mapM fun slot => (logical slot.ty).bind (storage s)) =
-    some (c.worker.vars.map (·.ty))
+  ∀ v ∈ c.worker.vars, (c.sort v.slot).bind (storage s) = some v.ty
 
 instance : Decidable (Context.layout c s) := by unfold Context.layout; infer_instance
 

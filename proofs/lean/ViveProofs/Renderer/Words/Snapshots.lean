@@ -92,17 +92,43 @@ def save (store : Store) (addr : Address) (dst : Option Variable) (a : UInt64) :
   | some v => writeVar store addr v a.toNat
   | none => store
 
+/-- The physical destination may be absent when its result is dead.
+Every present destination names a writable uint64_t object. -/
+def Room (addr : Address) (store : Store) (dst : Option Variable) :=
+  ∀ v, dst = some v → v.ty = .u64 ∧ ∃ old, store (addr v.place) = some ⟨.u64,old,true⟩
+
+theorem room (live : Aligned w addr store slots) (typed : IsWord (ScalarC.Workers.binding w i)) :
+    Room addr store (ScalarC.Workers.binding w i) := by
+  intro v hit
+  have ty : v.ty = .u64 := by simpa [IsWord,hit] using typed
+  exact ⟨ty,ty ▸ live.allocated hit⟩
+
+theorem Room.after (first : Room addr store q) (next : Room addr store r) (n : UInt64) :
+    Room addr (save store addr q n) r := by
+  intro v hit
+  obtain ⟨ty,was,cell⟩ := next v hit
+  cases q with
+  | none => exact ⟨ty,was,cell⟩
+  | some u =>
+    by_cases same : addr v.place = addr u.place
+    · exact ⟨ty,some n.toNat,by simp [save,writeVar,put,same,(first u rfl).1]⟩
+    · exact ⟨ty,was,by simp [save,writeVar,put,same,Ne.symm same,cell]⟩
+
+theorem store_result_of (room_ : Room addr store dst)
+    (eval : WordVal ((State.mk store temps).lookup addr) (.binary op num den) a) :
+    execute addr (write dst op) k ⟨store,temps⟩ = k ⟨save store addr dst a,temps⟩ := by
+  cases dst with
+  | none => rfl
+  | some v =>
+    obtain ⟨ty,_,cell⟩ := room_ v rfl
+    unfold WordVal Eval at eval
+    simp [write,execute,executeWith,Action.exec,eval,State.write,State.lookup,cell,save,writeVar,ty,word_cast,guard]
+
 theorem store_result (live : Aligned w addr store slots) (typed : IsWord (ScalarC.Workers.binding w i))
     (eval : WordVal ((State.mk store temps).lookup addr) (.binary op num den) a) :
     execute addr (write (ScalarC.Workers.binding w i) op) k ⟨store,temps⟩ =
-      k ⟨save store addr (ScalarC.Workers.binding w i) a,temps⟩ := by
-  cases var : ScalarC.Workers.binding w i with
-  | none => rfl
-  | some v =>
-    obtain ⟨_,cell⟩ := live.allocated var
-    have ty : v.ty = .u64 := by simpa [IsWord,var] using typed
-    unfold WordVal Eval at eval
-    simp [write,execute,executeWith,Action.exec,eval,State.write,State.lookup,cell,save,writeVar,ty,word_cast,guard]
+      k ⟨save store addr (ScalarC.Workers.binding w i) a,temps⟩ :=
+  store_result_of (room live typed) eval
 
 theorem aligned_save (live : Aligned w addr store slots) (sep : Distinct w addr)
     (typed : IsWord (ScalarC.Workers.binding w i)) (a : UInt64) :

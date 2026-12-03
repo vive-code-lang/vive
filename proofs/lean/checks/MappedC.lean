@@ -98,6 +98,8 @@ run_cmd
   for mode in [true,false] do
     unless (Host.runtime? ⟨mode,mode,mode⟩ ⟨mode,mode⟩ header).isSome do throwError "missing mapped runtime"
   for (path,name,token,changed) in [
+      ("numeric/division/host-core.vive","core_run","d != 0","n != 0"),
+      ("numeric/division/host-core.vive","core_selected","n % d","n / d"),
       ("numeric/shifts/host-core.vive","core_run","& 63","& 31"),
       ("host-ordering/algorithm/core-accessor-control.vive","core_ordering","s7, s8)","s8, s7)")] do
     let files ← Vive.Source.load ("../../surface/tests/" ++ path)

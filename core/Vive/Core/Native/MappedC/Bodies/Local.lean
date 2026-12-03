@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.MappedC.Bodies.Values
+import Vive.Core.Native.MappedC.Bodies.Division
 
 /-! Pair a local Reference transition with its C label. A missing
 assignment can be certified when the source value can be computed
@@ -12,6 +12,8 @@ inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Bloc
   | clear (at_ : w.next y (erase r dst)) : Local s w pc r (.step (.clear dst) y n) (.jump (C.label y))
   | drop (live : (dst,t) ∈ r) (at_ : w.next y (erase r dst)) :
       Local s w pc r (.step (.drop dst) y n) (.jump (C.label y))
+  | divide (checked : Divides w r q m x y ok no f) :
+      Local s w pc r (.step (.divmod q m x y) ok no) (.fragment f)
   | assign (a : Assignment w.worker.vars s r op) (valid : w.valid a.dst a.sort) (at_ : w.next y (emit r a.dst a.sort)) :
       Local s w pc r (.step op y n) (.assign a.dst a.rhs (C.label y))
   | discard (a : Assignment w.worker.vars s r op) (at_ : w.next y (erase r a.dst)) :
@@ -37,6 +39,11 @@ private def assignment (w : Context) (a : Assignment w.worker.vars s r op) (y n 
     some ⟨h.2.symm ▸ .discard a h.1⟩
   else none
 
+private def divide (w : Context) (q m : Nat) (x y : Arg) (ok no : Nat) :
+    (b : Block) → Option (PLift (Local s w pc r (.step (.divmod q m x y) ok no) b))
+  | .fragment f => if h : Divides w r q m x y ok no f then some ⟨.divide h⟩ else none
+  | _ => none
+
 private def folded (w : Context) (y n : Nat) (b : Block) :
     (op : Op) → Option (PLift (Local s w pc r (.step op y n) b))
   | .cmp f x z =>
@@ -54,6 +61,7 @@ private def folded (w : Context) (y n : Nat) (b : Block) :
 def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : Instr) → Option (PLift (Local s w pc r i b))
   | .jump l =>
     if h : w.next l r ∧ b = .jump (C.label l) then some ⟨h.2.symm ▸ .jump h.1⟩ else none
+  | .step (.divmod q m x y) yes no => divide w q m x y yes no b
   | .step (.clear d) y _ =>
     if h : w.next y (erase r d) ∧ b = .jump (C.label y) then some ⟨h.2.symm ▸ .clear h.1⟩ else none
   | .step (.drop d) y _ => do

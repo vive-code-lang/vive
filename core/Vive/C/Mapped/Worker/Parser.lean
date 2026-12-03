@@ -61,6 +61,9 @@ def block (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   if let some (site,rest) := Scalar.Parser.invocation ts then
     return (.call ⟨site.symbol,← site.args.mapM (actual vs),site.yes,site.no⟩,rest)
   match ts with
+  | .symbol "{" :: _ => do
+    let (f,rest) ← Scalar.Parser.fragment ts
+    return (.fragment f,rest)
   | .name "return" :: .name "true" :: .symbol ";" :: rest => return (.ret true,rest)
   | .name "return" :: .name "false" :: .symbol ";" :: rest => return (.ret false,rest)
   | .name "if" :: .symbol "(" :: ts => branch vs ts
@@ -73,6 +76,7 @@ def parse (text : String) : Option Function := do
   let w ← Scalar.Parser.parseWorkerIn declarations block text
   guard w.helpers.isEmpty
   let vs := w.vars
+  guard (decide (vs.map Variable.slot).Nodup)
   guard (decide ((w.name :: vs.map Variable.name ++ ["memcmp","vv_slice","vv_bytes"]).Nodup))
   guard (w.blocks.all (·.2.compatible vs))
   return w
