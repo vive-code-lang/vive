@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Emission
+import ViveProofs.Renderer.Header
 import ViveProofs.Renderer.Slots
 import ViveProofs.Renderer.Optimization
 

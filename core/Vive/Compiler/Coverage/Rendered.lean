@@ -9,6 +9,7 @@ open JsonOutput (Value encode)
 private def target := [
   "Initially present declared inputs. Distinct writable integer objects whose initialized values match live Core slots",
   "32-bit C int, exact-width two's-complement types, signed __int128, arithmetic signed right shift and GCC/Clang overflow builtins",
+  "Active selection helpers, if used, implement their word contracts (Header.Selection.inspect checks the runtime bodies)",
   "Standard headers and macros, valid pointer parameters and their restrict contracts",
   "The C frontend's interpretation of this fragment, caller ABI, C compilation and machine execution remain trusted"]
 

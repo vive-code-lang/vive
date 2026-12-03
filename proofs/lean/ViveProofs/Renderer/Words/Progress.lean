@@ -45,8 +45,16 @@ theorem formula_reads (types : f.typed w) (reads : Typing.Reads g held (f.source
     have both : Uses held x y := by cases x <;> cases y <;> exact reads.1
     obtain ⟨a,b,left,right⟩ := pair_reads (types x (.head _)) (types y (.tail _ (.head _))) both ready live
     exact ⟨op.eval a b,by simp [value,left,right,bind,Except.bind,pure,Except.pure]⟩
+  | select op x y t n =>
+    have allReads : ∀ i ∈ ids n ++ ids t ++ ids y ++ ids x, Typing.Holds held i true := by
+      cases x <;> cases y <;> cases t <;> cases n <;> exact reads.1
+    have xy : Uses held x y := fun i hit => allReads i (by simpa only [List.append_assoc] using List.mem_append_right (ids n ++ ids t) hit)
+    have tn : Uses held t n := fun i hit => allReads i (List.mem_append_left _ (List.mem_append_left _ hit))
+    obtain ⟨a,b,hx,hy⟩ := pair_reads (types x (by simp [Formula.args])) (types y (by simp [Formula.args])) xy ready live
+    obtain ⟨u,v,ht,hn⟩ := pair_reads (types t (by simp [Formula.args])) (types n (by simp [Formula.args])) tn ready live
+    exact ⟨if op.eval a b then u else v,by simp [value,hx,hy,ht,hn,bind,Except.bind,pure,Except.pure]⟩
 
-private theorem retire_formula : Typing.retire g held (f.source dst) = held := by cases f <;> rfl
+theorem retire_formula : Typing.retire g held (f.source dst) = held := by cases f <;> rfl
 
 private theorem supplies_formula (h : Supplied held slots) :
     Supplied (Typing.result g (Typing.retire g held (f.source dst)) (f.source dst) true)
@@ -54,6 +62,7 @@ private theorem supplies_formula (h : Supplied held slots) :
   cases f with
   | word x => cases x <;> exact h.write
   | binary op x y => cases x <;> cases y <;> exact h.write
+  | select op x y t n => cases x <;> cases y <;> cases t <;> cases n <;> exact h.write
 
 private theorem cmp_supplied (h : Supplied held slots) (op : Cmp) (ok : Bool) :
     Supplied (Typing.result g (Typing.retire g held (.cmp op x y)) (.cmp op x y) ok) slots := by
@@ -73,8 +82,7 @@ theorem progress (typed : Typing.WellTyped graph root notes) (ready : Ready grap
     obtain ⟨n,ok⟩ := formula_reads types reads ready.supplied live
     refine ⟨.next ⟨q,yes,slots.set! dst (some (.word n))⟩ [] m,?_,
       ready.next typed hit .success (supplies_formula ready.supplied)⟩
-    rw [formula_advance hit,ok]
-    rfl
+    exact formula_advance hit ok
   | @branch x y _ _ yes no op lhs rhs _ _ _ _ =>
     have reads := ready.reads typed hit
     have both : Uses (point notes q pc).frame x y := by cases x <;> cases y <;> exact reads.1

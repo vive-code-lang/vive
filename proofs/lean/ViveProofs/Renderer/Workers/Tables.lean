@@ -42,7 +42,7 @@ private theorem lookup_exec (ready : store (addr v.place) = some ⟨v.ty,old,tru
       match t.words[k.toNat]? with
       | some u => some ⟨Vive.C.label yes,writeVar store addr v u.toNat⟩
       | none => some ⟨Vive.C.label no,store⟩ := by
-  simp only [lookup,Fragment.exec,execute_cons,execute_nil]
+  simp only [lookup,Fragment.exec_specified,execute_cons,execute_nil]
   rw [branch_exec (outside_test read lit)]
   cases h : t.words[k.toNat]? with
   | none =>

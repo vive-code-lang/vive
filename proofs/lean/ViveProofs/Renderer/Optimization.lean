@@ -68,7 +68,8 @@ theorem source_to_c (chain : Chain p t root symbol unit) (inputs : Inputs chain 
     final = m ∧ ∃ fuel ok dest, runWorker chain.image.definition.text addr fuel store = .returned ok dest ∧
       Represents chain addr result ok dest := by
   obtain ⟨fuel,out,ran,seen⟩ := (optimized chain inputs).mp done
-  obtain ⟨ok,slots,dest,rfl,mem,worker,aligned⟩ := Workers.validated_return chain.image init.distinct init.aligned ran
+  obtain ⟨ok,slots,dest,rfl,mem,worker,aligned⟩ :=
+    Workers.validated_return chain.image chain.target.checked.typed init.initialized init.distinct init.aligned ran
   exact ⟨mem,fuel,ok,dest,worker,slots,seen,aligned⟩
 
 /-- Every C return is realized by a complete source run. Typing of the
