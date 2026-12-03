@@ -45,14 +45,14 @@ theorem dispatch (clear : s.current = none) (step : State.header s env line = .o
     have kind : External base := ⟨_,by simp,congrArg List.head? words⟩
     have next := emit clear (indexed env start kind read)
     exact ⟨next.current,next.added⟩
-  case h_3 =>
+  case h_3 | h_6 =>
     rename_i args words
     obtain ⟨p,_,done⟩ := bind_ok step
     cases done
     refine ⟨?_,fun _ mem => .inl mem⟩
     intro d hit
     cases Option.some.inj hit
-    have key := Names.kind (d := {base with procedure := some p}) env rfl (k := "proc") (congrArg List.head? words) (by simp)
+    have key := Names.signatureTag (d := {base with procedure := some p}) env rfl (congrArg List.head? words) (by simp)
     exact ⟨_,by simp,key⟩
   case h_4 =>
     rename_i name fields words
@@ -62,7 +62,7 @@ theorem dispatch (clear : s.current = none) (step : State.header s env line = .o
     intro _ hit
     cases Option.some.inj hit
     exact ⟨"frame",by simp,congrArg List.head? words⟩
-  case h_5 | h_6 =>
+  case h_5 =>
     rename_i args words
     cases step
     refine ⟨?_,fun _ mem => .inl mem⟩
