@@ -138,6 +138,21 @@ class PackageSignatures(unittest.TestCase):
             lib.write_text(target + ' !{spawn} { return x; }')
             self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
 
+    def test_named_forwarding_uses_the_shared_parameter_positions(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            (pkg / 'vive.toml').write_text(
+                '[package]\nname="labels"\nversion="1"\n'
+                '[[module]]\nname="lib"\ninterface="api.vive"\nsurface=["impl.vive"]\n'
+                '[[module]]\nname="client"\nsurface=["client.vive"]\n')
+            (pkg / 'api.vive').write_text('module lib; pub domain N = 0..7; pub leaf(first:N,last:N)->N;')
+            (pkg / 'impl.vive').write_text('module lib; implements leaf(last,first) { return last; }')
+            (pkg / 'client.vive').write_text('module client; import lib as q; pub fixed = q.leaf(first:3);')
+            result = self.invoke(folder, 'run', pkg, '--entry', 'client.fixed', '--inputs', '5')
+            self.assertEqual(result['result'], 3)
+
     def test_Source_reports_declared_and_private_inferred_requirements(self):
         cases = json.loads((PACKET / 'EFFECT_CASES.json').read_text())['source']
         original = (PACKET / cases['file']).read_text()

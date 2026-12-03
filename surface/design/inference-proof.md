@@ -679,6 +679,18 @@ companions and archived numeric schemes.
 [Physical identity](../../proofs/lean/ViveProofs/Effects/Package/Claims/Retention.lean) ·
 [Acquired implementations](../../proofs/lean/ViveProofs/Effects/Package/Claims.lean)
 
+A named argument of a forwarding declaration selects the parameter
+at that position in the shared header. For `pub leaf(first:N,last:N)`
+with `implements leaf(last,first)`, the call `leaf(first:3)` fixes
+the first position to 3. `Implementation.shared_labels` proves the
+physical alias uses the shared labels in order and preserves the
+implementation's types and modes. `rename_parent` proves a resident
+loan keeps its parent position under a simultaneous rename of
+distinct parameters. `Forwards.bound` gives the exact supplied
+expression in the generated call. `prepared_alias` identifies its
+row in a successful package build for a public alias with a unique
+declaration and a known shared target. [Parameter renaming](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Labels.lean) · [Argument positions](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Forwarding.lean)
+
 For each successfully collected package unit, `Collection.collected`
 identifies every new procedure header and forwarding request in source
 order, their fresh keys, and the exact resulting lookups. Body units
