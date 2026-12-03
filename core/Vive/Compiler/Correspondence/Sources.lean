@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Values
 import Vive.Compiler.Correspondence.Control
-import Vive.Compiler.Correspondence.Definitions
+import Vive.Compiler.Correspondence.Tables.Source
 import Vive.Compiler.Package.Load
 
 namespace Vive.Compiler.Correspondence
@@ -17,11 +17,12 @@ abbrev Sources := String → Result Authored
     An error interpreting a retained definition never becomes a Core body. -/
 structure Catalog where
   bodies : Std.HashMap String (Thunk (Result (Option Authored)))
+  tables : Tables.Pool := {}
 
 /-- Reinterpret each reached declaration once across roots and specializations.
     An unreached or unrelated body requires no elaboration. -/
-def Catalog.ofProgram (p : Checked) (read : CheckedProc → Result (Option Authored)) : Catalog :=
-  ⟨p.procs.foldl (fun m q => m.insert q.decl.name (Thunk.mk fun _ => read q)) {}⟩
+def Catalog.ofProgram (p : Checked) (read : CheckedProc → Result (Option Authored)) (tables : Tables.Pool := {}) : Catalog :=
+  ⟨p.procs.foldl (fun m q => m.insert q.decl.name (Thunk.mk fun _ => read q)) {},tables⟩
 
 def Catalog.lookup (catalog : Catalog) (name : String) : Result (Option Authored) :=
   match catalog.bodies[name]? with
@@ -46,11 +47,10 @@ private structure Layouts where
 
 /-- Group members with no advertised type collect evidence across the
     source call graph. Keep the schemas to expand explicit argument cuts. -/
-private def frameLayouts (p : Checked) (names : Definitions) (modules : List Source.Module) : Result Layouts := do
+private def frameLayouts (p : Checked) (tables : Tables.Pool) (modules : List Source.Module) : Result Layouts := do
   let schemas := modules.filterMap fun m =>
     let declarations := m.declarations.filter (·.words.head? == some "frame")
     if declarations.isEmpty then none else some {m with declarations}
-  let mut literals := {}
   let mut bindings := {}
   let mut fields := []
   let mut hosts := []
@@ -63,7 +63,6 @@ private def frameLayouts (p : Checked) (names : Definitions) (modules : List Sou
     variants := variants.insert file owned
     for d in m.declarations do
       match d.words with
-      | ["table",n,_] => if let some worker := names.resolve file n then literals := literals.insert worker d
       | "bytefields" :: _ => fields := (← ByteFields.parse d.words) :: fields
       | "host" :: n :: _ => hosts := n :: hosts
       | "type" :: _ => aliases := (← parseAlias d.header.location d.words) :: aliases
@@ -71,7 +70,7 @@ private def frameLayouts (p : Checked) (names : Definitions) (modules : List Sou
       if let some f := d.procedure then bindings := bindings.insert (file,f.name) f.frame
   let types := if hosts.isEmpty then none else some (Thunk.mk fun _ =>
     TypeScope.prepare aliases (p.records.map fun r => (r.name,r.params.length)) hosts)
-  return ⟨schemas,literals,bindings,fields,types,variants,Thunk.mk fun _ => names.providers modules⟩
+  return ⟨schemas,tables.declarations,bindings,fields,types,variants,Thunk.mk fun _ => tables.names.providers modules⟩
 
 private def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
     (s : Frame.Source) : Result Frame.Source := do
@@ -273,17 +272,21 @@ private def withProjection (names : Definitions) (index : Slices.Index) (q : Che
   | none => return none
   | _ => throw "expected a framed slice worker"
 
+def fileTables (files : Source.Files) (p : Checked) : Tables.Pool :=
+  {names := Definitions.index p, modules := Thunk.mk fun _ => files.modules}
+
 /-- Restore captured lexical source once per queried module. -/
 def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
-  let names := Definitions.index p
-  let modules := Thunk.mk fun _ => files.modules
-  let layouts := Thunk.mk fun _ => modules.get.bind (frameLayouts p names)
+  let tables := fileTables files p
+  let names := tables.names
+  let modules := tables.modules
+  let layouts := Thunk.mk fun _ => modules.get.bind (frameLayouts p tables)
   let children := Thunk.mk fun _ => do
     if !p.procs.any (fun q => !q.decl.childWindows.isEmpty) then return {}
     Slices.index (← Frontend.declarations (← modules.get)).program
   let values := files.surfaceModules.map fun file _ => Thunk.mk fun _ => moduleSources files names file
   let mixed := files.frames.map fun file _ => Thunk.mk fun _ => mixedSources files names file
-  Catalog.ofProgram p fun proc => do
+  Catalog.ofProgram p (tables := tables) fun proc => do
     if ← declaredProvider layouts names p proc then return none
     if Frame.providerForwarder p proc then return none
     let origin := proc.decl.origin
@@ -314,7 +317,7 @@ def clientCatalog (files : Source.Files) (front : Surface.Frontend) (p : Checked
   let (layouts,_) ← front.physical
   let values := valueSources front.toPipeline layouts resolve
   let provider := fileCatalog files p
-  return Catalog.ofProgram p fun q => do
+  return Catalog.ofProgram p (tables := provider.tables) fun q => do
     if q.decl.origin != origin then return ← provider q.decl.name
     if let some units := front.operations then
       let u ← units.member q.decl.sourceName
@@ -379,11 +382,13 @@ def packageCatalog (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Catalog :=
   let names := Definitions.index p
   let vocab := Thunk.mk fun _ => vocabulary units
-  let layouts := Thunk.mk fun _ => frameLayouts p names <|
-    (sources.flatMap (·.modules)) ++ (units.flatMap (·.headers)).filter fun m =>
+  let admitted := sources.flatMap (·.modules)
+  let tables : Tables.Pool := {names,modules := Thunk.pure (.ok admitted)}
+  let layouts := Thunk.mk fun _ => frameLayouts p tables <|
+    admitted ++ (units.flatMap (·.headers)).filter fun m =>
       !sources.any (fun a => a.modules.any (·.file == m.file))
   let packages := sources.map fun a => (a,Thunk.mk fun _ => packageSlices a)
-  Catalog.ofProgram p fun q => do
+  Catalog.ofProgram p (tables := tables) fun q => do
     let some (a,children) := packages.find? (fun unit =>
       unit.1.product.image.members.any (·.signature.name == q.decl.name)) | return none
     if ← declaredProvider layouts names p q then return none
