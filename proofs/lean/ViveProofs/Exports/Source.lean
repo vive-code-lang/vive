@@ -41,8 +41,8 @@ def Artifact.run (xs : List Int) (dst : Nat) (caller : Store) (fuel : Nat) : Sta
   Shared.runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions
 
 theorem Artifact.isolated : c.run xs dst caller fuel =
-    runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions :=
-  by rw [Artifact.run,Renderer.Shared.export_eq]
+    runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions := by
+  rw [Artifact.run,Renderer.Shared.export_eq]
 
 /-- The result is the same on the graph with the original C labels.
     This includes the private copies of a structured loop body. -/
@@ -90,13 +90,12 @@ private theorem Artifact.target_iff (mode : Vive.Compiler.Rendered.Groups.Mode) 
     (dstReady : Writable c.call.adapter.result dst caller) :
     (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
       Answer c.target root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
-  simp only [Answer, AnswerWith, completed_iff_exec c.call.image.selected]
+  simp only [Answer, AnswerWith, completed_iff_exec c.call.image.selected,c.isolated]
   obtain ⟨_,typed⟩ := c.typed
   have agree := behavior_within (m := m) (policy := policy) mode c.call typed bound good dstReady
   constructor
   · rintro ⟨fuel, out, ran, observed⟩
     obtain ⟨n,_,_,h⟩ := agree fuel
-    unfold Artifact.run at ran
     rw [ran] at h
     obtain ⟨slots, done, actual⟩ := h
     exact ⟨slots,⟨n,done⟩,actual.same.symm.trans observed⟩
