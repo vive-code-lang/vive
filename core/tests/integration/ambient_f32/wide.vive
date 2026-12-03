@@ -14,6 +14,17 @@ private ambient short_llrint f32.llrint
 private ambient long_lrint f64.lrint
 private ambient long_llrint f64.llrint
 
+fn row_ratio(a:bytes, b:bytes, edit out:mutbytes, val count:word)
+  let x y:f64
+  for i in 0..count
+    offset = i <<% 3
+    lhs = a.u64le[offset]
+    rhs = b.u64le[offset]
+    fp.from_bits x lhs
+    fp.from_bits y rhs
+    x = ambient_f64_div(x, y)?
+    out.u64be[offset] = x.bits
+
 fn evaluate64 op a b c d -> out
   let w x y z result:f64
   let small:f32
