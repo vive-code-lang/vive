@@ -34,6 +34,15 @@ run_cmd
     for mode in [false,true] do
       discard <| IO.ofExcept (Services.UTF8.certify text op.name (request mode) op)
 
+  -- The range version tests stop <= length once. Each loop
+  -- iteration loads start and then chases the byte it just read.
+  let loops ← Vive.Compiler.load "../../core/bench/optimizer/byte-loops/loops.vive"
+  let chase ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) loops "chase_range")
+  let defs := chase.product.unit.definitions.map (·.replace "if (a2 <= a0.len) return" "if ((*a1) <= a0.len) return")
+  let altered := {chase.product.unit with definitions := defs}
+  if (Native.ViewC.Group.inspect chase.graph "chase_range" chase.header.wrapper.target altered).isOk then
+    throwError "accepted a range version with a different loop limit"
+
   -- A four-range cached preflight, two of them read-only.
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")

@@ -22,7 +22,7 @@ theorem execute_more (done : execute find n w f stack host = .returned ok s m) (
 
 theorem invoke_more (done : invoke texts sym n args heap host = .returned ok s m) (le : n ≤ k) :
     invoke texts sym k args heap host = .returned ok s m := by
-  simp only [invoke] at done ⊢
+  simp only [invoke,launch] at done ⊢
   split at done
   · exact execute_more done le
   · contradiction
