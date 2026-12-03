@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
-import ViveProofs.Inference.Discovery.Forwarding
+import ViveProofs.Inference.Discovery.Principal
 
 /-! Surface constraint generation for the scalar expression fragment of
     S-INFER-001. The source judgment `Equations` gives each expression
@@ -29,9 +29,17 @@ import ViveProofs.Inference.Discovery.Forwarding
     guards, loops and returns. It allows recursion and requires a common
     solution. `Discovery.order_independent` varies the order of the
     bodies with the same prepared signatures. `Discovery.call_alias`
-    follows an input through local aliases into another helper. These
-    conclusions concern the forest produced by discovery, before the
-    eligibility checks for installing types and the ordinary body solver.
+    follows an input through local aliases into another helper.
+
+    `Discovery.private_inputs` carries these facts into the original
+    store. Each eligible hole obtains its type exactly when the source
+    forces it. `Discovery.privateInputs_correct` gives the installation
+    policy independently of the body profile. For the current typed CPU
+    interpretation of S-INFER-008/009, `Discovery.resource_input_iff`
+    requires an original private view slot, the exact prepared nominal
+    and its consuming finalizer with a scalar Result. It describes a
+    resource hole initially independent of the other slots. The
+    ordinary body checks follow this pass.
 
     For S-INFER-002, `Shadowing.observed_field` specifies field binding
     in the private-input worklist. Before the aggregate type is known,

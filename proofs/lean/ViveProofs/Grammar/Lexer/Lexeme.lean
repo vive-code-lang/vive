@@ -40,6 +40,27 @@ private theorem name_not_digit (h : Lexical.Initial c) : ¬Digit false c := by
   have h := (lead_letter _).mpr h
   exact digit_not_letter digit h
 
+theorem Lexeme.as_numeral (h : Lexeme mode (c :: cs)) (digit : Digit false c) : Numeral (c :: cs) := by
+  cases h with
+  | name n => exact (name_not_digit n.1 digit).elim
+  | integer n => exact n
+  | punctuation n => exact ((marks_other n).2.1 digit).elim
+  | quoted _ q _ => exact ((quote_other q).2 digit).elim
+
+theorem Lexeme.as_name (h : Lexeme mode (c :: cs)) (name : Lexical.Initial c) : Name (c :: cs) := by
+  cases h with
+  | name n => exact n
+  | integer n => exact (name_not_digit name n.first).elim
+  | punctuation n => exact ((marks_other n).1 name).elim
+  | quoted _ q _ => exact ((quote_other q).1 name).elim
+
+theorem Lexeme.mode_of_quote (h : Lexeme mode (c :: cs)) (quote : Quote c) : mode = true := by
+  cases h with
+  | name n => exact ((quote_other quote).1 n.1).elim
+  | integer n => exact ((quote_other quote).2 n.first).elim
+  | punctuation n => exact ((marks_other n).2.2 quote).elim
+  | quoted m _ _ => exact m
+
 theorem Lexeme.not_nil : ¬Lexeme mode [] := by
   intro h
   cases h with
@@ -107,20 +128,10 @@ theorem word_longest (h : Suffix s pos (c :: cs)) (ordinary : ¬(mode = true ∧
     Tested (Lexeme mode) (c :: cs) (word s mode pos (s.getUtf8Byte pos h.inside)) := by
   by_cases name : Lexical.Initial c
   · apply Tested.promote (.inl (name_longest h name)) Lexeme.name
-    intro tail t
-    cases t with
-    | name n => exact n
-    | integer n => exact (name_not_digit name n.first).elim
-    | punctuation n => exact ((marks_other n).1 name).elim
-    | quoted m q _ => exact (ordinary ⟨m,q⟩).elim
+    exact fun _ t => t.as_name name
   by_cases digit : Digit false c
   · apply Tested.promote (.inl (integer_longest h digit)) Lexeme.integer
-    intro tail t
-    cases t with
-    | name n => exact (name n.1).elim
-    | integer n => exact n
-    | punctuation n => exact ((marks_other n).2.1 digit).elim
-    | quoted m q _ => exact (ordinary ⟨m,q⟩).elim
+    exact fun _ t => t.as_numeral digit
   apply Tested.promote (punctuation_longest h name digit) Lexeme.punctuation
   intro tail t
   cases t with
