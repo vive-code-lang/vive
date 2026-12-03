@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Machine.Replacement
+import Vive.Core.Native.ObjectC.Machine.Change
 
 namespace Vive.Core.Native.ObjectC.Machine
 open Reference
@@ -36,28 +37,28 @@ def Keeps (m next : Memory) :=
 
 theorem Keeps.refl (m : Memory) : Keeps m m := fun ok => ok
 
-def Follows (ctx : Scope) (base : Bases) (m : Memory) (effect : Effect) (yes no : String)
+def Follows (ctx : Scope) (base : Bases) (m : Memory) (old : Cells) (dst : Option Nat) (effect : Effect) (yes no : String)
     (result : Option C.Objects.Machine.Status) :=
   ∃ vals, result = some (.running ⟨if effect.ok then yes else no,vals,effect.mem.regions⟩) ∧
-    Match ctx base effect.mem effect.slots vals ∧ Keeps m effect.mem
+    Match ctx base effect.mem effect.slots vals ∧ Keeps m effect.mem ∧ Change old dst none vals
 
 theorem Store.result (h : Match ctx base m slots c) (valid : ctx.object op) (shape : Inspectable op)
     (run : runOp policy slots m (.object op) = .ok effect) (out : C.Objects.Exit Datum)
     (matches_ : Matches ctx.homes yes no slots m op effect (out.map f)) :
-    Follows ctx base m effect yes no ((C.Objects.Machine.publish ctx.vars c out).map .running) := by
+    Follows ctx base m c (some op.destination) effect yes no ((C.Objects.Machine.publish ctx.vars c out).map .running) := by
   generalize eq : out.map f = native at matches_
   cases matches_ with
   | refused =>
     rw [C.Objects.Exit.empty eq]
-    exact ⟨c,rfl,h,id⟩
+    exact ⟨c,rfl,h,id,.same⟩
   | store =>
     rw [C.Objects.Exit.empty eq]
-    exact ⟨c,rfl,h.modified run,fun ok => ok.modified run⟩
+    exact ⟨c,rfl,h.modified run,fun ok => ok.modified run,.same⟩
   | publish place item =>
     obtain ⟨v,mapped,rfl⟩ := C.Objects.Exit.full eq
     rw [←mapped] at item
     have held := h.published valid shape place v item run
-    refine ⟨_,?_,h.updated (Scope.bound place) held,id⟩
+    refine ⟨_,?_,h.updated (Scope.bound place) held,id,.set (assignedObject v)⟩
     simp only [C.Objects.Machine.publish,C.Objects.Machine.install,C.Objects.assign,h.set place,bind,pure,Option.bind,if_true]
     rfl
 
