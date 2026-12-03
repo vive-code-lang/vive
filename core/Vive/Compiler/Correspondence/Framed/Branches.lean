@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Primitives
+import Vive.Compiler.Correspondence.Framed.Joins
 import Vive.Compiler.Correspondence.Framed.Values
 
 namespace Vive.Compiler.Correspondence.Framed
@@ -9,8 +9,11 @@ def condition (tokens : Phrase) (yes no : String) : Read Unit := do
   let ctx ← syntaxContext
   if let t :: tail := tokens then
     if t.val.text == "try" then
-      let .operation op (.edge .next) ← liftM (Statement.parse ctx tail) | throw "expected a tested operation"
-      return ← perform t.val.toSite op (.branch yes no)
+      match ← liftM (Statement.parse ctx tail) with
+      | .operation op (.edge .next) => return ← perform t.val.toSite op (.branch yes no)
+      | .join left right (.group (.edge .next)) =>
+        return ← joined t.val.toSite left right (.group (.edge (.branch yes no)))
+      | _ => throw "expected a tested operation"
   let e ← liftM (tokens.read ctx Surface.expression)
   branch e (.result yes no)
 

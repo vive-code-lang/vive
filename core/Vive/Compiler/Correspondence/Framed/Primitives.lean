@@ -42,16 +42,24 @@ def policyName (p : Policy) (args : List String) : Core.Result String := do
   | .isolated => return "call.isolated"
   | _ => return "call"
 
-private def invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
+structure Actuals where
+  signature : Option Callable
+  supplied : List String
+  places : List String
+
+def actuals (op : Operation) (target : String) : Read Actuals := do
   let c ← read
   let signature ← liftM (c.calls.lookup target)
   let formals := signature.elim [] (·.frame.formals)
   let args ← liftM (forwarded op.operands (formals.map (·.name)) id)
   if c.source.body.logical.isSome then
     if let some callee := signature then freshResults callee args
-  let actuals := args.map (← get).scope.names.argument
-  let kind ← liftM (policyName op.policy args)
-  effect site kind (target :: actuals) edge
+  return ⟨signature, args, args.map (← get).scope.names.argument⟩
+
+private def invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
+  let args ← actuals op target
+  let kind ← liftM (policyName op.policy args.supplied)
+  effect site kind (target :: args.places) edge
 
 private def parts (op : String) (args : List String) : Read (List String) := do
   if op != "pack" && op != "unpack" then return args

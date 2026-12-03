@@ -144,6 +144,9 @@ def Statement.act (stmt : Statement) (site : Site) : Read Unit := do
   | .exit ok xs => physical site ok xs
   | .returnValues ok es => logicalExit site ok es
   | .fields base start items => Framed.fields base start items
+  | .join left right outcomes => joined site left right outcomes
+  | .invoke e =>
+    unless ← applyCall? e none do throw "expected a logical invocation"
   | .operation op suffix => routed site suffix (perform site op)
   | .guard conditions suffix => guardList conditions suffix
   | .goto dest => Framed.goto site dest
