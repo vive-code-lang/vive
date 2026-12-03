@@ -30,7 +30,7 @@ def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Exp
        "LP64 little-endian C ABI, valid restrict and typed pointers, integer macros, arithmetic signed right shift, GCC/Clang overflow builtins and active C layout assertions. The C frontend, compilation and machine execution are trusted"]
     let w := e.wrapper.header
     let members := e.worker.link.image.all
-    return counted body [("workers",encode members.length),("blocks",encode ((members.map (·.proc.code.size)).sum)),("optimized",encode true),
+    return counted body [("workers",encode members.length),("blocks",encode ((members.map (fun f => (Native.ObjectC.Group.positions f.proc).length)).sum)),("optimized",encode true),
       ("parameters",encode w.parameters.length),("results",encode (C.Objects.Public.destinations w.parameters).length),
       ("geometry",encode w.geometry.length),("ranges",encode w.tests.length)]
 

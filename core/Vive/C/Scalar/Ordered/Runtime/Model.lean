@@ -20,8 +20,15 @@ def output (name : String) := Place.deref (.name name)
 def resultWord (ctx : Bindings) (name : String) :=
   (ctx.lookup (output name)).map fun v => v.val.toNat.toUInt64
 
-def displacement (start : UInt64) (p : CountParams) : Bindings :=
-  [(.name "base",number start),(.name "negative",truth p.negativePhase),(.name "offset",number p.phase)]
+def offsetArgs (base : UInt64) (negative : Bool) (delta : UInt64) : Bindings :=
+  [(.name "base",number base),(.name "negative",truth negative),(.name "offset",number delta)]
+
+def displacement (start : UInt64) (p : CountParams) : Bindings := offsetArgs start p.negativePhase p.phase
+
+def room (negative : Bool) (base : UInt64) := if negative then base else Forward.maximum-base
+
+def shift? (base : UInt64) (negative : Bool) (delta : UInt64) : Option UInt64 :=
+  if room negative base < delta then none else some (if negative then base-delta else base+delta)
 
 def inputs (start limit first : UInt64) (p : CountParams) : Bindings :=
   [(.name "k",number 0),(.name "first",number first),(.name "start",number start),

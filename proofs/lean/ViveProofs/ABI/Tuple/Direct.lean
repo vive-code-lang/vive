@@ -69,7 +69,7 @@ end Nominal
 theorem invalid_destination (bad : ¬DestinationsOK c.public_.adapter dst) (fuel : Nat) :
     run c w dst caller fuel = declined style sig.width caller := by
   have deny := mt (range_decision _ c.public_.shape.ranges).mp bad
-  simp only [run,runTuple,c.public_.parsed,c.body.image.definition.parsed,TupleAdapter.invoke,
+  simp only [run,runTuple,c.public_.parsed,c.body.image.definition.parsed,TupleAdapter.invoke,TupleAdapter.start,
     if_pos c.body.called,allowed,if_neg deny]
   exact Shape.refused c.public_.shape
 

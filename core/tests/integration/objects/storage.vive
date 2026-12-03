@@ -257,3 +257,25 @@ fn edit_buffer() -> result:word
   drop items
   drop holder
   fail
+
+private record Sample index:word value:f32 derive copy forget
+
+fn repeat_sample(count bits:word) -> result:word
+  let value:f32, samples:buffer<Sample>, observed:word
+  fp.from_bits value bits ?
+  seed = Sample(0, value)
+  buffer.repeat samples count seed ?
+  on fail drop(samples)
+  guard samples.len == count && samples.capacity == count
+  if count == 0
+    drop samples
+    return 0
+  samples[0].index = 1
+  guard seed.index == 0
+  last = count - 1
+  if last > 0
+    guard samples[last].index == 0
+  value = samples[last].value
+  fp.bits observed value
+  drop samples
+  return observed

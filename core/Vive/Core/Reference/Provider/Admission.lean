@@ -55,12 +55,12 @@ theorem callback_context (checked : checkCallback d target types records = .ok (
   have length : (target.params.length == types.length) = true := by
     by_cases h : (target.params.length == types.length) = true
     · exact h
-    · simp [checkCallback,h,throw,bind,Except.bind] at checked
+    · simp [checkCallback,checkCallbackArity,h,throw,bind,Except.bind] at checked
   have caps : target.capabilities.used = false := by
     cases h : target.capabilities.used
     · rfl
-    · simp [checkCallback,length,h,throw,bind,Except.bind,pure,Except.pure] at checked
-  simp only [checkCallback,length,caps,Bool.false_eq_true,if_true,if_false,bind,Except.bind,pure,Except.pure,throw] at checked
+    · simp [checkCallback,checkCallbackArity,length,h,throw,bind,Except.bind,pure,Except.pure] at checked
+  simp only [checkCallback,checkCallbackArity,length,caps,Bool.false_eq_true,if_true,if_false,bind,Except.bind,pure,Except.pure,throw] at checked
   cases driver : d.args with
   | nil => simp [driver] at checked
   | cons ctx _ =>

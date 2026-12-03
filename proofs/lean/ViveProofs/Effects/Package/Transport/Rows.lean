@@ -27,7 +27,7 @@ private theorem carries (m : Interface) : Carries "functions" (toJson (rows m)) 
   all_goals
     unfold Interface.api Interface.encode
     dsimp only [Id.run,bind,pure]
-    repeat' first | apply append_when | apply set_when | decide
+    with_reducible repeat' first | apply append_when | apply set_when | decide
     refine ⟨Json.object _,?_⟩
     rw [Json.get]
     rfl

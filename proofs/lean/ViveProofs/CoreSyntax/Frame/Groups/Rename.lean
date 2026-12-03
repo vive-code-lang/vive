@@ -34,9 +34,22 @@ theorem rename_eq (ns : MemberNames) (w : String) : renameField ns w = renamed n
       apply String.ext
       simp [String.length,binding]
 
+private theorem identity (w : String) :
+    (fieldName w).toList ++ w.toList.drop (fieldName w).length = w.toList := by
+  have eq := List.takeWhile_append_dropWhile (l := w.toList) (p := (· != ':'))
+  change (fieldName w).toList ++ _ = _ at eq
+  have reconstruct (a b c : List Char) (eq : a ++ b = c) : a ++ c.drop a.length = c := by
+    subst c; simp
+  exact reconstruct _ _ _ eq
+
+theorem retains_word (k : binding ns (fieldName w) = fieldName w) : renamed ns w = w := by
+  unfold renamed
+  dsimp only
+  rw [k,identity]
+  rfl
+
 theorem rename_type (valid : Header.Name x) : renameField ns (x ++ ":" ++ kind k) = binding ns x ++ ":" ++ kind k := by
   unfold renameField
   rw [split_kind valid]; rfl
 
 end ViveProofs.CoreSyntax.Schemas.Groups
-

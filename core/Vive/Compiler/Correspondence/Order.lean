@@ -103,6 +103,16 @@ def edges (s : Program) (q : CheckedProc) := fromTable s q (Homes.infer q) rfl
 abbrev Reached (s : Program) (q : CheckedProc) (i pc : Nat) :=
   Reach [(0,0)] (edges s q) (i,pc)
 
+abbrev Positions (s : Program) (q : CheckedProc) :=
+  {xs : List (Nat × Nat) // ∀ i pc, (i,pc) ∈ xs ↔ Reached s q i pc}
+
+/-- Enumerate the physical positions of each lexical instruction in
+    the alignment, including dispatch and edge-local transfers. -/
+def positions (s : Program) (q : CheckedProc) : Result (Positions s q) :=
+  match scan : traverse s q (Homes.infer q) rfl with
+  | .error e => .error e
+  | .ok all => .ok ⟨all,fun i pc => (reachableFromRoots_exact scan).2.1 (i,pc)⟩
+
 def Valid (s : Program) (q : CheckedProc) :=
   ∀ i pc, Reached s q i pc → ∃ next, Relation s q i pc next ∧ ∀ x ∈ next, Reached s q x.1 x.2
 

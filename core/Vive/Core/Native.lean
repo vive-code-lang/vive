@@ -21,6 +21,7 @@ private def usesGeneratedSymbol (frames : Frames) (w : Optimizer.Workers.Frame) 
     let name := base ++ "_joined_" ++ toString pc
     symbol == name || symbol == name ++ "_frame") then return true
   if symbol == base ++ "_body" then return frames.privateBanks.contains w.proc.decl.name
+  if symbol == base ++ "_reserved" then return frames.reserves w.proc.decl.name
   if symbol == base ++ "_finite" then return w.finiteRow.isSome
   if symbol == base ++ "_full" then return w.stores.isSome
   if symbol == base ++ "_checked" then return w.checkedInputs.isSome

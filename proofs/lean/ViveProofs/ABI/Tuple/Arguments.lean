@@ -20,7 +20,7 @@ theorem input_at (w : Vive.Compiler.ValueABI.Words) (i : Nat) (h : i < n) :
     (entryArgs n (n+k) w)[i]? = some (some (.word (w i))) := by
   simp [entryArgs, h,show i < n+k by omega]
 
-variable (s : Shape a symbol value n k tests) (body : Body a n k graph root unit mode)
+variable (s : Shape a symbol value n k tests) (body : Body a n k graph root unit mode family vacantOnRefusal)
 
 include s body in
 theorem param_types :
@@ -79,9 +79,14 @@ theorem supplied (w : Vive.Compiler.ValueABI.Words) :
   exact ⟨_, args_at w i inside, Renderer.word_range (w i), payload_word (w i)⟩
 
 include s body in
-theorem aligned (w : Vive.Compiler.ValueABI.Words) :
+theorem aligned_as (sig : Native.ScalarC.Workers.Signature body.image.proc body.image.definition.worker) (w : Vive.Compiler.ValueABI.Words) :
     let worker := body.image.definition.worker
     Aligned worker worker.address (worker.storage (args w n)) (entrySlots body.image.proc (entryArgs n (n+k) w)) :=
-  Aligned.enter body.image.certificate.signature (vacant body) (indexed body.image) (supplied s body w)
+  Aligned.enter sig (vacant body) (indexed body.image) (supplied s body w)
+
+theorem aligned (s : Shape a symbol value n k tests) (body : Body a n k graph root unit mode) (w : Vive.Compiler.ValueABI.Words) :
+    let worker := body.image.definition.worker
+    Aligned worker worker.address (worker.storage (args w n)) (entrySlots body.image.proc (entryArgs n (n+k) w)) :=
+  aligned_as s body body.image.certificate.signature w
 
 end ViveProofs.ABI.Tuple

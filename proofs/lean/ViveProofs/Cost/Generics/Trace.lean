@@ -20,7 +20,7 @@ mutual
     | .named f xs, .named a ys =>
       if f != a then [.inspect 0] else
         .inspect (xs.length + ys.length) :: (if xs.length == ys.length then traces xs ys else [])
-    | .view u f, .view v a => .inspect 0 :: (if u == v then trace f a else [])
+    | .view u f, .view v a => .inspect 0 :: (if !u || v then trace f a else [])
     | .array m f, .array n a => .inspect 0 :: (if m == n then trace f a else [])
     | .destinations f, .destinations a | .destination f, .destination a
     | .cell f, .cell a | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a

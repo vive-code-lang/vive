@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Framed.Published
 import Vive.Compiler.Correspondence.Framed.LoanOrder
 import Vive.Compiler.Correspondence.Framed.Windows.Check
+import Vive.Compiler.Correspondence.Framed.Indexed.Check
 import Vive.Compiler.Correspondence.Framed.Choices
 import Vive.Compiler.Correspondence.Framed.Membership.Checks
 import Vive.Compiler.Correspondence.Framed.Traversals
@@ -108,6 +109,7 @@ structure Properties (b : Body src ctx g q) : Prop where
   publications : b.Publications
   calls : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.calls.toList, i.Valid src (Frame.Expansion.source b) q
   loans : ∀ p, readProgram src q.decl.origin = .ok p → LoanOrder.Valid b.script p.calls.toList
+  stores : ∀ p, readProgram src q.decl.origin = .ok p → ∀ w ∈ p.stores.toList, w.Valid (Frame.Expansion.source b) q
   windows : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.windows.toList, i.Valid src (Frame.Expansion.source b) q
   conditions : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.conditions.toList, i.Checked (Frame.Expansion.source b)
   members : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.members.toList, i.Correct (Frame.Expansion.source b) q
@@ -147,6 +149,7 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let exits ← verify (Frame.Expansion.source body) q plan.exits.toList
     let invocations ← InvocationPlan.all src (Frame.Expansion.source body) q plan.calls.toList
     let loans ← LoanOrder.check body.script plan.calls.toList
+    let stores ← Indexed.all (Frame.Expansion.source body) q plan.stores.toList
     let windows ← Windows.all src (Frame.Expansion.source body) q plan.windows.toList
     let tests ← Condition.all (Frame.Expansion.source body) plan.conditions.toList
     let members ← Collection.all (Frame.Expansion.source body) q plan.members.toList
@@ -158,6 +161,9 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
         intro p eq
         cases Except.ok.inj (read.symm.trans eq)
         exact loans.down,by
+        intro p eq
+        cases Except.ok.inj (read.symm.trans eq)
+        exact stores.down,by
         intro p eq
         cases Except.ok.inj (read.symm.trans eq)
         exact windows.down,by

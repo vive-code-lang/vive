@@ -31,6 +31,12 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
     unless d.foreignMode.borrowsBytes do throw "foreign object loans require noescape"
     unless s.live && d.liveOnExit true s && d.liveOnExit false s do
       throw "foreign object loans must remain live on both exits"
+  if editsInput d s then
+    unless d.foreignMode.borrowsBytes do throw "foreign edit inputs require noescape"
+    unless d.liveOnExit true s && d.liveOnExit false s do
+      throw "foreign edit inputs must remain live on both exits"
+    discard <| ObjectShape.ofType records s.ty
+    return .objectEdit s.ty
   if let some ty := shape.objectType? then
     unless (d.nativeLeaf matches some (.assembly _)) && assemblyView s.ty do
       discard <| ObjectShape.ofType records ty
@@ -42,7 +48,7 @@ theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty = .mutbytes) :
       d.liveOnExit true s = true ∧ d.liveOnExit false s = true := by
   cases m : d.foreignMode <;> cases l : s.live <;> cases y : d.liveOnExit true s <;>
     cases n : d.liveOnExit false s <;>
-    simp [checkedParam, ForeignMode.borrowsBytes, param, Param.objectType?, Ty.isByteView, ty, m, l, y, n] <;>
+    simp [checkedParam, editsInput, ForeignMode.borrowsBytes, param, Param.objectType?, Ty.isByteView, ty, m, l, y, n] <;>
     first | rfl | exact fun impossible => nomatch impossible
 
 /-- A whole-buffer transfer changes custody on success. Ordinary refusal
@@ -122,12 +128,15 @@ def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
       throw "invalid ambient floating instruction signature"
   else throw "expected an assembly or floating instruction"
 
+def checkCallbackArity (target : Proc) (types : List Ty) : Result Unit := do
+  unless target.params.length == types.length do
+    throw s!"callback '{target.name}' expects {target.params.length} type arguments"
+
 /-- C receives only an opaque context. Each synchronous invocation must
     return it intact on both ordinary exits. All other arguments must have
     the regular scoped C ABI, so a callback cannot publish a borrowed slot. -/
 def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : Result Unit := do
-  unless target.params.length == types.length do
-    throw s!"callback '{target.name}' expects {target.params.length} type arguments"
+  checkCallbackArity target types
   if target.capabilities.used then throw "a C callback cannot receive protocol grants"
   let some context := d.args.head? | throw "missing callback context"
   let bind := target.params.zip types
@@ -148,6 +157,8 @@ def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : 
 
 def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
   checkShape d records
+  if !d.foreignMode.borrowsBytes && d.args.any (editsInput d) then
+    throw "foreign edit inputs require noescape"
   if let some (.indirect member) := d.nativeLeaf then
     let self :: args := d.args | throw "missing interface receiver"
     let .ref (.named n []) := self.ty | throw "an open interface needs a borrowed receiver"

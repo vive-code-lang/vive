@@ -159,4 +159,37 @@ run_cmd
         unless ok == expected.isSome && fields == result && stored == writes.map some do
           throwError "incorrect publication in a profiled tuple"
 
+
+private def supplied := "private foreign trusted nounwind proc obtain c vv_obtain in x:word a?:word b?:word ok = a b err =
+proc pair in x:word a?:word b?:word ok = a b err =
+  call obtain x a b ?
+  return ok
+end
+proc check_pair in x:word ok = err =
+  locals a:word b:word
+  call pair x a b ?
+  return ok
+end"
+
+open Vive.C.Scalar.Foreign in
+run_cmd
+  let files : Vive.Source.Files := {texts := [("supplied.vive",supplied)]}
+  for (root,width) in [("pair",2),("check_pair",0)] do
+    let t ← IO.ofExcept (ViveProofs.Surface.certify files root)
+    let r : Vive.Compiler.Rendered.Request := {symbol := "vive_pair"}
+    let candidate ← IO.ofExcept (Vive.Compiler.Rendered.Authority.inspect r t.input t.selected.graph root)
+    let action := (r.withGrants candidate.names).emit t.input root
+    let l := (← IO.ofExcept (r.prepare t.selected.graph root)).lowering
+    let _ ← IO.ofExcept (Vive.Compiler.ValueABI.Rendered.Services.profiled t.selected.graph l.graph root 1 width false action)
+    let dst : Vive.C.Scalar.Destinations := fun i => 16 + 8*i.toUInt64
+    let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 347) true)
+    for take in [true,false] do
+      let svc : Service (List Words) := fun _ args calls => (⟨take,#[none,some 31,some 40]⟩,args::calls)
+      let (.returned ok none out,seen) := Tuple.Services.selected action (fun _ => false) svc [3] dst caller [] 100
+        | throwError "expected provider return"
+      let values := [0,1].map fun i => (out (dst i).toNat).bind (·.contents)
+      unless seen == [#[some 3,none,none]] && ok == take &&
+          values == (if take && width > 0 then [some 31,some 40] else [some 347,some 347]) do
+        throwError "lost a provider effect or published the wrong tuple"
+
 end ViveChecks.ABI

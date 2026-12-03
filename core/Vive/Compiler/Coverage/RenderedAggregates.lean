@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
-import Vive.Compiler.Rendered.Aggregates
+import Vive.Compiler.Rendered.Aggregates.Public
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -42,5 +42,30 @@ def renderedAggregate? (src : Checked) (l : Native.Lowering) (name : String)
   let body := withField body "comparison" (encode (if cert.2.isDirect then "direct" else "optimized"))
   let body := if symbols.isEmpty then body else withField body "providerSymbols" (encode symbols)
   return counted body (details u.unit cert.2.image.keys)
+
+/-- A public word signature may drive a group whose private workers
+    hold named field collections and stage synchronous host calls. -/
+def aggregateExport? (src : Checked) (q : CheckedProc) (lowering : Thunk (Result Native.Lowering))
+    (external : Thunk (Result C.Export)) : Option Value := do
+  guard (q.decl.args.all (·.ty == .word))
+  guard (src.procs.any (fun p => p.decl.slots.any (fun s => s.ty matches .named _ [])))
+  let u ← external.get.toOption
+  guard (!(C.Mapped.Body.products u.unit.declarations).entries.isEmpty)
+  let l ← lowering.get.toOption
+  let k := q.decl.args.countP (!·.live)
+  let n := q.decl.args.length-k
+  let c ← (Rendered.Aggregates.Public.read src l.graph q.decl.name n k false (.ok u) (Optimization.choices l)).toOption
+  let refs := ["source","correspondence","defined","invalid_destination","ranges"]
+  let refs := if k == 0 then refs ++ ["status_iff"] else refs
+  let report := proved (refs.map ("ViveProofs.ABI.Aggregates.Public." ++ ·))
+    ["The public word adapter and its complete worker group with private aggregate storage parse from the same emitted C unit",
+     "The public call and the original graph have the same terminating statuses, result words and final provider state. The source heap is preserved",
+     "Success publishes every result. Refusal preserves the caller store. Failed range checks refuse before any host call",
+     "Each finite C execution avoids undefined modeled reads and operations"]
+    ["Word inputs of the declared arity and writable result cells where the wrapper requires them",
+     "Synchronous host services initialize the promised stages for each exit and return without escaping pointers",
+     "Sufficient call stack and a C toolchain implementing the modeled integer operations, range helpers, macros and calling conventions"]
+  return counted report (details u.unit c.worker.image.keys ++
+    [("inputWords",encode n),("resultWords",encode k),("providers",encode u.providers.length)])
 
 end Vive.Compiler.Coverage

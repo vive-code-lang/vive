@@ -19,10 +19,12 @@ def listed (src : α) (parents : List String) : Result Denials := do
     let some body := checkedStatements row | continue
     for (group,stmts) in body.flatMap scopes do
       let plan ← scope row.path group stmts
-      for job in plan.children do out := out.push (group.text,job.name.text)
+      for job in plan.children do out := out.push (Origin.scopeKey src n group,job.name.text)
   return out.toList
 
-variable (c : Translation src compiled root target nominal)
+variable (c : Translation src compiled root target nominal selection)
+
+private abbrev parentsOf := Origin.parents c.front c.lexical.members
 
 abbrev Case (jobs : Jobs) := Instance c (keys jobs) (mask jobs)
 
@@ -46,16 +48,16 @@ private def variants : (options : List Jobs) → Result (∀ js ∈ options, Cas
 /-- Each subset of the author’s launch binders has a checked
     replay in the selected graph. The history theorem covers all
     varying host decisions, including within branch alternatives. -/
-structure Catalog (src : Result α) (compiled : Result Checked) (root target : String) (nominal := false) where
-  original : Translation src compiled root target nominal
+structure Catalog (src : Result α) (compiled : Result Checked) (root target : String) (nominal := false) (selection : Selector := Checked.prepareRoots) where
+  original : Translation src compiled root target nominal selection
   jobs : Jobs
-  parsed : listed original.front original.lexical.members = .ok (keys jobs)
+  parsed : listed original.front (parentsOf original) = .ok (keys jobs)
   locations : covers jobs original.graph
   histories : Stable original.graph original.lexical.entry.proc
   cases : ∀ js ∈ subsets jobs, Case original js
 
-def check : Result (Catalog src compiled root target nominal) :=
-  match known : listed c.front c.lexical.members with
+def check : Result (Catalog src compiled root target nominal selection) :=
+  match known : listed c.front (parentsOf c) with
   | .error why => .error why
   | .ok ks => do
     let allSites ← coverage c.graph
@@ -72,9 +74,9 @@ def certifyFiles (files : Vive.Source.Files) (root : String) (target := root) (n
   translate (resolveFiles files) (Vive.Compiler.fromFiles files) root target nominal >>= check
 
 namespace Catalog
-variable (cert : Catalog src compiled root target nominal)
+variable (cert : Catalog src compiled root target nominal selection)
 
-abbrev parents := cert.original.lexical.members
+abbrev parents := parentsOf cert.original
 
 abbrev worker := cert.original.lexical.entry.proc
 

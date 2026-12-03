@@ -13,10 +13,11 @@ inductive Param where
   | objectRef (ty : Ty) | objectSlice (ty : Ty)
   | recordOut (fields : List String)
   | callback (slots : List (Ty × Bool))
+  | objectEdit (ty : Ty)
   deriving BEq, Repr
 
 def Param.objectType? : Param → Option Ty
-  | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => some t
+  | .objectEdit t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => some t
   | _ => none
 
 /-- A provider may construct a monomorphic record it could pack in its own module.

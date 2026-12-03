@@ -19,9 +19,9 @@ def make (c : Reference.Library.Collection.Contract) (name input result failure 
   rule ("Vive.Core.Reference.Library.Collection."++name) input result failure frame "constant" c.spec c.certify?
 /-- Interpret a checked decision tree through an independent model. -/
 def mathematical (c : Reference.Library.Collection.Contract) (name input result failure frame : String)
-    (spec : Reference.Library.Collection.Input → Call) (agrees : ∀ x, c.spec x = spec x) :=
+    (encode : I → Reference.Library.Collection.Input) (spec : I → Call) (agrees : ∀ x, c.spec (encode x) = spec x) :=
   rule ("Vive.Core.Reference.Library.Collection."++name) input result failure frame "constant" spec
-    (fun p q => (c.certify? p q).map fun i => ⟨i.cost,fun x => by rw [←agrees]; exact i.executes x⟩)
+    (fun p q => (c.certify? p q).map fun i => ⟨i.cost,fun x => by rw [←agrees]; exact i.executes (encode x)⟩)
 def sequence (s : Reference.Library.Collection.Source) := if s.kind = .buffer then "A buffer of arbitrary values with representable length" else "A window of arbitrary values with representable length"
 def read (s : Source) (c : Reference.Library.Collection.Contract) (name result failure : String) :=
   make c ("Sequence."++name) (sequence s) result failure "Preserves the sequence, inputs and memory"

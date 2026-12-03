@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.File
 import ViveProofs.Scheduling.Admission
-import ViveProofs.Scheduling.Lexical.Host.Owned.Observed
+import ViveProofs.Scheduling.Lexical.Host.Owned.Diagnostic
 import ViveProofs.Scheduling.Lexical.Host.Client
 
 /-! Validate lexical task parents and public host calls against exactly the input program
@@ -64,10 +64,13 @@ private def host (src : Front) (cat : Catalog) (p : Checked) (name target : Stri
     match layouts entry (Lexical.Host.Client.linked cat p) (ns ++ ".Client") with
     | .ok proof => return proof
     | .error why =>
-      if (Lexical.Host.Owned.check entry cat).isOk then
-        return object [("status",encode "proved"),("theorem",encode (ns ++ ".Owned.observed_iff")),
-          ("assumptions",encode ([] : List String)),("unrestricted",encode true)]
-      return unsupported why
+      let .ok caller := Lexical.Host.Owned.read entry cat | return unsupported why
+      let profile ← if caller.clean.isOk then pure ".Owned.observed_iff"
+        else match caller.diagnose with
+          | .ok _ => pure ".Owned.Diagnostic.observed_iff"
+          | .error err => return unsupported err
+      return object [("status",encode "proved"),("theorem",encode (ns ++ profile)),
+        ("assumptions",encode ([] : List String)),("unrestricted",encode true)]
 
 private def field (key : String) (entries : Array (String × Value)) :=
   if entries.isEmpty then [] else [(key,object entries.toList)]

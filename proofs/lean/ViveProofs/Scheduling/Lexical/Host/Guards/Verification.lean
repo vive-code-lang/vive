@@ -10,7 +10,7 @@ open Vive.Core
 open Vive.Compiler.Opt (ProbeABI)
 open Vive.Compiler.Package (WordContract)
 open Vive.Compiler.Correspondence.Lexical
-open ViveProofs.Scheduling.Admission (Declarations)
+open ViveProofs.Scheduling.Admission (Origin)
 
 def validates (ranges : List WordContract) (positions : List Bool) (expected : Shape) :=
   Formula.agree (entry ranges positions) (shape expected positions)
@@ -23,13 +23,15 @@ theorem validates_iff (cert : validates ranges slots expected) (order : mask xs 
   rw [←entry_iff,←shape_iff,order]
   exact Formula.agree_iff cert _
 
-structure Verified (src : Declarations) (input : Checked) (name : String) (ranges : List WordContract) where
+variable {α : Type} [Origin α] [Layout.Interface α] {src : α}
+
+structure Verified (src : α) (input : Checked) (name : String) (ranges : List WordContract) where
   body : Layout.Verified src input name true
   proc : CheckedProc
   selected : input.entry name = .ok proc
   guards : validates ranges (types proc) body.check.lexical.entry.defn.decl.inputs
 
-def certify (src : Declarations) (input : Checked) (name : String) (ranges : List WordContract) :
+def certify (src : α) (input : Checked) (name : String) (ranges : List WordContract) :
     Result (Verified src input name ranges) :=
   match hit : input.entry name with
   | .error why => .error why
@@ -38,19 +40,19 @@ def certify (src : Declarations) (input : Checked) (name : String) (ranges : Lis
     if ok : validates ranges (types q) body.check.lexical.entry.defn.decl.inputs then return ⟨body,q,hit,ok⟩
     throw "package entry ranges differ from the source parameter domains"
 
-def permits (src : Declarations) (name : String) (xs : List HostInput) :=
-  ((Borrowed.Program.catalog src).find name).any (fun d => decide (d.decl.inputs.contains (Host.words xs)))
+def permits (src : α) (name : String) (xs : List HostInput) :=
+  ((Origin.program src).find name).any (fun d => decide (d.decl.inputs.contains (Host.words xs)))
 
-theorem permits_iff : permits src k xs ↔ Host.accepted (.ok (Borrowed.Program.catalog src)) k xs := by
+theorem permits_iff : permits src k xs ↔ Host.accepted (.ok (Origin.program src)) k xs := by
   unfold permits Host.accepted
-  cases h : (Borrowed.Program.catalog src).find k <;> simp [h]
+  cases h : (Origin.program src).find k <;> simp [h]
 
 variable (c : Verified src p name ranges)
 
 include c in
-private theorem original : (Borrowed.Program.catalog src).find name = some c.body.check.lexical.entry.defn := by
+private theorem original : (Origin.program src).find name = some c.body.check.lexical.entry.defn := by
   have same : c.body.check.original = src := Except.ok.inj c.body.check.resolved.symm
-  have read : (Borrowed.Program.catalog c.body.check.original).find name = some c.body.check.lexical.entry.defn :=
+  have read : (Origin.program c.body.check.original).find name = some c.body.check.lexical.entry.defn :=
     c.body.check.lexical.entry.body
   simpa only [same] using read
 

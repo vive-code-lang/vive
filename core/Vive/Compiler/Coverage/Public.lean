@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Profiles
 import Vive.Compiler.Coverage.Tuple
+import Vive.Compiler.Coverage.RenderedAggregates
 import Vive.Compiler.Coverage.ObjectExports
 import Vive.Compiler.Coverage.FloatingPublic
 import Vive.Compiler.ProofReport
@@ -17,9 +18,11 @@ structure Products where
   lowering : Thunk (Result Native.Lowering)
   external : Thunk (Result C.Export)
 
+def publicRequest : Rendered.Request := {symbol := "vive_entry"}
+
 def products (input graph : Checked) (root : String) : Products := {
   lowering := Thunk.mk fun _ => Native.Lowering.prepare graph root "" false (admittedByteLoans := true),
-  external := Thunk.mk fun _ => ({symbol := "vive_entry"} : Rendered.Request).emit input root }
+  external := Thunk.mk fun _ => publicRequest.emit input root }
 
 private def publicReport (mode : Rendered.Groups.Mode) (checked : Rendered.Artifact p name action mode.family) (method : Option Variant) : Value :=
   let paired := mode matches .paired
@@ -55,6 +58,7 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof 
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone)
   if let some r := objectExport? graph q units.external then return r
+  if let some r := aggregateExport? graph q units.lowering units.external then return r
   let width := d.args.countP (!·.live)
   if width != 1 && d.args.all (fun a => a.ty == .word) then
     let schema := ValueABI.Rendered.Schema.framed (d.args.length-width) width

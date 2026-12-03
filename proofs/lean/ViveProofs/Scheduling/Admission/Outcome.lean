@@ -14,9 +14,9 @@ open Vive.Compiler.Correspondence.Scheduling (driven)
 open ViveProofs.Expressions
 open Interleaving
 
-variable {c : Translation src compiled root target nominal} {mask : Mask} {driver : Hosted.Driver σ}
+variable {c : Translation src compiled root target nominal selection} {mask : Mask} {driver : Hosted.Driver σ}
 
-def boot (c : Translation src compiled root target nominal) (args : Actuals) (mem : Memory) :=
+def boot (c : Translation src compiled root target nominal selection) (args : Actuals) (mem : Memory) :=
   let q := c.lexical.entry.proc
   Runnable.boot q (Lexical.arguments q args) mem
 
@@ -25,7 +25,7 @@ def Produced (src : Result α) (name : String) (policy : RunPolicy) (declined : 
   ∃ program, src.map Origin.program = .ok program ∧
     (program.serial policy declined).produces name xs mem answer final
 
-def Answer (c : Translation src compiled root target nominal) (declined : Denials) (policy : RunPolicy)
+def Answer (c : Translation src compiled root target nominal selection) (declined : Denials) (policy : RunPolicy)
     (xs : Actuals) (mem : Memory) (stop : Machine.Stop) (final : Memory) :=
   ∃ v slots, Produced src root policy declined xs mem v final ∧ stop = .returned v.isSome slots ∧
     emitted xs.length (resultWidth c.lexical.entry.proc) v slots ∧ returned xs slots

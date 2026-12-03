@@ -63,19 +63,20 @@ def Reference.prepareCall (slots : Slots) (args : List Nat) (windows : List Call
 def Reference.windowRead (s : Slots) (w : CallWindow) :=
   (w.position,readArg s w.start,readArg s w.count)
 
-/-- The call preflight observes the actuals, the selected parent views and
-the two bounds of each window, in order. The caller's other slots are private. -/
-theorem Reference.prepare_same {s t : Slots} {args : List Nat}
-    (actuals : ∀ i ∈ args, s[i]! = t[i]!)
+/-- Transport the gathered arguments through window preflight. The
+    projection must commute with installing a narrowed byte view. -/
+theorem Reference.prepare_map {s t : Slots} {args : List Nat} (project : Slots → Slots)
+    (actuals : (args.map (fun i => t[i]!)).toArray = project (args.map (fun i => s[i]!)).toArray)
+    (writes : ∀ (xs : Slots) j v, (project xs).set! j (some (.byteView v)) = project (xs.set! j (some (.byteView v))))
     (views : ∀ w ∈ a, readByteView s args[w.position]! = readByteView t args[w.position]!)
     (equal : a.map (windowRead s) = b.map (windowRead t)) :
-    prepareCall s args a = prepareCall t args b := by
-  have gathered : gatherArgs s args = gatherArgs t args :=
-    congrArg List.toArray (List.map_congr_left actuals)
+    prepareCall t args b = (prepareCall s args a).map (Option.map (fun (vs,ps) => (project vs,ps))) := by
+  have gather : gatherArgs t args = project (gatherArgs s args) := actuals
   have go (a b : List CallWindow) (inputs ps)
       (views : ∀ w ∈ a, readByteView s args[w.position]! = readByteView t args[w.position]!)
       (eq : a.map (windowRead s) = b.map (windowRead t)) :
-      prepareWindows s args a inputs ps = prepareWindows t args b inputs ps := by
+      prepareWindows t args b (project inputs) ps =
+        (prepareWindows s args a inputs ps).map (Option.map (fun (vs,ps) => (project vs,ps))) := by
     induction a generalizing b inputs ps with
     | nil => cases b <;> first | rfl | cases eq
     | cons w ws ih =>
@@ -86,8 +87,26 @@ theorem Reference.prepare_same {s t : Slots} {args : List Nat}
         obtain ⟨⟨place,start,count⟩,tail⟩ := eq
         obtain ⟨parent,more⟩ := List.forall_mem_cons.mp views
         rw [place] at parent
-        simp only [prepareWindows,place,parent,start,count,ih _ _ _ more tail]
-  simp only [prepareCall,gathered,go a b _ _ views equal]
+        simp only [prepareWindows,place,parent,start,count]
+        cases readByteView t args[v.position]! <;> try rfl
+        cases readArg t v.start <;> try rfl
+        cases readArg t v.count <;> try rfl
+        simp only [bind,Except.bind]
+        split <;> first | rfl | exact (by rw [writes]; exact ih _ _ _ more tail)
+  simp only [prepareCall,gather,go a b _ _ views equal]
+
+/-- The call preflight observes the actuals, the selected parent views and
+the two bounds of each window, in order. The caller's other slots are private. -/
+theorem Reference.prepare_same {s t : Slots} {args : List Nat}
+    (actuals : ∀ i ∈ args, s[i]! = t[i]!)
+    (views : ∀ w ∈ a, readByteView s args[w.position]! = readByteView t args[w.position]!)
+    (equal : a.map (windowRead s) = b.map (windowRead t)) :
+    prepareCall s args a = prepareCall t args b := by
+  have gather := congrArg List.toArray (List.map_congr_left actuals)
+  rw [prepare_map id gather.symm (fun _ _ _ => rfl) views equal]
+  cases prepareCall s args a with
+  | error _ => rfl
+  | ok x => cases x <;> rfl
 
 /-- Changing the homes of window bounds preserves the entire call
     preflight when their reads agree, including the refusal and saved parents. -/

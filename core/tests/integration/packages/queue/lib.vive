@@ -27,3 +27,29 @@ fn pop(edit state:slots<Queue>) -> out:word = queue(edit state, 0, 0)?
 record Other items:Deque<owner>
 fn reserve(edit state:slots<Other>, count:word)
   slots.reserve state count ?
+
+fn take_note(edit notes:slots<word>) -> out:word
+  slots.take notes 0 out ?
+
+fn append_pair(mode:word, edit left:slots<Queue>, value:word, edit notes:slots<word>, edit right:slots<Queue>) -> out:word
+  note = value
+  state_install(edit notes, move note)?
+  a = queue(edit left, 1, value)?
+  b = queue(edit right, 1, value + 1)?
+  if mode == 1 fail
+  if mode == 2
+    fault()
+  return a + b
+
+record Key repr C align 8 index:range<0,5> derive copy forget
+
+fn copy_byte(edit dst:mutbytes, src:bytes, key:ref<Key>) -> out:word
+  let i:word
+  index = key.index
+  int.cast i index ?
+  if dst.len == 0 return i
+  value = src[i]?
+  dst[0] = value
+  if i == 4
+    fault()
+  return value

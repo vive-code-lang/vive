@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Retirement.Updates
 import Vive.Core.Check.Join.Writes
+import Vive.Core.Check.PlaceLoans.Counts
 
 /-! Retirement preserves formation of the slot frame. When two
     compatible frames rebase a window with a single surviving
@@ -90,5 +91,25 @@ theorem Ready.separate (h : Ready g f op) (legal : MergeableFrame g.slots f) (ok
   refine ⟨operands_,fun v hv j hj => ?_⟩
   obtain ⟨old,seen,held_⟩ := h.held legal hv hj
   exact outside old seen j held_
+
+theorem Ready.live (h : Ready g f op) (before : f[i]! = .live) : (Typing.retire g f op)[i]! = .live := by
+  have bound : i < f.size := by
+    by_cases hi : i < f.size
+    · exact hi
+    rw [getElem!_neg f i hi] at before
+    contradiction
+  rcases h.cell bound with eq | ⟨_,_,src,_⟩
+  · exact eq.trans before
+  rw [before] at src
+  exact (src.1 rfl).elim
+
+theorem Ready.free (h : Ready g f op) (legal : MergeableFrame g.slots f) (free : SlotState.hasLoan f j = false) :
+    SlotState.hasLoan (Typing.retire g f op) j = false := by
+  apply Array.any_eq_false.mpr
+  intro i hi kept
+  have mem : (Typing.retire g f op)[i] ∈ (Typing.retire g f op).toList := by simp
+  obtain ⟨v,seen,holds⟩ := h.held legal mem ((PlaceLoans.retained _).mp kept)
+  obtain ⟨k,hk,found⟩ := Array.mem_iff_getElem.mp (show v ∈ f by simpa using seen)
+  exact Array.any_eq_false.mp free k hk (found ▸ (PlaceLoans.retained _).mpr holds)
 
 end Vive.Core.Check.Flow.Retirement

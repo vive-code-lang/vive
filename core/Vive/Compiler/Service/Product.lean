@@ -21,7 +21,7 @@ private def result (r : Result α) : Result {x : α // r = .ok x} :=
 
 theorem preparation (made : prepare graph trusted opts = .ok s) :
     Vive.Compiler.Service.entry graph = .ok (s.root,s.grants) ∧
-    Native.Lowering.prepare graph "main" "vv_" true (options := opts) = .ok s.lowering := by
+    Native.Lowering.prepare graph "main" "vv_" true (options := opts) (reportBanks := true) = .ok s.lowering := by
   unfold prepare at made
   obtain ⟨⟨q,g⟩,found,made⟩ := Result.bind_ok made
   obtain ⟨_,_,made⟩ := Result.bind_ok made
@@ -52,7 +52,7 @@ def product (p : Checked) (trusted : List String := []) (options : Optimizer.Opt
 
 variable (c : Product p trusted opts)
 
-theorem Product.lowering : Native.Lowering.prepare c.graph "main" "vv_" true (options := opts) = .ok c.workers.lowering :=
+theorem Product.lowering : Native.Lowering.prepare c.graph "main" "vv_" true (options := opts) (reportBanks := true) = .ok c.workers.lowering :=
   (preparation c.issued).2
 
 theorem Product.executable (selected : observe || Vive.Compiler.Service.selected p) :

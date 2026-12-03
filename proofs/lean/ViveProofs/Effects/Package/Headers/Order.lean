@@ -15,7 +15,7 @@ def Listed (m : Interface) := ∀ n, n ∈ m.order ↔ lookup m n ≠ (none,none
 
 def Indexed (m : Interface) := ∀ n, n ∈ m.order ↔ n ∈ m.members
 
-theorem listed (start : Listed m) (step : Catalog.Extends m xs out) : Listed out := by
+theorem listed (start : Listed m) (step : Catalog.Extends m xs out ts) : Listed out := by
   intro n
   rw [←Array.mem_toList,step.order,List.mem_append,Array.mem_toList,start]
   by_cases added : n ∈ xs.map Catalog.Entry.name

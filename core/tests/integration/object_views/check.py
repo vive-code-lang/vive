@@ -41,7 +41,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         names = ('replace', 'increment', 'length', 'field_edit', 'update_batch',
-                 'visit_sample', 'nested_edit', 'copy_history', 'order_rows')
+                 'visit_sample', 'nested_edit', 'copy_history', 'order_rows', 'mirror')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
@@ -135,7 +135,33 @@ def main():
         n = word(9)
         assert fn(c.byref(data, 1), 31, 7, 3, c.byref(n)) and n.value == 3
         assert fn(None, 0, 0, 0, c.byref(n)) and n.value == 0
+        mirror = byte_probe(dll, 'mirror', word, word)
+        mirror(row * 2, (1,), 4, row + row[:4] + row[6:] * 2)
+        mirror(row * 2, (2,), None, row * 2)
+        invalid_sibling = row + bytes([2]) + row[1:]
+        mirror(invalid_sibling, (1,), None, invalid_sibling)
         invalid = root / 'invalid.vive'
+        for fields in ('flag:bool', 'value:range<0,7>', 'tag:u8 value:u32'):
+            invalid.write_text(f"""record Row repr C {fields} derive copy forget
+fn raw(edit rows:mutview<Row>)
+  let dst:mutbytes
+  view.project dst rows 0 ?
+  dst[0] = 9
+""")
+            check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
+            assert check.returncode == 1 and 'unrestricted fields and no padding' in check.stderr, check.stderr
+        invalid.write_text('''proc region in data:mutbytes out?:view<u32>@data ok = out err =
+  view.open out data 0 1 ?
+  return ok
+end
+
+fn modify(data:mutbytes) -> out:u32
+  let bank:mutview<u32>
+  invoke region data bank ?
+  return bank[0]
+''')
+        check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
+        assert check.returncode == 1 and 'exact descriptor type' in check.stderr, check.stderr
         invalid.write_text('''proc invalid in data:mutbytes out?:u32 ok = out err =
   locals view:mutview<u32> child:mutview<u32> n:word
   view.open view data 0 1 ?
