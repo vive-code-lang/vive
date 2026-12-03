@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Arithmetic.Floating.Packing
+import ViveProofs.Arithmetic.Floating.Arithmetic
 
 /-!
 # VC-007 · Binary32 and binary64
@@ -11,4 +11,7 @@ rounding of any nonnegative rational number on a binary grid.
 
 `pack_iff` identifies the unique rounded fields for any scaled rational
 magnitude, including the subnormal grid, carry and overflow to infinity.
+`binary_iff`, `fma_iff` and `convert_iff` give the reference bits for the
+exact signed arithmetic on all inputs. Each has a matching `agrees`
+theorem that allows any quiet NaN when the exact result is invalid.
 -/
