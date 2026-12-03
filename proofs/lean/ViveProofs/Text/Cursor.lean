@@ -189,4 +189,12 @@ theorem Suffix.foldl {i : String.Pos} (h : Suffix s i.byteIdx cs) (f : α → Ch
     rw [String.foldlAux.eq_1, dif_pos inside, first, ih h.next_tail]
     rfl
 
+theorem contains_iff (s : String) (ch : Char) : s.contains ch = true ↔ ch ∈ s.toList := by
+  have h := Suffix.all (i := 0) (Suffix.start s) (fun c => !(c == ch))
+  have absent : s.contains ch = false ↔ ch ∉ s.toList := by
+    simp only [Bool.not_not,Bool.not_eq_true',beq_eq_false_iff_ne] at h
+    rw [String.contains,String.any,h]
+    exact ⟨fun none mem => none ch mem rfl, fun none _ mem eq => none (eq ▸ mem)⟩
+  cases test : s.contains ch <;> simp_all
+
 end ViveProofs.Text

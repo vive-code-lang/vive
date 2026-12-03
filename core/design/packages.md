@@ -134,7 +134,7 @@ List each consumer in its module's `core` sources. The file import brings in the
 
 ### Share integer codes with a C or C++ caller
 
-Declare the names in order in a Core source file. Ordinals start at zero and continue across lines. Append names to preserve existing values.
+Declare the names in order. Values start at zero and continue across lines. Append names to preserve existing values.
 
 ```text
 codes Color c VIVE_CODES_COLOR lookup read_color
@@ -149,6 +149,19 @@ fn is_blue(tag:word) -> yes:word
 ```
 
 In an indented logical procedure, `Color::Blue` means the integer literal 2. It also works as a family argument. `Color.Blue` still denotes field access. The constants do not declare a storage type or constrain the values in an integer field. Code families are visible through direct and transitive file imports and package dependencies. Family and macro names must each be unique across the linked sources.
+
+For a wire format, assign values with `Name=number`. Each bare name takes the next value. Both names and values must be unique within a family. Values must fit an unsigned 64-bit word. An explicit value may be decimal or hexadecimal.
+
+```text
+codes Event c VIVE_CODES_EVENT
+  Start=0x20 Pause Resume
+  Stop=0xff
+end
+
+fn known tag:word -> yes:word = tag in Event::*
+```
+
+`known` accepts 32, 33, 34 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
 
 A static row can supply a whole name or part of one. For example, if the three procedures below take the same arguments, this loop expands into three direct calls guarded by their color codes.
 
@@ -174,7 +187,39 @@ static const char *const colors[] = { VIVE_CODES_COLOR(LABEL) };
 #undef LABEL
 ```
 
-Code names resolve after static row substitution. For example, inside `static for shade in [Red, Blue]`, `Color::{shade}` refers to each named color. One member name may combine several substitutions and literal text.
+### Attach attributes to named codes
+
+Use a `columns` line when each name has several attributes. Each following
+line supplies one name and one value per column, in declaration order.
+
+```text
+codes Action c VIVE_CODES_ACTION lookup action
+  columns event:u8 cost:u16 label:bytes
+  Begin Event::Start 40 "begin stream"
+  End   Event::Stop  12 "end stream"
+end
+
+fn event_for name:bytes -> code:word
+  row = action(name)?
+  return Action_event[row]
+```
+
+The row number is the key. In this example the rows are 0 and 1, and
+the wire codes are 32 and 255. Numeric columns accept literals or
+visible code names and must fit their declared `u8`, `u16`, `u32` or
+`u64` width. Each becomes an indexed table named `Family_column`.
+An absent name or an out-of-range index refuses.
+
+The C macro supplies the name, row number and all attributes. A
+`bytes` column is a C string literal, including any embedded zero bytes.
+It takes no storage in the Vive procedure. For example, a C++ caller
+can build a constant array of the labels.
+
+```cpp
+#define LABEL(name, row, event, cost, text) text,
+constexpr const char *labels[] = { VIVE_CODES_ACTION(LABEL) };
+#undef LABEL
+```
 
 ## Build two clients of one library
 
@@ -248,7 +293,9 @@ inline = ["vive_scale"]
 
 The generated header includes the checked procedure and its callees. Each
 may use scalars, fixed arrays, `repr C` products, references, slices
-and typed views of those values, and borrowed byte views. Inline calls
+and typed views of those values, and borrowed byte views. Plain records
+used only as values inside the worker need no `repr C` annotation.
+The public parameters and results still follow the C layout rules. Inline calls
 retain alignment and overlap checks. Restricted fields in slices are
 checked on entry. Raw views check fields when reading an element.
 Inline procedures cannot require external providers, saved state or
@@ -256,6 +303,28 @@ concurrent execution. Floating-point procedures retain their checked IEEE
 environment or explicitly trusted ambient policy. The package compiler
 rejects unsupported selections. Add the runtime header directory to the
 caller's include path, or use `VIVE_INCLUDE_DIRS` from the staged package.
+
+Each reachable assembly leaf requires the declaring module's `asm:` grant.
+The header uses the caller's target and compiler flags. CPU checks still
+run before entering a function that requires those features. If no variant
+qualifies or the caller defines `VIVE_DISABLE_ASM`, the leaf refuses without
+writing any result. The checked caller can take its portable fallback.
+Assembly authors must declare every clobber, including implicit writes to
+parts of registers, and use labels that tolerate duplication by the compiler.
+
+A private assembly procedure with no inputs or outputs may list just
+its targets. It succeeds if one of them is available. For example, the
+[lane probe](../tests/integration/native_assembly/lanes.vive) branches
+on this result without executing an instruction in the probe. It uses
+the same grant and feature checks as an assembly implementation.
+
+A `slice<bytes>` input borrows a C array of `vv_bytes` descriptors
+and its element count. In Vive, `block = entries[i]` borrows one
+immutable byte view. Keep the array and every nonempty region live for
+the entire call. Read-only regions may overlap each other. On entry
+the wrapper checks the array and its regions against every writable
+argument and output. A zero-length region can have a null pointer.
+Byte accesses still check the selected region's length.
 
 A function-like macro routes `vive_scale(x, &result)` to a private
 `static inline` implementation. The host compiler decides whether to inline
@@ -265,6 +334,27 @@ pass the local function to a C++ template or a C callback. It has the
 same parameter types and success result as the external function. Its
 address is local to one translation unit. Recompile callers when the
 generated header changes.
+
+If a hot floating-point call stays out of line, check the caller's rounding
+and contraction settings. For a function that should follow Vive's strict
+settings, enclose its definition between `VV_IEEE_STRICT_BEGIN` and
+`VV_IEEE_STRICT_END` from `ieee.h`. These settings affect the caller's
+own arithmetic too.
+
+### Keep private state between C or C++ calls
+
+Use a leading `slots<T>` input for an unbanked procedure that returns
+the store on both ordinary exits. Residents must support disposal and
+contain no call-scoped loans. The [queue example](../tests/integration/packages/queue/)
+keeps a deque inside a private record. C++ zero-initializes a
+`vv_slot_state`, passes its address to separate push and pop operations,
+and calls `vv_slot_state_dispose` before unloading the library.
+
+Exports built together can share a handle when their resident types
+match. Their wrappers share a private disposer that identifies the type
+within that build. Keep the handle exclusive and its storage disjoint
+from call inputs and results. After a fault, dispose the handle before
+using it again.
 
 ## Pin a public promise
 
@@ -327,6 +417,13 @@ The `sources` table maps worker symbols to declaration names and locations.
 Prebuilt objects list their archive and calls without loop profiles.
 An imported body is available for inlining. The final machine code also
 depends on the C compiler and target flags.
+
+The [loop planner](../Vive/Compiler/Package/LoopBodies.lean) looks for
+shared helpers called on each iteration. Its budget counts instructions
+in the unit’s own non-cold procedures, including helpers without loops.
+It charges for the extra work a new body brings in. Importing it gives
+the C compiler more opportunities to optimize the loop. Editing that
+helper can then rebuild the caller’s object too.
 
 Use `--emit-dir DIR` with `build` to inspect generated C, the symbol index and byte-access remarks in `bounds.json`. `--profile dev` skips body imports and expensive Core passes and selects Clang `-O0`. Release uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. The [package planning code](../tools/packages/planning.py) tracks dependency changes, and the [compiler export study](../../benchmarks/studies/core/compiler_exports/README.md#independent-packages) describes the measured tradeoffs.
 

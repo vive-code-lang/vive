@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
-import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.CodeColumns
 import Vive.Core.ByteLiterals
 import Vive.Surface.Frame.Substitution
 import ViveCodeLookup
@@ -277,16 +277,16 @@ private def codeLookup (path : String) (lines : Array String) (i : Nat) :
     | failAt path (Site.atPosition (i+1) 1) "S_SYNTAX" "expected lookup NAME"
   unless Identifier.valid operation do
     failAt path (Site.atPosition (i+1) 1) "S_SYNTAX" "invalid lookup procedure name"
-  let mut names := #[]
+  let mut members : Array Source.Line := #[]
   for j in [i+1:lines.size] do
     let row := lines[j]!
     let words := Source.tokens row
     if !row.front.isWhitespace && words == ["end"] then break
-    for member in words do
-      unless Identifier.valid member do failAt path (Site.atPosition (j+1) 1) "S_SYNTAX" s!"invalid code '{member}'"
-      names := names.push member
+    if !words.isEmpty then members := members.push ⟨j+1,.text words,some path,1⟩
+  let d := CodeColumns.vocabulary {header := ⟨i+1,.text header,some path,1⟩,body := members}
+  let codes ← CodeGroup.read d.header d.body
   let group := "_codes_" ++ header[1]!
-  let (tables,longest,mask) := CodeLookup.tables group names
+  let (tables,longest,mask) := CodeLookup.tables group codes.members
   let families ← declarationFamilies "std/code_lookup.vive" CodeLookup.source
   let some family := families["CodeLookup"]? | throw "missing standard CodeLookup family"
   let bindings := Std.HashMap.ofList (family.parameters.toList.zip [operation,group,toString longest,toString mask])

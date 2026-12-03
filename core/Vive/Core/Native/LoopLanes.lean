@@ -43,6 +43,7 @@ def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
   let exprs : Syntax := {
+    zeros := C.countZeros,
     word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") e.layout.namePrefix, compare := C.compare,
     choose := fun c x y => s!"{c} ? {x} : {y}",
     narrow := fun width x => s!"(uint{width}_t)({x})",

@@ -21,7 +21,7 @@ private def argument : Input → Argument
   | .boolean i => ⟨s!"x{i}: bool", [s!"x{i}: bool"], [s!"x{i}"]⟩
   | .host i .text => ⟨s!"x{i}: &str", [s!"p{i}: *const u8", s!"n{i}: usize"], [s!"x{i}.as_ptr()", s!"x{i}.len()"]⟩
   | .host i (.record _) => ⟨s!"x{i}: *const core::ffi::c_void", [s!"x{i}: *const core::ffi::c_void"], [s!"x{i}"]⟩
-  | .host i (.slice _) => ⟨s!"p{i}: *const core::ffi::c_void, n{i}: usize",
+  | .host i (.slice _) | .object i (.slice .bytes) => ⟨s!"p{i}: *const core::ffi::c_void, n{i}: usize",
     [s!"p{i}: *const core::ffi::c_void", s!"n{i}: usize"], [s!"p{i}", s!"n{i}"]⟩
   | .address i e w =>
     let reference := if w then "&mut " else "&"
@@ -38,7 +38,7 @@ private def argument : Input → Argument
 def render (symbol : String) (foreignProviders : Bool) (shape : ValueSignature) : String :=
   let args := shape.inputs.map argument
   let joined := String.intercalate ", "
-  let rawHost := shape.inputs.any fun i => i matches .host _ (.record _) | .host _ (.slice _)
+  let rawHost := shape.inputs.any fun i => i matches .host _ (.record _) | .host _ (.slice _) | .object _ (.slice .bytes)
   let safety := if rawHost then ["    /// # Safety", "    /// Supply live records and slices matching the generated C header for the entire call." ] ++
       (if foreignProviders then ["    /// Uphold the preconditions of the linked foreign providers."] else [])
     else if foreignProviders then

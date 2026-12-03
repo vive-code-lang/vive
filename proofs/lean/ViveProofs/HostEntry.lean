@@ -24,14 +24,14 @@ structure Prepared (p : Checked) (name : String) (graph : Checked) (proc : Check
   closed : graph.procs.find? (·.decl.nativeLeaf.isSome) = none
   resolved : graph.findProc? name = some proc
   capabilities : Capabilities.checkCallable graph = .ok ()
-  signature : proc.decl.hostEntryResults = .ok (vacantParams proc.decl.args.zipIdx)
+  signature : proc.decl.hostEntryResults (byteSlices := true) = .ok (vacantParams proc.decl.args.zipIdx)
 
 private theorem success {action : Result α} {f : α → Result β} :
     (action >>= f) = .ok out ↔ ∃ x, action = .ok x ∧ f x = .ok out := by
   cases action <;> simp [bind, Except.bind]
 
-private theorem checkedSignature {d : Proc} (checked : d.hostEntryResults = .ok outputs) :
-    d.hostEntryResults = .ok (vacantParams d.args.zipIdx) ∧ NonOwning records d := by
+private theorem checkedSignature {d : Proc} (checked : d.hostEntryResults (byteSlices := true) = .ok outputs) :
+    d.hostEntryResults (byteSlices := true) = .ok (vacantParams d.args.zipIdx) ∧ NonOwning records d := by
   have result := checked
   unfold Proc.hostEntryResults at checked
   obtain ⟨_, _, checked⟩ := Result.bind_ok checked

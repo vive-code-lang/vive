@@ -35,6 +35,7 @@ structure Recipe where
   imports : List String
   entryRanges : List WordContract := []
   inlineBodies : List Body := []
+  stateType : Option Ty := none
   deriving ToJson, FromJson
 
 /-- Placement depends on the concrete graph, including shared helpers and
@@ -109,6 +110,18 @@ private def recordsFor (program : Checked) (roots : List Ty) : Result (List Reco
   let required := Std.HashSet.ofList ((types.filterMap fun | .named n _ => some n | _ => none) ++
     (HostView.schema program.records types).map (·.name))
   return program.records.filter (required.contains ·.name)
+
+/-- Local products and arrays use the worker's own typedefs. Their entire
+    storage must be plain values, with no loans or resource obligations. -/
+private def headerValue (records : List Record) (ty : Ty) : Bool :=
+  (ty.collectParams fun
+    | .array _ elem => some (.element elem)
+    | .named name args => do
+      let r ← records.find? (·.name == name)
+      guard (!r.isResource && !r.isHostOwned && !r.isHostView && !r.isScoped &&
+        r.vtable.isEmpty && r.cases.isEmpty && r.allocator.isNone)
+      return .fields (r.fieldsAt args)
+    | t => if t.isScalar then some (.done []) else none).isSome
 
 def plan (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary := {}) (optimize := true)
@@ -253,18 +266,30 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
       let closure ← Analysis.Reachable.reachableFromRoots [root] fun n => pure (dependencies byName[n]!)
       closure.mapM fun n => do
         let member := byName[n]!
-        let localBody := member.decl.nativeLeaf.all (· matches .ambient _)
-        let plain := member.decl.slots.all fun s => match s.ty with
-          | .slice t | .view _ t | .ref t => plainValue t
-          | ty => ty.isByteView || plainValue ty
-        unless localBody && plain && !saves member && (env.getD n 0) &&& 12 == 0 do
-          throw s!"{entry.symbol} requires stateless C value procedures for header inlining"
+        let proc := (instances[n]?).map (·.name) |>.getD n
+        let context := s!"{entry.symbol} cannot inline '{proc}'"
+        unless member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _) do
+          throw s!"{context} without a local implementation. Omit this export from native.inline"
+        let arity := member.decl.args.length
+        for (s,i) in member.decl.slots.zipIdx do
+          let formal := i < arity
+          let plain := match s.ty with
+            | .slice .bytes => true
+            | .slice t | .view _ t | .ref t => plainValue t
+            | t => t.isByteView || (if n == root && formal then plainValue t else headerValue g.records t)
+          unless plain do
+            let slot := if formal then "parameter" else "local"
+            let label := s.binding.elim s.name FormalBinding.name
+            throw s!"{context} with {slot} '{label}' of type '{s.ty.spelling}'. Use repr C for plain boundary records or omit this export from native.inline"
+        unless !saves member && (env.getD n 0) &&& 12 == 0 do
+          throw s!"{context} with stateful operations. Omit this export from native.inline"
         pure (Body.pack member)
     else pure []
     let records ← recordsFor g ((wrapper :: inlineBodies).flatMap fun b => b.decl.slots.map (·.ty))
     let host := {
       symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true, optimize, debugDirs?, entryRanges := entry.entryRanges
       runtime := runtime root || q.decl.args.head?.any (·.ty == .owner)
+      stateType := (Native.HostABI.stateSlot? wrapper.decl).map (·.ty)
       bodies := [wrapper], records, inlineBodies
       effects := if wrapper.decl.nativeLeaf.isSome then [(root,(fact root).effects)] else []
       residents := [], imports := [] : Recipe}
@@ -320,6 +345,15 @@ def NativeProduct.header (p : NativeProduct) := p.host?.map fun entry =>
   | none => entry.publicHeader
   | some h => entry.publicHeader ++ h.definition
 
+/-- Files written by the package driver for a single unit or a group
+of retained-state units. -/
+structure NativeFiles where
+  code : String
+  header : Option String
+  remarks : Array AccessRemark
+
+def NativeProduct.files (p : NativeProduct) : NativeFiles := ⟨p.code,p.header,p.remarks⟩
+
 def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Native.Lowering) := do
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
   let graph := ByteLiterals.intern {
@@ -347,8 +381,8 @@ def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
   let unit ← l.render (wrappers := [wrapper.code])
   return some ⟨symbol,l.fpEnvironment,wrapper,unit⟩
 
-def render (recipe : Recipe) : Result NativeProduct := do
-  let (graph, l) ← recipe.prepare
+def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
+    (types : String) : Result NativeProduct := do
   let (root, symbol) := recipe.roots.head!
   let mut decls := [Native.exportHeader l.fpEnvironment]
   if l.frames.runtime || recipe.runtime then decls := "#include \"vive_frame.h\"" :: decls
@@ -366,13 +400,47 @@ def render (recipe : Recipe) : Result NativeProduct := do
   else do
     let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
     pure (workers, none, none)
-  let unit ← l.render (some ⟨root, true⟩) (wrappers := wrappers)
+  let defs ← l.definitions (some ⟨root, true⟩) (wrappers := wrappers)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
-  let unit := {unit with declarations := decls ++ unit.declarations ++ prototypes}
-  return ⟨unit, host, embedded, remarks⟩
+  let code : C.TranslationUnit := ⟨decls ++ [types] ++ l.wordHelpers ++ prototypes, defs⟩
+  return ⟨code, host, embedded, remarks⟩
+
+def render (recipe : Recipe) : Result NativeProduct := do
+  let (graph, l) ← recipe.prepare
+  renderUnit recipe graph l (← l.layout.emit l.graph)
+
+/-- Within one checked link, the local drop function identifies a retained
+    store. Share its layout and definition, keeping each entry's admission,
+    calling convention and effects independent. -/
+def stateProducts (entries : List Recipe) : Result (List NativeProduct) := do
+  let mut records : Std.HashMap String Record := {}
+  let mut types := []
+  let mut state := none
+  for entry in entries do
+    let [body] := entry.bodies | throw "expected a linked state entry"
+    let some slot := Native.HostABI.stateSlot? body.decl | throw "expected a retained store"
+    unless entry.host && (body.decl.nativeLeaf matches some (.linked _)) &&
+        state.all (· == slot.ty) do throw "incompatible retained store entries"
+    state := some slot.ty
+    types := body.decl.slots.map (·.ty) ++ types
+    for r in entry.records do records := records.insert r.name r
+  let graph : Checked := {records := records.toList.map Prod.snd, procs := []}
+  let layout ← Native.Layout.make graph types
+  let layout := {layout with separate := true}
+  let decls ← layout.emit graph
+  entries.zipIdx.mapM fun (entry,i) => do
+    let (g,l) ← entry.prepare
+    -- Each linked proxy is procedure zero in its own single-entry graph.
+    let name := l.toModule.symbol entry.roots.head!.1 ++ "_" ++ toString i
+    renderUnit entry g {l with layout, debugSymbols := #[name]} (if i == 0 then decls else "")
+
+def renderState (entries : List Recipe) : Result NativeFiles := do
+  let products ← stateProducts entries
+  return ⟨String.join (products.map (·.code)), some (String.intercalate "\n"
+    (products.filterMap (·.header))), #[]⟩
 
 end Vive.Compiler.Package

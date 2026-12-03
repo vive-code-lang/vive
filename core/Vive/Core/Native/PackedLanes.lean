@@ -101,6 +101,7 @@ private def streamType? (s : Span) : Option String := do
   | 1 => some "vv_ieee_lane_bytes"
   | 2 => some "vv_ieee_lane_u16"
   | 4 => some "vv_ieee_lane_u32"
+  | 8 => some "vv_ieee_lane_words"
   | _ => none
 
 private def byteOrder (s : Span) (name : String) : Array String :=
@@ -110,7 +111,7 @@ private def byteOrder (s : Span) (name : String) : Array String :=
 
 private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     (r : WordRep) : Term → Option String
-  | .read _ | .gather .. => none
+  | .read _ | .gather .. | .zeros .. => none
   | .extent v => some (literal r (place v ++ ".len"))
   | .scalar op => scalar plan arg op
   | .select t yes no => Id.run do
@@ -168,6 +169,13 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     unless used[i]! do continue
     let n := s!"lv{i}"
     let width := representation plan (.term i)
+    if let .zeros side x := node then
+      let narrow := plan.wordCap x < UInt32.size
+      let value := inWidth plan arg (if narrow then .unsigned32 else .word) x
+      let count := C.countZeros side narrow s!"({value})[j]"
+      body := body ++ #[s!"      {ctype width} {n};",
+        s!"      for (unsigned j = 0; j < VV_IEEE_LANES; ++j) {n}[j] = {count};"]
+      continue
     if let .gather view layout index := node then
       let offset := s!"({inWidth plan arg .word index})[j]"
       body := body ++ #[s!"      {ctype width} {n};", "      for (unsigned j = 0; j < VV_IEEE_LANES; ++j) {"] ++
@@ -200,7 +208,8 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
       "      vv_ieee_lane_u32 replay = 0;"] ++ body ++ #["      if (__builtin_reduce_or(replay)) {",
       "        vv_ieee_status_restore(status); errno = saved_errno;"] ++ replay () ++ #["      } else {"]
   else lines := lines ++ body
-  lines := lines.push s!"      {outType} output = {convert (inWidth plan arg .unsigned32 result) outType};"
+  let width := if dst.layout.bytes == 8 then WordRep.word else .unsigned32
+  lines := lines.push s!"      {outType} output = {convert (inWidth plan arg width result) outType};"
   lines := lines ++ byteOrder dst "output"
   lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
   for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"

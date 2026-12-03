@@ -78,7 +78,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
   let mut tables := {}
   let mut codes : Surface.Frame.Codes := {}
   for d in m.declarations do
-    codes ← codes.add d
+    codes ← codes.add (Surface.Frame.CodeColumns.vocabulary d)
     calls := (calls.withAlias d).withImplementation d
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
@@ -128,7 +128,7 @@ structure FrameSource where
   deriving Inhabited
 
 def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
-    (types : Surface.Frame.TypeNames := {}) : Except String FrameSource := do
+    (types : Surface.Frame.TypeNames := {}) (locate : Line → Line := id) : Except String FrameSource := do
   let mut privateTypes : Std.HashMap Nat Surface.Frame.PlaceTypes := {}
   let mut headers := {}
   let mut interfaces := {}
@@ -166,8 +166,10 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
         if !row.front.isWhitespace && words == ["end"] then break
         if !words.isEmpty then body := body.push (⟨line,.text words,file,1⟩ : Line)
       let d : Declaration := {header,body}
-      codes ← codes.add d
-      interfaces := interfaces.insert first (line,pos,#[d])
+      let (scope,group) ← codes.declare (Surface.Frame.CodeColumns.vocabulary d)
+      codes := scope
+      for n in ← Surface.Frame.CodeColumns.tables d locate do tables := tables.insert n none
+      interfaces := interfaces.insert first (line,pos,#[← Surface.Frame.CodeColumns.header group d locate])
       continue
     if Surface.Frame.Interface.starts slice then
       let first := line
@@ -364,7 +366,10 @@ def coreBodies (source : String) (file : Option String) (imports : FrameInterfac
     if let some (last,after,ds) := prepared.interfaces[number]? then
       for d in ds do
         shapes := shapes.add d.words
-        let expanded ← Surface.Frame.Interface.elaborate interface.calls d
+        let expanded ← if d.words.head? == some "codes" then
+            -- parseCore remaps the generated rows and their diagnostics together.
+            Surface.Frame.CodeColumns.elaborate interface.codes d id
+          else Surface.Frame.Interface.elaborate interface.calls d
         result := {result with declarations := result.declarations ++ expanded}
       number := last
       pos := after

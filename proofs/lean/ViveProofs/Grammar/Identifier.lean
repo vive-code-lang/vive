@@ -18,6 +18,17 @@ def Name (text : String) (allowHyphen := false) : Prop :=
   | [] => False
   | c :: cs => Initial c ∧ ∀ x ∈ cs, Subsequent x allowHyphen
 
+theorem Name.excludes {s : String} (h : Name s hyphen) (invalid : ¬ Subsequent c hyphen) : c ∉ s.toList := by
+  unfold Name at h
+  split at h
+  · contradiction
+  · rename_i first rest eq
+    rw [eq]
+    intro mem
+    rcases List.mem_cons.mp mem with rfl | later
+    · exact invalid (.inl h.1)
+    · exact invalid (h.2 _ later)
+
 private theorem initial (c : Char) : (c.isAlpha || c == '_') = true ↔ Initial c := by
   simp only [Char.isAlpha, Char.isUpper, Char.isLower, Bool.or_eq_true, Bool.and_eq_true,
     decide_eq_true_eq, beq_iff_eq, Initial]

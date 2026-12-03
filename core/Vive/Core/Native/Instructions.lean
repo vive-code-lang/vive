@@ -253,6 +253,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       let expr := e.layout.viewABI.readField e.layout.hostViews (r src) record member ty
       return success (s!"{r dst} = {expr};")
     | .get dst src idx =>
+      if (← e.typeAt src) == .slice .bytes then
+        let cell := e.layout.typedCell .bytes (r src) (position idx) true
+        return elementAccess (s!"{position idx} < {r src}.len") s!"{r dst} = {cell};"
       let .host (.slice elem) ← e.typeAt src | throw "expected a host slice"
       let cell := e.layout.viewABI.element e.layout.namePrefix e.layout.hostViews (r src) (position idx) elem
       let assign := s!"{r dst} = {cell};"
@@ -280,10 +283,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let expr := match x with
       | .lit v => a (.lit (side.count v))
       | .reg slot =>
-        let count := if side == .low then "vv_ctz64"
-          else if (e.storedWords.bound? pc slot).any (· < UInt32.size) then "vv_clz64_from32"
-          else "vv_clz64"
-        s!"{count}({a x})"
+        C.countZeros side ((e.storedWords.bound? pc slot).any (· < UInt32.size)) (a x)
     return success (r i ++ " = " ++ expr ++ ";")
   | .bin f i x y =>
     let scalar := fun () => success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")

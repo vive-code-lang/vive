@@ -40,11 +40,22 @@ def check():
             for support, answer in (("1", 16), ('__builtin_strcmp(f,"avx512cd")', 8),
                                     ('!__builtin_strcmp(f,"avx512cd")', 1)):
                 assert run_main(exe, generated, f"-D__builtin_cpu_supports(f)={support}") == answer
+        refused = subprocess.run([ISSUER, "export-many", HERE / "drop_parent.vive", tmp, "test", "vive_drop"],
+                                 capture_output=True)
+        assert refused.returncode and b"live read span or reference" in refused.stderr
+        segments = HERE / "segments.vive"
+        subprocess.run([ISSUER, "export-many", segments, tmp, "first_word", "vive_first_word",
+                        "--trust-asm-module", segments], check=True)
         conversion = CORE / "std/native/float_to_int.vive"
         subprocess.run([ISSUER, "export-many", HERE / "conversions.vive", tmp,
                         "convert", "vive_convert", "convert_pair", "vive_convert_pair",
                         "--trust-foreign-module", conversion, "--trust-asm-module", conversion], check=True)
         for flags in ([], ["-DVIVE_DISABLE_ASM"]):
+            exe = tmp / "segments"
+            subprocess.run([os.environ.get("CC", "clang"), "-O2", "-std=c11", "-I", CORE / "runtime",
+                            "-I", tmp, *flags, tmp / "vive_first_word.c", HERE / "segments.c", "-o", exe],
+                           check=True)
+            subprocess.run([exe], check=True)
             exe = tmp / "conversions"
             subprocess.run([os.environ.get("CC", "clang"), "-O2", "-std=c11", "-I", CORE / "runtime",
                             *flags, tmp / "vive_convert.c", tmp / "vive_convert_pair.c",
@@ -54,6 +65,10 @@ def check():
         bad.write_text(lanes.read_text().replace("LaneProbe(movq, 16)", 'LaneProbe("movq", 16)'))
         refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
         assert refused.returncode and b"needs an integer or identifier" in refused.stderr
+        bad.write_text(lanes.read_text().replace("in - ok - err -", "in x:word ok = err =")
+                       .replace("call supported ->", "call supported 0 ->"))
+        refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
+        assert refused.returncode and b"empty assembly implementation" in refused.stderr
         bad.write_text(SOURCE.read_text().replace("bswapq %[y]", "bswapq %[absent]"))
         refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
         assert refused.returncode and b"unknown assembly operand 'absent'" in refused.stderr

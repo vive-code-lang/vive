@@ -39,6 +39,7 @@ CASES = {
     "idct": Case("benchmarks/studies/core/range_planning/idct.vive", "idct_export", "jpeg_idct_equation"),
     "deep-nest": Case("", "probe", "probe"),
     "many-loops": Case("", "probe", "probe"),
+    "row-dispatch": Case("benchmarks/studies/core/range_planning/row_dispatch.vive", "visit", "visit"),
     "wide-fields": Case("", "probe", "probe"),
     "affine-budget": Case("", "probe", "probe"),
     "irreducible": Case("", "probe", "probe"),
