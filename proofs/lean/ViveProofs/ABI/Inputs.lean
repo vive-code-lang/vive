@@ -3,6 +3,7 @@ import Vive.Compiler.ValueABI
 import Vive.Compiler.Load
 import Vive.Compiler.Correspondence.Sources
 import Vive.Core.Native
+import ViveProofs.ABI.Tuple.Publication
 
 /-!
 # Public record inputs (S-RECORD-006 through S-RECORD-008)
@@ -44,6 +45,11 @@ structure Prepared (types : Vive.Surface.TypeEnv) (fn : Vive.Surface.CheckedFunc
   worker : CheckedProc
   workerFound : Native.lookupProc callable.lowering.graph r.name = .ok worker
   validation : ValueABI.Validation layout proc worker
+
+/-- Recover a complete word adapter with the expected arity and result
+style. Direct Surface value inputs are checked in the worker. -/
+def Prepared.adapter {r : Request} (p : Prepared types fn input r) :=
+  Tuple.inspect p.callable.wrapper.code r.symbol r.byValue p.layout.inputs.width p.layout.output.width
 
 abbrev Certificate (s : Expression.Source) := Prepared s.types s.fn
 
