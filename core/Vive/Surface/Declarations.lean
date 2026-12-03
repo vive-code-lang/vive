@@ -83,7 +83,7 @@ def valueTokens (path source : String) (places := false) : Except String (Array 
   | .ok ts => pure ts
   | .error e => do
     let ts ← lexMixed path source 1
-    unless ts.any (·.text == "proc") || (places && Frame.typedHeads ts) do throw e
+    unless Frame.hasPlaceHead ts places do throw e
     pure ts
 
 end Parser
