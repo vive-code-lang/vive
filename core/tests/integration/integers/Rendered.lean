@@ -99,6 +99,17 @@ private def selectionCase : IO Unit := do
   unless (dest 3).bind Cell.contents == some 42 do throw (IO.userError "incorrect selected event")
   let .undefined := run [1,1,42] | throw (IO.userError "expected a read of the unchosen uninitialized argument")
 
+-- The alternate edge still enters the high assignment directly.
+private def literalCase : IO Unit := do
+  let (q,w,text) ← readImage "bench/optimizer/literal-branches/branches.vive" "joined"
+  for (x,y,bypass,expected) in [(0,1,0,7),(0,0,0,2^63+7),(0,1,1,2^63+7)] do
+    let .returned true dest := runWorker text w.address w.blocks.length (w.storage [x,y,bypass])
+      | throw (IO.userError "expected the literal branch to return")
+    unless (dest 3).bind Cell.contents == some expected do throw (IO.userError "incorrect selected literal")
+  let wrong := text.replace " ^ ((UINT64_C(0) -" " | ((UINT64_C(0) -"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "missing altered literal branch")
+  if (ScalarC.Workers.certify q parsed).isOk then throw (IO.userError "validated an altered selection mask")
+
 private def groupCase : IO Unit := do
   let path := "std/rational.vive"
   let name := "word_fraction"
@@ -196,6 +207,7 @@ def main : IO Unit := do
   countCase
   groupCase
   selectionCase
+  literalCase
   divisionCase
   let path := "../surface/spec/examples/checked-division.vive"
   optimizedCase path "quotient" [(23,4,some 5),(1,0,none)]

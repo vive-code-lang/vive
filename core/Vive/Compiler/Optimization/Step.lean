@@ -48,13 +48,13 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
       obtain ⟨_,_,step,rest,visible⟩ := fork.run l (ready _ saved) agree
       rw [step,performed (f := g) r rfl]
       exact .ok (.later rest (.pair body local_ (reached.jump r) visible saved))
-    | @inlined name args y z j plan reads matched =>
+    | @expanded i j plan reads matched =>
       have known := (ready _ saved .nil)
       obtain ⟨_,slots⟩ := known.typed
       obtain ⟨out,ran⟩ := slots.runs (policy := policy) (mem := m) reads
-      obtain ⟨entered,stack,open_,path⟩ := plan.expand (f := f) (stack := ks) slots.size.symm l ran
-      let post := After.mk (if out.ok then y else z) out.slots out.mem
-      have done : perform (.step plan.action y z) policy s m = .ok post := by
+      obtain ⟨entered,stack,_,open_,path⟩ := plan.replay (stack := ks) l slots.size.symm ran
+      let post := After.mk (if out.ok then plan.yes else plan.no) out.slots out.mem
+      have done : perform (.step plan.action plan.yes plan.no) policy s m = .ok post := by
         simp only [perform,ran,post,Except.map]
       have both := matched.step (policy := policy) (mem := m) known agree
       rw [done] at both
@@ -90,8 +90,6 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
             have allowed := allows_return (ws := from_.ws) src can
             exact ⟨transfer.route ok allowed,reached.branch l r allowed,transfer.next ok⟩
 
-private def external (p : Checked) (name : String) := (p.findProc? name).any (·.decl.nativeLeaf.isSome)
-
 private theorem external_of (found : findProc p name = .ok c) (provider : c.decl.nativeLeaf = some leaf) :
     external p name := by
   simp [external,Provider.resolved found,provider]
@@ -106,11 +104,11 @@ private theorem Rule.called {instr : Instr} (site : instr = .step (.call name ts
     rcases one with ⟨rfl,_⟩|rfl
     · have := same.left; contradiction
     · have := same.right; contradiction
-  | inlined plan _ step =>
+  | expanded plan _ step =>
     rcases one with ⟨hit,foreign⟩|rfl
     · cases hit
-      simp only [external,plan.resolved,plan.local_,Option.any_some] at foreign
-      contradiction
+      have no : external p name = false := plan.internal
+      simp only [no,Bool.false_eq_true] at foreign
     · have := step.right; contradiction
   | call w src dst valid =>
     rcases one with ⟨hit,_⟩|hit <;> simp only [Arm.ins] at hit <;> cases hit <;> exact ⟨w,src,dst,rfl,rfl,valid⟩
