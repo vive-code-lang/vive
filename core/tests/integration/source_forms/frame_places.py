@@ -244,6 +244,29 @@ import missing.vive
         run_cases(source, name, work, [(7, 7), (2**64 - 1, 2**64 - 1)])
 
 
+def generated_exchange(work):
+    source = work / 'exchange.vive'
+    source.write_text("""private record Group stamp:word derive forget
+private proc mark in groups:buffer<Group> val x:word ok = err =
+  surface frame {
+    groups[0].stamp = x;
+    return ok;
+  }
+end
+
+fn stamped(x:word) -> result:word
+  let groups:buffer<Group>
+  buffer.init groups 1 ?
+  on fail drop(groups)
+  row = Group(0)
+  buffer.put groups row ?
+  invoke mark groups x ?
+  result = groups[0].stamp
+  drop groups
+""")
+    run_cases(source, 'stamped', work, [(7, 7), (2**64 - 1, 2**64 - 1)])
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
@@ -260,6 +283,7 @@ def main():
         edit_origins(work)
         imported_split(work)
         embedded_markers(work)
+        generated_exchange(work)
         mixed_calls(work)
         selector_shadowing(work)
         packed_words(work)

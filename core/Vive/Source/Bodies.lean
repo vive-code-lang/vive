@@ -87,20 +87,19 @@ def Context.surface (ctx : Context) (row : Rows.Row) (state : State) (decl : Dec
     | _ => decl.header.problem "expected surface {, surface -> place {, or surface frame {"
   let some (last,body) ← Braced.ending row ctx.path physical
     | decl.header.problem "unterminated Surface procedure"
-  let mut d := decl
+  let mut group := #[decl]
   let mut embedded := state.embedded
   let shapes := state.blocks.shapes
   if physical then
     let tokens ← Surface.lexFrame ctx.path body row.number
-    if ctx.retain then embedded := {embedded with frames := embedded.frames.push (d,tokens,shapes)}
+    if ctx.retain then embedded := {embedded with frames := embedded.frames.push (decl,tokens,shapes)}
     else
-      d := (← Surface.Frame.lower ctx.path ctx.file d tokens
-        (shapes := shapes) (calls := ctx.calls) (tables := ctx.tables))[0]!
+      group ← Surface.Frame.lower ctx.path ctx.file decl tokens
+        (shapes := shapes) (calls := ctx.calls) (tables := ctx.tables)
   else
     let entry := (state.blocks.result.declarations.size,dest,row.number,body)
     embedded := {embedded with values := embedded.values.push entry}
-  let blocks := {state.blocks.publish d with current := none}
-  return ({state with blocks,embedded},row.after.extent last.after)
+  return ({state.append group with blocks.current := none,embedded},row.after.extent last.after)
 
 def Context.logical (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   let header := ctx.headers[row.number]!
