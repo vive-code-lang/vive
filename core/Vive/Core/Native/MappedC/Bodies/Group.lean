@@ -26,7 +26,7 @@ def inventory (graph : Checked) (binding : HostView.C.Binding) (texts : List Str
   ⟨graph,⟨graph.records,binding⟩,Body.parseUnit texts⟩
 
 def Inventory.lookup (u : Inventory) (k : Key) : Option Context := do
-  return Context.prepare (← u.graph.findProc? k.1) (← Body.find u.unit k.2)
+  return Context.prepare u.graph (← u.graph.findProc? k.1) (← Body.find u.unit k.2)
 
 theorem Inventory.contains {u : Inventory} (hit : u.lookup k = some c) :
     u.graph.findProc? k.1 = some c.proc ∧ Body.find u.unit k.2 = some c.worker := by

@@ -100,11 +100,18 @@ private def bytes (site : Site) (x : String) (data : List Nat) (hit : Option Str
     effect site "lt" ["0", bit] (.otherwise miss)
     if let some name := hit then goto site name
 
-def Members.decision (site : Site) (subject : Input) (members : Members) : Decision := fun ctx => do
+private def query (token : Expr) (subject : String) (style : Collection.Style String) (yes no : String) : Read Unit := do
+  let first ← checkpoint token.site
+  let site := Collection.Site.mk token subject style first yes no
+  modify fun s => {s with program := {s.program with members := s.program.members.push site}}
+
+def Members.decision (token : Expr) (site : Site) (subject : Input) (members : Members) : Decision := fun ctx => do
   let (yes, no) := successors ctx
   match members with
   | .words ws =>
-    equalAny site (← subject.word) ws yes
+    let x ← subject.word
+    query token x (.words true) yes no
+    equalAny site x ws yes
     goto site no
   | .bounds low high =>
     let x ← temporary
@@ -112,21 +119,25 @@ def Members.decision (site : Site) (subject : Input) (members : Members) : Decis
     let lo ← temporary
     discard <| low.eval (some lo)
     let hi ← high.word
+    query token x (.bounds lo hi) yes no
     effect site "le" [lo, x] (.otherwise no)
     effect site "lt" [x, hi] (.branch yes no)
   | .bytes data => Framed.bytes site (← subject.word) data (some yes) no
 
-def Members.guard? (site : Site) (subject : Input) (members : Members) (fail : String) (negated : Bool) :
+def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Members) (fail : String) (negated : Bool) :
     Read Bool := do
   if let .words ws := members then
     let some last := ws.getLast? | return false
     let x ← subject.word
-    if negated then equalAny site x ws fail
+    let next ← label
+    if negated then
+      query token x (.words false) fail next
+      equalAny site x ws fail
     else
-      let yes ← label
-      equalAny site x ws.dropLast yes
+      query token x (.words false) next fail
+      equalAny site x ws.dropLast next
       effect site "eq" [x, toString last] (.otherwise fail)
-      mark site yes
+    mark site next
     return true
   if negated then return false
   match members with
@@ -136,12 +147,15 @@ def Members.guard? (site : Site) (subject : Input) (members : Members) (fail : S
   | .bounds low high =>
     let (.literal _ lo, .literal _ hi) := (low.term, high.term) | return false
     let x ← subject.word
+    let next ← label
+    query token x .constants next fail
     match interval lo hi with
     | .empty => effect site "lt" ["0", "0"] (.otherwise fail)
     | .through b => effect site "le" [x, toString b] (.otherwise fail)
     | .after a b =>
       effect site "lt" [toString a, x] (.otherwise fail)
       effect site "le" [x, toString b] (.otherwise fail)
+    mark site next
     return true
   | .words _ => return false
 
