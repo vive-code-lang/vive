@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Concurrency.Payload
 import ViveProofs.Effects.Generation.Requests
 
 namespace ViveProofs.Effects.Generation
@@ -11,29 +12,35 @@ def Covered (q : Problem) :=
   ∀ (site : Nat × Nat) (v : Var) (name : String),
     q.exprs[site]? = some (v, some (.procedure name)) → name ∈ q.calls
 
+def eligible (q : Problem) := Concurrency.parentResult q.env q.result
+
 /-- Effects accumulate over a successful lexical traversal. -/
 structure Change (q z : Problem) (scope : Prop) : Prop where
   task : z.task ↔ q.task ∨ scope
+  eligibility : eligible z = eligible q
+  parent : scope → eligible q
   calls : ∀ name ∈ q.calls, name ∈ z.calls
   covered : Covered q → Covered z
   owner : z.functionName = q.functionName
   queue : Queue q z
   queued : Queued q → Queued z
 
-def edges (q : Problem) := (q.calls,q.exprs,q.functionName,q.templates,q.templateCalls)
+def edges (q : Problem) := (q.calls,q.exprs,q.functionName,q.templates,q.templateCalls,eligible q)
 
-theorem Change.copy (task : z.task ↔ q.task ∨ p) (same : edges z = edges q) : Change q z p := by
+theorem Change.copy (task : z.task ↔ q.task ∨ p) (same : edges z = edges q)
+    (parent : p → eligible q) : Change q z p := by
   simp only [edges,Prod.mk.injEq] at same
-  obtain ⟨cs,exprs,fn,ts,reqs⟩ := same
-  exact ⟨task,by simp [cs],by simp [Covered,cs,exprs],fn,.same ts reqs,by simp [Queued,fn,ts,exprs,reqs]⟩
+  obtain ⟨cs,exprs,fn,ts,reqs,eligibility⟩ := same
+  exact ⟨task,eligibility,parent,by simp [cs],by simp [Covered,cs,exprs],fn,.same ts reqs,by simp [Queued,fn,ts,exprs,reqs]⟩
 
 theorem Change.fixed (task : z.task = q.task) (same : edges z = edges q) : Change q z False :=
-  .copy (by simp [task]) same
+  .copy (by simp [task]) same False.elim
 
 theorem Change.refl (q : Problem) : Change q q False := .fixed rfl rfl
 
 theorem Change.then (a : Change q z p) (b : Change z u r) : Change q u (p ∨ r) :=
-  ⟨by rw [b.task, a.task, or_assoc], fun n h => b.calls _ (a.calls n h), b.covered ∘ a.covered,
+  ⟨by rw [b.task, a.task, or_assoc],b.eligibility.trans a.eligibility,
+   fun e => e.elim a.parent (fun p => a.eligibility ▸ b.parent p),fun n h => b.calls _ (a.calls n h), b.covered ∘ a.covered,
    b.owner.trans a.owner, a.queue.then b.queue, b.queued ∘ a.queued⟩
 
 theorem Change.carries (h : Change q z p) (r : Request q.templateCalls q.functionName k n) :
