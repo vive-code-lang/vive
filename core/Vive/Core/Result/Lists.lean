@@ -17,4 +17,16 @@ theorem mapM_produced {xs : List α} {f : α → Result β} {ys : List β}
     obtain ⟨a,ha,k⟩ := ih t hit
     exact ⟨a,List.mem_cons_of_mem _ ha,k⟩
 
+theorem each {step : α → β → Result (ForInStep β)} {xs : List α} {p : α → Prop}
+    (done : forIn xs initial step = .ok out)
+    (checked : ∀ x prev ack, step x prev = .ok ack → (∃ next, ack = .yield next) ∧ p x) :
+    ∀ x ∈ xs, p x := by
+  induction xs generalizing initial with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.forIn_cons] at done
+    obtain ⟨ack,h,done⟩ := bind_ok done
+    obtain ⟨⟨_,rfl⟩,req⟩ := checked x _ _ h
+    exact List.forall_mem_cons.mpr ⟨req,ih done⟩
+
 end Vive.Core.Result
