@@ -28,6 +28,9 @@ A captured host record supplies its fields by declared position.
 A checked index into a captured host slice uses its original bounds.
 The lexical protocol evaluates the subscript before inspecting the
 field, including a helper call used to calculate the position.
+`Effects.textDecision` identifies the text views at a comparison and
+its response in the current memory. `Marked.equalText_iff` gives
+equality of their byte ranges, including views in different regions.
 Unsigned division checks the divisor. A shift checks the count,
 and a left shift checks whether the result fits the word.
 

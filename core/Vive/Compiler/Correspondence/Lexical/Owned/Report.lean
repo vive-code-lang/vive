@@ -12,7 +12,8 @@ private def proved : Value :=
      "Vive.Compiler.Correspondence.Lexical.Owned.program_authored",
      "Vive.Compiler.Correspondence.Lexical.Owned.Family.threads",
      "Vive.Compiler.Correspondence.Lexical.Owned.Effects.answer",
-     "Vive.Compiler.Correspondence.Lexical.Owned.Effects.sequence"]
+     "Vive.Compiler.Correspondence.Lexical.Owned.Effects.sequence",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Effects.textDecision"]
     ["Each ordinary serial Reference return has a lexical source derivation with the same outcome, prescribed result values, final memory and provider state",
      "Every selected authored value helper has its own lexical derivation, recursively, with its actual arguments. The branch and cleanup decisions follow its replies",
      "A direct release applies the resource’s disposal to the current memory. Removing a temporary word preserves the memory",

@@ -111,7 +111,11 @@ private theorem localEffect (member : r ∈ effects q op slots out) : r.retains 
     subst r
     intro name i impossible
     cases impossible
-  · unfold items at item
+  · rcases interaction_kind item with text | item
+    · intro name i impossible
+      rw [text] at impossible
+      cases impossible
+    unfold items at item
     split at item
     · simp only [List.mem_singleton] at item
       subst r

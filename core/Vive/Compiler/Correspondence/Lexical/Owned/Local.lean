@@ -8,13 +8,14 @@ namespace Vive.Compiler.Correspondence.Lexical.Owned
 open Core Reference
 
 def plain : Op → Bool
+  | .host (.textEq ..) => false
   | .clear .. | .scalar .. | .set .. | .bin .. | .divmod .. | .cmp .. | .call ..
   | .caseOf .. | .inject .. | .unpack .. | .pack .. | .borrow .. | .move ..
   | .select .. | .len .. | .openWindow .. | .host .. => true
   | _ => false
 
 private theorem noEvents (allow : plain op) : Marked.effects q op s out = [] := by
-  cases op <;> first | rfl | contradiction
+  cases op <;> first | rfl | contradiction | (rename_i h; cases h <;> first | rfl | contradiction)
 
 private theorem noWrite (allow : plain op) (ran : runOp policy s m op = .ok out) : out.mem = m := by
   cases op <;> try contradiction
@@ -32,6 +33,7 @@ def Words (q : CheckedProc) (s : Slots) := ∀ i v, wordAt q i → liveAt s i = 
 
 def allowed (q : CheckedProc) : Op → Bool
   | .drop i => (Marked.releaseAt q (.drop i)).isSome || wordAt q i
+  | .host (.textEq ..) => true
   | op => plain op
 
 def prepared (q : CheckedProc) :=
@@ -50,13 +52,16 @@ theorem Effects.operation (allow : allowed q op) (words : Words q s) (ran : runO
     | some j =>
       obtain ⟨v,one,_,_,mem⟩ := Marked.release_effect mark ran
       rw [mem] at after_
-      simpa [Marked.effects,one,Marked.items] using Effects.release after_
+      simpa [Marked.effects,one,Marked.interactions,Marked.items] using Effects.release after_
     | none =>
       have word : wordAt q i := by simpa [mark] using allow
       obtain ⟨v,read,done⟩ := Result.bind_ok ran
       obtain ⟨w,rfl⟩ := words _ _ word read
       cases done
-      simpa [Marked.effects,Marked.releases,Marked.items,mark,Reference.release] using after_
+      simpa [Marked.effects,Marked.releases,Marked.interactions,Marked.items,mark,Reference.release] using after_
+  · obtain ⟨eq,_,same⟩ := Marked.comparedText ran
+    rw [same] at after_
+    exact .text eq after_
   · simpa [noEvents allow,noWrite allow ran] using after_
 
 end Vive.Compiler.Correspondence.Lexical.Owned
