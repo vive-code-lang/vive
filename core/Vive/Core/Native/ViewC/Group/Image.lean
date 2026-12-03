@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Group.Fields
 import Vive.Core.Native.ViewC.Group.Order
+import Vive.Core.Native.ViewC.Group.Product
 import Vive.Core.Native.ViewC.Group.Scalars
 import Vive.C.Scalar.Header.WordHelper
 import Vive.Core.Native.ScalarC.Workers
@@ -37,6 +38,9 @@ private def members (p : Checked) (texts : List String) (root : Key) : Result (L
 inductive Rule (name : String) (members : List (Member p texts)) (f : Member p texts) (pc : Nat) : Instr → Block → Prop where
   | plain (h : ViewC.block f.worker.vars ins b) : Rule name members f pc ins b
   | scalar (ctx : Incoming p name f.proc) (h : ScalarWith ctx.rows f.proc pc f.worker.vars ins b) : Rule name members f pc ins b
+  | product (source : WordProducts.followedBy? f.proc op dst x y next = some pair)
+      (output : Produces f.worker x y pair t) :
+      Rule name members f pc (.step (.bin op dst x y) next no) (.product t)
   | loan (h : loan f.proc f.worker.vars y op b) : Rule name members f pc (.step op y n) b
   | access (plan : AccessPlan p name f.proc) (h : permitted plan pc f.worker.vars op y n cond_ t f.gates) :
       Rule name members f pc (.step op y n) (.byte cond_ t)
@@ -56,6 +60,10 @@ private def check (all : List (Member p texts)) (f : Member p texts) (plan : Acc
       have key : child.version = ((name,site.symbol),[]) := by simpa using List.find?_some found
       have named : child.key.1 = name := congrArg (·.1.1) key
       return ⟨named ▸ Rule.call child (List.mem_of_find?_eq_some found) route⟩
+  | .step (.bin op dst x y) next _,.product t =>
+    match src : WordProducts.followedBy? f.proc op dst x y next with
+    | none => .error "missing product pair"
+    | some p => if h : Produces f.worker x y p t then .ok ⟨.product src h⟩ else .error "different product bindings"
   | .step op y n,.byte cond_ t =>
     if h : permitted plan pc f.worker.vars op y n cond_ t f.gates then .ok ⟨.access plan h⟩
     else .error "unproved byte access"

@@ -12,19 +12,39 @@ open FrameOccupancy.Composition (Inputs)
 variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Image p root sym unit cfg}
 variable {f : Member p unit.definitions} {scope : Addresses} {m initial : Memory} {pc : Nat}
 
+private def fromSource (cfg : Fields p root) (policy : RunPolicy) (fuel : Nat) : Machine.Next → Result (Machine.Stop × Memory)
+  | .stop r m => .ok (r,m)
+  | .next frame ks m => ViveProofs.Optimization.BitDemand.exec cfg.read p policy fuel frame ks m
+
+private theorem fromSource_next (step : ViveProofs.Optimization.BitDemand.advance cfg.read p policy frame ks m = .ok next) :
+    fromSource cfg policy (fuel+1) (.next frame ks m) = fromSource cfg policy fuel next := by
+  rw [fromSource,ViveProofs.Optimization.BitDemand.exec,step]
+  cases next <;> rfl
+
+private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : Related im notes policy scope initial src tgt) (fuel : Nat) :
+    Outcome p im.proc im.definition.worker initial scope (fromSource cfg policy fuel src)
+      (C.Views.Program.runFrom (C.Views.Program.resolve unit.definitions) C.Views.Packed.portable fuel tgt) := by
+  induction fuel generalizing src tgt with
+  | zero =>
+    cases rel with
+    | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
+    | next | writing => rfl
+  | succ n ih =>
+    cases rel with
+    | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
+    | next cur stack edits =>
+      obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
+      rw [fromSource_next step_]
+      exact ih follow
+    | writing more follow =>
+      rw [fromSource_next more]
+      exact ih follow
+
 theorem executionWith (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s c loc)
     (stack : Stack im notes policy scope m f start ks ls) (edits : Confined scope initial m) (fuel : Nat) :
     Outcome p im.proc im.definition.worker initial scope (ViveProofs.Optimization.BitDemand.exec cfg.read p policy fuel ⟨f.proc,pc,s⟩ ks m)
       (C.Views.Program.execute (C.Views.Program.resolve unit.definitions) fuel f.worker ⟨loc,c,m.regions⟩ ls) := by
-  induction fuel generalizing f pc loc start s c ks ls m with
-  | zero => rfl
-  | succ n ih =>
-    obtain ⟨out,source,rel⟩ := selectedStep typed cur stack edits
-    rw [ViveProofs.Optimization.BitDemand.exec,source,C.Views.Program.execute]
-    generalize C.Views.Program.advance (C.Views.Program.resolve unit.definitions) f.worker ⟨loc,c,m.regions⟩ ls = next at rel ⊢
-    cases rel with
-    | next next stack edits => exact ih next stack edits
-    | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
+  exact fromRelated typed (.next cur stack edits) fuel
 
 theorem validatedWith (im : Image p root sym unit cfg) (typed : Core.Typing.WellTyped p root notes)
     (inputs : Inputs p.records im.proc.decl s) (st : Storage im.definition.worker.params.length m s c) (fuel : Nat) :

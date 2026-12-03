@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Writes
+import ViveProofs.Optimization.BitDemand.Machine
 import ViveProofs.Renderer.Views.Loans.Resumption
 import ViveProofs.Renderer.Views.Group.Reach
 import ViveProofs.Renderer.Views.Group.Dispatch
@@ -62,6 +63,9 @@ inductive Related (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (
   | next (cur : Current im notes policy scope m f start pc s c loc)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.go f.worker ⟨loc,c,m.regions⟩ ls)
+  | writing (more : ViveProofs.Optimization.BitDemand.advance cfg.read p policy a ks m = .ok next)
+      (final : Related im notes policy scope initial next (C.Views.Program.last w f place lo dst ls)) :
+      Related im notes policy scope initial (.next a ks m) (.writing w f place lo dst ls)
   | done (typed : Typed.Parameters p.records im.proc.decl (im.proc.decl.liveOnExit ok) s)
       (st : Storage im.definition.worker.vars.length m s c) (edits : Confined scope initial m) :
       Related im notes policy scope initial (.stop (.returned ok s) m) (.stop ok c m.regions)
