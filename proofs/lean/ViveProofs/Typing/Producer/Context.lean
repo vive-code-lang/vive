@@ -129,7 +129,15 @@ private theorem unhide_names (a : CheckedProc) :
   rfl
 
 private theorem unhide_linked (a : CheckedProc) : LinkedBody (unhide a) = LinkedBody a := by
-  simp only [LinkedBody,unhide_names]
+  have retained : Retained (unhide a).decl = Retained a.decl := by
+    unfold Retained ValueInputs.bodyScope unhide
+    dsimp
+    split <;> rfl
+  have same : linkedOp (unhide a).decl = linkedOp a.decl := by
+    funext op
+    simp only [linkedOp,retained]
+    rfl
+  simp only [LinkedBody,unhide_names,same]
   rfl
 
 theorem Context.aggregates (c : Context g h code) (ok : AggregateBody g code) : AggregateBody h code := by

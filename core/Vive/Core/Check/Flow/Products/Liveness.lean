@@ -22,7 +22,7 @@ namespace Vive.Core.Typing
 
 theorem WellTyped.positionScope (typed : WellTyped p root n) (mem : q ∈ p.procs) :
     PositionScope (env p q.decl n.plan) :=
-  ⟨(typed.atProc _ mem).1.1,rfl,typed.fields,typed.headers,fun _ => protected_loan typed mem⟩
+  ⟨(typed.atProc _ mem).1.1,rfl,typed.fields,fun _ => protected_loan typed mem⟩
 
 theorem WellTyped.positioned (typed : WellTyped p root n) (anchors : ∀ r ∈ p.records, Anchors r)
     (roles : PairRoles p.records) (path : Reached p root n q pc) (homes : DescriptorHomes (env p q.decl n.plan)) :
@@ -42,7 +42,7 @@ theorem WellTyped.positioned (typed : WellTyped p root n) (anchors : ∀ r ∈ p
     have schema : Check.Flow.Product.Schema g := ⟨ctx.signature,ctx.nominals,anchors⟩
     have seen : f = pt.frame := congrArg (fun v => (v.getD default).frame) point
     rw [←seen] at read
-    exact (established loc).retire.result ctx loc ty read (schema.openFields roles ty) (typed.noScopedCopies prior fetch)
+    exact (established loc).retire.result ctx (typed.headers.atOp op) loc ty read (schema.openFields roles ty) (typed.noScopedCopies prior fetch)
 
 end Vive.Core.Typing
 

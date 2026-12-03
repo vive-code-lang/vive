@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ExclusiveSlices.Parameters
-import Vive.Core.Check.Visibility
+import Vive.Core.Check.Declared
+import Vive.Core.Check.Nominals
 import Vive.Core.Check.CallableOrder
 
 /-! Callable headers retain the lowering of exclusive children through
@@ -16,42 +17,34 @@ private theorem first (d : Proc) :
   | cons s ss =>
     cases h : element? s.ty <;> simp [h,List.takeWhile]
 
-private theorem float_head (ty : Ty) (v : String) (p : IEEE.Precision) :
-    (element? (ty.subst [(v,.fp p)])).isNone = (element? ty).isNone := by
-  cases ty <;> simp only [Ty.subst] <;> try rfl
-  case var n => simp only [List.lookup]; split <;> rfl
-  case named n xs =>
-    cases xs with
-    | nil => rfl
-    | cons x xs =>
-      by_cases h : n = "mutslice" <;> cases xs <;> simp [h,element?]
-
-private theorem float_regular (made : Check.floatImplementations scope d = .ok ds)
-    (regular : NoChildren d) (hit : q ∈ ds) : NoChildren q := by
-  obtain ⟨v,_,made⟩ := bind_ok made
-  obtain ⟨body,_,made⟩ := bind_ok made
-  cases made
-  obtain ⟨p,_,rfl⟩ := List.mem_map.mp hit
-  rw [first] at regular ⊢
-  cases args : d.args <;> simp [args,float_head] at *; assumption
-
-private theorem assign_regular (linked : ProcedureScope.bind ds stable = .ok scope)
-    (good : ∀ d ∈ ds, NoChildren d) : ∀ d ∈ scope.procs, NoChildren d := by
-  rw [(ProcedureScope.bind_lexical linked).ordered]
-  intro r here
-  obtain ⟨d,h,rfl⟩ := List.mem_map.mp here
-  rw [ProcedureScope.installed_shape linked h]
-  exact good d h
-
 private theorem bound_regular (done : Admission.bindBodies p checking {} none = .ok bound) :
     ∀ d ∈ bound.source.procs, NoChildren d := by
-  obtain ⟨trace⟩ := Admission.scope_trace done
-  have regular := assign_regular trace.bind (lower_noChildren trace.split)
-  intro q mem
-  obtain ⟨src,hit,pub⟩ := trace.owned mem
-  cases pub with
-  | ordinary _ shape => rw [shape]; exact regular src hit
-  | family _ _ made member => exact float_regular made (regular src hit) member
+  obtain ⟨_,locals,accepted⟩ := Admission.bound_records done
+  obtain ⟨_,checked⟩ := Check.records_checked accepted
+  have absent : findDecl? bound.source.records Record.name "mutslice" = none := by
+    cases h : findDecl? bound.source.records Record.name "mutslice" with
+    | none => rfl
+    | some r =>
+      obtain ⟨mem,name⟩ := findDecl?_member h
+      have ok := Check.record_checked checked mem
+      simp [Check.checkRecord,name,reservedTypeName] at ok
+      contradiction
+  intro d h
+  have mem : d ∈ bound.locals := by simpa [locals] using h
+  rw [first]
+  cases args : d.args with
+  | nil => rfl
+  | cons x xs =>
+    have t := Check.declaration_type accepted mem (s := x) (by simp [Proc.slots,args])
+    change (element? x.ty).isNone = true
+    unfold element?
+    split
+    · rename_i ty eq
+      rw [eq] at t
+      change Typing.Formed (findDecl? bound.source.records Record.name) _ _ _ at t
+      cases t with
+      | named known _ _ _ _ _ => rw [absent] at known; contradiction
+    · rfl
 
 private theorem declared_regular (rs : List Record) (d : Proc) (good : NoChildren d) :
     NoChildren (Admission.declaredContract rs d) := by

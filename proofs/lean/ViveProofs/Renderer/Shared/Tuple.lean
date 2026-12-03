@@ -31,7 +31,7 @@ theorem vacant (call : a.Calls w) (pos : i ∈ Positions a) (len : xs.length = a
   have past : xs.length ≤ i := by rw [len]; exact (List.mem_range'_1.mp pos).1
   simp [entryStore,bound,Worker.storage,Worker.vars,List.getElem?_append_left bound,read,ty,List.getElem?_eq_none past]
 
-private theorem gather (ps : List Nat) (ok : ∀ i ∈ ps, src i = dst i) :
+theorem gather (ps : List Nat) (ok : ∀ i ∈ ps, src i = dst i) :
     ps.mapM (TupleAdapter.read src) = ps.mapM (TupleAdapter.read dst) := by
   induction ps with
   | nil => rfl

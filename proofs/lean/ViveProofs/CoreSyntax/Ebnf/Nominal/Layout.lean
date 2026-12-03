@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Ebnf.Nominal.Words
     C allocator symbols are validated at Core declaration checking. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Nominal
 open Grammar.Rule (ref)
-open Physical.Nominal (Selected Aligned Attributes reprC writeMark)
+open Physical.Nominal (Aligned Attributes reprC writeMark)
 open Vive.Core.Foreign (isCSymbol)
 open Vive.Source (RecordMembers)
 
@@ -19,10 +19,10 @@ private theorem represent (flag : Bool) : Written g (.optional representation) (
   · exact Written.absent
   · exact ((Written.lit "repr").seq (Written.lit "C")).present
 
-private theorem align (ok : Selected Aligned text n) :
+private theorem align (ok : Option.Rel Aligned text n) :
     Written g (.optional alignment) (writeMark Physical.Nominal.alignment text) := by
   cases ok with
-  | absent => exact Written.absent
+  | none => exact Written.absent
   | some h => exact ((Written.lit "align").seq (Written.num h.1)).present
 
 private theorem alloc (ok : Symbols s) :

@@ -182,6 +182,10 @@ def rejected(tool, source, name, reason, subject, action="check", *extra):
 
 def check_layouts(root, binaries):
     source = root / "layouts.vive"
+    for declaration in ("proc probe in %Missing ok - err -\n  return ok\nend\n",
+                        "private foreign trusted nounwind proc probe c api in %Missing ok - err -\n"):
+        source.write_text(declaration)
+        rejected(binaries / "vive", source, "unknown group without schemas", "unknown frame", "Missing")
     source.write_text("frame\n" + CRATE)
     rejected(binaries / "vive", source, "nameless frame", "name", "frame")
     source.write_text("frame Buffer pending:vacant\n  state idle\n  state filled pending\nend\n" + CRATE)

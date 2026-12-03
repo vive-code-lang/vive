@@ -44,7 +44,7 @@ theorem assignment {n : Number} {s : Storage} (h : Bits n.val bits s) (hit : i <
     change r.bits/8 ≤ 8 at len
     rw [←lane_low (intWord _) len hit,both,lane_low bits len hit]
 
-private theorem width {t : Ty} (k : stage (.scalar t) = some c) :
+theorem stageWidth {t : Ty} (k : stage (.scalar t) = some c) :
     (ObjectShape.scalar t).layout.size = c.width := by
   cases t <;> try contradiction
   case fp p => cases p <;> cases k <;> rw [ObjectShape.layout] <;> rfl
@@ -69,7 +69,7 @@ theorem Incoming.materialized {env : Inputs α} (h : Incoming env p s v) :
     simp only [sel] at h
     obtain ⟨n,bits,read,val,rep⟩ := h
     cases s <;> try contradiction
-    have eq := width sel
+    have eq := stageWidth sel
     refine ⟨k.assign n,by simp [Inputs.bytes,read],?_,.scalar val ?_⟩
     · simp [Storage.assign,C.Objects.encode,eq]
     · intro i hit

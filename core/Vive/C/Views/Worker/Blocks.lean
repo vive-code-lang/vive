@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Route
-import Vive.C.Views.Worker.Ordered
+import Vive.C.Views.Counted.Syntax
+import Vive.C.Views.Worker.Product
 import Vive.C.Views.Packed.Memory
 import Vive.C.Scalar.Definitions
 
@@ -11,7 +12,9 @@ namespace Vive.C.Views
 open Scalar (Expr Place Tokens)
 
 inductive Block where
+  | counted (t : Counted.Loop)
   | gate (t : Ordered)
+  | product (p : Product)
   | call (site : Call.Site)
   | jump (target : String)
   | borrow (dst src : Place) (target : String)
@@ -24,6 +27,28 @@ inductive Block where
 
 abbrev Worker := Scalar.Worker Block Variable
 
+def Counted.Statement.block : Counted.Statement → Block
+  | .jump l => .jump l
+  | .assign p x l => .assign p x l
+  | .branch c y n => .branch c y n
+  | .byte cond_ t => .byte cond_ t
+  | .packed t => .packed t
+
+def Counted.Loop.proposal (t : Counted.Loop) (l : String) (b : Counted.Statement) :=
+  (t.project l b).block
+
+def uniqueLabels (w : Worker) : Bool :=
+  let scope := w.blocks.flatMap fun (_,b) => match b with
+    | .counted t => (t.next :: t.rows.map Prod.fst).map (·.drop 1)
+    | _ => []
+  scope.isEmpty || decide ((scope ++ w.blocks.map Prod.fst).Nodup)
+
+def proposals (w : Worker) : Worker :=
+  let extra := w.blocks.flatMap fun (_,b) => match b with
+    | .counted t => t.rows.map fun (l,b) => (l,t.proposal l b)
+    | _ => []
+  {w with blocks := w.blocks ++ extra}
+
 namespace Parser
 private def block : Tokens → Option (Block × Tokens)
   | .name dst :: .symbol "=" :: .symbol "&" :: .name src :: .symbol ";" :: ts => do
@@ -33,17 +58,12 @@ private def block : Tokens → Option (Block × Tokens)
   | .name "return" :: .name "false" :: .symbol ";" :: ts => some (.ret false,ts)
   | ts => do
     if let some (t,tail) := Ordered.parse ts then return (.gate t,tail)
-    if let some (p,tail) := Packed.parse ts then return (.packed p,tail)
-    if let some (t,tail) := Transfer.parse ts then
-      let (guard,_) ← Transfer.preamble ts
-      return (.byte (guard.map Prod.fst) t,tail)
+    if let some (t,tail) := Counted.Loop.parse ts then return (.counted t,tail)
+    if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
     let (f,tail) ← Scalar.Parser.fragment ts
-    match f with
-    | ⟨[],[],l⟩ => return (.jump l,tail)
-    | ⟨[],[.assign (.outer dst) e],l⟩ => return (.assign dst e l,tail)
-    | ⟨[],[.branch cond y],n⟩ => return (.branch cond y n,tail)
-    | _ => none
+    if let some op := Counted.Statement.scalar f then return (op.block,tail)
+    return (.product (← Product.read f),tail)
 
 /-- Each block ends in a jump or return. Further statements before
     the next label occupy unreachable positions in the function. -/
@@ -119,7 +139,7 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .call _ => none
+  | .call _ | .counted _ | .product _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

@@ -70,7 +70,7 @@ theorem available {e : Artifact p l root symbol action} (input : Initial e args 
     let ds := destinations e.wrapper.header.parameters
     let get : Values := fun i => c[i]?.join
     have staged : Staged ds get := fun d hit => stages (e.wrapper.results d hit) typed store
-    have ready := C.Objects.Public.Writable.at input.results (C.Objects.Machine.widths done)
+    have ready := C.Objects.Public.Writable.at input.results (C.Objects.Group.widths done)
     obtain ⟨final,published,_⟩ := C.Objects.Public.available ready staged
     refine ⟨final,?_,C.Objects.Public.released published⟩
     have same : ∀ d ∈ ds, (represent items)[d.1]?.join = get d.1 := by

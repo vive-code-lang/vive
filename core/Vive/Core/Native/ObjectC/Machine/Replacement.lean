@@ -67,7 +67,17 @@ theorem encoded (target : ctx.home dst = some p) (spec : ctx.scalar dst ty)
   rw [C.Objects.Machine.decode,Scope.typeAt spec target,spec.1]
   exact .number (fromScalar st read) (normalized _ _)
 
-theorem Store.modified (h : Match ctx base m slots c) (raw : runOp policy slots m (.object (.write a i src s)) = .ok out) :
+theorem loaded (target : ctx.home dst = some p) (spec : ctx.data dst s)
+    (width : data.size = s.layout.size) (item : Stored data s 0 x) :
+    Holds ctx.alignments base m (ctx.kind dst) x (C.Objects.Machine.decode ctx.vars p data) := by
+  cases s with
+  | scalar => exact encoded target spec width item
+  | array | product =>
+    have none_ : C.Objects.Machine.numeric ctx.vars p = none := by simpa [target] using spec.2
+    rw [C.Objects.Machine.decode,none_,spec.1]
+    exact .packed width (fromStored item)
+
+theorem Store.modified (h : Match ctx base m slots c) (raw : runOp policy other m (.object (.write a i src s)) = .ok out) :
     Match ctx base out.mem slots c := by
   obtain ⟨v,_,next⟩ := Result.bind_ok raw
   obtain ⟨j,_,done⟩ := Result.bind_ok next

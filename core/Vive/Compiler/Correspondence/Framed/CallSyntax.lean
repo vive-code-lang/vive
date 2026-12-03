@@ -37,6 +37,8 @@ structure NamedInput where
   formal : String
   actual : String
   read? : Option InputRead
+  first : String
+  ready : String
 
 def components : Expr → Option (List String)
   | .name n => some [n.text]

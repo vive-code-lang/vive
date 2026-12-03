@@ -59,6 +59,8 @@ structure Interface where
   privateFinalizers : Array String := #[]
   core : Std.HashMap String String := {}
   imports : Std.HashMap String String := {}
+  /-- Exact declaring owners of qualified type references in a published interface. -/
+  typeBindings : Std.HashMap String String := {}
   nominals : Frame.TypeNames := {}
   carriers : Std.HashMap String String := {}
   residents : Std.HashMap String (String × Nat) := {}
@@ -137,6 +139,11 @@ def Interface.collectImport (path : String) (m : Interface) (i : ImportDecl) : R
   return {m with imports := m.imports.insert i.alias.text i.path.text}
 
 /-- Numeric declarations in the same unit share a lazily indexed document. -/
+def declaredMember (path : String) (d : Decl) (f : FunctionDecl) : Result Member := do
+  let some result := f.result | failAt path d.name.toSite "S_SIGNATURE" "a shared procedure needs a result contract"
+  if f.params.any (·.type.isNone) then failAt path d.name.toSite "S_SIGNATURE" "a shared parameter requires an explicit type"
+  return ⟨d.name,d.isPublic,f.params,result,f.effects.getD #[],f.exits⟩
+
 def Interface.collectDeclaration (source : ParsedModule) (path : String) (body : Bool) (sourceText : String)
     (state : Interface × Option Authoring.Document) (d : Decl) : Result (Interface × Option Authoring.Document) := do
   let (m,document) := state
@@ -162,9 +169,7 @@ def Interface.collectDeclaration (source : ParsedModule) (path : String) (body :
       if m.members.contains d.name.text || m.forwards.contains d.name.text then
         failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared declaration {d.name.text}"
       return ({m with forwards := m.forwards.insert d.name.text d,order := m.order.push d.name.text},document)
-    let some result := f.result | failAt path d.name.toSite "S_SIGNATURE" "a shared procedure needs a result contract"
-    if f.params.any (·.type.isNone) then failAt path d.name.toSite "S_SIGNATURE" "a shared parameter requires an explicit type"
-    let m ← m.insertMember ⟨d.name,d.isPublic,f.params,result,f.effects.getD #[],f.exits⟩
+    let m ← m.insertMember (← declaredMember path d f)
     return (m,document)
   | _ =>
     if m.types.contains d.name.text || m.schemes.contains d.name.text then failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared type {d.name.text}"
@@ -179,12 +184,12 @@ def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (b
 
 def textToken (text : String) : Token := (Site.atPosition 0 0).token text
 
-private def typeToJson : TypeRef → Json
+def typeToJson : TypeRef → Json
   | .named t => toJson t.text
   | .host t => Json.mkObj [("host",toJson t.text)]
   | .result a b => Json.mkObj [("Result",toJson #[a.text,b.text])]
 
-private def typeFromJson (j : Json) : Result TypeRef := do
+def typeFromJson (j : Json) : Result TypeRef := do
   if let .str n := j then return .named (textToken n)
   if let .ok (args : Array String) := j.getObjValAs? (Array String) "Result" then
     if let #[a,b] := args then return .result (textToken a) (textToken b)
@@ -222,24 +227,32 @@ private def typeDeclFrom (j : Json) : Result DeclValue := do
     return .sum (← vs.mapM fun (n,ts) => do pure (textToken n, ← ts.mapM typeFromJson))
   | s => throw s!"unknown shared type {s}"
 
+def paramToJson (p : ParamDecl) :=
+  Json.arr #[.str p.name.text,.str p.mode.spelling,typeToJson p.type.get!]
+
+def originFields (params : Array ParamDecl) :=
+  params.toList.filterMap fun p => p.origin.map fun q => (p.name.text, toJson q.text)
+
 def Member.api (f : Member) : Json :=
   let exits := if f.exits.isEmpty then .null else Json.mkObj (f.exits.toList.map fun e =>
     (e.edge.text,Json.arr #[toJson (e.live.map (·.text)),toJson e.tag.text,toJson (e.payload.map (·.text))]))
-  let origins := f.params.toList.filterMap fun p => p.origin.map fun q => (p.name.text, toJson q.text)
+  let origins := originFields f.params
   Json.mkObj <| (if origins.isEmpty then [] else [("origins",Json.mkObj origins)]) ++
     [("name",toJson f.name.text),("public",toJson f.public),("effects",toJson (f.effects.map (·.text))),
-    ("params",toJson (f.params.map fun p => Json.arr #[.str p.name.text,.str p.mode.spelling,typeToJson p.type.get!])),
+    ("params",toJson (f.params.map paramToJson)),
     ("result",typeToJson f.result),("exits",exits)]
+
+def memberParam (j v : Json) : Result ParamDecl := do
+  let #[.str n,.str mode,ty] ← v.getArr? | throw "invalid shared parameter"
+  let m ← match mode with
+    | "value" => pure ParamMode.value | "view" => pure .view | "edit" => pure .edit | "take" => pure .take
+    | other => throw s!"unknown shared parameter mode {other}"
+  let origin := (j.getObjVal? "origins").toOption.bind fun xs => (xs.getObjValAs? String n).toOption
+  return {name := textToken n, mode := m, type := some (← typeFromJson ty), origin := origin.map textToken : ParamDecl}
 
 def memberFrom (j : Json) : Result Member := do
   let name ← j.getObjValAs? String "name"
-  let params ← (← j.getObjValAs? (Array Json) "params").mapM fun v => do
-    let #[.str n,.str mode,ty] ← v.getArr? | throw "invalid shared parameter"
-    let m ← match mode with
-      | "value" => pure ParamMode.value | "view" => pure .view | "edit" => pure .edit | "take" => pure .take
-      | other => throw s!"unknown shared parameter mode {other}"
-    let origin := (j.getObjVal? "origins").toOption.bind fun xs => (xs.getObjValAs? String n).toOption
-    return {name := textToken n, mode := m, type := some (← typeFromJson ty), origin := origin.map textToken : ParamDecl}
+  let params ← (← j.getObjValAs? (Array Json) "params").mapM (memberParam j)
   let mut exits := #[]
   let es ← j.getObjVal? "exits"
   if es != .null then
@@ -256,17 +269,25 @@ def jsonPairs (j : Json) : Result (List (String × Json)) := do
   let tree ← j.getObj?
   return tree.fold (fun xs k v => (k,v) :: xs) []
 
+def readNames (j : Json) (key : String) : Result (Std.HashMap String String) := do
+  let xs ← jsonPairs (← j.getObjVal? key)
+  return Std.HashMap.ofList (← xs.mapM fun (k,v) => do return (k,← v.getStr?))
+
+def optionalNames (j : Json) (key : String) : Result (Std.HashMap String String) :=
+  if (j.getObjVal? key).isOk then readNames j key else pure {}
+
+def nameObject (names : Std.HashMap String String) :=
+  Json.mkObj (names.toList.map fun (k,v) => (k,toJson v))
+
 def baseFromApi (j : Json) : Result Interface := do
   let name ← j.getObjValAs? String "module"
   let pkg ← j.getObjValAs? String "package"
   let exports := Std.HashSet.ofList (← j.getObjValAs? (List String) "public_types")
-  let pairs := fun (key : String) => do
-    let xs ← jsonPairs (← j.getObjVal? key)
-    pure (Std.HashMap.ofList (← xs.mapM fun (k,v) => do return (k,← v.getStr?)))
-  let core ← pairs "core"
-  let imports ← pairs "imports"
-  let carriers ← if (j.getObjVal? "carriers").isOk then pairs "carriers" else pure {}
-  let nominals ← if (j.getObjVal? "nominals").isOk then pairs "nominals" else pure {}
+  let core ← readNames j "core"
+  let imports ← readNames j "imports"
+  let typeBindings ← optionalNames j "typeBindings"
+  let carriers ← optionalNames j "carriers"
+  let nominals ← optionalNames j "nominals"
   let mut residents := {}
   if let .ok rs := j.getObjVal? "residents" then
     for (n,entry) in (← jsonPairs rs) do
@@ -274,7 +295,7 @@ def baseFromApi (j : Json) : Result Interface := do
   let mut types : Std.HashMap String Decl := {}
   for (n,t) in (← jsonPairs (← j.getObjVal? "types")) do
     types := types.insert n {name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom t}
-  return {name,package := pkg,path := pkg ++ "/" ++ name,core,imports,carriers,nominals,residents,types}
+  return {name,package := pkg,path := pkg ++ "/" ++ name,core,imports,typeBindings,carriers,nominals,residents,types}
 
 def Interface.readMember (m : Interface) (row : Json) : Result Interface := do
   m.insertMember (← memberFrom row)
@@ -327,19 +348,20 @@ def Interface.api (m : Interface) : Json := Id.run do
       if let some d := m.types[h]? then
         types := types.insert h (typeDeclJson d)
         pending := declChildren d ++ pending
-  let api := Json.mkObj [("module",toJson m.name),("package",toJson m.package),("core",Json.mkObj (m.core.toList.map fun (k,v) => (k,toJson v))),
-    ("types",Json.mkObj types.toList),("public_types",toJson publicTypes.mergeSort),("imports",Json.mkObj (m.imports.toList.map fun (k,v) => (k,toJson v))),
+  let api := Json.mkObj [("module",toJson m.name),("package",toJson m.package),("core",nameObject m.core),
+    ("types",Json.mkObj types.toList),("public_types",toJson publicTypes.mergeSort),("imports",nameObject m.imports),
     ("functions",toJson (functions.map fun f => f.api.mergeObj (Json.mkObj [("symbol",toJson (memberName m.package m.name f.name.text))])))]
 
+  let api := if m.typeBindings.isEmpty then api else api.setObjVal! "typeBindings" (nameObject m.typeBindings)
   let schemes := m.schemeRows
   let api := if schemes.isEmpty then api else api.mergeObj (Json.mkObj [("sourceSchemes",.arr schemes)])
   let api := if finalizers.isEmpty then api else api.mergeObj (Json.mkObj [("privateFinalizers",toJson (finalizers.map Member.api))])
   let api := if m.nominals.isEmpty then api else api.mergeObj (Json.mkObj [
-    ("nominals",Json.mkObj (m.nominals.toList.map fun (n,t) => (n,toJson t)))])
+    ("nominals",nameObject m.nominals)])
   let api := if m.residents.isEmpty then api else api.setObjVal! "residents"
     (Json.mkObj (m.residents.toList.map fun (n,r) => (n,toJson r)))
   if m.carriers.isEmpty then return api
-  return api.mergeObj (Json.mkObj [("carriers",Json.mkObj (m.carriers.toList.map fun (n,t) => (n,toJson t)))])
+  return api.mergeObj (Json.mkObj [("carriers",nameObject m.carriers)])
 
 /-- Both unqualified imports of unique modules and package-qualified imports select
     the original module identity. A local module shadows imported short names. -/
@@ -375,19 +397,34 @@ def qualified (s : String) : Option (String × String) := do
   let _ :: _ :: _ := k | none
   return (String.intercalate "." k.dropLast,k.getLast!)
 
+/-- A qualified nominal may carry its defining module's exact origin.
+    An archived type binding also refers to an origin in this registry.
+    Source qualifiers use the declaring module's lexical imports. -/
+def Scope.binding? (s : Scope) (m : Interface) (qualifier : String) : Result Interface := do
+  if let some owner := s.modules[qualifier]? then return owner
+  if let some origin := m.typeBindings[qualifier]? then
+    let some owner := s.modules[origin]? | throw s!"unknown imported type owner {origin}"
+    return owner
+  s.module? (m.imports.getD qualifier qualifier)
+
 def Scope.type (s : Scope) (m : Interface) (name : String) : Result (Interface × Decl) := do
   if let some (alias,n) := qualified name then
-    let other ← s.module? (m.imports.getD alias alias)
+    let other ← s.binding? m alias
     if let some d := other.types[n]? then if d.isPublic then return (other,d)
   if let some d := m.types[name]? then return (m,d)
   throw s!"{m.path}: unknown or private shared type {name}"
+
+/-- Keep the familiar package-qualified spelling when it selects the
+    intended owner here. A collision uses its full registry origin. -/
+def reexportQualifier (s : Scope) (here owner : Interface) : String :=
+  if (s.binding? here owner.qualifiedName).toOption.any (·.origin == owner.origin) then owner.qualifiedName
+  else owner.origin
 
 def reexportName (scope : Scope) (source from_ : Interface) (n : Token) : Result Token := do
   if ["Bool","Bytes","Words"].contains n.text && !from_.types.contains n.text then return n
   let (owner,d) ← scope.type from_ n.text
   if owner.origin == source.origin then return {n with text := d.name.text}
-  let pkg := (owner.package.splitOn "@").head!
-  return {n with text := pkg ++ "." ++ owner.name ++ "." ++ d.name.text}
+  return {n with text := reexportQualifier scope source owner ++ "." ++ d.name.text}
 
 def reexported (scope : Scope) (source from_ : Interface) (t : TypeRef) : Result TypeRef := do
   let reference := reexportName scope source from_

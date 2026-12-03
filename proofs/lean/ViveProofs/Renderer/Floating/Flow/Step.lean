@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.WorkerExecution
-import ViveProofs.Renderer.Floating.Flow.Frame
+import ViveProofs.Renderer.Floating.Flow.Transfers
 import ViveProofs.Renderer.Floating.Flow.Objects
 import ViveProofs.Arithmetic.Floating.Sequence
 
@@ -91,6 +91,19 @@ theorem step_of (point : FloatingC.Flow.Point c.proc c.worker c.body.pcs pc) (he
     have edge : dst ∈ Instr.successors (.jump dst) := List.mem_cons_self
     refine .next fetch edge (.ordinary ?_) ⟨covered _ edge, jump c.typed here.physical fetch, here.objects⟩
     simp [Machine.advance, fetch, pure, Except.pure]
+  | clear =>
+    simp only [Worker.step,target,Vive.C.Floating.redirect,Option.getD_none]
+    obtain ⟨run,after⟩ := clearing c.typed here.physical fetch
+    exact .next fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,vacate here.objects _⟩
+  | drop place =>
+    simp only [Worker.step,target,Vive.C.Floating.redirect,Option.getD_none]
+    obtain ⟨run,after⟩ := dropping c.typed here.physical c.body.signature place fetch
+    exact .next fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,vacate here.objects _⟩
+  | copy take src dst kind =>
+    obtain ⟨v,n,got,rep,same,run,after⟩ := passing c.typed here.physical c.body.signature src fetch
+    obtain ⟨_,done,obj⟩ := copied take (host := platform) here.objects (here.inside dst) src dst (kind.trans same.symm) got rep target
+    rw [done]
+    exact .next fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,obj⟩
   | @reflexive op x ypc npc =>
     obtain ⟨u, v, lread, rread, after⟩ := comparison c.typed here.physical fetch
     cases Except.ok.inj (lread.symm.trans rread)

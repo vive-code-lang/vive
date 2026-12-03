@@ -15,6 +15,10 @@ private def add (g : Graph) (row : String × ProcedureBindings) : Graph :=
 
 def collect (table : MethodTable) : Graph := table.foldl add ([],[])
 
+/-- A declaration whose callee can depend on the selected tuple. -/
+def choices (table : MethodTable) := table.filterMap fun (name,b) =>
+  if !b.hasDefault || !b.targets.isEmpty || !b.receivers.isEmpty || !b.families.isEmpty then some name else none
+
 def Unbound (b : ProcedureBindings) : Prop :=
   b.hasDefault = false ∧ b.targets = [] ∧ b.receivers = [] ∧ b.families = []
 
@@ -31,11 +35,21 @@ def Dispatch (table : MethodTable) (name target : String) : Prop :=
 theorem implementations (b : ProcedureBindings) : k ∈ b.implementations ↔ Registered b k := by
   simp [ProcedureBindings.implementations,Registered]
 
+theorem Dispatch.choice (h : Dispatch table name target) : name ∈ choices table := by
+  obtain ⟨b,mem,impl⟩ := h
+  refine List.mem_filterMap.mpr ⟨(name,b),mem,?_⟩
+  dsimp only
+  split
+  · rfl
+  rename_i fixed
+  have hit := (implementations b).mpr impl
+  simp_all [ProcedureBindings.implementations]
+
 private theorem first (g : Graph) : n ∈ (add g (a,b)).1 ↔ n ∈ g.1 ∨ (n = a ∧ Unbound b) := by
   simp only [add]
   split <;> simp_all [Unbound,or_comm,and_assoc]
 
-private theorem append_targets (targets : List String) (edges : List (String × String)) :
+theorem append_targets (targets : List α) (edges : List (α × α)) :
     (n,k) ∈ targets.foldl (fun acc target => (name,target)::acc) edges ↔
       (n,k) ∈ edges ∨ n = name ∧ k ∈ targets := by
   induction targets generalizing edges <;> simp_all [and_or_left,or_assoc,or_comm,or_left_comm]

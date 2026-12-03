@@ -7,15 +7,15 @@ namespace Vive.Core.Parallel
 
 open Vive.Core.Requirements (Use)
 
-/-- Worker effects and frame origins decide which arguments must cross a worker
-    boundary. Generic calls propagate these predicates through the common graph. -/
-def requirements (p : Checked) (q : CheckedProc)
-    : Result (List Use) := do
+def transported (q : CheckedProc) : List Use :=
+  if q.decl.foreignMode == .transport then q.decl.args.filterMap fun a =>
+    match a.ty with
+    | .buf t => some ⟨.property .mobile t,q.decl.location,.direct "transported element",none⟩
+    | _ => none
+  else []
+
+def restrictions (q : CheckedProc) : List Use := Id.run do
   let mut uses := []
-  if q.decl.foreignMode == .transport then
-    for a in q.decl.args do
-      if let .buf t := a.ty then
-        uses := ⟨.property .mobile t, q.decl.location, .direct "transported element", none⟩ :: uses
   if q.decl.deadlockFree then
     let self := Requirements.Application.mk q.decl.name (q.decl.params.map Ty.var)
     uses := ⟨.restricted self .deadlockFree,q.decl.location,.direct "deadlock_free",none⟩ :: uses
@@ -26,25 +26,44 @@ def requirements (p : Checked) (q : CheckedProc)
     if line.isolatedCall then
       if let .step (.call n types ..) .. := q.code[pc]! then
         uses := ⟨.isolated ⟨n,types⟩, line.location, .direct "isolated call", none⟩ :: uses
-  for pc in Parallel.gates q do
-    let location := q.decl.body[pc]!.location
-    let s ← (Parallel.site q pc).mapError fun e => s!"{location}: {e}"
-    for arm in [s.left, s.right] do
-      let some worker := p.findProc? arm.name | throw s!"{location}: unknown parallel worker '{arm.name}'"
-      uses := ⟨.workerSafe ⟨arm.name,arm.types⟩, location, .direct "parallel worker", none⟩ :: uses
-      for i in arm.slots, formal in worker.decl.args do
-        let a := q.decl.slots[i]!
-        if let .ref (.destinations t) := a.ty then
-          uses := ⟨.property .mobile t, location, .direct s!"parallel destination '{a.name}'", none⟩ :: uses
-          continue
-        if (i < q.decl.args.length || (a.byteSource matches some (.input _))) && a.live then
-          if a.ty.isMemoryView || a.ty.isTypedView then continue
-        if formal.live && formal.origins.isNone then
-          let element := match a.ty with | .ref t | .slice t => some t | _ => none
-          if let some t := element then
-            uses := ⟨.property .sharedElement t, location, .direct s!"parallel slot '{a.name}'", none⟩ :: uses
-            continue
-        uses := ⟨.property .mobile a.ty, location, .direct s!"parallel slot '{a.name}'", none⟩ :: uses
-  return uses.reverse
+  return uses
+
+@[inline] def capture (location : String) (input : Bool) (a formal : Slot) : Option Use := Id.run do
+  if let .ref (.destinations t) := a.ty then
+    return some ⟨.property .mobile t,location,.direct s!"parallel destination '{a.name}'",none⟩
+  if (input || (a.byteSource matches some (.input _))) && a.live && (a.ty.isMemoryView || a.ty.isTypedView) then return none
+  let goal := match a.ty with
+    | .ref t | .slice t => if formal.live && formal.origins.isNone then .property .sharedElement t else .property .mobile a.ty
+    | _ => Requirements.Predicate.property .mobile a.ty
+  return some ⟨goal,location,.direct s!"parallel slot '{a.name}'",none⟩
+
+/-- Accumulate in reverse order while pairing actuals and formals. -/
+def addCaptures (loc : String) (arity : Nat) (slots : Array Slot) (acc : List Use) : List Nat → List Slot → List Use
+  | i::is, formal::fs =>
+    let more := match capture loc (i < arity) slots[i]! formal with
+      | some use_ => use_ :: acc
+      | none => acc
+    addCaptures loc arity slots more is fs
+  | _, _ => acc
+
+def workerUses (p : Checked) (loc : String) (arity : Nat) (slots : Array Slot) (acc : List Use) (arm : Arm) : Result (List Use) := do
+  let some worker := p.findProc? arm.name | throw s!"{loc}: unknown parallel worker '{arm.name}'"
+  let uses := ⟨.workerSafe ⟨arm.name,arm.types⟩,loc,.direct "parallel worker",none⟩ :: acc
+  return addCaptures loc arity slots uses arm.slots worker.decl.args
+
+def gateUses (p : Checked) (q : CheckedProc) (arity : Nat) (slots : Array Slot) (acc : List Use) (pc : Nat) : Result (List Use) := do
+  let loc := q.decl.body[pc]!.location
+  let s ← (site q pc).mapError fun e => s!"{loc}: {e}"
+  let left ← workerUses p loc arity slots acc s.left
+  workerUses p loc arity slots left s.right
+
+/-- Worker effects and frame origins decide which arguments must cross a worker
+    boundary. Generic calls propagate these predicates through the common graph. -/
+def requirements (p : Checked) (q : CheckedProc) : Result (List Use) := do
+  let pcs := gates q
+  let initial := restrictions q
+  let uses ← if pcs.isEmpty then pure initial else
+    pcs.foldlM (gateUses p q q.decl.args.length q.decl.slots.toArray) initial
+  return transported q ++ uses.reverse
 
 end Vive.Core.Parallel

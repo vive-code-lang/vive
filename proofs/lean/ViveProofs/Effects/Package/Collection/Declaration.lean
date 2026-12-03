@@ -41,6 +41,16 @@ private theorem typed {f : FunctionDecl} (ret : f.result = some r) (pass : f.par
   · exact (pass p mem (by simp [h])).elim
   · rfl
 
+theorem declared (ok : declaredMember file d f = .ok out) :
+    ∃ ret, f.result = some ret ∧ Typed f ∧ out = header d f ret := by
+  unfold declaredMember at ok
+  split at ok <;> try contradiction
+  rename_i ret val
+  split at ok <;> try contradiction
+  rename_i args
+  cases ok
+  exact ⟨ret,val,typed val (by simpa using args),rfl⟩
+
 private theorem noted (m : Interface) (n p s b) : Extends m [] (m.noteProcedure n p s b) := by
   unfold Interface.noteProcedure
   split <;> exact untouched rfl rfl (fun _ => rfl) id
@@ -93,13 +103,11 @@ theorem declaration (read : Interface.collectDeclaration u path body text state 
       | (have good : body := by cases body <;> first | rfl | contradiction
          simp [good] at read ⊢)
       | skip
-      split at read <;> try contradiction
-      rename_i r ret
-      split at read <;> try contradiction
-      rename_i checks
+      obtain ⟨member,decl,read⟩ := bind_ok read
+      obtain ⟨r,ret,checks,rfl⟩ := declared decl
       obtain ⟨v,run,read⟩ := bind_ok read
       cases read
-      refine ⟨typed ret (by simpa using checks),?_⟩
+      refine ⟨checks,?_⟩
       rw [ret]
       exact record.append (Catalog.inserted run)
   all_goals

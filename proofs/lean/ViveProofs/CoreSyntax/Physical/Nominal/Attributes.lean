@@ -3,6 +3,7 @@ import ViveProofs.CoreSyntax.Physical.Nominal.Power
 import ViveProofs.CoreSyntax.Physical.Nominal.Derivations
 import ViveProofs.CoreSyntax.Physical.Nominal.Members
 import ViveProofs.CoreSyntax.Types.Resolve
+import ViveProofs.CoreSyntax.Types.Optional
 
 /-! The attributes of a nominal record combine the lexical
     layout and origin forms with their resolved types and names. -/
@@ -12,25 +13,6 @@ open Vive.Frontend (RecordSource)
 open Vive.Source (RecordMembers)
 open Vive.SourceSlots (identifier)
 open Header (bind_iff)
-
-inductive Selected (r : α → β → Prop) : Option α → Option β → Prop
-  | absent : Selected r none none
-  | some (h : r x y) : Selected r (.some x) (.some y)
-
-private theorem option (read : α → Result β) (rule : α → β → Prop) (ok : ∀ a b, read a = .ok b ↔ rule a b) :
-    Option.mapM read x = .ok y ↔ Selected rule x y := by
-  constructor
-  · intro hit
-    cases x with
-    | none => cases hit; exact .absent
-    | some a =>
-      cases e : read a <;> simp [Option.mapM,e,bind,Except.bind,pure,Except.pure] at hit
-      cases hit
-      exact .some ((ok _ _).mp e)
-  · intro h
-    cases h with
-    | absent => rfl
-    | some h => simp [Option.mapM,(ok _ _).mpr h,bind,Except.bind,pure,Except.pure]
 
 def Allowed (r : RecordSource) (m : RecordMembers) :=
   (r.isHostView ∨ r.isHostOwned ∨ r.isVariant) → m.reprC = false ∧ m.alignment = none ∧ m.allocator = none
@@ -49,10 +31,10 @@ private theorem via_pair (a b : String × String) :
 
 structure Attributes (scope : TypeScope) (r : RecordSource) (m : RecordMembers) (a : RecordSource.Attributes) : Prop where
   allowed : Allowed r m
-  aligned : Selected Aligned m.alignment a.alignment
-  anchor : Selected (Types.Denotes scope r.params) m.anchor a.anchor
-  viaName : Selected LinkName m.viaField a.anchorField
-  paired : Selected PairNames m.paired a.pairedFields
+  aligned : Option.Rel Aligned m.alignment a.alignment
+  anchor : Option.Rel (Types.Denotes scope r.params) m.anchor a.anchor
+  viaName : Option.Rel LinkName m.viaField a.anchorField
+  paired : Option.Rel PairNames m.paired a.pairedFields
   derives : Derivations m.derives a.derives
 
 theorem attributes_iff (scope : TypeScope) (canonical : Members src m) :
@@ -60,10 +42,10 @@ theorem attributes_iff (scope : TypeScope) (canonical : Members src m) :
   have guard_ : ((raw.isHostView || raw.isHostOwned || raw.isVariant) &&
         (m.reprC || m.alignment.isSome || m.allocator.isSome)) = false ↔ Allowed raw m := by
     simp [Allowed,Bool.and_eq_false_iff,or_assoc,and_assoc]
-  have via (x y) := option (x := x) (y := y) identifier LinkName (fun _ _ => Header.identifier_iff)
+  have via (x y) := Types.option_iff (x := x) (y := y) identifier LinkName (fun _ _ => Header.identifier_iff)
   have pairs (p) : (m.paired.mapM fun (x,y) => do pure (← identifier x, ← identifier y)) = .ok p ↔
-      Selected PairNames m.paired p := by
-    apply option
+      Option.Rel PairNames m.paired p := by
+    apply Types.option_iff
     intro a b
     cases a with | mk x y => exact via_pair (x,y) b
   unfold RecordSource.attributes
@@ -74,8 +56,8 @@ theorem attributes_iff (scope : TypeScope) (canonical : Members src m) :
   · have permit := guard_.mp (Bool.eq_false_iff.mpr test)
     simp only [guard_.mpr permit,Bool.false_eq_true,if_false,pure_bind]
     simp only [bind_iff,pure,Except.pure,Except.ok.injEq,
-      option RecordSource.readAlignment Aligned (fun _ _ => alignment_iff),
-      option (scope.resolve raw.params) (Types.Denotes scope raw.params) (fun _ _ => Types.resolve_iff scope),via,
+      Types.option_iff RecordSource.readAlignment Aligned (fun _ _ => alignment_iff),
+      Types.option_iff (scope.resolve raw.params) (Types.Denotes scope raw.params) (fun _ _ => Types.resolve_iff scope),via,
       derives_iff canonical.derivations.2]
     constructor
     · rintro ⟨_,one,_,two,_,three,_,four,_,five,rfl⟩

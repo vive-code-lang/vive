@@ -17,7 +17,7 @@ abbrev run (d : Driver σ) (load : σ → Store) (p : Checked) (q : CheckedProc)
   Runs (boundary p) q pt (cut d load p ctx.x.policy) ctx
 
 theorem Contract.move {raw : Provider.Oracle Store} {s : Plan src p q} (c : Contract s x raw) (same : y.group.buffer = x.group.buffer) :
-    Contract s y raw := ⟨c.ports,by rw [same]; exact c.create,by rw [same]; exact c.accepted,by rw [same]; exact c.refused⟩
+    Contract s y raw := c.rebind same
 
 theorem Terminal.result {t : Sample phase} (f : TokenMethod p .release) (provided : Ports p (projectedOracle d load) id j ty)
     (path : Terminal phase p q pt f.method.name n tag cells) (fresh : h.tokens t.x.key = none)
@@ -40,11 +40,7 @@ theorem hosted {method : Dialogue.Method p dst} (plain : method.proc.decl.native
       Report link.group_.methods x.group (opened h x.key false) 0 false (.returned reply.ok visible) reply.mem k := by
   have live : Group.live x.group (opened h x.key false) 0 false := opened_live
   have jobs : x.group.jobs = Repeated.batch x.size (Repeated.items seed (fun _ => x.rounds)) := rfl
-  have receipt := link.group_.plan.result (given.service (link.valid jobs) wait) live ((cut_at method.found plain).mp sent)
-  obtain ⟨b,values,eq⟩ := Group.Report.returned receipt
-  rw [eq] at receipt
-  rw [← Group.Report.size receipt] at eq
-  obtain ⟨rfl,layout⟩ := Scheduled.visible_prefix eq
+  obtain ⟨values,layout,receipt⟩ := link.group_.plan.called (given.service (link.valid jobs) wait) live ((cut_at method.found plain).mp sent)
   refine ⟨values,layout,?_⟩
   cases flag : reply.ok
   · rw [flag] at receipt

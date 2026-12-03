@@ -106,6 +106,43 @@ theorem repeatedGroup (b : Body files root name RepeatedGroup)
 
 end Repeated
 
+section Preserving
+open Vive.Core.Reference.Library.TaskGroup.Preserving (job Observed)
+open ViveProofs.Protocols.Library (PreservingGroup)
+
+theorem preservingGroup (b : Body files root name PreservingGroup)
+    (raw : Contract b.protocol.group_.methods x (replies (context b.program cfg x.policy admit)
+      d load (boot b x seed).1 ((boot b x seed).2,before) ticks))
+    (paused : waits (context b.program cfg x.policy admit) d load (boot b x seed).1 ((boot b x seed).2,before) ticks)
+    (live : Vive.Core.Reference.Library.TaskGroup.Group.live x (load before) clones flag)
+    {xs : Array UInt64} (jobs : x.jobs = xs.map job)
+    (run : Interleaving.Hosted.run d b.program cfg x.policy (boot b x seed).1 ((boot b x seed).2,before) ticks admit =
+      .ok (.returned (.returned true slots) grants banks,v,after)) :
+    Observed b.protocol x xs (load before) clones flag slots (load after) := by
+  let e : Session σ := context b.program cfg x.policy admit
+  rw [←projected] at raw
+  exact b.protocol.executed raw (waiting paused) live jobs rfl rfl rfl (observed_run (e := e) run)
+
+end Preserving
+
+section Aggregate
+open Vive.Core.Reference.Library.TaskGroup
+
+theorem aggregate (b : Body files root name Library.Aggregate) (workers reject : UInt64)
+    (raw : Aggregate.Contract b.protocol.f (b.protocol.input workers reject m policy)
+      (replies (context b.program cfg policy admit) d load (start b (Aggregate.args workers reject) m seed).1
+        ((start b (Aggregate.args workers reject) m seed).2,h) ticks))
+    (paused : waits (context b.program cfg policy admit) d load (start b (Aggregate.args workers reject) m seed).1
+      ((start b (Aggregate.args workers reject) m seed).2,h) ticks)
+    (run : Interleaving.Hosted.run d b.program cfg policy (start b (Aggregate.args workers reject) m seed).1
+      ((start b (Aggregate.args workers reject) m seed).2,h) ticks admit = .ok (.returned (.returned ok out) grants banks,v,k)) :
+    Aggregate.Answer (b.protocol.input workers reject m policy) ok out v.memory ∧ load k = load h := by
+  let e : Session σ := context b.program cfg policy admit
+  rw [←projected] at raw
+  exact b.protocol.executed raw (waiting paused) rfl rfl rfl (observed_run (e := e) run)
+
+end Aggregate
+
 section Checksum
 open Vive.Core.Reference.Library.TaskGroup
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Public.Storage
+import Vive.C.Objects.Group.Extents
 
 namespace Vive.C.Objects.Public
 open Machine (Bases)
@@ -26,7 +27,7 @@ def release (w : Wrapper) (args : Arguments) (base : Bases) : Machine.Status →
 def invoke (w : Wrapper) (u : TranslationUnit) (args : Arguments) (base : Bases) (heap : Memory)
     (fuel : Nat) (helpers := Views.Helpers.specified) :=
   if preflight w args base helpers then
-    release w args base (Machine.run u w.target base fuel (worker args) heap)
+    release w args base (Group.run u w.target base fuel (worker args) heap)
   else Status.returned false heap
 
 def run (u : TranslationUnit) (name : String) (args : Arguments) (base : Bases) (heap : Memory)

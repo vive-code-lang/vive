@@ -192,46 +192,52 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   return ⟨called,effects,inputs,procedures⟩
 
 
-private theorem plan_issued :
-    (plan graph byName inputs summaries storage words extents demands w info base options).elisions.Issued
-      graph extents.root inputs summaries := by
-  exact ⟨_,_,rfl,rfl,rfl,rfl,rfl⟩
-
 theorem run_effects (ran : run graph root fresh policy options ctx = .ok result) :
     result.effects = EffectPlan.build result.graph (InputPlan.analyze result.graph) ctx := by
   obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok ran
   cases done
   rfl
 
+private def PlanFacts (graph : Checked) (root : String) (inputs : InputPlan)
+    (summaries : EffectPlan) (options : Options) (w : Procedure) :=
+  w.toWorker ∈ CallBounds.plan graph ∧ w.elisions.Issued graph root inputs summaries ∧
+    w.caseDecisions = (if options.variants then Variants.decisions graph.records w.proc else #[])
+
+/-- Prove both policy branches over an arbitrary procedure list so the
+    tactic need not substitute the entire optimization plan in each branch. -/
+private theorem selected_data (choices : Std.HashMap String ContextCalls.Choice) (policy : Loops.PolicyFile)
+    (procedures : List Procedure)
+    (valid : ∀ w ∈ procedures, PlanFacts graph root inputs summaries options w)
+    (member : w ∈ (let selected := procedures.map fun q => {q with callContext := choices[q.proc.decl.name]?}
+                   if policy.isEmpty then selected else selected.map fun q =>
+                     {q with loops := {q.loops with policy := policy.getD q.proc.decl.name {}}})) :
+    PlanFacts graph root inputs summaries options w := by
+  dsimp only at member
+  split at member
+  · obtain ⟨q,h,rfl⟩ := List.mem_map.mp member
+    exact valid q h
+  · obtain ⟨_,fromWorker,rfl⟩ := List.mem_map.mp member
+    obtain ⟨q,h,rfl⟩ := List.mem_map.mp fromWorker
+    exact valid q h
+
+private theorem worker_properties (member : w ∈ CallBounds.plan graph) :
+    PlanFacts graph extents.root inputs summaries options
+      (plan graph byName inputs summaries storage words extents demands w info base options) :=
+  ⟨member,⟨_,_,rfl,rfl,rfl,rfl,rfl⟩,rfl⟩
+
 /-- Only the transformed graph supplies the facts consumed by its workers.
     Context and schedule selection preserve each worker's access table. -/
 private theorem run_data (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) :
-    w.toWorker ∈ CallBounds.plan result.graph ∧
-    w.elisions.Issued result.graph root (InputPlan.analyze result.graph)
-      (EffectPlan.build result.graph (InputPlan.analyze result.graph) ctx) ∧
-    w.caseDecisions = (if options.variants then Variants.decisions result.graph.records w.proc else #[]) := by
+    PlanFacts result.graph root (InputPlan.analyze result.graph)
+      (EffectPlan.build result.graph (InputPlan.analyze result.graph) ctx) options w := by
   obtain ⟨⟨called,choices⟩,_,done⟩ := Result.bind_ok ran
   cases done
-  dsimp only at member
-  split at member
-  · obtain ⟨_,fromPlan,rfl⟩ := List.mem_map.mp member
-    obtain ⟨_,fromBase,rfl⟩ := List.mem_map.mp fromPlan
-    obtain ⟨_,selected,rfl⟩ := List.mem_map.mp fromBase
-    constructor
-    · exact selected
-    · constructor
-      · simpa only using plan_issued
-      · rfl
-  · obtain ⟨_,fromWorker,rfl⟩ := List.mem_map.mp member
-    obtain ⟨_,fromPlan,rfl⟩ := List.mem_map.mp fromWorker
-    obtain ⟨_,fromBase,rfl⟩ := List.mem_map.mp fromPlan
-    obtain ⟨_,selected,rfl⟩ := List.mem_map.mp fromBase
-    constructor
-    · exact selected
-    · constructor
-      · simpa only using plan_issued
-      · rfl
+  refine selected_data choices policy _ ?_ member
+  intro q h
+  obtain ⟨_,fromBase,rfl⟩ := List.mem_map.mp h
+  obtain ⟨_,selected,rfl⟩ := List.mem_map.mp fromBase
+  exact worker_properties selected
 
 theorem run_planned (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) :

@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import ViveProofs.Typing.Producer.Images
 import ViveProofs.Libraries.StructuralKeys
 
 open ViveProofs.Libraries.StructuralKeys
 
 run_cmd
+  discard <| IO.ofExcept ViveProofs.Typing.Producer.Images.certifyCompiler
   let cases := [("derived-keys/keys.vive",["packet_order","packet_hash","packet_equal","empty_record","phantom","word_alias"]),
     ("borrowed-hash/probe.vive",["hash_views"]),("borrowed-order/priority.vive",["projected"])]
   let mut workers := 0

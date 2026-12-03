@@ -16,11 +16,12 @@ abbrev Stages.inputs (t : Stages) := augmented t.sources.sources t.imported
 theorem Run.targets (h : Run i provider retain deps t out) : Targets t.sources.targets := local_targets h.localUnits
 
 theorem Run.fromFile (h : Run i provider retain deps t out) (mem : file ∈ i.units)
-    (src : file.parsed = some parsed) (seen : d ∈ parsed.declarations) :
+    (src : file.parsed = some parsed) (seen : d ∈ parsed.declarations)
+    (kept : ∀ m, i.scope.module? file.module = .ok m → Prototypes.keep m d) :
     ∃ m ctx r, i.scope.module? file.module = .ok m ∧ ctx.owner = m ∧ ctx.file = file.disk ∧
       linkDeclaration ctx d = .ok r ∧ Physical.Present t.sources.sources file.disk r := by
   obtain ⟨⟨path,u⟩,hit,read⟩ := selected h.localUnits mem (by simp [src])
-  obtain ⟨owner,ctx,mod,own,site,r,found,linked_⟩ := read.declaration src seen
+  obtain ⟨owner,ctx,mod,own,site,r,found,linked_⟩ := read.declaration src seen kept
   have name : path = file.disk := read.1
   exact ⟨owner,ctx,r,mod,own,site,linked_,u,name ▸ hit,found⟩
 

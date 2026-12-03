@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.TaskGroup.Checksum.Loop
+import Vive.Core.Reference.Library.Transfer.Visit
 
 /-! Rebind an invocation’s memory after a provider response,
     keeping every carried input and private local at its
@@ -46,17 +47,11 @@ theorem Sample.retains (s : Sample b) (a : Cells) : (env (s.update m)).slots a =
     | vacant | saved _ => rfl
   rw [eq]
 
-structure Visit (phase : Phase) (p : Checked) (q : CheckedProc) (pt : Point) (name : String) (args : Cells) (after : Nat) where
-  call : Transfer.Call (env (b := phase)) (boundary p) q pt name args
-  memory_ : call.pre.final = after
+abbrev Visit (phase : Phase) (p : Checked) (q : CheckedProc) (pt : Point) (name : String) (args : Cells) (after : Nat) :=
+  Transfer.Visit (env (b := phase)) (boundary p) q pt name args after
 
-def selectVisit? (phase : Phase) (p : Checked) (q : CheckedProc) (pt : Point) (name : String) (args : Cells) (after : Nat) :
-    Option (Visit phase p q pt name args after) := do
-  let c ← Transfer.call? (reader (boundary p) phase) q pt name args
-  if eq : c.pre.final = after then return ⟨c,eq⟩
-  none
-
-def Visit.next (v : Visit phase p q pt name a n) (tag : Bool) (out : Cells) := v.call.resume tag v.call.pre.out out
+def selectVisit? (phase : Phase) (p : Checked) (q : CheckedProc) (pt : Point) (name : String) (args : Cells) (after : Nat) :=
+  Transfer.visit? (reader (boundary p) phase) q pt name args after
 
 theorem Visit.replies {oracle : Oracle σ} {s : Sample phase} (v : Visit phase p q pt name a n)
     (source_ : Runs (boundary p) q pt oracle s h stop mem k) :

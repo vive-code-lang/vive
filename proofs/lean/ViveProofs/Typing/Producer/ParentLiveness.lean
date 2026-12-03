@@ -13,7 +13,7 @@ open Vive.Core Vive.Core.Typing
 open Check.Flow.Product (Schema composite)
 
 def PositionOperands (g : Env) (code : Array Instr) :=
-  ∀ {pc : Nat} {op y n}, code[pc]? = some (.step op y n) → HasOperands g op ∧ NoScopedCopies g op
+  ∀ {pc : Nat} {op y n}, code[pc]? = some (.step op y n) → HasOperands g op ∧ CalleeSignature g op ∧ NoScopedCopies g op
 
 private theorem follows_position (old : Positioned g pt.frame)
     (after_ : ∀ outcome, Positioned g (advance g pt op outcome).frame) :
@@ -34,7 +34,7 @@ theorem FormedBody.positioned (ok : FormedBody p q plan) (sent : Issued q c tabl
     cases ins with
     | step op y n =>
       obtain ⟨raw,r,_,rfl,_,ran⟩ := inspected
-      obtain ⟨types,copy⟩ := typed fetch
+      obtain ⟨types,header_,copy⟩ := typed fetch
       have schema : Schema g := ⟨scope_.signature,scope_.nominals,links.anchors⟩
       have open_ := schema.openFields links.roles types
       have matched := sent.aggregates (plan:=plan) ok.1.1 links.records
@@ -48,7 +48,7 @@ theorem FormedBody.positioned (ok : FormedBody p q plan) (sent : Issued q c tabl
       apply follows_position old
       intro outcome
       simp only [advance,same]
-      exact old.advance scope_ homes types use_ open_ copy
+      exact old.advance scope_ header_ homes types use_ open_ copy
     | _ => intro k t edge; cases edge <;> exact old
   exact ok.maintains sent links best rule hit
 

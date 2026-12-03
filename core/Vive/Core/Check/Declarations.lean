@@ -65,12 +65,21 @@ def Check.checkProjections (p : Program) (r : Record) : Result Unit := do
       throw "a paired record requires two distinct fields with single scoped roots"
     unless r.cases.isEmpty do throw "only an ordinary record can pair position fields"
 
+/-- The case table partitions the flattened fields into named payloads. -/
+def Check.checkCases (r : Record) : Result Unit := do
+  if r.cases.isEmpty then return
+  unique s!"case in '{r.name}'" (r.cases.map Prod.fst)
+  let total := (r.cases.map Prod.snd).sum
+  unless total == r.fields.length do
+    throw s!"variant '{r.name}' declares {total} payload fields but contains {r.fields.length}"
+
 def Check.checkRecord (p : Program) (find : String → Result Record) (r : Record) : Result Unit := do
   if reservedTypeName r.name then throw s!"reserved record name '{r.name}'"
   checkParams r.params
   checkAttributes find r
   unique s!"field in '{r.name}'" (r.fields.map (·.name))
   checkProjections p r
+  checkCases r
   r.fields.forM fun f => atSource (f.location.getD s!"{r.name}.{f.name}") (checkField p find r f)
 
 def Check.indexedRecord (names : Std.HashMap String Record) (n : String) : Result Record :=

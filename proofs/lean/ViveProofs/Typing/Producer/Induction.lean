@@ -34,8 +34,8 @@ theorem FormedBody.inspectedAt (ok : FormedBody p q plan) (made : Issued q c t) 
   refine ⟨source,r,located,rfl,checked,?_⟩
   obtain ⟨⟨a,b⟩,ran⟩ := checked.accepted
   rw [legal_holders cfg (made.form_iff.mp formed.2.2)] at ran
-  have action := ok.1.action made links r fetch (ok.instruction fetch).1 (ok.aggregate fetch)
-    (view facts pc row.live) row (a:=a) (b:=b) (held:=SlotState.hasLoan row.live)
+  have action := ok.1.action made links r located fetch (ok.instruction fetch).1 (ok.aggregate fetch)
+    (view facts pc row.live) row formed.width (a:=a) (b:=b) (held:=SlotState.hasLoan row.live)
   rw [promoted] at action
   obtain ⟨yes,no⟩ := action ran
   rw [yes,no] at ran
