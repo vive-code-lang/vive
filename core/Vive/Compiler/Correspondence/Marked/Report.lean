@@ -1,32 +1,55 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Graph
+import Vive.Compiler.Correspondence.Marked.Body.Sites
 import Vive.Compiler.ProofReport
 
 namespace Vive.Compiler.Correspondence.Marked
 open Core
 open JsonOutput (Value object encode)
 
-private def proven : Value := ProofReport.proved
-  ["Vive.Compiler.Correspondence.Marked.history_iff",
-   "Vive.Compiler.Correspondence.Marked.Certificate.partialRequest",
-   "Vive.Compiler.Correspondence.Marked.Certificate.partialOrder",
-   "Vive.Compiler.Correspondence.Marked.Certificate.partialOutcome"]
-  ["At the first refusal in the leading sequence of marked acquisitions, each earlier owner is passed to its designated finalizer exactly once, in reverse acquisition order",
-   "The caller carries the primary error through each terminal. A refusing replace terminal supplies the next error, including zero",
-   "An out-of-domain error or active terminal word causes the remaining finalizers to run on the trap continuation"]
-  ["Resolved source declarations, provider interfaces and scalar ABI. Active payloads have word shape",
-   "An ordinary serial Reference invocation with the declared arity. The claim covers requests and the return after the first refusal in the certified acquisition prefix"]
+private def proven (prefix_ sites : Bool) : Value :=
+  let leadingTheorems := if prefix_ then
+    ["Vive.Compiler.Correspondence.Marked.Certificate.partialRequest",
+     "Vive.Compiler.Correspondence.Marked.Certificate.partialOrder",
+     "Vive.Compiler.Correspondence.Marked.Certificate.partialOutcome"] else []
+  let leadingClaim := if prefix_ then
+    ["At the first refusal in the leading sequence of marked acquisitions, each earlier owner is passed to its designated finalizer exactly once, in reverse acquisition order",
+     "The caller carries the primary error through each terminal. A refusing replace terminal supplies the next error, including zero",
+     "An out-of-domain error or active terminal word causes the remaining finalizers to run on the trap continuation"] else []
+  let siteTheorems := if sites then
+    ["Vive.Compiler.Correspondence.Marked.Body.Certificate.acquisitions",
+     "Vive.Compiler.Correspondence.Marked.Body.adoptValue_installs",
+     "Vive.Compiler.Correspondence.Marked.Body.Journey.adoption",
+     "Vive.Compiler.Correspondence.Marked.Body.Journey.declined",
+     "Vive.Compiler.Correspondence.Marked.Body.receipt_stack",
+     "Vive.Compiler.Correspondence.Marked.Body.Enrollment.fromReply",
+     "Vive.Compiler.Correspondence.Marked.Body.Journey.history",
+     "Vive.Compiler.Correspondence.Marked.Finalized.sends"] else []
+  let siteClaim := if sites then
+    ["The complete history interleaves direct replies with marked installations at their lexical sites, including successive visits inside loops",
+     "An accepted owner moves from its provisional place to the head of the terminal stack with its designated finalizer and policy",
+     "At a refused marked binding, the cleanup suffix supplies the current values to their terminals in stack order. The caller folds keep and replace over the primary error and cleanup replies"] else []
+  ProofReport.proved (["Vive.Compiler.Correspondence.Marked.history_iff"] ++ leadingTheorems ++ siteTheorems)
+    (leadingClaim ++ siteClaim)
+    ["Resolved source declarations and provider interfaces. Active scalar payloads have word shape",
+     "An ordinary serial Reference invocation with the declared arity. The leading prefix also covers preparation of each observed request"]
 
-private def prefixClaim (c : Expression.Source) (q : CheckedProc) (marked : Nat) : Value := Id.run do
-  let (result, reached) := match certify c q with
-    | .ok proof => (proven, proof.plan.scopes.length)
-    | .error why => (ProofReport.unsupportedAt q.decl.name (some q.decl) none why, 0)
-  let counts := object [("leadingAcquisitions", encode reached), ("markedBindings", encode marked)]
-  let .object fields := result | return result
-  return object (fields ++ [("counts", counts)])
+private def acquisitionClaim (c : Expression.Source) (q : CheckedProc) (marked : Nat)
+    (body : Result (Invocation.Certificate c q scope)) : Value :=
+  let sites := match body with
+    | .ok (.body _) => true
+    | .ok (.counted _) => (Body.certifyAt c q scope .phases).isOk
+    | _ => false
+  let (result, leading) := match certify c q with
+    | .ok proof => (proven true sites, proof.plan.scopes.length)
+    | .error why => (if sites then proven false true else ProofReport.unsupportedAt q.decl.name (some q.decl) none why,0)
+  let counts := object [("leadingAcquisitions", encode leading),("siteAcquisitions", encode (if sites then marked else 0)),
+    ("markedBindings", encode marked)]
+  ProofReport.withField result "counts" counts
 
-private def bodyClaim (c : Expression.Source) (q : CheckedProc) (scope : Scope) : Value :=
-  match Invocation.certify c q scope with
+private def bodyClaim (c : Expression.Source) (q : CheckedProc) (scope : Scope)
+    (body : Result (Invocation.Certificate c q scope) := Invocation.certify c q scope) : Value :=
+  match body with
   | .error why => ProofReport.unsupportedAt q.decl.name (some q.decl) none why
   | .ok cert =>
     let method := match cert with
@@ -94,7 +117,8 @@ def claims (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) : L
   if marked == 0 then
     if involves c then [("ownerLifecycle",bodyClaim c q scope)] else []
   else
-    [("markedAcquisition", prefixClaim c q marked), ("markedCleanup", bodyClaim c q scope)]
+    let checked := Invocation.certify c q scope
+    [("markedAcquisition", acquisitionClaim c q marked checked), ("markedCleanup", bodyClaim c q scope checked)]
 
 /-- Quickly rule out graphs with only Core or framed definitions before
 specializing the retained bodies and validating their protocols. -/

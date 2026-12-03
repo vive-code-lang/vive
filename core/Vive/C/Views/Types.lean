@@ -4,6 +4,7 @@ namespace Vive.C.Views
 
 inductive Kind where
   | word
+  | loan
   | bytes (edit : Bool)
   deriving DecidableEq, Repr
 

@@ -117,4 +117,23 @@ theorem Sorted.singleton : Sorted o xs 1 := by
   have eq : i = j := by omega
   subst i; exact o.refl _
 
+structure Repaired (o : Order α) (lo hi : Nat) (probe : Bool) (xs : Sequence α) (state : Exit) (ys : Sequence α) : Prop where
+  edits : Edits lo hi xs ys
+  sorted : state = .complete → OrderedRange o lo hi ys
+  stopped : state = .stopped → probe = true
+  small : hi ≤ lo+1 → state = .complete
+  history : ∃ used, Pass o (hi-lo) probe 1 1 0 (shift xs lo) state (shift ys lo) used
+
+theorem Pass.repaired {xs ys : Sequence α} (pass : Pass o (hi-lo) probe 1 1 0 (IndexedSort.shift xs lo) st (IndexedSort.shift ys lo) used)
+    (ordered : lo ≤ hi) (edits : Edits lo hi xs ys) : Repaired o lo hi probe xs st ys := by
+  refine ⟨edits,?_,?_,?_,⟨used,pass⟩⟩
+  · intro tag
+    simpa [Nat.sub_add_cancel ordered] using OrderedRange.of_shift (pass.sorted Sorted.singleton.opened tag)
+  · intro halt
+    cases probe with
+    | true => rfl
+    | false => exact (pass.unlimited halt).elim
+  · intro few
+    exact pass.small (by omega)
+
 end ViveProofs.Libraries.IndexedSort

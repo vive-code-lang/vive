@@ -52,7 +52,7 @@ private def readWith (pre : Prologue V P) (decls : Declarations V) (entries : Li
   let w := (lex text).bind fun ts => (definition? decls entries pre (expand ts)).map (declared ts)
   w.filter fun (worker,_) => decide ((worker.vars.map decls.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
 
-private def readFunction (decls : Declarations V) (entries : List V → Tokens → Option (Contents B V))
+def readFunction (decls : Declarations V) (entries : List V → Tokens → Option (Contents B V))
     (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
   (readWith (fun _ ts => some ((),ts)) decls entries text expand lex).map Prod.fst
 
@@ -103,24 +103,24 @@ theorem helper_referencesParts (read : parseWorkerParts decls pre readBlock text
     ∃ ts, lex text = some ts ∧ row.1.helpers = WordHelper.references ts :=
   referencesWith read
 
-private theorem references (read : readFunction decls entries text expand lex = some w) :
+theorem readFunction_references (read : readFunction decls entries text expand lex = some w) :
     ∃ ts, lex text = some ts ∧ w.helpers = WordHelper.references ts := by
   obtain ⟨_,hit,rfl⟩ := Option.map_eq_some'.mp read
   exact referencesWith hit
 
 theorem helper_referencesIn (read : parseWorkerIn decls readBlock text expand lex = some w) :
     ∃ ts, lex text = some ts ∧ w.helpers = WordHelper.references ts :=
-  references read
+  readFunction_references read
 
 theorem helper_referencesWith (read : parseWorkerWith readBlock text expand = some w) :
     ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts :=
-  references read
+  readFunction_references read
 
 theorem helper_references (read : parseWorker text = some w) :
     ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts := by
   obtain ⟨p,raw,rfl⟩ := Option.map_eq_some'.mp read
   rw [← (Control.valid p).helpers]
-  exact references raw
+  exact readFunction_references raw
 
 end Parser
 

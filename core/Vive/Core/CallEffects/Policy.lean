@@ -10,10 +10,10 @@ def granted (policy : CallPolicy) (safe : Bool) : NativeLeaf → Prop
   | .linked w => w.mayFault = false ∧ (policy != .noFault → w.workerSafe) ∧ (policy == .isolated → w.isolated)
   | _ => (policy == .isolated) = false ∧ (policy == .concurrent → safe)
 
-def Header (d : Proc) (policy : CallPolicy) (native : Std.HashSet String) : Prop :=
+def Header (d : Proc) (policy : CallPolicy) (external : Ty → Prop) : Prop :=
   d.nativeLeaf.elim True (granted policy d.threadSafeForeign) ∧
     (policy == .isolated → d.capabilities.used = false) ∧
-    (policy != .noFault → ∀ slot ∈ d.slots, nativeInput native slot.ty = false)
+    (policy != .noFault → ∀ slot ∈ d.slots, ¬ external slot.ty)
 
 variable {native : Std.HashSet String}
 
@@ -22,7 +22,7 @@ private theorem when_none (P : Prop) [Decidable P] (a : α) (rest : Option α) :
   split <;> simp_all
 
 theorem declarationIssue_none (policy : CallPolicy) (d : Proc) :
-    policy.declarationIssue? native d = none ↔ Header d policy native := by
+    policy.declarationIssue? native d = none ↔ Header d policy (fun t => nativeInput native t) := by
   unfold declarationIssue? Header
   cases h : d.nativeLeaf with
   | none => simp [Id.run,Id,pure,bind,when_none,not_and,not_exists]
@@ -37,12 +37,12 @@ def allowed (q : CheckedProc) (kind : CallPolicy) (ins : Instr) : Prop :=
   | .step (.protocol _) .. | .step .choice .. => (kind == .isolated) = false
   | _ => (ins.faultArgs []).isNone
 
-def arguments (kind : CallPolicy) (native : Std.HashSet String) : Instr → Prop
-  | .step (.call _ types ..) .. => kind != .noFault → ∀ t ∈ types, nativeInput native t = false
+def arguments (kind : CallPolicy) (external : Ty → Prop) : Instr → Prop
+  | .step (.call _ types ..) .. => kind != .noFault → ∀ t ∈ types, ¬ external t
   | _ => True
 
 theorem instructionIssue_none (policy : CallPolicy) :
-    policy.instructionIssue? native q ins pc = none ↔ allowed q policy ins ∧ arguments policy native ins := by
+    policy.instructionIssue? native q ins pc = none ↔ allowed q policy ins ∧ arguments policy (fun t => nativeInput native t) ins := by
   unfold instructionIssue? allowed arguments
   split <;> simp_all [when_none,not_and,not_exists]
 
@@ -59,13 +59,13 @@ private theorem members (q : CheckedProc) (read : q.filterMapReachable f = .ok r
     cases read
     simp [ProcFlow.selectLive_eq,h]
 
-def Satisfies (q : CheckedProc) (policy : CallPolicy) (native : Std.HashSet String) : Prop :=
-  Header q.decl policy native ∧
+def Satisfies (q : CheckedProc) (policy : CallPolicy) (external : Ty → Prop) : Prop :=
+  Header q.decl policy external ∧
     ∀ pc ins, q.LocalBody → ProcFlow.Visited q.code pc → q.code[pc]? = some ins →
-      allowed q policy ins ∧ arguments policy native ins
+      allowed q policy ins ∧ arguments policy external ins
 
 theorem satisfies_iff {q : CheckedProc} (read : q.violation? policy native = .ok issue) :
-    Satisfies q policy native ↔ issue = none := by
+    Satisfies q policy (fun t => nativeInput native t) ↔ issue = none := by
   unfold CheckedProc.violation? at read
   unfold Satisfies
   rw [← declarationIssue_none]

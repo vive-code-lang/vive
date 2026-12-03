@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Scalars
+import ViveProofs.Renderer.Views.Loans
 
 /-! Every reachable typed procedure belongs to the checked group.
     Calls resolve to ordinary workers with concrete signatures. -/
@@ -13,9 +14,10 @@ theorem source (f : Member p texts) : p.procs.find? (·.decl.name == f.key.1) = 
 theorem callee (im : Image p root sym unit cfg) (caller : f ∈ im.all)
     (hit : f.proc.code[pc]? = some (.step (.call name ts args ws) y n)) :
     ∃ child ∈ im.all, child.key.1 = name ∧ ts = [] := by
-  obtain ⟨_,_,rule⟩ := im.call caller hit
+  obtain ⟨_,rule⟩ := im.call caller hit
   cases rule with
   | plain h => have := atomic h; contradiction
+  | loan h => have := Loans.atomic h; contradiction
   | access _ h => have := byteAtom h.1; contradiction
   | field _ h => obtain ⟨_,_,rule,_⟩ := h; have := packedAtom rule; contradiction
   | scalar _ h => have := scalarAtom h; contradiction

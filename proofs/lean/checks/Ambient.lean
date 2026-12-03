@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import ViveProofs.Renderer.Floating.Hosted.File
 import ViveProofs.Renderer.Floating.Ambient.MXCSR
 import ViveProofs.Renderer.Floating.Ambient.Leaves.Binding
 
@@ -24,6 +25,7 @@ run_cmd do
       let files : Vive.Source.Files := { texts := [("leaf.vive",text)] }
       let t ← IO.ofExcept (certifyFile files "evaluate")
       unless t.issued.leaves.length = 1 do throwError "missing ambient {tag}"
+      let _ ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files "evaluate")
       count := count + 1
   IO.println s!"Certified the representation checks and matching C definitions for {count} ambient single instructions."
 
@@ -69,3 +71,11 @@ run_cmd do
     unless num > 0 do throwError "missing ambient formulas at {root}"
     count := count + num
   IO.println s!"Certified {count} expression handlers across {formulaClients.length} maintained clients."
+
+run_cmd do
+  let files ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
+  for name in ["position_bits","envelope_bits"] do
+    let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files name)
+    let image := t.issued.image
+    unless image.primitives.isEmpty && decide image.Forward do throwError "{name} needs ordinary floating arithmetic or a loop"
+    IO.println s!"Certified grouped results in {name} with at most {image.budget} transitions."

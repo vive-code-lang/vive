@@ -16,6 +16,13 @@ private theorem core {base : Proc} (ok : atSource loc (ValueInputs.expand d) = .
   cases h : ValueInputs.expand d <;> simp [atSource,h,Except.mapError] at ok
   rw [ok]
 
+private theorem rechecked (ok : atSource loc (ValueInputs.recheck d) = .ok out) : Retains d out := by
+  have read : ValueInputs.recheck d = .ok out := Result.of_mapError ok
+  unfold ValueInputs.recheck at read
+  split at read
+  · exact staged read
+  · exact values read
+
 private theorem map_ok {spec : MapSpec} (d : Proc)
     (ok : (pure {(spec.elaborate d.name d.origin d.location d.isPrivate) with sourceName := d.sourceName} : Result Proc) = .ok out) :
     Retains d out := by
@@ -28,6 +35,7 @@ theorem retainedInput (ok : Admission.expandInput concrete d = .ok out) : Retain
   all_goals
     repeat' first
       | exact core ok (.same ⟨rfl,rfl,rfl⟩ rfl)
+      | exact rechecked ok
       | exact map_ok d ok
       | cases Except.ok.inj ok; exact .same ⟨rfl,rfl,rfl⟩ rfl
       | split at ok

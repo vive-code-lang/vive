@@ -36,7 +36,7 @@ private def connect (members : List (Member p u)) (claims : List Transfers.Forma
         exact ⟨g, mem, valid⟩⟩
     else throw s!"{f.key.1} PC {pc}: unsupported call route to {site.name}"
 
-private def all {ok : α → Prop} (inspect : ∀ x, Result (PLift (ok x))) :
+def all {ok : α → Prop} (inspect : ∀ x, Result (PLift (ok x))) :
     (xs : List α) → Result (PLift (∀ x ∈ xs, ok x))
   | [] => .ok ⟨by simp⟩
   | a :: rest => do
@@ -44,13 +44,18 @@ private def all {ok : α → Prop} (inspect : ∀ x, Result (PLift (ok x))) :
     let t ← all inspect rest
     return ⟨List.forall_mem_cons.mpr ⟨h.down,t.down⟩⟩
 
-structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) where
+abbrev Links (p : Checked) (u : C.TranslationUnit) :=
+  List (Member p u) → List Transfers.Formal → Member p u → Nat → Prop
+
+/-- The activation and retention data is common to closed groups
+    and groups that invoke terminal provider handlers. -/
+structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) (links : Links p unit := Connects) where
   members : List (Member p unit)
   root : Member p unit
   head : root ∈ members
   key : root.key = (name,symbol)
   retains : Transfers.Retention p (Member.seeds members)
-  calls : ∀ f ∈ members, ∀ i ∈ f.pcs, Connects members retains.claims f i
+  calls : ∀ f ∈ members, ∀ i ∈ f.pcs, links members retains.claims f i
 
 def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Image p name symbol unit) := do
   let ms ← Member.gather p unit (name,symbol)
@@ -62,7 +67,8 @@ def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Re
     return ⟨ms, first, List.mem_of_find?_eq_some hit, by simpa using List.find?_some hit, r, cs.down⟩
 
 namespace Image
-variable (c : Image p name symbol u)
+variable {links : Links p u}
+variable (c : Image p name symbol u links)
 
 abbrev proc := c.root.proc
 abbrev worker := c.root.worker

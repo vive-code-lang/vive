@@ -17,8 +17,8 @@ open Vive.Core (Checked)
 
 theorem Loaded.overlay (h : Loaded (lookup tab.toList) choices dir paths texts) : Loaded tab choices dir paths texts := by
   refine ⟨?_,h.unique,h.requested⟩
-  intro x mem value found
-  exact h.consistent x mem _ (Buffers.restored tab found)
+  intro x mem
+  exact (h.received x mem).congr (Buffers.restored_eq tab x.1)
 
 /-- A checked Core result constructed from the file loader actually
     used by the editor, with unique physical documents and buffer

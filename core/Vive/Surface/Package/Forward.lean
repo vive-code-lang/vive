@@ -40,20 +40,20 @@ def addModule (s : Scope) (ds : Resolve.Declarations) (m : Interface) : Result R
 def declarations (units : Units) (s : Scope) : Result Resolve.Declarations :=
   s.modules.foldM (init := units.foldl addUnit {}) fun ds _ m => addModule s ds m
 
-def resolve (table : Resolve.Declarations) (st : Resolve.ForwardState) (edge : String × String) : Result Resolve.ForwardState := do
+def resolve (headers : Std.HashMap String FunctionType) (table : Resolve.Declarations) (st : Resolve.ForwardState) (edge : String × String) : Result Resolve.ForwardState := do
   unless table.contains edge.2 do throw s!"unknown forwarding target {edge.2}"
-  Resolve.resolveRequest table st edge.1
+  Resolve.resolveRequest (.shared headers) table st edge.1
 
 def install (st : Resolve.ForwardState) (unit : String × ParsedModule) : String × ParsedModule :=
   (unit.1,{unit.2 with declarations := unit.2.declarations.map (Resolve.forwardedDecl st)})
 
 end Forwarding
 
-def resolveForwards (units : Forwarding.Units) (scope : Scope) : Result Forwarding.Units := do
+def resolveForwards (units : Forwarding.Units) (scope : Scope) (headers : Std.HashMap String FunctionType) : Result Forwarding.Units := do
   let requests := Forwarding.requests units
   if requests.isEmpty then return units
   let entries ← Forwarding.declarations units scope
-  let state ← requests.foldlM (Forwarding.resolve entries) {}
+  let state ← requests.foldlM (Forwarding.resolve headers entries) {}
   return units.map (Forwarding.install state)
 
 end Vive.Surface.Package

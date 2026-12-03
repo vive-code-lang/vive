@@ -82,8 +82,8 @@ def collectUnit (names : Names) (s : Collected) (u : UnitSource) : Except String
   let units := state.linked.units.push (u.label,{u.parsed with declarations := decls})
   return {state with linked := {state.linked with units}}
 
-def collectForwards (table : Declarations) (requests : Array String) : Except String ForwardState :=
-  requests.foldlM (resolveRequest table) {}
+def collectForwards (table : Declarations) (requests : Array String) (policy : ForwardPolicy := .derived) : Except String ForwardState :=
+  requests.foldlM (resolveRequest policy table) {}
 
 def replace (root moduleName : String) (expanded : ForwardState) (d : Decl) : Decl :=
   let d := forwardedDecl expanded d

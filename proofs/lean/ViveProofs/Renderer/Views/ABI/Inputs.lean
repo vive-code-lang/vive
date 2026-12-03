@@ -18,7 +18,7 @@ def viewOf (d : Descriptor) : ByteView :=
   ⟨p.region,p.offset,d.len.toNat⟩
 
 def logical : C.Views.Value → Reference.Value
-  | .word x => .word x
+  | .word x | .loan _ x => .word x
   | .view d => .byteView (viewOf d)
 
 def Caller.logical (h : Caller) (n : Nat) : Slots :=

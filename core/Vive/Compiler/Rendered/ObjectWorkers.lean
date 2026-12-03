@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Objects
-import Vive.Core.Native.ObjectC.Machine.Image
+import Vive.Core.Native.ObjectC.Group.Image
 
 namespace Vive.Compiler.Rendered.ObjectWorkers
-open Core Native.ObjectC.Machine
+open Core
 open Reference.FrameOccupancy.Composition (Inputs)
 
 def signature (q : Proc) := q.args.map (fun slot => (slot.ty,slot.live))
@@ -27,7 +27,7 @@ theorem transport (eq : signature q = signature d) (arg : Inputs rs q s) : Input
     rw [←t]; exact arg.stored _ _ h (e.trans live)
 
 abbrev Link (source target : Checked) (root symbol : String) (u : C.TranslationUnit) :=
-  Chain source target root symbol u (fun p _ => Native.ObjectC.Machine.Image p root symbol u)
+  Chain source target root symbol u (fun p _ => Native.ObjectC.Group.Image p root symbol u)
 
 /-- Connect an independently parsed C worker to the original
     selected graph through a checked optimizing transformation. -/
@@ -45,7 +45,7 @@ def inspect (graph : Checked) (l : Native.Lowering) (root : String) (u : C.Trans
     Result (Certificate graph l root u) := do
   let sym := l.toModule.symbol root
   let link : Link graph l.graph root sym u ← composeWith graph l.graph root sym u
-    (fun p _ => (Native.ObjectC.Machine.inspect p root sym u).mapError (fun e => s!"{e.procedure}:{e.pc.getD 0} {e.reason}"))
+    (fun p _ => Native.ObjectC.Group.inspect p root sym u)
     (Optimization.choices l)
   if params : graph.records = link.target.graph.records ∧ signature link.original.decl = signature link.image.proc.decl then
     return ⟨link,params.1,params.2⟩

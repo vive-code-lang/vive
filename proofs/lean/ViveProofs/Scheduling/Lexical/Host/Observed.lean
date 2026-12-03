@@ -62,7 +62,7 @@ private theorem invocation (abi : Publishes c finish) (valid : nominal → accep
   · rintro ⟨args,mem,v,final,ready,produces,obs⟩
     have h := (initial_iff (g := c.graph) proof).mpr ⟨args,ready,rfl⟩
     obtain ⟨fits,n,slots,run,out,_⟩ :=
-      (invoked_iff c.lexical c.route (domains c valid ready) c.prepared.capabilities h.exclusive).mp produces
+      (invokedRoot_iff c.lexical c.route (domains c valid ready) c.prepared.capabilities h.exclusive).mp produces
     obtain ⟨⟨_,_⟩,given⟩ := Option.isSome_iff_exists.mp (proof.carriers.aligned.mpr fits)
     rw [(Vive.Compiler.Correspondence.Lexical.Borrowed.Formals.given given).count,proof.abi.width] at out
     exact ⟨n,_,mem,_,final,h,run,(abi out).mpr obs⟩
