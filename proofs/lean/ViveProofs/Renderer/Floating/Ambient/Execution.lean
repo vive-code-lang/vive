@@ -43,26 +43,30 @@ private theorem writes (ready : Ready op args store xs) (fit : FitsResult op.out
 def resumed (op : Instruction) (store : Store) (out : Effect) :=
   updated store op.output op.inputs.length (returned op out.slots)
 
+theorem effects_iff (c : Certificate p texts name sym) (env : Environment σ)
+    (ready : Ready c.adapter.operation args store xs) :
+    c.adapter.Run env store before ok next after ↔ ∃ result, c.adapter.operation.Exec env xs before result after ∧
+      result.isSome = ok ∧ updated store c.adapter.operation.output c.adapter.operation.inputs.length result = next := by
+  constructor
+  · rintro ⟨ys,v,src,h,status,done⟩
+    cases Option.some.inj (ready.physical.symm.trans src)
+    have exec := (execution_iff _ c.checked ..).mp h
+    exact ⟨v,exec,status,Option.some.inj ((writes ready (result_fit exec)).symm.trans done)⟩
+  · rintro ⟨v,exec,status,rfl⟩
+    exact ⟨xs,v,ready.physical,(execution_iff _ c.checked ..).mpr exec,status,writes ready (result_fit exec)⟩
+
 theorem run_iff (c : Certificate p texts name sym) (env : Environment σ) (mem : Memory)
     (ready : Ready c.adapter.operation args store xs) :
     c.adapter.Run env store before ok next after ↔ ∃ out,
       oracle env (.ambient c.op) args mem before out after ∧ out.ok = ok ∧ resumed c.adapter.operation store out = next := by
+  rw [effects_iff c env ready]
   constructor
-  · rintro ⟨ys, v, src, h, status, done⟩
-    cases Option.some.inj (ready.physical.symm.trans src)
-    have exec := (execution_iff _ c.checked ..).mp h
-    have pub := writes ready (result_fit exec)
-    refine ⟨_,⟨_,xs,v,c.operation,ready.logical,exec,rfl⟩,status,?_⟩
-    unfold resumed
-    rw [returned_frame (result_fit exec)]
-    exact Option.some.inj (pub.symm.trans done)
+  · rintro ⟨v,exec,status,rfl⟩
+    exact ⟨_,⟨_,xs,v,c.operation,ready.logical,exec,rfl⟩,status,by simp [resumed, returned_frame (result_fit exec)]⟩
   · rintro ⟨_,⟨op,ys,v,src,load,exec,rfl⟩,status,rfl⟩
     cases Option.some.inj (c.operation.symm.trans src)
     cases Option.some.inj (ready.logical.symm.trans load)
-    refine ⟨xs, v, ready.physical, (execution_iff _ c.checked ..).mpr exec, status, ?_⟩
-    unfold resumed
-    rw [returned_frame (result_fit exec)]
-    exact writes ready (result_fit exec)
+    exact ⟨v,exec,status,by simp [resumed, returned_frame (result_fit exec)]⟩
 
 theorem oracle_memory (h : oracle env leaf args mem before out after) : out.mem = mem := by
   cases leaf <;> try contradiction
