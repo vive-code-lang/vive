@@ -181,6 +181,12 @@ def binary16_rows(work, cases):
         assert not inplace(buf, len(buf)-1, 0) and buf.raw == src
         assert inplace(buf, len(buf), 0xabcd) and buf.raw == words
 
+        pairs = cases['vive_f16_bits_to_canonical_f32_bits']
+        pairs = pairs + pairs[:6]
+        src = b''.join(x.to_bytes(2, 'little') for x, _ in pairs)
+        split = b''.join(y.to_bytes(4, 'little') for _, y in pairs[::2] + pairs[1::2])
+        row(lib.vive_f16_pairs_to_canonical_f32_rows, src, split)
+
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:

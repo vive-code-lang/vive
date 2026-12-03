@@ -181,3 +181,45 @@ fn f32_to_f16_words_inplace(edit dst:mutbytes, val upper:word)
     invoke narrow16_inplace dst prefix 1 upper else tail
     i = prefix
   expand NarrowHalfTail(dst, 1)
+
+# Each input word contributes one halfword to each output row.
+private asm proc split_half16 in dst:mutbytes src:bytes count:word pitch:word ok = err =
+  target x86_64 cpu.avx512f
+  clobber rax rcx zmm0 zmm1 zmm2 k1
+  | mov $0x7fc00000, %%eax
+  | vpbroadcastd %%eax, %%zmm2
+  | lea (%[dst],%[pitch]), %%rcx
+  | xor %%eax, %%eax
+  | 1: vmovdqu32 (%[src],%%rax,4), %%zmm0
+  | vpsrld $16, %%zmm0, %%zmm1
+  | .irp lane,0,1
+  | vpmovdw %%zmm\lane, %%ymm\lane
+  | vcvtph2ps %{sae%}, %%ymm\lane, %%zmm\lane
+  | vcmpps $3, %{sae%}, %%zmm\lane, %%zmm\lane, %%k1
+  | vmovdqa32 %%zmm2, %%zmm\lane%{%%k1%}
+  | .endr
+  | vmovdqu32 %%zmm0, (%[dst],%%rax,4)
+  | vmovdqu32 %%zmm1, (%%rcx,%%rax,4)
+  | add $16, %%rax
+  | cmp %[count], %%rax
+  | jb 1b
+end
+
+fn f16_pairs_to_canonical_f32_rows(edit dst:mutbytes, src:bytes)
+  count = dst.len >> 3
+  pitch = dst.len >> 1
+  guard dst.len & 7 == 0, src.len == pitch
+  prefix = count & 0xfffffffffffffff0
+  i = 0
+  if prefix
+    invoke split_half16 dst src prefix pitch else tail
+    i = prefix
+  tail:
+  while i < count
+    off = i <<% 2
+    bits = src.u32le[off]
+    low = f16_bits_to_canonical_f32_bits(bits)?
+    high = f16_bits_to_canonical_f32_bits(bits >> 16)?
+    dst.u32le[off] = low
+    dst.u32le[pitch +% off] = high
+    i +%= 1
