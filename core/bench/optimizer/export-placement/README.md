@@ -23,7 +23,7 @@ Each synthetic caller uses the same real checked entry with a distinct offset an
 
 The zero-caller control kept identical text bytes in all four compiler profiles. The registered Golomb encoder also kept identical text when only the unused decode worker received the hint. On the registered JFIF filter, forcing the write worker shrank Clang `-Os` output by 81 bytes and grew GCC `-Os` output by 14 bytes. On the DefraDB host, forcing the Limit worker added 16 bytes to Clang `-O3` executable sections, including 5 bytes in the named Limit function. Under `-Os` both grew by 9 bytes. Forcing the backward-cursor worker left the total size unchanged under both compilers. Those holdout figures measure code size only.
 
-Each of twelve direct JPEG-LS executable controls compared 386,234 regular updates, 46,720 downscales and 80 protected-view cases against the original FFmpeg routines. They also exercised four extreme inputs. Four of the twelve used ASan and UBSan at `-O1`, with Clang 18 or GCC 13 instrumentation and GCC 13 sanitizer runtimes. Each of twelve DefraDB controls checked 756 Limit and 756 backward-cursor calls, including incomplete frames, error returns and output preservation. The DB calls use the production Vive policies and a C test host. [DB policies](../../../../ports/defradb/native_query/borrowed.vive) · [Test host](db_host.c)
+Each of twelve direct JPEG-LS executable controls compared 386,234 regular updates, 46,720 downscales and 80 protected-view cases against the original FFmpeg routines. They also exercised four extreme inputs. Four of the twelve used ASan and UBSan at `-O1`, with Clang 18 or GCC 13 instrumentation and GCC 13 sanitizer runtimes. Each of twelve DefraDB controls checked 756 Limit and 756 backward-cursor calls, including incomplete frames, error returns and output preservation. The DB calls use the production Vive policies and a C test host. [DB policies](https://github.com/vive-code-lang/vive/blob/e6629e3654cff9951412509c55eda814fb9e8308/ports/defradb/native_query/borrowed.vive) · [Test host](db_host.c)
 
 ## Repeating the size comparison with the public compiler
 
@@ -38,6 +38,7 @@ In the real adaptive-context decoder, the current worker hint reduced Clang `-O3
 From the repository root, with the Core compiler built and Clang 18, GCC 13 and GNU binutils installed, run the DefraDB check and caller-local size comparison.
 
 ```sh
+./benchmarks/bench inputs defradb
 python3 core/bench/optimizer/export-placement/replay.py --core core --output placement.tsv
 ```
 

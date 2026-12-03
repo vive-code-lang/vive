@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../std/sha1_rounds.vive
+import ../../../std/sha256_rounds.vive
+import ../../../std/sha_stream.vive
+
+fn sha1_compress_portable(edit context:mutbytes)
+  invoke sha1_compress_words context[0,20] context[28,64] ?
+
+fn sha256_compress_portable(edit context:mutbytes)
+  invoke sha256_compress_words context[0,32] context[40,64] ?
+
+fn sha256_compress(edit context:mutbytes)
+  sha256_compress_portable(..)?
+
+# Exercise the ordinary copy when the bulk worker declines a block.
+fn sha256_try_blocks context:mutbytes input:bytes
+  fail
+
+arithmetic wrapping
+instantiate ShaStream(sha256, 32, 40, 64, true, true)

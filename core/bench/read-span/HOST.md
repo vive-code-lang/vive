@@ -35,13 +35,13 @@ Each fixed policy has 28 complete seven-arm blocks of 131,072 calls. Each search
 
 The public span passed 13,065 lower/upper/binary calls against a linear-search oracle at GCC and Clang `-O3` and under both ASan/UBSan builds. The same test protected the adjacent pages, exercised an overlap at the final byte, and checked all scalar results on refusal, fault and success. The 742-request compiler comparison retained the output of all 225 previous successes. Three existing standard-library span entries became exportable. The broader type diagnostic changed on 38 existing rejections.
 
-The actual Rust port used pinned DefraDB `76e33a06a85d4e5108a59f2aac92070df70e51de`. The 648 query library tests, 10 cursor integration tests and two limit integration tests all passed. A separate Rust caller using the installed archive and adapter checked 768 limit frames and 180 cursor frames. Direct C preserved the output sentinel on all 72 invalid cursor states. The adapter returned its scalar `(false, 4)`. An untimed link observer counted the four cursor actions 681, 687, 1,228 and 4,898 times across the 10 node tests. It counted limit stop/skip/emit 381, 951 and 552 times. These are observations of actual native calls through the node. [Port and test instructions](../../../ports/defradb/README.md) · [Node and direct-call results](results/host-node.json)
+The actual Rust port used pinned DefraDB `76e33a06a85d4e5108a59f2aac92070df70e51de`. The 648 query library tests, 10 cursor integration tests and two limit integration tests all passed. A separate Rust caller using the installed archive and adapter checked 768 limit frames and 180 cursor frames. Direct C preserved the output sentinel on all 72 invalid cursor states. The adapter returned its scalar `(false, 4)`. An untimed link observer counted the four cursor actions 681, 687, 1,228 and 4,898 times across the 10 node tests. It counted limit stop/skip/emit 381, 951 and 552 times. These are observations of actual native calls through the node. [Port and test instructions](https://github.com/vive-code-lang/defradb) · [Node and direct-call results](results/host-node.json)
 
-To reproduce, build each compiler revision and set `PARENT` and `CANDIDATE` to its `nativeC` executable. Use the port source from `2c77020`, a Linux host with glibc for the allocation audits, and the indicated native compilers. Run from `core/`.
+To reproduce, build each compiler revision and set `PARENT` and `CANDIDATE` to its `nativeC` executable. Set `DEFRADB` to the absolute path of `ports/defradb` in a Vive checkout at `2c77020`. Use a Linux host with glibc for the allocation audits and the indicated native compilers. Run from `core/`.
 
 ```sh
 CC=clang CXX=clang++ RUSTC=rustc python3 bench/read-span/timing/measure.py \
-  --parent "$PARENT" --candidate "$CANDIDATE" --ports ../ports/defradb \
+  --parent "$PARENT" --candidate "$CANDIDATE" --ports "$DEFRADB" \
   --parent-revision ab8aad873d50495024a1ebcbd86ddff42337a23d \
   --candidate-revision 400976bea5bd0b35a9ce53f661dd409472e7f077 \
   --port-revision 2c77020fb8d22f93370182dec1376c52d8c56313 --cpu "$CPU" --out /tmp/vive-word-timing

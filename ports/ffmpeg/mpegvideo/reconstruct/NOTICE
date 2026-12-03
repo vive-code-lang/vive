@@ -1,4 +1,0 @@
-The MPEG video reconstruction workers and ABI adapter derive from
-FFmpeg's libavcodec/mpegvideo_dec.c, copyright Fabrice Bellard and Michael
-Niedermayer, distributed under LGPL-2.1-or-later. See the FFmpeg license
-in ../../upstream/licenses/COPYING.LGPLv2.1.

@@ -3,6 +3,14 @@ import Vive.Compiler.Coverage.File
 
 open Vive Core Compiler.Correspondence
 
+-- A standalone source retains the import alias but has no provider unit.
+#guard match Source.parse "module client;
+import missing as p;
+pub record R { x:p.T; }
+pub echo(x:R)->R { return x; }" (some "client.vive") with
+  | .error msg => msg.startsWith "client.vive:3:18: S_IMPORT:"
+  | .ok _ => false
+
 private def unit (source : String) : IO (Source.Files × Checked) := do
   let file := (← IO.currentDir) / "source.vive"
   let files ← Source.load file [(file.toString,source)]
@@ -225,7 +233,81 @@ private def skippedCleanup : IO Unit := do
     definition := fun n => if n == entry then some changed else source.definition n}}
   if (context.worker entry).isOk then throw (IO.userError "lost a reachable finalizer")
 
+/-- Compare the selected worker with a changed *authored* exit or guard.
+    The fixture still resolves to a framed command program in either case. -/
+private def framedSyntax : IO Unit := do
+  let files ← Source.load "tests/integration/source_forms/frame_places.vive"
+  let p ← IO.ofExcept (Compiler.fromFiles files)
+  let catalog := fileCatalog files p
+  for (name, before, after) in [("tagged", "-%", "+%"), ("split", "7", "8"), ("increment", "!=", "==")] do
+    let (g, names) ← IO.ofExcept (p.prepareRoots name)
+    let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
+    discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
+    let q ← IO.ofExcept (g.procedure name)
+    let .ok (some (.framed s)) := catalog name | throw (IO.userError s!"missing {name}")
+    let tokens := s.body.tokens.map fun t => if t.text == before then {t with text := after} else t
+    let wrong := {s with body := {s.body with tokens}}
+    let commands ← IO.ofExcept (Framed.script wrong p name q.decl.origin)
+    if (Frame.certifyCommands v.context g q (.ok commands)).isOk then
+      throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
+
+private def callSyntax := "places: word
+
+fn bump edit x -> previous
+  previous = x
+  x +%= 1
+
+fn read_pair edit x -> low high ! low
+  low = x
+  guard x < 4
+  high = bump(edit x)?
+
+fn result edit x -> low high ! low
+  low, high = read_pair(edit x)?
+
+fn observed edit x -> out
+  out = x +% bump(edit x)?"
+
+/-- The left operand must already be saved when the call edits x. The
+    tuple-returning call separately publishes its first result on refusal. -/
+private def framedCalls : IO Unit := do
+  let (files,p) ← unit callSyntax
+  let catalog := fileCatalog files p
+  for name in ["result","observed"] do
+    let (g,names) ← IO.ofExcept (p.prepareRoots name)
+    let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
+    discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
+    if name == "observed" then
+      let e := callSyntax.replace "x +% bump(edit x)?" "bump(edit x)? +% x"
+      let (changed,_) ← unit e
+      let .ok (some (.framed s)) := fileCatalog changed p name | throw (IO.userError "missing edited call")
+      let q ← IO.ofExcept (g.procedure name)
+      let commands ← IO.ofExcept (Framed.script s p name q.decl.origin)
+      if (Frame.certifyCommands v.context g q (.ok commands)).isOk then
+        throw (IO.userError "accepted reading the edited operand after the call")
+
+private def recordABI : IO Unit := do
+  let (files, graph) ← unit "module record_transport;
+pub domain Count = -9..-2;
+pub record Pair { value:Count; ready:Bool; }
+pub sum Reply { Empty, Have(Pair) }
+pub echo(value:Reply) -> Reply { return value; }"
+  let .ok (some (.value body)) := fileCatalog files graph "echo" | throw (IO.userError "missing echo")
+  let sig ← IO.ofExcept (Compiler.ValueABI.signature body.types body.fn)
+  let q ← IO.ofExcept (graph.procedure "echo")
+  discard <| IO.ofExcept ((Compiler.ValueABI.preflight sig q).mapError Compiler.ValueABI.Failure.explain)
+  -- Omit each tag, active field and padding test in the compiled worker.
+  -- The source contract stays fixed even when its physical width does.
+  for (instr, pc) in q.code.zipIdx do
+    if let .step (.cmp ..) yes _ := instr then
+      let broken := q.withCode (q.code.set! pc (.jump yes))
+      if (Compiler.ValueABI.preflight sig broken).isOk then
+        throw (IO.userError s!"accepted missing input check at pc {pc}")
+
 def main : IO Unit := do
+  framedCalls
+  framedSyntax
+  recordABI
   mixed
   edits aliases [("copies","y = 0","y = 1"),("allocate","data,x,y","data,y,x")]
   edits window [("subview","[i..j]","[j..i]"),("cut","[i..j]","[j..i]")]

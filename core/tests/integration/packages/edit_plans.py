@@ -5,9 +5,10 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+driver = Path(__file__).resolve().parents[4] / "vive"
+
 
 def build(work, stage):
-    driver = Path(__file__).resolve().parents[4] / "vive"
     result = subprocess.check_output([driver, "build", work, "--cache", work/"cache", "-o", work/f"{stage}.so"])
     return json.loads(result)
 
@@ -83,7 +84,37 @@ proc delta in n:word out?:word ok = out err =
         if step == 2:
             assert len(result["planned"]) == 1, result
         assert any(result["imported_bodies"].values()) == (size == 1)
+        report = json.loads(subprocess.check_output(
+            [driver, "package", "loops", work, "--cache", work/"cache", "--entry", "total"]))
+        caller = next(unit for unit in report["units"].values() if unit["profiles"])
+        callees = caller["imports"] if size == 1 else caller["calls"]
+        assert any(report["sources"][name]["name"] == "delta" for name in callees)
         assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 10 + step * size * 5)
+
+    # Making offsets constant changes the import cost at the same graph size.
+    prefix = original.replace("  set out n", "  locals seed:word offset:word\n  set out n")
+    steps = "".join(f"  add offset seed {i}\n  add out out offset\n" for i in range(1, 13))
+    for base, expected in (("n", 580), ("0", 460)):
+        source.write_text(prefix + f"  add seed {base} 1\n" + steps + "  return ok\nend\n")
+        result = build(work, "offset-" + base)
+        assert any(result["imported_bodies"].values()) == (base == "0")
+        assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, expected)
+
+    nested = original.replace("fn total", """fn total n -> result
+  sum = 0
+  for i in 0..n
+    sum += row(i)?
+    sum += i * i
+  return sum
+fn row""")
+    # The row fits alone. The smaller group fits once the planner discounts
+    # the local copies and cleanup introduced by the source loop and call.
+    for size, expected in ((17, [1]), (12, [1, 2])):
+        source.write_text(nested + "  add out out 1\n" * size + "  return ok\nend\n")
+        result = build(work, f"nested{size}")
+        groups = sorted(len(v) for v in result["imported_bodies"].values() if v)
+        assert groups == expected, result
+        assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 40 + 10 * size)
 
 
 if __name__ == "__main__":

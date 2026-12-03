@@ -64,7 +64,7 @@ SUITES = {
         'linked_calls.py', 'requirements/check.py', 'place_values/check.py', CORE / 'std/tests/sync/check.py',
     ]),
     'core-loop-integration': (['vive', 'nativeC', 'Vive.Core.Optimize.Loops.Lanes.Proof'], [
-        ('checked_optimizer/OrderedMaps.lean', '../benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive'),
+        ('checked_optimizer/OrderedMaps.lean', 'tests/fixtures/media/pcm.vive'),
         'ordered_loops/Guards.lean',
         ('loop_plans/Reference.lean', '../benchmarks/studies/core/checked_lanes/fixtures/byte/multiview.vive'),
         'loop_plans/AffineExits.lean', 'loop_plans/CallAccess.lean', 'loop_storage.lean',

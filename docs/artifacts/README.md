@@ -6,15 +6,17 @@ To replay a study, start with its README. It should identify the producing revis
 
 Run the [restore helper](../../scripts/artifacts.py) from the repository root. `list` reads the [catalog](catalog.json) locally. It prints the group, archive name, total uncompressed file size and release tag for each asset. Pass the **group name** to `restore`. One group can contain several archives.
 
-For example, to inspect the FFmpeg PCM24 timing samples from the November migration, restore the `ports` group from its recorded Git tree.
+To inspect the original Core algorithm timings, restore the `core` group from its recorded Git tree.
 
 ```sh
-python3 scripts/artifacts.py list ports
-python3 scripts/artifacts.py restore ports --from git
-head -n 1 ports/ffmpeg/results/pcm24/upstream-timings.tsv
+python3 scripts/artifacts.py list core
+python3 scripts/artifacts.py restore core --from git
+head -n 1 core/bench/algorithms/results/28faa9d/timings.tsv
 ```
 
-In a checkout with the samples missing, the helper prints `Restored 42 ports files`. The TSV header includes `samples_per_packet`, `total_ns` and `timed_calls`. A successful retry is silent when all the requested files are present. The samples are observations from the original run. For a new measurement, run the study's harness.
+On a fresh checkout, the helper prints `Restored 142 core files`. The TSV header includes `case`, `repeats` and `elapsed_ns`. A successful retry is silent when all the requested files are present. Use the study's harness to take new measurements.
+
+Run the same helper from the project checkout to restore application receipts. Each project maintains its own catalog and reads the original Vive release. [FFmpeg evidence](https://github.com/vive-code-lang/ffmpeg/blob/main/docs/artifacts/README.md) · [DefraDB evidence](https://github.com/vive-code-lang/defradb/blob/main/docs/artifacts/README.md)
 
 | Source option | How the helper obtains missing files |
 | --- | --- |

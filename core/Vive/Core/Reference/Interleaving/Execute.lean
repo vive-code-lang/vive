@@ -84,13 +84,21 @@ theorem executed_prefix (done : Scheduler.execute p root args grants cfg policy 
   obtain ⟨last,task,mem⟩ := observed out rfl
   exact ⟨ticks.length,by omega,last,final,by rw [← task]; exact ran,mem⟩
 
+theorem executed_state (done : Scheduler.execute p root args grants cfg policy fuel memory = .ok out) :
+    let (banks,start) := Scheduler.privateBanks {protocols := grants.shared,memory}
+      (System.initial args.size).toArray root.decl.locals.length
+    ∃ ticks last w, run p cfg policy (.active {frame := Machine.frame root args,held := grants.initial 17,banks})
+      start ticks = .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory ∧ w.protocols = out.protocols := by
+  obtain ⟨n,_,last,w,ran,same⟩ := executed_prefix done
+  exact ⟨List.range n,last,w,ran,same⟩
+
 theorem executed (done : Scheduler.execute p root args grants cfg policy fuel memory = .ok out) :
     let (banks,start) := Scheduler.privateBanks {protocols := grants.shared,memory}
       (System.initial args.size).toArray root.decl.locals.length
     ∃ ticks last w, run p cfg policy (.active {frame := Machine.frame root args,held := grants.initial 17,banks})
       start ticks = .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory := by
-  obtain ⟨n,_,last,w,ran,mem,_⟩ := executed_prefix done
-  exact ⟨List.range n,last,w,ran,mem⟩
+  obtain ⟨ticks,last,w,ran,mem,_⟩ := executed_state done
+  exact ⟨ticks,last,w,ran,mem⟩
 
 /-- The built-in scheduler and arbitrary schedules have the same
     ownership guarantee whenever they reach an ordinary exit. -/

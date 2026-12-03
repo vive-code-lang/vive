@@ -1,0 +1,105 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Correctness
+import Vive.Compiler.Correspondence.Values
+
+/-! Read the resolved lexical body and validate it against the selected
+    worker. Positions suggested by lowering guide the search. The
+    specification of an answer uses the original declaration and its
+    resolved types. -/
+namespace Vive.Compiler.Correspondence.Lexical
+open Core Core.Reference
+
+private def positions (q : CheckedProc) (lines : Array Vive.Source.Line) : Array Nat := Id.run do
+  let lines := match lines[0]?.map (·.words) with
+    | some ("locals" :: _) => lines.extract 1 lines.size
+    | _ => lines
+  let mut pc := q.decl.valueInputs.length
+  let mut result := #[]
+  for l in lines do
+    result := result.push pc
+    unless (Vive.Source.statement l.words).2.isEmpty do pc := pc+1
+  return result.push pc
+
+/-- The suggested locations have no effect on the source interpretation.
+    Every reachable location and every live home must satisfy the
+    correspondence relation. -/
+def hints (src : Expression.Source) (q : CheckedProc) : Result Hints := do
+  let (_,body) ← Values.lower src
+  let usage := body.observed.getD {}
+  let table := positions q body.lines
+  let starts := Std.HashMap.ofList usage.starts.toList
+  let homes := Std.HashMap.ofList usage.homes.toList
+  let indices := Std.HashMap.ofList (q.decl.slots.zipIdx.map fun (slot,i) => (slot.name,i))
+  let refuse := q.code.findIdx? (· matches .ret false)
+  let pc := fun (s : Surface.Site) => do
+    match (starts[s.key]?).bind (fun k => table[k]?) <|> refuse with
+    | some i => pure i
+    | none => throw s!"no entry for statement at {s.line}:{s.column}"
+  let home := fun (t : Surface.Token) => do
+    let some place := homes[(t.toSite.key,t.text)]? | throw s!"no home for '{t.text}'"
+    if let some i := indices[place]? then return Vive.Core.IR.Arg.reg i
+    if let some w := place.toNat? then return Vive.Core.IR.Arg.lit w.toUInt64
+    throw s!"missing place '{place}'"
+  return ⟨pc,home,home ∘ src.fn.decl.name.toSite.token⟩
+
+private theorem arity_of_map {f : α → Result β} {xs : List α} (h : xs.mapM f = .ok ys) :
+    ys.length = xs.length := by
+  induction xs generalizing ys with
+  | nil => cases h; rfl
+  | cons x xs ih =>
+    rw [List.mapM_cons] at h
+    obtain ⟨_,_,next⟩ := Result.bind_ok h
+    obtain ⟨_,rest,done⟩ := Result.bind_ok next
+    cases done
+    simp [ih rest]
+
+theorem Procedure.arity (read : Procedure.read types fn = .ok p) : p.params.length = fn.params.size := by
+  simp only [Procedure.read] at read
+  split at read <;> try contradiction
+  all_goals
+    obtain ⟨_,_,r⟩ := Result.bind_ok read
+    obtain ⟨_,ps,r⟩ := Result.bind_ok r
+    obtain ⟨_,_,r⟩ := Result.bind_ok r
+    obtain ⟨_,_,r⟩ := Result.bind_ok r
+    cases r
+    exact arity_of_map ps
+
+structure Certificate (c : Expression.Source) (q : CheckedProc) where
+  declaration : Procedure
+  source : Procedure.read c.types c.fn = .ok declaration
+  checked : Valid declaration ⟨q,c.fn.params.size⟩
+
+def certify (c : Expression.Source) (q : CheckedProc) : Result (Certificate c q) := do
+  if c.adapter?.isSome then throw "generated adapter requires its own interpretation"
+  match h : Procedure.read c.types c.fn with
+  | .error reason => throw reason
+  | .ok proc =>
+    let verified ← validate (← hints c q) proc q
+    return ⟨proc,h,by rw [←Procedure.arity h]; exact verified.down⟩
+
+/-- A finite source execution evaluates the resolved declaration in its
+    own lexical environment. Its loops may take arbitrarily many turns. -/
+def Returns (c : Expression.Source) (args : List UInt64) (value : Option UInt64) :=
+  ∃ b, Procedure.read c.types c.fn = .ok b ∧ b.returns args value
+
+theorem Certificate.returns (cert : Certificate c q) : Returns c args value ↔ cert.declaration.returns args value := by
+  simp [Returns,cert.source]
+
+/-- Each completed Reference execution has the exact lexical exit and
+    result, with the initial memory and external state. -/
+theorem Certificate.backward (cert : Certificate c q) (count : args.length = c.fn.params.size)
+    (run : Provider.Execution graph policy oracle (start q args) [] m host stop final last) :
+    ∃ value slots, Returns c args value ∧ slots[c.fn.params.size]? = some (value.map Value.word) ∧
+      stop = .returned value.isSome slots ∧ final = m ∧ last = host := by
+  simpa only [cert.returns] using cert.checked.backward count run
+
+/-- A mathematical answer, including refusal, is possible exactly when
+    the actual selected worker returns it at some finite fuel. -/
+theorem Certificate.exec_iff (cert : Certificate c q) (count : args.length = c.fn.params.size) :
+    Returns c args value ↔ ∃ fuel slots,
+      Machine.exec graph policy fuel (start q args) [] m = .ok (.returned value.isSome slots,m) ∧
+      slots[c.fn.params.size]? = some (value.map Value.word) := by
+  rw [cert.returns]
+  exact cert.checked.exec_iff count
+
+end Vive.Compiler.Correspondence.Lexical

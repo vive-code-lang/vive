@@ -1,6 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-# Both normalizers copy the negotiated layout unless an explicit layout
-# string overrides the "all" channel selection.
-fn filter_all_channels text:bytes -> all:word
-  if text.len != 3 return 0
-  return text.u8[0]? == 97 && text.u8[1]? == 108 && text.u8[2]? == 108

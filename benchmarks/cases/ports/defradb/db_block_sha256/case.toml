@@ -1,3 +1,4 @@
+application = "defradb"
 source = "ports/defradb/block_sha256/digest.vive"
 procedure = "block_sha256"
 description = "Hash the exact canonical DAG-CBOR parent block used in the DefraDB CID regression."

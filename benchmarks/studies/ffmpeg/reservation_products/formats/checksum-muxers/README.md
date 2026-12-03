@@ -27,6 +27,6 @@ The default selects one four-arm group per format and boundary. `--original` res
 
 The launcher also reads an existing FFmpeg sample tree through `FATE_SAMPLES`, or accepts one movie with `--film PATH`. For a long quiet-sibling run, pass `--journal /tmp/checksum-groups.jsonl` to retain accepted orders across interruptions. Repeating the same command resumes that journal.
 
-The `--original-products DIR` option accepts the extracted original material when available. A wire mismatch saves both the expected and actual bytes and reports the directory. FFmpeg source and retained port material keep their original LGPL-2.1-or-later notices. [Upstream licenses](../../../../../../ports/ffmpeg/upstream/licenses)
+The `--original-products DIR` option accepts the extracted original material when available. A wire mismatch saves both the expected and actual bytes and reports the directory. FFmpeg source and retained port material keep their original LGPL-2.1-or-later notices. [Upstream licenses](../../../../../../docs/third-party/ffmpeg-8.1.1)
 
 The two frozen runs cover all six muxers and 18 resident, file and kernel-pipe workloads. The packet-prefix controls explain the wide signed-field comparison with Clang C++ and Rust. [Full FFmpeg results](RESULTS.md) · [Packet-prefix controls](diagnostics/RESULTS.md)
