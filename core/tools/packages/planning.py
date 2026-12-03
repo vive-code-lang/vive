@@ -1,5 +1,6 @@
 """Track definition reads and ABI dependencies separately for each native object."""
 from collections import defaultdict, deque
+import json
 
 from manifest import encode
 
@@ -8,16 +9,12 @@ def unit_key(project, symbol):
     return encode([project, symbol])
 
 
-def describe(recipe):
-    calls = set()
-    for body in recipe["bodies"]:
-        leaf = body["decl"].get("nativeLeaf")
-        if isinstance(leaf, dict) and "linked" in leaf:
-            worker = leaf["linked"]
-            calls.add(worker.get("worker", worker)["symbol"])
-    return dict(symbol=recipe["symbol"], root=recipe["roots"][0][0], host=recipe["host"],
-                runtime=recipe["runtime"], imports=recipe["imports"], calls=sorted(calls),
-                state=recipe["stateType"])
+def read(path):
+    """Keep the opaque recipe lines with this selection until refresh completes."""
+    result = json.loads(path.read_bytes())
+    with path.with_name(path.name + ".recipes").open(encoding="utf-8") as rows:
+        result["recipes"] = list(rows)
+    return result
 
 
 def objects(link):
@@ -142,13 +139,12 @@ def update(store, project, compile_plan, changed, stats):
             if store.get("plan-facts", key) != value:
                 store.save("plan-facts", key, value)
         uses = dict(result["uses"])
-        for recipe in result["units"]:
-            name = recipe["symbol"]
+        for unit, value in zip(result["units"], result["recipes"], strict=True):
+            name = unit["symbol"]
             stats["planned"].append(name)
             key = unit_key(project, name)
-            value = encode(recipe)
             if store.get("plan-unit", key) != value:
                 store.save("plan-unit", key, value)
-            plan["units"][name] = dict(describe(recipe), uses=uses[name], revision=store.expected("plan-unit", key))
+            plan["units"][name] = dict(unit, uses=uses[name], revision=store.expected("plan-unit", key))
     store.save("link-plan", project, encode(plan))
     return plan

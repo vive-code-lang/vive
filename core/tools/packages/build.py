@@ -329,7 +329,7 @@ def build(args, packages, store, work, compiler, compiler_id):
                        objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
             dest = work / "plan.json"
             compiler("plan", write(work / "link-request", req), dest)
-            return json.loads(dest.read_bytes())
+            return planning.read(dest)
 
         changed = None
         if shared:
