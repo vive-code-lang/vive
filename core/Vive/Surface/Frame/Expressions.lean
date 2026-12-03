@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Procedure
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.Observe
 import Vive.Surface.Frame.Host
@@ -120,11 +121,48 @@ private def assignBoolean (s : Site) (dest : Option String) (v : Bool) : Compile
     return dest.get!
   assignSlot s dest (if v then "1" else "0")
 
+private def publishResult (site : Site) (dst src : String) : Compile Unit := do
+  if dst == src then return
+  let ty ← placeType src
+  if ty == some "word" || (ty == some "bool" && (← placeType dst) == some "word") then
+    discard <| assignSlot site (some dst) src
+    emit site ["clear",src]
+  else emit site ["move",src,dst]
+
+private def scalarType (ty : String) : Compile Bool := do
+  return ["word","bool","u8"].contains ty || (← isFloatType ty) || (← isFixedInteger ty)
+
+/-- An expression can overwrite its scalar temporary on the next iteration.
+    A call requires its result slot vacant, so take the result out of it. -/
+private def expressionResult (site : Site) (src : String) (dest : Option String := none) : Compile String := do
+  let some ty ← placeType src | return src
+  unless ← scalarType ty do return src
+  let dst ← match dest with | some dst => pure dst | none => freshSlot ty
+  publishResult site dst src
+  return dst
+
+/-- Each operator calls a concrete private leaf in the current file.
+    A fresh output permits either operand to be the assignment destination. -/
+private def ambientBinary (site : Site) (ty op x y output : String)
+    (dest : Option String := none) : Compile String := do
+  unless ty == "f32" || ty == "f64" do
+    problem (site.token op) "ambient operators require concrete f32 or f64 operands"
+  let worker ← internWorker "ambient" (ty ++ "_" ++ op) fun name st => do
+    let header := ["private","ambient",name.stem,ty ++ "." ++ op]
+    return {header := ⟨site.line,.text header,st.file,site.column⟩}
+  let result ← freshSlot output
+  emit site ["call",worker.stem,x,y,result,"?"]
+  expressionResult site result dest
+
 /-- All comparison contexts share the same typed predicate, including guards
     with a single refusal edge and comparisons used as values. -/
 private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
   if (cmp.op matches .eq) && (← placeType x) == some "str" then return ("str-eq",x,y)
   let (op,l,r) := cmp.operands x y
+  if (← get).ambientArithmetic then
+    if let some ty ← floatType? x then
+      let pred ← ambientBinary site ty op l r "word"
+      return ("eq",pred,"1")
   if (← integerType? x).isSome || (← integerType? y).isSome then
     let pred ← freshSlot "bool"
     let bits ← freshWord
@@ -154,10 +192,13 @@ private def selectValue (s : Site) (op dst x y a b : String) : Compile Unit := d
 private def emitArithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String := do
   let s := t.toSite
   if let some ty ← floatType? x then
-    let operation ← match t.text with
-      | "+" => pure "fp.add" | "-" => pure "fp.sub" | "*" => pure "fp.mul" | "/" => pure "fp.div"
-      | _ => problem t "expected a floating arithmetic operator"
-    return ← floatResult s ty dest operation [x,y]
+    unless (← get).ambientArithmetic && (comparison? t.text).isSome do
+      let operation ← match t.text with
+        | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul" | "/" => pure "div"
+        | _ => problem t "expected a floating arithmetic operator"
+      if (← get).ambientArithmetic then
+        return ← ambientBinary s ty operation x y ty dest
+      return ← floatResult s ty dest ("fp." ++ operation) [x,y]
   let op := if (← get).logical.any (·.arithmetic == .wrapping) &&
       ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
   if (comparison? op).isNone then
@@ -411,9 +452,7 @@ private partial def indexedPath? (e : Expr) : Compile (Option IndexedPath) := do
       pure path
   let shapes := (← get).shapes
   let some (kind,elem) := shapes.indexed? path.ty | return none
-  if let some root := path.steps[0]? then
-    unless kind == "array" && (root.kind == "array" || root.kind == "view") do return none
-  else unless fields.isEmpty || kind == "array" || kind == "view" do return none
+  unless path.steps.isEmpty || kind == "array" do return none
   return some {path with steps := path.steps.push ⟨index,kind,elem,fields⟩,
                          ty := ← liftM <| shapes.project elem fields}
 
@@ -439,13 +478,38 @@ private def accessView (site : Site) (root target : String) (steps : Array Index
   else emit site ["view.read",value,place,idx,"?"]
   for loan in loans do emit site ["drop",loan]
 
+private def borrowIndexed (site : Site) (kind elem root idx : String) : Compile String := do
+  let cell ← freshSlot ("ref<" ++ elem ++ ">")
+  emit site [if kind == "buffer" then "buffer.borrow" else kind ++ ".get",cell,root,idx,"?"]
+  return cell
+
+/-- Follow typed residents by reference. Only the selected value needs
+    duplication permission. Each child loan ends before its parent. -/
+private def readResident (site : Site) (root : String) (steps : Array IndexedStep)
+    (index : Expr → Compile String) (out : String) : Compile Unit := do
+  let mut place := root
+  let mut loans := []
+  for h : i in [:steps.size] do
+    let step := steps[i]
+    let cell ← borrowIndexed site step.kind step.elem place (← index step.index)
+    loans := cell :: loans
+    if i+1 == steps.size then
+      if step.fields.isEmpty then emit site ["dup",out,cell]
+      else emit site (["read.place",out,cell] ++ step.fields)
+    else if step.fields.isEmpty then place := cell
+    else
+      let ty ← liftM <| (← get).shapes.project step.elem step.fields
+      place ← freshSlot ("ref<" ++ ty ++ ">")
+      emit site (["borrow.place",place,cell] ++ step.fields)
+      loans := place :: loans
+  for loan in loans do emit site ["drop",loan]
+
 private def readIndexed (site : Site) (kind elem root idx out : String) (borrowed := false) : Compile Unit := do
   if kind == "view" || (kind == "slice" && elem == "bytes") then
     let read := if kind == "view" then "view.read" else "slice.get"
     emit site [read,out,root,idx,"?"]
   else
-    let cell ← freshSlot ("ref<" ++ elem ++ ">")
-    emit site [if kind == "buffer" then "buffer.borrow" else kind ++ ".get",cell,root,idx,"?"]
+    let cell ← borrowIndexed site kind elem root idx
     emit site ["dup",out,cell]
     emit site ["drop",cell]
     if borrowed then emit site ["drop",root]
@@ -567,14 +631,6 @@ private def inferResultStorage (c : Callable) (args : Std.HashMap String String)
       if let some ty ← d.expectedType then evidence := evidence.push (f,ty)
   liftM ((← get).calls.inferStorage c evidence)
 
-private def publishResult (site : Site) (dst src : String) : Compile Unit := do
-  if dst == src then return
-  let ty ← placeType src
-  if ty == some "word" || (ty == some "bool" && (← placeType dst) == some "word") then
-    discard <| assignSlot site (some dst) src
-    emit site ["clear",src]
-  else emit site ["move",src,dst]
-
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/
 private def construct? (evalField : Expr → Option String → Compile String)
@@ -623,7 +679,7 @@ private def namesScalar : Expr → Bool
 private def snapshot (e : Expr) (src : String) (later : Bool) : Compile String := do
   unless later && namesScalar e do return src
   let some ty ← placeType src | return src
-  unless ["word","bool","u8"].contains ty || (← isFloatType ty) || (← isFixedInteger ty) do return src
+  unless ← scalarType ty do return src
   let dst ← freshSlot ty
   emit e.site [if ty == "word" then "set" else "dup",dst,src]
   return dst
@@ -654,17 +710,21 @@ mutual
     let out ← match dest with | some d => pure d | none => freshSlot path.ty
     -- An effectful inner index sees the already-read outer element. Do
     -- not hold a loan across the effect or reload the row after it.
-    if path.steps[0]?.any (·.kind == "view") && !(path.steps.extract 1 path.steps.size).any (mayEdit ·.index) then
+    if !(path.steps.extract 1 path.steps.size).any (mayEdit ·.index) then
       let place ← resolvePlace (e.site.token "[") path.base
-      let root := String.intercalate "." (place.root :: place.fields)
-      accessView e.site root path.ty path.steps (fun _ idx => word idx) false out
+      if path.steps[0]?.any (·.kind == "view") then
+        let root := String.intercalate "." (place.root :: place.fields)
+        accessView e.site root path.ty path.steps (fun _ idx => word idx) false out
+      else
+        let root ← if place.fields.isEmpty then pure place.root else borrowValue (e.site.token "[") path.base none
+        readResident e.site root path.steps (fun idx => word idx) out
+        if root != place.root then emit e.site ["drop",root]
     else
       let (item,fields) := fieldPath e
       if fields.isEmpty then
         let .index base s idx := item | problem (e.site.token "[") "expected indexed place"
-        let (parent,names) := fieldPath base
-        let row ← word parent
-        readIndexed s "array" path.ty (String.intercalate "." (row :: names)) (← word idx) out
+        let row ← word base
+        readIndexed s "array" path.ty row (← word idx) out
         emit s ["clear",row]
       else
         let row ← word item
@@ -1007,13 +1067,8 @@ mutual
     if dests.isSome then
       for (src,dst) in published.zip destinations do publishResult t.toSite dst src
       return destinations
-    -- A vacant call slot must be vacant again on the next iteration. Word
-    -- temporaries used by enclosing expressions can instead be overwritten.
     if let #[result] := published then
-      if (← placeType result) == some "word" then
-        let tmp ← freshWord
-        publishResult t.toSite tmp result
-        return #[tmp]
+      return #[← expressionResult t.toSite result]
     return published
 
   private partial def branch (e : Expr) (yes no : String)
@@ -1182,6 +1237,58 @@ def indexedStore : Compile Bool := do
       return ["u16","u24","u32","u48","u64"].contains field.text
   return (← peekAt i).text == "["
 
+/-- Exchange through nested indexed values, committing inside out. The
+    replacement slot receives the old value. -/
+private def exchangePath (site : Site) (root target : String) (steps : Array IndexedStep)
+    (indices : Array String) (value : String) : Compile Unit := do
+  let mut place := root
+  let mut writes := []
+  for step in steps, idx in indices, i in [:steps.size] do
+    let whole := i + 1 == steps.size && step.fields.isEmpty
+    let tmp ← if whole then pure value else freshSlot step.elem
+    unless whole do readIndexed site step.kind step.elem place idx tmp
+    let op := step.kind ++ ".exchange"
+    writes := (op,place,idx,tmp) :: writes
+    place := String.intercalate "." (tmp :: step.fields)
+  if place != value then
+    let old ← freshSlot target
+    emit site ["move",place,old]
+    emit site ["move",value,place]
+    emit site ["move",old,value]
+  for (op,dst,idx,tmp) in writes do
+    emit site [op,dst,idx,tmp,"?"]
+    unless tmp == value do emit site ["clear",tmp]
+
+/-- Generate one checked resident edit per path. The outer product stays
+    in its buffer even when a nested exchange refuses. -/
+private def storeResident (t : Token) (root : String) (path : IndexedPath)
+    (indices : Array String) (value : String) : Compile Bool := do
+  let some first := path.steps[0]? | return false
+  unless first.kind == "buffer" && (!first.fields.isEmpty || path.steps.size > 1) do return false
+  let parts := path.steps.toList.map fun step => String.intercalate "." step.fields
+  let suffix := String.intercalate "_" ((first.elem :: parts).map Identifier.component)
+  let worker ← internWorker "exchange" suffix fun name parent => do
+    let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
+    let slot := fun name ty => Source.Field.slot {name, type := some ty, live := true}
+    let tail := path.steps.extract 1 path.steps.size
+    let names := (List.range tail.size).map fun i => "index" ++ toString i
+    let fields := [slot "row" first.elem] ++ names.map (fun n => slot n "word") ++ [slot "value" path.ty]
+    let sig : Source.Signature := {entry := fields, ok := ⟨true,[]⟩, err := ⟨true,[]⟩}
+    let member := String.intercalate "." ("row" :: first.fields)
+    let body := do
+      exchangePath t.toSite member path.ty tail names.toArray "value"
+      emit t.toSite ["return","ok"]
+    let (_,compiled) ← Pass.finish body {cursor := parent.cursor, signature := sig, file := parent.file}
+    return compiled.procedureBody (Source.Declaration.worker site name.declaration sig #[])
+  -- Materialize literals and distinct actuals even if both indices coincide.
+  let args ← indices.toList.mapM fun i => do
+    let tmp ← freshWord
+    emit t.toSite ["set",tmp,i]
+    pure tmp
+  emit t.toSite (["edit.call",worker.target,root] ++ args ++ [value,"?"])
+  emit t.toSite ["clear",value]
+  return true
+
 /-- Evaluate indices before the right side. Project mutable views or copy enclosing elements
     from their current places and publish inside out, so refusal during
     descent or a nested exchange never publishes a partial element. -/
@@ -1216,19 +1323,9 @@ private def storeIndexed (t : Token) : Compile Unit := do
     accessView t.toSite root target steps (fun i _ => pure indices[i]!) true value
     emit t.toSite ["clear",value]
     return
-  let mut place := root
-  let mut writes := []
-  for step in steps, idx in indices, i in [:steps.size] do
-    let whole := i + 1 == steps.size && step.fields.isEmpty
-    let tmp ← if whole then pure value else freshSlot step.elem
-    unless whole do readIndexed t.toSite step.kind step.elem place idx tmp
-    let op := step.kind ++ ".exchange"
-    writes := (op,place,idx,tmp) :: writes
-    place := String.intercalate "." (tmp :: step.fields)
-  publishResult t.toSite place value
-  for (op,dst,idx,tmp) in writes do
-    emit t.toSite [op,dst,idx,tmp,"?"]
-    emit t.toSite ["clear",tmp]
+  if ← storeResident t root path indices value then return
+  exchangePath t.toSite root target steps indices value
+  emit t.toSite ["clear",value]
 
 /-- Indexed writes use the same bounds/refusal edge as reads. Core owns
     mutability and carrier checking for the selected byte layout. -/

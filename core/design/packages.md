@@ -163,15 +163,15 @@ fn known tag:word -> yes:word = tag in Event::*
 
 `known` accepts 32, 33, 34 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
 
-A static row can supply a whole name or part of one. For example, if the three procedures below take the same arguments, this loop expands into three direct calls guarded by their color codes.
+Inside a procedure, a static loop can visit the names of a visible code family in declaration order. The loop below expands into a direct call for each color, even when the codes are sparse.
 
 ```text
-static for name in [Red, Green, Blue]
+static for name in Color
   if tag == Color::name
     return shade_{name}(sample)?
 ```
 
-The first row selects `shade_Red` for `Color::Red`. Use braces for part of a name, as in `Color::Dark{name}`. A nested row can also take a qualified code from an outer row.
+The first row selects `shade_Red` for `Color::Red`. Use braces for part of a name, as in `Color::Dark{name}`. A nested row can also take a qualified code from an outer row. Use a list such as `[Red, Blue]` for a subset. Top-level static loops require a list.
 
 The optional trailing `lookup read_color` defines a public `fn read_color name:bytes -> tag:word` in the current namespace. It compares the complete spelling, including case, and refuses on a miss. Three byte probes select a range of names for binary search. Only declarations requesting lookup generate the private tables and [search procedure](../std/code_lookup.vive). Each generated table must fit Core's 65,536-element limit.
 
@@ -193,7 +193,7 @@ Use a `columns` line when each name has several attributes. Each following
 line supplies one name and one value per column, in declaration order.
 
 ```text
-codes Action c VIVE_CODES_ACTION lookup action
+codes Action c VIVE_CODES_ACTION lookup action by label
   columns event:u8 cost:u16 label:bytes
   Begin Event::Start 40 "begin stream"
   End   Event::Stop  12 "end stream"
@@ -204,8 +204,14 @@ fn event_for name:bytes -> code:word
   return Action_event[row]
 ```
 
-The row number is the key. In this example the rows are 0 and 1, and
-the wire codes are 32 and 255. Unsigned columns accept word literals or
+The optional `by label` selects a single `bytes` column for lookup.
+Here `action` matches `"begin stream"` and `"end stream"`. Omit `by label`
+to match `"Begin"` and `"End"`. Selected keys must be nonempty and distinct
+after decoding UTF-8 text and byte escapes. Comparison uses every byte,
+including embedded zeros, with no case folding or normalization.
+
+A group with columns uses dense row numbers. Here the rows are 0 and 1
+and the wire codes are 32 and 255. Unsigned columns accept word literals or
 visible code names and must fit their declared `u8`, `u16`, `u32` or
 `u64` width. Each becomes an indexed table named `Family_column`.
 An absent name or an out-of-range index refuses.
@@ -218,8 +224,9 @@ its exact bits and exposes a numeric constant in the C99 or C++17 macro.
 
 The C macro supplies the name, row number and all attributes. A
 `bytes` column is a C string literal, including any embedded zero bytes.
-It takes no storage in the Vive procedure. For example, a C++ caller
-can build a constant array of the labels.
+Only a selected lookup key contributes bytes to the search tables.
+Bytes columns do not generate indexed Vive tables. A C++ caller can
+build a constant array of the labels.
 
 ```cpp
 #define LABEL(name, row, event, cost, text) text,
@@ -349,18 +356,35 @@ own arithmetic too.
 
 ### Keep private state between C or C++ calls
 
-Use a leading `slots<T>` input for an unbanked procedure that returns
-the store on both ordinary exits. Residents must support disposal and
-contain no call-scoped loans. The [queue example](../tests/integration/packages/queue/)
-keeps a deque inside a private record. C++ zero-initializes a
-`vv_slot_state`, passes its address to separate push and pop operations,
-and calls `vv_slot_state_dispose` before unloading the library.
+Use a leading `edit state:slots<T>` input for an unbanked procedure.
+The store must stay live on both ordinary exits. Its residents must
+support disposal and contain no call-scoped loans.
 
-Exports built together can share a handle when their resident types
-match. Their wrappers share a private disposer that identifies the type
-within that build. Keep the handle exclusive and its storage disjoint
-from call inputs and results. After a fault, dispose the handle before
-using it again.
+For a single resident, include `slot_state` in the standard modules.
+The [queue example](../tests/integration/packages/queue/) uses a private
+constructor and editor for a record owning a deque.
+
+```vive
+fn queue(edit state:slots<Queue>, push value:word) -> out:word
+  if state.len == 0
+    state_install(edit state, new_queue()?)?
+  edit.call operate state 0 push value out ?
+```
+
+The constructor runs before `state_install`, which consumes the new
+item. If allocation fails or slot zero is occupied, installation drops
+the new item and preserves any resident. A failed initialization can
+be retried. The editor retains the resident on both ordinary exits.
+Refusal keeps edits already made and leaves the caller’s scalar result
+pointers untouched.
+
+Zero-initialize a `vv_slot_state` and pass its address to each export.
+Exports in the same build with the same resident type share a private
+disposer. Keep the handle exclusive and disjoint from inputs and results.
+Do not copy it. A fault unwinds the live owners and marks the handle
+failed. Call `vv_slot_state_dispose(&state)` to release any remaining
+storage and reset the handle, including after a fault. Dispose every
+handle before unloading its library.
 
 ## Pin a public promise
 

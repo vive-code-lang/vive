@@ -42,7 +42,7 @@ def effects (g : Checked) (summaries : Summaries) :=
 structure Linked (w : Workers) (c : Convention) (grants : Links) (name : String) (abi : LinkedWorker) : Prop where
   symbol : abi.symbol = name
   retained : abi.retained = (InputPlan.analyze w.graph).getD name []
-  readOnly : abi.readOnly = scalarPermissions w.graph w.byName[name]!
+  readOnly : abi.readOnly = scalarPermissions w.graph w.byName[name]! abi.retained
   mayFault : ∃ r, w.graph.callRestrictions [] .noFault = .ok r ∧ abi.mayFault = r.blocked.contains name
   banks : abi.banks = c.banked name
   writes : ∃ table, BankEffects.byteBankWrites w.graph w.byName c.banked = .ok table ∧

@@ -330,7 +330,7 @@ private def conditionalArms (path : String) (tokens assign : Array Token) : Exce
 
 /-- Select statically known branches and instantiate literal rows before
     allocating locals or lowering runtime control flow. -/
-partial def expandStatic (path : String) (tokens : Array Token) : Except String (Array Token) := do
+partial def expandStatic (codes : Codes) (path : String) (tokens : Array Token) : Except String (Array Token) := do
   unless tokens.any (·.text == "static") do return tokens
   let mut result := #[]
   let mut active : List (Nat × Nat) := []
@@ -352,7 +352,7 @@ partial def expandStatic (path : String) (tokens : Array Token) : Except String 
         | _ => failAt path t.toSite "S_SYNTAX" "static if expects true or false"
       pure (⟨#[],#[]⟩,at_+1,value != negated)
     else do
-      let (f,c) ← Pass.finish familyHeader {path,tokens,pos := i}
+      let (f,c) ← Pass.finish (familyHeader (some codes)) {path,tokens,pos := i}
       pure (f,c.pos,true)
     if first >= tokens.size-1 || tokens[first]!.column <= head.column || tokens[first]!.line == tokens[first-1]!.line then
       failAt path head.toSite "S_SYNTAX" "expected an indented static body"
@@ -374,7 +374,7 @@ partial def expandStatic (path : String) (tokens : Array Token) : Except String 
       result := result.push ({head with column := head.column-removed}.toSite.token "{")
       let rowTokens := template.map fun t =>
         {t with text := bindName bindings t.text, column := t.column-shift-removed}
-      let body ← expandStatic path (rowTokens.push tokens.back!)
+      let body ← expandStatic codes path (rowTokens.push tokens.back!)
       result := result ++ body.pop
       result := result.push ({head with column := head.column-removed}.toSite.token "}")
     i := stop
@@ -639,8 +639,8 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
   }
 
 def prepareBody (path : String) (tokens : Array Token) (codes : Codes) := do
-  let expanded ← expandStatic path (placeCalls tokens)
-  Layout.read path expanded codes
+  let expanded ← expandStatic codes path (placeCalls tokens)
+  layout path expanded codes
 
 def Header.expressionBody (h : Header) (path : String) (codes : Codes := {}) : Except String (Array Token) := do
   let s := h.expression[0]!.toSite

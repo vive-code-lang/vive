@@ -58,7 +58,7 @@ structure ABI (producer selected : Checked) (n : String) (q : CheckedProc) (a : 
   fp : a.fp ↔ Environment.Requires selected n 1
   parallel : a.parallel ↔ Environment.Requires selected n 2
   retained : a.retained = (InputPlan.analyze selected).getD n []
-  readOnly : a.readOnly = scalarPermissions selected selected.proceduresByName[n]!
+  readOnly : a.readOnly = scalarPermissions selected selected.proceduresByName[n]! a.retained
   mayFault : ∃ r, selected.callRestrictions [] .noFault = .ok r ∧ a.mayFault = r.blocked.contains n
   safe : ∃ r, selected.callRestrictions [] .concurrent = .ok r ∧ a.workerSafe = !r.blocked.contains n
   isolated : ∃ r, selected.callRestrictions [] .isolated = .ok r ∧ a.isolated = !r.blocked.contains n

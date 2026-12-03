@@ -569,6 +569,21 @@ def propagated_effect(work):
     assert changed["checked"] == ["touch"] and changed["refreshed_packages"] == ["forwarder@1"], changed
     after = invoke(client,cache,"interface")["optimization"]["forward"]["during"]
     assert after["writes"] == 1
+    # Reopening a refreshed body can reuse its frame. Moving it must still
+    # update the located declaration that an archive consumer opens.
+    path = client/"lib.vive"
+    forward = path.read_text()
+    sibling = forward.replace("proc forward ", "proc sibling ")
+    archive = work/"forward.vpkg"
+    for line, text in ((2, forward + sibling), (6, sibling + forward)):
+        path.write_text(text)
+        report = invoke(client,cache,"pack","--body","forward","-o",str(archive))
+        assert "forward" in report["reused"]
+        with ZipFile(archive) as z:
+            members = json.loads(z.read("interface.json"))["members"]
+            i = next(i for i, m in enumerate(members) if m["signature"]["name"] == "forward")
+            body = json.loads(z.read(f"bodies/{i}.json"))
+            assert body["decl"]["body"][0]["location"] == f"forwarder@1/lib.vive:{line}"
 
 
 def resident_queue(work):
