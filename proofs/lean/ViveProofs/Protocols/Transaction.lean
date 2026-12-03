@@ -135,6 +135,16 @@ private theorem records : History.Records runtime observe
   wait h := primitive_record h
   next h := primitive_record h
 
+theorem Journal.wait {id : Nat} (h : Journal id marks g.2.2)
+    (ran : runtime.prim op x g e = some .wait) (valid : ProtocolLibrary.World id g.2.2) :
+    Journal id (marks ++ (observe op x e).toList) g.2.2 :=
+  advance h (records.wait ran) valid
+
+theorem Journal.next {id : Nat} (h : Journal id marks g.2.2)
+    (ran : runtime.prim op x g e = some (.next arm y v)) (valid : ProtocolLibrary.World id v.2.2) :
+    Journal id (marks ++ (observe op x e).toList) v.2.2 :=
+  advance h (records.next ran) valid
+
 private def live (x : Standard.Local) : List Nat := (x.2.2.getD none).toList
 
 /-- IDs held anywhere in the linked machine, including a parked call frame
@@ -201,7 +211,7 @@ def transcript (e : Executable p) (id : Nat) (ts : List (Turn Standard.Event)) :
 def Complete (id : Nat) (marks : List Mark) : Prop :=
   marks = [.settled id .unapplied] ∨ ∃ ack, marks = [.delivered ack, .settled id .applied]
 
-private theorem Journal.complete {g : Global} (h : Journal id marks g)
+theorem Journal.complete {g : Global} (h : Journal id marks g)
     (settled : ProtocolLibrary.Settled id g) : Complete id marks := by
   obtain ⟨_, receipt, _⟩ := settled
   cases h with
@@ -209,7 +219,7 @@ private theorem Journal.complete {g : Global} (h : Journal id marks g)
   | aborted => exact Or.inl rfl
   | committed ack => exact Or.inr ⟨ack, rfl⟩
 
-private theorem Journal.empty (h : Journal id marks g) (eq : g = {}) : marks = [] := by
+theorem Journal.empty (h : Journal id marks g) (eq : g = {}) : marks = [] := by
   cases h <;> cases eq
   rfl
 
@@ -253,6 +263,11 @@ theorem transaction_history (e : Executable p) (id : Nat) (ts : List (Turn Stand
     cases rep with
     | held fit => exact journal.complete fit.2.2
 
+theorem Journal.after_loss (h : Journal id marks g) (mem : Mark.delivered false ∈ marks)
+    (done_ : Complete id marks) :
+    marks = [.delivered false, .settled id .applied] ∧ g = ⟨1,[⟨id,.finish⟩]⟩ := by
+  cases h <;> simp_all [Complete]
+
 private theorem transcript_mem (e : Executable p) {mark : Mark}
     (seen : mark ∈ transcript e id xs) (ys : List (Turn Standard.Event)) :
     mark ∈ transcript e id (xs ++ ys) := by
@@ -277,15 +292,6 @@ theorem returned_after_lost_ack (e : Executable p)
     cases h : e.grants.transaction with
     | false => simp [view.absent h] at mem
     | true => rfl
-  rcases view.terminal b x returned granted with abort | ⟨ack, finish⟩
-  · simp [abort] at mem
-  · simp [finish] at mem
-    subst ack
-    have journal := view.journal
-    rw [finish] at journal
-    refine ⟨finish, ?_⟩
-    generalize g.2.2 = tx at journal ⊢
-    cases journal
-    rfl
+  exact view.journal.after_loss mem (view.terminal b x returned granted)
 
 end ViveProofs.Protocols
