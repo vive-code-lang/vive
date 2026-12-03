@@ -39,8 +39,17 @@ private def links (claims : List String) (canonical lexical : Bool) :=
     "If the source has no finite reply, the C call runs for every instruction budget"] else claims
   if canonical then linked ++ ["The published result words form the canonical encoding of a value of the declared type"] else linked
 
+private def statusReport (call : Call schema graph root false action mode) (comparison : String) : Value :=
+  let names := if comparison == "profiles" then ["selected_iff","selected_defined"] else ["status_iff","defined"]
+  describe call comparison (proved (names.map ("ViveProofs.ABI.StatusOnly." ++ ·))
+    ["The emitted C function returns exactly the bool status of the original selected procedure, allowing different execution budgets",
+     "Success and refusal preserve the entire caller store. The call is defined at every finite budget"]
+    ["C inputs are unsigned 64-bit words. Private automatic objects are disjoint and calls are synchronous",
+     "The C toolchain implements the modeled operations, headers, macros and function attributes"])
+
 private def profileReport {schema : Schema} (w : ValueABI.Rendered.Profiled schema source root false action mode)
     (canonical lexical : Bool) : Value :=
+  if schema matches .framed _ 0 then statusReport w.cold.call "profiles" else
   let preflight := schema matches .nominal ..
   let claims := claims ++ ["The public function and its worker resolve by name in either preprocessed unit",
     "Terminating C calls and the original graph agree on status and all outputs in both profiles, allowing different budgets"]
@@ -66,10 +75,12 @@ private def report {schema : Schema} (w : Witness schema source target root fals
   let extra := if lexical then ["ViveProofs.ABI.Tuple.lexical_iff","ViveProofs.ABI.Tuple.continues_iff"] else []
   match w with
   | .direct call =>
+    if schema matches .framed _ 0 then statusReport call "direct" else
     let more := if canonical then ["ViveProofs.ABI.Tuple.direct_encoding"] else []
     describe call (if paired then "paired" else "direct") (proved (proofs ++ more ++ extra)
       (linked ++ ["The checked worker is the selected Reference procedure"]) assumes)
   | .optimized code _ =>
+    if schema matches .framed _ 0 then statusReport code.call "optimized" else
     let more := if canonical then ["ViveProofs.ABI.Tuple.optimized_encoding"] else []
     describe code.call (if paired then "paired" else "optimized")
       (proved (proofs ++ ["ViveProofs.ABI.Tuple.source_to_c","ViveProofs.ABI.Tuple.c_to_source"] ++ more ++ extra)

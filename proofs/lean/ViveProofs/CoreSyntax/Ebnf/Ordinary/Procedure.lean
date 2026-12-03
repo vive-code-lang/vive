@@ -1,0 +1,88 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Ebnf.Ordinary.Items
+import ViveProofs.CoreSyntax.Ebnf.ProcedureLine
+import ViveProofs.CoreSyntax.Ebnf.Frame
+import ViveProofs.CoreSyntax.Body.Label
+
+/-! A physical source procedure whose clauses and instructions
+    belong to the ordinary vocabulary derives from the linked
+    procedure production, including labels, newlines and end. -/
+namespace ViveProofs.CoreSyntax.Ebnf.Ordinary
+open Grammar (Rules)
+open Grammar.Rule (token ref)
+open Vive.Source (Signature Declaration Line statement)
+open Header (Name)
+
+def Admissible (s : Signature) :=
+  (∀ f ∈ s.entry, Allowed f) ∧ (∀ w ∈ s.ok.fields, ResultWord w) ∧ ∀ w ∈ s.err.fields, ResultWord w
+
+def BodyRow (g : Rules) (ws : List String) :=
+  let (mark,body) := statement ws
+  (∀ n, mark = some n → Name n) ∧ (body = [] ∨ Written g (ref "instruction") body)
+
+private def labelWords (mark : Option String) := (mark.map (· ++ ":")).toList
+
+private theorem full (h : Body.Statement ws mark body) : ws = labelWords mark ++ body := by
+  cases h with
+  | marked found => exact congrArg (· :: body) (congrArg String.mk found)
+  | _ => rfl
+
+private theorem printed (ok : ∀ n, mark = some n → Name n) : Written g (.optional label) (labelWords mark) := by
+  cases mark with
+  | none => exact Written.absent
+  | some n => exact (Written.packed ((Packed.name (ok n rfl)).seq (Packed.lit ":"))).present
+
+theorem Syntax.row (s : Syntax g) (src : BodyRow g ws) : Written g (ref "line") (ws ++ ["\n"]) := by
+  cases h : statement ws with
+  | mk mark body =>
+    rw [BodyRow,h] at src
+    have name_ := printed (g := g) src.1
+    have command : Written g (.optional (ref "instruction")) body := by
+      rcases src.2 with rfl | ok
+      · exact .absent
+      · exact ok.present
+    rw [full (Body.statement_iff.mp h),List.append_assoc]
+    exact .ref s.rules.line (name_.seq (command.seq Written.nl))
+
+theorem Syntax.body (s : Syntax g) (lines : ∀ ws ∈ rows, BodyRow g ws) : Written g block (FrameRules.block rows) := by
+  have all : ∀ ws ∈ rows.map FrameRules.printed, Written g (ref "line") ws := by
+    intro ws hit
+    obtain ⟨w,mem,rfl⟩ := List.mem_map.mp hit
+    exact s.row (lines _ mem)
+  exact Written.nl.seq ((Written.repeated all).seq ((Written.lit "end").seq Written.nl))
+
+theorem Syntax.clauses (s : Syntax g) (header : (c : Segments).Forms sig) (allowed : Admissible sig)
+    (tail_ : Written g block rest) : Written g args (c.words ++ rest) := by
+  obtain ⟨_,_,_,items,yes,no,rfl⟩ := header
+  have a := s.inputs items allowed.1
+  have b := s.outputs yes allowed.2.1
+  have d := s.outputs no allowed.2.2
+  unfold args Segments.words
+  simp only [List.append_assoc,List.cons_append]
+  exact (Written.lit "in").seq (a.seq ((Written.lit "ok").seq (b.seq ((Written.lit "err").seq (d.seq tail_)))))
+
+theorem Syntax.derives (s : Syntax g) (p : ProcedureLine) (valid : Name p.name) (spec : p.args.Forms sig)
+    (ok : Admissible sig) (lines : ∀ ws ∈ rows, BodyRow g ws) :
+    Written g (ref "procedure") (p.words "proc" ++ FrameRules.block rows) := by
+  have rest := s.clauses spec ok (s.body lines)
+  have modifiers := (Written.flag "cold" p.cold).seq ((Written.flag "deadlock_free" p.deadlockFree).seq rest)
+  have head := (Written.lit "proc").seq ((Written.name valid).seq modifiers)
+  refine .ref s.rules.procedure ?_
+  unfold ProcedureLine.words ProcedureLine.start Header.modifiers ProcedureLine.visibility
+  simp only [List.append_assoc,List.cons_append,List.nil_append]
+  exact (Written.flag "private" p.hidden).seq head
+
+def words (d : Declaration) := d.header.words ++ FrameRules.block (d.body.toList.map Line.words)
+
+theorem Syntax.physical (s : Syntax g) (prefix_ : ProcedureLine.Prefix "proc" d.header.words)
+    (read : Declaration.parseProcedure d = .ok p) (known : Name p.name) (form : Admissible p.frame)
+    (body_ : ∀ row ∈ d.body.toList, BodyRow g row.words) : Written g (ref "procedure") (words d) := by
+  obtain ⟨line,head,_,name_,_,frame⟩ := (ProcedureLine.line_iff _ (.inl rfl)).mp ⟨prefix_,read⟩
+  unfold words
+  rw [←head]
+  apply s.derives _ (name_ ▸ known) frame form
+  intro ws mem
+  obtain ⟨r,hit,rfl⟩ := List.mem_map.mp mem
+  exact body_ r hit
+
+end ViveProofs.CoreSyntax.Ebnf.Ordinary

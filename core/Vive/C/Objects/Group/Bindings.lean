@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Machine.Extents
 import Vive.C.Scalar.Invocation
+import Vive.C.Objects.Locals.Execution
 
 namespace Vive.C.Objects.Group
 open Machine (Code Slots Vars index)
@@ -8,12 +9,15 @@ open Scalar (Invocation Actual)
 
 inductive Statement where
   | atom (block : Machine.Block)
+  | local_ (block : Locals.Block)
   | call (site : Invocation)
   deriving Repr
 
 def lookup (c : Code) (pc : String) : Option Statement := do
+  let raw ← c.worker.fetch pc
+  if let some op := Locals.Parser.parse c raw then return .local_ op
   if let some b := c.fetch pc then return .atom b
-  let (site,[]) ← Scalar.Parser.invocation (← c.worker.fetch pc) | none
+  let (site,[]) ← Scalar.Parser.invocation raw | none
   return .call site
 
 structure Route where
