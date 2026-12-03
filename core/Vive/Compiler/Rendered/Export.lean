@@ -75,12 +75,13 @@ def readArtifact (source : Checked) (root : String) (output : Result C.Export)
   | .error why => throw why
   | .ok product =>
     let w ← wrapper product
-    if let .ok direct := inspectUnit source root w.adapter.target product.unit then
-      if let .ok t := types then
-        let call ← w.attach direct
+    let inspect := fun graph n => inspectBodies graph root w.adapter.target product.unit n
+    if let .ok t := types then
+      if let .ok direct := inspect source t.val then
+        let call ← w.attachUnit (direct t.property)
         return ⟨product,rfl,call.image.proc,call.image.selected,source,.direct,call,t.val,t.property⟩
-    let chain ← compose source (← optimized.get) root w.adapter.target product.unit
-    let call ← w.attach chain.image
+    let chain ← composeWith source (← optimized.get) root w.adapter.target product.unit inspect
+    let call ← w.attachUnit (chain.image chain.target.checked.typed)
     return ⟨product,rfl,chain.original,chain.selected,chain.target.graph,.optimized chain.optimization,
       call,_,chain.target.checked.typed⟩
 
