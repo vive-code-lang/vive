@@ -1,0 +1,15 @@
+module defra.doc_stream;
+pub sum Event { Row, PullError, End, Close, Drop }
+pub sum Action { Keep, CloseThenRelease, ReleaseNow }
+
+pub doc_stream_action(event: Event, has_inner: Bool) -> Action {
+    match event {
+        Row => { return Keep(); }
+        PullError => { return Keep(); }
+        Drop => { return ReleaseNow(); }
+        End => {}
+        Close => {}
+    }
+    if has_inner { return CloseThenRelease(); }
+    return ReleaseNow();
+}
