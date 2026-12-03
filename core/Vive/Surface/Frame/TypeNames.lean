@@ -42,7 +42,10 @@ def call (env : TypeNames) (target : String) : String :=
   let name := (target.splitOn "<").head!
   name ++ env.resolve (target.drop name.length)
 
-private def slot (env : TypeNames) (token : String) : String :=
+/-- Substitute a slot's type annotation. A protocol marker carries its
+    state in the same position after the colon. -/
+def slot (env : TypeNames) (token : String) : String :=
+  if token.startsWith "@" then token else
   match token.splitOn ":" with
   | [key,ty] => key ++ ":" ++ env.resolve ty
   | _ => token
@@ -60,10 +63,12 @@ def coreBody (env : TypeNames) (d : Source.Declaration) : Source.Declaration := 
     {l with content := .text words}
   return {d with body}
 
-private def signature (env : TypeNames) (frame : Source.Signature) : Source.Signature :=
-  let entry := frame.entry.map fun
-    | .slot f => Source.Field.slot {f with type := f.type.map env.resolve}
-    | other => other
+def field (env : TypeNames) : Source.Field → Source.Field
+  | .slot f => .slot {f with type := f.type.map env.resolve}
+  | other => other
+
+def signature (env : TypeNames) (frame : Source.Signature) : Source.Signature :=
+  let entry := frame.entry.map env.field
   let exit := fun (edge : Source.Exit) => {edge with fields := edge.fields.map env.slot}
   {frame with entry, ok := exit frame.ok, err := exit frame.err}
 
