@@ -140,7 +140,22 @@ private def countCase : IO Unit := do
   let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
   if (ScalarC.Workers.certify proc parsed).isOk then throw (IO.userError "validated a reversed bit scan")
 
+-- The counter can be reset on every lap, making termination depend on
+-- its input mask. Check both physical and projected control graphs.
+private def loopCase : IO Unit := do
+  let (q,w,text) ← readImage "bench/structured-loops/rounds.vive" "progress"
+  let some physical := Parser.parsePhysical text | throw (IO.userError "missing loop worker")
+  for graph in [physical,w] do
+    let apply := fun (x : Int) => graph.run graph.address 400 ⟨graph.entry,graph.storage [x]⟩
+    let .running _ := apply 0 | throw (IO.userError "loop left the resetting lap")
+    let .returned true out := apply (2^64-1) | throw (IO.userError "loop failed to return")
+    unless (out 1).bind Cell.contents == some 23 do throw (IO.userError "incorrect result after the final lap")
+  let wrong := text.replace "continue;" "goto L12;"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "missing mutated loop worker")
+  if (ScalarC.Workers.certify q parsed).isOk then throw (IO.userError "validated an early loop exit")
+
 def main : IO Unit := do
+  loopCase
   countCase
   groupCase
   selectionCase
