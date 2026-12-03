@@ -13,13 +13,19 @@ namespace Vive.Core
 
 open Check
 
+/-- An operation can use a refusal suffix. Direct control instructions
+    carry their complete set of operands, including any named targets. -/
+def Check.refusalRequest (line : Line) :=
+  match line.words with
+  | "return" :: _ | "fault" :: _ | "jump" :: _ | "branch" :: _ => false
+  | words => words.getLast? == some "?"
+
 /-- A standalone final `?` branches to an ordinary refusal. Share one return
     block, including an existing source `return err` when one is present. -/
 def Check.expandRefusals (d : Proc) : Proc := Id.run do
-  let propagates := fun (line : Line) => line.words.getLast? == some "?"
-  let some first := d.body.find? propagates | return d
+  let some first := d.body.find? refusalRequest | return d
   let target := d.body.findIdx? (·.words == ["return", "err"])
-  let body := d.body.map fun line => if propagates line then
+  let body := d.body.map fun line => if refusalRequest line then
     { line with content := line.words.dropLast ++ ["else", refusalLabel] } else line
   return { d with
     labels := (refusalLabel, target.getD d.body.size) :: d.labels
