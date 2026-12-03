@@ -287,6 +287,27 @@ same parameter types and success result as the external function. Its
 address is local to one translation unit. Recompile callers when the
 generated header changes.
 
+If a hot floating-point call stays out of line, check the caller's rounding
+and contraction settings. For a function that should follow Vive's strict
+settings, enclose its definition between `VV_IEEE_STRICT_BEGIN` and
+`VV_IEEE_STRICT_END` from `ieee.h`. These settings affect the caller's
+own arithmetic too.
+
+### Keep private state between C or C++ calls
+
+Use a leading `slots<T>` input for an unbanked procedure that returns
+the store on both ordinary exits. Residents must support disposal and
+contain no call-scoped loans. The [queue example](../tests/integration/packages/queue/)
+keeps a deque inside a private record. C++ zero-initializes a
+`vv_slot_state`, passes its address to separate push and pop operations,
+and calls `vv_slot_state_dispose` before unloading the library.
+
+Exports built together can share a handle when their resident types
+match. Their wrappers share a private disposer that identifies the type
+within that build. Keep the handle exclusive and its storage disjoint
+from call inputs and results. After a fault, dispose the handle before
+using it again.
+
 ## Pin a public promise
 
 Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees inferred for a public member. Omit `--entry` to inspect all members. Save the fields you intend to enforce in `api.json` and set `contract = "api.json"` under `[package]`. For a generic reader, the promise might be
