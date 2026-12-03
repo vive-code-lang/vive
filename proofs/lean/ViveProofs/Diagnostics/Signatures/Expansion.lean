@@ -15,7 +15,8 @@ private theorem core {base : Proc} (ok : atSource loc (ValueInputs.expand d) = .
   cases h : ValueInputs.expand d <;> simp [atSource,h,Except.mapError] at ok
   rw [ok]
 
-private theorem map_ok {spec : MapSpec} (ok : (pure (spec.elaborate name file site private_) : Result _) = .ok out) :
+private theorem map_ok {spec : MapSpec}
+    (ok : (pure {(spec.elaborate name file site private_) with sourceName := authored} : Result Proc) = .ok out) :
     NoFaultSite out := by
   cases Except.ok.inj ok
   exact mapped spec name file site private_

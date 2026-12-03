@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Optimization.Lowering
+import Vive.Compiler.Optimization.Banks
 import Vive.Compiler.Coverage.Rendered
 import Vive.Compiler.Coverage.Values
 import Vive.Core.Native.Transfers.Check
@@ -139,11 +140,30 @@ private def byValue (graph : Checked) (result : Value) : Value :=
       some (object [("procedure",encode q.decl.name),("retainedInputs",encode positions)])
   withField result "providerFacts" (encode facts)
 
+private def scheduledGraph (p q : Checked) (root : String) (error : Reference.FrameOccupancy.Composition.Failure) : Value :=
+  match Optimization.Banks.select p q root with
+  | none => unsupported p error.procedure error.pc error.reason
+  | some _ =>
+    let v := proved
+      ["Vive.Compiler.Optimization.Banks.Certificate.run","Vive.Compiler.Optimization.Banks.Certificate.budgets",
+       "Vive.Compiler.Optimization.Banks.Selected.chosen","Vive.Compiler.Optimization.Banks.Selected.callable"]
+      ["The two executable schedulers agree on the complete returned slots, memory, capabilities, protocols, bank identities, next epochs, saved words and receipts across all completed runs",
+       "The optional completed result at a prepared budget of n ticks matches that at an original budget in [n,2n]. Values are read from slots, bank metadata from rows",
+       "The selected source uses the scheduler. If the prepared caller selects the serial machine, its returned slots and memory agree with the scheduled result",
+       "For entries accepted by both host-callable checks, the actual callable interpreters have the same completed results"]
+      ["Arguments of the declared arity. Both scheduled executions use identical grants, run options, policy and initial memory"]
+    let model := if Optimization.Banks.scheduled q then "scheduler" else "serial"
+    let permit := (Capabilities.checkCallable p).isOk && (Capabilities.checkCallable q).isOk
+    let v := withField (withField v "semantics" (encode "scheduler")) "preparedSemantics" (encode model)
+    withField v "callableComparison" (encode permit)
+
+private def serial := fun (v : Value) => withField v "semantics" (encode "serial")
+
 private def optimizedGraph (p : Checked) (l : Native.Lowering) (root : String) (checks : EntryChecks p root) : Value :=
   let frames := Thunk.mk fun _ => checks.hosted.getD (checks.frame.map Reference.Interleaving.Hosted.allowProviders)
   match Optimization.inspectLowering p l root frames with
-  | .error e => unsupported p e.procedure e.pc e.reason
-  | .ok ⟨_,.exact _⟩ => proved ["Vive.Compiler.Optimization.Exact.run"]
+  | .error e => scheduledGraph p l.graph root e
+  | .ok ⟨_,.exact _⟩ => serial <| proved ["Vive.Compiler.Optimization.Exact.run"]
       ["Every completed serial execution of the selected graph corresponds in both directions to a run of the graph prepared for native lowering",
        "The return status, returned slots, final memory and provider state agree, including memory after a fault"]
       ["Identical inputs, run policy and provider relation. The comparison uses Reference execution of both graphs and erases fault text"]
@@ -160,7 +180,7 @@ private def optimizedGraph (p : Checked) (l : Native.Lowering) (root : String) (
        "The return status, public argument slots, final memory and provider state agree. Fault cleanup releases the same owners in the same order"]
       (["Typed inputs and the same run policy and provider relation. The comparison uses Reference execution of both graphs and erases fault text"]
         ++ inputs)
-    if retention then byValue p result else result
+    serial (if retention then byValue p result else result)
 
 private def cancellation (graph : Checked) (root : String) (units : Products) : List (String × Value) :=
   if !Native.Mask.required graph then [] else

@@ -48,13 +48,17 @@ def Invoked (p : Checked) (oracle : Provider.Oracle σ) (e : Env) (host : σ)
     (dst : Target) (args : Cells) (result : Stop) (m : Memory) (next : σ) : Prop :=
   dst.invoke p e.policy oracle (e.slots args) e.mem host result m next
 
-theorem invoked_at (found : findProc p name = .ok callee) :
-    Invoked p oracle e host (target name callee) args result m next ↔
-      Provider.Invocation p e.policy oracle callee (e.slots args) e.mem host result m next := by
+theorem invoke_at (found : findProc p name = .ok callee) :
+    (target name callee).invoke p policy oracle args before host result m next ↔
+      Provider.Invocation p policy oracle callee args before host result m next := by
   unfold target
   split
-  · rename_i sym ext; simp [Invoked,Target.invoke,Provider.Invocation,ext]
-  · simp [Invoked,Target.invoke,found]
+  · rename_i sym ext; simp [Target.invoke,Provider.Invocation,ext]
+  · simp [Target.invoke,found]
+
+theorem invoked_at (found : findProc p name = .ok callee) :
+    Invoked p oracle e host (target name callee) args result m next ↔
+      Provider.Invocation p e.policy oracle callee (e.slots args) e.mem host result m next := invoke_at found
 
 /-- The reply obligations concern invocations made with the actual
     preceding inputs and host state. The predicate also holds for a

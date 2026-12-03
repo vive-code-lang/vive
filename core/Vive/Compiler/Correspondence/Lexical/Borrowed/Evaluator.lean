@@ -14,6 +14,7 @@ private def observed (f : Driver) : Behavior := fun n xs m v s => ∃ log, f n x
 def responder (p : Program) (next : Driver) (d : Definition) (env : Roots) : Handler :=
   fun req args mem => do
     match req with
+    | .launch g n => return (Task.answer (p.grant g n),mem)
     | .access name kind => return kind.apply (← env name) mem args
     | .procedure n ls =>
       let k ← d.resolve n
@@ -24,6 +25,7 @@ def responder (p : Program) (next : Driver) (d : Definition) (env : Roots) : Han
 private theorem responds {p : Program} : answers (p.responder next d env) e a b ↔ p.reply (observed next) d env e a b := by
   rcases e with ⟨req,args,val⟩
   cases req with
+  | launch g n => simp [answers,responder,reply,eq_comm]
   | access name kind =>
     cases h : env name <;> simp [answers,responder,reply,h]
   | procedure name ls =>
@@ -80,7 +82,7 @@ private theorem answer {p : Program} (src : p.reply p.eventually d env e a b) :
     stable (fun k => answers (p.responder (p.evaluate k) d env) e a b) := by
   rcases e with ⟨req,args,out⟩
   cases req with
-  | access n op => exact ⟨0,fun _ _ => responds.mpr src⟩
+  | launch _ _ | access _ _ => exact ⟨0,fun _ _ => responds.mpr src⟩
   | procedure n ls =>
     obtain ⟨_,_,_,s,f,g,log,k,run⟩ := src
     exact ⟨k,fun _ big => responds.mpr ⟨_,_,_,s,f,g,log,run _ big⟩⟩

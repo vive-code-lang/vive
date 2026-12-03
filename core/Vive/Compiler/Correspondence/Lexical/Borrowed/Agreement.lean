@@ -34,17 +34,20 @@ theorem Family.estimates {b : Family} (h : includes r b.program.produces) :
   · exact ⟨Program.forward h src.1,src.2⟩
   · exact src
 
-theorem Family.Closed.agree {b : Family} (ok : b.Closed) (runs : entails calls (actual b.graph policy oracle))
+theorem Family.Closed.agree {b : Family} (ok : b.Closed) (permit : b.program.agrees policy) (runs : entails calls (actual b.graph policy oracle))
     (routes : Routes.Transparent b.routes b.graph policy oracle calls)
     (upper : entails calls b.correct) (lower : b.offers calls r) :
     Agreement (b.imports d) b.graph policy oracle calls (b.accepts d ctx oracle calls r) ctx where
   exits := fun imp ran => by
     obtain ⟨_,_,_,_,_,_,rfl⟩ := ok.imported imp
     exact Routes.returned runs ran
-  routes := fun imp => by
-    obtain ⟨_,_,_,_,_,_,rfl⟩ := ok.imported imp
-    exact routes
+  routes := routes
   runs := runs
+  launch := by
+    intro _ g n v a z
+    change b.program.grant = _ at permit
+    cases a; cases z
+    simp [Family.accepts,keepHost,Program.reply,permit,Offered,Family.imports,and_assoc]
   access := by
     intro name op v args a z value held
     simp [Family.accepts,keepHost,Program.reply,held,Offered,Family.imports]
