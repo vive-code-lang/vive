@@ -52,7 +52,13 @@ structure Obligation where
 def Obligation.terminal (o : Obligation) : Option Duty :=
   o.finish.map fun finish => ⟨o.owner,finish,o.policy.getD .keep⟩
 
+inductive Counts where
+  | expanded
+  | phases
+  deriving BEq
+
 structure State where
+  counts : Counts := .expanded
   records : List Core.Record := []
   grants : Surface.SiteMap Grant := {}
   residents : List Resident := []
