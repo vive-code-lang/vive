@@ -449,6 +449,28 @@ requests `2^64 − 1` words and takes the refusal exit on 32-bit and
 64-bit targets. Literal indices in the following stores and loads
 are valid C expressions even when the target cannot allocate the array.
 
+`nativeCompaction` counts the ordinary cursor instructions across the
+selected workers. Try `./dev coverage core/spec/examples/compaction-finish.vive main`.
+The first read removes 41 and leaves a gap ahead of 42. Immediate close
+refuses because the gap separates the kept prefix from unread elements.
+Finishing moves 42 into the gap and transfers the same allocation.
+[Example](../spec/examples/compaction-finish.vive) · [Library loop](../std/compaction.vive)
+
+The reader parses each instruction in every argument layout, including
+its element type, slot expressions, guard and jumps. At a reachable
+instruction with matching incoming operands, the C transfer agrees with
+the Reference step on refusal, the transferred value, the live regions
+and the backing identity. The model allows arbitrary contents in the
+gap and spare capacity. An omitted guard follows from a prior length
+test, an available hole or exhaustion of the unread region. When the
+allocation fits the target's `size_t`, the updates avoid wraparound and
+the accessed element fits inside the allocation. The caller supplies
+valid typed storage, disjoint homes for the move and a matching element
+representation. The C toolchain supplies the indicated assignment or
+byte copy. The proof applies before the enclosing worker combines
+instructions and simplifies control flow.
+[Reader](../Vive/C/Compaction/Parser.lean) · [Storage model](../Vive/C/Compaction/Storage.lean) · [Instruction proof](../../proofs/lean/ViveProofs/Renderer/Compaction/Statements.lean)
+
 `nativeTagDecisions` counts fixed variant tests in the ordinary
 instruction plans. Each selected tag decides whether to copy the payload
 or take the refusal edge. The proof follows the set of possible tags through
