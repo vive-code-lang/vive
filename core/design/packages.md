@@ -205,8 +205,11 @@ caller's include path, or use `VIVE_INCLUDE_DIRS` from the staged package.
 A function-like macro routes `vive_scale(x, &result)` to a private
 `static inline` implementation. The host compiler decides whether to inline
 the call. `&vive_scale` and `(vive_scale)(x, &result)` use the external
-symbol, which remains in the library. Recompile callers when the generated
-header changes.
+symbol, which remains in the library. Use `VIVE_INLINE_FN(vive_scale)` to
+pass the local function to a C++ template or a C callback. It has the
+same parameter types and success result as the external function. Its
+address is local to one translation unit. Recompile callers when the
+generated header changes.
 
 ## Pin a public promise
 

@@ -383,7 +383,7 @@ def render (recipe : Recipe) : Result NativeProduct := do
       let localUnit ← l.render (wrappers := [localEntry.code])
       -- Redirect direct calls only. Taking the address still names the external ABI.
       pure (wrapper.publicHeader ++ Native.exportHeader l.fpEnvironment ++ "\n" ++
-        s!"#define {symbol}(...) {embeddedPrefix symbol}entry(__VA_ARGS__)\n" ++ localUnit.render)
+        s!"#define {symbol}(...) VIVE_INLINE_FN({symbol})(__VA_ARGS__)\n" ++ localUnit.render)
     else pure wrapper.publicHeader
     pure ([wrapper.code], some header)
   else do

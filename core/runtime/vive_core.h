@@ -57,6 +57,9 @@ static inline void vv_slot_state_dispose(vv_slot_state *state) {
     *state = empty;
 }
 
+/* Typed, translation-unit-local entry for a selected package export. */
+#define VIVE_INLINE_FN(symbol) vv_inline_##symbol
+
 #ifdef __cplusplus
 #define VV_RESTRICT __restrict
 #define VV_LITERAL(T) T

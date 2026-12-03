@@ -1002,6 +1002,12 @@ fn ambient_bits a b -> bits
     client = app / "client.c"
     client.write_text("""#include "api.h"
 #include <fenv.h>
+#ifdef __cplusplus
+template<auto f> uint64_t scaled(uint64_t x) {
+    uint64_t y;
+    return f(x, &y) ? y : 0;
+}
+#endif
 int main(void) {
     uint64_t q = 42, r = 43;
     vv_obj_Key key[2], rows[2], dst_key;
@@ -1024,6 +1030,7 @@ int main(void) {
     if (!vive_ratio(5, 2, &q, &r) || q != EXPECT || r != 1) return 2;
 #ifdef EXTERNAL
     if (!(&vive_ratio)(5, 2, &q, &r) || q != EXPECT || r != 1) return 3;
+    if (scaled<VIVE_INLINE_FN(vive_scale)>(5) != 2 * EXPECT + 1) return 11;
 #endif
     volatile uint32_t one = 0x3f800000, half_ulp = 0x33800000;
     uint32_t bits;
