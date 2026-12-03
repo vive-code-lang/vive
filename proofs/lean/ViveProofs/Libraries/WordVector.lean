@@ -1,0 +1,5 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.WordVector.Read
+import ViveProofs.Libraries.Module
+
+/-! Functional contracts for the declared word-vector interface. -/
