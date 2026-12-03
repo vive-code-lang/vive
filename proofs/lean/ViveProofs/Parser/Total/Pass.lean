@@ -71,7 +71,7 @@ def After (base : Cursor) (p : Parse α) := ∀ s, Span base s → Preserves p s
 
 /-- Looping again requires a strictly smaller remaining input. -/
 def Shortens (p : Parse (ForInStep α)) :=
-  ∀ s a t, Terminal s.tokens → Reads p s (.yield a) t → remaining t < remaining s
+  ∀ s a t, EndMarker s.tokens → Reads p s (.yield a) t → remaining t < remaining s
 
 namespace After
 
@@ -142,7 +142,7 @@ theorem syntaxError (tok : Token) (msg : String) : After base (Vive.Surface.synt
   error tok _ msg (by unfold Code; simp)
 
 private theorem run {step : β → Parse (ForInStep β)} (each : ∀ x, After base (step x))
-    (less : ∀ x, Shortens (step x)) (term : Terminal base.tokens) (before : Span base s) (x) :
+    (less : ∀ x, Shortens (step x)) (term : EndMarker base.tokens) (before : Span base s) (x) :
     Preserves (Pass.Recursion.loop step x) s := by
   rw [Pass.Recursion.loop]
   have ok := each x s before
@@ -156,7 +156,7 @@ private theorem run {step : β → Parse (ForInStep β)} (each : ∀ x, After ba
 termination_by remaining s
 
 theorem loop (step : β → Parse (ForInStep β)) (x) (each : ∀ x, After base (step x))
-    (less : ∀ x, Shortens (step x)) (term : Terminal base.tokens) : After base (Pass.Recursion.loop step x) :=
+    (less : ∀ x, Shortens (step x)) (term : EndMarker base.tokens) : After base (Pass.Recursion.loop step x) :=
   fun _ before => run each less term before x
 
 end After

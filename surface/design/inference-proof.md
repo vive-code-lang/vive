@@ -221,8 +221,16 @@ the published frame and preserve every legal interval previously
 admitted. The same comparison enforces the ordinary member obligations.
 [Manifest replacement](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Promises.lean)
 
-The declaration text is the authored Unicode slice from its first token
-to the end of its last token, enclosed in a module declaration.
+`Parser.Declarations.Document.window` proves that the parser records
+the visibility keyword and final closing brace of each public statement
+function at ordered positions in the original lexer stream. The text
+between those tokens includes all whitespace, comments and multibyte
+characters in the authored declaration. `Package.parsed_payload` proves
+that extracting this slice always succeeds after parsing a supported
+declaration. The required payload encloses it in a module declaration.
+`Package.Required.window` identifies the corresponding window when
+loading a required row. [Ordered lexemes](../../proofs/lean/ViveProofs/Grammar/Lexer/Windows.lean) · [Parser endpoints](../../proofs/lean/ViveProofs/Parser/Declarations/Ranges.lean) · [Package window](../../proofs/lean/ViveProofs/Inference/Package/Spans.lean)
+
 `Text.Document.Indexed.offset_iff` proves that lookup by line and
 column inverts advancing the lexer through the preceding characters.
 `Indexed.byteOffset` gives the UTF-8 width of that prefix, and
@@ -461,6 +469,19 @@ a coherent name table containing the input modules under their origins.
 modules with distinct origins in an existing coherent scope.
 [Package resolver](../../proofs/lean/ViveProofs/Effects/Package/Completeness.lean) ·
 [Package registry](../../proofs/lean/ViveProofs/Effects/Package/Registry.lean)
+
+The logical package header stores an ordered effect array for each
+public member. `Transport.public_roundtrip` proves that a successful
+import of this header recovers the member’s visibility, physical symbol,
+and exact effect names under its original key. `Transport.original`
+identifies the source of each unhidden imported member.
+`Transport.query` follows the package’s own header in the logical
+module map through a successful signature query. Its compact report
+contains the array for a nonempty bound and omits the field for an
+empty one. `Transport.query_alias` traces the compact field to the
+public terminal of a listed forwarding declaration.
+[Header transfer](../../proofs/lean/ViveProofs/Effects/Package/Transport.lean) ·
+[Compact query](../../proofs/lean/ViveProofs/Effects/Package/Query.lean)
 
 The [annotation reader](../../proofs/lean/ViveProofs/Parser/Declarations/Effects.lean)
 accepts omission, `!{}` and `!{spawn}`, retaining the source location of

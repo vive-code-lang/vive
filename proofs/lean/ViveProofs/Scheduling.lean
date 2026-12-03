@@ -2,7 +2,7 @@
 import ViveProofs.Surface.Frontend
 import ViveProofs.Scheduling.Scope.Usage.Source
 import ViveProofs.Scheduling.Workers
-import ViveProofs.Scheduling.Admission.Fixed
+import ViveProofs.Scheduling.Admission
 import ViveProofs.Scheduling.Lexical.Source
 import ViveProofs.Scheduling.Fault
 import Vive.Compiler.Correspondence.Scheduling
