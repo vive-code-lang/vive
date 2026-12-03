@@ -63,10 +63,11 @@ structure CountLoop where
   limit : String
   index : String
   test : String
-  body : String
+  body : Option String
   advance : String
   stop : String
   item : Option (RangeItem String)
+  tables : Option (String × String)
   deriving Repr
 
 structure Observed where

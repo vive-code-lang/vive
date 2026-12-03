@@ -76,9 +76,7 @@ private theorem progress (proof : Valid r p start.size) (history : Records r p d
       sequence.append trace,arrive state⟩
   | transfer _ local_ ran ih =>
     obtain ⟨width,phase,cur,path,sequence,holds⟩ := ih
-    obtain ⟨_,_,_,_,_,_,_,idx,bound⟩ := proof.reserved
-    have kept := Bool.and_eq_true_iff.mpr ⟨privateWord.stable idx local_,privateWord.stable bound local_⟩
-    exact ⟨(size ran).trans width,phase,cur,path,sequence,r.tracks_stable holds ran kept⟩
+    exact ⟨(size ran).trans width,phase,cur,path,sequence,r.tracks_stable holds ran (proof.local_keeps local_)⟩
 
 /-- Every marked source history is a legal series of range activations.
     Apply `Chain.ordered` to an interrupted activation or `Chain.exactly`

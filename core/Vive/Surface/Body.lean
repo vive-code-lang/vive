@@ -450,7 +450,7 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
       if (← get).observed.isSome then
         Observe.predicate "<" i bound (.condition (.result execute stop))
         modify fun st => {st with observed := st.observed.map fun o =>
-          {o with counts := o.counts.push ⟨t,"0",bound,i,test,execute,step,stop,none⟩}}
+          {o with counts := o.counts.push ⟨t,"0",bound,i,test,some execute,step,stop,none,none⟩}}
       emit s ["lt",i,bound,"->",execute,stop]; mark s execute
       let before := (← get).bounds.afterWrite
       modify fun b => {b with bounds := before}

@@ -1275,6 +1275,10 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
         let head ← freshLabel
         let stop ← freshLabel
         let advance ← freshLabel
+        if (← get).observed.isSome then
+          modify fun st => {st with observed := st.observed.map fun o =>
+            {o with counts := o.counts.push ⟨index,row,end_,i,head,none,advance,stop,
+              some (.index value), some (offsets,table.text)⟩}}
         mark s head; emit s ["lt",i,end_,"else",stop]
         emit s ["set",value,i]; emit s ["call",table.text,value,"?"]
         let outer := (← get).loopTargets
@@ -1309,7 +1313,7 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
         let item := if indexed then RangeItem.index visible
           else if span then .word visible lower else .byte visible lower
         modify fun st => {st with observed := st.observed.map fun o =>
-          {o with counts := o.counts.push ⟨index,first,upper,i,test,body,advance,stop,some item⟩}}
+          {o with counts := o.counts.push ⟨index,first,upper,i,test,some body,advance,stop,some item,none⟩}}
       emit s ["set",i,first]
       mark s test; emit s ["lt",i,upper,"->",body,stop]
       mark s body
