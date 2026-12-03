@@ -191,6 +191,11 @@ private def exercise : Result Unit := do
     unless (← readArg slots (.reg 1)) == 713 && m.held == 0 && m.released == #[0] && slots[2]!.isNone do
       throw "channel receive or nested worker release failed"
   hosted (← Vive.Compiler.fromSource (include_str "handoff.vive")) "main"
+  let forced ← Vive.Compiler.fromSource (include_str "../bench/native/idle-failure.vive")
+  whole forced "main"
+  let (true,out,_) ← run forced "main" #[none,none] {} false none | throw "unconditional launch refused"
+  unless (← readArg out (.reg 0)) == 15 && (← readArg out (.reg 1)) == 25 do
+    throw "unconditional join lost work on a sibling refusal"
   let p ← Vive.Compiler.fromSource results
   for q in ["outcomes","sum_byte","sum_point"] do whole p q
   site p "outcomes"
