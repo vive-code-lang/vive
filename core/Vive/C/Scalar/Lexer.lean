@@ -48,7 +48,8 @@ private def reserved : List String := [
   "float","for","goto","if","inline","int","long","register","restrict","return","short","signed",
   "sizeof","static","struct","switch","typedef","union","unsigned","void","volatile","while",
   "_Alignas","_Alignof","_Atomic","_Bool","_Complex","_Generic","_Imaginary","_Noreturn",
-  "_Static_assert","_Thread_local","bool","true","false","NULL","INT64_C","UINT64_C"]
+  "_Static_assert","_Thread_local","bool","true","false","NULL","INT64_C","UINT64_C","UINT16_MAX",
+  "vv_select","vv_word_min","vv_word_max"]
 
 /-- Name tokens include C keywords. Only unreserved names name objects. -/
 def identifier (s : String) : Bool :=

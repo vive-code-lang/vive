@@ -1,11 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Segment
+import Vive.Compiler.Correspondence.Lexical.Target
 
 /-! Physical representations of lexical bindings at a statement boundary.
     Shadowed variables retain their original homes until the inner scope
     ends. Each reachable value belongs to its own declared domain. -/
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.IR Core.Reference
+
+def verifyAll {P : α → Prop} (check : (x : α) → Result (PLift (P x))) :
+    (xs : List α) → Result (PLift (∀ x ∈ xs, P x))
+  | [] => .ok ⟨by simp⟩
+  | x::xs => do
+    let p ← check x
+    let q ← verifyAll check xs
+    return ⟨List.forall_mem_cons.mpr ⟨p.down,q.down⟩⟩
 
 structure Home where
   arg : Arg

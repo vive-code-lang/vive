@@ -1,0 +1,151 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Scalars
+import Vive.Compiler.Correspondence.Framed.CallResults
+
+/-! A condition may produce a word or feed a control-flow edge.
+    Its two continuations describe the enclosing short-circuit context. -/
+namespace Vive.Compiler.Correspondence.Framed
+open Surface (Expr Token Site Comparison)
+
+abbrev Route := Surface.Frame.BooleanContext String
+
+def successors : Route → String × String
+  | .result yes no => (yes, no)
+  | .negate outer => (successors outer).swap
+  | .both rhs outer => (rhs, (successors outer).2)
+  | .either rhs outer => ((successors outer).1, rhs)
+
+def Input.word (x : Input) : Read String :=
+  x.eval none >>= boolWord x.term.site
+
+private def Input.signed (x : Input) (other : Expr) (dst : Option String) : Read String := do
+  if let some lit := negative? x.term then
+    if (← fixedDestination? dst).isSome || (← fixed (← typeFor other)) then return lit
+  x.word
+
+def Input.pair (a b : Input) (dst : Option String := none) : Read (String × String) := do
+  let held ← holdBefore a.term (← a.signed b.term dst) b.term
+  let y ← b.signed a.term dst
+  consumes [held]
+  return (held.saved, y)
+
+def inputWords (xs : List Input) : Read (List String) := do
+  let mut remaining := xs.countP fun x => mayWrite x.term
+  let mut reads := #[]
+  for x in xs do
+    if mayWrite x.term then remaining := remaining - 1
+    reads := reads.push (← hold x.term (← x.word) (remaining != 0))
+  consumes reads.toList
+  return reads.toList.map (·.saved)
+
+def assignBool (site : Site) (dst : Option String) (b : Bool) : Read String := do
+  if let some d := dst then
+    if (← typeOf d) == some "bool" then
+      effect site "bool-set" [d, toString b]
+      return d
+  put site dst (if b then "1" else "0")
+
+abbrev Decision := Route → Read Unit
+
+def alternatives (site : Site) (test : Decision) (yes no : Read String) : Read Unit := do
+  let a ← label
+  let b ← label
+  let join ← label
+  test (.result a b)
+  mark site a
+  discard yes
+  goto site join
+  mark site b
+  discard no
+  mark site join
+
+def materialize (site : Site) (test : Decision) (dst : Option String) : Read String := do
+  let out ← result dst
+  alternatives site test (assignBool site (some out) true) (assignBool site (some out) false)
+  return out
+
+def predicate (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (negate := false) : Read Unit := do
+  for x in [lhs, rhs] do
+    unless x.toNat?.isSome || (← typeOf x) == some "word" do return
+  let s ← get
+  let p := Surface.Frame.Predicate.mk operator negate lhs rhs s.program.commands.size route
+  set {s with program := {s.program with predicates := s.program.predicates.push p}}
+
+structure Test where
+  site : Site
+  written : String
+  cmp : Comparison
+  lhs : String
+  rhs : String
+
+def Test.nonzero (input : Input) : Read Test :=
+  return ⟨input.term.site, "!=", ⟨.eq, false, true⟩, ← input.word, "0"⟩
+
+def Test.route (test : Test) (ctx : Route) : Read Unit := do
+  let (yes, no) := successors ctx
+  let (op, x, y) ← operands test.site test.cmp test.lhs test.rhs
+  predicate test.written test.lhs test.rhs (.condition ctx)
+  let (first, second) := if test.cmp.reversed then (no, yes) else (yes, no)
+  effect test.site op [x, y] (.branch first second)
+
+def Test.select (test : Test) (dst : Option String) (yes no : Nat) : Read String := do
+  let out ← result dst
+  let (op, x, y) ← operands test.site test.cmp test.lhs test.rhs
+  let (pass, fail) := if test.cmp.reversed then (no, yes) else (yes, no)
+  predicate test.written test.lhs test.rhs (.select out yes no)
+  if op == "str-eq" then
+    let eq : Decision := fun ctx =>
+      let (yes, no) := successors ctx
+      effect test.site op [x, y] (.branch yes no)
+    alternatives test.site eq (put test.site (some out) (toString pass)) (put test.site (some out) (toString fail))
+    return out
+  effect test.site ("select." ++ op) [out, x, y, toString pass, toString fail]
+  return out
+
+/-- Three observations of one source expression. The literal arms of an
+    if-expression can be selected by its predicate in a single action. -/
+structure Term extends Input where
+  test : Read Test
+  branch : Decision
+
+def scalar (e : Expr) (eval : Option String → Read String) : Term :=
+  let input := Input.mk e eval none
+  let test := Test.nonzero input
+  ⟨input, test, fun ctx => do (← test).route ctx⟩
+
+def decision (e : Expr) (branch : Decision) : Term :=
+  {scalar e (materialize e.site branch) with branch}
+
+def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : Term :=
+  let test : Read Test := do
+    let (x, y) ← a.pair b
+    return ⟨token.toSite, token.text, cmp, x, y⟩
+  let branch := fun ctx => do (← test).route ctx
+  let eval := fun dst => do
+    if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site branch dst
+    (← test).select dst 1 0
+  ⟨⟨e, eval, none⟩, test, branch⟩
+
+def negation (e : Expr) (arg : Term) : Term :=
+  let branch := fun ctx => arg.branch (.negate ctx)
+  let eval := fun dst => do
+    if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site branch dst
+    let zero := Test.mk e.site "==" ⟨.eq, false, false⟩ (← arg.toInput.word) "0"
+    zero.select dst 1 0
+  {scalar e eval with branch}
+
+def shortCircuit (e : Expr) (both : Bool) (a b : Term) : Term :=
+  decision e fun ctx => do
+    let next ← label
+    a.branch (if both then .both next ctx else .either next ctx)
+    mark e.site next
+    b.branch ctx
+
+def conditional (site : Site) (test : Term) (yes no : Input) (dst : Option String) : Read String := do
+  let out ← result dst
+  if let (.literal _ a, .literal _ b) := (yes.term, no.term) then
+    return ← (← test.test).select (some out) a b
+  alternatives site test.branch (yes.eval (some out)) (no.eval (some out))
+  return out
+
+end Vive.Compiler.Correspondence.Framed

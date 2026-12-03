@@ -4,6 +4,7 @@ import Vive.Core.Reference.Interleaving.Authority.Hosted
 import Vive.Core.Reference.Interleaving.UnwindProof
 import Vive.Core.Reference.FrameOccupancy.Arena.Visits
 import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Execution
+import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Execution
 
 /-! Progress of the initialized scheduler. Every finite prefix has a
     next transition for every tick and launch choice. An explicit wait
@@ -110,5 +111,21 @@ theorem linear (scope : Ownership.Arena.Certificate src p name) (law : Ownership
   apply ok.progress accepts
   intro _ _ _ _ ran _ _ _
   exact (law.parallel (w := (boot scope.root args mem).2) typed closed answers accounted funds ran).1.visits law.control
+
+/-- An open arena requires authorization only for the supplied views and
+    tickets. Each successful prefix derives the live reservation ledger
+    for the next selected worker, including two views of the same pool. -/
+theorem «scoped» (scope : Ownership.Arena.Certificate src p name) (law : Ownership.Arena.Scoped.Certificate scope)
+    (ok : Certificate src p scope.root scope.names) (typed : FrameOccupancy.Composition.Inputs p.records scope.root.decl args)
+    (answers : Hosted.Respondent p scope.names driver) (accepts : Accepts p scope.names driver)
+    (available : Ownership.Arena.Scoped.Available tags scope.root.decl args mem)
+    (store : Ownership.Arena.Valid p.records tags mem) (accounted : Hosted.Accounted driver p bond)
+    (funds : Asset.capacity.frame args + bond host .capacity + pending .capacity mem ≤ mem.held) :
+    Progress p cfg policy scope.root args mem driver host admit := by
+  apply ok.progress accepts
+  intro _ _ _ _ ran _ _ _
+  obtain ⟨_,_,_,live,_⟩ := law.authorized (w := (boot scope.root args mem).2) typed available.initial
+    store answers accounted funds ran
+  exact live.forest.visits law.control
 
 end Vive.Core.Reference.Interleaving.Runnable

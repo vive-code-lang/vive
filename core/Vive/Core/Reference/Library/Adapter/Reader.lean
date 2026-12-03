@@ -69,6 +69,14 @@ private def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
     let ⟨ok,eq⟩ ← r.cmp f a b
     return ⟨ok,s,m,fun x => by
       simp only [runOp,Env.arg _ h,Env.arg _ g,eq x,bind,Except.bind,pure,Except.pure]⟩
+  | .select f dst lhs rhs yes no =>
+    let ⟨a,h⟩ ← number s lhs
+    let ⟨b,g⟩ ← number s rhs
+    let ⟨ok,eq⟩ ← r.cmp f a b
+    let ⟨value,hit⟩ ← number s (if ok then yes else no)
+    return ⟨true,s.set! dst (.word value),m,fun x => by
+      simp only [runOp,Env.arg _ h,Env.arg _ g,eq x,Env.arg _ hit,Env.put,Env.value,
+        bind,Except.bind,pure,Except.pure]⟩
   | .bin f dst lhs rhs =>
     let ⟨a,h⟩ ← number s lhs
     let ⟨b,g⟩ ← number s rhs
@@ -137,8 +145,8 @@ end Reader
     Private locals are intentionally outside the caller's contract. -/
 structure CheckedReturn (e : World I W V) (p : Checked) (q : CheckedProc)
     (args out : Template W V) (ok guardOnly : Bool) (start final : Nat) where
-  steps : Nat
-  executes : ∀ x, Returns p (e x).policy steps (entry e q args x)
+  cost : Cost
+  executes : ∀ x, Returns p (e x).policy (cost.bound (e x).units) (entry e q args x)
     ((e x).memory start) ok ((e x).slots out) ((e x).memory final)
   preflight : guardOnly = true → ∀ x, Preflight (e x).policy (entry e q args x) ((e x).memory start)
 
@@ -148,7 +156,7 @@ structure CheckedReturn (e : World I W V) (p : Checked) (q : CheckedProc)
   let answer ← r.summarize? q args start
   if h : answer.ok = ok ∧ answer.final = final ∧ answer.out.toList.take out.size = out.toList ∧
       (guardOnly = true → answer.guardOnly = true) then
-    return ⟨answer.steps,fun x => by
+    return ⟨answer.cost,fun x => by
       obtain ⟨s,ran,prefix_⟩ := answer.returns x
       exact ⟨s,by rwa [h.1,h.2.1] at ran,(e x).truncate h.2.2.1 prefix_⟩,
       fun g => answer.preflight (h.2.2.2 g)⟩

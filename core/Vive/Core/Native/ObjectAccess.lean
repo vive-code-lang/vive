@@ -31,9 +31,9 @@ def render (e : Emitter) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Stateme
     let .view _ elem := ty | throw "expected typed view"
     let t := e.layout.ctype elem
     let test := s!"{a off} > {r src}.len || {a count} > ({r src}.len - {a off}) / sizeof({t})" ++
-      s!" || ({a count} && (uintptr_t)({r src}.data + {a off}) % _Alignof({t}))"
+      s!" || ({a count} && (uintptr_t)({r src}.data + {a off}) % alignof({t}))"
     let data := s!"({a count} ? {r src}.data + {a off} : {r src}.data)"
-    return reject test ++ r dst ++ " = (" ++ e.layout.ctype ty ++ "){" ++ data ++ ", " ++ a count ++ "}; " ++ go yes
+    return reject test ++ r dst ++ " = VV_LITERAL(" ++ e.layout.ctype ty ++ "){" ++ data ++ ", (size_t)" ++ a count ++ "}; " ++ go yes
   | .read dst src index shape =>
     let ty := e.layout.ctype (← e.typeAt dst)
     let validate := checks shape "value" "valid = false;" (raw := true)

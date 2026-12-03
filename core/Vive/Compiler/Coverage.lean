@@ -7,6 +7,7 @@ import Vive.Core.KeyLower
 import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
+import Vive.Compiler.Coverage.Public
 import Vive.Compiler.Coverage.Libraries
 import Vive.Compiler.Coverage.Protocols
 
@@ -199,6 +200,7 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
       (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
       executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog ++
+      (renderedExport p graph target checks.types).toList.map ("renderedExport", ·) ++
       (librarySemantics graph target).toList.map ("librarySemantics", ·) ++
       correspondence.claims graph named target checks ++ protocolReports graph name ++
       waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)

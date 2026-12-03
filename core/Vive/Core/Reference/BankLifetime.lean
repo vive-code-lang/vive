@@ -1,0 +1,45 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.BankLifetime.Single
+import Vive.Core.Reference.BankLifetime.Receipts
+
+/-!
+# Retained locators and the Core scheduler
+
+VC-006 gives a weak locator meaning through a realm and a current owner.
+`BankLifetime.capture` observes the same physical row that `runBank`
+passes to `System.exec`. `has_iff` recovers the actual slot, token and
+array needed by the ordinary instructions. The realm comes from the
+observer. Access rights still come from the checked operation.
+
+`Issuer.issued` relates a concrete allocation to its bank generation
+and the scheduler's receipt table. `Locates.move` follows that identity
+to its new slot. `Locates.store`, `Locates.reserve` and `Payload.step`
+describe the array and extent after an edit. `Retired.reuse` applies to
+a generation strictly below the bank's next cursor. The relation
+`Issued.past` establishes this premise for scheduler allocations.
+
+`Single.Program` checks the direct instructions and branch targets of
+one procedure. `Single.Program.prefix` starts with a host frame that has
+no unstamped top-level owners and with disjoint argument and private
+bank names. At any successful schedule prefix, `Single.Prefix.identity`
+proves that another resolution of a captured locator reaches its original
+token with at least its original extent. `Single.Prefix.release` rules
+out all later resolutions after the corresponding release. The profile
+includes loops, copies, views, save/restore and protocol waits.
+
+`Linked.Covered.prefix` establishes the same invariant from the actual
+scheduler boot for a linked graph, including nested calls, prepared
+windows and joined workers. The analysis checks branch targets,
+whole-slot transfers, callee arities and the instructions that produce
+top-level owners. Forwarding a position removes its bank from the
+parked caller's inventory until return. Private locals receive disjoint
+ranges of names from the shared cursor.
+
+`Linked.Session.through` says that two successful observations of
+one locator imply continuous backing at every intervening schedule
+cut, including a parked caller. The token stays the same and the
+array extent can grow. `Linked.Covered.released` additionally uses
+the ownership certificate and valid input account to relate rejection
+to the actual global release log. `Linked.Covered.outputIdentity`
+connects an observed prefix to the concrete budgeted report.
+-/

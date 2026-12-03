@@ -31,4 +31,6 @@ run_cmd
   let bytes ← Supplied.Snapshot.load "../../surface/std/bytes.vive" "../../core/std/byte_order.vive"
   discard <| IO.ofExcept (Libraries.Bytes.certifyFill bytes)
   discard <| IO.ofExcept (Libraries.Bytes.certifyReverse bytes)
-  IO.println "std.bytes.fill and reverse: certified exact byte contents"
+  discard <| IO.ofExcept (Libraries.Bytes.certifyRead bytes "compare" .compare)
+  discard <| IO.ofExcept (Libraries.Bytes.certifyRead bytes "equal" .equal)
+  IO.println "std.bytes.fill, reverse, compare and equal: certified exact byte effects"

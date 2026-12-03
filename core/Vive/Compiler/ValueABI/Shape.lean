@@ -127,7 +127,7 @@ def zeros (start : Nat) : Nat → Plan
   | 0 => .skip
   | n+1 => .both (.require ⟨.eq,.word start,.constant 0⟩) (zeros (start+1) n)
 
-private theorem padding_succ :
+theorem padding_succ :
     padding w start (n+1) ↔ w start = 0 ∧ padding w (start+1) n := by
   constructor
   · intro h

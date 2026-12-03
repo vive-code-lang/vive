@@ -53,6 +53,15 @@ def invoke(manifest, cache, action="build", *options, success=True):
     return proc.stderr
 
 
+def ambient_calls(work):
+    lib = work / "rounding.so"
+    exe = work / "rounding"
+    invoke(HERE / "ambient", work / "cache", "build", "--profile", "release",
+           "--header", work / "rounding.h", "-o", lib)
+    subprocess.run(["cc", "-I", work, HERE / "ambient/client.c", lib, "-lm", "-o", exe], check=True)
+    subprocess.run([exe], check=True)
+
+
 def readers(path, order, width):
     lib = ctypes.CDLL(str(path))
     for name in ("direct", "guarded"):
@@ -562,6 +571,15 @@ def propagated_effect(work):
     assert after["writes"] == 1
 
 
+def resident_queue(work):
+    src = HERE/"queue"
+    archive = invoke(src, work/"queue-cache", "build", "--header", work/"queue.h", "--kind", "static",
+                     "-o", work/"queue.a")
+    subprocess.run(["c++", "-std=c++20", "-I", work, "-I", ROOT/"core/runtime", src/"client.cc",
+                    archive["output"], "-o", work/"queue"], check=True)
+    subprocess.run([work/"queue"], check=True)
+
+
 def saved_move(work):
     src = work/"saved-move"
     src.mkdir()
@@ -608,6 +626,52 @@ fn rotate(a b:f32) -> result:f32
     result = bits()
     assert rotate(0x7f800001, 0x80000000, ctypes.byref(result))
     assert result.value == 0x7f800001
+
+    # A host starts with empty banks. Editing the caller to save a word
+    # changes its shared callee's move. The state entry also calls `answer`,
+    # which carries no banks and must not connect the two entries.
+    class Item(ctypes.Structure):
+        _fields_ = [("value", ctypes.c_uint64)]
+
+    with (src/"vive.toml").open("a") as manifest:
+        manifest.write('remember="vive_remember"\nrelay="vive_relay"\n')
+    product = """places: word
+record Item repr C value:word derive copy forget
+fn answer -> value
+  value = 42
+proc remember in state:slots<word> ok = err =
+  locals value:word
+  call answer value ?
+  slots.reserve state 1 ?
+  slots.put state 0 value ?
+  return ok
+end
+fn relay(take src:Item) -> dst:Item
+  move src dst
+fn rotate(take src:Item) -> dst:Item
+  let marker:word
+  invoke answer marker ?
+"""
+    call = "  invoke relay src dst ?\n"
+    saved = "  save src marker\n" + call + """  let got:word
+  restore got dst else undo
+  eq got 42 else undo
+  return
+  undo:
+  drop(dst)
+  fail
+"""
+    for name, body in [("plain", call), ("saved", saved), ("restored", call)]:
+        (src/"lib.vive").write_text(product + body)
+        report = invoke(src, work/"banks-cache", "emit", "-o", work/f"{name}-product")
+        assert bool(report["runtime"]) == (name == "saved"), report
+        library = work/f"{name}.so"
+        invoke(src, work/"banks-cache", "build", "-o", library)
+        move = ctypes.CDLL(str(library)).vive_rotate
+        move.argtypes = [Item, ctypes.POINTER(Item)]
+        move.restype = ctypes.c_bool
+        result = Item()
+        assert move(Item(13), ctypes.byref(result)) and result.value == 13
 
 
 def loop_helpers(work):
@@ -882,6 +946,112 @@ def codecs(work):
         assert not native.vive_uleb_read(malformed, len(malformed), 0, end, size)
 
 
+def inline_exports(work):
+    app = work / "inline"
+    app.mkdir()
+    (app / "vive.toml").write_text("""[package]
+name = "ratios"
+version = "1"
+[exports]
+ratio = "vive_ratio"
+scale = "vive_scale"
+typed = "vive_typed"
+ambient_bits = "vive_ambient"
+accumulate = "vive_add"
+mix = "vive_mix"
+lookup = "vive_lookup"
+[native]
+inline = ["vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_mix", "vive_lookup"]
+""")
+    src = app / "lib.vive"
+    src.write_text("""places: word
+record Counter repr C value:word derive copy forget
+record Key repr C align 8 index:range<0,5> derive copy forget
+fn lookup(keys:slice<Key>, src:view<Key>, dst:mutview<Key>)
+  let key:ref<Key>, item:Key, idx:range<0,5>, i:word
+  slice.get key keys 0 ?
+  idx = key.index
+  int.cast i idx ?
+  item = src[i]
+  view.write dst 0 item ?
+fn accumulate(edit dst:Counter, src:ref<Counter>)
+  dst.value = dst.value +% src.value
+private fn first(src:bytes) -> x = src[0]?
+fn mix(edit dst:mutbytes, src:bytes)
+  invoke first(src[1,1],x)?
+  dst[0] = dst[0] ^ x
+fn scale(val x) -> y
+  y = x *% 3
+fn ratio(x, d) -> q, r
+  scaled = scale(x)?
+  divmod q r scaled d ?
+fn typed x y:f32 -> z:f32
+  z = x + y
+private ambient plus f32.add
+fn ambient_bits a b -> bits
+  let x y z:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  z = plus(x, y)?
+  return z.bits
+""")
+    error = invoke(app, work/"cache", "build", success=False)
+    assert "requires --trust-foreign-module" in error, error
+    with (app/"vive.toml").open("a") as manifest:
+        manifest.write('trust = ["ratios@1/lib.vive"]\n')
+    client = app / "client.c"
+    client.write_text("""#include "api.h"
+#include <fenv.h>
+#ifdef __cplusplus
+template<auto f> uint64_t scaled(uint64_t x) {
+    uint64_t y;
+    return f(x, &y) ? y : 0;
+}
+#endif
+int main(void) {
+    uint64_t q = 42, r = 43;
+    vv_obj_Key key[2], rows[2], dst_key;
+    key[0].f0 = 1;
+    key[1].f0 = rows[0].f0 = 6;
+    rows[1].f0 = 5;
+    dst_key.f0 = 0;
+    // The slice validates all initialized elements. The raw view validates only reads.
+    if (vive_lookup(key, 2, rows, 2, &dst_key, 1) || dst_key.f0 != 0) return 12;
+    if (!vive_lookup(key, 1, rows, 2, &dst_key, 1) || dst_key.f0 != 5) return 13;
+    key[0].f0 = 0;
+    if (vive_lookup(key, 1, rows, 2, &dst_key, 1) || dst_key.f0 != 5) return 14;
+    vv_obj_Counter a, b;
+    a.f0 = 4;
+    b.f0 = 3;
+    if (vive_add(&a, &a) || !vive_add(&a, &b) || a.f0 != 7) return 9;
+    uint8_t dst = 4, src[] = {0, 5};
+    if (vive_mix(src, 1, src, 2) || !vive_mix(&dst, 1, src, 2) || dst != 1) return 10;
+    if (vive_ratio(5, 0, &q, &r) || q != 42 || r != 43) return 1;
+    if (!vive_ratio(5, 2, &q, &r) || q != EXPECT || r != 1) return 2;
+#ifdef EXTERNAL
+    if (!(&vive_ratio)(5, 2, &q, &r) || q != EXPECT || r != 1) return 3;
+    if (scaled<VIVE_INLINE_FN(vive_scale)>(5) != 2 * EXPECT + 1) return 11;
+#endif
+    volatile uint32_t one = 0x3f800000, half_ulp = 0x33800000;
+    uint32_t bits;
+    if (!vive_typed(one, half_ulp, &bits) || bits != one) return 4;
+    if (fesetround(FE_UPWARD)) return 5;
+    if (vive_typed(one, half_ulp, &bits) || bits != one) return 6;
+    if (!vive_ambient(one, half_ulp, &q) || q != one + 1) return 7;
+    if (vive_ambient(UINT64_MAX, half_ulp, &q) || q != one + 1) return 8;
+    return 0;
+}
+""")
+    for factor in (3, 5):
+        if factor == 5:
+            src.write_text(src.read_text().replace("*% 3", "*% 5"))
+        archive = invoke(app, work/"cache", "build", "--header", app/"api.h", "--kind", "static")
+        for cc, options in (("cc", []), ("c++", ["-std=c++20", "-DEXTERNAL", archive["output"]])):
+            subprocess.run([cc, "-O2", "-I", ROOT/"core/runtime", f"-DEXPECT={5*factor//2}",
+                            client, *options, "-lm", "-o", app/"client"], check=True)
+            subprocess.run([app/"client"], check=True)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
         programs(Path(directory))
@@ -889,6 +1059,8 @@ if __name__ == "__main__":
         codecs(Path(directory))
         worker_recovery(Path(directory))
         published_scalar_expression(Path(directory))
+        inline_exports(Path(directory))
+        ambient_calls(Path(directory))
         suite(Path(directory))
         ownership(Path(directory))
         partial_write(Path(directory))
@@ -900,6 +1072,7 @@ if __name__ == "__main__":
         shared_banks(Path(directory))
         propagated_effect(Path(directory))
         saved_move(Path(directory))
+        resident_queue(Path(directory))
         loop_helpers(Path(directory))
         helper_objects(Path(directory))
         receiver_methods(Path(directory))

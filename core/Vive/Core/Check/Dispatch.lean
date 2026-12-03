@@ -5,39 +5,67 @@ import Vive.Core.Methods
 
 namespace Vive.Core.Check
 
-/-- Add a comparison and a checked call for each arm. Authored PCs keep their
-    labels, and every added block carries the dispatch site's source location. -/
+namespace Dispatch
+
+/-- Every generated instruction belongs to its parent's source site. -/
+structure Block (site : String) where
+  label : String
+  line : Line
+  located : line.location = site
+
+/-- Read the targets and continuations of a dispatch. Targets are
+    resolved in the caller's scope and must share one frame. -/
+def expand (scope : ProcedureScope) (p : Proc) (pc : Nat) (line : Line) :
+    Result (Array (Block line.location)) := do
+  let op :: tag :: "in" :: rest := line.words | return #[]
+  if op != "dispatch" && op != "taildispatch" then return #[]
+  let (arms,tail) ← if op == "dispatch" then Vive.Source.splitClause "with" rest else
+    pure (rest.takeWhile (· != "->"),rest.dropWhile (· != "->"))
+  let (args,edges) ← Vive.Source.splitClause "->" tail
+  let (ok,no,bad) ← match op,edges with
+    | "dispatch",[yes,no] => pure (yes,no,no)
+    | "dispatch",[yes,no,bad] => pure (yes,no,bad)
+    | "taildispatch",[bad] => pure (s!"dispatch {pc} ok",s!"dispatch {pc} err",bad)
+    | _,_ => throw "invalid dispatch continuations"
+  let first :: _ := arms | throw "dispatch needs at least one target"
+  let original ← scope.resolve p.origin first
+  let name := fun (n : Nat) => s!"dispatch {pc} test {n}"
+  let mut blocks := #[]
+  for (target,i) in arms.zipIdx do
+    let callee ← scope.resolve p.origin target
+    unless Methods.sameFrame original [] callee do throw "dispatch targets must have the same input and output slot types"
+    let arm := s!"dispatch {pc} arm {i}"
+    let next := if i+1 == arms.length then bad else name (i+1)
+    let cut ← Vive.Std.Primitives.grantCut? p.imports (Vive.Source.Call.parse args).grants
+    let test := {line with content := ["eq",tag,toString i,"->",arm,next]}
+    let call := {line with content := ["call",target] ++ args ++ ["->",ok,no],grantCut := cut,tailCall := op == "taildispatch"}
+    blocks := (blocks.push ⟨name i,test,rfl⟩).push ⟨arm,call,rfl⟩
+  if op == "taildispatch" then
+    blocks := blocks.push ⟨ok,{line with content := ["return","ok"]},rfl⟩
+    blocks := blocks.push ⟨no,{line with content := ["return","err"]},rfl⟩
+  return blocks
+
+/-- Keep the entry PC and append the new blocks with their labels. -/
+def install (body : Proc) (pc : Nat) (site : Line) (blocks : Array (Block site.location)) : Proc :=
+  match blocks[0]? with
+  | none => body
+  | some first =>
+    let jump := {site with content := ["jump",first.label]}
+    {body with
+      labels := body.labels ++ blocks.toList.mapIdx (fun i b => (b.label,body.body.size + i))
+      body := body.body.set! pc jump ++ blocks.map (·.line)}
+
+end Dispatch
+
+/-- Expand each dispatch in source order, attaching its original site
+    to any diagnostic from checking its targets or capabilities. -/
 def dispatch (scope : ProcedureScope) (p : Proc) : Result Proc := do
-  let mut code := p.body
-  let mut labels := p.labels
+  let mut body := p
   for h : pc in [:p.body.size] do
-    let line := p.body[pc]
-    let op :: tag :: "in" :: rest := line.words | continue
-    if op != "dispatch" && op != "taildispatch" then continue
-    let (arms,tail) ← if op == "dispatch" then Vive.Source.splitClause "with" rest else
-      pure (rest.takeWhile (· != "->"),rest.dropWhile (· != "->"))
-    let (args,edges) ← Vive.Source.splitClause "->" tail
-    let (ok,no,bad) ← match op,edges with
-      | "dispatch",[yes,no] => pure (yes,no,no)
-      | "dispatch",[yes,no,bad] => pure (yes,no,bad)
-      | "taildispatch",[bad] => pure (s!"dispatch {pc} ok",s!"dispatch {pc} err",bad)
-      | _,_ => throw s!"{line.location}: invalid dispatch continuations"
-    let first :: _ := arms | throw s!"{line.location}: dispatch needs at least one target"
-    let original ← scope.resolve p.origin first
-    let name := fun (n : Nat) => s!"dispatch {pc} test {n}"
-    code := code.set! pc {line with content := ["jump",name 0]}
-    for (target,i) in arms.zipIdx do
-      let callee ← scope.resolve p.origin target
-      unless Methods.sameFrame original [] callee do throw s!"{line.location}: dispatch targets must have the same input and output slot types"
-      let arm := s!"dispatch {pc} arm {i}"
-      let next := if i+1 == arms.length then bad else name (i+1)
-      labels := labels ++ [(name i,code.size),(arm,code.size+1)]
-      code := code.push {line with content := ["eq",tag,toString i,"->",arm,next]}
-      code := code.push {line with content := ["call",target] ++ args ++ ["->",ok,no], grantCut := ← Vive.Std.Primitives.grantCut? p.imports (Vive.Source.Call.parse args).grants, tailCall := op == "taildispatch"}
-    if op == "taildispatch" then
-      labels := labels ++ [(ok,code.size),(no,code.size+1)]
-      code := code ++ #[{line with content := ["return","ok"]},{line with content := ["return","err"]}]
-  return {p with body := code,labels}
+    let site := p.body[pc]
+    let blocks ← atSource site.location (Dispatch.expand scope p pc site)
+    body := Dispatch.install body pc site blocks
+  return body
 
 /-- A launched worker starts at its first instruction. Give a directly
     selected native leaf an ordinary frame in which the provider is called

@@ -1,6 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Resolved.Header
-import ViveProofs.Text.Encoding
+import ViveProofs.CoreSyntax.Body.Position
+import ViveProofs.CoreSyntax.Body.Internal
+import ViveProofs.CoreSyntax.Call.Normalize
+import ViveProofs.CoreSyntax.Call.Reify
+import ViveProofs.CoreSyntax.Decode.Body
 
 /-!
 # Physical Core syntax
@@ -8,7 +12,21 @@ import ViveProofs.Text.Encoding
 For C-LEX-001, `CoreSyntax.physicalLine` gives the unique line boundary
 and source intervals whose spellings the module reader sees. Its
 `Tokens` derivation determines where a word ends, including quotes,
-escapes and nested angle brackets. `Header.parse_line_iff` relates these tokens
-to the ordinary procedure header. `Resolved.from_line` continues
-through resolution of argument roles and both typed exits. Surface expressions use a separate lexer.
+escapes and nested angle brackets. `Unicode.physicalLine_iff` gives the corresponding
+character grammar and token spellings. `Header.parse_line_iff` relates these tokens
+to the ordinary procedure header. `Resolved.declared_source` covers ordinary
+and trusted provider frames through resolution of argument roles and both
+typed exits. `Header.foreignBinding_iff` describes the provider modifiers.
+`Body.read_positions` maps authored labels to instruction positions after
+physical statement expansion. `Body.finished` gives the source label order,
+uniqueness, bounds and preservation of the resolved header. `Call.call_iff`
+specifies the operands, grants and edge of a textual call, and
+`Call.words_normalize` proves that rendering it preserves its meaning.
+`Call.recheck_call` recovers the target, continuation and ordered operands
+from the invocation used during specialization. `Decode.resolveLine_iff`
+characterizes every resolved control edge given the operation decoder
+and label table. `Decode.resolve_bounded` establishes that all its
+destinations lie inside the body from the bounds on that table.
+`Decode.code_iff` lifts the relation to every PC in an admitted resolver
+graph and accounts for the projected-field read-only check.
 -/

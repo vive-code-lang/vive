@@ -11,11 +11,13 @@ open Core Reference Frame.Order
 inductive Input where
   | index
   | bytes (view : ByteView) (data : ByteArray)
+  | table (values : Array UInt64)
   | words (values : Subarray UInt64)
 
 def Input.at : Input → Nat → Option UInt64
   | .index,i => some i.toUInt64
   | .bytes v data,i => if i < v.length then some data[v.start+i]!.toUInt64 else none
+  | .table values,i => values[i]?
   | .words values,i => values[i]?
 
 def Item.input (item : Item) (s : Slots) (m : Memory) : Result Input := do

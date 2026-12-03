@@ -86,10 +86,10 @@ variable {id : Nat} {p : Checked} {plan : Plan p}
 /-- A native call has no declared protocol grants. Regardless of the
     returned data or host memory, its two ordinary continuations retain
     all of the caller’s protocol authorities. -/
-theorem Point.provider (pc : Point plan id g d q i x)
+theorem Point.provider (pc : Point plan id g d q i x cursor)
     (site : q.code[i]? = some (.step (.call name ts args ws) yes no))
     (resolved : Machine.findProc p name = .ok child) (leaf : child.decl.nativeLeaf = some l) (ok : Bool) :
-    Point plan id g d q (if ok then yes else no) x := by
+    Point plan id g d q (if ok then yes else no) x cursor := by
   obtain ⟨_,held,_,found,⟨a,b⟩,parts,enter,_,resume,_⟩ := pc.read site
   cases (find_proc resolved).symm.trans found
   have member : child ∈ p.procs := List.mem_of_find?_eq_some (by simpa only [Checked.findProc?_eq] using found)

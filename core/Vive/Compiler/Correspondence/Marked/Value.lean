@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.History
+import Vive.Compiler.Correspondence.Equality
 
 /-!
 # Tracking exact values through a call history
@@ -22,7 +23,12 @@ inductive Atom where
   | input (slot : Nat)
   | reply (index slot : Nat)
   | literal (word : UInt64)
+  | binary (op : IR.Bin) (lhs rhs : Atom)
   | alternative (tag : UInt64) (payload : Atom)
+  | reference (parent : Atom)
+  | length (parent : Atom)
+  | window (parent first count : Atom)
+  | present (value : Atom)
   deriving Inhabited, Repr, DecidableEq
 
 def Atom.value (env : Tape) : Atom → Option Value
@@ -30,7 +36,19 @@ def Atom.value (env : Tape) : Atom → Option Value
   | .input i => env.initial[i]!
   | .reply n i => env.calls[n]?.bind fun reply => reply.returned[i]!
   | .literal w => some (.word w)
+  | .binary op lhs rhs => do
+    let .word a ← lhs.value env | none
+    let .word b ← rhs.value env | none
+    return .word (op.eval a b)
   | .alternative tag payload => (payload.value env).map fun v => .record [.word tag, v]
+  | .reference parent => (parent.value env).map Value.reference
+  | .length parent => (readLength #[parent.value env] 0).toOption.map fun v => .word v.toUInt64
+  | .window parent first count => do
+    let .byteView view ← parent.value env | none
+    let .word start ← first.value env | none
+    let .word size ← count.value env | none
+    return .byteView (← view.window start.toNat size.toNat)
+  | .present a => some (.word (if (a.value env).isSome then 1 else 0))
 
 def Atom.word? (env : Tape) (a : Atom) : Option UInt64 :=
   match a.value env with
@@ -38,6 +56,20 @@ def Atom.word? (env : Tape) (a : Atom) : Option UInt64 :=
   | _ => none
 
 abbrev Registers := Array Atom
+
+def Atom.apply (op : IR.Bin) (lhs rhs : Atom) : Atom :=
+  match lhs, rhs with
+  | .literal a, .literal b => .literal (op.eval a b)
+  | _, _ => Atom.binary op lhs rhs
+
+theorem Atom.apply_value (op : IR.Bin) (lhs rhs : Atom) (env : Tape) :
+    (Atom.apply op lhs rhs).value env = (Atom.binary op lhs rhs).value env := by
+  unfold apply
+  split <;> rfl
+
+theorem Atom.binary_value (left : Atom.value env x = some (.word a)) (right : Atom.value env y = some (.word b)) :
+    (Atom.apply op x y).value env = some (.word (op.eval a b)) := by
+  simp [apply_value, value, left, right]
 
 structure Agrees (env : Tape) (regs : Registers) (slots : Slots) : Prop where
   size : regs.size = slots.size

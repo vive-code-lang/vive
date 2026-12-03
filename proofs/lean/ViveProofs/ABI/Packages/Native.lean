@@ -1,0 +1,122 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.ABI.Packages
+import ViveProofs.ABI.Packages.Emission
+import ViveProofs.ABI.Packages.Expressions
+import ViveProofs.ABI.Tuple.Publication
+
+/-!
+# Preflight in a rendered package host
+
+Read the wrapper in the actual C translation unit. Its result pointers
+and all incoming words have the declared arity. Compare the parsed tag
+and scalar expressions with the nominal entry contract, and the range
+checks with the footprint of every result. Every guard precedes the
+worker invocation and the stores through the caller’s pointers.
+-/
+namespace ViveProofs.ABI.Packages
+open Vive.Compiler
+open ValueABI
+open Vive.C.Scalar
+open Vive.Surface.Package (memberName)
+
+def Host.schema (c : Host types m n request recipe) :
+    PackageInput types (memberName m.package m.name n) recipe.entryRanges :=
+  { c.input.schema with rules := (c.stored.trans c.requested).trans c.input.schema.rules }
+
+structure Emitted (c : Host types m n request recipe) where
+  output : ValueABI.Shape
+  result : Describes types c.schema.fn.result output
+  product : Package.NativeProduct
+  rendered : Package.render recipe = .ok product
+  code : Vive.Core.Native.HostABI.Wrapper
+  built : product.host? = some code
+  image : Tuple.Image code.code request.symbol false c.schema.shape.width output.width
+    (recipe.entryRanges.map GuardC.rejects)
+
+def emit (c : Host types m n request recipe) : Except String (Emitted c) := do
+  let ⟨output,result⟩ ← reader types c.schema.fn.result
+  let ⟨product,rendered⟩ ← Inputs.get (Package.render recipe)
+  match built : product.host? with
+  | none => throw "missing package host adapter"
+  | some code =>
+    let image ← Tuple.inspect code.code request.symbol false c.schema.shape.width output.width
+      (recipe.entryRanges.map GuardC.rejects)
+    return ⟨output,result,product,rendered,code,built,image⟩
+
+namespace Emitted
+variable {c : Host types m n request recipe} (p : Emitted c)
+include p
+
+theorem definition :
+    p.code.code ∈ p.product.unit.definitions ∧ Parser.Tuple.parse p.code.code = some p.image.adapter :=
+  ⟨wrapper_included recipe c.selected.2.1 p.rendered p.built, p.image.parsed⟩
+
+theorem external_header (no : p.product.inline? = none) :
+    p.product.header = some p.code.publicHeader := by
+  simp [Package.NativeProduct.header,p.built,no]
+
+theorem embedded_header (found : p.product.inline? = some embedded) :
+    p.product.header = some (p.code.publicHeader ++ embedded.definition) ∧
+      embedded.wrapper.code ∈ embedded.unit.definitions := by
+  exact ⟨by simp [Package.NativeProduct.header,p.built,found],
+    (embedded_included recipe c.selected.2.1 p.rendered found).2⟩
+
+theorem admission (w : Words) :
+    admitted (p.image.adapter.lookup (Tuple.args w c.schema.shape.width)) p.image.adapter.checks =
+      some ((c.schema.shape.plan 0).run w) := by
+  rw [p.image.shape.checks]
+  exact GuardC.admission c.schema (fun _ inside => p.image.shape.read inside)
+
+theorem preflight (w : Words) (input : Contracts.supplied w a c.schema.shape.width) :
+    admitted (p.image.adapter.lookup (Tuple.args w c.schema.shape.width)) p.image.adapter.checks =
+      some (!recipe.entryRanges.any (fun r => !(r.accepts a))) := by
+  rw [p.admission]
+  apply congrArg some
+  apply Bool.eq_iff_iff.mpr
+  rw [Bool.not_eq_true', c.schema.checked input, c.schema.shape.plan_iff c.schema.parameters.valid]
+
+/-- Invalid tags, active scalar encodings, padding or destination
+geometry refuse before any worker step, even with zero worker fuel. -/
+theorem rejected (calls : p.image.adapter.Calls worker)
+    (bad : ¬c.schema.shape.legal w 0 ∨ ¬Tuple.DestinationsOK p.image.adapter dst) :
+    p.image.adapter.invoke worker (Tuple.args w c.schema.shape.width) dst caller fuel =
+      .returned false none caller := by
+  unfold TupleAdapter.invoke
+  rw [if_pos calls,p.admission]
+  cases raw : (c.schema.shape.plan 0).run w with
+  | false => exact p.image.shape.refused
+  | true =>
+    have ok := (c.schema.shape.plan_iff c.schema.parameters.valid).mp raw
+    have no := bad.resolve_left (fun h => h ok)
+    have deny := mt (Tuple.range_decision _ p.image.shape.ranges).mp no
+    simp only [if_neg deny]
+    exact p.image.shape.refused
+
+/-- Every admissible input reaches the worker supplied by the
+declared linkage, with the raw arguments in order. -/
+theorem entered (calls : p.image.adapter.Calls worker) (ok : c.schema.shape.legal w 0)
+    (ranges : Tuple.DestinationsOK p.image.adapter dst) :
+    let xs := Tuple.args w c.schema.shape.width
+    p.image.adapter.invoke worker xs dst caller fuel =
+      p.image.adapter.finish dst caller (worker.run worker.address fuel ⟨worker.entry,worker.storage xs⟩) := by
+  have good := (c.schema.shape.plan_iff c.schema.parameters.valid).mpr ok
+  have pass := (Tuple.range_decision _ p.image.shape.ranges).mpr ranges
+  simp only [TupleAdapter.invoke,if_pos calls,p.admission,good,if_pos pass]
+
+/-- Once the worker returns successfully with every result word
+initialized, the caller observes those exact words in order. -/
+theorem publishes (calls : p.image.adapter.Calls worker) (ok : c.schema.shape.legal w 0)
+    (ranges : Tuple.DestinationsOK p.image.adapter dst) (objects : Tuple.Objects p.image.adapter dst caller)
+    (ran : worker.run worker.address fuel
+      ⟨worker.entry,worker.storage (Tuple.args w c.schema.shape.width)⟩ = .returned true work)
+    (f : Nat → Int) (ready : ∀ j < p.output.width, TupleAdapter.read work (c.schema.shape.width+j) = some (f j)) :
+    Tuple.Delivered false dst ((List.range p.output.width).map f) caller
+      (p.image.adapter.invoke worker (Tuple.args w c.schema.shape.width) dst caller fuel) := by
+  have h := Tuple.delivered p.image.adapter (work := work) objects ranges f
+    (by simpa only [p.image.shape.outputs,p.image.shape.arity] using ready)
+  rw [p.image.shape.resultStyle,p.image.shape.outputs] at h
+  rw [p.entered calls ok ranges,ran]
+  exact h
+
+end Emitted
+end ViveProofs.ABI.Packages

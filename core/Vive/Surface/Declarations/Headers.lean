@@ -95,24 +95,32 @@ def parseEffects : Parse (Option (Array Token)) := do
   if (← peek).text == "!" then parseError (← peek) "S_EFFECT" "function signature has more than one effect annotation"
   return some effects
 
+def optionalNames : Parse (Array Token) := do
+  if (← peek).text == "(" then namesInParens else pure #[]
+
+def covers (live payload : Array Token) : Bool :=
+  let available := Std.HashSet.ofList (live.toList.map (·.text))
+  let projected := Std.HashSet.ofList (payload.toList.map (·.text))
+  available.size == live.size && available.size == projected.size && payload.all (fun t => available.contains t.text)
+
+def parseExit (previous : Option Token) : Parse ExitDecl := do
+  let edge ← take
+  unless ["ok","err"].contains edge.text && !previous.any (·.text == edge.text) do
+    parseError edge "S_SIGNATURE" "expected one ok and one err exit"
+  let live ← optionalNames
+  expect "="
+  let tag ← identifier
+  let payload ← optionalNames
+  unless covers live payload do
+    parseError edge "S_SIGNATURE" "constructor fields must come from the live outputs of this exit"
+  return ⟨edge,live,tag,payload⟩
+
 def parseExits : Parse (Array ExitDecl) := do
   unless ← accept "exits" do return #[]
-  let mut exits := #[]
-  for i in [:2] do
-    if i != 0 then expect ","
-    let edge ← take
-    unless ["ok","err"].contains edge.text && !exits.any (fun (e : ExitDecl) => e.edge.text == edge.text) do
-      parseError edge "S_SIGNATURE" "expected one ok and one err exit"
-    let live ← if (← peek).text == "(" then namesInParens else pure #[]
-    expect "="
-    let tag ← identifier
-    let payload ← if (← peek).text == "(" then namesInParens else pure #[]
-    let available := Std.HashSet.ofList (live.toList.map (·.text))
-    let projected := Std.HashSet.ofList (payload.toList.map (·.text))
-    unless available.size == live.size && available.size == projected.size && payload.all (fun t => available.contains t.text) do
-      parseError edge "S_SIGNATURE" "constructor fields must come from the live outputs of this exit"
-    exits := exits.push ⟨edge,live,tag,payload⟩
-  return exits
+  let first ← parseExit none
+  expect ","
+  let second ← parseExit (some first.edge)
+  return #[first,second]
 
 def parseMode : Parse ParamMode := do
   match (← peek).text with

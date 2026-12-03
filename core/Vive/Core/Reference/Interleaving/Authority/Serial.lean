@@ -15,12 +15,12 @@ open Standard (Ctx Territory Local)
 variable {id : Nat} {p : Checked} {plan : Plan p}
 
 private theorem call {a : Activation} {w : World}
-    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved)
-    (point : Point plan id w.protocols d a.frame.proc a.frame.pc a.held)
+    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved cursor)
+    (point : Point plan id w.protocols d a.frame.proc a.frame.pc a.held cursor)
     (valid : (model id).world w.protocols)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts args ws) yes no))
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (task,v)) :
-    Steady plan id base q w.protocols task v.protocols := by
+    Steady plan id base q w.protocols task v.protocols cursor := by
   simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,
     pure,Except.pure,bind,Except.bind] at ran
   cases prepared : prepareCall a.frame.slots args ws <;> simp only [prepared] at ran
@@ -48,12 +48,12 @@ private theorem call {a : Activation} {w : World}
     · contradiction
 
 private theorem ret {a : Activation} {w : World}
-    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved)
-    (point : Point plan id w.protocols d a.frame.proc a.frame.pc a.held)
+    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved cursor)
+    (point : Point plan id w.protocols d a.frame.proc a.frame.pc a.held cursor)
     (valid : (model id).world w.protocols)
     (site : a.frame.proc.code[a.frame.pc]? = some (.ret b))
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (task,v)) :
-    Steady plan id base q w.protocols task v.protocols := by
+    Steady plan id base q w.protocols task v.protocols cursor := by
   have done_ := point.returns site
   simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,
     pure,Except.pure,bind,Except.bind] at ran
@@ -69,7 +69,7 @@ private theorem ret {a : Activation} {w : World}
     cases ran
     exact ⟨.active stack next,rfl⟩
 
-private theorem allocation {d : Proc} {op : Op} (run : Scheduler.allocation? d (.step op y n) = some (i,no,issue)) :
+theorem allocation {d : Proc} {op : Op} (run : Scheduler.allocation? d (.step op y n) = some (i,no,issue)) :
     n = no ∧ op.canTakeFailure ∧ MayDeny op := by
   unfold Scheduler.allocation? at run
   split at run <;> try contradiction
@@ -78,7 +78,7 @@ private theorem allocation {d : Proc} {op : Op} (run : Scheduler.allocation? d (
   all_goals try split at run
   all_goals cases run <;> exact ⟨rfl,rfl,by constructor⟩
 
-private theorem data_step {f : Machine.Frame}
+theorem data_step {f : Machine.Frame}
     (site : f.proc.code[f.pc]? = some (.step op y n)) (ordinary : plain op)
     (ran : Machine.advance p policy f stack mem = .ok next) :
     ∃ out, runOp policy f.slots mem op = .ok out ∧
@@ -89,11 +89,11 @@ private theorem data_step {f : Machine.Frame}
     cases site.symm.trans found <;> contradiction
 
 private theorem data {a : Activation} {w : World}
-    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved)
-    (point : Point plan id w.protocols d a.frame.proc a.frame.pc a.held)
+    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved cursor)
+    (point : Point plan id w.protocols d a.frame.proc a.frame.pc a.held cursor)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n)) (ordinary : plain op)
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (task,v)) :
-    Steady plan id base q w.protocols task v.protocols := by
+    Steady plan id base q w.protocols task v.protocols cursor := by
   cases alloc : Scheduler.allocation? a.frame.proc.decl (.step op y n)
   case' some pair =>
     obtain ⟨i,no,issue⟩ := pair
@@ -121,12 +121,12 @@ def serial : Instr → Bool
   | _ => true
 
 theorem advance {a : Activation} {w : World}
-    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved)
-    (point : Point plan id w.protocols d a.frame.proc a.frame.pc a.held)
+    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved cursor)
+    (point : Point plan id w.protocols d a.frame.proc a.frame.pc a.held cursor)
     (valid : (model id).world w.protocols)
     (site : a.frame.proc.code[a.frame.pc]? = some ins) (inside : serial ins)
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (task,v)) :
-    Steady plan id base q w.protocols task v.protocols := by
+    Steady plan id base q w.protocols task v.protocols cursor := by
   cases ins with
   | ret => exact ret stack point valid site ran
   | step op y n =>
@@ -137,6 +137,8 @@ theorem advance {a : Activation} {w : World}
   | fault | jump =>
     simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,pure_bind] at ran
     cases ran
-    first | exact ⟨.fault,rfl⟩ | exact ⟨.active stack (point.jump site),rfl⟩
+    first
+    | exact ⟨.active stack (point.jump site),rfl⟩
+    | exact ⟨.fault (fun aware => stack.unwind aware valid (point.faulted site aware)),rfl⟩
 
 end Vive.Core.Reference.Interleaving.Authority

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Protocol
+import Vive.Compiler.Correspondence.SignedWord
 import Vive.Surface.Ownership.Model
 
 /-!
@@ -20,9 +21,25 @@ open Vive.Surface.Ownership (FailurePolicy)
 structure Domain where
   lower : UInt64
   upper : UInt64
+  signed : Bool
   deriving Repr
 
+def Domain.natural (lo hi : UInt64) : Domain := ⟨lo,hi,false⟩
+def Domain.integer (lo hi : Int) : Domain := ⟨SignedWord.bound lo,SignedWord.bound hi,true⟩
+
+def Domain.ordered (d : Domain) (w : UInt64) := if d.signed then SignedWord.bias w else w
+
+def Domain.operand (d : Domain) (v : Atom) :=
+  if d.signed then Atom.apply .xor v (.literal SignedWord.sign) else v
+
+theorem Domain.operand_value (d : Domain) (val : Atom.value env v = some (.word w)) :
+    (d.operand v).value env = some (.word (d.ordered w)) := by
+  cases eq : d.signed <;> simp only [operand, ordered, eq, Bool.false_eq_true, if_false, if_true]
+  · exact val
+  · exact Atom.binary_value val rfl
+
 def Domain.select (d : Domain) (test : Test → (Bool → α) → α) (v : Atom) (yes no : α) : α :=
+  let v := d.operand v
   let checked := if d.upper = UInt64.ofNat (2^64 - 1) then yes
     else test ⟨.le, v, .literal d.upper⟩ fun b => if b then yes else no
   if d.lower = 0 then checked

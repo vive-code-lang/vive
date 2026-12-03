@@ -94,6 +94,8 @@ import Vive.Core.Effects.Execution
 import Vive.Core.Reference.Provider
 import Vive.Core.Reference.Interleaving.Projected
 import Vive.Core.Reference.Interleaving.Runnable.Execute
+import Vive.Core.Reference.BankLifetime
+import Vive.Core.Reference.Interleaving.Waiting.Network.Completion
 
 /-! The full Core library builds these standalone proofs, and `Audit.lean`
 checks the axioms they use. -/

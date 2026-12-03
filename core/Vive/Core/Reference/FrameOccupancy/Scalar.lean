@@ -59,7 +59,7 @@ theorem scalar_refused (ran : scalarResult slots op = .ok none) : refuses op := 
     repeat' obtain ⟨_,_,done⟩ := Result.bind_ok done
     cases done
 
-theorem Matches.scalar (seen : Matches rs args a slots) (valid : Ownership.disposable rs (scalarPlace rs a op))
+theorem Matches.scalar (seen : Matches rs args a slots)
     (ran : scalarResult slots op = .ok (some x)) : (scalarPlace rs a op).Holds rs args (some x) := by
   cases op
   case copy i =>
@@ -69,8 +69,8 @@ theorem Matches.scalar (seen : Matches rs args a slots) (valid : Ownership.dispo
   case project i path =>
     obtain ⟨v,read,done⟩ := Result.bind_ok ran
     cases done
-    cases kind : Composition.selected rs a[i]! path <;> simp only [scalarPlace,kind,Option.map_some,Option.getD_some] at valid ⊢
-    · contradiction
+    cases kind : Composition.selected rs a[i]! path <;> simp only [scalarPlace,kind,Option.map_some,Option.getD_some]
+    · trivial
     · exact Fact.stored (seen.selected kind read)
   all_goals refine ⟨x,rfl,?_⟩
   case integer =>
@@ -122,7 +122,7 @@ theorem projection_sound (seen : Matches records args a s)
     obtain ⟨v,result,done⟩ := Result.bind_ok ran
     cases v <;> cases done
     · exact ⟨_,by simp only [scalar_refused result,if_true],seen⟩
-    · exact seen.put dst (seen.scalar ‹_› result)
+    · exact seen.put dst (seen.scalar result)
   case borrow dst src path =>
     simp only [projection] at known
     split at known <;> try contradiction

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Boundaries
 import Vive.Compiler.Correspondence.Framed.Names
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.Phrases
@@ -52,7 +53,8 @@ structure Context where
 structure Scope where
   names : Names := {}
   declared : Std.HashSet String := {}
-  handler : Option String := none
+  opened : List Surface.Frame.OpenRecord := []
+  rescue : Rescue := {}
   retry : Option String := none
   loop : Option (String × String) := none
 
@@ -62,6 +64,7 @@ structure Environment where
   types : Std.HashMap String String := {}
   labelCount : Nat := 0
   propagated : Bool := false
+  pending : Array (String × Rescue) := #[]
   program : Program := {}
 
 abbrev Read := ReaderT Context (StateT Environment (Except String))
@@ -95,7 +98,7 @@ def typeOf (place : String) : Read (Option String) := do
   let some ty := env.types[root]? | return none
   return ((← read).source.environment.shapes.project ty fields).toOption
 
-private def slot (place ty : String) : Read String := do
+def slot (place ty : String) : Read String := do
   modify fun st =>
     {st with program := {st.program with locals := st.program.locals.push (place, ty)},
              types := st.types.insert place ty}
@@ -130,10 +133,24 @@ def append (site : Site) (command : Command) : Read Unit :=
 def mark (s : Site) (l : String) := append s (.label l)
 def goto (s : Site) (l : String) := append s (.goto l)
 
+def Rescue.key (r : Rescue) := (r.target, r.records.map Surface.Frame.OpenRecord.pack)
+
+def Environment.refusal? (s : Environment) : Option String :=
+  let rescue := s.scope.rescue
+  if rescue.records.isEmpty then
+    rescue.target <|> if s.propagated then some "(ordinary refusal)" else none
+  else (s.pending.find? fun (_, r) => r.key == rescue.key).map Prod.fst
+
 def failure : Read String := do
-  if let some label := (← get).scope.handler then return label
-  modify fun s => {s with propagated := true}
-  return "(ordinary refusal)"
+  let s ← get
+  if let some target := s.refusal? then return target
+  let rescue := s.scope.rescue
+  if rescue.records.isEmpty then
+    modify fun u => {u with propagated := true}
+    return "(ordinary refusal)"
+  let entry ← label
+  modify fun u => {u with pending := u.pending.push (entry, rescue)}
+  return entry
 
 def effect (site : Site) (op : String) (operands : List String) (edge : Continuation := .next) : Read Unit := do
   let route ← match edge with
@@ -141,17 +158,36 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
     | other => pure other
   append site (.effect op operands route)
 
-def finish (site : Site) (ok : Bool) : Read Unit := do
+def pack (site : Site) (r : Surface.Frame.OpenRecord) : Read Unit :=
+  effect site "pack" (r.root :: r.parts)
+
+private def exit (site : Site) (ok : Bool) : Read Unit := do
   let ctx ← read
   let clears := if ok then ctx.clearSuccess else ctx.clearFailure
   for n in clears do effect site "clear" [n]
   append site (.finish ok)
 
+def finish (site : Site) (ok : Bool) : Read Unit := do
+  for r in (← get).scope.opened do
+    if !ok || !r.consume then pack site r
+  exit site ok
+
+def Rescue.restore (r : Rescue) (site : Site) : Read Unit := do
+  for owner in r.records do pack site owner
+  match r.target with
+  | some t => goto site t
+  | none => exit site false
+
+def decline (site : Site) : Read Unit := do (← get).scope.rescue.restore site
+
 def endBody (site : Site) : Read Unit := do
   if (← read).source.body.logical.isSome then finish site true
+  for (target, r) in (← get).pending do
+    mark site target
+    r.restore site
   if (← get).propagated then
     mark site "(ordinary refusal)"
-    finish site false
+    exit site false
 
 def nested (action : Read α) : Read α := do
   let outer := (← get).scope
