@@ -18,6 +18,16 @@ private theorem borrow : Ensures Bare (borrowState d s i src field more) := by
   unfold Ensures
   exact fun _ hit => borrowed_ordinary hit
 
+private theorem ordinaryLoan : Ensures Bare (callLoan c s available d args i formal ns) := by
+  unfold callLoan
+  simp only [bind_pure]
+  repeat' first
+    | exact failed
+    | exact borrow
+    | apply out; rfl
+    | apply with_result; intro _ _
+    | split
+
 set_option maxHeartbeats 2000000 in
 theorem call : Ensures (Both c (.call name ts args windows) s) (transfer c pc held s (.call name ts args windows)) := by
   let op : Op := .call name ts args windows
@@ -32,7 +42,7 @@ theorem call : Ensures (Both c (.call name ts args windows) s) (transfer c pc he
     repeat' first
       | exact failed
       | apply out
-      | exact borrow
+      | exact ordinaryLoan
       | apply branch
       | apply through (mid := Bare)
       | apply with_result

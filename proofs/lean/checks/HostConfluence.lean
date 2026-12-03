@@ -37,3 +37,24 @@ run_cmd
   let files ← Vive.Source.load "../../surface/tests/concurrency/disjoint-byte-modules/source.vive"
   discard <| IO.ofExcept (check files 0 204 #[33,17,33,33,33,33])
   discard <| IO.ofExcept (check files 1 10219 #[33,17,33,40,50,60])
+
+  -- Three returns, a launch and a collection take five scheduled turns.
+  -- The two explicit calls bring the serial budget to six.
+  let empty := "private proc idle in - ok - err -
+  return ok
+end
+proc pair in - ok - err -
+  parallel idle | idle -> done done done done done
+done:
+  return ok
+end"
+  let p ← IO.ofExcept (Vive.Compiler.fromSource empty)
+  let selected ← IO.ofExcept (select p "pair")
+  let graph := selected.lowered.declineAssembly
+  let proc := selected.workers.scope.proc
+  let root := ViveProofs.Concurrency.Interference.Source.entry graph {} {} proc #[] {}
+  let (.returned (.returned true _) ..,_) ← IO.ofExcept (root.run (List.range 5))
+    | throwError "empty fork should finish after five turns"
+  unless root.time (List.range 5) == 5 do throwError "wrong duration for the empty fork"
+  let serial := fun fuel => Reference.Machine.exec graph {} fuel (Reference.Machine.frame proc #[]) [] {}
+  unless (serial 6).isOk && !(serial 5).isOk do throwError "wrong serialized fuel for the empty fork"

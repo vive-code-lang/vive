@@ -5,6 +5,7 @@ import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
+import ViveProofs.Diagnostics.Sites.Checked
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Debug.Unit
 
@@ -50,6 +51,16 @@ tick, task path, active frame and suspended callers. In a serial run
 removal. The certificate inspects the captured source text and checks
 each fault reached by control-flow alignment. For scheduled graphs it
 also checks that this alignment covers every fault instruction.
+
+`Sites.fromFiles` and `Sites.rechecked` recover the selected signature,
+preparation stages, resolved code and SSA read map of any allocated PC. `Sites.Fields.placed`
+gives the exact stream of operation/row pairs after field placement,
+with branch destinations abstracted. Each input has a unique span
+containing its original instruction between the required transfers.
+`Sites.Loans.elaborated` preserves that stream and appends the exact
+release chains from each outgoing edge. `Sites.finished` identifies
+the resolver PC of any final return or fault, with the original row
+and its distinct `return ok`, `return err` or `fault` tokens.
 
 `Clone.named` recovers every named generic instance and its original
 checked procedure at the same index in the image sent for rechecking.

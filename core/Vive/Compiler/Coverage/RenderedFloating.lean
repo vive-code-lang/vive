@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Conversion.Unsigned
 import Vive.Compiler.RenderedFloating
 import Vive.Compiler.ProofReport
 
@@ -14,6 +15,19 @@ private def assumptions (names : List String) : List String :=
    "The modeled call has distinct writable objects for declared positions and valid restrict pointers",
    "The C frontend, standard macros, call ABI, C compilation and machine execution are trusted"] ++ ieee
 
+/-- Check the public conversion formula independently of the root's spelling. -/
+private def resultFacts (q : CheckedProc) : List String × List String := Id.run do
+  for p in [IEEE.Precision.binary32, .binary64] do
+    if ((Correspondence.Conversion.signed p).check? q).isSome then
+      return (["ViveProofs.Arithmetic.Conversion.signed_result", "ViveProofs.Arithmetic.Floating.signedConvert_iff"],
+        [s!"Every signed 64-bit input produces its nearest-even {p.spelling} encoding. Integer zero produces positive zero"])
+  for up in [true, false] do
+    if ((Correspondence.Conversion.unsigned up).check? q).isSome then
+      let rounding := if up then "ceiling" else "truncation toward zero"
+      return (["ViveProofs.Arithmetic.Conversion.unsigned_result", "ViveProofs.Arithmetic.Floating.Unsigned.result_bound"],
+        [s!"Exactly the finite binary64 inputs in (−1, 2^64) succeed. The result word is the {rounding} of the input"])
+  return ([], [])
+
 private def optimized (chain : RenderedFloating.Chain graph l root) : Value :=
   let image := chain.steps.image
   let names := (image.primitives.map C.Floating.Primitive.spelling).eraseDups
@@ -22,7 +36,8 @@ private def optimized (chain : RenderedFloating.Chain graph l root) : Value :=
   let claims := ["Every completed execution of the original Core graph has a matching modeled C return and conversely",
     "The status and public parameter values agree. Each finite C prefix is defined and corresponds to the typed optimized worker"] ++
     (if forward then ["Both workers terminate for every declared argument tuple"] else [])
-  let body := proved (namesOfProofs.map ("ViveProofs.Renderer.Floating.Flow.Optimized." ++ ·)) claims
+  let (laws, results) := resultFacts chain.steps.original
+  let body := proved (namesOfProofs.map ("ViveProofs.Renderer.Floating.Flow.Optimized." ++ ·) ++ laws) (claims ++ results)
     (assumptions names ++ ["Ordinary source execution with the closed provider",
       "Integer expressions use the scalar C model and specified word helpers"])
   counted body [("blocks", encode image.body.pcs.length), ("primitives", encode names), ("optimized", encode true)]
@@ -45,7 +60,8 @@ private def mixed (graph : Checked) (l : Native.Lowering) (root : String) : Valu
       "Each modeled return has the same status and declared output types"] ++
       (if exact then ["The numerical result is unique. Completed runs match the deterministic reference in both directions"] else []) ++
       (if forward then ["Every argument tuple returns within the number of Core instruction sites"] else [])
-    let body := proved (relation.map ("ViveProofs.Renderer.Floating.Flow." ++ ·)) claims
+    let (laws, results) := if exact then resultFacts image.proc else ([], [])
+    let body := proved (relation.map ("ViveProofs.Renderer.Floating.Flow." ++ ·) ++ laws) (claims ++ results)
       (assumptions names ++ ["Integer expressions use the scalar C model and specified word helpers"])
     counted body [("blocks", encode image.body.pcs.length), ("primitives", encode names), ("optimized", encode false)]
 
