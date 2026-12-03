@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Program
+import Vive.C.Views.Worker.Labels
 import Vive.Core.Native.ViewC.Worker
 import Vive.Core.Native.Transfers.Retention
 import Vive.Core.Typing.Rules
@@ -23,14 +24,17 @@ structure Member (p : Checked) (texts : List String) where
   layout : ViewC.layout proc definition.worker
   body : Typing.body proc
   callback : proc.decl.callback.isNone
+  linked : C.Views.linked definition.worker
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
+
+def labeled (f : Member p texts) (pc : Nat) := (f.worker.fetch (C.label pc)).isSome
 
 def member (p : Checked) (t : Index texts) (key : Key) : Result (Member p texts) :=
   match h : p.findProc? key.1,t.worker key.2 with
   | some q,some ⟨d,seen⟩ =>
-    if good : ViewC.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone then
-      .ok ⟨key,q,h,d,(C.Views.Program.resolved t _).symm.trans seen,good.1,good.2.1,good.2.2⟩
+    if good : ViewC.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.linked d.worker then
+      .ok ⟨key,q,h,d,(C.Views.Program.resolved t _).symm.trans seen,good.1,good.2.1,good.2.2.1,good.2.2.2⟩
     else .error s!"{key.1}: unsupported byte worker layout"
   | none,_ => .error s!"{key.1}: missing worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"
@@ -85,6 +89,7 @@ structure Bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat
   yes : site.yes = C.label y
   no : site.no = C.label n
   refused : site.refusal = C.label n
+  continuation : labeled caller y ∧ labeled caller n
 
 private def require (test : Prop) [Decidable test] (message : String) : Result (PLift test) :=
   if ok : test then .ok ⟨ok⟩ else .error message
@@ -102,9 +107,10 @@ def bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat) :
       let ⟨binds⟩ ← require (Connects caller callee plan routes) "different C arguments or passing modes"
       let ⟨guards⟩ ← require (site.tests = (plan.zip routes).flatMap fun (a,r) => tests a r) "different C window bounds"
       let ⟨flow⟩ ← require (site.yes = C.label y ∧ site.no = C.label n ∧ site.refusal = C.label n) "different C continuations"
+      let ⟨cont⟩ ← require (labeled caller y ∧ labeled caller n) "missing continuation label"
       match kept : Analysis.Reachable.reachableFromRoots (required callee xs plan) (Transfers.children p) with
       | .error why => .error why
       | .ok claims => return ⟨named,arity,plan,(Transfers.layout made arity).1,⟨claims,kept⟩,
-          routes,placed,binds,guards,flow.1,flow.2.1,flow.2.2⟩
+          routes,placed,binds,guards,flow.1,flow.2.1,flow.2.2,cont⟩
 
 end Vive.Core.Native.ViewC.Group

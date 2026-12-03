@@ -69,6 +69,18 @@ theorem Context.focus (c : Context g h code) {pc : Nat} (read : code[pc]? = some
   obtain ⟨sig,policy⟩ := c.calls name ⟨_,_,_,_,_,_,read⟩
   simp only [Option.bind,Option.any_some,sig,policy]
 
+theorem Context.effects (c : Context g h code) {pc : Nat} (hit : code[pc]? = some (.step op y n)) :
+    updates g f op b = updates h f op b := by
+  rw [←focused_updates,c.focus hit,focused_updates]
+
+theorem Context.policy (c : Context g h code) {pc : Nat} (hit : code[pc]? = some (.step op y n)) :
+    g.caller.mayRefuse g.withoutErr pc op = h.caller.mayRefuse h.withoutErr pc op := by
+  have reduced (g : Env) : (Producer.focus g op).caller.mayRefuse (Producer.focus g op).withoutErr pc op =
+      g.caller.mayRefuse g.withoutErr pc op := by
+    unfold Proc.mayRefuse
+    split <;> rfl
+  rw [←reduced g,c.focus hit,reduced]
+
 theorem Context.symm (c : Context g h code) : Context h g code :=
   ⟨c.records.symm,c.caller.symm,c.slots.symm,c.plan.symm,fun n m => ⟨(c.calls n m).1.symm,(c.calls n m).2.symm⟩⟩
 

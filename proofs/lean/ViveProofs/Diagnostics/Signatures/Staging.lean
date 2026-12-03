@@ -18,17 +18,17 @@ theorem staged (ok : StagedResults.expand d = .ok out) : Retains d out := by
   rcases selected ok with ok | ok <;> try contradiction
   rcases selected ok with ok | ok <;> try contradiction
   obtain ⟨state,run,done⟩ := Result.bind_ok ok
-  have rows := loop' (fun v : State => All (Preserved d) v.1) run All.empty (by
+  have rows := loop' (fun v : State => All (Positioned d) v.1) run All.empty (by
     rintro i h ⟨body,starts⟩ prior
     unfold Result.Ensures
     intro out step
     dsimp only at step
     split at step
     · obtain ⟨written,moves,step⟩ := Result.bind_ok step
-      have kept := loop (All (Preserved d)) moves prior (by
+      have kept := loop (All (Positioned d)) moves prior (by
         intro result _ state before
         rw [Result.ensures_pure]
-        exact All.push.mpr ⟨before,.new (by simp [Ordinary,Line.words,Vive.Source.Instruction.words])⟩)
+        exact All.push.mpr ⟨before,.new (.inr ⟨i,_,getElem?_pos _ _ _,rfl⟩) (by simp [Ordinary,Line.words,Vive.Source.Instruction.words])⟩)
       cases Except.ok.inj step
       exact All.push.mpr ⟨kept,.same (Array.getElem_mem _)⟩
     · cases Except.ok.inj step

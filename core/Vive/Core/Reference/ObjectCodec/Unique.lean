@@ -47,19 +47,20 @@ theorem Image.agrees {a b : ByteArray} (x : Image Pattern (fetch a) s off v)
       obtain ⟨v,pair⟩ := exists_item size has
       exact ih c k v pair (ys c k v pair) hit
 
-/-- The member bytes and preservation of all other positions uniquely
-    determine the entire array returned by the store operation. -/
-theorem Update.unique (h : Update Pattern s off v data a) (k : Update Pattern s off v data b) : a = b := by
-  have eq : a.data.toList = b.data.toList := by
-    apply List.ext_getElem?
-    intro i
-    rw [Array.getElem?_toList, Array.getElem?_toList]
-    by_cases hit : MemberByte i s off
-    · exact h.image.agrees k.image hit
-    · exact (h.frame i hit).trans (k.frame i hit).symm
+theorem bytesEqual {a b : ByteArray} (same : ∀ i : Nat, a.data[i]? = b.data[i]?) : a = b := by
+  have eq : a.data.toList = b.data.toList := List.ext_getElem? (by simpa using same)
   cases a; cases b
   cases Array.toList_inj.mp eq
   rfl
+
+/-- The member bytes and preservation of all other positions uniquely
+    determine the entire array returned by the store operation. -/
+theorem Update.unique (h : Update Pattern s off v data a) (k : Update Pattern s off v data b) : a = b := by
+  apply bytesEqual
+  intro i
+  by_cases hit : MemberByte i s off
+  · exact h.image.agrees k.image hit
+  · exact (h.frame i hit).trans (k.frame i hit).symm
 
 theorem encode_iff (ok : aligned s) (item : Writable s v) (fit : off+s.layout.size ≤ data.size) :
     writeObject s data off v = result ↔ Update Pattern s off v data result :=

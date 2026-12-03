@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Inspect
 import ViveProofs.Concurrency.External.State
 import Vive.Core.Reference.Interleaving.Authority.Check
 import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Check
@@ -67,57 +68,56 @@ def initial (q : CheckedProc) (args : Slots) (m : Memory) (host : σ) :=
   let (t,w) := boot q args m
   (t,(w,host))
 
-structure Plan (p : Checked) (name : String) where
+/-- Identify the frame and ownership evidence used at startup. -/
+inductive Family (src : Program) (p : Checked) (name : String) : CheckedProc → List String → Method → Prop where
+  | ordinary (scope : Hosted.Unwind src p name) (run : Runnable.Certificate src p scope.proc scope.frame.names) :
+      Family src p name scope.proc scope.frame.names .regular
+  | linear (scope : Ownership.Arena.Certificate src p name) (law : Ownership.Arena.Linear.Certificate scope)
+      (run : Runnable.Certificate src p scope.root scope.names) :
+      Family src p name scope.root scope.names .linear
+  | reserved (scope : Ownership.Arena.Certificate src p name) (law : Ownership.Arena.Scoped.Certificate scope)
+      (run : Runnable.Certificate src p scope.root scope.names) :
+      Family src p name scope.root scope.names .reserved
+
+structure Plan (p : Checked) (name : String) (src : Program := Vive.Compiler.Inspect.declarations p) where
   root : CheckedProc
   resolved : p.findProc? name = some root
   names : List String
   method : Method
-  starts : ∀ {σ : Type} (bond : σ → Credit) (host : σ) (args : Slots) (mem : Memory),
-    Needs method p root args mem (bond host) → ∀ cfg policy allow,
-    Valid (session p names method cfg policy allow bond) (initial root args mem host).1 (initial root args mem host).2
+  family : Family src p name root names method
 
-private def ordinary (scope : Hosted.Unwind src p name) (run : Runnable.Certificate src p scope.proc scope.frame.names) : Plan p name where
-  root := scope.proc
-  resolved := scope.resolved
-  names := scope.frame.names
-  method := .regular
-  starts := by
-    intro _ _ _ _ _ needs _ _ _ _
+def Plan.environment (plan : Plan p name src) (cfg : RunOptions) (policy : RunPolicy)
+    (allow : Admission) (bond : σ → Credit) :=
+  session p plan.names plan.method cfg policy allow bond
+
+theorem Plan.starts (plan : Plan p name src) (bond : σ → Credit) (host : σ) (args : Slots) (mem : Memory)
+    (needs : Needs plan.method p plan.root args mem (bond host)) (cfg policy allow) :
+    Valid (session p plan.names plan.method cfg policy allow bond)
+      (initial plan.root args mem host).1 (initial plan.root args mem host).2 := by
+  intro _
+  obtain ⟨_,_,_,_,ev⟩ := plan
+  cases ev with
+  | ordinary scope run =>
     exact Runnable.unwind scope run needs.1 declared receives
-
-private def linear (scope : Ownership.Arena.Certificate src p name) (law : Ownership.Arena.Linear.Certificate scope)
-    (run : Runnable.Certificate src p scope.root scope.names) : Plan p name where
-  root := scope.root
-  resolved := scope.resolved
-  names := scope.names
-  method := .linear
-  starts := by
-    intro _ _ _ _ _ needs _ _ _ _
-    exact Runnable.linear scope law run needs.1 declared receives needs.2.1 (accounts (by decide)) needs.2.2
-
-private def reserved (scope : Ownership.Arena.Certificate src p name) (law : Ownership.Arena.Scoped.Certificate scope)
-    (run : Runnable.Certificate src p scope.root scope.names) : Plan p name where
-  root := scope.root
-  resolved := scope.resolved
-  names := scope.names
-  method := .reserved
-  starts := by
-    intro _ _ _ _ _ needs _ _ _ _
+  | linear scope law run =>
+    exact Runnable.linear scope law run needs.1 declared receives needs.2.1 (accounts (method := .linear) (by decide)) needs.2.2
+  | reserved scope law run =>
     obtain ⟨typed,_,available,store,funds⟩ := needs
-    exact Runnable.scoped scope law run typed declared receives available store (accounts (by decide)) funds
+    exact Runnable.scoped scope law run typed declared receives available store (accounts (method := .reserved) (by decide)) funds
 
-private def ordinary? (src : Program) (p : Checked) (name : String) (auth : Authority.Plan p) : Result (Plan p name) := do
+private def ordinary? (src : Program) (p : Checked) (name : String) (auth : Authority.Plan p) : Result (Plan p name src) := do
   let frame ← (FrameOccupancy.Composition.certifySupplied src p name).mapError reprStr
   let scope ← (Hosted.unwind frame).mapError reprStr
   let run ← (Runnable.certify src p name scope.proc scope.frame.names scope.resolved auth).mapError reprStr
-  return ordinary scope run
+  return ⟨_,scope.resolved,_,_,.ordinary scope run⟩
 
-def certify (src : Program) (p : Checked) (name : String) : Result (Plan p name) := do
+def certify (src : Program) (p : Checked) (name : String) : Result (Plan p name src) := do
   let auth ← (Authority.certify p).mapError reprStr
   if let .ok regular := ordinary? src p name auth then return regular
   let arena ← Ownership.Arena.certify src p name
   let run ← (Runnable.certify src p name arena.root arena.names arena.resolved auth).mapError reprStr
-  if let .ok law := Ownership.Arena.Linear.certify arena then return linear arena law run
-  return reserved arena (← Ownership.Arena.Scoped.certify arena) run
+  if let .ok law := Ownership.Arena.Linear.certify arena then return ⟨_,arena.resolved,_,_,.linear arena law run⟩
+  let law ← Ownership.Arena.Scoped.certify arena
+  return ⟨_,arena.resolved,_,_,.reserved arena law run⟩
 
 end ViveProofs.Concurrency.External

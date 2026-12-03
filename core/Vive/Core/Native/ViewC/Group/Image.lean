@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Group.Routing
+import Vive.Core.Native.ViewC.Group.Access
 import Vive.Core.Native.ViewC.Group.Scalars
 import Vive.Core.Native.ScalarC.Workers
 
@@ -22,14 +23,16 @@ private def members (p : Checked) (texts : List String) (root : Key) : Result (L
   let keys ← reachableFromRoots [root] (fun k => (get k).map Member.children)
   keys.mapM get
 
-inductive Rule (members : List (Member p texts)) (f : Member p texts) (pc : Nat) : Instr → Block → Prop where
-  | plain (h : ViewC.block f.worker.vars ins b) : Rule members f pc ins b
-  | scalar (h : Scalar f.proc pc f.worker.vars ins b) : Rule members f pc ins b
+inductive Rule (name : String) (members : List (Member p texts)) (f : Member p texts) (pc : Nat) : Instr → Block → Prop where
+  | plain (h : ViewC.block f.worker.vars ins b) : Rule name members f pc ins b
+  | scalar (h : Scalar f.proc pc f.worker.vars ins b) : Rule name members f pc ins b
+  | access (plan : AccessPlan p name f.proc) (h : permitted plan pc f.worker.vars op y n cond_ t) :
+      Rule name members f pc (.step op y n) (.byte cond_ t)
   | call (child : Member p texts) (known : child ∈ members) (path : Bridge f child site xs ws y n) :
-      Rule members f pc (.step (.call child.key.1 [] xs ws) y n) (.call site)
+      Rule name members f pc (.step (.call child.key.1 [] xs ws) y n) (.call site)
 
-private def check (all : List (Member p texts)) (f : Member p texts) (bounds : ScalarC.Workers.Bounds f.proc) (pc : Nat) (ins : Instr) (b : Block) :
-    Result (PLift (Rule all f pc ins b)) :=
+private def check (all : List (Member p texts)) (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (ins : Instr) (b : Block) :
+    Result (PLift (Rule root all f pc ins b)) :=
   match ins,b with
   | .step (.call name [] xs ws) y n,.call site =>
     match found : all.find? (·.key == (name,site.symbol)) with
@@ -39,34 +42,45 @@ private def check (all : List (Member p texts)) (f : Member p texts) (bounds : S
       have key : child.key = (name,site.symbol) := by simpa using List.find?_some found
       have named : child.key.1 = name := congrArg Prod.fst key
       return ⟨named ▸ Rule.call child (List.mem_of_find?_eq_some found) route⟩
+  | .step op y n,.byte cond_ t =>
+    if h : permitted plan pc f.worker.vars op y n cond_ t then .ok ⟨.access plan h⟩
+    else .error "unproved byte access"
   | ins,b =>
     if matched : ViewC.block f.worker.vars ins b then .ok ⟨.plain matched⟩
-    else if let some h := inspectScalar bounds pc f.worker.vars ins b then .ok ⟨.scalar h.down⟩
+    else if let some h := inspectScalar plan.stored pc f.worker.vars ins b then .ok ⟨.scalar h.down⟩
     else .error "unrecognized block"
 
-def Point (all : List (Member p texts)) (f : Member p texts) (pc : Nat) :=
-  ∃ i b, f.proc.code[pc]? = some i ∧ f.worker.fetch (C.label pc) = some b ∧ Rule all f pc i b
+def Point (root : String) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) :=
+  ∃ i b, f.proc.code[pc]? = some i ∧ f.worker.fetch (C.label pc) = some b ∧ Rule root all f pc i b
 
-private def point (all : List (Member p texts)) (f : Member p texts) (bounds : ScalarC.Workers.Bounds f.proc) (pc : Nat) : Result (PLift (Point all f pc)) :=
+private def point (all : List (Member p texts)) (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) : Result (PLift (Point root all f pc)) :=
   match a : f.proc.code[pc]?, b : f.worker.fetch (C.label pc) with
   | some i,some body => do
-    let rule ← (check all f bounds pc i body).mapError (fun e => s!"{f.key.1}:{pc}: {e}")
+    let rule ← (check all f plan pc i body).mapError (fun e => s!"{f.key.1}:{pc}: {e}")
     return ⟨i,body,a,b,rule.down⟩
   | _,_ => .error s!"{f.key.1}:{pc}: missing block"
+
+private def needed (f : Member p texts) (pc : Nat) :=
+  labeled f pc || (f.proc.code[pc]? matches some (.step (.call ..) ..))
+
+def positions (f : Member p texts) := (List.range f.proc.code.size).filter (needed f)
 
 structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) where
   all : List (Member p unit.definitions)
   top : Member p unit.definitions
   first : top ∈ all
   key : top.key = (name,symbol)
-  proofs : ∀ f ∈ all, ∀ pc ∈ List.range f.proc.code.size, Point all f pc
+  proofs : ∀ f ∈ all, ∀ pc ∈ positions f, Point name all f pc
 
 def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Image p name symbol unit) := do
   let all ← members p unit.definitions (name,symbol)
   match found : all.find? (·.key == (name,symbol)) with
   | none => throw "missing root worker"
   | some top =>
-    let rules ← ScalarC.Workers.each (fun f => ScalarC.Workers.each (point all f (ScalarC.Workers.bounds f.proc)) (List.range f.proc.code.size)) all
+    let ctx := Thunk.mk fun _ => extents p name
+    let rules ← ScalarC.Workers.each (fun f =>
+      let plan := accessPlan ctx (ScalarC.Workers.bounds f.proc)
+      ScalarC.Workers.each (point all f plan) (positions f)) all
     return ⟨all,top,List.mem_of_find?_eq_some found,by simpa using List.find?_some found,rules.down⟩
 
 variable (im : Image p name symbol unit)
@@ -78,10 +92,18 @@ theorem Image.found : p.findProc? name = some im.proc := by simpa [im.key] using
 theorem Image.resolved : C.Views.Program.resolve unit.definitions symbol = some im.definition.worker := by
   simpa [im.key] using im.top.resolved
 
-theorem Image.site {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some ins) :
-    ∃ b, f.worker.fetch (C.label pc) = some b ∧ Rule im.all f pc ins b := by
-  obtain ⟨_,b,eq,got,rule⟩ := im.proofs f mem pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp site).1)
+private theorem Image.body {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some ins) (need : needed f pc) :
+    ∃ b, f.worker.fetch (C.label pc) = some b ∧ Rule name im.all f pc ins b := by
+  obtain ⟨_,b,eq,got,rule⟩ := im.proofs f mem pc (List.mem_filter.mpr ⟨List.mem_range.mpr (Array.getElem?_eq_some_iff.mp site).1,need⟩)
   cases Option.some.inj (site.symm.trans eq)
   exact ⟨b,got,rule⟩
+
+theorem Image.site {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some ins) (live : labeled f pc) :
+    ∃ b, f.worker.fetch (C.label pc) = some b ∧ Rule name im.all f pc ins b :=
+  im.body mem site (by simp [needed,live])
+
+theorem Image.call {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some (.step (.call target ts xs ws) y n)) :
+    ∃ b, f.worker.fetch (C.label pc) = some b ∧ Rule name im.all f pc (.step (.call target ts xs ws) y n) b :=
+  im.body mem site (by simp [needed,site])
 
 end Vive.Core.Native.ViewC.Group

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Reach
+import ViveProofs.Renderer.Views.Group.Labels
 import ViveProofs.Renderer.Views.Group.Preflight
 import ViveProofs.Renderer.Views.Group.Entering
 import ViveProofs.Renderer.Views.Group.Leaving
@@ -34,6 +35,7 @@ end
 structure Current (im : Image p root sym unit) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
     (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) : Prop where
   member : f ∈ im.all
+  live : labeled f pc
   typed : Typed.Active p root notes policy f.proc start pc s
   history : Reference.History p policy f.proc start pc s
   storage : Storage f.worker.vars.length m s c
@@ -61,7 +63,7 @@ variable {im : Image p root sym unit} {m next : Memory} {scope : Addresses}
 
 theorem Current.after (cur : Current im notes policy scope m f start pc s c) (edit : Confined scope m next) :
     Current im notes policy scope next f start pc s c :=
-  ⟨cur.member,cur.typed,cur.history,cur.storage.after edit,cur.permits⟩
+  ⟨cur.member,cur.live,cur.typed,cur.history,cur.storage.after edit,cur.permits⟩
 
 theorem Stack.after (stack : Stack im notes policy scope m f start ks ls) (edit : Confined scope m next) :
     Stack im notes policy scope next f start ks ls := by

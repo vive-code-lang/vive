@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Access
+import ViveProofs.Renderer.Views.Document
 
 /-! # Byte views in emitted C
 
@@ -9,7 +10,7 @@ import ViveProofs.Renderer.Views.Access
 
     `inspect` follows the actual calls through a closed group of
     mixed word and byte workers. It supports scalar arithmetic,
-    branches, length reads, fully guarded u8 transfers, whole
+    branches, length reads, guarded or proven in-bounds u8 transfers, whole
     operands and scoped windows. The call parser interprets
     `VV_LITERAL` and `vv_arg_address` as a C compound literal and
     its address. The typed [worker group](Views/Group/Execution.lean)
@@ -29,6 +30,11 @@ import ViveProofs.Renderer.Views.Access
     observations, accounting for publication into each word result
     object or into a returned structure. A refusal retains the
     worker's final byte heap and the caller's old word results.
+    [The source-file theorem](Views/Document.lean) connects this ABI
+    to the lexical interpreter, including the original operand order,
+    result packet and final bytes. `Document.Call.continues_iff`
+    relates an invocation with no finite result to continued execution
+    for every C budget.
     [Provider contracts](Views/Access.lean) identify the length,
     load, store and write-then-refuse effects of the supplied
     mutable-byte library for arbitrary admitted inputs. -/

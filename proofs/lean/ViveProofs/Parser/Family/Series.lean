@@ -18,31 +18,31 @@ inductive Series (read : Reading α) (separator : Reading Bool) : Reading (List 
 
 theorem Series.nonempty (h : Series r sep s xs t) : xs ≠ [] := by cases h <;> simp
 
-private def step (read : Parse α) (more : Parse Bool) (out : Array α) : Parse (ForInStep (Array α)) := do
+def iteration (read : Parse α) (more : Parse Bool) (out : Array α) : Parse (ForInStep (Array α)) := do
   let x ← read
   if ← more then return .yield (out.push x) else return .done (out.push x)
 
-private theorem last : Reads (step item more out) s (.done z) t ↔
+private theorem last : Reads (iteration item more out) s (.done z) t ↔
     ∃ a u, Reads item s a u ∧ Reads more u false t ∧ out.push a = z := by
-  simp [step,reads_ite,and_assoc,exists_and_left]
+  simp [iteration,reads_ite,and_assoc,exists_and_left]
 
-private theorem next_ : Reads (step item more out) s (.yield z) t ↔
+theorem iteration_more : Reads (iteration item more out) s (.yield z) t ↔
     ∃ a u, Reads item s a u ∧ Reads more u true t ∧ out.push a = z := by
-  simp [step,reads_ite,and_assoc,exists_and_left]
+  simp [iteration,reads_ite,and_assoc,exists_and_left]
 
-private theorem recorded (h : Steps (fun acc => Reads (step item more acc)) acc s out t) :
+private theorem recorded (h : Steps (fun acc => Reads (iteration item more acc)) acc s out t) :
     ∃ xs, Series (Reads item) (Reads more) s xs t ∧ out.toList = acc.toList ++ xs := by
   induction h with
   | done stop =>
     obtain ⟨a,u,one,finished,rfl⟩ := last.mp stop
     exact ⟨[a],.last one finished,by simp⟩
   | more hit _ ih =>
-    obtain ⟨a,u,one,go,rfl⟩ := next_.mp hit
+    obtain ⟨a,u,one,go,rfl⟩ := iteration_more.mp hit
     obtain ⟨xs,tail,eq⟩ := ih
     exact ⟨_,.next one go tail,by simpa using eq⟩
 
 private theorem read_back (h : Series (Reads item) (Reads more) s xs t) (eq : out.toList = acc.toList ++ xs) :
-    Steps (fun a => Reads (step item more a)) acc s out t := by
+    Steps (fun a => Reads (iteration item more a)) acc s out t := by
   induction h generalizing acc with
   | last one stop =>
     refine .done (last.mpr ⟨_,_,one,stop,?_⟩)
@@ -50,16 +50,16 @@ private theorem read_back (h : Series (Reads item) (Reads more) s xs t) (eq : ou
     simpa using eq.symm
   | @next _ x _ _ _ _ one go _ ih =>
     have rest := ih (acc:=acc.push x) (by simpa using eq)
-    exact .more (next_.mpr ⟨_,_,one,go,rfl⟩) rest
+    exact .more (iteration_more.mpr ⟨_,_,one,go,rfl⟩) rest
 
-private theorem loop_eq (item : Parse α) (more) : Frame.Family.series item more = loop (step item more) #[] := by
-  unfold Frame.Family.series step
+theorem series_loop (item : Parse α) (more) : Frame.Family.series item more = loop (iteration item more) #[] := by
+  unfold Frame.Family.series iteration
   simp only [pure_bind,bind_pure]
   rfl
 
 theorem series_iff {item : Parse α} {more : Parse Bool} :
     Reads (Frame.Family.series item more) s xs t ↔ Series (Reads item) (Reads more) s xs.toList t := by
-  rw [loop_eq,loop_iff]
+  rw [series_loop,loop_iff]
   constructor
   · intro h
     obtain ⟨ls,trace,eq⟩ := recorded h

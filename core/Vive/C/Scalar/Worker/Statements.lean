@@ -65,6 +65,20 @@ private def initial : Nat → List String → Tokens → Option Initial
     let (label,rest) ← jump ts
     return ⟨[],[],names,label,rest⟩
 
+/-- A private plain identifier has no address computation side
+    effects. Compound addition loads it once and converts the sum
+    back to its declared type before the following statement. -/
+private def advancing : Nat → Tokens → Option (Fragment × Tokens)
+  | k+1,.name key :: .symbol "+=" :: tail => do
+    guard (Lexer.identifier key)
+    let (rhs,.symbol ";" :: rest) ← expression {} tail | none
+    let (f,tail) ← advancing k rest
+    let cell := Object.outer (.name key)
+    return ({f with body := .assign cell (.binary .add (.load cell) rhs) :: f.body},tail)
+  | _,ts => do
+    let (label,tail) ← jump ts
+    return (⟨[],[],label⟩,tail)
+
 private structure Point where
   body : Block
   rest : Tokens
@@ -89,6 +103,9 @@ private def point (ctx : Context) (enclosing : List Context) (label : String) (t
       let i ← initial rs.length (← ctx.visible) rs
       return ⟨.transfer ⟨[],i.values,i.label⟩,i.rest,{ctx with visible := some i.names},enclosing,i.locals⟩
     if label == stem ++ "_motion_advance" then
+      if let some (f,tail) := advancing ts.length (afterNull ts) then
+        guard (bound (← ctx.visible) (.transfer f))
+        return ⟨.transfer f,tail,ctx,enclosing,[]⟩
       let (b,rs) ← statement ctx (afterNull ts)
       return ⟨b,rs,ctx,enclosing,[]⟩
   if let some (b,rs) := statement ctx ts then return ⟨b,rs,ctx,enclosing,[]⟩

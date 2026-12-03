@@ -1,0 +1,62 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Layout.Static.Reader
+
+/-! The stream keeps its final marker. Each selected row contributes
+    exactly one block, in the same order as the selected values. -/
+namespace ViveProofs.Parser.Layout.Static
+open Vive.Surface
+
+theorem Walk.ending (h : Walk codes path ts i levels xs) : ∃ ys, xs = ys ++ [ts.back!] := by
+  refine Walk.rec (motive_1:=fun _ _ _ => True) (motive_3:=fun _ _ _ _ => True)
+    (motive_2:=fun ts _ _ xs _ => ∃ ys, xs = ys ++ [ts.back!]) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
+  · intros; trivial
+  · intros; trivial
+  · intros; exact ⟨[],rfl⟩
+  · intro i ts levels xs _ _ _ ih
+    obtain ⟨ys,rfl⟩ := ih
+    exact ⟨_::ys,rfl⟩
+  · intros; assumption
+  · intros; assumption
+  · intro ts i f first body levels chunks xs _ _ _ _ ih
+    obtain ⟨ys,rfl⟩ := ih
+    exact ⟨chunks ++ ys,by simp⟩
+  · intros; trivial
+  · intros; trivial
+
+theorem Walk.nonempty (h : Walk codes path ts i levels xs) : xs ≠ [] := by
+  obtain ⟨ys,rfl⟩ := h.ending
+  simp
+
+theorem Expansion.terminal (h : Expansion codes path ts out) : out.back? = ts.back? := by
+  cases h with
+  | raw => rfl
+  | run active trace =>
+    obtain ⟨t,mem,_⟩ := active
+    obtain ⟨j,live,_⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp mem)
+    have last : ts.size-1 < ts.size := by omega
+    obtain ⟨ys,eq⟩ := trace.ending
+    have marker : out.toList.getLast? = some ts.back! := by rw [eq]; simp
+    simpa [Array.back?,Array.back!,getElem!_pos ts (ts.size-1) last,last] using marker
+
+def Instance (codes : Frame.Codes) (path : String) (p : Pattern) (row : Array String) (body : Array Token) :=
+  ∃ bound, p.Binds row bound ∧ Expansion codes path (bound.push p.marker) body
+
+def Ordered (codes : Frame.Codes) (path : String) (p : Pattern) (rows : List (Array String)) (xs : List Token) :=
+  ∃ blocks : List (Array String × Array Token), blocks.map Prod.fst = rows ∧
+    xs = blocks.flatMap (fun b => p.block b.2) ∧ ∀ b ∈ blocks, Instance codes path p b.1 b.2
+
+theorem Copies.blocks (h : Copies codes path p rows xs) : Ordered codes path p rows xs := by
+  induction rows generalizing xs with
+  | nil => cases h; exact ⟨[],rfl,rfl,by simp⟩
+  | cons row rest ih =>
+    cases h with
+    | @cons body _ _ _ _ _ bound nested more =>
+      obtain ⟨done,names,laid,items⟩ := ih more
+      exact ⟨(row,body)::done,by simp [names],by simp [laid],List.forall_mem_cons.mpr ⟨⟨_,bound,nested⟩,items⟩⟩
+
+theorem Selected.width (s : Selected codes path ts i (.family f) first body) (mem : row ∈ f.rows.toList) :
+    row.size = f.names.size := by
+  obtain ⟨_,h,_⟩ := s.header.family
+  exact h.width mem
+
+end ViveProofs.Parser.Layout.Static

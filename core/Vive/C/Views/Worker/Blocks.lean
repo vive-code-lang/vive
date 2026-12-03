@@ -36,7 +36,20 @@ private def block : Tokens → Option (Block × Tokens)
     | ⟨[],[.branch cond y],n⟩ => return (.branch cond y n,tail)
     | _ => none
 
-def worker (text : String) : Option Worker := Scalar.Parser.parseWorkerAs declarations block text
+/-- Each block ends in a jump or return. Further statements before
+    the next label occupy unreachable positions in the function. -/
+private def unlabeled : Nat → Tokens → Tokens
+  | 0,ts => ts
+  | _+1,.name label :: .symbol ":" :: rest => .name label :: .symbol ":" :: rest
+  | n+1,ts => match block ts with
+    | some (_,rest) => unlabeled n rest
+    | none => ts
+
+private def labeled (ts : Tokens) : Option (Block × Tokens) := do
+  let (b,rest) ← block ts
+  return (b,unlabeled rest.length rest)
+
+def worker (text : String) : Option Worker := Scalar.Parser.parseWorkerAs declarations labeled text
 end Parser
 
 abbrev Definition := Scalar.Worker.DefinitionWith Parser.worker

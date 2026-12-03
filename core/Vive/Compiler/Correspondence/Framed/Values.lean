@@ -50,7 +50,7 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
 private def invokeTerm (e : Expr) (t : Token) (args : List Term) : Term :=
   let inputs := args.map Term.toInput
   if let some (subject, members) := members? t.text inputs then
-    decision e (members.decision t.toSite subject)
+    decision e (members.decision e t.toSite subject)
   else if t.text == "if word" then
     scalar e fun dst => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
@@ -131,7 +131,7 @@ def literalGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := d
   let .call token args := arg | return false
   let inputs := args.toList.map fun e => (term e).toInput
   let some (subject, members) := members? token.text inputs | return false
-  members.guard? token.toSite subject fail negated
+  members.guard? arg token.toSite subject fail negated
 
 def invocation : Expr → Option (Token × Array Expr)
   | .call t args => some (t, args)

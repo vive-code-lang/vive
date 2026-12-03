@@ -15,15 +15,17 @@ def atom : Op → Bool
   | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .len .. | .byteLoad .. | .byteStore .. => true
   | _ => false
 
+theorem byteAtom (rule : ViewC.byteWith bnd fits vars cond_ t op) : atom op := by
+  unfold ViewC.byteWith at rule
+  split at rule <;> first | rfl | contradiction
+
 theorem atomic (rule : ViewC.operation vars y n op b) : atom op := by
   unfold ViewC.operation at rule
   split at rule <;> try rfl
   · have rule := rule.2
     unfold ViewC.assignments at rule
     split at rule <;> first | rfl | contradiction
-  · have rule := rule.2.2
-    unfold ViewC.byte at rule
-    split at rule <;> first | rfl | contradiction
+  · exact byteAtom rule.2.2
   · contradiction
 
 private theorem atomAt {pc : Nat} (fit : ViewC.Fits q w) (site : q.code[pc]? = some (.step op y n)) : atom op := by

@@ -10,6 +10,8 @@ open Vive.C.Mapped.Body (Block)
 inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Block → Prop where
   | jump (at_ : w.next l r) : Local s w pc r (.jump l) (.jump (C.label l))
   | clear (at_ : w.next y (erase r dst)) : Local s w pc r (.step (.clear dst) y n) (.jump (C.label y))
+  | drop (live : (dst,t) ∈ r) (at_ : w.next y (erase r dst)) :
+      Local s w pc r (.step (.drop dst) y n) (.jump (C.label y))
   | assign (a : Assignment s r op) (valid : w.valid a.dst a.sort) (at_ : w.next y (emit r a.dst a.sort)) :
       Local s w pc r (.step op y n) (.assign a.dst a.rhs (C.label y))
   | discard (a : Assignment s r op) (at_ : w.next y (erase r a.dst)) :
@@ -19,7 +21,6 @@ inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Bloc
   | get (a : Access s r src i) (dst_ : w.valid d (.host a.kind.type))
       (yes : w.next y (emit r d (.host a.kind.type))) (no : w.next n r) :
       Local s w pc r (.step (.host (.get d src i)) y n) (.get d src a.physical i (C.label y) (C.label n))
-
   | elided (a : Access s r src i) (dst_ : w.valid d (.host a.kind.type))
       (bound : w.bounds.get.pcs.contains pc) (yes : w.next y (emit r d (.host a.kind.type))) :
       Local s w pc r (.step (.host (.get d src i)) y n) (.assign d (.item src a.physical i) (C.label y))
@@ -37,6 +38,9 @@ def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : In
     if h : w.next l r ∧ b = .jump (C.label l) then some ⟨h.2.symm ▸ .jump h.1⟩ else none
   | .step (.clear d) y _ =>
     if h : w.next y (erase r d) ∧ b = .jump (C.label y) then some ⟨h.2.symm ▸ .clear h.1⟩ else none
+  | .step (.drop d) y _ => do
+    let ⟨_,live⟩ ← typed r d
+    if h : w.next y (erase r d) ∧ b = .jump (C.label y) then some ⟨h.2.symm ▸ .drop live h.1⟩ else none
   | .step (.host (.get d src i)) y n => do
     let a ← access? s r src i
     if h : w.valid d (.host a.kind.type) ∧ w.next y (emit r d (.host a.kind.type)) ∧ w.next n r ∧
