@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Elab.Tactic.Basic
+import Lean.Meta.Tactic.Intro
+import Lean.Meta.Match.MatcherApp.Basic
 import Vive.Core.Check.OperandTypes
 
 /-! The source resolver matches token lists against opcode spellings
@@ -18,19 +20,67 @@ private theorem sequence {xs : List String} {nil : Result β} {cons : String →
     Ensures Q (@List.rec _ (fun _ => Result β) nil cons xs) := by
   cases xs <;> first | exact a | apply b
 
-open Lean Elab Tactic in
-/-- Expose the token-list match under a result postcondition. -/
-elab "tokenCases" : tactic => do
+open Lean Meta Elab Tactic
+
+/-- Postcondition on a resolver branch with all of its bound arguments. -/
+private def claim (predicate action : Expr) : MetaM Expr := do
+  forallTelescopeReducing (← inferType action) fun xs _ =>
+    mkForallFVars xs (mkApp predicate (mkAppN action xs).headBeta)
+
+private def branch (f : Expr → MetaM Expr) (action : Expr) : MetaM Expr := do
+  forallTelescopeReducing (← inferType action) fun xs _ => do
+    mkLambdaFVars xs (← f (mkAppN action xs))
+
+/-- Prove the postcondition on the generated list matcher from abstract
+    branch proofs. A literal test casts a branch along a string equality.
+    Its motive may depend on the preceding mismatches, which become
+    additional arguments after the cast. -/
+private partial def derive (predicate : Expr) (alts proofs : Array Expr) (action : Expr) : MetaM Expr := do
+  let action ← whnfCore action
+  let fn := action.getAppFn
+  let args := action.getAppArgs
+  if let some i := alts.findIdx? (· == fn) then return mkAppN proofs[i]! args
+  let recur := derive predicate alts proofs
+  let applyRule := fun name inputs =>
+    mkAppN (mkConst name predicate.getAppFn.constLevels!) (predicate.getAppArgs ++ inputs)
+  if action.isAppOf ``Eq.rec then
+    let proof ← branch recur args[3]!
+    let motive ← withLocalDeclD `val args[0]! fun v => do
+      withLocalDeclD `eq (← mkEq args[1]! v) fun eq => do
+        let result := mkAppN fn (args[:4] ++ #[v,eq])
+        mkLambdaFVars #[v,eq] (← claim predicate result)
+    return mkAppN (← mkEqRec motive proof args[5]!) args[6:]
+  if action.isAppOf ``dite then
+    let left ← branch recur args[3]!
+    let right ← branch recur args[4]!
+    return applyRule ``choice (args[1:] ++ #[left,right])
+  if action.isAppOf ``List.rec then
+    let left ← recur args[2]!
+    let right ← branch recur args[3]!
+    return applyRule ``sequence #[args[4]!,args[2]!,args[3]!,left,right]
+  if let .const name levels := fn then
+    let info ← getConstInfo name
+    if let some body := info.value? then
+      return ← recur (mkAppN (body.instantiateLevelParams info.levelParams levels) args)
+  throwError "unexpected node in token matcher {fn}"
+
+/-- Expose one postcondition per source alternative. Abstracting the
+    branches first avoids repeating each fallback proof at every arity. -/
+elab "tokenCases" : tactic => withMainContext do
   evalTactic (← `(tactic| try dsimp only []))
-  let action := (← getMainTarget).appArg!
-  let .const matcher _ := action.getAppFn | throwError "expected a token-list match"
-  evalTactic (← `(tactic| delta $(mkIdent matcher)))
-  evalTactic (← `(tactic|
-    repeat' first
-      | apply sequence
-      | apply choice
-      | (intro arg; try subst arg)
-      | exact ensures_throw _))
+  let goal ← getMainGoal
+  let target ← goal.getType
+  let predicate := target.appFn!
+  let some tree ← matchMatcherApp? target.appArg! | throwError "expected a token-list match"
+  let generic ← withLocalDeclsD (tree.alts.map fun alt => (`alt,fun _ => inferType alt)) fun alts => do
+    let expected ← alts.mapM fun a => do claim predicate a
+    withLocalDeclsD (expected.map fun t => (`proof,fun _ => pure t)) fun proofs => do
+      let proof ← derive predicate alts proofs ({tree with alts}).toExpr
+      mkLambdaFVars (alts ++ proofs) proof
+  let goals ← tree.alts.mapM fun alt => do mkFreshExprSyntheticOpaqueMVar (← claim predicate alt)
+  goal.assign (mkAppN generic (tree.alts ++ goals))
+  let cases ← (goals.zip tree.altNumParams).mapM fun (g,n) => do return (← g.mvarId!.introN n).2
+  replaceMainGoal cases.toList
 
 macro "opcodeCases " decl:ident : tactic => `(tactic| (unfold $decl; tokenCases))
 
