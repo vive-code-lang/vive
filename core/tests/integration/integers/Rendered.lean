@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
+import Vive.Compiler.Rendered
 import Vive.Core.Native.ScalarC
 import Vive.Core.Native.ScalarC.Emission
 
@@ -58,7 +59,19 @@ private def widthCase : IO Unit := do
     throw (IO.userError "incorrect EBML marker or width")
   let .returned false _ := run 50 7 | throw (IO.userError "expected width refusal")
 
+private def optimizedCase : IO Unit := do
+  let path := "std/slice_chunks_mut.vive"
+  let name := "last_chunk_start"
+  let source ← Vive.Compiler.load path
+  let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare graph name "" false)
+  let .optimized v ← IO.ofExcept (Vive.Compiler.Rendered.verify graph l name)
+    | throw (IO.userError "expected optimizer and C certificates")
+  worker v.chain.image 8 3 (some 5)
+  worker v.chain.image 2 3 none
+
 def main : IO Unit := do
+  optimizedCase
   tableCase
   widthCase
   let graph ← Vive.Compiler.load "tests/integration/integers/kernels.vive"
