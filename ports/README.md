@@ -1,30 +1,64 @@
 # Porting programs to Vive
 
-FFmpeg and DefraDB should ultimately run their production behavior in checked Vive. That includes parsing, algorithms, error handling, resource lifetimes and the code that decides what runs next. Put reusable behavior in Vive libraries. A native executable may use operating-system interfaces for files, networking or threads. Keep those interfaces narrow enough that the program’s policy stays in Vive.
+Vive replaces parts of FFmpeg and DefraDB one public operation at a time.
+The patched upstream programs call Vive through their existing interfaces.
+The standalone commands support their own sets of formats and requests.
+Start with the program your users run.
 
-A Rust or C host lets us replace one path at a time and compare it with the original program. Track what the deployed path actually executes, including fallbacks for unsupported inputs. C generated from a checked Vive body is compiled Vive. Calling an upstream implementation from Vive leaves that behavior with the upstream library. A stock binary used only as a test oracle is a test dependency.
-
-For each replacement, identify the public command or API, the inputs it handles, the source that now owns the behavior and the foreign calls it still uses. Exercise that path against the pinned upstream implementation, including observable refusals and partial effects. When the port needs a hand-written foreign algorithm because Vive cannot express it, preserve a small executable example for the language team. A facility that handles the example should also work for independently written libraries.
-
-- FFmpeg records the active codec, format or filter registration and the work each callback still delegates. [Port and upstream revision](ffmpeg/README.md) · [Component inventory](ffmpeg/results/inventory.json)
-- DefraDB has a [Rust integration and upstream pin](defradb/README.md), plus a separate [bounded native document service](defradb/natural_rest_server/README.md). The integration guide identifies the checked procedures and the responsibilities retained by Rust. Neither path establishes whole-database parity.
+| What you want to run | Where to start |
+| --- | --- |
+| Convert, inspect or play media with the standalone commands | [`vive-ffmpeg`, `vive-ffprobe` and `vive-ffplay`](ffmpeg/README.md). Each component guide gives its supported formats. |
+| Exercise a Vive codec, filter or format through FFmpeg | [Registered integrations](ffmpeg/upstream/README.md) and [configured FFmpeg builds](ffmpeg/upstream/media.md). Check which provider is enabled in your build. |
+| Run a Rust DefraDB server with Vive query or storage operations | [DefraDB integration](defradb/README.md). The installer applies selected replacements to a separate checkout of the pinned Rust source. |
+| Create documents and query them locally | [Native document service](defradb/natural_rest_server/README.md). Start the server, send a request and check its supported GraphQL operations. |
 
 ## Test a change through the public caller
 
-Start with `./dev build` and repeat it after changing the compiler. While
-editing a port, keep the build directory so `./dev consumer` can reuse objects.
-For the REST point planner, this command builds the provider used by the server
-and checks the plan obtained from its C API.
+For a quick example, check the native document service's GraphQL planner.
+From the repository root, with Python 3.11+, Clang and the
+[Core toolchain](../core/README.md#try-it), run the following commands.
 
 ```sh
-./dev consumer defradb plan --build /tmp/point-candidate
+./dev build nativeC
+point_work=$(mktemp -d)
+./dev consumer defradb plan --build "$point_work"
 ```
 
-Use `--stock DIR` to compare against a separately built reference. For FFmpeg,
-`./dev consumer ffmpeg --help` describes how to rebuild a package inside an
-existing configured build. [Vorbis setup and example](ffmpeg/vorbis/README.md#build-and-iterate)
+The command links the service's planner into a C client called `point-probe`.
+It compares the client's plans for flat `Book` selections against an
+independent model, including name ownership, aliases and conflict errors. On
+agreement, the JSON includes `"qualified": true` and
+`"reference": "book-fields"`. This check ends at the plan. Use the
+[service guide](defradb/natural_rest_server/README.md) to exercise HTTP and
+storage. Reuse the build directory while editing, and rebuild `nativeC` after
+compiler changes.
 
-When a comparison saves a failing case, pass `--case DIR` to the consumer
-command to retry that input after each edit. To compare existing builds, use
-`./dev replay CASE --stock STOCK --build CANDIDATE`. Add `--reduce OUTDIR` to
-save a smaller input that preserves the failure. [Capturing and reducing cases](observations.md)
+For FFmpeg, [configure a Vorbis provider](ffmpeg/vorbis/README.md#build-and-iterate)
+and compare its registered encoder, decoder and parser with the same codec
+in an independent FFmpeg build. For either port, [capture, replay and reduce a
+mismatch](observations.md) to get a smaller failing input. The
+[test map](../docs/repository-architecture.md) lists the unit, binding and
+upstream suites for broader checks.
+
+## Document the replacement
+
+The goal is for checked Vive code to own the program's parsing, algorithms,
+error handling, resource lifetimes and control flow. Put reusable operations
+in Vive libraries and keep OS calls for files, sockets and threads behind
+narrow interfaces. C generated from checked Vive is part of the port. A
+callback that delegates to a handwritten C or Rust routine still depends on
+that routine in production. A stock build used as a reference during testing
+is a test dependency.
+
+Update the component guide with the change. Give the public command or API,
+its accepted inputs, the registration or build option that selects the Vive
+worker, and the behavior still handled by the host, including fallbacks.
+Link the worker and the test that reaches it. State what the caller observes
+on success and refusal, including partial effects. If Vive cannot yet express
+the operation, give the language team a small executable example.
+
+Link a dated comparison for measured results and identify its upstream
+revision, configuration and workload. Keep the component guide focused on
+how to use and test the current path. See the [documentation
+standard](../docs/documentation.md) and [evidence storage
+guide](../docs/artifacts/README.md).
