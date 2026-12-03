@@ -199,4 +199,9 @@ The five terminals of each field concatenate to its original word.
 all matching original headers in module and declaration order. The
 layouts have distinct names. `member_iff` recovers a declaration in
 either direction across inference and layout expansion.
+`Physical.Bytes.resolve_iff` gives the exact substitution of named fields
+and extent operands. `read_field`, `write_field` and `set_extent` use
+the layouts recovered from original declarations. A field access
+expands to its offset and layout while retaining the source label
+and continuation. `ambiguous` identifies an extent/record name conflict.
 -/
