@@ -63,6 +63,7 @@ run_cmd do
   for (path,lib,name) in [
       ("host-fields/captures/text-slice.vive",host,"run"),
       ("numeric/shifts/host.vive",host,"run"),
+      ("resources/count-iteration/acquirers/refusals/inner-for-endpoint-in-while/source.vive",countResource,"run"),
       ("algorithms/one-head-history/source.vive",heap,"run"),
       ("resources/count-iteration/additional/owning-zero-exit/candidate.vive",countResource,"early"),
       ("iteration/function-count-owner-limit/fences/count-two-owner-candidate.vive",heap,"run"),

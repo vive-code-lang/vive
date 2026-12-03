@@ -59,6 +59,10 @@ replies in order. `Exact.canonical_handoff` identifies the current
 operand of every binding in the next visit. `Exact.captured` and
 `Exact.visits` justify the physical placements the checker proposes
 for those values. Each round includes the current grants at its exits.
+`Marked.WordReturn.CheckedAt.bounded` proves a result ceiling from
+literal assignments on every edge into a successful return. A nested
+count can use that ceiling when an acquiring helper supplies its
+endpoint after settling its own resources.
 
 `Certificate.equivalence` checks the stronger protocol for the whole
 family. `Exact.progress` checks accessibility of the intervening
