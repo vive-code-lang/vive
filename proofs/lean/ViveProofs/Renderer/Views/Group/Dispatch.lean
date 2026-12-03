@@ -13,7 +13,7 @@ variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p un
 def holds (s : Slots) (g : Nat × Nat) := decide (Range.word s g.2 ≤ Range.extent s g.1)
 def Allowed (gs : Gates) (s : Slots) := gs.all (holds s) = true
 
-private theorem wordInput (src : Inputs rs d args) (yes : (d.args[k]?).any (fun a => a.live && a.ty == .word)) :
+theorem wordInput (src : Inputs rs d args) (yes : (d.args[k]?).any (fun a => a.live && a.ty == .word)) :
     ∃ w, readArg args (.reg k) = .ok w := by
   cases h : d.args[k]? with
   | none => simp [h] at yes

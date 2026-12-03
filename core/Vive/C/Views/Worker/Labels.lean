@@ -7,6 +7,7 @@ import Vive.C.Views.Worker.Blocks
 namespace Vive.C.Views
 
 def Block.targets : Block → List String
+  | .fill p => [p.fallback,p.exit]
   | .tiled s => [s.loop.head,s.loop.gate.no]
   | .counted t => [t.head,t.gate.no]
   | .product p => [p.finish]

@@ -112,7 +112,7 @@ private def checkAt (cfg : Fields p root) (all : List (Member p texts)) (f : Mem
       else throw "unproved shortened field access"
     | _,_ => throw "inconsistent selected field"
 
-def plain (b : Block) := !(b matches .capacity _ | .bounded _ | .gate _ | .counted _ | .tiled _)
+def plain (b : Block) := !(b matches .fill _ | .capacity _ | .bounded _ | .gate _ | .counted _ | .tiled _)
 
 def At (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) :=
   ∃ b, plain b ∧ f.worker.fetch loc = some b ∧ RuleAt cfg all f pc loc ins (C.Views.Control.target b)

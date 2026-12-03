@@ -72,6 +72,10 @@ inductive Related (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
       (track : CountedLoop.Tracked cursor f.worker ⟨loc,c,m.regions⟩) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.inside f.worker ⟨loc,c,m.regions⟩ cursor ls)
+  | painting (cur : Current im notes policy scope m f start pc s c loc)
+      (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
+      (track : Paint.Tracked f.worker cursor physical ⟨loc,c,m.regions⟩) :
+      Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.painting f.worker physical cursor ls)
   | writing (more : ViveProofs.Optimization.BitDemand.advance cfg.read p policy a ks m = .ok next)
       (final : Related im notes policy scope initial next (C.Views.Program.last w f place lo dst ls)) :
       Related im notes policy scope initial (.next a ks m) (.writing w f place lo dst ls)
@@ -85,6 +89,7 @@ theorem Related.follow (h : Related im notes policy scope m src base) (link : Co
     Related im notes policy scope m src actual := by
   cases link with
   | same => exact h
+  | painting track => cases h with | next cur stack edit => exact .painting cur stack edit track
   | active track => cases h with | next cur stack edit => exact .inside cur stack edit track
 
 theorem Current.after (cur : Current im notes policy scope m f start pc s c loc) (edit : Confined scope m next) :
