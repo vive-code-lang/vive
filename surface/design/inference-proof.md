@@ -727,9 +727,14 @@ An explicit import alias takes precedence over the enclosing module’s
 name at a qualified call. With `module relay; import lib as relay;`,
 `relay.id()` selects `lib.id` and an unqualified `id()` selects the
 local declaration. `Qualifiers.resolves_iff` proves the module choice.
-For a qualified public value with its name free in the file-private
-table, `Qualifiers.target` proves that physical rewriting uses the
-canonical member key of the logical forwarding destination.
+`Qualifiers.input_targets` follows every public forwarding request
+from the acquired files to the retained checked index. Its immediate
+call names the same physical procedure as the logical export resolver.
+Logical closure keeps the registered owner of each import. Private
+source and frame procedure names are simple identifiers, and the
+initial type table already contains the public callee. Consequently
+frame import generation leaves the qualified spelling free for that
+callee. This includes mixed value/frame files and decoded dependencies.
 [Qualified calls](../../proofs/lean/ViveProofs/Effects/Package/Qualifiers.lean)
 
 An exact local module name has priority over a generated package
