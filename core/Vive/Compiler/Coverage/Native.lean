@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
-import Vive.Compiler.Optimization
+import Vive.Compiler.Optimization.Lowering
 import Vive.Compiler.Coverage.Rendered
 import Vive.Compiler.Correspondence.Sources
 import Vive.Compiler.ValueABI
@@ -133,9 +133,9 @@ private def scheduledBounds (l : Native.Lowering) (root : String) (report : Nati
       ["Typed inputs, successful scheduler steps, valid index and storage, and the selected specialization gate",
        "Any providers obey their typed transport and byte-access obligations"]
 
-private def optimizedGraph (p q : Checked) (root : String) (checks : EntryChecks p root) : Value :=
+private def optimizedGraph (p : Checked) (l : Native.Lowering) (root : String) (checks : EntryChecks p root) : Value :=
   let frames := Thunk.mk fun _ => checks.hosted.getD (checks.frame.map Reference.Interleaving.Hosted.allowProviders)
-  match Optimization.validate p q root frames with
+  match Optimization.validateLowering p l root frames with
   | .error e => unsupported p e.procedure e.pc e.reason
   | .ok (.exact _) => proved ["Vive.Compiler.Optimization.Exact.run"]
       ["Every completed serial execution of the selected graph corresponds in both directions to a run of the graph prepared for native lowering",
@@ -186,7 +186,7 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
       [("optimizedGraph",gap),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
     | .ok l =>
       let report := Native.Bounds.inspect l
-      [("optimizedGraph",optimizedGraph graph l.graph root checks),
+      [("optimizedGraph",optimizedGraph graph l root checks),
         ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
         ("renderedWorker",renderedWorker graph l root)] ++
         (scheduledBounds l root report).toList.map ("scheduledBounds", ·)

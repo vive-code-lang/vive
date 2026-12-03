@@ -2,6 +2,7 @@
 import ViveProofs.ABI
 import ViveProofs.Arithmetic
 import ViveProofs.Compiler
+import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
 import ViveProofs.CoreSyntax
 import ViveProofs.Cost
