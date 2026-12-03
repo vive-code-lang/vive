@@ -1,0 +1,120 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Whole
+import Vive.Compiler.Correspondence.Marked.Body.Reader
+
+/-!
+# S-OWNER-012 through S-OWNER-016 · marked ownership
+
+Suppose a function starts with consecutive `using keep` or `using replace`
+bindings. At the first refused acquisition, the caller settles the owners
+that preceding acquisitions actually returned. The selected Core worker
+calls each designated finalizer with its owner's value in reverse order.
+The returned error folds the policies over the primary and subsequent
+replies. A malformed active word takes the trap continuation.
+
+`certify` reads the prefix from a selected definition and validates its
+protocol against the allocated worker. The profile here uses direct split
+providers and scalar inputs and errors. It covers partial acquisition and
+the resulting cleanup through a completed serial return. Names and reply
+projections come from resolved declarations and provider interfaces. The
+all-acquired body has its own `certifyBody` reader. Each completed
+history splits into direct calls during source evaluation and the
+implicit terminals at its exit. This covers explicit errors, postfix
+propagation and guard traps within the supported statement bodies.
+Faults in callees and physical provider effects have separate
+obligations. See `checks/Ownership.lean` for the real clients.
+-/
+
+namespace ViveProofs.Ownership
+
+open Vive.Core Reference Vive.Compiler.Correspondence
+
+structure Selection (input : Checked) (catalog : Catalog) (root : String) where
+  graph : Checked
+  named : Vive.Compiler.Correspondence.Selection.Names
+  prepared : input.prepareRoots root = .ok (graph, named)
+  authored : Expression.Source
+  sourceAt : Whole.read catalog named root = .ok (some (.value authored))
+  proc : CheckedProc
+  selected : graph.findProc? root = some proc
+
+def Selection.source (s : Selection input catalog root) := Marked.selectProviders s.named s.authored
+
+private def select (input : Checked) (catalog : Catalog) (root : String) : Result (Selection input catalog root) := do
+  match prepared : input.prepareRoots root with
+  | .error why => throw why
+  | .ok (graph, named) =>
+    match found : Whole.read catalog named root with
+    | .error why => throw why
+    | .ok (some (.value value)) =>
+      match selected : graph.findProc? root with
+      | none => throw s!"missing worker '{root}'"
+      | some proc => return ⟨graph, named, prepared, value, found, proc, selected⟩
+    | _ => throw s!"'{root}' requires a retained brace body"
+
+structure Certificate (input : Checked) (catalog : Catalog) (root : String) extends Selection input catalog root where
+  prefix_ : Marked.Certificate (Marked.selectProviders named authored) proc
+
+def certify (input : Checked) (catalog : Catalog) (root : String) : Result (Certificate input catalog root) := do
+  let s ← select input catalog root
+  return ⟨s, ← Marked.certify s.source s.proc⟩
+
+structure Body (input : Checked) (catalog : Catalog) (root : String) extends Selection input catalog root where
+  protocol : Marked.Body.Certificate (Marked.selectProviders named authored) proc
+
+/-- Validate the entire marked procedure through the return or cleanup point. -/
+def certifyBody (input : Checked) (catalog : Catalog) (root : String) : Result (Body input catalog root) := do
+  let s ← select input catalog root
+  return ⟨s, ← Marked.Body.certify s.source s.proc⟩
+
+/-- Split a completed invocation at its lexical return or failure. The
+ordered cleanup starts with the duties held there, including the updates
+from calls that have already returned. -/
+theorem Body.execution (body : Body input catalog root) (count : args.size = body.proc.decl.args.length)
+    (run : Provider.Execution body.graph policy oracle (Machine.frame body.proc args) [] m h (.returned ok out) n k) :
+    ∃ trace, Marked.History body.graph policy oracle body.proc 0 (entrySlots body.proc args) m h trace ok out n k ∧
+      Marked.Body.Responds ⟨entrySlots body.proc args, trace⟩
+        body.protocol.body.script body.protocol.body.ports ok out :=
+  body.protocol.execution count run
+
+open Marked (Exchange Succeeded Tape acquired Requested Finalized ReadableReplies Published carried)
+
+/-- For each first refusal in the authored acquisition prefix, all prior
+acquisitions receive the specified arguments. The failed acquisition
+creates no duty. The subsequent calls pair exactly with the prior
+successes in reverse order, including the particular owner values.
+If the active payloads have word shape, the policy fold determines
+whether the exit carries an error word or reports a trap. -/
+def PartialFailure (plan : Marked.Prefix) (start : Slots) (trace : List Exchange)
+    (ok : Bool) (out : Slots) : Prop :=
+  ∀ before refusal tail a, trace = before ++ refusal :: tail →
+    plan.scopes[before.length]? = some a → Succeeded before → refusal.ok = false →
+    let env := Tape.mk start trace
+    let pending := (acquired plan.scopes before).reverse
+    (∀ b ∈ plan.scopes.zip before, Requested env b.1 b.2) ∧ Requested env a refusal ∧
+      Finalized pending tail ∧
+      (a.error.Readable refusal → ReadableReplies pending tail →
+        Published plan.ports ok out (carried pending tail (a.error.decode refusal)))
+
+/-- The contract holds for every ordered call history of the actual worker. -/
+theorem Certificate.partialFailure (c : Certificate input catalog root)
+    (count : args.size = c.proc.decl.args.length)
+    (ran : Marked.History c.graph policy_ oracle c.proc 0 (entrySlots c.proc args) m h trace ok out n k) :
+    PartialFailure c.prefix_.plan (entrySlots c.proc args) trace ok out := by
+  intro before refusal tail a eq failed earlier no
+  subst trace
+  obtain ⟨passed, requested, _⟩ := c.prefix_.firstFailure count ran failed earlier no
+  exact ⟨passed, requested, c.prefix_.partialOrder count ran failed earlier no,
+    c.prefix_.partialOutcome count ran failed earlier no⟩
+
+/-- Every completed ordinary run has such a history. This includes the
+refusing Core exit used for a modeled Surface trap. -/
+theorem Certificate.execution (c : Certificate input catalog root)
+    (count : args.size = c.proc.decl.args.length)
+    (ran : Provider.Execution c.graph policy_ oracle (Machine.frame c.proc args) [] m h (.returned ok out) n k) :
+    ∃ trace, Marked.History c.graph policy_ oracle c.proc 0 (entrySlots c.proc args) m h trace ok out n k ∧
+      PartialFailure c.prefix_.plan (entrySlots c.proc args) trace ok out := by
+  obtain ⟨trace, history⟩ := Marked.History.ofExecution ran
+  exact ⟨trace, history, c.partialFailure count history⟩
+
+end ViveProofs.Ownership

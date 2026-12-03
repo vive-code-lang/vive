@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e527382b0bbe81170209f8dd347a00d445a01a65",
+  "reviewed_commit": "91d679bda17b72f8f747b28c4a85a4161d7fdeed",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -5186,7 +5186,25 @@
     },
     {
       "path": "core/Vive/Core/Reference/Library/Search/Model.lean"
+    },
+    {
+      "path": "core/PythonMain.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/LaneAccess.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/PackedLanes.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Lanes/Frontier.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Worker.lean"
     }
   ],
-  "review_reason": "Reviewed definition-scoped arithmetic for imported families (including generated directives) and native value exports of edited inputs from source and archives (including renamed physical slots). Draft 345 records both caller migrations. Also reviewed EOF lexing, feasible refusal edges and sparse mask inference, scoped provider and scheduler state, and alignment of the graph prepared for native emission. The alignment theorem compares completed serial Reference runs."
+  "review_reason": "Reviewed definition-site arithmetic in generated family members and rejection of discarded by-value native edits, including the located diagnostic and caller migrations. Reviewed numeric lookahead at EOF, optimized graph validation, standalone and packaged loop reports, guarded counted products and windows, and independent packed arithmetic. The additional optimizer work retains the source contract and has its own native proof boundaries. Checked the corrected counted-spine proof for window and field selection."
 }

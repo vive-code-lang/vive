@@ -1,7 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-places: word
-extern c note job event arg1 arg2 = ff_vive_ralf_note
-namespace ralf
-
-fn report job event a b
-  note(job, event, a, b)?

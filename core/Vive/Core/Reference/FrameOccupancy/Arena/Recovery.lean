@@ -13,7 +13,7 @@ def Payload.recovery (x : Payload) (f g : Frame) (m n : Memory) :=
   ∃ dst pool y z, f.proc.code[f.pc]? = some (.step (.destination (.finish dst pool)) y z) ∧
     g.pc = y ∧ x.collected f.slots m dst pool ⟨true,g.slots,n⟩
 
-private theorem carried (frame_ : FrameOK c args f) (held : x.stored m)
+theorem carried (frame_ : FrameOK c args f) (held : x.stored m)
     (world : Valid p.records tags m) (needs : Requires tags f m)
     (run : Machine.advance p policy f ks m = .ok next) :
     x.stored (memory next) ∨ ∃ g n, next = .next g ks n ∧ x.recovery f g m n := by

@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-# Call the shared checked floating DSP worker at its native ABI. FFmpeg's
-# ordered scalar reduction has a run-time length even for a fixed codebook.
-places: word
-extern c noescape native_dot left:bytes, right:bytes, count big profile width -> bits = vive_dsp_dot_bits
-
-fn celp_dot left right:bytes count big -> result
-  invoke native_dot left right count big 0 4 result ?

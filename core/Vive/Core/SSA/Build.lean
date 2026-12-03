@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
+import Vive.Core.IR.ReadMap
 import Vive.Core.SSA.Substitution
 import Vive.Core.ValueInputs
 import Vive.ControlFlow
@@ -190,11 +191,67 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
   | .reg i => if reachable then .use ((valueIn fixed row i).getD .vacant) else .load ⟨i⟩
   | .lit n => .literal n
 
+private def nameValues (cfg : CFG) (size : Nat) : Values × Array Parameter := runST fun s => do
+  let effects := cfg.effects
+  let names : Renaming s := ⟨cfg, ← ST.mkRef (Array.replicate size {}), ← ST.mkRef #[],
+    cfg.predecessors.map (fun es => (es.reverse, es.length))⟩
+  -- Only copies and block parameters can acquire a different storage home.
+  -- Remember those uses in source order while their definitions are in hand.
+  let mut homeUses := #[]
+  for h : pc in [:effects.size] do
+    for i in effects[pc].reads do
+      let v ← names.read pc i
+      if (v matches .param ..) || v.home?.any (· != i) then
+        homeUses := homeUses.push (pc,i,v)
+  let parameters ← names.parameters.get
+  let aliases := ({} : Substitution).simplify parameters
+  for (pc,i,v) in homeUses do
+    let value := if aliases.isEmpty then v else aliases.resolve v
+    if let some other := value.home? then
+      if i != other then discard <| names.read pc other
+  let allParams ← names.parameters.get
+  let aliases := if allParams.size == parameters.size then aliases else ({} : Substitution).simplify allParams
+  let norm := aliases.resolve
+  let raw ← names.values.get
+  let values := if aliases.isEmpty then raw else raw.map fun row => row.map fun _ v => norm v
+  let params := if aliases.isEmpty then allParams else allParams.filterMap fun p =>
+    if aliases.contains p.value then none
+    else some (p.rename norm)
+  return (values, params)
+
+private def assign (fixed : Array Bool) (returns : Core.Instr → List Nat) (row : Std.TreeMap Nat Value)
+    (info : SiteEffects) (reachable : Bool) (ins : Core.Instr) : Site := Id.run do
+  let lookup := valueIn fixed row
+  let atSlot := fun i => (lookup i).getD .vacant
+  let use := fun i => (⟨i,atSlot i⟩ : Use)
+  let binding := info.bindSlot fixed row reachable
+  let word := bindWord fixed row reachable
+  match ins with
+  | .step op yes no =>
+    let results := (info.success ++ info.refusal).filterMap fun (_,defn) => match defn with
+      | .value v@(.result ..) => some v
+      | _ => none
+    let homes := info.reads.map fun i =>
+      let v := atSlot i
+      let home := v.home?.filter fun j => j == i || lookup j == some v
+      (v,home.getD i)
+    return ⟨.step (op.mapOperands binding word) yes no, homes, [], results⟩
+  | .jump dst => return ⟨.jump dst, [], [], []⟩
+  | .ret ok => return ⟨.ret ok, info.reads.map (fun i => (atSlot i,i)), (returns ins).map use, []⟩
+  | .fault => return ⟨.fault, [], [], []⟩
+
+private def assemble (cfg : CFG) (live : Array Bool) (returns : Core.Instr → List Nat)
+    (code : Array Core.Instr) (calls : Signatures) : Graph :=
+  let named := nameValues cfg code.size
+  let sites := code.mapIdx fun pc ins =>
+    assign cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false) ins
+  Graph.ofSites sites cfg.heads named.2 named.1 calls cfg.fixedInputs
+
 /-- Name slot contents independently of their storage. An address operand
     observes those contents in its original home. A declined preflight keeps
     every incoming value, including the caller's loans. -/
 def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
-    (retained : String → List Nat := fun _ => []) : Graph := runST fun s => do
+    (retained : String → List Nat := fun _ => []) : Graph := Id.run do
   if code.isEmpty then return Graph.ofSites #[] #[] #[] #[] calls
   let slots := d.slots.toArray
   let formals := d.args.zipIdx
@@ -219,54 +276,53 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
       effects := effects.push (footprint pc ins (returns ins) cleanup calls retained)
       for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
     return CFG.index (slots.map (·.live)) code effects (preds.modify 0 (.entry :: ·))
-  let effects := cfg.effects
-  let names : Renaming s := ⟨cfg, ← ST.mkRef (Array.replicate code.size {}), ← ST.mkRef #[],
-    cfg.predecessors.map (fun es => (es.reverse, es.length))⟩
-  -- Only copies and block parameters can acquire a different storage home.
-  -- Remember those uses in source order while their definitions are in hand.
-  let mut homeUses := #[]
-  for h : pc in [:effects.size] do
-    for i in effects[pc].reads do
-      let v ← names.read pc i
-      if (v matches .param ..) || v.home?.any (· != i) then
-        homeUses := homeUses.push (pc,i,v)
-  let parameters ← names.parameters.get
-  let aliases := ({} : Substitution).simplify parameters
-  for (pc,i,v) in homeUses do
-    let value := if aliases.isEmpty then v else aliases.resolve v
-    if let some other := value.home? then
-      if i != other then discard <| names.read pc other
-  let allParams ← names.parameters.get
-  let aliases := if allParams.size == parameters.size then aliases else ({} : Substitution).simplify allParams
-  let norm := aliases.resolve
-  let raw ← names.values.get
-  let values := if aliases.isEmpty then raw else raw.map fun row => row.map fun _ v => norm v
-  let params := if aliases.isEmpty then allParams else allParams.filterMap fun p =>
-    if aliases.contains p.value then none
-    else some (p.rename norm)
-  let sites := code.mapIdx fun pc ins => Id.run do
-    let row := values[pc]!
-    let lookup := valueIn cfg.fixedInputs row
-    let atSlot := fun i => (lookup i).getD .vacant
-    let use := fun i => (⟨i,atSlot i⟩ : Use)
-    let info := effects[pc]!
-    let reachable := live[pc]?.getD false
-    let binding := info.bindSlot cfg.fixedInputs row reachable
-    let word := bindWord cfg.fixedInputs row reachable
-    match ins with
-    | .step op yes no =>
-      let results := (info.success ++ info.refusal).filterMap fun (_,defn) => match defn with
-        | .value v@(.result ..) => some v
-        | _ => none
-      let homes := info.reads.map fun i =>
-        let v := atSlot i
-        let home := v.home?.filter fun j => j == i || lookup j == some v
-        (v,home.getD i)
-      return ⟨.step (op.mapOperands binding word) yes no, homes, [], results⟩
-    | .jump dst => return ⟨.jump dst, [], [], []⟩
-    | .ret ok => return ⟨.ret ok, info.reads.map (fun i => (atSlot i,i)), (returns ins).map use, []⟩
-    | .fault => return ⟨.fault, [], [], []⟩
-  return Graph.ofSites sites cfg.heads params values calls cfg.fixedInputs
+  return assemble cfg live returns code calls
+
+private theorem assign_reads :
+    ∃ r : ReadMap, (assign fixed returns row info reachable ins).lower = r.instruction ins := by
+  let site := assign fixed returns row info reachable ins
+  let binding := info.bindSlot fixed row reachable
+  let word := bindWord fixed row reachable
+  let r : ReadMap :=
+    ⟨fun i => site.lowerBinding .read (binding .read i),
+      fun i => if reachable then site.homeOf ((valueIn fixed row i).getD .vacant) else i⟩
+  have slots : (fun role i => site.lowerBinding role (binding role i)) = r.operand := by
+    funext role i
+    cases role <;> cases reachable <;> rfl
+  have words : site.lowerWord ∘ word = r.argument := by
+    funext a
+    cases a <;> cases reachable <;> rfl
+  refine ⟨r, ?_⟩
+  cases ins <;> try rfl
+  rename_i op y n
+  change IR.Instruction.step ((op.mapOperands binding word).mapOperands site.lowerBinding site.lowerWord) y n = _
+  rw [Operation.mapOperands_comp, slots, words]
+  rfl
+
+private theorem assemble_reads {pc : Nat} :
+    ∃ r : ReadMap, (assemble cfg live returns code calls).frame[pc]? = code[pc]?.map r.instruction := by
+  let named := nameValues cfg code.size
+  let make := fun (pc : Nat) ins => assign cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false) ins
+  change ∃ r : ReadMap, ((code.mapIdx make).map Site.lower)[pc]? = _
+  rw [Array.getElem?_map, Array.getElem?_mapIdx]
+  cases code[pc]? with
+  | none => exact ⟨⟨id, id⟩, rfl⟩
+  | some ins =>
+    obtain ⟨r, bound⟩ : ∃ r : ReadMap, (make pc ins).lower = r.instruction ins := assign_reads
+    exact ⟨r, congrArg some bound⟩
+
+/-- The actual allocated frame differs from its input only at value
+    reads. This holds at every PC, even outside the instruction array. -/
+theorem build_reads (d : Proc) (code : Array Core.Instr) (calls : Signatures)
+    (retained : String → List Nat) (pc : Nat) :
+    ∃ r : ReadMap, (build d code calls retained).frame[pc]? = code[pc]?.map r.instruction := by
+  unfold build
+  split
+  · rename_i empty
+    have eq : code = #[] := by simpa using empty
+    subst code
+    exact ⟨⟨id, id⟩, by simp [Id.run, Graph.ofSites]⟩
+  · exact assemble_reads
 
 end Vive.Core.SSA
 

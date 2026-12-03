@@ -103,7 +103,7 @@ def typeOf (v : Var) : Solve (Option Ty) := modifyGet fun q =>
   let (ty,store) := q.store.typeOf v
   (ty,{q with store})
 
-private def incompatible (s : Site) (a b : Ty) : Solve α :=
+def incompatible (s : Site) (a b : Ty) : Solve α :=
   atSite s "S_TYPE" s!"incompatible contracts {a} and {b}; use an explicit conversion"
 
 def combine (s : Site) (a b : Ty) : Solve Ty := do
@@ -124,7 +124,7 @@ def known (s : Site) (v : Var) (message : String := "unresolved numeric contract
 
 def require (c : Constraint) : Solve Unit := modify fun q => {q with constraints := q.constraints.push (q.path,c)}
 
-private def track (s : Site) : Solve Unit := do
+def track (s : Site) : Solve Unit := do
   if s.key.1 == 0 then modify fun q => {q with synthetic := q.synthetic.insert s.key s}
 
 def note (s : Site) (v : Var) (target : Option CallTarget := none) : Solve Var := do

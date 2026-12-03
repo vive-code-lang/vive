@@ -1,6 +1,6 @@
 # Typed regions in planar RGB conversion
 
-The [Surface converter](../../../ports/ffmpeg/swscale/direct_rgb.vive) writes each channel of a checked pixel window separately. The compiler recovers one interleaved record, the common period of subsampled chroma reads, and the signed width of channel arithmetic. This exposes consecutive work to Clang without a target-specific instruction choice. The comparison includes both the source change and the compiler changes between [979bca524](https://github.com/vive-code-lang/vive/commit/979bca524987d2b02b3f207c27b55704aa9a120e) and [7d4c04a08](https://github.com/vive-code-lang/vive/commit/7d4c04a08f76d2bfdc5a3d43644addc1c563525d).
+The [Surface converter](https://github.com/vive-code-lang/vive/blob/7d4c04a08f76d2bfdc5a3d43644addc1c563525d/ports/ffmpeg/swscale/direct_rgb.vive) writes each channel of a checked pixel window separately. The compiler recovers one interleaved record, the common period of subsampled chroma reads, and the signed width of channel arithmetic. This exposes consecutive work to Clang without a target-specific instruction choice. The comparison includes both the source change and the compiler changes between [979bca524](https://github.com/vive-code-lang/vive/commit/979bca524987d2b02b3f207c27b55704aa9a120e) and [7d4c04a08](https://github.com/vive-code-lang/vive/commit/7d4c04a08f76d2bfdc5a3d43644addc1c563525d).
 
 ## Native time per frame
 
@@ -35,13 +35,13 @@ The public planar check exercised both conversion directions across the supporte
 | M5 Max | 30,240 | 30,212 | 28 | 0 |
 | Xeon | 45,360 | 45,360 | 0 | 0 |
 
-The 28 expected refusals were reverse conversions from RGB to YUV under the AArch64 policy. Stock reads outside the active image in those cases. Changing only source padding for 32 × 17 and 34 × 21 frames changed 32 visible chroma bytes in each stock output. Vive refused the conversion and preserved the destination bytes and result words. All 15,120 forward conversions on M5 and 22,680 on Xeon matched, including the RGB path measured here. [Padding experiment](../../../ports/ffmpeg/swscale/planar.md)
+The 28 expected refusals were reverse conversions from RGB to YUV under the AArch64 policy. Stock reads outside the active image in those cases. Changing only source padding for 32 × 17 and 34 × 21 frames changed 32 visible chroma bytes in each stock output. Vive refused the conversion and preserved the destination bytes and result words. All 15,120 forward conversions on M5 and 22,680 on Xeon matched, including the RGB path measured here. [Padding experiment](https://github.com/vive-code-lang/vive/blob/7d4c04a08f76d2bfdc5a3d43644addc1c563525d/ports/ffmpeg/swscale/planar.md)
 
 AddressSanitizer and UndefinedBehaviorSanitizer covered 144 and 216 frames respectively. The allocation probes covered 406 and 609 refusals. At the private row boundary, 4,160 M5 cases matched an independent integer model, including 2,916 failures with visible partial output. A separate set of 14,454 sampled-access cases on each host exercised clipping, wrapping indices and overlapping buffers. The checked interpreter also replayed 225 of these cases.
 
 The focused arithmetic tests compared mixed integer/float expressions, ordered scalar and memory folds, all four rounding modes, flags, callback refusal, aliasing and partial publication against native controls. The typed-lane tests exposed a discarded square root whose exception flag Clang dropped. The [runtime fix](https://github.com/vive-code-lang/vive/commit/2703b4308) selects a constrained square root when math errno is disabled and preserves the library's domain-error behavior when enabled. Typed lanes, ordered loops, host views and arithmetic regions passed on both machines with that header.
 
-Run the maintained [small benchmark](../../cases/ports/ffmpeg/swscale/video_swscale_planar/README.md) for the interleaved stores, and the [public harness](../../../ports/ffmpeg/swscale/planar.md) for the full conversion. The public timing command compares one revision with fresh and reused stock contexts. Run it for each revision and select the matching host profile.
+Run the maintained [small benchmark](../../cases/ports/ffmpeg/swscale/video_swscale_planar/README.md) for the interleaved stores, and the [public harness](https://github.com/vive-code-lang/vive/blob/7d4c04a08f76d2bfdc5a3d43644addc1c563525d/ports/ffmpeg/swscale/planar.md) for the full conversion. The public timing command compares one revision with fresh and reused stock contexts. Run it for each revision and select the matching host profile.
 
 ```sh
 ./benchmarks/bench check 'swscale-planar-*'

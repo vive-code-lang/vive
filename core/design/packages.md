@@ -175,6 +175,12 @@ Repeat a build with the same cache and inspect its JSON report. The default cach
 | `optimized` and `objects` | The former lists recipes rendered to C. The latter lists generated units compiled to objects. A changed recipe can render identical C and reuse its object. |
 | `linked` | Object, provider or link inputs changed. Compiler identity, target, flags and runtime inputs also participate in cache selection. Concurrent builds publish through SQLite snapshots and retry if a consumed entry changes. |
 
+An edit can take time even when every procedure appears under `reused`.
+Vive still reads the changed package and compares its resolved inputs.
+Lean returns its admission evidence separately. The driver caches it
+without parsing it and uses the reported procedure and type names to
+track dependencies. A warm build with unchanged inputs skips admission.
+
 Run `./vive package loops PROJECT --entry MODULE.MEMBER` to inspect one export.
 `package loops` plans the library with the same exports, profile and worker
 placement as a native build. It needs no C compiler. Omit `--entry` to see

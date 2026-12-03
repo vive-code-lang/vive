@@ -1,0 +1,43 @@
+# Measuring which entries have a proof
+
+Run the census to find the concrete entries for which the [specification reader](../ViveProofs/Specification.lean) returns a certificate. It also runs the compiler's [coverage query](../../../core/Vive/Compiler/Coverage.lean) and keeps every claim, its assumptions, and the first unsupported site. Use [`./dev coverage`](../../../core/design/checked-declarations.md#check-proof-coverage) to inspect a single entry.
+
+## Compare two compilers on the same inputs
+
+Use the [pinned Lean installation](../README.md), Python 3.12, Git, tar and the host C compiler. Run from a checkout that contains the census tools. Pass the checkouts of the compilers to measure. They need their ordinary build dependencies and an API that the probe can import.
+
+```sh
+tool=proofs/lean/tools/census.py
+python3 "$tool" run /tmp/before.tar.xz --compiler /path/to/before
+python3 "$tool" run /tmp/after.tar.xz --compiler /path/to/after --repeat /tmp/before.tar.xz
+python3 "$tool" compare /tmp/before.tar.xz /tmp/after.tar.xz > /tmp/change.json
+```
+
+The first run exports the input tree from Git at the compiler's `HEAD`. Pass `--source-revision REV` to choose the corpus independently. The second run reads the original Git revision, list of queries and generated package inputs from the first archive. Its checkout must contain that Git revision. Each run builds the [native probe](Census.lean) against the selected compiler and mounts the input tree's standard library. The source revision supplies the package manifest resolver. The compiler supplies the Lean loaders, linker and proof readers. Build output lives in the compiler's ordinary Lake cache.
+
+Pass `--select 'examples/durable-kv/*/vive.toml'` to select a group of inputs. Repeat the flag to include more paths. Use `--kind client` for just the explicit library queries. Run the second compiler again with its current corpus to measure newly added programs separately. The comparison pairs entries by context, path, provider and procedure. It lists context changes, added and removed entries, status transitions, and changes to assumptions or evidence within a status.
+
+## Read the results
+
+```sh
+tar -xOf /tmp/before.tar.xz meta.json
+tar -xOf /tmp/before.tar.xz summary.json
+tar -xOf /tmp/before.tar.xz results.jsonl | jq -c '
+  .input as $context | .local[]? | select(.specification.status == "unsupported")
+  | {context: $context, entry: .procedure, reason: .specification.error}'
+```
+
+The archive contains the exact queries in `cohort.json`. Every row in `results.jsonl` identifies the query and its result. The directory `fixture/` preserves generated sources and package archives. Diagnostics abbreviate the temporary working directory as `$CENSUS`. Use `meta.json` for the corpus, compiler and harness revisions, the producer of the package fixtures, and the Lean version. Use a committed compiler tree when sharing a result.
+
+| Context | Input and reader |
+| --- | --- |
+| `file` | Every tracked `.vive` file as a standalone input, with imports. The [batch reader](CensusBatch.lean) shares the loaded graph and catalog, and Lean proves that its result for each root equals `Specification.certify` on the captured files. |
+| `package` | Every tracked `vive.toml` with its default selection. `Specification.certifyPackage` reads the images and retained sources from the editor's package loader. |
+| `fixture` | The ten [inference manifests](../../../surface/tests/inference/) whose tests generate sources or package archives. The [fixture recipes](census_inputs.py) stage the tracked candidates and pack their dependencies. These query the prepared packages separately. |
+| `client` | Distinct client and provider paths named in the Surface tests' JSON metadata. The [discovery rule](census_inputs.py) retains the metadata keys for each pair. The compiler's `--core-library` loader supplies the graph and catalog to `Surface.select` and `Specification.check`. |
+
+The inputs can overlap. An entry in a standalone file, a package and a provider query contributes to each corresponding row. The input counts distinguish an unavailable load, an admitted graph without a concrete local body, and an admitted graph with local entries. The declaration query includes open generics. The entry denominator follows `Coverage.inventory` and includes private concrete helpers. Local generic declarations, methods and native leaves have separate counts. An unavailable input can be a deliberate rejection fixture or require another context.
+
+A certificate witnesses the [combined contract](../README.md#what-a-certificate-guarantees) for that entry. Its resource conclusions require valid inputs and funding. The selected graph may also rely on a provider contract. The report lists these leaves and the runner's dispatch mode. Each optional compiler claim has its own applicability and status. An `unsupported` claim records where the reader stopped. A counterexample would require an observed execution that violates the stated property. Use `make proof` for the kernel and axiom audit.
+
+The [grammar query](CensusGrammar.lean) checks one sentence per admitted file or library client, using the corpus revision's [Surface grammar](../../../surface/spec/grammar.ebnf). The profile comes from the production header. The logical profile also contains physical Core files. We count local authored and raw Core bodies using the compiler's retained catalog, then record a separate outcome for logical inputs containing only raw Core and inputs without a body. The summary groups logical inputs containing both types of body separately. Recognition means the token stream has a derivation under the `program` rule. Per-entry certification additionally depends on typing, selection and execution evidence.

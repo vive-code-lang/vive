@@ -120,6 +120,15 @@ static inline uint64_t vv_clz64(uint64_t word) {
 #endif
 }
 
+/* Count all 64 bits of a zero-extended word. */
+static inline uint64_t vv_clz64_from32(uint32_t word) {
+#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__)) && UINT_MAX == UINT32_MAX
+    return 32 + (word ? __builtin_clz(word) : 32);
+#else
+    return vv_clz64(word);
+#endif
+}
+
 static inline uint64_t vv_ctz64(uint64_t word) {
     if (!word) return 64;
 #if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))

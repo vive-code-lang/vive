@@ -30,6 +30,7 @@ def CType.parse? : String → Option CType
 inductive Token where
   | name (s : String)
   | number (n : Nat)
+  | unsigned (n : Nat)
   | symbol (s : String)
   deriving DecidableEq, Repr
 
@@ -72,7 +73,7 @@ private def symbol (x : Char) (tail : List Char) : Option (Token × List Char) :
     if pairTokens.contains pair then
       if (pair == "<<" || pair == ">>") && rest.head? == some '=' then none
       return (.symbol pair,rest)
-  guard ("{}(),.?:;~!+-*/%<>=^|&".contains x)
+  guard ("{}[](),.?:;~!+-*/%<>=^|&".contains x)
   return (.symbol (String.singleton x),tail)
 
 private def scan : Nat → List Char → Tokens → Option Tokens
@@ -85,9 +86,11 @@ private def scan : Nat → List Char → Tokens → Option Tokens
       scan k (xs.dropWhile continuesName) (.name name :: acc)
     else if x.isDigit then
       let n ← decimal (x :: xs.takeWhile Char.isDigit)
-      let rest := xs.dropWhile Char.isDigit
-      guard (!rest.head?.any fun c => startsName c || c == '.')
-      scan k rest (.number n :: acc)
+      let (t,rest) := match xs.dropWhile Char.isDigit with
+        | 'U' :: 'L' :: 'L' :: rest => (Token.unsigned n,rest)
+        | rest => (Token.number n,rest)
+      guard (!rest.head?.any fun c => continuesName c || c == '.')
+      scan k rest (t :: acc)
     else
       let (t,rest) ← symbol x xs
       scan k rest (t :: acc)

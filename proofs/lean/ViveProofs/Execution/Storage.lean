@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Serial
+import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Execution
 import ViveProofs.Execution
 
 /-! The caller's resource contract depends on the storage used by the
     entry. A pool created and recovered inside the entry can hold assets
     between two operations. Its closed boundaries give the same public
-    ownership ledger as a frame without destinations. -/
+    ownership ledger as a frame without destinations. A caller that shares
+    its own pools can retain the credits for cells outside the callee. -/
 namespace ViveProofs.Execution
 
 open Vive.Core Reference
@@ -62,6 +63,7 @@ private theorem composition (c : EntryChecks graph root) (covered : Execution.Co
 inductive Storage where
   | frame
   | scopedPool
+  | sharedPools
   deriving Repr, DecidableEq
 
 namespace Storage
@@ -72,23 +74,27 @@ def Covered (s : Storage) (c : EntryChecks graph root) : Prop :=
   match s with
   | .frame => Covers c
   | .scopedPool => ∃ a, c.arena = some (.ok a) ∧ a.linear.isOk
+  | .sharedPools => ∃ a, c.arena = some (.ok a) ∧ a.scoped.isOk
 
-private def selectScoped (c : EntryChecks graph root) (reason : String) :
+private def selectPool (c : EntryChecks graph root) (reason : String) :
     Result {s : Storage // s.Covered c} :=
   match h : c.arena with
   | none => .error reason
   | some (.error e) => .error e
   | some (.ok a) =>
     match cert : a.linear with
-    | .error e => .error e
     | .ok _ => .ok ⟨.scopedPool,a,h,by rw [cert]; rfl⟩
+    | .error _ =>
+      match shared : a.scoped with
+      | .ok _ => .ok ⟨.sharedPools, a, h, by rw [shared]; rfl⟩
+      | .error reason => .error reason
 
 /-- Use the ordinary frame contract whenever available. Otherwise ask
     which pool discipline is established by the destination checker. -/
 def select (c : EntryChecks graph root) : Result {s : Storage // s.Covered c} :=
   match dispatch c with
   | .ok plain => .ok ⟨.frame,plain.down⟩
-  | .error why => selectScoped c why
+  | .error why => selectPool c why
 
 theorem select_frame (old : Covers c) :
     select c = .ok ⟨.frame,old⟩ := by
@@ -107,41 +113,63 @@ theorem select_iff (c : EntryChecks graph root) : (select c).isOk ↔ ∃ s : St
   · rintro ⟨s,h⟩
     cases s with
     | frame => rw [select_frame h]; rfl
-    | scopedPool =>
+    | scopedPool | sharedPools =>
       obtain ⟨a,found,ok⟩ := h
       unfold select
       split <;> try rfl
-      unfold selectScoped
+      unfold selectPool
       split <;> try {simp_all}
-      split <;> first | rfl | simp_all
-      cases found
+      rename_i other selected
+      cases Except.ok.inj (Option.some.inj (found.symm.trans selected))
+      split
+      · rfl
+      split
+      · rfl
       simp_all [Except.isOk, Except.toBool]
 
 /-- Input capacity must cover the caller's assets. The scoped pool proof
-    starts at the boundary of a call that opens its own pool. -/
-def Initial (s : Storage) (args : Slots) (m : Memory) : Prop :=
+    starts at the boundary of a call that opens its own pool. For shared
+    pools the incoming slots must carry the actual credits they identify,
+    and capacity covers both passed and pending payloads. -/
+def Initial (s : Storage) (records : List Record) (d : Proc) (args : Slots) (m : Memory) : Prop :=
   match s with
   | .frame => Asset.capacity.frame args ≤ m.held
   | .scopedPool => Asset.capacity.frame args ≤ m.held ∧ Linear.Closed m
+  | .sharedPools => Asset.capacity.frame args + pending .capacity m ≤ m.held ∧
+      ∃ tags, Valid records tags m ∧ Scoped.Available tags d args m
 
 /-- A provider must supply typed results and balance assets with its
     caller. Its accesses do not mutate an active destination store. -/
 def Accounted (s : Storage) (graph : Checked) (oracle : Provider.Oracle σ) : Prop :=
   match s with
   | .frame => Ownership.Accounted graph oracle
-  | .scopedPool => Ownership.Arena.Accounted graph oracle
+  | .scopedPool | .sharedPools => Ownership.Arena.Accounted graph oracle
 
 theorem Accounted.closed (s : Storage) (graph : Checked) : s.Accounted graph (@Provider.closed σ) := by
   cases s with
   | frame => exact Ownership.Accounted.closed
-  | scopedPool => exact ⟨Ownership.Accounted.closed,fun _ _ _ _ _ _ reply => reply.elim⟩
+  | scopedPool | sharedPools => exact ⟨Ownership.Accounted.closed,fun _ _ _ _ _ _ reply => reply.elim⟩
 
-/-- A scoped pool has been recovered by either ordinary return. -/
+/-- The public frame and the pending payloads together account for resources
+    before and after the call. Preparing a pool creates its internal handle,
+    and recovering the pool consumes that handle. Every reservation credit
+    left with the caller still belongs to the caller. -/
+structure PoolLedger (records : List Record) (d : Proc) (args : Slots) (m : Memory)
+    (ok : Bool) (slots : Slots) (n : Memory) : Prop where
+  assets : Ledger (fun a => a.frame args + pending a m + handles a n) m
+    (fun a => publicAssets d (some (ok,slots)) a + pending a n + handles a m) n
+  accounts : ∀ tags outside, Valid records tags m → Scoped.Initial tags d args m outside →
+    ∃ later, Scoped.Extends m tags n later ∧ Valid records later n ∧ Scoped.Initial later d slots n outside
+
+/-- A scoped pool has been recovered by either ordinary return. Shared
+    pools remain well-formed and carry the reserved cells of both parties. -/
 def Post (s : Storage) (records : List Record) (d : Proc) (args : Slots) (m : Memory)
     (out : Option (Bool × Slots)) (n : Memory) : Prop :=
   match s with
   | .frame => Exit records d args m out n
   | .scopedPool => Exit records d args m out n ∧ out.isSome ∧ Linear.Closed n
+  | .sharedPools => ∃ ok slots, out = some (ok,slots) ∧ Outputs records d args ok slots ∧
+      PoolLedger records d args m ok slots n
 
 /-- On both ordinary return edges the public parameter slots have their
     declared shapes and preserve the origins of nested loans. -/
@@ -150,6 +178,10 @@ theorem Post.outputs {s : Storage} (post : s.Post records d args m (some (ok,slo
   cases s with
   | frame => exact Exit.outputs post ok slots rfl
   | scopedPool => exact post.1.outputs ok slots rfl
+  | sharedPools =>
+    obtain ⟨_, _, same, returns, _⟩ := post
+    cases same
+    exact returns
 
 private theorem scopedExit {p : Checked} {m n : Memory} {out : Machine.Stop}
     (logs : Ownership.Appends m n)
@@ -164,9 +196,33 @@ private theorem scopedExit {p : Checked} {m n : Memory} {out : Machine.Stop}
   · rw [outcome,funext (publicAssets_return returns)]
     exact ledger balances logs
 
+private theorem sharedExit {p : Checked} {q : CheckedProc}
+    (world : Initial .sharedPools p.records q.decl args m)
+    (done : ∀ tags outside, Valid p.records tags m → Scoped.Initial tags q.decl args m outside →
+      Scoped.Completed p q args outside tags m stop n) :
+    Post .sharedPools p.records q.decl args m (outcome stop) n := by
+  obtain ⟨tags, valid, available⟩ := world.2
+  have first := done _ _ valid available.initial
+  obtain ⟨_, _, _, ok, slots, rfl, returned, _⟩ := first.result
+  refine ⟨ok, slots, rfl, returned, ?_, ?_⟩
+  · simp only [publicAssets_return returned]
+    exact ledger first.balance first.receipts
+  · intro tags outside valid initial
+    obtain ⟨later, extends_, kept, _, _, same, _, rights⟩ := (done tags outside valid initial).result
+    cases same
+    exact ⟨later, extends_, kept, rights, initial.2⟩
+
+private theorem sharedLaw {c : EntryChecks graph name} (claim : Covered .sharedPools c) :
+    ∃ orig : Ownership.Arena.Certificate (Vive.Compiler.Inspect.declarations graph) graph name,
+      Nonempty (Scoped.Certificate orig) := by
+  obtain ⟨a, _, ok⟩ := claim
+  cases cert : a.scoped with
+  | ok law => exact ⟨a.arena, ⟨law⟩⟩
+  | error reason => rw [cert] at ok; contradiction
+
 theorem Covered.run {c : EntryChecks graph name} {s : Storage} (claim : s.Covered c)
     (resolved : graph.findProc? name = some proc) (inputs : Inputs graph.records proc.decl args)
-    (world : s.Initial args m) (providers : s.Accounted graph oracle) (durable : Ownership.Durable oracle)
+    (world : s.Initial graph.records proc.decl args m) (providers : s.Accounted graph oracle) (durable : Ownership.Durable oracle)
     (ran : Provider.Execution graph policy oracle (Machine.frame proc args) [] m host out n final) :
     s.Post graph.records proc.decl args m (outcome out) n := by
   cases s with
@@ -180,10 +236,14 @@ theorem Covered.run {c : EntryChecks graph name} {s : Storage} (claim : s.Covere
     | ok law =>
       cases Option.some.inj (a.arena.resolved.symm.trans resolved)
       exact scopedExit (Ownership.records durable ran) (law.provider inputs world.2 world.1 providers ran)
+  | sharedPools =>
+    obtain ⟨orig, ⟨law⟩⟩ := sharedLaw claim
+    cases Option.some.inj (orig.resolved.symm.trans resolved)
+    exact sharedExit world (fun _ _ valid h => law.provider inputs h valid world.1 providers durable ran)
 
 open Reference.Interleaving in
 private theorem scopedSchedule {c : Ownership.Arena.Certificate src p entry} (law : Linear.Certificate c)
-    (inputs : Inputs p.records c.root.decl args) (world : Initial .scopedPool args m)
+    (inputs : Inputs p.records c.root.decl args) (world : Initial .scopedPool p.records c.root.decl args m)
     (ran : Scheduler.execute p c.root args (Vive.Runtime.Service.Grants.ofEntry c.root.decl.capabilities.entry.model)
       cfg policy fuel m = .ok out) : Post .scopedPool p.records c.root.decl args m (outcome out.stop) out.memory := by
   apply scopedExit _ (law.execute inputs world.2 world.1 ran)
@@ -200,7 +260,7 @@ private theorem scopedSchedule {c : Ownership.Arena.Certificate src p entry} (la
 
 theorem Covered.callable {c : EntryChecks graph name} {s : Storage} (claim : s.Covered c)
     (resolved : graph.findProc? name = some proc) (inputs : Inputs graph.records proc.decl args)
-    (world : s.Initial args m)
+    (world : s.Initial graph.records proc.decl args m)
     (ran : Scheduler.callable graph proc args policy fuel m = .ok (out,n)) :
     s.Post graph.records proc.decl args m (outcome out) n := by
   by_cases used : graph.procs.any Capabilities.usesSchedule = true
@@ -217,6 +277,10 @@ theorem Covered.callable {c : EntryChecks graph name} {s : Storage} (claim : s.C
         obtain ⟨result, step, eq⟩ := Result.bind_ok run
         cases eq
         exact scopedSchedule law inputs world step
+    | sharedPools =>
+      obtain ⟨orig, ⟨law⟩⟩ := sharedLaw claim
+      cases Option.some.inj (orig.resolved.symm.trans resolved)
+      exact sharedExit world (fun _ _ valid h => law.callable inputs h valid world.1 ran)
   · have step : Machine.exec graph policy fuel (Machine.frame proc args) [] m = .ok (out,n) := by
       simpa [Scheduler.callable,used] using ran
     exact claim.run resolved inputs world (Accounted.closed s graph) Ownership.durable_closed

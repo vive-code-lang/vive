@@ -26,7 +26,7 @@ private def typeName (name : String) : Result String := do
   if reservedTypeName name then throw s!"reserved type name '{name}'"
   return name
 
-private structure RecordSource where
+structure RecordSource where
   location : String
   origin : String
   name : String
@@ -40,7 +40,7 @@ private structure RecordSource where
   openCases : Bool
   mobile : Bool
 
-private def recordHeader (origin : String) (ln : Line) : Result RecordSource := do
+def RecordSource.header (origin : String) (ln : Line) : Result RecordSource := do
   let (isPrivate,mobile,words) := Vive.Source.recordModifiers ln.words
   let kind :: raw :: fields := words | throw "expected a record or resource declaration"
   let isResource := kind == "resource"
@@ -51,7 +51,7 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
     throw "an opaque host type is concrete and has no source fields"
   return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", kind == "variant", ln.words.head? == some "sealed", mobile⟩
 
-private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
+def RecordSource.declaration (resolve : Resolve) (r : RecordSource) : Result Record := do
   if let "vtable" :: methods := r.fields then
     unless r.params.isEmpty && !r.isResource && !r.isVariant && !r.isHostView && !r.mobile do
       throw "an open interface descriptor is a concrete borrowed record"
@@ -237,12 +237,12 @@ structure SourceDeclarations where
   program : Program
   byteLayouts : List ByteFields
 
-private def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations := do
+def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations := do
     let files ← modules.mapM parseModule
     let aliases ← (files.flatMap (·.aliases.toList)).mapM fun ln =>
       problemAt ln.location (parseAlias ln.location ln.words)
     let rawRecords ← files.flatMapM fun f => f.records.toList.mapM fun ln =>
-      problemAt ln.location (recordHeader f.path ln)
+      problemAt ln.location (RecordSource.header f.path ln)
     let arities := rawRecords.map fun r => (r.name, r.params.length)
     let hosts := (rawRecords.filter (·.isHostView)).map (·.name)
     let types ← TypeScope.prepare aliases arities hosts
@@ -253,7 +253,7 @@ private def parseLinked (modules : List Vive.Source.Module) : Result SourceDecla
       let (present, next) := declared.containsThenInsert r.name
       if present then throw s!"{r.location}: duplicate record '{r.name}'"
       declared := next
-      parsedRecords := parsedRecords.push (← problemAt r.location (recordDecl resolve r))
+      parsedRecords := parsedRecords.push (← problemAt r.location (RecordSource.declaration resolve r))
     let records := parsedRecords.toList
     let sets ← (files.flatMap (·.layouts.toList)).mapM fun ln =>
       problemAt ln.location (LayoutSet.parse ln.words)

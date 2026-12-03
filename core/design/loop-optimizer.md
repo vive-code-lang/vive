@@ -61,7 +61,7 @@ The [field range planner](../Vive/Core/Optimize/Loops/FieldRanges.lean) can infe
 
 Read `facts.effects.during` for everything observed during an iteration, including a callback followed by a fault. Read `facts.effects.continuing` to decide what the next iteration can reuse. If a helper shrinks a buffer only on refusal and refusal exits the loop, the successful continuation still has its original length. If refusal rejoins the loop, the next access needs a new bound. The first ordering `barrier` identifies the operation that constrains motion. [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) · [Call effects](../Vive/Core/Optimize/EffectSummary.lean) · [Host projections](../Vive/HostView/ABI.lean)
 
-- In the [direct RGB converter](../../ports/ffmpeg/swscale/direct_rgb.vive), a helper writes individual fields of a pixel. The [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) projects the stores into caller coordinates, checks the complete [window](../Vive/Core/Optimize/Loops/Lanes/Access.lean), and uses the stride to establish independent writes. Subsampled reads such as `u[x / 2]` reuse a chroma sample across a pair of pixels. The [access proof](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) covers clipped groups under the planned descriptor and cursor assumptions. Clang selects the machine vector width.
+- In the [direct RGB converter](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/swscale/direct_rgb.vive), a helper writes individual fields of a pixel. The [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) projects the stores into caller coordinates, checks the complete [window](../Vive/Core/Optimize/Loops/Lanes/Access.lean), and uses the stride to establish independent writes. Subsampled reads such as `u[x / 2]` reuse a chroma sample across a pair of pixels. The [access proof](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) covers clipped groups under the planned descriptor and cursor assumptions. Clang selects the machine vector width.
 - A [record exchange](../Vive/Core/Optimize/RecordFields/Exchange.lean) tracks the new and displaced values. A field already holding the same SSA value needs no transfer. Calls, writes and joins can invalidate that fact.
 - An authored `region_expr` permits contraction within its expression. [Arithmetic planning](../Vive/Core/Optimize/ArithmeticRegion/Plan.lean) checks the caller's control flow, windows and conversion domains. An [`ordered` recurrence](../Vive/Core/Optimize/ArithmeticRegion/Ordered.lean) constrains the loop that carries the dependency. [Square-root analysis](../Vive/Core/SSA/FloatFacts.lean) can justify a constrained IEEE operation on sums of squares. Unknown inputs keep library domain-error handling.
 
@@ -103,6 +103,16 @@ For a shrinking conversion within one buffer, look for `forwardOnly` and
 later inputs begin. It reads a group into temporary results before writing
 them back. The last incomplete group runs in source order. Expanding or
 shifted writes that can reach a later input still need an overlap check.
+
+When a group stages several fields, each record's fields sit together in
+the temporary buffer. On success the worker writes them in source order,
+leaving gaps untouched. On refusal it replays the group from its first
+iteration so earlier writes remain visible.
+
+For a shift, the compiler uses the [bound at the loop header](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean)
+if the operand stays fixed. The same slot can supply a 32-bit value to
+one loop and a full word to another. A moving cursor needs a bound that
+covers its value in each lane.
 
 A packed floating-point map may need to replay operations to preserve
 exception flags or `errno`. It restores the state from before the group,

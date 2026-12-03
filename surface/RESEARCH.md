@@ -13,7 +13,7 @@ still proposed.
 | Can a value cross a call without a copy? Who owns it on failure? | [Surface–Core interface](CORE_INTERFACE.md), [call transport](#value-use-and-call-transport), [byte views](#borrowed-bytes-and-library-outcomes) |
 | Which resource obligations survive cancellation? | [Resource profiles](RESOURCES.md), [operation contracts](../docs/research/async-operation-contracts.md) |
 | How does compilation scale? Where does a command spend its time? | [Scaling design](../docs/research/compiler-scaling-design.md), [measured compiler workloads](../benchmarks/results/2026-11-14-linear-compiler/README.md), [historical provider query timings](bench/README.md) |
-| How much of a particular application works? | [DefraDB](../ports/defradb/README.md), [FFmpeg](../ports/ffmpeg/README.md), [durable key-value server](../examples/durable-kv/README.md) |
+| How much of a particular application works? | [DefraDB](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/README.md), [FFmpeg](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/README.md), [SQLite statements](https://github.com/vive-code-lang/sqlite), [durable key-value server](../examples/durable-kv/README.md) |
 
 The [cross-layer research index](../docs/research/README.md) lists studies by
 topic. The [earlier Surface map](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/RESEARCH.md)

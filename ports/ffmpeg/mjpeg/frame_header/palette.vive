@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-import ../../../../core/std/byte_ranges.vive
-places: word
-namespace mjpeg_sof
-
-fn clear_palette dst:mutbytes
-  n = dst.len
-  invoke byte_fill dst 0 n 0 ?

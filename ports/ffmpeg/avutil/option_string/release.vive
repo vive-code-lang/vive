@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-
-extern c release(take raw:word) = vive_optstr_free
-
-fn option_release(take raw:word)
-  invoke release(raw) -> done, done
-  done:
-  return

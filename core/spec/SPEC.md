@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.345 / contract 358.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `e527382b0bbe81170209f8dd347a00d445a01a65`.
+> **Paired edition 0.1-draft.345 / contract 358.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `91d679bda17b72f8f747b28c4a85a4161d7fdeed`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -135,7 +135,7 @@ third file gives each its own scope. To supply a procedure at composition
 time, put `import proc NAME` in the file that uses it. The selected provider's
 actual signature determines argument modes and both continuations. The call
 requires a public definition when the program is linked. For example, the
-[shared AAC coupling pass](../../ports/ffmpeg/aac/coupling/apply.vive) declares
+[shared AAC coupling pass](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/aac/coupling/apply.vive) declares
 `import proc aac_cce_span`. Its fixed and floating roots each supply a
 definition. Package implementations use their package binding environment.
 
@@ -309,7 +309,7 @@ exhaustive `match`. A hit binds a shared `ref<T>` to each active payload of
 type `T`. A miss binds nothing. Both exits retain the variant. Each returned
 payload reference derives from the scrutinee, and its last use releases that
 loan. For example, matching `Text bytes` on a borrowed DefraDB field gives the
-reader a `ref<PackedBytes>` into the original field. [Field readers](https://github.com/vive-code-lang/vive/blob/13a8e1e5aaf14e72d87e4106f231248f366d8b12/ports/defradb/bootstrap_typed_fields/fields.vive)
+reader a `ref<PackedBytes>` into the original field. [Shared field readers](examples/shared-field-readers.vive)
 
 A stored value holds one discriminant and the active payload. Moving the value transfers that payload. An implicit disposal requires a disposer for every possible arm. Matching recovers each arm's own permissions, including a key or ticket that requires explicit settlement. An anchored variant can carry a shared borrow of its declared root. A stored position that uses offsets relative to a descriptor requires that exact descriptor at construction and extraction.
 
@@ -1362,7 +1362,7 @@ controls when the finished object becomes visible to the host. For instance,
 the FFmpeg stream constructor adds a stream to its context after initializing
 the stream. An earlier failure passes the partially initialized stream to its
 disposer. [Construction library](../std/construction.vive) ·
-[Stream constructor](../../ports/ffmpeg/avformat/context/context.vive)
+[Stream constructor](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/avformat/context/context.vive)
 
 #### Frame states and protocol obligations
 
@@ -2807,10 +2807,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/e527382b0bbe81170209f8dd347a00d445a01a65/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/91d679bda17b72f8f747b28c4a85a4161d7fdeed/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show e527382b0bbe81170209f8dd347a00d445a01a65:core/Vive/Core/Check.lean
+git show 91d679bda17b72f8f747b28c4a85a4161d7fdeed:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

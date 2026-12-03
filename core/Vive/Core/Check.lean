@@ -43,7 +43,7 @@ structure Admission.Prepared where
   rows : List Admission.Row
   slices : List SliceInterface
 
-private def prepareBindings (p : Program) (rechecking : Bool)
+def Admission.prepareBindings (p : Program) (rechecking : Bool)
     (imports : Admission.Imports) (memo : Option Admission.Memo)
     (excludedFaults : Std.HashSet String) : Result Admission.Prepared := do
   -- Child windows come only from checked split lowering, including for
@@ -186,11 +186,11 @@ private def prepareBindings (p : Program) (rechecking : Bool)
 def MethodTable.preparesInstances (methods : MethodTable) : Bool :=
   methods.any fun (_, b) => b.hasDefault || !b.receivers.isEmpty || !b.families.isEmpty
 
-private def checkBindings (p : Program) (rechecking : Bool)
+def Admission.checkBindings (p : Program) (rechecking : Bool)
     (finish : ProcedureScope → MethodTable → Checked → (Unit → Requirements.Table) → List Admission.Row → List SliceInterface → α)
     (imports : Admission.Imports := {}) (memo : Option Admission.Memo := none)
     (excludedFaults : Std.HashSet String := {}) : Result α := do
-  let unit ← prepareBindings p rechecking imports memo excludedFaults
+  let unit ← Admission.prepareBindings p rechecking imports memo excludedFaults
   let checked := unit.checked
   let logicalInstances := checked.needsLogicalInstances
   let specialized := checked.methods.preparesInstances || logicalInstances
@@ -215,20 +215,20 @@ private def checkBindings (p : Program) (rechecking : Bool)
     Global method selection and requirement discharge still see the linked declarations. -/
 def checkPackage (p : Program) (imports : Admission.Imports) (memo : Admission.Memo)
     (finish : Checked → Requirements.Table → List Admission.Row → List SliceInterface → α) : Result α :=
-  checkBindings p false (fun _ _ checked rows localRows slices => finish checked (rows ()) localRows slices) imports (some memo)
+  Admission.checkBindings p false (fun _ _ checked rows localRows slices => finish checked (rows ()) localRows slices) imports (some memo)
 
 /-- A source program earns all child bounds during exclusive-slice lowering. -/
 def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable → Checked → α) : Result α :=
-  checkBindings p false fun scope methods checked _ _ _ => finish scope methods checked
+  Admission.checkBindings p false fun scope methods checked _ _ _ => finish scope methods checked
 
 /-- Declaration tools receive the requirements inferred during the same admission. -/
 def withRequirements (p : Program) (finish : ProcedureScope → MethodTable → Checked → Requirements.Table → α) :
-    Result α := checkBindings p false fun scope methods checked rows _ _ => finish scope methods checked (rows ())
+    Result α := Admission.checkBindings p false fun scope methods checked rows _ _ => finish scope methods checked (rows ())
 
 /-- Concrete instances retain the certified bounds of the checked bodies from
     which their instructions were rebuilt. User input cannot construct an image. -/
 def KeyLower.ConcreteImage.recheck (image : KeyLower.ConcreteImage) : Result Checked :=
-  checkBindings image.program true (fun _ _ checked _ _ _ => checked) (excludedFaults := image.excludedFaults)
+  Admission.checkBindings image.program true (fun _ _ checked _ _ _ => checked) (excludedFaults := image.excludedFaults)
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=

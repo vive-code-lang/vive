@@ -13,7 +13,7 @@ structure Site (source : Program) (p : Checked) (names : List String) (f : Machi
   call : ∀ {name ts xs ws y n child actual parents},
     f.proc.code[f.pc]? = some (.step (.call name ts xs ws) y n) → Machine.findProc p name = .ok child →
     prepareCall f.slots xs ws = .ok (some (actual,parents)) →
-    Registered p names child ∧ actual.size = child.decl.args.length
+    Registered p names child ∧ Composition.Inputs p.records child.decl actual
   dispatch : ∀ {gate left right}, Parallel.site f.proc f.pc = .ok gate →
     Machine.findProc p gate.left.name = .ok left → Machine.findProc p gate.right.name = .ok right →
     (Registered p names left ∧ Composition.Inputs p.records left.decl (gather f.slots gate.left)) ∧
@@ -22,6 +22,7 @@ structure Site (source : Program) (p : Checked) (names : List String) (f : Machi
 structure Live (source : Program) (p : Checked) (names : List String) (policy : RunPolicy)
     (q : CheckedProc) (args : Slots) (a : Activation) : Prop where
   history : Current p policy q args a.frame a.stack
+  inside : a.frame.pc < a.frame.proc.code.size
   site : Site source p names a.frame
   parked : Suspended source p a.stack
   typedInputs : Composition.Inputs p.records q.decl args
@@ -43,10 +44,10 @@ private theorem Began.live (inputs : Began source p names q args) (safe : Contro
     (h : Current p policy q args a.frame a.stack) : Live source p names policy q args a := by
   have known := stays safe inputs.registered h.choose_spec.1
   obtain ⟨here,parked⟩ := inputs.frame h
-  refine ⟨h,⟨known,here,?_,?_⟩,parked,inputs.valid⟩
+  refine ⟨h,(inputs.current safe h).2,⟨known,here,?_,?_⟩,parked,inputs.valid⟩
   · intro _ _ _ _ _ _ _ _ _ at_ target prep
     have member := ((safe.body known).calls at_ (found target)).1
-    exact ⟨⟨_,member,found target⟩,(inputs.prepare h at_ target prep).arity⟩
+    exact ⟨⟨_,member,found target⟩,inputs.prepare h at_ target prep⟩
   · intro _ _ _ site l r
     obtain ⟨a,b⟩ := inputs.dispatch safe h site l r
     exact ⟨⟨a.registered,a.valid⟩,b.registered,b.valid⟩

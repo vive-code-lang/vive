@@ -4,92 +4,12 @@ import Vive.Core.Check.Operands
 import Vive.Core.Check.Parameters
 import Vive.Core.Check.SlotDeclarations
 import Vive.Core.Foreign
-import Vive.Core.TypeGrowth
+import Vive.Core.Check.DeclarationOrder
 
 /-! Check record layouts and procedure declarations before resolving instruction bodies. -/
 namespace Vive.Core
 
 open Check
-
-private partial def recordDeps : Ty → List String
-  | .named n args => n :: args.flatMap recordDeps
-  | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
-  | _ => []
-
-/-- Stable dependency levels reproduce declaration order within each ready batch. -/
-private def declarationOrder (records : List Record) : Option (List Record) := Id.run do
-  let rows := records.toArray
-  let ids := Std.HashMap.ofList ((records.map (·.name)).zipIdx)
-  let mut users : Array (List Nat) := Array.replicate rows.size []
-  let mut counts := Array.replicate rows.size 0
-  let mut ready := #[]
-  for h : i in [:rows.size] do
-    let deps := rows[i].fields.flatMap (fun f => recordDeps f.ty)
-    for name in deps do
-      let some j := ids[name]? | return none
-      users := users.modify j (i :: ·)
-    counts := counts.set! i deps.length
-    if deps.isEmpty then ready := ready.push i
-  let mut rank := Array.replicate rows.size 0
-  let mut head := 0
-  while head < ready.size do
-    let i := ready[head]!
-    head := head+1
-    for j in users[i]! do
-      counts := counts.modify j (·-1)
-      rank := rank.modify j (max (rank[i]!+1))
-      if counts[j]! == 0 then ready := ready.push j
-  if ready.size != rows.size then return none
-  let mut levels : Array (List Record) := Array.replicate rows.size []
-  for (r,i) in records.zipIdx do levels := levels.modify rank[i]! (r :: ·)
-  return some (levels.toList.flatMap List.reverse)
-
-/-- Size dependencies of one field. An inline generic record needs the size
-    only of the arguments it actually stores inline. -/
-private partial def inlineParams (known : Std.HashMap String (List Bool)) : Ty → Except String (List String)
-  | .var n => pure [n]
-  | .named name args => do
-    let some needed := known[name]? | throw name
-    return (← (needed.zip args).mapM fun (uses,arg) => if uses then inlineParams known arg else pure []).flatten
-  | .array _ e | .ref e | .slice e => inlineParams known e
-  | _ => pure []
-
-/-- A layout suspends on its first unresolved inline prerequisite. Providers
-    wake only their waiting declarations, at the next dependency level. -/
-private def inlineOrder (records : List Record) : Result (List Record) := do
-  let rows := records.toArray
-  let mut pending := Array.range rows.size
-  let mut known : Std.HashMap String (List Bool) := {}
-  let mut waiting : Std.HashMap String (List Nat) := {}
-  let mut sorted := #[]
-  while !pending.isEmpty do
-    let mut ready := #[]
-    for i in pending do
-      let r := rows[i]!
-      match r.fields.mapM (inlineParams known ·.ty) with
-      | .error name => waiting := waiting.alter name fun ws => some (i :: ws.getD [])
-      | .ok fields =>
-        let used := Std.HashSet.ofList fields.flatten
-        ready := ready.push (r,r.params.map used.contains)
-    let mut next := #[]
-    for (r,shape) in ready do
-      sorted := sorted.push r
-      known := known.insert r.name shape
-      for i in waiting.getD r.name [] do next := next.push i
-      waiting := waiting.erase r.name
-    pending := next.qsort (· < ·)
-  unless sorted.size == rows.size do
-    let blocked := records.filter fun r => !known.contains r.name
-    throw s!"cyclic record layout: {String.intercalate ", " (blocked.map (·.name))}"
-  return sorted.toList
-
-private partial def fieldInstances (records : Std.HashMap String Record) (caller : String) (edges : List TypeGrowth.Edge) : Ty → List TypeGrowth.Edge
-  | .named name args =>
-    let params := (records[name]?).map Record.params
-    let edges := TypeGrowth.add edges caller name (params.getD []) args
-    args.foldl (fieldInstances records caller) edges
-  | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => fieldInstances records caller edges e
-  | _ => edges
 
 private def checkHostKind (p : Program) : HostView.Kind → Result Unit
   | .record name | .slice (.record name) => do
@@ -145,14 +65,13 @@ private def checkRecords (p : Program) : Result (List Record) := do
             validType find r.params (position || !r.cases.isEmpty) t
         else validType find r.params position f.ty
       atSource (f.location.getD s!"{r.name}.{f.name}") validate
-  -- Keep ordinary declarations in their existing dependency order. Only an
-  -- ownership cycle needs separate layout and specialization checks.
-  if let some sorted := declarationOrder p.records then return sorted
-  let sorted ← inlineOrder p.records
-  let edges := p.records.foldl (fun acc r =>
-    r.fields.foldl (fun acc f => fieldInstances names r.name acc f.ty) acc) []
-  TypeGrowth.check edges
-  return sorted
+  orderRecords p.records names
+
+private theorem checkRecords_perm (checked : checkRecords p = .ok sorted) : sorted.Perm p.records := by
+  unfold checkRecords at checked
+  obtain ⟨_, _, checked⟩ := Result.bind_ok checked
+  obtain ⟨_, _, sorted⟩ := Result.bind_ok checked
+  exact orderRecords_perm sorted
 
 private def checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Unit := do
   checkParams d.params
@@ -230,5 +149,15 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
         | t => validTy p d.params true t
       atSource (s.location.getD d.location) validate
   return records
+
+/-- Declaration checking can reorder nominal types for dependency resolution.
+    Every resulting record, including its flags and fields, came from the input. -/
+theorem Check.declaration_records (checked : Check.checkDeclarations p locals concrete = .ok rs) : rs.Perm p.records := by
+  unfold Check.checkDeclarations at checked
+  obtain ⟨ordered, sort, checked⟩ := Result.bind_ok checked
+  repeat' first
+    | obtain ⟨_, _, checked⟩ := Result.bind_ok checked
+    | split at checked
+  all_goals cases checked; exact checkRecords_perm sort
 
 end Vive.Core

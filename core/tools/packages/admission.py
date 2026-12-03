@@ -197,7 +197,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                 if old.get("inputs", [None])[0] != compiler_id:
                     previous = None
                 if previous:
-                    prev.write_text(previous)
+                    prev.write_bytes(previous)
                 req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, contract=p.contract,
                            logicalModules=p.modules, providers=sorted(p.providers.items()),
                            previous=str(prev) if previous else None)
@@ -248,7 +248,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                     image["logical"] = result["logical"]
                     image["clientSignatures"] = result["clientSignatures"]
                     image["entryRanges"] = result["entryRanges"]
-                store.save("memo", p.key, encode(result["cache"]))
+                store.save("memo", p.key, dest.with_name(dest.name + ".memo").read_bytes())
             revision = old.get("revision", 0) + 1
             images.put(p, image)
             index = contracts(image)

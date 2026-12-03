@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.FrameOccupancy.Ready.Operands
+import Vive.Core.Reference.FrameOccupancy.Ready.Loans
+import Vive.Core.Reference.FrameOccupancy.Ready.Objects
 import Vive.Core.RepeatedStoreBounds
 
 /-! Readiness of byte and octet instructions. A range or value outside
@@ -14,6 +15,10 @@ instance (row series) : Decidable (SeriesOperands row series) := by
   cases series <;> unfold SeriesOperands <;> infer_instance
 
 def ByteOperands (row : Facts) : Op → Prop
+  | .lendOctets _ src => lends row src
+  | .returnOctets loan src edit => returnsLoan row loan src edit
+  | .equalViews _ left right => compares row left right
+  | .object op => ObjectOperands row op
   | .byteLoad _ src i _ => row[src]!.fits .bytes ∧ WordOperand row i
   | .byteStore src i v _ => row[src]!.fits .bytes ∧ WordOperand row i ∧ WordOperand row v
   | .openWindow w => row[w.source]!.fits .bytes ∧ WordOperand row w.start ∧ WordOperand row w.count ∧
@@ -37,18 +42,6 @@ private theorem Matches.windowStart (seen : Matches rs args row s)
     obtain ⟨_,i⟩ := seen.word valid.2.2
     simp [readWindowStart,a,p,r,i,bind,Except.bind,pure,Except.pure]
 
-private theorem sweep (xs : List α) (s : β) {f : α → β → Result (ForInStep β)}
-    (take : ∀ x ∈ xs, ∀ s, ∃ y, f x s = .ok y) :
-    ∃ t, forIn xs s f = .ok t := by
-  induction xs generalizing s with
-  | nil => exact ⟨s,rfl⟩
-  | cons a rest ih =>
-    obtain ⟨b,one⟩ := take a List.mem_cons_self s
-    rw [List.forIn_cons,one]
-    cases b with
-    | done x => exact ⟨x,rfl⟩
-    | yield x => exact ih x (fun y hy => take y (.tail _ hy))
-
 private theorem octets {cells : Array Value} (typed : ∀ v ∈ cells, Shaped rs .octet v) (i : Nat) (inRange : i < cells.size) :
     ∃ v, cells[i]? = some (.octet v) := by
   generalize hx : cells[i] = item
@@ -59,6 +52,19 @@ private theorem octets {cells : Array Value} (typed : ∀ v ∈ cells, Shaped rs
 theorem Matches.runsBytes (seen : Matches rs args row s) (ok : ByteOperands row op) :
     ∃ out, runOp policy s m op = .ok out := by
   cases op <;> try contradiction
+  case lendOctets =>
+    obtain ⟨⟨_,_⟩,ran⟩ := seen.loan (m := m) ok
+    simp only [runOp,ran,bind,Except.bind]
+    exact ⟨_,rfl⟩
+  case returnOctets =>
+    obtain ⟨⟨_,_⟩,ran⟩ := seen.closeLoan (m := m) ok
+    simp only [runOp,ran,bind,Except.bind]
+    exact ⟨_,rfl⟩
+  case equalViews =>
+    obtain ⟨_,ran⟩ := seen.compareViews (m := m) ok
+    simp only [runOp,ran,bind,Except.bind]
+    exact ⟨_,rfl⟩
+  case object => exact seen.runsObject ok
   case byteLoad =>
     obtain ⟨_,v⟩ := seen.byteView ok.1
     obtain ⟨_,i⟩ := seen.word ok.2
@@ -101,7 +107,7 @@ theorem Matches.runsBytes (seen : Matches rs args row s) (ok : ByteOperands row 
         generalize eq : (forIn (_ : List Nat) _ _ : Result UInt64) = result
         have success : ∃ word, result = .ok word := by
           rw [←eq]
-          apply sweep
+          apply traverseList
           intro lane inside s
           simp [List.mem_range'] at inside
           obtain ⟨b,h⟩ := octets items (lo+n.toNat+lane) (by omega)
