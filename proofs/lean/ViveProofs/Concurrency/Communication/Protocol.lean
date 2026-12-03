@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Communication.Operators
-import ViveProofs.Concurrency.Communication.Turn
+import ViveProofs.Concurrency.Communication.Memory
 import ViveProofs.Concurrency.Interference.Full.Calls
 
 /-! Lift an enabled protocol square to exact equality of the two
@@ -18,7 +18,7 @@ export Vive.Core.Reference.Interleaving.Agreement (pair)
 
 variable {a b : Activation} {w : World} {op : Operation}
 
-private theorem occurs (rows : a.held.1.1 = []) (site : a.frame.proc.code[a.frame.pc]? = some (.step (.protocol op) y n)) :
+theorem occurs (rows : a.held.1.1 = []) (site : a.frame.proc.code[a.frame.pc]? = some (.step (.protocol op) y n)) :
     productive p cfg policy a w = .ok out ↔
       ∃ cmd ok held g, resolve a.frame.slots op = .ok cmd ∧
         runtime.prim cmd a.held w.protocols (event cfg) = some (.next ok held g) ∧ response a w op y n (.next ok held g) = out := by
@@ -35,6 +35,18 @@ private theorem occurs (rows : a.held.1.1 = []) (site : a.frame.proc.code[a.fram
   · rintro ⟨cmd,ok,held,g,read,step,answer⟩
     have moved := (Authority.protocol_iff rows).mpr ⟨cmd,_,read,step,answer⟩
     simpa [action,site,read,Except.toOption,blocks,step] using moved
+
+theorem command_frame (ar : a.held.1.1 = [])
+    (l : a.frame.proc.code[a.frame.pc]? = some (.step (.protocol x) yl nl))
+    (r : b.frame.proc.code[b.frame.pc]? = some ins) (ok : frameStep ins) :
+    Commutes (productive p cfg policy) a b w := by
+  intro u v n z first last
+  obtain ⟨i,ix,iu,h,s,one,done⟩ := (occurs ar l).mp first
+  cases done
+  refine ⟨{z with protocols := h},?_,(occurs ar l).mpr ⟨i,ix,iu,h,s,?_,rfl⟩⟩
+  · rw [frameStore r ok,last]
+    rfl
+  · rwa [retained r ok last]
 
 theorem commands (ar : a.held.1.1 = []) (br : b.held.1.1 = [])
     (l : a.frame.proc.code[a.frame.pc]? = some (.step (.protocol x) yl nl))
@@ -63,10 +75,22 @@ theorem local_action (pc : a.frame.proc.code[a.frame.pc]? = some i) (local_ : In
   rw [same] at ran ⊢
   exact Interference.Full.isolated.free (by simpa [Interference.accepts,Confluence.thread,pc] using local_) ran new
 
+private theorem together (ar : a.held.1.1 = [])
+    (l : a.frame.proc.code[a.frame.pc]? = some x) (r : b.frame.proc.code[b.frame.pc]? = some y)
+    (ok : Agreement.along x y) : Commutes (productive p cfg policy) a b w := by
+  obtain ⟨left,right⟩ := Bool.and_eq_true_iff.mp ok
+  split at left
+  · exact command_frame ar l r right
+  · contradiction
+
 theorem pair.commutes (ar : a.held.1.1 = []) (br : b.held.1.1 = [])
     (l : a.frame.proc.code[a.frame.pc]? = some x) (r : b.frame.proc.code[b.frame.pc]? = some y)
     (ok : pair p w.protocols.2.1 a.held.2.1 b.held.2.1 x y) :
     Commutes (productive p cfg policy) a b w := by
+  rcases Bool.or_eq_true_iff.mp ok with same | ok
+  · rcases Bool.or_eq_true_iff.mp same with first | last
+    · exact together ar l r first
+    · exact Interference.Full.Commutes.symm (together br r l last)
   rcases Bool.or_eq_true_iff.mp ok with left | right
   · rcases Bool.or_eq_true_iff.mp left with il | ir
     · exact Interference.Full.Free.commutes (local_action l il)
