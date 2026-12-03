@@ -41,6 +41,7 @@ def main():
         reference_observations=0,native_observations=0,tape=tape.summary(original),
         scope='Core baseline only, original header tape and literal/window controls. No Surface byte implementation, packet-loop parity, architecture/timing claim or native proof.')
     def norm(s):return str(s).replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
+    data['provider']=norm(provider)
     def save():
         temp=out/'report.tmp';temp.write_text(json.dumps(data,indent=2)+'\n');temp.replace(out/'report.json')
     def run(label,argv,*,cwd=ROOT,emission=False):

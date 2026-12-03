@@ -13,6 +13,9 @@ BIN='$VIVE_ROOT/core/.lake/build/bin/'
 
 
 def validate(data):
+    # The archived baseline predates the dedicated fixture and provider field.
+    provider=data.get('provider',PROVIDER)
+    assert provider in (PROVIDER,PREFIX+'header.vive')
     assert data['status']=='passed' and data['source_dirty'] is False
     assert data['surface_admitted'] is False and data['oracle_freeze']=='65255482'
     assert data['route']=='av1-core-byte-baseline-v1'
@@ -29,7 +32,7 @@ def validate(data):
     assert len(commands)==len(data['commands'])
     for row in commands.values():
         assert row['exit_code']==0 and not row['stderr'] and 'outcome' not in row
-    assert commands['declarations']['argv']==[BIN+'declarations',PROVIDER]
+    assert commands['declarations']['argv']==[BIN+'declarations',provider]
     declared=json.loads(commands['declarations']['stdout'])
     proc=next(p for p in declared['procedures'] if p['name']=='av1_sized_obu_header')
     assert not any(proc[k] for k in ('params','keyParams','orderParams'))
@@ -37,7 +40,7 @@ def validate(data):
         ('input',{'kind':'bytes'},True,True,True,None),
         *((n,{'kind':'word'},False,True,False,None) for n in ('span','payload','kind'))]
     assert commands['window-admission']['argv']==[BIN+'vive','check',PREFIX+'window-control.vive']
-    assert commands['export-header']['argv']==[BIN+'nativeC','export-many',PROVIDER,'$RUNS/portable',
+    assert commands['export-header']['argv']==[BIN+'nativeC','export-many',provider,'$RUNS/portable',
         'av1_sized_obu_header','vive_av1_sized_obu_header','--value-root','vive_av1_sized_obu_header']
     assert commands['export-window']['argv']==[BIN+'nativeC','export',PREFIX+'window-control.vive','window','vive_window']
     assert commands['export-window']['stdout_bytes']>0
@@ -53,7 +56,7 @@ def validate(data):
         observed=dict(cases=total,accepted=yes,refused=no,unchanged_memory=total,allocations=0)
         command=suite+'-reference';wanted_commands.add(command)
         assert runs[key]['observed']==json.loads(commands[command]['stdout'])==observed
-        source,entry=(PREFIX+'window-control.vive','window') if suite=='windows' else (PROVIDER,'av1_sized_obu_header')
+        source,entry=(PREFIX+'window-control.vive','window') if suite=='windows' else (provider,'av1_sized_obu_header')
         assert commands[command]['argv']==['$LAKE','env','lean','--run',PREFIX+'Reference.lean',source,entry,'$RUNS/'+suite+'.json']
     for mode,flags in MODES.items():
         for suite in ('original','literals'):
