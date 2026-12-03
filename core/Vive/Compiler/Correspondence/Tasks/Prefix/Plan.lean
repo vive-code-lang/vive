@@ -23,6 +23,7 @@ theorem Test.pivot_get {t : Test} (order : t.order v) : (t.pivot dir).get v = (t
 structure Demand where
   target : Job
   window : Test
+  captures : List (Option Term)
   deriving DecidableEq
 
 /-- Direct windows on one public input. The extent and each cut
@@ -63,9 +64,18 @@ abbrev finalJob (x : Option Demand) := x.map (·.target)
 abbrev ranges (v : Values) (xs : List Demand) := xs.map (fun x => x.window.interval v)
 abbrev remaining (v : Values) (x : Option Demand) := x.map (fun w => w.window.interval v)
 
+def Plan.workers (s : Plan) := s.children ++ s.foreground.toList
+
+/-- Preserve each scalar capture at the worker slot with the same
+    position in the call's physical input frame. -/
+def Plan.captured (s : Plan) (v : Values) (task : Scheduler.Task) : Prop :=
+  ∀ (i : Fin s.workers.length) (j : Fin s.workers[i.val].captures.length) (x : Term),
+    s.workers[i.val].captures[j.val] = some x →
+      ∃ a, Partition.leaf task i.val = some a ∧ a.frame.slots[j.val]? = some (Library.word (x.get v))
+
 def Plan.issued (s : Plan) (v : Values) (task : Scheduler.Task) :=
   Partition.Issued v.base (targets s.children) (finalJob s.foreground) (ranges v s.children)
-    (remaining v s.foreground) task
+    (remaining v s.foreground) task ∧ s.captured v task
 
 /-- Identical endpoints connect successive lexical windows. -/
 def linked (dir : Bool) (lo hi : Term) : List Demand → Option Demand → Bool

@@ -46,13 +46,14 @@ namespace Vive.Core
   | .destination (.finish d a) => return .destination (.finish (← s .write d) (← s .take a))
   | .object (.fill d e n) => return .object (.fill (← s .write d) (← s .read e) n)
   | .object (.view d a i n shape) => return .object (.view (← s .write d) (← s .address a) (← w i) (← w n) shape)
+  | .object (.project d a i shape) => return .object (.project (← s .write d) (← s .address a) (← w i) shape)
   | .object (.read d a i shape) => return .object (.read (← s .write d) (← s .read a) (← w i) shape)
   | .object (.write a i v shape) => return .object (.write (← s .update a) (← w i) (← s .read v) shape)
   | .joinStart => pure .joinStart
   | .choice => pure .choice
   | .boolEq a b => return .boolEq (← s .read a) (← s .read b)
   | .host (.field d a rec field i) => return .host (.field (← s .write d) (← s .read a) rec field i)
-  | .host (.get d a i) => return .host (.get (← s .write d) (← s .read a) (← w i))
+  | .host (.get d a i) => return .host (.get (← s .write d) (← s .address a) (← w i))
   | .host (.textEq a b) => return .host (.textEq (← s .read a) (← s .read b))
   | .protocol (.channel op) => pure (.protocol (.channel op))
   | .protocol (.publication op) => pure (.protocol (.publication op))

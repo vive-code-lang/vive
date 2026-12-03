@@ -454,6 +454,13 @@ def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Eff
     let some child := parent.window start (n * layout.size) | return refused
     if n != 0 && child.start % layout.alignment != 0 then return refused
     return publish dst (.byteView {child with length := n})
+  | .project dst src idx projection =>
+    let view ← readByteView slots src
+    let i := (← readArg slots idx).toNat
+    if i ≥ view.length then return refused
+    let start := view.start + i * projection.parent.layout.size
+    if (readObject projection.parent mem.regions[view.region]! start).isNone then return refused
+    return publish dst (.byteView {view with start := start + projection.offset, length := projection.count})
   | .read dst src idx shape =>
     let view ← readByteView slots src
     let i := (← readArg slots idx).toNat

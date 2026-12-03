@@ -19,7 +19,9 @@ run_cmd
   discard <| IO.ofExcept (visitor (← IO.ofExcept (Supplied.certify bridge "visit")) "visit" .bridge)
   let path ← IO.FS.realPath (dir ++ "scoped-byte-traversal/source.vive")
   let client ← Supplied.Snapshot.load path lib
-  discard <| IO.ofExcept (visitor (← IO.ofExcept (Supplied.certify client "run")) "visit" .serial)
+  let program ← IO.ofExcept (Supplied.certify client "run")
+  discard <| IO.ofExcept (visitor program "visit" .serial)
+  discard <| IO.ofExcept (walk program "walk")
 
   -- On a representable byte the two visitors report the same Err(19).
   -- Only the original performs the store before that return.
@@ -30,3 +32,11 @@ run_cmd
   let altered ← Supplied.Snapshot.load path lib (.ofList [(path.toString,text)])
   let t ← IO.ofExcept (Supplied.certify altered "run")
   if (visitor t "visit" .serial).isOk then throwError "accepted refusal before write"
+
+  -- Moving the scalar check changes which bytes survive a trap.
+  let visit := "visited := visit(input[logical..logical+1],logical,stop,refuse)?;"
+  let check := "if flow == 2 { checked := Small(guard); }"
+  let text := source.replace (visit ++ "\n        " ++ check) (check ++ "\n        " ++ visit)
+  let altered ← Supplied.Snapshot.load path lib (.ofList [(path.toString,text)])
+  let t ← IO.ofExcept (Supplied.certify altered "run")
+  if (walk t "walk").isOk then throwError "accepted a cast trap before the visitor"

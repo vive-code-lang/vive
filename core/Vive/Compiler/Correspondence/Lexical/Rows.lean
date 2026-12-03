@@ -44,6 +44,18 @@ private def among (f : Facts) (ts : Terms) : (xs : List Row) →
   | x::xs => (Decision.either (Row.check? f x ts) (among f ts xs)).map fun d => d.iff fun _ => by simp
 
 def Shape.admits? (f : Facts) (s : Shape) (ts : Terms) :
-    Option (Decision f fun v => s.contains (ts.eval v)) := among f ts s.rows
+    Option (Decision f fun v => s.contains (ts.eval v)) := do
+  if let some decision := among f ts s.rows then return decision
+  -- A sum of nullary cases can be checked by its tag range alone.
+  match ts with
+  | [x] =>
+    let r := Limits.infer f x
+    if h : r.hi < s.rows.length ∧ ∀ n ∈ List.range s.rows.length, s.contains [n.toUInt64] then
+      return ⟨true,fun v hv => by
+        have := r.valid hv
+        have mem := h.2 (x.eval v).toNat (by simp; omega)
+        simpa using mem⟩
+    none
+  | _ => none
 
 end Vive.Compiler.Correspondence.Lexical

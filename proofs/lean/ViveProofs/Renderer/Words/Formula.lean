@@ -37,28 +37,34 @@ def value (slots : Slots) : Formula → Result UInt64
     let v ← readArg slots n
     return if op.eval a b then u else v
 
-theorem formula_advance (hit : q.code[pc]? = some (.step (f.source dst) yes no)) (got : value slots f = .ok n) :
-    advance graph policy ⟨q,pc,slots⟩ [] m = .ok (.next ⟨q,yes,slots.set! dst (some (.word n))⟩ [] m) := by
+theorem formula_run (got : value slots f = .ok n) :
+    runOp policy slots m (f.source dst) = .ok ⟨true,slots.set! dst (some (.word n)),m⟩ := by
   cases f with
   | word x =>
     change readArg slots x = .ok n at got
-    simp [advance,hit,Formula.source,runOp,got,bind,Except.bind,pure,Except.pure]
+    simp [Formula.source,runOp,got,bind,Except.bind,pure,Except.pure]
   | zeros side x =>
     obtain ⟨_,read,got⟩ := Result.bind_ok got
     cases got
-    simp [advance,hit,Formula.source,runOp,read,bind,Except.bind,pure,Except.pure]
+    simp [Formula.source,runOp,read,bind,Except.bind,pure,Except.pure]
   | binary op x y =>
     obtain ⟨_,left,got⟩ := Result.bind_ok got
     obtain ⟨_,right,got⟩ := Result.bind_ok got
     cases got
-    simp [advance,hit,Formula.source,runOp,left,right,bind,Except.bind,pure,Except.pure]
+    simp [Formula.source,runOp,left,right,bind,Except.bind,pure,Except.pure]
   | select op x y t e =>
     obtain ⟨a,left,got⟩ := Result.bind_ok got
     obtain ⟨b,right,got⟩ := Result.bind_ok got
     obtain ⟨_,u,got⟩ := Result.bind_ok got
     obtain ⟨_,v,got⟩ := Result.bind_ok got
     cases got
-    cases test : op.eval a b <;> simp [advance,hit,Formula.source,runOp,left,right,u,v,test,bind,Except.bind,pure,Except.pure]
+    cases test : op.eval a b <;> simp [Formula.source,runOp,left,right,u,v,test,bind,Except.bind,pure,Except.pure]
+
+theorem formula_advance (hit : q.code[pc]? = some (.step (f.source dst) yes no)) (got : value slots f = .ok n) :
+    advance graph policy ⟨q,pc,slots⟩ [] m = .ok (.next ⟨q,yes,slots.set! dst (some (.word n))⟩ [] m) := by
+  have ran := formula_run (dst := dst) (policy := policy) (m := m) got
+  cases f <;> simp only [Formula.source] at ran <;>
+    simp [advance,hit,Formula.source,ran,bind,Except.bind,pure,Except.pure]
 
 private theorem zeros {get : Lookup} (side : Vive.BitEnd) (read : WordVal get term n) :
     WordVal get (.wordCount (.full side) term) (side.count n) := by

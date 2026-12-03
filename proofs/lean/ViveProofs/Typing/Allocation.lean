@@ -49,8 +49,8 @@ theorem Allocates.key (h : Allocates before after) (key : Key op) {pc : Nat}
 
 /-- The immediate source and field projection of a loan are preserved
     by every SSA read renaming. -/
-theorem loanSource_eq (r : ReadMap) (op : Op) :
-    Vive.Core.Typing.loanSource (r.operation op) = Vive.Core.Typing.loanSource op := by
+theorem loanSource_eq (r : ReadMap) (op : Op) (ty : Ty := .word) :
+    Vive.Core.Typing.loanSource (r.operation op) ty = Vive.Core.Typing.loanSource op ty := by
   cases op <;> try rfl
   case destination o | object o | host o | protocol o | bank o | caseOf _ _ _ o => cases o <;> rfl
 
@@ -58,14 +58,14 @@ theorem loanSource_eq (r : ReadMap) (op : Op) :
     This also applies to a loan into an inline copy of an array. -/
 theorem Allocates.loan {pc : Nat} (h : Allocates before after) (atPC : before[pc]? = some (.step op y n)) :
     ∃ mapped, after[pc]? = some (.step mapped y n) ∧
-      Vive.Core.Typing.loanSource mapped = Vive.Core.Typing.loanSource op := by
+      ∀ ty, Vive.Core.Typing.loanSource mapped ty = Vive.Core.Typing.loanSource op ty := by
   obtain ⟨r,eq⟩ := h pc
-  exact ⟨r.operation op,by simpa [atPC,ReadMap.instruction] using eq,loanSource_eq _ _⟩
+  exact ⟨r.operation op,by simpa [atPC,ReadMap.instruction] using eq,fun ty => loanSource_eq _ _ ty⟩
 
 theorem build_loan {pc : Nat} (d : Proc) (code : Array Instr) (calls : SSA.Signatures)
     (retained : String → List Nat) (atPC : code[pc]? = some (.step op y n)) :
     ∃ mapped, (SSA.build d code calls retained).frame[pc]? = some (.step mapped y n) ∧
-      Vive.Core.Typing.loanSource mapped = Vive.Core.Typing.loanSource op :=
+      ∀ ty, Vive.Core.Typing.loanSource mapped ty = Vive.Core.Typing.loanSource op ty :=
   (built d code calls retained).loan atPC
 
 theorem canTakeFailure_eq (r : ReadMap) (op : Op) :

@@ -27,6 +27,26 @@ fn length(data:bytes, offset:word, count:word) -> n:word
 
 record Entry repr C row:Sample stamp:word derive copy forget
 
+private proc singleton<T> in rows:mutview<T> index:word out?:mutview<T>@rows ok = out err =
+  view.project out rows index ?
+  return ok
+end
+
+proc copy_history in data:mutbytes val index:word result?:i16 ok = result err =
+  locals rows:mutview<Entry> history:mutview<i16> one:mutview<i16> cell:view<i16> value:i16
+  view.open rows data 0 2 ?
+  view.project history rows index row history ?
+  call singleton<i16> history index one ?
+  view.project cell one 0 ?
+  set index 0
+  view.read value cell index ?
+  drop cell
+  drop one
+  view.write history 0 value ?
+  view.read result history 0 ?
+  return ok
+end
+
 private fn touch(rows:mutview<Entry>, edit index:word) -> stamp:word
   rows[index].row.on = rows[1].row.on
   guard rows[index].stamp == 0
@@ -41,6 +61,26 @@ fn field_edit(data:mutbytes, val index:word) -> out:word
 
 record Batch repr C entries:array<Entry,2> derive copy forget
 
+private fn column(edit index:word, inner:word) -> n:word
+  n = inner
+  index = index +% 1
+
+private fn change(rows:mutview<Batch>, edit index:word) -> value:word
+  rows[0].entries[1].row.history[0] = 9
+  index = index +% 1
+  value = 42
+
+private fn rewrite(rows:mutview<Batch>, inner:word) -> column:word
+  rows[0].entries[inner].stamp = 17
+  return inner
+
+fn nested_edit(data:mutbytes, val index:word, inner:word) -> out:word
+  let rows:mutview<Batch>
+  view.open rows data 0 1 ?
+  rows[index].entries[column(edit index, inner)?].stamp = change(rows, edit index)?
+  guard rows[0].entries[rewrite(rows, inner)?].stamp == 42
+  out = index +% rows[0].entries[inner].stamp
+
 fn update_batch(edit batch:Batch, index:word) -> old:word
   original = batch.entries[index]
   item = original
@@ -49,3 +89,19 @@ fn update_batch(edit batch:Batch, index:word) -> old:word
   batch.entries[index].row.on = batch.entries[1].row.on
   guard item.stamp == original.stamp +% 1
   old = original.stamp
+
+private fn update_sample(edit item:Sample, edit seen:word, mode:word)
+  item.on = true
+  seen = 1
+  if mode == 2
+    fault()
+  guard mode == 0
+
+fn visit_sample(data:mutbytes, index:word, mode:word) -> seen:word
+  let rows:mutview<Sample>
+  view.open rows data 0 1 ?
+  visits = 0
+  edit.call(update_sample, rows, index, visits, mode) else declined
+  return visits
+  declined:
+  return visits + 2
