@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution
-import ViveProofs.HostEntry.Arguments
+import ViveProofs.HostEntry.InputTypes
+import ViveProofs.HostEntry.Outputs
+import ViveProofs.HostEntry.Stores
 import ViveProofs.HostEntry.Source
 
 /-!
@@ -56,7 +58,7 @@ private theorem checkedSignature {d : Proc} (checked : d.hostEntryResults (byteS
 theorem Prepared.nonOwning (prep : Prepared p name graph proc) : NonOwning graph.records proc.decl :=
   (checkedSignature prep.signature).2
 
-private theorem prepared (make : prepareHostEntry p name = .ok entry) :
+theorem prepared (make : prepareHostEntry p name = .ok entry) :
     ∃ graph proc, Prepared p name graph proc := by
   unfold prepareHostEntry at make
   obtain ⟨g, lower, make⟩ := Result.bind_ok make
@@ -70,32 +72,6 @@ private theorem prepared (make : prepareHostEntry p name = .ok entry) :
     exact ⟨g.declineAssembly, proc, ⟨g, lower, rfl⟩, Option.eq_none_iff_forall_not_mem.mpr closed,
       by simpa using Provider.resolved found, caps, (checkedSignature (records := g.records) result).1⟩
 
-/-- Scalar slots that start vacant and become live on success, in declaration order. -/
-def resultValues (d : Proc) (slots : Slots) : Result (List (String × UInt64)) :=
-  ((vacantParams d.args.zipIdx).filter (fun (s, _) => d.liveOnExit true s)).mapM
-    fun (s, i) => do return (s.name, ← readInteger slots (.reg i))
-
-inductive Status (d : Proc) : Stop → Bool → List (String × UInt64) → Option String → Prop where
-  | success (outputs : resultValues d slots = .ok xs) : Status d (.returned true slots) true xs none
-  | refusal : Status d (.returned false slots) false [] none
-  | fault : Status d (.fault msg) false [] (some msg)
-
-/-- The host sees the machine's counts, ordered receipts and external byte
-regions at the time it stopped. Only a success publishes scalar results. -/
-structure Reported (graph : Checked) (d : Proc) (stop : Stop) (final : Memory)
-    (report : RunReport) (regions : Array ByteArray) : Prop where
-  status : Status d stop report.ok report.outputs report.fault
-  attempts : report.allocationsAttempted = final.attempts
-  issued : report.ownersCreated = final.owners
-  released : report.ownersReleased = final.released
-  held : report.elementsHeld = final.held
-  external : regions = final.regions.drop graph.byteData.size
-
-theorem Reported.fault_iff (h : Reported g d stop final report regions) :
-    report.fault = some msg ↔ stop = .fault msg := by
-  cases report
-  cases h.status <;> simp
-
 /-- The run starts from the declared inputs and returns the report of the selected call. -/
 def Invocation (graph : Checked) (proc : CheckedProc) (inputs : List HostInput)
     (fuel : Nat) (policy : RunPolicy) (report : RunReport) (regions : Array ByteArray) : Prop :=
@@ -103,36 +79,46 @@ def Invocation (graph : Checked) (proc : CheckedProc) (inputs : List HostInput)
     Scheduler.callable graph proc args policy fuel initial = .ok (stop, final) ∧
     Reported graph proc.decl stop final report regions
 
+private structure Behavior (graph : Checked) (proc : CheckedProc) (inputs : List HostInput)
+    (fuel : Nat) (policy : RunPolicy) (run : Result (RunReport × Array ByteArray)) : Prop where
+  report : ∀ r bytes, run = .ok (r, bytes) ↔ Invocation graph proc inputs fuel policy r bytes
+  failed : ∀ args initial msg, Initial graph proc.decl inputs args initial →
+    Scheduler.callable graph proc args policy fuel initial = .error msg → run = .error msg
+
 private theorem invokeLoop {graph : Checked} {proc : CheckedProc} {build : Result Arguments.State}
     {finish : Stop × Memory → Result (RunReport × Array ByteArray)}
     (built : ∀ st, build = .ok st ↔ ∃ args added,
       Arguments graph.records proc.decl.args inputs graph.byteData.size args added ∧
       st = ⟨args.toArray, graph.byteData.map ByteArray.mk ++ added, []⟩)
-    (reported : ∀ stop final, finish (stop, final) = .ok (report, regions) ↔
+    (reported : ∀ stop final report regions, finish (stop, final) = .ok (report, regions) ↔
       Reported graph proc.decl stop final report regions) :
-    (do
+    Behavior graph proc inputs fuel policy (do
       let st ← build
       let out ← Scheduler.callable graph proc st.fst policy fuel {regions := st.snd.fst}
-      finish out) = .ok (report, regions) ↔ Invocation graph proc inputs fuel policy report regions := by
-  rw [success]
+      finish out) := by
   constructor
-  · rintro ⟨st, bound, call⟩
-    obtain ⟨args, added, inputs, rfl⟩ := (built st).mp bound
-    obtain ⟨⟨stop, final⟩, ran, delivered⟩ := Result.bind_ok call
-    exact ⟨args.toArray, _, stop, final, ⟨added, by simpa using inputs, rfl⟩, ran, (reported ..).mp delivered⟩
-  · rintro ⟨args, _, stop, final, ⟨added, inputs, rfl⟩, ran, delivered⟩
-    refine ⟨_, (built _).mpr ⟨args.toList, added, inputs, rfl⟩, ?_⟩
+  · intro report regions
     rw [success]
-    exact ⟨_, by simpa using ran, (reported ..).mpr delivered⟩
+    constructor
+    · rintro ⟨st, bound, call⟩
+      obtain ⟨args, added, inputs, rfl⟩ := (built st).mp bound
+      obtain ⟨⟨stop, final⟩, ran, delivered⟩ := Result.bind_ok call
+      exact ⟨args.toArray, _, stop, final, ⟨added, by simpa using inputs, rfl⟩, ran, (reported ..).mp delivered⟩
+    · rintro ⟨args, _, stop, final, ⟨added, inputs, rfl⟩, ran, delivered⟩
+      refine ⟨_, (built _).mpr ⟨args.toList, added, inputs, rfl⟩, ?_⟩
+      rw [success]
+      exact ⟨_, by simpa using ran, (reported ..).mpr delivered⟩
+  · rintro args initial msg ⟨extra, given, rfl⟩ failure
+    have frame := (built _).mpr ⟨args.toList, extra, given, rfl⟩
+    simp [frame, failure, bind, Except.bind]
 
 private theorem dropLiterals (graph : Checked) (m : Memory) :
     (if graph.byteData.isEmpty then m.regions else m.regions.extract graph.byteData.size m.regions.size) =
       m.regions.drop graph.byteData.size := by
   split <;> simp_all
 
-theorem Prepared.invokes (prep : Prepared p name graph proc) :
-    runHostObserved p name inputs fuel policy = .ok (report, regions) ↔
-      Invocation graph proc inputs fuel policy report regions := by
+private theorem Prepared.behavior (prep : Prepared p name graph proc) :
+    Behavior graph proc inputs fuel policy (runHostObserved p name inputs fuel policy) := by
   obtain ⟨⟨g, lower, rfl⟩, closed, hit, caps, results⟩ := prep
   simp only [runHostObserved, prepareHostEntry, lower, closed, Machine.findProc, hit, caps, results,
     bind, Except.bind, pure, Except.pure]
@@ -166,7 +152,7 @@ theorem Prepared.invokes (prep : Prepared p name graph proc) :
             have got := (bind_iff (p := g.declineAssembly)).mpr ⟨added, b, rfl⟩
             cases h.symm.trans got
             rfl
-    · intro stop final
+    · intro stop final report regions
       dsimp only
       rw [dropLiterals]
       cases stop with
@@ -191,9 +177,25 @@ theorem Prepared.invokes (prep : Prepared p name graph proc) :
             | success values =>
               rw [success]
               exact ⟨_, values, rfl⟩
-  · simp only [beq_iff_eq, count, ↓reduceIte, throw, MonadExceptOf.throw, bind, Except.bind, reduceCtorEq, false_iff]
-    rintro ⟨_, _, _, _, ⟨_, bound, _⟩, _⟩
-    exact count bound.arity.symm
+  · constructor
+    · intro report regions
+      simp only [beq_iff_eq, count, ↓reduceIte, throw, MonadExceptOf.throw, bind, Except.bind, reduceCtorEq, false_iff]
+      rintro ⟨_, _, _, _, ⟨_, bound, _⟩, _⟩
+      exact count bound.arity.symm
+    · rintro args initial msg ⟨_, bound, _⟩
+      exact (count bound.arity.symm).elim
+
+theorem Prepared.invokes (prep : Prepared p name graph proc) :
+    runHostObserved p name inputs fuel policy = .ok (report, regions) ↔
+      Invocation graph proc inputs fuel policy report regions :=
+  prep.behavior.report report regions
+
+/-- Once binding succeeds, a diagnostic in the callable run is the
+    diagnostic observed through the public entry. -/
+theorem Prepared.diagnostic (prep : Prepared p name graph proc) (init : Initial graph proc.decl inputs args m)
+    (failed : Scheduler.callable graph proc args policy fuel m = .error msg) :
+    runHostObserved p name inputs fuel policy = .error msg :=
+  prep.behavior.failed args m msg init failed
 
 /-- The public runner produces exactly the reports of invocations with a
 prepared entry, the declared input binding and a completed callable run. -/
@@ -203,10 +205,118 @@ theorem observed_iff {p : Checked} :
   constructor
   · intro done
     obtain ⟨_, make, _⟩ := Result.bind_ok done
-    obtain ⟨g, q, prep⟩ := prepared make
-    exact ⟨g, q, prep, prep.invokes.mp done⟩
+    obtain ⟨_,_, prep⟩ := prepared make
+    exact ⟨_, _, prep, prep.invokes.mp done⟩
   · rintro ⟨_, _, prep, call⟩
     exact prep.invokes.mpr call
+
+/-- The conditions for interpreting this typed graph on the sequential
+    machine. A reached call has already been instantiated, and the
+    physical tag word can encode every declared alternative. -/
+structure Serial (g : Checked) (name : String) (n : Typing.Notes) (policy : RunPolicy) : Prop where
+  typed : Typing.WellTyped g name n
+  dispatch : Typed.Dispatch g name n policy
+  concrete : Typed.Instantiated g name n
+  tags : Typed.WordTags g.records
+  instructions : Typed.Sequential g name n
+  ordinary : g.procs.any Capabilities.usesSchedule = false
+
+theorem Serial.lowered (code : Typed.Lowered g) (typed : Typing.WellTyped g name n) (admit : policy.admitParallel)
+    (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) : Serial g name n policy :=
+  ⟨typed, code.dispatch typed admit, code.mono.instantiated typed, tags, code.keys.sequential ordinary typed, ordinary⟩
+
+theorem Prepared.serial (prep : Prepared p name g proc) (typed : Typing.WellTyped g name n)
+    (admit : policy.admitParallel) (mono : Typed.Monomorphic g) (keys : Typed.NoKeys g)
+    (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) : Serial g name n policy := by
+  obtain ⟨_, done, rfl⟩ := prep.specialized
+  exact .lowered ⟨mono, (Typed.MethodArity.specialized done).decline typed, keys⟩ typed admit tags ordinary
+
+theorem Prepared.interned (prep : Prepared p name g proc) : ByteLiterals.Interned g := by
+  obtain ⟨_, made, rfl⟩ := prep.specialized
+  exact (lowerKeys_interned made).decline
+
+theorem Prepared.forms (prep : Prepared p name g proc) (forms : RecordForms p.records) : RecordForms g.records := by
+  obtain ⟨_, made, rfl⟩ := prep.specialized
+  exact forms.lowered made
+
+/-- Every prefix of the actual interpreter carries the original input
+    interpretation and the types of resources minted since entry. -/
+theorem Prepared.prefix_ (prep : Prepared p name g proc) (forms : RecordForms p.records)
+    (serial : Serial g name n policy) (bound : Initial g proc.decl xs args m)
+    (run : Provider.Prefix g policy oracle proc args m host f stack current state) :
+    ∃ r, Typed.Later (context (table g xs)) r ∧ Typed.Stores r g m current ∧
+      ∃ start, @Typed.Active r g name n policy f.proc start f.pc f.slots := by
+  have layouts := prep.forms forms
+  exact Typed.prefix_stores serial.typed serial.dispatch serial.concrete layouts serial.tags
+    ((Typed.Internal.of_closed prep.closed).supplies _ _) (bound.stores prep.interned)
+    prep.resolved (bound.inputs (host_products layouts) serial.typed prep.resolved) run
+
+theorem Prepared.comparison (prep : Prepared p name g proc) (forms : RecordForms p.records)
+    (serial : Serial g name n policy) (bound : Initial g proc.decl xs args m)
+    (run : Provider.Prefix g policy oracle proc args m host f stack current state)
+    (site : f.proc.code[f.pc]? = some (.step (.host (.textEq i j)) y z)) :
+    Comparison g xs policy f.slots current i j := by
+  obtain ⟨_, later, stored, _, active⟩ := prep.prefix_ forms serial bound run
+  exact HostEntry.comparison bound later stored active serial.typed site
+
+theorem Prepared.callable (prep : Prepared p name g proc) (forms : RecordForms p.records)
+    (serial : Serial g name n policy) (bound : Initial g proc.decl xs args m) :
+    Typed.Outcome g.records proc.decl (Scheduler.callable g proc args policy fuel m) := by
+  have layouts := prep.forms forms
+  have values := bound.inputs (host_products layouts) serial.typed prep.resolved
+  have ready := Typed.execution_stores (fuel := fuel) serial.typed serial.dispatch serial.concrete layouts serial.tags
+    serial.instructions (Typed.Internal.of_closed prep.closed).calls (bound.stores prep.interned) prep.resolved values
+  simpa [Scheduler.callable, serial.ordinary] using ready
+
+inductive Response (g : Checked) (q : CheckedProc) (inputs : List HostInput) (policy : RunPolicy) (fuel : Nat) :
+    Result (RunReport × Array ByteArray) → Prop where
+  | exhausted : Response g q inputs policy fuel (.error "value execution exhausted its instruction fuel")
+  | reported (run : Invocation g q inputs fuel policy report regions) : Response g q inputs policy fuel (.ok (report, regions))
+
+/-- Every fuel budget produces either its exhaustion diagnostic or the
+    complete public report. This includes allocation refusal and explicit
+    fault. Each successful scalar read has its issued declaration type. -/
+theorem Prepared.response (prep : Prepared p name g proc) (forms : RecordForms p.records)
+    (serial : Serial g name n policy) (bound : Initial g proc.decl xs args m) :
+    Response g proc xs policy fuel (runHostObserved p name xs fuel policy) := by
+  have outcome := prep.callable (fuel := fuel) forms serial bound
+  cases done : Scheduler.callable g proc args policy fuel m with
+  | error msg =>
+    rw [done] at outcome
+    cases outcome
+    rw [prep.diagnostic bound done]
+    exact .exhausted
+  | ok pair =>
+    obtain ⟨stop, mem⟩ := pair
+    rw [done] at outcome
+    obtain ⟨report, regions, good⟩ := report_ready prep.signature outcome
+    have call : Invocation g proc xs fuel policy report regions := ⟨args, m, stop, mem, bound, done, good⟩
+    rw [prep.invokes.mpr call]
+    exact .reported call
+
+theorem file_response (compiled : Vive.Compiler.fromFiles files = .ok p) (prep : Prepared p name g proc)
+    (serial : Serial g name n policy) (bound : Initial g proc.decl xs args m) :
+    Response g proc xs policy fuel (runHostObserved p name xs fuel policy) :=
+  prep.response (Vive.Compiler.file_forms compiled) serial bound
+
+theorem source_response (compiled : Vive.Compiler.fromSource text = .ok p) (prep : Prepared p name g proc)
+    (serial : Serial g name n policy) (bound : Initial g proc.decl xs args m) :
+    Response g proc xs policy fuel (runHostObserved p name xs fuel policy) :=
+  prep.response (Vive.Compiler.source_forms compiled) serial bound
+
+/-- Public progress requires only input data of the declared types.
+    The shape of the interpreter slots, ordered region table and initial
+    store all follow from the host binding. -/
+theorem run_typed (prep : Prepared p name g proc) (forms : RecordForms p.records)
+    (serial : Serial g name n policy) (values : ValidInputs g.records proc.decl.args xs) :
+    Response g proc xs policy fuel (runHostObserved p name xs fuel policy) := by
+  obtain ⟨_, _, bound⟩ := (initial_iff g proc.decl).mpr values
+  exact prep.response forms serial bound
+
+theorem run_files (compiled : Vive.Compiler.fromFiles files = .ok p) (prep : Prepared p name g proc)
+    (serial : Serial g name n policy) (values : ValidInputs g.records proc.decl.args xs) :
+    Response g proc xs policy fuel (runHostObserved p name xs fuel policy) :=
+  run_typed prep (Vive.Compiler.file_forms compiled) serial values
 
 /-- Every ID in the owner count occurs once in the release stream. Release
 order may differ from creation order. No live capacity remains at the host. -/
