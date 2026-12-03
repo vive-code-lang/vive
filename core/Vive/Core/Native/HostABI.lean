@@ -177,12 +177,6 @@ structure Interface where
 
 def Interface.declaration (i : Interface) := i.signature ++ ";"
 
-/-- A native build may ask its compiler to specialize an external entry.
-    Keep the public declaration and the mandatory baseline independent of the target list. -/
-def specialize (signature : String) : String :=
-  "#if defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)\n" ++
-  "__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))\n#endif\n" ++ signature
-
 private def definition (entry : Proc) (embedded : Bool) (signature : String) : String :=
   -- A separately linked worker owns dispatch in its own translation unit.
   if embedded || (entry.nativeLeaf matches some (.linked _)) then signature else specialize signature
