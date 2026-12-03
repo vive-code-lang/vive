@@ -15,6 +15,7 @@ import ViveProofs.Diagnostics.KeySources.Origin
 import ViveProofs.Diagnostics.Linking.Reports
 import ViveProofs.Diagnostics.SliceIssues.Origin
 import ViveProofs.Diagnostics.Signatures.Checked
+import ViveProofs.Diagnostics.Policies
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Filesystem.Export

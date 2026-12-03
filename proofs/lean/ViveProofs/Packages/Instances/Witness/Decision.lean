@@ -28,7 +28,7 @@ theorem Located.violation (hit : Located p r policy root d ps why)
 def Concrete (p : Checked) (root : ProcInstance) :=
   ∀ src, Needed p [root] src → ∀ req, Requested p src req → Ground req.types
 
-private theorem arrived (path : Path p r policy root req ps) (body : p.findProc? (destination p req).name = some q)
+theorem arrived (path : Path p r policy root req ps) (body : p.findProc? (destination p req).name = some q)
     (issue : q.violation? policy r.nativeTypes = .ok (some why)) : ∃ d names w, Located p r policy root d names w :=
   ⟨_,_,_,_,_,_,path,body,rfl,rfl,issue,CallPolicy.issue_at issue⟩
 
