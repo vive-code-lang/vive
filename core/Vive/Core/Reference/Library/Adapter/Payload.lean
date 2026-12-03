@@ -56,7 +56,7 @@ theorem Payload.value_tuple (e : Env W V) (ps : List (Payload W V)) :
 
 abbrev Structured (W V : Type) := Template W (Payload W V)
 def Env.structured (e : Env W V) : Env W (Payload W V) :=
-  { scalar := e.scalar, object := Payload.value e, memory := e.memory, policy := e.policy, units := e.units }
+  { scalar := e.scalar, object := Payload.value e, memory := e.memory, policy := e.policy, units := e.units, saved := e.saved }
 
 def Payload.symbol : Payload W V → Symbol W (Payload W V)
   | .word n => .word n

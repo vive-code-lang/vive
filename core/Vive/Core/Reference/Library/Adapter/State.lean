@@ -12,6 +12,7 @@ structure Env (W V : Type) where
   policy : RunPolicy
   memory : Nat → Memory
   units : Nat := 0
+  saved : Slots := #[]
 
 inductive Number (W : Type) where
   | lit (n : UInt64)
@@ -22,6 +23,7 @@ inductive Symbol (W V : Type) where
   | vacant
   | word (n : Number W)
   | object (name : V)
+  | saved (slot : Nat)
   deriving DecidableEq, Inhabited, Repr
 
 abbrev Template (W V : Type) := Array (Symbol W V)
@@ -36,6 +38,7 @@ def Env.value (e : Env W V) : Symbol W V → Option Value
   | .vacant => none
   | .word n => word (e.number n)
   | .object v => some (e.object v)
+  | .saved i => e.saved[i]!
 
 def Env.slots (e : Env W V) (s : Template W V) : Slots := s.map e.value
 
