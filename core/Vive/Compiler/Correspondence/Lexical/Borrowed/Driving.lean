@@ -8,10 +8,11 @@ import Vive.Compiler.Correspondence.Lexical.Borrowed.Effects
 namespace Vive.Compiler.Correspondence.Lexical.Borrowed
 open Core.Reference
 
-abbrev Handler := Request → Packet → Memory → Option EffectResult
-def answers (f : Handler) (e : Event) (m final : Memory) := f e.request e.args m = some (e.answer,final)
+abbrev Handler (ω := Memory) := Request → Packet → ω → Option (Option Packet × ω)
+variable {ω : Type} {f : Handler ω}
+def answers (f : Handler ω) (e : Event) (m final : ω) := f e.request e.args m = some (e.answer,final)
 
-def drive (f : Handler) (m : Memory) : Computation α → Option (List Event × α × Memory)
+def drive (f : Handler ω) (m : ω) : Computation α → Option (List Event × α × ω)
   | .done v => some ([],v,m)
   | .early _ => none
   | .ask key args next => do
@@ -46,16 +47,16 @@ theorem drive_complete {c : Computation α} (run : c.Run tr v) (seen : Region.Tr
     cases seen with
     | cons first rest => dsimp [answers] at first; simp [drive,first,ih rest]
 
-abbrev Observation := List Event × EffectResult
+abbrev Observation (ω := Memory) := List Event × Option Packet × ω
 
-private def publish : Option (List Event × Option Flow × Memory) → Option Observation
+private def publish : Option (List Event × Option Flow × ω) → Option (Observation ω)
   | some (tr,some (.inr (.answer out)),m) => some (tr,out,m)
   | _ => none
 
 private theorem publish_iff : publish x = some (tr,v,mem) ↔ x = some (tr,some (.inr (.answer v)),mem) := by
   rcases x with _|⟨_,_|(_|(_|_|_)),_⟩ <;> simp [publish]
 
-def runBody (body : Procedure) (n : Nat) (f : Handler) (ws : Packet) (m : Memory) : Option Observation :=
+def runBody (body : Procedure) (n : Nat) (f : Handler ω) (ws : Packet) (m : ω) : Option (Observation ω) :=
   publish (drive f m (body.runner.task n ws))
 
 theorem body_sound (h : runBody body n f ws m = some (log,value,final)) :
@@ -64,7 +65,7 @@ theorem body_sound (h : runBody body n f ws m = some (log,value,final)) :
   exact ⟨body.runner.sound src,replies⟩
 
 theorem body_enough {body : Procedure} (src : body.yields ws log value) :
-    ∃ n, ∀ {fuel f m final}, n ≤ fuel → Region.Trace (answers f) m log final →
+    ∃ n, ∀ {fuel} {ω : Type} {f : Handler ω} {m final}, n ≤ fuel → Region.Trace (answers f) m log final →
       runBody body fuel f ws m = some (log,value,final) := by
   obtain ⟨n,go⟩ := body.runner.enough src
   exact ⟨n,fun large replies => publish_iff.mpr (drive_complete (go large) replies)⟩

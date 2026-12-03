@@ -34,13 +34,13 @@ def Need.block (n : Need) (dest : Block) : Block → Block
 
 abbrev Established (w : Worker) (b : Block) (n : Need) (m : Memo) := Copied w b n m ∨ Renews w.address b n m
 
-abbrev Retains (p : Plan) (w : Worker) (n d : Need) (raw : Block) :=
+abbrev Retains (p : Plan) (w : Worker) (n d : Need) (raw : Block) (label : String) :=
   (∀ key ∈ p.keys, Peeling.Stable w.address (w.address key) raw) ∧
   (∀ m ∈ d.saved, (m ∈ n.saved ∧ ∀ x ∈ m.cells, Peeling.Stable w.address (w.address x) raw) ∨ Established w raw n m) ∧
-  (∀ x ∈ d.inputs, Produced w raw x ∨ x ∈ n.inputs ∧ Peeling.Stable w.address (w.address x) raw)
+  (∀ x ∈ d.inputs, produces w raw label x ∨ x ∈ n.inputs ∧ Peeling.Stable w.address (w.address x) raw)
 
 abbrev Plan.keeps (p : Plan) (w : Worker) (pc : String) (raw : Block) :=
-  ∀ label ∈ Peeling.edges raw, Retains p w (p.need pc) (p.need label) raw
+  ∀ label ∈ Peeling.edges raw, Retains p w (p.need pc) (p.need label) raw label
 
 abbrev Align (p : Plan) (h c : Worker) (pc : String) (raw dest : Block) :=
   let e := (p.need pc).block dest raw

@@ -210,13 +210,7 @@ def vocabulary (files : List Inputs) : Result Vocabulary := do
   let sets ← (files.flatMap (·.layouts.toList)).mapM fun ln =>
     problemAt ln.location (LayoutSet.parse ln.words)
   distinct "layout set" (sets.map (·.name))
-  let mut reverseFields : List ByteFields := []
-  for ln in files.flatMap (·.byteFields.toList) do
-    let layout ← problemAt ln.location (ByteFields.parse ln.words)
-    if reverseFields.any (·.name == layout.name) then
-      throw s!"{ln.location}: duplicate byte layout '{layout.name}'"
-    reverseFields := layout :: reverseFields
-  let fields := reverseFields.reverse
+  let fields ← ByteFields.collect (files.flatMap (·.byteFields.toList))
   return {types,records,sets,fields}
 
 def Vocabulary.expand (v : Vocabulary) (d : RawProc) : Result (List RawProc) :=

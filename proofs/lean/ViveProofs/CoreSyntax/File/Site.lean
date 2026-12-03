@@ -18,6 +18,7 @@ structure Interval (file : Option String) (head : Row) (body : List Row) (d : De
   declared : ∃ p, d.procedure = some p ∧ Header.Declared (written head) p
   noEnd : ∀ r ∈ body, written r ≠ ["end"]
   instructions : d.body.toList = retained file body
+  sourceName : d.sourceName? = none
 
 def Pending (file : Option String) (seen : List Row) (d : Declaration) :=
   ∃ pre head body, seen = pre ++ head :: body ∧ Interval file head body d
@@ -28,7 +29,7 @@ def Site (file : Option String) (rows : List Row) (d : Declaration) :=
 
 theorem Pending.first (h : Declared (lineAt file r) d) : Pending file (seen ++ [r]) d := by
   obtain ⟨p,rfl,parsed⟩ := h
-  exact ⟨seen,r,[],rfl,rfl,⟨p,rfl,parsed⟩,by simp,rfl⟩
+  exact ⟨seen,r,[],rfl,rfl,⟨p,rfl,parsed⟩,by simp,rfl,rfl⟩
 
 private theorem more_body {row : Row} (parts : ∀ r ∈ body, written r ≠ ["end"]) (last : written row ≠ ["end"]) :
     ∀ r ∈ body ++ [row], written r ≠ ["end"] := by
@@ -38,13 +39,13 @@ private theorem more_body {row : Row} (parts : ∀ r ∈ body, written r ≠ ["e
   · rwa [List.mem_singleton.mp m]
 
 theorem Pending.blank (h : Pending file seen d) (empty : written r = []) : Pending file (seen ++ [r]) d := by
-  obtain ⟨pre,head,body,rfl,opening,declared,noEnd,words⟩ := h
-  exact ⟨pre,head,body++[r],by simp,opening,declared,more_body noEnd (by simp [empty]),by simpa [retained,empty] using words⟩
+  obtain ⟨pre,head,body,rfl,opening,declared,noEnd,words,src⟩ := h
+  exact ⟨pre,head,body++[r],by simp,opening,declared,more_body noEnd (by simp [empty]),by simpa [retained,empty] using words,src⟩
 
 theorem Pending.extended (h : Pending file seen d) (full : written r ≠ []) (within : written r ≠ ["end"]) :
     Pending file (seen ++ [r]) (File.extended d (lineAt file r)) := by
-  obtain ⟨pre,head,body,rfl,opening,declared,noEnd,words⟩ := h
-  refine ⟨pre,head,body++[r],by simp,opening,declared,?_,?_⟩
+  obtain ⟨pre,head,body,rfl,opening,declared,noEnd,words,src⟩ := h
+  refine ⟨pre,head,body++[r],by simp,opening,declared,?_,?_,src⟩
   · exact more_body noEnd within
   · simp [File.extended,retained,words,full]
 

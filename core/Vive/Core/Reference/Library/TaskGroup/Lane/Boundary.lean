@@ -20,17 +20,17 @@ def finish (p : Checked) (q : CheckedProc) : Ending := fun policy oracle reached
       Execution p policy oracle (frame q (front s)) [] (settle m pool ticket val) h result mem k
   | .fault _ => False
 
-private def returned (s : Cells) (n : Nat) := Adapter.Template.enter (front s) n
+def returned (s : Cells) (n : Nat) := Adapter.Template.enter (front s) n
 
-private def vacate (s : Cells) (i j : Nat) := (s.set! i .vacant).set! j .vacant
+def vacate (s : Cells) (i j : Nat) := (s.set! i .vacant).set! j .vacant
 
-private def packet (s : Cells) (v i j : Nat) :=
+def packet (s : Cells) (v i j : Nat) :=
   let t := vacate s i j
   #[t[0]!,t[1]!,t[2]!,s[v]!,s[i]!,s[j]!]
 
-private def Starts (q : CheckedProc) (pc : Nat) := pc = 0 ∨ q.code[pc]? = some (.jump 0)
+def Starts (q : CheckedProc) (pc : Nat) := pc = 0 ∨ q.code[pc]? = some (.jump 0)
 
-private def starts? (q : CheckedProc) (pc : Nat) : Option (PLift (Starts q pc)) :=
+def starts? (q : CheckedProc) (pc : Nat) : Option (PLift (Starts q pc)) :=
   if h : pc = 0 then some ⟨.inl h⟩ else
   match h : q.code[pc]? with
   | some (.jump 0) => some ⟨.inr h⟩
@@ -59,13 +59,13 @@ private def exit (end_ : q.code[pc]? = some (.ret true)) (vacant : VacantLocals 
     rw [Then.done,Execution.after ran,initial e vacant same]
     rfl
 
-private theorem payload (e : Env) {s : Cells} (v i j : Nat) :
+theorem fillPacket (e : Env) {s : Cells} (v i j : Nat) :
     let t := e.slots (packet s v i j)
     t[3]! = (e.slots s)[v]! ∧ t[4]! = (e.slots s)[i]! ∧ t[5]! = (e.slots s)[j]! := by
   simp only [Dialogue.Env.slots,Adapter.Env.read]
   exact ⟨rfl,rfl,rfl⟩
 
-private theorem restored (e : Env) (vacant : VacantLocals q n) {s : Cells}
+theorem frameRestored (e : Env) (vacant : VacantLocals q n) {s : Cells}
     (same : vacate s i j = returned (vacate s i j) n) :
     ((e.slots s).set! i none).set! j none = entrySlots q (front (e.slots (packet s v i j))) := by
   have eq := initial e vacant same
@@ -83,8 +83,8 @@ private def restart (here : q.code[pc]? = some (.step (.destination (.fill v i j
     rw [Then.done]
     change Execution p _ _ ⟨q,pc,e.slots s⟩ [] _ _ _ _ _ ↔ _
     rw [fill (f := ⟨q,pc,e.slots s⟩) here]
-    obtain ⟨a,b,c⟩ := payload (s := s) e v i j
-    simp only [finish,a,b,c,jump back,restored (v := v) e vacant same,frame]
+    obtain ⟨a,b,c⟩ := fillPacket (s := s) e v i j
+    simp only [finish,a,b,c,jump back,frameRestored (v := v) e vacant same,frame]
 
 def boundary (p : Checked) (q : CheckedProc) : Dialogue.Local p q (finish p q) := fun pc s stack =>
   match stack with

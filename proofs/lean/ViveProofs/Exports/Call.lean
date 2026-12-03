@@ -107,18 +107,29 @@ variable (img : PublicImage p name unit)
 
 /-- The C definitions in this export run with the public
     caller values and the worker's own automatic storage. -/
+theorem behavior_within (mode : Vive.Compiler.Rendered.Groups.Mode) (img : PublicImage p name unit mode.family) (typed : Typing.WellTyped p name notes)
+    (bound : Carriers img.inputs xs) (good : valid img.inputs xs)
+    (canWrite : Writable img.adapter.result dst caller) (fuel : Nat) :
+    ∃ n, fuel ≤ n ∧ n ≤ fuel*mode.width ∧ Behavior img.adapter.result img.inputs.length dst caller m
+      (exec p policy n (frame img.image.proc (arguments img.inputs xs)) [] m)
+      (runExport img.text img.image.definition.text xs dst caller fuel unit.unit.definitions) := by
+  obtain ⟨n,lo,hi,agree,present⟩ := Renderer.Groups.unit_within (m := m) (policy := policy) mode img.image typed
+    (initialized img bound) (entered img bound) fuel
+  refine ⟨n,lo,hi,?_⟩
+  simp only [runExport, img.parsed, img.image.definition.parsed, Adapter.invoke, Adapter.start, if_pos img.called,
+    preflight_correct img bound, good]
+  exact finish img canWrite (fun _ => Renderer.Groups.parameter img.image.certificate
+    (List.getElem?_eq_some_iff.mp img.destination).1) agree present
+
 theorem behavior (typed : Typing.WellTyped p name notes)
     (bound : Carriers img.inputs xs) (good : valid img.inputs xs)
     (canWrite : Writable img.adapter.result dst caller) (fuel : Nat) :
     Behavior img.adapter.result img.inputs.length dst caller m
       (exec p policy fuel (frame img.image.proc (arguments img.inputs xs)) [] m)
       (runExport img.text img.image.definition.text xs dst caller fuel unit.unit.definitions) := by
-  obtain ⟨agree,present⟩ := Renderer.Groups.unit_result (m := m) (policy := policy) img.image typed
-    (initialized img bound) (entered img bound) fuel
-  simp only [runExport, img.parsed, img.image.definition.parsed, Adapter.invoke, Adapter.start, if_pos img.called,
-    preflight_correct img bound, good]
-  exact finish img canWrite (fun _ => Renderer.Groups.parameter img.image.certificate
-    (List.getElem?_eq_some_iff.mp img.destination).1) agree present
+  obtain ⟨n,lo,hi,res⟩ := behavior_within (m := m) (policy := policy) .single img typed bound good canWrite fuel
+  have e : n = fuel := by simp only [Vive.Compiler.Rendered.Groups.Mode.width] at hi; omega
+  simpa only [e] using res
 
 /-- An executable can append its entry function after the export.
     The additional text preserves every resolved call in the unit. -/

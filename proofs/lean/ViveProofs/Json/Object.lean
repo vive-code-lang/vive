@@ -119,4 +119,25 @@ theorem merge_field (left : Object x) : x.mergeObj (Lean.Json.mkObj [(k,v)]) = x
   cases x <;> try contradiction
   rfl
 
+/-- A valid JSON object has the indicated optional field value. -/
+def Carries (k : String) (v : Option Lean.Json) (j : Lean.Json) := Object j ∧ field? j k = v
+
+theorem Carries.set (h : Carries k v j) (other : k ≠ name) : Carries k v (j.setObjVal! name x) := by
+  exact ⟨h.1.set _ _,by rw [Json.get_set h.1,if_neg other]; exact h.2⟩
+
+theorem Carries.append_when (c : Prop) [Decidable c] (other : k ≠ name) (h : Carries k v j) :
+    Carries k v (if c then j else j.mergeObj (Lean.Json.mkObj [(name,x)])) := by
+  rw [Json.merge_field h.1]
+  split <;> first | exact h | exact h.set other
+
+theorem Carries.set_when (c : Prop) [Decidable c] (other : k ≠ name) (h : Carries k v j) :
+    Carries k v (if c then j else j.setObjVal! name x) := by split <;> first | exact h | exact h.set other
+
+theorem Carries.insert_when (c : Prop) [Decidable c] (x : Lean.Json) (h : Carries k none j) :
+    Carries k (if c then none else some x) (if c then j else j.mergeObj (Lean.Json.mkObj [(k,x)])) := by
+  rw [Json.merge_field h.1]
+  split
+  · exact h
+  · exact ⟨h.1.set _ _,by rw [Json.get_set h.1,if_pos rfl]⟩
+
 end ViveProofs.Json

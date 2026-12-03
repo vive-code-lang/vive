@@ -71,8 +71,7 @@ private def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr 
     let .reg a ← operand vars x | none
     let .reg b ← operand vars y | none
     return .different a b
-  | .binary op x y => return .binary (← WordOp.parse op) (← operand vars x) (← operand vars y)
-  | _ => none
+  | term => return .numeric term
 
 def expression (vars : Vars) (ty : CType) : Tokens → Option (Expr × Tokens)
   | .symbol "(" :: .name "vv_slice" :: .symbol ")" :: .symbol "{" :: ts => span vars false ts

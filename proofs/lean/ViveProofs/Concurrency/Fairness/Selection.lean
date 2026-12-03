@@ -25,6 +25,13 @@ def place (next : Task) : List Bool → Task → Task
   | true::path, .joining a f cut l r => .joining a f cut l (place next path r)
   | _, t => t
 
+theorem place_same (here : subtree path t = some child) : place child path t = t := by
+  induction path generalizing t with
+  | nil => cases here; rfl
+  | cons b path ih =>
+    cases t <;> try contradiction
+    cases b <;> simp only [subtree,Bool.false_eq_true,↓reduceIte] at here <;> simp [place,ih here]
+
 theorem at_place (here : subtree path t = some child) : subtree path (place next path t) = some next := by
   induction path generalizing t with
   | nil => rfl

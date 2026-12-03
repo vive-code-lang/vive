@@ -9,25 +9,25 @@ import Vive.Compiler.Correspondence.Lexical.Validator
 namespace Vive.Compiler.Correspondence.Lexical.Borrowed
 open Core Core.Reference
 
-private def member (b : Family) (verify : Verifier b.program) (key : String) : Result (Member b key) := do
+private def member (b : Family enabled) (verify : Verifier b.program) (key : String) : Result (Member b key) := do
   let (⟨d,src⟩,hints) ← verify.read key
   let ⟨q,sym,internal⟩ ← Verifier.worker b.graph (b.symbol key)
   let checked ← validate (← hints q) d.decl q (b.imports d)
   if listed : key ∈ b.members then return ⟨listed,d,src,q,sym,internal,checked.down⟩
   throw s!"unknown family member '{key}'"
 
-structure Certificate (program : Program) (graph : Checked) (name target : String) (denials : Denials := []) where
+structure Certificate (program : Program) (graph : Checked) (name target : String) (denials : Denials := []) (enabled := false) where
   symbol : String → String
   members : List String
-  entry : Member ⟨program,graph,symbol,members,denials⟩ name
+  entry : Member (Family.mk (enabled := enabled) program graph symbol members denials) name
   selected : graph.findProc? target = some entry.proc
-  closed : Family.Closed ⟨program,graph,symbol,members,denials⟩
+  closed : Family.Closed (Family.mk (enabled := enabled) program graph symbol members denials)
 
 def verify {program : Program} (reader : Verifier program) (graph : Checked) (symbol : String → String)
-    (name target : String) (denials : Denials := []) : Result (Certificate program graph name target denials) := do
+    (name target : String) (denials : Denials := []) (enabled := false) : Result (Certificate program graph name target denials enabled) := do
   let tail := reader.tail graph symbol name
   let names := name :: tail
-  let b := Family.mk program graph symbol names denials
+  let b := Family.mk (enabled := enabled) program graph symbol names denials
   let ⟨first,closed⟩ ← Verifier.group (member b reader) name tail
   if mapped : symbol name = target then
     return ⟨symbol,names,first,mapped ▸ Verifier.selected first.selected,closed⟩
@@ -54,6 +54,10 @@ theorem backward (align : aligned c.entry.proc xs)
       output c.entry.profile xs v slots := by
   rw [c.entry.valid.abi.width] at run
   exact (c.entry.serial policy).backward (c.closed.serial policy) rfl align run
+
+theorem hosted_iff (cert : Certificate p g name target denials true) (native : HostFrame.conforms g oracle) :
+    ((p.serial policy denials).on (.host true oracle)).produces name xs a val z ↔ executes g cert.entry.proc policy oracle xs a val z :=
+  (cert.entry.serial policy).hosted_iff (cert.closed.serial policy) (fun _ => native) rfl
 
 end Certificate
 

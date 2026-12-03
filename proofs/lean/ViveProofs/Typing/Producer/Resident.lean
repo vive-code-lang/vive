@@ -237,6 +237,32 @@ theorem unheld (ok : FormedBody p q plan) (flat : NoPlaces (env p q.decl plan)) 
   simp only [held,Bool.not_true] at clear_
   contradiction
 
+/-- A pop writes to a vacant destination. Check whether any
+    non-forgettable slot can still retain that destination. -/
+def unclaimed (g : Env) (code : Array Instr) (pc root : Nat) :=
+  root < g.slots.size && (List.range g.slots.size).all fun i => (g.slot i).canForget || clear root g code pc i
+
+theorem available (ok : FormedBody p q plan) (flat : NoPlaces (env p q.decl plan)) (sent : Issued q c t)
+    (links : Links p q c) (facts : Vacancies.PrincipalFacts (env p q.decl plan) q.code values)
+    (active : t pc = some row) (ready : unclaimed (env p q.decl plan) q.code pc root) :
+    Check.Flow.AccessFacts.Free row.live root := by
+  let g := env p q.decl plan
+  have formed := ((ok.closed sent links facts).1 pc row active).2.2
+  simp only [unclaimed,Bool.and_eq_true,List.all_eq_true,List.mem_range,decide_eq_true_eq] at ready
+  have root_ := (sent.aligned (p:=p) (plan:=plan)).width ▸ ready.1
+  apply Array.any_eq_false.mpr
+  intro i hi bad
+  have bound : i < g.slots.size := formed.1 ▸ hi
+  rcases Bool.or_eq_true_iff.mp (ready.2 i bound) with can | free
+  · have same : g.slots[i]! = g.slot i := by simp [Env.slot,bound,getElem!_pos g.slots i bound]
+    have no := ((formed.2 _ bound).forget (same ▸ can)).2
+    rw [getElem!_pos row.live i hi] at no
+    have mem := (Check.PlaceLoans.retained _).mp bad
+    simp [no] at mem
+  have clear_ := at_site (stable_clear root_) ok flat sent links facts active free
+  rw [getElem!_pos row.live i hi] at clear_
+  simp [bad] at clear_
+
 end ViveProofs.Typing.Producer.Residence
 
 

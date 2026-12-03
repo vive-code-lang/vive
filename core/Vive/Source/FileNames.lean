@@ -83,7 +83,7 @@ def link (names : FileNames) (unit : Module) : Module := Id.run do
       let n := Targets.name p.name
       let target := names.symbol n
       if n == target || d.isPrivate then return {d with body}
-      return {d.renameProcedure (target ++ p.name.drop n.length) with body}
+      return {d.renameProcedure (target ++ p.name.drop n.length) with body, sourceName? := some (d.sourceName?.getD n)}
     return {d with header := rename d.header,body}
   return {unit with declarations}
 

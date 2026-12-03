@@ -36,7 +36,7 @@ print(json.dumps(provenance(sys.argv[1:])))
     return json.loads(subprocess.check_output([sys.executable, '-c', script, *selected], cwd=source))
 
 
-def providers(root, sources, *, expanded=False):
+def providers(root, sources, *, expanded=False, layouts=None):
     """Recover provider bindings from tracked metadata.
 
     A metadata object binds its "provider" to the nested cases. References
@@ -85,6 +85,13 @@ def providers(root, sources, *, expanded=False):
                             break
                 elif here := resolve(metadata, value):
                     provider, provider_key = here, (*key, field)
+            if layouts is not None and 'source.vive' in obj:
+                copies = {k: resolve(metadata, v) for k, v in obj.items() if k.endswith('.vive')}
+                if len(copies) > 1 and all(copies.values()):
+                    evidence = dict(metadata=str(metadata), filesKey=key)
+                    if provider_key:
+                        evidence['providerKey'] = provider_key
+                    layouts.append(('source.vive', copies, provider, evidence))
             for field, value in obj.items():
                 if field not in fields and field != 'providers':
                     visit(metadata, value, (*key, field), provider, provider_key)
@@ -98,6 +105,8 @@ def providers(root, sources, *, expanded=False):
 
     directories = (folder, 'docs/spec', 'docs/research') if expanded else (folder,)
     markers = [f'"{name}"'.encode() for name in (*fields, '--core-library')]
+    if layouts is not None:
+        markers.append(b'"source.vive"')
     for directory in directories:
         for file in sorted((root / directory).rglob('*.json')):
             data = file.read_bytes()
@@ -124,6 +133,61 @@ def families(root, sources, pairs):
                 if Path(path).is_relative_to(base) and (path, provider) not in pairs:
                     if re.search(r'(?m)^\s*module\s+', (root / path).read_text()):
                         yield dict(kind='family', path=path, provider=provider, evidence=dict(recipe=str(base / recipe)))
+
+
+def driver_layouts():
+    # These drivers choose a client and its matching bridge file, then
+    # share the worker and core provider with the base resources suite.
+    resources = 'surface/tests/modules/resources'
+    forwards = 'surface/tests/modules/resource-forwarders'
+    effects = 'surface/tests/public-outcomes/effects'
+    library = 'surface/tests/resources/nested/library.vive'
+    worker = f'{resources}/worker.vive'
+    for name in ('alias', 'explicit'):
+        yield ('entry.vive', {'entry.vive': f'{forwards}/{name}.vive',
+                              'bridge.vive': f'{forwards}/bridge-{name}.vive',
+                              'worker.vive': worker, 'mirror.vive': f'{resources}/mirror.vive'},
+               library, dict(metadata=f'{forwards}/replay.py', case=name))
+    yield ('entry.vive', {'entry.vive': f'{effects}/entry.vive',
+                          'bridge.vive': f'{effects}/bridge.vive', 'worker.vive': worker},
+           library, dict(metadata=f'{effects}/replay.py'))
+
+    sequences = 'surface/tests/collections/counted/sequential'
+    yield ('source.vive', {'source.vive': f'{sequences}/additive/source-three.vive',
+                           'alpha.vive': f'{sequences}/alpha.vive', 'beta.vive': f'{sequences}/beta.vive',
+                           'gamma.vive': f'{sequences}/additive/gamma.vive'},
+           'core/std/owned_vector.vive', dict(metadata='surface/tests/component/test_count_sequential_families.py'))
+
+
+STAGED_LIBRARIES = (
+    ('surface/tests/collections/counted', 'core/std/owned_vector.vive',
+     'surface/tests/collections/counted/admission.py'),
+    ('surface/tests/resources/module-take', 'core/std/owned_vector.vive',
+     'surface/tests/component/test_module_take.py'),
+    ('surface/tests/libraries/word-spans/window-forwarding',
+     'surface/tests/libraries/word-spans/window-forwarding/provider.vive',
+     'surface/tests/libraries/word-spans/window-forwarding/tools/run.py'),
+)
+
+
+def staged_clients(sources, contexts):
+    seen = set()
+    for entry, copies, provider, evidence in [*contexts, *driver_layouts()]:
+        if provider is None:
+            for parent, library, driver in STAGED_LIBRARIES:
+                if Path(copies[entry]).is_relative_to(parent):
+                    provider = library
+                    evidence['providerDriver'] = driver
+        key = (entry, tuple(sorted(copies.items())), provider)
+        if key in seen or any(path not in sources for path in copies.values()):
+            continue
+        if provider and provider not in sources:
+            continue
+        seen.add(key)
+        job = dict(kind='staged', path=copies[entry], entry=entry, copies=copies, layout=len(seen), evidence=evidence)
+        if provider:
+            job['provider'] = provider
+        yield job
 
 
 # The providers and vendoring recipe are documented in surface/std/README.md.
@@ -163,12 +227,15 @@ def library_clients(sources):
 def vendor(root, staging, job):
     """Create a private client directory, retaining its existing import paths."""
     client = root / job['path']
-    project = staging / job.get('provider', 'standalone') / job['path']
-    project.mkdir(parents=True)
-    for path in client.parent.rglob('*.vive'):
-        local = project / path.relative_to(client.parent)
-        local.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, local)
+    if job['kind'] == 'staged':
+        project = staging / str(job['layout'])
+    else:
+        project = staging / job.get('provider', 'standalone') / job['path']
+        project.mkdir(parents=True)
+        for path in client.parent.rglob('*.vive'):
+            local = project / path.relative_to(client.parent)
+            local.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, local)
     for relative, source in job['copies'].items():
         local = project / relative
         local.parent.mkdir(parents=True, exist_ok=True)
@@ -176,7 +243,7 @@ def vendor(root, staging, job):
     if 'generated' in job:
         client = project / 'library_client.vive'
         client.write_text(job['generated']['source'])
-    return project / client.name
+    return project / job.get('entry', client.name)
 
 
 # The shrink type uses the geometry required by its Rust fixture. The file
@@ -199,13 +266,15 @@ def contexts(root):
     jobs = [dict(kind='file', path=path) for path in sorted(sources)]
     jobs += [dict(kind='package', path=manifest) for manifest in manifests]
     original = providers(root, sources)
-    extended = providers(root, sources, expanded=True)
+    file_layouts = []
+    extended = providers(root, sources, expanded=True, layouts=file_layouts)
     for pair in sorted(original.keys() | extended.keys()):
         kind = 'client' if pair in original else 'binding'
         evidence = original.get(pair) or extended[pair]
         jobs.append(dict(kind=kind, path=pair[0], provider=pair[1], evidence=evidence))
     jobs.extend(families(root, sources, original.keys() | extended.keys()))
     jobs.extend(vendored_clients(root, sources))
+    jobs.extend(staged_clients(sources, file_layouts))
     jobs.extend(layouts(sources))
     jobs.extend(library_clients(sources))
     return jobs

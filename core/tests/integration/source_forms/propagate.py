@@ -57,7 +57,9 @@ def main():
         for mode, expected in [(0, 99), (1, 17), (2, None), (3, 99), (4, 12), (5, 99)]:
             run = subprocess.run([NATIVE, "reference", path, "host", str(mode)], text=True, capture_output=True)
             if expected is None:
-                assert run.returncode and "fault in procedure" in run.stderr, run
+                line = SOURCE.splitlines().index("  fault") + 1
+                message = f"{path}:{line}: fault in procedure 'acquire'"
+                assert run.returncode and run.stderr.rstrip().endswith(message), run
             else:
                 assert json.loads(run.stdout) == {"status": "ok", "result": expected}, run
         with (work / "generated.c").open("w") as out:

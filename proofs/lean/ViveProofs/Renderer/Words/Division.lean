@@ -16,25 +16,24 @@ variable {store : Store} {l r : Expr} {how : Check} {quot rem yes no pc : Nat} {
 def values (slots : Slots) (quot rem : Nat) (a b : UInt64) : Slots :=
   (slots.set! quot (some (.word (a/b)))).set! rem (some (.word (a%b)))
 
-private def Compatible (how : Check) (b : UInt64) :=
+def Compatible (how : Check) (b : UInt64) :=
   (how = .alwaysRefuse → b = 0) ∧ (how = .known → b ≠ 0)
 
-private theorem compatible (read : readArg slots y = .ok b) : Compatible (check y) b := by
+theorem compatible (read : readArg slots y = .ok b) : Compatible (check y) b := by
   cases y with
   | reg _ => simp [Compatible,check]
   | lit _ => cases read; by_cases h : b = 0 <;> simp [Compatible,check,h]
 
-private def dest (addr : Address) (store : Store) (q r : Option Variable) (a b : UInt64) :=
+def dest (addr : Address) (store : Store) (q r : Option Variable) (a b : UInt64) :=
   save (save store addr q (a/b)) addr r (a%b)
 
-private def effect (addr : Address) (store : Store) (q r : Option Variable) (ok fail : String) (a b : UInt64) : Exit :=
+def effect (addr : Address) (store : Store) (q r : Option Variable) (ok fail : String) (a b : UInt64) : Exit :=
   if b = 0 then ⟨fail,store⟩ else ⟨ok,dest addr store q r a b⟩
 
-private theorem worker_eval (live : Aligned w addr store slots) (sep : Distinct w addr)
-    (qTy : IsWord (binding w quot)) (rTy : IsWord (binding w rem))
+theorem worker_eval_of (qRoom : Room addr store qVar) (rRoom : Room addr store rVar)
     (h : Compatible how b) (lhs : Outer addr store l a) (rhs : Outer addr store r b) :
-    (workerBlock how l r (binding w quot) (binding w rem) ok fail).exec addr store =
-      some (effect addr store (binding w quot) (binding w rem) ok fail a b) := by
+    (workerBlock how l r qVar rVar ok fail).exec addr store =
+      some (effect addr store qVar rVar ok fail a b) := by
   unfold workerBlock
   by_cases zero : how = .alwaysRefuse
   · rw [if_pos zero,effect,if_pos (h.1 zero)]
@@ -58,9 +57,9 @@ private theorem worker_eval (live : Aligned w addr store slots) (sep : Distinct 
     rw [if_neg hz,if_neg hz]
     have qu : WordVal ((State.mk store (captured a b)).lookup addr) (.binary .div num den) (a/b) :=
       (eval_binary .div read_num read_den).trans (quotient hz)
-    have re : WordVal ((State.mk (save store addr (binding w quot) (a/b)) (captured a b)).lookup addr)
+    have re : WordVal ((State.mk (save store addr qVar (a/b)) (captured a b)).lookup addr)
         (.binary .rem num den) (a%b) := (eval_binary .rem read_num read_den).trans (remainder hz)
-    rw [store_result live qTy qu,store_result (aligned_save live sep qTy _) rTy re]
+    rw [store_result_of qRoom qu,store_result_of (qRoom.after rRoom _) re]
     rfl
 
 theorem advance_div (hit : q.code[pc]? = some (.step (.divmod quot rem x y) yes no))
@@ -90,8 +89,8 @@ theorem matched (rule : Certifies w pcs quot rem x y yes no block)
   cases Option.some.inj form
   obtain ⟨a,b,left,right⟩ := pair hit ran
   have h := compatible right
-  have execC := worker_eval (ok := Vive.C.label yes) (fail := Vive.C.label no)
-    live sep tq tr h (fun _ => arg_value live tx lhs left) (fun _ => arg_value live ty rhs right)
+  have execC := worker_eval_of (ok := Vive.C.label yes) (fail := Vive.C.label no)
+    (room live tq) (room live tr) h (fun _ => arg_value live tx lhs left) (fun _ => arg_value live ty rhs right)
   rw [advance_div hit left right] at ran
   cases ran
   simp only [Worker.step,fetch,execC,effect]

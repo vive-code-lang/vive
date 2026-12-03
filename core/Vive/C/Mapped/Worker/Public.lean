@@ -27,14 +27,6 @@ def Wrapper.mode (w : Wrapper) (f : Body.Function) :=
 
 instance : Decidable (Wrapper.mode w f) := by unfold Wrapper.mode; infer_instance
 
-/-- The continuing tuple observation exposes scalar cells of the
-current frame. The full worker state also carries descriptors. -/
-def Body.scalars (cells : Cells) : Store := fun i =>
-  match cells i with
-  | some (.word w) => some ⟨.u64,some w.toNat,true⟩
-  | some (.flag flag) => some ⟨.int,some (if flag then 1 else 0),true⟩
-  | _ => none
-
 def Body.field (cells : Cells) (i : Nat) : Option Int :=
   (word cells (.reg i)).map (fun w => (w.toNat : Int))
 
@@ -52,10 +44,10 @@ def Wrapper.observe (w : Wrapper) (h : Heap) (caller : Store) : Body.State → T
     else w.refusal caller
 
 def Wrapper.runBody (w : Wrapper) (texts : List String) (rt : Views.Helpers) (h : Heap) (mem : Space)
-    (caller : Store) (fuel : Nat) : TupleResult :=
+    (caller : Store) (fuel : Nat) (helpers : Scalar.Helpers := .specified) : TupleResult :=
   match evaluate w.footprints rt h w.checks.sequence with
   | none => .undefined
   | some false => w.refusal caller
-  | some true => w.observe h caller (Body.invoke mem texts w.call.target (w.cells h) fuel)
+  | some true => w.observe h caller (Body.invoke mem texts w.call.target (w.cells h) fuel helpers)
 
 end Vive.C.Mapped

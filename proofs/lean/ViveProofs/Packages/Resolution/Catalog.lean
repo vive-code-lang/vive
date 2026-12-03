@@ -95,7 +95,7 @@ private theorem joined [BEq α] [LawfulBEq α] [BEq β] [LawfulBEq β] {old adde
         · simp [List.lookup_cons,eq,beq_eq_false_iff_ne.mpr eq]
   · constructor <;> simp
 
-private theorem change_key (raw : MethodTable) (name key : String) (row : ProcedureBindings) :
+theorem change_key (raw : MethodTable) (name key : String) (row : ProcedureBindings) :
     ((key,row)::raw.filter (·.1 != key)).lookup name = if name = key then some row else raw.lookup name := by
   by_cases eq : name = key
   · simp [eq]

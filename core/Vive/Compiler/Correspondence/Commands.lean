@@ -433,6 +433,10 @@ def Script.interpret (s : Script) (c : Selection.Context) (graph : Checked) : Re
   let raw := {s.raw with decl := d,code}
   let inst := ProcInstance.mk d.name []
   let d := c.frame inst d.name raw none
+  -- Use the lexical identity from the original instance in diagnostics
+  -- from the reconstructed body. Its executable symbol stays specialized.
+  let original := (Selection.instanceOf c.named d.name).bind fun i => c.source.definition i.name
+  let d := {d with sourceName := (original.map (·.decl.sourceName)).getD d.sourceName}
   unless d.locals.all (fun slot => decide (Selection.Stored c.pool slot)) do throw "missing source byte literal"
   let ops ← code.zipIdx.mapM fun (ins,pc) =>
     Selection.materialize code pc (c.expansion inst raw pc ins)

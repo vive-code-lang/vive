@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Alternates
 import ViveProofs.Renderer.Motion.Aliases
+import ViveProofs.Renderer.Motion.Affine
 import ViveProofs.Renderer.Words.LowBits
 
 /-! A private word may replace a narrower mask or a strict
@@ -67,11 +68,21 @@ theorem alternative (f : Formula x) (full : Full a s (sources x)) : value (alter
     obtain ⟨_,hy⟩ := total (ops := .specified) no v
     simp only [value,alternate,ternary test (kind yes u) (kind no v) hx hy,eager test hx hy]
 
-theorem projected (ok : Facts n a s) (hit : m ∈ n.saved) :
-    value (n.projection want m) (get a s) = value m.expr (get a s) := by
-  unfold Need.projection
+private theorem spelling (ok : Facts n a s) (hit : m ∈ n.saved) :
+    value (n.spelling want m) (get a s) = value m.expr (get a s) := by
+  unfold Need.spelling
   dsimp only
   split <;> simp only [value,substitute ok]
   exact alternative m.safe (ok.saved _ hit).full
+
+theorem projected (ok : Facts n a s) (hit : m ∈ n.saved) :
+    value (n.projection want m) (get a s) = value m.expr (get a s) := by
+  cases want with
+  | none => exact spelling (want := none) ok hit
+  | some e =>
+    unfold Need.projection
+    cases check : equivalent? m e with
+    | none => simp [check,spelling ok hit]
+    | some h => simp [check,value,equivalent h.down (ok.saved _ hit)]
 
 end ViveProofs.Renderer.Motion

@@ -1,0 +1,117 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Objects.Compile
+import Vive.Core.Native.ScalarC.Emission
+import Vive.Core.Typing.Operands
+import Vive.Core.Native.ObjectC.Validation
+
+namespace Vive.Core.Native.ObjectC
+open Vive.C.Objects
+open Reference.ObjectCodec (aligned concrete)
+abbrev Op := ObjectOp Nat Arg
+
+abbrev Geometric (l : ObjectShape.Layout) :=
+  0 < l.size ∧ l.size < 2^64 ∧ 0 < l.alignment ∧ l.alignment < 2^64
+
+abbrev Printable (s : ObjectShape) := aligned s ∧ concrete s
+
+abbrev Subview (pr : ObjectShape.Projection) :=
+  pr.count < 2^64 ∧ pr.offset+pr.count*pr.layout.size ≤ pr.parent.layout.size
+
+def Inspectable : Op → Prop
+  | .fill .. => True
+  | .view _ _ _ _ l => Geometric l
+  | .read _ _ _ s | .write _ _ _ s => Printable s
+  | .project _ _ _ pr => Printable pr.parent ∧ Subview pr
+
+instance : Decidable (Inspectable op) := by unfold Inspectable; split <;> infer_instance
+
+def types (e : Emitter) := Typing.env e.graph e.proc.decl default
+
+def declared (e : Emitter) (t : Ty) : Option C.Objects.Layout := do
+  let s ← (ObjectShape.ofType e.graph.records t).toOption
+  return ⟨e.layout.ctype t,s.layout.size,s.layout.alignment,block s⟩
+
+/-- Operand types and declaration layouts come from the actual
+    selected worker. Source and target shapes are checked against
+    this environment independently of the statement parser. -/
+def context (e : Emitter) (op : Op) : Option Context := do
+  let ty := (types e).ty
+  match op with
+  | .fill .. => return .fill
+  | .view dst .. =>
+    let .view _ elem := ty dst | none
+    return .window (← declared e elem) (e.layout.ctype (ty dst))
+  | .project dst src _ _ =>
+    let .view _ elem := ty src | none
+    return .project (← declared e elem) (e.layout.ctype (ty dst))
+  | .read dst .. => return .read (← declared e (ty dst))
+  | .write _ _ src _ => return .write (← declared e (ty src)) (← (ScalarC.homes e).place src)
+
+def stage : ObjectShape → Option Storage
+  | .scalar (.fp .binary32) => some (.integer ⟨false,.u32⟩)
+  | .scalar (.fp .binary64) => some (.integer ⟨false,.u64⟩)
+  | .scalar t => Storage.ofAtom (scalar t)
+  | _ => none
+
+def copies (whole : Bool) (s : ObjectShape) :=
+  if whole then Copies.whole s.layout.size else (block s).moves
+
+def expected (h : ScalarC.Homes) (op : Op) (yes no : String) (whole : Bool) : Option Command := do
+  match op with
+  | .fill dst src n => return .fill (← h.place dst) (← h.place src) n yes
+  | .view dst src off count l =>
+    return .window (← h.place dst) (← h.place src) (← h.arg off) (← h.arg count) l.size l.alignment yes no
+  | .project dst src idx pr =>
+    let g := Guard.mk ⟨← h.place src,← h.arg idx⟩ no
+    return .project (← h.place dst) g pr.parent.layout.size (block pr.parent).checks pr.offset pr.count yes
+  | .read dst src idx s =>
+    let g := Guard.mk ⟨← h.place src,← h.arg idx⟩ no
+    return .read (← h.place dst) g s.layout.size (copies whole s) (block s).checks yes
+  | .write dst idx src s =>
+    let g := Guard.mk ⟨← h.place dst,← h.arg idx⟩ no
+    return .write (← h.place src) g s.layout.size (stage s) (block s).moves yes
+
+structure Certificate (e : Emitter) (op : Op) (yes no text : String) where
+  ctx : Context
+  command : Command
+  whole : Bool
+  typed : Typing.Object (types e) op
+  format : Inspectable op
+  profile : context e op = some ctx
+  recovered : recover ctx text = some command
+  agrees : expected (ScalarC.homes e) op yes no whole = some command
+
+def certify? (e : Emitter) (op : Op) (yes no text : String) : Option (Certificate e op yes no text) := do
+  if typed : Typing.Object (types e) op then
+    if format : Inspectable op then
+      match profile : context e op with
+      | none => none
+      | some ctx =>
+        match recovered : recover ctx text with
+        | none => none
+        | some cmd =>
+          let test (whole : Bool) : Option (Certificate e op yes no text) :=
+            if agreement : expected (ScalarC.homes e) op yes no whole = some cmd then
+              some ⟨ctx,cmd,whole,typed,format,profile,recovered,agreement⟩
+            else none
+          test true <|> test false
+    else none
+  else none
+
+def rendered (e : Emitter) (pc : Nat) (op : Op) (yes no : Nat) : Result String := do
+  let stmt ← Instructions.emitOp e [] pc (.object op) yes no .ordinary
+  return C.Statement.renderLines [stmt]
+
+structure Emission (e : Emitter) (pc : Nat) (op : Op) (yes no : Nat) where
+  text : String
+  issued : rendered e pc op yes no = .ok text
+  certificate : Certificate e op (C.label yes) (C.label no) text
+
+def inspect? (e : Emitter) (pc : Nat) (op : Op) (yes no : Nat) : Option (Emission e pc op yes no) :=
+  match h : rendered e pc op yes no with
+  | .error _ => none
+  | .ok text => do
+    let cert ← certify? e op (C.label yes) (C.label no) text
+    return ⟨text,h,cert⟩
+
+end Vive.Core.Native.ObjectC
