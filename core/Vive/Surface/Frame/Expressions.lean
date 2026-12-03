@@ -456,6 +456,10 @@ private def integerConstructor (name : String) : Compile Bool := do
   unless ← isFixedInteger name do return false
   return !(← hasCall name)
 
+private def tableKind? (name : String) : Compile (Option TableKind) := do
+  if (← placeType name).isSome then return none
+  return (← get).tables[name]?
+
 partial def bindingType (e : Expr) : Compile String := do
   if let some ty ← hostType? e then return ty
   match e with
@@ -467,6 +471,8 @@ partial def bindingType (e : Expr) : Compile String := do
     if let some path ← indexedPath? e then return path.ty
     if let some ty ← fieldType? e then return ty
   | .index base .. =>
+    if let .name t := base then
+      if let some (.floating p) ← tableKind? t.text then return p.spelling
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
     if let some path ← indexedPath? e then return path.ty
@@ -774,17 +780,23 @@ mutual
           readIndexed s kind elem root (← word idx) out (root != place.root)
           return out
       if let some path ← indexedPath? e then return ← readPath e path dest
-      let r ← resultPlace dest
-      match base with
-      | .name t =>
-        if (← placeType t.text).isNone && (← get).tables.contains t.text then
+      if let .name t := base then
+        if let some kind ← tableKind? t.text then
+          let r ← if kind matches .floating _ then freshWord else resultPlace dest
           let index ← word idx
           -- An out-of-range lookup preserves the index. Other destinations publish on success.
           if index == r then emit s ["call",t.text,r,"?"]
           else emit s ["call",t.text,index,"=>",r,"?"]
-        else
-          let (root,carrier) ← viewRoot t
-          emit s [carrier ++ ".load",r,root,← word idx,"?"]
+          if let .floating p := kind then
+            let out ← freshSlot p.spelling
+            emit s (["fp.from_bits",out,r] ++ if p == .binary32 then ["?"] else [])
+            return ← assignSlot s dest out
+          return r
+      let r ← resultPlace dest
+      match base with
+      | .name t =>
+        let (root,carrier) ← viewRoot t
+        emit s [carrier ++ ".load",r,root,← word idx,"?"]
       | .field (.name t) format =>
         let (root,carrier) ← viewRoot t
         unless carrier == "bytes" do problem format "packed layouts require a byte view"
@@ -1417,7 +1429,7 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
         | .index (.field (.name t) field) _ row => if field.text == "rows" then some (t,row) else none
         | _ => none) then
       if (← placeType table.text).isSome then problem table "expected an immutable table"
-      let some (some offsets) := (← get).tables[table.text]? | problem table "row iteration requires a table with offsets"
+      let some (.rows offsets) := (← get).tables[table.text]? | problem table "row iteration requires a table with offsets"
       let row ← expressionValue rowIndex
       let i ← freshWord
       let end_ ← freshWord
