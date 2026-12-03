@@ -14,13 +14,19 @@ def loopTransfer : String → Action Unit
   | "continue" => proceed .nextIteration
   | name => missing s!"unknown loop transfer '{name}'"
 
+def inLoop (body : Action Unit) : Action Unit := do
+  let outer := (← current).repeating
+  changeState fun s => {s with repeating := true}
+  body
+  changeState fun s => {s with repeating := outer}
+
 /-- The continuation of an iteration cannot carry a new marked duty
 out of its scope. Break selects the enclosing continuation, while either
 fallthrough or continue selects the next iteration. -/
 def visit (i : Nat) (name : Surface.Token) (body : Action Unit) (next : Unit → Action Unit) : Action Unit := do
   inScope do
     bindName name (.atom (.literal i.toUInt64))
-    body
+    inLoop body
   let motion := (← current).motion
   proceed .ordinary
   if motion != .finish then next ()

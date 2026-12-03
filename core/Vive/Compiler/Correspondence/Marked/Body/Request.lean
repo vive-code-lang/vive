@@ -36,6 +36,7 @@ private theorem Evaluates.after (stop : Evaluates env script before exit_)
 
 def Due (env : Tape) (name : Target) (args : Slots) (calls : List Exchange) : Exit → Prop
   | .cleanup _ _ pending _ => NextTerminal (pending.map (·.held env)) calls name args
+  | .enter _ xs next => Allows env (.request name args) (.enter xs next) calls
   | .unwind _ _ work => Allows env (.request name args) work.protocol calls
   | _ => False
 
@@ -53,7 +54,7 @@ private theorem issues (seen : Allows env (.request name args) (Script.protocol 
     cases x with
     | success | output | again => cases seen
     | cleanup _ _ _ _ => exact .inr ⟨[],calls,_,rfl,.stop,seen.nextTerminal⟩
-    | unwind _ _ _ => exact .inr ⟨[],calls,_,rfl,.stop,seen⟩
+    | enter _ _ _ | unwind _ _ _ => exact .inr ⟨[],calls,_,rfl,.stop,seen⟩
   | test t k ih =>
     cases seen with
     | test choice rest =>
