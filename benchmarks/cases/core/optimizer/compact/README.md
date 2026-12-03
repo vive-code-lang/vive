@@ -1,9 +1,19 @@
 # Owned-buffer run compaction
 
-From the repository root, run `./benchmarks/bench check compact-mixed` to check this workload or `./benchmarks/bench run compact-mixed` to time it. Maintained shapes: `compact-mixed`. Additional catalog shapes are selectable by explicit name; use `./benchmarks/bench list '*'` to find them.
+`compact` takes an immutable count header and 4,096 payload words. Each timed call allocates a private copy, compacts consecutive equal words in place, folds the surviving words in reverse into a 64-bit digest, and frees the copy. For example, the payload `7, 7, 2, 7` compacts to `7, 2, 7`. The C++ and Rust controls use `std::unique` and `Vec::dedup`. [Implementations and controls](../../../../../core/bench/optimizer/holdout/README.md)
 
-These cases model a caller handing an immutable word buffer to a kernel that needs writable storage. Each call allocates a private buffer, copies the count header and all 4,096 payload words, collapses adjacent equal words, and folds the survivors backwards into a 64-bit digest before freeing the copy. Equal values separated by another value survive. The cases reuse the original Core program, the C++ `std::unique` control and the Rust `Vec::dedup` control. [Original holdout and controls](../../../../../core/bench/optimizer/holdout/README.md)
+| Selector | Generated length of each run |
+| --- | --- |
+| `compact-mixed` | 1–7 words |
+| `compact-long` | 1–127 words |
 
-`compact-mixed` draws run lengths from 1–7 and `compact-long` from 1–127, truncating the last run at 4,096 words. The paired runner supplies the seed for each block. Given the same seed, the original SplitMix64 generator and this workload produce identical input words. Input construction and an independent backwards scan of the input run outside the timer. Time per payload word includes allocation, copying, compaction, the reverse digest and release. [Original generator](../../../../../core/bench/optimizer/holdout/driver.c) · [Historical paired measurements](../../../../../core/bench/optimizer/holdout/compact-linux.tsv)
+The seeded generator truncates the last run to fill the payload. Both shapes report time per **input word**, so the denominator is 4,096 even when few words survive. Generation and the independent reverse scan happen before timing. The driver compares the full digest and the caller's buffer, including on malformed counts, and exercises null arguments. The separate holdout also injects allocation failure. [Case definition](case.toml) · [Driver and oracle](workload.cpp) · [Allocation failure check](../../../../../core/bench/optimizer/holdout/check.py)
 
-The suite checks the full digest and caller input before timing. It also checks that malformed counts and null arguments are refused. The separate holdout ABI check injects allocation failure on valid inputs and verifies that the caller's result and buffer remain unchanged. [Allocation-refusal check](../../../../../core/bench/optimizer/holdout/check.py)
+From the repository root, use the [suite](../../../../README.md) to compare the two run distributions.
+
+```sh
+./benchmarks/bench check 'compact-*'
+./benchmarks/bench run 'compact-*'
+```
+
+The [original generator](../../../../../core/bench/optimizer/holdout/driver.c) and [paired Linux measurements](../../../../../core/bench/optimizer/holdout/compact-linux.tsv) document the earlier holdout.

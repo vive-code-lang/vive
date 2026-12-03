@@ -1,16 +1,25 @@
 # Wrapped word deque phases
 
-From the repository root, run `./benchmarks/bench check wrap-words-phase-fill` to check this workload or `./benchmarks/bench run wrap-words-phase-fill` to time it. Additional catalog shapes are selectable by explicit name; use `./benchmarks/bench list '*'` to find them.
+Use these cases to locate the cost of a change to the word deque. Each call runs the same history as `wrap-words-head-quarter`. It fills a deque, rotates it by a quarter of its capacity, pushes once more and drains it. The phase cases start and stop the clock around one interval of that history, so each operation sees the state produced by its predecessors. [Whole case](../std_queue_wrap_words/case.toml) · [Core workload](../../../../../core/bench/deque-gap/wrap_words.vive)
 
-Use these four opt-in shapes to decide whether to work on insertion, steady-state rotation, full-ring growth or removal. Each call runs the same 256-word head-quarter history as [the complete lifecycle](../std_queue_wrap_words/case.toml). It checks the same final order digest. Only the selected interval contributes to the sample.
+From the repository root, select the four phases explicitly and include the complete lifecycle to measure the overall effect. [Suite setup](../../../../README.md)
 
-| Shape | Timed work |
-| --- | --- |
-| `fill` | Construct the queue with initial capacity 256 and push words 0 through 255. C++ constructs a standard deque, whose API has no capacity hint. |
-| `rotate` | Pop the front word and push it at the back 64 times. The queue is full before each pair. |
-| `grow` | Push word 256 into the full, rotated queue. Vive and Rust grow the ring. C++ performs the equivalent push with its segmented deque. |
-| `drain` | Pop 257 words from alternating ends, compute the order digest and release the queue. |
+```sh
+./benchmarks/bench check 'wrap-words-phase-*' wrap-words-head-quarter
+./benchmarks/bench run 'wrap-words-phase-*' wrap-words-head-quarter
+```
 
-In the rotation phase, popping from a full ring makes the old head the next vacant tail cell. Pushing the same word puts it back into that cell and restores the original length. This phase isolates the head update, payload move and occupancy bookkeeping from allocation and digest arithmetic. The fill phase includes both the initial allocation and the 256 insertions. The [earlier 65,536-word study](../../../../../core/bench/deque-gap/occupancy/README.md) varied occupancy reads, flag stores and storage layout in the complete lifecycle.
+| Case | Timed work | Units per call |
+| --- | --- | --- |
+| `wrap-words-phase-fill` | Construct the deque and push words 0 through 255. Vive and Rust request capacity 256. | 256 insertions |
+| `wrap-words-phase-rotate` | Repeatedly pop the front word and push it at the back. Each pair restores the full length. | 64 pop/push pairs |
+| `wrap-words-phase-grow` | Push word 256 into the full, rotated deque. Vive and Rust grow the ring. | 1 push |
+| `wrap-words-phase-drain` | Pop from alternating ends, starting at the front. Fold each word into an order-sensitive digest and release the deque. | 257 removals |
 
-Run `./benchmarks/bench run 'wrap-words-phase-*' wrap-words-head-quarter`. Compare `ns_per_call` to see each phase's contribution in ns per lifecycle. The native report also gives time per insertion, rotation pair, full push or removal. Each clock brackets one phase of one queue, preserving the original allocation history and hot state. Short intervals include clock overhead, especially the single C++ push. The four intervals come from independent samples. Use the uninstrumented whole lifecycle to confirm an improvement.
+Rotation exercises the head update and slot reuse. In a full ring the old head becomes the vacant tail slot after a pop. The extra push then exercises growth with live words on both sides of the wrap point. Rust uses `VecDeque`. The C++ control performs the same sequence with segmented `std::deque`, whose constructor takes no capacity hint. [Rust control](../../../../../core/bench/deque-gap/controls.rs) · [C++ control](../../../../../core/bench/deque-gap/controls.cpp)
+
+## Read the phase timings
+
+The harness checks the same final digest for every phase before timing. In `results.json`, `ns_per_call` gives nanoseconds for the selected interval of one lifecycle. `ns_per_unit` divides by the count in the table. The phase samples are independent and each interval includes clock overhead, which matters most for the single push. Use the uninstrumented `wrap-words-head-quarter` result for the total. [Phase markers](source.py) · [Digest check](workload.cpp) · [Units](case.toml)
+
+An earlier 65,536-word experiment varied occupancy reads, flag stores and storage layout across the complete lifecycle. [Occupancy study](../../../../../core/bench/deque-gap/occupancy/README.md)
