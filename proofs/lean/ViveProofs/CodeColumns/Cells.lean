@@ -19,7 +19,7 @@ def Value (codes : Codes) (raw : String) (n : Nat) : Prop :=
 theorem number_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) (w : Vive.Core.IR.WordWidth) :
     cell codes site ⟨name,.unsigned w⟩ raw = .ok text ↔
       ∃ n, Value codes raw n ∧ n < 2^w.bits ∧ text = toString n := by
-  unfold cell Value
+  unfold cell Value Vive.Surface.Frame.Codes.group?
   dsimp only
   cases Codes.qualified? raw with
   | some pair =>
