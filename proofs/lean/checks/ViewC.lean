@@ -11,6 +11,9 @@ private def request (value : Bool) : Request :=
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  unless (Vive.C.Scalar.Ordered.Span.inspect? header).isSome do throwError "unresolved strided span helper"
+  let reversed := header.replace "(down ? first : extent - first - width)" "(down ? extent - first - width : first)"
+  if (Vive.C.Scalar.Ordered.Span.inspect? reversed).isSome then throwError "accepted reversed span directions"
   for big in [false,true] do
     let order := if big then "4321" else "1234"
     let endian := [("__ORDER_LITTLE_ENDIAN__","1234"),("__ORDER_BIG_ENDIAN__","4321"),("__BYTE_ORDER__",order)]
