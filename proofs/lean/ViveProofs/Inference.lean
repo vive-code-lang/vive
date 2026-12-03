@@ -7,6 +7,7 @@ import ViveProofs.Inference.Discovery.Replacement.Finish
 import ViveProofs.Inference.Headers.Decide
 import ViveProofs.Inference.Persistence.Admission
 import ViveProofs.Inference.Persistence.Published
+import ViveProofs.Inference.Templates.Packed
 
 /-! Surface constraint generation for the scalar expression fragment of
     S-INFER-001. The source judgment `Equations` gives each expression

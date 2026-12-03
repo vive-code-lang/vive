@@ -37,6 +37,20 @@ class PublicNumericSchemes(unittest.TestCase):
         self.assertEqual(caught.exception.code,code)
         self.assertNotEqual(caught.exception.code,'S_SYNTAX')
 
+    def test_importing_lane_under_an_alias_keeps_the_intrinsic(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / 'lane.vive').write_text('module lane; pub add[T](x:T,y:T)->T { return x; }')
+            path = directory / 'caller.vive'
+            path.write_text('module caller; import lane as other; '
+                            'pub domain Word=0..18446744073709551615; '
+                            'pub twice[T](x:T)->T { return lane.add(other.add(x,x),x,8); } '
+                            'pub run(x:Word)->Word { return twice(x); }')
+            checked = load(path)
+            self.assertIn('lane.add', checked.observation['schemes'])
+            core, _ = export(checked, 'run')
+            self.core_admits(core, directory, 'run')
+
     def test_unused_library_reports_deferred_schemes_without_concrete_entries(self):
         with self.graph(root='numeric_library') as (path,_):
             checked=load(path);api=checked.api()

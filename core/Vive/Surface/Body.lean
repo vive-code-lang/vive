@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Targets
 import Vive.Surface.Concurrency.Dispatch
+import Vive.Surface.Lanes
 import Vive.Surface.Lowering.Numeric
 import Vive.Surface.Lowering.Observe
 import Vive.Surface.Export.Span
@@ -155,7 +156,7 @@ mutual
         | some .lanes =>
           let operands ← args.mapM value
           let r ← slot
-          emit n.toSite (n.text :: r :: operands.toList.map (·.operand))
+          emit n.toSite (Lanes.spelling n :: r :: operands.toList.map (·.operand))
           return {operand := r}
         | some (.record t) => return ← Aggregate.recordValue value t args
         | some (.alternative t tag) => return ← Aggregate.alternativeValue value t tag args
