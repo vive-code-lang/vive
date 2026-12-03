@@ -32,7 +32,7 @@ private fn causal_shape availability offsets edges:bytes
 
 # DFS follows heads then named links in the order supplied by the caller.
 # Each stack row holds (node, next edge). Black nodes were already emitted.
-fn causal_order availability offsets edges:bytes root max_depth edit fuel, marks stack order:mutbytes -> status count problem
+fn causal_order availability offsets edges:bytes root max_depth val fuel, marks stack order:mutbytes -> status count problem
   nodes = availability.len
   guard root < nodes
   guard nodes <= marks.len
