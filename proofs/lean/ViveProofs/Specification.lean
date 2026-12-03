@@ -4,6 +4,7 @@ import ViveProofs.Specification.Progress
 import ViveProofs.Packages.Pipeline
 import ViveProofs.Typing.Principal
 import ViveProofs.Execution.Storage
+import ViveProofs.Supplied
 
 /-!
 # Certifying a concrete Vive entry
@@ -102,6 +103,12 @@ def certifyPackage (units : List Vive.Compiler.Package.Unit) (sources : List Viv
     (root : String) :
     Result (Verified fun t : Packages.Translation units sources root => Certificate t.selected) :=
   verify (Packages.certify units sources root) fun t => check t.selected
+
+/-- Replay a captured client and its explicitly supplied Core library, then
+    certify the worker selected by that combined compilation. -/
+def certifyClient (snapshot : Supplied.Snapshot) (root : String) :
+    Result (Verified fun t : Supplied.Translation snapshot root => Certificate t.selected) :=
+  verify (Supplied.certify snapshot root) fun t => check t.selected
 
 namespace Certificate
 variable {t : Surface.Selected input src catalog root} (cert : Certificate t)
