@@ -13,7 +13,7 @@ open Header (bind_iff)
 
 /-- Check for directives both at top level and inside a procedure. -/
 def physical (slice : Substring) :=
-  (Bodies.directive {} ⟨0,slice⟩ none).isNone && !Braced.starts slice
+  (Bodies.directive {} ⟨0,slice⟩ none true).isNone && !Braced.starts slice
 
 def direct (source : String) := !needsFrameImports source && !Rows.any source (!physical ·)
 
@@ -28,7 +28,10 @@ private theorem simple (at_ : physical (r : Row).slice) (clear : ctx.interfaces[
   obtain ⟨normal,body⟩ := at_
   intro cur
   cases cur with
-  | none => simpa [Vive.Source.Bodies.directive,clear] using normal
+  | none =>
+    cases found : Vive.Surface.Lexer.noteRows? r.slice with
+    | some _ => simp [Vive.Source.Bodies.directive,found,Id.run] at normal
+    | none => cases ctx.surfaceNotes <;> simpa [Vive.Source.Bodies.directive,clear,found] using normal
   | some d => simp [Vive.Source.Bodies.directive,body,clear,Id.run]
 
 def scope (file : Option String) (imports : FrameInterface) (prep : Option FrameSource) :=

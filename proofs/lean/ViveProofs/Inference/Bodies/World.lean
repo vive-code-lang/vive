@@ -16,11 +16,18 @@ structure Contract where
 structure World where
   locals : Names
   procedures : String → Option Contract
+  introduced : String → Bool
+  indices : String → Bool
+  depth : Nat
 
 def contract (σ : Assignment) (f : Signature) : Contract := ⟨f.params.toList.map (fun p => σ p.2.1),σ f.result⟩
 
 def world (q : Problem) (σ : Assignment) : World :=
-  ⟨named q σ,fun n => q.signatures[n]?.map (contract σ)⟩
+  { locals := named q σ
+    procedures := fun n => q.signatures[n]?.map (contract σ)
+    introduced := q.scope.contains
+    indices := fun n => q.locals[n]?.any Local.countIndex
+    depth := q.inside }
 
 def scope (q : Problem) : Calls.Scope := ⟨q.env,q.binder?,q.templates,q.signatures⟩
 
@@ -43,30 +50,27 @@ structure Context (allowed : Token → Prop) (q : Problem) : Prop where
 
 theorem context (ok : Ready q) (bounds : Allocated q) : Context (Callable q) q := ⟨ok,bounds,fun _ h => h⟩
 
-theorem signatures (same : Same q z) : z.signatures = q.signatures := by
-  have eq := congrArg Problem.signatures same
-  exact eq
-theorem same_scope (same : Same q z) : scope z = scope q := by
+theorem same_scope (same : Same q z phase) : scope z = scope q := by
   have eq := congrArg scope same
   exact eq
 
 theorem same_world (same : Same q z) : world z = world q := by
   funext σ
   unfold world
-  rw [same.named,signatures same]
+  rw [same.named,same.signatures,same.scope,same.locals,same.inside]
 
-theorem Allocated.after (bounds : Allocated q) (state : Change q z cs) : Allocated z := by
+theorem Allocated.after (bounds : Allocated q) (state : Change q z cs phase) : Allocated z := by
   intro n f hit
-  rw [signatures state.same] at hit
+  rw [state.same.signatures] at hit
   obtain ⟨r,ps⟩ := bounds n f hit
   exact ⟨Nat.lt_of_lt_of_le r state.size,fun x h => Nat.lt_of_lt_of_le (ps x h) state.size⟩
 
-theorem Copyable.after (h : Copyable q i) (state : Change q z cs) : Copyable z i := by
+theorem Copyable.after (h : Copyable q i) (state : Change q z cs phase) : Copyable z i := by
   rcases h with free|⟨t,fixed,no⟩
   · exact .inl (state.same.env.symm ▸ free)
   · exact .inr ⟨t,fun σ m => fixed σ (state.preserves σ m),state.same.env.symm ▸ no⟩
 
-theorem Context.after (ctx : Context allowed q) (state : Change q z cs) : Context allowed z := by
+theorem Context.after (ctx : Context allowed q) (state : Change q z cs phase) : Context allowed z := by
   refine ⟨state.ready,ctx.allocated.after state,?_⟩
   intro n use
   obtain ⟨f,decl,inputs⟩ := ctx.calls n use

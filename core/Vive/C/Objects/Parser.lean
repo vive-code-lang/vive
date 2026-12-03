@@ -16,6 +16,10 @@ def read : Guard → Tokens → Option Fragment
     let (check,ts) ← validation predicate ts
     let (dst,.symbol "=" :: .name "value" :: .symbol ";" :: .symbol "}" :: ts) ← exterior ts | none
     return .read dst g ty copies check (← close ts)
+  | g,.symbol "{" :: .name ty :: .symbol "*" :: .name "value" :: .symbol "=" ::
+      .symbol "&" :: .name dst :: .symbol ";" :: ts => do
+    let (copies,.symbol "}" :: ts) ← series move ts | none
+    return .readLocal (.name dst) g ty copies (← close ts)
   | _,_ => none
 
 def write : Guard → Tokens → Option Fragment

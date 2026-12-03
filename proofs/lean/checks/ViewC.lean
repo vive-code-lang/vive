@@ -168,6 +168,17 @@ run_cmd
   let product := { e.product with unit := { e.product.unit with definitions := [e.header.text.replace test alias] } }
   if (Native.ViewC.inspect e.original "vive_bytes" false product).isOk then throwError "accepted missing alias check"
 
+  -- Versioned fills can use memset after proving the full extent.
+  -- An unsuccessful fast-path guard resumes the original stores.
+  let fills ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
+  let cfg := request false
+  let fill ← IO.ofExcept (ViveProofs.Renderer.Views.inspect cfg fills "fill" (profile:=some true))
+  let wrong := fill.product.unit.definitions.map fun text =>
+    (text.replace "if (a3 <= UINT8_MAX) {" "if (UINT64_C(0) <= UINT8_MAX) {").replace "(int)a3, bytes" "(int)UINT64_C(0), bytes"
+  let changed := {fill.product.unit with definitions := wrong}
+  if (Native.ViewC.Group.readGroup fill.graph "fill" fill.header.wrapper.target changed).isOk then
+    throwError "accepted a bulk fill whose byte differs from the ordinary store"
+
   -- The index and right-hand side of ordered both edit the input.
   -- window passes a mutable child starting inside that allocation.
   let files ← Vive.Source.load (dir ++ "byte-stores/source.vive")

@@ -44,12 +44,13 @@ private def repeated (q : CheckedProc) (pc last : Nat) : Std.HashSet Nat := Id.r
         queue := j :: queue
   return seen
 
-private def changed (scope : Scope) (q : CheckedProc) (region : List Nat) : Std.HashSet Nat := Id.run do
+private def changed (scope : Scope) (q : CheckedProc) (region : List Nat) (regs : Registers := #[]) : Std.HashSet Nat := Id.run do
   let slots := q.decl.slots.toArray
   let mut result := {}
   for i in region do
     let some (.step op ..) := q.code[i]? | continue
     let written := match op with
+      | .set i (.lit w) => if regs[i]? = some (Atom.literal w) then [] else [i]
       | .borrow dst .. => [dst]
       | .move src dst => [src,dst]
       | .call name _ args _ => args.zipIdx.filterMap fun (i,k) => do
@@ -112,11 +113,16 @@ def suggest (q : CheckedProc) (pc last : Nat) (regs : Registers) (facts : Facts)
     (scope : Scope := none) :
     Result (Snapshot × List Placement) := do
   let updates := changed scope q (List.range' pc (last+1-pc))
-  let keep := fun i => !updates.contains i
+  let back := (repeated q pc last).toList
+  let touched := changed scope q back
+  let taken := changed scope q back regs
+  -- A Result tag can change on a break while remaining a fixed
+  -- literal on every backedge. Prefer genuinely varying slots
+  -- for its payload and other mutable bindings initialized to zero.
+  let keep := fun i => !updates.contains i || (touched.contains i && !taken.contains i)
   let shared := fixed regs keep xs.values
   let ps ← positions regs keep xs shared
   let limits := Limits.propose regs facts ps
-  let taken := changed scope q (repeated q pc last).toList
   let pool := regs.zipIdx.toList.filterMap fun (v,i) => do
     let .literal w := v | none
     guard (!taken.contains i && !ps.contains (.home i) && (shared.lookup i).isNone)

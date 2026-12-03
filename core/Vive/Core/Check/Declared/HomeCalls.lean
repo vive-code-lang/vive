@@ -66,7 +66,7 @@ private theorem Temps.upgrade (ok : Temps base now m) (i : Nat) :
   refine ⟨⟨xs.modify (m.getD i now.size - base.toList.length) mutable,?_,mutable_plain plain_ _⟩,ok.indices⟩
   rw [Array.toList_modify,eq,tail_modify _ _ _ _ bound]
 
-private theorem Temps.valid (ok : Temps base now m) : Appends rs origin (frame base) (frame now) := by
+private theorem Temps.valid (ok : Temps base now m) : Appends rs origin (frame base) (frame now) plan plan := by
   obtain ⟨xs,eq,no⟩ := ok.shape
   simp only [frame,eq,List.map_append]
   exact .plain _ _ (List.forall_mem_map.mpr no)
@@ -83,24 +83,24 @@ private theorem updated (xs : Array Slot) (n) (v) :
     · simp [bound,getElem?_neg xs n bound]
   · simp [eq]
 
-private theorem initialArg {b tmp : Builder} {d : Proc} (prior : Appends rs d.origin ys (frame b.slots))
+private theorem initialArg {b tmp : Builder} {d : Proc} (prior : Appends rs d.origin ys (frame b.slots) plan b.plan)
     (used : b.literal d site token = .ok (tmp,t))
     (placed : PlaceOperands.actual rs d site tmp.toBuilder t formal copy = .ok (places,n)) :
-    Appends rs d.origin ys (frame places.slots) :=
+    Appends rs d.origin ys (frame places.slots) plan places.plan :=
   prior.trans ((literal used).trans (actual placed))
 
 set_option maxHeartbeats 800000 in
 theorem call (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) :
-    Appends p.records d.origin (frame b.slots) (frame out.slots) := by
+    Appends p.records d.origin (frame b.slots) (frame out.slots) b.plan out.plan := by
   unfold prepareCall at hit
   obtain ⟨spec,src,edge⟩ := inv
   obtain ⟨⟨key,spelled⟩,rest⟩ := target_selected hit
   obtain ⟨callee,_,rest⟩ := bind_ok rest
   obtain ⟨tokens,_,rest⟩ := bind_ok rest
   obtain ⟨⟨firstB,bounds⟩,first,rest⟩ := bind_ok rest
-  let ready := Appends p.records d.origin (frame b.slots)
-  have left : ready (frame firstB.slots) := by
-    apply forIn_inv first (fun st => ready (frame st.1.slots)) (.refl _)
+  let ready (next : Builder) := Appends p.records d.origin (frame b.slots) (frame next.slots) b.plan next.plan
+  have left : ready firstB := by
+    apply forIn_inv first (fun st => ready st.1) (.refl _)
     rintro ⟨token,formal⟩ _ ⟨builder,targets⟩ _ prior ok
     dsimp only at ok
     split at ok
@@ -112,12 +112,14 @@ theorem call (hit : prepareCall p scope methods d visible b site pc inv names = 
   obtain ⟨ops,_,rest⟩ := bind_ok rest
   obtain ⟨types,_,rest⟩ := bind_ok rest
   obtain ⟨⟨actuals,secondB,loans,drops,targets⟩,second,rest⟩ := bind_ok rest
-  have inner : Temps firstB.slots secondB.slots loans := by
-    apply forIn_inv second (fun st => Temps firstB.slots st.2.1.slots st.2.2.1) (.initial _)
+  have inner : Temps firstB.slots secondB.slots loans ∧ firstB.plan = secondB.plan := by
+    apply forIn_inv second (fun st => Temps firstB.slots st.2.1.slots st.2.2.1 ∧ firstB.plan = st.2.1.plan) ⟨.initial _,rfl⟩
     rintro ⟨⟨operand,formal⟩,pos⟩ _ ⟨_,work,stored,ds,ns⟩ _ prior ok
+    obtain ⟨prior,parts⟩ := prior
     dsimp only at ok prior
     repeat' first
       | cases Except.ok.inj ok
+        refine ⟨?_,parts⟩
         first
         | exact prior
         | exact prior.push _ rfl
@@ -127,15 +129,18 @@ theorem call (hit : prepareCall p scope methods d visible b site pc inv names = 
       | split at ok
       | contradiction
   obtain ⟨finalB,third,rest⟩ := bind_ok rest
-  have same : frame finalB.slots = frame secondB.slots := by
-    apply forIn_inv third (fun st => frame st.slots = frame secondB.slots) rfl
+  have same : frame finalB.slots = frame secondB.slots ∧ finalB.plan = secondB.plan := by
+    apply forIn_inv third (fun st => frame st.slots = frame secondB.slots ∧ st.plan = secondB.plan) ⟨rfl,rfl⟩
     intro token _ builder _ prior ok
     split at ok
     · obtain ⟨i,_,ok⟩ := bind_ok ok
       cases Except.ok.inj ok
-      exact (updated builder.slots i _).trans prior
+      exact ⟨(updated builder.slots i _).trans prior.1,prior.2⟩
     · cases Except.ok.inj ok; exact prior
-  have final : ready (frame finalB.slots) := same.symm ▸ left.trans inner.valid
+  have final : ready finalB := by
+    unfold ready
+    rw [same.1,same.2,←inner.2]
+    exact left.trans inner.1.valid
   obtain ⟨op,_,done⟩ := bind_ok rest
   dsimp only at done
   repeat' first
@@ -145,7 +150,7 @@ theorem call (hit : prepareCall p scope methods d visible b site pc inv names = 
     | contradiction
 
 theorem line (hit : prepareLine p scope methods d visible names b pc site = .ok out) :
-    Appends p.records d.origin (frame b.slots) (frame out.slots) := by
+    Appends p.records d.origin (frame b.slots) (frame out.slots) b.plan out.plan := by
   unfold prepareLine at hit
   obtain ⟨inv,_,rest⟩ := bind_ok hit
   cases inv with
@@ -154,8 +159,8 @@ theorem line (hit : prepareLine p scope methods d visible names b pc site = .ok 
   | none =>
     obtain ⟨_,_,rest⟩ := bind_ok rest
     obtain ⟨⟨state,l⟩,inputs,rest⟩ := bind_ok rest
-    have first : Appends p.records d.origin (frame b.slots) (frame state.slots) := by
-      apply forIn_inv inputs (fun st => Appends p.records d.origin (frame b.slots) (frame st.1.slots)) (.refl _)
+    have first : Appends p.records d.origin (frame b.slots) (frame state.slots) b.plan state.plan := by
+      apply forIn_inv inputs (fun st => Appends p.records d.origin (frame b.slots) (frame st.1.slots) b.plan st.1.plan) (.refl _)
       intro i _ st _ before step
       obtain ⟨⟨builder,name⟩,lit,done⟩ := bind_ok step
       cases Except.ok.inj done
@@ -177,11 +182,11 @@ private theorem visit {xs : List α} {step : (a : α) → a ∈ xs → σ → Re
     exact ih run ok (fun x h => push x (List.mem_cons_of_mem _ h))
 
 theorem lines (hit : prepareLines p scope methods d names = .ok (b,index)) :
-    Appends p.records d.origin (frame (ValueInputs.bodyScope d).slots.toArray) (frame b.slots) := by
+    Appends p.records d.origin (frame (ValueInputs.bodyScope d).slots.toArray) (frame b.slots) {} b.plan := by
   unfold prepareLines foldLines at hit
   simp only [Std.Range.forIn'_eq_forIn'_range',bind_pure] at hit
   let initial := frame (ValueInputs.bodyScope d).slots.toArray
-  apply visit hit (fun st => Appends p.records d.origin initial (frame st.1.slots)) (.refl _)
+  apply visit hit (fun st => Appends p.records d.origin initial (frame st.1.slots) {} st.1.plan) (.refl _)
   intro pos _ st _ ready step
   obtain ⟨_,run,step⟩ := bind_ok step
   obtain ⟨_,ok,run⟩ := bind_ok run

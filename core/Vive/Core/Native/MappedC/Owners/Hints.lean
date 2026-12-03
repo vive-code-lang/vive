@@ -35,6 +35,7 @@ def allocationMode (b : Block) : Setup := match b with
 private def choices (h : Hint) (b : Block) : Instr → Table
   | .step (.alloc d (.lit size)) y n =>
     [(y,h.put d (.new (allocationMode b) size.toNat)),(n,h.reset)]
+  | .step (.fromWords d xs) y n => [(y,h.put d (.bare .zeroed xs.length)),(n,h.reset)]
   | .step (.move src dst) y _ =>
     match h.live.lookup src with
     | none => [(y,h.reset)]

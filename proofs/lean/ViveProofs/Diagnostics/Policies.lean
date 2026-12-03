@@ -75,21 +75,19 @@ private theorem points (input : check raw = .ok p) (select : p.prepareRoots root
   rw [pc]
   exact origin.site (.inl rfl)
 
-/-- A refutation is for the named static policy. Each path element is
-    a feasible call PC or declared callback of the actual worker. -/
-theorem refuted (read : callPolicy graph root kind = .ok value)
+private theorem issued (read : callPolicy graph root kind = .ok value)
     (status : field? value "status" = some (.string "refuted")) :
     kind.Excludes graph root ∧ ∃ r d steps why, graph.callRestrictions [] kind = .ok r ∧
-      Witness.Traced graph r kind (concrete root) d steps why ∧ (∀ hop ∈ steps, hop.Located) ∧
+      r.diagnostic graph kind (concrete root) = .ok (some (d,steps,why)) ∧
       value = policyRefuted kind d steps why := by
-  by_cases plain : ¬Policy.Concrete graph
-  · have abstract := mt (Policy.concrete_iff graph).mp plain
+  by_cases plain : ¬Policy.Materialized graph
+  · have abstract := mt (Policy.materialized_iff graph).mp plain
     simp only [callPolicy,Bool.eq_false_iff.mpr abstract,Bool.not_false,Bool.false_eq_true,↓reduceIte] at read
     cases Except.ok.inj read
     change some (Value.string "unsupported") = some (.string "refuted") at status
     simp at status
   have materialized := Classical.byContradiction plain
-  simp only [callPolicy,(Policy.concrete_iff graph).mpr materialized,Bool.not_true,Bool.false_eq_true,↓reduceIte] at read
+  simp only [callPolicy,(Policy.materialized_iff graph).mpr materialized,Bool.not_true,Bool.false_eq_true,↓reduceIte] at read
   split at read
   · cases read
   rename_i r issued
@@ -99,16 +97,26 @@ theorem refuted (read : callPolicy graph root kind = .ok value)
     simp only [pure_bind] at read
     obtain ⟨_,run,read⟩ := Result.bind_ok read
     split at read
-    · have tr := Witness.traced run
-      refine ⟨cause,r,_,_,_,issued,tr,?_,(Except.ok.inj read).symm⟩
-      obtain ⟨_,_,path,_⟩ := tr
-      exact fun s m => (hops path s m).2
+    · exact ⟨cause,r,_,_,_,issued,run,(Except.ok.inj read).symm⟩
     · cases Except.ok.inj read
       change some (Value.string "unsupported") = some (.string "refuted") at status
       simp at status
   · cases Except.ok.inj read
     change some (Value.string "proved") = some (.string "refuted") at status
     simp at status
+
+/-- A refutation is for the named static policy. Each path element is
+    a feasible call PC or declared callback of the actual worker. -/
+theorem refuted (read : callPolicy graph root kind = .ok value)
+    (status : field? value "status" = some (.string "refuted")) :
+    kind.Excludes graph root ∧ ∃ r d steps why, graph.callRestrictions [] kind = .ok r ∧
+      Witness.Traced graph r kind (concrete root) d steps why ∧ (∀ hop ∈ steps, hop.Located) ∧
+      value = policyRefuted kind d steps why := by
+  obtain ⟨cause,r,d,steps,why,derived,run,eq⟩ := issued read status
+  have trace := Witness.traced run
+  refine ⟨cause,r,d,steps,why,derived,trace,?_,eq⟩
+  obtain ⟨_,_,path,_⟩ := trace
+  exact fun s m => (hops path s m).2
 
 /-- A diagnostic contains a selected local issue and describes a real
     position in the input program or in a requested intrinsic. -/
@@ -121,26 +129,33 @@ def Explains (raw : Program) (p graph : Checked) (root : String) (kind : CallPol
     detail = some v ∧ Fields v d why ∧ field? v "policy" = some (encode (policyKey kind)) ∧
     field? v "model" = some (encode "static feasible-call policy") ∧ field? v "path" = some (encode (steps.map policyHop))
 
+theorem explains (input : check raw = .ok p) (select : p.prepareRoots root = .ok (graph,names))
+    (read : callPolicy graph root kind = .ok value) (status : field? value "status" = some (.string "refuted")) :
+    Explains raw p graph root kind (field? value "firstUnsupported") := by
+  obtain ⟨_,r,d,steps,why,derived,hit,rfl⟩ := issued read status
+  have trace := Witness.traced hit
+  obtain ⟨exact_,point⟩ := site input select trace.located
+  exact ⟨r,d,steps,why,_,derived,hit,trace,points input select trace,exact_,point,rfl,fields ..,rfl,rfl,rfl⟩
+
 theorem report (input : check raw = .ok p) (select : p.prepareRoots root = .ok (graph,names))
     (plain : Policy.Concrete graph) (read : callPolicy graph root kind = .ok value)
     (negative : field? value "status" ≠ some (.string "proved")) :
     field? value "status" = some (.string "refuted") ∧ Explains raw p graph root kind (field? value "firstUnsupported") := by
   have bad : kind.Excludes graph root := Classical.byContradiction fun valid =>
-    negative ((Policy.callPolicy_iff read).mpr ⟨plain,valid⟩)
-  simp only [callPolicy,(Policy.concrete_iff graph).mpr plain,Bool.not_true,Bool.false_eq_true,↓reduceIte] at read
+    negative ((Policy.callPolicy_iff read).mpr ⟨plain.2,valid⟩)
+  suffices status : field? value "status" = some (.string "refuted") from ⟨status,explains input select read status⟩
+  simp only [callPolicy,(Policy.materialized_iff graph).mpr plain.2,Bool.not_true,Bool.false_eq_true,↓reduceIte] at read
   split at read
   · cases read
   rename_i r issued
   have blocked := Std.HashSet.mem_iff_contains.mp ((Checked.restrictions_exact issued).mpr bad)
-  obtain ⟨d,path,why,found,loc⟩ := Witness.named plain.1 (Packages.WorkerLookup.prepared select)
+  obtain ⟨d,path,why,found,_⟩ := Witness.named plain.1 (Packages.WorkerLookup.prepared select)
     (query_workers select) issued bad
   obtain ⟨steps,hit,_⟩ := Witness.recover found
   change r.diagnostic graph kind ⟨root,[]⟩ = _ at hit
   simp only [blocked,if_true,pure_bind,hit,bind,Except.bind,pure,Except.pure] at read
   cases Except.ok.inj read
-  obtain ⟨exact_,point⟩ := site input select loc
-  have tr := Witness.traced hit
-  exact ⟨rfl,r,d,steps,why,_,issued,hit,tr,points input select tr,exact_,point,rfl,fields ..,rfl,rfl,rfl⟩
+  rfl
 
 theorem refuted_iff (input : check raw = .ok p) (select : p.prepareRoots root = .ok (graph,names))
     (plain : Policy.Concrete graph) (read : callPolicy graph root kind = .ok value) :
@@ -173,5 +188,24 @@ theorem isolation (input : check raw = .ok p) (h : IssuedClaims p e d brief outp
     Explains raw p h.graph d.name .isolated ((claimAt? output i "isolation").bind (field? · "firstUnsupported")) := by
   obtain ⟨_,_,_,alone,_,seen⟩ := h.policies
   exact claim input h chosen plain alone seen negative
+
+/-- The policy name and the compact/full location payload agree
+    with the static path even when the input registers other methods. -/
+theorem refutedClaim (input : check raw = .ok p) (h : IssuedClaims p e d brief output i)
+    (chosen : d.params.isEmpty && !d.isMethod) (kind : CallPolicy) (published : kind ≠ .noFault)
+    (status : verdictAt? output i (policyKey kind) = some (.string "refuted")) :
+    kind.Excludes h.graph d.name ∧
+      Explains raw p h.graph d.name kind ((claimAt? output i (policyKey kind)).bind (field? · "firstUnsupported")) := by
+  have pair : ∃ v, callPolicy h.graph d.name kind = .ok v ∧ h.rows.lookup (policyKey kind) = some v := by
+    obtain ⟨w,a,worker,alone,seen,found⟩ := h.policies
+    cases kind with
+    | concurrent => exact ⟨w,worker,seen⟩
+    | isolated => exact ⟨a,alone,found⟩
+    | noFault => contradiction
+  obtain ⟨v,read,seen⟩ := pair
+  rw [h.verdict,verdict?,seen] at status
+  rw [h.field,seen]
+  simp only [show recorded "firstUnsupported" = true from rfl,Bool.not_true,Bool.and_false,Bool.false_eq_true,if_false]
+  exact ⟨(refuted read status).1,explains input (h.concrete chosen) read status⟩
 
 end ViveProofs.Diagnostics.Policies

@@ -544,6 +544,30 @@ closure theorems start with a fresh monomorphic constraint problem.
 [Principal contracts](../../proofs/lean/ViveProofs/Inference/Bodies/Principal.lean) ·
 [Positional consequences](../../proofs/lean/ViveProofs/Inference/Bodies/Consequences.lean)
 
+The block judgment also tracks which names have been introduced in
+the current lexical scope. A value binding relates its initializer to
+the optional declared type, checks bindability and associates the name
+with the resulting type. A new scope may shadow an outer name. A
+second binding of the same name in one scope has no derivation.
+Statements following a terminal return have no derivation either.
+
+`Blocks.principal` relates the incoming and outgoing lexical contexts
+to the same assignment of the production forest. `Blocks.locals`
+characterizes a known or undetermined local by its type in all the
+source derivations, including bindings introduced inside the block.
+`Blocks.returned_alias` follows any chain of copied names and
+intervening unrelated bindings back to an incoming variable whose
+type is fixed by the function result. `returned_call` does the same
+for a helper result first bound to a local. `block_iff` includes
+constraint closure. `function_iff` includes the terminal-return
+requirement of `Work.checkBody`. These results cover ordinary
+bindings and value returns with a determined result contract and
+an empty set of pending task observations.
+[Block rules](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Syntax.lean) ·
+[Block solutions](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Principal.lean) ·
+[Alias inference](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Aliases.lean) ·
+[Function body](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Body.lean)
+
 ## Solver theorems
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)
@@ -840,21 +864,24 @@ built-in and its type at the given access mode survive this rewrite.
 [Bound qualifiers](../../proofs/lean/ViveProofs/Effects/Package/Types/Binding.lean) ·
 [Nominal reexport](../../proofs/lean/ViveProofs/Effects/Package/Types.lean)
 
-`Types.input_signatures` traces each local member to its terminal
+`Types.input_normalized` traces each local member to its terminal
 declaration and the literal argument labels bound along the path.
 For a public terminal, it recovers a declaration in the acquired
-files or a decoded dependency. Given the terminal’s typed contract,
-the installed parameters are exactly its original inputs with those
-labels removed. Their order, modes and nominal types are preserved,
-along with the result and declared effects. `Types.Meaning` covers
-the built-ins at their supported modes, host types, both Result arms
-and nominal declarations visible under their simple registered
-names. Logical closure preserves every resolved signature in the
-registry. The finished implementation matches the resulting expected
-types, modes, arity and explicit parent origins.
+files or a decoded dependency. The compiler installs the terminal
+and forwarding signatures. The latter keeps the surviving parameter
+names, modes and nominal types in order, with the same result and
+declared effects. Both finished implementations satisfy their
+respective contracts, including explicit parent origins. The proof
+uses each intermediate header checked by the compiler, including
+private nominal types usable along the path. The dependency premise
+`FromSources` requires simple type labels distinct from reserved
+`Bool`. The parser yields those labels in ordinary and mixed files,
+and `from_sources` proves the premise for any list of headers issued
+by successful package compilations. `Types.Meaning` also gives a
+compositional interpretation for visible types before compilation.
+[Source names](../../proofs/lean/ViveProofs/Effects/Package/Types/Vocabulary.lean) ·
 [Type interpretation](../../proofs/lean/ViveProofs/Effects/Package/Types/Meaning.lean) ·
-[Forwarding paths](../../proofs/lean/ViveProofs/Effects/Package/Types/Path.lean) ·
-[Installed signatures](../../proofs/lean/ViveProofs/Effects/Package/Types/Prepared.lean)
+[Normalized signatures](../../proofs/lean/ViveProofs/Effects/Package/Types/Verified.lean)
 
 A consumer can have its own module named `source` or `owner.source`.
 The provider records the defining origin of each qualified name
@@ -897,16 +924,25 @@ relation `Supplies` and the concrete decoded header. Both compilers
 install the same signature at the same physical symbol for every
 public callable. This includes parameter names, nominal types,
 modes, result and the ordered effect names. Each side checks its
-implementation against the installed contract.
+implementation against the installed contract. For source-issued
+headers, `Consumer.package_forward` ties this contract to the
+producer’s terminal declaration and the surviving inputs of a
+possibly nested alias.
+[Forwarding into a consumer](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Forward.lean) ·
 [Dependency documents](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Documents.lean) ·
 [Provider relation](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Registry.lean) ·
 [Type resolution](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Resolution.lean) ·
 [Consumer installation](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Transfer.lean)
 
 The logical package resolver carries a token array in each member
-signature. `Package.member_name_iff` proves that its physical keys
-identify the full package, module and procedure names, including
-Unicode spellings. `Package.resolve_iff` characterizes lookup through
+signature. `Package.physical_name_iff` proves that a physical key
+identifies its full ordered sequence of UTF-8 components, including
+empty and Unicode strings. Shared members use package, module and
+procedure names. File-local procedures include their source path
+as a fourth component. `unit_symbol_apart` proves disjointness even
+when a dependency package identity spells a local module’s origin.
+`Workers.apart_physical` separates all such keys from generated
+numeric instances. `Package.resolve_iff` characterizes lookup through
 a finite chain of visible imports, removing supplied parameters in
 order and requalifying the exposed types. Its memoization preserves
 the selected member, and `Package.cycle` excludes a cyclic chain.

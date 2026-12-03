@@ -20,7 +20,7 @@ variable {c : Product p trusted opts}
 
 abbrev Engine (α : Type) := Definitions → Driver α
 
-def actual (e : Engine α) (u : C.TranslationUnit) := e (C.Service.Body.Parser.unit u.definitions)
+def actual (e : Engine α) (u : C.TranslationUnit) := e (C.Service.Body.Parser.translation u)
 
 private def pair (g : Checked) (d : Driver α) (w : C.Service.Wrapper) (cfg : RunOptions) :=
   (source g cfg,target d w cfg fuel)
@@ -47,7 +47,7 @@ structure Certificate (c : Product p trusted opts) (e : Engine α) extends Wrapp
 
 def read (c : Product p trusted opts) (engine : Engine α) : Result (Certificate c engine) := do
   let image ← Wrapper.read c.unit c.workers true
-  let defs := C.Service.Body.Parser.unit c.unit.definitions
+  let defs := C.Service.Body.Parser.translation c.unit
   unless (C.Service.Body.find? defs image.body.call.symbol).isSome do throw "the emitted service entry is outside the C worker grammar"
   let rows := profiles c.graph (engine defs) image.body
   let ok ← Reference.Ownership.Arena.each (P := fun x => Equal x.2) each rows.values

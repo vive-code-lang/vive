@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <xmmintrin.h>
+#include "ieee.h"
 
 extern void vv_test_arm_x87(void), vv_test_clear_x87(void);
 extern unsigned vv_test_x87_state(void);
@@ -23,6 +23,7 @@ int main(void) {
     uint64_t out = 123;
     unsigned mxcsr = _mm_getcsr() | 0x24u; /* sticky divide-by-zero and inexact */
     _mm_setcsr(mxcsr);
+    vv_ieee_control admitted = vv_ieee_save();
     vv_test_arm_x87();
     unsigned pending = vv_test_x87_state();
     assert((pending & 0x81) == 0x81 && ((pending >> 16) & 1) == 0);
@@ -30,6 +31,12 @@ int main(void) {
     assert(out == 123 && bytes[0] == 3 && bytes[1] == 5 && !callbacks);
     assert(vive_import_after_write(bytes, 2, UINT32_C(0xff800001), &out));
     assert(out == UINT32_C(0xff800001) && bytes[0] == 42 && bytes[1] == 5);
+    /* Reenter with admitted controls, then return to the pending caller. */
+    vv_ieee_control foreign = vv_ieee_save();
+    vv_ieee_restore(admitted);
+    assert(vv_ieee_admitted());
+    vv_ieee_restore(foreign);
+    vv_ieee_restore(foreign);
     unsigned after = vv_test_x87_state();
     assert((after >> 16) == (pending >> 16));
     assert((after & 0xbfu) == (pending & 0xbfu)); /* exception flags and summary */

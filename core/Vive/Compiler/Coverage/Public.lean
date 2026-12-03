@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Profiles
 import Vive.Compiler.Coverage.Tuple
+import Vive.Compiler.Coverage.WordServices
 import Vive.Compiler.Coverage.RenderedAggregates
 import Vive.Compiler.Coverage.ObjectExports
 import Vive.Compiler.Coverage.FloatingPublic
@@ -63,7 +64,8 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof 
   if width != 1 && d.args.all (fun a => a.ty == .word) then
     if let some r := mixedTuple? graph q units.external units.lowering then return r
     let schema := ValueABI.Rendered.Schema.framed (d.args.length-width) width
-    return tupleReport graph d.name schema types units.lowering.get units.external
+    let ordinary := tupleReport graph d.name schema types units.lowering.get units.external
+    return localReport q graph units.lowering.get units.external ordinary
   guard (width == 1)
   let plan := Rendered.Candidate.from units.lowering
   if let some owned := managed? (.framed (d.args.length-1) 1) graph d.name plan units.external then return owned

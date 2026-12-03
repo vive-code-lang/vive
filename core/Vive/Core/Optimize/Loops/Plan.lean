@@ -173,10 +173,9 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
 
 
   let defs := Definitions.build p decisions info effects
-  let context := Thunk.mk fun _ => EntrySpan.prepare p effects gaps
   let mut facts := #[]
   let mut ordinary := #[]
-  let mut entryBounds : Std.HashSet Nat := {}
+  let mut unchecked := #[]
   let mut words := {}
   for r in info.regions do
     let constants := inputWords r
@@ -185,9 +184,8 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
     facts := facts.push f
     let source := Thunk.mk fun _ => if f.guards.isEmpty then f else defs.facts r
     ordinary := ordinary.push source
-    if f.accesses.any (!proved ·.pc) then
-      for pc in EntrySpan.covered context r source.get (fun pc => proved pc || entryBounds.contains pc) do
-        entryBounds := entryBounds.insert pc
+    if f.accesses.any (!proved ·.pc) then unchecked := unchecked.push (r, source.get)
+  let entryBounds := EntrySpan.covered p effects gaps unchecked proved
   return ⟨info,defs,facts,ordinary,entryBounds,words⟩
 
 def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}

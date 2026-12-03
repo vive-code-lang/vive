@@ -273,6 +273,19 @@ private theorem run_data (ran : run graph root fresh policy options ctx = .ok re
   let extents := Elision.incoming called.graph root inputs (if options.accesses then args.extents else {})
   exact worker_properties (extents := extents) (summaries := effects) (options := options) selected
 
+private theorem original_proc :
+    (plan graph names inputs summaries storage operands extents demands w info base options).proc = w.proc := rfl
+
+/-- Every worker plan retains the source procedure at its position
+    in the transformed graph. Named lookup selects the same body. -/
+theorem run_procedures (ran : run graph root fresh policy options ctx = .ok result) :
+    result.procedures.map (·.proc) = result.graph.procs := by
+  obtain ⟨⟨called,choices⟩,_,done⟩ := Result.bind_ok ran
+  cases done
+  dsimp only
+  split <;> simp only [prepareBounds,List.map_map,Function.comp_def,original_proc]
+  all_goals exact CallBounds.plan_procedures _
+
 theorem run_planned (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) :
     w.toWorker ∈ CallBounds.plan result.graph ∧
