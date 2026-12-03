@@ -11,7 +11,31 @@ from images import Images, admission_bodies
 from manifest import closure, encode
 
 
-def contracts(image):
+def published_edits(image, compiler, path):
+    """Use the typed interface layout when a Core implementation chose its own slot names."""
+    modules = list(image.get("logical", {}).values())
+    if not any(mode == "edit" for module in modules for f in module["functions"] for _, mode, _ in f["params"]):
+        return {}
+    compiler("edit-positions", write(path, modules), path)
+    return dict(json.loads(path.read_bytes()))
+
+
+def bind_edits(member, client, positions):
+    names = set(client.get("logicalCall", {}).get("edits", ()))
+    if not names and not positions:
+        return
+    edited = {i for i, arg in enumerate(member["signature"]["args"]) if arg["name"] in names}
+    edited.update(positions)
+    declarations = [member["signature"], client]
+    if member["body"] is not None:
+        declarations.append(member["body"]["decl"])
+    for declaration in declarations:
+        for i in edited:
+            arg = declaration["args"][i]
+            arg["binding"] = {"edit": {"source": arg["name"]}}
+
+
+def contracts(image, *, published=None):
     index = {}
     # A mode or result-order edit can change a caller's lowering without
     # changing the provider's checked physical frame.
@@ -31,13 +55,13 @@ def contracts(image):
             raise ValueError("package lacks worker isolation and bank permissions; rebuild it with the current compiler")
         if "resourceFlow" not in m["abi"]:
             raise ValueError("package lacks resource effects and wait information. Rebuild with the current compiler")
-        if "requiredReadOnly" not in m["signature"]:
-            raise ValueError("package lacks logical readonly admission metadata; rebuild it with the current compiler")
         s = dict(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]))
-        if "requiredReadOnly" not in s:
-            raise ValueError("client signature lacks logical readonly admission metadata; rebuild it with the current compiler")
+        if any("requiredReadOnly" not in sig for sig in (m["signature"], s)):
+            raise ValueError("package lacks logical readonly admission metadata. Rebuild it with the current compiler")
         if s["name"] in logical_calls:
             s["logicalCall"] = logical_calls[s["name"]]
+        if published is not None:
+            bind_edits(m, s, published.get(s["name"], ()))
         for field in ("body", "labels", "locals", "location", "cold"):
             s.pop(field, None)
         s["args"] = [dict(a, location=None) for a in s["args"]]
@@ -113,7 +137,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
             files = file_stamps([p.path])
             if old.get("files") != files or old.get("index_stamp") != index_stamp:
                 _, image = distribution.read(p.path)
-                index = contracts(image)
+                index = contracts(image, published=published_edits(image, compiler, work / f"edits-{idx}.json"))
                 revision = old.get("revision", 0) + 1
                 old = dict(files=files, index_stamp=index_stamp, index=index, native=native_facts(image),
                            opened={n: revision for n in admission_bodies(image)}, revision=revision)
@@ -156,6 +180,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
             queries = uses.keys() | {"native/" + n for n in observed}
             deps = visibility.imports(scope, queries)
             if same_admission:
+                cached_bodies = ()
                 paths = [images.admission_path(p, full=True), *[images.admission_path(d) for d in deps]]
                 dest = work / f"{idx}.refreshed"
                 compiler("refresh", write(work / f"{idx}.refresh-request", paths), dest)
@@ -173,10 +198,10 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                 if old.get("inputs", [None])[0] != compiler_id:
                     previous = None
                 if previous:
-                    prev.write_text(previous)
+                    prev.write_bytes(previous)
                 req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, contract=p.contract,
                            logicalModules=p.modules, providers=sorted(p.providers.items()),
-                           previous=str(prev) if previous else None)
+                           previous=str(prev) if previous else None, reuseBodies=True)
                 dest = work / f"{idx}.admitted"
 
                 def check(full):
@@ -220,13 +245,14 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                         break
                 checked, reused, admitted = result["checked"], result["reused"], [p.identity]
                 image = result["image"]
+                cached_bodies = set(result.get("cachedBodies", ()))
                 if result["logical"]:
                     image["logical"] = result["logical"]
                     image["clientSignatures"] = result["clientSignatures"]
                     image["entryRanges"] = result["entryRanges"]
-                store.save("memo", p.key, encode(result["cache"]))
+                store.save("memo", p.key, dest.with_name(dest.name + ".memo").read_bytes())
             revision = old.get("revision", 0) + 1
-            images.put(p, image)
+            images.put(p, image, cached_bodies=cached_bodies)
             index = contracts(image)
             old_versions = old.get("versions", {})
             changed_procs = set(checked)

@@ -14,76 +14,145 @@ inductive Scan {α : Type} [BEq α] (callees : α → Except String (List α)) :
       (rest : Scan callees (children ++ pending) (current :: seen) found) :
       Scan callees (current :: pending) seen found
 
-variable {α : Type} [BEq α]
+variable {α β σ : Type} [BEq α] [Hashable α]
 
-private abbrev Scanned (callees : α → Except String (List α))
-    (pending seen : List α) :=
-  { out : Except String (List α) // ∀ found, out = .ok found → Scan callees pending seen found }
-
-private instance {callees : α → Except String (List α)} {pending seen : List α} : Inhabited (Scanned callees pending seen) :=
-  ⟨⟨.error "",fun _ bad => by cases bad⟩⟩
-
-variable [Hashable α] [LawfulBEq α]
-
-private structure Index (seen : List α) where
+/-- The visited facts and the value assembled in discovery order. -/
+structure Collected (α σ : Type) [BEq α] [Hashable α] where
   members : Std.HashSet α
-  exact : ∀ x, members.contains x = seen.contains x
+  value : σ
 
-private def Index.empty : Index ([] : List α) := ⟨{},by simp⟩
-
-private def Index.add (idx : Index seen) (x : α) : Index (x :: seen) :=
-  ⟨idx.members.insert x,fun y => by
-    by_cases same : x = y <;> simp [Std.HashSet.contains_insert,List.contains_cons,idx.exact,same,Ne.symm]⟩
-
-private def walk (callees : α → Except String (List α))
-    (pending seen : List α) (idx : Index seen) : Option (Scanned callees pending seen) := do
+@[specialize inspect add] private def walk (inspect : α → β) (callees : β → Except String (List α))
+    (add : σ → β → σ) (pending : List α) (seen : Std.HashSet α) (value : σ) :
+    Option (Except String (Collected α σ)) :=
   match pending with
-  | [] => return ⟨.ok seen.reverse, fun _ hit => by cases hit; exact .finish⟩
+  | [] => some (.ok ⟨seen,value⟩)
   | current :: pending =>
-    if known : idx.members.contains current then
-      let tail ← walk callees pending seen idx
-      return ⟨tail.val, fun found hit => .skip ((idx.exact current) ▸ known) (tail.property found hit)⟩
+    if seen.contains current then walk inspect callees add pending seen value
     else
-      match called : callees current with
-      | .error message => return ⟨.error message, fun _ bad => by cases bad⟩
-      | .ok children =>
-        let tail ← walk callees (children ++ pending) (current :: seen) (idx.add current)
-        return ⟨tail.val, fun found hit => .visit ((idx.exact current) ▸ Bool.eq_false_iff.mpr known) called (tail.property found hit)⟩
+      let row := inspect current
+      match callees row with
+      | .error message => some (.error message)
+      | .ok children => walk inspect callees add (children ++ pending) (seen.insert current) (add value row)
 partial_fixpoint
 
-/-- Follow each distinct fact in source order, returning the first refused transfer. -/
-def reachableFromRoots (roots : List α) (callees : α → Except String (List α)) : Except String (List α) :=
-  ((walk callees roots [] .empty).getD default).val
+/-- Inspect a fact once, using that row both to schedule children and to extend the result. -/
+@[inline] def foldFromRoots (roots : List α) (inspect : α → β) (callees : β → Except String (List α))
+    (add : σ → β → σ) (start : σ) : Except String (Collected α σ) :=
+  (walk inspect callees add roots {} start).getD (.error "")
 
-variable {roots pending seen found : List α} {callees : α → Except String (List α)}
+/-- Follow each distinct fact in source order, returning the first refused transfer. -/
+def reachableFromRoots [LawfulBEq α] (roots : List α) (callees : α → Except String (List α)) : Except String (List α) := do
+  let found ← foldFromRoots roots id callees (fun l a => a :: l) []
+  return found.value.reverse
+
+variable [LawfulBEq α] {roots pending seen found : List α} {callees : α → Except String (List α)}
+  {inspect : α → β} {getCalls : β → Except String (List α)} {add : σ → β → σ} {start : σ}
+
+def Collected.Matches (out : Collected α σ) (inspect : α → β) (add : σ → β → σ) (start : σ) (order : List α) :=
+  (∀ x, out.members.contains x = order.contains x) ∧ out.value = (order.map inspect).foldl add start
+
+private theorem empty : (Collected.mk {} start).Matches inspect add start [] := by simp [Collected.Matches]
+
+private theorem extend (match_ : (Collected.mk index acc).Matches inspect add start seen.reverse) (a : α) :
+    (Collected.mk (index.insert a) (add acc (inspect a))).Matches inspect add start (a :: seen).reverse := by
+  obtain ⟨same,eq⟩ := match_
+  constructor
+  · intro x
+    by_cases h : a = x
+    · subst a; simp
+    · simp [Std.HashSet.contains_insert, same, h, Ne.symm h]
+  · dsimp only at eq
+    simp [eq]
+
+private theorem walk_scan (ran : walk inspect getCalls add pending idx acc = some (.ok out))
+    (prefix_ : (Collected.mk idx acc).Matches inspect add start seen.reverse) :
+    ∃ order, Scan (getCalls ∘ inspect) pending seen order ∧ out.Matches inspect add start order := by
+  let motive := fun (work : List α) (index : Std.HashSet α) (value : σ) (r : Except String (Collected α σ)) =>
+    ∀ seen out, (Collected.mk index value).Matches inspect add start seen.reverse → r = .ok out →
+      ∃ order, Scan (getCalls ∘ inspect) work seen order ∧ out.Matches inspect add start order
+  refine walk.partial_correctness inspect getCalls add motive ?_ _ _ _ _ ran seen out prefix_ rfl
+  intro next ih work index value r hit seen out prior eq
+  subst r
+  cases work with
+  | nil => cases hit; exact ⟨_,.finish,prior⟩
+  | cons a pending =>
+    have mem : index.contains a = seen.contains a := by simpa using prior.1 a
+    dsimp only at hit
+    split at hit
+    · rename_i known
+      obtain ⟨order,scan,state⟩ := ih _ _ _ _ hit seen out prior rfl
+      exact ⟨order,.skip (mem ▸ known) scan,state⟩
+    · rename_i fresh
+      split at hit
+      · cases hit
+      · rename_i children called
+        obtain ⟨order,scan,state⟩ := ih _ _ _ _ hit (a :: seen) out (extend prior a) rfl
+        exact ⟨order,.visit (mem ▸ Bool.eq_false_iff.mpr fresh) called scan,state⟩
+
+private theorem Scan.exec (run : Scan (getCalls ∘ inspect) pending seen found)
+    (prior : (Collected.mk idx acc).Matches inspect add start seen.reverse) :
+    ∃ out, walk inspect getCalls add pending idx acc = some (.ok out) ∧ out.Matches inspect add start found := by
+  induction run generalizing idx acc with
+  | finish => rw [walk]; exact ⟨_,rfl,prior⟩
+  | skip known _ ih =>
+    rw [walk, if_pos (by simpa [prior.1] using known)]
+    exact ih prior
+  | @visit a _ _ _ _ fresh expanded _ ih =>
+    have absent : ¬idx.contains a := by simpa [prior.1] using fresh
+    dsimp only [Function.comp_apply] at expanded
+    rw [walk,if_neg absent]
+    simp only [expanded]
+    exact ih (extend prior a)
+
+private theorem fold_scan (hit : foldFromRoots roots inspect getCalls add start = .ok out) :
+    ∃ order, Scan (getCalls ∘ inspect) roots [] order ∧ out.Matches inspect add start order := by
+  unfold foldFromRoots at hit
+  cases ran : walk inspect getCalls add roots {} start with
+  | none => simp [ran] at hit
+  | some r =>
+    simp only [ran,Option.getD_some] at hit
+    exact walk_scan (hit ▸ ran) empty
+
+private theorem fold_exec (scan : Scan (getCalls ∘ inspect) roots [] found) :
+    ∃ out, foldFromRoots roots inspect getCalls add start = .ok out ∧ out.Matches inspect add start found := by
+  obtain ⟨out,ran,shape⟩ := scan.exec (add := add) (start := start) empty
+  exact ⟨out,by simp [foldFromRoots,ran],shape⟩
+
+omit [LawfulBEq α] in
+private theorem keys (out : Collected α (List α)) (h : out.Matches id (fun l a => a :: l) [] order) :
+    out.value.reverse = order := by
+  rw [h.2,List.map_id,List.foldl_eq_foldr_reverse]
+  simp
 
 theorem reachableFromRoots_scan (returned : reachableFromRoots roots callees = .ok found) :
-    Scan callees roots [] found := ((walk callees roots [] .empty).getD default).property found returned
-
-private theorem Scan.exec (run : Scan callees pending seen found) (idx : Index seen) :
-    ∃ out, walk callees pending seen idx = some out ∧ out.val = .ok found := by
-  induction run with
-  | finish => rw [walk]; exact ⟨_,rfl,rfl⟩
-  | skip known _ ih =>
-    obtain ⟨out,evaluated,hit⟩ := ih idx
-    rw [walk]
-    simp only [idx.exact,known, dite_true, evaluated]
-    exact ⟨_,rfl,hit⟩
-  | visit fresh expanded _ ih =>
-    obtain ⟨out,evaluated,hit⟩ := ih (idx.add _)
-    rw [walk]
-    simp only [idx.exact,fresh, Bool.false_eq_true, dite_false, expanded, evaluated]
-    split
-    next _ bad => rw [expanded] at bad; contradiction
-    next children called =>
-      obtain rfl := Except.ok.inj (called.symm.trans expanded)
-      simp only [evaluated]
-      exact ⟨_,rfl,hit⟩
+    Scan callees roots [] found := by
+  unfold reachableFromRoots at returned
+  cases ran : foldFromRoots roots id callees (fun l a => a :: l) [] with
+  | error e => rw [ran] at returned; contradiction
+  | ok out =>
+    obtain ⟨order,scan,state⟩ := fold_scan ran
+    rw [ran] at returned
+    cases Except.ok.inj returned
+    rw [keys out state]
+    exact scan
 
 theorem result_of_scan (scan : Scan callees roots [] found) :
     reachableFromRoots roots callees = .ok found := by
-  obtain ⟨out,run,hit⟩ := scan.exec Index.empty
-  simpa [reachableFromRoots,run] using hit
+  obtain ⟨out,run,state⟩ := fold_exec (inspect := id) (getCalls := callees)
+    (add := fun l a => a :: l) (start := []) scan
+  unfold reachableFromRoots
+  rw [run]
+  exact congrArg Except.ok (keys out state)
+
+/-- A successful traversal assembles exactly the rows found by the ordered worklist. -/
+theorem foldFromRoots_order (ran : foldFromRoots roots inspect getCalls add start = .ok out) :
+    ∃ order, reachableFromRoots roots (getCalls ∘ inspect) = .ok order ∧ out.Matches inspect add start order := by
+  obtain ⟨order,scan,state⟩ := fold_scan ran
+  exact ⟨order,result_of_scan scan,state⟩
+
+theorem foldFromRoots_of_order (ran : reachableFromRoots roots (getCalls ∘ inspect) = .ok found) :
+    ∃ out, foldFromRoots roots inspect getCalls add start = .ok out ∧ out.Matches inspect add start found :=
+  fold_exec (reachableFromRoots_scan ran)
 
 /-- A finite path from a root along the actual selected calls. It may revisit a procedure. -/
 inductive Reach {α : Type} (roots : List α) (callees : α → Except String (List α)) :
@@ -230,7 +299,48 @@ theorem admits_iff_finite_solution :
     exact ⟨found,fun r hr => (reach r).2 (.root hr),closed⟩
   · rintro ⟨allowed,seeds,closed⟩
     obtain ⟨found,scanned⟩ := finite_scan allowed closed allowed roots [] (fun _ h => .inr h) seeds
-    obtain ⟨out,ran,value⟩ := scanned.exec .empty
-    exact ⟨found,by simpa [reachableFromRoots,ran] using value⟩
+    exact ⟨found,result_of_scan scanned⟩
+
+omit [Hashable α] in
+theorem Scan.transport {next : α → Except String (List α)} (run : Scan callees pending seen found)
+    (same : ∀ a ∈ found, ∀ xs, callees a = .ok xs → next a = .ok xs) : Scan next pending seen found := by
+  induction run with
+  | finish => exact .finish
+  | skip known _ ih => exact .skip known (ih same)
+  | visit fresh hit rest ih =>
+    exact .visit fresh (same _ (rest.covered _ (.inl List.mem_cons_self)) _ hit) (ih same)
+
+theorem reachableFromRoots_transport (ran : reachableFromRoots roots callees = .ok found)
+    (same : ∀ a ∈ found, ∀ xs, callees a = .ok xs → next a = .ok xs) : reachableFromRoots roots next = .ok found :=
+  result_of_scan ((reachableFromRoots_scan ran).transport same)
+
+private theorem Scan.replay {other : α → β} (run : Scan (getCalls ∘ inspect) pending seen found)
+    (same : ∀ x ∈ found, other x = inspect x)
+    (prior : (Collected.mk idx acc).Matches inspect add start seen.reverse) :
+    walk other getCalls add pending idx acc = walk inspect getCalls add pending idx acc := by
+  induction run generalizing idx acc with
+  | finish => rw [walk,walk]
+  | skip known _ ih =>
+    conv => lhs; rw [walk,if_pos (by simpa [prior.1] using known)]
+    conv => rhs; rw [walk,if_pos (by simpa [prior.1] using known)]
+    exact ih same prior
+  | @visit a _ _ _ _ fresh expanded rest ih =>
+    have absent : ¬idx.contains a := by simpa [prior.1] using fresh
+    have visited := same a (rest.covered _ (.inl List.mem_cons_self))
+    dsimp only [Function.comp_apply] at expanded
+    conv => lhs; rw [walk,if_neg absent]
+    conv => rhs; rw [walk,if_neg absent]
+    simp only [visited,expanded]
+    exact ih same (extend prior a)
+
+/-- Once a traversal succeeds, the rows at its recorded names determine
+    the complete state, including the table and the discovery order. -/
+theorem foldFromRoots_replay {other : α → β} (ran : foldFromRoots roots inspect getCalls add start = .ok out)
+    (same : ∀ x ∈ out.members, other x = inspect x) : foldFromRoots roots other getCalls add start = .ok out := by
+  obtain ⟨order,scan,h,_⟩ := fold_scan ran
+  have reached : ∀ x ∈ order, other x = inspect x := fun x m => same x (by simpa [Std.HashSet.mem_iff_contains,h] using m)
+  unfold foldFromRoots
+  rw [scan.replay (start := start) reached empty]
+  exact ran
 
 end Vive.Analysis.Reachable

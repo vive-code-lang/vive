@@ -1,8 +1,0 @@
-The Surface implementation and native host interface adapt FFmpeg 8.1.1
-libavformat/au.c, copyright (c) 2001 Fabrice Bellard, first version by
-Francois Revol. They are licensed under the GNU Lesser General Public
-License, version 2.1 or later.
-
-The public client and file, pipe, seek and sparse trailer fixtures build
-on the project's earlier registered AU work at
-a8a2e0dd3acf11e9aec66296d569c1103a82d1f4.

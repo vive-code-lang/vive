@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Operation
 import Vive.Core.Native.Integer
-import Vive.IEEE
+import Vive.IEEE.Truncation
 
 namespace Vive.Core.Native
 
@@ -71,9 +71,8 @@ private def truncateInteger (p : IEEE.Precision) (target : Truncation) (x : Stri
     | .u32 => (false, 32, "(uint64_t)(uint32_t)")
     | .u64 => (false, 64, "(uint64_t)")
   let sign := 2^(p.width - 1)
-  let power := fun e => (p.bias.toNat + e) * 2^p.fractionBits
-  let positive := power magnitudeBits
-  let negative := sign + (if signed then positive + 2^(p.fractionBits - magnitudeBits) else power 0)
+  let positive := p.integerLimit magnitudeBits
+  let negative := sign + (if signed then positive + 2^(p.fractionBits - magnitudeBits) else p.integerLimit 0)
   return ([s!"  if ({x} >= UINT64_C({negative}) || ({x} >= UINT64_C({positive}) && {x} < UINT64_C({sign}))) return false;"],
           cast ++ fpLoad p x)
 
@@ -146,7 +145,7 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
       guards := s!"  if ({invalid}) return false;" :: guards
   let emit := fun (checks : List String) (expr : String) =>
     let body := [prototype ++ " {"] ++ guards.reverse ++ checks ++
-      [s!"  *a{kinds.size} = {expr};", "  return true;", "}"]
+      [s!"  *a{kinds.size} = {expr};", s!"  VV_IEEE_OBSERVE(*a{kinds.size});", "  return true;", "}"]
     if op matches .expression .. then
       String.intercalate "\n" (["VV_IEEE_CONTRACT_BEGIN"] ++ body ++ ["VV_IEEE_CONTRACT_END"])
     else String.intercalate "\n" body
@@ -170,7 +169,13 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
   | .convert p q => return emit [] (scalarExpression operand id (.convert p q 0))
   | .binary p fn => return emit [] (scalarExpression operand id (.binary p fn 0 1))
   | .compare p fn => return emit [] s!"({fpLoad p x} {fn.symbol} {fpLoad p (operand 1)})"
-  | .expression p formula => return emit [] (formulaBits p (← formula.resultType) (formula.render p input (fpLiteral p)))
+  | .expression p formula =>
+    -- A comparison and its selected arm can use the same floating operand.
+    -- Bind the inputs once without hoisting any arithmetic out of an arm.
+    let name := fun (i : Nat) => s!"x{i}"
+    let inputs := kinds.toList.zipIdx.map fun (kind,i) =>
+      s!"  const {kind.cType} {name i} = {input i};"
+    return emit inputs (formulaBits p (← formula.resultType) (formula.render p name (fpLiteral p)))
   | .fma p => return emit [] (scalarExpression operand id (.fma p 0 1 2))
   | .sqrt p => return emit [] (scalarExpression operand id (.sqrt p 0))
   | .rint p =>

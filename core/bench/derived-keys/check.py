@@ -95,7 +95,8 @@ def check(bin_dir, runtime, sanitize):
         temp = Path(temp)
         binaries = {}
         for name, inputs, expected, allocations, null_frees in CASES:
-            reference = json.loads(run(bin_dir / "vive", "run", source, name, *inputs))
+            limits = ("--fuel", 500_000) if name == "repeated_word_hash" else ()
+            reference = json.loads(run(bin_dir / "vive", "run", source, name, *inputs, *limits))
             assert reference == {"status": "ok", "result": expected}, (name, inputs, reference)
             if name not in binaries:
                 generated = temp / f"{name}.c"

@@ -15,7 +15,21 @@ structure RecordShape where
   anchored : Bool := false
   deriving Inhabited
 
-abbrev RecordShapes := Std.HashMap String RecordShape
+/-- A file's own and directly imported declarations take precedence.
+    Consult the transitive imports only when a name is missing. -/
+structure RecordShapes where
+  direct : Std.HashMap String RecordShape := {}
+  indirect : Option (String → Option RecordShape) := none
+  deriving Inhabited
+
+def RecordShapes.lookup? (scope : RecordShapes) (name : String) : Option RecordShape :=
+  scope.direct[name]? <|> scope.indirect.bind (· name)
+
+def RecordShapes.insert (scope : RecordShapes) (name : String) (value : RecordShape) : RecordShapes :=
+  {scope with direct := scope.direct.insert name value}
+
+def RecordShapes.includeDirect (scope provider : RecordShapes) : RecordShapes :=
+  {scope with direct := scope.direct.insertMany provider.direct.toList}
 
 private def fieldList (tokens : List String) : Option (List (String × String)) := do
   let mut shape := #[]
@@ -26,7 +40,7 @@ private def fieldList (tokens : List String) : Option (List (String × String)) 
   return shape.toList
 
 partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
-  if ty.toInt?.isSome then return ty
+  if (Core.decimalInt? ty).isSome then return ty
   if let some actual := bindings.lookup ty then return actual
   let (name,args) ← Core.typeApplication ty
   if args.isEmpty then return ty
@@ -48,11 +62,11 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
   let t ← (Core.parseTy [] ty).toOption
   if t.isScalar then return t
   let .named name _ := t | none
-  shapes[name]?.bind (·.scalarAlias)
+  (shapes.lookup? name).bind (·.scalarAlias)
 
 def RecordShapes.fixedInteger (shapes : RecordShapes) (ty : String) :=
   ty != "word" && ((Core.IntRep.ofName? ty).isSome || ty.startsWith "range<" ||
-    shapes[ty]?.any (fun s => s.scalarAlias.any (fun t => t matches .integer _ | .octet)))
+    (shapes.lookup? ty).any (fun s => s.scalarAlias.any (fun t => t matches .integer _ | .octet)))
 
 /-- A typed index yields a copied resident. A shared reference inherits
     the indexed representation of its target. -/
@@ -67,7 +81,7 @@ def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String
   | "slice",[elem] => some ("slice",elem)
   | "buffer",[elem] => some ("buffer",elem)
   | _,_ =>
-    let shape ← shapes[carrier]?
+    let shape ← shapes.lookup? carrier
     let (kind,elem) ← shape.indexed
     return (kind,← (specializeType (shape.parameters.zip args) elem).toOption)
 
@@ -80,7 +94,7 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
       return shapes.insert alias {parameters := params, fields := [], indexed := some item}
     if let some scalar := (Core.parseTy params rhs).toOption.filter (·.isScalar) then
       return shapes.insert alias {parameters := params, fields := [], scalarAlias := some scalar}
-    let some shape := shapes[target]? | return shapes
+    let some shape := shapes.lookup? target | return shapes
     let .ok resolved := shape.bind args | return shapes
     return shapes.insert alias {resolved with parameters := params}
   let kind :: type :: fields := words | return shapes
@@ -102,16 +116,16 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
 
 /-- A host projection uses the nominal declaration even through a local type alias. -/
 def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String :=
-  shapes[ty]?.bind (·.hostName)
+  (shapes.lookup? ty).bind (·.hostName)
 
 def RecordShapes.hostField? (shapes : RecordShapes) (ty field : String) : Option String := do
-  let shape ← shapes[ty]?
+  let shape ← shapes.lookup? ty
   guard shape.hostName.isSome
   shape.fields.lookup field
 
 def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
   let (name,args) ← Core.typeApplication ((ty.splitOn "@").head!)
-  let some shape := shapes[name]? | throw s!"unknown record '{name}'"
+  let some shape := shapes.lookup? name | throw s!"unknown record '{name}'"
   unless shape.parameters.length == args.length do throw s!"wrong number of type arguments for '{name}'"
   let bindings := shape.parameters.zip args
   let fields ← match tag with
@@ -136,7 +150,7 @@ def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option (String
   let shared := kind == "ref"
   let value := if shared then args.head! else ty
   let name ← if shared then Prod.fst <$> (Core.typeApplication value).toOption else pure kind
-  let shape ← shapes[name]?
+  let shape ← shapes.lookup? name
   guard (!shape.alternatives.isEmpty)
   return (value,shared)
 
@@ -146,7 +160,7 @@ def RecordShapes.caseType (shapes : RecordShapes) (value : String) (shared : Boo
   if shared then return "ref<" ++ field ++ ">"
   if let [_,root] := value.splitOn "@" then
     let key := (field.splitOn "<").head!
-    if shapes[key]?.any (·.anchored) then return field ++ "@" ++ root
+    if (shapes.lookup? key).any (·.anchored) then return field ++ "@" ++ root
   return field
 
 end Vive.Surface.Frame

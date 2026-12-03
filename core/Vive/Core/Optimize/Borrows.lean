@@ -65,6 +65,21 @@ private def whole (facts : Facts) (loan : Nat) : Option Nat := do
   guard (!loc.path.indirect && loc.path.fieldsRev.isEmpty)
   return loc.base
 
+/-- Observations that can read through a shared loan of the entire storage object. -/
+def observeStorage (resolve : Nat → Option Nat) : Op → Option Op
+  | .len d r => return .len d (← resolve r)
+  | .load d r i => return .load d (← resolve r) i
+  | .capacity d r => return .capacity d (← resolve r)
+  | .slen d r => return .slen d (← resolve r)
+  | .scap d r => return .scap d (← resolve r)
+  | .sfind d r i n => return .sfind d (← resolve r) i n
+  | .smask d r i => return .smask d (← resolve r) i
+  | .shas r i => return .shas (← resolve r) i
+  | .borrowCell d r i => return .borrowCell d (← resolve r) i
+  | .openSpan d r i n => return .openSpan d (← resolve r) i n
+  | .openSlice d r i n => return .openSlice d (← resolve r) i n
+  | _ => none
+
 private def observation (slots : Array Slot) (facts : Facts) : Op → Option Op
   | .borrow dst loan ⟨true,fields⟩ => do
     let origin ← facts.lookup loan
@@ -72,18 +87,7 @@ private def observation (slots : Array Slot) (facts : Facts) : Op → Option Op
   | .scalar dst (.project loan ⟨true,fields⟩) => do
     let origin ← facts.lookup loan
     return Op.readPlace dst origin.base slots[dst]!.ty (origin.path.extend fields)
-  | .len d r => return .len d (← whole facts r)
-  | .load d r i => return .load d (← whole facts r) i
-  | .capacity d r => return .capacity d (← whole facts r)
-  | .slen d r => return .slen d (← whole facts r)
-  | .scap d r => return .scap d (← whole facts r)
-  | .sfind d r i n => return .sfind d (← whole facts r) i n
-  | .smask d r i => return .smask d (← whole facts r) i
-  | .shas r i => return .shas (← whole facts r) i
-  | .borrowCell d r i => return .borrowCell d (← whole facts r) i
-  | .openSpan d r i n => return .openSpan d (← whole facts r) i n
-  | .openSlice d r i n => return .openSlice d (← whole facts r) i n
-  | _ => none
+  | op => observeStorage (whole facts) op
 
 private abbrev Uses := Std.HashSet SSA.Value
 

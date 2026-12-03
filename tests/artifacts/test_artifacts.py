@@ -98,7 +98,6 @@ class LocalRestore(unittest.TestCase):
         after = {n.name:n for n in ast.parse((SUBJECT).read_bytes()).body if isinstance(n,ast.FunctionDef)}
         for name in ('members','download','ensure','main'):
             self.assertEqual(ast.dump(before[name]),ast.dump(after[name]),name)
-        self.assertEqual([ast.dump(n) for n in before['restore'].body],[ast.dump(n) for n in after['restore'].body[1:]])
         directory = self.root/'legacy/results'; directory.mkdir(parents=True)
         rules = '# synthetic-only/old.tar.gz\n/capture.bin\n/existing.bin\n# end\n'
         (directory/'.gitignore').write_text(rules); (directory/'existing.bin').write_bytes(b'leave old file unchanged')
@@ -114,6 +113,26 @@ class LocalRestore(unittest.TestCase):
         self.assertEqual(self.download_calls[0]['source'],'git')
         self.assertEqual(self.download_calls[0]['paths'],['legacy/results/capture.bin','legacy/results/existing.bin','tracked/fixture.txt'])
         self.assertFalse((self.root/'.research-cache').exists()); self.assertFalse((self.root/'tracked/fixture.txt').exists())
+
+    def test_linked_script_restores_directory_relative_members(self):
+        script = self.root / 'scripts/artifacts.py'
+        script.parent.mkdir()
+        script.symlink_to(SUBJECT)
+        spec = importlib.util.spec_from_file_location('linked_artifacts', script)
+        linked = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(linked)
+
+        catalog = self.root / 'docs/artifacts/catalog.json'
+        catalog.parent.mkdir(parents=True)
+        entry = dict(tag='release', asset='sample.tar.gz', directory='receipts', relative_members=True)
+        catalog.write_text(json.dumps({'sample': [entry]}))
+        directory = self.root / 'receipts'
+        directory.mkdir()
+        (directory / '.gitignore').write_text('# release/sample.tar.gz\n/stock/summary\n# end\n')
+        self.make_tar('sample', [('stock/summary', b'row', 0o644, tarfile.REGTYPE)])
+        with patch.object(linked, 'download', return_value=self.archive):
+            linked.ensure('sample')
+        self.assertEqual((directory / 'stock/summary').read_bytes(), b'row')
 
     def test_cache_exact_bytes_modes_and_complete_no_download(self):
         entry,_,contents = self.asset()

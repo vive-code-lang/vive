@@ -1,0 +1,173 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean
+import ViveProofs.Exports.Conversion.BFloat16
+import ViveProofs.Exports.Conversion.Binary16
+import ViveProofs.Exports.Conversion.Order
+import ViveProofs.Exports.Floating.Integer
+import ViveProofs.Exports.Floating.Runtime
+import ViveProofs.Exports.Floating.SquareRoot
+import ViveProofs.Renderer.Floating.Conversion.Signed
+import ViveProofs.Renderer.Floating.Conversion.Unsigned
+import ViveProofs.Expressions.Reader
+
+open ViveProofs.Expressions
+
+run_cmd
+  let files ← Vive.Source.load "../../core/tests/integration/source_forms/packed_words.vive"
+  discard <| IO.ofExcept (WordProcedure.certifyFile files "main")
+
+open Vive.C.Floating.Header in
+run_cmd
+  let text ← IO.FS.readFile "../../core/runtime/ieee.h"
+  let clang : Profile := {clang := true, gnu := true, builtinQuery := true, bitCast := true, elementSqrt := true}
+  let mut headers : Array (Σ profile, Certificate profile text) := #[]
+  for profile in #[{}, {gnu := true}, clang, {clang with noErrno := true}] do
+    let some header := inspect? profile text | throwError "cannot parse IEEE helpers for {repr profile}"
+    headers := headers.push ⟨profile, header⟩
+  let mut count := 0
+  let mut actions := 0
+  for (path, roots) in [
+      ("core/bench/declarations/finite-float.vive", ["biquad_mix@f32", "biquad_mix@f64"]),
+      ("core/bench/ieee/sqrt.vive", ["root32", "root64"]),
+      ("core/bench/scalar-inputs/inputs.vive", ["twice", "read_bits"]),
+      ("core/design/ieee/consumers/number.vive", ["number_positive", "number_float"]),
+      ("core/design/ieee/consumers/resample.vive", ["swr_neon_sum4"]),
+      ("core/spec/examples/sqrt-owning.vive", ["root"]),
+      ("core/spec/examples/sqrt-zero.vive", ["main"])] do
+    let files ← Vive.Source.load ("../../" ++ path)
+    for name in roots do
+      let cert ← IO.ofExcept (ViveProofs.Renderer.Floating.certifyFile files name)
+      for ⟨_, header⟩ in headers do
+        let some _ := cert.issued.withHeader? header | throwError "cannot link IEEE helpers for {name}"
+      count := count + 1
+      actions := actions + cert.issued.image.source.actions.length
+  IO.println s!"Certified Reference and rendered C for {count} workers containing {actions} floating-point instructions with {headers.size} runtime profiles."
+
+  let mut blocks := 0
+  let mixed := [
+    ("core/std/int_float.vive", "i64_to_f64"),
+    ("core/std/float_int.vive", "f64_ceil_u64"),
+    ("core/design/ieee/consumers/number.vive", "number_negative"),
+    ("core/design/ieee/consumers/resample.vive", "swr_linear_f32_arm")]
+  for (path, name) in mixed do
+    let files ← Vive.Source.load ("../../" ++ path)
+    let cert ← IO.ofExcept (ViveProofs.Renderer.Floating.Flow.certifyFile files name)
+    for ⟨_, header⟩ in headers do
+      let some _ := cert.issued.withHeader? header | throwError "cannot link IEEE helpers for {name}"
+    unless decide cert.issued.Forward do throwError "expected a termination certificate for {name}"
+    blocks := blocks + cert.issued.body.pcs.length
+  IO.println s!"Certified {mixed.length} mixed workers with {blocks} control labels and input-independent termination."
+  let files ← Vive.Source.load "../../core/std/float_int.vive"
+  let trunc ← IO.ofExcept (ViveProofs.Renderer.Floating.Flow.Optimized.certifyFile files "f64_trunc_u64")
+  let target := trunc.issued.steps.image
+  unless decide target.Forward do throwError "expected a termination certificate for f64_trunc_u64"
+  IO.println s!"Certified f64_trunc_u64 through optimization and {target.body.pcs.length} C blocks."
+
+open Vive.Compiler.Correspondence.Conversion in
+run_cmd
+  let files ← Vive.Source.load "../../core/std/int_float.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Conversion.certify files "i64_to_f64" (signed .binary64))
+  IO.println "Certified signed nearest-even rounding from every i64_to_f64 input to the emitted result."
+
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/float_int.vive"
+  for (name, up) in [("f64_ceil_u64", true), ("f64_trunc_u64", false)] do
+    discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Conversion.certifyUnsigned files name up)
+  IO.println "Certified exact integer ceiling, truncation and refusal from every binary64 encoding through C."
+
+open Vive.Compiler.Correspondence.Conversion.BFloat16 in
+run_cmd do
+  let mut count := 0
+  for (file, raw, canonical, small) in [
+      ("bfloat16_bits","bf16_bits_to_f32_bits","bf16_bits_to_canonical_f32_bits","f32_bits_to_bf16_bits"),
+      ("bfloat16","widen_bits","widen_canonical","narrow")] do
+    let files ← Vive.Source.load ("../../core/std/" ++ file ++ ".vive")
+    for (name, schema) in [(raw, widen false), (canonical, widen true), (small, narrow)] do
+      let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
+      discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request schema)
+      count := count + 1
+  IO.println s!"Certified all-input bfloat16 conversion laws on {count} emitted public C functions."
+
+open Vive.Compiler.Correspondence.Conversion.Binary16 in
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/binary16.vive"
+  for (name, mode) in [("f16_bits_to_f32_bits", Policy.raw),
+      ("f16_bits_to_quiet_f32_bits", .quiet), ("f16_bits_to_canonical_f32_bits", .canonical)] do
+    let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
+    discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request (widen mode))
+  IO.println "Certified all three binary16 widening policies on their emitted public C functions."
+
+open Vive.Compiler.Correspondence.Conversion.Binary16 in
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/binary16.vive"
+  for (source, p) in [("f32", Vive.IEEE.Precision.binary32), ("f64", .binary64)] do
+    for (kind, raw) in [("", false), ("raw_", true)] do
+      let name := source ++ "_bits_to_" ++ kind ++ "f16_bits"
+      let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
+      discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request (narrow p raw))
+  IO.println "Certified all four binary16 narrowing policies on their emitted public C functions."
+
+open Vive.Compiler.Correspondence.Conversion.Order in
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/ieee_order.vive"
+  for (prefix_, p) in [("f32", Vive.IEEE.Precision.binary32), ("f64", .binary64)] do
+    for (suffix_, op) in [("eq", Operation.eq), ("lt", .lt), ("le", .le), ("min_number", .min), ("max_number", .max)] do
+      let name := prefix_ ++ "_bits_" ++ suffix_
+      let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
+      discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request (schema p op))
+  IO.println "Certified IEEE comparisons and number extrema on ten emitted public C functions."
+
+private def arithmeticFiles (p : Vive.IEEE.Precision) (op : String) : Vive.Source.Files :=
+  let ty := p.spelling
+  let third := if op == "fma" then " z:" ++ ty else ""
+  let args := if op == "fma" then "x y z" else "x y"
+  let entry := s!"proc eval in x:{ty} y:{ty}{third} out?:{ty} ok = out err =\n  fp.{op} out {args}\n  return ok\nend\n"
+  {texts := [("arithmetic.vive", entry)]}
+
+open Vive.Compiler.Correspondence.Conversion in
+private def checkPublicFloating (files : Vive.Source.Files) (name : String)
+    (headers : Array (Σ profile, Vive.Core.Native.FloatingC.Export.Headers profile text envText)) (formula? : Option (Σ n : Nat, Schema n)) : IO Unit := do
+  let request := { symbol := "vive_" ++ name : ViveProofs.Exports.Request }
+  let c ← IO.ofExcept (ViveProofs.Exports.Floating.certifyFile files name request)
+  let worker := c.artifact.call.image
+  for ⟨profile, runtime⟩ in headers do
+    let some _ := c.artifact.call.withRuntime? runtime
+      | throw <| IO.userError s!"missing IEEE runtime binding for {name} on {repr profile.target}"
+  unless c.artifact.stable && decide worker.Forward do throw <| IO.userError s!"expected terminating source correspondence for {name}"
+  if let some ⟨_, s⟩ := formula? then
+    let some _ := s.program? c.translation.selected.graph c.artifact.original
+      | throw <| IO.userError s!"different numerical formula for {name}"
+
+open Vive.Compiler.Correspondence.Conversion in
+run_cmd do
+  let text ← IO.FS.readFile "../../core/runtime/ieee.h"
+  let envText ← IO.FS.readFile "../../core/runtime/ieee_control.h"
+  let mut headers : Array (Σ profile, Vive.Core.Native.FloatingC.Export.Headers profile text envText) := #[]
+  let targets := [Vive.C.Floating.Control.Target.x86, .arm, .riscv none, .riscv (some 32), .riscv (some 64), .riscv (some 128), .other]
+  for target in targets do
+    let profile : Vive.C.Floating.Header.Profile := { target }
+    let some h := Vive.Core.Native.FloatingC.Export.headers? profile text envText
+      | throwError "invalid runtime header on {repr target}"
+    headers := headers.push ⟨profile, h⟩
+  let roots := [
+    ("core/bench/ieee/sqrt.vive", "root32", some (Floating.sqrt .binary32)),
+    ("core/bench/ieee/sqrt.vive", "root64", some (Floating.sqrt .binary64)),
+    ("core/spec/examples/sqrt-owning.vive", "root", some (Floating.sqrt .binary64)),
+    ("core/std/int_float.vive", "i64_to_f64", some (signed .binary64)),
+    ("core/std/float_int.vive", "f64_ceil_u64", some (unsigned true)),
+    ("core/std/float_int.vive", "f64_trunc_u64", some (unsigned false)),
+    ("core/design/ieee/consumers/number.vive", "number_positive", none),
+    ("core/design/ieee/consumers/number.vive", "number_negative", none),
+    ("core/design/ieee/consumers/number.vive", "number_float", none),
+    ("core/design/ieee/consumers/resample.vive", "swr_neon_sum4", none),
+    ("core/design/ieee/consumers/resample.vive", "swr_linear_f32_arm", none),
+    ("core/spec/examples/sqrt-zero.vive", "main", none)]
+  for (path, name, expr) in roots do
+    let files ← Vive.Source.load ("../../" ++ path)
+    checkPublicFloating files name headers (expr.map (fun s => ⟨1,s⟩))
+  let ops := [("add", Vive.IEEE.Binary.add), ("sub", .sub), ("mul", .mul), ("div", .div)]
+  for p in [Vive.IEEE.Precision.binary32, .binary64] do
+    for (code, op) in ops do
+      checkPublicFloating (arithmeticFiles p code) "eval" headers (some ⟨2, Floating.binary p op⟩)
+    checkPublicFloating (arithmeticFiles p "fma") "eval" headers (some ⟨3, Floating.fma p⟩)
+  IO.println s!"Certified mixed public C result stores on {roots.length} repository functions and both typed precisions for all five arithmetic operations on {targets.length} runtime profiles."

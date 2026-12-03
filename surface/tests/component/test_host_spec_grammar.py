@@ -14,6 +14,49 @@ class HostSpecGrammar(unittest.TestCase):
     def setUpClass(cls):
         cls.grammar = Grammar((ROOT/'surface/spec/grammar.ebnf').read_text())
 
+    def test_private_ambient_formulas_and_packed_store(self):
+        self.grammar.accepts("""private ambient scalar f32.expr x0 + x1
+private ambient strict f64.call_expr sqrt(x0 + bits((0)))
+private ambient stable f64.region_expr ordered x0*x0
+private ambient phase f64.native_expr [sin(x0), cos(x0)]
+private ambient widen f32.from_f16_bits
+fn store(dst:mutbytes, big:word)
+  dst.u32(big)[0] = 1
+""")
+        for text in ("private ambient pair f32.call_expr [x0,x1]", "fn store(dst:mutbytes)\n  dst.u32()[0] = 1"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                self.grammar.accepts(text)
+
+    def test_logical_else_if_tuple_arms_and_template_binding(self):
+        self.grammar.accepts("""places: word
+static for op in [first, second]
+  extern c leaf_{op}(x) -> y = vive_{op}
+fn classify tag -> y
+  if tag == 1
+    return 2
+  else if tag == 2
+    return 3
+  else
+    return 4
+fn pair tag -> left right
+  match tag
+    1 => 1, 2
+    _ => 3, 4
+""")
+
+    def test_fragment_transfers_and_variant_bindings(self):
+        self.grammar.accepts("""places: word
+variant Choice = Left x:word | Right
+fragment Scan()
+  for i in 0..n
+    if i == 1 break
+fn pick(take choice:Choice,n:word) -> out:word
+  expand Scan()
+  match choice
+    Left(x) => x
+    Right => 0
+""")
+
     def test_canonical_grammar_covers_every_admitted_frozen_source_file(self):
         for case in PLAN['cases']:
             if case['candidate']['status'] != 'checked': continue
@@ -38,6 +81,21 @@ class HostSpecGrammar(unittest.TestCase):
             with self.subTest(name=name):
                 with self.assertRaises(ValueError):
                     self.grammar.accepts(f'module names; domain {name} = 0..9;')
+
+    def test_escaped_backtick_stays_inside_one_symbol(self):
+        self.grammar.accepts(r'frame module symbols; proc `a\`b`() ok() err() {}')
+
+    def test_escapes_follow_the_operand_context(self):
+        text = 'module names; import "{}";'
+        physical = 'fn run(x:word) -> out:word\n  return consume("{}")\n'
+        for source in (text, physical):
+            self.grammar.accepts(source.format(r'café\0\\u{d800}'))
+        self.grammar.accepts(text.format(r'\u{1f309}'))
+        self.grammar.accepts(physical.format(r'\xff'))
+        for source, escape in ((text, r'\xff'), (text, r'\u{d800}'),
+                               (physical, r'\u{41}'), (physical, r'\x1')):
+            with self.subTest(escape=escape), self.assertRaises(ValueError):
+                self.grammar.accepts(source.format(escape))
 
     def test_physical_names_in_nested_expressions(self):
         self.grammar.accepts('''module names;

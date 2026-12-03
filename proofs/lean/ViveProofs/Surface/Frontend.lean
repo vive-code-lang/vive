@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Compiler.Correspondence.Whole
+import ViveProofs.Surface.RootSelection
 
 /-! The captured-file path used by the standalone coverage query. The signature
     of a translation fixes the original files, host configuration and root.
@@ -115,6 +116,21 @@ def select (input : Checked) (src : Selection.Inputs) (catalog : Catalog) (root 
   let ⟨whole, expanded⟩ ← witness (Whole.certify catalog selection)
   return ⟨graph, named, prepared, selection, validated, whole, expanded⟩
 
+private theorem witness_ok {step : Result α} (h : step = .ok v) :
+    witness step = .ok ⟨v,h⟩ := by
+  cases h
+  rfl
+
+/-- The stored three checks reconstruct the complete result of the reader. -/
+theorem Selected.replay (s : Selected input src catalog root) :
+    select input src catalog root = .ok s := by
+  cases s with
+  | mk g ns prep v valid c expanded =>
+    unfold select
+    simp only [witness_ok prep,witness_ok valid,witness_ok expanded,bind,Except.bind,pure]
+    rfl
+
+
 /-- A file query builds the declarations and source catalog from one snapshot. -/
 structure Translation (files : Vive.Source.Files) (root : String)
     (configure : Program → Result Program := pure) where
@@ -128,6 +144,13 @@ def certify (files : Vive.Source.Files) (root : String)
     (configure : Program → Result Program := pure) : Result (Translation files root configure) := do
   let ⟨input, loaded⟩ ← witness (Vive.Compiler.fromFiles files configure)
   return ⟨input, loaded, ← select input (Selection.standalone input) (fileCatalog files input) root⟩
+
+theorem Translation.replay (t : Translation files root configure) : certify files root configure = .ok t := by
+  cases t with
+  | mk p loaded s =>
+    unfold certify
+    simp only [witness_ok loaded,bind,Except.bind,pure,s.replay]
+    rfl
 
 private theorem alignment_names (h : Alignment.certify left right root = .ok cert) :
     cert.names = left.procs.map (·.decl.name) := by
@@ -157,6 +180,18 @@ private theorem in_table {graph : Checked} (found : graph.findProc? name = some 
 
 namespace Selected
 variable (t : Selected input src catalog root)
+
+/-- This certificate identifies the full ordinary compiler selection. -/
+theorem reachableNamed : input.reachableNamed root = .ok (t.graph, t.named) := by
+  rw [← RootSelection.cached_eq]
+  exact t.prepared
+
+theorem reachable : input.reachable root = .ok t.graph := by
+  rw [Checked.reachable, t.reachableNamed]
+  rfl
+
+theorem specializeRoots : input.specializeRoots [root] = .ok (t.graph, t.named) :=
+  (RootSelection.singleton_iff input root).mpr t.reachableNamed
 
 /-- Both alignments cover every named procedure selected by the compiler. -/
 theorem covered (found : t.graph.findProc? name = some q) :

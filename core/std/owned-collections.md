@@ -70,6 +70,21 @@ Choose the close operation according to what you need to recover.
 
 ### Edit one binding or several
 
+Use `invoke map_edit table key state args found ?` when a handler can finish the edit in one call. In the module that defines the argument type `A`, bind `map_edit_value<A,S,V>` to a procedure that edits the stored value (`V`), caller state (`S`) and arguments (`A`), in that order. For example, `bind map_edit_value<Change,word,Entry> update_cell` selects the handler for a `Change` request. A missing key succeeds with `found = 0` and skips the handler. On a hit, success sets `found = 1`. If the handler refuses, the call takes the refusal exit with no `found` result. Edits to the stored value, state and arguments are visible on either handler exit.
+
+Try the [cell exchange](../tests/integration/objects/storage.vive) from the repository root after `./dev build`. It first looks up key 7 in an empty map, then inserts an entry whose cells are all zero. The handler exchanges cell 63 with the caller’s word. It checks the old value **after** writing.
+
+<!-- vive:run -->
+```sh
+core/.lake/build/bin/vive run core/tests/integration/objects/storage.vive edit_entry
+```
+
+```json
+{"status":"ok","result":31}
+```
+
+The first exchange puts 31 in the cell and 0 in the caller’s word. The handler refuses because the old cell was zero. The second exchange reads the 31 left in the cell, so it succeeds and the caller gets 31 back.
+
 `map_open map query ticket value` extracts an existing value and retains the query. A miss returns the map. On a hit, the ticket owns the map, stored key, cached hash and bucket index. `map_close ticket value map` restores that slot without another hash or allocation. The map becomes accessible again after close. For a disposable ticket, dropping it destroys the remaining table and key. The extracted value stays with the caller. [Packet lookup](../examples/owned-collections.vive)
 
 Use `map_entry` if the absence of a key should lead to insertion. Match its `HashMapLookup<K,V>` result immediately or store it for a later decision.

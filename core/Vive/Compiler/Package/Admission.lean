@@ -21,6 +21,10 @@ structure Member where
   workerSafe : Bool
   deriving ToJson, FromJson, Inhabited
 
+/-- The identifier installed by `imported`, using the retained body when present. -/
+def Member.workerName (m : Member) : String :=
+  m.body.elim m.signature.name (·.decl.name)
+
 structure Unit where
   headers : List Source.Module
   slices : List SliceInterface
@@ -52,6 +56,19 @@ def mergeMethods (units : List Unit) : Result MethodTable := do
       result := (n,{old with targets, receivers, families}) :: result.filter (·.1 != n)
   return result
 
+/-- Combine two copies of one member from separate dependency paths. -/
+def Member.merge (old m : Member) : Result Member := do
+  let n := m.signature.name
+  unless toJson old.signature == toJson m.signature && toJson old.abi == toJson m.abi &&
+      old.withoutRefusal == m.withoutRefusal && old.requirements == m.requirements do
+    throw s!"conflicting package procedure '{n}'"
+  if let some a := old.body then
+    if let some b := m.body then
+      unless toJson a == toJson b do throw s!"conflicting checked definitions of '{n}'"
+  if let some a := old.effects then
+    if let some b := m.effects then unless a == b do throw s!"conflicting effects for '{n}'"
+  return {old with body := old.body.orElse (fun _ => m.body), effects := old.effects.orElse (fun _ => m.effects)}
+
 /-- Prebuilt libraries may carry the same dependency. Merge equal declarations
     once and keep an available body. Distinct definitions never share a name. -/
 private def unionBy [ToJson α] (items : List α) (name : α → String) : Result (List α) := do
@@ -71,16 +88,10 @@ def coalesce (units : List Unit) : Result Unit := do
   let mut order := #[]
   for m in units.flatMap (·.members) do
     let n := m.signature.name
+    unless m.workerName == n do
+      throw s!"package member '{n}' contains a checked body named '{m.workerName}'"
     if let some old := members[n]? then
-      unless toJson old.signature == toJson m.signature && toJson old.abi == toJson m.abi &&
-          old.withoutRefusal == m.withoutRefusal && old.requirements == m.requirements do
-        throw s!"conflicting package procedure '{n}'"
-      if let some a := old.body then
-        if let some b := m.body then
-          unless toJson a == toJson b do throw s!"conflicting checked definitions of '{n}'"
-      if let some a := old.effects then
-        if let some b := m.effects then unless a == b do throw s!"conflicting effects for '{n}'"
-      members := members.insert n {old with body := old.body.orElse (fun _ => m.body), effects := old.effects.orElse (fun _ => m.effects)}
+      members := members.insert n (← old.merge m)
     else
       order := order.push n
       members := members.insert n m
@@ -111,7 +122,7 @@ structure Previous where
   unwind : Array (List Nat)
   occupied : Array Nat
   forgets : List (Nat × Ty)
-  deriving ToJson, FromJson
+  deriving ToJson, FromJson, Inhabited
 
 /-- Callers depend on positional formals. Source origins and local binder spellings
     still belong to the checked definition and its diagnostics. -/
@@ -122,10 +133,21 @@ def clientSignature (d : Proc) : Proc := Id.run do
   let rename := fun n => names.getD n n
   let args := d.args.map fun s => {s with
     name := rename s.name, location := none, origins := s.origins.map (·.map rename)
-    binding := s.binding.map fun | .value n => .value (rename n) | .result n => .result (rename n)}
+    binding := s.binding.map fun
+      | .value n => .value (rename n) | .edit n => .edit (rename n) | .result n => .result (rename n)}
   return {d with
     origin, location := origin, sourceSlots := [], args, yes := d.yes.map rename, no := d.no.map rename
     valueInputs := d.valueInputs.map rename, stagedResults := d.stagedResults.map rename}
+
+/-- Complement of the normalized admission key for a restored source body.
+    Frame facts come from the memo. Include locations erased below and the
+    final privacy and fault refinements. Refresh can renumber byte literals. -/
+def Body.details? (b : Body) : Option Json := do
+  let ⟨d,_,_,_,_,excluded⟩ := b
+  guard (!d.locals.any (·.byteLiteral.isSome))
+  return Json.arr #[toJson d.location, toJson d.sourceSlots, toJson d.isPrivate,
+    toJson excluded, toJson (d.tabulate.map (·.location)),
+    toJson ((d.args ++ d.locals).map (·.location)), toJson (d.body.map (·.location))]
 
 private def logical (k : Admission.Inputs) : Json :=
   let fields := fun (ss : List Slot) => ss.map fun s => {s with location := none}
@@ -133,20 +155,32 @@ private def logical (k : Admission.Inputs) : Json :=
     location := "", sourceSlots := [], args := fields d.args, locals := fields d.locals
     body := d.body.map fun (l : Core.Line) => {l with location := ""}
     tabulate := d.tabulate.map fun (t : TableSpec) => {t with location := ""}}
-  toJson {k with
+  let key := toJson {k with
     decl := decl k.decl, body := decl k.body
     calls := k.calls.map fun (d,b) => (decl (clientSignature d),b)
     records := k.records.map fun (r : Record) => {r with fields := r.fields.map fun (f : Field) => {f with location := none}}}
+  -- Both normalized procedures are objects. Null denotes an exact copy of decl.
+  if (key.getObjVal? "body").toOption == (key.getObjVal? "decl").toOption then
+    key.setObjVal! "body" .null
+  else key
 
-structure Product where
+structure MemberReads where
+  calls : List String
+  records : List String
+  deriving ToJson
+
+structure AdmissionReport where
   image : Unit
-  cache : List (String × Previous)
+  dependencies : List (String × MemberReads)
   checked : List String
   reused : List String
   reads : List String
   applications : List (String × List Ty)
   overrides : List (String × Option Ty)
   deriving ToJson
+
+structure Product extends AdmissionReport where
+  cache : List (String × Previous)
 
 /-- Include actual selections through a generic, including a private implementation
     whose obligation or effects can change independently of the method header. -/
@@ -179,17 +213,22 @@ private def reads (p : Checked) (members : List Member) :
       unless site.types.isEmpty do applications := applications.insert (site.name,site.types)
   return (names.toList, applications.toList, overrides.toList)
 
-private def describeMember (p : Checked) (dependencies : List Unit) (names : List String) :
-    Result (Proc → CheckedProc → Bool → List Requirements.Use → Member) := do
+def publicationGraph (p : Checked) : Result Checked := do
   -- Close concrete call paths through generic methods before publishing
   -- grants and worker permissions. An object-only caller cannot recover a
   -- missing provider edge from the optional body or optimization summary.
   -- A generic body may allocate a resident passed only as a type argument.
   let pools := p.records.any (·.allocator.isSome)
-  let graph ← if p.methods.isEmpty && !pools then pure p else do
+  if p.methods.isEmpty && !pools then pure p else do
     let instances ← p.methodInstances (visitOrdinary := pools)
     let (selected, _, _) ← AdmissionInstances.prepare p instances (p.procs.map (·.decl))
     pure selected
+
+abbrev DescribeMember := Proc → CheckedProc → Bool → List Requirements.Use → Member
+
+def describeMember (p : Checked) (dependencies : List Unit) (names : List String) :
+    Result DescribeMember := do
+  let graph ← publicationGraph p
   let byName := graph.proceduresByName
   let inputs := InputPlan.analyze graph
   let known := Std.HashMap.ofList <| (dependencies.flatMap (·.members)).filterMap fun m => m.effects.map (m.signature.name,·)
@@ -207,35 +246,54 @@ private def describeMember (p : Checked) (dependencies : List Unit) (names : Lis
     let signature := {Admission.header source with location := source.location}
     let bits := env.getD n 0
     let retained := inputs.getD n []
-    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]!,faulty.blocked.contains n,
+    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]! retained,faulty.blocked.contains n,
       bits.testBit 0,bankWrites.getD n [],
       bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,origins.getD n []⟩
     return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.published n abi.symbol),
             retained,requirements,calls := calls q,mayFault := abi.mayFault,workerSafe := abi.workerSafe}
 
-def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
-    (previous : List (String × Previous)) (origins : Std.HashMap String String := {})
-    (hidden : Std.HashSet String := {})
-    (refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun p _ => pure p) : Result Product := do
-  let dependencies := [← coalesce dependencies]
-  let (source,headers) ← Frontend.packageDeclarations modules (dependencies.flatMap (·.headers))
-  let program := if origins.isEmpty then source.program else
-    {source.program with procs := source.program.procs.map fun p => {p with linkageOrigin := origins[p.name]?}}
-  let deps ← imported dependencies
-  let saved := Std.HashMap.ofList previous
-  let memo : Admission.Memo := {package := identity, refine, restore := fun key calls => do
+def admissionProgram (program : Program) (origins : Std.HashMap String String)
+    (edits : Std.HashMap String (List Nat)) :=
+  if origins.isEmpty then program else
+    {program with procs := program.procs.map fun p =>
+      let args := match edits[p.name]? with
+        | none => p.args
+        | some positions =>
+          let slots := positions.foldl (fun (args : Array Slot) i =>
+            args.modify i fun s => {s with binding := some (.edit s.name)}) p.args.toArray
+          slots.toList
+      {p with linkageOrigin := origins[p.name]?, args}}
+
+def packageMemo (identity : String) (saved : Std.HashMap String Previous)
+    (refine : CheckedProc → Std.HashSet String → Result CheckedProc) : Admission.Memo :=
+  {package := identity, refine, restore := fun key calls => do
     let old ← saved[key.decl.name]?
     guard (old.key == logical key)
     return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}
+
+def publishRow (describe : DescribeMember) (hidden : Std.HashSet String)
+    (requirements : Requirements.Table) (row : Admission.Row) : Member :=
+  let m := row.member
+  let entry := describe m.signature m.checked m.withoutRefusal (requirements.getD m.signature.name [])
+  if hidden.contains m.signature.name then
+    {entry with signature := {entry.signature with isPrivate := true},
+                body := entry.body.map fun b => {b with decl := {b.decl with isPrivate := true}}}
+  else entry
+
+def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
+    (previous : List (String × Previous)) (origins : Std.HashMap String String := {})
+    (hidden : Std.HashSet String := {})
+    (refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun p _ => pure p)
+    (edits : Std.HashMap String (List Nat) := {}) : Result Product := do
+  let dependencies := [← coalesce dependencies]
+  let (source,headers) ← Frontend.packageDeclarations modules (dependencies.flatMap (·.headers))
+  let program := admissionProgram source.program origins edits
+  let deps ← imported dependencies
+  let saved := Std.HashMap.ofList previous
+  let memo := packageMemo identity saved refine
   (← Core.checkPackage program deps memo fun p requirements rows slices => show Result Product from do
     let describe ← describeMember p dependencies (rows.map (·.member.signature.name))
-    let members := rows.map fun row =>
-      let m := row.member
-      let entry := describe m.signature m.checked m.withoutRefusal (requirements.getD m.signature.name [])
-      if hidden.contains m.signature.name then
-        {entry with signature := {entry.signature with isPrivate := true},
-                    body := entry.body.map fun b => {b with decl := {b.decl with isPrivate := true}}}
-      else entry
+    let members := rows.map (publishRow describe hidden requirements)
     let own := Std.HashSet.ofList (headers.filterMap (·.file))
     let methods := p.methods.filterMap fun (name, row) => Id.run do
       let old := deps.methods.lookup name
@@ -248,10 +306,15 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
     let image := {headers, slices, members, methods, residents, records := p.records.filter (own.contains ·.origin)}
     let cache := rows.map fun row =>
       let q := row.member.checked
-      (q.decl.name, (⟨logical row.inputs,q.unwind,q.occupied,q.implicitForgets⟩ : Previous))
+      let key := if row.reused then saved[row.inputs.decl.name]!.key else logical row.inputs
+      (q.decl.name, (⟨key,q.unwind,q.occupied,q.implicitForgets⟩ : Previous))
+    let dependencies := rows.map fun row =>
+      (row.member.checked.decl.name, {
+        calls := row.inputs.calls.map (·.1.name)
+        records := row.inputs.records.map (·.name) : MemberReads})
     let (reads, applications, overrides) ← reads p members
     return {
-      image, cache, reads, applications, overrides, checked := (rows.filter (!·.reused)).map (·.member.signature.name),
+      image, cache, dependencies, reads, applications, overrides, checked := (rows.filter (!·.reused)).map (·.member.signature.name),
       reused := (rows.filter (·.reused)).map (·.member.signature.name)})
 
 def link (units : List Unit) : Result Checked := do

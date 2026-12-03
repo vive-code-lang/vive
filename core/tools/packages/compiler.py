@@ -7,8 +7,8 @@ import subprocess
 from manifest import encode
 
 
-def execute(argv):
-    run = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+def execute(argv, *, stdin=None):
+    run = subprocess.run(argv, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if run.returncode:
         raise ValueError(run.stderr.strip() or run.stdout.strip() or f"{argv[0]} failed")
 

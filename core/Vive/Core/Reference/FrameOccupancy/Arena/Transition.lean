@@ -34,8 +34,8 @@ def Signature (rs : List Record) (d : Proc) (row : Facts) (t : Ty) : Operation �
 instance : Decidable (Signature rs d row t op) := by cases op <;> unfold Signature <;> infer_instance
 
 def effects (row : Facts) (t : Ty) : Operation → Edges
-  | .prepare p _ => ⟨row.set! p (.data .opaque),some row⟩
-  | .claim i _ _ => ⟨row.set! i (.data .scalar),some row⟩
+  | .prepare p _ => ⟨row.set! p (.data (.pool t)),some row⟩
+  | .claim i _ _ => ⟨row.set! i (.data .word),some row⟩
   | .fill _ ticket item => ⟨(row.set! ticket .vacant).set! item .vacant,none⟩
   | .cancel _ ticket => ⟨row.set! ticket .vacant,none⟩
   | .finish dst src => ⟨(row.set! src .vacant).set! dst (.data (.indexed t)),none⟩
@@ -106,7 +106,7 @@ theorem transfer (seen : Matches rs args row s) (typed : Signature rs d row t op
         bind,Except.bind,pure,Except.pure,Except.ok.injEq] at done <;> subst out
       · exact ⟨⟨_,rfl,seen⟩,valid,Balance.lift (Ownership.refused h) stayed⟩
       · obtain ⟨room,empty⟩ := free seen typed.1
-        exact ⟨seen.put _ (Fact.stored .opaque),valid.fresh _,fresh room empty h⟩
+        exact ⟨seen.put _ (Fact.stored .pool),valid.fresh _,fresh room empty h⟩
   case' claim lookup root => skip
   case' finish lookup root _ => skip
   case' fill lookup token => have root := token.parent

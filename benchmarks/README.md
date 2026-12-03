@@ -29,6 +29,17 @@ The `run` table reports median time in ns/byte for each implementation. Its `aft
 
 Pass the same names, quoted patterns or area flags to `check`, `run` or `prepare`. A pattern combined with `--area` searches that area's default cases. With no selection arguments, the runner uses the default suite. For `--built` or `--prepared`, the selection is limited to cases saved in that directory.
 
+## Fetch application inputs
+
+The default suite includes procedures from the [FFmpeg](https://github.com/vive-code-lang/ffmpeg) and [DefraDB](https://github.com/vive-code-lang/defradb) projects. To build these cases in a fresh Vive checkout, fetch the [pinned revisions](inputs.py) from the repository root. You can request either project individually.
+
+```sh
+./benchmarks/bench inputs ffmpeg defradb
+./benchmarks/bench check --area ffmpeg --area defradb --out "$bench_dir/applications"
+```
+
+The first command uses Git to populate `ports/ffmpeg` and `ports/defradb` from their respective projects. Only the application source subtrees are checked out. Run it again after updating Vive to apply any new pins. If a change conflicts with a local edit, move the edited directory aside and retry. The `applications` field in the prepared manifest and the verification and timing reports gives each source revision and whether its tracked files have local edits. The build and timing commands use local files, so a prepared directory can run offline on another host. The `core`, `stdlib` and `surface` native cases have their inputs in this checkout.
+
 ## Compare alternatives
 
 To measure the effect of Vive's loop lowering on the byte sum, export the same source twice. The `before` export uses the default compiler passes, and the `after` export disables loop lowering. Clang compiles both generated C files with the same host flags. For a revision comparison, replace the two `.` arguments with paths to the baseline and candidate checkouts and omit `--after-without loop-lowering`. The runner takes the workload from the checkout where you invoke it and the compiler and runtime from each selected revision. [Optimizer guide](../core/tools/optimizer.md)
@@ -42,6 +53,15 @@ To measure the effect of Vive's loop lowering on the byte sum, export the same s
 ```
 
 `compare` takes the cases common to all supplied reports. For this example, **slower** means disabling the pass costs at least a factor of 1.05 in each run, with both intervals entirely above 1. **Faster** requires each median ratio to be at most 1/1.05 and both intervals below 1. **Mixed** means runs qualify in opposite directions. **Unresolved** covers the remaining results. Use `--baseline cpp` or `--baseline rust` to compare languages. [Classification rules](comparison.py)
+
+To compare installed wheels, pass the Python executable from each trusted environment.
+Either side can also be a source checkout.
+
+```sh
+./benchmarks/bench run opt-byte-range-sum --before /path/to/baseline/bin/python --after /path/to/candidate/bin/python --out "$bench_dir/wheels"
+```
+
+The compiler and runtime come from each installation. Both compile the same workload and its explicit source imports. The report records the full wheel version, including any development build ID. A development wheel's revision names its base commit. Wheel comparisons skip the compiler build. Some historical workload generators still need Lean.
 
 The default screen uses eight blocks and targets 1 ms for the fastest implementation in each sample. Increase `--blocks` or `--sample-ms` when variation obscures the effect. On Linux, `--cpu` selects a logical CPU. To compare two hosts, copy the directory from `prepare` and compile it on each host with `--prepared`. Use `--built` for repeats with the same local products. Regenerate the portable inputs after changing a compiler, source or fixture. Recompile when changing native tools or flags. [Build stages](build.py)
 

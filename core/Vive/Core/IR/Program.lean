@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.IR
+import Vive.Core.IR.Cleanup
 
 namespace Vive.Core
 
@@ -7,46 +8,6 @@ def Proc.withoutRefusal (d : Proc) (code : Array Instr) : Bool :=
   match d.nativeLeaf with
   | some (.linked call) => call.withoutRefusal
   | _ => !code.isEmpty && !code.any (fun i => i matches .ret false)
-
-/-- One small frame fits in a word. Larger frames share their unchanged
-    machine-word chunks across control-flow edges and point queries. -/
-inductive Occupancy where
-  | narrow (bits : Nat)
-  | wide (words : Std.TreeMap Nat UInt64)
-  deriving Inhabited
-
-def Occupancy.contains : Occupancy → Nat → Bool
-  | .narrow bits, i => bits.testBit i
-  | .wide words, i => ((words.getD (i/64) 0) &&& (1 <<< (i%64).toUInt64)) != 0
-
-def Occupancy.set (slots : Occupancy) (i : Nat) (present : Bool) : Occupancy :=
-  if slots.contains i == present then slots else match slots with
-    | .narrow bits => .narrow (bits ^^^ (1 <<< i))
-    | .wide words =>
-      let atWord := i/64
-      let bits := words.getD atWord 0 ^^^ (1 <<< (i%64).toUInt64)
-      .wide (if bits == 0 then words.erase atWord else words.insert atWord bits)
-
-def Occupancy.mask : Occupancy → Nat
-  | .narrow n => n
-  | .wide words => words.foldl (fun n i w => n ||| (w.toNat <<< (64*i))) 0
-
-instance : Repr Occupancy := ⟨fun occ n => reprPrec occ.mask n⟩
-
-/-- The declaration fixes destructor order once. Each instruction supplies
-    the state of the owning homes in that order, including open partitions. -/
-inductive Cleanup where
-  | masks (order : List Nat) (rows : Array Occupancy)
-  | explicit (rows : Array (List Nat))
-  deriving Inhabited, Repr
-
-def Cleanup.at? : Cleanup → Nat → Option (List Nat)
-  | .explicit rows,pc => rows[pc]?
-  | .masks order rows,pc => rows[pc]?.map fun bits => order.filter bits.contains
-
-def Cleanup.rows : Cleanup → Array (List Nat)
-  | .explicit rows => rows
-  | .masks order bits => bits.map fun row => order.filter row.contains
 
 structure CheckedProc where
   decl : Proc

@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Iteration.Programs
+import Vive.Compiler.Correspondence.Iteration.Cells.Order
 import ViveProofs.Surface.Frontend
+import ViveProofs.Traversal.Bytes
 
 /-! # Serial range traversal
 
@@ -10,7 +12,38 @@ import ViveProofs.Surface.Frontend
     The declaration-level count includes each recorded site once, even in
     a recursive worker or nested loop. Execution may visit it repeatedly.
     A range entered at `first` and exhausted at `limit` has `limit - first`
-    visits, with natural subtraction saturating at zero. -/
+    visits, with natural subtraction saturating at zero. A framed loop
+    takes a separate step to bind the item after each successful test.
+    Inspect `positions .guard` for the entered positions, `positions .binder`
+    for deliveries and `Mark.received` for their operands and values.
+    A `table.rows[key]` loop selects the literal payload between the
+    two offsets at `key` and `key + 1`. Apply `Valid.rowPrefix` or
+    `Valid.rowExact` to the marks returned with its range certificate.
+    `Valid.authoredRow` identifies this slice with the decoded line at
+    the same key in the lexical table declaration. `Chain.rejected`
+    identifies absence of an endpoint.
+
+    At a call with a one-byte window, `Frame.Order.Performs.cell`
+    identifies its child descriptor and the worker history. For an
+    ordinary worker `Performs.parent` follows the saved parent back to
+    the caller. `Reference.Machine.leave_window` also identifies the
+    memory resumed after either worker return.
+
+    Use `Iteration.certifyCalls` with the selected worker name to
+    observe a range at the moment its callback returns. The reader
+    checks that each continuing lap passes through one such invocation.
+    `CallRange.returned` relates the receipt indices to the actual
+    returned-call events in order. `Valid.callPrefix` and
+    `Valid.callExact` select an activation from that history.
+
+    `Cells.certify` connects those visits to a writable byte view and
+    the caller’s original `first` and `count` arguments. The designated
+    callee receives its key and a one-byte loan at that position. When
+    the parent length fits in a word, `Cells.Certificate.returned`
+    identifies each activation’s consecutive keys starting at `first`,
+    bounded by `count` and the available bytes. Exhaustion accounts for
+    all `count` calls. The [client replay](../checks/TraversalCalls.lean)
+    checks the supplied byte walker and three altered callers. -/
 
 namespace ViveProofs.Traversal
 open Vive.Core Reference Vive.Compiler.Correspondence
@@ -35,17 +68,21 @@ theorem worker (t : Surface.Selected input src catalog root) (table : SummaryTab
     of its activation. A false guard proves exhaustion. A break, return,
     refusal or a prefix cut short may leave an unvisited suffix. -/
 structure Enumerates (marks : List Mark) : Prop where
-  ordered : ∀ pre lo hi xs post, marks = pre ++ .begin lo hi :: xs ++ post → xs.all Mark.lap →
-    indices xs = List.range' lo (indices xs).length ∧ (indices xs).length ≤ hi-lo
-  exhausted : ∀ pre lo hi xs post, marks = pre ++ .begin lo hi :: xs ++ .exhausted :: post → xs.all Mark.lap →
-    indices xs = List.range' lo (hi-lo)
+  ordered : ∀ moment pre lo hi xs post, marks = pre ++ .begin lo hi :: xs ++ post → xs.all Mark.lap →
+    positions moment xs = List.range' lo (positions moment xs).length ∧ (positions moment xs).length ≤ hi-lo
+  exhausted : ∀ moment pre lo hi xs post, marks = pre ++ .begin lo hi :: xs ++ .exhausted :: post → xs.all Mark.lap →
+    positions moment xs = List.range' lo (hi-lo)
+
+  delivered : ∀ i src w, .received i src w ∈ marks → Input.at src i = some w
 
 theorem enumerates (path : Chain initial marks final) : Enumerates marks := by
   constructor
-  · rintro pre lo hi xs post rfl part
-    exact path.ordered part
-  · rintro pre lo hi xs post rfl part
-    exact path.exactly part
+  · rintro moment pre lo hi xs post rfl part
+    exact path.ordered part moment
+  · rintro moment pre lo hi xs post rfl part
+    exact path.exactly part moment
+  · intro i src w h
+    exact path.received h
 
 /-- For each loop in the worker, the *same* primitive effects, prepared
     calls and exit outcomes seen by Reference have the ordered index law.
@@ -58,7 +95,7 @@ theorem returned (covered : Covered ctx graph q authored n) (sites : 0 < n)
       ∃ pc i events, Frame.Order.Actual graph q policy (entrySlots q args) pc slots events ∧
         p.script.forms[i]? = some (.halt ok) ∧
         ∀ loop ∈ p.script.counts, ∃ r marks, resolve p.script loop = .ok r ∧
-          Records r p q.decl policy (entrySlots q args) i slots events marks ∧ Enumerates marks := by
+          Valid r p (entrySlots q args).size ∧ Records r p q.decl policy (entrySlots q args) i slots events marks ∧ Enumerates marks := by
   obtain ⟨p,rfl,same,order,size,proofs⟩ := covered.schedule sites
   obtain ⟨pc,i,events,physical,source,exit_⟩ := order.returned arity run
   refine ⟨p,rfl,same,size,pc,i,events,physical,exit_,?_⟩
@@ -68,6 +105,6 @@ theorem returned (covered : Covered ctx graph q authored n) (sites : 0 < n)
   have width : (entrySlots q args).size = q.decl.slots.length := by simp [entrySlots,Proc.slots,arity]
   rw [←width] at proof
   obtain ⟨_,walk⟩ := proof.follows trace
-  exact ⟨r,marks,issued,trace,enumerates walk⟩
+  exact ⟨r,marks,issued,proof,trace,enumerates walk⟩
 
 end ViveProofs.Traversal

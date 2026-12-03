@@ -1,0 +1,124 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Receipts.Header
+
+/-! Rebuilding a colocated host or a separate wrapper from the
+    initial recipe's reads, including its optional inline header. -/
+namespace ViveProofs.Packages.Receipts
+open Vive.Core Vive.Compiler.Package
+open HostRecipe (root)
+
+variable {l r : Placement} {u : UnitReads} {e : Export} {v : Recipe} {o : RecipeOptions}
+
+structure Host (l r : Placement) (e : Export) (u : UnitReads) : Prop where
+  binding : root l e = root r e
+  policy : Policy l r (root l e)
+  installed : (source l (root l e)).decl.nativeLeaf.isSome → (l.facts.read (root l e)).effects = (r.facts.read (root l e)).effects
+  inline : e.headerInline → Header l r e u
+
+private def observation (l : Placement) (n : String) :=
+  if !l.boundaries.contains n then packed l n else (l.facts.read n).body
+
+private def provided (l : Placement) (n : String) :=
+  if (observation l n).decl.nativeLeaf.isSome then [(n,(l.facts.read n).effects)] else []
+
+private structure Seen (l r : Placement) (n : String) : Prop where
+  cut : l.boundaries.contains n = r.boundaries.contains n
+  body : observation l n = observation r n
+  effects : provided l n = provided r n
+  owner : owner l n = owner r n
+
+private theorem seen (inputs : Inputs l r u) (site : Host l r e u) (ctx : Context l r)
+    (hit : if l.boundaries.contains (root l e) then root l e ∈ u.boundaries else root l e ∈ u.bodies) :
+    Seen l r (root l e) := by
+  let n := root l e
+  by_cases boundary : l.boundaries.contains (root l e)
+  · rw [if_pos boundary] at hit
+    have place := inputs.shared _ (.inr hit)
+    have ⟨used,summary⟩ := Prod.mk.inj (inputs.contacts _ hit)
+    refine ⟨place,?_,?_,(inputs.arguments ctx (.inr hit)).2⟩ <;>
+      simp [provided,observation,←place,boundary,used,summary]
+  · rw [if_neg boundary] at hit
+    have place := inputs.shared _ (.inl hit)
+    have copy := inputs.bodies _ hit
+    have read : observation l n = packed l n := by simp [n,observation,boundary]
+    have same : observation l (root l e) = observation r (root l e) := by simp [observation,←place,boundary,copy]
+    refine ⟨place,same,?_,(inputs.arguments ctx (.inl hit)).2⟩
+    unfold provided
+    rw [←same]
+    split
+    · rename_i local_
+      rw [read] at local_
+      rw [site.installed local_]
+    · rfl
+
+private theorem Seen.method (h : Seen l r (root l e)) (bound : root l e = root r e) :
+    l.hostDefinition e = r.hostDefinition e := by
+  have method (l : Placement) : l.hostDefinition e =
+      (!e.headerInline && !l.boundaries.contains (root l e) && (observation l (root l e)).decl.nativeLeaf.isNone) := by
+    unfold Placement.hostDefinition observation
+    simp only [root]
+    cases l.boundaries.contains (l.workers.exportRoot e) <;> simp [packed,source,Body.pack]
+  rw [method,method,←bound,h.cut,h.body]
+
+private theorem Seen.wrapper (h : Seen l r (root l e)) (ctx : Context l r) (site : Host l r e u)
+    (header : l.inlineBodies e = r.inlineBodies e) : buildWrapper l o e = buildWrapper r o e := by
+  let n := l.workers.exportRoot e
+  have key : r.workers.exportRoot e = n := site.binding.symm
+  have owned : l.workers.byName[n]!.decl.args.head?.any (·.ty == .owner) =
+      r.workers.byName[n]!.decl.args.head?.any (·.ty == .owner) := h.owner
+  have use : l.convention.runtime n = r.convention.runtime n := site.policy.runtime
+  have cut : l.boundaries.contains n = r.boundaries.contains n := h.cut
+  have body : observation l n = observation r n := h.body
+  have effects : provided l n = provided r n := h.effects
+  unfold provided at effects
+  unfold observation packed source at effects body
+  unfold buildWrapper
+  dsimp only
+  simp only [key]
+  unfold n at *
+  simp only [effects]
+  simp only [body]
+  simp only [header,ctx.includes,owned,use,cut]
+
+private theorem host' (ran : buildHost l o e = .ok (v,u)) (ctx : Context l r) (inputs : Inputs l r u)
+    (site : Host l r e u) (direct : l.hostDefinition e)
+    (op : Optimization l r o (root l e) u) : buildHost r o e = .ok (v,u) := by
+  have decl : r.workers.exportRoot e = l.workers.exportRoot e := site.binding.symm
+  have runtime : l.convention.runtime (l.workers.exportRoot e) = r.convention.runtime (l.workers.exportRoot e) := site.policy.runtime
+  have first := ran
+  unfold buildHost at first
+  simp only [direct,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at first
+  obtain ⟨⟨w,uses⟩,body,done⟩ := Result.bind_ok first
+  have same : uses = u := congrArg Prod.snd (Except.ok.inj done)
+  subst uses
+  have mem := root_read body
+  have next := worker body ctx inputs site.policy op
+  have defn : l.workers.byName[l.workers.exportRoot e]!.decl = r.workers.byName[l.workers.exportRoot e]!.decl :=
+    declaration (inputs.bodies _ mem)
+  have choice := inputs.shared _ (.inl mem)
+  have active : r.hostDefinition e = true := by
+    unfold Placement.hostDefinition at direct ⊢
+    simp only [decl,←defn,←choice]
+    exact direct
+  rw [←ran]
+  unfold buildHost
+  simp only [active,direct,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind,decl,next,body,runtime,defn]
+
+theorem host (ran : buildHost l o e = .ok (v,u)) (ctx : Context l r) (inputs : Inputs l r u)
+    (site : Host l r e u) (optimized : l.hostDefinition e → Optimization l r o (root l e) u) :
+    buildHost r o e = .ok (v,u) := by
+  by_cases direct : l.hostDefinition e
+  · exact host' ran ctx inputs site direct (optimized direct)
+  · have cert := HostRecipe.built ran
+    have wrapper := cert.contents
+    rw [if_neg direct] at wrapper
+    have witness := seen inputs site ctx (leaves wrapper cert.header site.inline)
+    have choice := witness.method site.binding
+    have body := header wrapper cert.header ctx inputs site.binding site.inline
+    have value := witness.wrapper (o := o) ctx site ((HostRecipe.header_iff.mpr cert.header).trans body.symm)
+    rw [←ran]
+    unfold buildHost
+    have off : l.hostDefinition e = false := by simpa using direct
+    simp only [←choice,off,Bool.not_false,Bool.false_eq_true,↓reduceIte,value]
+
+end ViveProofs.Packages.Receipts

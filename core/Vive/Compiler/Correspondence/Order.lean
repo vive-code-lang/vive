@@ -13,7 +13,7 @@ structure Program where
   script : Script
   context : Selection.Context
   graph : Checked
-  schedule : Schedule script context
+  schedule : Schedule script context graph
 
 def Program.read (p : Program) (i : Nat) := p.schedule.code[i]?
 

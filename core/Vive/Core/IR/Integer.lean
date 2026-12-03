@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Decimal
 import Vive.Core.IR.Word
 import Vive.Core.Result
 
@@ -51,8 +52,8 @@ def spelling (d : IntDomain) :=
 
 def parseRange (args : List String) : Result IntDomain := do
   let a :: b :: rest := args | throw "expected range<low,high> or range<low,high,storage>"
-  let some lo := a.toInt? | throw "expected a decimal lower bound"
-  let some hi := b.toInt? | throw "expected a decimal upper bound"
+  let some lo := decimalInt? a | throw "expected a decimal lower bound"
+  let some hi := decimalInt? b | throw "expected a decimal upper bound"
   if hi < lo then throw "empty integer range"
   let reps ← match rest with
     | [] => pure ([.u8,.u16,.u32,.u64].map (IntRep.mk (lo < 0)))

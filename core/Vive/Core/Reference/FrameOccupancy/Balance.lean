@@ -6,7 +6,7 @@ import Vive.Core.Reference.FrameOccupancy.StorageBalance
 namespace Vive.Core.Reference.Ownership
 open FrameOccupancy.Composition
 
-private theorem projections (seen : Matches rs args row s) (guard : safeOp rs row op)
+theorem projections (seen : Matches rs args row s) (guard : safeOp rs row op)
     (raw : runOp policy s m op = .ok out) (known : projection rs row typed op = some edges) :
     Step s m out := by
   cases op <;> try contradiction
@@ -16,7 +16,7 @@ private theorem projections (seen : Matches rs args row s) (guard : safeOp rs ro
     obtain ⟨v,read,done⟩ := Result.bind_ok raw
     cases v <;> cases done
     · exact unchanged _ _
-    · exact trivialWrite seen guard (fun a => omitted a (seen.scalar ‹_› read) ‹_›)
+    · exact trivialWrite seen guard (fun a => omitted a (seen.scalar read) ‹_›)
   case borrow =>
     obtain ⟨_,_,done⟩ := Result.bind_ok raw
     cases done
@@ -32,16 +32,27 @@ private theorem projections (seen : Matches rs args row s) (guard : safeOp rs ro
       · exact trivialWrite seen guard (by simp)
       · exact unchanged _ _
 
-private theorem products (seen : Matches rs args row s) (guard : safeOp rs row op)
+def ProductPorts (s : Slots) : Op → Prop
+  | .pack dst ids | .inject dst _ ids => ids.Nodup ∧ Room s dst
+  | .unpack src ids | .caseOf src _ ids _ => (src::ids).Nodup ∧ ∀ i ∈ ids, Room s i
+  | _ => True
+
+private theorem product_ports (seen : Matches rs args row s) (guard : safeOp rs row op) : ProductPorts s op := by
+  cases op <;> try trivial
+  all_goals
+    obtain ⟨uniq,clean⟩ := Bool.and_eq_true_iff.mp guard
+    refine ⟨of_decide_eq_true uniq,?_⟩
+    first | exact room seen clean | exact fun i hit => room seen (List.all_eq_true.mp clean i hit)
+
+theorem products (seen : Matches rs args row s) (guard : ProductPorts s op)
     (raw : runOp policy s m op = .ok out) (known : aggregate rs row typed op = some edges) :
     Step s m out := by
   cases op <;> try contradiction
   case pack dst ids | inject dst _ ids =>
     obtain ⟨vs,read,done⟩ := Result.bind_ok raw
     cases done
-    obtain ⟨uniq,clean⟩ := Bool.and_eq_true_iff.mp guard
-    exact preserved fun a => a.pack read (of_decide_eq_true uniq) (within seen clean)
-      (omitted a (seen.slot dst) clean) (by simp)
+    obtain ⟨uniq,clean⟩ := guard
+    exact preserved fun a => a.pack read uniq clean.1 (clean.2 a) (by simp)
   case unpack src ids =>
     simp only [aggregate] at known
     split at known <;> try contradiction
@@ -50,9 +61,9 @@ private theorem products (seen : Matches rs args row s) (guard : safeOp rs row o
     obtain ⟨v,read,done⟩ := Result.bind_ok raw
     cases seen.value (shape := .product ts) (.inr kind) read
     cases done
-    obtain ⟨uniq,clean⟩ := Bool.and_eq_true_iff.mp guard
-    exact preserved fun a => a.unpack (source_slot read) (by simp) (of_decide_eq_true uniq) (by omega)
-      (fun i hit => ⟨within seen (List.all_eq_true.mp clean i hit),omitted a (seen.slot i) (List.all_eq_true.mp clean i hit)⟩)
+    obtain ⟨uniq,clean⟩ := guard
+    exact preserved fun a => a.unpack (source_slot read) (by simp) uniq (by omega)
+      (fun i hit => ⟨(clean i hit).1,(clean i hit).2 a⟩)
   case caseOf src tag ids borrowed =>
     cases borrowed <;> try contradiction
     simp only [aggregate] at known
@@ -74,11 +85,11 @@ private theorem products (seen : Matches rs args row s) (guard : safeOp rs row o
       rw [eq,member] at alt
       cases alt
       cases body
-      obtain ⟨uniq,clean⟩ := Bool.and_eq_true_iff.mp guard
-      exact preserved fun a => a.unpack (source_slot held) (by simp) (of_decide_eq_true uniq) (by omega)
-        (fun i hit => ⟨within seen (List.all_eq_true.mp clean i hit),omitted a (seen.slot i) (List.all_eq_true.mp clean i hit)⟩)
+      obtain ⟨uniq,clean⟩ := guard
+      exact preserved fun a => a.unpack (source_slot held) (by simp) uniq (by omega)
+        (fun i hit => ⟨(clean i hit).1,(clean i hit).2 a⟩)
 
-private theorem return_octets (seen : Matches rs args row s)
+theorem return_octets (seen : Matches rs args row s)
     (raw : runOp policy s m op = .ok out) (known : octets row op = some edges) :
     Step s m out := by
   cases op <;> try contradiction
@@ -131,7 +142,7 @@ theorem primitive_balance (seen : Matches rs args row s) (guard : safeOp rs row 
   rcases chose h with h | h
   · exact projections seen guard raw h
   rcases chose h with h | h
-  · exact products seen guard raw h
+  · exact products seen (product_ports seen guard) raw h
   rcases chose h with h | h
   · exact storage_balance seen guard raw h
   rcases chose h with h | h

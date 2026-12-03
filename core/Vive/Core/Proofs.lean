@@ -1,4 +1,5 @@
 import Vive.ControlFlow.LoopEntry
+import Vive.Core.Instantiation.ReachProof
 import Vive.IEEE.SqrtBounds
 import Vive.Core.CursorReference
 import Vive.Core.ExclusiveSliceBounds
@@ -62,6 +63,8 @@ import Vive.Core.Disposal.InstanceReach
 import Vive.Core.Reference.ReleaseProof
 import Vive.Core.Reference.ReturnInventory
 import Vive.Core.Reference.WorkerExecution
+import Vive.Core.Reference.Typing.Fault
+import Vive.Core.Reference.Provider.Calls.Check
 import Vive.Core.Reference.FrameOccupancy.Certificate
 import Vive.Core.Reference.FrameOccupancy.Return
 import Vive.Core.Reference.FrameOccupancy.Composition
@@ -69,9 +72,11 @@ import Vive.Core.Reference.DequeRead
 import Vive.Core.Reference.FrameOccupancy.Lifetime
 import Vive.Core.Reference.FrameOccupancy.Backing
 import Vive.Core.Reference.Interleaving.UnwindProof
+import Vive.Core.Reference.Interleaving.Authority
+import Vive.Core.Reference.Library.Protocols
 import Vive.Core.Reference.Interleaving.Serial
 import Vive.Core.Reference.FrameOccupancy.Arena.Execution
-import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Serial
+import Vive.Core.Reference.FrameOccupancy.Arena.Scoped
 import Vive.Core.Reference.FrameOccupancy.Arena.Persistence
 import Vive.Core.Reference.FrameOccupancy.Arena.Explore
 import Vive.Core.Reference.FrameOccupancy.Arena.Grants
@@ -91,6 +96,13 @@ import Vive.Core.Optimize.ElisionProof
 import Vive.Core.Effects.Execution
 import Vive.Core.Reference.Provider
 import Vive.Core.Reference.Interleaving.Projected
+import Vive.Core.Reference.Interleaving.CallTree
+import Vive.Core.Reference.Interleaving.Runnable.Execute
+import Vive.Core.Reference.BankLifetime
+import Vive.Core.Reference.Interleaving.Waiting.Network.Completion
+import Vive.Core.Reference.OctetLifetime
+import Vive.Core.Reference.ByteOrigin
+import Vive.Core.Reference.Interleaving.Waiting
 
 /-! The full Core library builds these standalone proofs, and `Audit.lean`
 checks the axioms they use. -/

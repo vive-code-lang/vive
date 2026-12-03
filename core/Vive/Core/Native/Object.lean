@@ -63,13 +63,25 @@ partial def checks (shape : ObjectShape) (x failure : String) (depth : Nat := 0)
 
 def isView (ty : Ty) := ty matches .view .. | .slice _ | .ref _
 
+/-- An edited inline object occupies the caller's place on both exits. -/
+def edited (s : Slot) : Bool :=
+  s.live && (s.binding matches some (.edit _)) && (s.ty matches .named .. | .array ..)
+
+def address? (s : Slot) : Option (Ty × Bool) :=
+  match s.ty with
+  | .ref elem => some (elem, false)
+  | t => if edited s then some (t, true) else none
+
 def inputChecks (p : Checked) (s : Slot) (i : Nat) (failure : String) : Result (List String) := do
   unless s.live do return []
   let check := fun t x => do
     let shape ← ObjectShape.ofType p.records t
     pure (checks shape x ("return " ++ failure ++ ";"))
+  if let some (elem, _) := address? s then
+    if isInterface p elem then return []
+    return ← check elem s!"(*x{i})"
   match s.ty with
-  | .ref elem => if isInterface p elem then pure [] else check elem s!"(*x{i})"
+  | .slice .bytes => return []
   | .slice elem =>
     let body ← check elem s!"p{i}[at]"
     if body.isEmpty then return []
@@ -84,6 +96,7 @@ private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     Result (List String × List String) := do
   let roots := args.filterMap fun (s,_) => match s.ty with
+    | .slice .bytes => none
     | .view _ e | .slice e | .ref e => some e
     | .array .. | .named .. => some s.ty
     | _ => none

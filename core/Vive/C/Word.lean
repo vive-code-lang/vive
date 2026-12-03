@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.BitCount
 import Vive.Core.IR.Word
 
 namespace Vive.C
@@ -6,6 +7,10 @@ namespace Vive.C
 def word (slot : Nat → String) : Vive.Core.IR.Arg → String
   | .lit value => s!"UINT64_C({value})"
   | .reg index => slot index
+
+def countZeros (side : BitEnd) (narrow : Bool) (x : String) : String :=
+  let name := if side == .low then "vv_ctz64" else if narrow then "vv_clz64_from32" else "vv_clz64"
+  s!"{name}({x})"
 
 def compare (op : Vive.Core.IR.Cmp) (x y : String) : String :=
   x ++ (match op with | .eq => " == " | .lt => " < " | .le => " <= ") ++ y

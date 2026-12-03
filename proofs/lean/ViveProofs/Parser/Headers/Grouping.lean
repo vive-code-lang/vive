@@ -1,0 +1,62 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Headers.Start
+
+/-! Each direct input token is retained, with a comma only at a
+    spaced, top-level boundary between groups. -/
+namespace ViveProofs.Parser.Headers.Direct
+open Vive.Surface (Token)
+open Vive.Surface.Frame.Logical.Direct (consume separator completes scan)
+abbrev Context := Vive.Surface.Frame.Logical.Direct.Group
+
+def Boundary (st : Context) (prior t : Token) :=
+  st.names = true ∧ st.nesting = 0 ∧ prior.column + prior.text.length < t.column ∧ prior.text ≠ ":" ∧
+    (t.text ∈ ["edit","val","take","?"] ∨ (st.annotation ∧ Grammar.Lexical.Name t.text false))
+
+theorem separator_iff : separator st prior t ↔ Boundary st prior t := by
+  simp [separator,Boundary,Vive.Surface.Frame.Logical.Direct.mode,Grammar.Lexical.name_iff,and_assoc]
+
+def End (st : Context) (t : Token) := st.nesting = 0 ∧ t.text ∈ ["->","!","="]
+
+theorem completes_iff : completes st t.text ↔ End st t := by simp [completes,End]
+
+inductive Grouping (ts : Array Token) : Nat → Context → List Token → Nat → Prop
+  | end_ (last : ts.size ≤ i+1) : Grouping ts i st [] i
+  | clause (here : i+1 < ts.size) (end_ : End st ts[i]) : Grouping ts i st [] i
+  | next (here : i+1 < ts.size) (more : ¬End st ts[i]) (same : ¬Boundary st ts[i-1] ts[i])
+      (tail : Grouping ts (i+1) (consume st ts[i-1] ts[i]) xs j) :
+      Grouping ts i st (ts[i] :: xs) j
+  | comma (here : i+1 < ts.size) (more : ¬End st ts[i]) (split_ : Boundary st ts[i-1] ts[i])
+      (tail : Grouping ts (i+1) (consume {} ts[i-1] ts[i]) xs j) :
+      Grouping ts i st ((ts[i].toSite.token ",") :: ts[i] :: xs) j
+
+theorem grouping (ts : Array Token) (i : Nat) (st : Context) : ∃ xs j, Grouping ts i st xs j := by
+  by_cases last : ts.size ≤ i+1
+  · exact ⟨[],i,.end_ last⟩
+  have here : i+1 < ts.size := by omega
+  by_cases stop : End st ts[i]
+  · exact ⟨[],i,.clause here stop⟩
+  by_cases boundary : Boundary st ts[i-1] ts[i]
+  · obtain ⟨_,_,tail⟩ := grouping ts (i+1) (consume {} ts[i-1] ts[i])
+    exact ⟨_,_,.comma here stop boundary tail⟩
+  · obtain ⟨_,_,tail⟩ := grouping ts (i+1) (consume st ts[i-1] ts[i])
+    exact ⟨_,_,.next here stop boundary tail⟩
+termination_by ts.size - i
+
+theorem Grouping.result (h : Grouping ts i st xs j) (acc : Array Token) :
+    scan ts i st acc = (acc ++ xs.toArray,j) := by
+  induction h generalizing acc with
+  | end_ last => rw [scan,dif_neg (by omega)]; simp
+  | clause here stop => rw [scan,dif_pos here]; simp [completes_iff,stop]
+  | next here more no tail ih | comma here more no tail ih =>
+    rw [scan,dif_pos here]
+    simp only [completes_iff,more,separator_iff,no,↓reduceIte,ih,Prod.mk.injEq,and_true]
+    apply Array.toList_inj.mp
+    simp
+
+theorem Grouping.forward (h : Grouping ts i st xs j) : i ≤ j := by induction h <;> omega
+theorem Grouping.bound (h : Grouping ts i st xs j) (inside : i < ts.size) : j < ts.size := by induction h <;> omega
+
+theorem Grouping.unique (a : Grouping ts i st xs j) (b : Grouping ts i st ys k) : xs = ys ∧ j = k := by
+  simpa using (a.result #[]).symm.trans (b.result #[])
+
+end ViveProofs.Parser.Headers.Direct

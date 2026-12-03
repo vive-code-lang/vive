@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Parser
-import Vive.Source.Targets
+import Vive.Source.Selectors
 
 namespace Vive.Surface.Frame
 
@@ -57,7 +57,8 @@ def physicalArguments (callee : Callable) : Compile Bool := do
     i := i+1
   return false
 
-private def wordResults : String → Nat
+/-- Number of implicit word destinations in the logical operation spelling. -/
+def wordResults : String → Nat
   | "divmod" => 2
   | "set" | "shl" | "shr" | "clz" | "ctz" | "sext" | "sar" | "mulhi"
   | "bytes.load" | "bytes.read" | "span.load"
@@ -130,12 +131,18 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
 
 /-- A field passed as a whole input has its own formal position. Strip
     that actual's prefix before checking any deeper projection. -/
-private def permitActual (args : List String) (item : String) : Except String Core.Effects.Permit := do
+def permitActual (args : List String) (item : String) : Except String Core.Effects.Permit := do
   if let [label,path] := item.splitOn "@" then
     for (actual,i) in args.zipIdx do
       if actual.contains '.' && (path == actual || path.startsWith (actual ++ ".")) then
         return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
   Core.Effects.parsePermit args item
+
+def resolveOperands (words : List String) : Compile (List String) :=
+  let targets := Source.Targets.indices words
+  let op := words.headD ""
+  words.zipIdx.mapM fun (w, i) =>
+    if i == 0 || targets.contains i || Source.selector op i then pure w else resolveArgument w
 
 private def singleOperation (callArgs : Compile (List String)) (worker := false) : Compile (Site × List String) := do
   let start ← peek
@@ -206,11 +213,7 @@ private def singleOperation (callArgs : Compile (List String)) (worker := false)
       pure (kind :: op :: raw)
     else if (← get).logical.any (!·.qualifier.isEmpty) then Source.Targets.mapM (op :: raw) callTarget
     else pure (op :: raw)
-  let targets := Source.Targets.indices words
-  let mut out := #[]
-  for (w,i) in words.zipIdx do
-    out := out.push (← if i == 0 || targets.contains i then pure w else resolveArgument w)
-  return (start.toSite,out.toList)
+  return (start.toSite, ← resolveOperands words)
 
 /-- Read inputs are snapshots. Core sees the original storage of every
     edited or consumed place, including implicit closure arguments. -/

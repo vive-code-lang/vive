@@ -1,4 +1,0 @@
-[
-  {"function":"av_blowfish_crypt_ecb","name":"lift_blowfish","views":{"ctx":"ctx","xl":"left","xr":"right"}},
-  {"function":"av_blowfish_crypt_ecb","name":"lift_blowfish_alias","views":{"ctx":"arena@ctxAt","xl":"arena@leftAt","xr":"arena@rightAt"}}
-]

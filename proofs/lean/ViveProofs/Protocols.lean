@@ -2,6 +2,8 @@
 import Vive.Compiler.Scheduler
 import ViveProofs.Protocols.Transaction
 import ViveProofs.Protocols.Reference
+import ViveProofs.Protocols.Library
+import ViveProofs.Protocols.Native
 
 /-!
 # Linked protocols (VC-009 through VC-011)
@@ -11,9 +13,11 @@ query on a selected Core graph. Its conclusion describes the assessment's
 erased service image. The allocation and transaction histories both observe
 operations under the same schedule.
 
-For the Core Reference interpreter, `Reference.transaction_progress` concerns
-execution at a transaction instruction of the graph itself. It uses the grant
-table at the real program counter.
+For the production interpreter, `Reference.service` reads a captured file.
+`Service.history` establishes the journal and terminal grants through
+arbitrary paths of actual scheduler and provider steps. `Reference.receipt_after_lost_ack`
+identifies the unique receipt on any returned continuation of a delivered
+transaction whose acknowledgment has been lost.
 -/
 
 namespace ViveProofs.Protocols

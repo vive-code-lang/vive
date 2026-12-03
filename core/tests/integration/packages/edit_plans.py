@@ -5,9 +5,10 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+driver = Path(__file__).resolve().parents[4] / "vive"
+
 
 def build(work, stage):
-    driver = Path(__file__).resolve().parents[4] / "vive"
     result = subprocess.check_output([driver, "build", work, "--cache", work/"cache", "-o", work/f"{stage}.so"])
     return json.loads(result)
 
@@ -21,15 +22,24 @@ def value(lib, name, n):
 
 
 def shared(work):
-    (work/"vive.toml").write_text('[package]\nname="edits"\nversion="1"\n[exports]\n'
-                                  'a="vive_a"\nb="vive_b"\nother="vive_other"\n')
+    manifest = work/"vive.toml"
+    manifest.write_text('[package]\nname="edits"\nversion="1"\n[exports]\nmapped="vive_mapped"\n'
+                        'a="vive_a"\nb="vive_b"\nkeyed="vive_keyed"\n')
     source = work/"lib.vive"
     original = """private proc read<T> in v:T copy?:T out?:word ok = copy out err =
   dup copy v
   set out 7
   return ok
 end
-proc other in n:word out?:word ok = out err =
+map mapped u8 u8 identity_word
+private proc identity_word in x:word ok = err =
+  return ok
+end
+proc keyed in n:word out?:word ok = out err =
+  value.hash out n
+  return ok
+end
+proc Other in n:word out?:word ok = out err =
   add out n 1
   return ok
 end
@@ -40,7 +50,12 @@ end
 end
 """ for name in ("a", "b"))
     source.write_text(original)
-    build(work, "cold")
+    initial = build(work, "cold")
+    # Adding a root can renumber the shared specialization without changing either caller.
+    manifest.write_text(manifest.read_text().replace('[exports]', '[exports]\nOther="vive_other"'))
+    added = build(work, "added")
+    assert not set(initial["optimized"]).intersection(added["optimized"]), added
+    assert value(ctypes.CDLL(added["output"]), "a", 10) == (True, 7)
     source.write_text(original.replace("set out 7", "set out 8"))
     edit = build(work, "edit")
     lib = ctypes.CDLL(edit["output"])
@@ -60,7 +75,11 @@ end
     edit = build(work, "leaf")
     assert edit["objects"] == ["vive_other"], edit
     assert value(ctypes.CDLL(edit["output"]), "other", 10) == (True, 12)
-    source.write_text(leaf.replace("call read<word> n copied out ?", "call other n out ?", 1))
+    # Adding a key operation now shares the numbered hash worker.
+    source.write_text(leaf.replace("add out n 2", "value.hash out n"))
+    keyed = ctypes.CDLL(build(work, "keyed")["output"])
+    assert value(keyed, "other", 10) == value(lib, "keyed", 10)
+    source.write_text(leaf.replace("call read<word> n copied out ?", "call Other n out ?", 1))
     lib = ctypes.CDLL(build(work, "shared-leaf")["output"])
     assert value(lib, "a", 10) == value(lib, "other", 10) == (True, 12)
 
@@ -83,11 +102,93 @@ proc delta in n:word out?:word ok = out err =
         if step == 2:
             assert len(result["planned"]) == 1, result
         assert any(result["imported_bodies"].values()) == (size == 1)
+        report = json.loads(subprocess.check_output(
+            [driver, "package", "loops", work, "--cache", work/"cache", "--entry", "total"]))
+        caller = next(unit for unit in report["units"].values() if unit["profiles"])
+        callees = caller["imports"] if size == 1 else caller["calls"]
+        assert any(report["sources"][name]["name"] == "delta" for name in callees)
         assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 10 + step * size * 5)
+
+    # Making offsets constant changes the import cost at the same graph size.
+    prefix = original.replace("  set out n", "  locals seed:word offset:word\n  set out n")
+    steps = "".join(f"  add offset seed {i}\n  add out out offset\n" for i in range(1, 13))
+    for base, expected in (("n", 580), ("0", 460)):
+        source.write_text(prefix + f"  add seed {base} 1\n" + steps + "  return ok\nend\n")
+        result = build(work, "offset-" + base)
+        assert any(result["imported_bodies"].values()) == (base == "0")
+        assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, expected)
+
+    nested = original.replace("fn total", """fn total n -> result
+  sum = 0
+  for i in 0..n
+    sum += row(i)?
+    sum += i * i
+  return sum
+fn row""")
+    # The row fits alone. The smaller group fits once the planner discounts
+    # the local copies and cleanup introduced by the source loop and call.
+    for size, expected in ((17, [1]), (12, [1, 2])):
+        source.write_text(nested + "  add out out 1\n" * size + "  return ok\nend\n")
+        result = build(work, f"nested{size}")
+        groups = sorted(len(v) for v in result["imported_bodies"].values() if v)
+        assert groups == expected, result
+        assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 40 + 10 * size)
+
+
+def checkouts(work):
+    # Same public symbols, different implementation, one shared cache.
+    other = work / "other"
+    other.mkdir()
+    (other / "vive.toml").write_text((work / "vive.toml").read_text())
+    (other / "lib.vive").write_text((work / "lib.vive").read_text().replace("add out out 1", "add out out 2"))
+
+    def emit(project):
+        return json.loads(subprocess.check_output([driver, "package", "emit", project,
+                          "--cache", work/"cache", "-o", project/"generated"]))
+
+    for project in (work, other):
+        emit(project)
+    for project in (work, other):
+        assert not emit(project)["optimized"]
+
+
+def report_sites(work):
+    (work/"vive.toml").write_text('[package]\nname="sites"\nversion="1"\n[exports]\ntotal="vive_total"\nread="vive_read"\n')
+    original = """places: word
+fn total n -> result
+  sum = 0
+  for i in 0..n
+    sum += i
+  return sum
+proc read in data:bytes index:word out?:word ok = out err =
+  bytes.read out data index u32le ?
+  return ok
+end
+"""
+    source = work/"lib.vive"
+    cache, emitted = work/"cache", work/"c"
+
+    def regions():
+        report = json.loads(subprocess.check_output([driver, "package", "loops", work, "--cache", cache]))
+        return {r["location"] for p in report["units"]["vive_total"]["profiles"] for r in p["plan"]["regions"]}
+
+    def bounds():
+        subprocess.check_output([driver, "build", work, "--cache", cache, "--emit-dir", emitted, "-o", work/"sites.so"])
+        return {r["location"] for r in json.loads((emitted/"bounds.json").read_text())}
+
+    source.write_text(original)
+    assert regions() == {"sites@1/lib.vive:4"}
+    assert bounds() == {"sites@1/lib.vive:8"}
+    source.write_text("\n" * 7 + original)
+    assert regions() == {"sites@1/lib.vive:11"}
+    source.write_text("\n" * 2 + original)
+    assert bounds() == {"sites@1/lib.vive:10"}
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:
         shared(Path(tmp))
         loop(Path(tmp))
+        checkouts(Path(tmp))
+        report_sites(Path(tmp))
     print("Shared specialization, propagated refusal and changed loop imports passed.")

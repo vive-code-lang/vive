@@ -18,6 +18,8 @@ For several entries from one graph, see [grouped exports](../export-groups/READM
 
 ## Inspect the composition study
 
+The [array check](array_compatible.vive) and [stream policy](doc_stream_action.vive) are frozen inputs from the [DefraDB port at `5902f13e7b`](https://github.com/vive-code-lang/vive/tree/5902f13e7b043a01e5a9a43a69eb13d57b6902ec/ports/defradb/surface). The [replay](replay.py) emits both from this directory and links them into the [same client](application.vive).
+
 The [protocol](PROTOCOL.md) defines eight helper cases and 234 combinations of two modules. The [saved report](../../../docs/spec/results/surface-named-exports.json) distinguishes the original, reconciled and expanded Core runs. Each used reference execution and C callers with sentinel outputs to check failure after a successful first call. Run the [report reader](evidence.py) to check the saved observations.
 
 ```sh

@@ -1,4 +1,9 @@
 .research-cache/
+
+# Application inputs restored by ./benchmarks/bench inputs.
+/ports/defradb/
+/ports/ffmpeg/
+
 __pycache__/
 node_modules/
 site/

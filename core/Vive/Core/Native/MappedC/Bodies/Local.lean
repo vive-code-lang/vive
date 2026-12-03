@@ -1,0 +1,57 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.MappedC.Bodies.Values
+
+/-! Pair a local Reference transition with its C label. A missing
+assignment can be certified when the source value can be computed
+and the successor's invariant discards that result. -/
+namespace Vive.Core.Native.MappedC.Bodies
+open Vive.C.Mapped.Body (Block)
+
+inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Block → Prop where
+  | jump (at_ : w.next l r) : Local s w pc r (.jump l) (.jump (C.label l))
+  | clear (at_ : w.next y (erase r dst)) : Local s w pc r (.step (.clear dst) y n) (.jump (C.label y))
+  | assign (a : Assignment s r op) (valid : w.valid a.dst a.sort) (at_ : w.next y (emit r a.dst a.sort)) :
+      Local s w pc r (.step op y n) (.assign a.dst a.rhs (C.label y))
+  | discard (a : Assignment s r op) (at_ : w.next y (erase r a.dst)) :
+      Local s w pc r (.step op y n) (.jump (C.label y))
+  | test (h : Decides r op test) (yes : w.next y r) (no : w.next n r) :
+      Local s w pc r (.step op y n) (.branch test (C.label y) (C.label n))
+  | get (a : Access s r src i) (dst_ : w.valid d (.host a.kind.type))
+      (yes : w.next y (emit r d (.host a.kind.type))) (no : w.next n r) :
+      Local s w pc r (.step (.host (.get d src i)) y n) (.get d src a.physical i (C.label y) (C.label n))
+
+  | elided (a : Access s r src i) (dst_ : w.valid d (.host a.kind.type))
+      (bound : w.bounds.get.pcs.contains pc) (yes : w.next y (emit r d (.host a.kind.type))) :
+      Local s w pc r (.step (.host (.get d src i)) y n) (.assign d (.item src a.physical i) (C.label y))
+
+private def assignment (a : Assignment s r op) (w : Context) (y n : Nat) (b : Block) :
+    Option (PLift (Local s w pc r (.step op y n) b)) :=
+  if h : w.valid a.dst a.sort ∧ w.next y (emit r a.dst a.sort) ∧ b = .assign a.dst a.rhs (C.label y) then
+    some ⟨h.2.2.symm ▸ .assign a h.1 h.2.1⟩
+  else if h : w.next y (erase r a.dst) ∧ b = .jump (C.label y) then
+    some ⟨h.2.symm ▸ .discard a h.1⟩
+  else none
+
+def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : Instr) → Option (PLift (Local s w pc r i b))
+  | .jump l =>
+    if h : w.next l r ∧ b = .jump (C.label l) then some ⟨h.2.symm ▸ .jump h.1⟩ else none
+  | .step (.clear d) y _ =>
+    if h : w.next y (erase r d) ∧ b = .jump (C.label y) then some ⟨h.2.symm ▸ .clear h.1⟩ else none
+  | .step (.host (.get d src i)) y n => do
+    let a ← access? s r src i
+    if h : w.valid d (.host a.kind.type) ∧ w.next y (emit r d (.host a.kind.type)) ∧ w.next n r ∧
+        b = .get d src a.physical i (C.label y) (C.label n) then
+      some ⟨h.2.2.2.symm ▸ .get a h.1 h.2.1 h.2.2.1⟩
+    else if h : b = .assign d (.item src a.physical i) (C.label y) ∧ w.valid d (.host a.kind.type) ∧
+        w.next y (emit r d (.host a.kind.type)) ∧ w.bounds.get.pcs.contains pc then
+      some ⟨h.1.symm ▸ .elided a h.2.1 h.2.2.2 h.2.2.1⟩
+    else none
+  | .step op y n => do
+    if let some a := assignment? s r op then return ← assignment a w y n b
+    let ⟨test,rule⟩ ← condition? r op
+    if h : w.next y r ∧ w.next n r ∧ b = .branch test (C.label y) (C.label n) then
+      some ⟨h.2.2.symm ▸ .test rule h.1 h.2.1⟩
+    else none
+  | _ => none
+
+end Vive.Core.Native.MappedC.Bodies

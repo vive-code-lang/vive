@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+private proc borrow in parent:bytes out?:bytes@parent ok = err = out
+  bytes.window out parent 0 4 -> yes no
+yes: return err
+no: return ok
+end
+proc test in entries:slice<bytes> result?:word ok = result err =
+  locals shortened:slice<bytes> sub:bytes target:bytes
+  slice.open shortened entries 0 1 ?
+  slice.get sub shortened 0 ?
+  call borrow sub target -> bad ok
+bad: return err
+ok: drop shortened
+  bytes.read result target 0 u32le ?
+  return ok
+end

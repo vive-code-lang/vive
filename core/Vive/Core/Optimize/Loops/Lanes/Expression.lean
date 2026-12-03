@@ -28,10 +28,15 @@ structure Test where
 
 inductive Term where
   | read (span : Span)
+  | gather (view : Nat) (layout : ByteLayout) (index : Value)
   | scalar (op : ScalarOp Value Value)
+  | fromInt32 (p : IEEE.Precision) (signed : Bool) (arg : Value)
+  | truncInt32 (p : IEEE.Precision) (signed : Bool) (arg : Value)
+  | truncWord (p : IEEE.Precision) (arg : Value)
   | extent (view : Nat)
   | binary (op : Bin) (left right : Value)
   | magnitude (word : Value)
+  | zeros (side : BitEnd) (word : Value)
   | select (test : Test) (yes no : Value)
   deriving Inhabited, Repr
 
@@ -48,12 +53,6 @@ structure Reduction where
   value : Value
   deriving Repr
 
-/-- A backing proof is either independent of the export ABI or relies on
-the byte-loan admission performed by that entry. -/
-inductive SeparationScope where
-  | always | admitted
-  deriving BEq, Repr
-
 /-- Typed fields in source order. Multiple fields share one stream and their
 combined footprint fits inside its stride. -/
 structure Stores where
@@ -63,18 +62,28 @@ structure Stores where
   independent : 1 < fields.size → window.independentWrites
   deriving Repr
 
-def Stores.append? (prev : Option Stores) (s : Span) (v : Value) : Option Stores := do
-  let some out := prev | return ⟨⟨s,s,rfl⟩, #[(s,v)], by simp [RecordWindow.contains], by simp⟩
+private def Stores.single (s : Span) (v : Value) : Stores :=
+  ⟨⟨s,s,rfl⟩, #[(s,v)], by simp [RecordWindow.contains], by simp⟩
+
+/-- Extend the last record or start a new stream, retaining publication order. -/
+def Stores.add? (stores : Array Stores) (s : Span) (v : Value) : Option (Array Stores) := do
+  let some out := stores.back? | return #[Stores.single s v]
   if hs : out.window.first.stream = s.stream then
     let window := out.window.extend s hs
     if hi : window.independentWrites then
-      return ⟨window, out.fields.push (s,v), by
+      let next : Stores := ⟨window, out.fields.push (s,v), by
         intro f hf
         apply RecordWindow.extend_contains
         rcases Array.mem_push.mp hf with existing | rfl
         · exact .inl (out.covered f existing)
         · exact .inr rfl, fun _ => hi⟩
-  none
+      return stores.set! (stores.size - 1) next
+    none
+  else return stores.push (Stores.single s v)
+
+inductive FloatMode where
+  | ordinary | ambient | predicated
+  deriving Inhabited, BEq, Repr
 
 structure Body where
   terms : Array Term := #[]
@@ -82,9 +91,12 @@ structure Body where
   reads : Array Span := #[]
   covered : ∀ s, .read s ∈ terms → s ∈ reads := by simp
   windows : Array Span := #[]
-  store : Option Stores := none
+  stores : Array Stores := #[]
   readsAfterStore : Bool := false
+  floatMode : FloatMode := .ordinary
   deriving Repr
+
+def Body.ambient (body : Body) := body.floatMode != .ordinary
 
 instance : Inhabited Body := ⟨{}⟩
 
@@ -101,9 +113,9 @@ private def Body.push (b : Body) (t : Term) : Body :=
 /-- Range checks cover every load, each narrowed call argument, and the
 furthest byte written in each lap. Only actual reads contribute dependencies. -/
 def Body.requiredSpans (b : Body) : List Span :=
-  b.reads.toList ++ b.windows.toList ++ b.store.toList.map (·.window.last)
+  b.reads.toList ++ b.windows.toList ++ b.stores.toList.map (·.window.last)
 
-def Body.fields (b : Body) : Array (Span × Value) := b.store.elim #[] Stores.fields
+def Body.fields (b : Body) : Array (Span × Value) := b.stores.flatMap Stores.fields
 
 def Body.singleStore? (b : Body) : Option (Span × Value) := do
   let #[f] := b.fields | none
@@ -131,14 +143,21 @@ def scalarCap : ScalarOp S W → Nat
 
 def Term.upperBound (bounds : StoredWord.Bounds) : Term → Nat
   | .read s => s.layout.maxValue.toNat
+  | .gather _ l _ => l.maxValue.toNat
   | .scalar op => scalarCap op
-  | .extent _ => StoredWord.wordMax
+  | .fromInt32 .binary32 .. | .truncInt32 _ false _ => 0xffffffff
+  | .fromInt32 .binary64 .. | .truncInt32 _ true _ => StoredWord.wordMax
+  | .extent _ | .truncWord .. => StoredWord.wordMax
+  | .zeros .. => 64
   | .magnitude x => StoredWord.argBound bounds (x.boundArg bounds)
   | .binary op x y => StoredWord.binBound bounds op (x.boundArg bounds) (y.boundArg bounds)
   | .select test yes no =>
     let a := StoredWord.argBound bounds (yes.boundArg bounds)
     let b := StoredWord.argBound bounds (no.boundArg bounds)
     if test.isMinimum yes no then min a b else max a b
+
+def gatherExtent (bounds : StoredWord.Bounds) (layout : ByteLayout) (index : Value) : Nat :=
+  StoredWord.argBound bounds (index.boundArg bounds) + layout.bytes
 
 def Body.upperBounds (body : Body) : StoredWord.Bounds :=
   body.terms.foldl (fun bounds node => bounds.push (StoredWord.encode (node.upperBound bounds))) #[]
@@ -169,15 +188,19 @@ def Test.constant? (test : Test) : Option Bool := do
   let .literal y := test.right | none
   return test.cmp.eval x y == test.takeTrue
 
+def Term.checkedConversion (t : Term) : Bool :=
+  t matches .truncWord .. | .fromInt32 .. | .truncInt32 ..
+
 /-- Floating arithmetic is observable even when its returned bits are dead. -/
 def Term.changesFPStatus : Term → Bool
   | .scalar op => op.arithmetic
-  | _ => false
+  | term => term.checkedConversion
 
 def Term.operands : Term → List Value
   | .read _ | .extent _ => []
+  | .gather _ _ i => [i]
   | .binary _ a b => [a,b]
-  | .magnitude x => [x]
+  | .magnitude x | .zeros _ x | .truncWord _ x | .fromInt32 _ _ x | .truncInt32 _ _ x => [x]
   | .select test a b => [test.left,test.right,a,b]
   | .scalar op =>
     let collect := fun (v : Value) => (modify (v :: ·) : StateM (List Value) Unit)
@@ -240,6 +263,7 @@ private def Lap.scalarOp (lap : Lap) (d : Nat) (op : ScalarInstr) : Option Lap :
 
 def Lap.scalar (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
   | .set d x => do return lap.bind d (← lap.read x)
+  | .countZeros side d x => do return lap.term d (.zeros side (← lap.read x))
   | .bin op d x y => do
     return lap.term d (.binary op (← lap.read x) (← lap.read y))
   | .select cmp d x y a b => do

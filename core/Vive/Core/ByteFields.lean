@@ -70,9 +70,8 @@ private def extentWord (layouts : List ByteFields) (recordReceiver : String → 
       return toString (← named layouts name).extent
   return token
 
-private def instruction? (layouts : List ByteFields) (recordReceiver : String → Bool)
-    (words : List String) : Result (Option (List String)) := do
-  let command :: args := words | return none
+def operands? (layouts : List ByteFields) (recordReceiver : String → Bool)
+    (command : String) (args : List String) : Result (Option (List String)) := do
   let usesExtent := args.any isExtent
   let args ← if usesExtent then do
     let resolve := extentWord layouts
@@ -86,21 +85,22 @@ private def instruction? (layouts : List ByteFields) (recordReceiver : String �
   match command, args with
   | "bytes.read", dst :: view :: token :: tail =>
     if let some f ← field? layouts token then
-      return some (["bytes.read", dst, view, toString f.offset, f.layout.spelling] ++ tail)
+      return some ([dst, view, toString f.offset, f.layout.spelling] ++ tail)
   | "bytes.write", view :: token :: tail =>
     if let some f ← field? layouts token then
-      return some (["bytes.write", view, toString f.offset, f.layout.spelling] ++ tail)
+      return some ([view, toString f.offset, f.layout.spelling] ++ tail)
   | _, _ => pure ()
-  return if usesExtent then some (command :: args) else none
+  return if usesExtent then some args else none
 
 /-- Expand only the two byte-field positions and qualified extent literals. -/
 def resolveLine (layouts : List ByteFields) (recordReceiver : String → Bool) (line : Line) : Result Line := do
-  if let label :: body := line.words then
-    if label.endsWith ":" then
-      let some expanded ← instruction? layouts recordReceiver body | return line
-      return { line with content := label :: expanded }
-  let some expanded ← instruction? layouts recordReceiver line.words | return line
-  return { line with content := expanded }
+  let first :: rest := line.words | return line
+  if first.endsWith ":" then
+    let command :: args := rest | return line
+    let some expanded ← operands? layouts recordReceiver command args | return line
+    return { line with content := first :: command :: expanded }
+  let some expanded ← operands? layouts recordReceiver first rest | return line
+  return { line with content := first :: expanded }
 
 end ByteFields
 end Vive.Core

@@ -88,27 +88,29 @@ def Interface.insertMember (m : Interface) (f : Member) : Result Interface := do
   if m.members.contains f.name.text || m.forwards.contains f.name.text || m.schemes.contains f.name.text then throw s!"{m.path}:{f.name.line}: duplicate shared declaration {f.name.text}"
   return {m with members := m.members.insert f.name.text f, order := m.order.push f.name.text}
 
+def singleton? (xs : Array α) : Option α :=
+  if h : xs.size = 1 then some xs[0] else none
+
+def schemeSlot (binder : Token) : Option TypeRef → Bool
+  | some (.named n) => n.text == binder.text || n.text == "Bool"
+  | _ => false
+
+def schemeForm (d : Decl) (f : FunctionDecl) (binder : Token) :=
+  d.isPublic && f.effects.isNone && f.exits.isEmpty && (f.body matches .statements _) &&
+    schemeSlot binder f.result && f.params.all (fun p => p.mode == .value && schemeSlot binder p.type)
+
 /-- Each required payload contains one self-contained numeric definition with
     value inputs in its binder or intrinsic Bool. -/
-private def schemeHeader (path : String) (source : ParsedModule) : Result Decl := do
+def schemeHeader (path : String) (source : ParsedModule) : Result Decl := do
   unless source.imports.isEmpty do throw s!"{path}: package schemes must be self-contained"
-  let #[d] := source.declarations | throw s!"{path}: a package scheme unit must contain one definition"
+  let some d := singleton? source.declarations | throw s!"{path}: a package scheme unit must contain one definition"
   let .function f := d.value | throw s!"{path}: expected a Source scheme definition"
-  let #[binder] := f.typeParameters | throw s!"{path}: expected one numeric binder"
-  unless d.isPublic && f.effects.isNone && f.exits.isEmpty && (f.body matches .statements _) &&
-      f.result.any (fun t => match t with
-        | .named n => n.text == binder.text || n.text == "Bool"
-        | _ => false) &&
-      f.params.all (fun p => p.mode == .value &&
-        p.type.any (fun t => match t with
-          | .named n => n.text == binder.text || n.text == "Bool"
-          | _ => false)) do
+  let some binder := singleton? f.typeParameters | throw s!"{path}: expected one numeric binder"
+  unless schemeForm d f binder do
     throw s!"{path}: package schemes require a pure public Source definition with binder/Bool inputs and result"
   return d
 
-private def sourceScheme (path : String) (document : Authoring.Document) (unit : ParsedModule) (d : Decl) : Result SourceScheme := do
-  let isolated := {unit with imports := #[], declarations := #[d]}
-  discard <| schemeHeader path isolated
+def schemeText (path : String) (document : Authoring.Document) (unit : ParsedModule) (d : Decl) : Result String := do
   let some first := document.characterOffset? d.span.1.toSite |
     throw s!"{path}: invalid authored scheme declaration coordinates"
   let some last := document.characterOffset? d.span.2.toSite |
@@ -117,7 +119,14 @@ private def sourceScheme (path : String) (document : Authoring.Document) (unit :
   unless first <= last && stop <= document.characterLength do
     throw s!"{path}: invalid authored scheme declaration extent"
   let definition := document.extractCharacters first stop
-  let source := "module " ++ unit.name.text ++ ";\n" ++ definition ++ "\n"
+  return "module " ++ unit.name.text ++ ";\n" ++ definition ++ "\n"
+
+def isolatedScheme (unit : ParsedModule) (d : Decl) := {unit with imports := #[], declarations := #[d]}
+
+def sourceScheme (path : String) (document : Authoring.Document) (unit : ParsedModule) (d : Decl) : Result SourceScheme := do
+  let isolated := isolatedScheme unit d
+  discard <| schemeHeader path isolated
+  let source ← schemeText path document unit d
   return ⟨source,isolated,← Elaboration.checkScheme path isolated d⟩
 
 def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (body : Bool)
@@ -242,7 +251,7 @@ def jsonPairs (j : Json) : Result (List (String × Json)) := do
   let tree ← j.getObj?
   return tree.fold (fun xs k v => (k,v) :: xs) []
 
-def Interface.fromApi (j : Json) : Result Interface := do
+def baseFromApi (j : Json) : Result Interface := do
   let name ← j.getObjValAs? String "module"
   let pkg ← j.getObjValAs? String "package"
   let exports := Std.HashSet.ofList (← j.getObjValAs? (List String) "public_types")
@@ -257,26 +266,39 @@ def Interface.fromApi (j : Json) : Result Interface := do
   if let .ok rs := j.getObjVal? "residents" then
     for (n,entry) in (← jsonPairs rs) do
       residents := residents.insert n (← fromJson? (α := String × Nat) entry)
-  let mut m : Interface := {name,package := pkg,path := pkg ++ "/" ++ name,core,imports,carriers,nominals,residents}
+  let mut types : Std.HashMap String Decl := {}
   for (n,t) in (← jsonPairs (← j.getObjVal? "types")) do
-    m := {m with types := m.types.insert n { name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom t }}
-  for f in (← j.getObjValAs? (Array Json) "functions") do m ← m.insertMember (← memberFrom f)
+    types := types.insert n {name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom t}
+  return {name,package := pkg,path := pkg ++ "/" ++ name,core,imports,carriers,nominals,residents,types}
+
+def Interface.readMember (m : Interface) (row : Json) : Result Interface := do
+  m.insertMember (← memberFrom row)
+
+/-- Read a required definition using the ordinary Source parser and checker. -/
+def Interface.readRequired (m : Interface) (row : Json) : Result Interface := do
+  unless (← row.getObjValAs? String "origin") == m.origin do
+    throw "package scheme origin disagrees with its logical module"
+  let source ← row.getObjValAs? String "source"
+  let unit ← parseModule m.path source .source
+  let d ← schemeHeader m.path unit
+  unless d.name.text == (← row.getObjValAs? String "name") do
+    throw "package scheme name disagrees with its definition"
+  m.collect unit m.path true source
+
+def Interface.readFinalizer (m : Interface) (f : Json) : Result Interface := do
+  let routine ← memberFrom f
+  let m ← m.insertMember routine
+  return {m with privateFinalizers := m.privateFinalizers.push routine.name.text}
+
+def Interface.fromApi (j : Json) : Result Interface := do
+  let base ← baseFromApi j
+  let functions ← j.getObjValAs? (Array Json) "functions"
+  let mut m ← functions.foldlM Interface.readMember base
   if let .ok value := j.getObjVal? "sourceSchemes" then
     let rows ← value.getArr?
-    for row in rows do
-      unless (← row.getObjValAs? String "origin") == m.origin do
-        throw "package scheme origin disagrees with its logical module"
-      let source ← row.getObjValAs? String "source"
-      let unit ← parseModule m.path source .source
-      let d ← schemeHeader m.path unit
-      unless d.name.text == (← row.getObjValAs? String "name") do
-        throw "package scheme name disagrees with its definition"
-      m ← m.collect unit m.path true source
+    m ← rows.foldlM Interface.readRequired m
   if let .ok finalizers := j.getObjValAs? (Array Json) "privateFinalizers" then
-    for f in finalizers do
-      let routine ← memberFrom f
-      m ← m.insertMember routine
-      m := {m with privateFinalizers := m.privateFinalizers.push routine.name.text}
+    m ← finalizers.foldlM Interface.readFinalizer m
   return m
 
 def Interface.api (m : Interface) : Json := Id.run do

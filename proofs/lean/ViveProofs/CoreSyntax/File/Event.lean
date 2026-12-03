@@ -1,0 +1,81 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.File.Group
+import ViveProofs.CoreSyntax.File.Resume
+
+/-! The transition for each declaration route in a mixed file.
+    Braced and logical bodies have their source grammars; the other
+    directives update the indicated module context. The raw words
+    of a physical instruction derive from the Core token grammar. -/
+namespace ViveProofs.CoreSyntax.File
+open Vive.Source (Declaration)
+open Vive.Source.Bodies (Context State directive namespacePrefix)
+open Vive.Source.Rows (Row Cursor Extent)
+open Header (bind_iff)
+
+def PhysicalStep (ctx : Context) (r : Row) (s t : State) :=
+  ∃ ws blocks, Words s.blocks.current r ws ∧
+    s.blocks.add ctx.calls.nominals (located ctx.file r ws) = .ok blocks ∧ {s with blocks} = t
+
+def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
+  let h := Logical.headerAt ctx r
+  if h.declaration.words.head? = some "foreign" then
+    ∃ ds, Vive.Surface.Frame.Interface.elaborate ctx.calls h.declaration = .ok ds ∧ s.append ds = t ∧ skip = {}
+  else Logical.Lowered ctx s text r t skip
+
+def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
+  match directive ctx.interfaces r s.blocks.current with
+  | none => PhysicalStep ctx r s t ∧ skip = {}
+  | some (.surface d) => ∃ src, Text.Suffix text r.after.byte src ∧ Embedded.EmbeddedStep ctx r src s d t skip
+  | some .logical => LogicalStep text ctx r s t skip
+  | some (.interface stop ds) => ds.foldlM ctx.elaborate s = .ok t ∧ skip = r.after.extent stop
+  | some .metadata => t = s ∧ skip = {}
+  | some .arithmetic =>
+    ∃ mode, Vive.Surface.Frame.arithmeticMode? r.slice = some mode ∧ {s with arithmetic := mode} = t ∧ skip = {}
+  | some .namespace_ =>
+    ∃ qualifier, namespacePrefix ctx.path r.number r.slice = .ok qualifier ∧ {s with qualifier} = t ∧ skip = {}
+  | some .places =>
+    ∃ defaults, Vive.Surface.Frame.Logical.placeTypes ctx.path r.number r.slice.toString s.defaults = .ok defaults ∧
+      {s with defaults} = t ∧ skip = {}
+
+private theorem physical_eq (at_ : Authored text r) (ctx : Context) (s t : State) :
+    PhysicalStep ctx r s t ↔ ∃ b, s.blocks.read ctx.calls.nominals ctx.file r = .ok b ∧ {s with blocks := b} = t := by
+  constructor
+  · rintro ⟨ws,b,lex,run,eq⟩
+    have loc := (line_iff (current := s.blocks.current) (file := ctx.file) at_).mpr ⟨_,lex,rfl⟩
+    rw [←loc] at run
+    exact ⟨b,run,eq⟩
+  · rintro ⟨b,run,eq⟩
+    obtain ⟨ws,lex,loc⟩ := (line_iff (current := s.blocks.current) (file := ctx.file) at_).mp rfl
+    simp only [Vive.Source.Blocks.State.read,loc] at run
+    exact ⟨ws,b,lex,run,eq⟩
+
+private theorem logical_eq (auth : Authored text r) (ctx : Context) :
+    ctx.logical r s = .ok (t,skip) ↔ LogicalStep text ctx r s t skip := by
+  unfold LogicalStep
+  dsimp only
+  split
+  · rename_i foreign
+    unfold Logical.headerAt at foreign ⊢
+    simp [Context.logical,foreign,bind_iff,pure,Except.pure,←and_assoc,exists_and_right]
+    simp [eq_comm]
+  · exact Logical.logical_iff ctx auth (by assumption)
+
+theorem event_iff (auth : Authored text r) (ctx : Context) :
+    ctx.step r s = .ok (t,skip) ↔ Event text ctx r s t skip := by
+  simp only [Context.step,Event]
+  cases directive ctx.interfaces r s.blocks.current with
+  | none =>
+    simp [physical_eq auth,bind_iff,pure,Except.pure,←and_assoc,exists_and_right]
+    simp [eq_comm]
+  | some k =>
+    cases k with
+    | surface d => exact Embedded.surface_at_iff auth ctx
+    | logical => exact logical_eq auth ctx
+    | arithmetic =>
+      cases Vive.Surface.Frame.arithmeticMode? r.slice <;> simp [Vive.Surface.failAt,pure,Except.pure,eq_comm]
+    | metadata => simp [pure,Except.pure,eq_comm]
+    | namespace_ | places | interface =>
+      simp [bind_iff,pure,Except.pure,←and_assoc,exists_and_right]
+      simp [eq_comm]
+
+end ViveProofs.CoreSyntax.File

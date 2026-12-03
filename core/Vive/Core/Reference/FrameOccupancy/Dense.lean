@@ -5,9 +5,11 @@ import Vive.Core.Reference.FrameOccupancy.Allocation
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
 
+variable {resources : Resources}
+
 /-- A transfer proves the abstract successor and accounts for the complete
     physical value at every overwritten position. -/
-structure Handled (rs : List Record) (args s : Slots) (m : Memory) (out : Effect) (e : Edges) : Prop where
+structure Handled [Resources] (rs : List Record) (args s : Slots) (m : Memory) (out : Effect) (e : Edges) : Prop where
   next : e.observed rs args out
   cost : Asset.capacity.frame s ≤ m.held → Ownership.Step s m out
 
@@ -38,6 +40,29 @@ def dense (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Optio
       if valid then some ⟨a.set! item (Fact.store k),some a⟩ else none
     else none
   | _ => none
+
+theorem cell_consumed (seen : Matches rs args a s) (kind : a[src]! = .data (.cell t))
+    (ne : src ≠ dst) (free : Room s dst) (raw : runOp policy s m (.cellTake src dst) = .ok out) :
+    Handled rs args s m out { yes := (a.set! src .vacant).set! dst (Fact.store (layout rs t)) } := by
+  obtain ⟨_,read,done⟩ := Result.bind_ok raw
+  obtain ⟨_,found,contents⟩ := Result.bind_ok read
+  cases seen.value (shape := .cell t) (.inr (by rw [kind];rfl)) found with
+  | @cell _ v item =>
+    cases contents
+    cases done
+    change Handled rs args s m ⟨true,(s.set! src none).set! dst (some v),_⟩ _
+    refine ⟨(seen.put src (f := .vacant) rfl).put dst (Fact.stored item),fun enough => ?_⟩
+    have source := source_slot found
+    have resize (key : Asset) : key.frame ((s.set! src none).set! dst (some v)) + key.quota 1 = key.frame s := by
+      have one := key.set s (inFrame source) none
+      have two := key.set (s.set! src none) (i := dst) (by simpa [Array.set!_eq_setIfInBounds] using free.1) (some v)
+      have same : (s.set! src none)[dst]! = s[dst]! := by simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,ne]
+      simp only [source,same,free.2 key,Asset.some,Asset.none,Asset.buffer] at one two
+      simp only [show #[v].toList = [v] from rfl,weight.cons,weight.nil,Nat.add_zero] at one
+      omega
+    refine ⟨Nat.le_refl _, fun key => ?_⟩
+    have cost := resize key
+    cases key <;> simp [Asset.held,Asset.released,Asset.quota] at cost ⊢ <;> omega
 
 theorem dense_sound (seen : Matches rs args a s)
     (raw : runOp policy s m op = .ok out) (check : dense rs a typed op = some e) :
@@ -72,25 +97,7 @@ theorem dense_sound (seen : Matches rs args a s)
     split at check <;> cases check
     rename_i fit
     obtain ⟨ne,clean⟩ := fit
-    obtain ⟨_,read,done⟩ := Result.bind_ok raw
-    obtain ⟨_,found,contents⟩ := Result.bind_ok read
-    cases seen.value (shape := .cell t) (.inr (by rw [kind];rfl)) found with
-    | @cell _ v item =>
-      cases contents
-      cases done
-      change Handled rs args s m ⟨true,(s.set! src none).set! dst (some v),_⟩ _
-      refine ⟨(seen.put src (f := .vacant) rfl).put dst (Fact.stored item),fun enough => ?_⟩
-      have source := source_slot found
-      have resize (key : Asset) : key.frame ((s.set! src none).set! dst (some v)) + key.quota 1 = key.frame s := by
-        have one := key.set s (inFrame source) none
-        have two := key.set (s.set! src none) (i := dst) (by simpa [Array.set!_eq_setIfInBounds] using within seen clean) (some v)
-        have same : (s.set! src none)[dst]! = s[dst]! := by simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,ne]
-        simp only [source,same,omitted key (seen.slot dst) clean,Asset.some,Asset.none,Asset.buffer] at one two
-        simp only [show #[v].toList = [v] from rfl,weight.cons,weight.nil,Nat.add_zero] at one
-        omega
-      refine ⟨Nat.le_refl _, fun key => ?_⟩
-      have cost := resize key
-      cases key <;> simp [Asset.held,Asset.released,Asset.quota] at cost ⊢ <;> omega
+    exact cell_consumed seen kind ne (room seen clean) raw
   case shrinkTo buf floor =>
     simp only [dense] at check
     split at check <;> cases check

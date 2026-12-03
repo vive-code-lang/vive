@@ -64,6 +64,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
     localCalls := localCalls.insert f {call with actuals := args.toList}
   let child : State := {
     observed := s.observed.map fun _ => {}
+    procedure := h.declaration.procedure.get!.name
     signature := sig, file := s.file, scope, types, outer, localCalls
     reserved := s.reserved.union outer, logical := some logical, calls := s.calls
     tables := s.tables, shapes := s.shapes, placeTypes := s.placeTypes
@@ -73,7 +74,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
   let used := captures.toList.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
   return (compiled,used)
 
-private def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
+def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
   let fields := captures.map fun x => Source.Field.slot {name := x.name,type := some x.ty,live := true}
   let exit := fun (e : Source.Exit) (ok : Bool) =>
     let keep := env.any fun ctx => ctx.retains (if ok then ctx.call.frame.ok else ctx.call.frame.err)
@@ -111,15 +112,9 @@ def read (run : Compile Unit) : Compile Unit := do
   let annotation ← if ← accept ":" then some <$> wordsUntil ["="] else pure none
   expect "="
   let moveAll ← accept "move"
-  let words := parent.logical.get!.declaration.words
-  let owner := words[words.idxOf "proc" + 1]!
-  let declared ← liftM <| Core.declaredProc owner
-  let stem := "_closure_" ++ Identifier.component declared.name ++ "_" ++ toString parent.helpers.size
+  let ⟨stem,worker,target⟩ := parent.workerName "closure" (toString parent.helpers.size)
   let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
-  let env ← annotation.mapM (Environment.resolve site · stem declared.params)
-  let generic := !declared.params.isEmpty
-  let worker := if generic then stem ++ owner.drop declared.name.length else stem
-  let target := if generic then stem ++ "<" ++ String.intercalate "," declared.params ++ ">" else stem
+  let env ← annotation.mapM (Environment.resolve site · stem parent.calls.parameters)
   let h ← match env, (← peekAt 1).text with
     | some e, "{" =>
       expect "fn"

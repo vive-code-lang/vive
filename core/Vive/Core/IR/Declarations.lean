@@ -138,6 +138,11 @@ def Ty.isScalar : Ty → Bool
   | .boolean | .word | .octet | .integer _ | .fp _ => true
   | _ => false
 
+def Ty.hostElement? : Ty → Option Ty
+  | .host (.slice e) => some (.host e.type)
+  | .slice .bytes => some .bytes
+  | _ => none
+
 def Ty.isHostBorrow : Ty → Bool
   | .host _ => true
   | _ => false
@@ -267,11 +272,12 @@ inductive ByteSource where
     survives specialization after the entry copy has already been emitted. -/
 inductive FormalBinding where
   | value (source : String)
+  | edit (source : String)
   | result (source : String)
   deriving Repr, Inhabited
 
 def FormalBinding.name : FormalBinding → String
-  | .value source | .result source => source
+  | .value source | .edit source | .result source => source
 
 structure Slot extends Field where
   binding : Option FormalBinding := none
@@ -335,6 +341,8 @@ structure Line where
   effectLimit : Option (List Effects.Permit) := none
   totalFork : Bool := false
   tailCall : Bool := false
+  /-- Preserve the input home of a key snapshot during worker rechecking. -/
+  keySnapshot : Bool := false
   deriving Repr, Inhabited
 
 def Line.words (ln : Line) := ln.content.words
@@ -603,13 +611,13 @@ def Proc.checkHostEntry (d : Proc) (exposed : List Slot) : Result Unit := do
     throw s!"'{d.name}': host arguments and results must be raw slots; wrap the frame in a public procedure"
 
 /-- The checked exits select scalar results from vacant formal slots in declaration order. -/
-def Proc.hostEntryResults (d : Proc) (borrowOwner := false) (objects := false) : Result (List (Slot × Nat)) := do
+def Proc.hostEntryResults (d : Proc) (borrowOwner := false) (objects := false) (byteSlices := false) : Result (List (Slot × Nat)) := do
   d.checkHostEntry d.args
   if d.args.any (fun a => !a.live && a.ty.isHostBorrow) then throw "borrowed host values cannot escape as results"
   unless d.params.isEmpty && d.args.all (fun a => a.ty.intDomain?.isSome || a.ty == .boolean ||
       (objects && ((a.ty matches .array .. | .named .. | .fp _) ||
         (a.live && (a.ty matches .view .. | .ref _ | .slice _)))) ||
-      ((a.ty.isMemoryView || a.ty.isHostBorrow || (borrowOwner && a.ty == .owner)) && a.live)) do
+      ((a.ty.isMemoryView || a.ty.isHostBorrow || (borrowOwner && a.ty == .owner) || (byteSlices && a.ty == .slice .bytes)) && a.live)) do
     throw "host entry requires concrete scalar results and scalar or borrowed inputs"
   return vacantParams d.args.zipIdx
 

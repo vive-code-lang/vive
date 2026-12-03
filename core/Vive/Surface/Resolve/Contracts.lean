@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Unseen
 import Vive.Surface.Resolve.Names
 import Vive.Surface.Resident.Syntax
 import Vive.Surface.Ownership.Signatures
@@ -145,18 +146,12 @@ structure ForwardState where
   active : Std.HashSet String := {}
   deriving Inhabited
 
-/-- Expand a forward once and memoize its checked signature. The generated call
-    still targets the immediate alias so sharing and dependency information survive. -/
-partial def resolveForward (declarations : Declarations) (name : String) : StateT ForwardState (Except String) FunctionDecl := do
-  if let some f := (← get).resolved[name]? then return f
-  let a := declarations.get! name
+/-- Construct the forwarding signature and its call to the immediate alias. -/
+def applyForward (declarations : Declarations) (a : Authored) (f : FunctionDecl)
+    (target : Token) (bindings : Array (Token × Expr)) (targetFn : FunctionDecl) :
+    Except String FunctionDecl := do
   let d := a.decl
   let s := a.owner
-  let .function f := d.value | s.problem d.name "S_FORWARD" "forwarding requires a function"
-  let .forwarding target bindings := f.body | return f
-  if (← get).active.contains name then s.problem d.name "S_FORWARD" "cyclic forwarding declarations are unsupported"
-  modify fun st => {st with active := st.active.insert name}
-  let targetFn ← resolveForward declarations target.text
   let formals := targetFn.params.foldl (fun names p => names.insert p.name.text) ({} : Std.HashSet String)
   let mut bound : Std.HashMap String Expr := {}
   for (formal,x) in bindings do
@@ -179,7 +174,36 @@ partial def resolveForward (declarations : Declarations) (name : String) : State
   let body := FunctionBody.statements #[.ret d.name.toSite (some (.call target args))]
   let fn := {f with params, result := targetFn.result, effects := targetFn.effects, body}
   checkResultName declarations s d fn
-  modify fun st => {st with resolved := st.resolved.insert name fn, active := st.active.erase name}
   return fn
+
+theorem hasFunction (h : (ds.get! n : Authored).decl.value = .function f) : n ∈ (ds : Declarations) := by
+  apply Decidable.byContradiction
+  intro miss
+  rw [Std.HashMap.get!_eq_getElem!, Std.HashMap.getElem!_eq_default miss] at h
+  cases h
+
+private theorem smaller (fn : (ds.get! n : Authored).decl.value = .function f) (fresh : ¬active.contains n) :
+    (Analysis.unseen (ds : Declarations).keys (active.insert n)).length < (Analysis.unseen ds.keys active).length :=
+  Analysis.unseen_insert_lt (Std.HashMap.mem_keys.mpr (hasFunction fn)) fresh
+
+/-- Expand each forward once. While descending, the active set grows by a
+    previously unseen declaration. A cycle refuses at the repeated name. -/
+def resolveForward (declarations : Declarations) (name : String) :
+    StateT ForwardState (Except String) FunctionDecl := fun st => do
+  if let some f := st.resolved[name]? then return (f,st)
+  let a := declarations.get! name
+  match h : a.decl.value with
+  | .function f =>
+    let .forwarding target bindings := f.body | return (f,st)
+    if active : st.active.contains name then
+      a.owner.problem a.decl.name "S_FORWARD" "cyclic forwarding declarations are unsupported"
+    else
+      have _decreases := smaller (ds := declarations) h active
+      let (targetFn, state) ← resolveForward declarations target.text {st with active := st.active.insert name}
+      let fn ← applyForward declarations a f target bindings targetFn
+      return (fn, {state with resolved := state.resolved.insert name fn, active := state.active.erase name})
+  | _ => a.owner.problem a.decl.name "S_FORWARD" "forwarding requires a function"
+termination_by st => (Analysis.unseen declarations.keys st.active).length
+decreasing_by exact _decreases
 
 end Vive.Surface.Resolve

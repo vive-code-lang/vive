@@ -68,6 +68,9 @@ structure Unit where
   lines : Array OutputLine
   metadata : Json
   locations : Option Json := none
+  /-- Retained before materializing the labelled Core commands. -/
+  authored : Syntax
+  signatures : Resolve
   deriving Inhabited
 
 def Unit.emit (u : Unit) (importPath : String) : String × Array Json :=

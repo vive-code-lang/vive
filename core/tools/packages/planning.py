@@ -1,5 +1,6 @@
 """Track definition reads and ABI dependencies separately for each native object."""
 from collections import defaultdict, deque
+import json
 
 from manifest import encode
 
@@ -8,15 +9,31 @@ def unit_key(project, symbol):
     return encode([project, symbol])
 
 
-def describe(recipe):
-    calls = set()
-    for body in recipe["bodies"]:
-        leaf = body["decl"].get("nativeLeaf")
-        if isinstance(leaf, dict) and "linked" in leaf:
-            worker = leaf["linked"]
-            calls.add(worker.get("worker", worker)["symbol"])
-    return dict(symbol=recipe["symbol"], root=recipe["roots"][0][0], host=recipe["host"],
-                runtime=recipe["runtime"], imports=recipe["imports"], calls=sorted(calls))
+def read(path):
+    """Keep the opaque recipe lines with this selection until refresh completes."""
+    result = json.loads(path.read_bytes())
+    with path.with_name(path.name + ".recipes").open(encoding="utf-8") as rows:
+        result["recipes"] = list(rows)
+    return result
+
+
+def objects(link):
+    """Keep planning and dependencies per entry, even for a shared disposer."""
+    groups = {}
+    for name in link["order"]:
+        unit = link["units"][name]
+        state = unit["state"]
+        key = ("state", encode(state)) if state is not None else ("unit", name)
+        groups.setdefault(key, []).append(unit)
+    for group in groups.values():
+        first = group[0]
+        if len(group) == 1:
+            yield first
+        else:
+            yield dict(first, members=[u["symbol"] for u in group],
+                       revision=[[u["symbol"], u["revision"]] for u in group],
+                       runtime=any(u["runtime"] for u in group),
+                       calls=sorted({n for u in group for n in u["calls"]}))
 
 
 def anchors(nodes):
@@ -59,25 +76,28 @@ def refresh(old, changed, compile_plan, previous_fact):
     if unread:
         return None
 
-    # Derived key procedures are numbered across the link. Keep the original
-    # root order when re-instantiating them, even if only one recipe is needed.
-    complete = any(row["source"] is None for row in nodes.values())
+    complete = False
     results, done = [], set()
     while pending:
         requested = None if complete else sorted({roots[old["units"][n]["root"]] for n in pending})
         selection = dict(roots=requested, boundaries=boundaries, selected=sorted(pending),
-                         freshBanks=old["freshBanks"])
+                         bankRoots=old["bankRoots"])
         try:
             result = compile_plan(selection)
         except ValueError:
             # An edit may make a former root unreachable or generic. Recheck
             # the actual exports before reporting a specialization error.
             return None
-        if result["specialized"] != old["specialized"]:
-            if old["specialized"] and not complete:
-                complete = True
-                continue
+        # An ordinary slice can reuse checked source bodies even when another
+        # root needs specialization. Worker identities are rebased in either
+        # case. A switch to specialization in an ordinary link needs new placement.
+        if result["specialized"] != old["specialized"] and (complete or result["specialized"]):
             return None
+        # Only generated key workers keep their graph-local numbers. Recreate
+        # that numbering in the original root order when the slice reaches one.
+        if not complete and any(row["source"] is None for _, row in result["nodes"]):
+            complete = True
+            continue
         # Changed ownership, provider selection or saved banks require a new
         # global placement. Unchanged placement lets a body edit stop at an
         # opaque call unless the concrete worker's boundary facts also changed.
@@ -109,7 +129,7 @@ def update(store, project, compile_plan, changed, stats):
     if results is None:
         result = compile_plan(None)
         plan = dict(nodes=dict(result["nodes"]), specialized=result["specialized"],
-                    freshBanks=result["freshBanks"], reads=result["reads"], units={},
+                    bankRoots=result["bankRoots"], reads=result["reads"], units={},
                     order=[r["symbol"] for r in result["units"]])
         results = [result]
     for result in results:
@@ -119,13 +139,12 @@ def update(store, project, compile_plan, changed, stats):
             if store.get("plan-facts", key) != value:
                 store.save("plan-facts", key, value)
         uses = dict(result["uses"])
-        for recipe in result["units"]:
-            name = recipe["symbol"]
+        for unit, value in zip(result["units"], result["recipes"], strict=True):
+            name = unit["symbol"]
             stats["planned"].append(name)
             key = unit_key(project, name)
-            value = encode(recipe)
             if store.get("plan-unit", key) != value:
                 store.save("plan-unit", key, value)
-            plan["units"][name] = dict(describe(recipe), uses=uses[name], revision=store.expected("plan-unit", key))
+            plan["units"][name] = dict(unit, uses=uses[name], revision=store.expected("plan-unit", key))
     store.save("link-plan", project, encode(plan))
     return plan

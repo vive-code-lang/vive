@@ -1,0 +1,90 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Data
+
+/-! Braced nominal declarations enter the Core nominal table with
+    their representation, storage, disposal and mobility annotations. -/
+namespace Vive.Surface.Frame.Nominal
+open Parser (manyWhile)
+open Data (declarationLine)
+
+def nameStops := ["{","=","anchored","paired","align","repr","allocator","derive"]
+
+def setting (kw : String) : Parse (List String) := do
+  if ← Surface.accept kw then return [kw,(← Surface.take).text]
+  return []
+
+def allocator : Parse (List String) := do
+  unless ← Surface.accept "allocator" do return []
+  Surface.expect "c"
+  return ["allocator","c",(← Surface.identifier).text,(← Surface.identifier).text]
+
+def ownership (kind : String) (unmarked : Bool) (words : List String) : Parse (List String) := do
+  if ← Surface.accept "anchored" then
+    let marker := if kind == "variant" then "sealed" else "private"
+    let given := if unmarked then marker :: words else words
+    let anchor ← parseWord ["via","derive","{"]
+    return given ++ ["anchored",anchor] ++ (← setting "via")
+  if ← Surface.accept "paired" then return words ++ ["paired",(← Surface.take).text,(← Surface.take).text]
+  return words
+
+def settings (kind name : String) (modifier : List String) : Parse (List String) := do
+  let words := modifier ++ [kind,name] ++ (← setting "repr") ++ (← setting "align") ++ (← allocator)
+  ownership kind modifier.isEmpty words
+
+def deriveName : Parse String := do
+  let name ← Surface.identifier
+  discard <| Surface.accept ","
+  return name.text
+
+def derives : Parse (List String) := do
+  if ← Surface.accept "derive" then return "derive" :: (← manyWhile (·.text != "{") deriveName).toList
+  return []
+
+def payloads : Parse (List String) := do
+  if (← Surface.peek).text == "(" then return ← parseArguments
+  return []
+
+def fields (xs : List String) : List String :=
+  xs.zipIdx.map fun (arg,i) => if arg.contains ':' then arg else s!"field{i}:{arg}"
+
+/-- A comma starts the next arm or closes the alternatives when it trails. -/
+def arm : Parse (List String) := do
+  let tag ← Surface.take
+  let args ← payloads
+  unless (← Surface.accept ",") || (← Surface.peek).text == "}" do Surface.expect "}"
+  return tag.text :: fields args
+
+def member : Parse (List String) := do
+  let flags ← Parser.takePrefix (fun t next => ["read","order"].contains t.text && next.text != ":")
+  let field ← parseWord [";","}"]
+  Surface.expect ";"
+  return flags.toList.map (·.text) ++ [field]
+
+def dataWords (kind : String) (groups : List (List String)) :=
+  if kind == "variant" && !groups.isEmpty then "=" :: List.intercalate ["|"] groups else groups.flatten
+
+def members (kind : String) : Parse (List String) := do
+  Surface.expect "{"
+  let items ← manyWhile (·.text != "}") (if kind == "variant" then arm else member)
+  Surface.expect "}"
+  return dataWords kind items.toList
+
+def alias (name : String) : Parse (List String) := do
+  Surface.expect "="
+  let target ← parseWord [";"]
+  Surface.expect ";"
+  return ["type",name,"=",target]
+
+def definition (kind name : String) (modifier : List String) : Parse (List String) := do
+  if kind == "type" then return ← alias name
+  let words ← settings kind name modifier
+  let traits ← derives
+  return words ++ (← members kind) ++ traits
+
+def parse (file : Option String) (modifier : List String) : Parse Source.Declaration := do
+  let kind ← Surface.take
+  let name ← parseWord nameStops
+  let words ← definition kind.text name modifier
+  return {header := declarationLine file kind words}
+
+end Vive.Surface.Frame.Nominal

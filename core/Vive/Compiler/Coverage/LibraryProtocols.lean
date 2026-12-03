@@ -1,0 +1,158 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.ProofReport
+import Vive.Compiler.Inspect
+import Vive.Core.Reference.Library.Protocols
+
+/-! Check source-library protocols in the selected graph. Each
+    instance names the body and the bindings to which its claim applies. -/
+namespace Vive.Compiler.Coverage
+
+open Core ProofReport
+open Reference.Library.Protocols (Instance)
+open Reference.Library.ReadJobs (Client)
+open Reference.Library.Dialogue (Script)
+open JsonOutput (Value encode object)
+
+private structure Details where
+  targets : List String
+  theorems : List String
+  claims : List String
+  assumptions : List String
+
+private def workerClaim : Client → String
+  | .readStart => "A successful start packs the handle returned by vw_start. Refusal leaves its destination vacant"
+  | .readCancel => "An acknowledged cancellation transfers the same handle to the cancelling phase. Refusal restores it to the reading phase"
+  | .readJoin => "Join consumes its handle on either reply. Success publishes the response's kind and value"
+  | .cancelAndJoin => "Both cancellation replies lead to one join of the original handle, which can still supply a read"
+  | .readJobs => "The two-job client joins each started handle in start order, including when the second start or first join refuses. Success publishes both corresponding pairs"
+
+private def cancellationClaim : Reference.Library.Cancellation.Operation → String
+  | .create => "One atomic creation with initial value zero. Success returns a token with the supplied identity"
+  | .clone => "One clone of the token's atomic handle. Both resulting tokens carry that handle"
+  | .request => "One atomic store of one on the token's handle. The token keeps its identity"
+  | .requested => "One atomic load on the token's handle supplies the requested flag"
+  | .check => "One atomic load on the token's handle. Check succeeds exactly when the loaded value is zero, retaining the token on both outcomes"
+  | .release => "One atomic release consumes the token on return"
+
+private def targets (p : Checked) : Script → List String
+  | .done .. => []
+  | .branch _ y n => (targets p y ++ targets p n).eraseDups
+  | .call name _ _ y n =>
+    let label := match name with
+      | .primitive op => reprStr op
+      | .external symbol => symbol
+      | .procedure n => ((p.findProc? n).map (·.decl.sourceName)).getD n
+    (label :: targets p y ++ targets p n).eraseDups
+
+private def sharedSupply := ["Shared providers publish through the selected ABI, confine memory edits to mutable byte arguments and implement the typed bank's transfer law. Receiving operations require any ready cell at the key to contain a one-element buffer"]
+
+private def shared (p : Checked) (q : CheckedProc) (called : List String) : Details :=
+  let ns := "Vive.Core.Reference.Library.SharedCell.Edit."
+  match Reference.Library.SharedCell.Edit.link? p q with
+  | some linked =>
+    let targets := ["vv_shared_lock",linked.editor.proc.decl.sourceName,"vv_shared_unlock"]
+    let claims := ["The blocking lock extracts the resident payload. The selected editor receives this value and the context, then the blocking unlock stores the edited value under the original identity",
+      "On both editor exits the share keeps its original handle. The caller receives the context and status actually returned by the editor"]
+    let supplied := sharedSupply
+    if (Reference.Library.SharedCell.Edit.verify? (Inspect.declarations p) linked).isSome then
+      ⟨targets,[ns ++ "Verified.returns",ns ++ "Verified.recorded",ns ++ "Verified.editor_iff",ns ++ "Verified.update"],
+       claims ++ ["The editor runs as an ordinary isolated Reference call and determines the final Reference memory. All other bank entries retain their contents. The raw transcript consists exactly of lock refusals and one acquisition, then unlock refusals and one release"],
+       supplied ++ ["The caller's context and the actual resident payload satisfy the editor's declared input layout"]⟩
+    else
+      ⟨targets,[ns ++ "Linked.behavior"],claims,
+        supplied ++ ["The editor returns live context and payload slots on the reached inputs"]⟩
+  | none =>
+    ⟨called,["Vive.Core.Reference.Library.SharedEdit.shared_with"],
+      ["The wrapper locks once, calls the selected editor on the context and payload, then unlocks with the same guard and the edited payload on either result",
+       "It forwards the editor's result and updated context along with the handle returned by unlock"],
+      ["Live share and context inputs. Lock supplies a guard and payload. The editor returns both context and payload on both exits. Unlock consumes the guard and payload and returns the share. These calls are fault-free on the reached inputs"]⟩
+
+private def details (p : Checked) (instance_ : Instance p q) : Details :=
+  let called := targets p instance_.script
+  match instance_ with
+  | .cancellation op _ =>
+    let ns := "Vive.Core.Reference.Library.Cancellation."
+    ⟨called,[ns ++ "Operation.recorded",ns ++ "Operation.effect",ns ++ "Uses.history",
+             ns ++ "History.balance",ns ++ "History.monotone",ns ++ "check_after_request"],
+      [cancellationClaim op, "In a sequence of token operations, each reference is accounted for. After a request every surviving clone observes one and its check returns refusal"],
+      ["The logical ABI stages the declared word outputs. For the history claims, the provider implements fresh creation, reference counting and atomic loads and stores in one order. A surviving token addresses the same cell throughout"]⟩
+  | .shared .. => shared p q called
+  | .construction .. =>
+    ⟨called,["Vive.Core.Reference.Library.Construction.publish_or_discard"],
+      ["The wrapper invokes the selected publisher once. It forwards its result on success. On refusal it calls the disposer once with the actual returned draft, then returns refusal"],
+      ["A live draft and a vacant result. The publisher returns one result on success or a live draft on refusal. The disposer consumes its draft on either ordinary exit. Both selected bindings are fault-free on these invocations"]⟩
+  | .worker role _ =>
+    let supplied := ["The logical native ABI commit stages a word in each declared live worker output"]
+    let issued := ["Vive.Core.Reference.Library.ReadJobs.Client.recorded",
+                   "Vive.Core.Reference.Library.Dialogue.Implements.external"]
+    if role = .readJobs then
+      ⟨called,issued ++ ["Vive.Core.Reference.Library.ReadJobs.read_jobs",
+                         "Vive.Core.Reference.Library.ReadJobs.read_jobs_return"],
+       [workerClaim role, "Given the worker lifecycle contract, both exits restore the host's outstanding reads and every issued handle is joined once"],
+       supplied ++ ["For the host inventory and result claims, start issues a fresh handle, cancellation retains that reservation, and join retires it on either reply with data for the corresponding job"]⟩
+    else ⟨called,issued,[workerClaim role],supplied⟩
+
+private def transferClaim : Reference.Library.SharedCell.Operation → String
+  | .lock true => "A blocking lock retries refusals on the same handle. It returns the resident payload with the original identity and its empty buffer in the guard"
+  | .lock false => "Try-lock calls the provider once. A held or closed cell returns refusal and restores the share. Success returns the resident payload and guard"
+  | .unlock => "Unlock fills the guard's buffer with the given payload and retries until the provider accepts it. The cell is ready with that value and the share has its original identity"
+  | .close => "Successful close returns the resident payload, retires its buffer slot and closes the cell. Refusal restores the root"
+  | .retain => "One acquire request returns a second handle with the same identity. The original handle and the bank payload are retained"
+  | .release => "One release request consumes the handle. The logical bank payload is retained"
+
+private def transfers (c : Reference.Library.SharedCell.Handler p q) : Details :=
+  let ns := "Vive.Core.Reference.Library.SharedCell."
+  ⟨[c.operation.symbol],[ns ++ "Binding.returns",ns ++ "Binding.recorded",ns ++ "Binding.memory"],
+    [transferClaim c.operation, "Every completed call corresponds to the exact raw transcript, including the number of retries and their operands. The Reference memory effect is the retirement of one reserved element on successful close"],
+    sharedSupply⟩
+
+private def created : Details :=
+  let ns := "Vive.Core.Reference.Library.SharedCell.Creation.Certificate."
+  ⟨["vv_shared_new"],[ns ++ "recorded",ns ++ "returns",ns ++ "balance"],
+    ["Allocation denial leaves the item with the caller. If allocation succeeds, one request offers its one-element buffer to the creation provider",
+     "Provider refusal recovers the original item. Success transfers the buffer to a fresh key, returning a root and share with that identity",
+     "The entire Reference memory effect is one allocation attempt and, on successful creation, one retained element"],sharedSupply⟩
+
+private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
+  let some l := Reference.Library.TaskGroup.Group.link? (Inspect.declarations p) p q
+    | throw "the group needs the checked allocation, dispatch and recovery paths, matching cell types and an isolated ordinary task with a certified exit layout and no destination operations"
+  let ns := "Vive.Core.Reference.Library.TaskGroup."
+  let methods := [l.query.proc,l.create.proc,l.workers.proc,l.dispatch.method.proc,l.dispatch.lane.method.proc,l.recover.proc]
+  return ⟨methods.map (·.decl.sourceName),
+    (["Group.Linked.trace","Group.Linked.executed","Group.Outcome.success","Group.Outcome.failure",
+      "Group.Outcome.handles","Group.Outcome.tokens","Group.Outcome.arenas","Group.Linked.balance","Group.Linked.finalized",
+      "Workers.Linked.agree","Lane.History.position","Lane.History.error","Lane.History.complete",
+      "Recovery.Linked.recorded"] : List String).map (ns ++ ·),
+    ["On a completed serial group, success returns the original unstarted prefix and a slots array of the original length. Its occupied suffix holds each consumed job’s own tagged callback result in original index order",
+     "A preexisting request prevents every claim. A task failure requests cancellation and is the final callback. An uncancelled successful group consumes all jobs",
+     "Each recursive dispatcher balances its child handles on both launch outcomes. Recovery releases the queue share and retries close until the original key returns the residual jobs",
+     "Either exit restores the host’s shared bank, share counts and token reference counts. Refusal restores the original arguments and memory apart from at most two allocation attempts",
+     "The group accounts for every owner, host handle and unit of capacity through the callbacks. Valid inputs leave valid outputs and append-only destructor receipts"],
+    ["The job count is representable as a word and each job satisfies the selected task’s input layout. The caller supplies a live cancellation token with bits zero or one",
+     "Shared and atomic providers stage their declared ABI replies, honor their typed cell, reference count and atomic flag transitions, and preserve the other stores. Creation starts with one share on a fresh cell. Arena restoration assumes a fresh allocation identity",
+     "Capacity accounting requires funding the input frame. Identity uniqueness requires an initially valid ownership inventory"]⟩
+
+private def body (row : CheckedProc × Result Details) : Value :=
+  let (q,r) := row
+  let fields := [("procedure",encode q.decl.name),("sourceName",encode q.decl.sourceName),("location",encode q.decl.location)]
+  match r with
+  | .ok info => object (fields ++ [("status",encode "conditional"),("targets",encode info.targets)])
+  | .error reason => object (fields ++ [("status",encode "unsupported"),("reason",encode reason)])
+
+def libraryProtocolReports (p : Checked) : List (String × Value) :=
+  let rows := p.procs.filterMap fun q =>
+    if q.decl.sourceName == "task_group" then some (q,taskGroup p q)
+    else if let some outcome := Reference.Library.SharedCell.Creation.assess p q then some (q,outcome.map fun _ => created)
+    else if let some outcome := Reference.Library.SharedCell.assess p q then some (q,outcome.map transfers)
+    else (Reference.Library.Protocols.assess p q).map fun outcome => (q,outcome.map (details p))
+  if rows.isEmpty then [] else
+  let certs := rows.filterMap (·.2.toOption)
+  let all (field : Details → List String) := (certs.flatMap field).eraseDups
+  let summary := match rows.find? (fun row => !row.2.isOk) with
+    | some (q,.error reason) => unsupported p q.decl.name none reason
+    | _ => conditional (all (·.theorems)) (all (·.claims))
+        (["Complete provider-backed Reference executions of the listed bodies with their declared inputs"] ++ all (·.assumptions))
+  let counts := [("applicable",encode rows.length),("certified",encode certs.length)]
+  [("libraryProtocols",withField (counted summary counts) "instances" (.array (rows.map body)))]
+
+end Vive.Compiler.Coverage

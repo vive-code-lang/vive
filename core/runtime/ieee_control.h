@@ -9,25 +9,33 @@
 #include <xmmintrin.h>
 typedef struct { unsigned mxcsr; uint16_t cw; } vv_ieee_control;
 static inline vv_ieee_control vv_ieee_save(void) {
-    vv_ieee_control c = {.mxcsr = _mm_getcsr()};
+    vv_ieee_control c;
+    c.mxcsr = _mm_getcsr();
     __asm__ volatile("fnstcw %0" : "=m"(c.cw));
     return c;
 }
-static inline bool vv_ieee_admitted(void) {
-    if ((_mm_getcsr() & 0xffc0u) != 0x1f80u) return false;
+static inline bool vv_ieee_x87(uint16_t mask) {
     /* Clang may append FWAIT to strict inline assembly. Branch out of the
        no-wait read before that instruction if an x87 exception is unmasked. */
     uint16_t cw;
     uint16_t bits;
     __asm__ goto("fnstcw %[cw]\n\t"
                  "mov{w %[cw],%[bits]| %[bits],%[cw]}\n\t"
-                 "and{w $0x0c3f,%[bits]| %[bits],0x0c3f}\n\t"
+                 "and{w %[mask],%[bits]| %[bits],%[mask]}\n\t"
                  "cmp{w $0x003f,%[bits]| %[bits],0x003f}\n\t"
                  "jne %l[refused]"
-                 : [cw] "=m"(cw), [bits] "=&r"(bits) : : "cc" : refused);
+                 : [cw] "=m"(cw), [bits] "=&r"(bits) : [mask] "ir"(mask) : "cc" : refused);
     return true;
 refused:
     return false;
+}
+static inline bool vv_ieee_admitted(void) {
+    return (_mm_getcsr() & 0xffc0u) == 0x1f80u && vv_ieee_x87(0x0c3f);
+}
+/* Scalar and packed SSE operators share MXCSR rounding and denormal
+   modes. An unmasked exception requires the original instruction order. */
+static inline bool vv_ieee_ambient_lanes(void) {
+    return (_mm_getcsr() & 0x1f80u) == 0x1f80u && vv_ieee_x87(0x003f);
 }
 static inline void vv_ieee_restore(vv_ieee_control c) {
     unsigned flags = _mm_getcsr() & 0x3fu;
@@ -93,6 +101,10 @@ typedef unsigned vv_ieee_control;
 static inline vv_ieee_control vv_ieee_save(void) { return 0; }
 static inline bool vv_ieee_admitted(void) { return false; }
 static inline void vv_ieee_restore(vv_ieee_control c) { (void)c; }
+#endif
+
+#if !defined(__x86_64__)
+static inline bool vv_ieee_ambient_lanes(void) { return vv_ieee_admitted(); }
 #endif
 
 #endif

@@ -1,0 +1,64 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Arithmetic.Order.Word
+
+/-!
+# The two private key helpers computed by the selected source
+
+The first helper uses masked modular subtraction on the negative
+half of the bit patterns. The second uses one's complement on that
+half. Both return the provided sentinel exactly on a NaN. These
+identities connect the recovered lexical terms to the integer keys
+whose order was derived from exact dyadic values.
+-/
+
+namespace ViveProofs.Arithmetic.Order
+
+open Vive.IEEE (Precision Raw Number)
+open Floating (Fields Valid magnitude significand)
+
+variable {p : Precision} {v w : Fields}
+open Floating (encoding signWeight)
+open Vive.Compiler.Correspondence.Conversion.Order
+open Conversion.Scaling (natural mask mask_of)
+open Vive.Compiler.Correspondence.Lexical (Term Test)
+
+variable {env : Vive.Compiler.Correspondence.Lexical.Inputs} {x y : Term}
+
+theorem sign_test (h : Valid p v) : encoding p v < signWeight p ↔ v.negative = false := by
+  have bound := magnitude_lt h
+  rw [whole]
+  cases v.negative <;> simp [bound]
+
+theorem positive (h : Valid p v) (nonneg : v.negative = false) :
+    encoding p v ^^^ signWeight p = signWeight p + magnitude p v := by
+  simp only [whole, nonneg, Bool.false_eq_true, ↓reduceIte, Nat.zero_add]
+  exact xor_sign (magnitude_lt h)
+
+theorem complemented (h : Valid p v) (neg : v.negative = true) :
+    encoding p v ^^^ ceiling p = signWeight p - magnitude p v - 1 := by
+  rw [ceiling, xor_mask (Floating.encoding_lt h), whole, if_pos neg, double_width]
+  omega
+
+theorem nan_test (h : Valid p v) : p.special*p.unit < magnitude p v ↔ nan p v := Floating.magnitude_nan h
+
+theorem ordered_key (h : Valid p v) (eq : natural env x = encoding p v) (u : Term) :
+    natural env (Terms.orderedKey p x u) = key p false v (natural env u) := by
+  simp only [Terms.orderedKey, lt_term, inf_eval, mag_source h eq, nan_test h, key,
+    xor_eval, sign_eval, eq, sign_test h]
+  split
+  · rfl
+  cases sign : v.negative
+  · simp [index, sign, positive h sign]
+  · simp [index, sign, negative h eq sign]
+
+theorem number_key (h : Valid p v) (eq : natural env x = encoding p v) (u : Term) :
+    natural env (Terms.numberKey p x u) = key p true v (natural env u) := by
+  simp only [Terms.numberKey, lt_term, inf_eval, mag_source h eq, nan_test h, key,
+    xor_eval, sign_eval, mask_eval, eq, sign_test h]
+  split
+  · rfl
+  cases sign : v.negative
+  · simp [index, sign, positive h sign]
+  · simp [index, sign, complemented h sign]
+
+end ViveProofs.Arithmetic.Order

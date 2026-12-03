@@ -1,0 +1,222 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean
+import ViveProofs.Exports
+import ViveProofs.Renderer.Hosted
+
+/-! Replay a public result from a retained source, including refusal
+    at input validation and refusal inside the worker. -/
+open ViveProofs
+run_cmd
+  let files ← Vive.Source.load "../../core/tests/integration/integers/kernels.vive"
+  let t ← IO.ofExcept (Surface.certify files "update")
+  let c ← IO.ofExcept (Exports.certify t.selected {symbol := "vive_update"})
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .int (some 999) true)
+  for (x, y, status, result) in [(-41,0,false,999), (-40,100,true,60), (99,2,false,999)] do
+    let .returned ok store := c.run [x,y] 3 caller 100 | throwError "expected return"
+    unless ok == status && (store 3).bind (·.contents) == some result && store 2 == caller 2 do
+      throwError "incorrect public result for {x}, {y}"
+  for (before, after_) in [("&x0, &x1","&x1, &x0"), ("*result = x2","*result = x1"),
+                           ("UINT64_C(100)","UINT64_C(99)")] do
+    let changed := c.call.text.replace before after_
+    unless changed != c.call.text do throwError "edit missed wrapper"
+    let product := {c.product with unit := {c.product.unit with
+      definitions := c.product.unit.definitions.dropLast ++ [changed]}}
+    if (Vive.Core.Native.ScalarC.inspectExport t.selected.graph "update" product).isOk then
+      throwError "accepted {after_}"
+
+run_cmd
+  let files ← Vive.Source.load "../../core/std/bfloat16.vive"
+  let selected ← IO.ofExcept (Surface.certify files "narrow")
+  let c ← IO.ofExcept (Exports.certify selected.selected {symbol := "vive_narrow"})
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
+  -- Halfway values rounding down and up, and a signaling NaN with high padding.
+  for (bits,value) in [(0x3f808000,0x3f80),(0x3f818000,0x3f82),(0xffffffff7f800001,0x7fc0)] do
+    let .returned true store := c.run [bits] 0 caller 50 | throwError "missing BF16 result"
+    unless Exports.hostResult 0 true store == some value do throwError "incorrect BF16 result for {bits}"
+
+run_cmd
+  let file := "../../surface/spec/examples/checked-division.vive"
+  let text ← IO.FS.readFile file
+  let files ← Vive.Source.load file
+  let program ← IO.ofExcept (Vive.Compiler.Correspondence.Lexical.Program.fromFiles files)
+  for name in ["quotient", "remainder"] do
+    let p ← IO.ofExcept (Exports.certifyText text name {symbol := "vive_" ++ name})
+    let expr ← IO.ofExcept p.value.expression
+    let doc ← IO.ofExcept (Exports.Document.certifyFiles files name {symbol := "vive_" ++ name})
+    for (x,y) in ([(19,4),(19,0),(0xffffffffffffffff,1)] : List (UInt64 × UInt64)) do
+      let goal := if y == 0 then none else some (if name == "quotient" then x / y else x % y)
+      let slots := Vive.Compiler.Correspondence.Lexical.callArgs [x,y]
+      let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 999) true)
+      let some (_,source) := program.execute 50 (some name) [x,y] | throwError "expected source result"
+      let .returned ok output := doc.code.run (Exports.scalarInputs [x,y]) 0 caller 50
+        | throwError "expected {name} to return"
+      unless expr.answer slots == goal && source == goal && ok == source.isSome && Exports.hostResult 0 ok output == source do
+        throwError "incorrect {name} result for {x}, {y}"
+
+run_cmd
+  for (body,expected) in [("return 18446744073709551615;", Exports.Executable.Outcome.exited 0 "18446744073709551615\n"),
+                          ("n:W:=18446744073709551615; return n+1;", .exited 1 "")] do
+    let text := "module top; pub domain W=0..18446744073709551615; pub main() -> W { " ++ body ++ " }"
+    let doc ← IO.ofExcept (Expressions.Document.certifyText text "main")
+    let e ← IO.ofExcept (Exports.Executable.read doc.input doc.graph)
+    unless e.execute 50 == expected do throwError "incorrect main observation for {body}"
+
+run_cmd
+  let source ← IO.FS.readFile "../../surface/spec/examples/checked-division.vive"
+  let text := source ++ "\npub divide(x:Count,y:Count)->Count { return quotient(x,y); }"
+  let c ← IO.ofExcept (Exports.Document.certifyText text "divide" {symbol := "vive_divide"})
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 99) true)
+  for (den,status,answer) in [(4,true,5),(0,false,99)] do
+    let .returned flag out := c.code.run [23,den] 0 caller 30 | throwError "missing nested division return"
+    unless flag == status && (out 0).bind (·.contents) == some answer do throwError "incorrect nested division"
+
+  let input ← Vive.Compiler.load "../../core/spec/examples/literal-divmod.vive"
+  let (graph,_) ← IO.ofExcept (input.prepareRoots "main")
+  let e ← IO.ofExcept (Exports.Executable.read input graph)
+  unless e.execute 30 == .exited 0 "31\n" do throwError "incorrect main result after the table call"
+
+open Vive.Core.Native.ScalarC.Hosted Vive.C.Scalar.Foreign in
+run_cmd
+  let path ← IO.FS.realPath "../../core/bench/scalar-inputs/foreign.vive"
+  let p ← Vive.Compiler.load path
+  let req : Vive.Compiler.Rendered.Request := {symbol := "vive_entry", options := {trusted := [path.toString]}}
+  let product ← IO.ofExcept (req.emit p "foreign_inputs")
+  let texts := product.unit.definitions
+  let some h := texts.findSome? Parser.read | throwError "missing foreign adapter"
+  let a ← IO.ofExcept (inspect (catalog p) p texts "probe" h.name)
+  unless decide (Prototype product.unit.declarations a.handler) do throwError "incorrect provider prototype"
+  let store := fun i => some (Vive.C.Scalar.Cell.mk .u64 [3,7,43,91][i]? true)
+  let host := fun symbol args => if symbol == "vive_probe_words" && args == #[some 3,some 7,some 43,none]
+    then Reply.mk true #[none,none,none,some 17] else ⟨false,#[]⟩
+  let some (true,out) := invoke texts h.name store host | throwError "incorrect external request"
+  unless (out 3).bind (·.contents) == some 17 do throwError "missing published stage"
+  let some (false,old) := invoke texts h.name store (fun _ _ => ⟨false,#[]⟩) | throwError "refusal read a vacant stage"
+  unless old 3 == store 3 do throwError "changed output on provider refusal"
+  if (invoke texts h.name store fun _ _ => ⟨true,#[]⟩).isSome then throwError "read an unwritten promised result"
+
+open Vive.C.Scalar.Foreign in
+run_cmd
+  let p ← Vive.Compiler.load "../../core/bench/foreign/writebacks.vive"
+  let name := "ordinary_outputs"
+  let (graph,_) ← IO.ofExcept (p.prepareRoots name)
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false)
+  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Hosted.verify graph l name)
+  let texts := checked.unit.definitions
+  let init := checked.checked.chain.image.root.worker.storage [7]
+  let first := Vive.C.Scalar.Program.start texts (l.toModule.symbol name) init
+  for sample in [true,false] do
+    for choose in [true,false] do
+      let provider : Service (List (String × Words)) := fun sym args seen =>
+        let reply : Reply := if sym == "vf_sample" then
+            if sample then ⟨true,#[none,none,some 13]⟩ else ⟨false,#[]⟩
+          else if choose then ⟨true,#[none,some 17,none,none,some 42]⟩
+          else ⟨false,#[none,none,none,some 23,some 42]⟩
+        (reply,seen ++ [(sym,args)])
+      let (.returned true out,log) := run texts provider 50 (first,[]) | throwError "missing external call result"
+      let kept := if sample then 13 else 91
+      unless log == [("vf_sample",#[some 7,some 7,none]),("vf_choose",#[some 7,none,some kept,none,none,none])] do
+        throwError "incorrect host request history"
+      let result := if choose then 17 else 23
+      unless (out 1).bind (·.contents) == some result && (out 2).bind (·.contents) == some 42 do
+        throwError "lost a promised stage"
+
+open Vive.C.Scalar.Foreign in
+run_cmd
+  let path ← IO.FS.realPath "../../core/bench/scalar-inputs/foreign.vive"
+  let files ← Vive.Source.load path
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 999) true)
+  for name in ["foreign_inputs","forwarded_inputs"] do
+    let selected := (← IO.ofExcept (Surface.certify files name)).selected
+    let req : Exports.Request := {symbol := "vive_" ++ name, options := {trusted := [path.toString]}}
+    let c ← IO.ofExcept (Exports.Hosted.certify selected req)
+    for accept in [true,false] do
+      let service : Service (List (String × Words)) := fun sym args trace =>
+        (⟨accept,#[none,none,none,some 17]⟩,(sym,args) :: trace)
+      let (.returned ok out,trace) := runExport c.product service [5] 0 caller 50 []
+        | throwError "missing public provider return"
+      let (status,result) := if name == "foreign_inputs" then (true, if accept then 22 else 5)
+                             else (accept, if accept then 17 else 999)
+      unless trace == [("vive_probe_words",#[some 5,some 5,some 43,none])] && ok == status &&
+          (out 0).bind (·.contents) == some result && out 1 == caller 1 do
+        throwError "incorrect public provider call"
+    let unit := {c.product.unit with declarations := c.product.unit.declarations.map (·.replace "extern bool vive_probe_words(" "extern bool other(")}
+    if (Vive.Compiler.Rendered.Hosted.readArtifact selected.graph name (.ok {c.product with unit})
+        (Thunk.pure (.ok c.target))).isOk then throwError "unresolved provider declaration"
+
+-- The dynamic inner loop has a target-specific peeled entry on speed builds.
+private def nested := "proc accumulate in limit:word result?:word ok = result err =
+  locals index:word lap:word
+  set result 1
+  set lap 0
+outer:
+  lt lap 3 else done
+  set index 0
+inner:
+  lt index limit else advance
+  xor result result index
+  mul result result 29
+  add index index 1
+  jump inner
+advance:
+  add lap lap 1
+  jump outer
+done: return ok
+end"
+
+run_cmd
+  let files : Vive.Source.Files := {texts := [("nested.vive",nested)]}
+  let t ← IO.ofExcept (Surface.certify files "accumulate")
+  let req : Exports.Request := {symbol := "vive_accumulate"}
+  let issued := req.emit t.input "accumulate"
+  let c ← IO.ofExcept (Exports.Peeling.certify t.selected req)
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
+  for optimizeSize in [false,true] do
+    let macros := fun key => key == "__OPTIMIZE__" || (optimizeSize && key == "__OPTIMIZE_SIZE__")
+    for n in [0,1,2,3,11] do
+      let fold := fun (v : UInt64) => (List.range n).foldl (fun x i => (x ^^^ i.toUInt64) * 29) v
+      let expected := fold (fold (fold 1))
+      let .returned true out := Exports.Peeling.call c macros [n] 0 caller 500
+        | throwError "missing nested loop result"
+      unless Exports.hostResult 0 true out == some expected do throwError "incorrect nested loop result"
+  let raw ← IO.ofExcept issued
+  let wrong := raw.unit.definitions.map (·.replace "> UINT64_C(2)" "> UINT64_C(3)")
+  let edited := {raw with unit := {raw.unit with definitions := wrong}}
+  if (Vive.Compiler.Rendered.Peeling.readArtifact t.selected.graph "accumulate" (.ok edited)
+      (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated a missing third lap"
+
+private def hoist := "proc mix in seed:word limit:word result?:word ok = result err =
+  locals i:word base:word high:word mask:word sample:word
+  xor base seed 131072
+  set result 1
+  set i 0
+loop:
+  lt i limit else done
+  shr high base 17
+  xor mask high seed
+  xor sample mask i
+  xor result result sample
+  mul result result 29
+  add i i 1
+  jump loop
+done: return ok
+end"
+
+run_cmd
+  let files : Vive.Source.Files := {texts := [("motion.vive",hoist)]}
+  let t ← IO.ofExcept (Surface.certify files "mix")
+  let req : Exports.Request := {symbol := "vive_mix"}
+  let c ← IO.ofExcept (Exports.Motion.certify t.selected req)
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
+  let seed := (UInt64.ofNat (2^63 + 1))
+  for fast in [true,false] do
+    let macros := fun key => fast && key == "__OPTIMIZE__"
+    for n in [0,1,8] do
+      let expected := (List.range n).foldl (fun total i => (total ^^^ ((seed ^^^ 131072) >>> 17) ^^^ seed ^^^ i.toUInt64) * 29) 1
+      let .returned true out := Exports.Motion.call c macros [seed.toNat,n] 0 caller 128
+        | throwError "missing motion result"
+      unless Exports.hostResult 0 true out == some expected do throwError "incorrect hoisted word"
+  let raw ← IO.ofExcept (req.emit t.input "mix")
+  let skip := raw.unit.definitions.map (·.replace "goto L3_motion_init;" "goto L3_motion_lap_4;")
+  let edited := {raw with unit := {raw.unit with definitions := skip}}
+  if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix" (.ok edited)
+      (Thunk.pure (.ok c.cold.target))).isOk then throwError "accepted a load before its declaration"

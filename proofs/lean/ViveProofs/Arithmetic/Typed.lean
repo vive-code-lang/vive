@@ -71,18 +71,25 @@ private theorem read_slots (reads : Typing.Reads g held (.scalar dst (.integer o
     apply reads.1
     cases a <;> exact .head _
 
-/-- Checked arithmetic uses a common representation for the operands and
-    destination. A cast carries its own source representation. -/
-theorem typed_same (typed : Typing.HasOperands g (.scalar dst (.integer op a b)))
-    (checked : op.fn.checked) (notCast : op.fn ≠ .cast) : op.src = op.dst.rep := by
+/-- Only casts, bit casts and comparisons select their source type
+    independently of the destination. -/
+theorem typed_rep (typed : Typing.HasOperands g (.scalar dst (.integer op a b))) :
+    op.fn = .cast ∨ op.fn == .bits ∨ op.fn.compares ∨ op.src = op.dst.rep := by
   obtain ⟨target, _, ty, source, d, domain, src, _⟩ := typed.1
-  cases fn : op.fn <;> simp [IntFn.checked, fn] at checked notCast
+  cases fn : op.fn <;> simp +decide
   all_goals
     rw [fn] at source target
     change some (g.ty dst) = some ty at source
     change (g.ty dst).intDomain? = some op.dst at target
     rw [Option.some.inj source, domain] at target
     rw [← Option.some.inj target, src]
+
+/-- Checked arithmetic uses a common representation for the operands and
+    destination. A cast carries its own source representation. -/
+theorem typed_same (typed : Typing.HasOperands g (.scalar dst (.integer op a b)))
+    (checked : op.fn.checked) (notCast : op.fn ≠ .cast) : op.src = op.dst.rep := by
+  have rep := typed_rep typed
+  cases fn : op.fn <;> simp +decide [fn] at checked notCast rep <;> exact rep
 
 theorem typed_inputs (typed : Typing.HasOperands g (.scalar dst (.integer op lhs rhs)))
     (reads : Typing.Reads g held (.scalar dst (.integer op lhs rhs)))
@@ -122,24 +129,36 @@ private theorem update_integer (g : Typing.Env) (held : Typing.Frame) (dst : Nat
       held.setIfInBounds dst ((g.roots dst).elim .live .loan) := by
   cases a <;> cases b <;> rfl
 
-private theorem write_frame (aligned : IntegerFrame g held slots)
-    (typed : Typing.HasOperands g (.scalar dst (.integer op a b)))
-    (contained : op.dst.contains n) :
-    IntegerFrame g (Typing.result g held (.scalar dst (.integer op a b)) true)
-      (slots.set! dst (some (integerValue op.dst (intWord n)))) := by
-  rw [Array.set!_eq_setIfInBounds, update_integer]
+/-- Updating one slot preserves the integer contracts when the new value
+    satisfies the destination's declared interval and carrier. -/
+theorem IntegerFrame.put (aligned : IntegerFrame g held slots)
+    (shape : ∀ d, (g.ty dst).intDomain? = some d →
+      ∃ n, d.contains n ∧ value = integerValue d (intWord n)) :
+    IntegerFrame g (held.setIfInBounds dst state) (slots.set! dst (some value)) := by
+  rw [Array.set!_eq_setIfInBounds]
   refine ⟨by simp [aligned.1], fun i d bound domain => ?_⟩
   obtain ⟨valid, prev⟩ := aligned.2 i d bound domain
   refine ⟨valid, ?_⟩
   by_cases changed : dst = i
   · subst i
-    have target := typed.1.1
-    split at target
-    · simp [target.1, Ty.intDomain?] at domain
-    · have : d = op.dst := Option.some.inj (domain.symm.trans target)
-      subst d
-      exact fun _ => ⟨n, contained, by simp [aligned.1, bound]⟩
+    obtain ⟨n, contains, rfl⟩ := shape d domain
+    exact fun _ => ⟨n, contains, by simp [aligned.1, bound]⟩
   · simpa [Typing.Holds, Array.getElem?_setIfInBounds_ne changed] using prev
+
+private theorem write_frame (aligned : IntegerFrame g held slots)
+    (typed : Typing.HasOperands g (.scalar dst (.integer op a b)))
+    (contained : op.dst.contains n) :
+    IntegerFrame g (Typing.result g held (.scalar dst (.integer op a b)) true)
+      (slots.set! dst (some (integerValue op.dst (intWord n)))) := by
+  rw [update_integer]
+  apply aligned.put
+  intro d domain
+  have target := typed.1.1
+  split at target
+  · simp [target.1, Ty.intDomain?] at domain
+  · have same := Option.some.inj (domain.symm.trans target)
+    subst d
+    exact ⟨n, contained, rfl⟩
 
 /-- A typed integer instruction takes the edge selected by its mathematical
     result and preserves all integer slot contracts required on that edge. -/

@@ -5,6 +5,18 @@ namespace Vive.Core.Loops.Lanes
 
 variable {p : CheckedProc}
 
+/-- In a fitted compacting prefix, committing any earlier output leaves
+    every later input intact, including across group boundaries. -/
+theorem Span.compacts_before {dst src : Span} (compact : dst.compacts src)
+    (origin i j : Nat) (earlier : i < j) :
+    dst.indexAt origin i + dst.layout.bytes ≤ src.indexAt origin j := by
+  simp only [compacts, contiguous, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at compact
+  obtain ⟨⟨⟨⟨_, ⟨d, width⟩⟩, ⟨s, _⟩⟩, offsets⟩, scales⟩ := compact
+  have steps := Nat.mul_le_mul (Nat.le_of_lt scales) (show i + 1 ≤ j from earlier)
+  simp only [Nat.mul_add, Nat.mul_one] at steps
+  simp only [indexAt, d, s, Nat.div_one]
+  omega
+
 private theorem same_layout {x y : ByteLayout} (hit : x == y) : x = y := by
   cases x <;> cases y <;> first | rfl | contradiction
 
@@ -22,7 +34,7 @@ def Span.length (s : Span) (f : Preflight) : Nat := (f.extent s.view).toNat
 def Span.clip (s : Span) (f : Preflight) (requested : Nat) : Nat :=
   let i := s.first f
   let n := s.length f
-  if s.unitByte then min requested (n - i - s.offset) else
+  if s.contiguous then min requested ((n - s.origin f - s.offset) / s.scale - i) else
   let count := min requested (UInt64.size - 1 - i)
   let base := s.origin f
   let last := (n - base - s.endOffset) / s.scale
@@ -61,13 +73,16 @@ theorem Span.clip_fits (s : Span) (f : Preflight) (count : Nat) :
   have size : s.length f < UInt64.size := (f.extent s.view).toNat_lt
   simp only [clip]
   split
-  · rename_i unit
-    simp only [unitByte,Bool.and_eq_true,beq_iff_eq,Option.isNone_iff_eq_none] at unit
-    obtain ⟨⟨⟨base,scale⟩,div⟩,byte⟩ := unit
+  · rename_i dense
+    simp only [contiguous,Bool.and_eq_true,beq_iff_eq] at dense
     refine ⟨Nat.min_le_left .., fun k lt => ?_⟩
-    have width := same_layout byte
-    have zero : s.origin f = 0 := by unfold origin; rw [base]; rfl
-    simp only [Fit,address,indexAt,zero,scale,div,width,ByteLayout.bytes,Nat.zero_add,Nat.one_mul,Nat.div_one]
+    let room := s.length f - s.origin f - s.offset
+    have fits : s.first f + k + 1 ≤ room / s.scale := by unfold room; omega
+    have small := Nat.div_le_self room s.scale
+    have bytes := (Nat.le_div_iff_mul_le s.scaleFits.1).mp fits
+    rw [Nat.mul_comm, Nat.mul_add, Nat.mul_one] at bytes
+    simp only [Fit,address,indexAt,dense.1,Nat.div_one]
+    unfold room at *
     omega
   · split
     · simp
@@ -148,19 +163,19 @@ theorem Plan.window_bound (plan : Plan p) (issued : s ∈ plan.body.windows)
     source order differs from its order in memory. -/
 theorem Plan.store_bound (plan : Plan p) (issued : (s,v) ∈ plan.body.fields)
     (active : k < plan.clipped f n) : s.Fit f k := by
-  cases writes : plan.body.store with
-  | none => simp [Body.fields,writes] at issued
-  | some out =>
-    have covered := out.covered (s,v) (by simpa [Body.fields,writes] using issued)
-    have guard := plan.required (s:=out.window.last) (by simp [Body.requiredSpans,writes]) active
-    have same := covered.1.symm.trans out.window.same
-    simp only [Span.stream,Prod.mk.injEq] at same
-    obtain ⟨view,cursor,origin,_⟩ := same
-    have room := (out.window.field_bounds covered (s.origin f) (s.first f+k)).2
-    dsimp only [Span.Fit,Span.address,Span.first,Span.origin,Span.length] at room guard ⊢
-    rw [view,cursor,origin]
-    rw [cursor,origin] at room
-    exact ⟨guard.1,Nat.le_trans room guard.2⟩
+  obtain ⟨out,member,field⟩ := Array.mem_flatMap.mp issued
+  have covered := out.covered (s,v) field
+  have last : out.window.last ∈ plan.body.requiredSpans :=
+    List.mem_append_right _ (List.mem_map.mpr ⟨out,Array.mem_toList_iff.mpr member,rfl⟩)
+  have guard := plan.required last active
+  have same := covered.1.symm.trans out.window.same
+  simp only [Span.stream,Prod.mk.injEq] at same
+  obtain ⟨view,cursor,origin,_⟩ := same
+  have room := (out.window.field_bounds covered (s.origin f) (s.first f+k)).2
+  dsimp only [Span.Fit,Span.address,Span.first,Span.origin,Span.length] at room guard ⊢
+  rw [view,cursor,origin]
+  rw [cursor,origin] at room
+  exact ⟨guard.1,Nat.le_trans room guard.2⟩
 
 private theorem Body.single (b : Body) (selected : b.singleStore? = some (s,v)) :
     (s,v) ∈ b.fields := by

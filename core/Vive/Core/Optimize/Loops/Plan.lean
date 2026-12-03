@@ -219,6 +219,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
         orderedCount := orderedCount + 1
         views := candidate.appendViews views
       if let some candidate := Lanes.plan? effects p r f (inputWords r) then
+        if known.any (· < candidate.compactionWidth?.getD 0) then continue
         offers := offers.push (lanesOffer candidate r.members laneCount known (regionWork r))
         laneCount := laneCount + 1
         views := candidate.backingViews views

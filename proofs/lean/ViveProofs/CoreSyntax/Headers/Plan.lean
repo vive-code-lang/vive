@@ -1,0 +1,103 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Comments.Region
+import ViveProofs.CoreSyntax.Headers.Logical
+import ViveProofs.CoreSyntax.Headers.Codes
+
+/-! Header processing at one authored row. A code declaration
+    claims its rows through a standalone end. An interface claims
+    the consecutive indented or comment-joined rows. A logical
+    declaration records its header under the current scope. -/
+namespace ViveProofs.CoreSyntax.Headers
+open Vive.Source (Declaration)
+open Vive.Source.Headers (Context Scope Entry)
+open Vive.Source.Rows (Row Cursor endIndented indentStep)
+open Vive.Source.Bodies (logicalHead)
+open File (CursorAt)
+open Header (bind_iff)
+
+def ignored (ctx : Context) (r : Row) := r.slice.front.isWhitespace || r.slice.front == '#' || ctx.hidden.contains r.number
+
+theorem ignored_iff (configured : (ctx : Context).hidden = Vive.Source.Comments.hidden text) :
+    ignored ctx r ↔ r.slice.front.isWhitespace ∨ r.slice.front = '#' ∨ Comments.Masked text r.number := by
+  simp [ignored,configured,Comments.hidden_iff,or_assoc]
+
+def codeHead (r : Row) := (r.slice.dropPrefix? "codes ".toSubstring).isSome
+
+def boundary (text : String) (r : Row) := (File.findBy indentStep r.after 0 (remaining text r.after)).1
+
+theorem boundary_eq (h : CursorAt text r.after) : boundary text r = endIndented text r.after := by
+  obtain ⟨_,tail⟩ := remaining_trace h
+  simp only [boundary,endIndented,tail.seekBy_eq]
+
+def CodeGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
+  ∃ d, CodeRows (remaining text r.after) {header := ctx.line r} stop d ∧ ctx.codes s d = .ok (t,ds)
+
+def InterfaceGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
+  stop = boundary text r ∧ ctx.interface s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)
+
+def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
+  if ignored ctx r then t = s ∧ entry = .skip
+  else if codeHead r then ∃ stop ds, CodeGroup text ctx r s t stop ds ∧ entry = .group stop ds
+  else if Vive.Surface.Frame.Interface.starts r.slice then
+    ∃ stop ds, InterfaceGroup text ctx r s t stop ds ∧ entry = .group stop ds
+  else if logicalHead r.slice then Logical ctx r s t entry
+  else ctx.ordinary s r = .ok t ∧ entry = .skip
+
+theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx : Context) :
+    ctx.plan s r = .ok (t,e) ↔ Plan text ctx r s t e := by
+  unfold Context.plan Plan ignored codeHead
+  dsimp only
+  split
+  · simp [pure,Except.pure,eq_comm]
+  simp only [pure_bind]
+  split
+  · simp only [row.source,CodeGroup,← codeBody_iff at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+    constructor
+    · rintro ⟨stop,d,read,_,ds,decl,rfl,rfl⟩; exact ⟨stop,ds,⟨d,read,decl⟩,rfl⟩
+    · rintro ⟨stop,ds,⟨d,read,decl⟩,rfl⟩; exact ⟨stop,d,read,_,ds,decl,rfl,rfl⟩
+  split
+  · simp only [row.source,InterfaceGroup,boundary_eq at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+    constructor
+    · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨_,ds,⟨rfl,decl⟩,rfl⟩
+    · rintro ⟨_,ds,⟨rfl,decl⟩,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
+  split
+  · exact logical_iff ..
+  · simp only [bind_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+    simp [←and_assoc,exists_and_right,eq_comm]
+
+theorem Plan.group (h : Plan text ctx r s t (.group stop ds)) :
+    ¬ignored ctx r ∧ ((codeHead r ∧ CodeGroup text ctx r s t stop ds) ∨
+      (Vive.Surface.Frame.Interface.starts r.slice ∧ InterfaceGroup text ctx r s t stop ds)) := by
+  unfold Plan at h
+  split at h
+  · cases h.2
+  refine ⟨by assumption,?_⟩
+  split at h
+  · obtain ⟨_,_,g,e⟩ := h; cases e; exact .inl ⟨by assumption,g⟩
+  split at h
+  · obtain ⟨_,_,g,e⟩ := h; cases e; exact .inr ⟨by assumption,g⟩
+  split at h
+  · exact h.no_group.elim
+  · cases h.2
+
+theorem Plan.resume (h : Plan text ctx r s t (.group stop ds)) (cur : CursorAt text r.after) : CursorAt text stop := by
+  rcases h.group.2 with ⟨_,d,rows,_⟩ | ⟨_,eq,_⟩
+  · obtain ⟨_,tail⟩ := remaining_trace cur
+    exact rows.resume tail cur
+  · rw [eq,boundary_eq cur]; exact cur.seekBy _ _
+
+theorem Plan.logical (h : Plan text ctx r s t (.logical head)) :
+    ¬ignored ctx r ∧ logicalHead r.slice ∧ Logical ctx r s t (.logical head) := by
+  unfold Plan at h
+  split at h
+  · cases h.2
+  refine ⟨by assumption,?_⟩
+  split at h
+  · obtain ⟨_,_,_,e⟩ := h; cases e
+  split at h
+  · obtain ⟨_,_,_,e⟩ := h; cases e
+  split at h
+  · exact ⟨by assumption,h⟩
+  · cases h.2
+
+end ViveProofs.CoreSyntax.Headers

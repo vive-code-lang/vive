@@ -1,0 +1,90 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Environment
+import ViveProofs.Packages.Symbols
+import ViveProofs.Packages.Storage
+
+/-! The grants published on an opaque worker follow direct and transitive
+    uses of host providers and concrete storage allocators. -/
+namespace ViveProofs.Packages.Grants
+open Vive.Core Vive.Compiler.Package
+
+/-- A provider introduces its own origin, a lexical assembly grant,
+    or the inherited grants of a previously linked object. -/
+def Provider (q : CheckedProc) (name : String) :=
+  match q.decl.nativeLeaf with
+  | some (.linked w) => name ∈ w.grants
+  | some (.assembly _) => name = "asm:" ++ q.decl.origin
+  | some (.external _) | some (.indirect _) | some (.ambient _) => name = q.decl.origin
+  | none => False
+
+def Direct (p : Checked) (q : CheckedProc) (name : String) :=
+  Provider q name ∨ ∃ r a, Storage.Owns p.records (Storage.slots q) r a ∧ r.origin = name
+
+def sources (p : Checked) : Symbols CheckedProc where
+  name q := q.decl.name
+  calls q n := q.callSites.isOk ∧ ∃ types, q.Invokes n types
+  offers := Direct p
+
+def Requires (p : Checked) (worker grant : String) := (sources p).Requires p.procs worker grant
+
+private theorem describes (h : grantSite (StorageAllocator.required? p.records) q = .ok r) : (sources p).Describes q r := by
+  obtain ⟨used,hit,done⟩ := Result.bind_ok h
+  change Storage.required p.records (Storage.slots q) = .ok used at hit
+  cases done
+  refine ⟨rfl,Environment.calls_iff q,?_⟩
+  intro n
+  unfold sources Direct
+  dsimp only
+  rw [mem_eraseDups,List.mem_append]
+  apply or_congr
+  · unfold Provider
+    cases q.decl.nativeLeaf with
+    | none => simp
+    | some w => cases w <;> simp
+  · rw [List.mem_map]
+    constructor
+    · rintro ⟨⟨r,a⟩,found,eq⟩
+      exact ⟨r,a,(Storage.required_iff hit).mp found,eq⟩
+    · rintro ⟨r,a,own,eq⟩
+      exact ⟨(r,a),(Storage.required_iff hit).mpr own,eq⟩
+
+/-- Exact host grant inventory, accounting for actual call sites and
+    backing allocations for the instantiated nominal types. -/
+theorem originGrants_iff (h : originGrants p = .ok table) :
+    grant ∈ table.getD worker [] ↔ Requires p worker grant :=
+  Symbols.analyze (fun _ _ _ ok => describes ok) h
+
+theorem Direct.trusted {p : Checked} (allow : Exports.Authorized p grants) (hq : q ∈ p.procs)
+    (origin : Direct p q label) : label ∈ grants := by
+  rcases origin with leaf | ⟨r,a,owns,rfl⟩
+  · have picked := allow.leaves q hq
+    cases e : q.decl.nativeLeaf with
+    | none => simp [Provider,e] at leaf
+    | some w =>
+      cases w <;> simp only [Provider,Exports.LeafGrants,e] at leaf picked
+      all_goals first
+        | exact picked label leaf
+        | subst label; exact picked
+        | subst label; exact allow.foreign q hq _ (by rw [Proc.foreignSymbol,e])
+  · exact Storage.trusted allow.allocators hq owns
+
+theorem Requires.trusted (allow : Exports.Authorized p grants) (need : Requires p worker grant) : grant ∈ grants := by
+  obtain ⟨q,m,own⟩ := Symbols.Requires.origin need
+  exact Direct.trusted allow m own
+
+/-- Whole-program authorization suffices for every selected worker's
+    complete published inventory. It also establishes that the per-body
+    searches terminate, by restricting the program-wide storage search. -/
+theorem authorized (allow : Exports.Authorized p grants) :
+    ∃ table, originGrants p = .ok table ∧ ∀ worker, table.getD worker [] ⊆ grants := by
+  have ok : ∃ table, originGrants p = .ok table := by
+    apply (Dependencies.analyzeM_ok _).mpr
+    intro q hq
+    obtain ⟨_,used,_⟩ := Storage.authorized allow.allocators hq
+    unfold Storage.required Storage.slots at used
+    simp only [grantSite,pure,Except.pure,used,bind,Except.bind]
+    exact ⟨_,rfl⟩
+  obtain ⟨table,done⟩ := ok
+  exact ⟨table,done,fun _ {_} m => Requires.trusted allow ((originGrants_iff done).mp m)⟩
+
+end ViveProofs.Packages.Grants

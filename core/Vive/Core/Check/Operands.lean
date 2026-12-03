@@ -37,6 +37,28 @@ where
 def Check.slotIndex (d : Proc) (name : String) : Result Nat :=
   withNamedSlot d name fun i _ => pure i
 
+theorem Check.slotIndex_iff (d : Proc) (name : String) (i : Nat) :
+    slotIndex d name = .ok i ↔ name ∈ d.slots.map (·.name) ∧ i = (d.slots.map (·.name)).idxOf name := by
+  let search := withNamedSlot.search name (fun j _ => pure j)
+  let miss := fun _ : Nat => (throw s!"unknown slot '{name}'" : Result Nat)
+  have append (xs ys : List Slot) (k : Nat) :
+      search xs k (fun a => search ys a miss) = search (xs ++ ys) k miss := by
+    induction xs generalizing k with
+    | nil => rfl
+    | cons x xs ih => simp [search,withNamedSlot.search] at ih ⊢; rw [ih]
+  have index (xs : List Slot) (k : Nat) :
+      search xs k miss = .ok i ↔ name ∈ xs.map (·.name) ∧ i = k + (xs.map (·.name)).idxOf name := by
+    induction xs generalizing k with
+    | nil => simp [search,withNamedSlot.search,miss,throw]
+    | cons x xs ih =>
+      simp only [List.map_cons,List.mem_cons,List.idxOf_cons,search,withNamedSlot.search]
+      by_cases eq : x.name = name
+      · simp [eq,pure,Except.pure,eq_comm]
+      · simp [beq_eq_false_iff_ne.mpr eq,Ne.symm eq,ih,search,Nat.add_assoc,Nat.add_comm]
+  change search d.args 0 (fun a => search d.locals a miss) = .ok i ↔ _
+  rw [append,index,Nat.zero_add]
+  rfl
+
 def Check.slotAt (d : Proc) (i : Nat) : Slot := search d.args i
 where
   search : List Slot → Nat → Slot

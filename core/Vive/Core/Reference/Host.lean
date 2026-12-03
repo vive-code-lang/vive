@@ -61,8 +61,8 @@ def runOpaqueObserved (p : Checked) (name : String) (inputs : Reference.Slots)
 /-- A specialized public Reference entry, reusable across independent host calls. -/
 structure HostEntry where
   private mk ::
-  private program : Checked
-  private proc : CheckedProc
+  program : Checked
+  proc : CheckedProc
   private outputs : List (Slot × Nat)
   private inputCount : Nat
 
@@ -72,12 +72,12 @@ def prepareHostEntry (p : Checked) (name : String) : Result HostEntry := do
     throw s!"reference execution does not support trusted foreign leaf '{foreign.decl.name}'"
   let proc ← findProc p name
   Capabilities.checkCallable p
-  let outputs := (← proc.decl.hostEntryResults).filter fun (s,_) => proc.decl.liveOnExit true s
+  let outputs := (← proc.decl.hostEntryResults (byteSlices := true)).filter fun (s,_) => proc.decl.liveOnExit true s
   return ⟨p, proc, outputs, (proc.decl.args.filter (·.live)).length⟩
 
 /-- Bind a host value against its checked declaration. Nested strings share
     the call's byte-region table, and record fields follow declaration order. -/
-private partial def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
+def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
     (regions : Array ByteArray) : Result (Value × Array ByteArray) := do
   let bytes := fun (data : ByteArray) => (Value.byteView ⟨regions.size,0,data.size⟩, regions.push data)
   match ty, input with
@@ -96,25 +96,32 @@ private partial def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
     unless name == actual && fields.length == r.fields.length do throw s!"expected the fields of '{name}'"
     let mut values := []
     let mut memory := regions
-    for (f,item) in r.fields.zip fields do
-      let (v,next) ← bindHostInput p f.ty item memory
+    for pair in r.fields.zip fields do
+      let (v,next) ← bindHostInput p pair.1.ty pair.2 memory
       values := v :: values
       memory := next
     return (.reference (.record values.reverse),memory)
-  | .host (.slice elem), .slice items =>
+  | _, .slice items =>
+    let some elem := ty.hostElement? | throw s!"expected {ty.spelling} host input"
     let mut values := #[]
     let mut memory := regions
     for item in items do
-      let (v,next) ← bindHostInput p (.host elem.type) item memory
+      let (v,next) ← bindHostInput p elem item memory
       values := values.push v
       memory := next
     return (.slice values 0 values.size,memory)
   | _, _ => throw s!"expected {ty.spelling} host input"
+termination_by sizeOf input
+decreasing_by
+  · simp_wf
+    have := List.sizeOf_lt_of_mem (List.of_mem_zip ‹(pair.1, pair.2) ∈ r.fields.zip fields›).2
+    omega
+  · simp_wf
+    have := List.sizeOf_lt_of_mem ‹item ∈ items›
+    omega
 
-/-- Run with fresh external byte regions, allocation policy, custody and fuel. A region
-    outlives all callee frames, so preceding writes remain visible on refusal or fault. -/
-def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
-    (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result (RunReport × Array ByteArray) := do
+/-- Construct the fresh argument frame and its external byte regions. -/
+@[inline] def HostEntry.bind (entry : HostEntry) (inputs : List HostInput) : Result (Slots × Memory) := do
   unless entry.inputCount == inputs.length do throw s!"value entry expects {entry.inputCount} input(s)"
   let mut args := #[]
   let mut regions := entry.program.byteData.map ByteArray.mk
@@ -127,7 +134,10 @@ def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
       args := args.push (some value)
       regions := next
     else args := args.push none
-  let (stop, mem) ← Scheduler.callable entry.program entry.proc args policy fuel { regions }
+  return (args, { regions })
+
+/-- Observe a terminal frame and the external regions after its last write. -/
+@[inline] def HostEntry.report (entry : HostEntry) (stop : Stop) (mem : Memory) : Result (RunReport × Array ByteArray) := do
   let (ok, words, fault) ← match stop with
     | .returned true slots => do
       let words ← entry.outputs.mapM fun (s,i) => do return (s.name, ← readInteger slots (.reg i))
@@ -137,6 +147,14 @@ def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
   let hostRegions := if entry.program.byteData.isEmpty then mem.regions
     else mem.regions.extract entry.program.byteData.size mem.regions.size
   return (⟨ok, words, mem.attempts, mem.owners, mem.released, mem.held, fault⟩, hostRegions)
+
+/-- Run with fresh external byte regions, allocation policy, custody and fuel. A region
+    outlives all callee frames, so preceding writes remain visible on refusal or fault. -/
+def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
+    (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result (RunReport × Array ByteArray) := do
+  let (args, initial) ← entry.bind inputs
+  let (stop, mem) ← Scheduler.callable entry.program entry.proc args policy fuel initial
+  entry.report stop mem
 
 /-- Run a public entry on host values. Returned regions follow byte-input order. -/
 def runHostObserved (p : Checked) (name : String) (inputs : List HostInput)

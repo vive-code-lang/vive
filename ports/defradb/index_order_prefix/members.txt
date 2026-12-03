@@ -1,6 +1,0 @@
-Order.conditions conditions
-Index.fields fields
-Condition.fields fields
-Condition.desc direction is u8 super::OrderDirection::Desc
-IndexField.name name
-IndexField.desc descending

@@ -2,6 +2,15 @@
 
 Use `f32` or `f64` for values in a Core procedure, record, resource or generic collection. The type selects the precision. To exchange a float through a word parameter, choose between importing its **bits** with `fp.from_bits` and converting its **numeric value** with `fp.of_word`. The distinction matters even for zero. [Scalar rules](../../spec/SPEC.md#vc-007) · [Signed integer conversion](../../std/int_float.vive) · [Native export rules](../../spec/SPEC.md#vc-013)
 
+Logical procedures and ambient formulas accept decimal literals such as `9.6`, `159.0` and `5.89e-3`. Write digits on both sides of the point or include an exponent. A typed destination, operand or parameter supplies the precision. An unannotated decimal local defaults to `f64`. An ambient formula uses its declared precision.
+
+```text
+fn scale x:f32 -> y:f32 = x * 0.98
+private ambient adjust f64.native_expr x0 * 4.8 + 9.6
+```
+
+The compiler rounds the exact decimal once to the selected precision, nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The caller's rounding mode does not affect the literal. Subsequent operations in an ambient formula still follow the selected native policy. Integer literals retain their usual meaning.
+
 From the repository root with the [Core toolchain](../../README.md#try-it), run the [square-root fixture](../../bench/ieee/sqrt.vive).
 
 <!-- vive:run -->
@@ -29,6 +38,22 @@ The input word is `0x80000000`, the binary32 encoding of negative zero. The proc
 For example, the binary32 inputs `0x3f800400`, `0x3f7ff800` and `0xbf800000` produce `0xb2800000` with `fp.fma`. Separate multiply and add operations produce `0x00000000` because the intermediate product rounds before the addition. The retained probe includes this witness. [Scalar results](results-x86.json)
 
 When ordinary floating arithmetic is reachable, the native entry checks the thread’s controls before the first source effect. Supported x86-64 and AArch64 profiles require nearest-even rounding, gradual underflow and masked exceptions. The caller restores its controls across both outcomes of a synchronous foreign call. Bit-only exports can run without that arithmetic check. Private ambient operations deliberately observe the host rounding mode and have separate trust requirements. [Entry implementation](../../runtime/ieee.h) · [Pending x87 exception regression](../../bench/ieee/pending-x87.c) · [Ambient operations](../../spec/SPEC.md#vc-013)
+
+## Independent packed arithmetic
+
+A packed group performs the same operation on several independent loop iterations. [Clang's packed path](../../Vive/Core/Native/PackedLanes.lean) can keep the results of a group, including infinities and quiet NaNs, when every lane executes the same basic arithmetic at one precision. The supported operations are addition, subtraction, multiplication and division in binary32 or binary64. The memory ranges and refusal checks must admit the whole group.
+
+Each operation rounds separately and accumulates exception flags. A multiply followed by an add keeps both rounding steps. An arithmetic NaN can differ in sign and payload from a scalar result. A later bitwise operation can even turn it into a signaling NaN, changing the exceptions from the next arithmetic step. A chain can skip replay only when every intermediate mask preserves the quiet NaN class. To produce stable serialized bits, normalize the final NaN explicitly.
+
+The ambient [binary32](../../std/ambient_f32.vive) and [binary64](../../std/ambient_f64.vive) operators use the same rules for chaining and replay in a complete group of independent iterations. Each module requires its own foreign grant. Each loop checks the current thread controls without changing them. On x86-64, masked exceptions permit the caller's rounding and subnormal modes. Other targets require the default controls for this optimization. With unmasked exceptions the original loop preserves the order of stores before a trap. Reachable deterministic arithmetic still requires default controls at entry. The [ambient comparison](../../tests/integration/ambient_f32/probe.c) repeats the row tests under all four rounding modes.
+
+For a row of signed 32-bit integers, use `sext x raw 32` before `ambient_f32_from_i32(x)?`. The [range analysis](../../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean) proves that the operand fits, so the generated loop needs no per-element admission test. Both float precisions support signed and unsigned 32-bit conversions. The packed conversion from a full unsigned word to binary64 uses the exact range through 2⁵³.
+
+An inlined helper can branch on a different condition in each lane. For eligible ambient arithmetic, the compiler selects the inputs **before** it performs the operation. In a lane that skips a division, for example, the packed operation computes `0 / 1`. It cannot raise an exception from the unused divisor. An inactive conversion receives zero. The original inputs stay live, and nested conditions must all hold for a lane to use its real operands. Without explicit vector support the original branches run.
+
+Before truncating a group, the worker checks the float encodings against [proved integer bounds](../../Vive/IEEE/TruncationBounds.lean). A signed 32-bit cast accepts −2³¹ on the fast path. An unsigned 64-bit cast uses a signed conversion below 2⁶³. Other encodings may still succeed, including a small negative fraction that truncates to zero. The worker restores floating-point status and resumes the original loop before writing any part of that group. Only iterations through the first refusal can affect the caller’s buffers and flags. [Examples](../../tests/integration/ambient_f32/wide.vive) · [Native checks](../../tests/integration/ambient_f32/wide.c)
+
+If a group needs replay, the worker restores the initial flags and `errno`, executes the group in order and resumes packed execution. The [Lean proofs](../../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean) cover the arithmetic chain, the replay predicates and two mask rules. Let `q` contain the exponent and quiet bit. A mask `m` preserves the quiet class if `(q & m) == q`. A conditional mask applied only when `(v & m) < t` leaves all quiet NaNs intact if `t ≤ (q & m)`. These rules cover clearing a sign and replacing subnormal results with signed zero. Native instructions and flags remain trusted. The [row comparison](../../bench/ieee/binary_rows.c) checks packed and scalar results, flags and `errno`.
 
 ## Ordinary machine and native tests
 

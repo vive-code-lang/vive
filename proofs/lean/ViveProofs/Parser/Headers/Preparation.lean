@@ -1,0 +1,72 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Headers.Binding
+import ViveProofs.Parser.Headers.Trust
+import ViveProofs.Parser.Declarations.Module
+
+/-! Preparation maps an external declaration to a logical function
+    and its C contract, or retains a local function's mode and site. -/
+namespace ViveProofs.Parser.Headers
+open Vive.Surface (Token Cursor)
+open Vive.Surface.Frame.Logical (Provider Prepared readProvider prepareHeader providerMode progressAt argumentStart)
+open Declarations (except_bind_ok)
+open Direct (word word_test)
+
+def externalTokens (ts : Array Token) (start binding : Nat) :=
+  #[ts[0]!.toSite.token "fn"] ++ ts.extract start binding ++ #[ts.back!]
+
+def Foreign (path : String) (ts : Array Token) (exported : Bool) (out : Array Token × Provider) :=
+  word ts 1 = some "c" ∧ ∃ i n, External.Binding ts i n ∧
+    ∃ callback t, External.Suffix {path,tokens := ts,pos := i+2} callback t ∧ ∃ cfg, External.Trust ts cfg ∧
+      (externalTokens ts cfg.1 i, {exported,contract := cfg.2,symbol := n.text,callback}) = out
+
+theorem foreign_iff : readProvider path ts export_ = .ok out ↔ Foreign path ts export_ out := by
+  unfold readProvider Foreign
+  simp only [←word_test,←External.binding_iff,←External.trust_iff,exists_eq_left']
+  by_cases c : ts[1]?.any (·.text == "c")
+  · cases found : Vive.Surface.Frame.Logical.cBinding? ts with
+    | none => simp [c,found,bind,Except.bind,Vive.Surface.failAt,pure,Except.pure]
+    | some val =>
+      obtain ⟨i,n⟩ := val
+      simp only [c,found,↓reduceIte,except_bind_ok,Prod.exists,finish_iff,External.suffix_iff,externalTokens]
+      simp [pure,Except.pure,and_assoc]
+  · simp [c,bind,Except.bind,Vive.Surface.failAt]
+
+theorem Foreign.valid (h : Foreign path ts export_ (raw,p)) :
+    Grammar.Lexical.Name p.symbol false ∧ "nounwind" ∈ p.contract ∧ p.exported = export_ := by
+  obtain ⟨_,_,_,name,_,_,_,_,trust,eq⟩ := h
+  cases eq
+  exact ⟨name.2.2,trust.nounwind,rfl⟩
+
+def exported (ts : Array Token) := ts[0]?.any (·.text == "pub")
+def spelling (ts : Array Token) := if exported ts then ts.extract 1 ts.size else ts
+
+def Preparation (path : String) (ts : Array Token) (out : Prepared) :=
+  let raw := spelling ts
+  if word raw 0 = some "extern" then
+    ∃ tokens provider, Foreign path raw (exported ts) (tokens,provider) ∧
+      {tokens,provider := some provider} = out
+  else
+    ∃ tokens mode column, Direct.Arithmetic raw (tokens,mode,column) ∧
+      {tokens,mode,column,progress := progressAt raw (argumentStart raw)} = out
+
+theorem prepare_iff : prepareHeader path ts = .ok out ↔ Preparation path ts out := by
+  unfold prepareHeader Preparation spelling exported
+  dsimp only
+  simp only [word_test]
+  generalize (if word ts 0 = some "pub" then ts.extract 1 ts.size else ts) = raw
+  by_cases ext : word raw 0 = some "extern" <;>
+    simp [ext,except_bind_ok,Prod.exists,foreign_iff,Direct.arithmetic_iff,pure,Except.pure]
+
+theorem Preparation.provider (h : Preparation path ts out) (ext : out.provider = some p) :
+    word (spelling ts) 0 = some "extern" ∧ Grammar.Lexical.Name p.symbol false ∧
+      "nounwind" ∈ p.contract ∧ p.exported = exported ts := by
+  unfold Preparation at h
+  dsimp only at h
+  split at h
+  · obtain ⟨_,_,read,rfl⟩ := h
+    cases ext
+    exact ⟨by assumption,read.valid⟩
+  · obtain ⟨_,_,_,_,rfl⟩ := h
+    cases ext
+
+end ViveProofs.Parser.Headers

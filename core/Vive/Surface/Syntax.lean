@@ -1,28 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Pass
+import Vive.Surface.Lexer
+import Vive.Surface.Pass.Recursion
 import Vive.Identifier
 import Std
 
 namespace Vive.Surface
-
-structure Site where
-  line : Nat
-  column : Nat
-  /-- Distinguishes generated siblings that share the same authored location. -/
-  ordinal : Nat := 0
-  deriving Inhabited, Repr
-
-def Site.atPosition (line column : Nat) : Site := {line,column}
-
-structure Token extends Site where
-  text : String
-  /-- Resolver preserves a bare constructor spelling when qualifying a call. -/
-  constructorName : Option String := none
-  deriving Inhabited, Repr
-
-def Site.token (s : Site) (text : String) : Token := {s with text}
-
-def Token.tagName (t : Token) := t.constructorName.getD t.text
 
 inductive TypeRef where
   | named (token : Token)
@@ -82,110 +64,6 @@ def Stmt.site : Stmt → Site
     .patternBind t .. | .unpack t .. | .assignField t .. | .capture t _ | .taskScope t _ |
     .usingOwner t .. => t.toSite
 
-def failAt (path : String) (site : Site) (code message : String) : Except String α :=
-  .error s!"{path}:{site.line}:{site.column}: {code}: {message}"
-
-/-- At end of input, zero cannot extend an ASCII token. Decode UTF-8 only for
-    comment columns and diagnostics, where source characters matter. -/
-@[inline] private def byteAt (s : String) (i : Nat) : UInt8 :=
-  if h : i < s.utf8ByteSize then s.getUtf8Byte i h else 0
-
-@[inline] private def ascii (c : Char) := c.toNat.toUInt8
-@[inline] private def letter (b : UInt8) := (ascii 'A' ≤ b && b ≤ ascii 'Z') || (ascii 'a' ≤ b && b ≤ ascii 'z') || b == ascii '_'
-@[inline] private def digit (b : UInt8) := ascii '0' ≤ b && b ≤ ascii '9'
-@[inline] private def hexDigit (b : UInt8) := digit b || (ascii 'A' ≤ b && b ≤ ascii 'F') || (ascii 'a' ≤ b && b ≤ ascii 'f')
-
-/-- Single-character punctuation and its legal continuations, indexed by the
-    first ASCII byte. Every occurrence shares its punctuation spelling. -/
-private def symbols : Array (String × List (UInt8 × String)) := Id.run do
-  let mut table := Array.replicate 128 ("",[])
-  for c in "{}();,:.+*<>=!?/%&|^[]-@".toList do
-    table := table.set! c.toNat (String.singleton c,[])
-  for s in ["+%","-%","*%","==",":=","!=","<=",">=","<<",">>","||","&&","..","->","=>"] do
-    table := table.modify s.front.toNat fun (one,more) => (one,(byteAt s 1,s)::more)
-  return table
-
-private partial def nameEnd (s : String) (i : Nat) : Nat :=
-  let c := byteAt s i
-  if letter c || digit c then nameEnd s (i+1) else i
-
-private def numericDigit (c : Char) (hex : Bool) :=
-  c.isDigit || (hex && (('a' ≤ c && c ≤ 'f') || ('A' ≤ c && c ≤ 'F')))
-
-private partial def numberEnd (s : String) (hex : Bool) (i : Nat) : Nat :=
-  if h : i < s.utf8ByteSize then
-    let c := s.getUtf8Byte i h
-    if digit c || (hex && hexDigit c) then numberEnd s hex (i+1)
-    else if c == ascii '_' && numericDigit (s.get ⟨i+1⟩) hex then numberEnd s hex (i+2)
-    else i
-  else i
-
-private partial def scanTokens (source path : String) (physical : Bool)
-    (pos line column : Nat) (out : Array Token) : Except String (Array Token) :=
-  let site := Site.atPosition line column
-  if h : pos < source.utf8ByteSize then
-    let b := source.getUtf8Byte pos h
-    let next := pos+1
-    if b == ascii '\n' then scanTokens source path physical next (line+1) 1 out
-    else if b == ascii ' ' || b == ascii '\t' || b == ascii '\r' then scanTokens source path physical next line (column+1) out
-    else if (physical && b == ascii '#') || (b == ascii '/' && byteAt source next == ascii '/') then
-      let rec skip (i col : Nat) : Nat × Nat :=
-        if i < source.utf8ByteSize && byteAt source i != ascii '\n' then skip (source.next ⟨i⟩).byteIdx (col+1)
-        else (i,col)
-      let (i,col) := skip next (column+1)
-      scanTokens source path physical i line col out
-    else if b == ascii '/' && byteAt source next == ascii '*' then
-      let rec skipBlock (i l col : Nat) : Except String (Array Token) :=
-        if h : i < source.utf8ByteSize then
-          let c := source.getUtf8Byte i h
-          if c == ascii '*' && byteAt source (i+1) == ascii '/' then
-            scanTokens source path physical (i+2) l (col+2) out
-          else if c == ascii '\n' then skipBlock (i+1) (l+1) 1
-          else skipBlock (source.next ⟨i⟩).byteIdx l (col+1)
-        else failAt path site "S_SYNTAX" "unterminated block comment"
-      skipBlock (next+1) line (column+2)
-    else if physical && (b == ascii '"' || b == ascii '`') then
-      let rec quoted (i col : Nat) (escaped : Bool) : Except String (Array Token) := do
-        if i >= source.utf8ByteSize || byteAt source i == ascii '\n' then
-          failAt path site "S_SYNTAX" "unterminated quoted operand"
-        let c := byteAt source i
-        let after := (source.next ⟨i⟩).byteIdx
-        if c == b && !escaped then
-          let word := source.extract ⟨pos⟩ ⟨after⟩
-          scanTokens source path physical after line (col+1) (out.push (site.token word))
-        else quoted after (col+1) (!escaped && c == ascii '\\')
-      quoted next (column+1) false
-    else
-      let (stop,spelling) := if letter b then
-        let stop := nameEnd source next
-        (stop,source.extract ⟨pos⟩ ⟨stop⟩)
-      else if digit b then
-        let hex := b == ascii '0' && byteAt source next == ascii 'x' && numericDigit (source.get ⟨next+1⟩) true
-        let stop := numberEnd source hex (if hex then next+1 else next)
-        (stop,source.extract ⟨pos⟩ ⟨stop⟩)
-      else
-        if physical && (b == ascii '$' || b == ascii '~') then
-          (next,source.extract ⟨pos⟩ ⟨next⟩)
-        else
-          let (one,more) := symbols[b.toNat]?.getD ("",[])
-          match more.find? (·.1 == byteAt source next) with
-          | some (_,two) =>
-            if (two == "<<" || two == ">>") && byteAt source (next+1) == ascii '%' then
-              (next+2,if two == "<<" then "<<%" else ">>%")
-            else (next+1,two)
-          | none => (next,one)
-      if spelling.isEmpty then failAt path site "S_SYNTAX" s!"unexpected character '{source.get ⟨pos⟩}'"
-      else scanTokens source path physical stop line (column+(stop-pos)) (out.push (site.token spelling))
-  else .ok (out.push (site.token "<eof>"))
-
-def lex (path source : String) (firstLine : Nat) : Except String (Array Token) := do
-  scanTokens source path false 0 firstLine 1 #[]
-
-def lexMixed (path source : String) (firstLine : Nat) := do
-  scanTokens source path true 0 firstLine 1 #[]
-
-def lexFrame (path source : String) (firstLine : Nat) := lexMixed path source firstLine
-
 abbrev StatementHeads := Std.HashMap (Nat × Nat) Token
 
 structure Cursor where
@@ -202,6 +80,8 @@ structure Cursor where
 
 def Cursor.hasPlace (c : Cursor) (name : String) :=
   c.placeNames.contains name || c.procedureNames.contains name
+
+open scoped Pass.Recursion
 
 abbrev Parse := Pass Cursor
 
@@ -239,11 +119,15 @@ def identifier : Parse Token := do
     syntaxError t s!"expected an identifier, found '{t.text}'"
   return t
 
+/-- Read the maximal dotted suffix of a previously accepted name. -/
+def referenceFields (root : String) : Parse String := do
+  let mut name := root
+  while ← accept "." do name := name ++ "." ++ (← identifier).text
+  return name
+
 def reference : Parse Token := do
   let start ← identifier
-  let mut name := start.text
-  while ← accept "." do name := name ++ "." ++ (← identifier).text
-  return {start with text := name}
+  return {start with text := ← referenceFields start.text}
 
 def typeRef : Parse TypeRef := do
   if (← peek).text == "host" && validName (← peekAt 1).text then
@@ -262,7 +146,7 @@ def typeRef : Parse TypeRef := do
   expect "]"
   return .result ok err
 
-private def precedence (s : String) : Nat :=
+def Parser.power (s : String) : Nat :=
   if s == "<<%" || s == ">>%" then 9 else if s.utf8ByteSize > 2 then 0 else
   match s.front with
   | '|' => if s == "||" then 1 else 6
@@ -274,6 +158,7 @@ private def precedence (s : String) : Nat :=
   | '*' | '/' | '%' => 11
   | _ => 0
 
+open Lexer (ascii digit hexDigit) in
 /-- Numeric tokens are ASCII. Accumulate directly while checking separators so
     invalid tokens consumed by declarations still produce a located diagnostic. -/
 def number (t : Token) : Parse Nat := do
@@ -290,7 +175,7 @@ def number (t : Token) : Parse Nat := do
   let some n := readDigits (if hex then 2 else 0) 0 true | syntaxError t "invalid numeric literal"
   return n
 
-private def patternPayloads : Parse (Array Token) := do
+def Parser.patternPayloads : Parse (Array Token) := do
   unless ← accept "(" do return #[]
   if (← peek).text == ")" then syntaxError (← peek) "nullary patterns use the bare alternative name, without parentheses"
   let mut names := #[← identifier]
@@ -316,7 +201,7 @@ def tokenAtColumn (tokens : Array Token) (column : Nat) : Option Token := do
     j := j+2
   return if (tokens[j]?).any (·.text == "(") then callName root fields else root
 
-private def closeBlock (opening : Token) : Parse Bool := do
+def Parser.closeBlock (opening : Token) : Parse Bool := do
   let t ← peek
   if ["<eof>","module","import","pub","domain","sum","resource"].contains t.text ||
       (t.text == "core" && (← peekAt 1).text == "{") then
@@ -324,89 +209,139 @@ private def closeBlock (opening : Token) : Parse Bool := do
     syntaxError t s!"expected '}}' before {where_} (block opened at {opening.line}:{opening.column})"
   accept "}"
 
-/-- Angle brackets introduce call type arguments only when the balanced
-    closing bracket is followed by an argument list. Otherwise < is comparison. -/
-private def applicationName (root : Token) : Parse Token := do
+/-- Read the items of a braced block, keeping the opening location
+    for errors at a missing close. -/
+@[inline] def Parser.braces (item : Parse α) : Parse (Array α) := do
+  let opening ← peek
+  expect "{"
+  let mut items := #[]
+  while !(← Parser.closeBlock opening) do items := items.push (← item)
+  return items
+
+/-- All three match forms have the same nonempty arm list and pattern
+    headers. Statement and value forms interpret their bodies separately. -/
+@[inline] def Parser.matchArms (body : Token → Array Token → Token → Parse α) : Parse (Array α) := do
+  let opening ← peek
+  let arms ← Parser.braces do
+    let tag ← identifier
+    let names ← Parser.patternPayloads
+    let arrow ← peek
+    expect "=>"
+    body tag names arrow
+  if arms.isEmpty then syntaxError opening "match requires at least one arm"
+  return arms
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.braces_mono {γ α : Type} [PartialOrder γ]
+    (item : γ → Parse α) (hf : monotone item) : monotone (fun k => Parser.braces (item k)) := by
+  unfold Parser.braces
+  repeat' first | assumption | apply monotone_const | monotonicity
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.matchArms_mono {γ α : Type} [PartialOrder γ]
+    (body : γ → Token → Array Token → Token → Parse α) (hf : monotone body) :
+    monotone (fun k => Parser.matchArms (body k)) := by
+  unfold Parser.matchArms
+  repeat' first | assumption | apply monotone_const | monotonicity
+  exact fun a b h => hf a b h _ _ _
+
+/-- Count each closing angle against an outstanding opener. A token
+    spelling a right shift can close two nested argument lists. -/
+def Parser.angleDepth (word : String) (depth : Nat) : Option Nat :=
+  match word with
+  | "<" => some (depth+1)
+  | ">" => match depth with | d+1 => some d | _ => none
+  | ">>" => match depth with | d+2 => some d | _ => none
+  | _ => if Identifier.valid word || word.front.isDigit || [",",".","-"].contains word then some depth else none
+
+/-- Look ahead through balanced arguments. A call begins exactly at
+    the first parenthesis following the last closing angle. -/
+def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) : Option Nat :=
+  if h : pos < tokens.size then
+    match Parser.angleDepth tokens[pos].text depth with
+    | none => none
+    | some 0 => if tokens[pos+1]?.any (·.text == "(") then some (pos+1) else none
+    | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1)
+  else none
+termination_by tokens.size - pos
+
+/-- Form a specialized callee from the consumed tokens, at the root
+    name's source location. Failed lookahead leaves the comparison
+    operator for the expression reader. -/
+def Parser.applicationName (root : Token) : Parse Token := do
   let c ← get
   if !c.logicalFrame || (← peek).text != "<" then return root
-  let mut pos := c.pos
-  let mut nesting := 0
-  let mut parts := #[root.text]
-  while pos < c.tokens.size do
-    let x := c.tokens[pos]!.text
-    if x == "<" then nesting := nesting+1
-    else if x == ">" then nesting := nesting-1
-    else if x == ">>" then nesting := nesting-2
-    else if !(Identifier.valid x || x.front.isDigit || [",",".","-"].contains x) then return root
-    parts := parts.push x
-    pos := pos+1
-    if nesting == 0 then
-      if c.tokens[pos]?.any (·.text == "(") then
-        set {c with pos}
-        return {root with text := String.join parts.toList}
-      return root
-  return root
+  let some pos := Parser.angleEnd c.tokens (c.pos+1) 1 | return root
+  let words := (c.tokens.extract c.pos pos).toList.map (·.text)
+  set {c with pos}
+  return {root with text := root.text ++ String.join words}
+
+@[inline] def Parser.recordCall (name : Token) : Parse Unit := do
+  if let some calls := (← get).collectedCalls then
+    modify fun st => {st with collectedCalls := some (name.text :: calls)}
 
 mutual
-  partial def expression (minimum : Nat := 1) : Parse Expr := do
+  def expression (minimum : Nat := 1) : Parse Expr := do
     let t ← peek
     let c ← get
     let spelling := if c.hasPlace t.text then "" else t.text
     if c.logicalFrame && ["edit","move","&"].contains spelling && (← peekAt 1).text != "(" then
       discard take
       return .unary t (← expression 12)
-    let first : Expr ← match spelling with
-      | "if" => do
-        unless c.logicalFrame do syntaxError t "expected an expression"
-        discard take
-        let test ← expression
-        expect "then"
-        let yes ← expression
-        expect "else"
-        pure (.call {t with text := "if word"} #[test,yes,← expression])
-      | "!" | "-" => do discard take; pure (.unary t (← expression 12))
-      | "match" => do
-        if c.logicalFrame then parseError t "S_UNSUPPORTED" "scalar match values require ordinary Source expressions"
-        discard take
-        let value ← expression
-        let opening ← peek
-        expect "{"
-        let mut arms := #[]
-        while !(← closeBlock opening) do
-          let tag ← identifier
-          let names ← patternPayloads
-          let arrow ← take
-          unless arrow.text == "=>" do syntaxError arrow "expected '=>'"
-          let arm ← expression
-          expect ";"
-          arms := arms.push (tag,names,arrow,arm)
-        pure (.matchValue t value arms)
-      | "await" => do discard take; pure (.awaitTask t (← expression 12))
-      | "spawn" => do discard take; let group ← identifier; pure (.spawn group (← block))
-      | "true" | "false" => do discard take; pure (.boolean t.toSite (t.text == "true"))
-      | "(" => do discard take; let e ← expression; expect ")"; pure e
-      | _ => do
-        if c.logicalFrame && t.text.startsWith "\"" then discard take; pure (.name t)
-        else if t.text.front.isDigit then discard take; pure (.literal t.toSite (← number t))
-        else
-          let root ← applicationName (← identifier)
-          let mut fields := #[]
-          while ← accept "." do fields := fields.push (← applicationName (← identifier))
-          if ← accept "(" then
-            let name := callName root fields
-            if let some calls := (← get).collectedCalls then
-              modify fun st => {st with collectedCalls := some (name.text :: calls)}
-            let mut args := #[]
-            unless ← accept ")" do
-              repeat
-                let arg ← if c.logicalFrame && (← peek).text == ".." then
-                    pure (Expr.name (← take))
-                  else expression
-                args := args.push arg
-                unless ← accept "," do break
-              expect ")"
-            pure (.call name args)
-          else pure (fields.foldl .field (.name root))
+    let first ← Parser.primary t c.logicalFrame spelling
+    let lhs ← Parser.postfix first
+    Parser.operators c.logicalFrame minimum lhs
+  partial_fixpoint
+
+  def Parser.primary (t : Token) (logical : Bool) (spelling : String) : Parse Expr := do
+    match spelling with
+    | "if" => do
+      unless logical do syntaxError t "expected an expression"
+      discard take
+      let test ← expression
+      expect "then"
+      let yes ← expression
+      expect "else"
+      pure (.call {t with text := "if word"} #[test,yes,← expression])
+    | "!" | "-" => do discard take; pure (.unary t (← expression 12))
+    | "match" => do
+      if logical then parseError t "S_UNSUPPORTED" "scalar match values require ordinary Source expressions"
+      discard take
+      let value ← expression
+      let arms ← Parser.matchArms fun tag names arrow => do
+        let arm ← expression
+        expect ";"
+        return (tag,names,arrow,arm)
+      pure (.matchValue t value arms)
+    | "await" => do discard take; pure (.awaitTask t (← expression 12))
+    | "spawn" => do discard take; let group ← identifier; pure (.spawn group (← block))
+    | "true" | "false" => do discard take; pure (.boolean t.toSite (t.text == "true"))
+    | "(" => do discard take; let e ← expression; expect ")"; pure e
+    | _ => do
+      if logical && t.text.startsWith "\"" then discard take; pure (.name t)
+      else if t.isDecimal then discard take; pure (.name t)
+      else if t.text.front.isDigit then discard take; pure (.literal t.toSite (← number t))
+      else
+        let root ← Parser.applicationName (← identifier)
+        let mut fields := #[]
+        while ← accept "." do fields := fields.push (← Parser.applicationName (← identifier))
+        if ← accept "(" then
+          let name := callName root fields
+          Parser.recordCall name
+          let mut args := #[]
+          unless ← accept ")" do
+            repeat
+              let arg ← if logical && (← peek).text == ".." then
+                  pure (Expr.name (← take))
+                else expression
+              args := args.push arg
+              unless ← accept "," do break
+            expect ")"
+          pure (.call name args)
+        else pure (fields.foldl .field (.name root))
+  partial_fixpoint
+
+  def Parser.postfix (first : Expr) : Parse Expr := do
     let mut lhs := first
     repeat
       let next ← peek
@@ -422,55 +357,56 @@ mutual
         expect "]"
       else break
     while (← peek).text == "?" do lhs := .propagate (← take) lhs
-    let mut comparisons := #[]
-    repeat
-      let op ← peek
-      if c.logicalFrame && op.text == "in" && minimum <= 4 then
-        if comparisons.contains 4 then syntaxError op "comparison operators require explicit grouping"
-        comparisons := comparisons.push 4
-        discard take
-        if (← peek).text.startsWith "\"" then
-          lhs := .call {op with text := "in bytes"} #[lhs,.name (← take)]
-        else if ← accept "[" then
-          let mut args := #[lhs]
-          unless ← accept "]" do
-            repeat
-              let literal ← take
-              unless literal.text.front.isDigit do syntaxError literal "expected a literal set member"
-              args := args.push (.literal literal.toSite (← number literal))
-              if ← accept "]" then break
-              expect ","
-          lhs := .call {op with text := "in []"} args
-        else
-          let low ← expression 5
-          expect ".."
-          let high ← expression 5
-          lhs := .call {op with text := "in .."} #[lhs,low,high]
-        continue
-      let power := precedence op.text
-      if power < minimum then break
-      if power == 3 || power == 4 then
-        if comparisons.contains power then syntaxError op "comparison operators require explicit grouping"
-        comparisons := comparisons.push power
-      discard take
-      lhs := .binary op lhs (← expression (power+1))
     return lhs
+  partial_fixpoint
 
-  partial def block : Parse (Array Stmt) := do
-    let opening ← peek
-    expect "{"
-    let mut stmts := #[]
-    while !(← closeBlock opening) do stmts := stmts.push (← statement)
-    return stmts
+  def Parser.operators (logical : Bool) (minimum : Nat) (lhs : Expr)
+      (comparisons : Array Nat := #[]) : Parse Expr := do
+    let op ← peek
+    let membership := logical && op.text == "in"
+    let power := if membership then 4 else Parser.power op.text
+    if power < minimum then return lhs
+    let compare := power == 3 || power == 4
+    if compare && comparisons.contains power then
+      syntaxError op "comparison operators require explicit grouping"
+    let comparisons := if compare then comparisons.push power else comparisons
+    discard take
+    let next ← if membership then Parser.membership op lhs
+      else do pure (.binary op lhs (← expression (power+1)))
+    Parser.operators logical minimum next comparisons
+  partial_fixpoint
 
-  partial def statement : Parse Stmt := do
+  def Parser.membership (op : Token) (lhs : Expr) : Parse Expr := do
+    if (← peek).text.startsWith "\"" then
+      return .call {op with text := "in bytes"} #[lhs,.name (← take)]
+    if ← accept "[" then
+      let mut args := #[lhs]
+      unless ← accept "]" do
+        repeat
+          let literal ← take
+          unless literal.text.front.isDigit do syntaxError literal "expected a literal set member"
+          args := args.push (.literal literal.toSite (← number literal))
+          if ← accept "]" then break
+          expect ","
+      return .call {op with text := "in []"} args
+    let low ← expression 5
+    expect ".."
+    let high ← expression 5
+    return .call {op with text := "in .."} #[lhs,low,high]
+  partial_fixpoint
+
+  def block : Parse (Array Stmt) := Parser.braces statement
+  partial_fixpoint
+
+  def statement : Parse Stmt := do
     let t ← peek
     let stmt ← statementFrom t
     if (← get).recordHeads then
       modify fun c => {c with statementHeads := c.statementHeads.insert (stmt.site.line,stmt.site.column) t}
     return stmt
+  partial_fixpoint
 
-  partial def statementFrom (t : Token) : Parse Stmt := do
+  def statementFrom (t : Token) : Parse Stmt := do
     match t.text with
     | "return" =>
       discard take
@@ -478,21 +414,14 @@ mutual
       if (← peek).text == "match" then
         let matched ← take
         let value ← expression
-        let opening ← peek
-        expect "{"
-        let mut arms := #[]
-        while !(← closeBlock opening) do
-          let tag ← identifier
-          let payload ← patternPayloads
-          let arrow ← peek
-          expect "=>"
+        let arms ← Parser.matchArms fun tag payload arrow => do
           let result ← expression
           expect ";"
           -- Custody facts are keyed by statement site. Each arm needs its own
           -- authored site rather than sharing the outer return marker.
           if (← get).recordHeads then
             modify fun c => {c with statementHeads := c.statementHeads.insert (arrow.line,arrow.column) arrow}
-          arms := arms.push (tag,payload,#[.ret arrow.toSite (some result)])
+          return (tag,payload,#[Stmt.ret arrow.toSite (some result)])
         expect ";"
         -- statement records the outer return head for this actual match site.
         return .matchValue matched value arms
@@ -526,17 +455,16 @@ mutual
         liftM <| failAt (← get).path e.site "S_SCOPE" "failure scope requires a direct owner acquisition without postfix propagation"
       return .usingOwner policy n e
     | "match" =>
-      discard take; let e ← expression; let opening ← peek; expect "{"
-      let mut arms := #[]
-      while !(← closeBlock opening) do
-        let tag ← identifier; let payload ← patternPayloads; expect "=>"
+      discard take
+      let e ← expression
+      let arms ← Parser.matchArms fun tag payload _ => do
         let body ← if (← peek).text == "{" then block else do
           unless (← peek).text == "return" do
             syntaxError (← peek) "expected a block or explicit return after '=>'"
           -- The omitted braces still introduce the same logical arm scope.
           let terminal ← statement
           pure #[terminal]
-        arms := arms.push (tag,payload,body)
+        return (tag,payload,body)
       return .matchValue t e arms
     | "(" =>
       discard take
@@ -558,7 +486,7 @@ mutual
         unless ← accept "=" do parseError (← peek) "S_UNSUPPORTED" "dotted statement is outside field replacement"
         let e ← expression; expect ";"; return .assignField name field e
       if (← peek).text == "(" then
-        let names ← patternPayloads; expect ":="; let e ← expression; expect "else"
+        let names ← Parser.patternPayloads; expect ":="; let e ← expression; expect "else"
         return .patternBind name names e (← block)
       let ty ← if ← accept ":" then do
         let first ← peek; let annotation ← typeRef; pure <| some {first with text := annotation.spelling}
@@ -568,8 +496,10 @@ mutual
         if ty.isSome then syntaxError name "type annotation requires a binding"
         expect "="
       let e ← expression
-      if binding && ty.isNone && (← accept "else") then return .patternBind name #[] e (← block)
+      if binding && ty.isNone then
+        if ← accept "else" then return .patternBind name #[] e (← block)
       expect ";"; return if binding then .bind name ty e else .assign name e
+  partial_fixpoint
 end
 
 def parseBody (path source : String) (line : Nat) (collect := false) : Except String (Array Stmt × List String) := do

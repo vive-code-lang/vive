@@ -1,0 +1,86 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Parser
+import Vive.Surface.Syntax.Lists
+
+/-! Place names, parameter groups and named frame states of logical
+    signatures. The default table supplies omitted type annotations. -/
+namespace Vive.Surface.Frame.Logical
+open Parser (manyWhile commaList)
+
+structure Parameter where
+  name : String
+  ty : String
+  mode : String := ""
+  deriving Inhabited
+
+def symbol : Parse String := do
+  let t ← Surface.take
+  unless Identifier.valid t.text (allowHyphen := true) do Surface.syntaxError t "expected a place name"
+  return t.text
+
+inductive HeaderPart where
+  | places | inputs | results
+
+def parameterMode : HeaderPart → Parse String
+  | .places => pure ""
+  | .results => do discard <| Surface.accept "?"; return ""
+  | .inputs => do
+    if ← Surface.accept "?" then return "out"
+    if Identifier.valid (← Surface.peekAt 1).text && ["edit","take","val"].contains (← Surface.peek).text then
+      return (← Surface.take).text
+    return ""
+
+def parameterNames (stop : List String) : Parse (List String) := do
+  let first ← symbol
+  let rest ← manyWhile (fun t => !(":" :: "," :: stop).contains t.text) symbol
+  return first :: rest.toList
+
+def annotation (stop : List String) : Parse (Option String) := do
+  if ← Surface.accept ":" then return some (← parseWord ("," :: stop))
+  return none
+
+def parameter (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) : Parse Parameter := do
+  let some t := ty <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
+  return ⟨n,t,mode⟩
+
+def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
+  let mode ← parameterMode part
+  let names ← parameterNames stop
+  let ty ← annotation stop
+  names.mapM (parameter defaults mode ty)
+
+open scoped Pass.Recursion in
+def parameters (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
+  let mut fields := #[]
+  while !stop.contains (← Surface.peek).text do
+    fields := fields ++ (← parameterGroup stop part defaults).toArray
+    unless ← Surface.accept "," do break
+  return fields.toList
+
+def remember (types : Std.HashMap String String) (x : Parameter) : Parse (Std.HashMap String String) := do
+  if types.contains x.name then Surface.syntaxError (← Surface.peek) s!"duplicate place type for '{x.name}'"
+  return types.insert x.name x.ty
+
+def placeDefaults (known : PlaceTypes) : Parse PlaceTypes := do
+  Surface.expect "places"
+  if ← Surface.accept ":" then
+    let ty ← parseWord ["<eof>"]
+    return {known with defaultType := some ty}
+  let xs ← parameters ["<eof>"] .places {}
+  return {known with named := ← xs.foldlM remember known.named}
+
+def placeTypes (path : String) (line : Nat) (text : String) (known : PlaceTypes) : Except String PlaceTypes := do
+  return (← Pass.finish (placeDefaults known) {path,tokens := ← lexFrame path text line}).1
+
+def frameState : Parse String := do
+  Surface.expect "%"
+  let n ← symbol
+  let state ← if ← Surface.accept "." then pure ("." ++ (← symbol)) else pure ""
+  return "%" ++ n ++ state
+
+/-- A named frame carries its branded places together. Each omitted exit
+    preserves the input state. Core expands states in the defining module. -/
+def frameStates : Parse (List String) := do
+  return (← commaList frameState).toList
+
+end Vive.Surface.Frame.Logical

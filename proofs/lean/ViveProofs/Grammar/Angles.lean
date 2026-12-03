@@ -20,23 +20,27 @@ def Mark.token : Mark → Token
   | .first t => { t with text := ">" }
   | .second t => { t with text := ">", column := t.column + 1 }
 
-/-- Exactly the productions whose literal `>` closes an angle group.
-    In particular the comparison operator in `binary-op` stays literal. -/
-def closes (name : String) :=
-  ["frame-part", "range-type", "array-type", "object-view", "place-type", "place-parameters"].contains name
+/-- A pair of angle literals in one EBNF sequence encloses type arguments.
+    References, alternatives and repetitions interpret their own sequences.
+    Two comparison alternatives (as in binary-op) stay independent. The
+    internal empty lexical class denotes the closing literal of a pair. -/
+def annotate : Rule → Nat → Rule × Nat
+  | .literal s, depth =>
+    if s == "<" then (.literal s,depth+1)
+    else if s == ">" && depth != 0 then (.token "",depth-1)
+    else (.literal s,depth)
+  | .seq a b, depth =>
+    let (left,d) := annotate a depth
+    let (right,n) := annotate b d
+    (.seq left right,n)
+  | .alt a b, depth => (.alt (annotate a 0).1 (annotate b 0).1,depth)
+  | .optional a, depth => (.optional (annotate a 0).1,depth)
+  | .many a, depth => (.many (annotate a 0).1,depth)
+  | r, depth => (r,depth)
 
-/-- Mark type closers with the empty token class. The EBNF reader accepts
-    only declared lexical class names, all of which are nonempty. -/
-private def mark : Rule → Rule
-  | .literal s => if s == ">" then .token "" else .literal s
-  | .seq a b => .seq (mark a) (mark b)
-  | .alt a b => .alt (mark a) (mark b)
-  | .optional a => .optional (mark a)
-  | .many a => .many (mark a)
-  | r => r
+def mark (r : Rule) := (annotate r 0).1
 
-def rules (g : Rules) : Rules :=
-  g.map fun (name, r) => (name, if closes name then mark r else r)
+def rules (g : Rules) : Rules := g.map fun (name,r) => (name,mark r)
 
 def vocabulary (v : Vocabulary Token) : Vocabulary Mark where
   literal s x := match x with
@@ -92,6 +96,18 @@ def validate (g : Rules) (v : Vocabulary Token) (r : Rule) (raw : List Token)
     if exactRule : check g v r (ys.map Mark.token) tree then
       return ⟨ys, expanded, check_sound roles, check_sound exactRule⟩
   none
+
+private theorem replay_self (e : Expansion xs marks) : replay xs marks = some ⟨marks,e⟩ := by
+  induction e with
+  | nil => rfl
+  | keep _ ih => simp [replay, ih]
+  | split h _ ih => simp [replay, h, ih]
+
+theorem validates (e : Expansion xs marks)
+    (marked : check (rules g) (vocabulary v) r marks tree)
+    (body : check g v r (marks.map Mark.token) tree) :
+    (validate g v r xs tree marks).isSome := by
+  simp [validate, replay_self e, marked, body]
 
 /-- If the original tokens contain no `>>`, validation yields a
     derivation on the exact original tokens. -/

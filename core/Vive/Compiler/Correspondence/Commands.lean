@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Origins
 namespace Vive.Compiler.Correspondence.Frame
 open Core
 
-private def invocation (s : Source) (target : String) : Result (String × List Ty) := do
+def Source.invocation (s : Source) (target : String) : Result (String × List Ty) := do
   let (n,ts) ← Surface.Frame.qualifiedApplication (s.types.call target)
   let some callee := s.resolve n | throw s!"unknown lexical callee '{n}'"
   let scope ← s.environment.calls.aliasScope.elim (pure {}) (·.get)
@@ -53,10 +53,10 @@ private def appendResolved (d : Proc) (line : Core.Line) (target : String × Lis
 
 private def appendCall (s : Source) (d : Proc) (line : Core.Line) (words : List String) : Result Proc := do
   let target :: args := words | throw "missing framed target"
-  appendResolved d line (← invocation s target) args
+  appendResolved d line (← s.invocation target) args
 
 private def arm (s : Source) (input : Checked) (origin target : String) : Result (String × List Ty) := do
-  let (n,ts) ← invocation s target
+  let (n,ts) ← s.invocation target
   let leaf ← input.procedure n
   if leaf.decl.nativeLeaf.isNone then return (n,ts)
   return ((← providerArm input origin leaf).val,ts)
@@ -83,7 +83,7 @@ private def parallel (s : Source) (input : Checked) (d : Proc) (line : Core.Line
   appendResolved d line right (b ++ ["->",ny,nn])
 
 private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.Source.Line) : Result Proc := do
-  let line : Core.Line := {location := line.location,content := line.content}
+  let line := Frontend.locatedLine d.origin line
   let line ← ByteFields.resolveLine s.byteFields (FieldProjection.recordReceiver d) line
   let (label,words) := Vive.Source.statement line.words
   let d := label.elim d fun n => {d with labels := (n,d.body.size) :: d.labels}
@@ -103,7 +103,7 @@ private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.So
     return {d with labels := (yes,d.body.size) :: (no,d.body.size+1) :: d.labels,
                    body := d.body ++ #[{raw with content := ["return","ok"]},{raw with content := ["return","err"]}]}
   | "split.call" :: target :: args | "ranges.call" :: target :: args | "edit.call" :: target :: args =>
-    let (name,types) ← invocation s target
+    let (name,types) ← s.invocation target
     let line := {raw with content := .text (words.head! :: name :: args),resolvedCall := some types}
     return {d with body := d.body.push line}
   | "call" :: args => appendCall s d raw args
@@ -204,6 +204,7 @@ structure Script where
   reads : List ReadUse := []
   predicates : List Predicate := []
   counts : List Surface.Frame.CountLoop := []
+  literals : Std.HashMap String Vive.Source.Declaration := {}
 
 private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Line)
     (call : Option (Op × Check.Continuation)) : Result Statement := do
@@ -261,7 +262,8 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
     return (⟨u.operator,u.wrapping,← operands.word u.left,← operands.word u.right,
       ← operands.index u.result,start,stop,refusal,u.framed⟩ : WordUse)
   let d := {d with labels := d.labels.filter fun (label,_) => !label.startsWith "(expression "}
-  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := counts.toList}
+  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := counts.toList,
+          literals := s.literals}
 
 def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : Array String)
     (lines : Array Vive.Source.Line) (uses : Array Surface.Frame.Calculation := #[])
@@ -311,6 +313,12 @@ def operation (u : Surface.Operations.Unit) (path : String) : Result Vive.Source
     header := lines[0]!,body := lines.extract 1 (lines.size - 1),sourceName? := some u.name.text}
   return {d with procedure := some (← d.parseProcedure)}
 
+def Source.resolveCounts (s : Source) (counts : Array Surface.Frame.CountLoop) : Result (Array Surface.Frame.CountLoop) :=
+  counts.mapM fun loop => do
+    let some (offsets,payload) := loop.tables | return loop
+    let tables := ((← s.invocation offsets).1,(← s.invocation payload).1)
+    return {loop with tables := some tables}
+
 def readScript (s : Source) (input : Checked) (name origin : String) : Result Script := do
   if let some u := s.operation? then
     let d ← operation u origin
@@ -321,7 +329,8 @@ def readScript (s : Source) (input : Checked) (name origin : String) : Result Sc
   if s.slice?.any (·.original?.isNone) then return ← scriptFrom s input name origin #[] #[]
   let body ← observed s (← s.elaborate origin)
   let o := body.expressions
-  scriptFrom s input name origin body.locals body.lines o.calculations body.matchGuards o.reads o.predicates o.counts
+  scriptFrom s input name origin body.locals body.lines o.calculations body.matchGuards o.reads o.predicates
+    (← s.resolveCounts o.counts)
 
 def Script.next (s : Script) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
   match edge with
@@ -342,11 +351,13 @@ def Script.raw (s : Script) : Package.Body :=
   {decl := s.frame, code := (Array.range s.forms.size).map fun i => (s.fetch i).getD .fault
    unwind := #[], occupied := #[], forgets := []}
 
+private def Script.actionFrom (s : Script) (ctx : Selection.Context) (raw : Package.Body) (i : Nat) :=
+  (s.fetch i).bind (ctx.expansion ⟨s.frame.name,[]⟩ raw i)
+
 /-- Resolve calls and structural key operations in the source frame.
     Semantic successors of an action follow its ordered assignments. -/
 def Script.action (s : Script) (ctx : Selection.Context) : Nat → Option Selection.Action :=
-  let raw := s.raw
-  fun i => (s.fetch i).bind (ctx.expansion ⟨s.frame.name,[]⟩ raw i)
+  s.actionFrom ctx s.raw
 
 private def returns : Instr → Option Bool
   | .ret ok => some ok
@@ -356,23 +367,26 @@ private def exit_ : Statement → Option Bool
   | .halt ok => some ok
   | _ => none
 
-structure Schedule (s : Script) (c : Selection.Context) where
+structure Schedule (s : Script) (c : Selection.Context) (graph : Checked) where
   code : Array Instr
-  selected : ∀ i ∈ List.range s.forms.size, Selection.Implements code i (s.action c i)
+  selected : ∀ i ∈ List.range s.forms.size, Selection.Implements code i (s.action c i) (Alignment.refusal graph graph)
   exits : ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_
 
-def Script.schedule (s : Script) (c : Selection.Context) : Result (Schedule s c) := do
-  let action := s.action c
+def Script.schedule (s : Script) (c : Selection.Context) (graph : Checked) : Result (Schedule s c graph) := do
+  let action := s.actionFrom c s.raw
   let ops ← (Array.range s.forms.size).mapM fun i => do
     if let some a := action i then return a
-    Selection.materialize s.raw.code i none
+    -- Check that the placeholder is unreachable once the callees are resolved.
+    if s.fetch i matches some (.step (.call ..) ..) then return ⟨[],.fault⟩
+    throw s!"unresolved source action {i}"
   let code := Selection.assemble ops
-  if same : (∀ i ∈ List.range s.forms.size, Selection.Implements code i (action i)) ∧
+  if same : (∀ i ∈ List.range s.forms.size, Selection.Implements code i (action i) (Alignment.refusal graph graph)) ∧
       ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_ then
     return ⟨code,same.1,same.2⟩
   else throw "selected calls, prelude or exits differ from authored commands"
 
-theorem Schedule.action (l : Schedule s c) (bound : i < s.forms.size) (live : Alignment.Live l.code i) :
+theorem Schedule.action (l : Schedule s c graph) (bound : i < s.forms.size)
+    (live : Alignment.Live l.code i (Alignment.refusal graph graph)) :
     ∃ ins a, s.fetch i = some ins ∧ c.expansion ⟨s.frame.name,[]⟩ s.raw i ins = some a ∧
       Selection.Sequence l.code i a.last a.pre := by
   have selected := l.selected i (List.mem_range.mpr bound)
@@ -380,8 +394,9 @@ theorem Schedule.action (l : Schedule s c) (bound : i < s.forms.size) (live : Al
   obtain ⟨ins,site,args⟩ := Option.bind_eq_some.mp chosen
   exact ⟨ins,a,site,args,steps⟩
 
-theorem Schedule.call {i : Nat} (l : Schedule s c)
-    (site : s.forms[i]? = some (.effect (.call n ts args ws) edge)) (live : Alignment.Live l.code i) :
+theorem Schedule.call {i : Nat} (l : Schedule s c graph)
+    (site : s.forms[i]? = some (.effect (.call n ts args ws) edge))
+    (live : Alignment.Live l.code i (Alignment.refusal graph graph)) :
     ∃ inst symbol yes no, s.next i true edge = some yes ∧ s.next i false edge = some no ∧
       Selection.choose c.source.bindings (.ofCall n ts []) = some inst ∧
       c.linked.selectMethod (.ofCall n ts []) = .ok inst ∧ Selection.instanceOf c.named symbol = some inst ∧
@@ -398,7 +413,7 @@ theorem Schedule.call {i : Nat} (l : Schedule s c)
   obtain ⟨inst,chosen,matches_,_,same⟩ := Selection.target_selected picked
   exact ⟨inst,sym,yes,no,left,right,chosen,matches_,same,executed⟩
 
-theorem Schedule.halt {i : Nat} (l : Schedule s c) (hit : l.code[i]? = some (.ret ok)) :
+theorem Schedule.halt {i : Nat} (l : Schedule s c graph) (hit : l.code[i]? = some (.ret ok)) :
     s.forms[i]? = some (.halt ok) := by
   have eq := l.exits i (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp hit).1)
   simp only [hit,Option.bind_some,returns] at eq

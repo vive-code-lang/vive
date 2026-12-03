@@ -10,12 +10,12 @@ namespace Vive.Core.Optimizer
 
 open Vive.Analysis
 
-private def reachable (p : Checked) (root : String) : Result Checked := do
+def Calls.reachable (p : Checked) (root : String) : Result Checked := do
   let instances ← p.reachableInstances root
   let live := Std.HashSet.ofList (instances.map (·.name))
   return {p with procs := p.procs.filter fun q => live.contains q.decl.name}
 
-private def savedSlots (p : Checked) (ids : Std.HashMap String Nat) (root : String) (fresh : Bool) : SavedSlots.Plan := Id.run do
+def savedSlots (p : Checked) (ids : Std.HashMap String Nat) (root : String) (fresh : Bool) : SavedSlots.Plan := Id.run do
   let mut seeds : SavedSlots.Slots := {}
   for (q,id) in p.procs.zipIdx do
     let linkedSaves := match q.decl.nativeLeaf with | some (.linked w) => w.banks | _ => false
@@ -36,7 +36,7 @@ private def savedSlots (p : Checked) (ids : Std.HashMap String Nat) (root : Stri
 
 /-- A jump or a tail transfer performs no work before its callee. Other
     instructions can have observable effects even when their return is known. -/
-private def silentReturns (p : Checked) : Std.HashMap String Bool := Id.run do
+def silentReturns (p : Checked) : Std.HashMap String Bool := Id.run do
   unless p.procs.any (fun q => Parallel.hasGate q) do return {}
   let procs := p.procs.toArray
   let ids := Std.HashMap.ofList (p.procs.zipIdx.map fun (q,id) => (q.decl.name,id))
@@ -70,7 +70,7 @@ private def restoreStates (q : CheckedProc) (initial : Nat) (possible : Nat → 
       | .call _ _ args _ => args.foldl (fun out a => setBit out a (possible a)) mask
       | _ => mask
 
-private def refine (q : CheckedProc) (possible : Nat → Bool) (freshEntry : Bool)
+def Calls.refine (q : CheckedProc) (possible : Nat → Bool) (freshEntry : Bool)
     (returns : Std.HashMap String Bool) : Result (Option CheckedProc) := do
   let hasRestore := q.code.any fun i => i matches .step (.bank (.restore ..)) ..
   if !hasRestore && !Parallel.hasGate q then return none
@@ -106,7 +106,7 @@ structure CallPlan where
   saved : Std.HashMap String (List Nat)
   silent : Std.HashMap String Bool
 
-private def sweep (root : String) (fresh : Bool) (graph : Checked) (fuel : Nat) : Result CallPlan := do
+def Calls.sweep (root : String) (fresh : Bool) (graph : Checked) (fuel : Nat) : Result CallPlan := do
   let ids := Std.HashMap.ofList ((graph.procs.map (·.decl.name)).zipIdx)
   let saved := savedSlots graph ids root fresh
   let silent := silentReturns graph
@@ -116,17 +116,17 @@ private def sweep (root : String) (fresh : Bool) (graph : Checked) (fuel : Nat) 
     let mut changed := false
     let mut procs := #[]
     for (q,id) in graph.procs.zipIdx do
-      let next ← refine q (saved.mayHold id) (q.decl.name == root && freshRoot) silent
+      let next ← Calls.refine q (saved.mayHold id) (q.decl.name == root && freshRoot) silent
       changed := changed || next.isSome
       procs := procs.push (next.getD q)
-    if changed then return ← sweep root fresh (← reachable {graph with procs := procs.toList} root) remaining
+    if changed then return ← Calls.sweep root fresh (← Calls.reachable {graph with procs := procs.toList} root) remaining
   return ⟨graph,Std.HashMap.ofList (graph.procs.zipIdx.map fun (q,id) =>
     (q.decl.name,(List.range q.decl.slots.length).filter (saved.mayHold id))),silent⟩
 
 /-- Pruning a continuation can remove the last save that reaches another
     procedure. Recompute the call graph until every retained edge is stable. -/
 def calls (program : Checked) (root : String) (fresh : Bool) : Result CallPlan := do
-  let graph ← reachable program root
-  sweep root fresh graph (graph.procs.foldl (fun n q => n + q.code.size) 0)
+  let graph ← Calls.reachable program root
+  Calls.sweep root fresh graph (graph.procs.foldl (fun n q => n + q.code.size) 0)
 
 end Vive.Core.Optimizer

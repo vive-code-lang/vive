@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.Operands
 import Vive.Core.Native.PackedLanes
 import Vive.Core.Native.SignedLanes
 import Vive.Core.Native.Scalar
@@ -17,14 +18,170 @@ private def partialBits (plan : Plan p) (r : Reduction) (fitted : Bool) :=
     let bits := storageBits (cap * plan.groupWidth)
     if fitted then max 32 bits else bits
 
+/-- A full prefix equal to the literal limit starts at zero. Shifting each
+    one-bit contribution by its cursor gives disjoint bits, so ADD and XOR
+    share the packed partial (Combine.disjoint_pack). -/
+def maskReduction? (plan : Plan p) : Option (Nat × Value) := do
+  guard plan.fittedReduction
+  let .lit width := plan.limit | none
+  guard ([8,16,32,64].contains width.toNat)
+  let [r] := plan.reductions.toList | none
+  let .term k := r.value | none
+  let .binary .shl flag (.input cursor) ← plan.body.terms[k]? | none
+  guard (cursor == plan.counter && plan.wordCap flag ≤ 1)
+  return (width.toNat, flag)
+
+/-- The driver and each group's commit must agree on its width and when
+    stores become visible. -/
+structure Grouping where
+  width : String
+  direct : Bool
+  validating : Bool
+  effects : AmbientEffects
+
+def grouping (plan : Plan p) : Grouping :=
+  let effects := plan.ambientEffects
+  let compact := plan.compactionWidth?
+  let total := plan.fittedMap || plan.fittedReduction
+  { effects, width := if effects.staged then "VV_IEEE_GROUP" else toString (compact.getD plan.groupWidth)
+    direct := total && compact.isNone && !effects.staged
+    validating := !total && !plan.body.tests.isEmpty }
+
+/-- Run a fitted or staged group and publish the last lap's register values.
+    The caller advances the cursors once the group has committed. -/
+def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
+    (count : String) (mask : Option (Nat × Value) := none)
+    (place : Nat → String := e.place) (schedule : Grouping := grouping plan) : Option (Array String) := Id.run do
+  -- Keep the original branches unless the target preserves explicit
+  -- selection of neutral operands before performing arithmetic.
+  if plan.body.floatMode == .predicated then return none
+  let arg := e.arg
+  let mut lines := #[]
+  let ⟨groupWidth,fitted,validating,effects⟩ := schedule
+  let casts := effects.mayRefuse
+  let extent := fun view => s!"(uint64_t){place view}.len"
+  let narrow := SignedLanes.ranges? plan
+  let exprs : Syntax := {
+    zeros := C.countZeros,
+    word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") e.layout.namePrefix, compare := C.compare,
+    choose := fun c x y => s!"{c} ? {x} : {y}",
+    narrow := fun width x => s!"(uint{width}_t)({x})",
+    read := fun layout view i => if layout == .u8 then s!"(uint64_t){place view}.data[{i}]"
+      else readValue layout s!"({place view}.data + {i})",
+    fromInt32 := fun p signed x =>
+      scalarExpression id id (.ofWord p (nativeWordOperand (if signed then .i32 else .u32) x)),
+    truncWord := fun p x =>
+      s!"(uint64_t)(int64_t)vv_ieee_{p.spelling}({x} < {PackedLanes.truncLimit p} ? {x} : 0)",
+    scalar := scalarExpression id id,
+    extent, term := SignedLanes.word narrow }
+  let period? := plan.samplePeriod?
+  -- Keep one lap's fields adjacent. The commit loop visits them in
+  -- source order, so native compilers can combine neighboring stores.
+  let mut fields := #[]
+  let mut width := 0
+  for field in plan.body.fields do
+    fields := fields.push (field, width)
+    width := width + field.1.layout.bytes
+  if !fitted && !fields.isEmpty then
+    lines := lines.push s!"      uint8_t lane_bytes[{groupWidth}][{width}];"
+  if casts then lines := lines.push "      const vv_ieee_status status = vv_ieee_status_read();"
+  -- Keep staged floating predicates at least as wide as packed operands.
+  -- Narrower temporaries can force a smaller vector or a scalar loop.
+  let minBits := if effects.staged then 32 else 8
+  if validating || casts then lines := lines.push s!"      uint{minBits}_t lane_ok = 1;"
+  for (i,_) in writes do lines := lines ++ #[s!"      uint64_t last{i} = 0;"]
+  for r in plan.reductions do
+    if let some (bits,_) := mask then
+      lines := lines.push s!"      uint8_t flags[{bits}];"
+    else lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
+  if fitted && plan.stridedMapCandidate then
+    lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)", "#endif"]
+  match period? with
+  | some period =>
+    lines := lines ++ #[s!"    for (uint64_t group = 0; group < {count}; group += {period})",
+      s!"      for (uint64_t phase = 0; phase < {period}; ++phase)" ++ " {",
+      "        const uint64_t lane = group + phase;"]
+  | none => lines := lines.push (s!"      for (uint64_t lane = 0; lane < {count}; ++lane)" ++ " {")
+  let cap := plan.operandCap e.storedWords
+  let (used, choices) := SignedLanes.choices exprs plan cap (plan.usedTerms validating)
+  let bounds := plan.wordBounds.get
+  for (node,i) in plan.body.terms.toList.zipIdx do
+    unless used[i]! do continue
+    if let .fromInt32 _ signed x := node then
+      if plan.checkConversion node then
+        let value := exprs.value plan x
+        let offset := if signed then signed32Offset value else value
+        lines := lines.push s!"        lane_ok &= ({offset} <= UINT32_MAX);"
+    if let .truncWord p x := node then
+      lines := lines.push s!"        lane_ok &= ({exprs.value plan x} < {PackedLanes.truncLimit p});"
+    let read? := match node with
+      | .read span => some (span.layout, span.view, exprs.index span (some "lane"))
+      | .gather view layout index => some (layout, view, exprs.value plan index)
+      | _ => none
+    if let some (layout,view,index) := read? then
+      if [2, 4, 8].contains layout.bytes then
+        let src := s!"{place view}.data + {index}"
+        lines := lines ++ #[s!"        uint{layout.bytes * 8}_t lv{i};", "        {"] ++
+          (readElement layout src).toArray ++ #[s!"          lv{i} = value;", "        }"]
+        continue
+    let some line := SignedLanes.bind? narrow exprs plan cap bounds i node choices[i]! minBits | return none
+    lines := lines.push line
+  for (term,i) in effects.observe.toList.zipIdx do
+    lines := lines.push s!"        observed.bits[{i}][lane] = lv{term};"
+  if validating then
+    for t in plan.body.tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
+  for ((span,v),offset) in fields do
+    let out := exprs.value plan v
+    if span.layout == .u8 then
+      let dst := if fitted then s!"{place span.view}.data[{exprs.index span (some "lane")}]" else s!"lane_bytes[lane][{offset}]"
+      lines := lines.push s!"        {dst} = (uint8_t){out};"
+    else
+      let dst := if fitted then s!"{place span.view}.data + {exprs.index span (some "lane")}"
+        else s!"lane_bytes[lane] + {offset}"
+      if fields.size > 1 then lines := lines.push "        {"
+      lines := lines ++ #[s!"        const uint64_t value = {out};"] ++ (writeElement span.layout dst).toArray
+      if fields.size > 1 then lines := lines.push "        }"
+  for r in plan.reductions do
+    if let some (_,flag) := mask then
+      lines := lines.push s!"        flags[lane] = {exprs.value plan flag};"
+    else lines := lines ++ #[s!"        part{r.slot} = {C.binary r.op.binary (s!"part{r.slot}") (exprs.value plan r.value)};"]
+  for (i,v) in writes do lines := lines ++ #[s!"        last{i} = {exprs.value plan v};"]
+  lines := lines ++ #["      }"]
+  unless effects.observe.isEmpty do
+    -- Observe every result without putting a compiler barrier in the lane loop.
+    let bits := effects.observe.foldl (fun w i => max w (storageBits (StoredWord.decode bounds[i]!))) minBits
+    let field := s!"uint{bits}_t bits[{effects.observe.size}][{groupWidth}]"
+    lines := #["      struct { " ++ field ++ "; } observed;"] ++ lines
+    lines := lines.push "      VV_IEEE_OBSERVE(observed);"
+  if casts then lines := lines.push "      if (!lane_ok) { vv_ieee_status_restore(status); break; }"
+  else if validating then lines := lines.push "      if (!lane_ok) break;"
+  if !fitted && !fields.isEmpty then
+    let first := fields[0]!.1.1
+    if fields.size == 1 && first.contiguous then
+      lines := lines.push s!"      (memcpy)({place first.view}.data + {exprs.index first none}, lane_bytes, sizeof lane_bytes);"
+    else
+      lines := lines.push (s!"      for (uint64_t lane = 0; lane < {groupWidth}; ++lane)" ++ " {")
+      for ((span,_),offset) in fields do
+        lines := lines.push s!"        (memcpy)({place span.view}.data + {exprs.index span (some "lane")}, lane_bytes[lane] + {offset}, {span.layout.bytes});"
+      lines := lines.push "      }"
+  for (i,_) in writes do lines := lines ++ #[s!"      {place i} = last{i};"]
+  for r in plan.reductions do
+    if let some (bits,_) := mask then
+      lines := lines ++ #[s!"      uint{bits}_t part{r.slot};",
+        s!"      VV_PACK_FLAGS({bits}, flags, part{r.slot});"]
+    lines := lines ++ #[s!"      {place r.slot} = {C.binary r.op.binary (arg (.reg r.slot)) (s!"part{r.slot}")};"]
+  return some lines
+
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
-private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → String) (admittedByteLoans := false) (namePrefix := "") : String := Id.run do
-  let groupWidth := plan.groupWidth
+private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value)) : String := Id.run do
+  let place := e.place
+  let arg := e.arg
   let idx := arg (.reg plan.counter)
   let stop := arg plan.limit
   let extent := fun view => s!"(uint64_t){place view}.len"
-  let mut lines : Array String := #["{", s!"  uint64_t lane_count = {idx} < {stop} ? {stop} - {idx} : 0;"]
+  let block := fun (body : Array String) => String.intercalate "\n" ("{" :: (body.push "}").toList)
+  let mut lines : Array String := #[s!"  uint64_t lane_count = {idx} < {stop} ? {stop} - {idx} : 0;"]
   for span in plan.spans do
     lines := lines.push (span.cClipPrefix arg (extent span.view))
   if let some transfer := plan.transfer then
@@ -33,110 +190,72 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
     lines := lines ++ #["  if (lane_count > 1) {", "    const uint64_t skip = lane_count - 1;",
       s!"    vv_copy_ordered({address transfer.destination}, {address transfer.source}, (size_t)(skip * {width}), {width}, false);"]
     for i in plan.cursors do lines := lines.push s!"    {place i} += skip;"
-    return String.intercalate "\n" (lines ++ #["  }", "}"]).toList
-  let narrow := SignedLanes.ranges? plan
-  let exprs : Syntax := {
-    word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") namePrefix, compare := C.compare,
-    choose := fun c x y => s!"{c} ? {x} : {y}",
-    narrow := fun width x => s!"(uint{width}_t)({x})",
-    read := fun layout view i => if layout == .u8 then s!"(uint64_t){place view}.data[{i}]"
-      else readValue layout s!"({place view}.data + {i})",
-    scalar := scalarExpression id id,
-    extent, term := SignedLanes.word narrow }
-  let fitted := plan.fittedMap || plan.fittedReduction
+    return block (lines.push "  }")
+  let schedule := grouping plan
+  let ⟨groupWidth,fitted,_,effects⟩ := schedule
+  let mask := maskReduction? plan
+  let limit := if fitted && mask.isNone then (plan.reductions.toList.filterMap fun r =>
+      r.lapLimit? plan (partialBits plan r true)).min? else none
+  let count := if limit.isSome then "lane_batch" else if fitted then "lane_count" else groupWidth
+  let body? := group? e plan writes count mask (schedule := schedule)
+  -- Packed groups advance the cursors and consume the same clipped count.
+  -- A total map can finish any remaining laps in order. A checked cast
+  -- must instead resume at the original header after an exceptional group.
+  let mut fallback := false
+  if plan.hasFloat then
+    let replay := fun () => if effects.mayRefuse then #["        break;"] else
+      (group? e plan writes "VV_IEEE_LANES" (schedule := schedule)).getD #["        break;"]
+    if let some (target,packed) := PackedLanes.render? plan writes place arg e.admittedByteLoans replay then
+      -- Some casts require an explicit vector operation. On other
+      -- targets fall through to the original checked loop.
+      if body?.isNone then
+        return block (#["#if " ++ target] ++ lines ++ #[packed, "#endif"])
+      fallback := !fitted
+      lines := lines ++ #["#if " ++ target, packed, if fallback then "#else" else "#endif"]
+  let some body := body? | return "{}"
   let period? := plan.samplePeriod?
   if let some period := period? then
     lines := lines.push s!"  lane_count -= lane_count % {period};"
-  let limit := if fitted then (plan.reductions.toList.filterMap fun r =>
-      r.lapLimit? plan (partialBits plan r true)).min? else none
-  let count := if limit.isSome then "lane_batch" else if fitted then "lane_count" else toString groupWidth
   if let some cap := limit then
     lines := lines ++ #["  while (lane_count) {",
       s!"      const uint64_t lane_batch = lane_count < UINT64_C({cap}) ? lane_count : UINT64_C({cap});"]
   else if fitted then
     let separate := if plan.stridedMapCandidate then
-      plan.cSeparationTests "lane_count" place arg admittedByteLoans
+      plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
       else []
-    let guards := String.intercalate " && " ("lane_count" :: separate)
+    let controls := if plan.body.ambient then ["vv_ieee_ambient_lanes()"] else []
+    let active := match mask with
+      | some (bits,_) => s!"lane_count == {bits}"
+      | none => "lane_count"
+    let guards := String.intercalate " && " ([active] ++ controls ++ separate)
     lines := lines.push (s!"  if ({guards})" ++ " {")
   else
-    let separate := plan.cSeparationTests "lane_count" place arg admittedByteLoans
-    let guard := String.intercalate " && " (s!"lane_count >= {groupWidth}" :: separate)
+    -- Stage the group's stores alongside its floating results. This
+    -- avoids an inner alias check between loads and direct stores.
+    let separate := plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
+    let controls := if effects.staged then ["vv_ieee_ambient_lanes()"] else []
+    let guard := String.intercalate " && " ([s!"lane_count >= {groupWidth}"] ++ controls ++ separate)
     lines := lines ++ #["  if (" ++ guard ++ ") {", s!"    while (lane_count >= {groupWidth})" ++ " {"]
-  let fields := plan.body.fields.toList.zipIdx
-  let staged := fun i => if i == 0 then "lane_bytes" else s!"lane_bytes_{i}"
-  unless fitted do
-    for ((span,_),i) in fields do
-      lines := lines.push s!"      uint8_t {staged i}[{groupWidth * span.layout.bytes}];"
-  let validating := !fitted && !plan.body.tests.isEmpty
-  if validating then lines := lines.push "      uint8_t lane_ok = 1;"
-  for (i,_) in plan.writebacks do lines := lines ++ #[s!"      uint64_t last{i} = 0;"]
-  for r in plan.reductions do lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
-  if plan.stridedMapCandidate then
-    lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)", "#endif"]
-  match period? with
-  | some period =>
-    lines := lines ++ #[s!"    for (uint64_t group = 0; group < {count}; group += {period})",
-      s!"      for (uint64_t phase = 0; phase < {period}; ++phase)" ++ " {",
-      "        const uint64_t lane = group + phase;"]
-  | none => lines := lines.push (s!"      for (uint64_t lane = 0; lane < {count}; ++lane)" ++ " {")
-  let used := plan.usedTerms validating
-  let bounds := plan.wordBounds.get
-  for (node,i) in plan.body.terms.toList.zipIdx do
-    unless used[i]! do continue
-    if let .read span := node then
-      if [2, 4, 8].contains span.layout.bytes then
-        let src := s!"{place span.view}.data + {exprs.index span (some "lane")}"
-        lines := lines ++ #[s!"        uint{span.layout.bytes * 8}_t lv{i};", "        {"] ++
-          (readElement span.layout src).toArray ++ #[s!"          lv{i} = value;", "        }"]
-        continue
-    lines := lines.push (SignedLanes.bind narrow exprs plan bounds i node)
-  if validating then
-    for t in plan.body.tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
-  for ((span,v),i) in fields do
-    let out := exprs.value plan v
-    if span.layout == .u8 then
-      let dst := if fitted then s!"{place span.view}.data[{exprs.index span (some "lane")}]" else s!"{staged i}[lane]"
-      lines := lines.push s!"        {dst} = (uint8_t){out};"
-    else
-      let dst := if fitted then s!"{place span.view}.data + {exprs.index span (some "lane")}"
-        else s!"{staged i} + lane * {span.layout.bytes}"
-      if plan.body.fields.size > 1 then lines := lines.push "        {"
-      lines := lines ++ #[s!"        const uint64_t value = {out};"] ++ (writeElement span.layout dst).toArray
-      if plan.body.fields.size > 1 then lines := lines.push "        }"
-  for r in plan.reductions do
-    lines := lines ++ #[s!"        part{r.slot} = {C.binary r.op.binary (s!"part{r.slot}") (exprs.value plan r.value)};"]
-  for (i,v) in plan.writebacks do lines := lines ++ #[s!"        last{i} = {exprs.value plan v};"]
-  lines := lines ++ #["      }"]
-  if validating then lines := lines.push "      if (!lane_ok) break;"
-  unless fitted do
-    for ((span,_),i) in fields do
-      if span.contiguous then
-        lines := lines.push s!"      (memcpy)({place span.view}.data + {exprs.index span none}, {staged i}, sizeof {staged i});"
-      else
-        lines := lines ++ #[s!"      for (uint64_t lane = 0; lane < {groupWidth}; ++lane)",
-          s!"        (memcpy)({place span.view}.data + {exprs.index span (some "lane")}, {staged i} + lane * {span.layout.bytes}, {span.layout.bytes});"]
-  for (i,_) in plan.writebacks do lines := lines ++ #[s!"      {place i} = last{i};"]
-  for r in plan.reductions do
-    lines := lines ++ #[s!"      {place r.slot} = {C.binary r.op.binary (arg (.reg r.slot)) (s!"part{r.slot}")};"]
+  lines := lines ++ body
   for i in plan.cursors do lines := lines.push s!"      {place i} += {count};"
   if limit.isSome then lines := lines.push "      lane_count -= lane_batch;"
   else unless fitted do lines := lines ++ #[s!"      lane_count -= {groupWidth};", "    }"]
-  return String.intercalate "\n" (lines ++ #["  }", "}"]).toList
+  lines := lines.push "  }"
+  if fallback then lines := lines.push "#endif"
+  return block lines
 
 /-- A native SIMD version uses only instructions enabled for the translation
     unit. Other targets still consume the checked, ordered lane schedule. -/
-def render (plan : Plan p) (place : Nat → String) (arg : Arg → String)
-    (admittedByteLoans := false) (namePrefix := "") (minimum := 0) : String := Id.run do
-  let orderedBody := ordered plan place arg admittedByteLoans namePrefix
-  let start := place plan.counter
-  let stop := arg plan.limit
-  let guardLength := fun (body : String) => if minimum ≤ 1 then body else
-    s!"if ({start} < {stop} && {stop} - {start} >= UINT64_C({minimum})) " ++ "{" ++ "\n" ++ body ++ "\n}"
-  return guardLength <| if plan.hasFloat then
-    match PackedLanes.render? plan place arg admittedByteLoans with
-    | some (target,packed) => String.intercalate "\n" ["{", "#if " ++ target, packed, "#else", orderedBody, "#endif", "}"]
-    | none => orderedBody
-  else orderedBody
+def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) : String := Id.run do
+  let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
+  let orderedBody := ordered e plan writes
+  let start := e.place plan.counter
+  let stop := e.arg plan.limit
+  let minimum := max minimum (plan.compactionWidth?.getD 0)
+  let tests := if minimum ≤ 1 then [] else [s!"{start} < {stop} && {stop} - {start} >= UINT64_C({minimum})"]
+  let tests := tests ++ plan.cGatherTests e.place e.arg
+  let guardLength := fun (body : String) => if tests.isEmpty then body else
+    "if (" ++ String.intercalate " && " tests ++ ") " ++ "{" ++ "\n" ++ body ++ "\n}"
+  return guardLength orderedBody
 
 end Vive.Core.Native.LoopLanes

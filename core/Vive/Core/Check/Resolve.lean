@@ -94,7 +94,12 @@ private def resolveStorageOp (records : List Record) (d : OperandScope) (words :
     properties.forM (fun k => k.check records elem)
   return op
 
-private def resolveOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+def Check.resolveLane (scope : OperandScope) (target : String) (op : IR.LaneOp)
+    (args : List String) : Result Op := do
+  let use ← op.arguments args "0" IR.LaneWidth.parse?
+  return .bin (.lanes op use.width) (← scope.typed target .word) (← scope.word use.left) (← scope.word use.right)
+
+private def resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   let i := d.index
   let w := d.word
   let dst := fun n => d.typed n .word
@@ -103,21 +108,6 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
     unless (d.slot j).ty.isByteView do throw s!"'{n}' is not a byte view"
     pure j
   let buffer := bufferSlot d
-  if let name :: target :: args := words then
-    if let some fn := IntFn.parse? name then return ← resolveInteger d fn target args
-    if let some op := IR.LaneOp.parse? name then
-      let (a,b,bits) ← match op.unary,args with
-        | true,[a,bits] => pure (a,"0",bits)
-        | false,[a,b,bits] => pure (a,b,bits)
-        | _,_ => throw s!"wrong operand count for {name}"
-      let some width := IR.LaneWidth.parse? bits | throw "expected a static lane width of 8, 16 or 32"
-      return .bin (.lanes op width) (← dst target) (← w a) (← w b)
-    if name.startsWith "fp." then return ← resolveScalar d name target args
-  if let name :: _ := words then
-    if name.contains '.' && (Vive.Std.Library.resolve (name.splitOn ".").head!).isOk then
-      return .protocol (← Vive.Std.Primitives.lower d.decl.imports (d.decl.slots.map (·.name)) words)
-  if ["save","restore","copy","views","cleanup"].contains (words.headD "") then
-    return .bank (← Frontend.bankOperation (d.decl.slots.map (·.name)) words)
   match words with
   | ["return octets", view, root] =>
     let dst ← i view
@@ -259,6 +249,14 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
     let target ← d.loan a (.view writable elem)
     let shape ← ObjectShape.ofType p.records elem
     return .object (.view target src (← w offset) (← w count) shape.layout)
+  | "view.project" :: a :: b :: index :: path =>
+    let src ← i b
+    let .view mutableParent outer := (d.slot src).ty | throw "expected a typed view source"
+    let .view writable elem := (d.slot (← i a)).ty | throw "expected a typed view destination"
+    if writable && !mutableParent then throw "view.project requires a mutable parent for a mutable projection"
+    let dst ← d.loan a (.view writable elem)
+    let field ← ObjectShape.projection p.records outer elem path
+    return .object (.project dst src (← w index) field)
   | ["view.len", a, b] =>
     let src ← i b
     unless (d.slot src).ty matches .view .. do throw "expected a typed view"
@@ -314,6 +312,10 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
   | ["slice.get", a, b, index] =>
     let src ← i b
     let .slice elem := (d.slot src).ty | throw "slice.get requires a slice"
+    if elem == .bytes then
+      let out ← d.typed a .bytes
+      if out < d.arguments then throw "a borrowed parameter cannot be rebound"
+      return .host (.get out src (← w index))
     return .borrowCell (← d.ref a elem) src (← w index)
   | ["compact.len", out, source] =>
     let src ← i source
@@ -362,6 +364,18 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
     let some op := wordCmp fn | resolveStorageOp p.records d words
     return .cmp op (← w a) (← w b)
   | _ => resolveStorageOp p.records d words
+
+def Check.resolveOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+  if let name :: target :: args := words then
+    if let some fn := IntFn.parse? name then return ← resolveInteger d fn target args
+    if let some op := IR.LaneOp.parse? name then return ← resolveLane d target op args
+    if name.startsWith "fp." then return ← resolveScalar d name target args
+  if let name :: _ := words then
+    if name.contains '.' && (Vive.Std.Library.resolve (name.splitOn ".").head!).isOk then
+      return .protocol (← Vive.Std.Primitives.lower d.decl.imports (d.decl.slots.map (·.name)) words)
+  if ["save","restore","copy","views","cleanup"].contains (words.headD "") then
+    return .bank (← Frontend.bankOperation (d.decl.slots.map (·.name)) words)
+  resolveOrdinaryOp p d words
 
 def Check.resolveLine (p : Program) (d : OperandScope) (labels : Std.HashMap String Nat) (sourceSize pc : Nat) (line : Line)
     (call : Option (Op × Continuation)) : Result Instr := do

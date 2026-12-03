@@ -1,0 +1,333 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Load
+import Vive.Compiler.Rendered.Groups
+import Vive.Core.Native.ScalarC
+import Vive.Core.Native.ScalarC.Emission
+
+open Vive.Core Native
+open Vive.C.Scalar
+
+private def addr : Address
+  | .deref (.name "a0") => 0
+  | .deref (.name "a1") => 1
+  | .deref (.name "a2") => 2
+  | _ => 3
+
+private def exercise (text : String) (t : CType) (x y : Int) (dst : Nat) (expected : Int) : IO Unit := do
+  let store : Store := fun i => ([some x,some y,none][i]?).map fun v => ⟨t,v,true⟩
+  let some exit := execText text addr store | throw (IO.userError "undefined C execution")
+  unless (exit.store dst).bind Cell.contents == some expected do
+    throw (IO.userError s!"unexpected store after {text}")
+
+private def worker (image : ScalarC.Image p name symbol u rules) (x y : Int) (value : Option Int) : IO Unit := do
+  let w := image.definition.worker
+  let address := fun place => (w.vars.map Variable.place).idxOf place
+  let store : Store := fun i => (w.vars[i]?).map fun v => ⟨v.ty,[x,y,73][i]?,true⟩
+  let .returned ok final := runWorker image.definition.text address w.blocks.length store
+    | throw (IO.userError s!"{name} failed to return")
+  unless ok == value.isSome && (final 2).bind Cell.contents == some (value.getD 73) do
+    throw (IO.userError s!"{name} gave an unexpected C result for {x} and {y}")
+
+private def readImage (path name : String) : IO (CheckedProc × Worker × String) := do
+  let source ← Vive.Compiler.load path
+  let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare graph name "" false)
+  match ← IO.ofExcept (Vive.Compiler.Rendered.verify graph l name) with
+  | .direct v => return (v.image.proc,v.image.definition.worker,v.image.definition.text)
+  | .optimized v => return (v.chain.image.proc,v.chain.image.definition.worker,v.chain.image.definition.text)
+
+-- One-past-the-end must take the refusal before indexing the static table.
+private def tableCase : IO Unit := do
+  let (proc,_,text) ← readImage "std/sha512_rounds.vive" "sha512_constant"
+  let run := fun code n => runWorker code addr 2 (fun _ => some ⟨.u64,some n,true⟩)
+  let .returned true first := run text 0 | throw (IO.userError "missing first round constant")
+  unless (first 0).bind Cell.contents == some 0x428a2f98d728ae22 do throw (IO.userError "incorrect table value")
+  let .returned false rejected := run text 80 | throw (IO.userError "expected table refusal")
+  unless (rejected 0).bind Cell.contents == some 80 do throw (IO.userError "changed index on refusal")
+  let wrong := text.replace " < " " <= "
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+  if (ScalarC.Workers.certify proc parsed).isOk then throw (IO.userError "validated an unsafe subscript")
+  let .undefined := run wrong 80 | throw (IO.userError "expected out-of-bounds access")
+
+private def widthCase : IO Unit := do
+  let (_,w,text) ← readImage "spec/examples/private-call-graph.vive" "ebml_width"
+  let address := fun place => (w.vars.map Variable.place).idxOf place
+  let run := fun fuel (limit : Int) => runWorker text address fuel
+    (fun i => some ⟨.u64,[1,limit,0,0][i]?,true⟩)
+  let .running _ := run 12 8 | throw (IO.userError "expected another iteration")
+  let .returned true store := run 50 8 | throw (IO.userError "expected a valid width")
+  unless (store 2).bind Cell.contents == some 1 && (store 3).bind Cell.contents == some 8 do
+    throw (IO.userError "incorrect EBML marker or width")
+  let .returned false _ := run 50 7 | throw (IO.userError "expected width refusal")
+
+private def optimizedCase (path name : String) (cases_ : List (Int × Int × Option Int)) : IO Unit := do
+  let source ← Vive.Compiler.load path
+  let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare graph name "" false)
+  let .optimized v ← IO.ofExcept (Vive.Compiler.Rendered.verify graph l name)
+    | throw (IO.userError "expected optimizer and C certificates")
+  for (x,y,out) in cases_ do worker v.chain.image x y out
+
+private def divisionCase : IO Unit := do
+  let (proc,w,text) ← readImage "bench/word-division/divide.vive" "divide"
+  let run := fun code (den mode part : Int) =>
+    runWorker code w.address w.blocks.length (w.storage [17,den,mode,part])
+  for (den,mode,part,value) in [(3,2,0,5),(3,2,1,2),(0,3,1,19),(3,4,1,5),(3,5,0,17)] do
+    let .returned true final := run text den mode part | throw (IO.userError "expected division to return")
+    unless (final 4).bind Cell.contents == some value do throw (IO.userError "incorrect aliased or constant division")
+  let wrong := text.replace "d != 0" "d == 0"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+  if (ScalarC.Workers.certify proc parsed).isOk then throw (IO.userError "validated division by zero")
+  let .undefined := run wrong 0 0 0 | throw (IO.userError "expected undefined division")
+
+private def selectionCase : IO Unit := do
+  let header ← IO.FS.readFile "runtime/vive_core.h"
+  let (_,w,workerText) ← readImage "bench/deque-range/resident/workload.vive" "bounds"
+  for p in [Header.Profile.mk false false false,⟨true,false,false⟩,⟨true,true,true⟩] do
+    let some linked := Header.Selection.inspect p header | throw (IO.userError "failed to inspect the runtime helpers")
+    for (n,left,right) in [(6,0,6),(65536,16380,16388)] do
+      let helpers := linked.library.link fun _ => true
+      let .returned true store := runWorker workerText w.address w.blocks.length (w.storage [n,3]) helpers
+        | throw (IO.userError "expected linked bounds to return")
+      unless (store 2).bind Cell.contents == some left && (store 3).bind Cell.contents == some right do
+        throw (IO.userError "incorrect extrema in the linked worker")
+  let wrong := header.replace "return __builtin_elementwise_min" "return __builtin_elementwise_max"
+  if (Header.Selection.inspect ⟨true,true,true⟩ wrong).isSome then throw (IO.userError "validated incorrect lane minimum")
+  let (_,record,text) ← readImage "bench/slice-chunk-by/trace.vive" "record"
+  let run := fun xs => runWorker text record.address record.blocks.length (record.storage xs)
+  let .returned true dest := run [1,1,42,0] | throw (IO.userError "expected select to return")
+  unless (dest 3).bind Cell.contents == some 42 do throw (IO.userError "incorrect selected event")
+  let .undefined := run [1,1,42] | throw (IO.userError "expected a read of the unchosen uninitialized argument")
+
+-- The alternate edge still enters the high assignment directly.
+private def literalCase : IO Unit := do
+  let (q,w,text) ← readImage "bench/optimizer/literal-branches/branches.vive" "joined"
+  for (x,y,bypass,expected) in [(0,1,0,7),(0,0,0,2^63+7),(0,1,1,2^63+7)] do
+    let .returned true dest := runWorker text w.address w.blocks.length (w.storage [x,y,bypass])
+      | throw (IO.userError "expected the literal branch to return")
+    unless (dest 3).bind Cell.contents == some expected do throw (IO.userError "incorrect selected literal")
+  let wrong := text.replace " ^ ((UINT64_C(0) -" " | ((UINT64_C(0) -"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "missing altered literal branch")
+  if (ScalarC.Workers.certify q parsed).isOk then throw (IO.userError "validated an altered selection mask")
+
+private def productCase : IO Unit := do
+  let header ← IO.FS.readFile "runtime/vive_core.h"
+  let (_,w,text) ← readImage "std/owned_hash_map.vive" "hm_word_home"
+  let maxWord : Int := 2^64-1
+  let .returned true out := runWorker text w.address w.blocks.length (w.storage [maxWord-1,maxWord])
+    | throw (IO.userError "expected home bucket computation to return")
+  for (wide,shift,altered) in [(true,"full >> 64","full >> 63"),(false,"carry >> 32","carry >> 31")] do
+    let some linked := Header.Product.inspect wide header | throw (IO.userError "failed to inspect word product")
+    let some (hi,lo) := linked.fn.apply maxWord.toNat.toUInt64 maxWord.toNat.toUInt64
+      | throw (IO.userError "undefined product")
+    unless (out 1).bind Cell.contents == some hi.val && hi.val == maxWord-1 && lo.val == 1 do
+      throw (IO.userError "incorrect high or low product field")
+    if (Header.Product.inspect wide (header.replace shift altered)).isSome then
+      throw (IO.userError "validated a misaligned product field")
+
+private def pairedCase : IO Unit := do
+  let name := "from_full_product"
+  let source ← Vive.Compiler.load "tests/integration/integers/wide-boundary.vive"
+  let (g,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare g name "" false)
+  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l name .paired)
+  let symbol := l.toModule.symbol name
+  let store := checked.chain.image.root.worker.storage
+  let run := fun x => Program.invoke checked.unit.definitions symbol 20 (store [x,2,17])
+  let .returned true out := run (2^63-1) | throw (IO.userError "expected the product to fit")
+  unless (out 2).bind Cell.contents == some (2^64-2) do throw (IO.userError "incorrect low product")
+  let .returned false old := run (2^63) | throw (IO.userError "expected the product to overflow")
+  unless (old 2).bind Cell.contents == some 17 do throw (IO.userError "published a truncated product")
+  let wrong := checked.unit.definitions.map (·.replace "= product.hi;" "= product.lo;")
+  if (Vive.Compiler.Rendered.Groups.compose g l.graph name symbol {checked.unit with definitions := wrong} .paired).isOk then
+    throw (IO.userError "validated an altered product field")
+
+private def groupCase : IO Unit := do
+  let path := "std/rational.vive"
+  let name := "word_fraction"
+  let source ← Vive.Compiler.load path
+  let (g,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare g name "" false)
+  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l name)
+  let w := checked.chain.image.root.worker
+  let symbol := l.toModule.symbol name
+  let run := fun den => Program.invoke checked.unit.definitions symbol 100 (w.storage [24,den,111,222])
+  let .returned true out := run 18 | throw (IO.userError "expected fraction to return")
+  unless (out 2).bind Cell.contents == some 4 && (out 3).bind Cell.contents == some 3 do
+    throw (IO.userError "incorrect fraction after GCD call")
+  let .returned false old := run 0 | throw (IO.userError "expected fraction to refuse")
+  unless (old 2).bind Cell.contents == some 111 && (old 3).bind Cell.contents == some 222 do
+    throw (IO.userError "fraction wrote outputs on refusal")
+  let wrong := checked.unit.definitions.map (·.replace "(a0, a1, &" "(a0, a0, &")
+  if (Vive.Compiler.Rendered.Groups.compose g l.graph name symbol {checked.unit with definitions := wrong}).isOk then
+    throw (IO.userError "validated a call with the wrong second value")
+
+  let source ← Vive.Compiler.load "spec/examples/borrowed-rust-boundaries.vive"
+  let (g,_) ← IO.ofExcept (source.prepareRoots "recursive")
+  let l ← IO.ofExcept (Lowering.prepare g "recursive" "" false)
+  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l "recursive")
+  let run := fun fuel => Program.invoke checked.unit.definitions (l.toModule.symbol "recursive") fuel
+    (checked.chain.image.root.worker.storage [9])
+  let .running _ _ stack := run 20 | throw (IO.userError "expected a pending recursive call")
+  unless stack.length > 1 do throw (IO.userError "missing nested continuations")
+  let .returned true out := run 100 | throw (IO.userError "expected recursive return")
+  unless (out 0).bind Cell.contents == some 0 do throw (IO.userError "lost the recursively updated object")
+
+private def countCase : IO Unit := do
+  let header ← IO.FS.readFile "runtime/vive_core.h"
+  let (proc,w,text) ← readImage "std/word_byte_lanes.vive" "word_byte_matching_lane"
+  for profile in [Header.Counters.Profile.mk false false, ⟨true,true⟩] do
+    let some calls := Header.Counters.inspect profile header | throw (IO.userError "failed to inspect count helpers")
+    let helpers := calls.library.link .specified 64
+    for (mask,rev,expected) in [(0,0,8),(0,1,18446744073709551615),(1,0,7),(2^63,1,0),
+                                (0x0000800000008000,0,2),(0x0000800000008000,1,6)] do
+      let .returned true store := runWorker text w.address w.blocks.length (w.storage [mask,rev]) helpers
+        | throw (IO.userError "expected the lane lookup to return")
+      unless (store 2).bind Cell.contents == some expected do throw (IO.userError "incorrect matching lane")
+  let wrong := text.replace "vv_ctz64" "vv_clz64"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+  if (ScalarC.Workers.certify proc parsed).isOk then throw (IO.userError "validated a reversed bit scan")
+  if (Header.Counters.inspect ⟨false,false⟩ (header.replace "word >>= 1;" "word <<= 1;")).isSome then
+    throw (IO.userError "validated an incorrect portable shift")
+
+-- Averaging within each byte rounds up in both helper bodies.
+private def packedCase : IO Unit := do
+  let text := "places: word\nfn run a b -> value\n  value = lane.avg_up(a,b,8)\n"
+  let graph ← IO.ofExcept (Vive.Compiler.fromSource text)
+  let l ← IO.ofExcept (Lowering.prepare graph "run" "packed_" false)
+  let unit ← IO.ofExcept l.render
+  let inspect := ScalarC.inspectBody l.graph "run" (l.toModule.symbol "run")
+  worker (← IO.ofExcept (inspect unit)) 0xff03 0xfe02 (some 0xff03)
+  for (before,after) in [("packed_lane","other_lane"),("z = (x | y)","z = (x & y)"),("b >> (i * 8)","b >> 8")] do
+    let declarations := unit.declarations.map (·.replace before after)
+    if (inspect {unit with declarations}).isOk then
+      throw (IO.userError s!"validated a lane average after changing {before} to {after}")
+
+private def signExtendCase : IO Unit := do
+  let name := "word_sign_extend"
+  let source ← Vive.Compiler.load "std/signed_arithmetic.vive"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare graph name "signed_" false)
+  let unit ← IO.ofExcept l.render
+  let inspect := ScalarC.inspectBody l.graph name (l.toModule.symbol name)
+  let img ← IO.ofExcept (inspect unit)
+  worker img 0x180 8 (some (2^64-128))
+  worker img (2^63) 64 (some (2^63))
+  worker img (2^63) 0 (some 0)
+  worker img 3 65 none
+  for (before,after) in [("ashr64","other_ashr64"), ("value >> k","value >> 1"), ("return -1 -","return 0 -")] do
+    let declarations := unit.declarations.map (·.replace before after)
+    if (inspect {unit with declarations}).isOk then
+      throw (IO.userError s!"accepted a shifted result after changing {before} to {after}")
+
+private def popcountCase : IO Unit := do
+  let source := "std/bit_count.vive"
+  let run := fun (w : Worker) (text : String) (x : Int) =>
+    runWorker text w.address w.blocks.length (w.storage [x])
+  let (_,w,text) ← readImage source "bits_count_ones32"
+  for (x,n) in [(2^64-1,32),(2^63,0),(0xfedcba9876543210,12)] do
+    let .returned true out := run w text x | throw (IO.userError "low-word popcount failed")
+    unless (out 1).bind Cell.contents == some n do throw (IO.userError "incorrect low-word popcount")
+  let (q,_,full) ← readImage source "bits_count_ones"
+  -- This version observes the highest byte of the product.
+  let some dst := q.code.toList.findSome? (fun | .step (.bin .mul i ..) .. => some i | _ => none)
+    | throw (IO.userError "expected the final byte sum")
+  let wrong := full.replace s!"uint64_t s{dst};" s!"uint32_t s{dst};"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+  let .returned true out := run parsed wrong (2^64-1) | throw (IO.userError "expected a defined truncated return")
+  unless (out 1).bind Cell.contents == some 0 do throw (IO.userError "expected a lost high byte")
+  if (ScalarC.certifyBody q parsed).isOk then throw (IO.userError "validated a truncated full-word popcount")
+
+private def sumCase : IO Unit := do
+  let (_,w,text) ← readImage "../surface/spec/examples/sum.vive" "sum_to"
+  for n in List.range 22 do
+    let .returned ok out := runWorker text w.address (w.blocks.length * (n+2)) (w.storage [n])
+      | throw (IO.userError "expected the triangular sum to return")
+    let result := (out 1).bind Cell.contents
+    if n ≤ 20 then
+      unless ok && result == some (n*(n+1)/2 : Int) do throw (IO.userError "incorrect triangular sum")
+    else if ok then throw (IO.userError "expected the input bound to refuse")
+
+-- The counter can be reset on every lap, making termination depend on
+-- its input mask. Check both physical and projected control graphs.
+private def loopCase : IO Unit := do
+  let (q,w,text) ← readImage "bench/structured-loops/rounds.vive" "progress"
+  let some physical := Parser.parsePhysical text | throw (IO.userError "missing loop worker")
+  for graph in [physical,w] do
+    let apply := fun (x : Int) => graph.run graph.address 400 ⟨graph.entry,graph.storage [x]⟩
+    let .running _ := apply 0 | throw (IO.userError "loop left the resetting lap")
+    let .returned true out := apply (2^64-1) | throw (IO.userError "loop failed to return")
+    unless (out 1).bind Cell.contents == some 23 do throw (IO.userError "incorrect result after the final lap")
+  let wrong := text.replace "continue;" "goto L12;"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "missing mutated loop worker")
+  if (ScalarC.Workers.certify q parsed).isOk then throw (IO.userError "validated an early loop exit")
+
+def main : IO Unit := do
+  loopCase
+  signExtendCase
+  packedCase
+  popcountCase
+  sumCase
+  countCase
+  groupCase
+  selectionCase
+  literalCase
+  productCase
+  pairedCase
+  divisionCase
+  let path := "../surface/spec/examples/checked-division.vive"
+  optimizedCase path "quotient" [(23,4,some 5),(1,0,none)]
+  optimizedCase path "remainder" [(23,4,some 3),(1,0,none)]
+  optimizedCase "std/slice_chunks_mut.vive" "last_chunk_start" [(8,3,some 5),(2,3,none)]
+  optimizedCase "std/checked_word.vive" "word_shift_left_exact" [(1,63,some (2^63)),(1,64,none),(2,63,none)]
+  tableCase
+  widthCase
+  let graph ← Vive.Compiler.load "tests/integration/integers/kernels.vive"
+  let mut sites := 0
+  let mut workers := 0
+  for q in graph.procs do
+    let l ← IO.ofExcept (Lowering.prepare graph q.decl.name "" false)
+    if ["update","wrapping","signed_less","flags_differ","unsigned","quotient","remainder","shift","magnitude",
+      "negative","same_on_overflow"].contains q.decl.name then
+      let v ← IO.ofExcept (ScalarC.verify graph l q.decl.name)
+      workers := workers + 1
+      if q.decl.name == "update" then
+        worker v.image 34 (-40) (some (-6))
+        worker v.image 100 1 none
+        let wrong := v.image.definition.text.replace "return false;" "return true;"
+        let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+        if (ScalarC.Workers.certify v.image.proc parsed).isOk then
+          throw (IO.userError "validated a worker with an incorrect refusal exit")
+      if q.decl.name == "signed_less" then
+        worker v.image (-32768) 32767 (some 1)
+        worker v.image 32767 (-32768) (some 0)
+      if q.decl.name == "flags_differ" then
+        worker v.image 1 1 (some 0)
+        worker v.image 0 1 (some 1)
+      if q.decl.name == "wrapping" then
+        worker v.image 65535 65535 (some 1)
+        let wrong := v.image.definition.text.replace "(uint64_t)" ""
+        let some parsed := Parser.parseWorker wrong | throw (IO.userError "missing narrow multiply")
+        if (ScalarC.Workers.certify v.image.proc parsed).isOk then
+          throw (IO.userError "validated a wrapping multiply with signed integer promotions")
+      if q.decl.name == "same_on_overflow" then worker v.image 125 3 (some 125)
+    for frame in l.workerFrames do
+      let e := l.emitter frame
+      if e.proc.decl.name != q.decl.name then continue
+      for (i,pc) in ← IO.ofExcept e.proc.reachable do
+        let .step (.scalar dst (.integer op x y)) yes no := i | continue
+        if !op.fn.checked then continue
+        let some c := ScalarC.inspect? e pc dst op x y yes no
+          | throw (IO.userError s!"failed to validate {q.decl.name}:{pc}")
+        sites := sites + 1
+        if q.decl.name == "same_on_overflow" then
+          exercise c.text (.fixed op.src) 125 2 0 127
+          exercise c.text (.fixed op.src) 125 3 0 125
+        if q.decl.name == "remainder" then
+          exercise c.text .i64 (-2^63) (-1) 2 0
+        if q.decl.name == "quotient" then
+          let wrong := c.text.replace "&&" "||"
+          let some parsed := Parser.parseFragment wrong | throw (IO.userError "expected a valid C fragment")
+          if (ScalarC.certify? (ScalarC.homes e) op x y dst (Vive.C.label yes) (Vive.C.label no) (some parsed)).isSome then
+            throw (IO.userError "validated an incorrect refusal condition")
+  IO.println s!"Validated {sites} rendered checked integer statements and {workers} complete workers."

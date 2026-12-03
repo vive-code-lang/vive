@@ -1,0 +1,152 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.KeyLower.Workers
+import ViveProofs.Typing.Producer.Inferred
+
+/-! Only the callee and refusal promise named by an instruction can
+    affect its flow constraints. Matching these at each instruction
+    preserves the complete principal assignment. -/
+namespace ViveProofs.Typing.Producer
+open Vive.Core Vive.Core.Typing
+open KeyLower (unhide)
+
+def name? : Op → Option String
+  | .call n .. => some n
+  | _ => none
+
+def header (d : Proc) : Proc := { d with isPrivate := false, nativeLeaf := none }
+
+def focus (g : Env) (op : Op) : Env :=
+  { g with
+    caller := header g.caller
+    callee := fun _ => ((name? op).bind g.callee).map header
+    withoutErr := fun _ => (name? op).any g.withoutErr }
+
+private theorem focused_updates (g : Env) (op : Op) : updates (focus g op) f op b = updates g f op b := by
+  unfold updates
+  split <;> try rfl
+  rename_i n ts args ws
+  simp only [focus,name?,Option.bind]
+  cases g.callee n <;> rfl
+
+private theorem focused_arity (g : Env) (op : Op) : arityMatches (focus g op) op = arityMatches g op := by
+  unfold arityMatches
+  split <;> try rfl
+  rename_i n ts args ws
+  simp only [focus,name?,Option.bind]
+  cases g.callee n <;> simp [header]
+
+private theorem focused_forms (g : Env) (op : Op) : forms (focus g op) op = forms g op := by
+  have valid : Applicable (focus g op) op ∧ Check.Produces (focus g op) op ↔ Applicable g op ∧ Check.Produces g op := by
+    simp only [Applicable,Check.Produces,focused_arity,focused_updates]
+    rfl
+  simp only [forms,valid]
+
+private theorem focused_refuses (g : Env) (op : Op) : refuses (focus g op) pc pt op = refuses g pc pt op := by
+  unfold refuses Proc.mayRefuse
+  split <;> rfl
+
+private theorem focused_advance (g : Env) (op : Op) : advance (focus g op) pt op b = advance g pt op b := by
+  unfold advance result
+  rw [focused_updates]
+  rfl
+
+def Mentions (code : Array Instr) (name : String) :=
+  ∃ (pc : Nat), ∃ ts args ws y n, code[pc]? = some (.step (.call name ts args ws) y n)
+
+structure Context (g h : Env) (code : Array Instr) : Prop where
+  records : g.records = h.records
+  caller : header g.caller = header h.caller
+  slots : g.slots = h.slots
+  plan : g.plan = h.plan
+  calls : ∀ n, Mentions code n → (g.callee n).map header = (h.callee n).map header ∧ g.withoutErr n = h.withoutErr n
+
+theorem Context.focus (c : Context g h code) {pc : Nat} (read : code[pc]? = some (.step op y n)) :
+    Producer.focus g op = Producer.focus h op := by
+  simp only [Producer.focus,c.records,c.caller,c.slots,c.plan]
+  unfold name?
+  split <;> try rfl
+  rename_i name ts args ws
+  obtain ⟨sig,policy⟩ := c.calls name ⟨_,_,_,_,_,_,read⟩
+  simp only [Option.bind,Option.any_some,sig,policy]
+
+theorem Context.symm (c : Context g h code) : Context h g code :=
+  ⟨c.records.symm,c.caller.symm,c.slots.symm,c.plan.symm,fun n m => ⟨(c.calls n m).1.symm,(c.calls n m).2.symm⟩⟩
+
+theorem Context.forms (c : Context g h code) (ok : Every code (Producer.forms g)) : Every code (Producer.forms h) := by
+  intro pc op y n hit
+  rw [←focused_forms,←c.focus hit,focused_forms]
+  exact ok _ _ _ _ hit
+
+theorem Context.next (c : Context g h code) (hit : code[pc]? = some ins) (step : Next g pc s ins k t) : Next h pc s ins k t := by
+  cases step with
+  | jump => exact .jump
+  | preflight ws => exact .preflight ws
+  | success =>
+    rw [←focused_advance,c.focus hit,focused_advance]
+    exact .success
+  | refusal ok =>
+    rw [←focused_advance,c.focus hit,focused_advance]
+    rw [←focused_refuses,c.focus hit,focused_refuses] at ok
+    exact .refusal ok
+
+theorem Context.entry (c : Context g h code) : Typing.entry g = Typing.entry h := by
+  change Typing.entry (Producer.focus g .joinStart) = Typing.entry (Producer.focus h .joinStart)
+  simp only [Producer.focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
+
+theorem Context.weaker (c : Context g h code) : Weaker g = Weaker h := by
+  funext a b
+  simp only [Weaker,Fits,Env.slot,c.slots]
+
+theorem Context.solution (c : Context g h code) (valid : Flow.Solution g code a) : Flow.Solution h code a := by
+  constructor
+  · simpa only [Flow.Bounded,Flow.Scoped,c.slots] using valid.scope
+  · simpa only [Flow.Accepts,c.weaker,c.entry] using valid.entry
+  intro pc s ins at_ fetch k t move
+  simpa only [Flow.Accepts,c.weaker] using valid.next _ _ _ at_ fetch _ _ (c.symm.next fetch move)
+
+theorem Context.principal (c : Context g h code) (best : PrincipalAssignment g code a) : PrincipalAssignment h code a := by
+  refine ⟨c.solution best.1,fun u b => ?_⟩
+  simpa only [Flow.Finer,Flow.Accepts,c.weaker] using best.2 _ (c.symm.solution b)
+
+private theorem unhide_names (a : CheckedProc) :
+    Names (unhide a).decl = Names a.decl := by
+  unfold Names
+  have same : (ValueInputs.bodyScope (unhide a).decl).slots = (ValueInputs.bodyScope a.decl).slots := by
+    unfold ValueInputs.bodyScope unhide
+    dsimp
+    split <;> rfl
+  simp only [Check.names,same]
+  rfl
+
+private theorem unhide_linked (a : CheckedProc) : LinkedBody (unhide a) = LinkedBody a := by
+  simp only [LinkedBody,unhide_names]
+  rfl
+
+theorem Context.formed {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
+    (same : unhide a = unhide b) (formed : FormedBody p a plan) : FormedBody q b plan := by
+  obtain ⟨linked,entry_,steps⟩ := formed
+  rw [←unhide_linked a,same,unhide_linked] at linked
+  have code : a.code = b.code := by have eq := congrArg CheckedProc.code same; exact eq
+  rw [c.entry,c.slots] at entry_
+  refine ⟨linked,entry_,?_⟩
+  rw [←code]
+  exact c.forms steps
+
+theorem Context.report (c : Context g h a.code) (same : unhide a = unhide b) (r : Reports g a t) : Reports h b t := by
+  have code : a.code = b.code := by have eq := congrArg CheckedProc.code same; exact eq
+  have occ : a.occupancy = b.occupancy := by have eq := congrArg CheckedProc.occupancy same; exact eq
+  have occupied : a.occupiedAt = b.occupiedAt := by have eq := congrArg CheckedProc.occupiedAt same; exact eq
+  have unwind : a.unwindAt = b.unwindAt := by have eq := congrArg CheckedProc.unwindAt same; exact eq
+  constructor
+  · rw [←code]; exact c.principal r.principal
+  · intro pc point hi hit
+    simpa only [Recorded,Env.ty,Env.slot,c.slots,occ,occupied,unwind] using r.row (code ▸ hi) hit
+  · intro pc hi hit
+    rw [←occ,←unwind]; exact r.blank (code ▸ hi) hit
+
+theorem Context.inferred (c : Context g h a.code) (same : unhide a = unhide b)
+    (r : Inferred g a) : Inferred h b := by
+  obtain ⟨_,_,reports⟩ := r
+  exact (c.report same reports).inferred
+
+end ViveProofs.Typing.Producer

@@ -4,6 +4,7 @@ import ViveProofs.Grammar.Derivation
 import ViveProofs.Grammar.Identifier
 import ViveProofs.Grammar.Integer
 import ViveProofs.Grammar.Literals
+import ViveProofs.Grammar.ByteLiterals
 
 /-!
 # S-LEX-001 token classes
@@ -37,8 +38,25 @@ def vocabulary : Vocabulary Token where
     | "INT" => integer t.text
     | "FLOAT" => floating t.text
     | "STRING" => stringLiteral t.text
+    | "BYTE-STRING" => ByteLiterals.byteString t.text
     | "CORE-NAME" => physicalName t.text
     | _ => false
+
+theorem int_iff (t : Token) : vocabulary.token "INT" t ↔ Lexer.Numeral t.text.toList := by
+  change integer t.text ↔ _
+  rw [integer_iff, Lexer.numeral_iff]
+
+theorem float_iff (t : Token) : vocabulary.token "FLOAT" t ↔ Floating t.text := floating_iff _
+
+theorem string_iff (t : Token) : vocabulary.token "STRING" t ↔ ∃ value, TextLiteral t.text value :=
+  text_literal_iff _
+
+theorem core_name_iff (t : Token) : vocabulary.token "CORE-NAME" t ↔ PhysicalName t.text := physical_iff _
+
+/-- Physical operands use the same escape decoder as Core. -/
+theorem byte_string_iff (t : Token) :
+    vocabulary.token "BYTE-STRING" t ↔ ∃ bytes, ByteLiterals.Token t.text bytes :=
+  ByteLiterals.byteString_iff
 
 theorem ident_iff (t : Token) :
     vocabulary.token "IDENT" t ↔ Name t.text ∧ t.text ∉ keywords := by

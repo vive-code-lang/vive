@@ -4,9 +4,30 @@ from collections import defaultdict, deque
 import ast
 import re
 
-EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'CORE-NAME', 'NEWLINE', 'INDENT', 'DEDENT'}
+EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'CORE-NAME', 'NEWLINE', 'INDENT', 'DEDENT'}
 META = re.compile(r'\s+|\(\*[\s\S]*?\*\)|"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z_0-9-]*|[=;,|{}\[\]()]')
-SOURCE = re.compile(r'\s+|#[^\n]*|`[^`\n]+`|@|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
+SOURCE = re.compile(r'\s+|#[^\n]*|`(?:[^`\\\n]|\\[^\n])*`|@|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
+
+
+def string_kind(word):
+    """Classify a quoted spelling after SOURCE checks each escape's shape."""
+    has_bytes = False
+    has_scalars = False
+    for digits, escape in re.findall(r'\\(?:u\{([0-9A-Fa-f]+)\}|(.))', word):
+        if digits:
+            scalar = int(digits, 16)
+            if scalar > 0x10FFFF or 0xD800 <= scalar <= 0xDFFF:
+                raise ValueError('invalid Unicode scalar in source string')
+            has_scalars = True
+        elif escape == 'x':
+            has_bytes = True
+    if has_bytes and has_scalars:
+        raise ValueError('mixed byte and scalar escapes in source string')
+    if has_bytes:
+        return 'BYTE-STRING'
+    if has_scalars:
+        return 'STRING'
+    return 'quoted'
 
 
 def scan(pattern, text, skip):
@@ -106,11 +127,7 @@ class Grammar:
                 output.extend([('literal', '>'), ('shift-tail', '>')])
                 continue
             if word.startswith('"'):
-                for value in re.findall(r'\\u\{([0-9A-Fa-f]+)\}', word):
-                    scalar = int(value, 16)
-                    if scalar > 0x10FFFF or 0xD800 <= scalar <= 0xDFFF:
-                        raise ValueError('invalid Unicode scalar in source string')
-                kind = 'STRING'
+                kind = string_kind(word)
             elif re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', word) and word not in self.keywords:
                 kind = 'IDENT'
             elif re.fullmatch(r'0x[0-9A-Fa-f_]+|[0-9][0-9_]*', word):
@@ -126,11 +143,13 @@ class Grammar:
         """Earley recognition over EBNF expansion; returns bounded syntax evidence."""
         if not re.search(r'^\s*(?:frame )?module\s', source, re.M):
             words, levels = [], [0]
+            table = False
             for line in source.splitlines():
                 row = self.lex(line)
                 if not row:
                     continue
-                indent = len(line) - len(line.lstrip())
+                # The brackets of a literal family table delimit its rows.
+                indent = levels[-1] if table else len(line) - len(line.lstrip())
                 if indent > levels[-1]:
                     levels.append(indent)
                     words.append(('INDENT', ''))
@@ -139,6 +158,10 @@ class Grammar:
                     words.append(('DEDENT', ''))
                 if levels[-1] != indent:
                     raise ValueError('inconsistent indentation')
+                if len(row) >= 3 and row[0][1] == 'static' and row[1][1] == 'for':
+                    table = table or row[2][1] == '(' or (len(row) >= 5 and row[4][1] == '[')
+                if table and any(text == ']' for _, text in row):
+                    table = False
                 words.extend(row)
                 words.append(('NEWLINE', ''))
             words.extend(('DEDENT', '') for level in levels[1:])
@@ -176,7 +199,9 @@ class Grammar:
                     kind, value = words[position]
                     if symbol == ('literal', '>>') and value == '>' and words[position+1:position+2] == [('shift-tail', '>')]:
                         charts[position + 2].add((lhs, rhs, dot + 1, origin))
-                    if symbol == 'CORE-NAME':
+                    if kind == 'quoted' and symbol in ('STRING', 'BYTE-STRING'):
+                        matches = True
+                    elif symbol == 'CORE-NAME':
                         matches = value.startswith('`') or re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', value)
                     else:
                         matches = kind == symbol if isinstance(symbol, str) else value == symbol[1]

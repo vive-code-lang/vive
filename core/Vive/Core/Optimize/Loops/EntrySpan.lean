@@ -81,12 +81,11 @@ private def differenceValue (p : CheckedProc) (pc : Nat) (v : SSA.Value) :
   guard (p.graph.valueAt? pc i == some v)
   return .word i
 
-private def Context.previousGap (c : Context p) (pc : Nat) : Goal → Bool
-  | .order a b => ((differenceValue p pc a).bind fun lo =>
-      (differenceValue p pc b).map fun hi => c.gaps.proveGap pc hi lo 0).getD false
-  | .window v a (.literal n) scale =>
-      (differenceValue p pc a).any fun lo => c.gaps.proveGap pc (.extent v) lo (n.toNat*scale)
-  | _ => false
+private def demand? (p : CheckedProc) (pc : Nat) : Goal → Option GapPlan.Demand
+  | .order a b => do return ⟨pc, ← differenceValue p pc b, ← differenceValue p pc a, 0⟩
+  | .window v a (.literal n) scale => do
+    return ⟨pc,.extent v, ← differenceValue p pc a, n.toNat*scale⟩
+  | _ => none
 
 private structure Memo where
   answers : Std.HashMap (Nat × Goal) Bool := {}
@@ -105,7 +104,7 @@ private def strengthened (g : Goal) (lo hi : SSA.Value) : List Goal :=
 mutual
   private partial def before (c : Context p) (pc : Nat) (g : Goal) : StateM Memo Bool := do
     if g.mentions .vacant then return false
-    if g.closed || c.previousGap pc g then return true
+    if g.closed || (demand? p pc g).any c.gaps.proves then return true
     if let some old := (← get).answers[(pc,g)]? then return old
     let m ← get
     if m.remaining == 0 then return false
@@ -179,16 +178,30 @@ private def obligation (p : CheckedProc) (r : Region) (t : Trip) (s : Span) : Op
 def covered (context : Thunk (Context p)) (r : Region) (f : Facts p) (already : Nat → Bool) : Array Nat := Id.run do
   let some trip := f.trip | return #[]
   if trip.postTest || !f.guards.isEmpty || r.entries.isEmpty then return #[]
-  let action : StateM Memo (Array Nat) := do
+  let action := fun (context : Thunk (Context p)) => show StateM Memo (Array Nat) from do
     let mut out := #[]
     for s in f.accesses do
       if already s.pc then continue
       let some g := obligation p r trip s | continue
-      let c := context.get
       unless f.effects.get.stableExtent s.view do continue
+      let c := context.get
       let known ← r.entries.allM fun e => onEdge c r.header e.edge g
       if known then out := out.push s.pc
     return out
-  return action.run' {remaining := 8 * min 512 (p.code.size+1)}
+  let start : Memo := {remaining := 8 * min 512 (p.code.size+1)}
+  -- Discover predecessor queries using only the facts already in hand.
+  let preliminary := Thunk.mk fun _ =>
+    let c := context.get
+    if c.gaps.additional.isNone then c else {c with gaps := {c.gaps with additional := none}}
+  let (out,memo) := (action preliminary).run start
+  if memo.answers.isEmpty then return out
+  let c := context.get
+  if c.gaps.additional.isNone then return out
+  let uses := memo.answers.toArray.filterMap fun ((pc,g),_) => demand? p pc g
+  let gaps := c.gaps.atSites uses
+  -- An exhausted walk may have asked a question without entering it in
+  -- the memo. New paths and those questions still get exact replay.
+  if memo.remaining != 0 && !uses.any gaps.proves then return out
+  return (action (Thunk.pure {c with gaps})).run' start
 
 end Vive.Core.Loops.EntrySpan

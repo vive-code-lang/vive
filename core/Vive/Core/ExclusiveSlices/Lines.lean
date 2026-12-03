@@ -1,5 +1,6 @@
 import Vive.Core.SourceScope
 import Vive.Core.Aliases
+import Vive.Core.FieldProjection
 
 /-! Lower an exclusive-slice instruction using its child views and generated worker names. -/
 namespace Vive.Core.ExclusiveSlices
@@ -32,16 +33,37 @@ private def calleeName (target name : String) : String :=
   | _ :: args@(_ :: _) => name ++ "<" ++ String.intercalate "<" args
   | _ => name
 
-def lowerLine (scope : ProcedureScope) (ids edits : List (String × String)) (n : Names)
+inductive EditOwner where
+  | child | buffer | slots | view
+  deriving BEq, Hashable
+
+abbrev EditTargets := Std.HashMap (String × EditOwner) String
+
+def editOwner (records : List Record) (d : Proc) (owner : String) : EditOwner :=
+  let slot := fun name => (d.slots.find? (·.name == name)).map (·.ty)
+  let ty := slot owner <|> do
+    let (root,path) ← FieldProjection.path? owner
+    let (_,field) ← (FieldProjection.resolve records d.origin (← slot root) path).toOption
+    pure field
+  match ty with
+  | some (Ty.buf _) => .buffer
+  | some (Ty.slots _) => .slots
+  | some (Ty.view true _) => .view
+  | _ => .child
+
+def lowerLine (records : List Record) (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
     (d : Proc) (spans : List Child) (line : Line) : Result Line := do
   let get := fun name => (spans.find? (·.name == name)).elim
     (throw s!"expected an exclusive slice parameter, found '{name}'") pure
   match line.words with
   | "edit.call" :: target :: parent :: index :: tail =>
-    let c ← get parent
+    let kind := editOwner records d parent
     let (name,_) ← nameArg target
     let callee ← scope.resolve d.origin name
-    let some worker := edits.lookup callee.name | throw "missing resident edit procedure"
+    let some worker := edits[(callee.name,kind)]? | throw "missing resident edit procedure"
+    if kind != .child then
+      return {line with content := ["call",calleeName target worker,parent,index] ++ tail}
+    let c ← get parent
     return {line with content := ["call",calleeName target worker,n.root,c.first,c.count,index] ++ tail}
   | "slice.view" :: dst :: name :: edge =>
     let c ← get name

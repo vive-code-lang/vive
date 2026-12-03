@@ -66,7 +66,19 @@ deriving instance ToJson, FromJson for Core.IR.CapabilityFrame
 deriving instance ToJson, FromJson for Core.Assembly.Arch
 deriving instance ToJson, FromJson for Core.Assembly.Register
 deriving instance ToJson, FromJson for Core.Assembly.CpuBit
-deriving instance ToJson, FromJson for Core.Assembly.Feature
+
+-- CPU requirements have no macroName, so a reader that only understands
+-- compiler guards cannot silently omit a required runtime test.
+instance : ToJson Core.Assembly.Feature where
+  toJson
+    | .compiler name probe => Json.mkObj [("macroName",toJson name),("probe",toJson probe)]
+    | .cpu name => Json.mkObj [("cpu",toJson name)]
+
+instance : FromJson Core.Assembly.Feature where
+  fromJson? j := do
+    if let .ok cpu := j.getObjVal? "cpu" then return .cpu (← cpu.getStr?)
+    return .compiler (← j.getObjValAs? _ "macroName") (← j.getObjValAs? _ "probe")
+
 deriving instance ToJson, FromJson for Core.Assembly.Variant
 
 deriving instance ToJson, FromJson for Core.IntRep
@@ -125,21 +137,22 @@ deriving instance ToJson, FromJson for Core.Effects.Node
 deriving instance ToJson, FromJson for Core.Effects.Flow
 deriving instance ToJson, FromJson for Core.WordTable
 instance : ToJson Core.Line where
-  toJson x := Json.mkObj [("location",toJson x.location),
-    ("words",toJson x.words),
-    ("resolvedCall",toJson x.resolvedCall),
-    ("literalTable",toJson x.literalTable),
-    ("grantCut",toJson x.grantCut),
-    ("isolatedCall",toJson x.isolatedCall),
-    ("effectLimit",toJson x.effectLimit),
-    ("totalFork",toJson x.totalFork),
-    ("tailCall",toJson x.tailCall)]
+  toJson x := Json.mkObj <|
+    Json.opt "resolvedCall" x.resolvedCall ++
+    Json.opt "literalTable" x.literalTable ++
+    Json.opt "grantCut" x.grantCut ++
+    Json.opt "effectLimit" x.effectLimit ++
+    (if x.keySnapshot then [("keySnapshot",toJson true)] else []) ++
+    [("location",toJson x.location), ("words",toJson x.words),
+     ("isolatedCall",toJson x.isolatedCall), ("totalFork",toJson x.totalFork),
+     ("tailCall",toJson x.tailCall)]
 
 instance : FromJson Core.Line where
   fromJson? j := do
     return {
       location := ← j.getObjValAs? _ "location",
       content := .text (← j.getObjValAs? (List String) "words"),
+      keySnapshot := (← j.getObjValAs? (Option Bool) "keySnapshot").getD false,
       resolvedCall := ← j.getObjValAs? _ "resolvedCall",
       literalTable := ← j.getObjValAs? _ "literalTable",
       grantCut := ← j.getObjValAs? _ "grantCut",
@@ -187,6 +200,7 @@ deriving instance ToJson, FromJson for Core.WindowSeries
 deriving instance ToJson, FromJson for Core.WindowBorrow
 deriving instance ToJson, FromJson for Core.ObjectShape
 deriving instance ToJson, FromJson for Core.ObjectShape.Layout
+deriving instance ToJson, FromJson for Core.ObjectShape.Projection
 deriving instance ToJson, FromJson for Core.ObjectOp
 deriving instance ToJson, FromJson for Core.DestinationOp
 deriving instance ToJson, FromJson for Core.Operation

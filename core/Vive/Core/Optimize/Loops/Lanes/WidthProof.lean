@@ -199,7 +199,14 @@ private theorem range_valid (old : Ranged values facts) (node : Term)
     (got : node.eval? input values = some w) (bound : w.toNat ≤ upper) :
     Valid (node.range facts upper) w := by
   cases node with
-  | read | scalar | extent => exact unsigned_valid bound
+  | truncInt32 p signed x =>
+    cases signed
+    · exact unsigned_valid bound
+    · obtain ⟨z,fit,eq⟩ := Term.truncInt32_result got
+      apply capped_valid bound
+      refine ⟨z,?_,eq⟩
+      cases z <;> simp_all [IEEE.fitsInt32,WordRange.zigzag] <;> omega
+  | read | gather | scalar | extent | zeros | truncWord | fromInt32 => exact unsigned_valid bound
   | magnitude x =>
     cases hx : x.eval? input values with
     | none => simp [Term.eval?,hx] at got
@@ -256,23 +263,74 @@ private theorem fold_ranges (nodes : List Term) (bounded : Bounded values ranges
       apply ih (bounded.push cap) (ranged.push (range_valid ranged term got cap))
       simpa [List.foldlM,got] using observed
 
-private theorem Body.ranges_valid (body : Body) (got : body.values? input = some values)
-    (observed : v.eval? input values = some w) : Valid (v.range body.wordRanges.facts) w := by
+private theorem fold_preserves (rest : List Term) (ranges : WordRanges) (i : Nat)
+    (present : i < ranges.facts.size) :
+    (rest.foldl WordRanges.push ranges).facts[i]? = ranges.facts[i]? := by
+  induction rest generalizing ranges with
+  | nil => rfl
+  | cons term rest ih =>
+    rw [List.foldl_cons, ih _ (by simp [WordRanges.push]; omega)]
+    simp [WordRanges.push,Array.getElem?_push,Nat.ne_of_lt present]
+
+private theorem Body.ranges_valid (body : Body) {initial : Body}
+    (got : initial.values? input = some values) (observed : v.eval? input values = some w)
+    (before : initial.terms.toList <+: body.terms.toList) :
+    Valid (v.range body.wordRanges.facts) w := by
+  obtain ⟨rest,eq⟩ := before
   rw [Body.values?,← Array.foldlM_toList] at got
-  rw [Body.wordRanges,← Array.foldl_toList]
-  have all := fold_ranges (ranges := {}) body.terms.toList ⟨rfl,by simp⟩ ⟨rfl,by simp⟩ got
-  exact all.value v observed
+  have all := fold_ranges (ranges := {}) initial.terms.toList ⟨rfl,by simp⟩ ⟨rfl,by simp⟩ got
+  rw [Body.wordRanges,← Array.foldl_toList,← eq,List.foldl_append]
+  have old := all.value v observed
+  cases v with
+  | literal _ | input _ => exact old
+  | term i =>
+    obtain ⟨present,_⟩ := Array.getElem?_eq_some_iff.mp observed
+    rw [all.size_eq] at present
+    simpa only [Value.range, fold_preserves rest _ i present] using old
 
 theorem Plan.wordCap_sound (plan : Plan p) (got : plan.body.values? input = some values)
     (observed : v.eval? input values = some w) : w.toNat ≤ plan.wordCap v := by
-  simpa [Plan.wordCap,plan.ranges_eq] using (plan.body.ranges_valid got observed).1
+  simpa [Plan.wordCap,plan.ranges_eq] using (plan.body.ranges_valid got observed List.prefix_rfl).1
+
+open Reference in
+/-- A non-cursor word keeps its certified header bound at every lane.
+    Either operand may use this bound in `WordNarrow.shift_eq`. -/
+theorem Plan.invariantCap_sound (plan : Plan p) (stored : StoredWord.Plan p)
+    (reach : Reachable prog policy root args initial p plan.header slots)
+    (live : liveAt slots i = .ok (.word x)) (fixed : plan.cursors.contains i = false)
+    (mem : Memory) (n : Nat) :
+    (⟨slots,mem,plan.cursors,n⟩ : Inputs).word i = some x ∧
+      x.toNat ≤ plan.operandCap stored (.input i) := by
+  constructor
+  · simp only [Inputs.word,live,fixed]; rfl
+  · simp only [Plan.operandCap,fixed,Bool.false_eq_true,↓reduceIte]
+    cases hit : stored.upper? plan.header (.reg i) with
+    | none => have := UInt64.toNat_lt x; simp [StoredWord.wordMax]; omega
+    | some cap => exact stored.upper_bound reach hit (by simp only [readArg,live]; rfl)
 
 /-- The low 32 bits recover every full word for which the selected lane body
     uses signed narrowing, including negative wrapping differences. -/
 theorem Plan.signed32_sound (plan : Plan p) (got : plan.body.values? input = some values)
     (observed : v.eval? input values = some w) (narrow : plan.signed32 v) :
     (w.toBitVec.setWidth 32).signExtend 64 = w.toBitVec := by
-  apply (plan.body.ranges_valid got observed).2.signed32
+  apply (plan.body.ranges_valid got observed List.prefix_rfl).2.signed32
   simpa [Plan.signed32,WordRange.signed32,plan.ranges_eq] using narrow
+
+/-- A conversion's operand is available before the conversion runs. Later
+    terms may refuse, but extending the range table preserves each entry. -/
+theorem Plan.fitsInt32_sound (plan : Plan p) (initial : Body)
+    (before : initial.terms.toList <+: plan.body.terms.toList)
+    (got : initial.values? input = some values)
+    (observed : v.eval? input values = some w) (fits : plan.fitsInt32 signed v) :
+    (IEEE.fromInt32? precision signed w).isSome := by
+  have valid := plan.body.ranges_valid got observed before
+  rw [← plan.ranges_eq] at valid
+  cases signed
+  · have limit : plan.wordCap v < UInt32.size := by simpa [Plan.fitsInt32] using fits
+    rw [IEEE.fromInt32_unsigned _ _ (Nat.lt_of_le_of_lt valid.1 limit)]
+    rfl
+  · have extended := valid.2.signed32 (by simpa [Plan.fitsInt32,Plan.signed32,WordRange.signed32] using fits)
+    rw [IEEE.fromInt32_signed _ _ (IEEE.signed32_offset_of_extended w extended)]
+    rfl
 
 end Vive.Core.Loops.Lanes

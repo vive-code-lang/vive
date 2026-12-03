@@ -1,0 +1,14 @@
+[package]
+name = "rounding"
+version = "1"
+sources = ["client.vive"]
+
+[dependencies]
+std = { modules = ["ambient_f32"] }
+
+[native]
+trust = ["std@1/ambient_f32.vive"]
+
+[exports]
+ambient_sum = "vive_sum"
+double_sum = "vive_double_sum"

@@ -15,7 +15,7 @@ rejection fixtures, fragments and programs that require a package context.
 
 The one new rejection on the original tree was a call to `byte_copy(src, dst)`
 through a transitive import. Resolving the declaration exposes `edit dst`.
-The [migrated call](../../../ports/ffmpeg/avutil/memory/allocation.vive) uses
+The [migrated call](https://github.com/vive-code-lang/vive/blob/67f2e8300eef0a7cdea148cdca4f447477d6f6be/ports/ffmpeg/avutil/memory/allocation.vive) uses
 `byte_copy(..)` to forward both inputs with their declared modes. Five original
 FFmpeg roots gained admission, including DSF's inline `break` and three roots
 using ordered arithmetic. The migrated tree gained ten previously rejected
@@ -33,8 +33,8 @@ already failed used an obsolete comparison helper in FFplay or omitted edit
 modes for Snow reconstruction. Replacing those two modules and the byte-copy caller in the
 original tree and replaying the entire capture yielded **2,147 successful
 invocations**.
-[FFplay scheduling](../../../ports/ffmpeg/play/refresh/refresh.vive) ·
-[Snow reconstruction](../../../ports/ffmpeg/snow_decoder/coefficients.vive)
+[FFplay scheduling](https://github.com/vive-code-lang/vive/blob/67f2e8300eef0a7cdea148cdca4f447477d6f6be/ports/ffmpeg/play/refresh/refresh.vive) ·
+[Snow reconstruction](https://github.com/vive-code-lang/vive/blob/67f2e8300eef0a7cdea148cdca4f447477d6f6be/ports/ffmpeg/snow_decoder/coefficients.vive)
 
 Apple Clang 21 compiled every standalone C unit with `-std=c11 -O3 -c`, using
 the runtime headers from the corresponding compiler revision. Of 5,203 units
@@ -66,7 +66,7 @@ with the preceding implementation gave 5,391 identical compiler outputs and
   reference and 393 Rust calls. The documented C host example ran as both an
   embedded and an external worker under address and undefined-behavior
   sanitizers. Each command exited 0. [Paired references](../../../docs/spec/README.md)
-- The focused [DSF comparison](../../../ports/ffmpeg/dsf/check.py) passed
+- The focused [DSF comparison](https://github.com/vive-code-lang/vive/blob/67f2e8300eef0a7cdea148cdca4f447477d6f6be/ports/ffmpeg/dsf/check.py) passed
   280 stock/Surface pairs, including 1,649 signature cases. The FFplay workers
   matched an independent binary64 scheduling calculation on 40,000 calls.
   The Snow wrappers matched the underlying row operations on 8,000 calls,
