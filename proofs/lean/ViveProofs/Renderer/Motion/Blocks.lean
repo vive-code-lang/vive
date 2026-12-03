@@ -38,8 +38,8 @@ theorem aligns (same : Align p h c pc raw dest) (typed : Peeling.Declared h s)
     cases matched
     exact .call allowed (lends retained ready)
   case transfer.transfer f g =>
-    have layout : p.layout.body ((p.need pc).body f) = (Control.Layout.mapped id).body g := Block.transfer.inj eq
-    change (Scoped.frame h c).Contains (.transfer ((p.need pc).body f)) at allowed
+    have layout : p.layout.body ((p.need pc).body (wanted (.transfer g)) f) = (Control.Layout.mapped id).body g := Block.transfer.inj eq
+    change (Scoped.frame h c).Contains (.transfer ((p.need pc).body (wanted (.transfer g)) f)) at allowed
     apply Blocks.transfer
     rw [Control.translated layout,Scoped.flow allowed,body (a := (Scoped.frame h c).inner) ready.2]
     cases got : f.exec (Scoped.frame h c).inner s with

@@ -20,7 +20,7 @@ theorem copied (typed : Peeling.Declared w s) (prev : Facts n w.address s)
   rename_i ok
   cases Option.some.inj hit
   obtain ⟨cached,hc,place⟩ := List.mem_map.mp present
-  obtain ⟨v,at_,_⟩ := prev.saved cached hc
+  obtain ⟨v,at_,_⟩ := (prev.saved cached hc).value
   change cached.key = key at place
   rw [place] at at_
   obtain ⟨val,ev,got⟩ := assigned_value typed ok.1 ran
@@ -30,11 +30,14 @@ theorem copied (typed : Peeling.Declared w s) (prev : Facts n w.address s)
   have same : out.store (w.address key) = s (w.address key) := by
     apply Peeling.preserved _ ran
     simpa [Vive.C.Scalar.Peeling.Stable,Vive.C.Scalar.Peeling.writes,Vive.C.Scalar.Peeling.target] using ok.2
-  exact ⟨v,same.trans at_,load got⟩
+  refine ⟨?_,v,same.trans at_,load got⟩
+  change Full w.address out.store [dst]
+  simp only [Full,List.mem_singleton,forall_eq]
+  exact ⟨v,got⟩
 
 theorem previous (ok : Facts n a s) (found : n.previous key filter = some m) :
     m.expr.eval (get a s) = (Expr.load (.outer key)).eval (get a s) := by
-  obtain ⟨_,at_,rhs⟩ := ok.saved m (List.mem_of_find?_eq_some found)
+  obtain ⟨_,at_,rhs⟩ := (ok.saved m (List.mem_of_find?_eq_some found)).value
   have hit : (m.key == key && filter m) := by simpa using List.find?_some found
   have eq : m.key = key := beq_iff_eq.mp (Bool.and_eq_true_iff.mp hit).1
   rw [←eq]
@@ -42,6 +45,8 @@ theorem previous (ok : Facts n a s) (found : n.previous key filter = some m) :
 
 theorem substitute (facts : Facts n a s) (e : Expr) : (n.substitute e).eval (get a s) = e.eval (get a s) := by
   induction e with
+  | cast t x ih => rw [Need.substitute,Expr.eval,Expr.eval,ih]
+  | wordSelect c x y cond ihx ihy => rw [Need.substitute,Expr.eval,Expr.eval,cond,ihx,ihy]
   | binary op x y ihx ihy => rw [Need.substitute,Expr.eval,Expr.eval,ihx,ihy]
   | load obj =>
     cases obj with

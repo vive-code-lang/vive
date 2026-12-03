@@ -31,15 +31,15 @@ structure Pair (hot cold : Worker) where
   checked : ∀ pc src, hot.fetch pc = some src → Matched hot cold plan pc src
   absent : ∀ pc, hot.fetch pc = none → cold.fetch (plan.label pc) = none
 
-private theorem emptyExpand (e : Expr) : Need.expand {} e = e := by
+private theorem emptyExpand (e : Expr) : Need.expand {} want e = e := by
   unfold Need.expand
   split <;> rfl
 
-private theorem emptyBody (f : Fragment) : Need.body {} f = f := by
+private theorem emptyBody (f : Fragment) : Need.body {} want f = f := by
   unfold Need.body
   split <;> simp [emptyExpand]
 
-private theorem emptyBlock (b : Block) : Need.block {} b = b := by
+private theorem emptyBlock (b : Block) : Need.block {} dst b = b := by
   cases b <;> simp [Need.block,emptyBody]
 
 def plain (w : Worker) : Pair w w :=

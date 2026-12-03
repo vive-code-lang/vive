@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Batch
-import Vive.C.Scalar.Motion.Aliases
+import Vive.C.Scalar.Motion.Alternates
 import Vive.C.Scalar.Peeling.Plan
 import Vive.C.Scalar.Scope.Frames
 
@@ -16,20 +16,20 @@ structure Plan where
 
 abbrev Plan.layout (p : Plan) := Control.Layout.mapped p.label
 
-def Need.expand (n : Need) (e : Expr) : Expr :=
+def Need.expand (n : Need) (want : Option Expr) (e : Expr) : Expr :=
   match e with
   | .load (.outer key) =>
     match n.previous key fun _ => true with
-    | some m => n.substitute m.expr
+    | some m => n.projection want m
     | none => e
   | _ => e
 
-def Need.body (n : Need) : Fragment → Fragment
-  | ⟨[],[.assign d e],l⟩ => ⟨[],[.assign d (n.expand e)],l⟩
+def Need.body (n : Need) (want : Option Expr) : Fragment → Fragment
+  | ⟨[],[.assign d e],l⟩ => ⟨[],[.assign d (n.expand want e)],l⟩
   | f => f
 
-def Need.block (n : Need) : Block → Block
-  | .transfer f => .transfer (n.body f)
+def Need.block (n : Need) (dest : Block) : Block → Block
+  | .transfer f => .transfer (n.body (wanted dest) f)
   | other => other
 
 abbrev Retains (p : Plan) (w : Worker) (n d : Need) (raw : Block) :=
@@ -41,7 +41,7 @@ abbrev Plan.keeps (p : Plan) (w : Worker) (pc : String) (raw : Block) :=
   ∀ label ∈ Peeling.edges raw, Retains p w (p.need pc) (p.need label) raw
 
 abbrev Align (p : Plan) (h c : Worker) (pc : String) (raw dest : Block) :=
-  let e := (p.need pc).block raw
+  let e := (p.need pc).block dest raw
   Peeling.moved p.label e = Peeling.moved id dest ∧ (Scoped.frame h c).Contains e ∧ p.keeps h pc raw
 
 inductive Point (p : Plan) (hot cold : Worker) (pc : String) (dest : Block) : Block → Prop where
