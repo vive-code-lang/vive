@@ -18,18 +18,19 @@ structure Proper (f : Frame) : Prop where
   word : Words f f.exposed
   unique : (f.states.map Prod.fst).Nodup
   states : States f
+  active : ∀ n ns, (n,ns) ∈ f.states → Representable f ns
 
 theorem Start.proper (h : Start origin name tokens f) : Proper f := by
   have ids := h.identifiers
   obtain ⟨fields,valid,full,distinct,ok,rfl⟩ := h
-  refine ⟨ok,full,distinct,ids,?_,?_,?_,?_⟩ <;> simp [Members,Words,States]
+  refine ⟨ok,full,distinct,ids,?_,?_,?_,?_,?_⟩ <;> simp [Members,Words,States]
 
 theorem Clause.proper (ok : Proper f) (h : Clause f ws g) : Proper g := by
   cases h with
   | expose raw words =>
-    exact ⟨ok.name,ok.inhabited,ok.distinct,ok.fields,raw,words,ok.unique,ok.states⟩
-  | state name_ raw fresh =>
-    refine ⟨ok.name,ok.inhabited,ok.distinct,ok.fields,ok.exposed,ok.word,?_,?_⟩
+    exact ⟨ok.name,ok.inhabited,ok.distinct,ok.fields,raw,words,ok.unique,ok.states,ok.active⟩
+  | state name_ raw live fresh =>
+    refine ⟨ok.name,ok.inhabited,ok.distinct,ok.fields,ok.exposed,ok.word,?_,?_,?_⟩
     · simp only [List.map_cons,List.nodup_cons,List.mem_map]
       exact ⟨fun ⟨s,mem,eq⟩ => fresh.2 s mem eq,ok.unique⟩
     · intro n ns member
@@ -37,6 +38,11 @@ theorem Clause.proper (ok : Proper f) (h : Clause f ws g) : Proper g := by
       · obtain ⟨rfl,rfl⟩ := Prod.mk.inj eq
         exact ⟨name_,fresh.1,raw⟩
       · exact ok.states _ _ state
+    · intro n ns member
+      rcases List.mem_cons.mp member with eq | prior
+      · obtain ⟨rfl,rfl⟩ := Prod.mk.inj eq
+        exact live
+      · exact ok.active _ _ prior
 
 theorem projected {xs : List α} {view : α → β} (distinct : (xs.map view).Nodup)
     (a : x ∈ xs) (b : y ∈ xs) (same : view x = view y) : x = y := by

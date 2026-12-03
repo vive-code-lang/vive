@@ -35,6 +35,8 @@ def clause (f : Frame) (words : List String) : Result Frame := do
   | "state" :: name :: names =>
     discard <| SourceSlots.identifier name
     members names
+    if let some field := f.fields.find? (fun x => names.contains x.name && x.kind == .vacant) then
+      throw s!"state '{name}' cannot make vacant field '{field.name}' live"
     if name == "empty" || f.states.any (·.1 == name) then throw s!"duplicate frame state '{name}'"
     return {f with states := (name, names) :: f.states}
   | _ => throw "expected 'expose <fields>', 'state <name> <live fields>' or 'end'"
