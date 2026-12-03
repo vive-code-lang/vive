@@ -8,6 +8,7 @@ import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
 import Vive.Compiler.Coverage.Protocols
+import Vive.Compiler.Coverage.Libraries
 
 /-! Each theorem is reported only after its certifier accepts this entry. -/
 namespace Vive.Compiler.Coverage
@@ -184,6 +185,7 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
     let proofs := [("typing",typing graph name checks.types),("scheduler",schedule),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
       executionReports graph name checks ++ nativeReports graph name concrete ++
+      (librarySemantics graph target).toList.map ("librarySemantics", ·) ++
       correspondence.claims graph named target checks ++ protocolReports graph name ++
       waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
     let label := [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location)]
