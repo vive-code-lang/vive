@@ -1033,14 +1033,16 @@ private def checkBody (source : Program) (program : Checked) (total : Std.HashSe
         exact sites.down ⟨pc,inside⟩ (List.mem_ofFn.mpr ⟨_,rfl⟩)⟩⟩
     throw (fail "entry requires an origin beyond argument occupancy")
 
+/-- Direct call targets, including the calls named by a dispatch site. -/
+def callees (program : Checked) (name : String) : Result (List String) := do
+  let proc ← Machine.findProc program name
+  return proc.code.toList.filterMap fun | .step (.call n ..) .. => some n | _ => none
+
 /-- Only the called bodies need to be in the fragment. Resolve direct calls
     as the Reference machine does, leaving other exports unexamined. -/
 def certify (source : Program) (program : Checked) (name : String) (hosted : Bool := false) :
     Except Failure (Certificate source program name hosted) := do
-  let children := fun target => do
-    let proc ← Machine.findProc program target
-    return proc.code.toList.filterMap fun | .step (.call n ..) .. => some n | _ => none
-  match walk : Analysis.Reachable.reachableFromRoots [name] children with
+  match walk : Analysis.Reachable.reachableFromRoots [name] (callees program) with
   | .error e => throw ⟨name,none,e⟩
   | .ok names =>
     let total := program.withoutErr
