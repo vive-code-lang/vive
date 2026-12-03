@@ -9,7 +9,7 @@ open Vive.C.Scalar Vive.C.Scalar.Ordered
 open Renderer.Motion (get)
 variable {c : Clock} {a : Address} {s : Store} {f : Fragment} {n : UInt64} {k : Nat}
 
-private theorem choose (h : Renderer.Test (get a s) x flag) :
+theorem choose (h : Renderer.Test (get a s) x flag) :
     (jumpIf x yes no).exec a s = some ⟨if flag then yes else no,s⟩ := by
   rw [jumpIf,Fragment.exec_specified,execute_cons,branch_exec h]
   cases flag <;> rfl

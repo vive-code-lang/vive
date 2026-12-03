@@ -34,7 +34,8 @@ private def incoming (edges : Requests Memo) (target : String) (sent : List Memo
 /-- One forward sweep proposes temporary equations inside a loop
     body. The point checker verifies every edge, including edges
     whose textual destination precedes the current statement. -/
-def bindings (w : Worker) (owner : String → Option String) (need : String → Need) : Requests Memo := Id.run do
+def bindings (w : Worker) (owner : String → Option String) (need : String → Need)
+    (derive : String → Block → Option Memo) : Requests Memo := Id.run do
   let mut edges : Requests Memo := {}
   for (pc,b) in w.blocks do
     let some stem := owner pc | continue
@@ -42,7 +43,7 @@ def bindings (w : Worker) (owner : String → Option String) (need : String → 
     let old := need pc
     let known := {old with saved := old.saved ++ prev}
     let held := prev.filter fun m => decide (Unwritten w b m)
-    let sent := held ++ (recorded? w known b).toList
+    let sent := held ++ (derive pc b <|> recorded? w known b).toList
     for q in Peeling.edges b do
       if owner q == some stem then edges := incoming edges q sent
   return edges
