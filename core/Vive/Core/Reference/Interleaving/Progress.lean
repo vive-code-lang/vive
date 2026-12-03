@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Tree
+import Vive.Core.Reference.Refusal
 
 namespace Vive.Core.Reference.Interleaving
 open Scheduler (Activation Task World)
@@ -86,7 +87,8 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
     | step rule =>
       obtain ⟨out,next,ran,edge,actual,effect⟩ := rule.sound (policy := policy) live fit
       obtain ⟨_,did⟩ := rule.runs (p := p) (cfg := cfg) (a := a) atPC ran
-      have entered := closed _ (List.mem_map.mpr ⟨_,edge,rfl⟩)
+      have possible := Bool.or_eq_true_iff.mpr (runOp_outcome ran)
+      have entered := closed _ (List.mem_filterMap.mpr ⟨_,edge,if_pos possible⟩)
       exact ⟨_,_,did,.running (.here entered frames actual (.op path atPC ran)),
         effect.confined.weaken (fun _ _ changed => frames.rights.writes changed),
         effect.access atPC live (frames.dormant apart effect.confined) (apart.child frames.rights)⟩
@@ -114,19 +116,19 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
         exact ⟨_,w,did,.running (.here (ret _ replied) rest
           ((state.vacate actuals).install actuals live) resumed),.refl,.same⟩
     | fork gate =>
-      cases authorized : policy.admitParallel
+      cases authorized : (policy.admitParallel || current.decl.body[pc]!.totalFork)
       · have actual := (ParallelReturn.site_calls _ _ _ gate.found).2.1
         have onward := closed _ (.tail _ (.tail _ List.mem_cons_self))
         let resumed : Activation := {a with frame := ⟨current,gate.site.unstarted,slots⟩}
-        refine ⟨.active resumed,w,?_,.running (.here onward frames live (rejected actual authorized path)),.refl,.same⟩
-        have conditional : current.decl.body[pc]!.totalFork = false := gate.conditional
+        obtain ⟨refused,conditional⟩ := Bool.or_eq_false_iff.mp authorized
+        refine ⟨.active resumed,w,?_,.running (.here onward frames live (rejected actual refused path)),.refl,.same⟩
         change current.code[pc]? = _ at actual
-        simp [Scheduler.step,Scheduler.visit,Scheduler.active,hit actual,authorized,conditional,resumed,a,pure,Except.pure]
+        simp [Scheduler.step,Scheduler.visit,Scheduler.active,hit actual,refused,conditional,resumed,a,pure,Except.pure]
       · obtain ⟨l,r,v,ran,same⟩ := launchAt (a := a) (cfg := cfg) (tick := tick) (w := w) (policy := policy)
-          gate.found gate.left.found gate.right.found gate.cut rfl (by simp [launches,authorized])
+          gate.found gate.left.found gate.right.found gate.cut rfl authorized
         have left := closed _ List.mem_cons_self
         have right := closed _ (.tail _ List.mem_cons_self)
-        refine ⟨_,v,ran,.nested (.here seen frames live path) gate authorized ?_
+        refine ⟨_,v,ran,.nested (.here seen frames live path) gate (serial_start gate.replay authorized) ?_
           (.running (.here left (.root gate.left.found) ((live.pick _).enter (c.ready left gate.left.found)) .entry))
           (.running (.here right (.root gate.right.found) ((live.pick _).enter (c.ready right gate.right.found)) .entry)),?_,?_⟩
         · intro x own y other

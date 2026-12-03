@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
+import Vive.Compiler.Optimization.Lowering
+import Vive.Compiler.Coverage.Rendered
+import Vive.Compiler.Coverage.Values
 import Vive.Core.Native.Transfers.Check
 import Vive.Core.Native.Bounds
 
@@ -129,15 +132,64 @@ private def scheduledBounds (l : Native.Lowering) (root : String) (report : Nati
       ["Typed inputs, successful scheduler steps, valid index and storage, and the selected specialization gate",
        "Any providers obey their typed transport and byte-access obligations"]
 
-def nativeReports (graph : Checked) (root : String) (concrete : Bool) : List (String × Value) :=
+private def byValue (graph : Checked) (result : Value) : Value :=
+  let facts := graph.procs.filterMap fun q =>
+    let positions := (List.range q.decl.args.length).filter (Foreign.retainedInput q.decl)
+    if positions.isEmpty then none else
+      some (object [("procedure",encode q.decl.name),("retainedInputs",encode positions)])
+  withField result "providerFacts" (encode facts)
+
+private def optimizedGraph (p : Checked) (l : Native.Lowering) (root : String) (checks : EntryChecks p root) : Value :=
+  let frames := Thunk.mk fun _ => checks.hosted.getD (checks.frame.map Reference.Interleaving.Hosted.allowProviders)
+  match Optimization.inspectLowering p l root frames with
+  | .error e => unsupported p e.procedure e.pc e.reason
+  | .ok ⟨_,.exact _⟩ => proved ["Vive.Compiler.Optimization.Exact.run"]
+      ["Every completed serial execution of the selected graph corresponds in both directions to a run of the graph prepared for native lowering",
+       "The return status, returned slots, final memory and provider state agree, including memory after a fault"]
+      ["Identical inputs, run policy and provider relation. The comparison uses Reference execution of both graphs and erases fault text"]
+  | .ok ⟨mode,.projected _⟩ =>
+    let arbitrary := mode matches .unrestricted
+    let independent := arbitrary || Optimization.providerFree p
+    let retention := !independent && (mode matches .byValue)
+    let inputs := if independent then [] else ["Provider replies satisfy their declared output frame"]
+    let inputs := if retention then inputs ++ ["The positions listed in providerFacts retain their input value on both returns"] else inputs
+    let outcomes := if arbitrary then "Vive.Compiler.Optimization.Certificate.unrestricted" else
+      "Vive.Compiler.Optimization.Certificate.outcomes"
+    let result := (if independent then proved else conditional) [outcomes,"Vive.Compiler.Optimization.Evidence.run"]
+      ["Every completed serial execution of the selected graph corresponds in both directions to a run of the graph prepared for native lowering",
+       "The return status, public argument slots, final memory and provider state agree. Fault cleanup releases the same owners in the same order"]
+      (["Typed inputs and the same run policy and provider relation. The comparison uses Reference execution of both graphs and erases fault text"]
+        ++ inputs)
+    if retention then byValue p result else result
+
+private def cancellation (graph : Checked) (root : String) (units : Products) : List (String × Value) :=
+  if !Native.Mask.required graph then [] else
+  let report := match units.external.get with
+    | .error why => unsupported graph root none why
+    | .ok _ => conditional
+      ["ViveProofs.Protocols.Native.selected","ViveProofs.Protocols.Native.emitted_child",
+       "ViveProofs.Protocols.Native.masked_prefix","ViveProofs.Protocols.Native.restored_prior",
+       "ViveProofs.Protocols.Native.after_publication"]
+      ["The default C export includes a protected invocation of the selected worker. Each retained join in an ordinary worker includes a protected child trampoline",
+       "Every visited acquisition, worker call, cleanup and publication phase runs with cancellation disabled",
+       "Successful restoration reinstates the caller's prior state. A pending request delivered upon restoration follows the completed phases, including the short path on acquisition refusal"]
+      ["The C compiler and pthread runtime implement the emitted mask operations",
+       "The worker, callbacks and cleanup preserve the mask and use ordinary control transfers"]
+  [("nativeCancellation",report)]
+
+def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : EntryChecks graph root)
+    (catalog : Correspondence.Catalog) (units := products graph graph root) (named : Correspondence.Selection.Names := [])
+    (packet := Correspondence.Lexical.packetCheck catalog graph named root) : List (String × Value) :=
   if !concrete then [] else
-    match Native.Lowering.prepare graph root "" false (admittedByteLoans := true) with
+    cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match units.lowering.get with
     | .error why =>
       let gap := unsupported graph root none why
-      [("nativeTransfers",gap),("nativeBounds",gap)]
+      [("optimizedGraph",gap),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
     | .ok l =>
       let report := Native.Bounds.inspect l
-      [("nativeTransfers",transfers l root),("nativeBounds",bounds l root report)] ++
+      [("optimizedGraph",optimizedGraph graph l root checks),
+        ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
+        ("renderedWorker",renderedWorker graph l root)] ++
         (scheduledBounds l root report).toList.map ("scheduledBounds", ·)
 
 end Vive.Compiler.Coverage

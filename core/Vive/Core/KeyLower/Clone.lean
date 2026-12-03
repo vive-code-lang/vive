@@ -4,7 +4,80 @@ import Vive.Core.ValueInputs
 
 namespace Vive.Core.KeyLower
 
-private def blockName (pc : Nat) := "block_" ++ toString pc
+def blockName (pc : Nat) := "block_" ++ toString pc
+
+private def wordName (slot : Nat → String) : Arg → String
+  | .reg i => slot i
+  | .lit v => toString v
+
+/-- Recover an invocation from the checked positional operands. A place
+    name may itself be a textual call marker such as `with` or `else`. -/
+def reifyCall (slot : Nat → String) (target : String) (args : List Nat)
+    (windows : List CallWindow) (edge : Check.Continuation) : Vive.Source.Invocation :=
+  let actuals := args.zipIdx.map fun (i, position) =>
+    match windows.find? (·.position == position) with
+    | some w => s!"{slot i}[{wordName slot w.start},{wordName slot w.count}]"
+    | none => slot i
+  ⟨target, ⟨some actuals, []⟩, edge⟩
+
+/-- Reify an instruction for rechecking. A structural key can emit
+    several instructions and a temporary that snapshots its input. -/
+def reifyInstruction (p : Checked) (named : List (ProcInstance × String)) (keyName : Keys.Kind → Ty → String)
+    (d : Proc) (bindings : List (String × Ty)) (locals : List Slot) (line : Line) (ins : Instr)
+    (following : List (Instr × Nat)) : Result (List Vive.Source.Instruction × Option (Slot × String)) :=
+  let slot := fun i => (Check.slotAt d i).name
+  let keyTy := fun i => (Check.slotAt d i).ty.subst bindings
+  match ins with
+  | .ret ok => pure ([.text ["return", if ok then "ok" else "err"]], none)
+  | .fault => pure ([.text ["fault"]], none)
+  | .jump target => pure ([.text ["jump", blockName target]], none)
+  | .step op yes no => do
+    -- An explicit source edge still needs a label after unreachable blocks are dropped.
+    let edge := Check.Continuation.branch (blockName yes) (blockName (if op.canTakeFailure then no else yes))
+    let invoke := fun target args => Vive.Source.Instruction.invoke ⟨target, ⟨some args, []⟩, edge⟩
+    match op with
+    | .call name types args windows =>
+      let target ← p.selectMethod (ProcInstance.ofCall name types bindings)
+      let some symbol := named.lookup target | throw s!"missing procedure instance '{name}'"
+      pure ([.invoke (reifyCall slot symbol args windows edge)], none)
+    -- Removing dead predecessors can change which word home is preferred
+    -- at a join. Start from the comparison admitted in the checked frame.
+    | .cmp fn a b =>
+      let name := match fn with | .eq => "eq" | .lt => "lt" | .le => "le"
+      pure ([.text ([name,wordName slot a,wordName slot b] ++ edge.words)], none)
+    | .hashRef dst key =>
+      let .ref t := keyTy key | throw "expected a borrowed key"
+      pure ([.text ["set", slot dst, "0"], invoke (keyName .hashRef t) [slot key, slot dst]], none)
+    | .hash dst key =>
+      let t := keyTy key
+      if dst == key then
+        let mut temp := "key_snapshot"
+        while (d.slots ++ locals).any (·.name == temp) do temp := temp ++ "_"
+        pure ([.text ["set", slot dst, "0"], invoke (keyName .hash t) [temp, slot dst]],
+          some (({ name := temp, ty := .word } : Slot),slot key))
+      else pure ([.text ["set", slot dst, "0"], invoke (keyName .hash t) [slot key, slot dst]], none)
+    | .choice => pure ([.text ["branch", blockName yes, blockName no]], none)
+    | .equal left right =>
+      if left == right then pure ([.text ["jump", blockName yes]], none)
+      else
+        let t := keyTy left
+        pure ([invoke (keyName .equal t) [slot left, slot right]], none)
+    | .compareKeys dst left right =>
+      let t := keyTy left
+      if t == .word then
+        pure ([.text ["value.cmp", slot dst, slot left, slot right], .text ["jump", blockName yes]], none)
+      else if left == right then pure ([.text ["set", slot dst, "1"], .text ["jump", blockName yes]], none)
+      else pure ([.text ["set", slot dst, "1"],
+        invoke (keyName .compare t) [slot left, slot right, slot dst]], none)
+    | .relateRefs relation dst left right =>
+      let .ref t := keyTy left | throw "expected a borrowed key"
+      if left == right then pure ([.text ["set", slot dst, "1"], .text ["jump", blockName yes]], none)
+      else pure ([.text ["set", slot dst, "1"], invoke (keyName (.ofRef relation) t) [slot left, slot right, slot dst]], none)
+    | _ =>
+      let raw := line.words.takeWhile (fun w => w != "->" && w != "else")
+      pure (if op.mayFail then ([.text (raw ++ edge.words)], none)
+        else if following.head?.map Prod.snd == some yes then ([.text raw], none)
+        else ([.text raw, .text ["jump", blockName yes]], none))
 
 /-- Reconstruct a concrete declaration before linking and checking the specialized program. -/
 def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat → String)
@@ -29,71 +102,25 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
       | some name => name
       | none => nameAt named.length
     return { d with name := ownName, byteMap := some { spec with mapper } }
-  let slot := fun i => (Check.slotAt d i).name
-  let keyTy := fun i => (Check.slotAt d i).ty.subst bindings
-  let mut locals := d.locals.map concrete
-  let mut labels := []
-  let mut body : Array Line := #[]
-  let mut pending ← proc.reachable
-  while true do
-    let (ins, pc) :: rest := pending | break
-    pending := rest
+  let emit := reifyInstruction p named keyName d bindings
+  let rec visit (pending : List (Instr × Nat)) (locals : List Slot) (labels : List (String × Nat))
+      (body : Array Line) : Result (List Slot × List (String × Nat) × Array Line) := do
+    let (ins,pc) :: rest := pending | return (locals,labels.reverse,body)
     let line := d.body[pc]!
-    labels := (blockName pc, body.size) :: labels
-    let (words, extra) ← match ins with
-      | .ret ok => pure ([if ok then ["return", "ok"] else ["return", "err"]], none)
-      | .fault => pure ([["fault"]], none)
-      | .jump target => pure ([["jump", blockName target]], none)
-      | .step op yes no => do
-        -- An explicit source edge still needs a label after unreachable blocks are dropped.
-        let targets := ["->", blockName yes, blockName (if op.canTakeFailure then no else yes)]
-        match op with
-        | .call name types args windows =>
-          let target ← p.selectMethod (ProcInstance.ofCall name types bindings)
-          let some symbol := named.lookup target | throw s!"missing procedure instance '{name}'"
-          let bound := fun (a : Arg) => match a with | .reg i => slot i | .lit v => toString v
-          let actuals := args.zipIdx.map fun (i, position) =>
-            match windows.find? (·.position == position) with
-            | some w => s!"{slot i}[{bound w.start},{bound w.count}]"
-            | none => slot i
-          pure ([(["call", symbol] ++ actuals) ++ targets], none)
-        | .hashRef dst key =>
-          let .ref t := keyTy key | throw "expected a borrowed key"
-          pure ([["set", slot dst, "0"], ["call", keyName .hashRef t, slot key, slot dst] ++ targets], none)
-        | .hash dst key =>
-          let t := keyTy key
-          if dst == key then
-            let mut temp := "key_snapshot"
-            while (d.slots ++ locals).any (·.name == temp) do temp := temp ++ "_"
-            pure ([["set", temp, slot key], ["set", slot dst, "0"], ["call", keyName .hash t, temp, slot dst] ++ targets],
-              some ({ name := temp, ty := .word } : Slot))
-          else pure ([["set", slot dst, "0"], ["call", keyName .hash t, slot key, slot dst] ++ targets], none)
-        | .choice => pure ([["branch", blockName yes, blockName no]], none)
-        | .equal left right =>
-          if left == right then pure ([["jump", blockName yes]], none)
-          else
-            let t := keyTy left
-            pure ([["call", keyName .equal t, slot left, slot right] ++ targets], none)
-        | .compareKeys dst left right =>
-          let t := keyTy left
-          if t == .word then
-            pure ([["value.cmp", slot dst, slot left, slot right], ["jump", blockName yes]], none)
-          else if left == right then pure ([["set", slot dst, "1"], ["jump", blockName yes]], none)
-          else pure ([["set", slot dst, "1"],
-            ["call", keyName .compare t, slot left, slot right, slot dst] ++ targets], none)
-        | .relateRefs relation dst left right =>
-          let .ref t := keyTy left | throw "expected a borrowed key"
-          if left == right then pure ([["set", slot dst, "1"], ["jump", blockName yes]], none)
-          else pure ([["set", slot dst, "1"], ["call", keyName (.ofRef relation) t, slot left, slot right, slot dst] ++ targets], none)
-        | _ =>
-          let raw := line.words.takeWhile (fun w => w != "->" && w != "else")
-          pure (if op.mayFail then ([raw ++ targets], none)
-            else if rest.head?.map Prod.snd == some yes then ([raw], none)
-            else ([raw, ["jump", blockName yes]], none))
-    if let some fresh := extra then locals := locals ++ [fresh]
-    for words in words do
-      let resolvedCall := if words.head? == some "call" then some [] else none
-      body := body.push {line with content := .text words, resolvedCall}
+    let labels := (blockName pc, body.size) :: labels
+    let (instructions,extra) ← emit locals line ins rest
+    let mut locals := locals
+    let mut body := body
+    if let some (fresh,source) := extra then
+      locals := locals ++ [fresh]
+      body := body.push {line with content := ["set",fresh.name,source], keySnapshot := true, resolvedCall := none}
+    for content in instructions do
+      let resolvedCall := match content with
+        | .invoke _ | .text ("call" :: _) => some []
+        | _ => none
+      body := body.push {line with content, resolvedCall}
+    visit rest locals labels body
+  let (locals,labels,body) ← visit (← proc.reachable) (d.locals.map concrete) [] #[]
   return { d with
     name := ownName
     params := []
@@ -103,7 +130,7 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
     stagedResults := []
     args := d.args.map concrete
     locals := locals
-    labels := labels.reverse
+    labels := labels
     body := body }
 
 end Vive.Core.KeyLower

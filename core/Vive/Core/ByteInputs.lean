@@ -135,4 +135,17 @@ theorem validated (p : Checked) : ∀ {name j proc}, contains (build p) name j =
     simpa [contains,prune,prepare,List.map_map,Function.comp_def,index_lookup,lookup_procs,found,
       List.contains_iff_mem] using checked
 
+/-- A word occupies no position in the retained descriptor plan. -/
+theorem excludes_word {p : Checked} (found : p.procs.find? (·.decl.name == name) = some proc)
+    (arg : proc.decl.args[i]? = some slot) (word : slot.ty = .word) :
+    i ∉ (index (build p)).getD name [] := by
+  intro hit
+  rcases closed p with empty | fixed
+  · simp [empty, index, FormalPlan.index] at hit
+  rw [Std.HashMap.getD_eq_getD_getElem?, FormalPlan.index_lookup, ← fixed] at hit
+  simp only [prune, prepare, List.map_map, Function.comp_def, lookup_procs, found,
+    Option.map_some, Option.getD_some] at hit
+  simp [accepted, rules, List.mem_filterMap, Prod.exists, List.mk_mem_zipIdx_iff_getElem?,
+    arg, inputAt, input, word, Ty.isByteView] at hit
+
 end Vive.Core.ByteInputs

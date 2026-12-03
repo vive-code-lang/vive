@@ -1,0 +1,144 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Diagnostics.Host
+import ViveProofs.Diagnostics.Admission
+import ViveProofs.Diagnostics.Bindings
+import ViveProofs.Diagnostics.Expansion
+import ViveProofs.Diagnostics.Substitution
+import ViveProofs.Diagnostics.Clone.Image
+import ViveProofs.Diagnostics.KeySources.Origin
+import ViveProofs.Diagnostics.Signatures.Checked
+import ViveProofs.Diagnostics.SourceRows.Rejection
+import ViveProofs.Diagnostics.Debug.Source
+import ViveProofs.Diagnostics.Debug.Unit
+
+/-!
+# VC-018. Where did a diagnostic originate?
+
+`fromFiles_error_iff` attributes a rejected snapshot to its first
+failing stage, with the exact text the compiler issued. For concurrent
+module reads or batches of framed bodies, `modules_error_iff` and
+`orderedMap_error_iff` identify the first failure in input order.
+
+`Expansion.fromFiles` transports a parser rejection from the first
+failing expanded module to its template file, row and column.
+`Address.read_render` proves exact recovery of the coordinates and
+reason from all three parser formats given the file being read.
+`Substitution.situated` identifies the original span behind any
+character produced by the template scanner. `Substitution.binding`
+recovers the exact parameter or interpolation that supplied its value.
+
+`Bindings.fromFiles_instruction` connects the exact issued PC and
+reason to the final file-loader error. `Bindings.prepare_error_iff`
+identifies the first failing declaration in the linked body order,
+including cached packages. `Cache.unmasked` proves that reuse cannot
+hide a resolution failure. `Bodies.resolve_error_iff` locates the rejection
+within dispatch, pattern matching, operand preparation or instruction
+resolution. `Preparation.At` and `Resolution.At` identify the exact
+instruction, the builder from its successfully checked prefix, and
+the cause rendered at its source location. `SourceRows.rejected` proves
+that every resolver rejection begins at a position of its input signature.
+`SourceRows.fromFiles` carries the first such rejection through the
+file loader, with preceding declarations successfully inspected.
+
+`Dispatch.reported` identifies the first rejected dispatch by its
+source PC. The reported error contains the source location and the
+failure from resolving the arms and continuations. On success,
+`Dispatch.original_location` and `Dispatch.generated_location`
+recover the site of each emitted instruction.
+
+`hostSite` starts directly with a fault in a successful `runHostObserved`
+report. It identifies the actual specialized graph, initialized arguments,
+issuing frame and PC, reached by serial execution or a selected scheduler
+tick. The concrete image was rechecked, and the message uses the location
+of its exact `fault` row from the resolver. `wordSite` carries this
+message through the scalar runner. Both theorems work for any supplied
+program and require only the observed public report and fault.
+
+`Diagnostics.certify files root` loads the captured declarations and checks
+the graph used by the Reference host, including its private symbols.
+`Report.hostOrigin` starts with a fault in the public report and identifies
+the frame that issued its exact text, its original definition and the
+authored `fault` or `fault()`. In a scheduled run it gives the issuing
+tick, task path, active frame and suspended callers. In a serial run
+`Report.hostFault` also recovers a corresponding execution before jump
+removal. The certificate inspects the captured source text and checks
+each fault reached by control-flow alignment. For scheduled graphs it
+also checks that this alignment covers every fault instruction.
+
+`Sites.fromFiles` and `Sites.rechecked` recover the selected signature,
+preparation stages, resolved code and SSA read map of any allocated PC. `Sites.Fields.placed`
+gives the exact stream of operation/row pairs after field placement,
+with branch destinations abstracted. Each input has a unique span
+containing its original instruction between the required transfers.
+`Sites.Loans.elaborated` preserves that stream and appends the exact
+release chains from each outgoing edge. `Sites.finished` identifies
+the resolver PC of any final return or fault, with the original row
+and its distinct `return ok`, `return err` or `fault` tokens.
+
+`SourceRows.allocated` traces any allocated row to the header or a
+body position of the selected signature before dispatch expansion,
+matching calls, operand elaboration and refusal suffixes.
+`SourceRows.fault` proves an allocated fault has its identical row
+there, including metadata. `SourceRows.signature` identifies this
+position for the issuing activation of `hostSite`.
+
+`Signatures.checked` and `Signatures.rechecked` trace each explicit
+fault all the way to a declaration and PC in the checker's **input
+program**. `Signatures.FaultAt` retrieves its lexical name, origin,
+header and complete row, allowing specialization of type arguments in
+the row's call metadata. The proof follows value slots, staged results,
+joined providers, exclusive slice workers, generated adapters, private
+renaming and float widths. `Signatures.concrete` applies directly to a
+`hostSite` witness and identifies the fault in its concrete image.
+
+`Clone.named` recovers every named generic instance and its original
+checked procedure at the same index in the image sent for rechecking.
+The lexical name, file and declaration site survive cloning. `Clone.Output.site`
+identifies the source PC, original operation and exact generated segment
+behind a row carrying a source location. `Clone.Output.slice` gives the
+reverse direction. Each reachable instruction reifies to one to three
+rows starting at its assigned label, including a key snapshot when
+needed. `Clone.Output.fault` identifies the single row for each reachable
+fault. Native leaves and byte maps retain their existing body rows.
+
+`KeySources.generated` identifies the actual structural-key library
+snapshot. Its requested workers are generated in input order, followed
+by helpers from the parsed library. `KeySources.source` distinguishes
+direct traversals with a fixed primitive vocabulary and concrete
+calls, and library workers whose exact source body is retargeted.
+`KeySources.fault` recovers the identical fault row from the library
+at the same PC for any fault in the generated closure.
+
+`Debug.atPC` recovers the local file and line from the native emitter’s
+actual directive. `Debug.sourceLine` separates the decimal line field
+from a path containing colons. `Debug.readPath_quote` recovers every
+character of an escaped C path. `Debug.sourcePath_mapped` records the
+first matching directory mapping and its relative path. `Debug.issuer`
+identifies the shared source declaration and physical row for an observed
+Reference fault and an emitter processing the same worker and PC.
+
+`Debug.Optimization.source` traces every selected worker back through
+`Lowering.prepare` with arbitrary optimizer options. Every field of its
+declaration besides the private symbol comes from one input declaration.
+Context clones retain the entire body array, lexical name and definition
+site. `Debug.CallPruning.calls` proves that pruning keeps a subsequence
+of declarations in their original order.
+
+`Debug.Unit.compiled` follows every selected worker through the final
+C unit under both native debug modes. Each native leaf or optimized
+resident edit marks its helper’s physical lines at the input declaration,
+then resets the source location. For workers emitting instructions, the
+selected variants are nonempty. Each retained PC outside a parallel
+region has the same index as its actual merged block. The final C text
+contains its independently decoded directive immediately before the
+complete block for each choice of target features. Invalid coordinates
+use the generated-source marker. `Debug.Unit.prepared` specializes this
+result to stepping and valid source rows. `Debug.Rendering.locateText`
+also tracks the marker on every physical line of a literal expansion.
+
+`Diagnostics.check` extends a whole-program translation with a location
+check at corresponding fault PCs. `Certificate.execution_iff` preserves
+the exact ordinary return or fault diagnostic, final memory and provider
+state in both directions. It also applies to generated faults when the
+expanded and selected locations agree.
+-/

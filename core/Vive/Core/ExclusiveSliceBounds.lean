@@ -144,6 +144,18 @@ theorem read_outside_edit (cells : Array α) (before after : List α) (old updat
         | succ n => rfl
     _ = cells[i]? := by rw [← split]; exact Array.getElem?_toList
 
+/-- Taking an occupied slot leaves the restoring put enabled. For any item
+    returned by the handler, the two storage updates in Reference have exactly
+    the effect of replacing that resident, including the live count. -/
+theorem edit_slot_resident (cells : Array (Option α)) (count i : Nat) (old updated : α)
+    (present : cells[i]? = some (some old)) (nonempty : 0 < count) :
+    (cells.set! i none)[i]? = some none ∧
+      ((count - 1) + 1, (cells.set! i none).set! i (some updated)) =
+        (count, cells.set! i (some updated)) := by
+  have inside : i < cells.size := by
+    exact (Array.getElem?_eq_some_iff.mp present).1
+  simp [Array.set!_eq_setIfInBounds, inside, Nat.sub_add_cancel nonempty]
+
 /-- Reversing the exact middle child keeps both exterior lists in place. -/
 theorem reverse_child_residents (before middle after : List α) :
     IndexedBuffer.reverseRange (before ++ middle ++ after).toArray before.length middle.length =

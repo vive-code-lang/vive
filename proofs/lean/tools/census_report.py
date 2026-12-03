@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+"""Aggregate and pair the individual observations in two census archives."""
+from collections import Counter, defaultdict
+import json
+import sys
+import tarfile
+
+
+def state(row):
+    if 'failed' in row:
+        return 'failed'
+    if 'unavailable' in row:
+        return 'unavailable'
+    return 'admitted'
+
+
+def grammar_profile(g):
+    if g['profile'] == 'logical' and g['rawCore'] and g['retained']:
+        return 'logical with raw Core'
+    return g['profile']
+
+
+def forwarded(group, row):
+    """Separate named public observations from compiler-generated helper bodies."""
+    total = group.setdefault('publicCalls', Counter())
+    claims = group.setdefault('publicClaims', defaultdict(Counter))
+    recipe = row['input']['generated']
+    names = recipe.get('names', [])
+    total['declared'] += len(names)
+    total['scoped'] += len(recipe.get('scoped', []))
+    for proc in row.get('local', ()):
+        if proc['procedure'] in names and 'specification' in proc:
+            total[proc['specification']['status']] += 1
+            for name, claim in proc['coverage'].get('proofs', {}).items():
+                claims[name][claim['status']] += 1
+
+
+def summary(rows):
+    groups = {}
+
+    def counts():
+        return dict(inputs=Counter(), typing=Counter(), declarations=Counter(),
+                    certificates=Counter(), modules=Counter(), roots=Counter(), storage=Counter(), clientReaders=Counter(),
+                    claims=defaultdict(Counter), grammar=defaultdict(Counter))
+
+    for row in rows:
+        kind = row['input']['kind']
+        if kind not in groups:
+            groups[kind] = counts()
+        group = groups[kind]
+        inputs = group['inputs']
+        inputs['queried'] += 1
+        inputs[state(row)] += 1
+        if kind == 'forwarding':
+            forwarded(group, row)
+        if 'local' not in row:
+            continue
+        if g := row.get('grammar'):
+            group['grammar'][grammar_profile(g)][g['status']] += 1
+        if module := row.get('moduleCertificate'):
+            group['modules'][module['status']] += 1
+            if module.get('roots') == []:
+                group['modules']['empty'] += 1
+        if supplied := row.get('supplied'):
+            group['clientReaders'][supplied['reader']] += 1
+        group['typing'][row['declarationTyping']['typing']['status']] += 1
+        with_roots = False
+        for entry in row['local']:
+            group['declarations'][entry['kind']] += 1
+            if 'specification' not in entry:
+                continue
+            with_roots = True
+            spec = entry['specification']
+            group['certificates'][spec['status']] += 1
+            if spec['status'] == 'certified':
+                group['roots'][spec['rootKind']] += 1
+                group['roots']['providerPresent'] += bool(spec['providers'])
+                group['roots']['parallelGates'] += spec['parallelGates']
+                group['roots']['usesSchedule'] += spec['usesSchedule']
+                group['storage'][spec['storage']] += 1
+            public = entry['coverage']
+            if 'error' in public:
+                group['claims']['query']['unsupported'] += 1
+            for name, claim in public.get('proofs', {}).items():
+                group['claims'][name][claim['status']] += 1
+        inputs['withRoots' if with_roots else 'noConcreteRoot'] += 1
+    return groups
+
+
+def print_totals(summary):
+    for group, values in sorted(summary.items()):
+        print(f"{group}: {values['inputs']['admitted']}/{values['inputs']['queried']} admitted, "
+              f"{values['inputs']['withRoots']} with entries. "
+              f"{values['certificates']['certified']}/{values['declarations']['concrete']} certified, "
+              f"{values['roots']['providerPresent']} with native leaves.")
+
+
+def context(req):
+    return (req['kind'], req['path'], req.get('provider', ''))
+
+
+def claim(status, assumptions=(), evidence=()):
+    # Share the long strings repeated for every application of a theorem.
+    return (status, tuple(map(sys.intern, assumptions)), tuple(map(sys.intern, evidence)))
+
+
+def verdicts(entry, client_reader):
+    spec = entry['specification']
+    premises = [spec.get('storage', ''), *spec.get('providers', ())]
+    claims = dict(specification=claim(spec['status'], premises, (client_reader, spec.get('error', ''))))
+    coverage = entry['coverage']
+    if 'error' in coverage:
+        claims['query'] = claim('unsupported', evidence=[coverage['error']])
+    for name, value in coverage.get('proofs', {}).items():
+        gap = value.get('firstUnsupported') or {}
+        evidence = [*value.get('theorems', []), *value.get('claims', []), gap.get('reason', '')]
+        claims[name] = claim(value['status'], value.get('assumptions', []), evidence)
+    return claims
+
+
+def snapshot(path):
+    contexts = {}
+    syntax = {}
+    modules = {}
+    entries = {}
+    with tarfile.open(path) as archive:
+        meta = json.load(archive.extractfile('meta.json'))
+        for line in archive.extractfile('results.jsonl'):
+            row = json.loads(line)
+            ctx = context(row['input'])
+            typing = row['declarationTyping']['typing']['status'] if 'local' in row else None
+            contexts[ctx] = (state(row), typing)
+            if g := row.get('grammar'):
+                syntax[ctx] = (grammar_profile(g), g['status'])
+            if module := row.get('moduleCertificate'):
+                modules[ctx] = module
+            direct = 'Specification.check' if row['input'].get('provider') else ''
+            reader = row.get('supplied', {}).get('reader', direct)
+            for entry in row.get('local', []):
+                if 'specification' in entry:
+                    entries[(*ctx, entry['procedure'])] = verdicts(entry, reader)
+    return meta, contexts, entries, syntax, modules
+
+
+def compare(before, after):
+    a, contexts, entries, syntax, modules = snapshot(before)
+    b, other, candidates, other_syntax, other_modules = snapshot(after)
+    common = entries.keys() & candidates.keys()
+    changes = defaultdict(list)
+    details = defaultdict(Counter)
+    missing = claim('absent')
+    for key in sorted(common):
+        old, new = entries[key], candidates[key]
+        for name in old.keys() | new.keys():
+            left, was_assumed, was_shown = old.get(name, missing)
+            right, now_assumed, now_shown = new.get(name, missing)
+            if left != right:
+                changes[(key[0], name, left, right)].append(key[1:])
+            elif (was_assumed, was_shown) != (now_assumed, now_shown):
+                counts = details[(key[0], name, left)]
+                counts['assumptions'] += was_assumed != now_assumed
+                counts['evidence'] += was_shown != now_shown
+    return dict(
+        before=a, after=b,
+        pairedEntries=dict(Counter(k[0] for k in common)),
+        contextChanges=[dict(context=k, before=contexts.get(k), after=other.get(k))
+                        for k in sorted(contexts.keys() | other.keys()) if contexts.get(k) != other.get(k)],
+        grammarChanges=[dict(context=k, before=syntax.get(k), after=other_syntax.get(k))
+                        for k in sorted(syntax.keys() | other_syntax.keys())
+                        if syntax.get(k) != other_syntax.get(k)],
+        moduleChanges=[dict(context=k, before=modules.get(k), after=other_modules.get(k))
+                       for k in sorted(modules.keys() | other_modules.keys()) if modules.get(k) != other_modules.get(k)],
+        addedEntries=sorted(candidates.keys() - entries.keys()),
+        removedEntries=sorted(entries.keys() - candidates.keys()),
+        statusChanges=[dict(kind=k, claim=name, before=l, after=r, count=len(rows), entries=rows)
+                       for (k, name, l, r), rows in sorted(changes.items())],
+        sameStatusChangedDetails=[dict(kind=k, claim=name, status=s, **counts)
+                                  for (k, name, s), counts in sorted(details.items())])

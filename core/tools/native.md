@@ -69,6 +69,13 @@ clang -std=c11 -O2 -pthread -Iruntime "$out/caller.c" "$out/vive_ordering.c" run
 
 The caller lends a readable slice for the duration of the call and supplies writable result storage. A zero-length slice may have a null data pointer. The wrapper copies the slice into a private owner so the checked procedure can mutate or grow it. Allocation refusal or a checked error returns `false` and leaves the output untouched. The copy is part of each call's cost.
 
+For a C product or fixed array `T`, use `x:T` for a copy, `x:ref<T>` for a shared pointer, or `edit x:T` for an exclusive pointer. The [packet example](../tests/integration/objects/packets.vive) reads one record and edits another. The wrapper checks alignment, disjointness and field ranges before entering the worker. Once admitted, edits reach the caller even if the worker later refuses. Fresh results publish only on success. Rust value bindings take `&T` and `&mut T` for the two pointer forms.
+
+Scalar inputs pass by value. The compiler rejects a scalar edit unless both exits preserve the original value.
+
+- If the procedure advances a private cursor and already returns its new position, declare the input `val pos`. That keeps the C signature unchanged.
+- If Vive callers rely on `edit pos`, keep that procedure. Export a wrapper that takes `val pos`, calls the procedure and returns the updated position. To publish an edit after refusal, handle that exit in the wrapper and return the status alongside the position.
+
 The word-buffer profile takes an owner in slot zero and starts with the other slots vacant. Both exits return an owner in slot zero and a word in slot one, with the other slots vacant. The wrapper disposes of the returned owner and clears saved scalars. The profile admits reachable heap and word procedures without external capabilities. A nonterminating client can run indefinitely, and allocation failure in host bookkeeping can end the process. The [entry theorem](../Vive/BufferExport.lean) accounts for the represented private copy through its modeled release. Pointer validity and C rendering are trusted.
 
 For a build that consumes a single C translation unit on stdout, use `nativeC export FILE PROCEDURE C_SYMBOL`. A host can also keep a checked slot store across requests or supply a workspace for copied input. Follow the [host export specification](../spec/SPEC.html#vc-013) and the generated header for each profile's disposal rules.
@@ -128,11 +135,11 @@ VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py rustc --edition=2021 "$out/m
 
 The wrapper maps success-only outputs to `Option`, identical outputs on both exits to a status tuple, and distinct payloads to `Result`. The native frame initializes only fields live on the selected exit. The interface can lend word slices, bytes, mutable bytes and text directly. The binding encapsulates unsafe FFI and can live in a separate crate.
 
-For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. See the [DefraDB build](../../ports/defradb/build_bindings.rs).
+For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. See the [DefraDB build](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/build_bindings.rs).
 
 - Add `--host super::Binding` immediately after `bind-rust` to give the concrete host accessors and layout constants direct symbols. Follow it with `--members FILE` to map fields, for example `Row.label name` or `Row.ready phase is u16 super::Phase::Ready`. Rust checks types and supplies offsets. Unlisted fields use trait accessors.
 - A single-field root lending a vector of records can pass the slice directly. Rust selects a specialized C worker at compile time when the observed stride and offsets match. The linker can discard unused entries through function sections.
-- The [standalone builder](rust_host.py) and DefraDB's Cargo build use a target Rust library for `String` and `Vec<String>` member access. They use offsets when `rustc` lowers public pointer and length methods to direct loads. Distribute the matching `.rlib` with the archive because the binding depends on its exact `alloc` types. Ordinary runtime headers use the Rust getters. See the [member declarations](../../ports/defradb/index_order_prefix/members.txt).
+- The [standalone builder](rust_host.py) and DefraDB's Cargo build use a target Rust library for `String` and `Vec<String>` member access. They use offsets when `rustc` lowers public pointer and length methods to direct loads. Distribute the matching `.rlib` with the archive because the binding depends on its exact `alloc` types. Ordinary runtime headers use the Rust getters. See the [member declarations](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/members.txt).
 
 ## Native instructions and module selection
 
@@ -140,17 +147,37 @@ Pass deployment CPU and optimization flags to Clang. The [optimizer report](opti
 
 A `private asm proc` binds word operands and borrowed byte views. Core checks both exits, the assembler checks target instructions and clobbers, and the author is responsible for memory accesses and register effects. The reference interpreter and targets without an applicable variant take the refusal exit, which can call a portable implementation. See [instruction syntax](../spec/SPEC.md#native-assembly) and a [one-word example](../tests/integration/native_assembly/main.vive).
 
-Select a module with `--use-module FROM TO` and grant the declaring module with `--trust-asm-module FILE`. The UUIDv5 example selects the [native SHA-1 adapter](../../ports/defradb/sha1/native_block.vive). The adapter imports the [instruction module](../std/native/sha1.vive), so the grant names that module.
+On x86-64, `target x86_64 cpu.avx512f cpu.avx512cd` requires both
+features at runtime. Each `cpu.NAME` uses the C compiler's
+`__builtin_cpu_supports("NAME")`, including in target clones. For an
+alternative with explicit clobbers, Vive also enables those features on a
+private C function so the compiler accepts registers such as `k1`. The
+runtime tests run before entering that function. The C compiler must
+recognize the names in both contexts. Declare every requirement explicitly.
+For example,
+use `cpu.avx cpu.fma` for VEX-encoded FMA because some runtimes report FMA
+without checking whether the OS saves AVX state. Build the surrounding code
+for the minimum supported CPU so the fallback can run there.
+
+In a declaration family, static expansion or fragment, begin an assembly
+line with `|>` to substitute braced parameters. For example,
+`|> movq ${width}, %[result]` with `width` bound to `16` supplies the
+x86 immediate `$16`. Bind an integer or a bare identifier. Bare words on
+the line remain literal. Ordinary `|` lines preserve all assembly text.
+Review the expanded instructions and clobbers for every granted variant.
+
+Select a module with `--use-module FROM TO` and grant the declaring module with `--trust-asm-module FILE`. DefraDB’s UUIDv5 worker selects the [native SHA-1 adapter](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/sha1/native_block.vive). The adapter imports the [instruction module](../std/native/sha1.vive), so the grant names that module.
+
+In the [byte reversal example](../tests/integration/native_assembly/main.vive), the entry and its assembly helper share one file. Grant it when exporting the C worker.
 
 <!-- vive:run -->
 ```sh
 cd core
 out=$(mktemp -d)
-sha=../ports/defradb/sha1
-.lake/build/bin/nativeC export ../ports/defradb/docid_v5/uuid.vive docid_v5 vive_uuid \
-  --use-module "$sha/block.vive" "$sha/native_block.vive" \
-  --trust-asm-module std/native/sha1.vive > "$out/uuid.c"
-clang -O3 -Iruntime -c "$out/uuid.c" -o "$out/uuid.o"
+source=tests/integration/native_assembly/main.vive
+.lake/build/bin/nativeC export "$source" main vive_reverse_bytes \
+  --trust-asm-module "$source" > "$out/reverse.c"
+clang -O3 -Iruntime -c "$out/reverse.c" -o "$out/reverse.o"
 ```
 
 These flags work with `export-many` and apply per source group in `export-local`. A native library declared with `private foreign` uses its own `--trust-foreign-module FILE` grant.

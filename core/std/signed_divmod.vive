@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-# Divide two signed 64-bit words toward zero. The remainder follows the
-# dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.
-fn signed_divmod a b:word -> quotient remainder:word
-  sar a_sign a 63 64
-  sar b_sign b 63 64
-  neg = 0 -% a
-  select.eq n a_sign 0 a neg
-  neg = 0 -% b
-  select.eq d b_sign 0 b neg
-  divmod q r n d ?
-  q_sign = a_sign ^ b_sign
-  static for (source, target, value) in [(q, quotient, q_sign), (r, remainder, a_sign)]
-    neg = 0 -% source
-    select.eq target value 0 source neg
+# Divide the low bits at the selected signed width, truncating toward zero.
+# Both outputs are sign-extended words. Zero divisors refuse. For -1, wrapping
+# negation keeps MIN / -1 at MIN without overflowing a checked division.
+static for (name, rep) in [(signed_divmod, i64), (signed_divmod32, i32)]
+  fn name a b:word -> quotient remainder:word
+    let x y q r:rep
+    int.bits x a
+    int.bits y b
+    if y == -1
+      q = 0 -% x
+      r = 0
+    else
+      q = x / y
+      r = x % y
+    int.bits quotient q
+    int.bits remainder r

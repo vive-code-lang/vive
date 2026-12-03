@@ -1,0 +1,115 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Import.Discover
+import ViveProofs.CoreSyntax.Comments.Spans
+import ViveProofs.CoreSyntax.File.Label
+import ViveProofs.CoreSyntax.Preamble.Format
+import ViveProofs.CoreSyntax.Resolved.Header
+import ViveProofs.CoreSyntax.Body.Position
+import ViveProofs.CoreSyntax.Body.Internal
+import ViveProofs.CoreSyntax.Call.Normalize
+import ViveProofs.CoreSyntax.Call.Reify
+import ViveProofs.CoreSyntax.Refusal.Graph
+import ViveProofs.CoreSyntax.Ebnf.Reference
+
+/-!
+# Physical Core syntax
+
+`Preamble.skip_spec` gives the first visible scalar suffix after maximal
+comment and whitespace spans. `Preamble.name_iff` recognizes the
+optional `frame` keyword, the `module` keyword, a qualified spelling
+and the semicolon. `Preamble.framed_iff`, `scalar_iff` and `physical_iff`
+describe source dispatch, including the complete mixed scan and its
+place-head test. `Preamble.physical_parse` selects the two-pass Core
+reader from that lexical grammar.
+
+`Import.list_iff` and `Import.member_iff` derive the full dependency
+list or one import from its authored physical row, with path syntax,
+alias and visibility. `Import.ordered` proves strictly increasing
+line numbers, and `Import.module_iff` covers pre-parsed declarations.
+
+`File.parseCore_complete` characterizes successful reading of any physical
+Core text with any imported lexical context. `Headers.frameHeaders_iff`
+and `prepareFrame_iff` recover the indexed header pass, optional family
+expansion, and remapped callable origins. `Bound.logical_origin` identifies
+the visible row and parameter evidence for each cached logical header.
+`Prepared.ready` establishes that all cached interface endpoints are
+physical cursors in the selected text. `File.parse_complete` applies the
+two-pass relation when format dispatch selects the physical reader.
+`File.embeddedBodies_iff` describes the same walk with token and value
+body capture enabled.
+
+`File.parse_iff` characterizes `Source.parse` for standalone
+physical files (`File.standalone`). It relates Unicode LF boundaries and
+exact line tokens to the declaration, header and body reader. `File.Document.index`
+recovers every source row number and interval. `File.procedure_site`
+locates each ordinary procedure’s contiguous header, body and closing
+`end`. `File.Site.positions` identifies its header and all instructions
+at their original line numbers. `File.Interval.labels_iff` relates
+the first expansion of a body label to its original row. Table offset expansion
+uses the production table builder. `File.parseCore_iff` also handles
+physical rows under an imported lexical context.
+
+For an embedded Surface body, `Embedded.body_iff` characterizes
+the module reader’s transition at each of the three tokenized openers.
+`Embedded.ending_at_iff` and `Capture.interval` specify its balanced
+body, source positions, trailing trivia and closing Core row. Visible
+braces come from the selected production Surface lexical profile.
+`Embedded.Payload.frame_group` identifies the generated declarations
+and their exact positions after the preceding declarations.
+`Comments.mayOpenBlock_iff` specifies the byte search for `/*` as
+adjacent scalars. `Comments.continued_iff` counts LF boundaries within
+maximal lexical spans through the last continued row. `Comments.hidden_iff`
+characterizes which one-based rows the import and declaration prepasses
+skip inside comments in recognized Surface regions. `Comments.spans_iff`
+recovers the contiguous source span and original line number read by
+private parameter inference for each visible row.
+For an indented logical declaration, `Logical.indexed_iff` recovers
+the exact authored body text and cursor from its row number.
+`Logical.step_iff` relates the dispatch of its prepared header to
+that source span, its mixed lexical tokens and offside layout, and
+the declaration group returned by frame elaboration. `File.coreBodies_iff`
+combines all routes in a walk over the original row indices, with
+the alignment premise for externally supplied interface endpoints. `File.prepared_iff`
+includes the final source remapping of a prepared expansion.
+
+For C-LEX-001, `CoreSyntax.physicalLine` gives the unique line boundary
+and source intervals whose spellings the module reader sees. Its
+`Tokens` derivation determines where a word ends, including quotes,
+escapes and nested angle brackets. `Unicode.physicalLine_iff` gives the corresponding
+character grammar and token spellings. `Header.parse_line_iff` relates these tokens
+to the ordinary procedure header. `Resolved.declared_source` covers ordinary
+and trusted provider frames through resolution of argument roles and both
+typed exits. `Types.typeApplication_iff` gives the character grammar
+of nested arguments. `Types.read_iff` characterizes arrays, numeric
+ranges and generic applications without a fuel premise. `Types.resolve_iff`
+interprets the resulting tree in its constructor scope.
+`Resolved.Contract.parameters` describes declaration bounds and
+`Resolved.Contract.typedAt` derives each argument type in that scope. `Header.foreignBinding_iff` describes the provider modifiers.
+`Body.read_positions` maps authored labels to instruction positions after
+physical statement expansion. `Body.finished` gives the source label order,
+uniqueness, bounds and preservation of the resolved header. `Call.call_iff`
+specifies the operands, grants and edge of a textual call, and
+`Call.words_normalize` proves that rendering it preserves its meaning.
+`Call.recheck_call` recovers the target, continuation and ordered operands
+from the invocation used during specialization. `Decode.resolveLine_iff`
+characterizes every resolved control edge given the operation decoder
+and label table. `Decode.resolve_bounded` establishes that all its
+destinations lie inside the body from the bounds on that table.
+`Decode.code_iff` lifts the relation to every PC in an admitted resolver
+graph and accounts for the projected-field read-only check. For an
+ordinary refusal suffix, `Refusal.raw_request` and `Refusal.call_request`
+identify both graph destinations in that body. For finite view terms,
+`View.complete_iff` characterizes the recursive tree of accesses and
+child loans. `view_instruction_iff` links it to the checked opcode.
+`Ebnf.link` reads both EBNF blocks in the Core reference and witnesses
+selected productions. `Ebnf.search_views` equates the grammar recognizer
+with the complete production view parser. `Ebnf.resolved_view_included`
+and `Ebnf.control_included` give derivations of the shown instruction
+forms with ordinary names. `Ebnf.edges_iff`, `Ebnf.storage_edges_iff`,
+`Ebnf.provider_mode_iff` and `Ebnf.table_width_iff` relate the reference
+alternatives to their concrete representations. `Ebnf.source_type` and
+`Ebnf.typed_slot` derive every accepted angle-bracket spelling with
+whitespace removed. `Ebnf.rendered_type` covers all canonicalized
+types, including dotted slice inputs. `Ebnf.signed_bound_iff` and
+`Ebnf.integer_type_iff` give exact equivalence for numeric terminals.
+-/

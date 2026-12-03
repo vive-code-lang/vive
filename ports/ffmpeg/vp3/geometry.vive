@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-# FFmpeg VP3/VP4 superblock traversal, Copyright (C) 2003-2004 The FFmpeg project and 2019 Peter Ross.
-table vp3_hilbert u8
-  0 1 5 4 8 12 13 9 10 14 15 11 7 6 2 3
-end
-
-fn vp3_transposed pos:word -> offset:word
-  return (pos >> 3) | ((pos & 7) << 3)

@@ -1,35 +1,99 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Optimize.Loops.Lanes.Helpers
 
 namespace Vive.Compiler.Package
 open Core
+
+/-- Estimate the extra work in an inlined body. Local word copies, lengths
+    carried by byte arguments and loan cleanup need no new computation.
+    Only literal expressions propagate as constants. -/
+def importPrice (p : CheckedProc) : Option Nat := Id.run do
+  if p.decl.cold then return none
+  if let some leaf := p.decl.nativeLeaf then
+    return (Loops.Lanes.Helpers.ambientOperation? leaf).map fun _ => 1
+  let args := p.decl.args.toArray
+  let mut folded : Std.HashSet Nat := {}
+  let mut price := p.code.size
+  for h : pc in [:p.code.size] do
+    if p.code[pc] matches .ret _ then
+      price := price - 1
+      continue
+    let .step op next _ := p.code[pc] | continue
+    if next != pc+1 then continue
+    let known : Arg → Bool
+      | .lit _ => true
+      | .reg i => match p.graph.valueAt? pc i with
+        | some (.literal _) => true
+        | some (.result atPc _ true) => folded.contains atPc
+        | _ => false
+    let constant := match op with
+      | .set d a | .countZeros _ d a => d >= args.size && known a
+      | .bin _ d a b => d >= args.size && known a && known b
+      | _ => false
+    if constant then folded := folded.insert pc
+    let alias := match op with
+      | .set d _ => d >= args.size
+      | .len d i => d >= args.size && args[i]?.any (·.ty.isByteView)
+      | .clear _ | .endLoans _ | .returnOctets .. => true
+      | _ => false
+    if constant || alias then price := price - 1
+  return some (max price 1)
 
 private structure Copies where
   localNames : Std.HashSet String := {}
   budget : Nat := 0
 
-/-- Price the whole owned part of an object. Calls across another object
-    boundary can still use that worker's ordinary ABI. -/
+private def loopCalls (p : CheckedProc) : Array String := Id.run do
+  let info := Loops.discover p
+  if info.regions.isEmpty then return #[]
+  let mut hot := #[]
+  for h : pc in [:p.code.size] do
+    if let .step (.call n ..) .. := p.code[pc] then
+      if info.directOwners[pc]! < info.regions.size then hot := hot.push n
+  return hot
+
+structure ImportReads where
+  prices : Std.HashSet String := {}
+  bodies : Std.HashSet String := {}
+
+/-- Copy owned callees together. An imported loop must also see its hot
+    callees and their descendants, or its own object may optimize better.
+    Commit the whole group only if the original caller can afford it. -/
 private def Copies.include? (s : Copies) (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → List String)
-    (boundaries : Std.HashSet String) (first : String) : StateM (Std.HashSet String) (Option Copies) := do
+    (price : String → Option Nat) (boundaries : Std.HashSet String) (first : String) : StateM ImportReads (Option Copies) := do
   let mut state := s
-  let mut pending := [first]
+  let mut pending := [(first, false)]
+  let mut expanded : Std.HashSet String := {}
   while !pending.isEmpty do
-    let name := pending.head!
+    let (name, hot) := pending.head!
     pending := pending.tail!
-    if state.localNames.contains name then continue
-    modify (·.insert name)
+    if expanded.contains name then continue
+    if !hot && state.localNames.contains name then continue
+    modify fun r => {r with prices := r.prices.insert name}
     let p := graph[name]!
-    if p.decl.nativeLeaf.isSome || p.decl.cold || p.code.size > state.budget then return none
-    state := ⟨state.localNames.insert name, state.budget - p.code.size⟩
-    pending := (deps p).filter (!boundaries.contains ·) ++ pending
+    let some cost := price name | return none
+    unless state.localNames.contains name do
+      if cost > state.budget then return none
+      state := ⟨state.localNames.insert name, state.budget - cost⟩
+    let callees := deps p
+    if hot then
+      expanded := expanded.insert name
+      pending := callees.map (·, true) ++ pending
+    else if !callees.isEmpty then
+      -- A same-size edit can move a call into or out of the loop even
+      -- when this group ultimately fails to fit.
+      modify fun r => {r with bodies := r.bodies.insert name}
+      let owned := callees.filter (!boundaries.contains ·)
+      pending := (loopCalls p).toList.map (·, true) ++ owned.map (·, false) ++ pending
   return some state
 
 /-- Calls inside natural loops and their callees can share a compilation
     unit. Visibility permits Clang to inline but never relocates evaluation
-    or changes the checked effects. Bound growth by the original loop bodies. -/
+    or changes the checked effects. Base the import budget on the original
+    non-cold bodies in this unit, including helpers without loops. -/
 def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → List String)
-    (boundaries : Std.HashSet String) (member : String) : StateM (Std.HashSet String) (Std.HashSet String) := do
+    (price : String → Option Nat) (boundaries : Std.HashSet String) (member : String) : StateM ImportReads (Std.HashSet String) := do
   let mut state : Copies := {}
   let mut pending := [member]
   let mut hot := #[]
@@ -40,16 +104,10 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     state := {state with localNames := state.localNames.insert name}
     let p := graph[name]!
     let callees := deps p
-    if callees.isEmpty then continue
     pending := callees.filter (!boundaries.contains ·) ++ pending
     if p.decl.cold then continue
-    let info := Loops.discover p
-    if info.regions.isEmpty then continue
-    let before := hot.size
-    for h : pc in [:p.code.size] do
-      if let .step (.call n ..) .. := p.code[pc] then
-        if info.directOwners[pc]! < info.regions.size then hot := hot.push n
-    if hot.size > before then state := {state with budget := state.budget + p.code.size}
+    state := {state with budget := state.budget + p.code.size}
+    if !callees.isEmpty then hot := hot ++ loopCalls p
   -- Breadth first gives direct loop calls priority over deeper wrappers.
   let mut seen : Std.HashSet String := {}
   let mut i := 0
@@ -59,10 +117,10 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     if seen.contains name then continue
     seen := seen.insert name
     let p := graph[name]!
-    modify (·.insert name)
+    modify fun r => {r with prices := r.prices.insert name}
     if p.decl.cold || p.decl.nativeLeaf.isSome then continue
     unless state.localNames.contains name do
-      let some next ← state.include? graph deps boundaries name | continue
+      let some next ← state.include? graph deps price boundaries name | continue
       state := next
     hot := hot ++ (deps p).toArray
   return state.localNames

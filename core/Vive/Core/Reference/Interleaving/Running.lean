@@ -34,6 +34,15 @@ def heldSlots (current : Slots) : List Machine.Continuation → Slots
 def gather (caller : Slots) (arm : Parallel.Arm) : Slots :=
   (arm.slots.map fun i => caller[i]!).toArray
 
+theorem gather_right (fork : Parallel.Site) (s xs : Slots) :
+    gather (restoreArgs (moveArgs s fork.left.slots) fork.left.slots xs) fork.right = gather s fork.right := by
+  unfold gather
+  apply congrArg List.toArray
+  apply List.map_congr_left
+  intro i member
+  have same := (ParallelReturn.sibling_captures fork s xs #[]).1 i member
+  simp only [CallInventory.value_eq_join,same]
+
 def suspend (a : Activation) (s : Parallel.Site) : Activation :=
   {a with frame := {a.frame with slots := moveArgs a.frame.slots (s.left.slots ++ s.right.slots)}}
 
@@ -42,6 +51,10 @@ def joined (a : Activation) (s : Parallel.Site) (l r : Bool) (xs ys : Slots) (ba
   {a with frame := {a.frame with slots,pc := s.continuation l r},banks}
 
 def launches (policy : RunPolicy) (a : Activation) := policy.admitParallel || a.frame.proc.decl.body[a.frame.pc]!.totalFork
+
+theorem serial_start (gate : serialGate total y n) (start : (allowed || total) = true) :
+    (if allowed then y else n) = y := by
+  cases allowed <;> simp_all [serialGate]
 
 theorem enterCall (site : q.code[pc]? = some (.step (.call name ts xs ws) y n))
     (prepared : prepareCall slots xs ws = .ok (some (args,parents)))
@@ -103,13 +116,7 @@ theorem replayJoin {trace : Nat → Slots → Prop} (site : Parallel.site q pc =
       (restoreArgs (restoreArgs (moveArgs s (fork.left.slots ++ fork.right.slots)) fork.left.slots xs) fork.right.slots ys) := by
   obtain ⟨_,gate,⟨_,lh⟩,⟨_,yes,no⟩⟩ := ParallelReturn.site_calls _ _ _ site
   let after := restoreArgs (moveArgs s fork.left.slots) fork.left.slots xs
-  have unchanged : gather after fork.right = gather s fork.right := by
-    unfold gather
-    apply congrArg List.toArray
-    apply List.map_congr_left
-    intro i member
-    have same := (ParallelReturn.sibling_captures fork s xs ys).1 i member
-    simp only [CallInventory.value_eq_join, after, same]
+  have unchanged : gather after fork.right = gather s fork.right := gather_right fork s xs
   have mid := left _ _ _ _ _ lh (enter _ _ gate) rfl
   rw [ParallelReturn.joined_slots]
   cases l
@@ -118,7 +125,8 @@ theorem replayJoin {trace : Nat → Slots → Prop} (site : Parallel.site q pc =
 
 /-- Project an arbitrary nested scheduler join to ordinary frame history.
     The workers need not share a serial memory history. -/
-theorem completed (site : Parallel.site q pc = .ok fork) (launch : policy.admitParallel = true)
+theorem completed (site : Parallel.site q pc = .ok fork)
+    (launch : (if policy.admitParallel then fork.leftPC else fork.unstarted) = fork.leftPC)
     (past : History p policy q start pc s)
     (lf : Machine.findProc p fork.left.name = .ok lp) (rf : Machine.findProc p fork.right.name = .ok rp)
     (left : ReturnedAt p policy lp (gather s fork.left) xs l)
@@ -127,8 +135,9 @@ theorem completed (site : Parallel.site q pc = .ok fork) (launch : policy.admitP
       (restoreArgs (restoreArgs (moveArgs s (fork.left.slots ++ fork.right.slots)) fork.left.slots xs) fork.right.slots ys) := by
   apply replayJoin (trace := History p policy q start) site
   · intro _ _ gate
+    cases gate.symm.trans (ParallelReturn.site_calls _ _ _ site).2.1
     have take := History.op past gate (m := {}) (out := ⟨policy.admitParallel,s,{}⟩) rfl
-    simpa only [launch,↓reduceIte] using take
+    simpa only [launch] using take
   · intro _ _ _ _ _ call before same
     exact arrived lf (same.symm ▸ left) before call
   · intro _ _ _ _ _ call before same

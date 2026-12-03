@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Targets
 import Vive.Surface.Concurrency.Dispatch
+import Vive.Surface.Lanes
 import Vive.Surface.Lowering.Numeric
 import Vive.Surface.Lowering.Observe
 import Vive.Surface.Export.Span
@@ -155,7 +156,7 @@ mutual
         | some .lanes =>
           let operands ← args.mapM value
           let r ← slot
-          emit n.toSite (n.text :: r :: operands.toList.map (·.operand))
+          emit n.toSite (Lanes.spelling n :: r :: operands.toList.map (·.operand))
           return {operand := r}
         | some (.record t) => return ← Aggregate.recordValue value t args
         | some (.alternative t tag) => return ← Aggregate.alternativeValue value t tag args
@@ -365,6 +366,8 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
   let mut falls := true
   for st in xs do
     unless falls do problem st.site "S_UNSUPPORTED" "unreachable statement"
+    if (← get).observed.isSome then
+      modify fun b => {b with observed := b.observed.map fun o => {o with starts := o.starts.push (st.site.key,b.lines.size)}}
     if (← read).hasOwners then
       if let some alive ← Ownership.emitStatement? value statements publish st then
         falls := alive
@@ -447,7 +450,10 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
       let i ← slot; emit s ["set",i,"0"]
       let test ← fresh; let execute ← fresh; let step ← fresh; let stop ← fresh
       mark s test
-      if (← get).observed.isSome then Observe.predicate "<" i bound (.condition (.result execute stop))
+      if (← get).observed.isSome then
+        Observe.predicate "<" i bound (.condition (.result execute stop))
+        modify fun st => {st with observed := st.observed.map fun o =>
+          {o with counts := o.counts.push ⟨t,"0",bound,i,test,some execute,step,stop,none,none⟩}}
       emit s ["lt",i,bound,"->",execute,stop]; mark s execute
       let before := (← get).bounds.afterWrite
       modify fun b => {b with bounds := before}

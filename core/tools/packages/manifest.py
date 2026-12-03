@@ -36,6 +36,9 @@ class Package:
     binaries: dict = field(default_factory=dict)
     tests: dict = field(default_factory=dict)
     contract: str | None = None
+    inline: list = field(default_factory=list)
+    local: list = field(default_factory=list)
+    split_headers: bool = False
 
     @property
     def identity(self):
@@ -81,9 +84,12 @@ def resolve(root, requested):
             configuration = data["features"][feature]
             sources.extend(configuration.get("sources", []))
             providers.update(configuration.get("providers", {}))
+        native = data.get("native", {})
         pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
-                      data.get("exports", {}), data.get("native", {}).get("trust", []), binary, modules,
-                      data.get("bin", {}), data.get("test", {}), decl.get("contract"))
+                      data.get("exports", {}), native.get("trust", []), binary, modules,
+                      data.get("bin", {}), data.get("test", {}), decl.get("contract"),
+                      inline=native.get("inline", []), local=native.get("local", []),
+                      split_headers=native.get("split_headers", False))
         active.add(path)
         return pkg, iter(sorted(data.get("dependencies", {}).items()))
 

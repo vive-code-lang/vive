@@ -1,0 +1,113 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frontend
+import ViveProofs.Effects.Agreement
+
+/-! Connecting the effect theorem to Surface's ordinary module-admission path. -/
+namespace ViveProofs.Effects
+open Vive.Surface Vive.Surface.Effects
+
+private def row (f : CheckedFunction) := (bodyView f, f.effects)
+
+def typeView (env : TypeEnv) := {env with residentInputs := {}}
+
+/-- The pipeline may annotate resident sites after effect admission.
+    It retains the declared bounds, resolved callees and inferred effects. -/
+def Same (initial final : CheckedModule) :=
+  typeView initial.types = typeView final.types ∧ initial.functions.map row = final.functions.map row
+
+theorem Same.signatures (h : Same a b) : a.types.signatures = b.types.signatures := by
+  have eq := congrArg TypeEnv.signatures h.1
+  exact eq
+
+theorem Same.refl (m : CheckedModule) : Same m m := ⟨rfl,rfl⟩
+theorem Same.trans (h : Same a b) (j : Same b c) : Same a c := ⟨h.1.trans j.1,h.2.trans j.2⟩
+
+theorem Same.member (h : Same a b) (mem : f ∈ b.functions) :
+    ∃ g ∈ a.functions, bodyView g = bodyView f ∧ g.effects = f.effects := by
+  have present : row f ∈ a.functions.map row := by
+    rw [h.2]
+    exact Array.mem_map.mpr ⟨f,mem,rfl⟩
+  obtain ⟨g,seen,eq⟩ := Array.mem_map.mp present
+  exact ⟨g,seen,Prod.mk.inj eq⟩
+
+theorem Same.bodies (h : Same a b) : SameBodies a b := by
+  have eq := congrArg (Array.map Prod.fst) h.2
+  simp only [Array.map_map] at eq
+  exact eq
+
+open Vive.Core.Result (bind_ok)
+
+private theorem guarded {cond : Bool} {a : Except String Unit} {k : Unit → Except String α}
+    (ok : (if cond then a >>= k else pure () >>= k) = .ok out) : k () = .ok out := by
+  split at ok
+  · obtain ⟨_,_,result⟩ := bind_ok ok
+    exact result
+  · exact ok
+
+private theorem resolved (ok : Ownership.Signatures.resolved m = .ok out) : Same m out := by
+  unfold Ownership.Signatures.resolved at ok
+  obtain ⟨_,_,eq⟩ := bind_ok ok
+  cases Except.ok.inj eq
+  exact ⟨rfl,rfl⟩
+
+def Admits (units : Array (String × ParsedModule)) (externals exports : Names) (out : CheckedModule) :=
+  ∃ env raw checked, Elaboration.checkPrepared units env externals exports = .ok raw ∧
+    check raw exports = .ok checked ∧ Concurrency.validate checked = .ok () ∧ Same checked out
+
+theorem pipeline (ok : Pipeline.checkUnits units imports provider pub ext one refusal params = .ok p) :
+    Admits units ext pub p.checked := by
+  unfold Pipeline.checkUnits at ok
+  obtain ⟨headers,_,ok⟩ := bind_ok ok
+  have ok := guarded ok
+  obtain ⟨⟨env,providers⟩,_,ok⟩ := bind_ok ok
+  obtain ⟨e,_,ok⟩ := bind_ok ok
+  obtain ⟨raw,made,ok⟩ := bind_ok ok
+  obtain ⟨after,done,ok⟩ := bind_ok ok
+  obtain ⟨_,validation,ok⟩ := bind_ok ok
+  refine ⟨e,raw,after,made,done,validation,?_⟩
+  dsimp only at ok
+  split at ok
+  · obtain ⟨state,res,ok⟩ := bind_ok ok
+    obtain ⟨_,_,ok⟩ := bind_ok ok
+    cases Except.ok.inj ok
+    apply (resolved res).trans
+    refine ⟨rfl,?_⟩
+    simp only [Array.map_map]
+    rfl
+  · cases Except.ok.inj ok
+    exact Same.refl after
+
+/-- For each final function there is an original checked body with the
+    same declaration and calls. The reported effect is the exact one
+    inferred for that name in the original graph. -/
+theorem Admits.function (h : Admits units ext pub out) (found : f ∈ out.functions) :
+    ∃ env m g, Elaboration.checkPrepared units env ext pub = .ok m ∧
+      g ∈ m.functions ∧ g.decl = f.decl ∧ g.calls = f.calls ∧
+      ("spawn" ∈ f.effects ↔ Required m f.decl.name.text) ∧ Authorized m pub := by
+  obtain ⟨env,m,after,made,ok,_,same⟩ := h
+  obtain ⟨body,seen,eq,effect⟩ := same.member found
+  obtain ⟨decl,calls⟩ := body_fields eq
+  have exact_ := functions ok seen
+  obtain ⟨valid,result⟩ := check_success.mp ok
+  rw [result] at seen
+  obtain ⟨g,member,hg⟩ := Array.mem_map.mp seen
+  rw [effect,decl] at exact_
+  refine ⟨env,m,g,made,member,?_,?_,exact_,valid⟩
+  · rw [←decl,←hg]
+    unfold reported
+    split <;> rfl
+  · rw [←calls,←hg]
+    unfold reported
+    split <;> rfl
+
+/-- Public or explicitly annotated functions publish exactly the authored
+    spawn bound. Only unannotated private helpers can gain it by inference. -/
+theorem Admits.bound (h : Admits units ext pub out) (member : f ∈ out.functions)
+    (b : Bounded pub f) : "spawn" ∈ f.effects ↔ Declared f := by
+  obtain ⟨env,m,g,_,seen,name,_,exact_,valid⟩ := h.function member
+  have decl : Declared g ↔ Declared f := by simp [Declared,annotation,name]
+  have bg : Bounded pub g := by simpa [Bounded,annotation,name] using b
+  rw [exact_, ←name]
+  exact (bounded (check_iff.mpr valid) seen bg).trans decl
+
+end ViveProofs.Effects

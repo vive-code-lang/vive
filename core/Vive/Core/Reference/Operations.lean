@@ -63,23 +63,38 @@ def Reference.prepareCall (slots : Slots) (args : List Nat) (windows : List Call
 def Reference.windowRead (s : Slots) (w : CallWindow) :=
   (w.position,readArg s w.start,readArg s w.count)
 
-/-- Changing the homes of window bounds preserves the entire call
-    preflight when their reads agree, including the refusal and saved parents. -/
-theorem Reference.prepare_congr (s : Slots) (args : List Nat)
-    (equal : a.map (windowRead s) = b.map (windowRead s)) :
-    prepareCall s args a = prepareCall s args b := by
-  have go (a b : List CallWindow) (inputs ps) (eq : a.map (windowRead s) = b.map (windowRead s)) :
-      prepareWindows s args a inputs ps = prepareWindows s args b inputs ps := by
+/-- The call preflight observes the actuals, the selected parent views and
+the two bounds of each window, in order. The caller's other slots are private. -/
+theorem Reference.prepare_same {s t : Slots} {args : List Nat}
+    (actuals : ∀ i ∈ args, s[i]! = t[i]!)
+    (views : ∀ w ∈ a, readByteView s args[w.position]! = readByteView t args[w.position]!)
+    (equal : a.map (windowRead s) = b.map (windowRead t)) :
+    prepareCall s args a = prepareCall t args b := by
+  have gathered : gatherArgs s args = gatherArgs t args :=
+    congrArg List.toArray (List.map_congr_left actuals)
+  have go (a b : List CallWindow) (inputs ps)
+      (views : ∀ w ∈ a, readByteView s args[w.position]! = readByteView t args[w.position]!)
+      (eq : a.map (windowRead s) = b.map (windowRead t)) :
+      prepareWindows s args a inputs ps = prepareWindows t args b inputs ps := by
     induction a generalizing b inputs ps with
-    | nil => cases b <;> simp_all
+    | nil => cases b <;> first | rfl | cases eq
     | cons w ws ih =>
       cases b with
       | nil => cases eq
       | cons v rest =>
         simp only [List.map_cons,List.cons.injEq,windowRead,Prod.mk.injEq] at eq
         obtain ⟨⟨place,start,count⟩,tail⟩ := eq
-        simp only [prepareWindows,place,start,count,ih _ _ _ tail]
-  exact go a b _ _ equal
+        obtain ⟨parent,more⟩ := List.forall_mem_cons.mp views
+        rw [place] at parent
+        simp only [prepareWindows,place,parent,start,count,ih _ _ _ more tail]
+  simp only [prepareCall,gathered,go a b _ _ views equal]
+
+/-- Changing the homes of window bounds preserves the entire call
+    preflight when their reads agree, including the refusal and saved parents. -/
+theorem Reference.prepare_congr (s : Slots) (args : List Nat)
+    (equal : a.map (windowRead s) = b.map (windowRead s)) :
+    prepareCall s args a = prepareCall s args b :=
+  prepare_same (fun _ _ => rfl) (fun _ _ => rfl) equal
 
 theorem Reference.prepare_empty (s : Slots) (args : List Nat) :
     prepareCall s args [] = .ok (some ((args.map (fun i => s[i]!)).toArray,[])) := rfl
@@ -89,28 +104,45 @@ def Reference.restoreParents (views : List (Nat × ByteView)) (returned : Slots)
 
 /-- A successful preflight writes child descriptors in source order and
     saves the corresponding parent descriptors in reverse order. -/
-theorem Reference.prepare_views (done : prepareCall s args windows = .ok (some (actual,parents))) :
+theorem Reference.prepare_regions (done : prepareCall s args windows = .ok (some (actual,parents)))
+    (P : Nat → Prop) (source : ∀ w ∈ windows, ∀ v, readByteView s args[w.position]! = .ok v → P v.region) :
     ∃ children, actual = restoreParents children ((args.map fun i => s[i]!).toArray) ∧
       children.map Prod.fst = windows.map (·.position) ∧
-      parents.map Prod.fst = (windows.map (·.position)).reverse := by
+      parents.map Prod.fst = (windows.map (·.position)).reverse ∧
+      (∀ c ∈ children, P c.2.region) ∧ (∀ p ∈ parents, P p.2.region) := by
   have go (ws : List CallWindow) (slots : Slots) (saved : List (Nat × ByteView))
-      (ran : prepareWindows s args ws slots saved = .ok (some (actual,parents))) :
+      (ran : prepareWindows s args ws slots saved = .ok (some (actual,parents)))
+      (permitted : ∀ w ∈ ws, ∀ v, readByteView s args[w.position]! = .ok v → P v.region)
+      (earlier : ∀ p ∈ saved, P p.2.region) :
       ∃ children, actual = restoreParents children slots ∧
         children.map Prod.fst = ws.map (·.position) ∧
-        parents.map Prod.fst = (ws.map (·.position)).reverse ++ saved.map Prod.fst := by
+        parents.map Prod.fst = (ws.map (·.position)).reverse ++ saved.map Prod.fst ∧
+        (∀ c ∈ children, P c.2.region) ∧ (∀ p ∈ parents, P p.2.region) := by
     induction ws generalizing slots saved with
-    | nil => cases ran; exact ⟨[],rfl,rfl,rfl⟩
+    | nil => cases ran; exact ⟨[],rfl,rfl,rfl,by simp,earlier⟩
     | cons w ws ih =>
-      obtain ⟨v,_,step⟩ := Result.bind_ok ran
+      obtain ⟨v,read,step⟩ := Result.bind_ok ran
       obtain ⟨first,_,step⟩ := Result.bind_ok step
       obtain ⟨count,_,step⟩ := Result.bind_ok step
       cases hit : v.window first.toNat count.toNat with
       | none => simp [hit,pure,Except.pure] at step
       | some child =>
         simp only [hit] at step
-        obtain ⟨children,applied,order,kept⟩ := ih _ _ step
-        exact ⟨(w.position,child) :: children,applied,by simp [order],by simpa [List.append_assoc] using kept⟩
-  simpa only [gatherArgs,List.map_nil,List.append_nil] using go windows _ [] done
+        obtain ⟨head,rest⟩ := List.forall_mem_cons.mp permitted
+        have parent := head _ read
+        have enclosed := (ByteView.window_within hit).1
+        obtain ⟨children,applied,order,kept,inside,old⟩ :=
+          ih _ _ step rest (List.forall_mem_cons.mpr ⟨parent,earlier⟩)
+        exact ⟨(w.position,child) :: children,applied,by simp [order],by simpa [List.append_assoc] using kept,
+          List.forall_mem_cons.mpr ⟨enclosed.symm ▸ parent,inside⟩,old⟩
+  simpa only [gatherArgs,List.map_nil,List.append_nil] using go windows _ [] done source (by simp)
+
+theorem Reference.prepare_views (done : prepareCall s args windows = .ok (some (actual,parents))) :
+    ∃ children, actual = restoreParents children ((args.map fun i => s[i]!).toArray) ∧
+      children.map Prod.fst = windows.map (·.position) ∧
+      parents.map Prod.fst = (windows.map (·.position)).reverse := by
+  obtain ⟨xs,typed,order,save,_⟩ := prepare_regions done (fun _ => True) (by intros; trivial)
+  exact ⟨xs,typed,order,save⟩
 
 /-- Restoring captured byte descriptors leaves every other returned slot intact. -/
 theorem Reference.restoreParents_other (parents : List (Nat × ByteView)) (s : Slots)
@@ -133,6 +165,14 @@ private def initialLocal (args : Slots) (s : Slot) : Option Reference.Value :=
 
 def Reference.entrySlots (p : CheckedProc) (args : Slots) : Slots :=
   args ++ p.decl.locals.toArray.map (initialLocal args)
+
+/-- A local without a byte initializer contributes a vacant cell to the
+new frame. An out-of-range slot also reads as vacant. -/
+theorem Reference.entry_vacant {args : Slots} {proc : CheckedProc}
+    (local_ : args.size ≤ i) (unbound : proc.decl.locals[i-args.size]?.all (·.byteSource.isNone)) :
+    (entrySlots proc args)[i]?.join = none := by
+  simp only [entrySlots,Array.getElem?_append_right local_,Array.getElem?_map,List.getElem?_toArray]
+  cases h : proc.decl.locals[i-args.size]? <;> simp_all [initialLocal]
 
 /-- These locals have no byte initializer and enter the reference frame vacant. -/
 abbrev Reference.VacantLocals (p : CheckedProc) (count : Nat) : Prop :=

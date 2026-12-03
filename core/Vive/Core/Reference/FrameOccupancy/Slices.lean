@@ -5,6 +5,8 @@ import Vive.Core.Reference.FrameOccupancy.Projection
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
 
+variable {resources : Resources}
+
 def slices (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
   | .openSpan dst .. =>
     if disposable rs a[dst]! then some ⟨a.set! dst (.data .span),some a⟩ else none

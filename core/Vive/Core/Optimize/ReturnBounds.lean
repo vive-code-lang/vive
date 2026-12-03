@@ -155,7 +155,7 @@ def infer (p : CheckedProc) (calls : Calls) (inputs : InputPlan) : Option Summar
   guard (measured || incoming.isSome)
   let uses := if !measured then #[] else
     ((exits p true ++ exits p false).flatMap fun pc => pairs.map (·.demand pc)).toArray
-  let proof := Proofs.mk (GapPlan.analyze p uses) incoming
+  let proof := Proofs.mk (GapPlan.forSites p uses) incoming
   let success := proof.returned true pairs
   let refusal := proof.returned false pairs
   guard (!success.isEmpty || !refusal.isEmpty)

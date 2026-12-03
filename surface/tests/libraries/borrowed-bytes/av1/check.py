@@ -32,7 +32,7 @@ def main():
     args=p.parse_args()
     out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     core=ROOT/'core';native=core/'.lake/build/bin/nativeC';lake=args.lake.absolute()
-    provider=ROOT/'ports/ffmpeg/av1_obu/header.vive'
+    provider=HERE/'header.vive'
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     built=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','diff',built,pin,'--','core'],cwd=ROOT,text=True).strip()

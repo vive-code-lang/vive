@@ -51,13 +51,25 @@ private def joinFrames (lap : Lap) (yes no : Array (Option Value)) (test : Test)
 
 private def descriptor (ty : Ty) := ty == .bytes || ty == .mutbytes
 
+/-- Package placement imports the same native leaves that a loop can expand. -/
+def ambientOperation? : NativeLeaf → Option (Lap → Option Lap)
+  | .ambient (.binary p op) => some fun s => do
+    return s.term 2 (.scalar (.binary p op (← s.read (.reg 0)) (← s.read (.reg 1))))
+  | .ambient (.fromU64 .binary64) => some fun s => do
+    return s.term 1 (.scalar (.ofWord .binary64 (← s.read (.reg 0))))
+  | .ambient (.truncU64 p) => some fun s => do
+    return s.term 1 (.truncWord p (← s.read (.reg 0)))
+  | _ => none
+
 private structure Context where
   effects : EffectPlan
   accepts : Ty → Bool
+  allowAmbient : Bool
 
 private def Context.procedure? (c : Context) (name : String) : Option CheckedProc := do
   let p ← c.effects.procedure? name
-  guard (p.decl.nativeLeaf.isNone && p.decl.slots.all fun slot => c.accepts slot.ty)
+  guard (p.decl.slots.all fun slot => c.accepts slot.ty)
+  guard (c.allowAmbient || p.decl.nativeLeaf.isNone)
   return p
 
 mutual
@@ -137,7 +149,16 @@ private partial def enter (context : Context) (stack : List String) (speculative
   let post := Thunk.mk fun _ => do
     guard (p.code.size ≤ caller.mapperSteps)
     joins p
-  state ← walk context stack p slots post speculative 0 p.code.size state
+  if let some leaf := p.decl.nativeLeaf then
+    guard (!speculative)
+    -- A lifted lap uses one floating environment. Reject strict arithmetic
+    -- before its first ambient leaf. Primitive rejects the reverse order.
+    guard (state.body.ambient || !state.body.terms.any Term.changesFPStatus)
+    let apply ← ambientOperation? leaf
+    state ← apply state
+    state := {state with body := {state.body with ambient := true}}
+  else
+    state ← walk context stack p slots post speculative 0 p.code.size state
   let mut result := {caller with body := state.body, mapperSteps := state.mapperSteps}
   for (actual,formal) in args.zipIdx do
     if slots[formal]!.ty.isScalar then
@@ -149,8 +170,8 @@ end
 /-- Expand a demanded checked call into the enclosing lap's expression DAG.
     Scalar outputs return to their own actuals and byte views keep their root. -/
 def expand (effects : EffectPlan) (name : String) (caller : Lap) (args : List Nat)
-    (windows : List CallWindow := []) : Option Lap := do
-  let context : Context := ⟨effects, fun ty => ty.isScalar || descriptor ty⟩
+    (windows : List CallWindow := []) (allowAmbient := false) : Option Lap := do
+  let context : Context := ⟨effects, fun ty => ty.isScalar || descriptor ty, allowAmbient⟩
   enter context [name] false (← context.procedure? name) caller args windows
 
 /-- Evaluate a demanded ordinary word call with known live inputs. All results
@@ -158,7 +179,7 @@ def expand (effects : EffectPlan) (name : String) (caller : Lap) (args : List Na
     counts executed instructions across calls and loop iterations. -/
 def wordOutputs? (effects : EffectPlan) (name : String) :
     Option (Array (Option UInt64) → Option (Array (Option UInt64))) := do
-  let context : Context := ⟨effects, (· == .word)⟩
+  let context : Context := ⟨effects, (· == .word), false⟩
   let p ← context.procedure? name
   let actuals := List.range p.decl.args.length
   return fun inputs => do
@@ -167,7 +188,7 @@ def wordOutputs? (effects : EffectPlan) (name : String) :
       frame := inputs.map (·.map Value.literal), views := #[], cursors := #[], mapperSteps := 256 }
     let result ← enter context [name] false p start actuals []
     guard (result.body.terms.isEmpty && result.body.tests.isEmpty &&
-      result.body.reads.isEmpty && result.body.store.isNone)
+      result.body.reads.isEmpty && result.body.stores.isEmpty)
     result.frame.mapM fun
       | none => some none
       | some (.literal n) => some (some n)

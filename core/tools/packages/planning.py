@@ -16,7 +16,27 @@ def describe(recipe):
             worker = leaf["linked"]
             calls.add(worker.get("worker", worker)["symbol"])
     return dict(symbol=recipe["symbol"], root=recipe["roots"][0][0], host=recipe["host"],
-                runtime=recipe["runtime"], imports=recipe["imports"], calls=sorted(calls))
+                runtime=recipe["runtime"], imports=recipe["imports"], calls=sorted(calls),
+                state=recipe["stateType"])
+
+
+def objects(link):
+    """Keep planning and dependencies per entry, even for a shared disposer."""
+    groups = {}
+    for name in link["order"]:
+        unit = link["units"][name]
+        state = unit["state"]
+        key = ("state", encode(state)) if state is not None else ("unit", name)
+        groups.setdefault(key, []).append(unit)
+    for group in groups.values():
+        first = group[0]
+        if len(group) == 1:
+            yield first
+        else:
+            yield dict(first, members=[u["symbol"] for u in group],
+                       revision=[[u["symbol"], u["revision"]] for u in group],
+                       runtime=any(u["runtime"] for u in group),
+                       calls=sorted({n for u in group for n in u["calls"]}))
 
 
 def anchors(nodes):
@@ -59,25 +79,28 @@ def refresh(old, changed, compile_plan, previous_fact):
     if unread:
         return None
 
-    # Derived key procedures are numbered across the link. Keep the original
-    # root order when re-instantiating them, even if only one recipe is needed.
-    complete = any(row["source"] is None for row in nodes.values())
+    complete = False
     results, done = [], set()
     while pending:
         requested = None if complete else sorted({roots[old["units"][n]["root"]] for n in pending})
         selection = dict(roots=requested, boundaries=boundaries, selected=sorted(pending),
-                         freshBanks=old["freshBanks"])
+                         bankRoots=old["bankRoots"])
         try:
             result = compile_plan(selection)
         except ValueError:
             # An edit may make a former root unreachable or generic. Recheck
             # the actual exports before reporting a specialization error.
             return None
-        if result["specialized"] != old["specialized"]:
-            if old["specialized"] and not complete:
-                complete = True
-                continue
+        # An ordinary slice can reuse checked source bodies even when another
+        # root needs specialization. Worker identities are rebased in either
+        # case. A switch to specialization in an ordinary link needs new placement.
+        if result["specialized"] != old["specialized"] and (complete or result["specialized"]):
             return None
+        # Only generated key workers keep their graph-local numbers. Recreate
+        # that numbering in the original root order when the slice reaches one.
+        if not complete and any(row["source"] is None for _, row in result["nodes"]):
+            complete = True
+            continue
         # Changed ownership, provider selection or saved banks require a new
         # global placement. Unchanged placement lets a body edit stop at an
         # opaque call unless the concrete worker's boundary facts also changed.
@@ -109,7 +132,7 @@ def update(store, project, compile_plan, changed, stats):
     if results is None:
         result = compile_plan(None)
         plan = dict(nodes=dict(result["nodes"]), specialized=result["specialized"],
-                    freshBanks=result["freshBanks"], reads=result["reads"], units={},
+                    bankRoots=result["bankRoots"], reads=result["reads"], units={},
                     order=[r["symbol"] for r in result["units"]])
         results = [result]
     for result in results:

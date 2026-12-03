@@ -1,8 +1,0 @@
-import ../../../../../hflip.vive
-import ../../../../../encode/codec.vive
-proc probe in picture:RecodePicture dst:mutbytes width:word out?:word ok = out err =
-  locals unit:word
-  set unit 1
-  call hflip_row picture dst width unit out ?
-  return ok
-end

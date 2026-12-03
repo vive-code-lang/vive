@@ -30,6 +30,6 @@ Build `vive` and `nativeC` with the same Lean toolchain at both compiler revisio
 | worker-library | [mobile buffer client](../../../core/bench/concurrency/mobile-buffer/client.vive) | Admission only |
 | static-dispatch | [specialized resource duties](../../../core/bench/static-methods/duties.vive) | `ticket_id` |
 | btree-bulk | [B-tree bulk lifecycle](../../cases/stdlib/ordered/std_btree_bulk/lifecycle.vive) | `lifecycle` |
-| png-row | [PNG encoder](../../../ports/ffmpeg/png_encode.vive) | `png_encode_row` |
+| png-row | [PNG encoder](https://github.com/vive-code-lang/vive/blob/85173c5fb23a8deb6419cf7e00fbfabc52f38984/ports/ffmpeg/png_encode.vive) | `png_encode_row` |
 
 Warm each binary and input once. Alternate the order of the two compilers in each round and reverse the case order on alternating rounds. The suite’s [complete-process clock](../../studies/core/compiler_trials/clock.py) records wall time. [Raw samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-04-core-requirements/compiler.tsv)

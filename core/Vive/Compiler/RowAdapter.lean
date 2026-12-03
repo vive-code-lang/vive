@@ -13,7 +13,6 @@ def unit (program : Vive.Core.Checked) (name symbol : String) (freshBanks : Bool
   let q ← program.entry name
   unless q.decl.args.all (fun s => s.ty == .word || s.ty == .owner) && !l.faulty.contains name do
     throw "row entry requires word or owner arguments and ordinary exits"
-  let unit ← l.render
   let args := q.decl.args.zipIdx
   let locals := args.map fun (s,i) =>
     let initial := if !s.live then "{0}" else if s.ty == .owner then s!"take_owner(&rows[{i}])" else s!"words[{i}]"
@@ -31,7 +30,7 @@ def unit (program : Vive.Core.Checked) (name symbol : String) (freshBanks : Bool
     if !yes && !no then none else some ("  " ++ (if yes && no then "" else if yes then "if (ok) " else "if (!ok) ") ++ assign)
   let wrapper := C.function ("static bool " ++ symbol ++ "(struct vive_row *rows, uint64_t *words)")
     ((locals ++ [invoke] ++ outputs ++ ["  return ok;"]).map C.Statement.text)
-  return {unit with definitions := unit.definitions ++ [wrapper]}.render
+  return (← l.render (wrappers := [wrapper])).render
 
 def header := String.intercalate "\n" [
   "#include \"vive_service.h\"",

@@ -97,12 +97,33 @@ pub main(x:Word)->Word { return twice(x); }
     assert refused.returncode and b"y" in refused.stderr
 
 
+def selector_shadowing(work):
+    path = work / 'selector.vive'
+    path.write_text("""private record Cell item:word _frame2:word
+places: word
+fn inspect edit cell:ref<Cell> val code -> result
+  if code
+    let item:ref<word>
+    ref.field item cell item
+    ref.word result item
+    return
+  return 0
+fn caller val code -> result
+  packed = Cell(7, 99)
+  place = &packed
+  on fail
+    drop packed
+    fail
+  value = inspect(edit place, code)?
+  drop packed
+  return value
+""")
+    run_cases(path, 'caller', work, [(1, 7), (0, 0)])
+
+
 def packed_words(work):
     path = work / 'lanes.vive'
-    source = """module pixels;
-domain Word = 0..18446744073709551615;
-pub main(a:Word,b:Word)->Word { return lane.reduce_add(lane.absdiff(a,b,8),8); }
-"""
+    source = SOURCE.with_name('packed_words.vive').read_text()
     path.write_text(source)
     cli = CORE.parent/'surface/vive'
     obs = json.loads(subprocess.check_output([cli,'run',path,'--inputs','[255,256]']))
@@ -171,6 +192,91 @@ end
         assert json.loads(response) == {'result':expected,'status':'ok'}
 
 
+def embedded_markers(work):
+    source = work / 'markers.vive'
+    source.write_text("""proc value in val end:word result?:word ok = result err =
+  surface\t{
+    /* The next line belongs to this comment.
+end
+    */
+    return
+end
+    ;
+  } # done
+end # next procedure
+
+proc physical in val end:word result?:word ok = result err =
+  surface\tframe {
+    return ok(result =
+end
+    );
+  }
+end
+
+fragment Complete()
+  return ok(result = end);
+
+proc generated in val end:word result?:word ok = result err =
+  surface\tframe {
+    /* These rows are hidden from import, family and header discovery.
+import missing.vive
+  expand Missing()
+family Broken
+fragment Bad
+instantiate Nothing
+codes Fake lookup missing
+static for name in nowhere
+fn broken
+proc broken
+signature bad
+    */
+    expand Complete()
+  }
+end
+
+private fn adjust(edit x)
+/* The closing row also contains a live update.
+private fn adjust(garbage)
+import missing.vive
+  */ x +%= 3
+
+proc inferred in val x:word value?:word ok = value err =
+  set value x
+  call adjust value -> good bad
+good:
+  return ok
+bad:
+  return err
+end
+""")
+    for name in ('value', 'physical', 'generated'):
+        run_cases(source, name, work, [(7, 7), (2**64 - 1, 2**64 - 1)])
+    run_cases(source, 'inferred', work, [(4, 7), (2**64 - 1, 2)])
+
+
+def generated_exchange(work):
+    source = work / 'exchange.vive'
+    source.write_text("""private record Group stamp:word derive forget
+private proc mark in groups:buffer<Group> val x:word ok = err =
+  surface frame {
+    groups[0].stamp = x;
+    return ok;
+  }
+end
+
+fn stamped(x:word) -> result:word
+  let groups:buffer<Group>
+  buffer.init groups 1 ?
+  on fail drop(groups)
+  row = Group(0)
+  buffer.put groups row ?
+  invoke mark groups x ?
+  result = groups[0].stamp
+  drop groups
+""")
+    run_cases(source, 'stamped', work, [(7, 7), (2**64 - 1, 2**64 - 1)])
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
@@ -186,7 +292,10 @@ def main():
         run_cases(caller, 'client', work)
         edit_origins(work)
         imported_split(work)
+        embedded_markers(work)
+        generated_exchange(work)
         mixed_calls(work)
+        selector_shadowing(work)
         packed_words(work)
         package_calls(work)
         # Consuming an affine input on both paths invalidates a later release.

@@ -1,0 +1,151 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ScalarC.Words
+import ViveProofs.Renderer.Product.Wide
+import ViveProofs.Renderer.Shift.Helper
+
+/-! Operations of C's unsigned 64-bit type. The operands retain that
+    type under promotion. Each shift count is masked before use. -/
+
+namespace ViveProofs.Renderer.Words
+open Vive.Core Native
+open Vive.C.Scalar
+open Renderer.Workers (WordVal word_cast)
+variable {get : Lookup} {x y : Expr} {a b : UInt64}
+
+abbrev number (n : UInt64) : Number := ⟨.u64,n.toNat⟩
+
+private theorem pattern (x : UInt64) : CType.u64.pattern x.toNat = x.toNat := by
+  rw [u64_pattern,intWord_nat]
+
+theorem add (a b : UInt64) : binary .add (number a) (number b) = some (number (a+b)) := by
+  change some (converted .u64 (CType.u64.convert a.toNat + CType.u64.convert b.toNat)) = _
+  rw [word_cast,word_cast]
+  change some (Number.mk .u64 ((_ + _) % (2^64))) = _
+  simp [number,UInt64.toNat_add]
+
+theorem sub (a b : UInt64) : binary .sub (number a) (number b) = some (number (a-b)) := by
+  change some (converted .u64 (CType.u64.convert a.toNat - CType.u64.convert b.toNat)) = _
+  rw [word_cast,word_cast]
+  change some (Number.mk .u64 ((_ - _) % (2^64))) = _
+  simp [number,UInt64.toNat_sub]
+  have bound := b.toNat_lt
+  omega
+
+theorem mul (a b : UInt64) : binary .mul (number a) (number b) = some (number (a*b)) := by
+  change some (converted .u64 (CType.u64.convert a.toNat * CType.u64.convert b.toNat)) = _
+  rw [word_cast,word_cast]
+  change some (Number.mk .u64 ((_ * _) % (2^64))) = _
+  simp [number,UInt64.toNat_mul]
+
+private theorem patterns (f : Nat → Nat → Nat) (n : UInt64)
+    (eq : f a.toNat b.toNat = n.toNat) :
+    some (converted .u64 (f (CType.u64.pattern (CType.u64.convert a.toNat))
+                       (CType.u64.pattern (CType.u64.convert b.toNat)))) = some (number n) := by
+  rw [word_cast,word_cast,pattern,pattern,eq]
+  simp only [converted,word_cast]
+
+theorem band (a b : UInt64) : binary .band (number a) (number b) = some (number (a &&& b)) :=
+  patterns (· &&& ·) _ (UInt64.toNat_and a b).symm
+
+theorem bor (a b : UInt64) : binary .bor (number a) (number b) = some (number (a ||| b)) :=
+  patterns (· ||| ·) _ (UInt64.toNat_or a b).symm
+
+theorem xor (a b : UInt64) : binary .xor (number a) (number b) = some (number (a ^^^ b)) :=
+  patterns (· ^^^ ·) _ (UInt64.toNat_xor a b).symm
+
+theorem mask (b : UInt64) : binary .band (number b) ⟨.int,63⟩ = some (number (b % 64)) := by
+  change binary .band (number b) (number 63) = _
+  rw [band]
+  have eq : b &&& 63 = b % 64 := by
+    apply UInt64.toNat_inj.mp
+    rw [UInt64.toNat_and,UInt64.toNat_mod]
+    exact Nat.and_two_pow_sub_one_eq_mod b.toNat 6
+  rw [eq]
+
+theorem shl (a b : UInt64) :
+    binary .shl (number a) (number (b % 64)) = some (number (a <<< (b % 64))) := by
+  let n := (b % 64).toNat
+  have bound : n < 64 := by simp [n,UInt64.toNat_mod]; omega
+  change (if (0 : Int) ≤ n ∧ (n : Int) < 64 then
+    some (Number.mk .u64 ((a.toNat * (2 : Int)^n) % 2^64)) else none) = _
+  rw [if_pos (by omega)]
+  simp only [number,UInt64.toNat_shiftLeft,Nat.shiftLeft_eq]
+  rw [Nat.mod_eq_of_lt bound]
+  simp [n,Int.natCast_pow]
+
+theorem shr (a b : UInt64) :
+    binary .shr (number a) (number (b % 64)) = some (number (a >>> (b % 64))) := by
+  let n := (b % 64).toNat
+  have bound : n < 64 := by simp [n,UInt64.toNat_mod]; omega
+  change (if (0 : Int) ≤ n ∧ (n : Int) < 64 then
+    some (Number.mk .u64 ((a.toNat : Int) >>> n)) else none) = _
+  rw [if_pos (by omega)]
+  simp only [number,UInt64.toNat_shiftRight,Int.natCast_shiftRight]
+  rw [Nat.mod_eq_of_lt bound]
+
+theorem cmp (c : Cmp) (hx : WordVal get x a) (hy : WordVal get y b) :
+    Test get (ScalarC.Workers.compare c x y) (c.eval a b) := by
+  unfold Test ScalarC.Workers.compare
+  rw [eval_binary _ hx hy]
+  cases c <;> simp [binary,common_self,show CType.u64.promote = .u64 from rfl,word_cast,IR.Cmp.eval,
+    UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le,UInt64.toNat_inj]
+  apply congrArg truth
+  apply Bool.eq_iff_iff.mpr
+  simp only [beq_iff_eq,Int.ofNat_inj,UInt64.toNat_inj]
+
+private theorem ge (a b : UInt64) :
+    binary .ge (number a) (number b) = some (truth (b.toNat ≤ a.toNat)) := by
+  change some (truth (CType.u64.convert a.toNat ≥ CType.u64.convert b.toNat)) = _
+  simp [word_cast]
+
+private theorem gt (a b : UInt64) :
+    binary .gt (number a) (number b) = some (truth (b.toNat < a.toNat)) := by
+  change some (truth (CType.u64.convert a.toNat > CType.u64.convert b.toNat)) = _
+  simp [word_cast]
+
+theorem order (hx : WordVal get x a) (hy : WordVal get y b) :
+    Eval get (.binary .add (.binary .ge x y) (.binary .gt x y)) .int ((IR.Bin.order.eval a b).toNat) := by
+  have g := (eval_binary .ge hx hy).trans (ge a b)
+  have h := (eval_binary .gt hx hy).trans (gt a b)
+  unfold Eval
+  rw [eval_binary .add g h]
+  simp only [IR.Bin.eval, UInt64.lt_iff_toNat_lt, beq_iff_eq, ← UInt64.toNat_inj]
+  by_cases less : a.toNat < b.toNat
+  · have no : ¬ b.toNat ≤ a.toNat := by omega
+    have lt : ¬ b.toNat < a.toNat := by omega
+    simp only [less,no,lt,decide_false,↓reduceIte]
+    rfl
+  by_cases eq : a.toNat = b.toNat
+  · simp only [eq,Nat.lt_irrefl,Nat.le_refl,decide_true,decide_false,↓reduceIte]
+    rfl
+  · have yes : b.toNat ≤ a.toNat := by omega
+    have lt : b.toNat < a.toNat := by omega
+    simp only [less,eq,yes,lt,decide_true,↓reduceIte]
+    rfl
+
+theorem eval_masked (hy : WordVal get y b) :
+    WordVal get (ScalarC.Workers.masked y) (b % 64) :=
+  (eval_binary .band hy (show Eval get (.literal .int 63) .int 63 from rfl)).trans (mask b)
+
+theorem binary_exact (f : Bin) (hx : WordVal get x a) (hy : WordVal get y b) :
+    ∃ t, Eval get (ScalarC.Workers.wordBinary f x y) t (f.eval a b).toNat := by
+  cases f <;> simp only [ScalarC.Workers.wordBinary]
+  case order => exact ⟨.int,order hx hy⟩
+  case mulHi => exact ⟨.u64,Product.high (Product.full hx hy)⟩
+  case ashr w => exact ⟨.u64,Shift.word w hx hy⟩
+  case lanes op w =>
+    refine ⟨.u64,?_⟩
+    unfold Eval
+    rw [Expr.eval,hx,hy]
+    simp [Packed.invoke,intWord_nat,IR.Bin.eval]
+  case shl => exact ⟨.u64,(eval_binary .shl hx (eval_masked hy)).trans (shl a b)⟩
+  case shr => exact ⟨.u64,(eval_binary .shr hx (eval_masked hy)).trans (shr a b)⟩
+  all_goals refine ⟨.u64,(eval_binary _ hx hy).trans ?_⟩
+  case add => exact add a b
+  case sub => exact sub a b
+  case mul => exact mul a b
+  case band => exact band a b
+  case bor => exact bor a b
+  case xor => exact xor a b
+
+end ViveProofs.Renderer.Words

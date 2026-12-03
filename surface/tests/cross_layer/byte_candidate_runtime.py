@@ -132,7 +132,7 @@ def main():
         run('lean-version', [lake, 'env', 'lean', '--version'], cwd=ROOT / 'core')
         providers = {}
         provider_paths = {**{name: ROOT / path for name, path in candidate['providers'].items()},
-            'resource-identity': HERE / identity['provider'], 'av1': ROOT / 'ports/ffmpeg/av1_obu/header.vive'}
+            'resource-identity': HERE / identity['provider'], 'av1': FAMILY / 'av1/header.vive'}
         for name, path in provider_paths.items():
             admit(name + '-provider', path)
             interface = json.loads(run(name + '-query', [core / 'declarations', path]))

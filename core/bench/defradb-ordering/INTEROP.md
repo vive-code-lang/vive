@@ -1,6 +1,6 @@
 # Borrowed ordering experiment
 
-Start with [direct Rust host data](#direct-rust-host-data) to see how the port borrows planner fields. The earlier sections follow the prepared-token experiment from its representation to its recorded timings. [Packed-input pilot](README.md) · [Current port](../../../ports/defradb/README.md)
+Start with [direct Rust host data](#direct-rust-host-data) to see how the port borrows planner fields. The earlier sections follow the prepared-token experiment from its representation to its recorded timings. [Packed-input pilot](README.md) · [Current port](https://github.com/vive-code-lang/defradb)
 
 The first pilot spends most of its time rebuilding a name map and packed
 buffer, then copying that buffer into Core-owned memory. This iteration moves
@@ -117,9 +117,11 @@ shared reference. The supplied DefraDB bindings are direct field projections;
 the compiler does not establish this property for arbitrary host code.
 There is no new Lean proof of native correspondence or general Rust ABI layout.
 
-From `core/`, build and use the compiler entry point:
+From the repository root, fetch the pinned DefraDB sources, then export the checked ordering worker.
 
 ```sh
+./benchmarks/bench inputs defradb
+cd core
 lake build nativeC
 tools/rust_host.py export ../ports/defradb/index_order_prefix/ordering.vive ordering_host > generated.rs
 ```

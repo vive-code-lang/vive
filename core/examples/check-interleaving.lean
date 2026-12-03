@@ -3,8 +3,30 @@ import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Reference.Interleaving.Projected
 import Vive.Core.Reference.Interleaving.UnwindProof
+import Vive.Core.Reference.Interleaving.Waiting
+import Vive.Core.Reference.Interleaving.Authority.Service
+import Vive.Core.Reference.Interleaving.Authority.Check
 
 open Vive.Core Vive.Core.Reference
+
+private def serviceStart (text : String) : Result (Checked × Scheduler.Task × Scheduler.World) := do
+  let loaded ← Vive.Compiler.fromSource text
+  let (graph,_) ← loaded.prepareRoots "main"
+  let (caller,grants) ← Vive.Compiler.Service.entry graph
+  let (task,world) := Interleaving.Authority.boot caller (Array.replicate caller.decl.args.length none) grants {} 17
+  let .ok _ := Interleaving.Authority.certify graph | throw "service lacks a grant plan"
+  return (graph,task,world)
+
+private def stranded : Result Unit := do
+  let (graph,task,world) ← serviceStart (include_str "../design/protocol-obligations/fifo-progress/stranded-join.vive")
+  for (turns,policy) in [(9,({} : RunPolicy)),(7,{denyAttempt := some 0})] do
+    if (Interleaving.Waiting.exhibit graph {} policy task world (List.range (turns-1))).isOk then
+      throw "the last sibling still has a return instruction"
+    let _ ← Interleaving.Waiting.exhibit graph {} policy task world (List.range turns)
+  let (stream,task,world) ← serviceStart (include_str "../bench/native/channel-stream.vive")
+  let (launched,shared) ← Interleaving.Schedule.run stream {} {} task world (List.range 3)
+  unless Interleaving.Waiting.blocked {} shared.protocols launched 1 && !Interleaving.Waiting.stalled {} shared.protocols launched do
+    throw "the receiver should wait while the sender remains runnable"
 
 private def results := include_str "../std/tests/sync/results.vive"
 
@@ -111,8 +133,7 @@ private def recursive : Result Unit := do
   unless (← readArg slots (.reg 6)) == 2 && world.memory.regions[0]!.data == #[1,2,0x33,0x44] do
     throw "nested refusal disturbed its sibling"
 
-private def objects : Result Unit := do
-  let declarations ← Vive.Compiler.fromSource (include_str "../tests/integration/object_views/access.vive")
+private def objects (declarations : Checked) : Result Unit := do
   let (p,_) ← declarations.prepareRoots "replace"
   hosted p "replace"
   let (increment,_) ← declarations.prepareRoots "increment"
@@ -174,7 +195,7 @@ private def unwind (graph : Checked) : Result Unit := do
 
 private def exercise : Result Unit := do
   recursive
-  objects
+  stranded
   visitor
   let copies := include_str "../bench/optimizer/copy/moved.vive"
   bankExample copies {branch := false} true [(4,3)] #[0,1]
@@ -191,6 +212,11 @@ private def exercise : Result Unit := do
     unless (← readArg slots (.reg 1)) == 713 && m.held == 0 && m.released == #[0] && slots[2]!.isNone do
       throw "channel receive or nested worker release failed"
   hosted (← Vive.Compiler.fromSource (include_str "handoff.vive")) "main"
+  let forced ← Vive.Compiler.fromSource (include_str "../bench/native/idle-failure.vive")
+  whole forced "main"
+  let (true,out,_) ← run forced "main" #[none,none] {} false none | throw "unconditional launch refused"
+  unless (← readArg out (.reg 0)) == 15 && (← readArg out (.reg 1)) == 25 do
+    throw "unconditional join lost work on a sibling refusal"
   let p ← Vive.Compiler.fromSource results
   for q in ["outcomes","sum_byte","sum_point"] do whole p q
   site p "outcomes"
@@ -263,5 +289,6 @@ private def exercise : Result Unit := do
         throw "disjoint writes or partial refusal changed the wrong bytes"
 
 #eval show IO Unit from do
+  IO.ofExcept (objects (← Vive.Compiler.load "tests/integration/object_views/access.vive"))
   IO.ofExcept exercise
   IO.ofExcept (unwind (← Vive.Compiler.load "examples/joined-sibling-fault-receiver/joined.vive"))

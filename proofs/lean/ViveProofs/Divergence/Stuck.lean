@@ -82,19 +82,26 @@ private theorem simulateBlocked (forward : Alignment.Certificate p q root)
 /-- Bidirectional validation preserves where a finite run can get stuck.
     The pending operation, entire preceding action trace, live slots, saved
     arguments, memory and provider state agree. -/
-theorem blockedTrace_iff {v : Selection.Validation src linked graph named root}
-    (cert : Whole.Certificate catalog v)
-    (source : cert.meaning.findProc? root = some a) (selected : graph.findProc? root = some b) :
-    BlockedTrace cert.meaning policy oracle (.next (frame a args) [] m) host trace after final pending ↔
-      BlockedTrace graph policy oracle (.next (frame b args) [] m) host trace after final pending := by
-  obtain ⟨here,there,eq⟩ := pairedEntry cert source selected args
+theorem aligned_blocked_iff (forward : Alignment.Certificate p q root) (backward : Alignment.Certificate q p root)
+    (local_ : (q.findProc? root).any (·.decl.nativeLeaf.isNone) = true)
+    (source : p.findProc? root = some a) (selected : q.findProc? root = some b) :
+    BlockedTrace p policy oracle (.next (frame a args) [] m) host trace after final pending ↔
+      BlockedTrace q policy oracle (.next (frame b args) [] m) host trace after final pending := by
+  obtain ⟨here,there,eq⟩ := alignedEntry forward backward local_ source selected args
   unfold frame
   rw [eq]
   constructor
   · rintro ⟨_,path,rfl,blocked⟩
-    exact simulateBlocked cert.forward cert.backward path blocked here there .nil .nil (n := 0) rfl
+    exact simulateBlocked forward backward path blocked here there .nil .nil (n := 0) rfl
   · rintro ⟨_,path,rfl,blocked⟩
-    exact simulateBlocked cert.backward cert.forward path blocked there here .nil .nil (n := 0) rfl
+    exact simulateBlocked backward forward path blocked there here .nil .nil (n := 0) rfl
+
+theorem blockedTrace_iff {v : Selection.Validation src linked graph named root}
+    (cert : Whole.Certificate catalog v)
+    (source : cert.meaning.findProc? root = some a) (selected : graph.findProc? root = some b) :
+    BlockedTrace cert.meaning policy oracle (.next (frame a args) [] m) host trace after final pending ↔
+      BlockedTrace graph policy oracle (.next (frame b args) [] m) host trace after final pending :=
+  aligned_blocked_iff cert.forward cert.backward v.local_ source selected
 
 private theorem canBlockOfPath (path : Surface.Path p policy oracle start host trace last final)
     (blocked : Blocked p policy oracle last final pending) (live : start = .next f ks m) :
@@ -121,11 +128,18 @@ theorem canBlock_iff_trace :
   · rintro ⟨_,_,_,_,_,path,_,blocked⟩
     exact canBlockOfPath path blocked rfl
 
+theorem aligned_canBlock_iff (forward : Alignment.Certificate p q root) (backward : Alignment.Certificate q p root)
+    (local_ : (q.findProc? root).any (·.decl.nativeLeaf.isNone) = true)
+    (source : p.findProc? root = some a) (selected : q.findProc? root = some b) :
+    CanBlock p policy oracle (frame a args) [] m host ↔
+      CanBlock q policy oracle (frame b args) [] m host := by
+  simp only [canBlock_iff_trace, aligned_blocked_iff forward backward local_ source selected]
+
 theorem canBlock_iff {v : Selection.Validation src linked graph named root}
     (cert : Whole.Certificate catalog v)
     (source : cert.meaning.findProc? root = some a) (selected : graph.findProc? root = some b) :
     CanBlock cert.meaning policy oracle (frame a args) [] m host ↔
-      CanBlock graph policy oracle (frame b args) [] m host := by
-  simp only [canBlock_iff_trace, blockedTrace_iff cert source selected]
+      CanBlock graph policy oracle (frame b args) [] m host :=
+  aligned_canBlock_iff cert.forward cert.backward v.local_ source selected
 
 end ViveProofs.Divergence

@@ -1,0 +1,90 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Names
+import Vive.Compiler.Correspondence.Framed.PlaceSyntax
+import Vive.Surface.Frame.Closure
+
+/-! The lexical plan for a lifted frame keeps the visible candidates
+    and the modes requested while reading the child. Its signature is
+    computed from those facts and the written header. -/
+namespace Vive.Compiler.Correspondence.Framed
+open Surface.Frame.Closure (Capture)
+abbrev Receiver := Surface.Frame.Closure.Environment
+
+structure CapturePlan where
+  available : List Capture
+  uses : Requests
+
+def CapturePlan.selected (p : CapturePlan) : List Capture :=
+  p.available.filterMap fun c => p.uses.modes[c.name]?.map fun mode => {c with mode}
+
+/-- Every captured field has an enclosing place and a recorded use. -/
+theorem CapturePlan.selected_iff (p : CapturePlan) :
+    c ∈ p.selected ↔ ∃ original ∈ p.available,
+      ∃ mode, p.uses.modes[original.name]? = some mode ∧ c = {original with mode} := by
+  simp only [selected, List.mem_filterMap]
+  constructor
+  · rintro ⟨old, member, chosen⟩
+    cases got : p.uses.modes[old.name]? with
+    | none => simp [got] at chosen
+    | some m => exact ⟨old, member, m, got, by simpa [got] using chosen.symm⟩
+  · rintro ⟨old, member, m, got, rfl⟩
+    exact ⟨old, member, by simp [got]⟩
+
+def provenance (c : Capture) := (c.name, c.actual, c.ty)
+
+theorem CapturePlan.ordered (p : CapturePlan) :
+    p.selected.map provenance = (p.available.filter (fun c => p.uses.modes[c.name]?.isSome)).map provenance := by
+  rcases p with ⟨xs, uses⟩
+  unfold selected
+  induction xs with
+  | nil => rfl
+  | cons c cs ih =>
+    cases h : uses.modes[c.name]? <;> simp [h, provenance, ih]
+
+def captureFields (xs : List Capture) : List Source.Field :=
+  xs.map fun x => .slot {name := x.name, type := some x.ty, live := true}
+
+def readonlyPositions (xs : List Capture) (start : Nat) :=
+  xs.zipIdx.filterMap fun (x, i) => if x.mode == .read then some (start+i) else none
+
+/-- Production appends the live captured fields after the explicit
+    formals. Its readonly positions are precisely the shared captures. -/
+theorem signature_fields (sig : Source.Signature) (xs : List Capture) (env : Option Surface.Frame.Closure.Environment) :
+    let frame := Surface.Frame.Closure.signature sig xs env
+    frame.entry = sig.entry ++ captureFields xs ∧
+    frame.requiredReadOnly = sig.requiredReadOnly ++ readonlyPositions xs sig.formals.length :=
+  ⟨rfl, rfl⟩
+
+def exitAt (sig : Source.Signature) (ok : Bool) := if ok then sig.ok else sig.err
+
+def retainedAt (env : Option Receiver) (ok : Bool) (c : Capture) :=
+  env.any (fun e => e.retains (exitAt e.call.frame ok)) || c.mode != .take
+
+/-- The receiver's postcondition can retain a taken field. Inherited
+    exits keep their form exactly when every captured field survives. -/
+theorem signature_exit (sig : Source.Signature) (xs : List Capture) (env : Option Receiver) (ok : Bool) :
+    let old := exitAt sig ok
+    exitAt (Surface.Frame.Closure.signature sig xs env) ok =
+      if old.inheritEntry ∧ ∀ c ∈ xs, retainedAt env ok c then old
+      else ⟨false, old.tokens sig.entry ++ (xs.filter (retainedAt env ok)).map (·.name)⟩ := by
+  cases ok <;> simp [Surface.Frame.Closure.signature, exitAt, retainedAt, List.length_filter_eq_length_iff] <;> rfl
+
+theorem signature_modes (sig : Source.Signature) (xs : List Capture) (env : Option Receiver) :
+    (Surface.Frame.Closure.signature sig xs env).logical =
+      sig.logical.map fun l => {l with
+        edits := l.edits ++ (xs.filter (·.mode == .edit)).map (·.name)
+        consumed := l.consumed ++ (xs.filter (·.mode == .take)).map (·.name)} := rfl
+
+inductive FrameOrigin where
+  | authored
+  | lifted (header : Source.Signature) (captures : CapturePlan) (receiver : Option Receiver)
+  | adapter (receiver : Receiver)
+  | resident (assignment : ResidentSource) (row value : String)
+
+def FrameOrigin.signature (header : Source.Signature) : FrameOrigin → Source.Signature
+  | .authored => header
+  | .lifted written plan receiver => Surface.Frame.Closure.signature written plan.selected receiver
+  | .adapter receiver => {receiver.call.frame with member := none}
+  | .resident assignment row value => assignment.signature row value
+
+end Vive.Compiler.Correspondence.Framed

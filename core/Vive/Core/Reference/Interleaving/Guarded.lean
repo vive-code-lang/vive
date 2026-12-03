@@ -66,7 +66,8 @@ theorem Watch.machine {p : Checked} {k : Watch p.records} (authority : k.carries
   | @call name _ _ _ _ _ _ _ child site prepared callee _ =>
     have found : p.findProc? _ = some _ := Checked.findProc?_eq _ _ ▸ callee
     have target : Machine.findProc p name = .ok child := by rw [Machine.findProc,found]
-    obtain ⟨known,arity⟩ := body.call site target prepared
+    obtain ⟨known,inputs⟩ := body.call site target prepared
+    have arity := inputs.arity
     have child := has_rights grants known
     have granted := Watch.delegated authority.current (callRights grants registered site target) prepared
     refine ⟨⟨Watch.entry child arity granted,fun out after => ?_⟩,Watch.refl valid⟩
@@ -105,13 +106,7 @@ private theorem Watch.fork {p : Checked} {k : Watch p.records} {a : Activation} 
   intro xs ys first last
   let s := a.frame.slots
   let after := restoreArgs (moveArgs s gate.left.slots) gate.left.slots xs
-  have same : gather after gate.right = gather s gate.right := by
-    unfold gather
-    apply congrArg List.toArray
-    apply List.map_congr_left
-    intro i member
-    have unchanged := (ParallelReturn.sibling_captures gate s xs ys).1 i member
-    simp only [CallInventory.value_eq_join,after,unchanged]
+  have same : gather after gate.right = gather s gate.right := gather_right gate s xs
   change k.carries post a.frame.proc (restoreArgs (restoreArgs (moveArgs s _) _ xs) _ ys) a.stack
   rw [ParallelReturn.joined_slots]
   have middle := authority.rejoin (arm := gate.left) grants atGate ls left first

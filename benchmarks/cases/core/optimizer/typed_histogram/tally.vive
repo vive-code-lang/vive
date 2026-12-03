@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+record Histogram repr C total:word bins:array<word,48> derive copy forget
+
+fn tally(rows:mutview<Histogram>, samples:bytes)
+  for i in 0..samples.len
+    code = samples.u8[i]
+    channel = code >> 6
+    bin = code & 63
+    rows[channel].bins[bin] = rows[channel].bins[bin] +% 1
+    rows[channel].total = rows[channel].total +% 1

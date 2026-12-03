@@ -90,7 +90,7 @@ Each row below compares the published compiler with parent `d7065f4`. The indivi
 
 The 4,096-word late refusal was faster than its parent in 22 of 24 blocks, but still took 1.144 times the earlier pre-range compiler `8de2253` by paired median. At 65,536 mixed keys Rust took 3.054 ms and C++ 4.271 ms. The paired Vive ratios were 1.432 [1.416, 1.469] against Rust and 1.027 [1.003, 1.056] against C++. Compiling `stable_run` took 9.12 ms for the parent and 9.10 ms for the candidate. Across thirteen exports and programs, median paired wall-time ratios ranged from 0.980 to 1.026. [624 cold compiler observations](results/word-inputs/compile.tsv)
 
-Run these commands in `core/` with the three compilers built from the revisions above. The recorded runs used logical CPU 68, Clang 18 and rustc 1.88 on x86-64-v3. [Merge environment](results/word-inputs/merge-environment.json) · [Sort environment and symbols](results/word-inputs/sort-environment.json)
+Use `922da385` for the workload and its DefraDB inputs. Run these commands in its `core/` directory with the three compilers built from the revisions above. The recorded runs used logical CPU 68, Clang 18 and rustc 1.88 on x86-64-v3. [Merge environment](results/word-inputs/merge-environment.json) · [Sort environment and symbols](results/word-inputs/sort-environment.json)
 
 ```sh
 python3 bench/optimizer/value-ranges/measure_merge.py --pre "$PRE" --pre-revision 8de2253 \

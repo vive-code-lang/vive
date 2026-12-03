@@ -75,17 +75,17 @@ def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) := do
   | .buffer cap live | .reference (.buffer cap live) => return (cap, live)
   | _ => throw "reference: expected buffer"
 
-private def readSlice (slots : Slots) (i : Nat) : Result (Subarray Value) := do
+def readSlice (slots : Slots) (i : Nat) : Result (Subarray Value) := do
   let .slice values lo hi ← liveAt slots i | throw "reference: expected a slice"
   return values.toSubarray lo hi
 
-private def wordSliceValues (slots : Slots) (i : Nat) : Result (Array UInt64) := do
+def wordSliceValues (slots : Slots) (i : Nat) : Result (Array UInt64) := do
   let view ← readSlice slots i
-  view.toArray.mapM fun
-    | .word value => pure value
-    | _ => throw "reference: expected a word in the slice"
+  view.foldlM (init := Array.emptyWithCapacity view.size) fun words item => do
+    let .word value := item | throw "reference: expected a word in the slice"
+    return words.push value
 
-private def readCompact (slots : Slots) (i : Nat) : Result (Nat × Compaction Value) := do
+def readCompact (slots : Slots) (i : Nat) : Result (Nat × Compaction Value) := do
   let .compact cap state ← liveAt slots i | throw "reference: expected compaction cursor"
   return (cap, state)
 
@@ -129,7 +129,7 @@ def readLength (slots : Slots) (i : Nat) : Result Nat := do
   | .compact _ cursor | .reference (.compact _ cursor) => return cursor.pending.size
   | _ => throw "reference: expected owned storage"
 
-private def variantAt (slots : Slots) (i : Nat) (borrowed : Bool) : Result (Nat × List Value) := do
+def variantAt (slots : Slots) (i : Nat) (borrowed : Bool) : Result (Nat × List Value) := do
   let source ← liveAt slots i
   let value ← if borrowed then do
     let .reference target := source | throw "reference: expected borrowed variant"
@@ -227,7 +227,7 @@ def ByteView.wordAt (view : ByteView) (mem : Memory) (i : Nat) (layout : ByteLay
     value := value ||| (data[start+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
   return value
 
-private def equalViewValues (slots : Slots) (mem : Memory) (a b : Nat) : Result Bool := do
+def equalViewValues (slots : Slots) (mem : Memory) (a b : Nat) : Result Bool := do
   match ← liveAt slots a with
   | .byteView x =>
     let y ← readByteView slots b
@@ -244,13 +244,13 @@ def readFloat (slots : Slots) (p : IEEE.Precision) (i : Nat) : Result (IEEE.Raw 
   if same : q = p then return same ▸ bits
   throw s!"reference: expected {p.spelling} at slot {i}"
 
-private def readFields (root : Value) (path : List Nat) : Result Value :=
+def readFields (root : Value) (path : List Nat) : Result Value :=
   path.foldlM (init := root) fun record field => do
     let .record fields := record | throw "reference: expected a record"
     let some v := fields[field]? | throw "reference: invalid field"
     return v
 
-private def readRoot (slots : Slots) (src : Nat) (indirect : Bool) : Result Value := do
+def readRoot (slots : Slots) (src : Nat) (indirect : Bool) : Result Value := do
   let v ← liveAt slots src
   if indirect then
     match v with
@@ -336,7 +336,7 @@ theorem octetSearch_hit (hit : octetSearchIndex cells first stop needle reverse 
   · simp only [matchesOctet] at matched
     split at matched <;> simp_all
 
-private def hostResult (slots : Slots) (mem : Memory) (op : HostView.Op) : Result (Bool × Option Value) := do
+def hostResult (slots : Slots) (mem : Memory) (op : HostView.Op) : Result (Bool × Option Value) := do
   let text := fun i => do
     let view ← readByteView slots i
     let some bytes := mem.regions[view.region]? | throw "reference: unknown host text region"
@@ -353,7 +353,7 @@ private def hostResult (slots : Slots) (mem : Memory) (op : HostView.Op) : Resul
     return (true, some cells[first+i]!)
   | .textEq a b => return ((← text a) == (← text b), none)
 
-private def hostOp (slots : Slots) (mem : Memory) (op : HostView.Op) : Result Effect := do
+def hostOp (slots : Slots) (mem : Memory) (op : HostView.Op) : Result Effect := do
   let (ok,value) ← hostResult slots mem op
   let frame := match op.destination, value with
     | some dst, some v => slots.set! dst (some v)
@@ -367,10 +367,9 @@ def lendOctets (slots : Slots) (mem : Memory) (root : Nat) : Result (ByteView ×
     | .buffer _ xs | .reference (.buffer _ xs) => pure xs.toSubarray
     | .slice xs first stop => pure (xs.toSubarray first stop)
     | _ => throw "reference: expected dense octets"
-  let mut data := ByteArray.emptyWithCapacity cells.size
-  for cell in cells do
+  let data ← cells.foldlM (init := ByteArray.emptyWithCapacity cells.size) fun data cell => do
     let .octet x := cell | throw "reference: expected octet"
-    data := data.push x
+    return data.push x
   return (⟨mem.regions.size, 0, data.size⟩,{mem with regions := mem.regions.push data})
 
 def returnOctets (slots : Slots) (mem : Memory) (loan root : Nat) (edit : Bool) :
@@ -455,6 +454,13 @@ def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Eff
     let some child := parent.window start (n * layout.size) | return refused
     if n != 0 && child.start % layout.alignment != 0 then return refused
     return publish dst (.byteView {child with length := n})
+  | .project dst src idx projection =>
+    let view ← readByteView slots src
+    let i := (← readArg slots idx).toNat
+    if i ≥ view.length then return refused
+    let start := view.start + i * projection.parent.layout.size
+    if (readObject projection.parent mem.regions[view.region]! start).isNone then return refused
+    return publish dst (.byteView {view with start := start + projection.offset, length := projection.count})
   | .read dst src idx shape =>
     let view ← readByteView slots src
     let i := (← readArg slots idx).toNat
@@ -470,7 +476,7 @@ def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Eff
     return ⟨true,slots,{mem with regions := mem.regions.set! view.region bytes}⟩
 
 /-- References to an arena name a single memory entry, even in distinct worker frames. -/
-private def arena (slots : Slots) (place : Nat) : Result Nat := do
+def arena (slots : Slots) (place : Nat) : Result Nat := do
   match ← liveAt slots place with
   | .opaque _ id | .reference (.opaque _ id) => return id
   | _ => throw "reference: expected a destination arena"

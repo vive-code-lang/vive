@@ -1,9 +1,0 @@
---- a/libavcodec/vvc/thread.c
-+++ b/libavcodec/vvc/thread.c
-@@ -712,5 +712,5 @@
-     av_freep(&ft->rows);
-     av_freep(&ft->tasks);
--    av_freep(&ft);
-+    av_freep(&fc->ft);
- }
- 

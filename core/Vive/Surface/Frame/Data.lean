@@ -1,0 +1,64 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Syntax
+import Vive.Surface.Frame.Operands
+import Vive.Surface.Syntax.Lists
+import Lean.Data.Json.Parser
+
+/-! Physical directives and their braced rows. -/
+namespace Vive.Surface.Frame.Data
+
+def stringValue (t : Token) (raw : String) : Parse String := do
+  match (Lean.Json.parse raw).bind Lean.Json.getStr? with
+  | .ok s => return s
+  | .error _ => Surface.syntaxError t "expected a quoted string"
+
+def declarationLine (file : Option String) (at_ : Token) (words : List String) : Source.Line :=
+  ⟨at_.line,words,file,at_.column⟩
+
+def textWord (t : Token) (raw : String) : Parse String :=
+  if raw.startsWith "\"" then stringValue t raw else pure raw
+
+def fileImport (file : Option String) : Parse Source.Declaration := do
+  let head ← Surface.take
+  let t ← Surface.peek
+  let dep ← textWord t (← parseWord ["as",";"])
+  let alias ← if ← Surface.accept "as" then pure ["as",← parseWord [";"]] else pure []
+  Surface.expect ";"
+  return {header := declarationLine file head (["import",dep] ++ alias)}
+
+def operands (head : Token) (op : String) : Parse (List String) := do
+  let args ← parseArguments
+  match op,args with
+  | "import",[dep] => return [← textWord head dep]
+  | _,_ => return args
+
+def rowWords (t : Token) (op tag : String) (args : List String) : Parse (List String) := do
+  match op,tag,args with
+  | "table","row",xs => pure xs
+  | "asm","assembly",[line] => pure ["|",← stringValue t line]
+  | _,_,_ => pure (tag :: args)
+
+def row (file : Option String) (op : String) : Parse Source.Line := do
+  let t ← Surface.peek
+  let tag ← parseWord ["("]
+  let args ← parseArguments
+  Surface.expect ";"
+  return declarationLine file t (← rowWords t op tag args)
+
+def body (file : Option String) (op : String) : Parse (Array Source.Line) := do
+  if ← Surface.accept ";" then return #[]
+  Surface.expect "{"
+  let lines ← Surface.Parser.manyWhile (·.text != "}") (row file op)
+  Surface.expect "}"
+  return lines
+
+def dataDeclaration (file : Option String) (modifier : List String) : Parse Source.Declaration := do
+  let head ← Surface.peek
+  if head.text == "import" && (← Surface.peekAt 1).text != "(" then return ← fileImport file
+  let op ← parseWord ["("]
+  let args ← operands head op
+  let header := declarationLine file head (modifier ++ op :: args)
+  return {header, body := ← body file op}
+
+end Vive.Surface.Frame.Data
+

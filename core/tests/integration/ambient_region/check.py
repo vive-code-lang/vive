@@ -22,6 +22,7 @@ if __name__ == "__main__":
         integers = HERE / "integers.vive"
         subprocess.run([CORE / ".lake/build/bin/nativeC", "export-many", integers, work,
                         "integer_projection", "vive_integer_projection", "signed_samples", "vive_signed_samples",
+                        "less_row", "vive_less_row",
                         "--trust-foreign-module", integers], check=True)
         for flags in ([], ["-ffp-contract=off"]):
             program = work / "energy"

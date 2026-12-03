@@ -1,0 +1,65 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Propagation
+
+/-! A package worker inherits ABI requirements from its callees. Index
+    callers once and schedule a worker only when its requirements grow. -/
+namespace Vive.Compiler.Package
+open Propagation
+
+structure Dependencies (α : Type) where
+  empty : α
+  extend : α → α → Option α
+  sparse : Bool := true
+
+namespace Dependencies
+
+structure Row (α : Type) where
+  name : String
+  calls : List String
+  value : α
+
+structure Index (α : Type) where
+  callers : Table (List String) := {}
+  table : Table α := {}
+  pending : List String := []
+
+variable (d : Dependencies α)
+
+@[inline] def addCaller (name : String) (callers : Table (List String)) (callee : String) :=
+  callers.alter callee fun old => some (name :: old.getD [])
+
+@[inline] def add [BEq α] (index : Index α) (row : Row α) : Index α :=
+  let active := row.value != d.empty
+  { callers := row.calls.foldl (addCaller row.name) index.callers
+    table := if active || !d.sparse then index.table.insert row.name row.value else index.table
+    pending := if active then row.name :: index.pending else index.pending }
+
+@[inline] def flow (callers : Table (List String)) : Propagation α :=
+  { empty := d.empty, targets := (callers.getD · []), extend := fun _ => d.extend }
+
+def solve (index : Index α) :=
+  (d.flow index.callers).solve index.table index.pending
+
+@[inline] def analyze [BEq α] (workers : List σ) (describe : σ → Row α) :=
+  d.solve (workers.foldl (fun index w => d.add index (describe w)) {})
+
+@[inline] def analyzeM [BEq α] (workers : List σ) (describe : σ → Except String (Row α)) :
+    Except String (Table α) := do
+  let index ← workers.foldlM (fun index w => return d.add index (← describe w)) {}
+  return d.solve index
+
+def flags : Dependencies Nat where
+  empty := 0
+  sparse := false
+  extend prior offer :=
+    let next := prior ||| offer
+    if next == prior then none else some next
+
+def names : Dependencies (List String) where
+  empty := []
+  extend prior offer :=
+    let extra := offer.filter (!prior.contains ·)
+    if extra.isEmpty then none else some (extra ++ prior)
+
+end Dependencies
+end Vive.Compiler.Package

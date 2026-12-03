@@ -46,6 +46,15 @@ private def gather (banks : Array System.Row) (actuals : List Nat) :=
 private def restore (banks : Array System.Row) (actuals : List Nat) (returned : Array System.Row) :=
   actuals.zipIdx.foldl (fun (bs : Array System.Row) (i,j) => bs.set! i returned[j]!) banks
 
+theorem gather_size (banks : Array System.Row) (xs : List Nat) : (gather banks xs).size = xs.length := by
+  simp [gather]
+
+theorem restore_size (banks returned : Array System.Row) (xs : List Nat) :
+    (restore banks xs returned).size = banks.size :=
+  xs.zipIdx.foldlRecOn (motive := fun bs : Array System.Row => bs.size = banks.size) _ rfl fun _ h pair _ => by
+    cases pair
+    simpa [Array.set!_eq_setIfInBounds] using h
+
 def physical (slots : Slots) (banks : Array System.Row) : System.State :=
   banks.toList.zipIdx.map fun (bank,i) =>
     match slots[i]! with
@@ -224,20 +233,30 @@ structure Outcome where
   banks : Array System.Row
   protocols : Standard.Shared 3
 
+/-- Initialize the root and its private banks in the caller's store. -/
+@[inline] def boot (root : CheckedProc) (args : Slots) (grants : Vive.Runtime.Service.Grants)
+    (memory : Memory) (id : Nat) : Task × World :=
+  let (banks,start) := privateBanks {protocols := grants.shared, memory} (System.initial args.size).toArray root.decl.locals.length
+  (.active {frame := Machine.frame root args, held := grants.initial id, banks},start)
+
+/-- Assemble the root's receipt using the release history of the final store. -/
+@[inline] def report (stop : Machine.Stop) (held : Standard.Local) (returned : Array System.Row)
+    (world : World) : Outcome :=
+  let receipts := world.memory.released.foldl (fun (byBank : Std.HashMap Nat (List Nat)) id =>
+    match world.allocations[id]? with
+    | some (bank,epoch) => byBank.alter bank (fun epochs => some (epoch :: epochs.getD []))
+    | none => byBank) {}
+  let rows := returned.map fun row => {row with receipts := receipts[row.bank]?.getD []}
+  ⟨stop,world.memory,held,rows,world.protocols⟩
+
 def execute (graph : Core.Checked) (root : CheckedProc) (args : Slots) (grants : Vive.Runtime.Service.Grants)
     (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (fuel : Nat) (memory : Memory) : Frontend.Result Outcome := do
-  let frame := Core.Reference.Machine.frame root args
-  let (banks,start) := privateBanks {protocols := grants.shared, memory} (System.initial args.size).toArray root.decl.locals.length
-  let mut task := Task.active {frame, held := grants.initial 17, banks}
+  let (initial,start) := boot root args grants memory 17
+  let mut task := initial
   let mut world := start
   for tick in [:fuel+1] do
     if let .returned stop held returned := task then
-      let receipts := world.memory.released.foldl (fun (byBank : Std.HashMap Nat (List Nat)) id =>
-        match world.allocations[id]? with
-        | some (bank,epoch) => byBank.alter bank (fun epochs => some (epoch :: epochs.getD []))
-        | none => byBank) {}
-      let rows := returned.map fun row => {row with receipts := receipts[row.bank]?.getD []}
-      return ⟨stop,world.memory,held,rows,world.protocols⟩
+      return report stop held returned world
     if tick == fuel then break
     let (next,updated) ← step graph cfg policy tick world task
     task := next

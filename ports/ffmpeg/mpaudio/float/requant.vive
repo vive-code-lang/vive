@@ -1,3 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-# FFmpeg 8.1.1 MPEG Layer III requantization, libavcodec/mpegaudiodec_template.c.
-import ../requant.vive

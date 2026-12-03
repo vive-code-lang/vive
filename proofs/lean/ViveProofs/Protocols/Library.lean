@@ -1,0 +1,56 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Protocols.Reference.Source
+import Vive.Core.Reference.Library.Protocols
+import Vive.Compiler.Inspect
+
+/-! Capture a concrete protocol instance after source checking and
+    monomorphization. The selected body can be an entry or a library
+    method reached from that entry. -/
+namespace ViveProofs.Protocols.Library
+
+open Vive.Core
+
+abbrev Contract := Checked → CheckedProc → Type
+
+structure Body (files : Vive.Source.Files) (root name : String)
+    (kind : Contract := Vive.Core.Reference.Library.Protocols.Instance) where
+  program : Checked
+  compiled : ViveProofs.Protocols.Reference.graph files root = .ok program
+  proc : CheckedProc
+  found : program.findProc? name = some proc
+  protocol : kind program proc
+
+private def capture {kind : Contract} (assess : ∀ p q, Option (Result (kind p q)))
+    (files : Vive.Source.Files) (root name : String) : Result (Body files root name kind) :=
+  match loaded : ViveProofs.Protocols.Reference.graph files root with
+  | .error reason => .error reason
+  | .ok p => match found : p.findProc? name with
+    | none => .error s!"'{name}' is outside the selected graph"
+    | some q => do
+      let some result := assess p q
+        | throw s!"no library protocol for '{q.decl.sourceName}'"
+      return ⟨p,loaded,q,found,← result⟩
+
+def select := capture Vive.Core.Reference.Library.Protocols.assess
+
+def taskClaim := capture (kind := Vive.Core.Reference.Library.TaskGroup.Claim.Certificate) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Claim.certify? p q).map .ok
+
+def taskLane := capture (kind := Vive.Core.Reference.Library.TaskGroup.Lane.Certificate) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Lane.certify? p q).map .ok
+
+def sharedNew := capture Vive.Core.Reference.Library.SharedCell.Creation.assess
+
+def sharedCell := capture Vive.Core.Reference.Library.SharedCell.assess
+
+abbrev VerifiedEdit (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.SharedCell.Edit.Certificate (Vive.Compiler.Inspect.declarations p) p q
+
+def sharedEdit := capture (kind := VerifiedEdit) fun p q =>
+  (Vive.Core.Reference.Library.SharedCell.Edit.certify? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
+theorem Body.behavior (b : Body files root name) :
+    Vive.Core.Reference.Library.Dialogue.Implements b.program b.proc b.protocol.inputs b.protocol.script :=
+  b.protocol.behavior
+
+end ViveProofs.Protocols.Library

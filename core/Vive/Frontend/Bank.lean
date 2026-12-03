@@ -10,14 +10,16 @@ def wordArg (names : List String) (token : String) : Result Vive.Core.IR.Arg := 
     return .lit n.toUInt64
   return .reg (← nameIndex "slot" token names)
 
-private def natLiteral (token : String) : Result Nat :=
+namespace ViewSyntax
+
+def natLiteral (token : String) : Result Nat :=
   token.toNat?.elim (.error s!"expected a natural literal, found '{token}'") .ok
 
-private def symbol (expected : String) : List String → Result (List String)
+def symbol (expected : String) : List String → Result (List String)
   | t :: rest => if t == expected then .ok rest else .error s!"expected '{expected}', found '{t}'"
   | [] => .error s!"expected '{expected}'"
 
-private def loan : List String → Result (Memory.Loan × List String)
+def loan : List String → Result (Memory.Loan × List String)
   | "(" :: mode :: lo :: size :: rest => do
     let access ← match mode with
       | "read" => pure Memory.Mode.read | "write" => pure Memory.Mode.write
@@ -27,7 +29,7 @@ private def loan : List String → Result (Memory.Loan × List String)
 
 /-- A scoped view embeds the existing finite loan language. Parentheses mark the
     two children of a sequence or fork. Access indices are relative to their loan. -/
-private def readView : Nat → List String → Result (Memory.Program × List String)
+def readView : Nat → List String → Result (Memory.Program × List String)
   | 0, _ => .error "incomplete view body"
   | _ + 1, "skip" :: rest => .ok (.skip, rest)
   | _ + 1, "load" :: i :: rest => do return (.access ⟨← natLiteral i, .load⟩, rest)
@@ -45,6 +47,8 @@ private def readView : Nat → List String → Result (Memory.Program × List St
     return (.fork a left b right, ← symbol ")" afterRight)
   | _, _ => .error "expected skip, load, store, seq, or fork in a view"
 
+end ViewSyntax
+
 def bankOperation (locals : List String) (words : List String) : Result Vive.Core.IR.Bank := do
   let slot := fun s => nameIndex "slot" s locals
   let value := wordArg locals
@@ -55,7 +59,7 @@ def bankOperation (locals : List String) (words : List String) : Result Vive.Cor
   | ["save", backing, v] => return .save (← slot backing) (← value v)
   | ["restore", dst, backing] => return .restore (← slot dst) (← slot backing)
   | "views" :: owner :: tokens =>
-    let (body, rest) ← readView tokens.length tokens
+    let (body, rest) ← ViewSyntax.readView tokens.length tokens
     unless rest.isEmpty do throw s!"unexpected text after view: {String.intercalate " " rest}"
     return .views (← slot owner) body
   | _ => throw s!"unknown instruction or wrong operands: '{String.intercalate " " words}'"

@@ -37,14 +37,17 @@ private structure View where
   arithmetic : Optimizer.ArithmeticRegion.Assessment
   intervalStores : List Ty := []
 
+private def workerViews (plan : Native.SelectedWorkers) (goal : Goal) : List View :=
+  plan.workers.flatMap fun w =>
+    (w.loopSelections goal).map fun (profile,s) => ⟨w.toProcedure,profile,s,w.admittedByteLoans,w.arithmetic,w.layout.runStores⟩
+
 private def views (program graph : Checked) (r : Request) (policy : PolicyFile) (options : Optimizer.Options) : Result (List View) := do
   checkForeignOrigins graph r.trusted
   let entry ← Native.prepareCallable graph r.root "vive_loop_entry" false false policy options
   let tables := PreparedTables.forExports program false
   let kernels := tables.mapSuccess LinearByteFold.Analysis.ofWords
   let plan := entry.lowering.planWorkers (tables.words entry.lowering.graph) kernels.find?
-  return plan.workers.flatMap fun w =>
-    (w.loopSelections r.goal).map fun (profile,s) => ⟨w.toProcedure,profile,s,w.admittedByteLoans,w.arithmetic,w.layout.runStores⟩
+  return workerViews plan r.goal
 
 private def describe (view : View) (o : Offer view.worker.proc view.worker.storedWords) : Report.Recipe := Id.run do
   let w := view.worker
@@ -127,10 +130,16 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         s!"{window t.source} and {window t.destination} cover the prefix",
         "the final lap runs in source order with the live backing and scalar outputs"])
     let fitted := v.fittedMap || v.fittedReduction
-    let mut guards := [if fitted then "nonempty fitted prefix" else s!"at least {o.cost.lanes} complete lanes"] ++
+    let minimum := v.compactionWidth?.getD (if fitted then 1 else o.cost.lanes)
+    let minimum := ((Vive.Core.Native.LoopLanes.maskReduction? v).map Prod.fst).getD minimum
+    let mut guards := [if fitted && minimum == 1 then "nonempty fitted prefix" else s!"at least {minimum} complete lanes"] ++
       v.spans.map (fun span => s!"{window span} covers the prefix")
-    let laneOutput := Report.LaneOutput.ofPlan? v view.admittedByteLoans
-    if let some output := laneOutput then guards := guards ++ output.guards slot
+    let laneOutputs := Report.LaneOutput.ofPlan v view.admittedByteLoans
+    for output in laneOutputs do guards := guards ++ output.guards slot
+    if v.body.ambient then
+      guards := guards ++ ["the caller's floating controls allow grouped arithmetic"]
+      if v.body.ambientEffects.mayRefuse then
+        guards := guards ++ [s!"all unsigned truncations have nonnegative encodings below 2^63, otherwise restore floating status and resume at ^{v.header} before writing the group"]
     if !fitted && !v.body.tests.isEmpty then
       guards := guards ++ [s!"all {v.body.tests.size} checked predicate(s) pass in every lane before committing, otherwise resume at ^{v.header}"]
     let label := if v.fittedMap then
@@ -139,7 +148,7 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         else "fitted strided map"
       else if v.fittedReduction then "fitted reduction"
       else if v.reductions.isEmpty then "grouped lanes" else "grouped reduction"
-    return {label, guards := some guards, laneOutput}
+    return {label, guards := some guards, laneOutputs}
   | .channels p =>
     return recipe s!"independent channels ({p.bits}-bit arithmetic, {p.carried.size} carried values)"
       (some ["whole fitted samples, identical or disjoint view windows, scalar continuation for remaining channels"])
@@ -160,8 +169,12 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
   | .lap (.fitted v) =>
     let bound := arg v.limit
     let remaining := s!"({bound} - {slot v.index})"
-    let needs := (v.fields.map (·.need)).eraseDups.flatMap fun need => match need with
+    let needs := v.needs.flatMap fun need => match need with
+      | .series owner start width pitch rows =>
+        [s!"{arg rows} nonempty windows in {slot owner} fit from {arg start}, width {arg width}, pitch {arg pitch}"]
       | .extent owner bytes => [s!"extent({slot owner}) >= {bytes}"]
+      | .product owner width limit stride =>
+        [s!"({arg limit} - 1) * {arg stride} + {width} <= extent({slot owner})"]
       | .cursor owner i stride => [s!"{slot i} <= extent({slot owner})",
           s!"{remaining} <= (extent({slot owner}) - {slot i}) / {stride}"]
     let rows := v.rows.toList.flatMap fun row => row.needs.map fun need =>
@@ -213,6 +226,29 @@ private def failure (r : Request) (status diagnostic : String) (details : List (
   else IO.eprintln diagnostic
   return 1
 
+private def profileJSON (v : View) (source : Option String) : JsonOutput.Value :=
+  object [
+    ("profile", encode v.profile), ("source",encode source),
+    ("intervalStores",encode (v.intervalStores.map Ty.spelling)),
+    ("ownerInitializers",encode ((v.worker.freshOwners.toList.mergeSort (fun a b => a.1 ≤ b.1)).map fun (pc,ranges) =>
+      object [("pc",encode pc),("zeroRanges",encode (ranges.map fun (r : Nat × Nat) => [r.1,r.2]))])),
+    ("callSpecialization", object ((v.worker.callContext.map fun c => [
+      ("inputs",encode (c.arguments.map fun (i,n) => [i,n.toNat])),("sites",encode c.sites),
+      ("originalWork",encode c.originalWork),("residualWork",encode c.residualWork)]).getD [])),
+    ("arithmeticRegion",arithmeticJSON v),
+    ("baseWordTests",encode (v.worker.loops.wordTests.toList.mergeSort (· < ·))),
+    ("baseAccessFacts",accessFacts v.worker), ("storageFacts",storageFacts v.worker),
+    ("affineAssessments",Report.affineJSON v.worker.loops.affineAssessments.get),
+    ("plan", Report.json v.worker.proc v.worker.loops.info
+      (factLookup v.worker) v.selection (describe v))]
+
+/-- Inspect the selected frames of one lowered package unit. -/
+def packageProfiles (plan : Native.SelectedWorkers) : List JsonOutput.Value :=
+  ([.speed, .size] : List Goal).flatMap fun goal =>
+    (workerViews plan goal).filterMap fun v =>
+      if v.worker.loops.info.regions.isEmpty then none
+      else some (profileJSON v (some v.worker.proc.decl.sourceName))
+
 def runChecked (program : Checked) (r : Request) (options : Optimizer.Options := {})
     (write : String → IO Unit := IO.println) : IO UInt32 := do
   let trusted ← try r.trusted.mapM fun (file : String) => do
@@ -248,20 +284,7 @@ def runChecked (program : Checked) (r : Request) (options : Optimizer.Options :=
         let names := instances.map fun symbol => ((source symbol).map spelled).getD symbol
         return ← failure r "missing-instance" s!"'{n}' is absent from export root '{r.root}'. Prepared instances: {String.intercalate ", " names}" details
     if r.json then
-      let profiles := rows.map fun v => object [
-        ("profile", encode v.profile), ("source",encode ((source v.worker.proc.decl.name).map spelled)),
-        ("intervalStores",encode (v.intervalStores.map Ty.spelling)),
-        ("ownerInitializers",encode ((v.worker.freshOwners.toList.mergeSort (fun a b => a.1 ≤ b.1)).map fun (pc,ranges) =>
-          object [("pc",encode pc),("zeroRanges",encode (ranges.map fun (r : Nat × Nat) => [r.1,r.2]))])),
-        ("callSpecialization", object ((v.worker.callContext.map fun c => [
-          ("inputs",encode (c.arguments.map fun (i,n) => [i,n.toNat])),("sites",encode c.sites),
-          ("originalWork",encode c.originalWork),("residualWork",encode c.residualWork)]).getD [])),
-        ("arithmeticRegion",arithmeticJSON v),
-        ("baseWordTests",encode (v.worker.loops.wordTests.toList.mergeSort (· < ·))),
-        ("baseAccessFacts",accessFacts v.worker), ("storageFacts",storageFacts v.worker),
-        ("affineAssessments",Report.affineJSON v.worker.loops.affineAssessments.get),
-        ("plan", Report.json v.worker.proc v.worker.loops.info
-          (factLookup v.worker) v.selection (describe v))]
+      let profiles := rows.map fun v => profileJSON v ((source v.worker.proc.decl.name).map spelled)
       write (envelope r "ok" (("profiles",encode profiles) :: details)).compress
     else
       write s!"C export {r.root}, {Report.name r.goal}"
@@ -291,5 +314,10 @@ def runChecked (program : Checked) (r : Request) (options : Optimizer.Options :=
 def run (path : String) (r : Request) : IO UInt32 := do
   let program ← try load path catch e => return ← failure r "input-error" (toString e)
   runChecked program r
+
+def command (args : List String) : IO UInt32 := do
+  let path :: root :: options := args | IO.eprintln usage; return 2
+  let some r := parse {root} options | IO.eprintln usage; return 2
+  run path r
 
 end Vive.Compiler.LoopReport

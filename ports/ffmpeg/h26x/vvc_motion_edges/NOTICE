@@ -1,5 +1,0 @@
-The motion-compensation edge geometry derives from FFmpeg 8.1.1,
-libavcodec/vvc/inter.c, revision 239f2c733de417201d7ad3b3b8b0d9b63285b2b1.
-Copyright (c) 2022 Nuo Mi and the FFmpeg contributors. The port is licensed
-under the GNU Lesser General Public License, version 2.1 or later.
-See FFmpeg COPYING.LGPLv2.1.
