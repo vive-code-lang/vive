@@ -58,6 +58,16 @@ def edges (left right : Checked) (a b : CheckedProc) (pc : Nat × Nat) :
     return []
   | none => throw (error ())
 
+theorem edges_congr {a : CheckedProc} {pc : Nat × Nat} (flags : ∀ op y z, a.code[pc.1]? = some (.step op y z) → refusal p q op = refusal p' q' op) :
+    edges p q a b pc = edges p' q' a b pc := by
+  unfold edges
+  cases hit : a.code[pc.1]? with
+  | none => rfl
+  | some ins =>
+    cases ins <;> try rfl
+    have same := flags _ _ _ hit
+    simp only [branches, same]
+
 abbrev Point (p q : Checked) (a b : CheckedProc) (i j : Nat) :=
   Reach [(0,0)] (edges p q a b) (i,j)
 

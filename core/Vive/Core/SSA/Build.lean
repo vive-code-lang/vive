@@ -347,13 +347,15 @@ def CheckedProc.withCode (p : CheckedProc) (code : Array Instr)
 
 /-- Targets that do not execute ISA instructions take the unchanged refusal
     exit. Native optimization keeps the original opaque effect boundary. -/
+def CheckedProc.declineAssembly (proc : CheckedProc) : CheckedProc :=
+  match proc.decl.nativeLeaf with
+  | some (.assembly _) =>
+    let decl := {proc.decl with nativeLeaf := none}
+    let live := decl.args.zipIdx.foldl (fun mask (s,i) => if s.live then mask ||| (1 <<< i) else mask) (0 : Nat)
+    CheckedProc.ofCode decl #[.ret false] #[[]] #[live] proc.graph.calls
+  | _ => proc
+
 def Checked.declineAssembly (p : Checked) : Checked :=
-  {p with procs := p.procs.map fun proc =>
-    match proc.decl.nativeLeaf with
-    | some (.assembly _) =>
-      let decl := {proc.decl with nativeLeaf := none}
-      let live := decl.args.zipIdx.foldl (fun mask (s,i) => if s.live then mask ||| (1 <<< i) else mask) (0 : Nat)
-      CheckedProc.ofCode decl #[.ret false] #[[]] #[live] proc.graph.calls
-    | _ => proc}
+  {p with procs := p.procs.map CheckedProc.declineAssembly}
 
 end Vive.Core

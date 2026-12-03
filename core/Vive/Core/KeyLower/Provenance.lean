@@ -63,13 +63,38 @@ theorem lowerKeys_interned (done : lowerKeys p name = .ok graph) : ByteLiterals.
   obtain ⟨_, _, _, _, _, checked, scope⟩ := KeyLower.lowerKeys_build done
   exact scope.interned (KeyLower.ConcreteImage.recheck_interned checked)
 
-theorem lowerKeys_method_parameter (done : lowerKeys p name = .ok graph) (member : q ∈ graph.procs)
-    (leaf : q.decl.nativeLeaf = none) (method : q.decl.isMethod) : q.decl.params.isEmpty = false := by
-  obtain ⟨_, _, _, _, _, checked, scope⟩ := KeyLower.lowerKeys_build done
+theorem KeyLower.Pruned.method_parameter {image : KeyLower.ConcreteImage}
+    (scope : KeyLower.Pruned raw graph) (checked : image.recheck = .ok raw)
+    (member : q ∈ graph.procs) (leaf : q.decl.nativeLeaf = none) (method : q.decl.isMethod) :
+    q.decl.params.isEmpty = false := by
   obtain ⟨a, hit, worker⟩ := scope.worker member
   obtain ⟨params, same, native⟩ := worker.signature
   rw [params]
   exact KeyLower.ConcreteImage.recheck_method_parameter checked hit (native ▸ leaf) (same ▸ method)
+
+theorem lowerKeys_method_parameter (done : lowerKeys p name = .ok graph) (member : q ∈ graph.procs)
+    (leaf : q.decl.nativeLeaf = none) (method : q.decl.isMethod) : q.decl.params.isEmpty = false := by
+  obtain ⟨_, _, _, _, _, checked, scope⟩ := KeyLower.lowerKeys_build done
+  exact scope.method_parameter checked member leaf method
+
+/-- A selector assigning fresh worker names uses the same forced
+    specialization as the public reference host runner. -/
+theorem Checked.reachableNamed_forced (made : Checked.reachableNamed p name = .ok (graph, names))
+    (fresh : names ≠ []) : lowerKeys p name = .ok graph := by
+  obtain ⟨all, found, done⟩ := bind_ok made
+  obtain ⟨maybe, _, done⟩ := bind_ok done
+  cases maybe with
+  | some _ => cases done; contradiction
+  | none =>
+    change KeyLower.lowerInstances p name all false = .ok (graph,names) at done
+    simp [lowerKeys, found, done, bind, Except.bind, pure, Except.pure]
+
+theorem Checked.reachableNamed_records (made : Checked.reachableNamed p name = .ok (graph, names)) :
+    graph.records.Perm p.records := by
+  obtain ⟨_,_, reuse | ⟨_,_,_,built,checked,scope⟩⟩ := KeyLower.reachableNamed_origin made
+  · rw [(KeyLower.sourceGraph_workers reuse).1]
+  · rw [scope.1, ← KeyLower.ConcreteImage.build_records built]
+    exact KeyLower.ConcreteImage.recheck_records checked
 
 theorem Checked.reachableNamed_interned (original : ByteLiterals.Interned p)
     (made : Checked.reachableNamed p name = .ok (graph, names)) : ByteLiterals.Interned graph := by

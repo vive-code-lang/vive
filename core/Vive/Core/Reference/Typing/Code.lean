@@ -36,6 +36,12 @@ theorem Lowered.reuse (methods : MethodArity p) (made : KeyLower.sourceGraph? p 
   exact ⟨fun q hit => KeyLower.reusable_parameters (member q hit).2,
     fun q hit => methods q (member q hit).1, fun q hit => KeyLower.reusable_keys (member q hit).2⟩
 
+theorem MethodArity.selected (methods : MethodArity p) (made : Checked.reachableNamed p name = .ok (graph,names)) :
+    MethodArity graph := by
+  obtain ⟨_,_,reuse | ⟨_,_,_,_,checked,scope⟩⟩ := KeyLower.reachableNamed_origin made
+  · exact (Lowered.reuse methods reuse).methods
+  · exact fun _ member => scope.method_parameter checked member
+
 private theorem found {p : Checked} (site : p.findProc? name = some q) : q ∈ p.procs :=
   List.mem_of_find?_eq_some (by simpa only [Checked.findProc?_eq] using site)
 
@@ -92,6 +98,7 @@ private theorem fallback {p : Checked} (member : q ∈ p.declineAssembly.procs) 
     ∃ a ∈ p.procs, q = a ∨ (q.decl.params = a.decl.params ∧ q.code = #[.ret false]) := by
   obtain ⟨a, hit, def_⟩ := List.mem_map.mp member
   refine ⟨a, hit, ?_⟩
+  unfold CheckedProc.declineAssembly at def_
   split at def_ <;> cases def_
   · exact .inr ⟨rfl, rfl⟩
   · exact .inl rfl
