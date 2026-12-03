@@ -677,6 +677,11 @@ structure ProcedureBindings where
   families : List (String × InterfaceImpl) := []
   deriving Repr, Inhabited
 
+/-- Registered implementations in exact-tuple, fixed-receiver and
+    generic-family order. An ordinary default retains its own body. -/
+def ProcedureBindings.implementations (b : ProcedureBindings) : List String :=
+  b.targets.map Prod.snd ++ b.receivers.map Prod.snd ++ b.families.map (·.2.target)
+
 def ProcedureBindings.receiverTarget? (b : ProcedureBindings) (types : List Ty) : Option String :=
   if b.hasDefault then none else types.head?.bind fun receiver => b.receivers.lookup receiver
 

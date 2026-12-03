@@ -2,8 +2,8 @@
 import Vive.Core.CallEffects.Policy
 import Vive.Core.CallEffects.Storage.Resolve
 
-/-! In a graph with resolved method dispatch, each denied name has a
-    finite call chain ending at a local violation of the policy. -/
+/-! The conservative name-level exclusion set follows static calls and
+    method bindings to a policy violation or an unbound signature. -/
 namespace Vive.Core
 
 /-- The policy consults representation dependencies for concurrent and
@@ -23,13 +23,16 @@ theorem CallPolicy.local_iff (native : CallPolicy.native policy p = .ok index)
   simp [Satisfies,Header,requested,args]
 
 /-- Each step chooses a particular checked declaration and a feasible
-    call site or callback. A recursive cycle needs a local violation
-    before it can exclude any procedure. -/
+    call site, callback or registered implementation. A path ends
+    on a local violation or a method missing all implementations. -/
 inductive CallPolicy.Excludes (policy : CallPolicy) (p : Checked) : String → Prop where
   | violation (member : q ∈ p.procs) (reason : ¬ CallPolicy.Satisfies q policy (CallPolicy.Storage.External p.records)) :
       Excludes policy p q.decl.name
   | caller (member : q ∈ p.procs) (site : q.Invokes callee types)
       (excluded : Excludes policy p callee) : Excludes policy p q.decl.name
+  | unbound (source : Methods.Missing p.methods n) : Excludes policy p n
+  | dispatch (registered : Methods.Dispatch p.methods n target)
+      (excluded : Excludes policy p target) : Excludes policy p n
 
 private theorem collected {policy : CallPolicy} {p : Checked} (storage : policy.native p = .ok native)
     (run : policy.collectBodies native qs direct edges = .ok (seeds,graph)) (members : qs ⊆ p.procs)
@@ -62,7 +65,7 @@ private theorem collected {policy : CallPolicy} {p : Checked} (storage : policy.
       · exact calling a b previous excluded
 
 theorem CallRestrictions.Closed.blocked {r : CallRestrictions} (h : r.Closed policy p.procs)
-    (storage : CallPolicy.native policy p = .ok r.nativeTypes)
+    (methods : r.Bound p.methods) (storage : CallPolicy.native policy p = .ok r.nativeTypes)
     (excluded : CallPolicy.Excludes policy p name) : name ∈ r.blocked := by
   induction excluded with
   | violation member reason =>
@@ -75,16 +78,25 @@ theorem CallRestrictions.Closed.blocked {r : CallRestrictions} (h : r.Closed pol
     obtain ⟨_,read,all⟩ := (h _ member allowed).2
     exact all _ ((CheckedProc.callSites_iff read).mpr site) ih
 
-/-- Exact reachability of a violating declaration by its call sites.
-    This includes the root itself. -/
-theorem Checked.restrictions_exact {p : Checked} (concrete : p.methods = [])
-    (issued : p.callRestrictions [] policy = .ok r) :
+  | unbound source =>
+    exact Classical.byContradiction (fun h => (methods _ h).1 source)
+  | dispatch registered _ ih =>
+    exact Classical.byContradiction (fun h => (methods _ h).2 _ registered ih)
+
+/-- The name-level result includes every registered method edge. It is
+    independent of any per-instance decisions for the supplied tuples. -/
+theorem Checked.restrictions_exact {p : Checked} (issued : p.callRestrictions insts policy = .ok r) :
     name ∈ r.blocked ↔ CallPolicy.Excludes policy p name := by
-  obtain ⟨blocked,closed⟩ := Checked.restrictions_closed issued
-  obtain ⟨storage,seeds,edges,run,solved⟩ := Checked.restrictions_bodies concrete issued
-  refine ⟨?_,closed.blocked storage⟩
+  obtain ⟨blocked,storage,_,_,run,solved⟩ := Checked.restrictions_graph issued
+  obtain ⟨closed,methods⟩ := Checked.restrictions_linked issued
+  refine ⟨?_,closed.blocked methods storage⟩
   rw [blocked,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem]
-  obtain ⟨roots,steps⟩ := collected storage run (by simp) (by simp) (by simp)
-  exact dependents_generated solved _ roots steps name
+  obtain ⟨roots,steps⟩ := collected storage run (by simp) (by simp)
+    (fun a b edge => CallPolicy.Excludes.dispatch ((CallPolicy.Methods.dispatch_iff _).mp edge))
+  apply dependents_generated solved _ ?_ steps
+  intro n hit
+  rcases List.mem_append.mp hit with left | right
+  · exact .unbound ((CallPolicy.Methods.missing_iff _).mp left)
+  · exact roots n right
 
 end Vive.Core
