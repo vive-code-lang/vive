@@ -18,6 +18,11 @@ def index (e : Emitter) (pc : Nat) (op : Op) (arg : Arg) (body : Optimizer.Body)
   let resolved := Native.GuardedAccess.resolve e.toProcedure pc op body gate
   ⟨arg,resolved.2.getD (e.arg arg),resolved.1⟩
 
+theorem expression (e : Emitter) (body : Optimizer.Body) (op : Op) (idx : Arg) (pc : Nat) :
+    (index e pc op idx body none).expression = e.arg idx := by
+  unfold index Native.GuardedAccess.resolve
+  cases Optimizer.Elision.sameAddress e.proc pc op <;> rfl
+
 def owner (e : Emitter) (src : Nat) (l : ByteLayout) :=
   if l == .u8 then e.contents src else .ok (e.place src)
 
