@@ -69,3 +69,34 @@ run_cmd
   let .error msg := Vive.Compiler.fromFiles files
     | throwError "accepted malformed imported fragment"
   unless msg == s!"template.vive:2:13: {cause}" do throwError "shifted source token {msg}"
+
+run_cmd
+  -- The parent reaches a faulting call after collecting both children.
+  -- "branch" selects the stock scheduler in the public host runner.
+  let text := String.intercalate "\n" [
+    "private proc fail in - ok - err -", "  branch bad normal", "bad:", "  fault",
+    "normal:", "  return ok", "end",
+    "private proc idle in - ok - err -", "  return ok", "end",
+    "proc main in - ok - err -", "  parallel idle | idle -> done refused refused refused refused",
+    "done: call fail ?", "  return ok", "refused: return err", "end"]
+  let proof ← IO.ofExcept (Diagnostics.certify {texts := [("fork.vive",text)]} "main")
+  unless proof.graph.procs.any Capabilities.usesSchedule &&
+      proof.graph.procs.any (fun q => q.code.any (· matches .step .joinStart ..)) do
+    throwError "expected a scheduled entry with a joined pair"
+  let some fail := Selection.symbolOf proof.named ⟨"fail",[]⟩ | throwError "missing faulting worker"
+  let (report,_) ← IO.ofExcept (runHostObserved proof.input "main" [])
+  let expected := (Diagnostics.Site.mk fail "fork.vive:4").message
+  unless report.fault == some expected do
+    throwError "expected {expected} after join, got {reprStr report.fault}"
+
+run_cmd
+  -- Preparation of a later procedure may fail while an earlier
+  -- procedure is being resolved. The earlier body's first error wins.
+  for (operation,cause) in [("set missing 7","unknown slot 'missing'"),
+      ("call missing ?","unknown procedure 'missing'")] do
+    let text := String.intercalate "\n" [
+      "proc first in - ok - err -","  " ++ operation,"  set other 11","  return ok","end",
+      "proc later in - ok - err -","  call absent ?","  return ok","end"]
+    let .error msg := Vive.Compiler.fromFiles {texts := [("order.vive",text)]}
+      | throwError "accepted invalid procedure"
+    unless msg == s!"order.vive:2: {cause}" do throwError "incorrect first diagnostic {msg}"
