@@ -41,6 +41,13 @@ run_cmd
     for mode in [false,true] do
       discard <| IO.ofExcept (Services.Endian.certify be op.name (request mode) .big op)
 
+  -- The complete emitted text selects a loop with macros. The
+  -- size and unoptimized branches retain the scalar worker.
+  let le ← ViveProofs.Supplied.Snapshot.loadSurface "../../surface/std/le.vive"
+  discard <| IO.ofExcept (Services.Endian.certify le "write" (request true) .little .write (some false))
+  let varint ← Vive.Source.load "../../surface/tests/algorithms/storage-uvarint/source.vive"
+  discard <| IO.ofExcept (Document.certifyFiles varint "window" (request false) (profile := some false))
+
   -- The range version tests stop <= length once. Each loop
   -- iteration loads start and then chases the byte it just read.
   let loops ← Vive.Compiler.load "../../core/bench/optimizer/byte-loops/loops.vive"

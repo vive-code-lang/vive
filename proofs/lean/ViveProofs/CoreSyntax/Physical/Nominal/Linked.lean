@@ -19,7 +19,7 @@ theorem Produced.unique (a : Produced scope path ln x) (b : Produced scope path 
   obtain ⟨i,one,p⟩ := a
   obtain ⟨j,two,q⟩ := b
   cases Except.ok.inj ((header_iff.mpr one).2.symm.trans (header_iff.mpr two).2)
-  exact Except.ok.inj (p.symm.trans q)
+  exact Except.ok.inj (p.parse.symm.trans q.parse)
 
 structure Collection (scope : TypeScope) (rows : List (String × Line)) (rs : List Record) : Prop where
   each : Each (fun row => Produced scope row.1 row.2) rows rs
