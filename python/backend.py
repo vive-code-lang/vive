@@ -22,13 +22,7 @@ def target():
     if sys.platform == "darwin" and arch == "arm64":
         return "macosx_15_0_arm64", ["-mmacosx-version-min=15.0"], ["-Wl,-dead_strip,-S,-x"]
     if sys.platform == "linux" and arch in ("x86_64", "aarch64"):
-        link = ["-Wl,--gc-sections,--icf=safe,-s"]
-        if arch == "aarch64":
-            # glibc exports __stack_chk_guard from the dynamic loader here.
-            # The host-compiled file reader needs it, but Lean's sysroot
-            # omits the loader normally supplied by the libc linker script.
-            link.append("-Wl,--as-needed,/lib/ld-linux-aarch64.so.1")
-        return "linux_" + arch, [], link
+        return "linux_" + arch, [], ["-Wl,--gc-sections,--icf=safe,-s"]
     raise RuntimeError(f"unsupported Vive wheel host: {sys.platform}/{arch}")
 
 
@@ -39,11 +33,18 @@ def compiler(flags, link):
     lean = Path(subprocess.check_output([lake, "env", "lean", "--print-prefix"],
                                         cwd=CORE, text=True).strip())
     env = os.environ.copy()
-    if sys.platform == "darwin":
-        # Use Apple's linker for the file-reader dylib as well as the executable.
-        # Lean 4.19's bundled linker emits an invalid __DATA_CONST segment.
-        env.update(LEAN_CC="/usr/bin/clang", MACOSX_DEPLOYMENT_TARGET="15.0",
-                   LIBRARY_PATH=os.pathsep.join(map(str, (lean / "lib/lean", lean / "lib"))))
+    if platform.machine() in ("arm64", "aarch64"):
+        # Use the same OS libraries for the native file reader and the final
+        # link. Lean 4.19's glibc sysroot omits the ARM stack guard, and its
+        # Mach-O linker produces a dylib that recent Apple loaders reject.
+        env["LEAN_CC"] = "/usr/bin/clang"
+        env["LIBRARY_PATH"] = os.pathsep.join(map(str, (lean / "lib/lean", lean / "lib")))
+        if sys.platform == "darwin":
+            env["MACOSX_DEPLOYMENT_TARGET"] = "15.0"
+        else:
+            # Prefer Lean's static GMP, libuv and C++ libraries to optional
+            # system packages. libc and the loader come from the host together.
+            link = [f"-L{lean / 'lib'}", f"-fuse-ld={lean / 'bin/ld.lld'}", *link]
     # Keep size-optimized objects separate from the ordinary developer build.
     # Lean 4.19 treats even Lean.Data.Json as use of the elaborator. Only
     # PythonMain's C startup needs the runtime form. All module initializers
