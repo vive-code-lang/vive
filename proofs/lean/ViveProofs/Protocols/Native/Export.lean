@@ -31,7 +31,7 @@ theorem copied_issued
   · simp [throw,bind,Except.bind] at built
 
 theorem host_issued
-    (built : HostABI.exportWrapper m q symbol true embedded value workspace checks = .ok w) :
+    (built : HostABI.exportWrapper m q symbol true embedded value workspace checks site = .ok w) :
     Enclosed (m.symbol q.decl.name) w.code := by
   unfold HostABI.exportWrapper at built
   repeat' obtain ⟨_,_,built⟩ := Result.bind_ok built
@@ -44,14 +44,10 @@ theorem host_issued
       exact copied_issued built
   · simp only [owner,if_false] at built
     cases workspace
-    · cases state : HostABI.stateSlot? q.decl <;>
-        simp only [state,Option.isNone_none,Option.isNone_some,Bool.false_eq_true,if_false,if_true,pure_bind] at built
-      all_goals
-        repeat' first
-          | obtain ⟨_,_,built⟩ := Result.bind_ok built
-          | (cases Except.ok.inj built; exact ordinary_tail _ _)
-          | (change Except.error _ = .ok w at built; cases built)
-          | split at built
+    · simp only [Bool.false_eq_true,if_false,pure_bind] at built
+      repeat' obtain ⟨_,_,built⟩ := Result.bind_ok built
+      cases built
+      exact ordinary_tail _ _
     · change Except.error _ = .ok w at built
       cases built
 

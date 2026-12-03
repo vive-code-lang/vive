@@ -10,17 +10,39 @@ def Ty.lendsOctets : Ty → Ty → Bool
   | .ref (.buf .octet), .bytes | .slice .octet, .bytes => true
   | _, _ => false
 
-/-- An exclusive byte view can be lent to a read-only formal for a call. -/
-def Ty.reborrowsAs : Ty → Ty → Bool
-  | .mutbytes, .bytes => true
-  | _, _ => false
+/-- A shared call loan preserves the backing storage, element type and extent. -/
+def Ty.sharedView? : Ty → Option Ty
+  | .mutbytes => some .bytes
+  | .view true t => some (.view false t)
+  | _ => none
 
-/-- Byte parameters admit either shared access or exclusive access according
-    to the formal. All other formals require the exact type. -/
-def Ty.acceptsCallArg (formal actual : Ty) : Bool := match formal with
-  | .bytes => actual.isByteView
-  | .mutbytes => (actual matches .mutbytes)
-  | _ => actual == formal
+def Ty.reborrowsAs (actual formal : Ty) : Bool :=
+  actual.sharedView?.any (· == formal)
+
+theorem Ty.sharedView_cases (h : Ty.sharedView? actual = some formal) :
+    (actual = .mutbytes ∧ formal = .bytes) ∨
+    ∃ t, actual = .view true t ∧ formal = .view false t := by
+  unfold Ty.sharedView? at h
+  split at h
+  · exact .inl ⟨rfl, (Option.some.inj h).symm⟩
+  · exact .inr ⟨_, rfl, (Option.some.inj h).symm⟩
+  · cases h
+
+/-- A shared formal may borrow a matching exclusive view. -/
+def Ty.acceptsCallArg (formal actual : Ty) : Bool :=
+  actual == formal || actual.reborrowsAs formal
+
+theorem Ty.acceptsCallArg_iff (formal actual : Ty) :
+    formal.acceptsCallArg actual = true ↔ actual = formal ∨ actual.sharedView? = some formal := by
+  unfold Ty.acceptsCallArg Ty.reborrowsAs
+  cases actual.sharedView? <;> simp
+
+theorem Ty.byteView_actual (parent : Ty.isByteView dst) (ok : Ty.acceptsCallArg dst t) : t.isByteView := by
+  rcases (Ty.acceptsCallArg_iff _ _).mp ok with rfl | shared
+  · exact parent
+  rcases Ty.sharedView_cases shared with ⟨rfl,_⟩ | ⟨_,_,rfl⟩
+  · rfl
+  · contradiction
 
 /-- Repeated scalar positions also require a read-only body in ScalarInputs.checkCalls. -/
 def Ty.requiresUniqueActual : Ty → Bool

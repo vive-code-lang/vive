@@ -24,7 +24,7 @@ def foreignField (name : String) (index : Nat) : String :=
 def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position : Nat := 0) : String :=
   match param with
   | .wordIn | .wordOut => "uint64_t"
-  | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
+  | .objectEdit t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
   | .bufferIn | .bufferOut => "vv_buffer"
   | .readBytes => "vv_bytes"
   | .writeBytes => "vv_mutbytes"
@@ -38,7 +38,7 @@ def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) : List String :
   | .wordIn | .objectIn _ | .bufferIn => [ty]
   | .objectRef _ => ["const " ++ ty ++ " *"]
   | .objectSlice _ => ["const " ++ ty ++ " *", "size_t"]
-  | .wordOut | .objectOut _ | .bufferOut | .recordOut _ => [ty ++ " *"]
+  | .wordOut | .objectEdit _ | .objectOut _ | .bufferOut | .recordOut _ => [ty ++ " *"]
   | .readBytes => ["const uint8_t *", "size_t"]
   | .writeBytes => ["uint8_t *", "size_t"]
   | .callback _ => [ty]
@@ -109,6 +109,7 @@ private def paramKey (params : List Foreign.Param) : String :=
   String.join (params.map fun
     | .wordIn => "w" | .wordOut => "W" | .bufferIn => "b" | .bufferOut => "B"
     | .readBytes => "s" | .writeBytes => "S" | .recordOut _ => "R"
+    | .objectEdit t => "e" ++ Identifier.component t.spelling
     | .objectIn t => "i" ++ Identifier.component t.spelling
     | .objectOut t => "o" ++ Identifier.component t.spelling
     | .objectRef t => "r" ++ Identifier.component t.spelling

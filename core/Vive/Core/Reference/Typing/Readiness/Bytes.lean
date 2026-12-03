@@ -47,12 +47,7 @@ theorem equal_views (types : HasOperands g (.equalViews d i j)) (reads : Reads g
 
 theorem series_inputs (types : HasOperands g (.openWindow w)) (reads : Reads g f (.openWindow w)) :
     ByteOperands (row g f) (.openWindow w) := by
-  have byte : (g.ty w.source).isByteView := by
-    have view := types.1.2.1
-    have allows := types.1.2.2
-    cases ty : g.ty w.dst <;> rw [ty] at view allows <;> try contradiction
-    · exact allows
-    · cases source_ : g.ty w.source <;> rw [source_] at allows <;> first | rfl | contradiction
+  have byte := Ty.byteView_actual types.1.2.1 types.1.2.2
   have refs := sources reads
   have args := wordArgs types reads rfl
   obtain ⟨dst, src, first, n, series⟩ := w

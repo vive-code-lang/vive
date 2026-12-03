@@ -60,15 +60,16 @@ theorem collected (items : List Part) (base : Names) :
   | nil => constructor <;> simp
   | append_singleton xs x ih => simpa using ih.add x
 
-def Cut (l : Placement) (copies : Names) (root n : String) := n ≠ root ∧ n ∈ l.boundaries ∧ n ∉ copies
+def Cut (l : Placement) (o : RecipeOptions) (copies : Names) (root n : String) :=
+  n ≠ root ∧ n ∈ l.boundaries ∧ (n ∉ copies ∨ o.external l.workers.byName[root]!.decl.origin l.workers.byName[n]!)
 
-def included (l : Placement) (o : RecipeOptions) (q : CheckedProc) :=
-  if o.optimize && o.debugDirs?.isNone then Optimizer.ImportBody.atCalls l.workers.graph q else (q,[])
+def included (l : Placement) (o : RecipeOptions) (root : String) (q : CheckedProc) :=
+  if o.optimize && o.debugDirs?.isNone then Optimizer.ImportBody.atCalls l.workers.graph q (o.external l.workers.byName[root]!.decl.origin) else (q,[])
 
-def localBody (l : Placement) (o : RecipeOptions) (n : String) := (included l o l.workers.byName[n]!).1
+def localBody (l : Placement) (o : RecipeOptions) (root n : String) := (included l o root l.workers.byName[n]!).1
 
 def Child (l : Placement) (o : RecipeOptions) (copies : Names) (root n k : String) :=
-  ¬ Cut l copies root n ∧ k ∈ l.dependencies (localBody l o n)
+  ¬ Cut l o copies root n ∧ k ∈ l.dependencies (localBody l o root n)
 
 inductive Needed (l : Placement) (o : RecipeOptions) (copies : Names) (root : String) : String → Prop
   | root : Needed l o copies root root
@@ -76,7 +77,7 @@ inductive Needed (l : Placement) (o : RecipeOptions) (copies : Names) (root : St
 
 variable {l : Placement} {o : RecipeOptions} {copies : Names} {root n k : String}
 
-private theorem cut_iff : (n != root && l.boundaries.contains n && !copies.contains n) ↔ Cut l copies root n := by
+private theorem cut_iff : (n != root && l.boundaries.contains n && (!copies.contains n || o.external l.workers.byName[root]!.decl.origin l.workers.byName[n]!)) ↔ Cut l o copies root n := by
   simp [Cut,Std.HashSet.mem_iff_contains,and_assoc]
 
 theorem name : (l.part o copies root n).name = n := by
@@ -84,18 +85,18 @@ theorem name : (l.part o copies root n).name = n := by
   dsimp only
   split <;> rfl
 
-theorem contact : Contact (l.part o copies root n) k ↔ Cut l copies root n ∧ n = k := by
-  by_cases h : Cut l copies root n <;> simp only [Placement.part,cut_iff,h,↓reduceIte] <;> simp [Contact]
+theorem contact : Contact (l.part o copies root n) k ↔ Cut l o copies root n ∧ n = k := by
+  by_cases h : Cut l o copies root n <;> simp only [Placement.part,cut_iff,h,↓reduceIte] <;> simp [Contact]
 
-theorem signature (h : Cut l copies root n) : (l.part o copies root n).body = (l.facts.read n).body := by
+theorem signature (h : Cut l o copies root n) : (l.part o copies root n).body = (l.facts.read n).body := by
   simp only [Placement.part,cut_iff,h,↓reduceIte]
 
-theorem opened (h : ¬Cut l copies root n) : (l.part o copies root n).body = Body.pack (localBody l o n) := by
+theorem opened (h : ¬Cut l o copies root n) : (l.part o copies root n).body = Body.pack (localBody l o root n) := by
   simp only [Placement.part,cut_iff,h,↓reduceIte]
   rfl
 
 theorem targets : k ∈ (l.part o copies root n).targets ↔ Child l o copies root n k := by
-  by_cases h : Cut l copies root n <;> simp only [Placement.part,cut_iff,Child,h,↓reduceIte]
+  by_cases h : Cut l o copies root n <;> simp only [Placement.part,cut_iff,Child,h,↓reduceIte]
   · simp
   · simp only [not_false_eq_true,true_and]; rfl
 
@@ -133,7 +134,7 @@ theorem bounded [Inhabited α] (byName : Std.HashMap String α) (edges : α → 
 
 theorem finishes (l : Placement) (o : RecipeOptions) (copies : Names) (reads : ImportReads) (root : String) :
     ∃ out, l.gather o copies reads root = .ok out := by
-  obtain ⟨_,run⟩ := bounded l.workers.byName (fun q => l.dependencies (included l o q).1)
+  obtain ⟨_,run⟩ := bounded l.workers.byName (fun q => l.dependencies (included l o root q).1)
     [root] (fun n => (l.part o copies root n).targets) (fun _ _ m => (targets.mp m).2)
   obtain ⟨out,ok,_⟩ := foldFromRoots_of_order (inspect := l.part o copies root) (getCalls := fun p => .ok p.targets)
     (add := UnitContent.add) (start := {reads := reads.bodies}) run

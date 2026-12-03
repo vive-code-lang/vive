@@ -19,12 +19,25 @@ def read(path):
 
 def objects(link):
     """Keep planning and dependencies per entry, even for a shared disposer."""
+    owners, parents = {}, {}
+
+    def root(name):
+        while name in parents:
+            parent = parents[name]
+            parents[name] = parents.get(parent, parent)
+            name = parents[name]
+        return name
+
+    # One entry can connect otherwise separate groups of store users.
+    for name in link["order"]:
+        for state in link["units"][name]["states"]:
+            first = owners.setdefault(encode(state), name)
+            left, right = root(name), root(first)
+            if left != right:
+                parents[left] = right
     groups = {}
     for name in link["order"]:
-        unit = link["units"][name]
-        state = unit["state"]
-        key = ("state", encode(state)) if state is not None else ("unit", name)
-        groups.setdefault(key, []).append(unit)
+        groups.setdefault(root(name), []).append(link["units"][name])
     for group in groups.values():
         first = group[0]
         if len(group) == 1:
