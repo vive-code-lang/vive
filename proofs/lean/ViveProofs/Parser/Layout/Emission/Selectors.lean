@@ -1,0 +1,86 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Logical.Layout.Line
+import ViveProofs.Parser.Layout.Conditional.Arms
+
+/-! Candidate spans within one line. A recovery uses the first 'or'
+    followed by 'return', and a conditional assignment uses the first
+    '=' followed by 'if'. Inline conditional exits additionally
+    respect the nesting of conditional expressions. -/
+namespace ViveProofs.Parser.Layout.Emission
+open Vive.Surface
+open Vive.Surface.Frame.Logical.Layout.Line
+
+def Has (ts : Array Token) (i : Nat) (w : String) := (ts[i]?.map Token.text) = some w
+
+instance : Decidable (Has ts i w) := by unfold Has; infer_instance
+
+theorem word_iff : word ts i w ↔ Has ts i w := by
+  unfold word Has
+  cases ts[i]? <;> simp
+
+theorem Has.index (h : Has ts i w) : i < ts.size := by
+  by_cases pos : i < ts.size
+  · exact pos
+  · simp [Has,Array.getElem?_eq_none (Nat.le_of_not_gt pos)] at h
+
+def First (ts : Array Token) (w : String) (i : Nat) :=
+  ∃ here : i < ts.size, ts[i].text = w ∧ ∀ j (prior : j < i), (ts[j]'(Nat.lt_trans prior here)).text ≠ w
+
+theorem first_iff {ts : Array Token} : ts.findIdx? (·.text == w) = some i ↔ First ts w i := by
+  simp only [Array.findIdx?_eq_some_iff_getElem,First,beq_iff_eq]
+
+def Arrow (ts : Array Token) (i : Nat) :=
+  if Has ts 1 "=>" then i = 1 else (Has ts 1 "|" ∨ Has ts 1 "(") ∧ First ts "=>" i
+
+theorem arrow_iff : arrow ts = some i ↔ Arrow ts i := by
+  simp only [arrow,word_iff,Bool.or_eq_true,Arrow]
+  split
+  · simp [eq_comm]
+  · split <;> simp_all [first_iff]
+
+theorem Arrow.index (h : Arrow ts i) : i < ts.size := by
+  unfold Arrow at h
+  split at h
+  · rename_i arrow_; rw [h]; exact arrow_.index
+  · obtain ⟨pos,_⟩ := h.2; exact pos
+
+def Control (ts : Array Token) :=
+  ¬(Has ts 1 "=" ∨ Has ts 1 ":=" ∨ Has ts 2 "=") ∧ ts[0]!.text ∈ controls ∧
+    ¬(ts[0]!.text = "match" ∧ Has ts 1 "(") ∧ ts.back!.text ≠ ":"
+
+def Open (ts : Array Token) (deep : Bool) :=
+  Control ts ∨ Arrow ts (ts.size-1) ∨
+  (deep = true ∧ ts[0]!.text = "let" ∧ "fn" ∈ ts.toList.map Token.text) ∨
+  (ts[0]!.text = "on" ∧ ts.size = 2 ∧ ts.back!.text = "fail")
+
+theorem pending_iff : pending ts deep (arrow ts) ↔ Open ts deep := by
+  have marked (ts : Array Token) : ts.any (·.text == "fn") ↔ "fn" ∈ ts.toList.map Token.text := by
+    rw [←Array.any_toList]
+    simp only [List.any_eq_true,List.mem_map,beq_iff_eq]
+  simp only [Open,Control,pending,marked,word_iff,arrow_iff,Bool.and_eq_true,Bool.or_eq_true,
+    Bool.not_eq_true',beq_iff_eq,bne_iff_ne,List.contains_iff_mem,and_assoc,or_assoc]
+  simp only [Bool.eq_false_iff,ne_eq,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,word_iff,or_assoc]
+
+def Recovery (ts : Array Token) (opens : Bool) (i : Nat) :=
+  opens = false ∧ First ts "or" i ∧ Has ts (i+1) "return"
+
+theorem recovery_iff : recovery ts opens = some i ↔ Recovery ts opens i := by
+  cases opens <;> simp [recovery,Recovery,first_iff,word_iff]
+
+def Assignment (ts : Array Token) (i : Nat) :=
+  First ts "=" i ∧ Has ts (i+1) "if" ∧ (i = 1 ∨ Has ts 1 "," ∨ Has ts 1 ".")
+
+theorem assignment_iff : assignment ts = some i ↔ Assignment ts i := by
+  simp [assignment,Assignment,first_iff,word_iff,or_assoc]
+
+def exits (deep : Bool) := "then" :: if deep then ["return","fail"] else transfers
+
+def Transfer (ts : Array Token) (opens deep : Bool) (i : Nat) :=
+  opens = true ∧ ts[0]!.text = "if" ∧ Conditional.First ts (exits deep) 1 i
+
+theorem transfer_iff : transfer ts opens deep = some i ↔ Transfer ts opens deep i := by
+  by_cases ok : opens = true ∧ ts[0]!.text = "if"
+  · simp [transfer,Transfer,exits,Conditional.boundary_some,ok.1,ok.2]
+  · simp [transfer,Transfer,ok,←and_assoc]
+
+end ViveProofs.Parser.Layout.Emission

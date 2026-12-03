@@ -10,6 +10,19 @@ private def request (value : Bool) : Request :=
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  for big in [false,true] do
+    let order := if big then "4321" else "1234"
+    let endian := [("__ORDER_LITTLE_ENDIAN__","1234"),("__ORDER_BIG_ENDIAN__","4321"),("__BYTE_ORDER__",order)]
+    for exposed in [false,true] do
+      for swap in [false,true] do
+        let defs := [("__has_builtin","1"),("__clang__","1"),("__clang_major__","18")] ++ (if exposed then endian else [])
+        let env : Vive.C.Views.Runtime.Environment := ⟨defs,fun _ => swap⟩
+        let some rt := Vive.C.Views.Runtime.active? env big header | throwError "unrecognized byte macros"
+        let want : Vive.C.ByteIO.Host := if exposed then ⟨some big,swap⟩ else ⟨none,false⟩
+        unless rt.host = want do throwError "unexpected byte-order selection"
+        let text := header.replace "__builtin_bswap##bits(value)" "(value)"
+        if swap && exposed && (Vive.C.Views.Runtime.active? env big text).isSome then throwError "accepted a missing byte reversal"
+
   for clang in [false,true] do
     unless (Vive.C.Views.Runtime.inspect? clang header).isSome do throwError "unproved range helpers"
   let altered := header.replace "y + tail - x < width" "y + tail - x <= width"

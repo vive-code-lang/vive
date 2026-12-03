@@ -9,11 +9,6 @@ namespace ViveProofs.Concurrency.Interference
 open Vive.Core Reference Interleaving
 open Confluence (Thread thread job)
 
-def bounded (i : Instr) := Confluence.instruction i || readOnly i
-
-theorem bounded.supported (ok : bounded i) : allowed d i :=
-  (Bool.or_eq_true_iff.mp ok).elim Interference.supported readOnly.supported
-
 private theorem which (ok : accepts a (fun _ => bounded)) : a.eligible ∨ accepts a (fun _ => readOnly) := by
   cases h : a.frame.proc.code[a.frame.pc]? <;> simp [Thread.eligible,accepts,h,bounded] at ok ⊢
   exact ok
@@ -37,7 +32,7 @@ private theorem extent (eff : Confluence.Effects p cfg policy w xs z) (ok : ∀ 
 theorem partitioned {scope : Hosted.Certificate src p name} (profile : inventory p (fun _ => bounded)) (whole : gates p true)
     (grants : Hosted.permissions p scope.frame.names) (plan : Hosted.Partitions p scope.frame.names)
     (typed : FrameOccupancy.Composition.Inputs p.records scope.proc.decl args)
-    (apart : Hosted.ExclusiveArgs p.records scope.proc args) (occupied : Occupied m)
+    (apart : Hosted.ExclusiveArgs p.records scope.proc args)
     (ready : Runnable.Progress p cfg policy scope.proc args m Hosted.closed () (fun _ _ => true)) :
     Connection (Source.entry p cfg policy scope.proc args m) := by
   refine ⟨ready,?_⟩
@@ -48,8 +43,8 @@ theorem partitioned {scope : Hosted.Certificate src p name} (profile : inventory
   have all := Confluence.inventory.history (scope := scope) (m := m) (cfg := cfg) (policy := policy) (ticks := ts) profile typed
   have good := List.all_eq_true.mp all
   have eq : w.memory.regions.size = m.regions.size := extent (Confluence.project good ran).2 good
-  have tree := Hosted.stockSeparated (c := scope) typed grants plan apart ran
+  have tree := Hosted.stockSeparated (c := scope) typed grants plan apart (Residency.run good ran)
   apply gates.independent whole live
-  exact fun _ => compatible occupied eq tree (fun a h => Hosted.has_rights grants (actives a h).1)
+  exact fun _ => compatible eq tree (fun a h => Hosted.has_rights grants (actives a h).1)
 
 end ViveProofs.Concurrency.Interference

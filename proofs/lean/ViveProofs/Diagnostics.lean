@@ -72,7 +72,13 @@ and `runHostObserved` results and a fault in the report. It recovers
 the issuing activation and its exact declaration and fault PC in the
 frontend program for the submitted files or the embedded structural-key
 library. `Specialization.Located.message` derives the full runtime
-diagnostic from that original row and the issuing worker's symbol.
+diagnostic from that original row and the authored procedure name.
+The issuing frame also identifies the specialized worker symbol.
+`Authored.identity` links the printed procedure to the declaration
+before layout resolution. `Authored.identifier` gives its exact
+original physical identifier, including after nominal substitution
+and import renaming. `Captured.Spelling.packed` derives the head of
+the written declaration for packed generic parameter lists.
 `Specialization.words` gives the exact error seen by `runWords`.
 `Specialization.reachable` identifies the original reachable fault
 and its new label position for each reified fault in a generic clone.
@@ -96,6 +102,13 @@ instruction required by that case. `physical_submitted` excludes it
 when the selected instances have no reachable key operand.
 `single_file` takes this condition directly from the supplied
 graph's `noKeys` test and recovers the literal line in that file.
+`Captured.restored` derives the physical row correspondence for
+multi-file snapshots of standalone Core restored against their
+supplied import edges, including populated nominal scopes.
+`Specialization.restored` locates a fault at its original file
+ordinal and literal row in those snapshots without any selected
+reachable key operand. `Specialization.textual` includes the key
+library case and allows imported nominal types.
 
 `Specialization.lowered` and `reachableNamed` trace every PC of
 the two production root selectors. `Recorded.pc` yields its actual

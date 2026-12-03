@@ -91,37 +91,91 @@ theorem copied (h : Performs g dec policy s op sample ok t)
 
 abbrev during (r : Lifetime) (i : Nat) := r.start < i ∧ i ≤ r.stop
 
-abbrev Begins (r : Lifetime) (op : Op) :=
-  (r.source = r.saved ∧ stable op r.saved = true) ∨ Copy op r.source r.saved
+/-- The first action can copy the place itself or issue a shared
+    reference to a field of its current value. -/
+inductive Mode where
+  | value
+  | borrow (path : Core.PlacePath)
 
-def Protects (r : Lifetime) (i : Nat) : Instr → Prop
-  | .jump j => r.during j → r.during i ∨ i = r.start ∧ r.source = r.saved
+def Mode.load (mode : Mode) (s : Slots) (src : Arg) : Result Value :=
+  match mode,src with
+  | .value,_ => content s src
+  | .borrow path,.reg i => Value.reference <$> readPlace s i path
+  | .borrow _,.lit _ => .error "a reference requires a place"
+
+@[simp] theorem Mode.loaded : Mode.value.load s src = content s src := rfl
+
+def Skip (r : Lifetime) : Mode → Prop
+  | .value => r.source = r.saved
+  | .borrow _ => False
+
+instance : Decidable (Skip r m) := by cases m <;> unfold Skip <;> infer_instance
+
+private theorem Skip.load (skip : Skip r m) : m.load s r.source = content s r.saved := by
+  cases m with
+  | value => rw [Mode.loaded,skip]
+  | borrow _ => contradiction
+
+def Begins (r : Lifetime) (op : Op) (mode := Mode.value) : Prop :=
+  match mode,r.source,r.saved with
+  | .value,_,_ => (r.source = r.saved ∧ stable op r.saved = true) ∨ Copy op r.source r.saved
+  | .borrow path,.reg src,.reg dst => op = .borrow dst src path
+  | _,_,_ => False
+
+instance : Decidable (Begins r op m) := by unfold Begins; split <;> infer_instance
+
+private theorem Begins.load (ok : Begins r op m) (ran : Performs g d policy s op sample status t)
+    (width : bounded s.size r.saved = true) : content t r.saved = m.load s r.source := by
+  unfold Begins at ok
+  split at ok
+  · rcases ok with ⟨eq,held⟩|copy
+    · rw [Mode.loaded,eq]; exact unchanged ran held
+    · exact copied ran copy width
+  · rename_i path src dst source saved
+    subst op
+    rw [source,saved]
+    have inside : dst < s.size := by simpa [saved,bounded] using width
+    cases ran with
+    | denied no => cases no
+    | scheduled obs => cases obs
+    | primitive h =>
+      obtain ⟨x,value,eq⟩ := Result.bind_ok h
+      cases eq
+      rw [content,Mode.load,value]
+      exact liveAt_set_self inside _
+  · contradiction
+
+def Protects (r : Lifetime) (i : Nat) (ins : Instr) (mode := Mode.value) : Prop :=
+  match ins with
+  | .jump j => r.during j → r.during i ∨ i = r.start ∧ r.Skip mode
   | .step op y n => (r.during y ∨ r.during n) →
-    (r.during i ∧ stable op r.saved = true) ∨ (i = r.start ∧ r.Begins op)
+    (r.during i ∧ stable op r.saved = true) ∨ (i = r.start ∧ r.Begins op mode)
   | _ => True
 
-instance : Decidable (Protects r i ins) := by
+instance : Decidable (Protects r i ins mode) := by
   cases ins <;> unfold Protects <;> infer_instance
 
-abbrev Valid (r : Lifetime) (p : Order.Program) (size : Nat) :=
+abbrev Valid (r : Lifetime) (p : Order.Program) (size : Nat) (mode := Mode.value) :=
   r.start < r.stop ∧ bounded size r.saved = true ∧
-    ∀ i ∈ List.range p.schedule.code.size, r.Protects i p.schedule.code[i]!
+    ∀ i ∈ List.range p.schedule.code.size, r.Protects i p.schedule.code[i]! mode
 
-private theorem Valid.atPC (v : Valid r p size) (site : p.read pc = some ins) : r.Protects pc ins := by
+private theorem Valid.atPC (v : Valid r p size mode) (site : p.read pc = some ins) : r.Protects pc ins mode := by
   obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp site
   simpa only [getElem!_pos p.schedule.code pc bound,eq] using v.2.2 pc (List.mem_range.mpr bound)
 
-def point (r : Lifetime) : Checkpoint :=
-  ⟨r.start,r.stop,fun i s => content s (if i = r.start then r.source else r.saved)⟩
+def point (r : Lifetime) (mode := Mode.value) : Checkpoint :=
+  ⟨r.start,r.stop,fun i s => if i = r.start then mode.load s r.source else content s r.saved⟩
 
-theorem atFirst (r : Lifetime) : r.point.value r.start = fun s => content s r.source := by simp [point]
+theorem loadFirst (r : Lifetime) (mode : Mode) : (r.point mode).value r.start = fun s => mode.load s r.source := by simp [point]
 
-private theorem inside {r : Lifetime} (h : r.during i) : r.point.value i = fun s => content s r.saved := by
+theorem atFirst (r : Lifetime) : r.point.value r.start = fun s => content s r.source := r.loadFirst .value
+
+private theorem inside {r : Lifetime} (h : r.during i) : (r.point mode).value i = fun s => content s r.saved := by
   simp [point,Nat.ne_of_gt h.1]
 
-theorem Valid.point (v : Valid r p size)
+theorem Valid.point (v : Valid r p size mode)
     (safe : ∀ i op, extra i op = true → r.during i → stable op r.saved = true) :
-    r.point.Valid size (Edge p.graph dec p.read extra policy) := by
+    (r.point mode).Valid size (Edge p.graph dec p.read extra policy) := by
   intro i j s t bound edge left right
   have current : r.during j := ⟨left,right⟩
   rw [inside current]
@@ -131,16 +185,14 @@ theorem Valid.point (v : Valid r p size)
   | jump hit =>
     rcases v.atPC hit current with prev|⟨rfl,eq⟩
     · exact ⟨older prev,by rw [inside prev]⟩
-    · exact ⟨⟨by simp, Nat.le_of_lt v.1⟩,by rw [atFirst,eq]⟩
+    · exact ⟨⟨by simp, Nat.le_of_lt v.1⟩,by rw [loadFirst]; exact (eq.load).symm⟩
   | act hit ran =>
     rcases v.atPC hit (by split at current <;> first | exact .inl current | exact .inr current) with ⟨prev,held⟩|⟨rfl,begin_⟩
     · rw [inside prev]
       exact ⟨older prev,unchanged ran held⟩
     · refine ⟨⟨by simp,Nat.le_of_lt v.1⟩,?_⟩
-      rw [atFirst]
-      rcases begin_ with ⟨eq,held⟩|copy
-      · rw [eq]; exact unchanged ran held
-      · exact copied ran copy (by rw [bound]; exact v.2.1)
+      rw [loadFirst]
+      exact begin_.load ran (by rw [bound]; exact v.2.1)
   | insert permit ran =>
     rw [inside current]
     exact ⟨older current,unchanged ran (safe _ _ permit current)⟩
@@ -167,29 +219,41 @@ def Holds (r : Lifetime) (p : Order.Program) : Instr → Prop
 instance : Decidable (Holds r p ins) := by
   cases ins <;> unfold Holds <;> infer_instance
 
-abbrev Available (r : Lifetime) (p : Order.Program) (q : CheckedProc) :=
-  (r.start = r.stop ∧ r.source = r.saved) ∨
-    Valid r p q.decl.slots.length ∧ ∀ ins ∈ q.code.toList, Holds r p ins
+/-- Inserted storage transfers preserve every outstanding loan.
+    Its later release is outside this lexical interval. -/
+abbrev Protected (r : Lifetime) (p : Order.Program) :=
+  ∃ u ∈ p.script.loans, u.start ≤ r.start ∧ r.stop ≤ u.stop ∧ r.saved = .reg u.saved
 
-theorem Available.le (v : Available r p q) : r.start ≤ r.stop :=
+abbrev Available (r : Lifetime) (p : Order.Program) (q : CheckedProc) (mode := Mode.value) :=
+  (r.start = r.stop ∧ r.Skip mode) ∨
+    Valid r p q.decl.slots.length mode ∧ (Protected r p ∨ ∀ ins ∈ q.code.toList, Holds r p ins)
+
+theorem Available.le (v : Available r p q mode) : r.start ≤ r.stop :=
   v.elim (fun h => Nat.le_of_eq h.1) (fun h => Nat.le_of_lt h.1.1)
 
-theorem Available.atLast (v : Available r p q) : r.point.value r.stop = fun s => content s r.saved := by
+theorem Available.atLast (v : Available r p q mode) : (r.point mode).value r.stop = fun s => content s r.saved := by
   rcases v with ⟨h,e⟩|⟨v,_⟩
-  · rw [←h,atFirst,e]
+  · rw [←h,loadFirst]
+    funext s
+    exact e.load
   · exact inside ⟨v.1,Nat.le_refl _⟩
 
-theorem Available.point (v : Available r p q) :
-    r.point.Valid q.decl.slots.length (Edge p.graph q.decl p.read (emitted p q) policy) := by
+theorem Available.point (v : Available r p q mode) :
+    (r.point mode).Valid q.decl.slots.length (Edge p.graph q.decl p.read (emitted p q) policy) := by
   rcases v with ⟨h,_⟩|⟨valid,extra⟩
   · intro i j s t _ _ lo hi
     change r.start < j at lo
     change j ≤ r.stop at hi
     omega
   · refine valid.point ?_
-    intro i op allowed _
-    obtain ⟨perm,y,n,found⟩ := emitted_iff.mp allowed
-    exact extra _ found (Bool.and_eq_true_iff.mp perm).1
+    intro i op allow active
+    obtain ⟨perm,y,n,found⟩ := emitted_iff.mp allow
+    obtain ⟨ordinary,keep⟩ := Bool.and_eq_true_iff.mp perm
+    rcases extra with ⟨u,member,lo,hi,eq⟩ | all
+    · rw [eq]
+      exact of_decide_eq_true keep u (List.mem_append_left _ member)
+        ⟨Nat.lt_of_le_of_lt lo active.1, Nat.le_trans active.2 hi⟩
+    · exact all _ found ordinary
 
 end Lifetime
 end Vive.Compiler.Correspondence.Frame

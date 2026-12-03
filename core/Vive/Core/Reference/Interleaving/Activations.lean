@@ -10,6 +10,9 @@ open FrameOccupancy
 structure Site (source : Program) (p : Checked) (names : List String) (f : Machine.Frame) : Prop where
   known : Registered p names f.proc
   typed : Typed source p f
+  ordinary : f.proc.decl.nativeLeaf.isSome = false
+  unpacks : ∀ {src ids y n vs}, f.proc.code[f.pc]? = some (.step (.unpack src ids) y n) →
+    liveAt f.slots src = .ok (.record vs) → ids.length ≤ vs.length
   call : ∀ {name ts xs ws y n child actual parents},
     f.proc.code[f.pc]? = some (.step (.call name ts xs ws) y n) → Machine.findProc p name = .ok child →
     prepareCall f.slots xs ws = .ok (some (actual,parents)) →
@@ -44,7 +47,9 @@ private theorem Began.live (inputs : Began source p names q args) (safe : Contro
     (h : Current p policy q args a.frame a.stack) : Live source p names policy q args a := by
   have known := stays safe inputs.registered h.choose_spec.1
   obtain ⟨here,parked⟩ := inputs.frame h
-  refine ⟨h,(inputs.current safe h).2,⟨known,here,?_,?_⟩,parked,inputs.valid⟩
+  refine ⟨h,(inputs.current safe h).2,⟨known,here,plain inputs.ordinary h.choose_spec.1,?_,?_,?_⟩,parked,inputs.valid⟩
+  · obtain ⟨_,_,resolved,⟨cert⟩⟩ := inputs.body
+    exact cert.unpacks resolved inputs.valid h.typed
   · intro _ _ _ _ _ _ _ _ _ at_ target prep
     have member := ((safe.body known).calls at_ (found target)).1
     exact ⟨⟨_,member,found target⟩,inputs.prepare h at_ target prep⟩

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Captured
-import Vive.Compiler.Correspondence.Framed.CallSyntax
 
 /-! Locate a logical call in its typed lexical schedule. For a retained
     scalar operand, follow the evaluated value through its snapshot and
@@ -9,42 +8,8 @@ namespace Vive.Compiler.Correspondence.Framed
 open Core Core.Reference
 open Frame (Lifetime)
 
-structure Invocation where
-  pc : Nat
-  name : String
-  types : List Ty
-  args : List Nat
-  windows : List CallWindow
-  edge : Check.Continuation
-
-def Invocation.form (i : Invocation) : Frame.Statement :=
-  .effect (.call i.name i.types i.args i.windows) i.edge
-
-private def here (s : Frame.Script) (i : Nat) : Option Invocation :=
-  match s.forms[i]? with
-  | some (.effect (.call n ts args ws) edge) => some ⟨i,n,ts,args,ws,edge⟩
-  | _ => none
-
-def InvocationPlan.call (plan : InvocationPlan) (s : Frame.Script) : Result Invocation := do
-  let lo ← Capture.lookup s plan.first
-  let hi ← Capture.lookup s plan.last
-  let some at_ := (List.range' lo (hi-lo)).findSome? (here s) | throw "missing logical call"
-  return at_
-
-theorem InvocationPlan.form {plan : InvocationPlan} {s : Frame.Script} (h : plan.call s = .ok i) :
-    s.forms[i.pc]? = some i.form := by
-  unfold call at h
-  obtain ⟨_,_,tail⟩ := Result.bind_ok h
-  obtain ⟨_,_,h⟩ := Result.bind_ok tail
-  split at h
-  · rename_i hit
-    cases h
-    obtain ⟨_,_,found⟩ := List.exists_of_findSome?_eq_some hit
-    unfold here at found
-    split at found
-    · cases found; assumption
-    · contradiction
-  · contradiction
+def inputMode (shared : Bool) : Lifetime.Mode := if shared then .borrow {} else .value
+def InputRead.mode (x : InputRead) := inputMode x.shared
 
 namespace Invocation
 def Argument (i : Invocation) (sig : Source.Signature) (name : String) (j slot : Nat) : Prop :=
@@ -98,7 +63,7 @@ theorem resolve_source (h : resolve s i arg r actual = .ok c) :
 def Holds (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
     (arg : NamedInput) :=
   ∃ pos slot, inv.Argument sig arg.formal pos slot ∧ ∀ r, arg.read? = some r →
-    ∃ c, resolve s inv arg r slot = .ok c ∧ c.Valid s q inv.pc ∧ ∀ w ∈ inv.windows, w.position ≠ pos
+    ∃ c, resolve s inv arg r slot = .ok c ∧ c.Valid s q inv.pc r.mode ∧ ∀ w ∈ inv.windows, w.position ≠ pos
 
 private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
     (arg : NamedInput) : Result (PLift (Holds s q inv sig arg)) := do
@@ -111,7 +76,7 @@ private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocatio
       match hc : resolve s inv arg r slot with
       | .error e => throw e
       | .ok c =>
-        if valid : c.Valid s q inv.pc ∧ ∀ w ∈ inv.windows, w.position ≠ pos then
+        if valid : c.Valid s q inv.pc r.mode ∧ ∀ w ∈ inv.windows, w.position ≠ pos then
           return ⟨pos,slot,position h,fun r' eq => by
             cases Option.some.inj (eq.symm.trans item)
             exact ⟨c,hc,valid⟩⟩
@@ -124,5 +89,16 @@ def all (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : So
     let head ← checked s q inv sig x
     let rest ← all s q inv sig xs
     return ⟨List.forall_mem_cons.mpr ⟨head.down,rest.down⟩⟩
+theorem restored (inv : Invocation) {slots : Slots} {pos : Nat}
+    (position : inv.args[pos]? = some slot) (inside : slot < slots.size)
+    (last : slot ∉ inv.args.drop (pos+1)) (reply : Slots) :
+    (restoreArgs (moveArgs slots inv.args) inv.args reply)[slot]? = some reply[pos]! := by
+  obtain ⟨bound,hit⟩ := List.getElem?_eq_some_iff.mp position
+  have parts : inv.args.take pos ++ slot :: inv.args.drop (pos+1) = inv.args := by
+    rw [←hit,←List.drop_eq_getElem_cons bound,List.take_append_drop]
+  have ok := Range.restore_last_actual (moveArgs slots inv.args) reply (inv.args.take pos) (inv.args.drop (pos+1))
+    slot (by rw [moveArgs_size]; exact inside) last
+  simpa [parts,List.length_take,Nat.min_eq_left (Nat.le_of_lt bound)] using ok
+
 end Invocation
 end Vive.Compiler.Correspondence.Framed

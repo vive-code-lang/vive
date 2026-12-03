@@ -53,19 +53,37 @@ private structure Dependencies where
   visited : Std.HashSet Name := {}
   axioms : Array Name := #[]
 
-private def collect (env : Kernel.Environment) (state : Dependencies) (root : Name) : IO Dependencies := do
-  let mut pending := [root]
+private def Dependencies.add (state : Dependencies) (env : Kernel.Environment) (root name : Name) :
+    IO (Dependencies × ConstantInfo) := do
+  let some info := env.find? name | throw <| IO.userError s!"{root} uses missing declaration {name}"
+  let mut axioms := state.axioms
+  if info matches .axiomInfo _ then
+    unless #[`propext,`Classical.choice,`Quot.sound].contains name do
+      throw <| IO.userError s!"{root} depends on unexpected axiom {name}"
+    axioms := axioms.push name
+  return ({visited := state.visited.insert name, axioms},info)
+
+/-- Each selected declaration is already a root. Only dependencies outside
+    that set need a transitive walk. Each pair retains a source root for diagnostics. -/
+private def externalReferences (roots : Std.HashSet Name) (batch : Array ConstantInfo) : Array (Name × Name) := Id.run do
+  let mut seen : Std.HashSet Name := {}
+  let mut out := #[]
+  for info in batch do
+    for ref in references info do
+      unless roots.contains ref || seen.contains ref do
+        seen := seen.insert ref
+        out := out.push (info.name,ref)
+  return out
+
+private def collect (env : Kernel.Environment) (state : Dependencies) (root name : Name) : IO Dependencies := do
+  let mut pending := [name]
   let mut next := state
   repeat
     let name :: rest := pending | break
     pending := rest
     if next.visited.contains name then continue
-    let some info := env.find? name | throw <| IO.userError s!"{root} uses missing declaration {name}"
-    if info matches .axiomInfo _ then
-      unless #[`propext,`Classical.choice,`Quot.sound].contains name do
-        throw <| IO.userError s!"{root} depends on unexpected axiom {name}"
-      next := {next with axioms := next.axioms.push name}
-    next := {next with visited := next.visited.insert name}
+    let (updated,info) ← next.add env root name
+    next := updated
     for ref in references info do pending := ref :: pending
   return next
 
@@ -154,12 +172,15 @@ def inspect (env : Environment) (scope : Scope) : IO Report := do
   let withSpec := scope != .core
   let mut core : Inventory := {}
   let mut spec : Inventory := {}
+  let kernel := env.toKernelEnv
   let mut state : Dependencies := {}
+  let mut batches := #[]
   for m in env.header.moduleNames, data in env.header.moduleData do
     let isCore := withCore && (`Vive).isPrefixOf m
     let isSpec := withSpec && (`ViveProofs).isPrefixOf m
     if isCore then core := {core with modules := core.modules.push (m.toString (escape := false))}
     if isSpec then spec := {spec with modules := spec.modules.push (m.toString (escape := false))}
+    let mut batch := #[]
     for decl in data.constants do
       let publicCore := withCore && !isSpec && (`Vive).isPrefixOf decl.name
       unless isCore || isSpec || publicCore do continue
@@ -171,7 +192,15 @@ def inspect (env : Environment) (scope : Scope) : IO Report := do
         let first := (env.getModuleIdxFor? decl.name).any (env.header.moduleNames[·]! == m)
         if first then core := core.record decl publicCore
       if isSpec then spec := spec.record decl fromSource
-      state ← collect env.toKernelEnv state decl.name
+      unless state.visited.contains decl.name do
+        let (updated,info) ← state.add kernel decl.name decl.name
+        state := updated
+        batch := batch.push info
+    unless batch.isEmpty do batches := batches.push batch
+  let roots := state.visited
+  let jobs := batches.map fun batch => Task.spawn fun _ => externalReferences roots batch
+  for job in jobs do
+    for (root,name) in job.get do state ← collect kernel state root name
   if withCore && core.theorems.isEmpty then throw <| IO.userError "no Vive theorems imported"
   if withSpec && spec.theorems.isEmpty then throw <| IO.userError "no specification theorems imported"
   let replayed ← replay env state.visited

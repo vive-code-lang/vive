@@ -18,7 +18,7 @@ abbrev Local (p : Checked) (q : CheckedProc) (ending : Ending) :=
 
 private abbrev Boundary (p : Checked) (ending : Ending) := (q : CheckedProc) → Local p q ending
 
-private def localReader (p : Checked) : Adapter.Reader world p where
+def localReader (p : Checked) : Adapter.Reader world p where
   calculate := fun f a b => match f with
     | .sub => some ⟨.ref (.sub (.of a) (.of b)),by intro; cases a <;> cases b <;> rfl⟩
     | .shr => some ⟨.ref (.shr (.of a) (.of b)),by intro; cases a <;> cases b <;> rfl⟩

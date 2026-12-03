@@ -24,9 +24,15 @@ open Floating (word_exact)
 
 variable {vars : Vive.Compiler.Correspondence.Lexical.Inputs} {tbl : Table} {slots args : Slots} {i : Nat} {q : CheckedProc}
 
-structure Model (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (tbl : Table) (slots : Slots) : Prop where
+abbrev Relation := Expression → Option Value → Prop
+
+abbrev fixed (vars : Vive.Compiler.Correspondence.Lexical.Inputs) : Relation :=
+  fun t slot => slot = some (t.eval vars)
+
+structure Model (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (tbl : Table) (slots : Slots)
+    (relation : Relation := fun t slot => slot = some (t.eval vars)) : Prop where
   size : tbl.size = slots.size
-  value : ∀ i t, tbl.get i = some t → slots[i]?.join = some (t.eval vars)
+  value : ∀ i t, tbl.get i = some t → relation t slots[i]?.join
 
 private theorem initial_value (hit : args[i]?.join = some v) (typed : Shaped rs (layout rs ty) v)
     (input : Expression.input i ty = some t) : t.eval (inputs args) = v := by
@@ -48,8 +54,8 @@ theorem enter (supplied : Inputs rs q.decl args) : Model (inputs args) (initial 
   have arg : i < args.size := supplied.arity.symm ▸ (List.getElem?_eq_some_iff.mp seen).1
   rw [entrySlots, Array.getElem?_append_left arg, hit, initial_value hit typed ty]
 
-theorem Model.put (model : Model vars tbl slots) (i : Nat) (t : Expression) :
-    Model vars (tbl.set! i (some t)) (slots.set! i (some (t.eval vars))) := by
+theorem Model.replace (model : Model vars tbl slots relation) (i : Nat) (expr : Option Expression) (v : Option Value)
+    (ok : ∀ t, expr = some t → relation t v) : Model vars (tbl.set! i expr) (slots.set! i v) relation := by
   refine ⟨by simp [model.size], fun j x hit => ?_⟩
   unfold Table.get at hit
   by_cases same : i = j
@@ -57,14 +63,25 @@ theorem Model.put (model : Model vars tbl slots) (i : Nat) (t : Expression) :
     have bound := (Array.getElem?_eq_some_iff.mp (Option.join_eq_some.mp hit)).1
     simp at bound
     simp [Array.set!_eq_setIfInBounds, bound] at hit
-    simp [Array.set!_eq_setIfInBounds, ← model.size, bound, hit]
+    simpa [Array.set!_eq_setIfInBounds, ← model.size, bound] using ok x hit
   · simp only [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne same] at hit ⊢
     exact model.value j x hit
+
+theorem Model.install (model : Model vars tbl slots relation) (i : Nat) (valid : relation t (some v)) :
+    Model vars (tbl.set! i (some t)) (slots.set! i (some v)) relation :=
+  model.replace _ _ _ (fun _ same => Option.some.inj same ▸ valid)
+
+theorem Model.put (model : Model vars tbl slots) (i : Nat) (t : Expression) :
+    Model vars (tbl.set! i (some t)) (slots.set! i (some (t.eval vars))) := model.install i rfl
 
 theorem Model.live (model : Model vars tbl slots) (term : tbl.get i = some t) :
     liveAt slots i = .ok (t.eval vars) := by simp only [liveAt, model.value i t term, pure, Except.pure]
 
-theorem Model.word (model : Model vars tbl slots) (term : tbl.word? a = some t) :
+abbrev WordReads (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (tbl : Table) (slots : Slots) :=
+  ∀ {a t}, tbl.word? a = some t → readArg slots a = .ok (t.eval vars)
+
+theorem Model.word_of (model : Model vars tbl slots relation)
+    (known : ∀ t v, relation (.word t) v → fixed vars (.word t) v) (term : tbl.word? a = some t) :
     readArg slots a = .ok (t.eval vars) := by
   cases a with
   | lit => cases term; rfl
@@ -73,7 +90,12 @@ theorem Model.word (model : Model vars tbl slots) (term : tbl.word? a = some t) 
     split at term <;> try contradiction
     rename_i x hit
     cases term
-    simp [readArg, model.live hit, Expression.eval, bind, Except.bind, pure, Except.pure]
+    have h := known _ _ (model.value _ _ hit)
+    unfold fixed at h
+    simp only [readArg, liveAt, h, Expression.eval, bind, Except.bind, pure, Except.pure]
+
+theorem Model.word (model : Model vars tbl slots) (term : tbl.word? a = some t) :
+    readArg slots a = .ok (t.eval vars) := model.word_of (fun _ _ ok => ok) term
 
 theorem Model.float (model : Model vars tbl slots) (term : tbl.float? p i = some t) :
     readFloat slots p i = .ok (t.eval vars p) := by

@@ -17,6 +17,7 @@ structure Builder extends PlaceOperands.Builder where
   byteLiterals : Array Slot := #[]
   wordLiterals : Std.HashSet UInt64 := {}
   discards : Bool := false
+  octets : Bool := false
   lines : Array Line := #[]
   calls : Std.TreeMap Nat (Op × Continuation) := {}
 
@@ -117,7 +118,7 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
           let temp := s!"octet loan {j}"
           let loan : Slot := {name := temp, ty := formal.ty, location := some line.location}
           let opener : Line := {location := line.location, content := ["lend octets", temp, b.slots[i]!.name]}
-          b := {b with slots := b.slots.push loan, before := b.before.push opener}
+          b := {b with octets := true, slots := b.slots.push loan, before := b.before.push opener}
           byteLoans := byteLoans.insert i j
         else if formal.ty == .mutbytes then
           b := {b with slots := b.slots.modify j fun s => {s with ty := .mutbytes}}
@@ -219,6 +220,8 @@ def Builder.conflict? (b : Builder) (d : Proc) : Option String :=
     some "reserved call literal name in procedure"
   else if b.discards && reserved ("unused result ".isPrefixOf ·) then
     some "reserved discarded result name in procedure"
+  else if b.octets && reserved ("octet loan ".isPrefixOf ·) then
+    some "reserved octet loan name in procedure"
   else none
 
 def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)

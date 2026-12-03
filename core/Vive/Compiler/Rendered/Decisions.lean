@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.SSA.Physical
 import Vive.Compiler.Rendered.Literals
 import Vive.Compiler.Optimization.Arguments
 import Vive.Core.Optimize.Loops.Inputs
@@ -25,7 +26,7 @@ private def compact (f : Group.Member p texts) : Option CheckedProc := Id.run do
     if let some dst := jump? f.proc f.worker bounds pc then
       code := code.set! pc (.jump dst)
       changed := true
-  return if changed then some (f.proc.withCode code) else none
+  return if changed then some {f.proc with graph := SSA.physical code f.proc.graph.calls, excludesExplicitFault := false} else none
 
 def propose (p : Checked) (root symbol : String) (unit : C.TranslationUnit) : Option Checked := do
   let members ← (Group.gather p unit.definitions root symbol).toOption

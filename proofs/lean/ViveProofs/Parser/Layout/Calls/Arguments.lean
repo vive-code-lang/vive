@@ -17,10 +17,15 @@ theorem slice_join (ab : a≤b) (bc : b≤c) : slice ts a b ++ slice ts b c = sl
 def segment (ts : Array Token) (comma : Bool) (i j : Nat) :=
   (if comma then [ts[i]!.toSite.token ","] else []) ++ slice ts i j
 
+def Atom (ts : Array Token) (i : Nat) :=
+  Symbol ts i ∨ ts[i]!.text.front.isDigit ∨ ts[i]!.text = ".." ∨ ts[i]!.text.startsWith "\""
+
+theorem atom_iff : atom ts i ↔ Atom ts i := by simp [atom,Atom,symbol_iff,or_assoc]
+
 inductive Args (ts : Array Token) (limit : Nat) : Bool → Nat → Nat → List Token → Prop where
   | last : Args ts limit comma limit limit []
   | boundary (lt : i < limit) (done : suffix ts[i]!.text) : Args ts limit comma i i []
-  | more (lt : i < limit) (keep : ¬suffix ts[i]!.text = true) (valid : atom ts[i]!.text)
+  | more (lt : i < limit) (keep : ¬suffix ts[i]!.text = true) (valid : Atom ts i)
       (run : Run limit (attached ts) (i+1) j) (tail : Args ts limit true j stop xs) :
       Args ts limit comma i stop (segment ts comma i j ++ xs)
 
@@ -70,7 +75,7 @@ private theorem decoded (fit : i ≤ limit) (bound : limit ≤ ts.size)
         change arguments ts limit j (extend ts i j acc) = some _ at ok
         obtain ⟨xs,tail,spelled⟩ := decoded stop_ bound ok
         rw [present progress (by omega)] at tail
-        refine ⟨_,.more current no yes ran tail,?_⟩
+        refine ⟨_,.more current no (atom_iff.mp yes) ran tail,?_⟩
         simpa [added,List.append_assoc] using spelled
       · cases ok
   · have eq : i=limit := by omega
@@ -88,7 +93,7 @@ private theorem encoded (args : Args ts limit comma i stop xs) (bound : limit �
   | @more i j stop xs comma lt plain valid run _ ih =>
     rw [arguments,if_pos lt]
     dsimp only
-    rw [if_neg plain,if_pos valid,(through_iff lt).mpr run]
+    rw [if_neg plain,if_pos (atom_iff.mpr valid),(through_iff lt).mpr run]
     change arguments ts limit j (extend ts i j acc) = _
     have nonempty : (extend ts i j acc).isEmpty = false := present run.start (Nat.le_trans run.bound bound)
     rw [ih _ (by simp [nonempty])]

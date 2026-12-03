@@ -50,18 +50,24 @@ structure Command (files : Files) (path text : String) (i : Nat) (line : Line) w
   location : line.location = (Vive.Frontend.locatedLine (unit.file.getD "") row).location
   explicit_ : command row.words = ["fault"]
 
-theorem fromModule (r : CoreSyntax.Linked.SourceFault modules p pc row)
+theorem source (r : CoreSyntax.Linked.SourceFault modules p pc row)
     (mode : Reads files path) (read : files.moduleAt path text = .ok r.unit) :
-    Nonempty (Command files path text r.index row) := by
+    ∃ c : Command files path text r.index row, Name c.declaration p.sourceName := by
   obtain ⟨raw,parse_,linked⟩ := moduleAt mode read
   obtain ⟨d,mem,before⟩ := linked.each _ r.authored
   obtain ⟨proc,present,_⟩ := r.worker.identity
   have form := before.form (by rw [present];rfl) r.form
   obtain ⟨ln,idx,orig⟩ := before.rows _ _ r.selected
-  refine ⟨⟨raw,parse_,d,mem,form,ln,idx,?_,?_⟩⟩
+  refine ⟨⟨raw,parse_,d,mem,form,ln,idx,?_,?_⟩,before.name (.worker r.worker)⟩
   · rw [r.location]
     simp only [Vive.Frontend.locatedLine,linked.file,orig.number,orig.file]
   · rw [←orig.kept.explicit_ r.explicit_]
     exact r.explicit_
+
+theorem fromModule (r : CoreSyntax.Linked.SourceFault modules p pc row)
+    (mode : Reads files path) (read : files.moduleAt path text = .ok r.unit) :
+    Nonempty (Command files path text r.index row) := by
+  obtain ⟨cmd,_⟩ := source r mode read
+  exact ⟨cmd⟩
 
 end ViveProofs.Diagnostics.Captured

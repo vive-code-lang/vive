@@ -79,7 +79,7 @@ def expand (program : Checked) (faulty : List String) (p : CheckedProc) (pc : Na
 
 /-- The first visit contributes the successors. Each later arrival
     checks the grant against the previously visited state. -/
-def visit (program : Checked) (faulty : List String) (q : CheckedProc) (item : Claim)
+@[inline] def visit (program : Checked) (faulty : List String) (q : CheckedProc) (item : Claim)
     (rest : List Claim) (seen : Table) : Result (List Claim × Table) := do
   let (pc,state) := item
   let edges ← q.decl.atInstruction pc do
@@ -93,7 +93,7 @@ def entry (q : CheckedProc) : List Claim := if q.code.isEmpty then [] else [(0,q
     liveness and loans are checked on those same calls by the storage rules. -/
 def states (program : Checked) (faulty : List String) (p : CheckedProc) : Result Table := do
   if p.decl.nativeLeaf.isSome && p.decl.capabilities.used then throw s!"foreign procedure '{p.decl.name}' cannot receive or return protocol grants"
-  Analysis.Worklist.run (entry p) {} (visit program faulty p)
+  inline <| Analysis.Worklist.run (entry p) {} (visit program faulty p)
 
 def check (p : Checked) : Result Unit := do
   unless p.procs.any usesSchedule do return
