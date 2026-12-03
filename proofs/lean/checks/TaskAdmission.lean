@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Scheduling.Admission
-import ViveProofs.Scheduling.Manifest
+import ViveProofs.Scheduling.Manifest.Command
+import ViveProofs.Scheduling.Lexical.Host.Guards.Linked
 
 /-! Construct the exact worker-schedule bound for a scalar group
     and a mutable partition from the original files. Each probe
@@ -126,5 +127,14 @@ run_cmd
       fun _ _ _ _ valid => Manifest.scheduled c valid (c.any_memory free)
     for name in [key,t.key mod "choose"] do
       let _ ← IO.ofExcept (Manifest.callable t units name true)
-    Lean.logInfo "The task package has a scheduled result proof and two public report proofs from its manifest documents."
+    let ranges ← IO.ofExcept (ViveProofs.Scheduling.Lexical.Host.Guards.emitted admitted key)
+    let _ ← IO.ofExcept (Manifest.command t units key ranges)
+    let choose := t.key mod "choose"
+    let abi ← IO.ofExcept (Manifest.readInterface t units choose)
+    match err : Manifest.codec abi.source choose with
+    | .ok _ => throwError "the command exposed mutually exclusive result slots"
+    | .error why =>
+      have _ : ∀ args bounds fuel, Vive.Compiler.Package.invokeReference units choose args bounds fuel = .error why :=
+        fun _ _ _ => abi.unavailable err
+      Lean.logInfo m!"The manifest determines all public run results and the choose diagnostic for every command argument. {why}"
   else throwError "unexpected interference requirements"

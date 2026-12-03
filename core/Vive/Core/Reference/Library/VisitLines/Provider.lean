@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.VisitLines.Binding
 import Vive.Core.Reference.Library.Transfer.Exchange
+import Vive.Core.Reference.Provider.Synchronous.Replay
 
 /-! The selected provider invokes its checked callback and
     stages the actual scanner result. The ordinary driver
@@ -27,18 +28,22 @@ theorem Binding.done_ (log : List Turn)
   have window : readByteView (args ctx data) 1 = .ok data := rfl
   simp only [Binding.play,VisitLines.play,self,window,ran,bind,Except.bind,pure,Except.pure]
 
-def Binding.driver (policy : RunPolicy) (fuel : Nat) : Driver (List Turn) := fun leaf inputs m log => do
+def Binding.service (policy : RunPolicy) (fuel : Nat) : Provider.Synchronous.Service (List Turn) := fun leaf inputs m log => do
   let some (.external name) := leaf.nativeLeaf | throw "expected external line provider"
   if name != symbol then throw "expected visit_lines"
-  let (answer,n,xs) ← b.play policy fuel inputs m log
-  match answer with
-  | .fault why => throw why
-  | .returned ok out => return (⟨ok,out,n⟩,xs)
+  b.play policy fuel inputs m log
+
+theorem Binding.serves (ran : walk p policy b.proc fuel ctx data m = .ok j) :
+    b.service policy fuel d (args ctx data) m log = .ok (stage d data j.last,j.mem,log ++ j.turns) := by
+  simpa [service,b.role] using b.done_ log ran
+
+abbrev Binding.driver (policy : RunPolicy) (fuel : Nat) := (b.service policy fuel).ordinary
 
 theorem Binding.coherent : (b.driver policy fuel).coherent := by
   intro l r tag hl hr
   funext v m trace
-  unfold driver
+  unfold driver Provider.Synchronous.Service.ordinary service
+  dsimp only
   rw [hl,hr]
 
 theorem Binding.replies
@@ -48,7 +53,7 @@ theorem Binding.replies
   have result (a : Proc) (role : a.nativeLeaf = some (.external symbol)) :
       b.driver policy fuel a (args ctx data) m log =
         .ok (⟨value.isSome,published final_ data value,m⟩,log ++ turns) := by
-    simp [Binding.driver,role,b.done_ log ran,b.route.post,bind,Except.bind,pure,Except.pure]
+    simp [Binding.driver,Binding.service,Provider.Synchronous.Service.ordinary,role,b.done_ log ran,b.route.post,bind,Except.bind,pure,Except.pure]
   intro out next
   constructor
   · rintro ⟨a,role,raw⟩
