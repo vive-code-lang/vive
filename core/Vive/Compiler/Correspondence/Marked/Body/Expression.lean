@@ -19,6 +19,13 @@ private def binary (c : Expression.Source) (site left : Surface.Site) (op : Stri
   let x ← word a
   let y ← word b
   if let some kind := operation op then return ← number c site kind x y
+  if ["/","%","<<",">>"].contains op then
+    let some info := c.fn.exprs[site.key]? | missing "missing division or shift result type"
+    let bounds ← readResult (domain c.types info.type)
+    if bounds.signed then missing "requires unsigned division or shift"
+    let result ← if op == "/" || op == "%" then divided site (op == "%") x y else shifted site (op == "<<") x y
+    checked site bounds result
+    return .atom result
   if let some kind := bits op then
     let some info := c.fn.exprs[site.key]? | missing "missing bitwise result type"
     let result := Atom.apply kind x y
@@ -81,7 +88,10 @@ def eval (c : Expression.Source) (expr : Surface.Expr) : Action Datum := do
     return .window site (.window p lo (.apply .sub hi lo))
   | .field root t =>
     let parent ← eval c root
-    if let some (Surface.Ty.host name) := (c.fn.exprs[root.site.key]?).map (·.type) then
+    let ty := (c.fn.exprs[root.site.key]?).map (·.type)
+    if t.text == "len" && ty.any (fun ty => ty matches .hostSlice _ | .view _ | .text) then
+      return .atom (.length (← word parent))
+    if let some (Surface.Ty.host name) := ty then
       let some fields := c.types.hosts[name]? | missing s!"missing host record '{name}'"
       let some pos := fields.findIdx? (·.1 == t.text) | missing s!"missing host field '{t.text}'"
       return .atom (.field (.deref (← word parent)) pos)
@@ -90,6 +100,8 @@ def eval (c : Expression.Source) (expr : Surface.Expr) : Action Datum := do
     let some (Surface.Ty.hostSlice _) := (c.fn.exprs[parent.site.key]?).map (·.type) | missing "requires a host slice"
     let slice_ ← word (← eval c parent)
     let index ← word (← eval c pos)
+    if let some info := c.fn.exprs[pos.site.key]? then
+      if let .ok bounds := domain c.types info.type then checked pos.site bounds index
     let item := Atom.element slice_ index
     unless ← test (Test.present item) do leave site .guard .trap
     return .atom item

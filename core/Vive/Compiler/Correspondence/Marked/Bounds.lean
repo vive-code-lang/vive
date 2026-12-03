@@ -107,6 +107,7 @@ private def upperFact (facts : Facts) (a : Atom) : Option (Limit facts a) :=
 private def ceiling (op : IR.Bin) (x y : Nat) :=
   match op with
   | .add => x+y
+  | .band => min x y
   | .mul => x*y
   | .mulHi => x*y / 2^64
   | _ => 2^64 - 1
@@ -121,6 +122,11 @@ private theorem eval_le (op : IR.Bin) (u : a.toNat ≤ x) (v : b.toNat ≤ y) :
   case mul =>
     rw [IR.Bin.eval, UInt64.toNat_mul]
     exact Nat.le_trans (Nat.mod_le ..) (Nat.mul_le_mul u v)
+  case band =>
+    have := Nat.and_le_left (n := a.toNat) (m := b.toNat)
+    have := Nat.and_le_right (n := a.toNat) (m := b.toNat)
+    rw [IR.Bin.eval,UInt64.toNat_and]
+    omega
   case mulHi =>
     change a.toNat*b.toNat / 2^64 % 2^64 ≤ _
     have := Nat.mul_le_mul u v

@@ -8,7 +8,7 @@ namespace Vive.Compiler.Correspondence.Lexical.Owned
 open Core Reference
 
 def plain : Op → Bool
-  | .clear .. | .scalar .. | .set .. | .bin .. | .cmp .. | .call ..
+  | .clear .. | .scalar .. | .set .. | .bin .. | .divmod .. | .cmp .. | .call ..
   | .caseOf .. | .inject .. | .unpack .. | .pack .. | .borrow .. | .move ..
   | .select .. | .len .. | .openWindow .. | .host .. => true
   | _ => false
