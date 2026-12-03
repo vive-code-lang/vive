@@ -92,7 +92,15 @@ private def callback : IO Unit := do
   let procs := g.procs.map fun q => {q with decl := {q.decl with callback := none}}
   if (validate {g with procs}).isOk then throw (IO.userError "accepted a lost callback")
 
+private def frameMasks : Result Unit := do
+  let high := 2^191 + 1
+  let sites : Array Nat := #[3, high, high, 2^128 - 1, 0, high]
+  for wire in [Lean.toJson sites, Lean.toJson (α := Compiler.Package.FrameMasks) sites] do
+    let saved : Compiler.Package.FrameMasks ← Lean.fromJson? (← Lean.Json.parse wire.compress)
+    unless (show Array Nat from saved) == sites do throw "lost frame occupancy across a package boundary"
+
 def main : IO Unit := do
+  IO.ofExcept frameMasks
   callback
   IO.ofExcept compareKeys
   IO.ofExcept test
