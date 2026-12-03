@@ -1,3 +1,0 @@
-# Segment and Cluster sizes occupy eight bytes. Positions for seeking and
-# final extents both start immediately after that field.
-fn ebml_payload_offset size_at target:word -> pos:word = target - size_at - 8

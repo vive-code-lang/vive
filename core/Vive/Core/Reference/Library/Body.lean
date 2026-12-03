@@ -1,0 +1,32 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Execution
+
+namespace Vive.Core.Reference.Library
+
+/-- Match a loop with a known invariant against the instructions that
+    the selected procedure actually executes. -/
+structure Body (q : CheckedProc) (code : List Instr) (locals : Nat) : Prop where
+  same : q.code.toList = code
+  vacant : VacantLocals q locals
+
+def body? [DecidableEq Instr] (q : CheckedProc) (code : List Instr) (locals : Nat) :
+    Option (PLift (Body q code locals)) :=
+  if h : q.code.toList = code ∧ VacantLocals q locals then some ⟨⟨h.1,h.2⟩⟩ else none
+
+theorem Body.site (body : Body q code locals) (i : Nat) : q.code[i]? = code[i]? := by
+  rw [← Array.getElem?_toList,body.same]
+
+theorem cmp_lt {a b : Nat} (ha : a < UInt64.size) (hb : b < UInt64.size) :
+    IR.Cmp.lt.eval a.toUInt64 b.toUInt64 = decide (a < b) := by
+  simp [IR.Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.toNat_ofNat_of_lt' ha,UInt64.toNat_ofNat_of_lt' hb]
+
+theorem cmp_le {a b : Nat} (ha : a < UInt64.size) (hb : b < UInt64.size) :
+    IR.Cmp.le.eval a.toUInt64 b.toUInt64 = decide (a ≤ b) := by
+  simp [IR.Cmp.eval,UInt64.le_iff_toNat_le,UInt64.toNat_ofNat_of_lt' ha,UInt64.toNat_ofNat_of_lt' hb]
+
+theorem word_sub {a b : Nat} (le : b ≤ a) :
+    a.toUInt64 - b.toUInt64 = (a-b).toUInt64 := by
+  calc
+    _ = ((a-b) + b).toUInt64 - b.toUInt64 := by rw [Nat.sub_add_cancel le]
+    _ = _ := by simp
+end Vive.Core.Reference.Library

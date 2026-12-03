@@ -7,18 +7,19 @@ open Scheduler (Activation Task World)
 
 variable {c : Certificate src p entry}
 
-structure Active (c : Certificate src p entry) (policy : RunPolicy) (q : CheckedProc) (s : Slots) (a : Activation) : Prop where
+structure Active (c : Certificate src p entry) (policy : RunPolicy) (q : CheckedProc) (s : Slots) (a : Activation)
+    (supply : Provider.Supply := Hosted.Supply p) : Prop where
   start : Began c q s
   now : Current c q s a.frame a.stack
-  past : Hosted.Current p policy q s a.frame a.stack
+  past : Provider.Current p policy supply q (entrySlots q s) a.frame a.stack
 
-theorem Active.body (h : Active c policy q s a) (safe : Hosted.Control p c.names) :
+theorem Active.body (h : Active c policy q s a supply) (safe : Hosted.Control p c.names) :
     Hosted.Admitted p c.names a.frame.proc ∧ a.frame.pc < a.frame.proc.code.size := by
   obtain ⟨_,saved,path⟩ := h.past
   have body := safe.body (Hosted.stays safe h.start.proc saved)
   exact ⟨body,Hosted.currentPC body (Hosted.plain h.start.body saved) path⟩
 
-theorem Active.bounds (h : Active c policy q s a) (safe : Hosted.Control p c.names)
+theorem Active.bounds (h : Active c policy q s a supply) (safe : Hosted.Control p c.names)
     (site : Parallel.site a.frame.proc a.frame.pc = .ok gate)
     (lf : Machine.findProc p gate.left.name = .ok left) (rf : Machine.findProc p gate.right.name = .ok right) :
     ∀ i ∈ gate.left.slots ++ gate.right.slots, i < a.frame.slots.size := by

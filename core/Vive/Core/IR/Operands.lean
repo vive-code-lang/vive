@@ -136,10 +136,12 @@ namespace Vive.Core
   | .smove a i b j => return .smove (← s .update a) (← w i) (← s .update b) (← w j)
   | .smoveWithin a i j k => return .smoveWithin (← s .update a) (← w i) (← w j) (← w k)
   | .srotate a i j k => return .srotate (← s .update a) (← w i) (← w j) (← w k)
-  | .hash d a => return .hash (← s .write d) (← s .read a)
+  -- Structural keys become call actuals. The helper requires the original
+  -- available home, and reflexive equality depends on its identity.
+  | .hash d a => return .hash (← s .write d) (← s .address a)
   | .hashRef d a => return .hashRef (← s .write d) (← s .read a)
-  | .equal a b => return .equal (← s .read a) (← s .read b)
-  | .compareKeys d a b => return .compareKeys (← s .write d) (← s .read a) (← s .read b)
+  | .equal a b => return .equal (← s .address a) (← s .address b)
+  | .compareKeys d a b => return .compareKeys (← s .write d) (← s .address a) (← s .address b)
   | .call name types args windows => do
     let actuals ← args.mapM (s .actual)
     let ranges ← windows.mapM fun v => do return ⟨v.position, ← w v.start, ← w v.count⟩

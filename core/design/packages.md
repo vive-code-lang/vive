@@ -171,9 +171,26 @@ Repeat a build with the same cache and inspect its JSON report. The default cach
 | Report fields | What caused work |
 | --- | --- |
 | `checked` and `reused` | Admission compares the resolved procedure, nominal origins and callee frame facts. New declarations or changed lookups can affect callers. Unaffected occupancy and unwind results survive an edit. [Scoped import tests](../tests/integration/packages/scoped_imports.py) |
-| `planned` and `imported_bodies` | Planning groups workers into native units. A private helper with one caller can share its caller’s object. A scalar leaf called only by its C host entry shares the entry’s object in library builds. A second caller or export can require a separate symbol. Release builds can import a checked loop helper within a growth budget, which creates a dependency on the copied body. |
+| `planned` and `imported_bodies` | Planning groups workers into native units. A private helper with one caller can share its caller’s object. A scalar leaf called only by its C host entry shares the entry’s object in library builds. A second caller or export can require a separate symbol. Release builds can import a checked loop helper using the original caller's instruction count as a budget. The estimate discounts local word copies, folded constants, lengths of byte-view arguments, returns and loan cleanup. Each imported body costs at least one unit. An imported loop brings its hot callees with it or stays in its own object. The planner tracks body edits that can change either decision. |
 | `optimized` and `objects` | The former lists recipes rendered to C. The latter lists generated units compiled to objects. A changed recipe can render identical C and reuse its object. |
 | `linked` | Object, provider or link inputs changed. Compiler identity, target, flags and runtime inputs also participate in cache selection. Concurrent builds publish through SQLite snapshots and retry if a consumed entry changes. |
+
+An edit can take time even when every procedure appears under `reused`.
+Vive still reads the changed package and compares its resolved inputs.
+Lean returns its admission evidence separately. The driver caches it
+without parsing it and uses the reported procedure and type names to
+track dependencies. A warm build with unchanged inputs skips admission.
+
+Run `./vive package loops PROJECT --entry MODULE.MEMBER` to inspect one export.
+`package loops` plans the library with the same exports, profile and worker
+placement as a native build. It needs no C compiler. Omit `--entry` to see
+all units or name an export to follow its calls after placement. In the JSON,
+each unit lists its generated C `file`, locally imported bodies (`imports`),
+external worker symbols (`calls`) and loop `profiles` for speed and size.
+The `sources` table maps worker symbols to declaration names and locations.
+Prebuilt objects list their archive and calls without loop profiles.
+An imported body is available for inlining. The final machine code also
+depends on the C compiler and target flags.
 
 Use `--emit-dir DIR` with `build` to inspect generated C, the symbol index and byte-access remarks in `bounds.json`. `--profile dev` skips body imports and expensive Core passes and selects Clang `-O0`. Release uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. The [package planning code](../tools/packages/planning.py) tracks dependency changes, and the [compiler export study](../../benchmarks/studies/core/compiler_exports/README.md#independent-packages) describes the measured tradeoffs.
 

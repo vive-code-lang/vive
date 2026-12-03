@@ -1,4 +1,0 @@
-Ported from FFmpeg 8.1.1 libavformat/genh.c, msf.c and musx.c,
-Copyright (c) 2015, 2016 Paul B Mahol. Licensed under LGPL-2.1-or-later.
-The RSD demuxer is ported from libavformat/rsd.c, Copyright (c) 2013
-James Almer, under the same license.

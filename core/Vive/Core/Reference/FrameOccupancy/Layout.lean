@@ -7,7 +7,7 @@ namespace Vive.Core.Reference.FrameOccupancy.Composition
 /-- One layer of a Reference value. Child types remain nominal, so recursive
     declarations need no finite depth cutoff. -/
 inductive Layout where
-  | value | scalar | owner | bytes | span | opaque
+  | value | word | octet | fp (p : IEEE.Precision) | owner | bytes | span | opaque
   | reference (elem : Ty)
   | slice (elem : Ty)
   | product (fields : List Ty)
@@ -18,10 +18,15 @@ inductive Layout where
   | cursor (elem : Ty)
   deriving DecidableEq, Repr
 
+/-- Only the full octet domain has its own Reference constructor. -/
+def Layout.integer (d : IntDomain) : Layout := if d == .octet then .octet else .word
+
 def layout (records : List Record) : Ty → Layout
-  | .word | .octet | .integer _ | .boolean | .fp _ => .scalar
+  | .word | .boolean | .destination _ => .word
+  | .octet => .octet
+  | .integer d => .integer d
+  | .fp p => .fp p
   | .owner => .owner
-  | .destination _ => .scalar
   | .destinations _ => .opaque
   | .host .text => .bytes
   | .host (.record n) => .reference (.named n [])
@@ -49,9 +54,9 @@ def layout (records : List Record) : Ty → Layout
     collection can hold any valid element type. -/
 inductive Shaped (records : List Record) : Layout → Value → Prop where
   | value : Shaped records .value v
-  | word : Shaped records .scalar (.word w)
-  | octet : Shaped records .scalar (.octet w)
-  | fp : Shaped records .scalar (.fp p bits)
+  | word : Shaped records .word (.word w)
+  | octet : Shaped records .octet (.octet w)
+  | fp : Shaped records (.fp p) (.fp p bits)
   | opaque : Shaped records .opaque (.opaque family token)
   | owner : Shaped records .owner (.owner i cells)
   | span : Shaped records .span (.span cells)
@@ -73,5 +78,16 @@ inductive Shaped (records : List Record) : Layout → Value → Prop where
       Shaped records (.cell t) (.buffer 1 #[v])
   | cursor (items : ∀ v ∈ c.contents, Shaped records (layout records t) v) :
       Shaped records (.cursor t) (.compact cap c)
+
+theorem Shaped.integer (d : IntDomain) (n : UInt64) :
+    Shaped records (.integer d) (integerValue d n) := by
+  unfold integerValue Layout.integer
+  split <;> constructor
+
+theorem layout_integer {ty : Ty} (domain : ty.intDomain? = some d) : layout rs ty = .integer d := by
+  cases ty <;> cases domain
+  · rfl
+  · change Layout.word = Layout.integer IntDomain.word; decide
+  · change Layout.octet = Layout.integer IntDomain.octet; decide
 
 end Vive.Core.Reference.FrameOccupancy.Composition

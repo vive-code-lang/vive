@@ -12,8 +12,7 @@ ORIGINS.json; the original proposal below retains its pre-execution context.
 
 ## Frozen behavior
 
-The real private helper from ports/ffmpeg/matroska/ebml.vive first rejects a zero
-byte or maximum outside 1..8. That early refusal retains both seeded words. It
+The [retained EBML helper](explicit.vive) first rejects a zero byte or maximum outside 1..8. That early refusal retains both seeded words. It
 then publishes marker=128 and width=1, and repeatedly publishes marker >>=1 and
 width +%=1 before guarding width<=maximum. A too-small maximum therefore retains
 the loop's last writes on ERR; there is no rollback and no vacant failure datum.

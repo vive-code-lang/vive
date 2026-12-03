@@ -178,6 +178,11 @@ structure Matches (records : List Record) (args : Slots) (facts : Facts) (s : Sl
   size : facts.size = s.size
   slot : ∀ i : Nat, facts[i]!.Holds records args s[i]!
 
+theorem Matches.operand (seen : Matches rs args a s) (typed : a[i]!.fits k) :
+    ∃ v, liveAt s i = .ok v ∧ Shaped rs k v := by
+  obtain ⟨v,held,shape⟩ := Fact.shaped (seen.slot i) typed
+  exact ⟨v,by simp only [liveAt,← CallInventory.value_eq_join,held],shape⟩
+
 theorem Matches.weaken (h : Matches records args a s) (checked : Refines a b) : Matches records args b s := by
   refine ⟨checked.1.symm.trans h.size, fun i => ?_⟩
   by_cases inside : i < b.size

@@ -1,6 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-places: word
-extern c read reader width -> value = ff_aac_syntax_bits
-
-fn aac_syntax_bits reader width -> value
-  value = read(reader, width)?

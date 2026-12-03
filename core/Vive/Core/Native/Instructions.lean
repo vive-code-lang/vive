@@ -233,7 +233,7 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
 
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc e.elisions.descriptors) := none)
-    (fitsBinary32 : Bool := false) : Result Statement := do
+    (fitsBinary32 := false) (fittedWindow := false) : Result Statement := do
   let slotFn := fun i op => do return e.layout.slotFunction (← elemType e i) op
   let r := e.place
   let a := e.arg
@@ -278,7 +278,11 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .countZeros side i x =>
     let expr := match x with
       | .lit v => a (.lit (side.count v))
-      | .reg _ => (if side == .high then "vv_clz64(" else "vv_ctz64(") ++ a x ++ ")"
+      | .reg slot =>
+        let count := if side == .low then "vv_ctz64"
+          else if (e.storedWords.bound? pc slot).any (· < UInt32.size) then "vv_clz64_from32"
+          else "vv_clz64"
+        s!"{count}({a x})"
     return success (r i ++ " = " ++ expr ++ ";")
   | .bin f i x y =>
     let scalar := fun () => success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
@@ -292,6 +296,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
           | .word32 n => "(uint32_t)(" ++ r j ++ ") >> " ++ toString n
           | .zero => "UINT64_C(0)"
         return success (r i ++ " = " ++ expr ++ ";")
+    if let (.shr, .reg _) := (f,y) then
+      let cap := fun v => (e.storedWords.upper? pc v).getD StoredWord.wordMax
+      if WordNarrow.fitsShift32 (cap x) (cap y) then
+        return success s!"{r i} = (uint32_t)({a x}) >> (uint32_t)({a y});"
     let scalar := scalar ()
     if let some rotate := MaskedRotate.afterShift? e.proc f i x y yes then
       let fast := Statement.whenTarget
@@ -377,8 +385,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
         | some false => go no
         | none => guarded (active ++ " == " ++ toString tag) body
   | .openWindow ⟨dst,src,start,count,series⟩ =>
-    let (outside,child) := e.byteWindow (← e.typeAt dst) (r src) start count series
-    return guarded ("!(" ++ outside ++ ")") (r dst ++ " = " ++ child ++ ";")
+    let (outside,child) := e.byteWindow (← e.typeAt dst) (r src) start count series fittedWindow
+    let assign := r dst ++ " = " ++ child ++ ";"
+    return if fittedWindow then success assign else guarded ("!(" ++ outside ++ ")") assign
   | .pack dst fields =>
     if e.recordFields.any (·.root == dst) then return go yes
     let array := (← e.typeAt dst) matches .array ..

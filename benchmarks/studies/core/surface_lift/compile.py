@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
-from benchmarks.studies.core.surface_lift.qualify import BASE, PROC, git
+from benchmarks.studies.core.surface_lift.qualify import BASE, PROC, git, production_sources
 
 
 def timed(argv, *, output=subprocess.PIPE):
@@ -42,7 +42,7 @@ def main():
     p.add_argument('--base',default=BASE)
     p.add_argument('--authored',help='hold the authored Surface cohort fixed when comparing compiler revisions')
     a=p.parse_args()
-    paths=git('ls-files','core/std/*.vive','ports/**/*.vive').splitlines()
+    paths=production_sources(a.authored)
     rows=procedures(paths,a.base,a.authored)
     # Public names from different real modules can coincide. Here every body has
     # no procedure dependencies, so qualifying its local name preserves the graph.

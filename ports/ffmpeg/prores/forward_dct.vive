@@ -1,6 +1,0 @@
-# SPDX-License-Identifier: IJG
-# ProRes encoders use the ten-bit square transform.
-import ../fdctdsp/integer.vive
-
-fn prores_fdct10 edit block:mutbytes, big:word
-  fdct_integer(edit block, 1, 0, 0, big)?

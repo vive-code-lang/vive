@@ -1,3 +1,0 @@
-Adapted from FFmpeg 8.1.1 libavdevice/oss.c, oss_dec.c and oss_enc.c.
-Copyright (c) 2000, 2001 Fabrice Bellard.
-Licensed under LGPL-2.1-or-later.

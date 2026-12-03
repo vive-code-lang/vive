@@ -1,0 +1,131 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Marked.Protocol
+import Vive.Surface.Ownership.Model
+
+/-!
+# Ordinary marked failure and the trap continuation
+
+A pending duty contains the value of the owner, its designated operation
+and the policy at the binding. A finalizer takes the owner on both normal
+exits. An ordinary error can be replaced by a refused terminal's error
+if its binding says `replace`. Both policies check the active terminal
+payload. A bad payload changes the continuation to a trap. The remaining
+trap terminals still receive their owners and their results are discarded.
+-/
+
+namespace Vive.Compiler.Correspondence.Marked
+open Core Reference
+open Vive.Surface.Ownership (FailurePolicy)
+
+structure Domain where
+  lower : UInt64
+  upper : UInt64
+  deriving Repr
+
+def Domain.select (d : Domain) (test : Test → (Bool → α) → α) (v : Atom) (yes no : α) : α :=
+  let checked := if d.upper = UInt64.ofNat (2^64 - 1) then yes
+    else test ⟨.le, v, .literal d.upper⟩ fun b => if b then yes else no
+  if d.lower = 0 then checked
+  else test ⟨.le, .literal d.lower, v⟩ fun b => if b then checked else no
+
+def Domain.guard (d : Domain) := d.select Protocol.test
+
+/-- A provider can return a word or represent a singleton by its exit bit. -/
+inductive Payload where
+  | slot (i : Nat)
+  | singleton (w : UInt64)
+  deriving Repr
+
+def Payload.atom (index : Nat) : Payload → Atom
+  | .slot i => .reply index i
+  | .singleton w => .literal w
+
+structure Scalar where
+  payload : Payload
+  bounds : Domain
+  deriving Repr
+
+structure Finalizer where
+  name : String
+  input : Nat
+  success : Scalar
+  refusal : Scalar
+  deriving Repr
+
+def Finalizer.output (f : Finalizer) (ok : Bool) := if ok then f.success else f.refusal
+
+structure Duty where
+  owner : Atom
+  finish : Finalizer
+  policy : FailurePolicy
+  deriving Repr
+
+def Duty.actual (d : Duty) : List Binding := [⟨d.finish.input, d.owner⟩]
+
+structure Ports where
+  tag : Nat
+  payload : Nat
+  deriving Repr
+
+def Ports.outputs (out : Ports) (success : Bool) (value : Atom) : List Binding :=
+  [⟨out.tag, .literal (if success then 0 else 1)⟩, ⟨out.payload, value⟩]
+
+/-- A trap takes the refusing Core exit. A represented error is an ordinary
+successful Core exit with tag 1, even for a payload of zero. -/
+inductive Failure (α : Type) where
+  | trap
+  | error (payload : α)
+  deriving Repr
+
+def Failure.publish (out : Ports) : Failure Atom → Protocol
+  | .trap => .returns false []
+  | .error payload => .returns true (out.outputs false payload)
+
+def choose (policy : FailurePolicy) (success : Bool) (prior value : α) : α :=
+  match policy, success with
+  | .replace, false => value
+  | _, _ => prior
+
+/-- Pending duties are innermost first. Each response can only determine
+the error carried to the remainder of the list. -/
+def settle (out : Ports) (index : Nat) (pending : List Duty) (failure : Failure Atom) : Protocol :=
+  match pending with
+  | [] => failure.publish out
+  | d :: tail => .call d.finish.name d.actual fun ok =>
+    let trapped := settle out (index+1) tail .trap
+    match failure with
+    | .trap => trapped
+    | .error prior =>
+      let s := d.finish.output ok
+      let payload := s.payload.atom index
+      s.bounds.guard payload (settle out (index+1) tail (.error (choose d.policy ok prior payload))) trapped
+
+structure Acquire where
+  name : String
+  inputs : List Binding
+  output : Nat
+  error : Scalar
+  finish : Finalizer
+  policy : FailurePolicy
+  deriving Repr
+
+def Acquire.duty (a : Acquire) (index : Nat) : Duty :=
+  ⟨.reply index a.output, a.finish, a.policy⟩
+
+def Acquire.refused (a : Acquire) (out : Ports) (index : Nat) (pending : List Duty) : Protocol :=
+  let payload := a.error.payload.atom index
+  a.error.bounds.guard payload
+    (settle out (index+1) pending (.error payload))
+    (settle out (index+1) pending .trap)
+
+/-- Each successful acquisition pushes its own value and policy. On
+refusal the failed acquisition supplies the error and adds no duty. -/
+def acquire (out : Ports) (index : Nat) (pending : List Duty) (scopes : List Acquire)
+    (body : Nat → List Duty → Protocol) : Protocol :=
+  match scopes with
+  | [] => body index pending
+  | a :: tail => .call a.name a.inputs fun ok =>
+    if ok then acquire out (index+1) (a.duty index :: pending) tail body
+    else a.refused out index pending
+
+end Vive.Compiler.Correspondence.Marked

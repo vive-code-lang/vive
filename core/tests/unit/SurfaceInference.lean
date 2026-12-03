@@ -23,6 +23,9 @@ private def check (text : String) : Except String CheckedModule := do
   let m ← parseModule "inference.vive" text
   Elaboration.check "inference.vive" m
 
+-- An inferred input cannot carry an origin marker.
+#guard !(parseModule "origin.vive" "module m; f(x@) { return x; }").isOk
+
 private def domainPair := "module values;
 pub domain A = 0..15;
 pub domain B = 0..15;

@@ -257,7 +257,7 @@ earlier write. The caller advances its cursor only after success. A short view
 can retain a copied prefix on refusal. A small Rust bridge owns the unsafe
 external call. With both safe codec features enabled, the original LZ4 sink
 module still forbids unsafe code. Linking the intended provider is a host
-obligation. [Vive loop and Rust bridge](../../ports/defradb/regolith_lz4/README.md).
+obligation. [Vive loop and Rust bridge](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/regolith_lz4/README.md).
 
 The private Clang qualification used application `642779b5` and the original
 Regolith write, flush, read and reopen test. All 30 captured SSTable blocks

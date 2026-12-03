@@ -1,7 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-import ../../lpc/analysis.vive
-
-places: word
-
-fn flac_lpc_coefs samples:bytes coefs shifts scratch:mutbytes count lo hi precision kind passes method big arithmetic -> order
-  ff_lpc_coefficients samples coefs shifts scratch count lo hi precision kind passes method 0 15 0 big arithmetic order ?

@@ -1,8 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-# Count set bits in a 64-bit word. Sum adjacent one-, two- and four-bit
-# counts, then collect the eight byte counts in the high product byte.
-fn bits_count_ones value:word -> count:word
-  pairs = value -% ((value >> 1) & 0x5555555555555555)
-  nibbles = (pairs & 0x3333333333333333) +% ((pairs >> 2) & 0x3333333333333333)
-  return (((nibbles +% (nibbles >> 4)) & 0x0f0f0f0f0f0f0f0f) *% 0x0101010101010101) >> 56
+# Sum adjacent bit counts until each byte holds its own population count.
+# Multiplication collects the total in the top byte of the selected width.
+family BitCount(name, mask, shift)
+  fn name value:word -> count:word
+    bits = value & mask
+    pairs = (bits -% ((bits >> 1) & 0x5555555555555555)) & mask
+    nibbles = (pairs & 0x3333333333333333) +% ((pairs >> 2) & 0x3333333333333333)
+    octets = (nibbles +% (nibbles >> 4)) & 0x0f0f0f0f0f0f0f0f
+    return ((octets *% 0x0101010101010101) & mask) >> shift
+
+instantiate BitCount(bits_count_ones, 0xffffffffffffffff, 56)
+instantiate BitCount(bits_count_ones32, 0xffffffff, 24)
