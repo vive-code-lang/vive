@@ -9,7 +9,7 @@ namespace ViveProofs.Exports
 open Vive.Core Reference
 open Vive.Compiler.Correspondence
 open Vive.Compiler.Optimization (Outcome observed)
-open Vive.Compiler.Rendered (ExportCall Path)
+open Vive.Compiler.Rendered (Artifact Path)
 open Specification (Completed)
 
 private def valueAt (i : Nat) (ok : Bool) (vs : List (Option Value)) :=
@@ -58,10 +58,10 @@ private theorem path_iff (path : Path source root target) (entry : source.findPr
       exact bad.elim
     exact cert.outcomes (cert.requires_of entry inputs supply)
 
-theorem width (c : ExportCall input source root r) : c.original.decl.args.length = c.call.inputs.length + 1 :=
+theorem width (c : Artifact source root action) : c.original.decl.args.length = c.call.inputs.length + 1 :=
   (same_frame c.path c.found c.call.image.selected).1.trans (arity c.call.shape)
 
-theorem answers_iff (c : ExportCall input source root r) (bound : Carriers c.call.inputs xs) :
+theorem answers_iff (c : Artifact source root action) (bound : Carriers c.call.inputs xs) :
     Answer source root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits ↔
       Answer c.target root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
   have left := width c

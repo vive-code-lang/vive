@@ -33,10 +33,11 @@ private theorem observation {slots : Slots} {i : Nat} {result : Option UInt64} (
     sourceResult i result.isSome slots = result := by
   cases result <;> simp [sourceResult,stored,raw]
 
-variable {s : Surface.Selected input src catalog root} (c : Certified s req)
-  (lex : Lexical.ProgramCertificate catalog s.graph s.named root)
+section Artifact
+variable (c : Artifact graph target action)
+  (lex : Lexical.Validation program graph symbol root target)
 
-private theorem input_arity : c.call.inputs.length = lex.entry.profile.arity := by
+theorem Artifact.input_arity : c.call.inputs.length = lex.entry.profile.arity := by
   have n := width c
   have arity := lex.entry.valid.arity
   change lex.entry.proc.decl.args.length = lex.entry.profile.arity + 1 at arity
@@ -46,10 +47,10 @@ private theorem input_arity : c.call.inputs.length = lex.entry.profile.arity := 
 include lex in
 /-- The lexical program evaluates to a word or refusal exactly when the
     public C call returns the corresponding status and visible result. -/
-theorem Certified.lexical_iff (words : IntDomain.octet ∉ c.call.inputs)
+theorem Artifact.lexical_iff (words : IntDomain.octet ∉ c.call.inputs)
     (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
     (dstReady : Writable c.call.adapter.result dst caller) :
-    (Lexical.Program.read catalog).returns root (xs.map intWord) value ↔
+    program.returns root (xs.map intWord) value ↔
       ∃ fuel out, c.run xs dst caller fuel = .returned value.isSome out ∧ hostResult dst value.isSome out = value := by
   have arity : (xs.map intWord).length = c.call.inputs.length := by simp [bound.length]
   have len := arity.trans (input_arity c lex)
@@ -66,23 +67,7 @@ theorem Certified.lexical_iff (words : IntDomain.octet ∉ c.call.inputs)
     rw [ok, same, observation result.1] at observed
     rwa [observed] at read
 
-/-- A lexical program and the C export of its retained declaration. -/
-structure ValueCall (s : Surface.Selected input src catalog root) (r : Request) where
-  code : Certified s r
-  body : Lexical.ProgramCertificate catalog s.graph s.named root
-  source : Expression.Source
-  read : catalog.retained root = .ok (.value source)
-  words : ∀ d ∈ code.call.inputs, d = .word
-
-def certifyValue (s : Surface.Selected input src catalog root) (r : Request) : Result (ValueCall s r) := do
-  let body ← Expressions.structuredProgram s
-  let code ← certify s r
-  match src : catalog.retained root with
-  | .ok (.value source) =>
-    if h : ∀ d ∈ code.call.inputs, d = .word then return ⟨code,body,source,src,h⟩
-    throw "lexical scalar parameters require word carriers"
-  | .ok _ => throw "expected a retained value declaration"
-  | .error why => throw why
+end Artifact
 
 def scalarInputs (args : List UInt64) : List Int := args.map (fun x => (x.toNat : Int))
 
@@ -106,44 +91,49 @@ private theorem word_inputs {ds : List IntDomain} (full : ∀ d ∈ ds, d = .wor
     obtain ⟨n, got, _, range⟩ := bounds i d hit
     exact ⟨n,got,range⟩
 
-namespace ValueCall
-variable (v : ValueCall s r)
+/-- A worker accepting one unsigned word for each source parameter. -/
+structure WordCall (graph : Checked) (target : String) (output : Result Vive.C.Export) where
+  code : Artifact graph target output
+  words : ∀ d ∈ code.call.inputs, d = .word
 
-theorem retained_arity : v.body.entry.profile.arity = v.source.fn.params.size := by
-  obtain ⟨_, hit, declared, _⟩ := v.body.retained
-  cases Except.ok.inj (hit.symm.trans v.read)
-  exact Lexical.Procedure.arity declared
+def Artifact.wordCall (c : Artifact graph target output) : Result (WordCall graph target output) :=
+  if words : ∀ d ∈ c.call.inputs, d = .word then .ok ⟨c,words⟩
+  else .error "lexical scalar parameters require word carriers"
 
-private theorem bound (count : xs.length = v.source.fn.params.size) :
+namespace WordCall
+variable (v : WordCall graph target output)
+  (lex : Lexical.Validation program graph symbol root target)
+
+private theorem bound (count : xs.length = lex.entry.profile.arity) :
     Carriers v.code.call.inputs (scalarInputs xs) ∧ valid v.code.call.inputs (scalarInputs xs) :=
-  word_inputs v.words xs (count.trans ((input_arity v.code v.body).trans v.retained_arity).symm)
+  word_inputs v.words xs (count.trans (v.code.input_arity lex).symm)
 
 /-- For every tuple of unsigned 64-bit words of the declared arity,
     the lexical program and the C function have exactly the same
     terminating observations. The caller supplies one result object. -/
-theorem returns_iff (xs : List UInt64) (count : xs.length = v.source.fn.params.size)
+theorem returns_iff (xs : List UInt64) (count : xs.length = lex.entry.profile.arity)
     (out : Writable v.code.call.adapter.result dst caller) :
-    (Lexical.Program.read catalog).returns root xs value ↔ ∃ fuel final,
+    program.returns root xs value ↔ ∃ fuel final,
       v.code.run (scalarInputs xs) dst caller fuel = .returned value.isSome final ∧
         hostResult dst value.isSome final = value := by
   have words : IntDomain.octet ∉ v.code.call.inputs := by
     intro member
     cases v.words _ member
-  obtain ⟨fit, good⟩ := v.bound count
-  simpa only [scalar_words] using v.code.lexical_iff v.body words fit good out
+  obtain ⟨fit, good⟩ := v.bound lex count
+  simpa only [scalar_words] using v.code.lexical_iff lex words fit good out
 
 private theorem status (p : Publication ty i dst caller slots ok final) : (hostResult dst ok final).isSome = ok := by
   cases p <;> simp [hostResult, put]
 
 /-- When the lexical program has no finite return, the C worker remains
     active at every finite block budget, and conversely. -/
-theorem continues_iff (xs : List UInt64) (count : xs.length = v.source.fn.params.size)
+theorem continues_iff (xs : List UInt64) (count : xs.length = lex.entry.profile.arity)
     (out : Writable v.code.call.adapter.result dst caller) :
-    (∀ value, ¬ (Lexical.Program.read catalog).returns root xs value) ↔
+    (∀ value, ¬ program.returns root xs value) ↔
       ∀ fuel, ∃ st, v.code.run (scalarInputs xs) dst caller fuel = .running st := by
   constructor
   · intro infinite fuel
-    obtain ⟨fit, good⟩ := v.bound count
+    obtain ⟨fit, good⟩ := v.bound lex count
     have h := v.code.agreement (policy := {}) (m := {}) fit good out fuel
     cases ran : v.code.run (scalarInputs xs) dst caller fuel with
     | running st => exact ⟨_,rfl⟩
@@ -153,14 +143,52 @@ theorem continues_iff (xs : List UInt64) (count : xs.length = v.source.fn.params
       obtain ⟨_,_,pub⟩ := h
       let value := hostResult dst ok final
       have which : value.isSome = ok := status pub
-      have returned := (v.returns_iff (value := value) xs count out).mpr
+      have returned := (v.returns_iff lex (value := value) xs count out).mpr
       rw [which] at returned
       exact (infinite value (returned ⟨fuel,final,ran,rfl⟩)).elim
   · intro running value returned
-    obtain ⟨fuel,_,ran,_⟩ := (v.returns_iff xs count out).mp returned
+    obtain ⟨fuel,_,ran,_⟩ := (v.returns_iff lex xs count out).mp returned
     obtain ⟨_,more⟩ := running fuel
     rw [more] at ran
     cases ran
+
+end WordCall
+
+/-- A lexical program and the C export of its retained declaration. -/
+structure ValueCall (s : Surface.Selected input src catalog root) (r : Request)
+    extends WordCall s.graph root (r.emit input root) where
+  body : Lexical.ProgramCertificate catalog s.graph s.named root
+  source : Expression.Source
+  read : catalog.retained root = .ok (.value source)
+
+def certifyValue (s : Surface.Selected input src catalog root) (r : Request) : Result (ValueCall s r) := do
+  let body ← Expressions.structuredProgram s
+  let code ← (← certify s r).wordCall
+  match src : catalog.retained root with
+  | .ok (.value source) => return ⟨code,body,source,src⟩
+  | .ok _ => throw "expected a retained value declaration"
+  | .error why => throw why
+
+namespace ValueCall
+variable {s : Surface.Selected input src catalog root} (v : ValueCall s r)
+
+theorem retained_arity : v.body.entry.profile.arity = v.source.fn.params.size := by
+  obtain ⟨_, hit, declared, _⟩ := v.body.retained
+  cases Except.ok.inj (hit.symm.trans v.read)
+  exact Lexical.Procedure.arity declared
+
+theorem returns_iff (xs : List UInt64) (count : xs.length = v.source.fn.params.size)
+    (out : Writable v.code.call.adapter.result dst caller) :
+    (Lexical.Program.read catalog).returns root xs value ↔ ∃ fuel final,
+      v.code.run (scalarInputs xs) dst caller fuel = .returned value.isSome final ∧
+        hostResult dst value.isSome final = value :=
+  v.toWordCall.returns_iff v.body xs (count.trans v.retained_arity.symm) out
+
+theorem continues_iff (xs : List UInt64) (count : xs.length = v.source.fn.params.size)
+    (out : Writable v.code.call.adapter.result dst caller) :
+    (∀ value, ¬ (Lexical.Program.read catalog).returns root xs value) ↔
+      ∀ fuel, ∃ st, v.code.run (scalarInputs xs) dst caller fuel = .running st :=
+  v.toWordCall.continues_iff v.body xs (count.trans v.retained_arity.symm) out
 
 /-- Read the expression fragment with a total mathematical evaluator. -/
 def expression : Result (Expressions.WordProcedure v.source v.body.entry.proc) := do

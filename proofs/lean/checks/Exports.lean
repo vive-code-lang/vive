@@ -24,15 +24,20 @@ run_cmd
       throwError "accepted {after_}"
 
 run_cmd
-  let text ← IO.FS.readFile "../../surface/spec/examples/checked-division.vive"
+  let file := "../../surface/spec/examples/checked-division.vive"
+  let text ← IO.FS.readFile file
+  let files ← Vive.Source.load file
+  let program ← IO.ofExcept (Vive.Compiler.Correspondence.Lexical.Program.fromFiles files)
   for name in ["quotient", "remainder"] do
     let p ← IO.ofExcept (Exports.certifyText text name {symbol := "vive_" ++ name})
     let expr ← IO.ofExcept p.value.expression
+    let doc ← IO.ofExcept (Exports.Document.certifyFiles files name {symbol := "vive_" ++ name})
     for (x,y) in ([(19,4),(19,0),(0xffffffffffffffff,1)] : List (UInt64 × UInt64)) do
       let goal := if y == 0 then none else some (if name == "quotient" then x / y else x % y)
       let slots := Vive.Compiler.Correspondence.Lexical.callArgs [x,y]
       let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 999) true)
-      let .returned ok output := p.value.code.run (Exports.scalarInputs [x,y]) 0 caller 50
+      let some (_,source) := program.execute 50 (some name) [x,y] | throwError "expected source result"
+      let .returned ok output := doc.code.run (Exports.scalarInputs [x,y]) 0 caller 50
         | throwError "expected {name} to return"
-      unless expr.answer slots == goal && ok == goal.isSome && Exports.hostResult 0 ok output == goal do
+      unless expr.answer slots == goal && source == goal && ok == source.isSome && Exports.hostResult 0 ok output == source do
         throwError "incorrect {name} result for {x}, {y}"
