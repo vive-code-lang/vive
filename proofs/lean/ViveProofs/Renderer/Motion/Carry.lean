@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Plan
 import ViveProofs.Renderer.Motion.Schedule
+import ViveProofs.Renderer.Motion.Providers
 import ViveProofs.Renderer.Motion.Aliases
 import ViveProofs.Renderer.Motion.Rebase
 import ViveProofs.Renderer.Peeling.Edges
@@ -14,7 +15,7 @@ variable {p : Plan} {w : Worker} {s t : Store} {n d : Need}
 
 private theorem retains (keep : Retains p w n d b label) (ready : Ready p.keys n w.address s)
     (copy : ∀ m, Established w b n m → Stored w.address t m)
-    (fresh : ∀ x, produces w b label x → Set w.address t x)
+    (fresh : ∀ x, defines p.offer w b label x → Set w.address t x)
     (same : ∀ i, Vive.C.Scalar.Peeling.Stable w.address i b → t i = s i) : Ready p.keys d w.address t := by
   obtain ⟨reserves,before,uses⟩ := keep
   refine ⟨?_,?_,?_⟩
@@ -41,10 +42,10 @@ theorem reaches (typed : Peeling.Declared w s) (keep : p.keeps w pc (.transfer f
     (fun _ x => produced typed x ran) fun _ stable => Peeling.preserved stable ran
 
 abbrev Receipt (p : Plan) (site : Invocation) (a : Address) (s : Store) :=
-  ∀ flag out, Live p (site.exit flag) a (site.restore a s out)
+  ∀ flag out, Filled (p.offer site.symbol) flag out → Live p (site.exit flag) a (site.restore a s out)
 
 theorem lends (keep : p.keeps w pc (.call site)) (ok : Live p pc w.address s) : Receipt p site w.address s := by
-  intro flag out
+  intro flag out provided
   obtain ⟨held,timed⟩ := keep _ (Peeling.exit_edge site flag)
   refine ⟨?_,Ordered.returned timed ok.2⟩
   apply retains held ok.1
@@ -52,7 +53,7 @@ theorem lends (keep : p.keeps w pc (.call site)) (ok : Live p pc w.address s) : 
     cases h with
     | inl cp => cases cp.1
     | inr inc => obtain ⟨_,_,h⟩ := renews inc; cases h
-  · intro i h; cases h
+  · exact fun _ x => delivers_word x provided
   · intro i hit
     change site.referent w.address i = none at hit
     simp [Invocation.restore,hit]

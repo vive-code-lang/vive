@@ -246,9 +246,10 @@ run_cmd
 
 -- The runtime count rejects an ascent that wraps before its ordinary test can fail.
 private def stride := "private foreign trusted nounwind proc pulse c vv_pulse in value:word ok = err =
+private foreign trusted nounwind proc get c vv_get in x:word target?:word ok = target err =
 proc mix in seed:word limit:word result?:word ok = result err =
   locals i:word sample:word
-  set i seed
+  call get seed i else refused
 loop:
   lt i limit else done
   mul sample i 7
@@ -273,10 +274,12 @@ run_cmd
   let maxWord : UInt64 := 18446744073709551615
   for (start,limit,expected,events) in [(maxWord-1,maxWord,none,[maxWord-1,6,14,22]),
       (0,17,some 24,[0,8,16]),(1,1,some 1,[])] do
-    let host : Service (List Words) := fun _ args xs => (⟨xs.length < 3,#[]⟩,args :: xs)
+    let host : Service (List Words) := fun sym args xs =>
+      if sym == "vv_get" then (⟨true,#[none,(args[0]?).join.map (·+1)]⟩,xs)
+      else (⟨xs.length < 3,#[]⟩,args :: xs)
     for fast in [false,true] do
       let macros := fun key => fast && key == "__OPTIMIZE__"
-      let (.returned ok out,calls) := Exports.Target.serviceCall macros issued host [start.toNat,limit.toNat] 0 caller 100 []
+      let (.returned ok out,calls) := Exports.Target.serviceCall macros issued host [(start-1).toNat,limit.toNat] 0 caller 100 []
         | throwError "missing counted-loop return"
       unless calls.reverse == events.map (fun v => #[some (v*7)]) && ok == expected.isSome &&
           (out 0).bind (·.contents) == some (expected.getD 99) do throwError "incorrect counted-loop trace"
