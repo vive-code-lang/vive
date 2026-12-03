@@ -36,27 +36,36 @@ def Projects (c : Certificate e (.project dst src idx pr) y n text) (env : Input
   ∃ (decl : Declaration (types e) dst src pr), ∃ place child, (homes e).place dst = some place ∧
     Lens decl.resolution m v i root child ∧ c.run env m = some (C.Objects.assign m.regions y place (.descriptor child))
 
+theorem Certificate.publishes (c : Certificate e (.project dst src idx pr) y n text)
+    (access : Addressed e env src idx v i) (live : Resident m v pr.parent.layout.size)
+    (found : ValueAt pr.parent m (logical v) i.toNat root) :
+    ∃ place child, (homes e).place dst = some place ∧ logical child = projection pr (logical v) i.toNat ∧
+      c.run env m = some (C.Objects.assign m.regions y place (.descriptor child)) := by
+  have hit : i < v.length := UInt64.lt_iff_toNat_lt.mpr found.1
+  have sel := (accepts c.format.1 live hit).mp found
+  have max := c.format.2.2
+  obtain ⟨p,place⟩ := Option.isSome_iff_exists.mp c.destination
+  refine ⟨p,_,place,live.project (by omega) c.format.2.1 hit,?_⟩
+  rw [c.inspect access place,scan c.format.1 live (inside hit),sel]; rfl
+
 theorem Certificate.projected (c : Certificate e (.project dst src idx pr) y n text)
+    (typed : ((types e).ty dst).isTypedView)
     (access : Addressed e env src idx v i) (live : Resident m v pr.parent.layout.size) :
     Projects c env m v i root ↔ ValueAt pr.parent m (logical v) i.toNat root := by
   constructor
   · rintro ⟨_,_,_,_,lens,_⟩
     exact lens.value.value
   · intro found
-    obtain ⟨d⟩ := declaration c.typed
-    have hit : i < v.length := UInt64.lt_iff_toNat_lt.mpr found.1
-    have sel := (accepts c.format.1 live hit).mp found
-    have max := c.format.2.2
-    obtain ⟨p,place⟩ := Option.isSome_iff_exists.mp c.destination
-    refine ⟨d,p,_,place,⟨⟨c.format.1.1,live.valid,found⟩,live.extent,live.project (by omega) c.format.2.1 hit⟩,?_⟩
-    rw [c.inspect access place,scan c.format.1 live (inside hit),sel]; rfl
+    obtain ⟨d⟩ := declaration typed c.typed
+    obtain ⟨p,child,place,window,ran⟩ := c.publishes access live found
+    exact ⟨d,p,child,place,⟨⟨c.format.1.1,live.valid,found⟩,live.extent,window⟩,ran⟩
 
 theorem Certificate.refusedProjection (c : Certificate e (.project dst src idx pr) y n text)
     (access : Addressed e env src idx v i) (live : Resident m v pr.parent.layout.size) :
     c.run env m = some (C.Objects.refuse m.regions n) ↔ ¬∃ root, ValueAt pr.parent m (logical v) i.toNat root := by
   constructor
   · rintro refused ⟨_,found⟩
-    obtain ⟨_,_,_,_,_,got⟩ := (c.projected access live).mpr found
+    obtain ⟨_,_,_,_,got⟩ := c.publishes access live found
     rw [refused] at got
     cases got
   · intro absent

@@ -36,6 +36,26 @@ occupies element zero. A mutable projection requires a mutable parent.
 Opening the projection checks the index and any restricted values in the
 parent. It requires no copy permission on the parent.
 
+With a `bytes` or `mutbytes` destination, `view.project` exposes the
+selected field's complete object representation in native byte order.
+Omit the field path to select a whole element. Both forms require an
+initialized typed view. Every selected scalar must admit all bit patterns,
+and the selected object must have no padding, including within arrays and
+nested records. Booleans and integers with restricted ranges are excluded.
+Restricted siblings elsewhere in the parent are still validated.
+
+```vive
+let both:mutbytes
+view.project both rows i history ?
+invoke copy_pair both[0,2] both[2,2] ?
+```
+
+Here `rows` is a `mutview<Sample>` and `history` is its two-element
+`i16` array. The two disjoint windows let [the byte kernel](access.vive)
+copy one element over the other. The parent stays borrowed until the
+last use of the child. `vive coverage access.vive mirror` reports the
+checked source route, physical offset and byte extent.
+
 For several edits to one row, `edit.call(update_sample, rows, i, visits, mode)`
 passes a validated snapshot to the callback. Success and refusal both
 write its updated fields back, preserving padding. A fault skips writeback.

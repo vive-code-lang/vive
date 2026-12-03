@@ -249,10 +249,14 @@ private def resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Str
   | "view.project" :: a :: b :: index :: path =>
     let src ← i b
     let .view mutableParent outer := (d.slot src).ty | throw "expected a typed view source"
-    let .view writable elem := (d.slot (← i a)).ty | throw "expected a typed view destination"
-    if writable && !mutableParent then throw "view.project requires a mutable parent for a mutable projection"
-    let dst ← d.loan a (.view writable elem)
-    let field ← ObjectShape.projection p.records outer elem path
+    let target := (d.slot (← i a)).ty
+    let elem ← match target with
+      | .view _ t => pure (some t)
+      | .bytes | .mutbytes => pure none
+      | _ => throw "expected a typed view or byte window destination"
+    if target.isExclusiveView && !mutableParent then throw "view.project requires a mutable parent for a mutable projection"
+    let dst ← d.loan a target
+    let field ← ObjectShape.selectWindow p.records outer elem path
     return .object (.project dst src (← w index) field)
   | ["view.len", a, b] =>
     let src ← i b

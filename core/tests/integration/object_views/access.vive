@@ -123,3 +123,16 @@ fn order_rows(edit data:mutbytes, count:word) -> result:word
   view.open rows data 0 count ?
   view_sort_unstable(edit rows)?
   return rows.len
+
+private fn copy_pair(edit dst:mutbytes, src:bytes)
+  dst.u16le[0] = src.u16le[0]
+
+fn mirror(edit data:mutbytes, i:word) -> count:word
+  let rows:mutview<Sample>, before:bytes, both:mutbytes
+  view.open rows data 0 2 ?
+  view.project before rows i history ?
+  size = before.len
+  drop before
+  view.project both rows i history ?
+  invoke copy_pair both[0,2] both[2,2] ?
+  return size
