@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Captured
-import Vive.Compiler.Correspondence.Framed.Conditions
+import Vive.Compiler.Correspondence.Framed.WordAnswers
 
 /-! An atom of a condition owns the interval that evaluates its
     operands and tests its value. Only a decisive branch can enter
@@ -65,11 +64,11 @@ instance : Decidable (Leaf.Outgoing l tree g i ins) := by
 
 abbrev Leaf.Valid (l : Leaf) (root : Tree Term) (p : Program) :=
   let a := l.term.2
-  a.first < a.last ∧ ∀ i ∈ List.range' a.first (a.last-a.first), l.Outgoing root p.graph i (p.read i)
+  a.first < a.last ∧ a.agrees l.term.1 p = true ∧ ∀ i ∈ List.range' a.first (a.last-a.first), l.Outgoing root p.graph i (p.read i)
 
 theorem Leaf.Valid.outgoing {l : Leaf} (v : l.Valid root p) (at_ : l.term.2.Inside i) :
     l.Outgoing root p.graph i (p.read i) :=
-  v.2 i (List.mem_range'.mpr ⟨i-l.term.2.first,by have := at_.1; have := at_.2; omega,by have := at_.1; omega⟩)
+  v.2.2 i (List.mem_range'.mpr ⟨i-l.term.2.first,by have := at_.1; have := at_.2; omega,by have := at_.1; omega⟩)
 
 def lhsYes (n : Bool) (rhs : Tree Term) (yes : Nat) := if n then rhs.start else yes
 def lhsNo (n : Bool) (rhs : Tree Term) (no : Nat) := if n then no else rhs.start
@@ -106,7 +105,8 @@ structure Reading (site : Site) where
 
 def Atom.resolve (a : Atom String) (script : Frame.Script) : Result (Atom Nat) := do
   let pc := Capture.lookup script
-  return ⟨← pc a.first,← pc a.last,← a.test?.mapM fun (at_,n) => do return (← pc at_,n)⟩
+  let test ← a.test?.mapM fun (at_,n) => do return (← pc at_,n)
+  return ⟨← pc a.first,← pc a.last,test,a.words?⟩
 
 def Site.read (site : Site) (script : Frame.Script) : Result (Reading site) := do
   let atoms ← site.atoms.mapM (·.resolve script)
