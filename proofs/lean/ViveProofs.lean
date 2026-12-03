@@ -5,3 +5,4 @@ import ViveProofs.Typing
 import ViveProofs.Arithmetic
 import ViveProofs.Compiler
 import ViveProofs.Execution
+import ViveProofs.Surface

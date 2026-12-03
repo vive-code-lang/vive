@@ -7,7 +7,7 @@ import Vive.Analysis.Reachable
 namespace Vive.Compiler.Correspondence.Alignment
 open Core Reference Reference.Machine Analysis.Reachable
 
-private def skip (q : CheckedProc) : Nat → Nat → Nat
+def skip (q : CheckedProc) : Nat → Nat → Nat
   | 0,pc => pc
   | k+1,pc => match q.code[pc]? with
     | some (.jump dst) => skip q k dst
@@ -177,13 +177,13 @@ private theorem Site.valid (s : Site p q names a b i j) :
   obtain ⟨cs,h⟩ := s.body.visit s.local_ _ _ s.reached
   exact ⟨cs,h,fun xy member => ⟨s.body,s.local_,.step s.reached h member⟩⟩
 
-private theorem Site.jump (s : Site p q names a b i j) (hit : a.code[i]? = some (.jump k)) :
+theorem Site.jump (s : Site p q names a b i j) (hit : a.code[i]? = some (.jump k)) :
     Site p q names a b k j := by
   obtain ⟨cs,h,here⟩ := s.valid
   simp [edges,hit,pure,Except.pure] at h
   exact here (k,j) (by simp [←h])
 
-private theorem Site.exit (s : Site p q names a b i j) (hit : a.code[i]? = some ins)
+theorem Site.exit (s : Site p q names a b i j) (hit : a.code[i]? = some ins)
     (terminal : ins = .fault ∨ ∃ ok, ins = .ret ok) :
     b.code[head b j]? = some ins := by
   obtain ⟨_,h,_⟩ := s.valid
@@ -276,15 +276,15 @@ inductive Related (p q : Checked) (names : List String) : Next → Next → Prop
       Related p q names (.next ⟨a,i,slots⟩ ks m) (.next ⟨b,j,slots⟩ ls m)
 
 private abbrev Matched (p q : Checked) (names : List String) (policy : RunPolicy)
-    (oracle : Provider.Oracle σ) (b : CheckedProc) (j : Nat) (slots : Slots)
+    (oracle : Provider.Oracle σ) (instr : Option Instr) (b : CheckedProc) (j : Nat) (slots : Slots)
     (ls : List Continuation) (m : Memory) (start : σ) (left : Next) (host : σ) :=
-  (host = start ∧ Related p q names left (.next ⟨b,j,slots⟩ ls m)) ∨
+  ((∃ k, instr = some (.jump k)) ∧ host = start ∧ Related p q names left (.next ⟨b,j,slots⟩ ls m)) ∨
     ∃ right, Provider.Step q policy oracle ⟨b,head b j,slots⟩ ls m start right host ∧ Related p q names left right
 
 private theorem matched (lookup : ∀ n ∈ names, Covered p q names n)
     (site : Site p q names a b i j) (stack : Stack p q names a b ks ls)
     (ran : Provider.Step p policy oracle ⟨a,i,s⟩ ks m start left host) :
-    Matched p q names policy oracle b j s ls m start left host := by
+    Matched p q names policy oracle a.code[i]? b j s ls m start left host := by
   cases ran with
   | foreign call =>
     cases call with
@@ -308,7 +308,7 @@ private theorem matched (lookup : ∀ n ∈ names, Covered p q names n)
       | jump dst =>
         simp only [advance,h,pure,Except.pure,Except.ok.injEq] at ran
         subst left
-        exact .inl ⟨rfl,.next (site.jump h) stack⟩
+        exact .inl ⟨⟨dst,rfl⟩,rfl,.next (site.jump h) stack⟩
       | fault =>
         have hit := site.exit h (.inl rfl)
         simp only [advance,h,pure,Except.pure,Except.ok.injEq] at ran
@@ -339,7 +339,7 @@ private theorem matched (lookup : ∀ n ∈ names, Covered p q names n)
           return Next.next ⟨d,if e.ok then y else z,e.slots⟩ ks e.mem
         have primitive (run : ordinary a ks y z = .ok left)
             (action : advance q policy ⟨b,head b j,s⟩ ls m = ordinary b ls l r) :
-            Matched p q names policy oracle b j s ls m start left start := by
+            Matched p q names policy oracle (some (.step op y z)) b j s ls m start left start := by
           obtain ⟨e,raw,done⟩ := Result.bind_ok run
           cases done
           refine .inr ⟨_,.ordinary (by rw [action];simp only [ordinary,raw,bind,Except.bind,pure,Except.pure];rfl),.next ?_ stack⟩
@@ -373,6 +373,18 @@ private theorem matched (lookup : ∀ n ∈ names, Covered p q names n)
               exact .next (pair.enter local_) (.push yes (fun may => no (may.refusal lhs rhs)) stack)
             · simp [Option.isSome_iff_ne_none,local_,throw] at step
 
+/-- Only an unconditional jump can disappear. Every other step performs
+    a corresponding step after the intervening jumps on the right. -/
+theorem Site.advance (site : Site p q names a b i j)
+    (lookup : ∀ n ∈ names, Covered p q names n) (stack : Stack p q names a b ks ls)
+    (ran : Provider.Step p policy oracle ⟨a,i,s⟩ ks m start left host)
+    (action : ∀ dst, a.code[i]? ≠ some (.jump dst)) :
+    ∃ right, Provider.Step q policy oracle ⟨b,head b j,s⟩ ls m start right host ∧
+      Related p q names left right := by
+  rcases matched lookup site stack ran with ⟨⟨k,hit⟩,_⟩ | result
+  · exact (action k hit).elim
+  · exact result
+
 private theorem simulate (lookup : ∀ n ∈ names, Covered p q names n)
     (actual : Provider.Execution p policy oracle f ks m start result final host)
     (aligned : Site p q names f.proc b f.pc j) (stack : Stack p q names f.proc b ks ls) :
@@ -380,12 +392,12 @@ private theorem simulate (lookup : ∀ n ∈ names, Covered p q names n)
       Link.outcome result = Link.outcome r := by
   induction actual generalizing b j ls with
   | stop last =>
-    rcases matched lookup aligned stack last with ⟨_,bad⟩ | ⟨_,other,same⟩
+    rcases matched lookup aligned stack last with ⟨_,_,bad⟩ | ⟨_,other,same⟩
     · cases bad
     · cases same with
       | stop eq => exact ⟨_,prepend _ (.stop other),eq⟩
   | next first _ ih =>
-    rcases matched lookup aligned stack first with ⟨rfl,same⟩ | ⟨_,other,same⟩
+    rcases matched lookup aligned stack first with ⟨_,rfl,same⟩ | ⟨_,other,same⟩
     · cases same with
       | next site tail => exact ih site tail
     · cases same with
