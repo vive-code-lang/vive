@@ -30,6 +30,7 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
       | none => nameAt named.length
     return { d with name := ownName, byteMap := some { spec with mapper } }
   let slot := fun i => (Check.slotAt d i).name
+  let bound := fun (a : Arg) => match a with | .reg i => slot i | .lit v => toString v
   let keyTy := fun i => (Check.slotAt d i).ty.subst bindings
   let mut locals := d.locals.map concrete
   let mut labels := []
@@ -51,12 +52,16 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
         | .call name types args windows =>
           let target ← p.selectMethod (ProcInstance.ofCall name types bindings)
           let some symbol := named.lookup target | throw s!"missing procedure instance '{name}'"
-          let bound := fun (a : Arg) => match a with | .reg i => slot i | .lit v => toString v
           let actuals := args.zipIdx.map fun (i, position) =>
             match windows.find? (·.position == position) with
             | some w => s!"{slot i}[{bound w.start},{bound w.count}]"
             | none => slot i
           pure ([(["call", symbol] ++ actuals) ++ targets], none)
+        -- Removing dead predecessors can change which word home is preferred
+        -- at a join. Start from the comparison admitted in the checked frame.
+        | .cmp fn a b =>
+          let name := match fn with | .eq => "eq" | .lt => "lt" | .le => "le"
+          pure ([[name,bound a,bound b] ++ targets], none)
         | .hashRef dst key =>
           let .ref t := keyTy key | throw "expected a borrowed key"
           pure ([["set", slot dst, "0"], ["call", keyName .hashRef t, slot key, slot dst] ++ targets], none)

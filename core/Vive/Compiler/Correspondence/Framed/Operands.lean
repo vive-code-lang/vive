@@ -26,6 +26,10 @@ def floating (ty : String) : Read Bool := do
   let param := (← read).source.body.logical.bind (·.floatParam)
   return ["f32", "f64"].contains ty || param == some ty
 
+def constructorType? (key : String) (expected : Option String) : Read (Option (String × Option String)) := do
+  let c ← read
+  return Surface.Frame.constructorType? c.source.environment.shapes c.calls.nominals key expected
+
 def typeFor : Expr → Read String
   | .propagate _ e => typeFor e
   | .unary op arg => do
@@ -57,7 +61,7 @@ def typeFor : Expr → Read String
   | .call t _ => do
     let target := resolveTarget (← read) t.text
     if (← fixed target) && !(← read).calls.contains target then return target
-    return "word"
+    return ((← constructorType? t.text none).map Prod.fst).getD "word"
   | _ => pure "word"
 
 def put (site : Site) (target : Option String) (value : String) : Read String := do

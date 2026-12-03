@@ -116,29 +116,38 @@ structure Site (p q : Checked) (names : List String) (a b : CheckedProc) (i j : 
   local_ : a.decl.nativeLeaf = none
   reached : Point p q a b i j
 
-/-- Reachability includes both step edges, even when the selected
-    implementation cannot refuse. -/
-private def targets (code : Array Instr) (pc : Nat) : Result (List Nat) :=
-  .ok ((code[pc]?.getD .fault).mapEdges () (fun _ _ => ()) |>.map Prod.fst)
+private def targets (code : Array Instr) (can : Op → Bool) (pc : Nat) : Result (List Nat) :=
+  match code[pc]? with
+  | some (.step op y n) => .ok (if can op then [y,n] else [y])
+  | some (.jump dst) => .ok [dst]
+  | _ => .ok []
 
-abbrev Live (code : Array Instr) := Reach [0] (targets code)
+/-- Raw instructions have both exits. A resolved schedule can use
+    a proof of its selected worker's refusal policy. -/
+abbrev Live (code : Array Instr) (pc : Nat) (can : Op → Bool := fun _ => true) :=
+  Reach [0] (targets code can) pc
 
-theorem Live.entry : Live code 0 := .root (by simp)
+theorem Live.entry : Live code 0 can := .root (by simp)
 
-theorem Live.jump (h : Live code i) (hit : code[i]? = some (.jump j)) : Live code j :=
-  .step h (show targets code i = .ok [j] by simp [targets,hit]) (by simp)
+theorem Live.jump (h : Live code i can) (hit : code[i]? = some (.jump j)) : Live code j can :=
+  .step h (show targets code can i = .ok [j] by simp [targets,hit]) (by simp)
+
+theorem Live.choose (h : Live code i can) (hit : code[i]? = some (.step op y n))
+    (next : j = y ∨ can op ∧ j = n) : Live code j can := by
+  have edges : targets code can i = .ok (if can op then [y,n] else [y]) := by simp [targets,hit]
+  apply Reach.step h edges
+  cases ok : can op <;> simpa [ok] using next
 
 theorem Live.branch (h : Live code i) (hit : code[i]? = some (.step op y n))
-    (next : j = y ∨ j = n) : Live code j :=
-  .step h (show targets code i = .ok [y,n] by simp [targets,hit]) (by simpa using next)
+    (next : j = y ∨ j = n) : Live code j := h.choose hit (by simpa using next)
 
 /-- Needed only for a command whose worker has no selected instance. -/
-def unreachable (code : Array Instr) (pc : Nat) : Bool :=
-  (reachableFromRoots [0] (targets code)).toOption.any fun reached => !reached.contains pc
+def unreachable (code : Array Instr) (pc : Nat) (can : Op → Bool := fun _ => true) : Bool :=
+  (reachableFromRoots [0] (targets code can)).toOption.any fun reached => !reached.contains pc
 
-theorem unreachable_sound (h : unreachable code i = true) : ¬ Live code i := by
+theorem unreachable_sound (h : unreachable code i can = true) : ¬ Live code i can := by
   unfold unreachable at h
-  cases found : reachableFromRoots [0] (targets code) <;> simp [found,Except.toOption] at h
+  cases found : reachableFromRoots [0] (targets code can) <;> simp [found,Except.toOption] at h
   intro visit
   exact h (((reachableFromRoots_exact found).2.1 _).mpr visit)
 

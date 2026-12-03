@@ -98,7 +98,7 @@ def typeOf (place : String) : Read (Option String) := do
   let some ty := env.types[root]? | return none
   return ((← read).source.environment.shapes.project ty fields).toOption
 
-private def slot (place ty : String) : Read String := do
+def slot (place ty : String) : Read String := do
   modify fun st =>
     {st with program := {st.program with locals := st.program.locals.push (place, ty)},
              types := st.types.insert place ty}

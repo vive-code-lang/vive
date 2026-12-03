@@ -103,22 +103,23 @@ theorem Imports.syntax (h : Imports s xs t) (ok : Supplies g declShapes) (plain 
 
 theorem Items.eof (h : Items path role s xs t) : (token t).text = "<eof>" := by simpa using h.end_
 
-theorem Items.span (h : Items path role s xs t) (plain : Plain xs) (blocks : Blocks g s) : Span s t := by
+theorem Items.span (h : Items path role s xs t) (plain : Plain xs) : Span s t := by
   induction h with
   | stop => exact .refl
   | next _ head _ ih =>
     obtain ⟨proc,tail⟩ := List.forall_mem_cons.mp plain
-    have first := head.span proc blocks
-    exact first.trans (ih tail (blocks.at_ first))
+    have first := head.span proc
+    exact first.trans (ih tail)
 
 theorem Items.syntax (h : Items path .source s xs t) (forms : Supplies g declShapes)
-    (ordinary : Plain xs) (blocks : Blocks g s) (plain : PlainNames s) :
+    (ordinary : Plain xs) (blocks : Blocks g s) (plain : PlainNames s) (mode : s.logicalFrame = false) :
     Syntax g (many (ref "declaration")) s t := by
   induction h with
   | stop => exact .none
   | next _ head _ ih =>
     obtain ⟨proc,tail⟩ := List.forall_mem_cons.mp ordinary
-    have first := head.span proc blocks
-    exact (head.syntax proc blocks forms plain).more (ih tail (blocks.at_ first) (plain.span first))
+    have first := head.span proc
+    exact (head.syntax proc blocks forms plain mode).more
+      (ih tail (blocks.at_ first) (plain.span first) (first.logical.trans mode))
 
 end ViveProofs.Parser.Declarations

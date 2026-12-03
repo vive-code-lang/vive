@@ -357,23 +357,26 @@ private def exit_ : Statement → Option Bool
   | .halt ok => some ok
   | _ => none
 
-structure Schedule (s : Script) (c : Selection.Context) where
+structure Schedule (s : Script) (c : Selection.Context) (graph : Checked) where
   code : Array Instr
-  selected : ∀ i ∈ List.range s.forms.size, Selection.Implements code i (s.action c i)
+  selected : ∀ i ∈ List.range s.forms.size, Selection.Implements code i (s.action c i) (Alignment.refusal graph graph)
   exits : ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_
 
-def Script.schedule (s : Script) (c : Selection.Context) : Result (Schedule s c) := do
+def Script.schedule (s : Script) (c : Selection.Context) (graph : Checked) : Result (Schedule s c graph) := do
   let action := s.action c
   let ops ← (Array.range s.forms.size).mapM fun i => do
     if let some a := action i then return a
-    Selection.materialize s.raw.code i none
+    -- Check that the placeholder is unreachable once the callees are resolved.
+    if s.fetch i matches some (.step (.call ..) ..) then return ⟨[],.fault⟩
+    throw s!"unresolved source action {i}"
   let code := Selection.assemble ops
-  if same : (∀ i ∈ List.range s.forms.size, Selection.Implements code i (action i)) ∧
+  if same : (∀ i ∈ List.range s.forms.size, Selection.Implements code i (action i) (Alignment.refusal graph graph)) ∧
       ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_ then
     return ⟨code,same.1,same.2⟩
   else throw "selected calls, prelude or exits differ from authored commands"
 
-theorem Schedule.action (l : Schedule s c) (bound : i < s.forms.size) (live : Alignment.Live l.code i) :
+theorem Schedule.action (l : Schedule s c graph) (bound : i < s.forms.size)
+    (live : Alignment.Live l.code i (Alignment.refusal graph graph)) :
     ∃ ins a, s.fetch i = some ins ∧ c.expansion ⟨s.frame.name,[]⟩ s.raw i ins = some a ∧
       Selection.Sequence l.code i a.last a.pre := by
   have selected := l.selected i (List.mem_range.mpr bound)
@@ -381,8 +384,9 @@ theorem Schedule.action (l : Schedule s c) (bound : i < s.forms.size) (live : Al
   obtain ⟨ins,site,args⟩ := Option.bind_eq_some.mp chosen
   exact ⟨ins,a,site,args,steps⟩
 
-theorem Schedule.call {i : Nat} (l : Schedule s c)
-    (site : s.forms[i]? = some (.effect (.call n ts args ws) edge)) (live : Alignment.Live l.code i) :
+theorem Schedule.call {i : Nat} (l : Schedule s c graph)
+    (site : s.forms[i]? = some (.effect (.call n ts args ws) edge))
+    (live : Alignment.Live l.code i (Alignment.refusal graph graph)) :
     ∃ inst symbol yes no, s.next i true edge = some yes ∧ s.next i false edge = some no ∧
       Selection.choose c.source.bindings (.ofCall n ts []) = some inst ∧
       c.linked.selectMethod (.ofCall n ts []) = .ok inst ∧ Selection.instanceOf c.named symbol = some inst ∧
@@ -399,7 +403,7 @@ theorem Schedule.call {i : Nat} (l : Schedule s c)
   obtain ⟨inst,chosen,matches_,_,same⟩ := Selection.target_selected picked
   exact ⟨inst,sym,yes,no,left,right,chosen,matches_,same,executed⟩
 
-theorem Schedule.halt {i : Nat} (l : Schedule s c) (hit : l.code[i]? = some (.ret ok)) :
+theorem Schedule.halt {i : Nat} (l : Schedule s c graph) (hit : l.code[i]? = some (.ret ok)) :
     s.forms[i]? = some (.halt ok) := by
   have eq := l.exits i (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp hit).1)
   simp only [hit,Option.bind_some,returns] at eq

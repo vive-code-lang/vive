@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Workers.Step
+import ViveProofs.Renderer.Workers.Storage
 import ViveProofs.Typing.Refinement
 
 /-! Definite initialization through Core frame typing. -/

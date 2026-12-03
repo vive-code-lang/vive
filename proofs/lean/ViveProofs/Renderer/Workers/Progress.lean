@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Workers.Ready
+import ViveProofs.Renderer.Workers.Step
 import ViveProofs.Renderer.Words.DivisionProgress
 
 /-! Each reached scalar block can take its next step when the compiler's

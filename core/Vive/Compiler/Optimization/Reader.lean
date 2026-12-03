@@ -49,7 +49,7 @@ private def omitted (a b : CheckedProc) : List Nat := Id.run do
     if b.code[pc]? matches some (.jump _) then
       match a.code[pc] with
       | .step (.set d _) .. | .step (.bin _ d ..) .. | .step (.select _ d ..) ..
-      | .step (.countZeros _ d _) .. | .step (.borrow d ..) ..
+      | .step (.countZeros _ d _) .. | .step (.borrow d ..) .. | .step (.load d ..) ..
       | .step (.scalar d (.project ..)) .. | .step (.scalar d (.copy _)) .. => slots := d :: slots
       | _ => pure ()
   return slots

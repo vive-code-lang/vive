@@ -71,25 +71,26 @@ inductive Status where
   | returned (ok : Bool) (store : Store)
   | undefined
 
-def Worker.step (w : Worker) (addr : Address) (state : Exit) : Status :=
+def Worker.step (w : Worker) (addr : Address) (state : Exit) (helpers : Helpers := .specified) : Status :=
   match w.fetch state.label with
   | none => .undefined
   | some (.ret ok) => .returned ok state.store
   | some (.transfer b) =>
-    match b.exec addr state.store with
+    match b.exec addr state.store helpers with
     | none => .undefined
     | some out => .running out
 
-def Worker.run (w : Worker) (addr : Address) : Nat → Exit → Status
-  | 0,state => .running state
-  | n+1,state =>
-    match w.step addr state with
-    | .running out => w.run addr n out
+def Worker.run (w : Worker) (addr : Address) (fuel : Nat) (state : Exit) (helpers : Helpers := .specified) : Status :=
+  match fuel with
+  | 0 => .running state
+  | n+1 =>
+    match w.step addr state helpers with
+    | .running out => w.run addr n out helpers
     | other => other
 
-def runWorker (text : String) (addr : Address) (fuel : Nat) (store : Store) : Status :=
+def runWorker (text : String) (addr : Address) (fuel : Nat) (store : Store) (helpers : Helpers := .specified) : Status :=
   match Parser.parseWorker text with
-  | some w => w.run addr fuel ⟨w.entry,store⟩
+  | some w => w.run addr fuel ⟨w.entry,store⟩ helpers
   | none => .undefined
 
 end Vive.C.Scalar

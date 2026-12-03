@@ -142,7 +142,7 @@ def original : Facts → Arg → Arg
   | [],a => a
   | (dst,src)::rest,a => original rest (if a = .reg dst then src else a)
 
-private theorem original_value (held : Holds facts s) :
+theorem original_value (held : Holds facts s) :
     meaning s (original facts a) = meaning s a := by
   induction facts generalizing a with
   | nil => rfl

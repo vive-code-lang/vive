@@ -30,6 +30,7 @@ import ViveProofs.Protocols
 import ViveProofs.Renderer
 import ViveProofs.Renderer.Workers.Parameters
 import ViveProofs.Scheduling
+import ViveProofs.Signatures
 import ViveProofs.Specification
 import ViveProofs.Surface
 import ViveProofs.Traversal

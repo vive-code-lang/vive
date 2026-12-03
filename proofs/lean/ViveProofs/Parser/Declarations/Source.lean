@@ -6,7 +6,7 @@ import ViveProofs.Grammar.Lexer.Programs
 import ViveProofs.Grammar.Angles.Projection
 
 /-! Public parser results on original source text. The lexical premise
-is a longest-match judgment on Unicode scalars. An ordinary module
+is a longest-match judgment on Unicode scalars. A module with immediately parsed bodies
 has a grammar derivation after removal of its unique final marker.
 The statement rules are supplied by the same grammar edition. -/
 namespace ViveProofs.Parser.Declarations

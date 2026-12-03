@@ -70,10 +70,10 @@ theorem procedure_iff (plain : Ordinary f) : Reads (functionDecl pub start role)
 theorem procedure_exact : Reads (functionDecl pub start role) s f t ∧ Ordinary f ↔ Procedure pub role s f t :=
   ⟨fun ⟨ok,r⟩ => (procedure_iff r).mp ok, fun p => ⟨(procedure_iff p.ordinaryBody).mpr p,p.ordinaryBody⟩⟩
 
-theorem Procedure.span (p : Procedure pub role s f t) (blocks : Blocks g s) : Span s t := by
+theorem Procedure.span (p : Procedure pub role s f t) : Span s t := by
   obtain ⟨_,bs,_,sig,tail⟩ := p
   have header := bs.span.trans sig.span
-  exact header.trans (tail.span (blocks.at_ header))
+  exact header.trans tail.span
 
 private def functionShape (ending : Rule) :=
   Rule.token "IDENT" ⋅ optional (ref "parameters") ⋅ valueSignatureShape ⋅ ending
