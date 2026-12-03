@@ -76,6 +76,11 @@ run_cmd
   unless stop != "stop" do throwError "expected a specialized imported worker"
   unless report.fault == some "dep.vive:4: fault in procedure 'stop'" do
     throwError "incorrect prepared fault {reprStr report.fault}"
+  let request : Vive.Compiler.Rendered.Request := {
+    symbol := "vive_main", options := {optimizer := {debugInfo := some {stepping := true}}}}
+  let unit ← IO.ofExcept (request.emit g "main")
+  unless (unit.code.splitOn "\n").contains "#line 4 \"dep.vive\"" do
+    throwError "missing source position for the imported fault in the debug export"
 
 run_cmd
   let dispatch ← Vive.Source.load "../../core/examples/dispatch.vive"
