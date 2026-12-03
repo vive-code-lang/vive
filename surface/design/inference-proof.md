@@ -240,8 +240,15 @@ spawn authority in the returned graph. [S-TASK-001](../spec/SPEC.md#s-task-001)
 A positive payload check has a finite derivation. Each node is absent
 from the owner table. Its shape is a Boolean, declared domain, nonempty
 record, named outcome or Result. Each field in every alternative has
-its own derivation. The parent’s Result pairs a copyable success with
-an error domain of exactly `0..0`. [Payload rules](../../proofs/lean/ViveProofs/Scheduling/Workers/Payload.lean)
+its own derivation. [Payload rules](../../proofs/lean/ViveProofs/Scheduling/Workers/Payload.lean)
+
+An authored function with a lexical scope returns a Result with a
+copyable success and an error domain of exactly `0..0`. The proof
+follows its result slot from the statement check to the emitted row.
+It requires a name outside the reserved `$instance` namespace.
+Canonicalizing lexical module and member names satisfies that premise.
+[Published parent result](../../proofs/lean/ViveProofs/Scheduling/Workers/Parent.lean) ·
+[Canonical names](../../proofs/lean/ViveProofs/Inference/Persistence/Names.lean)
 
 At each scope with readonly captures, every view operand names the
 same parent formal by binding site. Bytes can be repeated. With Words,

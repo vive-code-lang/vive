@@ -51,7 +51,7 @@ private theorem call_records (src : Problem) (site : Site) (v : Var) (name : Str
   constructor
   intro q x z ok ts _
   refine procedure_change (Records.pure v) (fun q => {q with calls := q.calls.insert name})
-    rfl rfl rfl rfl (.same rfl rfl) ?_ ok
+    rfl rfl rfl rfl rfl (.same rfl rfl) ?_ ok
   intro mem
   change name ∈ q.templates at mem
   exact (ordinary (ts ▸ mem)).elim
@@ -65,7 +65,7 @@ private theorem template_records (src : Problem) (req : TemplateCall) (t : Token
   constructor
   intro q x z ok _ fn
   let put := fun q : Problem => {q with templateCalls := q.templateCalls.push req,calls := q.calls.insert t.text}
-  refine procedure_change (slot_records v ty) put rfl rfl rfl rfl ⟨rfl, by simp [put]⟩ ?_ ok
+  refine procedure_change (slot_records v ty) put rfl rfl rfl rfl rfl ⟨rfl, by simp [put]⟩ ?_ ok
   intro _
   exact ⟨req,by simp [put],owner.trans fn.symm,by rw [site],by rw [name]⟩
 
