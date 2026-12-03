@@ -36,8 +36,8 @@ def locate? (u : C.Export) : Option (Wrapper u) :=
 
 abbrev Wrapper.arity (w : Wrapper u) := w.adapter.call.inputs.length
 
-abbrev Instance (w : Wrapper u) (p : Checked) (name : String) :=
-  Group.Image p name w.adapter.call.target u.unit
+abbrev Instance (w : Wrapper u) (p : Checked) (name : String) (links : Group.Links p u.unit := Group.Connects) :=
+  Group.Image p name w.adapter.call.target u.unit links
 
 def instanceOf (w : Wrapper u) (p : Checked) (root : String) : Result (Instance w p root) :=
   Group.inspect p root w.adapter.call.target u.unit
@@ -47,8 +47,8 @@ structure Signature (q : Proc) (arity : Nat) (result : Slot) : Prop where
   last : q.args[arity]? = some result
   published : q.liveOnExit true result
 
-structure Public (p : Checked) (root : String) (u : C.Export) extends Wrapper u where
-  image : Instance toWrapper p root
+structure Public (p : Checked) (root : String) (u : C.Export) (links : Group.Links p u.unit := Group.Connects) extends Wrapper u where
+  image : Instance toWrapper p root links
   called : adapter.call.Calls image.worker
   checks : adapter.call.checks = []
   guarded : adapter.strict ∨ image.primitives.isEmpty
@@ -56,7 +56,7 @@ structure Public (p : Checked) (root : String) (u : C.Export) extends Wrapper u 
   carrier : Workers.storage result.ty = some adapter.call.result
   signature : Signature image.proc.decl toWrapper.arity result
 
-def Wrapper.attach (w : Wrapper u) (image : Instance w p root) : Result (Public p root u) := do
+def Wrapper.attach (w : Wrapper u) (image : Instance w p root links) : Result (Public p root u links) := do
   let some ⟨res, here⟩ := (image.proc.decl.args[w.arity]?).attach | throw "missing mixed scalar output"
   if h : w.adapter.call.Calls image.worker ∧ w.adapter.call.checks = [] ∧
       (w.adapter.strict ∨ image.primitives.isEmpty) ∧ Workers.storage res.ty = some w.adapter.call.result then
