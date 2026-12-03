@@ -123,6 +123,13 @@ private theorem group_all (done : lowerProc records scope ids edits n pairs boun
         first | refine ⟨by rfl,?_⟩ | skip
         exact optional _ _ _ (by rfl) (by rfl)
 
+private theorem optionalHead (flag : Bool) (op : Proc) (ops : List Proc)
+    (head : NoChildren op) (rest : ∀ d ∈ ops, NoChildren d) :
+    ∀ d ∈ (if flag then op :: ops else ops), NoChildren d := by
+  split
+  · exact List.forall_mem_cons.mpr ⟨head,rest⟩
+  · exact rest
+
 private theorem retagged (ops : List Proc) (ns : String) (h : ∀ d ∈ ops, NoChildren d) :
     ∀ d ∈ (if ns.isEmpty then ops else ops.map fun q =>
       if q.origin == "<mutslice>" then {q with origin := ns ++ "/<mutslice>"} else q), NoChildren d := by
@@ -161,7 +168,7 @@ theorem lower_noChildren (done : lower p hs ext pkg retain = .ok (q,ws,a,rs)) :
       exact edit_all added pair mem
     cases done
     rw [List.forall_mem_append]
-    refine ⟨retagged _ _ ?_,workers⟩
+    refine ⟨optionalHead _ _ _ (by rfl) (retagged _ _ ?_),workers⟩
     simp only [List.forall_mem_cons,List.forall_mem_append]
     refine ⟨by rfl,?_,edited⟩
     split
