@@ -22,8 +22,11 @@ variable {w : Layout} {s out : Slots} {store result : Store}
 def Preserved (w : Layout) (s out : Slots) := ∀ (j : Nat) param, w.params[j]? = some param → param.pointer = false →
   out[j]? = (actuals s w.args)[j]?
 
-theorem restore (wires : w.Connected kept) (parent : Physical w s store)
-    (child : Cells w.params out result) (room : w.args.length ≤ out.size) (same : Preserved w s out) :
+def Supplied (w : Layout) (s out : Slots) := ∀ (j : Nat) param, w.params[j]? = some param → param.pointer = false →
+  ∀ v, out[j]? = some (some v) → (actuals s w.args)[j]? = some (some v)
+
+theorem restore_supplied (wires : w.Connected kept) (parent : Physical w s store)
+    (child : Cells w.params out result) (room : w.args.length ≤ out.size) (same : Supplied w s out) :
     Physical w (restored s w.args out) (w.site.restore w.addr store result) := by
   refine ⟨parent.indexed, ?_, ?_⟩
   · simpa [restored,restoreArgs_size,moveArgs_size] using parent.size
@@ -35,11 +38,18 @@ theorem restore (wires : w.Connected kept) (parent : Physical w s store)
     cases Option.some.inj (var.symm.trans path.from_)
     simp only [eq,Invocation.restore,path.referent parent.indexed]
     cases pointer : path.child.pointer
-    · rw [same _ _ path.into pointer,actuals_slot pos (parent.inside path.from_)]
-      exact parent.cells _ _ path.from_
+    · obtain ⟨bits,stored,holds⟩ := parent.cells _ _ path.from_
+      refine ⟨bits,stored,fun value n ready repr => holds value n ?_ repr⟩
+      rw [← actuals_slot pos (parent.inside path.from_)]
+      exact same _ _ path.into pointer value ready
     · rw [path.valid.1]
       exact child _ _ path.into
   · simp only [outside passed, Invocation.restore,Layout.separate wires parent.indexed passed]
     exact parent.cells i v var
+
+theorem restore (wires : w.Connected kept) (parent : Physical w s store)
+    (child : Cells w.params out result) (room : w.args.length ≤ out.size) (same : Preserved w s out) :
+    Physical w (restored s w.args out) (w.site.restore w.addr store result) :=
+  restore_supplied wires parent child room fun j x pos val _ has => (same j x pos val).symm.trans has
 
 end ViveProofs.Renderer.Floating.Wiring
