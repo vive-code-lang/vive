@@ -16,7 +16,7 @@ theorem tokens_of_lex (h : lex path text 1 = .ok ts) : valueTokens path text p =
 
 theorem strict_of_untyped (h : valueTokens path text places = .ok ts) (untyped : ¬typedHeads ts) :
     lex path text 1 = .ok ts := by
-  rcases (valueTokens_iff.mp h).2 with strict | fallback
+  rcases valueTokens_iff.mp h with strict | ⟨_,_,fallback⟩
   · exact lex_ok_iff.mpr strict
   · exact (untyped fallback.typed).elim
 
