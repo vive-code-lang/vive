@@ -26,7 +26,12 @@ def Origin (i : Input) (g : Graph) (m : Mode) (sym : Option String) (parts : Fra
     parts.bodies[name]? = some raw ∧ Materialized (plan i g m) d raw.body slots ∧
     out.body = renamed raw symbols ∧ formals d (name == i.entry) + slots ≤ 256 ∧ out.body.size ≤ 17915
 
-theorem charged (p : Export.Prepared i g) (uniform : Uniform i g rate)
+theorem planned (p : Export.Prepared i g) (idx : Export.Indexed i.frameIndex) (sel : (choose g i.entry m).selected = .inline) :
+    ∃ rate, Bill (plan i g m) i g rate := by
+  obtain ⟨price,fit,ok⟩ := price_list p idx sel
+  exact ⟨price,ok (plan i g m) rfl (fun _ active _=>normal_candidate p idx active),fit⟩
+
+theorem charged (p : Export.Prepared i g) (bill : Bill (plan i g m) i g rate)
     (bounds : Intervals (plan i g m)) (ready : ReadyPlan i g m sym parts)
     (name : String) (member : name ∈ retained i g parts) :
     Origin i g m sym parts name (publicBody i g sym parts name) := by
@@ -43,7 +48,7 @@ theorem charged (p : Export.Prepared i g) (uniform : Uniform i g rate)
   unfold Retained.frame at made
   have decl : (plan i g m).declarations = g.decls := rfl
   rw [decl,read_decl hit₁] at made
-  obtain ⟨k,yes,a,b⟩ := uniform.rebuild decl bounds reached hit₁ made
+  obtain ⟨k,yes,a,b⟩ := bill.rebuild bounds reached hit₁ made
   refine ⟨d,raw,k,by rw [←p.decls]; exact hit₁,hit₂,yes,?_,a,?_⟩
   · simp only [publicBody,publish,definition,read_decl hit₂]
   rw [public_size hit₂]; exact b
@@ -83,7 +88,7 @@ theorem Bounds.lines (ok : Bounds i g m sym parts out) :
   have total := rowCount_le _ (fun _ mem=>ok.rows mem)
   omega
 
-theorem inline_product (p : Export.Prepared i g) (idx : Export.Indexed i.frameIndex) (bare : Export.Bare i.frameIndex)
+theorem inline_product (p : Export.Prepared i g) (idx : Export.Indexed i.frameIndex)
     (intervals : Intervals (plan i g m)) (inline_ : (choose g i.entry m).selected = .inline)
     (delivered : produce i m sym = .ok out) : ∃ parts, Bounds i g m sym parts out := by
   obtain ⟨g',parts,q,_,ready,rfl⟩ := (product ..).mp delivered
@@ -92,9 +97,9 @@ theorem inline_product (p : Export.Prepared i g) (idx : Export.Indexed i.frameIn
   have layout := image_declarations i g m sym parts
   have same : generated i (image i g m sym parts) = definitions i g sym parts := by
     simp only [generated,layout,←Array.length_toList (xs := i.preamble),List.drop_left]
-  have small := ((Export.inline_iff p idx bare m).mp inline_).2.1.2
-  obtain ⟨_,uniform⟩ := selected p idx bare inline_
-  have charge := charged p uniform intervals ready
+  have small := (receipts p idx inline_).1
+  obtain ⟨_,bill⟩ := planned p idx inline_
+  have charge := charged p bill intervals ready
   have n := within_tree p small
   obtain ⟨ys,start⟩ := root_first ready
   refine ⟨parts,ready,layout,?_,?_,?_⟩
