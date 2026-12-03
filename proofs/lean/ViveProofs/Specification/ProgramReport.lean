@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Supplied
 import ViveProofs.Surface.Entry
 import Vive.Compiler.Coverage.Program
 import ViveProofs.Packages.Pipeline
@@ -150,5 +151,28 @@ theorem fileProgram_iff (loaded : fromFiles files configure = .ok p)
       have choice := s.selected
       rw [Except.ok.inj (s.loaded.symm.trans loaded)] at choice
       exact .of_selected accepted original local_ choice
+
+private theorem retained_reader {o : Supplied.Origin} {input : Coverage.FileInput}
+    (keep : o.retains input catalog) :
+    (input.evidence.reader input.program).src = Selection.standalone input.program ∧
+      (input.evidence.reader input.program).catalog = catalog := by
+  cases o with
+  | provider => rw [keep]; exact ⟨rfl,rfl⟩
+  | surface =>
+    obtain ⟨files,has,rfl⟩ := keep
+    rw [has]; exact ⟨rfl,rfl⟩
+
+/-- Recover the selection on a client with its captured paths, lexical
+    documents and any explicit provider. -/
+theorem ReportsProgram.capture (s : Supplied.Snapshot o) (compiled : s.compile = .ok input)
+    (proved : ReportsProgram input.program input.evidence root) :
+    ∃ t, Supplied.certify s root = .ok t := by
+  obtain ⟨catalog,keep⟩ := s.retained compiled
+  obtain ⟨src,cat⟩ := retained_reader keep
+  unfold ReportsProgram at proved
+  rw [src,cat] at proved
+  obtain ⟨v,_,_⟩ := proved
+  let t : Supplied.Translation s root := ⟨input,compiled,catalog,keep,v⟩
+  exact ⟨t,t.replay⟩
 
 end ViveProofs.Specification
