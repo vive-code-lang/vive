@@ -52,9 +52,9 @@ def main():
     calls = work / "calls.txt"
     calls.write_text("".join(f"{entry} {payload}\n" for _, _, entry, payload, _, _ in joined))
     with calls.open("rb") as src, (work / "reference.tsv").open("wb") as out:
-        env = dict(os.environ, LEAN_SYSROOT=str(lean.parents[1]), LEAN_PATH=str(core / ".lake/build/lib/lean"))
-        subprocess.run([lean, "--run", core / "design/ieee/MachineProbe.lean", source],
-                       env=env, stdin=src, stdout=out, check=True)
+        env = dict(os.environ, LEAN_SYSROOT=str(lean.parents[1]))
+        subprocess.run([lean.with_name("lake"), "env", lean, "--run", core / "design/ieee/MachineProbe.lean", source],
+                       cwd=core, env=env, stdin=src, stdout=out, check=True)
     counts = Counter()
     for (kind, raw), row, ref in zip(cases(), joined, (work / "reference.tsv").read_text().splitlines(), strict=True):
         factory, word, entry, payload, expected, actual = row
