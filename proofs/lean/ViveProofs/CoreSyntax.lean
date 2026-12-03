@@ -18,7 +18,7 @@ import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
-import ViveProofs.CoreSyntax.Ebnf.Nominal.Reference
+import ViveProofs.CoreSyntax.Ebnf.Original.Reference
 import ViveProofs.CoreSyntax.Physical
 
 /-!
@@ -59,6 +59,13 @@ to standalone input. `Here.original` gives the exact UTF-8 interval,
 source line and Unicode sentence producing its header words.
 `Here.signature` gives the signature grammar on those original words
 for a method or foreign header.
+`Ebnf.Reference.original` starts at a successful `Compiler.fromSource`
+on standalone physical text. Each checked nominal and each frontend
+binding or byte layout has a grammar derivation over the words of
+its original Unicode line. Every authored method header has both
+a grouped EBNF derivation and a typed worker in the frontend with
+the same declared name and parameter roles. `.readOriginal` returns
+the checked program and these source facts.
 
 `File.parse_iff` characterizes `Source.parse` for standalone
 physical files (`File.standalone`). It relates Unicode LF boundaries and
