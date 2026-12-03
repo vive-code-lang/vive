@@ -167,6 +167,19 @@ private theorem binary32_shape (t : Term) (h : t.binary32 = true) :
   · exact ⟨_,_,_,rfl⟩
   · contradiction
 
+/-- The exponent and quiet bit alone give a lower bound on every masked
+    quiet NaN, so the selection forwards the original word unchanged. -/
+theorem quiet_mask_identity (word m t : UInt64)
+    (quiet : 0x7fc00000 &&& word = 0x7fc00000) (keeps : t ≤ 0x7fc00000 &&& m)
+    (source : terms[j]? = some word)
+    (left : terms[x]? = (Term.binary .band (.term j) (.literal m)).eval? input terms) :
+    (Term.select ⟨.lt,.term x,.literal t,true⟩ yes (.term j)).eval? input terms = some word := by
+  have lower : 0x7fc00000 &&& m ≤ word &&& m := by
+    rw [← quiet, UInt64.and_assoc]
+    exact UInt64.and_le_right
+  have test : ¬word &&& m < t := Nat.not_lt.mpr (Nat.le_trans keeps lower)
+  simp [Term.eval?, Value.eval?, Test.eval?, IR.Cmp.eval, IR.Bin.eval, left, source, test]
+
 /-- The packed renderer's eligibility test covers all status-changing terms,
     including those with no observable result. -/
 theorem Body.directBinary_sound (body : Body) {i : Nat} {term : Term}
@@ -174,7 +187,7 @@ theorem Body.directBinary_sound (body : Body) {i : Nat} {term : Term}
     (atNode : body.terms[i]? = some term) (effect : term.changesFPStatus = true) :
     (∃ op a b, term = .scalar (.binary .binary32 op a b)) ∧
     (∀ j, .term j ∈ term.operands → StatusFree body j ∨
-      (j < i ∧ ∃ op a b, body.terms[j]? = some (.scalar (.binary .binary32 op a b)))) := by
+      (j < i ∧ BinaryInput body j)) := by
   suffices sound : ∀ free, Body.directBinary.go body free = true → free.size ≤ i →
       (∀ j, free[j]? = some true → StatusFree body j) → _ by
     exact sound #[] accepted (by simp) (by simp)
@@ -191,16 +204,12 @@ theorem Body.directBinary_sound (body : Body) {i : Nat} {term : Term}
     rw [Bool.and_eq_true] at ok
     have parents (clean : inputs = true) (j) (mem : .term j ∈ t.operands) :
         StatusFree body j ∨ (t.binary32 = true ∧ j < free.size ∧
-          ∃ op a b, body.terms[j]? = some (.scalar (.binary .binary32 op a b))) := by
+          BinaryInput body j) := by
       have hit := List.all_eq_true.mp clean (Value.term j) mem
       simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hit
       rcases hit with known | ⟨⟨binary,earlier⟩,op⟩
       · exact .inl (before j known)
-      cases slot : body.terms[j]? with
-      | none => simp [slot] at op
-      | some node =>
-        obtain ⟨f,x,y,rfl⟩ := binary32_shape node (by simpa [slot] using op)
-        exact .inr ⟨binary,earlier,f,x,y,rfl⟩
+      exact .inr ⟨binary,earlier,((body.binaryInput? j).get op).down⟩
     have here : body.terms[free.size]? = some t := Array.getElem?_eq_getElem h
     by_cases eq : i = free.size
     · rw [eq, here, Option.some.injEq] at atNode

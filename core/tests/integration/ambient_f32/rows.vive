@@ -24,6 +24,11 @@ fn row_chain(a:bytes, b:bytes, edit out:mutbytes, val count:word)
     fp.from_bits x lhs ?
     fp.from_bits y rhs ?
     product = ambient_f32_mul(x, y)?
+    raw = product.bits
+    mag = raw & 0x7fffffff
+    sign = raw & 0x80000000
+    select.lt raw mag 0x00800000 sign raw
+    fp.from_bits product raw ?
     value = ambient_f32_add(product, x)?
     bits = value.bits
     mag = bits & 0x7fffffff
