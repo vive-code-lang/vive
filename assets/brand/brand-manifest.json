@@ -1,13 +1,8 @@
 {
   "name": "Vive",
   "identity_version": 4,
-  "asset_count": 236,
+  "asset_count": 235,
   "files": [
-    {
-      "path": "README.md",
-      "bytes": 1459,
-      "sha256": "1e8a29ec1280105901ff1fa30f673f403b4c7ec57925df6b62ecfb65afcb0792"
-    },
     {
       "path": "animations/cli-transcript.json",
       "bytes": 903,
