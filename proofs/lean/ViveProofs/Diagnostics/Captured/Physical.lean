@@ -124,31 +124,4 @@ theorem Literal.name (src : Literal path text line) (h : Name src.source n) : sr
   · rw [interval.sourceName] at which
     simpa using which
 
-/-- The snapshot points at the currently captured standalone text.
-    Any prepared nominal scope keeps the original physical rows. -/
-structure Textual (files : Vive.Source.Files) (path text : String) : Prop extends Reads files path where
-  format : File.standalone text
-  cache : files.frameImports[path]? = none ∨ File.Original files.preparedFrames[path]?
-
-theorem Plain.textual (p : Plain files path text) : Textual files path text := ⟨p.toReads,p.format,.inl p.unprepared⟩
-
-theorem Command.textual (c : Command files path text i line) (input : Textual files path text) :
-    Nonempty (Literal path text line) := by
-  cases binding : files.frameImports[path]? with
-  | none => exact c.literal ⟨input.toReads,binding,input.format⟩
-  | some imports =>
-    have original : File.Original files.preparedFrames[path]? := by simpa [binding] using input.cache
-    have read : Vive.Source.parseCore text (some path) imports files.preparedFrames[path]? = .ok c.unit := by
-      simpa [parseAt,binding] using c.parsed
-    have direct : File.direct text := (Bool.and_eq_true_iff.mp input.format).2
-    obtain ⟨_,_,doc,decl⟩ := File.procedure_named direct original read c.member c.form.block
-    obtain ⟨_,src,site,_,_,hit,_,position,words⟩ := decl.fault doc c.at_ c.explicit_
-    apply literalAt (base := c.unit.file.getD "") hit _ _ ⟨_,_,doc,site⟩
-    · have file_ : c.row.file = src.file := congrArg Prod.fst position
-      have row : c.row.number = src.number := congrArg (fun x => x.2.1) position
-      rw [c.location]
-      simp only [Vive.Frontend.locatedLine,file_,row]
-    · rw [←words]
-      exact c.explicit_
-
 end ViveProofs.Diagnostics.Captured
