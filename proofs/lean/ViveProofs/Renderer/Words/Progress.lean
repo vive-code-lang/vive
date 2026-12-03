@@ -86,7 +86,7 @@ theorem progress (typed : Typing.WellTyped graph root notes) (ready : Ready grap
     refine ⟨.next ⟨q,yes,slots.set! dst (some (.word n))⟩ [] m,?_,
       ready.next typed hit .success (supplies_formula ready.supplied)⟩
     exact formula_advance hit ok
-  | @branch x y _ _ yes no op lhs rhs _ _ _ _ =>
+  | @branch x y op yes no _ lhs rhs _ =>
     have reads := ready.reads typed hit
     have both : Uses (point notes q pc).frame x y := by cases x <;> cases y <;> exact reads.1
     obtain ⟨a,b,l,r⟩ := pair_reads lhs rhs both ready.supplied live

@@ -17,8 +17,6 @@ successors. A loop needs one pair per label.
 namespace Vive.Core.Native.ScalarC.Workers
 open Vive.C.Scalar
 
-def jump (pc : Nat) : Block := .transfer ⟨[],[],C.label pc⟩
-
 def copy (x y : Variable) (yes : Nat) : Block :=
   .transfer ⟨[],[.assign (.outer y.place) (.load (.outer x.place))],C.label yes⟩
 

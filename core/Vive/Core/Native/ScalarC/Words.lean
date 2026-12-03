@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Layout
-import Vive.Core.StoredWordPlan
+import Vive.Core.Native.ScalarC.Branches
 
 /-! The allowed C expressions for computations on unsigned words. -/
 
@@ -104,14 +104,26 @@ def assignment (dst : Variable) (x : Expr) (yes : Nat) : Block :=
 def branching (cmp : Cmp) (x y : Expr) (yes no : Nat) : Block :=
   .transfer ⟨[],[.branch (compare cmp x y) (C.label yes)],C.label no⟩
 
+def jump (pc : Nat) : Block := .transfer ⟨[],[],C.label pc⟩
+
+def decided (plan : Bounds q) (pc : Nat) (cmp : Cmp) (x y : Arg) (yes no : Nat) : Option Nat :=
+  if yes = no then some yes
+  else if x = y then some (if cmp.eval 0 0 then yes else no)
+  else (Branches.decision plan.get pc cmp x y).map fun flag => if flag then yes else no
+
+inductive Branch (q : CheckedProc) (pc : Nat) (w : Worker) (pcs : List Nat) (cmp : Cmp)
+    (x y : Arg) (yes no : Nat) : Block → Prop where
+  | test (left : (layout w).arg x = some l) (right : (layout w).arg y = some r)
+      (first : yes ∈ pcs) (second : no ∈ pcs) : Branch q pc w pcs cmp x y yes no (branching cmp l r yes no)
+  | decided (plan : Bounds q) (folded : decided plan pc cmp x y yes no = some target)
+      (next : target ∈ pcs) : Branch q pc w pcs cmp x y yes no (jump target)
+
 inductive WordRule (q : CheckedProc) (pc : Nat) (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
   | assign {formula : Formula} (typed : formula.typed w) (target : Target q pc w formula expr)
       (var : binding w dst = some out) (ty : out.ty = .u64) (next : yes ∈ pcs) :
       WordRule q pc w pcs (.step (Formula.source dst formula) yes no) (assignment out expr yes)
-  | branch (lhs : WordArg w x) (rhs : WordArg w y)
-      (left : (layout w).arg x = some l) (right : (layout w).arg y = some r)
-      (first : yes ∈ pcs) (second : no ∈ pcs) :
-      WordRule q pc w pcs (.step (.cmp cmp x y) yes no) (branching cmp l r yes no)
+  | branch (lhs : WordArg w x) (rhs : WordArg w y) (control : Branch q pc w pcs cmp x y yes no b) :
+      WordRule q pc w pcs (.step (.cmp cmp x y) yes no) b
 
 private def assigned : Block → Option Expr
   | .transfer ⟨_,[.assign _ expr],_⟩ => some expr
@@ -134,6 +146,19 @@ private def checkAssign (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Na
       return ⟨h.2.2.2 ▸ WordRule.assign h.1 target.down var h.2.1 h.2.2.1⟩
     else none
 
+private def checkBranch (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Nat) (cmp : Cmp)
+    (x y : Arg) (yes no : Nat) (b : Block) : Option (PLift (Branch q pc w pcs cmp x y yes no b)) := do
+  match l : (layout w).arg x, r : (layout w).arg y with
+  | some a,some c =>
+    if h : yes ∈ pcs ∧ no ∈ pcs ∧ branching cmp a c yes no = b then
+      return ⟨h.2.2 ▸ Branch.test l r h.1 h.2.1⟩
+  | _,_ => pure ()
+  match found : decided plan pc cmp x y yes no with
+  | none => none
+  | some target =>
+    if same : target ∈ pcs ∧ jump target = b then return ⟨same.2 ▸ Branch.decided plan found same.1⟩
+    none
+
 def checkWord (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PLift (WordRule q pc w pcs i b)) :=
   match i with
   | .step (.set dst x) yes no => checkAssign plan pc w pcs dst (.word x) b yes no
@@ -141,12 +166,9 @@ def checkWord (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Nat) (i : In
   | .step (.bin f dst x y) yes no => checkAssign plan pc w pcs dst (.binary f x y) b yes no
   | .step (.select f dst x y t n) yes no => checkAssign plan pc w pcs dst (.select f x y t n) b yes no
   | .step (.cmp f x y) yes no =>
-    match l : (layout w).arg x, r : (layout w).arg y with
-    | some a,some c =>
-      if h : WordArg w x ∧ WordArg w y ∧ yes ∈ pcs ∧ no ∈ pcs ∧ branching f a c yes no = b then
-        some ⟨h.2.2.2.2 ▸ WordRule.branch h.1 h.2.1 l r h.2.2.1 h.2.2.2.1⟩
-      else none
-    | _,_ => none
+    if h : WordArg w x ∧ WordArg w y then
+      (checkBranch plan pc w pcs f x y yes no b).map (fun proof => ⟨.branch h.1 h.2 proof.down⟩)
+    else none
   | _ => none
 
 end Vive.Core.Native.ScalarC.Workers
