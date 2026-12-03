@@ -22,6 +22,8 @@ lake exe vive check examples/double-release.vive
 
 The service combines the FIFO, a published cell, an owned buffer and a transaction. A lost acknowledgment reconciles to one finish receipt. Cancellation before the submission produces an abort receipt. The relay sends the word 713 to a worker over a bounded FIFO. The worker writes that word into its owned buffer and the parent reloads it after join. The graph walk returns digest 284 after visiting four nodes. The last command demonstrates the diagnostic for releasing a buffer a second time. The source syntax and the runnable library packages are described in the [examples guide](examples/README.md).
 
+The [Python wheel](../python/README.md) builds packages and exports C without a Lean installation.
+
 Use the [native manual](tools/native.md) to compile standalone programs, export callable C workers or generate Rust bindings. Run `python3 bench/native/check.py` for the native differential fixture; its [guide](bench/native/README.md) explains observation receipts.
 
 The file loader accepts complete Surface modules and `surface {` bodies alongside ordinary Core procedures. The Surface CLI and the package driver use the same Lean body parser, elaborator and lowerer. A framed body keeps its declared Core places. All three routes enter the Core checker and native emitter. [File procedure reference](spec/SPEC.md#file-authored-procedures) · [Surface entry points](../surface/BUILDING.md#choose-the-entry-point)

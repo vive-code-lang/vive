@@ -1,0 +1,41 @@
+"""Compile Vive programs with the installed toolchain."""
+from collections.abc import Mapping
+from pathlib import Path
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+_ROOT = Path(__file__).resolve().parent
+compiler = _ROOT / "libexec/vive/bin/compiler"
+runtime = _ROOT / "runtime"
+stdlib = _ROOT / "std"
+
+
+def _package(*args):
+    # Keep the package driver's private modules and overrides out of the caller.
+    return ([sys.executable, "-I", _ROOT / "tools/packages/build.py", *args],
+            dict(os.environ, VIVE_PACKAGE_CORE=str(compiler)))
+
+
+def build(project: str | Path, output: str | Path, *, kind: str = "shared",
+          cache: str | Path | None = None, cc: str | None = None,
+          header: str | Path | None = None) -> dict:
+    """Build an exported library. Reuse the package cache and return the build report."""
+    args = ["build", project, "--kind", kind, "-o", output]
+    for option, value in (("--cc", cc), ("--cache", cache), ("--header", header)):
+        if value is not None:
+            args.extend((option, value))
+    command, env = _package(*args)
+    return json.loads(subprocess.run(command, env=env, check=True, capture_output=True, text=True).stdout)
+
+
+def export(source: str | Path, symbols: Mapping[str, str], directory: str | Path) -> dict:
+    """Emit a batch of procedure → C symbol pairs. Return declarations and dependencies."""
+    with tempfile.TemporaryDirectory() as tmp:
+        manifest = Path(tmp) / "interface.json"
+        subprocess.run([compiler, "export-many", "--interface", manifest, source, directory,
+                        *(arg for pair in symbols.items() for arg in pair)],
+                       check=True, capture_output=True, text=True)
+        return json.loads(manifest.read_text())
