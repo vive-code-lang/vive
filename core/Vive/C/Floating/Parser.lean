@@ -29,34 +29,34 @@ def expandLimits (tokens : Tokens) : Tokens :=
     | .name "UINT32_MAX" => [.symbol "(", .symbol "(", .name "uint32_t", .symbol ")", .number 4294967295, .symbol ")"]
     | t => [t]
 
-private def loadType : String → Option Precision
+def loadType : String → Option Precision
   | "vv_ieee_f32" => some .binary32
   | "vv_ieee_f64" => some .binary64
   | _ => none
 
-private def bitsType : String → Option Precision
+def bitsType : String → Option Precision
   | "vv_ieee_bits32" => some .binary32
   | "vv_ieee_bits64" => some .binary64
   | _ => none
 
-private def castType : String → Option Precision
+def castType : String → Option Precision
   | "float" => some .binary32
   | "double" => some .binary64
   | _ => none
 
-private def root : String → Option (Precision × Bool)
+def root : String → Option (Precision × Bool)
   | "VV_IEEE_SQRT32" => some (.binary32, false)
   | "VV_IEEE_SQRT64" => some (.binary64, false)
   | "VV_IEEE_DOMAIN_SQRT32" => some (.binary32, true)
   | "VV_IEEE_DOMAIN_SQRT64" => some (.binary64, true)
   | _ => none
 
-private def fused : String → Option Precision
+def fused : String → Option Precision
   | "fmaf" => some .binary32
   | "fma" => some .binary64
   | _ => none
 
-private def operator : String → Option Scalar.Binary
+def operator : String → Option Scalar.Binary
   | "+" => some .add
   | "-" => some .sub
   | "*" => some .mul
