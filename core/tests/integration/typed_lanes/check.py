@@ -2,6 +2,7 @@
 import argparse
 import ctypes as ct
 from dataclasses import dataclass
+from itertools import accumulate
 import os
 import platform
 from pathlib import Path
@@ -114,8 +115,11 @@ def map_frames():
     initial[34] = float("inf")
     dst = b"!" + struct.pack("<49f", *initial)
     after = b"!" + struct.pack("<49f", *(x + d for x, d in zip(initial, deltas)))
-    yield Frame("add_deltas", (src,), dst, (49,), True, after)
-    yield Frame("add_deltas", (src[:67],), dst, (49,), False, after[:133] + dst[133:])
+    yield Frame("add_deltas", (src,), dst, (49, 1), True, after)
+    yield Frame("add_deltas", (src[:67],), dst, (49, 1), False, after[:133] + dst[133:])
+    # One element ahead, each read sees the previous sum until the last store refuses.
+    prefix = dst[:5] + struct.pack("<48f", *accumulate(deltas[:-1]))
+    yield Frame("add_deltas", (src,), dst, (49, 5), False, prefix)
 
     for raw, root in ((1 << 63, 0), (1, 0), (0xbff0000000000000, 0x3ff6a09e667f3bcd),
                       (0xfff0000000000000, 0x7ff0000000000000)):

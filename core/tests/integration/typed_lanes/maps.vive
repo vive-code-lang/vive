@@ -261,8 +261,8 @@ fn extrema(src:bytes, edit dst:mutbytes, val limit:word)
   dst.u32le[0] = low
   dst.u32le[4] = high
 
-# Update unaligned f32 records in place with a separate stream of unsigned deltas.
-proc add_deltas in src:bytes dst:mutbytes stop:word ok = err =
+# Add unsigned deltas to unaligned f32 records in the same backing store.
+proc add_deltas in src:bytes dst:mutbytes stop:word start:word ok = err =
   locals i:word pos:word offset:word x:word d:word value:f32 delta:f32
   set i 0
 head: lt i stop else done
@@ -275,6 +275,8 @@ head: lt i stop else done
   fp.of_word delta d
   fp.add value value delta
   fp.bits x value
+  mul pos i 4
+  add pos pos start
   bytes.write dst pos u32le x ?
   add i i 1
   jump head
