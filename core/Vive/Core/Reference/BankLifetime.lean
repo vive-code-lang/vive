@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.BankLifetime.Single
 import Vive.Core.Reference.BankLifetime.Birth.Session
+import Vive.Core.Reference.BankLifetime.Unsaved.Schedule
 
 /-!
 # Retained locators and the Core scheduler
@@ -70,4 +71,12 @@ exactly the same physical locators as the executable frame tables.
 `Birth.ordinary` and `Birth.unwind` initialize it from the typed entry,
 including direct owner inputs. `Birth.Session.expired` rules out later
 resolution after the owner has left all resident positions.
+
+`Unsaved.BeforeSave.prefix` analyzes an entry whose reachable code
+leaves every saved-word stack empty. Each restore then takes its
+refusal continuation. This can rule out the allocation that would
+otherwise follow a successful restore. In the differential example
+`bench/optimizer/differential/replace.vive`, the `replace` entry starts
+with empty stacks when booted independently. Its caller `main` saves
+the length in an already issued bank before calling `replace`.
 -/
