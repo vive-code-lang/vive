@@ -227,10 +227,18 @@ fn swap bytes:mutbytes, big i j -> result
 fn includes val x -> result
   guard x in 0..255
   y = x in \"abcd\" || x in [3, 4]
-  return if y then 1 else 0"
+  return if y then 1 else 0
+fn literal dst:mutbytes, pos -> result
+  return dst.write(pos, \"abcdefghijk\")?"
   framedEdits (fileCatalog loops q) q
     [("count", "break", "continue"), ("count", "last", "first"), ("swap", "big", "j"),
-      ("includes", "255", "254"), ("includes", "||", "&&")]
+      ("includes", "255", "254"), ("includes", "||", "&&"),
+      ("literal", "\"abcdefghijk\"", "\"abcdefghijl\"")]
+  let (views,host) ← unit scalars
+  framedEdits (fileCatalog views host) host [("lookup", "before", "after")]
+  let cells ← Source.load "tests/integration/objects/packets.vive"
+  let storage ← IO.ofExcept (Compiler.fromFiles cells)
+  framedEdits (fileCatalog cells storage) storage [("sample", "index", "0")]
 
   let (owners,r) ← unit "private record Cell value:word
 places: word
