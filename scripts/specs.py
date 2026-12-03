@@ -623,7 +623,7 @@ def conformance(lake=None):
             'compaction': [python, core / 'bench/vector-compact/check.py', '--sanitize'],
             'cursor_vacancies': [python, core / 'bench/cursor-vacancy/check.py', '--sanitize', '--out', cursor_output],
             'byte_windows_reference': [lake or 'lake', 'env', 'lean', '--run',
-                                       'bench/byte-windows/Reference.lean', ROOT / 'ports/ffmpeg/png.vive'],
+                                       'bench/byte-windows/Reference.lean', core / 'tests/fixtures/media/png.vive'],
             'byte_windows_native': [python, core / 'bench/byte-windows/native.py', '--sanitize'],
             'resident_key_reads': [python, core / 'bench/ordered/check_resident_key.py', '--sanitize'],
             'call_bounds': [python, core / 'bench/optimizer/call-bounds/check.py', '--compiler', binaries['nativeC']],

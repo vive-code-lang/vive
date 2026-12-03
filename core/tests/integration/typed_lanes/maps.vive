@@ -1,4 +1,4 @@
-import ../../../../ports/ffmpeg/swscale/planar.vive
+import ../../fixtures/media/planar.vive
 
 private proc sample_exponent in distance:word bias:f32 value?:word ok = value err =
   locals sample:f32 shifted:f32 root:f32 bits:word
@@ -71,7 +71,7 @@ end
 # 4:2:0 requires room for nine chroma samples, writes eight pixel pairs,
 # and leaves the odd final pixel and physical row padding untouched.
 proc planar_rows in y:bytes u:bytes v:bytes dst:mutbytes written?:word ok = written err =
-  call sws_planar_rgb y u v dst 0 2 2 1 0 0 17 2 19 11 11 72 written ?
+  call sws_planar_rgb y u v dst 17 2 19 11 11 72 written ?
   return ok
 end
 

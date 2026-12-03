@@ -113,7 +113,7 @@ def joined_word_guards(source):
 
 
 def host_probes(tmp):
-    opus = CORE.parent/'ports/ffmpeg/opus/packet.vive'
+    opus = CORE/'tests/fixtures/media/opus.vive'
     packet = 'hex:4f707573486561640102380180bb0000000000'
     snap = tmp/'opus.vir'
     opt('repro', opus, 'opus_head', '--out', snap)
