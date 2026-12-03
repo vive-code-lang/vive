@@ -243,7 +243,8 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
   let (target,body) ← group? plan writes place arg replay
   let start := arg (.reg plan.counter)
   let limit := arg plan.limit
-  let mut lines := #["{", s!"  uint64_t lane_count = {start} < {limit} ? {limit} - {start} : 0;"]
+  let mut lines := #[s!"if ({start} < {limit} && {limit} - {start} >= VV_IEEE_LANES) " ++ "{",
+    s!"  uint64_t lane_count = {limit} - {start};"]
   for s in plan.spans do lines := lines.push (s.cClipPrefix arg (place s.view ++ ".len"))
   let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans
   let controls := if plan.body.ambientBinary then "vv_ieee_ambient_lanes()" else "vv_ieee_admitted()"
