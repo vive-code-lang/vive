@@ -236,7 +236,7 @@ def package_codes(tmp):
     app.mkdir()
     (tags/'vive.toml').write_text('[package]\nname="tags"\nversion="1"\n')
     (tags/'codes.vive').write_text('namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
-                                  '  Other ITEM\n  Small Large Sqall\nend\n')
+                                  '  Other ITEM\n  Small Large Sqall\n  FirstTag MultiwordTestCase MultiwordTestCode\nend\n')
     (tags/'getter.vive').write_text("""import codes.vive
 family Select(operation)
   fn operation() -> result:word
@@ -272,7 +272,11 @@ int main(void) {
     uint64_t n;
     #define CHECK(name, id) if (!vive_read((const uint8_t *)#name, sizeof(#name)-1, &n) || n != id) return 1;
     VIVE_CODES_KIND(CHECK)
+    const uint8_t *name = (const uint8_t *)" MultiwordTestCode" + 1;
+    if (!vive_read(name, 17, &n) || n != MultiwordTestCode) return 1;
     n = 17;
+    if (vive_read(name, 0, &n) || vive_read(name, 16, &n) || n != 17) return 1;
+    if (vive_read((const uint8_t *)"MultiwordTestCade", 17, &n) || n != 17) return 1;
     if (vive_read((const uint8_t *)"S\\0all", 5, &n) || n != 17) return 1;
     return !(vive_size(Large, &n) && n == 8 && vive_size(ITEM, &n) && n == 4);
 }
