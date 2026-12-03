@@ -1,52 +1,28 @@
 # Native support boundary
 
-Use this directory for the trusted native support called by generated workers. Put an algorithm in checked Core when Core can express it; add host support here only for the actual allocation, platform or host boundary. See [Core design](../DESIGN.md#implementation-boundary) for the broader trust boundary.
+Generated workers call the runtime for storage, host services and platform operations. If you are linking a worker, follow the [native export guide](../tools/native.md) for the headers and source files your profile needs. If you are changing a worker, trace the operation from its checked source to the host service it calls. The [Core design](../DESIGN.md#implementation-boundary) describes which parts the model covers.
 
-The experimental owning-Rust path uses [host_owned_storage.h](host_owned_storage.h)
-for target-aligned backing allocation and the host's monomorphized drop shims.
-The [owning-host guide](../tools/host_owned/README.md) describes its separate
-admission, generated raw/typed entries and trusted provider contract.
+## Find the implementation
 
-The allocation-result boundary uses an empty volatile assembly input on GNU
-compatible compilers. This keeps the real request observable without replacing
-the allocator's pointer identity. The portable volatile fallback is unchanged.
-Independent refusal tests cover Clang/GCC, optimization and LTO, including real
-libc failures under a memory limit. The vector timing cohort found no measurable
-speedup from this change; it preserves information for general optimization.
-
-| Responsibility | Source |
+| Operation | Where to look |
 | --- | --- |
-| Vector, map, set, deque and other collection algorithms | [`../std/`](../std/) |
-| Structural key algorithms | [`../std/structural_keys.vive`](../std/structural_keys.vive) |
-| Packed-byte map elaboration to checked source | [`../Vive/Core/ByteMap.lean`](../Vive/Core/ByteMap.lean) |
-| Typed layouts, structural disposal and native instruction rendering | [`../Vive/Core/`](../Vive/Core/) |
-| Allocation, initialized storage and host view admission | [`vive_core.h`](vive_core.h), [`allocation.h`](allocation.h) |
-| System-machine storage, saved words and thread launch | [`runtime.c`](runtime.c), [`runtime.h`](runtime.h) |
-| Linked channel, publication and transaction adapters | [`channel.h`](channel.h), [`publication.h`](publication.h), [`transaction.h`](transaction.h) |
+| Collection operations | The [standard library](../std/README.md) implements the algorithms, including [structural keys](../std/structural_keys.vive). [Packed-byte map elaboration](../Vive/Core/ByteMap.lean) produces checked instructions. |
+| Layout, transfers and disposal | The [native emitter](../Vive/Core/Native/Emitter.lean) generates typed assignments and calls into [storage and host view support](vive_core.h). `CLayout.emitDrop` generates traversal for structural disposal. |
+| Heap allocation | [Allocation result](allocation.h) preserves the observable success or refusal. [Allocator fixture](../tests/integration/allocators/README.md) exercises a host allocator. |
+| Service state and concurrency | [runtime.c](runtime.c) and [runtime.h](runtime.h) manage saved words and thread launch. The [channel](channel.h), [publication](publication.h) and [transaction](transaction.h) adapters implement the service protocols. |
+| Process and OS facilities | [Program startup](program.c), [OS operations](os.c), [synchronization](sync.c) and [owned channels](owned_channel.c). |
+| Floating-point environment | [Platform control](ieee_control.h) admits and restores thread state. See also [scalar operations](ieee.h), [half precision](ieee_half.h) and [lanes](ieee_lanes.h). |
+| Owning Rust values | [Host storage](host_owned_storage.h) uses target alignment and monomorphized drop shims. See the experimental [provider contract](../tools/host_owned/PROVIDER.md). |
+| Compiler source reads | [Source I/O](source_io/ViveSourceIO.lean) calls a native regular-file reader from Lean during compilation. |
 
-Vector insertion/removal and sparse gap growth execute the checked transfers in
-their Vive library bodies. Packed-byte maps elaborate to checked instructions
-and use the same emitter. There is no algorithm-specific C replacement for
-these bodies. General optimizations may simplify their instructions or remove
-proved-redundant checks. Individual checked exchange/swap instructions lower
-field by field for records and descriptors; the source loop remains intact.
-Optimizations must not bypass the source with a separately
-maintained implementation of a library algorithm.
+## Preserve an observable refusal
 
-Earlier algorithm-specific replacements bypassed checked bodies. Their timings are historical and do not describe the corrected compiler.
+A program can allocate a buffer, drop it immediately and still branch on whether allocation succeeded. Clang can otherwise eliminate the allocation and erase the refusal branch. On Clang and GCC, `vv_allocation_result` passes the allocator's pointer as an input to empty volatile assembly, then returns the same pointer. The compiler can still track its identity. The portable path uses a volatile pointer. The [allocation study](../bench/derived-keys/README.md) records the failed case and the corrected comparison.
 
-The checked [compaction procedure](../std/compaction.vive) takes and keeps
-unread elements until the gap is empty or the unread suffix is exhausted.
-`compact.close` then transfers the original buffer descriptor in constant
-time. A refused close preserves the cursor and leaves the output vacant.
-Generic closed control-flow certificates can remove a read, keep or exhausted
-close check when actual interpreter histories prove its refusal impossible.
-The remaining operations use their original checked transfers and typed
-assignments. These proofs do not certify the C renderer or establish a speedup.
+Keep collection algorithms in checked Vive. Vector insertion, removal and sparse gap growth use the checked library transfers. A general optimizer may remove a proved-redundant check or lower a swap to field assignments. A handwritten C implementation of the entire loop would bypass the checked procedure. Earlier timings of such replacements describe their historical implementations.
 
-Allocation and growth, sparse occupancy bookkeeping, view admission, and
-compiler-derived structural disposal still use C. In particular,
-`CLayout.emitDrop` generates container traversal. The current backend
-generates C instructions from checked Vive. The compaction model proves
-element order. Native ownership and allocation behavior have separate replay
-tests.
+For example, the [compaction loop](../std/compaction.vive) moves unread elements into the gap until the cursor can close. A successful `compact.close` transfers the original buffer descriptor in constant time. A refused close keeps the cursor live and the output vacant. A control-flow certificate may remove a refusal check when the interpreter histories establish that it always succeeds. The model proves element order. The [native replay](../bench/compact-finish/README.md) exercises ownership and allocation behavior in the emitted code.
+
+## Check a change
+
+For a protocol change, [run the service](../tools/native.md#standalone-programs) with the same input in the reference interpreter and native process. Compare returned rows, messages and transaction receipts. For storage changes, choose a [library operation](../std/README.md) and exercise both its success and refusal paths. Use the [differential harness](../tests/integration/differential/README.md) to compare observations across executors. A model theorem covers the modeled transition. C rendering, allocation, host providers and the OS require native checks.

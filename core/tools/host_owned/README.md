@@ -1,130 +1,159 @@
 # Experimental owning Rust export
 
-This guide describes the active experimental exporter and renderer. Linked qualification reports record their own frozen cases and revisions.
-
-`nativeOwn` exports admitted native owners containing opaque Rust values. The
-ordinary Vive library still implements Queue, Pair, Vector or another checked
-algorithm. Rust retains each T directly in native storage and receives ownership
-back according to each declared outcome. There is no arena, per-value Box or
-manual Rust field-layout cast. This is a separate experimental admission path
-from `nativeC` word/view exports and `nativeRust` borrowed host exports.
-
-The package contains one C unit per method. Each calls the shared Core worker emitter with the owning layout. When a method needs saved bank state, the generated package also includes its runtime unit.
-
-From `core/`, build the opt-in target with the pinned Lean toolchain:
-
-```sh
-lake build nativeOwn
-lake exe nativeOwn SOURCE API HOST_METADATA OUTPUT
-```
-
-The four arguments are the root `.vive` source, API selection, trusted host
-metadata and output directory. API `type NAME PROC SLOT` selects an owner from a
-checked formal. `method OWNER NAME PROC RECEIVER` selects a procedure and either
-its receiver slot or `-` for an associated function. See the independent Queue
-and Pair [source/config](../../examples/host_owned/owners.api).
-
-The owning profile rejects reachable floating arithmetic and numeric conversions,
-including operations in helpers, because its outcomes do not return all incoming
-custody when the caller's floating environment is unsupported. Bit-only floating
-operations remain admitted; uncalled procedures do not affect admission.
-
-Each metadata row is
-`VIVE_TYPE CANONICAL_DECLARING_FILE RUST_TYPE SIZE ALIGNMENT DROP_SYMBOL`.
-The declaring path is the canonical file containing `opaque VIVE_TYPE`; an
-importing module does not acquire authority to rebind it. Size/alignment come
-from the same target-built Rust provider artifact used by the final host link.
-Neither hand-written Rust field geometry nor executing a build-host probe is
-an acceptable substitute for target geometry.
-
-The exporter writes one C unit per method and native-owner disposer, a
-`geometry.c` probe, and `manifest.json`. Compile/run geometry.c on the supported
-target to obtain native-control/word/loan geometry. Render the Rust wrapper with
-the explicit trusted [provider assertion](PROVIDER.md):
-
-```sh
-python3 tools/host_owned/render_rust.py --thread-neutral-provider \
-  OUTPUT/manifest.json OUTPUT/geometry.txt OUTPUT/api.rs
-```
-
-The renderer reads the exporter's manifest directly. No historical helper or
-additional JSON fields are required. The flag asserts thread-neutral allocation
-and drop behavior; it does not grant Send to arbitrary host values. Rust's
-transitive T bounds determine Send and every generated control remains !Sync.
-Typed methods call hidden typed entries; raw status0 remains a distinct
-no-transfer result. Both entry heads share worker and outcome writeback.
-
-## Rust item names
-
-The Rust binding preserves ordinary calls such as `Queue::new` and accepts Rust
-keywords through raw identifiers such as `r#match`. The five spellings `_`,
-`crate`, `self`, `Self` and `super`, and every name beginning with `ViveEsc_`,
-use `ViveEsc_` followed by their decimal character values separated by
-underscores. For example, the Rust spelling for a Vive owner named `Self` is
-`ViveEsc_83_101_108_102`. [Rust identifiers](https://doc.rust-lang.org/reference/identifiers.html)
-
-The generated result enum, byte descriptor and slot module start with `Call`,
-`__ViveBytes` and `slots`. Each gains trailing underscores until it has a free
-name among the projected owners. With an owner named `Call` and a method named
-`match`, Rust calls `Call::r#match` and reads the outcome through `Call_`.
-The manifest's C symbols, provider type paths and geometry keys retain their
-original spellings.
+Use `nativeOwn` when a Core container needs to take ownership of a Rust value.
+For example, a Rust caller can push a value containing a `String` and a `Vec`
+into a Core queue, borrow it at the front, then pop it back into Rust. The
+[deque](../../std/owned_deque.vive) handles the queue operations. The
+[provider](PROVIDER.md) supplies the element's layout, allocator and destructor.
+The queue stores each element directly in its backing allocation. For a call
+that only needs a borrowed slice, see the [native export guide](../native.md).
 
 ## Standalone Queue and Pair example
 
-This recipe uses a new example Value type containing String and Vec. Its provider
-owns allocation/drop, while all container algorithms remain the ordinary Vive
-source. Commands below target the current x86_64 Linux little-endian ELF profile;
-they are not a cross-target geometry or ABI guarantee. Use one Rust/C target
-and provider artifact for the entire build. The maintained recipe passes ordinary
-and generated-C ASan/UBSan builds on that target; Rust hosts and providers were
-compiled without sanitizer instrumentation.
+Run this block from `core/` on x86-64 Linux. You need the
+[pinned Lean toolchain](../../lean-toolchain) with `lake` on your path, Python
+3.11+, Rust with edition 2024 support, a C11 compiler (`cc`), `ar` and
+`objcopy`. The recipe reads two little-endian 64-bit values from the Rust
+provider's ELF object and runs a C probe on the same target. Set both
+compilers to build for this machine.
 
 ```sh
-out=$(mktemp -d)
-mkdir "$out/provider"
-rustc --edition=2024 -O --crate-name host_owned_example --crate-type rlib \
-  --emit=obj,link examples/host_owned/provider.rs --out-dir "$out/provider"
-objcopy --dump-section .vive_host_geometry="$out/host-geometry.bin" \
-  "$out/provider/host_owned_example.o"
-python3 - "$out/host-geometry.bin" "$out/host-metadata.txt" <<'PY'
+(
+  set -eu
+  lake build nativeOwn
+  out=$(mktemp -d)
+  trap 'rm -rf "$out"' EXIT
+  mkdir "$out/provider"
+
+  # Read the size and alignment of Value from the provider being linked.
+  rustc --edition=2024 -O --crate-name host_owned_example --crate-type rlib \
+    --emit=obj,link examples/host_owned/provider.rs --out-dir "$out/provider"
+  objcopy --dump-section .vive_host_geometry="$out/host-geometry.bin" \
+    "$out/provider/host_owned_example.o"
+  python3 - "$out/host-geometry.bin" "$out/host-metadata.txt" <<'PY'
 from pathlib import Path
 import struct
 import sys
+
 size, alignment = struct.unpack("<QQ", Path(sys.argv[1]).read_bytes())
 source = Path("examples/host_owned/owners.vive").resolve()
 Path(sys.argv[2]).write_text(
     f"HostValue {source} host_owned_example::Value {size} {alignment} vive_example_drop_value\n"
 )
 PY
-lake exe nativeOwn examples/host_owned/owners.vive \
-  examples/host_owned/owners.api "$out/host-metadata.txt" "$out/native"
-cc -std=c11 -O2 -Iruntime "$out/native/geometry.c" -o "$out/geometry"
-"$out/geometry" > "$out/native/geometry.txt"
-python3 tools/host_owned/render_rust.py --thread-neutral-provider \
-  "$out/native/manifest.json" "$out/native/geometry.txt" "$out/api.rs"
-for source in "$out/native/"*.c; do
-  case "$source" in */geometry.c) continue ;; esac
-  cc -std=c11 -O2 -Iruntime -c "$source" -o "${source%.c}.o"
-done
-ar rcs "$out/native/libvive_host_owned.a" "$out/native/"*.o
-VIVE_HOST_OWNED_API="$out/api.rs" rustc --edition=2024 -O \
-  --extern host_owned_example="$out/provider/libhost_owned_example.rlib" \
-  examples/host_owned/main.rs -L "native=$out/native" -l static=vive_host_owned \
-  -o "$out/example"
-"$out/example"
+
+  # Generate the workers and measure the layout of their control objects.
+  .lake/build/bin/nativeOwn examples/host_owned/owners.vive \
+    examples/host_owned/owners.api "$out/host-metadata.txt" "$out/native"
+  cc -std=c11 -O2 -Iruntime "$out/native/geometry.c" -o "$out/geometry"
+  "$out/geometry" > "$out/native/geometry.txt"
+  python3 tools/host_owned/render_rust.py --thread-neutral-provider \
+    "$out/native/manifest.json" "$out/native/geometry.txt" "$out/api.rs"
+
+  # Link the generated bindings, workers and original provider into the caller.
+  for source in "$out/native/"*.c; do
+    case "$source" in */geometry.c) continue ;; esac
+    cc -std=c11 -O2 -Iruntime -c "$source" -o "${source%.c}.o"
+  done
+  ar rcs "$out/native/libvive_host_owned.a" "$out/native/"*.o
+  VIVE_HOST_OWNED_API="$out/api.rs" rustc --edition=2024 -O \
+    --extern host_owned_example="$out/provider/libhost_owned_example.rlib" \
+    examples/host_owned/main.rs -L "native=$out/native" -l static=vive_host_owned \
+    -o "$out/example"
+  "$out/example"
+)
 ```
 
-`main.rs` exercises a resident loan, Rust Vec/Option moves, empty-queue refusal
-and Pair's partial failure. Pair preparation allocates its backing before either
-input is detached. Pair fill may already consume/transfer its first input on Err;
-the actual checked Err returns only the second input. It is not an atomic
-two-input constructor. Growth refusal in the Queue API returns its original T.
+The [Rust caller](../../examples/host_owned/main.rs) checks the value behind a
+loan, moves the queue through a `Vec<Option<_>>`, pops the value and checks
+refusal on an empty queue. It also fills a `Pair` twice and checks which value
+the second call returns. After checking the destructor count, it prints
+`queue and independent Pair completed; five values dropped`.
 
-An application supplies its own type, geometry section/drop shim and metadata.
-For example, binding `crate::doc::Doc` requires generation against that actual
-owning crate and its provider object. The example provider cannot establish that
-nominal identity merely because its layout is equal. See [PROVIDER.md](PROVIDER.md)
-for target, initialization, loan, panic, Send and raw/typed obligations. Native
-rendering and the provider remain trusted. This entry adds no Surface connector,
-general Rust-value equivalence or performance claim.
+## Select the Rust methods
+
+The [exporter](../../HostOwnMain.lean) takes four arguments in order,
+`nativeOwn SOURCE API HOST_METADATA OUTPUT`. Use a fresh output directory for
+each package. `SOURCE` supplies the public concrete Core procedures. Each
+`type` in `API` names the owning type of a procedure's formal slot. Each
+`method` names the procedure and its receiver slot. These lines from
+[owners.api](../../examples/host_owned/owners.api) select a constructor and a
+push method.
+
+```text
+type Value queue_push item
+type Queue queue_new queue
+method Queue new queue_new -
+method Queue push queue_push queue
+```
+
+`Value` aliases the provider's Rust type. `Queue` is a generated owner of the
+Core deque. The [procedure declarations](../../examples/host_owned/owners.vive)
+determine how the renderer passes the receiver and which values appear in each
+result tuple.
+
+| Receiver in the selected procedure | Rust method |
+| --- | --- |
+| `-` in the API selection | Associated function, such as `Queue::new(1)`. |
+| Shared reference to the owner | `&self`. A returned loan such as `queue.front()` borrows this receiver. |
+| Live owner returned on both exits | `&mut self`. The wrapper writes the owner back in place on success and refusal. |
+| Live owner consumed on at least one exit | `self`. An exit that retains the receiver returns it in the tuple. |
+
+Read `ok` and `err` in the declaration separately. For `queue_push`, `ok queue
+err queue item` gives `Call::Success(())` or `Call::Refused((item,))` and
+leaves the caller holding the queue. For [pair_fill](../../examples/host_owned/pair.vive),
+`err pair second` returns the second input. If the first cell was occupied,
+the worker drops the incoming first value. If only the second cell was
+occupied, the worker has already inserted the first value. This is why the
+caller checks the returned tuple before deciding what to retry. See
+[entry outcomes](PROVIDER.md#entry-outcomes) for the raw ABI and the
+[slot API](PROVIDER.md#call-with-reusable-slots) for caller-owned storage.
+
+## Bind a provider
+
+In `HOST_METADATA`, supply one whitespace-separated row per opaque host type.
+
+```text
+VIVE_TYPE CANONICAL_DECLARING_FILE RUST_TYPE SIZE ALIGNMENT DROP_SYMBOL
+```
+
+Use the canonical path of the file containing `opaque VIVE_TYPE`, even when
+`SOURCE` imports it. Get the size and alignment from the provider for the
+final Rust target. A different type with the same size and alignment can have
+different valid values and drop behavior. Export the allocation and drop
+symbols in the [provider contract](PROVIDER.md#allocation-and-disposal).
+Review its [thread requirements](PROVIDER.md#thread-transfer) before passing
+`--thread-neutral-provider` to the renderer.
+
+| Artifact | What to do with it |
+| --- | --- |
+| `manifest.json` | Inspect `methods[].slots` for entry, success and refusal occupancy, and `loan_from` for a loan's receiver. The renderer reads the method symbols and argument plan here. |
+| `geometry.c`, `own_layout.h` | Compile the probe with the target C compiler. Run it on the target and pass its output to the renderer. This measures the generated container layouts after binding the Rust element. |
+| Method units, `own_drop.c`, optional `frame-runtime.c` | Compile with `runtime/` on the include path and link every unit in the caller. The geometry probe has its own `main` and stays out of the archive. |
+| `api.rs` from [render_rust.py](render_rust.py) | Include it in a Rust module. The generated assertions check both the provider type and the native layouts when compiling the host. |
+
+## Rust item names
+
+Ordinary names remain callable as `Queue::new`. Use a raw identifier for a
+keyword method such as `r#match`. The five spellings `_`, `crate`, `self`,
+`Self` and `super`, and every name beginning with `ViveEsc_`, become
+`ViveEsc_` followed by decimal character values separated by underscores.
+For example, `Self` becomes `ViveEsc_83_101_108_102`.
+[Rust identifiers](https://doc.rust-lang.org/reference/identifiers.html)
+
+The result enum `Call`, byte descriptor `__ViveBytes` and module `slots`
+each gain trailing underscores until the name is free. For a generated owner
+named `Call` with a method named `match`, the caller invokes
+`Call::r#match` and matches its result using `Call_`. The manifest records
+the C symbols, provider paths and geometry keys. To exercise collisions after
+building `nativeOwn`, run both checks from `core/`.
+
+```sh
+python3 examples/host_owned/check_names.py
+python3 examples/host_owned/check_rust_names.py
+```
+
+The first loads the generated C library and calls each colliding method. The
+second compiles Rust callers that use keyword and shadowed names. Each exits
+zero on success. [Core host admission](../../spec/SPEC.md#vc-013) ·
+[API selection and worker generation](../../Vive/Core/HostOwnedExport.lean)

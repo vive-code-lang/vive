@@ -1,142 +1,156 @@
 # Exporting Core native workers
 
-Start in `core/` for the standalone and callable examples. The C and Rust interfaces enter the same checked workers.
+Use `nativeC` when your build needs generated C, a header or a Rust binding. For an application with a manifest, start with the [package build guide](../design/packages.md). It handles dependency selection, compilation and linking.
 
-Use [native debugging](../design/debugging.md) to retain source locations and procedure names in executable and library builds.
+Build the exporter from the repository root with the [pinned Core toolchain](../README.md#try-it). Start each shell block from the repository root. The examples change into `core/`, use Clang and write into a temporary directory. The Rust example also needs Python 3, `rustc` and `ar`. See the [CPU profiles](../../docs/spec/CPU.md) for target support and [native debugging](../design/debugging.md) for source locations in generated code.
+
+```sh
+./dev build nativeC
+```
+
+| What your host needs | Entry point |
+| --- | --- |
+| A process with a Core `main` | [Emit a standalone program](#standalone-programs). |
+| A C function over a word buffer | [Export a function with its header](#calling-a-core-procedure-from-c-or-rust). |
+| A C function over your own structs | [Map the fields and generate the interface](#generate-the-c-interface-from-a-module). |
+| A Rust function borrowing your data | [Build a Rust binding and its archive](#c-and-rust-exports). |
+| An implementation selected at runtime | [Export a plugin vtable](../tests/integration/open_interface/README.md). |
+| A Vive collection that owns Rust values | [Use the experimental `nativeOwn` exporter](host_owned/README.md). |
 
 ## Standalone programs
 
-`nativeC` checks the same Core program as `vive check-exe` and emits C11 for Linux LP64 and Clang. Programs can use ordinary procedures, owned buffers, channels, publication and transaction settlement together. Run from `core/`.
+The [service example](../examples/service.vive) sends a command over a channel. The receiver submits a transaction and reconciles it if the acknowledgement is lost. Build an executable with observations enabled, then run the reference interpreter with the same input.
 
+<!-- vive:run -->
 ```sh
-lake build nativeC
-.lake/build/bin/nativeC examples/service.vive > /tmp/vive-service.c
-clang -std=c11 -O2 -pthread -DVIVE_OBSERVE=1 -Iruntime /tmp/vive-service.c runtime/runtime.c -o /tmp/vive-service
-/tmp/vive-service --lost-ack
+cd core
+out=$(mktemp -d)
+.lake/build/bin/nativeC --observe examples/service.vive > "$out/service.c"
+clang -std=c11 -O2 -pthread -DVIVE_OBSERVE=1 -Iruntime \
+  "$out/service.c" runtime/runtime.c -o "$out/service"
+"$out/service" --lost-ack
 .lake/build/bin/nativeC reference examples/service.vive --lost-ack
 ```
 
-All linked procedures are checked. Only procedures reachable by calls, tails and forks from `main` are emitted, together with the native libraries required by those procedures and the host grants.
+Both JSON observations should have `status` equal to `"ok"`, `channel.received` equal to `[713]` and `transaction.applied` equal to `1`. Reconciliation finds the applied transaction and finishes it. The [native harness](../bench/native/check.py) checks the full observations, including receipts.
 
-Each procedure receives a slice of ownership rows and a separate array of machine words. A call passes a prefix and preserves the caller’s suffix. A fork splits both arrays at the same index and joins both children. Self tail calls use a jump, and mutually recursive tails use Clang’s `musttail`. Finite closure dispatch lowers to word comparisons and direct calls. The native program carries no runtime type tag for an owner or protocol state.
+`nativeC` checks the linked program and emits the procedures reachable from `main`. The generated service uses the [runtime adapters](../runtime/README.md) for thread launch, publication and transaction settlement. A call transfers a prefix of the caller's rows and machine words. A fork splits both arrays at the same index and joins the children. Self tail calls use a jump, and mutually recursive tails use Clang’s `musttail`.
 
 ## Calling a Core procedure from C or Rust
 
-`nativeC export` emits a function with a C calling convention. For the [DefraDB ordering procedure](../bench/defradb-ordering/ordering.vive), run from `core/`:
+This example calls the [index ordering procedure](../bench/defradb-ordering/ordering.vive) with one sort field and one matching index field. The two directions differ, so the procedure returns `2` for a reverse scan. The C return value indicates whether the procedure completed successfully. The output word carries its decision.
 
+<!-- vive:run -->
 ```sh
-lake exe nativeC export bench/defradb-ordering/ordering.vive can_be_ordered_by_index vive_ordering > /tmp/ordering.c
-clang -O2 -std=c11 -shared -fPIC -pthread -Iruntime /tmp/ordering.c runtime/runtime.c -o /tmp/ordering.so
+cd core
+out=$(mktemp -d)
+.lake/build/bin/nativeC export-many --interface "$out/api.json" \
+  bench/defradb-ordering/ordering.vive "$out" can_be_ordered_by_index vive_ordering
+cat > "$out/caller.c" <<'C'
+#include "vive_ordering.abi.h"
+#include <inttypes.h>
+#include <stdio.h>
+
+int main(void) {
+    const uint64_t words[] = {1, 1, 1, 42, 0, 42, 1};
+    uint64_t result;
+    if (!vive_ordering(words, sizeof(words) / sizeof(words[0]), &result)) return 1;
+    printf("%" PRIu64 "\n", result);
+    return 0;
+}
+C
+clang -std=c11 -O2 -pthread -Iruntime "$out/caller.c" "$out/vive_ordering.c" runtime/runtime.c -o "$out/caller"
+"$out/caller"
 ```
 
-```c
-bool vive_ordering(const uint64_t *words, size_t word_count, uint64_t *result);
+```text
+2
 ```
 
-The caller provides a readable slice for the duration of the call and writable result storage. A zero-length slice may have a null data pointer. The wrapper allocates a private copy, so checked code can mutate, grow, or replace its owner. A successful call writes one result word. An allocation refusal or checked error returns false and leaves the output untouched.
+The caller lends a readable slice for the duration of the call and supplies writable result storage. A zero-length slice may have a null data pointer. The wrapper copies the slice into a private owner so the checked procedure can mutate or grow it. Allocation refusal or a checked error returns `false` and leaves the output untouched. The copy is part of each call's cost.
 
-This ABI admits procedures whose first slot is an owner and whose other input slots are vacant. Both exits return an owner in slot zero and a word in slot one. All other slots must be vacant. The wrapper releases the returned owner and clears saved scalars on either exit. Resource-library operations are available through the standalone host. The word-buffer export accepts reachable heap/word procedures with no external capabilities. As with standalone execution, a nonterminating client can run indefinitely, and failure to allocate host bookkeeping can end the process.
+The word-buffer profile takes an owner in slot zero and starts with the other slots vacant. Both exits return an owner in slot zero and a word in slot one, with the other slots vacant. The wrapper disposes of the returned owner and clears saved scalars. The profile admits reachable heap and word procedures without external capabilities. A nonterminating client can run indefinitely, and allocation failure in host bookkeeping can end the process. The [entry theorem](../Vive/BufferExport.lean) accounts for the represented private copy through its modeled release. Pointer validity and C rendering are trusted.
 
-The [entry theorem](../Vive/BufferExport.lean) starts with a represented private copy and proves heap accounting through the modeled release of the returned owner on either exit. Native pointer validity and translation to C are host responsibilities. The initial copy is part of the cost of every call.
+For a build that consumes a single C translation unit on stdout, use `nativeC export FILE PROCEDURE C_SYMBOL`. A host can also keep a checked slot store across requests or supply a workspace for copied input. Follow the [host export specification](../spec/SPEC.html#vc-013) and the generated header for each profile's disposal rules.
 
 ## Generate the C interface from a module
 
-The [inspection procedure](../tests/integration/checked_optimizer/members.vive) indexes a borrowed array, follows a nested field and calls an imported helper. Its [binding](../tests/integration/checked_optimizer/members.c-host) connects the logical fields to [the caller's structs](../tests/integration/checked_optimizer/members.h). Clang resolves member offsets and array strides. Run from `core/`.
+The [inspection procedure](../tests/integration/checked_optimizer/members.vive) reads a row from a borrowed array and calls an imported helper on a nested field. Its [binding](../tests/integration/checked_optimizer/members.c-host) maps logical fields to [C structs](../tests/integration/checked_optimizer/members.h). Clang resolves the member offsets and array strides.
 
+<!-- vive:run -->
 ```sh
+cd core
 f=tests/integration/checked_optimizer
-out=/tmp/vive-inspect
-lake exe nativeC export-many --interface "$out/api.json" "$f/members.vive" "$out" \
+out=$(mktemp -d)
+.lake/build/bin/nativeC export-many --interface "$out/api.json" "$f/members.vive" "$out" \
   --public-prefix vive_ --c-host "$f/members.c-host"
 clang -std=c11 -O2 -Iruntime -I"$f" -c "$out/vive_inspect.c" -o "$out/vive_inspect.o"
 ```
 
-Include `vive_inspect.abi.h` in the caller. It declares the entry with the provider's `const struct batch *` arguments. In this example `borrow Group active` names the readable part of the struct, leaving a sibling result field writable. A callback can replace the array, so subsequent reads must project it again from the group. Grant `preserves SYMBOL` only when the callback keeps the projected storage valid. [Callback examples](../tests/integration/checked_optimizer/host_callbacks.vive)
+Include `vive_inspect.abi.h` in the caller and link `vive_inspect.o`. The entry borrows `const struct batch *` arguments. The mapping `borrow Group active` identifies the readable part of the struct and leaves its sibling result field writable. If a callback replaces the array, subsequent reads must project it from the group again. Grant `preserves SYMBOL` only when the callback keeps that storage valid. See the [callback examples](../tests/integration/checked_optimizer/host_callbacks.vive).
 
-`--public-prefix vive_` selects concrete public procedures defined in the requested module. To select individual entries or assign other C names, supply `PROCEDURE C_SYMBOL` pairs. `--interface FILE` works with either form. Its JSON lists the source inputs in `sources`. Each entry in `exports` identifies the C declaration, generated files, required providers and contributing checked workers. A worker retains its source coordinates even when Vive eliminates its separate definition. Its symbol describes the generated C before Clang optimizes it.
-
-Use `export-local --interface FILE` to emit definitions with internal linkage to stdout for inclusion in a caller. Each `--from` starts a source group with its own selection, grants and host mapping. [Batch export checks](../bench/foreign/local_exports.py)
+- Use `--public-prefix PREFIX` for concrete public procedures defined in the module. To select entries individually, pass `PROCEDURE C_SYMBOL` pairs.
+- Add `--interface FILE` for headers and a JSON manifest. `sources` lists inputs. Each item in `exports` names its declaration, files, providers and checked workers. Worker symbols describe generated C before Clang optimization. Source coordinates survive elimination of a separate worker definition.
+- Use `export-local --interface FILE` to emit internal-linkage definitions on stdout for inclusion in a caller. Each `--from` starts a source group with its own selection, grants and mapping. See [batch export checks](../bench/foreign/local_exports.py).
+- For static initializers, `nativeC tables FILE` emits each public literal or computed table in declaration order. Each tab-separated row contains the name, unsigned width in bits and checked decimal values.
 
 ## C and Rust exports
 
-Native clients can keep a checked slot store alive across requests or supply a reusable workspace for a copied word input. The generated header and the [host export specification](../spec/SPEC.html#vc-013) describe ownership and disposal.
+The [point reader](../spec/examples/host.vive) borrows a host object and reads its `value` field. The generated Rust trait lets the caller choose the concrete type and how to read that field. This example implements the trait, links the native archive and calls the worker with a value of 42.
 
-The C backend uses common checked workers behind service, callable and host wrappers. [Native support](../runtime/README.md). The specialized indexer and table-walk timings are retained in [host results](../bench/host/RESULTS.md) and [ordinary results](../bench/ordinary/RESULTS.md); they are workload-specific historical measurements.
-
-`lake exe nativeC tables FILE` writes one tab-separated row per public literal or computed table, in declaration order. Each row contains its name, unsigned word width in bits and checked decimal values. A C or Rust build can use those values in static initializers without running target code.
-
-Rust callers use the same checked C procedures, optimizer and loop plans as C callers.
-This command generates a portable worker and its Rust interface.
-
+<!-- vive:run -->
 ```sh
-lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point vive_read_point
+cd core
+out=$(mktemp -d)
+VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py export spec/examples/host.vive read_point > "$out/reader.rs"
+cat > "$out/main.rs" <<'RS'
+mod reader;
+
+struct Point { value: u64 }
+struct Binding;
+
+impl reader::Host for Binding {
+    type Point = Point;
+    fn point_value(p: &Point) -> u64 { p.value }
+}
+
+fn main() {
+    println!("{:?}", reader::evaluate::<Binding>(&Point { value: 42 }));
+}
+RS
+VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py rustc --edition=2021 "$out/main.rs" -o "$out/reader"
+"$out/reader"
 ```
 
-For a concrete host type, add `--host super::Binding` after `bind-rust`. Its field accessors and layout constants then have direct native link symbols. Compile the resulting C file with the headers in `runtime/` and link it into the Rust crate.
-For a standalone executable, `tools/rust_host.py export FILE PROCEDURE > module.rs`
-builds the archive and `tools/rust_host.py rustc --edition=2021 main.rs -o main`
-supplies its link directory. Set `VIVE_RUST_LIB_DIR` to keep a build's archives together.
-For Cargo, generate sources during preparation and compile the C for Cargo's target and profile.
-[DefraDB build](../../ports/defradb/build_bindings.rs)
+```text
+(true, 42)
+```
 
-A concrete host can supply `--members FILE`. Each line maps a Core field to a Rust
-member, for example `Row.label name` or `Row.ready phase is u16 super::Phase::Ready`.
-Rust checks the member type and supplies its offset. Unlisted fields use the host
-trait and may observe interior state. A single-field root that lends a vector of
-records can pass the slice directly. For a record whose projected fields have a
-known representation, Rust selects a C worker specialization when its stride and
-every observed offset match. This selection folds at Rust compile time. Function sections let the linker discard unused entries.
+The wrapper maps success-only outputs to `Option`, identical outputs on both exits to a status tuple, and distinct payloads to `Result`. The native frame initializes only fields live on the selected exit. The interface can lend word slices, bytes, mutable bytes and text directly. The binding encapsulates unsafe FFI and can live in a separate crate.
 
-The standalone builder and the [DefraDB Cargo build](../../ports/defradb/build_bindings.rs)
-compile a small target Rust library for `String` and `Vec<String>` access. They use
-offsets only when rustc lowers their public pointer and length methods to direct
-loads. The Rust binding depends on that library's exact `alloc` types. Keep its
-`.rlib` alongside the native archive when distributing these bindings. Compiling
-the generated C with the ordinary runtime headers uses Rust getters for these
-containers. [DefraDB member declarations](../../ports/defradb/index_order_prefix/members.txt)
+For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. See the [DefraDB build](../../ports/defradb/build_bindings.rs).
 
-The interface lends word slices, bytes, mutable bytes and text directly.
-The wrapper maps success-only outputs to `Option`, identical outputs on both exits to a status
-tuple, and distinct payloads to `Result`. The native frame initializes only the fields live on
-the selected exit. The binding encapsulates unsafe FFI. Consumers can link it as a separate
-crate and forbid unsafe Rust in their application.
-
-The opt-in `nativeOwn` target exports the separate experimental owning-host
-profile for admitted non-Copy Rust values inside ordinary Vive owners. Its
-[build/export guide](../tools/host_owned/README.md) includes the renderer, target
-geometry and provider obligations, with a standalone Queue/Pair example.
+- Add `--host super::Binding` immediately after `bind-rust` to give the concrete host accessors and layout constants direct symbols. Follow it with `--members FILE` to map fields, for example `Row.label name` or `Row.ready phase is u16 super::Phase::Ready`. Rust checks types and supplies offsets. Unlisted fields use trait accessors.
+- A single-field root lending a vector of records can pass the slice directly. Rust selects a specialized C worker at compile time when the observed stride and offsets match. The linker can discard unused entries through function sections.
+- The [standalone builder](rust_host.py) and DefraDB's Cargo build use a target Rust library for `String` and `Vec<String>` member access. They use offsets when `rustc` lowers public pointer and length methods to direct loads. Distribute the matching `.rlib` with the archive because the binding depends on its exact `alloc` types. Ordinary runtime headers use the Rust getters. See the [member declarations](../../ports/defradb/index_order_prefix/members.txt).
 
 ## Native instructions and module selection
 
+Pass deployment CPU and optimization flags to Clang. The [optimizer report](optimizer.md#select-a-stage-or-worker) identifies the loop plans Vive selected before Clang compiled their C. The [floating-point adapter](../runtime/ieee_control.h) handles admission and restoration of the host floating environment.
 
-The checked optimizer establishes bounds, aliasing, dependence and refusal
-behavior. Its C output uses ordinary loops, memory operations, fused math and
-lane permutations. Pass the deployment CPU and optimization flags to Clang.
-The native loop report describes size and speed plans. Workload profiles can
-supply trip histories, replay widths and growth budgets. Host floating-point
-admission and restoration live in [the platform adapter](../runtime/ieee_control.h).
+A `private asm proc` binds word operands and borrowed byte views. Core checks both exits, the assembler checks target instructions and clobbers, and the author is responsible for memory accesses and register effects. The reference interpreter and targets without an applicable variant take the refusal exit, which can call a portable implementation. See [instruction syntax](../spec/SPEC.md#native-assembly) and a [one-word example](../tests/integration/native_assembly/main.vive).
 
-A Core module can declare a `private asm proc` to issue instructions directly.
-The checker binds word operands and borrowed byte views, and checks both exits.
-The assembler validates the target instructions and register clobbers. Grant
-the declaring module with `--trust-asm-module FILE`. The author is responsible
-for the memory accesses and register effects inside the block. Reference and
-targets without an applicable variant take the refusal exit, which can call
-the portable Vive implementation. [Instruction syntax](../spec/SPEC.md#native-assembly)
-· [One-word example](../tests/integration/native_assembly/main.vive)
+Select a module with `--use-module FROM TO` and grant the declaring module with `--trust-asm-module FILE`. The UUIDv5 example selects the [native SHA-1 adapter](../../ports/defradb/sha1/native_block.vive). The adapter imports the [instruction module](../std/native/sha1.vive), so the grant names that module.
 
-From the repository root, select an implementation for an executable or an entire export graph with
-`--use-module FROM TO`. For example, this builds the UUIDv5 port with SHA-1
-instructions and produces a self-contained object.
-
+<!-- vive:run -->
 ```sh
-sha=ports/defradb/sha1
-core/.lake/build/bin/nativeC export ports/defradb/docid_v5/uuid.vive docid_v5 vive_uuid \
+cd core
+out=$(mktemp -d)
+sha=../ports/defradb/sha1
+.lake/build/bin/nativeC export ../ports/defradb/docid_v5/uuid.vive docid_v5 vive_uuid \
   --use-module "$sha/block.vive" "$sha/native_block.vive" \
-  --trust-asm-module "$sha/native_block.vive" > /tmp/vive-uuid.c
-cc -O3 -Icore/runtime -c /tmp/vive-uuid.c -o /tmp/vive-uuid.o
+  --trust-asm-module std/native/sha1.vive > "$out/uuid.c"
+clang -O3 -Iruntime -c "$out/uuid.c" -o "$out/uuid.o"
 ```
 
-The same flags work with `export-many` and apply separately to each group in
-`export-local`. Existing native libraries use `private foreign` and their own
-`--trust-foreign-module` grant.
+These flags work with `export-many` and apply per source group in `export-local`. A native library declared with `private foreign` uses its own `--trust-foreign-module FILE` grant.
