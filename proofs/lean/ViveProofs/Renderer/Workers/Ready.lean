@@ -7,6 +7,7 @@ import ViveProofs.Typing.Refinement
 namespace ViveProofs.Renderer.Workers
 open Vive.Core Native Reference Reference.Machine
 open Vive.C.Scalar
+open ScalarC.Workers (binding)
 variable {q : CheckedProc} {w : Worker} {addr : Address} {store : Store} {slots : Slots}
 variable {graph : Checked} {root : String} {notes : Typing.Notes} {i pc : Nat}
 
@@ -100,28 +101,34 @@ theorem Present.live (h : Present slots i) : ∃ v, liveAt slots i = .ok v := by
   obtain ⟨v,get⟩ := h
   exact ⟨v,by simp [liveAt,get]⟩
 
-theorem Aligned.readable (h : Aligned w addr store slots) (live : Present slots i) :
+theorem Aligned.readable (h : Aligned w addr store slots) (var : binding w i = some v) (live : Present slots i) :
     ∃ word, readInteger slots (.reg i) = .ok word := by
   obtain ⟨value,read⟩ := live
-  have inside : i < w.vars.length := h.size ▸ (Array.getElem?_eq_some_iff.mp read).1
-  obtain ⟨n,_,_,raw',_⟩ := h.read (getElem?_pos w.vars i inside) read
+  obtain ⟨n,_,_,raw',_⟩ := h.read var read
   refine ⟨intWord n,?_⟩
   simp only [readInteger,liveAt,read,Option.join,bind,Except.bind]
   cases value <;> simp [raw] at raw'
   all_goals simpa [pure,Except.pure] using raw'
-
-theorem Aligned.bound (h : Aligned w addr store slots) (var : w.vars[i]? = some v) : i < slots.size :=
-  h.size.symm ▸ (List.getElem?_eq_some_iff.mp var).1
 
 theorem Aligned.boundOfType (h : Aligned w addr store slots) (var : ScalarC.Workers.HasType w i ty) :
     i < slots.size := by
   obtain ⟨_,found,_⟩ := Option.map_eq_some'.mp var
   exact h.bound found
 
-theorem Aligned.readableArg (h : Aligned w addr store slots) (x : Arg)
+theorem Aligned.readableArg (h : Aligned w addr store slots) (typed : ScalarC.Workers.ArgType w r x)
     (present : ∀ i, x = .reg i → Present slots i) : ∃ w, readInteger slots x = .ok w := by
   cases x with
   | lit n => exact ⟨n,rfl⟩
-  | reg i => exact h.readable (present i rfl)
+  | reg i =>
+    obtain ⟨_,var,_⟩ := Option.map_eq_some'.mp typed
+    exact h.readable var (present i rfl)
+
+def Prepared (graph : Checked) (root : String) (notes : Typing.Notes) : Next → Prop
+  | .next f .. => Ready graph root notes f.proc f.pc f.slots
+  | .stop .. => True
+
+abbrev Progress (graph : Checked) (root : String) (notes : Typing.Notes)
+    (policy : RunPolicy) (q : CheckedProc) (pc : Nat) (slots : Slots) (m : Memory) :=
+  ∃ out, advance graph policy ⟨q,pc,slots⟩ [] m = .ok out ∧ Prepared graph root notes out
 
 end ViveProofs.Renderer.Workers

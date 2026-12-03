@@ -48,6 +48,13 @@ theorem accept_eq (s : Cursor) :
   simp only [Reads, accept_eq]
   split <;> simp_all
 
+theorem accept_bind (f : Bool → Parse α) :
+    Reads (accept word >>= f) s x t ↔
+      ((token s).text = word ∧ Reads (f true) (advance s) x t) ∨
+      ((token s).text ≠ word ∧ Reads (f false) s x t) := by
+  rw [reads_bind]
+  simp [and_assoc, exists_and_left, or_comm]
+
 @[simp] theorem reads_expect {u : Unit} : Reads (expect word) s u t ↔ (token s).text = word ∧ advance s = t := by
   cases u
   unfold expect

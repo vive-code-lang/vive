@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Arithmetic.Floating.Arithmetic
-import ViveProofs.Arithmetic.Floating.ExactGrid
+import ViveProofs.Arithmetic.Floating.Machine
 
 /-!
 # VC-007 · Binary32 and binary64
@@ -18,4 +17,14 @@ theorem that allows any quiet NaN when the exact result is invalid.
 
 `decode_pack_small_nat` proves exact representation of integers with
 up to 24 magnitude bits in binary32 and 53 in binary64.
+`widen_exact` preserves the exact dyadic value across widening, and
+`convert_roundtrip` describes the bits after conversion back to the
+source precision.
+
+`sqrt_iff` and `sqrt_agrees` specify each square root by its squared
+midpoints. `sqrt_positive_normal` covers every positive finite operand.
+
+`advance_iff` characterizes the operands, reference result and full
+successor of each floating instruction. `refusal_iff` and
+`permitted_iff` specify raw bit limits and arithmetic NaN choices.
 -/

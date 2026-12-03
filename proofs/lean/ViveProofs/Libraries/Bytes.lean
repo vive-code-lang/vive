@@ -2,8 +2,9 @@
 import ViveProofs.Libraries.Preflight
 import Vive.Core.Reference.Library.Bytes.Fill
 import Vive.Core.Reference.Library.Bytes.Reverse
+import Vive.Core.Reference.Library.Bytes.Order.Read
 
-/-! S-LIBRARY-042. Public semantics of editing a mutable byte window.
+/-! S-LIBRARY-042. Public semantics of byte comparisons and edits.
     The caller can inspect the returned length and the entire memory. -/
 namespace ViveProofs.Libraries.Bytes
 open Vive.Core Reference
@@ -70,5 +71,33 @@ theorem ReverseCertificate.twice (c : ReverseCertificate s root) (backed : valid
   obtain ⟨final,changed,last⟩ := c.reverse (updated.confined.valid backed) size
   rw [(Reverse.involution updated changed).unchanged] at last
   exact ⟨middle,first,last⟩
+
+private def resultKind : Order.Query → Kind | .equal => .boolean | .compare => .word
+
+abbrev ReadCertificate (s : Supplied.Snapshot) (root : String) (query : Order.Query) :=
+  Scalar s root [.bytes,.bytes] (resultKind query) fun p q => Order.Read p q query
+
+def certifyRead (s : Supplied.Snapshot) (root : String) (query : Order.Query) :
+    Result (ReadCertificate s root query) :=
+  scalar s root _ _ fun p q => Order.Read.certify? p q query
+
+/-- Compare two possibly overlapping views. The first differing unsigned
+    byte decides the order, with the shorter view first for equal prefixes.
+    Both descriptors and the entire memory survive the call. -/
+theorem ReadCertificate.compare (c : ReadCertificate s root .compare) (p : Order.Pair) (fits : p.Sized) :
+    ResultAt c.entry policy (c.worker.cost.bound p.common) (Order.PrefixWorker.args p) p.memory true
+      (Order.PrefixWorker.outputs p p.order) p.memory :=
+  c.entry.resultAt (c.worker.runs p fits policy)
+
+/-- The returned Boolean is true exactly when the views have equal
+    lengths and identical bytes throughout that length. -/
+theorem ReadCertificate.equal (c : ReadCertificate s root .equal) (p : Order.Pair) (fits : p.Sized) :
+    ResultAt c.entry policy (c.worker.cost.bound p.common) (Order.PrefixWorker.args p) p.memory true
+      (Order.PrefixWorker.outputs p p.equal) p.memory ∧
+      (p.equal = 1 ↔ p.left.length = p.right.length ∧ ∀ i < p.common, p.a i = p.b i) := by
+  refine ⟨c.entry.resultAt (c.worker.runs p fits policy),?_⟩
+  rw [←p.equal_iff]
+  unfold Order.Pair.equal
+  split <;> simp_all
 
 end ViveProofs.Libraries.Bytes

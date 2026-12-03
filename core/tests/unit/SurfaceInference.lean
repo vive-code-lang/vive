@@ -53,6 +53,22 @@ private def lateMerge : Bool := Id.run do
 #guard !(check "module values; domain N=0..9; pub f()->Bool { return 1 < 2; }").isOk
 #guard (check "module values; domain N=0..9; pub f()->Bool { return N(1) < 2; }").isOk
 
+/-- A payload shadows the outer name before discovery knows its type.
+    Resolving the caller first or the helper first gives the same contract. -/
+private def shadowedPayload (input body : String) : Bool := Id.run do
+  let header := "module values; pub domain A=0..15; pub domain B=0..15; pub record Item { field:B; } "
+  let helper := "test(work,value:A,target) -> Bool { " ++ body ++ " } "
+  let caller := "pub run(work:" ++ input ++ ",value:A) -> Bool { return test(work,value,1); } "
+  for declarations in #[helper ++ caller, caller ++ helper] do
+    let .ok m := check (header ++ declarations) | return false
+    let some f := m.functions.find? (·.decl.name.text == "test") | return false
+    if f.params[2]!.2 != .named "B" then return false
+  return true
+
+#guard shadowedPayload "Result[B,B]"
+  "answer := match work { Ok(value) => value == target; Err(_) => false; }; return answer;"
+#guard shadowedPayload "Item" "if true { (value,) := work; return value == target; } return false;"
+
 private def contracts := "module values;
 pub domain A = 0..15;
 pub domain B = 0..15;
@@ -148,3 +164,11 @@ private def subscriptions : Bool := Id.run do
     m.functions.all (fun f => (Annotation.certify m.types m.instances f).isOk)
 
 #guard subscriptions
+
+-- Only an untyped binding can introduce an outcome's failure block.
+private def bindingSyntax (stmt : String) :=
+  parseModule "binding.vive" ("module binding; pub f(x:D)->D { " ++ stmt ++ " return x; }")
+
+#guard !(bindingSyntax "y:D := x else;").isOk
+#guard !(bindingSyntax "y := x; y = x else;").isOk
+#guard (bindingSyntax "Done := probe(x) else { return x; }").isOk

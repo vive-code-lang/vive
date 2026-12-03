@@ -29,4 +29,10 @@ theorem word_sub {a b : Nat} (le : b ≤ a) :
   calc
     _ = ((a-b) + b).toUInt64 - b.toUInt64 := by rw [Nat.sub_add_cancel le]
     _ = _ := by simp
+theorem Returns.before (h : Returns p policy fuel f m tag out final)
+    (ran : Machine.exec p policy start g [] initial = Machine.exec p policy fuel f [] m) :
+    Returns p policy start g initial tag out final := by
+  obtain ⟨slots,done,pref⟩ := h
+  exact ⟨slots,ran.trans done,pref⟩
+
 end Vive.Core.Reference.Library

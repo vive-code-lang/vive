@@ -7,7 +7,7 @@ Only the caller's actual arguments reappear on return. The invariant
 keeps all public slots, even those marked vacant on an exit. -/
 
 namespace Vive.Compiler.Optimization
-open Core Reference Reference.Machine Visibility Correspondence
+open Core Reference Reference.Machine Visibility Correspondence Correspondence.Frame
 
 def observed (arity : Nat) : Stop → Option (Bool × List (Option Value))
   | .fault _ => none
@@ -24,42 +24,55 @@ theorem seen (same : PrefixEqual n s t) :
     List.map_congr_left (fun i hi => same i (List.mem_range.mp hi))
   simp only [observed,eq]
 
-variable {source : Program} {p : Checked} {names : List String} {n : Nat}
+variable {source : Program} {p : Checked} {workers : List Worker} {n : Nat}
 
-inductive Saved (source : Program) (p : Checked) (names : List String) (n : Nat) :
-    Nat → List Continuation → List Continuation → Prop where
-  | nil : Saved source p names n n [] []
-  | cons (body : Body source p names a b)
+def Passing (ins : Option Instr) (point : Point) (seed : Homes.Facts) :=
+  ∀ {name ts xs ws y n}, ins = some (.step (.call name ts xs ws) y n) → Installs point xs ws seed
+
+theorem passing (site : ins = some (.step (.call name ts xs ws) y n)) (enter : Installs point xs ws seed) :
+    Passing ins point seed := by
+  intro _ _ _ _ _ _ same
+  cases site.symm.trans same
+  exact enter
+
+inductive Saved (source : Program) (p : Checked) (workers : List Worker) (n : Nat) :
+    Nat → Homes.Facts → List Continuation → List Continuation → Prop where
+  | nil : Saved source p workers n n [] [] []
+  | cons (body : Body source p workers params a b)
       (local_ : a.decl.nativeLeaf = none) (clean : Clean body.mask s)
       (visible : ∀ i ∈ args, body.mask i = true)
       (targets : ∀ ok : Bool, Reached b (if ok then y else z))
-      (tail : Saved source p names n a.decl.args.length ks ls) :
-      Saved source p names n args.length
+      (pass : Passing a.code[pc]? (shapes source p a pc params) seed)
+      (tail : Saved source p workers n a.decl.args.length params ks ls) :
+      Saved source p workers n args.length seed
         (⟨⟨a,pc,s⟩,args,parents,y,z⟩::ks)
         (⟨⟨b,pc,erase body.mask s⟩,args,parents,y,z⟩::ls)
 
-inductive Active (source : Program) (p : Checked) (names : List String) (n : Nat) :
+def Ready (source : Program) (p : Checked) (workers : List Worker) (n : Nat) (f : Frame) (ks ls : List Continuation) :=
+  ∀ seed, Saved source p workers n f.proc.decl.args.length seed ks ls → Holds p.records (shapes source p f.proc f.pc seed) f.slots
+
+inductive Active (source : Program) (p : Checked) (workers : List Worker) (n : Nat) :
     Frame → List Continuation → Frame → List Continuation → Prop where
-  | pair (body : Body source p names a b) (local_ : a.decl.nativeLeaf = none)
+  | pair (body : Body source p workers params a b) (local_ : a.decl.nativeLeaf = none)
       (visited : Reached b pc) (clean : Clean body.mask s)
-      (saved : Saved source p names n a.decl.args.length ks ls) :
-      Active source p names n ⟨a,pc,s⟩ ks ⟨b,pc,erase body.mask s⟩ ls
+      (saved : Saved source p workers n a.decl.args.length params ks ls) :
+      Active source p workers n ⟨a,pc,s⟩ ks ⟨b,pc,erase body.mask s⟩ ls
 
-inductive Related (source : Program) (p : Checked) (names : List String) (n : Nat) : Next → Next → Prop where
+inductive Related (source : Program) (p : Checked) (workers : List Worker) (n : Nat) : Next → Next → Prop where
   | done (same : observed n answer = observed n other) :
-      Related source p names n (.stop answer mem) (.stop other mem)
-  | next (active : Active source p names n f ks g ls) :
-      Related source p names n (.next f ks m) (.next g ls m)
+      Related source p workers n (.stop answer mem) (.stop other mem)
+  | next (active : Active source p workers n f ks g ls) :
+      Related source p workers n (.next f ks m) (.next g ls m)
 
-inductive Steps (source : Program) (p : Checked) (names : List String) (n : Nat) :
+inductive Steps (source : Program) (p : Checked) (workers : List Worker) (n : Nat) :
     Result Next → Result Next → Prop where
-  | error : Steps source p names n (.error msg) (.error other)
-  | ok (rel : Related source p names n x y) : Steps source p names n (.ok x) (.ok y)
+  | error : Steps source p workers n (.error msg) (.error other)
+  | ok (rel : Related source p workers n x y) : Steps source p workers n (.ok x) (.ok y)
 
-theorem Active.enter (body : Body source p names a b) (local_ : a.decl.nativeLeaf = none)
-    (saved : Saved source p names n a.decl.args.length ks ls)
+theorem Active.enter (body : Body source p workers params a b) (local_ : a.decl.nativeLeaf = none)
+    (saved : Saved source p workers n a.decl.args.length params ks ls)
     (arity : args.size = a.decl.args.length) :
-    Active source p names n (frame a args) ks (frame b args) ls := by
+    Active source p workers n (frame a args) ks (frame b args) ls := by
   have clean : Clean body.mask (entrySlots a args) := body.private_.entry arity
   have pair := Active.pair body local_ .entry clean saved
   unfold erase at pair
@@ -70,11 +83,11 @@ theorem Active.enter (body : Body source p names a b) (local_ : a.decl.nativeLea
 
 def unwind (mem : Memory) (k : Continuation) := k.caller.slots.foldr dispose mem
 
-theorem Saved.unwind_eq (s : Saved source p names n arity ks ls) (mem : Memory) :
+theorem Saved.unwind_eq (s : Saved source p workers n arity params ks ls) (mem : Memory) :
     ls.foldl unwind mem = ks.foldl unwind mem := by
   induction s generalizing mem with
   | nil => rfl
-  | cons _ _ clean _ _ _ ih =>
+  | cons _ _ clean _ _ _ _ ih =>
     simp only [List.foldl_cons,unwind,clean.unwind]
     exact ih _
 
@@ -84,12 +97,12 @@ def resume (stack : List Continuation) (ok : Bool) (s : Slots) (mem : Memory) : 
   | k :: ks => .next {k.caller with pc := if ok then k.yes else k.no,
                                     slots := restoreArgs k.caller.slots k.args (restoreParents k.parents s)} ks mem
 
-theorem Saved.resume_eq (saved : Saved source p names n arity ks ls)
+theorem Saved.resume_eq (saved : Saved source p workers n arity params ks ls)
     (equal : PrefixEqual arity s t) (size : s.size = t.size) :
-    Related source p names n (resume ks ok s mem) (resume ls ok t mem) := by
+    Related source p workers n (resume ks ok s mem) (resume ls ok t mem) := by
   cases saved with
   | nil => exact .done (seen equal)
-  | cons body local_ clean visible targets tail =>
+  | cons body local_ clean visible targets _ tail =>
     dsimp only [resume,erase]
     rw [←restore visible (equal.parents size _)]
     exact .next (.pair body local_ (targets ok) (clean.restore visible) tail)

@@ -467,7 +467,8 @@ mutual
         if ty.isSome then syntaxError name "type annotation requires a binding"
         expect "="
       let e ← expression
-      if binding && ty.isNone && (← accept "else") then return .patternBind name #[] e (← block)
+      if binding && ty.isNone then
+        if ← accept "else" then return .patternBind name #[] e (← block)
       expect ";"; return if binding then .bind name ty e else .assign name e
   partial_fixpoint
 end
@@ -479,4 +480,3 @@ def parseBody (path source : String) (line : Nat) (collect := false) : Except St
   return (body,c.collectedCalls.getD [])
 
 end Vive.Surface
-

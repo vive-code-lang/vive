@@ -98,9 +98,6 @@ private def publish (site : Site) (src dst : String) : Read Unit := do
     effect site "clear" [src]
   else effect site "move" [src, dst]
 
-def decline (site : Site) : Read Unit := do
-  if let some parent := (← get).scope.handler then goto site parent else finish site false
-
 private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) : Read Unit := do
   let site := t.toSite
   let call := fun route => effect site "call" (t.text :: cs.row) route

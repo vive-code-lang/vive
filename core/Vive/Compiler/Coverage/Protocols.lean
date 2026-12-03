@@ -30,20 +30,25 @@ private def execution := proved
    "Successful finite prefixes. The delivery, acknowledgment, cancellation and scheduling inputs can vary at each turn"]
 
 private def retirement (p : Checked) : Value :=
-  match Service.entry p with
-  | .error why => unsupported p "main" none why
-  | .ok (_, grants) =>
+  match Service.entry p, Reference.Interleaving.Authority.certifyUnwind p with
+  | .error why, _ => unsupported p "main" none why
+  | _, .error e => unsupported p e.procedure e.pc e.reason
+  | .ok (_, grants), .ok _ =>
     let delivery := if grants.transaction then
-      ["The delivery and settlement history contains at most one delivered submission and one matching receipt",
+      ["The transaction has exactly one live owner or settlement receipt across active workers and parked callers at every prefix",
+       "The delivery and settlement history contains at most one delivered submission and one matching receipt",
        "If an acknowledgment is lost after delivery, either return settles as applied, even after a cancellation request"]
       else []
     let receipts := if grants.transaction then
-      ["ViveProofs.Protocols.Reference.mixed_history", "ViveProofs.Protocols.Reference.receipt_after_lost_ack"]
+      ["ViveProofs.Protocols.Reference.custody", "ViveProofs.Protocols.Reference.receipt_after_lost_ack"]
       else []
-    proved (["Vive.Core.Reference.Interleaving.Authority.service_exit",
+    proved (["Vive.Core.Reference.Interleaving.Authority.certifyUnwind_iff",
+             "Vive.Core.Reference.Interleaving.Authority.service_stop",
              "Vive.Core.Reference.Interleaving.Authority.service_report"] ++ receipts)
-      (["Both ordinary exits close and drain the FIFO and observe any granted publication"] ++ delivery)
-      (["Service entry supplies fresh grants and checks both exits. Terminal claims require an ordinary return"] ++
+      (["Every reported stop closes and drains the FIFO and observes any granted publication",
+        "A mandatory publication or transaction excludes explicit faults across the entire task tree"] ++ delivery)
+      (["Service entry supplies fresh grants and checks both exits. The fault classification is valid at reachable grant contexts",
+        "Retirement applies when the scheduler reports a stop"] ++
         if grants.transaction then ["A negative reconciliation is authoritative and excludes later delivery of that attempt"] else [])
 
 /-- Report the grant claim for a graph with protocols or joined work.

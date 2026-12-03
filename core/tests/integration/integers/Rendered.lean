@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
+import Vive.Compiler.Rendered
 import Vive.Core.Native.ScalarC
 import Vive.Core.Native.ScalarC.Emission
 
@@ -27,14 +28,16 @@ private def worker (image : ScalarC.Image p name symbol u) (x y : Int) (value : 
   unless ok == value.isSome && (final 2).bind Cell.contents == some (value.getD 73) do
     throw (IO.userError s!"{name} gave an unexpected C result for {x} and {y}")
 
--- One-past-the-end must take the refusal before indexing the static table.
-private def tableCase : IO Unit := do
-  let name := "sha512_constant"
-  let source ← Vive.Compiler.load "std/sha512_rounds.vive"
+private def readImage (path name : String) : IO (CheckedProc × Worker × String) := do
+  let source ← Vive.Compiler.load path
   let (graph,_) ← IO.ofExcept (source.prepareRoots name)
   let l ← IO.ofExcept (Lowering.prepare graph name "" false)
   let image := (← IO.ofExcept (ScalarC.verify graph l name)).image
-  let text := image.definition.text
+  return (image.proc,image.definition.worker,image.definition.text)
+
+-- One-past-the-end must take the refusal before indexing the static table.
+private def tableCase : IO Unit := do
+  let (proc,_,text) ← readImage "std/sha512_rounds.vive" "sha512_constant"
   let run := fun code n => runWorker code addr 2 (fun _ => some ⟨.u64,some n,true⟩)
   let .returned true first := run text 0 | throw (IO.userError "missing first round constant")
   unless (first 0).bind Cell.contents == some 0x428a2f98d728ae22 do throw (IO.userError "incorrect table value")
@@ -42,11 +45,33 @@ private def tableCase : IO Unit := do
   unless (rejected 0).bind Cell.contents == some 80 do throw (IO.userError "changed index on refusal")
   let wrong := text.replace " < " " <= "
   let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
-  if (ScalarC.Workers.certify image.proc parsed).isOk then throw (IO.userError "validated an unsafe subscript")
+  if (ScalarC.Workers.certify proc parsed).isOk then throw (IO.userError "validated an unsafe subscript")
   let .undefined := run wrong 80 | throw (IO.userError "expected out-of-bounds access")
 
+private def widthCase : IO Unit := do
+  let (_,w,text) ← readImage "spec/examples/private-call-graph.vive" "ebml_width"
+  let address := fun place => (w.vars.map Variable.place).idxOf place
+  let run := fun fuel (limit : Int) => runWorker text address fuel
+    (fun i => some ⟨.u64,[1,limit,0,0][i]?,true⟩)
+  let .running _ := run 12 8 | throw (IO.userError "expected another iteration")
+  let .returned true store := run 50 8 | throw (IO.userError "expected a valid width")
+  unless (store 2).bind Cell.contents == some 1 && (store 3).bind Cell.contents == some 8 do
+    throw (IO.userError "incorrect EBML marker or width")
+  let .returned false _ := run 50 7 | throw (IO.userError "expected width refusal")
+
+private def optimizedCase (path name : String) (cases_ : List (Int × Int × Option Int)) : IO Unit := do
+  let source ← Vive.Compiler.load path
+  let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare graph name "" false)
+  let .optimized v ← IO.ofExcept (Vive.Compiler.Rendered.verify graph l name)
+    | throw (IO.userError "expected optimizer and C certificates")
+  for (x,y,out) in cases_ do worker v.chain.image x y out
+
 def main : IO Unit := do
+  optimizedCase "std/slice_chunks_mut.vive" "last_chunk_start" [(8,3,some 5),(2,3,none)]
+  optimizedCase "std/checked_word.vive" "word_shift_left_exact" [(1,63,some (2^63)),(1,64,none),(2,63,none)]
   tableCase
+  widthCase
   let graph ← Vive.Compiler.load "tests/integration/integers/kernels.vive"
   let mut sites := 0
   let mut workers := 0
