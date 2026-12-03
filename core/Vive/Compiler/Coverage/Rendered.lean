@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Rendered.Groups
-import Vive.Compiler.Rendered.Peeling
+import Vive.Compiler.Coverage.Profiles
 import Vive.Compiler.Coverage.RenderedFloating
 
 namespace Vive.Compiler.Coverage
@@ -49,21 +49,19 @@ private def variants? (graph : Checked) (l : Native.Lowering) (name : String)
   let raw ← code.toOption
   guard (C.Scalar.Preprocessor.sensitive raw.unit)
   let symbols := providers l
-  let (bounds,claims,assumptions) ← if symbols.isEmpty then do
-      let pair ← (Rendered.Peeling.group graph l name code).toOption
-      pure (groupCounts pair.proof.image.members,
-        ["ViveProofs.Renderer.Peeling.closed_to_c","ViveProofs.Renderer.Peeling.closed_to_source",
-         "ViveProofs.Renderer.Peeling.closed_defined"],[original])
+  let (bounds,method,assumptions) ← if symbols.isEmpty then do
+      let cold ← (Rendered.Target.group false graph l name code).toOption
+      let method ← Variant.find? fun strategy => (Rendered.Profiles.pair strategy cold).isOk
+      pure (groupCounts cold.proof.image.members,method,[original])
     else do
-      let pair ← (Rendered.Peeling.hosted graph l name code).toOption
-      pure (groupCounts pair.proof.chain.image.members,
-        ["ViveProofs.Renderer.Peeling.hosted_to_c","ViveProofs.Renderer.Peeling.hosted_to_source",
-         "ViveProofs.Renderer.Peeling.hosted_defined"],external)
-  let report := proved claims
+      let cold ← (Rendered.Target.hosted false graph l name code).toOption
+      let method ← Variant.find? fun strategy => (Rendered.Profiles.pair strategy cold).isOk
+      pure (groupCounts cold.proof.chain.image.members,method,external)
+  let report := proved (method.workerClaims !symbols.isEmpty)
     ["The selected source and physical C calls have the same terminating statuses, public parameters and host state",
-     "Both outcomes of the optimization directive are checked, including all emitted short-trip loops",
+     "Both outcomes of the optimization directive are checked, including all reached loop bodies",
      "Each C execution prefix avoids modeled undefined operations"]
-    (["Worker cells have the types of the private automatic objects in its C definition"] ++ assumptions ++ stack ++ target)
+    ([method.frame] ++ assumptions ++ stack ++ target)
   let report := if symbols.isEmpty then report else withField report "providerSymbols" (encode symbols)
   return counted report (bounds ++ [("targetProfiles",encode 2)])
 

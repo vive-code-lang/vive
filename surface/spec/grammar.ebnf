@@ -179,7 +179,7 @@ logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ pr
                     ( logical-signature | logical-frame-states | ":", CORE-NAME ),
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 logical-provider = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
-                   ( logical-signature | ":", CORE-NAME ), "=", CORE-NAME, [ "via", frame-word ], [ provider-effect ], NEWLINE ;
+                   ( logical-signature | ":", CORE-NAME ), "=", ( CORE-NAME | family-name ), [ "via", frame-word ], [ provider-effect ], NEWLINE ;
 logical-signature = ( "(", [ logical-group, { ",", logical-group } ], ")"
                     | logical-group, { [ "," ], logical-group } ),
                     [ "->", logical-group, { ",", logical-group } ],
@@ -226,7 +226,7 @@ logical-line = ( "let", logical-group, { ",", logical-group } | parallel-call, [
                  | logical-cleanup
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
 logical-control = ( "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
-                    | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else" | "while", logical-condition
+                    | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | "for", CORE-NAME, "in", logical-value
                     | "static", "for", family-parameters, "in", family-rows
                     | "static", "for", CORE-NAME, "in", code-name
@@ -236,7 +236,8 @@ logical-control = ( "on", "fail" | "with", "ambient" | "with", ( "edit" | "move"
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
 (* A bare name in a family template denotes a parameter whose actual supplies the label. *)
 logical-label = code-number | CORE-NAME ;
-logical-arm = ( logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+logical-arm = ( logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>",
+              ( logical-line | logical-value, ",", logical-values, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
 frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", logical-value ] ;
 frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;

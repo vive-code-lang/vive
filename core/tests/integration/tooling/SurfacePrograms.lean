@@ -495,10 +495,14 @@ fn refusal val n -> pos old ! pos old
 
 /-- Moving a lexical read marker after an editing operand changes
     the value the callee receives. The checked slot trace rejects it. -/
+private def beforeIssue (xs : Framed.CallOutputs) : Framed.CallOutputs :=
+  ⟨xs.actions,xs.first,xs.first⟩
+
 private def inputOrder : IO Unit := do
   let (files,p) ← unit "places: word
-fn bump edit pos -> old
+fn bump edit pos -> old ! old
   old = pos
+  guard pos < 16
   pos +%= 1
 fn plus left right -> out
   return left +% right
@@ -517,9 +521,15 @@ fn caller val n -> out
   let late := {x with read? := some {r with first := site.first}}
   if (Framed.Invocation.all (Frame.Expansion.source b) q inv site.signature [late]).isOk then
     throw (IO.userError "accepted a lexical read after the second operand's edit")
-  let early := {site with success := {site.success with last := site.success.first}}
+  let early := {site with success := beforeIssue site.success}
   if (Framed.CallOutputs.check early (Frame.Expansion.source b) q inv).isOk then
     throw (IO.userError "accepted a reply before its value reached the caller's result")
+  let some inner := plan.calls.find? (·.target.text == "bump") | throw (IO.userError "missing bump")
+  let inv ← IO.ofExcept (inner.call b.script)
+  let some refused := inner.failure? | throw (IO.userError "missing refusal")
+  let early := {inner with failure? := some (beforeIssue refused)}
+  if (Framed.CallOutputs.check early (Frame.Expansion.source b) q inv).isOk then
+    throw (IO.userError "accepted a refusal before disposing of the unbound result")
 
 private def callSyntax := "places: word
 

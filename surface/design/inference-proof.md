@@ -385,7 +385,16 @@ and `!{}`. The function still calls its immediate target.
 
 The [annotation reader](../../proofs/lean/ViveProofs/Parser/Declarations/Effects.lean)
 accepts omission, `!{}` and `!{spawn}`, retaining the source location of
-the grant. [`statements_records`](../../proofs/lean/ViveProofs/Effects/Generation/Statements.lean)
+the grant. `EffectDiagnostics.outcome` covers every input cursor, and
+`diagnostic_iff` gives the precise offending token, code, detail and
+final cursor of a rejected annotation. Unknown, duplicate and repeated
+effects raise `S_EFFECT`. Missing delimiters and punctuation in a
+name position raise `S_SYNTAX`. `body_required` locates an annotation
+on a provider binding or bodyless source signature at its opening
+exclamation mark.
+[Located effect diagnostics](../../proofs/lean/ViveProofs/Parser/Declarations/EffectDiagnostics.lean)
+
+[`statements_records`](../../proofs/lean/ViveProofs/Effects/Generation/Statements.lean)
 accounts for task scopes in both arms of a branch, all outcome arms, loop
 bodies and pattern failures. [`infer_finish`](../../proofs/lean/ViveProofs/Effects/Generation/Rows.lean)
 connects one generated body to its initial effect and call list. The effect
