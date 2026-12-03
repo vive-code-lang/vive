@@ -12,9 +12,11 @@ open Readback (Prefix)
 open ScalarC.Workers (wordBinary)
 open ScalarC (homes)
 
+def line (dest rhs : String) (yes : Nat) : Statement :=
+  (Vive.C.Statement.text (dest ++ " = " ++ rhs ++ ";") ++ " ") ++ go yes
+
 def assignment (e : Emitter) (f : Bin) (dst : Nat) (x y : Arg) (yes : Nat) : Statement :=
-  let line := e.place dst ++ " = " ++ Instructions.binExpr e.layout.namePrefix f (e.arg x) (e.arg y) ++ ";"
-  (Vive.C.Statement.text line ++ " ") ++ go yes
+  line (e.place dst) (Instructions.binExpr e.layout.namePrefix f (e.arg x) (e.arg y)) yes
 
 def smallShift (e : Emitter) (pc : Nat) (x y : Arg) : Bool :=
   let cap := fun v => (e.storedWords.upper? pc v).getD StoredWord.wordMax

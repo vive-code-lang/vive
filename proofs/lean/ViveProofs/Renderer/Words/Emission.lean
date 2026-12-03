@@ -15,6 +15,13 @@ open Vive.C (label)
 open Readback (Prefix)
 variable {e : Emitter} {pc dst yes no : Nat} {x y : Arg} {f : Bin}
 
+theorem read_line (place_ : Renderer.Operands.Simple dest (.load dst_)) (expr_ : Renderer.Operands.Phrase n rhs term)
+    (high : 1 ≤ n) (yes : Nat) :
+    Captured (plain uses (line dest rhs yes)) ⟨[],[.assign dst_ term],label yes⟩ := by
+  have body := (Code.assign place_ expr_ high).finish yes
+  simpa only [line,Statement.append,Statement.append_text,Statement.text,Statement.jump,Vive.C.go,
+    IntegerSource.jump,String.append_assoc] using body
+
 theorem captures (prefix_ : Prefix e.layout.namePrefix) :
     ∃ args, (homes e).operands x y dst = some args ∧
       ∀ uses, Captured (plain uses (assignment e f dst x y yes)) (fragment args f yes) := by
@@ -22,9 +29,7 @@ theorem captures (prefix_ : Prefix e.layout.namePrefix) :
   obtain ⟨_,dst_,place_,loc⟩ := Operands.place_present e dst
   refine ⟨⟨a,b,dst_⟩,by simp [ScalarC.Homes.operands,ax,by_,loc],?_⟩
   intro uses
-  have body := (Code.assign place_.simple text (Readback.positive f)).finish yes
-  simpa only [assignment,Statement.append,Statement.append_text,Statement.text,Statement.jump,Vive.C.go,
-    fragment,IntegerSource.jump,String.append_assoc] using body
+  exact read_line place_.simple text (Readback.positive f) yes
 
 theorem issued (prefix_ : Prefix e.layout.namePrefix) (path : ordinary e pc dst f x y yes) :
     ∃ stmt args, Instructions.emitOp e plans pc (.bin f dst x y) yes no body gate fp window = .ok stmt ∧
