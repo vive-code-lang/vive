@@ -94,6 +94,12 @@ elaborating that parent with the same tokens and enclosing signature.
 Package lookup selects the first image publishing the name.
 `file_origin` and `package_origin` specialize this result to logical
 bodies.
+`Family.Directive.requested_iff` relates template preprocessing to the
+visible directive that triggers it. `CoreSyntax.Comments.intervals`
+locates every masked block at a maximal lexical comment in the file,
+in source order. `Comments.scalar` determines the exact character
+visible to template substitution at every position. `widths_agree`
+preserves every physical row number and width in Unicode scalars.
 `Family.header_iff` specifies the cursor after a static family
 selection and the exact bound names and rows. A literal table
 retains its cells in source order, including maximal dotted

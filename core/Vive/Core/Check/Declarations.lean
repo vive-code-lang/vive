@@ -63,6 +63,7 @@ def Check.checkProjections (p : Program) (r : Record) : Result Unit := do
       throw "a paired position must be private with unexposed fields"
     unless (r.pairRoots? p.records (r.params.map Ty.var)).isSome do
       throw "a paired record requires two distinct fields with single scoped roots"
+    unless r.cases.isEmpty do throw "only an ordinary record can pair position fields"
 
 def Check.checkRecord (p : Program) (find : String → Result Record) (r : Record) : Result Unit := do
   if reservedTypeName r.name then throw s!"reserved record name '{r.name}'"

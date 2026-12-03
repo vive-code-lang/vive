@@ -160,19 +160,41 @@ theorem Timeline.worker {plan : InvocationPlan} {inv : Invocation}
   obtain ⟨a,b,s,j,ys,prep,ran,ret,eq⟩ := reply.worker target ordinary
   exact ⟨a,b,s,j,ys,prep,ran,ret,eq,timeline.issued (preflight.trans prep) callee⟩
 
-/-- Each explicit edit or move of a whole place passes the contents
+/-- Each explicit edit or move of a place passes the contents
     present when invocation starts, after evaluating the argument list.
     The last corresponding exit slot fills that same caller place. -/
-def Exchanged (plan : InvocationPlan) (script : Frame.Script) (inv : Invocation) (current entered returned caller : Slots) :=
+def Exchanged (plan : InvocationPlan) (p : Frame.Order.Program) (inv : Invocation) (current entered returned caller : Slots) :=
   ∀ (k : Nat) expr place, plan.arguments.expanded[k]? = some expr → Address.direct plan.arguments.scope expr = some place →
-    ∃ f pos slot, plan.arguments.formals[k]? = some f ∧ Address.At inv script plan.signature current.size place f.name pos slot ∧
+    ∃ f pos slot, plan.arguments.formals[k]? = some f ∧ Address.At inv p plan.signature current.size place f.name pos slot ∧
       entered[pos]? = current[slot]? ∧ Address.Restored inv returned caller slot
+
+/-- For edit and move the entire declared path reaches an opened slot.
+    It supplies the corresponding argument at invocation and then
+    contains the value of the last reply position targeting that path. -/
+theorem Exchanged.fields {plan : InvocationPlan} {inv : Invocation} {k : Nat}
+    (reply : plan.Exchanged p inv current entered returned caller)
+    (arg : plan.arguments.expanded[k]? = some expr)
+    (path_ : Address.direct plan.arguments.scope expr = some (base,keys)) :
+    ∃ f pos owner route leaf last, plan.arguments.formals[k]? = some f ∧
+      inv.Argument plan.signature f.name pos leaf ∧ Capture.operand p.script base = .ok (.reg owner) ∧
+      FieldLoan.Opened p owner keys route leaf ∧ Address.Last inv.args leaf last ∧
+      (∀ v, FieldLoan.Follows p current owner keys v ↔ entered[pos]? = some (some v)) ∧
+      (∀ v, FieldLoan.Follows p caller owner keys v ↔ returned[last]! = some v) := by
+  obtain ⟨f,pos,leaf,formal,⟨actual,⟨owner,stored⟩,_⟩,input,last,used,value⟩ := reply _ _ _ arg path_
+  obtain ⟨route,ok⟩ := FieldLoan.Opened.of_locate stored.2
+  refine ⟨f,pos,owner,route,leaf,last,formal,actual,stored.1,ok,used,?_,?_⟩
+  · intro v
+    rw [input]
+    exact stored.follows
+  · intro v
+    have read := stored.follows (value := v) (state := caller)
+    simpa only [value,Option.some.injEq] using read
 
 theorem Valid.exchange {plan : InvocationPlan} {inv : Invocation}
     (valid : plan.Valid src program q) (call : plan.call program.script = .ok inv)
     (width : current.size = q.decl.slots.length)
     (prep : prepareCall current inv.args inv.windows = .ok (some (actual,parents))) (callee : CheckedProc) (returned : Slots) :
-    plan.Exchanged program.script inv current (entrySlots callee actual) returned
+    plan.Exchanged program inv current (entrySlots callee actual) returned
       (restoreArgs (moveArgs current inv.args) inv.args returned) := by
   have marked := valid.address call
   rw [←width] at marked
@@ -196,7 +218,7 @@ theorem Valid.worker {plan : InvocationPlan} {inv : Invocation}
       Provider.History program.graph policy supply callee (entrySlots callee actual) pc returned ∧
       callee.code[pc]? = some (.ret ok) ∧ slots = restoreParents parents returned ∧
       plan.Issued program q inv policy start events (entrySlots callee actual) ∧
-      plan.Exchanged program.script inv current (entrySlots callee actual) slots (restoreArgs (moveArgs current args) args slots) := by
+      plan.Exchanged program inv current (entrySlots callee actual) slots (restoreArgs (moveArgs current args) args slots) := by
   obtain ⟨_,_,_,rfl,_,same,timeline⟩ := ran
   obtain ⟨a,parents,s,j,ys,prep,run,ret,rfl,inputs⟩ := timeline.worker same reply target ordinary
   exact ⟨a,parents,s,j,ys,prep,run,ret,rfl,inputs,valid.exchange call width (same.trans prep) callee (restoreParents parents ys)⟩

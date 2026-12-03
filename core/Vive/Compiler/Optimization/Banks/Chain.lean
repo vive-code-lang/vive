@@ -13,11 +13,18 @@ variable {full : Mask}
 variable {args : List Nat} {ok : Bool} {cut : Standard.Cut} {kept : Standard.Local}
 variable {u : Slots} {l r : Rows} {tail : Bool}
 
-theorem Callee.incoming (c : Callee p q env (name,xs.length)) (passed : Binding env tgt full name xs) :
+theorem Callee.incoming (c : Callee p q env (name,xs.length)) (passed : Binding env tgt pc full name xs) :
     Inward xs full (env.bound c.after) := by simpa only [Methods.bound,c.label] using passed.2.1
 
-theorem Callee.outgoing (c : Callee p q env (name,xs.length)) (passed : Binding env tgt full name xs) :
-    Outward xs (env.bound c.after) (env.bound tgt) := by simpa only [Methods.bound,c.label] using passed.2.2
+theorem Callee.outgoing (c : Callee p q env (name,xs.length)) (passed : Binding env tgt pc full name xs) :
+    Outward xs (env.bound c.after) (env.bound tgt) := by simpa only [Methods.bound,c.label] using passed.2.2.1
+
+theorem Callee.installed (c : Callee p q env (name,xs.length)) (passed : Binding env b.proc pc full name xs)
+    (old : Match env policy a.proc b.proc pc full s ls rs) :
+    Correspondence.Frame.Homes.Holds (env.worker c.after.decl.name).seed (entrySlots c.before (actuals s xs)) := by
+  have proof := ((env.worker name).check (knowledge env b.proc pc) xs []).get passed.2.2.2
+  rw [c.label]
+  exact proof.down old.history.observed.words (prepare_empty s xs)
 
 theorem Chain.returning (path : Chain env policy base inner a b) (current : Match env policy a.proc b.proc pc full s ls rs)
     (start_ : a.proc.code[pc]? = some (.ret ok)) (end_ : b.proc.code[pc]? = some (.ret ok))
@@ -60,6 +67,6 @@ theorem Chain.entering (path : Chain env policy base inner a b) (links : Linked 
   | none => exact path.matching .error
   | some h =>
     obtain ⟨_,_⟩ := h
-    exact (path.push current end_ worker.accepted worker.permitted (worker.outgoing passed)).matching (.next (current.enter (worker.incoming passed) layout worker.arity))
+    exact (path.push current end_ worker.accepted worker.permitted (worker.outgoing passed)).matching (.next (current.enter (worker.incoming passed) (worker.installed passed current) layout worker.arity))
 
 end Vive.Compiler.Optimization.Banks

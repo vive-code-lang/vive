@@ -212,7 +212,7 @@ private def comparisons (p q : Checked) (picks : List Optimization.Worker) (root
       let report := withField value "stage" (encode "optimizer")
       let report := withField report "stageTheorem" (encode "Vive.Compiler.Optimization.graph_before_layout")
       withField report "loweringError" (encode why)
-  (stage (optimizedGraph p q root old),stage (selectedExecution p q root old links))
+  (stage (optimizedGraph p q root old),stage (selectedExecution p q root old links picks))
 
 private def beforeLayout (p : Checked) (root : String) (checks : EntryChecks p root) (links : List (String × Value)) (why : String) : Value × Value :=
   match Optimization.beforeLayout p root with

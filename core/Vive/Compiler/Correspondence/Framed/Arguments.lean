@@ -83,7 +83,7 @@ theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) 
   exact ⟨name,spelled,target,callee,ts,origin,bound,found,types,op⟩
 
 def Valid (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :=
-  ∃ i, plan.call p.script = .ok i ∧ plan.Targets src p i ∧ CallOutputs.Valid plan p q i ∧ Address.Valid plan i p.script q.decl.slots.length ∧ plan.Ordered p.script ∧
+  ∃ i, plan.call p.script = .ok i ∧ plan.Targets src p i ∧ CallOutputs.Valid plan p q i ∧ Address.Valid plan i p q.decl.slots.length ∧ plan.Ordered p.script ∧
     ∀ x ∈ plan.arguments.inputs, Invocation.Holds p q i plan.signature x
 
 theorem Valid.target {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
@@ -99,7 +99,7 @@ theorem Valid.outputs {plan : InvocationPlan} (v : plan.Valid src p q) (call : p
   exact out
 
 theorem Valid.address {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
-    Address.Valid plan inv p.script q.decl.slots.length := by
+    Address.Valid plan inv p q.decl.slots.length := by
   obtain ⟨i,hit,_,_,addr,_⟩ := v
   cases Except.ok.inj (hit.symm.trans call)
   exact addr
@@ -113,7 +113,7 @@ def certify (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Progra
       if h : plan.Ordered p.script then
         let claims ← Invocation.all p q i plan.signature plan.arguments.inputs
         let outputs ← CallOutputs.check plan p q i
-        if addr : Address.Valid plan i p.script q.decl.slots.length then return ⟨i,got,named,outputs.down,addr,h,claims.down⟩
+        if addr : Address.Valid plan i p q.decl.slots.length then return ⟨i,got,named,outputs.down,addr,h,claims.down⟩
         else throw "changed an edited or moved place in the invocation"
       else throw "the scalar reads differ from the source order"
     else

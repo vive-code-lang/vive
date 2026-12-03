@@ -35,7 +35,7 @@ inductive Tree (env : Methods) (policy : RunPolicy) : Option String → Task →
       Tree env policy quota (.active (atFrame a pc s h l)) (.active (atFrame b pc s h r))
   | fork (fixed : env.fixed = true) (path : Chain env policy quota inner a b)
       (prior : Match env policy a.proc b.proc pc full s ls rs)
-      (site : Parallel.site b.proc pc = .ok arms) (binds : Arms env b.proc full arms) (same : Siblings env original arms)
+      (site : Parallel.site b.proc pc = .ok arms) (binds : Arms env b.proc pc full arms) (same : Siblings env original arms)
       (left : Tree env policy (some arms.left.name) l l')
       (right : Tree env policy (some arms.right.name) r r') :
       Tree env policy quota (.joining (parked a pc s h ls arms) original cut l r) (.joining (parked b pc s h rs arms) arms cut l' r')
@@ -63,6 +63,6 @@ theorem Whole.result (paired : Whole env policy i j before after) : observe Bank
 
 theorem Certificate.initial (ok_ : Certificate p q root) (arity : input.size = ok_.before.decl.args.length) :
     Whole ok_.methods policy 0 0 (some (boot ok_.before input prior mem 17)) (some (boot ok_.after input prior mem 17)) :=
-  ⟨fun _ => rfl,(Chain.root ok_.accepted).matching (start ok_.accepted arity)⟩
+  ⟨fun _ => rfl,(Chain.root ok_.accepted).matching (start ok_.accepted ok_.vacant arity)⟩
 
 end Vive.Compiler.Optimization.Banks

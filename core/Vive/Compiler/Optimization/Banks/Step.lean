@@ -74,12 +74,11 @@ private theorem passed (h : Match env policy a.proc b.proc pc full s ls rs)
 
 theorem replacement (h : Match env policy a.proc b.proc pc full s ls rs)
     (before : a.proc.code[pc]? = some src) (after : b.proc.code[pc]? = some dst)
-    (simple : ordinaryInstruction src) (pass : revised (knowledge b.proc pc) src dst) :
+    (simple : ordinaryInstruction src) (pass : revised (knowledge env b.proc pc) src dst) :
     Move env p q cfg policy i j a b pc s held ls rs w := by
-  obtain ⟨_,arity,visits⟩ := h.history
-  have facts : Optimization.Holds (knowledge b.proc pc) s := observations visits arity (by simp [Tags.Held,Flow.Holds])
+  have facts := h.history.observed
   obtain ⟨right,check⟩ := Bool.and_eq_true_iff.mp pass
-  have rule := ((checkPlaces [] (fun _ => []) (knowledge b.proc pc) src dst).get check).down
+  have rule := ((checkPlaces [] (fun _ => []) (knowledge env b.proc pc) src dst).get check).down
   have both := rule.step (t := s) (mem := w.memory) (policy := policy) facts rfl
   left
   rw [ordinary_tick before simple,ordinary_tick after right]

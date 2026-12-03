@@ -69,27 +69,41 @@ private def rule? (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) (r 
     | none => none
   | i,b => (local? u.schema w pc r b i).map fun t => ⟨.ordinary t.down⟩
 
-def PairAt (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) :=
-  ∃ i b, w.proc.code[pc]? = some i ∧ w.worker.fetch (C.label pc) = some b ∧ Rule u keys w pc (w.row pc) i b
+/-- An open worker group may supply its own checked rule for a
+native call. The closed interpretation has no such transitions. -/
+abbrev Extension := Context → Nat → Instr → Block → Prop
 
-def checkPair (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) : Result (PLift (PairAt u keys w pc)) :=
+def Extension.closed : Extension := fun _ _ _ _ => False
+abbrev Extension.Reader (extra : Extension) := ∀ w pc i b, Option (PLift (extra w pc i b))
+def Extension.empty (extra : Extension) : extra.Reader := fun _ _ _ _ => none
+
+def PairAt (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) (extra : Extension := .closed) :=
+  ∃ i b, w.proc.code[pc]? = some i ∧ w.worker.fetch (C.label pc) = some b ∧
+    (Rule u keys w pc (w.row pc) i b ∨ extra w pc i b)
+
+def checkPair (u : Inventory) (keys : List Key) (w : Context) (pc : Nat)
+    (extra : Extension := .closed) (reader : extra.Reader := extra.empty) : Result (PLift (PairAt u keys w pc extra)) :=
   match src : w.proc.code[pc]?, dst : w.worker.fetch (C.label pc) with
   | some i,some b =>
     match rule? u keys w pc (w.row pc) i b with
-    | some h => .ok ⟨i,b,src,dst,h.down⟩
-    | none => .error s!"{w.proc.decl.name}: unsupported C worker transition at PC {pc}"
+    | some h => .ok ⟨i,b,src,dst,.inl h.down⟩
+    | none =>
+      match reader w pc i b with
+      | some h => .ok ⟨i,b,src,dst,.inr h.down⟩
+      | none => .error s!"{w.proc.decl.name}: unsupported C worker transition at PC {pc}"
   | _,_ => .error s!"{w.proc.decl.name}: missing Core instruction or C label at PC {pc}"
 
-structure Valid (u : Inventory) (keys : List Key) (w : Context) : Prop where
+structure Valid (u : Inventory) (keys : List Key) (w : Context) (extra : Extension := .closed) : Prop where
   declared : w.layout u.schema
   internal : w.proc.decl.nativeLeaf.isNone
   start : w.worker.entry = C.label 0
   accepts : w.next 0 (inputs w.proc)
-  sites : ∀ pc, w.active pc → PairAt u keys w pc
+  sites : ∀ pc, w.active pc → PairAt u keys w pc extra
 
-def validate (u : Inventory) (keys : List Key) (w : Context) : Result (PLift (Valid u keys w)) := do
+def validate (u : Inventory) (keys : List Key) (w : Context) (extra : Extension := .closed)
+    (reader : extra.Reader := extra.empty) : Result (PLift (Valid u keys w extra)) := do
   if h : w.layout u.schema ∧ w.proc.decl.nativeLeaf.isNone ∧ w.worker.entry = C.label 0 ∧ w.next 0 (inputs w.proc) then
-    let table ← ScalarC.Workers.each (checkPair u keys w) w.labels
+    let table ← ScalarC.Workers.each (fun i => checkPair u keys w i extra reader) w.labels
     return ⟨⟨h.1,h.2.1,h.2.2.1,h.2.2.2,fun i inside => table.down i (Context.considered inside)⟩⟩
   else throw s!"{w.proc.decl.name}: unsupported C worker signature or entry"
 
@@ -103,32 +117,33 @@ private partial def collect (u : Inventory) (pending seen : List Key) : List Key
   match pending with
   | [] => seen
   | k::ks =>
-    if seen.contains k then collect u ks seen else
+    if seen.contains k || (u.graph.findProc? k.1).any (·.decl.nativeLeaf.isSome) then collect u ks seen else
       let rest := (u.lookup k).elim ks (fun w => callees w ++ ks)
       collect u rest (k::seen)
 
-structure Group (u : Inventory) (start : Key) where
+structure Group (u : Inventory) (start : Key) (extra : Extension := .closed) where
   keys : List Key
   root : Context
   selected : u.lookup start = some root
   member : start ∈ keys
-  verified : ∀ k ∈ keys, ∀ w, u.lookup k = some w → Valid u keys w
+  verified : ∀ k ∈ keys, ∀ w, u.lookup k = some w → Valid u keys w extra
 
-private def check (u : Inventory) (keys : List Key) (k : Key) :
-    Result (PLift (∀ w, u.lookup k = some w → Valid u keys w)) := do
+private def check (u : Inventory) (keys : List Key) (extra : Extension) (reader : extra.Reader) (k : Key) :
+    Result (PLift (∀ w, u.lookup k = some w → Valid u keys w extra)) := do
   match at_ : u.lookup k with
   | none => throw s!"{k.1}: missing worker for C symbol '{k.2}'"
   | some w =>
-    let h ← validate u keys w
+    let h ← validate u keys w extra reader
     return ⟨by intro w' eq; cases eq; exact h.down⟩
 
-def group (u : Inventory) (key : Key) : Result (Group u key) := do
+def group (u : Inventory) (key : Key) (extra : Extension := .closed)
+    (reader : extra.Reader := extra.empty) : Result (Group u key extra) := do
   match hit : u.lookup key with
   | none => throw s!"{key.1}: missing public worker '{key.2}'"
   | some root =>
     let members := collect u [key] []
     if has : key ∈ members then
-      let checked ← ScalarC.Workers.each (check u members) members
+      let checked ← ScalarC.Workers.each (check u members extra reader) members
       return ⟨members,root,hit,has,checked.down⟩
     else throw "missing root in the selected C worker group"
 

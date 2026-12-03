@@ -41,12 +41,13 @@ def components : Expr → Option (List String)
 
 def InputRead.origin (r : InputRead) := (r.place,r.fields?)
 
+def PlaceScope.path? (scope : PlaceScope) (e : Expr) : Option (String × List String) := do
+  let parts ← components e
+  let root::fields := (scope.names.place (".".intercalate parts)).splitOn "." | none
+  return (root,fields)
+
 def PlaceScope.loan? (scope : PlaceScope) : Expr → Option (String × List String)
-  | .unary op e => do
-    guard (op.text == "&")
-    let parts ← components e
-    let root::fields := (scope.names.place (".".intercalate parts)).splitOn "." | none
-    return (root,fields)
+  | .unary op e => if op.text == "&" then scope.path? e else none
   | _ => none
 
 def PlaceScope.shared? (scope : PlaceScope) (e : Expr) : Option String := do

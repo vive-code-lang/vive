@@ -8,9 +8,9 @@ private def unpreserved : Thunk CallFrame.Plan := Thunk.pure {}
 
 /-- Reconstruct facts about values written within a worker. A caller
 can supply initial tag facts in addition to the written values. -/
-def observedAt (records : List Record) (b : CheckedProc) (initial : Tags.Table) : Sites :=
+def observedAt (records : List Record) (b : CheckedProc) (initial : Tags.Table) (seed : Correspondence.Frame.Homes.Facts := []) : Sites :=
   let table := Thunk.mk fun _ => Tags.tracker.inferWith unpreserved b initial Tags.join
-  (Information.track b unpreserved [] (.pure #[]) (some table)).site records b.decl
+  (Information.track b unpreserved seed (.pure #[]) (some table)).site records b.decl
 
 private theorem sized (h : Analysis.Visit (RawStep b policy) s pc slots) :
     Analysis.Visit (CallFrame.SizedStep unpreserved.get b policy) s pc slots := by
@@ -37,11 +37,10 @@ private theorem sized (h : Analysis.Visit (RawStep b policy) s pc slots) :
       simp at member
 
 theorem observations (path : Analysis.Visit (RawStep b policy) start pc s)
-    (arity : start.size = b.decl.slots.length) (init : Tags.Held initial start) :
-    Holds (observedAt records b initial pc) s := by
+    (arity : start.size = b.decl.slots.length) (init : Tags.Held initial start)
+    (words : Correspondence.Frame.Homes.Holds seed start) : Holds (observedAt records b initial seed pc) s := by
   have size := (RawStep.size path).trans arity
   have held := sized path
-  have words : Correspondence.Frame.Homes.Holds [] start := by simp [Correspondence.Frame.Homes.Holds]
   exact ⟨⟨#[],Tags.matched (Tags.tracker.onVisitWith held arity init Tags.joined) size⟩,
     WordFlow.onVisit held arity words, Loans.onVisit held arity, Cells.onVisit held arity,
     Intervals.onVisit held arity words⟩

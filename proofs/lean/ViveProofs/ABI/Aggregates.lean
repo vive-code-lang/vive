@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Mapped.Bodies.Execution
-import Vive.Compiler.Rendered
+import ViveProofs.ABI.Aggregates.Providers
 
 /-!
 # Automatic word records and resources in a generated C worker

@@ -123,4 +123,23 @@ run_cmd
     if (Vive.Core.Native.MappedC.Bodies.group inventory (name,l.toModule.symbol name)).isOk then
       throwError "accepted a changed automatic struct member"
 
+open Vive.C.Mapped.Body (Datum Space) in
+run_cmd
+  let path := "../../core/design/protocol-obligations/commit-ticket/attempt.vive"
+  let (graph,_) ← IO.ofExcept ((← Vive.Compiler.load path).prepareRoots "begin")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "begin" "" false)
+  let unit_ := (← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.verify graph l "begin")).1.unit
+  let mem : Space := ⟨fun _ => 0,fun _ _ => none,fun _ => none⟩
+  let initial := [Datum.word 5,.word 11]
+  let symbol := l.toModule.symbol "begin"
+  for flag in [true,false] do
+    let service : Vive.C.Scalar.Foreign.Service Bool := fun name args _ =>
+      (⟨flag,#[]⟩,name == "ct_begin" && args == #[some 5,some 11])
+    let (.returned ok dst,true) := Vive.C.Mapped.Body.Providers.invoke unit_ mem service symbol
+      (initial[·]?) false 20 | throwError "different provider input"
+    unless ok == flag && (!ok || dst 2 == some (.product [5,11])) do throwError "incorrect transaction result"
+  let bad := {unit_ with definitions := unit_.definitions.map (·.replace "ct_begin(" "ct_write(")}
+  if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph "begin" symbol bad).isOk then
+    throwError "accepted the wrong transaction provider"
+
 end ViveChecks.Mapped

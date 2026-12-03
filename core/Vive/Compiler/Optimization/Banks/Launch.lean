@@ -40,7 +40,7 @@ theorem fork_tick (gate : a.proc.code[pc]? = some (.step .joinStart y n))
   · simp only [site,Machine.findProc,left,right,Machine.frame,bind,Except.bind,pure,Except.pure]
     cases partition _ _ <;> rfl
 
-private theorem Callee.launched (worker : Callee p q env (name,xs.length)) (bound : Binding env b.proc full name xs)
+private theorem Callee.launched (worker : Callee p q env (name,xs.length)) (bound : Binding env b.proc pc full name xs)
     (old : Match env policy a.proc b.proc pc full s ls rs) :
     Tree env policy (some name)
       (childFrame worker.before xs s held (privateBanks w (child ls xs) worker.before.decl.locals.length).1)
@@ -48,7 +48,7 @@ private theorem Callee.launched (worker : Callee p q env (name,xs.length)) (boun
   have eq : due true worker.after = some name := by simp [due,Methods.bound,worker.label]
   rw [←eq]
   simp only [childFrame,←Correspondence.Link.entrySlots_eq worker.accepted.layout]
-  exact .next (.root worker.accepted) (old.enter (worker.incoming bound) worker.accepted.layout worker.arity)
+  exact .next (.root worker.accepted) (old.enter (worker.incoming bound) (worker.installed bound old) worker.accepted.layout worker.arity)
 
 theorem Chain.launch (path : Chain env policy base inner a b) (links : Linked p q env)
     (current : Match env policy a.proc b.proc pc full s ls rs)
@@ -69,8 +69,8 @@ theorem Chain.launch (path : Chain env policy base inner a b) (links : Linked p 
     simp only [Capabilities.forkCut,Correspondence.Scheduling.metadata_eq,grant,lhs.2.2.2.1,rhs.2.2.2.1]
   have parity : declined a pc policy = declined b pc policy := by
     simp only [declined,Correspondence.Scheduling.metadata_eq,total]
-  have src₁ : p.findProc? f.left.name = some one.before := by rw [same.1]; exact one.source
-  have src₂ : p.findProc? f.right.name = some two.before := by rw [same.2.1]; exact two.source
+  have src₁ : p.findProc? f.left.name = some one.before := by rw [same.1.1]; exact one.source
+  have src₂ : p.findProc? f.right.name = some two.before := by rw [same.2.1.1]; exact two.source
   rw [fork_tick start_ site₁ src₁ src₂,fork_tick end_ site₂ one.target two.target,parity,cut]
   split
   · rename_i why
@@ -81,8 +81,8 @@ theorem Chain.launch (path : Chain env policy base inner a b) (links : Linked p 
   | none => exact .error
   | some pair =>
     obtain ⟨hl,hr⟩ := pair
-    have parked_ : parked a pc s held ls f = parked a pc s held ls g := by simp only [parked,same.1,same.2.1]
-    simp only [Option.bind,spawned,←locals lhs,←locals rhs,parked_,same.1,same.2.1]
+    have parked_ : parked a pc s held ls f = parked a pc s held ls g := by simp only [parked,same.1.2,same.2.1.2]
+    simp only [Option.bind,spawned,←locals lhs,←locals rhs,parked_,same.1.2,same.2.1.2]
     apply Couple.tree
     exact .fork fixed path current site₂ passed same (one.launched passed.1 current) (two.launched passed.2 current)
 
