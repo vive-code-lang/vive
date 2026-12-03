@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Operation.Identity
+import Vive.Compiler.Correspondence.Operation.Execution
 
 /-!
 # Private operation continuations, S-OWNER-008 through S-OWNER-011
@@ -31,6 +31,22 @@ formal throughout recursive forwarding. At each reached native call
 the retained formal is absent from the operands. The
 `operationRoles` report lists this theorem and `originalRoot` when
 this check succeeds.
+
+The `equivalence` direction of `operationRoles` also reconstructs
+a physical execution from the private operation. The lexical
+`Execution.program` interprets every selected private operation
+recursively. Other workers supply their actual transitions. Each
+indexed exchange uses `Marked.Exchange.replace` on its original
+pair of values. Each disposal applies the release to the current
+memory. `Execution.original` identifies the checked protocol in
+this model. `Execution.Certificate.emits_iff` equates a finite role
+execution with a serial Reference return, including its outcome,
+the entire declared role vector, final memory and provider state.
+`Execution.Certificate.retains` gives the original root in the
+lexical result whenever the retention check succeeds. Inputs have
+the declared shapes and occupancy and native suppliers meet the
+typed payload contract. `Certificate.equivalence` runs this checker
+on the previously selected operation.
 
 The inputs are the retained parsed declaration, physical role frame
 and provider signatures. The checks compare each signature with the
@@ -68,6 +84,10 @@ theorem Certificate.execution (cert : Certificate input catalog root) (arity : a
       Operation.Follows ⟨entrySlots cert.worker args,calls⟩ cert.stored.meaning.plan calls (.returned ok out) ∧
         ∀ e ∈ calls, e.indexed :=
   cert.stored.meaning.execution arity seen
+
+def Certificate.equivalence (cert : Certificate input catalog root) :
+    Result (Operation.Execution.Certificate catalog cert.named cert.graph cert.worker) :=
+  Operation.Execution.upgrade cert.stored cert.selected
 
 def Certificate.rootPosition (cert : Certificate input catalog root) :=
   Operation.rootPosition cert.stored.origin.frame
