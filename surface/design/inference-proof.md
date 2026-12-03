@@ -284,6 +284,16 @@ any two stores in that body.
 [Name uniqueness](../../proofs/lean/ViveProofs/Effects/Link/Identity.lean) ·
 [Worker identity](../../proofs/lean/ViveProofs/Scheduling/Workers/Identity.lean)
 
+`frontend_annotation` traces the bound of every emitted function to a
+located annotation in the original graph or a generated getter’s omitted
+bound. This includes linked forwarders and specialized numeric workers.
+For a restored graph, `restored_signature` identifies the entry in the
+returned type environment with the exact parameters, modes, result and
+effects of its checked function. `restored_authority` proves that the
+entry reports `spawn` exactly when its procedure needs the grant.
+[Annotation origin](../../proofs/lean/ViveProofs/Effects/Link/Provenance.lean) ·
+[Published signatures](../../proofs/lean/ViveProofs/Effects/Link/Signatures.lean)
+
 The located group token also survives linking. At its original
 enclosing statement index, `source_location` gives the same enclosing
 site and group, with the scope body transformed by the exact module
