@@ -5,6 +5,7 @@ import Vive.Compiler.Optimization.Lowering
 import Vive.Compiler.Optimization.Banks
 import Vive.Compiler.Coverage.Rendered
 import Vive.Compiler.Coverage.Values
+import Vive.Compiler.Coverage.Views
 import Vive.Core.Native.Transfers.Check
 import Vive.Core.Native.Bounds
 
@@ -207,7 +208,8 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
     (catalog : Correspondence.Catalog) (units := products graph graph root) (named : Correspondence.Selection.Names := [])
     (packet := Correspondence.Lexical.packetCheck catalog graph named root) : List (String × Value) :=
   if !concrete then [] else
-    cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match units.lowering.get with
+    cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++
+    viewReports catalog graph root checks.types units named ++ match units.lowering.get with
     | .error why =>
       let gap := unsupported graph root none why
       [("optimizedGraph",gap),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
@@ -226,7 +228,7 @@ theorem nativeReports_no_sourceProgram (catalog : Correspondence.Catalog) (graph
   split
   · rfl
   · repeat' apply missing_append
-    all_goals try simp only [valueReports,cancellation,Id.run]
+    all_goals try simp only [valueReports,viewReports,cancellation,Id.run]
     all_goals repeat' first | rfl | apply missing_map; decide | split | apply missing_append
 
 end Vive.Compiler.Coverage
