@@ -80,6 +80,25 @@ inductive Step (m : Network C) (w : World C) : World C → Prop where
       (right : w.actors.lookup (who ++ [false]) = some (.done b r))
       (returned : m.resume pc a l b r = .ok k) : Step m w (resume w who k)
 
+/-- Count the interaction boundaries in a literal schedule. An actor-local
+    edge takes one instruction and contributes zero interactions. -/
+inductive Interactions {w : World C} : {v : World C} → Step m w v → Nat → Prop where
+  | localStep (pick : _) (head : _) (take : _) : Interactions (.localStep pick head take) 0
+  | act (pick : _) (head : _) (replies : _) (take : _) : Interactions (.act pick head replies take) 1
+  | launch (pick : _) (head : _) : Interactions (.launch pick head) 1
+  | refuse (pick : _) (head : _) : Interactions (.refuse pick head) 1
+  | retire (pick : _) (head : _) : Interactions (.retire pick head) 1
+  | rejoin (pick : _) (left : _) (right : _) (returned : _) : Interactions (.rejoin pick left right returned) 1
+
+theorem Step.counted (move : Step m w v) : ∃ n, Interactions move n := by
+  cases move with
+  | localStep p h t => exact ⟨0,.localStep p h t⟩
+  | act p h r t => exact ⟨1,.act p h r t⟩
+  | launch p h => exact ⟨1,.launch p h⟩
+  | refuse p h => exact ⟨1,.refuse p h⟩
+  | retire p h => exact ⟨1,.retire p h⟩
+  | rejoin p l r t => exact ⟨1,.rejoin p l r t⟩
+
 inductive History (m : Network C) : World C → Prop
   | entry : History m m.initial
   | step : History m u → Step m u v → History m v
@@ -119,11 +138,29 @@ private theorem collected (ok : successors m w = .ok xs) :
 
 abbrev Visited (m : Network C) (w : World C) := Reach [m.initial] (successors m) w
 
+/-- One edge of the compressed graph searched by the checker. -/
+def Edge (m : Network C) (u v : World C) :=
+  ∃ xs, successors m u = .ok xs ∧ v ∈ xs
+
+/-- An interaction always crosses a compressed edge. Silent steps can
+    stay within a local path or cross an edge when reaching a boundary. -/
+inductive Projects (m : Network C) (u : World C) : Nat → World C → Prop
+  | stay : Projects m u 0 u
+  | boundary (edge : Edge m u v) : Projects m u 0 v
+  | interaction (edge : Edge m u v) : Projects m u 1 v
+
+theorem Projects.visited (h : Projects m u n v) (seen : Visited m u) : Visited m v := by
+  cases h with
+  | stay => exact seen
+  | boundary edge | interaction edge =>
+    obtain ⟨_,ran,mem⟩ := edge
+    exact .step seen ran mem
+
 private theorem closes (h : certify m = .ok ()) (reached : Visited m u) (mem : (a,c) ∈ u.actors) :
-    ∃ ys, advance m u a c = .ok ys ∧ ∀ y ∈ ys, Visited m y := by
+    ∃ ys, advance m u a c = .ok ys ∧ ∀ y ∈ ys, Edge m u y := by
   obtain ⟨xs,taken,_⟩ := progress h reached
   obtain ⟨ys,go,mem⟩ := (collect_members (collected taken)).1 _ mem
-  exact ⟨ys,go, fun y hy => .step reached taken (mem y hy)⟩
+  exact ⟨ys,go, fun y hy => ⟨xs,taken,mem y hy⟩⟩
 
 private theorem exposes (ok : frontier m start = .ok xs) (walk : Reach [start] (quiet m) b) :
     (∃ j js, m.head b = .silent (j::js)) ∨ Cursor.run b ∈ xs := by
@@ -141,7 +178,7 @@ private theorem exposes (ok : frontier m start = .ok xs) (walk : Reach [start] (
 private theorem Tracks.localStep (h : Tracks m u v) (admit_ : certify m = .ok ())
     (reached : Visited m u) (pick : v.actors.lookup who = some (.run pc))
     (head : m.head pc = .silent edges) (take : k ∈ edges) :
-    ∃ after, Visited m after ∧ Tracks m after (Progress.update v who (.run k)) := by
+    ∃ after, Projects m u 0 after ∧ Tracks m after (Progress.update v who (.run k)) := by
   obtain ⟨c,_,mem,delay,keep⟩ := h.actors.at pick
   obtain ⟨from_,ps,rfl,start,walk⟩ :
       ∃ a ps, c = .run a ∧ m.head a = .silent ps ∧ Reach [a] (quiet m) pc := by
@@ -153,12 +190,12 @@ private theorem Tracks.localStep (h : Tracks m u v) (admit_ : certify m = .ok ()
   simp only [advance,start] at go
   obtain ⟨xs,ok,eq⟩ := Result.bind_ok go
   rcases exposes ok path with ⟨j,js,current⟩ | arrived
-  · refine ⟨u,reached,h.same,?_⟩
+  · refine ⟨u,.stay,h.same,?_⟩
     have lift := h.actors.set (.path start path current) who
     rw [keep] at lift
     exact lift
   · cases Except.ok.inj eq
-    exact ⟨_,closed _ (List.mem_map_of_mem arrived), h.update who _⟩
+    exact ⟨_,.boundary (closed _ (List.mem_map_of_mem arrived)), h.update who _⟩
 
 
 omit [DecidableEq C] [Hashable C] in
@@ -169,38 +206,38 @@ private theorem Matched.ready (h : Matched m xs ys) (picked : ys.lookup who = so
   | same => exact mem
   | path _ _ now => exact (visible _ now).elim
 
-private theorem Tracks.step (h : Tracks m u v) (valid : certify m = .ok ())
-    (start : Visited m u) (ran : Step m v w) :
-    ∃ after, Visited m after ∧ Tracks m after w := by
-  cases ran with
+theorem Tracks.project (h : Tracks m u v) (valid : certify m = .ok ())
+    (start : Visited m u) {ran : Step m v w} (count : Interactions ran n) :
+    ∃ after, Projects m u n after ∧ Tracks m after w := by
+  cases count with
   | localStep picked head take => exact h.localStep valid start picked head take
   | act picked head replies take =>
     obtain ⟨ys,go,closed⟩ := closes valid start (h.actors.ready picked (by simp [head]))
     simp only [advance,head,h.same,replies,bind,Except.bind,pure,Except.pure] at go
     cases Except.ok.inj go
-    exact ⟨_,closed _ (List.mem_map_of_mem take), ⟨rfl,h.actors.set .same _⟩⟩
+    exact ⟨_,.interaction (closed _ (List.mem_map_of_mem take)), ⟨rfl,h.actors.set .same _⟩⟩
   | launch picked head =>
     obtain ⟨ys,go,closed⟩ := closes valid start (h.actors.ready picked (by simp [head]))
     simp only [advance,head,pure,Except.pure] at go
     cases Except.ok.inj go
-    exact ⟨_,closed _ List.mem_cons_self,h.spawn _ _ _ _⟩
+    exact ⟨_,.interaction (closed _ List.mem_cons_self),h.spawn _ _ _ _⟩
   | refuse picked head =>
     obtain ⟨ys,go,closed⟩ := closes valid start (h.actors.ready picked (by simp [head]))
     simp only [advance,head,pure,Except.pure] at go
     cases Except.ok.inj go
-    exact ⟨_,closed _ (List.mem_cons_of_mem _ List.mem_cons_self),h.update _ _⟩
+    exact ⟨_,.interaction (closed _ (List.mem_cons_of_mem _ List.mem_cons_self)),h.update _ _⟩
   | retire picked head =>
     obtain ⟨ys,go,closed⟩ := closes valid start (h.actors.ready picked (by simp [head]))
     simp only [advance,head,pure,Except.pure] at go
     cases Except.ok.inj go
-    exact ⟨_,closed _ List.mem_cons_self,h.update _ _⟩
+    exact ⟨_,.interaction (closed _ List.mem_cons_self),h.update _ _⟩
   | rejoin picked left right returned =>
     obtain ⟨c,_,mem,delay,_⟩ := h.actors.at picked
     cases delay
     obtain ⟨ys,go,closed⟩ := closes valid start mem
     simp only [advance,h.actors.done left,h.actors.done right,returned,bind,Except.bind,pure,Except.pure] at go
     cases Except.ok.inj go
-    exact ⟨_,closed _ List.mem_cons_self,h.resume _ _⟩
+    exact ⟨_,.interaction (closed _ List.mem_cons_self),h.resume _ _⟩
 
 theorem History.tracked (admit_ : certify m = .ok ()) (h : History m w) :
     ∃ u, Visited m u ∧ Tracks m u w := by
@@ -208,7 +245,9 @@ theorem History.tracked (admit_ : certify m = .ok ()) (h : History m w) :
   | entry => exact ⟨_,.root List.mem_cons_self,.refl _⟩
   | step _ ran ih =>
     obtain ⟨u,start,same⟩ := ih
-    exact same.step admit_ start ran
+    obtain ⟨_,n⟩ := ran.counted
+    obtain ⟨v,edge,tracks⟩ := same.project admit_ start n
+    exact ⟨v,edge.visited start,tracks⟩
 
 
 omit [DecidableEq C] [Hashable C] in
@@ -278,6 +317,17 @@ theorem no_deadlock (accepted : certify m = .ok ()) (history : History m w) :
         obtain ⟨⟨a,c⟩,mem,ys,go,in_⟩ := (collect_members (collected replies)).2 _ List.mem_cons_self
         exact .inr (raw_enabled (history.named.unique.lookup mem) go (by intro e; cases e; contradiction))
   · exact .inr ⟨_,.localStep (history.named.unique.lookup mem) running List.mem_cons_self⟩
+
+/-- The provider model has a defined reply set at every literal action.
+    An empty set represents a blocked request. -/
+theorem History.replies (accepted : certify m = .ok ()) (history : History m w)
+    (picked : w.actors.lookup who = some (.run pc)) (head : m.head pc = .act e y n) :
+    ∃ xs, event w.resources who e = .ok xs := by
+  obtain ⟨u,seen,h⟩ := history.tracked accepted
+  obtain ⟨_,go,_⟩ := closes accepted seen (h.actors.ready picked (by simp [head]))
+  simp only [advance,head,h.same] at go
+  obtain ⟨replies,ran,_⟩ := Result.bind_ok go
+  exact ⟨replies,ran⟩
 
 /-- Every running instruction in a *literal* history has been classified,
     including positions before the next interaction boundary. -/

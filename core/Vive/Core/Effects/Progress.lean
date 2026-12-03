@@ -304,6 +304,17 @@ private theorem visited (found : Analysis.Reachable.reachableFromRoots [code.ini
     subst next
     exact included _ selected
 
+/-- The compressed state space of a certified network can be enumerated
+    from its successors, including cycles. -/
+theorem certified_states (admitted : certify code = .ok ()) :
+    ∃ worlds, Analysis.Reachable.reachableFromRoots [code.initial] (successors code) = .ok worlds := by
+  obtain ⟨_,found,_⟩ := Result.bind_ok admitted
+  obtain ⟨states,roots,closed⟩ := Analysis.Reachable.admits_iff_finite_solution.mp ⟨_,found⟩
+  apply Analysis.Reachable.admits_iff_finite_solution.mpr
+  refine ⟨states,roots,fun w member => ?_⟩
+  obtain ⟨xs,ok,next⟩ := closed w member
+  exact ⟨xs,(progressing_ok ok).1,next⟩
+
 /-- A finite history of enabled transitions in the projected resource
     machine ends either in completion or with a further enabled transition. -/
 theorem progress (admitted : certify code = .ok ())
