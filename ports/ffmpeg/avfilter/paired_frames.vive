@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg adaptive filters, Copyright (c) 2019, 2023 Paul B Mahol.
 # Paired, per-channel FFmpeg filters that produce one output frame per matched input pair.
+arithmetic wrapping
 
 family PairedFrameFilter(id, host)
   extern c {host}_downstream ctx -> code = {host}_downstream
