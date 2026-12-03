@@ -101,9 +101,41 @@ structure Interaction (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : 
     Follows (activation p policy oracle calls) meaning (.ask key (ts.eval v) k)
       world ((Site.here pc).pack w.proc slots world) post cost
 
+private def launchMode (allowed : Bool) : Option Row := if allowed then some [] else none
+
+private def launch (g n : String) (w : Worker) (pc : Nat) (s : State) (tasks : w.imports.tasks)
+    (site : w.proc.code[pc]? = some (.step .joinStart yes no)) : Interaction w pc s (.launch g n) [] := by
+  let choices := [none,some ([] : Row)]
+  let next := fun mode : Option Row => Node.here (if mode.isSome then yes else no) (s.reply [] [] mode)
+  refine ⟨choices,next,?_⟩
+  intro σ α oracle k meaning p policy calls v slots world post cost a valid cont
+  let mode := launchMode policy.admitParallel
+  let answer := Task.answer policy.admitParallel
+  let dest := (next mode).site
+  have fit : fitsReply mode answer := by cases h : policy.admitParallel <;> simp [mode,launchMode,answer,Task.answer,h,fitsReply,Row.holds]
+  have mem : mode ∈ choices := by cases h : policy.admitParallel <;> simp [choices,mode,launchMode,h]
+  have h : Machine.advance p policy ⟨w.proc,pc,slots⟩ [] world.1 = .ok (dest.target w.proc slots world.1) := by
+    cases h : policy.admitParallel <;>
+      simp [Machine.advance,site,runOp,dest,next,mode,launchMode,h,Node.here,Site.target,bind,Except.bind,pure,Except.pure]
+  have seen : receipt w.proc choices next v answer world (dest.pack w.proc slots world) :=
+    ⟨mode,mem,fit,_,valid.receive fit,rfl⟩
+  refine Follows.ask (P := receipt w.proc choices next v) (k := k) (fun e => e) ?_ ?_ cont
+  · rintro result t reply
+    obtain ⟨rfl,eq⟩ := (a.launch tasks).mp reply
+    subst t
+    exact ⟨_,Local.direct (.ordinary h) dest.zero,seen⟩
+  · rintro tr out step
+    obtain ⟨rfl,rfl⟩ := Local.unique h dest.zero step
+    exact ⟨rfl,answer,world,(a.launch tasks).mpr ⟨rfl,rfl⟩,seen⟩
+
 def Interaction.read (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : Terms) :
     Result (Interaction w pc s key ts) :=
   match key with
+  | .launch g n =>
+    match site : w.proc.code[pc]?,ts with
+    | some (.step .joinStart ..),[] =>
+      if h : w.imports.tasks then .ok (launch g n w pc s h site) else .error "missing launch policy"
+    | _,_ => .error "expected a task admission"
   | .procedure name ports => do
     let d ← Dispatch.read w pc s (.procedure name ports) ts
     return ⟨d.modes,d.next,d.issue⟩
@@ -113,7 +145,7 @@ def Interaction.read (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : T
 
 def Interaction.atPC (q : CheckedProc) (pc : Nat) :=
   match q.code[pc]? with
-  | some (.step op ..) => (op matches .call .. | .len .. | .load .. | .byteLoad .. | .byteStore ..)
+  | some (.step op ..) => (op matches .joinStart | .call .. | .len .. | .load .. | .byteLoad .. | .byteStore ..)
   | _ => false
 
 end Vive.Compiler.Correspondence.Lexical

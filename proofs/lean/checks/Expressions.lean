@@ -89,3 +89,15 @@ run_cmd
   -- Two authored entry points in this module use the same span frame.
   let shared ← Vive.Source.load "../../surface/tests/libraries/word-spans/values/source.vive"
   discard <| IO.ofExcept (Views.certifyFiles shared "parent_reuse")
+
+  -- Denying a launch skips the workers, including a child whose
+  -- input would have trapped. With admission all four values join.
+  let tasks ← Vive.Source.load "../../surface/tests/concurrency/scopes/source.vive"
+  let group ← IO.ofExcept (Views.certifyFiles tasks "run")
+  let model := Borrowed.Program.ofModule group.front.checked
+  let xs := fun n => ([n,2,3,4].map Borrowed.Actual.word)
+  let denied := model.serial {admitParallel := false}
+  unless ((denied.evaluate 8 "run" (xs 10) {}).map (·.2.1)) == some (some [1,0]) do
+    throwError "incorrect launch error"
+  unless ((model.evaluate 8 "run" (xs 1) {}).map (·.2.1)) == some (some [0,4321]) do
+    throwError "incorrect observation after joining the four workers"

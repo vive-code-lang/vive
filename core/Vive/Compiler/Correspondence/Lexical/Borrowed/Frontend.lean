@@ -31,7 +31,7 @@ private def catalogSource (c : Catalog) : Sources := fun key => do
   return ⟨s.types,s.fn,(s.names[·]?)⟩
 
 private def define (s : Authored) := (Declaration.read s.types s.fn).map (fun v => Definition.mk v s.resolve)
-private def program (sources : Sources) : Program := fun k => ((sources k).bind define).toOption
+private def program (sources : Sources) : Program := {find := fun k => ((sources k).bind define).toOption}
 
 def Program.ofModule (m : Surface.CheckedModule) : Program := program (moduleSource m)
 

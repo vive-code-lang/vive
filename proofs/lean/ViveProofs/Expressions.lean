@@ -5,11 +5,13 @@ import ViveProofs.Expressions.Structured
 import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Views
 
-/-! VC-001, VC-002, VC-015 and S-EXPR-001. Start with an authored
+/-! VC-001, VC-002, VC-008, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
     * `Expressions.Views.text_iff` and `files_iff` cover word spans
-      and byte views. Reads, writes, and nested calls carry the current
+      and byte views, checked windows, and task scopes under serial
+      Reference admission. `Lexical.Task.queue_iff` gives the launch,
+      worker order, and join outcome. Reads and calls carry the current
       memory through their requests. `Borrowed.Program.Run.enough`
       recovers the source trace, result and final memory. A completed
       worker returns every supplied descriptor to its original place.

@@ -18,9 +18,8 @@ private theorem backwards (runs : entails calls (actual b.graph policy oracle)) 
   exits := fun h _ => by
     obtain ⟨_,_,m,rfl⟩ := ok.imported h
     rfl
-  routes := fun h => by
-    obtain ⟨_,_,m,rfl⟩ := ok.imported h
-    exact Routes.transparent_empty
+  routes := Routes.transparent_empty
+  launch := fun h => by cases h
   access := fun h => by cases h
   runs := runs
   produce := by
@@ -79,9 +78,8 @@ private theorem forwards {b : Family} (ok : b.Closed) (d : Definition) (log : Li
   exits := fun h _ => by
     obtain ⟨_,_,m,rfl⟩ := ok.imported h
     rfl
-  routes := fun h => by
-    obtain ⟨_,_,m,rfl⟩ := ok.imported h
-    exact Routes.transparent_empty
+  routes := Routes.transparent_empty
+  launch := fun h => by cases h
   access := fun h => by cases h
   runs := fun h => h
   produce := by
