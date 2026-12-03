@@ -3,7 +3,7 @@ import ViveProofs.ABI.Publication
 import ViveProofs.ABI.Routes
 import ViveProofs.ABI.Exports
 import ViveProofs.ABI.Document
-import ViveProofs.ABI.Mapped.Bodies
+import ViveProofs.ABI.Mapped.Host
 import ViveProofs.ABI.Packages.Execution
 
 /-! # Public native calling conventions
@@ -36,4 +36,8 @@ effects on each side of its call to a supplied worker.
 `Mapped.Bodies.certifyFiles` attaches the parsed worker and each
 called helper. `Mapped.Bodies.packet_iff` equates the entire public
 reply with the selected Reference result at each budget, under the
-application’s representation of its records, arrays and bytes. -/
+application’s representation of its records, arrays and bytes.
+`Mapped.Host.certifyFiles` checks the same unit against the public
+Reference entry. `Host.witness?` relates physical input storage to
+`HostInput` values. `Host.packet_iff` proves the replies of the C
+wrapper and `runHostObserved` agree on those inputs. -/
