@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.CallableOrder
 import Vive.Core.Check.Names
-import Vive.Core.Typing.Delta.Inputs
+import Vive.Core.Check.Declared.Origins
+import Vive.Core.Check.Nominals
 
 /-! The callable name, parameters, formal slot states and exits used
     in source transfer are the ones published for the allocated body.
@@ -98,4 +99,34 @@ theorem callFrame_eq (same : callBoundary raw = callBoundary target) :
     Typing.callFrame g s raw args ok = Typing.callFrame g s target args ok := by
   rw [←boundary_frame raw,←boundary_frame target,same]
 
+private theorem translated (records : Check.SameLookup rs ts) (h : Described rs d) : Described ts d := by
+  intro s mem
+  obtain ⟨borrow,names,product⟩ := h s mem
+  exact ⟨borrow,names,fun nil => product ((records.roots s.ty).trans nil)⟩
+
+theorem Origin.Produces.described {o : Origin} (h : o.Produces program concrete exclude p) (mem : q ∈ p.procs) :
+    Described p.records q.decl := by
+  obtain ⟨d,m,eq⟩ := h.contract mem
+  have same : callBoundary q.decl = callBoundary d := by
+    simpa only [boundary_contract,boundary_declared] using congrArg callBoundary eq
+  have source := Check.declaration_origins h.declarations m
+  have law := translated (Check.declaration_lookup h.declarations) source
+  rw [h.image,Methods.inherit_records,ByteLiterals.intern_records]
+  apply boundary_described.mp
+  rw [same]
+  exact boundary_described.mpr law
+
 end Vive.Core.Admission
+
+namespace Vive.Core
+
+theorem check_described (hit : check program = .ok p) (mem : q ∈ p.procs) : Typing.Described p.records q.decl := by
+  obtain ⟨_,origin⟩ := check_bodies hit
+  exact origin.described mem
+
+theorem KeyLower.ConcreteImage.recheck_described {image : KeyLower.ConcreteImage} (hit : image.recheck = .ok p)
+    (mem : q ∈ p.procs) : Typing.Described p.records q.decl := by
+  obtain ⟨_,origin⟩ := image.recheck_bodies hit
+  exact origin.described mem
+
+end Vive.Core
