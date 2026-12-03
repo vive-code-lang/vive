@@ -5,7 +5,7 @@ import ViveProofs.Codes
 import ViveProofs.Compiler
 import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
-import ViveProofs.Concurrency.Blocking
+import ViveProofs.Concurrency.Blocking.Delegation
 import ViveProofs.Concurrency.Locking.Cells
 import ViveProofs.Concurrency.Bridge
 import ViveProofs.Concurrency.External
