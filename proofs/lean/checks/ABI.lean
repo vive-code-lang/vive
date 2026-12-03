@@ -36,10 +36,8 @@ private def direct : IO Unit := do
       let source ← IO.ofExcept (Routes.origin p {name,byValue})
       for mode in [Vive.Surface.CallPlan.Mode.inline, .shared] do
         let route ← IO.ofExcept (Routes.certify source mode)
-        if mode == .inline then
-          discard <| IO.ofExcept ((Vive.Compiler.ValueABI.Results.postflight route.result.graph
-            route.result.validation.reference).mapError (·.explain))
-          if !byValue && name == "named_echo" then corruptReturns route.result
+        discard <| IO.ofExcept (route.results.mapError (·.explain))
+        if mode == .inline && !byValue && name == "named_echo" then corruptReturns route.result
         if mode == .shared || name == "named_echo" || name == "combine" then
           let code ← IO.ofExcept route.result.render
           if let .intermediate _ gap := code then
@@ -60,6 +58,7 @@ private def packageChecks : IO Unit := do
   let graph ← IO.ofExcept (Vive.Compiler.Package.link [p.product.image])
   let some index := p.sources.index? | throw (IO.userError "missing retained package syntax")
   let some m := p.sources.scope.modules[identity ++ "/" ++ unitName]? | throw (IO.userError "missing module")
+  let hints := Vive.Compiler.ValueABI.Results.fromCatalog (Vive.Compiler.Correspondence.packageCatalog [p] graph)
   for logical in entries do
     let name := Vive.Surface.Package.memberName m.package m.name logical
     let symbol := "vive_" ++ logical
@@ -71,7 +70,7 @@ private def packageChecks : IO Unit := do
     let result ← IO.ofExcept (Packages.emit input)
     let header ← IO.ofExcept result.atHeader
     let call ← IO.ofExcept (header.attach graph)
-    if logical != "result_echo" then discard <| IO.ofExcept (call.results.mapError (·.explain))
+    discard <| IO.ofExcept ((call.results hints).mapError (·.explain))
     if logical == "named_echo" || logical == "combine" then
       discard <| IO.ofExcept (result.attach graph)
     let text := result.code.code
