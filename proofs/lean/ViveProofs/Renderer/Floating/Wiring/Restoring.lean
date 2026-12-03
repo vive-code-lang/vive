@@ -19,10 +19,10 @@ open Native.FloatingC.Wiring (Layout)
 
 variable {w : Layout} {s out : Slots} {store result : Store}
 
-def Preserved (w : Layout) (s out : Slots) := ∀ (j : Nat) param, w.params[j]? = some param → param.pointer = false →
+def Preserved (w : Layout) (s out : Slots) := ∀ (j : Nat) param, w.params[j]? = some param → w.site.borrowed j param = false →
   out[j]? = (actuals s w.args)[j]?
 
-def Supplied (w : Layout) (s out : Slots) := ∀ (j : Nat) param, w.params[j]? = some param → param.pointer = false →
+def Supplied (w : Layout) (s out : Slots) := ∀ (j : Nat) param, w.params[j]? = some param → w.site.borrowed j param = false →
   ∀ v, out[j]? = some (some v) → (actuals s w.args)[j]? = some (some v)
 
 theorem restore_supplied (wires : w.Connected kept) (parent : Physical w s store)
@@ -38,7 +38,7 @@ theorem restore_supplied (wires : w.Connected kept) (parent : Physical w s store
     obtain ⟨path⟩ := Layout.route wires pos
     cases Option.some.inj (var.symm.trans path.from_)
     simp only [eq,Invocation.restore,path.referent]
-    cases pointer : path.child.pointer
+    cases pointer : w.site.borrowed j path.child
     · obtain ⟨bits,stored,holds⟩ := parent.cells _ _ path.from_
       refine ⟨bits,stored,fun value n ready repr => holds value n ?_ repr⟩
       rw [← actuals_slot pos (parent.inside path.from_)]

@@ -37,6 +37,17 @@ def actual (ts : Tokens) : Option (Actual × Tokens) := do
   let (.outer p,tail) ← object {} rest | none
   return (⟨p,pointer⟩,tail)
 
+/-- Address of a scalar compound literal initialized by a variable
+    load. The separate temporary has the indicated integer carrier. -/
+def wordTemporary (ts : Tokens) : Option (CType × Place × Tokens) := do
+  let .name "vv_arg_address" :: .symbol "(" :: .name "VV_LITERAL" :: .symbol "(" :: .name ty :: .symbol ")" :: .symbol "{" :: ts := ts | none
+  let carrier ← match ty with
+    | "uint32_t" => some CType.u32
+    | "uint64_t" => some CType.u64
+    | _ => none
+  let (.load (.outer p), .symbol "}" :: .symbol ")" :: tail) ← head (2*ts.length+1) {} ts | none
+  return (carrier,p,tail)
+
 def callHeadWith {α : Type} (read : Tokens → Option (α × Tokens)) : Tokens → Option (String × List α × Tokens)
   | .name symbol :: .symbol "(" :: ts => do
     guard (Lexer.identifier symbol)
@@ -81,15 +92,18 @@ def Invocation.separate (call : Invocation) (addr : Address) :=
 instance (call : Invocation) (addr : Address) : Decidable (call.separate addr) :=
   inferInstanceAs (Decidable (List.Nodup _))
 
+abbrev ArgumentReader := Invocation → List Variable → Address → Store → Store
+
 /-- Parameter bindings must be defined, with distinct restricted objects. -/
-abbrev Invocation.accepts (call : Invocation) (formals : List Variable) (addr : Address) (store : Store) :=
+abbrev Invocation.accepts (call : Invocation) (formals : List Variable) (addr : Address) (store : Store)
+    (supply : ArgumentReader := Invocation.transferred) :=
   call.separate addr ∧ call.args.length = formals.length ∧
-    ∀ i ∈ List.range formals.length, (call.transferred formals addr store i).isSome
+    ∀ i ∈ List.range formals.length, (supply call formals addr store i).isSome
 
 def Invocation.enter (call : Invocation) (formals : List Variable) (fresh : Store)
-    (addr : Address) (store : Store) : Option Store :=
-  if call.accepts formals addr store then
-    some (fun i => if i < formals.length then call.transferred formals addr store i else fresh i)
+    (addr : Address) (store : Store) (supply : ArgumentReader := Invocation.transferred) : Option Store :=
+  if call.accepts formals addr store supply then
+    some (fun i => if i < formals.length then supply call formals addr store i else fresh i)
   else none
 
 def Invocation.referent (call : Invocation) (addr : Address) (cell : Nat) : Option Nat :=
