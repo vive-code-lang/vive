@@ -1,0 +1,8 @@
+fn read_uvarint input: bytes -> width value: word ! width value
+  value = width = 0
+  first = input[0]?
+  if first < 240 return 1, first
+  width, value, bias = if first <= 247 then (2, first - 240, 240) else (first - 246, 0, 0)
+  for i in 1..width
+    value = (value <<% 8) +% input[i]?
+  return width, value +% bias
