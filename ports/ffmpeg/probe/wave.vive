@@ -71,7 +71,7 @@ fn tag src:bytes pos limit -> next valueAt valueLen
 # A declared sample count survives on pipes only when the coded size supports
 # it. Some encoders store the count across channels. Files with exact-size
 # integer samples instead publish the physical whole-frame count.
-fn duration size edit frames, align channels bits pipe -> out
+fn duration size val frames, align channels bits pipe -> out
   guard size <= 0x1fffffffffffffff
   totalBits = size << 3
   guard pipe == 0, size != 0 else reported
