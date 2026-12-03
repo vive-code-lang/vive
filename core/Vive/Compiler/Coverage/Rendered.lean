@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Rendered.Groups
+import Vive.Compiler.Coverage.RenderedFloating
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -45,6 +46,7 @@ private def calls (proc : CheckedProc) := proc.code.any fun i => match i with
 /-- Compare the original specialized source graph to the complete
     emitted worker, either directly or using an optimization certificate. -/
 def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String) : Value := Id.run do
+  if let some report := renderedFloating? graph l root then return report
   let outside := fun (g : Checked) => (g.findProc? root).bind (Native.ScalarC.Workers.outside? · true)
   if let some (pc,why) := outside graph then
     if (outside l.graph).isSome then return unsupported graph root pc why
