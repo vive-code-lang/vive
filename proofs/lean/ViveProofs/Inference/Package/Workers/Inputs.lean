@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Package.Workers.Sources
-import Vive.Surface.Package.Sources
+import ViveProofs.Effects.Package.Preparation.Stages
 
 /-! Every successful package preparation has supplied the exact
     external definition units to its source collection. Consumer
@@ -11,7 +11,6 @@ namespace ViveProofs.Inference.Package.Workers
 open Vive.Surface Vive.Surface.Elaboration
 
 open Vive.Surface.Package (Inputs Interface RequiredUnits memberName linked)
-open Vive.Core.Result (bind_ok)
 
 theorem local_iff (inputs : Inputs) (o : String) :
     o ∈ inputs.localModules ↔ ∃ m ∈ inputs.modules, m.origin = o := by
@@ -22,13 +21,8 @@ theorem identity {inputs : Inputs} (first : inputs.modules[0]? = some m) : input
 
 theorem package_load {inputs : Inputs} (run : Vive.Surface.Package.prepare inputs provider syntax_ deps = .ok prepared) :
     ∃ out, Read inputs.scope inputs.localModules (entries inputs.scope) {} out := by
-  unfold Vive.Surface.Package.prepare at run
-  obtain ⟨_,_,run⟩ := bind_ok run
-  obtain ⟨_,_,run⟩ := bind_ok run
-  obtain ⟨_,_,run⟩ := bind_ok run
-  obtain ⟨_,_,run⟩ := bind_ok run
-  obtain ⟨_,ok,_⟩ := bind_ok run
-  exact ⟨_,(load_iff ..).mp ok⟩
+  obtain ⟨_,pass⟩ := Effects.Package.Preparation.stages run
+  exact ⟨_,(load_iff ..).mp pass.required⟩
 
 theorem Read.bound {key name : String} (h : Read scope locals (entries scope) {} out)
     (module_ : scope.modules[key]? = some m) (scheme : m.schemes[name]? = some t) :

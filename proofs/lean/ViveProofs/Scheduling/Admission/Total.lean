@@ -34,9 +34,9 @@ private theorem maximum {α : Type} (xs : List α) (has : xs ≠ []) {p : α →
         exact ⟨k,Nat.le_trans le (Nat.le_max_left _ _),v⟩
 
 namespace Catalog
-variable (c : Catalog src compiled root target) {id : Option String} {driver : Hosted.Driver σ}
+variable (c : Catalog src compiled root target nominal) {id : Option String} {driver : Hosted.Driver σ}
 
-theorem resolves (id_ : id ∈ c.choices) (inputs : aligned c.worker xs) (ok : c.memory xs mem)
+theorem resolves (id_ : id ∈ c.choices) (inputs : aligned c.worker xs) (ok : c.assumptions xs mem)
     (r : Stops (c.run driver cfg policy host xs mem (choose id) ticks)) :
     Terminates src root policy (c.caseKeys id) xs mem := by
   obtain ⟨_,_,_,⟨_,_⟩,run⟩ := r
@@ -44,11 +44,11 @@ theorem resolves (id_ : id ∈ c.choices) (inputs : aligned c.worker xs) (ok : c
   obtain ⟨⟨v,_,source,_⟩,_⟩ := Instance.observed (c.instances id id_) inputs (ok id id_) log (Mask.chosen c.closed log)
   exact ⟨v,_,source⟩
 
-theorem Total.aligned {c : Catalog src compiled root target} (h : c.Total policy xs mem) : aligned c.worker xs := by
+theorem Total.aligned {c : Catalog src compiled root target nominal} (h : c.Total policy xs mem) : aligned c.worker xs := by
   obtain ⟨_,_,_,found,ran⟩ := h [] (.inl rfl)
   rw [c.original.original] at found
   cases found
-  exact (c.original.lexical.emits_iff.mp ran).1
+  exact Lexical.alignment c.original.lexical ran
 
 /-- The maximum of the exact stopping times of the cases with
     one or zero denials. Each case is independent of tick order. -/
@@ -56,7 +56,7 @@ def Maximum (cfg : RunOptions) (policy : RunPolicy) (xs : Actuals) (mem : Memory
   (∃ id ∈ c.choices, c.Time id cfg policy xs mem n) ∧
     ∀ id ∈ c.choices, ∃ k ≤ n, c.Time id cfg policy xs mem k
 
-theorem threshold (ok : c.memory xs mem) (total : c.Total policy xs mem) : ∃ n, c.Maximum cfg policy xs mem n :=
+theorem threshold (ok : c.assumptions xs mem) (total : c.Total policy xs mem) : ∃ n, c.Maximum cfg policy xs mem n :=
   maximum c.choices (List.cons_ne_nil _ _) (fun _ hit => c.turns hit ok (total _ (c.pattern hit)))
 
 theorem enough (inputs : aligned c.worker xs) (max_ : c.Maximum cfg policy xs mem n) (long : n ≤ ticks.length) :
@@ -86,7 +86,7 @@ def Uniform (driver : Hosted.Driver σ) (cfg : RunOptions) (policy : RunPolicy) 
 /-- Totality of every lexical admission pattern is equivalent
     to a sharp uniform termination threshold for all host
     decisions and worker schedules. -/
-theorem total_iff (ok : c.memory xs mem) :
+theorem total_iff (ok : c.assumptions xs mem) :
     c.Total policy xs mem ↔ aligned c.worker xs ∧ c.Uniform driver cfg policy host xs mem := by
   constructor
   · intro source

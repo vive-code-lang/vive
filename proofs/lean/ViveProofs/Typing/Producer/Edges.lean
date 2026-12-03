@@ -52,14 +52,14 @@ theorem failed (run : Check.Flow.Refusal slots op before declared received) :
   cases ws <;> exact run
 
 private structure Ends (g : Env) (valid : Nat → Frame → Prop) (pc : Nat)
-    (p : Point) (op : Op) (y n : Nat) (a b : Frame) : Prop where
-  success : valid y a ∧ Fits g (advance g p op true).frame a
-  refusal : refuses g pc p op → valid n b ∧ Fits g (advance g p op false).frame b
-  preflight : windowed op → Fits g p.frame b
+    (p : Point) (op : Op) (y n : Nat) (a b : Frame) (rel : Relation) : Prop where
+  success : valid y a ∧ rel (advance g p op true).frame a
+  refusal : refuses g pc p op → valid n b ∧ rel (advance g p op false).frame b
+  preflight : windowed op → rel p.frame b
 
-private theorem ends (d : Discipline g slots valid) (follow : Follows g valid pc p (.step op y n))
+private theorem ends (d : Discipline g slots valid rel) (follow : Follows g valid pc p (.step op y n))
     (aOut : a = (advance g p op true).frame) (bOut : Failed slots op p.frame (advance g p op false).frame b) :
-    Ends g valid pc p op y n a b := by
+    Ends g valid pc p op y n a b rel := by
   subst a
   have yes := follow _ _ .success
   have no (allowed : refuses g pc p op) := follow _ _ (.refusal allowed)
@@ -69,15 +69,15 @@ private theorem ends (d : Discipline g slots valid) (follow : Follows g valid pc
     obtain ⟨t,hit,rfl⟩ := bOut
     obtain ⟨input,left,right⟩ := d.merge (follow _ _ (window_next win))
       (no (window_refuses win)) hit
-    exact ⟨⟨yes,Fits.refl (d.width yes)⟩,fun _ => ⟨input,right⟩,fun _ => left⟩
+    exact ⟨⟨yes,d.refl (d.width yes)⟩,fun _ => ⟨input,right⟩,fun _ => left⟩
   subst b
-  exact ⟨⟨yes,Fits.refl (d.width yes)⟩,fun h => ⟨no h,Fits.refl (d.width (no h))⟩,by intro h; contradiction⟩
+  exact ⟨⟨yes,d.refl (d.width yes)⟩,fun h => ⟨no h,d.refl (d.width (no h))⟩,by intro h; contradiction⟩
 
 theorem Sending.branches (c : Config) (raw : Op) (current : Payload)
-    (d : Discipline g c.slots valid) (follow : Follows g valid pc p (.step op y n))
+    (d : Discipline g c.slots valid rel) (follow : Follows g valid pc p (.step op y n))
     (matches_ : c.possible pc raw = refuses g pc p op)
     (aOut : a = (advance g p op true).frame) (bOut : Failed c.slots op p.frame (advance g p op false).frame b) :
-    Sending g valid pc p (.step op y n) (Check.Flow.branches c pc current raw y n a b) := by
+    Sending g valid pc p (.step op y n) (Check.Flow.branches c pc current raw y n a b) rel := by
   have proof := ends d follow aOut bOut
   have yes : (y,child c current raw a) ∈ Check.Flow.branches c pc current raw y n a b := by
     unfold Check.Flow.branches

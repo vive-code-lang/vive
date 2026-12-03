@@ -119,8 +119,10 @@ theorem rootNearest_spec (shift : 2 * k ≤ t) :
   rw [RootNearest, neg, Nat.pow_zero, Nat.shiftLeft_eq]
   exact integerRoot_spec _
 
-theorem RootBinade.rounded_bounds {p : Precision} (g : RootBinade n t e)
-    (cell : RootNearest n t (e - p.fractionBits) q) : p.unit ≤ q ∧ q ≤ 2 * p.unit := by
+theorem RootBinade.squares {p : Precision} (g : RootBinade n t e) :
+    let shift := t - 2 * (e - p.fractionBits)
+    p.unit * p.unit * 2 ^ (-shift).toNat ≤ n * 2 ^ shift.toNat ∧
+    n * 2 ^ shift.toNat < (2 * p.unit) * (2 * p.unit) * 2 ^ (-shift).toNat := by
   let shift := t - 2 * (e - p.fractionBits)
   have bound (i : Nat) : Below n 1 (2 * (e + i) - t) ↔
       n * 2 ^ shift.toNat < (p.unit * 2 ^ i) * (p.unit * 2 ^ i) * 2 ^ (-shift).toNat := by
@@ -135,9 +137,15 @@ theorem RootBinade.rounded_bounds {p : Precision} (g : RootBinade n t e)
   simp at lo' hi'
   rw [lo'] at lo
   rw [hi'] at hi
+  refine ⟨Nat.le_of_not_gt lo, ?_⟩
+  simpa only [Nat.mul_comm p.unit 2] using hi
+
+theorem RootBinade.rounded_bounds {p : Precision} (g : RootBinade n t e)
+    (cell : RootNearest n t (e - p.fractionBits) q) : p.unit ≤ q ∧ q ≤ 2 * p.unit := by
+  obtain ⟨lo, hi⟩ := g.squares (p := p)
+  let shift := t - 2 * (e - p.fractionBits)
   have eq : 2 * (e - (p.fractionBits : Int)) - t = -shift := by dsimp [shift]; omega
   rw [RootNearest, eq] at cell
-  apply cell.bounds (Nat.le_of_not_gt lo)
-  simpa [Nat.mul_comm] using Nat.le_of_lt hi
+  exact cell.bounds lo (Nat.le_of_lt hi)
 
 end ViveProofs.Arithmetic.Floating

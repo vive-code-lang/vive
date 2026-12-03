@@ -10,7 +10,7 @@ variable {p : Checked} {unit : C.TranslationUnit} {pc : Nat}
 theorem source (f : Member p texts) : p.procs.find? (·.decl.name == f.key.1) = some f.proc := by
   simpa using f.found
 
-theorem callee (im : Image p root sym unit) (caller : f ∈ im.all)
+theorem callee (im : Image p root sym unit cfg) (caller : f ∈ im.all)
     (hit : f.proc.code[pc]? = some (.step (.call name ts args ws) y n)) :
     ∃ child ∈ im.all, child.key.1 = name ∧ ts = [] := by
   obtain ⟨_,_,rule⟩ := im.call caller hit
@@ -18,10 +18,10 @@ theorem callee (im : Image p root sym unit) (caller : f ∈ im.all)
   | plain h => have := atomic h; contradiction
   | access _ h => have := byteAtom h.1; contradiction
   | field _ h => obtain ⟨_,_,rule,_⟩ := h; have := packedAtom rule; contradiction
-  | scalar h => have := scalarAtom h; contradiction
+  | scalar _ h => have := scalarAtom h; contradiction
   | call f mem path => exact ⟨f,mem,rfl,rfl⟩
 
-theorem reached (im : Image p root sym unit) (here : Vive.Core.Typing.Reached p root notes q pc) :
+theorem reached (im : Image p root sym unit cfg) (here : Vive.Core.Typing.Reached p root notes q pc) :
     ∃ f ∈ im.all, f.proc = q := by
   induction here with
   | enter found => exact ⟨_,im.first,Option.some.inj (im.found.symm.trans found)⟩
@@ -38,13 +38,13 @@ theorem reached (im : Image p root sym unit) (here : Vive.Core.Typing.Reached p 
     rw [cb] at h
     contradiction
 
-theorem concrete (im : Image p root sym unit) : Typed.Instantiated p root notes := by
+theorem concrete (im : Image p root sym unit cfg) : Typed.Instantiated p root notes := by
   intro q pc name ts xs ws y z reach site
   obtain ⟨f,member,rfl⟩ := reached im reach.reached
   obtain ⟨_,_,_,types⟩ := callee im member site
   exact types
 
-theorem dispatch (im : Image p root sym unit) : Typed.Dispatch p root notes := by
+theorem dispatch (im : Image p root sym unit cfg) : Typed.Dispatch p root notes := by
   constructor
   intro q pc name ts xs ws y z target reach site found _
   obtain ⟨f,member,rfl⟩ := reached im reach.reached

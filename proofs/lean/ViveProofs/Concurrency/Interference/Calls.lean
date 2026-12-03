@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Interference.Sites
+import Vive.Core.Reference.Interleaving.Bridge.Arms
 
 /-! Check only the procedures at or below a given dispatch arm when
     reasoning about effects that could interleave with its sibling.
@@ -10,9 +11,8 @@ open FrameOccupancy.Composition (callees)
 open Vive.Analysis.Reachable (reachableFromRoots reachableFromRoots_exact Reach)
 open Confluence (Thread job)
 
-def bodies (p : Checked) (name : String) : Result (List CheckedProc) := do
-  let names ← reachableFromRoots [name] (callees p)
-  return names.filterMap p.findProc?
+export Vive.Core.Reference.Interleaving.Bridge.Arms (bodies part)
+abbrev eachGate := Vive.Core.Reference.Interleaving.Bridge.Arms.eachGate
 
 def Member (p : Checked) (root : String) (q : CheckedProc) :=
   ∃ name, Reach [root] (callees p) name ∧ Machine.findProc p name = .ok q
@@ -66,15 +66,10 @@ theorem group.schedule (taken : bodies p name = .ok qs) (first : Machine.findPro
   simp only [accepts,getElem?_pos a.frame.proc.code a.frame.pc pc,Option.any_some]
   exact Array.all_eq_true.mp rule _ _
 
-def part (arms : List CheckedProc) (mode : Instr → Bool) := arms.all fun q => q.code.all mode
-
 theorem part.schedule (taken : bodies p name = .ok qs) (first : Machine.findProc p name = .ok q)
     (tree : Hosted.Visits src p names policy q args t) (ok : part qs mode) (here : a ∈ leaves (job t)) :
     accepts a (fun _ => mode) :=
   group.schedule (mode := fun _ => mode) taken first tree ok here
-
-def eachGate (p : Checked) (ok : Parallel.Site → Bool) := p.procs.all fun q => (List.range q.code.size).all fun pc =>
-  (Parallel.site q pc).toOption.all ok
 
 theorem eachGate.member {q : CheckedProc} (check : eachGate p rule) (member : q ∈ p.procs)
     (gate : Parallel.site q pc = .ok site) : rule site = true := by

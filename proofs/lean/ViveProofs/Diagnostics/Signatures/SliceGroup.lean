@@ -35,11 +35,11 @@ private theorem plain (hdr : Clone.Header d worker) (prior : SourceRows.All (Sou
     Good d ⟨worker,[]⟩ := ⟨.carried hdr prior,empty⟩
 
 private theorem argument {f : Proc → Result Group} {test : Bool}
-    (ok : ((if test then ValueInputs.addGenerated worker names else pure worker) >>= f) = .ok out)
+    (ok : ((if test then Check.atSource d.location (ValueInputs.addGenerated worker names) else pure worker) >>= f) = .ok out)
     (before : Retains d worker) : ∃ updated, Retains d updated ∧ f updated = .ok out := by
   split at ok
   · obtain ⟨updated,extra,done⟩ := Result.bind_ok ok
-    exact ⟨updated,before.trans (newInputs extra),done⟩
+    exact ⟨updated,before.trans (newInputs (Result.of_mapError extra)),done⟩
   · exact ⟨worker,before,ok⟩
 
 private theorem bounded (ok : lowerProc records scope ids targets n pairs bound d = .ok group) : Good d group := by

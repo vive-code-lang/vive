@@ -22,14 +22,17 @@ theorem Available.grow (h : Available w q t) (later : Progress q z) : Available 
   rw [later.signatures]
   exact (checkContract_iff ..).mpr input
 
-def Ready (s : Headers.Schema) (ds : Array Decl) (w : Work) (t : Ty) :=
-  let atPosition (i) := Headers.Answer s ds (w.decl.name.text, i)
-  atPosition w.function.params.size t ∧ InputPolicy s.env w.decl w.function w.function.params.size atPosition t
+def ReadyWith (env : TypeEnv) (answer : Headers.Address → Ty → Prop) (w : Work) (t : Ty) :=
+  let atPosition (i) := answer (w.decl.name.text,i)
+  atPosition w.function.params.size t ∧ InputPolicy env w.decl w.function w.function.params.size atPosition t
 
-theorem available_iff (answers : Headers.Answers s ds q) (env : q.env = s.env)
+def Ready (s : Headers.Schema) (ds : Array Decl) := ReadyWith s.env (Headers.Answer s ds)
+
+theorem available_with {answer : Headers.Address → Ty → Prop}
+    (answers : ∀ a t, Headers.readPosition q a = some t ↔ answer a t) (env : q.env = types_)
     (found : q.signatures[w.decl.name.text]? = some sig) (count : sig.params.size = w.function.params.size) :
-    Available w q t ↔ Ready s ds w t := by
-  let atPosition (i) := Headers.Answer s ds (w.decl.name.text, i)
+    Available w q t ↔ ReadyWith types_ answer w t := by
+  let atPosition (i) := answer (w.decl.name.text,i)
   have slot {i v} (ref : Headers.reference q (w.decl.name.text, i) = some v) (ty : Ty) :
       (facts q).type v = some ty ↔ atPosition i ty := by
     have h := answers (w.decl.name.text,i) ty
@@ -41,23 +44,31 @@ theorem available_iff (answers : Headers.Answers s ds q) (env : q.env = s.env)
     slot (Headers.reference_param found i bound) ty
   unfold Available
   rw [head, checkContract_iff, items, slot (Headers.reference_result found), count]
-  have e : (facts q).env = s.env := env
+  have e : (facts q).env = types_ := env
   rw [e]
   rfl
+
+theorem available_iff (answers : Headers.Answers s ds q) (env : q.env = s.env)
+    (found : q.signatures[w.decl.name.text]? = some sig) (count : sig.params.size = w.function.params.size) :
+    Available w q t ↔ Ready s ds w t := available_with answers env found count
+
+theorem after_prepare_with (ok : prepare work env ext ts = .ok checker)
+    (read : Reads (privateInputs (Headers.declarations work)) checker.problem () u)
+    (unique : Headers.UniqueNames work) (source : Headers.Supplies work env ts answer) (mem : w ∈ work) :
+    Available w u t ↔ ReadyWith env answer w t := by
+  obtain ⟨sig,found,layout⟩ := Headers.prepared_row ok unique mem
+  have parameters := congrArg (fun row : Headers.Plan => row.inputs.length) layout
+  simp only [Headers.layout,Headers.source,List.length_map,Array.length_toList] at parameters
+  have stage := (privateInputs_keep _).success read
+  exact available_with (source ok read) (stage.env.trans (Headers.prepared ok).env) (stage.signatures ▸ found) parameters
 
 theorem after_prepare (ok : prepare work env ext ts = .ok checker)
     (read : Reads (privateInputs (Headers.declarations work)) checker.problem () u)
     (unique : Headers.UniqueNames work)
     (source : Headers.Recognized (Headers.specification work env ts) (Headers.declarations work))
     (mem : w ∈ work) :
-    Available w u t ↔ Ready (Headers.specification work env ts) (Headers.declarations work) w t := by
-  obtain ⟨_, performed, answers⟩ := Headers.prepared_inputs ok source
-  cases (EStateM.Result.ok.inj (performed.symm.trans read)).2
-  obtain ⟨sig, found, layout⟩ := Headers.prepared_row ok unique mem
-  have parameters := congrArg (fun row : Headers.Plan => row.inputs.length) layout
-  simp only [Headers.layout, Headers.source, List.length_map, Array.length_toList] at parameters
-  have stage := (privateInputs_keep _).success read
-  exact available_iff answers (stage.env.trans (Headers.prepared ok).env) (stage.signatures ▸ found) parameters
+    Available w u t ↔ Ready (Headers.specification work env ts) (Headers.declarations work) w t :=
+  after_prepare_with ok read unique source.supplies mem
 
 /-- On a legal group with distinct names and a compatible derivation,
     each contract is initially available exactly when its result and

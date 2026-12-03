@@ -32,7 +32,7 @@ theorem Plan.rule : Group.Workflow (Interleaving.CallTree.boundary p) (cut d loa
   performed := by
     intro base clones id_ flag h stop mem k u _ ready ran
     obtain ⟨ok,slots,rfl,tree⟩ := child l.dispatch.body.local_ ran
-    exact s.work (u := u) (port_.workers id_) port_.effects ready tree
+    exact s.work (u := u) port_.published port_.valid port_.effects ready tree
 
 abbrev Report (l : Group.Linked source p q) (x : Group.Input) := Group.Report (result l x) x
 

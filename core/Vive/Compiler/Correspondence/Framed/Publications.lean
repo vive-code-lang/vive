@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Published
-import Vive.Compiler.Correspondence.Framed.Arguments
+import Vive.Compiler.Correspondence.Framed.LoanOrder
 import Vive.Compiler.Correspondence.Framed.Choices
 import Vive.Compiler.Correspondence.Framed.Membership.Checks
 import Vive.Compiler.Correspondence.Framed.Traversals
@@ -106,10 +106,18 @@ structure Properties (b : Body src ctx g q) : Prop where
   ranges : b.Traversals
   publications : b.Publications
   calls : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.calls.toList, i.Valid src (Frame.Expansion.source b) q
+  loans : ∀ p, readProgram src q.decl.origin = .ok p → LoanOrder.Valid b.script p.calls.toList
   conditions : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.conditions.toList, i.Checked (Frame.Expansion.source b)
   members : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.members.toList, i.Correct (Frame.Expansion.source b) q
   names : ∀ p, readProgram src q.decl.origin = .ok p → p.Declared src
   signatures : ∀ p, readProgram src q.decl.origin = .ok p → p.Signatures src
+
+theorem Properties.separated {b : Body src ctx g q} {k : Nat} {fields : List String} (proof : b.Properties)
+    (plan : readProgram src q.decl.origin = .ok p) (member : site ∈ p.calls.toList)
+    (call : site.call b.script = .ok inv) (arg : site.arguments.expanded[k]? = some e)
+    (loan : site.arguments.scope.loan? e = some (base,fields)) :
+    InvocationPlan.Separated (Frame.Expansion.source b) p.calls.toList site inv k base fields :=
+  LoanOrder.Valid.separates (proof.loans p plan) (proof.calls p plan) member call arg loan
 
 theorem Properties.names_at {b : Body src ctx g q} (proof : b.Properties) (plan : readProgram src q.decl.origin = .ok p)
     (exit_ : site ∈ p.exits.toList) (tuple : site.tuple? = some row) :
@@ -136,6 +144,7 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let ranges ← Iteration.checkBody body
     let exits ← verify (Frame.Expansion.source body) q plan.exits.toList
     let invocations ← InvocationPlan.all src (Frame.Expansion.source body) q plan.calls.toList
+    let loans ← LoanOrder.check body.script plan.calls.toList
     let tests ← Condition.all (Frame.Expansion.source body) plan.conditions.toList
     let members ← Collection.all (Frame.Expansion.source body) q plan.members.toList
     if well : plan.Declared src ∧ plan.Signatures src then
@@ -143,6 +152,9 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
         intro p eq
         cases Except.ok.inj (read.symm.trans eq)
         exact invocations.down,by
+        intro p eq
+        cases Except.ok.inj (read.symm.trans eq)
+        exact loans.down,by
         intro p eq
         cases Except.ok.inj (read.symm.trans eq)
         exact tests.down,by

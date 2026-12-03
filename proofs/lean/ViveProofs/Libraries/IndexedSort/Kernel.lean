@@ -73,15 +73,17 @@ def sortCode (h : Helpers p) : List Instr :=
    .ret true,
    .ret false]
 
-def leafCode (h : Helpers p) : List Instr :=
+def leafBody (scale : String) : List Instr :=
   [.step (.set 4 (.reg 0)) 1 1,
-   .step (.call h.scale.name [] [2] []) 2 7,
+   .step (.call scale [] [2] []) 2 7,
    .step (.set 1 (.reg 2)) 3 3,
    .step (.clear 2) 4 4,
    .step (.bin .shl 3 (.lit 1) (.reg 1)) 5 5,
    .step (.cmp .le (.reg 0) (.reg 3)) 6 7,
    .ret true,
    .ret false]
+
+def leafCode (h : Helpers p) := leafBody h.scale.name
 
 def scaleCode : List Instr :=
   [.step (.set 0 (.lit 4)) 1 1,
@@ -120,9 +122,9 @@ def insertionCode (h : Helpers p) : List Instr :=
    .ret true,
    .ret false]
 
-def creditCode (h : Helpers p) : List Instr :=
+def creditBody (scale : String) : List Instr :=
   [.step (.set 7 (.reg 0)) 1 1,
-   .step (.call h.scale.name [] [3] []) 2 9,
+   .step (.call scale [] [3] []) 2 9,
    .step (.set 2 (.reg 3)) 3 3,
    .step (.clear 3) 4 4,
    .step (.bin .shl 4 (.lit 1) (.reg 2)) 5 5,
@@ -131,6 +133,8 @@ def creditCode (h : Helpers p) : List Instr :=
    .step (.bin .add 1 (.reg 5) (.reg 6)) 8 8,
    .ret true,
    .ret false]
+
+def creditCode (h : Helpers p) := creditBody h.scale.name
 
 def directionCode (h : Helpers p) : List Instr :=
   [.step (.set 6 (.reg 1)) 1 1,
@@ -338,5 +342,18 @@ def kernel? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Kernel
   let heap ← body? h.heap.proc (heapCode h) 7
   let sift ← body? h.sift.proc (siftCode h) 11
   return ⟨h,sort.down,leaf.down,scale.down,insertion.down,credit.down,direction.down,quick.down,partition.down,pivot.down,heap.down,sift.down⟩
+
+/-- The byte-view and resident-slice workers share an insertion threshold
+    and a budget for the initial repair pass. -/
+structure Tuning (p : Checked) where
+  leaf : Target p
+  credit : Target p
+  scale : Target p
+  leaf_ : Body leaf.proc (leafBody scale.name) 4
+  credit_ : Body credit.proc (creditBody scale.name) 6
+  scale_ : Body scale.proc scaleCode 0
+
+def Kernel.tuning (g : Kernel p q) : Tuning p :=
+  ⟨g.h.leaf,g.h.credit,g.h.scale,g.leaf,g.credit,g.scale⟩
 
 end ViveProofs.Libraries.IndexedSort

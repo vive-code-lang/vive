@@ -39,11 +39,10 @@ private theorem empty_focus (c : Context g h code) : focus g .choice = focus h .
   simp only [focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
 
 private theorem focused_test (g : Env) (op : Op) : InspectedOp (focus g op) op = InspectedOp g op := by
-  have same : HasOperands (focus g op) op ∧ Check.Flow.AccessFacts.Guarded (focus g op) op ↔
-      HasOperands g op ∧ Check.Flow.AccessFacts.Guarded g op := by
+  have same : HasOperands (focus g op) op ∧ Check.Flow.AccessFacts.Guarded (focus g op) op ∧ ordinaryOpening (focus g op) op ↔
+      HasOperands g op ∧ Check.Flow.AccessFacts.Guarded g op ∧ ordinaryOpening g op := by
     rw [focused_operands]; rfl
   simp only [InspectedOp,same]
-  rfl
 
 theorem Context.instruction (c : Context g h code) {pc : Nat} (fetch : code[pc]? = some ins) (ok : Local g pt ins) :
     Local h pt ins := by
@@ -113,13 +112,26 @@ theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl p
   rw [←focused_test,←c.focus hit,focused_test]
   exact ops _ _ _ _ hit
 
+private theorem Context.localAt (c : Context g h a.code) (same : unhide a = unhide b)
+    (sites : LocalAt g a labels) : LocalAt h b labels := by
+  have code := congrArg CheckedProc.code same
+  change a.code = b.code at code
+  intro pc pt ins hit fetch
+  have raw := code ▸ fetch
+  exact c.instruction raw (sites _ _ _ hit raw)
+
 theorem Context.locallyTyped (c : Context g h a.code) (same : unhide a = unhide b)
     (ok : LocallyTyped g a) : LocallyTyped h b := by
   obtain ⟨t,rows,sites⟩ := ok
+  exact ⟨t,c.report same rows,c.localAt same sites⟩
+
+theorem Context.recognized (c : Context g h a.code) (same : unhide a = unhide b)
+    (ok : Recognized g a) : Recognized h b := by
+  obtain ⟨t,run,rows,sites⟩ := ok
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
-  refine ⟨t,c.report same rows,fun pc pt ins hit fetch => ?_⟩
-  have raw := code ▸ fetch
-  exact c.instruction raw (sites _ _ _ hit raw)
+  refine ⟨t,?_,c.report same rows,c.localAt same sites⟩
+  rw [←code]
+  exact c.table run
 
 end ViveProofs.Typing.Producer

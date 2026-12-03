@@ -14,6 +14,7 @@ structure Verifier {α : Type} (program : String → Option α) where
   read : (key : String) → Result ({d // program key = some d} × (CheckedProc → Result Hints))
   calls : String → List String
   size : Nat
+  plans : Conventions := Convention.uniform
 
 def Verifier.targets (fn : Surface.CheckedFunction) (resolve : String → Option String) :=
   (fn.exprs.toList.filterMap fun (_,info) => do

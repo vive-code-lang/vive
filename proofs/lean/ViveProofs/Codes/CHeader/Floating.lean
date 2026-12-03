@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Floating.Ambient.Literal
 import ViveProofs.Codes.CHeader.Dyadic
 import ViveProofs.Codes.CHeader.Magnitude
 
@@ -14,12 +15,9 @@ def suffix : Precision → List Char
   | .binary32 => ['f']
   | .binary64 => []
 
-private def unsuffix? (p : Precision) (src : List Char) : Option (List Char) :=
-  match p with
-  | .binary32 => match src.reverse with | 'f'::body => some body.reverse | _ => none
-  | .binary64 => some src
+open Vive.C.Floating.Ambient.Literal (unsuffix?)
 
-private theorem unsuffix_iff : unsuffix? p src = some body ↔ src = body ++ suffix p := by
+theorem unsuffix_iff : unsuffix? p src = some body ↔ src = body ++ suffix p := by
   cases p with
   | binary64 => simp [unsuffix?,suffix]
   | binary32 =>

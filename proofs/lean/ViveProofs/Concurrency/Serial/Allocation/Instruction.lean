@@ -71,7 +71,28 @@ private theorem launch (fit : shape p) (h : Current p a) (site : a.frame.proc.co
 theorem Current.action (fit : shape p) (h : Current p a) (ran : Scheduler.active p {} policy a w = .ok (t,z)) :
     Interference.advance p {} policy (thread a) w.memory = .ok (job t,z.memory) :=
   let pc := getElem?_pos a.frame.proc.code a.frame.pc h.cursor.inside
-  Interference.activePermitted pc (shape.at fit h.member pc).1 h.cursor.permits ran
+  Interference.activePermitted pc (shape.fetch fit h.member pc).1 h.cursor.permits ran
+
+/-- A literal assignment preceding an issue keeps all bank epochs. -/
+private theorem primed (h : Current p a) (site : a.frame.proc.code[a.frame.pc]? = some ins)
+    (future : (prelude a.frame.proc ins).isSome) (ran : Scheduler.active p {} policy a w = .ok (t,z)) :
+    State p t := by
+  unfold prelude at future
+  split at future <;> try contradiction
+  rename_i dst value y n
+  split at future <;> try contradiction
+  rename_i room
+  obtain ⟨i,issued⟩ := Option.isSome_iff_exists.mp future
+  have current : issue a.frame.proc a.frame.pc = none := by simp [issue,hit site,Scheduler.allocation?]
+  have fresh := h.cursor.fresh i (by simp [needed,current,Option.orElse,hit site,prelude,room,issued])
+  have cur : Cursor a.frame.proc y a.banks := by
+    refine ⟨room,fun j ask => ?_⟩
+    simp [needed,issued,Option.orElse] at ask
+    rwa [← ask]
+  simp [Scheduler.active,Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,runOp,readArg,
+    bind,Except.bind,pure,Except.pure] at ran
+  obtain ⟨rfl,_⟩ := ran
+  exact ⟨h.member,cur,h.stack⟩
 
 private theorem direct (fit : shape p) (h : Current p a) (ins : a.frame.proc.code[a.frame.pc]? = some i) (normal : Interference.direct i)
     (ran : Scheduler.active p {} policy a w = .ok (t,z)) : State p t := by
@@ -95,8 +116,10 @@ private theorem direct (fit : shape p) (h : Current p a) (ins : a.frame.proc.cod
   | refused site =>
     exact stayed h.member (permit.edges (shape.at fit h.member site).2).2 h.stack same
   | op site _ =>
-    have edge := permit.edges (shape.at fit h.member site).2
-    exact stayed h.member (by split <;> first | exact edge.1 | exact edge.2) h.stack same
+    rcases (shape.fetch fit h.member site).2 with allowed | setup
+    · have edge := permit.edges allowed
+      exact stayed h.member (by split <;> first | exact edge.1 | exact edge.2) h.stack same
+    · exact primed h site setup ran
   | call site prepared found regular =>
     exact invoke fit h site prepared (by simp [Machine.findProc,Checked.findProc?_eq,found,pure,Except.pure]) regular ran
 

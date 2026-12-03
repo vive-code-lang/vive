@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Rendered.Objects
+import ViveProofs.Renderer.Objects.Compiled
 import ViveProofs.Diagnostics.Debug.Definition
 
 namespace ViveProofs.Renderer.Objects
@@ -34,5 +34,34 @@ theorem exported (cert : Artifact req graph root action) (mem : f ∈ cert.calla
   obtain ⟨c⟩ := cert.captures.site mem flow site
   obtain ⟨text,w,linked,parsed,name,at_⟩ := included c
   exact ⟨c,text,w,cert.emitted,linked,parsed,name,at_,c.exec ok⟩
+
+/-- A composite's parsed declaration occurs in the complete C
+    output, with the exact C-branch assertions for its geometry. -/
+theorem asserted {u : Vive.C.TranslationUnit} (p : ABI.Physical (Vive.C.Objects.Declarations.registry u.declarations) name shape)
+    (composite : Reference.ObjectCodec.composite shape) :
+    ∃ d, ∃ g : Vive.C.Objects.Declarations.Written u.declarations d,
+      Includes g.text u.render ∧ d.name = name ∧ d.geometry = shape.layout ∧
+      g.body.c.mapM (Vive.C.Objects.Declarations.Parser.assertion name false) =
+        some (Vive.C.Objects.Declarations.Parser.metrics shape.layout) := by
+  obtain ⟨d,hit,rfl,layout⟩ := p.header composite
+  obtain ⟨g⟩ := Vive.C.Objects.Declarations.written hit
+  exact ⟨d,g,(joined (List.mem_append_left _ g.source) _).after _,rfl,layout,by rw [←layout]; exact g.tests⟩
+
+/-- The C target step takes only the complete artifact, its symbol
+    and PC label, the physical values and allocations. The parsed
+    declaration table supplies all aggregate layout information. -/
+theorem source (cert : Artifact req graph root action) (mem : f ∈ cert.callable.lowering.workerFrames)
+    (flow : f.proc.reachable = .ok rows) (site : (.step (.object op) y n,pc) ∈ rows)
+    (ok : Operands (Native.ScalarC.homes (cert.callable.lowering.emitter f)) env slots m op) :
+    let l := cert.callable.lowering
+    let sym := l.toModule.symbol f.proc.decl.name
+    ∃ (c : Linked (l.emitter f) cert.product.unit sym pc op y n), ∃ text w,
+      action = .ok cert.product ∧ Includes text cert.product.code ∧
+      Vive.C.Objects.Parser.worker text = some w ∧ w.name = sym ∧ w.fetch (Vive.C.label pc) = some c.tokens ∧
+      Paired policy (Native.ScalarC.homes (l.emitter f)) (Vive.C.label y) (Vive.C.label n) slots m op
+        (Vive.C.Objects.step cert.product.unit sym (Vive.C.label pc) env m.regions) := by
+  obtain ⟨c⟩ := cert.captures.linked mem flow site
+  obtain ⟨text,w,here,parsed,name,block⟩ := included c.toCaptured
+  exact ⟨c,text,w,cert.emitted,here,parsed,name,block,c.exec ok⟩
 
 end ViveProofs.Renderer.Objects

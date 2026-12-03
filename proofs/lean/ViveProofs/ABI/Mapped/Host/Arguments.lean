@@ -52,13 +52,7 @@ private theorem supplies (match_ : Inputs schema space cells i ss xs) (start : N
 
 private theorem input {proc : CheckedProc} (has : (i,t) ∈ inputs proc) :
     ∃ slot, proc.decl.args[i]? = some slot ∧ slot.live ∧ logical slot.ty = some t := by
-  obtain ⟨⟨slot,j⟩,rank,eq⟩ := List.mem_filterMap.mp has
-  change (if slot.live then (logical slot.ty).map (j,·) else none) = some (i,t) at eq
-  split at eq <;> try contradiction
-  rename_i ok
-  obtain ⟨_,ty,same⟩ := Option.map_eq_some'.mp eq
-  cases same
-  exact ⟨slot,List.mem_zipIdx_iff_getElem?.mp rank,ok,ty⟩
+  exact Vive.Core.Native.MappedC.Bodies.select_iff.mp has
 
 theorem transport {p q : CheckedProc} (size : args.size = p.decl.args.length)
     (eq : inputs p = inputs q) (h : Holds schema space m (inputs p) cells (entrySlots p args)) :

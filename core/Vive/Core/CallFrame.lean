@@ -16,11 +16,14 @@ def body? (methods : MethodTable) (d : Proc) (code : Array Instr) : Option (Arra
   if d.nativeLeaf.isSome || d.isMethod || d.linkageOrigin.isSome ||
       (methods.lookup d.name).isSome then none else some code
 
-def bodies (p : Checked) : Bodies :=
-  let byName := Thunk.mk fun _ => p.proceduresByName
-  fun n => do
-    let q ← byName.get[n]?
-    body? p.methods q.decl q.code
+/-- Each traversal shares a lazy index. The partial application captures
+    the thunk before the traversal supplies individual names. -/
+@[macro_inline] def bodies (p : Checked) : Bodies :=
+  lookup p.methods (Thunk.mk fun _ => p.proceduresByName)
+where
+  lookup (methods : MethodTable) (index : Thunk (Std.HashMap String CheckedProc)) (n : String) := do
+    let q ← index.get[n]?
+    body? methods q.decl q.code
 
 /-- Check every occurrence of an actual, including forwarded captures. An
     unrelated window cannot replace the descriptor of a plain formal. -/

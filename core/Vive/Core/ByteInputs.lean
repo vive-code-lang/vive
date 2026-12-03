@@ -10,7 +10,7 @@ abbrev Plan := List (String × List Nat)
 def contains (plan : Plan) (name : String) (i : Nat) : Bool :=
   (plan.lookup name).any (·.contains i)
 
-private def input (s : Slot) :=
+def input (s : Slot) :=
   s.live && s.origins.isNone && (s.ty.isByteView || (s.ty matches .slice _))
 
 def noWrite (i : Nat) (ok : Bool) (op : Op) :=
@@ -29,30 +29,30 @@ open FormalPlan (Edge Rules Summaries accepted prune index_lookup)
 
 /-- An ordinary instruction is checked once. A forwarding call contributes only
     its matching argument positions to the fixed point. -/
-private def localKeeps (i : Nat) : Instr → Bool
+def localKeeps (i : Nat) : Instr → Bool
   | .step (.call ..) .. => true
   | line => retains [] i line
 
-private def edges (i : Nat) : Instr → List Edge
+def edges (i : Nat) : Instr → List Edge
   | .step (.call name _ args _) .. => args.zipIdx.filterMap fun (a,j) =>
       if a == i then some (name,j) else none
   | _ => []
 
-private def collect (i : Nat) : List Instr → List Edge → Option (List Edge)
+def collect (i : Nat) : List Instr → List Edge → Option (List Edge)
   | [], acc => some acc
   | line :: rest, acc =>
     if localKeeps i line then collect i rest (edges i line ++ acc) else none
 
-private def inputAt (proc : CheckedProc) (s : Slot) (i : Nat) :=
+def inputAt (proc : CheckedProc) (s : Slot) (i : Nat) :=
   input s && (match proc.decl.nativeLeaf with | some (.linked w) => w.retained.contains i | _ => true)
 
-private def rules (proc : CheckedProc) : Rules :=
+def rules (proc : CheckedProc) : Rules :=
   let inputs := proc.decl.args.zipIdx.filterMap fun (s,i) => if inputAt proc s i then some i else none
   if inputs.isEmpty then [] else
     let code := proc.code.toList
     inputs.filterMap fun i => (collect i code []).map (i,·)
 
-private def prepare (p : Checked) : Summaries := p.procs.map fun proc => (proc.decl.name,rules proc)
+def prepare (p : Checked) : Summaries := p.procs.map fun proc => (proc.decl.name,rules proc)
 
 abbrev Index := FormalPlan.Index
 abbrev index := FormalPlan.index

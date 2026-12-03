@@ -47,7 +47,7 @@ private def unlabeled : Nat → Tokens → Tokens
     | some (_,rest) => unlabeled n rest
     | none => ts
 
-private def labeled (ts : Tokens) : Option (Block × Tokens) := do
+def labeled (ts : Tokens) : Option (Block × Tokens) := do
   let (b,rest) ← block ts
   return (b,unlabeled rest.length rest)
 

@@ -1,13 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.CoreSyntax.Ebnf.Reference
+import ViveProofs.CoreSyntax.Ebnf.Nominal.Reference
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
 
-private def bodyWords (path : String) : IO (List (List String)) := do
+private def source (path : String) : IO Vive.Source.Module := do
   let m ← IO.ofExcept (CoreSyntax.File.certify (← IO.FS.readFile path) (some path))
-  return m.val.declarations.toList.flatMap (fun d => d.body.toList.map (·.words))
+  return m.val
+
+private def body (m : Vive.Source.Module) := m.declarations.toList.flatMap (fun d => d.body.toList.map (·.words))
+
+private def bodyWords (path : String) : IO (List (List String)) := return body (← source path)
 
 run_cmd
   let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"
@@ -16,14 +20,34 @@ run_cmd
   let some words := lines.find? (·.head? == some "views") | throwError "missing split-view instruction"
   let some _ := Grammar.search reference.rules CoreSyntax.Ebnf.vocabulary (.ref "instruction") words
     | throwError "split-view instruction does not derive from the Core EBNF"
+  let service ← source "../../core/examples/service.vive"
+  for input in ← IO.ofExcept (Vive.Frontend.parseInputs [service]) do
+    for proc in input.procs do
+      if let some frame := proc.frame then discard <| IO.ofExcept (reference.readGrants input.imports frame)
+  let protocol := ((body service).map (Vive.Source.statement · |>.2)).filter fun ws =>
+    let head := ws.headD ""
+    head == "fork" || head.contains '.' && (Vive.Std.Library.resolve (head.splitOn ".").head!).isOk
+  for line in protocol do
+    let some _ := Grammar.search reference.rules CoreSyntax.Ebnf.vocabulary (.ref "instruction") line
+      | throwError "protocol instruction does not derive from the Core EBNF: {line}"
   let path := "../../core/spec/examples/projected-owned-value.vive"
   let packed ← bodyWords path
   let some (_ :: slots) := packed.find? (·.head? == some "locals") | throwError "missing projection locals"
   for word in slots do
     discard <| IO.ofExcept (reference.readSlot {} [] path word)
+  let point := "../../core/spec/examples/host.vive"
+  let host ← IO.ofExcept (CoreSyntax.File.certify (← IO.FS.readFile point) (some point))
+  let nominal ← IO.ofExcept (reference.readNominals [host.val])
   let fieldPath := "../../core/spec/examples/named-byte-fields.vive"
   let some first := (← IO.FS.lines fieldPath)[0]? | throwError "missing bytefields declaration"
   let layout ← IO.ofExcept (reference.readByteFields first)
   let schema := "../../core/spec/examples/structural-frame.vive"
   let frames ← IO.ofExcept (reference.readFrames (← IO.FS.readFile schema) (some schema))
-  IO.println s!"Checked named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
+  let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
+  let m ← IO.ofExcept (CoreSyntax.File.certify (← IO.FS.readFile pair) (some pair))
+  let heads := m.val.declarations
+  let some method := heads.find? (CoreSyntax.Ebnf.methodStart ·.header.words) | throwError "missing method"
+  let some binding := heads.find? (·.header.words.head? == some "bind") | throwError "missing binding"
+  discard <| IO.ofExcept (reference.readMethod method)
+  discard <| IO.ofExcept (reference.readBinding {} pair (Vive.Frontend.locatedLine pair binding.header))
+  IO.println s!"Checked nominal headers ({nominal.val.length}), method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."

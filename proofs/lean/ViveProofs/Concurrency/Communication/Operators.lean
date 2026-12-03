@@ -13,26 +13,13 @@ open Exchanges (At separate)
 open Waiting.Network (Reader pub)
 open Authority (Store runtime event resolve)
 open Vive.Standard (Local)
-
-def normalized : Vive.Standard.Op → Vive.Standard.Op
-  | .inl (.channel op) => .inl (.channel (FIFO.shape op))
-  | op => op
+export Vive.Core.Reference.Interleaving.Agreement.Operators (normalized rule pair)
 
 theorem normalized.resolved (h : resolve slots op = .ok cmd) : normalized cmd = normalized (Typing.authority op) := by
   cases op <;> try {cases h; rfl}
   obtain ⟨_,_,done⟩ := Result.bind_ok h
   cases done
   rfl
-
-private def rule (g : Vive.Publish.Raw 3) (s t : Reader) : Vive.Standard.Op → Vive.Standard.Op → Bool
-  | .inl (.channel l),.inl (.channel r) => FIFO.eligible l r
-  | .inl _,.inl _ => false
-  | .inr (.inl l),.inr (.inl r) => Exchanges.check pub l r 1 s t g
-  | .inr (.inr _),.inr (.inr _) => false
-  | _,_ => true
-
-def pair (g : Vive.Publish.Raw 3) (s t : Reader) (l r : Vive.Standard.Op) :=
-  rule g s t (normalized l) (normalized r)
 
 private theorem stream {s t : Vive.LinkProgram.Local} {g : Vive.LinkProgram.Shared} {e : Vive.LinkProgram.Event}
     (rule : FIFO.eligible x y) : At (Vive.LinkProgram.runtime 1) (.channel x) (.channel y) e s t g := by

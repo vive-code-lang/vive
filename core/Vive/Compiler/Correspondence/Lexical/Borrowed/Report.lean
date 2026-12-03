@@ -9,7 +9,19 @@ open Core
 
 def Borrowed.nominalReport (catalog : Catalog) (input graph : Checked) (named : Selection.Names) (q : CheckedProc) :
     Option JsonOutput.Value := do
-  let _ ← (Borrowed.certifyClient catalog input graph named q.decl.name (nominal := true)).toOption
+  let format := (Borrowed.plans catalog q.decl.name).encoding
+  let _ ← (Borrowed.certifyClient catalog input graph named q.decl.name (nominal := true) (encoding := format)).toOption
+  if format matches .split _ then
+    let report := ProofReport.proved
+      ["Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate.projected_iff",
+       "Vive.Compiler.Correspondence.Lexical.Split.tag",
+       "Vive.Compiler.Correspondence.Lexical.Encoding.unique"]
+      ["Each finite result of the resolved lexical body agrees with the selected worker and its complete final memory",
+       "The ordinary exit identifies the declared constructor. Its prepared payload places, in field order, reconstruct the full logical packet with its tag and inactive padding. Unused output places are vacant",
+       "Callers re-establish the callee's required input shapes and recover its projected results"]
+      ["Retained lexical declarations, projection clauses and named provider statements",
+       "Initial words satisfying the root's nominal parameter shapes, views with declared storage media and vacant outputs"]
+    return ProofReport.withField report "direction" (JsonOutput.encode "equivalence")
   let report := ProofReport.proved
     ["Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate.nominal_iff",
      "Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate.nominal_backward",

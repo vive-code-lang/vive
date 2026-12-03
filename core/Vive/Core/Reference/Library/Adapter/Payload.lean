@@ -42,6 +42,32 @@ def Fields.values (e : Env W V) : Fields W V → List Value
   | .cons x xs => x.value e :: xs.values e
 end
 
+mutual
+def Payload.inert : Payload W V → Bool
+  | .atom _ => false
+  | .word _ | .ref _ => true
+  | .record fs => fs.inert
+
+def Fields.inert : Fields W V → Bool
+  | .nil => true
+  | .cons h t => h.inert && t.inert
+end
+
+mutual
+theorem Payload.discard (e : Env W V) (p : Payload W V) (known : p.inert) : release (p.value e) m = m := by
+  cases p with
+  | atom _ => contradiction
+  | word _ | ref _ => simp [Payload.value,release]
+  | record fs => simp only [Payload.value,release,Fields.discard e fs known]
+
+theorem Fields.discard (e : Env W V) (fs : Fields W V) (known : fs.inert) : (fs.values e).foldr release m = m := by
+  cases fs with
+  | nil => rfl
+  | cons h t =>
+    obtain ⟨left,right⟩ := Bool.and_eq_true_iff.mp known
+    simp only [Fields.values,List.foldr_cons,Fields.discard e t right,Payload.discard e h left]
+end
+
 theorem Fields.mapped (e : Env W V) : (fs : Fields W V) → fs.values e = fs.list.map (Payload.value e)
   | .nil => rfl
   | .cons h t => congrArg (h.value e :: ·) (Fields.mapped e t)

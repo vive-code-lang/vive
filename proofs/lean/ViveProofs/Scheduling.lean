@@ -4,6 +4,10 @@ import ViveProofs.Scheduling.Scope.Usage.Source
 import ViveProofs.Scheduling.Workers
 import ViveProofs.Scheduling.Admission
 import ViveProofs.Scheduling.Lexical.Source
+import ViveProofs.Scheduling.Lexical.Host.Owned.Observed
+import ViveProofs.Scheduling.Lexical.Host.Client
+import ViveProofs.Scheduling.Lexical.Host.Cost
+import ViveProofs.Scheduling.Lexical.Host.Guards.Linked
 import ViveProofs.Scheduling.Fault
 import Vive.Compiler.Correspondence.Scheduling
 import Vive.Compiler.Correspondence.Tasks.History

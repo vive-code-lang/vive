@@ -7,7 +7,7 @@ import Vive.Core.Native.BoundsProof
     the selected export to this invocation with its actual windows. -/
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group Optimizer
-variable {p : Checked} {unit : C.TranslationUnit} {im : Image p root sym unit}
+variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Image p root sym unit cfg}
 variable {f : Member p unit.definitions} {pc : Nat} {policy : RunPolicy}
 variable (cur : Current im notes policy scope m f start pc s c)
 variable (stack : Stack im notes policy scope m f start ks ls)
@@ -15,8 +15,9 @@ variable (stack : Stack im notes policy scope m f start ks ls)
 include stack in
 theorem arrival : ∃ initial, Provider.Arrival p policy grant im.proc initial f.proc start := by
   induction stack with
-  | root => exact ⟨_,.root⟩
-  | push b site before prep _ ih =>
+  | root form => rw [form.proc]; exact ⟨_,.root⟩
+  | push b site before prep _ form ih =>
+    rw [form.proc]
     obtain ⟨initial,arrived⟩ := ih
     exact ⟨initial,.called arrived (.lift before.history) .current site prep (source _)⟩
 
@@ -54,7 +55,7 @@ private theorem someFact {opt : Option α} (h : opt.any test_) : ∃ x, opt = so
 variable (plan : AccessPlan p root f.proc)
 
 include cur stack in
-theorem positioned (hit : plan.position pc op) : Positioned s op := by
+private theorem originalPosition (hit : plan.position pc op) : Positioned s op := by
   intro i idx width v x addr seen read
   simp only [AccessPlan.position,addr,Option.any_some,Bool.or_eq_true,Bool.and_eq_true] at hit
   have memory_ := byteStorage seen
@@ -78,6 +79,26 @@ theorem positioned (hit : plan.position pc op) : Positioned s op := by
       simpa [GapPlan.values,Range.seen read,GapPlan.extent,length,Except.toOption] using
         plan.gaps.get.gap_on_visit cur.history.toRaw (show plan.gaps.get.proveGap pc (.extent i) (.word j) width = true from gap)
 
+include cur stack in
+theorem positioned (hit : plan.positionAt pc op f.gates) : Positioned s op := by
+  rcases Bool.or_eq_true_iff.mp hit with h | h
+  · exact originalPosition cur stack plan h
+  intro i idx width v x addr seen read
+  simp only [addr,Option.any_some,Bool.and_eq_true,beq_iff_eq] at h
+  let ranges := plan.ranges.get
+  have pass (ok : ranges.guards.all f.gates.contains) : ranges.guardsHold start := by
+    intro test_ listed
+    have member : test_ ∈ f.gates := List.contains_iff_mem.mp (List.all_eq_true.mp ok test_ listed)
+    exact of_decide_eq_true (List.all_eq_true.mp cur.gates test_ member)
+  have inside := ranges.reference_bound pass cur.history.toRaw h.2 read
+  have size : Range.extent s i = v.length := by
+    obtain ⟨w,live,ok⟩ := Result.bind_ok seen
+    cases w <;> try contradiction
+    cases Except.ok.inj ok
+    simp [Range.extent,OwnerHeaders.header,OwnerHeaders.tag,live,Except.toOption]
+  rw [h.1,←size]
+  exact inside
+
 include cur in
 theorem narrow (hit : plan.fits pc op) : Narrow s op := by
   unfold Narrow
@@ -88,7 +109,7 @@ theorem narrow (hit : plan.fits pc op) : Narrow s op := by
   · trivial
 
 include cur stack in
-theorem guarded (h : permitted plan pc f.worker.vars op y n cond_ t) (ran : runOp policy s m op = .ok effect) :
+theorem guarded (h : permitted plan pc f.worker.vars op y n cond_ t f.gates) (ran : runOp policy s m op = .ok effect) :
     Follows (.byte cond_ t) f.worker.vars m c y n effect :=
   testedByte cur.storage h.1 h.2.1 h.2.2.1 (fun omitted => positioned cur stack plan (h.2.2.2.1 omitted))
     (fun omitted => narrow cur plan (h.2.2.2.2 omitted)) ran

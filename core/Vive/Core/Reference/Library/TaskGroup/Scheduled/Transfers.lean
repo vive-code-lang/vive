@@ -38,8 +38,8 @@ private theorem round_ {r : Request} (more : r.more) (task : Computed f policy r
 
 theorem LaneLog.transfers (run : LaneLog f id policy pool log) : Transfers f id policy pool [] log [.stopped] := by
   induction run with
-  | done skip => exact end_ skip
-  | work more task _ ih => exact (round_ more task).append ih
+  | done _ skip => exact end_ skip
+  | work _ more task _ ih => exact (round_ more task).append ih
 
 private theorem pair : Transfers f id policy pool [] (retain id) [.pair] :=
   Changes.head .share (Changes.head .clone (.nil (by simp)))

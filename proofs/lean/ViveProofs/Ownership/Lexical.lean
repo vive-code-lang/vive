@@ -2,7 +2,7 @@
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Verifier
 
 /-!
-# Lexical derivations for owners and host views
+# Lexical derivations for owners, host views and framed calls
 
 `Lexical.Owned.program` reads the retained value definitions under
 their selected names. `program_authored` identifies each original
@@ -11,7 +11,12 @@ cleanup over the supplied inputs, vacant extra cells and ordered
 replies. `Effects` interprets every authored helper recursively and
 applies each release to the current memory. Calls across the source
 boundary use the actual selected worker or native provider. This
-includes an explicit Core provider and any generated adapter.
+includes an explicit Core provider and any generated adapter. In
+`typed_modules/places.vive`, the lexical body of `run` invokes the
+framed `project` worker. In `typed_modules/reader.vive`, `read`
+evaluates the imported `round_trip` call through its selected
+adapter before the subtraction and the `Digit` check. In both cases
+the supplied transition includes the physical helper’s memory effects.
 
 The `sourceLexical` report gives the direction `referenceToSource`
 when a completed serial Reference invocation has this derivation.
@@ -21,8 +26,11 @@ entry occupancy. A native leaf meets `Typed.Reply`, its declared
 completion and resulting role shapes. For the closed oracle this
 premise follows from `Provider.closed_supplies`. The reader checks
 the selected graph's typing and all implementation conditions of
-`Typed.prefix_typed`. In particular a temporary word removed by
-the compiler has its declared physical representation.
+`Typed.prefix_typed`. In particular a discarded word or borrowed
+byte-window descriptor has its declared physical representation.
+Its disposal leaves the memory intact. `Available.inert` gives this
+property at every reached caller frame. Opening a stored variant
+inside a loop uses the vacant field slots certified on every backedge.
 
 A captured host record supplies its fields by declared position.
 A checked index into a captured host slice uses its original bounds.
@@ -31,6 +39,8 @@ field, including a helper call used to calculate the position.
 `Effects.textDecision` identifies the text views at a comparison and
 its response in the current memory. `Marked.equalText_iff` gives
 equality of their byte ranges, including views in different regions.
+`Marked.compareTextRun` reconstructs the physical comparison from
+those ranges and preserves the entire memory and slot vector.
 Unsigned division checks the divisor. A shift checks the count,
 and a left shift checks whether the result fits the word.
 
@@ -41,10 +51,40 @@ public part of each earlier reply. A source helper runs recursively.
 External calls use their supplied response. The visible result lanes
 of a value definition start after its parameter lanes. Their full
 width comes from the source result type, as stated by
-`Exact.Certificate.projection`.
+`Exact.Certificate.projection`. The same public reply includes each
+nominal view or edit grant in its original position. The lexical
+state retains the current grant at the binding site through an
+ordinary return or cleanup, as checked by `Exact.granted_value`.
+
+A loop captures its lexical bindings in order. `Exact.Seeks` carries
+them across any finite sequence of backedges and consumes earlier
+replies in order. `Exact.canonical_handoff` identifies the current
+operand of every binding in the next visit. `Exact.captured` and
+`Exact.visits` justify the physical placements the checker proposes
+for those values. Each round includes the current grants at its exits.
+`Marked.WordReturn.CheckedAt.bounded` proves a result ceiling from
+literal assignments on every edge into a successful return. A nested
+count can use that ceiling when an acquiring helper supplies its
+endpoint after settling its own resources.
+
+For successive matches `Marked.Series.pieces_exact` identifies the
+sequence of authored statements. `Exact.Joins.sequence` introduces a
+fresh lexical phase for each piece. Its input vector has the current
+values of the named formals in declaration order. `Exact.Joins.join`
+composes the path to that boundary with the proof of its tail. All
+earlier branches reaching the same join share the tail proof.
 
 `Certificate.equivalence` checks the stronger protocol for the whole
-family. A rank decreases on the intervening silent transitions.
+family. `Exact.progress` checks accessibility of the intervening
+silent transitions. At a loop head, `Exact.Progress.Counter.decreases`
+uses the strict upper-bound test and an exact increment at the
+backedge. The increment advances the index in natural numbers. A
+static rank decreases on every remaining silent edge. Settling an
+outer loop may discharge a continuation of its inner loop.
+`Exact.exhaustive_passes` discharges the self-edge at a final variant
+test when every other tag was excluded along the chain of failed
+tests leading to this location. The active tag
+belongs to the declared alternatives by physical slot typing.
 `Exact.Member.locate` finds the physical request or return matching
 the next source action. `Exact.Certificate.emits_iff` equates
 `Exact.Produces` with the existence of a serial Reference return with

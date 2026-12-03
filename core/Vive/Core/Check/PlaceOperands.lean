@@ -124,7 +124,11 @@ def operation (records : List Record) (d : Proc) (line : Line) (b : Builder) : R
     return (state,n :: names)
   return (b,{line with content := cmd :: names.reverse})
 
-def finish (d : Proc) (b : Builder) (matchResults : Std.HashSet String) (lines : Array Line) : Proc := Id.run do
+structure Expansion where
+  decl : Proc
+  added : List Slot
+
+def finish (d : Proc) (b : Builder) (lines : Array Line) : Expansion := Id.run do
   let normalized := if b.plan.products.isEmpty then lines else lines.map fun l => Id.run do
     let op :: name :: root :: fields := l.words | return l
     unless op == "read.place" || op == "borrow.place" do return l
@@ -136,10 +140,8 @@ def finish (d : Proc) (b : Builder) (matchResults : Std.HashSet String) (lines :
       base := child
       tail := tail.drop 1
     return {l with content := [op,name,base] ++ tail}
-  let locals := if matchResults.isEmpty then d.locals else d.locals.zipIdx.map fun (s,i) =>
-    if matchResults.contains s.name then b.slots[d.args.length+i]! else s
-  let extra := b.slots.extract d.slots.length b.slots.size
-  return {d with locals := locals ++ extra.toList, body := normalized}
+  let added := (b.slots.extract d.slots.length b.slots.size).toList
+  return ⟨{d with locals := d.locals ++ added, body := normalized}, added⟩
 
 private structure Transfer where
   parent : Nat

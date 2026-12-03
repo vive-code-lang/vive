@@ -11,9 +11,16 @@ private def proved (both : Bool) : Value :=
   let extra := if both then
     ["Vive.Compiler.Correspondence.Lexical.Owned.Exact.Certificate.emits_iff",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Certificate.projection",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.exhaustive_passes",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.granted_value",
+     "Vive.Compiler.Correspondence.Marked.compareTextRun",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.canonical_handoff",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.visits",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Joins.join",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Progress.Counter.decreases",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Member.locate"] else []
   let result := if both then
-    "A finite lexical result or refusal exists exactly when the selected Reference worker returns the same outcome, every declared result lane, final memory and provider state"
+    "A finite lexical result or refusal exists exactly when the selected Reference worker returns the same outcome, every declared result lane, current nominal view and edit grants, final memory and provider state"
     else "Each ordinary serial Reference return has a lexical source derivation with the same outcome, prescribed result values, final memory and provider state"
   let proof := ProofReport.proved
     (extra ++ ["Vive.Compiler.Correspondence.Lexical.Owned.Certificate.backward",
@@ -24,7 +31,7 @@ private def proved (both : Bool) : Value :=
      "Vive.Compiler.Correspondence.Lexical.Owned.Effects.textDecision"])
     [result,
      "Every selected authored value helper has its own lexical derivation, recursively, with its actual arguments. The branch and cleanup decisions follow its replies",
-     "A direct release applies the resource’s disposal to the current memory. Removing a temporary word preserves the memory",
+     "A direct release applies the resource’s disposal to the current memory. Removing a temporary word or borrowed byte view preserves the memory",
      "Calls across the source boundary use the actual transition of a selected Core worker or native provider"]
     ["Retained resolved value declarations, their layouts and provider signatures",
      "Inputs have the declared shapes and entry occupancy. Native replies meet their declared exit and payload contracts"]
@@ -35,11 +42,11 @@ private def hostInputs (p : Checked) :=
 
 def fallback (catalog : Catalog) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (types : ProofReport.TypeProof graph q.decl.name) (original : String) : Value :=
-  if hostInputs graph || Marked.hasOwners catalog named graph then
-    match certifyProgram catalog graph named q.decl.name types with
-    | .ok cert => proved (Exact.upgrade cert).isOk
-    | .error why => ProofReport.unsupportedAt q.decl.name (some q.decl) none why
-  else ProofReport.unsupportedAt q.decl.name (some q.decl) none original
+  match certifyProgram catalog graph named q.decl.name types with
+  | .ok cert => proved (Exact.upgrade cert).isOk
+  | .error why =>
+    let reason := if hostInputs graph || Marked.hasOwners catalog named graph then why else original
+    ProofReport.unsupportedAt q.decl.name (some q.decl) none reason
 
 end Vive.Compiler.Correspondence.Lexical.Owned
 

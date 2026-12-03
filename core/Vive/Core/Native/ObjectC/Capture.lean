@@ -18,7 +18,7 @@ structure Captured (e : Emitter) (definitions : List String) (symbol : String) (
 variable {e : Emitter} {definitions : List String} {symbol : String}
 variable {pc : Nat} {op : Op} {y n : Nat}
 
-private theorem uniqueIndex (t : Index definitions) :
+theorem uniqueIndex (t : Index definitions) :
     t.get C.Scalar.Worker.name sym = C.Objects.locate definitions sym := by
   unfold C.Objects.locate
   rw [t.first,(C.Objects.prepare definitions).first]

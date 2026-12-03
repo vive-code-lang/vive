@@ -46,7 +46,8 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
     let n ← word v
     let ports := (← readResult (interface c)).ports
     let work := block c body.toList
-    loopCount ports name n (Surface.Lowering.writes body) work (iterations bound 0 n name work)
+    let direct := iterations bound 0 n name work
+    if singlePass body then direct else loopCount ports name n (Surface.Lowering.writes body) work direct
   | .assignField n name e =>
     let value ← eval c e
     assign n.text (← setField c.types name.text (← lookup n.text) value)
@@ -87,14 +88,15 @@ structure Procedure where
   ports : Ports
   script : Script
 
-def read (c : Expression.Source) (records : List Record := []) (counts : Counts := .expanded) : Result Procedure := do
+def read (c : Expression.Source) (records : List Record := []) (counts : Counts := .expanded)
+    (interpret : Ports → Nat → Script → Protocol := Script.protocol) : Result Procedure := do
   let .function fn := c.fn.decl.value | throw "requires a function"
   let .statements stmts := fn.body | throw "requires a statement body"
   let frame ← interface c
   let body := do
     entry c frame
     block c stmts.toList
-  return ⟨frame.ports, body.run {records,counts} (fun _ _ => .unsupported "body without return")⟩
+  return ⟨frame.ports, body.run {records,counts,interpret} (fun _ _ => .unsupported "body without return")⟩
 
 structure Certificate (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) where
   body : Procedure

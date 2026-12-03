@@ -28,6 +28,20 @@ def lookup (m : Interface) (name : String) : Slot := (m.members[name]?,m.forward
 
 def Stored (m : Interface) (e : Entry) := e.name ∈ m.order ∧ lookup m e.name = e.slot
 
+def Canonical (m : Interface) := ∀ (k v : String), m.core[k]? = some v → v = memberName m.package m.name k
+
+def PrivateFinalizers (m : Interface) :=
+  ∀ name ∈ m.privateFinalizers, ∃ f, m.members[name]? = some f ∧ f.public = false
+
+def NamesValid (m : Interface) := Canonical m ∧ PrivateFinalizers m
+
+theorem NamesValid.visible (valid : NamesValid m) {n : String} (hit : m.members[n]? = some f) (pub : f.public) :
+    n ∉ m.privateFinalizers := by
+  intro hidden
+  obtain ⟨g,member,private_⟩ := valid.2 n hidden
+  cases Option.some.inj (hit.symm.trans member)
+  cases private_.symm.trans pub
+
 structure Extends (m : Interface) (xs : List Entry) (out : Interface) : Prop where
   address : (out.package,out.name) = (m.package,m.name)
   order : out.order.toList = m.order.toList ++ xs.map Entry.name
@@ -35,12 +49,13 @@ structure Extends (m : Interface) (xs : List Entry) (out : Interface) : Prop whe
   fresh : ∀ e ∈ xs, lookup m e.name = (none,none)
   read : ∀ e ∈ xs, lookup out e.name = e.slot
   keep : ∀ k ∉ xs.map Entry.name, lookup out k = lookup m k
+  physical : NamesValid m → NamesValid out
 
 theorem untouched (addr : (out.package,out.name) = (m.package,m.name)) (order : out.order = m.order)
-    (keys : ∀ k, lookup out k = lookup m k) : Extends m [] out :=
-  ⟨addr,by simp [order],by simp,by simp,by simp,by simp [keys]⟩
+    (keys : ∀ k, lookup out k = lookup m k) (phys : NamesValid m → NamesValid out) : Extends m [] out :=
+  ⟨addr,by simp [order],by simp,by simp,by simp,by simp [keys],phys⟩
 
-theorem Extends.refl (m) : Extends m [] m := untouched rfl rfl (fun _ => rfl)
+theorem Extends.refl (m) : Extends m [] m := untouched rfl rfl (fun _ => rfl) id
 
 theorem Extends.separate (h : Extends m xs out) (read : lookup out k = (none,none)) : k ∉ xs.map Entry.name := by
   rintro mem
@@ -53,7 +68,7 @@ theorem Extends.available (h : Extends m xs out) (occupied : lookup m k ≠ (non
   exact occupied (h.fresh e seen)
 
 theorem Extends.append (p : Extends m xs mid) (q : Extends mid ys out) : Extends m (xs++ys) out := by
-  refine ⟨q.address.trans p.address,by simp [q.order,p.order],?_,?_,?_,?_⟩
+  refine ⟨q.address.trans p.address,by simp [q.order,p.order],?_,?_,?_,?_,q.physical ∘ p.physical⟩
   · rw [List.map_append,List.Nodup,List.pairwise_append]
     refine ⟨p.distinct,q.distinct,?_⟩
     rintro _ a _ b rfl
@@ -107,9 +122,17 @@ theorem Extends.member (h : Extends m xs out) :
     · exact hit
     · exact (listed (List.mem_map.mpr ⟨.member _,mem,eq⟩)).elim
 
+private theorem add (m : Interface) (f : Member) (fresh : m.members[f.name.text]? = none) (valid : NamesValid m) :
+    NamesValid {m with members := m.members.insert f.name.text f,order := m.order.push f.name.text} := by
+  refine ⟨valid.1,?_⟩
+  intro k mem
+  obtain ⟨g,hit,private_⟩ := valid.2 k mem
+  have diff : f.name.text ≠ k := by intro eq; rw [eq,hit] at fresh; cases fresh
+  exact ⟨g,by simp [HashMap.getElem?_insert,diff,hit],private_⟩
+
 theorem inserted (run : Interface.insertMember m f = .ok out) : Extends m [.member f] out := by
   obtain ⟨missing,other,_,rfl⟩ := Signatures.Loading.inserted run
-  refine ⟨rfl,by simp [Entry.name],by simp,?_,?_,?_⟩
+  refine ⟨rfl,by simp [Entry.name],by simp,?_,?_,?_,add m f missing⟩
   · simp [lookup,Entry.name] at missing other ⊢; exact ⟨missing,other⟩
   · simp [lookup,Entry.name,Entry.slot,other]
   · intro k off
@@ -119,7 +142,7 @@ theorem inserted (run : Interface.insertMember m f = .ok out) : Extends m [.memb
 theorem forwarded (m : Interface) (d : Decl) (fresh : (m.members.contains d.name.text || m.forwards.contains d.name.text) ≠ true) :
     Extends m [.alias d] {m with order := m.order.push d.name.text, forwards := m.forwards.insert d.name.text d} := by
   simp [HashMap.contains_eq_isSome_getElem?] at fresh
-  refine ⟨rfl,by simp [Entry.name],by simp,?_,?_,?_⟩
+  refine ⟨rfl,by simp [Entry.name],by simp,?_,?_,?_,id⟩
   · simp [lookup,Entry.name,fresh]
   · simp [lookup,Entry.name,Entry.slot,fresh]
   · intro k off

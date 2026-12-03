@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Confluence.Projection
 import Vive.Core.RepeatedStoreBounds
+import Vive.Core.Reference.Interleaving.Bridge.Arms
 
 /-! Instructions whose decision and result slots depend only on the
     current frame. Byte stores also issue a write to the shared store.
@@ -8,16 +9,7 @@ import Vive.Core.RepeatedStoreBounds
 namespace ViveProofs.Concurrency.Confluence
 open Vive.Core Reference
 
-def plain : Op → Bool
-  | .boolEq .. | .scalar .. | .set .. | .countZeros .. | .bin .. | .divmod .. | .cmp .. | .lookup .. | .select ..
-  | .move .. | .inject .. | .caseOf .. | .openWindow .. | .pack .. | .unpack .. | .store .. | .load ..
-  | .octetLoad .. | .octetFind .. | .openSpan .. | .openSlice .. | .borrow .. | .borrowCell .. | .clear ..
-  | .endLoans .. | .len .. | .capacity ..
-  | .compactOpen .. | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast ..
-  | .put .. | .take .. | .exchange .. | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin ..
-  | .copyFromSlice .. | .appendSlice .. | .sfind .. | .smask .. | .scap .. | .slen .. | .shas .. | .sput ..
-  | .exchangeField .. | .stake .. | .srotate .. | .smoveWithin .. | .smove .. => true
-  | _ => false
+export Vive.Core.Reference.Interleaving.Bridge.Arms (plain)
 
 private def LocalEffect (f : Memory → Result Effect) :=
   ∀ m n, f m = (f n).map fun result => {result with mem := m}

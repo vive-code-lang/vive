@@ -65,6 +65,7 @@ structure ProductMove where
   pack : Bool
   object : Nat
   fields : List Nat
+  first : Nat
   deriving DecidableEq, Repr
 
 inductive Block where

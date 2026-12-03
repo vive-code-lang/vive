@@ -37,6 +37,8 @@ effects on each side of its call to a supplied worker.
 `Aggregates.inspect` checks automatically stored word records and
 resources in a worker group. `Aggregates.agreement` includes the
 ordered transfers of member values through helper calls.
+`Aggregates.Providers.source_to_c` and `c_to_source` include the final
+state of every synchronous word service and the optimizer link.
 `Mapped.Bodies.certifyFiles` attaches the parsed worker and each
 called helper. `Mapped.Bodies.packet_iff` equates the entire public
 reply with the selected Reference result at each budget, under the

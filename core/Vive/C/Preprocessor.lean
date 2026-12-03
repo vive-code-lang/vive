@@ -35,7 +35,7 @@ private def strip : List Char → Mode → List Char → Option (List Char)
 
 private def bit (v : Bool) : Token := .number (if v then 1 else 0)
 
-private def conditions (p : Settings) (defs : Defines) : Tokens → Option Tokens
+def conditions (p : Settings) (defs : Defines) : Tokens → Option Tokens
   | [] => some []
   | .name "defined" :: .symbol "(" :: .name key :: .symbol ")" :: ts
   | .name "defined" :: .name key :: ts => do return bit (defs.lookup key).isSome :: (← conditions p defs ts)
@@ -62,7 +62,7 @@ private def conditions (p : Settings) (defs : Defines) : Tokens → Option Token
     return .symbol s :: (← conditions p defs ts)
   | _ => none
 
-private def test (p : Settings) (defs : Defines) (expr : String) : Option Bool := do
+def test (p : Settings) (defs : Defines) (expr : String) : Option Bool := do
   let ts ← conditions p defs (← Scalar.Lexer.tokenize expr)
   let (e, []) ← Scalar.Parser.expression {} ts | none
   return (← e.eval (fun _ => none)).val != 0

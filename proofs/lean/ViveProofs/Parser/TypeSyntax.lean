@@ -20,8 +20,8 @@ private def resultShape := ref "path" ⋅ literal "[" ⋅ ref "type" ⋅ literal
 def typeShapes : Rules := [
   ("path", pathShape), ("type", ref "path"), ("type", hostShape), ("type", resultShape)]
 
-private theorem Fields.grammar (h : Fields s xs t) (plain : PlainNames s) :
-    Syntax g (many field) s t := by
+theorem Fields.grammar (h : Fields s xs t) (plain : PlainNames s) :
+    Syntax g (many (literal "." ⋅ Rule.token "IDENT")) s t := by
   induction h with
   | stop => exact .none
   | cons dot name _ ih =>

@@ -4,6 +4,7 @@ import ViveProofs.Libraries.Authored
 import ViveProofs.Libraries.SearchWindow
 import ViveProofs.Libraries.IndexedSort
 import ViveProofs.Libraries.StructuralKeys
+import ViveProofs.Libraries.Resident
 
 /-!
 # Functional specifications of authored libraries

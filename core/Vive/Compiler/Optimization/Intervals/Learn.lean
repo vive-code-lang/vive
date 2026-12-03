@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Intervals.Row
+import Vive.Core.CopyBytes.Fields
 
 /-! Word writes and refinements of operands on each comparison edge.
     For an aliased divmod destination, the second write is visible. -/
@@ -9,25 +10,49 @@ open SSA.WordFacts (Known Matches binKnown divKnown)
 open IR (WordRelation)
 variable {s : Slots} {fs : Row} {a b : Arg} {x y : UInt64}
 
+/-- Propagate a comparison edge using the opposite operand's relevant bound. -/
+def narrow (base other : Known) : WordRelation → Known
+  | .equal => (base.refine .atLeast other.low).refine .atMost other.high
+  | .different => if other.low == other.high then base.refine .different other.low else base
+  | .less => base.refine .less other.high
+  | .atMost => base.refine .atMost other.high
+  | .greater => base.refine .greater other.low
+  | .atLeast => base.refine .atLeast other.low
+
+theorem narrowed (h : Matches base x) (k : Matches other y) (r : WordRelation)
+    (edge : r.holds x.toNat y.toNat) : Matches (narrow base other r) x := by
+  have lo : other.low.toNat ≤ y.toNat := k.lower
+  have hi : y.toNat ≤ other.high.toNat := k.upper
+  cases r
+  case equal =>
+    apply SSA.WordFacts.refine_
+    · apply SSA.WordFacts.refine_ h
+      simp only [WordRelation.holds] at edge ⊢
+      omega
+    · simp only [WordRelation.holds] at edge ⊢
+      omega
+  case different =>
+    simp only [narrow]
+    split
+    · rename_i same
+      rw [SSA.WordFacts.exact_of_eq k (beq_iff_eq.mp same)] at edge
+      exact SSA.WordFacts.refine_ h _ edge
+    · exact h
+  all_goals
+    apply SSA.WordFacts.refine_ h
+    simp only [WordRelation.holds] at edge ⊢
+    omega
+
 def restrict (row : Row) (r : WordRelation) (subject other : Arg) : Row :=
   match subject with
   | .lit _ => []
-  | .reg i =>
-    let k := bound row other
-    if k.low == k.high then [(i,(bound row subject).refine r k.low)] else []
+  | .reg i => [(i,narrow (bound row subject) (bound row other) r)]
 
 theorem restricted (p : Holds fs s) (rel : WordRelation) (a_ : readArg s a = .ok x) (b_ : readArg s b = .ok y)
     (test : rel.holds x.toNat y.toNat) : Holds (restrict fs rel a b) s := by
   cases a with
   | lit => exact empty _
-  | reg i =>
-    simp only [restrict]
-    split
-    · rename_i same
-      have eq := SSA.WordFacts.exact_of_eq (p.read b_) (beq_iff_eq.mp same)
-      rw [←eq]
-      exact one (SSA.WordFacts.refine_ (p.read a_) rel test) (fun _ v => Except.ok.inj (v.symm.trans a_))
-    · exact empty _
+  | reg i => exact one (narrowed (p.read a_) (p.read b_) rel test) (fun _ v => Except.ok.inj (v.symm.trans a_))
 
 def select (row : Row) (c : Cmp) (a b l r : Arg) :=
   match choose row c a b with
@@ -44,10 +69,24 @@ private theorem selected {c : Cmp} (h : Holds fs s) (a_ : readArg s a = .ok x) (
   · rw [h.choose use_ a_ b_] at got
     exact h.read got
 
+def count (side : BitEnd) (k : Known) :=
+  if k.low == k.high then SSA.WordFacts.literal (side.count k.low) else SSA.WordFacts.interval 0 64
+
+theorem counted (side : BitEnd) (p : Matches k x) : Matches (count side k) (side.count x) := by
+  unfold count
+  split
+  · rename_i eq
+    rw [SSA.WordFacts.exact_of_eq p (beq_iff_eq.mp eq)]
+    exact SSA.WordFacts.exact_value _
+  · exact SSA.WordFacts.within UInt64.zero_le (side.count_le x)
+
 def learn (fs : Row) (op : Op) (ok : Bool) : Row :=
   let get := bound fs
   match op with
   | .set d a => [(d,get a)]
+  | .countZeros side d a => [(d,count side (get a))]
+  | .scalar d (.wordOfOctet _) => [(d,SSA.WordFacts.interval 0 255)]
+  | .byteLoad d _ _ layout => if ok then [(d,SSA.WordFacts.interval 0 layout.maxValue)] else []
   | .bin f d a b => [(d,binKnown f (get a) (get b))]
   | .select c d a b l r => [(d,select fs c a b l r)]
   | .divmod q r a b =>
@@ -90,6 +129,30 @@ private theorem learned_div (raw : runOp policy s m (.divmod q r a b) = .ok out)
 theorem learned (h : Holds fs s) (raw : runOp policy s m op = .ok out) : Holds (learn fs op out.ok) out.slots := by
   cases op <;> try exact empty _
   case divmod => exact learned_div raw h
+  case scalar d op =>
+    cases op <;> try exact empty _
+    case wordOfOctet i =>
+      obtain ⟨_,val,out_⟩ := Result.bind_ok raw
+      obtain ⟨v,slot,val⟩ := Result.bind_ok val
+      cases v <;> try contradiction
+      case octet b =>
+        cases val
+        cases out_
+        have small : b.toUInt64 ≤ 255 := by
+          rw [UInt64.le_iff_toNat_le,UInt8.toNat_toUInt64]
+          exact Nat.le_of_lt_succ b.toNat_lt
+        exact one (SSA.WordFacts.within UInt64.zero_le small) wrote
+  case byteLoad d source index layout =>
+    obtain ⟨v,_,next⟩ := Result.bind_ok raw
+    obtain ⟨i,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done <;> cases done
+    · exact empty _
+    · exact one (SSA.WordFacts.within UInt64.zero_le (CopyBytes.value_fits v m i.toNat layout)) wrote
+  case countZeros side d a =>
+    obtain ⟨_,v,done⟩ := Result.bind_ok raw
+    cases done
+    exact one (counted side (h.read v)) wrote
   case set =>
     obtain ⟨_,v,done⟩ := Result.bind_ok raw
     cases done

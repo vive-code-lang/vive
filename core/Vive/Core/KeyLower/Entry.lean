@@ -67,7 +67,7 @@ private theorem slices_keep (done : ExclusiveSlices.lower p headers external pac
     obtain ⟨groups,run,done⟩ := bind_ok done
     cases done
     obtain ⟨g,mem,got⟩ := mapM_keeps run h
-    obtain ⟨v,inside,eq⟩ := lower_keeps (of_mapError got) simple
+    obtain ⟨v,inside,eq⟩ := lower_keeps got simple
     exact ⟨v,List.mem_append.mpr (.inr (List.mem_flatMap.mpr ⟨g,mem,inside⟩)),eq⟩
   · cases done
     exact ⟨d,h,rfl⟩

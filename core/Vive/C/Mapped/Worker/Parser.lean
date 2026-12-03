@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Parser.Expressions
 import Vive.C.Mapped.Worker.Types
+import Vive.C.Scalar.Header.WordHelper
 
 namespace Vive.C.Mapped.Body.Parser
 open Scalar (Tokens)
@@ -57,6 +58,9 @@ private def actual (vs : Vars) (a : Scalar.Actual) : Option Actual := do
   let i ← vs.id? (.deref a.place)
   return ⟨i,true⟩
 
+private def invoke (vs : Vars) (site : Scalar.Invocation) : Option Block := do
+  return .call ⟨site.symbol,← site.args.mapM (actual vs),site.yes,site.no⟩
+
 private def aggregate (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   let (f,tail) ← Scalar.Parser.fragment ts
   let op ← transfer vs f
@@ -65,7 +69,7 @@ private def aggregate (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
 
 def block (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   if let some (site,rest) := Scalar.Parser.invocation ts then
-    return (.call ⟨site.symbol,← site.args.mapM (actual vs),site.yes,site.no⟩,rest)
+    return (← invoke vs site,rest)
   match ts with
   | .symbol "{" :: _ => do
     let (f,rest) ← Scalar.Parser.fragment ts
@@ -80,35 +84,80 @@ def block (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
     let (dst,rhs,next,rest) ← assign vs ts
     return (.assign dst rhs next,rest)
 
-private def read (text : String) (types : Products) : Option Function := do
-  let w ← Scalar.Parser.parseWorkerIn (declarations types) block text
-  guard w.helpers.isEmpty
+/-- A structured scalar loop may be called from a product-bearing
+worker. Read its normalized control flow through the scalar parser,
+retaining the original variable declarations and helper references. -/
+private def scalarVariable (v : Scalar.Variable) (i : Nat) : Option Variable := do
+  let ty ← if v.ty = .u64 then some CType.word else if v.ty = .boolean then some .flag else none
+  return ⟨i,v.name,ty,v.pointer⟩
+
+private def convert (vs : Vars) : Scalar.Block → Option Block
+  | .ret flag => some (.ret flag)
+  | .call site => invoke vs site
+  | .transfer ⟨[],[],dst⟩ => some (.jump dst)
+  | .transfer ⟨[],[.branch e yes],no⟩ => do return .branch (← comparison vs e) yes no
+  | .transfer ⟨[],[.assign (.outer p) e],next⟩ => do
+    let dst ← vs.id? p
+    return .assign dst (← ordinary vs (← vs.type? dst) e) next
+  | .transfer f => some (.fragment f)
+
+private def fromScalar (w : Scalar.Worker) : Option Function := do
+  let params ← w.params.zipIdx.mapM fun (v,i) => scalarVariable v i
+  let locals ← w.locals.mapM fun v => do scalarVariable v (← localSlot v.name)
+  let vars := params ++ locals
+  let body ← w.blocks.mapM fun (site,b) => do return (site,← convert vars b)
+  return ⟨w.name,params,locals,w.entry,body,w.helpers⟩
+
+private theorem retained {source : Scalar.Worker} (h : fromScalar source = some w) : w.helpers = source.helpers := by
+  obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp h
+  obtain ⟨_,_,body⟩ := Option.bind_eq_some.mp next
+  obtain ⟨_,_,final⟩ := Option.bind_eq_some.mp body
+  cases Option.some.inj final
+  rfl
+
+private def read (text : String) (types : Products) :=
+  match Scalar.Parser.parseWorkerIn (declarations types) block text with
+  | some w => some w
+  | none => (Scalar.Parser.parseWorker text).bind fromScalar
+
+private def valid (w : Function) :=
   let vs := w.vars
-  guard (decide (vs.map Variable.slot).Nodup)
-  guard (decide ((w.name :: vs.map Variable.name ++ ["memcmp","vv_slice","vv_bytes"]).Nodup))
-  guard (w.blocks.all (·.2.compatible vs))
-  return w
+  decide (vs.map Variable.slot).Nodup &&
+    decide ((w.name :: vs.map Variable.name ++ ["memcmp","vv_slice","vv_bytes"]).Nodup) &&
+    w.blocks.all (·.2.compatible vs)
 
 private def included (types : Products) (v : Variable) :=
   match v.ty with
-  | .product n k => decide ((n,k) ∈ types)
+  | .product n k => decide ((n,k) ∈ types.entries)
   | _ => true
 
-def parse (text : String) (types : Products := []) :=
-  (read text types).filter (fun w => w.vars.all (included types))
+def parse (text : String) (types : Products := {}) :=
+  (read text types).filter (fun w =>
+    valid w && (w.vars.all (included types) && decide (Scalar.WordHelper.Linked types.declarations w.helpers)))
+
+theorem references (parsed : parse input_ types = some w) :
+    ∃ ts, Scalar.Lexer.functionTokens input_ = some ts ∧ w.helpers = Scalar.WordHelper.references ts := by
+  have raw := (Option.filter_eq_some.mp parsed).1
+  unfold read at raw
+  split at raw
+  · rename_i v found
+    cases Option.some.inj raw
+    exact Scalar.Parser.helper_referencesIn found
+  · obtain ⟨v,found,converted⟩ := Option.bind_eq_some.mp raw
+    obtain ⟨ts,used,refs⟩ := Scalar.Parser.helper_references found
+    exact ⟨ts,used,(retained converted).trans refs⟩
+
+private theorem checks (parsed : parse raw types = some w) :
+    w.vars.all (included types) ∧ Scalar.WordHelper.Linked types.declarations w.helpers := by
+  simpa only [Bool.and_eq_true,decide_eq_true_eq] using (Bool.and_eq_true_iff.mp (Option.filter_eq_some.mp parsed).2).2
 
 theorem declaration_used (parsed : parse input_ (products ds) = some w)
-    (used : v ∈ w.vars) (ty : v.ty = .product name k) : ∃ raw ∈ ds, typedef raw = some (name,k) := by
-  have all : w.vars.all (included (products ds)) := by
-    unfold parse at parsed
-    cases hit : read input_ (products ds) with
-    | none => simp [hit] at parsed
-    | some f =>
-      simp only [hit,Option.filter] at parsed
-      split at parsed <;> try contradiction
-      cases parsed
-      assumption
-  have ok := List.all_eq_true.mp all v used
+    (used : v ∈ w.vars) (ty : v.ty = .product name k) :
+    ∃ raw ∈ ds, ∃ entries, typedefs raw = some entries ∧ (name,k) ∈ entries := by
+  have ok := List.all_eq_true.mp (checks parsed).1 v used
   exact declared (by simpa [included,ty] using ok)
+
+theorem helpers_linked (parsed : parse input_ (products ds) = some w) :
+    Scalar.WordHelper.Linked ds w.helpers := (checks parsed).2
 
 end Vive.C.Mapped.Body.Parser

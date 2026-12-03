@@ -15,7 +15,7 @@ class WordSpanFaultAnchors(unittest.TestCase):
 
     def test_checked_rename_keeps_exact_frozen_source_location(self):
         result = runtime.expected_reference(self.row, self.shape, '/provider.vive', [self.site])
-        self.assertEqual(result['fault'], "/provider.vive:15: fault in procedure '__vive_proc_1'")
+        self.assertEqual(result['fault'], "/provider.vive:15: fault in procedure 'fault_read'")
         self.assertEqual((result['ok'], result['words']), (False, []))
 
     def test_wrong_source_entry_procedure_or_line_is_rejected(self):

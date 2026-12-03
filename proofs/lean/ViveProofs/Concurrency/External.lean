@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.External.Receipt
+import ViveProofs.Concurrency.External.Observed
 import ViveProofs.Concurrency.External.Custody
 import Vive.Compiler.Load
 

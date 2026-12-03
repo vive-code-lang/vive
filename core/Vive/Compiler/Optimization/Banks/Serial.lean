@@ -43,16 +43,16 @@ private theorem runs (ready : Ready q names) (path : PlainStack q names b held)
       case root =>
         rw [ret_tick site,walk_done]
         simp [Context.root,Machine.advance,site,bind,Except.bind,pure,Except.pure,observe,data,report,Except.toOption]
-      case push prev prior call _ =>
+      case push prev prior call _ status =>
         rw [resume_tick site,prev.supplied.rejoin]
         simp only [Except.toOption,Option.bind,prev.supplied.resumed]
         simp only [Context.call,Machine.advance,site,pure_bind]
-        exact ih prev (prior.resumed call ok)
+        exact ih prev (prior.resumed call (status seen site))
     · rw [jump_tick site]
       simp only [Machine.advance,site,pure_bind]
       exact ih path (seen.next site (.head _))
     · rename_i name types args y n
-      obtain ⟨target,got,ordinary,code⟩ := ready _ valid.1
+      obtain ⟨target,got,ordinary,code,status⟩ := ready _ valid.1
       have cut := valid.2
       rw [got] at cut
       simp only [Option.any_some,decide_eq_true_eq] at cut
@@ -61,12 +61,12 @@ private theorem runs (ready : Ready q names) (path : PlainStack q names b held)
       have found : Machine.findProc q name = .ok target := by unfold Machine.findProc; rw [got]
       simp only [Machine.advance,site,prepare_empty,found,ordinary,Option.isSome_none,Bool.false_eq_true,if_false,
         bind,Except.bind,pure,Except.pure]
-      exact ih (path.push seen site code) .entry
+      exact ih (path.push seen site code status) .entry
     · rw [plain_tick site valid,raw site valid]
       cases h : runOp policy s w.memory _ with
       | error _ => rfl
       | ok e =>
-        exact ih (w := {w with memory := e.mem}) path (seen.next site (runOp_successor h))
+        exact ih (w := {w with memory := e.mem}) path (seen.next site (runOp_successor h) (directScalar valid))
     · contradiction
 
 theorem same_serial (c : Certificate p q root) (allowed : serial q c.methods c.after) :

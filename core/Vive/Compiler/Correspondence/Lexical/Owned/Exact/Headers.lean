@@ -11,29 +11,32 @@ open FrameOccupancy.Composition (Inputs)
 private def mask (d : Proc) (accept : Slot → Bool) (i : Nat) := (d.args[i]?).any accept
 
 def header (d : Proc) (first : Nat) : Signature :=
-  ⟨d.args.length,first,mask d Slot.live,fun b => mask d (d.liveOnExit b)⟩
+  ⟨d.args.length,first,[],mask d Slot.live,fun b => mask d (d.liveOnExit b)⟩
 
 /-- For an authored value definition all parameter lanes are available
-on entry. The result lanes are active on ordinary success. -/
+on entry. The result lanes are active on ordinary success. Loans of
+nominal values return their current grants on both exits. -/
 def signature (src : Expression.Source) : Result Signature := do
   let f ← Marked.Body.interface src
   let n ← Marked.Body.arity src.types src.fn.result
+  let gs := loanSlots src f
   let first := f.ports.tag
   return {
     width := first + n
     first := first
+    grants := gs
     input := fun i => i < first
-    output := fun ok i => ok && first ≤ i && i < first+n }
+    output := fun ok i => gs.contains i || (ok && first ≤ i && i < first+n) }
 
 theorem result_layout (fits : signature src = .ok sig) :
     ∃ f n, Marked.Body.interface src = .ok f ∧ Marked.Body.arity src.types src.fn.result = .ok n ∧
-      sig.projection = ⟨f.ports.tag,f.ports.tag+n⟩ := by
+      sig.projection = ⟨f.ports.tag,f.ports.tag+n,loanSlots src f⟩ := by
   obtain ⟨_,frame,rest⟩ := Result.bind_ok fits
   obtain ⟨_,width,done⟩ := Result.bind_ok rest
   cases done
   exact ⟨_,_,frame,width,rfl⟩
 
-private def missing : Signature := ⟨0,0,fun _ => false,fun _ _ => false⟩
+private def missing : Signature := ⟨0,0,[],fun _ => false,fun _ _ => false⟩
 
 def contracts (source : Owned.Program) (find : String → Option Proc) : Contracts :=
   fun name =>
@@ -42,7 +45,7 @@ def contracts (source : Owned.Program) (find : String → Option Proc) : Contrac
     | none => (find name).elim missing (fun d => header d 0)
 
 def declared (source : Owned.Program) (find : String → Option Proc) : Program :=
-  ⟨source,contracts source find⟩
+  {toProgram := source,contracts := contracts source find}
 
 def declarations (p : Checked) (name : String) := (p.findProc? name).map (·.decl)
 
@@ -51,7 +54,7 @@ theorem authored (found : source.source name = some c) (fits : signature c = .ok
 
 def Compatible (sig : Signature) (d : Proc) :=
   sig.width = d.args.length ∧
-  ∀ role ∈ d.args.zipIdx, sig.input role.2 = role.1.live ∧ (sig.first ≤ role.2 →
+  ∀ role ∈ d.args.zipIdx, sig.input role.2 = role.1.live ∧ ((sig.first ≤ role.2 ∨ role.2 ∈ sig.grants) →
     sig.output true role.2 = d.liveOnExit true role.1 ∧ sig.output false role.2 = d.liveOnExit false role.1)
 
 instance (sig : Signature) (d : Proc) : Decidable (Compatible sig d) := by unfold Compatible; infer_instance

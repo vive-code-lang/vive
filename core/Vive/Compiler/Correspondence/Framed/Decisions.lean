@@ -74,7 +74,7 @@ private def observe (operator lhs rhs : String) (route : Surface.Frame.Alternati
   let s ← get
   let p := Surface.Frame.Predicate.mk operator negate lhs rhs s.program.commands.size route
   set {s with program := {s.program with predicates := s.program.predicates.push p}}
-  return some ⟨operator,lhs,rhs,⟨s.scope.names,s.types⟩⟩
+  return some ⟨operator,lhs,rhs,⟨s.scope.names,s.types,(← read).source.environment.shapes⟩⟩
 
 def predicate (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (negate := false) : Read Unit := do
   discard <| observe operator lhs rhs route negate
@@ -118,7 +118,7 @@ abbrev Inspect := Route → Read (List (Condition.Atom String))
 
 def inspectOperand (e : Expr) (action : Route → Read (Option Probe)) : Inspect := fun ctx => do
   let s ← get
-  let scope : PlaceScope := ⟨s.scope.names,s.types⟩
+  let scope : PlaceScope := ⟨s.scope.names,s.types,(← read).source.environment.shapes⟩
   let first ← checkpoint e.site
   let at_ ← action ctx
   let last ← checkpoint e.site
@@ -127,7 +127,7 @@ def inspectOperand (e : Expr) (action : Route → Read (Option Probe)) : Inspect
 
 theorem inspectOperand_scope
     (read_ : ((inspectOperand e action route).run ctx).run state = .ok (row,final_)) :
-    ∃ atom, row = [atom] ∧ ∀ w, atom.words? = some w → w.scope = ⟨state.scope.names,state.types⟩ := by
+    ∃ atom, row = [atom] ∧ ∀ w, atom.words? = some w → w.scope = ⟨state.scope.names,state.types,ctx.source.environment.shapes⟩ := by
   obtain ⟨⟨_,_⟩,_,rest⟩ := Core.Result.bind_ok read_
   obtain ⟨⟨value,_⟩,_,rest⟩ := Core.Result.bind_ok rest
   obtain ⟨⟨_,_⟩,_,eq⟩ := Core.Result.bind_ok rest

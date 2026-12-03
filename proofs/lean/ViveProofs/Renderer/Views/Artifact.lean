@@ -12,11 +12,12 @@ open Compiler.Rendered (Request Path)
 open Renderer.Optimization (Completed)
 open FrameOccupancy.Composition (Inputs)
 
-abbrev Artifact (r : Request) (source : Checked) (name : String) (origin : Checked := source) :=
-  Compiler.Rendered.Views.Artifact r source name (r.emit origin name)
+abbrev Artifact (r : Request) (source : Checked) (name : String) (origin : Checked := source) (profile : Option Bool := none) :=
+  Compiler.Rendered.Views.Artifact r source name (Compiler.Rendered.Views.Profile.output profile (r.emit origin name))
 
-def inspect (req : Request) (source : Checked) (root : String) (origin : Checked := source) : Result (Artifact req source root origin) := do
-  let e ← certify req source root origin
+def inspect (req : Request) (source : Checked) (root : String) (origin : Checked := source) (profile : Option Bool := none) :
+    Result (Artifact req source root origin profile) := do
+  let e ← certify req source root origin profile
   let optimized := Thunk.mk fun _ => do
     let (selected,_) ← source.reachableNamed root
     return (← req.prepare selected root).lowering.graph
@@ -33,15 +34,15 @@ theorem completed_path (path : Path source root graph) (orig : source.findProc? 
   | optimized h => exact Renderer.Optimization.completed_certificate h orig worker inputs
 
 namespace Artifact
-variable (a : Artifact req source root origin) {args out : C.Views.Slots}
+variable (a : Artifact req source root origin profile) {args out : C.Views.Slots}
 
-def represents (a : Artifact req source root origin) (ok : Bool) (slots : C.Views.Slots) (result : Optimization.Observation)
+def represents (a : Artifact req source root origin profile) (ok : Bool) (slots : C.Views.Slots) (result : Optimization.Observation)
     (m : Reference.Memory) :=
   ∃ s, Compiler.Optimization.observed a.image.proc.decl.args.length (.returned ok s) = result ∧
     Typed.Parameters a.graph.records a.image.proc.decl (a.image.proc.decl.liveOnExit ok) s ∧
     Storage a.image.definition.worker.vars.length m s slots
 
-structure Entry (a : Artifact req source root origin) (m : Reference.Memory) (args : Reference.Slots) (values : C.Views.Slots) : Prop where
+structure Entry (a : Artifact req source root origin profile) (m : Reference.Memory) (args : Reference.Slots) (values : C.Views.Slots) : Prop where
   original : Inputs source.records a.original.decl args
   target : Inputs a.graph.records a.image.proc.decl args
   holds : Storage a.image.definition.worker.params.length m args values
@@ -50,8 +51,9 @@ theorem source_to_c (e : a.Entry m values args) (run : Completed source a.origin
     ∃ fuel status slots, C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions = .returned status slots final.regions ∧
       a.represents status slots result final ∧ Interleaving.Confined (footprint a.image.definition.worker.params args) m final := by
   obtain ⟨fuel,res,ran,seen⟩ := (completed_path a.path a.selected a.image.found e.original).mp run
+  obtain ⟨res,ran,seen⟩ := (Group.sameResult a.fields a.image.found policy values m fuel).mp ⟨res,ran,seen⟩
   obtain ⟨_,typed⟩ := a.typed
-  have agree := Group.validated (policy := policy) a.image typed e.target e.holds fuel
+  have agree := Group.validatedWith (policy := policy) a.image typed e.target e.holds fuel
   rw [ran] at agree
   cases c : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions <;> rw [c] at agree
   case running => contradiction
@@ -66,16 +68,17 @@ theorem c_to_source (e : a.Entry m values args) (policy : RunPolicy)
     ∃ result final, Completed source a.original policy values m result final ∧
       heap = final.regions ∧ a.represents status out result final ∧ Interleaving.Confined (footprint a.image.definition.worker.params args) m final := by
   obtain ⟨_,typed⟩ := a.typed
-  have agree := Group.validated (policy := policy) a.image typed e.target e.holds fuel
+  have agree := Group.validatedWith (policy := policy) a.image typed e.target e.holds fuel
   rw [run] at agree
   obtain ⟨logical,final,ran,promised,rfl,held,edit⟩ := agree
-  exact ⟨_,final,(completed_path a.path a.selected a.image.found e.original).mpr ⟨fuel,_,ran,rfl⟩,
+  obtain ⟨_,src,seen⟩ := (Group.sameResult a.fields a.image.found policy values m fuel).mpr ⟨_,ran,rfl⟩
+  exact ⟨_,final,(completed_path a.path a.selected a.image.found e.original).mpr ⟨fuel,_,src,seen⟩,
     rfl,⟨logical,rfl,promised,held⟩,edit⟩
 
 theorem defined (e : a.Entry m values args) (policy : RunPolicy) (fuel : Nat) :
     C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions ≠ .undefined := by
   obtain ⟨_,typed⟩ := a.typed
-  have agree := Group.validated (policy := policy) a.image typed e.target e.holds fuel
+  have agree := Group.validatedWith (policy := policy) a.image typed e.target e.holds fuel
   intro failed
   rw [failed] at agree
   exact agree

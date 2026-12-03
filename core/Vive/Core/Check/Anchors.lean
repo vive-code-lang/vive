@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Typing.Anchors
+import Vive.Core.Typing.Positions.Roles
 import Vive.Core.Check.Nominals
 import Vive.Core.Check.Provenance
 
@@ -32,6 +32,24 @@ theorem projection_anchors (checked : checkProjections p r = .ok ()) : Typing.An
     cases eq : r.anchor <;> try rfl
     simp only [pair,eq,Option.isNone_some,Bool.and_false,Bool.false_and,Bool.false_eq_true,↓reduceIte] at checked
     repeat' first | contradiction | split at checked
+  · intro pair
+    cases flag : r.cases.isEmpty <;> try rfl
+    simp only [pair,flag,Bool.false_eq_true,↓reduceIte] at checked
+    repeat' first | contradiction | split at checked
+
+private theorem projection_roles (checked : checkProjections p r = .ok ()) (pair : r.pairedFields.isSome) :
+    (r.pairRoots? p.records (r.params.map Ty.var)).isSome := by
+  unfold checkProjections at checked
+  cases flag : (r.pairRoots? p.records (r.params.map Ty.var)).isSome <;> try rfl
+  simp only [pair,flag,Bool.false_eq_true,↓reduceIte] at checked
+  repeat' first | contradiction | split at checked
+
+theorem declaration_roles (done : checkDeclarations p locals concrete = .ok rs) : Typing.PairRoles rs := by
+  obtain ⟨_,checked⟩ := records_checked done
+  intro r mem pair
+  have origin := (declaration_records done).mem_iff.mp mem
+  rw [←(declaration_lookup done).pair]
+  exact projection_roles (projections_checked (record_checked checked origin)) pair
 
 theorem declaration_anchors (done : checkDeclarations p locals concrete = .ok rs) (member : r ∈ rs) : Typing.Anchors r := by
   obtain ⟨_,checked⟩ := records_checked done

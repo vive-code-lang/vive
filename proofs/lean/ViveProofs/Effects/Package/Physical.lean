@@ -6,7 +6,7 @@ import ViveProofs.Surface.Rewrite.Scopes
 
 /-! S-EFFECT-001 in the physical package pass. The identity of a
     terminal body and both of its bounds survive materialization.
-    A public forwarding body reports its source or imported leaf's
+    A public forwarding body reports its nearest shared header's
     callable grant at the returned checked row. -/
 namespace ViveProofs.Effects.Package.Physical
 open Vive.Surface
@@ -58,7 +58,7 @@ theorem implementation (link : Implementation.Link ctx d shared bound #[] r)
   have row_ : row.decl.value = .function fn := by rw [same,decl]
   exact ⟨row,hit,path,same,by simpa [LocalScope,row_] using scope.symm,Implementation.honors accepted hit row_ paired⟩
 
-/-- A public alias has the same reported mask as its terminal
+/-- A public alias has the same reported mask as its selected
     contract, independent of the number of forwarding hops. -/
 theorem public_alias (resolve : resolveForwards inputs s = .ok units) (mem : Present inputs p d)
     (single : Unshadowed inputs d) (src : d.value = .function alias_) (call : alias_.body = .forwarding t bs)
@@ -72,6 +72,6 @@ theorem public_alias (resolve : resolveForwards inputs s = .ok units) (mem : Pre
   have grant := checked.grants member (.inl (by rwa [eq]))
   refine ⟨ds,k,base,fn,expand,row,member,path,eq,?_⟩
   rw [grant]
-  simp only [Vive.Surface.Effects.annotation,eq,expand.inherits.2]
+  simp only [Vive.Surface.Effects.annotation,eq,expand.effects]
 
 end ViveProofs.Effects.Package.Physical

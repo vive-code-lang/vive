@@ -1,136 +1,21 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Header
-import Vive.Surface.Frame.Family.Directive
-import Vive.Surface.Frame.Family.Template
+import Vive.Surface.Frame.Family.Arithmetic
+import Vive.Surface.Frame.Family.Render
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.CodeColumns
 import Vive.Core.ByteLiterals
-import Vive.Surface.Frame.Substitution
-import Vive.Source.Comments
 import ViveCodeLookup
 
 namespace Vive.Surface.Frame
 
-private def instantiate (row : String) (bindings : Std.HashMap String String) : String :=
-  (Substitution.scan row bindings 0 0 ⟨"",{number := 0}⟩).text
-
 def bindName (bindings : Std.HashMap String String) (name : String) : String :=
-  if name.contains '{' then instantiate name bindings else bindings.getD name name
+  if name.contains '{' then Substitution.text name bindings else bindings.getD name name
 
 /-- Instantiate one row while translating columns into the containing
     scope. Token line numbers and constructor metadata stay intact. -/
 def bindRow (names values : Array String) (removed : Nat) (template : Array Token) :=
-  let bindings := Std.HashMap.ofList (names.toList.zip values.toList)
+  let bindings := Substitution.environment names values
   template.map fun t => {t with text := bindName bindings t.text,column := t.column-removed}
-
-/-- Only an explicit |> row interpolates assembly. Do not tokenize macros,
-    operands, registers or comments as Vive identifiers. -/
-private def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat)
-    (bindings : Std.HashMap String String) (pad := "") : Except String ExpandedRow := do
-  let body := row.toSubstring.trimLeft
-  let some asm := body.dropPrefix? "|>".toSubstring
-    | return Substitution.instantiate origin row indent bindings pad
-  let spaces := row.extract 0 body.startPos
-  let start := (ExpandedRow.mk "" origin).replace indent pad
-  let mut out := ({start with text := start.text ++ spaces.drop indent} : ExpandedRow).replace 2 "|"
-  let mut i := asm.startPos
-  while !row.atEnd i do
-    let c := row.get i
-    i := row.next i
-    if c != '{' then
-      out := {out with text := out.text.push c}
-      continue
-    let first := i
-    i := row.nextWhile Template.nameChar i
-    let name := row.extract first i
-    if row.get i != '}' || !Identifier.valid name then
-      out := {out with text := out.text.push '{' ++ name}
-      continue
-    let site := Site.atPosition origin.number (row.extract 0 first).length
-    let some value := bindings[name]? |
-      failAt file site "S_SYNTAX" s!"unknown assembly parameter '{name}'"
-    unless Identifier.valid value || value.front.isDigit do
-      failAt file site "S_SYNTAX" s!"assembly parameter '{name}' needs an integer or identifier"
-    out := out.replace (name.length+2) value
-    i := row.next i
-  return out
-
-structure DeclarationFamily where
-  parameters : Array String
-  body : Array String
-  file : String
-  firstLine : Nat
-  indent : Nat
-  statements : Bool
-  arithmetic : Source.WordArithmetic
-
-abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
-
-def arithmeticMode? (line : Substring) : Option Source.WordArithmetic :=
-  if !FamilyDirective.starts line "arithmetic" then none else
-    match Source.lineTokens line with
-    | ["arithmetic", "checked"] => some .checked
-    | ["arithmetic", "wrapping"] => some .wrapping
-    | _ => none
-
-private def modeLine : Source.WordArithmetic → String
-  | .checked => "arithmetic checked"
-  | .wrapping => "arithmetic wrapping"
-
-private def bodyEnd (lines : Array String) (first : Nat) : Nat := Id.run do
-  let mut stop := first
-  while stop < lines.size && (lines[stop]!.trim.isEmpty || lines[stop]!.front.isWhitespace) do stop := stop+1
-  return stop
-
-private def bodyIndent (path : String) (first : Nat) (body : Array String) : Except String Nat := do
-  let some initial := body.find? (!·.trim.isEmpty) | failAt path (Site.atPosition first 1) "S_SYNTAX" "empty declaration family"
-  let indent := initial.length - initial.trimLeft.length
-  for j in [:body.size] do
-    let line := body[j]!
-    if !line.trim.isEmpty && line.length-line.trimLeft.length < indent then
-      failAt path (Site.atPosition (first+j) 1) "S_SYNTAX" "inconsistent family indentation"
-  return indent
-
-private structure StaticBlock where
-  family : Family
-  first : Nat
-  stop : Nat
-  indent : Nat
-
-private def staticBlock (path : String) (lines : Array String) (start : Nat) :
-    Except String StaticBlock := do
-  let mut i := start
-  let line := lines[i]!
-  let lineNumber := i+1
-  let mut tokens ← lexFrame path line lineNumber
-  if tokens[tokens.size-2]?.any (·.text == "[") then
-    i := i+1
-    while i < lines.size && !lines[i]!.trimLeft.startsWith "]" do i := i+1
-    if i == lines.size then failAt path (Site.atPosition lineNumber 1) "S_SYNTAX" "unterminated family rows"
-    let header := String.intercalate "\n" (lines.extract (lineNumber-1) (i+1)).toList
-    tokens ← lexFrame path header lineNumber
-  let (f,_) ← Pass.finish (familyHeader none <* Surface.expect "<eof>") {path,tokens}
-  let first := i+1
-  let stop := bodyEnd lines first
-  let indent ← bodyIndent path (first+1) (lines.extract first stop)
-  return ⟨f,first,stop,indent⟩
-
-/-- Only the last generated arithmetic directive affects subsequent definitions.
-    A template can substitute the directive name as well as its argument. -/
-private def StaticBlock.arithmetic? (block : StaticBlock) (lines : Array String) :
-    Option Source.WordArithmetic := Id.run do
-  let mut candidates := []
-  for j in [block.first:block.stop] do
-    let row := lines[j]!.drop block.indent
-    let head := row.takeWhile (!·.isWhitespace)
-    if head == "arithmetic" || block.family.names.contains head || head.contains '{' then
-      candidates := row :: candidates
-  if candidates.isEmpty then return none
-  for values in block.family.rows.reverse do
-    let bindings := Std.HashMap.ofList (block.family.names.toList.zip values.toList)
-    for row in candidates do
-      if let some mode := arithmeticMode? (instantiate row bindings).toSubstring then return some mode
-  return none
 
 private def collectFamilies (path : String) (lines : Array String) (hidden : Std.HashSet Nat) :
     Except String DeclarationFamilies := do
@@ -143,26 +28,17 @@ private def collectFamilies (path : String) (lines : Array String) (hidden : Std
       continue
     let header := lines[i]!
     if FamilyDirective.selection header.toSubstring then
-      let block ← staticBlock path lines i
-      arithmetic := (block.arithmetic? lines).getD arithmetic
-      i := block.stop
+      let block ← StaticBlock.read path lines i
+      arithmetic := block.arithmetic?.getD arithmetic
+      i := block.body.stop
       continue
     arithmetic := (arithmeticMode? header.toSubstring).getD arithmetic
     i := i+1
     unless FamilyDirective.defines header.toSubstring do continue
     let statements := FamilyDirective.starts header.toSubstring "fragment"
-    let read := do
-      Surface.expect (if statements then "fragment" else "family")
-      let n ← Surface.identifier
-      Surface.expect "("
-      let args ← if ← Surface.accept ")" then pure #[] else Family.parameters true
-      Surface.expect "<eof>"
-      return (n,args)
-    let ((n,args),_) ← Pass.finish read {path,tokens := ← lexFrame path header i}
+    let (n,args) ← DeclarationFamily.readLine (DeclarationFamily.header statements) path header i
     if families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
-    let stop := bodyEnd lines i
-    let body := lines.extract i stop
-    let indent ← bodyIndent path (i+1) body
+    let ⟨_,stop,indent,body⟩ ← FamilyBody.read path lines i
     for j in [:body.size] do
       let line := body[j]!.drop indent
       if ["import","family","fragment","instantiate"].any (FamilyDirective.starts line.toSubstring) ||
@@ -175,32 +51,8 @@ private def collectFamilies (path : String) (lines : Array String) (hidden : Std
 /-- A declaration family contributes code only when instantiated in a module.
     Its parameters occupy complete symbols or explicit name interpolations. -/
 def declarationFamilies (path source : String) : Except String DeclarationFamilies :=
-  collectFamilies path (source.splitOn "\n").toArray (Source.Comments.hidden source)
-
-private def application (path line : String) (number : Nat) (families : DeclarationFamilies) (statements := false) : Except String (String × DeclarationFamily × Std.HashMap String String) := do
-  let read := do
-    Surface.expect (if statements then "expand" else "instantiate")
-    let name ← Surface.identifier
-    let some family := families[name.text]? | Surface.syntaxError name s!"unknown declaration family '{name.text}'"
-    if family.statements != statements then Surface.syntaxError name "template used in the wrong context"
-    Surface.expect "("
-    let mut bindings := {}
-    for i in [:family.parameters.size] do
-      if i > 0 then Surface.expect ","
-      bindings := bindings.insert family.parameters[i]! (← Family.value)
-    Surface.expect ")"; Surface.expect "<eof>"
-    return (name.text,family,bindings)
-  return (← Pass.finish read {path,tokens := ← lexFrame path line number}).1
-
-def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
-    (bindings : Std.HashMap String String) (indentation := "") : ExpandedRow :=
-  Substitution.instantiate {number := family.firstLine+j, file := some family.file}
-    family.body[j]! family.indent bindings indentation
-
-private def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
-    (bindings : Std.HashMap String String) (indentation := "") :=
-  expandLine family.file {number := family.firstLine+j, file := some family.file}
-    family.body[j]! family.indent bindings indentation
+  let (lines,hidden) := Source.Comments.templateRows source
+  collectFamilies path lines hidden
 
 def hasCodeLookup (line : Substring) : Bool :=
   (line.dropPrefix? "codes ".toSubstring).isSome &&
@@ -254,8 +106,7 @@ private def codeLookup (path : String) (lines : Array String) (i : Nat) :
 /-- Emit each row together with the template and columns it came from. -/
 def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) : Except String (Option Expansion) := do
   let mut rows : Array ExpandedRow := #[]
-  let lines := (source.splitOn "\n").toArray
-  let hidden := Source.Comments.hidden source
+  let (lines,hidden) := Source.Comments.templateRows source
   let defines := fun (s : String) => FamilyDirective.defines s.toSubstring
   let families ← if lines.any defines then do
     let own ← collectFamilies path lines hidden
@@ -276,18 +127,18 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       i := i+1
     else if defines line then
       expanded := true
-      i := bodyEnd lines (i+1)
+      i := FamilyBody.limit lines (i+1)
     else if FamilyDirective.starts line.toSubstring "instantiate" then
-      let (_,family,bindings) ← application path line (i+1) families
+      let ⟨_,family,bindings⟩ ← DeclarationFamily.application path line (i+1) families
       let mut mode := family.arithmetic
       if mode != arithmetic then
-        rows := rows.push ⟨modeLine mode,{number := i+1}⟩
+        rows := rows.push ⟨arithmeticLine mode,{number := i+1}⟩
       for j in [:family.body.size] do
         let row ← family.expandRow j bindings
         mode := (arithmeticMode? row.text.toSubstring).getD mode
         rows := rows.push row
       if mode != arithmetic then
-        rows := rows.push ⟨modeLine arithmetic,{number := i+1}⟩
+        rows := rows.push ⟨arithmeticLine arithmetic,{number := i+1}⟩
       expanded := true
       i := i+1
     else if !FamilyDirective.selection line.toSubstring then
@@ -295,13 +146,13 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       rows := rows.push ⟨line,{number := i+1}⟩
       i := i+1
     else
-      let ⟨f,first,stop,indent⟩ ← staticBlock path lines i
+      let ⟨f,body⟩ ← StaticBlock.read path lines i
       expanded := true
-      i := stop
+      i := body.stop
       for values in f.rows do
-        let bindings := Std.HashMap.ofList (f.names.toList.zip values.toList)
-        for j in [first:i] do
-          let row ← expandLine path {number := j+1} lines[j]! indent bindings
+        let bindings := Substitution.environment f.names values
+        for j in [:body.rows.size] do
+          let row ← body.expandRow path j bindings
           arithmetic := (arithmeticMode? row.text.toSubstring).getD arithmetic
           rows := rows.push row
   let invokes := fun (row : ExpandedRow) => FamilyDirective.invokes row.text.toSubstring
@@ -325,7 +176,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
           let file := origin.file.getD path
           let text := current.text
           let remap := LocatedMessage.locate (fun line => if line == origin.number then some origin else none) (some file)
-          let (n,fragment,bindings) ← (application file text origin.number families true).mapError remap
+          let ⟨n,fragment,bindings⟩ ← (DeclarationFamily.application file text origin.number families true).mapError remap
           let indentation := text.take (text.length-text.trimLeft.length)
           if active.contains n then
             let col := origin.column (indentation.length+1)

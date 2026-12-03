@@ -133,6 +133,23 @@ def packed_words(work):
     assert refused.returncode and b"width" in refused.stderr
 
 
+def declared_properties(work):
+    path = work / 'fields.vive'
+    path.write_text("""places: word
+record Pair len:word capacity:word spare:word
+record Box left:Pair
+fn obtain(take x:word) -> out:word
+  out = move x
+fn project(take b:Box) -> out:word
+  spare = obtain(move b.left.spare)
+  return b.left.len +% b.left.capacity
+fn entry val n -> out
+  b = Box(Pair(n,2,9))
+  return project(move b)
+""")
+    run_cases(path, 'entry', work, [(13, 15)])
+
+
 def edit_origins(work):
     provider = work / 'counter.vive'
     provider.write_text('fn bump(edit cursor:word) -> next:word\n'
@@ -299,6 +316,7 @@ def main():
         run_cases(frame, 'observed', work, [(0, 0), (4, 6), (2**64 - 1, 2**64 - 1)])
         run_cases(caller, 'client', work)
         edit_origins(work)
+        declared_properties(work)
         imported_split(work)
         embedded_markers(work)
         generated_exchange(work)
