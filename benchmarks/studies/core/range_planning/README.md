@@ -1,25 +1,67 @@
 # Range planning costs
 
+Use the loop study when a change to an optimizer pass affects compilation time. Start with the complete C export, then time the loader and exporter separately on the same input. For runtime in the generated worker, use a [native suite case](../../../README.md).
+
+## Compare two compiler checkouts
+
+Build each checkout with `./dev build` using its pinned Lean toolchain. Run the commands from the repository root, with the two built Core directories as arguments. `--stage loops` selects the loop fixtures. Omitting `--stage` selects the [historical indexing experiment](#indexed-range-planning) and prepares its original compilers.
+
+```sh
+before=/path/to/before/core
+after=/path/to/after/core
+work=$(mktemp -d)
+./benchmarks/bench study core-indexed-range-planning -- --stage loops --list-cases
+./benchmarks/bench study core-indexed-range-planning -- --stage loops --phase compiler \
+  --before-core "$before" --core "$after" --case pcm --report "$work/compiler.json"
+./benchmarks/bench study core-indexed-range-planning -- --stage loops --phase export-stages \
+  --before-core "$before" --core "$after" --case pcm --cache "$work/tools" --report "$work/stages.json"
+```
+
+The [runner](loops.py) gives both compilers the same fixture. It discards the warm-up pair and balances arm order across eight measured pairs. `--full` uses 32 pairs and selects every fixture when you omit `--case`. The report identifies the compiler revisions, seed and case. Each `cells` entry includes the median of the paired after/before ratios and a 95% interval. A ratio below one means the candidate took less time. In `observations`, trial zero is the warm-up and `ns` is nanoseconds per operation.
+
+| Phase in the report | Where the clock starts and stops |
+| --- | --- |
+| `complete-c-export` | Starts a fresh `nativeC export` process, sends C to the null device and waits for exit. |
+| `source-load` | Loads and checks source in a warmed Lean process. |
+| `loaded-c-export` | Emits C for an already loaded graph. The witness counts bytes of C. |
+| `source-to-c` | Loads source and emits C in the same warm process. |
+
+The `compiler` command records the first row. The `export-stages` command records all four, each with its own timing window. Compare the paired ratios by phase to locate a change. A complete export includes process startup and excludes Clang. The [typed-program comparison](../../../results/2026-12-02-typed-programs/README.md) uses this process boundary.
+
+To inspect why a compiler selected a recipe, request its C target directly. In this example `pcm_packet` is the export root and `pcm_16_ll` is the helper whose plan you inspect.
+
+```sh
+core/.lake/build/bin/vive loops benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive \
+  pcm_packet --proc pcm_16_ll --target c --json
+```
+
+Other experiments in this directory use particular optimizer interfaces. Choose the issuer revisions from the linked report when replaying them.
+
+| Question | Recipe |
+| --- | --- |
+| How much time did each part of the loop planner take? | [Unified loop planning](#unified-loop-planning) |
+| How often did the range solver run? | [Indexed range planning](#indexed-range-planning) and [instruction counts](#diagnosing-complete-exports) |
+| Which bounds and scalar comparisons did the pass prove? | [Unsigned distance analysis](#unsigned-distance-analysis), [word identity](#checked-word-identity) and [scalar SSA](#checked-scalar-ssa) |
+| Which transpose tile performed best on the target CPU? | [Tile calibration](#calibrating-transpose-tiles) and [word transpose comparisons](#word-transpose-comparisons) |
+
 ## Unified loop planning
 
-The `loops` stage compares two built Core checkouts. The pass clock times the shared optimizer on an admitted, specialized export graph. The worker clock times C body rendering from its prepared lowering. The complete-export clock launches `nativeC` and writes the generated source to the null device. Clang compilation and generated-program execution are separate measurements. The candidate reports whole-export literal-input and callee-effect costs. Per-procedure clocks isolate topology, scalar facts, recipes, ordered and lane plans, affine schedules and plan selection. A recorded instance name distinguishes an inspected helper from its export root. The reserved constant-hash case follows the actual private `policy_find` worker and counts its fitted metadata and occupied-cell proofs.
+For the original pass and decision profiles, use the driver and compilers from the [unified loop study](../../../results/2026-11-03-unified-loops/README.md) or the [policy study](../../../results/2026-11-03-optimization-policy/README.md). The `pass`, `costs` and `all` phases build `LoopStages.lean` against the historical storage planner. The `decisions` phase requests both C and Rust reports. At Core revision `6110b25923`, the storage planner has a different interface and `vive loops` supports the C target. Use the [compiler and export-stage clocks](#compare-two-compiler-checkouts) with that revision.
+
+The pass clock times the shared optimizer on an admitted, specialized export graph. The worker clock times C body rendering from its prepared lowering. The complete-export clock launches `nativeC` and writes the generated source to the null device. Clang compilation and generated-program execution are separate measurements. The candidate reports whole-export literal-input and callee-effect costs. Per-procedure clocks isolate topology, scalar facts, recipes, ordered and lane plans, affine schedules and plan selection. A recorded instance name distinguishes an inspected helper from its export root. The reserved constant-hash case follows the actual private `policy_find` worker and counts its fitted metadata and occupied-cell proofs.
 
 Use `--case fresh-owner` to time a joined allocation whose defaults can be omitted. Use `--case channel-recurrence` to time the single instantiated scan worker that carries the independent channels. The stage witness counts the selected allocation or the carried values and expression terms, respectively.
 
+From the historical checkout, pass the Core trees for its measured revisions.
+
 ```sh
-./benchmarks/bench study core-indexed-range-planning -- --stage loops --list-cases
-./benchmarks/bench study core-indexed-range-planning -- --stage loops \
+./benchmarks/bench study core-indexed-range-planning -- --stage loops --phase pass \
   --before-core /path/to/before/core --core /path/to/after/core \
   --case pcm --case checked-lanes --case planar --report /tmp/loop-clocks.json
 ./benchmarks/bench study core-indexed-range-planning -- --stage loops --phase decisions \
   --before-core /path/to/before/core --core /path/to/after/core \
   --all-cases --report /tmp/loop-decisions.json
-./benchmarks/bench study core-indexed-range-planning -- --stage loops --phase export-stages \
-  --before-core /path/to/before/core --core /path/to/after/core \
-  --case sobel --report /tmp/sobel-export.json
 ```
-
-The `export-stages` phase times source loading, callable C export from an already loaded source, and the two together in one warm process. Compare those clocks with a fresh `nativeC` process when a complete-export change exceeds the change in optimizer and renderer time. The export byte count identifies the result each compiler actually produced.
 
 Measure the downstream compilers from the build directory produced by a four-arm native suite run. The script reports executable text for every object. For each requested case it repeats the original Clang, Clang++ and rustc invocations with object-only output in balanced order. Linking and native execution have their own measurements.
 
@@ -31,6 +73,10 @@ python3 benchmarks/studies/core/range_planning/artifact_costs.py --built /tmp/vi
 Use `--full` for 32 paired observations, or `--case` to inspect one loop. The acyclic, nested, many-loop and irreducible controls expose compile costs as loop structure changes. Native workload cases retain the actual PCM, guarded-sum, Sobel, planar and IDCT procedures. Compare native runtime with `./benchmarks/bench run` against the two Vive compilers, Clang++ and Rust.
 
 The decision phase reads the normal `vive loops` report from each unified compiler. For the pre-cutover baseline `794e55638`, it builds the historical observer against that revision's own modules. Its rows identify candidate producers and original PCs, including candidates considered during worker construction or rendering. Its export status and byte count come from the normal target preparation. The unified report records which competing candidates the target selected.
+
+The stage clock also isolates fresh-owner default analysis and channel-recurrence discovery for the requested worker, and call specialization and demanded bits for its reachable graph. A stage's witness counts selected allocation sites, carried values plus projected terms, priced sites plus residual instructions, or narrowed loads plus folded branches respectively. Record a zero witness when the analysis runs and safely finds no transformation. These stage samples are distinct from the complete optimizer, loaded native export, downstream compilation and execution clocks.
+
+## Indexed range planning
 
 The indexed pass records memory-access sites in a checked procedure and
 solves a byte-range rule only when it can justify an access. The whole-compiler clock includes process
@@ -135,7 +181,6 @@ Repeat with a different seed. The short run uses eight balanced pairs per cell. 
 
 The [shared difference solver comparison](../../../results/2026-11-02-difference-solver/README.md) retains the proof coverage, both clocks and native qualification. The [earlier distance study](../../../results/2026-11-02-distance/README.md) records the per-candidate implementation at its original revisions.
 
-
 ## Checked word identity
 
 Use the same paired runner with `--stage identity` to compare word propagation across two built Core revisions. The native pass clock loads and checks each source and prepares call effects before timing. Each iteration runs the production word pass and counts the comparisons in its output. The compiler clock times a complete C export with matching executable layouts.
@@ -176,9 +221,7 @@ PYTHON
 ```
 
 
-The stage clock also isolates fresh-owner default analysis and channel-recurrence discovery for the requested worker, and call specialization and demanded bits for its reachable graph. A stage's witness counts selected allocation sites, carried values plus projected terms, priced sites plus residual instructions, or narrowed loads plus folded branches respectively. Record a zero witness when the analysis runs and safely finds no transformation. These stage samples are distinct from the complete optimizer, loaded native export, downstream compilation and execution clocks.
-
-### Word transpose comparisons
+## Word transpose comparisons
 
 The paired comparison exports both SDKs normally and asks the candidate SDK for each legal scalar width. It times all treatments on the same input and output addresses within a block, then draws new page offsets. The byte oracle checks the entire output, including both odd edges. The full release run used Linux Clang 18 on a Xeon 8573C.
 
