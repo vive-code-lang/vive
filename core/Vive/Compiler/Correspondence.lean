@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed
 import Vive.Compiler.Correspondence.Whole
 import Vive.Compiler.Correspondence.Move
 import Vive.Compiler.Correspondence.Progress

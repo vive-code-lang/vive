@@ -73,7 +73,7 @@ abbrev Report := List String → List String → List String → Value
 def ArenaProof.report (a : ArenaProof graph root) : Report := fun proofs facts given =>
   let providers := graph.procs.any (·.decl.nativeLeaf.isSome)
   let inputs := given ++ ["Typed inputs and sufficient capacity for live and pending payloads"] ++
-    if providers then ["Providers return typed values, confine writes and account for resources, including while waiting"] else []
+    if providers then ["Providers return typed values, confine writes, preserve the destination store and account for resources, including while waiting"] else []
   match a.linear with
   | .ok _ => (if providers then conditional else proved)
       ("Vive.Core.Reference.Ownership.Arena.Linear.Certificate.authorized" :: proofs)

@@ -17,10 +17,89 @@ private def partialBits (plan : Plan p) (r : Reduction) (fitted : Bool) :=
     let bits := storageBits (cap * plan.groupWidth)
     if fitted then max 32 bits else bits
 
+/-- Run a fitted or staged group and publish the last lap's register values.
+    The caller advances the cursors once the group has committed. -/
+private def group (plan : Plan p) (writes : Array (Nat × Value))
+    (place : Nat → String) (arg : Arg → String) (namePrefix count : String) : Array String := Id.run do
+  let mut lines := #[]
+  let compact := plan.compactionWidth?
+  let groupWidth := compact.getD plan.groupWidth
+  let extent := fun view => s!"(uint64_t){place view}.len"
+  let narrow := SignedLanes.ranges? plan
+  let exprs : Syntax := {
+    word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") namePrefix, compare := C.compare,
+    choose := fun c x y => s!"{c} ? {x} : {y}",
+    narrow := fun width x => s!"(uint{width}_t)({x})",
+    read := fun layout view i => if layout == .u8 then s!"(uint64_t){place view}.data[{i}]"
+      else readValue layout s!"({place view}.data + {i})",
+    scalar := scalarExpression id id,
+    extent, term := SignedLanes.word narrow }
+  let total := plan.fittedMap || plan.fittedReduction
+  let fitted := total && compact.isNone
+  let period? := plan.samplePeriod?
+  let fields := plan.body.fields.toList.zipIdx
+  let staged := fun i => if i == 0 then "lane_bytes" else s!"lane_bytes_{i}"
+  unless fitted do
+    for ((span,_),i) in fields do
+      lines := lines.push s!"      uint8_t {staged i}[{groupWidth * span.layout.bytes}];"
+  let validating := !total && !plan.body.tests.isEmpty
+  if validating then lines := lines.push "      uint8_t lane_ok = 1;"
+  for (i,_) in writes do lines := lines ++ #[s!"      uint64_t last{i} = 0;"]
+  for r in plan.reductions do lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
+  if fitted && plan.stridedMapCandidate then
+    lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)", "#endif"]
+  match period? with
+  | some period =>
+    lines := lines ++ #[s!"    for (uint64_t group = 0; group < {count}; group += {period})",
+      s!"      for (uint64_t phase = 0; phase < {period}; ++phase)" ++ " {",
+      "        const uint64_t lane = group + phase;"]
+  | none => lines := lines.push (s!"      for (uint64_t lane = 0; lane < {count}; ++lane)" ++ " {")
+  let (used, choices) := SignedLanes.choices exprs plan (plan.usedTerms validating)
+  let bounds := plan.wordBounds.get
+  for (node,i) in plan.body.terms.toList.zipIdx do
+    unless used[i]! do continue
+    if let .read span := node then
+      if [2, 4, 8].contains span.layout.bytes then
+        let src := s!"{place span.view}.data + {exprs.index span (some "lane")}"
+        lines := lines ++ #[s!"        uint{span.layout.bytes * 8}_t lv{i};", "        {"] ++
+          (readElement span.layout src).toArray ++ #[s!"          lv{i} = value;", "        }"]
+        continue
+    lines := lines.push (SignedLanes.bind narrow exprs plan bounds i node choices[i]!)
+  if validating then
+    for t in plan.body.tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
+  for ((span,v),i) in fields do
+    let out := exprs.value plan v
+    if span.layout == .u8 then
+      let dst := if fitted then s!"{place span.view}.data[{exprs.index span (some "lane")}]" else s!"{staged i}[lane]"
+      lines := lines.push s!"        {dst} = (uint8_t){out};"
+    else
+      let dst := if fitted then s!"{place span.view}.data + {exprs.index span (some "lane")}"
+        else s!"{staged i} + lane * {span.layout.bytes}"
+      if plan.body.fields.size > 1 then lines := lines.push "        {"
+      lines := lines ++ #[s!"        const uint64_t value = {out};"] ++ (writeElement span.layout dst).toArray
+      if plan.body.fields.size > 1 then lines := lines.push "        }"
+  for r in plan.reductions do
+    lines := lines ++ #[s!"        part{r.slot} = {C.binary r.op.binary (s!"part{r.slot}") (exprs.value plan r.value)};"]
+  for (i,v) in writes do lines := lines ++ #[s!"        last{i} = {exprs.value plan v};"]
+  lines := lines ++ #["      }"]
+  if validating then lines := lines.push "      if (!lane_ok) break;"
+  unless fitted do
+    for ((span,_),i) in fields do
+      if span.contiguous then
+        lines := lines.push s!"      (memcpy)({place span.view}.data + {exprs.index span none}, {staged i}, sizeof {staged i});"
+      else
+        lines := lines ++ #[s!"      for (uint64_t lane = 0; lane < {groupWidth}; ++lane)",
+          s!"        (memcpy)({place span.view}.data + {exprs.index span (some "lane")}, {staged i} + lane * {span.layout.bytes}, {span.layout.bytes});"]
+  for (i,_) in writes do lines := lines ++ #[s!"      {place i} = last{i};"]
+  for r in plan.reductions do
+    lines := lines ++ #[s!"      {place r.slot} = {C.binary r.op.binary (arg (.reg r.slot)) (s!"part{r.slot}")};"]
+  return lines
+
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
-private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → String) (admittedByteLoans := false) (namePrefix := "") : String := Id.run do
-  let groupWidth := plan.groupWidth
+private def ordered (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String) (admittedByteLoans := false) (namePrefix := "") : String := Id.run do
+  let compact := plan.compactionWidth?
+  let groupWidth := compact.getD plan.groupWidth
   let idx := arg (.reg plan.counter)
   let stop := arg plan.limit
   let extent := fun view => s!"(uint64_t){place view}.len"
@@ -34,16 +113,8 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
       s!"    vv_copy_ordered({address transfer.destination}, {address transfer.source}, (size_t)(skip * {width}), {width}, false);"]
     for i in plan.cursors do lines := lines.push s!"    {place i} += skip;"
     return String.intercalate "\n" (lines ++ #["  }", "}"]).toList
-  let narrow := SignedLanes.ranges? plan
-  let exprs : Syntax := {
-    word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") namePrefix, compare := C.compare,
-    choose := fun c x y => s!"{c} ? {x} : {y}",
-    narrow := fun width x => s!"(uint{width}_t)({x})",
-    read := fun layout view i => if layout == .u8 then s!"(uint64_t){place view}.data[{i}]"
-      else readValue layout s!"({place view}.data + {i})",
-    scalar := scalarExpression id id,
-    extent, term := SignedLanes.word narrow }
-  let fitted := plan.fittedMap || plan.fittedReduction
+  let total := plan.fittedMap || plan.fittedReduction
+  let fitted := total && compact.isNone
   let period? := plan.samplePeriod?
   if let some period := period? then
     lines := lines.push s!"  lane_count -= lane_count % {period};"
@@ -63,62 +134,7 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
     let separate := plan.cSeparationTests "lane_count" place arg admittedByteLoans
     let guard := String.intercalate " && " (s!"lane_count >= {groupWidth}" :: separate)
     lines := lines ++ #["  if (" ++ guard ++ ") {", s!"    while (lane_count >= {groupWidth})" ++ " {"]
-  let fields := plan.body.fields.toList.zipIdx
-  let staged := fun i => if i == 0 then "lane_bytes" else s!"lane_bytes_{i}"
-  unless fitted do
-    for ((span,_),i) in fields do
-      lines := lines.push s!"      uint8_t {staged i}[{groupWidth * span.layout.bytes}];"
-  let validating := !fitted && !plan.body.tests.isEmpty
-  if validating then lines := lines.push "      uint8_t lane_ok = 1;"
-  for (i,_) in plan.writebacks do lines := lines ++ #[s!"      uint64_t last{i} = 0;"]
-  for r in plan.reductions do lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
-  if plan.stridedMapCandidate then
-    lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)", "#endif"]
-  match period? with
-  | some period =>
-    lines := lines ++ #[s!"    for (uint64_t group = 0; group < {count}; group += {period})",
-      s!"      for (uint64_t phase = 0; phase < {period}; ++phase)" ++ " {",
-      "        const uint64_t lane = group + phase;"]
-  | none => lines := lines.push (s!"      for (uint64_t lane = 0; lane < {count}; ++lane)" ++ " {")
-  let used := plan.usedTerms validating
-  let bounds := plan.wordBounds.get
-  for (node,i) in plan.body.terms.toList.zipIdx do
-    unless used[i]! do continue
-    if let .read span := node then
-      if [2, 4, 8].contains span.layout.bytes then
-        let src := s!"{place span.view}.data + {exprs.index span (some "lane")}"
-        lines := lines ++ #[s!"        uint{span.layout.bytes * 8}_t lv{i};", "        {"] ++
-          (readElement span.layout src).toArray ++ #[s!"          lv{i} = value;", "        }"]
-        continue
-    lines := lines.push (SignedLanes.bind narrow exprs plan bounds i node)
-  if validating then
-    for t in plan.body.tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
-  for ((span,v),i) in fields do
-    let out := exprs.value plan v
-    if span.layout == .u8 then
-      let dst := if fitted then s!"{place span.view}.data[{exprs.index span (some "lane")}]" else s!"{staged i}[lane]"
-      lines := lines.push s!"        {dst} = (uint8_t){out};"
-    else
-      let dst := if fitted then s!"{place span.view}.data + {exprs.index span (some "lane")}"
-        else s!"{staged i} + lane * {span.layout.bytes}"
-      if plan.body.fields.size > 1 then lines := lines.push "        {"
-      lines := lines ++ #[s!"        const uint64_t value = {out};"] ++ (writeElement span.layout dst).toArray
-      if plan.body.fields.size > 1 then lines := lines.push "        }"
-  for r in plan.reductions do
-    lines := lines ++ #[s!"        part{r.slot} = {C.binary r.op.binary (s!"part{r.slot}") (exprs.value plan r.value)};"]
-  for (i,v) in plan.writebacks do lines := lines ++ #[s!"        last{i} = {exprs.value plan v};"]
-  lines := lines ++ #["      }"]
-  if validating then lines := lines.push "      if (!lane_ok) break;"
-  unless fitted do
-    for ((span,_),i) in fields do
-      if span.contiguous then
-        lines := lines.push s!"      (memcpy)({place span.view}.data + {exprs.index span none}, {staged i}, sizeof {staged i});"
-      else
-        lines := lines ++ #[s!"      for (uint64_t lane = 0; lane < {groupWidth}; ++lane)",
-          s!"        (memcpy)({place span.view}.data + {exprs.index span (some "lane")}, {staged i} + lane * {span.layout.bytes}, {span.layout.bytes});"]
-  for (i,_) in plan.writebacks do lines := lines ++ #[s!"      {place i} = last{i};"]
-  for r in plan.reductions do
-    lines := lines ++ #[s!"      {place r.slot} = {C.binary r.op.binary (arg (.reg r.slot)) (s!"part{r.slot}")};"]
+  lines := lines ++ group plan writes place arg namePrefix count
   for i in plan.cursors do lines := lines.push s!"      {place i} += {count};"
   if limit.isSome then lines := lines.push "      lane_count -= lane_batch;"
   else unless fitted do lines := lines ++ #[s!"      lane_count -= {groupWidth};", "    }"]
@@ -126,15 +142,18 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
 
 /-- A native SIMD version uses only instructions enabled for the translation
     unit. Other targets still consume the checked, ordered lane schedule. -/
-def render (plan : Plan p) (place : Nat → String) (arg : Arg → String)
+def render (plan : Plan p) (discarded : List Nat) (place : Nat → String) (arg : Arg → String)
     (admittedByteLoans := false) (namePrefix := "") (minimum := 0) : String := Id.run do
-  let orderedBody := ordered plan place arg admittedByteLoans namePrefix
+  let writes := plan.writebacks.filter fun (slot, _) => !discarded.contains slot
+  let orderedBody := ordered plan writes place arg admittedByteLoans namePrefix
   let start := place plan.counter
   let stop := arg plan.limit
+  let minimum := max minimum (plan.compactionWidth?.getD 0)
   let guardLength := fun (body : String) => if minimum ≤ 1 then body else
     s!"if ({start} < {stop} && {stop} - {start} >= UINT64_C({minimum})) " ++ "{" ++ "\n" ++ body ++ "\n}"
   return guardLength <| if plan.hasFloat then
-    match PackedLanes.render? plan place arg admittedByteLoans with
+    let replay := fun () => group plan writes place arg namePrefix "VV_IEEE_LANES"
+    match PackedLanes.render? plan writes place arg admittedByteLoans replay with
     | some (target,packed) => String.intercalate "\n" ["{", "#if " ++ target, packed, "#else", orderedBody, "#endif", "}"]
     | none => orderedBody
   else orderedBody

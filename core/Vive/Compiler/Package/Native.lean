@@ -188,7 +188,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
          providers := bindings.getD n [],
          privateWorker := q.decl.isPrivate, materialized := q.decl.nativeLeaf.isNone,
          scalarLeaf := scalarLeaf q,
-         price := if q.decl.cold || q.decl.nativeLeaf.isSome then none else some q.code.size,
+         price := importPrice q,
          saves := closed && saves q, calls := dependencies q : Node})
   let entries := match selection with
     | some s => s.boundaries.filter byName.contains
@@ -209,9 +209,11 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let fact := fun n => (facts.getD n (Thunk.mk fun _ => boundary n)).get
   let mut recipes := []
   let mut uses := []
+  let prices := Std.HashMap.ofList (nodes.map fun (n, node) => (n, node.price))
   for member in entries do
-    let (copies, examined) := if optimize then (loopBodies byName dependencies boundaries member).run {} else ({}, {})
-    let mut reads : Std.HashSet String := {}
+    let (copies, examined) := if optimize then
+      (loopBodies byName dependencies (prices.getD · none) boundaries member).run {} else ({}, {})
+    let mut reads := examined.bodies
     let mut contacts : Std.HashSet String := {}
     let mut seen := ({} : Std.HashSet String)
     let mut pending := [member]
@@ -247,7 +249,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
         pending := dependencies localBody ++ pending
     let records ← recordsFor g (body.toList.flatMap fun q => q.decl.slots.map (·.ty))
     let locals := g.residentEdits.filter (seen.contains ·.1)
-    let prices := examined.toList.filter (!reads.contains ·)
+    let prices := examined.prices.toList.filter (!reads.contains ·)
     uses := (member,⟨reads.toList,contacts.toList,prices⟩) :: uses
     recipes := {
       symbol := member, roots := [(member,member)], host := false, freshBanks, optimize, debugDirs?, runtime := (env.getD member 0) &&& 9 != 0,
@@ -322,7 +324,6 @@ def render (recipe : Recipe) : Result NativeProduct := do
   if concurrent then decls := "#include <pthread.h>" :: decls
   let providers ← Native.checkForeignSymbols l symbol
   let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
-  let unit ← l.render (if recipe.host then none else some root)
   let (wrappers, header) ← if recipe.host then do
     let q ← graph.procedure root
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
@@ -331,12 +332,13 @@ def render (recipe : Recipe) : Result NativeProduct := do
   else do
     let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
     pure (workers, none)
+  let unit ← l.render (some ⟨root, true⟩) (wrappers := wrappers)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
-  let code := {unit with declarations := decls ++ unit.declarations ++ prototypes, definitions := unit.definitions ++ wrappers}
+  let code := {unit with declarations := decls ++ unit.declarations ++ prototypes}
   return ⟨code.render, header, remarks⟩
 
 end Vive.Compiler.Package

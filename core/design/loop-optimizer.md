@@ -79,6 +79,19 @@ Look up an offer's `kind` in the [recipe definitions](../Vive/Core/Optimize/Loop
 | `version`, `strip`, `affine` | Clone under stronger bounds, fit an inclusive strided read, or reorder a nest after checking its dependencies. |
 | `counterCycle`, `countShifts`, `linearFold`, `record` | Summarize a counter exit, shift count, linear byte transition, or words observable on record validation and refusal. |
 
+### Reading a lane schedule
+
+For a shrinking conversion within one buffer, look for `forwardOnly` and
+`laneOutput.stagedLanes`. The compiler checks that earlier writes end before
+later inputs begin. It reads a group into temporary results before writing
+them back. The last incomplete group runs in source order. Expanding or
+shifted writes that can reach a later input still need an overlap check.
+
+A packed floating-point map may need to replay operations to preserve
+exception flags or `errno`. It restores the state from before the group,
+executes that group in order, then resumes packed execution. A single
+exceptional value need not slow the rest of the row.
+
 ## What additional loop structure buys
 
 A known trip count and a stable descriptor can move repeated checks to the loop entry. A proven stride can separate writes and allow groups of iterations. A legal affine schedule can reorder a nest. A contiguous nest with a known outer trip and a single latch can also stay a C loop that Clang may unroll. The [historical implementation walkthrough](https://github.com/vive-code-lang/vive/blob/55943b26ed1de6a2b16035995934688ecf4091a6/core/design/loop-optimizer.md#what-additional-loop-structure-buys) traces transfer, map, collection and affine cases at its recorded revision.

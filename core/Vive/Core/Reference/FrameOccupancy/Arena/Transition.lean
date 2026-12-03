@@ -35,7 +35,7 @@ instance : Decidable (Signature rs d row t op) := by cases op <;> unfold Signatu
 
 def effects (row : Facts) (t : Ty) : Operation → Edges
   | .prepare p _ => ⟨row.set! p (.data .opaque),some row⟩
-  | .claim i _ _ => ⟨row.set! i (.data .scalar),some row⟩
+  | .claim i _ _ => ⟨row.set! i (.data .word),some row⟩
   | .fill _ ticket item => ⟨(row.set! ticket .vacant).set! item .vacant,none⟩
   | .cancel _ ticket => ⟨row.set! ticket .vacant,none⟩
   | .finish dst src => ⟨(row.set! src .vacant).set! dst (.data (.indexed t)),none⟩

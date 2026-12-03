@@ -5,6 +5,18 @@ namespace Vive.Core.Loops.Lanes
 
 variable {p : CheckedProc}
 
+/-- In a fitted compacting prefix, committing any earlier output leaves
+    every later input intact, including across group boundaries. -/
+theorem Span.compacts_before {dst src : Span} (compact : dst.compacts src)
+    (origin i j : Nat) (earlier : i < j) :
+    dst.indexAt origin i + dst.layout.bytes ≤ src.indexAt origin j := by
+  simp only [compacts, contiguous, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at compact
+  obtain ⟨⟨⟨⟨_, ⟨d, width⟩⟩, ⟨s, _⟩⟩, offsets⟩, scales⟩ := compact
+  have steps := Nat.mul_le_mul (Nat.le_of_lt scales) (show i + 1 ≤ j from earlier)
+  simp only [Nat.mul_add, Nat.mul_one] at steps
+  simp only [indexAt, d, s, Nat.div_one]
+  omega
+
 private theorem same_layout {x y : ByteLayout} (hit : x == y) : x = y := by
   cases x <;> cases y <;> first | rfl | contradiction
 

@@ -25,7 +25,7 @@ private def operand (plan : Plan p) (arg : Arg → String) (v : Value) : String 
     let base := literal (representation plan v) (arg (.reg i))
     if plan.cursors.contains i then
       let ty := ctype (representation plan v)
-      s!"({base} + {convert "vv_ieee_lane_offsets()" ty})"
+      s!"({base} + {convert "vv_ieee_lane_offsets" ty})"
     else base
   | .term i => s!"lv{i}"
 
@@ -39,7 +39,7 @@ private def inWidth (plan : Plan p) (arg : Arg → String) (r : WordRep) (v : Va
 private def compare (plan : Plan p) (arg : Arg → String) (test : Test) (r : WordRep) : String := Id.run do
   if let some cut := test.prefix? plan.counter plan.cursors then
     let bound := s!"vv_ieee_lane_prefix({arg (.reg plan.counter)}, {arg cut.bound}, {cut.inclusive})"
-    let offsets := convert "vv_ieee_lane_offsets()" "vv_ieee_lane_u32"
+    let offsets := convert "vv_ieee_lane_offsets" "vv_ieee_lane_u32"
     let pred := s!"({offsets} < (vv_ieee_lane_u32){bound})"
     return convert (if cut.inside then pred else "!" ++ pred) (ctype r)
   -- Unsigned ordering is preserved on sign-extended Int32 words. An arbitrary
@@ -50,8 +50,8 @@ private def compare (plan : Plan p) (arg : Arg → String) (test : Test) (r : Wo
   let pred := "(" ++ C.compare test.cmp (inWidth plan arg width test.left) (inWidth plan arg width test.right) ++ ")"
   return convert (if test.takeTrue then pred else "!" ++ pred) (ctype r)
 
-private def float (value : String) := s!"vv_ieee_lane_float({value})"
-private def bits (value : String) := s!"vv_ieee_lane_bits({value})"
+private def float (value : String) := s!"((vv_ieee_lane_floats)({value}))"
+private def bits (value : String) := s!"((vv_ieee_lane_u32)({value}))"
 
 private def scalar (plan : Plan p) (arg : Arg → String) : ScalarOp Value Value → Option String
   | .ofWord .binary32 a => some (bits (convert (inWidth plan arg .unsigned32 a) "vv_ieee_lane_floats"))
@@ -134,10 +134,10 @@ private def replayTest (plan : Plan p) (arg : Arg → String) (n : String) : Sca
      s!"      if (math_errhandling & MATH_ERRNO) replay |= (vv_ieee_lane_u32)({edge} & !{exactZero});", "#endif"]
   | _ => []
 
-/-- Execute only complete, disjoint groups. On an exceptional group, preserve
-    the last committed indices and status and resume at the checked header. -/
-def render? (plan : Plan p) (place : Nat → String) (arg : Arg → String)
-    (admittedByteLoans : Bool) : Option (String × String) := do
+/-- The fitted prefix has no refusing laps. Restore speculative effects before
+    replaying an exceptional group in order, then resume packed execution. -/
+def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
+    (admittedByteLoans : Bool) (replay : Unit → Array String) : Option (String × String) := do
   guard (plan.fittedMap && plan.reductions.isEmpty)
   let (dst, result) ← plan.body.singleStore?
   let outType ← streamType? dst
@@ -174,11 +174,13 @@ def render? (plan : Plan p) (place : Nat → String) (arg : Arg → String)
   let test := String.intercalate " && " (["lane_count >= VV_IEEE_LANES", "vv_ieee_admitted()"] ++ guards)
   lines := lines ++ #[s!"  if ({test})" ++ " {", "    do {",
     "      const vv_ieee_status status = vv_ieee_status_read(); const int saved_errno = errno;", "      vv_ieee_lane_u32 replay = 0;"] ++ body
-  lines := lines ++ #["      if (__builtin_reduce_or(replay)) { vv_ieee_status_restore(status); errno = saved_errno; break; }",
+  lines := lines ++ #["      if (__builtin_reduce_or(replay)) {",
+    "        vv_ieee_status_restore(status); errno = saved_errno;"] ++ replay () ++ #["      } else {",
     s!"      {outType} output = {convert (inWidth plan arg .unsigned32 result) outType};"]
   lines := lines ++ byteOrder dst "output"
   lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
-  for (i,v) in plan.writebacks do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"
+  for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"
+  lines := lines.push "      }"
   for i in plan.cursors do lines := lines.push s!"      {place i} += VV_IEEE_LANES;"
   return (target, String.intercalate "\n" ((lines ++ #["      lane_count -= VV_IEEE_LANES;",
     "    } while (lane_count >= VV_IEEE_LANES);", "  }", "}"]).toList))

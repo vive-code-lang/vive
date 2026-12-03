@@ -305,6 +305,43 @@ fn caller(x) -> low high original
 
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
+        (work / "family.vive").write_text("""family Check(name)
+  fn name x:word -> y:word
+    expand Dec()
+static for mode in [checked, wrapping]
+  arithmetic mode
+fragment Dec()
+  y = x - 1
+family Wrap(name)
+  fn name x:word -> y:word
+    expand Dec()
+family Switch(name)
+  arithmetic checked
+  fn name x:word -> y:word
+    expand Dec()
+""")
+        fn = export(work, """import family.vive
+instantiate Wrap(wrap_dec)
+arithmetic wrapping
+instantiate Check(check_dec)
+instantiate Switch(switched)
+places: word
+fn caller(x select_check) -> low high rest
+  a = wrap_dec(x)?
+  b = 42
+  if select_check == 1
+    b = check_dec(x)?
+  if select_check == 2
+    b = switched(x)?
+  return a, b, x - 1
+""", [WORD, WORD])
+        assert observe(fn, 0, 0) == (2**64 - 1, 42, 2**64 - 1)
+        assert observe(fn, 1, 1) == (0, 0, 0)
+        for checked in (1, 2):
+            assert not fn(0, checked, *(c.byref(WORD()) for _ in range(3)))
+
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
         (work / "data.vive").write_text('table values u16 offsets starts u8\n  257 2\n  5 8 13\nend\n')
         fn = export(work, """import data.vive
 places: word

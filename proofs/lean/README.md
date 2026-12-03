@@ -1,6 +1,6 @@
 # Vive’s formal specification
 
-A Vive certificate relates an entry’s source definition to the Core graph the compiler selects for it. The reader checks the selected workers, infers their types and verifies the conditions for executing the graph. Start with [`Specification.certifyBrace`](ViveProofs/Specification.lean#L125) for a Surface module in a string, [`Specification.certify`](ViveProofs/Specification.lean#L120) for captured files or [`Specification.certifyPackage`](ViveProofs/Specification.lean#L130) for decoded package units and their retained sources.
+A Vive certificate relates an entry’s source definition to the Core graph the compiler selects for it. The reader checks the selected workers, infers their types and verifies the conditions for executing the graph. Start with [`Specification.certifyBrace`](ViveProofs/Specification.lean#L96) for a Surface module in a string, [`Specification.certify`](ViveProofs/Specification.lean#L91) for captured files or [`Specification.certifyPackage`](ViveProofs/Specification.lean#L101) for decoded package units and their retained sources.
 
 ## Certify a module
 
@@ -23,10 +23,12 @@ The first query returns `true`. The next two print the theorem with its premises
 
 ## What a certificate guarantees
 
-- [`check_iff`](ViveProofs/Specification.lean#L86) characterizes acceptance after selection. The graph admits a typing for the inferred call plan, its occupancy and unwind masks are faithful, and the reader obtains the resource certificate for the selected dispatch.
-- [`Certificate.sound`](ViveProofs/Specification.lean#L144) matches each completed serial Reference run to a run of the expanded source with the same outcome, returned slots and memory. The abstract provider must account for assets, preserve receipts and [match each concrete reply](ViveProofs/Providers.lean) while preserving the relation between host states. The proof requires related initial hosts, typed inputs and enough capacity for the arguments.
-- [`Certificate.total_sound`](ViveProofs/Specification.lean#L162) transfers a source proof that every serial run for these inputs reaches an exit satisfying a chosen postcondition. The concrete provider must also offer a reply whenever the abstract provider does. Every linked run reaches a related final state with that postcondition and satisfies the public resource contract.
-- [`Certificate.callable`](ViveProofs/Specification.lean#L182) covers the runner’s choice of serial or scheduled execution. Given typed, funded inputs, every completed run satisfies [`Execution.Exit`](ViveProofs/Execution.lean#L52). Both return edges meet their declared slot and loan contracts. The ledger accounts for public holdings and new release receipts, including on faults.
+- [`check_iff`](ViveProofs/Specification.lean#L44) characterizes acceptance after selection. The graph admits a typing for the inferred call plan, its occupancy and unwind masks are faithful, and the reader obtains a resource certificate for the selected dispatch.
+- [`Certificate.sound`](ViveProofs/Specification.lean#L115) matches each completed serial Reference run to a run of the expanded source with the same outcome, returned slots and memory. The abstract provider must account for assets, preserve receipts and [match each concrete reply](ViveProofs/Providers.lean) while preserving the relation between host states. The proof requires related initial hosts, typed inputs and enough capacity for the arguments.
+- [`Certificate.total_sound`](ViveProofs/Specification.lean#L134) transfers a source proof that every serial run for these inputs reaches an exit satisfying a chosen postcondition. The concrete provider must also offer a reply whenever the abstract provider does. Every linked run reaches a related final state with that postcondition and satisfies the public resource contract.
+- [`Certificate.callable`](ViveProofs/Specification.lean#L154) covers the runner’s choice of serial or scheduled execution. Given typed, funded inputs, every completed run satisfies [`Execution.Exit`](ViveProofs/Execution.lean#L52). Both return edges meet their declared slot and loan contracts. The ledger accounts for public holdings and new release receipts, including on faults.
+
+Inspect `certificate.storage` to see the input and return conditions. The reader selects `.frame` whenever the ordinary resource proof applies. A `.scopedPool` entry, such as `scatter`, starts with an empty destination store. A provider must preserve that store across its calls. While the pool is open, each reserved cell has exactly one ticket. Both return edges recover the pool and establish the public frame ledger. [Storage contracts](ViveProofs/Execution/Storage.lean) · [Example](../../core/std/tests/sync/destinations.vive)
 
 The source interpretation uses the frontend’s [lexical expansion](../../core/Vive/Compiler/Correspondence/Values.lean) and the selected Core or archive definitions. Equivalence of the production parser to the full grammar, independent validation of the expansion and proofs for the remaining optimizer rewrites are open. File I/O, C rendering, downstream compilation and physical providers are trusted.
 
@@ -44,6 +46,8 @@ From the repository root, use the [coverage reader](../../core/design/checked-de
 Read `exports[0].proofs.sourceProgram` for the first query and the top-level result for the second. Each claim lists its assumptions. `proved` means the certificate applies, `conditional` lists additional obligations and `unsupported` identifies the first unmet condition. The exit code describes the query itself.
 
 ## Find a language contract
+
+The [obligation inventory](COVERAGE.md) identifies what still needs a proof for each shared contract, named Surface rule and operation. It distinguishes a theorem for one certified artifact from a guarantee for every program in a profile.
 
 Follow a declaration to its exact hypotheses. For a link under `core/Vive/`, import the corresponding `Vive` module directly. The [manifest](../../docs/spec/compatibility.json) lists the profiles and conformance fixtures for each paired clause.
 

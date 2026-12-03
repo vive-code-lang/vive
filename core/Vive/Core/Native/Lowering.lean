@@ -11,19 +11,19 @@ def Lowering.protocolOps (l : Lowering) : List Vive.Std.Operation :=
     | .step (.protocol op) .. => some op
     | _ => none
 
-def Lowering.definitions (l : Lowering) (inlineRoot : Option String := none)
-    (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none) :
-    Result (List String) :=
-  WorkerBody.render (l.planWorkers (tables.words l.graph) prepared) inlineRoot (Scan.kernelDefinitions l.toModule)
+def Lowering.definitions (l : Lowering) (inlineRoot : Option InlineRoot := none)
+    (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
+    (wrappers : List String := []) : Result (List String) :=
+  WorkerBody.render (l.planWorkers (tables.words l.graph) prepared) inlineRoot (Scan.kernelDefinitions l.toModule) wrappers
 
 def Lowering.wordHelpers (l : Lowering) : List String :=
   l.widths.map (C.signedHelper l.layout.namePrefix) ++
     l.lanes.map fun (op,width) => C.laneHelper l.layout.namePrefix op width
 
-def Lowering.render (l : Lowering) (inlineRoot : Option String := none)
-    (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none) :
-    Result C.TranslationUnit := do
+def Lowering.render (l : Lowering) (inlineRoot : Option InlineRoot := none)
+    (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
+    (wrappers : List String := []) : Result C.TranslationUnit := do
   return ⟨[← l.layout.emit l.graph] ++ l.wordHelpers,
-          ← l.definitions inlineRoot tables prepared⟩
+          ← l.definitions inlineRoot tables prepared wrappers⟩
 
 end Vive.Core.Native
