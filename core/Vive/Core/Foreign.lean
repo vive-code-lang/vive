@@ -122,12 +122,15 @@ def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
       throw "invalid ambient floating instruction signature"
   else throw "expected an assembly or floating instruction"
 
+def checkCallbackArity (target : Proc) (types : List Ty) : Result Unit := do
+  unless target.params.length == types.length do
+    throw s!"callback '{target.name}' expects {target.params.length} type arguments"
+
 /-- C receives only an opaque context. Each synchronous invocation must
     return it intact on both ordinary exits. All other arguments must have
     the regular scoped C ABI, so a callback cannot publish a borrowed slot. -/
 def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : Result Unit := do
-  unless target.params.length == types.length do
-    throw s!"callback '{target.name}' expects {target.params.length} type arguments"
+  checkCallbackArity target types
   if target.capabilities.used then throw "a C callback cannot receive protocol grants"
   let some context := d.args.head? | throw "missing callback context"
   let bind := target.params.zip types
