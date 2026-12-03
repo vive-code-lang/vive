@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.Report
+import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
 import ViveProofs.Diagnostics.Admission
@@ -14,9 +14,10 @@ import ViveProofs.Diagnostics.KeySources.Origin
 import ViveProofs.Diagnostics.Linking.Reports
 import ViveProofs.Diagnostics.SliceIssues.Origin
 import ViveProofs.Diagnostics.Signatures.Checked
+import ViveProofs.Diagnostics.Policies
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
-import ViveProofs.Diagnostics.Debug.Export.Placement
+import ViveProofs.Diagnostics.Filesystem.Export
 
 /-!
 # VC-018. Where did a diagnostic originate?
@@ -41,7 +42,55 @@ with a parseable address suffix. This rule resolves filenames that
 contain colons, spaces and numbers. `Editor.publication` recovers the
 URI, diagnostics and current open version from the outgoing payload.
 `Editor.Buffers.texts` identifies the exact text of each open buffer
-in the validation snapshot.
+in the validation snapshot. `Editor.State.notified` derives the
+precise file, client URI, version and edited text after a successful
+notification, including the files published again when an import
+changes. `State.Session.selected` identifies the same parsed document
+in the current overlay at every subsequent request. `Session.displayed`
+traces the highlighted range to this document.
+
+`Editor.State.serve_iff` characterizes a successful return of the
+stdio server by its complete transcript of consecutive reads and
+dispatches. `Transcript.resumes` describes resumption after any
+finite prefix. `State.served` establishes the open-document invariant
+at each exchange and determines the exit status from the shutdown
+request. `Observed.edit` distinguishes the validated replacement,
+its rejection, and a transport failure while sending the checked
+result. `Observed.stale` derives the exact error returned for a
+stale version. Protocol IO denotes the actual Lean stream operations.
+
+`Editor.Broadcast.emitted_update` derives the actual state and
+publication from a processed client notification in that transcript.
+`Delivery.version` identifies the outgoing diagnostics for a changed
+buffer, including its version for a unique client URI. `Delivery.each`
+traces every posted problem to the validation that rejected its owner
+against the live overlay, the exact error string and the addressed
+document. An open target supplies its parsed text. An unopened target
+uses a regular-file read with the editor’s empty fallback on unreadable
+or invalid UTF-8 input. `Round.inventory` accounts for deduplication
+using the editor’s JSON comparison. `Delivery.cleared` derives the
+empty notification after closure removes the last owner’s problem.
+
+`Editor.Position.fileMap` derives the editor’s byte offsets from the
+compiler’s physical row stream, including the sentinel at EOF.
+`Position.coordinate` computes a zero-based line and UTF-16 column
+from the exact source prefix. `Position.parsed` locates each token
+in its original row, including intact lines recovered after a lexical
+error. `Position.displayed` identifies the range encoded in the
+published diagnostic for a known path and positive line.
+`Position.inside` proves that a column inside an indexed token
+highlights its full spelling. A supplementary scalar occupies
+two UTF-16 units.
+
+`Editor.Position.inverted` maps the LSP position of every scalar
+prefix back to its exact byte boundary. `Position.slices` also
+specifies offsets between surrogate units and beyond the end of the
+file. `Text.LineEndings.exact_` proves Lean’s CRLF normalization.
+`Position.changes_exact` interprets an entire batch of full and
+ranged changes on scalars in client order. `State.changed` derives
+the text, version and outgoing notification from an actual didChange.
+`State.inspected` and `State.splice` identify the exact source slice
+validated by a versioned body replacement.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive
@@ -129,6 +178,20 @@ source PC. The reported error contains the source location and the
 failure from resolving the arms and continuations. On success,
 `Dispatch.original_location` and `Dispatch.generated_location`
 recover the site of each emitted instruction.
+
+`Filesystem.host` starts with the results of `Vive.Compiler.load`
+and `runHostObserved`. For a fault in a submitted module, its
+source text encodes exactly the bytes returned by the regular-file
+read at the captured path. If this file is standalone physical Core,
+the theorem recovers its literal fault, declared name, line and
+full diagnostic even when its imports use other source forms.
+`Filesystem.exported`, `grouped` and `marker` give the corresponding
+source bytes and literal position for a retained fault in a stepping
+C export. Both results identify a separate library origin when the
+selected graph has a reachable structural-key operand. They use
+the byte arrays returned by the filesystem and the logical UTF-8
+decoder. `Filesystem.Input.grants` derives foreign grant visibility
+when the loaded inputs are all standalone Core.
 
 `Specialization.fromFiles` starts with successful `Compiler.fromFiles`
 and `runHostObserved` results and a fault in the report. It recovers

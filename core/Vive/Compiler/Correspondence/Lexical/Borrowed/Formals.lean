@@ -98,9 +98,10 @@ private def parameters (types : Surface.TypeEnv) : Named Surface.Ty → Result (
     let shape ← Shape.read types t
     return (List.replicate shape.width .word ++ schema,(name,shape)::words)
 
-def Declaration.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) : Result Declaration := do
+def Declaration.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction)
+    (scopeKey : Surface.Token → String := (·.text)) : Result Declaration := do
   let (formals,values) ← Borrowed.parameters types fn.params.toList
-  return ⟨formals,← Procedure.fromParams types fn values⟩
+  return ⟨formals,← Procedure.fromParams types fn values scopeKey⟩
 
 def returned (xs : Actuals) (slots : Slots) (k := 0) :=
   ∀ i b, xs[i]? = some (.view b) → slots[k+i]? = some (some b.encode)

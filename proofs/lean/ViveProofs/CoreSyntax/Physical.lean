@@ -4,5 +4,7 @@ import ViveProofs.CoreSyntax.Physical.Assembly.Source
 import ViveProofs.CoreSyntax.Physical.Assembly.Checked
 import ViveProofs.CoreSyntax.Physical.Bindings.Linked
 import ViveProofs.CoreSyntax.Physical.Nominal.Properties
+import ViveProofs.CoreSyntax.Physical.Provider.Properties
+import ViveProofs.CoreSyntax.Physical.Provider.Linked
 
 /-! The concrete syntax and admission of physical declarations. -/

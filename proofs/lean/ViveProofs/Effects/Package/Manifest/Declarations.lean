@@ -14,15 +14,17 @@ open Vive.Core.Result (bind_ok)
 
 def contributions (body : Bool) (u : Option ParsedModule) := u.toList.flatMap (Collection.entries body)
 
+def typeContributions (src : Option ParsedModule) := src.toList.flatMap Catalog.definitions
+
 def Incorporates (body : Bool) (src : Option ParsedModule) (m out : Interface) :=
   match src with
   | none => Extends m [] out
   | some u => Collected body u m out
 
-theorem Incorporates.catalog (h : Incorporates body src m out) : Extends m (contributions body src) out := by
+theorem Incorporates.catalog (h : Incorporates body src m out) : Extends m (contributions body src) out (typeContributions src) := by
   cases src
   · exact h
-  · simpa [contributions] using (show Collected _ _ _ _ from h).catalog
+  · simpa [contributions,typeContributions] using (show Collected _ _ _ _ from h).catalog
 
 theorem Incorporates.includes (h : Incorporates body src m out) (eq : src = some parsed) : Includes body parsed out := by
   subst src

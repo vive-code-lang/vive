@@ -16,11 +16,13 @@ open Vive.C.Mapped
 open Body (Cells Space)
 variable {u : Inventory} {top : Key} {g : Group u top} {space : Space} {mem : Memory} {policy : RunPolicy}
 
-def Agreement (g : Group u top) (space : Space) (mem : Memory) (logical : Result (Stop × Memory)) : Body.State → Prop
+def Status (schema : Schema) (proc : CheckedProc) (space : Space) (mem : Memory) (logical : Result (Stop × Memory)) : Body.State → Prop
   | .undefined => False
   | .running .. => logical = .error "value execution exhausted its instruction fuel"
   | .returned b cells => ∃ slots, logical = .ok (.returned b slots,mem) ∧
-      Holds u.schema space mem (results g.root.proc b) cells slots
+      Holds schema space mem (results proc b) cells slots
+
+abbrev Agreement (g : Group u top) := Status u.schema g.root.proc
 
 private def resume (u : Inventory) (policy : RunPolicy) (fuel : Nat) : Next → Result (Stop × Memory)
   | .next f stack mem => exec u.graph policy fuel f stack mem

@@ -103,6 +103,33 @@ private theorem dispatch {a : Activation} (ran : Scheduler.active p cfg policy a
     · rename_i absent
       exact (absent _ _ _ _ _ _ site).elim
 
+private theorem delivered (event : Hosted.Activity first p cfg policy a w h t v k) :
+    Hosted.advance first p cfg policy a (w,h) = .ok (t,v,k) := by
+  have missing {name ts args ws yes no vals parents child leaf}
+      (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts args ws) yes no))
+      (prep : prepareCall a.frame.slots args ws = .ok (some (vals,parents)))
+      (found : Machine.findProc p name = .ok child) (native : child.decl.nativeLeaf = some leaf) :
+      ∃ e, Scheduler.active p cfg policy a w = .error e := by
+    simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,prep,found,native,bind,Except.bind,pure,Except.pure,throw]
+  cases event with
+  | ordinary h => exact success h
+  | waiting at_ prep found native done | returned at_ prep found native done =>
+    obtain ⟨_,miss⟩ := missing at_ prep found native
+    rw [dispatch miss at_ (by rw [Checked.findProc?_eq]; exact Interleaving.procedure found),prep,native]
+    simp [done,deliver,Except.map]
+
+/-- Each provider receipt or wait represents the selected worker's
+    actual next step, including the updated provider state. -/
+theorem advance_iff :
+    Hosted.advance first p cfg policy a (w,h) = .ok (t,v,k) ↔ Hosted.Activity first p cfg policy a w h t v k := by
+  refine ⟨?_,delivered⟩
+  unfold Hosted.advance
+  cases Hosted.observe first p cfg policy a w h with
+  | error => intro impossible; contradiction
+  | ok event =>
+    obtain ⟨⟨_,_,_⟩,act⟩ := event
+    intro same; cases Except.ok.inj same; exact act
+
 section
 variable {cert : Certificate p q root pace}
 

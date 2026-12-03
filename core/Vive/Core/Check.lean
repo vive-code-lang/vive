@@ -58,7 +58,9 @@ def Admission.expandInput (rechecking : Bool) (source : Proc) : Result Proc :=
   | some spec =>
     if d.floatFamily then pure d
     else pure { (spec.elaborate d.name d.origin d.location d.isPrivate) with sourceName := d.sourceName }
-  | none => atSource d.location (ValueInputs.expand d)
+  -- A concrete image reifies the entry copies as ordinary instructions.
+  -- Its public names still identify the bindings used in the body.
+  | none => atSource d.location (if rechecking then ValueInputs.recheck d else ValueInputs.expand d)
 
 def Admission.callScope (scope : ProcedureScope) (imports : Admission.Imports)
     (workers : List Proc) (authored : Option ExclusiveSlices.Authored) : ProcedureScope :=
@@ -69,12 +71,18 @@ def Admission.callScope (scope : ProcedureScope) (imports : Admission.Imports)
     (imports.members.find? (·.signature.name == target)).elim names fun m => names.insert alias m.signature
   {scope with publics := published}
 
+/-- Reconstructed calls already refer to ordinary workers. Expanding a
+    virtual parameter here would renumber their retained projection homes. -/
+def Admission.lowerSlices (rechecking : Bool) (p : Program) (headers : List Proc) (imports : Imports) (memo : Option Memo) :=
+  if rechecking then pure (p,[],none,[])
+  else ExclusiveSlices.lower p headers imports.slices ((memo.map (·.package)).getD "")
+
 def Admission.bindBodies (p : Program) (rechecking : Bool)
     (imports : Admission.Imports) (memo : Option Admission.Memo) : Result Admission.BoundBodies := do
   let sources ← p.procs.mapM (Admission.expandInput rechecking)
   let headers := imports.members.map (·.signature)
   let p ← Check.parallelProviders {p with procs := sources} headers
-  let (p, workers, authored, residents) ← ExclusiveSlices.lower p headers imports.slices ((memo.map (·.package)).getD "")
+  let (p, workers, authored, residents) ← Admission.lowerSlices rechecking p headers imports memo
   let localScope ← ProcedureScope.bind p.procs memo.isSome
   let scope ← localScope.addImports headers
   let bodyCalls := Admission.callScope scope imports workers authored

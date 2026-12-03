@@ -3,26 +3,14 @@ import ViveProofs.Typing.Producer.Canonical
 import ViveProofs.Typing.Producer.Grants
 import ViveProofs.Typing.Declarations
 
-/-! Syntactic structural duties for ordinary procedures. A potential
-    fault releases owning slots except the actuals passed to the
-    faulting call. Repeated and guarded inputs require read-only
-    forwarding through all procedures that receive them. -/
+/-! Structural duties for ordinary procedures. At a potential fault,
+    use the actual unwind set, whose fidelity follows from the source
+    flow proof. Repeated and guarded inputs require read-only forwarding. -/
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 
-private def uses (g : Env) (q : CheckedProc) (pc : Nat) : Instr → List Permit
-  | .step .joinStart .. => captures g q pc
-  | .step op .. => usedBy g op
-  | _ => []
-
-private def release (g : Env) (passed : List Nat) := (List.range g.slots.size).filterMap fun i =>
-  if (g.ty i).owns && !passed.contains i then some (Duty.dispose,g.ty i) else none
-
-def possibleUses (g : Env) (names : Std.HashSet String) (q : CheckedProc) (pc : Nat) (ins : Instr) :=
-  let required := uses g q pc ins
-  match ins.faultArgsWith (fun name _ => names.contains name) with
-  | none => required
-  | some passed => required ++ release g passed
+def possibleUses (g : Env) (names : Faults.Set) (q : CheckedProc) (pc : Nat) (ins : Instr) :=
+  needs g {faulty := names} q pc ins
 
 private def bodyUses (p : Checked) (plan : CallFrame.Plan) (names : Faults.Set) (q : CheckedProc) :=
   let g := env p q.decl plan
@@ -31,34 +19,14 @@ private def bodyUses (p : Checked) (plan : CallFrame.Plan) (names : Faults.Set) 
 def requirements (p : Checked) (plan : CallFrame.Plan) :=
   p.procs.flatMap (bodyUses p plan (Faults.potential p))
 
-private theorem disposed (ok : Recorded g q pc s) (i : Nat) (held : i ∈ q.unwindAt pc) (own : passed.contains i = false) :
-    (Duty.dispose,g.ty i) ∈ release g passed := by
-  have bound := ok.2.2.2.1 i held
-  have owners := ok.2.2.2.2 (s.frame[i],i) (List.mem_zipIdx_iff_getElem?.mpr (by simp [bound]))
-  have owns := (owners.2.2.mp held).1
-  exact List.mem_filterMap.mpr ⟨i,List.mem_range.mpr (ok.2.1 ▸ bound),by simp only [owns,own,Bool.not_false,Bool.true_and,if_true]⟩
-
-private theorem uses_cover (ok : Recorded g q pc s) : needs g n q pc ins ⊆ possibleUses g n.faulty q pc ins := by
-  unfold needs possibleUses
-  cases ins.faultArgsWith (fun x _ => n.faulty.contains x)
-  · exact fun _ h => h
-  intro v h
-  rcases List.mem_append.mp h with local_ | owned
-  · exact List.mem_append_left _ local_
-  apply List.mem_append_right
-  obtain ⟨i,hit,got⟩ := List.mem_filterMap.mp owned
-  split at got <;> try contradiction
-  cases Option.some.inj got
-  exact disposed ok i hit (Bool.eq_false_iff.mpr (by assumption))
-
 theorem starts (mem : q ∈ p.procs) : declaredUses (env p q.decl plan) ⊆ requirements p plan :=
   fun _ h => List.mem_flatMap.mpr ⟨q,mem,List.mem_append_left _ h⟩
 
-theorem required (names : n.faulty = Faults.potential p) (mem : q ∈ p.procs) (s : Point)
-    (ok : Recorded (env p q.decl plan) q pc s) (fetch : q.code[pc]? = some ins) :
+theorem required (names : n.faulty = Faults.potential p) (mem : q ∈ p.procs)
+    (fetch : q.code[pc]? = some ins) :
     needs (env p q.decl plan) n q pc ins ⊆ requirements p plan := by
   intro v hv
-  have got := uses_cover ok hv
+  have got : v ∈ possibleUses (env p q.decl plan) n.faulty q pc ins := hv
   rw [names] at got
   refine List.mem_flatMap.mpr ⟨q,mem,List.mem_append_right _ ?_⟩
   exact List.mem_flatMap.mpr ⟨(ins,pc),List.mem_zipIdx_iff_getElem?.mpr (by simpa using fetch),got⟩
@@ -95,6 +63,32 @@ def Static (p : Checked) (plan : CallFrame.Plan) :=
 instance : Decidable (Interface p plan q) := by unfold Interface; infer_instance
 instance : Decidable (Static p plan) := by unfold Static; infer_instance
 
+private theorem instruction_uses (mem : q ∈ p.procs) {pc : Nat} (hit : q.code[pc]? = some (.step op y n)) :
+    usedBy (env p q.decl plan) op ⊆ requirements p plan := by
+  let g := env p q.decl plan
+  intro v hv
+  refine List.mem_flatMap.mpr ⟨q,mem,List.mem_append_right _ ?_⟩
+  refine List.mem_flatMap.mpr ⟨(.step op y n,pc),List.mem_zipIdx_iff_getElem?.mpr (by simpa using hit),?_⟩
+  change v ∈ possibleUses g (Faults.potential p) q pc (.step op y n)
+  dsimp only [possibleUses,needs]
+  split <;> try apply List.mem_append_left
+  all_goals cases op <;> first | exact hv | contradiction
+
+/-- All permissions needed for the parent-liveness induction are among
+    the ordinary declaration and instruction requirements. -/
+theorem Static.positionPermissions (ok : Static p plan) (mem : q ∈ p.procs) :
+    PositionPermissions (env p q.decl plan) q.code := by
+  let g := env p q.decl plan
+  obtain ⟨_,ps,closed,allowed⟩ := ok.1
+  have secure : Protects g := fun _ => closed.protects (fun _ h => allowed _ (starts mem h))
+  have headers : Headers g := by
+    intro n d found
+    obtain ⟨target,hit,rfl⟩ := Option.map_eq_some.mp found
+    rw [Checked.findProc?_eq] at hit
+    exact (ok.2.2.2 target (List.mem_of_find?_eq_some hit)).1
+  refine ⟨secure,fun pc op y n hit => decide_eq_true ?_⟩
+  exact ⟨headers.atOp op,closed.noScopedCopies (fun _ h => allowed _ (instruction_uses mem hit h))⟩
+
 private theorem boundary (interface : Interface p n.plan q) (mem : q ∈ p.procs)
     (known : n.faulty = Faults.potential p) (authorized : ∀ x ∈ requirements p n.plan, x ∈ n.permissions)
     (shares : ∀ i ∈ sharedInputs p n.plan, i ∈ n.shared) :
@@ -112,11 +106,11 @@ private theorem boundary (interface : Interface p n.plan q) (mem : q ∈ p.procs
 
 private theorem permitted (mem : q ∈ p.procs) (known : n.faulty = Faults.potential p)
     (authorized : ∀ x ∈ requirements p n.plan, x ∈ n.permissions) (shares : ∀ i ∈ sharedInputs p n.plan, i ∈ n.shared)
-    (ok : Recorded (env p q.decl n.plan) q pc s) (fetch : q.code[pc]? = some ins) :
+    (fetch : q.code[pc]? = some ins) :
     Permitted (env p q.decl n.plan) n q pc ins := by
   have names : Faults.Covers n.faulty q := known ▸ Faults.potential_covers p q mem
   have site := Array.mem_toList_iff.mpr (Array.mem_of_getElem? fetch)
-  exact ⟨fun i h => shares i (aliased mem site h),names.events ins site,fun x hx => authorized x (required known mem s ok fetch hx)⟩
+  exact ⟨fun i h => shares i (aliased mem site h),names.events ins site,fun x hx => authorized x (required known mem fetch hx)⟩
 
 theorem Static.procedure (static_ : Static p n.plan) (bodies : Bodies p n.plan)
     (seen : Contexts p n.plan p.procs n.frames) (distinct : (p.procs.map (·.decl.name)).Nodup)
@@ -137,7 +131,7 @@ theorem Static.procedure (static_ : Static p n.plan) (bodies : Bodies p n.plan)
     intro pc hi pt active
     have recorded := rows.row hi active
     have op := getElem?_pos q.code pc hi
-    exact ⟨recorded,_,op,permitted mem known authorized shares recorded op,ops _ _ _ active op,best.1.next _ _ _ active op⟩
+    exact ⟨recorded,_,op,permitted mem known authorized shares op,ops _ _ _ active op,best.1.next _ _ _ active op⟩
   simpa only [impl,if_false] using size
 
 theorem Static.implicit (ok : Static p plan) (source : Capabilities.Source p) (bodies : Bodies p plan) (valid : CallFrame.validates p plan)

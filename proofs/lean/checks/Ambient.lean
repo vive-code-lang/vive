@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import ViveProofs.Exports.Floating.Hosted.Optimized
+import ViveProofs.Renderer.Floating.Hosted.File
 import ViveProofs.Renderer.Floating.Ambient.MXCSR
 import ViveProofs.Renderer.Floating.Ambient.Leaves.Binding
 
@@ -24,6 +26,7 @@ run_cmd do
       let files : Vive.Source.Files := { texts := [("leaf.vive",text)] }
       let t ← IO.ofExcept (certifyFile files "evaluate")
       unless t.issued.leaves.length = 1 do throwError "missing ambient {tag}"
+      let _ ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files "evaluate")
       count := count + 1
   IO.println s!"Certified the representation checks and matching C definitions for {count} ambient single instructions."
 
@@ -69,3 +72,69 @@ run_cmd do
     unless num > 0 do throwError "missing ambient formulas at {root}"
     count := count + num
   IO.println s!"Certified {count} expression handlers across {formulaClients.length} maintained clients."
+
+run_cmd do
+  let clients := [("ambient_f32/operations","evaluate")] ++ formulaClients.filter (·.1 == "ambient_groups/groups")
+  for (path,name) in clients do
+    let files ← Vive.Source.load s!"../../core/tests/integration/{path}.vive"
+    let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files name)
+    let image := t.issued.image
+    unless image.primitives.isEmpty && decide image.Forward do throwError "{name} needs ordinary floating arithmetic or a loop"
+    IO.println s!"Certified {name} across {image.members.length} workers with at most {image.budget} transitions."
+
+private def serviceProgram := String.intercalate "\n" [
+  "places: word",
+  "extern c load key -> bits = load_bits",
+  "extern c save key bits -> status = save_bits",
+  "private ambient pair f64.native_expr [x0 + 1.0, sin(x0)]",
+  "fn observe key -> result",
+  "  let value a b:f64",
+  "  pattern = load(key)?",
+  "  fp.from_bits value pattern",
+  "  invoke pair value a b ?",
+  "  result = save(a.bits, b.bits)?"]
+
+run_cmd do
+  let files : Vive.Source.Files := { texts := [("mixed.vive", serviceProgram)] }
+  let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files "observe")
+  let a := t.issued.image
+  unless a.primitives.isEmpty && decide a.Forward do throwError "unexpected control flow or ordinary arithmetic in observe"
+  IO.println s!"Certified load, a grouped ambient expression and save in one caller, within {a.budget} transitions."
+
+run_cmd do
+  let service : Vive.Source.Files := { texts := [("mixed.vive",serviceProgram)] }
+  let operations ← Vive.Source.load "../../core/tests/integration/ambient_f32/operations.vive"
+  let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
+  for (files,root) in [(service,"observe"),(operations,"evaluate"),(groups,"below_bits")] do
+    let request : Vive.Compiler.Rendered.Request := { symbol := "vive_entry", options.trusted := files.texts.map Prod.fst }
+    let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files root request)
+    let t := public_.artifact.call
+    IO.println s!"Certified public {root}, input arity {t.arity}, worker count {t.image.members.length}."
+
+run_cmd do
+  let files ← Vive.Source.load "../../core/tests/integration/ambient_f32/policy.vive"
+  let worker ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile files "policy")
+  let req : Vive.Compiler.Rendered.Request := { symbol := "vive_policy", options.trusted := files.texts.map Prod.fst }
+  let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.optimizedFile files "policy" req)
+  let image := public_.proof.artifact.call.image
+  unless image.primitives.isEmpty && worker.issued.artifact.image.primitives.isEmpty do throwError "unexpected ordinary IEEE operation"
+  IO.println s!"Certified the original policy source through optimized C worker and public entry ({image.root.pcs.length} root sites)."
+
+run_cmd do
+  let text := String.intercalate "\n" [
+    "places: word",
+    "private ambient add f64.add",
+    "fn ratio n d -> result",
+    "  let q r:word, x y z:f64",
+    "  divmod q r n d ?",
+    "  fp.from_bits x q",
+    "  fp.from_bits y r",
+    "  invoke add x y z ?",
+    "  return z.bits"]
+  let files : Vive.Source.Files := { texts := [("divide.vive",text)] }
+  let request : Vive.Compiler.Rendered.Request := { symbol := "vive_ratio", options.trusted := ["divide.vive"] }
+  let certificate ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files "ratio" request)
+  let w := certificate.artifact.call.image
+  unless w.root.worker.blocks.any (fun (_,b) => b matches .compound _) do
+    throwError "missing scoped quotient and remainder"
+  IO.println s!"Certified division with both result snapshots feeding ambient addition ({w.root.pcs.length} sites)."

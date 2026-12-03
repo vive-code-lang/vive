@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Producer.Allocated
-import ViveProofs.Typing.Producer.ReadTable
+import ViveProofs.Typing.Producer.Places
 
 /-! At each read the source checks apply to the same home, or
     the allocated home has a live reaching definition. A slot used
@@ -23,15 +23,16 @@ def writable (t : Residence.Table) (code : Array Instr) (pc : Nat) :=
   | some (.step op ..) => (Allocated.mutable op).all (t.available pc)
   | _ => true
 
-def Placed (t : Residence.Table) (q : CheckedProc) :=
-  ∀ pc ∈ List.range q.code.size, SSA.allows q.graph pc (readableSlot t q.code pc) (t.defined pc) ∧ writable t q.code pc
+def Placed (g : Env) (q : CheckedProc) (t : Residence.Table) :=
+  Placement g t q.code ∧
+    ∀ pc ∈ List.range q.code.size, SSA.allows q.graph pc (readableSlot t q.code pc) (t.defined pc) ∧ writable t q.code pc
 
-instance : Decidable (Placed t q) := by unfold Placed; infer_instance
+instance : Decidable (Placed g q t) := by unfold Placed; infer_instance
 
-def Homes (g : Env) (q : CheckedProc) := Placed (Residence.predicates g q.code) q
+def Homes (g : Env) (q : CheckedProc) := Placed g q (Residence.predicates g q.code)
 
 instance : Decidable (Homes g q) :=
-  decidable_of_iff (Placed (Residence.prepare g q.code) q) (by rw [Residence.prepare_eq]; rfl)
+  decidable_of_iff (Placed g q (Residence.prepare g q.code)) (by rw [Residence.prepare_eq]; rfl)
 
 def unheldInputs (t : Residence.Table) (code : Array Instr) (pc : Nat) :=
   match code[pc]? with
@@ -50,10 +51,9 @@ def Tracking (g : Env) (code : Array Instr) :=
 instance : Decidable (Tracking g code) :=
   decidable_of_iff (WindowIndex g ∨ Unheld (Residence.prepare g code) code) (by rw [Residence.prepare_eq]; rfl)
 
-private theorem separate (ok : Separates g f op) (flat : NoPlaces g) (r : ReadMap)
-    (lands : ∀ i, r.slot i = i ∨ Unlocked g f (r.slot i)) : Separates g f (r.operation op) := by
-  refine ⟨?_,.inr (.inl (by rw [show g.slots.any _ = false from flat]; rfl))⟩
-  rcases ok.1 with restore | holds
+private theorem separate (ok : ExclusiveReads g f op) (r : ReadMap)
+    (lands : ∀ i, r.slot i = i ∨ Unlocked g f (r.slot i)) : ExclusiveReads g f (r.operation op) := by
+  rcases ok with restore | holds
   · exact .inl ((Allocated.restore op r).trans restore)
   right
   intro h mem exclusive a arg role
@@ -65,6 +65,16 @@ private theorem separate (ok : Separates g f op) (flat : NoPlaces g) (r : ReadMa
   · simpa [ReadMap.operand,eq] using no
   exact free h mem exclusive
 
+private theorem ending_exclusive (yes : ending op) : ExclusiveReads g f op := by
+  right
+  intro h mem exclusive pair arg needed
+  unfold ending at yes
+  split at yes <;> try contradiction
+  all_goals
+    simp [Typing.Traversal.operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,
+      Typing.Traversal.recordSlot_run,Typing.Traversal.slots_run] at arg
+    first | cases arg; contradiction | obtain ⟨_,_,rfl⟩ := arg; contradiction
+
 structure Remapping (c : Check.Flow.Config) (g : Env) (pc : Nat) (f : Frame) (op : Op) (raw : Op) (r : ReadMap) : Prop where
   selected : r.operation raw = op
   slots : Ready f r.slot
@@ -74,33 +84,39 @@ structure Remapping (c : Check.Flow.Config) (g : Env) (pc : Nat) (f : Frame) (op
   separates : Inspection c pc f raw → Separates g f op
 
 theorem Homes.projection (homes : Homes (env p q.decl plan) q) (ok : FormedBody p q plan)
-    (flat : NoPlaces (env p q.decl plan)) (tracking : Tracking (env p q.decl plan) q.code)
+    (tracking : Tracking (env p q.decl plan) q.code)
     (made : Issued q c t) (links : Links p q c) (facts : Vacancies.PrincipalFacts (env p q.decl plan) q.code values)
     (active : t pc = some row) (fetch : q.code[pc]? = some (.step op y n)) :
-    ∃ raw r, c.code[pc]? = some (.step raw y n) ∧ Remapping c (env p q.decl plan) pc row.live op raw r := by
+    ∃ raw r, c.code[pc]? = some (.step raw y n) ∧ Remapping c (env p q.decl plan) pc (retire (env p q.decl plan) row.live op) op raw r := by
   let g := env p q.decl plan
   have formed := (ok.closed made links facts).1 pc row active
-  have bound := List.mem_range.mpr formed.1
-  obtain ⟨raw,r,found,slots,words,eq⟩ := made.projection (homes pc bound).1 fetch
-  have live (i) (test : Residence.live g q.code pc i) : Check.Flow.AccessFacts.Present row.live i true := by
+  have window := ok.ready formed fetch
+  have bound := List.mem_range.mpr formed.bound
+  obtain ⟨raw,r,found,slots,words,eq⟩ := made.projection (homes.2 pc bound).1 fetch
+  have live (i) (test : Residence.live g q.code pc i) : Check.Flow.AccessFacts.Present (retire g row.live op) i true := by
     unfold Check.Flow.AccessFacts.Present
-    rw [Residence.resident ok flat made links facts active test]; rfl
-  have free (i) (test : unlocked g q.code pc i) := Residence.unheld ok flat made links facts active test
+    rw [window.live (Residence.resident ok made links facts active test)]; rfl
+  have free (i) (test : unlocked g q.code pc i) := Residence.unheld ok made links facts active test
   have homes_ (i) : r.slot i = i ∨ (!ticket op ∧ Residence.live g q.code pc (r.slot i) ∧ unlocked g q.code pc (r.slot i)) := by
     simpa only [readableSlot,movable,fetch,Bool.and_eq_true,and_assoc] using slots i
   refine ⟨raw,r,found,eq,fun i => (homes_ i).imp_right (fun h => live _ h.2.1),fun i => (words i).imp_right (live _),?_,?_,?_⟩
   · intro i pop
-    have saw := (homes pc bound).2
+    have saw := (homes.2 pc bound).2
     simp only [writable,fetch,←eq,Allocated.mutable_eq,pop,Option.all_some] at saw
-    exact Residence.available ok flat made links facts active saw
+    exact window.free formed.legal (Residence.available ok made links facts active saw)
   · intro fixed
     funext i
     exact (homes_ i).resolve_right (fun h => by simp [fixed] at h)
   intro src
+  refine ⟨?_,window.separate formed.legal (Placement.separate ok made links homes.1 facts active fetch)⟩
+  by_cases end_ : ending op
+  · exact ending_exclusive end_
+  have same : Stationary q.decl op := .inl (Bool.eq_false_iff.mpr end_)
+  rw [same.retired] at src ⊢
   rcases tracking with enabled | all
   · rw [←eq]
-    exact separate (made.separates enabled flat formed.width src) flat r (fun i => (homes_ i).imp_right (fun h => free _ h.2.2))
-  refine ⟨.inr ?_,.inr (.inl (by rw [show g.slots.any _ = false from flat]; rfl))⟩
+    exact separate (made.exclusiveReads enabled formed.width src) r (fun i => (homes_ i).imp_right (fun h => free _ h.2.2))
+  right
   intro h mem unique a arg needed
   have checked := all pc bound
   simp only [unheldInputs,fetch,List.all_eq_true] at checked

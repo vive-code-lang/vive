@@ -23,18 +23,31 @@ def Clean (d : Proc) := Free d.args ∧ Free d.locals
 theorem Free.drop (h : Free xs) (n : Nat) : Free (xs.drop n) :=
   fun x mem => h x (List.mem_of_mem_drop mem)
 
-private theorem staged (done : StagedResults.expand d = .ok r) (clean : Clean d) : Clean r := by
+structure Extended (d r : Proc) : Prop where
+  args : r.args = d.args
+  origin : r.origin = d.origin
+  family : r.floatFamily = d.floatFamily
+  locals : ∃ extra, r.locals = d.locals ++ extra ∧ Free extra
+
+theorem Extended.clean (h : Extended d r) (c : Clean d) : Clean r := by
+  obtain ⟨extra,same,plain⟩ := h.locals
+  simp only [Clean,h.args,same,free_append]
+  exact ⟨c.1,c.2,plain⟩
+
+private theorem unchanged : Extended d d := ⟨rfl,rfl,rfl,[],by simp,free_nil⟩
+
+private theorem staged (done : StagedResults.expand d = .ok r) (clean : Free d.args) : Extended d r := by
   simp only [StagedResults.expand,pure_bind] at done
   repeat' first | split at done | contradiction | obtain ⟨_,_,done⟩ := bind_ok done
-  all_goals cases done; try exact clean
-  refine ⟨clean.1,free_append.mpr ⟨clean.2,?_⟩⟩
+  all_goals cases done; try exact unchanged
+  refine ⟨rfl,rfl,rfl,_,rfl,?_⟩
   simp only [free_map]
-  exact fun x h => clean.1 x (List.mem_filter.mp h).1
+  exact fun x h => clean x (List.mem_filter.mp h).1
 
-theorem copy (done : ValueInputs.copyInputs d names = .ok r) (clean : Clean d) : Clean r := by
+private theorem copied (done : ValueInputs.copyInputs d names = .ok r) (clean : Free d.args) : Extended d r := by
   obtain ⟨⟨_,_⟩,loop,done⟩ := bind_ok done
   cases done
-  refine ⟨clean.1,free_append.mpr ⟨clean.2,?_⟩⟩
+  refine ⟨rfl,rfl,rfl,_,rfl,?_⟩
   apply forIn_inv loop (fun st => Free st.1.toList) free_nil
   intro n _ old _ prev run
   split at run <;> try contradiction
@@ -42,19 +55,30 @@ theorem copy (done : ValueInputs.copyInputs d names = .ok r) (clean : Clean d) :
   split at run <;> try contradiction
   cases run
   simp only [Array.push_toList,free_append,free_cons,free_nil,and_true]
-  exact ⟨prev,clean.1 arg (List.mem_of_find?_eq_some found)⟩
+  exact ⟨prev,clean arg (List.mem_of_find?_eq_some found)⟩
 
-private theorem value (done : ValueInputs.expand d = .ok r) (clean : Clean d) : Clean r := by
+theorem copy (done : ValueInputs.copyInputs d names = .ok r) (clean : Clean d) : Clean r :=
+  (copied done clean.1).clean clean
+
+theorem value (done : ValueInputs.expand d = .ok r) (clean : Free d.args) : Extended d r := by
   obtain ⟨source,first,done⟩ := bind_ok done
-  have ready := staged first clean
+  have left := staged first clean
   simp only [pure_bind] at done
   split at done
-  · cases done; exact ready
+  · cases done; exact left
   split at done <;> try contradiction
   split at done <;> try contradiction
-  exact copy done ready
+  have right := copied done (left.args.symm ▸ clean)
+  obtain ⟨xs,sx,hx⟩ := left.locals
+  obtain ⟨ys,sy,hy⟩ := right.locals
+  exact ⟨right.args.trans left.args,right.origin.trans left.origin,right.family.trans left.family,
+    xs++ys,by rw [sy,sx,List.append_assoc],free_append.mpr ⟨hx,hy⟩⟩
 
-private theorem mapped (s : MapSpec) (n o l : String) (v : Bool) : Clean (s.elaborate n o l v) := by
+theorem reused (done : ValueInputs.recheck d = .ok r) (ok : Free d.args) : Extended d r := by
+  unfold ValueInputs.recheck at done
+  split at done <;> first | exact value done ok | exact staged done ok
+
+theorem mapped (s : MapSpec) (n o l : String) (v : Bool) : Clean (s.elaborate n o l v) := by
   cases h : s.inPlace <;> simp [Clean,MapSpec.elaborate,MapSpec.procedure,h,Id.run]
 
 theorem expand (done : Admission.expandInput recheck d = .ok r) (ok : recheck → Clean d) : Clean r := by
@@ -67,12 +91,13 @@ theorem expand (done : Admission.expandInput recheck d = .ok r) (ok : recheck �
     split <;> first | exact ok (by assumption) | simp [Clean]
   change (match q.byteMap with
     | some spec => if q.floatFamily then pure q else pure { (spec.elaborate q.name q.origin q.location q.isPrivate) with sourceName := q.sourceName }
-    | none => atSource q.location (ValueInputs.expand q)) = Except.ok r at done
+    | none => atSource q.location (if recheck then ValueInputs.recheck q else ValueInputs.expand q)) = Except.ok r at done
   split at done
   · split at done
     · rw [←Except.ok.inj done]; exact clean
     · rw [←Except.ok.inj done]; exact mapped _ q.name q.origin q.location q.isPrivate
-  exact value (of_mapError done) clean
+  have raw := of_mapError done
+  split at raw <;> first | exact (value raw clean.1).clean clean | exact (reused raw clean.1).clean clean
 
 abbrev Clear (ds : List Proc) := ∀ d ∈ ds, Clean d
 

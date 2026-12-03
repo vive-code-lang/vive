@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.TaskGroup.Repeated.Batch
-import Vive.Core.Reference.Library.TaskGroup.Lane.WordRecord
-import Vive.Core.Reference.Library.TaskGroup.Scheduled.Public.Certificate
+import Vive.Core.Reference.Library.TaskGroup.Scheduled.Public.Records
 
 /-! Link the repeated scalar directly to the method selected
     by the group dispatcher. The declaration check supplies
@@ -13,15 +12,8 @@ open Group (Input)
 open Interleaving.CallTree (Waiting projectedOracle)
 open Interleaving.Hosted (Driver)
 
-structure Linked (src : Program) (p : Checked) (q : CheckedProc) where
-  group_ : Certificate src p q
-  record_ : Lane.WordRecord group_.methods.dispatch.lane.method 2
-  task : Plan p group_.methods.dispatch.lane.method.proc
-
-def link? (c : Certificate src p q) : Option (Linked src p q) := do
-  if h : Lane.WordRecord c.methods.dispatch.lane.method 2 then
-    return ⟨c,h,←select? p c.methods.dispatch.lane.method.proc⟩
-  none
+abbrev Linked := Scheduled.Public.Records Plan 2
+def link? (c : Certificate src p q) : Option (Linked src p q) := Scheduled.Public.records? 2 select? c
 
 def certify? (src : Program) (p : Checked) (q : CheckedProc) : Option (Linked src p q) := do
   link? (←Scheduled.Public.certify? src p q)

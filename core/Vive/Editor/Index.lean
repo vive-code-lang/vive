@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Lsp.LanguageFeatures
-import Lean.Data.Lsp.Utf16
 import Init.System.Uri
+import Vive.Editor.Changes
 import Vive.Surface.Syntax
 
 namespace Vive.Editor
@@ -19,7 +19,7 @@ structure Document where
   deriving Inhabited
 
 def Document.parse (path text : String) : Document := Id.run do
-  let map := FileMap.ofString text
+  let map := Document.fileMap text
   let mut rows := Array.replicate map.positions.size #[]
   let tokens := Surface.lexFrame path text 1
   if let .ok ts := tokens then
@@ -44,7 +44,7 @@ def Document.row (d : Document) (line : Nat) := d.rows[line-1]?.getD #[]
 def Document.findName (d : Document) (name : String) (line column : Nat) : Option Token :=
   (d.row line).findSome? fun t => do
     guard (t.column >= column && name.startsWith t.text)
-    let at_ := d.map.lspPosToUtf8Pos (d.start t)
+    let at_ := Document.offset d.map (d.start t)
     guard (d.map.source.extract at_ (at_ + name) == name)
     return {t with text := name}
 
@@ -103,7 +103,7 @@ private def referenceChar (c : Char) : Bool := c.isAlphanum || c == '_' || c == 
     component. The returned edit replaces the qualifier as well. -/
 private def Document.before (d : Document) (p : Position) : String × Position := Id.run do
   let text := d.map.source
-  let stop := d.map.lspPosToUtf8Pos p
+  let stop := Document.offset d.map p
   let mut start := stop
   while start.byteIdx > 0 && referenceChar (text.get (text.prev start)) do start := text.prev start
   return (text.extract start stop,d.map.utf8PosToLspPos start)

@@ -81,6 +81,36 @@ abbrev RepeatedGroup (p : Checked) (q : CheckedProc) :=
 def repeatedGroup := capture (kind := RepeatedGroup) fun p q =>
   (Vive.Core.Reference.Library.TaskGroup.Repeated.certify? (Vive.Compiler.Inspect.declarations p) p q).map .ok
 
+abbrev PreservingGroup (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.TaskGroup.Preserving.Linked (Vive.Compiler.Inspect.declarations p) p q
+
+def preservingGroup := capture (kind := PreservingGroup) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Preserving.certify? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
+abbrev LineCancel (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.VisitLines.Cancel.Plan (Vive.Compiler.Inspect.declarations p) p q
+
+def lineCancel := capture (kind := LineCancel) fun p q =>
+  (Vive.Core.Reference.Library.VisitLines.Cancel.select? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
+abbrev LineScore (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.VisitLines.Score.Plan (Vive.Compiler.Inspect.declarations p) p q
+
+def lineScore := capture (kind := LineScore) fun p q =>
+  (Vive.Core.Reference.Library.VisitLines.Score.select? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
+abbrev Aggregate (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.TaskGroup.Aggregate.Plan (Vive.Compiler.Inspect.declarations p) p q
+
+def aggregate := capture (kind := Aggregate) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Aggregate.select? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
+abbrev Checksum (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.TaskGroup.Checksum.Plan (Vive.Compiler.Inspect.declarations p) p q
+
+def checksum := capture (kind := Checksum) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Checksum.select? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
 def sharedNew := capture Vive.Core.Reference.Library.SharedCell.Creation.assess
 
 def sharedCell := capture Vive.Core.Reference.Library.SharedCell.assess

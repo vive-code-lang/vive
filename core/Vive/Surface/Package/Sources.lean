@@ -57,20 +57,33 @@ def Prepared.frameScope (p : Prepared) (ctx : Names) (peers calls : Frame.Callab
     ({number := site.line,column := site.column,file := some path,content := .text []} : Source.Line)
   {calls.withResolver resolve hidden with nominals := ctx.typeNames}
 
+/-- The original typed declarations before frame materialization and value lowering. -/
+structure LocalDeclarations where
+  required : RequiredUnits
+  sources : LocalUnits
+  checked : CheckedSources
+  physical : PhysicalMembers
+
+def Inputs.declarations (inputs : Inputs) (provider : Option Provider.Catalog)
+    (dependencies : Frame.Callables) : Result LocalDeclarations := do
+  let imported ← ImportedTypes.load inputs.scope
+  let required ← RequiredUnits.load inputs.scope inputs.localModules
+  let sources ← LocalUnits.load inputs imported.env dependencies required.units
+  let checked ← CheckedSources.read inputs.scope sources.sources imported provider required.names
+  let physical ← PhysicalMembers.load imported.env.signatures checked.env inputs.scope
+  return ⟨required,sources,checked,physical⟩
+
 def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax := false)
     (dependencies : Frame.Callables := {}) : Result Prepared := do
   let mut used : Std.HashSet String := {}
   for m in inputs.modules do
     for (_,alias) in m.imports do used := used.insert (← inputs.scope.module? alias).origin
-  let imported ← ImportedTypes.load inputs.scope
+  let ⟨required,sources,checked,physical⟩ ← inputs.declarations provider dependencies
   let localNames := inputs.localModules
-  let required ← RequiredUnits.load inputs.scope localNames
-  let sources ← LocalUnits.load inputs imported.env dependencies required.units
-  let checked ← CheckedSources.read inputs.scope sources.sources imported provider required.names
   let env := checked.env
+  sources.prototypes.forM (Prototype.check inputs.scope env)
   let mut infos := sources.infos
   let mut claims := sources.claims
-  let physical ← PhysicalMembers.load env inputs.scope
   let layouts := physical.layouts
   let mut coreText := #[]
   let mut physicalSources : Std.HashMap String Frame.Pending := {}
@@ -97,7 +110,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
     let m := inputs.scope.modules[k]!
     for n in m.order do
       if let some abi := layouts[memberName m.package m.name n]? then rules := rules.push abi.contract
-  let published := Publication.build env inputs.modules
+  let published := Publication.build inputs.scope env inputs.modules
   let files ← materialize inputs env checked.pipeline required sources.privateNames sources.targets physical published.sealed retainSyntax
   return {
     index? := files.index?

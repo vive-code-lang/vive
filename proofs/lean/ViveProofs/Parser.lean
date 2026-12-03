@@ -5,8 +5,11 @@ import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Family.Checked
-import ViveProofs.Parser.Family.Mode.Actual
-import ViveProofs.Parser.Family.Grammar.Declared
+import ViveProofs.Parser.Family.Grammar.Sentence
+import ViveProofs.Parser.Family.Scope.Interface
+import ViveProofs.Parser.Family.Output.Source
+import ViveProofs.Parser.Family.Loader.Origin
+import ViveProofs.Parser.Family.Collection.Determinism
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
 import ViveProofs.Parser.Layout.Locations
@@ -123,6 +126,11 @@ entire consumed stream onto its maintained EBNF production under
 one per-edition schema. Every argument retains its lexical class,
 including the member of a qualified symbol. A scanned code reference
 consists of separate tokens before substitution.
+`Form.static` projects a complete selection header with an
+ordinary closing bracket. `static_sentence` derives the original
+single-line header syntax from the production scan and read.
+`static_capture` relates that derivation to the exact interval
+consumed while expanding a physical declaration.
 `signature_checked` and `application_checked` give located diagnostics
 for malformed inputs.
 `Family.Mode.selected_iff` identifies the last pair of selection
@@ -136,6 +144,63 @@ literal-pipe and interpolated assembly outputs and exact errors.
 For a row read from a template, `Assembly.template` and
 `Rendered.mapping` give its full sequence of copies and substitutions.
 `Mapping.locate` pins each changed width to its original columns.
+`Family.Collection.collected_iff` specifies the whole-file discovery of
+named templates as a deterministic walk. Its distinct publications
+retain source order and disjoint intervals. `Collection.lookup_iff`
+recovers the exact definition and preceding arithmetic state from
+an environment lookup. `Origin.header` supplies the maintained
+EBNF derivation, `Origin.member` gives the authored line position,
+and `Origin.render_iff` connects each row to the source-column map.
+Malformed files yield located diagnostics.
+`Family.Scope.resolved_iff` specifies template visibility for a
+captured module. Its local definition takes precedence, followed
+by the last provider supplying the name in the retained direct
+dependency list. `Resolved.authored` recovers the source file and
+collection walk from the winning lookup.
+`Family.Output.selected_iff` and `named_iff` specify the exact
+rows added to the emitted source. `Selection.source` identifies
+the table and body indices at each output position. `Named.provider`
+locates every copied member in its selected file. `following` and
+`restored` prove the emitted arithmetic matches the state tracked
+by collection, including restoration after an imported instance.
+`Family.Lookup.expand_iff` gives the exact code vocabulary block,
+search keys, standard template and ordered rows emitted for a lookup.
+`keys_iff` proves the labels come from numbered UTF-8 names or the
+specified byte column, including decoding, order and uniqueness.
+`certified_iff` pairs successful source preparation with a certificate
+of the selected procedure. `Built.hit_iff` and `Built.refuses_iff`
+characterize its reference result on every input by membership among
+the byte and tag pairs supplied to table generation.
+`Family.Pass.prepare_iff` and `refused_iff` specify the declaration
+pass for a complete source file. Its unique event sequence covers
+the masked input in disjoint intervals. Each input row has exactly
+one covering event, and every output row is located by its event
+and offset. `Document.provider` identifies the original declaration
+and mapped rows of an imported instance. `ordinal` locates a static
+selection in its table and template. `worker` connects a lookup event
+to a selected worker with the same captured vocabulary.
+`Family.Fragment.drain_iff` relates the pending stack of fragment
+calls to a recursive forest. Descent consumes an unused template
+name. `outcome` proves a finite forest or refusal for any initial
+stack, including recursive calls. `rejected_iff` characterizes
+its exact diagnostic. `Family.Expansion.source_iff`, `original_iff`
+and `error_iff` specify every result of `Vive.Source.expandFrame`.
+The declaration events and recursive trees determine the unique
+sequence of emitted rows, its joined text and all origin entries.
+Any invocation left among those rows came from a masked source line.
+`Expansion.addresses_iff` follows each output ordinal through its
+declaration event and nested fragment calls to its stored origin.
+`Reached.unique` distinguishes occurrences, including identical
+text from different calls. `Fragment.Chain.depth` bounds the path
+by the number of unused definitions. `Edge.grammar` and
+`Authored.grammar` yield EBNF witnesses for the selected call and
+definition, with a source-column map for the chosen child.
+`Family.Loader.bound` characterizes both cache and visibility
+after the actual file loader. Each cached frame comes from the
+last physical provider for its path. `imported_iff` gives the
+precise direct-import visibility for a file requesting expansion.
+`loaded_iff` follows a freshly installed site through both passes
+to the selected files and columns in the original inventory.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.

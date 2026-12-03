@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Frame.Groups.Resolve
+import ViveProofs.CoreSyntax.Frame.Groups.References
 import ViveProofs.CoreSyntax.Linked.Source
+import ViveProofs.CoreSyntax.Linked.Libraries
 
 /-! At the public declaration reader, any source-spellable foreign
     branded parameter of an ordinary worker identifies an exposed
@@ -47,9 +49,18 @@ theorem Typed.visibility (t : Typed v f d src p) (safe : Safe ms path src.frame)
   obtain ⟨valid,spelling⟩ := safe _ member _ _ tag foreign lex
   exact ⟨valid,word rel spelling⟩
 
-theorem declarations_visible (run : declarations modules = .ok out) :
+structure AuthoredWorker (ms : List Module) (v : Vocabulary) (m : Module) (d : Declaration) (p : Proc)
+    extends Worker v m d p where
+  original : Vive.Source.Procedure
+  opening : d.procedure = some original
+  canonical : Fields original.frame
+  references : Schemas.Groups.Supported ms original.frame
+  libraries : Libraries.Scope m p.imports
+  prepared : Schemas.Groups.Prepared ms (m.file.getD "") original.frame source.frame
+
+theorem declarations_prepared (run : declarations modules = .ok out) :
     ∃ v, ∀ m ∈ modules, ∀ d ∈ m.declarations.toList, Physical d.header.words → Canonical d →
-      ∃ p ∈ out.program.procs, Nonempty (Worker v m d p) ∧ ForeignFields modules (m.file.getD "") v p := by
+      ∃ p ∈ out.program.procs, Nonempty (AuthoredWorker modules v m d p) := by
   obtain ⟨ms,files,v,layout,plan⟩ := declarations_iff.mp run
   have same := Schemas.Groups.resolved layout
   refine ⟨v,fun m mem d has physical lexical => ?_⟩
@@ -59,8 +70,23 @@ theorem declarations_visible (run : declarations modules = .ok out) :
   obtain ⟨file,src,p,input,parse,present,typed⟩ := plan.physical in_ member physical
   have fpath := (inventory input).1.trans (congrArg (fun o : Option String => o.getD "") path)
   obtain ⟨raw,hit,see⟩ := rights src parse
-  have unique := typed.signature.2.1.names ▸ typed.signature.2.2.1
-  exact ⟨p,present,⟨⟨file,fpath,prepared,h,src,parse,typed⟩⟩,typed.visibility (see (lexical _ hit) unique)⟩
+  obtain ⟨fs,schemas,covered⟩ := Schemas.Groups.covered layout
+  have refs : Schemas.Groups.Supported modules raw.frame := ⟨fs,schemas,covered _ mem _ has _ hit (lexical _ hit)⟩
+  have libs : Libraries.Scope m p.imports := by
+    rw [typed.lexical.2.2.2.2.2.2]
+    exact (Libraries.scope input).original (Libraries.same kept fun _ _ r => r.1.header)
+  exact ⟨p,present,⟨⟨⟨file,fpath,prepared,h,src,parse,typed⟩,raw,hit,lexical _ hit,refs,libs,see (lexical _ hit)⟩⟩⟩
+
+theorem AuthoredWorker.visibility (w : AuthoredWorker ms v m d p) : ForeignFields ms (m.file.getD "") v p := by
+  have names := w.typed.signature.2.1.names ▸ w.typed.signature.2.2.1
+  exact w.typed.visibility (w.prepared.safe names)
+
+theorem declarations_visible (run : declarations modules = .ok out) :
+    ∃ v, ∀ m ∈ modules, ∀ d ∈ m.declarations.toList, Physical d.header.words → Canonical d →
+      ∃ p ∈ out.program.procs, Nonempty (Worker v m d p) ∧ ForeignFields modules (m.file.getD "") v p := by
+  obtain ⟨v,all_⟩ := declarations_prepared run
+  refine ⟨v,fun m mem d has physical lexical => ?_⟩
+  obtain ⟨p,member,⟨w⟩⟩ := all_ m mem d has physical lexical
+  exact ⟨p,member,⟨w.toWorker⟩,w.visibility⟩
 
 end ViveProofs.CoreSyntax.Linked
-

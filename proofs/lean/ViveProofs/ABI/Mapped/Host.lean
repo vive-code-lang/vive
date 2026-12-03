@@ -21,9 +21,9 @@ open Vive.Compiler.Rendered (Request)
 open ViveProofs.HostEntry (Prepared Initial)
 variable {input : Checked} {name : String} {req : Request}
 
-abbrev Image (e : Export input name req) := Vive.Compiler.Rendered.Host.Image e
+abbrev Image (e : Export input name req issued_) := Vive.Compiler.Rendered.Host.Image e
 
-def inspect (e : Export input name req) : Result (Image e) :=
+def inspect (e : Export input name req issued_) : Result (Image e) :=
   Vive.Compiler.Rendered.Host.inspect e
 
 structure Document (files : Vive.Source.Files) (name : String) (req : Request) where
@@ -67,7 +67,7 @@ theorem Corresponds.replies (h : Corresponds xs style k dst caller res actual) :
     · rintro ⟨_,_,eq,rfl⟩; cases eq; exact has
     · intro got; exact ⟨_,_,rfl,has.unique got⟩
 
-variable {e : Export input name req} (im : Image e)
+variable {e : Export input name req issued_} (im : Image e)
 variable {xs : List HostInput} {heap : Heap} {space : Space} {caller : Store} {policy : RunPolicy} {fuel : Nat}
 
 def initial (base : Vive.Compiler.Rendered.Host.Head e) (space : Space) (heap : Heap) (xs : List HostInput) :=

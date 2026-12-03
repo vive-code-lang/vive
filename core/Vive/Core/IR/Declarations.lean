@@ -616,7 +616,7 @@ def Proc.hostEntryResults (d : Proc) (borrowOwner := false) (objects := false) (
   if d.args.any (fun a => !a.live && a.ty.isHostBorrow) then throw "borrowed host values cannot escape as results"
   unless d.params.isEmpty && d.args.all (fun a => a.ty.intDomain?.isSome || a.ty == .boolean ||
       (objects && ((a.ty matches .array .. | .named .. | .fp _) ||
-        (a.live && (a.ty matches .view .. | .ref _ | .slice _)))) ||
+        (a.live && (a.ty matches .view .. | .ref _ | .slice _ | .slots _)))) ||
       ((a.ty.isMemoryView || a.ty.isHostBorrow || (borrowOwner && a.ty == .owner) || (byteSlices && a.ty == .slice .bytes)) && a.live)) do
     throw "host entry requires concrete scalar results and scalar or borrowed inputs"
   return vacantParams d.args.zipIdx
@@ -676,6 +676,11 @@ structure ProcedureBindings where
   receivers : List (Ty × String) := []
   families : List (String × InterfaceImpl) := []
   deriving Repr, Inhabited
+
+/-- Registered implementations in exact-tuple, fixed-receiver and
+    generic-family order. An ordinary default retains its own body. -/
+def ProcedureBindings.implementations (b : ProcedureBindings) : List String :=
+  b.targets.map Prod.snd ++ b.receivers.map Prod.snd ++ b.families.map (·.2.target)
 
 def ProcedureBindings.receiverTarget? (b : ProcedureBindings) (types : List Ty) : Option String :=
   if b.hasDefault then none else types.head?.bind fun receiver => b.receivers.lookup receiver

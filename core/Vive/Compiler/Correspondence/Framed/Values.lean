@@ -180,6 +180,40 @@ theorem path_coordinates (hit : PlacePath.parse e = some path) :
     simp [PlacePath.coordinates,ih seen,term_written]
   | case4 => simp [PlacePath.parse] at hit
 
+def replaceCell? (site : Surface.Site) (origin : WrittenStore) : Read Bool := do
+  let target := requested origin.target
+  match parsed : PlacePath.parse target with
+  | some (.index base site_ x fields) =>
+    let path := PlacePath.index base site_ x fields
+    let some p ← path.resolve | return false
+    let source := ResidentSource.mk origin path (by simp [path,PlacePath.coordinates]) parsed
+    let store := Indexed.Inputs.mk source (term origin.value).toInput (term_written origin.value)
+      (term target).coordinates.toList (path_coordinates parsed)
+    replaceCell site p store
+    return true
+  | _ => return false
+
+/-- The typed indexed assignment is recorded with the exact parser
+    and source phrase that produced it. -/
+theorem indexed_recorded {origin : WrittenStore} (parsed : PlacePath.parse (requested origin.target) = some (.index base at_ x fields))
+    (selected : ((PlacePath.resolve (.index base at_ x fields)).run ctx).run before = .ok (some place,state))
+    (wrote : ((replaceCell? site origin).run ctx).run before = .ok (ok,done)) :
+    ok = true ∧ ∃ store ∈ done.program.stores.toList, store.toWrittenStore = origin := by
+  unfold replaceCell? at wrote
+  dsimp only at wrote
+  split at wrote
+  · rename_i b site_ c fs h
+    simp only [parsed,Option.some.injEq,PlacePath.index.injEq] at h
+    obtain ⟨rfl,rfl,rfl,rfl⟩ := h
+    obtain ⟨⟨_,_⟩,hit,next⟩ := Core.Result.bind_ok wrote
+    cases Except.ok.inj (selected.symm.trans hit)
+    obtain ⟨⟨⟨⟩,t⟩,act,eq⟩ := Core.Result.bind_ok next
+    cases eq
+    obtain ⟨store,mem,original⟩ := replaceCell_recorded act
+    exact ⟨rfl,store,mem,congrArg ResidentSource.toWrittenStore original⟩
+  · rename_i excluded
+    exact (excluded _ _ _ _ parsed).elim
+
 theorem branch_recorded (e : Expr) (route : Route)
     (ok : ((branch e route).run ctx).run initial_ = .ok (value_,done)) :
     ∃ site ∈ done.program.conditions.toList, site.term = e ∧ (site.yes,site.no) = successors route := by

@@ -9,12 +9,12 @@ def returnedWords (d : Proc) (entry : Slots) (ok : Bool) (staged : Nat → UInt6
   Array.ofFn fun i : Fin d.args.length =>
     let s := d.args[i.val]
     if !d.liveOnExit ok s then none
-    else if s.live then entry[i.val]! else some (.word (staged i.val))
+    else if s.live && !editsInput d s then entry[i.val]! else some (.word (staged i.val))
 
 private theorem returned_at (slot : d.args[i]? = some s) :
     (returnedWords d entry ok staged)[i]? =
       some (if !d.liveOnExit ok s then none
-            else if s.live then entry[i]! else some (Value.word (staged i))) := by
+            else if s.live && !editsInput d s then entry[i]! else some (Value.word (staged i))) := by
   obtain ⟨bound,equal⟩ := List.getElem?_eq_some_iff.mp slot
   simp [returnedWords,Array.getElem?_ofFn,bound,equal]
 
@@ -31,10 +31,10 @@ theorem returned_input (retained : retainedInput d i = true) :
   cases slot : d.args[i]? with
   | none => simp [retainedInput,slot] at retained
   | some s =>
-    have facts : s.live = true ∧ s.ty.isScalar ∧ d.liveOnExit true s ∧ d.liveOnExit false s := by
+    have facts : editsInput d s = false ∧ s.live = true ∧ s.ty.isScalar ∧ d.liveOnExit true s ∧ d.liveOnExit false s := by
       simpa [retainedInput,slot,Bool.and_assoc] using (Bool.and_eq_true_iff.mp retained).2
     rw [returned_at slot]
-    cases ok <;> simp [facts.1,facts.2.2.1,facts.2.2.2]
+    cases ok <;> simp [facts.1,facts.2.1,facts.2.2.2.1,facts.2.2.2.2]
 
 /-- The caller sees the identical full slot even when several positions refer to
     it, on every status and for every choice of staged provider words. Foreign

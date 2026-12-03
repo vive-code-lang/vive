@@ -53,7 +53,7 @@ def check (t : Target input target) (src : Result α) (name : String) (nominal :
   match src with
   | .error why => .error why
   | .ok original => do
-    let root ← Origin.check original t.graph (← t.names) name target [] nominal layout
+    let root ← Origin.check original t.graph (← t.names) name target [] nominal layout input
     have same := Option.some.inj (t.prepared.resolved.symm.trans root.selected)
     return ⟨original,rfl,input,rfl,t.graph,root,same ▸ t.prepared,← route t.graph target⟩
 

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ObjectC.Machine.Image
+import Vive.Core.Native.ObjectC.Machine.Packed
 
 namespace Vive.Core.Native.ObjectC.Machine
 open Reference Reference.ObjectCodec
@@ -45,6 +45,11 @@ inductive Holds (as : List Nat) (base : Bases) (m : Memory) : Kind → Value →
   | number (value : Carrier v bits) (stored : Normal k bits) : Holds as base m (.number k) v (.number bits)
   | view (live : Live as base m d stride) : Holds as base m (.view stride) (.byteView (logical d)) (.descriptor d)
 
+  | packed {t : ObjectShape} {data : ByteArray} (width : data.size = t.layout.size) (form : Packed data t 0 v) :
+      Holds as base m (.object t) v (.inline data)
+  | loan {t : ObjectShape} {l : C.Objects.Machine.Loan} (extent : l.off+t.layout.size ≤ l.captured.size) (form : Packed l.captured t l.off v) :
+      Holds as base m (.reference t) (.reference v) (.loan l)
+
 structure Store (n : Nat) (ctx : Scope) (bases : Bases) (m : Memory) (s : Slots) (c : Cells) : Prop where
   width : s.size = n
   size : c.size = n
@@ -65,6 +70,8 @@ theorem after (h : Store n ctx bases m s c) : Store n ctx bases (rewritten t m v
   cases stored with
   | number v w => exact .number v w
   | view d => exact .view d.after
+  | packed width w => exact .packed width w
+  | loan extent w => exact .loan extent w
 
 theorem updated (h : Store n ctx bases m s c) (bound : i < n) (item : Holds ctx.alignments bases m (ctx.kind i) x y) :
     Store n ctx bases m (s.set! i (some x)) (c.set! i (some y)) := by
@@ -119,7 +126,8 @@ theorem release (h : Store n ctx bases m s c) (present : liveAt s i = .ok value)
   obtain ⟨_,_,holds⟩ := h.live present
   generalize ctx.kind i = k at holds
   cases holds with
-  | view => simp [Reference.release]
+  | view | loan => simp [Reference.release]
+  | packed _ w => exact w.discard
   | number val _ => cases val <;> simp [Reference.release]
 
 end Store

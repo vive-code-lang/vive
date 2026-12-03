@@ -295,37 +295,58 @@ private theorem named_children {k : Duty} (hit : u ∈ (k.children rs (.named na
 
 private theorem no_child (p : Prop) [Decidable p] : ((if p then some [] else none) : Option (List Ty)).getD [] = [] := by split <;> rfl
 
-private theorem continues {k : Duty} (ranked : Ranked rs rank) (cap : ∀ v, rank v ≤ limit)
-    (h : Allowed rs (vocabulary rs roots) rank limit t) (hit : u ∈ (k.children rs t).getD []) :
-    Allowed rs (vocabulary rs roots) rank limit u := by
+/-- A finite universe closed under type arguments, element types and
+    fields instantiated with the arguments of each nominal value. -/
+structure Shapes (rs : List Record) (roots types : List Ty) : Prop where
+  initial : roots ⊆ types
+  components : ∀ t ∈ types, parts t ⊆ types
+  fields : ∀ n as, Ty.named n as ∈ types → ∀ r, findDecl? rs Record.name n = some r →
+    ∀ f ∈ r.fields, f.ty.subst (r.params.zip as) ∈ types
+
+theorem finite_types (ranked : Ranked rs rank) (cap : ∀ v, rank v ≤ limit) (roots : List Ty) :
+    ∃ types, Shapes rs roots types := by
+  classical
+  let words := vocabulary rs roots
+  let types := (pool words (limit+2)).filter fun t => decide (Allowed rs words rank limit t)
+  have mem (t) : t ∈ types ↔ Allowed rs words rank limit t := by
+    simp only [types,List.mem_filter,decide_eq_true_eq]
+    exact ⟨And.right,fun ok => ⟨(ok _ (self t)).1,ok⟩⟩
+  refine ⟨types,?_,?_,?_⟩
+  · intro t ht
+    exact (mem t).mpr (allowed_spelling (fun _ h => List.mem_flatMap.mpr ⟨t,List.mem_append_left _ ht,h⟩))
+  · intro t h v in_
+    exact (mem v).mpr (((mem t).mp h).sub (mem_terms.mpr (.inr ⟨v,in_,self v⟩)))
+  · intro n as h r row f here
+    exact (mem _).mpr (fields ranked cap row here ((mem _).mp h))
+
+theorem Shapes.fieldsAt {rs : List Record} (s : Shapes rs roots types) (base : Ty.named n args ∈ types)
+    (row : rs.find? (·.name == n) = some r) (m : f ∈ r.fieldsAt args) : f.ty ∈ types := by
+  obtain ⟨_,here,rfl⟩ := List.mem_map.mp m
+  apply s.fields n args base _ _ _ here
+  simpa [findDecl?,List.findM?_id] using row
+
+private theorem Shapes.continues {k : Duty} (s : Shapes rs roots types)
+    (h : t ∈ types) (hit : u ∈ (k.children rs t).getD []) : u ∈ types := by
   cases t
   case named name args =>
     obtain ⟨r,seen,f,field,rfl⟩ := named_children hit
-    exact fields ranked cap seen field h
-  all_goals apply h.sub; rw [mem_terms]; right
+    exact s.fields _ _ h r seen f field
+  all_goals apply s.components _ h
   all_goals unfold Duty.children at hit
   all_goals simp [no_child] at hit
-  all_goals split at hit <;> simp_all [parts,self]
+  all_goals split at hit <;> simp_all [parts]
 
 theorem finite (ranked : Ranked rs rank) (cap : ∀ v, rank v ≤ limit) (roots : List Permit) :
     ∃ allowed : List Permit, roots ⊆ allowed ∧ ∀ c ∈ allowed, ∀ u ∈ (c.1.children rs c.2).getD [],
       (c.1,u) ∈ allowed := by
-  classical
-  let inputs := roots.map Prod.snd
-  let words := vocabulary rs inputs
-  let types := (pool words (limit+2)).filter fun t => decide (Allowed rs words rank limit t)
+  obtain ⟨types,shape⟩ := finite_types ranked cap (roots.map Prod.snd)
   let allowed := (roots.map Prod.fst).flatMap fun k => types.map (k,·)
-  have mem (k t) : (k,t) ∈ allowed ↔ k ∈ roots.map Prod.fst ∧ Allowed rs words rank limit t := by
-    have inside : Allowed rs words rank limit t → t ∈ pool words (limit+2) := fun ok => (ok _ (self t)).1
-    simp [allowed,types]
-    exact fun _ _ ok => inside ok
+  have mem (k t) : (k,t) ∈ allowed ↔ k ∈ roots.map Prod.fst ∧ t ∈ types := by simp [allowed]
   refine ⟨allowed,?_,?_⟩
   · rintro ⟨k,t⟩ hit
-    refine (mem k t).mpr ⟨List.mem_map_of_mem hit,allowed_spelling ?_⟩
-    intro child hc
-    exact List.mem_flatMap.mpr ⟨t,List.mem_append_left _ (List.mem_map_of_mem hit),hc⟩
+    exact (mem k t).mpr ⟨List.mem_map_of_mem hit,shape.initial (List.mem_map_of_mem hit)⟩
   rintro ⟨k,t⟩ h u hu
   obtain ⟨effect,good⟩ := (mem _ _).mp h
-  exact (mem _ _).mpr ⟨effect,continues ranked cap good hu⟩
+  exact (mem _ _).mpr ⟨effect,shape.continues good hu⟩
 
 end Vive.Core.Typing.Nominals

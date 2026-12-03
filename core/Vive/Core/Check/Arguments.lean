@@ -60,7 +60,9 @@ theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat ×
   obtain ⟨unique, matchesTy⟩ := checkCallArg_admitted (checkCallArgs_member ok _ member)
   have atMost : indices.count i ≤ 1 := by simpa [Ty.requiresUniqueActual] using unique
   have present : i ∈ indices := slots ▸ List.mem_map.mpr ⟨_, member, rfl⟩
-  exact ⟨eq_of_beq matchesTy, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
+  rcases (Ty.acceptsCallArg_iff _ _).mp matchesTy with eq | shared
+  · exact ⟨eq, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
+  rcases Ty.sharedView_cases shared with ⟨_,bad⟩ | ⟨_,_,bad⟩ <;> cases bad
 
 private def WindowActual.spelling (d : Proc) (a : WindowActual) : String :=
   let name := d.slots[a.slot]!.name
@@ -162,8 +164,9 @@ def Check.resolveCall (p : Program) (methods : MethodTable) (d callee : Proc) (t
   types.forM (validTy p d.params false)
   Requirements.checkArguments p.records callee bindings
   for ((i,window), formal) in actuals.zip callee.args do
-    if !formal.live && formal.ty.isByteView then
-      unless (slotAt d i).ty == formal.ty && window.isNone do throw "a byte view result needs its exact descriptor type"
+    if !formal.live && (slotAt d i).ty.isWindow then
+      unless (slotAt d i).ty == formal.ty.subst bindings && window.isNone do
+        throw "a view result needs its exact descriptor type"
     let actual := (slotAt d i).brand
     let owned := fun (b : Option Vive.Core.IR.FieldIdentity) => b.all (·.owner == d.origin)
     unless actual == formal.brand || (d.origin == callee.origin && owned actual && owned formal.brand) do

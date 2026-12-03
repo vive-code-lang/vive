@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Traversal
 import Vive.Core.Reference.Typing.Frame
 import Vive.Core.Reference.FrameOccupancy.Ready.Operands
 
@@ -30,39 +31,10 @@ theorem wordArgs (types : HasOperands g op) (h : Reads g f op) (other : scalarIn
   rw [live_fact (h.1 i hit), word]
   exact .inr rfl
 
-def registers : Arg → List Nat
-  | .lit _ => []
-  | .reg i => [i]
+export Typing.Traversal (registers Indices recordSlot recordArg operands_eq recordSlot_run recordArg_run args_run slots_run)
 
 theorem word_registers : (∀ i ∈ registers arg, WordOperand a (.reg i)) ↔ WordOperand a arg := by
   cases arg <;> simp [registers, WordOperand]
-
-abbrev Indices := List (IR.Role × Nat) × List Nat
-
-def recordSlot (role : IR.Role) (i : Nat) : StateM Indices Nat := fun s => (i, (⟨role,i⟩ :: s.1, s.2))
-def recordArg (arg : Arg) : StateM Indices Arg := fun s => (arg, (s.1, registers arg ++ s.2))
-
-theorem operands_eq (op : Op) : operands op = ((op.traverse recordSlot recordArg).run ([], [])).2 := by
-  have args : (fun a => show StateM Indices Arg from do
-      modify (fun s => match a with | .lit _ => s | .reg i => (s.1,i :: s.2))
-      return a) = recordArg := by funext a s; cases a <;> rfl
-  exact congrArg (fun v => ((op.traverse recordSlot v).run ([], [])).2) args
-
-theorem recordSlot_run : (recordSlot r i).run s = (i, (⟨r,i⟩ :: s.1, s.2)) := rfl
-theorem recordArg_run : (recordArg x).run s = (x, (s.1, registers x ++ s.2)) := rfl
-
-theorem args_run (args : List Arg) (s : Indices) :
-    (args.mapM recordArg).run s = (args, (s.1, args.reverse.flatMap registers ++ s.2)) := by
-  induction args generalizing s with
-  | nil => rfl
-  | cons x rest ih => simp [StateT.run_bind, StateT.run_pure, recordArg_run, ih]
-
-theorem slots_run (r : IR.Role) (ids : List Nat) (s : Indices) :
-    (ids.mapM (recordSlot r)).run s = (ids, (ids.reverse.map (r,·) ++ s.1, s.2)) := by
-  induction ids generalizing s with
-  | nil => rfl
-  | cons x rest ih => simp [StateT.run_bind, StateT.run_pure, recordSlot_run, ih]
-
 
 theorem word_args_list {xs : List Arg} : (∀ i ∈ xs.reverse.flatMap registers, WordOperand a (.reg i)) ↔
     ∀ x ∈ xs, WordOperand a x := by

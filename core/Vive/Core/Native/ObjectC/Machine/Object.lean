@@ -13,7 +13,7 @@ variable {ctx : Scope} {m : Memory} {c : Cells} {slots : Slots}
 theorem Store.object (st : Match ctx base m slots c) (kind : ctx.object op) (ready : Inspectable op)
     (parsed : expected ctx.homes op yes no whole = some cmd)
     (run : runOp policy slots m (.object op) = .ok effect) :
-    Follows ctx base effect yes no ((Block.object cmd).eval ctx.vars c m.regions base) := by
+    Follows ctx base m c (some op.destination) effect yes no ((Block.object cmd).eval ctx.vars c m.regions base) := by
   let f := fun (_ : Datum) => Value.word 0
   have args := st.supply (f := f) kind parsed run
   obtain ⟨_,actual,matched⟩ := (ObjectC.execute args ready parsed).reference run

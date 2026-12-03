@@ -6,6 +6,7 @@ import Vive.Core.ValueInputs
 import Vive.NativeViews
 import Vive.Std.Native
 import Vive.Core.Native.CallOperands
+import Vive.Core.Check.Refusals
 import Vive.Core.CallEffects
 import Vive.Core.Parallel.Site
 import Vive.Core.Native.Operands
@@ -49,6 +50,17 @@ private abbrev cond := C.branch
 def Instructions.finiteFmaTarget := Target.speed ++ " && VV_HAS_BUILTIN(__builtin_elementwise_fma) && VV_HAS_BUILTIN(__builtin_reduce_or)"
 
 def Instructions.binExpr (namePrefix : String) (op : Bin) (x y : String) := C.binary op x y namePrefix
+
+/-- C guarantees at least 65535 for SIZE_MAX. A larger literal offset
+    can exceed the target's largest array. Convert it to size_t in the
+    runtime helper after the logical bounds check. -/
+def Instructions.wordIndex (offset : Arg) (spelling : String) :=
+  match offset with
+  | .lit n => if n.toNat < 65535 / 8 then spelling else s!"vv_word_index({spelling})"
+  | .reg _ => spelling
+
+def Instructions.defaultIndex (n : Nat) :=
+  wordIndex (.lit n.toUInt64) s!"UINT64_C({n})"
 
 private def elemType (e : Emitter) (i : Nat) : Result Ty := do
   match ← e.typeAt i with
@@ -96,6 +108,23 @@ def Instructions.tableDeclaration (words : Array UInt64) (width : WordWidth) : S
 private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=
   e.toModule.symbol e.proc.decl.name ++ "_joined_" ++ toString pc
 
+def Frames.forkCount (frames : Frames) (s : Parallel.Site) : Nat :=
+  frames.forkLocals s.left.name + frames.forkLocals s.right.name
+
+/-- The first arm to enter claims the pair's entire range. Both arms wait
+    for that claim before calling a worker, including an arm with no locals
+    that might itself call another procedure. A refused launch claims nothing. -/
+def Emitter.forkCall (e : Emitter) (s : Parallel.Site) (right : Bool)
+    (pair : String) (args : List String) : String :=
+  let arm := if right then s.right else s.left
+  let symbol := e.toModule.symbol arm.name
+  let call := fun target params => target ++ "(" ++ String.intercalate ", " params ++ ")"
+  if e.frames.forkCount s == 0 then call symbol args else
+    let claim := "vive_pair_first(&" ++ pair ++ ")"
+    if e.frames.forkLocals arm.name == 0 then "(" ++ claim ++ ", " ++ call symbol args ++ ")" else
+      let first := if right then claim ++ " + " ++ toString (e.frames.forkLocals s.left.name) else claim
+      call (symbol ++ "_reserved") (first :: args)
+
 def trampoline (channel : Bool) (call : String) : Mask.Region where
   prepare := if channel then ["  vive_channel_local = frame->channel;"] else []
   invoke := "  frame->ok = " ++ call ++ ";"
@@ -111,9 +140,9 @@ def Emitter.joinTrampoline (e : Emitter) (s : Parallel.Site) : Result String := 
     let qual := if !values.contains j && formal.ty.isBorrowed && formal.live then "const " else ""
     "  " ++ qual ++ e.layout.ctype formal.ty ++ field ++ toString j ++ ";"
   let args := s.right.slots.zipIdx.map fun (_,j) => "frame->s" ++ toString j
-  let invoke := e.toModule.symbol s.right.name ++ "(" ++ String.intercalate ", "
-    ((if e.frames.banked s.right.name then ["frame->banks"] else []) ++ args) ++ ")"
-  let head := String.intercalate "\n" (["typedef struct {"] ++ (if e.frames.banked s.right.name then ["  struct vive_row *const *banks;"] else []) ++ fields ++ (if channel then ["  struct vive_channel_observation channel;"] else []) ++ ["  bool ok;", "} " ++ name ++ "_frame;",
+  let invoke := e.forkCall s true "frame->pair" ((if e.frames.banked s.right.name then ["frame->banks"] else []) ++ args)
+  let pair := if e.frames.forkCount s == 0 then [] else ["  struct vive_bank_pair pair;"]
+  let head := String.intercalate "\n" (["typedef struct {"] ++ (if e.frames.banked s.right.name then ["  struct vive_row *const *banks;"] else []) ++ fields ++ (if channel then ["  struct vive_channel_observation channel;"] else []) ++ pair ++ ["  bool ok;", "} " ++ name ++ "_frame;",
     "static void *" ++ name ++ "(void *arg) {", "  " ++ name ++ "_frame *frame = arg;"])
   return head ++ "\n" ++ Mask.render (Mask.child (trampoline channel invoke)) ++ "\n}"
 
@@ -122,15 +151,16 @@ def Emitter.joined (e : Emitter) (s : Parallel.Site) : Result Statement := do
   let channel := e.frames.channel
   let actuals := fun (arm : Parallel.Arm) => do
     return e.bankActuals arm.name arm.slots ++ (← e.joinActuals arm)
-  let call := fun (arm : Parallel.Arm) (args : List String) =>
-    e.toModule.symbol arm.name ++ "(" ++ String.intercalate ", " args ++ ")"
-  let left := call s.left (← actuals s.left)
+  let left := e.forkCall s false "frame.pair" (← actuals s.left)
   let rightArgs ← actuals s.right
-  let right := call s.right rightArgs
+  let right := e.forkCall s true "frame.pair" rightArgs
   let total := e.proc.decl.body[s.gate]!.totalFork
-  if total then
-    let lhs := e.frames.silent[s.left.name]?
-    let rhs := e.frames.silent[s.right.name]?
+  let lhs := e.frames.silent[s.left.name]?
+  let rhs := e.frames.silent[s.right.name]?
+  -- A silent tail chain can still consume private identities. Execute it
+  -- directly alongside its peer when the service observes the sequence.
+  let direct := total && (lhs.isSome || rhs.isSome)
+  if direct && !(e.frames.reportBanks && (e.frames.banked s.left.name || e.frames.banked s.right.name)) then
     if let some l := lhs then
       if let some r := rhs then return go (s.continuation l r)
       return cond right (s.continuation l true) (s.continuation l false)
@@ -139,7 +169,9 @@ def Emitter.joined (e : Emitter) (s : Parallel.Site) : Result Statement := do
       if channel then
         return "{ struct vive_channel_observation saved = vive_channel_local; bool ok = " ++ left ++ "; vive_channel_local = saved; " ++ edge ++ " }"
       return cond left (s.continuation true r) (s.continuation false r)
-  let fields := String.intercalate ", " (rightArgs ++ (if channel then ["vive_channel_local"] else []) ++ ["false"])
+  let count := e.frames.forkCount s
+  let pair := if count == 0 then [] else ["{" ++ toString count ++ ", 0}"]
+  let fields := String.intercalate ", " (rightArgs ++ (if channel then ["vive_channel_local"] else []) ++ pair ++ ["false"])
   let start := "pthread_create(&thread, NULL, " ++ name ++ ", &frame)"
   let join := "if (pthread_join(thread, NULL)) abort();" ++ (if channel then " vive_channel_local = frame.channel;" else "")
   -- Independence is transitive and local to these two concrete workers.
@@ -149,13 +181,14 @@ def Emitter.joined (e : Emitter) (s : Parallel.Site) : Result Statement := do
   let failed : Statement := if total then "_Exit(70);" else go s.unstarted
   let dispatch : Statement := if serial then "bool started = !" ++ start ++ ";"
     else "if (" ++ start ++ ") " ++ failed
-  let finish := if serial then "if (started) { " ++ join ++ " } else { " ++
-      (if channel then "vive_channel_local = frame.channel; " else "") ++ "frame.ok = " ++ right ++ "; }"
-    else join
-  return Statement.join "\n" ["{", "  " ++ name ++ "_frame frame = { " ++ fields ++ " };", "  pthread_t thread;",
-    "  " ++ dispatch, "  bool left_ok = " ++ left ++ ";", "  " ++ finish,
+  let fallback := (if channel then "vive_channel_local = frame.channel; " else "") ++ "frame.ok = " ++ right ++ ";"
+  let finish := if direct then fallback else if serial then "if (started) { " ++ join ++ " } else { " ++ fallback ++ " }" else join
+  let thread : List Statement := if direct then [] else ["  pthread_t thread;", "  " ++ dispatch]
+  let frame : List Statement := ["{", "  " ++ name ++ "_frame frame = { " ++ fields ++ " };"]
+  let result : List Statement := ["  bool left_ok = " ++ left ++ ";", "  " ++ finish,
     "  if (left_ok) { " ++ cond "frame.ok" s.both s.leftOnly ++ " }",
     "  " ++ cond "frame.ok" s.rightOnly s.neither, "}"]
+  return Statement.join "\n" (frame ++ thread ++ result)
 
 /-- Keep observable intermediate words, including aliases with the result.
     Keep the scalar path when the host cannot establish which side of the lane boundary the count falls on. -/
@@ -201,12 +234,17 @@ structure PlaceMove where
   banks : Option (String × String)
 
 def Emitter.placeMove (e : Emitter) (ty : Ty) (src dst : Nat) : PlaceMove :=
-  let swap := e.banked && (ty == .owner || e.savedBanks.contains src)
+  let swap := e.banked && (e.frames.reportBanks || ty == .owner || e.savedBanks.contains src)
   ⟨e.place src,e.place dst,ty,if swap then some (e.bank src,e.bank dst) else none⟩
 
 def PlaceMove.render (t : PlaceMove) (layout : Layout) : String :=
   let exchange := t.banks.elim "" fun (a,b) => s!"vive_swap_banks({a}, {b}); "
   exchange ++ layout.transfer t.ty t.destination t.source
+
+/-- With no body, only a sealed worker's published exit can rule out refusal.
+    This affects the reply, never the caller's window preflight or fault cleanup. -/
+def refusalTarget (d : Proc) (yes no : Nat) :=
+  if d.fixedExit #[] then yes else no
 
 def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (callee : CheckedProc)
     (name : String) (args : List Nat) (windows : List CallWindow) (operands : Array String × Array String) : Result Statement := do
@@ -225,6 +263,7 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
   if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !direct then
     let selected := "vv_finite_inputs ? " ++ target ++ "_finite" ++ arguments ++ " : " ++ invocation
     return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
+  let no := refusalTarget callee.decl yes no
   let channel := callee.decl.capabilities.entry.ends
   if !e.proc.decl.body[pc]!.tailCall && (channel.tx || channel.rx) then
     let fault : Statement ← if e.faulty.contains name then do
@@ -422,8 +461,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let allocation := if defaults.isSome then "vv_owner_overwrite" else "vv_owner_new"
     let allocate := s!"{allocation}(&{r i}, {a n})"
     let zeros := (defaults.getD []).map fun (lo,hi) =>
-      if hi == lo+1 then s!"{r i}.data[{lo}] = 0;"
-      else s!"(memset)({r i}.data + {lo}, 0, {hi-lo} * sizeof(uint64_t));"
+      if hi == lo+1 then s!"{r i}.data[{defaultIndex lo}] = 0;"
+      else s!"(memset)({r i}.data + {defaultIndex lo}, 0, {defaultIndex (hi-lo)} * sizeof(uint64_t));"
     if e.banked then
       let test := s!"vive_allocation_allowed({e.bank i}, {a n}) && {e.bank i}->next != UINT64_MAX && " ++ allocate
       return guarded test (String.intercalate " " (zeros ++ [s!"vv_issue_owner({e.bank i}, &{r i});"]))
@@ -436,12 +475,12 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if e.banked then return guarded (s!"vive_allocation_allowed({e.bank i}, {words.length}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vv_issue_owner({e.bank i}, &{r i});"
     return cond allocate yes no
   | .store i idx val =>
-    let write := r i ++ ".data[" ++ position idx ++ "] = " ++ a val ++ ";"
+    let write := r i ++ ".data[" ++ wordIndex idx (position idx) ++ "] = " ++ a val ++ ";"
     return elementAccess (position idx ++ " < " ++ r i ++ ".len") write
   | .load dst i idx =>
     let src ← e.contents i
     let (test,read) := e.storageLoad pc op (position idx ++ " < " ++ src ++ ".len")
-      (r dst) (src ++ ".data[" ++ position idx ++ "]")
+      (r dst) (src ++ ".data[" ++ wordIndex idx (position idx) ++ "]")
     return elementAccess test read
   | .octetFind dst src needle reverse =>
     let view := r src

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Lists
 import Vive.Core.Check.Provenance
 import Vive.Core.SourceScope.Visibility
 
@@ -58,6 +59,23 @@ inductive Publication (s : ProcedureScope) (src dst : Proc) : Prop
   | family (kind : src.floatFamily) (widths : List Proc)
       (emitted : Check.floatImplementations s src = .ok widths) (selected : dst ∈ widths)
 
+/-- A concrete callable with the given effective name. -/
+def ConcreteName (n : String) (ps : List Proc) := ∃ d ∈ ps, d.name = n ∧ d.params = []
+
+private theorem ConcreteName.cons {d : Proc} (h : ConcreteName n ps ∨ (d.name = n ∧ d.params = [])) :
+    ConcreteName n (d::ps) := by
+  rcases h with ⟨q,m,f⟩ | f
+  · exact ⟨q,.tail _ m,f⟩
+  · exact ⟨d,.head _,f⟩
+
+private theorem float_open (ok : Check.floatImplementations scope d = .ok vs) (empty : d.params = []) : False := by
+  unfold Check.floatImplementations at ok
+  obtain ⟨_,get,_⟩ := bind_ok ok
+  have pass := of_mapError (show Except.mapError _ _ = .ok _ from get)
+  obtain ⟨_,_,pass⟩ := bind_ok pass
+  simp only [empty] at pass
+  repeat' first | split at pass | contradiction
+
 /-- Compiler stages leading to the source, final declaration and call
     scopes. The generated workers are read from the exact split lowering. -/
 structure ScopeTrace (p : Program) (concrete : Bool) (deps : Imports) (memo : Option Memo) (bound : BoundBodies) where
@@ -69,12 +87,13 @@ structure ScopeTrace (p : Program) (concrete : Bool) (deps : Imports) (memo : Op
   localScope : ProcedureScope
   expand : p.procs.mapM (expandInput concrete) = .ok expanded
   providers : Check.parallelProviders {p with procs := expanded} (headers deps) = .ok parallel
-  split : ExclusiveSlices.lower parallel (headers deps) deps.slices ((memo.map (·.package)).getD "") =
+  split : lowerSlices concrete parallel (headers deps) deps memo =
     .ok (lowered,workers,bound.authored,residents)
   bind : ProcedureScope.bind lowered.procs memo.isSome = .ok localScope
   attach : localScope.addImports (headers deps) = .ok bound.scope
   source : bound.sourceScope = (bound.authored.map (·.scope)).getD bound.scope
   calls : bound.calls = callScope bound.scope deps workers bound.authored
+  retained : ∀ n, ConcreteName n localScope.procs → ConcreteName n bound.source.procs
   declarations : ∀ dst ∈ bound.source.procs,
     (∃ src ∈ localScope.procs, Publication bound.scope src dst) ∨ dst ∈ headers deps
 
@@ -107,13 +126,40 @@ theorem scope_trace (h : bindBodies p concrete deps memo = .ok bound) :
   have sources : ∀ d ∈ locals.reverse ++ headers deps, local_ d ∨ d ∈ headers deps := by
     intro d mem
     exact (List.mem_append.mp mem).imp_left (fun h => origins d (List.mem_reverse.mp h))
+  have kept (n : String) (inside : ConcreteName n initial.procs) : ConcreteName n (locals.reverse ++ headers deps) := by
+    obtain ⟨d,mem,name,params⟩ := inside
+    have after : ConcreteName n locals := by
+      apply forIn_keeps loop (ConcreteName n) (.inr mem)
+      intro src prev out made
+      split at made
+      · obtain ⟨_,widths,made⟩ := bind_ok made
+        obtain ⟨next,added,made⟩ := bind_ok made
+        cases made
+        refine ⟨next,rfl,?_⟩
+        rintro (earlier | rfl)
+        · apply forIn_inv added (ConcreteName n) earlier
+          intro _ _ _ _ hold push
+          cases push
+          exact ConcreteName.cons (.inl hold)
+        · exact (float_open widths params).elim
+      · repeat' first | obtain ⟨_,_,made⟩ := bind_ok made | split at made
+        all_goals cases made
+        all_goals refine ⟨_,rfl,fun prev => ConcreteName.cons (prev.imp_right ?_)⟩
+        all_goals intro eq; subst src; exact ⟨name,params⟩
+    obtain ⟨q,m,facts⟩ := after
+    exact ⟨q,List.mem_append_left _ (List.mem_reverse.mpr m),facts⟩
   obtain ⟨_,_,h⟩ := bind_ok h
   obtain ⟨_,_,h⟩ := bind_ok h
   cases authored <;> try simp only [pure_bind] at h
   case' some => obtain ⟨_,_,h⟩ := bind_ok h
   all_goals
     cases Except.ok.inj h
-    exact ⟨⟨expanded,parallel,lowered,workers,residents,initial,first,pres,sliced,bind_,attach,rfl,rfl,sources⟩⟩
+    exact ⟨⟨expanded,parallel,lowered,workers,residents,initial,first,pres,sliced,bind_,attach,rfl,rfl,kept,sources⟩⟩
+
+theorem ScopeTrace.rechecked (t : ScopeTrace p true deps memo bound) :
+    t.lowered = t.parallel ∧ bound.authored = none := by
+  have e := Except.ok.inj t.split
+  exact ⟨(congrArg Prod.fst e).symm, (congrArg (fun x => x.2.2.1) e).symm⟩
 
 theorem ScopeTrace.owned (trace : ScopeTrace p mode {} none bound) (mem : d ∈ bound.source.procs) :
     ∃ src ∈ trace.localScope.procs, Publication bound.scope src d :=
@@ -146,7 +192,10 @@ def ScopeTrace.interfaceHeaders (_ : ScopeTrace p concrete deps memo bound) :=
 theorem ScopeTrace.interface (trace : ScopeTrace p concrete deps memo bound) :
     ∃ base stable, ProcedureScope.bind trace.parallel.procs stable = .ok base ∧
       base.addImports trace.interfaceHeaders = .ok bound.sourceScope := by
-  have h := original trace.split
+  have h : Original trace.parallel (headers deps) deps.slices trace.lowered bound.authored := by
+    cases concrete
+    · exact original trace.split
+    · simp only [trace.rechecked.2,Original]; exact trace.rechecked.1
   have owner := trace.source
   cases a : bound.authored
   · simp [Original,a] at h owner

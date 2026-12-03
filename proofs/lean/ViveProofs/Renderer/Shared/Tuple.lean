@@ -31,7 +31,7 @@ theorem vacant (call : a.Calls w) (pos : i ∈ Positions a) (len : xs.length = a
   have past : xs.length ≤ i := by rw [len]; exact (List.mem_range'_1.mp pos).1
   simp [entryStore,bound,Worker.storage,Worker.vars,List.getElem?_append_left bound,read,ty,List.getElem?_eq_none past]
 
-private theorem gather (ps : List Nat) (ok : ∀ i ∈ ps, src i = dst i) :
+theorem gather (ps : List Nat) (ok : ∀ i ∈ ps, src i = dst i) :
     ps.mapM (TupleAdapter.read src) = ps.mapM (TupleAdapter.read dst) := by
   induction ps with
   | nil => rfl
@@ -49,7 +49,7 @@ theorem values (call : a.Calls w) (heap : Store) :
   have ptr : byPointer w i := by simp [byPointer,read,mode]
   exact pointed ptr heap
 
-private theorem published (call : a.Calls w) (s : Shared.State) :
+theorem published (call : a.Calls w) (s : Shared.State) :
     a.finish out caller (Shared.leave w s) = a.finish out caller (s.view (entryFrame w)) := by
   cases s with
   | running | undefined => rfl

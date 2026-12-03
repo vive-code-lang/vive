@@ -119,9 +119,9 @@ def overlay (doc : Document) (holes : Array Hole) (fills : List (String × Strin
     else do
       remaining := remaining.push h
       pure h.mask
-    chunks := chunks.push (src.extract start (doc.map.lspPosToUtf8Pos change.range.start))
+    chunks := chunks.push (src.extract start (Document.offset doc.map change.range.start))
     chunks := chunks.push change.newText
-    start := doc.map.lspPosToUtf8Pos change.range.end
+    start := Document.offset doc.map change.range.end
   unless supplied.isEmpty do throw s!"unknown holes {String.intercalate ", " supplied.keys}"
   chunks := chunks.push (src.extract start src.endPos)
   for h in remaining do

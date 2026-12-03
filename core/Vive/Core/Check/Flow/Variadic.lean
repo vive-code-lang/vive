@@ -17,7 +17,7 @@ theorem Unplaced.partition (h : Unplaced c) (dst : Nat) (args : List Nat) : Chec
   rename_i x xs
   simp [h x]
 
-private theorem eachM {xs : List α} {f : α → Result Unit} {u : Unit} (h : xs.forM f = .ok u) :
+theorem eachM {xs : List α} {f : α → Result Unit} {u : Unit} (h : xs.forM f = .ok u) :
     ∀ x ∈ xs, f x = .ok () := by
   induction xs with
   | nil => simp
@@ -48,14 +48,19 @@ def grouped : Op → Bool
   | .fromWords .. | .pack .. | .unpack .. | .inject .. | .caseOf .. => true
   | _ => false
 
-theorem grouped_queries (one : grouped op) (flat : Unplaced c) (ran : transfer c pc (SlotState.hasLoan s) s op = .ok out) :
+def Unpartitioned (c : TransferScope) : Op → Prop
+  | .pack dst ids | .unpack dst ids => partition c.slot dst ids = false
+  | _ => True
+
+theorem grouped_unpartitioned (one : grouped op) (plain : Unpartitioned c op) (ran : transfer c pc (SlotState.hasLoan s) s op = .ok out) :
     Queries c s op := by
   unfold grouped at one
   split at one <;> try contradiction
   case' h_5 _ _ _ borrow => cases borrow
   all_goals
     dsimp only [transfer] at ran
-    try simp only [flat.partition,Bool.false_eq_true,if_false] at ran
+    simp only [Unpartitioned] at plain
+    try simp only [plain,Bool.false_eq_true,if_false] at ran
     obtain ⟨_,action,_⟩ := bind_ok ran
     obtain ⟨_,head,more⟩ := bind_ok action
     obtain ⟨_,parts,_⟩ := bind_ok more
@@ -69,6 +74,12 @@ theorem grouped_queries (one : grouped op) (flat : Unplaced c) (ran : transfer c
       first | exact taken head | exact written head | exact required head
     intro i hit
     first | exact taken (fields i hit) | exact written (fields i hit)
+
+theorem grouped_queries (one : grouped op) (flat : Unplaced c) (ran : transfer c pc (SlotState.hasLoan s) s op = .ok out) :
+    Queries c s op := by
+  apply grouped_unpartitioned one _ ran
+  unfold Unpartitioned
+  split <;> first | exact flat.partition _ _ | trivial
 
 private theorem product (roots : Typing.Plain.Unbound g) : Typing.Product g f d fields pack := by
   unfold Typing.Product

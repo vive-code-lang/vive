@@ -4,7 +4,7 @@ import ViveProofs.Grammar.Read
 import ViveProofs.Grammar.Modules
 import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Layout.Emission.Update
-import ViveProofs.Parser.Family.Grammar.Declared
+import ViveProofs.Parser.Family.Grammar.Sentence
 
 /-! Replay the source, AST and EBNF certificates on logical expressions.
     The two uses of a double angle distinguish a type close from a shift. -/
@@ -30,7 +30,7 @@ run_cmd
     if (Grammar.recognize grammar "logical-line" "update" invalid .logical).isOk then
       throwError "recognized an unsupported compound assignment '{invalid}'"
 
-  discard <| IO.ofExcept (Parser.Family.Form.schema grammar)
+  discard <| IO.ofExcept (Parser.Family.Form.staticSchema grammar)
   let family := "codes Palette
   Dark=7
 end

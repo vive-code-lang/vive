@@ -8,12 +8,6 @@ open C.Objects.Machine (ctype)
 
 def bits (k : Storage) (input : UInt64) := intWord ((ctype k).convert input.toNat)
 
-private theorem recovered (rep : IntRep) (x : Int) (h : rep.lower ≤ x ∧ x ≤ rep.upper) :
-    rep.decode (intWord x) = x := by
-  have := intWord_nat x
-  obtain ⟨s,w⟩ := rep
-  cases s <;> cases w <;> simp [IntRep.decode,IntRep.lower,IntRep.upper,IntRep.bits,IR.WordWidth.bits] at h ⊢ <;> omega
-
 private theorem flag (input : UInt64) : bits .flag input = if input.toNat = 0 then 0 else 1 := by
   simp only [bits,ctype,C.Scalar.CType.convert,if_true]
   by_cases eq : input.toNat = 0
@@ -26,7 +20,7 @@ theorem normalized (k : Storage) (x : UInt64) : Normal k (bits k x) := by
   | flag => simp only [flag]; split <;> rfl
   | integer r =>
     simp only [bits,ctype,interpreted]
-    rw [recovered r _ (decoded r x)]
+    rw [IntRep.decode_intWord r _ (decoded r x)]
 
 theorem Normal.bits {s : Storage} {raw : UInt64} (h : Normal s raw) : Bits ((ctype s).convert raw.toNat) raw s := by
   cases s with
@@ -90,5 +84,15 @@ theorem fromScalar {t : Ty} (k : stage (.scalar t) = some st) (read : decode t r
     cases p <;> cases k
     · exact unsigned .u32 raw
     · exact unsigned .u64 raw
+
+theorem equalBits (a : Carrier v x) (b : Carrier v y) : x = y := by cases a <;> cases b <;> rfl
+
+theorem fromStored (form : Stored data s off v) : Packed data s off v := by
+  apply ObjectCodec.Image.weaken form
+  intro t v raw logical_
+  refine ⟨logical_.carrier,?_⟩
+  intro k stage_
+  have leaf := fromScalar stage_ logical_.recovered
+  exact (equalBits leaf logical_.carrier) ▸ normalized k _
 
 end Vive.Core.Native.ObjectC.Machine

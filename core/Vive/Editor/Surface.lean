@@ -37,12 +37,12 @@ def declaration (d : Document) (raw : Decl) : Symbol :=
   let stop := match raw.bodySpan with
     | some (first,_) => d.start first
     | none => d.stop raw.span.2
-  let header := d.map.source.extract (d.map.lspPosToUtf8Pos (d.start raw.span.1)) (d.map.lspPosToUtf8Pos stop)
+  let header := d.map.source.extract (Document.offset d.map (d.start raw.span.1)) (Document.offset d.map stop)
   {d.symbol raw.name kind header.trim with range := d.span raw.span}
 
 /-- Use the frontend's declaration scope. Imported private names never enter
     completion, even if their implementation is reachable. -/
-private def surfaceHeader (doc : Document) (graph : Surface.ModuleGraph) : Index := Id.run do
+def surfaceHeader (doc : Document) (graph : Surface.ModuleGraph) : Index := Id.run do
   let scope := Surface.Resolve.Names.collect graph
   let root := scope.modules[graph.root]!
   let mut idx : Index := {doc,files := Std.HashMap.ofList graph.logicalFiles.toList}

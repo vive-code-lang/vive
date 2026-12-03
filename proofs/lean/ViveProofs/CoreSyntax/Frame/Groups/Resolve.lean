@@ -34,6 +34,40 @@ private theorem keeps (h : Safe ms path s) (facts : Facts) (site : Site) : Safe 
   obtain ⟨e,t⟩ := h _ at_ _ _ tag external lex
   exact ⟨e,by simp [fill,t,Option.orElse]⟩
 
+private theorem updated (h : Protocol.Lexical s) (facts : Facts) (site : Site) : Protocol.Lexical (applyFacts facts site s) := by
+  intro f mem
+  obtain ⟨x,m,rfl⟩ := List.mem_map.mp mem
+  have before := h x m
+  cases x with
+  | slot => simpa [annotateField,Protocol.slot_tag] using before
+  | capability | group => exact before
+
+private theorem labels (fs : List Field) (facts : Facts) (site : Site) :
+    Protocol.identities (fs.map (annotateField facts site)) = Protocol.identities fs := by
+  induction fs with
+  | nil => rfl
+  | cons f fs ih => cases f <;> simp_all [Protocol.identities,annotateField]
+
+private theorem Individuals.infer (h : Individuals raw s) (facts : Facts) (site : Site) :
+    Individuals raw (applyFacts facts site s) := by
+  refine ⟨?_,?_,h.yes,h.no⟩
+  · intro x old ann
+    rw [formals]
+    refine List.mem_map.mpr ⟨x,h.typed x old ann,?_⟩
+    obtain ⟨ty,t⟩ := Option.isSome_iff_exists.mp ann
+    have same : x.type.orElse (fun _ => facts[(site,x.name)]?) = x.type := by simp [t,Option.orElse]
+    simp [fill,same]
+  · intro x mem
+    rw [formals] at mem
+    obtain ⟨y,m,rfl⟩ := List.mem_map.mp mem
+    exact h.names y m
+
+theorem Prepared.annotated (h : Prepared ms file raw s) (facts : Facts) (site : Site) :
+    Prepared ms file raw (applyFacts facts site s) := by
+  have after := updated h.lexical facts site
+  refine ⟨fun names => keeps (h.safe (unique names)) facts site,after,h.markers.trans ?_,h.individuals.infer facts site⟩
+  exact .lists h.lexical after (labels s.entry facts site).symm ⟨rfl,rfl⟩ ⟨rfl,rfl⟩
+
 theorem Retained.annotated (h : Retained ms file d e) (facts : Facts) :
     Retained ms file d (annotate facts file e) := by
   refine ⟨h.1.trans (Layouts.annotated_decl ..),?_⟩
@@ -42,7 +76,7 @@ theorem Retained.annotated (h : Retained ms file d e) (facts : Facts) :
   case some p =>
     subst q
     obtain ⟨raw,mem,property⟩ := h.2 p at_
-    exact ⟨raw,mem,fun lexical names => keeps (property lexical (unique names)) facts _⟩
+    exact ⟨raw,mem,fun lexical => (property lexical).annotated facts _⟩
 
 private theorem post {f : β → β} {rel : α → β → Prop} (xs : Matches rel as bs) (step : ∀ a b, rel a b → rel a (f b)) :
     Matches rel as (bs.map f) := by
@@ -73,4 +107,3 @@ theorem resolved (ok : Vive.Frontend.Layouts.resolve ms = .ok us) : Matches (Kep
     exact preserved (Matches.mapM (fun _ _ h => produced c h) run)
 
 end ViveProofs.CoreSyntax.Schemas.Groups
-

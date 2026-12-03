@@ -3,25 +3,32 @@ import Vive.Source.Targets
 import Vive.Surface.Lanes
 import Vive.Surface.Package.Interface
 import Vive.Surface.Types
+import Vive.Surface.Resolve.Parameters
 import Vive.Surface.Resolve.Rewrite
 
 namespace Vive.Surface.Package
 
 def unitSymbol (m : Interface) (path name : String) := memberName m.origin path name
 
+def builtinType? (label : String) (mode : ParamMode) : Option Ty :=
+  match label,mode with
+  | "Bool",_ => some (.named "Bool")
+  | "Word",_ => some (.named "Word")
+  | "Bytes",.view => some (.view .bytes)
+  | "Bytes",.edit => some (.view .mutableBytes)
+  | "Words",.view => some (.view .words)
+  | _,_ => none
+
+def Scope.named (s : Scope) (m : Interface) (mode : ParamMode) (name : String) : Result Ty := do
+  if let some ty := (s.builtin? m name).bind (fun (_,label) => builtinType? label mode) then return ty
+  let (owner,decl) ← s.type m name
+  return Ty.named (memberName owner.package owner.name decl.name.text)
+
 def Scope.resolveTy (s : Scope) (m : Interface) (t : TypeRef) (mode := ParamMode.value) : Result Ty := do
-  let named := fun (n : Token) => do
-    if n.text == "Bool" then return Ty.named "Bool"
-    if n.text == "Word" && !m.types.contains n.text then return Ty.named "Word"
-    if n.text == "Bytes" && !m.types.contains n.text && (mode == .view || mode == .edit) then
-      return .view (if mode == .edit then .mutableBytes else .bytes)
-    if n.text == "Words" && !m.types.contains n.text && mode == .view then return .view .words
-    let (owner,decl) ← s.type m n.text
-    return Ty.named (memberName owner.package owner.name decl.name.text)
   match t with
-  | .named t => named t
-  | .host t => return .host t.text
-  | .result a b => return .result (← named a) (← named b)
+  | .named n => s.named m mode n.text
+  | .host n => return .host n.text
+  | .result a b => return .result (← s.named m mode a.text) (← s.named m mode b.text)
 
 def Scope.resolveRef (s : Scope) (m : Interface) (r : TypeRef) (mode := ParamMode.value) : Result TypeRef := do
   let ty ← s.resolveTy m r mode
@@ -48,10 +55,12 @@ def Names.typeNames (ctx : Names) : Frame.TypeNames := Id.run do
       for (n,sym) in owner.nominals do names := names.insert (alias ++ "." ++ n) sym
   return names
 
-private def Names.qualifiedModule (ctx : Names) (qualifier : String) (site : Site) : Result Interface := do
+/-- An explicit import chooses the same owner as a shared type or
+    logical forwarding declaration. Self qualification is the fallback. -/
+def Names.qualifiedModule (ctx : Names) (qualifier : String) (site : Site) : Result Interface := do
+  if let some key := ctx.owner.imports[qualifier]? then return ← ctx.scope.module? key
   if qualifier == ctx.owner.name then return ctx.owner
-  let some key := ctx.owner.imports[qualifier]? | failAt ctx.file site "S_IMPORT" s!"module {qualifier} is not imported"
-  ctx.scope.module? key
+  failAt ctx.file site "S_IMPORT" s!"module {qualifier} is not imported"
 
 def Names.hiddenProcedure? (ctx : Names) (n : String) : Option (String × Site) := do
   let (qualifier,name) ← qualified n
@@ -144,6 +153,19 @@ def typeUnit (s : Scope) (m : Interface) : Result ParsedModule := do
   let decls ← m.types.toList.mapM fun (_,d) => resolveTypeDecl ctx d
   return {name := textToken m.origin,imports := #[],declarations := decls.toArray}
 
+def resolvedSignature (s : Scope) (m : Interface) (f : Member) : Result FunctionType := do
+  let params ← f.params.mapM fun p => do return (p.name.text,← s.resolveTy m p.type.get! p.mode)
+  return {params, result := ← s.resolveTy m f.result, modes := f.params.map (·.mode), effects := f.effects.map (·.text)}
+
+def addSignature (s : Scope) (m : Interface) (env : TypeEnv) (n : String) : Result TypeEnv := do
+  let signature ← resolvedSignature s m m.members[n]!
+  let symbol := memberName m.package m.name n
+  let env := {env with signatures := env.signatures.insert symbol signature}
+  if let .result (.named role) _ := signature.result then
+    if m.residents.contains role then
+      return {env with residentProducers := env.residentProducers.insert symbol role}
+  return env
+
 /-- Core implementations and external logical imports contribute signatures only. -/
 def addSignatures (s : Scope) (env : TypeEnv) : Result TypeEnv := do
   let mut env := env
@@ -151,18 +173,7 @@ def addSignatures (s : Scope) (env : TypeEnv) : Result TypeEnv := do
     for (name,parent,index) in m.residents do
       let role : ResidentRole := {parent := .named parent, parentInput := index, kind := .anchored, carrier := m.carriers[name]!}
       env := {env with residents := env.residents.insert name role}
-  for (_,m) in s.modules do
-    for n in m.order do
-      let f := m.members[n]!
-      let params ← f.params.mapM fun p => do return (p.name.text,← s.resolveTy m p.type.get! p.mode)
-      let signature := {params,result := ← s.resolveTy m f.result,modes := f.params.map (·.mode),
-                        effects := f.effects.map (·.text) : FunctionType}
-      let symbol := memberName m.package m.name n
-      env := {env with signatures := env.signatures.insert symbol signature}
-      if let .result (.named role) _ := signature.result then
-        if m.residents.contains role then
-          env := {env with residentProducers := env.residentProducers.insert symbol role}
-  return env
+  s.modules.foldM (init := env) fun current _ m => m.order.foldlM (addSignature s m) current
 
 def unitNames (m : Interface) (file : String) (unit : ParsedModule) : Std.HashMap String String := Id.run do
   let mut privateNames := {}
@@ -197,12 +208,7 @@ def linkDeclaration (ctx : Names) (d : Decl) : Result Decl := do
     | .implements ns b => do
       let some entry := m.members[d.name.text]? | throw s!"{file}:{d.name.line}: no declaration for {d.name.text}"
       if ns.size != entry.params.size then failAt file d.name.toSite "S_ARITY" s!"{d.name.text} expects {entry.params.size} parameters"
-      let names := Std.HashMap.ofList ((entry.params.map (·.name.text)).zip ns).toList
-      let params ← (ns.zip entry.params).mapM fun (n,p) => do
-        let origin ← p.origin.mapM fun t => do
-          let some parent := names[t.text]? | failAt m.path t.toSite "S_RESOURCE" s!"unknown parent '{t.text}' in shared signature"
-          return parent
-        return {p with name := n, origin}
+      let params ← Resolve.renameParameters m.path entry.params ns
       pure {params, result := entry.result, effects := some entry.effects, exits := entry.exits, body := .statements b}
     | _ => return ← resolveTypeDecl ctx d
   linkFunction ctx d f

@@ -105,7 +105,11 @@ theorem position_write (sig : Signature g) (nom : Nominals g) (copy : NoScopedCo
   case compactClose =>
     have buf := typed.1
     split at buf <;> first | contradiction | rename_i eq; rw [eq] at pos; contradiction
-  case object.view | object.project =>
+  case object.project =>
+    have loan (t : Ty) (window : t.isWindow) : t.isLoan := by
+      cases t <;> simp_all [Ty.isWindow,Ty.isTypedView,Ty.isByteView,Ty.isLoan]
+    cases kind.symm.trans (loan _ typed.1)
+  case object.view =>
     have view := typed.1
     unfold Ty.isTypedView at view
     split at view <;> first | contradiction | rename_i eq; rw [eq] at pos; contradiction

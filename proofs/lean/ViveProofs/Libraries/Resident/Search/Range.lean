@@ -16,7 +16,7 @@ private theorem small (live : w.Valid xs) (in_ : Within lo hi c.rank) (limit : h
   obtain ⟨_,ok,ys,ran,valid,deny,done⟩ := Insertion.sorts g.engine accepts nonempty limit live
   refine At.call g.engine.insertion (g.body.site 31)
     (fun s => (s.set 0 (w.root ys)).set 11 (if ok then word 1 else none))
-    ran rfl (by exact Nat.le_refl 8) (restore_two (by simp) (by simp) rfl) ?_
+    ran rfl (by exact Nat.le_refl 8) (restore_pair (by simp) (by simp) rfl) ?_
   cases ok with
   | true => exact At.finish (g.body.site 32) (args w ys c) rfl ⟨ys,rfl,rfl,valid,deny,.sorted in_ done⟩
   | false => exact refused g valid (deny rfl) done.edits rfl

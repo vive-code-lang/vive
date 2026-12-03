@@ -44,11 +44,12 @@ private structure Site where
 
 /-- Keep failure and success continuations separate. Rechecking the composed
     frame also accounts for partial writes and independently live caller owners. -/
-def atCalls (p : Checked) (caller : CheckedProc) : CheckedProc × List String := Id.run do
+def atCalls (p : Checked) (caller : CheckedProc) (external : CheckedProc → Bool := fun _ => false) : CheckedProc × List String := Id.run do
   let mut sites := #[]
   for h : pc in [:caller.code.size] do
     let .step (.call n [] args []) yes no := caller.code[pc] | continue
     let some q := p.findProc? n | continue
+    if external q then continue
     unless portable q && args.Nodup && (args.zip q.decl.args).all (fun (i,s) => (Check.slotAt caller.decl i).ty == s.ty) do continue
     let queries := demands q pc args.toArray
     unless queries.isEmpty do sites := sites.push (⟨pc,q,args.toArray,yes,no,queries⟩ : Site)

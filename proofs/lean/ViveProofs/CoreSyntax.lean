@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Comments.Spans
+import ViveProofs.CoreSyntax.File.Immediate.Site
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
@@ -8,7 +9,8 @@ import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Linked.Authority
 import ViveProofs.CoreSyntax.Protocol.Resolve
-import ViveProofs.CoreSyntax.Protocol.Profile
+import ViveProofs.CoreSyntax.Linked.LibraryOrigin
+import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -17,7 +19,10 @@ import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
-import ViveProofs.CoreSyntax.Ebnf.Nominal.Reference
+import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
+import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
+import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
+import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.Physical
 
 /-!
@@ -49,6 +54,31 @@ physical cursors in the selected text. `File.parse_complete` applies the
 two-pass relation when format dispatch selects the physical reader.
 `File.embeddedBodies_iff` describes the same walk with token and value
 body capture enabled.
+
+`File.Immediate.site` locates every one-line declaration in the
+original indexed physical rows, tracking nominal substitution and
+the parsed method or foreign signature. The source file, row and
+column survive the substitution. `File.Immediate.here` specializes
+to standalone input. `Here.original` gives the exact UTF-8 interval,
+source line and Unicode sentence producing its header words.
+`Here.signature` gives the signature grammar on those original words
+for a method or foreign header.
+`Ebnf.Reference.original` starts at a successful `Compiler.fromSource`
+on standalone physical text. Each checked nominal and each frontend
+binding or byte layout has a grammar derivation over the words of
+its original Unicode line. Every authored method header has both
+a grouped EBNF derivation and a typed worker in the frontend with
+the same declared name and parameter roles. `.readOriginal` returns
+the checked program and these source facts.
+`.snapshot` gives these source and grammar facts for immediate
+declarations throughout the import closure checked by the default
+`Compiler.fromFiles`. The predicate `File.Immediate.originalFile`
+selects physical sources with an original cache and empty nominal
+substitution, without a frame, brace module or file-name map
+supplied in their place. `Here.index` identifies the actual entry
+in `Source.Rows.all`. `.readSnapshot` returns the checked program
+with the proof and retains the nominal grammar certificate for
+the complete set of loaded modules.
 
 `File.parse_iff` characterizes `Source.parse` for standalone
 physical files (`File.standalone`). It relates Unicode LF boundaries and
@@ -136,9 +166,29 @@ clause in the same interval. `Grant.positions` locates the header
 and grant before the first end marker. `Diagnostics.Captured.restored_grants`
 applies to restored snapshots of standalone physical texts. The guarantee refers
 to the program supplied to the caller’s configuration function.
+`Layouts.Cuts.direct_iff` and `Layouts.Rules.direct` give the same
+grouped operands and inferred call constraints to ordinary, isolated,
+restricted and tail calls. `Schemas.Groups.covered` and `Linked.AuthoredWorker.references` give every
+named signature group its original frame, selected state and live slots.
+`Schemas.Groups.without_schemas` characterizes layout success on canonical
+inputs with zero schemas by absence of group references.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 
+`Ebnf.Reference.headers` and `.loaded_headers` recover the storage
+header and all three ordinary C0 clause derivations of every indexed
+physical proc in an admitted original file. `Ordinary.HeaderProof.derives`
+combines those clauses with a simple name and admissible body rows.
+`Ebnf.Ordinary.Syntax.physical` derives a complete lexical Core procedure
+from its header, admissible fields and body rows in the ordinary vocabulary.
+`Ebnf.Reference.readProcedure` searches the actual grammar for the whole
+procedure after splitting attached punctuation. `Ordinary.blocks_pack`
+recovers the exact original word boundaries from those terminals.
+`SystemOp.resolve_iff` and `instruction_iff` describe the slot indices,
+literals, types and resolved instruction of each documented System form.
+`Ebnf.SystemRules.form_iff` gives its exact lexical alternatives, including
+bounded decimal bank operands and decimal/hexadecimal word operands.
+`SystemRules.resolved_iff` combines that derivation with the typed reader.
 `Ebnf.LibraryRule.lower_iff` relates the maintained `library-op`
 production to successful physical lowering in a scope of ordinary
 slot names. `LibraryRule.resolved` derives the maintained `instruction`
@@ -157,6 +207,16 @@ capability cuts.
 `Protocol.grants_iff` recognizes exactly the permutations of the
 canonical inspected grant list with the needed library imports.
 `roundtrip` and `exact_identity` connect the inspector to its reader.
+`Linked.declarations_prepared` and `AuthoredWorker.authority` recover a
+compiled physical worker with the ordered markers from its signature before
+frame expansion and bare-type inference. `Protocol.authored` recovers the original header and its three lists of
+protocol markers through arbitrary imported nominal scopes.
+`Protocol.fromFiles` recovers the indexed original header of a textual
+Core worker, its Unicode tokenization and three delimited clauses. The
+grants of the worker passed to compiler configuration correspond exactly
+to the written markers and explicit exit inheritance. `AuthoredWorker.libraries` gives the exact imports and their leading
+position in declaration order. `AuthoredWorker.required` locates the
+source import of any protocol used at a worker boundary.
 `Protocol.cut_iff` and `call_cut` describe explicit endpoint transfers
 and protocol sides, including the implicit left side. `capabilities_iff`
 characterizes all three boundaries of a physical signature. In a
@@ -303,11 +363,62 @@ the layouts recovered from original declarations. A field access
 expands to its offset and layout while retaining the source label
 and continuation. `ambiguous` identifies an extent/record name conflict.
 
+
+`Physical.Provider.effect_iff` specifies the typed provider effect,
+including protocol roles, nowait, the identity and optional wait flag.
+`Contract.operand` and `.flag` identify the actual slots at the
+stored ordinals. `.creation` proves a new identity occupies a fresh
+word returned on success alone. `typed_iff` links the full foreign
+header, callback types and resolved effects to the emitted worker.
+`linked` locates that worker for each header in the original module
+set through layout inference.
+`Ebnf.Provider.Rules.declaration_iff` links the physical header
+reader with lexical name checks and the maintained `storage-foreign`
+production. Its prefix contains the mode, name, direct C or indirect
+vtable target, optional callback and packed effect specification.
+`Ebnf.Framed` joins these terminal groups to the ordered signature
+clauses. `Rules.typed` obtains the name, callback and effect syntax
+from the typed provider under the native target’s name condition.
+`Ebnf.Reference.readProvider` certifies a raw physical header.
+
+`Composition.link` links both maintained grammars. `Reference.read`
+tries the original Surface profile and then the composition of logical
+Surface declarations with physical Core intervals. An interval starts
+at a column-zero header. It can contain an immediate provider, method,
+binding, bytefield or nominal header, a named frame, an assembly block
+with Surface fragment calls, a Surface fragment with assembly members
+or a single-line static header with an indented physical frame.
+
+`Composition.window` locates each interval in the original rows and
+`reconstruct` recovers the complete text. `closed` and `embed` show
+that adding a physical alternative to `logical-declaration` preserves
+grammar closure and every Surface derivation. `document_iff` relates
+a complete sequence of certified intervals to one derivation of
+`program` in that extended grammar. Interval-local Surface tokens
+retain their original lexical text, layout and angle witnesses.
+`Reference.read_iff` decides the source language at these boundaries.
+
+`Composition.Reference.prepare_iff` checks the input produced by the
+compiler’s family and fragment passes. `Prepared.actual` identifies
+its exact expansion in a successful `Source.prepareFrame` result
+using the same imports. At this stage `Assembly.original` derives
+the concrete `storage-assembly` production including the closing
+row. The maintained replay checks both stages on the SHA-256 source.
+
 `Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
 and ordered target sections. `requirement_iff` describes architecture
 macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
 `.clobbers` and `.instructions` identify each alternative’s source rows.
-`inventory` locates the corresponding worker in the frontend.
+`Header.assembly_iff` describes the signature indexed at the block header.
+`inventory` locates the corresponding worker in the frontend, where
+`Indexed.signature` recovers its expanded frame.
+
+`Ebnf.Reference.assembly_iff` proves that the physical reader succeeds
+exactly when the header and all target sections admit their Core grammar
+productions at the original row and clause boundaries.
+`Ebnf.Assembly.Source.original` derives `storage-assembly` for the same
+words, including each raw instruction and the final `end`.
+
 `Physical.Assembly.template_iff` characterizes named input and output
 references with an optional register modifier and a closing bracket.
 `checked` traces operand names and live slots from Core admission to

@@ -114,6 +114,12 @@ private theorem distinct_subset {f : α → β} {all selected : List α}
 
 namespace Admission
 
+theorem lowerSlices_expanded (h : lowerSlices mode p [] {} memo = .ok (q,ws,some src,edits)) :
+    ExclusiveSlices.lower p [] [] ((memo.map (·.package)).getD "") = .ok (q,ws,some src,edits) := by
+  cases mode
+  · exact h
+  · cases Except.ok.inj h
+
 /-- With a local program, the names in each method table are distinct.
     The checked table uses the primary workers after split lowering. -/
 theorem bound_methodNames (done : bindBodies p concrete {} memo = .ok bound) :
@@ -140,7 +146,7 @@ theorem bound_methodNames (done : bindBodies p concrete {} memo = .ok bound) :
     exact ⟨known,known⟩
   | some authored =>
     obtain ⟨methods,converted,done⟩ := bind_ok done
-    obtain ⟨orig,known,sub⟩ := ExclusiveSlices.lower_names lowered lex
+    obtain ⟨orig,known,sub⟩ := ExclusiveSlices.lower_names (lowerSlices_expanded lowered) lex
     have unique := Methods.link_unique linked known.unique empty
     have within := Methods.link_names linked orig
     have renamed := ExclusiveSlices.Authored.linkMethods_keys converted

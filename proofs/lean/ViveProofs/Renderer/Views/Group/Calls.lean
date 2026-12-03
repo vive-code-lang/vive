@@ -21,8 +21,9 @@ private theorem calleeName (g : Member p texts) : Machine.findProc p g.key.1 = .
   rw [Machine.findProc,g.found]
 
 include typed in
-theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc) (member : g ∈ im.all)
-    (cur : Current im notes policy scope m f start pc s c) (stack : Stack im notes policy scope m f start ks ls)
+theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
+    (fetch : f.worker.fetch loc = some (.call site)) (member : g ∈ im.all)
+    (cur : Current im notes policy scope m f start pc s c loc) (stack : Stack im notes policy scope m f start ks ls)
     (edits : Confined scope initial m) :
     ∃ src tgt, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok src ∧
       C.Views.Program.enter (C.Views.Program.resolve unit.definitions) site f.worker c m.regions ls = some tgt ∧
@@ -33,38 +34,43 @@ theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc) (member
   · cases ws with
     | nil => cases no
     | cons w ws =>
-      let state : Current im notes policy scope m f start n s c :=
-        ⟨cur.member,cur.gates,b.continuation.2,cur.typed.preflight typed (dispatch im) ins no,.windowRefused cur.history ins no,cur.normalized,cur.storage,cur.permits⟩
+      have edge : site.refusal ∈ (C.Views.Block.call site).targets := by simp [C.Views.Block.targets]
+      let state : Current im notes policy scope m f start n s c site.refusal :=
+        ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,b.refused,cur.typed.preflight typed (dispatch im) ins no,.windowRefused cur.history ins no,
+          Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits⟩
       refine ⟨_,_,?_,?_,.next state stack edits⟩
       · simp [Machine.advance,ins,no,pure,Except.pure,bind,Except.bind]
-      · simp [C.Views.Program.enter,reject,b.refused]
+      · simp [C.Views.Program.enter,reject]
   · have inputs := cur.typed.arguments typed (concrete im) ins got (source g)
-    obtain ⟨args,given,st,access_⟩ := gather b inputs ready valid cur.storage
+    obtain ⟨args,given,st,access_⟩ := gather b cur.pins inputs ready valid cur.storage
     obtain ⟨h,belongs,pick,form,test_⟩ := choice im member b.direct inputs st
-    let target := args ++ Array.replicate h.worker.locals.length none
+    let target := C.Views.inherit args ++ Array.replicate h.worker.locals.length none
     have held : Storage h.worker.params.length m (Transfers.enter s b.plan) args := by rwa [form.params]
-    have ok : Current im notes policy scope m h (input b s) 0 (input b s) target := by
-      refine ⟨belongs,test_,startLabel h,?_,.entry,C.Views.Normalized.initial h.params held.size,?_,?_⟩
+    have ok : Current im notes policy scope m h (input b s) 0 (input b s) target h.worker.entry := by
+      refine ⟨belongs,initialScope test_,?_,startLabel h,?_,.entry,Loans.initial _ _ _,C.Views.Normalized.initial h.params held.inherit.size,?_,?_⟩
+      · rw [form.proc]
+        exact ⟨_,inputs,rfl⟩
       · rw [form.proc]
         exact .enter typed (.call cur.typed.position.reached ins g.found g.body) inputs
       · unfold input
         rw [←form.proc]
-        exact frameEntry h.layout held
+        exact frameEntry h.layout held.inherit
       · intro r i hit
-        have initial := initialFootprint held.size hit
+        have initial := inheritedFootprint (initialFootprint held.inherit.size hit)
         rw [form.params] at initial
         exact cur.permits r i (access_ r i initial)
-    refine ⟨_,_,?_,?_,.next ok (.push b ins cur got stack form) edits⟩
+    refine ⟨_,_,?_,?_,.next ok (.push b ins fetch cur got stack form) edits⟩
     · simp [Machine.advance,ins,got,calleeName,localBody,Machine.frame,pure,Except.pure,bind,Except.bind,input,parked,form.proc]
     · have call : C.Views.Program.resolve unit.definitions site.symbol = some g.definition.func := by rw [←b.named,g.definition.selected]
-      simp [C.Views.Program.enter,accept,call,b.placed,given,pick,C.Views.initial,h.layout.1,target,saved]
+      simp [C.Views.Program.enter,accept,call,b.placed,given,pick,C.Views.initial,target,saved]
 
 include typed in
 private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
-    (before : Current im notes policy scope m f start pc s c)
+    (fetch : f.worker.fetch loc = some (.call site))
+    (before : Current im notes policy scope m f start pc s c loc)
     (opened : prepareCall s xs ws = .ok (some (Transfers.enter s b.plan,parents)))
     (earlier : Stack im notes policy scope m f start ks ls)
-    (form : Interface g h) (cur : Current im notes policy scope m h (input b s) ret out dest)
+    (form : Interface g h) (cur : Current im notes policy scope m h (input b s) ret out dest childLoc)
     (point : h.proc.code[ret]? = some (.ret ok)) (edits : Confined scope initial m) :
     ∃ src, Machine.advance p policy ⟨h.proc,ret,out⟩ (parked b pc s parents :: ks) m = .ok src ∧
       Related im notes policy scope initial src (C.Views.Program.leave ok dest m.regions (saved b c :: ls)) := by
@@ -79,17 +85,19 @@ private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
   have act := full.2 _ (.refl _) ok out ⟨ret,typed_,point⟩
   have hist := before.history.call ins opened (source g) path point
   obtain ⟨st,use_⟩ := regain b opened (retains b path) before.storage storage before.permits permits
+  have count : b.routes.length = h.worker.params.length := by rw [form.params,←size b,b.binds.1]
+  have edge : site.toInvocation.exit ok ∈ (C.Views.Block.call site).targets := by
+    cases ok <;> simp [C.Views.Block.targets,C.Scalar.Invocation.exit]
+  have pinned := Loans.restore before.pins cur.pins count b.placed fetch edge
   let parent : Current im notes policy scope m f start (if ok then y else n) (restored s xs parents out)
-      (C.Views.Call.restore c dest b.routes) :=
-    ⟨before.member,before.gates,by cases ok <;> first | exact b.continuation.2 | exact b.continuation.1,act,hist,C.Views.Normalized.restore before.normalized b.placed,st,use_⟩
-  have dst : site.toInvocation.exit ok = C.label (if ok then y else n) := by
-    cases ok <;> first | exact b.no | exact b.yes
-  simp only [C.Views.Program.leave,saved,dst]
+      (C.Views.Call.restore c dest b.routes) (site.toInvocation.exit ok) :=
+    ⟨before.member,carryExtent before.gates fetch edge rfl,before.received,by cases ok <;> first | exact b.no | exact b.yes,act,hist,pinned,C.Views.Normalized.restore before.normalized b.placed,st,use_⟩
+  simp only [C.Views.Program.leave,saved]
   refine ⟨_,?_,.next parent earlier edits⟩
   simp [Machine.advance,point,parked,restored,pure,Except.pure]
 
 include typed in
-theorem returning (cur : Current im notes policy scope m f start pc s c)
+theorem returning (cur : Current im notes policy scope m f start pc s c loc)
     (stack : Stack im notes policy scope m f start ks ls) (point : f.proc.code[pc]? = some (.ret ok))
     (edits : Confined scope initial m) :
     ∃ src, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok src ∧
@@ -102,6 +110,6 @@ theorem returning (cur : Current im notes policy scope m f start pc s c)
     rw [form.vars] at storage
     refine ⟨_,?_,.done typed_ storage edits⟩
     simp [Machine.advance,point,pure,Except.pure]
-  | push b at_ before opened older form => exact resume typed b at_ before opened older form cur point edits
+  | push b at_ fetch before opened older form => exact resume typed b at_ fetch before opened older form cur point edits
 
 end ViveProofs.Renderer.Views.Group

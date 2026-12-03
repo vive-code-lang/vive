@@ -5,15 +5,22 @@ import Vive.Core.Reference.WorkerExecution
 
 namespace Vive.Core.Native.ViewC
 
+def object : Ty → Option C.Views.Kind
+  | .ref .word => some .loan
+  | ty => kind? ty
+
 def types (args : List Slot) (decls : C.Views.Vars) :=
-  args.map (kind? ∘ (·.ty)) = decls.map (fun v => some v.mode.kind)
+  args.map (object ∘ (·.ty)) = decls.map (fun v => some v.mode.kind)
 
 instance : Decidable (types slots vars) := by unfold types; infer_instance
 
-def layout (q : CheckedProc) (w : C.Views.Worker) :=
-  w.entry = C.label 0 ∧ types q.decl.args w.params ∧ types q.decl.locals w.locals ∧
+def frameLayout (q : CheckedProc) (w : C.Views.Worker) :=
+  types q.decl.args w.params ∧ types q.decl.locals w.locals ∧
     Reference.VacantLocals q w.locals.length ∧ q.decl.nativeLeaf.isNone
 
+instance : Decidable (frameLayout q w) := by unfold frameLayout; infer_instance
+
+def layout (q : CheckedProc) (w : C.Views.Worker) := w.entry = C.label 0 ∧ frameLayout q w
 instance : Decidable (layout q w) := by unfold layout; infer_instance
 
 def atPC (q : CheckedProc) (w : C.Views.Worker) (pc : Nat) :=

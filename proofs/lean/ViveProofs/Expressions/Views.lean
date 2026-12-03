@@ -21,30 +21,40 @@ def Evaluated (source : Result Lexical.Borrowed.Program) (name : String) (args :
   ∃ p fuel trace, source = .ok p ∧ (p.serial policy).evaluate fuel name args mem = some (trace,value,final)
 
 def CompiledEmits (compiled : Result Checked) (root : String) (args : Actuals) (policy : RunPolicy) (mem : Memory)
-    (value : Option Packet) (final : Memory) :=
+    (value : Option Packet) (final : Memory) (format := Lexical.Encoding.packet) :=
   ∃ input graph names q, compiled = .ok input ∧ input.prepareRoots root = .ok (graph,names) ∧
-    graph.findProc? root = some q ∧ emits graph q policy args mem value final
+    graph.findProc? root = some q ∧ emits graph q policy args mem value final format
 
-structure Translation (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String) (enabled nominal := false) where
+abbrev Selector := Checked → String → Result (Checked × Selection.Names)
+
+structure Translation (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String) (enabled nominal := false)
+    (format : α → Lexical.Encoding := fun _ => .packet) (select : Selector := Checked.prepareRoots) where
   front : α
   resolved : source = .ok front
   input : Checked
   built : compiled = .ok input
   graph : Checked
   names : Selection.Names
-  selected : input.prepareRoots target = .ok (graph,names)
-  lexical : Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal
+  selected : select input target = .ok (graph,names)
+  lexical : Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal (format front)
 
-def Translation.check (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String)
-    {enabled nominal : Bool} (verify : ∀ front graph (_ : Selection.Names), Result (Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal)) :
-    Result (Translation meaning source compiled root target enabled nominal) := do
+def Translation.project (meaning : α → Lexical.Borrowed.Program) (format : α → Lexical.Encoding) (source : Result α) (compiled : Result Checked) (root target : String)
+    {enabled nominal : Bool} (verify : ∀ front (_input : Checked) graph (_ : Selection.Names), Result (Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal (format front)))
+    (select : Selector := Checked.prepareRoots) :
+    Result (Translation meaning source compiled root target enabled nominal format select) := do
   match source, compiled with
   | .error why, _ | _, .error why => throw why
   | .ok front, .ok input =>
-    match s : input.prepareRoots target with
+    match s : select input target with
     | .error why => throw why
     | .ok (graph,names) =>
-      return ⟨front,rfl,input,rfl,graph,names,s,← verify front graph names⟩
+      return ⟨front,rfl,input,rfl,graph,names,s,← verify front input graph names⟩
+
+def Translation.check (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String)
+    {enabled nominal : Bool} (verify : ∀ front graph (_ : Selection.Names), Result (Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal))
+    (select : Selector := Checked.prepareRoots) :
+    Result (Translation meaning source compiled root target enabled nominal (select := select)) :=
+  Translation.project meaning (fun _ => .packet) source compiled root target (fun f _ g n => verify f g n) select
 
 abbrev Certificate := Translation (fun f : Vive.Surface.Frontend => Program.ofModule f.checked)
 
@@ -68,7 +78,7 @@ namespace Translation
 variable {α : Type} {meaning : α → Lexical.Borrowed.Program} {src : Result α}
 variable (c : Translation meaning src compiled root target)
 
-theorem original (c : Translation meaning src compiled root target enabled nominal) : src.map meaning = .ok (meaning c.front) := by
+theorem original (c : Translation meaning src compiled root target enabled nominal format select) : src.map meaning = .ok (meaning c.front) := by
   simp [c.resolved,Except.map]
 
 theorem compiled_iff : CompiledEmits compiled target args policy mem value final ↔
