@@ -358,12 +358,14 @@ head: lt i stop else done
 done: return ok
 end
 
-fn split_half(src:bytes, edit dst:mutbytes, count:word, base:word)
+fn split_ratio(src:bytes, rhs:bytes, edit dst:mutbytes, count:word, base:word)
   for i in 0..count
     raw = src.u64le[8 *% i]
-    let x:f64
+    divisor = rhs.u64le[8 *% i]
+    let x y:f64
     fp.from_bits x raw
-    x = x / 2.0
+    fp.from_bits y divisor
+    x = x / y
     dst.u64le[8 *% i] = x.bits
     dst.u32be[base +% 4 *% i] = raw >> 32
 
