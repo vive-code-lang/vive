@@ -7,4 +7,4 @@ import ViveProofs.Cost.Issuance
 import ViveProofs.Cost.Cache.Typed
 import ViveProofs.Cost.Generics.Arguments
 import ViveProofs.Cost.Grants
-import Vive.ControlFlow.Components
+import Vive.Core.TypeGrowth.Depth
