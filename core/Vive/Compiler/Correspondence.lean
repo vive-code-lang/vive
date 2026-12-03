@@ -113,11 +113,13 @@ private def lexical (catalog : Catalog) (graph : Checked) (named : Selection.Nam
   | .error _ =>
     match Lexical.Borrowed.certifyProgram catalog graph named q.decl.name with
     | .error why => unsupported q.decl why
-    | .ok _ => proved ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward"]
+    | .ok _ => proved ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward",
+        "Lexical.Borrowed.Certificate.locality","Lexical.Borrowed.Certificate.exchange"]
       ["Each finite lexical result or refusal agrees with the selected worker, including the complete final memory",
        "Lengths, span elements and packed byte reads use the named input view. Stores check the index and byte value",
        "Calls pass their evaluated words and named views in declaration order. Each loan returns its original descriptor",
-       "A later refusal preserves preceding writes. Lexical scope and control transfers govern the remaining requests"]
+       "A later refusal preserves preceding writes. Joined tasks follow the serial Reference admission policy",
+       "The outcome depends only on readable views. Writes are confined to editable views. Invocations with independent read and write footprints can exchange order"]
       ["Retained declarations with resolved names and nominal type annotations",
        "Initial word and view arguments with the declared storage media, vacant outputs and supplied Reference memory"]
   | .ok _ => proved ["Lexical.ProgramCertificate.emits_iff","Lexical.ProgramCertificate.observe"]
