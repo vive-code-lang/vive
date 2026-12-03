@@ -1,0 +1,85 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Load
+import Vive.Core.Native.ScalarC
+import Vive.Core.Native.ScalarC.Emission
+
+open Vive.Core Native
+open Vive.C.Scalar
+
+private def addr : Address
+  | .deref (.name "a0") => 0
+  | .deref (.name "a1") => 1
+  | .deref (.name "a2") => 2
+  | _ => 3
+
+private def exercise (text : String) (t : CType) (x y : Int) (dst : Nat) (expected : Int) : IO Unit := do
+  let store : Store := fun i => ([some x,some y,none][i]?).map fun v => ⟨t,v,true⟩
+  let some exit := execText text addr store | throw (IO.userError "undefined C execution")
+  unless (exit.store dst).bind Cell.contents == some expected do
+    throw (IO.userError s!"unexpected store after {text}")
+
+private def worker (image : ScalarC.Image p name symbol u) (x y : Int) (value : Option Int) : IO Unit := do
+  let w := image.definition.worker
+  let address := fun place => (w.vars.map Variable.place).idxOf place
+  let store : Store := fun i => (w.vars[i]?).map fun v => ⟨v.ty,[x,y,73][i]?,true⟩
+  let .returned ok final := runWorker image.definition.text address w.blocks.length store
+    | throw (IO.userError s!"{name} failed to return")
+  unless ok == value.isSome && (final 2).bind Cell.contents == some (value.getD 73) do
+    throw (IO.userError s!"{name} gave an unexpected C result for {x} and {y}")
+
+-- One-past-the-end must take the refusal before indexing the static table.
+private def tableCase : IO Unit := do
+  let name := "sha512_constant"
+  let source ← Vive.Compiler.load "std/sha512_rounds.vive"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare graph name "" false)
+  let image := (← IO.ofExcept (ScalarC.verify graph l name)).image
+  let text := image.definition.text
+  let run := fun code n => runWorker code addr 2 (fun _ => some ⟨.u64,some n,true⟩)
+  let .returned true first := run text 0 | throw (IO.userError "missing first round constant")
+  unless (first 0).bind Cell.contents == some 0x428a2f98d728ae22 do throw (IO.userError "incorrect table value")
+  let .returned false rejected := run text 80 | throw (IO.userError "expected table refusal")
+  unless (rejected 0).bind Cell.contents == some 80 do throw (IO.userError "changed index on refusal")
+  let wrong := text.replace " < " " <= "
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+  if (ScalarC.Workers.certify image.proc parsed).isOk then throw (IO.userError "validated an unsafe subscript")
+  let .undefined := run wrong 80 | throw (IO.userError "expected out-of-bounds access")
+
+def main : IO Unit := do
+  tableCase
+  let graph ← Vive.Compiler.load "tests/integration/integers/kernels.vive"
+  let mut sites := 0
+  let mut workers := 0
+  for q in graph.procs do
+    let l ← IO.ofExcept (Lowering.prepare graph q.decl.name "" false)
+    if ["update","unsigned","quotient","remainder","shift","magnitude","negative","same_on_overflow"].contains q.decl.name then
+      let v ← IO.ofExcept (ScalarC.verify graph l q.decl.name)
+      workers := workers + 1
+      if q.decl.name == "update" then
+        worker v.image 34 (-40) (some (-6))
+        worker v.image 100 1 none
+        let wrong := v.image.definition.text.replace "return false;" "return true;"
+        let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+        if (ScalarC.Workers.certify v.image.proc parsed).isOk then
+          throw (IO.userError "validated a worker with an incorrect refusal exit")
+      if q.decl.name == "same_on_overflow" then worker v.image 125 3 (some 125)
+    for frame in l.workerFrames do
+      let e := l.emitter frame
+      if e.proc.decl.name != q.decl.name then continue
+      for (i,pc) in ← IO.ofExcept e.proc.reachable do
+        let .step (.scalar dst (.integer op x y)) yes no := i | continue
+        if !op.fn.checked then continue
+        let some c := ScalarC.inspect? e pc dst op x y yes no
+          | throw (IO.userError s!"failed to validate {q.decl.name}:{pc}")
+        sites := sites + 1
+        if q.decl.name == "same_on_overflow" then
+          exercise c.text (.fixed op.src) 125 2 0 127
+          exercise c.text (.fixed op.src) 125 3 0 125
+        if q.decl.name == "remainder" then
+          exercise c.text .i64 (-2^63) (-1) 2 0
+        if q.decl.name == "quotient" then
+          let wrong := c.text.replace "&&" "||"
+          let some parsed := Parser.parseFragment wrong | throw (IO.userError "expected a valid C fragment")
+          if (ScalarC.certify? (ScalarC.homes e) op x y dst (Vive.C.label yes) (Vive.C.label no) (some parsed)).isSome then
+            throw (IO.userError "validated an incorrect refusal condition")
+  IO.println s!"Validated {sites} rendered checked integer statements and {workers} complete workers."

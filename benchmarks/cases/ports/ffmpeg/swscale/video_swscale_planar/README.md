@@ -8,11 +8,12 @@
 | `swscale-planar-yuv420-rgb0-direct` | 96 × 2 | 288 bytes YUV420P → 768 bytes RGB0 | AArch64 fixed-point conversion on every host |
 | `swscale-planar-bgr24-yuv420` | 16 × 12 | 576 bytes BGR24 → 288 bytes YUV420P | Averages each 2 × 2 group for chroma |
 
-The two forward shapes interpret the same input bytes at different widths. In the direct shape both luma rows share a chroma row. The long rows exercise interleaved stores of R, G, B and 255 across multiple vector groups. Geometry and rounding both change between the forward shapes, so compare compiler revisions on the same selector to evaluate a change to the stores. [Lookup path](../../../../../../ports/ffmpeg/swscale/planar.vive) · [Direct path](../../../../../../ports/ffmpeg/swscale/direct_rgb.vive) · [Inverse path](../../../../../../ports/ffmpeg/swscale/planar_inverse.vive) · [Full-frame profiles](../../../../../../ports/ffmpeg/swscale/planar.md)
+The two forward shapes interpret the same input bytes at different widths. In the direct shape both luma rows share a chroma row. The long rows exercise interleaved stores of R, G, B and 255 across multiple vector groups. Geometry and rounding both change between the forward shapes, so compare compiler revisions on the same selector to evaluate a change to the stores. [Lookup path](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/swscale/planar.vive) · [Direct path](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/swscale/direct_rgb.vive) · [Inverse path](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/swscale/planar_inverse.vive) · [Full-frame profiles](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/swscale/planar.md)
 
 From the repository root, check all three shapes and time the direct conversion. The [suite guide](../../../../../README.md) lists the required toolchains.
 
 ```sh
+./benchmarks/bench inputs ffmpeg
 ./benchmarks/bench check 'swscale-planar-*'
 ./benchmarks/bench run swscale-planar-yuv420-rgb0-direct
 ```

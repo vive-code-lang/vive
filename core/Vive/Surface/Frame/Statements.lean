@@ -64,9 +64,10 @@ private def localPlaces : Compile Unit := do
         pure (some ((← get).calls.nominals.resolve raw))
       else pure none
     let context := (← get).placeTypes
+    let initialized ← if names.size == 1 then accept "=" else pure false
     for n in names do
       let annotation := ty <|> context.lookup n.text
-      if names.size == 1 && (← accept "=") then
+      if initialized then
         let e ← syntaxP Surface.expression
         if ty.isNone && !(context.named.contains n.text) && (← get).logical.isSome then
           if ← bindCall? #[n] e true then continue

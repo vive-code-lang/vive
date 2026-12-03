@@ -1,6 +1,0 @@
-[
-  {"function":"av_tea_init","name":"lift_av_tea_init","views":{"ctx":"ctx","key":"key"}},
-  {"function":"tea_crypt_ecb","name":"lift_tea_crypt_ecb","views":{"ctx":"ctx","dst":"dst","src":"src","iv":null}},
-  {"function":"tea_crypt_ecb","name":"lift_tea_crypt_ecb_iv","views":{"ctx":"ctx","dst":"dst","src":"src","iv":"iv"}},
-  {"function":"tea_crypt_ecb","name":"lift_tea_crypt_ecb_shared","views":{"ctx":"ctx","dst":"io@dstAt","src":"io@srcAt","iv":null}}
-]

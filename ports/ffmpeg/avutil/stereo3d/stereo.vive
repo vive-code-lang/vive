@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-places: word
-
-fn stereo_defaults dst:mutbytes disparity_den fov_den big
-  for i in 0..dst.len
-    dst[i] = 0
-  dst.u32(big)[disparity_den] = 1
-  dst.u32(big)[fov_den] = 1

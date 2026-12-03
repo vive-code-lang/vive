@@ -1,7 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-# AV1 order hints are signed differences modulo twice the sequence half-range.
-places: word
-fn av1_order_distance a b bits -> delta
-  half = 1 <<% bits
-  wrapped = a -% b
-  return (wrapped & (half -% 1)) -% (wrapped & half)

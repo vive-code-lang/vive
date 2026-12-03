@@ -9,7 +9,7 @@ small-period paths in the tuned Core implementation do not explain this gap.
 ## Runtime
 
 Median ns per complete call, with one output byte consumed. The original
-[FFmpeg backpointer clock](../../../ports/ffmpeg/avutil/backptr/clock.c) varied
+[FFmpeg backpointer clock](https://github.com/vive-code-lang/vive/blob/5703b67a1eda7c85bee126c50ea5b6ea9f6dcd50/ports/ffmpeg/avutil/backptr/clock.c) varied
 the history byte on every call. The receiver checked the accumulated output
 against an independent periodic formula for every measured sample.
 

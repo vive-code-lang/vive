@@ -53,6 +53,15 @@ def invoke(manifest, cache, action="build", *options, success=True):
     return proc.stderr
 
 
+def ambient_calls(work):
+    lib = work / "rounding.so"
+    exe = work / "rounding"
+    invoke(HERE / "ambient", work / "cache", "build", "--profile", "release",
+           "--header", work / "rounding.h", "-o", lib)
+    subprocess.run(["cc", "-I", work, HERE / "ambient/client.c", lib, "-lm", "-o", exe], check=True)
+    subprocess.run([exe], check=True)
+
+
 def readers(path, order, width):
     lib = ctypes.CDLL(str(path))
     for name in ("direct", "guarded"):
@@ -327,7 +336,11 @@ fn observe(n) -> first second count
     manifest = '[package]\nname="counter"\nversion="1"\n[exports]\nobserve="vive_observe"\n[dependencies]\n'
     invoke(provider, cache, "pack", "-o", work/"update.vpkg")
     for mode, dependency in (("source", 'path="../update"'), ("archive", 'artifact="../update.vpkg"')):
-        (app/"vive.toml").write_text(manifest + 'update={' + dependency + '}\n')
+        config = manifest + 'update={' + dependency + '}\n'
+        (app/"vive.toml").write_text(config.replace('observe="vive_observe"', 'step="vive_step"'))
+        error = invoke(app, cache, "build", "-o", work/"step.so", success=False)
+        assert "edit input" in error, error
+        (app/"vive.toml").write_text(config)
         out = work/(mode+"-counter.so")
         invoke(app, cache, "build", "-o", out)
         fn = ctypes.CDLL(str(out)).vive_observe
@@ -558,6 +571,15 @@ def propagated_effect(work):
     assert after["writes"] == 1
 
 
+def resident_queue(work):
+    src = HERE/"queue"
+    archive = invoke(src, work/"queue-cache", "build", "--header", work/"queue.h", "--kind", "static",
+                     "-o", work/"queue.a")
+    subprocess.run(["c++", "-std=c++20", "-I", work, "-I", ROOT/"core/runtime", src/"client.cc",
+                    archive["output"], "-o", work/"queue"], check=True)
+    subprocess.run([work/"queue"], check=True)
+
+
 def saved_move(work):
     src = work/"saved-move"
     src.mkdir()
@@ -580,6 +602,62 @@ end
     exe = work/"saved"
     invoke(src, work/"banks-cache", "build", "--bin", "saved", "-o", exe)
     subprocess.run([exe], check=True)
+
+    # Swapping private values alone cannot observe a caller's saved stack.
+    (src/"vive.toml").write_text('[package]\nname="banks"\nversion="1"\n[exports]\nrotate="vive_rotate"\n')
+    (src/"lib.vive").write_text("""private fn swap(a b:f32) -> x y:f32
+  x = b
+  y = a
+
+fn rotate(a b:f32) -> result:f32
+  let x y:f32
+  x, y = swap(a, b)?
+  x, y = swap(x, y)?
+  result = x
+""")
+    report = invoke(src, work/"banks-cache", "emit", "-o", work/"rotated")
+    assert not report["runtime"], report
+    library = work/"rotated.so"
+    invoke(src, work/"banks-cache", "build", "-o", library)
+    rotate = ctypes.CDLL(str(library)).vive_rotate
+    bits = ctypes.c_uint32
+    rotate.argtypes = [bits, bits, ctypes.POINTER(bits)]
+    rotate.restype = ctypes.c_bool
+    result = bits()
+    assert rotate(0x7f800001, 0x80000000, ctypes.byref(result))
+    assert result.value == 0x7f800001
+
+    # A host starts with empty banks. Editing the caller to save a word
+    # changes the move in its unchanged callee too.
+    class Item(ctypes.Structure):
+        _fields_ = [("value", ctypes.c_uint64)]
+
+    product = """places: word
+record Item repr C value:word derive copy forget
+private fn relay(take src:Item) -> dst:Item
+  move src dst
+fn rotate(take src:Item) -> dst:Item
+"""
+    call = "  invoke relay src dst ?\n"
+    saved = "  save src 42\n" + call + """  let got:word
+  restore got dst else undo
+  eq got 42 else undo
+  return
+  undo:
+  drop(dst)
+  fail
+"""
+    for name, body in [("plain", call), ("saved", saved)]:
+        (src/"lib.vive").write_text(product + body)
+        report = invoke(src, work/"banks-cache", "emit", "-o", work/f"{name}-product")
+        assert bool(report["runtime"]) == (name == "saved"), report
+        library = work/f"{name}.so"
+        invoke(src, work/"banks-cache", "build", "-o", library)
+        move = ctypes.CDLL(str(library)).vive_rotate
+        move.argtypes = [Item, ctypes.POINTER(Item)]
+        move.restype = ctypes.c_bool
+        result = Item()
+        assert move(Item(13), ctypes.byref(result)) and result.value == 13
 
 
 def loop_helpers(work):
@@ -854,6 +932,79 @@ def codecs(work):
         assert not native.vive_uleb_read(malformed, len(malformed), 0, end, size)
 
 
+def inline_exports(work):
+    app = work / "inline"
+    app.mkdir()
+    (app / "vive.toml").write_text("""[package]
+name = "ratios"
+version = "1"
+[exports]
+ratio = "vive_ratio"
+scale = "vive_scale"
+typed = "vive_typed"
+ambient_bits = "vive_ambient"
+accumulate = "vive_add"
+[native]
+inline = ["vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add"]
+""")
+    src = app / "lib.vive"
+    src.write_text("""places: word
+record Counter repr C value:word derive copy forget
+fn accumulate(edit dst:Counter, src:ref<Counter>)
+  dst.value = dst.value +% src.value
+fn scale(val x) -> y
+  y = x *% 3
+fn ratio(x, d) -> q, r
+  scaled = scale(x)?
+  divmod q r scaled d ?
+fn typed x y:f32 -> z:f32
+  z = x + y
+private ambient plus f32.add
+fn ambient_bits a b -> bits
+  let x y z:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  z = plus(x, y)?
+  return z.bits
+""")
+    error = invoke(app, work/"cache", "build", success=False)
+    assert "requires --trust-foreign-module" in error, error
+    with (app/"vive.toml").open("a") as manifest:
+        manifest.write('trust = ["ratios@1/lib.vive"]\n')
+    client = app / "client.c"
+    client.write_text("""#include "api.h"
+#include <fenv.h>
+int main(void) {
+    uint64_t q = 42, r = 43;
+    vv_obj_Counter a, b;
+    a.f0 = 4;
+    b.f0 = 3;
+    if (vive_add(&a, &a) || !vive_add(&a, &b) || a.f0 != 7) return 9;
+    if (vive_ratio(5, 0, &q, &r) || q != 42 || r != 43) return 1;
+    if (!vive_ratio(5, 2, &q, &r) || q != EXPECT || r != 1) return 2;
+#ifdef EXTERNAL
+    if (!(&vive_ratio)(5, 2, &q, &r) || q != EXPECT || r != 1) return 3;
+#endif
+    volatile uint32_t one = 0x3f800000, half_ulp = 0x33800000;
+    uint32_t bits;
+    if (!vive_typed(one, half_ulp, &bits) || bits != one) return 4;
+    if (fesetround(FE_UPWARD)) return 5;
+    if (vive_typed(one, half_ulp, &bits) || bits != one) return 6;
+    if (!vive_ambient(one, half_ulp, &q) || q != one + 1) return 7;
+    if (vive_ambient(UINT64_MAX, half_ulp, &q) || q != one + 1) return 8;
+    return 0;
+}
+""")
+    for factor in (3, 5):
+        if factor == 5:
+            src.write_text(src.read_text().replace("*% 3", "*% 5"))
+        archive = invoke(app, work/"cache", "build", "--header", app/"api.h", "--kind", "static")
+        for cc, options in (("cc", []), ("c++", ["-std=c++20", "-DEXTERNAL", archive["output"]])):
+            subprocess.run([cc, "-O2", "-I", ROOT/"core/runtime", f"-DEXPECT={5*factor//2}",
+                            client, *options, "-lm", "-o", app/"client"], check=True)
+            subprocess.run([app/"client"], check=True)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
         programs(Path(directory))
@@ -861,6 +1012,8 @@ if __name__ == "__main__":
         codecs(Path(directory))
         worker_recovery(Path(directory))
         published_scalar_expression(Path(directory))
+        inline_exports(Path(directory))
+        ambient_calls(Path(directory))
         suite(Path(directory))
         ownership(Path(directory))
         partial_write(Path(directory))
@@ -872,6 +1025,7 @@ if __name__ == "__main__":
         shared_banks(Path(directory))
         propagated_effect(Path(directory))
         saved_move(Path(directory))
+        resident_queue(Path(directory))
         loop_helpers(Path(directory))
         helper_objects(Path(directory))
         receiver_methods(Path(directory))

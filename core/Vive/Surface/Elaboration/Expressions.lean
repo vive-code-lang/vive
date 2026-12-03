@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.Calls
+import Vive.Surface.Elaboration.Application
 import Vive.Surface.Ownership.Model
 import Vive.Core.ByteLayout
-import Vive.Core.IR.Lanes
 import Vive.Surface.Host
+import Vive.Surface.Host.Indices
 
 namespace Vive.Surface.Elaboration
 
@@ -19,23 +19,19 @@ def bindOutcomeFields (tag : Token) (names : Array Token) (v : Ty) : Solve Unit 
       if env.isResource ty then atSite t.toSite "S_RESOURCE" "an acquired owner cannot be discarded"
     else bind t (← fresh (some ty))
 
-private def viewArgument (s : Site) (actual required : Ty) : Solve Unit := do
-  if actual != required && !(actual == .view .mutableBytes && required == .view .bytes) then
-    atSite s "S_VIEW" "argument requires the declared view capability"
-
-private partial def rootName : Expr → Option Token
+private def rootName : Expr → Option Token
   | .name t => some t
   | .field e _ | .index e _ _ => rootName e
   | _ => none
 
-private def hostPath (e : Expr) : Solve (Option Host.Path) := do
+def hostPath (e : Expr) : Solve (Option {p : Host.Path // Host.SmallerIndices e p}) := do
   let q ← get
   if q.env.hosts.isEmpty then return none
   let some t := rootName e | return none
   let some loc := q.locals[t.text]? | return none
   let some ty ← typeOf loc.var | return none
   unless ty matches .host _ | .hostSlice _ do return none
-  match Host.resolve q.env.hosts (fun n => if n == t.text then some ty else none) e with
+  match found : Host.resolve q.env.hosts (fun n => if n == t.text then some ty else none) e with
   | .error message =>
     let base? := match e with | .index base _ _ | .field base _ => some base | _ => none
     if let some base := base? then
@@ -44,14 +40,15 @@ private def hostPath (e : Expr) : Solve (Option Host.Path) := do
         if path.type == .text then atSite e.site "S_UNSUPPORTED" "a host text leaf must terminate a comparison operand"
       | _ => pure ()
     atSite e.site "S_TYPE" message
-  | .ok p => return p
+  | .ok none => return none
+  | .ok (some p) => return some ⟨p, Host.resolveWith_smaller found⟩
 
 private def packedLayout (n : String) : Bool :=
   if let .ok l := Core.ByteLayout.parse n then l != .u8 else false
 
 /-- Read only independent exact arm-root evidence. Payload names shadow outer
     locals structurally; no arm checking, speculative calls or template request. -/
-private def matchArmAnchor (payloads : Std.HashMap String Ty) (arm : Expr) : Solve (Option Ty) := do
+def matchArmAnchor (payloads : Std.HashMap String Ty) (arm : Expr) : Solve (Option Ty) := do
   let q ← get
   match arm with
   | .name t =>
@@ -74,7 +71,7 @@ private def matchArmAnchor (payloads : Std.HashMap String Ty) (arm : Expr) : Sol
 
 /-- One cheap scan chooses one ground nominal identity before any arm is checked.
     Numeric literals and nested matches cannot manufacture that identity. -/
-private def matchResultAnchor (keyword : Token) (inputTy : Ty)
+def matchResultAnchor (keyword : Token) (inputTy : Ty)
     (arms : Array (Token × Array Token × Token × Expr)) : Solve Ty := do
   let alternatives := (← get).env.alternatives inputTy
   let mut chosen : Option Ty := none
@@ -94,10 +91,38 @@ private def matchResultAnchor (keyword : Token) (inputTy : Ty)
     | atSite keyword.toSite "S_INFERENCE" "match result requires a known context or one exact typed arm"
   return ty
 
+def projected (e : Expr) (v : Var) : Solve Var := do
+  let ty ← known e.site v
+  if ty == .rawWord then
+    if let .field root field := e then
+      if field.text == "len" then
+        if let some (v,_) := (← get).exprs[root.site.key]? then
+          if (← typeOf v).any (· matches .view _) then atSite e.site "S_VIEW" "view lengths require an immediate explicit domain conversion"
+    atSite e.site "S_UNSUPPORTED" "word projections require an immediate explicit domain conversion"
+  if ty matches .host _ | .hostSlice _ | .view _ | .text then atSite e.site "S_UNSUPPORTED" "host/view descriptors are not ordinary Source values"
+  return v
+
+@[inline] def indexValue (e : Expr) (value : Solve Var) : Solve Unit := do
+  unless ← physical e do
+    require (.numeric e.site (← value)); stored e
+
+@[inline] def windowBound (env : TypeEnv) (e : Expr) (value : Solve Var) : Solve (Option Var) := do
+  if env.contextualPositions then
+    if ← physical e then return none
+  let x ← value
+  stored e
+  return some x
+
+-- A field or index is checked as a place before obtaining its value.
+-- For other expressions, place lookup can fall back to value inference.
+private def placePhase : Expr → Nat
+  | .field .. | .index .. => 0
+  | _ => 4
+
 /- An expression may receive a closed outcome context. A bare tag in a new,
     unannotated binding cannot acquire one retroactively from a later use. -/
 mutual
-  partial def expression (e : Expr) (expected : Option Var := none) : Solve Var := do
+  def expression (e : Expr) (expected : Option Var := none) : Solve Var := do
     if let some v := expected then
       if let some ty ← typeOf v then
         if (← get).env.isOutcome ty && !(e matches .call .. | .name _ | .field .. | .propagate .. | .matchValue ..) &&
@@ -112,26 +137,30 @@ mutual
             unless env.isOutcome actual do atSite e.site "S_RESULT" "expected an outcome constructor, local or helper call"
       unify e.site var context
     return var
+  termination_by (sizeOf e, 3)
 
-  private partial def indexValue (e : Expr) : Solve Unit := do
-    unless ← physical e do
-      require (.numeric e.site (← expression e)); stored e
-
-  private partial def place (e : Expr) : Solve Var := do
+  def place (e : Expr) : Solve Var := do
     let env := (← get).env
-    if let some p ← hostPath e then
+    if let some ⟨p, _sm⟩ ← hostPath e then
       let base ← lookup p.root
       let mut last ← note p.root.toSite base.var
-      for step in p.steps do
+      for _mem : step in p.steps do
         let (s,ty) ← match step with
           | .field s _ _ ty => pure (s,ty)
           | .length s => pure (s,Ty.rawWord)
           | .index s pos ty => do
-            indexValue pos
+            indexValue pos (expression pos)
             pure (s,ty)
         last ← note s (← fresh (some ty))
       return last
-    match e with
+    plainPlace env e
+  termination_by (sizeOf e, placePhase e + 1)
+  decreasing_by
+    all_goals simp_wf <;> try omega
+    exact Prod.Lex.left _ _ (_sm _ _ _ _mem)
+
+  def plainPlace (env : TypeEnv) (e : Expr) : Solve Var := do
+    match _shape : e with
     | .name t => note e.site (← lookup t).var
     | .field root member =>
       let base ← place root
@@ -152,7 +181,7 @@ mutual
     | .index root s pos =>
       let v ← place root
       let ty ← known root.site v
-      indexValue pos
+      indexValue pos (expression pos)
       match ty with
       | .view k =>
         if k != .words && !env.contextualPositions then atSite s "S_UNSUPPORTED" "byte value projections require the normal Source view profile"
@@ -162,13 +191,7 @@ mutual
       let v ← place root
       let ty ← known root.site v
       unless ty matches .view _ do atSite s "S_VIEW" "expected incoming bytes or words"
-      let bound := fun e => do
-        if env.contextualPositions then
-          if ← physical e then return none
-        let x ← expression e
-        stored e
-        return some x
-      let l ← bound lo; let h ← bound hi
+      let l ← windowBound env lo (expression lo); let h ← windowBound env hi (expression hi)
       if let (some left,some right) := (l,h) then
         if (← typeOf left).isNone || (← typeOf right).isNone then unify s left right
       for (e,x) in #[(lo,l),(hi,h)] do
@@ -176,126 +199,95 @@ mutual
           unless (← typeOf position).any (fun ty => (env.domain ty).isSome) do
             atSite e.site "S_VIEW" "window bounds require determined numeric domains"
       note s v
-    | _ => expression e
+    | .literal .. | .boolean .. | .unary .. | .binary .. | .call .. | .matchValue ..
+    | .propagate .. | .spawn .. | .awaitTask .. => expression e
+  termination_by (sizeOf e, placePhase e)
+  decreasing_by
+    all_goals simp_wf <;> try omega
+    all_goals subst e; simp [placePhase]; decreasing_tactic
 
-  private partial def argument (arg : Expr) (formal : Var) (mode : ParamMode) : Solve Unit := do
-    match ← typeOf formal with
-    | some (.view k) =>
-      unless arg matches .name _ | .window (.name _) .. do atSite arg.site "S_VIEW" "view arguments must name an incoming root"
-      let v ← place arg
-      viewArgument arg.site (← known arg.site v) (.view k)
-    | some (.host n) =>
-      let v ← place arg
-      let .name t := arg | atSite arg.site "S_VIEW" "a host input must name its original root"
-      unless (← lookup t).parameter do atSite arg.site "S_VIEW" "captured host views cannot be helper actuals"
-      if (← typeOf v).isNone then atSite arg.site "S_SIGNATURE" "host helper inputs require explicit host annotations"
-      specify arg.site v (.host n)
-    | some ty =>
-      if (← get).env.isResource ty then
-        unless (arg matches .name _) || (mode == .take && (arg matches .call .. | .propagate ..)) do
-          atSite arg.site "S_RESOURCE" "a retained owner argument must name its binding"
-        if mode == .value then atSite arg.site "S_RESOURCE" "owner inputs require an explicit access mode"
-        discard <| expression arg (some formal)
-      else discard <| expression arg (some formal)
-      stored arg
-    | none =>
-      if let .call name _ := arg then
-        let q ← get
-        if let some callee := q.signatures[name.text]? then
-          if (← typeOf callee.result).any q.env.isOutcome then atSite arg.site "S_TYPE" "outcome arguments require a determined private parameter contract"
-      if let .name t := arg then
-        let loc ← lookup t
-        if let some ty ← typeOf loc.var then
-          if ty matches .host _ then atSite t.toSite "S_SIGNATURE" "host helper inputs require explicit annotations"
-          if ty matches .view _ | .hostSlice _ then atSite t.toSite "S_VIEW" "incoming views require an explicit parameter contract"
-          if (← get).env.isResource ty then atSite t.toSite "S_RESOURCE" "owner arguments require an explicit access mode"
-      discard <| expression arg (some formal); stored arg
+  def binaryExpr (t : Token) (a b : Expr) : Solve Var := do
+    if t.text == "&&" || t.text == "||" then
+      let boolean ← fresh (some boolTy)
+      discard <| expression a (some boolean)
+      let pending := (← get).pending
+      discard <| expression b (some boolean)
+      samePending b.site pending
+      return ← note t.toSite boolean
+    if t.text == "==" || t.text == "!=" then
+      let one ← hostPath a; let two ← hostPath b
+      if one.any (·.val.type == .text) || two.any (·.val.type == .text) then
+        unless one.any (·.val.type == .text) && two.any (·.val.type == .text) do
+          atSite t.toSite "S_TYPE" "host text comparison requires two direct text paths"
+        discard <| place a; discard <| place b
+        return ← note t.toSite (← fresh (some boolTy))
+    let x ← expression a
+    if t.text == "<<" || t.text == ">>" then
+      require (.numeric a.site x)
+      unless ← physical b (overflow := "S_UNSUPPORTED") do require (.numeric b.site (← expression b))
+      return ← note t.toSite x
+    let y ← expression b
+    unify t.toSite x y
+    if t.text == "==" || t.text == "!=" then
+      if (← typeOf x) != some .text then require (.scalar t.toSite x)
+      return ← note t.toSite (← fresh (some boolTy))
+    require (.numeric t.toSite x)
+    if ["<",">","<=",">="].contains t.text then return ← note t.toSite (← fresh (some boolTy))
+    if ["+%","-%","*%"].contains t.text then require (.wrapping t.toSite x)
+    note t.toSite x
+  termination_by (sizeOf (Expr.binary t a b), 0)
 
-  private partial def callExpr (t : Token) (args : Array Expr) (expected : Option Var) : Solve Var := do
+  def matchExpr (keyword : Token) (value : Expr) (arms : Array (Token × Array Token × Token × Expr))
+      (expected : Option Var) : Solve Var := do
     let q ← get
-    let ty? ← match expected with | some v => typeOf v | none => pure none
-    let scope : Calls.Scope := ⟨q.env,q.binder?,q.templates,q.signatures⟩
-    let target := (scope.select ty? t).val
-    if let .alternative result i := target then
-      let fields := (q.env.alternatives result)[i]!.2
-      if args.size != fields.size then atSite t.toSite "S_ARITY" s!"{t.text} expects {fields.size} payloads"
-      for (a,f) in args.zip fields do
-        if let .call nested _ := a then
-          if let some callee := q.signatures[nested.text]? then
-            if (← typeOf callee.result).any q.env.isOutcome && !q.env.isOutcome f then
-              atSite a.site "S_UNSUPPORTED" "outcome calls require a direct match, binding, return or propagation"
-        discard <| expression a (some (← fresh (some f))); stored a
-      return ← note t.toSite (← fresh (some result)) (some (.alternative result i))
-    if let .record ty := target then
-      let fields := q.env.fields ty
-      if fields.size != args.size then atSite t.toSite "S_ARITY" s!"{t.text} expects {fields.size} fields"
-      for (a,(_,field)) in args.zip fields do
-        discard <| expression a (some (← fresh (some field))); stored a
-      return ← note t.toSite (← fresh (some ty)) (some (.record ty))
-    if let .conversion ty := target then
-      let #[a] := args | atSite t.toSite "S_ARITY" "domain conversion expects one argument"
-      let v ← match a with | .field .. | .index .. => place a | _ => expression a
-      let source ← typeOf v
-      if source == some .text then atSite a.site "S_UNSUPPORTED" "a host text path requires a direct text equality comparison"
-      if source.any (· matches .view _) then atSite a.site "S_VIEW" "an incoming view is available only as a view call argument"
-      if source.isNone then modify fun st => {st with defaults := st.defaults.push (st.path,t.toSite,v,ty)}
-      unless source == some .rawWord do require (.numeric a.site v)
-      return ← note t.toSite (← fresh (some ty)) (some (.convert ty))
-    if let .template template := target then
-      if template.arity != args.size then
-        atSite t.toSite "S_ARITY" s!"{t.text} expects {template.arity} arguments"
-      if template.parameterTypes.size != template.arity then
-        atSite t.toSite "S_UNSUPPORTED" "numeric template parameter plan is incomplete"
-      if q.functionName.isEmpty then
-        atSite t.toSite "S_UNSUPPORTED" "numeric template call requires an enclosing checked function"
-      -- Only binder actuals and a binder-valued result share this numeric cell.
-      -- A fixed Bool result cannot choose the numeric specialization from context.
-      let v ← fresh
-      require (.numeric t.toSite v)
-      for (a,closed) in args.zip template.parameterTypes do
-        let formal ← Calls.slot @fresh v closed
-        argument a formal .value
-      let request : TemplateCall := {
-        template := t
-        functionName := q.functionName
-        path := q.path
-        site := t.toSite
-        «variable» := v}
-      modify fun st => {st with templateCalls := st.templateCalls.push request, calls := st.calls.insert t.text}
-      let result ← Calls.slot @fresh v template.resultType
-      return <- note t.toSite result (some (.procedure t.text))
-    if let some op := Core.IR.LaneOp.parse? t.text then
-      if target matches .unknown then
-        let arity := if op.unary then 2 else 3
-        unless args.size == arity do atSite t.toSite "S_ARITY" s!"{t.text} expects {arity} arguments"
-        let .literal _ bits := args.back! | atSite t.toSite "S_TYPE" "expected a static lane width"
-        unless (Core.IR.LaneWidth.parse? (toString bits)).isSome do
-          atSite t.toSite "S_TYPE" "expected a static lane width of 8, 16 or 32"
-        let v ← fresh
-        require (.wrapping t.toSite v)
-        for a in args do discard <| expression a (some v)
-        return ← note t.toSite v (some .lanes)
-    let .procedure f := target | do
-      if q.tags.contains t.tagName then
-        if ty?.isNone then atSite t.toSite "S_INFERENCE" "constructor requires a closed outcome context"
-        if ty?.any q.env.isOutcome then atSite t.toSite "S_TYPE" s!"{t.tagName} is not an alternative of the expected outcome"
-      atSite t.toSite "S_NAME" s!"unknown function {t.text}"
-    if f.params.size != args.size then atSite t.toSite "S_ARITY" s!"{t.text} expects {f.params.size} arguments"
-    let mut roots : Std.HashMap String Ty := {}
-    for (a,(_,p,mode)) in args.zip f.params do
-      argument a p mode
-      if let some provided ← typeOf p then
-        if provided matches .view _ | .host _ then
-          let token? := match a with | .name n | .window (.name n) .. => some n | _ => none
-          if let some n := token? then
-            if let some previous := roots[n.text]? then
-              unless provided == .view .bytes && previous == .view .bytes do
-                atSite t.toSite "S_VIEW" "exclusive or word-span arguments require distinct incoming roots"
-            roots := roots.insert n.text provided
-    modify fun st => {st with calls := st.calls.insert t.text}
-    note t.toSite f.result (some (.procedure t.text))
+    -- Payload fields remain scalar/record; only the result may be tagged.
+    let copyable := Ownership.copyableMatchField q.env
+    let inputType : Solve Ty := do
+      let input ← expression value
+      let inputTy ← known value.site input "match requires an exact outcome contract"
+      let alternatives := q.env.alternatives inputTy
+      unless q.env.isOutcome inputTy && !alternatives.isEmpty &&
+          alternatives.all (fun arm => arm.2.all copyable) do
+        atSite value.site "S_UNSUPPORTED" "match values require an outcome with copyable payloads"
+      return inputTy
+    let context ← match expected with | some result => typeOf result | none => pure none
+    let (result,inputTy) ← if let (some result,some resultTy) := (expected,context) then do
+        -- Preserve the known-context fast path, including its diagnostic order.
+        unless Ownership.copyableMatchResult q.env resultTy do
+          atSite keyword.toSite "S_UNSUPPORTED" "match value results require a closed copyable word value"
+        pure (result,← inputType)
+      else do
+        let inputTy ← inputType
+        let resultTy ← matchResultAnchor keyword inputTy arms
+        unless Ownership.copyableMatchResult q.env resultTy do
+          atSite keyword.toSite "S_UNSUPPORTED" "match value results require a closed copyable word value"
+        let result ← match expected with
+          | some cell => specify keyword.toSite cell resultTy; pure cell
+          | none => fresh (some resultTy)
+        pure (result,inputTy)
+    let alternatives := q.env.alternatives inputTy
+    let mut seen : Std.HashSet String := {}
+    for (tag,_,_,_) in arms do
+      if seen.contains tag.text then atSite tag.toSite "S_MATCH" "duplicate outcome match arm"
+      seen := seen.insert tag.text
+    discard <| branches keyword.toSite arms.attach fun ⟨(tag,names,_,arm), _mem⟩ => do
+      bindOutcomeFields tag names inputTy
+      discard <| expression arm (some result)
+      stored arm
+      return false
+    let missing := alternatives.filter (!seen.contains ·.1)
+    unless missing.isEmpty do
+      atSite keyword.toSite "S_MATCH" ("missing outcome arms: " ++ String.intercalate ", " (missing.toList.map (·.1)))
+    note keyword.toSite result
+  termination_by (sizeOf (Expr.matchValue keyword value arms), 0)
+  decreasing_by
+    all_goals simp_wf <;> try omega
+    have bound := Array.sizeOf_lt_of_mem _mem
+    simp at bound
+    apply Prod.Lex.left
+    omega
 
-  private partial def expressionCore (e : Expr) (expected : Option Var) : Solve Var := do
+  def expressionCore (e : Expr) (expected : Option Var) : Solve Var := do
     match e with
     | .literal s _ => match expected with | some v => note s v | none => note s (← fresh)
     | .boolean s _ => note s (← fresh (some boolTy))
@@ -309,88 +301,12 @@ mutual
       else if !(a matches .literal ..) then require (.signed t.toSite v)
       else require (.numeric t.toSite v)
       note t.toSite v
-    | .binary t a b =>
-      if t.text == "&&" || t.text == "||" then
-        let boolean ← fresh (some boolTy)
-        discard <| expression a (some boolean)
-        let pending := (← get).pending
-        discard <| expression b (some boolean)
-        samePending b.site pending
-        return ← note t.toSite boolean
-      if t.text == "==" || t.text == "!=" then
-        let one ← hostPath a; let two ← hostPath b
-        if one.any (·.type == .text) || two.any (·.type == .text) then
-          unless one.any (·.type == .text) && two.any (·.type == .text) do
-            atSite t.toSite "S_TYPE" "host text comparison requires two direct text paths"
-          discard <| place a; discard <| place b
-          return ← note t.toSite (← fresh (some boolTy))
-      let x ← expression a
-      if t.text == "<<" || t.text == ">>" then
-        require (.numeric a.site x)
-        unless ← physical b (overflow := "S_UNSUPPORTED") do require (.numeric b.site (← expression b))
-        return ← note t.toSite x
-      let y ← expression b
-      unify t.toSite x y
-      if t.text == "==" || t.text == "!=" then
-        if (← typeOf x) != some .text then require (.scalar t.toSite x)
-        return ← note t.toSite (← fresh (some boolTy))
-      require (.numeric t.toSite x)
-      if ["<",">","<=",">="].contains t.text then return ← note t.toSite (← fresh (some boolTy))
-      if ["+%","-%","*%"].contains t.text then require (.wrapping t.toSite x)
-      note t.toSite x
-    | .call t args => callExpr t args expected
-    | .field .. | .index .. =>
-      let v ← place e
-      let ty ← known e.site v
-      if ty == .rawWord then
-        if let .field root field := e then
-          if field.text == "len" then
-            if let some (v,_) := (← get).exprs[root.site.key]? then
-              if (← typeOf v).any (· matches .view _) then atSite e.site "S_VIEW" "view lengths require an immediate explicit domain conversion"
-        atSite e.site "S_UNSUPPORTED" "word projections require an immediate explicit domain conversion"
-      if ty matches .host _ | .hostSlice _ | .view _ | .text then atSite e.site "S_UNSUPPORTED" "host/view descriptors are not ordinary Source values"
-      return v
-    | .matchValue keyword value arms =>
-      let q ← get
-      -- Payload fields remain scalar/record; only the result may be tagged.
-      let copyable := Ownership.copyableMatchField q.env
-      let inputType : Solve Ty := do
-        let input ← expression value
-        let inputTy ← known value.site input "match requires an exact outcome contract"
-        let alternatives := q.env.alternatives inputTy
-        unless q.env.isOutcome inputTy && !alternatives.isEmpty &&
-            alternatives.all (fun arm => arm.2.all copyable) do
-          atSite value.site "S_UNSUPPORTED" "match values require an outcome with copyable payloads"
-        return inputTy
-      let context ← match expected with | some result => typeOf result | none => pure none
-      let (result,inputTy) ← if let (some result,some resultTy) := (expected,context) then do
-          -- Preserve the known-context fast path, including its diagnostic order.
-          unless Ownership.copyableMatchResult q.env resultTy do
-            atSite keyword.toSite "S_UNSUPPORTED" "match value results require a closed copyable word value"
-          pure (result,← inputType)
-        else do
-          let inputTy ← inputType
-          let resultTy ← matchResultAnchor keyword inputTy arms
-          unless Ownership.copyableMatchResult q.env resultTy do
-            atSite keyword.toSite "S_UNSUPPORTED" "match value results require a closed copyable word value"
-          let result ← match expected with
-            | some cell => specify keyword.toSite cell resultTy; pure cell
-            | none => fresh (some resultTy)
-          pure (result,inputTy)
-      let alternatives := q.env.alternatives inputTy
-      let mut seen : Std.HashSet String := {}
-      for (tag,_,_,_) in arms do
-        if seen.contains tag.text then atSite tag.toSite "S_MATCH" "duplicate outcome match arm"
-        seen := seen.insert tag.text
-      discard <| branches keyword.toSite arms fun (tag,names,_,arm) => do
-        bindOutcomeFields tag names inputTy
-        discard <| expression arm (some result)
-        stored arm
-        return false
-      let missing := alternatives.filter (!seen.contains ·.1)
-      unless missing.isEmpty do
-        atSite keyword.toSite "S_MATCH" ("missing outcome arms: " ++ String.intercalate ", " (missing.toList.map (·.1)))
-      note keyword.toSite result
+    | .binary t a b => binaryExpr t a b
+    | .call t args =>
+      Calls.generate t args expected (fun a _mem context => expression a context) (fun a _mem => place a)
+    | .field root member => projected e (← place (.field root member))
+    | .index root s pos => projected e (← place (.index root s pos))
+    | .matchValue keyword value arms => matchExpr keyword value arms expected
     | .window _ s .. => atSite s "S_VIEW" "windows are call-local view arguments"
     | .propagate t a =>
       let .result _ err := (← get).result | atSite t.toSite "S_RESULT" "propagation requires an enclosing Result return contract"
@@ -405,11 +321,17 @@ mutual
     | .awaitTask t (.name obs) => note t.toSite (← awaitObservation obs)
     | .awaitTask t _ => atSite t.toSite "S_SCOPE" "await must name a live observation"
     | .spawn t _ => atSite t.toSite "S_SCOPE" "spawn requires a fallible binding in its enclosing scope"
+  termination_by (sizeOf e, 2)
+  decreasing_by
+    all_goals simp_wf <;> try omega
+    all_goals first
+      | have lt := Array.sizeOf_lt_of_mem _mem; apply Prod.Lex.left; omega
+      | simp [placePhase]; decreasing_tactic
 end
 
 /-- A capture can retain an already-borrowed host path until its function returns. -/
 def hostCapture (e : Expr) : Solve Var := do
-  let some p ← hostPath e | atSite e.site "S_UNSUPPORTED" "host captures require an incoming record or slice field"
+  let some ⟨p, _⟩ ← hostPath e | atSite e.site "S_UNSUPPORTED" "host captures require an incoming record or slice field"
   if p.steps.isEmpty || !(← lookup p.root).parameter then atSite e.site "S_UNSUPPORTED" "host captures require an incoming field chain"
   unless p.type matches .host _ | .hostSlice _ do atSite e.site "S_UNSUPPORTED" "host captures require record or slice field leaves"
   place e

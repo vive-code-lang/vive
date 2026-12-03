@@ -1,10 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Expressions.Reader
 import ViveProofs.Expressions.Boolean
+import ViveProofs.Expressions.Structured
 
 /-! VC-001, VC-002, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.Structured.returns` relates finite executions of
+      lexical blocks to Reference, including while loops with nested
+      bindings, break, continue and ordinary refusal.
     * `Expressions.WordProcedure.exec` interprets names, literals,
       bindings, assignments, unary negation and 15 binary word operators.
       Each operator resolves its own checked or wrapping behavior. Entry

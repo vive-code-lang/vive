@@ -1,5 +1,0 @@
-import storage
-private foreign trusted nounwind proc plane c get_plane in h:word view?:bytes ok = view err =
-proc probe in n:word ok = err =
-  return ok
-end

@@ -81,9 +81,9 @@ def readSlice (slots : Slots) (i : Nat) : Result (Subarray Value) := do
 
 def wordSliceValues (slots : Slots) (i : Nat) : Result (Array UInt64) := do
   let view ← readSlice slots i
-  view.toArray.mapM fun
-    | .word value => pure value
-    | _ => throw "reference: expected a word in the slice"
+  view.foldlM (init := Array.emptyWithCapacity view.size) fun words item => do
+    let .word value := item | throw "reference: expected a word in the slice"
+    return words.push value
 
 def readCompact (slots : Slots) (i : Nat) : Result (Nat × Compaction Value) := do
   let .compact cap state ← liveAt slots i | throw "reference: expected compaction cursor"
@@ -367,10 +367,9 @@ def lendOctets (slots : Slots) (mem : Memory) (root : Nat) : Result (ByteView ×
     | .buffer _ xs | .reference (.buffer _ xs) => pure xs.toSubarray
     | .slice xs first stop => pure (xs.toSubarray first stop)
     | _ => throw "reference: expected dense octets"
-  let mut data := ByteArray.emptyWithCapacity cells.size
-  for cell in cells do
+  let data ← cells.foldlM (init := ByteArray.emptyWithCapacity cells.size) fun data cell => do
     let .octet x := cell | throw "reference: expected octet"
-    data := data.push x
+    return data.push x
   return (⟨mem.regions.size, 0, data.size⟩,{mem with regions := mem.regions.push data})
 
 def returnOctets (slots : Slots) (mem : Memory) (loan root : Nat) (edit : Bool) :

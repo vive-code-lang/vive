@@ -5,7 +5,8 @@ namespace Vive.Core.Typing
 
 namespace Authority
 
-private theorem grant_equal {a b : Standard.Ctx} : Standard.rules.fits a b ↔ a = b := by
+/-- Compatibility of the linked protocol grants requires the exact state. -/
+theorem grant_equal {a b : Standard.Ctx} : Standard.rules.fits a b ↔ a = b := by
   rcases a with ⟨⟨h,u⟩,s,t⟩
   rcases b with ⟨⟨h',u'⟩,s',t'⟩
   change (((h == h' && u == u') &&

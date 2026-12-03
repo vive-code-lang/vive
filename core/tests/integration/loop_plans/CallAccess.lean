@@ -17,7 +17,7 @@ private def run (g : Checked) (p : CheckedProc) (args : Slots) (data : Array UIn
   return (ok,mem.regions[0]!.data)
 
 private def planar : IO Unit := do
-  let g ← Vive.Compiler.load "../benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar/band.vive"
+  let g ← Vive.Compiler.load "tests/fixtures/media/planar.vive"
   let effects := EffectPlan.build g (InputPlan.analyze g)
   let write ← IO.ofExcept (g.procedure "sws_rgb_write")
   let pixel ← IO.ofExcept (g.procedure "sws_yuv_rgb")
@@ -56,7 +56,7 @@ private def planar : IO Unit := do
     "a callee subwindow must fit its caller and its own field"
 
 private def mjpeg : IO Unit := do
-  let g ← Vive.Compiler.load "../ports/ffmpeg/mjpeg/idct.vive"
+  let g ← Vive.Compiler.load "tests/fixtures/media/idct.vive"
   let effects := EffectPlan.build g (InputPlan.analyze g)
   let p ← IO.ofExcept (g.procedure "jpeg_basis")
   let some bounded := AccessSummary.project? effects "jpeg_basis" #[{maximum := 63}] |

@@ -224,25 +224,32 @@ theorem upper (diff : a ≠ b) (left : Below slot n a u) (right : Below slot n b
   · exact .inl ⟨f,k,both k⟩
   · exact .inr ⟨loan,p⟩
 
+theorem collect_least (eq : a ≠ b) (loan : slot.ty.isLoan) (ha : BoundedRead n a) (hb : BoundedRead n b) :
+    let both := collect n (a.parents ++ b.parents)
+    Below slot n a both ∧ Below slot n b both ∧
+      ∀ u, Below slot n a u → Below slot n b u → Below slot n both u := by
+  let both := collect n (a.parents ++ b.parents)
+  have left : a.parents ⊆ both.parents := fun _ hi =>
+    mem_collect.mpr ⟨ha.2 _ hi,List.mem_append_left _ hi⟩
+  have right : b.parents ⊆ both.parents := fun _ hi =>
+    mem_collect.mpr ⟨hb.2 _ hi,List.mem_append_right _ hi⟩
+  have p : Plain n both := by
+    obtain ⟨i,hi⟩ := reader_parent ha.1
+    exact plain_collect (left hi)
+  exact ⟨.inr (.inr ⟨ha.1,loan,p,left⟩),.inr (.inr ⟨hb.1,loan,p,right⟩),by
+    intro u l r
+    rcases upper eq l r with ⟨_,_,bad,_⟩ | ⟨loan,q⟩
+    · obtain ⟨_,h⟩ := reader_parent ha.1
+      simp [bad] at h
+    refine .inr (.inr ⟨p.1,loan,q,fun _ hi => ?_⟩)
+    exact (List.mem_append.mp (mem_collect.mp hi).2).elim
+      (fun hit => (read_target q l).2 hit) (fun hit => (read_target q r).2 hit)⟩
+
 private def merge (slot : Slot) (n : Nat) (a b : SlotState) : Merge (Below slot n) a b :=
   if eq : a = b then .ok a (.inl rfl) (.inl eq.symm) (fun _ h _ => h)
   else if reads : (BoundedRead n a ∧ BoundedRead n b) ∧ slot.ty.isLoan then
-    let both := collect n (a.parents ++ b.parents)
-    have left : a.parents ⊆ both.parents := fun _ hi =>
-      mem_collect.mpr ⟨reads.1.1.2 _ hi,List.mem_append_left _ hi⟩
-    have right : b.parents ⊆ both.parents := fun _ hi =>
-      mem_collect.mpr ⟨reads.1.2.2 _ hi,List.mem_append_right _ hi⟩
-    have p : Plain n both := by
-      obtain ⟨i,hi⟩ := reader_parent reads.1.1.1
-      exact plain_collect (left hi)
-    .ok both (.inr (.inr ⟨reads.1.1.1,reads.2,p,left⟩)) (.inr (.inr ⟨reads.1.2.1,reads.2,p,right⟩)) (by
-      intro u l r
-      rcases upper eq l r with ⟨_,_,bad,_⟩ | ⟨loan,q⟩
-      · obtain ⟨_,h⟩ := reader_parent reads.1.1.1
-        simp [bad] at h
-      refine .inr (.inr ⟨p.1,loan,q,fun _ hi => ?_⟩)
-      exact (List.mem_append.mp (mem_collect.mp hi).2).elim
-        (fun hit => (read_target q l).2 hit) (fun hit => (read_target q r).2 hit))
+    let rule := collect_least eq reads.2 reads.1.1 reads.1.2
+    .ok (collect n (a.parents ++ b.parents)) rule.1 rule.2.1 rule.2.2
   else
     have onlyForget : ∀ u, Below slot n a u → Below slot n b u →
         u = .maybeScalar ∧ forgettable slot ∧ a.parents = [] ∧ b.parents = [] := by

@@ -68,6 +68,21 @@ preserving the observed machine text; it does not establish a smaller linked
 application, faster execution or a source/whole-agent token win. Peer compiler
 instruction measurements motivated the patch but were not reproduced locally.
 
+To replay the artifact comparison, start from a clean checkout of
+[`f6fff5c4`](https://github.com/vive-code-lang/vive/tree/f6fff5c41dcc80c1c48f0bf4797a186c736d6af3)
+with `e90a99b9` in its Git history. The script reads each Surface emitter
+and its five-event policy from that revision's Git tree. Build Core in the
+same checkout so it accepts the historical emitters' output.
+
+```sh
+work=$(mktemp -d)
+(cd core && lake build nativeC vive)
+python3 surface/tests/public-outcomes/nullary/compare.py \
+  --before e90a99b951bbee6adf00c0a49b50889f91ea4ede \
+  --core-tools-built-from f6fff5c41dcc80c1c48f0bf4797a186c736d6af3 \
+  --artifacts "$work/policy" --report "$work/comparison.json"
+```
+
 ## Reproduce
 
 Build the coherent Core tools first and choose fresh ignored directories:

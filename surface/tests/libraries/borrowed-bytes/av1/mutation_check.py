@@ -93,7 +93,7 @@ def main():
     save()
     try:
         cases=manifest()
-        providers=dict(real=ROOT/'ports/ffmpeg/av1_obu/header.vive',**{'invalid-kind':HERE/'invalid-kind.vive'})
+        providers=dict(real=HERE/'header.vive',**{'invalid-kind':HERE/'invalid-kind.vive'})
         interfaces={}
         for name,path in providers.items():
             interface=out/(name+'-interface.json')

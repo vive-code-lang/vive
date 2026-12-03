@@ -67,18 +67,19 @@ def environment (p : Checked) : Std.HashMap String Nat := Id.run do
   let mut callers : Std.HashMap String (List String) := {}
   let mut pending := []
   for q in p.procs do
+    let arity := q.decl.args.length
     let mut mask := if Parallel.hasGate q || q.decl.threadSafeForeign then 4 else 0
     if let some (.linked w) := q.decl.nativeLeaf then
       mask := mask ||| (if w.banks then 1 else 0) ||| (if w.fp then 2 else 0) ||| (if w.parallel then 4 else 0)
     for ins in q.code do
-      match ins with
-      | .step (.alloc ..) .. | .step (.fromWords ..) .. | .step (.reserve ..) .. | .step (.move ..) ..
-      | .step (.bank (.save ..)) .. | .step (.bank (.restore ..)) .. | .step (.bank .cleanup) .. =>
-        mask := mask ||| 1
-      | .step (.bank _) .. | .step .choice .. | .step (.protocol _) .. => mask := mask ||| 8
-      | .step (.scalar _ op) .. => if op.arithmetic then mask := mask ||| 2
-      | _ => pure ()
-    if q.decl.nativeLeaf matches some (.ambient _) then mask := mask ||| 2
+      let .step op .. := ins | continue
+      if BankEffects.needsBank arity true true op then mask := mask ||| 1
+      else match op with
+        | .bank _ | .choice | .protocol _ => mask := mask ||| 8
+        -- Bit 1 requires a deterministic FP environment. Ambient leaves
+        -- observe the caller's controls and retain their own origin grants.
+        | .scalar _ scalar => if scalar.arithmetic then mask := mask ||| 2
+        | _ => pure ()
     flags := flags.insert q.decl.name mask
     if mask != 0 then pending := q.decl.name :: pending
     for n in calls q do callers := callers.alter n fun xs => some (q.decl.name :: xs.getD [])

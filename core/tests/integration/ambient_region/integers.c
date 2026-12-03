@@ -8,6 +8,8 @@
 bool vive_integer_projection(const uint8_t *, size_t, uint8_t *, size_t, uint64_t,
                              uint64_t, uint64_t, uint64_t, uint64_t);
 bool vive_signed_samples(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+bool vive_less_row(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+void reference_less(const float *, const float *, uint32_t *, uint64_t);
 void reference_projection(float *, const float *, uint64_t, uint64_t, uint64_t, int64_t, uint64_t);
 
 static void write_word(uint8_t *p, uint64_t word, unsigned count)
@@ -15,8 +17,32 @@ static void write_word(uint8_t *p, uint64_t word, unsigned count)
     for (unsigned j = 0; j < count; j++) p[j] = word >> (8 * j);
 }
 
+static void check_predicates(void)
+{
+    float a[128] = {-1.f, -0.f}, b[128] = {0.f, 0.f};
+    uint32_t out[128], expected[128];
+    const uint32_t specials[] = {1, 0x7fc00001, 0x7f800001};
+    for (unsigned i = 0; i < 3; ++i) {
+        memcpy(&b[2], &specials[i], sizeof(float));
+        feclearexcept(FE_ALL_EXCEPT);
+        reference_less(a, b, expected, 128);
+        int flags = fetestexcept(FE_ALL_EXCEPT);
+        feclearexcept(FE_ALL_EXCEPT);
+        assert(vive_less_row((uint8_t *)a, sizeof a, (uint8_t *)b, sizeof b,
+                             (uint8_t *)out, sizeof out, 128));
+        assert(fetestexcept(FE_ALL_EXCEPT) == flags && !memcmp(out, expected, sizeof out));
+    }
+    /* A short first input stops before reading the signaling NaN in the second. */
+    out[0] = out[2] = 19;
+    feclearexcept(FE_ALL_EXCEPT);
+    assert(!vive_less_row((uint8_t *)a, 8, (uint8_t *)b, sizeof b,
+                          (uint8_t *)out, sizeof out, 128));
+    assert(out[0] == 1 && out[2] == 19 && !fetestexcept(FE_ALL_EXCEPT));
+}
+
 void check_region_integers(void)
 {
+    check_predicates();
     const uint64_t starts[][3] = {
         { 0, 4, 16 }, { UINT64_MAX - 8, 4, 16 }, { UINT64_C(0xffffffff80000000), 0, 16 },
         { INT32_MAX - 1, 1, 2 }, { 0, UINT32_MAX - 2, 3 },

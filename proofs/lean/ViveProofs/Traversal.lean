@@ -1,0 +1,80 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Iteration.Programs
+import ViveProofs.Surface.Frontend
+
+/-! # Serial range traversal
+
+    Both the brace count loop and the framed range lower to a word
+    initializer, strict upper-bound test and increment. Collect their
+    recorded sites across the workers selected from one source snapshot.
+    The declaration-level count includes each recorded site once, even in
+    a recursive worker or nested loop. Execution may visit it repeatedly.
+    A range entered at `first` and exhausted at `limit` has `limit - first`
+    visits, with natural subtraction saturating at zero. A framed loop
+    takes a separate step to bind the item after each successful test.
+    Inspect `positions .guard` for the entered positions, `positions .binder`
+    for deliveries and `Mark.received` for their operands and values. -/
+
+namespace ViveProofs.Traversal
+open Vive.Core Reference Vive.Compiler.Correspondence
+open Iteration
+
+abbrev Certificate (files : Vive.Source.Files) (root : String) :=
+  (source : Surface.Translation files root) × SummaryTable source.selected.whole
+
+def certify (files : Vive.Source.Files) (root : String) : Result (Certificate files root) := do
+  let source ← Surface.certify files root
+  return ⟨source, ← inventory source.selected.whole⟩
+
+/-- The summary covers the actual selected definition of every named
+    worker, including those reached through an imported source. -/
+theorem worker (t : Surface.Selected input src catalog root) (table : SummaryTable t.whole)
+    (found : t.graph.findProc? name = some q) :
+    ∃ m ∈ t.whole.members, m.actual = q ∧ ∃ n ∈ table.val, Covered t.selection.context t.graph q m.authored n := by
+  obtain ⟨m,part,_,rfl,_⟩ := t.worker found
+  exact ⟨m,part,rfl,table.property.member part⟩
+
+/-- The prefix law applies between an initializer and the next boundary
+    of its activation. A false guard proves exhaustion. A break, return,
+    refusal or a prefix cut short may leave an unvisited suffix. -/
+structure Enumerates (marks : List Mark) : Prop where
+  ordered : ∀ moment pre lo hi xs post, marks = pre ++ .begin lo hi :: xs ++ post → xs.all Mark.lap →
+    positions moment xs = List.range' lo (positions moment xs).length ∧ (positions moment xs).length ≤ hi-lo
+  exhausted : ∀ moment pre lo hi xs post, marks = pre ++ .begin lo hi :: xs ++ .exhausted :: post → xs.all Mark.lap →
+    positions moment xs = List.range' lo (hi-lo)
+
+  delivered : ∀ i src w, .received i src w ∈ marks → Input.at src i = some w
+
+theorem enumerates (path : Chain initial marks final) : Enumerates marks := by
+  constructor
+  · rintro moment pre lo hi xs post rfl part
+    exact path.ordered part moment
+  · rintro moment pre lo hi xs post rfl part
+    exact path.exactly part moment
+  · intro i src w h
+    exact path.received h
+
+/-- For each loop in the worker, the *same* primitive effects, prepared
+    calls and exit outcomes seen by Reference have the ordered index law.
+    A provider can refuse after any prefix. -/
+theorem returned (covered : Covered ctx graph q authored n) (sites : 0 < n)
+    (arity : args.size = q.decl.args.length)
+    (run : Provider.Execution graph policy oracle (Machine.frame q args) [] mem host
+      (.returned ok slots) final state) :
+    ∃ p : Frame.Order.Program, p.graph = graph ∧ p.context = ctx ∧ p.script.counts.length = n ∧
+      ∃ pc i events, Frame.Order.Actual graph q policy (entrySlots q args) pc slots events ∧
+        p.script.forms[i]? = some (.halt ok) ∧
+        ∀ loop ∈ p.script.counts, ∃ r marks, resolve p.script loop = .ok r ∧
+          Records r p q.decl policy (entrySlots q args) i slots events marks ∧ Enumerates marks := by
+  obtain ⟨p,rfl,same,order,size,proofs⟩ := covered.schedule sites
+  obtain ⟨pc,i,events,physical,source,exit_⟩ := order.returned arity run
+  refine ⟨p,rfl,same,size,pc,i,events,physical,exit_,?_⟩
+  intro loop member
+  obtain ⟨r,issued,proof⟩ := proofs loop member
+  obtain ⟨marks,trace⟩ := (records_iff (r := r)).mpr source
+  have width : (entrySlots q args).size = q.decl.slots.length := by simp [entrySlots,Proc.slots,arity]
+  rw [←width] at proof
+  obtain ⟨_,walk⟩ := proof.follows trace
+  exact ⟨r,marks,issued,trace,enumerates walk⟩
+
+end ViveProofs.Traversal

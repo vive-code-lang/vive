@@ -22,13 +22,13 @@ For a field at a known byte offset, use `read_le16` or `read_le32` and the corre
 
 `byte_cursor_peek` and `bit_cursor_peek` inspect the next field. `cursor_consume` advances by a checked width. The corresponding `read` combines both steps. Append `_back` to work from the suffix in the field's original bit or byte order. A refused read preserves both offsets.
 
-For example, the bytes `81 a5 ef 42` contain a 24-bit packet at bit offsets `[3, 27)`. With an MSB-first cursor, a 25-bit read refuses. Reading 11 bits from the front then yields `0x69`, and reading 13 from the back yields `0xf7a`. The offsets meet at 14. [Executable case for both bit orders](../bench/bit-reader/cursor.vive) · [Vorbis setup parser](../../ports/ffmpeg/vorbis/parser.vive)
+For example, the bytes `81 a5 ef 42` contain a 24-bit packet at bit offsets `[3, 27)`. With an MSB-first cursor, a 25-bit read refuses. Reading 11 bits from the front then yields `0x69`, and reading 13 from the back yields `0xf7a`. The offsets meet at 14. [Executable case for both bit orders](../bench/bit-reader/cursor.vive) · [Vorbis setup parser](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/vorbis/parser.vive)
 
 For a speculative parse, `cursor_fork` the interval, read fields on the trial and drop it to roll back. `cursor_commit` consumes the trial and adopts its remaining interval if it fits inside the parent's **current** bounds. If the parent has advanced past the trial's start, the commit refuses and retains both cursors.
 
 ### Read a unary prefix across fragments
 
-The MSB-first reader supports unsigned and signed fields and counts zeros through a terminating one. `bits_unary_bounded` advances only after finding the terminator within the bound. For cumulative input, keep the bit offset `pos` and zero count `zeros` between calls to `bits_unary_continue`. Pass the full input received so far each time. [MSB-first reader](bit_reader.vive) · [Fragment and bound checks](../bench/bit-reader/check.py) · [FLAC framing cases](../../ports/ffmpeg/flac_framing_check.py)
+The MSB-first reader supports unsigned and signed fields and counts zeros through a terminating one. `bits_unary_bounded` advances only after finding the terminator within the bound. For cumulative input, keep the bit offset `pos` and zero count `zeros` between calls to `bits_unary_continue`. Pass the full input received so far each time. [MSB-first reader](bit_reader.vive) · [Fragment and bound checks](../bench/bit-reader/check.py) · [FLAC framing cases](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/flac_framing_check.py)
 
 | Outcome | What the caller does |
 | --- | --- |
@@ -44,7 +44,7 @@ Pass the previous register to `crc32_ieee_update` for each borrowed buffer. The 
 
 ## Work with strided rows
 
-`byte_plane(data, origin, pitch, width, rows)` borrows a descriptor. Row `y` starts at byte `origin + y * pitch` and spans `width` bytes. The pitch is signed. Construction checks both extreme rows, so reversed, repeated and overlapping rows are valid when their extents fit. Use `byte_plane_row` to borrow one row. For writes, use `byte_plane_mut` and `byte_plane_row_mut`. An exclusive row suspends access through its parent until the row's last use. [Plane source](byte_plane.vive) · [ProRes pixel writer](../../ports/ffmpeg/prores/dsp/pixels.vive)
+`byte_plane(data, origin, pitch, width, rows)` borrows a descriptor. Row `y` starts at byte `origin + y * pitch` and spans `width` bytes. The pitch is signed. Construction checks both extreme rows, so reversed, repeated and overlapping rows are valid when their extents fit. Use `byte_plane_row` to borrow one row. For writes, use `byte_plane_mut` and `byte_plane_row_mut`. An exclusive row suspends access through its parent until the row's last use. [Plane source](byte_plane.vive) · [ProRes pixel writer](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/prores/dsp/pixels.vive)
 
 For example, three five-byte rows at origin 16 with pitch −8 occupy `[16, 21)`, `[8, 13)` and `[0, 5)`. The minimum backing span is 21 bytes. A 20-byte allocation falls short on row zero. [Signed 128-bit reference](../bench/strided-range/check.c)
 
@@ -74,9 +74,21 @@ To include trailing padding, use `byte_plane_padded` or `byte_plane_mut_padded` 
 - `word_shift_left_exact` returns the exact unsigned shift or refuses with a vacant result. Counts of 64 or more refuse even for zero. Apply narrower domain limits after success. [Source](checked_word.vive)
 - `word_round_mask` computes `(value + mask) & ~mask` and refuses sums above `UINT64_MAX`. The mask can have any bit pattern. For example, value 7 and mask 4 produce 11. FFmpeg uses this rule in sample and frame layouts. [Source](word_align.vive) · [128-bit reference](../bench/word-align/check.c)
 - `word_gcd` computes the greatest common divisor of two unsigned words. `word_fraction` divides numerator and denominator by their GCD and refuses a zero denominator. [Source](rational.vive)
-- `clz dst src` and `ctz dst src` count leading and trailing zeros. Both return 64 for zero. `bits_count_ones` counts set bits. `bits_reverse8` and `bits_reverse16` reverse the low octet or halfword. The octet operation has a checked 256-entry table. [Population count](bit_count.vive) · [Reversal](bit_reverse.vive) · [Packed lane operations](packed-words.md)
+- `clz dst src` and `ctz dst src` count leading and trailing zeros. Both return 64 for zero. `bits_count_ones` counts set bits across the full 64-bit word. `bits_count_ones32` counts set bits in the low 32 bits and ignores the upper half. `bits_reverse8` and `bits_reverse16` reverse the low octet or halfword. The octet operation has a checked 256-entry table. [Population count](bit_count.vive) · [Reversal](bit_reverse.vive) · [Packed lane operations](packed-words.md)
+
+## Compare floating-point encodings
+
+Use [ieee_order.vive](ieee_order.vive) for comparisons on raw words. `f32_bits_eq`, `f32_bits_lt` and `f32_bits_le` return 0 or 1. Both zeros compare equal. Any NaN makes the predicate false. `f32_bits_min_number` and `f32_bits_max_number` return the numeric operand if exactly one operand is NaN, including a signaling NaN. Two NaNs give the canonical positive quiet NaN. For opposite zeros the minimum is negative and the maximum positive.
+
+The `f32_bits_` functions use only the low 32 bits. The matching `f64_bits_` functions use the whole word. Both preserve subnormals and leave floating-point status flags untouched. [Behavioral checks](../tests/integration/ieee_bits/check.py)
+
+For native floating-point inputs, `private ambient below f32.region_expr x0 < x1` produces a 0/1 word. An eligible loop can store it directly. A predicate that controls loop geometry, a comparison marked `ordered` or a short-circuit formula keeps the scalar path. The native loop determines exception flags. For example, Clang 18 on x86 can raise `FE_INVALID` for a quiet NaN in a vectorized comparison and leave it clear in a scalar comparison. Use `call_expr` for strict scalar evaluation. [Loop example](../tests/integration/ambient_region/integers.vive)
 
 ## Convert numeric encodings
+
+Select the [binary16](binary16.vive) standard module for IEEE half-precision conversions. The word inputs use the low 16 or 32 bits. Both widening procedures are exact for finite values and infinities. `f16_bits_to_quiet_f32_bits` retains the sign and payload of a NaN and sets the quiet bit. `f16_bits_to_canonical_f32_bits` returns `0x7fc00000` for every NaN.
+
+`f32_bits_to_f16_bits` rounds to nearest with ties to even and gradual underflow. Overflow yields signed infinity and every NaN yields `0x7e00`. All three preserve signed zero and use integer operations independent of the host floating-point environment. [Native checks](../tests/integration/ieee_bits/check.py)
 
 Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a word. These procedures operate on the stored bits independently of the host floating-point environment. [BF16 API](bfloat16.vive)
 
@@ -89,6 +101,8 @@ Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a w
 Narrowing preserves signed zero, supports gradual underflow and rounds overflow to signed infinity. Row calls take an exclusive destination and disjoint source. Incomplete elements or unequal element counts refuse before writing. With `nativeC` built and Clang available, run `python3 tests/integration/bfloat16/check.py` from `core/`. Add `--exhaustive` to cover every binary32 encoding. [Native check](../tests/integration/bfloat16/check.py)
 
 `i64_to_f64` interprets a word as a two's-complement integer and rounds to the nearest binary64 value, ties to even. Zero produces +0. Modular subtraction gives the exact magnitude of `INT64_MIN`. Sign-extend narrower signed inputs to 64 bits first. Native callers use the IEEE export and environment requirements. [Source](int_float.vive) · [Bit-exact checks](../bench/ieee/signed64/check.py) · [IEEE execution profile](../design/ieee/README.md)
+
+Select the `float_int` standard module for checked binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/check.py)
 
 ## Use the host floating-point environment
 

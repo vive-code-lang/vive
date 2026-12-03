@@ -1,6 +1,6 @@
 # Measure FFmpeg through its public interfaces
 
-Use a product study to see whether a change to a codec or filter affects its caller. Start from the repository root with `./benchmarks/bench study --area ffmpeg`. For a smaller comparison around an individual operation, use `./benchmarks/bench list --area ffmpeg`. [Native suite](../../README.md) · [Port guide](../../../ports/ffmpeg/README.md)
+Use a product study to see whether a change to a codec or filter affects its caller. Start from the repository root with `./benchmarks/bench study --area ffmpeg`. For a smaller comparison around an individual operation, use `./benchmarks/bench list --area ffmpeg`. [Native suite](../../README.md) · [Port guide](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/README.md)
 
 | Operation | Maintained study | What gets checked before timing |
 | --- | --- | --- |

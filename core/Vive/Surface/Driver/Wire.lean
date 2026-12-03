@@ -26,7 +26,8 @@ def integerJson (number : Int) : Json :=
 private def inputError (path : String) (site : Site) (message : String) : Except String α :=
   failAt path site "S_INPUT" message
 
-private def inputInteger? (v : Json) : Option Int := do
+/-- Decode a canonical integer before choosing the carrier from the declared type. -/
+def inputInteger? (v : Json) : Option Int := do
   if let .str text := v then
     let x ← text.toInt?
     guard (toString x == text && (x < -safeInteger || safeInteger < x) &&
@@ -38,41 +39,47 @@ private def inputInteger? (v : Json) : Option Int := do
   guard (-safeInteger ≤ x && x ≤ safeInteger)
   return x
 
+/-- Bind one JSON argument to its Core transport word. The procedure checks
+    its declared interval after binding. -/
+def bindWord (types : TypeEnv) (path : String) (s : Site) (ty : Ty) (v : Json) : Except String UInt64 := do
+  if ty == .named "Bool" then
+    let .bool b := v | inputError path s "Bool input requires JSON true or false"
+    return if b then 1 else 0
+  else if let some domain := types.domain ty then
+    let some x := inputInteger? v | inputError path s "JSON inputs require safe integer numbers, Bool, or canonical large decimal strings"
+    let signed := domain.lower < 0
+    let lo : Int := if signed then -(2^63) else 0
+    let hi : Int := if signed then 2^63-1 else 2^64-1
+    unless lo ≤ x && x ≤ hi do inputError path s "input is outside its numeric word carrier"
+    return (x % (2^64 : Int)).toNat.toUInt64
+  else
+    failAt path s "S_UNSUPPORTED" "standalone execution requires a scalar entry; use emit-core-export for a structured boundary"
+
 def boundWords (types : TypeEnv) (fn : CheckedFunction) (args : Array Json) : Except String (Array UInt64) := do
   let s := fn.decl.name.toSite
   if args.size != fn.params.size then
     inputError fn.path s s!"entry needs {fn.params.size} input values"
-  let mut values : Array UInt64 := #[]
-  for ((_,ty),v) in fn.params.zip args do
-    if ty == .named "Bool" then
-      let .bool b := v | inputError fn.path s "Bool input requires JSON true or false"
-      values := values.push (if b then 1 else 0)
-    else if let some domain := types.domain ty then
-      let some x := inputInteger? v | inputError fn.path s "JSON inputs require safe integer numbers, Bool, or canonical large decimal strings"
-      let signed := domain.lower < 0
-      let lo : Int := if signed then -(2^63) else 0
-      let hi : Int := if signed then 2^63-1 else 2^64-1
-      unless lo ≤ x && x ≤ hi do inputError fn.path s "input is outside its numeric word carrier"
-      values := values.push (x % (2^64 : Int)).toNat.toUInt64
-    else
-      failAt fn.path s "S_UNSUPPORTED" "standalone execution requires a scalar entry; use emit-core-export for a structured boundary"
+  let values ← (fn.params.zip args).mapM fun ((_,ty),v) => bindWord types fn.path s ty v
   unless types.isScalar fn.result do
     failAt fn.path s "S_UNSUPPORTED" "standalone execution requires a scalar result; use emit-core-export for a structured boundary"
   return values
+
+/-- Decode the single returned Core word using the declared Surface result type. -/
+def observeWord (types : TypeEnv) (result : Ty) (word : Nat) : Except String Json := do
+  if result == .named "Bool" then
+    if word > 1 then throw "invalid Bool result from Core"
+    return toJson (word == 1)
+  let signed := (types.domain result).any (·.lower < 0)
+  return integerJson (if signed && 2^63 ≤ word then (word : Int) - 2^64 else word)
 
 def observed (types : TypeEnv) (result : Ty) (raw : Json) : Except String Json := do
   match ← raw.getObjValAs? String "status" with
   | "err" => return json [("status","trap")]
   | "ok" =>
     let rows ← (← raw.getObjVal? "rows").getArr?
-    let values := rows.filterMap fun row => (row.getObjValAs? Nat "word").toOption
+    let values : Array Nat := rows.filterMap fun row => (row.getObjValAs? Nat "word").toOption
     let #[word] := values | throw "unexpected Core result shape"
-    let value ← if result == .named "Bool" then do
-      if word > 1 then throw "invalid Bool result from Core"
-      pure (toJson (word == 1))
-    else
-      let signed := (types.domain result).any (·.lower < 0)
-      pure (integerJson (if signed && 2^63 ≤ word then (word : Int) - 2^64 else word))
+    let value ← observeWord types result word
     return json [("status","ok"),("value",value)]
   | _ => throw "unexpected Core result status"
 

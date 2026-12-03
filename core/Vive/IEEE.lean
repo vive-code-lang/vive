@@ -38,7 +38,7 @@ def infinity (p : Precision) (negative : Bool) : Raw p := fields p negative p.sp
 def quietNaN (p : Precision) : Raw p := fields p false p.special (p.unit/2)
 
 /-- Exact floor(log2(n/d)) for positive integers. -/
-private def logRatio (n d : Nat) : Int :=
+def logRatio (n d : Nat) : Int :=
   let k := Int.ofNat n.log2 - Int.ofNat d.log2
   let reaches := if 0 ≤ k then d * 2^k.toNat ≤ n else d ≤ n * 2^(-k).toNat
   if reaches then k else k-1
@@ -51,7 +51,9 @@ def nearestEven (n d : Nat) (shift : Int) : Nat :=
   let twice := 2*(a%b)
   if b < twice || (b == twice && q%2 == 1) then q+1 else q
 
-private def pack (p : Precision) (negative : Bool) (n d : Nat) (scale : Int) : Raw p :=
+/-- Encode a magnitude n/d × 2^scale at the given sign. Rounding is
+    nearest, ties to even. A subnormal uses the minimum normal grid. -/
+def pack (p : Precision) (negative : Bool) (n d : Nat) (scale : Int) : Raw p :=
   if n == 0 then zero p negative else
   let e := max (1-p.bias) (logRatio n d + scale)
   if p.bias < e then infinity p negative else
@@ -68,7 +70,8 @@ private def signed (negative : Bool) (n : Nat) : Int :=
 
 private def invalid : Number := .nan false true 0
 
-private def sum : Number → Number → Number
+/-- Exact addition before rounding to a destination precision. -/
+def sum : Number → Number → Number
   | .nan .., _ | _, .nan .. => invalid
   | .infinity s, .infinity t => if s == t then .infinity s else invalid
   | .infinity s, _ | _, .infinity s => .infinity s
@@ -78,14 +81,16 @@ private def sum : Number → Number → Number
     let negative := if z == 0 then s && t else decide (z < 0)
     .finite negative z.natAbs common
 
-private def product : Number → Number → Number
+/-- Exact multiplication before rounding to a destination precision. -/
+def product : Number → Number → Number
   | .nan .., _ | _, .nan .. => invalid
   | .infinity _, .finite _ 0 _ | .finite _ 0 _, .infinity _ => invalid
   | .infinity s, .infinity t | .infinity s, .finite t .. | .finite s .., .infinity t =>
     .infinity (s != t)
   | .finite s a e, .finite t b f => .finite (s != t) (a*b) (e+f)
 
-private def finish (p : Precision) : Number → Raw p
+/-- Round a finite value or encode its special classification. -/
+def finish (p : Precision) : Number → Raw p
   | .nan .. => quietNaN p
   | .infinity s => infinity p s
   | .finite s n e => pack p s n 1 e

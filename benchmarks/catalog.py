@@ -39,6 +39,7 @@ class Kernel:
     trusted_modules: tuple[str, ...]
     runtime_sources: tuple[str, ...]
     providers: tuple[Path, ...]
+    application: str | None = None
     assembly: tuple[str, ...] = ()
     module_choices: tuple[tuple[str, str], ...] = ()
 
@@ -54,6 +55,7 @@ def load_catalog():
             raise ValueError(f"duplicate kernel key {key!r} in {kernels[key].directory} and {folder}")
         kernels[key] = Kernel(
             key=key, source=data["source"], procedure=data["procedure"],
+            application=data.get("application"),
             legacy_storage=data.get("legacy_storage", True),
             cpp=source("cpp", "baseline.cpp"), rust=source("rust", "baseline.rs"),
             support=tuple(ROOT / p for p in data.get("support", [])), directory=folder,

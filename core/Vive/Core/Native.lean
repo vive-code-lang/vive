@@ -135,17 +135,18 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     (describe : Native.Lowering → List C.Worker := fun _ => []) : Result C.Export := do
   checkForeignOrigins p trustedModules
   checkNativeOrigins p trustedModules
-  let (embedded, inlineRoot) := match placement with
-    | .external => (false, none)
-    | .embedded requested => (true, if requested then some proc else none)
+  let (embedded, inlineRequested) := match placement with
+    | .external => (false, false)
+    | .embedded requested => (true, requested)
   let entry ← Native.prepareCallable p proc symbol embedded byValue policy options workspace binding cBinding
   -- Scalar results are committed by the public wrapper. Keep that ABI
   -- adapter and its worker together so the temporaries can become SSA.
-  let inlineRoot := if entry.fuseResultAdapter then some proc else inlineRoot
-  let workers ← entry.lowering.render inlineRoot tables prepared
+  let inlineRoot : Option Native.InlineRoot :=
+    if entry.fuseResultAdapter || inlineRequested then some ⟨proc, false⟩
+    else if !embedded && binding.isNone then some ⟨proc, true⟩ else none
+  let workers ← entry.lowering.render inlineRoot tables prepared [entry.wrapper.code]
   let foreigns := if embedded then [] else entry.providers.map fun (name, shape) => Native.foreignPrototype name shape
-  let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns,
-                            definitions := workers.definitions ++ [entry.wrapper.code]}
+  let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns}
   let providerObjects ← Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers
   return { providerObjects, toInterface := entry.wrapper.toInterface, symbol, unit, workers := describe entry.lowering,
            requiresUnsafe := !entry.lowering.layout.allocators.isEmpty || p.procs.any (·.decl.nativeLeaf.isSome),
