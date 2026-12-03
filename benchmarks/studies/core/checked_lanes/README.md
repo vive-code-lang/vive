@@ -1,6 +1,8 @@
 # Checked arithmetic on native rows and maps
 
-These studies measure guest instructions inside the original native operation. The five Sobel studies call the real FFmpeg port on four complete rows by default. They read the original gray frame and compare every interior output byte with stock FFmpeg. The IEEE study checks complete binary32 square-root maps, and the byte study checks both a guarded sum and the actual FFmpeg XOR blend. Each normal command builds the selected historical sources once and reuses its prepared compiler, generated C and native products.
+Use these replay drivers to count guest instructions in a selected row or map. For elapsed time on the same byte-sum and square-root operations, use the [resident clocks](CLOCKS.md). For the end-to-end Sobel filter, use the [graph study](../../ffmpeg/sobel_graphs/README.md).
+
+The five Sobel studies call the real FFmpeg port on four complete rows by default. They read the original gray frame and compare every interior output byte with stock FFmpeg. The IEEE study checks complete binary32 square-root maps, and the byte study checks both a guarded sum and the actual FFmpeg XOR blend. Each normal command builds the selected historical sources once and reuses its prepared compiler, generated C and native products.
 
 | Study | Source treatment | Original marked observations |
 | --- | --- | ---: |
@@ -17,12 +19,12 @@ The word-sink package repeats the two final stencil-emitter observations. The ta
 ## Running and diagnosing a case
 
 ```sh
-./benchmarks/bench study core-sobel-stencil-policies
-./benchmarks/bench study core-ieee-map-lanes -- --shipping
-./benchmarks/bench study core-checked-byte-lanes -- --list-cases
-./benchmarks/bench study core-checked-byte-lanes -- --case 22863/profiles-frozen/clang-sum-new --full --artifacts /tmp/vive-byte
-./benchmarks/bench study core-sobel-libm-policy -- --policy-checks
-./benchmarks/bench study core-sobel-fma-dispatch -- --policy-checks --full
+python3 benchmarks/studies/core/checked_lanes/run.py core-sobel-stencil-policies
+python3 benchmarks/studies/core/checked_lanes/run.py core-ieee-map-lanes --shipping
+python3 benchmarks/studies/core/checked_lanes/run.py core-checked-byte-lanes --list-cases
+python3 benchmarks/studies/core/checked_lanes/run.py core-checked-byte-lanes --case 22863/profiles-frozen/clang-sum-new --full --artifacts /tmp/vive-byte
+python3 benchmarks/studies/core/checked_lanes/run.py core-sobel-libm-policy --policy-checks
+python3 benchmarks/studies/core/checked_lanes/run.py core-sobel-fma-dispatch --policy-checks --full
 ```
 
 `--all-cases` runs every source/target combination at the small extent. `--full` restores 1,078 complete Sobel rows, 1,080 blend/sum rows or 16 passes over 8,192 IEEE elements. `--shipping` reissues the original workload under the frozen pre- and post-unification compilers and compares applicable independent controls. `--check-only` executes the native witness without instrumentation. `--prepare-only` builds the native actor without running it. `--history` reads the original measured rows and source roles. `--report FILE` writes the fresh observations, and `--artifacts DIR` retains the raw Callgrind data.

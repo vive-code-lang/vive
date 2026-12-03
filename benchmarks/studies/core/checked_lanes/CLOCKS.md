@@ -1,12 +1,14 @@
 # Checked byte-sum and binary32 square-root clocks
 
+Run the [clock driver](clock.py) from the repository root. Start with `--history` to inspect the saved observations, then choose a shape and a CPU for fresh timings. The [instruction study](README.md) describes the toolchain and captured inputs.
+
 These Linux studies time the original resident native calls with a prepared 8,192-element input. The historical quartet contains the selected Vive issuer, an independent C++ control, Rust and a repeated Rust call. The square-root study uses the explicit eight-lane AVX C++ control from the original clock. The byte study uses the independently checked C++ addition. The frozen quartet substitutes post- and pre-unification Vive for the selected and repeat roles.
 
 ```sh
-./benchmarks/bench study core-ieee-map-clock
-./benchmarks/bench study core-checked-byte-clock -- --shipping --all-cases
-./benchmarks/bench study core-checked-byte-clock -- --case clang-middle --cpu 4 --full
-./benchmarks/bench study core-ieee-map-clock -- --history
+python3 benchmarks/studies/core/checked_lanes/clock.py core-ieee-map-clock
+python3 benchmarks/studies/core/checked_lanes/clock.py core-checked-byte-clock --shipping --all-cases
+python3 benchmarks/studies/core/checked_lanes/clock.py core-checked-byte-clock --case clang-middle --cpu 4 --full
+python3 benchmarks/studies/core/checked_lanes/clock.py core-ieee-map-clock --history
 ```
 
 The normal command runs four balanced positions for one Clang geometry. The bounded timer uses 512 complete map calls or 65,536 immediate refusals. The original clocks use 8,192 complete calls or 1,048,576 immediate refusals. `--all-cases` runs both host compilers and every scenario at the bounded extent. `--full` restores two copies of all 24 quartet orders in each selected cell. `--case` accepts `clang-finite` or `gcc-finite` for square root and host plus `full`, `middle` or `first` for the sum. `--report FILE` retains each attempted child's outcome and counters.

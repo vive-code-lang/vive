@@ -1,15 +1,17 @@
 # Core object footprints
 
+Use the [FIFO study](#audio-fifo) to compare the code for separate queue operations. Use the [FIR study](#fir-resampler) to compare one generic callback with six specialized wrappers. Both drivers reconstruct the measured source revisions. Run them from the repository root.
+
 These two studies reissue the actual procedures and compile one ELF object per original export. They report the generated C file, the whole object file, the literal `.text` section and the GNU `size` text/data/bss/total columns. GNU `size` includes read-only sections in its text column. The original generic FIR object, for example, has 6,944 bytes in `.text` and 7,812 in the GNU text column. Final link-time sharing is a separate measurement.
 
 Run on Linux with GNU binutils, Clang 18 or GCC 13 and Lean 4.19.0. The first run builds any missing emitters in an ignored cache. To use an existing compiler and its matching runtime, pass `--core ROLE=/path/to/core`. Use `--issuer historical`, `before` or `after` to select one cohort. Keep the generated units for `size`, `nm`, `objdump` or source comparison with `--artifacts`.
 
 ```sh
-./benchmarks/bench study core-fifo-object-footprint -- \
+python3 benchmarks/studies/core/footprints/fifo.py \
   --cc gcc-13 --artifacts /tmp/vive-fifo-objects
-./benchmarks/bench study core-fir-object-footprint -- \
+python3 benchmarks/studies/core/footprints/fir.py \
   --cc clang-18 --artifacts /tmp/vive-fir-objects
-./benchmarks/bench study core-fir-object-footprint -- \
+python3 benchmarks/studies/core/footprints/fir.py \
   --issuer historical --cc gcc-13 --artifacts /tmp/vive-fir-gcc
 ```
 

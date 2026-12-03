@@ -1,8 +1,10 @@
 # Native value results at real callers
 
+Choose the [CID reader](cid.py) to compare result conventions or generated Rust bindings. Choose the [AV1 callback](av1_value.py) to measure those conventions inside FFmpeg. Run the drivers from the repository root. The [measurement boundaries](#measurement-boundaries) distinguish decoder calls from full application commands.
+
 These studies measure the checked CID decoder inside a Rust reader and the checked AV1 OBU header inside FFmpeg 8.1.1. Both callers consume the original application inputs. The elapsed timers and instruction markers surround the same work as their respective historical experiments.
 
-| Selector | Measured work | Original inputs |
+| Historical ID | Measured work | Original inputs |
 | --- | --- | --- |
 | `core-cid-value-return` | The upstream Rust CID reader, seven checked out parameters and a returned result record | Two genuine CIDs, seven status inputs and a 31,088-row mixture |
 | `core-cid-generated-value-binding` | Handwritten, generated, raw bindgen and installed Rust declarations with matched Clang O2/O3 objects | The same three reader histories |
@@ -13,12 +15,12 @@ These studies measure the checked CID decoder inside a Rust reader and the check
 The first run builds the pinned Lean 4.19 Core issuers from the public Git base and the retained changes in `history/`. The CID study uses the locked Cargo reader and Clang. Supply the Cargo executable from Rust 1.95.0 to reproduce the historical instruction counts. `--vendor DIR` accepts an offline Cargo vendor directory. Callgrind and the original CPU/sibling clock require Linux.
 
 ```sh
-./benchmarks/bench study core-cid-value-return --events check --out /tmp/vive-cid
-./benchmarks/bench study core-cid-value-return --events instructions --original \
+python3 benchmarks/studies/core/resources/native_value/cid.py value --events check --out /tmp/vive-cid
+python3 benchmarks/studies/core/resources/native_value/cid.py value --events instructions --original \
   --built /tmp/vive-cid/build --out /tmp/vive-cid-counts
-./benchmarks/bench study core-cid-generated-value-binding --events time \
+python3 benchmarks/studies/core/resources/native_value/cid.py binding --events time \
   --cargo "$(rustup which --toolchain 1.95.0 cargo)" --out /tmp/vive-cid-bindings
-./benchmarks/bench study ffmpeg-av1-value-return --events instructions
+python3 benchmarks/studies/core/resources/native_value/av1_value.py --events instructions
 ```
 
 Add `--before-core` and `--after-core` with built Core directories to include the frozen pre- and post-unification compilers. The CID value selector's `--pointer-control` runs the same value body through the original seven-output ABI, first with a separate call and then with that call inlined. It checks the complete reader output before measuring either variant.
