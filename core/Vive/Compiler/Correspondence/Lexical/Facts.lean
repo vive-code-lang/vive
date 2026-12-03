@@ -46,13 +46,13 @@ private def directly (facts : Facts) (t : Test) : Option (PLift (facts.entails t
       unfold Test.holds
       rw [same.1]
       exact implication same.2 rfl⟩
-  if some_ : ∃ k ∈ facts, k.implies t || k.flip.implies t then
+  if some_ : ∃ k ∈ facts.about t.left t.right, k.implies t || k.flip.implies t then
     return ⟨by
       intro v known
       obtain ⟨k,h,ok⟩ := some_
       cases Bool.or_eq_true_iff.mp ok with
-      | inl a => exact Test.implication a (known k h)
-      | inr b => exact Test.implication b (Test.holds_flip (known k h))⟩
+      | inl a => exact Test.implication a (known k (facts.relevant t.left t.right h))
+      | inr b => exact Test.implication b (Test.holds_flip (known k (facts.relevant t.left t.right h)))⟩
   none
 
 def decide? (facts : Facts) (t : Test) : Option (Decision facts t.holds) := do
@@ -71,6 +71,28 @@ def decide? (facts : Facts) (t : Test) : Option (Decision facts t.holds) := do
 def prove (facts : Facts) (t : Test) : Option (PLift (facts.entails t)) := do
   let ⟨true,yes⟩ ← decide? facts t | none
   return ⟨fun v h => (yes v h).mpr rfl⟩
+
+private def excludes (facts : Facts) (t : Test) : Option (PLift (facts.entails t.other)) := do
+  let l := Limits.infer facts t.left
+  let r := Limits.infer facts t.right
+  if no : separated (opposite t.relation) l.lo l.hi r.lo r.hi then
+    return ⟨fun _ h => bounds no (l.valid h) (r.valid h)⟩
+  if bad : l.hi < l.lo ∨ r.hi < r.lo then
+    return ⟨fun _ h => by have := l.valid h; have := r.valid h; omega⟩
+  directly facts t.other
+
+private def checkEach (facts : Facts) (tests : List Test) (seen : tests ⊆ facts.rules) :
+    Option (PLift (Fact facts fun _ => False)) :=
+  match tests with
+  | [] => none
+  | t::ts =>
+    match excludes facts t with
+    | some h => some ⟨fun v hv => (t.holds_other.mp (h.down v hv)) (hv _ (seen (List.mem_cons_self ..)))⟩
+    | none => checkEach facts ts (fun _ h => seen (List.mem_cons_of_mem _ h))
+
+/-- Two source bindings may denote the same captured packet. Independent
+    choices of conflicting tags then describe an unreachable state. -/
+def impossible? (facts : Facts) := checkEach facts facts.rules (by simp)
 
 end Facts
 

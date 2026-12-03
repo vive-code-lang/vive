@@ -6,6 +6,8 @@ import Vive.Core.Reference.Typing.Application
 namespace Vive.Core.Reference.Typed
 open Typing
 
+variable {resources : Resources}
+
 variable {i j : Nat} {slot : Slot} {d : Proc} {xs : List Nat}
 
 private theorem borrowed (sig : Signature (env p d plan)) (formal : d.args[j]? = some slot)
@@ -35,10 +37,10 @@ private theorem byte_borrowed (byte : Ty.isByteView ty) : ty.isBorrowed := by ca
 
 private theorem parents (sig : Signature (env p d plan)) (app : Application g d [] xs ws)
     (prep : prepareCall s xs ws = .ok (some (values, views)))
-    (out : Parameters rs d (d.liveOnExit ok) returned) :
+    (out : Parameters rs d (d.liveOnExit ok) returned) (caller : Realizes g f s) :
     Parameters rs d (d.liveOnExit ok) (restoreParents views returned) := by
-  apply out.views
-  obtain ⟨_, _, _, pos⟩ := prepare_views prep
+  obtain ⟨_, _, _, pos, _, regions⟩ := prepare_regions prep _ (caller.windowRegions app)
+  apply out.views views regions
   rw [pos]
   intro j window a hit
   obtain ⟨live, byte⟩ := window_formal app (List.mem_reverse.mp window) hit
@@ -92,7 +94,7 @@ private theorem Realizes.retained (st : Realizes g f s) (active : Holds f i true
   simpa [Array.setIfInBounds, bound] using st.write live typed
 
 
-private def Write (g : Env) (before : Frame) (d : Proc) (all_ : List Nat) (ok : Bool)
+private def Write [Resources] (g : Env) (before : Frame) (d : Proc) (all_ : List Nat) (ok : Bool)
     (i : Nat) (slot : Slot) (v : Option Value) :=
   Payload g.records (g.ty i) (d.liveOnExit ok slot) v ∧
     (capture g d all_ i slot ok = none ↔ retained g before i)
@@ -142,7 +144,7 @@ theorem Realizes.resume {returned : Slots} (sig : Signature (env p d plan)) (app
     (out : Parameters g.records d (d.liveOnExit ok) returned) :
     Realizes g (result g f (.call name [] xs ws) ok)
       (restoreArgs (moveArgs s xs) xs (restoreParents views returned)) := by
-  have actuals_ := parents sig app prep out
+  have actuals_ := parents sig app prep out caller
   rw [ReturnInventory.restore_moved]
   simp only [result, updates, target, Option.getD_some, restoreArgs]
   apply writeback (before := f) xs d.args 0 (restoreParents views returned) app.2.1 caller (fun _ live => live.2)

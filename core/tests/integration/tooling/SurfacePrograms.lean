@@ -157,6 +157,31 @@ pub fn joined(edit left:mutbytes,edit right:mutbytes) {
 
 /-- Toggling total dispatch changes which workers start when admission
     refuses a conditional launch. The serial instruction graph is intact. -/
+private def partitions : IO Unit := do
+  let source := "module cuts;
+domain Index = 0..127;
+domain Failure = 0..0;
+worker(edit part:Bytes,value:Index)->Index { return Index(part.len)+value; }
+pub run(edit data:Bytes,a:Index,b:Index)->Result[Index,Failure] !{spawn} {
+  extent := Index(data.len);
+  scope jobs {
+    x := (spawn jobs { return worker(data[0..a],1); })?;
+    y := (spawn jobs { return worker(data[a..b],2); })?;
+    z := worker(data[b..extent],a);
+    return Ok((await x)+(await y)+z);
+  }
+}"
+  let (files,p) ← unit source
+  let (g,named) ← IO.ofExcept (p.prepareRoots "run")
+  let .ok (some (.value c)) := fileCatalog files p "run" | throw (IO.userError "missing scope")
+  discard <| IO.ofExcept (Tasks.Prefix.certify (c.concrete named) g "run")
+  let swapped := ((source.replace "0..a" "0..b").replace "a..b" "b..a").replace "b..extent" "a..extent"
+  for edit in [swapped,source.replace "a..b],2" "a..b],1",source.replace "b..extent],a" "b..extent],b"] do
+    let (changed,_) ← unit edit
+    let .ok (some (.value other)) := fileCatalog changed p "run" | throw (IO.userError "missing edited scope")
+    if (Tasks.Prefix.certify (other.concrete named) g "run").isOk then
+      throw (IO.userError "accepted different launch windows or captured values")
+
 private def scheduling : IO Unit := do
   let (files,p) ← unit providerJoin
   let root := "joined"
@@ -371,6 +396,8 @@ fn copy edit x y
 fn forward edit x y
   copy(.., edit y)?
 
+fn decimal val x:f32 -> value:f32
+  value = x * (1.5 + -0.25)
 fn times val x y:f64 -> result:f64
   result = x * y
 fn plus val x y:i64 -> result:i64
@@ -390,7 +417,8 @@ fn local_result val x -> result
 private def framedCalls : IO Unit := do
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
-  framedEdits catalog p [("cut", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"), ("plus", "+%", "-%")]
+  framedEdits catalog p [("cut", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
+    ("decimal", "1.5", "1.25"), ("plus", "+%", "-%")]
   for name in ["result","observed","tail","forward","local_result"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
@@ -436,5 +464,6 @@ def main : IO Unit := do
   packages
   forwarding
   scheduling
+  partitions
   skippedCleanup
   IO.println "Mixed controls, scalar and host reads, windows, specialized layouts and numeric packages passed."

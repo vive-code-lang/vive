@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.BitClosure
 import Vive.Core.IR.Program
 import Vive.Core.ValueInputs
 import Vive.Core.SourceScope
@@ -57,7 +58,8 @@ private def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array S
       | .take => {(read u i) with yes := u.yes.define i false}
       | .clear => {u with yes := u.yes.define i false}) (fun u _ => u)
     let parents := match op with
-      | .lendOctets dst src | .object (.view dst src ..) | .borrow dst src _ | .borrowCell dst src _
+      | .lendOctets dst src | .object (.view dst src ..) | .object (.project dst src ..)
+      | .borrow dst src _ | .borrowCell dst src _
       | .openSlice dst src .. | .openSpan dst src .. | .openWindow ⟨dst,src,_,_,_⟩
       | .compactLast dst src | .move src dst => [(dst,src)]
       | .host (.get dst src _) => if slots[dst]!.ty == Ty.bytes then [(dst,src)] else []
@@ -103,20 +105,7 @@ private def retainPositions (canRefuse : Op → Bool) (d : Proc) (slots : Array 
     | _ => pure ()
   return info.mapIdx fun pc u => {u with read := u.read ||| seen[pc]!.getD 0}
 
-/-- Expand possible parent links only from live values. A seed or a parent
-    reached twice is scheduled once, including through cyclic reborrows. -/
-private def close (parents : Array (List Nat)) (seed : Nat) : Nat := Id.run do
-  let mut bits := seed
-  let mut pending := seed
-  while pending != 0 do
-    let lowest := pending - (pending &&& (pending-1))
-    pending := pending - lowest
-    let i := lowest.log2
-    for j in parents[i]?.getD [] do
-      unless bits.testBit j do
-        bits := bits ||| bit j
-        pending := pending ||| bit j
-  return bits
+open Vive.Analysis.BitClosure (close)
 
 private def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
     (parents : Array (List Nat)) : Array Nat :=

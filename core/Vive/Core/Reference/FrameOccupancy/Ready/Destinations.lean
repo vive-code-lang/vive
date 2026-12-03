@@ -7,7 +7,7 @@ import Vive.Core.Reference.FrameOccupancy.Ready.Operands
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
 private def poolKind (kind : Option Layout) : Bool :=
-  kind matches some .opaque | some (.reference (.destinations _))
+  kind matches some (.pool _) | some (.reference (.destinations _))
 
 def DestinationOperands (row : Facts) : DestinationOp Nat Arg → Prop
   | .prepare _ count => WordOperand row count

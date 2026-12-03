@@ -4,6 +4,7 @@ import Vive.Source.Call
 import Vive.Source.Syntax
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.CallScope
+import Vive.Surface.Frame.Tables
 
 namespace Vive.Surface.Frame
 
@@ -29,9 +30,6 @@ structure LogicalExits where
   readOnly : List String
   declaration : Source.Line
   deriving Inhabited
-
-/-- Immutable literal tables, with the endpoint table when rows are declared. -/
-abbrev Tables := Std.HashMap String (Option String)
 
 structure OpenRecord where
   root : String

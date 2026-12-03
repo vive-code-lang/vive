@@ -9,15 +9,17 @@ open Vive.Core.Result (bind_ok)
 open Vive.Source (Line)
 
 def Meaning (codes : Codes) (col : Column) (raw text : String) : Prop :=
-  match col.width with
-  | some w => ∃ n, Value codes raw n ∧ n < 2^w.bits ∧ text = toString n
-  | none => ∃ bytes, Grammar.ByteLiterals.Literal raw bytes ∧ text = Text.Hex.encode bytes
+  match col.encoding with
+  | .floating p => Decimal raw ∧ text = toString (rounded p raw).toNat
+  | .unsigned w => ∃ n, Value codes raw n ∧ n < 2^w.bits ∧ text = toString n
+  | .bytes => ∃ bytes, Grammar.ByteLiterals.Literal raw bytes ∧ text = Text.Hex.encode bytes
 
 theorem cell_iff (codes : Codes) (col : Column) :
     cell codes site col raw = .ok text ↔ Meaning codes col raw text := by
-  rcases col with ⟨name, _ | w⟩
+  rcases col with ⟨name, _ | w | p⟩
   · exact bytes_iff ..
   · exact number_iff ..
+  · exact floating_iff ..
 
 inductive Values (codes : Codes) (fields : Array Column) : Nat → List String → List String → Prop
   | nil : Values codes fields i [] []

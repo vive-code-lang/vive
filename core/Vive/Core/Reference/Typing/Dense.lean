@@ -6,6 +6,8 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (layout Fact Shaped dense dense_sound)
 
+variable {resources : Resources}
+
 def denseOp (op : Op) := op matches .cellNew .. | .cellTake .. | .shrinkTo .. | .swap .. | .reverseRange .. | .exchange ..
 
 private theorem different {g : Env} (shape : g.ty container = .cell (g.ty item)) : container ≠ item := by

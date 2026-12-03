@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Compiler.ByteLiterals.Native.Declaration
+import ViveProofs.Compiler.ByteLiterals.Native.Worker
 import ViveProofs.Compiler.ByteLiterals.Binding
-import ViveProofs.Compiler.ByteLiterals.Reference
 
 /-! The same physical source payload is present in the generated
     vv_bytes initializer and in the initial reference region. -/
 namespace ViveProofs.Compiler.ByteLiterals.Native
 open Vive.Core
 
-open Vive.Core.Native (Emitter)
+open Vive.Core.Native (Emitter WorkerPlan variantFrame)
+open Diagnostics.Debug.Definition (adjusted)
 open Reference
 
 /-- The C string storage model includes a trailing zero. Its descriptor bounds the view
@@ -59,5 +59,25 @@ theorem from_source (e : Emitter)
   · simpa [reindex,literal] using named
   · simp [next,literal]
   · simpa using read_emitted (rest := []) e (e.argumentCount+j) next
+
+/-- If elaboration retains the reindexed local descriptors, the source
+    spelling determines the payload at an actual initializer in every
+    selected C variant. -/
+theorem Initializers.spelling {w : WorkerPlan} (init : Initializers orig w unit)
+    (bound : (ByteLiterals.decode text).map (fun data => ByteLiterals.bind before data loc) = .ok (name, after))
+    (retained : ∀ s ∈ after, reindex pool s ∈ orig.decl.locals) :
+    ∃ (j : Nat) (slot : Slot) (b : ByteLiteral), orig.decl.locals[j]? = some slot ∧
+      slot.name = name ∧ slot.byteLiteral = some b ∧ Grammar.ByteLiterals.Literal text b.data.toList ∧
+      ∀ frame ∈ w.bodies, ∃ pos tail,
+        let emitter := variantFrame frame.variant (adjusted w).toEmitter
+        readDeclaration (emitter.place (orig.decl.args.length+j)) (unit.toList.drop pos) =
+          some (b.data.toList,tail) := by
+  obtain ⟨data,source,bind⟩ := source_binding.mp bound
+  obtain ⟨slot,localSlot,named,b,lit,rfl⟩ := bind.contains
+  obtain ⟨j,found⟩ := List.mem_iff_getElem?.mp (retained slot localSlot)
+  let copy := {b with region := pool.idxOf b.data}
+  have literal : (reindex pool slot).byteLiteral = some copy := by simp [copy,lit]
+  exact ⟨j,_,copy,found,by simpa [reindex,lit] using named,literal,source,
+    fun frame chosen => (init frame chosen found literal).read⟩
 
 end ViveProofs.Compiler.ByteLiterals.Native

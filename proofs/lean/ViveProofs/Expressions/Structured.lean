@@ -10,9 +10,9 @@ open Vive.Core Vive.Compiler.Correspondence
 
 /-- Interpret the retained declarations, including recursively linked
     calls, in the selected graph. -/
-def structuredProgram (t : ViveProofs.Surface.Selected input src catalog root) :
-    Result (Lexical.ProgramCertificate catalog t.graph t.named root) :=
-  Lexical.certifyProgram catalog t.graph t.named root
+def structuredProgram (t : ViveProofs.Surface.Selected input src catalog root) (form := Lexical.Interface.scalar) :
+    Result (Lexical.ProgramCertificate catalog t.graph t.named root form) :=
+  Lexical.certifyProgram catalog t.graph t.named root form
 
 structure Structured (catalog : Catalog) (graph : Checked) (root : String) where
   source : Expression.Source

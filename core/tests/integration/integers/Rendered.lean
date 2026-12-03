@@ -19,7 +19,7 @@ private def exercise (text : String) (t : CType) (x y : Int) (dst : Nat) (expect
   unless (exit.store dst).bind Cell.contents == some expected do
     throw (IO.userError s!"unexpected store after {text}")
 
-private def worker (image : ScalarC.Image p name symbol u) (x y : Int) (value : Option Int) : IO Unit := do
+private def worker (image : ScalarC.Image p name symbol u rules) (x y : Int) (value : Option Int) : IO Unit := do
   let w := image.definition.worker
   let address := fun place => (w.vars.map Variable.place).idxOf place
   let store : Store := fun i => (w.vars[i]?).map fun v => ⟨v.ty,[x,y,73][i]?,true⟩
@@ -147,6 +147,24 @@ private def countCase : IO Unit := do
   if (Header.Counters.inspect ⟨false,false⟩ (header.replace "word >>= 1;" "word <<= 1;")).isSome then
     throw (IO.userError "validated an incorrect portable shift")
 
+private def popcountCase : IO Unit := do
+  let source := "std/bit_count.vive"
+  let run := fun (w : Worker) (text : String) (x : Int) =>
+    runWorker text w.address w.blocks.length (w.storage [x])
+  let (_,w,text) ← readImage source "bits_count_ones32"
+  for (x,n) in [(2^64-1,32),(2^63,0),(0xfedcba9876543210,12)] do
+    let .returned true out := run w text x | throw (IO.userError "low-word popcount failed")
+    unless (out 1).bind Cell.contents == some n do throw (IO.userError "incorrect low-word popcount")
+  let (q,_,full) ← readImage source "bits_count_ones"
+  -- This version observes the highest byte of the product.
+  let some dst := q.code.toList.findSome? (fun | .step (.bin .mul i ..) .. => some i | _ => none)
+    | throw (IO.userError "expected the final byte sum")
+  let wrong := full.replace s!"uint64_t s{dst};" s!"uint32_t s{dst};"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+  let .returned true out := run parsed wrong (2^64-1) | throw (IO.userError "expected a defined truncated return")
+  unless (out 1).bind Cell.contents == some 0 do throw (IO.userError "expected a lost high byte")
+  if (ScalarC.certifyBody q parsed).isOk then throw (IO.userError "validated a truncated full-word popcount")
+
 private def sumCase : IO Unit := do
   let (_,w,text) ← readImage "../surface/spec/examples/sum.vive" "sum_to"
   for n in List.range 22 do
@@ -158,6 +176,7 @@ private def sumCase : IO Unit := do
     else if ok then throw (IO.userError "expected the input bound to refuse")
 
 def main : IO Unit := do
+  popcountCase
   sumCase
   countCase
   groupCase

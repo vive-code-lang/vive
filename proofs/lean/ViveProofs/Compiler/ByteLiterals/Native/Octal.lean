@@ -77,6 +77,17 @@ private theorem octet (n : UInt8) : Octet (n.toNat/64).digitChar (n.toNat/8%8).d
   rw [value _ (by omega), value _ (by omega), value _ (by omega)]
   omega
 
+theorem no_newline (b : UInt8) : '\n' ∉ escape b := by
+  have digits (n : Nat) (h : n < 8) : '\n' ≠ n.digitChar := by
+    intro eq
+    have := value n h
+    rw [←eq] at this
+    change 10 = 48+n at this
+    omega
+  have bound := b.toNat_lt
+  simp [escape, digits (b.toNat / 64) (by omega),
+    digits (b.toNat / 8 % 8) (by omega), digits (b.toNat % 8) (by omega)]
+
 theorem written (bytes : List UInt8) : Body (bytes.flatMap escape ++ '"' :: rest) bytes rest := by
   induction bytes with
   | nil => exact .endMark

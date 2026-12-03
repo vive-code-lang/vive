@@ -21,9 +21,10 @@ private def checkEach {P : α → Prop} (xs : List α)
     let rest ← checkEach xs check
     return ⟨List.forall_mem_cons.mpr ⟨head.down,rest.down⟩⟩
 
-private def checkRule (graph : Checked) (hints : ExitHints) (read : hints = Optimizer.silentReturns graph)
-    (exit : Bool → Bool) (workers : List Worker) (mask : Hidden) (positions : Positions) (facts : Point) (i j : Instr) :
-    Option (PLift (Rule exit graph workers mask positions facts i j)) :=
+private def checkRule (graph : Checked) (proc : CheckedProc) (hints : ExitHints) (read : hints = Optimizer.silentReturns graph)
+    (exit : Bool → Bool) (workers : List Worker) (mask : Hidden) (positions : Positions) (views : Sites) (pc : Nat) (i j : Instr) :
+    Option (PLift (Rule exit graph proc workers mask positions views pc i j)) :=
+  let facts := views pc
   match i, j with
   | .ret x, .ret y => if h : x = y ∧ exit x then some ⟨by rw [←h.1]; exact .ret x h.2⟩ else none
   | .fault, .fault => some ⟨.fault⟩
@@ -36,7 +37,7 @@ private def checkRule (graph : Checked) (hints : ExitHints) (read : hints = Opti
         let dst := Arm.mk windows yes no
         let valid ← invocation? graph hints read workers mask positions facts w (List.mem_of_find?_eq_some found) src dst ts args
         return ⟨by
-          have selected := Rule.call (exit := exit) w src dst valid.down
+          have selected := Rule.call (exit := exit) (proc := proc) (views := views) (pc := pc) w src dst valid.down
           have named := List.find?_some found
           simp only [beq_iff_eq] at named
           obtain ⟨left,rfl,rfl⟩ := h
@@ -48,6 +49,11 @@ private def checkRule (graph : Checked) (hints : ExitHints) (read : hints = Opti
       let step ← checkPlaces mask positions facts (.step summary.action y n) j
       return ⟨.inlined summary ready step.down⟩
     none
+  | .step (.cmp fn x z) y n,.jump dst => do
+    if let some h := checkPlaces mask positions facts (.step (.cmp fn x z) y n) (.jump dst) then
+      return ⟨.local_ h.down⟩
+    let path ← Convergence.check proc views mask (positions dst) pc x z y n dst
+    return ⟨.converged path.down⟩
   | i,j => (checkPlaces mask positions facts i j).map fun step => ⟨.local_ step.down⟩
 
 private def erased : Instr → Instr → Option Nat
@@ -58,16 +64,18 @@ private def erased : Instr → Instr → Option Nat
 
 /-- Propose different positions after each write. Each call, return and
 ordinary instruction checks its own consequences in the proposed table. -/
-@[noinline] private def differences (a b : CheckedProc) : Option (Array (Option Hidden)) := Id.run do
-  let omitted := b.code.mapIdx fun i ins => (a.code[i]?).bind (erased · ins)
-  if !omitted.any Option.isSome then return none
+@[noinline] private def differences (a b : CheckedProc) (views : Sites) : Option (Array (Option Hidden)) := Id.run do
+  let omitted := b.code.mapIdx fun pc target => (a.code[pc]?).elim [] fun source =>
+    match erased source target with
+    | some d => [d]
+    | none => Convergence.changed a views pc source target
+  if omitted.all List.isEmpty then return none
   let join := fun (s t : Hidden) => s ++ t.filter (!s.contains ·)
   let table := Analysis.forward b.code.size [] join fun pc m =>
     let i := b.code[pc]!
-    let after := match omitted[pc]?.join,i with
-      | some d,_ => m.insert d
-      | none,.step op .. => updated m op
-      | _,_ => m
+    let after := match i with
+      | .step op .. => updated m op
+      | _ => omitted[pc]!.foldl (fun held d => held.insert d) m
     match i with
     | .step (.load d ..) y n | .step (.byteLoad d ..) y n => [(y,Hidden.reveal m d),(n,m)]
     | _ => i.successors.map (·,after)
@@ -88,23 +96,23 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
   match left : p.findProc? w.source, right : q.findProc? w.name with
   | some a, some b =>
     if headers : Link.SameFrame a.decl b.decl ∧ a.decl.nativeLeaf = b.decl.nativeLeaf then
-      let masks := differences a b
+      let info := information source.program p a cache.frames cache.kept w.seed
+      let views := info.site p.records a.decl
+      let masks := differences a b views
       let positions := Flow.row masks
       if leaf : a.decl.nativeLeaf.isSome then
         return ⟨a,b,left,right,⟨positions,headers.1,headers.2,fun internal => by simp [internal] at leaf⟩⟩
       match found : reachableFromRoots [0] (edges cache.hints p a b) with
       | .error message => throw (issue message)
       | .ok pcs =>
-        let info := information source.program p a cache.frames cache.kept w.seed
         let all ← checkEach pcs (P := Valid source p workers w.seed positions a b) fun pc => do
           let bad := Composition.Failure.mk w.source (some pc)
           match l : a.code[pc]?, r : b.code[pc]? with
           | some i, some j =>
-            let facts := info.site p.records a.decl pc
             have exit : cache.hints = Optimizer.silentReturns p := by rw [calculated]; rfl
-            let some pair := checkRule p cache.hints exit (publishes cache.hints a (positions pc)) workers (positions pc) positions facts i j
+            let some pair := checkRule p a cache.hints exit (publishes cache.hints a (positions pc)) workers (positions pc) positions views pc i j
               | throw (bad "unproved operand, instruction or successor after optimization")
-            have expected : facts = shapes source p a pc w.seed := by simp only [facts,info,calculated,shared,shapes]
+            have expected : views = sites source p a w.seed := by rw [show views = info.site p.records a.decl from rfl]; dsimp only [info]; rw [calculated]; rfl
             return ⟨i,j,l,r,by simpa only [exit,expected] using pair.down⟩
           | _,_ => throw (bad "missing instruction in linked or optimized worker")
         return ⟨a,b,left,right,⟨positions,headers.1,headers.2,fun _ pc h =>

@@ -16,7 +16,7 @@ proc cancel_root in seed:word result?:word ok = result err =
   buffer.init data 1 ?
   set x seed
   buffer.put data x else unstarted
-  parallel parked seed data | sibling -> joined joined joined joined unstarted
+  parallel sibling | parked seed data -> joined joined joined joined unstarted
 joined:
   set result seed
   return ok

@@ -9,10 +9,10 @@ namespace Vive.Compiler.Correspondence.Lexical
 namespace Count
 
 def frame (name : String) (limit : UInt64) (i : Nat) (vars : Scope) : Scope :=
-  (.named name,i.toUInt64)::(.cursor,i.toUInt64)::(.limit,limit)::vars
+  (.named name,[i.toUInt64])::(.cursor,[i.toUInt64])::(.limit,[limit])::vars
 
 private theorem kept (h : Scope.Update [] (frame name limit i vars) out) :
-    ∃ w xs, out = (.named name,w)::(.cursor,i.toUInt64)::(.limit,limit)::xs := by
+    ∃ w xs, out = (.named name,w)::(.cursor,[i.toUInt64])::(.limit,[limit])::xs := by
   cases h with
   | cons _ rest =>
     cases rest with
@@ -32,7 +32,7 @@ private theorem test {limit : UInt64} (small : i ≤ limit.toNat) :
       (if i < limit.toNat then .inl (.inl (frame name limit i vars)) else .inl (.inr (frame name limit i vars))) := by
   have v : (UInt64.ofNat i).toNat = i := by have := limit.toNat_lt; simp [UInt64.toNat_ofNat']; omega
   by_cases h : i < limit.toNat <;>
-    simp [choice,condition,Scalar.eval,frame,List.lookup,Computation.bind,Computation.thenSome,comparison,boolWord,
+    simp [choice,condition,Scalar.eval,Scalar.value,Computation.asWord,Packet.one,frame,List.lookup,Computation.bind,Computation.thenSome,comparison,boolWord,
       Core.IR.WordRelation.holds,decideBranch,v,h]
 
 private theorem step {limit : UInt64} (h : Scope.Update [] (frame name limit i vars) out) (inside : i < limit.toNat) :
@@ -42,7 +42,7 @@ private theorem step {limit : UInt64} (h : Scope.Update [] (frame name limit i v
   have next : i+1 < 2^64 := Nat.lt_of_le_of_lt inside limit.toNat_lt
   have plus : Word.applyWord "+" false (UInt64.ofNat i) 1 = some (i+1).toUInt64 := by
     simp [Word.applyWord,Word.arithmetic,Arithmetic.fits,Arithmetic.exactValue,v,next]
-  simp [advance,increment,Scalar.eval,List.lookup,Computation.bind,Computation.thenSome,operation,plus,move,
+  simp [advance,increment,Scalar.eval,Scalar.value,Computation.asWord,Packet.one,List.lookup,Computation.bind,Computation.thenSome,operation,plus,move,
     Scope.assign,frame,exitScope]
 
 def direction : Flow → Scope ⊕ Flow

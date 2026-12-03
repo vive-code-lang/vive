@@ -74,7 +74,7 @@ theorem frontend_workers (ok : Frontend.admit graph provider opts = .ok front) (
   exact workers
 
 private theorem same_needs (same : Effects.Same m out) : Effects.NeedsSpawn m name ↔ Effects.NeedsSpawn out name :=
-  same.bodies.required.trans (Effects.external_agreement m.types out.types out (fun _ _ => by rw [same.1]))
+  same.bodies.required.trans (Effects.external_agreement m.types out.types out (fun _ _ => by rw [same.signatures]))
 
 /-- No worker target of an admitted scope reaches a source of spawn
     authority in the returned module's call graph. -/

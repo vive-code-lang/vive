@@ -13,7 +13,7 @@ open Vive.Core.Reference
 /-- The initial literal descriptors borrow the complete payload. -/
 def view (b : ByteLiteral) : ByteView := ⟨b.region,0,b.data.size⟩
 
-private theorem source (h : s.byteLiteral = some b) : (s : Slot).byteSource = some (.literal b) := by
+theorem literal_source (h : s.byteLiteral = some b) : (s : Slot).byteSource = some (.literal b) := by
   unfold Slot.byteLiteral at h
   split at h
   · cases Option.some.inj h; assumption
@@ -25,7 +25,7 @@ theorem entry (q : CheckedProc) (args : Slots)
   rw [entrySlots, Array.getElem?_append_right (by omega), Array.getElem?_map,
     show args.size + i - args.size = i by omega, List.getElem?_toArray, localSlot]
   change some ((s.byteSource.bind (initialView args)).map Value.byteView) = _
-  rw [source h]
+  rw [literal_source h]
   rfl
 
 /-- Regular host entry initializes the pool before appending regions
@@ -49,10 +49,10 @@ def loadResult (payload : Payload) (i dst : Nat) (slots : Slots) (m : Memory) : 
   | some c => ⟨true, slots.set! dst (some (.word c.toUInt64)), m⟩
   | none => ⟨false, slots, m⟩
 
-theorem Linked.load (h : Linked p) (mem : Loaded p m) (member : q ∈ p.procs)
+theorem Linked.load_arg (h : Linked p) (mem : Loaded p m) (member : q ∈ p.procs)
     (at_ : q.decl.locals[j]? = some slot) (literal : slot.byteLiteral = some b)
-    (args : Slots) (i : UInt64) :
-    runOp policy (entrySlots q args) m (.byteLoad dst (args.size+j) (.lit i) .u8) =
+    (args : Slots) (index : readArg (entrySlots q args) arg = .ok i) :
+    runOp policy (entrySlots q args) m (.byteLoad dst (args.size+j) arg .u8) =
       .ok (loadResult b.data i.toNat dst (entrySlots q args) m) := by
   have value := h.region ⟨q,member,slot,List.mem_of_getElem? at_,literal⟩ mem
   have localView : readByteView (entrySlots q args) (args.size+j) = .ok (view b) := by
@@ -66,14 +66,21 @@ theorem Linked.load (h : Linked p) (mem : Loaded p m) (member : q ∈ p.procs)
     have valid : (ByteArray.mk b.data)[i.toNat]! = c := by
       rw [getElem!_pos (ByteArray.mk b.data) _ fits]
       exact byte
-    rw [ByteMoveMemory.load_octet _ localView (show readArg _ (.lit i) = .ok i from rfl) fits]
+    rw [ByteMoveMemory.load_octet _ localView index fits]
     simp only [view, Nat.zero_add, getElem!_pos m.regions b.region region, eq, valid]
   | none =>
     have bad := Array.getElem?_eq_none_iff.mp found
     have past : (view b).length < i.toNat + ByteLayout.u8.bytes := by
       change b.data.size < i.toNat + 1
       omega
-    simp [runOp, localView, past, readArg, bind, Except.bind, pure, Except.pure]
+    simp [runOp, localView, past, index, bind, Except.bind, pure, Except.pure]
+
+theorem Linked.load (h : Linked p) (mem : Loaded p m) (member : q ∈ p.procs)
+    (at_ : q.decl.locals[j]? = some slot) (literal : slot.byteLiteral = some b)
+    (args : Slots) (i : UInt64) :
+    runOp policy (entrySlots q args) m (.byteLoad dst (args.size+j) (.lit i) .u8) =
+      .ok (loadResult b.data i.toNat dst (entrySlots q args) m) :=
+  h.load_arg mem member at_ literal args rfl
 
 /-- Contents are unchanged between the original slot and the initial
     reference memory of the reindexed procedure. -/

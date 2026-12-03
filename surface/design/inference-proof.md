@@ -105,6 +105,16 @@ numbers. This includes recursive and unused helpers. [Preparation and
 discovery](../../proofs/lean/ViveProofs/Inference/Headers/Decide.lean) ·
 [Template examples](../../proofs/lean/ViveProofs/Inference/Discovery/Examples.lean)
 
+For a successfully checked module, `checkProgram_output` follows
+these declared and inferred positions through body checking, solving,
+numeric specialization and finalization. Each authored monomorphic
+declaration outside the reserved instance namespace has a checked
+function at its source path with all the specified types. The return
+type supplied to the body checker agrees with the emitted result for
+every supported statement form. Conversion hints can determine
+additional inputs during ordinary solving. [Checked signatures](../../proofs/lean/ViveProofs/Inference/Persistence/Published.lean) ·
+[Body return type](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
+
 Installation admits copyable scalars, records and outcomes. A resource
 hole requires an eligible private `view` position and a prepared
 nominal whose finalizer takes that exact resource and returns a scalar
@@ -224,6 +234,19 @@ helper reached in both modes is checked under both policies.
 covers every child and foreground worker at every nested scope.
 `frontend_worker_pure` rules out a path from its reported target to
 spawn authority in the returned graph. [S-TASK-001](../spec/SPEC.md#s-task-001)
+
+A positive payload check has a finite derivation. Each node is absent
+from the owner table. Its shape is a Boolean, declared domain, nonempty
+record, named outcome or Result. Each field in every alternative has
+its own derivation. The parent’s Result pairs a copyable success with
+an error domain of exactly `0..0`. [Payload rules](../../proofs/lean/ViveProofs/Scheduling/Workers/Payload.lean)
+
+At each scope with readonly captures, every view operand names the
+same parent formal by binding site. Bytes can be repeated. With Words,
+each worker, including the foreground, takes exactly one view operand.
+The theorem uses the returned frontend’s type and binding tables.
+[Capture theorem](../../proofs/lean/ViveProofs/Scheduling/Workers/Readers.lean) ·
+[Root identity and operand counts](../../proofs/lean/ViveProofs/Scheduling/Workers/Sharing.lean)
 
 ## Proof for one source body
 

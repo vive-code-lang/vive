@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Instructions
 import ViveProofs.Compiler.ByteLiterals.Native.Octal
-import ViveProofs.Wire.Decimal
+import ViveProofs.Text.Fields
 
 /-! A vv_bytes declaration contains a pointer to static octets and
     a size_t length. This grammar interprets the exact emitted C text
@@ -10,6 +10,7 @@ namespace ViveProofs.Compiler.ByteLiterals.Native
 open Vive.Core
 
 open Vive.Core.Native (Emitter)
+open Text.Fields (strip strip_iff digits_iff)
 
 private def header (place : String) := ("  vv_bytes " ++ place ++ " = { (const uint8_t *)\"").toList
 private def trailer (digits : List Char) := [',',' '] ++ digits ++ [' ','}',';']
@@ -19,23 +20,6 @@ private def trailer (digits : List Char) := [',',' '] ++ digits ++ [' ','}',';']
 def Declaration (place : String) (characters : List Char) (bytes : List UInt8) (rest : List Char) :=
   ∃ body digits, characters = header place ++ body ∧ Wire.Numeral bytes.length digits ∧
     Body body bytes (trailer digits ++ rest)
-
-private def strip (lead src : List Char) := if lead <+: src then some (src.drop lead.length) else none
-
-private theorem strip_iff : strip lead src = some rest ↔ src = lead ++ rest := by
-  unfold strip
-  constructor
-  · split
-    · rename_i h
-      obtain ⟨tail,rfl⟩ := h
-      rw [List.drop_left]
-      exact fun same => congrArg (lead ++ ·) (Option.some.inj same)
-    · intro h; contradiction
-  · rintro rfl
-    rw [if_pos ⟨_,rfl⟩,List.drop_left]
-
-private theorem digits_iff (n : Nat) : Wire.Numeral n chars ↔ chars = (toString n).toList :=
-  (Wire.decimal_iff (.ofNat n) (String.mk chars)).trans String.ext_iff
 
 /-- Reparse a single canonical declaration at the beginning of C
     source. The returned characters start just after the semicolon. -/

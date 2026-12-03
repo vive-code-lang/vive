@@ -8,6 +8,7 @@ import ViveProofs.Concurrency
 import ViveProofs.CoreSyntax
 import ViveProofs.Cost
 import ViveProofs.Diagnostics
+import ViveProofs.Diagnostics.Debug.Emission
 import ViveProofs.Domains
 import ViveProofs.Effects
 import ViveProofs.Examples
@@ -31,6 +32,7 @@ import ViveProofs.Parser.Declarations.Effects
 import ViveProofs.Parser.Operands
 import ViveProofs.Protocols
 import ViveProofs.Renderer
+import ViveProofs.Renderer.ByteIO
 import ViveProofs.Renderer.Lines
 import ViveProofs.Renderer.Places
 import ViveProofs.Renderer.Procedures

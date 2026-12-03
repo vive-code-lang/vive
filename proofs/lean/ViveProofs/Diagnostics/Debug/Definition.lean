@@ -64,17 +64,18 @@ theorem Produces.larger (prod : Produces w table code sites plans selected unit)
   obtain ⟨sig,entry,s,run,sub⟩ := prod
   exact ⟨sig,entry,s,run,sub.trans more⟩
 
-theorem variant {w : WorkerPlan} {selected : SelectedFrame w.proc w.storedWords}
-    (done : w.emitWorker table prototype code sites region = .ok unit) (member : selected ∈ w.bodies) :
-    ∃ plans, w.toEmitter.cleanups code = .ok plans ∧ Produces w table code sites plans selected unit := by
+theorem variants {w : WorkerPlan} (done : w.emitWorker table prototype code sites region = .ok unit) :
+    ∃ plans, w.toEmitter.cleanups code = .ok plans ∧ ∀ selected ∈ w.bodies, Produces w table code sites plans selected unit := by
   unfold WorkerPlan.emitWorker at done
   obtain ⟨plans,clean,done⟩ := Result.bind_ok done
   obtain ⟨rows,loop,done⟩ := Result.bind_ok done
   cases Except.ok.inj done
   have traits := collect (Produces w table code sites plans) loop
   suffices ∀ x ∈ w.bodies, ∃ txt ∈ rows, Produces w table code sites plans x txt by
+    refine ⟨plans,clean,?_⟩
+    intro selected member
     obtain ⟨text,hit,spec⟩ := this _ member
-    exact ⟨plans,clean,spec.larger (joined (by simpa using hit) _)⟩
+    exact spec.larger (joined (by simpa using hit) _)
   apply And.right (traits ?_)
   intro x acc next step
   obtain ⟨text,emit,step⟩ := Result.bind_ok step
@@ -90,8 +91,52 @@ theorem variant {w : WorkerPlan} {selected : SelectedFrame w.proc w.storedWords}
   all_goals refine ⟨_,rfl,by simp_all,part,?_,havePart⟩
   all_goals simp [part]
 
+theorem variant {w : WorkerPlan} {selected : SelectedFrame w.proc w.storedWords}
+    (done : w.emitWorker table prototype code sites region = .ok unit) (member : selected ∈ w.bodies) :
+    ∃ plans, w.toEmitter.cleanups code = .ok plans ∧ Produces w table code sites plans selected unit := by
+  obtain ⟨ps,clean,all⟩ := variants done
+  exact ⟨ps,clean,all _ member⟩
+
 def adjusted (w : WorkerPlan) : WorkerPlan :=
   {w with discardedDivResults := SlotUse.discardedDivResults w.proc}
+
+/-- A direct edit of an item in a resident container can replace
+    the whole ordinary body when stepping is disabled. -/
+def Resident (w : WorkerPlan) (sig text : String) :=
+  w.debugInfo.any (·.stepping) = false ∧ ∃ raw,
+    w.toEmitter.residentBody? sig = .ok (some raw) ∧ text = w.toEmitter.sourceHelper raw
+
+def Instructions (w : WorkerPlan) (table : LinearByteFold.ReadTable) (sites : List Parallel.Site) (text : String) :=
+  ∃ code plans, w.proc.reachable = .ok code ∧ (adjusted w).toEmitter.cleanups code = .ok plans ∧
+    ∀ selected ∈ w.bodies, Produces (adjusted w) table code sites plans selected text
+
+theorem ordinary {w : WorkerPlan} (leaf : w.proc.decl.nativeLeaf = none)
+    (done : w.emit table prototype sites = .ok unit) :
+    Resident w prototype unit ∨ Instructions w table sites unit := by
+  unfold WorkerPlan.emit at done
+  simp only [leaf,Proc.foreignSymbol,pure_bind] at done
+  let enabled := w.debugInfo.any (·.stepping)
+  cases active : enabled <;> unfold enabled at active <;>
+    simp only [active,Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,pure_bind] at done
+  case' false =>
+    obtain ⟨opt,shortcut,done⟩ := Result.bind_ok done
+    cases opt
+    case some raw => exact .inl ⟨active,raw,shortcut,(Except.ok.inj done).symm⟩
+  all_goals
+    right
+    try simp only [pure_bind] at done
+    obtain ⟨code,ran,done⟩ := Result.bind_ok done
+    obtain ⟨body,emitted,done⟩ := Result.bind_ok done
+    obtain ⟨plans,clean,all⟩ := variants (w := adjusted w) emitted
+    refine ⟨code,plans,ran,clean,?_⟩
+    intro frame used
+    refine (all _ used).larger ?_
+    cases Except.ok.inj done
+    cases w.frames.privateBanks[w.proc.decl.name]? with
+    | none => exact Includes.refl _
+    | some n =>
+      change Includes body (body ++ "\n\n" ++ _)
+      exact ((Includes.refl _).after _).after _
 
 /-- Stepping mode selects the instruction body for every ordinary
     worker. A banked worker can append an activation wrapper. -/
@@ -100,17 +145,8 @@ theorem worker {w : WorkerPlan} {selected : SelectedFrame w.proc w.storedWords}
     (done : w.emit table prototype sites = .ok unit) (member : selected ∈ w.bodies) :
     ∃ code plans, w.proc.reachable = .ok code ∧ (adjusted w).toEmitter.cleanups code = .ok plans ∧
       Produces (adjusted w) table code sites plans selected unit := by
-  unfold WorkerPlan.emit at done
-  simp only [leaf,Proc.foreignSymbol,stepping,Bool.not_true,Bool.false_eq_true,ite_false,pure_bind] at done
-  obtain ⟨code,ran,done⟩ := Result.bind_ok done
-  obtain ⟨body,emitted,done⟩ := Result.bind_ok done
-  obtain ⟨plans,clean,production⟩ := variant (w := adjusted w) emitted member
-  refine ⟨code,plans,ran,clean,production.larger ?_⟩
-  cases Except.ok.inj done
-  cases w.frames.privateBanks[w.proc.decl.name]? with
-  | none => exact Includes.refl _
-  | some n =>
-    change Includes body (body ++ "\n\n" ++ _)
-    exact ((Includes.refl _).after _).after _
+  rcases ordinary leaf done with ⟨no,_⟩|⟨code,plans,ran,clean,production⟩
+  · simp [stepping] at no
+  · exact ⟨code,plans,ran,clean,production _ member⟩
 
 end ViveProofs.Diagnostics.Debug.Definition

@@ -222,7 +222,7 @@ theorem Captured.emitted (c : Captured files cfg) :
 theorem Captured.answer_iff (c : Captured files cfg) :
     (∃ fuel, c.main.execute fuel = observation value) ↔
       Answer c.source.selected.whole.meaning "main" policy #[none] mem 0 value.isSome value := by
-  simpa only [Answer,Specification.completed_iff c.source.selected.whole] using
+  simpa only [Answer, AnswerWith, Specification.completed_iff c.source.selected.whole] using
     c.main.answer_iff (value := value) (policy := policy) (mem := mem)
 
 end ViveProofs.Exports.Executable

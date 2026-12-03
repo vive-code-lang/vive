@@ -76,5 +76,36 @@ theorem product_offsets (minimum : Nat) (fields : List ObjectShape) :
   rw [layout]
   simp [offsets]
 
+/-- A typed view over one inline member or the elements of its fixed array. -/
+structure Projection where
+  path : List String
+  parent : ObjectShape
+  offset : Nat
+  count : Nat
+  layout : Layout
+  deriving Repr, Inhabited
+
+def projection (records : List Record) (outer elem : Ty) (path : List String) : Result Projection := do
+  let parent ← ofType records outer
+  let mut ty := outer
+  let mut shape := parent
+  let mut offset := 0
+  for field in path do
+    let .named name args := ty | throw s!"'{ty.spelling}' has no field '{field}'"
+    let some r := records.find? (·.name == name) | throw s!"unknown record '{name}'"
+    let fields := r.fieldsAt args
+    let some i := fields.findIdx? (·.name == field) | throw s!"'{name}' has no field '{field}'"
+    let .product _ items := shape | throw "expected a C record"
+    offset := offset + shape.layout.offsets[i]!
+    shape := items[i]!
+    ty := fields[i]!.ty
+  let count ← if ty == elem then pure 1 else do
+    let .array n t := ty | throw s!"expected a view of '{ty.spelling}'"
+    unless t == elem do throw s!"expected a view of '{t.spelling}'"
+    pure n
+  let layout := (← ofType records elem).layout
+  unless offset + count * layout.size ≤ parent.layout.size do throw "projection exceeds its record"
+  return ⟨path, parent, offset, count, layout⟩
+
 end ObjectShape
 end Vive.Core

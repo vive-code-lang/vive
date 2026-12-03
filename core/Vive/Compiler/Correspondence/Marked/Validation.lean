@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Ops
-import Vive.Compiler.Correspondence.Marked.Replies
+import Vive.Compiler.Correspondence.Marked.Retention
 import Vive.Compiler.Correspondence.Marked.Phase
 
 /-! Check the protocol against the executable instructions of a selected
@@ -126,7 +126,7 @@ private theorem Valid.release (site : q.code[pc]? = some (.step op yes no))
 
 private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types args []) yes no))
     (actuals : binds (Registers.actuals regs args) inputs)
-    (rest : ∀ bit, scope.possible name bit → Valid turn scope q (if bit then yes else no) (i+1) (regs.resume args i) facts (next bit)) :
+    (rest : ∀ bit, scope.possible name bit → Valid turn scope q (if bit then yes else no) (i+1) (regs.resume args i (scope.retains name args.length)) facts (next bit)) :
     Valid turn scope q pc i regs facts (.call (.procedure name) inputs next) := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, Operation.call.injEq]
@@ -144,7 +144,12 @@ private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types a
     obtain ⟨rfl, rfl⟩ := pre
     exact .call rfl ((agree.actuals args).fits actuals)
       (rest _ (by first | apply Scope.localReply admitted <;> assumption | apply Scope.nativeReply admitted <;> assumption)
-        admitted suffix (agree.resume reply args) known tail)
+        admitted suffix (agree.resume reply args (scope.retains name args.length) (by
+          intro j retained
+          first
+          | exact Scope.preserved admitted (by assumption) (by assumption) (by simpa using retained)
+          | rw [Scope.nativeUntracked admitted (by assumption) (by assumption)] at retained
+            contradiction)) known tail)
 
 private theorem Valid.free : Valid turn scope q pc i regs facts .free := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted _ _ _ _
@@ -197,7 +202,7 @@ private def checkCall (visit : Visit turn scope q) (index : Nat) (regs : Registe
   | .call expected inputs next =>
     if target : expected = .procedure name then
       if owned : binds (regs.actuals args) inputs then do
-        let after := regs.resume args index
+        let after := regs.resume args index (scope.retains name args.length)
         let valid ← branches (scope.possible name) fun b =>
           visit (if b then yes else no) (index+1) after facts (next b)
         return ⟨by subst expected; exact Valid.call site owned valid.down⟩

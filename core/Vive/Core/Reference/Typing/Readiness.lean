@@ -11,6 +11,8 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition
 
+variable {resources : Resources}
+
 def direct : Op → Bool
   | .call .. | .bank .. | .protocol .. | .choice | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => false
   | _ => true
@@ -113,7 +115,7 @@ theorem Realizes.runs (forms : RecordForms g.records) (sig : Signature g) (befor
     (types : HasOperands g op) (reads : Reads g f op) (plain : direct op) (text_ : TextRegions s mem op) :
     ∃ out, runOp policy s mem op = .ok out := by
   cases text : readsText op
-  · exact (before.facts (args := #[])).runs (ready forms sig types reads plain text)
+  · exact (before.forget.facts (args := #[])).runs (ready forms sig types reads plain text)
   · unfold readsText at text
     split at text <;> try contradiction
     exact before.textEq types reads text_

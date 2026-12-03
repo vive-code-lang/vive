@@ -35,10 +35,23 @@ def main():
         return out
 
     src = HERE / 'cancel.vive'
+    if args.mode == 'unmasked':
+        # Replay the original arm ordering of the historical counterexample.
+        historical = args.work / 'historical.vive'
+        historical.write_text(src.read_text().replace('parallel sibling | parked seed data',
+                                                      'parallel parked seed data | sibling'))
+        src = historical
     unit = args.work / 'cancel.c'
     unit.write_text(run('export', [args.native, 'export', src, 'cancel_root', 'vive_cancelled', '--trust-foreign-module', src]))
     if ('PTHREAD_CANCEL_DISABLE' in unit.read_text()) != (args.mode == 'protected'):
         raise RuntimeError('issuer does not match the requested cancellation policy')
+    if args.mode == 'protected':
+        copied = HERE / 'cancel-copy.vive'
+        copy_unit = args.work / 'copy.c'
+        copy_unit.write_text(run('export-copy', [args.native, 'export', copied, 'masked', 'vive_masked',
+                                                '--trust-foreign-module', copied]))
+        run('export-borrowed', [args.native, 'bind-rust', HERE / 'scalar-spawn.vive', args.work,
+                                'spawn_empty', 'vive_borrowed'])
     for profile, opts in [('normal', ['-O2']), ('sanitized', ['-O1', '-fsanitize=address,undefined', '-fno-sanitize-recover=all'])]:
         if args.mode == 'unmasked' and profile == 'sanitized':
             continue
@@ -50,6 +63,13 @@ def main():
             out = run(label, [exe, args.mode, who])
             (args.work / (label + '.out')).write_text(out)
             print(profile, out.strip(), flush=True)
+        if args.mode == 'protected':
+            other = args.work / (profile + '-wrappers')
+            run(profile + '-wrappers-link', [args.clang, '-std=c11', *opts, '-pthread', '-I', CORE / 'runtime',
+                '-I', args.work, copy_unit, HERE / 'mask_host.c', CORE / 'runtime/runtime.c',
+                '-Wl,--wrap=pthread_join', '-o', other])
+            run(profile + '-wrappers', [other])
+            print(profile, 'copied owner and borrowed join masked and prior states restored', flush=True)
 
 
 if __name__ == '__main__':

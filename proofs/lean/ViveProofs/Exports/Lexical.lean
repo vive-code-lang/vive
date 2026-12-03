@@ -55,7 +55,7 @@ theorem Artifact.lexical_iff (words : IntDomain.octet ∉ c.call.inputs)
   have arity : (xs.map intWord).length = c.call.inputs.length := by simp [bound.length]
   have len := arity.trans (input_arity c lex)
   rw [c.selected_iff (policy := {}) (m := {}) bound good dstReady, bind_words bound words, ←arity]
-  simp only [Answer, completed_iff_exec lex.selected]
+  simp only [Answer, AnswerWith, completed_iff_exec lex.selected]
   constructor
   · intro source
     obtain ⟨fuel,slots,ran,result⟩ := (lex.exec_iff (policy := {}) (mem := {}) len).mp source
