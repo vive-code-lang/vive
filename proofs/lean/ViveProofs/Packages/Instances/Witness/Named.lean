@@ -53,7 +53,7 @@ theorem named (plain : p.methods = []) (index : WorkerLookup.Exact p)
   have start : destination p root ∈ pool := by rw [direct plain]; exact closure.roots _ (by simp)
   rcases complete (inspectable closure issued) start with found | ⟨_,absent⟩
   · exact found
-  obtain ⟨d,names,why,loc⟩ := trace_name plain index issued denied (Path.root (root := root)) rfl
+  obtain ⟨d,names,why,loc⟩ := trace_name plain index issued denied (Walk.root (root := root)) rfl
   exact (absent d names why loc).elim
 
 theorem Located.lookup (loc : Located p r policy root d ps why) : (p.findProc? d.name).map (·.decl) = some d := by
