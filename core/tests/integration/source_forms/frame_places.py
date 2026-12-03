@@ -234,14 +234,24 @@ signature bad
   }
 end
 
-fn logical(val x:word) -> result:word
-/* The physical indentation belongs to a block comment.
+private fn adjust(edit x)
+/* The closing row also contains a live update.
+private fn adjust(garbage)
 import missing.vive
-*/
-  result = x
+  */ x +%= 3
+
+proc inferred in val x:word value?:word ok = value err =
+  set value x
+  call adjust value -> good bad
+good:
+  return ok
+bad:
+  return err
+end
 """)
-    for name in ('value', 'physical', 'generated', 'logical'):
+    for name in ('value', 'physical', 'generated'):
         run_cases(source, name, work, [(7, 7), (2**64 - 1, 2**64 - 1)])
+    run_cases(source, 'inferred', work, [(4, 7), (2**64 - 1, 2)])
 
 
 def generated_exchange(work):
