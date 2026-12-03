@@ -122,47 +122,50 @@ def sourceScheme (path : String) (document : Authoring.Document) (unit : ParsedM
   let source := "module " ++ unit.name.text ++ ";\n" ++ definition ++ "\n"
   return ⟨source,isolated,← Elaboration.checkScheme path isolated d⟩
 
+def Interface.collectImport (path : String) (m : Interface) (i : ImportDecl) : Result Interface := do
+  if let some prior := m.imports[i.alias.text]? then
+    if prior != i.path.text then failAt path i.alias.toSite "S_IMPORT" s!"ambiguous shared type qualifier {i.alias.text}"
+  return {m with imports := m.imports.insert i.alias.text i.path.text}
+
+/-- Numeric declarations in the same unit share a lazily indexed document. -/
+def Interface.collectDeclaration (source : ParsedModule) (path : String) (body : Bool) (sourceText : String)
+    (state : Interface × Option Authoring.Document) (d : Decl) : Result (Interface × Option Authoring.Document) := do
+  let (m,document) := state
+  match d.value with
+  | .implements .. | .projection .. => return state
+  | .function f =>
+    let m := m.noteProcedure d.name.text path d.name.toSite (!d.isPublic)
+    if body && !d.isPublic then return (m,document)
+    if !f.typeParameters.isEmpty then
+      unless body && !sourceText.isEmpty do
+        failAt path d.name.toSite "S_UNSUPPORTED" "a package scheme requires an authored Source definition"
+      if m.schemes.contains d.name.text || m.members.contains d.name.text ||
+          m.types.contains d.name.text || m.core.contains d.name.text || m.forwards.contains d.name.text then
+        failAt path d.name.toSite "S_DUPLICATE" "duplicate shared scheme declaration"
+      let doc := match document with
+        | some doc => doc
+        | none => Authoring.Document.ofString sourceText
+      let payload ← sourceScheme path doc source d
+      return ({m with schemes := m.schemes.insert d.name.text payload},some doc)
+    if !body && !(f.body matches .signature) then
+      failAt path d.name.toSite "S_SIGNATURE" "a package interface declares procedures without bodies"
+    if f.body matches .forwarding .. then
+      if m.members.contains d.name.text || m.forwards.contains d.name.text then
+        failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared declaration {d.name.text}"
+      return ({m with forwards := m.forwards.insert d.name.text d,order := m.order.push d.name.text},document)
+    let some result := f.result | failAt path d.name.toSite "S_SIGNATURE" "a shared procedure needs a result contract"
+    if f.params.any (·.type.isNone) then failAt path d.name.toSite "S_SIGNATURE" "a shared parameter requires an explicit type"
+    let m ← m.insertMember ⟨d.name,d.isPublic,f.params,result,f.effects.getD #[],f.exits⟩
+    return (m,document)
+  | _ =>
+    if m.types.contains d.name.text || m.schemes.contains d.name.text then failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared type {d.name.text}"
+    return ({m with types := m.types.insert d.name.text d},document)
+
 def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (body : Bool)
     (sourceText : String := "") : Result Interface := do
   if source.name.text != m.name then failAt path source.name.toSite "S_MODULE" s!"expected module {m.name}, found {source.name.text}"
-  let mut m := m
-  let mut document : Option Authoring.Document := none
-  for i in source.imports do
-    if let some prior := m.imports[i.alias.text]? then
-      if prior != i.path.text then failAt path i.alias.toSite "S_IMPORT" s!"ambiguous shared type qualifier {i.alias.text}"
-    m := {m with imports := m.imports.insert i.alias.text i.path.text}
-  for d in source.declarations do
-    match d.value with
-    | .implements .. | .projection .. => continue
-    | .function f =>
-      m := m.noteProcedure d.name.text path d.name.toSite (!d.isPublic)
-      if body && !d.isPublic then continue
-      if !f.typeParameters.isEmpty then
-        unless body && !sourceText.isEmpty do
-          failAt path d.name.toSite "S_UNSUPPORTED" "a package scheme requires an authored Source definition"
-        if m.schemes.contains d.name.text || m.members.contains d.name.text ||
-            m.types.contains d.name.text || m.core.contains d.name.text || m.forwards.contains d.name.text then
-          failAt path d.name.toSite "S_DUPLICATE" "duplicate shared scheme declaration"
-        let doc := match document with
-          | some doc => doc
-          | none => Authoring.Document.ofString sourceText
-        document := some doc
-        let payload <- sourceScheme path doc source d
-        m := {m with schemes := m.schemes.insert d.name.text payload}
-        continue
-      if !body && !(f.body matches .signature) then
-        failAt path d.name.toSite "S_SIGNATURE" "a package interface declares procedures without bodies"
-      if f.body matches .forwarding .. then
-        if m.members.contains d.name.text || m.forwards.contains d.name.text then
-          failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared declaration {d.name.text}"
-        m := {m with forwards := m.forwards.insert d.name.text d,order := m.order.push d.name.text}
-        continue
-      let some result := f.result | failAt path d.name.toSite "S_SIGNATURE" "a shared procedure needs a result contract"
-      if f.params.any (·.type.isNone) then failAt path d.name.toSite "S_SIGNATURE" "a shared parameter requires an explicit type"
-      m ← m.insertMember ⟨d.name,d.isPublic,f.params,result,f.effects.getD #[],f.exits⟩
-    | _ =>
-      if m.types.contains d.name.text || m.schemes.contains d.name.text then failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared type {d.name.text}"
-      m := {m with types := m.types.insert d.name.text d}
+  let m ← source.imports.foldlM (Interface.collectImport path) m
+  let (m,_) ← source.declarations.foldlM (Interface.collectDeclaration source path body sourceText) (m,none)
   return m
 
 def textToken (text : String) : Token := (Site.atPosition 0 0).token text

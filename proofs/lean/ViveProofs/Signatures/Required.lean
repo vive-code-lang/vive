@@ -59,7 +59,7 @@ private theorem collected (shape : Single unit d) (pass : m.collect unit m.path 
   · simp [Interface.collect, diff] at pass
     contradiction
   have same : unit.name.text = m.name := by simpa using diff
-  simp [Interface.collect, same, imports, decls, pub, kind, params] at pass
+  simp [Interface.collect, Interface.collectDeclaration, same, imports, decls, pub, kind, params] at pass
   split at pass <;> try contradiction
   split at pass <;> try contradiction
   rename_i fresh
