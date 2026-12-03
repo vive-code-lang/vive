@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Hosted.Contract
 import Vive.Core.Native.Transfers.Retention
+import Vive.Compiler.Optimization.Retention
 
 /-! The word provider induces the ordinary staged ABI. Its obligation
     to initialize the published cells implies the optimizer's complete
@@ -65,5 +66,29 @@ theorem supplies (cover : Covers registry p) (host : Supplies registry service) 
     rw [produced]
     have hostWrites := written (records := p.records) ok (host _ _ _ _ _ _ profile call)
     exact fun entry => hostWrites.ownership ok.2.1 (.start entry)
+
+/-- Provider.commit reconstructs retained inputs from the original
+    arguments on either exit, independently of the staged outputs. -/
+theorem commit_byValue : Vive.Compiler.Optimization.ByValue d args ok (Provider.commit d args stagedValues ok) := by
+  intro i h
+  have arg := (Bool.and_eq_true_iff.mp h).2
+  cases read : d.args[i]? with
+  | none => simp [read] at arg
+  | some slot =>
+    have facts : slot.live = true ∧ slot.ty.isScalar ∧ d.liveOnExit true slot ∧ d.liveOnExit false slot := by
+      simpa [read,Bool.and_assoc] using arg
+    obtain ⟨ix,rfl⟩ := List.getElem?_eq_some_iff.mp read
+    cases ok <;> simp [Provider.commit,ix,facts.1,facts.2.2.1,facts.2.2.2]
+
+theorem supplies_values (cover : Covers registry p) (host : Supplies registry service) :
+    Provider.Supplies p (oracle registry service) (Vive.Compiler.Optimization.Assumptions.byValue.grant p) := by
+  intro name q leaf found native args m st out state reply
+  refine ⟨supplies cover host name q leaf found native args m st out state reply,?_⟩
+  cases leaf <;> try contradiction
+  case external sym =>
+    obtain ⟨ps,r,profile,_,rfl⟩ := reply
+    obtain ⟨rfl,_⟩ := sees cover found native profile
+    rw [produced]
+    exact commit_byValue
 
 end ViveProofs.Renderer.Hosted
