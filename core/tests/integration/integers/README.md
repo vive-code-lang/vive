@@ -56,3 +56,18 @@ Each opcode starts with `int.` and takes the destination first. A binary operand
 | `eq`, `lt`, `le` | Compare equal-typed operands and produce a boolean. |
 
 Reference checks operations on mathematical integers. Generated C uses overflow builtins and stages each result until its domain check succeeds. The fixture compares selected cases across these implementations. C lowering and the host compiler sit outside the scheduler theorem. See the [Core arithmetic contract](../../../spec/SPEC.md#physical-values-and-arithmetic).
+
+## Check the rendered C statement
+
+Run the statement reader on the [integer fixture](kernels.vive) from `core/`.
+
+```sh
+lake build Vive.Core.Native.ScalarC.Emission
+lake env lean --run tests/integration/integers/Rendered.lean
+```
+
+For each selected checked integer instruction, the reader invokes the ordinary emitter and parses its complete C statement, including the jumps. The [validation theorem](../../../../proofs/lean/ViveProofs/Renderer.lean) applies when the parsed code matches the required operations. Given a typed Core frame, corresponding input objects and a writable destination, executing the text in the scalar C model reaches the same successor as Reference. Refusal preserves the entire outer store. Success changes the destination, which can itself be an input. Preserving other live slots requires their addresses to be distinct from that destination. The [test](Rendered.lean) also changes the signed division guard and checks that the validator rejects the altered C.
+
+The [parser](../../../Vive/C/Scalar/Parser.lean) consumes one statement fragment. Its [integer semantics](../../../Vive/C/Scalar/Values.lean) uses a 32-bit `int`, exact-width types, two’s-complement narrowing, arithmetic signed right shift and signed `__int128`. It applies integer promotions and usual arithmetic conversions, including to both result types of a conditional. Undefined arithmetic has no result. The [store semantics](../../../Vive/C/Scalar/Execution.lean) tracks initialized objects and gives block locals separate storage. The native overflow builtins write the converted result before returning their flag. [C11 draft, §§6.3.1, 6.5 and 6.8](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf), [GCC integer implementation](https://gcc.gnu.org/onlinedocs/gcc/Integers-implementation.html), [GCC overflow builtins](https://gcc.gnu.org/onlinedocs/gcc/Integer-Overflow-Builtins.html), [Clang checked arithmetic](https://clang.llvm.org/docs/LanguageExtensions.html#checked-arithmetic-builtins)
+
+The C frontend’s interpretation of the admitted syntax and standard macros, pointer validity, `restrict`, and the target compiler and runtime are assumptions. The statement theorem stops at its outgoing label. The surrounding function, export adapter and optimized machine code have separate obligations.
