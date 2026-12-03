@@ -28,8 +28,7 @@ private theorem no_word {cs : List Char} (h : Unicode.Word {} src (c::cs) rest) 
   subst c
   cases h with | char no _ => exact no ⟨rfl,.inr ⟨rfl,.inr (.inl rfl)⟩⟩
 
-theorem lexical (h : Unicode.Sentence chars ws) (name : String) : hiddenName name ∉ ws := by
-  obtain ⟨tail,form⟩ := starts name
+private theorem excluded (h : Unicode.Sentence chars ws) (form : w.toList = '(' :: 'p' :: tail) : w ∉ ws := by
   induction h with
   | eof | comment => simp
   | gap _ _ ih => exact ih
@@ -45,6 +44,18 @@ theorem lexical (h : Unicode.Sentence chars ws) (name : String) : hiddenName nam
     intro eq
     rw [eq] at form
     exact no_word raw (List.cons.inj form).1
+
+theorem lexical (h : Unicode.Sentence chars ws) (name : String) : hiddenName name ∉ ws := by
+  obtain ⟨tail,form⟩ := starts name
+  exact excluded h form
+
+theorem lexical_key (h : Unicode.Sentence chars ws) (mem : w ∈ ws) (name : String) : fieldName w ≠ hiddenName name := by
+  intro bad
+  obtain ⟨tail,form⟩ := starts name
+  have whole := List.takeWhile_append_dropWhile (l := w.toList) (p := (· != ':'))
+  change (fieldName w).toList ++ _ = w.toList at whole
+  rw [bad,form] at whole
+  exact excluded h whole.symm mem
 
 theorem unspellable (source name : String) : hiddenName name ∉ Vive.Source.tokens source :=
   lexical ((Unicode.tokens_iff source).mp rfl) name
@@ -85,4 +96,3 @@ theorem inaccessible (schemas : Collection ms fs) (frame : f ∈ fs)
   · rfl
 
 end ViveProofs.CoreSyntax.Schemas.Groups
-

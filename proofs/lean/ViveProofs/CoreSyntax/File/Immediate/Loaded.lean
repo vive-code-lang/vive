@@ -52,26 +52,39 @@ private theorem Published.identity (p : Published types line d) (empty : types.i
 private theorem originalSite (src : Site env text file rows d r) (empty : env.isEmpty) : Site {} text file rows d r :=
   ⟨src.index,src.position,src.produced.identity empty⟩
 
-private theorem parsed (fmt : standalone text) (imports : originalImports files path)
-    (read : Captured.parseAt files path text = .ok m) (mem : d ∈ m.declarations.toList) (single : ¬Block d) :
-    ∃ r, Here text (some path) d r := by
+/-- Recover the exact declaration array of the original physical
+    reader, along with its prepared source and its nominal scope. -/
+theorem original_reader (fmt : originalFile files path text) (read : files.moduleAt path text = .ok m) :
+    ∃ imports prep raw, direct text ∧ Original prep ∧ (scope (some path) imports prep).calls.nominals.isEmpty ∧
+      Vive.Source.parseCore text (some path) imports prep = .ok raw ∧ m.declarations = raw.declarations := by
+  simp only [originalFile,Bool.and_eq_true,Option.isNone_iff_eq_none] at fmt
+  obtain ⟨⟨⟨⟨format,noFrame⟩,noBrace⟩,names⟩,imports⟩ := fmt
+  obtain ⟨source,parsed,rfl⟩ := Captured.moduleAt_linked ⟨noFrame,noBrace⟩ read
+  have ds : (Captured.relink files path source).declarations = source.declarations := by simp [Captured.relink,names]
+  have physical := (Bool.and_eq_true_iff.mp format).2
   unfold originalImports at imports
-  unfold Captured.parseAt at read
-  cases h : files.frameImports[path]? <;> rw [h] at read imports
-  · exact here fmt read mem single
+  unfold Captured.parseAt at parsed
+  cases h : files.frameImports[path]? <;> rw [h] at parsed imports
+  · rw [parse_standalone format] at parsed
+    exact ⟨{},none,_,physical,Original.none,rfl,parsed,ds⟩
   · obtain ⟨raw,empty⟩ := Bool.and_eq_true_iff.mp imports
-    obtain ⟨rows,stop,doc⟩ := Document.exists text
-    have direct_ := (Bool.and_eq_true_iff.mp fmt).2
-    obtain ⟨r,pos⟩ := site direct_ (original_cache raw) doc read mem single
-    exact ⟨r,rows,stop,doc,originalSite pos empty⟩
+    exact ⟨_,_,_,physical,original_cache raw,empty,parsed,ds⟩
 
 theorem loaded (fmt : originalFile files path text) (read : files.moduleAt path text = .ok m)
     (mem : d ∈ m.declarations.toList) (single : ¬Block d) : ∃ r, Here text (some path) d r := by
-  simp only [originalFile,Bool.and_eq_true,Option.isNone_iff_eq_none] at fmt
-  obtain ⟨⟨⟨⟨format,noFrame⟩,noBrace⟩,names⟩,imports⟩ := fmt
-  obtain ⟨src,lex,rfl⟩ := Captured.moduleAt_linked ⟨noFrame,noBrace⟩ read
-  simp only [Captured.relink,names,Option.elim_none] at mem
-  exact parsed format imports lex mem single
+  obtain ⟨_,_,_,physical,cache,empty,parsed,decls⟩ := original_reader fmt read
+  obtain ⟨rows,stop,doc⟩ := Document.exists text
+  obtain ⟨r,pos⟩ := site physical cache doc parsed (decls ▸ mem) single
+  exact ⟨r,rows,stop,doc,originalSite pos empty⟩
+
+theorem loaded_procedure (fmt : originalFile files path text) (read : files.moduleAt path text = .ok m)
+    (mem : d ∈ m.declarations.toList) (kind : ProcedureBlock d) :
+    ∃ rows stop, Document text rows stop ∧ File.Site (some path) rows d := by
+  obtain ⟨_,_,_,physical,cache,empty,parsed,decls⟩ := original_reader fmt read
+  obtain ⟨rows,stop,doc,d₀,src,eq⟩ := procedure_named physical cache parsed (decls ▸ mem) kind
+  rw [noSubstitution empty] at eq
+  simp only [TypeNames.coreBody,Id.run,empty,if_true] at eq
+  exact ⟨rows,stop,doc,eq ▸ src⟩
 
 theorem Here.index (h : Here text file d r) : (Vive.Source.Rows.all text)[d.header.number-1]? = some r := by
   obtain ⟨_,_,doc,site⟩ := h
