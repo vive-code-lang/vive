@@ -34,21 +34,12 @@ private theorem direct_primitive (one : direct op) : primitive op := by
   unfold primitive
   split <;> first | contradiction | rfl
 
-private theorem LinkedBody.unrooted (h : LinkedBody q) (one : direct op) {pc : Nat}
-    (fetch : q.code[pc]? = some (.step op y n)) : Unrooted q.decl := by
-  have op_ := h.2.2 _ _ _ _ fetch
-  simp only [linkedOp,direct_primitive one,Bool.not_true,Bool.false_or,Bool.and_eq_true,decide_eq_true_eq] at op_
-  exact op_.1.1
-
-private theorem LinkedBody.promoted (h : LinkedBody q) (made : Issued q c t) (r : ReadMap) {pc : Nat}
-    (fetch : q.code[pc]? = some (.step (r.operation op) y n)) : Check.Flow.promote c (.step op y n) row = row := by
-  have op_ := h.2.2 _ _ _ _ fetch
-  by_cases prim : primitive op
-  · simp only [linkedOp,primitive_eq,prim,Bool.not_true,Bool.false_or,Bool.and_eq_true,decide_eq_true_eq] at op_
-    exact op_.1.1.promoted made
-  unfold primitive at prim
-  split at prim <;> try contradiction
-  simp [Check.Flow.promote,Check.Flow.retireWindows,pure,bind,Id.run]
+private theorem LinkedBody.backing (h : LinkedBody q) (made : Issued q c t) (r : ReadMap) (one : direct op) {pc : Nat}
+    (fetch : q.code[pc]? = some (.step (r.operation op) y n)) : Allocated.Backing c.scope (env p q.decl plan) op := by
+  have ready := h.write ((primitive_eq r op).trans (direct_primitive one)) fetch
+  rcases ready.2.2.2 with roots | creation
+  · exact .inl roots.locals
+  exact .inr ⟨made.parents h.1,(direct_map r op).symm.trans creation.1,(backed_map r op) ▸ creation.backed⟩
 
 def LocalAt (g : Env) (q : CheckedProc) (labels : Flow.AtPC) :=
   ∀ pc point ins, labels pc = some point → q.code[pc]? = some ins → Local g point ins
@@ -72,7 +63,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   obtain ⟨raw,r,source,map_⟩ := homes.projection formed places tracking made links best here fetch
   have checked := made.recorded.inspection here source
   have selected : q.code[pc]? = some (.step (r.operation raw) y n) := by rw [map_.selected]; exact fetch
-  rw [formed.1.promoted made r selected] at checked
+  rw [(formed.1.stationary selected).promoted made] at checked
   obtain ⟨out,ran⟩ := checked.accepted
   rw [legal_holders made.recorded.trace.configured (made.form_iff.mp legal)] at ran
   refine .step types ?_
@@ -82,8 +73,8 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   rw [←map_.selected] at types guards ticket sep frame ⊢
   have valid : raw ≠ .bank .cleanup := by intro e; rw [e] at frame; exact frame.1 rfl
   rcases modes valid with simple_ | ⟨name,ts,args,windows,rfl⟩
-  · have roots := formed.1.unrooted ((Allocated.direct_eq r raw).trans simple_) selected
-    exact Allocated.direct_reads r simple_ map_.output ticket map_.slots map_.words (made.unplaced places) roots.locals
+  · have roots := formed.1.backing (p:=p) (plan:=plan) made r simple_ selected
+    exact Allocated.direct_reads r simple_ map_.output ticket map_.slots map_.words (made.unplaced places) roots
       (made.reuse legal) legal.1 made.ty types guards sep ran
   exact Allocated.call_reads links made formed.1.1 legal r map_.slots map_.words types guards sep ran
 
@@ -108,4 +99,5 @@ theorem files_instructions (src : Vive.Compiler.fromFiles files configure = .ok 
   (files_published src).instructions mem impl syntax_
 
 end ViveProofs.Typing.Producer
+
 
