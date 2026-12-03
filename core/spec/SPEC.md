@@ -992,7 +992,7 @@ storage-type = integer-type | "bool" | "f32" | "f64"
              | "word" | "owner" | "span" | "bytes" | "mutbytes"
              | NAME, [ "<", storage-type, { ",", storage-type }, ">" ]
              | "buffer<", storage-type, ">" | "slots<", storage-type, ">"
-             | "ref<", storage-type, ">" | "slice<", storage-type, ">" ;
+             | "ref<", storage-type, ">" | "slice<", storage-type, ">" | "slice.", storage-type ;
 typed-slot = NAME, [ "?" ], ":", storage-type, [ slot-origins ] ;
 slot-origins = "@", NAME, { "|", NAME } | "@", NAME, "&", NAME ;
 storage-record = [ "private" ], [ "mobile" ], "record", GENERIC-NAME, record-layout,
@@ -1029,7 +1029,7 @@ storage-map = [ "private" ], "map", NAME,
 storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
 ```
 
-`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Declaration parser](../Vive/Frontend.lean)
+`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Declaration parser](../Vive/Frontend.lean)
 
 A shared reference or typed-slice result slot can append `@origin` or `@left|right` to its type. The origin names and their lifetime obligations are checked under [VC-005](#vc-005).
 

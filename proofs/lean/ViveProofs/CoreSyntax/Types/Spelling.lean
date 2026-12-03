@@ -54,24 +54,41 @@ private theorem Constructor.compact (h : Constructor chars name) : String.mk (sq
   _ = Text.compact name := congrArg Text.compact h.2.1.symm
   _ = name := packed_name h.2.2
 
-private theorem Head.spell (h : Head chars n xs) (ordinary : '.' ∉ chars) :
-    String.mk (squeeze chars) = applied n (xs.map compact) := by
+def Dotted (source name : String) (xs : List String) :=
+  ∃ child, name = "slice" ∧ xs = [child] ∧ source = "slice." ++ compact child
+
+private theorem Head.spelling (h : Head chars n xs) :
+    String.mk (squeeze chars) = applied n (xs.map compact) ∨
+      '.' ∈ chars ∧ Dotted (String.mk (squeeze chars)) n xs := by
   cases h with
-  | slice => simp at ordinary
-  | atom _ valid => exact valid.compact
+  | @slice tail =>
+    refine .inr ⟨by simp, String.mk tail, rfl, rfl, ?_⟩
+    rw [Text.squeeze_append]
+    rfl
+  | atom _ valid => exact .inl valid.compact
   | app _ valid args =>
+    apply Or.inl
     simp only [applied,List.isEmpty_iff,List.map_eq_nil_iff,args.nonempty,if_false]
     rw [← valid.compact,args.join]
     simp only [List.nil_append,Text.squeeze_append,packed_cons (c := '<') rfl,packed_cons (c := '>') rfl]
     apply String.ext
     simp [String.data_append,squeeze]
 
-/-- With angle-bracket spelling throughout (no dotted slice shorthand),
-    compacting the source gives the head and its compacted children. -/
+theorem Application.spelling (h : Application src n xs) :
+    compact src = applied n (xs.map compact) ∨ '.' ∈ src.toList ∧ Dotted (compact src) n xs := by
+  have p := Head.spelling h
+  rw [Text.squeeze_strip] at p
+  rcases p with plain | ⟨dot,short⟩
+  · exact .inl plain
+  · exact .inr ⟨Text.mem_strip dot,short⟩
+
 theorem Application.spell (h : Application src n xs) (ordinary : '.' ∉ src.toList) :
-    compact src = applied n (xs.map compact) := by
-  rw [← Head.spell h (fun m => ordinary (Text.mem_strip m)),Text.squeeze_strip]
-  rfl
+    compact src = applied n (xs.map compact) :=
+  h.spelling.resolve_right (fun dot => ordinary dot.1)
+
+theorem Application.explicit (h : Application src n xs) (other : n ≠ "slice") :
+    compact src = applied n (xs.map compact) :=
+  h.spelling.resolve_right (fun ⟨_,_,name,_⟩ => other name)
 
 private theorem Trimmed.fromSource (h : Trimmed raw val) (c : Char) (m : c ∈ val.toList) : c ∈ raw := by
   rw [h.1] at m

@@ -224,9 +224,9 @@ and `Ebnf.control_included` give derivations of the shown instruction
 forms with ordinary names. `Ebnf.edges_iff`, `Ebnf.storage_edges_iff`,
 `Ebnf.provider_mode_iff` and `Ebnf.table_width_iff` relate the reference
 alternatives to their concrete representations. `Ebnf.source_type` and
-`Ebnf.typed_slot` derive every accepted angle-bracket spelling with
-whitespace removed. `Ebnf.rendered_type` covers all canonicalized
-types, including dotted slice inputs. `Ebnf.signed_bound_iff` and
+`Ebnf.typed_slot` derive every accepted spelling with whitespace
+removed, including dotted slice constructors at any depth.
+`Ebnf.rendered_type` covers all canonicalized types. `Ebnf.signed_bound_iff` and
 `Ebnf.integer_type_iff` give exact equivalence for numeric terminals.
 
 `Physical.Nominal.header_iff` covers record, resource, variant, host
