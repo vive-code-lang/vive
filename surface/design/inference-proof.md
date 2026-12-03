@@ -454,6 +454,18 @@ identifies the original declaration at the end of the chain whose effect
 tokens reach the alias. This includes the distinction between omission
 and `!{}`. The function still calls its immediate target.
 
+For each successfully collected package unit, `Collection.collected`
+identifies every new procedure header and forwarding request in source
+order, their fresh keys, and the exact resulting lookups. Body units
+contribute public concrete declarations. Interface units contribute
+typed signatures, including private signatures. Numeric definitions
+occupy their own scheme table. `Collection.query_authored` follows an
+authored public procedure through successful logical export closure
+and a matching compact query over its published header.
+`query_forward` identifies the public terminal that supplies a
+forwarding declaration’s effects. [Source collection](../../proofs/lean/ViveProofs/Effects/Package/Collection.lean) ·
+[Authored query](../../proofs/lean/ViveProofs/Effects/Package/Authored.lean)
+
 The logical package resolver carries a token array in each member
 signature. `Package.member_name_iff` proves that its physical keys
 identify the full package, module and procedure names, including
