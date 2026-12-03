@@ -1,7 +1,7 @@
 source = "benchmarks/cases/ports/ffmpeg/audio/wavpack/flags.vive"
 procedure = "residual_flags"
 description = "Read 16 little-endian residual flags at varying bit offsets with the WavPack decoder's literal-width call."
-evidence = "ports/ffmpeg/wavpack/decoder/residual.vive (wv_tail, wv_midpoint, decode_channel), core/std/bit_reader_le.vive, Vive issues #33 and #35. See benchmarks/cases/ports/ffmpeg/audio/wavpack/README.md."
+evidence = "benchmarks/cases/ports/ffmpeg/audio/wavpack/README.md"
 
 [[cases]]
 name = "wavpack-sign"

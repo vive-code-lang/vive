@@ -1,7 +1,15 @@
 # FFmpeg swscale bands
 
-From the repository root, run `./benchmarks/bench check swscale-planar-yuv420-rgb0` to check this workload or `./benchmarks/bench run swscale-planar-yuv420-rgb0` to time it. Maintained shapes: `swscale-planar-yuv420-rgb0`. Additional catalog shapes are selectable by explicit name; use `./benchmarks/bench list '*'` to find them.
+`band.hpp` drives the three planar conversion cases. The case manifest stages one `.input` and one `.stock` file under each shape’s name. The driver reads them before timing, calls the selected implementation with caller-owned storage, and compares its output with the stock FFmpeg 8.1.1 capture. [Band driver](band.hpp) · [Fixture mapping](../video_swscale_planar/case.toml) · [Selectors and commands](../video_swscale_planar/README.md)
 
-The native rows use tightly packed caller-owned views. Their `.input` files come from the historical seeded input generators and their `.stock` files contain complete active pixels from FFmpeg 8.1.1. The driver checks every output byte, extent and tail guard, then exercises short frames, overlap, an invalid operation and a null result slot before timing. All arms reuse the same frame storage. [Packed corpus](../../../../../../ports/ffmpeg/swscale/check.py) · [Point corpus](../../../../../../ports/ffmpeg/swscale/nearest_check.py) · [Geometry corpus](../../../../../../ports/ffmpeg/swscale/geometry_bench.py) · [Planar corpus](../../../../../../ports/ffmpeg/swscale/planar_check.py)
+## What a successful check establishes
 
-`replay.py` links the original C AVFrame callers to a prepared FFmpeg 8.1.1 static build. Set `NATIVE_C` and `VIVE_FFMPEG_BUILD` when the compiler and build live outside their default locations. `VIVE_FFMPEG` can identify a separate 8.1.1 rawvideo CLI. `--blocks 0` verifies output without recording time. A positive block count records elapsed nanoseconds and the number of calls for every arm. [Linked replay](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/cases/ports/ffmpeg/swscale/video_swscale_common/replay.py) · [Packed caller](../../../../../../ports/ffmpeg/swscale/compare.c) · [Geometry caller](../../../../../../ports/ffmpeg/swscale/geometry_native.c) · [Planar caller](../../../../../../ports/ffmpeg/swscale/planar_frame.c)
+- With eight extra destination bytes, the conversion returns the captured length, matches every active byte and preserves the guard bytes.
+- A source or destination one byte short, an invalid conversion mode or a null length slot causes refusal. The driver checks that the destination and length sentinel survive those calls.
+- Overlapping source and destination views cause refusal with the original bytes and length sentinel intact.
+
+During timing the driver passes the exact destination capacity, reuses both buffers and adds the return status, length and one sampled output byte to the checksum. Each conversion produces 192 pixels. [Native timing loop](../../../../../native/bench.hpp)
+
+## Trace the stock capture
+
+The original linked replay compared stock conversions using reused and fresh contexts with the Vive conversion through a C `AVFrame` caller. Its `planar` mode checks the 16 × 12 input and output files against the linked FFmpeg build. The replay script and its setup live in the frozen checkout. The 96 × 2 direct conversion has a separate capture recipe in the case guide. [Frozen replay](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/cases/ports/ffmpeg/swscale/video_swscale_common/replay.py) · [Full-frame caller](../../../../../../ports/ffmpeg/swscale/planar_frame.c) · [Direct capture](../video_swscale_planar/README.md#reproduce-the-direct-capture)

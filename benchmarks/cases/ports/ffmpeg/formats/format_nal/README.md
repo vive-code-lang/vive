@@ -1,5 +1,20 @@
 # H.264/HEVC NAL framing
 
-From the repository root, run `./benchmarks/bench check h264-nal-plan-escaped` to check this workload or `./benchmarks/bench run h264-nal-plan-escaped` to time it. Maintained shapes: `h264-nal-plan-escaped`. Additional catalog shapes are selectable by explicit name; use `./benchmarks/bench list '*'` to find them.
+`h264_nal_plan` scans one network abstraction layer (NAL) unit and returns two byte counts in one word. The low 32 bits give the raw extent up to the next boundary. The high 32 bits give the length of the raw byte sequence payload (RBSP) after removing emulation-prevention bytes. The runner reports nanoseconds per NAL for the scan and the driver checksum. [Planner](../../../../../../ports/ffmpeg/h264_nal.vive) · [Boundary scanner](../../../../../../ports/ffmpeg/h26x/annexb.vive)
 
-The three shapes match the original extraction workload: 24 clean bytes, 8,192 clean bytes, or 8,192 bytes with 40 leading emulation-prevention sequences. Clean filler varies within the original 5–255 range. The planner returns both raw bytes consumed and decoded RBSP length. The historical timer also covered the borrow/copy decision, optional unescaping and bit-length calculation. [Caller shapes](../../../../../../ports/ffmpeg/h264_nal_check.py) · [Original timing and scope](../../../../../../ports/ffmpeg/h264_nal.md)
+From the repository root, check all three inputs or time the escaped input in the default suite. [Suite setup and comparisons](../../../../../README.md)
+
+```sh
+./benchmarks/bench check 'h264-nal-plan-*'
+./benchmarks/bench run h264-nal-plan-escaped
+```
+
+| Selector | Input | Raw bytes consumed | RBSP bytes |
+| --- | --- | ---: | ---: |
+| `h264-nal-plan-short` | Clean bytes starting with header `67` (hex) | 24 | 24 |
+| `h264-nal-plan-clean` | Clean bytes | 8,192 | 8,192 |
+| `h264-nal-plan-escaped` | 40 repetitions of `00 00 03 00` followed by clean bytes | 8,192 | 8,152 |
+
+Compare the two long inputs to isolate the extra work at escapes while holding the raw length fixed. The driver generates eight buffers for each shape, varies the clean bytes from 5 to 255 using the sample seed, checks both lengths, then cycles through the buffers. Four short checks exercise a start code, the behavior of `00 00 02` before and after an escape, and a literal `03` following an escape. [Selectors](case.toml) · [Fixtures and expected lengths](workload.cpp) · [Timing loop](../format_shared/corpus.hpp)
+
+For changes to borrowing, copying, unescaping or bit-length calculation, use the registered FFmpeg extraction test. Its timer covers those operations together with the planner. [Extraction guide and original measurements](../../../../../../ports/ffmpeg/h264_nal.md) · [FFmpeg test driver](../../../../../../ports/ffmpeg/h264_nal_check.py)

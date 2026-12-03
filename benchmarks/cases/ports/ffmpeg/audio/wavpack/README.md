@@ -1,18 +1,27 @@
 # WavPack residual flags
 
-From the repository root, run `./benchmarks/bench check wavpack-sign` to check this workload or `./benchmarks/bench run wavpack-sign` to time it. Maintained shapes: `wavpack-sign`.
+`wavpack-sign` measures the cost of reading individual bits at positions recorded during WavPack decoding. Each native call reads 16 flags, least significant bit first within each byte. The reported nanoseconds per bit include advancing the cursor between reads, packing the flags and computing the driver checksum. [Case definition](case.toml) · [Vive procedure](flags.vive) · [Bit reader](../../../../../../core/std/bit_reader_le.vive)
 
-`wavpack-sign` replays the literal `call bits_read_le data pos 1 …` shared by three decoder sites. `wv_tail` appends a bit to a truncated binary code, `wv_midpoint` selects a half-interval in hybrid mode, and `decode_channel` reads the residual sign. The probe imports the production little-endian reader. [Decoder source](../../../../../../ports/ffmpeg/wavpack/decoder/residual.vive) · [Reader source](../../../../../../core/std/bit_reader_le.vive)
+From the repository root, use `check` to compare all implementations against the recorded positions and `run` to time complete batches. [Suite setup and comparisons](../../../../../README.md)
 
-The saved one-bit-reader experiment at `5e9f4a6d` compared full programs with parent `9eaab149`. Its retained 960-observation log reported 2.9–3.0% less stereo CPU and 1.3–1.5% less hybrid CPU. Release lossy-float CPU rose 0.36% at the median. Hybrid still used 28.7–28.9% more CPU than stock Clang. Those measurements motivate isolating the read here. [One-bit experiment](https://github.com/vive-code-lang/vive/issues/33) · [Hybrid decode gap](https://github.com/vive-code-lang/vive/issues/35)
+```sh
+./benchmarks/bench check wavpack-sign
+./benchmarks/bench run wavpack-sign
+```
 
-| Captured mono block | Residual bytes | Tail | Midpoint | Sign |
-|---|---:|---:|---:|---:|
+## Where the bits come from
+
+Three operations use the same one-bit read. `tail` extends a truncated binary code, `wv_midpoint` chooses a half-interval during hybrid decoding, and `decode_channel` reads the sign. The driver stores the residual bytes and a bitmap marking the cursor just before each read in two 256-sample mono clips at 8 kHz. [Decoder](../../../../../../ports/ffmpeg/wavpack/decoder/residual.vive) · [Fixture and driver](workload.cpp)
+
+| Encoder and mode | Residual bytes | Tail reads | Midpoint reads | Sign reads |
+| --- | ---: | ---: | ---: | ---: |
 | FFmpeg 8.1.1, lossless 16-bit | 200 | 167 | 0 | 256 |
 | WavPack 5.9.0, hybrid 24-bit at 4 bits/sample | 136 | 0 | 521 | 256 |
 
-Both clips contain 256 mono samples at 8 kHz. For sample index `i` starting at zero, the lossless PCM is `x = (11*i + i*i % 17) % 63 - 31`. The hybrid PCM is `123457*x + (1234*i) % 7919`. The fixture stores each block’s residual payload and a bitmap of cursors observed immediately before the three calls in the decoder at `36e7c6ac`. The traced and original decoders agreed on every sample, cursor, terminal status and all 68 bytes of channel state after each call. Across both streams the reads cover all eight intra-byte positions. The final group of each stream overlaps its predecessor so every captured read appears.
+The 423 lossless reads and 777 hybrid reads produce 27 and 49 batches respectively. The last batch for each clip overlaps the preceding batch to include the final reads. The driver shuffles the batches using the sample seed.
 
-Each native call replays 16 positions, packing every returned bit behind a leading one. The leading one preserves prefix length when initial bits are zero. A read refusal publishes the completed prefix and the cursor of the failed read. A separate status word makes that refusal observable through Core’s success-only scalar export. Vive, C++ and Rust receive valid, disjoint ABI arguments and do the same packing and cursor updates.
+## How the check catches a cursor error
 
-Before timing, the driver checks each of the 76 batches at every byte-length truncation against the original absolute positions. Five additional controls exercise an empty view, the last bit of a one-byte view, and starts at or beyond the end. Timing uses complete batches in a seeded shuffled order. The reported time per bit includes one sixteenth of the native call, gap decoding and output packing. Full residual reconstruction and FFmpeg frame processing have separate costs.
+The kernel gets a starting position and 15 four-bit gaps. The driver computes the expected bits directly from their absolute positions in the bitmap. It checks each batch at every input length from zero to the full payload, plus five cases covering an empty view, the last bit and cursors at or beyond the end. On a short input the procedure returns `complete = 0`, the packed prefix and the cursor of the failed read. A leading one in the packed word distinguishes an empty prefix from one or more zero bits.
+
+For the PCM generation formulas, decoder revision and trace validation, see the [original capture notes](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/cases/ports/ffmpeg/audio/wavpack/README.md). For the effect on full decoder CPU time, see the [one-bit reader experiment](https://github.com/vive-code-lang/vive/issues/33) and the [hybrid decode comparison](https://github.com/vive-code-lang/vive/issues/35).

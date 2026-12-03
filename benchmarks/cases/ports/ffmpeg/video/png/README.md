@@ -1,9 +1,23 @@
 # PNG scanline reconstruction
 
-From the repository root, run `./benchmarks/bench check png-paeth` to check this workload or `./benchmarks/bench run png-paeth` to time it. Maintained shapes: `png-paeth`. Additional catalog shapes are selectable by explicit name; use `./benchmarks/bench list '*'` to find them.
+Each call to `png_unfilter` rebuilds one 512-pixel RGBA8 row from its residual bytes and the decoded row above it. The runner reports ns per reconstructed byte, with 2,048 bytes per call. The clock includes argument checks, reconstruction, checking the returned length and sampling a byte for the checksum. The driver prepares all buffers and residuals before timing. [Case definition](case.toml) · [Row procedure](../../../../../../ports/ffmpeg/png.vive) · [Driver](workload.cpp)
 
-Each call to `png_unfilter` reconstructs one 512-pixel RGBA8 scanline into caller-owned storage. The input is the repeating-color 512 × 384 image from the packed PNG profile. Its four-color palette changes every 48 columns and nine rows. The filter rotates with `y % 5`, giving 77 Up rows and 76 Paeth rows. Each trial cycles through its filter's complete set from a seed-selected starting row. [Pixel generator](../../../../../../ports/ffmpeg/upstream/qoi_timing.py) · [Frame and filter generator](../../../../../../ports/ffmpeg/upstream/png_timing.py) · [Historical row harness](../../../../../../ports/ffmpeg/upstream/png_profile.c).
+| Selector | Predictor | Timed rows |
+| --- | --- | --- |
+| `png-paeth` (suite default) | Chooses the left, upper or upper-left byte closest to the prediction `left + up − upper_left`. The next pixel depends on the previous reconstructed pixel in the same channel. | 76 |
+| `png-up` | Adds each residual to the byte above it, modulo 256. The byte additions are independent. | 77 |
 
-Before timing, each arm reconstructs all 384 rows in order and checks every output byte against the unfiltered palette image. Additional cases exercise first rows, partial pixels, all five filters, the six supported pixel widths, Paeth ties, read-only aliases, and refusal without changing output storage. C++ and Rust use the public pointer, length and count ABI. Both fuse Up into one byte-add loop and process the independent Paeth channels together for four- and eight-byte pixels. [Vive procedure](../../../../../../ports/ffmpeg/png.vive) · [Historical direct checks](../../../../../../ports/ffmpeg/png_check.py).
+From the repository root, check both filters and time Paeth. See the [suite guide](../../../../../README.md) for toolchains and revision comparisons.
 
-Timing includes the native call, its admission checks, 2,048 reconstructed bytes, a count check and one output byte for the checksum. Allocation, residual encoding, full-output comparison, zlib, packet handling and Adam7 passes are outside the timer. The earlier stock FFmpeg comparisons also covered a separate noisy-reference image and architecture-specific FFmpeg DSP. [Packed profile](../../../../../../ports/ffmpeg/results/png/packed/README.md) · [Per-filter medians](../../../../../../ports/ffmpeg/results/png/packed/rows/summary.tsv) · [Recorded row counts and dispatch](../../../../../../ports/ffmpeg/results/png/packed/rows/controls.json).
+```sh
+./benchmarks/bench check png-up png-paeth
+./benchmarks/bench run png-paeth
+```
+
+## How the driver checks a row
+
+The driver draws a 512 × 384 image of four colors in 48 × 9 tiles. It encodes the five PNG filters in rotation (`y % 5`), decodes all 384 rows in order and compares every byte with the original image. A timed batch cycles through rows of its selected filter from a seeded starting point. The C++ and Rust controls process independent color channels together for Paeth on four- and eight-byte pixels. [C++ control](baseline.cpp) · [Rust control](baseline.rs)
+
+Separate checks cover the first row, partial pixels, all five filters, pixel widths of 1, 2, 3, 4, 6 and 8 bytes, Paeth ties, and aliased read-only inputs. Invalid calls must preserve the caller’s buffers and length slot. [Row checks](workload.cpp) · [Port checks](../../../../../../ports/ffmpeg/png_check.py)
+
+The original packed profile also measured stock FFmpeg on a noisy image with architecture-specific dispatch. Use that study for decoder context. This row clock excludes packet handling, zlib and Adam7 passes. [Original generator](../../../../../../ports/ffmpeg/upstream/png_timing.py) · [Packed profile](../../../../../../ports/ffmpeg/results/png/packed/README.md) · [Per-filter medians](../../../../../../ports/ffmpeg/results/png/packed/rows/summary.tsv) · [Dispatch and row counts](../../../../../../ports/ffmpeg/results/png/packed/rows/controls.json)

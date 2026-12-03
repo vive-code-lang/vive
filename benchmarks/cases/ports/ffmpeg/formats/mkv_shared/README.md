@@ -1,21 +1,22 @@
 # Registered Matroska packet costs
 
-From the repository root, run `./benchmarks/bench check mkv-packet-fifo` to check this workload or `./benchmarks/bench run mkv-packet-fifo` to time it. Maintained shapes: `mkv-packet-fifo`.
+`mkv-packet-fifo` times a two-packet queue using captured PCM16 and FLAC payloads. Each call allocates two nodes, moves the packet references into them, drains the queue in insertion order and frees the nodes. The driver computes a checksum and moves the packets back for reuse inside the timer. The runner divides the elapsed time per call by two to report nanoseconds per packet. [Case definition](../mkv_fifo/case.toml) · [Queue operations](../mkv_fifo/queue.vive) · [Driver](../mkv_fifo/workload.cpp)
 
-These cases replay bounded operations from the FFmpeg 8.1.1 Matroska demuxer experiments. The archive sources and literal packet tapes travel with the benchmark. A fresh clone can run them without the historical review refs or an FFmpeg installation.
-
-| Cases | Operation and controls | Historical experiment |
-| --- | --- | --- |
-| `mkv-block-laces-xiph`, `mkv-block-laces-fixed`, `mkv-block-laces-ebml`, `mkv-block-laces-max256` | Read one real laced Block and publish every frame size and the payload offset. Inputs include two signs of EBML size difference, a two-byte difference, and the 256-frame boundary. | `045298cec:ports/ffmpeg/matroska/blocks/timing.json` |
-| `mkv-packet-fifo` | Allocate and append two nodes, move the captured packets into the queue, drain in FIFO order, free the nodes and move the results back for reuse. The controls exercise unreferenced payload copying and cleanup when the second insertion refuses. | `99965a595:ports/ffmpeg/matroska/delivery/timing.json` |
-| `mkv-frame-share`, `mkv-frame-adopt` | Share a block or restore a stripped FLAC header and adopt its padded buffer. Release the resulting reference on each call. The controls check source ownership, skipped frames and share refusal. | `4756f796a:ports/ffmpeg/matroska/frames/{fifo-timing,fifo-confirmation,frame-timing}.json` |
-
-The archived checked procedures are LGPL-2.1-or-later. The lacing case retains the registered entry, its size/layout helpers, and the two EBML readers they call. The FIFO and frame cases retain the original procedures and declare their trusted host modules. Their common host performs aligned native allocations, payload copying, packet moves, reference allocation, atomic reference counting and release. It implements the payload-only operations exercised by this tape. The historical measurements included libavformat, the FFmpeg private packet ABI, container I/O and a complete `av_read_frame` drain.
-
-The capture uses the original two-track, four-second, 8 kHz bitexact PCM16/FLAC mux at FFmpeg revision `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. Its 63 PCM and 56 FLAC packets contain 82,918 payload bytes. `packets.bin` retains the first four PCM packets and three four-packet FLAC groups, starting at FLAC packets 0, 24 and 52. `laces.bin` contains the original Matroska test generator's complete wire blocks for these packets. The 256-frame block divides the first 1,024-byte PCM packet into 256 original four-byte spans.
-
-To regenerate both original tapes, run the [historical capture script](https://github.com/vive-code-lang/vive/blob/ffe98f2/benchmarks/cases/ports/ffmpeg/formats/mkv_shared/capture.py) from the root of that revision. Supply the directory containing the pinned stock FFmpeg and ffprobe executables.
+Run from the repository root. The suite builds the Vive, C++ and Rust implementations against the same small C host and reads the checked-in packet data. [Suite setup and comparisons](../../../../../README.md) · [Host operations](packet.c)
 
 ```sh
-python3 benchmarks/cases/ports/ffmpeg/formats/mkv_shared/capture.py --ffmpeg-dir /path/to/ffmpeg-8.1.1/bin
+./benchmarks/bench check mkv-packet-fifo
+./benchmarks/bench run mkv-packet-fifo
 ```
+
+## Packet ownership
+
+Before timing, the driver creates a padded, reference-counted buffer for each payload. It checks all 15 adjacent pairs in the 16-packet fixture. A successful drain empties both source references and returns the original references in order. The driver also checks the first packet’s presentation timestamp and the second packet’s track. Sample timing cycles through adjacent pairs from a seed-selected starting position. [Packet layout and moves](packet.h) · [Pair operation](../mkv_fifo/batch.vive)
+
+Two additional checks exercise the copy path before timing. For a packet with an unreferenced payload, insertion creates an owned copy and the driver checks its address and bytes. When the second insertion refuses that copy, the queue releases the first node, an external reference to its buffer survives, and the second source retains its payload. The caller’s output count retains its original value.
+
+## Capture and full demuxer comparison
+
+The fixture came from a four-second, two-track, 8 kHz Matroska file created with bitexact FFmpeg 8.1.1. `packets.bin` holds the first four PCM16 packets, followed by three groups of four FLAC packets starting at indices 0, 24 and 52. Each record carries a track, presentation timestamp, payload size and payload bytes. The archived capture script reproduces the selection with pinned `ffmpeg` and `ffprobe` binaries. [Fixture reader](corpus.hpp) · [Pinned FFmpeg revision](https://github.com/FFmpeg/FFmpeg/tree/239f2c733de417201d7ad3b3b8b0d9b63285b2b1) · [Capture script](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/cases/ports/ffmpeg/formats/mkv_shared/capture.py)
+
+The registered demuxer study measured a complete `av_read_frame` drain including container I/O and FFmpeg’s packet ABI. The frozen suite also documents lacing, frame sharing, frame adoption, fixture regeneration and the LGPL-2.1-or-later queue source. [Demuxer study](https://github.com/vive-code-lang/vive/blob/99965a595a6314276ab6f36feb25e65d23e443c3/ports/ffmpeg/matroska/delivery/timing.json) · [Frozen cases and capture instructions](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/cases/ports/ffmpeg/formats/mkv_shared/README.md)
