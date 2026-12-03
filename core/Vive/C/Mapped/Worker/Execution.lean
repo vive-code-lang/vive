@@ -1,15 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Parser
+import Vive.C.Mapped.Worker.Scalars
 
 /-! Execute the parsed C labels. A restricted pointer formal names
 a caller cell for the duration of a call. The memory behind record
 and sequence arguments stays read-only throughout this profile. -/
 namespace Vive.C.Mapped.Body
 open Vive.Core.IR (Arg)
-
-abbrev Cells := Nat → Option Datum
-
-def put (s : Cells) (dst : Nat) (v : Datum) : Cells := fun i => if i == dst then some v else s i
 
 def value (s : Cells) : Arg → Option Datum
   | .lit n => some (.word n)
@@ -28,10 +25,6 @@ def scalars (cells : Cells) : Scalar.Store := fun i =>
   match cells i with
   | some (.word w) => some ⟨.u64,some w.toNat,true⟩
   | some (.flag flag) => some ⟨.int,some (if flag then 1 else 0),true⟩
-  | _ => none
-
-def values (vs : Vars) (s : Cells) : Scalar.Lookup
-  | .outer p => (vs.id? p).bind (scalars s)
   | _ => none
 
 def compare (cmp : Vive.Core.IR.Cmp) (a b : UInt64) : Bool :=
@@ -74,6 +67,9 @@ structure Point where
 def Block.execute (m : Space) (s : Cells) (vs : Vars) (b : Block) (helpers : Scalar.Helpers := .specified) : Option Point :=
   match b with
   | .jump l => some ⟨l,s⟩
+  | .fragment f => do
+    let result ← f.exec vs.address (physical vs s) helpers
+    return ⟨result.label,recover s result.store⟩
   | .assign d e next => do return ⟨next,put s d (← e.eval m s vs helpers)⟩
   | .branch b y n => do return ⟨if ← b.eval m s then y else n,s⟩
   | .get d src e at_ y n => do

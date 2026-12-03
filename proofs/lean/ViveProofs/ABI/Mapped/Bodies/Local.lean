@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.MappedC.Bodies.Local
 import Vive.Core.Reference.Machine
-import ViveProofs.ABI.Mapped.Bodies.Values
+import ViveProofs.ABI.Mapped.Bodies.Division
 import ViveProofs.ABI.Mapped.Bodies.Index
 import ViveProofs.ABI.Mapped.Bodies.Bounds
 
@@ -36,6 +36,9 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
   | drop live at_ =>
     exact ⟨_,_,c,ordinary site (dropped current live),rfl,at_.1,by simpa using sized,
       Holds.restrict (current.lost none) at_.2⟩
+  | divide checked =>
+    obtain ⟨flag,slots,cells,ran,jump,active,sz,paired⟩ := divide_step sized current checked
+    exact ⟨_,slots,cells,ordinary site ran,jump,active,sz,paired⟩
   | assign a valid at_ =>
     obtain ⟨x,y,ev,run_,paired⟩ := computes current a.computes
     have inside : a.dst < s.size := sized ▸ valid.1

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.MappedC.Bodies.Group
 import ViveProofs.ABI.Mapped.Bodies.Local
+import ViveProofs.ABI.Mapped.Bodies.Retention
 import ViveProofs.ABI.Mapped.Bodies.Calls
 
 /-! Suspended calls carry the original caller's representation and

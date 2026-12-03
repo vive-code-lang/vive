@@ -9,10 +9,12 @@ open ScalarC.Workers (Formula)
 
 /-- A logical word operand loads the declared uint64_t object that
 resolves to its slot in the parsed C function. -/
-def home (vs : Vars) (i : Nat) : Option Vive.C.Scalar.Place := do
-  let v ← vs[i]?
-  guard (v.ty = .word ∧ vs.id? v.place = some i)
-  return v.place
+def destination (vs : Vars) (i : Nat) : Option Vive.C.Scalar.Variable := do
+  let v ← vs.slot? i
+  if v.ty = .word ∧ vs.id? v.place = some i then return ⟨.u64,v.name,v.pointer⟩
+  else none
+
+def home (vs : Vars) (i : Nat) := (destination vs i).map Vive.C.Scalar.Variable.place
 
 def homes (vs : Vars) : ScalarC.Homes := ⟨home vs,fun _ => false⟩
 

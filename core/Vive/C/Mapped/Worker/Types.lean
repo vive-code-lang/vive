@@ -40,7 +40,7 @@ def Test.compatible (vs : Vars) : Test → Bool
   | .equal i j => vs.type? i == some .text && vs.type? j == some .text
 
 def Block.compatible (vs : Vars) : Block → Bool
-  | .ret _ | .jump _ => true
+  | .ret _ | .jump _ | .fragment _ => true
   | .assign d e _ => (vs.type? d).any (e.compatible vs)
   | .get d i ty x .. => (vs.type? d).any ((Expr.item i ty x).compatible vs)
   | .branch b .. => b.compatible vs

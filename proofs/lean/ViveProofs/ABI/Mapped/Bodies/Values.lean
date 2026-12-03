@@ -15,17 +15,18 @@ theorem dropped (current : Holds schema space mem r c s) (live : (dst,t) ∈ r) 
   obtain ⟨_,_,_,have_,rep⟩ := current.get live
   cases rep <;> simp [runOp,have_,release,bind,Except.bind,pure,Except.pure]
 
-private theorem resolves {vs : Body.Vars} (use : home vs i = some p) : vs.id? p = some i := by
-  obtain ⟨v,_,hit⟩ := Option.bind_eq_some.mp use
-  by_cases ok : v.ty = .word ∧ vs.id? v.place = some i
-  · have same : v.place = p := by simpa [guard,ok] using hit
-    exact same ▸ ok.2
-  · simp [guard,ok] at hit
-    cases hit
+theorem located {vs : Body.Vars} (var : destination vs i = some v) :
+    v.ty = .u64 ∧ vs.address v.place = i ∧ vs.type? i = some .word := by
+  obtain ⟨src,find_,hit⟩ := Option.bind_eq_some.mp var
+  split at hit <;> try contradiction
+  rename_i h
+  cases Option.some.inj hit
+  exact ⟨rfl,by change vs.address src.place = i; simp [Body.Vars.address,h.2],
+    by simp [Body.Vars.type?,find_,h.1]⟩
 
-private theorem operand (current : Holds schema space mem r c s) (live : hasWord r x)
+theorem operand (current : Holds schema space mem r c s) (live : hasWord r x)
     (link : (homes vs).arg x = some term) (read : readArg s x = .ok w) :
-    Renderer.Workers.WordVal (Body.values vs c) term w := by
+    Renderer.Workers.WordVal ((Vive.C.Scalar.State.mk (Body.physical vs c) temps).lookup vs.address) term w := by
   obtain ⟨_,got,same⟩ := current.word live
   cases Except.ok.inj (same.symm.trans read)
   cases x with
@@ -34,13 +35,15 @@ private theorem operand (current : Holds schema space mem r c s) (live : hasWord
     cases Option.some.inj link
     exact Renderer.eval_literal (Renderer.word_range _)
   | reg i =>
-    cases find : home vs i with
-    | none => simp [homes,Native.ScalarC.Homes.arg,find] at link
-    | some place =>
-      simp [homes,Native.ScalarC.Homes.arg,find] at link
+    cases find_ : destination vs i with
+    | none => simp [homes,home,Native.ScalarC.Homes.arg,find_] at link
+    | some var =>
+      simp [homes,home,Native.ScalarC.Homes.arg,find_] at link
       subst term
       change c i = _ at got
-      simp [Renderer.Workers.WordVal,Renderer.Eval,Vive.C.Scalar.Expr.eval,Body.values,resolves find,Body.scalars,got]
+      obtain ⟨_,address,ty⟩ := located find_
+      simp [Renderer.Workers.WordVal,Renderer.Eval,Vive.C.Scalar.Expr.eval,Vive.C.Scalar.State.lookup,
+        address,Body.physical,ty,got,Body.payload]
 
 private theorem comparison (op : IR.Cmp) (a b : UInt64) : Vive.C.Mapped.Body.compare op a b = op.eval a b := by
   cases op <;> rfl
