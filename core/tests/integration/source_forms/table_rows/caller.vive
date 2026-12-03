@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import data.vive
+places: word
+private table letters u8 offsets boundaries u8
+  "x"
+  ""
+  "ab"
+end
+private fn visit(index, edit seen total)
+  for value in values.rows[index]
+    seen +%= 1
+    if value == 2 continue
+    total +%= value
+private fn read(index, edit byte)
+  byte = letters[index]
+fn caller(index) -> seen total byte
+  seen, total, byte = 0, 0, 99
+  on fail goto done
+  visit(index, edit seen, edit total)?
+  for value in letters.rows[index]
+    total +%= value
+  read(index *% 4, edit byte)?
+  done:

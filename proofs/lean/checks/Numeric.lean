@@ -1,16 +1,28 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Expressions
-import ViveProofs.Surface.Frontend
+import ViveProofs.Arithmetic.Floating.Worker
+import ViveProofs.Expressions.Reader
 
-open Vive.Compiler.Correspondence
+open ViveProofs.Expressions
 
 run_cmd
-  -- Both calls are part of the authored tree. The certificate ties its
-  -- mathematical result to the selected worker for all input words.
   let files ← Vive.Source.load "../../core/tests/integration/source_forms/packed_words.vive"
-  let t ← IO.ofExcept (ViveProofs.Surface.certify files "main")
-  let q ← IO.ofExcept (t.selected.graph.procedure "main")
-  let .ok (some (.value source)) := fileCatalog files t.input "main" | throwError "missing expression"
-  let expr ← IO.ofExcept (Expression.certify (source.concrete t.selected.named) q)
-  discard <| IO.ofExcept (ViveProofs.Expressions.fromExpression expr)
+  discard <| IO.ofExcept (WordProcedure.certifyFile files "main")
+
+run_cmd
+  let mut count := 0
+  let mut actions := 0
+  for (path, roots) in [
+      ("core/bench/declarations/finite-float.vive", ["biquad_mix@f32", "biquad_mix@f64"]),
+      ("core/bench/ieee/sqrt.vive", ["root32", "root64"]),
+      ("core/bench/scalar-inputs/inputs.vive", ["twice", "read_bits"]),
+      ("core/design/ieee/consumers/number.vive", ["number_positive", "number_float"]),
+      ("core/design/ieee/consumers/resample.vive", ["swr_neon_sum4"]),
+      ("core/spec/examples/sqrt-owning.vive", ["root"]),
+      ("core/spec/examples/sqrt-zero.vive", ["main"])] do
+    let files ← Vive.Source.load ("../../" ++ path)
+    for name in roots do
+      let cert ← IO.ofExcept (ViveProofs.Arithmetic.Floating.Sequence.certifyFile files name)
+      count := count + 1
+      actions := actions + cert.worker.actions.length
+  IO.println s!"Certified {count} selected workers containing {actions} floating-point instructions."

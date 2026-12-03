@@ -10,7 +10,17 @@ For S-LIBRARY-032 and S-LIBRARY-035, `Libraries.WordMap.certify`
 checks lookup, membership, length, usable capacity, emptiness and
 release. `WordMap.Table.get` scans the occupied key/value pairs. The
 selected hash probe calculates the same lookup on a valid backing
-with unique reachable keys and spare capacity. See `checks/WordMap.lean`
+with unique reachable keys and spare capacity. `WordMap.certifyInit`
+selects the minimum suitable power of two and accounts for allocation.
+`WordMap.certifyClear` (S-LIBRARY-037) removes all pairs, preserving
+the backing width and the entire memory state. Both establish the
+representation invariant for an empty map. For S-LIBRARY-036,
+`WordMap.certifySize` proves that reservation and shrinking preserve
+every stored pair, with the exact tagged result and allocation effects.
+The selected rehash transfers residents to a new backing of minimum
+sufficient width. `WordMap.certifyWrite` (S-LIBRARY-032/034) proves
+exact pair insertion and in-place replacement. A duplicate insert
+keeps the stored value. A refused request retains the original table. See `checks/WordMap.lean`
 for a client of the public provider bindings.
 
 For S-LIBRARY-042, `ViveProofs.Libraries.Bytes.certifyFill` and

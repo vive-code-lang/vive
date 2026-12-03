@@ -34,7 +34,7 @@ text = true
 [[lean_lib]]
 name = "Vive"
 # Build every compiler module and its proof dependencies in the library.
-globs = ["Vive.*"]
+globs = ["Vive.*", "ViveAudit"]
 
 [[lean_lib]]
 name = "ViveKeySource"

@@ -18,6 +18,10 @@ Word = C.c_uint64
 def exercise(work):
     package = work / "packet"
     shutil.copytree(FIXTURES / "packages/mixed", package)
+    # The C++ caller embeds the same export that ctypes uses by address.
+    # Editing its Surface callee must rebuild the caller in the same Ninja run.
+    with (package / "vive.toml").open("a") as manifest:
+        manifest.write('\n[native]\ninline = ["vive_packet_accept"]\n')
     product = work / "packet.so"
 
     def build():

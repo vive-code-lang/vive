@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.BankLifetime.Single
+import Vive.Core.Reference.BankLifetime.Receipts
 
 /-!
 # Retained locators and the Core scheduler
@@ -25,4 +26,20 @@ proves that another resolution of a captured locator reaches its original
 token with at least its original extent. `Single.Prefix.release` rules
 out all later resolutions after the corresponding release. The profile
 includes loops, copies, views, save/restore and protocol waits.
+
+`Linked.Covered.prefix` establishes the same invariant from the actual
+scheduler boot for a linked graph, including nested calls, prepared
+windows and joined workers. The analysis checks branch targets,
+whole-slot transfers, callee arities and the instructions that produce
+top-level owners. Forwarding a position removes its bank from the
+parked caller's inventory until return. Private locals receive disjoint
+ranges of names from the shared cursor.
+
+`Linked.Session.through` says that two successful observations of
+one locator imply continuous backing at every intervening schedule
+cut, including a parked caller. The token stays the same and the
+array extent can grow. `Linked.Covered.released` additionally uses
+the ownership certificate and valid input account to relate rejection
+to the actual global release log. `Linked.Covered.outputIdentity`
+connects an observed prefix to the concrete budgeted report.
 -/

@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Header.Selection
+import Vive.C.Scalar.Definitions
 import Vive.Core.Native.Lowering
 import Vive.Core.Native.Prepare
 import Vive.Core.Typing
@@ -10,22 +12,7 @@ import Vive.Core.Native.ScalarC.Workers
 namespace Vive.Core.Native.ScalarC
 open Vive.C.Scalar
 
-structure Definition (texts : List String) (symbol : String) where
-  text : String
-  worker : Worker
-  member : text ∈ texts
-  parsed : Parser.parseWorker text = some worker
-  named : worker.name = symbol
-
-private def locate (symbol : String) : (texts : List String) → Option (Definition texts symbol)
-  | [] => none
-  | text :: texts => do
-    match parsed : Parser.parseWorker text with
-    | some w =>
-      if same : w.name = symbol then return ⟨text,w,.head _,parsed,same⟩
-    | none => pure ()
-    let d ← locate symbol texts
-    return ⟨d.text,d.worker,.tail _ d.member,d.parsed,d.named⟩
+abbrev Definition := Worker.Definition
 
 structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) where
   proc : CheckedProc
@@ -37,7 +24,7 @@ def inspectUnit (p : Checked) (name symbol : String) (u : C.TranslationUnit) : R
   match selected : p.findProc? name with
   | none => throw s!"missing worker '{name}'"
   | some q =>
-    let some d := locate symbol u.definitions
+    let some d := Worker.locate symbol u.definitions
       | throw s!"'{name}' has no complete definition in the scalar C grammar"
     return ⟨q,selected,d,← Workers.certify q d.worker⟩
 

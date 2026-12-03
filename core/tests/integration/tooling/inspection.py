@@ -73,6 +73,7 @@ def check():
     assert not point["effects"]["isolated"] and not point["trials"][0]["admitted"]
     main, = query("coverage", service, "main")["exports"]
     assert main["proofs"]["protocolExecution"]["status"] == main["proofs"]["protocolRetirement"]["status"] == "proved"
+    assert main["proofs"]["protocolProgress"]["status"] == "proved"
     with tempfile.TemporaryDirectory() as tmp:
         # An ordinary procedure can return its incoming transaction.
         # The service entry requires both exits to settle that transaction.

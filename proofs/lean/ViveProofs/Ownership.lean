@@ -21,8 +21,8 @@ history splits into direct calls during source evaluation and the
 implicit terminals at its exit. This covers explicit errors, postfix
 propagation and guard traps within the supported statement bodies.
 `certifyWorkers` checks all the marked bodies in one selected graph.
-Its theorem applies at each reached worker return, even while a caller
-is suspended. Physical provider effects have separate obligations.
+Its theorems apply at each prepared call and each reached worker
+return, even while a caller is suspended. Physical provider effects have separate obligations.
 See `checks/Ownership.lean` for the real clients.
 -/
 
@@ -61,12 +61,12 @@ def certify (input : Checked) (catalog : Catalog) (root : String) : Result (Cert
   return ⟨s, ← Marked.certify s.source s.proc⟩
 
 structure Body (input : Checked) (catalog : Catalog) (root : String) extends Selection input catalog root where
-  protocol : Marked.Body.Certificate (Marked.selectProviders named authored) proc
+  protocol : Marked.Body.Certificate (Marked.selectProviders named authored) proc (some graph)
 
 /-- Validate the entire marked procedure through the return or cleanup point. -/
 def certifyBody (input : Checked) (catalog : Catalog) (root : String) : Result (Body input catalog root) := do
   let s ← select input catalog root
-  return ⟨s, ← Marked.Body.certify s.source s.proc⟩
+  return ⟨s, ← Marked.Body.certify s.source s.proc (some s.graph)⟩
 
 /-- Split a completed invocation at its lexical return or failure. The
 ordered cleanup starts with the duties held there, including the updates
@@ -150,5 +150,21 @@ theorem Workers.atReturn (w : Workers input catalog root) (size : args.size = w.
       Marked.Body.read (Marked.selectProviders w.named c) = .ok procedure ∧
       Marked.Body.Responds ⟨entrySlots f.proc actual,trace⟩ procedure.script procedure.ports ok f.slots :=
   w.protocols.atReturn (List.mem_of_find?_eq_some (by simpa using w.selected)) size run source marked fetch
+
+/-- The protocol gives the prepared call's name and arguments before
+the provider or child replies. In cleanup `Body.Issues.terminal` locates
+the next duty after the already settled owners. -/
+theorem Workers.atRequest (w : Workers input catalog root) (size : args.size = w.proc.decl.args.length)
+    (run : Provider.Prefix w.graph policy oracle w.proc args m₀ h₀ f ks m h)
+    (source : Whole.read catalog w.named f.proc.decl.name = .ok (some (.value c))) (marked : Marked.count c ≠ 0)
+    (fetch : f.proc.code[f.pc]? = some (.step (.call name ts xs ws) y n))
+    (prepared : prepareCall f.slots xs ws = .ok (some (given,parents))) :
+    ∃ actual before host trace procedure,
+      Marked.Started w.graph policy oracle w.proc args m₀ h₀ f.proc actual before host ks ∧
+      Marked.Observes w.graph policy oracle f.proc 0 (entrySlots f.proc actual) before host trace
+        (.request name given) m h ∧
+      Marked.Body.read (Marked.selectProviders w.named c) = .ok procedure ∧
+      Marked.Body.Issues ⟨entrySlots f.proc actual,trace⟩ procedure.script trace name given :=
+  w.protocols.atRequest (List.mem_of_find?_eq_some (by simpa using w.selected)) size run source marked fetch prepared
 
 end ViveProofs.Ownership

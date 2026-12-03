@@ -65,11 +65,14 @@ private def parts (op : String) (args : List String) : Read (List String) := do
       if Identifier.valid n && (← typeOf n).isNone then discard <| ensure n field
   return root :: expanded
 
-/-- A name in a procedure-operand position denotes a target. All
-    ordinary operands denote lexical places, in their authored order. -/
+/-- A name in a procedure-operand position denotes a target. Declared
+    field, tag and layout selectors retain their written spelling. -/
 def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :=
   let callees := Source.Targets.indices (op :: args)
-  args.zipIdx.map fun (n, i) => if callees.contains (i+1) then resolveTarget ctx n else env.argument n
+  args.zipIdx.map fun (n, i) =>
+    if callees.contains (i+1) then resolveTarget ctx n
+    else if Source.selector op (i+1) then n
+    else env.argument n
 
 def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let c ← read

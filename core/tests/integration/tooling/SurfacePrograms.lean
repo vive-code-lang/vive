@@ -286,6 +286,31 @@ fn change edit left right:Cell val amount
       b = amount"
   framedEdits (fileCatalog owners r) r [("change", "edit", "move"), ("change", "8", "9")]
 
+  let (match_, cases) ← unit "private variant Choice = Full item:word | Empty
+places: word
+fn choose val x -> result:Choice
+  return Full(x)
+fn unpacked take item:Choice -> result
+  match item
+    Full(x) => x
+    Empty => 0
+fn category val x -> result
+  match x
+    70 => 1
+    71 | 72 => 2
+    73 => 3
+    75 => 4
+    78 => 5
+    81 => 6
+    _ => 7
+fn kind data:bytes -> result
+  match data
+    \"XY\" => 1
+    \"Z\" => 2
+    _ => 3"
+  framedEdits (fileCatalog match_ cases) cases [
+    ("choose", "x", "1"), ("unpacked", "0", "1"), ("category", "73", "74"), ("kind", "1", "0")]
+
 private def callSyntax := "places: word
 
 fn bump edit x -> previous

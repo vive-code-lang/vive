@@ -67,6 +67,7 @@ theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host 
   · simpa only [shapes,information,Information.site,Thunk.get,found,Except.toOption,Option.getD_some] using held
   · exact WordFlow.knowledge (plan := preserved p) Flow.validated path count (cert.parameters left inputs saved paired)
   · exact Loans.knowledge (plan := preserved p) Flow.validated path count
+  · exact Cells.knowledge (plan := preserved p) Flow.validated path count
 
 theorem Evidence.transfer (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
     (pair : Active source p cert.workers.entries n f ks g ls)

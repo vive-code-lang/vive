@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Framed
 import Vive.Compiler.Correspondence.Whole
 import Vive.Compiler.Correspondence.Iteration.Report
+import Vive.Compiler.Correspondence.Tables.Report
 import Vive.Compiler.Correspondence.Move
 import Vive.Compiler.Correspondence.Progress
 import Vive.Compiler.Correspondence.Scheduling
@@ -151,7 +152,7 @@ private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : 
         if transitive then expanded true else match Values.certify c input graph named q with
           | .ok _ => expanded false
           | .error e => bad e
-    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical catalog graph named q) :: rows ++ Marked.claims (Marked.selectProviders named c) q
+    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical catalog graph named q) :: rows ++ Marked.claims (Marked.selectProviders named c) q (some graph)
   | .ok (.framed s) =>
     if let .error e := Frame.contract s q then return ("sourceContract",fail e) :: bad e
     let sig := match checks.types with
@@ -286,7 +287,8 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
   let report_ := fun link program all (extra : Option (List (String × Value))) =>
     [("selectedLink",link),("sourceProgram",program)] ++
       (if scheduled then extra.getD [("sourceSchedule",program),("sourceInterleaving",program)] else []) ++
-      sourceClaims all catalog input graph named q checks ++ Marked.graphClaim catalog named graph q
+      sourceClaims all catalog input graph named q checks ++ Marked.graphClaim catalog named graph q ++
+      Tables.report catalog.tables graph named q.decl.name
   match Selection.validate src input graph named q.decl.name with
   | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false none
   | .ok validation =>

@@ -71,6 +71,7 @@ To include trailing padding, use `byte_plane_padded` or `byte_plane_mut_padded` 
 
 ## Compute with words
 
+- [Signed division](signed_divmod.vive) reads two's-complement words. `signed_divmod` uses all 64 bits and `signed_divmod32` uses the low 32. Both return sign-extended words. The quotient truncates toward zero and a nonzero remainder has the dividend's sign. A zero divisor refuses. Dividing the signed minimum by −1 returns the minimum and zero remainder.
 - `word_shift_left_exact` returns the exact unsigned shift or refuses with a vacant result. Counts of 64 or more refuse even for zero. Apply narrower domain limits after success. [Source](checked_word.vive)
 - `word_round_mask` computes `(value + mask) & ~mask` and refuses sums above `UINT64_MAX`. The mask can have any bit pattern. For example, value 7 and mask 4 produce 11. FFmpeg uses this rule in sample and frame layouts. [Source](word_align.vive) · [128-bit reference](../bench/word-align/check.c)
 - `word_gcd` computes the greatest common divisor of two unsigned words. `word_fraction` divides numerator and denominator by their GCD and refuses a zero denominator. [Source](rational.vive)
@@ -86,9 +87,13 @@ For native floating-point inputs, `private ambient below f32.region_expr x0 < x1
 
 ## Convert numeric encodings
 
-Select the [binary16](binary16.vive) standard module for IEEE half-precision conversions. The word inputs use the low 16 or 32 bits. Both widening procedures are exact for finite values and infinities. `f16_bits_to_quiet_f32_bits` retains the sign and payload of a NaN and sets the quiet bit. `f16_bits_to_canonical_f32_bits` returns `0x7fc00000` for every NaN.
+Select the [binary16](binary16.vive) standard module for IEEE half-precision conversions. Inputs use the low 16 or 32 bits for binary16 and binary32, and the whole word for binary64. Widening is exact for finite values and infinities. `f16_bits_to_f32_bits` preserves NaN sign, payload and signaling. `f16_bits_to_quiet_f32_bits` also sets the quiet bit. `f16_bits_to_canonical_f32_bits` returns `0x7fc00000` for every NaN.
 
-`f32_bits_to_f16_bits` rounds to nearest with ties to even and gradual underflow. Overflow yields signed infinity and every NaN yields `0x7e00`. All three preserve signed zero and use integer operations independent of the host floating-point environment. [Native checks](../tests/integration/ieee_bits/check.py)
+`f32_bits_to_f16_bits` and `f64_bits_to_f16_bits` round once from the input precision to nearest with ties to even and gradual underflow. Overflow yields signed infinity and every NaN yields `0x7e00`. `f64_bits_to_raw_f16_bits` preserves the NaN sign and high ten fraction bits. It sets the fraction to 1 when all ten are zero. These helpers preserve signed zero and use integer operations independent of the host floating-point environment.
+
+The [binary16_rows](binary16_rows.vive) module uses little-endian views. `f16_to_f32_words(edit dst)` widens each low halfword in place, preserving signaling NaNs. Other operations use disjoint views. `f16_to_f32_row(edit dst, src, stride)` widens one halfword per complete destination word. The input byte stride can be zero, and the final element needs only two readable bytes. The `f16_to_quiet_f32_row` and `f16_to_canonical_f32_row` variants use the corresponding NaN policies. `f32_to_f16_row(edit dst, src)` narrows a complete dense row. `f32_to_f16_words(edit dst, src, upper)` puts the half in the low 16 bits of each destination word and fills the high 16 bits with `upper`.
+
+Row exports require the assembly grant `asm:std@1/binary16_rows.vive`. On x86-64 the native path processes complete groups of 16 using AVX-512F with floating exceptions suppressed. Widening also uses AVX-512BW and accepts strides 2 and 4 on that path. Other hosts, other strides and partial groups use the portable scalar helpers. [Native and portable checks](../tests/integration/ieee_bits/check.py)
 
 Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a word. These procedures operate on the stored bits independently of the host floating-point environment. [BF16 API](bfloat16.vive)
 

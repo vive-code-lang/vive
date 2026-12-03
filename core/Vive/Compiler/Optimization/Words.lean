@@ -137,7 +137,7 @@ def normalized (facts : Point) (i : Instr) : Instr :=
 
 theorem normalize (h : Holds facts s) :
     perform (normalized facts i) policy s m = perform i policy s m := by
-  obtain ⟨⟨_,seen⟩,aliases,_⟩ := h
+  obtain ⟨⟨_,seen⟩,aliases,_,_⟩ := h
   cases i <;> try rfl
   case step op y n =>
     dsimp only [normalized]

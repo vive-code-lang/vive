@@ -164,11 +164,16 @@ theorem History.callOutcome (h : History g d fetch extra policy initial pc s log
 /-- Each observed source command is in the selection proof, including
     on refusal and after any intervening local transfer. -/
 theorem Authored.live (h : Authored s dec policy start i slots events) :
-    Alignment.Live s.schedule.code i := by
+    Alignment.Live s.schedule.code i (Alignment.refusal s.graph s.graph) := by
   induction h with
   | start => exact .entry
   | jump _ hit ih => exact ih.jump hit
-  | act _ hit _ ih => exact ih.branch hit (by split <;> simp)
+  | act _ hit ran ih =>
+    apply ih.choose hit
+    split
+    · exact .inl rfl
+    · rename_i no
+      exact .inr ⟨ran.enabled (Bool.eq_false_iff.mpr no),rfl⟩
   | localTransfer _ _ _ ih => exact ih
 
 theorem Actual.visit (ran : Actual g q policy start pc slots events) :

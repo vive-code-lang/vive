@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Workers.Step
+import ViveProofs.Renderer.Workers.Storage
 import ViveProofs.Typing.Refinement
 
 /-! Definite initialization through Core frame typing. -/
@@ -64,10 +64,9 @@ structure Ready (graph : Checked) (root : String) (notes : Typing.Notes) (q : Ch
   reached : Typing.Reached graph root notes q pc
   supplied : Supplied (point notes q pc).frame slots
 
-theorem Ready.start (typed : Typing.WellTyped graph root notes) (here : graph.findProc? root = some q)
+theorem Ready.entry (typed : Typing.WellTyped graph root notes) (path : Typing.Reached graph root notes q 0)
     (args : Supplied (Typing.entry (environment graph q notes)) slots) :
     Ready graph root notes q 0 slots := by
-  have path : Typing.Reached graph root notes q 0 := .enter here
   obtain ⟨mem,body,_⟩ := Typing.reachable_typed typed path
   have ok := (typed.atProc _ mem).2
   simp only [body,if_true] at ok
@@ -76,6 +75,11 @@ theorem Ready.start (typed : Typing.WellTyped graph root notes) (here : graph.fi
   refine ⟨path,?_⟩
   simp only [point,found,Option.getD_some]
   exact args.fits fit
+
+theorem Ready.start (typed : Typing.WellTyped graph root notes) (here : graph.findProc? root = some q)
+    (args : Supplied (Typing.entry (environment graph q notes)) slots) :
+    Ready graph root notes q 0 slots :=
+  Ready.entry typed (.enter here) args
 
 theorem Ready.localRule (typed : Typing.WellTyped graph root notes) (here : Ready graph root notes q pc slots)
     (site : q.code[pc]? = some ins) :

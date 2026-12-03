@@ -19,6 +19,7 @@ structure Information where
   rows : Thunk Composition.Rows
   copies : Thunk (Option (Array (Option Frame.Homes.Facts)))
   loans : Thunk (Option (Array (Option Loans.Facts)))
+  cells : Thunk (Option (Array (Option Cells.Facts)))
 
 def preserved (p : Checked) := Thunk.mk fun _ => Flow.retention p
 
@@ -26,16 +27,19 @@ def preserved (p : Checked) := Thunk.mk fun _ => Flow.retention p
 when a proposed rewrite needs its result. -/
 @[noinline] def information (source : Program) (p : Checked) (a : CheckedProc)
     (plan : Thunk CallFrame.Plan := Thunk.mk fun _ => CallFrame.infer p)
-    (kept : Thunk CallFrame.Plan := preserved p) (seed : Homes.Facts := []) : Information where
-  rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
-  copies := Thunk.mk fun _ => WordFlow.infer kept a seed
-  loans := Thunk.mk fun _ => Loans.infer kept a
+    (kept : Thunk CallFrame.Plan := preserved p) (seed : Homes.Facts := []) : Information :=
+  let cells := Cells.table kept a
+  { rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
+    copies := Thunk.mk fun _ => WordFlow.infer kept a seed cells
+    loans := Thunk.mk fun _ => Loans.infer kept a
+    cells }
 
 def Information.site (f : Information) (records : List Record) (proc : Proc) (pc : Nat) : Point where
   records
   shape := Thunk.mk fun _ => Composition.factsAt records proc f.rows.get pc
   copies := Thunk.mk fun _ => Flow.row f.copies.get pc
   loans := Thunk.mk fun _ => Flow.row f.loans.get pc
+  cells := Thunk.mk fun _ => Flow.row f.cells.get pc
 
 def shapes (source : Program) (p : Checked) (a : CheckedProc) (pc : Nat) (seed : Homes.Facts := []) :=
   (information source p a (seed := seed)).site p.records a.decl pc

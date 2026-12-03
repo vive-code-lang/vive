@@ -132,8 +132,10 @@ the grant. [`statements_records`](../../proofs/lean/ViveProofs/Effects/Generatio
 accounts for task scopes in both arms of a branch, all outcome arms, loop
 bodies and pattern failures. [`infer_finish`](../../proofs/lean/ViveProofs/Effects/Generation/Rows.lean)
 connects one generated body to its initial effect and call list. The effect
-is `spawn` exactly when the body contains a task scope. Each procedure
-target in the inferred site map belongs to the call list. The module
+is `spawn` exactly when the body contains a task scope. [`finish_sites`](../../proofs/lean/ViveProofs/Effects/Generation/Rows.lean)
+preserves every site’s selected target through type resolution and
+[constant folding](../../proofs/lean/ViveProofs/Effects/Generation/Folding.lean),
+so each solved procedure target belongs to the call list. The module
 checker specializes template calls before propagating effects through
 that list. Worker capture, dispatch and scheduler progress have separate rules.
 See the [recursive helper example](../tests/component/test_spawn_authority.py).

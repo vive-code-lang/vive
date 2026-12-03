@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration
 import ViveProofs.Effects.Generation.Statements
+import ViveProofs.Effects.Generation.Sites
+import ViveProofs.Effects.Generation.Folding
 
 namespace ViveProofs.Effects.Generation
 
@@ -85,5 +87,41 @@ theorem infer_finish (body : Reads (infer w) q row z) (emit : Reads (Elaboration
   have finished := finish_row emit
   exact ⟨finished.decl.trans (congrArg Work.decl generated.source), finished.spawn.trans generated.task,
     finished.calls ▸ generated.calls⟩
+
+
+private theorem lifted {op : Except String α} (h : Reads (liftM op : Solve α) q v z) : op = .ok v := by
+  cases op <;> cases h
+  rfl
+
+/-- Resolving types and folding constants preserve the selected target at
+    each site, including the distinction between an absent and an unlabelled site. -/
+theorem finish_sites (h : Reads (Elaboration.finish row) q f z) (k : Sites.Key) :
+    f.exprs[k]?.map ExprInfo.call = row.exprs[k]?.map Prod.snd := by
+  unfold Elaboration.finish at h
+  obtain ⟨_,_,_,h⟩ := (reads_bind ..).mp h
+  obtain ⟨_,_,_,h⟩ := (reads_bind ..).mp h
+  obtain ⟨_,_,resolve,h⟩ := (reads_bind ..).mp h
+  obtain ⟨_,_,_,h⟩ := (reads_bind ..).mp h
+  obtain ⟨_,_,_,h⟩ := (reads_bind ..).mp h
+  obtain ⟨_,_,fold,h⟩ := (reads_bind ..).mp h
+  have targets := (Folding.targets (lifted fold) k).trans (Sites.resolved row resolve k)
+  repeat' first
+    | (rw [ViveProofs.Parser.reads_pure] at h; obtain ⟨rfl,_⟩ := h; exact targets)
+    | pass_prefix h
+
+def CallsCovered (f : CheckedFunction) :=
+  ∀ (k : Sites.Key) n, f.exprs[k]?.map ExprInfo.call = some (some (.procedure n)) → n ∈ f.calls
+
+theorem finish_covered (h : Reads (Elaboration.finish row) q f z) (before : RowCovered row) : CallsCovered f := by
+  intro k n site
+  rw [finish_sites h k] at site
+  rw [(finish_row h).calls]
+  cases original : row.exprs[k]? with
+  | none => simp [original] at site
+  | some pair =>
+    obtain ⟨v,target⟩ := pair
+    have : target = some (.procedure n) := by simpa [original] using site
+    subst target
+    exact before _ _ _ original
 
 end ViveProofs.Effects.Generation

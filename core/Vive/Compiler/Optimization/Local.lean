@@ -4,6 +4,7 @@ import Vive.Core.Reference.Machine
 import Vive.Core.Reference.FrameOccupancy.Ready.Operands
 import Vive.Compiler.Correspondence.Homes
 import Vive.Compiler.Optimization.LoanValues
+import Vive.Compiler.Optimization.Cells
 
 /-! One-step validation for ordinary primitive instructions and jumps.
 The criterion is equality of the next PC, memory and visible slots. A
@@ -19,11 +20,13 @@ structure Point where
   shape : Thunk FrameOccupancy.Composition.Facts
   copies : Thunk Homes.Facts
   loans : Thunk Loans.Facts
+  cells : Thunk Cells.Facts
 
 structure Holds (facts : Point) (s : Slots) : Prop where
   typed : ∃ args, FrameOccupancy.Composition.Matches facts.records args facts.shape.get s
   words : Homes.Holds facts.copies.get s
   places : Loans.Holds facts.loans.get s
+  cells : Cells.Holds facts.cells.get s
 
 structure After where
   pc : Nat
@@ -92,11 +95,11 @@ is a private position whose value has no destructor. -/
 theorem Local.omit (hidden : m d = false) (ready : FrameOccupancy.Composition.WordOperand shape.shape.get x) :
     Local m shape (.step (.set d x) y n) (.jump y) := by
   refine ⟨rfl,rfl,?_,?_⟩
-  · rintro s mem policy ⟨⟨_,valid⟩,_,_⟩ clean
+  · rintro s mem policy ⟨⟨_,valid⟩,_,_,_⟩ clean
     obtain ⟨v,read⟩ := valid.word ready
     simp only [perform,runOp,read,bind,Except.bind,pure,Except.pure,Except.map,After.visible,erase_write hidden]
     rfl
-  · rintro s mem policy post ⟨⟨_,valid⟩,_,_⟩ clean ran
+  · rintro s mem policy post ⟨⟨_,valid⟩,_,_,_⟩ clean ran
     obtain ⟨v,read⟩ := valid.word ready
     simp only [perform,runOp,read,bind,Except.bind,pure,Except.pure,Except.map] at ran
     cases ran

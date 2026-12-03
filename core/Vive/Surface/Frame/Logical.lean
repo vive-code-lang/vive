@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Parser
 import Vive.Surface.Frame.Family
+import Vive.Surface.Frame.Codes
 
 namespace Vive.Surface.Frame.Logical
 
@@ -545,10 +546,10 @@ def Header.expressionBody (h : Header) (path : String) : Except String (Array To
     else #[s.token "return"] ++ h.expression
   layout path (← expandStatic path (placeCalls (body.push (s.token "<eof>"))))
 
-def Header.body (h : Header) (path source : String) (firstLine : Nat) : Except String (Array Token) := do
+def Header.body (h : Header) (path source : String) (firstLine : Nat) (codes : Codes := {}) : Except String (Array Token) := do
   if h.expression.isEmpty then do
-      let tokens ← lexFrame path source firstLine
+      let tokens ← codes.resolve path (← lexFrame path source firstLine)
       layout path (← expandStatic path (placeCalls tokens))
-    else h.expressionBody path
+    else ({h with expression := ← codes.resolve path h.expression} : Header).expressionBody path
 
 end Vive.Surface.Frame.Logical

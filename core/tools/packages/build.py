@@ -23,6 +23,22 @@ from compiler import execute, package_compiler, write
 from manifest import encode, lock, resolve
 
 CORE = Path(__file__).resolve().parents[2]
+GENERATED_INPUT = ("-x", "c", "-")
+
+
+def code_macros(headers):
+    for module in headers:
+        for declaration in module["declarations"]:
+            words = declaration["header"]["words"]
+            if words[:1] != ["codes"] or len(words) != 4:
+                continue
+            members = [name for row in declaration["body"] for name in row["words"]]
+            parameter = "ITEM"
+            while parameter in members:
+                parameter += "_"
+            lines = [f"#define {words[3]}({parameter})"]
+            lines.extend(f"  {parameter}({name}, {i})" for i, name in enumerate(members))
+            yield (" \\\n".join(lines) + "\n").encode()
 
 
 def apple_target(target):
@@ -246,7 +262,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     objects, tasks, object_keys = [], [], []
     for i, unit in enumerate(plan):
         name = unit["symbol"]
-        key = encode([name, native_config])
+        key = encode([name, native_config, GENERATED_INPUT])
         previous = store.json("recipe", key, {})
         obj = work / f"unit{i}.o"
         objects.append(obj)
@@ -271,7 +287,10 @@ def build(args, packages, store, work, compiler, compiler_id):
         code = c.read_text()
         changed = code != store.get("c", key)
         if changed and not emit_only:
-            execute([cc, *flags, "-c", c, "-o", obj])
+            # The same worker can occur at different positions in two archives.
+            # Its object must not record the temporary unit number as its source.
+            with c.open("rb") as source:
+                execute([cc, *flags, "-c", *GENERATED_INPUT, "-o", obj], stdin=source)
         if plan[i]["host"]:
             store.save("entry-header", key, Path(str(c) + ".h").read_bytes())
         return task, code, Path(str(c) + ".remarks").read_text(), changed
@@ -333,7 +352,8 @@ def build(args, packages, store, work, compiler, compiler_id):
         objects.append(member)
         object_keys.append([name, file_stamps([installed[name][0]])])
     fragments = (store.get("entry-header", key) for recipe, (key, _) in zip(plan, object_keys) if recipe["host"])
-    header = b"#pragma once\n" + b"\n".join(fragments)
+    codes = code_macros(m for pkg in packages for m in images.header(pkg)["headers"])
+    header = b"#pragma once\n" + b"\n".join([*fragments, *codes])
     if args.program:
         (work / "program-entry.h").write_bytes(header)
     if any(r["runtime"] for r in plan) or any(row[2] for row in native_deps.values()):

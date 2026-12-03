@@ -9,6 +9,7 @@ abbrev Key := Nat × Nat
 inductive Datum where
   | atom (value : Atom)
   | owner (key : Key)
+  | window (site : Surface.Site) (value : Atom)
   | result (ok : Bool) (payload : Datum)
   | packed (ty : Surface.Ty) (lanes : List Atom)
   deriving Inhabited
@@ -105,7 +106,11 @@ def prepare (pos : Nat) (mode : Surface.ParamMode) (v : Datum) : Action Operand 
   | .atom a => return ⟨⟨pos, a⟩, mode, none⟩
   | .owner key =>
     let some d := (← current).pending.lookup key | missing "the owner already left its lexical scope"
-    return ⟨⟨pos, d.owner⟩, mode, some key⟩
+    let value := if mode == .view then Atom.reference d.owner else d.owner
+    return ⟨⟨pos, value⟩, mode, some key⟩
+  | .window site child =>
+    unless ← test (Test.present child) do leave site .guard .trap
+    return ⟨⟨pos,child⟩,mode,none⟩
   | .result .. | .packed .. => missing "expected a single-place argument"
 
 def transfer (index : Nat) (args : List Operand) (item : Key × Duty) : Option (Key × Duty) :=

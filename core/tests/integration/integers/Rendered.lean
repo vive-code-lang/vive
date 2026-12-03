@@ -80,7 +80,27 @@ private def divisionCase : IO Unit := do
   if (ScalarC.Workers.certify proc parsed).isOk then throw (IO.userError "validated division by zero")
   let .undefined := run wrong 0 0 0 | throw (IO.userError "expected undefined division")
 
+private def selectionCase : IO Unit := do
+  let header ← IO.FS.readFile "runtime/vive_core.h"
+  let (_,w,workerText) ← readImage "bench/deque-range/resident/workload.vive" "bounds"
+  for p in [Header.Profile.mk false false false,⟨true,false,false⟩,⟨true,true,true⟩] do
+    let some linked := Header.Selection.inspect p header | throw (IO.userError "failed to inspect the runtime helpers")
+    for (n,left,right) in [(6,0,6),(65536,16380,16388)] do
+      let helpers := linked.library.link fun _ => true
+      let .returned true store := runWorker workerText w.address w.blocks.length (w.storage [n,3]) helpers
+        | throw (IO.userError "expected linked bounds to return")
+      unless (store 2).bind Cell.contents == some left && (store 3).bind Cell.contents == some right do
+        throw (IO.userError "incorrect extrema in the linked worker")
+  let wrong := header.replace "return __builtin_elementwise_min" "return __builtin_elementwise_max"
+  if (Header.Selection.inspect ⟨true,true,true⟩ wrong).isSome then throw (IO.userError "validated incorrect lane minimum")
+  let (_,record,text) ← readImage "bench/slice-chunk-by/trace.vive" "record"
+  let run := fun xs => runWorker text record.address record.blocks.length (record.storage xs)
+  let .returned true dest := run [1,1,42,0] | throw (IO.userError "expected select to return")
+  unless (dest 3).bind Cell.contents == some 42 do throw (IO.userError "incorrect selected event")
+  let .undefined := run [1,1,42] | throw (IO.userError "expected a read of the unchosen uninitialized argument")
+
 def main : IO Unit := do
+  selectionCase
   divisionCase
   let path := "../surface/spec/examples/checked-division.vive"
   optimizedCase path "quotient" [(23,4,some 5),(1,0,none)]

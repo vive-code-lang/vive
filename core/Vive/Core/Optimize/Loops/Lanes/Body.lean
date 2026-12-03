@@ -240,15 +240,17 @@ def Plan.needsBacking (plan : Plan p) : Bool :=
 /-- A dependency between a read stream and the record written each lap. -/
 inductive SeparationRule where
   | disjointViews | admittedLoans | sameLane | forwardOnly
-  | disjointPrefix | disjointGroup | identicalOrDisjointGroup
+  | disjointPrefix | identicalOrDisjointPrefix | disjointGroup | identicalOrDisjointGroup
   deriving Repr
 
 /-- Unit streams keep their relative displacement across commit groups.
-    Other streams need separation across the whole fitted prefix. -/
+    A fitted map reads before it writes. Equal contiguous steps allow the
+    same element to supply an input throughout the prefix. -/
 def Plan.separationRules (plan : Plan p) (admitted : Bool) : List (Span × SeparationRule) := Id.run do
   let some stores := plan.body.store | return []
   unless plan.needsBacking do return []
   let dst := stores.window.first
+  let pointwise := plan.fittedMap && stores.fields.size == 1
   let unitGroup := !plan.fittedMap && stores.fields.size == 1 && dst.unitByte
   let compact := plan.compactionWidth?.isSome
   let rule := fun (src : Span) => match plan.separated.lookup src.view with
@@ -257,6 +259,7 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) : List (Span × Separ
       if scope.isSome && admitted then .admittedLoans
       else if compact && dst.compacts src then .forwardOnly
       else if !plan.body.readsAfterStore && stores.window.containsInStride src then .sameLane
+      else if pointwise && dst.sameStep src then .identicalOrDisjointPrefix
       else if !unitGroup || !src.unitByte then .disjointPrefix
       else if plan.body.readsAfterStore then .disjointGroup
       else .identicalOrDisjointGroup

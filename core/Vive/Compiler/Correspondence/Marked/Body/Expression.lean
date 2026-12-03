@@ -9,17 +9,21 @@ def truth (d : Datum) : Action Bool := do
 
 def boolean (b : Bool) := Datum.atom (.literal (if b then 1 else 0))
 
-private def binary (c : Expression.Source) (site : Surface.Site) (op : String) (a b : Datum) : Action Datum := do
+private def binary (c : Expression.Source) (site left : Surface.Site) (op : String) (a b : Datum) : Action Datum := do
   let x ← word a
   let y ← word b
   if let some kind := operation op then return ← number c site kind x y
+  let some info := c.fn.exprs[left.key]? | missing "missing comparison operand type"
+  let bounds ← readResult (domain c.types info.type)
+  let orderedX := bounds.operand x
+  let orderedY := bounds.operand y
   let value ← match op with
     | "==" => test ⟨.eq, x, y⟩
     | "!=" => not <$> test ⟨.eq, x, y⟩
-    | "<" => test ⟨.lt, x, y⟩
-    | "<=" => test ⟨.le, x, y⟩
-    | ">" => test ⟨.lt, y, x⟩
-    | ">=" => test ⟨.le, y, x⟩
+    | "<" => test ⟨.lt, orderedX, orderedY⟩
+    | "<=" => test ⟨.le, orderedX, orderedY⟩
+    | ">" => test ⟨.lt, orderedY, orderedX⟩
+    | ">=" => test ⟨.le, orderedY, orderedX⟩
     | _ => missing s!"unsupported operator '{op}'"
   return boolean value
 
@@ -36,8 +40,18 @@ observes the pending duties left by the operand's calls. -/
 def eval (c : Expression.Source) (expr : Surface.Expr) : Action Datum := do
   match expr with
   | .literal _ w => return .atom (.literal w.toUInt64)
+  | .unary op (.literal _ w) =>
+    if op.text == "-" then return .atom (.literal (0 - w.toUInt64))
+    missing "unsupported unary literal"
   | .boolean _ v => return boolean v
   | .name tok => lookup tok.text
+  | .window parent site first stop =>
+    let p ← word (← eval c parent)
+    let lo ← word (← eval c first)
+    let hi ← word (← eval c stop)
+    unless ← test ⟨.le, lo, hi⟩ do leave site .guard .trap
+    unless ← test ⟨.le, hi, .length p⟩ do leave site .guard .trap
+    return .window site (.window p lo (.apply .sub hi lo))
   | .field root t => field c.types t.text (← eval c root)
   | .binary op lhs rhs =>
     let x ← eval c lhs
@@ -45,7 +59,7 @@ def eval (c : Expression.Source) (expr : Surface.Expr) : Action Datum := do
       if ← truth x then return ← eval c rhs else return boolean false
     if op.text == "||" then
       if ← truth x then return boolean true else return ← eval c rhs
-    binary c op.toSite op.text x (← eval c rhs)
+    binary c op.toSite lhs.site op.text x (← eval c rhs)
   | .propagate tok arg => active c tok.toSite .propagation (← eval c arg)
   | .call name args =>
     let values ← args.toList.attach.mapM fun arg => eval c arg.val

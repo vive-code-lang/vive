@@ -24,7 +24,9 @@ private def arguments (types : Surface.TypeEnv) (sig : Surface.FunctionType) (ar
   let mut inputs := []
   for (((_, ty), arg), i) in (sig.params.toList.zip args).zipIdx do
     let mode := sig.modes[i]?.getD .value
-    let fields ← if arg matches .owner _ then pure [arg] else (·.map Datum.atom) <$> lanes types ty arg
+    let fields ← match arg with
+      | .owner .. | .window .. => pure [arg]
+      | _ => (·.map Datum.atom) <$> lanes types ty arg
     inputs := inputs ++ fields.map (mode, ·)
   let positions := mapping.getD (List.range inputs.length)
   unless positions.length == inputs.length do missing "call argument layout differs"

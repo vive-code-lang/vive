@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Constructors
 import Vive.Compiler.Correspondence.Framed.Membership
 
 namespace Vive.Compiler.Correspondence.Framed
@@ -16,7 +17,7 @@ private def builtin (site : Site) (target : String) (args : List String) (dst : 
   | _, _ => effect site target (out :: args)
   return out
 
-private def application (token : Token) (args : List Input) (dst : Option String) : Read String := do
+private def application (token : Token) (args : List Input) (expected dst : Option String) : Read String := do
   let ctx ← read
   let target := resolveTarget ctx token.text
   if (← fixed target) && !ctx.calls.contains target then
@@ -37,7 +38,7 @@ private def application (token : Token) (args : List Input) (dst : Option String
     if dst.isSome then return d else return ← boolWord token.toSite d
   if intrinsic ctx target then
     return ← builtin token.toSite target (← inputWords args) dst
-  let some callee ← callee? token | throw s!"unknown value constructor '{token.text}'"
+  let some callee ← callee? token | construct token.toSite target args expected dst
   match ← callee.bind args (dst.map (fun n => [.place n])) with
   | [out] => return out
   | [] => return ""
@@ -51,7 +52,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) : Term :=
     scalar e fun dst => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
       conditional t.toSite test yes.toInput no.toInput dst
-  else scalar e (application t inputs)
+  else {scalar e (application t inputs none) with produce? := some (fun expected => application t inputs expected none)}
 
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
@@ -93,7 +94,9 @@ private def readPacked (site : Site) (path : String) (args : List Input) (index 
     term. Arithmetic and calls capture inputs in their written order. -/
 def term (e : Expr) : Term :=
   match e with
-  | .propagate _ arg => scalar e (term arg).eval
+  | .propagate _ arg =>
+    let x := term arg
+    {scalar e x.eval with produce? := x.produce?}
   | .name n => scalar e fun dst => do put n.toSite dst (← name n.text)
   | .literal site n => scalar e fun dst => put site dst (toString n)
   | .boolean site b => scalar e fun dst => assignBool site dst b

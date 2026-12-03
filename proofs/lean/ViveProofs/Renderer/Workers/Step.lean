@@ -81,10 +81,11 @@ private theorem transfer {src dst : Variable} (read : store (addr src.place) = s
     (ready : store (addr dst.place) = some ⟨dst.ty,old,true⟩) (fit : dst.ty.Fits n) :
     (Fragment.mk [] [.assign (.outer dst.place) (.load (.outer src.place))] (Vive.C.label yes)).exec addr store =
       some ⟨Vive.C.label yes,writeVar store addr dst n⟩ := by
-  simp [Fragment.exec,execute,Action.exec,State.enter,Expr.eval,State.lookup,read,State.write,ready,guard,
+  simp [Fragment.exec_specified,execute,executeWith,Action.exec,State.enter,Expr.eval,State.lookup,read,State.write,ready,guard,
     convert_id fit, writeVar]
 
-theorem matched_step (valid : ScalarC.Workers.Certificate q w) (atPC : pc ∈ valid.pcs)
+theorem matched_step (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (valid : ScalarC.Workers.Certificate q w) (atPC : pc ∈ valid.pcs)
     (live : Aligned w addr store slots) (sep : Distinct w addr)
     (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) :
     Related q w valid.pcs addr m out (w.step addr ⟨Vive.C.label pc,store⟩) := by
@@ -92,7 +93,7 @@ theorem matched_step (valid : ScalarC.Workers.Certificate q w) (atPC : pc ∈ va
   simp only [Worker.step,fetch]
   cases rule with
   | division h => simpa only [Worker.step,fetch] using Words.Division.matched h hit fetch sep live ran
-  | word h => simpa only [Worker.step,fetch] using Words.matched h hit fetch sep live ran
+  | word h => simpa only [Worker.step,fetch] using Words.matched typed ready h hit fetch sep live ran
   | ret =>
     simp [advance,hit,pure,Except.pure] at ran
     subst out

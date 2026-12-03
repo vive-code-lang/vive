@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Words.Formula
+import ViveProofs.Renderer.Words.Progress
 
 /-! A complete labeled block that writes or compares words. -/
 
@@ -19,19 +19,22 @@ private theorem assign {v : Variable} (ready : store (addr v.place) = some ⟨v.
 private theorem branch (h : Test ((State.enter [] store).lookup addr) c b) :
     (Fragment.mk [] [.branch c (Vive.C.label yes)] (Vive.C.label no)).exec addr store =
       some ⟨Vive.C.label (if b then yes else no),store⟩ := by
-  rw [Fragment.exec, execute_cons, branch_exec h]
+  rw [Fragment.exec_specified, execute_cons, branch_exec h]
   cases b <;> rfl
 
-theorem matched (rule : WordRule w pcs ins block) (hit : q.code[pc]? = some ins)
+theorem matched (types : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (rule : WordRule w pcs ins block) (hit : q.code[pc]? = some ins)
     (fetch : w.fetch (Vive.C.label pc) = some block) (sep : Distinct w addr) (live : Aligned w addr store slots)
     (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) :
     Related q w pcs addr m out (w.step addr ⟨Vive.C.label pc,store⟩) := by
   simp only [Worker.step,fetch]
   cases rule with
   | @assign e dst v yes _ f typed target var ty next =>
-    rw [formula_advance hit] at ran
-    obtain ⟨n,got,eq⟩ := Result.bind_ok ran
-    cases eq
+    have reads := ready.reads types hit
+    rw [retire_formula] at reads
+    obtain ⟨n,got⟩ := formula_reads typed reads ready.supplied live
+    rw [formula_advance hit got] at ran
+    cases ran
     obtain ⟨_,expr⟩ := formula_eval (temps := (State.enter [] store).locals) live typed target got
     have fit : v.ty.Fits n.toNat := ty.symm ▸ word_range n
     obtain ⟨_,ready⟩ := live.allocated var

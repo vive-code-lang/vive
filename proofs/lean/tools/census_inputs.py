@@ -106,6 +106,20 @@ def vendor(root, staging, job):
     return project / client.name
 
 
+# The shrink type uses the geometry required by its Rust fixture. The file
+# descriptors below deliberately model an opaque handle with a destructor.
+def layouts(sources):
+    shrink = 'core/bench/buffer-shrink/host.vive'
+    if shrink in sources:
+        yield dict(kind='host', path=shrink, authority='fixture',
+                   grants='HostValue $ORIGIN shrink_provider::Value 64 64 vive_drop_shrink_value')
+    for name in ('frame-occupancy', 'return-slots'):
+        path = f'core/bench/resource/fault-stack/{name}.vive'
+        if path in sources:
+            yield dict(kind='host', path=path, authority='symbolic',
+                       grants='File $ORIGIN fixture::File 8 8 vive_drop_file')
+
+
 def contexts(root):
     sources = {str(p.relative_to(root)) for p in root.rglob('*.vive') if p.is_file()}
     manifests = sorted(str(p.relative_to(root)) for p in root.rglob('vive.toml'))
@@ -118,6 +132,7 @@ def contexts(root):
         evidence = original.get(pair) or extended[pair]
         jobs.append(dict(kind=kind, path=pair[0], provider=pair[1], evidence=evidence))
     jobs.extend(vendored_clients(root, sources))
+    jobs.extend(layouts(sources))
     return jobs
 
 

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
+import ViveProofs.Inference.Discovery.Principal
 
 /-! Surface constraint generation for the scalar expression fragment of
     S-INFER-001. The source judgment `Equations` gives each expression
@@ -19,6 +20,26 @@ import ViveProofs.Inference.Shadowing
     derive the effect of a known operand and rejection of a comparison
     between two unanchored literals. Constant evaluation and the rest of
     declaration admission occur later.
+
+    For S-INFER-001/002/004, `Discovery.inferred_iff` proves that
+    the production worklist determines an original input or result slot
+    exactly when the prepared annotations and all lexical body equations
+    force its type. The source profile covers literals, names, calls
+    whose heads are independent of context, aliases, typed bindings,
+    guards, loops and returns. It allows recursion and requires a common
+    solution. `Discovery.order_independent` varies the order of the
+    bodies with the same prepared signatures. `Discovery.call_alias`
+    follows an input through local aliases into another helper.
+
+    `Discovery.private_inputs` carries these facts into the original
+    store. Each eligible hole obtains its type exactly when the source
+    forces it. `Discovery.privateInputs_correct` gives the installation
+    policy independently of the body profile. For the current typed CPU
+    interpretation of S-INFER-008/009, `Discovery.resource_input_iff`
+    requires an original private view slot, the exact prepared nominal
+    and its consuming finalizer with a scalar Result. It describes a
+    resource hole initially independent of the other slots. The
+    ordinary body checks follow this pass.
 
     For S-INFER-002, `Shadowing.observed_field` specifies field binding
     in the private-input worklist. Before the aggregate type is known,

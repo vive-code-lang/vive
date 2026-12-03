@@ -49,9 +49,9 @@ private theorem worker_eval (live : Aligned w addr store slots) (sep : Distinct 
   split
   · rename_i empty
     simp at empty
-    rw [Fragment.exec, guards (s := State.enter [] store) (rhs _) tested, empty.1,empty.2,effect]
+    rw [Fragment.exec_specified, guards (s := State.enter [] store) (rhs _) tested, empty.1,empty.2,effect]
     by_cases hz : b = 0 <;> simp [hz,State.enter,dest,save]
-  · simp only [Fragment.exec,execute_append]
+  · simp only [Fragment.exec_specified,execute_append]
     rw [snapshot lhs rhs,guards read_den tested,effect]
     by_cases hz : b = 0
     · rw [if_pos hz,if_pos hz]

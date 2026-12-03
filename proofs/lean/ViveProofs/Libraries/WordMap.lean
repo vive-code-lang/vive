@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Contract
+import ViveProofs.Libraries.WordMap.Init
+import ViveProofs.Libraries.WordMap.Clear
+import ViveProofs.Libraries.WordMap.Size
+import ViveProofs.Libraries.WordMap.Write
 import Vive.Core.Reference.Library.WordMap.Read
 
 /-! S-LIBRARY-032 and S-LIBRARY-035. The map retains its nominal
@@ -7,18 +10,6 @@ import Vive.Core.Reference.Library.WordMap.Read
     concrete selected queries refine lookup in the stored key/value pairs. -/
 namespace ViveProofs.Libraries.WordMap
 open Vive.Core Reference Library.WordMap
-
-def named (ty : String) := Vive.Surface.Ty.named ("std.hashmap." ++ ty)
-
-def domains (e : Entry s root) : Prop :=
-  e.interval (named "Count") = some (0,2^64-1) ∧ e.interval (named "Key") = some (0,2^64-1) ∧
-  e.interval (named "Value") = some (0,2^64-1) ∧ e.interval (named "Inserted") = some (0,1) ∧
-  e.interval (named "Empty") = some (0,0) ∧ e.interval (named "Done") = some (0,0) ∧
-  e.interval (named "Refused") = some (0,0) ∧
-  (e.source.types.resources["std.hashmap.Map"]? = some (some "release") ∨
-   e.source.types.resources["std.hashmap.Map"]? = some (some "std.hashmap.release"))
-
-instance (e : Entry s root) : Decidable (domains e) := by unfold domains; infer_instance
 
 def declaration (q : Query) : Contract where
   parameters :=
@@ -30,18 +21,11 @@ def declaration (q : Query) : Contract where
     | .get => .result (named "Value") (named "Empty")
     | .release => .result (named "Done") (named "Done")
 
-structure Certificate (s : Supplied.Snapshot) (root : String) (q : Query) where
-  entry : Entry s root
-  nominal : domains entry
-  public_ : (declaration q).matches entry
-  worker : Read entry.graph entry.proc q
+abbrev Certificate (s : Supplied.Snapshot) (root : String) (q : Query) :=
+  Implementation s root (declaration q) (fun p proc => Read p proc q)
 
-def inspect (t : Supplied.Translation s root) (q : Query) : Result (Certificate s root q) := do
-  let e ← Entry.ofSelection t
-  if h : domains e ∧ (declaration q).matches e then
-    let some w := Inspect.certify? e.graph e.proc q | throw s!"'{root}' does not implement {q.name}"
-    return ⟨e,h.1,h.2,w⟩
-  else throw s!"'{root}' has a different declaration from std.hashmap.{q.name}"
+def inspect (t : Supplied.Translation s root) (q : Query) : Result (Certificate s root q) :=
+  implement t q.name (declaration q) fun p proc => Inspect.certify? p proc q
 
 def certify (s : Supplied.Snapshot) (root : String) (q : Query) : Result (Certificate s root q) := do
   inspect (← Supplied.certify s root) q

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Layout
+import Vive.Core.StoredWordPlan
 
 /-! The allowed C expressions for computations on unsigned words. -/
 
@@ -26,21 +27,31 @@ def wordBinary (f : Bin) (x y : Expr) : Option Expr :=
 def compare (f : Cmp) (x y : Expr) : Expr :=
   .binary (match f with | .eq => .eq | .lt => .lt | .le => .le) x y
 
+def selection (cmp : Cmp) (x y t f : Arg) (l r yes no : Expr) : Expr :=
+  if StoredWord.selectsMin cmp x y t f then .wordExtreme false l r
+  else if StoredWord.selectsMin cmp x y f t then .wordExtreme true l r
+  else .wordSelect (compare cmp l r) yes no
+
 inductive Formula where
   | word (arg : Arg)
   | binary (f : Bin) (a b : Arg)
+  | select (f : Cmp) (x y t n : Arg)
 
 def Formula.source (dst : Nat) : Formula → Op
   | .word x => .set dst x
   | .binary f a b => .bin f dst a b
+  | .select cmp x y t n => .select cmp dst x y t n
 
 def Formula.args : Formula → List Arg
   | .word x => [x]
   | .binary _ a b => [a,b]
+  | .select _ x y t n => [x,y,t,n]
 
 def Formula.target (w : Worker) : Formula → Option Expr
   | .word x => (layout w).arg x
   | .binary f a b => do wordBinary f (← (layout w).arg a) (← (layout w).arg b)
+  | .select cmp x y t n => do
+    return selection cmp x y t n (← (layout w).arg x) (← (layout w).arg y) (← (layout w).arg t) (← (layout w).arg n)
 
 abbrev Formula.typed (w : Worker) (f : Formula) := ∀ arg ∈ f.args, WordArg w arg
 
@@ -72,6 +83,7 @@ def checkWord (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PL
   match i with
   | .step (.set dst x) yes no => checkAssign w pcs dst (.word x) b yes no
   | .step (.bin f dst x y) yes no => checkAssign w pcs dst (.binary f x y) b yes no
+  | .step (.select f dst x y t n) yes no => checkAssign w pcs dst (.select f x y t n) b yes no
   | .step (.cmp f x y) yes no =>
     match l : (layout w).arg x, r : (layout w).arg y with
     | some a,some c =>

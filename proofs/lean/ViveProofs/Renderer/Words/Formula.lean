@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Words.Algebra
+import ViveProofs.Renderer.Words.Selection
 
 /-! A scalar word assignment computes its full expression before
     writing its destination. -/
@@ -29,17 +29,31 @@ theorem arg_value (live : Aligned w addr store slots) (typed : WordArg w x)
 def value (slots : Slots) : Formula → Result UInt64
   | .word x => readArg slots x
   | .binary f x y => do return f.eval (← readArg slots x) (← readArg slots y)
+  | .select op x y t n => do
+    let a ← readArg slots x
+    let b ← readArg slots y
+    let u ← readArg slots t
+    let v ← readArg slots n
+    return if op.eval a b then u else v
 
-theorem formula_advance (hit : q.code[pc]? = some (.step (f.source dst) yes no)) :
-    advance graph policy ⟨q,pc,slots⟩ [] m = (do
-      let n ← value slots f
-      return .next ⟨q,yes,slots.set! dst (some (.word n))⟩ [] m) := by
+theorem formula_advance (hit : q.code[pc]? = some (.step (f.source dst) yes no)) (got : value slots f = .ok n) :
+    advance graph policy ⟨q,pc,slots⟩ [] m = .ok (.next ⟨q,yes,slots.set! dst (some (.word n))⟩ [] m) := by
   cases f with
   | word x =>
-    cases h : readArg slots x <;> simp [advance,hit,Formula.source,runOp,value,h,bind,Except.bind,pure,Except.pure]
+    change readArg slots x = .ok n at got
+    simp [advance,hit,Formula.source,runOp,got,bind,Except.bind,pure,Except.pure]
   | binary op x y =>
-    cases h : readArg slots x <;> cases h' : readArg slots y <;>
-      simp [advance,hit,Formula.source,runOp,value,h,h',bind,Except.bind,pure,Except.pure]
+    obtain ⟨_,left,got⟩ := Result.bind_ok got
+    obtain ⟨_,right,got⟩ := Result.bind_ok got
+    cases got
+    simp [advance,hit,Formula.source,runOp,left,right,bind,Except.bind,pure,Except.pure]
+  | select op x y t e =>
+    obtain ⟨a,left,got⟩ := Result.bind_ok got
+    obtain ⟨b,right,got⟩ := Result.bind_ok got
+    obtain ⟨_,u,got⟩ := Result.bind_ok got
+    obtain ⟨_,v,got⟩ := Result.bind_ok got
+    cases got
+    cases test : op.eval a b <;> simp [advance,hit,Formula.source,runOp,left,right,u,v,test,bind,Except.bind,pure,Except.pure]
 
 theorem formula_eval (live : Aligned w addr store slots) (typed : f.typed w)
     (expr : f.target w = some e) (found : value slots f = .ok a) :
@@ -54,6 +68,22 @@ theorem formula_eval (live : Aligned w addr store slots) (typed : f.typed w)
     obtain ⟨_,rhs,last⟩ := Option.bind_eq_some.mp expr
     exact binary_exact (arg_value live (typed x (.head _)) lhs left)
       (arg_value live (typed y (.tail _ (.head _))) rhs right) last
+  | select op x y t n =>
+    obtain ⟨_,left,got⟩ := Result.bind_ok found
+    obtain ⟨_,right,got⟩ := Result.bind_ok got
+    obtain ⟨_,u,got⟩ := Result.bind_ok got
+    obtain ⟨_,v,got⟩ := Result.bind_ok got
+    cases got
+    obtain ⟨_,hx,expr⟩ := Option.bind_eq_some.mp expr
+    obtain ⟨_,hy,expr⟩ := Option.bind_eq_some.mp expr
+    obtain ⟨_,ht,expr⟩ := Option.bind_eq_some.mp expr
+    obtain ⟨_,hn,expr⟩ := Option.bind_eq_some.mp expr
+    cases Option.some.inj expr
+    refine ⟨.u64,selection_eval left right u v ?_ ?_ ?_ ?_⟩
+    · exact arg_value live (typed x (by simp [Formula.args])) hx left
+    · exact arg_value live (typed y (by simp [Formula.args])) hy right
+    · exact arg_value live (typed t (by simp [Formula.args])) ht u
+    · exact arg_value live (typed n (by simp [Formula.args])) hn v
 
 theorem branch_advance (hit : q.code[pc]? = some (.step (.cmp cmp x y) yes no))
     (left : readArg slots x = .ok a) (right : readArg slots y = .ok b) :

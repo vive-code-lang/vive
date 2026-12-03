@@ -43,7 +43,7 @@ structure Selection where
   roots : List String
   boundaries : List String
   selected : List String
-  freshBanks : Bool
+  bankRoots : List String
   deriving FromJson
 
 structure Node where
@@ -54,6 +54,7 @@ structure Node where
   privateWorker : Bool
   materialized : Bool
   scalarLeaf : Bool
+  carriesBanks : Bool
   saves : Bool
   calls : List String
   price : Option Nat
@@ -81,8 +82,22 @@ structure LinkPlan where
   facts : List (String × Boundary)
   uses : List (String × UnitReads)
   specialized : Bool
-  freshBanks : Bool
+  bankRoots : List String
   deriving ToJson
+
+/-- A saved stack can enter a shared worker through any caller. Follow
+    calls both ways, stopping at callees that cannot use or pass on banks.
+    Slices reuse this result until calls or either bank fact changes. -/
+private def bankComponents (nodes : List (String × Node)) (external : Std.HashSet String) :
+    Result (List String) := do
+  let seeds := nodes.filterMap fun (n, node) =>
+    if node.saves || (node.carriesBanks && external.contains n) then some n else none
+  if seeds.isEmpty then return []
+  let carrying := Std.HashSet.ofList (nodes.filterMap fun (n, node) =>
+    if node.carriesBanks then some n else none)
+  let edges := nodes.flatMap fun (n, node) => node.calls.flatMap fun callee =>
+    if carrying.contains callee then [(n,callee), (callee,n)] else [(n,callee)]
+  dependents edges seeds
 
 private def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
   let call := NativeLeaf.linked ⟨w, q.decl.linkageOrigin.isNone && q.decl.withoutRefusal q.code⟩
@@ -166,22 +181,13 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let isolation ← g.callRestrictions [] .isolated
   -- Host-only entries start with empty banks. Archives must accept saved
   -- words from callers. Keep the library's allocation observation policy.
-  let hostOnly := exports.all (·.host) && archiveWorkers.isEmpty
+  let hostOnly := closed || (exports.all (·.host) && archiveWorkers.isEmpty)
   let saves := fun (q : CheckedProc) =>
     (match q.decl.nativeLeaf with | some (.linked w) => w.banks | _ => false) ||
     (!closed && q.decl.slots.any (·.ty == .owner)) ||
     q.code.any fun ins => match ins with
       | .step op .. => BankEffects.needsBank q.decl.args.length false false op
       | _ => false
-  let freshBanks := selection.elim ((closed || hostOnly) && !g.procs.any saves) (·.freshBanks)
-  let runtimeMask := if freshBanks then 8 else 9
-  let banked := fun n => !freshBanks && (env.getD n 0).testBit 0
-  let bankWrites ← BankEffects.byteBankWrites g byName banked
-  let abi := fun n =>
-    let flags := env.getD n 0
-    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n,
-      banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 2,
-      !unsafeWorkers.contains n, !isolation.blocked.contains n, none, grants.getD n []⟩ : LinkedWorker)
   let residents := Std.HashMap.ofList g.residentEdits
   let dependencies := fun (q : CheckedProc) => calls q ++ (residents[q.decl.name]?).toList.map (·.target)
   let plainValue := fun ty => (ObjectShape.ofType g.records ty).isOk
@@ -196,7 +202,22 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
          privateWorker := q.decl.isPrivate, materialized := q.decl.nativeLeaf.isNone,
          scalarLeaf := scalarLeaf q,
          price := importPrice q,
-         saves := (closed || hostOnly) && saves q, calls := dependencies q : Node})
+         carriesBanks := (env.getD n 0).testBit 0,
+         saves := hostOnly && saves q, calls := dependencies q : Node})
+  let bankRoots ← match selection with
+    | some s => pure s.bankRoots
+    | none => if !hostOnly then pure [] else
+        bankComponents nodes (nativeReferences byName (.ofList workers) objects)
+  let observed := Std.HashSet.ofList bankRoots
+  let fresh := fun n => hostOnly && !observed.contains n
+  let banked := fun n => !fresh n && (env.getD n 0).testBit 0
+  let runtime := fun n => banked n || (env.getD n 0).testBit 3
+  let bankWrites ← BankEffects.byteBankWrites g byName banked
+  let abi := fun n =>
+    let flags := env.getD n 0
+    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n,
+      banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 2,
+      !unsafeWorkers.contains n, !isolation.blocked.contains n, none, grants.getD n []⟩ : LinkedWorker)
   let entries := match selection with
     | some s => s.boundaries.filter byName.contains
     | none =>
@@ -259,7 +280,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     let prices := examined.prices.toList.filter (!reads.contains ·)
     uses := (member,⟨reads.toList,contacts.toList,prices⟩) :: uses
     recipes := {
-      symbol := member, roots := [(member,member)], host := false, freshBanks, optimize, debugDirs?, runtime := (env.getD member 0) &&& runtimeMask != 0,
+      symbol := member, roots := [(member,member)], host := false, freshBanks := fresh member, optimize, debugDirs?, runtime := runtime member,
       bodies := body.toList, records,
       residents := locals, effects := facts, imports := used.eraseDups : Recipe} :: recipes
   let mut symbols := Std.HashSet.ofList (recipes.map (·.symbol))
@@ -276,18 +297,17 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
       closure.mapM fun n => do
         let member := byName[n]!
         let localBody := member.decl.nativeLeaf.all (· matches .ambient _)
-        let plain := member.decl.slots.all fun s => plainValue s.ty.referent
+        let plain := member.decl.slots.all fun s => match s.ty with
+          | .slice t | .view _ t | .ref t => plainValue t
+          | ty => ty.isByteView || plainValue ty
         unless localBody && plain && !saves member && (env.getD n 0) &&& 12 == 0 do
           throw s!"{entry.symbol} requires stateless C value procedures for header inlining"
         pure (Body.pack member)
     else pure []
     let records ← recordsFor g ((wrapper :: inlineBodies).flatMap fun b => b.decl.slots.map (·.ty))
-    -- A direct host starts with fresh banks. Moves can import saved words
-    -- through an open worker boundary, but never through this value ABI.
-    let runtimeMask := if direct && !saves q then 8 else runtimeMask
     let host := {
       symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true, optimize, debugDirs?, entryRanges := entry.entryRanges
-      runtime := (env.getD root 0) &&& runtimeMask != 0 || q.decl.args.head?.any (·.ty == .owner)
+      runtime := runtime root || q.decl.args.head?.any (·.ty == .owner)
       bodies := [wrapper], records, inlineBodies
       effects := if wrapper.decl.nativeLeaf.isSome then [(root,(fact root).effects)] else []
       residents := [], imports := [] : Recipe}
@@ -298,7 +318,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     recipes := host :: recipes
   let reads := if named.isEmpty then names.toList.map Prod.fst else (Std.HashSet.ofList (named.map (·.1.name))).toList
   return {units := recipes, reads, nodes, uses, facts := entries.map fun n => (n, fact n),
-          specialized := !named.isEmpty, freshBanks}
+          specialized := !named.isEmpty, bankRoots}
 
 private def publicWorker (l : Native.Lowering) (n symbol : String) : Result String := do
   let q ← l.graph.procedure n
@@ -319,10 +339,30 @@ structure AccessRemark where
   proved : Bool
   deriving ToJson
 
+structure InlineHost where
+  symbol : String
+  fpEnvironment : Bool
+  wrapper : Native.HostABI.Wrapper
+  unit : C.TranslationUnit
+
+/-- Redirect direct calls only. Taking the address still names the external ABI. -/
+def InlineHost.definition (h : InlineHost) :=
+  Native.exportHeader h.fpEnvironment ++ "\n" ++
+    s!"#define {h.symbol}(...) VIVE_INLINE_FN({h.symbol})(__VA_ARGS__)\n" ++ h.unit.render
+
+/-- Retain both definitions when the public header exposes an inline body. -/
 structure NativeProduct where
-  code : String
-  header : Option String
+  unit : C.TranslationUnit
+  host? : Option Native.HostABI.Wrapper
+  inline? : Option InlineHost
   remarks : Array AccessRemark
+
+def NativeProduct.code (p : NativeProduct) := p.unit.render
+
+def NativeProduct.header (p : NativeProduct) := p.host?.map fun entry =>
+  match p.inline? with
+  | none => entry.publicHeader
+  | some h => entry.publicHeader ++ h.definition
 
 def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Native.Lowering) := do
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
@@ -340,6 +380,17 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
     (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))
   return (graph, l)
 
+def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
+  if recipe.inlineBodies.isEmpty then return none
+  let (root,symbol) := recipe.roots.head!
+  let localRecipe := {recipe with bodies := recipe.inlineBodies, effects := []}
+  let (graph,l) ← localRecipe.prepare (embeddedPrefix symbol)
+  let q ← graph.procedure root
+  let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
+    (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
+  let unit ← l.render (wrappers := [wrapper.code])
+  return some ⟨symbol,l.fpEnvironment,wrapper,unit⟩
+
 def render (recipe : Recipe) : Result NativeProduct := do
   let (graph, l) ← recipe.prepare
   let (root, symbol) := recipe.roots.head!
@@ -350,32 +401,22 @@ def render (recipe : Recipe) : Result NativeProduct := do
   if concurrent then decls := "#include <pthread.h>" :: decls
   let providers ← Native.checkForeignSymbols l symbol
   let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
-  let (wrappers, header) ← if recipe.host then do
+  let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
       (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
-    let header ← if !recipe.inlineBodies.isEmpty then do
-      let localRecipe := {recipe with bodies := recipe.inlineBodies, effects := []}
-      let (localGraph, l) ← localRecipe.prepare (embeddedPrefix symbol)
-      let q ← localGraph.procedure root
-      let localEntry ← Native.HostABI.exportWrapper l.toModule q symbol false true false
-        (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
-      let localUnit ← l.render (wrappers := [localEntry.code])
-      -- Redirect direct calls only. Taking the address still names the external ABI.
-      pure (wrapper.publicHeader ++ Native.exportHeader l.fpEnvironment ++ "\n" ++
-        s!"#define {symbol}(...) {embeddedPrefix symbol}entry(__VA_ARGS__)\n" ++ localUnit.render)
-    else pure wrapper.publicHeader
-    pure ([wrapper.code], some header)
+    let embedded ← recipe.inlineHost?
+    pure ([wrapper.code], some wrapper, embedded)
   else do
     let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
-    pure (workers, none)
+    pure (workers, none, none)
   let unit ← l.render (some ⟨root, true⟩) (wrappers := wrappers)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
-  let code := {unit with declarations := decls ++ unit.declarations ++ prototypes}
-  return ⟨code.render, header, remarks⟩
+  let unit := {unit with declarations := decls ++ unit.declarations ++ prototypes}
+  return ⟨unit, host, embedded, remarks⟩
 
 end Vive.Compiler.Package

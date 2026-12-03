@@ -19,12 +19,15 @@ theorem validated : CallFrame.validates p (retention p) = true := CallFrame.infe
 def survives (plan : Thunk CallFrame.Plan) (op : Op) (ok : Bool) (i : Nat) : Bool :=
   match op with
   | .call .. => CallFrame.keeps plan.get i ok op
+  | .bank (.save ..) | .choice => true
   | _ => Homes.stable op i || CallFrame.keeps {} i ok op
 
 theorem keeps (raw : runOp policy s mem op = .ok out) (survived : survives plan op out.ok i = true) :
     out.slots[i]? = s[i]? := by
   unfold survives at survived
   split at survived
+  · cases raw
+  · cases raw
   · cases raw
   · rcases Bool.or_eq_true_iff.mp survived with known|kept
     · exact Homes.sameSlot raw known
@@ -35,6 +38,8 @@ theorem scheduled (obs : Provider.Observed d op s ok t) (survived : survives pla
   unfold survives at survived
   split at survived
   · cases obs
+  · cases obs; rfl
+  · cases obs; rfl
   · rcases Bool.or_eq_true_iff.mp survived with known|kept
     · exact Homes.sameScheduled obs known
     · exact CallFrame.scheduled_frame obs kept
@@ -45,20 +50,27 @@ def Valid (holds : List α → Slots → Prop) (q : CheckedProc) (fs : List α) 
 def row (facts : Option (Array (Option (List α)))) (pc : Nat) :=
   (facts.bind fun table => table[pc]?.join).getD []
 
-theorem knowledge {α : Type} {seed : List α} [BEq α] [LawfulBEq α] {holds : List α → Slots → Prop}
+theorem onVisit {α : Type} {seed : List α} [BEq α] [LawfulBEq α] {holds : List α → Slots → Prop}
     {join : List α → List α → List α} {advance : Nat → List α → List (Nat × List α)}
     (empty : ∀ s, holds [] s)
     (merge : ∀ {old out s}, join old out == old → holds out s → holds old s)
-    (edge : ∀ {pc fs s j t}, Valid holds q fs s → CallFrame.SizedStep plan q policy pc s j t →
+    (edge : ∀ {pc fs s j t}, Analysis.Visit (CallFrame.SizedStep plan q policy) start pc s →
+      Valid holds q fs s → CallFrame.SizedStep plan q policy pc s j t →
       ∃ f, (j,f) ∈ advance pc fs ∧ Valid holds q f t)
-    (h : CallFrame.validates p plan) (path : Provider.History p policy supplied q start pc slots)
+    (path : Analysis.Visit (CallFrame.SizedStep plan q policy) start pc slots)
     (arity : start.size = q.decl.slots.length) (initial : holds seed start) :
     holds (row (Analysis.forward q.code.size seed join advance) pc) slots := by
   cases result : Analysis.forward q.code.size seed join advance with
   | none => exact empty slots
   | some table =>
-    obtain ⟨facts,hit,_,valid⟩ := Analysis.facts_on_visit (meaning := Valid holds q)
-      result ⟨arity,initial⟩ (fun same h => ⟨h.1,merge same h.2⟩) edge (CallFrame.suppliedSizedVisit h path)
+    let good pc fs s := Valid holds q fs s ∧ Analysis.Visit (CallFrame.SizedStep plan q policy) start pc s
+    have transfer {pc fs s j t} (h : good pc fs s) (step : CallFrame.SizedStep plan q policy pc s j t) :
+        ∃ next, (j,next) ∈ advance pc fs ∧ good j next t := by
+      obtain ⟨next,found,valid⟩ := edge h.2 h.1 step
+      exact ⟨next,found,valid,h.2.next step⟩
+    obtain ⟨facts,hit,⟨_,valid⟩,_⟩ := Analysis.closed_facts_at_visit (meaning := good)
+      (Analysis.forward_closed result) ⟨⟨arity,initial⟩,.entry⟩
+      (fun same h => ⟨⟨h.1.1,merge same h.1.2⟩,h.2⟩) transfer path
     change table[pc]?.join = some facts at hit
     change holds (table[pc]?.join.getD []) slots
     rw [hit]

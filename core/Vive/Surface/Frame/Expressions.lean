@@ -333,7 +333,7 @@ private def Place.borrowType (place : Place) (t : Token) : Compile String := do
 
 /-- A variant tag gets its family from the expected type. A named record
     constructor can supply its own type when binding a fresh local. -/
-private def constructorType? (shapes : RecordShapes) (types : TypeNames) (name : String)
+def constructorType? (shapes : RecordShapes) (types : TypeNames) (name : String)
     (expected : Option String) : Option (String × Option String) := do
   if let some ty := expected then
     if let .ok (record,_) := Core.typeApplication ((ty.splitOn "@").head!) then

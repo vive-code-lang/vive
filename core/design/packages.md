@@ -72,7 +72,7 @@ guarded_read = "vive_guarded_read"
 - **Sources.** File imports resolve relative to their defining file. Dependencies supply public declarations. Private functions have module-qualified identities. Nominal types, methods and host providers retain their defining package. The resolver diagnoses conflicting public declarations and dependency cycles.
 - **Standard modules.** `std = { modules = ["ascii"] }` selects modules from the [Core library](../std/README.md). Packages can request different modules. The driver admits their union and imports once, then Core code calls the public names directly.
 - **Features and revisions.** A dependency can specify a Git `revision` and `features`. A `[features.NAME]` table adds sources and can override the default `[providers]` files. `--locked` checks identities, paths, features, provider choices and revisions. Editable sources come from the working tree.
-- **Native authority.** The final host grants foreign and assembly access in `[native].trust` with origins such as `wire@1/provider.vive` and `asm:wire@1/instructions.vive`. An archived worker carries the grants required by its reachable providers. Supply the corresponding object files with `--provider-object FILE`.
+- **Native authority.** The final host grants foreign, assembly and [ambient arithmetic](#use-the-callers-floating-point-rounding-mode) access in `[native].trust` with origins such as `wire@1/provider.vive`, `asm:wire@1/instructions.vive` and `std@1/ambient_f32.vive`. An archived worker carries the grants required by its reachable providers. Supply external provider objects with `--provider-object FILE`.
 
 ### Mix Surface and Core procedures
 
@@ -132,6 +132,36 @@ fn run x y:f32 -> z:f32 = add(x, y)?
 
 List each consumer in its module's `core` sources. The file import brings in the family without a separate manifest entry. A named module import exposes public declarations and cannot supply a family to `instantiate`. Each private instance belongs to its consumer, so the C compiler can inline the helper within that compilation unit.
 
+### Share integer codes with a C or C++ caller
+
+Declare the names in order in a Core source file. Ordinals start at zero and continue across lines. Append names to preserve existing values.
+
+```text
+codes Color c VIVE_CODES_COLOR
+  Red Green Blue
+end
+
+fn is_blue(tag:word) -> yes:word
+  match tag
+    Color::Red | Color::Green => 0
+    Color::Blue => 1
+    _ => fail
+```
+
+In an indented logical procedure, `Color::Blue` means the integer literal 2. It also works as a family argument. `Color.Blue` still denotes field access. The constants do not declare a storage type or constrain the values in an integer field. Import the file directly or select a package dependency that publishes the declaration.
+
+The optional `c VIVE_CODES_COLOR` names a macro in the package's generated header. Its list of names and ordinals can supply both an enum and a string table.
+
+```c
+#define MEMBER(name, value) color_##name = value,
+enum Color { VIVE_CODES_COLOR(MEMBER) };
+#undef MEMBER
+
+#define LABEL(name, value) #name,
+static const char *const colors[] = { VIVE_CODES_COLOR(LABEL) };
+#undef LABEL
+```
+
 ## Build two clients of one library
 
 The [application manifest](../tests/integration/packages/application/vive.toml) exports both the guarded and direct clients of `wire`. Build the archive and header together.
@@ -149,6 +179,47 @@ Choose `--kind shared` for a dynamic library. On macOS the install name defaults
 
 If the host build owns compilation, run `./vive package emit "$readers" -o "$products/c"`. It writes `package.h` and generated C. Use the report’s `units` list to compile the current files, `runtime` for required sources under `core/runtime` and `sources` for input dependencies. Include `core/runtime` and supply the foreign providers. Repeated emissions preserve timestamps for unchanged files and can leave older units in the directory. Emission needs the bodies of all reachable workers. For a relocatable CMake source bundle see [Python staging](../../python/README.md).
 
+### Use the caller’s floating-point rounding mode
+
+If a C caller sets the rounding mode for an addition, call
+`ambient_f32_add` from the package and grant its declaring module in
+`vive.toml`. The [rounding example](../tests/integration/packages/ambient/vive.toml)
+imports the operation and grants it separately.
+
+```toml
+[dependencies]
+std = { modules = ["ambient_f32"] }
+
+[native]
+trust = ["std@1/ambient_f32.vive"]
+```
+
+The [package](../tests/integration/packages/ambient/client.vive) exports two
+procedures. `vive_sum` uses the caller’s rounding mode for the addition.
+`vive_double_sum` then doubles the sum with a checked `fp.add`, so its
+wrapper requires the checked floating-point environment at entry. The
+grant authorizes the ambient addition in both procedures.
+
+Build the library and run its [C caller](../tests/integration/packages/ambient/client.c).
+
+<!-- vive:run -->
+```sh
+example=core/tests/integration/packages/ambient
+work=$(mktemp -d)
+./vive package build "$example" --cache "$work/cache" --kind static \
+  --header "$work/rounding.h" -o "$work/rounding.a"
+cc -I"$work" "$example/client.c" "$work/rounding.a" -lm -o "$work/client"
+"$work/client"
+```
+
+The client sets `FE_TOWARDZERO` and calls `vive_sum` to add 1 and
+three quarters of the gap between 1 and the next binary32 value.
+The call succeeds and writes the encoding of 1 (`0x3f800000`). In the
+same mode, `vive_double_sum` returns `false` and leaves the previous
+result in the output slot because its checked operation requires rounding
+to nearest. The client checks that its rounding mode survives both calls.
+On x86-64 it also exercises flush-to-zero. A passing client exits with status 0.
+
 ### Inline an export in a C or C++ caller
 
 Select the public C symbols in the package manifest.
@@ -162,9 +233,12 @@ inline = ["vive_scale"]
 ```
 
 The generated header includes the checked procedure and its callees. Each
-may use scalars, fixed arrays, `repr C` products and references to those
-values. It cannot require external providers, saved state or concurrent
-execution. Floating-point procedures retain their checked IEEE
+may use scalars, fixed arrays, `repr C` products, references, slices
+and typed views of those values, and borrowed byte views. Inline calls
+retain alignment and overlap checks. Restricted fields in slices are
+checked on entry. Raw views check fields when reading an element.
+Inline procedures cannot require external providers, saved state or
+concurrent execution. Floating-point procedures retain their checked IEEE
 environment or explicitly trusted ambient policy. The package compiler
 rejects unsupported selections. Add the runtime header directory to the
 caller's include path, or use `VIVE_INCLUDE_DIRS` from the staged package.
@@ -172,8 +246,11 @@ caller's include path, or use `VIVE_INCLUDE_DIRS` from the staged package.
 A function-like macro routes `vive_scale(x, &result)` to a private
 `static inline` implementation. The host compiler decides whether to inline
 the call. `&vive_scale` and `(vive_scale)(x, &result)` use the external
-symbol, which remains in the library. Recompile callers when the generated
-header changes.
+symbol, which remains in the library. Use `VIVE_INLINE_FN(vive_scale)` to
+pass the local function to a C++ template or a C callback. It has the
+same parameter types and success result as the external function. Its
+address is local to one translation unit. Recompile callers when the
+generated header changes.
 
 ## Pin a public promise
 

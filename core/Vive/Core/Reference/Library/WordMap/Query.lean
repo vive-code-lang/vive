@@ -6,6 +6,18 @@ import Vive.Core.Reference.Library.Adapter.Proof
     and a missing key uses tag 1 with the empty payload. -/
 namespace Vive.Core.Reference.Library.WordMap
 
+/-- Map operations receive an owner or its borrowed reference, live scalar
+    inputs, then fresh scalar outputs. -/
+def formals (borrowed : Bool) (inputs outputs : Nat) :=
+  let map := Ty.named "HashMap" [.word,.word]
+  [(if borrowed then Ty.ref map else map,true)] ++ List.replicate inputs (.word,true) ++ List.replicate outputs (.word,false)
+
+def Shape (proc : CheckedProc) (borrowed : Bool) (inputs outputs : Nat) :=
+  proc.decl.args.map (fun s => (s.ty,s.live)) = formals borrowed inputs outputs
+
+instance (proc : CheckedProc) (b : Bool) (i o : Nat) : Decidable (Shape proc b i o) :=
+  inferInstanceAs (Decidable (_ = _))
+
 inductive Query where
   | len | capacity | isEmpty | get | contains | release
   deriving DecidableEq, Repr
@@ -26,10 +38,7 @@ def keyed : Query → Bool | .get | .contains => true | _ => false
 
 def views : Query → Bool | .release | .contains => false | _ => true
 
-private def type := Ty.named "HashMap" [.word,.word]
-def params (q : Query) :=
-  [(if q.views then Ty.ref type else type,true)] ++
-  (if q.keyed then [(.word,true)] else []) ++ [(.word,false),(.word,false)]
+def params (q : Query) := formals q.views (if q.keyed then 1 else 0) 2
 
 def signature (q : Query) (proc : CheckedProc) := proc.decl.args.map (fun s => (s.ty,s.live)) = q.params
 instance (q : Query) (proc : CheckedProc) : Decidable (q.signature proc) := inferInstanceAs (Decidable (_ = _))
