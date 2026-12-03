@@ -23,11 +23,15 @@ def value(lib, name, n):
 
 def shared(work):
     (work/"vive.toml").write_text('[package]\nname="edits"\nversion="1"\n[exports]\n'
-                                  'a="vive_a"\nb="vive_b"\nother="vive_other"\n')
+                                  'a="vive_a"\nb="vive_b"\nother="vive_other"\nkeyed="vive_keyed"\n')
     source = work/"lib.vive"
     original = """private proc read<T> in v:T copy?:T out?:word ok = copy out err =
   dup copy v
   set out 7
+  return ok
+end
+proc keyed in n:word out?:word ok = out err =
+  value.hash out n
   return ok
 end
 proc other in n:word out?:word ok = out err =
@@ -61,6 +65,10 @@ end
     edit = build(work, "leaf")
     assert edit["objects"] == ["vive_other"], edit
     assert value(ctypes.CDLL(edit["output"]), "other", 10) == (True, 12)
+    # Adding a key operation now shares the numbered hash worker.
+    source.write_text(leaf.replace("add out n 2", "value.hash out n"))
+    keyed = ctypes.CDLL(build(work, "keyed")["output"])
+    assert value(keyed, "other", 10) == value(lib, "keyed", 10)
     source.write_text(leaf.replace("call read<word> n copied out ?", "call other n out ?", 1))
     lib = ctypes.CDLL(build(work, "shared-leaf")["output"])
     assert value(lib, "a", 10) == value(lib, "other", 10) == (True, 12)
