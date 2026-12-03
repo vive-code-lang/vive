@@ -60,7 +60,7 @@ private theorem primitive (f : Machine.Frame) (fetch : f.proc.code[f.pc]? = some
   simp only [Machine.advance, fetch]
   split <;> rename_i eq <;> cases eq <;> first | cases ran | simp [ran, bind, Except.bind, pure, Except.pure]
 
-private theorem call (f : Machine.Frame) (site : f.proc.code[f.pc]? = some (.step (.call name [] xs ws) y z))
+private theorem invoke (f : Machine.Frame) (site : f.proc.code[f.pc]? = some (.step (.call name [] xs ws) y z))
     (st : Realizes (env p f.proc.decl plan) frame_ f.slots)
     (types : HasOperands (env p f.proc.decl plan) (.call name [] xs ws))
     (reads : Reads (env p f.proc.decl plan) frame_ (.call name [] xs ws)) : Progress p policy f ks m := by
@@ -99,12 +99,12 @@ theorem Active.progress {f : Machine.Frame} (h : Active p root n policy f.proc i
   | fault => apply of_isOk; simp [Machine.advance, fetch, pure, Except.pure, Except.isOk, Except.toBool]
   | ret _ => cases ks <;> apply of_isOk <;> simp [Machine.advance, fetch, pure, Except.pure, Except.isOk, Except.toBool]
   | step types reads =>
-    rcases Bool.or_eq_true_iff.mp (instructions reached fetch) with regular | invoke
+    rcases Bool.or_eq_true_iff.mp (instructions reached fetch) with regular | call_
     · obtain ⟨_, step⟩ := (h.physical.retire _).runs forms sig types reads regular (regions fetch) (policy := policy)
       exact .step (primitive f fetch step)
-    · split at invoke <;> try contradiction
+    · split at call_ <;> try contradiction
       cases concrete reached fetch
-      exact call f fetch h.physical types reads
+      exact invoke f fetch h.physical types reads
 
 
 end
@@ -125,7 +125,7 @@ theorem prefix_progress (typed : WellTyped p root n) (dispatch : Dispatch p root
 def TextAvailable (p : Checked) (policy : RunPolicy) (root : CheckedProc) (args : Slots) (initial : Memory) :=
   ∀ {f stack m}, Provider.Prefix p policy Provider.closed root args initial () f stack m () → TextAt f m
 
-private theorem only_exhaustion {initial : Memory}
+theorem only_exhaustion {initial : Memory}
     (canStep : ∀ {f stack m}, Provider.Prefix p policy Provider.closed root args initial () f stack m () →
       ∃ next, Machine.advance p policy f stack m = .ok next)
     (run : Machine.exec p policy fuel (Machine.frame root args) [] initial = .error message) :
@@ -144,7 +144,7 @@ private theorem only_exhaustion {initial : Memory}
       · exact ih (reach.next (.ordinary ran)) err
   exact valid fuel .begin run
 
-inductive Outcome [Resources] (records : List Record) (proc : Proc) : Result (Machine.Stop × Memory) → Prop where
+inductive Outcome (records : List Record) (proc : Proc) : Result (Machine.Stop × Memory) → Prop where
   | exhausted : Outcome records proc (.error "value execution exhausted its instruction fuel")
   | fault : Outcome records proc (.ok (.fault msg, m))
   | returned : Parameters records proc (proc.liveOnExit ok) slots → Outcome records proc (.ok (.returned ok slots, m))
