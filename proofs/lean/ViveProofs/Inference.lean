@@ -2,6 +2,7 @@
 import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples
+import ViveProofs.Inference.Discovery.Replacement.Finish
 import ViveProofs.Inference.Headers.Decide
 
 /-! Surface constraint generation for the scalar expression fragment of
@@ -59,6 +60,13 @@ import ViveProofs.Inference.Headers.Decide
     and its consuming finalizer with a scalar Result. It describes a
     resource hole initially independent of the other slots. The
     ordinary body checks follow this pass.
+
+    `Discovery.Replacement.finishScan_iff` characterizes the batch
+    of unresolved replacements at the end of a discovery round.
+    Given allocated endpoints and a common assignment, the new
+    answers are exactly the scalar types forced by their equalities.
+    Existing answers come from the independently acquired contracts.
+    This batch result takes the recorded pairs as input.
 
     For S-INFER-002, `Shadowing.observed_field` specifies field binding
     in the private-input worklist. Before the aggregate type is known,

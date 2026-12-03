@@ -56,6 +56,14 @@ Only the first resolution of a class can enqueue subscribers. A temporary
 created during a scan has no subscribers of its own. The lexicographic
 measure uses both counts and is erased during compilation.
 
+A known field supplies its declared type to the right side of a field
+replacement. When a whole variable is replaced before its type is
+known, discovery records the two slots. After resolving independent
+caller and body contexts, it considers the pending equalities together.
+For allocated pairs with a common solution, Lean proves that this step
+adds exactly their forced scalar types. An aggregate input needs an
+independent entry contract. [Replacement theorem](../../proofs/lean/ViveProofs/Inference/Discovery/Replacement/Finish.lean)
+
 An outcome's tag has priority when the call has that outcome as its
 context. Otherwise the name can denote a record, a conversion, a numeric
 scheme or a procedure. Consider this pair of declarations.

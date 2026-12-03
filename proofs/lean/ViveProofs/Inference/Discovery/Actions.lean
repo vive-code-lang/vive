@@ -62,7 +62,7 @@ theorem allocate_reads {q : Snapshot old} (b : bounded q) (anchor : Option Ty) :
   change Reads q (v, z) _
   have size : width z = v + 1 := Array.size_push ..
   have models (σ) : fits z σ ↔ fits q σ ∧ FromAnchor anchor (σ v) := push_fits ..
-  have g : Growth q z := ⟨rfl, by rw [size]; exact Nat.le_succ v, push_bound _ _ b,
+  have g : Growth q z := ⟨rfl, by rw [size]; exact Nat.le_succ v, push_bound _ _ b, rfl,
     fun _ x => x, fun σ sat => ((models σ).mp sat).1⟩
   refine ⟨⟨g, ?_, fun _ σ m => ((models σ).mp m).2⟩, by change v < width z; omega, rfl⟩
   intro σ t sat ok
@@ -82,7 +82,7 @@ theorem observe_keeps {q : Snapshot old} (b : bounded q) (i : Var) :
     split
     · exact subscribe_todo ..
     · rfl
-  have g : Growth q z := ⟨rfl, Nat.le_of_eq size.symm, p.bounded b, by rw [sched]; exact fun _ ok => ok,
+  have g : Growth q z := ⟨rfl, Nat.le_of_eq size.symm, p.bounded b, rfl, by rw [sched]; exact fun _ ok => ok,
     fun σ model => (p.models σ).mp model⟩
   exact ⟨⟨g, fun σ _ m _ => ⟨σ, (p.models _).mpr m, AgreesOn.refl _ _, rfl⟩, fun _ _ _ => True.intro⟩, rfl⟩
 
@@ -102,10 +102,10 @@ theorem learn_establishes {q : Snapshot old} (b : bounded q) (i j : Var) (hi : i
     Establishes q (learn i j q).2 (fun σ => σ i = σ j) := by
   let z := (learn i j q).2
   rcases learn_correct q.forest i j b hi hj with ok | ⟨clash, kept, _⟩
-  · have g : Growth q z := ⟨rfl, Nat.le_of_eq ok.1.symm, ok.2.1, learn_todo .., fun σ sat => ((ok.2.2 σ).mp sat).1⟩
+  · have g : Growth q z := ⟨rfl, Nat.le_of_eq ok.1.symm, ok.2.1, rfl, learn_todo .., fun σ sat => ((ok.2.2 σ).mp sat).1⟩
     exact ⟨g, fun σ _ sat same => ⟨σ, (ok.2.2 σ).mpr ⟨sat, same⟩, AgreesOn.refl _ _, rfl⟩,
       fun _ σ sat => ((ok.2.2 σ).mp sat).2⟩
-  · have g : Growth q z := ⟨rfl, Nat.le_of_eq kept.size.symm, kept.bounded b, learn_todo ..,
+  · have g : Growth q z := ⟨rfl, Nat.le_of_eq kept.size.symm, kept.bounded b, rfl, learn_todo ..,
       fun σ sat => (kept.models σ).mp sat⟩
     exact ⟨g, fun σ _ sat same => (clash σ sat same).elim, fun ⟨σ, _, sat, same⟩ => (clash σ sat same).elim⟩
 

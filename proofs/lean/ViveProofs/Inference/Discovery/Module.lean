@@ -43,9 +43,9 @@ private theorem loaded {q : Snapshot old} (ins : Inputs lang keys q) (ps : List 
     let z := (sequence loadFormal ps q).2
     Inputs lang (ps.foldl (fun ks p => p.1.text :: ks) keys) z ∧
     (∀ σ, named z σ = ps.foldl (fun ns p => bindName ns p.1.text (σ p.2.1)) (named q σ)) ∧
-    z.forest = q.forest ∧ z.pending = q.pending := by
+    z.forest = q.forest ∧ z.pending = q.pending ∧ z.deferred = q.deferred := by
   induction ps generalizing q keys with
-  | nil => exact ⟨ins, fun _ => rfl, rfl, rfl⟩
+  | nil => exact ⟨ins, fun _ => rfl, rfl, rfl, rfl⟩
   | cons p ps ih =>
     have enter := introduce_inputs ins p.1 (bound p (by simp))
     obtain ⟨s, names, forest, work⟩ := ih enter (fun x mem => bound x (List.mem_cons_of_mem _ mem))
@@ -56,7 +56,7 @@ private theorem loaded {q : Snapshot old} (ins : Inputs lang keys q) (ps : List 
 private theorem started {q : Snapshot old} (ins : Inputs lang [] q) (blank : q.locals = {})
     (slots : HeaderSlots (width q) f) :
     let z := (parameters f q).2
-    Inputs lang (paramKeys f) z ∧ named z = formals f ∧ z.forest = q.forest ∧ z.pending = q.pending := by
+    Inputs lang (paramKeys f) z ∧ named z = formals f ∧ z.forest = q.forest ∧ z.pending = q.pending ∧ z.deferred = q.deferred := by
   rw [loadFormals]
   obtain ⟨inputs, vals, forest, work⟩ := loaded ins f.params.toList fun p mem => slots.2 p (by simpa using mem)
   refine ⟨inputs, ?_, forest, work⟩
@@ -117,11 +117,11 @@ private theorem entry_action {q : Snapshot old} (ins : Inputs lang [] q) (blank 
     Establishes q (scan body f.result (parameters f q).2).2
       (fun σ => ∃ names, Block lang (Contract lang σ) (σ f.result) (formals f σ) body.toList names) := by
   let z := (parameters f q).2
-  obtain ⟨params, names, forest, pending⟩ := started ins blank slots
+  obtain ⟨params, names, forest, pending, edges⟩ := started ins blank slots
   have width : width z = width q := congrArg (fun f : Forest => f.nodes.size) forest
   have one : Establishes q z (fun _ => True) := by
     have model (σ) : fits z σ = fits q σ := congrArg (fun f : Forest => Fits f.nodes σ) forest
-    have g : Growth q z := ⟨params.language.trans ins.language.symm, Nat.le_of_eq width.symm, params.bounded,
+    have g : Growth q z := ⟨params.language.trans ins.language.symm, Nat.le_of_eq width.symm, params.bounded, edges,
       by rw [pending]; exact fun _ h => h, fun σ m => model σ ▸ m⟩
     exact ⟨g, fun σ _ m _ => ⟨σ, (model σ).symm ▸ m, AgreesOn.refl _ _, rfl⟩,
       fun _ _ _ => True.intro⟩

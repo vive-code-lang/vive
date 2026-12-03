@@ -72,9 +72,9 @@ def Range.seed (r : Range) := r.test - 1
 
 /-- Extra local transfers in the order proof handle record fields and loans.
     Neither the counter nor its captured limit may be one of their destinations. -/
-def privateWord (s : Script) (i : Nat) :=
+def privateSlot (s : Script) (i : Nat) :=
   s.products.products.all (fun p => i != p.parent && !p.fields.contains i) &&
-  !(s.frame.slots[i]?.any (·.ty.isLoan)) &&
+  !transfer s (.endLoans [i]) &&
   s.forms.all fun stmt => match stmt with
     | .effect (.lendOctets _ src) _ => src != i
     | _ => true
@@ -83,7 +83,7 @@ def Range.reserved (r : Range) (s : Script) (size : Nat) : Prop :=
   r.index < size ∧ r.index ≠ r.limit ∧
   r.seed < r.test ∧ r.test < r.body ∧ r.body ≤ r.advance ∧ r.advance + 1 < r.stop ∧
   (∀ item ∈ r.item.toList, item.dst < size ∧ r.body < r.advance) ∧
-  privateWord s r.index ∧ privateWord s r.limit
+  privateSlot s r.index ∧ privateSlot s r.limit
 
 instance : Decidable (Range.reserved r s size) := by unfold Range.reserved; infer_instance
 
@@ -106,7 +106,7 @@ def Range.rows (r : Range) (s : Order.Program) (size : Nat) : Prop :=
     r.limit < size ∧ row.dst < size ∧
     row.dst ≠ r.index ∧ row.dst ≠ r.limit ∧
     r.first ≠ .reg r.index ∧ r.first ≠ .reg r.limit ∧
-    privateWord s.script row.dst ∧ onRegister (privateWord s.script) r.first
+    privateSlot s.script row.dst ∧ onRegister (privateSlot s.script) r.first
 
 instance : Decidable (Range.rows r s size) := by unfold Range.rows; infer_instance
 

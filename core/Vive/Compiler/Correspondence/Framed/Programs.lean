@@ -101,7 +101,9 @@ def request (place : String) (mode : Surface.Frame.CallMode) : Read Unit := do
     modify fun s => {s with uses := s.uses.add place mode}
 
 private def mention (place : String) : Read Unit := do
-  unless (← get).uses.outer.isEmpty do request (place.splitOn ".").head! .read
+  unless (← get).uses.outer.isEmpty do
+    let root := (place.splitOn "[").head!
+    request (root.splitOn ".").head! .read
 
 def name (place : String) : Read String := do
   let n := (← get).scope.names.place place

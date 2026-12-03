@@ -25,6 +25,7 @@ structure Operation where
   policy : Policy
   target : String
   operands : List String
+  windows? : Option (List Frame.CallOperand)
 
 structure Local where
   token : Token
@@ -152,6 +153,25 @@ private def suffix (propagate := false) : Parse Suffix := do
     return .edge (.target yes.text)
   return .edge (if propagate then .propagate else .next)
 
+private def windows? (cursor : Cursor) : Option (List Frame.CallOperand × Cursor) := do
+  guard (cursor.tokens.any (·.text == "["))
+  let .ok args rest := Frame.parseCallOperands cursor | none
+  guard (args.any (· matches .window ..))
+  return (args, rest)
+
+private def root : Frame.CallOperand → String
+  | .place n | .window n .. => n
+
+/-- Preserve the parsed expressions of an explicit window. The raw
+    operand spellings also serve primitives in physical frames. -/
+private def callArguments : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
+  match windows? cursor, Frame.parseArguments cursor with
+  | some (args, rest), raw =>
+    let names := match raw with | .ok ns _ => ns | _ => args.map root
+    .ok (names, some args) rest
+  | none, .ok names rest => .ok (names, none) rest
+  | none, .error e rest => .error e rest
+
 private def operation : Parse Operation := do
   let policy ← if (← peek).text == "permit" && (← peekAt 1).text == "[" then do
     discard take
@@ -166,7 +186,8 @@ private def operation : Parse Operation := do
     pure Policy.isolated
   else if ← accept "invoke" then pure Policy.invoke else pure Policy.infer
   let target ← Frame.parseWord ["("]
-  return ⟨policy, target, ← Frame.parseArguments⟩
+  let (args, windows?) ← callArguments
+  return ⟨policy, target, args, windows?⟩
 
 private def parallelCall : Parse Statement := do
   expect "parallel"

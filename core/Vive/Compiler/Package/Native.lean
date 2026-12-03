@@ -266,7 +266,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
       let closure ← Analysis.Reachable.reachableFromRoots [root] fun n => pure (dependencies byName[n]!)
       closure.mapM fun n => do
         let member := byName[n]!
-        let proc := (instances[n]?).map (·.name) |>.getD n
+        let proc := (workers.index.instances[n]?).map (·.name) |>.getD n
         let context := s!"{entry.symbol} cannot inline '{proc}'"
         unless member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _) do
           throw s!"{context} without a local implementation. Omit this export from native.inline"
