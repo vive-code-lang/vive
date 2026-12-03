@@ -41,7 +41,7 @@ theorem comparable (c : Certified src tgt root symbol u ds) (inputs : Inputs c.c
     (host : Supplies (catalog src) h) :
     Original src root policy h args m st obs endMem final ↔
       Outcome c.chain.target.graph root policy (oracle (catalog src) h) args m st obs endMem final :=
-  c.chain.optimization.outcomes (c.chain.optimization.requires_of c.chain.selected inputs (supplies c.covered host))
+  c.chain.optimization.outcomes (c.chain.optimization.requires_of c.chain.selected inputs (supplies_values c.covered host))
 
 theorem source_to_c (c : Certified src tgt root symbol u ds) (inputs : Inputs c.chain args)
     (init : Initial c store args) (host : Supplies (catalog src) h)
