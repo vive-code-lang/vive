@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Optimization.Lowering
 import Vive.Compiler.Optimization.Banks
@@ -211,5 +212,16 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
         ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
         ("renderedWorker",renderedWorker graph l root)] ++
         (scheduledBounds l root report).toList.map ("scheduledBounds", ·)
+
+theorem nativeReports_no_sourceProgram (catalog : Correspondence.Catalog) (graph : Checked) (name : String)
+    (checks : EntryChecks graph name) (concrete : Bool) (units : Products) (named : Correspondence.Selection.Names)
+    (packet := Correspondence.Lexical.packetCheck catalog graph named name) :
+    (nativeReports graph name concrete checks catalog units named packet).lookup "sourceProgram" = none := by
+  simp only [nativeReports]
+  split
+  · rfl
+  · repeat' apply missing_append
+    all_goals try simp only [valueReports,cancellation,Id.run]
+    all_goals repeat' first | rfl | apply missing_map; decide | split | apply missing_append
 
 end Vive.Compiler.Coverage

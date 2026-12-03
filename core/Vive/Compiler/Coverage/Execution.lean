@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Coverage.Locators
 import Vive.Compiler.Coverage.Octets
@@ -325,5 +326,17 @@ def executionReports (graph : Checked) (root : String) (checks : EntryChecks gra
     byteOrigins graph root checks ++ byteReports graph root checks ++
     (providerABI graph).toList.map ("providerABI", ·) ++
     (if graph.methods.isEmpty then dequeRead graph root else none).toList.map ("dequeRead", ·) ++ interleavings graph root checks
+
+theorem executionReports_no_sourceProgram (graph : Checked) (name : String)
+    (checks : EntryChecks graph name) :
+    (executionReports graph name checks).lookup "sourceProgram" = none := by
+  unfold executionReports
+  repeat' apply missing_append
+  all_goals
+    first
+    | rfl
+    | apply missing_map; first | decide | split <;> decide
+    | simp only [retainedLocators,octetLoans,byteOrigins,byteReports,interleavings,Id.run,Bind.bind]
+      repeat' first | rfl | split
 
 end Vive.Compiler.Coverage

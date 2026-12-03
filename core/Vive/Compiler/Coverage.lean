@@ -134,7 +134,7 @@ def waits (p : Checked) (name : String) : Result Value := do
   let (graph,_) ← p.prepareRoots name
   return interaction graph name
 
-private def compact : Value → Value
+def compact : Value → Value
   | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "comparison" || k == "firstUnsupported" || k == "counts" || k == "workers" || k == "requiresTicketEvidence")
   | v => v
 
@@ -151,13 +151,16 @@ private def instanceClosure (graph : Checked) (named : List (ProcInstance × Str
   counted result [("sourceInstances", encode (if named.isEmpty then graph.procs.length else named.length)),
     ("specializedWorkers", encode graph.procs.length)]
 
+def Evidence.reader (evidence : Evidence) (p : Checked) : Correspondence.Reader :=
+  match evidence with
+  | .standalone files => Correspondence.report files p
+  | .client catalog => ⟨false,catalog,Correspondence.Selection.standalone p,p⟩
+  | .package units sources => Correspondence.reportPackage units sources p
+
 /-- Share source loading and the specialization index across the selected
     roots. Compact inventories retain individual refusal sites. -/
 def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brief := false) : Result Value := do
-  let correspondence := match evidence with
-    | .standalone files => Correspondence.report files p
-    | .client catalog => ⟨false,catalog,Correspondence.Selection.standalone p,p⟩
-    | .package units sources => Correspondence.reportPackage units sources p
+  let correspondence := evidence.reader p
   let reader := p.rootReader
   let exports ← roots.mapM fun q => do
     let d := q.decl

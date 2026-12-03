@@ -34,6 +34,7 @@ import ViveProofs.Parser.Declarations.Effects
 import ViveProofs.Parser.Operands
 import ViveProofs.Protocols
 import ViveProofs.Renderer
+import ViveProofs.Renderer.Boolean
 import ViveProofs.Renderer.ByteAccess
 import ViveProofs.Renderer.ByteIO
 import ViveProofs.Renderer.IntegerSource
