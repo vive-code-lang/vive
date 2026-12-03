@@ -229,6 +229,16 @@ whitespace removed. `Ebnf.rendered_type` covers all canonicalized
 types, including dotted slice inputs. `Ebnf.signed_bound_iff` and
 `Ebnf.integer_type_iff` give exact equivalence for numeric terminals.
 
+`Physical.Nominal.header_iff` covers record, resource, variant, host
+and opaque declarations, including their admissible visibility and
+mobility markers, generic names and the opaque field restriction.
+`members_iff` specifies the ordered layout attributes, optional root
+or paired origin, fields and derivation suffix. `Members.words`
+recovers the original words. `collection` gives source order and
+unique names for the complete linked inventory, and
+`Collection.member_iff` recovers the original module and declaration
+associated with a typed record.
+
 `Physical.word_iff` specifies unsigned word literals using decimal or
 hexadecimal accumulation. `Physical.outcome_iff` also describes the
 malformed-hex and overflow diagnostics and the register operand case.

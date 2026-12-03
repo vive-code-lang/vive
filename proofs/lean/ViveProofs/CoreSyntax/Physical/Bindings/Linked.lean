@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Physical.Bindings.Binding
-import ViveProofs.CoreSyntax.Linked.Rows
+import ViveProofs.CoreSyntax.Linked.HeaderRows
 import ViveProofs.CoreSyntax.Linked.Source
 
 /-! The linked method binding list corresponds pointwise to the
@@ -18,34 +18,15 @@ def sourceRows (ms : List Module) := ms.flatMap fun m => (RowKind.binding.lines 
 def Collection (scope : TypeScope) := Each fun (r : String × Line) => Binding scope r.1 r.2
 
 private theorem source_rows {ms : List Module} (ok : ms.mapM parseModule = .ok fs) :
-    inputRows fs = sourceRows ms := by
-  have all := (each_iff _).mp ok
-  clear ok
-  unfold inputRows sourceRows
-  induction all with
-  | nil => rfl
-  | @cons m f _ _ parse _ ih =>
-    have loc := (Linked.inventory parse).1
-    have rows : f.bindings.toList = RowKind.binding.lines m := RowKind.binding.inventory parse
-    simp only [List.flatMap_cons,rows,loc,ih]
+    inputRows fs = sourceRows ms :=
+  Linked.HeaderRows.parsed RowKind.binding.stored _ RowKind.binding.inventory ok
 
-theorem retained (ok : Layouts.Retains ms ns) : sourceRows ns = sourceRows ms := by
-  unfold sourceRows
-  induction ok with
-  | nil => rfl
-  | cons first _ ih => simp only [List.flatMap_cons,RowKind.binding.same first,first.file,ih]
-
-private theorem located (resolve : Vive.Frontend.Header.Resolve) (path : String) (xs : List Line) :
-    (xs.map (path,·)).mapM (fun row => readBinding resolve row.1 row.2) = xs.mapM (readBinding resolve path) := by
-  induction xs <;> simp [List.mapM_cons, *]
+theorem retained (ok : Layouts.Retains ms ns) : sourceRows ns = sourceRows ms :=
+  Linked.HeaderRows.retained _ RowKind.binding.same ok
 
 private theorem flat (resolve : Vive.Frontend.Header.Resolve) (files : List Inputs) :
-    readBindings resolve files = (inputRows files).mapM fun row => readBinding resolve row.1 row.2 := by
-  unfold inputRows readBindings
-  induction files with
-  | nil => rfl
-  | cons file tail ih =>
-    simp only [List.flatMapM_cons,List.flatMap_cons,List.mapM_append,located,ih]
+    readBindings resolve files = (inputRows files).mapM fun row => readBinding resolve row.1 row.2 :=
+  Linked.HeaderRows.flat RowKind.binding.stored (readBinding resolve) files
 
 theorem read_iff (scope : TypeScope) :
     readBindings scope.resolve files = .ok bindings ↔ Collection scope (inputRows files) bindings := by

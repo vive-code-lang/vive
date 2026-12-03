@@ -1,0 +1,68 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.RecordSyntax
+
+/-! Optional prefixes consume their entire fixed shape. When a
+    shape is absent the next clause starts at the same source word. -/
+namespace ViveProofs.CoreSyntax.Physical.Nominal
+open Vive.Source (RecordMembers)
+
+inductive Mark (spell : α → List String) : List String → Option α → List String → Prop
+  | yes (x : α) (tail : List String) : Mark spell (spell x ++ tail) (some x) tail
+  | no (absent : ∀ x tail, words ≠ spell x ++ tail) : Mark spell words none words
+
+def writeMark (spell : α → List String) : Option α → List String
+  | some x => spell x
+  | none => []
+
+theorem Mark.words (h : Mark spell input x tail) : input = writeMark spell x ++ tail := by
+  cases h <;> rfl
+
+def alignment (n : String) := ["align",n]
+def allocation (pair : String × String) := ["allocator","c",pair.1,pair.2]
+def reprC (flag : Bool) := if flag then ["repr","C"] else []
+
+inductive Representation : List String → Bool → List String → Prop
+  | present : Representation ("repr" :: "C" :: tail) true tail
+  | absent (plain : ∀ tail, words ≠ "repr" :: "C" :: tail) : Representation words false words
+
+theorem Representation.words (h : Representation input v tail) : input = reprC v ++ tail := by
+  cases h <;> rfl
+
+theorem repr_iff : RecordMembers.representation words = (v,tail) ↔ Representation words v tail := by
+  constructor
+  · unfold RecordMembers.representation
+    split
+    · rintro ⟨⟩; exact .present
+    · rintro ⟨⟩; exact .absent (by assumption)
+  · intro h
+    cases h with
+    | present => rfl
+    | absent plain => unfold RecordMembers.representation; split <;> simp_all
+
+theorem align_iff : RecordMembers.align words = (n,tail) ↔ Mark alignment words n tail := by
+  constructor
+  · intro h
+    unfold RecordMembers.align at h
+    split at h
+    · cases h; exact .yes _ _
+    · cases h; exact .no (by assumption)
+  · intro h
+    cases h with
+    | yes => rfl
+    | no absent => unfold RecordMembers.align; split <;> simp_all [alignment]
+
+theorem allocate_iff : RecordMembers.allocate words = (p,tail) ↔ Mark allocation words p tail := by
+  constructor
+  · intro h
+    unfold RecordMembers.allocate at h
+    split at h
+    · rename_i x y rest; cases h; exact .yes (x,y) _
+    · cases h
+      rename_i no
+      exact .no (fun x => no x.1 x.2)
+  · intro h
+    cases h with
+    | yes => rfl
+    | no absent => unfold RecordMembers.allocate; split <;> simp_all [allocation, Prod.forall]
+
+end ViveProofs.CoreSyntax.Physical.Nominal
