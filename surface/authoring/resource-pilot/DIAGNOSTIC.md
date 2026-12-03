@@ -74,7 +74,7 @@ outside the published artifact. This retention is not another execution.
 ```sh
 .venv/bin/python surface/authoring/resource-pilot/cohort.py \
   --check docs/spec/results/surface-resource-agent-diagnostic.json --counts
-.venv/bin/python -m unittest surface.tests.test_resource_pilot_diagnostic
+.venv/bin/python -m unittest surface.tests.retained_evidence.test_resource_pilot_diagnostic
 ```
 
 Freeze a new cohort after correcting public-signature teaching and accepting

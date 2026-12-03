@@ -1,6 +1,11 @@
 # Provider-bound edit costs
 
-The internal resource editor's first complete cost run takes a median **2.42 s**
+To edit a client, use the [provider-bound editing guide](../../EDITING.md).
+To time inspection and editing on your checkout, run the
+[provider edit benchmark](../../../benchmarks/studies/surface/README.md).
+The historical study here also times admission, C emission and object compilation.
+
+The first complete run took a median **2.42 s**
 for a pure Ticket helper and **2.39 s** for an independently qualified file
 helper. Four provider captures account for **1.78 s / 1.76 s**. These costs
 identify a validation bottleneck before any optimization is selected.
@@ -53,12 +58,16 @@ complete costs again before selection. Avoid another large compiled query
 binary without accounting for its first-build and disk costs; the earlier
 [query study](../declaration-query/README.md) remains applicable.
 
-Reproduce after building the pinned Core tools:
+To repeat the first study, run from the repository root at `e3607870`
+on Linux with `clang-18` on `PATH`. Build `vive` and `nativeC` in `core/`
+with its pinned Lean toolchain, set `LAKE` to that Lake executable’s absolute
+path and install `surface/authoring/requirements.txt` in a Python environment.
 
 ```sh
-.venv/bin/python surface/authoring/provider-edits/run.py \
-  --lake /path/to/pinned/lake --core-tools-built-from REVIEWED_REVISION \
-  --artifacts .local/provider-edit-cost/new-run
+run=$(mktemp -d)
+python3 surface/authoring/provider-edits/run.py \
+  --lake "$LAKE" --core-tools-built-from "$(git rev-parse HEAD)" \
+  --artifacts "$run/artifacts"
 ```
 
 The runner requires clean relevant source and a fresh artifact directory.

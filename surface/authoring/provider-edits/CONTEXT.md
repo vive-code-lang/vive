@@ -1,6 +1,7 @@
 # Selected context: implementation and retained screens
 
-**Current status:** `7368fc518` exposes the existing reply shape through opt-in
+See the [editing guide](../../EDITING.md) for the current command.
+Revision `7368fc518` exposed the existing reply shape through opt-in
 provider-bound `edit inspect --context`. Defaults and revision definitions stay
 unchanged. This supplies one coherent inspection; the historical cost screens
 below do not establish a cheaper complete authoring task or custody facts.
@@ -77,10 +78,14 @@ tiny fixtures. A later larger-client screen must specify which omitted bodies
 the task actually needs and charge their retrieval; signatures cannot replace
 behavior. No paid authoring cohort is restarted.
 
-Recount the retained result and its trust fields with:
+To recount the saved exchanges, activate a Python environment with the
+[pinned tokenizer](../requirements.txt). From the repository root,
+[restore the research records](../../../docs/artifacts/README.md) and run
+the validator. It prints `PASS` and the path of the checked record.
 
 ```sh
-.venv/bin/python surface/authoring/provider-edits/context_validate.py \
+python3 scripts/artifacts.py restore research
+python3 surface/authoring/provider-edits/context_validate.py \
   docs/research/results/provider-bound-edits/selected-context.json
 ```
 

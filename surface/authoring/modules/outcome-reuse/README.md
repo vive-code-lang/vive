@@ -105,6 +105,12 @@ runtime performance and deployment size remain unmeasured. The common
 dimension-only native observer is excluded equally from source counts. Neither
 the minimum source gate nor the whole-agent gate is established.
 
+To recount the historical inputs, use a clean checkout of
+[`9f580b27`](https://github.com/vive-code-lang/vive/tree/9f580b27719e5a7282a7d58c21302b53a6fc5298) with its
+Git history. The Core module in this checkout has changed since the execution study.
+Run from that checkout's root with `surface/authoring/requirements.txt`
+installed in `.venv`.
+
 ```sh
 .venv/bin/python surface/authoring/modules/outcome-reuse/count.py \
   --selected-evidence docs/spec/results/surface-outcome-reuse-selected.json \

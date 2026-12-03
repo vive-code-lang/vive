@@ -1,10 +1,12 @@
 # Reusable Surface contracts
 
-Status: bounded pure-module implementation qualified through Core/reference/native execution; see [S-MODULE-001](../../spec/SPEC.md#s-module-001).
-The existing S0 candidate already supplies `import package.module;` and explicit
-aliases. Reuse that direction instead of adding a prelude flag or textual include.
-The [resource authoring comparison](../resources/nested/README.md) establishes
-why moving declarations alone cannot be reported as a cold-source win.
+This study records the first pure-module experiment and its original design
+questions. For current import and visibility rules, read
+[S-MODULE-001](../../spec/SPEC.md#s-module-001). To see what sharing actually
+saves across one, two and eight clients, compare the
+[scalar helpers](reuse/README.md) and [error policies](outcome-reuse/README.md).
+The [resource forwarding study](resource-forwarders/README.md) also charges
+the provider implementation that each client depends on.
 
 ## First useful boundary
 

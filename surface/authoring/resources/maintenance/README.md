@@ -1,6 +1,7 @@
 # E05 arbitrary-candidate grading
 
-This is the small grading component for the
+For the four model submissions and their provider costs, read the [completed E05 trial](results/STUDY-01.md).
+This guide covers grader calibration for the
 [bounded maintenance study](../focused-maintenance.md). The [qualified calibration record](results/summary.json) covers six conditions
 at the initial revision and two in a corrected suffix. The first CRLF receiver
 failure remains explicit. No model requests or cost result are implied.
@@ -60,14 +61,18 @@ Only owned native outputs are retired after joined consumers exit.
 
 ## Freeze, then calibrate
 
+To inspect the saved run, restore its files into this study's `results/`
+directory. From the repository root, follow the [artifact setup](../../../../docs/artifacts/README.md#restore-evidence)
+and run the command below.
+
 ```sh
-.venv/bin/python -B surface/authoring/resources/maintenance/calibrate.py \
-  --source-revision FULL_CLEAN_PRODUCER_HEAD \
-  --lake /absolute/path/to/actual/lake \
-  --build-report /absolute/path/to/actual-ab2-build.json \
-  --runtime-root docs/research/results/surface-custody-context/focused-edited-runtime/raw/normal/run \
-  --output .local/object-model-research/e05-grader-calibration-normal-01
+python3 scripts/artifacts.py restore e05-maintenance-grader --from release
 ```
+
+The [summary](results/summary.json) identifies the producing source and the
+Core tools built at `ab2abe195`. Running the producer again requires
+the historical build report and matching tools. See the [recorded command](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/authoring/resources/maintenance/README.md#freeze-then-calibrate). The runtime inputs for that command belong to the separate
+`focused-edited-runtime` restore group.
 
 The controller fixes all eight inputs, snapshots and verdict expectations before
 targets: canonical positive, unchanged wrong result, a different valid answer,
@@ -118,7 +123,7 @@ canonical and different valid answers agree on 12 Reference/12 O2 observations;
 wrong results and consuming helpers are refused at their intended stages. Four
 executables are retired. All 518 release members restore with exact bytes/modes.
 At that historical checkpoint the full new eight-case campaign was unrun;
-the later `7f8598da2` campaign is separate. The actual model-cost trial remains unrun.
+the later `7f8598da2` campaign is separate. The [subsequent trial](results/STUDY-01.md) records model costs separately.
 
 ## Body publication and failure-inclusive accounting
 

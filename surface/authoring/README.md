@@ -1,52 +1,94 @@
-# Scalar authoring development probe
+# Surface authoring studies
 
-Use the [Reproduce](#reproduce) commands to rerun this published development
-probe. For current authoring evaluation requirements, start with
-[TOKENS.md](../TOKENS.md); the historical tasks here are already exposed.
+How much work does it take to produce a correct program in Surface? Start with
+the [evaluation criteria](../TOKENS.md) for comparing Surface with handwritten
+Core. The [acceptance guide](acceptance/README.md) walks through a complete
+task record, including failed attempts, repairs and provider usage. The studies
+below use published tasks. A held-out comparison needs fresh tasks under the
+[draft registration protocol](acceptance/REGISTRATION.md).
 
-This six-task probe compares complete Surface modules with independently handwritten, idiomatic Core source implementing the same scalar behavior. Tasks are fixed in `tasks.json` before token counting. It is an engineering probe by one implementer, not a blind authoring study, a held-out corpus or a whole-agent cost result.
+## Choose a study
 
-Each source must pass independent mathematical/literal expectations through actual Core reference and native C execution. Both sides use the callable word interface. Every failure must preserve the result pointer; Bool false is a successful result containing zero. Task-specific declarations, checks and helpers count toward source cost. Generated Core is retained for debugging and never used as the direct-Core authoring baseline.
+| Question | Where to start |
+| --- | --- |
+| How much source does the same algorithm need? | Run the [scalar probe](#reproduce). For larger programs, compare [shared modules](modules/reuse/README.md), a [byte-record filter](bytes/record-filter/README.md) or a [counted reader](count-resource/accounting/RESULTS.md). |
+| What does the agent spend writing or repairing a program? | The [scalar generation](agent-pilot/README.md) and [repair](agent-pilot/repairs/README.md) pilots use the same six tasks. The [resource pilot](resource-pilot/README.md) records a provider refusal before grading. |
+| Does fetching less context make an edit cheaper? | [Context retrieval](context-cost.md) counts requests and replies. [Declaration queries](declaration-query/README.md) and [provider edits](provider-edits/README.md) measure elapsed time. The [maintenance trial](resources/maintenance/results/STUDY-01.md) counts the model requests for an actual edit. |
+| Do shorter resource programs still handle the same failures? | Follow the close-error counterexample in the [writer controls](consuming-variants/README.md), then the [shared writer policy](public-owning-contracts/FINDINGS.md). Both report which observations were checked. |
+| How do two authors compare with one on an application? | The [durable key-value study](../../benchmarks/studies/kv_authoring/README.md) compares Vive and Rust on the same change and counts review and repair. |
 
-Count the full UTF-8 source, including module/import declarations and formatting, with pinned `tiktoken` using both `o200k_base` and `cl100k_base`. Report each task, medians of paired ratios, total source counts and every rejected or failed case. Do not select only favorable tasks. No source ratio passes S3 by itself; prompts, schemas, diagnostics, repairs and unsuccessful attempts remain necessary for the later agent study.
-
-Use the same algorithm on both sides. The direct-Core control may exploit proved bounds, existing conditional instructions and private procedures; it must not retain avoidable guards or temporaries merely to make Surface look shorter. Any control repair remains in Git history. The programs are scalar kernels; resource, concurrency, host-view and application findings require different tasks.
-
-The initial task set covers a reduction loop, checked subtraction, a boundary clamp, Boolean implication, a piecewise tariff and repeated checked helper calls. Whole-module and optional repeated-use costs must be reported separately. No external helper, generated wrapper or type-prelude cost may disappear from one side's accounting.
-
-The protocol and candidate sources are development material. Published tasks and expectations must not later be presented as unseen evaluation cases. See [the complete measurement protocol](../TOKENS.md) and [independent testing requirements](../TESTING.md).
-
-## Measured development result
-
-The later [model-driven generation pilot](agent-pilot/README.md) now measures
-actual request consumption and independently checks every candidate. Its
-corrected strong-Core cohort uses 281 versus 354 source tokens and 18,743 versus
-32,098 provider tokens, with all twelve first submissions passing. Both minimum
-gates remain open. The historical source-only experiment below keeps its original
-controls and pins; newer compact Core controls use 361 rather than 453 tokens.
-
-The first run passes 227 inputs through both Core references and four native routes (Surface/Core, each at `-O0` and `-O2`). Both pinned tokenizers return the counts below. [The raw report](../../docs/spec/results/surface-authoring.json) retains inputs, observed outcomes, tool versions and Git provenance.
-
-| Task | Surface tokens | Handwritten Core tokens | Surface / Core |
-| --- | ---: | ---: | ---: |
-| Triangle loop | 71 | 87 | 0.816 |
-| Checked difference | 32 | 61 | 0.525 |
-| Clamp | 51 | 51 | 1.000 |
-| Boolean implication | 25 | 59 | 0.424 |
-| Piecewise tariff | 66 | 79 | 0.835 |
-| Checked helper composition | 41 | 116 | 0.353 |
-
-The median paired ratio is **0.670**, about **1.49x efficiency**. The minimum 2x floor is **not met** on this small development set. Complete source totals are 286 Surface and 453 Core tokens; the ratio of totals is a separate statistic from the median paired ratio. Short kernels can spend as much on source contracts as Core spends on their complete instruction bodies. Structured control and repeated helper calls help, but they do not establish a universal saving. Preserve the controls while investigating declaration overhead and whole-task costs.
-
-Selective API retrieval on the 21-export regression module returns 97 output tokens for `inferred_compose`, compared with 539 (`o200k_base`) or 538 (`cl100k_base`) for all exports. The selected response retains its numeric contract and fingerprint. This measures CLI response size only; request envelopes, cache state and total model work are excluded, so it is not a whole-agent result.
+For each study, read its contract and oracle alongside the results. Primers,
+protocols and submission texts are inputs to their original experiments. When
+changing one, identify the new inputs and report the new run separately. The
+[evidence guide](../../docs/artifacts/README.md#restore-evidence) explains how
+to restore raw observations by study. For the current language and editing
+commands, use the [Surface guide](../README.md) and [editor guide](../EDITING.md).
 
 ## Reproduce
 
-Build Core's pinned `vive`/`nativeC` executables, then use an environment with the optional counter:
+Run the six-task scalar probe from the repository root with Python 3.11+, the
+[pinned Lean toolchain](../../core/lean-toolchain) and a C compiler (`cc`, or
+set `CC`). The first run may download tokenization data. No model credentials
+are required.
 
 ```sh
-.venv/bin/pip install -r surface/authoring/requirements.txt
-.venv/bin/python surface/authoring/run.py --artifacts /tmp/vive-scalar-pilot --report /tmp/vive-scalar-pilot.json
+./dev build surfaceCompiler nativeC
+study=$(mktemp -d)
+python3 -m venv "$study/venv"
+"$study/venv/bin/pip" install -r surface/authoring/requirements.txt
+"$study/venv/bin/python" surface/authoring/run.py \
+  --artifacts "$study/artifacts" --report "$study/report.json"
 ```
 
-The artifact directory must be new. Missing tools, an oracle mismatch or a native failure fail the run; a poor token ratio is retained as a valid negative measurement. Core bodies are authored independently of emitted Surface Core. The source check initially caught an ordinary-System `with` spelling in the typed private call control; the corrected control uses the typed call form. This single-author development probe makes no first-attempt accuracy claim.
+The [runner](run.py) checks both implementations of each [task](tasks.json)
+against an [independent expected result](oracles.py). Each input runs through
+the Core interpreter and through native C at `-O0` and `-O2` for each
+language. A refused call must preserve the caller's output word. A successful
+Boolean false writes zero.
+
+Expect six lines reporting passing cases, followed by one summary per
+tokenizer. `passed` in `report.json` records that the behavior checks and
+counting completed. Read `summaries` for the source ratios. A failing command
+records its stage and error in the report, with subprocess output under
+`artifacts/logs`. Use a new artifact directory for another run.
+
+## Measured development result
+
+The [original report](../../docs/spec/results/surface-authoring.json) covers
+227 inputs. It counted each complete authored file, including declarations,
+checks, helpers and formatting. Both `o200k_base` and `cl100k_base` counted
+286 Surface tokens and 453 handwritten Core tokens. The median of the six
+paired Surface/Core ratios was 0.670, above the target of 0.50. The report
+also counts the output of an API query separately from the source files.
+
+The command above measures the files in your checkout. For example, the
+[original Core controls](https://github.com/vive-code-lang/vive/tree/b823d213275a5f276cf57bf217f96a5fe8a14398/surface/authoring/core)
+included an `import storage` line in each file. Removing those lines saves
+three tokens per task under each tokenizer. The
+[original study notes](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/authoring/README.md#measured-development-result)
+give the per-task counts for that run. Its Git base and pending files are
+recorded in the report.
+
+## Check saved pilot records
+
+From the repository root, these readers check the saved observations and usage
+with Python alone. They make zero provider requests.
+
+<!-- vive:run -->
+```sh
+python3 surface/authoring/agent-pilot/validate.py \
+  docs/spec/results/surface-agent-pilot-corrected.json \
+  docs/spec/results/surface-agent-repairs.json
+python3 surface/authoring/resource-pilot/stopped.py \
+  --check docs/spec/results/surface-resource-agent-stopped-v2.json
+```
+
+```text
+docs/spec/results/surface-agent-pilot-corrected.json: validated
+docs/spec/results/surface-agent-repairs.json: validated
+PASS: stopped request, actual usage and absence of language grading
+```
+
+To recount the
+visible text as well, use the Python environment from the scalar probe and
+add `--counts` to either command.

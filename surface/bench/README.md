@@ -1,85 +1,87 @@
 # Measure the complete development command
 
-Run `provider_queries.py` on Linux with prepared Core tools. Supply the Git
-revision those tools were built from; the runner checks that provenance before
-measuring. The command below writes disposable output under `/tmp`.
+This study timed a choice in the historical Python frontend. Each invocation
+asked Core for the declarations of a provider (a library called by Surface).
+The query could run a Lean script or start a compiled executable. How much
+time did that choice save once the caller also had to lower the program and
+compile a C object?
 
-This extends the earlier [declaration-query workflow study](../authoring/declaration-query/README.md),
-which already measured a warm win, a much slower first compiled build and a
-large optional development executable. Retain that study's interpreted-default
-decision. The new contribution is matched scalar/resource clients and the
-complete native object pipeline, not rediscovery of the warm-query tradeoff.
-
-`provider_queries.py` compares the existing interpreted and compiled declaration
-engines on two independently exercised clients: consumed scalar calls and an
-ignored retained-owner outcome with an older live owner. It changes no language
-rule, normal emitter option, query schema or engine default.
-
-Each engine must freshly ask Core to check the same provider. Preserve the
-existing Lake dependency refresh and cross-process lock; a cached declaration
-or stale binary is not an acceptable timing shortcut. Before measuring, require
-identical public declaration replies, emitted Core/source maps and generated C
-for both engines. The separate literal behavior receivers remain the correctness
-evidence; matching outputs alone are not independent semantics.
-
-Measure three treatments for both clients:
-
-1. Public `core-api` retrieval, including Python, Lake refresh and query startup.
-2. Public `emit-core-export`, including fresh provider checking and Surface work.
-3. That export followed by actual Core admission, native C emission and Clang O2
-   object compilation. This is an object pipeline, not a linked application.
-
-Use warm dependencies, fresh processes, one allowed CPU, balanced randomized
-orders and repeated trials. Retain individual wall/child-CPU observations and
-Linux `wait4`'s reported peak RSS for each command. The pipeline's maximum reported
-stage RSS is not simultaneous whole-tree memory. Include refresh costs instead
-of timing only an already-running query executable. Keep tool versions, source
-revision, commands, sizes, ordering seed and all samples. Do not run unrelated
-repository builds/tests during the measurement.
-
-This screen does **not** measure a clean Lean/toolchain build, cold filesystem
-cache, agent task success, runtime throughput or full deployment. In particular,
-compiled queries may cost substantially more on first build. A faster warm result
-can justify investigating an engine choice when a compiled tool already exists;
-it cannot justify silently using stale tools, removing refreshes or claiming a
-cold-build win. Preserve an explicit interpreted path and useful build failures.
-
-The Linux runner captures each spawned command's usage directly through `wait4`,
-without an extra timing process or a cumulative-child RSS reading. It requests
-source maps explicitly and records the actual Core executable build revision;
-an older build is allowed only when its `core/` source is unchanged in Git.
-
-Run after the pinned Core dependencies are available:
-
-```sh
-.venv/bin/python surface/bench/provider_queries.py \
-  --lake /path/to/core/lake --core-tools-built-from REV \
-  --artifacts /tmp/vive-provider-query-timing
-```
+The current [driver](../../core/Vive/Surface/Driver.lean) still passes
+`--core-query` to the host for `core-api`. A single `emit-core-export` goes
+through the Lean frontend, whose [request](../../core/Vive/Surface/Driver/Options.lean)
+omits the engine choice. Running this harness on current main can therefore
+time the same export path under both labels. Use the measurement revision below
+to reproduce the comparison. For a new performance question, start at the
+[benchmark suite](../../benchmarks/README.md) and trace the command to the
+implementation you intend to measure.
 
 ## Object-pipeline extension
 
-The run at `1f86e7db` retains 132 measured samples after twelve preflight jobs,
-using eleven balanced randomized rounds on one allowed CPU. Actual Core tools
-were built at `11bdac21`; their Core source is unchanged at the measurement pin.
-[Raw samples and commands](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-query-object-timing.json)
-are validated by `evidence.py`, including complete stage inventories and
-recomputed medians. Failed setup attempts are not included as successful samples.
+At [`1f86e7db`](https://github.com/vive-code-lang/vive/tree/1f86e7db46e458ac0e641da3191b23d5f3d5f5b0),
+switching to the compiled query roughly halved the median time to produce an
+object after Core dependencies were built. The two clients exercised a scalar
+call consuming words and a call that discarded an outcome while retaining
+another owner. Each row starts a fresh process and includes the Lake dependency
+refresh. Values are **interpreted → compiled** wall time.
 
-| Warm command median | Words: interpreted / compiled | Owners: interpreted / compiled |
+| Timed command | Word client | Owner client |
 | --- | ---: | ---: |
-| Public query | 507 / 228 ms | 527 / 230 ms |
-| Surface export | 567 / 251 ms | 568 / 254 ms |
-| Complete object pipeline | 635 / 321 ms | 632 / 323 ms |
+| Retrieve declarations with `core-api` | 507 → 228 ms | 527 → 230 ms |
+| Check provider and emit Core with `emit-core-export` | 567 → 251 ms | 568 → 254 ms |
+| Emit Core, check it, generate C and compile a Clang O2 object | 635 → 321 ms | 632 → 323 ms |
 
-Both engines return the same declarations and byte-identical Core, source maps
-and C. Object sizes are unchanged (1,080 bytes for words; 1,128 for owners).
-Median maximum stage RSS is about 445–446 MiB interpreted versus 96–97 MiB
-compiled for these pipelines. This is the reported maximum stage value, not
-simultaneous process-tree memory or application RSS.
+The pipeline clock stops at the object file, before linking. The runner used
+one Linux CPU, twelve preflight jobs and eleven shuffled rounds of all twelve
+treatments (132 samples). Core tools came from `11bdac21`, with identical
+`core/` sources at the measurement revision. The runner compared declaration
+replies, emitted Core, source maps and C. The two engine choices produced
+objects of equal size for each client (1,080 and 1,128 bytes respectively).
 
-The approximately 1.96–1.98x warm pipeline speed agrees with the earlier query
-study; its much larger first compiled build and development executable remain
-real costs. Keep interpreted queries as the default and use the existing
-`--core-query compiled` option deliberately for prepared development workflows.
-This is neither a token-efficiency result nor a change to deployed binaries.
+Linux `wait4` reported a peak RSS for each stage. The median of the **largest
+stage peak per pipeline** was 445–446 MiB interpreted and 96–97 MiB compiled
+across the two clients. This statistic describes the compiler stages. For
+first-build time and the size of the optional declaration executable, see
+the [earlier query study](../authoring/declaration-query/README.md). It explains
+the decision to keep interpreted queries as the default at that revision.
+
+## Check the saved samples
+
+From the repository root, use Git and Python 3 to verify the stage commands,
+sample order and medians in the [original report](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/docs/research/results/provider-query-object-timing.json).
+A shallow checkout may need `git fetch origin 024f6d58d2060cc162b623c38ca296cfc50fe370`.
+
+```sh
+rev=024f6d58d2060cc162b623c38ca296cfc50fe370
+git show "${rev}:docs/research/results/provider-query-object-timing.json" | python3 -c '
+import json, sys
+from surface.bench.evidence import validate
+report = json.load(sys.stdin)
+validate(report)
+print(len(report["samples"]), "samples verified")
+'
+```
+
+Expect `132 samples verified`. The [validator](evidence.py) recomputes the
+summary from the captured observations. The original measurement revision
+appears inside the report as `source_revision`.
+
+## Repeat the historical experiment
+
+Use a clean checkout of `1f86e7db46e458ac0e641da3191b23d5f3d5f5b0` on
+Linux with Python 3.11+, Elan, Lean 4.19.0 and `clang-18` on the path. The
+original run used Clang 18.1.8 on x86-64. Build the tools from that checkout,
+then run the [pinned runner](https://github.com/vive-code-lang/vive/blob/1f86e7db46e458ac0e641da3191b23d5f3d5f5b0/surface/bench/provider_queries.py)
+from its repository root on an idle machine.
+
+```sh
+lake=$(cd core && elan which lake)
+(cd core && "$lake" build vive nativeC declarations)
+run=$(mktemp -d)
+python3 surface/bench/provider_queries.py \
+  --lake "$lake" --core-tools-built-from HEAD --artifacts "$run/results"
+```
+
+The runner creates `$run/results` and writes `report.json` there. Success
+prints six pairs of medians and sets the report status to `passed`. Keep the
+new report with its actual revisions and tool versions using the
+[evidence guide](../../docs/artifacts/README.md).

@@ -55,23 +55,48 @@ alone omit required default/type context. Surface still receives exact bag
 source. The grader copies unmodified libraries for compilation. This remains
 runner-supplied retrieval, distinct from a model choosing files to browse.
 
+## Check saved evidence
+
+Read the [refused request](../README.md#check-saved-pilot-records) or check
+the corrected qualification from the repository root with Python alone.
+
 ```sh
-python3 surface/authoring/resource-pilot/qualify.py \
-  --artifacts /tmp/vive-resource-qualification \
-  --lake /path/to/pinned/lake --core-tools-built-from FULL_REVISION
 python3 surface/authoring/resource-pilot/retain.py \
-  --check docs/spec/results/surface-resource-agent-qualification.json
-.venv/bin/python surface/authoring/resource-pilot/run.py \
-  --artifacts /tmp/vive-resource-generation \
-  --qualification /tmp/vive-resource-qualification/qualification.json \
-  --lake /path/to/pinned/lake --claude /path/to/claude \
-  --core-tools-built-from FULL_REVISION
+  --check docs/spec/results/surface-resource-agent-qualification-v2-reconciled.json
 ```
 
-New v3 model runs require a fresh current-source/tool qualification with its accepted release control.
-The original six-control record remains historical evidence.
+The reader checks stored observations for the accepted clients, wrapper-only
+release and eight incorrect policies. It prints `PASS` on success.
 
-Use a clean, committed checkout with the exact qualified Core tools. `--resume`
+## Collect a new development cohort
+
+The [grader](grader.py) needs `/usr/sbin/clang` with ASan/UBSan and
+`/usr/sbin/gcc`. From the root of a clean checkout with the
+[pinned Lean toolchain](../../../core/lean-toolchain) on `PATH`, qualify the
+current provider and grader before requesting a submission.
+
+```sh
+./dev build
+pin=$(git rev-parse HEAD)
+lake=$(command -v lake)
+trial=$(mktemp -d)
+python3 -m venv "$trial/venv"
+"$trial/venv/bin/pip" install -r surface/authoring/requirements.txt
+"$trial/venv/bin/python" surface/authoring/resource-pilot/qualify.py \
+  --artifacts "$trial/qualification" --lake "$lake" --core-tools-built-from "$pin"
+```
+
+After qualification succeeds, the following command **sends new model
+requests** through an authenticated Claude Code CLI under
+[protocol v3](PROTOCOL-v3.md). Run it in the same shell.
+
+```sh
+"$trial/venv/bin/python" surface/authoring/resource-pilot/run.py \
+  --artifacts "$trial/cohort" --lake "$lake" --claude "$(command -v claude)" \
+  --core-tools-built-from "$pin" --qualification "$trial/qualification/qualification.json"
+```
+
+`--resume`
 reuses the existing generation directory only after checking bound source and
 request records. An orphaned request may already have consumed tokens; inspect
 it before continuing. The runner saves the response before grading and refuses

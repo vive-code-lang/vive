@@ -1,83 +1,94 @@
-# Shared contracts: behavior passes, token target remains open
+# Sharing retry and discard policies in a writer
 
-The matched controls share one policy spine and two literal wrappers on each
-side. This removes duplicated-policy volume from the comparison. The Source
-contract still supplies numeric refinements, nominal policy authority and exact
-finalizers that the manual Core control does not independently reproduce.
+Both Surface and handwritten Core can share a writer implementation across
+two clients. After a partial write, one client retries the known unwritten
+suffix and the other discards it. The November 2026 comparison gave each
+language a shared policy and two wrappers that pass a literal retry flag.
+Both produced the expected outcomes. Removing comment-only lines from the
+count brought the two implementations within five tokens of each other under
+either tokenizer. [Surface recipe](sources.py) ·
+[Core library](controls/core-library.vive) · [Results](QUALIFIED.json)
 
 ## What executed
 
-At `1a7ae934f`, the [receiver](check.py) passed **465 expected command statuses**:
-459 zero exits and six missing-foreign-grant refusals. Its supervisor exited 0
-with unchanged HEAD; 230.566 seconds is an operational duration, not a benchmark.
-Six treatments combine retry/discard with Source inline/shared and handwritten
-Core. Expected values were fixed in [the control packet](FACTORED-CONTROL.md)
-before execution, independently of either translation.
+The [frozen control packet](FACTORED-CONTROL.md) records the initial admission
+checks and independent expectations. At `1a7ae934f`, the [runtime check](check.py)
+ran each policy with Surface inline calls, Surface shared calls and handwritten
+Core. Of 465 commands, 459 exited zero. Each of the six implementations also
+refused a build without the required foreign grant (exit 1). The runner and
+supervisor both exited zero.
 
-| Separately attributed observations | Reference | Native |
+| Observation | Reference | Native |
 | --- | ---: | ---: |
-| Reused original writer histories | 33 | 66 |
-| Alternate discard policy over retained DirtyLeft7 stimulus | 3 | 6 |
-| Three separate cleanup controls | 18 | 36 |
-| Four invalid-input controls | 24 | 48 |
-| Scripted CloseErr7/discardErr7 score observations | 9 | 18 |
+| Reused writer histories | 33 | 66 |
+| Discard policy on the original `DirtyLeft(7)` input | 3 | 6 |
+| Three cleanup controls | 18 | 36 |
+| Four invalid inputs | 24 | 48 |
+| Scripted close and discard errors with code 7 | 9 | 18 |
 
-Eighteen additional same-score replay faults were detected by the effect
-observer. They are negative controls, not additional correct histories. Native
-original/alternate observers inspect file bytes, events and custody; the two
-scripted terminal errors observe scores only. Repetition across treatments is
-not independent case credit. Thirty-six owned executables were retired,
-recovering 897,024 allocated bytes.
+The counts include repeated observations of the same inputs. The reference
+interpreter checked the public result and the number of elements held. For
+the writer and cleanup histories, the native observer also checked file bytes,
+events and ownership. It caught 18 deliberately faulty executions that
+returned the expected score while producing incorrect effects. The scripted
+terminal errors tested scores only. The four invalid inputs were refused before
+resource acquisition.
 
 ## Authored text screen
 
-The [counter](tokens.py) at `b1fff1bd4` uses tiktoken 0.12.0, sums each file
-independently, and includes maintained comments/formatting. Shared files are
-charged once; cold-client closures and repeated uncached totals are disclosed
-separately. Generated Core/C is excluded from authored counts.
+The [counter](tokens.py) at `b1fff1bd4` tokenized each authored file separately
+with tiktoken 0.12.0, including comments and formatting. The totals charge each
+shared file once and exclude generated code.
 
-| Unique authored package | cl100k_base | o200k_base |
+| Authored files | `cl100k_base` tokens | `o200k_base` tokens |
 | --- | ---: | ---: |
-| Source contract | 328 | 325 |
-| Source shared policy | 712 | 714 |
-| Two Source wrappers | 104 | 108 |
-| **Source total** | **1,144** | **1,147** |
+| Surface contract | 328 | 325 |
+| Surface shared policy | 712 | 714 |
+| Two Surface wrappers | 104 | 108 |
+| **Surface total** | **1,144** | **1,147** |
 | **Handwritten Core total** | **1,259** | **1,271** |
-| Common checked provider, charged equally | 847 | 850 |
+| Common provider | 847 | 850 |
 
-Source/Core authored ratios are 0.909/0.902. Including the common provider raises
-them to 0.945/0.942. Neither approaches the required ratio at most 0.50.
-
-A disclosed mechanical view removes comment-only lines from both sides without
-rewriting instructions or identifiers. Core then has 1,141/1,152 tokens, versus
-Source 1,144/1,147: effectively equal. This is an accounting sensitivity view,
-not a separately executed source treatment. The maintained Core control's
-explanatory comments must not be mistaken for a language-level advantage.
-The recorded adapter/observer source is also disclosed equally; that disclosure
-does not assume an agent reads every support file on every task.
-
-These are source-text counts, not whole-agent task costs. Public/static contract
-parity, ordinary Core edit-tool parity, context/query/teaching/repair/failure
-costs and source-minification alternatives remain open. No minimum 2x, binary
-size, runtime speed or complete language result follows.
+The Surface/Core ratios are 0.909 and 0.902. Charging the provider to both
+sides gives 0.945 and 0.942. Removing comment-only lines from both sides
+leaves Surface at 1,144 / 1,147 and Core at 1,141 / 1,152. This last
+calculation uses the recorded text without running a separate implementation.
+The [study record](../../../docs/research/results/factored-writer-linux-20261116.json)
+also gives each client's cost when it must read all dependencies, totals for
+repeated uncached reads and the shared adapter and observer costs.
 
 ## Consequences for development
 
-Public owning contracts are a useful checked composition mechanism. Reuse by
-itself did not deliver the token target on this family. Removing even the entire
-328-token Source contract would leave 816 tokens, still above half the current
-Core total; actual redundant binding declarations are only part of that contract.
-A punctuation change or a new mapping file needs measured whole-task evidence.
-Preserve the earlier template/mapping 130/133 versus explicit 103/105 loss.
+Even removing the entire 328-token Surface contract would leave 816 tokens,
+above half the 1,259-token Core total. The Surface contract specifies numeric
+ranges, which module owns the resource policy and the exact finalizer. Matching
+the observed results leaves open whether direct Core enforces these same
+static guarantees. The [token target](../../TOKENS.md) also requires measuring
+complete tasks, including context retrieval, edits, failed attempts and repairs.
 
-Next inspect the existing mixed-package shared declarations before designing
-another representation. Separate physical facts already checked by Core
-(parameter masks, carrier layouts and targets) from Source decisions that must
-remain explicit (domains, finalizers, error/settlement policy and nominal
-ownership authority). Test reuse of the former without inferring the latter.
-Then compare compact expression/propagation alternatives and normal tool views
-using the same behavior and mutation controls. No new grammar/default is selected.
+- The [package follow-up](PACKAGE-INTAKE.md) exercised a separate client
+  importing the existing writer contract and provider. It also identifies the
+  cases where checking stopped before reaching the intended visibility rule.
+- The [edit cost study](TRANSACTION-COSTS.md) counted saved CLI requests and
+  replies, including two stale applies. It describes which parts of the
+  agent's exchange remain unobserved.
+- The [scalar binding experiment](../binding-drafts/README.md) counted 130 /
+  133 tokens for a template plus mapping, against 103 / 105 for explicit
+  Surface declarations. Include the mapping whenever evaluating that approach.
 
-[Retained evidence](../../../docs/research/results/factored-writer-linux-20261116.json)
-keeps raw commands, both tokenizer rows and exact source pins. The private
-Release group is separate from the earlier public-contract qualification.
+## Inspect the saved run
+
+From the repository root, use Python 3, Git history containing the recorded
+revisions and `gh` authenticated for the Vive release.
+[Artifact restoration](../../../docs/artifacts/README.md)
+
+```sh
+python3 scripts/artifacts.py restore factored-writer-linux-20261116 --from release
+study=.research-cache/evidence/pattern-in-scope/factored-writer-linux-20261116
+python3 -O "$study/review_saved.py" "$study" .
+```
+
+The reader prints `passed-offline-factored-writer-inspection` after checking
+the saved runtime and supervisor receipts, selected Git inputs and both
+tokenizer rows. For the original runtime command and toolchain details, see
+the [retention summary](../../../docs/research/results/factored-writer-linux-20261116.json).

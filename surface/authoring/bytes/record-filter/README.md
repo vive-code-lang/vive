@@ -92,13 +92,17 @@ retire only owned outputs after identity/consumer checks, retaining first failur
 and cleanup failure separately. Expected cohort: 49 Reference observations,
 294 normal native observations, 120 separate host controls and 57 binaries.
 
+To inspect the saved run, restore its files into this study's `results/`
+directory. From the repository root, follow the [artifact setup](../../../../docs/artifacts/README.md#restore-evidence)
+and run the command below.
+
 ```sh
-.venv/bin/python surface/authoring/bytes/record-filter/qualify.py \
-  --source-revision PRODUCER_REVISION \
-  --lake .local/spec-tools/lean-4.19.0-linux/bin/lake \
-  --build-report .local/object-model-research/focused-followup-build-01/build.json \
-  --artifacts .local/byte-record-run
+python3 scripts/artifacts.py restore byte-record --from release
 ```
+
+The [summary](results/summary.json) identifies the producing source and the
+Core tools built at `ab2abe195`. Running the producer again requires
+the historical build report and matching tools. See the [recorded command](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/authoring/bytes/record-filter/README.md#runtime-and-retained-inspection).
 
 This machine-bound producer requires the retained approved build/tool identities;
 a different machine/build needs deliberate review and a separately frozen approval.

@@ -1,53 +1,91 @@
 # Consuming-variant authoring controls
 
-A finite development comparison against the [writer uncertainty packet](../../tests/resources/buffered-writer/uncertainty/README.md), not a whole-agent or minimum2x result. Core is hand-authored from the contracts, provider and independent oracles; generated Source Core/C was never the Core authoring baseline.
-
-* [core-original.vive](core-original.vive) preserves the first admitted control, including its later-discovered close-error policy bug.
-* [core-corrected.vive](core-corrected.vive) corrects that code position without changing the provider or expectations.
-* [fused-source.vive](fused-source.vive) keeps the owner/variant declarations and refinements, returns scores directly, and uses existing shared calls.
-* [close-error-counterexample.json](close-error-counterexample.json) is one independent literal post-model counterexample, authored before its execution.
-* [counts.json](counts.json) records exact maintained bytes and the earlier scratch counts separately. No generated code or raw runtime report is tracked here.
+Can a writer return a score directly from each flush outcome and still clean
+up the right resource? In the November 2026 study, the fused Surface client
+and the corrected handwritten Core client agreed on ten histories. The Surface
+client used 865 tokens to Core's 1,055 with `cl100k_base`. The original Core
+client passed the first nine histories, then failed the tenth.
+[Writer contract and fixtures](../../tests/resources/buffered-writer/uncertainty/README.md) ·
+[Study record](../../../docs/research/results/consuming-variant-authoring-controls.json)
 
 ## Chronology and finite behavior
 
-The original named-Report Source fixture and six manual histories remain unchanged. Three later cleanup controls are separate. The first hand-Core admission exits1 for an absolute import; changing only to a relative import gives exit0/19procedures. Its original six+three development run passes6 original/3 cleanup Core CLI Reference observations and12 original/6 cleanup native observations at GCC14.2.1 O0/O2:41commands0, runner0. This does not establish every policy branch.
+The [original Surface client](../../tests/resources/buffered-writer/uncertainty/source.vive)
+constructs a private `Report` and encodes its 15 alternatives as one word.
+The [fused client](fused-source.vive) matches each outcome immediately and
+computes the word from the tag and error codes. It keeps the ownership
+declarations and numeric refinements. It gives up the named intermediate
+payload and the demonstration of storing it before matching.
 
-All15 source policies were then reviewed while drafting the fused Source. That review found the original Core's unexercised mode0 close error placed in the second code field. The counterexample freezes Cleaned followed by consuming close Err7: tag8 and first Code7 require score2,125,824. The original Core returns2,097,600, while matching the actual file/events/consumption. The original six+three pass and negative Source counts remain valid only for their original cohort; they were not relabeled all-policy equivalence.
+The independent Core author worked from the provider, contracts and literal
+expectations. The [first Core control](core-original.vive) failed admission
+with an absolute import. A relative import passed all 19 procedure checks.
+The six original cases and three later cleanup cases then passed in the Core
+reference interpreter and with GCC 14.2.1 at `-O0` and `-O2` (41 commands).
 
-The separate corrected Core first failed admission because it wrote to a literal-backed scalar formal. A local carried-code temporary fixes that problem without weakening Core's read-only literal rule. Both attempts and exact source versions remain in scratch pending raw retention.
+Reviewing the 15 policies exposed a gap. Suppose the flush returns `Cleaned`
+and the adapter injects error 7 after closing the descriptor. The expected
+report is `Close(7)`. Its tag is 8 and its first code is 7, so the score is
+`8 × 262144 + 7 × 4096 = 2125824`. The first Core control put 7 in the second
+code position and returned `2097600` in the interpreter and both native builds.
+The file bytes, events and consumption all matched. Only the score exposed
+the defect. The [tenth expectation](close-error-counterexample.json) was
+written after the review and before executing this case.
 
-The fused Source inline mode exits2 S_LIMIT, generated-slot budget exceeded. The failure is preserved; no budget or semantics were weakened. **Only shared mode passes.** Normal Source CLI declaration queries invoke Lake build even in compiled-query mode. During the hold, the development wrapper instead used actual readonly declaration JSON, validated CoreLibrary metadata and normal Source load/emission, with compiler subprocesses blocked. This is not normal public-CLI qualification.
+The first fix tried to write to a parameter backed by a literal and failed
+before native execution. The [corrected control](core-corrected.vive) carries
+the code in a local variable. The fused Surface client exceeded the generated
+slot budget in inline mode (`S_LIMIT`, exit 2). Shared mode used a development
+wrapper that validated a read-only declaration snapshot before lowering.
+The producing tools' build revision is unknown.
 
-The final matched development run has shared Source and corrected Core each passing10 Core CLI Reference observations and20 pointer-native observations: six original histories, three separate cleanup controls and the one counterexample, repeated at O0/O2 for native. The original Core separately reproduces its counterexample failure in one Reference/two native observations. Those three detections are one defect, not new histories. All115 command exits and saved runner exit are0; the outer process also exits0. Numeric policy branches outside those10 contexts remain unqualified.
-
-All original scores/events/sinks/request counts and selected-owner settlement match. Cleanup preserves output sentinel987654321: pre-call Tiny failure discards Dirty before flush is called; consumed Core refusal has provider settlement and no caller second terminal; selected NoReceipt Code64 releases Uncertain, not old Dirty. Standalone Core CLI Reference observes the one-word public result, **not** held elements or native file/events. Native is a controlled synchronous adapter, not OS-generated uncertainty, async cancellation, durability or a native theorem.
-
-Two original-run ELF files retired65,536allocated bytes; six final-run files retired204,800allocated bytes. None remain. No Rust outputs, Core/tool rebuild, cache repair or tracked compiler change was performed. Existing-tool build association remains UNKNOWN. The later import-relocated maintained Core files each pass a minimal check0/19procedures; native execution was not repeated merely for that import relocation.
+The final run recorded 115 zero exits. Each corrected client passed the same
+ten reference and twenty native observations, covering ten histories across
+the two optimization levels. The reference checked the public status and
+score. The synchronous native adapter also checked file contents, write
+requests, events and which owner was consumed. For example, a `NoReceipt`
+payload with code 64 released the selected `Uncertain` owner once and preserved
+the caller's output sentinel (`987654321`). Coverage of all 15 policies, OS
+failure behavior and asynchronous cancellation remains open.
 
 ## Authored counts and tradeoff
 
-Whole UTF-8 file text includes comments, module/import declarations and formatting. Both cached tokenizers use tiktoken0.12.0, with external fetching refused. Provider setup is shared and shown separately; the actor/model/header/host are also shared setup, not hidden Core-only cost.
+The count includes each complete UTF-8 file, including imports, comments and
+formatting. Moving the two Core files into the repository shortened their
+provider imports. They each passed the 19-procedure check after the move.
+The runtime observations above used the earlier paths. Each pair below gives
+`cl100k_base` / `o200k_base` tokens with tiktoken 0.12.0. [Count record](counts.json)
 
-| Authored client/setup | Scratch cl100k / o200k | Maintained cl100k / o200k |
+| File | Runtime study | After relocation |
 | --- | ---: | ---: |
-| Original named-Report Source | 1226 / 1229 | 1226 / 1229 |
-| Fused shared Source | 865 / 866 | 865 / 866 |
-| Original Core, original-cohort only | 1043 / 1047 | 1031 / 1037 |
-| Corrected Core | 1067 / 1071 | 1055 / 1061 |
-| Shared native provider | 847 / 850 | 847 / 850 |
+| Surface with named `Report` | 1,226 / 1,229 | 1,226 / 1,229 |
+| Fused Surface, shared calls | 865 / 866 | 865 / 866 |
+| First Core, nine histories only | 1,043 / 1,047 | 1,031 / 1,037 |
+| Corrected Core | 1,067 / 1,071 | 1,055 / 1,061 |
+| Provider shared by both clients | 847 / 850 | 847 / 850 |
 
-Only the two Core import lines changed during relocation. The maintained paths are shorter; the table remeasures those exact bytes rather than claiming the old counts apply. Fused Source is byte-identical. Historical comments saying “unrun candidate” describe the initial draft, preserved for authorship/count chronology; the finite evidence above is the current status.
-
-The original Source count loses to Core. Removing its optional private Report and15-arm encoder reduces avoidable authored overhead. It also trades named internal constructors/payload structure for numeric tag/code positions, and immediate selection omits the original stored-carrier demonstration. Neither stronger internal guarantee is claimed preserved; original feature controls remain intact. The observed scalar policies match only the finite contexts above. This smaller spelling still does **not** meet the minimum2x gate; complete editing, retrieval, diagnostics, provider work and whole-agent costs remain open.
+The original Surface client is longer than either Core client. Fusing the
+encoder saves source text, but the result still exceeds half the corrected
+Core count. The provider and test infrastructure are common to both clients.
+Complete edit, retrieval and repair costs remain unmeasured.
+[Token targets](../../TOKENS.md) ·
+[Follow-up with shared retry and discard policies](../public-owning-contracts/FINDINGS.md)
 
 ## Retained raw evidence and replay limits
 
-Raw evidence is privately retained: [retention summary](../../../docs/research/results/consuming-variant-authoring-controls.json).
-Restore with `python3 scripts/artifacts.py restore consuming-variant-authoring-controls --from release`;
-fresh download, exact inventory, isolated restore and original/restored optimized
-saved inspection all exit 0. The asset keeps first failures, the bad original
-Core counterexample and the separate post-intake comparison intact. Current scratch root: `/tmp/vive-uncertainty-core-control-20261116`. Preserve `admission-first.*`, `control-first.vive`, `runtime-development/`, `strong-first-admission/`, `strong-runtime-development/`, `strong-runtime-development-r2/`, the first corrected Core/script snapshots, and the development wrappers/actor copies. The first failed runtime has no native observations; the final r2 report and actual.exit are authoritative for the115-command run. Counts include source hashes. Relocation check receipts are `core-{original,corrected}-relocated.*`.
+To inspect the saved observations, start in the repository root with Python 3,
+Git history containing the study revisions and `gh` authenticated for the
+Vive release. [Artifact restoration](../../../docs/artifacts/README.md)
 
-Root owns integration and any later runtime qualification. Before replay, verify the source/provider/tool identities and frozen manual fixtures; use the same actual provider and explicit foreign-module grant. No Source output may be used to reconstruct the hand-authored Core baseline. This study does not modify the language or select a numeric-tag default.
+```sh
+python3 scripts/artifacts.py restore consuming-variant-authoring-controls --from release
+study=.research-cache/evidence/pattern-in-scope/consuming-variant-authoring-controls-20261116
+python3 -O "$study/review_saved.py" "$study" .
+```
 
-Suggested integration subject: `test(surface): preserve consuming variant authoring controls`.
+The reader prints `passed-offline-authored-control-inspection` after checking
+the saved commands, failures, literal expectations and Git inputs. It reads
+the final `strong-runtime-development-r2/report.json` and `actual.exit` from
+`study-raw.tar.gz`. The release also preserves both failed attempts, the
+original nine-case run and the separate post-intake comparison. This is an
+offline inspection of the historical run.
