@@ -154,4 +154,32 @@ theorem ObservedAction.physical {root : Serial.Entry σ} {entry : Serial.Entry �
   cases performed.result_slots.symm.trans act.result_slots
   exact ⟨e,ok,out,before,h,after,state,rest,at_,other,y,n,actual.extend history saved.entered,fetch,act,performed,tick,eq,tail_⟩
 
+/-- Recover an actual suspended worker with the exact slots at a
+    designated earlier observation in the current history. -/
+theorem Serial.Activation.earlier {root entry : Serial.Entry σ}
+    (active : Serial.Activation p.graph policy oracle entry pc slots events mem host)
+    (stack : Serial.Stack p.graph policy oracle root entry ks)
+    (old : Projected p entry.proc policy (entrySlots entry.proc entry.args) i v.slots v.events)
+    (earlier : v.events <+: events) :
+    ∃ at_ before state rest,
+      Provider.Prefix p.graph policy oracle root.proc root.args root.mem root.host ⟨entry.proc,at_,v.slots⟩ ks before state ∧
+      events = v.events ++ rest ∧ Effects p.graph policy oracle v.events entry.mem entry.host before state ∧
+      Effects p.graph policy oracle rest before state mem host := by
+  obtain ⟨rest,equal⟩ := earlier
+  cases rest with
+  | nil =>
+    simp only [List.append_nil] at equal
+    subst events
+    have same := active.actual.result_slots.symm.trans old.result_slots
+    subst slots
+    exact ⟨pc,mem,host,[],active.actual.extend active.effects stack.entered,by simp,active.effects,.nil⟩
+  | cons x xs =>
+    obtain ⟨at_,prior,_,_,_,_,_,walk,_⟩ := active.actual.at_event equal.symm
+    have trace := active.effects
+    rw [←equal] at trace
+    obtain ⟨_,_,left,right⟩ := trace.split
+    have same := walk.result_slots.symm.trans old.result_slots
+    subst prior
+    exact ⟨at_,_,_,_,walk.extend left stack.entered,equal.symm,left,right⟩
+
 end Vive.Compiler.Correspondence.Frame.Order

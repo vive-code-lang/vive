@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Framed.Boundaries
 import Vive.Compiler.Correspondence.Framed.ClosureFrames
 import Vive.Compiler.Correspondence.Framed.IndexedSyntax
+import Vive.Compiler.Correspondence.Framed.Indexed.CellSyntax
 import Vive.Compiler.Correspondence.Framed.Conditions
 import Vive.Compiler.Correspondence.Framed.Membership.Syntax
 import Vive.Compiler.Correspondence.Framed.RangeSyntax
@@ -35,6 +36,7 @@ structure Program where
   ranges : Array RangeSite := #[]
   exits : Array ReturnSite := #[]
   calls : Array InvocationPlan := #[]
+  lookups : Array Indexed.Cells.Query := #[]
   stores : Array Indexed.Store := #[]
   windows : Array Windows.Plan := #[]
   conditions : Array Condition.Site := #[]
