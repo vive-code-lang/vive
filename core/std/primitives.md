@@ -1,5 +1,15 @@
 # Numeric, byte and text primitives
 
+Use `import std.bfloat16 as bf;` for [BF16 conversions](bfloat16.vive). They operate on the low 16 or 32 bits of a word, independently of the host floating-point environment.
+
+| Word conversion | Little-endian row conversion | Result |
+| --- | --- | --- |
+| `bf.widen_bits` | `bf.widen_bits_row` | Exact binary32 encoding, preserving NaN sign, signaling bit and payload |
+| `bf.widen_canonical` | `bf.widen_canonical_row` | Exact widening with every NaN mapped to `0x7fc00000` |
+| `bf.narrow` | `bf.narrow_row` | Nearest BF16, ties to even, with every NaN mapped to `0x7fc0` |
+
+Narrowing preserves signed zero, supports gradual underflow and rounds overflow to signed infinity. Row calls take an exclusive destination and disjoint source. They refuse incomplete elements or unequal element counts before writing. Run the [native check](../tests/integration/bfloat16/check.py) with `--exhaustive` to cover every binary32 encoding.
+
 For packet parsing, open a cursor over the unread interval `[first, stop)` of a borrowed byte view. `byte_cursor_open` counts bytes. `bit_cursor_open_be` counts bits from the high end of each byte and `bit_cursor_open_le` counts from the low end. The cursor type fixes the unit and bit order at compile time. Its two offsets are tied to the exact input, so a caller can set a logical end inside the final byte. [Cursor library](cursor.vive)
 
 Use `byte_cursor_peek` for a borrowed byte window or `bit_cursor_peek` for a word of up to 64 bits. `cursor_consume` advances by a checked width and the corresponding `read` combines a peek and an advance. Append `_back` to operate on the suffix, preserving the order of the field itself. A refused read preserves both offsets. To try several fields, `cursor_fork` the current interval, parse on the trial, then drop it to roll back or `cursor_commit` it to adopt its remaining interval. Commit requires that interval to fit inside the parent's current bounds and keeps both cursors on refusal. [Vorbis setup parser](../../ports/ffmpeg/vorbis/parser.vive) · [Two-ended reads and trial commit](../bench/bit-reader/cursor.vive)

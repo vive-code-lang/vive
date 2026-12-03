@@ -52,6 +52,14 @@ def stage_native(work, package, src):
 
     stage("map", src, "run=vive_index")
     assert "std/map.vive" in (work / "map.d").read_text()
+    rows = work / "rows.vive"
+    rows.write_text("""module rows;
+import std.bfloat16 as bf;
+pub fn convert(edit dst:mutbytes, src:bytes) {
+    invoke bf.narrow_row(dst,src)?;
+}
+""")
+    stage("rows", rows, "convert=vive_convert")
     stage("packet", package)
     assert "policy.vive" in (work / "packet.d").read_text()
 
@@ -61,10 +69,13 @@ def stage_native(work, package, src):
     initial = timestamps()
     (bundle / "main.cc").write_text("""#include "vive_index.abi.h"
 #include "package.h"
+#include "vive_convert.abi.h"
 int main(int argc, char**) {
     uint64_t result;
     uint8_t input[4] = {};
     if (!vive_packet_accept(input, 4, 0, &result) || result != unsigned(argc - 1)) return 1;
+    uint8_t row[4 * 33] = {0, 128, 129, 63}, out[2 * 33];
+    if (!vive_convert(out, sizeof out, row, sizeof row) || out[0] != 130 || out[1] != 63) return 2;
     return !(vive_index(91, &result) && result == 91);
 }
 """)
@@ -77,7 +88,7 @@ if(VIVE_MODULE)
   include("${VIVE_MODULE}")
   vive_generate("../packet" "${CMAKE_CURRENT_SOURCE_DIR}/packet")
 endif()
-foreach(group packet map)
+foreach(group packet map rows)
   include(${group}/sources.cmake)
   target_sources(consumer PRIVATE ${VIVE_SOURCES} ${VIVE_RUNTIME_SOURCES})
   target_include_directories(consumer PRIVATE ${VIVE_INCLUDE_DIRS})

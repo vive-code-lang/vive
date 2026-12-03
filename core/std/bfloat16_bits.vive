@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+places: word
+
+# Embed the low 16 bits exactly, including signaling NaNs and their payloads.
+fn bf16_bits_to_f32_bits bits -> wide
+  wide = (bits & 0xffff) <<% 16
+
+# Numeric widening maps either sign of NaN to the same quiet binary32 NaN.
+fn bf16_bits_to_canonical_f32_bits bits -> wide
+  exact = bf16_bits_to_f32_bits(bits)?
+  magnitude = bits & 0x7fff
+  select.lt wide 0x7f80 magnitude 0x7fc00000 exact
+
+# Round the low 32 bits to nearest, ties to even. All NaNs become +qNaN.
+fn f32_bits_to_bf16_bits bits -> narrow
+  magnitude = bits & 0x7fffffff
+  odd = (bits >> 16) & 1
+  rounded = ((bits +% 0x7fff +% odd) & 0xffffffff) >> 16
+  select.lt narrow 0x7f800000 magnitude 0x7fc0 rounded
+
+# Convert complete little-endian rows of equal element count.
+family BfloatWiden(operation, convert)
+  fn operation(edit dst:mutbytes, src:bytes)
+    count = dst.len >> 2
+    guard dst.len & 3 == 0, src.len == count <<% 1
+    for i in 0..count
+      bits = src.u16le[i <<% 1]
+      wide = convert(bits)?
+      dst.u32le[i <<% 2] = wide
+
+instantiate BfloatWiden(bf16_to_f32_row, bf16_bits_to_f32_bits)
+instantiate BfloatWiden(bf16_to_canonical_f32_row, bf16_bits_to_canonical_f32_bits)
+
+fn f32_to_bf16_row(edit dst:mutbytes, src:bytes)
+  count = src.len >> 2
+  guard src.len & 3 == 0, dst.len == count <<% 1
+  for i in 0..count
+    bits = src.u32le[i <<% 2]
+    narrow = f32_bits_to_bf16_bits(bits)?
+    dst.u16le[i <<% 1] = narrow

@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+bool vive_widen(uint8_t *, size_t, const uint8_t *, size_t);
+bool vive_narrow(uint8_t *, size_t, const uint8_t *, size_t);
+bool vive_canon(uint8_t *, size_t, const uint8_t *, size_t);
+
+int main(int argc, char **argv) {
+    // Split at an odd index so the scalar tails see exceptional encodings too.
+    enum { n = 65536, split = 32767 };
+    static uint8_t small[2*n], wide[4*n], expected[2*n];
+    for (unsigned i = 0; i < n; ++i) {
+        small[2*i] = i;
+        small[2*i+1] = i >> 8;
+    }
+    assert(vive_widen(wide, 4*split, small, 2*split));
+    assert(vive_widen(wide+4*split, 4*(n-split), small+2*split, 2*(n-split)));
+    for (unsigned i = 0; i < n; ++i) {
+        assert(wide[4*i] == 0 && wide[4*i+1] == 0);
+        assert(memcmp(wide+4*i+2, small+2*i, 2) == 0);
+    }
+    assert(vive_canon(wide, 4*split, small, 2*split));
+    assert(vive_canon(wide+4*split, 4*(n-split), small+2*split, 2*(n-split)));
+    for (unsigned i = 0; i < n; ++i) {
+        bool nan = (i & 0x7f80) == 0x7f80 && (i & 127);
+        unsigned want = nan ? 0x7fc0 : i;
+        assert(wide[4*i] == 0 && wide[4*i+1] == 0);
+        assert(wide[4*i+2] == (want & 255) && wide[4*i+3] == (want >> 8));
+    }
+    const unsigned boundaries[] = {0, 1, 32767, 32768, 32769, 65535};
+    bool exhaustive = argc == 2 && strcmp(argv[1], "--exhaustive") == 0;
+    unsigned rows = exhaustive ? n : sizeof boundaries / sizeof *boundaries;
+    for (unsigned row = 0; row < rows; ++row) {
+        unsigned low = exhaustive ? row : boundaries[row];
+        for (unsigned high = 0; high < n; ++high) {
+            wide[4*high] = low;
+            wide[4*high+1] = low >> 8;
+            wide[4*high+2] = high;
+            wide[4*high+3] = high >> 8;
+            bool nan = (high & 0x7f80) == 0x7f80 && ((high & 127) || low);
+            bool up = low > 32768 || (low == 32768 && high % 2);
+            unsigned want = nan ? 0x7fc0 : high + up;
+            expected[2*high] = want;
+            expected[2*high+1] = want >> 8;
+        }
+        assert(vive_narrow(small, 2*split, wide, 4*split));
+        assert(vive_narrow(small+2*split, 2*(n-split), wide+4*split, 4*(n-split)));
+        assert(memcmp(small, expected, sizeof small) == 0);
+    }
+    printf("65536 raw and 65536 canonical BF16 widenings and %llu binary32 roundings passed\n",
+           (unsigned long long)rows * n);
+}
