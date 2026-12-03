@@ -54,19 +54,31 @@ private theorem interpreted {p : Borrowed.Program} (lookup : p.find name = some 
 
 variable {α : Type} [Origin α] {src : Result α}
 
-def Certificate.standard (c : Certificate src compiled name target) :=
+def Certificate.standard (c : Certificate src compiled name target nominal) :=
   decide (named c.lexical.entry.proc.decl (names c.lexical.entry.defn.decl.body.result.width))
 
 /-- Equality of the complete public response relations. The user
     supplies a source name, host arguments and launch policy to
     both interpreters. Their instruction budgets can differ. -/
-theorem public_iff (c : Certificate src compiled name target) (valid : c.standard) :
+theorem public_given (c : Certificate src compiled name target nominal) (valid : c.standard)
+    (inputs : nominal → accepted (src.map Origin.program) name xs) :
     (∃ n, (compiled >>= fun graph => runHostObserved graph target xs n policy) = .ok result) ↔
       (∃ n, interpret (src.map Origin.program) name xs n policy = some result) := by
-  rw [observed_iff c]
+  rw [observed_given c inputs]
   have eq : src.map Origin.program = .ok (Origin.program c.original) := by simp [c.resolved,Except.map]
   have lookup : (Origin.program c.original).find name = some c.lexical.entry.defn := c.lexical.entry.body
   simp only [eq,interpreted lookup (of_decide_eq_true valid)]
+
+theorem public_iff (c : Certificate src compiled name target) (valid : c.standard) :
+    (∃ n, (compiled >>= fun graph => runHostObserved graph target xs n policy) = .ok result) ↔
+      (∃ n, interpret (src.map Origin.program) name xs n policy = some result) :=
+  public_given c valid (by simp)
+
+theorem nominal_iff (c : Certificate src compiled name target true) (valid : c.standard)
+    (inputs : accepted (src.map Origin.program) name xs) :
+    (∃ n, (compiled >>= fun graph => runHostObserved graph target xs n policy) = .ok result) ↔
+      (∃ n, interpret (src.map Origin.program) name xs n policy = some result) :=
+  public_given c valid (fun _ => inputs)
 
 theorem files_iff {files : Vive.Source.Files} (c : Certificate (resolveFiles files) (Vive.Compiler.fromFiles files) name target)
     (valid : c.standard) :

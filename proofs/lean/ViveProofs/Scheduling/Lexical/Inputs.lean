@@ -75,7 +75,7 @@ private theorem supplied_inputs {xs : Actuals} (types : aligned q xs) (abi : ABI
     exact ⟨x,by simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,read],fits⟩
 
 namespace Certificate
-variable (c : Certificate src p name target denials)
+variable (c : Certificate src p name target denials nominal)
 
 theorem typed (ok : aligned c.proc xs) : Inputs p.records c.proc.decl (arguments c.proc xs) := by
   let m := c.lexical.entry
@@ -90,8 +90,13 @@ theorem typed (ok : aligned c.proc xs) : Inputs p.records c.proc.decl (arguments
     read-only workers this predicate is identically true. -/
 def memory (xs : Actuals) (m : Memory) := c.parallel.plan.input c.proc (arguments c.proc xs) m
 
-theorem accepts (ok : aligned c.proc xs) (m : c.memory xs mem) : c.input xs mem := by
-  unfold input ViveProofs.Concurrency.Interference.Certificate.input
+def assumptions (xs : Actuals) (m : Memory) :=
+  requires nominal c.lexical.entry.defn.decl xs (c.memory xs m)
+
+theorem accepts (ok : aligned c.proc xs) (m : c.assumptions xs mem) : c.input xs mem := by
+  obtain ⟨d,m⟩ := requirements.mp m
+  refine requirements.mpr ⟨d,?_⟩
+  unfold ViveProofs.Concurrency.Interference.Certificate.input
   rw [c.same]
   exact ⟨c.typed ok,m⟩
 

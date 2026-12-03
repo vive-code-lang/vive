@@ -76,7 +76,7 @@ private theorem bind_iff (fs : Formals) (ss : List Slot)
 def start (data : Array (Array UInt8)) (params : Formals) (xs : List HostInput) : Option (Actuals × Memory) :=
   (supplyAll data.size params xs).map fun (args,bs) => (args,{regions := data.map ByteArray.mk ++ bs})
 
-variable (v : Vive.Compiler.Correspondence.Lexical.Borrowed.Verified d q imports)
+variable (v : Vive.Compiler.Correspondence.Lexical.Borrowed.Verified d q imports nominal encoding)
 
 include v in
 theorem initial_iff :

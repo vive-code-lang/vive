@@ -21,7 +21,7 @@ def Terminates (src : Result α) (root : String) (policy : RunPolicy)
   ∃ answer final, Produced src root policy missed args mem answer final
 
 namespace Catalog
-variable (c : Catalog src compiled root target) {id : Option String} {driver : Hosted.Driver σ}
+variable (c : Catalog src compiled root target nominal) {id : Option String} {driver : Hosted.Driver σ}
 
 def Total (policy : RunPolicy) (xs : Actuals) (mem : Memory) :=
   ∀ missing, Pattern c.keys missing → Terminates src root policy missing xs mem
@@ -41,13 +41,13 @@ theorem frozen_iff :
     obtain ⟨done,_⟩ := Mask.replay c.closed log (Mask.chosen c.closed log)
     exact ⟨o,hs,bs,v,done⟩
 
-theorem turns (hit : id ∈ c.choices) (ok : c.memory xs mem)
+theorem turns (hit : id ∈ c.choices) (ok : c.assumptions xs mem)
     (source : Terminates src root policy (c.caseKeys id) xs mem) : ∃ n, c.Time id cfg policy xs mem n := by
   let cert := c.instances id hit
   obtain ⟨_,_,_,p,produced⟩ := source
   rw [c.original.original] at p
   cases p
-  have a := (cert.lexical.emits_iff.mp produced).1
+  have a := Lexical.alignment cert.lexical produced
   obtain ⟨n,_,_,_,time⟩ := cert.duration (cfg := cfg) (cert.accepts a (ok id hit)) produced
   refine ⟨n,fun ticks => ?_⟩
   obtain ⟨short,long⟩ := time ticks
