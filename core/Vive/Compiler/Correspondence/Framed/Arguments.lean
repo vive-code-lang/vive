@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Deliveries
+import Vive.Compiler.Correspondence.Framed.Outputs
 
 /-! The named scalar inputs at one logical call can all be traced
     back to their original places in one sequence of lexical visits. -/

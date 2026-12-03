@@ -62,10 +62,30 @@ structure CallResult where
   held : String
   destination : String
 
+structure Dropped where
+  formal : String
+  place : String
+
+inductive Issue where
+  | send (x : CallResult)
+  | release (x : Dropped)
+
+def Issue.role : Issue → String × Option String
+  | .send x => (x.formal,some x.destination)
+  | .release x => (x.formal,none)
+
 structure CallOutputs where
-  places : List CallResult
+  actions : List Issue
   first : String
   last : String
+
+def CallOutputs.places (s : CallOutputs) := s.actions.filterMap fun action =>
+  match action with | .send x => some x | .release _ => none
+
+def CallOutputs.drops (s : CallOutputs) := s.actions.filterMap fun action =>
+  match action with | .release x => some x | .send _ => none
+
+def CallOutputs.roles (s : Option CallOutputs) := (s.map (·.actions.map Issue.role)).getD []
 
 def CallOutputs.names (s : CallOutputs) := s.places.map CallResult.formal
 def CallOutputs.results (s : CallOutputs) := s.places.map CallResult.destination
@@ -76,7 +96,10 @@ structure InvocationPlan where
   signature : Source.Signature
   arguments : Arguments
   success : CallOutputs
+  failure? : Option CallOutputs
   first : String
   last : String
+
+def InvocationPlan.outputs (site : InvocationPlan) (ok : Bool) := if ok then some site.success else site.failure?
 
 end Vive.Compiler.Correspondence.Framed

@@ -60,6 +60,52 @@ variable {src : Frame.Source} {ctx : Selection.Context} {graph : Checked} {q : C
 
 def after (s : Slots) (args : List Nat) (reply : Slots) := restoreArgs (moveArgs s args) args reply
 
+def CallOutputs.Cleared (xs : CallOutputs) (s : Frame.Script) (inv : Invocation) (sig : Source.Signature)
+    (slots : Slots) :=
+  ∀ r ∈ xs.drops, ∃ d : Delivery, d.Bound s inv sig r.binding ∧ slots[d.slot]? = some none
+
+def CallOutputs.Settled (xs : CallOutputs) (s : Frame.Script) (inv : Invocation) (sig : Source.Signature)
+    (reply slots : Slots) :=
+  xs.Delivered s inv sig reply slots ∧ xs.Cleared s inv sig slots
+
+/-- If the caller subsequently returns, its actual suffix factors
+    through the point where the bound results have been published and
+    the unbound refusal outputs have been disposed. -/
+theorem Body.Properties.settled (checked : b.Properties) (plan : readProgram src q.decl.origin = .ok p)
+    (size : start.size = q.decl.slots.length) (visit : Actual graph q policy start pc slots log)
+    (call : q.code[pc]? = some (.step (.call n ts args ws) y f)) (head : Frame.Order.invocation slots n ts args ws = k)
+    (reply : Reply graph policy k status result)
+    (tail_ : Continuation graph q policy (if status then y else f) (after slots args result) (log ++ [.returned k status result]) end_ out events)
+    (ret : q.code[end_]? = some (.ret ok)) :
+    ∃ i, Reached (Frame.Expansion.source b) q i pc ∧
+      ∀ site ∈ p.calls.toList, ∀ inv, site.call b.script = .ok inv → inv.pc = i →
+        site.Executes src (Frame.Expansion.source b) q inv n ts args ws policy start slots log ∧
+        ∀ xs, site.outputs status = some xs → ∃ last, Capture.lookup b.script xs.last = .ok last ∧
+          Crosses (Frame.Expansion.source b) q policy last (xs.Settled b.script inv site.signature result)
+            (if status then y else f) (after slots args result) (log ++ [.returned k status result]) end_ out events := by
+  subst k
+  obtain ⟨i,at_,_,inputs⟩ := checked.invocation plan size visit call
+  refine ⟨i,at_,?_⟩
+  intro site mem inv hit pc_
+  have executed := inputs site mem inv hit pc_
+  refine ⟨executed,?_⟩
+  obtain ⟨_,_,_,rfl,_⟩ := executed
+  intro xs active
+  subst i
+  let order := Frame.Expansion.source b
+  have act := Frame.Order.Performs.returned (dec := q.decl) reply
+  have actual := visit.act call act
+  obtain ⟨ws',yes,no,op,_⟩ := b.call_site size visit at_ call
+  have next := afterCall b.ordered at_ op call act.enabled
+  have found : CallOutputs.resume order inv status = some (if status then yes else no) := by simp [CallOutputs.resume,order,op]
+  have route := (checked.calls _ plan site mem).outputs hit status xs _ active found
+  obtain ⟨last,_,finish,path,outputs,drops⟩ := route
+  obtain ⟨mid,values,seen,where_,held,left,right⟩ := path.crossed b.ordered size actual next tail_ ret
+  refine ⟨last,finish,mid,values,seen,where_,⟨outputs.values (visit.size.trans size) held,?_⟩,left,right⟩
+  intro r pending
+  obtain ⟨d,bound,drop⟩ := drops _ pending
+  exact ⟨d,bound,drop.vacant held ((left.actual actual).size.trans size)⟩
+
 /-- If the caller subsequently returns, its actual suffix factors
     through the publication point for all the logical results at
     once. Either exit of the caller can follow a successful call. -/
@@ -75,22 +121,11 @@ theorem Body.Properties.delivered (checked : b.Properties) (plan : readProgram s
         ∃ last, Capture.lookup b.script site.success.last = .ok last ∧
           Crosses (Frame.Expansion.source b) q policy last (site.success.Delivered b.script inv site.signature result)
             y (after slots args result) (log ++ [.returned k true result]) end_ out events := by
-  subst k
-  obtain ⟨i,at_,_,inputs⟩ := checked.invocation plan size visit call
-  refine ⟨i,at_,?_⟩
-  intro site mem inv hit pc_
-  have executed := inputs site mem inv hit pc_
-  refine ⟨executed,?_⟩
-  obtain ⟨_,_,_,rfl,_⟩ := executed
-  subst i
-  let order := Frame.Expansion.source b
-  have actual := visit.act call (.returned reply)
-  obtain ⟨ws',yes,no,op,_⟩ := b.call_site size visit at_ call
-  have next : Reached order q yes y := afterCall b.ordered at_ op call (ok := true) (by simp)
-  have found : CallOutputs.resume order inv = some yes := by simp [CallOutputs.resume,order,op]
-  have route := (checked.calls _ plan site mem).outputs hit yes found
-  obtain ⟨last,_,finish,path,outputs⟩ := route
-  obtain ⟨mid,values,seen,where_,held,left,right⟩ := path.crossed b.ordered size actual next tail_ ret
-  exact ⟨last,finish,mid,values,seen,where_,outputs.values (visit.size.trans size) held,left,right⟩
+  obtain ⟨i,loc,h⟩ := checked.settled plan size visit call head reply tail_ ret
+  refine ⟨i,loc,?_⟩
+  intro site mem inv found pc_
+  obtain ⟨ran,ends⟩ := h site mem inv found pc_
+  obtain ⟨last,finish,mid,values,seen,where_,given,left,right⟩ := ends site.success rfl
+  exact ⟨ran,last,finish,mid,values,seen,where_,given.1,left,right⟩
 
 end Vive.Compiler.Correspondence.Framed
