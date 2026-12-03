@@ -18,14 +18,18 @@ def Family.routes (b : Family) : Routes.Table := Routes.fromGraph b.graph (b.mem
 
 def Definition.profile (d : Definition) (b : Family) (key : String) : Profile :=
   let name := b.symbol key
-  ⟨name,d.decl.params.length,d.decl.params,d.decl.body.result,b.routes,Routes.admits b.graph name⟩
+  ⟨name,d.decl.params.length,d.decl.params,d.decl.body.result,Routes.admits b.graph name⟩
 
-def Family.imports (f : Family) (d : Definition) : Imports
-  | .procedure n _ => do
-    let key ← d.resolve n
-    if key ∈ f.members then return (← f.program key).profile f key
-    none
-  | .access .. => none
+def Family.imports (f : Family) (d : Definition) : Imports where
+  routes := f.routes
+  region := f.graph.procs.foldl (fun acc q => acc + q.code.size + 1) 0
+  tasks := true
+  lookup := fun req => match req with
+    | .procedure n _ => do
+      let key ← d.resolve n
+      if key ∈ f.members then return (← f.program key).profile f key
+      none
+    | .launch .. | .access .. => none
 
 structure Member (b : Family) (key : String) where
   listed : key ∈ b.members
@@ -39,10 +43,20 @@ structure Member (b : Family) (key : String) where
 abbrev Member.profile (m : Member b key) := m.defn.profile b key
 def Family.Closed (b : Family) := ∀ key ∈ b.members, Nonempty (Member b key)
 
+def Family.serial (b : Family) (policy : RunPolicy) := {b with program := b.program.serial policy}
+
+def Member.serial (m : Member b key) (policy : RunPolicy) : Member (b.serial policy) key :=
+  ⟨m.listed,m.defn,m.body,m.proc,m.selected,m.internal,m.valid⟩
+
+theorem Family.Closed.serial {b : Family} (h : b.Closed) (policy : RunPolicy) : (b.serial policy).Closed :=
+  fun key listed => by
+    obtain ⟨m⟩ := h key listed
+    exact ⟨m.serial policy⟩
+
 theorem Family.Closed.imported {b : Family} (ok : b.Closed) (h : b.imports d req = some sig) :
     ∃ n ls key, req = .procedure n ls ∧ d.resolve n = some key ∧ ∃ m : Member b key, m.profile = sig := by
   cases req with
-  | access => cases h
+  | launch | access => cases h
   | procedure n ls =>
     cases r : d.resolve n <;> simp [Family.imports,r] at h
     rename_i key

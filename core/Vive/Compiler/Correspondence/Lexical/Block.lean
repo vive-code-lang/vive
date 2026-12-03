@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Arms
+import Vive.Compiler.Correspondence.Lexical.TaskReader
 import Vive.Compiler.Correspondence.Regions
 
 /-! The semantics of a resolved block, before the compiler assigns places.
@@ -165,6 +165,14 @@ private def Arm.locals (a : Arm) (fn : Surface.CheckedFunction) (prior : Named S
 private def inspecting (s : Site) (e : Scalar) (cases_ : Array (Arm × Block)) (rest : Block) :=
   Block.inspect s e (cases_.map Prod.fst) (fun i => cases_[i.val].2) rest
 
+private theorem smaller (xs : List Surface.Stmt) (n : Nat) : sizeOf (xs.drop n) ≤ sizeOf xs := by
+  induction n generalizing xs with
+  | zero => simp
+  | succ n ih =>
+    cases xs with
+    | nil => simp
+    | cons x xs => have := ih xs; simp; omega
+
 /-- Read the original list in source order. A nested block starts with
     its enclosing declarations and can shadow a name with a fresh one. -/
 def Block.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (returns : Shape)
@@ -186,6 +194,10 @@ def Block.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (returns
   | .assign n e :: tail =>
     let some d := locals.lookup n.text | throw s!"no variable '{n.text}'"
     return .assign n (← Shape.read types d) (← Scalar.read types fn e) (← read types fn returns locals tail)
+  | .taskScope group block :: tail =>
+    let plan ← Task.read types fn group block
+    let inner ← read types fn returns (plan.locals ++ locals) (block.toList.drop plan.locals.length)
+    return inspecting group.toSite plan.group #[(plan.arm,inner)] (← read types fn returns locals tail)
   | .store name idx rhs :: tail =>
     let index ← Scalar.read types fn idx
     let value ← Scalar.read types fn rhs
@@ -233,6 +245,7 @@ termination_by sizeOf xs
 decreasing_by
   all_goals simp_wf
   all_goals try omega
+  all_goals try (have := smaller block.toList plan.locals.length; cases block; simp at *; omega)
   all_goals try (cases failure; simp at * <;> omega)
   all_goals try (cases a <;> (try cases b) <;> simp at * <;> omega)
   have := Array.sizeOf_lt_of_mem (show b ∈ branches by assumption)

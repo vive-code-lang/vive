@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Declaration
 import Vive.Surface.Frame.CallScope
 import Vive.Surface.Elaboration
 import Vive.Surface.Body
+import Vive.Surface.Export.Sharing
 import Vive.Surface.Concurrency.Admission
 
 namespace Vive.Surface
@@ -112,11 +113,14 @@ def lowerFramedBodies (path : String) (file : Option String) (decls : Array Sour
   let results ← mapFramedValues path decls bodies imports fun i env fn layout layouts => do
     let generated ← compileBody path env fn layout layouts
     return (⟨i,generated⟩ : LoweredFrame)
+  let mut helpers : GeneratedHelpers := {}
   let mut out := decls
   for frame in results do
     let lines := frame.body.lines
     out := out.modify frame.index fun orig => {orig with body := if file.isSome then lines else lines.map ({· with file})}
-    out := out ++ frame.body.helpers
+    let (seen,bodies) := helpers.collect frame.body.helpers (start := 0)
+    helpers := seen
+    out := out ++ bodies
   return out
 
 end Vive.Surface

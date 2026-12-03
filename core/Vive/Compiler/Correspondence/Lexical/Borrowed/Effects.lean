@@ -13,7 +13,20 @@ structure Definition where
   decl : Declaration
   resolve : String → Option String
 
-abbrev Program := String → Option Definition
+abbrev Admission := String → String → Bool
+
+structure Program where
+  find : String → Option Definition
+  grant : Admission := fun _ _ => true
+
+instance : CoeFun Program (fun _ => String → Option Definition) := ⟨Program.find⟩
+
+def Program.scheduled (p : Program) (admit : Admission) := {p with grant := admit}
+
+def Program.serial (p : Program) (policy : Core.RunPolicy) := p.scheduled (fun _ _ => policy.admitParallel)
+
+def Program.agrees (p : Program) (policy : Core.RunPolicy) := p.grant = (fun _ _ => policy.admitParallel)
+
 abbrev Behavior := String → Actuals → Memory → Option Packet → Memory → Prop
 def includes (a b : Behavior) := ∀ {n args m r s}, a n args m r s → b n args m r s
 
@@ -22,6 +35,7 @@ namespace Program
 def reply (p : Program) (calls : Behavior) (fn : Definition) (env : Roots) : Region.Meaning Event Memory :=
   fun e m s =>
     match e.request with
+    | .launch g n => e.answer = Task.answer (p.grant g n) ∧ s = m
     | .access name k => ∃ d, env name = some d ∧ k.apply d m e.args = (e.answer,s)
     | .procedure name loans => ∃ key defn args, fn.resolve name = some key ∧ p key = some defn ∧
         defn.decl.params.supply env loans e.args = some args ∧ calls key args m e.answer s
@@ -41,7 +55,7 @@ theorem forward {p : Program} (h : includes c d) : Region.Refines (p.reply c f e
   cases e with
   | mk key ws out =>
     cases key with
-    | access => exact r
+    | launch | access => exact r
     | procedure =>
       obtain ⟨_,_,_,n,v,w,run⟩ := r
       exact ⟨_,_,_,n,v,w,h run⟩
@@ -62,7 +76,7 @@ private theorem one {p : Program} (a : p.reply p.produces f env e m s) : ∃ n, 
   cases e with
   | mk req ws out =>
     cases req with
-    | access => exact ⟨0,a⟩
+    | launch | access => exact ⟨0,a⟩
     | procedure =>
       obtain ⟨_,_,_,x,y,w,n,ran⟩ := a
       exact ⟨n,_,_,_,x,y,w,ran⟩

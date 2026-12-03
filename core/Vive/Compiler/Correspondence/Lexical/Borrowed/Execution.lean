@@ -14,7 +14,7 @@ theorem Verified.produce {d : Declaration} (ok : Verified d q imp) (inputs : d.p
       (.returned val.isSome slots) after_.1 after_.2 ∧ published d.params.length d.body.result val slots ∧ returned xs slots := by
   have given := Formals.given inputs
   obtain ⟨slots,ran,out,views⟩ := ok.sound.produce agree (ok.initial given) src received
-  exact ⟨slots,ran,out,given.returned views⟩
+  exact ⟨slots,ran,out,given.returned (Initial.original views)⟩
 
 theorem Verified.observe {d : Declaration} (ok : Verified d q imp) (inputs : d.params.read xs = some (args,roots))
     (agree : Agreement imp graph policy oracle calls meaning roots)
@@ -23,7 +23,7 @@ theorem Verified.observe {d : Declaration} (ok : Verified d q imp) (inputs : d.p
       published d.params.length d.body.result v slots ∧ returned xs slots ∧ stop = .returned v.isSome slots := by
   have given := Formals.given inputs
   obtain ⟨v,slots,trace,src,rep,out,views,eq⟩ := ok.sound.observe agree (ok.initial given) ran
-  exact ⟨v,slots,trace,src,rep,out,given.returned views,eq⟩
+  exact ⟨v,slots,trace,src,rep,out,given.returned (Initial.original views),eq⟩
 
 namespace Family.Closed
 variable {b : Family} (ok : b.Closed) {oracle : Provider.Oracle σ}
@@ -31,7 +31,7 @@ variable {b : Family} (ok : b.Closed) {oracle : Provider.Oracle σ}
 private def never : Behavior := fun _ _ _ _ _ => False
 
 include ok in
-theorem correct : entails (actual b.graph policy oracle) b.correct := by
+theorem correct (permit : b.program.agrees policy) : entails (actual b.graph policy oracle) b.correct := by
   let C := Nested.closed b.graph policy oracle b.correct
   have routes : Routes.Transparent b.routes b.graph policy oracle C := by
     apply Routes.transparent Nested.decompose
@@ -48,7 +48,7 @@ theorem correct : entails (actual b.graph policy oracle) b.correct := by
     intro f m a stop s z ran
     rintro name v xs called rfl
     obtain ⟨⟨args,roots⟩,given⟩ := Option.isSome_iff_exists.mp called
-    have agreement := ok.agree (d := v.defn) (ctx := roots) Nested.runs routes Nested.holds low
+    have agreement := ok.agree permit (d := v.defn) (ctx := roots) Nested.runs routes Nested.holds low
     obtain ⟨r,slots,trace,body,replies,out,ports,eq⟩ := v.valid.observe given agreement ran
     have incl : includes never b.program.produces := fun h => h.elim
     obtain ⟨log,same⟩ := trace_host (replies.refine (Family.estimates incl))
@@ -58,26 +58,26 @@ theorem correct : entails (actual b.graph policy oracle) b.correct := by
   exact Nested.induction step h
 
 include ok in
-theorem covers (n : Nat) : b.offers (actual b.graph policy oracle) (b.program.tree n) := by
+theorem covers (permit : b.program.agrees policy) (n : Nat) : b.offers (actual b.graph policy oracle) (b.program.tree n) := by
   induction n with
   | zero => intro k m args mem v final h r; cases r
   | succ n ih =>
     rintro key v xs m result s state ⟨d,words,roots,log,found,given,body,responses⟩
     cases Option.some.inj (found.symm.trans v.body)
-    have agree := ok.agree (ctx := roots) (d := v.defn) (fun h => h) Routes.actual ok.correct ih
+    have agree := ok.agree permit (ctx := roots) (d := v.defn) (fun h => h) Routes.actual (ok.correct permit) ih
     obtain ⟨slots,ran,out,ports⟩ := v.valid.produce given agree body
       ((supplyHost (h := state) responses).refine (fun h => Or.inl h))
     exact ⟨slots,Activated.actual (fun h => h) ran,out,ports⟩
 
 end Family.Closed
 
-theorem Member.forward {b : Family} (m : Member b key) (ok : b.Closed) (h : b.program.produces key xs mem value final) :
+theorem Member.forward {b : Family} (m : Member b key) (ok : b.Closed) (permit : b.program.agrees policy) (h : b.program.produces key xs mem value final) :
     m.realizes (actual b.graph policy oracle) xs (mem,state) value (final,state) := by
-  obtain ⟨n,r⟩ := h; exact ok.covers n m r
+  obtain ⟨n,r⟩ := h; exact ok.covers permit n m r
 
-theorem Member.backward {b : Family} (m : Member b key) (ok : b.Closed) (align : aligned m.proc xs)
+theorem Member.backward {b : Family} (m : Member b key) (ok : b.Closed) (permit : b.program.agrees policy) (align : aligned m.proc xs)
     (ran : Provider.Execution b.graph policy oracle (m.frame xs) [] mem state stop final last) :
-    m.correct xs (mem,state) stop (final,last) := ok.correct ran m xs (m.valid.carriers.aligned.mpr align) rfl
+    m.correct xs (mem,state) stop (final,last) := ok.correct permit ran m xs (m.valid.carriers.aligned.mpr align) rfl
 
 theorem Member.supplied {b : Family} (m : Member b key) (r : b.program.produces key xs mem value final) :
     (m.profile.params.read xs).isSome := by
@@ -91,7 +91,7 @@ def emits (p : Checked) (q : CheckedProc) (policy : RunPolicy) (xs : Actuals) (m
     Machine.exec p policy fuel (start q xs (resultWidth q)) [] mem = .ok (.returned value.isSome slots,final) ∧
     emitted xs.length (resultWidth q) value slots ∧ returned xs slots
 
-theorem Member.emits_iff {b : Family} (m : Member b key) (ok : b.Closed) :
+theorem Member.emits_iff {b : Family} (m : Member b key) (ok : b.Closed) (permit : b.program.agrees policy) :
     b.program.produces key xs mem value final ↔ emits b.graph m.proc policy xs mem value final := by
   have width : resultWidth m.proc = m.profile.result.width := m.valid.abi.width
   have accepts : (m.profile.params.read xs).isSome ↔ aligned m.proc xs := m.valid.carriers.aligned
@@ -102,11 +102,11 @@ theorem Member.emits_iff {b : Family} (m : Member b key) (ok : b.Closed) :
   constructor
   · intro h
     have align := accepts.mp (m.supplied h)
-    obtain ⟨slots,r,out,ports⟩ := m.forward (policy := policy) (oracle := Provider.closed) (state := ()) ok h
+    obtain ⟨slots,r,out,ports⟩ := m.forward (policy := policy) (oracle := Provider.closed) (state := ()) ok permit h
     obtain ⟨_,n,k⟩ := Provider.Execution.closed r
     rw [size align]; exact ⟨align,n,slots,k,out.1,ports⟩
   · rintro ⟨valid,n,slots,run,out,_⟩
-    obtain ⟨v,slots',src,_,same,pub,_⟩ := m.backward ok valid
+    obtain ⟨v,slots',src,_,same,pub,_⟩ := m.backward ok permit valid
       (Provider.Execution.of_exec (oracle := Provider.closed) (host := ()) run)
     obtain ⟨flag,rfl⟩ := Machine.Stop.returned.inj same
     rw [size valid] at out
