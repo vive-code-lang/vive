@@ -80,6 +80,22 @@ class PackageSignatures(unittest.TestCase):
                     result = self.invoke(folder, 'run', pkg, '--entry', 'client.pick', '--inputs', '1')
                     self.assertEqual(result['result'], 1)
 
+    def test_file_local_helper_and_dependency_member_have_distinct_symbols(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            dep = folder / 'dep'
+            dep.mkdir()
+            (dep / 'vive.toml').write_text('[package]\nname="app"\nversion="1/relay"\n'
+                                         '[[module]]\nname="worker.vive"\nsurface=["external.vive"]\n')
+            (dep / 'external.vive').write_text('module worker.vive; pub id(x:Bool)->Bool !{spawn} { return x; }')
+            (folder / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\n[dependencies]\napp="dep"\n'
+                                            '[[module]]\nname="relay"\nsurface=["worker.vive"]\n')
+            (folder / 'worker.vive').write_text('module relay; import worker.vive as q; id(x:Bool)->Bool { return false; } '
+                                               'pub nearby(x:Bool)->Bool { return id(x); } pub pick = q.id();')
+            for name, value in [('nearby', 0), ('pick', 1)]:
+                result = self.invoke(folder, 'run', folder, '--entry', f'relay.{name}', '--inputs', '1')
+                self.assertEqual(result['result'], value)
+
     def test_repeated_forwarding_preserves_a_colliding_nominal_owner(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
