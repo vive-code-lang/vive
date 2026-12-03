@@ -15,7 +15,10 @@ import ViveProofs.Renderer.Views.Services.UTF8
     `inspect` follows the actual calls through a closed group of
     mixed word and byte workers. It supports scalar arithmetic,
     branches, length reads, guarded or proven in-bounds fields in all
-    11 byte layouts, whole operands and scoped windows. The call parser interprets
+    11 byte layouts, whole operands and scoped windows.
+    [Demand validation](../Optimization/BitDemand.lean) checks each shortened
+    read against the bits observed across both local and call exits.
+    The call parser interprets
     `VV_LITERAL` and `vv_arg_address` as a C compound literal and
     its address. [ABI.linked_source_iff](Views/ABI/Linked.lean)
     obtains those macro definitions and the native word conversions
@@ -26,7 +29,7 @@ import ViveProofs.Renderer.Views.Services.UTF8
     reads each entry test and follows the selected worker, using
     its tested bounds to justify unchecked accesses on backedges.
     Each completed worker returns the exact shared
-    heap and every live slot. An empty view can carry a null pointer.
+    heap and public slots. An empty view can carry a null pointer.
 
     `Artifact.source_to_c` and `Artifact.c_to_source` transfer a
     completed invocation in either direction between the original
