@@ -37,8 +37,17 @@ theorem Progress.marked (known : Header.Name name) (fresh : seen.contains name =
     Progress p seen (some name) q (seen.insert name) :=
   ⟨by simp [known,fresh],rfl,e⟩
 
-theorem appendLine_progress (h : appendLine resolve records p seen line = .ok (q,next)) :
-    Progress p seen (writtenLabel line) q next := by
+/-- Strip the optional label exactly once before inspecting the
+    emitted instruction. -/
+def command (line : Line) : Line := {line with content := .text (statement line.words).2}
+
+theorem Stamp.command (line : Line) : Stamp (Body.command line) line := by
+  refine ⟨rfl,fun h => ?_⟩
+  change (statement line.words).2 = _
+  rw [h,statement_plain (w := "fault") (by decide)]
+
+theorem appendLine_emits (h : appendLine resolve records p seen line = .ok (q,next)) :
+    Progress p seen (writtenLabel line) q next ∧ Writes (command line) p.body q.body := by
   unfold appendLine at h
   cases content : line.content with
   | invoke c =>
@@ -48,9 +57,11 @@ theorem appendLine_progress (h : appendLine resolve records p seen line = .ok (q
     rw [label]
     simp only [content] at h
     obtain ⟨_,_,h⟩ := Result.bind_ok h
-    obtain ⟨_,_,h⟩ := Result.bind_ok h
+    obtain ⟨_,res,h⟩ := Result.bind_ok h
     cases h
-    exact .unmarked (Expansion.push ..)
+    have typed := resolve_stamp res
+    rw [←content] at typed
+    exact ⟨.unmarked (Expansion.push ..), .one ((Stamp.command line).trans typed)⟩
   | text words =>
     simp only [content,pure_bind] at h
     cases label : statement line.words with
@@ -61,7 +72,8 @@ theorem appendLine_progress (h : appendLine resolve records p seen line = .ok (q
       | none =>
         obtain ⟨_,stmt,h⟩ := Result.bind_ok h
         cases h
-        exact .unmarked (appendStatement_expands stmt)
+        have change_ := appendStatement_emits stmt
+        exact ⟨.unmarked change_.toExpansion,change_.writes.source (Stamp.command line)⟩
       | some raw =>
         obtain ⟨chosen,id,after_⟩ := Result.bind_ok h
         obtain ⟨valid,e⟩ := Header.identifier_iff.mp id
@@ -72,9 +84,15 @@ theorem appendLine_progress (h : appendLine resolve records p seen line = .ok (q
         · rename_i no
           split at after_
           · cases after_
-            exact .marked valid (Bool.eq_false_iff.mpr no) (.refl _)
+            exact ⟨.marked valid (Bool.eq_false_iff.mpr no) (.refl _),.nil _⟩
           · obtain ⟨_,stmt,h⟩ := Result.bind_ok after_
             cases h
-            exact .marked valid (Bool.eq_false_iff.mpr no) (appendStatement_expands stmt)
+            have change_ := appendStatement_emits stmt
+            refine ⟨.marked valid (Bool.eq_false_iff.mpr no) change_.toExpansion,?_⟩
+            rw [command,label]
+            exact change_.writes
+
+theorem appendLine_progress (h : appendLine resolve records p seen line = .ok (q,next)) :
+    Progress p seen (writtenLabel line) q next := (appendLine_emits h).1
 
 end ViveProofs.CoreSyntax.Body

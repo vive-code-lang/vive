@@ -3,7 +3,7 @@ import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.Preamble.Format
-import ViveProofs.CoreSyntax.Linked.Profile
+import ViveProofs.CoreSyntax.Linked.PC
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -83,7 +83,10 @@ every selected instance. `Plan.physical` yields a typed worker for
 every ordinary procedure. `Typed.lexical`, `signature` and `labels`
 recover its file, location, lexical name and slot names, the resolved
 type parameters, arguments and exits, and the authored labels and
-their in-bounds positions.
+their in-bounds positions. `Typed.pc_iff` assigns every emitted PC to a
+unique input row and its exact interval in the expanding body. `AtPC.origin`
+recovers the authored file and line. `Typed.fault` recovers the explicit
+fault command after its optional label.
 
 For C-LEX-001, `CoreSyntax.physicalLine` gives the unique line boundary
 and source intervals whose spellings the module reader sees. Its
