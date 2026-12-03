@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.KeyLower.Defaults
 import ViveProofs.Typing.Producer.Context
 
 /-! The frame of a selected worker comes from either the original
@@ -8,33 +9,14 @@ namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 open KeyLower (unhide Pruned)
 
-def Direct (p : Checked) (name : String) :=
-  p.methods.lookup name = none ∧ (p.findProc? name).isSome
+def LinkedAt (p : Checked) (b : CheckedProc) :=
+  ∀ n, Mentions b.code n → (p.findProc? n).isSome ∧ ∀ m, p.methods.lookup n = some m → m.hasDefault = false
 
-def LinkedAt (p : Checked) (b : CheckedProc) := ∀ n, Mentions b.code n → Direct p n
-
-instance : Decidable (Direct p name) := by
-  letI : Decidable (p.methods.lookup name = none) :=
-    decidable_of_iff ((p.methods.lookup name).isNone = true) Option.isNone_iff_eq_none
-  unfold Direct
-  infer_instance
-
-private def checkCall (p : Checked) : Op → Bool
-  | .call name .. => decide (Direct p name)
-  | _ => true
-
-private theorem linked_iff : Every b.code (checkCall p) ↔ LinkedAt p b := by
-  constructor
-  · intro links name site
-    obtain ⟨_,_,_,_,_,_,hit⟩ := site
-    exact of_decide_eq_true (links _ _ _ _ hit)
-  · intro links pc op y n hit
-    unfold checkCall
-    split <;> try rfl
-    exact decide_eq_true (links _ ⟨pc,_,_,_,y,n,hit⟩)
-
-instance : Decidable (LinkedAt p b) :=
-  decidable_of_iff _ linked_iff
+theorem FormedBody.linkedAt (form : FormedBody p b plan) (defaults : p.methods.NoDefaults) : LinkedAt p b := by
+  rintro n ⟨pc,ts,args,ws,y,no,hit⟩
+  obtain ⟨_,callee,_⟩ := (form.instruction hit).1.2
+  obtain ⟨_,found,_⟩ := Option.map_eq_some'.mp callee
+  exact ⟨Option.isSome_iff_exists.mpr ⟨_,found⟩,fun _ read => defaults.lookup read⟩
 
 structure Selection (p q : Checked) : Prop where
   records : q.records = p.records
@@ -65,13 +47,15 @@ theorem Selection.context (h : Selection p q) (ready : LinkedAt q b) (same : unh
   have slots := congrArg (fun v : CheckedProc => v.decl.slots.toArray) same
   refine ⟨h.records,(agreement same).1.symm,slots.symm,rfl,?_⟩
   intro n used
-  obtain ⟨method,target⟩ := ready n used
+  obtain ⟨target,method⟩ := ready n used
   obtain ⟨d,found⟩ := Option.isSome_iff_exists.mp target
   obtain ⟨member,name⟩ := lookup found
   obtain ⟨x,original,eq⟩ := h.worker d member
   rw [name] at original
-  simp only [env,found,original,←h.methods,method,Option.map,Option.any,Option.all,Bool.and_true,
-    (agreement eq).1,(agreement eq).2,and_self]
+  simp only [env,found,original,←h.methods,Option.map,Option.any,(agreement eq).1,(agreement eq).2,true_and]
+  cases hit : q.methods.lookup n
+  · rfl
+  simp [ProcedureBindings.fixedExits,method _ hit]
 
 /-- A selected procedure originated in a published unit with the
     same physical frame and the same relevant call signatures. -/
@@ -102,19 +86,17 @@ theorem Selection.inferred (h : Selection p q) (made : Published p) (mem : b ∈
     (impl : body b) (ready : LinkedAt q b) (form : FormedBody q b) :
     Inferred (env q b.decl plan) b := (h.source made mem impl ready).inferred form
 
-theorem pruned_source {image : KeyLower.ConcreteImage} (accepted : image.recheck = .ok p)
-    (pruned : Pruned p q) (mem : b ∈ q.procs) (impl : body b) (local_ : LinkedAt q b) : WorkerSource q b :=
-  (selection_pruned (image.recheck_unique accepted) pruned).source (recheck_published accepted) mem impl local_
-
-theorem pruned_inferred {image : KeyLower.ConcreteImage} (accepted : image.recheck = .ok p)
-    (pruned : Pruned p q) (mem : b ∈ q.procs) (impl : body b) (local_ : LinkedAt q b)
-    (form : FormedBody q b) : Inferred (env q b.decl plan) b :=
-  (pruned_source accepted pruned mem impl local_).inferred form
+theorem pruned_source {image : KeyLower.ConcreteImage} (built : KeyLower.ConcreteImage.build input entry_ all wants = .ok image)
+    (accepted : image.recheck = .ok p) (pruned : Pruned p q) (mem : b ∈ q.procs) (impl : body b)
+    (form : FormedBody q b plan) : WorkerSource q b := by
+  have selection := selection_pruned (image.recheck_unique accepted) pruned
+  have defaults : q.methods.NoDefaults := by rw [selection.methods]; exact image.recheck_noDefaults built accepted
+  exact selection.source (recheck_published accepted) mem impl (form.linkedAt defaults)
 
 theorem lowered_inferred (lower : lowerKeys input root = .ok p) (mem : q ∈ p.procs) (impl : body q)
-    (local_ : LinkedAt p q) (form : FormedBody p q) : Inferred (env p q.decl plan) q := by
-  obtain ⟨_,_,_,_,_,accepted,pruned⟩ := KeyLower.lowerKeys_build lower
-  exact pruned_inferred accepted pruned mem impl local_ form
+    (form : FormedBody p q) : Inferred (env p q.decl plan) q := by
+  obtain ⟨_,_,_,_,built,accepted,pruned⟩ := KeyLower.lowerKeys_build lower
+  exact (pruned_source built accepted pruned mem impl form).inferred form
 
 def SelectedFrames (g : Env) (b : CheckedProc) :=
   ∃ a c rows, unhide a = unhide b ∧ Issued a c rows ∧ Synchronized g b rows
