@@ -80,6 +80,43 @@ class PackageSignatures(unittest.TestCase):
                     result = self.invoke(folder, 'run', pkg, '--entry', 'client.pick', '--inputs', '1')
                     self.assertEqual(result['result'], 1)
 
+    def test_repeated_forwarding_preserves_a_colliding_nominal_owner(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            modules = {
+                'a': 'pub domain N = 0..7; pub id(x:N)->N !{spawn} { return x; }',
+                'owner.a': 'pub domain N = 0..1;',
+                'relay': 'import a as q; pub pick = q.id();',
+                'next': 'import relay as q; pub again = q.pick();',
+            }
+            manifest = '[package]\nname="owner"\nversion="1"\n'
+            for name, source in modules.items():
+                manifest += f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n'
+                (pkg / f'{name}.vive').write_text(f'module {name}; {source}')
+            (pkg / 'vive.toml').write_text(manifest)
+            rows = {r['name']: r for r in self.invoke(folder, 'signature', pkg)['signatures']}
+            self.assertEqual(rows['relay.pick']['parameters'], rows['next.again']['parameters'])
+            self.assertEqual(rows['relay.pick']['success'], rows['next.again']['success'])
+            run = self.invoke(folder, 'run', pkg, '--entry', 'next.again', '--inputs', '5')
+            self.assertEqual(run['result'], 5)
+
+    def test_forwarded_builtin_views_survive_local_nominal_names(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            names = ('lib', 'relay', 'next')
+            (pkg / 'vive.toml').write_text('[package]\nname="types"\nversion="1"\n' + ''.join(
+                f'[[module]]\nname="{n}"\nsurface=["{n}.vive"]\n' for n in names))
+            (pkg / 'lib.vive').write_text('module lib; pub use(view b:Bytes,view w:Words)->Bool { return true; }')
+            (pkg / 'relay.vive').write_text('module relay; import lib as q; pub domain Bytes=0..7; '
+                                           'pub domain Words=0..7; pub pick = q.use();')
+            (pkg / 'next.vive').write_text('module next; import relay as q; pub again = q.pick();')
+            rows = {r['name']: r for r in self.invoke(folder, 'signature', pkg)['signatures']}
+            self.assertEqual(rows['lib.use']['parameters'], rows['next.again']['parameters'])
+
     def test_import_alias_selects_its_owner_when_named_after_the_calling_module(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
@@ -191,6 +228,35 @@ class PackageSignatures(unittest.TestCase):
             (pkg / 'client.vive').write_text('module client; import lib as q; pub fixed = q.leaf(first:3);')
             result = self.invoke(folder, 'run', pkg, '--entry', 'client.fixed', '--inputs', '5')
             self.assertEqual(result['result'], 3)
+
+    def test_imported_signatures_keep_their_types_when_the_consumer_shadows_a_module(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            owner, app = folder / 'owner', folder / 'app'
+            owner.mkdir()
+            app.mkdir()
+            (owner / 'vive.toml').write_text('[package]\nname="owner"\nversion="1"\n'
+                '[[module]]\nname="source"\nsurface=["source.vive"]\n'
+                '[[module]]\nname="relay"\nsurface=["relay.vive"]\n')
+            (owner / 'source.vive').write_text('module source; pub domain N=0..7; pub id(x:N)->N {return x;}')
+            (owner / 'relay.vive').write_text('module relay; import source as other; '
+                'pub id(x:other.N)->other.N {return x;} pub pick = other.id();')
+            self.invoke(folder, 'pack', owner, '-o', folder / 'owner.vpkg', '--body', '*')
+            for member, local, original, dep in (
+                ('id', 'source', 'owner.source', 'path="../owner"'),
+                ('pick', 'owner.source', 'source', 'artifact="../owner.vpkg"'),
+            ):
+                with self.subTest(member=member, local=local):
+                    (app / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\n'
+                        f'[[module]]\nname="{local}"\nsurface=["client.vive"]\n[dependencies]\nowner={{{dep}}}\n')
+                    header = f'module {local}; import {original} as original; import relay as r; pub domain N=0..7;'
+                    body = f'{{ return r.{member}(x); }}'
+                    client = app / 'client.vive'
+                    client.write_text(f'{header} pub go(x:original.N)->original.N {body}')
+                    run = self.invoke(folder, 'run', app, '--entry', local + '.go', '--inputs', '5')
+                    self.assertEqual(run['result'], 5)
+                    client.write_text(f'{header} pub go(x:N)->N {body}')
+                    self.assertIn('S_TYPE', self.invoke(folder, 'check', app, expected=1))
 
     def test_paired_implementation_supplies_the_declared_nominal_contract(self):
         with tempfile.TemporaryDirectory() as temporary:

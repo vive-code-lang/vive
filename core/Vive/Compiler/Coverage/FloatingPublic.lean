@@ -104,7 +104,7 @@ private def describe (a : Artifact graph root action) : Value :=
 def floatingExport? (graph : Checked) (q : CheckedProc) (public_ : Thunk (Result C.Export))
     (optimized : Thunk (Result Checked)) : Option Value := do
   guard (RenderedFloating.Group.usesFloating graph q && q.decl.args.all (fun s => (Native.FloatingC.Workers.storage s.ty).isSome))
-  if let some report := mixedPublic? graph q.decl.name public_ then return report
+  if let some report := mixedPublic? graph q.decl.name public_ optimized then return report
   match RenderedFloating.Export.read graph q.decl.name public_.get optimized with
   | .ok a => return describe a
   | .error e =>

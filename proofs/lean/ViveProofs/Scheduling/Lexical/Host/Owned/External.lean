@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Diagnostics.Alignment
 import Vive.Compiler.Correspondence.Whole
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Verifier
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Failure
 
 namespace ViveProofs.Scheduling.Lexical.Host.Owned
 open Vive.Core Reference
@@ -45,5 +46,21 @@ theorem external_eq {v : Selection.Validation src linked graph names root} (c : 
     External c.meaning policy oracle = External graph policy oracle := by
   funext k xs m h ok out n z
   exact propext ⟨external c.forward left,external c.backward right⟩
+
+open Lexical.Owned.Exact (Failed)
+
+private theorem failed (c : Alignment.Certificate p g name) (all : covers c) (diag : Diagnostics.Located p g)
+    (hit : Failed p policy oracle key args m h msg n z) : Failed g policy oracle key args m h msg n z := by
+  obtain ⟨_,orig,local_,exec⟩ := hit
+  obtain ⟨q,src,dst,leaf,⟨pair⟩⟩ := seen c all orig
+  exact ⟨q,available dst,leaf.trans local_,diag.execution pair src dst local_ exec⟩
+
+/-- Expanded and selected providers agree on the diagnostic
+    and the complete state after a faulting invocation. -/
+theorem failed_eq {v : Selection.Validation src linked graph names root} (c : Whole.Certificate cat v)
+    (left : covers c.forward) (right : covers c.backward) (sites : Diagnostics.Certificate c) :
+    Failed c.meaning policy oracle = Failed graph policy oracle := by
+  funext k xs m h msg n z
+  exact propext ⟨failed c.forward left sites.forward,failed c.backward right sites.backward⟩
 
 end ViveProofs.Scheduling.Lexical.Host.Owned

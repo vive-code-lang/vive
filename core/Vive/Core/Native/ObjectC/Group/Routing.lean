@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Group.Program
 import Vive.Core.Native.ObjectC.Machine.Image
-import Vive.Core.Native.Transfers.Retention
+import Vive.Core.Native.ObjectC.Machine.Declarations
+import Vive.Core.Native.ObjectC.Group.Protection
 
 namespace Vive.Core.Native.ObjectC.Group
 open Machine (Scope)
@@ -19,14 +20,17 @@ structure Member (p : Checked) (u : C.TranslationUnit) where
   worker : Code
   parsed : C.Objects.Machine.parse u key.2 = some worker
   layout : Machine.layout proc worker
+  types : Machine.Declared p.records proc worker
+  anchors : Plan
   body : Typing.body proc
   callback : proc.decl.callback.isNone
 
-def member (p : Checked) (u : C.TranslationUnit) (key : Key) : Result (Member p u) := do
-  match found : p.findProc? key.1, parsed : C.Objects.Machine.parse u key.2 with
+def member (p : Checked) (u : C.TranslationUnit) (table : C.Objects.Machine.Index u) (key : Key) : Result (Member p u) := do
+  match found : p.findProc? key.1, parsed : table.resolve key.2 with
   | some q,some w =>
     if ok : Machine.layout q w ∧ Typing.body q ∧ q.decl.callback.isNone then
-      return ⟨key,q,found,w,parsed,ok.1,ok.2.1,ok.2.2⟩
+      let decl ← (Machine.types p.records q w).mapError (·.reason)
+      return ⟨key,q,found,w,by rw [← table.exact]; exact parsed,ok.1,decl.down,← protect q,ok.2.1,ok.2.2⟩
     else throw s!"{key.1}: C worker entry or local declarations differ"
   | _,_ => throw s!"missing worker {key.1} ({key.2})"
 
@@ -37,7 +41,7 @@ def Member.children (f : Member p u) :=
     return (name,site.symbol)
 
 def members (p : Checked) (u : C.TranslationUnit) (root : Key) := do
-  let get := member p u
+  let get := member p u (C.Objects.Machine.Index.prepare u)
   let keys ← reachableFromRoots [root] (fun k => (get k).map Member.children)
   keys.mapM get
 
@@ -93,5 +97,12 @@ def edge (site : Invocation) (xs : List Nat) (y n : Nat) : Result (Edge caller c
         | .ok claims => return ⟨h.1,h.2.1,h.2.2.1,plan,(Transfers.layout made arity).1,⟨claims,cert⟩,routed.1,arity,routed.2⟩
       else throw "different argument cells or passing modes"
   else throw "different callee, arity or return labels"
+
+def Edge.permits {f g : Member p u} {inv : C.Scalar.Invocation} (e : Edge f g req inv xs y n) (pc : Nat) :=
+  available (f.scope req) (guards f.anchors pc) e.plan ∧
+    ∀ ok : Bool, guards f.anchors pc ⊆ guards f.anchors (if ok then y else n)
+
+instance {f g : Member p u} {inv : C.Scalar.Invocation} {e : Edge f g req inv xs y n} : Decidable (e.permits pc) := by
+  unfold Edge.permits; infer_instance
 
 end Vive.Core.Native.ObjectC.Group

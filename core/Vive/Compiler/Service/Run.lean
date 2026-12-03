@@ -20,10 +20,10 @@ def encode (q : CheckedProc) (out : Scheduler.Outcome) : Result String :=
   | .fault message => .error message
   | .returned b slots => .ok (text q out b slots)
 
-private def report (q : CheckedProc) (s : Result Stock) := do
+def report (q : CheckedProc) (s : Result Stock) := do
   encode q (← Schedule.finish 100000 (← s))
 
-private theorem reads (entry : Vive.Compiler.Service.entry g.declineAssembly = .ok (q,grants)) :
+theorem reads (entry : Vive.Compiler.Service.entry g.declineAssembly = .ok (q,grants)) :
     run g cfg =
       let p := g.declineAssembly
       let s := Scheduler.boot q (args q) grants (memory p) 17

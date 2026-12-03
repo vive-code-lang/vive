@@ -1,5 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Group.Routing
+import Vive.Core.IR.RecordForms.Check
+import Vive.Core.Instantiation.ReachProof
+import Vive.Core.Reference.Typing.Preservation
+import Vive.Core.Native.ObjectC.Locals.Rule
 import Vive.Core.Native.ScalarC.Workers
 
 namespace Vive.Core.Native.ObjectC.Group
@@ -7,17 +11,27 @@ open C.Objects.Group (Statement)
 variable {p : Checked} {u : C.TranslationUnit}
 
 inductive Rule (all : List (Member p u)) (f : Member p u) (pc : Nat) : Instr → Statement → Prop where
-  | atom (ok : Machine.Rule f.proc pc (f.scope (alignments all)) i b) : Rule all f pc i (.atom b)
-  | call {site : C.Scalar.Invocation} (g : Member p u) (known : g ∈ all) (pass : Edge f g (alignments all) site args y n) :
+  | access (ok : Locals.Rule (f.scope (alignments all)) op (C.label y) (C.label n) b)
+      (next : flow f.anchors pc (.step op y n)) : Rule all f pc (.step op y n) (.local_ b)
+  | atom (next : flow f.anchors pc i) (ok : Machine.Rule f.proc pc (f.scope (alignments all)) i b) : Rule all f pc i (.atom b)
+  | call {site : C.Scalar.Invocation} (g : Member p u) (known : g ∈ all) (pass : Edge f g (alignments all) site args y n) (safe : pass.permits pc) :
       Rule all f pc (.step (.call g.key.1 [] args []) y n) (.call site)
 
 private def certify (all : List (Member p u)) (f : Member p u) (analysis : Machine.Analysis f.proc)
     (pc : Nat) (ins : Instr) (body : Statement) : Result (PLift (Rule all f pc ins body)) :=
   match body,ins with
+  | .local_ b,.step op y n =>
+    if next : flow f.anchors pc (.step op y n) then
+      match Locals.inspect (f.scope (alignments all)) (C.label y) (C.label n) op b with
+      | some ok => .ok ⟨.access ok.down next⟩
+      | none => .error "C aggregate access differs from the source"
+    else .error "missing local pointer provenance"
   | .atom b,i =>
-    match Machine.rule analysis pc (f.scope (alignments all)) i b with
-    | some ok => .ok ⟨.atom ok.down⟩
-    | none => .error "C instruction differs from the source"
+    if next : flow f.anchors pc i then
+      match Machine.rule analysis pc (f.scope (alignments all)) i b with
+      | some ok => .ok ⟨.atom next ok.down⟩
+      | none => .error "C instruction differs from the source"
+    else .error "missing local pointer provenance"
   | .call site,.step (.call name [] args []) y n =>
     match found : all.find? (·.key == (name,site.symbol)) with
     | none => .error s!"missing callee {site.symbol}"
@@ -25,7 +39,8 @@ private def certify (all : List (Member p u)) (f : Member p u) (analysis : Machi
       let pass ← edge f g (alignments all) site args y n
       have eq : g.key = (name,site.symbol) := by simpa using List.find?_some found
       have id : g.key.1 = name := congrArg Prod.fst eq
-      return ⟨id ▸ Rule.call g (List.mem_of_find?_eq_some found) pass⟩
+      if safe : pass.permits pc then return ⟨id ▸ Rule.call g (List.mem_of_find?_eq_some found) pass safe⟩
+      else throw "call could write a borrowed home"
   | _,_ => .error "different call site"
 
 def Site (all : List (Member p u)) (f : Member p u) (pc : Nat) :=
@@ -40,23 +55,47 @@ private def check (all : List (Member p u)) (f : Member p u) (analysis : Machine
     return ⟨⟨i,stmt,a,b,rule.down⟩⟩
   | _,_ => .error s!"{f.key.1}:{pc}: unrecognized or missing block"
 
+def positions (q : CheckedProc) :=
+  let bits := q.reachableMask.toOption.getD #[]
+  (List.range q.code.size).filter (fun pc => bits[pc]?.getD false)
+
+private theorem included (ran : q.reachableMask = .ok bits) (visited : ProcFlow.Visited q.code pc) :
+    pc ∈ positions q := by
+  obtain ⟨size,live⟩ := CheckedProc.reachableMask_exact ran
+  have at_ := (live pc).mpr visited
+  have bound : pc < q.code.size := by rw [←size]; exact (Array.getElem?_eq_some_iff.mp at_).1
+  simp [positions,ran,Except.toOption,at_,bound]
+
+def Complete (all : List (Member p u)) (f : Member p u) := ∀ pc, ProcFlow.Visited f.proc.code pc → Site all f pc
+
+private def certifyBody (all : List (Member p u)) (f : Member p u) : Result (PLift (Complete all f)) := do
+  match ran : f.proc.reachableMask with
+  | .error why => throw why
+  | .ok _ =>
+    let cases_ ← ScalarC.Workers.each (check all f {}) (positions f.proc)
+    return ⟨fun pc visited => cases_.down pc (included ran visited)⟩
+
+def represented (rs : List Record) := RecordForms rs ∧ Reference.Typed.WordTags rs
+instance : Decidable (represented rs) := by unfold represented RecordForms Reference.Typed.WordTags; infer_instance
+
 /-- The named definitions reached by following the actual invocation
     symbols through the complete translation unit. -/
 structure Image (p : Checked) (root symbol : String) (u : C.TranslationUnit) where
+  records : represented p.records
   all : List (Member p u)
   top : Member p u
   first : top ∈ all
   key : top.key = (root,symbol)
-  checked : ∀ f ∈ all, ∀ pc ∈ List.range f.proc.code.size, Site all f pc
+  checked : ∀ f ∈ all, Complete all f
 
 def inspect (p : Checked) (root symbol : String) (u : C.TranslationUnit) : Result (Image p root symbol u) := do
+  let ⟨forms⟩ ← if h : represented p.records then pure (PLift.up h) else throw "invalid record declaration"
   let all ← members p u (root,symbol)
   match first : all.find? (·.key == (root,symbol)) with
   | none => throw "missing root worker"
   | some f =>
-    let valid ← ScalarC.Workers.each (fun g =>
-      ScalarC.Workers.each (check all g {}) (List.range g.proc.code.size)) all
-    return ⟨all,f,List.mem_of_find?_eq_some first,by simpa using List.find?_some first,valid.down⟩
+    let valid ← ScalarC.Workers.each (certifyBody all) all
+    return ⟨forms,all,f,List.mem_of_find?_eq_some first,by simpa using List.find?_some first,valid.down⟩
 
 variable (im : Image p root sym u)
 abbrev Image.proc := im.top.proc
@@ -67,9 +106,9 @@ abbrev Image.scope := im.context im.top
 theorem Image.named : p.findProc? root = some im.proc := by simpa [im.key] using im.top.found
 theorem Image.parsed : C.Objects.Machine.parse u sym = some im.worker := by simpa [im.key] using im.top.parsed
 
-theorem Image.site {pc : Nat} (member : f ∈ im.all) (site : f.proc.code[pc]? = some ins) :
+theorem Image.site {pc : Nat} (member : f ∈ im.all) (visited : ProcFlow.Visited f.proc.code pc) (site : f.proc.code[pc]? = some ins) :
     ∃ b, C.Objects.Group.lookup f.worker (C.label pc) = some b ∧ Rule im.all f pc ins b := by
-  obtain ⟨_,b,read,where_,rule⟩ := im.checked f member pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp site).1)
+  obtain ⟨_,b,read,where_,rule⟩ := im.checked f member pc visited
   cases Option.some.inj (site.symm.trans read)
   exact ⟨b,where_,rule⟩
 

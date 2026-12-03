@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Worker.Variables
+import Vive.C.Views.Worker.Bounded
 
 /-! Read a scoped loop-count test. The true edge enters the labeled
     copy inside the scope and the false edge falls through to the
@@ -15,6 +15,8 @@ structure Ordered where
   yes : String
   no : String
   deriving DecidableEq, Repr
+
+def Ordered.edges (t : Ordered) : Edges := ⟨t.yes,t.no⟩
 
 namespace Ordered
 
@@ -47,14 +49,18 @@ private def closing : Nat → Tokens → Option Tokens
   | n+1,.symbol "}" :: rest => closing n rest
   | n,_ :: rest => closing n rest
 
-def parse (ts : Tokens) : Option (Ordered × Tokens) := do
-  let (count,minimum,maximum,.symbol ")" :: .symbol "{" :: rest) ← interval ts | none
+def body (count : Expr) (minimum maximum : UInt64) (ts : Tokens) : Option (Ordered × Tokens) := do
+  let .symbol ")" :: .symbol "{" :: rest := ts | none
   let (yes,body) ← Scalar.Parser.jump rest
   let tail ← closing 0 body
   let .symbol "}" :: .symbol "}" :: .name no :: .symbol ":" :: _ := tail | none
   let inside := body.take (body.length - tail.length)
   guard (!inside.contains (.name "laps"))
   return (⟨count,minimum,maximum,yes,no⟩,inside ++ tail.drop 2)
+
+def parse (ts : Tokens) : Option (Ordered × Tokens) := do
+  let (count,lo,hi,rest) ← interval ts
+  body count lo hi rest
 
 end Ordered
 end Vive.C.Views

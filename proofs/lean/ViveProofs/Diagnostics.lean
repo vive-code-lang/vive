@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.State.Responses
+import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
 import ViveProofs.Diagnostics.Admission
@@ -14,6 +14,7 @@ import ViveProofs.Diagnostics.KeySources.Origin
 import ViveProofs.Diagnostics.Linking.Reports
 import ViveProofs.Diagnostics.SliceIssues.Origin
 import ViveProofs.Diagnostics.Signatures.Checked
+import ViveProofs.Diagnostics.Policies
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Filesystem.Export
@@ -58,6 +59,18 @@ its rejection, and a transport failure while sending the checked
 result. `Observed.stale` derives the exact error returned for a
 stale version. Protocol IO denotes the actual Lean stream operations.
 
+`Editor.Broadcast.emitted_update` derives the actual state and
+publication from a processed client notification in that transcript.
+`Delivery.version` identifies the outgoing diagnostics for a changed
+buffer, including its version for a unique client URI. `Delivery.each`
+traces every posted problem to the validation that rejected its owner
+against the live overlay, the exact error string and the addressed
+document. An open target supplies its parsed text. An unopened target
+uses a regular-file read with the editor’s empty fallback on unreadable
+or invalid UTF-8 input. `Round.inventory` accounts for deduplication
+using the editor’s JSON comparison. `Delivery.cleared` derives the
+empty notification after closure removes the last owner’s problem.
+
 `Editor.Position.fileMap` derives the editor’s byte offsets from the
 compiler’s physical row stream, including the sentinel at EOF.
 `Position.coordinate` computes a zero-based line and UTF-16 column
@@ -68,6 +81,16 @@ published diagnostic for a known path and positive line.
 `Position.inside` proves that a column inside an indexed token
 highlights its full spelling. A supplementary scalar occupies
 two UTF-16 units.
+
+`Editor.Position.inverted` maps the LSP position of every scalar
+prefix back to its exact byte boundary. `Position.slices` also
+specifies offsets between surrogate units and beyond the end of the
+file. `Text.LineEndings.exact_` proves Lean’s CRLF normalization.
+`Position.changes_exact` interprets an entire batch of full and
+ranged changes on scalars in client order. `State.changed` derives
+the text, version and outgoing notification from an actual didChange.
+`State.inspected` and `State.splice` identify the exact source slice
+validated by a versioned body replacement.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive

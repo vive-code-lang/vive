@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Group.Restore
+import Vive.Core.Native.ObjectC.Locals.Location
 import ViveProofs.Renderer.Objects.Group.Reach
 
 namespace ViveProofs.Renderer.Objects.Group
@@ -25,11 +26,12 @@ def child (e : Edge f g req site xs y n) (s : Slots) := entrySlots g.proc (Trans
 end
 
 structure Current (im : Image p root sym u) (notes : Core.Typing.Notes) (policy : RunPolicy) (base : Bases)
-    (m : Memory) (f : Member p u) (start : Slots) (pc : Nat) (s : Slots) (c : Cells) : Prop where
+    (m : Memory) (f : Member p u) (start : Slots) (pc : Nat) (s : Slots) (c : Cells) (outer : List Saved) : Prop where
   member : f ∈ im.all
   typed : Typed.Active p root notes policy f.proc start pc s
   history : Reference.History p policy f.proc start pc s
   store : Match (im.context f) base m s c
+  frozen : ObjectC.Locals.Frozen (im.context f) c (outer.map Saved.slots) (guards f.anchors pc)
 
 /-- A suspended invocation retains its live storage with respect to
     the *current* heap. Its values may describe byte ranges edited by
@@ -37,15 +39,15 @@ structure Current (im : Image p root sym u) (notes : Core.Typing.Notes) (policy 
 inductive Stack (im : Image p root sym u) (notes : Core.Typing.Notes) (policy : RunPolicy) (base : Bases) (m : Memory) :
     Member p u → Slots → List Machine.Continuation → List Saved → Prop where
   | root : Stack im notes policy base m im.top start [] []
-  | push (e : Edge f g (alignments im.all) inv xs y n) (at_ : invocation e pc)
-      (before : Current im notes policy base m f start pc s c)
+  | push (e : Edge f g (alignments im.all) inv xs y n) (at_ : invocation e pc) (permitted : e.permits pc)
+      (before : Current im notes policy base m f start pc s c ls)
       (open_ : prepareCall s xs [] = .ok (some (Transfers.enter s e.plan,parents)))
       (prev : Stack im notes policy base m f start ks ls) :
       Stack im notes policy base m g (child e s) (parent e pc s parents :: ks) (saved e c :: ls)
 
 inductive Together (im : Image p root sym u) (notes : Core.Typing.Notes) (policy : RunPolicy) (base : Bases) :
     Machine.Next → C.Objects.Group.Next → Prop where
-  | active (cur : Current im notes policy base m f start pc s c) (saved : Stack im notes policy base m f start ks ls) :
+  | active (cur : Current im notes policy base m f start pc s c ls) (saved : Stack im notes policy base m f start ks ls) :
       Together im notes policy base (.next ⟨f.proc,pc,s⟩ ks m) (.go f.worker ⟨C.label pc,c,m.regions⟩ ls)
   | done (typed : Typed.Parameters p.records im.proc.decl (im.proc.decl.liveOnExit flag) s)
       (st : Match im.scope base m s c) :
@@ -55,8 +57,8 @@ theorem Stack.after (st : Stack im notes policy base m f start ks ls) (valid : K
     Stack im notes policy base m' f start ks ls := by
   induction st with
   | root => exact .root
-  | push e site cur prep older ih =>
-    exact .push e site ⟨cur.member,cur.typed,cur.history,valid cur.store⟩ prep ih
+  | push e site permit cur prep older ih =>
+    exact .push e site permit ⟨cur.member,cur.typed,cur.history,valid cur.store,cur.frozen⟩ prep ih
 
 theorem frame (g : Member p u) (st : Store g.worker.worker.params.length (g.scope req) base m args c) :
     Match (g.scope req) base m (entrySlots g.proc args) (c ++ Array.replicate g.worker.worker.locals.length none) := by

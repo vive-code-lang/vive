@@ -54,6 +54,28 @@ theorem local_decl (hit : checkLocal p concrete d = .ok ()) :
     have slot := forM_ok work h
     exact atSource_ok slot
 
+private theorem checked_callback (done : checkDecl p d mode = .ok ()) : checkCallbackHeader p d = .ok () := by
+  unfold checkDecl at done
+  repeat' first | exact done | obtain ⟨_,_,done⟩ := bind_ok done | split at done | contradiction
+
+private theorem callback_arity (done : Foreign.checkCallbackArity d ts = .ok ()) : ts.length = d.params.length := by
+  unfold Foreign.checkCallbackArity at done
+  split at done <;> first | contradiction | exact (beq_iff_eq.mp (by assumption)).symm
+
+theorem declaration_callback (ok : checkDeclarations p locals mode = .ok rs)
+    (mem : d ∈ locals.getD p.procs) (callback : d.callback = some (n,ts)) :
+    ∃ target, findProc p n = .ok target ∧ ts.length = target.params.length := by
+  have checked := checked_callback (local_decl (declaration_local ok mem)).1
+  simp only [checkCallbackHeader,callback] at checked
+  obtain ⟨target,read,checked⟩ := bind_ok checked
+  refine ⟨target,read,?_⟩
+  split at checked
+  · obtain ⟨_,_,checked⟩ := bind_ok checked
+    obtain ⟨_,_,checked⟩ := bind_ok checked
+    obtain ⟨_,arity,_⟩ := bind_ok checked
+    exact callback_arity arity
+  exact callback_arity checked
+
 theorem declaration_slots_distinct (checked : checkDeclarations p locals mode = .ok rs) (local_ : d ∈ locals.getD p.procs) :
     (d.slots.map (·.name)).Nodup := by
   have h := (local_decl (declaration_local checked local_)).1

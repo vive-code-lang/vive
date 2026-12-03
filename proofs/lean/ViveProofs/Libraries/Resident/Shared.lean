@@ -65,34 +65,40 @@ def Compares (p : Checked) (q : CheckedProc) (w : Window) :=
     Returns p pol fuel (Machine.frame q (w.sharedArgs xs i j none)) m r.isSome (w.sharedArgs xs i j r) m ∧
       Response w (w.read xs i) (w.read xs j) r
 
+theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs) (a : i < w.n) (b : j < w.n)
+    (ran : Returns p pol fuel (Machine.frame g.cmp.proc (callback w.policy (w.read xs i) (w.read xs j) none)) m
+      r.isSome (callback w.policy (w.read xs i) (w.read xs j) r) m) (permit : r = none → g.fallible = true) :
+    ∃ n, Returns p pol n (Machine.frame q (w.sharedArgs xs i j none)) m r.isSome (w.sharedArgs xs i j r) m := by
+  let x := w.read xs i
+  let y := w.read xs j
+  apply StructuralKeys.Owned.returns
+  let body := g.body
+  refine Produces.start body (n := 10) (s := w.sharedBank xs i j) ?_ rfl
+  refine At.write (body.site 0) 8 i.toUInt64 rfl ?_
+  refine At.write (body.site 1) 9 j.toUInt64 rfl ?_
+  refine borrow (body.site 2) valid a rfl rfl ?_
+  refine borrow (body.site 3) valid b rfl rfl ?_
+  refine At.call g.cmp (body.site 4) (·.set 7 (tag r)) ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+  cases r with
+  | none =>
+    rw [permit rfl]
+    refine dropRef (body.site 9) y rfl ?_
+    refine dropRef (body.site 10) x rfl ?_
+    exact At.finish (body.site 11) (w.sharedArgs xs i j none) rfl ⟨rfl,rfl,rfl⟩
+  | some r =>
+    refine dropRef (body.site 5) y rfl ?_
+    refine dropRef (body.site 6) x rfl ?_
+    refine At.call g.decode (body.site 7) (fun s => (s.set 7 none).put 4 r) (Natural.decode g.decoder r)
+      rfl (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
+    exact At.finish (body.site 8) (w.sharedArgs xs i j (some r)) rfl ⟨rfl,rfl,rfl⟩
+
 theorem Layout.compares (g : Layout p q) (worker_ : Callable p g.cmp.proc w g.fallible) : Compares p q w := by
   intro pol m xs valid i j a b
   let x := w.read xs i
   let y := w.read xs j
   obtain ⟨fuel,r,ran,post⟩ := worker_ pol m x y (valid.members i a) (valid.members j b)
   obtain ⟨post,permit⟩ := allowedReply post
-  have result_ : ∃ n, Returns p pol n (Machine.frame q (w.sharedArgs xs i j none)) m r.isSome (w.sharedArgs xs i j r) m := by
-    apply StructuralKeys.Owned.returns
-    let body := g.body
-    refine Produces.start body (n := 10) (s := w.sharedBank xs i j) ?_ rfl
-    refine At.write (body.site 0) 8 i.toUInt64 rfl ?_
-    refine At.write (body.site 1) 9 j.toUInt64 rfl ?_
-    refine borrow (body.site 2) valid a rfl rfl ?_
-    refine borrow (body.site 3) valid b rfl rfl ?_
-    refine At.call g.cmp (body.site 4) (·.set 7 (tag r)) ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
-    cases r with
-    | none =>
-      rw [permit rfl]
-      refine dropRef (body.site 9) y rfl ?_
-      refine dropRef (body.site 10) x rfl ?_
-      exact At.finish (body.site 11) (w.sharedArgs xs i j none) rfl ⟨rfl,rfl,rfl⟩
-    | some r =>
-      refine dropRef (body.site 5) y rfl ?_
-      refine dropRef (body.site 6) x rfl ?_
-      refine At.call g.decode (body.site 7) (fun s => (s.set 7 none).put 4 r) (Natural.decode g.decoder r)
-        rfl (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
-      exact At.finish (body.site 8) (w.sharedArgs xs i j (some r)) rfl ⟨rfl,rfl,rfl⟩
-  obtain ⟨n,out⟩ := result_
+  obtain ⟨n,out⟩ := g.reply valid a b ran permit
   exact ⟨n,r,out,post⟩
 
 end Shared

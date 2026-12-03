@@ -7,6 +7,7 @@ import ViveProofs.Cost.Issuance
 import ViveProofs.Cost.Cache.Typed
 import ViveProofs.Cost.Generics.Arguments
 import ViveProofs.Cost.Grants
-import Vive.Core.Check.Requirements
+import ViveProofs.Cost.CallPlan
+import Vive.Core.Check.Permissions
 import ViveProofs.Cost.Specialization.Refusal
 import ViveProofs.Cost.Levels

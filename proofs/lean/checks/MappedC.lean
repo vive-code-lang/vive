@@ -3,7 +3,7 @@ import Lean
 import Vive.Compiler.Load
 import ViveProofs.ABI.Aggregates
 import ViveProofs.ABI.Mapped.Host.Profile
-import ViveProofs.ABI.Mapped.Owners.Link
+import ViveProofs.ABI.Mapped.Owners.Words.Receipts
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -171,6 +171,8 @@ open Vive.C.Mapped.Owners (Event) in
 run_cmd
   let files ← Vive.Source.load (dir ++ "/hosts.vive")
   let proof ← IO.ofExcept (Owners.verifyFiles files "stored")
+  unless (Vive.Compiler.Rendered.Host.Owners.accounts? proof.image.host.program "stored").isSome do
+    throwError "missing owner identity accounting"
   let e := proof.captured.issued
   let hdr ← IO.FS.readFile "../../core/runtime/vive_core.h"
   let point := heap 0 4096 8192
@@ -188,5 +190,20 @@ run_cmd
   let inv := Vive.Core.Native.MappedC.Bodies.inventory e.graph e.binding bad
   if (Vive.Core.Native.MappedC.Owners.attach inv "stored" e.wrapper).isOk then
     throwError "accepted a forwarded load from an uninitialized cell"
+
+open Vive.Core in
+run_cmd
+  let files ← Vive.Source.load "../../core/tests/integration/initialization/owners.vive"
+  for name in ["filled","partial","gap","mostly_zero"] do
+    let file ← IO.ofExcept (Owners.Words.verifyFiles files name)
+    let im := file.image
+    unless (Reference.FrameOccupancy.Composition.certify (Vive.Compiler.Inspect.declarations im.selected.target) im.selected.target name).isOk do
+      throwError "owner identity check failed"
+    if name == "gap" then
+      let original := im.product.unit
+      let shorter := original.definitions.map (·.replace "UINT64_C(2) * sizeof(uint64_t)" "UINT64_C(1) * sizeof(uint64_t)")
+      let inv := Native.MappedC.Bodies.unitInventory im.selected.target {original with definitions := shorter}
+      if (Native.MappedC.Owners.certify inv (name,im.public_.adapter.target)).isOk then
+        throwError "accepted a dynamic load with one indeterminate cell"
 
 end ViveChecks.Mapped

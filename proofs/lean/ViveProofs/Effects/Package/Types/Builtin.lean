@@ -1,0 +1,111 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Package.Resolve
+import ViveProofs.Effects.Package.Types.Binding
+
+/-! A built-in type can use its short spelling or carry the exact
+    source context in which the spelling denotes the built-in.
+    This keeps a byte or word view distinct from a local nominal. -/
+namespace ViveProofs.Effects.Package
+open Vive.Surface (Token ParamMode Ty)
+open Vive.Surface.Package
+open Std (HashMap)
+
+def Standard (m : Interface) (n : String) := n = "Bool" ∨ (n ∈ ["Word","Bytes","Words"] ∧ n ∉ m.types)
+
+theorem standard_iff (m : Interface) : m.builtin n ↔ Standard m n := by
+  simp [Interface.builtin,Standard,HashMap.mem_iff_contains]
+
+theorem Standard.plain (h : Standard m n) : '.' ∉ n.toList := by
+  have label : n = "Bool" ∨ n = "Word" ∨ n = "Bytes" ∨ n = "Words" := by
+    rcases h with h|⟨h,_⟩
+    · exact .inl h
+    · exact .inr (by simpa using h)
+  rcases label with rfl|rfl|rfl|rfl <;> decide
+
+theorem dotted (q n : String) : ¬Standard m (q ++ "." ++ n) := by
+  intro yes
+  apply yes.plain
+  simp
+
+inductive Intrinsic (s : Scope) (m : Interface) : String → Interface → String → Prop where
+  | local_ (valid : Standard m n) : Intrinsic s m n m n
+  | located (ordinary : ¬Standard m n) (root : '/' ∈ n.toList) (path : qualified n = some (k,label))
+      (hit : s.modules[k]? = some owner) (valid : Standard owner label) : Intrinsic s m n owner label
+
+theorem intrinsic_iff : s.builtin? m name = some (owner,label) ↔ Intrinsic s m name owner label := by
+  constructor
+  · intro ok
+    unfold Scope.builtin? at ok
+    by_cases valid : m.builtin name
+    · rw [if_pos valid] at ok
+      obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj ok)
+      exact .local_ ((standard_iff m).mp valid)
+    by_cases path : name.contains '/'
+    · simp only [if_neg valid,if_pos path,pure_bind] at ok
+      cases split_ : qualified name with
+      | none => simp [split_] at ok
+      | some fields =>
+        obtain ⟨k,n⟩ := fields
+        cases found : s.modules[k]? with
+        | none => simp [split_,found] at ok
+        | some o =>
+          by_cases std : o.builtin n
+          · simp [split_,found,std] at ok
+            obtain ⟨rfl,rfl⟩ := ok
+            exact .located (mt (standard_iff m).mpr valid) ((Text.contains_iff ..).mp path) split_ found ((standard_iff o).mp std)
+          · simp [split_,found,std] at ok
+    · simp [valid,path] at ok
+  · intro src
+    cases src with
+    | local_ h => simp [Scope.builtin?,(standard_iff _).mpr h]
+    | located no raw fields dest typed =>
+      have skip := mt (standard_iff _).mp no
+      simp [Scope.builtin?,skip,(Text.contains_iff ..).mpr raw,fields,dest,(standard_iff _).mpr typed]
+
+theorem Intrinsic.in_scope (kind : Intrinsic s m raw owner n) (coh : Coherent s) (local_ : Known s m) :
+    Known s owner ∧ Standard owner n := by
+  cases kind with
+  | local_ given => exact ⟨local_,given⟩
+  | located _ _ _ present valid =>
+    rw [coh.origin _ _ present] at present
+    exact ⟨present,valid⟩
+
+theorem rebound (found : Known s owner) (h : Standard owner label) :
+    ∃ next, Intrinsic s here (builtinSpelling here owner label) next label := by
+  unfold builtinSpelling
+  by_cases short : here.builtin label
+  · rw [if_pos short]
+    exact ⟨here,.local_ ((standard_iff _).mp short)⟩
+  · rw [if_neg short]
+    exact ⟨owner,.located (dotted _ _) (by simp [Interface.origin]) (joined h.plain) found h⟩
+
+def Builtin (s : Scope) (m : Interface) (t : Token) := ∃ owner label, Intrinsic s m t.text owner label
+
+theorem builtin_none {t : Token} : s.builtin? m t.text = none ↔ ¬Builtin s m t := by
+  cases eq : s.builtin? m t.text with
+  | none => simp [Builtin,←intrinsic_iff,eq]
+  | some pair =>
+    obtain ⟨owner,label⟩ := pair
+    have yes : Builtin s m t := ⟨owner,label,intrinsic_iff.mp eq⟩
+    simp [yes]
+
+inductive BuiltinType : String → ParamMode → Ty → Prop
+  | bool : BuiltinType "Bool" mode (.named "Bool")
+  | word : BuiltinType "Word" mode (.named "Word")
+  | bytes : BuiltinType "Bytes" .view (.view .bytes)
+  | writable : BuiltinType "Bytes" .edit (.view .mutableBytes)
+  | words : BuiltinType "Words" .view (.view .words)
+
+theorem builtin_type_iff : builtinType? label mode = some ty ↔ BuiltinType label mode ty := by
+  constructor
+  · intro ok
+    unfold builtinType? at ok
+    split at ok <;> cases ok <;> constructor
+  · intro kind
+    cases kind <;> simp [builtinType?]
+
+theorem Intrinsic.named (kind : Intrinsic s m raw owner n) (mode_ : BuiltinType n mode ty) : s.named m mode raw = .ok ty := by
+  simp [Scope.named,intrinsic_iff.mpr kind,builtin_type_iff.mpr mode_]
+  rfl
+
+end ViveProofs.Effects.Package

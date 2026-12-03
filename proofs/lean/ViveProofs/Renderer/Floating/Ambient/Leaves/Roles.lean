@@ -30,8 +30,10 @@ def role (p : Port) (live : Bool) := (typeOf p,live,true,live)
 
 variable (c : Leaf p ts name sym)
 
-theorem length : c.proc.decl.args.length = (ports c.handler).length := by
-  simpa [ports] using congrArg List.length c.shape.2
+theorem frame_length (shape : FrameShape d ins outs) : d.args.length = (ins++outs).length := by
+  simpa using congrArg List.length shape.2
+
+theorem length : c.proc.decl.args.length = (ports c.handler).length := frame_length c.shape
 
 theorem carriers : c.handler.params.map Vive.C.Scalar.Variable.ty = (ports c.handler).map storage := by
   cases c with
@@ -63,26 +65,33 @@ structure Role (d : Proc) (i : Nat) (port : Port) (live : Bool) (slot : Slot) : 
   success : d.liveOnExit true slot = true
   refusal : d.liveOnExit false slot = live
 
-theorem at_port {i : Nat} (hit : (ports c.handler)[i]? = some port) :
-    ∃ slot, Role c.proc.decl i port (i < c.handler.inputs.length) slot := by
-  have eq := congrArg (fun xs : List (Ty × Bool × Bool × Bool) => xs[i]?) c.shape.2
+theorem frame_port (shape : FrameShape d ins outs) {i : Nat} (hit : (ins ++ outs)[i]? = some port) :
+    ∃ slot, Role d i port (i < ins.length) slot := by
+  have eq := congrArg (fun xs : List (Ty × Bool × Bool × Bool) => xs[i]?) shape.2
   dsimp only at eq
   have role_ := role_at hit
-  have selected : (c.proc.decl.args[i]?).map (modes c.proc.decl) =
-      some (role port (i < c.handler.inputs.length)) := by
+  have selected : (d.args[i]?).map (modes d) =
+      some (role port (i < ins.length)) := by
     rw [← List.getElem?_map, eq]; exact role_
   obtain ⟨a,h,props⟩ := Option.map_eq_some'.mp selected
   simp only [modes,role,Prod.mk.injEq] at props
   exact ⟨a,h,props.1,props.2.1,props.2.2.1,props.2.2.2⟩
 
-theorem at_slot {i : Nat} (slot : c.proc.decl.args[i]? = some a) :
-    ∃ port, (ports c.handler)[i]? = some port ∧ Role c.proc.decl i port (i < c.handler.inputs.length) a := by
+theorem frame_slot (shape : FrameShape d ins outs) {i : Nat} (slot : d.args[i]? = some a) :
+    ∃ port, (ins ++ outs)[i]? = some port ∧ Role d i port (i < ins.length) a := by
   have lt := (List.getElem?_eq_some_iff.mp slot).1
-  rw [length c] at lt
-  have hit := getElem?_pos (ports c.handler) i lt
-  obtain ⟨_,match_⟩ := at_port c hit
+  rw [frame_length shape] at lt
+  have hit := getElem?_pos (ins ++ outs) i lt
+  obtain ⟨_,match_⟩ := frame_port shape hit
   cases Option.some.inj (match_.declared.symm.trans slot)
   exact ⟨_,hit,match_⟩
+
+theorem at_port {i : Nat} (hit : (ports c.handler)[i]? = some port) :
+    ∃ slot, Role c.proc.decl i port (i < c.handler.inputs.length) slot := frame_port c.shape hit
+
+theorem at_slot {i : Nat} (slot : c.proc.decl.args[i]? = some a) :
+    ∃ port, (ports c.handler)[i]? = some port ∧ Role c.proc.decl i port (i < c.handler.inputs.length) a :=
+  frame_slot c.shape slot
 
 theorem carrier_at {i : Nat} (pp : (ports c.handler)[i]? = some port) (v : c.handler.params[i]? = some var) :
     var.ty = storage port := by

@@ -29,7 +29,7 @@ def Located (p : Checked) (r : CallRestrictions) (policy : CallPolicy) (root : P
 private def Trails p r policy root (todo : CallRestrictions.Pending) :=
   ∀ i ps, (i,ps) ∈ todo → Path p r policy root i ps.reverse
 
-private theorem advance_eq (r : CallRestrictions) (names : List String) (children : List ProcInstance)
+theorem advance_eq (r : CallRestrictions) (names : List String) (children : List ProcInstance)
     (rest : CallRestrictions.Pending) :
     r.advance names children rest =
       ((children.filter fun i => r.callEffect i.name i.types == .excluded).map (·,names)) ++ rest := by

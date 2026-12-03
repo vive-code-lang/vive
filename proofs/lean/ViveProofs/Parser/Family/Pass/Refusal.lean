@@ -1,0 +1,87 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Pass.Document
+
+/-! A failed first pass has a valid prefix and a first failing
+    request. The preceding events are fully accounted for and
+    the diagnostic belongs to that request. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface.Frame (ExpandedRow DeclarationFamilies StaticBlock)
+open Vive.Surface.Frame.FamilyPass
+open Vive.Surface.Frame.DeclarationFamily (Use)
+open Vive.Core.Result (bind_ok)
+
+namespace Pass
+open Vive.Surface.Frame.CodeLookup (expand)
+open Vive.Surface.Frame.DeclarationFamily (application)
+open Vive.Surface.Frame.FamilyOutput (named selected)
+
+theorem bind_failed {read : Except ε α} {f : α → Except ε β} :
+    (read >>= f) = .error msg ↔ read = .error msg ∨ ∃ x, read = .ok x ∧ f x = .error msg := by
+  cases read <;> simp [bind,Except.bind]
+
+def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : DeclarationFamilies)
+    (s : State) (msg : String) : Prop :=
+  let n := s.pos+1
+  let row := lines[s.pos]!
+  match route mask lines s.pos with
+  | .lookup => expand path lines s.pos = .error msg
+  | .selection => StaticBlock.read path lines s.pos = .error msg ∨
+      ∃ b, Block path lines s.pos b ∧ selected path b s.output = .error msg
+  | .instance_ => application path row n fs = .error msg ∨
+      ∃ u, Declared.Document (Declared.UseSpec fs false) path row n u ∧ named u n s.output = .error msg
+  | _ => False
+
+theorem problem_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size) :
+    visit path lines hidden fs s = .error msg ↔ Problem path lines mask fs s msg := by
+  simp only [Problem,visit,route_eq ok]
+  cases route mask lines s.pos <;>
+    simp [bind_failed,Declared.application_iff,Block.read_iff live,pure,Except.pure]
+
+def Failed (path : String) (lines : Array String) (mask : Nat → Prop) (fs : DeclarationFamilies)
+    (s : State) (msg : String) :=
+  ∃ es t, Walk path lines mask fs s es t ∧ t.pos < lines.size ∧ Problem path lines mask fs t msg
+
+private theorem failure (ok : Collection.Mask hidden mask) (h : run path lines hidden fs s = .error msg) :
+    Failed path lines mask fs s msg := by
+  rw [run] at h
+  split at h
+  next live =>
+    rcases bind_failed.mp h with stop|⟨t,pass,next⟩
+    · exact ⟨[],s,.here,live,(problem_iff ok live).mp stop⟩
+    · obtain ⟨e,step⟩ := (visit_iff ok live).mp pass
+      have inc := step.forward live
+      obtain ⟨es,u,walk,rest⟩ := failure ok next
+      exact ⟨e::es,u,.next live step walk,rest⟩
+  next => contradiction
+termination_by lines.size-s.pos
+
+theorem failed_iff (ok : Collection.Mask hidden mask) :
+    run path lines hidden fs s = .error msg ↔ Failed path lines mask fs s msg := by
+  constructor
+  · exact failure ok
+  · rintro ⟨_,_,walk,live,bad⟩
+    rw [walk.resume ok,run,if_pos live,(problem_iff ok live).mpr bad]
+    rfl
+
+open Vive.Source.Comments (templateRows)
+open CoreSyntax.Comments (Input Masked rows_iff hidden_rows)
+
+def Refusal (path text : String) (deps : DeclarationFamilies) (msg : String) :=
+  Scope.prepare path text deps = .error msg ∨
+    ∃ fs lines, Scope.Layers path text deps fs ∧ Input text lines ∧ Failed path lines (Masked text) fs {} msg
+
+theorem refused_iff : prepare path text deps = .error msg ↔ Refusal path text deps msg := by
+  have mask : Collection.Mask (templateRows text).2 (Masked text) := fun _ => hidden_rows
+  change (Scope.prepare path text deps >>= fun fs => run path (templateRows text).1 (templateRows text).2 fs >>= _) =
+    .error msg ↔ _
+  simp [bind_failed,Refusal,Scope.layers_iff,failed_iff mask,←rows_iff,pure,Except.pure]
+
+theorem outcomes (path text : String) (deps : DeclarationFamilies) :
+    (∃ p, Record path text deps p) ∨ (∃ msg, Refusal path text deps msg) := by
+  cases h : prepare path text deps with
+  | ok p => exact .inl ⟨p,prepare_iff.mp h⟩
+  | error msg => exact .inr ⟨msg,refused_iff.mp h⟩
+
+end Pass
+
+end ViveProofs.Parser.Family

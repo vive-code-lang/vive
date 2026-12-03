@@ -103,6 +103,24 @@ theorem Context.entry (c : Context g h code) : Typing.entry g = Typing.entry h :
   change Typing.entry (Producer.focus g .joinStart) = Typing.entry (Producer.focus h .joinStart)
   simp only [Producer.focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
 
+private theorem Context.windows (c : Context g h code) : returnedWindows g = returnedWindows h := by
+  change returnedWindows (Producer.focus g .joinStart) = returnedWindows (Producer.focus h .joinStart)
+  simp only [Producer.focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
+
+theorem Context.reaching (c : Context g h code) (prop : SlotState → Bool) :
+    Residence.every prop g code = Residence.every prop h code := by
+  have choices : Residence.destinations g code = Residence.destinations h code := by
+    funext pc
+    unfold Residence.destinations
+    split <;> try rfl
+    rename_i hit
+    simp only [Residence.writes,Residence.rebasing,c.windows,c.entry,c.policy hit,c.effects hit]
+  funext pc i
+  simp only [Residence.every,Residence.seed,c.slots,c.entry,Residence.edges,choices]
+
+theorem Context.retirement (c : Context g h code) : WindowPlan g code = WindowPlan h code := by
+  simp only [WindowPlan,windowSource,Residence.clear,c.reaching,c.slots,c.windows]
+
 theorem Context.weaker (c : Context g h code) : Weaker g = Weaker h := by
   funext a b
   simp only [Weaker,Fits,Env.slot,c.slots]
@@ -128,7 +146,7 @@ private theorem unhide_names (a : CheckedProc) :
   simp only [Check.names,same]
   rfl
 
-private theorem unhide_linked (a : CheckedProc) : LinkedBody (unhide a) = LinkedBody a := by
+private theorem unhide_linked (a : CheckedProc) : LinkedBody (unhide a) s windows = LinkedBody a s windows := by
   have retained : Retained (unhide a).decl = Retained a.decl := by
     unfold Retained ValueInputs.bodyScope unhide
     dsimp
@@ -144,13 +162,23 @@ theorem Context.aggregates (c : Context g h code) (ok : AggregateBody g code) : 
   have same : localRegistry g = localRegistry h := by simp only [localRegistry,c.records,c.caller,c.slots]
   simpa only [AggregateBody,same] using ok
 
+theorem support_transfer (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) :
+    Supply.Includes (supported p a plan) (supported q b plan) := by
+  intro k has
+  have slots := congrArg (fun d : CheckedProc => Sparse d.decl) same
+  change Sparse a.decl = Sparse b.decl at slots
+  have code := congrArg CheckedProc.code same
+  change a.code = b.code at code
+  simp only [supported_iff,slots,code] at has ⊢
+  exact ⟨has.1,carry has.2.1,has.2.2⟩
+
 theorem Context.formed {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (same : unhide a = unhide b) (formed : FormedBody p a plan) : FormedBody q b plan := by
+    (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (formed : FormedBody p a plan) : FormedBody q b plan := by
   obtain ⟨linked,entry_,steps,fields⟩ := formed
-  rw [←unhide_linked a,same,unhide_linked] at linked
   have code : a.code = b.code := by have eq := congrArg CheckedProc.code same; exact eq
+  rw [c.retirement,code,←unhide_linked a,same,unhide_linked] at linked
   rw [c.entry,c.slots] at entry_
-  refine ⟨linked,entry_,?_⟩
+  refine ⟨linked.more (support_transfer same carry),entry_,?_⟩
   rw [←code]
   exact ⟨c.forms steps,c.aggregates fields⟩
 

@@ -18,7 +18,7 @@ structure Stages where
   physical : PhysicalMembers
   files : Materialized
 
-def Stages.published (t : Stages) (inputs : Inputs) := Publication.build t.checked.env inputs.modules
+def Stages.published (t : Stages) (inputs : Inputs) := Publication.build inputs.scope t.checked.env inputs.modules
 
 structure Run (inputs : Inputs) (provider : Option Provider.Catalog) (retain : Bool)
     (deps : Frame.Callables) (t : Stages) (out : Prepared) : Prop where
@@ -41,12 +41,15 @@ structure Run (inputs : Inputs) (provider : Option Provider.Catalog) (retain : B
 theorem stages (ok : prepare inputs provider retain deps = .ok out) : ∃ t, Run inputs provider retain deps t out := by
   unfold prepare at ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
-  obtain ⟨imported,read,ok⟩ := bind_ok ok
-  obtain ⟨required,names,ok⟩ := bind_ok ok
-  obtain ⟨sources,linked,ok⟩ := bind_ok ok
-  obtain ⟨checked,pass,ok⟩ := bind_ok ok
+  obtain ⟨bundle,group_,ok⟩ := bind_ok ok
+  unfold Inputs.declarations at group_
+  obtain ⟨imported,read,group_⟩ := bind_ok group_
+  obtain ⟨required,names,group_⟩ := bind_ok group_
+  obtain ⟨sources,linked,group_⟩ := bind_ok group_
+  obtain ⟨checked,pass,group_⟩ := bind_ok group_
+  obtain ⟨physical,abi,group_⟩ := bind_ok group_
+  cases Except.ok.inj group_
   obtain ⟨⟨⟩,skips,ok⟩ := bind_ok ok
-  obtain ⟨physical,abi,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok

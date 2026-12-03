@@ -37,50 +37,57 @@ theorem supply_at {i : Nat} (ok : Supplied ps xs) (port : ps[i]? = some p) :
       | zero => cases Option.some.inj port; exact ⟨w,rfl,ok.1⟩
       | succ i => exact ih (xs := ws) (i := i) ok.2 port
 
-def slots (h : Handler) (xs : List UInt64) (res : Option (List UInt64)) : Slots :=
-  (packed h.inputs xs ++ resultSlots h.outputs res).toArray
+abbrev packet (ins outs : List Port) (xs : List UInt64) (res : Option (List UInt64)) : Slots :=
+  (packed ins xs ++ resultSlots outs res).toArray
+
+abbrev slots (h : Handler) := packet h.inputs h.outputs
 
 def installed (h : Handler) (store : Store) : Option (List UInt64) → Store
   | none => store
   | some out => Formula.install store h.inputs.length h.outputs out
 
-def Fitted (h : Handler) (ws : Option (List UInt64)) := ∀ vs, ws = some vs → Supplied h.outputs vs
+def Fit (outs : List Port) (ws : Option (List UInt64)) := ∀ vs, ws = some vs → Supplied outs vs
 
-variable {h : Handler}
+abbrev Fitted (h : Handler) := Fit h.outputs
 
-theorem slots_size (xsFit : Supplied h.inputs xs) (wsFit : Fitted h ws) :
-    (slots h xs ws).size = (ports h).length := by
-  have len : (resultSlots h.outputs ws).length = h.outputs.length := by
+variable {h : Handler} {ins outs : List Port}
+
+theorem frame_size (xsFit : Supplied ins xs) (wsFit : Fit outs ws) :
+    (packet ins outs xs ws).size = (ins++outs).length := by
+  have len : (resultSlots outs ws).length = outs.length := by
     cases ws with
     | none => simp [resultSlots]
     | some vals => exact packed_length (wsFit vals rfl)
-  simp [slots,ports,packed_length xsFit,len]
+  simp [packet,packed_length xsFit,len]
 
-theorem input_at {i : Nat} (valid : Supplied h.inputs xs) (port : h.inputs[i]? = some p) (word : xs[i]? = some x) :
-    (slots h xs res)[i]? = some (some (box p x)) := by
-  have inside : i < (packed h.inputs xs).length := by
+theorem input_at {i : Nat} (valid : Supplied ins xs) (port : ins[i]? = some p) (word : xs[i]? = some x) :
+    (packet ins outs xs res)[i]? = some (some (box p x)) := by
+  have inside : i < (packed ins xs).length := by
     rw [packed_length valid]
     exact (List.getElem?_eq_some_iff.mp port).1
-  simp only [slots,List.getElem?_toArray, List.getElem?_append_left inside,packed_at port word]
+  simp only [packet,List.getElem?_toArray, List.getElem?_append_left inside,packed_at port word]
 
-theorem result_at (valid : Supplied h.inputs xs) (k : Nat) :
-    (slots h xs res)[h.inputs.length+k]? = (resultSlots h.outputs res)[k]? := by
+theorem result_at (valid : Supplied ins xs) (k : Nat) :
+    (packet ins outs xs res)[ins.length+k]? = (resultSlots outs res)[k]? := by
   have hi := packed_length valid
-  simp only [slots,List.getElem?_toArray]
-  rw [List.getElem?_append_right (show (packed h.inputs xs).length ≤ h.inputs.length+k by omega),hi,Nat.add_sub_cancel_left]
+  simp only [packet,List.getElem?_toArray]
+  rw [List.getElem?_append_right (show (packed ins xs).length ≤ ins.length+k by omega),hi,Nat.add_sub_cancel_left]
 
-theorem vacant_at (valid : Supplied h.inputs xs) (inside : k < h.outputs.length) :
-    (slots h xs none)[h.inputs.length+k]? = some none := by simp [result_at valid,resultSlots,inside]
+theorem vacant_at (valid : Supplied ins xs) (inside : k < outs.length) :
+    (packet ins outs xs none)[ins.length+k]? = some none := by simp [result_at valid,resultSlots,inside]
 
-theorem filled_at {k : Nat} (valid : Supplied h.inputs xs) (port : h.outputs[k]? = some p) (word : ws[k]? = some w) :
-    (slots h xs (some ws))[h.inputs.length+k]? = some (some (box p w)) :=
+theorem filled_at {k : Nat} (valid : Supplied ins xs) (port : outs[k]? = some p) (word : ws[k]? = some w) :
+    (packet ins outs xs (some ws))[ins.length+k]? = some (some (box p w)) :=
   (result_at valid k).trans (packed_at port word)
 
-theorem retained (valid : Supplied h.inputs xs) (idx : j < h.inputs.length) :
-    (slots h xs res)[j]? = (initial h xs)[j]? := by
-  have hi := getElem?_pos h.inputs j idx
+theorem retained (valid : Supplied ins xs) (idx : j < ins.length) :
+    (packet ins outs xs res)[j]? = (packet ins outs xs none)[j]? := by
+  have hi := getElem?_pos ins j idx
   obtain ⟨_,word,_⟩ := supply_at valid hi
   exact (input_at valid hi word).trans (input_at (res := none) valid hi word).symm
+
+theorem slots_size (xsFit : Supplied h.inputs xs) (wsFit : Fitted h ws) :
+    (slots h xs ws).size = (ports h).length := frame_size xsFit wsFit
 
 theorem installed_outside (other : j < h.inputs.length ∨ h.inputs.length + h.outputs.length ≤ j) :
     installed h store w j = store j := by cases w <;> first | rfl | exact Formula.install_other other

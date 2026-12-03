@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Operation.Identity
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Prefixes
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Interruption
 
 /-!
 # Executions of private lexical operations
@@ -98,6 +98,11 @@ theorem Certificate.included (c : Certificate catalog ns g q) : ((program catalo
 def ProducesTree (catalog : Catalog) (ns : Selection.Names) (g : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) :=
   let source := program catalog ns g
   Exact.ProducesTree source (Exact.replies source.contracts (External g policy oracle))
+
+theorem Certificate.interruptions (c : Certificate catalog ns g q) (inputs : Inputs g.records q.decl args)
+    (supplied : Provider.Supplies g oracle (Typed.Reply g.records)) :
+    Exact.Interruption.Corresponds (program catalog ns g) (c.session policy inputs supplied m h) :=
+  c.family.interruptions (c.session policy inputs supplied m h) c.included
 
 theorem Certificate.request_iff {actual : Slots} {target : Marked.Target} (c : Certificate catalog ns g q) (inputs : Inputs g.records q.decl args)
     (supplied : Provider.Supplies g oracle (Typed.Reply g.records)) :

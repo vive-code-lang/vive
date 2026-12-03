@@ -9,40 +9,42 @@ open Vive.Surface
 open Vive.Surface.Package
 open ViveProofs.Json (field?)
 
-def row (env : TypeEnv) (m : Interface) := (m.origin,(view env m).api)
+def row (scope : Scope) (env : TypeEnv) (m : Interface) := (m.origin,(view scope env m).api)
 
-private theorem append (env : TypeEnv) (ms : List Interface) (acc : Publication) :
-    (ms.foldl (Publication.add env) acc).entries.toList = acc.entries.toList ++ ms.map (row env) := by
+private theorem append (scope : Scope) (env : TypeEnv) (ms : List Interface) (acc : Publication) :
+    (ms.foldl (Publication.add scope env) acc).entries.toList = acc.entries.toList ++ ms.map (row scope env) := by
   induction ms generalizing acc with
   | nil => simp
   | cons m ms ih =>
     rw [List.foldl_cons,ih]
-    have one : (Publication.add env acc m).entries = acc.entries.push (row env m) := by
+    have one : (Publication.add scope env acc m).entries = acc.entries.push (row scope env m) := by
       unfold Publication.add row
       have eq := header_eq env m acc.sealed
       cases h : Publication.header env m acc.sealed
       rw [h] at eq
+      unfold view
       rw [←eq]
+      rfl
     simp [one]
 
-theorem entries (env : TypeEnv) (ms : Array Interface) : (Publication.build env ms).entries = ms.map (row env) := by
+theorem entries (scope : Scope) (env : TypeEnv) (ms : Array Interface) : (Publication.build scope env ms).entries = ms.map (row scope env) := by
   apply Array.toList_inj.mp
   rw [Publication.build,←Array.foldl_toList,append,Array.toList_map]
   rfl
 
 def pick (ms : Array Interface) (k : String) := ms.toList.reverse.find? (fun m => k == m.origin)
 
-private theorem get (env : TypeEnv) (xs : List Interface) (k : String) :
-    (xs.map (row env)).lookup k = (xs.find? fun m => k == m.origin).map (fun m => (view env m).api) := by
+private theorem get (scope : Scope) (env : TypeEnv) (xs : List Interface) (k : String) :
+    (xs.map (row scope env)).lookup k = (xs.find? fun m => k == m.origin).map (fun m => (view scope env m).api) := by
   induction xs with
   | nil => rfl
   | cons x xs ih =>
     rw [List.map_cons]
-    change ((x.origin,(view env x).api) :: xs.map (row env)).lookup k = _
+    change ((x.origin,(view scope env x).api) :: xs.map (row scope env)).lookup k = _
     cases h : k == x.origin <;> simp [List.lookup,List.find?,h,ih]
 
-theorem field (env : TypeEnv) (ms : Array Interface) (key : String) :
-    field? (Publication.build env ms).logical key = (pick ms key).map (fun m => (view env m).api) := by
+theorem field (scope : Scope) (env : TypeEnv) (ms : Array Interface) (key : String) :
+    field? (Publication.build scope env ms).logical key = (pick ms key).map (fun m => (view scope env m).api) := by
   rw [Publication.logical,Json.get,entries,Array.toList_map,←List.map_reverse,get]
   rfl
 
@@ -64,7 +66,7 @@ theorem selects (mem : m ∈ modules) (one : Owns modules m) : pick modules m.or
     exact congrArg some (one _ present (beq_iff_eq.mp (List.find?_some (p := fun (x : Interface) => m.origin == x.origin) got)).symm)
 
 theorem sent (mem : m ∈ modules) (one : Owns modules m) :
-    field? (Publication.build env modules).logical m.origin = some (view env m).api := by
+    field? (Publication.build scope env modules).logical m.origin = some (view scope env m).api := by
   rw [field,selects mem one]; rfl
 
 end ViveProofs.Effects.Package.Emission

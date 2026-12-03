@@ -16,7 +16,7 @@ variable {result : Observation} {l : Native.Lowering} {u : C.TranslationUnit}
 theorem memberDefinition (member : ObjectC.Group.Member p u) :
     ∃ text w, Includes text u.render ∧ C.Objects.Parser.worker text = some w ∧
       w.name = member.key.2 ∧
-      C.Objects.Machine.build (C.Objects.Declarations.registry u.declarations) w = member.worker := by
+      C.Objects.Machine.build (C.Objects.Declarations.registry u.declarations) (C.Objects.Machine.references u.declarations) w = member.worker := by
   obtain ⟨w,located,built⟩ := Option.map_eq_some'.mp member.parsed
   obtain ⟨row,hit,rfl⟩ := Option.map_eq_some'.mp located
   obtain ⟨member,parsed,named⟩ := (C.Objects.prepare u.definitions).selected hit
@@ -25,7 +25,7 @@ theorem memberDefinition (member : ObjectC.Group.Member p u) :
 theorem definition (cert : Certificate p l root u) :
     ∃ text w, Includes text u.render ∧ C.Objects.Parser.worker text = some w ∧
       w.name = l.toModule.symbol root ∧
-      C.Objects.Machine.build (C.Objects.Declarations.registry u.declarations) w = cert.link.image.worker := by
+      C.Objects.Machine.build (C.Objects.Declarations.registry u.declarations) (C.Objects.Machine.references u.declarations) w = cert.link.image.worker := by
   simpa [cert.link.image.key] using memberDefinition cert.link.image.top
 
 /-- Initial value kinds, occupied positions and physical allocation
@@ -37,9 +37,10 @@ structure Initial (c : Certificate p l root u) (base : Bases) (args : Slots) (m 
 theorem Initial.entry {c : Certificate p l root u} (h : Initial c base args m) :
     Group.Entry c.link.image base m args (arguments args) := by
   have init := c.inputs h.typed
-  refine ⟨init,?_⟩
+  refine ⟨init,?_,ObjectC.Locals.initial⟩
   rw [←c.link.image.top.layout.2.1,←init.arity]
-  exact Backed.store h.backing
+  apply Backed.store h.backing
+  rw [init.arity]; exact c.passable
 
 abbrev execute (l : Native.Lowering) (root : String) (u : C.TranslationUnit) (base : Bases)
     (args : Slots) (m : Memory) (fuel : Nat) :=
@@ -51,6 +52,17 @@ theorem activations (c : Certificate p l root u) (init : Initial c base args m) 
     ∃ t, Group.Snapshot c.link.image c.link.target.notes policy base (Group.first c.link.image args m) fuel t
       (C.Objects.Group.state u (l.toModule.symbol root) base fuel (arguments args) m.regions) :=
   Group.state c.link.image c.link.target.checked.typed init.entry fuel
+
+/-- Each physical local pointer, at any prefix, still denotes the
+    original bytes in its owner slot. The owning activation can be
+    the current one or any of its suspended callers. -/
+theorem referent {i : Nat} (c : Certificate p l root u) (init : Initial c base args m)
+    (at_ : C.Objects.Group.state u (l.toModule.symbol root) base fuel (arguments args) m.regions = .go code f stack)
+    (ptr : f.slots[i]?.join = some (.loan a)) :
+    C.Objects.Machine.slot f.slots (stack.map C.Objects.Group.Saved.slots) a.depth a.slot = some (.inline a.captured) := by
+  obtain ⟨_,pair,_⟩ := activations c init {} fuel
+  rw [at_] at pair
+  cases pair with | active cur _ => exact (cur.frozen _ _ ptr).2.2
 
 /-- Each fuel-limited prefix of the emitted worker reaches the exact
     reference continuation in the validated optimized graph. -/
@@ -86,7 +98,7 @@ theorem source_to_c (c : Certificate p l root u) (init : Initial c base args m)
       outputs c.link.image.proc.decl ok values = represent slots := by
   obtain ⟨fuel,out,ran,seen⟩ := (Optimization.transfer c.link c.link.image.named init.typed).mp complete
   obtain ⟨ok,s,values,rfl,done,live,st⟩ := (execution c init policy fuel).done ran
-  exact ⟨fuel,ok,_,values,seen.symm,done,observed live st⟩
+  exact ⟨fuel,ok,_,values,seen.symm,done,observed live st c.passable⟩
 
 /-- Every C return, including refusal, is realized by the original
     source graph from its entry. -/
@@ -97,7 +109,7 @@ theorem c_to_source (c : Certificate p l root u) (init : Initial c base args m) 
   have agree := execution c init policy fuel
   rw [complete] at agree
   obtain ⟨s,final,done,heap,live,st⟩ := agree.returned
-  exact ⟨_,final,(Optimization.transfer c.link c.link.image.named init.typed).mpr ⟨fuel,_,done,rfl⟩,heap,observed live st⟩
+  exact ⟨_,final,(Optimization.transfer c.link c.link.image.named init.typed).mpr ⟨fuel,_,done,rfl⟩,heap,observed live st c.passable⟩
 
 /-- The two machines have precisely the same observable final byte
     tables and public tuples at each return status. -/

@@ -15,7 +15,7 @@ def prepare (graph : Core.Checked) (trusted : List String := []) (options : Core
   let (root,grants) ← entry graph
   Core.checkForeignOrigins graph trusted
   Core.checkNativeOrigins graph trusted
-  let l ← Core.Native.Lowering.prepare graph "main" "vv_" true (options := options)
+  let l ← Core.Native.Lowering.prepare graph "main" "vv_" true (options := options) (reportBanks := true)
   return ⟨root,grants,l⟩
 
 def Prepared.render (request : Prepared) : Frontend.Result C.TranslationUnit := do

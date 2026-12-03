@@ -76,7 +76,7 @@ theorem multiplication (typed : Core.Typing.WellTyped p root notes)
   have snapshot : t.prepare f.worker.vars c = some (half,bottom) := by
     simp [C.Views.Product.prepare,fields,top,bottom,half,write,first_]
   have finish : Current im notes policy scope m f start pair.finish (Product.results s pair a b) out t.finish :=
-    ⟨cur.member,cur.gates,live,act,.op (.op cur.history site one) at_ two,pinned cur.pins fetch hi lo,
+    ⟨cur.member,carryExtent cur.gates fetch (.head _) rfl,cur.received,live,act,.op (.op cur.history site one) at_ two,pinned cur.pins fetch hi lo,
       C.Views.Normalized.put (C.Views.Normalized.put cur.normalized first_) last_,store.updated (number_bound (wide lo).1) .word,
       fun r i h => cur.permits r i ((Effects.assign (m:=m) pair.high top).permits r i ((Effects.assign (m:=m) pair.low bottom).permits r i h))⟩
   refine ⟨_,Library.advance_step site one,?_⟩
