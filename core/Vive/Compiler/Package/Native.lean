@@ -389,6 +389,15 @@ def NativeProduct.header (p : NativeProduct) := p.host?.map fun entry =>
   | none => entry.publicHeader
   | some h => entry.publicHeader ++ h.definition
 
+/-- Files written by the package driver for a single unit or a group
+of retained-state units. -/
+structure NativeFiles where
+  code : String
+  header : Option String
+  remarks : Array AccessRemark
+
+def NativeProduct.files (p : NativeProduct) : NativeFiles := ⟨p.code,p.header,p.remarks⟩
+
 def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Native.Lowering) := do
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
   let graph := ByteLiterals.intern {
@@ -405,7 +414,18 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
     (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))
   return (graph, l)
 
-private def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
+def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
+  if recipe.inlineBodies.isEmpty then return none
+  let (root,symbol) := recipe.roots.head!
+  let localRecipe := {recipe with bodies := recipe.inlineBodies, effects := []}
+  let (graph,l) ← localRecipe.prepare (embeddedPrefix symbol)
+  let q ← graph.procedure root
+  let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
+    (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
+  let unit ← l.render (wrappers := [wrapper.code])
+  return some ⟨symbol,l.fpEnvironment,wrapper,unit⟩
+
+def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     (types : String) : Result NativeProduct := do
   let (root, symbol) := recipe.roots.head!
   let mut decls := [Native.exportHeader l.fpEnvironment]
@@ -423,7 +443,7 @@ private def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     pure ([wrapper.code], some wrapper, embedded)
   else do
     let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
-    pure (workers, none)
+    pure (workers, none, none)
   let defs ← l.definitions (some ⟨root, true⟩) (wrappers := wrappers)
   let mut remarks := #[]
   for worker in l.workerFrames do
@@ -431,7 +451,7 @@ private def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
   let code : C.TranslationUnit := ⟨decls ++ [types] ++ l.wordHelpers ++ prototypes, defs⟩
-  return ⟨code.render, header, remarks⟩
+  return ⟨code, host, embedded, remarks⟩
 
 def render (recipe : Recipe) : Result NativeProduct := do
   let (graph, l) ← recipe.prepare
@@ -440,7 +460,7 @@ def render (recipe : Recipe) : Result NativeProduct := do
 /-- Within one checked link, the local drop function identifies a retained
     store. Share its layout and definition, keeping each entry's admission,
     calling convention and effects independent. -/
-def renderState (entries : List Recipe) : Result NativeProduct := do
+def stateProducts (entries : List Recipe) : Result (List NativeProduct) := do
   let mut records : Std.HashMap String Record := {}
   let mut types := []
   let mut state := none
@@ -456,11 +476,14 @@ def renderState (entries : List Recipe) : Result NativeProduct := do
   let layout ← Native.Layout.make graph types
   let layout := {layout with separate := true}
   let decls ← layout.emit graph
-  let products ← entries.zipIdx.mapM fun (entry,i) => do
+  entries.zipIdx.mapM fun (entry,i) => do
     let (g,l) ← entry.prepare
     -- Each linked proxy is procedure zero in its own single-entry graph.
     let name := l.toModule.symbol entry.roots.head!.1 ++ "_" ++ toString i
     renderUnit entry g {l with layout, debugSymbols := #[name]} (if i == 0 then decls else "")
+
+def renderState (entries : List Recipe) : Result NativeFiles := do
+  let products ← stateProducts entries
   return ⟨String.join (products.map (·.code)), some (String.intercalate "\n"
     (products.filterMap (·.header))), #[]⟩
 

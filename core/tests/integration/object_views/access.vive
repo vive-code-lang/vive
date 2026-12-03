@@ -38,3 +38,14 @@ fn field_edit(data:mutbytes, val index:word) -> out:word
   view.open rows data 0 2 ?
   rows[index].stamp = touch(rows, edit index)?
   out = index
+
+record Batch repr C entries:array<Entry,2> derive copy forget
+
+fn update_batch(edit batch:Batch, index:word) -> old:word
+  original = batch.entries[index]
+  item = original
+  item.stamp = item.stamp +% 1
+  batch.entries[index] = item
+  batch.entries[index].row.on = batch.entries[1].row.on
+  guard item.stamp == original.stamp +% 1
+  old = original.stamp

@@ -67,7 +67,9 @@ theorem host_type (hit : checkHostKind p kind = .ok ()) : Typing.SlotType p.reco
   split at hit <;> first | trivial | exact host_record hit
 
 theorem slot_type (hit : checkSlotType p params ty = .ok ()) : Typing.SlotType p.records params ty := by
-  cases ty <;> first
+  cases ty
+  case slice elem => cases elem <;> first | trivial | exact (validTy_iff p).mp hit
+  all_goals first
     | trivial
     | exact (validTy_iff p).mp hit
     | exact host_type hit
