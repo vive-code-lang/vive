@@ -91,6 +91,14 @@ structure Layout where
 def reachableTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
   return (← typeOrder roots (typeDependencies p)).1
 
+theorem reachableTypes_congr {p q : Checked} (same : p.records = q.records) : reachableTypes p roots = reachableTypes q roots := by
+  have children : typeDependencies p = typeDependencies q := by
+    funext t
+    unfold typeDependencies
+    rw [same]
+  unfold reachableTypes
+  rw [children]
+
 /-- Indexed cell types whose membership metadata can be observed through a
     native argument, including an owning record or a reference to one. -/
 def exposedSlotTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
