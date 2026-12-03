@@ -13,34 +13,38 @@ private theorem extend (seen : run p cfg policy task w ticks = .ok (t,v))
     obtain ⟨⟨_,_⟩,step,go⟩ := Result.bind_ok seen
     simpa [run,step,bind,Except.bind] using ih go
 
-private theorem loop {α : Type} {first last : α} {ticks : List Nat} {step : Nat → α → Result (ForInStep α)} (P : α → Prop)
-    (work : (forIn ticks first step : Result α) = .ok last) (start : P first)
-    (keep : ∀ i a b, P a → step i a = .ok b →
-      match b with | .done v => P v | .yield v => P v) : P last := by
-  induction ticks generalizing first with
-  | nil => cases work; exact start
+private theorem loop {α : Type} {first last : α} {ticks before : List Nat}
+    {step : Nat → α → Result (ForInStep α)} (P : List Nat → α → Prop)
+    (work : (forIn ticks first step : Result α) = .ok last) (start : P before first)
+    (keep : ∀ seen i a b, P seen a → step i a = .ok b →
+      match b with | .done v => P seen v | .yield v => P (seen ++ [i]) v) :
+    ∃ xs, xs <+: ticks ∧ P (before ++ xs) last := by
+  induction ticks generalizing first before with
+  | nil => cases work; exact ⟨[],by simp,by simpa using start⟩
   | cons i rest ih =>
     rw [List.forIn_cons] at work
     obtain ⟨b,moved,next⟩ := Result.bind_ok work
-    have after := keep i _ _ start moved
+    have after := keep before i _ _ start moved
     cases b with
-    | done => cases next; exact after
-    | yield => exact ih next after
+    | done => cases next; exact ⟨[],by simp,by simpa using after⟩
+    | yield =>
+      obtain ⟨xs,⟨tail,eq⟩,seen⟩ := ih next after
+      exact ⟨i::xs,⟨tail,by simp [eq]⟩,by simpa [List.append_assoc] using seen⟩
 
 private abbrev State := MProd (Option Outcome) (MProd Task World)
 
 private def Observed (p : Checked) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy)
-    (start : Task) (initial : World) (s : State) : Prop :=
-  (∃ ticks, run p cfg policy start initial ticks = .ok (s.snd.fst,s.snd.snd)) ∧
-  (∀ out, s.fst = some out → ∃ banks, s.snd.fst = .returned out.stop out.held banks ∧ s.snd.snd.memory = out.memory)
+    (start : Task) (initial : World) (fuel : Nat) (ticks : List Nat) (s : State) : Prop :=
+  fuel ∉ ticks ∧ run p cfg policy start initial ticks = .ok (s.snd.fst,s.snd.snd) ∧
+  (∀ out, s.fst = some out → ∃ banks, s.snd.fst = .returned out.stop out.held banks ∧ s.snd.snd.memory = out.memory ∧ s.snd.snd.protocols = out.protocols)
 
 /-- The executable runner observes a prefix of the same scheduler step.
     Its final bank receipt projection does not change the returned frame or memory. -/
-theorem executed (done : Scheduler.execute p root args grants cfg policy fuel memory = .ok out) :
+theorem executed_prefix (done : Scheduler.execute p root args grants cfg policy fuel memory = .ok out) :
     let (banks,start) := Scheduler.privateBanks {protocols := grants.shared,memory}
       (System.initial args.size).toArray root.decl.locals.length
-    ∃ ticks last w, run p cfg policy (.active {frame := Machine.frame root args,held := grants.initial 17,banks})
-      start ticks = .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory := by
+    ∃ count ≤ fuel, ∃ last w, run p cfg policy (.active {frame := Machine.frame root args,held := grants.initial 17,banks})
+      start (List.range count) = .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory ∧ w.protocols = out.protocols := by
   unfold Scheduler.execute at done
   generalize Scheduler.privateBanks _ _ _ = init at done ⊢
   obtain ⟨banks,world⟩ := init
@@ -48,28 +52,45 @@ theorem executed (done : Scheduler.execute p root args grants cfg policy fuel me
   obtain ⟨⟨end?,task,final⟩,walk,receipt⟩ := Result.bind_ok done
   cases end? <;> cases receipt
   let start : Task := .active {frame := Machine.frame root args,held := grants.initial 17,banks}
-  have seen : Observed p cfg policy start world ⟨some out,task,final⟩ := by
-    rw [Std.Range.forIn_eq_forIn_range'] at walk
-    apply loop _ walk ⟨⟨[],rfl⟩,by simp⟩
-    intro tick ⟨_,current,w⟩ b ⟨⟨ticks,seen⟩,_⟩ ran
+  have seen : ∃ ticks, ticks <+: List.range (fuel+1) ∧ Observed p cfg policy start world fuel ticks ⟨some out,task,final⟩ := by
+    have length : ([:fuel+1] : Std.Range).size = fuel+1 := by simp [Std.Range.size]
+    rw [Std.Range.forIn_eq_forIn_range',length] at walk
+    rw [List.range_eq_range']
+    apply loop (before := []) (Observed p cfg policy start world fuel) walk ⟨by simp,rfl,by simp⟩
+    intro ticks tick ⟨_,current,w⟩ b ⟨absent,seen,_⟩ ran
     dsimp only at ran
     split at ran
     · cases ran
-      refine ⟨⟨_,seen⟩,?_⟩
-      intro saved eq; cases eq; exact ⟨_,rfl,rfl⟩
+      refine ⟨absent,seen,?_⟩
+      intro saved eq; cases eq; exact ⟨_,rfl,rfl,rfl⟩
     · simp only [pure,Except.pure,bind,Except.bind] at ran
       split at ran
-      · cases ran; exact ⟨⟨_,seen⟩,by simp⟩
-      · cases action : Scheduler.step p cfg policy tick w current with
+      · cases ran; exact ⟨absent,seen,by simp⟩
+      · rename_i permitted
+        have differ : fuel ≠ tick := Ne.symm (by simpa using permitted)
+        cases action : Scheduler.step p cfg policy tick w current with
         | error => simp [action] at ran
         | ok next =>
           obtain ⟨_,_⟩ := next
           rw [action] at ran
           cases ran
-          exact ⟨⟨_,extend seen action⟩,by simp⟩
-  obtain ⟨⟨ticks,ran⟩,observed⟩ := seen
+          exact ⟨by simp [absent,differ],extend seen action,by simp⟩
+  obtain ⟨ticks,initial,absent,ran,observed⟩ := seen
+  have size : ticks.length ≤ fuel+1 := by simpa using initial.length_le
+  have exact_ : ticks = List.range ticks.length := by
+    simpa [Nat.min_eq_left size] using List.prefix_iff_eq_take.mp initial
+  rw [exact_,List.mem_range] at absent
+  rw [exact_] at ran
   obtain ⟨last,task,mem⟩ := observed out rfl
-  exact ⟨ticks,last,final,by rw [← task]; exact ran,mem⟩
+  exact ⟨ticks.length,by omega,last,final,by rw [← task]; exact ran,mem⟩
+
+theorem executed (done : Scheduler.execute p root args grants cfg policy fuel memory = .ok out) :
+    let (banks,start) := Scheduler.privateBanks {protocols := grants.shared,memory}
+      (System.initial args.size).toArray root.decl.locals.length
+    ∃ ticks last w, run p cfg policy (.active {frame := Machine.frame root args,held := grants.initial 17,banks})
+      start ticks = .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory := by
+  obtain ⟨n,_,last,w,ran,mem,_⟩ := executed_prefix done
+  exact ⟨List.range n,last,w,ran,mem⟩
 
 /-- The built-in scheduler and arbitrary schedules have the same
     ownership guarantee whenever they reach an ordinary exit. -/
