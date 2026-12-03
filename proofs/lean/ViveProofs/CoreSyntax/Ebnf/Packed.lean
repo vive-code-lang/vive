@@ -58,6 +58,23 @@ theorem present (h : Packed g t a) : Packed g (.optional t) a :=
   let ⟨ws,d,e⟩ := h
   ⟨ws,.present d,e⟩
 
+theorem seq_iff : Packed g (.seq a b) s ↔ ∃ x y, s = x ++ y ∧ Packed g a x ∧ Packed g b y := by
+  constructor
+  · rintro ⟨_,h,rfl⟩
+    obtain ⟨xs,ys,rfl,l,r⟩ := sequence.mp h
+    exact ⟨pack xs,pack ys,pack_append ..,⟨_,l,rfl⟩,⟨_,r,rfl⟩⟩
+  · rintro ⟨_,_,rfl,h,k⟩; exact h.seq k
+
+theorem optional_iff : Packed g (.optional a) s ↔ s = "" ∨ Packed g a s := by
+  constructor
+  · rintro ⟨_,h,rfl⟩
+    rcases optional.mp h with rfl | d
+    · exact .inl rfl
+    · exact .inr ⟨_,d,rfl⟩
+  · rintro (rfl | d)
+    · exact absent
+    · exact d.present
+
 theorem nil : Packed g (.many t) "" := ⟨[],.nil,rfl⟩
 theorem more (h : Packed g x a) (k : Packed g (.many x) b) : Packed g (.many x) (a ++ b) := by
   obtain ⟨_,d,rfl⟩ := h; obtain ⟨_,e,rfl⟩ := k

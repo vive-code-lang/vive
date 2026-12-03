@@ -22,6 +22,10 @@ run_cmd
   let some _ := Grammar.search reference.rules CoreSyntax.Ebnf.vocabulary (.ref "instruction") words
     | throwError "split-view instruction does not derive from the Core EBNF"
   let service ← source "../../core/examples/service.vive"
+  for name in ["reader","writer"] do
+    let some d := service.declarations.find? (fun d => d.procedure.map (·.name) == some name)
+      | throwError "missing protocol worker {name}"
+    discard <| IO.ofExcept (reference.readProcedure d)
   for input in ← IO.ofExcept (Vive.Frontend.parseInputs [service]) do
     for proc in input.procs do
       if let some frame := proc.frame then discard <| IO.ofExcept (reference.readGrants input.imports frame)
@@ -63,4 +67,4 @@ run_cmd
   let some binding := heads.find? (·.header.words.head? == some "bind") | throwError "missing binding"
   discard <| IO.ofExcept (reference.readMethod method)
   discard <| IO.ofExcept (reference.readBinding {} pair (Vive.Frontend.locatedLine pair binding.header))
-  IO.println s!"Checked {providers} providers, nominal headers ({nominal.val.records.length}), method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
+  IO.println s!"Checked {providers} providers, nominal headers ({nominal.val.records.length}), method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, two complete service workers, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
