@@ -27,6 +27,8 @@ def target : Block → Block
   | .byte cond t => .byte cond (byte t)
   | .packed t => .packed (packed t)
   | .gate t => .gate (gate t)
+  | .counted t => .counted t
+  | .product p => .product p
   | .call site => .call site
   | .ret k => .ret k
 

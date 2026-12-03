@@ -42,6 +42,8 @@ memory. `Execution.original` identifies the checked protocol in
 this model. `Execution.Certificate.emits_iff` equates a finite role
 execution with a serial Reference return, including its outcome,
 the entire declared role vector, final memory and provider state.
+`Execution.Certificate.tree_iff` gives the same equivalence at each
+ordered tree of public responses and nested private invocations.
 `Execution.Certificate.retains` gives the original root in the
 lexical result whenever the retention check succeeds. Inputs have
 the declared shapes and occupancy and native suppliers meet the

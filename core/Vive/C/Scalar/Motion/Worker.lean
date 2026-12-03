@@ -29,17 +29,25 @@ structure Pair (hot cold : Worker) (offer : Providers := unavailable) where
   helpers : hot.helpers ⊆ cold.helpers
   entry : plan.label hot.entry = cold.entry
   initial : Initial plan hot cold
+  first : plan.possible hot.entry
   firstTime : plan.time hot.entry = none
   checked : ∀ pc src, hot.fetch pc = some src → Matched hot cold plan pc src
   absent : ∀ pc, hot.fetch pc = none → cold.fetch (plan.label pc) = none
 
 private theorem emptyExpand (e : Expr) : Need.expand {} want e = e := by
   unfold Need.expand
+  split
+  · rfl
   split <;> rfl
 
 private theorem emptyBody (f : Fragment) : Need.body {} want f = f := by
   unfold Need.body
   split <;> simp [emptyExpand]
+
+private theorem emptyCheck (f : Fragment) : Need.checked {} b f = f := by
+  have no (e : Expr) : Need.knows {} e = false := by unfold Need.knows; cases Fixed.claim e <;> rfl
+  unfold Need.checked
+  split <;> simp [no]
 
 private theorem emptyBlock (b : Block) : Need.block {} dst b = b := by
   cases b <;> simp [Need.block,emptyBody]
@@ -52,24 +60,31 @@ def plain (w : Worker) (offer : Providers := unavailable) : Pair w w offer :=
     helpers := fun _ v => v
     entry := rfl
     initial := by simp [Initial]
+    first := rfl
     firstTime := rfl
     checked := fun _ b hit => by
       refine ⟨b,hit,.usual ?_⟩
-      cases b <;> simp [Align,Plan.current,Ordered.restoreTest,emptyBlock,Scoped.identity,Plan.keeps,Retains,Plan.carries,Ordered.Carries,Ordered.Keeps]
+      cases b <;> simp [Align,Plan.current,Ordered.restoreTest,emptyCheck,emptyBlock,Scoped.identity,Plan.keeps,Retains,Plan.allowed,Plan.carries,Ordered.Carries,Ordered.Keeps]
     absent := fun _ h => h }
 
-def validate (hot cold : Worker) (offer : Providers := unavailable) : Except String (Pair hot cold offer) := do
-  if e : hot = cold then return e ▸ plain hot offer
-  let p := propose hot cold offer
+private def inspectPlan (p : Plan) (hot cold : Worker) (offer : Providers)
+    (supplied : p.offer = offer) (place : p.label = coordinate hot cold) : Except String (Pair hot cold offer) := do
   if h : hot.name = cold.name ∧ Scoped.Extends hot cold ∧ hot.helpers ⊆ cold.helpers ∧
-      p.label hot.entry = cold.entry ∧ Initial p hot cold ∧ p.time hot.entry = none ∧ cold.fetch "" = none then
-    let ⟨named,vars,helpers,entry,start,first,unknown⟩ := h
+      p.label hot.entry = cold.entry ∧ Initial p hot cold ∧ p.possible hot.entry ∧ p.time hot.entry = none ∧ cold.fetch "" = none then
+    let ⟨named,vars,helpers,entry,start,ok,first,unknown⟩ := h
     let present ← Profiles.points hot cold p.label "unproved motion block"
       (fun pc src dst => checkPoint p hot cold pc dst src)
     have absent : ∀ pc, hot.fetch pc = none → cold.fetch (p.label pc) = none := by
       intro l hit
-      simpa only [p,propose,coordinate,hit] using unknown
-    return ⟨p,rfl,named,vars,helpers,entry,start,first,present.down,absent⟩
+      simpa only [place,coordinate,hit] using unknown
+    return ⟨p,supplied,named,vars,helpers,entry,start,ok,first,present.down,absent⟩
   throw s!"{hot.name}: incompatible motion frame or unproved initial operand"
+
+def validate (hot cold : Worker) (offer : Providers := unavailable) : Except String (Pair hot cold offer) := do
+  if e : hot = cold then return e ▸ plain hot offer
+  let p := propose hot cold offer
+  match inspectPlan p hot cold offer rfl rfl with
+  | .ok ok => return ok
+  | .error _ => inspectPlan (p.enrich hot) hot cold offer rfl rfl
 
 end Vive.C.Scalar.Motion

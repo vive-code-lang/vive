@@ -679,6 +679,22 @@ companions and archived numeric schemes.
 [Physical identity](../../proofs/lean/ViveProofs/Effects/Package/Claims/Retention.lean) ·
 [Acquired implementations](../../proofs/lean/ViveProofs/Effects/Package/Claims.lean)
 
+A paired implementation must supply its header's ordered nominal
+parameter types, access modes and result. Two distinct domains
+with the same bounds have different nominal types. An explicit
+`@parent` requires the physical resident loan to select that
+source parameter position. When the annotation is omitted,
+the implementation can supply the inferred parent. Each shared
+parameter label identifies one position. The physical member
+pass compares the original registered header with the checked
+contract before constructing its ABI.
+`Implementation.implementation_iff` characterizes that comparison.
+`input_contracts` starts from successful `inputFiles` and
+`Package.prepare` and proves exact agreement for every member
+in the acquired scope. `prepared_row` identifies its ordered
+types and result on every matching checked worker.
+[Contract rules](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Checked.lean) · [Acquired signatures](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Table.lean) · [Worker and ABI](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Paired.lean)
+
 A named argument of a forwarding declaration selects the parameter
 at that position in the shared header. For `pub leaf(first:N,last:N)`
 with `implements leaf(last,first)`, the call `leaf(first:3)` fixes
@@ -727,9 +743,14 @@ An explicit import alias takes precedence over the enclosing module’s
 name at a qualified call. With `module relay; import lib as relay;`,
 `relay.id()` selects `lib.id` and an unqualified `id()` selects the
 local declaration. `Qualifiers.resolves_iff` proves the module choice.
-For a qualified public value with its name free in the file-private
-table, `Qualifiers.target` proves that physical rewriting uses the
-canonical member key of the logical forwarding destination.
+`Qualifiers.input_targets` follows every public forwarding request
+from the acquired files to the retained checked index. Its immediate
+call names the same physical procedure as the logical export resolver.
+Logical closure keeps the registered owner of each import. Private
+source and frame procedure names are simple identifiers, and the
+initial type table already contains the public callee. Consequently
+frame import generation leaves the qualified spelling free for that
+callee. This includes mixed value/frame files and decoded dependencies.
 [Qualified calls](../../proofs/lean/ViveProofs/Effects/Package/Qualifiers.lean)
 
 An exact local module name has priority over a generated package

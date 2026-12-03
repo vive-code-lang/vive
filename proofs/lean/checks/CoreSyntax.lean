@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
+import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
@@ -42,6 +43,15 @@ run_cmd
   let layout ← IO.ofExcept (reference.readByteFields first)
   let schema := "../../core/spec/examples/structural-frame.vive"
   let frames ← IO.ofExcept (reference.readFrames (← IO.FS.readFile schema) (some schema))
+  let mut providers := 0
+  for path in ["../../core/std/sync.vive","../../core/tests/integration/open_interface/decoder.vive"] do
+    let snapshot ← Vive.Source.load path
+    for unit in ← IO.ofExcept snapshot.modules do
+      for d in unit.declarations do
+        if d.words.head? == some "foreign" then
+          discard <| IO.ofExcept (reference.readProvider d.header)
+          providers := providers + 1
+  if providers == 0 then throwError "missing provider headers"
   let imported ← Vive.Source.load "../../core/tests/integration/place_values/policy.vive"
   discard <| IO.ofExcept (reference.readSnapshot imported)
   let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
@@ -53,4 +63,4 @@ run_cmd
   let some binding := heads.find? (·.header.words.head? == some "bind") | throwError "missing binding"
   discard <| IO.ofExcept (reference.readMethod method)
   discard <| IO.ofExcept (reference.readBinding {} pair (Vive.Frontend.locatedLine pair binding.header))
-  IO.println s!"Checked nominal headers ({nominal.val.records.length}), method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
+  IO.println s!"Checked {providers} providers, nominal headers ({nominal.val.records.length}), method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."

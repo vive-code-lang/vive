@@ -73,9 +73,29 @@ run_cmd do
   IO.println s!"Certified {count} expression handlers across {formulaClients.length} maintained clients."
 
 run_cmd do
-  let files ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
-  for name in ["position_bits","envelope_bits"] do
+  let clients := [("ambient_f32/operations","evaluate")] ++ formulaClients.filter (·.1 == "ambient_groups/groups")
+  for (path,name) in clients do
+    let files ← Vive.Source.load s!"../../core/tests/integration/{path}.vive"
     let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files name)
     let image := t.issued.image
     unless image.primitives.isEmpty && decide image.Forward do throwError "{name} needs ordinary floating arithmetic or a loop"
-    IO.println s!"Certified grouped results in {name} with at most {image.budget} transitions."
+    IO.println s!"Certified {name} across {image.members.length} workers with at most {image.budget} transitions."
+
+private def serviceProgram := String.intercalate "\n" [
+  "places: word",
+  "extern c load key -> bits = load_bits",
+  "extern c save key bits -> status = save_bits",
+  "private ambient pair f64.native_expr [x0 + 1.0, sin(x0)]",
+  "fn observe key -> result",
+  "  let value a b:f64",
+  "  pattern = load(key)?",
+  "  fp.from_bits value pattern",
+  "  invoke pair value a b ?",
+  "  result = save(a.bits, b.bits)?"]
+
+run_cmd do
+  let files : Vive.Source.Files := { texts := [("mixed.vive", serviceProgram)] }
+  let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files "observe")
+  let a := t.issued.image
+  unless a.primitives.isEmpty && decide a.Forward do throwError "unexpected control flow or ordinary arithmetic in observe"
+  IO.println s!"Certified load, a grouped ambient expression and save in one caller, within {a.budget} transitions."

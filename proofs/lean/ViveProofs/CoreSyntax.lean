@@ -9,7 +9,7 @@ import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Linked.Authority
 import ViveProofs.CoreSyntax.Protocol.Resolve
-import ViveProofs.CoreSyntax.Protocol.Source
+import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -19,6 +19,7 @@ import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
+import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Physical
 
 /-!
@@ -190,7 +191,10 @@ protocol markers through arbitrary imported nominal scopes.
 `Protocol.fromFiles` recovers the indexed original header of a textual
 Core worker, its Unicode tokenization and three delimited clauses. The
 grants of the worker passed to compiler configuration correspond exactly
-to the written markers and explicit exit inheritance. `Protocol.cut_iff` and `call_cut` describe explicit endpoint transfers
+to the written markers and explicit exit inheritance. `AuthoredWorker.libraries` gives the exact imports and their leading
+position in declaration order. `AuthoredWorker.required` locates the
+source import of any protocol used at a worker boundary.
+`Protocol.cut_iff` and `call_cut` describe explicit endpoint transfers
 and protocol sides, including the implicit left side. `capabilities_iff`
 characterizes all three boundaries of a physical signature. In a
 lexical header `Authority.success` and `refusal` recover exactly the
@@ -335,6 +339,24 @@ and extent operands. `read_field`, `write_field` and `set_extent` use
 the layouts recovered from original declarations. A field access
 expands to its offset and layout while retaining the source label
 and continuation. `ambiguous` identifies an extent/record name conflict.
+
+
+`Physical.Provider.effect_iff` specifies the typed provider effect,
+including protocol roles, nowait, the identity and optional wait flag.
+`Contract.operand` and `.flag` identify the actual slots at the
+stored ordinals. `.creation` proves a new identity occupies a fresh
+word returned on success alone. `typed_iff` links the full foreign
+header, callback types and resolved effects to the emitted worker.
+`linked` locates that worker for each header in the original module
+set through layout inference.
+`Ebnf.Provider.Rules.declaration_iff` links the physical header
+reader with lexical name checks and the maintained `storage-foreign`
+production. Its prefix contains the mode, name, direct C or indirect
+vtable target, optional callback and packed effect specification.
+`Ebnf.Framed` joins these terminal groups to the ordered signature
+clauses. `Rules.typed` obtains the name, callback and effect syntax
+from the typed provider under the native target’s name condition.
+`Ebnf.Reference.readProvider` certifies a raw physical header.
 
 `Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
 and ordered target sections. `requirement_iff` describes architecture

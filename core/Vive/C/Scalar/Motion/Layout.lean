@@ -73,10 +73,9 @@ private def recorded (w : Worker) (regions : List Region) : Recording := Id.run 
       out := {out with times := out.times.insert pc ⟨m.clock,phase⟩}
       if Ordered.update? b == some (bump m.clock.index m.clock.stride) then
         clocks := clocks.insert stem ⟨m.clock,.advanced⟩
-    if let some act := Ordered.update? b then
-      if (amount? act).isSome then
-        let changed := prev.map fun m => (rebase? w.address b m).getD m
-        states := states.insert stem changed
+    if (Ordered.update? b).isSome then
+      let changed := prev.map fun m => (rebase? w.address {saved := prev} b m).getD m
+      states := states.insert stem changed
   return out
 
 def propose (h c : Worker) (offer : Providers := unavailable) : Plan :=
@@ -89,5 +88,37 @@ def propose (h c : Worker) (offer : Providers := unavailable) : Plan :=
   let copies := copyRequests h all
   { offer,keys,need := fun pc => ⟨inputs.getD pc [],out.saved.getD pc [] ++ copies.getD pc []⟩,
     label := coordinate h c,time := fun pc => out.times[pc]?,front := fun pc => out.fronts[pc]? }
+
+private def zone (pc : String) : Option String :=
+  if pc.endsWith "_advance" || pc.endsWith "_next" || pc.endsWith ".for" then none else owner pc
+
+private def assumptions (w : Worker) (p : Plan) : Requests Memo := Id.run do
+  let mut result : Requests Memo := {}
+  for (pc,b) in w.blocks do
+    let some f := p.front pc | continue
+    let .transfer g := b | continue
+    let some stem := owner g.next | continue
+    result := result.insert stem (f.guard.before.filterMap Fixed.claim)
+  return result
+
+private def candidates (w : Worker) (need : String → Need) : Std.HashSet String := Id.run do
+  let mut result := ({} : Std.HashSet String).insert w.entry
+  for (pc,b) in w.blocks do
+    for next in Peeling.edges b do
+      if !(need pc).rejects b next then result := result.insert next
+  return result
+
+def Plan.enrich (p : Plan) (w : Worker) : Plan :=
+  let guards := assumptions w p
+  let present := fun pc =>
+    let n := p.need pc
+    let extra := (owner pc).elim [] (guards.getD · [])
+    {n with saved := n.saved ++ extra}
+  let locals := bindings w zone present (fun pc b => Ordered.bounded? (p.time pc) w b)
+  let need := fun pc =>
+    let n := present pc
+    {n with saved := n.saved ++ locals.getD pc []}
+  let reached := candidates w need
+  {p with need,possible := reached.contains}
 
 end Vive.C.Scalar.Motion

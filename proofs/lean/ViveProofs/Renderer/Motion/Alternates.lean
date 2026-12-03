@@ -109,9 +109,13 @@ theorem projected (ok : Facts n a s) (hit : m ∈ n.saved) :
   cases want with
   | none => exact spelling (want := none) ok hit
   | some e =>
-    unfold Need.projection
-    cases check : equivalent? m e with
-    | none => simp [check,spelling ok hit]
-    | some h => simp [check,value,equivalent h.down (ok.saved _ hit)]
+    simp only [Need.projection]
+    by_cases same : n.substitute e = m.expr
+    · rw [if_pos same,←same]
+      simp only [value,substitute ok]
+    · rw [if_neg same]
+      cases check : equivalent? n m e with
+      | none => simp [spelling ok hit]
+      | some h => simp [value,equivalent ok h.down (ok.saved _ hit)]
 
 end ViveProofs.Renderer.Motion

@@ -21,6 +21,28 @@ def Policy (p : Checked) (q : CheckedProc) (w : Window) :=
     Returns p pol fuel (Machine.frame q (callback w.policy x y none)) m r.isSome (callback w.policy x y r) m ∧
       Response w x y r
 
+/-- A call whose success and refusal edges coincide requires a
+    comparator that always returns a code. -/
+def Window.atCall (w : Window) (fallible : Bool) : Window :=
+  { w with mayRefuse := if fallible then w.mayRefuse else False }
+
+abbrev Callable (p : Checked) (q : CheckedProc) (w : Window) (fallible : Bool) :=
+  Policy p q (w.atCall fallible)
+
+theorem allowedReply (h : Response (Window.atCall w fallible) x y r) :
+    Response w x y r ∧ (r = none → fallible = true) := by
+  cases r with
+  | some _ => exact ⟨h,by simp⟩
+  | none =>
+    cases fallible with
+    | false => exact False.elim h
+    | true => exact ⟨h,fun _ => rfl⟩
+
+def hasRefusal (q : CheckedProc) (pc : Nat) :=
+  match q.code[pc]? with
+  | some (.step _ yes no) => yes != no
+  | _ => false
+
 namespace Natural
 
 abbrev defaultPolicy := Value.record []
@@ -54,7 +76,7 @@ theorem decode (body : Body q decodeCode 0) (r : UInt64) :
   simp only [Machine.frame,entry_vacant_locals body.vacant]
   exact ⟨_,(step (body.site 0) op).trans (ret (body.site 1)),rfl⟩
 
-private theorem keys (t : Target p) (body : Body q (keysCode t.name) 1)
+theorem keys (t : Target p) (body : Body q (keysCode t.name) 1)
     (ran : Returns p pol fuel (Machine.frame t.proc (pair x y 1)) m true (pair x y r) m) :
     ∃ n, Returns p pol n (Machine.frame q (comparison x y none)) m true (comparison x y (some r)) m := by
   let s := (Bank.empty.set 0 (ref x)).set 1 (ref y)

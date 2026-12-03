@@ -38,30 +38,38 @@ def hosted (strategy : Family) (p : Checked) (l : Native.Lowering) (root : Strin
 
 open C.Scalar (Worker)
 
-structure Second (strategy : Family) {source : Checked} {root : String} {action : Result C.Export} {family : BodyFamily} {policy : Optimization.Assumptions}
-    (cold : Artifact source root (Target.output false action) family policy) where
+structure Partner (strategy : Family) (action : Result C.Export) (product : C.Export)
+    (wrapper symbol : String) (worker : Worker) where
   hot : C.Export
   produced : Target.output true action = .ok hot
-  same : hot.unit.definitions.getLast? = some cold.call.text
-  body : Worker.Definition hot.unit.definitions cold.call.adapter.target
-  found : Worker.resolve hot.unit.definitions cold.call.adapter.target = some body.worker
-  pair : (strategy hot.unit.definitions).Pair body.worker cold.call.image.definition.worker
-  units : Units (strategy hot.unit.definitions) hot.unit.definitions cold.product.unit.definitions
+  same : hot.unit.definitions.getLast? = some wrapper
+  body : Worker.Definition hot.unit.definitions symbol
+  found : Worker.resolve hot.unit.definitions symbol = some body.worker
+  pair : (strategy hot.unit.definitions).Pair body.worker worker
+  units : Units (strategy hot.unit.definitions) hot.unit.definitions product.unit.definitions
 
-def second (strategy : Family) (cold : Artifact source root (Target.output false action) family policy) : Result (Second strategy cold) :=
+def partner (strategy : Family) (action : Result C.Export) (product : C.Export)
+    (wrapper symbol : String) (worker : Worker) : Result (Partner strategy action product wrapper symbol worker) :=
   match made : Target.output true action with
   | .error why => .error why
   | .ok hot => do
-    if h : hot.unit.definitions.getLast? = some cold.call.text then
-      match found : Worker.locate cold.call.adapter.target hot.unit.definitions with
+    if h : hot.unit.definitions.getLast? = some wrapper then
+      match found : Worker.locate symbol hot.unit.definitions with
       | none => throw "missing hot worker"
       | some body =>
         let raw := action.toOption.elim [] (·.unit.definitions)
         let checks := strategy hot.unit.definitions
-        let checked ← checks.validate body.worker cold.call.image.definition.worker raw
-        let units ← C.Scalar.Profiles.compare checks hot.unit.definitions cold.product.unit.definitions raw
+        let checked ← checks.validate body.worker worker raw
+        let units ← C.Scalar.Profiles.compare checks hot.unit.definitions product.unit.definitions raw
         return ⟨hot,made,h,body,by rw [Worker.resolve,found];rfl,checked,units.down⟩
     else throw "different public adapters between target profiles"
+
+abbrev Second (strategy : Family) {source : Checked} {root : String} {action : Result C.Export} {family : BodyFamily}
+    {policy : Optimization.Assumptions} (cold : Artifact source root (Target.output false action) family policy) :=
+  Partner strategy action cold.product cold.call.text cold.call.adapter.target cold.call.image.definition.worker
+
+def second (strategy : Family) (cold : Artifact source root (Target.output false action) family policy) : Result (Second strategy cold) :=
+  partner strategy action cold.product cold.call.text cold.call.adapter.target cold.call.image.definition.worker
 
 structure Public (strategy : Family) (p : Checked) (root : String) (action : Result C.Export) where
   cold : Artifact p root (Target.output false action)

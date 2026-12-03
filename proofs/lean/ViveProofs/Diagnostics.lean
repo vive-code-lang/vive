@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.Report
+import ViveProofs.Diagnostics.Editor.Position.Displayed
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
 import ViveProofs.Diagnostics.Admission
@@ -42,6 +42,17 @@ contain colons, spaces and numbers. `Editor.publication` recovers the
 URI, diagnostics and current open version from the outgoing payload.
 `Editor.Buffers.texts` identifies the exact text of each open buffer
 in the validation snapshot.
+
+`Editor.Position.fileMap` derives the editor’s byte offsets from the
+compiler’s physical row stream, including the sentinel at EOF.
+`Position.coordinate` computes a zero-based line and UTF-16 column
+from the exact source prefix. `Position.parsed` locates each token
+in its original row, including intact lines recovered after a lexical
+error. `Position.displayed` identifies the range encoded in the
+published diagnostic for a known path and positive line.
+`Position.inside` proves that a column inside an indexed token
+highlights its full spelling. A supplementary scalar occupies
+two UTF-16 units.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive

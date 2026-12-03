@@ -26,7 +26,7 @@ structure Run (inputs : Inputs) (provider : Option Provider.Catalog) (retain : B
   required : RequiredUnits.load inputs.scope inputs.localModules = .ok t.required
   localUnits : LocalUnits.load inputs t.imported.env deps t.required.units = .ok t.sources
   checked : CheckedSources.read inputs.scope t.sources.sources t.imported provider t.required.names = .ok t.checked
-  physical : PhysicalMembers.load t.checked.env inputs.scope = .ok t.physical
+  physical : PhysicalMembers.load t.imported.env.signatures t.checked.env inputs.scope = .ok t.physical
   materialize : Vive.Surface.Package.materialize inputs t.checked.env t.checked.pipeline t.required
     t.sources.privateNames t.sources.targets t.physical (t.published inputs).sealed retain = .ok t.files
   logical : out.logical = (t.published inputs).logical

@@ -39,7 +39,13 @@ def Test.compatible (vs : Vars) : Test → Bool
   | .flagEq i j => vs.type? i == some .flag && vs.type? j == some .flag
   | .equal i j => vs.type? i == some .text && vs.type? j == some .text
 
+def Region.compatible (vs : Vars) (r : Region) :=
+  let g := r.gate
+  vs.word (.reg g.counter) && vs.word (.reg g.limit) && vs.type? g.view == some .sequence &&
+    r.slow.test.compatible vs && r.fast.test.compatible vs
+
 def Block.compatible (vs : Vars) : Block → Bool
+  | .ordered r _ => r.compatible vs
   | .product op _ => op.typed vs
   | .ret _ | .jump _ | .fragment _ => true
   | .assign d e _ => (vs.type? d).any (e.compatible vs)

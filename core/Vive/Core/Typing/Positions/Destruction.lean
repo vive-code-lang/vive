@@ -13,13 +13,19 @@ structure PositionScope (g : Env) : Prop where
   signature : Signature g
   layout : g.slots = g.caller.slots.toArray
   nominals : Nominals g
-  headers : Headers g
   protects : Protects g
 
 /-- A position names its descriptor independently of any projected field
     slots that an in-place record transfer may temporarily close. -/
 def DescriptorHomes (g : Env) :=
   ∀ i src, (g.ty i).isLoan = false → g.roots i = some src → ∀ j ∈ src.roots, (g.slot j).placeHome = none
+
+instance : Decidable (DescriptorHomes g) :=
+  decidable_of_iff (∀ i ∈ List.range g.slots.size, (g.ty i).isLoan = false → ∀ src ∈ (g.roots i).toList,
+    ∀ j ∈ src.roots, (g.slot j).placeHome = none) (by
+      constructor
+      · exact fun h i src own hit => h i (List.mem_range.mpr (roots_bound hit)) own src (Option.mem_toList.mpr hit)
+      exact fun h i _ own src member => h i src own (Option.mem_toList.mp member))
 
 theorem occupied_parent (value : f[i]? = some (.loan src)) (root : j ∈ src.roots) : ¬Available f j := by
   intro free
@@ -32,7 +38,7 @@ private theorem cleanup_kind (clean : cleanSlot g i) : (g.ty i).isLoan = false :
   · rw [eq_of_beq word]; rfl
   rw [eq_of_beq owner]; rfl
 
-theorem PositionScope.keeps (scope_ : PositionScope g) (types : HasOperands g op) (reads : PositionUse g f op)
+theorem PositionScope.keeps (scope_ : PositionScope g) (header : CalleeSignature g op) (types : HasOperands g op) (reads : PositionUse g f op)
     (loan : (g.ty j).isLoan) (at_ : (result g f op ok)[i]? = some (.loan src)) (parent : j ∈ src.roots)
     (live : Holds f j true) (required : (.take,j) ∉ (operands op).1) : Holds (result g f op ok) j true := by
   rcases result_at g f op ok j with same | ⟨v,here,site⟩
@@ -41,7 +47,7 @@ theorem PositionScope.keeps (scope_ : PositionScope g) (types : HasOperands g op
   | called pair cap =>
     obtain ⟨d,found,app⟩ := types.1
     simp only [found,Option.getD_some] at pair cap
-    have kept := capture_descriptor (ok := ok) (scope_.headers _ d found) app pair (reads.arguments found _ pair) loan live
+    have kept := capture_descriptor (ok := ok) (header d (Option.mem_toList.mpr found)) app pair (reads.arguments found _ pair) loan live
     rw [kept] at cap
     contradiction
   | cleanup clean => rw [cleanup_kind clean] at loan; contradiction

@@ -70,7 +70,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
   let env := checked.env
   let mut infos := sources.infos
   let mut claims := sources.claims
-  let physical ← PhysicalMembers.load env inputs.scope
+  let physical ← PhysicalMembers.load imported.env.signatures env inputs.scope
   let layouts := physical.layouts
   let mut coreText := #[]
   let mut physicalSources : Std.HashMap String Frame.Pending := {}

@@ -84,7 +84,7 @@ private theorem reachable (got : CallPolicy.instanceEdges p instances = .ok edge
 theorem decisions {p : Checked} (issued : p.callRestrictions instances policy = .ok r) :
     ∃ answer : ProcInstance → Bool, (∀ i, answer i ↔ Denied p policy instances i) ∧
       r.instances = instances.map (fun i => (i,answer i)) ∧ r.selected = .ofList r.instances := by
-  obtain ⟨_,stored,roots,graph,collected,_,run,index⟩ := Checked.restrictions_graph issued
+  obtain ⟨_,stored,roots,graph,collected,_,run,index,_⟩ := Checked.restrictions_graph issued
   have direct (name) : name ∈ roots ↔ Violation p.records p.procs policy name := by
     simpa using local_seeds (name := name) stored collected
   unfold CallPolicy.decisions at run
@@ -123,6 +123,13 @@ private theorem lookup (instances : List ProcInstance) (answer : ProcInstance �
     by_cases h : x = i
     · simp [h]
     · simp [h,Ne.symm h]
+
+theorem table_entry {p : Checked} (issued : p.callRestrictions instances policy = .ok r) (i : ProcInstance) :
+    r.selected[i]? = if i ∈ instances then some (r.contains i.name i.types) else none := by
+  obtain ⟨answer,_,rows,index⟩ := decisions issued
+  unfold CallRestrictions.contains
+  rw [Std.HashMap.getD_eq_getD_getElem?,index,rows,lookup]
+  split <;> rfl
 
 /-- The actual call query chooses exactly the tuple's decision when
     supplied, falling back to the conservative name graph otherwise. -/

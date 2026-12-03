@@ -45,33 +45,6 @@ private theorem parallel_keeps (run : parallelProviders p headers = .ok q) (h : 
   rw [Array.toList_append]
   exact ⟨v,List.mem_append.mpr (.inl mem),eq⟩
 
-private theorem lower_keeps (done : ExclusiveSlices.lowerProc records scope ids edits names pairs bound d = .ok group)
-    (simple : (ExclusiveSlices.children d).isEmpty) : Kept d group.members := by
-  simp only [ExclusiveSlices.lowerProc,pure_bind,simple,↓reduceIte] at done
-  split at done
-  · contradiction
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨body,_,done⟩ := bind_ok done
-  cases done
-  exact ⟨_,List.mem_cons_self,rfl⟩
-
-private theorem slices_keep (done : ExclusiveSlices.lower p headers external packageName retain = .ok (q,workers,authored,edits))
-    (h : d ∈ p.procs) (simple : (ExclusiveSlices.children d).isEmpty) : Kept d q.procs := by
-  simp only [ExclusiveSlices.lower,pure_bind] at done
-  split at done
-  · obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨⟨_,_⟩,_,done⟩ := bind_ok done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨groups,run,done⟩ := bind_ok done
-    cases done
-    obtain ⟨g,mem,got⟩ := mapM_keeps run h
-    obtain ⟨v,inside,eq⟩ := lower_keeps got simple
-    exact ⟨v,List.mem_append.mpr (.inr (List.mem_flatMap.mpr ⟨g,mem,inside⟩)),eq⟩
-  · cases done
-    exact ⟨d,h,rfl⟩
-
 private structure PublicAt (name : String) (d : Proc) : Prop where
   eq : d.name = name
   params : d.params = []
@@ -121,7 +94,9 @@ private theorem bound_name (done : Admission.bindBodies p true {} none = .ok bou
   obtain ⟨joined,join,done⟩ := bind_ok done
   obtain ⟨b,hb,ready⟩ := ready.kept (parallel_keeps join ha)
   obtain ⟨⟨lowered,_,authored,_⟩,lower,done⟩ := bind_ok done
-  obtain ⟨v,hv,ready⟩ := ready.kept (slices_keep lower hb ready.plain)
+  have e := congrArg Prod.fst (Except.ok.inj lower)
+  change joined = lowered at e
+  have hv : b ∈ lowered.procs := e ▸ hb
   obtain ⟨scope,binds,done⟩ := bind_ok done
   have present := scope_keeps binds hv ready.published
   obtain ⟨_,_,done⟩ := bind_ok done

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Group.Fields
 import Vive.Core.Native.ViewC.Group.Order
+import Vive.Core.Native.ViewC.Group.Product
 import Vive.Core.Native.ViewC.Group.Scalars
 import Vive.C.Scalar.Header.WordHelper
 import Vive.Core.Native.ScalarC.Workers
@@ -37,6 +38,9 @@ private def members (p : Checked) (texts : List String) (root : Key) : Result (L
 inductive Rule (name : String) (members : List (Member p texts)) (f : Member p texts) (pc : Nat) : Instr → Block → Prop where
   | plain (h : ViewC.block f.worker.vars ins b) : Rule name members f pc ins b
   | scalar (ctx : Incoming p name f.proc) (h : ScalarWith ctx.rows f.proc pc f.worker.vars ins b) : Rule name members f pc ins b
+  | product (source : WordProducts.followedBy? f.proc op dst x y next = some pair)
+      (output : Produces f.worker x y pair t) :
+      Rule name members f pc (.step (.bin op dst x y) next no) (.product t)
   | loan (h : loan f.proc f.worker.vars y op b) : Rule name members f pc (.step op y n) b
   | access (plan : AccessPlan p name f.proc) (h : permitted plan pc f.worker.vars op y n cond_ t f.gates) :
       Rule name members f pc (.step op y n) (.byte cond_ t)
@@ -56,6 +60,10 @@ private def check (all : List (Member p texts)) (f : Member p texts) (plan : Acc
       have key : child.version = ((name,site.symbol),[]) := by simpa using List.find?_some found
       have named : child.key.1 = name := congrArg (·.1.1) key
       return ⟨named ▸ Rule.call child (List.mem_of_find?_eq_some found) route⟩
+  | .step (.bin op dst x y) next _,.product t =>
+    match src : WordProducts.followedBy? f.proc op dst x y next with
+    | none => .error "missing product pair"
+    | some p => if h : Produces f.worker x y p t then .ok ⟨.product src h⟩ else .error "different product bindings"
   | .step op y n,.byte cond_ t =>
     if h : permitted plan pc f.worker.vars op y n cond_ t f.gates then .ok ⟨.access plan h⟩
     else .error "unproved byte access"
@@ -102,15 +110,15 @@ private def checkAt (cfg : Fields p root) (all : List (Member p texts)) (f : Mem
       else throw "unproved shortened field access"
     | _,_ => throw "inconsistent selected field"
 
-def plain (b : Block) := !(b matches .gate _)
+def plain (b : Block) := !(b matches .gate _ | .counted _)
 
 def At (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) :=
   ∃ b, plain b ∧ f.worker.fetch loc = some b ∧ RuleAt cfg all f pc ins (C.Views.Control.target b)
 
 inductive Landing (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) : Prop where
   | direct (run : At cfg all f pc ins loc)
-  | choose (t : C.Views.Ordered) (fetch : f.worker.fetch loc = some (.gate t))
-      (count : ready f.worker.vars ins t.count)
+  | choose (t : C.Views.Ordered) (fetch : f.worker.fetch loc = some b)
+      (count : Choice f.worker ins b t)
       (yes : C.Views.Control.Attached f.worker t.yes pc) (no : C.Views.Control.Attached f.worker t.no pc)
       (y : At cfg all f pc ins t.yes) (n : At cfg all f pc ins t.no)
 
@@ -122,20 +130,21 @@ private def ordinaryAt (cfg : Fields p root) (all : List (Member p texts)) (f : 
     if simple : plain b then
       let rule ← (checkAt cfg all f plan pc ins (C.Views.Control.target b)).mapError (fun e => s!"{f.key.1}:{pc}: {e}")
       return ⟨b,simple,get,rule.down⟩
-    throw "nested dispatch"
+    throw s!"{f.key.1}:{pc}: unproved loop dispatch"
 
 private def landing (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts)
     (plan : AccessPlan p root f.proc) (pc : Nat) (ins : Instr) (loc : String) : Result (PLift (Landing cfg all f pc ins loc)) :=
   match get : f.worker.fetch loc with
-  | some (.gate t) => do
-    if ok : ready f.worker.vars ins t.count ∧ C.Views.Control.Attached f.worker t.yes pc ∧ C.Views.Control.Attached f.worker t.no pc then
-      let y ← ordinaryAt cfg all f plan pc ins t.yes
-      let n ← ordinaryAt cfg all f plan pc ins t.no
-      return ⟨.choose t get ok.1 ok.2.1 ok.2.2 y.down n.down⟩
-    throw s!"{f.key.1}:{pc}: different dispatch operands or targets"
-  | _ => do
+  | some b => do
+    if let some ⟨t,valid⟩ := choice? f.worker ins b then
+      if ok : C.Views.Control.Attached f.worker t.yes pc ∧ C.Views.Control.Attached f.worker t.no pc then
+        let y ← ordinaryAt cfg all f plan pc ins t.yes
+        let n ← ordinaryAt cfg all f plan pc ins t.no
+        return ⟨.choose t get valid ok.1 ok.2 y.down n.down⟩
+      throw s!"{f.key.1}:{pc}: different dispatch targets"
     let rule ← ordinaryAt cfg all f plan pc ins loc
     return ⟨.direct rule.down⟩
+  | none => .error s!"{f.key.1}:{pc}: missing block"
 
 def Point (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (where_ : Nat × String) :=
   ∃ i, f.proc.code[where_.1]? = some i ∧ Landing cfg all f where_.1 i where_.2

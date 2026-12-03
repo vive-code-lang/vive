@@ -17,13 +17,20 @@ private theorem reverse (h : Inventory srcs deps ds) : Inventory srcs deps ds.re
 
 def imports (deps : Imports) := deps.members.map (·.signature) ++ deps.slices.map (·.source)
 
+private theorem issued_workers (ok : lowerSlices mode p hs deps memo = .ok (out,added,authored,rs)) :
+    Inventory p.procs (hs ++ deps.slices.map (·.source)) out.procs := by
+  cases mode
+  · exact sliced ok
+  cases Except.ok.inj ok
+  exact Inventory.refl _
+
 theorem inventory (ok : bindBodies p concrete deps memo = .ok out) : Inventory p.procs (imports deps) out.locals := by
   unfold bindBodies at ok
   obtain ⟨expanded_,read,ok⟩ := Result.bind_ok ok
   obtain ⟨parallel_,forward_,ok⟩ := Result.bind_ok ok
   obtain ⟨⟨lowered,workers,authored,residents⟩,lower,ok⟩ := Result.bind_ok ok
   obtain ⟨scope,link,ok⟩ := Result.bind_ok ok
-  have before := (((expansion read).trans (forwarded forward_)).trans (sliced lower)).trans (installed link)
+  have before := (((expansion read).trans (forwarded forward_)).trans (issued_workers lower)).trans (installed link)
   obtain ⟨full,_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨locals,scan,ok⟩ := Result.bind_ok ok

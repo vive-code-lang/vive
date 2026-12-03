@@ -462,6 +462,8 @@ Place the archive beside the client directory and change the dependency to `wire
 
 For example, a callee can establish that an index it returns has four bytes available in a particular view. The caller can reuse that bound for a four-byte read and a one-byte read on the same exit. Replacing the index or descriptor invalidates the fact, and a join keeps the width both paths establish. A window argument needs its own preflight before the callee runs. The [returned-index fixture](../tests/integration/packages/returned_indices.py) checks these rules for source edits and object-only dependencies.
 
+If an opaque worker’s contract rules out ordinary refusal, the caller can skip testing for that outcome even with `--no-summaries`. An invalid window still takes the refusal path before the call. A fault in the worker still takes the cleanup path and preserves writes already made. The [package tests](../tests/integration/packages/check.py) exercise both cases alongside a successful call.
+
 ## What the compiler reuses
 
 Repeat a build with the same cache and inspect its JSON report. The default cache is `$XDG_CACHE_HOME/vive/packages` or `~/.cache/vive/packages`. Use `--cache DIR` to choose another. For a no-op build the driver can validate the output with a file stat and report `cache_hit`.

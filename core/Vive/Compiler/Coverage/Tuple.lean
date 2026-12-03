@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
-import Vive.Compiler.ValueABI.Rendered
+import Vive.Compiler.ValueABI.Rendered.Profiles
 
 /-! Query the actual emitted worker and its public tuple adapter. -/
 namespace Vive.Compiler.Coverage
@@ -23,27 +23,46 @@ private def renderGap (lowered : Checked) (root why : String) : Value := Id.run 
       return unsupported lowered root pc (reason ++ ". " ++ why)
   return unsupported lowered root none why
 
+private def claims := ["The public word wrapper and its called workers parse from the same emitted translation unit",
+    "For multiple result pointers the wrapper checks each eight-byte extent and rejects every overlap before calling the worker",
+    "Success delivers all initialized result words in order. Refusal preserves every caller cell"]
+
+private def assumptions (preflight : Bool) :=
+  let assumes := ["The default external C export with pointer results",
+    "Live writable caller objects, disjoint automatic storage, 64-bit byte addresses and the modeled range helpers",
+    "32-bit C int, exact-width two’s-complement types, signed __int128, arithmetic signed right shift and GCC/Clang overflow builtins",
+    "The C toolchain implements the modeled operations, headers, macros and function attributes"]
+  if preflight then "The retained Surface value declaration" :: assumes else assumes
+
+private def links (claims : List String) (canonical lexical : Bool) :=
+  let linked := if lexical then claims ++ ["The retained lexical program and the complete public C function have exactly the same finite replies, including refusal",
+    "If the source has no finite reply, the C call runs for every instruction budget"] else claims
+  if canonical then linked ++ ["The published result words form the canonical encoding of a value of the declared type"] else linked
+
+private def profileReport {schema : Schema} (w : ValueABI.Rendered.Profiled schema source root false action mode)
+    (canonical lexical : Bool) : Value :=
+  let preflight := schema matches .nominal ..
+  let claims := claims ++ ["The public function and its worker resolve by name in either preprocessed unit",
+    "Terminating C calls and the original graph agree on status and all outputs in both profiles, allowing different budgets"]
+  let facts := if preflight then claims ++ ["Malformed nominal inputs have a finite refusing call"] else claims
+  let proofs := ["source_to_c","c_to_source","returns","defined","invalid_destination"]
+    ++ (if preflight then ["malformed"] else []) ++ (if canonical then ["canonical"] else [])
+    ++ (if lexical then ["lexical_iff","continues_iff"] else [])
+  describe w.cold.call "profiles" (proved (proofs.map ("ViveProofs.ABI.Tuple.Profiles." ++ ·))
+    (links facts canonical lexical) (assumptions preflight))
+
 private def report {schema : Schema} (w : Witness schema source target root false action mode)
     (canonical lexical : Bool) : Value :=
   let preflight := schema matches .nominal ..
   let paired := mode matches .paired
-  let claims := ["The public word wrapper and its called workers parse from the same emitted translation unit",
-    "For multiple result pointers the wrapper checks each eight-byte extent and rejects every overlap before calling the worker",
-    "Success delivers all initialized result words in order. Refusal preserves every caller cell"]
   let claims := if preflight then claims ++ ["Every malformed nominal input, including an unknown tag or nonzero padding, refuses for all sufficient worker budgets"] else claims
   let claims := if paired then claims ++ ["Each C worker budget of n agrees with a typed worker budget between n and 2n"] else
     claims ++ ["The typed worker and its public C call agree at every worker block budget"]
   let proofs := ["ViveProofs.ABI.Tuple.definitions","ViveProofs.ABI.Tuple.invalid_destination",
     if paired then "ViveProofs.ABI.Tuple.direct_within" else "ViveProofs.ABI.Tuple.direct"]
   let proofs := if preflight then proofs ++ ["ViveProofs.ABI.Tuple.invalid_encoding"] else proofs
-  let assumes := ["The default external C export with pointer results",
-    "Live writable caller objects, disjoint automatic storage, 64-bit byte addresses and the modeled range helpers",
-    "32-bit C int, exact-width two’s-complement types, signed __int128, arithmetic signed right shift and GCC/Clang overflow builtins",
-    "The C toolchain implements the modeled operations, headers, macros and function attributes"]
-  let assumes := if preflight then "The retained Surface value declaration" :: assumes else assumes
-  let linked := if lexical then claims ++ ["The retained lexical program and the complete public C function have exactly the same finite replies, including refusal",
-    "If the source has no finite reply, the C call runs for every instruction budget"] else claims
-  let linked := if canonical then linked ++ ["The published result words form the canonical encoding of a value of the declared type"] else linked
+  let assumes := assumptions preflight
+  let linked := links claims canonical lexical
   let extra := if lexical then ["ViveProofs.ABI.Tuple.lexical_iff","ViveProofs.ABI.Tuple.continues_iff"] else []
   match w with
   | .direct call =>
@@ -64,6 +83,11 @@ def tupleReport (graph : Checked) (root : String) (schema : Schema) (types : Typ
   | .error why => return unsupported graph root none why
   | .ok l =>
     let action := external.get
+    if action.toOption.any (C.Scalar.Preprocessor.sensitive ·.unit) then
+      let both := fun mode => ValueABI.Rendered.profiled schema graph l.graph root false action types mode (Optimization.choices l)
+      if let .ok w := both .single then return profileReport w canonical lexical
+      if l.graph.procs.any Native.ScalarC.Product.hasPair then
+        if let .ok w := both .paired then return profileReport w canonical lexical
     let read := fun mode => ValueABI.Rendered.verify schema graph l.graph root false action types mode (Optimization.choices l)
     match read .single with
     | .ok w => return report w canonical lexical
