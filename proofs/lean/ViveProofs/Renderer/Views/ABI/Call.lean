@@ -1,0 +1,64 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Views.ABI.Caller
+import Vive.C.Views.Worker.Blocks
+import Vive.C.Views.Runtime.Expected
+import Vive.C.Export
+
+/-! Interpret the parsed public function, including the actual guards
+    from its runtime header and the call to the selected mixed worker.
+    The caller's word objects see only the final publication. Worker
+    edits use the shared heap during the call. -/
+namespace ViveProofs.Renderer.Views.ABI
+open Vive.C Views Views.Public
+
+inductive Reply where
+  | flag (success : Bool)
+  | record (success : Bool) (fields : List UInt64)
+  deriving Repr, DecidableEq
+
+inductive Result where
+  | running
+  | undefined
+  | returned (value : Reply) (heap : Heap)
+
+def decline (w : Wrapper) := if w.byValue then Reply.record false (List.replicate w.outputs.length 0) else .flag false
+
+def accept (w : Wrapper) (h : Caller) (outputs : List UInt64) (m : Heap) : Result :=
+  if w.byValue then .returned (.record true outputs) m else
+    match publish h outputs m with
+    | some after => .returned (.flag true) after
+    | none => .undefined
+
+def staged (w : Wrapper) (slots : Slots) : Option (List UInt64) :=
+  (List.range w.outputs.length).mapM fun i => readWord slots (w.inputs.length+i)
+
+def finish (w : Wrapper) (h : Caller) : Views.Status → Result
+  | .returned ok slots m =>
+    if w.status.accepts (if ok then 1 else 0) then
+      match staged w slots with
+      | none => .undefined
+      | some words => accept w h words m
+    else .returned (decline w) m
+  | .undefined => .undefined
+  | .running _ => .running
+
+def invoke (w : Wrapper) (texts : List String) (fuel : Nat) (h : Caller) (heap : Heap) : Views.Status :=
+  match Views.locate w.target texts with
+  | some d =>
+    if d.worker.params.map Variable.mode = w.modes then
+      Views.run d.worker fuel (initial d.worker (h.actuals w.outputs.length) heap)
+    else .undefined
+  | none => .undefined
+
+def call (texts : List String) (w : Wrapper) (helpers : Helpers) (fuel : Nat) (h : Caller) (heap : Heap) : Result :=
+  if passed h.addresses w.tests helpers then finish w h (invoke w texts fuel h heap)
+  else .returned (decline w) heap
+
+def run (product : Export) (clang : Bool) (header : String) (macros : Scalar.Helpers)
+    (fuel : Nat) (h : Caller) (heap : Heap) : Result :=
+  let texts := product.unit.definitions
+  match texts.getLast?.bind Public.Parser.parse,Views.Runtime.Parser.library clang header with
+  | some w,some lib => call texts w (lib.link macros) fuel h heap
+  | _,_ => .undefined
+
+end ViveProofs.Renderer.Views.ABI

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Artifact
+import ViveProofs.Renderer.Views.Access
 
 /-! # Byte views in emitted C
 
@@ -19,4 +19,13 @@ import ViveProofs.Renderer.Views.Artifact
     completed invocation in either direction between the original
     graph and the parsed C worker. The optimizer can change its
     instruction count. Inputs relate the logical frame to the actual
-    scalar values and array-backed byte descriptors. -/
+    scalar values and array-backed byte descriptors.
+
+    [Public ABI](Views/ABI.lean) follows the parsed guards and
+    worker through return. Source and C admit the same completed
+    observations, accounting for publication into each word result
+    object or into a returned structure. A refusal retains the
+    worker's final byte heap and the caller's old word results.
+    [Provider contracts](Views/Access.lean) identify the length,
+    load, store and write-then-refuse effects of the supplied
+    mutable-byte library for arbitrary admitted inputs. -/

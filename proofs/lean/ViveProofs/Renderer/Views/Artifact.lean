@@ -66,7 +66,7 @@ structure Entry (a : Artifact req source root) (m : Reference.Memory) (args : Re
 
 theorem source_to_c (e : a.Entry m values args) (run : Completed source a.original policy values m result final) :
     ∃ fuel status slots, C.Views.runWorker a.image.definition.text fuel args m.regions = .returned status slots final.regions ∧
-      a.represents status slots result final ∧ PossiblyWritten m final := by
+      a.represents status slots result final ∧ Interleaving.Confined (footprint a.image.definition.worker.params args) m final := by
   obtain ⟨fuel,res,ran,seen⟩ := (completed_path a.path a.selected a.image.found e.original).mp run
   obtain ⟨_,typed⟩ := a.typed
   have agree := validated (policy := policy) a.image typed e.target e.holds fuel
@@ -82,7 +82,7 @@ theorem source_to_c (e : a.Entry m values args) (run : Completed source a.origin
 theorem c_to_source (e : a.Entry m values args) (policy : RunPolicy)
     (run : C.Views.runWorker a.image.definition.text fuel args m.regions = .returned status out heap) :
     ∃ result final, Completed source a.original policy values m result final ∧
-      heap = final.regions ∧ a.represents status out result final ∧ PossiblyWritten m final := by
+      heap = final.regions ∧ a.represents status out result final ∧ Interleaving.Confined (footprint a.image.definition.worker.params args) m final := by
   obtain ⟨_,typed⟩ := a.typed
   have agree := validated (policy := policy) a.image typed e.target e.holds fuel
   rw [run] at agree
