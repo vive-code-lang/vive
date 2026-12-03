@@ -61,8 +61,8 @@ def runOpaqueObserved (p : Checked) (name : String) (inputs : Reference.Slots)
 /-- A specialized public Reference entry, reusable across independent host calls. -/
 structure HostEntry where
   private mk ::
-  private program : Checked
-  private proc : CheckedProc
+  program : Checked
+  proc : CheckedProc
   private outputs : List (Slot × Nat)
   private inputCount : Nat
 
@@ -120,10 +120,8 @@ decreasing_by
     have := List.sizeOf_lt_of_mem ‹item ∈ items›
     omega
 
-/-- Run with fresh external byte regions, allocation policy, custody and fuel. A region
-    outlives all callee frames, so preceding writes remain visible on refusal or fault. -/
-def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
-    (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result (RunReport × Array ByteArray) := do
+/-- Construct the fresh argument frame and its external byte regions. -/
+@[inline] def HostEntry.bind (entry : HostEntry) (inputs : List HostInput) : Result (Slots × Memory) := do
   unless entry.inputCount == inputs.length do throw s!"value entry expects {entry.inputCount} input(s)"
   let mut args := #[]
   let mut regions := entry.program.byteData.map ByteArray.mk
@@ -136,7 +134,10 @@ def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
       args := args.push (some value)
       regions := next
     else args := args.push none
-  let (stop, mem) ← Scheduler.callable entry.program entry.proc args policy fuel { regions }
+  return (args, { regions })
+
+/-- Observe a terminal frame and the external regions after its last write. -/
+@[inline] def HostEntry.report (entry : HostEntry) (stop : Stop) (mem : Memory) : Result (RunReport × Array ByteArray) := do
   let (ok, words, fault) ← match stop with
     | .returned true slots => do
       let words ← entry.outputs.mapM fun (s,i) => do return (s.name, ← readInteger slots (.reg i))
@@ -146,6 +147,14 @@ def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
   let hostRegions := if entry.program.byteData.isEmpty then mem.regions
     else mem.regions.extract entry.program.byteData.size mem.regions.size
   return (⟨ok, words, mem.attempts, mem.owners, mem.released, mem.held, fault⟩, hostRegions)
+
+/-- Run with fresh external byte regions, allocation policy, custody and fuel. A region
+    outlives all callee frames, so preceding writes remain visible on refusal or fault. -/
+def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
+    (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result (RunReport × Array ByteArray) := do
+  let (args, initial) ← entry.bind inputs
+  let (stop, mem) ← Scheduler.callable entry.program entry.proc args policy fuel initial
+  entry.report stop mem
 
 /-- Run a public entry on host values. Returned regions follow byte-input order. -/
 def runHostObserved (p : Checked) (name : String) (inputs : List HostInput)
