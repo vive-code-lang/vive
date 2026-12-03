@@ -1025,6 +1025,11 @@ storage-proc = [ "private" ], "proc", storage-header,
                { storage-directive }, { STORAGE-LINE }, "end", NL ;
 storage-method = [ "private" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
+storage-assembly = "private", "asm", "proc", NAME, storage-signature,
+                   assembly-section, { assembly-section }, "end", NL ;
+assembly-section = "target", assembly-target, NL, { assembly-member, NL } ;
+assembly-target = "x86_64", { X86-FEATURE } | ( "aarch64" | TARGET-MACRO ), { ASM-NAME } ;
+assembly-member = "clobber", { ASM-NAME } | "|", ASM-TEXT ;
 storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GENERIC-NAME,
                   foreign-target, [ "via", GENERIC-NAME ], [ provider-effect ], storage-signature ;
 foreign-target = "c", C-SYMBOL | "vtable", NAME ;
@@ -2308,6 +2313,8 @@ policy-specific cases use binary64 and cover selected exception flags.
 #### Native assembly
 
 A private assembly procedure with no parameters or results can serve as a capability probe. Give it target alternatives containing only architecture and feature requirements. Every alternative omits instructions and clobbers. A granted probe succeeds when an alternative qualifies on the caller’s target. Reference execution and a caller defining `VIVE_DISABLE_ASM` take the refusal edge. [Probe example](../tests/integration/native_assembly/lanes.vive)
+
+In the storage grammar, `ASM-NAME` starts with an ASCII letter or underscore and continues with ASCII letters, digits or underscores. A `TARGET-MACRO` is an `ASM-NAME` beginning with `__`. An `X86-FEATURE` is a feature macro, a CPUID test or a compiler CPU query, as defined below. Each `ASM-TEXT` token holds the verbatim remainder of a physical instruction row after its `|` marker and leading whitespace. The row ends at the following line boundary.
 
 A Core source module may declare a private instruction leaf with `private asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live words, call-scoped `bytes` and `mutbytes`, and fresh word results. Both exits retain the byte loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
 

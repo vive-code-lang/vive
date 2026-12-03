@@ -2,6 +2,7 @@
 import Lean
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
+import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
@@ -43,6 +44,11 @@ run_cmd
   let layout ← IO.ofExcept (reference.readByteFields first)
   let schema := "../../core/spec/examples/structural-frame.vive"
   let frames ← IO.ofExcept (reference.readFrames (← IO.FS.readFile schema) (some schema))
+  let file := "../../core/tests/integration/native_assembly/main.vive"
+  let asm ← source file
+  let some d := asm.declarations.find? (·.words.head? == some "asm") | throwError "missing assembly leaf"
+  let locate := Vive.Frontend.locatedLine file
+  discard <| IO.ofExcept (reference.readAssembly (locate d.header) (d.body.map locate))
   let mut providers := 0
   for path in ["../../core/std/sync.vive","../../core/tests/integration/open_interface/decoder.vive"] do
     let snapshot ← Vive.Source.load path

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Syntax.Assembly
 import Vive.Core.WordLiteral
 import Vive.Core.TypeSyntax
 import Vive.Core.Foreign
@@ -19,6 +20,10 @@ def vocabulary : Grammar.Vocabulary String where
   token kind text := match kind with
     | "NAT" => text.toNat?.isSome
     | "C-SYMBOL" => Vive.Core.Foreign.isCSymbol text
+    | "X86-FEATURE" => (Vive.Core.Assembly.Feature.parse .x86_64 text).isSome
+    | "ASM-NAME" => Vive.Identifier.valid text
+    | "ASM-TEXT" => true
+    | "TARGET-MACRO" => text.startsWith "__" && Vive.Identifier.valid text
     | "GENERIC-NAME" => (Vive.Core.nameArg text).isOk || (Vive.Core.declaredProc text).isOk
     | "WORD-LITERAL" => if let .ok (some _) := Vive.Core.wordLiteral? text then true else false
     | "NL" => text == "\n"
