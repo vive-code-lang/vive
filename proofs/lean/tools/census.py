@@ -63,13 +63,33 @@ root = "Census"
     return work / '.lake/build/bin/census', version
 
 
+def generate_clients(source, cohort, revision):
+    """Generate clients with the harness's declaration reader, once per fresh cohort."""
+    jobs = [job for job in cohort if job['kind'] == 'forwarding']
+    if not jobs:
+        return
+    lib = HERE.parent
+    lake = lake_for(lib, os.getenv('LAKE'))
+    subprocess.run([lake, 'build', '+ViveProofs.Libraries.Forwarding'], cwd=lib, check=True, stdout=sys.stderr)
+    command = [lake, 'env', 'lean', '--run', 'tools/GenerateForwarding.lean']
+    paths = [source / job['path'] for job in jobs]
+    results = subprocess.check_output([*command, *paths], text=True, cwd=lib)
+    for job, line in zip(jobs, results.splitlines(), strict=True):
+        client = json.loads(line)
+        job['generated'] = dict(revision=revision, **client)
+        if 'label' in client:
+            job['copies'] = {client['label']: job['path']}
+
+
 def query(source, prepared, exe, job):
     directory = prepared if job['kind'] == 'fixture' else source
     request = {'path': job['path'], 'provider': job.get('provider')}
     if job['kind'] == 'host':
         request['grants'] = job['grants'].replace('$ORIGIN', str(source / job['path']))
-    if job['kind'] == 'vendored':
-        request['path'] = str(inputs.vendor(source, source.parent / 'vendored', job))
+    if reason := job.get('generated', {}).get('error'):
+        return dict(unavailable=reason, stage='generate')
+    if job['kind'] in ('vendored', 'forwarding'):
+        request['path'] = str(inputs.vendor(source, source.parent / job['kind'], job))
     if job['kind'] in ('package', 'fixture'):
         cmd = [sys.executable, source / 'core/tools/packages/editor.py', directory / job['path']]
         resolver = subprocess.run(cmd, capture_output=True, text=True, cwd=source)
@@ -98,6 +118,8 @@ def repeat(previous, prepared):
 def run(args, work):
     compiler = args.compiler.resolve()
     current = inputs.git(compiler, 'rev-parse', 'HEAD')
+    harness = inputs.git(ROOT, 'rev-parse', 'HEAD')
+    changes = inputs.git(compiler, 'diff', '--name-only', 'HEAD', '--', 'core', 'proofs/lean').splitlines()
     source = work / 'source'
     prepared = work / 'fixture'
     prepared.mkdir()
@@ -121,6 +143,8 @@ def run(args, work):
               (not args.kind or ('package' if job['kind'] == 'fixture' else job['kind']) in args.kind)]
     if not cohort:
         raise ValueError('no input matched this selection')
+    if not args.repeat:
+        generate_clients(source, cohort, harness)
     pack = not args.repeat and any(job['kind'] == 'package' for job in cohort)
     exe, version = build(compiler, work / 'build', source, pack)
     if pack:
@@ -148,8 +172,7 @@ def run(args, work):
             path.unlink()
 
     meta = dict(sourceRevision=revision, applications=applications, compilerRevision=current, fixtureCompiler=built,
-                harnessRevision=inputs.git(ROOT, 'rev-parse', 'HEAD'),
-                trackedCompilerChanges=inputs.git(compiler, 'diff', '--name-only', 'HEAD', '--', 'core', 'proofs/lean').splitlines(),
+                harnessRevision=harness, trackedCompilerChanges=changes,
                 toolchain=version, machine=platform.machine())
     with result_file.open() as f:
         summary = report.summary(map(json.loads, f))
@@ -177,7 +200,7 @@ def main():
     choice.add_argument('--source-revision', help='Git revision of the source corpus, defaults to compiler HEAD')
     choice.add_argument('--repeat', type=Path, help='replay the source revision, queries and fixtures from this archive')
     p.add_argument('--select', action='append', help='include sources or manifests matching this glob')
-    p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored', 'host'], action='append',
+    p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored', 'host', 'forwarding'], action='append',
                    help='limit the survey to this input context, including fixture variants for packages')
     p = commands.add_parser('compare', help='compare per-entry coverage for two runs')
     p.add_argument('before', type=Path)
