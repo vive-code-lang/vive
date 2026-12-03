@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Typing.Producer.Scopes
+import Vive.Core.Check.Flow.Retirement.Scope
+import Vive.Core.Typing.Delta.Overlay
 
 /-! Reaching definitions for a single slot. A partition of a resource or
     a scoped record keeps the parent's dependencies. A predicate on the
@@ -23,6 +24,14 @@ def writes (g : Env) (op : Op) (success : Bool) :=
   updates g (if op matches .bank .cleanup then entry g else #[]) op success
 
 def effect (g : Env) (i : Nat) (flag : Bool) (op : Op) (success : Bool) := mark prop i flag (writes g op success)
+
+/-- A potential rebase changes the immediate parent of a returned
+    window. It leaves all other slot identities intact. -/
+def rebasing (g : Env) (op : Op) :=
+  if (endingSlots op).isEmpty then [] else returnedWindows g
+
+def transfer (g : Env) (i : Nat) (flag : Bool) (op : Op) (success : Bool) :=
+  effect prop g i (flag && !(rebasing g op).contains i) op success
 
 def InheritsParents := ∀ v ps r, ps ⊆ v.parents → prop v → prop (.partitioned [] r) → prop (.partitioned ps r)
 
@@ -101,5 +110,24 @@ theorem effect_ok (inherited : InheritsParents prop) (width : f.size = g.slots.s
   simp only [if_neg same] at new_
   simp only [Ne.symm same,false_and,if_false]
   exact mark_ok _ hi valid new_
+
+private theorem before (off : (rebasing g op).contains i = false) (hi : i < f.size) :
+    (retire g f op)[i]! = f[i]! := by
+  unfold rebasing at off
+  split at off
+  · rename_i none_
+    simp [retire,none_]
+  rw [Check.Flow.Retirement.slot hi,if_neg (by simpa using off)]
+
+theorem transfer_ok (inherited : InheritsParents prop) (width : pt.frame.size = g.slots.size) (hi : i < pt.frame.size)
+    (valid : b = true → prop pt.frame[i]! = true) (new_ : transfer prop g i b op side) :
+    prop (Typing.advance g pt op side).frame[i]! := by
+  have size := ((Fits.refl width).retired op).1
+  have after_ : i < (retire g pt.frame op).size := by omega
+  apply effect_ok inherited size after_ _ new_
+  intro flag
+  simp only [Bool.and_eq_true,Bool.not_eq_true'] at flag
+  rw [before flag.2 hi]
+  exact valid flag.1
 
 end ViveProofs.Typing.Producer.Residence

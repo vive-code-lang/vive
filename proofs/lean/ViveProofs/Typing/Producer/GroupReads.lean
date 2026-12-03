@@ -28,7 +28,7 @@ theorem FormedBody.group_reads (ok : FormedBody p q plan) (made : Issued q c t) 
   have schema := links.schema declarations
   have matched := made.aggregates (plan:=plan) ok.1.1 links.records
   have seen := ok.positioned made links best ⟨schema.signature,rfl,declarations.2,secure⟩ homes operands_ hit
-  obtain ⟨_,_,legal⟩ := (ok.closed made links best).1 _ _ hit
+  have legal := ((ok.closed made links best).1 _ _ hit).legal
   apply matched.reads schema links.roles (made.reuse legal) legal.1 one types _ guards sep ran
   exact matched.duties schema (made.reuse legal) secure seen one types ran
 
