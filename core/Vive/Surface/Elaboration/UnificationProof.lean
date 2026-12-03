@@ -71,6 +71,16 @@ theorem resolve_fits (f : Forest) (free : Assignment) : Fits f.nodes (f.resolve 
     rw [(f.find r).trace.source.unique (.root fixed)]
     simp [typed]
 
+/-- Resolving the free classes from a solution recovers it everywhere. -/
+theorem Fits.resolve {f : Forest} (sat : Fits f.nodes σ) : σ = f.resolve σ := by
+  funext i
+  let x := f.find i
+  change σ i = (cell f.nodes x.index).type.getD (σ x.index)
+  rw [sat.same x.trace.source]
+  cases e : (cell f.nodes x.index).type with
+  | none => rfl
+  | some _ => exact sat.typed x.trace.source.fixed e
+
 theorem known_iff (f : Forest) (i : Var) (ty : Ty) :
     (cell (f.find i).forest.nodes (f.find i).index).type = some ty ↔
     ∀ σ, Fits f.nodes σ → σ i = ty := by
@@ -89,10 +99,10 @@ theorem known_iff (f : Forest) (i : Var) (ty : Ty) :
       simp only [Forest.resolve,e, Option.getD_none] at one two
       cases one.trans two.symm
 
-private theorem raise_paths (f : Forest) (i : Var) : SamePaths f.nodes (f.raise i).nodes :=
+theorem raise_paths (f : Forest) (i : Var) : SamePaths f.nodes (f.raise i).nodes :=
   metadata (v := {(cell f.nodes i) with rank := (cell f.nodes i).rank+1}) rfl
 
-private theorem raise_types (f : Forest) (i j : Var) :
+theorem raise_types (f : Forest) (i j : Var) :
     (cell (f.raise i).nodes j).type = (cell f.nodes j).type := by
   simp only [Forest.raise,cell_put]
   split
@@ -102,7 +112,7 @@ private theorem raise_types (f : Forest) (i j : Var) :
 private theorem raise_preserves (f : Forest) (i : Var) : Preserves f (f.raise i) :=
   preserves_of_paths _ _ (size_put ..) (raise_paths f i) (raise_types f i)
 
-private theorem redirect_class (a : Fixed n i) (b : Fixed n j) (bound : i < n.size)
+theorem redirect_class (a : Fixed n i) (b : Fixed n j) (bound : i < n.size)
     (p : Path n r k) : Path (redirect n i j) (if r = i then j else r) k := by
   induction p with
   | root h =>
@@ -334,7 +344,7 @@ theorem Represents.typeOf (h : Represents s prior) (v : Var) (ty : Ty) :
 
 def annotates (t : Option Ty) (i : Var) (σ : Assignment) := ∀ ty, t = some ty → σ i = ty
 
-private theorem push_paths (f : Forest) (t : Option Ty) : SamePaths f.nodes (f.push t).nodes := by
+theorem push_paths (f : Forest) (t : Option Ty) : SamePaths f.nodes (f.push t).nodes := by
   apply sameParents
   intro j
   simp only [parent,Forest.push,cell_push]
@@ -476,15 +486,7 @@ theorem Represents.principal (h : Represents s prior) (σ : Assignment) :
     prior σ ↔ ∃ free, σ = s.forest.resolve free := by
   constructor
   · intro ok
-    let sat := (h.models σ).mpr ok
-    refine ⟨σ,?_⟩
-    funext i
-    let x := s.forest.find i
-    change σ i = (cell s.forest.nodes x.index).type.getD (σ x.index)
-    rw [sat.same x.trace.source]
-    cases e : (cell s.forest.nodes x.index).type with
-    | none => rfl
-    | some t => exact sat.typed x.trace.source.fixed e
+    exact ⟨σ,((h.models σ).mpr ok).resolve⟩
   · rintro ⟨free,rfl⟩
     exact (h.models _).mp (resolve_fits ..)
 

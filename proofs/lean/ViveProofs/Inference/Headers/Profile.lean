@@ -28,13 +28,13 @@ theorem prepared_tags (ok : prepare work env ext templates = .ok checker) : Tagg
   rw [env_]
   exact tag
 
-private theorem unambiguous_eq (h : Tagged q) (name : Token) :
+theorem unambiguous_eq (h : Tagged q) (name : Token) :
     Discovery.Unambiguous (schema q).language name = Discovery.Unambiguous (preparedLanguage q) name := by
   have tags : (preparedLanguage q).tags = (schema q).language.tags := h
   exact propext ⟨fun x => ⟨by rw [tags]; exact x.immediate, x.distinct⟩,
     fun x => ⟨by rw [← tags]; exact x.immediate, x.distinct⟩⟩
 
-private theorem clear_eq (tag : Tagged q) (σ : Assignment) :
+theorem clear_eq (tag : Tagged q) (σ : Assignment) :
     clear (schema q).language (Applies (schema q) (values q σ)) =
       clear (preparedLanguage q) (Discovery.Contract (preparedLanguage q) σ) := by
   rw [contract_eq]

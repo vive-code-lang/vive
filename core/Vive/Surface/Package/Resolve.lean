@@ -3,6 +3,7 @@ import Vive.Source.Targets
 import Vive.Surface.Lanes
 import Vive.Surface.Package.Interface
 import Vive.Surface.Types
+import Vive.Surface.Resolve.Parameters
 import Vive.Surface.Resolve.Rewrite
 
 namespace Vive.Surface.Package
@@ -201,12 +202,7 @@ def linkDeclaration (ctx : Names) (d : Decl) : Result Decl := do
     | .implements ns b => do
       let some entry := m.members[d.name.text]? | throw s!"{file}:{d.name.line}: no declaration for {d.name.text}"
       if ns.size != entry.params.size then failAt file d.name.toSite "S_ARITY" s!"{d.name.text} expects {entry.params.size} parameters"
-      let names := Std.HashMap.ofList ((entry.params.map (·.name.text)).zip ns).toList
-      let params ← (ns.zip entry.params).mapM fun (n,p) => do
-        let origin ← p.origin.mapM fun t => do
-          let some parent := names[t.text]? | failAt m.path t.toSite "S_RESOURCE" s!"unknown parent '{t.text}' in shared signature"
-          return parent
-        return {p with name := n, origin}
+      let params ← Resolve.renameParameters m.path entry.params ns
       pure {params, result := entry.result, effects := some entry.effects, exits := entry.exits, body := .statements b}
     | _ => return ← resolveTypeDecl ctx d
   linkFunction ctx d f

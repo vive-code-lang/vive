@@ -56,7 +56,7 @@ def read (scope : Scope) (sources : Units) (imported : ImportedTypes) (provider 
   let params := parameters scope present
   if sources.isEmpty then
     return ⟨none,← Ownership.Signatures.imported imported.env params⟩
-  let units ← resolveForwards (sources ++ supplement imported.units present) scope
+  let units ← resolveForwards (sources ++ supplement imported.units present) scope imported.env.signatures
   let checked ← Pipeline.checkUnits units imported.env provider publicNames (external imported.env units) (externalParams := params)
   if let some scheme := checked.checked.numericSchemes.find? (!·.calls.isEmpty) then
     failAt scheme.path scheme.decl.name.toSite "S_UNSUPPORTED" "package schemes cannot depend on helper procedures"
