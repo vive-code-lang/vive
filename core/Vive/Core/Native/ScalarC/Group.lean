@@ -24,8 +24,9 @@ private def Member.children (f : Member p texts) : List Key :=
     guard (!((p.findProc? name).any (·.decl.nativeLeaf.isSome)))
     return (name,site.symbol)
 
-def gather (p : Checked) (texts : List String) (name symbol : String) : Result (List (Member p texts)) := do
-  let get := member p texts
+def gather (p : Checked) (texts : List String) (name symbol : String)
+    (index : Worker.Index texts := DefinitionIndex.prepare Parser.parseWorker texts) : Result (List (Member p texts)) := do
+  let get := fun key => member p texts key index
   let keys ← reachableFromRoots [(name,symbol)] (fun k => (get k).map Member.children)
   keys.mapM get
 
@@ -101,9 +102,10 @@ structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) (no
   shifts : ∀ f ∈ members, SignedShift.Linked u.declarations f.worker.shifts
 
 def inspectUnitWith (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)
-    {e : Extra p u.definitions} (read : Reader e) :
+    {e : Extra p u.definitions} (read : Reader e)
+    (index : Worker.Index u.definitions := DefinitionIndex.prepare Parser.parseWorker u.definitions) :
     Result (Image p name symbol u notes e) := do
-  let members ← gather p u.definitions name symbol
+  let members ← gather p u.definitions name symbol index
   match h : members.find? (·.key == (name,symbol)) with
   | none => throw s!"missing root worker '{name}'"
   | some root =>

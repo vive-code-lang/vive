@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.DefinitionIndex
 import Vive.C.Scalar.Invocation
 import Vive.Core.Native.ScalarC
 import Vive.Core.Native.Transfers.Retention
@@ -33,11 +34,12 @@ structure Member (p : Checked) (texts : List String) where
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
 
-def member (p : Checked) (texts : List String) (key : Key) : Result (Member p texts) :=
-  match src : p.findProc? key.1, dst : Worker.locate key.2 texts with
-  | some q,some d =>
+def member (p : Checked) (texts : List String) (key : Key)
+    (index : Worker.Index texts := DefinitionIndex.prepare Parser.parseWorker texts) : Result (Member p texts) :=
+  match src : p.findProc? key.1, Worker.locateIndexed index key.2 with
+  | some q,some ⟨d,dst⟩ =>
     let pcs := Workers.positions q d.worker
-    if h : Entry q d.worker pcs then .ok ⟨key,q,src,d,by rw [Worker.resolve,dst]; rfl,pcs,h⟩
+    if h : Entry q d.worker pcs then .ok ⟨key,q,src,d,dst,pcs,h⟩
     else .error s!"{key.1}: unsupported scalar frame"
   | none,_ => .error s!"{key.1}: missing source worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"
