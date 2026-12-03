@@ -4,6 +4,7 @@ import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples
 import ViveProofs.Inference.Discovery.Replacement.Finish
 import ViveProofs.Inference.Headers.Decide
+import ViveProofs.Inference.Persistence.Admission
 import ViveProofs.Inference.Persistence.Published
 
 /-! Surface constraint generation for the scalar expression fragment of
@@ -45,7 +46,7 @@ import ViveProofs.Inference.Persistence.Published
     and binary operators, calls whose heads are independent of context,
     aliases, typed bindings, guards, loops and returns. A fallible launch
     introduces the worker result type and await reads that slot. A call can be a
-    procedure, record constructor, conversion or numeric template.
+    procedure, record constructor, conversion, numeric template or packed lane operation.
     `Discovery.pick_installed` derives the two omitted inputs of a
     helper returning `pick(flag,x)` from the fixed Bool parameter and
     the binder-valued result. The theorem permits recursion and
@@ -61,7 +62,11 @@ import ViveProofs.Inference.Persistence.Published
     requires an original private view slot, the exact prepared nominal
     and its consuming finalizer with a scalar Result. It describes a
     resource hole initially independent of the other slots. The
-    ordinary body checks follow this pass.
+    ordinary body checks follow this pass. `Persistence.contracts_iff`
+    characterizes the exact pre-body decision in terms of the specified
+    source answers. `Persistence.checkProgram_policy` ensures the
+    final ordinary signatures satisfy the private resource-view and
+    omitted scalar result policies, for all body forms.
 
     `Persistence.statements_keep` covers all successful statement
     traversals, including task scopes. Each model after the traversal
