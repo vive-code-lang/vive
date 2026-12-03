@@ -12,7 +12,7 @@ C validator share this same path.
 -/
 
 namespace Vive.Core.Reference.FloatingSequence
-open FrameOccupancy.Composition (Facts ScalarInputs scalarPlace refuses layout)
+open FrameOccupancy.Composition (Facts ScalarInputs scalarPlace layout)
 
 abbrev Action := Nat × ScalarInstr
 
@@ -22,13 +22,13 @@ inductive Path (q : CheckedProc) (rs : List Record) : Nat → Facts → List Act
   | done (site : q.code[pc]? = some (.ret true)) : Path q rs pc row []
   | step (site : q.code[pc]? = some (.step (.scalar dst op) yes no)) (fp : op.floating)
       (ready : ScalarInputs rs row op) (bound : dst < row.size)
-      (fail : refuses op → q.code[no]? = some (.ret false))
+      (fail : ScalarInstr.canTakeFailure op → q.code[no]? = some (.ret false))
       (next : Path q rs yes (row.set! dst (scalarPlace rs row op)) rest) :
       Path q rs pc row ((dst, op) :: rest)
 
 private def failEdge? (q : CheckedProc) (op : ScalarInstr) (no : Nat) :
-    Option (PLift (refuses op → q.code[no]? = some (.ret false))) :=
-  if ref : refuses op then
+    Option (PLift (ScalarInstr.canTakeFailure op → q.code[no]? = some (.ret false))) :=
+  if ref : ScalarInstr.canTakeFailure op then
     match q.code[no]? with
     | some (.ret false) => some ⟨fun _ => rfl⟩
     | _ => none
