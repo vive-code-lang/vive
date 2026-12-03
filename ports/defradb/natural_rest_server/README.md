@@ -1,22 +1,37 @@
 # Run the local DefraDB document service
 
-This is a bounded local document service, not the full DefraDB server. Build it, start it with a fresh directory, then use the Go client or the Python examples below to exercise the supported routes.
+`natural-rest-server` serves scalar collections over REST and GraphQL on IPv4 loopback. Start with the Python example to create a document, patch it and read it after restart. The server calls the checked [canonical document session](../bootstrap_typed_client/natural-documents.md) in process. For the integration with a pinned Rust DefraDB checkout, use the [port guide](../README.md).
 
 ## Build and start
 
-On Linux, build from the repository root with Lake and a C compiler. The service listens on IPv4 loopback. A new data directory starts with no collections.
+From the Vive root on Linux, use the [Core toolchain](../../../core/README.md), Clang, `ar` and Python 3.11 or newer. The build script creates its output directory. Keep the executable with its `http/` shared library. [Build script](build.sh)
 
 ```sh
-work=$(mktemp -d)
 (cd core && lake build nativeC)
-ports/defradb/natural_rest_server/build.sh "$PWD/core" "$work/build"
+src=ports/defradb/natural_rest_server
+work=$(mktemp -d)
+"$src/build.sh" "$PWD/core" "$work/build"
+python3 -B "$src/example.py" "$work/build"
+```
+
+The example starts and stops its own server on an ephemeral port with a temporary store. It prints the following document twice, once after patching John’s age and once after reopening. It also checks malformed JSON, GraphQL alias conflicts and a patch to a deleted document. [Example](example.py)
+
+```json
+{"_docID":"bae-03f1335f-0558-5c3d-8f5f-c688330cccc9","age":-25,"name":"John"}
+```
+
+To register collections interactively, start with an empty directory in the same shell.
+
+```sh
 mkdir "$work/database"
 "$work/build/natural-rest-server" --directory "$work/database" 0
 ```
 
+The executable prints `http://127.0.0.1:PORT`. Port `0` asks the OS to choose an available port. Stop with Ctrl-C. To reopen, repeat the launch command with the same directory and read the newly printed address. A directory collection owns `schema.graphql` and `documents.store`. For a fixed schema, launch `natural-rest-server SDL_FILE STORE PORT` with an existing schema file and a store path. [Server arguments](server.c) · [Directory registry](registry.c)
+
 ## Create a collection and document
 
-The service prints its loopback address. In a second shell, replace `PORT` below with the printed port and use the stock Go `defradb` client to register one collection and write a document. John’s returned DocID is stable for this schema and these values.
+In a second shell with the stock Go `defradb` CLI on `PATH`, replace `PORT` with the printed port. The following commands register Users, insert John and query his fields using aliases. The returned ID is deterministic for this schema and these values.
 
 ```sh
 client_root=$(mktemp -d)
@@ -32,53 +47,53 @@ doccli document delete --collection-name Users --docID "$doc"
 doccli document get --collection-name Users --show-deleted "$doc"
 ```
 
-Stop the service with Ctrl-C and run the same launch command to reopen the directory. Set `addr` to its newly printed host and port before reading the saved document. Each collection has a `schema.graphql` and a `documents.store`. A successful group is published in one directory rename and reopens with its original schema and documents. To start with a fixed schema instead, use `natural-rest-server SDL_FILE STORE TYPED_CLIENT PORT`.
+A successful PATCH waits for the durable result. The session distinguishes a missing document from a tombstone. The final GET includes the deleted document and its retained fields. After restarting the server, update `addr` and repeat the GET.
 
-The directory example registers Flags, then submits Users and Flags in one command. The existing Flags declaration makes the request fail and leaves Users unregistered. A retry registers Users and People together and returns their metadata in declaration order. The example writes to both collections, verifies them after restart and updates a saved Boolean. Run these examples from the build shell. [Directory example](directory_example.py) · [Configured document and error example](example.py)
-
-```sh
-python3 -B ports/defradb/natural_rest_server/directory_example.py "$work/build" "$(command -v defradb)"
-python3 -B ports/defradb/natural_rest_server/example.py "$work/build"
-```
-
-The stock `collection describe` command accepts the `CollectionID` and `VersionID` returned by schema registration. The IDs resolve after the directory reopens. An unknown collection ID returns an empty array. An unknown version ID reports that the version was not found.
+The initial Users collection ID and version ID are equal. Both selectors resolve after restart. An unknown collection ID yields an empty list. An unknown version ID reports a missing version.
 
 ```sh
-# The initial Users version above has the same collection and version ID.
 users_id=bafyreihsneodeja4lfer5puptim3lkwvketyckrmkhfpgxm67ch5wenjwq
 doccli collection describe --collection-id "$users_id"
 doccli collection describe --version-id "$users_id"
 ```
 
-The HTTP adapter keeps the checked canonical session in process. A valid PATCH sends one mutation and waits for its durable result. The session distinguishes an applied update, a missing document and a tombstone. The framed typed client uses the same checked transition and maps tombstones to its existing wire status.
-
 ## Request scope
 
-A schema POST accepts one or more independent scalar collection declarations. Each collection can have one or two nullable `String`, `Int` or `Boolean` fields. Document creation accepts a single JSON object or an array of objects. The service supports point reads, updates, deletes and retained reads with `show_deleted`. HTTP request entities are limited to 4,096 bytes.
+| Request | Supported behavior |
+| --- | --- |
+| `POST /api/v1/collections` | Register one or more independent SDL declarations. Each has one or two nullable `String`, `Int` or `Boolean` fields. A successful group publishes in one directory rename. |
+| `POST /api/v1/collections/NAME` | Create one JSON object or an array. IDs follow input order. A conflict returns HTTP 409 and leaves the whole batch unpublished. An empty array returns `[]`. |
+| `GET`, `PATCH`, `DELETE` on `/api/v1/collections/NAME/document/ID` | Read, update or retire one document by creation ID. `show_deleted` includes retained fields. |
+| `POST /api/v1/graphql` | Accept a JSON `query` selecting one collection. Select scalar fields, `_docID` and `_deleted`, with aliases for the collection and fields. |
 
-The stock `defradb client query` command sends a JSON request to `POST /api/v1/graphql`. Select one collection and its scalar fields, `_docID`, or `_deleted`. The collection and fields can have aliases. Supply `docID` to select one document or omit it to scan the collection. For example, `{Users(showDeleted:true){name _deleted}}` includes retained documents. A missing document returns an empty list.
+HTTP requests admit up to 4,096 body bytes. In GraphQL, supplying `docID` selects one document and omitting it scans the collection. A missing ID yields an empty list. `{Users(offset:2,limit:3){name}}` skips two visible rows and returns up to three. `{Users(showDeleted:true){name _deleted}}` includes retired rows in results and offset counting. Zero or null `limit` is unbounded. [HTTP limits](../natural_http/http.h) · [GraphQL handler](graphql.c)
 
-Use `offset` and `limit` to page through the visible rows. For example, `{Users(offset:2,limit:3){name}}` skips the first two documents and returns up to three. When `showDeleted:true` is set, the offset counts retained documents too. A zero or null limit leaves the number of results unbounded.
+## Check batch and directory recovery
 
-An array POST returns the document IDs in input order. The service validates every member before publishing the collection journal. If a member conflicts, the request returns HTTP 409 and none of the documents are created. An empty array returns `[]`.
-
-Run the batch example to submit a duplicate, retry with two distinct documents and read both after restarting the service.
+Run these scripts from the build shell. Each starts its own temporary service. The batch example confirms a duplicate leaves the journal byte-for-byte intact, then retries with John and Jane and reads both after restart. The registry example checks one physical owner per published collection. [Batch example](batch_example.py) · [Registry reopen](registry_group_reopen.py)
 
 ```sh
-python3 -B ports/defradb/natural_rest_server/batch_example.py "$work/build"
+python3 -B "$src/batch_example.py" "$work/build"
+python3 -B "$src/registry_group_reopen.py" "$work/build"
 ```
 
-Schema creation uses the display metadata returned by Go `a19570c8`. On Go `53f0e76a`, the Flags and Items schema-add bodies instead used numeric field-kind and CRDT enums and placed the `Fields` member earlier in the response object. The older stock CLI decoded both. Its other 86 of 88 responses in the Boolean workflow matched.
+With the Go CLI installed, run the [directory example](directory_example.py). It first requests Users and an already registered Flags collection in one group. The failure leaves Users unregistered. A retry with Users and People succeeds in declaration order. The script reopens the catalog, checks both ID selectors and updates a stored Boolean.
+
+```sh
+python3 -B "$src/directory_example.py" "$work/build" "$(command -v defradb)"
+```
+
+The schema display format follows Go `a19570c8`. In the recorded Boolean workflow, Go `53f0e76a` used numeric field-kind and CRDT enums and serialized `Fields` earlier in two schema-add responses. Its CLI decoded both formats and the other 86 of 88 responses matched. [Original comparison note](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/ports/defradb/natural_rest_server/README.md#request-scope)
 
 ## How GraphQL aliases are validated
 
-The wire decoder stores each field name as a slice of the encoded plan. The server lends its `point_plan` and `point_field` records to Surface, with Clang resolving their members against the server header. The field array is grouped by response name. One backward pass links each field to the end of its run of identical selections. [Decoder](../natural_graphql_point/plan_wire.vive) · [Member bindings](point_plan.members) · [Run lookup](../natural_graphql_point/plan_fields.vive)
+`{Users{z:name z:age}}` assigns two fields to the same response name, so validation reports a conflict. `{Users{z:name z:name}}` repeats the same selection, so each result emits `z` once.
 
-Two selections conflict when they give different source fields the same response name. The iterator visits groups in request order and uses the run links to find each conflicting pair. Alias validation makes O(n + k) name comparisons for n selections and k reported pairs. After validation succeeds, the row writer follows the same links to emit each response name once. [Conflict iterator](../natural_graphql_point/plan.vive) · [Validation](point_plan.c) · [Row writer](graphql.c)
+The decoder borrows field names from the encoded plan. The server lends `point_plan` and `point_field` records to Surface through member bindings resolved against the C header. Fields are grouped by response name. A backward pass links each field to the end of its run of identical selections. The iterator follows these links in request order to enumerate conflicting pairs. For `n` selections and `k` reported pairs, validation uses `O(n + k)` name comparisons. The row writer uses the same links to skip repeated selections. [Decoder](../natural_graphql_point/plan_wire.vive) · [Bindings](point_plan.members) · [Run lookup](../natural_graphql_point/plan_fields.vive) · [Conflict iterator](../natural_graphql_point/plan.vive) · [Validation](point_plan.c) · [Row writer](graphql.c)
 
 ## Run the parser regressions
 
-The syntax test checks nested failures, trailing input and exact output capacity. The value-span test checks token kinds, offsets and bounded inputs. Both accept a locally built shared library and use Python’s standard library. [Syntax regression](../natural_json/test_syntax_error.py) · [Value-span regression](../natural_json/test_value_span.py)
+In the build shell, link the generated syntax worker with the value-span worker. The first check covers nested errors, trailing input and bounded output. The second covers token kinds, offsets and scratch capacity. [Syntax regression](../natural_json/test_syntax_error.py) · [Value-span regression](../natural_json/test_value_span.py)
 
 ```sh
 VIVE_STDLIB="$PWD/core/std" core/.lake/build/bin/nativeC export \
@@ -91,33 +106,24 @@ python3 -B ports/defradb/natural_json/test_value_span.py "$work/parser_checks.so
 
 ## Check a GraphQL point plan while editing
 
-With `core/.lake/build/bin/nativeC` built, run the request parser, plan opener
-and validator on a fixed `Book { year: Int title: String }` collection. The
-probe checks field selection, source order within each alias group, whether
-names borrow their input bytes, and ordered conflict errors against an
-independent oracle. This check runs in process without starting a store.
+From the Vive root with `nativeC` built, compare the request parser, plan opener and validator with an independent oracle for `Book { year: Int title: String }`. The probe checks field selections, source order within alias groups, borrowed name bytes and ordered conflicts in process. Success reports `"qualified": true`.
 
 ```sh
-./dev consumer defradb plan --build /tmp/book-plan
+probe=$(mktemp -d)
+export VIVE_STDLIB="$PWD/core/std"
+./dev consumer defradb plan --build "$probe/reference"
 ```
 
-To compare revisions, run that command on the reference revision first and
-keep its build directory. After your edit, build the candidate into a separate
-directory. Supplying `--stock` compares both probes on the same requests,
-including document IDs, windows and validation failures. Add `--query
-'{Book{z:title a:year z:year}}'` to focus on one request.
+To compare revisions, keep that reference build and run the next command from the candidate checkout, using its built compiler and standard library. Add `--query '{Book{z:title a:year z:year}}'` to focus on one request.
 
 ```sh
-./dev consumer defradb plan --stock /tmp/book-plan --build /tmp/book-edit --capture /tmp/book-case
+export VIVE_STDLIB="$PWD/core/std"
+./dev consumer defradb plan --stock "$probe/reference" --build "$probe/edit" --capture "$probe/case"
 ```
 
-On a mismatch, the runner reports the first differing field and saves the
-request in `/tmp/book-case/case.json`. Reduce it by removing selections and
-aliases that preserve the discrepancy. Then rebuild and recheck just the
-smaller case after each edit. Cases captured against the independent oracle
-use the same commands with `--stock` omitted.
+A mismatch reports the first differing field and writes `case.json` under the capture directory. Reduce the case by removing selections and aliases that preserve the discrepancy, then recheck the reduced case after each edit. For a capture against the independent oracle, omit `--stock`.
 
 ```sh
-./dev replay /tmp/book-case --stock /tmp/book-plan --build /tmp/book-edit --reduce /tmp/book-small
-./dev consumer defradb plan --stock /tmp/book-plan --build /tmp/book-edit --case /tmp/book-small
+./dev replay "$probe/case" --stock "$probe/reference" --build "$probe/edit" --reduce "$probe/small"
+./dev consumer defradb plan --stock "$probe/reference" --build "$probe/edit" --case "$probe/small"
 ```

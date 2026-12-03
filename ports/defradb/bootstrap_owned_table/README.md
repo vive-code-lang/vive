@@ -1,41 +1,40 @@
 # A two-document table in checked Core
 
-Start here for the smallest owned document-table example. It demonstrates local ownership and persistence operations without a DefraDB query server. The table owns two document slots addressed by local handles 0 and 1. Each document owns a sequence of unsigned word fields. `table_insert` copies all fields from its caller's input. `table_get` borrows the selected record and returns a single field by position. An occupied slot, an unavailable handle, an absent field or allocation refusal takes the ordinary error exit.
+A `Table` holds up to two documents at local handles 0 and 1. Each document owns a sequence of unsigned words. `table_insert` copies that sequence, and `table_get` borrows a row and returns the word at a field position. The table lives in memory for the lifetime of its owner. For a registry with multiple collections, continue to [two owned collections](../bootstrap_collections/README.md). [Table implementation](table.vive)
 
-The witness uses one mutable input for both inserts. It overwrites the input to prepare the second document, overwrites it again after both inserts, then drops it. Four reads on the same live table recover the two distinct field pairs. The result is a four-bit mask in handle and field order. All four comparisons set the mask to 15.
+## Check that inserts survive input reuse
 
-From the Vive repository root, compile and run the witness.
+The witness fills both slots from one mutable input, overwriting it between writes and dropping it before reading either row. It compares all four stored fields with the original values. Each match sets one bit in handle and field order, so four matches give 15. [Witness](witness.vive)
+
+From the Vive root, use the [Core toolchain](../../../core/README.md) and a C compiler to compare reference execution with a native executable.
 
 ```sh
-cd core
-lake build nativeC
+(cd core && lake build nativeC)
+export VIVE_STDLIB="$PWD/core/std"
+native=core/.lake/build/bin/nativeC
+src=ports/defradb/bootstrap_owned_table
 out=$(mktemp -d)
-src=../ports/defradb/bootstrap_owned_table/witness.vive
-.lake/build/bin/nativeC reference "$src"
-.lake/build/bin/nativeC "$src" > "$out/table.c"
-cc -O2 -std=c11 -Iruntime "$out/table.c" -o "$out/table"
-test "$("$out/table")" = 15
+"$native" reference "$src/witness.vive"
+"$native" "$src/witness.vive" > "$out/witness.c"
+cc -std=c11 -O2 -Icore/runtime "$out/witness.c" -o "$out/witness"
+"$out/witness"
 ```
 
-For a distinct observable value, run `.lake/build/bin/nativeC reference "$src" observe 11 13 29 31 1 0`. It returns 29. Moving the first insert below the first two overwrites in `populated` makes the four-field run return 12. Both fields of the second row still match. [Table](table.vive) · [Witness](witness.vive)
-
-The formal plan's compiler at `0009ef0cde2ac11d1a592d683b34b492edc88784` also admits the fixed-width variant. Its checked word-frame `copy` transfers two words from each input into a separate region of a four-word backing allocation. With that compiler, run `nativeC reference /path/to/plan-frame.vive` and read the final word in the reported frame. [Plan-frame witness](plan-frame.vive)
-
-This scope covers one in-process collection, two assigned handles and word-valued fields. The formal bootstrap value grammar, full create/update/delete/list interface and database acceptance tests are separate milestones.
+The reference prints `{"status":"ok","result":15}` and the executable prints `15`. To inspect one field, run `"$native" reference "$src/witness.vive" observe 11 13 29 31 1 0` in the same shell. Handle 1, field 0 contains 29. If you move the first insert past the first two overwrites in `populated`, only the second row matches and the mask becomes 12.
 
 ## Point update, delete and reuse
 
-`table_update` checks that the handle is occupied, copies the replacement input into a new document, and only then takes the resident document. A refused copy leaves the resident untouched. A successful replacement occupies the same slot, and the sibling document remains readable. `table_delete` takes and drops one resident. Updating or deleting an absent handle returns the ordinary error exit. A later insert may reuse the freed handle. [Point operations](table.vive)
+Insert requires a vacant handle. Update and delete require an occupied one. Update copies the replacement before taking the resident document. If allocation fails, the original and its sibling remain readable. Delete drops one document and frees its handle for reuse. Unavailable handles and absent fields take the error exit.
 
-The point witness performs one complete history on one table. Its default inputs use handles 0 and 1. It captures the updated row's first field, deletes the row, checks four refused operations on vacant or out-of-range handles, inserts a replacement in the vacant slot, and reads the sibling and the reused slot before returning the captured value 71. The `point` entry can also read one selected handle and field at each stage. These are local handles and unsigned word values. [Point witness](point.vive)
+The point witness updates one row, saves its first field, deletes the row, exercises four refusals and reinserts at the vacant handle. In the same shell, run both probes. [Point witness](point.vive)
 
 ```sh
-cd core
-src=../ports/defradb/bootstrap_owned_table/point.vive
-.lake/build/bin/nativeC reference "$src"
-.lake/build/bin/nativeC reference "$src" point 0 0 1 1 11 29 71 73 89
-out=$(mktemp -d)
-.lake/build/bin/nativeC "$src" > "$out/point.c"
-cc -std=c11 -O2 -Iruntime "$out/point.c" -o "$out/point"
-"$out/point"
+"$native" reference "$src/point.vive"
+"$native" reference "$src/point.vive" point 0 0 1 1 11 29 71 73 89
 ```
+
+The default result is the saved word 71. The second invocation selects the updated row's second field, 73.
+
+## Inspect a fixed-width copy
+
+The frame witness copies two words per input into separate regions of one four-word allocation. Run `"$native" reference "$src/plan-frame.vive"` and read the last row’s `word`, which is 15. The earlier formal-plan experiment used compiler revision `0009ef0cde2ac11d1a592d683b34b492edc88784`. [Frame witness](plan-frame.vive)
