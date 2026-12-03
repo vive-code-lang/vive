@@ -65,6 +65,16 @@ private theorem separate (ok : ExclusiveReads g f op) (r : ReadMap)
   · simpa [ReadMap.operand,eq] using no
   exact free h mem exclusive
 
+private theorem ending_exclusive (yes : ending op) : ExclusiveReads g f op := by
+  right
+  intro h mem exclusive pair arg needed
+  unfold ending at yes
+  split at yes <;> try contradiction
+  all_goals
+    simp [Typing.Traversal.operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,
+      Typing.Traversal.recordSlot_run,Typing.Traversal.slots_run] at arg
+    first | cases arg; contradiction | obtain ⟨_,_,rfl⟩ := arg; contradiction
+
 structure Remapping (c : Check.Flow.Config) (g : Env) (pc : Nat) (f : Frame) (op : Op) (raw : Op) (r : ReadMap) : Prop where
   selected : r.operation raw = op
   slots : Ready f r.slot
@@ -77,14 +87,15 @@ theorem Homes.projection (homes : Homes (env p q.decl plan) q) (ok : FormedBody 
     (tracking : Tracking (env p q.decl plan) q.code)
     (made : Issued q c t) (links : Links p q c) (facts : Vacancies.PrincipalFacts (env p q.decl plan) q.code values)
     (active : t pc = some row) (fetch : q.code[pc]? = some (.step op y n)) :
-    ∃ raw r, c.code[pc]? = some (.step raw y n) ∧ Remapping c (env p q.decl plan) pc row.live op raw r := by
+    ∃ raw r, c.code[pc]? = some (.step raw y n) ∧ Remapping c (env p q.decl plan) pc (retire (env p q.decl plan) row.live op) op raw r := by
   let g := env p q.decl plan
   have formed := (ok.closed made links facts).1 pc row active
-  have bound := List.mem_range.mpr formed.1
+  have window := ok.ready formed fetch
+  have bound := List.mem_range.mpr formed.bound
   obtain ⟨raw,r,found,slots,words,eq⟩ := made.projection (homes.2 pc bound).1 fetch
-  have live (i) (test : Residence.live g q.code pc i) : Check.Flow.AccessFacts.Present row.live i true := by
+  have live (i) (test : Residence.live g q.code pc i) : Check.Flow.AccessFacts.Present (retire g row.live op) i true := by
     unfold Check.Flow.AccessFacts.Present
-    rw [Residence.resident ok made links facts active test]; rfl
+    rw [window.live (Residence.resident ok made links facts active test)]; rfl
   have free (i) (test : unlocked g q.code pc i) := Residence.unheld ok made links facts active test
   have homes_ (i) : r.slot i = i ∨ (!ticket op ∧ Residence.live g q.code pc (r.slot i) ∧ unlocked g q.code pc (r.slot i)) := by
     simpa only [readableSlot,movable,fetch,Bool.and_eq_true,and_assoc] using slots i
@@ -92,12 +103,16 @@ theorem Homes.projection (homes : Homes (env p q.decl plan) q) (ok : FormedBody 
   · intro i pop
     have saw := (homes.2 pc bound).2
     simp only [writable,fetch,←eq,Allocated.mutable_eq,pop,Option.all_some] at saw
-    exact Residence.available ok made links facts active saw
+    exact window.free formed.legal (Residence.available ok made links facts active saw)
   · intro fixed
     funext i
     exact (homes_ i).resolve_right (fun h => by simp [fixed] at h)
   intro src
-  refine ⟨?_,Placement.separate ok made links homes.1 facts active fetch⟩
+  refine ⟨?_,window.separate formed.legal (Placement.separate ok made links homes.1 facts active fetch)⟩
+  by_cases end_ : ending op
+  · exact ending_exclusive end_
+  have same : Stationary q.decl op := .inl (Bool.eq_false_iff.mpr end_)
+  rw [same.retired] at src ⊢
   rcases tracking with enabled | all
   · rw [←eq]
     exact separate (made.exclusiveReads enabled formed.width src) r (fun i => (homes_ i).imp_right (fun h => free _ h.2.2))

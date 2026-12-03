@@ -5,6 +5,7 @@ import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Family.Checked
+import ViveProofs.Parser.Family.Grammar.Sentence
 import ViveProofs.Parser.Family.Scope.Interface
 import ViveProofs.Parser.Family.Output.Source
 import ViveProofs.Parser.Family.Pass.Origin
@@ -126,6 +127,11 @@ entire consumed stream onto its maintained EBNF production under
 one per-edition schema. Every argument retains its lexical class,
 including the member of a qualified symbol. A scanned code reference
 consists of separate tokens before substitution.
+`Form.static` projects a complete selection header with an
+ordinary closing bracket. `static_sentence` derives the original
+single-line header syntax from the production scan and read.
+`static_capture` relates that derivation to the exact interval
+consumed while expanding a physical declaration.
 `signature_checked` and `application_checked` give located diagnostics
 for malformed inputs.
 `Family.Mode.selected_iff` identifies the last pair of selection
