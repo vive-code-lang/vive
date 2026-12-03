@@ -418,6 +418,13 @@ Prebuilt objects list their archive and calls without loop profiles.
 An imported body is available for inlining. The final machine code also
 depends on the C compiler and target flags.
 
+The [loop planner](../Vive/Compiler/Package/LoopBodies.lean) looks for
+shared helpers called on each iteration. Its budget counts instructions
+in the unit’s own non-cold procedures, including helpers without loops.
+It charges for the extra work a new body brings in. Importing it gives
+the C compiler more opportunities to optimize the loop. Editing that
+helper can then rebuild the caller’s object too.
+
 Use `--emit-dir DIR` with `build` to inspect generated C, the symbol index and byte-access remarks in `bounds.json`. `--profile dev` skips body imports and expensive Core passes and selects Clang `-O0`. Release uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. The [package planning code](../tools/packages/planning.py) tracks dependency changes, and the [compiler export study](../../benchmarks/studies/core/compiler_exports/README.md#independent-packages) describes the measured tradeoffs.
 
 For a driver or manifest change run `./dev check packages` from the repository root. The [integration fixtures](../tests/integration/packages) exercise source and archive consumers, public promises, native calls and rebuilds. The [dated compiler study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#packages-and-rebuilds) records timing and memory for its specific workloads.
