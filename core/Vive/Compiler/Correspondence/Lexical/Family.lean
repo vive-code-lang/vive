@@ -18,12 +18,13 @@ structure Family where
   members : List String
 
 def Definition.profile (d : Definition) (symbol : String) : Profile :=
-  ⟨symbol,d.body.arity,Borrowed.plain d.body.arity,d.body.result,Routes.empty,fun _ => true⟩
+  ⟨symbol,d.body.arity,Borrowed.plain d.body.arity,d.body.result,fun _ => true⟩
 
-def Family.imports (b : Family) (d : Definition) : Imports := fun name => do
-  let key ← d.target name
-  if key ∉ b.members then none else
-    return (← b.program key).profile (b.symbol key)
+def Family.imports (b : Family) (d : Definition) : Imports where
+  lookup := fun name => do
+    let key ← d.target name
+    if key ∉ b.members then none else
+      return (← b.program key).profile (b.symbol key)
 
 structure Member (b : Family) (key : String) where
   defn : Definition

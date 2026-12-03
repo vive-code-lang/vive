@@ -39,6 +39,11 @@ def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
     else "static inline "
   qualifier ++ e.signature suffix
 
+private def WorkerPlan.canSpecialize (w : WorkerPlan) : Bool :=
+  let d := w.proc.decl
+  d.nativeLeaf.isNone && !d.cold && !w.banked && !w.frames.privateBanks.contains d.name &&
+    !Parallel.hasGate w.proc && !CallPlacement.relocation w.proc && w.bodies.all (·.variant == .ordinary)
+
 /-- A single-use private body can inherit the caller's target without
     introducing another resolver or copying it into several call sites. -/
 private def cloneChildren (workers : List WorkerPlan) (root : String) : Std.HashSet String := Id.run do
@@ -56,9 +61,7 @@ private def cloneChildren (workers : List WorkerPlan) (root : String) : Std.Hash
         calls := name :: calls
     if let some (name,_) := d.callback then shared := shared.insert name
     if let some spec := d.byteMap then shared := shared.insert spec.mapper
-    if (d.name == root || d.isPrivate) && d.nativeLeaf.isNone && !d.cold &&
-        !w.banked && !w.frames.privateBanks.contains d.name && !Parallel.hasGate w.proc &&
-        !CallPlacement.relocation w.proc && w.bodies.all (·.variant == .ordinary) then
+    if (d.name == root || d.isPrivate) && w.canSpecialize then
       -- Loop versions can repeat one checked call at several native sites.
       edges := edges.insert d.name (if w.loops.offers.isEmpty then calls else [])
   if let some w := workers.head? then
@@ -86,6 +89,11 @@ def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot
     let inlineEntry := inlineRoot.filter fun root =>
       (root.name == name || children.contains name) && e.proc.decl.nativeLeaf.isNone &&
         (!root.clonesOnly || (!e.banked && !e.frames.privateBanks.contains name))
-    (e, e.prototype (outlined := CallPlacement.relocation e.proc) (inlineRoot := inlineEntry))
+    let signature := e.prototype (outlined := CallPlacement.relocation e.proc) (inlineRoot := inlineEntry)
+    -- A loop worker outside the inlined chain can survive as a baseline-only
+    -- function. Give its typed entry the same targets requested by the driver.
+    let dispatch := inlineRoot.any (·.clonesOnly) && inlineEntry.isNone &&
+      !e.loops.offers.isEmpty && e.canSpecialize && !e.debugInfo.any (·.stepping)
+    (e, if dispatch then HostABI.specialize signature else signature)
 
 end Vive.Core.Native

@@ -1,0 +1,82 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Layout.Calls.Arguments
+
+/-! A physical step either preserves a literal static table, copies
+    one complete remaining row, or inserts call delimiters in that
+    row. A named static family ends at its own row. -/
+namespace ViveProofs.Parser.Layout.Calls
+open Vive.Surface
+open Vive.Surface.Frame.Logical.Calls
+
+def Table (ts : Array Token) (i : Nat) :=
+  ts[i]!.text = "static" ∧ ts[i+1]!.text = "for" ∧
+    ((ts[i+2]?.map Token.text) = some "(" ∨ (ts[i+4]?.map Token.text) = some "[")
+
+theorem literal_iff : literal ts i = true ↔ Table ts i := by
+  unfold literal literalPrefix Table
+  cases ts[i+2]? <;> cases ts[i+4]? <;> simp [and_assoc]
+
+inductive Step (ts : Array Token) (i : Nat) : Nat → Option Insert → Prop where
+  | table (start : Table ts i) (extent : Run (ts.size-1) (beforeClose ts) i j) : Step ts i (j+1) none
+  | plain (no : ¬Table ts i) (extent : Run (ts.size-1) (sameLine ts i) (i+1) j)
+      (raw : ∀ ins, ¬Call ts i j ins) : Step ts i j none
+  | call (no : ¬Table ts i) (extent : Run (ts.size-1) (sameLine ts i) (i+1) j)
+      (call : Call ts i j ins) : Step ts i j (some ins)
+
+theorem Step.bounds (x : Step ts i j edit) (live : i+1 < ts.size) : i < j ∧ j ≤ ts.size := by
+  cases x with
+  | table _ r | plain _ r | call _ r => have := r.start; have := r.bound; omega
+
+theorem Step.valid (x : Step ts i j (some ins)) : Call ts i j ins := by cases x; assumption
+
+theorem Step.exists_ (ts : Array Token) (live : i+1 < ts.size) : ∃ j edit, Step ts i j edit := by
+  by_cases table : literal ts i
+  · exact ⟨_,_,.table (literal_iff.mp table) ((through_iff (by omega)).mp rfl)⟩
+  have no := mt literal_iff.mpr table
+  let j := through (ts.size-1) (sameLine ts i) (i+1)
+  have run : Run (ts.size-1) (sameLine ts i) (i+1) j := (through_iff (by omega)).mp rfl
+  have lo := run.start
+  have hi := run.bound
+  cases eq : inspect ts i j with
+  | none =>
+    refine ⟨_,_,.plain no run ?_⟩
+    intro ins call
+    have yes := (inspect_iff (by omega) (by omega)).mpr call
+    rw [eq] at yes
+    contradiction
+  | some ins => exact ⟨_,_,.call no run ((inspect_iff (by omega) (by omega)).mp eq)⟩
+
+theorem Step.advance (step : Step ts i j edit) (live : i+1 < ts.size) :
+    walk ts i copied acc = match edit with
+      | none => walk ts j copied acc
+      | some ins => walk ts j ins.stop (ins.write ts copied acc) := by
+  rw [walk,if_pos live]
+  cases step with
+  | table start run => rw [if_pos (literal_iff.mpr start),(through_iff (by omega)).mpr run]
+  | plain raw extent plain =>
+    have lo := extent.start
+    have hi := extent.bound
+    have no : inspect ts i j = none := by
+      cases eq : inspect ts i j with
+      | none => rfl
+      | some ins => exact (plain ins ((inspect_iff (by omega) (by omega)).mp eq)).elim
+    rw [if_neg (mt literal_iff.mp raw),(through_iff (by omega)).mpr extent]
+    simp only [no]
+  | call raw extent here =>
+    have lo := extent.start
+    have hi := extent.bound
+    rw [if_neg (mt literal_iff.mp raw),(through_iff (by omega)).mpr extent]
+    simp only [(inspect_iff (by omega) (by omega)).mpr here]
+
+/-- The named family spelling leaves the body at the next row ready
+    for call normalization, including when it contains a subscript. -/
+theorem named_family (word : ts[i]!.text = "static") (one : ts[i+2]?.map Token.text ≠ some "(")
+    (name : ts[i+4]?.map Token.text ≠ some "[") (row : Run (ts.size-1) (sameLine ts i) (i+1) j) :
+    Step ts i j none := by
+  refine .plain (by simp [Table,one,name]) row ?_
+  intro ins call
+  obtain ⟨h,target,valid,_⟩ := call.first.lead
+  have same : h = i := by simpa [Callee,permission,word] using target
+  simp [Target,same,word,reserved] at valid
+
+end ViveProofs.Parser.Layout.Calls

@@ -57,7 +57,7 @@ private theorem Added.more (add : Added g u d a) (h : Grows a b) : Added g u d b
   obtain ⟨r,hit,mem,req⟩ := add
   exact ⟨r,hit,h.2.2 _ mem,req.more h.2.1⟩
 
-private theorem indexing (names : Array Token) (s) :
+theorem collectNames_preserves (names : Array Token) (s) :
     let out := names.foldl (collectName ns owner u d r) s
     out.linked.units = s.linked.units ∧ out.forwards = s.forwards := by
   dsimp only
@@ -84,7 +84,7 @@ private theorem added {g : ModuleGraph} {u : UnitSource} (d : Decl) (a b : Local
   have finish (r) (fs) (made : rename g u d = .ok r) (before : Includes a.1.forwards fs)
       (request : alias r → (Names.collect g).qualifiedTypes ∧ r.name.text ∈ fs) :
       Grows a (row r fs,a.2.push r) ∧ Added g u d (row r fs,a.2.push r) := by
-    have keep : (row r fs).linked.units = a.1.linked.units ∧ (row r fs).forwards = fs := indexing _ _
+    have keep : (row r fs).linked.units = a.1.linked.units ∧ (row r fs).forwards = fs := collectNames_preserves _ _
     exact ⟨⟨keep.1.symm,keep.2.symm ▸ before,.push _⟩,r,made,by simp,
       fun f shape called => keep.2.symm ▸ request ((asked shape).symm ▸ called)⟩
   unfold collectDeclaration at run

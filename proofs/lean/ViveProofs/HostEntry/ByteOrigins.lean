@@ -12,7 +12,7 @@ open OctetLifetime (stock store Inventory)
 
 /-- The checks refer to the graph the public runner executes after
     specialization and assembly fallback. -/
-structure ByteEntry (p : Checked) (name : String) where
+structure ByteEntry [ByteOrigin.Measure] (p : Checked) (name : String) where
   graph : Checked
   proc : CheckedProc
   prep : Prepared p name graph proc
@@ -20,7 +20,7 @@ structure ByteEntry (p : Checked) (name : String) where
   workers : ProofReport.Workers graph name
   plan : ByteOrigin.Plan graph
 
-def certifyBytes (p : Checked) (name : String) : Result (ByteEntry p name) :=
+def certifyBytes [ByteOrigin.Measure] (p : Checked) (name : String) : Result (ByteEntry p name) :=
   match h : prepareHostEntry p name with
   | .error msg => .error msg
   | .ok e => do
@@ -31,7 +31,10 @@ def certifyBytes (p : Checked) (name : String) : Result (ByteEntry p name) :=
     let plan ← (ByteOrigin.certify e.program).mapError reprStr
     return ⟨_, _, Prepared.checked h, ⟨_, typed.property⟩, workers, plan.down⟩
 
-private theorem ByteEntry.input (c : ByteEntry p name) (forms : RecordForms p.records)
+def certifyPhysical (p : Checked) (name : String) : Result (@ByteEntry ByteOrigin.Measure.bytes p name) :=
+  @certifyBytes ByteOrigin.Measure.bytes p name
+
+private theorem ByteEntry.input [ByteOrigin.Measure] (c : ByteEntry p name) (forms : RecordForms p.records)
     (bound : Initial c.graph c.proc.decl xs args m) : FrameOccupancy.Composition.Inputs c.graph.records c.proc.decl args := by
   obtain ⟨_, typed⟩ := c.typing
   exact bound.typed (host_products (c.prep.forms forms)) typed c.prep.resolved
@@ -39,36 +42,45 @@ private theorem ByteEntry.input (c : ByteEntry p name) (forms : RecordForms p.re
 /-- Every selected read on a serial provider path has an occupied
     region and a fitting interval. `Session` retains the corresponding
     source and inventory of the entire caller stack. -/
-theorem ByteEntry.serial (c : ByteEntry p name) (forms : RecordForms p.records)
+theorem ByteEntry.serialSpans [ByteOrigin.Measure] (c : ByteEntry p name) (forms : RecordForms p.records)
+    (bound : Initial c.graph c.proc.decl xs args m) (replies : ByteOrigin.Replies c.graph oracle)
+    (ran : Provider.Prefix c.graph policy oracle c.proc args m before f ks n after) :
+    ByteOrigin.Spans c.graph f n ∧ ByteOrigin.Session c.graph (stock m) (ByteOrigin.Summary c.graph c.proc args) (stock m) f ks n := by
+  obtain ⟨typed, state⟩ := Execution.bytePrefix c.workers c.plan c.prep.resolved (c.input forms bound)
+    bound.measured bound.packed replies ran
+  exact ⟨state.spans (other := OctetLifetime.Counts.empty) typed, state⟩
+
+theorem ByteEntry.serial [ByteOrigin.Measure] (c : ByteEntry p name) (forms : RecordForms p.records)
     (bound : Initial c.graph c.proc.decl xs args m) (replies : ByteOrigin.Replies c.graph oracle)
     (ran : Provider.Prefix c.graph policy oracle c.proc args m before f ks n after) :
     ByteOrigin.Reads f n ∧ ByteOrigin.Session c.graph (stock m) (ByteOrigin.Summary c.graph c.proc args) (stock m) f ks n := by
-  obtain ⟨typed, state⟩ := Execution.bytePrefix c.workers c.plan c.prep.resolved (c.input forms bound)
-    bound.backing bound.packed replies ran
-  exact ⟨state.reads (other := OctetLifetime.Counts.empty) typed, state⟩
+  obtain ⟨spans, state⟩ := c.serialSpans forms bound replies ran
+  exact ⟨spans.reads, state⟩
 
 /-- The closed scheduler keeps the same region inventory across
     every choice of workers. `Snapshot.reads` applies at any focus. -/
-theorem ByteEntry.schedule {w : Scheduler.World} (c : ByteEntry p name) (forms : RecordForms p.records)
+theorem ByteEntry.schedule [ByteOrigin.Measure] {w : Scheduler.World} (c : ByteEntry p name) (forms : RecordForms p.records)
     (bound : Initial c.graph c.proc.decl xs args w.memory)
     (ran : Interleaving.Schedule.run c.graph cfg policy (Interleaving.Execution.start c.proc args banks) w ticks = .ok (t, v)) :
     ByteOrigin.Snapshot c.graph c.proc args w.memory t v.memory :=
-  Execution.byteSchedule c.workers c.plan c.prep.resolved (c.input forms bound) bound.backing bound.packed ran
+  Execution.byteSchedule c.workers c.plan c.prep.resolved (c.input forms bound) bound.measured bound.packed ran
 
-theorem ByteEntry.callable (c : ByteEntry p name) (forms : RecordForms p.records)
+theorem ByteEntry.callable [ByteOrigin.Measure] (c : ByteEntry p name) (forms : RecordForms p.records)
     (bound : Initial c.graph c.proc.decl xs args m)
     (run : Scheduler.callable c.graph c.proc args policy fuel m = .ok (stop, n)) :
     OctetLifetime.Outcome (ByteOrigin.Summary c.graph c.proc args) (stock m) n stop :=
-  Execution.byteCallable c.workers c.plan c.prep.resolved (c.input forms bound) bound.backing bound.packed run
+  Execution.byteCallable c.workers c.plan c.prep.resolved (c.input forms bound) bound.measured bound.packed run
 
 /-- Every surviving nested descriptor of an ordinary exit is
     within a literal or one particular emitted host input region. -/
-theorem Initial.returned (init : Initial g q.decl xs args m) (ret : ByteOrigin.Returned g q args out)
+theorem Initial.returned [ByteOrigin.Measure] (init : Initial g q.decl xs args m) (ret : ByteOrigin.Returned g q args out)
     (ix : i < q.decl.args.length) (has : Present out[i]! v) :
-    ByteOrigin.Literal g v ∨ ∃ j base, Supplied q.decl.args xs g.byteData.size j base ∧ Within base v := by
+    ByteOrigin.Literal g (ByteOrigin.span g q i v) ∨
+      ∃ j base, Supplied q.decl.args xs g.byteData.size j base ∧ Within base (ByteOrigin.span g q i v) := by
   rcases ret.source ix has with lit | ⟨j, base, seen, size⟩
   · exact .inl lit
-  · exact .inr ⟨j, base, (init.locations j).mp seen, size⟩
+  · rw [init.unit seen, ByteOrigin.extent_one] at size
+    exact .inr ⟨j, base, (init.locations j).mp seen, size⟩
 
 /-- At every prefix and on every exit, each original row occupies
     its original index with its original extent. -/
@@ -105,7 +117,7 @@ private theorem extents (seen : Reported g d stop n report regions) (init : Init
   rw [seen.external, dropAt]
   exact kept
 
-theorem ByteEntry.observed (c : ByteEntry p name) (forms : RecordForms p.records)
+theorem ByteEntry.observed [ByteOrigin.Measure] (c : ByteEntry p name) (forms : RecordForms p.records)
     (ran : runHostObserved p name xs fuel policy = .ok (report, regions)) : ByteReport xs report regions := by
   obtain ⟨args, m, stop, n, init, run, seen⟩ := c.prep.invokes.mp ran
   have summary := c.callable forms init run
@@ -128,11 +140,11 @@ theorem ByteReport.widths (result : ByteReport xs report regions) (ordinary : re
   · have none_ : ¬ i < regions.size := by rwa [result.count ordinary]
     simp [getElem?_neg regions i none_, getElem?_neg (emitted xs) i inside]
 
-theorem file_bytes (compiled : Vive.Compiler.fromFiles files = .ok p) (entry : ByteEntry p name)
+theorem file_bytes [ByteOrigin.Measure] (compiled : Vive.Compiler.fromFiles files = .ok p) (entry : ByteEntry p name)
     (ran : runHostObserved p name xs fuel policy = .ok (report, regions)) : ByteReport xs report regions :=
   entry.observed (Vive.Compiler.file_forms compiled) ran
 
-theorem source_bytes (compiled : Vive.Compiler.fromSource src = .ok p) (entry : ByteEntry p name)
+theorem source_bytes [ByteOrigin.Measure] (compiled : Vive.Compiler.fromSource src = .ok p) (entry : ByteEntry p name)
     (ran : runHostObserved p name xs fuel policy = .ok (report, regions)) : ByteReport xs report regions :=
   entry.observed (Vive.Compiler.source_forms compiled) ran
 

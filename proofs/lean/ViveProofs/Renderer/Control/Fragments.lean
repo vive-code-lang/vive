@@ -54,6 +54,12 @@ theorem body (layout : Layout) (f : Fragment) (store : Store) :
     rw [orient]
     exact congrFun (actions r f.body (fun s => some ⟨f.next,s.store⟩)) _
 
+theorem translated (eq : (Layout.mapped r).body f = (Layout.mapped id).body g) :
+    g.exec addr store helpers = (f.exec addr store helpers).map (Layout.mapped r).exit := by
+  have run_ := body (addr := addr) (helpers := helpers) (Layout.mapped r) f store
+  rw [eq,body] at run_
+  cases hit : g.exec addr store helpers <;> rw [hit] at run_ <;> exact run_
+
 theorem variables (h : Projection layout src dst) : dst.vars = src.vars := by
   rw [Worker.vars,Worker.vars,h.params,h.locals]
 

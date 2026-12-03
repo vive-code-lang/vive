@@ -28,7 +28,11 @@ private def positions (q : CheckedProc) (lines : Array Vive.Source.Line) : Posit
     let (name,instr) := Vive.Source.statement l.words
     if let some name := name then
       if let some i := actual then labels := labels.insert name i
-    unless instr.isEmpty do pc := pc+1
+    -- Frontend.appendParallel emits one gate and three call sites.
+    match instr with
+    | [] => pure ()
+    | "parallel" :: _ => pc := pc+4
+    | _ => pc := pc+1
   return ⟨result.push (physical pc),labels⟩
 
 /-- The suggested locations have no effect on the source interpretation.

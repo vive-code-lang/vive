@@ -14,23 +14,28 @@ private def observed (f : Driver) : Behavior := fun n xs m v s => ∃ log, f n x
 def responder (p : Program) (next : Driver) (d : Definition) (env : Roots) : Handler :=
   fun req args mem => do
     match req with
-    | .access name kind => return kind.apply (← env name) mem args
+    | .launch g n => return (Task.answer (p.grant g n),mem)
+    | .access name kind =>
+      if !d.decl.params.access name kind then none else return kind.apply (← env name) mem args
     | .procedure n ls =>
       let k ← d.resolve n
       let fn ← p k
+      unless d.decl.params.lends fn.decl.params ls do none
       let xs ← fn.decl.params.supply env ls args
       return (← next k xs mem).2
 
 private theorem responds {p : Program} : answers (p.responder next d env) e a b ↔ p.reply (observed next) d env e a b := by
   rcases e with ⟨req,args,val⟩
   cases req with
+  | launch g n => simp [answers,responder,reply,eq_comm]
   | access name kind =>
-    cases h : env name <;> simp [answers,responder,reply,h]
+    cases ok : d.decl.params.access name kind <;> cases h : env name <;> simp [answers,responder,reply,ok,h]
   | procedure name ls =>
     cases h : d.resolve name <;> simp [answers,responder,reply,h]
     rename_i key
     cases g : p key <;> simp [g]
     rename_i fn
+    cases h : d.decl.params.lends fn.decl.params ls <;> simp [h]
     cases t : fn.decl.params.supply env ls args <;> simp [t]
     rename_i xs
     cases k : next key xs a <;> simp [observed,k]
@@ -80,10 +85,10 @@ private theorem answer {p : Program} (src : p.reply p.eventually d env e a b) :
     stable (fun k => answers (p.responder (p.evaluate k) d env) e a b) := by
   rcases e with ⟨req,args,out⟩
   cases req with
-  | access n op => exact ⟨0,fun _ _ => responds.mpr src⟩
+  | launch _ _ | access _ _ => exact ⟨0,fun _ _ => responds.mpr src⟩
   | procedure n ls =>
-    obtain ⟨_,_,_,s,f,g,log,k,run⟩ := src
-    exact ⟨k,fun _ big => responds.mpr ⟨_,_,_,s,f,g,log,run _ big⟩⟩
+    obtain ⟨_,_,_,s,f,permit,g,log,k,run⟩ := src
+    exact ⟨k,fun _ big => responds.mpr ⟨_,_,_,s,f,permit,g,log,run _ big⟩⟩
 
 private theorem trace {p : Program} (tr : Region.Trace (p.reply p.eventually d env) mem log final) :
     stable (fun k => Region.Trace (answers (p.responder (p.evaluate k) d env)) mem log final) := by

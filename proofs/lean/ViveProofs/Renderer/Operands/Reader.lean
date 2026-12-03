@@ -42,7 +42,7 @@ theorem suffixed (ok : Stop p tail) : suffix (n+1) scope p x tail = some (x,tail
   | nil => rfl
   | cons t ts =>
     cases t with
-    | name | number | unsigned => rfl
+    | name | number | unsignedInt | unsigned => rfl
     | symbol op =>
       change (!(op == "?" && p ≤ 1) && !(infix? op).any (p ≤ ·.1)) = true at ok
       obtain ⟨notCond,last⟩ := Bool.and_eq_true_iff.mp ok
@@ -67,7 +67,7 @@ private theorem simple (valid : Valid name_) (free : scope.tables.lookup name_ =
   · simp [valid.ok,guard,free,scalar]
   all_goals intros; subst name_; exact bad (by decide)
 
-private theorem bare (after : Standalone ts) :
+theorem bare (after : Standalone ts) :
     head (n+1) scope (.name name_ :: ts) = primary scope (.name name_ :: ts) := by
   have par : ∀ rest, ts ≠ .symbol "(" :: rest := fun _ eq => after.1 (by rw [eq]; rfl)
   have idx : ∀ rest, ts ≠ .symbol "[" :: rest := fun _ eq => after.2 (by rw [eq]; rfl)
@@ -108,24 +108,32 @@ theorem cast (ty_ : CType.parse? spelling = some ty) (inner : head n scope ts = 
   rw [head,ty_,inner]
   rfl
 
-private theorem constant_no_helper (name : String) (literal : name = "UINT64_C" ∨ name = "INT64_C") :
+private theorem constant_no_helper (name : String) (literal : name = "UINT32_C" ∨ name = "UINT64_C" ∨ name = "INT64_C") :
     Vive.C.Scalar.WordHelper.Kind.parse? name = none := by
   have suffix (s p : String) : s.endsWith p ↔ List.IsSuffix p.toList s.toList := by
     rw [Text.endsWith_iff]
     exact exists_congr fun _ => eq_comm
   have shift : Vive.C.Scalar.SignedShift.width? name = none := by
     simp only [Vive.C.Scalar.SignedShift.width?,suffix]
-    rcases literal with rfl | rfl <;> decide
+    rcases literal with rfl | rfl | rfl <;> decide
   have packed : Vive.C.Scalar.Packed.parse? name = none := by
-    rcases literal with rfl | rfl <;> rfl
+    rcases literal with rfl | rfl | rfl <;> rfl
   unfold Vive.C.Scalar.WordHelper.Kind.parse?
   rw [shift,packed]
   rfl
 
+theorem constant32_head (i n : Nat) (ts : Tokens) :
+    head (n+1) scope (.name "UINT32_C" :: .symbol "(" :: .number i :: .symbol ")" :: ts) =
+      fields (.literal .u32 i) ts := by
+  rw [head,readCall,constant_no_helper _ (Or.inl rfl)]
+  · obtain ⟨names,tables,on⟩ := scope
+    cases on <;> change (fields (.literal .u32 i) ts >>= pure) = _ <;> exact bind_pure _
+  all_goals simp
+
 theorem constant_head (i n : Nat) (ts : Tokens) :
     head (n+1) scope (.name "UINT64_C" :: .symbol "(" :: .number i :: .symbol ")" :: ts) =
       fields (.literal .u64 i) ts := by
-  rw [head,readCall,constant_no_helper _ (Or.inl rfl)]
+  rw [head,readCall,constant_no_helper _ (.inr (.inl rfl))]
   · obtain ⟨names,tables,on⟩ := scope
     cases on <;> change (fields (.literal .u64 i) ts >>= pure) = _ <;> exact bind_pure _
   all_goals simp
@@ -147,7 +155,7 @@ theorem infixed (rule : infix? op = some (power,f)) (notCond : op ≠ "?") (avai
 theorem signed_head (i n : Nat) (ts : Tokens) :
     head (n+1) scope (.name "INT64_C" :: .symbol "(" :: .number i :: .symbol ")" :: ts) =
       fields (.literal .i64 i) ts := by
-  rw [head,readCall,constant_no_helper _ (Or.inr rfl)]
+  rw [head,readCall,constant_no_helper _ (.inr (.inr rfl))]
   · obtain ⟨names,tables,on⟩ := scope
     cases on <;> change (fields (.literal .i64 i) ts >>= pure) = _ <;> exact bind_pure _
   all_goals simp

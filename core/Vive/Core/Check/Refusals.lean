@@ -3,9 +3,10 @@ import Vive.Core.IR.Program
 
 namespace Vive.Core
 
-/-- Ordinary refusal edges before considering a known sparse vacancy. -/
-def Proc.mayRefuse (d : Proc) (withoutErr : String → Bool) (pc : Nat) : Op → Bool
-  | .joinStart => !d.body[pc]?.any (·.totalFork)
+/-- Ordinary refusal edges before considering a known sparse vacancy.
+    Serial dispatch can decline a launch under its execution policy.
+    A source total fork sends each result to the same worker. -/
+def Proc.mayRefuse (_ : Proc) (withoutErr : String → Bool) (_ : Nat) : Op → Bool
   | .call name _ _ [] => !withoutErr name
   | op => op.canTakeFailure
 

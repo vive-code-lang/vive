@@ -30,6 +30,16 @@ private theorem snapshot (h : Eval ((State.mk store vacant).lookup addr) prod .u
 
 private theorem value : Eval ((State.mk store (ready a b)).lookup addr) captured .uwide (amount a b) := rfl
 
+/-- The initializer retains both fields across any later changes to
+    the outer store. Its object stays live through both assignments. -/
+theorem initialized (lhs : WordVal ((State.enter [.uwide] store).lookup addr) x a)
+    (rhs : WordVal ((State.enter [.uwide] store).lookup addr) y b) :
+    ∃ locals, (∀ k, (Action.initializeConst 0 (WordProduct.full x y)).exec addr k (State.enter [.uwide] store) =
+        k ⟨store,locals⟩) ∧
+      ∀ (s : Store), WordVal ((State.mk s locals).lookup addr) (WordProduct.high captured) (upper a b) ∧
+        WordVal ((State.mk s locals).lookup addr) (WordProduct.low captured) (a*b) :=
+  ⟨ready a b,fun _ => snapshot (full lhs rhs),fun _ => ⟨high value,low value⟩⟩
+
 private theorem assign (live : Aligned w addr store s) (v : binding w i = some hi) (ty : hi.ty = .u64)
     (expr : WordVal ((State.mk store temps).lookup addr) prod a) :
     (Action.assign (.outer hi.place) prod).exec addr k ⟨store,temps⟩ =

@@ -31,6 +31,14 @@ proc mark_bits in src:bytes dst:mutbytes seed:word start:word ok = err =
   return ok
 end
 
+proc mark_pair in src:bytes dst:mutbytes seed:word start:word ok = err =
+  locals sum:word
+  call mark_columns src dst seed start ?
+  bytes.read sum dst 0 u64le ?
+  call mark_columns src dst sum start ?
+  return ok
+end
+
 private proc mark_columns in src:bytes dst:mutbytes seed:word start:word ok = err =
   locals bit:word x:word flag:word value:word acc:word
   set bit start

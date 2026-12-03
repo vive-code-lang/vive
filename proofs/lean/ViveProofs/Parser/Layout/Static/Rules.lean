@@ -1,0 +1,93 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Layout.Static.Header
+import ViveProofs.Parser.Layout.Static.Interval
+import ViveProofs.Parser.Layout.Template.Binding
+
+/-! Static directives transform one ordered stream. Enabled branches
+    remove the additional indentation of their first body row. Family
+    selections substitute each row, recursively expand its directives
+    and wrap the result in a lexical block at the directive's site. -/
+namespace ViveProofs.Parser.Layout.Static
+open Vive.Surface
+open Vive.Surface.Frame.Logical.Static (Level Region Directive scope)
+
+def HasStatic (ts : Array Token) := ∃ t ∈ ts.toList, t.text = "static"
+
+def At (ts : Array Token) (i : Nat) :=
+  ts[i]!.text = "static" ∧ (ts[i+1]!.text = "for" ∨ ts[i+1]!.text = "if")
+
+structure Selected (codes : Frame.Codes) (path : String) (ts : Array Token) (i : Nat)
+    (kind : Directive) (first : Nat) (body : Region) : Prop where
+  live : i+1 < ts.size
+  directive : At ts i
+  header : Header codes path ts i kind first
+  interval : Area ts ts[i]!.column first body
+
+theorem Selected.bounds (s : Selected codes path ts i kind first body) :
+    i < first ∧ first < body.stop ∧ body.stop < ts.size := ⟨s.header.progress,s.interval.bounds⟩
+
+def removed (ts : Array Token) (i : Nat) (levels : List Level) :=
+  ((scope ts i levels).head?.map Level.removed).getD 0
+
+def anchor (ts : Array Token) (i : Nat) (levels : List Level) :=
+  {ts[i]! with column := ts[i]!.column - removed ts i levels}
+
+def child (ts : Array Token) (i : Nat) (levels : List Level) (body : Region) :=
+  Level.mk ts[i]!.column (removed ts i levels + body.shift) :: scope ts i levels
+
+structure Pattern where
+  source : Array Token
+  marker : Token
+  anchor : Token
+  shift : Nat
+  names : Array String
+
+def pattern (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family) (first : Nat) (body : Region) : Pattern :=
+  ⟨ts.extract first body.stop,ts.back!,anchor ts i levels,body.shift + removed ts i levels,f.names⟩
+
+def Pattern.Binds (p : Pattern) (values : Array String) (out : Array Token) :=
+  Template.Instantiated p.names values p.shift p.source out
+
+def Pattern.block (p : Pattern) (ts : Array Token) :=
+  p.anchor.toSite.token "{" :: (ts.toList.dropLast ++ [p.anchor.toSite.token "}"])
+
+theorem Selected.smaller (s : Selected codes path ts i (.family f) first body)
+    (bind : (pattern ts i levels f first body).Binds values out) :
+    (out.push ts.back!).size < ts.size := by
+  have bound := Template.Instantiated.bound bind
+  change out.size ≤ (ts.extract first body.stop).size at bound
+  obtain ⟨head,cell,stop⟩ := s.bounds
+  rw [Array.size_extract,Nat.min_eq_left (by omega)] at bound
+  rw [Array.size_push]
+  omega
+
+mutual
+
+inductive Expansion (codes : Frame.Codes) (path : String) : Array Token → Array Token → Prop
+  | raw (quiet : ¬HasStatic ts) : Expansion codes path ts ts
+  | run (present : HasStatic ts) (walk : Walk codes path ts 0 [] out.toList) : Expansion codes path ts out
+
+inductive Walk (codes : Frame.Codes) (path : String) : Array Token → Nat → List Level → List Token → Prop
+  | done (last : ts.size ≤ i+1) : Walk codes path ts i levels [ts.back!]
+  | plain (live : i+1 < ts.size) (ordinary : ¬At ts i)
+      (tail : Walk codes path ts (i+1) (scope ts i levels) xs) :
+      Walk codes path ts i levels (anchor ts i levels :: xs)
+  | enabled (apply_ : Selected codes path ts i (.condition true) first body)
+      (tail : Walk codes path ts first (child ts i levels body) xs) :
+      Walk codes path ts i levels xs
+  | disabled (apply_ : Selected codes path ts i (.condition false) first body)
+      (tail : Walk codes path ts body.stop (scope ts i levels) xs) :
+      Walk codes path ts i levels xs
+  | family (apply_ : Selected codes path ts i (.family f) first body)
+      (copies : Copies codes path (pattern ts i levels f first body) f.rows.toList chunks)
+      (tail : Walk codes path ts body.stop (scope ts i levels) xs) :
+      Walk codes path ts i levels (chunks ++ xs)
+
+inductive Copies (codes : Frame.Codes) (path : String) : Pattern → List (Array String) → List Token → Prop
+  | nil : Copies codes path p [] []
+  | cons (bind : p.Binds row bound) (nested : Expansion codes path (bound.push p.marker) body)
+      (more : Copies codes path p rest tail) :
+      Copies codes path p (row :: rest) (p.block body ++ tail)
+end
+
+end ViveProofs.Parser.Layout.Static

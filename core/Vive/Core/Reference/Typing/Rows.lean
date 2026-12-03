@@ -95,6 +95,11 @@ theorem stored_kind (shape : Layout) : (Fact.store shape).kind = some shape := b
 theorem data_fits : (Fact.data shape).fits shape := .inr rfl
 
 
+def Derived [Resources] (g : Env) (f : Frame) (rule : Option Edges) :=
+  ∃ edges, rule = some edges ∧ Describes g f edges.yes
+
+@[simp] theorem derived_some : Derived g f (some e) ↔ Describes g f e.yes := by simp [Derived]
+
 def Published [Resources] (rs : List Record) (slots : Slots) (check : Option Edges) :=
   ∀ edges, check = some edges → Matches rs #[] edges.yes slots
 

@@ -52,9 +52,9 @@ theorem cast_bits {get : Lookup} (e : Eval get expr t v) (bits : intWord v = int
     rw [← decode_encode, bits, decode_exact _ _ hn]
   simpa only [eq] using eval_cast e (.fixed r)
 
-theorem Encodes.operand (live : Encodes h addr store slots) (src : h.arg x = some expr)
-    (get : readInteger slots x = .ok (intWord n)) (hn : InRange r n) :
-    Eval ((initial store out).lookup addr) (.cast (.fixed r) expr) (.fixed r) n := by
+theorem Encodes.operandIn (live : Encodes h addr store slots) (src : h.arg x = some expr)
+    (get : readInteger slots x = .ok (intWord n)) (hn : InRange r n) (locals : List CType) :
+    Eval ((State.enter locals store).lookup addr) (.cast (.fixed r) expr) (.fixed r) n := by
   cases x with
   | lit w =>
     cases Option.some.inj src
@@ -63,12 +63,17 @@ theorem Encodes.operand (live : Encodes h addr store slots) (src : h.arg x = som
     exact Except.ok.inj get
   | reg i =>
     obtain ⟨p,ty,v,writable,place,cell,enc⟩ := live i _ get
-    have read : Eval ((initial store out).lookup addr) (.load (.outer p)) ty v := by
+    have read : Eval ((State.enter locals store).lookup addr) (.load (.outer p)) ty v := by
       simp [Eval, Expr.eval, State.lookup, initial, State.enter, cell]
     cases wide : h.widen i <;> simp [ScalarC.Homes.arg, place, wide] at src <;> subst expr
     · exact cast_bits read enc hn
     · refine cast_bits (eval_cast read .u64) ?_ hn
       rwa [u64_convert, intWord_nat]
+
+theorem Encodes.operand (live : Encodes h addr store slots) (src : h.arg x = some expr)
+    (get : readInteger slots x = .ok (intWord n)) (hn : InRange r n) :
+    Eval ((initial store out).lookup addr) (.cast (.fixed r) expr) (.fixed r) n :=
+  live.operandIn src get hn [.fixed out]
 
 theorem Encodes.reads (live : Encodes h addr store slots) (hargs : h.operands x y dst = some args)
     (writes : Writable store addr args.dst op.dst.rep) (inputs : IntegerInputs slots op x y a b) :
@@ -76,9 +81,9 @@ theorem Encodes.reads (live : Encodes h addr store slots) (hargs : h.operands x 
   obtain ⟨x,y,_⟩ := operands hargs
   exact ⟨live.operand x inputs.left inputs.ha, live.operand y inputs.right inputs.hb,writes⟩
 
-theorem Encodes.write (live : Encodes h addr store slots) (home : h.place dst = some out)
-    (apart : Apart h addr slots dst out) (fit : InRange d.rep n) :
-    Encodes h addr (written store addr out d.rep n) (slots.set! dst (some (integerValue d (intWord n)))) := by
+theorem Encodes.writeType (live : Encodes h addr store slots) (home : h.place dst = some out)
+    (apart : Apart h addr slots dst out) (fit : InRange d.rep n) (ty : CType) :
+    Encodes h addr (put store (addr out) ⟨ty,some n,true⟩) (slots.set! dst (some (integerValue d (intWord n)))) := by
   intro i w read
   by_cases same : i = dst
   · subst i
@@ -88,9 +93,14 @@ theorem Encodes.write (live : Encodes h addr store slots) (home : h.place dst = 
       · simp [readInteger,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,lt,bind,Except.bind] at read
     have eq := read_stored (i := dst) (slots := slots.set! dst (some (integerValue d (intWord n)))) fit
       (by simp [Array.set!_eq_setIfInBounds,inside])
-    exact ⟨out,.fixed d.rep,n,true,home,by simp [written,put],Except.ok.inj (eq.symm.trans read)⟩
+    exact ⟨out,ty,n,true,home,by simp [put],Except.ok.inj (eq.symm.trans read)⟩
   · simp only [readInteger,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne (Ne.symm same)] at read
     obtain ⟨p,ty,v,writable,loc,found,bits⟩ := live i w read
-    exact ⟨p,ty,v,writable,loc,by simpa [written,put,apart i w p read same loc] using found,bits⟩
+    exact ⟨p,ty,v,writable,loc,by simpa [put,apart i w p read same loc] using found,bits⟩
+
+theorem Encodes.write (live : Encodes h addr store slots) (home : h.place dst = some out)
+    (apart : Apart h addr slots dst out) (fit : InRange d.rep n) :
+    Encodes h addr (written store addr out d.rep n) (slots.set! dst (some (integerValue d (intWord n)))) :=
+  live.writeType home apart fit (.fixed d.rep)
 
 end ViveProofs.Renderer

@@ -305,7 +305,8 @@ private theorem Agrees.sourceCall {pc : Nat} (h : Agrees rename names a b)
       rename_i exclude
       exact (exclude _ _ _ _ _ _ rfl).elim
 
-private theorem provider_back (valid : Valid p q rename names)
+/-- Transfer a single provider step from the linked graph to its original frame. -/
+theorem provider_back (valid : Valid p q rename names)
     (cur : Frames rename names f g) (saved : Saves rename names ks ls)
     (ran : Provider.Step q policy oracle g ls mem state right final) :
     ∃ left, Provider.Step p policy oracle f ks mem state left final ∧

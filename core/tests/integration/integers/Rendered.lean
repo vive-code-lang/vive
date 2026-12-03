@@ -287,7 +287,8 @@ def main : IO Unit := do
   let mut workers := 0
   for q in graph.procs do
     let l ← IO.ofExcept (Lowering.prepare graph q.decl.name "" false)
-    if ["update","unsigned","quotient","remainder","shift","magnitude","negative","same_on_overflow"].contains q.decl.name then
+    if ["update","wrapping","signed_less","flags_differ","unsigned","quotient","remainder","shift","magnitude",
+      "negative","same_on_overflow"].contains q.decl.name then
       let v ← IO.ofExcept (ScalarC.verify graph l q.decl.name)
       workers := workers + 1
       if q.decl.name == "update" then
@@ -297,6 +298,18 @@ def main : IO Unit := do
         let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
         if (ScalarC.Workers.certify v.image.proc parsed).isOk then
           throw (IO.userError "validated a worker with an incorrect refusal exit")
+      if q.decl.name == "signed_less" then
+        worker v.image (-32768) 32767 (some 1)
+        worker v.image 32767 (-32768) (some 0)
+      if q.decl.name == "flags_differ" then
+        worker v.image 1 1 (some 0)
+        worker v.image 0 1 (some 1)
+      if q.decl.name == "wrapping" then
+        worker v.image 65535 65535 (some 1)
+        let wrong := v.image.definition.text.replace "(uint64_t)" ""
+        let some parsed := Parser.parseWorker wrong | throw (IO.userError "missing narrow multiply")
+        if (ScalarC.Workers.certify v.image.proc parsed).isOk then
+          throw (IO.userError "validated a wrapping multiply with signed integer promotions")
       if q.decl.name == "same_on_overflow" then worker v.image 125 3 (some 125)
     for frame in l.workerFrames do
       let e := l.emitter frame

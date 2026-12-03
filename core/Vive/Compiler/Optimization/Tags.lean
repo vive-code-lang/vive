@@ -61,10 +61,10 @@ def tracker : Flow.Tracker Tag where
     unfold means at *
     rw [match_ _ use]
     exact known
-  capture := fun size _ op _ => capture size op
+  capture := fun size _ op _ => (capture size op).toList
   captured := by
     intro _ _ _ _ _ _ _ ran _ hit
-    obtain ⟨i,found,smaller⟩ := Option.bind_eq_some.mp hit
+    obtain ⟨i,found,smaller⟩ := Option.bind_eq_some.mp (Option.mem_toList.mp hit)
     split at smaller <;> try contradiction
     rename_i inside
     cases smaller

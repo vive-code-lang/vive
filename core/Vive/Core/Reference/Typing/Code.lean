@@ -58,8 +58,8 @@ theorem Monomorphic.instantiated (mono : Monomorphic p) (typed : WellTyped p roo
   rw [mono _ (found hit)] at arity
   exact List.eq_nil_of_length_eq_zero arity
 
-theorem MethodArity.dispatch (methods : MethodArity p) (typed : WellTyped p root n) (concrete : Instantiated p root n)
-    (admit : policy.admitParallel) : Dispatch p root n policy := by
+theorem MethodArity.dispatch (methods : MethodArity p) (typed : WellTyped p root n) (concrete : Instantiated p root n) :
+    Dispatch p root n := by
   constructor
   · intro q pc name ts xs ws y z target reach fetch lookup ordinary
     obtain ⟨q, found_, length⟩ := call_arity typed reach.reached fetch
@@ -71,10 +71,9 @@ theorem MethodArity.dispatch (methods : MethodArity p) (typed : WellTyped p root
     · simp [body, local_, method]
     · have used := methods _ (found lookup) local_ method
       simp [nil] at used
-  · exact fun _ _ _ => .inl admit
 
-theorem Lowered.dispatch (h : Lowered p) (typed : WellTyped p root n) (admit : policy.admitParallel) :
-    Dispatch p root n policy := h.methods.dispatch typed (h.mono.instantiated typed) admit
+theorem Lowered.dispatch (h : Lowered p) (typed : WellTyped p root n) :
+    Dispatch p root n := h.methods.dispatch typed (h.mono.instantiated typed)
 
 theorem unscheduled_op {pc : Nat} (ordinary : Unscheduled p) (member : q ∈ p.procs)
     (site : q.code[pc]? = some (.step op y z)) (prepared : KeyLower.keyOperand? (.step op y z) = none) :

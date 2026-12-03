@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Slices
+import Vive.Compiler.Correspondence.Lexical.PartOrder
 
 /-! Moving a word or descriptor transfers its symbolic contents.
     Dropping one of these non-owning values clears its place without
@@ -25,7 +25,8 @@ private def carriage (s : State) (i : Nat) :
       · exact ⟨_,held_live loc,rfl,fun m => by simp [release]⟩
       · obtain ⟨v,known,kind,seen⟩ := loc
         exact ⟨_,held_live seen,⟨v,known,kind,rfl⟩,fun m => by cases v <;> simp [Borrow.encode,release]⟩
-      · obtain ⟨p,v,known,sel,seen⟩ := loc
+      all_goals
+        obtain ⟨p,v,known,sel,seen⟩ := loc
         exact ⟨_,held_live seen,⟨p,v,known,sel,rfl⟩,fun m => by simp [release]⟩⟩
   throw "expected a live, non-owning place"
 
@@ -56,6 +57,7 @@ def drop (at_ : q.code[pc]? = some (.step (.drop src) yes no)) : Result (Move q 
 
 def through (q : CheckedProc) (pc : Nat) (s : State) (bounds : Terms) : Result (Move q pc s) :=
   match h : q.code[pc]? with
+  | some (.step (.cmp .le ..) ..) => if s.sizes.isEmpty then compare h else Subregion.compare h
   | some (.step (.openSpan ..) ..) => openSpan bounds h
   | some (.step (.move ..) ..) => transfer h
   | some (.step (.drop ..) ..) => drop h

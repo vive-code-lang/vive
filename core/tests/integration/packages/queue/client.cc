@@ -8,6 +8,7 @@ int main(int argc, char **) {
     for (unsigned i = 0; i < 17; ++i)
         assert(vive_queue(queue.get(), 1, i, &value));
     assert(vive_reserve(queue.get(), 2) == (argc == 2));
+    assert(!vive_reserve(queue.get(), UINT64_MAX));
     for (unsigned i = 0; i < 17; ++i)
         assert(vive_pop(queue.get(), &value) && value == i);
     assert(!vive_pop(queue.get(), &value) && value == 16);

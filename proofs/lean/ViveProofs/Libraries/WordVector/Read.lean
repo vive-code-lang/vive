@@ -5,6 +5,7 @@ import Vive.Core.Reference.Library.WordVector.Read.Reader
 /-! S-LIBRARY-023 through S-LIBRARY-027. The concrete read providers
     and the ordinary Surface search retain the immutable vector. -/
 namespace ViveProofs.Libraries.WordVector
+variable {s : Supplied.Snapshot}
 open Vive.Core Reference Library.WordVector
 
 def readContract (q : Read.Query) : Contract where

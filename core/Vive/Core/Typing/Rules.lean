@@ -112,7 +112,11 @@ def Recorded (g : Env) (q : CheckedProc) (pc : Nat) (s : Point) : Prop :=
     q.occupiedAt pc i = occupied held ∧
     (i ∈ q.unwindAt pc ↔ (g.ty i).owns ∧ (occupied held ∨ (held matches .partitioned _ true)))
 
-instance : Decidable (Recorded g q pc s) := by unfold Recorded; infer_instance
+instance : Decidable (Recorded g q pc s) := by
+  unfold Recorded CheckedProc.occupiedAt
+  generalize q.unwindAt pc = unwind
+  generalize q.occupancy[pc]? = mask
+  repeat' first | exact decideIndexed s.frame _ | refine @instDecidableAnd _ _ inferInstance ?_
 
 def advance (g : Env) (s : Point) (op : Op) (ok : Bool) : Point :=
   ⟨result g (retire g s.frame op) op ok, (VacantSuffix.effect s.vacancy ok op g.plan).join⟩

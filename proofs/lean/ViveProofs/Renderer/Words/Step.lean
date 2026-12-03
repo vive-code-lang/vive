@@ -24,7 +24,7 @@ private theorem branch (h : Test ((State.enter [] store).lookup addr) c b) :
   rw [Fragment.exec_specified, execute_cons, branch_exec h]
   cases b <;> rfl
 
-private theorem decided_edge (plan : ScalarC.Workers.Bounds q) (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
+theorem decided_edge (plan : ScalarC.Workers.Bounds q) (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
     (decided : ScalarC.Workers.decided plan pc f x y yes no = some dst)
     (left : readArg slots x = .ok a) (right : readArg slots y = .ok b) :
     (if f.eval a b then yes else no) = dst := by

@@ -66,12 +66,12 @@ theorem parameter_inputLaw {d : Proc} {slot : Slot} :
     InputLaw rs (callBoundary d) (parameter slot) ↔ InputLaw rs d slot := by
   constructor
   · intro h
-    refine ⟨h.retained,?_,h.product⟩
+    refine ⟨h.retained,?_,h.product,h.bare⟩
     have roots := h.names
     rw [boundary_args,boundary_arg_names] at roots
     exact roots
   intro h
-  refine ⟨h.retained,?_,h.product⟩
+  refine ⟨h.retained,?_,h.product,h.bare⟩
   rw [boundary_args,boundary_arg_names]
   exact h.names
 
@@ -83,6 +83,32 @@ private theorem boundary_formalRoots (d : Proc) (s : Slot) :
   unfold formalRoots
   rw [boundary_args,boundary_arg_names]
   rfl
+
+private theorem exists_map {xs : List α} {f : α → β} {p : β → Prop} :
+    (∃ t ∈ xs.map f, p t) ↔ ∃ t ∈ xs, p (f t) := by
+  constructor
+  · rintro ⟨t,hit,ok⟩
+    obtain ⟨s,mem,rfl⟩ := List.mem_map.mp hit
+    exact ⟨s,mem,ok⟩
+  · rintro ⟨t,hit,ok⟩
+    exact ⟨_,List.mem_map_of_mem hit,ok⟩
+
+theorem boundary_formal (d : Proc) (slot : Slot) :
+    Formal g f (callBoundary d) args i (parameter slot) ↔ Formal g f d args i slot := by
+  unfold Formal
+  rw [boundary_formalRoots,boundary_args,List.zip_map_right]
+  have same : ChildLoans.callWindows? g.caller (callBoundary d) args = ChildLoans.callWindows? g.caller d args := rfl
+  simp only [same,exists_map]
+  rfl
+
+def Actuals (g : Env) (s : Typing.Frame) (d : Proc) (args : List Nat) :=
+  ∀ pair ∈ args.zip d.args, Formal g s d args pair.1 pair.2
+
+theorem boundary_actuals (d : Proc) : Actuals g s (callBoundary d) args ↔ Actuals g s d args := by
+  simp only [Actuals,boundary_args,List.zip_map_right,List.forall_mem_map,Prod.map,id_eq,boundary_formal]
+
+theorem actuals_eq (same : callBoundary a = callBoundary b) : Actuals g s a args ↔ Actuals g s b args := by
+  rw [←boundary_actuals a,←boundary_actuals b,same]
 
 theorem boundary_capture (d : Proc) (slot : Slot) :
     capture g (callBoundary d) args i (parameter slot) ok = capture g d args i slot ok := by
@@ -101,8 +127,8 @@ theorem callFrame_eq (same : callBoundary raw = callBoundary target) :
 
 private theorem translated (records : Check.SameLookup rs ts) (h : Described rs d) : Described ts d := by
   intro s mem
-  obtain ⟨borrow,names,product⟩ := h s mem
-  exact ⟨borrow,names,fun nil => product ((records.roots s.ty).trans nil)⟩
+  obtain ⟨borrow,names,product,bare⟩ := h s mem
+  exact ⟨borrow,names,fun nil => product ((records.roots s.ty).trans nil),fun nil => bare ((records.roots s.ty).trans nil)⟩
 
 theorem Origin.Produces.described {o : Origin} (h : o.Produces program concrete exclude p) (mem : q ∈ p.procs) :
     Described p.records q.decl := by

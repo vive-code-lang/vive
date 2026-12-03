@@ -27,7 +27,7 @@ private theorem prior (n : Nat) (bound : n ≤ d.body.size)
     (ok : Instructions.prior (Preparation.step p scope methods d names) d.body
       (Preparation.initial d) n = .ok (last,starts)) : Ready d last := by
   induction n generalizing last starts with
-  | zero => cases ok; exact ⟨All.empty,All.empty,All.empty⟩
+  | zero => cases ok; exact ⟨All.empty,All.empty,All.empty,.empty⟩
   | succ i ih =>
     rw [Instructions.prior_next] at ok
     obtain ⟨⟨b,xs⟩,ready,one⟩ := Result.bind_ok ok
@@ -43,17 +43,26 @@ private theorem lines (ok : prepareLines p scope methods d names = .ok (last,sta
   rw [Preparation.read_eq, Instructions.fold_eq] at ok
   exact prior _ (Nat.le_refl _) ok
 
-theorem prepared (ok : prepare p scope methods d names = .ok built) : Carries d built.decl := by
+private theorem checked (ok : prepare p scope methods d names = .ok built) :
+    Carries d built.decl ∧ CallsOnly built.calls := by
   unfold prepare at ok
   split at ok
   · obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     obtain ⟨⟨b,index⟩,mapped,ok⟩ := Result.bind_ok ok
-    obtain ⟨_,found,literals_⟩ := lines mapped
+    obtain ⟨_,found,literals_,table⟩ := lines mapped
     dsimp only at ok
     split at ok <;> try contradiction
     simp only [pure_bind] at ok
     cases Except.ok.inj ok
-    exact ⟨rfl,normalized _ (All.append.mpr ⟨literals_,found⟩)⟩
-  · cases Except.ok.inj ok; exact Carries.refl d
+    exact ⟨⟨rfl,normalized _ (All.append.mpr ⟨literals_,found⟩)⟩,table⟩
+  · cases Except.ok.inj ok; exact ⟨.refl d,.empty⟩
+
+theorem prepared (ok : prepare p scope methods d names = .ok built) : Carries d built.decl := (checked ok).1
+
+theorem invocation (ok : prepare p scope methods d names = .ok built) (hit : built.callAt pc = some (op,edges)) :
+    IsCall op := by
+  unfold Body.callAt at hit
+  split at hit <;> try contradiction
+  exact (checked ok).2 _ _ hit
 
 end ViveProofs.Diagnostics.SourceRows

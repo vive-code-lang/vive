@@ -84,6 +84,8 @@ theorem decimal_iff : decimal cs = some n ↔ Numeral n cs := by
 
 inductive Ending (n : Nat) : List Char → Token → List Char → Prop
   | plain (last : NumberEnd tail) : Ending n tail (.number n) tail
+  | unsignedSmall (last : NumberEnd tail) : Ending n ('u'::tail) (.unsignedInt n) tail
+  | unsignedCapital (last : NumberEnd tail) : Ending n ('U'::tail) (.unsignedInt n) tail
   | unsignedLong (last : NumberEnd tail) : Ending n ('U'::'L'::tail) (.unsigned n) tail
   | unsignedLongLong (last : NumberEnd tail) : Ending n ('U'::'L'::'L'::tail) (.unsigned n) tail
 
@@ -99,14 +101,20 @@ theorem finish_iff : finish n cs = some (token,rest) ↔ Ending n cs token rest 
     all_goals
       split at h <;> try contradiction
       cases Option.some.inj h
-      first | exact .unsignedLongLong (test.mp (by assumption)) | exact .unsignedLong (test.mp (by assumption)) | exact .plain (test.mp (by assumption))
+      constructor <;> exact test.mp (by assumption)
   · intro h
     cases h with
     | plain e =>
       have ne : cs.head? ≠ some 'U' := fun has => by have := e 'U' has; contradiction
+      have lo : cs.head? ≠ some 'u' := fun has => by have := e 'u' has; contradiction
       unfold finish
       dsimp only
-      split <;> first | exact (ne rfl).elim | exact if_pos (test.mpr e)
+      split <;> first | exact (ne rfl).elim | exact (lo rfl).elim | exact if_pos (test.mpr e)
+    | unsignedSmall e => exact if_pos (test.mpr e)
+    | unsignedCapital e =>
+      have ne : ∀ xs, rest ≠ 'L'::xs := by rintro xs rfl; have := e 'L' rfl; contradiction
+      rw [finish.eq_4 n rest (fun _ => ne _) ne]
+      exact if_pos (test.mpr e)
     | unsignedLong e =>
       have ne : ∀ xs, rest ≠ 'L'::xs := by rintro xs rfl; have := e 'L' rfl; contradiction
       rw [finish.eq_2 n rest ne]
@@ -117,7 +125,7 @@ theorem finish_iff : finish n cs = some (token,rest) ↔ Ending n cs token rest 
 theorem Ending.end_digits (h : Ending n more token tail) : Stops Char.isDigit more := by
   cases h with
   | plain last => exact last.digit
-  | unsignedLong | unsignedLongLong => rw [stops_cons]; decide
+  | unsignedSmall | unsignedCapital | unsignedLong | unsignedLongLong => rw [stops_cons]; decide
 
 theorem Ending.length (h : Ending n more token tail) : tail.length ≤ more.length := by
   cases h <;> simp <;> omega

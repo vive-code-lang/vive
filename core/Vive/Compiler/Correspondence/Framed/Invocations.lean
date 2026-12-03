@@ -1,0 +1,128 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Captured
+import Vive.Compiler.Correspondence.Framed.CallSyntax
+
+/-! Locate a logical call in its typed lexical schedule. For a retained
+    scalar operand, follow the evaluated value through its snapshot and
+    any preparation copy to the exact argument position. -/
+namespace Vive.Compiler.Correspondence.Framed
+open Core Core.Reference
+open Frame (Lifetime)
+
+structure Invocation where
+  pc : Nat
+  name : String
+  types : List Ty
+  args : List Nat
+  windows : List CallWindow
+  edge : Check.Continuation
+
+def Invocation.form (i : Invocation) : Frame.Statement :=
+  .effect (.call i.name i.types i.args i.windows) i.edge
+
+private def here (s : Frame.Script) (i : Nat) : Option Invocation :=
+  match s.forms[i]? with
+  | some (.effect (.call n ts args ws) edge) => some ⟨i,n,ts,args,ws,edge⟩
+  | _ => none
+
+def InvocationPlan.call (plan : InvocationPlan) (s : Frame.Script) : Result Invocation := do
+  let lo ← Capture.lookup s plan.first
+  let hi ← Capture.lookup s plan.last
+  let some at_ := (List.range' lo (hi-lo)).findSome? (here s) | throw "missing logical call"
+  return at_
+
+theorem InvocationPlan.form {plan : InvocationPlan} {s : Frame.Script} (h : plan.call s = .ok i) :
+    s.forms[i.pc]? = some i.form := by
+  unfold call at h
+  obtain ⟨_,_,tail⟩ := Result.bind_ok h
+  obtain ⟨_,_,h⟩ := Result.bind_ok tail
+  split at h
+  · rename_i hit
+    cases h
+    obtain ⟨_,_,found⟩ := List.exists_of_findSome?_eq_some hit
+    unfold here at found
+    split at found
+    · cases found; assumption
+    · contradiction
+  · contradiction
+
+namespace Invocation
+def Argument (i : Invocation) (sig : Source.Signature) (name : String) (j slot : Nat) : Prop :=
+  ∃ f, sig.formals[j]? = some f ∧ f.name = name ∧ f.live = true ∧ i.args[j]? = some slot
+
+def argument (i : Invocation) (sig : Source.Signature) (name : String) : Result (Nat × Nat) := do
+  let some pos := sig.formals.findIdx? (fun f => f.name == name && f.live) | throw s!"missing live input '{name}'"
+  let some slot := i.args[pos]? | throw s!"missing input position {pos} for '{name}'"
+  return (pos,slot)
+
+theorem position {name : String} {i : Invocation} {sig : Source.Signature} (found : i.argument sig name = .ok (j,k)) :
+    i.Argument sig name j k := by
+  unfold argument at found
+  split at found
+  · rename_i pos hit
+    split at found
+    · rename_i slot actual
+      cases found
+      obtain ⟨bound,h,_⟩ := List.findIdx?_eq_some_iff_getElem.mp hit
+      have marks : sig.formals[j].name = name ∧ sig.formals[j].live := by simpa using h
+      exact ⟨sig.formals[j],List.getElem?_eq_getElem bound,marks.1,marks.2,actual⟩
+    · contradiction
+  · contradiction
+
+/-- The final operand usually is the saved place itself. A preparation
+    copy can instead place it in a private actual slot. -/
+private def publication (s : Frame.Order.Program) (i : Invocation) (initial : Nat) (saved : Arg)
+    (actual : Nat) : Nat :=
+  if saved = .reg actual then i.pc else
+    ((List.range' initial (i.pc-initial)).find? fun pc => match s.read pc with
+      | some (.step op ..) => decide (Lifetime.Copy op saved (.reg actual))
+      | _ => false).getD i.pc
+
+def resolve (s : Frame.Order.Program) (i : Invocation) (arg : NamedInput) (r : InputRead)
+    (actual : Nat) : Result Capture := do
+  let src ← Capture.operand s.script r.place
+  let held ← Capture.operand s.script arg.actual
+  let first ← Capture.lookup s.script r.first
+  let commit := publication s i first held actual
+  return ⟨src,held,actual,actual,0,first,commit⟩
+
+theorem resolve_source (h : resolve s i arg r actual = .ok c) :
+    Capture.operand s.script r.place = .ok c.value ∧ Capture.operand s.script arg.actual = .ok c.held ∧
+      Capture.lookup s.script r.first = .ok c.readAt ∧ c.destination = actual := by
+  obtain ⟨_,src,rest⟩ := Result.bind_ok h
+  obtain ⟨_,saved,rest⟩ := Result.bind_ok rest
+  obtain ⟨_,at_,eq⟩ := Result.bind_ok rest
+  cases eq
+  exact ⟨src,saved,at_,rfl⟩
+
+def Holds (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
+    (arg : NamedInput) :=
+  ∃ pos slot, inv.Argument sig arg.formal pos slot ∧ ∀ r, arg.read? = some r →
+    ∃ c, resolve s inv arg r slot = .ok c ∧ c.Valid s q inv.pc ∧ ∀ w ∈ inv.windows, w.position ≠ pos
+
+private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
+    (arg : NamedInput) : Result (PLift (Holds s q inv sig arg)) := do
+  match h : inv.argument sig arg.formal with
+  | .error e => throw e
+  | .ok (pos,slot) =>
+    match item : arg.read? with
+    | none => return ⟨pos,slot,position h,by simp [item]⟩
+    | some r =>
+      match hc : resolve s inv arg r slot with
+      | .error e => throw e
+      | .ok c =>
+        if valid : c.Valid s q inv.pc ∧ ∀ w ∈ inv.windows, w.position ≠ pos then
+          return ⟨pos,slot,position h,fun r' eq => by
+            cases Option.some.inj (eq.symm.trans item)
+            exact ⟨c,hc,valid⟩⟩
+        else throw s!"operand '{arg.formal}' may change before invocation"
+
+def all (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature) :
+    (xs : List NamedInput) → Result (PLift (∀ arg ∈ xs, Holds s q inv sig arg))
+  | [] => .ok ⟨by simp⟩
+  | x :: xs => do
+    let head ← checked s q inv sig x
+    let rest ← all s q inv sig xs
+    return ⟨List.forall_mem_cons.mpr ⟨head.down,rest.down⟩⟩
+end Invocation
+end Vive.Compiler.Correspondence.Framed

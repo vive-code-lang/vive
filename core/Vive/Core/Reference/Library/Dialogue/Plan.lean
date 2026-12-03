@@ -76,24 +76,36 @@ def step (loc : q.code[pc]? = some (.step op y n)) (effect : Adapter.Effect worl
     (rest : Plan p q (if effect.ok then y else n) effect.out stack ending) : Plan p q pc s stack ending :=
   rest.before fun e => Library.advance_step loc (effect.sound e)
 
-def branch (loc : q.code[pc]? = some (.step (.cmp f a b) y n))
-    (left : s.number? a = some lhs) (right : s.number? b = some rhs)
+def choose (loc : q.code[pc]? = some (.step op y n)) (c : Condition)
+    (run : ∀ e, runOp e.policy ((world e).slots s) e.mem op = .ok ⟨c.holds e,(world e).slots s,e.mem⟩)
     (yes : Plan p q y s stack ending) (no : Plan p q n s stack ending) : Plan p q pc s stack ending where
-  script := .branch ⟨f,lhs,rhs⟩ yes.script no.script
+  script := .branch c yes.script no.script
   follows := by
     intro σ oracle e host out mem last supplied
-    let c : Condition := ⟨f,lhs,rhs⟩
-    have raw : runOp e.policy ((world e).slots s) e.mem (.cmp f a b) =
-        .ok ⟨c.holds e,(world e).slots s,e.mem⟩ := by
-      simp only [runOp,Adapter.Env.arg _ left,Adapter.Env.arg _ right,Condition.holds,c,
-        bind,Except.bind,pure,Except.pure]
     have one : advance p e.policy (site q pc s e) (e.stack stack) e.mem =
         .ok (.next (site q (if c.holds e then y else n) s e) (e.stack stack) e.mem) :=
-      Library.advance_step loc raw
+      Library.advance_step loc (run e)
     rw [Execution.after one,Then.branch]
-    cases choice : c.holds e <;> simp only [c,Supplied,choice,Bool.false_eq_true,↓reduceIte] at supplied ⊢
+    cases choice : c.holds e <;> simp only [Supplied,choice,Bool.false_eq_true,↓reduceIte] at supplied ⊢
     · exact no.follows supplied
     · exact yes.follows supplied
+
+def branch (loc : q.code[pc]? = some (.step (.cmp f a b) y n))
+    (left : s.number? a = some lhs) (right : s.number? b = some rhs)
+    (yes : Plan p q y s stack ending) (no : Plan p q n s stack ending) : Plan p q pc s stack ending :=
+  choose loc ⟨f,lhs,rhs⟩ (fun e => by
+    simp only [runOp,Adapter.Env.arg _ left,Adapter.Env.arg _ right,Condition.holds,
+      bind,Except.bind,pure,Except.pure]) yes no
+
+def launch : Condition := ⟨.eq,.ref .admitted,.lit 1⟩
+
+theorem launched : launch.holds e = e.policy.admitParallel := by
+  change ((if e.policy.admitParallel then 1 else 0 : UInt64) == 1) = _
+  cases e.policy.admitParallel <;> rfl
+
+def workers (loc : q.code[pc]? = some (.step .joinStart y n))
+    (yes : Plan p q y s stack ending) (no : Plan p q n s stack ending) : Plan p q pc s stack ending :=
+  choose loc launch (fun _ => by rw [launched]; rfl) yes no
 
 def resume (loc : q.code[pc]? = some (.ret ok))
     (rest : Plan p k.proc (k.next ok) (k.receive s) stack ending) : Plan p q pc s (k::stack) ending :=

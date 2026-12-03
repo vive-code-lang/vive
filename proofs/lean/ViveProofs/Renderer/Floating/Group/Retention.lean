@@ -54,7 +54,9 @@ theorem Kept.restore (h : Kept r b.caller start s) (valid : b.Valid r.claims) (f
     Kept r b.caller start (afterSlots b s out) := by
   intro i claim
   have returned : (afterSlots b s out)[i]? = s[i]? := by
-    apply Transfers.caller SlotTransfer.prepare (by simpa using room)
+    apply Transfers.caller SlotTransfer.prepare
+    intro _
+    refine ⟨by simpa using room, ?_⟩
     intro j pair whole
     have inside : j < (arguments b s).size := by
       simpa [arguments] using (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp pair)).1

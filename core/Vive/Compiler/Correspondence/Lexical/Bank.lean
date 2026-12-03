@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Assumptions
-import Vive.Compiler.Correspondence.Lexical.Ports
+import Vive.Compiler.Correspondence.Lexical.Subregion
 
 /-! A bank associates a physical place with its current symbolic value.
     Unmentioned places have no required contents. -/
@@ -19,6 +19,7 @@ inductive Cell where
   | word (value : Term)
   | borrow (name : String) (medium : Medium)
   | slice (name : String) (first count : Term)
+  | piece (name : String) (lo hi : Term)
 
 def Cell.holds (v : Valuation) (slot : Option (Option Value)) : Cell → Prop
   | .unknown => True
@@ -27,6 +28,8 @@ def Cell.holds (v : Valuation) (slot : Option (Option Value)) : Cell → Prop
   | .borrow n k => retained v.roots n k slot
   | .slice n x y => ∃ p child, v.roots n = some (.words p) ∧
     Span.project p (x.eval v).toNat (y.eval v).toNat = some child ∧ slot = some (some (.span child))
+  | .piece n x y => ∃ p d, v.roots n = some (.bytes p) ∧
+    Subregion.Piece p d (x.eval v).toNat (y.eval v).toNat ∧ slot = some (some (.byteView d))
 
 structure Bank where
   cells : Array Cell
@@ -37,7 +40,7 @@ instance : CoeFun Bank (fun _ => Nat → Cell) := ⟨Bank.cell⟩
 
 def Bank.ofFn (n : Nat) (f : Nat → Cell) : Bank := ⟨(Array.range n).map f⟩
 
-private theorem Bank.ofFn_at (n : Nat) (f : Nat → Cell) (i) :
+theorem Bank.ofFn_at (n : Nat) (f : Nat → Cell) (i) :
     (Bank.ofFn n f) i = if i < n then f i else .unknown := by
   by_cases h : i < n <;> simp [cell,ofFn,h]
   rw [Array.getElem?_eq_none (by simp; omega)]; rfl

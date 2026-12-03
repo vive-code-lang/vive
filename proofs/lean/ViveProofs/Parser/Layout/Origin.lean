@@ -1,7 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Statements
 import ViveProofs.Parser.Layout.Transform
+import ViveProofs.Parser.Layout.Calls.Preservation
 import ViveProofs.Grammar.Lexer.Scanning
+import ViveProofs.Parser.Layout.Static.Sites
+import ViveProofs.Parser.Layout.Static.Levels
+import ViveProofs.Parser.Layout.Static.Total
 
 /-! The two ways to author a logical body. An indented source string
     supplies the exact mixed scalar scan. An inline header supplies its
@@ -23,11 +27,49 @@ inductive Input (h : Header) (path source : String) (firstLine : Nat) : Array To
       Input h path source firstLine tokens
   | inline (whole : h.expression.isEmpty ≠ true) : Input h path source firstLine (inlineBody h).toArray
 
+theorem Input.marker (h : Input header path source firstLine raw) : EndMarker raw := by
+  cases h with
+  | physical _ _ read => exact (mixed_terminal (Grammar.Lexer.lexMixed_ok_iff.mpr read)).last
+  | inline =>
+    unfold EndMarker
+    rw [←Array.getLast?_toList]
+    simp [inlineBody,Site.token]
+
+/-- Both authored forms supply the termination condition for static
+    preprocessing. Any rejection has a located diagnostic. -/
+theorem Input.outcomes (h : Input header path source firstLine raw) :
+    (∃ out, Static.Expansion codes path (placeCalls raw) out) ∨
+    (∃ msg, expandStatic codes path (placeCalls raw) = .error msg ∧ Total.Diagnostic path msg) := by
+  apply Static.results
+  unfold EndMarker
+  rw [Calls.terminal]
+  exact h.marker
+
 def Prepared (path : String) (codes : Frame.Codes) (raw result : Array Token) :=
-  ∃ expanded, expandStatic codes path (placeCalls raw) = .ok expanded ∧ Braced path expanded codes result
+  ∃ (placed expanded : Array Token), Calls.Expansion raw 0 placed.toList ∧
+    Static.Expansion codes path placed expanded ∧ Braced path expanded codes result
 
 theorem prepare_iff : prepareBody path raw codes = .ok result ↔ Prepared path codes raw result := by
-  simp only [prepareBody,bind_result,read_iff,Prepared]
+  simp only [prepareBody,bind_result,read_iff,Prepared,←Calls.place_iff,←Static.expand_iff]
+  simp
+
+private theorem locations (ts : Array Token) : Static.Traced ts.toList (placeCalls ts).toList := by
+  intro t mem
+  rcases (Calls.preservation ts).member mem with existing | ⟨i,live,w,_,rfl⟩
+  · exact ⟨t,existing,.refl⟩
+  · have hit : ts[i]! ∈ ts.toList := by
+      rw [Array.mem_toList_iff,getElem!_pos ts i live]
+      exact Array.getElem_mem live
+    exact ⟨_,hit,rfl,rfl,Nat.le_refl _,.inr rfl⟩
+
+/-- Every token reaching offside layout has an authored site in the
+    physical or inline input, including copies and inserted delimiters. -/
+theorem Prepared.sites (h : Prepared path codes raw result) :
+    ∃ expanded, Static.Traced raw.toList expanded.toList ∧ expanded.back? = raw.back? ∧
+      Braced path expanded codes result := by
+  obtain ⟨placed,ts,calls,sel,braced⟩ := h
+  rw [←Calls.place_iff.mpr calls] at sel
+  exact ⟨ts,(locations raw).trans sel.all,sel.terminal.trans (Calls.terminal raw),braced⟩
 
 theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result ↔
     Prepared path codes (inlineBody h).toArray result := by

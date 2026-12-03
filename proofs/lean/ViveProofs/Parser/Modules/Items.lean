@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Modules.Imports
+import ViveProofs.Grammar.Lexer.Place
 
 /-! One source order for both kinds of declarations. The published
     values and retained place entries are its two projections. Their
@@ -12,7 +13,7 @@ open Frames.Entries (Batch)
 open Declarations (Series Updates Claims completeBodies item_iff item_complete namesOf)
 open Std (HashSet)
 
-def place (mixed scalar : Bool) (s : Cursor) := mixed && placeDeclaration s.tokens s.pos scalar
+def place (mixed scalar : Bool) (s : Cursor) := mixed = true ∧ Grammar.Lexer.Place s.tokens s.pos scalar
 
 inductive Item (file : Option String) (path : String) (role : ModuleRole) (mixed scalar : Bool)
     (s : Cursor) : Event Decl → Cursor → Prop
@@ -68,7 +69,7 @@ private theorem itemExpanded (ok : Ready file p s) :
         p.addEntries xs = q ∧ Claims seen (placeNames xs) used) ∨
       (¬place mixed scalar s ∧ ∃ d, Declarations.Item completeBodies path role s d t ∧
         v = some d ∧ p = q ∧ Claims seen (namesOf d) used) := by
-  simp [itemStep,place,reads_ite,Prod.exists,place_iff ok.2.marked,ok.1,item_iff,
+  simp [itemStep,place,←Grammar.Lexer.placeDeclaration_iff,reads_ite,Prod.exists,place_iff ok.2.marked,ok.1,item_iff,
     item_complete ok.2.ordinary ok.2.marked,and_assoc,exists_and_left]
   constructor
   · rintro (⟨yes,here,⟨_,tree,out,claim⟩,rfl⟩ | ⟨no,_,read,_,claim,rfl,out,rfl⟩)

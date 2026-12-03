@@ -3,6 +3,7 @@ import ViveProofs.Libraries.Entry
 
 /-! Parameter modes and qualified nominal types for resource libraries. -/
 namespace ViveProofs.Libraries
+variable {o : Supplied.Origin} {s : Supplied.Snapshot o}
 open Vive.Surface (ParamMode Ty)
 
 local instance : DecidableEq ParamMode := fun x y => by
@@ -39,7 +40,7 @@ def Entry.interval (e : Entry s root) (ty : Ty) : Option (Int × Int) :=
 
 open Vive.Core (Checked CheckedProc Result)
 
-structure Bound (s : Supplied.Snapshot) (root : String) (spec : Contract)
+structure Bound (s : Supplied.Snapshot o) (root : String) (spec : Contract)
     (domains : Entry s root → Prop) (proof : Checked → CheckedProc → Type) where
   entry : Entry s root
   nominal : domains entry

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Signatures.Required
+import ViveProofs.Signatures.Loading
 import ViveProofs.Signatures.Projection
 
 namespace ViveProofs.Signatures
@@ -17,22 +18,12 @@ structure Coherent (m : Interface) : Prop where
   finalizers : ∀ k ∈ m.privateFinalizers, k ∈ m.members
 
 private theorem base (pass : baseFromApi api = .ok m) : Coherent m := by
-  have empty : m.members = {} ∧ m.schemes = {} ∧ m.privateFinalizers = #[] := by
-    unfold baseFromApi at pass
-    repeat' first
-      | obtain ⟨_,_,pass⟩ := bind_ok pass
-      | split at pass
-      | cases pass; exact ⟨rfl,rfl,rfl⟩
-  obtain ⟨members,schemes,hidden⟩ := empty
+  obtain ⟨_,members,schemes,hidden⟩ := Loading.initial pass
   exact ⟨by simp [members], by simp [schemes], by simp [hidden]⟩
 
 private theorem insert (pass : Interface.insertMember m f = .ok out) (h : Coherent m) :
     Coherent out ∧ f.name.text ∈ out.members := by
-  unfold Interface.insertMember at pass
-  split at pass
-  · contradiction
-  rename_i fresh
-  cases pass
+  obtain ⟨_,_,absent,rfl⟩ := Loading.inserted pass
   refine ⟨⟨?_,?_,?_⟩, by simp⟩
   · intro k g hit
     simp only [Std.HashMap.getElem?_insert, beq_iff_eq] at hit
@@ -44,7 +35,8 @@ private theorem insert (pass : Interface.insertMember m f = .ok out) (h : Cohere
     have ne : f.name.text ≠ k := by
       intro eq
       have here : m.schemes[k]? = some s := hit
-      simp [eq, Std.HashMap.contains_eq_isSome_getElem?, here] at fresh
+      rw [eq,here] at absent
+      cases absent
     exact ⟨by simp [outside,ne], src⟩
   · intro k hidden
     have := h.finalizers k hidden
@@ -94,28 +86,9 @@ private theorem fold_coherent (step : Interface → Json → Result Interface)
     exact ih (preserves first h) tail
 
 theorem coherent (pass : Interface.fromApi api = .ok m) : Coherent m := by
-  unfold Interface.fromApi at pass
-  obtain ⟨seed,hb,pass⟩ := bind_ok pass
-  obtain ⟨members,_,pass⟩ := bind_ok pass
-  obtain ⟨initial,hm,pass⟩ := bind_ok pass
-  have start := fold_coherent Interface.readMember read_member members hm (base hb)
-  cases defs : api.getObjVal? "sourceSchemes" with
-  | error e =>
-    simp only [defs, pure_bind, bind_pure] at pass
-    cases final : api.getObjValAs? (Array Json) "privateFinalizers" with
-    | error e => simp [final] at pass; cases pass; exact start
-    | ok rs =>
-      simp only [final, pure_bind, bind_pure] at pass
-      exact fold_coherent _ read_final rs pass start
-  | ok ds =>
-    simp only [defs] at pass
-    obtain ⟨rs,_,pass⟩ := bind_ok pass
-    obtain ⟨_,defs,pass⟩ := bind_ok pass
-    have good := fold_coherent Interface.readRequired read_required rs defs start
-    cases final : api.getObjValAs? (Array Json) "privateFinalizers" with
-    | error e => simp [final] at pass; cases pass; exact good
-    | ok xs =>
-      simp only [final, pure_bind, bind_pure] at pass
-      exact fold_coherent _ read_final xs pass good
+  obtain ⟨_,_,_,_,_,first,_,members,_,defs,finals⟩ := Loading.read pass
+  have initial := fold_coherent _ read_member _ members (base first)
+  have typed := fold_coherent _ read_required _ defs initial
+  exact fold_coherent _ read_final _ finals typed
 
 end ViveProofs.Signatures

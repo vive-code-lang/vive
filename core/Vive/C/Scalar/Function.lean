@@ -73,14 +73,14 @@ def variable? (form : PointerForm) : Tokens → Option (Variable × Tokens)
     return (⟨t, id, pointer⟩, tail)
   | _ => none
 
-private def parameters {α : Type} (read : Tokens → Option (α × Tokens)) : Nat → Tokens → Option (List α × Tokens)
+def parametersWith {α : Type} (read : Tokens → Option (α × Tokens)) : Nat → Tokens → Option (List α × Tokens)
   | 0, _ => none
   | n+1, ts => do
     let (param, rest) ← read ts
     match rest with
     | .symbol ")" :: tail => return ([param], tail)
     | .symbol "," :: tail =>
-      let (params, tail) ← parameters read n tail
+      let (params, tail) ← parametersWith read n tail
       return (param :: params, tail)
     | _ => none
 
@@ -89,7 +89,7 @@ def functionHeadWith {α : Type} (read : Tokens → Option (α × Tokens)) : Tok
   | .name id :: .symbol "(" :: rest => do
     guard (Lexer.identifier id)
     if let .name "void" :: .symbol ")" :: tail := rest then return (id, [], tail)
-    let (params, tail) ← parameters read rest.length rest
+    let (params, tail) ← parametersWith read rest.length rest
     return (id, params, tail)
   | _ => none
 
