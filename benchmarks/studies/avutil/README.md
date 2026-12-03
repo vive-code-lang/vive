@@ -1,6 +1,16 @@
 # FFmpeg AVUtil measurements
 
-This guide includes retained study recipes. Run `./benchmarks/bench study` for the current maintained selectors. For an older selector, search `./benchmarks/bench coverage QUERY --details` and use the direct driver or the [frozen benchmark checkout](../../README.md#historical-performance-evidence). Historical commands and results below describe their original study boundaries.
+To inspect a recorded FFmpeg utility operation, read the saved samples from the repository root with Python 3.11+. For example, the FIFO reader reconstructs the original timing groups and paired ratios.
+
+```sh
+python3 benchmarks/studies/avutil/replay.py fifo
+```
+
+Add `--details` for individual series. Use `--help` to list the replayable operations. For current codec and filter workloads, see [FFmpeg studies](../ffmpeg/README.md).
+
+## Rebuild the original clients
+
+The `./benchmarks/bench` recipes below use the catalog and launcher at `ffe98f2425`. Run them from the root of that checkout. [Frozen AVUtil guide and sources](https://github.com/vive-code-lang/vive/tree/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/studies/avutil)
 
 Run `./benchmarks/bench coverage --area avutil --details` to find the original study and its native cases. The checked programs come from the Vive FFmpeg port. Clang++ and Rust controls use the same inputs, outputs, refusal observations and marked scope.
 
