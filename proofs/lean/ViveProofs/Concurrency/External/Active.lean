@@ -105,4 +105,30 @@ theorem active (ran : Hosted.select listen p cfg policy admit a (w,none) = .ok (
   rw [eq] at effect
   exact recorded no effect
 
+/-- A successful visit can always be observed by the listening driver.
+    At a native request the listening visit suspends before publication. -/
+theorem active_probe (ran : Hosted.select d p cfg policy admit a (w,host) = .ok (t,v,k)) :
+    ∃ out, Hosted.select listen p cfg policy admit a (w,none) = .ok out := by
+  rw [select_eq] at ran
+  by_cases no : refused a admit
+  · rw [if_pos no] at ran
+    rw [select_eq,if_pos no]
+    cases go : Scheduler.active p cfg {policy with admitParallel := false} a w
+    · simp [go,Except.map] at ran
+    · exact ⟨_,rfl⟩
+  rw [if_neg no,Hosted.advance] at ran
+  cases next : Hosted.observe d p cfg policy a w host <;> simp only [next,Except.map] at ran
+  · contradiction
+  rename_i ticket
+  have act := ticket.property
+  rw [Except.ok.inj ran] at act
+  cases act with
+  | ordinary move =>
+    rw [select_eq,if_neg no]
+    exact ⟨_,plain move⟩
+  | waiting site prep found nat _ | returned site prep found nat _ =>
+    change ∃ out, Hosted.step listen p cfg policy 0 (_,none) (.active _) admit = .ok out
+    rw [uses site prep found nat listen none]
+    exact ⟨_,rfl⟩
+
 end ViveProofs.Concurrency.External
