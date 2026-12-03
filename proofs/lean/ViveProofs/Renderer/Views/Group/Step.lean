@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Group.Order
+import ViveProofs.Renderer.Views.Group.Selection
 import ViveProofs.Renderer.Views.Group.Products
 import ViveProofs.Renderer.Views.Group.Targets
 import ViveProofs.Renderer.Views.Group.Calls
@@ -24,6 +24,7 @@ private theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : 
   cases block
   case call => cases eval
   case product => cases eval
+  case counted => cases eval
   all_goals simp [C.Views.Program.ordinary,fetch,C.Views.step,eval]
 
 private theorem jump {k : Nat} (rule : Rule root all f pc (.jump k) b) : b = .jump (C.label k) := by
@@ -187,18 +188,18 @@ theorem selectedStep : AdvancesWith cur stack edits := by
     rw [direct fetch h]
     exact match_
   | choose t fetch ready yes no y n =>
-    obtain ⟨l,pick,taken⟩ := chooses typed (dispatch im) cur.typed site cur.storage ready
-    have edge : l ∈ (Block.gate t).targets := by simpa [Block.targets] using taken
+    obtain ⟨l,taken,physical⟩ := selectBranch (get:=C.Views.Program.resolve unit.definitions) (ls:=ls)
+      typed (dispatch im) cur.typed site cur.storage fetch ready
+    have edge : l ∈ [t.yes,t.no] := by simpa using taken
+    rw [←ready.edges] at edge
     obtain ⟨here,proof⟩ : C.Views.Control.Attached f.worker l pc ∧ At cfg im.all f pc ins l := by
       rcases taken with rfl | rfl
       · exact ⟨yes,y⟩
       · exact ⟨no,n⟩
     let next : Current im notes policy scope m f start pc s c l :=
       {cur with live := here, pins := Loans.stay fetch edge cur.pins}
-    have match_ := mappedStep typed next stack edits site proof
-    unfold AdvancesWith
-    simp only [C.Views.Program.advance,fetch,pick]
-    exact match_
+    obtain ⟨out,run_,rel⟩ := mappedStep typed next stack edits site proof
+    exact ⟨out,run_,rel.follow physical⟩
 
 theorem step {im : Image p root sym unit} (typed : Core.Typing.WellTyped p root notes)
     (cur : Current im notes policy scope m f start pc s c loc) (stack : Stack im notes policy scope m f start ks ls)

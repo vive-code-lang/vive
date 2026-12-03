@@ -85,8 +85,8 @@ private theorem FormedBody.uniform (ok : FormedBody p q plan) (sent : Issued q c
   · intro s hit; exact sent.start ok.1.1 hit
   · intro pc s op r y n at_ raw map
     exact links.feasible sent ok.1.2.1 best (uniform_fact at_) r raw map
-  intro pc s op r y n row held a b _ _ map fit ran
-  exact ok.1.action sent links r map (ok.instruction map).1 (ok.aggregate map) s row fit.1 ran
+  intro pc s op r y n row held a b _ raw map fit ran
+  exact ok.1.action sent links r raw map (ok.instruction map).1 (ok.aggregate map) s row fit.1 ran
 
 theorem next_fact (best : PrincipalFacts g code facts) (at_ : facts pc = some pt.vacancy)
     (fetch : code[pc]? = some ins) (next : Next g pc pt ins k out) :

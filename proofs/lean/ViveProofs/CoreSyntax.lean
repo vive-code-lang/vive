@@ -339,6 +339,16 @@ the layouts recovered from original declarations. A field access
 expands to its offset and layout while retaining the source label
 and continuation. `ambiguous` identifies an extent/record name conflict.
 
+
+`Physical.Provider.effect_iff` specifies the typed provider effect,
+including protocol roles, nowait, the identity and optional wait flag.
+`Contract.operand` and `.flag` identify the actual slots at the
+stored ordinals. `.creation` proves a new identity occupies a fresh
+word returned on success alone. `typed_iff` links the full foreign
+header, callback types and resolved effects to the emitted worker.
+`linked` locates that worker for each header in the original module
+set through layout inference.
+
 `Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
 and ordered target sections. `requirement_iff` describes architecture
 macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,

@@ -17,8 +17,8 @@ def familyHead (s : Substring) :=
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/
 def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s fun row =>
-  (row.dropPrefix? "codes ".toSubstring).isSome ||
-  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.dropPrefix? "signature ".toSubstring).isSome || (Braced.starts row &&
+  RowHead.begins row ["codes"] ||
+  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || RowHead.begins row ["signature"] || (Braced.starts row &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
@@ -240,10 +240,10 @@ def isSurface (text : String) := Surface.Preamble.value text
 def isPhysicalSource (text : String) : Bool :=
   Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
     logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
-    ["codes ","layouts ","bytefields ","record ","private record ","host ","type ","variant ","resource ",
-     "proc ","private proc ","policy proc ","foreign ","private foreign ","table ","private table ",
-     "frame ","method ","private method ","places:","import proc "].any
-      (fun k => (row.dropPrefix? k.toSubstring).isSome))
+    Bodies.isPlaceDeclaration row ||
+    [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
+     ["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],["table"],["private","table"],
+     ["frame"],["method"],["private","method"],["import","proc"]].any (RowHead.begins row))
 
 private def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do
   (← Surface.Frontend.admit graph).lowerLinked
