@@ -202,6 +202,16 @@ A terminal getter generated from a projection has an empty mask.
 [Declaration provenance](../../proofs/lean/ViveProofs/Effects/Link.lean) ·
 [Reported effects](../../proofs/lean/ViveProofs/Effects/Publication.lean)
 
+For captured value modules, restoration supplies distinct module names,
+and the module reader checks each procedure name and grouped getter
+claim. The linker can recover a lexical procedure and its declaring
+module from their canonical name. `restored_graph_names` combines these
+facts for a graph with an empty frame table. `GraphNames.effects` gives
+the exact token mask of each bound procedure. `GraphNames.scope` requires
+the singleton `spawn` mask on a public task parent. `graph_parent`
+establishes its emitted return type using the same graph certificate.
+[Captured module names](../../proofs/lean/ViveProofs/Effects/Link/Graph.lean)
+
 A forwarding declaration such as `pub run = lib.work();` inherits the
 target's result and effect annotation. [`Forward.collect_iff`](../../proofs/lean/ViveProofs/Effects/Memo.lean)
 proves the linker resolves all requests exactly when each has a finite
