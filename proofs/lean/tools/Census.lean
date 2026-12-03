@@ -178,7 +178,7 @@ def query (job : Request) : IO Value := do
     let identity := (packages.back?.map (·.request.identity)).getD ""
     let owned := fun (q : CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith (identity ++ "/")
     let probe := specification input.checked input.evidence (identity := identity)
-    return survey input.checked owned input.evidence probe []
+    return survey input.checked owned input.evidence probe (sourceTasks ⟨input.checked,identity,input.evidence⟩)
   let input ← Coverage.loadFile job.path (job.provider.map System.FilePath.mk) job.grants
   let scan := survey input.program (fun q => q.decl.origin == input.root) input.evidence
   let fields := [("grammar", ← grammar input)] ++ sourceTasks input

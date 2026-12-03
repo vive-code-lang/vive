@@ -4,6 +4,8 @@ import ViveProofs.Scheduling.Admission.Progress
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
+variable {α : Type} [Origin α] {src : Result α}
+
 open Vive.Compiler.Correspondence.Lexical (Denials)
 open Vive.Compiler.Correspondence.Lexical.Borrowed (Actuals)
 open Vive.Compiler.Correspondence.Tasks.History (hosted_log)
@@ -14,7 +16,7 @@ def Stops (run : Result (Scheduler.Task × σ)) := ∃ stop hs bs w, run = .ok (
 
 def choose (id : Option String) : Votes := fun _ => Mask.admit id.toList
 
-def Terminates (src : Result Vive.Surface.Frontend) (root : String) (policy : RunPolicy)
+def Terminates (src : Result α) (root : String) (policy : RunPolicy)
     (missed : Denials) (args : Actuals) (mem : Memory) :=
   ∃ answer final, Produced src root policy missed args mem answer final
 

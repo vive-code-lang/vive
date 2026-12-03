@@ -5,6 +5,8 @@ import ViveProofs.Scheduling.Admission.Total
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
+variable {α : Type} [Origin α] {src : Result α}
+
 open Interleaving
 open Vive.Compiler.Correspondence.Lexical (Denials)
 open Vive.Compiler.Correspondence.Lexical.Borrowed (aligned Actuals)
@@ -17,11 +19,11 @@ variable (c : Catalog src compiled root target) {driver : Hosted.Driver σ}
 abbrev initial (xs : Actuals) (mem : Memory) (host : σ) := ((c.start xs mem).1,(c.start xs mem).2,host)
 
 def exhausted (policy : RunPolicy) (missed : Denials) (xs : Actuals) (mem : Memory) :=
-  let p := Vive.Compiler.Correspondence.Lexical.Borrowed.Program.ofModule c.original.front.checked
+  let p := Origin.program c.original.front
   ∀ fuel, (p.serial policy missed).evaluate fuel root xs mem = none
 
 theorem exhausted_iff : c.exhausted policy missed xs mem ↔ ¬Terminates src root policy missed xs mem := by
-  let p := (Vive.Compiler.Correspondence.Lexical.Borrowed.Program.ofModule c.original.front.checked).serial policy missed
+  let p := (Origin.program c.original.front).serial policy missed
   constructor
   · rintro no ⟨v,last,_,at_,ran⟩
     rw [c.original.original] at at_

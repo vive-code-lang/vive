@@ -4,6 +4,8 @@ import ViveProofs.Scheduling.Admission.Observed
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
+variable {α : Type} [Origin α] {src : Result α}
+
 open Vive.Compiler.Correspondence.Lexical (Denials emitted)
 open Interleaving
 
