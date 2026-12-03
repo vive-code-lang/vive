@@ -48,8 +48,8 @@ omit supply in
 frame received its constants at the recorded call site. -/
 private theorem Evidence.parameters
     (saved : Provider.SavedPath p policy (Composition.Supply p.records) a (entrySlots a args) proc start ks)
-    (pair : Saved source p cert.workers.entries n count seed ks ls) : Homes.Holds seed start := by
-  induction saved generalizing count seed ls with
+    (pair : Saved source p cert.workers.entries n count seed permits ks ls) : Homes.Holds seed start := by
+  induction saved generalizing count seed permits ls with
   | root => cases pair; simp [Homes.Holds]
   | push prior path site prepared _ _ ih =>
     cases pair with
