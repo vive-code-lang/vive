@@ -33,7 +33,7 @@ open Vive.Compiler.Optimization (observed)
 open Renderer.Floating (Requires canonical)
 
 variable {c : Artifact source name product} {xs : List Datum}
-open Renderer.Floating.Flow (Paired issued_reference issued_unique)
+open Renderer.Floating.Group (Paired issued_reference issued_unique)
 open Arithmetic.Floating (Prediction Completion)
 
 variable {dst : Nat} {caller : Store}
@@ -53,7 +53,7 @@ theorem signed_value (form : Verified source c.original (signed p)) (x : UInt64)
 
 theorem signed_iff (form : Verified source c.original (signed p)) (x : UInt64)
     (admit : Admitted c.call ctrl) (ready : Ready c.call dst caller)
-    (one : c.call.image.worker.singleResult) (target : Requires c.call.image.worker platform) :
+    (one : c.call.image.singleResult) (target : Renderer.Floating.Group.Requires c.call.image platform) :
     (∃ fuel, run c.call ctrl platform [.word x] dst caller fuel = .returned status out) ↔
       status = true ∧ ∃ bits, IntegerBits p (integer x) bits ∧ out = publish caller dst (some (.fp p bits)) := by
   have legal := typed (xs := [.word x]) form rfl

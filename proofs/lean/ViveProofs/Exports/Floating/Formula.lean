@@ -32,7 +32,7 @@ open Vive.Compiler.Optimization (observed)
 open Renderer.Floating (Requires canonical)
 
 variable {c : Artifact source name product} {xs : List Datum}
-open Renderer.Floating.Flow (Paired issued_reference issued_unique)
+open Renderer.Floating.Group (Paired issued_reference issued_unique)
 open Arithmetic.Floating (Prediction Completion)
 
 variable {dst : Nat} {caller : Store}

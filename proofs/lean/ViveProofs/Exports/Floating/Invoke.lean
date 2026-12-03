@@ -3,10 +3,10 @@ import ViveProofs.Exports.Floating.Arguments
 import ViveProofs.Exports.Floating.Publication
 
 /-!
-# Executing the two complete C definitions of a mixed export
+# Executing the complete C definitions of a mixed export
 
-`run` interprets the actual public wrapper text and the worker
-definition it names. An unsuccessful thread-control admission
+`run` interprets the actual public wrapper text and resolves every
+invoked worker from the emitted unit. An unsuccessful thread-control admission
 returns immediately with the original caller store. On admission
 the wrapper passes each payload to the worker, waits for its
 return, and publishes its result only on success.
@@ -27,25 +27,25 @@ open Vive.C.Scalar (CType Store Status put)
 open Vive.C.Floating (Worker Platform carrier)
 open FrameOccupancy.Composition (Shaped layout Inputs)
 open Renderer.Floating (representation initial fits_carrier)
-open Renderer.Floating.Flow (Here observe Paired)
+open Renderer.Floating.Group (AtRoot observe Paired)
 open Arithmetic.Floating (Prediction Completion)
 
 variable {c : Public p root product} {caller : Store} {xs : List Datum} {dst : Nat}
-open Renderer.Floating.Flow (Agreement Steps)
+open Renderer.Floating.Group (Prefix Steps)
 
 abbrev Admitted (c : Public p root product) (control : Bool) := c.adapter.permits control = true
 abbrev Arguments (c : Public p root product) := Accepted c.image.proc.decl c.arity
 
 def run (c : Public p root product) (control : Bool) (host : Platform) (xs : List Datum)
     (dst : Nat) (caller : Store) (fuel : Nat) :=
-  Vive.C.Floating.runExport c.text c.image.definition.text control host (actuals xs) dst caller fuel
+  Vive.C.Floating.Program.export_ product.unit.definitions c.text control host (actuals xs) dst caller fuel
 
 theorem equation (c : Public p root product) :
     run c ctrl platform xs dst caller fuel =
       if c.adapter.permits ctrl then c.adapter.call.finish dst caller (observe c.image platform (slots xs) fuel)
       else .returned false caller := by
-  simp only [run, observe, Vive.C.Floating.runExport, Vive.C.Floating.runWorker, c.parsed, c.image.definition.parsed,
-    Vive.C.Floating.Adapter.invoke, Vive.C.Scalar.Adapter.start, if_pos c.called, c.checks, Vive.C.Scalar.admitted, prepared]
+  simp only [run, observe, Vive.C.Floating.Program.export_, c.parsed, c.image.resolved,
+    Vive.C.Floating.Program.invoke, Vive.C.Scalar.Adapter.start, if_pos c.called, c.checks, Vive.C.Scalar.admitted, prepared]
 
 theorem refused (h : ¬Admitted c ctrl) : run c ctrl platform xs dst caller fuel = .returned false caller := by
   rw [equation, if_neg h]
@@ -55,11 +55,11 @@ theorem preflight (h : c.adapter.strict) : run c false platform xs dst caller fu
 
 inductive Behavior (c : Public p root product) (policy : RunPolicy) (m : Memory)
     (choose : Arithmetic.Floating.Sequence.Choose) (xs : List Datum) (dst : Nat) (caller : Store) (fuel : Nat) : Status → Prop where
-  | running (path : Agreement c.image policy choose m 0 (entrySlots c.image.proc (slots xs)) fuel (.running out)) :
+  | running (path : Prefix c.image policy choose m (slots xs) fuel (.running out)) :
       Behavior c policy m choose xs dst caller fuel (.running out)
   | returned (bound : used < fuel)
-      (steps : Steps c.image policy choose m used 0 (entrySlots c.image.proc (slots xs)) pc out)
-      (last : c.image.proc.code[pc]? = some (.ret ok)) (here : Here c.image pc out staged)
+      (steps : Steps c.image policy choose m used (slots xs) pc out)
+      (last : c.image.proc.code[pc]? = some (.ret ok)) (here : AtRoot c.image pc out staged)
       (result : Staged c.arity out ok val) :
       Behavior c policy m choose xs dst caller fuel (.returned ok (publish caller dst val))
 
@@ -70,7 +70,7 @@ theorem behavior (ok : Admitted c ctrl) (ready : Ready c dst caller)
   unfold Paired at pair
   generalize observe c.image platform (slots xs) fuel = status at pair ⊢
   cases pair with
-  | running steps here => exact .running (.running steps here)
+  | running steps here bound => exact .running (.running steps here bound)
   | returned bound steps last here =>
     obtain ⟨val, held, done⟩ := forwarded ready here (here.outputs last)
     rw [done, reports, held.status]
