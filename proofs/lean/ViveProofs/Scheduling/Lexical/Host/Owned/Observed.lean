@@ -22,6 +22,9 @@ private theorem refusesFault (ran : Provider.Execution c.graph policy oracle (Ma
     simpa using fault.instruction
   exact Bool.false_ne_true (List.all_eq_true.mp exits .fault instruction)
 
+namespace Caller
+variable (c : Caller catalog input name)
+
 /-- Owned source actions include release, requests and replies.
     The raw operations they call execute in the graph expanded
     from the original checked declarations. -/
@@ -38,26 +41,56 @@ private theorem emitted_iff (early : Initial c.graph c.body.worker.decl xs args 
 
 /-- The header and literal pool specify input and output transport.
     The returned frame includes exactly the public ownership roles. -/
-def Response (xs : List HostInput) (policy : RunPolicy) (r : RunReport) (bs : Array ByteArray) :=
+def Returned (xs : List HostInput) (policy : RunPolicy) (r : RunReport) (bs : Array ByteArray) :=
   ∃ slots mem bit out final, Initial c.graph c.body.worker.decl xs slots mem ∧ produces c policy slots mem bit out final ∧
     Reported c.graph c.body.worker.decl (.returned bit out) final r bs
 
-theorem observed_iff :
-    (∃ n, runHostObserved input name xs n policy = .ok (r,bs)) ↔ Response c xs policy r bs := by
+abbrev Failure := Slots → Memory → String → Memory → Prop
+
+def Exceptional (failure : Failure) (xs : List HostInput) (r : RunReport) (bs : Array ByteArray) :=
+  ∃ args m msg n, Initial c.graph c.body.worker.decl xs args m ∧ failure args m msg n ∧
+    Reported c.graph c.body.worker.decl (.fault msg) n r bs
+
+private theorem executes (c : Caller catalog input name) :
+    (∃ n, runHostObserved input name xs n policy = .ok (r,bs)) ↔
+      ∃ args m stop n, Initial c.graph c.body.worker.decl xs args m ∧
+        Provider.Execution c.graph policy Provider.closed (Machine.frame c.body.worker args) [] m () stop n () ∧
+          Reported c.graph c.body.worker.decl stop n r bs := by
   simp only [c.prepared.invokes]
   constructor
   · rintro ⟨n,args,m,stop,mem,init,run,result⟩
     rw [Host.ordinary c.serial] at run
-    have exec := Provider.Execution.of_exec (oracle := Provider.closed) (host := ()) run
+    exact ⟨args,m,stop,mem,init,Provider.Execution.of_exec run,result⟩
+  · rintro ⟨args,m,stop,mem,init,exec,result⟩
+    obtain ⟨_,n,run⟩ := Provider.Execution.closed exec
+    exact ⟨n,args,m,stop,mem,init,by rwa [Host.ordinary c.serial],result⟩
+
+theorem outcomes {failure : Failure}
+    (faults : ∀ args m msg n, Initial c.graph c.body.worker.decl xs args m →
+      (failure args m msg n ↔ Provider.Execution c.graph policy Provider.closed (Machine.frame c.body.worker args) [] m () (.fault msg) n ())) :
+    (∃ n, runHostObserved input name xs n policy = .ok (r,bs)) ↔ Returned c xs policy r bs ∨ Exceptional c failure xs r bs := by
+  rw [executes c]
+  constructor
+  · rintro ⟨args,m,stop,mem,init,exec,result⟩
     cases stop with
-    | fault why => exact (refusesFault c exec).elim
+    | fault msg => exact .inr ⟨args,m,msg,mem,init,(faults _ _ _ _ init).mpr exec,result⟩
     | returned ok out =>
+      left
       refine ⟨args,m,ok,c.body.source.publicSlots name out,mem,init,?_,(report c.projection).mpr result⟩
       exact (emitted_iff c init).mpr ⟨out,exec,rfl⟩
-  · rintro ⟨args,m,ok,out,mem,init,ran,result⟩
-    obtain ⟨ret,exec,rfl⟩ := (emitted_iff c init).mp ran
-    obtain ⟨_,n,run⟩ := Provider.Execution.closed exec
-    refine ⟨n,args,m,.returned ok ret,mem,init,?_,(report c.projection).mp result⟩
-    rw [Host.ordinary c.serial]; exact run
+  · rintro (⟨args,m,ok,out,mem,init,ran,result⟩ | ⟨args,m,msg,n,init,ran,seen⟩)
+    · obtain ⟨ret,exec,rfl⟩ := (emitted_iff c init).mp ran
+      exact ⟨args,m,.returned ok ret,mem,init,exec,(report c.projection).mp result⟩
+    · exact ⟨args,m,.fault msg,n,init,(faults _ _ _ _ init).mp ran,seen⟩
+
+end Caller
+
+abbrev produces (c : Certificate catalog input name) := c.toCaller.produces
+abbrev Response (c : Certificate catalog input name) := c.toCaller.Returned
+
+theorem observed_iff :
+    (∃ n, runHostObserved input name xs n policy = .ok (r,bs)) ↔ Response c xs policy r bs := by
+  rw [c.toCaller.outcomes (failure := fun _ _ _ _ => False) (fun _ _ _ _ _ => ⟨False.elim,refusesFault c⟩)]
+  simp [Caller.Exceptional,Response]
 
 end ViveProofs.Scheduling.Lexical.Host.Owned
