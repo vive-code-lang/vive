@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Invocation
+import Vive.C.Scalar.Worker.Labels
 
 /-!
 # Scalar C workers
@@ -11,29 +11,6 @@ executes a complete C block, including any nested automatic storage.
 -/
 
 namespace Vive.C.Scalar
-
-inductive Block where
-  | call (site : Invocation)
-  | transfer (fragment : Fragment)
-  | ret (ok : Bool)
-  deriving DecidableEq, Repr
-
-/-- A parsed worker whose labels carry blocks in the selected statement grammar. -/
-structure Worker (B : Type := Block) where
-  name : String
-  params : List Variable
-  locals : List Variable
-  entry : String
-  blocks : List (String × B)
-  deriving DecidableEq, Repr
-
-def Worker.vars (w : Worker B) := w.params ++ w.locals
-def Worker.fetch (w : Worker B) (label : String) := w.blocks.lookup label
-
-/-- Each live automatic object in a call gets a distinct cell. -/
-def Worker.address (w : Worker B) : Address := (w.vars.map Variable.place).idxOf
-def Worker.storage (w : Worker B) (xs : List Int) : Store :=
-  fun i => (w.vars[i]?).map fun v => ⟨v.ty, xs[i]?, true⟩
 
 namespace Parser
 
@@ -53,12 +30,12 @@ private def blocks (readBlock : Tokens → Option (B × Tokens)) : Nat → Token
     return (label,b) :: (← blocks readBlock n rest)
   | _,_ => none
 
-private def definition? (readBlock : Tokens → Option (B × Tokens)) (ts : Tokens) : Option (Worker B) := do
+private def definition? (contents : Tokens → Option (List (String × B))) (ts : Tokens) : Option (Worker B) := do
   let .name "static" :: .name "inline" :: ts := ts | none
   let (name,args,.symbol "{" :: rest) ← boolSignature .restricted ts | none
   let (vars,rest) := localDecls rest
   let (first,rest) ← jump rest
-  let body ← blocks readBlock rest.length rest
+  let body ← contents rest
   return ⟨name,args,vars,first,body⟩
 
 /-- Parse the complete definition, including its signature, prologue
@@ -66,10 +43,58 @@ private def definition? (readBlock : Tokens → Option (B × Tokens)) (ts : Toke
     function with uniquely named variables and control labels. -/
 def parseWorkerWith (readBlock : Tokens → Option (B × Tokens)) (text : String) (expand : Tokens → Tokens := id) :
     Option (Worker B) :=
-  let w := (Lexer.functionTokens text).bind (definition? readBlock ∘ expand)
+  let entries := fun ts => blocks readBlock ts.length ts
+  let w := (Lexer.functionTokens text).bind (definition? entries ∘ expand)
   w.filter fun worker => decide ((worker.vars.map Variable.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
 
-def parseWorker (text : String) : Option Worker := parseWorkerWith block text
+private def loopHeader? : Tokens → Option Tokens
+  | .name "for" :: .symbol "(" :: .symbol ";" :: .symbol ";" :: .symbol ")" :: .symbol "{" :: ts => some ts
+  | _ => none
+
+private def statement (loops : List String) : Tokens → Option (Block × Tokens)
+  | .name "continue" :: .symbol ";" :: rest => do
+    return (.transfer ⟨[],[],← loops.head?⟩,rest)
+  | ts => block ts
+
+/-- A label on an infinite loop denotes its first statement, and
+    `continue` names the innermost loop. Every parsed statement ends
+    with an explicit transfer. An unlabelled statement after a
+    transfer therefore has no incoming control edge. -/
+private def flow : Nat → List String → Tokens → Option (List (String × Block))
+  | _,[],[.symbol "}"] => some []
+  | k+1,_ :: outer,.symbol "}" :: rest => flow k outer rest
+  | k+1,loops,.name label :: .symbol ":" :: after => do
+    guard (Lexer.identifier label)
+    let start := match after with
+      | .symbol ";" :: tail => loopHeader? tail
+      | _ => loopHeader? after
+    let loops := if start.isSome then label :: loops else loops
+    let (b,ts) ← statement loops (start.getD after)
+    return (label,b) :: (← flow k loops ts)
+  | k+1,loops,ts => do
+    let (_,ts) ← statement loops ts
+    flow k loops ts
+  | 0,_,_ => none
+
+private def hint :=
+  "\n#if defined(__clang__) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n#pragma clang loop unroll(enable)\n#endif\nfor (;;) {"
+
+/-- Read the physical C labels and transfers, including infinite loops.
+    Only the specific unroll hint on an infinite loop is elided. -/
+def parsePhysical (text : String) : Option Worker :=
+  let source := if text.contains '#' then text.replace hint "\nfor (;;) {" else text
+  let w := (Lexer.functionTokens source).bind (definition? fun body => flow body.length [] body)
+  w.filter fun worker => decide ((worker.vars.map Variable.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
+
+/-- Project the physical graph to labels used by the source certificate.
+    If projection fails, `Control.choose` selects the original graph. -/
+def parseWorker (text : String) := (parsePhysical text).map Control.normalized
+
+theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodup := by
+  obtain ⟨p,hit,rfl⟩ := Option.map_eq_some'.mp h
+  have raw := (of_decide_eq_true (Option.filter_eq_some.mp hit).2).1
+  rw [Worker.vars,← (Control.valid p).params, ← (Control.valid p).locals]
+  exact raw
 
 end Parser
 
@@ -95,8 +120,9 @@ def Worker.run (w : Worker) (addr : Address) (fuel : Nat) (state : Exit) (helper
     | .running out => w.run addr n out helpers
     | other => other
 
-def runWorker (text : String) (addr : Address) (fuel : Nat) (store : Store) (helpers : Helpers := .specified) : Status :=
-  match Parser.parseWorker text with
+def runWorker (text : String) (addr : Address) (fuel : Nat) (store : Store) (helpers : Helpers := .specified)
+    (read := Parser.parseWorker) : Status :=
+  match read text with
   | some w => w.run addr fuel ⟨w.entry,store⟩ helpers
   | none => .undefined
 
