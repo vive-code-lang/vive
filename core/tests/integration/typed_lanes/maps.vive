@@ -250,6 +250,17 @@ fn add_ratio(edit dst:mutbytes)
     x = dst.u64le[8 *% i]
     dst.u64le[8 *% i] = x +% (8 / 4)
 
+fn extrema(src:bytes, edit dst:mutbytes, val limit:word)
+  high = 0
+  low = 0xffffffff
+  for i in 0..(src.len >> 2)
+    x = src.u32le[4 *% i]
+    select.le low x low x low
+    select.lt high x high high x
+  select.lt high high limit high limit
+  dst.u32le[0] = low
+  dst.u32le[4] = high
+
 # Update unaligned f32 records in place with a separate stream of unsigned deltas.
 proc add_deltas in src:bytes dst:mutbytes stop:word ok = err =
   locals i:word pos:word offset:word x:word d:word value:f32 delta:f32

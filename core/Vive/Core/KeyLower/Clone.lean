@@ -65,8 +65,8 @@ def clone (p : Checked) (named : List (ProcInstance Ã— String)) (nameAt : Nat â†
           if dst == key then
             let mut temp := "key_snapshot"
             while (d.slots ++ locals).any (Â·.name == temp) do temp := temp ++ "_"
-            pure ([["set", temp, slot key], ["set", slot dst, "0"], ["call", keyName .hash t, temp, slot dst] ++ targets],
-              some ({ name := temp, ty := .word } : Slot))
+            pure ([["set", slot dst, "0"], ["call", keyName .hash t, temp, slot dst] ++ targets],
+              some (({ name := temp, ty := .word } : Slot),slot key))
           else pure ([["set", slot dst, "0"], ["call", keyName .hash t, slot key, slot dst] ++ targets], none)
         | .choice => pure ([["branch", blockName yes, blockName no]], none)
         | .equal left right =>
@@ -90,7 +90,9 @@ def clone (p : Checked) (named : List (ProcInstance Ã— String)) (nameAt : Nat â†
           pure (if op.mayFail then ([raw ++ targets], none)
             else if rest.head?.map Prod.snd == some yes then ([raw], none)
             else ([raw, ["jump", blockName yes]], none))
-    if let some fresh := extra then locals := locals ++ [fresh]
+    if let some (fresh,source) := extra then
+      locals := locals ++ [fresh]
+      body := body.push {line with content := ["set",fresh.name,source], keySnapshot := true, resolvedCall := none}
     for words in words do
       let resolvedCall := if words.head? == some "call" then some [] else none
       body := body.push {line with content := .text words, resolvedCall}
