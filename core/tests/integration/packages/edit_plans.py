@@ -101,12 +101,13 @@ proc delta in n:word out?:word ok = out err =
     sum += i * i
   return sum
 fn row""")
-    # The row fits alone. Shrinking its inner callee allows both to fit.
-    for size in (12, 1):
+    # The row fits alone. The smaller group fits once the planner discounts
+    # the local copies and cleanup introduced by the source loop and call.
+    for size, expected in ((17, [1]), (12, [1, 2])):
         source.write_text(nested + "  add out out 1\n" * size + "  return ok\nend\n")
         result = build(work, f"nested{size}")
         groups = sorted(len(v) for v in result["imported_bodies"].values() if v)
-        assert groups == ([1] if size == 12 else [1, 2]), result
+        assert groups == expected, result
         assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 40 + 10 * size)
 
 
