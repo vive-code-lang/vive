@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "91fb6caa5fe09ad54b8d5154c591027070cf887c",
+  "reviewed_commit": "3762c20126a5a14886d8cc958d38b0374b5ee14e",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -5078,7 +5078,25 @@
     },
     {
       "path": "core/Vive/Core/Optimize/Loops/Storage/CarryProof.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/NativeCommand.lean"
+    },
+    {
+      "path": "core/std/bfloat16.vive"
+    },
+    {
+      "path": "core/std/bfloat16_bits.vive"
+    },
+    {
+      "path": "core/tests/integration/bfloat16/check.py"
+    },
+    {
+      "path": "core/tests/integration/bfloat16/rows.c"
+    },
+    {
+      "path": "core/tests/integration/object_providers/check.py"
     }
   ],
-  "review_reason": "Ordered loops can use exits that preserve the live descriptor. Sparse lookup keeps its occupancy check and can read an in-bounds successor early. Neither change alters source syntax or the native calling convention."
+  "review_reason": "Review native exports, package emission, C++ linkage and BF16 row conversion."
 }

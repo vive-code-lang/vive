@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.344 / contract 356.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `91fb6caa5fe09ad54b8d5154c591027070cf887c`.
+> **Paired edition 0.1-draft.344 / contract 357.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3762c20126a5a14886d8cc958d38b0374b5ee14e`.
 <!-- edition:end -->
 
 Surface lets a caller describe which values a procedure reads, changes, takes and returns. The frontend resolves the declarations and lowers the body to Core. Core checks the resulting procedure graph before Reference or native execution.
@@ -4615,6 +4615,11 @@ Core's reverse packed-byte maps check complete input elements and full destinati
 <a id="vc-017"></a>
 ### VC-017 - Runtime roots are explicit
 
+A host can build a package's `[exports]` from C sources with
+`vive package emit PACKAGE -o DIR`. The [Core export report](../../core/spec/SPEC.md#native-export-metadata)
+lists the generated units and required runtime sources. C and C++ callers
+include `package.h` and use the same C ABI and provider grants.
+
 **Native projects.** A root `vive.toml` can select programs in `[bin]` and tests in `[test]`. Each entry takes no inputs. Success with no result exits zero. A single result word supplies an exit code from 0 to 255. Refusal and larger values exit 1. The host supplies arguments as bytes. A `std` dependency selects installed modules. Foreign authority still comes from the final host. [Project commands](../../core/design/packages.md) · [Formatting and serialization](../../core/std/serialization.md)
 
 The [OS library](../../core/std/os.md) uses mobile resources for files, TCP streams and child processes. Close consumes a stream on either exit. Wait consumes a child. Refusal outputs carry platform errno. Full transfers can fail after a visible prefix. The provider and OS implement the system calls. The scheduler certificate supplies no guarantee of disk durability or network completion.
@@ -4706,6 +4711,7 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | [foreign-callbacks](../../core/tests/integration/foreign_callback/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012), [VC-013](#vc-013) |
 | [differential](../../core/tests/integration/differential/check.py) | [VC-001](#vc-001), [VC-013](#vc-013), [VC-015](#vc-015), [VC-016](#vc-016) |
 | [object-providers](../../core/tests/integration/object_providers/check.py) | [VC-005](#vc-005), [VC-006](#vc-006), [VC-007](#vc-007), [VC-013](#vc-013) |
+| [bfloat16](../../core/tests/integration/bfloat16/check.py) | [VC-001](#vc-001) |
 | [packed-words](../../core/tests/integration/typed_lanes/check.py) | [VC-001](#vc-001), [VC-015](#vc-015), [VC-016](#vc-016) |
 | [octet-loans](../../core/std/tests/byte_buffer/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-006](#vc-006) |
 | [typed-modules](../../core/tests/integration/typed_modules/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012) |

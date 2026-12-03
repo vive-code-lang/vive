@@ -1,5 +1,11 @@
 # Specification changes
 
+## Draft 344 / contract 357 — native exports and BF16 conversion
+
+- VC-001 documents the BF16 library's bit conversions and row operations. It uses existing words and byte views without adding a scalar type.
+- VC-013 adds C linkage for C++ callers of generated headers. The units still compile as C. Surface syntax, provider obligations and the C ABI are unchanged.
+- VC-017 adds `vive package emit` for host builds. Its report lists the required runtime sources. In the separate `nativeC` interface report, each export's `runtime` flag identifies a frame runtime dependency. Existing builds need no migration.
+
 ## Draft 344 / contract 356 — evaluation order and selected calls
 
 - VC-012 fixes which value an expression observes when a later operand edits or moves its source. In `n + tick(edit n)?` the left operand is the old `n`. To read the new value, call `tick` on a separate line first.
@@ -6301,3 +6307,5 @@ Interface review at `35a9be3d5671ee07b42111627675a8bfa9b7d98b`: Checked field pa
 Interface review at `08972e2eaf49be9054d8093d2b4daf579b6c0e42`: Reviewed scalar operand order, generic refusal, joined workers and certificate scope in both language profiles.
 
 Interface review at `91fb6caa5fe09ad54b8d5154c591027070cf887c`: Ordered loops can use exits that preserve the live descriptor. Sparse lookup keeps its occupancy check and can read an in-bounds successor early. Neither change alters source syntax or the native calling convention.
+
+Interface review at `3762c20126a5a14886d8cc958d38b0374b5ee14e`: Review native exports, package emission, C++ linkage and BF16 row conversion.

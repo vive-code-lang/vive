@@ -3,8 +3,8 @@
   "edition": "0.1-draft.344",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 356,
-  "core_reviewed_commit": "91fb6caa5fe09ad54b8d5154c591027070cf887c",
+  "contract_revision": 357,
+  "core_reviewed_commit": "3762c20126a5a14886d8cc958d38b0374b5ee14e",
   "surface_implementation": "value-and-typed-procedures",
   "automatic_surface_lowering": "checked-core-profiles",
   "contracts": [
@@ -13766,6 +13766,13 @@
         "VC-006",
         "VC-007",
         "VC-013"
+      ]
+    },
+    {
+      "id": "bfloat16",
+      "path": "core/tests/integration/bfloat16/check.py",
+      "contracts": [
+        "VC-001"
       ]
     },
     {

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.344 / contract 356.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `91fb6caa5fe09ad54b8d5154c591027070cf887c`.
+> **Paired edition 0.1-draft.344 / contract 357.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3762c20126a5a14886d8cc958d38b0374b5ee14e`.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -146,6 +146,15 @@ Typed storage also uses wrapping words. Rust-host words render as `u64` with wra
 In typed storage, `private proc name<T:float>` declares an ordinary private procedure with one type parameter ranging over exactly `f32` and `f64`. Core substitutes each precision into its formals, locals and call type arguments, including nested storage types. Both concrete bodies must pass the ordinary instruction, exit and ownership checks even when neither is called. Within its defining module, a call selects one precision directly or forwards the parameter of another such family. Each native export lowers the bodies reachable from its concrete entry. [Finite float example](../bench/declarations/finite-float.vive)
 
 In typed storage, `mulhi dst a b` reads both unsigned 64-bit word operands and writes the upper word of their mathematical product to `dst`. The result is `floor((a * b) / 2^64)` and is defined for every pair of words. The ordinary `mul` instruction supplies the lower word. The standard library's `product` procedure returns both. For example, squaring `0xffffffffffffffff` gives `0xfffffffffffffffe` in the high word and `1` in the low word. [Word product library](../std/word_product.vive) · [Executable example](examples/storage-word-product.vive)
+
+Import [std.bfloat16](../std/bfloat16.vive) as `bf` to convert word encodings.
+`bf.widen_bits` places the low 16 bits in the high half of a binary32
+encoding and clears the low half, preserving NaN payloads.
+`bf.widen_canonical` instead maps every NaN to `0x7fc00000`.
+`bf.narrow` rounds the low 32 bits to nearest, ties to even,
+and maps every NaN to `0x7fc0`. The corresponding row functions require
+complete little-endian elements and equal element counts. A length mismatch
+refuses before writing.
 
 ## Procedures, contexts and control
 
@@ -2473,11 +2482,23 @@ to write a C header for the package's `[exports]` entries. Its declarations
 come from the checked wrappers selected for the library. Shared library
 builds accept the same option. [Building the package and its caller](../design/packages.md)
 
+`vive package emit PACKAGE -o DIR` writes `package.h` and the planned C
+units without compiling or linking. Its JSON report lists input paths in
+`sources`, generated C filenames in `units` and required runtime C
+filenames in `runtime`. Compile the listed units from `DIR` and the listed
+runtime sources from the runtime directory. Supply any foreign providers at
+link time. A reachable worker supplied only as a prebuilt object cannot be
+emitted as source.
+
+Generated export and provider headers declare functions with C linkage in
+C++ callers. Compile the generated units as C. C++ providers must respect
+the same layout, lifetime and non-unwinding rules as C providers.
+
 `nativeC export-many --interface FILE SOURCE OUT_DIR (PROCEDURE C_SYMBOL)... [flags]` writes a JSON report and a `C_SYMBOL.abi.h` header for each root alongside its C unit. The header contains the public wrapper and reachable provider declarations. `export-local --interface FILE` writes the report for all source groups and sends the embedded C to standard output. The leading `--interface` option can appear in either order with other leading options. Each group supplies its own grants, module selections and C host binding.
 
 In either command, `--public-prefix PREFIX` can replace the procedure and symbol pairs for a group. It selects public concrete procedures defined by the selected root module in declaration order. Imports, generic procedures, methods, private declarations and foreign or assembly leaves are excluded. Each symbol concatenates the prefix with the procedure name, replacing periods in the name with underscores. The usual symbol, signature and grant checks apply to every selected export. An unsupported export fails the group.
 
-The report's `sources` lists absolute input paths for the transitive Vive source closure, including import spellings, selected implementations and export configuration files. Each `exports` entry gives the group `root`, `procedure`, C `symbol` and `declaration`, `placement` (`external` or `embedded`), `inlineRequested`, relative generated `files`, reachable `workers` and `providers`. Embedded entries have an empty `files` list. Each provider has a symbol and declaration. Each worker identifies its `source`, `location`, `procedure` and concrete `instance`. Its `symbol` and `declaration` are null when lowering consumes the instance without emitting a C worker. Its `provider` identifies a foreign or linked symbol when present. The report describes C generation. Inlining and retention in a linked executable depend on the C toolchain. [Batch and embedded export replay](../bench/foreign/local_exports.py)
+The report's `sources` lists absolute input paths for the transitive Vive source closure, including import spellings, selected implementations and export configuration files. Each `exports` entry gives the group `root`, `procedure`, C `symbol` and `declaration`, `placement` (`external` or `embedded`), `inlineRequested`, relative generated `files`, reachable `workers` and `providers`. The `runtime` flag indicates whether the entry needs the frame runtime (`runtime.c`). Embedded entries have an empty `files` list. Each provider has a symbol and declaration. Each worker identifies its `source`, `location`, `procedure` and concrete `instance`. Its `symbol` and `declaration` are null when lowering consumes the instance without emitting a C worker. Its `provider` identifies a foreign or linked symbol when present. The report describes C generation. Inlining and retention in a linked executable depend on the C toolchain. [Batch and embedded export replay](../bench/foreign/local_exports.py)
 
 #### Embedded C exports
 
@@ -2796,6 +2817,7 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | [foreign-callbacks](../tests/integration/foreign_callback/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012), [VC-013](#vc-013) |
 | [differential](../tests/integration/differential/check.py) | [VC-001](#vc-001), [VC-013](#vc-013), [VC-015](#vc-015), [VC-016](#vc-016) |
 | [object-providers](../tests/integration/object_providers/check.py) | [VC-005](#vc-005), [VC-006](#vc-006), [VC-007](#vc-007), [VC-013](#vc-013) |
+| [bfloat16](../tests/integration/bfloat16/check.py) | [VC-001](#vc-001) |
 | [packed-words](../tests/integration/typed_lanes/check.py) | [VC-001](#vc-001), [VC-015](#vc-015), [VC-016](#vc-016) |
 | [octet-loans](../std/tests/byte_buffer/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-006](#vc-006) |
 | [typed-modules](../tests/integration/typed_modules/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012) |
@@ -2850,7 +2872,7 @@ The [source lock](../../docs/spec/sources.lock.json) records paths reviewed at
 one Git revision. It does not establish behavioral conformance.
 
 <!-- sources:start -->
-The recorded review uses the [frozen Core tree at `91fb6caa5fe09ad54b8d5154c591027070cf887c`](https://github.com/vive-code-lang/vive/tree/91fb6caa5fe09ad54b8d5154c591027070cf887c/core).
+The recorded review uses the [frozen Core tree at `3762c20126a5a14886d8cc958d38b0374b5ee14e`](https://github.com/vive-code-lang/vive/tree/3762c20126a5a14886d8cc958d38b0374b5ee14e/core).
 Local links below open files from this checkout, which may have changed since that review.
 
 | Path in the review record |
@@ -4547,6 +4569,12 @@ Local links below open files from this checkout, which may have changed since th
 | [core/Vive/Core/Optimize/Elision/StreamCalls.lean](../Vive/Core/Optimize/Elision/StreamCalls.lean) |
 | [core/Vive/Core/Optimize/Loops/Storage/Carry.lean](../Vive/Core/Optimize/Loops/Storage/Carry.lean) |
 | [core/Vive/Core/Optimize/Loops/Storage/CarryProof.lean](../Vive/Core/Optimize/Loops/Storage/CarryProof.lean) |
+| [core/Vive/Compiler/NativeCommand.lean](../Vive/Compiler/NativeCommand.lean) |
+| [core/std/bfloat16.vive](../std/bfloat16.vive) |
+| [core/std/bfloat16_bits.vive](../std/bfloat16_bits.vive) |
+| [core/tests/integration/bfloat16/check.py](../tests/integration/bfloat16/check.py) |
+| [core/tests/integration/bfloat16/rows.c](../tests/integration/bfloat16/rows.c) |
+| [core/tests/integration/object_providers/check.py](../tests/integration/object_providers/check.py) |
 <!-- sources:end -->
 
 ## Qualification notes

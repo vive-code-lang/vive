@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.344 / contract 356<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/91fb6caa5fe09ad54b8d5154c591027070cf887c">91fb6ca</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.344 / contract 357<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/3762c20126a5a14886d8cc958d38b0374b5ee14e">3762c20</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
 <p>Start with <a href="#scope-status-and-notation">scope, status and notation</a> to identify the profile a rule applies to, then read the <a href="#a-complete-ordinary-program">ordinary program</a> and <a href="#ordinary-source-and-grammar">source grammar</a>. Shared <code>VC-</code> rules connect this reference to Surface; <code>C-</code> rules describe Core details. The <a href="#qualification-notes">qualification notes</a> record bounded studies and do not extend those rules.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -172,6 +172,14 @@ access = &quot;read&quot; | &quot;write&quot; ;
 <p>Typed storage also uses wrapping words. Rust-host words render as <code>u64</code> with wrapping operations. This does not settle Surface's numeric defaults or expose host layout as a wire codec. The source and native ABI of each profile remain distinct contracts.</p>
 <p>In typed storage, <code>private proc name&lt;T:float&gt;</code> declares an ordinary private procedure with one type parameter ranging over exactly <code>f32</code> and <code>f64</code>. Core substitutes each precision into its formals, locals and call type arguments, including nested storage types. Both concrete bodies must pass the ordinary instruction, exit and ownership checks even when neither is called. Within its defining module, a call selects one precision directly or forwards the parameter of another such family. Each native export lowers the bodies reachable from its concrete entry. <a href="../bench/declarations/finite-float.vive">Finite float example</a></p>
 <p>In typed storage, <code>mulhi dst a b</code> reads both unsigned 64-bit word operands and writes the upper word of their mathematical product to <code>dst</code>. The result is <code>floor((a * b) / 2^64)</code> and is defined for every pair of words. The ordinary <code>mul</code> instruction supplies the lower word. The standard library's <code>product</code> procedure returns both. For example, squaring <code>0xffffffffffffffff</code> gives <code>0xfffffffffffffffe</code> in the high word and <code>1</code> in the low word. <a href="../std/word_product.vive">Word product library</a> · <a href="examples/storage-word-product.vive">Executable example</a></p>
+<p>Import <a href="../std/bfloat16.vive">std.bfloat16</a> as <code>bf</code> to convert word encodings.
+<code>bf.widen_bits</code> places the low 16 bits in the high half of a binary32
+encoding and clears the low half, preserving NaN payloads.
+<code>bf.widen_canonical</code> instead maps every NaN to <code>0x7fc00000</code>.
+<code>bf.narrow</code> rounds the low 32 bits to nearest, ties to even,
+and maps every NaN to <code>0x7fc0</code>. The corresponding row functions require
+complete little-endian elements and equal element counts. A length mismatch
+refuses before writing.</p>
 </section><section class="chapter"><h2 id="procedures-contexts-and-control">Procedures, contexts and control</h2>
 <p><a id="vc-002"></a></p>
 <h3 id="vc-002-evaluation-and-control"><a class="rule-id" href="#vc-002">VC-002</a>Evaluation and control</h3>
@@ -2037,9 +2045,19 @@ end
 to write a C header for the package's <code>[exports]</code> entries. Its declarations
 come from the checked wrappers selected for the library. Shared library
 builds accept the same option. <a href="../design/packages.md">Building the package and its caller</a></p>
+<p><code>vive package emit PACKAGE -o DIR</code> writes <code>package.h</code> and the planned C
+units without compiling or linking. Its JSON report lists input paths in
+<code>sources</code>, generated C filenames in <code>units</code> and required runtime C
+filenames in <code>runtime</code>. Compile the listed units from <code>DIR</code> and the listed
+runtime sources from the runtime directory. Supply any foreign providers at
+link time. A reachable worker supplied only as a prebuilt object cannot be
+emitted as source.</p>
+<p>Generated export and provider headers declare functions with C linkage in
+C++ callers. Compile the generated units as C. C++ providers must respect
+the same layout, lifetime and non-unwinding rules as C providers.</p>
 <p><code>nativeC export-many --interface FILE SOURCE OUT_DIR (PROCEDURE C_SYMBOL)... [flags]</code> writes a JSON report and a <code>C_SYMBOL.abi.h</code> header for each root alongside its C unit. The header contains the public wrapper and reachable provider declarations. <code>export-local --interface FILE</code> writes the report for all source groups and sends the embedded C to standard output. The leading <code>--interface</code> option can appear in either order with other leading options. Each group supplies its own grants, module selections and C host binding.</p>
 <p>In either command, <code>--public-prefix PREFIX</code> can replace the procedure and symbol pairs for a group. It selects public concrete procedures defined by the selected root module in declaration order. Imports, generic procedures, methods, private declarations and foreign or assembly leaves are excluded. Each symbol concatenates the prefix with the procedure name, replacing periods in the name with underscores. The usual symbol, signature and grant checks apply to every selected export. An unsupported export fails the group.</p>
-<p>The report's <code>sources</code> lists absolute input paths for the transitive Vive source closure, including import spellings, selected implementations and export configuration files. Each <code>exports</code> entry gives the group <code>root</code>, <code>procedure</code>, C <code>symbol</code> and <code>declaration</code>, <code>placement</code> (<code>external</code> or <code>embedded</code>), <code>inlineRequested</code>, relative generated <code>files</code>, reachable <code>workers</code> and <code>providers</code>. Embedded entries have an empty <code>files</code> list. Each provider has a symbol and declaration. Each worker identifies its <code>source</code>, <code>location</code>, <code>procedure</code> and concrete <code>instance</code>. Its <code>symbol</code> and <code>declaration</code> are null when lowering consumes the instance without emitting a C worker. Its <code>provider</code> identifies a foreign or linked symbol when present. The report describes C generation. Inlining and retention in a linked executable depend on the C toolchain. <a href="../bench/foreign/local_exports.py">Batch and embedded export replay</a></p>
+<p>The report's <code>sources</code> lists absolute input paths for the transitive Vive source closure, including import spellings, selected implementations and export configuration files. Each <code>exports</code> entry gives the group <code>root</code>, <code>procedure</code>, C <code>symbol</code> and <code>declaration</code>, <code>placement</code> (<code>external</code> or <code>embedded</code>), <code>inlineRequested</code>, relative generated <code>files</code>, reachable <code>workers</code> and <code>providers</code>. The <code>runtime</code> flag indicates whether the entry needs the frame runtime (<code>runtime.c</code>). Embedded entries have an empty <code>files</code> list. Each provider has a symbol and declaration. Each worker identifies its <code>source</code>, <code>location</code>, <code>procedure</code> and concrete <code>instance</code>. Its <code>symbol</code> and <code>declaration</code> are null when lowering consumes the instance without emitting a C worker. Its <code>provider</code> identifies a foreign or linked symbol when present. The report describes C generation. Inlining and retention in a linked executable depend on the C toolchain. <a href="../bench/foreign/local_exports.py">Batch and embedded export replay</a></p>
 <h4 id="embedded-c-exports">Embedded C exports</h4>
 <p><code>nativeC export-local [--interface FILE] [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]</code> packages typed-storage exports for inclusion in one C translation unit. Each file group is loaded and checked once; each selected public nongeneric entry then specializes under that group's own foreign-module grants. A grant in one group does not authorize a leaf in another. The wrappers use <code>static inline</code> linkage, and each export has distinct private layout, disposal, shift-helper and worker names. This changes C packaging, not the admitted word/view signature or its success, refusal, fault and visible-write rules.</p>
 <p>All roots that share the translation unit must be supplied in one invocation. Before writing any generated C, the command rejects duplicate wrapper names, foreign-provider capture of a wrapper or its private identifiers, and incompatible checked word or buffer declarations of a shared provider. In the default mode, compatible shared providers are declared once in first-use order. Shared scalar-runtime identifiers retain their collision checks. The host includes the generated file with the runtime headers and supplies the admitted provider definitions. The C compiler may inline calls across this boundary; the command makes no inlining or performance guarantee.</p>
@@ -2395,6 +2413,10 @@ loan checking. <a href="../../surface/README.md">Signature query</a></p>
 <td><a href="#vc-005">VC-005</a>, <a href="#vc-006">VC-006</a>, <a href="#vc-007">VC-007</a>, <a href="#vc-013">VC-013</a></td>
 </tr>
 <tr>
+<td><a href="../tests/integration/bfloat16/check.py">bfloat16</a></td>
+<td><a href="#vc-001">VC-001</a></td>
+</tr>
+<tr>
 <td><a href="../tests/integration/typed_lanes/check.py">packed-words</a></td>
 <td><a href="#vc-001">VC-001</a>, <a href="#vc-015">VC-015</a>, <a href="#vc-016">VC-016</a></td>
 </tr>
@@ -2498,7 +2520,7 @@ lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point viv
 <p>The <a href="../../docs/spec/sources.lock.json">source lock</a> records paths reviewed at
 one Git revision. It does not establish behavioral conformance.</p>
 <!-- sources:start -->
-<p>The recorded review uses the <a href="https://github.com/vive-code-lang/vive/tree/91fb6caa5fe09ad54b8d5154c591027070cf887c/core">frozen Core tree at <code>91fb6caa5fe09ad54b8d5154c591027070cf887c</code></a>.
+<p>The recorded review uses the <a href="https://github.com/vive-code-lang/vive/tree/3762c20126a5a14886d8cc958d38b0374b5ee14e/core">frozen Core tree at <code>3762c20126a5a14886d8cc958d38b0374b5ee14e</code></a>.
 Local links below open files from this checkout, which may have changed since that review.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
@@ -7583,6 +7605,24 @@ Local links below open files from this checkout, which may have changed since th
 <tr>
 <td><a href="../Vive/Core/Optimize/Loops/Storage/CarryProof.lean">core/Vive/Core/Optimize/Loops/Storage/CarryProof.lean</a></td>
 </tr>
+<tr>
+<td><a href="../Vive/Compiler/NativeCommand.lean">core/Vive/Compiler/NativeCommand.lean</a></td>
+</tr>
+<tr>
+<td><a href="../std/bfloat16.vive">core/std/bfloat16.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/bfloat16_bits.vive">core/std/bfloat16_bits.vive</a></td>
+</tr>
+<tr>
+<td><a href="../tests/integration/bfloat16/check.py">core/tests/integration/bfloat16/check.py</a></td>
+</tr>
+<tr>
+<td><a href="../tests/integration/bfloat16/rows.c">core/tests/integration/bfloat16/rows.c</a></td>
+</tr>
+<tr>
+<td><a href="../tests/integration/object_providers/check.py">core/tests/integration/object_providers/check.py</a></td>
+</tr>
 </tbody>
 </table></div>
 <!-- sources:end -->
@@ -8364,5 +8404,5 @@ custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
 Core theorem or provider/native-refinement claim follows.
 <a href="../../surface/spec/SPEC.html#s-record-011">Surface rule</a>.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 91fb6caa5fe09ad54b8d5154c591027070cf887c -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 3762c20126a5a14886d8cc958d38b0374b5ee14e -->
 </body></html>
