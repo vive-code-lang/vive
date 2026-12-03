@@ -183,6 +183,11 @@ from its header, admissible fields and body rows in the ordinary vocabulary.
 `Ebnf.Reference.readProcedure` searches the actual grammar for the whole
 procedure after splitting attached punctuation. `Ordinary.blocks_pack`
 recovers the exact original word boundaries from those terminals.
+`SystemOp.resolve_iff` and `instruction_iff` describe the slot indices,
+literals, types and resolved instruction of each documented System form.
+`Ebnf.SystemRules.form_iff` gives its exact lexical alternatives, including
+bounded decimal bank operands and decimal/hexadecimal word operands.
+`SystemRules.resolved_iff` combines that derivation with the typed reader.
 `Ebnf.LibraryRule.lower_iff` relates the maintained `library-op`
 production to successful physical lowering in a scope of ordinary
 slot names. `LibraryRule.resolved` derives the maintained `instruction`
