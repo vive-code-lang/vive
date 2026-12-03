@@ -18,7 +18,7 @@ theorem callee (im : Image p root sym unit cfg) (caller : f ∈ im.all)
   | plain h => have := atomic h; contradiction
   | access _ h => have := byteAtom h.1; contradiction
   | field _ h => obtain ⟨_,_,rule,_⟩ := h; have := packedAtom rule; contradiction
-  | scalar h => have := scalarAtom h; contradiction
+  | scalar _ h => have := scalarAtom h; contradiction
   | call f mem path => exact ⟨f,mem,rfl,rfl⟩
 
 theorem reached (im : Image p root sym unit cfg) (here : Vive.Core.Typing.Reached p root notes q pc) :
