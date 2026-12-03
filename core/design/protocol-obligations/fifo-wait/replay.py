@@ -17,7 +17,9 @@ parser.add_argument("--out", type=Path, required=True)
 args = parser.parse_args()
 core = args.core.resolve()
 args.out.mkdir(parents=True, exist_ok=True)
-env = dict(os.environ, LEAN_PATH=str(core / ".lake/build/lib/lean"))
+lake = Path(args.lean).with_name("lake")
+lean_path = subprocess.check_output([lake, "env", "printenv", "LEAN_PATH"], cwd=core, text=True).strip()
+env = dict(os.environ, LEAN_PATH=lean_path)
 native = core / ".lake/build/bin/nativeC"
 records = []
 

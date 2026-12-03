@@ -47,7 +47,10 @@ def main():
     lean,core,corpus,work = (p.resolve() for p in (ns.lean,ns.core,ns.corpus,ns.work))
     work.mkdir(parents=True,exist_ok=True)
     native = core/".lake/build/bin/nativeC"
-    env = dict(os.environ,LEAN_SYSROOT=str(lean.parents[1]),LEAN_PATH=str(core/".lake/build/lib/lean"))
+    env = dict(os.environ, LEAN_SYSROOT=str(lean.parents[1]))
+    env["LEAN_PATH"] = subprocess.check_output(
+        [lean.with_name("lake"), "-d", core, "env", "printenv", "LEAN_PATH"], env=env, text=True
+    ).strip()
     receipts = []
     def run(label, argv, data=None, status=0):
         argv = list(map(str,argv))

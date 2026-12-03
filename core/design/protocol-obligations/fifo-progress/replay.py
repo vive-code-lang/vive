@@ -19,7 +19,9 @@ args = cli.parse_args()
 core = args.core.resolve()
 out = args.out.resolve()
 out.mkdir(parents=True, exist_ok=True)
-env = dict(os.environ, LEAN_PATH=os.pathsep.join(map(str, [out, core / ".lake/build/lib/lean"])),
+lake = Path(args.lean).with_name("lake")
+lean_path = subprocess.check_output([lake, "env", "printenv", "LEAN_PATH"], cwd=core, text=True).strip()
+env = dict(os.environ, LEAN_PATH=os.pathsep.join([str(out), lean_path]),
            LEAN_NUM_THREADS="1")
 native = core / ".lake/build/bin/nativeC"
 records = []
