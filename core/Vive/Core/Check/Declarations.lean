@@ -130,6 +130,15 @@ def Check.checkSlotType (p : Program) (params : List String) : Ty → Result Uni
   | .ref t | .slice t => validTy p params false t
   | t => validTy p params true t
 
+/-- Check declarations introduced while resolving a body. Existing slots
+    are in scope for name and origin lookup. -/
+def Check.checkIssued (p : Program) (d : Proc) (added : List Slot) : Result Unit := do
+  if added.isEmpty then return
+  unique "slot name" (d.slots.map (·.name))
+  checkPositions p d added
+  checkInitialLocals p d added
+  added.forM fun s => (checkSlotType p d.params s.ty).mapError fun why => s!"generated slot '{s.name}': {why}"
+
 /-- Octet materialization and restoration are issued by elaboration
     and may be reified by a concrete worker. -/
 def Line.octetAction (l : Line) : Bool :=

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Call
+import Vive.Core.Check.Declarations
+import Vive.Core.Check.MatchCalls
 import Vive.Core.Check.PlaceOperands
 import Vive.Core.Check.Arguments
 import Vive.Core.Check.ResultSlots
@@ -175,8 +177,8 @@ def byteLiteralOperands (line : Line) : List Nat :=
     | _ => []
   views.filter fun i => line.words[i]?.any (·.startsWith "\"")
 
-def needsPreparation (d : Proc) :=
-  d.body.any (fun l => l.words.head? == some "call" || PlaceOperands.relevant d l || !(byteLiteralOperands l).isEmpty)
+def needsPreparation (d : Proc) (results : MatchResults) :=
+  results.originals?.isSome || d.body.any (fun l => l.words.head? == some "call" || PlaceOperands.relevant d l || !(byteLiteralOperands l).isEmpty)
 
 /-- Elaborate the operands of one instruction against the declarations
     and the temporaries established so far. -/
@@ -224,14 +226,21 @@ def Builder.conflict? (b : Builder) (d : Proc) : Option String :=
     some "reserved octet loan name in procedure"
   else none
 
-def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)
-    (matchResults : Std.HashSet String) : Result Body := do
-  unless needsPreparation d do return {decl := d}
-  let (b,starts) ← prepareLines p scope methods d matchResults
-  if let some problem := b.conflict? d then throw s!"{d.location}: {problem}"
+def Builder.finish (b : Builder) (d : Proc) (originals : List Slot) (starts : Array Nat) : PlaceOperands.Expansion :=
   let labels := d.labels.map fun (label,pc) =>
     (label,b.initializers.size + starts[pc]?.getD (b.lines.size + (pc - d.body.size)))
-  let decl := PlaceOperands.finish {d with labels} b.toBuilder matchResults (b.initializers ++ b.lines)
-  return ⟨decl,b.plan,b.calls,b.initializers.size⟩
+  PlaceOperands.finish {d with labels,locals := originals} b.toBuilder (b.initializers ++ b.lines)
+
+def Builder.validate (b : Builder) (p : Program) (d : Proc) (out : PlaceOperands.Expansion) : Result Unit := do
+  if let some problem := b.conflict? d then throw problem
+  checkIssued p out.decl out.added
+
+def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)
+    (matchResults : MatchResults) : Result Body := do
+  unless needsPreparation d matchResults do return {decl := d}
+  let (b,starts) ← prepareLines p scope methods d matchResults.names
+  let out := b.finish d (matchResults.originals d) starts
+  (b.validate p d out).mapError fun why => s!"{d.location}: {why}"
+  return ⟨out.decl,b.plan,b.calls,b.initializers.size⟩
 
 end Vive.Core.Check.Elaboration

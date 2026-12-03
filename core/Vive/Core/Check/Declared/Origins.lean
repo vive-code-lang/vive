@@ -43,8 +43,8 @@ private def PositionLaw (p : Program) (d : Proc) (s : Slot) :=
   if (s.ty.scopedRoots? p.records).isNone then s.productRoots? = none
   else s.origins.isSome ∧ RootsMatch (declarationEnv p d) s ∧ (s ∈ d.args → AllRoots d s)
 
-private theorem positions (hit : checkSlotDeclarations p d = .ok ()) : ∀ s ∈ d.slots, PositionLaw p d s := by
-  unfold checkSlotDeclarations at hit
+private theorem checked_positions (hit : checkPositions p d xs = .ok ()) : ∀ s ∈ xs, PositionLaw p d s := by
+  unfold checkPositions at hit
   obtain ⟨_,ok,_⟩ := bind_ok hit
   refine each (p := PositionLaw p d) ok ?_
   intro s prev ack ran
@@ -91,6 +91,9 @@ private theorem positions (hit : checkSlotDeclarations p d = .ok ()) : ∀ s ∈
   split at ran <;> try contradiction
   simpa using (show ¬s.productRoots?.isSome by assumption)
 
+private theorem positions (hit : checkSlotDeclarations p d = .ok ()) : ∀ s ∈ d.slots, PositionLaw p d s :=
+  checked_positions (declared_checks hit).1
+
 private theorem compatible (t v : Ty) (ok : (if t.isTypedView then
     v == t || (if t.isExclusiveView then v == .mutbytes else v.isByteView)
     else if t.isByteView then t.acceptsCallArg v else (v matches .ref _ | .slice _)) = true) : lends t v := by
@@ -114,8 +117,8 @@ private def BareInput (p : Program) (d : Proc) (s : Slot) :=
 
 private theorem arguments (hit : checkSlotDeclarations p d = .ok ()) :
     ∀ s ∈ d.args, (s.ty.scopedRoots? p.records).isNone → BareInput p d s := by
-  unfold checkSlotDeclarations at hit
-  obtain ⟨_,_,hit⟩ := bind_ok hit
+  have hit := (declared_checks hit).2.1
+  unfold checkFormalLoans at hit
   obtain ⟨_,ok,_⟩ := bind_ok hit
   refine each (p := fun s : Slot => (s.ty.scopedRoots? p.records).isNone → BareInput p d s) ok ?_
   intro s prev ack ran
@@ -157,6 +160,16 @@ private theorem arguments (hit : checkSlotDeclarations p d = .ok ()) :
   rw [empty]
   exact fun _ => ⟨loan.1,vacant,by simp [product],returns,fun n h => (all n h).2⟩
 
+theorem local_roots_match (ready : checkPositions p d xs = .ok ()) (member : s ∈ xs)
+    (init : InitialLocal p.records d s) : RootsMatch (declarationEnv p d) s := by
+  have pos := checked_positions ready s member
+  unfold PositionLaw at pos
+  split at pos
+  · rename_i plain
+    have empty : s.ty.scopedRoots? (declarationEnv p d).records = none := Option.isNone_iff_eq_none.mp plain
+    simp [RootsMatch,empty,init.origin empty]
+  · exact pos.2.1
+
 theorem roots_match (ran : checkSlotDeclarations p d = .ok ()) (member : s ∈ d.slots) :
     RootsMatch (declarationEnv p d) s := by
   have pos := positions ran s member
@@ -185,8 +198,13 @@ theorem formal_roots {d : Proc} (hit : checkSlotDeclarations p d = .ok ()) (mem 
 theorem slot_origins (hit : checkSlotDeclarations p d = .ok ()) : Described p.records d := by
   intro s mem
   obtain ⟨held,names,product⟩ := formal_roots hit mem
-  have positions := roots_match hit (List.mem_append_left d.locals mem)
-  refine ⟨?_,?_,product,positions.position,fun h => (arguments hit _ mem (by simp [h])).2.2.1⟩
+  have shape (scoped_ : (s.ty.scopedRoots? p.records).isSome) : s.exactRoot?.isSome ∨ s.productRoots?.isSome := by
+    have roots := roots_match hit (List.mem_append_left _ mem)
+    obtain ⟨t,eq⟩ := Option.isSome_iff_exists.mp scoped_
+    change s.ty.scopedRoots? (declarationEnv p d).records = some t at eq
+    simp only [RootsMatch,eq] at roots
+    cases t <;> obtain ⟨v,selected,_⟩ := roots <;> simp [selected]
+  refine ⟨?_,?_,product,shape,fun h => (arguments hit _ mem (by simp [h])).2.2.1⟩
   · intro borrow empty
     simpa [Proc.liveOnExit] using (held borrow empty).2
   intro n name
