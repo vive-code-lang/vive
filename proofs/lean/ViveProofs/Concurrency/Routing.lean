@@ -63,7 +63,7 @@ private theorem chooses {caller : Activation} (lives : clean (.joining caller si
   unfold turn
   cases x : phase l <;> cases y : phase r <;> first | exact ⟨_,rfl⟩ | simp_all
 
-private theorem moved (b : Branch) (sel : b.selected tick t)
+theorem moved (b : Branch) (sel : b.selected tick t)
     (ran : Scheduler.visit advance tick w (b.place t) = .ok (u,v)) :
     ∃ child, u = b.place child ∧ Scheduler.visit advance (tick/2) w t = .ok (child,v) := by
   rw [Branch.visit sel] at ran
