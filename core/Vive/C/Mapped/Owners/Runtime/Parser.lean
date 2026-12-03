@@ -88,10 +88,16 @@ private def release : Tokens → Option (List Action)
     return .clearLength :: (← release rest)
   | _ => none
 
+def index (header : String) : Option Scalar.Expr := do
+  let ts ← functionTokens header "vv_word_index" "uint64_t offset" "size_t"
+  let (e,rest) ← expression (expand (← consume "return" ts))
+  complete ";}" rest
+  return e
+
 def library (observe : Bool) (header : String) : Option Library := do
   layout observe header
   receipt observe header
   let drop ← functionTokens header "vv_owner_drop" "vv_owner *owner" "void"
-  return ⟨← allocate header,← wrapper header "vv_owner_new",← wrapper header "vv_owner_overwrite",observe,← release drop⟩
+  return ⟨← index header,← allocate header,← wrapper header "vv_owner_new",← wrapper header "vv_owner_overwrite",observe,← release drop⟩
 
 end Vive.C.Mapped.Owners.Runtime.Parser

@@ -98,7 +98,9 @@ theorem slices (done : lower p [] [] "" = .ok (q,ws,a,rs)) (input : Clear p.proc
       exact edit made (installed input bind_ _ ((ProcedureScope.bind_lexical bind_).resolves selected))
     cases done
     simp only [show "".isEmpty = true from rfl,↓reduceIte,Clear,List.forall_mem_append,List.forall_mem_cons]
-    refine ⟨⟨⟨every rfl,every rfl⟩,?_,editors⟩,workers⟩
+    refine ⟨optionalHead _ _ _ ⟨every rfl,every rfl⟩ ?_,workers⟩
+    simp only [List.forall_mem_cons,List.forall_mem_append]
+    refine ⟨⟨every rfl,every rfl⟩,?_,editors⟩
     split
     · simp only [List.mem_singleton,forall_eq]
       exact ⟨every rfl,every rfl⟩

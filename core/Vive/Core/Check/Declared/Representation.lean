@@ -204,20 +204,24 @@ namespace Vive.Core
 open Typing
 namespace Check
 
+private def stored (d : Proc) := {Admission.contract d with locals := d.locals}
+
+private theorem stored_frame (d : Proc) : Signature.frame (stored d) = Signature.frame d := rfl
+
 private theorem issued_contract (p : Program) (d : Proc) (xs : List Slot) :
-    checkIssued p (Admission.frameContract d) xs = checkIssued p d xs := rfl
+    checkIssued p (stored d) xs = checkIssued p d xs := rfl
 
 theorem issued_signature (checked : checkDeclarations p ds mode = .ok out.records)
     (member : d ∈ ds.getD p.procs) (same : Admission.contract e = Admission.contract d)
     (tail : e.locals = d.locals ++ xs) (ok : checkIssued p e xs = .ok ())
     (homes : Signature.Homes (env out e plan)) : Signature (env out e plan) := by
   let ext := {d with locals := d.locals ++ xs}
-  have eq : Admission.frameContract e = Admission.frameContract ext := by
-    simp only [Admission.frameContract,same,tail]
+  have eq : stored e = stored ext := by
+    simp only [stored,same,tail]
     rfl
   rw [←issued_contract,eq,issued_contract] at ok
   have key := congrArg Signature.frame eq
-  simp only [Signature.frame_contract] at key
+  simp only [stored_frame] at key
   rw [←Signature.homes_frame,key,Signature.homes_frame] at homes
   rw [←Signature.frame_iff,key,Signature.frame_iff]
   exact signature_append checked member xs ok homes

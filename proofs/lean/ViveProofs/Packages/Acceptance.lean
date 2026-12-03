@@ -1,0 +1,41 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Preparation
+import ViveProofs.Packages.Acceptance.Exports
+
+/-! VC-012/017. Complete successful-request criterion for the package
+    planner. Placement selects the workers and their providers; the
+    recipe stage checks the types, inline headers and exported names.
+    C declaration ordering is checked later during native lowering. -/
+namespace ViveProofs.Packages.Acceptance
+open Vive.Core Vive.Compiler.Package
+variable {req : LinkRequest} {units : List Vive.Compiler.Package.Unit}
+
+private theorem stages : req.compile units = (Receipts.before req units >>= fun l => l.link req.exports (req.options units)) := by
+  unfold LinkRequest.compile Receipts.before plan
+  cases link units <;> rfl
+
+theorem planned (ran : Receipts.before req units = .ok l) :
+    (∃ out, req.compile units = .ok out) ↔ Ready l req.exports (req.options units) := by
+  rw [stages,ran]
+  exact accepts
+
+def Accepted (req : LinkRequest) (units : List Vive.Compiler.Package.Unit) :=
+  Preparation.Accepted req units ∧ ∀ l, Receipts.before req units = .ok l → Ready l req.exports (req.options units)
+
+def Law := ∀ req units, (∃ out, req.compile units = .ok out) ↔ Accepted req units
+
+theorem criterion (preflight : Preparation.Law) : Law := by
+  intro request images
+  constructor
+  · rintro ⟨out,ok⟩
+    refine ⟨?_,fun _ h => (planned h).mp ⟨out,ok⟩⟩
+    rw [stages] at ok
+    obtain ⟨l,ran,_⟩ := Result.bind_ok ok
+    exact (preflight request images).mp ⟨l,ran⟩
+  · rintro ⟨yes,after⟩
+    obtain ⟨l,ok⟩ := (preflight request images).mpr yes
+    exact (planned ok).mpr (after l ok)
+
+def certify : Result (PLift Law) := Preparation.certify.map fun h => ⟨criterion h.down⟩
+
+end ViveProofs.Packages.Acceptance

@@ -23,10 +23,7 @@ abbrev stepRule (exact_ back : Bool) := Catalog.Partitions.next back exact_
 structure Family (lib : Inventory files) (ty : Ty) (exact_ : Bool) where
   create : (rev : Bool) → Method lib ty (creator exact_ rev) (openRule exact_ rev)
   step : (back : Bool) → Method lib ty (next exact_ back) (stepRule exact_ back)
-private def both {I : Bool → Type} (f : (b : Bool) → Result (I b)) : Result ((b : Bool) → I b) := do
-  let left ← f false
-  let right ← f true
-  return fun | false => left | true => right
+open Worker (both)
 def certify (lib : Inventory files) (element : Ty) (exact_ : Bool) : Result (Family lib element exact_) := do
   let creates ← both (fun b => read lib element (creator exact_ b) (openRule exact_ b))
   let steps ← both (fun b => read lib element (next exact_ b) (stepRule exact_ b))

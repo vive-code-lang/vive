@@ -75,7 +75,7 @@ def machine (defs : List String) (w : Worker) (xs : List Int) (r : Worker.Resolv
 theorem invoke (h : a.Calls first) (c : a.Calls second)
     (rel : Relation cut (machine hs first xs hf) (machine cs second xs cf)) (same : ∀ s, a.fields (cut s) = a.fields s) :
     Agreement (fun n => a.invoke first xs dst caller n hs hf) (fun n => a.invoke second xs dst caller n cs cf) := by
-  unfold TupleAdapter.invoke
+  unfold TupleAdapter.invoke TupleAdapter.start
   simp only [if_pos h,if_pos c]
   cases admitted (a.lookup xs) a.checks with
   | none => exact .refl

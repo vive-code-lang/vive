@@ -23,7 +23,7 @@ private theorem here (resolved : findProc g name = .ok callee) (native : callee.
   · rw [d.same eq]; exact SameCall.same
   obtain ⟨a,hit,ok⟩ := safe.step eq
   cases callPath (at_step selected site hit) ok with
-  | sent target ordinary _ _ _ =>
+  | sent target ordinary _ _ _ _ =>
     unfold findProc at resolved
     rw [target] at resolved
     cases Except.ok.inj resolved

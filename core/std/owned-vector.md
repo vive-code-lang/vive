@@ -2,6 +2,23 @@
 
 Use `Vector<T>` for a contiguous sequence whose elements may own other allocations. Pushing transfers an element into the vector. Popping transfers the same element back to the caller. A shared lookup lends it in place. Import [owned_vector.vive](owned_vector.vive) to use these operations with a record of your own.
 
+## Start with a repeated value
+
+Use `buffer.repeat` to initialize a fresh buffer from one copyable value. The element type comes from the buffer. This example creates independently editable counters without a library import.
+
+```vive
+places: word
+record Counter value:word derive copy forget
+
+fn counters(n:word) -> rows:buffer<Counter>
+  seed = Counter(0)
+  buffer.repeat rows n seed ?
+```
+
+On success, length and capacity both equal `n`. Zero elements require no storage. Allocation refusal leaves the destination vacant. The seed remains live on both exits. Use `buffer.init` to reserve capacity with an empty live prefix.
+
+The checked worker copies the first element and repeatedly extends the initialized prefix. Native code can request zeroed storage for all-zero scalar and record values. This preserves floating-point bits, including negative zero. Page allocation depends on the allocator.
+
 ## Follow one record through both exits
 
 After [building Core](../README.md#try-it), run the [sensor example](../examples/owned-records.vive) from `core/`.

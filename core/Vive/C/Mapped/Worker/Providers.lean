@@ -16,8 +16,10 @@ structure Program where
   definitions : List String
   adapters : Scalar.DefinitionIndex Scalar.Foreign.Parser.read definitions
 
-def program (u : TranslationUnit) : Program :=
-  ⟨parseUnit u.definitions (products u.declarations),u.definitions,Scalar.DefinitionIndex.prepare _ _⟩
+def link (u : TranslationUnit) (workers : Body.Unit) : Program :=
+  ⟨workers,u.definitions,Scalar.DefinitionIndex.prepare _ _⟩
+
+def program (u : TranslationUnit) := link u (parseUnit u.definitions (products u.declarations))
 
 def parameters (h : Handler) := h.params.zipIdx.map fun (v,i) => Variable.mk i v.name .word v.pointer
 
@@ -55,9 +57,12 @@ def dispatch (p : Program) (m : Space) (helpers : Scalar.Helpers := .specified) 
   | .running w pt stack => some (effect p m w pt stack helpers)
   | _ => none
 
+def Program.run (p : Program) (m : Space) (service : Service σ) (symbol : String) (cells : Cells)
+    (host : σ) (fuel : Nat) (helpers : Scalar.Helpers := .specified) :=
+  Scalar.Foreign.drive (dispatch p m helpers) service fuel (start p.workers symbol cells,host)
+
 def invoke (u : TranslationUnit) (m : Space) (service : Service σ) (symbol : String) (cells : Cells)
     (host : σ) (fuel : Nat) (helpers : Scalar.Helpers := .specified) :=
-  let p := program u
-  Scalar.Foreign.drive (dispatch p m helpers) service fuel (start p.workers symbol cells,host)
+  (program u).run m service symbol cells host fuel helpers
 
 end Vive.C.Mapped.Body.Providers

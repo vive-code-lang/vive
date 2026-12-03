@@ -202,4 +202,62 @@ theorem splitChecks_iff (hw : 0 < w) (view : α → Range w) (mode : α → Mode
        vp.imp_of_mem (fun ha hb => ?_)⟩⟩
     exact (guarded_pair_iff hw _ _ _ _ (va _ ha) (va _ hb)).mpr
 
+/-- A nonempty range reuses a prefix at the same address. An empty view
+    needs no address, even when the previous view was nonempty. -/
+def Range.coveredBy (r prev : Range w) : Prop :=
+  r.bytes = 0 ∨ (r.base = prev.base ∧ r.bytes.toNat ≤ prev.bytes.toNat)
+
+/-- The entry fixes the element size and alignment. A smaller count keeps
+    the exact byte product representable and preserves required alignment. -/
+theorem counted_covered {prev : Range w} {base : BitVec w} {count saved size alignment : Nat}
+    (extent : prev.bytes.toNat = saved * size)
+    (aligned : saved = 0 ∨ prev.base.toNat % alignment = 0)
+    (hit : count = 0 ∨ (base = prev.base ∧ count ≤ saved)) :
+    let r : Range w := ⟨base, BitVec.ofNat w (count * size)⟩
+    r.bytes.toNat = count * size ∧ (count = 0 ∨ base.toNat % alignment = 0) ∧ r.coveredBy prev := by
+  rcases hit with rfl | ⟨rfl, smaller⟩
+  · simp [Range.coveredBy]
+  · have bound : count * size ≤ prev.bytes.toNat := extent.symm ▸ Nat.mul_le_mul_right size smaller
+    have exactSize : (BitVec.ofNat w (count * size)).toNat = count * size :=
+      Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt bound prev.bytes.isLt)
+    exact ⟨exactSize, by omega, .inr ⟨rfl, by simpa only [exactSize] using bound⟩⟩
+
+private theorem fits_covered {r prev : Range w} (hit : r.coveredBy prev) (valid : prev.fits) :
+    r.fits := by
+  rcases hit with empty | ⟨base, size⟩
+  · exact .inl empty
+  rcases valid with empty | ⟨live, bound⟩
+  · left
+    apply BitVec.eq_of_toNat_eq
+    simpa [empty] using size
+  · exact .inr ⟨base ▸ live, by rw [base]; omega⟩
+
+private theorem compatible_covered {a b prevA prevB : Range w} {ma mb : Mode}
+    (ha : a.coveredBy prevA) (hb : b.coveredBy prevB)
+    (ok : (prevA.loan ma).compatible (prevB.loan mb)) :
+    (a.loan ma).compatible (b.loan mb) := by
+  rcases ok with separate | readers
+  · left
+    rcases ha with empty | ⟨baseA, sizeA⟩
+    · simp [Range.loan, Range.span, Span.disjoint, empty]
+    rcases hb with empty | ⟨baseB, sizeB⟩
+    · simp [Range.loan, Range.span, Span.disjoint, empty]
+    apply Span.disjoint_subspans separate
+    · simp [Range.loan, Range.span, Span.within, baseA, sizeA]
+    · simp [Range.loan, Range.span, Span.within, baseB, sizeB]
+  · exact .inr readers
+
+/-- Only range checks are reusable. The same formals, modes and result
+    pointers preserve every pair selected by the host wrapper. -/
+theorem splitChecks_reuse (hw : 0 < w) {prev view : α → Range w} {mode : α → Mode}
+    {args : List α} {outs : List (BitVec w)} (checked : splitChecks prev mode args outs)
+    (hit : ∀ a ∈ args, (view a).coveredBy (prev a)) :
+    splitChecks view mode args outs := by
+  rw [splitChecks_iff hw] at checked ⊢
+  simp only [List.pairwise_append, List.pairwise_map, List.forall_mem_map] at checked ⊢
+  obtain ⟨outFits, inFits, outputs, inputs, cross⟩ := checked
+  exact ⟨outFits, fun a ha => fits_covered (hit a ha) (inFits a ha), outputs,
+    inputs.imp_of_mem fun ha hb => compatible_covered (hit _ ha) (hit _ hb),
+    fun o ho a ha => compatible_covered (.inr ⟨rfl, Nat.le_refl _⟩) (hit a ha) (cross o ho a ha)⟩
+
 end Vive.Core.ByteRanges.AddressWord

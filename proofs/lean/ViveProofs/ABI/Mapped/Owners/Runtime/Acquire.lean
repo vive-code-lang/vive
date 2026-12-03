@@ -91,6 +91,12 @@ theorem issued (check : Checked observe header) (alloc : Allocator) (book : Ledg
   · simp [z,permits,ask]
   cases call : alloc book kind n.toNat <;> simp [permits,fit,z,ask,over,call]
 
+theorem oversized (check : Checked observe header) (high : limit < n.toNat) (alloc : Allocator)
+    (book : Ledger) (kind : Flavor) :
+    check.library.link.new alloc book kind n = some (none,{book with attempts := book.attempts+1}) := by
+  rw [linked check]
+  simp [Vive.C.Mapped.Owners.Helpers.specified,Vive.C.Mapped.Owners.allocate,high,Vive.C.Mapped.Owners.oversize]
+
 theorem acquired_iff (check : Checked observe header) (alloc : Allocator) (book : Ledger)
     (kind : Flavor) (n : UInt64) (b : Buffer) :
     (∃ after_, check.library.link.new alloc book kind n = some (some b,after_)) ↔

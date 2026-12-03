@@ -10,6 +10,7 @@ private def claims (supplied projected : Bool) (via : List String) :=
     "read_write", "write_read", "normalized", "Current.read", "Current.project", "Current.write", "Current.observedRead",
     "Current.observedProject", "Current.observedWrite", "Current.roundtrip", "Current.exact"]
   let names := names ++ if projected then ["describes_iff", "resolved", "declaration", "Current.published",
+    "byteResolved", "byteDeclaration", "Current.publishedBytes",
     "Published.read", "Published.write", "Focus.nested", "Focus.reused", "Focus.differentFields",
     "Focus.differentElements", "Path.unaffected"] else []
   let proofs := names.map ("Vive.Core.Reference.ObjectCodec." ++ ·) ++ via
@@ -18,8 +19,8 @@ private def claims (supplied projected : Bool) (via : List String) :=
     "Fixed arrays follow element order and products use the computed, nonoverlapping field offsets. An in-range write places each scalar member’s low bytes and preserves every other byte, including padding. These conditions uniquely determine the physical result",
     "Writing back a decoded value restores the entire byte array. Reading back a write interprets the emitted bits in their declared domains and recovers the original value exactly when it is representable. This holds for every typed value of unrestricted 64-bit integers, octets, floats and their aggregates"]
   let facts := facts ++ if projected then [
-    "The recorded names identify the declared fields and their physical offsets. Reading the emitted window selects that exact member or fixed-array element of the logical parent, including through nested projections",
-    "Writing a representable value through a projection has the same effect as replacing that member in the logical parent and storing the whole object. A read through the same descriptor returns the new value. Writes through different sibling names or distinct indices of the same projected array commute"] else []
+    "The recorded names identify the declared fields and their physical offsets. A byte window spans the selected unrestricted, padding-free member at stride one. Reading the typed window selects that exact member or fixed-array element of the logical parent, including through nested projections",
+    "Writing a representable value through a typed projection has the same effect as replacing that member in the logical parent and storing the whole object. A read through the same descriptor returns the new value. Writes through different sibling names or distinct indices of the same projected array commute"] else []
   let inputs := ["Typed input slots and complete backing for each literal and input interval, including the full element stride of a typed view. Vacancies are in bounds and the last region, if present, is occupied"]
   let assumptions := if supplied then inputs ++ ["Provider replies satisfy the typed publication and byte-region contract"] else inputs
   (if supplied then conditional else proved) proofs facts assumptions

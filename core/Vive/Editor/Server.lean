@@ -93,7 +93,7 @@ def Server.notify (s : Server) (out : IO.FS.Stream) (method : String) (params : 
     let arg : Lean.Lsp.DidChangeTextDocumentParams ← IO.ofExcept (fromJson? params)
     let f ← IO.ofExcept (s.findDoc arg.textDocument.uri)
     let path := f.index.doc.path
-    let map := Lean.Server.foldDocumentChanges arg.contentChanges f.index.doc.map
+    let map := Document.applyChanges arg.contentChanges f.index.doc.map
     let version := arg.textDocument.version?.getD f.version
     let f := {f with version, index := {doc := Document.parse path map.source}}
     ({s with docs := s.docs.insert path f} : Server).refresh out (some path)
@@ -186,7 +186,7 @@ def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
   let some range := f.index.bodies[name]? | throw (IO.userError s!"no editable body for '{name}'")
   let doc := f.index.doc
   IO.ofExcept (Surface.Authoring.fragment doc.path text)
-  let map := Lean.Server.applyDocumentChange doc.map (.rangeChange range text)
+  let map := Document.applyChange doc.map (.rangeChange range text)
   let files := s.texts.insert doc.path map.source
   let project ← s.project.mapM (·.refresh files (some doc.path))
   let updated ← validate (Document.parse doc.path map.source) files {s with project}

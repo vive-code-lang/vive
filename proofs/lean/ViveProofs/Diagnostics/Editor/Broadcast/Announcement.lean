@@ -33,7 +33,7 @@ theorem promises (ev : Event s params u method a) (run : Returned (s.notify out 
     simp only [Server.notify,decode,found,IO.ofExcept,proceed] at run
     change emitted next out arg.textDocument.uri
     rw [←(findDoc found).1]
-    let text := (Lean.Server.foldDocumentChanges arg.contentChanges f.index.doc.map).source
+    let text := (Document.applyChanges arg.contentChanges f.index.doc.map).source
     let item : OpenFile :=
       {f with version := arg.textDocument.version?.getD f.version, index := {doc := Document.parse f.index.doc.path text}}
     exact replacement (s := s) (k := f.index.doc.path) (f := item) run

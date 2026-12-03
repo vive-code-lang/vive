@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Protocols.Native.Source
 import ViveProofs.Packages.Environment
-import Vive.Compiler.Package.Native
+import ViveProofs.ABI.Packages.Emission
 
 /-! The package emitter uses the imported worker's concurrency flag when
     deciding whether an external host entry requires a cancellation scope. -/
@@ -31,22 +31,29 @@ theorem packaged {r : Recipe} (host : r.host)
     (prepared : r.prepare = .ok (graph,l)) (needs : Mask.required graph)
     (emitted : Vive.Compiler.Package.render r = .ok product) :
     ∃ q, graph.procedure r.roots.head!.1 = .ok q ∧ Enclosed (l.toModule.symbol q.decl.name) product.code := by
-  unfold Vive.Compiler.Package.render at emitted
-  obtain ⟨_,found,emitted⟩ := Result.bind_ok emitted
-  cases Except.ok.inj (found.symm.trans prepared)
-  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-  unfold Vive.Compiler.Package.renderUnit at emitted
-  simp only [host,needs,if_true,pure_bind] at emitted
-  split at emitted
-  all_goals
-    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨q,selected,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨w,built,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨_,rendered,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨_,_,last⟩ := Result.bind_ok emitted
+  obtain ⟨_,_,q,_,h⟩ := ABI.Packages.assembled r host emitted
+  cases Except.ok.inj (h.prepared.symm.trans prepared)
+  have built := h.wrapper
+  rw [needs] at built
+  exact ⟨q,h.selected,(host_issued built).context (definition_in_unit _ h.included)⟩
+
+/-- Reusing range checks preserves the cancellation scope of the ordinary entry. -/
+theorem packaged_site {r : Recipe} (host : r.host) (requested : r.callSite)
+    (prepared : r.prepare = .ok (graph,l)) (needs : Mask.required graph)
+    (emitted : Vive.Compiler.Package.render r = .ok product) :
+    ∃ q code, graph.procedure r.roots.head!.1 = .ok q ∧
+      code ∈ product.unit.definitions ∧ Enclosed (l.toModule.symbol q.decl.name) code := by
+  obtain ⟨_,_,q,_,h⟩ := ABI.Packages.assembled r host emitted
+  cases Except.ok.inj (h.prepared.symm.trans prepared)
+  obtain ⟨code,_,built,member⟩ := h.companion requested
+  refine ⟨q,code,h.selected,member,?_⟩
+  rw [needs] at built
+  unfold HostABI.callSite at built
+  split at built
+  · contradiction
+  · simp only [pure_bind] at built
+    obtain ⟨_,issued,last⟩ := Result.bind_ok built
     cases last
-    refine ⟨q,selected,(host_issued built).context (definition_in_unit _ ?_)⟩
-    exact Exports.wrapper_included _ rendered _ (List.mem_cons_self ..)
+    exact host_issued issued
 
 end ViveProofs.Protocols.Native

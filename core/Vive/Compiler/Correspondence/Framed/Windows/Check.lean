@@ -22,14 +22,6 @@ def Binding.window (b : Binding) : CallWindow := ⟨b.view.position,b.start.save
 
 def samples (xs : List Binding) := xs.flatMap fun b => [b.start,b.count]
 
-abbrev Coordinate.Known (x : Coordinate) (s : Frame.Script) (v : Snapshot) :=
-  x.resolve s = .ok v ∧ x.direct?.all (· == x.value) = true
-
-theorem Coordinate.Known.original {x : Coordinate} (h : x.Known s v) (direct : x.direct? = some name) :
-    Capture.operand s name = .ok v.value := by
-  have same : name = x.value := by simpa [direct] using h.2
-  exact same.symm ▸ (Coordinate.resolved h.1).2.2.2.1
-
 abbrev Binding.Checked (b : Binding) (plan : Plan) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) :=
   (Capture.operand p.script (plan.names.place b.view.parent) = .ok (.reg b.carrier.owner) ∧ b.carrier.Valid p.graph q) ∧
   inv.args[b.view.position]? = some b.parent ∧
