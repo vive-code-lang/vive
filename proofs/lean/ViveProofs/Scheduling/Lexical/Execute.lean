@@ -59,7 +59,7 @@ theorem callable_iff (m : c.memory xs mem) (allowed : p.procs.any Capabilities.u
   · rw [c.lexical.emits_iff]
     have plain n : Scheduler.callable p c.proc (arguments c.proc xs) policy n mem =
         Machine.exec p policy n (Machine.frame c.proc (arguments c.proc xs)) [] mem := by
-      simp only [Scheduler.callable,route,Bool.false_eq_true,↓reduceIte]
+      simp only [Scheduler.callable,Scheduler.Engine.run,route,Bool.false_eq_true,↓reduceIte]
       cases Machine.exec p policy n (Machine.frame c.proc (arguments c.proc xs)) [] mem <;> rfl
     unfold invokes
     simp only [plain]
@@ -69,9 +69,9 @@ theorem callable_iff (m : c.memory xs mem) (allowed : p.procs.any Capabilities.u
     · rintro ⟨align,n,slots,out,run,stop,memory,outputs⟩
       refine ⟨align,n,slots,?_,outputs⟩
       unfold Runnable.grants at run
-      simp [Scheduler.callable,route,allowed route,run,stop,memory,bind,pure,Except.bind,Except.pure]
+      simp [Scheduler.callable,route,Capabilities.checkCallableRoot_valid (allowed route),Scheduler.Engine.run,run,stop,memory,bind,pure,Except.bind,Except.pure]
     · rintro ⟨align,n,slots,run,outputs⟩
-      simp only [Scheduler.callable,route,↓reduceIte,allowed route,bind,Except.bind] at run
+      simp only [Scheduler.callable,route,↓reduceIte,Capabilities.checkCallableRoot_valid (allowed route),Scheduler.Engine.run,bind,Except.bind] at run
       cases exec : Scheduler.execute p c.proc (arguments c.proc xs) (Runnable.grants c.proc) {} policy n mem with
       | error why =>
         unfold Runnable.grants at exec

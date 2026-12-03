@@ -139,7 +139,7 @@ def waits (p : Checked) (name : String) : Result Value := do
 private def recorded : String → Bool
   | "status" | "direction" | "comparison" | "firstUnsupported" | "counts" | "workers" | "requiresTicketEvidence" => true
   | "stage" | "stageTheorem" | "loweringError" | "semantics" | "preparedSemantics" | "inputClaims" => true
-  | "scheduleOptions" | "sourceEngine" | "targetEngine" | "sourceCallable" | "targetCallable" | "sourceDenial" | "targetDenial" | "callableComparison" => true
+  | "samePreflight" | "directSourceCallable" | "directTargetCallable" | "scheduleOptions" | "sourceEngine" | "targetEngine" | "sourceCallable" | "targetCallable" | "sourceDenial" | "targetDenial" | "callableComparison" => true
   | _ => false
 
 def compact : Value → Value
