@@ -56,7 +56,7 @@ theorem ModuleForm.distinct (h : ModuleForm parserBodies path role s m t) : Dist
 theorem ModuleForm.eof (h : ModuleForm parserBodies path role s m t) : (token t).text = "<eof>" := by
   cases h with | source _ _ _ _ ds _ => exact ds.eof
 
-private theorem parser_iff : parseParts path ts role file false = .ok m ↔
+theorem parseParts_iff : parseParts path ts role file false = .ok m ↔
     (∃ t, ModuleForm parserBodies path role (start path ts) m.values t) ∧ initialPlaces file = m.places := by
   unfold parseParts
   constructor
@@ -75,13 +75,13 @@ private theorem parser_iff : parseParts path ts role file false = .ok m ↔
     unfold start at h
     simp [h,bind,Except.bind,pure,Except.pure]
 
-private theorem bind_iff (r : Except String α) (f : α → Except String β) :
+theorem except_bind_ok (r : Except String α) (f : α → Except String β) :
     (r >>= f) = .ok b ↔ ∃ a, r = .ok a ∧ f a = .ok b := by
   cases r <;> simp [bind,Except.bind]
 
 theorem parseModule_iff : parseModule path source role = .ok m ↔
     ∃ ts t, valueTokens path source = .ok ts ∧ ModuleForm parserBodies path role (start path ts) m t := by
-  simp only [parseModule,bind_iff,parser_iff,pure,Except.pure,Except.ok.injEq]
+  simp only [parseModule,except_bind_ok,parseParts_iff,pure,Except.pure,Except.ok.injEq]
   constructor
   · rintro ⟨ts,lex,p,⟨⟨t,h⟩,_⟩,rfl⟩
     exact ⟨ts,t,lex,h⟩
