@@ -49,7 +49,11 @@ private theorem localOp (ran : runOp policy slots mem op = .ok out) (member : r 
     subst r
     intro i cap cells v impossible
     cases impossible
-  · unfold items at item
+  · rcases interaction_kind item with text | item
+    · intro i cap cells v impossible
+      rw [text] at impossible
+      cases impossible
+    unfold items at item
     split at item
     · simp only [List.mem_singleton] at item
       subst r

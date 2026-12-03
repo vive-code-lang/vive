@@ -60,12 +60,12 @@ theorem Origin.self (no : ¬forwarding src) (ren : Renamed g u d src) : Origin g
   ⟨rfl,Iff.rfl,fun _ => rfl,fun _ => ren,fun h => (no h).elim⟩
 
 theorem same_name (root module_ state d) : (Resolve.replace root module_ state d).name = d.name := by
-  cases h : state.resolved[d.name.text]? <;> simp only [Resolve.replace,h]
+  cases h : state.resolved[d.name.text]? <;> simp only [Resolve.replace,Resolve.forwardedDecl,h]
   all_goals repeat' first | rfl | split
 
 theorem unreplaced (none_ : state.resolved[d.name.text]? = none) :
     (Resolve.replace root module_ (state : ForwardState) (d : Decl)).value = d.value := by
-  unfold Resolve.replace
+  unfold Resolve.replace Resolve.forwardedDecl
   simp only [none_]
   repeat' first | rfl | split
 

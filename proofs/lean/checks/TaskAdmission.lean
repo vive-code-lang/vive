@@ -21,9 +21,9 @@ private instance : Decidable (aligned q xs) := by unfold aligned; infer_instance
 
 private def prove (files : Vive.Source.Files) (args : Actuals) : Result {n // Guarantee files args n} := do
   let c ← certifyFiles files "run"
-  if a : aligned c.worker args ∧ isolated c.worker then
+  if a : aligned c.worker args ∧ c.unrestricted then
     match h : c.horizon {} policy args memory (List.range 300) with
-    | some n => return ⟨n,c,c.measured a.1 (c.fresh a.2 rfl) h⟩
+    | some n => return ⟨n,c,c.measured a.1 (c.any_memory a.2) h⟩
     | none => throw "incomplete schedule probe"
   throw "unexpected worker signature"
 

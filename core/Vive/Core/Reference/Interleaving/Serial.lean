@@ -14,28 +14,23 @@ private theorem member (resolved : p.findProc? name = some q) :
   exact List.mem_map.mpr ⟨q,List.mem_of_find?_eq_some resolved,
     beq_iff_eq.mp (List.find?_some (p := fun z : CheckedProc => z.decl.name == name) resolved)⟩
 
-private theorem here (cert : Composition.Certificate src p name hosted)
+private theorem here (resolved : p.findProc? name = some q)
+    (saved : Provider.SavedPath p policy supply q initial child start ks) :
+    Registered p (p.procs.map (·.decl.name)) child := by
+  cases saved with
+  | root => exact member resolved
+  | push _ _ _ _ hit _ => exact member (Checked.findProc?_eq _ _ ▸ hit)
+
+private theorem Watch.serial {p : Checked} {k : Watch p.records} (cert : Composition.Certificate src p name hosted)
     (resolved : p.findProc? name = some q) (argsOK : Composition.Inputs p.records q.decl args)
-    (path : Provider.Current p policy (Composition.Supply p.records) q (entrySlots q args) f ks) :
-    Site src p (p.procs.map (·.decl.name)) f := by
-  have reached {child start ks}
-      (saved : Provider.SavedPath p policy (Composition.Supply p.records) q (entrySlots q args) child start ks) :
-      Registered p (p.procs.map (·.decl.name)) child ∧ start.size = child.decl.slots.length := by
-    cases saved with
-    | root => exact ⟨member resolved,by simp [entrySlots,Proc.slots,argsOK.arity]⟩
-    | @push r s stack pc values nm _ _ _ _ _ _ _ _ prior prev site take hit _ =>
-      have now : Provider.Current p policy (Composition.Supply p.records) q (entrySlots q args)
-          ⟨r,pc,values⟩ stack := ⟨s,prior,prev⟩
-      have target : Machine.findProc p nm = .ok child := by simp [Machine.findProc,hit]
-      have typed := cert.prepare resolved argsOK now site target take
-      exact ⟨member (found target),by simp [entrySlots,Proc.slots,typed.arity]⟩
-  obtain ⟨known,arity⟩ := reached path.choose_spec.1
-  refine ⟨known,⟨path.choose_spec.2.frame_size.trans arity,Composition.suppliedCurrent cert resolved argsOK path⟩,?_,?_⟩
-  · intro _ _ _ _ _ _ _ _ _ at_ target ready
-    exact ⟨member (found target),cert.prepare resolved argsOK path at_ target ready⟩
-  · intro _ _ _ gate left right
-    obtain ⟨l,r,_⟩ := cert.dispatch resolved argsOK path gate left right
-    exact ⟨⟨member (found left),l⟩,member (found right),r⟩
+    (path : Provider.Current p policy (Composition.Supply p.records) q (entrySlots q args) f ks)
+    (authority : k.carries post f.proc f.slots ks) (grants : permissions p (p.procs.map (·.decl.name)))
+    (backed : valid m k.view) (ran : Machine.advance p policy f ks m = .ok next) : k.after post m next := by
+  obtain ⟨_,_,_,_,values⟩ := Composition.suppliedCurrent cert resolved argsOK path
+  refine Watch.advance authority (here resolved path.choose_spec.1)
+    (fun _ _ live => values.typedSlot live) ?_ grants backed ran
+  intro _ _ _ _ _ _ _ _ _ at_ target ready
+  exact ⟨member (found target),(cert.prepare resolved argsOK path at_ target ready).arity⟩
 
 /-- A callback can change its owned receiver. Only retained descriptors
     and access to the supplied byte regions constrain the foreign step. -/
@@ -57,21 +52,21 @@ private theorem protects {p : Checked} {k : Watch p.records}
   | @stop _ _ _ _ out _ _ step =>
     cases step with
     | ordinary run =>
-      have effect := Watch.machine carried (here cert resolved typed path) known initial run
+      have effect := Watch.serial cert resolved typed path carried known initial run
       cases out <;> first | exact effect | exact effect.2
     | foreign call => cases call
   | next step rest ih =>
     have advanced := step.valid outputs path
     cases step with
     | ordinary run =>
-      obtain ⟨next,change⟩ := Watch.machine carried (here cert resolved typed path) known initial run
+      obtain ⟨next,change⟩ := Watch.serial cert resolved typed path carried known initial run
       exact Watch.trans change (ih advanced next change.1)
     | foreign call =>
       cases call with
       | dispatch site prepared found leaf reply =>
         have inputs := cert.prepare resolved typed path site found prepared
         obtain ⟨same,edits⟩ := host _ _ _ found leaf _ _ _ _ _ inputs reply
-        obtain ⟨change,next⟩ := Watch.foreign known (here cert resolved typed path).known site found leaf prepared
+        obtain ⟨change,next⟩ := Watch.foreign known (here resolved path.choose_spec.1) site found leaf prepared
           same edits carried.current initial
         exact Watch.trans change (ih advanced (carried.next next) change.1)
 
@@ -95,4 +90,3 @@ theorem serialBytes (c : Composition.Certificate src p name)
     (fun _ _ _ _ _ _ _ _ _ _ _ no => no.elim) (Provider.Execution.of_exec (host := ()) ran)
 
 end Vive.Core.Reference.Interleaving.Hosted
-

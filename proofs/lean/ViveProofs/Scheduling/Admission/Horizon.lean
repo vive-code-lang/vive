@@ -4,6 +4,8 @@ import ViveProofs.Scheduling.Admission.Timing
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
+variable {α : Type} [Origin α] {src : Result α}
+
 open Vive.Compiler.Correspondence.Lexical.Borrowed (aligned Actuals)
 open Vive.Runtime.Service (RunOptions)
 open Interleaving

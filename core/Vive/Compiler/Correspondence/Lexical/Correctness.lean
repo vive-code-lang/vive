@@ -26,9 +26,6 @@ private theorem raw_from {slots : Slots} {args : List UInt64}
       have := known (i+1) w h
       simpa only [Nat.add_assoc,Nat.add_comm 1 i] using this
 
-theorem raw_words (args : List UInt64) : Row.holds (List.replicate args.length .word) args := by
-  induction args <;> simp_all [Row.holds,List.replicate_succ,Domain.contains_word]
-
 private theorem initial (w : Worker) (plain : w.ports = []) (count : args.length = w.output) (arity : w.proc.decl.args.length = w.output + w.result.width) :
     ((Destination.of (origin w.output)).accept (rawVars args)).rep w graph policy Roots.empty (m,host)
       (.next (start w.proc args w.result.width) [] m,host) := by

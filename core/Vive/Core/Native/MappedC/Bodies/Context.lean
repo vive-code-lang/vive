@@ -4,6 +4,7 @@ import Vive.Core.Native.MappedC.Fields
 import Vive.C.Statement
 import Vive.Core.Optimize.Elision.Flow
 import Vive.Core.Check.LoanLiveness
+import Vive.Core.Native.ScalarC.Words
 
 /-!
 # Facts available at a mapped worker label
@@ -17,6 +18,7 @@ namespace Vive.Core.Native.MappedC.Bodies
 open Vive.C.Mapped.Body (Function CType)
 
 def storage (s : Schema) : Logical → Option CType
+  | .product _ => none
   | .word => some .word
   | .flag => some .flag
   | .host .text => some .text
@@ -61,6 +63,7 @@ structure Context where
   proc : CheckedProc
   worker : Function
   rows : Array Row
+  words : ScalarC.Workers.Bounds proc
   bounds : Thunk (Optimizer.Elision.Sites proc .opaque {})
 
 def Context.prepare (p : Checked) (q : CheckedProc) (w : Function) : Context :=
@@ -72,15 +75,19 @@ def Context.prepare (p : Checked) (q : CheckedProc) (w : Function) : Context :=
     let omitted := (List.range q.code.size).filter fun pc =>
       w.fetch (C.label pc) matches some (.assign _ (.item ..) _)
     Optimizer.Elision.selectSites q .opaque {} {} omitted.toArray
-  ⟨q,w,rows,bounds⟩
+  ⟨q,w,rows,ScalarC.Workers.bounds q,bounds⟩
 
 def Context.row (c : Context) (pc : Nat) := c.rows[pc]?.getD []
 def Context.sort (c : Context) (i : Nat) := c.proc.decl.slots[i]?.bind (logical ∘ (·.ty))
 
+def Context.declared (c : Context) (s : Schema) (v : Vive.C.Mapped.Body.Variable) : Bool :=
+  match c.sort v.slot,v.ty with
+  | some (.product n),.product _ k => s.arity n == some k
+  | t,ty => t.bind (storage s) == some ty
+
 def Context.layout (c : Context) (s : Schema) :=
   c.proc.decl.args.length = c.worker.params.length ∧
-  (c.proc.decl.slots.mapM fun slot => (logical slot.ty).bind (storage s)) =
-    some (c.worker.vars.map (·.ty))
+  c.worker.vars.all (c.declared s)
 
 instance : Decidable (Context.layout c s) := by unfold Context.layout; infer_instance
 

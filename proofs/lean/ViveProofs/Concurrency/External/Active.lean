@@ -43,6 +43,12 @@ private theorem uses (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call
     · rename_i impossible; exact (impossible _ _ _ prepared found).elim
   · rename_i impossible; exact (impossible _ _ _ _ _ _ site).elim
 
+/-- A checked request determines the driver invocation for every priority. -/
+theorem submits (call : Hosted.Request p a) :
+    Uses p cfg policy tick admit (.active a) w ⟨call.callee.decl,call.actual,w.memory⟩
+      (resume a w call.xs call.parents call.yes call.no) :=
+  uses call.site call.prepared call.found call.native
+
 private def refused (a : Activation) (admit : Activation → Bool) :=
   (a.frame.proc.code[a.frame.pc]? matches some (.step .joinStart ..)) &&
     !a.frame.proc.decl.body[a.frame.pc]!.totalFork && !admit a

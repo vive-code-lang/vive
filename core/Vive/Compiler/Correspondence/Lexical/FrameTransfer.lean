@@ -32,21 +32,27 @@ def resume (parent : State) (args : List Nat) (child : State) : State :=
   let parked := args.foldl (fun b i => Bank.put b i .vacant) parent.bank
   {child with bank := args.zipIdx.foldl (fun b (i,j) => b.put i (child.bank j)) parked}
 
-theorem resumed (ok : ready width q args) (h : State.Valid s v slots width)
-    (done : State.Valid t v ret q.decl.slots.length) :
+theorem restored {args : List Nat} {t : State} {ret : Slots} (ok : ∀ i ∈ args, i < width) (h : State.Valid s v slots width)
+    (facts : t.facts.holds v) (sizes : t.sizes.valid v) (cells : ∀ j < args.length, (t.bank j).holds v (some ret[j]!)) :
     (resume s args t).Valid v (restoreArgs (moveArgs slots args) args ret) width := by
-  have inside : ∀ i ∈ args, i < slots.size := by rw [h.size]; exact ok.1
+  have inside : ∀ i ∈ args, i < slots.size := by rw [h.size]; exact ok
   have parked := fold args id (fun _ => none) (fun _ => Cell.vacant) h.bank (fun i hi => ⟨inside i hi,rfl⟩)
-  refine ⟨done.facts,?_,by simpa [restoreArgs_size,moveArgs_size] using h.size,done.measured⟩
+  refine ⟨facts,?_,by simpa [restoreArgs_size,moveArgs_size] using h.size,sizes⟩
   refine fold args.zipIdx Prod.fst (fun x => ret[x.2]!) (fun x => t.bank x.2) parked ?_
   rintro ⟨i,j⟩ idx
   obtain ⟨hit,eq⟩ := List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp idx)
-  have fit : j < ret.size := by rw [done.size,ok.2.2]; omega
   change args[j] = i at eq
   have room := inside i (eq ▸ List.getElem_mem hit)
   refine ⟨?_,?_⟩
   · change i < (moveArgs slots args).size; simpa [moveArgs_size] using room
-  · rw [peek fit]; exact done.bank j
+  · exact cells j hit
+
+theorem resumed (ok : ready width q args) (h : State.Valid s v slots width)
+    (done : State.Valid t v ret q.decl.slots.length) :
+    (resume s args t).Valid v (restoreArgs (moveArgs slots args) args ret) width := by
+  apply restored ok.1 h done.facts done.measured
+  intro j hit
+  rw [peek (by rw [done.size,ok.2.2]; omega)]; exact done.bank j
 
 end FrameTransfer
 

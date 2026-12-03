@@ -4,6 +4,8 @@ import ViveProofs.Scheduling.Admission.Names
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
+variable {α : Type} [Origin α] {src : Result α}
+
 open Vive.Compiler.Correspondence.Tasks.History (Recorded Stamp hosted_log)
 open Vive.Compiler.Correspondence.Scheduling (driven)
 open Vive.Compiler.Correspondence.Lexical.Borrowed (aligned)

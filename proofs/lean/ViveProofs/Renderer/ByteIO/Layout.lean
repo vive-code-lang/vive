@@ -6,12 +6,9 @@ import ViveProofs.Renderer.ByteIO.Model
 namespace ViveProofs.Renderer.ByteIO
 open Vive.Core
 
+export Vive.C.ByteIO (lanes layout)
+
 open Reference
-
-def lanes (l : ByteLayout) : List Lane :=
-  (List.range l.bytes).map fun i => ⟨i,l.shiftAt i⟩
-
-def layout (l : ByteLayout) : Program := ⟨lanes l,(Width.ofBytes? l.bytes).map (⟨·,l.bigEndian⟩)⟩
 
 theorem width (l : ByteLayout) : 0 < l.bytes ∧ l.bytes ≤ 8 := by cases l <;> decide
 

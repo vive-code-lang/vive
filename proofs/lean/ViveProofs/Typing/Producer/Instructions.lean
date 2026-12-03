@@ -11,11 +11,11 @@ open Allocated (direct)
 open Vacancies (PrincipalFacts)
 
 def Readable (d : Proc) (op : Op) := direct op || match op with
-  | .call .. => decide (Unrooted d) && d.childWindows.isEmpty
+  | .call .. => decide (Unrooted d)
   | _ => false
 
 private theorem modes (op_ : Readable d op) :
-    direct op ∨ ∃ n ts args ws, op = .call n ts args ws ∧ Unrooted d ∧ d.childWindows = [] := by
+    direct op ∨ ∃ n ts args ws, op = .call n ts args ws ∧ Unrooted d := by
   rcases Bool.or_eq_true_iff.mp op_ with one | call
   · exact .inl one
   split at call <;> try contradiction
@@ -71,7 +71,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   obtain ⟨_,_,legal⟩ := (formed.closed made links best).1 _ _ here
   have mode := modes one
   have roots : Unrooted q.decl := by
-    rcases mode with simple_ | ⟨_,_,_,_,_,roots,_⟩
+    rcases mode with simple_ | ⟨_,_,_,_,_,roots⟩
     · exact formed.1.unrooted simple_ fetch
     exact roots
   obtain ⟨raw,r,source,map_⟩ := homes.projection formed places tracking made links best here fetch
@@ -85,10 +85,10 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   have ticket := map_.tickets
   rw [←map_.selected] at types guards ticket sep one ⊢
   rw [readable_map] at one
-  rcases modes one with simple_ | ⟨name,ts,args,windows,rfl,_,none_⟩
-  · exact Allocated.direct_reads r simple_ ticket map_.slots map_.words (made.unplaced places) roots.locals
+  rcases modes one with simple_ | ⟨name,ts,args,windows,rfl,_⟩
+  · exact Allocated.direct_reads r simple_ map_.output ticket map_.slots map_.words (made.unplaced places) roots.locals
       (made.reuse legal) legal.1 made.ty types guards sep ran
-  exact Allocated.call_reads links made roots none_ legal r map_.slots map_.words types guards sep ran
+  exact Allocated.call_reads links made roots legal r map_.slots map_.words types guards sep ran
 
 def LocallyTyped (g : Env) (q : CheckedProc) := ∃ a, Reports g q a ∧ LocalAt g q a
 

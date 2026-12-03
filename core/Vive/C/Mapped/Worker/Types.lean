@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Mapped.Worker.Syntax
+import Vive.C.Mapped.Worker.Products
 
 /-! C operand types for the worker interpreter. In particular both
 operands of a word sum or comparison have type uint64_t, and an
@@ -29,7 +29,7 @@ def Expr.compatible (vs : Vars) (ty : CType) : Expr → Bool
   | .fromFlag i => ty == .word && vs.type? i == some .flag
   | .literal _ => ty == .flag
   | .different x y => ty == .flag && vs.type? x == some .flag && vs.type? y == some .flag
-  | .binary _ a b => ty == .word && vs.word a && vs.word b
+  | .numeric _ => ty == .word
   | .field src p => vs.object src && p.matchesType ty
   | .item src e i => vs.type? src == some .sequence && vs.word i && ty == e.resultType
   | .length src => ty == .word && (vs.type? src matches some .text | some .sequence)
@@ -40,7 +40,8 @@ def Test.compatible (vs : Vars) : Test → Bool
   | .equal i j => vs.type? i == some .text && vs.type? j == some .text
 
 def Block.compatible (vs : Vars) : Block → Bool
-  | .ret _ | .jump _ => true
+  | .product op _ => op.typed vs
+  | .ret _ | .jump _ | .fragment _ => true
   | .assign d e _ => (vs.type? d).any (e.compatible vs)
   | .get d i ty x .. => (vs.type? d).any ((Expr.item i ty x).compatible vs)
   | .branch b .. => b.compatible vs

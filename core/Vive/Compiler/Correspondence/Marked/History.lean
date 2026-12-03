@@ -20,13 +20,15 @@ inductive Target where
   | procedure (name : String)
   | release
   | item (index : UInt64)
+  | textEq
   deriving DecidableEq, Repr
 
 instance : Coe String Target := ⟨Target.procedure⟩
 instance : ToString Target := ⟨fun t => match t with
   | .procedure n => n
   | .release => "release of a nominal place"
-  | .item i => s!"exchange item {i}"⟩
+  | .item i => s!"exchange item {i}"
+  | .textEq => "host text comparison"⟩
 
 structure Exchange where
   name : Target
@@ -62,7 +64,21 @@ def items (s : Slots) (out : Effect) : Op → List Exchange
   | .exchange buf (.lit i) elem => [.item i buf elem s out]
   | _ => []
 
-def effects (q : CheckedProc) (op : Op) (s : Slots) (out : Effect) := releases q op s ++ items s out op
+def Exchange.textEq (left right : Option Value) (equal : Bool) : Exchange :=
+  ⟨.textEq,#[left,right],equal,#[]⟩
+
+def interactions (s : Slots) (out : Effect) : Op → List Exchange
+  | .host (.textEq a b) => [Exchange.textEq s[a]! s[b]! out.ok]
+  | other => items s out other
+
+theorem interaction_kind (member : r ∈ interactions s out op) : r.name = .textEq ∨ r ∈ items s out op := by
+  unfold interactions at member
+  split at member
+  · cases List.mem_singleton.mp member
+    exact .inl rfl
+  · exact .inr member
+
+def effects (q : CheckedProc) (op : Op) (s : Slots) (out : Effect) := releases q op s ++ interactions s out op
 
 /-- A recorded release is the machine's actual release of the live value. -/
 theorem release_effect (mark : releaseAt q op = some slot) (ran : runOp policy s m op = .ok out) :

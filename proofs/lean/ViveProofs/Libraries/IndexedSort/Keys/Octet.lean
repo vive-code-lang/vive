@@ -45,7 +45,7 @@ private theorem direct (body : Body q widenedCode 0) (x y : UInt64) :
   simp only [Machine.frame,entry_vacant_locals body.vacant]
   exact ⟨_,(Library.step (body.site 0) op).trans (Library.ret (body.site 1)),rfl⟩
 
-private theorem widen (target_ : Target p) (callee : Body target_.proc widenedCode 0)
+theorem widen (target_ : Target p) (callee : Body target_.proc widenedCode 0)
     (body : Body q (code target_.name) 4) (x y : UInt8) :
     let rank := Words.rank x.toUInt64 y.toUInt64
     Produces p pol (Machine.frame q (pair (.octet x) (.octet y) 1)) m

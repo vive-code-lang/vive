@@ -1,0 +1,93 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.MappedC.Bodies.Products
+import ViveProofs.ABI.Mapped.Bodies.Frames
+
+/-! Each ordered sequence of C field assignments has the Reference
+product as its logical value. The live frame after the transfer
+excludes the consumed cells. -/
+namespace ViveProofs.ABI.Mapped.Bodies
+open Vive.Core Native.MappedC Native.MappedC.Bodies Reference
+open Vive.C.Mapped
+open Body (Space Cells ProductMove)
+variable {schema : Schema} {space : Space} {mem : Memory} {r : Row} {c : Cells} {s : Slots}
+
+private theorem gather (h : Holds schema space mem r c s) (ids : List Nat) (has : ∀ i ∈ ids, (i,.word) ∈ r) :
+    ∃ words : List UInt64, ids.mapM (Body.scalarWord c) = some words ∧
+      ids.mapM (liveAt s) = .ok (words.map Value.word) ∧ words.length = ids.length := by
+  induction ids with
+  | nil => exact ⟨[],rfl,rfl,rfl⟩
+  | cons i rest ih =>
+    obtain ⟨ws,physical,source,size⟩ := ih (fun j m => has j (.tail i m))
+    obtain ⟨_,_,held,read,logical⟩ := h.get (has i (.head _))
+    cases logical with
+    | @word v =>
+      exact ⟨v::ws,by simp [List.mapM_cons,Body.scalarWord,held,physical],
+        by simp [List.mapM_cons,read,source,bind,Except.bind,pure,Except.pure],by simp [size]⟩
+
+private def consumed (s : Slots) (ids : List Nat) := ids.foldl (fun acc i => acc.set! i none) s
+
+@[simp] private theorem consumed_size (s : Slots) (ids : List Nat) : (consumed s ids).size = s.size := by
+  induction ids generalizing s with
+  | nil => rfl
+  | cons i is ih => change (consumed (s.set! i none) is).size = _; rw [ih]; simp
+
+private theorem retired (ids : List Nat) (h : Holds schema space mem r c s) :
+    Holds schema space mem (Products.retire r ids) c (consumed s ids) := by
+  induction ids generalizing s r with
+  | nil => exact h
+  | cons i ids ih => exact ih (h.lost none)
+
+private def placed (s : Slots) (ids : List Nat) (ws : List UInt64) :=
+  (ids.zip (ws.map Value.word)).foldl (fun (acc : Slots) (i,v) => acc.set! i (some v)) s
+
+@[simp] private theorem placed_size (s : Slots) (ids : List Nat) (ws : List UInt64) :
+    (placed s ids ws).size = s.size := by
+  induction ids generalizing s ws with
+  | nil => rfl
+  | cons i ids ih =>
+    cases ws with
+    | nil => rfl
+    | cons v ws => change (placed (s.set! i (some (.word v))) ids ws).size = _; rw [ih]; simp
+
+private theorem filled (h : Holds schema space mem r c s) (ids : List Nat) (ws : List UInt64)
+    (inside : ∀ i ∈ ids, i < s.size) (fit : ids.length = ws.length) :
+    Holds schema space mem (Products.fill r ids) (Body.scatter c ids ws) (placed s ids ws) := by
+  induction ids generalizing s c r ws with
+  | nil => exact h
+  | cons i ids ih =>
+    cases ws with
+    | nil => contradiction
+    | cons n ns =>
+      have hi := inside i (.head _)
+      intro j ty at_
+      exact ih (h.overwrite hi (.word (n := n))) ns
+        (by intro j mem_; simpa using inside j (.tail _ mem_)) (Nat.succ.inj fit) at_
+
+theorem product_step {w : Context} (size : s.size = w.proc.decl.slots.length) (h : Holds schema space mem r c s)
+    (rule : Products.Ready schema w r name op) :
+    ∃ logical physical, runOp policy s mem (Products.source op) = .ok ⟨true,logical,mem⟩ ∧
+      op.run c = some physical ∧ logical.size = s.size ∧
+      Holds schema space mem (Products.after name r op) physical logical := by
+  obtain ⟨pack,root,ids⟩ := op
+  obtain ⟨width,room,parts⟩ := rule
+  cases pack with
+  | true =>
+    obtain ⟨ws,physical,read,fit⟩ := gather h ids parts
+    let s' := (consumed s ids).set! root (some (.record (ws.map Value.word)))
+    let c' := Body.put c root (.product ws)
+    refine ⟨s',c',?_,?_,by simp [s'],?_⟩
+    · simp [Products.source,runOp,read,s',consumed,bind,Except.bind,pure,Except.pure]
+    · simp [ProductMove.run,physical,c']
+    · exact Holds.overwrite (retired ids h) (by simpa [size] using room.1) (.product (fit.symm ▸ width))
+  | false =>
+    obtain ⟨_,_,physical,read,rep⟩ := h.get parts.1
+    cases rep with
+    | @product _ ws known =>
+      have fit : ws.length = ids.length := Option.some.inj (known.symm.trans width)
+      let s' := s.set! root none
+      have all : ∀ i ∈ ids, i < s'.size := by intro i member; simpa [s',size] using (parts.2 i member).1
+      refine ⟨placed s' ids ws,Body.scatter c ids ws,?_,?_,by simp [s'],filled (h.lost none) ids ws all fit.symm⟩
+      · simp [Products.source,runOp,read,s',placed,bind,Except.bind,pure,Except.pure]
+      · simp [ProductMove.run,physical,fit,guard]
+
+end ViveProofs.ABI.Mapped.Bodies

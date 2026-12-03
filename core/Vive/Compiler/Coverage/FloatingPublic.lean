@@ -43,14 +43,42 @@ private def postconditions (a : Artifact graph root action) : List String × Lis
         return (["unsigned_iff"], [s!"Exactly the finite binary64 inputs in (−1, 2^64) succeed, publishing their {rounding}"])
   return ([], [])
 
+private def renderFormula (q : CheckedProc) (p : IEEE.Precision) : Correspondence.Conversion.FloatTerm → Option String
+  | .pattern (.input i) => q.decl.args[i]?.map (·.name)
+  | .pattern (.lit n) => some s!"bits({n.toNat})"
+  | .ofWord (.input i) => do return s!"{p.spelling}({(← q.decl.args[i]?).name})"
+  | .neg x => do return s!"(-{← renderFormula q p x})"
+  | .convert src x => do return s!"{p.spelling}({← renderFormula q src x})"
+  | .sqrt x => do return s!"sqrt({← renderFormula q p x})"
+  | .binary op x y => do return s!"({← renderFormula q p x} {op.symbol} {← renderFormula q p y})"
+  | .fma x y z => do return s!"fma({← renderFormula q p x}, {← renderFormula q p y}, {← renderFormula q p z})"
+  | _ => none
+
+private def formula (a : Artifact graph root action) : List String × List String := Id.run do
+  let some f := Correspondence.Conversion.Floating.recover? graph a.original a.call.arity | return ([], [])
+  let form := renderFormula a.original f.precision f.formula
+  let kind := match f.mode with | .words => "carried" | .typed => "direct"
+  let names := [kind ++ "_iff", "source_" ++ kind] ++ if a.stable then ["public_" ++ kind] else []
+  let detail := form.toList.map (fun s => s!"The source formula is {s} at {f.precision.spelling} precision")
+  let claim := if a.stable then
+      "An admitted host return respects nearest-even at each operation and the chosen payload of each arithmetic NaN"
+    else "An admitted reference return respects nearest-even at each operation and the canonical arithmetic NaN"
+  let guards := match f.mode with
+    | .typed => []
+    | .words => [s!"Each argument must fit in {f.precision.width} bits to return a result"]
+  let source := "The source can produce every quiet NaN encoding at an invalid arithmetic result. Every other result has its reference bits"
+  return (names, detail ++ [source, claim] ++ guards)
+
 private def describe (a : Artifact graph root action) : Value :=
   let w := a.call.image
   let ops := (w.primitives.map C.Floating.Primitive.spelling).eraseDups
   let forward := decide w.Forward
   let strict := a.call.adapter.strict
+  let common := !a.path.isDirect && !a.call.image.singleResult && a.common?.isSome
   let (more, claims) := postconditions a
+  let (laws, details) := formula a
   let names := ["source_iff", "group_reference_required", "Behavior.refusal", if strict then "preflight" else "unguarded_iff"] ++
-    (if a.stable then ["permitted_result"] else []) ++ (if a.stable && forward then ["forward_result"] else []) ++ more
+    (if a.stable then ["permitted_result"] else []) ++ (if a.stable && forward then ["forward_result"] else []) ++ more ++ laws ++ (if common then ["optimized_iff"] else [])
   let facts := [
     "The public C wrapper and its entire private call group parse from the same emitted unit",
     "On admission, the reference numerical primitives give exactly the selected source's terminating statuses and result bits",
@@ -59,7 +87,8 @@ private def describe (a : Artifact graph root action) : Value :=
     if strict then "A failed IEEE control preflight returns before invoking the worker"
       else "The bit operations agree with the reference on any numerical host"] ++
     (if a.stable then ["Each admitted host return agrees with a permitted source execution, including any quiet arithmetic NaN"] else []) ++
-    (if a.stable && forward then [s!"Every legal invocation terminates within {w.budget} labeled worker steps, including calls and returns"] else []) ++ claims
+    (if a.stable && forward then [s!"Every legal invocation terminates within {w.budget} labeled worker steps, including calls and returns"] else []) ++ claims ++ details ++
+    (if common then ["The selected and optimized formulas have identical sets of permitted result bits and statuses"] else [])
   let assumptions := [
     "The arguments have their declared types, and the destination is a writable object of the declared carrier type",
     "The C toolchain implements the modeled operations, annotations, object layout and ABI"] ++

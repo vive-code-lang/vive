@@ -9,7 +9,8 @@ open Rendered.Host (Artifact Certificate)
 
 private def certificate (a : Artifact p name req output) (im : Rendered.Host.Certificate a) : Value :=
   let theorems := ["ViveProofs.ABI.Mapped.Export.declarations","ViveProofs.ABI.Mapped.Export.allows",
-    "ViveProofs.ABI.Mapped.Bodies.refusal","ViveProofs.ABI.Mapped.Host.equivalent","ViveProofs.ABI.Mapped.Host.answers_iff"]
+    "ViveProofs.ABI.Mapped.Bodies.refusal","ViveProofs.ABI.Mapped.Host.equivalent","ViveProofs.ABI.Mapped.Host.answers_iff",
+    "ViveProofs.ABI.Mapped.Host.linked_answers_iff"]
   let (theorems,guarantee,route) := if im.isDirect then
     (theorems ++ ["ViveProofs.ABI.Mapped.Host.packet_iff"],
      "At every worker budget, runHostObserved and the complete C call agree on refusal and every result word","direct")
@@ -19,9 +20,9 @@ private def certificate (a : Artifact p name req output) (im : Rendered.Host.Cer
     ["Every reachable host record has the declared member order and types in the C unit and its public header",
      "The public guards admit exactly the declared extents and writable alias policy. Refusal preserves the caller cells",
      guarantee,
-     "The original text regions survive the invocation. Each omitted index test has a closed bounds proof"]
+     "The original text regions survive the invocation. Omitted index and comparison tests have checked bounds proofs"]
     ["The application lends initialized, correctly typed records and elements representing the supplied host values, with their UTF-8 bytes",
-     "64-bit flat pointers, uintmax_t and size_t, a runtime header accepted by the linked range and descriptor reader, and live writable result objects",
+     "64-bit flat pointers, uintmax_t and size_t, a runtime header accepted by Mapped.Host.runtime? for the active C features, and live writable result objects",
      "The C implementation respects the modeled operations, memory layout, preprocessor definitions, memcmp and calling convention. Workers have sufficient stack space"]
   let names := (im.keys.map Prod.snd).eraseDups
   let unit := C.Mapped.Body.parseUnit a.product.unit.definitions

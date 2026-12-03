@@ -9,28 +9,35 @@ import Vive.Compiler.Correspondence.Lexical.Borrowed.Congruence
 namespace Vive.Compiler.Correspondence.Lexical.Borrowed
 open Core Core.Reference Region.Reference
 
-def Family.bounded (b : Family) (policy : RunPolicy) (oracle : Provider.Oracle σ) (behavior : Behavior) :=
+def Family.bounded (b : Family enabled nominal) (policy : RunPolicy) (oracle : Provider.Oracle σ) (behavior : Behavior (World σ)) :=
   Nested.closed b.graph policy oracle (b.restrict behavior)
 
-theorem Family.bounded_mono {b : Family} (h : includes r s) :
+theorem Family.bounded_mono {b : Family enabled nominal} {oracle : Provider.Oracle σ} {r s : Behavior (World σ)} (h : includes r s) :
     entails (b.bounded policy oracle r) (b.bounded policy oracle s) := by
   intro f m a ret out z x
   exact Nested.mono (Family.restrict_mono h) x
 
-theorem Family.transparent {b : Family} : Routes.Transparent b.routes b.graph policy oracle (b.bounded policy oracle r) := by
+theorem Family.transparent {b : Family enabled nominal} : Routes.Transparent b.routes b.graph policy oracle (b.bounded policy oracle r) := by
   apply Routes.transparent Nested.decompose
   intro f m a ret s z fresh call
   refine Nested.compose ?_ call
-  rintro key v xs _ rfl
+  rintro key v xs _ _ rfl
   apply False.elim
   apply fresh
   change v.proc.decl.name ∈ b.members.map b.symbol
   rw [Routes.memberName v.selected]
   exact List.mem_map.mpr ⟨_,v.listed,rfl⟩
 
-theorem Family.Closed.agree {b : Family} (ok : b.Closed) (permit : b.program.agrees policy b.denials)
+theorem Family.Closed.agree {b : Family enabled nominal} {oracle : Provider.Oracle σ} {r : Behavior (World σ)} (ok : b.Closed) (host : b.admits oracle) (permit : b.program.agrees policy b.denials)
     (equiv : congruent r) (lower : b.offers (b.bounded policy oracle r) r) :
-    Agreement (b.imports d) b.graph policy oracle (b.bounded policy oracle r) (keepHost (b.program.reply r d ctx)) ctx where
+    Agreement (b.imports d) b.graph policy oracle (b.bounded policy oracle r) ((b.model oracle).reply r d ctx) ctx where
+  native := by
+    cases enabled with
+    | false => intro _ _ h; cases h
+    | true =>
+      apply HostFrame.dispatch (host rfl)
+      intro f args v a z
+      simp [Program.reply,Channel.host]
   exits := fun imp ran => by
     obtain ⟨_,_,_,_,_,_,_,rfl⟩ := ok.imported imp
     exact Routes.returned Nested.runs ran
@@ -40,24 +47,24 @@ theorem Family.Closed.agree {b : Family} (ok : b.Closed) (permit : b.program.agr
     intro _ g n v a z
     change b.program.grant = _ at permit
     cases a; cases z
-    simp [keepHost,Program.reply,permit,Family.imports,and_assoc]
+    simp [Program.reply,Family.model,Program.on,permit,Family.imports]
   access := by
     intro name op v args a z value permit held
     change d.decl.params.access name op = true at permit
-    simp [keepHost,Program.reply,permit,held]
+    rcases a with ⟨m,x⟩; rcases z with ⟨s,b⟩
+    simp [Program.reply,permit,held]
+    exact Channel.host_perform
   produce := by
-    rintro key sig ws logical args ⟨mem,host⟩ value ⟨final,last⟩ imp prep sameArgs ⟨src,same⟩
-    change last = host at same
-    subst last
+    rintro key sig ws logical args ⟨mem,x⟩ value ⟨final,z⟩ imp prep sameArgs domains src
     obtain ⟨n,ls,k,rfl,found,m,allowed,rfl⟩ := ok.imported imp
-    obtain ⟨slots,run,out⟩ := lower m (host := host) (equiv sameArgs ((m.reply found allowed prep).mp src))
+    obtain ⟨slots,run,out⟩ := lower m domains (equiv sameArgs ((m.reply oracle found allowed prep).mp src))
     exact ⟨slots,.internal m.selected m.internal run,out⟩
   observe := by
-    intro key sig ws logical args a stop z imp prep sameArgs ran
+    intro key sig ws logical args a stop z imp prep sameArgs domains ran
     obtain ⟨n,ls,k,rfl,found,m,allowed,rfl⟩ := ok.imported imp
     obtain ⟨_,_,seen⟩ := Formals.provided prep
     obtain ⟨_,same,_⟩ := sameArgs.formals seen
-    obtain ⟨value,slots,src,same,rfl,out⟩ := m.invoked Nested.holds (Option.isSome_iff_exists.mpr ⟨_,same⟩) ran
-    exact ⟨value,slots,⟨(m.reply found allowed prep).mpr (equiv sameArgs.symm src),same⟩,rfl,out⟩
+    obtain ⟨value,slots,src,rfl,out⟩ := m.invoked Nested.holds (Option.isSome_iff_exists.mpr ⟨_,same⟩) domains ran
+    exact ⟨value,slots,(m.reply oracle found allowed prep).mpr (equiv sameArgs.symm src),rfl,out⟩
 
 end Vive.Compiler.Correspondence.Lexical.Borrowed
