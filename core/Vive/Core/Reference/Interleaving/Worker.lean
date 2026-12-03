@@ -140,7 +140,8 @@ private def fork? (p : Checked) (q : CheckedProc) (a : Point) : Option (Fork p q
 inductive At (p : Checked) (f : CheckedProc) (replies : Replies) (a : Point) : Instr → List Point → Prop where
   | jump : At p f replies a (.jump dst) [{a with pc := dst}]
   | step (rule : Rule a.scope.grants a.row op edges) :
-      At p f replies a (.step op y n) (edges.map fun (ok,row) => a.next y n ok row)
+      At p f replies a (.step op y n) (edges.filterMap fun (ok,row) =>
+        if ok || op.canTakeFailure then some (a.next y n ok row) else none)
   | call (callee : Body p name) (cut : Capabilities.callCut f a.pc callee.proc.decl = plainCut)
       (partition : Conserves a.scope.input (pick a.row xs ++ vacate a.row xs)) :
       At p f replies a (.step (.call name types xs []) y n) (a.calls replies callee.proc name xs y n)

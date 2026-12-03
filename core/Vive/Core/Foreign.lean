@@ -24,15 +24,16 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
     unless d.foreignMode.borrowsBytes do throw "foreign byte views require noescape"
     unless s.live && d.liveOnExit true s && d.liveOnExit false s do
       throw "foreign byte inputs must remain live on both exits"
-  else if d.foreignMode.borrowsBytes && s.ty != .word && (d.nativeLeaf matches some (.assembly _)) then
-    throw "assembly leaves admit only words or byte views"
+  else if d.foreignMode.borrowsBytes && s.ty != .word && !assemblyView s.ty && (d.nativeLeaf matches some (.assembly _)) then
+    throw "assembly leaves admit only words, byte views or slices of byte views"
   let shape := param s (recordOutput? records d s)
   if shape matches .objectRef _ | .objectSlice _ then
     unless d.foreignMode.borrowsBytes do throw "foreign object loans require noescape"
     unless s.live && d.liveOnExit true s && d.liveOnExit false s do
       throw "foreign object loans must remain live on both exits"
   if let some ty := shape.objectType? then
-    discard <| ObjectShape.ofType records ty
+    unless (d.nativeLeaf matches some (.assembly _)) && assemblyView s.ty do
+      discard <| ObjectShape.ofType records ty
   return shape
 
 theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty = .mutbytes) :
@@ -96,9 +97,12 @@ def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
   if let some (.assembly variants) := d.nativeLeaf then
     unless d.isPrivate && d.foreignMode == .noescape do throw "assembly requires a private leaf with call-scoped byte views and words"
     checkShape d records
+    if variants.any (·.instructions.isEmpty) then
+      unless d.args.isEmpty && variants.all (fun v => v.instructions.isEmpty && v.clobbers.isEmpty) do
+        throw "empty assembly implementation"
     unless d.args.all (fun s => d.liveOnExit false s == s.live && (s.live || d.liveOnExit true s)) do
       throw "assembly refusal must preserve inputs and success must publish each fresh word"
-    let names := d.args.flatMap fun s => if s.ty.isByteView then [s.name, s.name ++ "_len"] else [s.name]
+    let names := d.args.flatMap fun s => if assemblyView s.ty then [s.name, s.name ++ "_len"] else [s.name]
     unless names.all (fun n => Vive.Identifier.valid n) && Vive.allDistinct names do
       throw "assembly operand names must be distinct register identifiers"
     for v in variants do

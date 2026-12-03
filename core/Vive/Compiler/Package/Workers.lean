@@ -1,0 +1,113 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.SSA.Build
+import Vive.Core.KeyLower
+import Vive.Core.Foreign
+import Vive.Compiler.Package.ABI
+
+/-! Assign archive identities to the selected concrete workers. A
+    generated key helper keeps its local name. Worker names depend on
+    their original bindings and selected providers, independently of
+    the numbers assigned when specializing a particular entry. -/
+namespace Vive.Compiler.Package
+open Core
+
+structure Assignment where
+  name : String
+  instance_ : ProcInstance
+  symbol : String
+  providers : List String
+  materialized : Bool
+
+def Assignment.ofDecl (records : List Record) (providers : Std.HashMap String (List String))
+    (inst : ProcInstance) (original q : CheckedProc) : Assignment :=
+  let name := q.decl.name
+  let selected := (providers.getD name []).mergeSort
+  let symbol := workerSymbol records original inst (if inst.types.isEmpty then [] else selected)
+  ⟨name,inst,symbol,selected,q.decl.nativeLeaf.isNone⟩
+
+structure WorkerOrigins where
+  records : List Record
+  links : Option (Std.HashMap String ProcInstance)
+  originals : Std.HashMap String CheckedProc
+  providers : Std.HashMap String (List String)
+
+def WorkerOrigins.build (p : Checked) (named : List (ProcInstance × String))
+    (providers : Std.HashMap String (List String)) : WorkerOrigins :=
+  let links := if named.isEmpty then none else some (Std.HashMap.ofList (named.map fun (i,n) => (n,i)))
+  ⟨p.records,links,p.proceduresByName,providers⟩
+
+def WorkerOrigins.identify (o : WorkerOrigins) (n : String) : Option ProcInstance :=
+  match o.links with
+  | none => some ⟨n,[]⟩
+  | some links => links[n]?
+
+def WorkerOrigins.resolve (o : WorkerOrigins) (q : CheckedProc) : Option Assignment := do
+  let inst ← o.identify q.decl.name
+  let original ← o.originals[inst.name]?
+  return Assignment.ofDecl o.records o.providers inst original q
+
+structure WorkerIndex where
+  names : Std.HashMap String String := {}
+  instances : Std.HashMap String ProcInstance := {}
+  bindings : Std.HashMap String (List String) := {}
+  concrete : Std.HashMap String String := {}
+  definitions : List String := []
+  published : List String := []
+
+def WorkerIndex.add (archive : Std.HashSet String) (index : WorkerIndex) (a : Assignment) : WorkerIndex :=
+  { names := index.names.insert a.name a.symbol
+    instances := index.instances.insert a.symbol a.instance_
+    bindings := if a.providers.isEmpty then index.bindings else index.bindings.insert a.symbol a.providers
+    concrete := if a.instance_.types.isEmpty then index.concrete.insert a.instance_.name a.symbol else index.concrete
+    definitions := if a.materialized then a.symbol :: index.definitions else index.definitions
+    published := if a.materialized && archive.contains a.instance_.name then a.symbol :: index.published else index.published }
+
+def WorkerIndex.build (g : Checked) (resolve : CheckedProc → Option Assignment) (archive : Std.HashSet String) :=
+  g.procs.foldl (init := {}) fun index q =>
+    match resolve q with
+    | some a => WorkerIndex.add archive index a
+    | none => index
+
+def WorkerIndex.change (index : WorkerIndex) (name : String) := index.names.getD name name
+
+def renameCall (change : String → String) : Instr → Instr
+  | .step (.call n ts args ws) yes no => .step (.call (change n) ts args ws) yes no
+  | ins => ins
+
+def renameWorker (change : String → String) (sigs : SSA.Signatures) (q : CheckedProc) : CheckedProc :=
+  let decl := {q.decl with
+    name := change q.decl.name
+    callback := q.decl.callback.map fun (n,ts) => (change n,ts)
+    byteMap := q.decl.byteMap.map fun m => {m with mapper := change m.mapper}}
+  {q with decl, graph := SSA.build decl (q.code.map (renameCall change)) sigs}
+
+def WorkerIndex.rename (index : WorkerIndex) (g : Checked) : Checked :=
+  let change := index.change
+  let sigs := SSA.signatures <| g.procs.map fun q => {q.decl with name := change q.decl.name}
+  {g with
+    procs := g.procs.map (renameWorker change sigs)
+    residentEdits := g.residentEdits.map fun (n,e) => (change n,{e with target := change e.target})}
+
+structure Workers where
+  graph : Checked
+  byName : Std.HashMap String CheckedProc
+  index : WorkerIndex
+  named : List (ProcInstance × String)
+
+def Workers.prepare (p : Checked) (roots trusted : List String) (archive : Std.HashSet String) : Result Workers := do
+  let (g,named) ← p.specializeRoots roots
+  checkForeignOrigins g trusted
+  checkNativeOrigins g trusted
+  let providers ← selectedProviders p named
+  let origins := WorkerOrigins.build p named providers
+  let index := WorkerIndex.build g origins.resolve archive
+  let graph := index.rename g
+  return ⟨graph,graph.proceduresByName,index,named⟩
+
+def Workers.root (workers : Workers) (n : String) := workers.index.concrete[n]!
+
+def Workers.reads (workers : Workers) :=
+  if workers.named.isEmpty then workers.index.names.toList.map Prod.fst
+  else (Std.HashSet.ofList (workers.named.map (·.1.name))).toList
+
+end Vive.Compiler.Package

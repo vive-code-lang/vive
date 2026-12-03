@@ -123,3 +123,38 @@ fn scale_rows(seed, factor) -> result
   answer = middle.tag + carry
   drop rows
   return answer
+
+private record Entry data:array<word,64> derive copy forget
+private record Change index:word derive copy forget
+
+private fn update_cell(edit item:Entry, edit value:word, edit change:Change)
+  i = change.index
+  old = item.data[i]
+  item.data[i] = value
+  value = old
+  guard old != 0
+
+bind map_edit_value<Change,word,Entry> update_cell
+
+fn edit_entry() -> result
+  invoke map_init<word,Entry> table 0 ?
+  on fail drop(table)
+  key, value = 7, 31
+  request = Change(63)
+  invoke map_edit table key value request found ?
+  guard !found
+  drop found
+  let data:array<word,64>
+  zero = 0
+  array.fill data zero
+  item = Entry(move data)
+  invoke map_insert table key item inserted ?
+  key = 7
+  if try map_edit(table, key, value, request, found)
+    drop table
+    fail
+  guard value == 0
+  invoke map_edit table key value request found ?
+  guard found
+  result = value
+  drop table

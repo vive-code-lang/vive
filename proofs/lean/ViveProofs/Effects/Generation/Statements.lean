@@ -72,7 +72,7 @@ private theorem match_records (site : Site) (arms : Array (Token × Array Token 
 
 private theorem marks (i : Nat) : Records True (modify fun q => {q with task := true, taskDepth := i}) := by
   refine Records.modify _ fun q => ?_
-  exact ⟨by simp, fun _ h => h, id⟩
+  exact Change.copy (by simp) rfl
 
 private theorem marks_then {next : Unit → Solve α} {p : Prop} (i : Nat) (h : ∀ x, Records p (next x)) :
     Records True (modify (fun q => {q with task := true, taskDepth := i}) >>= next) := by

@@ -26,14 +26,14 @@ private theorem payload :
     | apply with_result; intro _ _
     | split
 
-private theorem positions (count : Arity c.program c.decl src fields) (prior : Edited c (.unpack src fields) s row) :
+private theorem positions (prior : Edited c (.unpack src fields) s row) :
     Ensures (Edited c (.unpack src fields) s) (openPositions c s row src fields) := by
   let op : Op := .unpack src fields
   have items : ∀ i ∈ fields, touches op i := fun _ h => by simp [op,h]
   have nested (r) (xs) (hit : nestedPositions c.program c.decl s src r fields = .ok xs) :
       ∀ e ∈ xs, touches op e.1 := fun _ h => items _ (nested_member hit h)
   have pairs (a b) (xs) (hit : pairedMembers c.program c.decl src a b fields = .ok xs) :
-      ∀ e ∈ xs, touches op e.1 := fun _ h => items _ (paired_member count hit h)
+      ∀ e ∈ xs, touches op e.1 := fun _ h => items _ (paired_member hit h)
   have borrowed (p : Nat → Bool) (r) (v : Live) (hv : Edited c op s v) :
       Ensures (Edited c op s) ((fields.filter p).foldlM (init := v)
         fun current i => do return current.set! i (← borrowState c.decl s i r)) := by
@@ -56,13 +56,13 @@ private theorem positions (count : Arity c.program c.decl src fields) (prior : E
   split
   all_goals first | exact borrowed _ _ _ base | apply with_result; intro _ _; exact borrowed _ _ _ base
 
-theorem unpack (count : Arity c.program c.decl src fields) :
+theorem unpack :
     Ensures (Both c (.unpack src fields) s) (transfer c pc held s (.unpack src fields)) := by
   dsimp only [transfer]
   apply unchanged
   have ready : Ensures (Edited c (.unpack src fields) s) (do
       let opened ← openPayload c s src fields (partition c.slot src fields)
-      openPositions c s opened src fields) := through payload fun _ h => positions count h
+      openPositions c s opened src fields) := through payload fun _ h => positions h
   repeat' first | exact ready | apply with_result; intro _ _ | split
 
 end Vive.Core.Check.Flow.Edits

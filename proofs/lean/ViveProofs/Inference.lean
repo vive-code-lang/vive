@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
-import ViveProofs.Inference.Discovery.Principal
+import ViveProofs.Inference.Discovery.Examples
+import ViveProofs.Inference.Discovery.Replacement.Finish
+import ViveProofs.Inference.Headers.Decide
 
 /-! Surface constraint generation for the scalar expression fragment of
     S-INFER-001. The source judgment `Equations` gives each expression
@@ -21,13 +23,32 @@ import ViveProofs.Inference.Discovery.Principal
     between two unanchored literals. Constant evaluation and the rest of
     declaration admission occur later.
 
+    `Headers.infer_positions` uses a declaration name and a parameter
+    or result position as the source identity. Its ground assignments
+    interpret the declared headers, imports, record constructors,
+    numeric templates and lexical bodies. `Headers.prepare_iff` states
+    the source conditions on parameter names, modes, origins and
+    result annotations. Given those conditions and one compatible
+    derivation with unambiguous calls,
+    the production private-input pass returns exactly the written or
+    eligible forced types. Preparation itself establishes allocation,
+    separation of holes and correspondence with source positions.
+    `Headers.infer_order` compares separate preparations of the same
+    distinct declarations in different orders, including the
+    renumbering of all their slots.
+
     For S-INFER-001/002/004, `Discovery.inferred_iff` proves that
     the production worklist determines an original input or result slot
     exactly when the prepared annotations and all lexical body equations
-    force its type. The source profile covers literals, names, calls
-    whose heads are independent of context, aliases, typed bindings,
-    guards, loops and returns. It allows recursion and requires a common
-    solution. `Discovery.order_independent` varies the order of the
+    force its type. The source profile covers literals, names, unary
+    and binary operators, calls whose heads are independent of context,
+    aliases, typed bindings, guards, loops and returns. A fallible launch
+    introduces the worker result type and await reads that slot. A call can be a
+    procedure, record constructor, conversion or numeric template.
+    `Discovery.pick_installed` derives the two omitted inputs of a
+    helper returning `pick(flag,x)` from the fixed Bool parameter and
+    the binder-valued result. The theorem permits recursion and
+    requires a common solution. `Discovery.order_independent` varies the order of the
     bodies with the same prepared signatures. `Discovery.call_alias`
     follows an input through local aliases into another helper.
 
@@ -40,6 +61,13 @@ import ViveProofs.Inference.Discovery.Principal
     and its consuming finalizer with a scalar Result. It describes a
     resource hole initially independent of the other slots. The
     ordinary body checks follow this pass.
+
+    `Discovery.Replacement.finishScan_iff` characterizes the batch
+    of unresolved replacements at the end of a discovery round.
+    Given allocated endpoints and a common assignment, the new
+    answers are exactly the scalar types forced by their equalities.
+    Existing answers come from the independently acquired contracts.
+    This batch result takes the recorded pairs as input.
 
     For S-INFER-002, `Shadowing.observed_field` specifies field binding
     in the private-input worklist. Before the aggregate type is known,

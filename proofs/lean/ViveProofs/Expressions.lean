@@ -10,6 +10,12 @@ import ViveProofs.Expressions.Document
     * `Expressions.Document.text_iff` and `files_iff` relate the lexical
       program of the resolved module to ordinary compilation, root
       selection and Reference execution for every input and outcome.
+      `Lexical.Block.preserves` protects shadowed bindings and saved
+      loop state. `Block.count_iff` and `Count.Scan.indices` describe
+      the sequence of visits below a captured endpoint.
+      `Lexical.Domain.converts` checks mathematical representability,
+      and the `SignedWord` lemmas characterize overflow, shifts and
+      truncating divmod for S-NUMERIC-005 through S-NUMERIC-009.
     * `Expressions.structuredProgram` links calls between lexical blocks.
       `Lexical.ProgramCertificate.exec_iff` relates the source call tree
       to the selected worker for every result and refusal.

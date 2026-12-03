@@ -65,7 +65,7 @@ private theorem Call.convert (h : Call a pub i role s out t) (to_ : Translate a 
   | lexical no binders dispatch tail => exact .lexical no binders dispatch tail
   | value body => exact .value (body.convert to_ ctx)
 
-private theorem Call.unframed (c : Call a pub i role s f t) : Unframed (.function f) := by
+theorem Call.unframed (c : Call a pub i role s f t) : Unframed (.function f) := by
   cases c with
   | value proc =>
     have ordinary := proc.ordinaryBody
@@ -76,7 +76,7 @@ private theorem Call.unframed (c : Call a pub i role s f t) : Unframed (.functio
     | operation _ _ _ _ tail => rw [tail.2]; trivial
     | forwarding => trivial
 
-private theorem Nominal.unframed (h : Nominal k s v t) : Unframed v := by
+theorem Nominal.unframed (h : Nominal k s v t) : Unframed v := by
   cases h with
   | domain r | record r | sum r | resource r => cases r; trivial
 
@@ -140,14 +140,12 @@ theorem module_tree (ctx : Parser.Ordinary s) :
 
 theorem parseModule_tree_iff :
     parseModule path text role = .ok m ∧ WithoutFrames m.declarations.toList ↔ SourceModule path text role m := by
-  have context {ts} (input : ParserInput path text false ts) : Parser.Ordinary (start path ts) :=
-    ⟨rfl,lexMixed_ranked (Grammar.Lexer.lexMixed_ok_iff.mpr input.1)⟩
   rw [source_iff]
   constructor
   · rintro ⟨⟨ts,t,input,parsed⟩,valid⟩
-    exact ⟨ts,t,input,(module_tree (context input)).mp ⟨parsed,valid⟩⟩
+    exact ⟨ts,t,input,(module_tree (source_ordinary input)).mp ⟨parsed,valid⟩⟩
   · rintro ⟨ts,t,input,tree⟩
-    obtain ⟨parsed,valid⟩ := (module_tree (context input)).mpr tree
+    obtain ⟨parsed,valid⟩ := (module_tree (source_ordinary input)).mpr tree
     exact ⟨⟨ts,t,input,parsed⟩,valid⟩
 
 theorem SourceModule.unique (a : SourceModule path text role x) (b : SourceModule path text role y) : x = y :=

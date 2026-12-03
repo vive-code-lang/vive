@@ -91,7 +91,7 @@ theorem Allocates.step (d : Proc) (h : Allocates before after) {pc : Nat}
   obtain ⟨r, eq⟩ := h pc
   exact ⟨r.operation op, by simpa [atPC, ReadMap.instruction] using eq, mayRefuse_eq _ _ _⟩
 
-private theorem Allocates.any_eq (h : Allocates before after) (test : Instr → Bool)
+theorem Allocates.any_eq (h : Allocates before after) (test : Instr → Bool)
     (preserved : ∀ (r : ReadMap) ins, test (r.instruction ins) = test ins) :
     after.any test = before.any test := by
   have same (pc) (a : pc < after.size) (b : pc < before.size) : test after[pc] = test before[pc] := by

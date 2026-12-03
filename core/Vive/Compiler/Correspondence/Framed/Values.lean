@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Storage
+import Vive.Compiler.Correspondence.Framed.Copies
 import Vive.Compiler.Correspondence.Framed.Constructors
 import Vive.Compiler.Correspondence.Framed.Membership
 
@@ -18,6 +20,7 @@ private def builtin (site : Site) (target : String) (args : List String) (dst : 
   return out
 
 private def application (token : Token) (args : List Input) (expected dst : Option String) : Read String := do
+  if let some out ← copyBytes? token args dst then return out
   let ctx ← read
   let target := resolveTarget ctx token.text
   if (← fixed target) && !ctx.calls.contains target then
@@ -100,11 +103,11 @@ def term (e : Expr) : Term :=
   | .name n => scalar e fun dst => do put n.toSite dst (← name n.text)
   | .literal site n => scalar e fun dst => put site dst (toString n)
   | .boolean site b => scalar e fun dst => assignBool site dst b
-  | .field .. => scalar e (projection e)
+  | .field base _ => scalar e (readPlace e (term base).toInput none)
   | .index (.call t args) site i =>
     let given := args.map fun a => (term a).toInput
     scalar e (readPacked site t.text given.toList (term i).toInput)
-  | .index base site i => scalar e (load site base (term i).toInput.word)
+  | .index base _ i => scalar e (readPlace e (term base).toInput (some (term i).toInput))
   | .unary t arg => unary e t (term arg)
   | .binary t lhs rhs => binary e t (term lhs) (term rhs)
   | .call t args => invokeTerm e t (args.map term).toList

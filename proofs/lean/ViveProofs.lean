@@ -16,6 +16,7 @@ import ViveProofs.Exports
 import ViveProofs.Expressions
 import ViveProofs.Framed
 import ViveProofs.Grammar
+import ViveProofs.Imports
 import ViveProofs.Grammar.Lexer
 import ViveProofs.HostEntry
 import ViveProofs.Inference
@@ -24,11 +25,15 @@ import ViveProofs.Optimization
 import ViveProofs.Ownership
 import ViveProofs.Packages
 import ViveProofs.Parser
+import ViveProofs.Parser.Application.Syntax
 import ViveProofs.Parser.Declarations
 import ViveProofs.Parser.Declarations.Effects
 import ViveProofs.Parser.Operands
 import ViveProofs.Protocols
 import ViveProofs.Renderer
+import ViveProofs.Renderer.Lines
+import ViveProofs.Renderer.Places
+import ViveProofs.Renderer.Procedures
 import ViveProofs.Renderer.Workers.Parameters
 import ViveProofs.Scheduling
 import ViveProofs.Signatures
@@ -37,6 +42,8 @@ import ViveProofs.Specification.Modules
 import ViveProofs.Surface
 import ViveProofs.Tables
 import ViveProofs.Traversal
+import ViveProofs.Traversal.Scheduled
+import ViveProofs.Traversal.Stores
 import ViveProofs.Turing
 import ViveProofs.Typing
 import ViveProofs.Wire

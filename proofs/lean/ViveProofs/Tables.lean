@@ -3,6 +3,8 @@ import Vive.Compiler.Correspondence.Tables.Reader
 import Vive.Compiler.Correspondence.Sources
 import Vive.Compiler.Load
 import Vive.Core.KeyLower
+import Vive.Core.Native.Prepare
+import ViveProofs.Tables.Worker
 
 /-! # Literal tables
 
@@ -17,7 +19,12 @@ import Vive.Core.KeyLower
     A hit replaces its single word argument with the selected element,
     and a miss returns refusal with the original index. To use this
     result inside an ordered caller history, apply `entry.checked.called`
-    with `entry.found`. -/
+    with `entry.found`.
+
+    `Capture.emit` prepares the graph as in `vive coverage` and reads
+    the complete table worker from the rendered translation unit.
+    `Emission.lookup` proves its result in the scalar C model for
+    each key, including the word in the parameter object on refusal. -/
 
 namespace ViveProofs.Tables
 open Vive.Core Reference Vive.Compiler.Correspondence
@@ -50,5 +57,20 @@ theorem Capture.exec_iff (t : Capture files root name) :
     Machine.exec t.graph policy fuel (Machine.frame t.entry.proc (argument i)) [] m = .ok (result,final) ↔
       2 ≤ fuel ∧ (value t.entry.source.raw i).map (outcome i) = .ok result ∧ final = m :=
   t.entry.checked.exec_iff
+
+structure Emission (t : Capture files root name) where
+  lowering : Native.Lowering
+  generated : Native.Lowering.prepare t.graph root "" false (admittedByteLoans := true) = .ok lowering
+  worker : Native.ScalarC.Verified t.graph lowering name
+
+def Capture.emit (t : Capture files root name) : Result (Emission t) := do
+  match generated : Native.Lowering.prepare t.graph root "" false (admittedByteLoans := true) with
+  | .error why => throw why
+  | .ok lowering => return ⟨lowering,generated,← Native.ScalarC.verify t.graph lowering name⟩
+
+theorem Emission.lookup {t : Capture files root name} (product : Emission t) (key : UInt64) (extra : Nat := 0) :
+    Reads product.worker t.entry.source.raw key extra := by
+  have same := Option.some.inj (t.entry.found.symm.trans product.worker.image.selected)
+  exact rendered product.worker (same ▸ t.entry.checked) key extra
 
 end ViveProofs.Tables

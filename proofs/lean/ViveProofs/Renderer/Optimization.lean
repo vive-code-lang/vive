@@ -37,17 +37,31 @@ private theorem completed_iff (found : p.findProc? root = some q) :
     obtain ⟨_,fuel,done⟩ := ran.closed
     exact ⟨fuel,out,done,seen⟩
 
-abbrev Inputs (chain : Chain p t root symbol unit) (args : Slots) :=
+abbrev Inputs (chain : Chain p t root symbol unit I) (args : Slots) :=
   FrameOccupancy.Composition.Inputs p.records chain.original.decl args
 
-private theorem optimized (chain : Chain p t root symbol unit) (inputs : Inputs chain args) :
-    Completed p chain.original policy args m result final ↔
-      Completed chain.target.graph chain.image.proc policy args m result final := by
-  have supply : Provider.Supplies p (Provider.closed (σ := Unit)) (FrameOccupancy.Composition.Supply p.records) := by
+/-- Optimization preserves completed public observations in both directions. -/
+theorem completed_certificate (proof : Vive.Compiler.Optimization.Certificate source target root)
+    (left : source.findProc? root = some proc) (right : target.findProc? root = some worker)
+    (inputs : FrameOccupancy.Composition.Inputs source.records proc.decl args) :
+    Completed source proc policy args m result final ↔ Completed target worker policy args m result final := by
+  have supply : Provider.Supplies source (Provider.closed (σ := Unit))
+      (FrameOccupancy.Composition.Supply source.records) := by
     intro _ _ _ _ _ _ _ _ _ _ reply
     exact reply.elim
-  rw [completed_iff chain.selected, completed_iff chain.image.selected]
-  exact chain.optimization.outcomes (chain.optimization.requires_of chain.selected inputs supply)
+  rw [completed_iff left, completed_iff right]
+  exact proof.outcomes (proof.requires_of left inputs supply)
+
+theorem transfer (chain : Chain p t root symbol unit I) (selected : chain.target.graph.findProc? root = some q)
+    (inputs : Inputs chain args) :
+    Completed p chain.original policy args m result final ↔
+      Completed chain.target.graph q policy args m result final :=
+  completed_certificate chain.optimization chain.selected selected inputs
+
+theorem completed_optimized_iff (chain : Chain p t root symbol unit) (inputs : Inputs chain args) :
+    Completed p chain.original policy args m result final ↔
+      Completed chain.target.graph chain.image.proc policy args m result final :=
+  transfer chain chain.image.selected inputs
 
 /-- The parameter projection of an aligned target frame is the exact
     observable source outcome. Private locals can differ. -/
@@ -67,7 +81,7 @@ theorem source_to_c (chain : Chain p t root symbol unit) (inputs : Inputs chain 
     (init : Initial chain addr store args) (done : Completed p chain.original policy args m result final) :
     final = m ∧ ∃ fuel ok dest, runWorker chain.image.definition.text addr fuel store = .returned ok dest ∧
       Represents chain addr result ok dest := by
-  obtain ⟨fuel,out,ran,seen⟩ := (optimized chain inputs).mp done
+  obtain ⟨fuel,out,ran,seen⟩ := (completed_optimized_iff chain inputs).mp done
   obtain ⟨ok,slots,dest,rfl,mem,worker,aligned⟩ :=
     Workers.validated_return chain.image chain.target.checked.typed init.initialized init.distinct init.aligned ran
   exact ⟨mem,fuel,ok,dest,worker,slots,seen,aligned⟩
@@ -82,7 +96,7 @@ theorem c_to_source (chain : Chain p t root symbol unit) (inputs : Inputs chain 
     init.distinct init.initialized init.aligned fuel
   rw [ran] at agreement
   obtain ⟨slots,done,aligned⟩ := agreement
-  exact ⟨_,(optimized chain inputs).mpr ⟨fuel,_,done,rfl⟩,slots,rfl,aligned⟩
+  exact ⟨_,(completed_optimized_iff chain inputs).mpr ⟨fuel,_,done,rfl⟩,slots,rfl,aligned⟩
 
 theorem defined (chain : Chain p t root symbol unit) (init : Initial chain addr store args)
     (policy : RunPolicy) (m : Memory) (fuel : Nat) :

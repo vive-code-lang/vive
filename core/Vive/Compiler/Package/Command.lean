@@ -64,8 +64,10 @@ private def interfaceTypes (u : Unit) : List String := Id.run do
   return names.toList
 
 private def emit (input output : String) : IO PUnit := do
-  let r : Recipe ← read input
-  let product ← IO.ofExcept (render r)
+  let request ← JsonInput.readFile input
+  let product ← IO.ofExcept <| match request with
+    | .arr _ => fromJson? request >>= renderState
+    | _ => (fromJson? request >>= render).map NativeProduct.files
   IO.FS.writeFile output product.code
   IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
   if let some header := product.header then IO.FS.writeFile (output ++ ".h") header

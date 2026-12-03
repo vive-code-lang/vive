@@ -15,7 +15,7 @@ open Unification PrivateInputs
 
 open Ownership.Signatures Traversal
 
-local instance : LawfulBEq ParamMode where
+instance : LawfulBEq ParamMode where
   eq_of_beq := by intro a b h; cases a <;> cases b <;> cases h <;> rfl
   rfl := by intro a; cases a <;> rfl
 

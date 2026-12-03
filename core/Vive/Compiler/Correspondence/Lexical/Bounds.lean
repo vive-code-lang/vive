@@ -80,13 +80,48 @@ private theorem bit_xor (x y : UInt64) (a : x.toNat ≤ 1) (b : y.toNat ≤ 1) :
   have ys : y = 0 ∨ y = 1 := by simp only [←UInt64.toNat_inj,UInt64.reduceToNat]; omega
   rcases xs with rfl|rfl <;> rcases ys with rfl|rfl <;> decide
 
-def binary (op : Bin) (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin op x y) :=
-  match op with
-  | .add => upper (lx.hi + ly.hi) (fun f => by
+private def sum (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin .add x y) :=
+  if exact_ : lx.hi+ly.hi < 2^64 then
+    ⟨lx.lo+ly.lo,lx.hi+ly.hi,fun f => by
       have := lx.valid f
       have := ly.valid f
       simp only [Term.eval,Bin.eval,UInt64.toNat_add]
-      omega)
+      omega⟩
+  else word _ _
+
+private theorem divide_le {a b c : Nat} (h : a ≤ b) : a/c ≤ b/c := by
+  cases c with
+  | zero => simp
+  | succ c => exact (Nat.le_div_iff_mul_le (by omega)).mpr (Nat.le_trans (Nat.div_mul_le_self ..) h)
+
+private def shr (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin .shr x y) :=
+  if fixed : ly.lo = ly.hi then
+    let factor := 2^(ly.lo%64)
+    ⟨lx.lo/factor,lx.hi/factor,fun {v} f => by
+      have key : (y.eval v).toNat = ly.lo := by have := ly.valid f; omega
+      simp only [Term.eval,(Arithmetic.shifts _ _).1,key]
+      obtain ⟨a,b⟩ := lx.valid f
+      exact ⟨divide_le a,divide_le b⟩⟩
+  else upper lx.hi (fun f => by
+    simp only [Term.eval,(Arithmetic.shifts _ _).1]
+    exact Nat.le_trans (Nat.div_le_self ..) (lx.valid f).2)
+
+private def shl (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin .shl x y) :=
+  let factor := 2^(ly.lo%64)
+  if fixed : ly.lo = ly.hi ∧ lx.hi * factor < 2^64 then
+    ⟨lx.lo*factor,lx.hi*factor,fun {v} f => by
+      have key : (y.eval v).toNat = ly.lo := by have := ly.valid f; omega
+      simp only [Term.eval,(Arithmetic.shifts _ _).2,key]
+      obtain ⟨left,right⟩ := lx.valid f
+      have a := Nat.mul_le_mul_right factor left
+      have b := Nat.mul_le_mul_right factor right
+      rw [Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt b fixed.2)]
+      exact ⟨a,b⟩⟩
+  else word _ _
+
+def binary (op : Bin) (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin op x y) :=
+  match op with
+  | .add => sum lx ly
   | .sub =>
     match order ly lx with
     | none => word _ _
@@ -114,9 +149,8 @@ def binary (op : Bin) (lx : Limits facts x) (ly : Limits facts y) : Limits facts
       have l := Nat.and_le_left (n := (x.eval v).toNat) (m := (y.eval v).toNat)
       have r := Nat.and_le_right (n := (x.eval v).toNat) (m := (y.eval v).toNat)
       omega)
-  | .shr => upper lx.hi (fun f => by
-      simp only [Term.eval,(Arithmetic.shifts _ _).1]
-      exact Nat.le_trans (Nat.div_le_self ..) (lx.valid f).2)
+  | .shl => shl lx ly
+  | .shr => shr lx ly
   | _ => word _ _
 
 def divide (rem : Bool) (lx : Limits facts x) : Limits facts (.quotient rem x y) :=

@@ -23,17 +23,16 @@ def workerSymbol (records : List Record) (p : CheckedProc) (i : ProcInstance) (p
   "vive_pkg_" ++ String.join ((p.decl.linkageOrigin.getD p.decl.origin :: i.name :: (types ++ providers)).map Vive.Identifier.component)
 
 /-- Direct method bindings and selected callees of a typed worker. -/
-def providerSite (p : Checked) (named : List (ProcInstance × String)) :
-    ProcInstance × String → Result (Dependencies.Row (List String)) :=
-  let procedures := p.proceduresByName
-  let symbols := Std.HashMap.ofList named
-  fun (i,name) => do
-    let calls ← procedures[i.name]!.calleesAt i.types
-    let (callees,own) ← calls.foldlM (init := ([],[])) fun (callees,own) call => do
-      let chosen ← p.selectMethod call
-      let own := if call == chosen then own else workerSymbol p.records procedures[chosen.name]! chosen :: own
-      return (symbols[chosen]! :: callees,own)
-    return ⟨name,callees,own.eraseDups⟩
+def providerSite (p : Checked) (procedures : Std.HashMap String CheckedProc)
+    (symbols : Std.HashMap ProcInstance String) (source : ProcInstance × String) :
+    Result (Dependencies.Row (List String)) := do
+  let (i,name) := source
+  let calls ← procedures[i.name]!.calleesAt i.types
+  let (callees,own) ← calls.foldlM (init := ([],[])) fun (callees,own) call => do
+    let chosen ← p.selectMethod call
+    let own := if call == chosen then own else workerSymbol p.records procedures[chosen.name]! chosen :: own
+    return (symbols[chosen]! :: callees,own)
+  return ⟨name,callees,own.eraseDups⟩
 
 /-- Bindings selected by an instance participate in its linkage identity,
     including selections forwarded by another generic. The common case
@@ -41,7 +40,9 @@ def providerSite (p : Checked) (named : List (ProcInstance × String)) :
 def selectedProviders (p : Checked) (named : List (ProcInstance × String)) :
     Result (Std.HashMap String (List String)) := do
   if p.methods.isEmpty then return {}
-  Dependencies.names.analyzeM named (providerSite p named)
+  let procedures := p.proceduresByName
+  let symbols := Std.HashMap.ofList named
+  Dependencies.names.analyzeM named (providerSite p procedures symbols)
 
 def scalarPermissions (p : Checked) (q : CheckedProc) : List Nat :=
   q.decl.args.zipIdx.filterMap fun (s,i) =>
@@ -74,19 +75,20 @@ def localFlags (q : CheckedProc) : Nat :=
 def environment (p : Checked) : Std.HashMap String Nat :=
   Dependencies.flags.analyze p.procs fun q => ⟨q.decl.name,calls q,localFlags q⟩
 
-def grantSite (p : Checked) : CheckedProc → Result (Dependencies.Row (List String)) :=
-  let allocators := StorageAllocator.required? p.records
-  fun q => do
-    let grants := match q.decl.nativeLeaf with
-      | some (.assembly _) => ["asm:" ++ q.decl.origin]
-      | some (.external _) | some (.indirect _) | some (.ambient _) => [q.decl.origin]
-      | some (.linked w) => w.grants
-      | none => []
-    let storage ← allocators.elim (pure []) fun selected => selected (q.decl.slots.map (·.ty))
-    return ⟨q.decl.name,calls q,(grants ++ storage.map (·.1.origin)).eraseDups⟩
+abbrev AllocatorLookup := Option (List Ty → Result (List (Record × StorageAllocator)))
+
+def grantSite (allocators : AllocatorLookup) (q : CheckedProc) : Result (Dependencies.Row (List String)) := do
+  let grants := match q.decl.nativeLeaf with
+    | some (.assembly _) => ["asm:" ++ q.decl.origin]
+    | some (.external _) | some (.indirect _) | some (.ambient _) => [q.decl.origin]
+    | some (.linked w) => w.grants
+    | none => []
+  let storage ← allocators.elim (pure []) fun selected => selected (q.decl.slots.map (·.ty))
+  return ⟨q.decl.name,calls q,(grants ++ storage.map (·.1.origin)).eraseDups⟩
 
 /-- Host trust follows each reachable foreign/assembly provider into opaque packages. -/
 def originGrants (p : Checked) : Result (Std.HashMap String (List String)) :=
-  Dependencies.names.analyzeM p.procs (grantSite p)
+  let allocators := StorageAllocator.required? p.records
+  Dependencies.names.analyzeM p.procs (grantSite allocators)
 
 end Vive.Compiler.Package

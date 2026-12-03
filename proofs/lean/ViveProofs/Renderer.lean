@@ -3,7 +3,8 @@ import ViveProofs.Renderer.Floating
 import Vive.Core.Native.ScalarC.Emission
 import ViveProofs.Renderer.Header
 import ViveProofs.Renderer.Slots
-import ViveProofs.Renderer.Optimization
+import ViveProofs.Renderer.Hosted
+import ViveProofs.Renderer.Groups
 
 /-!
 # VC-001, VC-003 and VC-016 · Execution of rendered C integer statements

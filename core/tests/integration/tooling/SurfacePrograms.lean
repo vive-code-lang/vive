@@ -280,11 +280,27 @@ fn swap bytes:mutbytes, big i j -> result
 fn includes val x -> result
   guard x in 0..255
   y = x in \"abcd\" || x in [3, 4]
-  return if y then 1 else 0"
+  return if y then 1 else 0
+fn literal dst:mutbytes, pos -> result
+  return dst.write(pos, \"abcdefghijk\")?"
   framedEdits (fileCatalog loops q) q
     [("count", "break", "continue"), ("count", "last", "first"), ("swap", "big", "j"),
-      ("includes", "255", "254"), ("includes", "||", "&&")]
+      ("includes", "255", "254"), ("includes", "||", "&&"),
+      ("literal", "\"abcdefghijk\"", "\"abcdefghijl\"")]
+  let (views,host) ← unit scalars
+  framedEdits (fileCatalog views host) host [("lookup", "before", "after")]
+  let cells ← Source.load "tests/integration/objects/packets.vive"
+  let storage ← IO.ofExcept (Compiler.fromFiles cells)
+  framedEdits (fileCatalog cells storage) storage [("sample", "index", "0")]
 
+  let sync ← Source.load "std/tests/sync/results.vive"
+  let workers ← IO.ofExcept (Compiler.fromFiles sync)
+  framedEdits (fileCatalog sync workers) workers [("outcomes", "*%", "+%"), ("read_pair", "first", "second")]
+  for (file, edits_) in [("closure", [("sum", "+%", "-%"), ("_closure_3_sum_0", "+%", "-%")]),
+                          ("implement", [("_closure_4_mask_0", "^", "|")])] do
+    let input ← Source.load (System.FilePath.mk ("tests/integration/callable/" ++ file ++ ".vive"))
+    let app ← IO.ofExcept (Compiler.fromFiles input)
+    framedEdits (fileCatalog input app) app edits_
   let (owners,r) ← unit "private record Cell value:word
 places: word
 fn change edit left right:Cell val amount
@@ -343,6 +359,10 @@ fn observed edit x -> out
 fn tail edit x -> result
   return bump(edit x)?
 
+fn read_first(src:bytes) -> value = src[0]?
+fn cut(src other:bytes, edit pos) -> value
+  invoke read_first(src[pos,bump(edit pos)?],value)?
+
 fn write_next edit dst:mutbytes edit pos
   write dst[edit pos] u8(bump(edit pos)?) u16be(pos)
 
@@ -354,15 +374,24 @@ fn forward edit x y
 fn times val x y:f64 -> result:f64
   result = x * y
 fn plus val x y:i64 -> result:i64
-  result = x +% y"
+  result = x +% y
+
+fn echo val x -> result = x
+fn local_result val x -> result
+  if x
+    echo x item ?
+    result = item
+  else
+    echo 2 item ?
+    result = item"
 
 /-- The left operand must already be saved when the call edits x. The
     tuple-returning call separately publishes its first result on refusal. -/
 private def framedCalls : IO Unit := do
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
-  framedEdits catalog p [("write_next", "u16be", "u16le"), ("times", "*", "+"), ("plus", "+%", "-%")]
-  for name in ["result","observed","tail","forward"] do
+  framedEdits catalog p [("cut", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"), ("plus", "+%", "-%")]
+  for name in ["result","observed","tail","forward","local_result"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
     discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))

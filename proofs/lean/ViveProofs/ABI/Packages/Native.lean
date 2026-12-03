@@ -23,49 +23,63 @@ def Host.schema (c : Host types m n request recipe) :
     PackageInput types (memberName m.package m.name n) recipe.entryRanges :=
   { c.input.schema with rules := (c.stored.trans c.requested).trans c.input.schema.rules }
 
-structure Emitted (c : Host types m n request recipe) where
+structure Emitted (c : Host types m n request recipe) (header : Bool := false) where
   output : ValueABI.Shape
   result : Describes types c.schema.fn.result output
   product : Package.NativeProduct
   rendered : Package.render recipe = .ok product
+  unit : Vive.C.TranslationUnit
   code : Vive.Core.Native.HostABI.Wrapper
-  built : product.host? = some code
+  located : location product header = some (unit,code)
   image : Tuple.Image code.code request.symbol false c.schema.shape.width output.width
     (recipe.entryRanges.map GuardC.rejects)
 
-def emit (c : Host types m n request recipe) : Except String (Emitted c) := do
+private def readSite (c : Host types m n request recipe) (header : Bool)
+    (product : Package.NativeProduct) (rendered : Package.render recipe = .ok product) :
+    Except String (Emitted c header) := do
   let ⟨output,result⟩ ← reader types c.schema.fn.result
-  let ⟨product,rendered⟩ ← Inputs.get (Package.render recipe)
-  match built : product.host? with
-  | none => throw "missing package host adapter"
-  | some code =>
+  match located : location product header with
+  | none => throw "missing the selected host adapter"
+  | some (unit,code) =>
     let image ← Tuple.inspect code.code request.symbol false c.schema.shape.width output.width
       (recipe.entryRanges.map GuardC.rejects)
-    return ⟨output,result,product,rendered,code,built,image⟩
+    return ⟨output,result,product,rendered,unit,code,located,image⟩
+
+def emit (c : Host types m n request recipe) (header := false) : Except String (Emitted c header) := do
+  let ⟨product,rendered⟩ ← Inputs.get (Package.render recipe)
+  readSite c header product rendered
 
 namespace Emitted
-variable {c : Host types m n request recipe} (p : Emitted c)
-include p
+variable {c : Host types m n request recipe}
 
-theorem definition :
-    p.code.code ∈ p.product.unit.definitions ∧ Parser.Tuple.parse p.code.code = some p.image.adapter :=
-  ⟨wrapper_included recipe c.selected.2.1 p.rendered p.built, p.image.parsed⟩
+def atHeader (p : Emitted c) := readSite c true p.product p.rendered
 
-theorem external_header (no : p.product.inline? = none) :
+theorem built (p : Emitted c) : p.product.host? = some p.code ∧ p.unit = p.product.unit := by
+  obtain ⟨w,found,same⟩ := Option.map_eq_some'.mp (show p.product.host?.map _ = _ from p.located)
+  obtain ⟨left,right⟩ := Prod.mk.inj same
+  exact ⟨right ▸ found,left.symm⟩
+
+theorem external_header (p : Emitted c) (no : p.product.inline? = none) :
     p.product.header = some p.code.publicHeader := by
-  simp [Package.NativeProduct.header,p.built,no]
+  simp [Package.NativeProduct.header,p.built.1,no]
 
-theorem embedded_header (found : p.product.inline? = some embedded) :
+theorem embedded_header (p : Emitted c) (found : p.product.inline? = some embedded) :
     p.product.header = some (p.code.publicHeader ++ embedded.definition) ∧
       embedded.wrapper.code ∈ embedded.unit.definitions := by
-  exact ⟨by simp [Package.NativeProduct.header,p.built,found],
+  exact ⟨by simp [Package.NativeProduct.header,p.built.1,found],
     (embedded_included recipe c.selected.2.1 p.rendered found).2⟩
+
+variable {header : Bool} (p : Emitted c header)
+include p
+
+theorem definition : p.code.code ∈ p.unit.definitions ∧ Parser.Tuple.parse p.code.code = some p.image.adapter :=
+  ⟨at_location recipe c.selected.2.1 p.rendered p.located, p.image.parsed⟩
 
 theorem admission (w : Words) :
     admitted (p.image.adapter.lookup (Tuple.args w c.schema.shape.width)) p.image.adapter.checks =
       some ((c.schema.shape.plan 0).run w) := by
   rw [p.image.shape.checks]
-  exact GuardC.admission c.schema (fun _ inside => p.image.shape.read inside)
+  exact GuardC.admission c.schema (fun _ inside => Tuple.Shape.read p.image.shape inside)
 
 theorem preflight (w : Words) (input : Contracts.supplied w a c.schema.shape.width) :
     admitted (p.image.adapter.lookup (Tuple.args w c.schema.shape.width)) p.image.adapter.checks =
@@ -79,26 +93,26 @@ theorem preflight (w : Words) (input : Contracts.supplied w a c.schema.shape.wid
 geometry refuse before any worker step, even with zero worker fuel. -/
 theorem rejected (calls : p.image.adapter.Calls worker)
     (bad : ¬c.schema.shape.legal w 0 ∨ ¬Tuple.DestinationsOK p.image.adapter dst) :
-    p.image.adapter.invoke worker (Tuple.args w c.schema.shape.width) dst caller fuel =
+    p.image.adapter.invoke worker (Tuple.args w c.schema.shape.width) dst caller fuel p.unit.definitions =
       .returned false none caller := by
   unfold TupleAdapter.invoke
   rw [if_pos calls,p.admission]
   cases raw : (c.schema.shape.plan 0).run w with
-  | false => exact p.image.shape.refused
+  | false => exact Tuple.Shape.refused p.image.shape
   | true =>
     have ok := (c.schema.shape.plan_iff c.schema.parameters.valid).mp raw
     have no := bad.resolve_left (fun h => h ok)
     have deny := mt (Tuple.range_decision _ p.image.shape.ranges).mp no
     simp only [if_neg deny]
-    exact p.image.shape.refused
+    exact Tuple.Shape.refused p.image.shape
 
 /-- Every admissible input reaches the worker supplied by the
 declared linkage, with the raw arguments in order. -/
 theorem entered (calls : p.image.adapter.Calls worker) (ok : c.schema.shape.legal w 0)
     (ranges : Tuple.DestinationsOK p.image.adapter dst) :
     let xs := Tuple.args w c.schema.shape.width
-    p.image.adapter.invoke worker xs dst caller fuel =
-      p.image.adapter.finish dst caller (worker.run worker.address fuel ⟨worker.entry,worker.storage xs⟩) := by
+    p.image.adapter.invoke worker xs dst caller fuel p.unit.definitions =
+      p.image.adapter.finish dst caller (Program.inUnit p.unit.definitions worker fuel (worker.storage xs)) := by
   have good := (c.schema.shape.plan_iff c.schema.parameters.valid).mpr ok
   have pass := (Tuple.range_decision _ p.image.shape.ranges).mpr ranges
   simp only [TupleAdapter.invoke,if_pos calls,p.admission,good,if_pos pass]
@@ -107,13 +121,12 @@ theorem entered (calls : p.image.adapter.Calls worker) (ok : c.schema.shape.lega
 initialized, the caller observes those exact words in order. -/
 theorem publishes (calls : p.image.adapter.Calls worker) (ok : c.schema.shape.legal w 0)
     (ranges : Tuple.DestinationsOK p.image.adapter dst) (objects : Tuple.Objects p.image.adapter dst caller)
-    (ran : worker.run worker.address fuel
-      ⟨worker.entry,worker.storage (Tuple.args w c.schema.shape.width)⟩ = .returned true work)
+    (ran : Program.inUnit p.unit.definitions worker fuel (worker.storage (Tuple.args w c.schema.shape.width)) = .returned true work)
     (f : Nat → Int) (ready : ∀ j < p.output.width, TupleAdapter.read work (c.schema.shape.width+j) = some (f j)) :
     Tuple.Delivered false dst ((List.range p.output.width).map f) caller
-      (p.image.adapter.invoke worker (Tuple.args w c.schema.shape.width) dst caller fuel) := by
+      (p.image.adapter.invoke worker (Tuple.args w c.schema.shape.width) dst caller fuel p.unit.definitions) := by
   have h := Tuple.delivered p.image.adapter (work := work) objects ranges f
-    (by simpa only [p.image.shape.outputs,p.image.shape.arity] using ready)
+    (by simpa only [p.image.shape.outputs,Tuple.Shape.arity p.image.shape] using ready)
   rw [p.image.shape.resultStyle,p.image.shape.outputs] at h
   rw [p.entered calls ok ranges,ran]
   exact h

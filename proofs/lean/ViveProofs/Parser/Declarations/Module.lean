@@ -96,24 +96,32 @@ def programShape := literal "module" ⋅ ref "path" ⋅ literal ";" ⋅ many (re
 
 def programShapes := ("program",ref "value-program") :: ("value-program",programShape) :: declShapes
 
+theorem program_decls (ok : Supplies g programShapes) : Supplies g declShapes :=
+  fun n r mem => ok n r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ mem))
+
 private theorem recorded (h : Syntax g r (recordCalls role imps s) t) : Syntax g r s t := by
   unfold recordCalls at h
   split at h <;> exact h
 
-theorem ModuleForm.syntax (h : ModuleForm parserBodies path .source s m t) (plain : PlainNames s)
-    (ordinary : Plain m.declarations.toList) (ok : Supplies g programShapes) (blocks : Blocks g s) (mode : s.logicalFrame = false) :
+theorem ModuleForm.project (h : ModuleForm parserBodies path .source s m t) (plain : PlainNames s)
+    (ok : Supplies g programShapes) (view : ∀ d ∈ m.declarations.toList, ProjectionAt g path s d) :
     Syntax g (ref "value-program") s t := by
-  have forms : Supplies g declShapes := fun n r mem => ok n r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ mem))
+  have forms := program_decls ok
   cases h with
   | source kw path semi imports items distinct_ =>
     have header := (Span.advance.trans path.span.1).trans .advance
     have before := header.trans imports.span
     have prefix_ := path.grammar (decl_types forms) plain.advance
     have deps := imports.syntax forms (plain.span header)
-    have decls := items.syntax forms ordinary (blocks.at_ (before.trans recordCalls_span))
-      (plain.span (before.trans recordCalls_span)) ((before.trans recordCalls_span).logical.trans mode)
+    have decls := items.project (before.trans recordCalls_span) view
     exact ((Syntax.literal kw).seq (prefix_.seq ((Syntax.literal semi).seq (deps.seq (recorded decls))))).grant
       (ok "value-program" programShape (by simp [programShapes]))
+
+theorem ModuleForm.syntax (h : ModuleForm parserBodies path .source s m t) (plain : PlainNames s)
+    (ordinary : Plain m.declarations.toList) (ok : Supplies g programShapes) (blocks : Blocks g s) (mode : s.logicalFrame = false) :
+    Syntax g (ref "value-program") s t := by
+  have forms := program_decls ok
+  exact h.project plain ok (fun d member => projection_plain (ordinary d member) forms blocks plain mode)
 
 theorem start_plain : PlainNames (start path ts) := by
   intro name h

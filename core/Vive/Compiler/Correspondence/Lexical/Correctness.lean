@@ -10,20 +10,18 @@ open Core Core.Reference
 
 open Region.Reference (World Activated)
 
-def rawVars (args : List UInt64) : Scope := args.map (fun x => ("",x))
+def rawVars (args : List UInt64) : Scope := args.map (fun x => (.named "",x))
 
 private theorem raw_from {slots : Slots} {args : List UInt64}
     (known : ∀ i w, args[i]? = some w → slots[k+i]? = some (some (.word w))) :
-    Located slots ((List.range' k args.length).map (fun i => ("",Home.mk (.reg i) .word))) (rawVars args) := by
+    Located slots ((List.range' k args.length).map (fun i => (.named "",Home.mk (.reg i) .word))) (rawVars args) := by
   induction args generalizing k with
   | nil => exact .nil
   | cons x xs ih =>
     rw [List.length_cons,List.range'_succ,List.map_cons]
     apply Located.cons
     · exact known 0 _ rfl
-    · simp [Domain.contains,Domain.word,UInt64.le_iff_toNat_le]
-      have := x.toNat_lt
-      omega
+    · exact Domain.contains_word x
     · apply ih
       intro i w h
       have := known (i+1) w h

@@ -41,6 +41,9 @@ theorem formula_reads (types : f.typed w) (reads : Typing.Reads g held (f.source
   cases f with
   | word x =>
     exact word_read live (types x (.head _)) (by rintro i rfl; exact ready i (reads.1 i (.head _)))
+  | zeros side x =>
+    obtain ⟨a,got⟩ := word_read live (types x (.head _)) (by rintro i rfl; exact ready i (reads.1 i (.head _)))
+    exact ⟨side.count a,by simp [value,got,bind,Except.bind,pure,Except.pure]⟩
   | binary op x y =>
     have both : Uses held x y := by cases x <;> cases y <;> exact reads.1
     obtain ⟨a,b,left,right⟩ := pair_reads (types x (.head _)) (types y (.tail _ (.head _))) both ready live
@@ -60,7 +63,7 @@ private theorem supplies_formula (h : Supplied held slots) :
     Supplied (Typing.result g (Typing.retire g held (f.source dst)) (f.source dst) true)
       (slots.set! dst (some v)) := by
   cases f with
-  | word x => cases x <;> exact h.write
+  | word x | zeros _ x => cases x <;> exact h.write
   | binary op x y => cases x <;> cases y <;> exact h.write
   | select op x y t n => cases x <;> cases y <;> cases t <;> cases n <;> exact h.write
 
@@ -73,7 +76,7 @@ private theorem cmp_refusal (op : Cmp) : Typing.refuses g pc s (.cmp op x y) := 
   cases vacancy <;> rfl
 
 theorem progress (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
-    (live : Aligned w addr store slots) (hit : q.code[pc]? = some i) (rule : WordRule w pcs i blk) :
+    (live : Aligned w addr store slots) (hit : q.code[pc]? = some i) (rule : WordRule q pc w pcs i blk) :
     Progress graph root notes policy q pc slots m := by
   cases rule with
   | @assign _ dst _ yes _ f types _ var _ _ =>
@@ -83,7 +86,7 @@ theorem progress (typed : Typing.WellTyped graph root notes) (ready : Ready grap
     refine ⟨.next ⟨q,yes,slots.set! dst (some (.word n))⟩ [] m,?_,
       ready.next typed hit .success (supplies_formula ready.supplied)⟩
     exact formula_advance hit ok
-  | @branch x y _ _ yes no op lhs rhs _ _ _ _ =>
+  | @branch x y op yes no _ lhs rhs _ =>
     have reads := ready.reads typed hit
     have both : Uses (point notes q pc).frame x y := by cases x <;> cases y <;> exact reads.1
     obtain ⟨a,b,l,r⟩ := pair_reads lhs rhs both ready.supplied live

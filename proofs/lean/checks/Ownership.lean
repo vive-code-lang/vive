@@ -122,3 +122,87 @@ run_cmd
   if (Marked.Body.certify {source with types} c.proc (some c.graph)).isOk then
     throwError "accepted a retained view in place of the edited owner"
 
+  -- The helper accepts the full unsigned word as its count. Its temp
+  -- belongs to one iteration and the captured endpoint stays fixed.
+  let ws ← IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program catalog "compute")
+  let workers := (Marked.Graph.scan catalog ws.named ws.graph).workers
+  let some helper := workers.find? (·.method == some "counted") | throwError "missing recurrent helper proof"
+  let some proc := ws.graph.findProc? helper.name | throwError "missing helper"
+  let .ok (some (.value src)) := Whole.read catalog ws.named helper.name | throwError "missing stored definition"
+  let source := Marked.selectProviders ws.named src
+  let loop ← IO.ofExcept (Marked.Counted.certify source ws.graph proc)
+  let loc := loop.location
+  let wrong := {loc with positions := {loc.positions with index := loc.positions.endpoint}}
+  if (Marked.Counted.certifyAt source ws.graph proc wrong).isOk then
+    throwError "accepted the captured endpoint as the current index"
+
+  -- Sample has different arm orders in the provider and its client.
+  let records := ws.graph.records.map fun record => {record with cases := record.cases.reverse}
+  if (Marked.Counted.certify source {ws.graph with records} proc).isOk then
+    throwError "accepted reversed provider case identities"
+
+  let .function fn := source.fn.decl.value | throwError "missing imported function"
+  let .statements stmts := fn.body | throwError "missing imported statements"
+  let .count name bound body := stmts[1]! | throwError "missing loop"
+  let stmts := stmts.set! 1 (.count name bound body.pop)
+  let decl := {source.fn.decl with value := .function {fn with body := .statements stmts}}
+  if (Marked.Counted.certify {source with fn := {source.fn with decl}} ws.graph proc).isOk then
+    throwError "accepted an iteration without the consuming close"
+
+  -- The vendored Deque client holds two nested iterator loans while
+  -- acquiring scratch through a helper. On Err the worker releases
+  -- inner, outer and the shared parent adapter before finalizing scratch.
+  let file ← IO.FS.withTempDir fun tmp => do
+    IO.FS.createDir (tmp / "std")
+    IO.FS.writeFile (tmp / "std/deque.vive") (← IO.FS.readFile "../../surface/std/deque.vive")
+    IO.FS.writeFile (tmp / "client.vive") (← IO.FS.readFile (base ++ "deque_helpers.vive"))
+    Coverage.loadFile (tmp / "client.vive") (some "../../core/std/deque_into_iter.vive")
+  let .client catalog := file.evidence | throwError "missing vendored catalog"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program catalog "run")
+  let worker ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog "inspect")
+  let source := worker.toSelection.source
+  let proc := worker.proc
+  let test := fun (code : Array Instr) => (Marked.Body.certify source (proc.withCode code) (some worker.graph)).isOk
+  unless test proc.code do throwError "unchanged frame failed validation"
+  let mut tested := false
+  for (instr,i) in proc.code.zipIdx do
+    let .step (.drop inner) j a := instr | continue
+    let some (.step (.drop outer) k b) := proc.code[j]? | continue
+    let some (.step (.drop parent) l c) := proc.code[k]? | continue
+    let some (.step call y n) := proc.code[l]? | continue
+    unless call matches .call .. do continue
+    let wrong := (proc.code.set! i (.step (.drop outer) j a)).set! j (.step (.drop inner) k b)
+    if test wrong then throwError "accepted outer-before-inner loan release"
+    let wrong := (proc.code.set! k (.step call l c)).set! l (.step (.drop parent) y n)
+    if test wrong then throwError "accepted owner finalization before parent adapter release"
+    tested := true
+  unless tested do throwError "expected the nested release sequence on failure"
+
+  -- An unmarked client handles both exits explicitly. Its returned
+  -- report combines the operation and cleanup outcomes in separate arms.
+  let path := "../../surface/tests/resources/owned/direct.vive"
+  let provider := "../../surface/tests/resources/exit-policy-foreign.vive"
+  let client ← Coverage.loadFile path (some provider)
+  let .client catalog := client.evidence | throwError "missing direct catalog"
+  let c ← IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog "run")
+  let source := c.toSelection.source
+  unless Marked.count source == 0 && Marked.involves source do throwError "expected an unmarked owner"
+  -- A different nominal type can have the same physical carrier and
+  -- terminal. It still cannot be passed as the declared owner.
+  let some sig := source.types.signatures["read_resource"]? | throwError "missing edit operation"
+  let sig := {sig with params := sig.params.set! 0 (sig.params[0]!.1,.named "Other")}
+  let types := {source.types with resources := source.types.resources.insert "Other" (some "finish_resource"),
+                                  signatures := source.types.signatures.insert "read_resource" sig}
+  if (Marked.Body.certify {source with types} c.proc (some c.graph)).isOk then
+    throwError "accepted a different nominal type with the same finalizer"
+
+  -- The outer map owners and the nested resident projections return
+  -- a tagged aggregate with an inactive lane on the absent branch.
+  let path := "../../surface/tests/modules/composition/resident.vive"
+  let provider := "../../surface/tests/modules/composition/resident-provider.vive"
+  let client ← Coverage.loadFile path (some provider)
+  let .client catalog := client.evidence | throwError "missing resident map catalog"
+  for name in ["run","inspect"] do
+    let some proc := client.program.procs.find? (·.decl.sourceName == name) | throwError "missing {name}"
+    discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog proc.decl.name)
+

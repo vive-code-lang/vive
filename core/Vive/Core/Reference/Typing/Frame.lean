@@ -9,10 +9,14 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (Shaped layout Matches Fact Facts)
 
+theorem byte_layout (bytes : Ty.isByteView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
+
+def partitionState (state : SlotState) := state matches .partitioned ..
+
 structure Cell (rs : List Record) (t : Ty) (state : SlotState) (v : Option Value) : Prop where
   present : state ≠ .maybeScalar → v.isSome = occupied state
   typed : ∀ x, v = some x → Shaped rs (layout rs t) x
-  partition : (state matches .partitioned ..) → t.isWindow = false
+  partition : partitionState state → t.isWindow = false
 
 theorem Cell.vacant : Cell rs t .vacant none :=
   ⟨fun _ => rfl, fun _ h => by contradiction, fun h => by contradiction⟩
@@ -155,5 +159,10 @@ theorem live_fact (h : Holds f i true) : (row g f)[i]! = .data (layout g.records
   obtain ⟨bound, rfl⟩ := Array.getElem?_eq_some_iff.mp seen
   rw [getElem!_pos (row g f) i (by simpa [row] using bound)]
   simp only [row, Array.getElem_ofFn, Fin.getElem_fin, live, if_true]
+
+
+def Preserves (g : Env) (op : Op) : Prop :=
+  ∀ {f s policy m out}, Realizes g f s → HasOperands g op → Reads g f op → runOp policy s m op = .ok out →
+    Realizes g (result g f op out.ok) out.slots
 
 end Vive.Core.Reference.Typed

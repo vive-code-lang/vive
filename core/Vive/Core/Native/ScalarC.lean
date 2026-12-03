@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Header.Selection
+import Vive.C.Scalar.Header.Counters
 import Vive.C.Scalar.Definitions
 import Vive.Core.Native.Lowering
 import Vive.Core.Native.Prepare
@@ -14,11 +14,12 @@ open Vive.C.Scalar
 
 abbrev Definition := Worker.Definition
 
-structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) where
+structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit)
+    (Rules : CheckedProc → Worker → Type := Workers.Certificate) where
   proc : CheckedProc
   selected : p.findProc? name = some proc
   definition : Definition u.definitions symbol
-  certificate : Workers.Certificate proc definition.worker
+  certificate : Rules proc definition.worker
 
 def inspectUnit (p : Checked) (name symbol : String) (u : C.TranslationUnit) : Result (Image p name symbol u) := do
   match selected : p.findProc? name with

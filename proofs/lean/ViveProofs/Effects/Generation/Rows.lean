@@ -37,7 +37,23 @@ private theorem call_set (names : Std.HashSet String) : n ∈ names.toArray ↔ 
   rw [Std.HashSet.fold_eq_foldl_toList, List.foldl_push]
   simp [Std.HashSet.mem_toList]
 
-theorem generate_row (h : Reads (w.generate sig result) q row z) : Generated w row := by
+def Pending (row : Inferred) (q : Problem) :=
+  Requested q.templates row.work.decl.name.text row.exprs q.templateCalls
+
+theorem Pending.grow (p : Pending row q) (h : Queue q z) : Pending row z := by
+  unfold Pending
+  rw [h.templates]
+  exact Requested.grow p h.ordered
+
+structure Produced (w : Work) (row : Inferred) (q z : Problem) : Prop where
+  generated : Generated w row
+  queue : Queue q z
+  pending : Pending row z
+
+theorem Produced.before (earlier : Queue u q) (h : Produced w row q z) : Produced w row u z :=
+  ⟨h.generated,earlier.then h.queue,h.pending⟩
+
+theorem generate_produced (h : Reads (w.generate sig result) q row z) : Produced w row q z := by
   unfold Work.generate at h
   obtain ⟨_,initial,reset,rest⟩ := (reads_bind ..).mp h
   obtain ⟨_,body,params,rest⟩ := (reads_bind ..).mp rest
@@ -46,20 +62,36 @@ theorem generate_row (h : Reads (w.generate sig result) q row z) : Generated w r
   have covered : Covered initial := by cases reset; simp [Covered]
   have entering : Change initial body False := Records.success (by preserves_scopes) params
   have trace := entering.then ((checkBody_records w).success body_)
+  have owner : initial.functionName = w.decl.name.text := by cases reset; rfl
+  have same : Queue q initial := by cases reset; exact .same rfl rfl
+  have empty : Queued initial := by cases reset; simp [Queued,Requested]
+  have requested := trace.queued empty
+  unfold Queued at requested
+  rw [trace.owner,owner] at requested
   cases snapshot
+  refine ⟨?_,same.then trace.queue,requested⟩
   exact ⟨rfl,by simpa [noTask] using trace.task,
     fun k v n hit => (call_set _).mpr (trace.covered covered k v n hit)⟩
+
+theorem generate_row (h : Reads (w.generate sig result) q row z) : Generated w row :=
+  (generate_produced h).generated
 
 local macro "pass_prefix" h:ident : tactic => `(tactic|
   first
     | (rw [reads_bind] at $h:ident; obtain ⟨_,_,_,$h:ident⟩ := $h:ident)
     | split at $h:ident)
 
-theorem infer_row (h : Reads (infer w) q row z) : Generated w row := by
-  unfold infer at h
+theorem infer_produced (h : Reads (infer w) q row z) : Produced w row q z := by
+  unfold infer Work.checkContract at h
   repeat' first
-    | exact generate_row h
-    | pass_prefix h
+    | exact generate_produced h
+    | (rw [reads_bind] at h
+       obtain ⟨_,_,stage,h⟩ := h
+       apply Produced.before (Records.success (e := False) (by preserves_scopes) stage).queue)
+    | split at h
+
+theorem infer_row (h : Reads (infer w) q row z) : Generated w row :=
+  (infer_produced h).generated
 
 structure Finished (row : Inferred) (f : CheckedFunction) : Prop where
   decl : f.decl = row.work.decl
@@ -88,10 +120,6 @@ theorem infer_finish (body : Reads (infer w) q row z) (emit : Reads (Elaboration
   exact ⟨finished.decl.trans (congrArg Work.decl generated.source), finished.spawn.trans generated.task,
     finished.calls ▸ generated.calls⟩
 
-
-private theorem lifted {op : Except String α} (h : Reads (liftM op : Solve α) q v z) : op = .ok v := by
-  cases op <;> cases h
-  rfl
 
 /-- Resolving types and folding constants preserve the selected target at
     each site, including the distinction between an absent and an unlabelled site. -/

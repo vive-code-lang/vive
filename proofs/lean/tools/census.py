@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
 from benchmarks.build import lake_for
+from benchmarks.inputs import PINS
 
 
 def build(compiler, work, source, needs_pack):
@@ -107,10 +108,13 @@ def run(args, work):
     if args.repeat:
         meta, cohort = repeat(args.repeat, prepared)
         revision, built = meta['sourceRevision'], meta['fixtureCompiler']
+        projects = meta.get('applications', {})
     else:
         revision = inputs.git(compiler, 'rev-parse', args.source_revision or 'HEAD')
         built = current
+        projects = args.application
     inputs.extract(compiler, revision, source)
+    applications = inputs.applications(source, projects)
     if not args.repeat:
         cohort = inputs.contexts(source)
     cohort = [job for job in cohort if selected(job['path']) and
@@ -143,7 +147,7 @@ def run(args, work):
                 shutil.copyfileobj(f, output)
             path.unlink()
 
-    meta = dict(sourceRevision=revision, compilerRevision=current, fixtureCompiler=built,
+    meta = dict(sourceRevision=revision, applications=applications, compilerRevision=current, fixtureCompiler=built,
                 harnessRevision=inputs.git(ROOT, 'rev-parse', 'HEAD'),
                 trackedCompilerChanges=inputs.git(compiler, 'diff', '--name-only', 'HEAD', '--', 'core', 'proofs/lean').splitlines(),
                 toolchain=version, machine=platform.machine())
@@ -167,6 +171,8 @@ def main():
     p = commands.add_parser('run', help='produce a tar.xz with inputs and per-entry reader results')
     p.add_argument('report', type=Path)
     p.add_argument('--compiler', type=Path, default=ROOT, help='checkout to build the readers from')
+    p.add_argument('--application', choices=PINS, action='append',
+                   help="include this application's benchmark pin when creating a corpus")
     choice = p.add_mutually_exclusive_group()
     choice.add_argument('--source-revision', help='Git revision of the source corpus, defaults to compiler HEAD')
     choice.add_argument('--repeat', type=Path, help='replay the source revision, queries and fixtures from this archive')

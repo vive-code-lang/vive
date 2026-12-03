@@ -1,0 +1,105 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Typing.Simple
+import Vive.Core.Disposal.Specialization
+
+/-! Host records carry the borrowed product declared by the provider.
+    An inline byte decoder uses its full object descriptor. -/
+namespace Vive.Core.Reference.Typed
+open Typing
+open FrameOccupancy.Composition (layout Shaped source_slot)
+
+theorem host_field_layout (forms : RecordForms g.records) (shape : Host g (.field d i name member j)) :
+    ∃ ts, layout g.records (.named name []) = .product ts ∧ ts[j]? = some (g.ty d) := by
+  obtain ⟨_, r, hit, view, field, pos, _, kind⟩ := shape
+  have found : g.records.find? (·.name == name) = some r := by simpa [Env.record, findDecl?] using hit
+  obtain ⟨owned, empty⟩ := (forms _ (List.mem_of_find?_eq_some found)).view view
+  have ts : (r.fieldsAt []).map (·.ty) = r.fields.map (·.ty) := by
+    simp [Record.fieldsAt, List.map_map, Function.comp_def, Disposal.subst_empty]
+  refine ⟨r.fields.map (·.ty), ?_, by simp [pos, kind]⟩
+  simp only [layout, found, owned, Bool.false_eq_true, ↓reduceIte, empty, ts]
+
+theorem host_element (shape : Host g (.get d i x)) : layout g.records (g.ty i) = .slice (g.ty d) := by
+  simp only [Host, Ty.hostElement?] at shape
+  split at shape <;> try contradiction
+  all_goals
+    rename_i kind
+    rw [kind, ← Option.some.inj shape]
+    rfl
+
+theorem Realizes.hostSlots (forms : RecordForms g.records) (st : Realizes g f s) (shape : Host g op)
+    (ran : runOp policy s m (.host op) = .ok out) (pass : out.ok) :
+    Realizes g (result g f (.host op) true) out.slots := by
+  obtain ⟨⟨b, value⟩, read, done⟩ := Result.bind_ok ran
+  cases op <;> reduce_writes
+  case textEq => cases done; exact st
+  case field d i name member j =>
+    obtain ⟨ts, prod, idx⟩ := host_field_layout forms shape
+    obtain ⟨_,held,access⟩ := Result.bind_ok read
+    have physical := (st.slot i).typed _ (source_slot held)
+    rw [shape.1] at physical
+    cases physical with
+    | reference target =>
+      rw [prod] at target
+      cases target with
+      | product width items =>
+        dsimp only at access
+        split at access <;> try contradiction
+        rename_i v place
+        cases access; cases done
+        exact st.write (writeState_occupied _ _ _) (Shaped.field (.product width items) idx place)
+  case get d i x =>
+    obtain ⟨_,held,access⟩ := Result.bind_ok read
+    have physical := (st.slot i).typed _ (source_slot held)
+    rw [host_element shape] at physical
+    cases physical with
+    | @slice cells _ lo hi items bounds =>
+      obtain ⟨n,_,step⟩ := Result.bind_ok access
+      dsimp only at step
+      split at step <;> cases step <;> cases done
+      · contradiction
+      apply st.write (writeState_occupied _ _ _)
+      have inside : lo+n.toNat < cells.size := by omega
+      rw [getElem!_pos cells (lo+n.toNat) inside]
+      exact items _ (Array.getElem_mem inside)
+
+theorem typed_view_layout (h : Ty.isTypedView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
+
+theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
+    (ran : runOp policy s m (.object op) = .ok out) (pass : out.ok) :
+    Realizes g (result g f (.object op) true) out.slots := by
+  cases op <;> reduce_writes
+  case fill d src n =>
+    obtain ⟨v, held, done⟩ := Result.bind_ok ran
+    cases done
+    apply st.write (writeState_occupied _ _ _)
+    change g.ty d = .array n (g.ty src) at shape
+    rw [shape]
+    refine .product (by simp) ?_
+    intro t x hit
+    obtain ⟨i, inside, pair⟩ := List.mem_iff_getElem.mp hit
+    rw [List.getElem_zip, List.getElem_replicate, List.getElem_replicate] at pair
+    cases pair
+    exact (st.slot src).typed _ (source_slot held)
+  case view =>
+    obtain ⟨_, _, next⟩ := Result.bind_ok ran
+    obtain ⟨_, _, next⟩ := Result.bind_ok next
+    obtain ⟨_, _, done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done <;> try (cases done; contradiction)
+    split at done <;> cases done <;> try contradiction
+    exact st.write (writeState_occupied _ _ _) (by rw [typed_view_layout shape.1]; constructor)
+  case read =>
+    obtain ⟨_, _, next⟩ := Result.bind_ok ran
+    obtain ⟨_, _, done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done <;> try (cases done; contradiction)
+    split at done <;> cases done <;> try contradiction
+    exact st.write (writeState_occupied _ _ _) (FrameOccupancy.Composition.readObject_typed shape.2.2 (by assumption))
+  case write =>
+    repeat' first
+      | obtain ⟨_, _, ran⟩ := Result.bind_ok ran
+      | solve | cases ran; exact st
+      | split at ran
+      | dsimp only at ran
+
+end Vive.Core.Reference.Typed

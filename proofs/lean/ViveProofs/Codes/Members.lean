@@ -1,70 +1,69 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Codes.Ordinals
+import ViveProofs.Codes.Index
 
 namespace ViveProofs.Codes
 open Vive.Surface.Frame
 open Vive.Core.Result (bind_ok)
 
-abbrev Vocabulary := List String
+theorem parse_iff : CodeGroup.parseMember line token n = .ok (key,value) ↔ Assigned token n key value := by
+  unfold CodeGroup.parseMember Assigned
+  by_cases explicit : token.contains '='
+  · simp only [explicit,↓reduceIte,pure_bind]
+    split
+    · rename_i k l form
+      cases read : Vive.Core.wordLiteral? l with
+      | error e => simp [form,read,Except.mapError, bind, Except.bind]
+      | ok v =>
+        cases v <;> simp [form,read,Except.mapError, bind, Except.bind,Vive.Source.Line.problem,pure,Except.pure,and_assoc]
+    · rename_i invalid
+      simp only [Vive.Source.Line.problem]
+      constructor
+      · intro bad; contradiction
+      · rintro ⟨lit,_,eq,_⟩
+        exact (invalid _ _ eq).elim
+  · simp [explicit, pure, Except.pure,eq_comm]
 
-private theorem adds (h : Indexed m xs) :
-    Codes.addMember family line m k = .ok out ↔ Legal (xs ++ [k]) ∧ out = m.insert k m.size := by
-  rw [h.legal.extends, ← Grammar.Lexical.name_iff, ← h.member]
-  unfold Codes.addMember
-  rw [Std.HashMap.mem_iff_contains]
-  cases Vive.Identifier.valid k <;> cases m.contains k <;>
-    simp [Vive.Source.Line.problem, bind, Except.bind, pure, Except.pure, eq_comm]
+structure Model (b : CodeGroup.Builder) (xs : List Entry) (n : Nat) : Prop where
+  index : Indexed b.byName xs
+  seen : ∀ i, i ∈ b.seen ↔ i ∈ xs.map Prod.snd
+  list : b.members.toList = xs
+  next : b.next = n
 
-/-- A reader appends a specified sequence to every valid initial dictionary.
-    An invalid or repeated name is precisely an admission failure. -/
-structure Appends (names : Vocabulary) (read : CodeGroup → Except String CodeGroup) : Prop where
-  sound : ∀ {initial xs out}, Indexed initial xs → read initial = .ok out → Indexed out (xs ++ names)
-  complete : ∀ {initial xs}, Indexed initial xs → Legal (xs ++ names) → ∃ out, read initial = .ok out
+theorem Model.start : Model {} [] 0 := ⟨Indexed.empty,by simp,rfl,rfl⟩
 
-private theorem add_member (family : String) (line : Vive.Source.Line) (name : String) :
-    Appends [name] (Codes.addMember family line · name) where
-  sound h ok := by
-    obtain ⟨next,rfl⟩ := (adds h).mp ok
-    exact h.insert next
-  complete h next := ⟨_,(adds h).mpr ⟨next,rfl⟩⟩
+def insert (b : CodeGroup.Builder) (k : String) (i : Nat) : CodeGroup.Builder :=
+  ⟨b.byName.insert k i,b.members.push (k,i),b.seen.insert i,i+1⟩
 
-private theorem Appends.fold {xs : List α} (spelling : α → Vocabulary)
-    (step : CodeGroup → α → Except String CodeGroup)
-    (valid : ∀ a, Appends (spelling a) (step · a)) :
-    Appends (xs.flatMap spelling) (xs.foldlM step) := by
-  induction xs with
-  | nil =>
-    constructor
-    · intro is ys os h pass
-      cases pass
-      simpa using h
-    · exact fun _ _ => ⟨_,rfl⟩
-  | cons x tail ih =>
-    constructor
-    · intro is ys os h pass
-      rw [List.foldlM_cons] at pass
-      obtain ⟨_,left,right⟩ := bind_ok pass
-      have next := (valid x).sound h left
-      simpa using ih.sound next right
-    · intro is ys input h
-      rw [List.flatMap_cons, ← List.append_assoc] at h
-      obtain ⟨mid,ok⟩ := (valid x).complete input h.prefix
-      have next := (valid x).sound input ok
-      obtain ⟨out,rest⟩ := ih.complete next h
-      refine ⟨out,?_⟩
-      rw [List.foldlM_cons,ok]
-      exact rest
+theorem Model.insert (h : Model b xs n) (fresh : Fresh xs k i) :
+    Model (insert b k i) (xs ++ [(k,i)]) (i+1) := by
+  refine ⟨h.index.insert fresh,?_,by simp [Codes.insert,h.list],rfl⟩
+  intro j
+  simp [Codes.insert,h.seen,or_comm]
+  rw [eq_comm (a := i)]
 
-private theorem add_line (family : String) (line : Vive.Source.Line) :
-    Appends line.words (Codes.addLine family · line) := by
-  have each := Appends.fold (xs := line.words) (fun s => [s]) _ (add_member family line)
-  simpa [Codes.addLine] using each
+private theorem adds_of_read (h : Model b xs n) (read : CodeGroup.parseMember line tok b.next = .ok (k,i)) :
+    b.add family line tok = .ok out ↔ Fresh xs k i ∧ out = insert b k i := by
+  unfold Fresh
+  rw [← Grammar.Lexical.name_iff, ← h.index.member, ← h.seen, Std.HashMap.mem_iff_contains,
+    Std.HashSet.mem_iff_contains]
+  simp only [CodeGroup.Builder.add,read]
+  simp only [bind,Except.bind]
+  by_cases name : Vive.Identifier.valid k
+  · by_cases keyPresent : b.byName.contains k
+    · simp [name,keyPresent, Vive.Source.Line.problem, pure, Except.pure]
+    · by_cases large : i ≥ 2^64
+      · simp [name,keyPresent,large, Nat.not_lt.mpr large,Vive.Source.Line.problem,pure,Except.pure]
+      · cases b.seen.contains i <;>
+          simp [name,keyPresent,large,Nat.lt_of_not_ge large,Vive.Source.Line.problem,pure,Except.pure,insert,eq_comm]
+  · simp [name,Vive.Source.Line.problem]
 
-def names (body : Array Vive.Source.Line) : List String := body.toList.flatMap (·.words)
-
-theorem body (family : String) (lines : Array Vive.Source.Line) :
-    Appends (names lines) (lines.foldlM (Codes.addLine family) ·) := by
-  simp only [names, ← Array.foldlM_toList]
-  exact Appends.fold _ _ (add_line family)
+theorem adds_iff (h : Model b xs n) : b.add family line tok = .ok out ↔
+    ∃ k i, Assigned tok n k i ∧ Fresh xs k i ∧ out = insert b k i := by
+  constructor
+  · intro ok
+    obtain ⟨⟨k,i⟩,read,_⟩ := bind_ok ok
+    exact ⟨k,i,h.next ▸ parse_iff.mp read, (adds_of_read h read).mp ok⟩
+  · rintro ⟨k,i,assign,rest⟩
+    exact (adds_of_read h (parse_iff.mpr (h.next.symm ▸ assign))).mpr rest
 
 end ViveProofs.Codes
