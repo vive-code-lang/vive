@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Optimization.Local
+import Vive.Compiler.Optimization.WordFlow
 import Vive.Compiler.Correspondence.Link
 import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.FrameOccupancy.Composition
@@ -18,12 +18,15 @@ structure Information where
   rows : Thunk Composition.Rows
   copies : Thunk (Option (Array (Option Frame.Homes.Facts)))
 
+def preserved (p : Checked) := Thunk.mk fun _ => WordFlow.retention p
+
 /-- Share both analyses across all sites of a procedure. Force one only
 when a proposed rewrite needs its result. -/
 @[noinline] def information (source : Program) (p : Checked) (a : CheckedProc)
-    (plan : Thunk CallFrame.Plan := Thunk.mk fun _ => CallFrame.infer p) : Information where
+    (plan : Thunk CallFrame.Plan := Thunk.mk fun _ => CallFrame.infer p)
+    (kept : Thunk CallFrame.Plan := preserved p) : Information where
   rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
-  copies := Thunk.mk fun _ => Frame.Homes.infer a
+  copies := Thunk.mk fun _ => WordFlow.infer kept a
 
 def Information.site (f : Information) (records : List Record) (proc : Proc) (pc : Nat) : Point where
   shape := Thunk.mk fun _ => Composition.factsAt records proc f.rows.get pc

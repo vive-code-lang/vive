@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Execution
-import Vive.Compiler.Optimization.Words
 import Vive.Compiler.Inspect
 
 /-! The optimizer supplies only the candidate graph. This reader finds the
@@ -52,7 +51,8 @@ private def checkMask (a b : CheckedProc) : Option {m : Mask // Private m a} :=
   else none
 
 private def checkBody (p q : Checked) (names : List String) (source : Program)
-    (plan : Thunk CallFrame.Plan) (inferred : plan = Thunk.mk (fun _ => CallFrame.infer p)) (name : String) :
+    (plan : Thunk CallFrame.Plan) (inferred : plan = Thunk.mk (fun _ => CallFrame.infer p))
+    (kept : Thunk CallFrame.Plan) (retains : kept = preserved p) (name : String) :
     Except Failure (PLift (Covered source p q names name)) := do
   let issue := Composition.Failure.mk name none
   match left : p.findProc? name, right : q.findProc? name with
@@ -64,7 +64,7 @@ private def checkBody (p q : Checked) (names : List String) (source : Program)
       match found : reachableFromRoots [0] (edges b) with
       | .error message => throw (issue message)
       | .ok pcs =>
-        let info := information source p a plan
+        let info := information source p a plan kept
         let all ← checkEach pcs (P := Valid source p names mask a b) fun pc => do
           let bad := Composition.Failure.mk name (some pc)
           match l : a.code[pc]?, r : b.code[pc]? with
@@ -72,7 +72,7 @@ private def checkBody (p q : Checked) (names : List String) (source : Program)
             let facts := info.site p.records a.decl pc
             let some pair := checkRule p names mask facts i j
               | throw (bad "unproved operand, instruction or successor after optimization")
-            have expected : facts = shapes source p a pc := by simp only [facts,info,inferred,shapes]
+            have expected : facts = shapes source p a pc := by simp only [facts,info,inferred,retains,shapes]
             return ⟨i,j,l,r,expected ▸ pair.down⟩
           | _,_ => throw (bad "missing instruction in linked or optimized worker")
         return ⟨a,b,left,right,⟨mask,mask.property,headers.1,headers.2,fun _ pc h =>
@@ -84,7 +84,8 @@ def checkProjection (source : Program) (p q : Checked) (root : String) : Except 
   let names := q.procs.map (·.decl.name)
   if ok : root ∈ names ∧ (p.findProc? root).any (·.decl.nativeLeaf.isNone) then
     let plan := Thunk.mk fun _ => CallFrame.infer p
-    let all ← checkEach names (checkBody p q names source plan rfl)
+    let kept := preserved p
+    let all ← checkEach names (checkBody p q names source plan rfl kept rfl)
     return ⟨names,ok.1,ok.2,all.down⟩
   throw ⟨root,none,"a local entry must appear in both graphs"⟩
 
