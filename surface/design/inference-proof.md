@@ -202,6 +202,19 @@ and source path. Worker capture, dispatch and scheduler progress have
 separate rules.
 See the [recursive helper example](../tests/component/test_spawn_authority.py).
 
+The [worker check](../../proofs/lean/ViveProofs/Scheduling/Workers/Policy.lean)
+requires a closed statement body, a copyable result and permissible
+formals at every reached helper. `validate_closed` characterizes
+acceptance in terms of the root queue and its transitive calls.
+[`walk_eq`](../../proofs/lean/ViveProofs/Scheduling/Workers/Traversal.lean)
+identifies the first diagnostic in breadth-first order. The queue keys
+a helper by its name and the calling scope’s access mode, so a shared
+helper reached in both modes is checked under both policies.
+[`frontend_workers`](../../proofs/lean/ViveProofs/Scheduling/Workers/Frontend.lean)
+covers every child and foreground worker at every nested scope.
+`frontend_worker_pure` rules out a path from its reported target to
+spawn authority in the returned graph. [S-TASK-001](../spec/SPEC.md#s-task-001)
+
 ## Proof for one source body
 
 Run `./dev coverage FILE --entries` from the repository root. For a
