@@ -419,7 +419,7 @@ private theorem le_ceiling (h : w.toNat ≤ n) : w ≤ ceiling n := by
   simpa [ceiling, Nat.mod_eq_of_lt fits] using
     (Nat.le_min.mpr ⟨h,full w⟩ : w.toNat ≤ min n wordMax)
 
-theorem Plan.comparison_sound (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+theorem Plan.comparison_on_visit (plan : Plan proc) (trace : Analysis.Visit (RawStep proc policy) start pc s)
     (decided : plan.comparison? pc cmp x y = some take)
     (left : readArg s x = .ok a) (right : readArg s y = .ok b) : cmp.eval a b = take := by
   cases hx : plan.upper? pc x with
@@ -428,9 +428,15 @@ theorem Plan.comparison_sound (plan : Plan proc) (reach : Reachable prog policy 
     cases hy : plan.upper? pc y with
     | none => simp [Plan.comparison?,hx,hy] at decided
     | some n =>
-      apply cmp.onIntervals_sound (minimum_le left) (le_ceiling (plan.upper_bound reach hx left))
-        (minimum_le right) (le_ceiling (plan.upper_bound reach hy right))
+      apply cmp.onIntervals_sound (minimum_le left) (le_ceiling (plan.upper_on_visit trace hx left))
+        (minimum_le right) (le_ceiling (plan.upper_on_visit trace hy right))
       simpa [Plan.comparison?,hx,hy] using decided
+
+theorem Plan.comparison_sound (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+    (decided : plan.comparison? pc cmp x y = some take)
+    (left : readArg s x = .ok a) (right : readArg s y = .ok b) : cmp.eval a b = take := by
+  obtain ⟨_,trace⟩ := reach.history
+  exact plan.comparison_on_visit trace.toRaw decided left right
 
 theorem Plan.value_fits (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
     (hit : plan.admits pc arg layout = true) (value : readArg s arg = .ok w) : w ≤ layout.maxValue := by

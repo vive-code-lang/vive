@@ -45,7 +45,7 @@ instance : Decidable (Formed (findDecl? rs Record.name) ps localOK t) :=
 
 def SlotType (rs : List Record) (params : List String) : Ty → Prop
   | .host (.record n) | .host (.slice (.record n)) => Found (findDecl? rs Record.name n) (·.isHostView = true)
-  | .host .text | .host (.slice .text) | .span | .bytes | .mutbytes => True
+  | .host .text | .host (.slice .text) | .span | .bytes | .mutbytes | .slice .bytes => True
   | .ref t | .slice t | .view _ t => Formed (findDecl? rs Record.name) params false t
   | t => Formed (findDecl? rs Record.name) params true t
 
@@ -145,14 +145,10 @@ private def element : Ty → Option Ty
 private def sized (t : Ty) := t.referent matches .array .. | .buf _ | .compact _ | .owner |
   .span | .bytes | .mutbytes | .view .. | .slice _ | .host (.slice _)
 
-private def hostElement : Ty → Option Ty
-  | .host (.slice e) => some (.host e.type)
-  | _ => none
-
 def Host (g : Env) : HostView.Op → Prop
   | .field d a n f i => g.ty a = .host (.record n) ∧ Found (g.record n) fun r =>
       r.isHostView ∧ Found r.fields[i]? fun field => field.name = f ∧ field.ty = g.ty d
-  | .get d a _ => hostElement (g.ty a) = some (g.ty d)
+  | .get d a _ => (g.ty a).hostElement? = some (g.ty d)
   | .textEq a b => g.ty a = .host .text ∧ g.ty b = .host .text
 
 instance : Decidable (Host g op) := by unfold Host; split <;> infer_instance

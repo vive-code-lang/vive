@@ -5,14 +5,14 @@ namespace Vive.Core.Reference.BankLifetime
 open Table (Flow frame pair)
 open Scheduler (World privateBanks)
 
-private theorem ordered {a b c d : Table} :
+theorem ordered {a b c d : Table} :
     Flow (pair (pair a (pair b c)) d) n (pair (pair a Table.empty) (pair (pair b Table.empty) (pair c d))) n :=
   Flow.assoc.trans (Flow.pad.join (Flow.assoc.trans (Flow.pad.left _)))
 
-private theorem exchange {a b c : Table} : Flow (pair a (pair b c)) n (pair b (pair a c)) n :=
+theorem exchange {a b c : Table} : Flow (pair a (pair b c)) n (pair b (pair a c)) n :=
   Flow.unassoc.trans ((Flow.swap.left _).trans Flow.assoc)
 
-private theorem gather_picked (ss : Slots) (ids : List Nat) : Picked ss ids (CallSlots.gather ss ids) := by
+theorem gather_picked (ss : Slots) (ids : List Nat) : Picked ss ids (CallSlots.gather ss ids) := by
   intro j i sel
   have at_ := collected (s := ss) sel
   simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,at_,Grows.same]

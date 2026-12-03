@@ -21,12 +21,12 @@ theorem host_field_layout (forms : RecordForms g.records) (shape : Host g (.fiel
   simp only [layout, found, owned, Bool.false_eq_true, ↓reduceIte, empty, ts]
 
 theorem host_element (shape : Host g (.get d i x)) : layout g.records (g.ty i) = .slice (g.ty d) := by
-  simp only [Host] at shape
-  cases src : g.ty i <;> rw [src] at shape <;> try contradiction
-  rename_i host
-  cases host <;> try contradiction
-  rw [← Option.some.inj shape]
-  rfl
+  simp only [Host, Ty.hostElement?] at shape
+  split at shape <;> try contradiction
+  all_goals
+    rename_i kind
+    rw [kind, ← Option.some.inj shape]
+    rfl
 
 theorem Realizes.hostSlots (forms : RecordForms g.records) (st : Realizes g f s) (shape : Host g op)
     (ran : runOp policy s m (.host op) = .ok out) (pass : out.ok) :

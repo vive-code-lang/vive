@@ -18,9 +18,13 @@ private theorem trace_payload (inside : .received i src w ∈ RowPoint.trace r r
   all_goals repeat' first | split at inside
   all_goals simp_all
 
-private theorem marks_payload {r : Range} (location : r.row = some row) (binder : r.item.isSome)
+private theorem marks_payload {r : Range} (location : r.row = some row)
     (inside : .received i src w ∈ r.marks pc s ok sample t) : src = .table row.payload.words := by
-  unfold Range.marks at inside
+  have binder : r.delayed := by cases h : r.delivery <;> simp_all [Range.row,Range.delayed]
+  have plain : r.delivery.watches (targetEvent sample) = false := by
+    cases h : r.delivery <;> simp_all [Range.row,Delivery.watches]
+  simp only [Range.marks,plain,Bool.false_eq_true,↓reduceIte] at inside
+  unfold Range.normalMarks at inside
   split at inside
   · rename_i actual point picked
     cases Option.some.inj ((Range.rowAt_mem picked).symm.trans location)
@@ -40,7 +44,7 @@ private theorem marks_payload {r : Range} (location : r.row = some row) (binder 
     · split at inside <;> simp_all
 
 theorem Records.payload {r : Range} (trace : Records r p dec policy args pc s events marks)
-    (location : r.row = some row) (binder : r.item.isSome) (inside : .received i src w ∈ marks) :
+    (location : r.row = some row) (inside : .received i src w ∈ marks) :
     src = .table row.payload.words := by
   induction trace with
   | begin => simp at inside
@@ -48,7 +52,7 @@ theorem Records.payload {r : Range} (trace : Records r p dec policy args pc s ev
   | action _ _ _ ih =>
     cases List.mem_append.mp inside with
     | inl prior => exact ih prior
-    | inr next => exact marks_payload location binder next
+    | inr next => exact marks_payload location next
 
 private theorem delivered_eq (xs : List Mark) (f : Nat → Option UInt64)
     (reads : ∀ i src w, .received i src w ∈ xs → f i = some w) :
@@ -79,11 +83,10 @@ private theorem rowValues {r : Range} (trace : Records r p dec policy args pc s 
     (positions_ : positions .binder xs = List.range' lo n) :
     delivered xs = (row.payload.words.toList.drop lo).take n := by
   obtain ⟨_,walk⟩ := valid.follows trace
-  obtain ⟨_,_,_,_,_,_,_,_,binder,_⟩ := valid.rows row (by simp [location])
   have values := delivered_eq xs (fun i => row.payload.words.toList[i]?) (by
     intro i src w item
     have read := walk.received (segment _ item)
-    rw [trace.payload location binder (segment _ item)] at read
+    rw [trace.payload location (segment _ item)] at read
     simpa [Input.at] using read)
   rw [values,positions_,slice]
 

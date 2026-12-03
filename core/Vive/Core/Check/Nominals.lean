@@ -94,7 +94,8 @@ theorem field_type (hit : checkField p (findRecord p) r f = .ok ()) : Typing.Fie
     split at hit
     · trivial
     · exact (validTy_iff p).mp hit
-    · exact (validTy_iff p).mp hit
+    · rename_i elem
+      cases elem <;> first | trivial | exact (validTy_iff p).mp hit
     · rename_i _ noRef noSlice
       have simple : (t matches .bytes | .ref _ | .slice _) = false := by
         cases t <;> first | rfl | contradiction | exact (noRef _ rfl).elim | exact (noSlice _ rfl).elim

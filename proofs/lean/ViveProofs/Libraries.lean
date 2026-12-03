@@ -2,6 +2,7 @@
 import ViveProofs.Libraries.SearchWindow
 import ViveProofs.Libraries.Bytes
 import ViveProofs.Libraries.WordMap
+import ViveProofs.Libraries.WordVector
 
 /-!
 # Functional specifications of authored libraries
@@ -14,6 +15,13 @@ operation-specific proof for the actual selected graph. For map
 bindings, `Forwarding` derives one caller per declaration. The client
 retains the entire original source capture and its provider.
 `Supplied.prepare` reuses one admission across all selections.
+
+For S-LIBRARY-023–027, `WordVector.certifyRead` checks all six
+read operations. The search proof locates the loop head and index
+in the actual selected instructions, checks the setup, backedge
+and terminal cases, and proves the first matching index. A miss
+reports the appropriate empty variant. All views, input scalars
+and allocation state survive. See `checks/WordVector.lean`.
 
 For S-LIBRARY-032 and S-LIBRARY-035, `Libraries.WordMap.certify`
 checks lookup, membership, length, usable capacity, emptiness and

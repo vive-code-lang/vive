@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Header.Bodies
+import ViveProofs.Renderer.Header.Counters
 
 /-!
 # Linking a worker to its parsed word helper definitions
@@ -50,5 +51,12 @@ def linked (p : Profile) (header : String) (hints : Hints) (worker : String)
 theorem linked_worker (ok : Checked p header) :
     linked p header hints worker addr fuel store = runWorker worker addr fuel store := by
   simp [linked,ok.parsed,link_eq ok.accepted]
+
+/-- Use both sets of helper declarations inspected from the same supplied
+    runtime header under its feature directives. -/
+theorem runtime_link (choices : Checked p text) (counts : Vive.C.Scalar.Header.Counters.Checked bits text)
+    (enough : 64 ≤ tests) (hints : Hints) :
+    counts.library.link (choices.library.link hints) tests = Helpers.specified := by
+  rw [link_eq choices.accepted, Counters.link_eq counts.accepted enough]
 
 end ViveProofs.Renderer.Header

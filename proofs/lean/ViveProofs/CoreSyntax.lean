@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
-import ViveProofs.CoreSyntax.View.Resolve
+import ViveProofs.CoreSyntax.Ebnf.Reference
 
 /-!
 # Physical Core syntax
@@ -17,7 +17,12 @@ escapes and nested angle brackets. `Unicode.physicalLine_iff` gives the correspo
 character grammar and token spellings. `Header.parse_line_iff` relates these tokens
 to the ordinary procedure header. `Resolved.declared_source` covers ordinary
 and trusted provider frames through resolution of argument roles and both
-typed exits. `Header.foreignBinding_iff` describes the provider modifiers.
+typed exits. `Types.typeApplication_iff` gives the character grammar
+of nested arguments. `Types.read_iff` characterizes arrays, numeric
+ranges and generic applications without a fuel premise. `Types.resolve_iff`
+interprets the resulting tree in its constructor scope.
+`Resolved.Contract.parameters` describes declaration bounds and
+`Resolved.Contract.typedAt` derives each argument type in that scope. `Header.foreignBinding_iff` describes the provider modifiers.
 `Body.read_positions` maps authored labels to instruction positions after
 physical statement expansion. `Body.finished` gives the source label order,
 uniqueness, bounds and preservation of the resolved header. `Call.call_iff`
@@ -34,4 +39,11 @@ ordinary refusal suffix, `Refusal.raw_request` and `Refusal.call_request`
 identify both graph destinations in that body. For finite view terms,
 `View.complete_iff` characterizes the recursive tree of accesses and
 child loans. `view_instruction_iff` links it to the checked opcode.
+`Ebnf.link` reads both EBNF blocks in the Core reference and witnesses
+selected productions. `Ebnf.search_views` equates the grammar recognizer
+with the complete production view parser. `Ebnf.resolved_view_included`
+and `Ebnf.control_included` give derivations of the shown instruction
+forms with ordinary names. `Ebnf.edges_iff`, `Ebnf.storage_edges_iff`,
+`Ebnf.provider_mode_iff` and `Ebnf.table_width_iff` relate the reference
+alternatives to their concrete representations.
 -/

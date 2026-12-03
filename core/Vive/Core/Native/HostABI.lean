@@ -142,6 +142,15 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
           return ["  if (n" ++ toString i ++ ") {"] ++ checks.map ("  " ++ ·) ++ ["  }"]
     return checks
   let separate := guards ++ viewGuards (results.map wordRange)
+  let slices := views.filter (fun (s,_) => s.ty == .slice .bytes)
+  unless slices.isEmpty do
+    let writes := results.map wordRange ++ (regions.filter Prod.fst).map Prod.snd
+    let nested := slices.flatMap fun (_,i) =>
+      let extent := s!"p{i}[at].data, p{i}[at].len"
+      let checks := invalid extent :: writes.map (overlaps extent)
+      [s!"  for (size_t at = 0; at < n{i}; ++at) " ++ "{",
+       reject (String.intercalate " || " checks), "  }"]
+    return separate ++ nested
   if regions.length ≥ 2 && pairs > regions.length + results.length then return cached ()
   let [_] := regions | return separate
   if !wordResults || results.length < 3 then return separate
@@ -328,7 +337,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let binding := state.toList.map fun s => "  if (!vv_slot_state_bind(state, " ++ layout.dropName s.ty ++ ")) return false;"
   let code := typeDecl ++ definition entry embedded signature ++ " {\n" ++
     String.intercalate "\n" (guards ++ binding ++ (if banked then bankInit else []) ++ descriptors ++ locals) ++ "\n" ++ finish
-  let needsHostTypes := state.isSome || inputs.any fun i => i matches .host ..
+  let needsHostTypes := state.isSome || inputs.any fun i => i matches .host .. | .object _ (.slice .bytes)
   let typedHeader := if byValue || needsHostTypes || !objects.isEmpty then
     let hostIncludes := if needsHostTypes then
       let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?

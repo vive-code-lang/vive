@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Concurrency.Scope
-import Vive.Surface.Types
+import Vive.Surface.Concurrency.Workers
 
 namespace Vive.Surface.Concurrency
 
@@ -14,7 +14,7 @@ partial def copyable (types : TypeEnv) (ty : Ty) : Bool :=
     (types.isOutcome ty &&
       (types.alternatives ty).all fun ctor => ctor.2.all (copyable types)))
 
-private def readonly : Ty → Bool
+def readonly : Ty → Bool
   | .view .bytes | .view .words => true
   | _ => false
 
@@ -134,7 +134,7 @@ def partitionCaptures (types : TypeEnv) (fn : CheckedFunction) (expr : Expr) : E
     else unless copyable types (<- typeAt fn arg) do
       failAt fn.path arg.site "S_UNSUPPORTED" "partitioned workers cannot mix mutable and readonly captures"
 
-private inductive Access where
+inductive Access where
   | readonly | extent | editable
   deriving BEq
 
@@ -175,7 +175,7 @@ private partial def pureExpr (types : TypeEnv) (fn : CheckedFunction) (e : Expr)
     for (_,_,_,expr) in arms do pureExpr types fn expr access
   | .window .. | .spawn .. => bad e.site
 
-private partial def pureBlock (types : TypeEnv) (fn : CheckedFunction) (body : Array Stmt) (access := Access.readonly) : Except String Unit := do
+partial def pureBlock (types : TypeEnv) (fn : CheckedFunction) (body : Array Stmt) (access := Access.readonly) : Except String Unit := do
   for stmt in body do
     match stmt with
     | .bind _ _ e | .assign _ e | .unpack _ _ e | .assignField _ _ e => pureExpr types fn e access
@@ -258,8 +258,6 @@ def scanScopes (types : TypeEnv) (fn : CheckedFunction) (body : Array Stmt) :
         firstEdit := firstEdit <|> some i
   return (first,firstEdit)
 
-abbrev TaskCall := String × Site × String × Bool
-
 /-- A function with a lexical launch contributes its calls to the
     worker worklist, with the source site and its access mode. -/
 def taskRoots (m : CheckedModule) : Except String (Array TaskCall) := do
@@ -276,32 +274,28 @@ def taskRoots (m : CheckedModule) : Except String (Array TaskCall) := do
     for name in fn.calls do todo := todo.push (name,site,fn.path,firstEdit.isSome)
   return todo
 
+def workerParameter (types : TypeEnv) (path : String) (edit : Bool) (count : Nat)
+    (pair : ParamDecl × (String × Ty)) : Except String Nat := do
+  let (p,_,ty) := pair
+  if edit && p.mode == .edit && ty == .view .mutableBytes then return count+1
+  unless (p.mode == .value && copyable types ty) || (!edit && p.mode == .view && readonly ty) do
+    failAt path p.name.toSite "S_UNSUPPORTED" "unsupported task worker formal"
+  return count
+
+def checkWorker (types : TypeEnv) (call : TaskCall) (fn : CheckedFunction) : Except String Unit := do
+  let edit := (WorkerGraph.key call).2
+  let some body := checkedStatements fn | WorkerGraph.missing call
+  unless fn.effects.isEmpty && copyable types fn.result do
+    failAt fn.path fn.decl.name.toSite "S_UNSUPPORTED" "task worker must be effect-free with a copyable result"
+  let count ← ((functionDecl fn).params.zip fn.params).foldlM (workerParameter types fn.path edit) 0
+  if count > 1 then
+    failAt fn.path fn.decl.name.toSite "S_UNSUPPORTED" "a mutable task helper requires at most one edit Bytes root"
+  pureBlock types fn body (if edit then .editable else .readonly)
+
 /-- Start the worker closure in the order and modes selected by scope admission. -/
 def checkWorkers (m : CheckedModule) (roots : Array TaskCall) : Except String Unit := do
   if roots.isEmpty then return
-  let index := m.functions.foldl (fun (map : Std.HashMap String CheckedFunction) f => map.insert f.decl.name.text f) {}
-  let mut todo := roots
-  let mut seen : Std.HashSet (String × Bool) := {}
-  let mut i := 0
-  while h : i < todo.size do
-    let (name,site,path,mutable) := todo[i]
-    i := i+1
-    if seen.contains (name,mutable) then continue
-    seen := seen.insert (name,mutable)
-    let some fn := index[name]? | failAt path site "S_UNSUPPORTED" s!"task worker '{name}' requires a closed Source body"
-    let some body := checkedStatements fn | failAt path site "S_UNSUPPORTED" s!"task worker '{name}' requires a closed Source body"
-    unless fn.effects.isEmpty && copyable m.types fn.result do
-      failAt fn.path fn.decl.name.toSite "S_UNSUPPORTED" "task worker must be effect-free with a copyable result"
-    let mut roots := 0
-    for (param, (_,ty)) in (functionDecl fn).params.zip fn.params do
-      if mutable && param.mode == .edit && ty == .view .mutableBytes then roots := roots+1
-      else unless (param.mode == .value && copyable m.types ty) ||
-          (!mutable && param.mode == .view && readonly ty) do
-        failAt fn.path param.name.toSite "S_UNSUPPORTED" "unsupported task worker formal"
-    if roots > 1 then
-      failAt fn.path fn.decl.name.toSite "S_UNSUPPORTED" "a mutable task helper requires at most one edit Bytes root"
-    pureBlock m.types fn body (if mutable then .editable else .readonly)
-    for callee in fn.calls do todo := todo.push (callee,fn.decl.name.toSite,fn.path,mutable)
+  discard <| WorkerGraph.walk (WorkerGraph.index m) (checkWorker m.types) roots 0 {}
 
 /-- Check the closed call graph of the parent and every dispatched worker.
     A provider cannot establish purity by omitting an effect annotation. -/

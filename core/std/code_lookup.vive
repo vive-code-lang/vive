@@ -12,15 +12,30 @@ family CodeLookup(operation, group, longest, mask)
     search:
     guard lo < hi
     mid = (lo + hi) >> 1
-    start = {group}_offsets[mid]
+    start = ({group}_offsets[mid] + 7) & 0xfffffffffffffff8
     size = {group}_offsets[mid + 1] - start
     if n < size goto left
     if size < n goto right
-    for i in 0..n
-      a = name[i]
-      b = {group}_names[start + i]
-      if a < b goto left
-      if b < a goto right
+    index = start >> 3
+    if n < 8
+      a = 0
+      for i in 0..n
+        a = (a << 8) | name[i]
+    else
+      pos = 0
+      last = n - 8
+      while pos < last
+        a = name.u64be[pos]
+        b = {group}_names[index]
+        if a < b goto left
+        if b < a goto right
+        index += 1
+        pos += 8
+      # Any bytes revisited at the end already compared equal.
+      a = name.u64be[last]
+    b = {group}_names[index]
+    if a < b goto left
+    if b < a goto right
     return {group}_tags[mid]
     left:
     hi = mid

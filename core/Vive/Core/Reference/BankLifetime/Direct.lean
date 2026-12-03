@@ -24,7 +24,7 @@ theorem Advances.stays (tag : Bool) (cursor : z.nextBank = w.nextBank) :
     Advances a w y n (.active (continued a (if tag then y else n) a.frame.slots)) z :=
   .next (branch tag) rfl rfl rfl rfl cursor (.same _ _)
 
-private theorem step_ordinary (plain : ordinary op || (destinations op).isSome)
+theorem step_ordinary (plain : ordinary op || (destinations op).isSome)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n)) :
     Scheduler.active p cfg policy a w = (runOp policy a.frame.slots w.memory op).map fun out =>
       (.active (continued a (if out.ok then y else n) out.slots),{w with memory := out.mem}) := by

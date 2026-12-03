@@ -147,25 +147,23 @@ theorem normalize (h : Holds facts s) :
 def Equivalent (facts : Point) (i j : Instr) :=
   ∀ {s policy m}, Holds facts s → perform i policy s m = perform j policy s m
 
-theorem Local.rewrite (h : Local m facts j k) (ord : ordinary i) (eq : Equivalent facts i j) :
-    Local m facts i k := by
-  refine ⟨ord,h.right,?_,?_⟩
-  · intro _ _ _ known clean
-    rw [eq known]
-    exact h.step known clean
-  · intro _ _ _ _ known clean run
-    exact h.clean known clean ((eq known).symm.trans run)
+theorem Local.rewrite (h : Local m positions facts j k) (ord : ordinary i) (eq : Equivalent facts i j) :
+    Local m positions facts i k := by
+  refine ⟨ord,h.right,?_⟩
+  intro _ _ _ _ known slots
+  rw [eq known]
+  exact h.step known slots
 
 /-- First compare the instruction directly. This keeps the copy analysis
 lazy for bodies whose operations are already identical after projection. -/
-def checkCanonical (m : Visibility.Mask) (facts : Point) (canonical : Instr → Instr)
-    (correct : ∀ i, Equivalent facts i (canonical i)) (i j : Instr) : Option (PLift (Local m facts i j)) := do
-  if let some h := checkLocal m facts i j then return h
+def checkCanonical (m : Hidden) (positions : Positions) (facts : Point) (canonical : Instr → Instr)
+    (correct : ∀ i, Equivalent facts i (canonical i)) (i j : Instr) : Option (PLift (Local m positions facts i j)) := do
+  if let some h := checkLocal m positions facts i j then return h
   if ord : ordinary i then
     let source := canonical i
-    if let some h := checkLocal m facts source j then return ⟨h.down.rewrite ord (correct i)⟩
+    if let some h := checkLocal m positions facts source j then return ⟨h.down.rewrite ord (correct i)⟩
     if same : source = canonical j then
-      let h ← checkLocal m facts j j
+      let h ← checkLocal m positions facts j j
       return ⟨h.down.rewrite ord (fun known => by rw [correct i known,correct j known,←same])⟩
   none
 

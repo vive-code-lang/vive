@@ -38,8 +38,7 @@ theorem indexed (h : p.specializeRoots roots = .ok (graph,named)) : Indexed p na
 variable {p : Checked} {named : Named}
 
 private theorem lookup (h : Indexed p named) (m : (i,n) ∈ named) : (Std.HashMap.ofList named)[i]! = n := by
-  have got : (Std.HashMap.ofList named)[i]? = some n :=
-    Std.HashMap.getElem?_ofList_of_mem (by simp) (by simpa [List.Nodup,List.pairwise_map] using h.distinct) m
+  have got := (table_iff h.distinct).mpr m
   simp [Std.HashMap.getElem!_eq_get!_getElem?,got]
 
 private theorem worker (h : p.findProc? n = some q) : p.proceduresByName[n]! = q := by

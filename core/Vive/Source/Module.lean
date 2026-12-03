@@ -5,6 +5,7 @@ import Vive.Surface.Frame.Module
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Family
 import Vive.Source.FileNames
+import Vive.Source.Reachable
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
 import Vive.Source.Procedure
@@ -60,15 +61,34 @@ structure FrameInterface where
   families : Surface.Frame.DeclarationFamilies := {}
   deriving Inhabited
 
-private def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface :=
+def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface :=
   {calls := env.calls,
    codes := env.codes.includeDirect provider.codes,
    shapes := provider.shapes.fold (fun m n s => m.insert n s) env.shapes,
    tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
    families := provider.families.fold (fun m n f => m.insert n f) env.families}
 
-private def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
+def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
   {env.importFields provider with calls := env.calls.withLocals provider.calls}
+
+abbrev CodeOrigins := Std.HashMap String (String × Surface.Frame.CodeGroup)
+
+def CodeOrigins.addProvider (origins : CodeOrigins) (file : String) (provider : FrameInterface) : CodeOrigins :=
+  provider.codes.direct.fold (fun index name group => index.insert name (file,group)) origins
+
+/-- Gather the direct imports of one file. Resolve a code family from a
+    transitive provider on demand, sharing the call resolver's lazy path set. -/
+def FrameInterface.importProviders (calls : Surface.Frame.Callables) (deps : List String)
+    (headers : Std.HashMap String FrameInterface) (origins : CodeOrigins) (paths : Thunk Reachable.Paths) :
+    FrameInterface :=
+  let env := deps.foldl (fun scope dep => scope.importFields (headers.getD dep {})) {calls}
+  if !origins.isEmpty && !deps.isEmpty then
+    let indirect := fun name => do
+      let (origin,values) ← origins[name]?
+      guard (paths.get.contains origin)
+      return values
+    {env with codes := {env.codes with indirect := some indirect}}
+  else env
 
 /-- Already parsed module headers supply the same lexical information as the
     line-oriented declaration pass, including forward references. -/
@@ -78,7 +98,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
   let mut tables := {}
   let mut codes : Surface.Frame.Codes := {}
   for d in m.declarations do
-    codes ← codes.add d
+    codes ← codes.add (Surface.Frame.CodeColumns.vocabulary d)
     calls := (calls.withAlias d).withImplementation d
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
@@ -128,7 +148,7 @@ structure FrameSource where
   deriving Inhabited
 
 def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
-    (types : Surface.Frame.TypeNames := {}) : Except String FrameSource := do
+    (types : Surface.Frame.TypeNames := {}) (locate : Line → Line := id) : Except String FrameSource := do
   let mut privateTypes : Std.HashMap Nat Surface.Frame.PlaceTypes := {}
   let mut headers := {}
   let mut interfaces := {}
@@ -166,8 +186,10 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
         if !row.front.isWhitespace && words == ["end"] then break
         if !words.isEmpty then body := body.push (⟨line,.text words,file,1⟩ : Line)
       let d : Declaration := {header,body}
-      codes ← codes.add d
-      interfaces := interfaces.insert first (line,pos,#[d])
+      let (scope,group) ← codes.declare (Surface.Frame.CodeColumns.vocabulary d)
+      codes := scope
+      for n in ← Surface.Frame.CodeColumns.tables d locate do tables := tables.insert n none
+      interfaces := interfaces.insert first (line,pos,#[← Surface.Frame.CodeColumns.header group d locate])
       continue
     if Surface.Frame.Interface.starts slice then
       let first := line
@@ -364,7 +386,10 @@ def coreBodies (source : String) (file : Option String) (imports : FrameInterfac
     if let some (last,after,ds) := prepared.interfaces[number]? then
       for d in ds do
         shapes := shapes.add d.words
-        let expanded ← Surface.Frame.Interface.elaborate interface.calls d
+        let expanded ← if d.words.head? == some "codes" then
+            -- parseCore remaps the generated rows and their diagnostics together.
+            Surface.Frame.CodeColumns.elaborate interface.codes d id
+          else Surface.Frame.Interface.elaborate interface.calls d
         result := {result with declarations := result.declarations ++ expanded}
       number := last
       pos := after
@@ -615,17 +640,6 @@ private def Files.importedFamilies (files : Files) (available : FamilyMap) (file
     if let some defs := available[dep]? then families := defs.fold (fun m n f => m.insert n f) families
   return families
 
-private def reachableFiles (deps : Std.HashMap String (List String)) (file : String) : Std.HashSet String := Id.run do
-  let mut seen := {}
-  let mut work := [file]
-  while !work.isEmpty do
-    let path := work.head!
-    work := work.tail!
-    if seen.contains path then continue
-    seen := seen.insert path
-    work := deps.getD path [] ++ work
-  return seen
-
 /-- Resolve nominal identities before binding calls. The saved dependency
     order also reconstructs aliases on replay without consulting the disk. -/
 private def Files.bindFileNames (files : Files) : Except String Files := do
@@ -684,7 +698,7 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
   let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
   let mut preparedFrames := {}
   let mut headers : Std.HashMap String FrameInterface := {}
-  let mut codeGroups : Std.HashMap String (String × Surface.Frame.CodeGroup) := {}
+  let mut codeGroups : CodeOrigins := {}
   for (file,src) in files.texts do
     let families := files.importedFamilies available file
     let mut provider : FrameInterface := {}
@@ -698,7 +712,7 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
       preparedFrames := preparedFrames.insert file prepared
     let rename := (files.names[file]?).elim (symbol file) fun names => (symbol file) ∘ names.symbol
     publicCalls := publicCalls.publish provider.calls rename
-    for (name,values) in provider.codes.direct do codeGroups := codeGroups.insert name (file,values)
+    codeGroups := codeGroups.addProvider file provider
     headers := headers.insert file {provider with calls := {}, families := available.getD file {}}
   publicCalls := publicCalls.bindAliases
   let mut imported := {}
@@ -708,17 +722,7 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
     let reachable := if seed.own.isEmpty then some paths else none
     let calls := {publicCalls with directImports := (Std.HashSet.ofList deps).insert file, reachable}
     let calls := (files.names[file]?).elim calls (·.calls calls)
-    let mut env : FrameInterface := {calls}
-    for dep in deps do
-      env := env.importFields (headers.getD dep {})
-    -- The linked graph admits only one origin per family. Force reachability
-    -- only if a body actually requests a code outside its direct imports.
-    if !codeGroups.isEmpty && !deps.isEmpty then
-      let indirect := fun name => do
-        let (origin,values) ← codeGroups[name]?
-        guard (paths.get.contains origin)
-        return values
-      env := {env with codes := {env.codes with indirect := some indirect}}
+    let env := FrameInterface.importProviders calls deps headers codeGroups paths
     imported := imported.insert file env
   return {files with frameImports := imported, preparedFrames, publicCalls}
 

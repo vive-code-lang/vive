@@ -22,6 +22,7 @@ def visible (arity : Nat) : Stop → Stop
 
 def Script.trim (n : Nat) : Script → Script
   | .done ok slots => .done ok (first n slots)
+  | .branch c y f => .branch c (y.trim n) (f.trim n)
   | .call name args r y f => .call name args r (y.trim n) (f.trim n)
 
 variable {script : Script}
@@ -29,7 +30,7 @@ variable {script : Script}
 @[simp] private theorem Supplied.trim : Supplied p oracle (script.trim n) e host ↔ Supplied p oracle script e host := by
   induction script generalizing e host with
   | done => rfl
-  | call name args replies y f iy if_ => simp only [Script.trim,Supplied,iy,if_]
+  | branch c y f iy if_ | call name args replies y f iy if_ => simp only [Script.trim,Supplied,iy,if_]
 
 private theorem Runs.trim : Runs p oracle (script.trim n) e host tag m k ↔
     ∃ full, Runs p oracle script e host full m k ∧ visible n full = tag := by
@@ -39,6 +40,7 @@ private theorem Runs.trim : Runs p oracle (script.trim n) e host tag m k ↔
     constructor
     · rintro ⟨rfl,rfl,rfl⟩; exact ⟨_,⟨rfl,rfl,rfl⟩,rfl⟩
     · rintro ⟨_,⟨rfl,rfl,rfl⟩,rfl⟩; exact ⟨rfl,rfl,rfl⟩
+  | branch c yes no iy ino => cases h : c.holds e <;> simp [Script.trim,Runs.branch,h,iy,ino]
   | call name args r yes no iy ino =>
     have move (b : Bool) (env) (h) :
         Runs p oracle (if b then yes.trim n else no.trim n) env h tag m k ↔
@@ -77,5 +79,12 @@ def callees (p : Checked) (q : CheckedProc) : List (String × Target) :=
     | .step (.call name ..) .. =>
       (p.findProc? name).map fun callee => (callee.decl.sourceName,target name callee)
     | _ => none
+
+/-- Read the selected callbacks and their profiles from the contract.
+    Other procedure calls are transparent to the dialogue reader. -/
+def Script.ports : Script → Ports
+  | .done .., _ => none
+  | .branch _ y n, name => y.ports name <|> n.ports name
+  | .call target _ r y n, name => if name = target then some r else (y.ports name <|> n.ports name)
 
 end Vive.Core.Reference.Library.Dialogue

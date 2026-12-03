@@ -47,7 +47,7 @@ namespace Call
 variable {p : Emitted c header} (cert : Call p input)
 
 def run (w : Words) (dst : Destinations) (caller : Store) (fuel : Nat) : TupleResult :=
-  runTuple p.code.code cert.body.image.definition.text (Tuple.args w c.schema.shape.width) dst caller fuel
+  runTuple p.code.code cert.body.image.definition.text (Tuple.args w c.schema.shape.width) dst caller fuel p.unit.definitions
 
 theorem definitions :
     p.code.code ∈ p.unit.definitions ∧ cert.body.image.definition.text ∈ p.unit.definitions ∧

@@ -28,6 +28,15 @@ theorem privateWord.stable (h : privateWord s i = true) (inserted : allowed s pc
     split at same <;> simp_all [Homes.stable,Core.Range.preservesSlot,Core.Range.writtenSlots,ne_comm]
   case h_5 => contradiction
 
+theorem targets (step : Performs g decl policy s op sample ok t) :
+    targetEvent sample = targetOp op := by
+  cases step with
+  | primitive run | denied run =>
+    unfold targetOp
+    split <;> first | contradiction | rfl
+  | scheduled event => cases event <;> rfl
+  | declined | returned => rfl
+
 theorem size (step : Performs g decl policy s op sample ok t) : t.size = s.size := by
   cases step with
   | primitive raw => exact run_size raw

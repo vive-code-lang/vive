@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.FloatingC.Workers
+import Vive.C.Floating.Header
 import Vive.Core.Native.Lowering
 import Vive.Core.Native.Prepare
 
@@ -47,5 +48,24 @@ def inspect (p : Checked) (l : Lowering) (name : String) : Result (Issued p l na
   match rendered : l.render with
   | .error why => .error why
   | .ok u => (inspectUnit p name (l.toModule.symbol name) u).map fun image => ⟨u, rendered, image⟩
+
+/-- Numerical primitives read from the emitted function body. -/
+def Issued.primitives (cert : Issued p l name) := C.Floating.Worker.primitives cert.image.definition.worker
+
+open C.Floating.Header (Profile Scoped)
+
+/-- A definition using arithmetic helpers lies in the strict scope
+    following the IEEE include. A bit-only definition is independent
+    of the helper library. -/
+abbrev Issued.Placed (cert : Issued p l name) :=
+  cert.primitives = [] ∨ Scoped cert.unit cert.image.definition.text
+
+structure Link (cert : Issued p l name) (profile : Profile) (text : String) where
+  header : C.Floating.Header.Certificate profile text
+  placed : cert.Placed
+
+def Issued.withHeader? (cert : Issued p l name) (header : C.Floating.Header.Certificate profile text) : Option (Link cert profile text) :=
+  if raw : cert.primitives.isEmpty then some ⟨header, .inl (by simpa using raw)⟩
+  else if inside : Scoped cert.unit cert.image.definition.text then some ⟨header, .inr inside⟩ else none
 
 end Vive.Core.Native.FloatingC

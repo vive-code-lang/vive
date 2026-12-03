@@ -2,7 +2,7 @@
 import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples
-import ViveProofs.Inference.Headers.Principal
+import ViveProofs.Inference.Headers.Decide
 
 /-! Surface constraint generation for the scalar expression fragment of
     S-INFER-001. The source judgment `Equations` gives each expression
@@ -22,17 +22,19 @@ import ViveProofs.Inference.Headers.Principal
     between two unanchored literals. Constant evaluation and the rest of
     declaration admission occur later.
 
-    `Headers.prepared_inputs` uses a declaration name and a parameter
+    `Headers.infer_positions` uses a declaration name and a parameter
     or result position as the source identity. Its ground assignments
     interpret the declared headers, imports, record constructors,
-    numeric templates and lexical bodies. Given successful header
-    preparation and one compatible derivation with unambiguous calls,
+    numeric templates and lexical bodies. `Headers.prepare_iff` states
+    the source conditions on parameter names, modes, origins and
+    result annotations. Given those conditions and one compatible
+    derivation with unambiguous calls,
     the production private-input pass returns exactly the written or
     eligible forced types. Preparation itself establishes allocation,
     separation of holes and correspondence with source positions.
-    `Headers.prepared_order` compares two successful preparations
-    of the same distinct declarations in different orders, including
-    the renumbering of all their slots.
+    `Headers.infer_order` compares separate preparations of the same
+    distinct declarations in different orders, including the
+    renumbering of all their slots.
 
     For S-INFER-001/002/004, `Discovery.inferred_iff` proves that
     the production worklist determines an original input or result slot
