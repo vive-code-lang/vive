@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Renderer.Floating.Worker
+import ViveProofs.Renderer.Floating.Header
 import ViveProofs.Expressions.Reader
 
 open ViveProofs.Expressions
@@ -9,7 +9,14 @@ run_cmd
   let files ← Vive.Source.load "../../core/tests/integration/source_forms/packed_words.vive"
   discard <| IO.ofExcept (WordProcedure.certifyFile files "main")
 
+open Vive.C.Floating.Header in
 run_cmd
+  let text ← IO.FS.readFile "../../core/runtime/ieee.h"
+  let clang : Profile := {clang := true, gnu := true, builtinQuery := true, bitCast := true, elementSqrt := true}
+  let mut headers : Array (Σ profile, Certificate profile text) := #[]
+  for profile in #[{}, {gnu := true}, clang, {clang with noErrno := true}] do
+    let some header := inspect? profile text | throwError "cannot parse IEEE helpers for {repr profile}"
+    headers := headers.push ⟨profile, header⟩
   let mut count := 0
   let mut actions := 0
   for (path, roots) in [
@@ -23,6 +30,8 @@ run_cmd
     let files ← Vive.Source.load ("../../" ++ path)
     for name in roots do
       let cert ← IO.ofExcept (ViveProofs.Renderer.Floating.certifyFile files name)
+      for ⟨_, header⟩ in headers do
+        let some _ := cert.issued.withHeader? header | throwError "cannot link IEEE helpers for {name}"
       count := count + 1
       actions := actions + cert.issued.image.source.actions.length
-  IO.println s!"Certified Reference and rendered C for {count} workers containing {actions} floating-point instructions."
+  IO.println s!"Certified Reference and rendered C for {count} workers containing {actions} floating-point instructions with {headers.size} runtime profiles."
