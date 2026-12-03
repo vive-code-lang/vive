@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Retained.Binding
-import ViveProofs.Parser.Layout.Retained.Owners
+import ViveProofs.Parser.Layout.Retained.Scope
 import ViveProofs.CoreSyntax.Logical.Capture
 
 /-! Provenance of the lexical tokens selected by a captured
@@ -44,15 +44,20 @@ structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface
   expansion : owner.expansion = snapshot.expansion
   types : owner.types = snapshot.names.types
   source : Body h file (contents snapshot.text line) (line+1) codes owner.body.tokens
-  exits : ∃ mode scopeName exits, h.exits mode scopeName = .ok exits ∧ owner.body.logical = some exits
+  ambientExits : ∃ exits, h.exits (ambient snapshot.text line) (prefixAt file snapshot.text line) = .ok exits ∧
+    owner.body.logical = some exits
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
     owner.params = sig.params ∧ (Flat d.frame → owner.signature = d.frame)
+
+theorem AtHeader.exits (source : AtHeader snapshot file codes resolve line h owner) :
+    ∃ mode scopeName exits, h.exits mode scopeName = .ok exits ∧ owner.body.logical = some exits :=
+  ⟨_,_,source.ambientExits⟩
 
 def Selected (file proc : String) (direct : Bool) (owner worker : Frame.Source) :=
   if direct then worker = owner else Helper file proc owner worker
 
 theorem candidate_read (ok : candidate schemas environment file proc captured resolve
-    (all captured.text) direct (line,h) = .ok (some authored)) :
+    (all captured.text) (Vive.Source.Comments.hidden captured.text) direct (line,h) = .ok (some authored)) :
     ∃ owner worker, AtHeader captured file environment.codes resolve line h owner ∧
       Selected file proc direct owner worker ∧ authored = .framed worker := by
   unfold candidate at ok
@@ -70,16 +75,18 @@ theorem candidate_read (ok : candidate schemas environment file proc captured re
       · cases ok
       obtain ⟨_,_,ok⟩ := bind_ok ok
       obtain ⟨tokens,b,ok⟩ := bind_ok ok
-      obtain ⟨scope,_,ok⟩ := bind_ok ok
+      obtain ⟨scope,readScope,ok⟩ := bind_ok ok
       obtain ⟨exits,e,ok⟩ := bind_ok ok
       obtain ⟨owner,made,ok⟩ := bind_ok ok
+      obtain ⟨arithmetic,prefix_⟩ := preceding_source readScope
+      rw [arithmetic,prefix_] at e
       have k := bound made
       obtain ⟨number,span⟩ := numbered indexed
       have text : contents captured.text line = (indented row).1 := by simp [contents,indexed]
       have at_ : AtHeader captured file environment.codes resolve line h owner :=
         ⟨by simpa using ordinary,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
           by rw [k.body,text,←number]; exact (body_iff h).mp b,
-          ⟨scope.arithmetic,scope.qualifier,exits,e,congrArg Vive.Surface.Frame.Body.logical k.body⟩,
+          ⟨exits,e,congrArg Vive.Surface.Frame.Body.logical k.body⟩,
           ⟨decl,sig,found,read,k.params,k.signature⟩⟩
       cases direct
       · obtain ⟨worker,eq,helper⟩ := lifted_iff.mp ok

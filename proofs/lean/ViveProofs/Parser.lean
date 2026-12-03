@@ -68,4 +68,7 @@ signature. Package lookup selects the first image publishing the name.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.
+The last visible arithmetic and namespace directives determine
+its exit metadata. `AuthoredAt.lower` reuses that metadata during
+forward lowering in the same ambient scope.
 -/

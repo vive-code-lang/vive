@@ -297,6 +297,14 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
+  let (scope,workers) ← unit "namespace ns # local calls
+arithmetic wrapping # increment modulo the word width
+fn increment(val x:word) -> y:word
+  y = x + 1
+fn probe(val x:word) -> y:word
+  y = increment(x)
+  y = y + 1"
+  framedEdits (fileCatalog scope workers) workers [("ns_probe","1","2")]
   let files ← Source.load "tests/integration/source_forms/frame_places.vive"
   let p ← IO.ofExcept (Compiler.fromFiles files)
   framedEdits (fileCatalog files p) p
