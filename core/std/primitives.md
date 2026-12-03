@@ -87,9 +87,13 @@ For native floating-point inputs, `private ambient below f32.region_expr x0 < x1
 
 ## Convert numeric encodings
 
-Select the [binary16](binary16.vive) standard module for IEEE half-precision conversions. The word inputs use the low 16 or 32 bits. Both widening procedures are exact for finite values and infinities. `f16_bits_to_quiet_f32_bits` retains the sign and payload of a NaN and sets the quiet bit. `f16_bits_to_canonical_f32_bits` returns `0x7fc00000` for every NaN.
+Select the [binary16](binary16.vive) standard module for IEEE half-precision conversions. The word inputs use the low 16 or 32 bits. Widening is exact for finite values and infinities. `f16_bits_to_f32_bits` preserves NaN sign, payload and signaling. `f16_bits_to_quiet_f32_bits` also sets the quiet bit. `f16_bits_to_canonical_f32_bits` returns `0x7fc00000` for every NaN.
 
-`f32_bits_to_f16_bits` rounds to nearest with ties to even and gradual underflow. Overflow yields signed infinity and every NaN yields `0x7e00`. All three preserve signed zero and use integer operations independent of the host floating-point environment. [Native checks](../tests/integration/ieee_bits/check.py)
+`f32_bits_to_f16_bits` rounds to nearest with ties to even and gradual underflow. Overflow yields signed infinity and every NaN yields `0x7e00`. These helpers preserve signed zero and use integer operations independent of the host floating-point environment.
+
+The [binary16_rows](binary16_rows.vive) module uses little-endian views. `f16_to_f32_words(edit dst)` widens each low halfword in place, preserving signaling NaNs. Other operations use disjoint views. `f16_to_f32_row(edit dst, src, stride)` widens one halfword per complete destination word. The input byte stride can be zero, and the final element needs only two readable bytes. The `f16_to_quiet_f32_row` and `f16_to_canonical_f32_row` variants use the corresponding NaN policies. `f32_to_f16_row(edit dst, src)` narrows a complete dense row. `f32_to_f16_words(edit dst, src, upper)` puts the half in the low 16 bits of each destination word and fills the high 16 bits with `upper`.
+
+Row exports require the assembly grant `asm:std@1/binary16_rows.vive`. On x86-64 the native path processes complete groups of 16 using AVX-512F with floating exceptions suppressed. Widening also uses AVX-512BW and accepts strides 2 and 4 on that path. Other hosts, other strides and partial groups use the portable scalar helpers. [Native and portable checks](../tests/integration/ieee_bits/check.py)
 
 Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a word. These procedures operate on the stored bits independently of the host floating-point environment. [BF16 API](bfloat16.vive)
 

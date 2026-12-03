@@ -2,8 +2,8 @@
 places: word
 arithmetic wrapping
 
-# Preserve the sign and payload of a NaN and set its quiet bit.
-fn f16_bits_to_quiet_f32_bits bits -> wide
+# Widen the encoding, including the sign and signaling bit of a NaN.
+fn f16_bits_to_f32_bits bits -> wide
   sign = (bits & 0x8000) << 16
   mag = bits & 0x7fff
   if mag == 0 return sign
@@ -12,12 +12,17 @@ fn f16_bits_to_quiet_f32_bits bits -> wide
     clz zeros mag
     shift = zeros - 53
     return sign | (((112 - shift) << 23) + (mag << (shift + 13)))
-  if mag > 0x7c00 return sign | 0x7fc00000 | ((mag & 0x3ff) << 13)
-  if mag == 0x7c00 return sign | 0x7f800000
+  if mag >= 0x7c00 return sign | 0x7f800000 | ((mag & 0x3ff) << 13)
   return sign | ((mag << 13) + 0x38000000)
 
+fn f16_bits_to_quiet_f32_bits bits -> wide
+  exact = f16_bits_to_f32_bits(bits)?
+  mag = bits & 0x7fff
+  quiet = exact | 0x400000
+  select.lt wide 0x7c00 mag quiet exact
+
 fn f16_bits_to_canonical_f32_bits bits -> wide
-  exact = f16_bits_to_quiet_f32_bits(bits)?
+  exact = f16_bits_to_f32_bits(bits)?
   mag = bits & 0x7fff
   select.lt wide 0x7c00 mag 0x7fc00000 exact
 
