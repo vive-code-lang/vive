@@ -39,10 +39,6 @@ private def group (graph : Checked) (l : Native.Lowering) (root : String) : Valu
     counted body [("blocks",encode ((members.map (·.pcs.length)).sum)),("workers",encode members.length),
       ("optimized",encode true)]
 
-private def calls (proc : CheckedProc) := proc.code.any fun i => match i with
-  | .step (.call ..) .. => true
-  | _ => false
-
 /-- Compare the original specialized source graph to the complete
     emitted worker, either directly or using an optimization certificate. -/
 def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String) : Value := Id.run do
@@ -50,7 +46,7 @@ def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String) : Val
   let outside := fun (g : Checked) => (g.findProc? root).bind (Native.ScalarC.Workers.outside? · true)
   if let some (pc,why) := outside graph then
     if (outside l.graph).isSome then return unsupported graph root pc why
-  if (l.graph.findProc? root).any calls then return group graph l root
+  if (l.graph.findProc? root).any Native.ScalarC.Workers.hasCalls then return group graph l root
   match Rendered.verify graph l root with
   | .error why => return unsupported graph root none why
   | .ok (.direct checked) =>
