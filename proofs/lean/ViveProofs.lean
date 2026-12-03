@@ -15,6 +15,7 @@ import ViveProofs.Framed
 import ViveProofs.Grammar
 import ViveProofs.Grammar.Lexer
 import ViveProofs.HostEntry
+import ViveProofs.Inference
 import ViveProofs.Libraries
 import ViveProofs.Optimization
 import ViveProofs.Ownership

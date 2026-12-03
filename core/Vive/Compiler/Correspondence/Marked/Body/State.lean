@@ -10,6 +10,7 @@ inductive Datum where
   | atom (value : Atom)
   | owner (key : Key)
   | result (ok : Bool) (payload : Datum)
+  | packed (ty : Surface.Ty) (lanes : List Atom)
   deriving Inhabited
 
 structure State where
@@ -98,7 +99,7 @@ def prepare (pos : Nat) (mode : Surface.ParamMode) (v : Datum) : Action Operand 
   | .owner key =>
     let some d := (← current).pending.lookup key | missing "the owner already left its lexical scope"
     return ⟨⟨pos, d.owner⟩, mode, some key⟩
-  | .result .. => missing "expected a single-place argument"
+  | .result .. | .packed .. => missing "expected a single-place argument"
 
 def transfer (index : Nat) (args : List Operand) (item : Key × Duty) : Option (Key × Duty) :=
   match args.find? (·.key == some item.1) with

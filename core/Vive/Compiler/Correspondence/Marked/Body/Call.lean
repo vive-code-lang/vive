@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Marked.Body.State
+import Vive.Compiler.Correspondence.Marked.Body.Aggregate
 
 namespace Vive.Compiler.Correspondence.Marked.Body
 open Surface (Ty)
@@ -9,15 +9,26 @@ private def projected (c : Expression.Source) (site : Surface.Site) (ty : Ty)
   if c.types.isResource ty then
     let [pos] := e.outputs.toList | missing "requires one returned owner"
     return .atom (.reply index pos)
+  if !c.types.isScalar ty then
+    let data ← decode c.types ty (e.outputs.toList.map (Atom.reply index))
+    inspect c.types site ty data
+    return data
   let s ← readResult (scalar c.types e ty)
   let value := s.payload.atom index
   checked site s.bounds value
   return .atom value
 
-private def arguments (positions : List Nat) (sig : Surface.FunctionType) (args : List Datum) :
-    Action (List Operand) := do
-  unless positions.length == args.length do missing "one actual per formal is required"
-  (positions.zip args).zipIdx.mapM fun ((pos, arg), i) => prepare pos (sig.modes[i]?.getD .value) arg
+private def arguments (types : Surface.TypeEnv) (sig : Surface.FunctionType) (args : List Datum)
+    (mapping : Option (List Nat) := none) : Action (List Operand) := do
+  unless sig.params.size == args.length do missing "one actual per formal is required"
+  let mut inputs := []
+  for (((_, ty), arg), i) in (sig.params.toList.zip args).zipIdx do
+    let mode := sig.modes[i]?.getD .value
+    let fields ← if arg matches .owner _ then pure [arg] else (·.map Datum.atom) <$> lanes types ty arg
+    inputs := inputs ++ fields.map (mode, ·)
+  let positions := mapping.getD (List.range inputs.length)
+  unless positions.length == inputs.length do missing "call argument layout differs"
+  (positions.zip inputs).mapM fun (pos, mode, value) => prepare pos mode value
 
 /-- A split provider selects the active payload by its physical exit.
 A marked binding installs its duty after this operation succeeds. -/
@@ -25,7 +36,7 @@ private def splitCall (c : Expression.Source) (site : Surface.Site) (name : Stri
     Action Datum := do
   let (target, p, sig) ← readResult (provider c name)
   let .result good bad := sig.result | missing "requires a Result provider"
-  let operands ← arguments p.inputs.toList sig args
+  let operands ← arguments c.types sig args (some p.inputs.toList)
   let (i, ok) ← ask target operands
   let payload ← projected c site (if ok then good else bad) (p.edge ok) i
   return .result ok payload
@@ -36,20 +47,18 @@ private def valueCall (c : Expression.Source) (site : Surface.Site) (name : Stri
     Action Datum := do
   let some sig := c.types.signatures[name]? | missing s!"missing helper signature '{name}'"
   let some target := c.names[name]? | missing s!"missing helper symbol '{name}'"
-  let operands ← arguments (List.range sig.params.size) sig args
+  let operands ← arguments c.types sig args
   let (i, ok) ← ask target operands
   unless ok do leave site .callTrap .trap
-  let result := Atom.reply i operands.length
-  match sig.result with
-  | .result _ _ =>
-    let win ← test ⟨.eq, result, .literal 0⟩
-    return .result win (.atom (.reply i (operands.length+1)))
-  | _ => return .atom result
+  let n ← width c.types sig.result
+  decode c.types sig.result ((List.range' operands.length n).map (Atom.reply i))
 
 def call (c : Expression.Source) (site : Surface.Site) (args : List Datum) : Action Datum := do
   let some target := (c.fn.exprs[site.key]?).bind (·.call) | missing "requires a resolved call"
   match target, args with
   | .alternative (.result ..) tag, [value] => return .result (tag == 0) value
+  | .alternative ty tag, values => variant c.types ty tag values
+  | .record ty, values => record c.types ty values
   | .convert ty, [value] =>
     let v ← word value
     checked site (← readResult (domain c.types ty)) v
