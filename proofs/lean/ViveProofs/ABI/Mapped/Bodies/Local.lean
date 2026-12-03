@@ -33,6 +33,9 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
     refine ⟨_,_,c,ordinary site (show runOp _ _ _ _ = .ok ⟨true,_,mem⟩ from rfl),rfl,at_.1,?_,?_⟩
     · simpa using sized
     · exact Holds.restrict (current.lost none) at_.2
+  | drop live at_ =>
+    exact ⟨_,_,c,ordinary site (dropped current live),rfl,at_.1,by simpa using sized,
+      Holds.restrict (current.lost none) at_.2⟩
   | assign a valid at_ =>
     obtain ⟨x,y,ev,run_,paired⟩ := computes current a.computes
     have inside : a.dst < s.size := sized ▸ valid.1
@@ -56,7 +59,6 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
         Holds.restrict (current.overwrite inside paired) yes.2⟩
     · rename_i ge
       exact ⟨_,s,c,ordinary site h,by simp [Block.execute,atSrc,val,ge],no.1,sized,current.restrict no.2⟩
-
   | @elided src idx dst y n a valid skip yes =>
     obtain ⟨v,i,atSrc,val,h⟩ := indexed current a dst
     have inside := path.inside skip site current a atSrc val

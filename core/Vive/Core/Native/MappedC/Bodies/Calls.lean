@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.MappedC.Bodies.Context
+import Vive.C.Mapped.Worker.Retention
 
 /-! Check both directions of parameter transfer between mapped workers.
 On each exit a demanded caller cell comes from its borrowed formal
@@ -23,17 +24,23 @@ def passes (source dest : Context) (r : Row) (xs : List Nat) (call : Invocation)
 
 instance : Decidable (passes s d r xs call) := by unfold passes; infer_instance
 
-def receives (caller : Context) (r : Row) (xs : List Nat) (call : Invocation)
-    (returned : Row) (f : Fact) : Prop :=
-  match call.referent f.1 with
-  | none => f.1 ∉ xs ∧ f ∈ r
-  | some j => f.1 < caller.proc.decl.slots.length ∧ xs.count f.1 = 1 ∧ xs[j]? = some f.1 ∧ (j,f.2) ∈ returned
+def route (dest : Context) (call : Invocation) (i j : Nat) :=
+  call.referent i = some j ∨ (call.referent i = none ∧ Vive.C.Mapped.Body.constant dest.worker j ∧
+    (call.args[j]?).map Actual.slot = some i)
 
-instance : Decidable (receives s r xs call ret f) := by unfold receives; split <;> infer_instance
+instance : Decidable (route d c i j) := by unfold route; infer_instance
+
+def receives (caller callee : Context) (r : Row) (xs : List Nat) (call : Invocation)
+    (returned : Row) (f : Fact) : Prop :=
+  (f.1 ∉ xs ∧ call.referent f.1 = none ∧ f ∈ r) ∨
+  (f.1 ∈ xs ∧ f.1 < caller.proc.decl.slots.length ∧ ∀ j ∈ List.range xs.length,
+    xs[j]? = some f.1 → (j,f.2) ∈ returned ∧ route callee call f.1 j)
+
+instance : Decidable (receives s d r xs call ret f) := by unfold receives; infer_instance
 
 def restores (src dest : Context) (r : Row) (xs : List Nat) (call : Invocation) (b : Bool) (pc : Nat) :=
   (if b then call.yes else call.no) = C.label pc ∧ pc < src.proc.code.size ∧
-  ∀ fact ∈ src.row pc, receives src r xs call (results dest.proc b) fact
+  ∀ fact ∈ src.row pc, receives src dest r xs call (results dest.proc b) fact
 
 instance : Decidable (restores s d r xs call b pc) := by unfold restores; infer_instance
 
