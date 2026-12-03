@@ -250,7 +250,7 @@ private def mixedSources (files : Source.Files) (names : Definitions) (file : St
 private def environment (shared own : Source.FrameInterface) : Source.FrameInterface :=
   {shared with calls := shared.calls.withLocals own.calls
                codes := shared.codes.includeDirect own.codes
-               shapes := shared.shapes.insertMany own.shapes.toList
+               shapes := shared.shapes.includeDirect own.shapes
                tables := shared.tables.insertMany own.tables.toList}
 
 /-- An external worker has a declared ABI but no Surface body. Resolve

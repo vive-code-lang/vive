@@ -105,7 +105,7 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
       if let some frame := files.frames[path]? then
         let own ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit)
         associated ← IO.ofExcept (Surface.Frame.Interface.index (calls.withLocals own.calls) own.calls.associated associated)
-      let visible := env.shapes.fold (fun all name shape => all.insert name shape) shapes
+      let visible := {env.shapes with direct := shapes.direct.insertMany env.shapes.direct.toList}
       frameImports := frameImports.insert path {env with calls,shapes := visible}
   if !associated.isEmpty then
     frameImports := frameImports.map fun _ env => {env with calls := {env.calls with associated}}

@@ -400,13 +400,13 @@ def constructorType? (shapes : RecordShapes) (types : TypeNames) (name : String)
     (expected : Option String) : Option (String × Option String) := do
   if let some ty := expected then
     if let .ok (record,_) := Core.typeApplication ((ty.splitOn "@").head!) then
-      if let some shape := shapes[record]? then
+      if let some shape := shapes.lookup? record then
         if shape.alternatives.contains name then return (ty,some name)
         if shape.alternatives.isEmpty && shape.hostName.isNone && shape.scalarAlias.isNone && shape.indexed.isNone && types.resolve name == record then
           return (ty,none)
   let name := types.resolve name
   let .ok (record,_) := Core.typeApplication name | none
-  let shape ← shapes[record]?
+  let shape ← shapes.lookup? record
   guard (shape.alternatives.isEmpty && shape.hostName.isNone && shape.scalarAlias.isNone && shape.indexed.isNone)
   return (name,none)
 
