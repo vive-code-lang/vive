@@ -628,18 +628,32 @@ fn rotate(a b:f32) -> result:f32
     assert result.value == 0x7f800001
 
     # A host starts with empty banks. Editing the caller to save a word
-    # changes the move in its unchanged callee too.
+    # changes its shared callee's move. The state entry also calls `answer`,
+    # which carries no banks and must not connect the two entries.
     class Item(ctypes.Structure):
         _fields_ = [("value", ctypes.c_uint64)]
 
+    with (src/"vive.toml").open("a") as manifest:
+        manifest.write('remember="vive_remember"\nrelay="vive_relay"\n')
     product = """places: word
 record Item repr C value:word derive copy forget
-private fn relay(take src:Item) -> dst:Item
+fn answer -> value
+  value = 42
+proc remember in state:slots<word> ok = err =
+  locals value:word
+  call answer value ?
+  slots.reserve state 1 ?
+  slots.put state 0 value ?
+  return ok
+end
+fn relay(take src:Item) -> dst:Item
   move src dst
 fn rotate(take src:Item) -> dst:Item
+  let marker:word
+  invoke answer marker ?
 """
     call = "  invoke relay src dst ?\n"
-    saved = "  save src 42\n" + call + """  let got:word
+    saved = "  save src marker\n" + call + """  let got:word
   restore got dst else undo
   eq got 42 else undo
   return
@@ -647,7 +661,7 @@ fn rotate(take src:Item) -> dst:Item
   drop(dst)
   fail
 """
-    for name, body in [("plain", call), ("saved", saved)]:
+    for name, body in [("plain", call), ("saved", saved), ("restored", call)]:
         (src/"lib.vive").write_text(product + body)
         report = invoke(src, work/"banks-cache", "emit", "-o", work/f"{name}-product")
         assert bool(report["runtime"]) == (name == "saved"), report

@@ -43,7 +43,7 @@ structure Selection where
   roots : List String
   boundaries : List String
   selected : List String
-  freshBanks : Bool
+  bankRoots : List String
   deriving FromJson
 
 structure Node where
@@ -54,6 +54,7 @@ structure Node where
   privateWorker : Bool
   materialized : Bool
   scalarLeaf : Bool
+  carriesBanks : Bool
   saves : Bool
   calls : List String
   price : Option Nat
@@ -81,8 +82,22 @@ structure LinkPlan where
   facts : List (String × Boundary)
   uses : List (String × UnitReads)
   specialized : Bool
-  freshBanks : Bool
+  bankRoots : List String
   deriving ToJson
+
+/-- A saved stack can enter a shared worker through any caller. Follow
+    calls both ways, stopping at callees that cannot use or pass on banks.
+    Slices reuse this result until calls or either bank fact changes. -/
+private def bankComponents (nodes : List (String × Node)) (external : Std.HashSet String) :
+    Result (List String) := do
+  let seeds := nodes.filterMap fun (n, node) =>
+    if node.saves || (node.carriesBanks && external.contains n) then some n else none
+  if seeds.isEmpty then return []
+  let carrying := Std.HashSet.ofList (nodes.filterMap fun (n, node) =>
+    if node.carriesBanks then some n else none)
+  let edges := nodes.flatMap fun (n, node) => node.calls.flatMap fun callee =>
+    if carrying.contains callee then [(n,callee), (callee,n)] else [(n,callee)]
+  dependents edges seeds
 
 private def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
   let call := NativeLeaf.linked ⟨w, q.decl.linkageOrigin.isNone && q.decl.withoutRefusal q.code⟩
@@ -166,22 +181,13 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let isolation ← g.callRestrictions [] .isolated
   -- Host-only entries start with empty banks. Archives must accept saved
   -- words from callers. Keep the library's allocation observation policy.
-  let hostOnly := exports.all (·.host) && archiveWorkers.isEmpty
+  let hostOnly := closed || (exports.all (·.host) && archiveWorkers.isEmpty)
   let saves := fun (q : CheckedProc) =>
     (match q.decl.nativeLeaf with | some (.linked w) => w.banks | _ => false) ||
     (!closed && q.decl.slots.any (·.ty == .owner)) ||
     q.code.any fun ins => match ins with
       | .step op .. => BankEffects.needsBank q.decl.args.length false false op
       | _ => false
-  let freshBanks := selection.elim ((closed || hostOnly) && !g.procs.any saves) (·.freshBanks)
-  let runtimeMask := if freshBanks then 8 else 9
-  let banked := fun n => !freshBanks && (env.getD n 0).testBit 0
-  let bankWrites ← BankEffects.byteBankWrites g byName banked
-  let abi := fun n =>
-    let flags := env.getD n 0
-    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n,
-      banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 2,
-      !unsafeWorkers.contains n, !isolation.blocked.contains n, none, grants.getD n []⟩ : LinkedWorker)
   let residents := Std.HashMap.ofList g.residentEdits
   let dependencies := fun (q : CheckedProc) => calls q ++ (residents[q.decl.name]?).toList.map (·.target)
   let plainValue := fun ty => (ObjectShape.ofType g.records ty).isOk
@@ -196,7 +202,22 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
          privateWorker := q.decl.isPrivate, materialized := q.decl.nativeLeaf.isNone,
          scalarLeaf := scalarLeaf q,
          price := importPrice q,
-         saves := (closed || hostOnly) && saves q, calls := dependencies q : Node})
+         carriesBanks := (env.getD n 0).testBit 0,
+         saves := hostOnly && saves q, calls := dependencies q : Node})
+  let bankRoots ← match selection with
+    | some s => pure s.bankRoots
+    | none => if !hostOnly then pure [] else
+        bankComponents nodes (nativeReferences byName (.ofList workers) objects)
+  let observed := Std.HashSet.ofList bankRoots
+  let fresh := fun n => hostOnly && !observed.contains n
+  let banked := fun n => !fresh n && (env.getD n 0).testBit 0
+  let runtime := fun n => banked n || (env.getD n 0).testBit 3
+  let bankWrites ← BankEffects.byteBankWrites g byName banked
+  let abi := fun n =>
+    let flags := env.getD n 0
+    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n,
+      banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 2,
+      !unsafeWorkers.contains n, !isolation.blocked.contains n, none, grants.getD n []⟩ : LinkedWorker)
   let entries := match selection with
     | some s => s.boundaries.filter byName.contains
     | none =>
@@ -259,7 +280,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     let prices := examined.prices.toList.filter (!reads.contains ·)
     uses := (member,⟨reads.toList,contacts.toList,prices⟩) :: uses
     recipes := {
-      symbol := member, roots := [(member,member)], host := false, freshBanks, optimize, debugDirs?, runtime := (env.getD member 0) &&& runtimeMask != 0,
+      symbol := member, roots := [(member,member)], host := false, freshBanks := fresh member, optimize, debugDirs?, runtime := runtime member,
       bodies := body.toList, records,
       residents := locals, effects := facts, imports := used.eraseDups : Recipe} :: recipes
   let mut symbols := Std.HashSet.ofList (recipes.map (·.symbol))
@@ -282,12 +303,9 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
         pure (Body.pack member)
     else pure []
     let records ← recordsFor g ((wrapper :: inlineBodies).flatMap fun b => b.decl.slots.map (·.ty))
-    -- A direct host starts with fresh banks. Moves can import saved words
-    -- through an open worker boundary, but never through this value ABI.
-    let runtimeMask := if direct && !saves q then 8 else runtimeMask
     let host := {
       symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true, optimize, debugDirs?, entryRanges := entry.entryRanges
-      runtime := (env.getD root 0) &&& runtimeMask != 0 || q.decl.args.head?.any (·.ty == .owner)
+      runtime := runtime root || q.decl.args.head?.any (·.ty == .owner)
       bodies := [wrapper], records, inlineBodies
       effects := if wrapper.decl.nativeLeaf.isSome then [(root,(fact root).effects)] else []
       residents := [], imports := [] : Recipe}
@@ -298,7 +316,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     recipes := host :: recipes
   let reads := if named.isEmpty then names.toList.map Prod.fst else (Std.HashSet.ofList (named.map (·.1.name))).toList
   return {units := recipes, reads, nodes, uses, facts := entries.map fun n => (n, fact n),
-          specialized := !named.isEmpty, freshBanks}
+          specialized := !named.isEmpty, bankRoots}
 
 private def publicWorker (l : Native.Lowering) (n symbol : String) : Result String := do
   let q ← l.graph.procedure n
