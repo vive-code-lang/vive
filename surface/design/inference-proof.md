@@ -221,8 +221,16 @@ the published frame and preserve every legal interval previously
 admitted. The same comparison enforces the ordinary member obligations.
 [Manifest replacement](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Promises.lean)
 
-The declaration text is the authored Unicode slice from its first token
-to the end of its last token, enclosed in a module declaration.
+`Parser.Declarations.Document.window` proves that the parser records
+the visibility keyword and final closing brace of each public statement
+function at ordered positions in the original lexer stream. The text
+between those tokens includes all whitespace, comments and multibyte
+characters in the authored declaration. `Package.parsed_payload` proves
+that extracting this slice always succeeds after parsing a supported
+declaration. The required payload encloses it in a module declaration.
+`Package.Required.window` identifies the corresponding window when
+loading a required row. [Ordered lexemes](../../proofs/lean/ViveProofs/Grammar/Lexer/Windows.lean) · [Parser endpoints](../../proofs/lean/ViveProofs/Parser/Declarations/Ranges.lean) · [Package window](../../proofs/lean/ViveProofs/Inference/Package/Spans.lean)
+
 `Text.Document.Indexed.offset_iff` proves that lookup by line and
 column inverts advancing the lexer through the preceding characters.
 `Indexed.byteOffset` gives the UTF-8 width of that prefix, and
