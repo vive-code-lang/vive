@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Rules
 import Vive.Core.Reference.Provider.Simulation
+import Vive.Core.Reference.Provider.Environment
 import Vive.Core.Reference.Refusal
 import Vive.Core.VacantSuffixProof
 
@@ -181,12 +182,12 @@ theorem reachable_position (typed : WellTyped p root n) (dispatch : Dispatch p r
     (lookup : p.findProc? root = some q) (run : Reachable p policy q args m proc pc slots) :
     ∃ input, Position p root n policy proc input pc slots := by
   obtain ⟨_, _, observed⟩ := Provider.Prefix.of_reachable (oracle := Provider.closed) (host := ()) run
-  exact prefix_position typed dispatch lookup Provider.closed_supplies observed
+  exact prefix_position typed dispatch lookup (Provider.closed_supplies _ _) observed
 
 theorem exec_position (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
     (lookup : p.findProc? root = some q)
     (run : Machine.exec p policy fuel (Machine.frame q args) [] m = .ok (.returned ok slots, mem)) :
     ∃ pc, Position p root n policy q (entrySlots q args) pc slots ∧ q.code[pc]? = some (.ret ok) :=
-  return_position typed dispatch lookup Provider.closed_supplies (Provider.Execution.of_exec (host := ()) run)
+  return_position typed dispatch lookup (Provider.closed_supplies _ _) (Provider.Execution.of_exec (host := ()) run)
 
 end Vive.Core.Reference.Typed
