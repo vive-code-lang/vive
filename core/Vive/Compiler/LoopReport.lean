@@ -164,8 +164,10 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
   | .lap (.fitted v) =>
     let bound := arg v.limit
     let remaining := s!"({bound} - {slot v.index})"
-    let needs := (v.fields.map (·.need)).eraseDups.flatMap fun need => match need with
+    let needs := v.needs.flatMap fun need => match need with
       | .extent owner bytes => [s!"extent({slot owner}) >= {bytes}"]
+      | .product owner width limit stride =>
+        [s!"({arg limit} - 1) * {arg stride} + {width} <= extent({slot owner})"]
       | .cursor owner i stride => [s!"{slot i} <= extent({slot owner})",
           s!"{remaining} <= (extent({slot owner}) - {slot i}) / {stride}"]
     let rows := v.rows.toList.flatMap fun row => row.needs.map fun need =>

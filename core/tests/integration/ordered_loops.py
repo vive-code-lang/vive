@@ -17,7 +17,7 @@ MASK = (1 << 64) - 1
 def load(work, bin_dir):
     products = []
     for name in ("copy_forward", "copy_backward", "copy_words", "fill", "pretested", "posttested",
-                 "strided_f32", "observe_spans", "append_window", "decimal_window"):
+                 "strided_f32", "observe_spans", "append_window", "decimal_window", "scatter"):
         c = work / (name + ".c")
         with c.open("w") as stream:
             subprocess.run([bin_dir / "nativeC", "export", SOURCE, name, "vive_test_" + name],
@@ -57,6 +57,29 @@ def check_copy(image, name, step, width=1):
                     ok, last if ok else MASK, b"\xae" + expected + b"\xfa"), (name, src, dst, n)
                 count += 1
     return count
+
+
+def check_scatter(image):
+    run = image.vive_test_scatter
+    run.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, U64, ct.POINTER(U64)]
+    run.restype = ct.c_bool
+    cases = [(0, 0, MASK), (1, 5, 0), (1, 6, 3), (0, 6, 4),
+             (0, 10, 1), (0, 4, MASK), (1 << 63, (1 << 63) + 4, 4)]
+    for first, stop, pitch in cases:
+        data = bytearray(range(17))
+        buf = (ct.c_uint8 * len(data))(*data)
+        ok = True
+        for i in range(first, stop):
+            src, dst = (i - first) * 2, (i * pitch) & MASK
+            if max(src, dst) + 2 > len(data):
+                ok = False
+                break
+            data[dst:dst+2] = data[src:src+2]
+        high = U64(MASK)
+        actual = run(buf, len(buf), first, stop, pitch, ct.byref(high))
+        last = (stop - 1) * pitch >> 64 if first < stop else 0
+        assert (actual, bytes(buf), high.value) == (ok, data, last if ok else MASK)
+    return len(cases)
 
 
 def check_decimal(image):
@@ -227,7 +250,7 @@ if __name__ == "__main__":
         image = load(Path(tmp), args.bin_dir)
         cases = check_copy(image, "copy_forward", 1) + check_copy(image, "copy_backward", -1)
         cases += check_copy(image, "copy_words", 4, width=4)
-        cases += check_decimal(image)
+        cases += check_decimal(image) + check_scatter(image)
         cases += check_fill(image) + check_counted(image, False) + check_counted(image, True)
         cases += check_strided_f32(image) + check_shared_spans(image)
         cases += check_append(image, Path(tmp), args.lake)
