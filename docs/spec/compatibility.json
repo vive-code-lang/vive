@@ -2452,7 +2452,7 @@
         "prefix_scope": "Four additive known-prefix histories; same Sourceprogram.8publicReference16native plus8private-model state observations on reusedfourcontexts. Explicitcount1+adapterstop, suffix-onlyretry/discard; no arbitrary/unknown progress or durability.",
         "prefix_controls": "Three native same-score faults (two reused), one symbolic same-score fault; duplicatedprefixactual[12,12,201] differsfrom[12,201] despiteequalreport. Fullcohortoriginal8/acq4/prefix4 retainedseparately."
       },
-      "construction_evidence": "ports/ffmpeg/avformat/context/faults.c"
+      "construction_evidence": "https://github.com/vive-code-lang/vive/blob/5d495fb320830bb24207faef7217760460bdfc6d/ports/ffmpeg/avformat/context/faults.c"
     },
     {
       "id": "VC-012",
@@ -3018,7 +3018,7 @@
         "producer_discriminator": "surface/tests/resources/iteration-local-transitions/PRODUCER-DISCRIMINATOR.json",
         "producer_revision": "cb9ef9315d02ce78caf85146a8fba3cb8ca1fdbd"
       },
-      "framed_interface_example": "ports/ffmpeg/h26x/hevc_cbs_sei/state.vive",
+      "framed_interface_example": "https://github.com/vive-code-lang/vive/blob/5d495fb320830bb24207faef7217760460bdfc6d/ports/ffmpeg/h26x/hevc_cbs_sei/state.vive",
       "native_export_interface_evidence": "core/bench/foreign/local_exports.py",
       "package_header_guide": "core/design/packages.md"
     },

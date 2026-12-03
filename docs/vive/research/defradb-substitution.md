@@ -1,6 +1,6 @@
 # First Rust DefraDB substitutions
 
-The first planner experiment replaced the Rust `can_be_ordered_by_index` helper with a checked Core procedure. The candidates and work assignments below record that pilot. To inspect the caller that borrows query paths and index fields, start with the [port guide](../../../ports/defradb/README.md) and [ordering procedure](../../../ports/defradb/index_order_prefix/ordering.vive).
+The first planner experiment replaced the Rust `can_be_ordered_by_index` helper with a checked Core procedure. The candidates and work assignments below record that pilot. To inspect the caller that borrows query paths and index fields, start with the [port guide](https://github.com/vive-code-lang/defradb) and [ordering procedure](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/ordering.vive).
 
 The inspected Rust source is `sourcenetwork/defradb.rs` at
 `76e33a06a85d4e5108a59f2aac92070df70e51de`. This is the study pin, not an assertion
