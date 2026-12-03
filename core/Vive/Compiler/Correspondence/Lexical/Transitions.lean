@@ -37,7 +37,7 @@ def transfer (again : Bool) (edges : Edges) :
   .ok ⟨(if again then edges.again else edges.leave).accept vars,fun v _ => by
     cases again <;> simp [Edges.resolve,Edges.escape]⟩
 
-private def symbolicParams (ds : Scope Domain) (args : List Term) (f : Facts) :
+private def symbolicParams (ds : Named Domain) (args : List Term) (f : Facts) :
     Result {out : Option (Scope Term) // Fact f fun v =>
       parameters ds (args.map (Term.eval v)) = out.map (Scope.eval v)} := do
   match ds, args with
@@ -48,7 +48,7 @@ private def symbolicParams (ds : Scope Domain) (args : List Term) (f : Facts) :
     | ⟨false,h⟩ => return ⟨none,fun v hv => by simp [parameters, h v hv]⟩
     | ⟨true,h⟩ =>
       let ⟨rest,ok⟩ ← symbolicParams ds xs f
-      return ⟨rest.map ((name,x) :: ·),fun v hv => by
+      return ⟨rest.map ((.named name,x) :: ·),fun v hv => by
         simp only [List.map_cons,parameters,h v hv,↓reduceIte,ok v hv]
         cases rest <;> rfl⟩
   | _, _ => throw "argument layout differs from the procedure"

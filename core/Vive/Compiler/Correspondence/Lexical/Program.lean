@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Block
+import Vive.Compiler.Correspondence.Lexical.Bindings
 
 /-! The lexical program consists of resolved definitions. Each definition
     uses its own name resolution table. A terminating invocation has a

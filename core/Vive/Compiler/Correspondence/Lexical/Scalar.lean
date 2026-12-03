@@ -12,16 +12,33 @@ namespace Vive.Compiler.Correspondence.Lexical
 open Core (Result)
 open Core.IR (WordRelation)
 
-abbrev Scope (α := UInt64) := List (String × α)
+/-- A counted loop saves its cursor and limit across lexical body runs.
+    Ordinary names resolve only to named bindings. -/
+inductive Binding where
+  | named (name : String)
+  | cursor
+  | limit
+  deriving Repr, DecidableEq, Inhabited
 
-def Scope.assign (name : String) (value : α) : Scope α → Scope α
+instance : Coe String Binding := ⟨.named⟩
+
+instance : ToString Binding where
+  toString
+    | .named name => name
+    | .cursor => "loop cursor"
+    | .limit => "loop limit"
+
+abbrev Scope (α := UInt64) := List (Binding × α)
+abbrev Named (α : Type) := List (String × α)
+
+def Scope.assign (name : Binding) (value : α) : Scope α → Scope α
   | [] => []
   | (n,v) :: xs => if name = n then (n,value) :: xs else (n,v) :: assign name value xs
 
 def Scope.mapValues (f : α → β) (xs : Scope α) : Scope β :=
   xs.map (fun (name,x) => (name,f x))
 
-theorem Scope.lookup_map (f : α → β) (xs : Scope α) (name : String) :
+theorem Scope.lookup_map (f : α → β) (xs : Scope α) (name : Binding) :
     (xs.mapValues f).lookup name = (xs.lookup name).map f := by
   induction xs with
   | nil => rfl
@@ -30,7 +47,7 @@ theorem Scope.lookup_map (f : α → β) (xs : Scope α) (name : String) :
     simp only [mapValues,List.map_cons,List.lookup]
     cases (name == k) <;> first | rfl | exact ih
 
-theorem Scope.assign_map (f : α → β) (xs : Scope α) (name : String) (value : α) :
+theorem Scope.assign_map (f : α → β) (xs : Scope α) (name : Binding) (value : α) :
     (xs.assign name value).mapValues f = (xs.mapValues f).assign name (f value) := by
   induction xs with
   | nil => rfl
@@ -77,7 +94,7 @@ def boolWord (x : Bool) : UInt64 := if x then 1 else 0
 
 inductive Scalar where
   | lit (w : UInt64)
-  | var (name : String)
+  | var (name : Binding)
   | restrict (range : Domain) (arg : Scalar)
   | binary (token : String) (a b : Scalar)
   | compare (op : WordRelation) (a b : Scalar)
@@ -120,7 +137,7 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     if n < 2^64 then return .lit n.toUInt64
     throw "literal exceeds the unsigned carrier"
   | .boolean _ b => return .lit (boolWord b)
-  | .name token => return .var token.text
+  | .name token => return .var (.named token.text)
   | .unary op arg =>
     let arg ← read types fn arg
     if op.text == "!" then return .choose arg (.lit 0) (.lit 1)
