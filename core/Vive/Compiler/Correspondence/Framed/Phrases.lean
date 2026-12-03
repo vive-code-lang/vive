@@ -41,6 +41,8 @@ structure Output where
 
 inductive Statement where
   | locals (items : List Local)
+  | tuple (names : List Token) (exprs : List Expr)
+  | chain (names : List Token) (rhs : Expr)
   | write (to_ : Expr) (value : Expr)
   | assign (place : Token) (introduced : Bool) (expr : Expr)
   | exit (success : Bool) (items : List Output)
@@ -162,9 +164,19 @@ private def values (ok : Bool) : Parse Statement := do
 private def statement (logical : Bool) : Parse Statement := do
   let first := (← peek).text
   let next := (← peekAt 1).text
+  if logical && next == "," then
+    let keys ← commaList named
+    expect "="
+    return .tuple keys (← commaList expression)
   if next == "=" || next == ":=" then
     let dst ← named
     discard take
+    if logical && next == "=" && (← peekAt 1).text == "=" then
+      let mut names := #[dst]
+      while (← peekAt 1).text == "=" do
+        names := names.push (← named)
+        expect "="
+      return .chain names.toList (← expression)
     return .assign dst (next == ":=") (← expression)
   if (next == "[" || next == ".") && (← get).tokens.any (·.text == "=") then
     let target ← expression

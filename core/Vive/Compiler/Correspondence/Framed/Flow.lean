@@ -114,7 +114,7 @@ private def handler (site : Site) (body : Read Unit) : Read Unit := do
   goto site body_
   mark site rescue
   nested body
-  if let some parent := (← get).scope.handler then goto site parent else finish site false
+  decline site
   mark site body_
   install rescue
 

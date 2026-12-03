@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Operands
+import Vive.Compiler.Correspondence.Framed.CallResults
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token Site Comparison)
@@ -29,6 +29,32 @@ private def builtin (site : Site) (target : String) (args : List String) (dst : 
   | "max", [x, y] => effect site "select.lt" [out, x, y, y, x]
   | _, _ => effect site target (out :: args)
   return out
+
+private def application (token : Token) (args : List Input) (dst : Option String) : Read String := do
+  let ctx ← read
+  let target := resolveTarget ctx token.text
+  if ["word", "Word"].contains target then
+    let [arg] := args | throw "expected one word conversion input"
+    if ← fixed (← typeFor arg.term) then
+      let d ← result dst
+      effect token.toSite "int.cast" [d, ← arg.eval none] .propagate
+      return d
+    let d ← arg.eval dst
+    if dst.isSome then return d else return ← boolWord token.toSite d
+  if intrinsic ctx target then
+    let mut remaining := args.countP fun x => mayWrite x.term
+    let mut reads := #[]
+    for arg in args do
+      if mayWrite arg.term then remaining := remaining - 1
+      let x ← boolWord arg.term.site (← arg.eval none)
+      reads := reads.push (← hold arg.term x (remaining != 0))
+    consumes reads.toList
+    return ← builtin token.toSite target (reads.toList.map (·.saved)) dst
+  let some callee ← callee? token | throw s!"unknown value constructor '{token.text}'"
+  match ← callee.bind args (dst.map (fun n => [.place n])) with
+  | [out] => return out
+  | [] => return ""
+  | _ => throw "expected one call result"
 
 /-- Inspect the source operands from left to right. Each checked action
     has a refusal edge to the current handler. The terms of a binary
@@ -64,19 +90,26 @@ def value (e : Expr) (dst : Option String := none) : Read String := do
       return ← choose token cmp held.saved b dst 1 0
     arithmetic token held.saved b dst
   | .call token args =>
-    let c ← read
-    let target := resolveTarget c token.text
-    unless intrinsic c target do throw s!"expression call '{token.text}'"
-    let mut remaining := args.countP mayWrite
-    let mut reads := #[]
-    for arg in args do
-      if mayWrite arg then remaining := remaining - 1
-      let x ← boolWord arg.site (← value arg none)
-      reads := reads.push (← hold arg x (remaining != 0))
-    consumes reads.toList
-    builtin token.toSite target (reads.toList.map (·.saved)) dst
+    let mut given := #[]
+    for arg in args do given := given.push (Input.mk arg (fun d => value arg d))
+    application token given.toList dst
+
   | _ => throw s!"unsupported value at line {e.site.line}"
 termination_by sizeOf e
+
+def invocation : Expr → Option (Token × Array Expr)
+  | .call t args => some (t, args)
+  | .propagate _ e => invocation e
+  | _ => none
+
+/-- Evaluate the live inputs before allocating names for new result
+    positions in an assignment or forwarded logical return. -/
+def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
+  let some (token, args) := invocation e | return false
+  let some callee ← callee? token | return false
+  let given := args.toList.map fun e => Input.mk e (fun d => value e d)
+  discard <| callee.bind given dest
+  return true
 
 def word (e : Expr) := value e >>= boolWord e.site
 
