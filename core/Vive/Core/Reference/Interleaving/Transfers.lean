@@ -253,28 +253,26 @@ theorem Status.returns {a : Scheduler.Activation} {c : Certificate p a.frame.pro
     a statement about slots, independent of serial memory equivalence. -/
 theorem resume {a : Scheduler.Activation} {c : Certificate p a.frame.proc a.frame.pc}
     (st : Status policy a c (.active resumed))
-    (conditional : a.frame.proc.decl.body[a.frame.pc]!.totalFork = false)
+    (gate : serialGate a.frame.proc.decl.body[a.frame.pc]!.totalFork c.site.leftPC c.site.unstarted)
     (past : History p policy a.frame.proc start a.frame.pc a.frame.slots) :
     History p policy a.frame.proc start resumed.frame.pc resumed.frame.slots := by
   cases st with
   | unstarted denied =>
-    have denied' : policy.admitParallel = false := by simpa [launches,conditional] using denied
-    exact rejected (ParallelReturn.site_calls _ _ _ c.found).2.1 denied' past
+    exact rejected (ParallelReturn.site_calls _ _ _ c.found).2.1 (Bool.or_eq_false_iff.mp denied).1 past
   | done allowed left right =>
-    have on : policy.admitParallel = true := by simpa [launches,conditional] using allowed
-    exact completed c.found on past c.left.found c.right.found left.path right.path
+    exact completed c.found (serial_start gate allowed) past c.left.found c.right.found left.path right.path
 
 /-- The caller can reuse its ordinary frame proof on the continuation of
     an arbitrary joined history, including launch refusal. -/
 theorem resumed_occupancy {a : Scheduler.Activation} {c : Certificate p a.frame.proc a.frame.pc}
     (st : Status policy a c (.active resumed))
-    (conditional : a.frame.proc.decl.body[a.frame.pc]!.totalFork = false)
+    (gate : serialGate a.frame.proc.decl.body[a.frame.pc]!.totalFork c.site.leftPC c.site.unstarted)
     (cert : FrameOccupancy.Composition.Certificate source p name)
     (resolved : p.findProc? name = some a.frame.proc)
     (prepared : FrameOccupancy.Composition.Inputs p.records a.frame.proc.decl args)
     (past : History p policy a.frame.proc (entrySlots a.frame.proc args) a.frame.pc a.frame.slots) :
     ∃ rows, Check.flowStates source a.frame.proc.decl a.frame.proc.code p.withoutErr (CallFrame.infer p) = .ok rows ∧
       FrameOccupancy.Realizes (rows[resumed.frame.pc]?.join.getD #[]) resumed.frame.slots :=
-  FrameOccupancy.Composition.history cert resolved prepared (resume st conditional past)
+  FrameOccupancy.Composition.history cert resolved prepared (resume st gate past)
 
 end Vive.Core.Reference.Interleaving
