@@ -1,0 +1,108 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Diagnostics.SliceIssues.Scan
+
+/-! The source causes of discovery failures, from malformed names to incompatible resident exit masks. -/
+namespace ViveProofs.Diagnostics.SliceIssues
+open Vive.Core
+
+open ExclusiveSlices
+
+theorem bind_error (x : Result α) (f : α → Result β) :
+    (x >>= f) = .error msg ↔ x = .error msg ∨ ∃ a, x = .ok a ∧ f a = .error msg := by
+  cases x <;> simp [bind,Except.bind]
+
+/-- An invalid target token or an unsuccessful lookup in the caller's scope. -/
+inductive Target (scope : ProcedureScope) (d : Proc) (target : String) (why : String) : Prop where
+  | token (bad : nameArg target = .error why)
+  | lookup (name : nameArg target = .ok (spelling,args)) (unknown : scope.resolve d.origin spelling = .error why)
+
+def nested (d : Proc) (parent : String) := ∃ c ∈ children d, c.name = parent
+
+def PairIssue (scope : ProcedureScope) (d : Proc) (line : Line) (msg : String) :=
+  ∃ op arg parent rest, line.words = op :: arg :: parent :: rest ∧
+    (op = "ranges.call" ∨ op = "split.call" ∧ nested d parent) ∧ Target scope d arg msg
+
+theorem pair_cause {d : Proc} {line : Line} (h : pairRequest scope d (children d) state line = .error msg) :
+    PairIssue scope d line msg := by
+  simp only [pairRequest,pure_bind] at h
+  split at h <;> try contradiction
+  rename_i op arg parent rest text
+  split at h <;> try contradiction
+  rename_i active
+  simp only [Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,List.any_eq_true] at active
+  refine ⟨op,arg,parent,rest,text,active.symm,?_⟩
+  rcases (bind_error _ _).mp h with bad | ⟨⟨n,args⟩,read,h⟩
+  · exact .token bad
+  rcases (bind_error _ _).mp h with bad | ⟨callee,_,h⟩
+  · exact .lookup read bad
+  repeat' first | contradiction | split at h
+
+/-- The accepted target has an incompatible resident signature. -/
+inductive Signature : Proc → String → Prop where
+  | noArgument (empty : d.args = []) : Signature d "edit.call requires a resident parameter"
+  | notResident (args : d.args = a :: rest)
+      (invalid : ¬(d.nativeLeaf = none ∧ d.isMethod = false ∧ children d = [])) :
+      Signature d "edit.call requires an ordinary checked resident procedure"
+  | exits (args : d.args = a :: rest) (valid : d.nativeLeaf = none ∧ d.isMethod = false ∧ children d = [])
+      (mask : ¬(a.live ∧ ∀ s ∈ d.args, s.name ∈ d.yes ∧ d.no.contains s.name = s.live)) :
+      Signature d "edit.call requires its inputs to stay live on both exits and its outputs only on success"
+
+theorem worker_cause (h : editWorker n name symbol d kind = .error msg) : Signature d msg := by
+  simp only [editWorker,pure_bind] at h
+  split at h
+  · rename_i a rest args
+    split at h
+    · rename_i valid
+      split at h
+      · cases kind <;> contradiction
+      · rename_i mask
+        cases h
+        exact .exits args (by simpa [and_assoc] using valid) (by simpa using mask)
+    · rename_i bad
+      cases h
+      exact .notResident args (by simpa [and_assoc] using bad)
+  · rename_i empty
+    cases h
+    exact .noArgument (by cases he : d.args with
+      | nil => rfl
+      | cons x xs => exact (empty x xs he).elim)
+
+def EditIssue (records : List Record) (scope : ProcedureScope) (d : Proc) (seen : Editors) (line : Line) (msg : String) :=
+  ∃ target parent rest, line.words = "edit.call" :: target :: parent :: rest ∧
+    (Target scope d target msg ∨ ∃ spelling args callee,
+      nameArg target = .ok (spelling,args) ∧ scope.resolve d.origin spelling = .ok callee ∧
+      ¬seen.1.contains (callee.name,editOwner records d parent) ∧ Signature callee msg)
+
+theorem edit_cause (h : editRequest records scope n stem d state line = .error msg) :
+    EditIssue records scope d state line msg := by
+  simp only [editRequest,pure_bind] at h
+  split at h <;> try contradiction
+  rename_i arg parent rest read
+  refine ⟨arg,parent,rest,read,?_⟩
+  rcases (bind_error _ _).mp h with bad | ⟨⟨spelling,args⟩,name,h⟩
+  · exact .inl (.token bad)
+  rcases (bind_error _ _).mp h with bad | ⟨callee,found,h⟩
+  · exact .inl (.lookup name bad)
+  obtain ⟨keys,workers⟩ := state
+  dsimp only at h
+  split at h <;> try contradiction
+  rename_i fresh
+  rcases (bind_error _ _).mp h with bad | ⟨_,_,h⟩
+  · exact .inr ⟨_,_,_,name,found,fresh,worker_cause bad⟩
+  · contradiction
+
+def BindingIssue (scope : ProcedureScope) (b : MethodBinding) (msg : String) :=
+  scope.resolve b.origin b.method = .error msg ∨
+    ∃ d, scope.resolve b.origin b.method = .ok d ∧ children d ≠ [] ∧ scope.resolve b.origin b.target = .error msg
+
+theorem binding_cause (h : boundTargets scope b = .error msg) : BindingIssue scope b msg := by
+  simp only [boundTargets,pure_bind] at h
+  rcases (bind_error _ _).mp h with bad | ⟨d,found,h⟩
+  · exact .inl bad
+  split at h <;> try contradiction
+  rename_i used
+  rcases (bind_error _ _).mp h with bad | ⟨q,_,h⟩
+  · exact .inr ⟨d,found,by simpa using used,bad⟩
+  · contradiction
+
+end ViveProofs.Diagnostics.SliceIssues

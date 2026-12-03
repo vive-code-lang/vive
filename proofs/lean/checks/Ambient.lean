@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Renderer.Floating.Ambient.File
+import ViveProofs.Renderer.Floating.Ambient.MXCSR
 
 open ViveProofs.Renderer.Floating.Ambient
 
@@ -25,3 +25,29 @@ run_cmd do
       unless t.issued.leaves.length = 1 do throwError "missing ambient {tag}"
       count := count + 1
   IO.println s!"Certified the representation checks and matching C definitions for {count} ambient single instructions."
+
+open Vive.IEEE.Ambient ViveProofs.Arithmetic.Ambient in
+run_cmd do
+  let sum := Event.binary .binary32 .add 0x3f800000 0x33c00000
+  for (mode,result) in [(Mode.nearest, 0x3f800001), (.upward, 0x3f800001), (.downward, 0x3f800000), (.toZero, 0x3f800000)] do
+    unless check mode sum result && (raised {} mode sum).inexact do
+      throwError "incorrect directed result at 1 + 3 × 2^−25"
+  let tiny := Event.binary .binary32 .mul 0x00800000 0x3f7fffff
+  let flags := raised {} .nearest tiny
+  unless check .nearest tiny 0x00800000 && flags.underflow && flags.inexact do
+    throwError "lost tininess at the last midpoint below the minimum normal"
+  let fused := Event.fma .binary32 0x3f800001 0x3f7ffffe 0xbf800000
+  unless check .nearest fused 0xa8800000 && (raised {} .nearest fused) = {} do
+    throwError "lost the exact fused result of (1+2^−23)(1−2^−23) − 1"
+  IO.println "Checked directed rounding, tininess detection and a single-rounding fused result."
+
+open Vive.IEEE.Ambient ViveProofs.Arithmetic.Ambient in
+run_cmd do
+  let e := Event.binary .binary32 .mul 0x80000001 0x3f800000
+  for (reg,output,loss) in [(0x1f80,0x80000001,false), (0x1fc0,0x80000000,false),
+      (0x9f80,0x80000000,true), (0x9fc0,0x80000000,false)] do
+    let st := MXCSR.state reg
+    let f := conditions {} st.subnormals st.mode e
+    unless delivered st.subnormals st.mode e == output && f.inexact == loss && f.underflow == loss do
+      throwError "incorrect signed minimum subnormal multiplied by one at MXCSR {reg}"
+  IO.println "Checked independent input and output flushing of an exact subnormal product."

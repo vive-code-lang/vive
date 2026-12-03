@@ -6,7 +6,7 @@ import ViveProofs.Compiler
 import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
 import ViveProofs.Concurrency.Blocking
-import ViveProofs.Concurrency.Locking
+import ViveProofs.Concurrency.Locking.Cells
 import ViveProofs.Concurrency.Bridge
 import ViveProofs.Concurrency.External
 import ViveProofs.Concurrency.Fairness
@@ -25,6 +25,7 @@ import ViveProofs.Grammar
 import ViveProofs.HostEntry.ByteOrigins
 import ViveProofs.Imports
 import ViveProofs.Grammar.Lexer
+import ViveProofs.Concurrency.Communication.Agreement
 import ViveProofs.Concurrency.Communication.Service
 import ViveProofs.HostEntry.Confluence
 import ViveProofs.HostEntry.ObjectCodec
@@ -53,6 +54,8 @@ import ViveProofs.Renderer.Lexer
 import ViveProofs.Renderer.Lines
 import ViveProofs.Renderer.Objects
 import ViveProofs.Renderer.Operands
+import ViveProofs.Renderer.Ordered.Evaluation
+import ViveProofs.Renderer.Ordered.Guard
 import ViveProofs.Renderer.Places
 import ViveProofs.Renderer.Plain
 import ViveProofs.Renderer.Procedures
@@ -71,5 +74,7 @@ import ViveProofs.Traversal.Scheduled
 import ViveProofs.Traversal.Stores
 import ViveProofs.Turing
 import ViveProofs.Typing
+import ViveProofs.Typing.Producer.Induction
+import ViveProofs.Typing.Producer.Positions
 import ViveProofs.Typing.Producer.Products
 import ViveProofs.Wire

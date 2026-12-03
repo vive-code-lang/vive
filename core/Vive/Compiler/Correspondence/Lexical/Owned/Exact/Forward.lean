@@ -22,7 +22,7 @@ def Realized (prog : Program) (name : String) (ctx : Session g σ) (q : CheckedP
 private theorem Member.retained (member : Member prog g name q) : (prog.source name).isSome := by
   cases src : prog.source name
   · have := member.authored
-    simp [Program.plan,src] at this
+    simp [Program.plan,Program.scripts,src] at this
   · rfl
 
 private theorem Runs.provider (source : prog.source name = none)
@@ -30,7 +30,7 @@ private theorem Runs.provider (source : prog.source name = none)
   cases eval with
   | external _ h => exact h
   | done signal | call signal _ _ | release signal _ | text signal _ _ =>
-    simp [Program.next,Program.plan,source] at signal
+    simp [Program.Next,Program.plan,Program.scripts,source] at signal
 
 private theorem Family.supplies (family : Family prog g) (found : Machine.findProc g name = .ok q)
     (eval : Evaluation prog ctx name args [] m h ok out n k)

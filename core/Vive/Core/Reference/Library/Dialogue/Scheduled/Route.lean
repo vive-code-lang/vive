@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Dialogue.Scheduled.Exception
+import Vive.Core.Reference.Library.Dialogue.Scheduled.Writes
 import Vive.Core.Reference.Library.Dialogue.Method
 import Vive.Core.Reference.Library.Dialogue.Reader
 
@@ -17,7 +18,7 @@ inductive Route where
   | done (tag : Bool) (slots : Cells)
   | branch (test : Condition) (yes no : Route)
   | call (target : Target) (args : Cells) (layout : Replies) (yes no : Route)
-  | dispatch (l r : Target) (left right : Cells) (yes no : Route)
+  | dispatch (l r : Target) (left right : Cells) (yes no : Route) (lw : Writes := .preserve) (rw_ : Writes := .preserve)
   deriving DecidableEq
 
 def Route.of : Script → Route
@@ -42,8 +43,8 @@ theorem call (f : Method p dst) (local_ : f.proc.decl.nativeLeaf = none) :
 def prior (post : Post α) (xs : List α) : Post α := fun ys => post (xs ++ ys)
 
 /-- A reply rule is checked only at the carried inputs of the selected
-    path. A returning child on this dispatch profile retains its
-    argument cells, including queue, pool, token and worker count. -/
+    path. Each returning child at a dispatch supplies the
+    selected profile of retained and updated public cells. -/
 def Needs (reply : Answers α) (route : Route) (e : Env) (post : Post α) (except : Exception α := .never) : Prop :=
   match route with
   | .done b s => post [] b (e.slots s)
@@ -53,11 +54,11 @@ def Needs (reply : Answers α) (route : Route) (e : Env) (post : Post α) (excep
       (layout.on ok).holds (e.slots s) out ∧
       (if ok then Needs reply y (e.bind out e.mem) (prior post xs) (except.after xs)
        else Needs reply n (e.bind out e.mem) (prior post xs) (except.after xs)))
-  | .dispatch l r left right y n =>
+  | .dispatch l r left right y n lw rw_ =>
     Needs reply n e post except ∧
     ∀ a b v w xs ys log, reply l (e.slots left) xs a v → reply r (e.slots right) ys b w → Interleave xs ys log →
-      except.result log (a = true ∧ b = true ∧ Prefix (e.slots left) v ∧ Prefix (e.slots right) w ∧
-        Needs reply y e (prior post log) (except.after log))
+      except.result log (a = true ∧ b = true ∧ lw.holds (e.slots left) v ∧ rw_.holds (e.slots right) w ∧
+        Needs reply y (rw_.env (lw.env e v) w) (prior post log) (except.after log))
 
 theorem Needs.allow {reply : Answers α} (h : Needs reply route e post) : Needs reply route e post except := by
   induction route generalizing e post except with
@@ -74,7 +75,7 @@ theorem Needs.allow {reply : Answers α} (h : Needs reply route e post) : Needs 
     cases ok
     · exact no tail
     · exact yes tail
-  | dispatch _ _ _ _ _ _ yes no =>
+  | dispatch _ _ _ _ _ _ _ _ yes no =>
     refine ⟨no h.1,?_⟩
     intro a b v w xs ys log l r order
     obtain ⟨x,y,z,t,tail⟩ := h.2 a b v w xs ys log l r order

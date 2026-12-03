@@ -81,4 +81,45 @@ theorem from_source
       Report body.protocol.methods x (load before) clones flag (.returned ok out) v.memory (load after) :=
   task_group body raw valid paused initial rfl rfl rfl run
 
+section Cooperative
+open Vive.Core.Reference.Library.Cancellation (Registry)
+open Vive.Core.Reference.Library.TaskPair.Cooperative (inputs_ Receipt Certificate)
+variable {tokens : σ → Registry}
+
+def fork (b : Body files root name Certificate) (key left right : UInt64) (m : Memory) (seed : Nat) :=
+  Scheduler.boot b.proc (inputs_ key left right) (Vive.Runtime.Service.Grants.ofEntry b.proc.decl.capabilities.entry.model) m seed
+
+theorem pair (b : Body files root name Certificate)
+    (raw : Vive.Core.Reference.Library.TaskPair.Contract b.program (replies (context b.program cfg policy admit)
+      d tokens (fork b key left right m seed).1 ((fork b key left right m seed).2,h) ticks))
+    (paused : waits (context b.program cfg policy admit) d tokens (fork b key left right m seed).1
+      ((fork b key left right m seed).2,h) ticks) (alive : tokens h key = some ⟨refs,bits⟩)
+    (run : Interleaving.Hosted.run d b.program cfg policy (fork b key left right m seed).1
+      ((fork b key left right m seed).2,h) ticks admit = .ok (.returned (.returned ok out) grants banks,v,k)) :
+    ∃ xs, Receipt b.protocol.linked key left right refs bits m (tokens h) ⟨ok,out,v.memory⟩ (tokens k) xs := by
+  let e : Session σ := context b.program cfg policy admit
+  have replay := observed_run (e := e) run
+  rw [←projected] at raw
+  exact b.protocol.linked.executed raw (waiting paused) alive rfl rfl replay
+
+open Vive.Core.Reference.Library.TaskPair
+
+def startClient (b : Body files root name Client.Plan) (input_ : UInt64) (m : Memory) (seed : Nat) :=
+  Scheduler.boot b.proc (Client.args input_) (Vive.Runtime.Service.Grants.ofEntry b.proc.decl.capabilities.entry.model) m seed
+
+theorem pairClient (b : Body files root name Client.Plan)
+    (raw : Vive.Core.Reference.Library.TaskPair.Contract b.program (replies (context b.program cfg policy admit)
+      d tokens (startClient b input_ m seed).1 ((startClient b input_ m seed).2,h) ticks))
+    (paused : waits (context b.program cfg policy admit) d tokens (startClient b input_ m seed).1
+      ((startClient b input_ m seed).2,h) ticks)
+    (run : Interleaving.Hosted.run d b.program cfg policy (startClient b input_ m seed).1
+      ((startClient b input_ m seed).2,h) ticks admit = .ok (.returned (.returned ok out) grants banks,v,k)) :
+    Client.Post b.protocol (tokens h) m input_ (.returned ok out) v.memory (tokens k) := by
+  let e : Session σ := context b.program cfg policy admit
+  have replay := observed_run (e := e) run
+  rw [←projected] at raw
+  exact b.protocol.executed raw (waiting paused) rfl rfl replay
+
+end Cooperative
+
 end ViveProofs.Protocols.Scheduled

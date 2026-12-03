@@ -20,19 +20,6 @@ def propose (q : CheckedProc) : Option Location := Id.run do
     return some ⟨pc,⟨index,endpoint,List.range' first (index-first)⟩⟩
   return none
 
-/-- The homes into which the stored provider replies open must be
-vacant at the start of each round. Locally constructed alternatives
-carry their own known fields throughout the phase. -/
-private def emptyFields (q : CheckedProc) : List Nat := Id.run do
-  let mut injected : Std.HashSet Nat := {}
-  for ins in q.code do
-    if let .step (.inject dst ..) .. := ins then injected := injected.insert dst
-  let mut slots := []
-  for ins in q.code do
-    if let .step (.caseOf src _ fields false) .. := ins then
-      unless injected.contains src do slots := fields ++ slots
-  return slots.eraseDups
-
 structure Certificate (c : Expression.Source) (p : Checked) (q : CheckedProc) where
   location : Location
   empty : List Nat

@@ -4,6 +4,7 @@ import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples
 import ViveProofs.Inference.Discovery.Replacement.Finish
+import ViveProofs.Inference.Discovery.Conditional.Aliases
 import ViveProofs.Inference.Headers.Decide
 import ViveProofs.Inference.Persistence.Admission
 import ViveProofs.Inference.Persistence.Published
@@ -45,6 +46,19 @@ import ViveProofs.Inference.Templates.Termination
     `Headers.infer_order` compares separate preparations of the same
     distinct declarations in different orders, including the
     renumbering of all their slots.
+
+    `Discovery.Conditional.inferred_iff` characterizes the exact
+    worklist result for the source-derived guarded equations of
+    record fields and propagated Results. Aliases and nested
+    monomorphic calls can supply receivers and receive their
+    components. A clause on a component fires when all remaining
+    assignments agree on the receiver type. The greatest closed
+    set of assignments gives the least information on the original
+    slots. Given a common solution, `Conditional.obtains_iff`
+    identifies the type installed in an eligible hole. Once the
+    receivers are anchored, `ground_obtains` uses ordinary
+    pointwise lexical equations. `inputs_order` permits any
+    reordering of the bodies in one prepared signature table.
 
     For S-INFER-001/002/004, `Discovery.inferred_iff` proves that
     the production worklist determines an original input or result slot

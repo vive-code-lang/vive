@@ -8,3 +8,4 @@ import ViveProofs.Cost.Cache.Typed
 import ViveProofs.Cost.Generics.Arguments
 import ViveProofs.Cost.Grants
 import ViveProofs.Cost.Specialization
+import ViveProofs.Cost.Levels

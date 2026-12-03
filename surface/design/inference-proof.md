@@ -67,6 +67,61 @@ those whose scheduling flag was already set. `Watching.initial_ready`
 establishes the queue and root invariants at startup.
 [Union events](../../proofs/lean/ViveProofs/Inference/Discovery/Watching/Events.lean) · [Subscription paths](../../proofs/lean/ViveProofs/Inference/Discovery/Watching/Tracking.lean) · [Initial queue](../../proofs/lean/ViveProofs/Inference/Discovery/Watching/Initial.lean)
 
+The type of a field read or a propagated Result is constrained by
+its surrounding expression even when its receiver is unresolved.
+`Discovery.project_reads` derives the two constraints from the
+receiver component and the use. `Discovery.deferred_context`
+proves that the projection of an unresolved local has exactly the
+type information forced by the surrounding slot. This lets a typed
+local binding or arithmetic return resolve a later call and thereby
+supply the receiver's missing type. `project_pending` also records
+the subscription needed for the following scan. [Projection
+transfer](../../proofs/lean/ViveProofs/Inference/Discovery/Projection.lean) · [Regression
+cases](../../core/tests/unit/SurfaceInference.lean)
+
+The guarded equation model covers projections returned from
+helpers or passed as arguments to nested monomorphic calls.
+Receivers can be formal parameters, locally aliased slots or
+procedure results. In the following chain the call from `run`
+determines that `box` and its alias `saved` have type `Box`.
+Projecting `inner` then determines that `first` receives an
+`Item`. The worklist also finds these types when it scans the
+helpers before the caller.
+
+```vive
+pub domain N = 0..15;
+pub record Item { field:N; }
+pub record Box { inner:Item; }
+first(item) -> N { return item.field; }
+second(box) -> N { saved := box; return first(saved.inner); }
+pub run(input:Box) -> N { return second(input); }
+```
+
+A set of type assignments is closed when all its members satisfy
+the initial annotations and ordinary equations, and each agreed
+receiver type supplies the equation for its field or Result payload.
+The union of the closed sets is itself closed. It leaves every
+slot as general as these equations permit. `Conditional.inferred_iff`
+proves that, given a nonempty such set and allocated headers, the
+compiler reports a type exactly when every member of that union
+assigns it to the slot. `Conditional.obtains_iff` follows the type
+through installation in an eligible signature hole. The source
+profile combines the ordinary lexical expression and statement
+rules with direct aliases, projections and nested calls whose
+heads are unambiguous. `Conditional.inputs_order` varies the
+order of bodies in the same prepared signature environment. The
+static equation proof is a specialization of the guarded proof.
+[Source clauses](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Clauses.lean) · [Expression profile](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Term.lean) · [Worklist](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Agenda.lean) · [Installed signatures](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Installed.lean)
+
+`Conditional.ground_obtains` gives a criterion in terms of
+individual assignments once the source gives each receiver an
+anchor. An anchor can arrive across any chain of ordinary
+equations and earlier component projections. `Passed.generated`
+derives the relevant clause through arbitrary local aliases.
+`source_field` and `source_success` apply it to the actual
+private-input pass. [Dependency
+paths](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Paths.lean) · [Aliases](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Aliases.lean)
+
 A known field supplies its declared type to the right side of a field
 replacement. When a whole variable is replaced before its type is
 known, discovery records the two slots. After resolving independent
@@ -567,12 +622,20 @@ ordinary body can spell `!{}` to promise that it contains no task
 scope and calls no function requiring spawn. Its callers still need
 the published grant. A separate implementation that declares spawn
 requires a shared signature authorizing it. `Implementation.shared_iff`
-characterizes this pairing. `linked_implementation` and
-`linked_implements` give both promises on the checked row when the
-linked unit enters the pipeline. `Honors.callers` covers every finite
-call path, including paths through a recursive component.
-[Linked bounds](../../proofs/lean/ViveProofs/Effects/Package/Implementation/Link.lean) ·
-[Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)
+characterizes this pairing. `Honors.callers` covers every finite call
+path, including paths through a recursive component.
+`Claims.input_pairs` takes successful manifest loading and compilation
+with syntax retention. For each concrete public signature and matching
+separate statement body in the acquired files, it locates the actual
+checked row in the returned index. That row has the source file’s path,
+the body’s lexical task scopes, the header’s grant and the narrower
+implementation limit if present. `Claims.isolated` traces forwarding
+requests to their source declarations. The loader’s unique claim for
+the physical procedure prevents another request from replacing its
+body. The proof includes frame companions and archived numeric schemes.
+[Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean) ·
+[Physical identity](../../proofs/lean/ViveProofs/Effects/Package/Claims/Retention.lean) ·
+[Acquired implementations](../../proofs/lean/ViveProofs/Effects/Package/Claims.lean)
 
 For each successfully collected package unit, `Collection.collected`
 identifies every new procedure header and forwarding request in source
@@ -585,6 +648,34 @@ and a matching compact query over its published header.
 `query_forward` identifies the public terminal that supplies a
 forwarding declaration’s effects. [Source collection](../../proofs/lean/ViveProofs/Effects/Package/Collection.lean) ·
 [Authored query](../../proofs/lean/ViveProofs/Effects/Package/Authored.lean)
+
+The manifest loader emits one catalog per declared module and one
+input per Core or Surface body file, in manifest order.
+`Manifest.input_files` derives a receipt for its returned inputs.
+`Captured.file_order`, `module_order`, `file_owner` and `paths_eq`
+identify the file sequence, owning module and lexical/canonical path
+pairs. `Admitted.read` recovers the payload and its successful ordinary
+or mixed parser. `Captured.direct` and `Captured.forwarded` follow an
+acquired public declaration through compilation to a matching
+compact query. A forwarding terminal comes from a local source or a
+decoded dependency. `Manifest.input_query` derives registry ownership
+from the loader itself. The proof models successful reads by their
+returned values and the monad’s sequencing laws. It instantiates
+those laws for arbitrary state and for Lean IO. `Opened.located`
+identifies the package prefix check and the selected overlay or disk
+response. The filesystem supplies the path and text, and the physical
+declaration reader supplies the Core headers.
+[File acquisition](../../proofs/lean/ViveProofs/Effects/Package/Manifest/Opening.lean) ·
+[Manifest receipt](../../proofs/lean/ViveProofs/Effects/Package/Manifest/Capture.lean) ·
+[Loader to query](../../proofs/lean/ViveProofs/Effects/Package/Manifest.lean)
+
+An exact local module name has priority over a generated package
+qualifier. In a package named `owner`, the declared modules `owner.a`
+and `a` keep their own names in either manifest order.
+`Package.local_module` proves this for any list of distinct local
+module names under one package identity. `local_closure` carries
+their registry entries and name ownership through public forwarding.
+[Local resolution](../../proofs/lean/ViveProofs/Effects/Package/Locals.lean)
 
 The logical package resolver carries a token array in each member
 signature. `Package.member_name_iff` proves that its physical keys

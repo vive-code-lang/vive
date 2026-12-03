@@ -48,17 +48,23 @@ theorem reduced (d : Cursor) (h : d.Valid) (active : d.active) :
 theorem closes (d : Cursor) (h : ¬d.active) : d.cost ≤ releaseCost d := by
   simp only [Cursor.cost,releaseCost,h,false_or]; omega
 
-def scheme : Flow.Scheme Input Unit Part where
+def out (keep : Bool) (r : Context) : Slots := if keep then #[none,some r.d.finish.owner] else #[none]
+def finalMem (keep : Bool) (r : Context) := if keep then r.mem else releaseMem r
+
+def closeAll (r : Context) : Call :=
+  ⟨Close.params r.d,r.mem,r.policy,releaseCost r.d,true,out true r,r.mem⟩
+
+def scheme (keep : Bool) : Flow.Scheme Input Unit Part where
   world := env false
   site _ := ⟨0,acquire .original,0⟩
-  result _ x := ⟨true,#[none],releaseMem x.val⟩
+  result _ x := ⟨true,out keep x.val,finalMem keep x.val⟩
   potential _ x := releaseCost x.val.d+1
-  target b := if b then .more ⟨0,acquire .next,0⟩ else .done ⟨true,#[.vacant],1⟩
+  target b := if b then .more ⟨0,acquire .next,0⟩ else if keep then .done ⟨true,returned false,0⟩ else .done ⟨true,#[.vacant],1⟩
 
-theorem sound : scheme.sound := by
+theorem sound (keep : Bool) : (scheme keep).sound := by
   intro b x
   cases b
-  · exact ⟨rfl,Nat.succ_le_succ (closes x.val.d (done x))⟩
+  · cases keep <;> exact ⟨rfl,Nat.succ_le_succ (closes x.val.d (done x))⟩
   · refine ⟨⟨_,choose (x.val.advance .front)⟩,rfl,rfl,rfl,?_⟩
     change x.val.d.cost+1+(releaseCost (x.val.d.next .front)+1) ≤ releaseCost x.val.d+1
     have z : x.val.d.cost = 0 := if_pos (Or.inl (live x))

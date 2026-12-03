@@ -24,7 +24,12 @@ structure ProbeArgument where
   declaration : Option String := none
   byteRegion : Option Bool := none
 
-private def argument (s : Slot) (text : String) (index : Nat) : Result ProbeArgument := do
+def ProbeArgument.word? (a : ProbeArgument) : Option UInt64 :=
+  match a.input with
+  | .word n => some n
+  | _ => none
+
+def ProbeArgument.prepare (s : Slot) (text : String) (index : Nat) : Result ProbeArgument := do
   if let some d := s.ty.intDomain? then
     let n ← Reference.parseIntInput s.ty text
     return ⟨s.name,.word n,[d.rep.ctype],[s!"({d.rep.ctype})UINT64_C({n})"],none,none⟩
@@ -58,7 +63,7 @@ def ProbeABI.prepare (p : Checked) (r : Request) : Result ProbeABI := do
     throw "use an external oracle for this result ABI"
   let live := d.args.filter (·.live)
   unless live.length == r.inputs.length do throw s!"{r.root} expects {live.length} inputs"
-  let args ← (live.zip r.inputs).zipIdx.mapM fun ((s,text),i) => argument s text i
+  let args ← (live.zip r.inputs).zipIdx.mapM fun ((s,text),i) => ProbeArgument.prepare s text i
   return ⟨args,outputs.toArray.map fun (s,_) => (s.name,s.ty.intDomain?.get!.rep)⟩
 
 /-- The output pointers are observable on both exits. On refusal the caller
@@ -88,8 +93,8 @@ private def ProbeABI.integers (abi : ProbeABI) (ok : Bool) (values : Array UInt6
     let value := rep.decode raw
     if !ok && value == rep.decode 0xffffffffffffffff then sentinel else value
 
-def ProbeABI.observeReference (abi : ProbeABI) (p : Checked) (root : String) : Result ProbeObservation := do
-  let (report,regions) ← runHostObserved p root (abi.arguments.map (·.input))
+def ProbeABI.observe (abi : ProbeABI) (result : RunReport × Array ByteArray) : Result ProbeObservation := do
+  let (report,regions) := result
   if let some fault := report.fault then throw fault
   let words := if report.ok then abi.integers true (report.outputs.toArray.map Prod.snd)
     else Array.replicate abi.outputs.size sentinel
@@ -97,8 +102,11 @@ def ProbeABI.observeReference (abi : ProbeABI) (p : Checked) (root : String) : R
     fun (writable,data) => if writable then some (data.data.map UInt8.toNat) else none
   return ⟨report.ok,words,mutableBytes.toArray⟩
 
-def ProbeABI.reference (abi : ProbeABI) (p : Checked) (root : String) : Result Json :=
-  toJson <$> abi.observeReference p root
+def ProbeABI.observeReference (abi : ProbeABI) (p : Checked) (root : String) (fuel := 100000) : Result ProbeObservation := do
+  abi.observe (← runHostObserved p root (abi.arguments.map (·.input)) fuel)
+
+def ProbeABI.reference (abi : ProbeABI) (p : Checked) (root : String) (fuel := 100000) : Result Json :=
+  toJson <$> abi.observeReference p root fuel
 
 def ProbeABI.refused (abi : ProbeABI) : Json :=
   let regions := abi.arguments.filterMap fun a => match a.input with

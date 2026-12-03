@@ -41,8 +41,8 @@ theorem served (c : PublicHosted strategy p root action) (macros : Macros) (serv
     (∃ n, Target.serviceCall macros action service xs dst caller n start = (.returned ok out,final)) ↔
       ∃ n, Hosted.run c.cold service xs dst caller n start = (.returned ok out,final) := by
   cases flags : speed macros
-  · simp only [Target.serviceCall,Target.produced flags c.cold.emitted,Hosted.run,Renderer.Control.export_iff]
-  simp only [Target.serviceCall,Target.produced flags c.other.produced,Hosted.run,← Renderer.Control.export_iff]
+  · simp only [Target.serviceCall,Target.produced flags c.cold.emitted,Hosted.isolated,Renderer.Control.export_iff]
+  simp only [Target.serviceCall,Target.produced flags c.other.produced,Hosted.isolated,← Renderer.Control.export_iff]
   apply Renderer.Profiles.public_ c.other.units (c.other.same.trans c.cold.call.last.symm) _ service
   intro wrap parsed h w match_
   simp only [c.cold.call.last,Option.bind,c.cold.call.parsed] at parsed

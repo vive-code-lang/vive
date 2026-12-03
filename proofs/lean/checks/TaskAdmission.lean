@@ -23,7 +23,7 @@ private def prove (files : Vive.Source.Files) (args : Actuals) : Result {n // Gu
   let c ← certifyFiles files "run"
   if a : aligned c.worker args ∧ c.unrestricted then
     match h : c.horizon {} policy args memory (List.range 300) with
-    | some n => return ⟨n,c,c.measured a.1 (c.any_memory a.2) h⟩
+    | some n => return ⟨n,c,c.measured a.1 (c.any_memory (mem := memory) a.2) h⟩
     | none => throw "incomplete schedule probe"
   throw "unexpected worker signature"
 

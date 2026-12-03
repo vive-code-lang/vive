@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.C.Scalar.Shared.Program
+import Vive.Compiler.Optimization.WordDecisions
 import Vive.Compiler.Rendered.Groups
 import Vive.Core.Native.ScalarC
 import Vive.Core.Native.ScalarC.Emission
@@ -160,12 +161,29 @@ private def specializedCase : IO Unit := do
   let .returned false b := run l u w | throw (IO.userError "expected mode one to refuse")
   unless (a 0).bind Cell.contents == some 0 && (b 0).bind Cell.contents == some 4 do
     throw (IO.userError "wrong loop effect after specializing the helper")
+  let audit := Vive.Compiler.Optimization.WordDecisions.certify
+  let .ok (n,_) := audit l "outer" | throw (IO.userError "unproved specialized branch")
+  let stale := l.workerFrames.map fun f =>
+    match l₀.workerFrames.find? (·.proc.decl.name == f.proc.decl.name) with
+    | none => f
+    | some old => {f with wordDecisions := old.wordDecisions}
+  if n == 0 || (audit {l with workerFrames := stale} "outer").isOk then
+    throw (IO.userError "accepted word decisions from a different caller")
   let sym := l.toModule.symbol "spend"
   let selected := fun d => (Parser.parseWorker d).any (·.name == sym)
   let some stale := u₀.definitions.find? selected | throw (IO.userError "missing helper")
   let wrong := {u with definitions := u.definitions.map fun d => if selected d then stale else d}
   if (Vive.Compiler.Rendered.Groups.compose g l.graph "outer" (l.toModule.symbol "outer") wrong).isOk then
     throw (IO.userError "accepted a helper specialized for a different caller")
+
+private def earlyExit : IO Unit := do
+  let program := "module counter; pub domain Count=0..18446744073709551615;\n" ++
+    "pub short(n:Count)->Count {seen:Count:=0;for i in 0..n {seen=seen+1;if i==2 {break;}}return seen;}"
+  let raw ← IO.ofExcept (Vive.Compiler.fromSource program)
+  let (g,_) ← IO.ofExcept (raw.prepareRoots "short")
+  let l ← IO.ofExcept (Lowering.prepare g "short" "" false)
+  let .ok (1,.unrestricted) := Vive.Compiler.Optimization.WordDecisions.certify l "short" |
+    throw (IO.userError "unproved increment before the loop's early exit")
 
 private def groupCase : IO Unit := do
   let path := "std/rational.vive"
@@ -299,6 +317,7 @@ def main : IO Unit := do
   countCase
   groupCase
   specializedCase
+  earlyExit
   selectionCase
   literalCase
   productCase

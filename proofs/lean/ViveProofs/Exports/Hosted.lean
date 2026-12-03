@@ -103,6 +103,6 @@ theorem source_physical_iff (host : Supplies (catalog s.graph) (responses servic
       hostResult dst ok out = bits) ↔
       AnswerWith (serviceOracle s.graph service) start final s.whole.meaning root policy
         (Exports.arguments proof.call.inputs xs) m proof.call.inputs.length ok bits := by
-  simpa only [Returns,run,Renderer.Control.export_iff] using source_iff proof host bound good dstReady
+  simpa only [Returns,isolated,Renderer.Control.export_iff] using source_iff proof host bound good dstReady
 
 end ViveProofs.Exports.Hosted

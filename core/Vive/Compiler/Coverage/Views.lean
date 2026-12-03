@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Public
-import Vive.Compiler.Rendered.Views
+import Vive.Compiler.Rendered.Views.Profile
 import Vive.Compiler.Correspondence.Lexical.Services.Verifier
 
 /-! The declaration report checks one external byte-view export.
@@ -19,22 +19,31 @@ private def header := [
   "The default external export and a runtime header accepted by the range-helper reader",
   "64-bit flat byte addresses and size_t. The C toolchain implements the modeled operations, header macros and function attributes"]
 
+private def selection : List Bool → List String
+  | [true] => ["__OPTIMIZE__ is defined and __OPTIMIZE_SIZE__ is absent in the active macro environment"]
+  | [false] => ["__OPTIMIZE__ is absent or __OPTIMIZE_SIZE__ is defined in the active macro environment"]
+  | _ => []
+
 private def describe (c : Rendered.Views.Artifact req graph name output)
-    (lexical : Option (Correspondence.Lexical.Borrowed.Certificate program graph name name)) : Value :=
-  let source := if lexical.isSome then ["ViveProofs.Renderer.Views.Document.lexical_iff"] else []
+    (lexical : Option (Correspondence.Lexical.Borrowed.Certificate program graph name name)) (profiles : List Bool := []) : Value :=
+  let configured := if profiles.isEmpty then [] else
+    ["Vive.C.Preprocessor.Projection.body","ViveProofs.Renderer.Views.ABI.configured_eq","ViveProofs.Renderer.Views.ABI.configured_source_iff"]
+  let source := if lexical.isSome then
+    [if profiles.isEmpty then "ViveProofs.Renderer.Views.Document.lexical_iff" else "ViveProofs.Renderer.Views.ABI.configured_lexical_iff"]
+    else []
   let semantics := if lexical.isSome then
     ["The resolved lexical program and public C call admit exactly the same finite results, including all byte edits and every result word"]
     else []
   let report := proved (preflight ++ ["ViveProofs.Renderer.Views.ABI.source_iff","ViveProofs.Renderer.Views.ABI.refusal",
-    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"] ++ source)
+    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"] ++ configured ++ source)
     (ranges ++ [
       "Every finite call agrees with the selected Reference graph in both directions, including nested calls and checked windows",
       "The worker confines its edits to mutable input regions. Success publishes each result word in order. Refusal retains preceding edits and preserves the caller's result words",
       "On return every input view observes the worker's final bytes through its original allocation and offset"] ++ semantics)
     (header ++ [
       "Live backing for nonempty input views, correctly typed arguments and aligned writable uint64_t result objects",
-      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"])
-  let mode := if c.path.isDirect then "direct" else "optimized"
+      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles)
+  let mode := if profiles.length > 1 then "target profiles" else if c.path.isDirect then "direct" else "optimized"
   let w := c.header.wrapper
   counted (withField report "comparison" (encode mode))
     [("inputs",encode w.inputs.length),("resultWords",encode w.outputs.length),("regions",encode w.regions.length),
@@ -50,8 +59,27 @@ def renderedViews (catalog : Catalog) (input graph : Checked) (q : CheckedProc) 
   | .error why => return unsupported graph name none why
   | .ok e =>
     let target := Thunk.mk fun _ => units.lowering.get.map (·.graph)
+    let lexical := Thunk.mk fun _ => (Correspondence.Lexical.Borrowed.certifyClient catalog input graph named name).toOption
     match Rendered.Views.inspect e target types with
-    | .error why => return withField (unsupported graph name none why) "established" (proved preflight ranges header)
-    | .ok c => return describe c (Correspondence.Lexical.Borrowed.certifyClient catalog input graph named name).toOption
+    | .ok c => return describe c lexical.get
+    | .error why =>
+      let gap := withField (unsupported graph name none why) "established" (proved preflight ranges header)
+      unless C.Preprocessor.Projection.sensitive e.product.unit do return gap
+      let variant := fun fast =>
+        Rendered.Views.emission request graph name (Rendered.Views.Profile.output (some fast) units.external.get) >>=
+          fun v => Rendered.Views.inspect v target types
+      let cold := variant false
+      let hot := variant true
+      unless cold.isOk || hot.isOk do return gap
+      let first := match cold with
+        | .ok c => describe c lexical.get [false]
+        | .error reason => unsupported graph name none reason
+      let second := match hot with
+        | .ok c => describe c lexical.get [true]
+        | .error reason => unsupported graph name none reason
+      let report := match cold,hot with
+        | .ok c,.ok _ => describe c lexical.get [false,true]
+        | _,_ => gap
+      return withField report "profiles" (.object [("sizeOrUnoptimized",first),("speed",second)])
 
 end Vive.Compiler.Coverage

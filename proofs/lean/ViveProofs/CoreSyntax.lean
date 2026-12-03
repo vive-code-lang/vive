@@ -6,8 +6,12 @@ import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
-import ViveProofs.CoreSyntax.Linked.PublicFields
+import ViveProofs.CoreSyntax.Linked.Authority
+import ViveProofs.CoreSyntax.Protocol.Resolve
+import ViveProofs.CoreSyntax.Protocol.Profile
+import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Frame.Cut
+import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -92,6 +96,10 @@ reader, and every resolved percent reference satisfies the reference
 production. `Ebnf.Reference.readFrames` certifies every named frame
 in a standalone physical file with the linked grammar and its schema.
 
+`File.frame_site` records the exact authored interval, header and
+clause rows of a physical frame read with nominal imports.
+`Schemas.Original.member`, `exposure` and `state` locate each field,
+exposure and state declaration in the original UTF-8 source.
 `Schemas.parse_iff` recognizes precisely a named field with an optional
 vacant, word or owner kind. `Schemas.frames_iff` characterizes the
 ordered collection of named layouts from physical declarations, with
@@ -120,8 +128,31 @@ field in the original frame. The final signature supplies uniqueness
 and resolves its word type in the worker’s own scope.
 `declarations_imported` derives the field-spelling premise from the
 physical reader with arbitrary nominal imports and an original cache.
+`Linked.fromFiles_visible` carries the property for ordinary workers
+in the program produced by the frontend during captured-file admission.
+`Linked.fromFiles_grants` supplies the original provider text, frame
+interval, literal typed field at its claimed ordinal and an expose
+clause in the same interval. `Grant.positions` locates the header
+and grant before the first end marker. `Diagnostics.Captured.restored_grants`
+applies to restored snapshots of standalone physical texts. The guarantee refers
+to the program supplied to the caller’s configuration function.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
+
+`Protocol.lower_iff` gives the exact qualified spellings, operands
+and imports for all 16 standard channel, publication and transaction
+operations. `Protocol.resolve_iff` proves dispatch through the actual
+Core opcode reader, and `instruction_iff` includes the continuation
+and physical label targets.
+`Protocol.grants_iff` recognizes exactly the permutations of the
+canonical inspected grant list with the needed library imports.
+`roundtrip` and `exact_identity` connect the inspector to its reader.
+`Protocol.cut_iff` and `call_cut` describe explicit endpoint transfers
+and protocol sides, including the implicit left side. `capabilities_iff`
+characterizes all three boundaries of a physical signature. In a
+lexical header `Authority.success` and `refusal` recover exactly the
+input grants on inherited exits without extra markers. `Linked.Worker.authority`
+carries these judgments for the prepared source of each typed worker.
 
 `Layouts.Index.signatures_grounded` finds the declared slot or first
 non-vacant typed exit for every signature seed used by physical type
@@ -211,10 +242,29 @@ and `Ebnf.control_included` give derivations of the shown instruction
 forms with ordinary names. `Ebnf.edges_iff`, `Ebnf.storage_edges_iff`,
 `Ebnf.provider_mode_iff` and `Ebnf.table_width_iff` relate the reference
 alternatives to their concrete representations. `Ebnf.source_type` and
-`Ebnf.typed_slot` derive every accepted angle-bracket spelling with
-whitespace removed. `Ebnf.rendered_type` covers all canonicalized
-types, including dotted slice inputs. `Ebnf.signed_bound_iff` and
+`Ebnf.typed_slot` derive every accepted spelling with whitespace
+removed, including dotted slice constructors at any depth.
+`Ebnf.rendered_type` covers all canonicalized types. `Ebnf.signed_bound_iff` and
 `Ebnf.integer_type_iff` give exact equivalence for numeric terminals.
+
+`Physical.Nominal.header_iff` covers record, resource, variant, host
+and opaque declarations, including their admissible visibility and
+mobility markers, generic names and the opaque field restriction.
+`members_iff` specifies the ordered layout attributes, optional root
+or paired origin, fields and derivation suffix. `Members.words`
+recovers the original words. `collection` gives source order and
+unique names for the complete linked inventory, and
+`Collection.member_iff` recovers the original module and declaration
+associated with a typed record.
+`declaration_iff` characterizes the complete typed declaration with
+ordered lexical fields, variant cases or interface members. Product
+fields are initialized and distinct. `Fields.origin` recovers the
+name and type of each field from its source token, and
+`Read.visible` gives the ordered readable subset. `Read.alignment`
+recovers a decimal power of two from the originating clause.
+`Read.variant` gives the nonempty, distinct tag sequence and its
+payloads. `linked_host` identifies the presence of a borrowed host
+record directly from the original headers.
 
 `Physical.word_iff` specifies unsigned word literals using decimal or
 hexadecimal accumulation. `Physical.outcome_iff` also describes the
@@ -251,4 +301,12 @@ parameters, concrete arguments and open receiver positions. `collected`
 and `member_iff` relate the published binding list pointwise to its
 original module paths and headers. `Linked.RowKind.inventory` gives the
 source order of aliases, layout families, bytefields and bindings.
+`Ebnf.MethodRules.method_iff` and `.signature_iff` characterize
+acceptance by the physical method and signature readers through
+the linked storage EBNF. Each clause occupies one terminal group.
+`ProcedureLine.flatten` recovers the complete source words and newline.
+The grouping splits on the first standalone `ok` and subsequent `err`,
+and the method name must denote a declaration. `MethodRules.binding_iff`
+adds the EBNF derivation to the resolved binding. `Reference.readMethod`
+and `.readBinding` produce these certificates from the parsed headers.
 -/

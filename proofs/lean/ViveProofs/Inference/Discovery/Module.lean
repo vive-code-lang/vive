@@ -30,9 +30,9 @@ theorem HeaderSlots.formals (h : HeaderSlots n f) : Captures n (Discovery.formal
       exact ih _ fun p mem => bound p (List.mem_cons_of_mem _ mem)
   exact all _ _ fun p mem => h.2 p (by simpa using mem)
 
-private def loadFormal (p : Formal) : Discover old Unit := setLocal p.1 p.2.1
+def loadFormal (p : Formal) : Discover old Unit := setLocal p.1 p.2.1
 
-private theorem loadFormals (f : Signature) :
+theorem loadFormals (f : Signature) :
     parameters (old := old) f = sequence loadFormal f.params.toList := by
   rw [← forIn_sequence]
   unfold parameters
@@ -72,7 +72,7 @@ def participant (lang : Language) (d : Decl) : Option (Array Stmt × Signature) 
   let f ← lang.calls.signatures[d.name.text]?
   return (body, f)
 
-private theorem participant_header (hit : participant lang d = some (body, f)) :
+theorem participant_header (hit : participant lang d = some (body, f)) :
     lang.calls.signatures[d.name.text]? = some f := by
   unfold participant at hit
   split at hit <;> try cases hit
@@ -100,7 +100,7 @@ private theorem Headers.requirement (h : Headers n lang) (d : Decl) :
   exact propext ⟨fun valid b f hit => (agree b f hit).mp (valid b f hit),
     fun valid b f hit => (agree b f hit).mpr (valid b f hit)⟩
 
-private theorem visit_cases (ds : Array Decl) (n : Nat) (q : Snapshot old) :
+theorem visit_cases (ds : Array Decl) (n : Nat) (q : Snapshot old) :
     (visit ds n q).2 = match participant (language q) ds[n]! with
       | none => q
       | some (body, sig) => (scan body sig.result (parameters sig q).2).2 := by

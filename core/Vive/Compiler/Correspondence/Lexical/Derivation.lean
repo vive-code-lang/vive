@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Counting
-import Vive.Compiler.Correspondence.Lexical.Matching
+import Vive.Compiler.Correspondence.Lexical.Labels
 
 /-! Check the positions suggested by the compiler for a lexical block.
     Each segment establishes the precondition of the next statement.
@@ -13,6 +13,8 @@ structure Hints where
   home : Surface.Token → Result (List Arg)
   parameter : String → Result (List Arg)
   count : Surface.Token → Result Count.Places := fun _ => .error "missing range"
+  label : Nat → Result Position := fun _ => .error "missing provider label"
+  impossible : Labels.CheckFault := fun _ _ => none
 
 def Hints.position (h : Hints) (s : Surface.Site) (layout : Layout) : Result Position := do
   return ⟨← h.pc s,layout⟩
@@ -31,6 +33,11 @@ private def atSite (s : Surface.Site) (r : Result α) :=
 
 def derive (w : Worker) (knowledge : Knowledge w.proc) (hints : Hints) (layout : Layout) (edges : Edges) :
     (block : Block) → Result (Derivation w block edges)
+  | .labels first steps => do
+    let pos := Position.mk 0 layout
+    let sites ← tabulate (n := steps.size) fun i => hints.label i.val
+    let proof ← Labels.validate hints.impossible w knowledge pos first steps sites edges
+    return ⟨.of pos,proof.down⟩
   | .done => .ok ⟨edges.next, Implements.pure (fun _ => rfl)⟩
   | .ret site e => do
     let pos ← hints.position site layout

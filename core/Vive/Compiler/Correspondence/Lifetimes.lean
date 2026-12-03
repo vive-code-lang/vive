@@ -91,35 +91,87 @@ theorem copied (h : Performs g dec policy s op sample ok t)
 
 abbrev during (r : Lifetime) (i : Nat) := r.start < i ∧ i ≤ r.stop
 
-/-- The first action can copy the place itself or issue a shared
-    reference to a field of its current value. -/
+/-- Reading a projected value directly or issuing a reference to it. -/
+inductive Access where
+  | field
+  | loan
+  deriving DecidableEq, Repr
+
+def Access.supply (a : Access) (v : Value) := match a with
+  | .field => v
+  | .loan => .reference v
+
 inductive Mode where
   | value
-  | borrow (path : Core.PlacePath)
+  | selected (kind : Access) (path : Core.PlacePath)
 
 def Mode.load (mode : Mode) (s : Slots) (src : Arg) : Result Value :=
   match mode,src with
   | .value,_ => content s src
-  | .borrow path,.reg i => Value.reference <$> readPlace s i path
-  | .borrow _,.lit _ => .error "a reference requires a place"
+  | .selected kind path,.reg i => kind.supply <$> readPlace s i path
+  | .selected ..,.lit _ => .error "field access requires a place"
 
 @[simp] theorem Mode.loaded : Mode.value.load s src = content s src := rfl
 
 def Skip (r : Lifetime) : Mode → Prop
   | .value => r.source = r.saved
-  | .borrow _ => False
+  | .selected .. => False
 
 instance : Decidable (Skip r m) := by cases m <;> unfold Skip <;> infer_instance
 
 private theorem Skip.load (skip : Skip r m) : m.load s r.source = content s r.saved := by
   cases m with
   | value => rw [Mode.loaded,skip]
-  | borrow _ => contradiction
+  | selected => contradiction
+
+def Access.starts (kind : Access) (dst src : Nat) (path : Core.PlacePath) (op : Op) : Prop :=
+  match kind with
+  | .loan => op = .borrow dst src path
+  | .field => op = .scalar dst (.project src path) ∨
+      (path = {} ∧ (op = .set dst (.reg src) ∨ op = .scalar dst (.copy src)))
+
+instance : Decidable (Access.starts kind dst src path op) := by cases kind <;> unfold Access.starts <;> infer_instance
+
+private theorem plain_place (v : liveAt s src = .ok value) : readPlace s src {} = .ok value := by
+  simp [readPlace,readRoot,readFields,v]
+
+theorem Access.produces {kind : Access} (op_ : kind.starts dst src path op) (bound : dst < s.size)
+    (ran : Performs g d policy s op sample ok t) :
+    ∃ v, readPlace s src path = .ok v ∧ liveAt t dst = .ok (kind.supply v) := by
+  cases kind with
+  | loan =>
+    subst op
+    cases ran with
+    | denied no => cases no
+    | scheduled obs => cases obs
+    | primitive h =>
+      obtain ⟨x,value,eq⟩ := Result.bind_ok h
+      cases eq
+      exact ⟨x,value,liveAt_set_self bound _⟩
+  | field =>
+    rcases op_ with rfl|⟨rfl,rfl|rfl⟩
+    all_goals
+      cases ran with
+      | denied no => cases no
+      | scheduled obs => cases obs
+      | primitive h =>
+        obtain ⟨_,get,step⟩ := Result.bind_ok h
+        obtain ⟨v,read,eq⟩ := Result.bind_ok get
+        first
+        | cases eq
+          cases step
+          first
+          | exact ⟨v,read,liveAt_set_self bound _⟩
+          | exact ⟨v,plain_place read,liveAt_set_self bound _⟩
+        | cases v <;> simp [throw,pure,Except.pure] at eq
+          cases eq
+          cases step
+          exact ⟨_,plain_place read,liveAt_set_self bound _⟩
 
 def Begins (r : Lifetime) (op : Op) (mode := Mode.value) : Prop :=
   match mode,r.source,r.saved with
   | .value,_,_ => (r.source = r.saved ∧ stable op r.saved = true) ∨ Copy op r.source r.saved
-  | .borrow path,.reg src,.reg dst => op = .borrow dst src path
+  | .selected kind path,.reg src,.reg dst => kind.starts dst src path op
   | _,_,_ => False
 
 instance : Decidable (Begins r op m) := by unfold Begins; split <;> infer_instance
@@ -131,18 +183,12 @@ private theorem Begins.load (ok : Begins r op m) (ran : Performs g d policy s op
   · rcases ok with ⟨eq,held⟩|copy
     · rw [Mode.loaded,eq]; exact unchanged ran held
     · exact copied ran copy width
-  · rename_i path src dst source saved
-    subst op
+  · rename_i kind path src dst source saved
     rw [source,saved]
     have inside : dst < s.size := by simpa [saved,bounded] using width
-    cases ran with
-    | denied no => cases no
-    | scheduled obs => cases obs
-    | primitive h =>
-      obtain ⟨x,value,eq⟩ := Result.bind_ok h
-      cases eq
-      rw [content,Mode.load,value]
-      exact liveAt_set_self inside _
+    obtain ⟨v,get,put⟩ := kind.produces ok inside ran
+    rw [content,Mode.load,get]
+    exact put
   · contradiction
 
 def Protects (r : Lifetime) (i : Nat) (ins : Instr) (mode := Mode.value) : Prop :=
@@ -255,30 +301,26 @@ theorem Available.point (v : Available r p q mode) :
         ⟨Nat.lt_of_le_of_lt lo active.1, Nat.le_trans active.2 hi⟩
     · exact all _ found ordinary
 
-/-- Crossing a borrow's first position requires actually reading the
-    referenced value. Every later position until publication holds
-    that initialized reference. -/
-private theorem Begins.issues (h : Begins r op (.borrow path))
-    (ran : Performs g d policy s op sample ok t) : ∃ v, (Mode.borrow path).load s r.source = .ok (.reference v) := by
+/-- Crossing the first position of a field access requires actually
+    reading the selected value. Every later position until publication
+    holds the corresponding initialized operand. -/
+private theorem Begins.issues {kind : Access} (h : Begins r op (.selected kind path))
+    (width : bounded s.size r.saved = true) (ran : Performs g d policy s op sample ok t) :
+    ∃ v, (Mode.selected kind path).load s r.source = .ok (kind.supply v) := by
   unfold Begins at h
   cases src : r.source <;> cases dst : r.saved <;> simp only [src,dst] at h
-  subst op
-  cases ran with
-  | denied no => cases no
-  | scheduled obs => cases obs
-  | primitive raw =>
-    obtain ⟨v,value,_⟩ := Result.bind_ok raw
-    exact ⟨v,by simp [Mode.load,value]; rfl⟩
+  obtain ⟨v,get,_⟩ := Access.produces h (by simpa [dst,bounded] using width) ran
+  exact ⟨v,by simp [Mode.load,get]; rfl⟩
 
-theorem Available.issues (v : Available r p q (.borrow path)) (width : initial.size = q.decl.slots.length)
+theorem Available.issues {kind : Access} (v : Available r p q (.selected kind path)) (width : initial.size = q.decl.slots.length)
     (visit : Projected p q policy initial pc out events) (live : r.during pc) :
-    ∃ x, content out r.saved = .ok (.reference x) := by
-  obtain empty|⟨h,_⟩ := (show Available r p q (.borrow path) from v)
+    ∃ x, content out r.saved = .ok (kind.supply x) := by
+  obtain empty|⟨h,_⟩ := (show Available r p q (.selected kind path) from v)
   · exact empty.2.elim
   have next {i j : Nat} {s t : Slots} (size : s.size = q.decl.slots.length)
       (edge : Edge p.graph q.decl p.read (emitted p q) policy i s j t) (inside_ : r.during j)
-      (known : r.during i → ∃ x, content s r.saved = .ok (.reference x)) :
-      ∃ x, content t r.saved = .ok (.reference x) := by
+      (known : r.during i → ∃ x, content s r.saved = .ok (kind.supply x)) :
+      ∃ x, content t r.saved = .ok (kind.supply x) := by
     obtain ⟨⟨lo,hi⟩,same⟩ := v.point size edge inside_.1 inside_.2
     rw [inside inside_] at same
     by_cases here : i = r.start
@@ -288,7 +330,7 @@ theorem Available.issues (v : Available r p q (.borrow path)) (width : initial.s
       | act hit ran =>
         rcases h.atPC hit (by split at inside_ <;> first | exact .inl inside_ | exact .inr inside_) with ⟨prev,_⟩|⟨_,begin_⟩
         · exact (Nat.lt_irrefl _ prev.1).elim
-        · obtain ⟨x,get⟩ := begin_.issues ran
+        · obtain ⟨x,get⟩ := begin_.issues (by rw [size]; exact h.2.1) ran
           exact ⟨x,same.trans get⟩
       | jump hit =>
         rcases h.atPC hit inside_ with prev|⟨_,skip⟩
@@ -306,7 +348,7 @@ theorem Available.issues (v : Available r p q (.borrow path)) (width : initial.s
   | localTransfer past ok ran ih => exact next (past.size.trans width) (.insert ok ran) live ih
 
 def Mode.Initialized (mode : Mode) (s : Slots) (src : Arg) :=
-  ∀ path, mode = .borrow path → ∃ v, mode.load s src = .ok (.reference v)
+  ∀ kind path, mode = .selected kind path → ∃ v, mode.load s src = .ok (kind.supply v)
 
 end Lifetime
 end Vive.Compiler.Correspondence.Frame

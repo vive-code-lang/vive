@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Lanes
 import Vive.Compiler.Correspondence.Lexical.Joining
 import Vive.Compiler.Correspondence.Lexical.Propagation
 import Vive.Compiler.Correspondence.Lexical.Pattern
@@ -85,7 +86,18 @@ def comparison (signed : Bool) (r : WordRelation) (x y : UInt64) :=
   if signed then boolWord (SignedWord.holds r (SignedWord.integer x) (SignedWord.integer y))
   else boolWord (r.holds x.toNat y.toNat)
 
+inductive WordForm where
+  | select (op : Core.IR.Cmp)
+  | count (end_ : BitEnd)
+  deriving Repr,DecidableEq,Inhabited
+
+def WordForm.eval : WordForm → Packet → Option Packet
+  | .select op,[a,b,x,y] => some [if op.eval a b then x else y]
+  | .count end_,[x] => some [end_.count x]
+  | _,_ => none
+
 inductive Scalar where
+  | form (op : WordForm) (args : List Scalar)
   | lit (w : UInt64)
   | var (name : Binding)
   | restrict (range : Shape) (arg : Scalar)
@@ -119,6 +131,7 @@ def Scalar.value (vars : Scope) : Scalar → Computation (Option Packet)
     (value vars b).asWord.thenSome fun y => .done (some [comparison signed r x y])
   | .choose test yes no => (value vars test).asWord.thenSome fun x =>
     if x = 1 then value vars yes else value vars no
+  | .form op args => (Scalar.operands vars args).thenSome fun values => .done (op.eval values)
   | .wordOp op a b => (value vars a).asWord.thenSome fun x =>
     (value vars b).asWord.thenSome fun y => .done (some [op.eval x y])
   | .isolated args body => (value vars args).thenSome fun ws => value [(.actuals,ws)] body
@@ -261,6 +274,13 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     return .withVar .subject item (.restrict shape branch)
   | .call op args =>
     match (fn.exprs[op.toSite.key]?).bind (·.call) with
+    | some .lanes =>
+      let some intrinsic := Surface.Lanes.parse? op | throw s!"unknown packed operator '{op.text}'"
+      let values ← args.mapM (read types fn)
+      let lanes ← intrinsic.arguments values.toList (.lit 0) fun
+        | .lit bits => Core.IR.LaneWidth.ofBits? bits.toNat
+        | _ => none
+      return .wordOp (.lanes intrinsic lanes.width) lanes.left lanes.right
     | some (.convert ty) =>
       if arity : args.size = 1 then
         let d ← scalarDomain types fn args[0].site

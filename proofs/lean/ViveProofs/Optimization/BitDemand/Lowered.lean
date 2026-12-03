@@ -12,16 +12,12 @@ open Vive.Core.BitDemand (Footprint)
 open Vive.Core.BitDemand.Flow (Reads Need fits)
 open Renderer.ByteAccess (payload)
 abbrev Choice := ByteLayout → Footprint
-abbrev whole : Reads := fun _ _ => Footprint.full
+export Vive.Core.BitDemand.Flow (whole loadSite)
 
 def adjust (s : Slots) (k : Nat) (f : Footprint) :=
   match s[k]?.join with
   | some (.word x) => s.set! k (some (.word (project f x)))
   | _ => s
-
-def loadSite : Op → Option (Nat × ByteLayout)
-  | .byteLoad dst _ _ l | .octetLoad dst _ _ l => some (dst,l)
-  | _ => none
 
 def publish (pick : Choice) (op : Op) (out : Effect) :=
   if out.ok then

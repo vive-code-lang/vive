@@ -12,7 +12,7 @@ namespace ViveProofs.Inference.Package.Workers
 
 open Vive.Surface Vive.Surface.Elaboration
 
-open Vive.Surface.Package (Scope Interface linkContext linkDeclaration memberName resolvedFn resolvedBody)
+open Vive.Surface.Package (Scope Interface linkContext linkDeclaration linkFunction memberName resolvedFn resolvedBody)
 open ViveProofs.Surface.Rewrite (Block observed observing block_iff bind_ok pure_ok mapM_ok)
 
 abbrev Context := Vive.Surface.Package.Names
@@ -72,6 +72,6 @@ theorem declaration_iff {ctx : Context} (h : Contract d f b) (body : f.body = .s
     linkDeclaration ctx d = .ok out ↔ ∃ ys, Change ctx b stmts ys ∧ rename ctx.owner d f ys = out := by
   have name := resolved_name simple (.inr stored) no
   cases hit : ctx.owner.members[d.name.text]? <;>
-    simp [-bind_pure_comp,linkDeclaration,h.1,h.2.1,stored,hit,body,bind_ok,pure_ok,name,body_iff ctx h body,rename,mapped]
+    simp [-bind_pure_comp,linkDeclaration,linkFunction,h.1,h.2.1,stored,hit,body,bind_ok,pure_ok,name,body_iff ctx h body,rename,mapped]
 
 end ViveProofs.Inference.Package.Workers

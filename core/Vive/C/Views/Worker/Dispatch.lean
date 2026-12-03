@@ -48,14 +48,19 @@ abbrev Resolver := String → Option Callable
 def collect (current : String) : List String → List String
   | [] => [current]
   | line::lines =>
-    if line.startsWith "static inline" then current :: collect line lines
+    if current.endsWith "\n" && line.startsWith "static inline" then current :: collect line lines
     else collect (current ++ "\n" ++ line) lines
 
 def parts (text : String) : List String := Id.run do
-  unless (text.splitOn "\nstatic inline").length > 1 do return [text]
+  unless (text.splitOn "\n\nstatic inline").length > 1 && (Parser.callable text).isNone do return [text]
   let line::lines := text.splitOn "\n" | return []
   let bodies := collect line lines
   if bodies.all (fun s => (Parser.callable s).isSome) then return bodies else return []
+
+/-- A recognized whole function, including a preceding clone attribute,
+    contributes its original text directly to the definition index. -/
+theorem intact (parsed : Parser.callable text = some f) : parts text = [text] := by
+  simp [parts,parsed,Id.run]
 
 def sections (texts : List String) := texts.flatMap parts
 

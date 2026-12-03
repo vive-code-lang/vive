@@ -50,9 +50,7 @@ private theorem checked (ok : prepare p scope methods d names = .ok built) :
   · obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     obtain ⟨⟨b,index⟩,mapped,ok⟩ := Result.bind_ok ok
     obtain ⟨_,found,literals_,table⟩ := lines mapped
-    dsimp only at ok
-    split at ok <;> try contradiction
-    simp only [pure_bind] at ok
+    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     cases Except.ok.inj ok
     exact ⟨⟨rfl,normalized _ (All.append.mpr ⟨literals_,found⟩)⟩,table⟩
   · cases Except.ok.inj ok; exact ⟨.refl d,.empty⟩

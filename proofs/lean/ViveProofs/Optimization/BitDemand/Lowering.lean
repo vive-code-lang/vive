@@ -14,18 +14,9 @@ private def plans (l : Native.Lowering) := Std.HashMap.ofList (l.workerFrames.ma
 
 def policy (l : Native.Lowering) : Reads := selected (plans l)
 
-def identityOf (f : Vive.Core.BitDemand.Footprint) := (f.logical,f.layout,f.offset,f.shift)
-
-private theorem distinct {a b : Vive.Core.BitDemand.Footprint} (eq : identityOf a = identityOf b) : a = b := by
-  cases a; cases b; simp [identityOf] at eq; obtain ⟨rfl,rfl,rfl,rfl⟩ := eq; rfl
-
-def field : Instr → Option ByteLayout
-  | .step op .. => (loadSite op).map Prod.snd
-  | _ => none
-
 abbrev bound (r : Reads) (w : Frame) :=
   ∀ pair ∈ w.proc.code.toList.zipIdx, ∀ l ∈ (field pair.1).toList,
-    identityOf (r w.proc.decl.name pair.2 l) = identityOf (w.bitDemand.read pair.2 l)
+    r w.proc.decl.name pair.2 l = w.bitDemand.read pair.2 l
 
 structure Issued (l : Native.Lowering) (root : String) where
   certificate : Certificate l.graph root (policy l)
@@ -43,7 +34,7 @@ include cert
 
 theorem Issued.same (mem : w ∈ l.workerFrames) (site : w.proc.code[pc]? = some ins) (input : field ins = some layout) :
     policy l w.proc.decl.name pc layout = w.bitDemand.read pc layout :=
-  distinct (cert.workers w mem (ins,pc) (indexed.mpr (by simpa using site)) layout (by simp [input]))
+  cert.workers w mem (ins,pc) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using site)) layout (by simp [input])
 
 theorem Issued.load (mem : w ∈ l.workerFrames) (owner : w.proc ∈ l.graph.procs)
     (site : w.proc.code[pc]? = some (.step (.byteLoad dst src pos layout) y n))

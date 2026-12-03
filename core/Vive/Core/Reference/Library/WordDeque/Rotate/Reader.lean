@@ -44,7 +44,7 @@ private def summary (c : Rotate.Worker p proc q) : Summary (env q (s := s)) p (e
     have eq : decide (enabled x.val) = s := x.property
     rw [eq] at run; exact run,by intro no; contradiction⟩
 
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Bool Unit Bool p where
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Bool Unit Bool p where
   all := [false,true]
   covers := by intro s; cases s <;> decide
   classify := allowed

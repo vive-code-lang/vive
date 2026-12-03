@@ -15,6 +15,7 @@ abbrev Key := Nat × Nat
 inductive Scalar where
   | slot (key : Key)
   | lit (value : UInt64)
+  | add (lhs rhs : Scalar)
   | sub (lhs rhs : Scalar)
   | shr (lhs rhs : Scalar)
   | select (f : IR.Cmp) (lhs rhs yes no : Scalar)
@@ -25,6 +26,7 @@ instance : Coe Key Scalar := ⟨Scalar.slot⟩
 
 def Scalar.shift : Scalar → Scalar
   | .slot (n,i) => .slot (n+1,i)
+  | .add x y => .add x.shift y.shift
   | .sub x y => .sub x.shift y.shift
   | .shr x y => .shr x.shift y.shift
   | .select f u v a b => .select f u.shift v.shift a.shift b.shift
@@ -54,6 +56,7 @@ private def scalar (e : Env) (k : Key) : UInt64 := match value e k with | .word 
 def Scalar.eval (e : Env) : Scalar → UInt64
   | .slot k => scalar e k
   | .lit x => x
+  | .add x y => IR.Bin.add.eval (x.eval e) (y.eval e)
   | .sub x y => IR.Bin.sub.eval (x.eval e) (y.eval e)
   | .shr x y => IR.Bin.shr.eval (x.eval e) (y.eval e)
   | .select f u v a b => if f.eval (u.eval e) (v.eval e) then a.eval e else b.eval e

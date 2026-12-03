@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.TaskGroup.Scheduled.Public.Storage
 import Vive.Core.Reference.Library.TaskGroup.Scheduled.Public.Provider
+import Vive.Core.Reference.Library.TaskGroup.Scheduled.Public.Serial
 
 /-! Retain both the linked library and the plan for its
     hosted public invocation in the source certificate. -/

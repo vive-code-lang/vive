@@ -48,7 +48,7 @@ private def pattern (s : Bool) : Pattern Unit (Payload Unit Unit) where
     #[.word (.ref ()),payload.symbol]
   final := 1
 
-private def cases_ (p : Checked) : Cases Request.spec Bool Unit (Payload Unit Unit) p where
+def cases_ (p : Checked) : Cases Request.spec Bool Unit (Payload Unit Unit) p where
   all := [false,true]
   covers := by intro s; cases s <;> decide
   classify := issued

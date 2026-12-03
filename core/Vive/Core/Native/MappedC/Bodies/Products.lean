@@ -20,7 +20,7 @@ def after (name : String) (r : Row) (m : ProductMove) :=
   else fill (erase r m.object) m.fields
 
 def Ready (s : Schema) (w : Context) (r : Row) (name : String) (m : ProductMove) :=
-  s.arity name = some m.fields.length ∧ w.valid m.object (.product name) ∧
+  m.first = 0 ∧ s.arity name = some m.fields.length ∧ w.valid m.object (.product name) ∧
     if m.pack then ∀ i ∈ m.fields, (i,.word) ∈ r
     else (m.object,.product name) ∈ r ∧ ∀ i ∈ m.fields, w.valid i .word
 
