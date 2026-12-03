@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI
 import ViveProofs.Arithmetic
+import ViveProofs.Codes
 import ViveProofs.Compiler
 import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
@@ -36,6 +37,7 @@ import ViveProofs.Specification.Modules
 import ViveProofs.Surface
 import ViveProofs.Tables
 import ViveProofs.Traversal
+import ViveProofs.Traversal.Scheduled
 import ViveProofs.Turing
 import ViveProofs.Typing
 import ViveProofs.Wire

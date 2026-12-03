@@ -36,7 +36,7 @@ theorem link_eq (ok : Accepted lib) (hints : Hints) : lib.link hints = Helpers.s
     cases hi with
     | true => exact extreme_expected ok.2.2 calls a b
     | false => exact extreme_expected ok.2.1 calls a b
-  change Helpers.mk select _ (fun _ => false) = Helpers.specified
+  change Helpers.mk select _ _ (fun _ => false) = Helpers.specified
   rw [extremeEq,chooseEq]
   rfl
 

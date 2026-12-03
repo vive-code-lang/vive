@@ -130,7 +130,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
         pc := other
       else return ← none
     | .step (.call name _ actuals windows) next _ =>
-      lap ← Helpers.expand effects name lap actuals windows
+      lap ← Helpers.expand effects name lap actuals windows (ambientBinary := true)
       pc := next
     | .step op next _ =>
       lap ← lap.primitive ty op
@@ -162,6 +162,9 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   guard (lap.body.store.isSome || !reductions.isEmpty || !lap.body.tests.isEmpty)
   let body := lap.body
   let bounds := Thunk.mk fun _ => body.upperBounds
+  for term in body.terms do
+    if let .gather view layout index := term then
+      guard (ty view == .bytes && ok index && gatherExtent bounds.get layout index < UInt64.size)
   return ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
     cursors,reductions,writes,[],64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
     body.transfer? counter reductions bounds,rfl⟩

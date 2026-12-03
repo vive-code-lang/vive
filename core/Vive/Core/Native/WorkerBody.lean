@@ -11,7 +11,7 @@ import Vive.Core.Native.LinearByteFold
 import Vive.Core.Native.WorkerPrototype
 import Vive.Core.Native.WorkerSelection
 import Vive.Core.Native.LoopOrdered
-import Vive.Core.Native.LoopLanes
+import Vive.Core.Native.RepeatedLanes
 import Vive.Core.Native.StructuredLoop
 import Vive.Core.Native.LoopAffine
 import Vive.Core.Native.Scan
@@ -254,7 +254,8 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
       | some (.ordered plan) => do
         pure (gate ++ (← LoopOrdered.render e plans mode plan (choice.minimumTrips i)) ++ "\n" ++ original)
       | some (.lanes plan) => do
-        pure (gate ++ Statement.text (LoopLanes.render e plan (choice.minimumTrips i)) ++ "\n" ++ original)
+        let repeated ← RepeatedLanes.render e plan plans mode (choice.minimumTrips i)
+        pure (gate ++ repeated ++ Statement.text (LoopLanes.render e plan (choice.minimumTrips i)) ++ "\n" ++ original)
       | some (.channels plan) => do
         pure (gate ++ ChannelLoop.render e plan ++ "\n" ++ original)
       | some (.affine plan) => do

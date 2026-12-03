@@ -51,6 +51,9 @@ def check():
                             HERE / "conversions.c", "-lm", "-o", exe], check=True)
             subprocess.run([exe], check=True)
         bad = tmp / "bad.vive"
+        bad.write_text(lanes.read_text().replace("LaneProbe(movq, 16)", 'LaneProbe("movq", 16)'))
+        refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
+        assert refused.returncode and b"needs an integer or identifier" in refused.stderr
         bad.write_text(SOURCE.read_text().replace("bswapq %[y]", "bswapq %[absent]"))
         refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
         assert refused.returncode and b"unknown assembly operand 'absent'" in refused.stderr

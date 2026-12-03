@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frontend
-import ViveProofs.Effects.Results
+import ViveProofs.Effects.Agreement
 
 /-! Connecting the effect theorem to Surface's ordinary module-admission path. -/
 namespace ViveProofs.Effects
 open Vive.Surface Vive.Surface.Effects
 
-private def row (f : CheckedFunction) := (f.decl, f.calls, f.effects)
+private def row (f : CheckedFunction) := (bodyView f, f.effects)
 
 /-- The pipeline may annotate resident sites after effect admission.
     It retains the declared bounds, resolved callees and inferred effects. -/
@@ -15,6 +15,19 @@ def Same (initial final : CheckedModule) :=
 
 theorem Same.refl (m : CheckedModule) : Same m m := ⟨rfl,rfl⟩
 theorem Same.trans (h : Same a b) (j : Same b c) : Same a c := ⟨h.1.trans j.1,h.2.trans j.2⟩
+
+theorem Same.member (h : Same a b) (mem : f ∈ b.functions) :
+    ∃ g ∈ a.functions, bodyView g = bodyView f ∧ g.effects = f.effects := by
+  have present : row f ∈ a.functions.map row := by
+    rw [h.2]
+    exact Array.mem_map.mpr ⟨f,mem,rfl⟩
+  obtain ⟨g,seen,eq⟩ := Array.mem_map.mp present
+  exact ⟨g,seen,Prod.mk.inj eq⟩
+
+theorem Same.bodies (h : Same a b) : SameBodies a b := by
+  have eq := congrArg (Array.map Prod.fst) h.2
+  simp only [Array.map_map] at eq
+  exact eq
 
 open Vive.Core.Result (bind_ok)
 
@@ -66,16 +79,12 @@ theorem Admits.function (h : Admits units ext pub out) (found : f ∈ out.functi
       g ∈ m.functions ∧ g.decl = f.decl ∧ g.calls = f.calls ∧
       ("spawn" ∈ f.effects ↔ Required m f.decl.name.text) ∧ Authorized m pub := by
   obtain ⟨env,m,after,made,ok,same⟩ := h
-  have present : row f ∈ after.functions.map row := by
-    rw [same.2]
-    exact Array.mem_map.mpr ⟨f,found,rfl⟩
-  obtain ⟨body,seen,eq⟩ := Array.mem_map.mp present
+  obtain ⟨body,seen,eq,effect⟩ := same.member found
+  obtain ⟨decl,calls⟩ := body_fields eq
   have exact_ := functions ok seen
   obtain ⟨valid,result⟩ := check_success.mp ok
   rw [result] at seen
   obtain ⟨g,member,hg⟩ := Array.mem_map.mp seen
-  obtain ⟨decl,calls,effect⟩ := (show body.decl = f.decl ∧ body.calls = f.calls ∧ body.effects = f.effects by
-    simpa [row] using eq)
   rw [effect,decl] at exact_
   refine ⟨env,m,g,made,member,?_,?_,exact_,valid⟩
   · rw [←decl,←hg]

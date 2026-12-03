@@ -8,6 +8,7 @@ run_cmd
   let path ← IO.FS.realPath "../../core/tests/integration/source_forms/table_rows/data.vive"
   let files ← Vive.Source.load path
   let original ← IO.ofExcept (ViveProofs.Tables.certify files "values")
+  discard <| IO.ofExcept original.emit
   let raw := original.entry.source.raw
   for (index,expected) in [(0,some 257),(4,some 13),(5,none)] do
     unless (← IO.ofExcept (value raw index)) == expected do

@@ -26,12 +26,21 @@ private def prefixClaim (c : Expression.Source) (q : CheckedProc) (marked : Nat)
   return object (fields ++ [("counts", counts)])
 
 private def bodyClaim (c : Expression.Source) (q : CheckedProc) (scope : Scope) : Value :=
-  match Body.certify c q scope with
+  match Invocation.certify c q scope with
   | .error why => ProofReport.unsupportedAt q.decl.name (some q.decl) none why
-  | .ok _ => ProofReport.proved
-    ["Vive.Compiler.Correspondence.Marked.Body.Certificate.execution",
-     "Vive.Compiler.Correspondence.Marked.Body.Certificate.issues",
-     "Vive.Compiler.Correspondence.Marked.Body.Issues.terminal",
+  | .ok cert =>
+    let method := match cert with
+      | .body _ =>
+        ["Vive.Compiler.Correspondence.Marked.Body.Certificate.execution",
+         "Vive.Compiler.Correspondence.Marked.Body.Certificate.issues"]
+      | .counted _ =>
+        ["Vive.Compiler.Correspondence.Marked.Counted.Certificate.execution",
+         "Vive.Compiler.Correspondence.Marked.Counted.Certificate.performs",
+         "Vive.Compiler.Correspondence.Marked.Counted.Performs.observation",
+         "Vive.Compiler.Correspondence.Marked.Counted.Rounds.index",
+         "Vive.Compiler.Correspondence.Marked.Cursor.Advances.decreases"]
+    ProofReport.proved (method ++
+    ["Vive.Compiler.Correspondence.Marked.Body.Issues.terminal",
      "Vive.Compiler.Correspondence.Marked.Body.Evaluates.unique",
      "Vive.Compiler.Correspondence.Marked.Body.Responds.disposition",
      "Vive.Compiler.Correspondence.Marked.Body.fits_exact",
@@ -39,7 +48,7 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) (scope : Scope) 
      "Vive.Compiler.Correspondence.Marked.Body.signedSub_exact",
      "Vive.Compiler.Correspondence.Marked.Domain.signed_range",
      "Vive.Compiler.Correspondence.Marked.Atom.window_value",
-     "Vive.Compiler.Correspondence.Marked.Body.iteration"]
+     "Vive.Compiler.Correspondence.Marked.Body.iteration"])
     ["Direct calls arise from the resolved source in lexical order, with the expected arguments. Their replies determine the branch and the value of each edited owner",
      "A propagation or explicit error starts cleanup with the owners remaining after operand evaluation and transfer",
      "Each remaining marked owner reaches its designated finalizer exactly once in reverse acquisition order. A refusing replace terminal supplies the next error",
@@ -79,7 +88,8 @@ def graphClaim (catalog : Catalog) (named : Selection.Names) (p : Checked) (q : 
       ["Retained, resolved brace definitions and declared provider contracts with the selected helper layouts and active word shapes",
        "Any finite ordinary serial Reference prefix from a selected root with the declared arity. The claim applies at a prepared call or reached worker return"]
   let .object fields := claim | return []
-  let workers := result.workers.map fun w => object [("name",encode w.name),("markedBindings",encode w.bindings)]
+  let workers := result.workers.map fun w => object [("name",encode w.name),("markedBindings",encode w.bindings),
+    ("protocol",encode w.method)]
   return [("markedWorkers",object (fields ++ [("workers",.array workers)]))]
 
 end Vive.Compiler.Correspondence.Marked

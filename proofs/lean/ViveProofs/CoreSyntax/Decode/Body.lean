@@ -42,6 +42,12 @@ theorem decoded (r : Admission.Resolution) (done : r.code = .ok code) : Rows r c
   obtain ⟨_,rfl⟩ := Array.getElem?_eq_some_iff.mp src
   exact (instruction_iff r).mp ins
 
+theorem Rows.at_index (h : Rows r code) {pc : Nat} (source : r.decl.body[pc]? = some line) :
+    ∃ ins, code[pc]? = some ins ∧ Decoded r pc line ins := by
+  obtain ⟨fit,rfl⟩ := Array.getElem?_eq_some_iff.mp source
+  have at_ : pc < code.size := h.length.symm ▸ fit
+  exact ⟨_,Array.getElem?_eq_getElem at_,h.row pc at_⟩
+
 theorem Rows.unique (a : Rows r left) (b : Rows r right) : left = right := by
   apply Array.ext (a.length.trans b.length.symm)
   intro i h k

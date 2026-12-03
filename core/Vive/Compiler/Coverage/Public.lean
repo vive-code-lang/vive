@@ -7,16 +7,29 @@ namespace Vive.Compiler.Coverage
 open Core ProofReport
 open JsonOutput (Value encode)
 
+/-- Public proof queries share one default export and the lowering used
+by the native inventory. The verifier compares the text itself with the
+candidate graph. -/
+structure Products where
+  lowering : Thunk (Result Native.Lowering)
+  external : Thunk (Result C.Export)
+
+def products (input graph : Checked) (root : String) : Products := {
+  lowering := Thunk.mk fun _ => Native.Lowering.prepare graph root "" false (admittedByteLoans := true),
+  external := Thunk.mk fun _ => ({symbol := "vive_entry"} : Rendered.Request).emit input root }
+
 /-- Query concrete public definitions with integer parameters and one
     initially vacant parameter. The reader reports the first gap in
     the chosen worker or the actual exported definition. -/
-def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name) : Option Value := do
+def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name)
+    (units := products input graph q.decl.name) : Option Value := do
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone &&
     d.args.all (·.ty.intDomain?.isSome) && d.args.countP (!·.live) == 1)
   if let some (pc, why) := Native.ScalarC.Workers.outside? q then
     return unsupported graph d.name pc why
-  match Rendered.readExport input graph d.name {symbol := "vive_entry"} types with
+  let optimized := Thunk.mk fun _ => units.lowering.get.map (·.graph)
+  match Rendered.readArtifact graph d.name units.external.get optimized types with
   | .error why => return unsupported graph d.name none why
   | .ok checked =>
     let guarantee := if checked.path.isDirect then

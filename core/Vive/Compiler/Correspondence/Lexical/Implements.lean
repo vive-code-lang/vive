@@ -76,16 +76,17 @@ def check {β} (w : Worker) (knowledge : Knowledge w.proc) (pos : Position) (end
     Result (PLift (Implements w (Destination.of pos).accept (Computation.action f) post minimum)) := do
   let state := ((pos.layout.state w.output).vacancies (w.vacancies pos.pc)).known knowledge pos.pc
   let stops := ends.filterMap (fun d => d.position.map (·.pc))
-  let checked ← search w reify stops w.proc.code.size minimum {vars := pos.layout.terms} (.here pos.pc state)
+  let checked ← search w reify stops w.proc.code.size minimum {vars := pos.layout.terms state.bank} (.here pos.pc state)
   return ⟨by
     intro σ p policy oracle calls meaning ok
     apply Follows.tracks
     rintro vars world x ⟨⟨site,slots,start,rfl⟩,seen⟩
     rw [Destination.of_accept] at start
     obtain ⟨rfl,size,fresh,vacs,loc⟩ := start
-    have initial := seen.known knowledge ((loc.state size fresh).vacancies vacs)
+    have initial : state.Valid (.ofSlots slots) slots w.proc.decl.slots.length :=
+      seen.known knowledge ((loc.state size fresh).vacancies vacs)
     have runs := checked.down σ p policy oracle calls meaning world ok initial
-    simp only [Journal.resume,Replies.values,List.map_nil,Computation.resume,loc.terms] at runs
+    simp only [Journal.resume,Replies.values,List.map_nil,Computation.resume,loc.terms initial.bank] at runs
     apply runs.strengthen
     intro n y b a path out
     obtain ⟨_,_,replay⟩ := Region.Reference.expanded ok.runs path

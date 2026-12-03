@@ -64,6 +64,7 @@ def Syntax.expression (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds) 
   | .read span => s.read span.layout span.view (s.index span (some "lane"))
   | .scalar op => s.scalar (Id.run (op.traverse (pure ∘ s.value plan) (pure ∘ s.value plan)))
   | .extent v => s.extent v
+  | .gather view layout index => s.read layout view (s.value plan index)
   | .magnitude x =>
     let word := s.value plan x
     let neg := s.binary .sub (s.word (.lit 0)) word

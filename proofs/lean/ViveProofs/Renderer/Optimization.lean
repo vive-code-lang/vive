@@ -50,7 +50,8 @@ theorem transfer (chain : Chain p t root symbol unit I) (selected : chain.target
   rw [completed_iff chain.selected, completed_iff selected]
   exact chain.optimization.outcomes (chain.optimization.requires_of chain.selected inputs supply)
 
-private theorem optimized (chain : Chain p t root symbol unit) (inputs : Inputs chain args) :
+/-- Optimization preserves completed public observations in both directions. -/
+theorem completed_optimized_iff (chain : Chain p t root symbol unit) (inputs : Inputs chain args) :
     Completed p chain.original policy args m result final ↔
       Completed chain.target.graph chain.image.proc policy args m result final :=
   transfer chain chain.image.selected inputs
@@ -73,7 +74,7 @@ theorem source_to_c (chain : Chain p t root symbol unit) (inputs : Inputs chain 
     (init : Initial chain addr store args) (done : Completed p chain.original policy args m result final) :
     final = m ∧ ∃ fuel ok dest, runWorker chain.image.definition.text addr fuel store = .returned ok dest ∧
       Represents chain addr result ok dest := by
-  obtain ⟨fuel,out,ran,seen⟩ := (optimized chain inputs).mp done
+  obtain ⟨fuel,out,ran,seen⟩ := (completed_optimized_iff chain inputs).mp done
   obtain ⟨ok,slots,dest,rfl,mem,worker,aligned⟩ :=
     Workers.validated_return chain.image chain.target.checked.typed init.initialized init.distinct init.aligned ran
   exact ⟨mem,fuel,ok,dest,worker,slots,seen,aligned⟩
@@ -88,7 +89,7 @@ theorem c_to_source (chain : Chain p t root symbol unit) (inputs : Inputs chain 
     init.distinct init.initialized init.aligned fuel
   rw [ran] at agreement
   obtain ⟨slots,done,aligned⟩ := agreement
-  exact ⟨_,(optimized chain inputs).mpr ⟨fuel,_,done,rfl⟩,slots,rfl,aligned⟩
+  exact ⟨_,(completed_optimized_iff chain inputs).mpr ⟨fuel,_,done,rfl⟩,slots,rfl,aligned⟩
 
 theorem defined (chain : Chain p t root symbol unit) (init : Initial chain addr store args)
     (policy : RunPolicy) (m : Memory) (fuel : Nat) :
