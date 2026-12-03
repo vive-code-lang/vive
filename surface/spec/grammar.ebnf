@@ -39,9 +39,13 @@ family-member = logical-procedure | logical-provider | "arithmetic", ( "checked"
                     | "signature", CORE-NAME, logical-signature, NEWLINE ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-parameters = CORE-NAME | "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
+(* Brackets delimit a table. Its physical lines contribute NEWLINE,
+   and the first line after the table resumes the header's indentation. *)
 family-rows = "[", [ family-row, { ",", family-row } ], "]"
-            | "[", NEWLINE, [ family-lines | INDENT, family-lines, DEDENT ], "]" ;
-family-lines = family-line-row, { ",", [ NEWLINE ], family-line-row }, [ "," ], NEWLINE ;
+            | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
+family-body-rows = "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
+                 | "[", NEWLINE, family-lines, ",", NEWLINE, "]" ;
+family-lines = family-line-row, { ",", [ NEWLINE ], family-line-row } ;
 family-line-row = family-constant | "(", family-constant, { ",", [ NEWLINE ], family-constant }, ")" ;
 family-row = family-constant | "(", family-constant, { ",", family-constant }, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.
@@ -213,7 +217,7 @@ logical-line = ( "let", logical-group, { ",", logical-group } | parallel-call, [
 logical-control = ( "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else" | "while", logical-condition
                     | "for", CORE-NAME, "in", logical-value
-                    | "static", "for", family-parameters, "in", family-rows
+                    | "static", "for", family-parameters, "in", family-body-rows
                     | "static", "for", CORE-NAME, "in", code-name
                     | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
