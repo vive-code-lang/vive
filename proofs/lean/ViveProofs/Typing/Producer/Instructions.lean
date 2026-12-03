@@ -6,15 +6,15 @@ import ViveProofs.Typing.Producer.CallReads
     declarations, instructions and allocation metadata. -/
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
-open Check.Flow.AccessFacts (simple Guarded)
+open Check.Flow.AccessFacts (standard Guarded)
 open Vacancies (PrincipalFacts)
 
-def Readable (d : Proc) (op : Op) := simple op || match op with
+def Readable (d : Proc) (op : Op) := standard op || match op with
   | .call .. => decide (Unrooted d) && d.childWindows.isEmpty
   | _ => false
 
 private theorem modes (op_ : Readable d op) :
-    simple op ∨ ∃ n ts args ws, op = .call n ts args ws ∧ Unrooted d ∧ d.childWindows = [] := by
+    standard op ∨ ∃ n ts args ws, op = .call n ts args ws ∧ Unrooted d ∧ d.childWindows = [] := by
   rcases Bool.or_eq_true_iff.mp op_ with one | call
   · exact .inl one
   split at call <;> try contradiction
@@ -35,14 +35,14 @@ def Inspectable (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
 
 instance : Decidable (Inspectable p q plan) := by unfold Inspectable; infer_instance
 
-private theorem simple_primitive (one : simple op) : primitive op := by
+private theorem standard_primitive (one : standard op) : primitive op := by
   unfold primitive
   split <;> first | contradiction | rfl
 
-private theorem LinkedBody.unrooted (h : LinkedBody q) (one : simple op) {pc : Nat}
+private theorem LinkedBody.unrooted (h : LinkedBody q) (one : standard op) {pc : Nat}
     (fetch : q.code[pc]? = some (.step op y n)) : Unrooted q.decl := by
   have op_ := h.2.2 _ _ _ _ fetch
-  simp only [linkedOp,simple_primitive one,Bool.not_true,Bool.false_or,Bool.and_eq_true,decide_eq_true_eq] at op_
+  simp only [linkedOp,standard_primitive one,Bool.not_true,Bool.false_or,Bool.and_eq_true,decide_eq_true_eq] at op_
   exact op_.1.1
 
 def LocalAt (g : Env) (q : CheckedProc) (labels : Flow.AtPC) :=
@@ -77,7 +77,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   rw [roots.retired]
   have sep := made.separates tracking places legal.1 checked
   rcases mode with simple_ | ⟨name,ts,args,windows,rfl,_,none_⟩
-  · exact Check.Flow.AccessFacts.reads ran simple_ roots.locals (made.reuse legal) legal.1 made.ty types guards sep
+  · exact Check.Flow.AccessFacts.standard_reads ran simple_ (made.unplaced places) roots.locals (made.reuse legal) legal.1 made.ty types guards sep
   exact links.call_reads made roots none_ legal types guards sep ran
 
 def LocallyTyped (g : Env) (q : CheckedProc) := ∃ a, Reports g q a ∧ LocalAt g q a
