@@ -337,7 +337,7 @@ theorem executionReports_no_sourceProgram (graph : Checked) (name : String)
     first
     | rfl
     | apply missing_map; first | decide | split <;> decide
-    | simp only [retainedLocators,octetLoans,byteOrigins,byteReports,interleavings,Id.run,Bind.bind]
+    | simp only [retainedLocators,octetLoans,byteOrigins,objectEncoding,byteReports,interleavings,Id.run,Bind.bind]
       repeat' first | rfl | split
 
 end Vive.Compiler.Coverage
