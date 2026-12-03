@@ -1,53 +1,31 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Rendered.Export
-import ViveProofs.Renderer.Views.Runtime
+import ViveProofs.Renderer.Views.Access
 
-/-! # Public C byte-view preflight
+/-! # Byte views in emitted C
 
-    Run the production exporter with the requested symbol, result mode,
-    optimizer and placement. Read its complete public function. The
-    signature binds each pointer/size pair to its worker descriptor and
-    checks the result arguments and publication in declaration order.
-    For a flat 64-bit address space, `Emission.linked` identifies
-    every accepted combination of input and result addresses using
-    the four helper bodies parsed from the supplied runtime header.
-    The proof includes clang's aligned-pointer shortcut for any
-    constant-detection hint. `Emission.admits` is the same property
-    expressed through the helper equations. A writable byte belongs to a single declared
-    range. Read-only views can overlap, and empty views can be null.
+    `certify` reads the preflight of a public function, including direct
+    and cached range guards. [Helper linkage](Views/Preflight.lean)
+    identifies the exact mathematical address and overlap conditions.
 
-    The theorem concerns preflight. Executing a worker requires the
-    caller's objects to be alive and backed by their declared storage. -/
-namespace ViveProofs.Renderer.Views
-open Vive.Core Vive.Compiler.Rendered
-open Vive.C.Views
+    `inspect` additionally follows the actual call to its mixed word
+    and byte worker. The supported body has scalar arithmetic, branches,
+    length reads and fully guarded u8 loads and stores. A typed image
+    matches every Reference fuel budget and returns its exact heap and
+    every live slot. The pointer model shares allocation objects across
+    views, so overlapping reads observe prior stores. An empty view can
+    carry a null pointer. [Worker proof](Views/Typed.lean)
 
-abbrev byValue (r : Request) := r.options.valueRoots.contains r.symbol
+    `Artifact.source_to_c` and `Artifact.c_to_source` transfer a
+    completed invocation in either direction between the original
+    graph and the parsed C worker. The optimizer can change its
+    instruction count. Inputs relate the logical frame to the actual
+    scalar values and array-backed byte descriptors.
 
-structure Emission (r : Request) (source : Checked) (root : String) where
-  product : Vive.C.Export
-  generated : r.emit source root = .ok product
-  original : CheckedProc
-  selected : source.findProc? root = some original
-  header : Native.ViewC.Public original r.symbol (byValue r) product
-
-def certify (r : Request) (source : Checked) (root : String) : Result (Emission r source root) := do
-  match selected : source.findProc? root with
-  | none => throw "missing public declaration"
-  | some q =>
-    match made : r.emit source root with
-    | .error why => throw why
-    | .ok product => return ⟨product,made,q,selected,← Native.ViewC.inspect q r.symbol (byValue r) product⟩
-
-theorem Emission.admits (e : Emission r source root) (actual : Addresses) :
-    Native.ViewC.preflight e.product actual = some true ↔
-      ∃ rs, Native.ViewC.footprints e.original (byValue r) = some rs ∧ Admitted actual rs :=
-  e.header.admits actual
-
-theorem Emission.linked {header : String} (e : Emission r source root) (runtime : Vive.C.Views.Runtime.Checked clang header)
-    (h : Vive.C.Scalar.Helpers) (actual : Addresses) :
-    Runtime.preflight e.product clang header h actual = some true ↔
-      ∃ rs, Native.ViewC.footprints e.original (byValue r) = some rs ∧ Admitted actual rs :=
-  Runtime.admits e.header runtime h actual
-
-end ViveProofs.Renderer.Views
+    [Public ABI](Views/ABI.lean) follows the parsed guards and
+    worker through return. Source and C admit the same completed
+    observations, accounting for publication into each word result
+    object or into a returned structure. A refusal retains the
+    worker's final byte heap and the caller's old word results.
+    [Provider contracts](Views/Access.lean) identify the length,
+    load, store and write-then-refuse effects of the supplied
+    mutable-byte library for arbitrary admitted inputs. -/

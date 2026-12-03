@@ -1,65 +1,62 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Borrowed.Members
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Congruence
 
-/-! Each offered call may have a lower and an upper source contract.
-    The upper contract accounts for every actual callee execution.
-    The lower contract provides a callee for a requested source run.
-    Both use the same primitive operations on the current byte memory. -/
+/-! A source behavior bounds the permitted executions of the named
+    members. Other local procedures can be unfolded. Once every
+    member realizes the behavior, calls in a verified body agree
+    with the corresponding source requests in both directions. -/
 namespace Vive.Compiler.Correspondence.Lexical.Borrowed
 open Core Core.Reference Region.Reference
 
-private def Offered (b : Family) (d : Definition) (ctx : Roots) (oracle : Provider.Oracle σ) (calls : Contract σ) :
-    Responses σ := fun e a z =>
-  ∃ sig args, b.imports d e.request = some sig ∧ sig.params.provide ctx e.request e.args = some args ∧ ∃ slots,
-    Invoked b.graph oracle calls sig.symbol (callArgs args sig.result.width) a (.returned e.answer.isSome slots) z ∧
-      output sig args e.answer slots
+def Family.bounded (b : Family) (policy : RunPolicy) (oracle : Provider.Oracle σ) (behavior : Behavior) :=
+  Nested.closed b.graph policy oracle (b.restrict behavior)
 
-private theorem Offered.use {b : Family} (h : Offered b d ctx oracle calls e a z)
-    (imp : b.imports d e.request = some sig) (src : sig.params.provide ctx e.request e.args = some args) :
-    ∃ slots, Invoked b.graph oracle calls sig.symbol (callArgs args sig.result.width) a (.returned e.answer.isSome slots) z ∧
-      output sig args e.answer slots := by
-  obtain ⟨_,_,member,inputs,ran⟩ := h
-  cases Option.some.inj (member.symm.trans imp)
-  cases Option.some.inj (inputs.symm.trans src)
-  exact ran
+theorem Family.bounded_mono {b : Family} (h : includes r s) :
+    entails (b.bounded policy oracle r) (b.bounded policy oracle s) := by
+  intro f m a ret out z x
+  exact Nested.mono (Family.restrict_mono h) x
 
-def Family.accepts (b : Family) (d : Definition) (ctx : Roots) (oracle : Provider.Oracle σ)
-    (calls : Contract σ) (r : Behavior) : Responses σ := fun e a z =>
-  keepHost (b.program.reply r d ctx) e a z ∨
-    (keepHost (b.program.reply b.program.produces d ctx) e a z ∧ Offered b d ctx oracle calls e a z)
+theorem Family.transparent {b : Family} : Routes.Transparent b.routes b.graph policy oracle (b.bounded policy oracle r) := by
+  apply Routes.transparent Nested.decompose
+  intro f m a ret s z fresh call
+  refine Nested.compose ?_ call
+  rintro key v xs _ rfl
+  apply False.elim
+  apply fresh
+  change v.proc.decl.name ∈ b.members.map b.symbol
+  rw [Routes.memberName v.selected]
+  exact List.mem_map.mpr ⟨_,v.listed,rfl⟩
 
-theorem Family.estimates {b : Family} (h : includes r b.program.produces) :
-    Region.Refines (b.accepts d ctx oracle calls r) (keepHost (b.program.reply b.program.produces d ctx)) := by
-  rintro _ _ _ (src|⟨src,_⟩)
-  · exact ⟨Program.forward h src.1,src.2⟩
-  · exact src
-
-theorem Family.Closed.agree {b : Family} (ok : b.Closed) (runs : entails calls (actual b.graph policy oracle))
-    (routes : Routes.Transparent b.routes b.graph policy oracle calls)
-    (upper : entails calls b.correct) (lower : b.offers calls r) :
-    Agreement (b.imports d) b.graph policy oracle calls (b.accepts d ctx oracle calls r) ctx where
+theorem Family.Closed.agree {b : Family} (ok : b.Closed) (permit : b.program.agrees policy)
+    (equiv : congruent r) (lower : b.offers (b.bounded policy oracle r) r) :
+    Agreement (b.imports d) b.graph policy oracle (b.bounded policy oracle r) (keepHost (b.program.reply r d ctx)) ctx where
   exits := fun imp ran => by
     obtain ⟨_,_,_,_,_,_,rfl⟩ := ok.imported imp
-    exact Routes.returned runs ran
-  routes := fun imp => by
-    obtain ⟨_,_,_,_,_,_,rfl⟩ := ok.imported imp
-    exact routes
-  runs := runs
+    exact Routes.returned Nested.runs ran
+  routes := b.transparent
+  runs := Nested.runs
+  launch := by
+    intro _ g n v a z
+    change b.program.grant = _ at permit
+    cases a; cases z
+    simp [keepHost,Program.reply,permit,and_assoc]
   access := by
     intro name op v args a z value held
-    simp [Family.accepts,keepHost,Program.reply,held,Offered,Family.imports]
+    simp [keepHost,Program.reply,held]
   produce := by
-    rintro key sig ws args ⟨mem,host⟩ value ⟨final,last⟩ imp prep (⟨src,same⟩|⟨_,seen⟩)
-    · change last = host at same; subst last
-      obtain ⟨n,ls,k,rfl,found,m,rfl⟩ := ok.imported imp
-      obtain ⟨slots,run,out⟩ := lower m (host := host) ((m.reply found prep).mp src)
-      exact ⟨slots,.internal m.selected m.internal run,out⟩
-    · exact seen.use imp prep
+    rintro key sig ws logical args ⟨mem,host⟩ value ⟨final,last⟩ imp prep sameArgs ⟨src,same⟩
+    change last = host at same
+    subst last
+    obtain ⟨n,ls,k,rfl,found,m,rfl⟩ := ok.imported imp
+    obtain ⟨slots,run,out⟩ := lower m (host := host) (equiv sameArgs ((m.reply found prep).mp src))
+    exact ⟨slots,.internal m.selected m.internal run,out⟩
   observe := by
-    intro key sig ws args a stop z imp prep ran
+    intro key sig ws logical args a stop z imp prep sameArgs ran
     obtain ⟨n,ls,k,rfl,found,m,rfl⟩ := ok.imported imp
     obtain ⟨_,_,seen⟩ := Formals.provided prep
-    obtain ⟨value,slots,src,same,rfl,out⟩ := m.invoked upper (Option.isSome_iff_exists.mpr ⟨_,seen⟩) ran
-    exact ⟨value,slots,.inr ⟨⟨(m.reply found prep).mpr src,same⟩,m.profile,args,imp,prep,slots,ran,out⟩,rfl,out⟩
+    obtain ⟨_,same,_⟩ := sameArgs.formals seen
+    obtain ⟨value,slots,src,same,rfl,out⟩ := m.invoked Nested.holds (Option.isSome_iff_exists.mpr ⟨_,same⟩) ran
+    exact ⟨value,slots,⟨(m.reply found prep).mpr (equiv sameArgs.symm src),same⟩,rfl,out⟩
 
 end Vive.Compiler.Correspondence.Lexical.Borrowed

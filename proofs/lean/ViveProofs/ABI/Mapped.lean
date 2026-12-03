@@ -59,12 +59,17 @@ def certifyFiles (files : Vive.Source.Files) (spec name symbol : String) (style 
   let ⟨binding,parsed⟩ ← Inputs.get (Binding.parse spec)
   return ⟨input,built,binding,parsed,← certify input name (request symbol style binding)⟩
 
-def run (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang : Bool)
-    (hints : Vive.C.Scalar.Helpers) (heap : Heap) (worker : Worker) (caller : Store) : Option TupleResult := do
+def parse (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang : Bool)
+    (hints : Vive.C.Scalar.Helpers) : Option (Wrapper × Vive.C.Views.Helpers) := do
   let text ← product.unit.definitions.getLast?
   let wrap ← Vive.C.Mapped.Parser.parse inputs text
   let runtime ← Vive.C.Views.Runtime.Parser.library clang header
-  return wrap.run (runtime.link hints) heap worker caller
+  return (wrap,runtime.link hints)
+
+def run (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang : Bool)
+    (hints : Vive.C.Scalar.Helpers) (heap : Heap) (worker : Worker) (caller : Store) : Option TupleResult := do
+  let (wrap,rt) ← parse product inputs header clang hints
+  return wrap.run rt heap worker caller
 
 namespace Export
 variable (c : Export input name req)
@@ -82,9 +87,12 @@ theorem definition : req.emit input name = .ok c.product ∧ Exports.Occurs c.re
 variable (runtime : Vive.C.Views.Runtime.Checked clang header) (hints : Vive.C.Scalar.Helpers)
 include runtime hints
 
+theorem parsed : parse c.product c.image.args header clang hints = some (c.wrapper,runtime.library.link hints) := by
+  simp [parse,c.result.last,image,wrapper,c.result.image.parsed,runtime.parsed]
+
 private theorem linked : run c.product c.image.args header clang hints heap worker caller =
     some (c.wrapper.run (runtime.library.link hints) heap worker caller) := by
-  simp [run,c.result.last,image,wrapper,c.result.image.parsed,runtime.parsed]
+  simp [run,c.parsed runtime hints]
 
 variable (typed : c.loans.Sized heap)
 include typed

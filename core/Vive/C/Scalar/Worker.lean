@@ -39,26 +39,34 @@ structure Declarations (V : Type) where
 
 private def scalarDecls : Declarations Variable := ⟨boolSignature .restricted,localDecls,Variable.name⟩
 
-private def definition? (decls : Declarations V) (contents : Tokens → Option (List (String × B)))
+abbrev Contents (B V : Type) := List V × List (String × B)
+
+private def definition? (decls : Declarations V) (contents : List V → Tokens → Option (Contents B V))
     (ts : Tokens) : Option (Worker B V) := do
   let .name "static" :: .name "inline" :: ts := ts | none
   let (name,args,.symbol "{" :: rest) ← decls.signature ts | none
   let (vars,rest) := decls.locals rest
   let (first,rest) ← jump rest
-  let body ← contents rest
-  return ⟨name,args,vars,first,body,[]⟩
+  let (scope,body) ← contents (args ++ vars) rest
+  return ⟨name,args,vars ++ scope,first,body,[]⟩
 
 private def declared (ts : Tokens) (w : Worker B V) :=
   {w with helpers := WordHelper.references ts}
 
-private def readFunction (decls : Declarations V) (entries : Tokens → Option (List (String × B)))
+private def readFunction (decls : Declarations V) (entries : List V → Tokens → Option (Contents B V))
     (text : String) (expand : Tokens → Tokens := id) : Option (Worker B V) :=
   let w := (Lexer.functionTokens text).bind fun ts => (definition? decls entries (expand ts)).map (declared ts)
   w.filter fun worker => decide ((worker.vars.map decls.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
 
+/-- The statement grammar can resolve identifiers in the original
+    parameter and local declaration order. -/
+def parseWorkerIn (decls : Declarations V) (readBlock : List V → Tokens → Option (B × Tokens))
+    (text : String) (expand : Tokens → Tokens := id) : Option (Worker B V) :=
+  readFunction decls (fun vars ts => (blocks (readBlock vars) ts.length ts).map ([],·)) text expand
+
 def parseWorkerAs (decls : Declarations V) (readBlock : Tokens → Option (B × Tokens))
     (text : String) (expand : Tokens → Tokens := id) : Option (Worker B V) :=
-  readFunction decls (fun ts => blocks readBlock ts.length ts) text expand
+  parseWorkerIn decls (fun _ => readBlock) text expand
 
 /-- Parse the complete definition, including its signature, prologue
     and labels. The ordinary scalar profile has one fallthrough-free
@@ -98,7 +106,7 @@ private def flow : Nat → List String → Tokens → Option (List (String × Bl
 
 /-- Read the physical C labels and transfers, including infinite loops. -/
 def parsePhysical (text : String) : Option Worker :=
-  readFunction scalarDecls (fun ts => flow ts.length [] ts) text
+  readFunction scalarDecls (fun _ ts => (flow ts.length [] ts).map ([],·)) text
 
 /-- Project the physical graph to labels used by the source certificate.
     If projection fails, `Control.choose` selects the original graph. -/
@@ -115,6 +123,10 @@ private theorem references (read : readFunction decls entries text expand = some
   obtain ⟨ts,hit,got⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp read).1
   obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp got
   exact ⟨ts,hit,rfl⟩
+
+theorem helper_referencesIn (read : parseWorkerIn decls readBlock text expand = some w) :
+    ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts :=
+  references read
 
 theorem helper_referencesWith (read : parseWorkerWith readBlock text expand = some w) :
     ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts :=

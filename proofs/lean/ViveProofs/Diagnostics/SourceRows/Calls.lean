@@ -21,6 +21,7 @@ local macro "complete " parent:term : tactic => `(tactic|
       | assumption
       | exact True.intro
       | apply And.intro
+      | apply CallsOnly.insert
       | exact Source.new $parent ⟨rfl,by simp [Line.words,Vive.Source.Instruction.words]⟩)
 
 /-- All three target spellings enter the same argument elaborator.
@@ -63,7 +64,7 @@ theorem call (parent : Source d site) (ready : Ready d b)
   obtain ⟨types,_,rest⟩ := Result.bind_ok rest
   obtain ⟨⟨actuals,secondB,loans,drops,targets⟩,second,rest⟩ := Result.bind_ok rest
   have carried := loop (fun v => Ready d v.2.1 ∧ All (Source d) v.2.2.2.1) second ⟨initial,All.empty⟩ (by
-    rintro ⟨⟨operand,formal⟩,pos⟩ _ ⟨as_,work,stored,ds,ns⟩ ⟨⟨pre,rows,lit⟩,saved⟩
+    rintro ⟨⟨operand,formal⟩,pos⟩ _ ⟨as_,work,stored,ds,ns⟩ ⟨⟨pre,rows,lit,table⟩,saved⟩
     unfold Result.Ensures
     intro out ok
     dsimp only at ok
@@ -82,8 +83,9 @@ theorem call (parent : Source d site) (ready : Ready d b)
       | obtain ⟨_,_,ok⟩ := Result.bind_ok ok
       | split at ok
       | contradiction)
-  obtain ⟨op,_,done⟩ := Result.bind_ok rest
-  obtain ⟨pre,rows,lit⟩ := final
+  obtain ⟨op,selected,done⟩ := Result.bind_ok rest
+  have invoked := resolvedCall selected
+  obtain ⟨pre,rows,lit,table⟩ := final
   have saved : All (Source d) drops := carried.2
   dsimp only at done
   repeat' first

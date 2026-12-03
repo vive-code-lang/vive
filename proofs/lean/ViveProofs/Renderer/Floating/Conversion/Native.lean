@@ -25,7 +25,7 @@ open Arithmetic.Conversion
 open Vive.Compiler.RenderedFloating (Chain)
 open Vive.Compiler.Optimization (observed)
 open ViveProofs.Renderer.Floating.Flow (observe Here)
-open ViveProofs.Renderer.Floating.Flow.Optimized (source_to_native Target)
+open ViveProofs.Renderer.Floating.Flow.Optimized (source_to_native Target observation)
 open Vive.C.Floating (Platform)
 
 structure Certificate (files : Vive.Source.Files) (name : String) (spec : Schema) where
@@ -39,14 +39,6 @@ def certify (files : Vive.Source.Files) (name : String) (spec : Schema) : Result
   return ⟨worker, proof.down⟩
 
 abbrev Certificate.compiled (cert : Certificate files name spec) := cert.worker.issued
-
-private theorem observation {i : Nat} (inside : i < count)
-    (same : observed count (.returned a s) = observed count (.returned b t)) : a = b ∧ s[i]! = t[i]! := by
-  obtain ⟨ok, slots⟩ := Prod.mk.inj (Option.some.inj same)
-  have eq := congrArg (fun xs : List (Option Value) => xs[i]?) slots
-  have hit : (List.range count)[i]? = some i := by simp [inside]
-  simp only [List.getElem?_map, hit, Option.map_some, Option.some.injEq] at eq
-  exact ⟨ok, Option.some.inj eq⟩
 
 /-- Corresponding source and C observations at a public conversion's
     result slot. Both executions terminate and agree on refusal. -/

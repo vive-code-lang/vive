@@ -51,7 +51,14 @@ private theorem shr32 (read : Amount get x a) (fit : Fits a)
   rw [if_pos (by omega)]
   simp [IR.Bin.eval,k,UInt64.toNat_shiftRight,UInt64.toNat_mod,Int.natCast_shiftRight]
 
-private theorem literal (read : Amount get x a) (fit : Fits a) (b : UInt64) :
+theorem bounded_shift (left : Amount get x a) (right : Amount get y b)
+    (fit : Fits a) (dist : b.toNat < 32) :
+    Eval get (.binary .shr (small x) (small y)) .u32 ((IR.Bin.shr.eval a b).toNat) := by
+  apply shr32 (t := .u32) left fit (by omega)
+  rw [Nat.mod_eq_of_lt (by omega)]
+  exact cast32 right (by unfold Fits; omega)
+
+theorem literal (read : Amount get x a) (fit : Fits a) (b : UInt64) :
     ∃ t, Eval get (shift32 x b) t ((IR.Bin.shr.eval a b).toNat) := by
   unfold shift32
   dsimp only
@@ -132,9 +139,8 @@ theorem narrow_eval_of (upper : Bounded plan pc slots) (args : Operands homes ge
       obtain ⟨_,lhs,c⟩ := Option.bind_eq_some.mp c
       obtain ⟨_,rhs,eq⟩ := Option.bind_eq_some.mp c
       cases eq
-      refine ⟨.u32, shr32 (t := .u32) (args _ (.head _) lhs got) (below upper ha got) (by omega) ?_⟩
-      rw [Nat.mod_eq_of_lt (by omega)]
-      exact cast32 (args _ (.tail _ (.head _)) rhs read) (by unfold Fits; omega)
+      exact ⟨.u32,bounded_shift (args _ (.head _) lhs got) (args _ (.tail _ (.head _)) rhs read)
+        (below upper ha got) smallCount⟩
   | select op x y t n =>
     obtain ⟨_,a,got⟩ := Result.bind_ok found
     obtain ⟨_,b,got⟩ := Result.bind_ok got
@@ -155,7 +161,7 @@ theorem narrow_eval_of (upper : Bounded plan pc slots) (args : Operands homes ge
     · exact args _ (by simp [Formula.args]) ht u
     · exact args _ (by simp [Formula.args]) hn v
 
-private theorem small_mask (bound : LowWord.smallMask arg) (read : readArg slots arg = .ok value_) :
+theorem small_mask (bound : LowWord.smallMask arg) (read : readArg slots arg = .ok value_) :
     value_.toNat < 2^32 := by
   cases arg with
   | reg => contradiction

@@ -1,0 +1,53 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Adapter
+import Vive.C.Floating.Worker
+
+/-!
+# Public C adapters for mixed IEEE and word workers
+
+A strict public entry first calls the thread-control admission
+helper. Its refusal precedes every worker instruction. The ordinary
+scalar adapter parser then resolves the staged result, positional
+arguments and publication on a true worker return. Its call setup
+and result-pointer semantics apply to the mixed worker as well.
+The admitted flag represents the result of the runtime helper.
+-/
+
+namespace Vive.C.Floating
+
+open Scalar (Tokens Address Store Exit Status)
+
+structure Adapter where
+  strict : Bool
+  call : Scalar.Adapter
+  deriving Repr, DecidableEq
+
+private def Parser.admission : Tokens → Bool × Tokens
+  | .name "if" :: .symbol "(" :: .symbol "!" :: .name "vv_ieee_admitted" ::
+      .symbol "(" :: .symbol ")" :: .symbol ")" :: .name "return" :: .name "false" :: .symbol ";" :: rest =>
+    (true, rest)
+  | rest => (false, rest)
+
+def Parser.parseAdapter (text : String) : Option Adapter := do
+  let (name, params, start) ← Scalar.Parser.adapterStart text
+  let (strict, body) := admission start
+  if strict then guard (name != "vv_ieee_admitted" && !params.any (·.name == "vv_ieee_admitted"))
+  return ⟨strict, ← Scalar.Parser.adapterBody name params body⟩
+
+def Adapter.permits (a : Adapter) (control : Bool) := !a.strict || control
+
+def Adapter.invoke (a : Adapter) (w : Worker) (control : Bool) (platform : Platform) (xs : List Int)
+    (dst : Nat) (caller : Store) (fuel : Nat) : Status :=
+  if a.permits control then
+    match a.call.start w xs caller with
+    | .error result => result
+    | .ok initial => a.call.finish dst caller (w.run platform w.address fuel ⟨w.entry, initial⟩)
+  else .returned false caller
+
+def runExport (wrapper worker : String) (control : Bool) (platform : Platform) (xs : List Int)
+    (dst : Nat) (caller : Store) (fuel : Nat) : Status :=
+  match Parser.parseAdapter wrapper, Parser.parseWorker worker with
+  | some a, some w => a.invoke w control platform xs dst caller fuel
+  | _, _ => .undefined
+
+end Vive.C.Floating

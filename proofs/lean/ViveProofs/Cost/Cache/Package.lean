@@ -46,7 +46,7 @@ private theorem depends_eq {rs ts : List Row} (h : rs.map report = ts.map report
 /-- The production package result agrees with a fresh build. The
     equality covers declaration resolution, admission, refinement and publication
     failures, the complete typed image and its dependency report. -/
-theorem reproducible (h : History r prev) (f : Refine) :
+theorem replay (h : Eligible r prev) (f : Refine) :
     (r.produce prev f).map result = (r.produce [] f).map result := by
   unfold Request.produce admit
   apply common
@@ -63,7 +63,7 @@ theorem reproducible (h : History r prev) (f : Refine) :
     rfl
   dsimp only
   rw [returned,returned,map_bind,map_bind]
-  apply follow (h.snapshot context_ f)
+  apply follow (snapshot (h.valid context_) f)
   rintro ⟨checked_,req,rs,slices⟩ ⟨_,_,ts,_⟩ eq
   simp only [unmarked,Snapshot.mk.injEq] at eq
   obtain ⟨rfl,rfl,same,rfl⟩ := eq
@@ -78,6 +78,10 @@ theorem reproducible (h : History r prev) (f : Refine) :
   have refs := depends_eq same
   unfold depends at refs
   simp only [pure,Except.pure,Except.map,result,refs]
+
+theorem reproducible (h : History r prev) (f : Refine) :
+    (r.produce prev f).map result = (r.produce [] f).map result :=
+  replay h.eligible f
 
 theorem builds (a : History r xs) (b : History r ys) (f : Refine) :
     (r.produce xs f).map result = (r.produce ys f).map result :=

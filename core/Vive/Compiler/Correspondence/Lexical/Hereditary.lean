@@ -37,6 +37,10 @@ theorem runs : entails (closed p policy oracle property) (actual p policy oracle
 theorem holds : entails (closed p policy oracle property) property := by
   rintro _ _ _ _ _ _ ⟨_,h,_,ok,_⟩; exact ok h
 
+theorem mono (imp : entails property more) : entails (closed p policy oracle property) (closed p policy oracle more) := by
+  rintro _ _ _ _ _ _ ⟨r,h,ran,ok,next⟩
+  exact ⟨r,h,ran,fun x => imp (ok x),next⟩
+
 theorem decompose : entails (closed p policy oracle property) (Activated p policy oracle (closed p policy oracle property)) := by
   rintro _ _ _ _ _ _ ⟨r,h,ran,ok,body⟩
   exact lifts (fun r' => ⟨r,r',ran,ok,body⟩) (body h)

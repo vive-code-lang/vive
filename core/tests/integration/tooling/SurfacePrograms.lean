@@ -192,6 +192,29 @@ pub run(edit data:Bytes,a:Index,b:Index)->Result[Index,Failure] !{spawn} {
     if (Tasks.Prefix.certify (other.concrete named) g "run").isOk then
       throw (IO.userError "accepted different launch windows or captured values")
 
+private def snapshots : IO Unit := do
+  let source := "module snap;
+domain Index = 0..127;
+domain Failure = 0..0;
+worker(view a:Bytes,n:Index)->Index { return Index(a[n]); }
+pub run(view a:Bytes,view b:Bytes,n:Index)->Result[Index,Failure] !{spawn} {
+  scope jobs {
+    x := (spawn jobs { return worker(b,n); })?;
+    y := (spawn jobs { return worker(b,1); })?;
+    z := worker(b,n);
+    return Ok((await x)+(await y)+z);
+  }
+}"
+  let (files,p) ← unit source
+  let (g,named) ← IO.ofExcept (p.prepareRoots "run")
+  let check := fun files => match fileCatalog files p "run" with
+    | .ok (some (.value c)) => (Tasks.Ordinary.certify (c.concrete named) g "run").map (fun _ => ())
+    | _ => .error "missing task scope"
+  IO.ofExcept (check files)
+  for edit in [source.replace "worker(b," "worker(a,",source.replace "worker(b,1)" "worker(b,2)"] do
+    let (changed,_) ← unit edit
+    if (check changed).isOk then throw (IO.userError "accepted changed task captures")
+
 private def scheduling : IO Unit := do
   let (files,p) ← unit providerJoin
   let root := "joined"
@@ -297,6 +320,19 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
+  let family := "codes Kind
+  Red
+end
+fn copy x:word -> y:word = x
+fn probe() -> out:word
+  static for k in Kind
+    invoke copy 7 out ?
+  return out"
+  for header in ["k, in Kind","k in [Kind::+]"] do
+    if (Source.parse (family.replace "k in Kind" header)).isOk then
+      throw (IO.userError s!"accepted invalid static family header 'for {header}'")
+  let (members,program) ← unit family
+  framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace ns # local calls
 arithmetic wrapping # increment modulo the word width
 fn increment(val x:word) -> y:word
@@ -598,5 +634,6 @@ def main : IO Unit := do
   forwarding
   scheduling
   partitions
+  snapshots
   skippedCleanup
   IO.println "Mixed controls, scalar and host reads, windows, specialized layouts and numeric packages passed."

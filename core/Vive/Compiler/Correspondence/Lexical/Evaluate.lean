@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Replay
+import Vive.Compiler.Correspondence.Lexical.ReplayTasks
 import Vive.Compiler.Correspondence.Lexical.Signed
 
 /-! Evaluate the lexical tree with symbolic inputs. A successful derivation
@@ -131,6 +131,8 @@ def Scalar.symbolicValue (f : Facts) (vars : Scope Terms) (rs : Replies) :
     Shown.thenSome? (k := fun v x => if x = 1 then a.value (vars.eval v) else b.value (vars.eval v))
       (Shown.asWord? (test.symbolicValue f vars rs)) fun t rest =>
       choose? f t (fun _ => a.symbolicValue f vars rest) (fun _ => b.symbolicValue f vars rest)
+  | .queued g n back child =>
+    Shown.queue? g n rs (back.symbolicValue f vars ·) (child.symbolicValue f vars ·)
   | .invoke n args =>
     Shown.thenSome? (k := fun _ xs => .ask n xs .done)
       (Scalar.symbols f vars rs args) fun xs rest => some (.ask n xs rest)

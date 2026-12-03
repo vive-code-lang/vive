@@ -8,7 +8,7 @@ open Core Reference
 
 open Surface.Concurrency (Worker Scope checkedStatements functionDecl origin window? sourceTarget)
 
-private def formal (c : Expression.Source) (ref_ : Surface.Token) : Result Nat := do
+def formal (c : Expression.Source) (ref_ : Surface.Token) : Result Nat := do
   let some i := (functionDecl c.fn).params.findIdx? (fun p => origin c.fn ref_ == some p.name.toSite.key)
     | throw s!"'{ref_.text}' does not refer to an incoming formal"
   return i
@@ -52,7 +52,7 @@ theorem bounds_iff (loFit : lo < UInt64.size) (hiFit : hi < UInt64.size) :
   unfold bounds Term.nat
   split <;> split <;> simp [Test.order,Term.get,UInt64.toNat_ofNat_of_lt' loFit,UInt64.toNat_ofNat_of_lt' hiFit] <;> omega
 
-private def domain (c : Expression.Source) (x : Term) (ty : Surface.Ty) : Result (List Test) := do
+def domain (c : Expression.Source) (x : Term) (ty : Surface.Ty) : Result (List Test) := do
   let some d := c.types.domain ty | throw s!"expected an unsigned domain, found '{ty.spelling}'"
   unless 0 ≤ d.lower && d.lower ≤ d.upper && d.upper.toNat < UInt64.size do throw "expected an unsigned word domain"
   return bounds x d.lower.toNat d.upper.toNat

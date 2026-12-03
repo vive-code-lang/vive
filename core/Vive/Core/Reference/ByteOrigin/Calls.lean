@@ -23,21 +23,22 @@ theorem prepared (prep : prepareCall s ids ws = .ok (some (args,parents))) (has 
     obtain ⟨parent,src,same,lo,hi⟩ := prepare_byte_view prep pos which
     exact ⟨parent,Present.here src,⟨same,lo,hi⟩⟩
 
-theorem Every.prepare (h : Every (scope p params live s) (roots r) s)
-    (prep : prepareCall s ids ws = .ok (some (args,parents))) :
-    Every (scope p params live s) (select r ids) args := by
+theorem Every.prepare [Measure] (h : Every p caller (scope p caller params live s) (roots r) s)
+    (agree : aligned p caller q ids) (prep : prepareCall s ids ws = .ok (some (args,parents))) :
+    Every p q (scope p caller params live s) (select r ids) args := by
   intro j v seen
   obtain ⟨i,at_,derived⟩ := prepared prep seen
-  simpa only [select,at_,Option.map_some',Option.getD_some] using h.derived derived
+  have source := derived.scale _ _ (positive p caller i) (Nat.le_of_eq (aligned_slot agree at_).symm)
+  simpa only [select,at_,Option.map_some',Option.getD_some,span] using h.derived source
 
 /-- Substitute a callee's declared results with their physical
     sources in its caller, composing two interval projections. -/
-theorem Returned.installed (inputs : Every (scope p params live s) (select r ids) args)
+theorem Returned.installed [Measure] (inputs : Every p q (scope p caller params live s) (select r ids) args)
     (result : Returned p q args out) (at_ : j < q.decl.args.length) :
-    SlotMap (scope p params live s) (outputs q r ids) out j := by
+    SlotMap p q (scope p caller params live s) (outputs q r ids) out j := by
   intro v got
   obtain ⟨x,member,origin⟩ := result j at_ v got
-  have translated : Permitted (scope p params live s) (substitute r ids x) v := by
+  have translated : Permitted (scope p caller params live s) (substitute r ids x) (span p q j v) := by
     cases x with
     | arg k =>
       obtain ⟨ancestor,which,range⟩ := origin
@@ -84,14 +85,15 @@ private theorem resupplied (prep : prepareCall s ids ws = .ok (some (args,parent
   · have source := (prepare_projection prep (List.mem_zipIdx_iff_getElem?.mpr pos)).2 b captured
     rw [←source]; exact .inl before
 
-theorem returns (initial : Every (scope p params live s) (roots r) s)
+theorem returns [Measure] (initial : Every p caller (scope p caller params live s) (roots r) s)
     (prep : prepareCall s ids ws = .ok (some (args,parents))) (target : Machine.findProc p name = .ok q)
-    (result : Returned p q args out) (length : ids.length = q.decl.args.length) :
-    Every (scope p params live s) (call p r name ids) (restoreArgs (moveArgs s ids) ids (restoreParents parents out)) := by
+    (agree : aligned p caller q ids) (result : Returned p q args out) (length : ids.length = q.decl.args.length) :
+    Every p caller (scope p caller params live s) (call p r name ids) (restoreArgs (moveArgs s ids) ids (restoreParents parents out)) := by
   intro i v has
   rcases resupplied prep has with old|⟨j,pos,from_⟩
   · exact (initial i v old).move (call_arg target)
   · have bound := length ▸ (List.getElem?_eq_some_iff.mp pos).1
-    exact (result.installed (initial.prepare prep) bound v from_).move (call_output target pos)
+    have returned := (result.installed (initial.prepare agree prep) bound v from_).move (call_output target pos)
+    simpa only [span, aligned_slot agree pos] using returned
 
 end Vive.Core.Reference.ByteOrigin

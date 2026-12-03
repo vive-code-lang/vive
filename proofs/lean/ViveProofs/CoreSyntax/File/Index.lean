@@ -8,13 +8,17 @@ import ViveProofs.CoreSyntax.File.Location
 namespace ViveProofs.CoreSyntax.File
 open Vive.Source.Rows (Cursor Row)
 
+theorem Trace.collectWith (h : Trace text c rows stop) (pick : Row → Option α) (out : Array α) :
+    (Vive.Source.Rows.collectWith text pick c out).toList = out.toList ++ rows.filterMap pick := by
+  induction h generalizing out with
+  | eof end_ => rw [Vive.Source.Rows.collectWith,dif_neg (Nat.not_lt.mpr end_)]; simp
+  | @step r _ _ _ inside first _ ih =>
+    rw [Vive.Source.Rows.collectWith,dif_pos inside,first,ih]
+    cases e : pick r <;> simp [e]
+
 theorem Trace.collected (h : Trace s c rows last) (out : Array Row) :
     (Vive.Source.Rows.collect s c out).toList = out.toList ++ rows := by
-  induction h generalizing out with
-  | eof end_ => rw [Vive.Source.Rows.collect,dif_neg (Nat.not_lt.mpr end_)]; simp
-  | step inside first _ ih =>
-    rw [Vive.Source.Rows.collect,dif_pos inside,first,ih]
-    simp
+  simpa [Vive.Source.Rows.collect] using h.collectWith some out
 
 theorem Document.all (h : Document src rows stop) : (Vive.Source.Rows.all src).toList = rows := h.trace.collected #[]
 

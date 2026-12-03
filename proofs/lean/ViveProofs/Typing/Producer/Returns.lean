@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.ReturnAdmission
+import Vive.Core.Check.Flow.Access
 import ViveProofs.Typing.Producer.Inferred
 
 /-! A return checked by the compiler describes the public formal
@@ -31,11 +32,8 @@ theorem Issued.exit (made : Issued q c t) (names : ExitNames q.decl)
   have eq := congrArg (fun xs : List Bool => xs[i]?) (made.wants (ok:=ok) names)
   simpa [Producer.wants,public_,formal] using eq
 
-theorem holds_iff (inside : i < f.size) : Holds f i v ↔ f[i]!.present = some v := by
-  rw [getElem!_pos]
-  unfold Holds
-  rw [getElem?_pos f i inside]
-  cases v <;> cases f[i] <;> simp [Found,SlotState.present,occupied]
+theorem holds_iff (inside : i < f.size) : Holds f i v ↔ f[i]!.present = some v :=
+  Check.Flow.AccessFacts.holds_iff inside
 
 private theorem formal_slot {d : Proc} {i : Nat} (h : d.args[i]? = some arg) : d.slots[i]! = arg := by
   have bound := (List.getElem?_eq_some_iff.mp h).1
@@ -81,7 +79,7 @@ private theorem Issued.returned (made : Issued q c t) (names : Names q.decl)
     have no : (c.scope.slot j).origins = none := by simpa [made.atSlot] using parent_
     exact Option.isNone_iff_eq_none.mpr (made.unnamed no)
 
-private theorem home_forget (s : Slot) : (Admission.home s).canForget = s.canForget := by
+theorem home_forget (s : Slot) : (Admission.home s).canForget = s.canForget := by
   unfold Admission.home Admission.unpool
   split <;> rfl
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Modules.Parts
+import ViveProofs.CoreSyntax.Preamble.Dispatch
 
 /-! Source-level dispatch for module readers. The graph reader prefers
     the strict value stream when possible. A typed declaration head
@@ -11,6 +12,7 @@ open Vive.Surface.Frame (Pending explicitModule typedHeads)
 open Vive.Surface.Parser (valueTokens parseParts)
 open Grammar.Lexer (ParserInput Fallback valueTokens_iff hasPlaceHead_iff)
 open Frames (MixedInput)
+open CoreSyntax.Preamble (Declared explicit_iff)
 open Declarations (start except_bind_ok)
 
 theorem Context.ofMixed (h : MixedInput path text ts) : Context (start path ts) :=
@@ -23,9 +25,9 @@ def interfaceOf (name : String) : ParsedModule :=
   {name := (Site.atPosition 1 1).token name,imports := #[],declarations := #[]}
 
 inductive Parts (path text : String) (file : Option String) (role : ModuleRole) : ModuleParts → Prop
-  | explicit_ (enabled : explicitModule text) (read : Frames.Document path text file name out) :
+  | explicit_ (enabled : Declared true text.toList) (read : Frames.Document path text file name out) :
       Parts path text file role ⟨interfaceOf name,out⟩
-  | paired (ordinary : ¬explicitModule text) (input : MixedInput path text ts)
+  | paired (ordinary : ¬Declared true text.toList) (input : MixedInput path text ts)
       (read : Form true path role file (start path ts) m t) : Parts path text file role m
 
 theorem readModuleParts_iff : readModuleParts path text file role = .ok m ↔ Parts path text file role m := by
@@ -33,10 +35,12 @@ theorem readModuleParts_iff : readModuleParts path text file role = .ok m ↔ Pa
   constructor
   · split
     · rename_i yes
+      rw [explicit_iff] at yes
       simp only [except_bind_ok,Prod.exists,pure,Except.pure,Except.ok.injEq,Frames.readModule_iff]
       rintro ⟨_,_,read,rfl⟩
       exact .explicit_ yes read
     · rename_i no
+      rw [explicit_iff] at no
       simp only [pure_bind,except_bind_ok,lexFrame,Grammar.Lexer.lexMixed_ok_iff]
       rintro ⟨ts,input,read⟩
       obtain ⟨_,m⟩ := (parts_iff (Context.ofMixed input)).mp read
@@ -44,10 +48,12 @@ theorem readModuleParts_iff : readModuleParts path text file role = .ok m ↔ Pa
   · intro h
     cases h with
     | explicit_ yes read =>
-      simp only [if_pos yes,except_bind_ok,Prod.exists,Frames.readModule_iff]
+      have enabled := (explicit_iff text).mpr yes
+      simp only [if_pos enabled,except_bind_ok,Prod.exists,Frames.readModule_iff]
       exact ⟨_,_,read,rfl⟩
     | paired no input m =>
-      simp only [if_neg no,pure_bind,except_bind_ok,lexFrame,Grammar.Lexer.lexMixed_ok_iff]
+      have disabled := mt (explicit_iff text).mp no
+      simp only [if_neg disabled,pure_bind,except_bind_ok,lexFrame,Grammar.Lexer.lexMixed_ok_iff]
       exact ⟨_,input,(parts_iff (Context.ofMixed input)).mpr ⟨_,m⟩⟩
 
 def companion (enabled : Bool) (m : ModuleParts) :=
@@ -60,9 +66,9 @@ theorem typed_iff : Typed ts enabled ↔ typedHeads ts = enabled := by
   cases enabled <;> simp
 
 inductive Document (label text file : String) : ParsedModule → Option Pending → Prop
-  | explicit_ (yes : explicitModule text) (read : Frames.Document label text (some file) name p) :
+  | explicit_ (yes : Declared true text.toList) (read : Frames.Document label text (some file) name p) :
       Document label text file (interfaceOf name) (some p)
-  | source (no : ¬explicitModule text) (input : ParserInput label text true ts) (kind : Typed ts on)
+  | source (no : ¬Declared true text.toList) (input : ParserInput label text true ts) (kind : Typed ts on)
       (read : Form on label .source (some file) (start label ts) m t) :
       Document label text file m.values (companion on m)
 
@@ -71,12 +77,14 @@ theorem readGraphUnit_iff : readGraphUnit label text file = .ok (m,p) ↔ Docume
   constructor
   · split
     · rename_i yes
+      rw [explicit_iff] at yes
       simp only [except_bind_ok,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq,readModuleParts_iff]
       rintro ⟨_,parts,rfl,rfl⟩
       cases parts with
       | explicit_ _ h => exact .explicit_ yes h
       | paired no => contradiction
     · rename_i no
+      rw [explicit_iff] at no
       simp only [pure_bind,except_bind_ok,valueTokens_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
       rintro ⟨_,_,ts,input,parts,read,rfl,rfl⟩
       obtain ⟨t,result⟩ := (parts_iff (Context.ofInput input)).mp read
@@ -84,11 +92,13 @@ theorem readGraphUnit_iff : readGraphUnit label text file = .ok (m,p) ↔ Docume
   · intro h
     cases h with
     | explicit_ yes read =>
-      simp only [if_pos yes,except_bind_ok,readModuleParts_iff]
+      have enabled := (explicit_iff text).mpr yes
+      simp only [if_pos enabled,except_bind_ok,readModuleParts_iff]
       exact ⟨_,.explicit_ yes read,rfl⟩
     | source no input kind read =>
       cases typed_iff.mp kind
-      simp only [if_neg no,pure_bind,except_bind_ok,valueTokens_iff]
+      have disabled := mt (explicit_iff text).mp no
+      simp only [if_neg disabled,pure_bind,except_bind_ok,valueTokens_iff]
       exact ⟨_,input,_,(parts_iff (Context.ofInput input)).mpr ⟨_,read⟩,rfl⟩
 
 theorem Document.unique (h : Document label text file m p) (k : Document label text file n q) :

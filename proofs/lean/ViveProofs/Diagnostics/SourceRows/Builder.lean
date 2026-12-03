@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.SourceRows.Origin
+import ViveProofs.Diagnostics.SourceRows.Invocations
 import ViveProofs.Diagnostics.Preparation
 
 /-! Temporary word initializers belong to the declaration. Byte literals modify only selected operands. -/
@@ -8,7 +8,8 @@ open Vive.Core Check
 
 open Elaboration
 
-def Ready (d : Proc) (b : Builder) := All (Source d) b.before ∧ All (Source d) b.lines ∧ All (Source d) b.initializers
+def Ready (d : Proc) (b : Builder) :=
+  All (Source d) b.before ∧ All (Source d) b.lines ∧ All (Source d) b.initializers ∧ CallsOnly b.calls
 
 theorem Ready.addLine (ready : Ready d b) (origin : Source d line) : Ready d (b.addLine line) := by
   simp only [Ready,Builder.addLine,All.empty,All.push,All.append,true_and]
@@ -23,7 +24,8 @@ theorem literal (ready : Ready d b) (ok : b.literal d site token = .ok output) :
     | (cases Except.ok.inj ok
        first
          | exact ready
-         | exact ⟨ready.1,ready.2.1,All.push.mpr ⟨ready.2.2,.header ⟨rfl,by simp [Line.words,Vive.Source.Instruction.words]⟩⟩⟩)
+         | exact ⟨ready.1,ready.2.1,All.push.mpr
+             ⟨ready.2.2.1,.header ⟨rfl,by simp [Line.words,Vive.Source.Instruction.words]⟩⟩,ready.2.2.2⟩)
     | obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     | split at ok
     | contradiction

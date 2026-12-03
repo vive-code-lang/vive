@@ -17,6 +17,7 @@ inductive Term where
 structure Values where
   base : ByteView
   input : Nat → UInt64
+  views : Nat → ByteView := fun _ => base
 
 def Term.get (v : Values) : Term → UInt64
   | .literal x => x
@@ -26,10 +27,12 @@ def Term.get (v : Values) : Term → UInt64
 
 inductive Cell where
   | bytes
+  | reader (slot : Nat)
   | value (term : Term)
   deriving DecidableEq
 
 def Cell.get (v : Values) : Cell → Reference.Value
+  | .reader i => .byteView (v.views i)
   | .bytes => .byteView v.base
   | .value t => .word (t.get v)
 

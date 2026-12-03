@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Views.Types
 import Vive.C.Views.Admission
 import Vive.C.Scalar.Tuple.Parser
 
@@ -6,13 +7,6 @@ import Vive.C.Scalar.Tuple.Parser
     Reading the signature fixes their position and mutability before
     inspecting the range tests or constructing worker descriptors. -/
 namespace Vive.C.Views
-
-inductive Kind where
-  | word
-  | bytes (edit : Bool)
-  deriving DecidableEq, Repr
-
-def descriptor (edit : Bool) := if edit then "vv_mutbytes" else "vv_bytes"
 
 inductive Input where
   | scalar (name : String)

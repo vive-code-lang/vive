@@ -111,4 +111,18 @@ theorem Inventory.finished (before : (store m).Packed) (after : Inventory (stock
 theorem Restored.valid (same : Restored m n) : Interleaving.valid n v ↔ Interleaving.valid m v := by
   rw [valid_extent,valid_extent,same.extent]
 
+theorem Restored.trans (first : Restored m n) (last : Restored n final) : Restored m final :=
+  ⟨last.extent.trans first.extent, last.count.trans first.count, fun i => (last.vacant i).trans (first.vacant i)⟩
+
+theorem Restored.packed (h : Restored m n) (before : (store m).Packed) : (store n).Packed := by
+  refine ⟨?_, ?_⟩
+  · simpa only [Store.Bounded, store, h.vacant, h.count] using before.bounds
+  · simpa only [store, h.vacant, h.count] using before.tail
+
+theorem Inventory.restored (h : Inventory base m here) (same : Restored m n) : Inventory base n here := by
+  refine ⟨same.packed h.packed, ?_⟩
+  rw [←h.accounts]
+  funext i k
+  simp [stock, same.extent]
+
 end Vive.Core.Reference.OctetLifetime

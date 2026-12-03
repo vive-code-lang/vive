@@ -12,17 +12,25 @@ open Vive.C.Scalar Vive.Core Arithmetic
 local macro "cases_rep " r:ident : tactic =>
   `(tactic| (obtain ⟨signed, width⟩ := $r; cases signed <;> cases width))
 
+theorem boolean_convert (n : Int) : CType.boolean.convert n = if n = 0 then 0 else 1 := rfl
+
+theorem boolean_fits (n : Int) : CType.boolean.Fits n ↔ n = 0 ∨ n = 1 := by
+  change (0 ≤ n ∧ n ≤ 1) ↔ _
+  omega
+
+theorem boolean_promotes : CType.boolean.promote = .int := rfl
+
 theorem convert_range (t : CType) (n : Int) : t.Fits (t.convert n) := by
   cases t with
   | fixed r => exact represent_range r n
-  | wide | uwide =>
+  | wide | uwide | boolean =>
     simp [CType.Fits, CType.lower, CType.upper, CType.convert, CType.bits, CType.signed]
     all_goals (try split) <;> omega
 
 theorem convert_id {t : CType} (h : t.Fits n) : t.convert n = n := by
   cases t with
   | fixed r => exact represent_id r n h
-  | wide | uwide =>
+  | wide | uwide | boolean =>
     simp [CType.Fits, CType.lower, CType.upper, CType.convert, CType.bits, CType.signed] at h ⊢
     all_goals (try split) <;> omega
 
@@ -34,7 +42,7 @@ theorem fits_fixed (r : IntRep) (n : Int) : (CType.fixed r).Fits n ↔ InRange r
 theorem fits_zero (t : CType) : t.Fits 0 := by
   cases t with
   | fixed r => cases_rep r <;> decide
-  | wide | uwide => decide
+  | wide | uwide | boolean => decide
 
 theorem fits_promote {r : IntRep} (h : InRange r n) : (CType.fixed r).promote.Fits n := by
   cases_rep r <;>
@@ -65,12 +73,12 @@ theorem common_self (t : CType) : t.common t = t.promote := by simp [CType.commo
 theorem common_int (t : CType) : t.common .int = t.promote := by
   cases t with
   | fixed r => cases_rep r <;> decide
-  | wide | uwide => decide
+  | wide | uwide | boolean => decide
 
 theorem common_cond (t : CType) : CType.int.common t.promote = t.promote := by
   cases t with
   | fixed r => cases_rep r <;> decide
-  | wide | uwide => decide
+  | wide | uwide | boolean => decide
 
 theorem common_signed {r : IntRep} (s : r.signed) : (CType.fixed r).common .i64 = .i64 := by
   cases_rep r <;> first | contradiction | decide
@@ -78,7 +86,7 @@ theorem common_signed {r : IntRep} (s : r.signed) : (CType.fixed r).common .i64 
 theorem common_wide (t : CType) : CType.wide.common t = if t = .uwide then .uwide else .wide := by
   cases t with
   | fixed r => cases_rep r <;> decide
-  | wide | uwide => decide
+  | wide | uwide | boolean => decide
 
 theorem u64_convert (n : Int) : CType.u64.convert n = (intWord n).toNat := by
   rw [encode_nat]

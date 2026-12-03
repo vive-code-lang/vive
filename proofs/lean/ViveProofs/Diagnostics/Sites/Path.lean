@@ -10,6 +10,7 @@ open Vive.Core Check
 structure Path (o : Admission.Origin) where
   input : Proc
   member : input ∈ o.source.procs
+  interpreted : (input.nativeLeaf.isSome || input.isMethod) = false
   dispatched : Proc
   dispatch : Check.dispatch o.scope input = .ok dispatched
   matched : Proc
@@ -30,11 +31,16 @@ def Path.placed (s : Path o) : Admission.Body := ⟨s.placement.1,s.placement.2,
 
 def Path.candidate (s : Path o) := o.candidate s.placed
 
+theorem Path.read (s : Path o) : Admission.resolveBody o.source o.scope o.raw.methods s.input = .ok s.placed := by
+  simp only [Admission.resolveBody,s.interpreted,Bool.false_eq_true,if_false,s.dispatch,s.match_,s.prepare,s.resolved,
+    bind,Except.bind,pure,Except.pure]
+  rfl
+
 theorem Path.decoded (s : Path o) : CoreSyntax.Decode.Rows s.resolver s.code := CoreSyntax.Decode.decoded _ s.resolved
 
-private theorem resolution {o : Admission.Origin} (member : d ∈ o.source.procs)
+theorem resolvedPath {o : Admission.Origin} (member : d ∈ o.source.procs)
     (run : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b) :
-    (o.candidate b).code = #[] ∨ ∃ s : Path o, s.placed = b := by
+    ((o.candidate b).code = #[] ∧ (o.candidate b).decl.body = d.body) ∨ ∃ s : Path o, s.placed = b := by
   unfold Admission.resolveBody at run
   by_cases external_ : d.nativeLeaf.isSome || d.isMethod
   · left
@@ -49,14 +55,14 @@ private theorem resolution {o : Admission.Origin} (member : d ∈ o.source.procs
   obtain ⟨⟨matched,results⟩,cases_,run⟩ := Result.bind_ok run
   obtain ⟨prepared,ready,run⟩ := Result.bind_ok run
   obtain ⟨code,ops,run⟩ := Result.bind_ok run
-  exact ⟨⟨d,member,sent,send,matched,results,cases_,prepared,ready,code,ops⟩,Except.ok.inj run⟩
+  exact ⟨⟨d,member,Bool.eq_false_iff.mpr external_,sent,send,matched,results,cases_,prepared,ready,code,ops⟩,Except.ok.inj run⟩
 
 /-- Every actually allocated instruction has a complete source
     elaboration path. Foreign and method declarations carry no code. -/
 theorem path {i : Nat} (accepted : o.Produces p concrete excluded checked) (member : q ∈ checked.procs)
     (present : q.code[i]? = some ins) : ∃ s : Path o, o.Frame q s.candidate := by
   obtain ⟨sig,member,b,read_,h⟩ := accepted.frame member
-  rcases resolution member read_ with no|⟨s,rfl⟩
+  rcases resolvedPath member read_ with ⟨no,_⟩|⟨s,rfl⟩
   · obtain ⟨r,conflict⟩ := h.reads i
     simp [no,present] at conflict
   · exact ⟨s,h⟩

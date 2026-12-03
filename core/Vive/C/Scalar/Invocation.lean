@@ -19,53 +19,45 @@ structure Actual where
   pointer : Bool
   deriving DecidableEq, Repr
 
-structure Invocation where
+structure Invocation (A : Type := Actual) where
   symbol : String
-  args : List Actual
+  args : List A
   yes : String
   no : String
   deriving DecidableEq, Repr
 
-def Invocation.exit (site : Invocation) (ok : Bool) := if ok then site.yes else site.no
+def Invocation.exit (site : Invocation A) (ok : Bool) := if ok then site.yes else site.no
 
 namespace Parser
 
-private def actual (ts : Tokens) : Option (Actual × Tokens) := do
+def actual (ts : Tokens) : Option (Actual × Tokens) := do
   let (pointer,rest) := match ts with
     | .symbol "&" :: rest => (true,rest)
     | ts => (false,ts)
   let (.outer p,tail) ← object {} rest | none
   return (⟨p,pointer⟩,tail)
 
-private def actuals : Nat → Tokens → Option (List Actual × Tokens)
-  | 0,_ => none
-  | n+1,ts => do
-    let (arg,tail) ← actual ts
-    match tail with
-    | .symbol ")" :: ts => return ([arg],ts)
-    | .symbol "," :: ts =>
-      let (args,rest) ← actuals n ts
-      return (arg :: args,rest)
-    | _ => none
-
-def callHead : Tokens → Option (String × List Actual × Tokens)
+def callHeadWith {α : Type} (read : Tokens → Option (α × Tokens)) : Tokens → Option (String × List α × Tokens)
   | .name symbol :: .symbol "(" :: ts => do
     guard (Lexer.identifier symbol)
     if let .symbol ")" :: rest := ts then return (symbol,[],rest)
-    let (args,rest) ← actuals ts.length ts
+    let (args,rest) ← parametersWith read ts.length ts
     return (symbol,args,rest)
   | _ => none
 
-def invocation : Tokens → Option (Invocation × Tokens)
+def invocationWith {α : Type} (read : Tokens → Option (α × Tokens)) : Tokens → Option (Invocation α × Tokens)
   | .name "if" :: .symbol "(" :: ts => do
-    let (sym,args,.symbol ")" :: rest) ← callHead ts | none
+    let (sym,args,.symbol ")" :: rest) ← callHeadWith read ts | none
     let (yes,rest) ← jump rest
     let (no,rest) ← jump rest
     return (⟨sym,args,yes,no⟩,rest)
   | ts => do
-    let (sym,args,.symbol ";" :: rest) ← callHead ts | none
+    let (sym,args,.symbol ";" :: rest) ← callHeadWith read ts | none
     let (label,rest) ← jump rest
     return (⟨sym,args,label,label⟩,rest)
+
+def callHead := callHeadWith actual
+def invocation := invocationWith actual
 
 end Parser
 

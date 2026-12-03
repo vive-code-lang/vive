@@ -40,6 +40,16 @@ def compose (source optimized : Checked) (root symbol : String) (unit : C.Transl
     Result (Chain source optimized root symbol unit) :=
   composeWith source optimized root symbol unit (fun p _ => Native.ScalarC.inspectBody p root symbol unit)
 
+/-- Capture one rendering to share its text between validators. -/
+structure Emitted (l : Native.Lowering) where
+  unit : C.TranslationUnit
+  issued : l.render = .ok unit
+
+def Emitted.read (l : Native.Lowering) : Result (Emitted l) :=
+  match h : l.render with
+  | .error why => .error why
+  | .ok u => .ok ⟨u,h⟩
+
 structure Issued (source : Checked) (l : Native.Lowering) (root : String) where
   unit : C.TranslationUnit
   rendered : l.render = .ok unit
@@ -51,14 +61,12 @@ inductive Certificate (source : Checked) (l : Native.Lowering) (root : String) w
 
 /-- Prefer the direct proof, which also preserves instruction fuel.
     Use optimizer correspondence for a changed sequence of blocks. -/
-def verify (source : Checked) (l : Native.Lowering) (root : String) :
+def verify (source : Checked) (l : Native.Lowering) (root : String) (product := Emitted.read l) :
     Result (Certificate source l root) := do
-  match h : l.render with
-  | .error why => throw why
-  | .ok u =>
-    let symbol := l.toModule.symbol root
-    if let .ok image := Native.ScalarC.inspectUnit source root symbol u then
-      if let .ok proof := (Native.ScalarC.Issued.mk u h image).verify then return .direct proof
-    return .optimized ⟨u,h,← compose source l.graph root symbol u⟩
+  let ⟨u,h⟩ ← product
+  let symbol := l.toModule.symbol root
+  if let .ok image := Native.ScalarC.inspectUnit source root symbol u then
+    if let .ok proof := (Native.ScalarC.Issued.mk u h image).verify then return .direct proof
+  return .optimized ⟨u,h,← compose source l.graph root symbol u⟩
 
 end Vive.Compiler.Rendered

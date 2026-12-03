@@ -214,7 +214,8 @@ Keep the compiler flags compatible with the oldest CPU you support.
 The C compiler emits a resolver that selects a variant on the host.
 A separately compiled package worker owns its variants, so callers keep
 the same ABI. An optimized build inlines eligible root bodies into those
-variants. Shared callees may still run separately.
+variants. A loop helper that stays out of line in the same C file can
+use the requested targets too, even if several call sites share it.
 
 Leave `VIVE_TARGET_CLONES` undefined for a single build. Defining
 `VIVE_DISABLE_ASM` also disables cloning. Other targets and linkers may

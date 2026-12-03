@@ -32,3 +32,19 @@ run_cmd
   let alias := test.replace "result1" "result0"
   let product := { e.product with unit := { e.product.unit with definitions := [e.header.text.replace test alias] } }
   if (Native.ViewC.inspect e.original "vive_bytes" false product).isOk then throwError "accepted missing alias check"
+
+  let raw ← Vive.Compiler.load (dir ++ "mutable-bytes/provider.vive")
+  let ops : List (String × Reference.Library.Bytes.Access.Operation) := [
+    ("byte_length",.length),("load_byte",.load),("store_byte",.store),("write_then_refuse",.writeThenRefuse)]
+  for (name,op) in ops do
+    for mode in [false,true] do
+      let a ← IO.ofExcept <| ViveProofs.Renderer.Views.inspect (request mode) raw name
+      unless (Access.service? a op).isSome do throwError "unproved provider effect for {name}"
+
+  -- This worker edits a byte before refusing. Changing the selected
+  -- address or publishing the error code as success changes its effect.
+  let name := "write_then_refuse"
+  let a ← IO.ofExcept <| ViveProofs.Renderer.Views.inspect (request false) raw name
+  for (before,after) in [("a0.data[a1]","a0.data[a2]"),("return false;","return true;")] do
+    let u := { a.product.unit with definitions := [a.image.definition.text.replace before after] }
+    if (Native.ViewC.inspectUnit a.graph name a.header.wrapper.target u).isOk then throwError "accepted altered byte worker"

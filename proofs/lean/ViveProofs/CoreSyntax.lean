@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Label
-import ViveProofs.CoreSyntax.File.Complete
-import ViveProofs.CoreSyntax.Resolved.Header
+import ViveProofs.CoreSyntax.Preamble.Format
+import ViveProofs.CoreSyntax.Linked.Profile
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -12,6 +13,22 @@ import ViveProofs.CoreSyntax.Ebnf.Reference
 
 /-!
 # Physical Core syntax
+
+`Preamble.skip_spec` gives the first visible scalar suffix after maximal
+comment and whitespace spans. `Preamble.name_iff` recognizes the
+optional `frame` keyword, the `module` keyword, a qualified spelling
+and the semicolon. `Preamble.framed_iff`, `scalar_iff` and `physical_iff`
+describe source dispatch, including the complete mixed scan and its
+declaration heads. `Grammar.Lexer.placeDeclaration_iff` characterizes
+these heads, including physical record markers and type evidence
+before the first closing brace. `hasPlaceHead_iff` locates one at
+a top-level declaration boundary. `Preamble.physical_parse` selects the two-pass Core
+reader from that lexical grammar.
+
+`Import.list_iff` and `Import.member_iff` derive the full dependency
+list or one import from its authored physical row, with path syntax,
+alias and visibility. `Import.ordered` proves strictly increasing
+line numbers, and `Import.module_iff` covers pre-parsed declarations.
 
 `File.parseCore_complete` characterizes successful reading of any physical
 Core text with any imported lexical context. `Headers.frameHeaders_iff`
@@ -57,6 +74,16 @@ the declaration group returned by frame elaboration. `File.coreBodies_iff`
 combines all routes in a walk over the original row indices, with
 the alignment premise for externally supplied interface endpoints. `File.prepared_iff`
 includes the final source remapping of a prepared expansion.
+
+`Linked.parseLinked_iff` describes the linked declaration stage after
+layout resolution. `Linked.inventory` preserves the order of the raw
+procedure roots selected from each source module. `Plan.members` and
+`Plan.each` trace each published worker to its declaration and include
+every selected instance. `Plan.physical` yields a typed worker for
+every ordinary procedure. `Typed.lexical`, `signature` and `labels`
+recover its file, location, lexical name and slot names, the resolved
+type parameters, arguments and exits, and the authored labels and
+their in-bounds positions.
 
 For C-LEX-001, `CoreSyntax.physicalLine` gives the unique line boundary
 and source intervals whose spellings the module reader sees. Its

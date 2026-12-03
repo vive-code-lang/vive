@@ -14,11 +14,11 @@ open Vive.C.Scalar.Parser (Scope)
 variable {scope : Scope}
 
 def Outer (scope : Scope) (name : String) :=
-  scope.tables.lookup name = none ∧ Vive.C.Scalar.Parser.lookup scope name = .outer (.name name)
+  scope.tables.lookup name = none ∧ scope.product ≠ some name ∧ Vive.C.Scalar.Parser.lookup scope name = .outer (.name name)
 
 def Available (scope : Scope) := ∀ s, numbered? s → Outer scope s
 
-theorem Outer.empty : Outer {} name_ := ⟨rfl,rfl⟩
+theorem Outer.empty : Outer {} name_ := ⟨rfl,by simp,rfl⟩
 
 theorem Uses.map {p q : String → Prop} (mapped : ∀ s, p s → q s) (x : WordCode src ts expr) :
     Uses p expr → Uses q expr := by
@@ -39,7 +39,7 @@ theorem ObjectCode.scoped (o : ObjectCode s ts p) (vis : Outer scope (root p)) :
     | zero => simp at fuel
     | succ _ =>
       change Vive.C.Scalar.Parser.head (_+1) scope (.name id :: tail) = _
-      rw [scoped_name name_ guard_ vis.1,vis.2]
+      rw [scoped_name name_ guard_ vis.1 vis.2.1,vis.2.2]
   | indirect o ih => exact (Receives.primary (ih vis) o.atom.nonempty o.notType).indirect.receives
   | group o ih => exact (Receives.primary (ih vis) o.atom.nonempty o.notType).receives
   | field o member ih => exact Receives.member (ih vis) member

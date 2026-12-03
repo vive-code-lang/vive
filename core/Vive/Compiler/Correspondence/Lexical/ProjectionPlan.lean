@@ -54,17 +54,25 @@ private theorem arguments {s : Slots} (p : Chain s ws 0 ins xs) (ok : shapes ws 
   · simpa [List.getElem!_eq_getElem?_getD,List.getElem?_append_left in_,in_] using read
   · unfold ByteView.window at slice; split at slice <;> first | contradiction | omega
 
+theorem projects {args : List Nat} {s : Slots} (ok : shapes ws args.length)
+    (all : ∀ w ∈ ws, ∃ v a b, readByteView s args[w.position]! = .ok v ∧
+      readArg s w.start = .ok a ∧ readArg s w.count = .ok b ∧ a.toNat+b.toNat ≤ v.length) :
+    ∃ actual kept, prepareCall s args ws = .ok (some (actual,kept)) ∧
+      ∀ w ∈ ws, ∃ v child, s[args[w.position]!]! = some (.byteView v) ∧
+        actual[w.position]! = some (.byteView child) ∧ WindowSlice s w v child := by
+  obtain ⟨as,ps,ran⟩ := prepare_fits ws all
+  rcases prepare_exact ws (preparedInputs ran ok.2) ok.1 with failed|e
+  · rw [ran] at failed; cases failed
+  · exact e
+
 theorem Chain.prepare {s : Slots} (p : Chain s ws 0 ins xs) (ok : shapes ws ins.length) :
     ∃ actual kept, prepareCall s (ins++outs) ws = .ok (some (actual,kept)) ∧
       ∀ w ∈ ws, ∃ v child, s[(ins++outs)[w.position]!]! = some (.byteView v) ∧
         actual[w.position]! = some (.byteView child) ∧ WindowSlice s w v child := by
-  have all := arguments (outs := outs) p ok
-  obtain ⟨as,ps,ran⟩ := prepare_fits ws all
-  rcases prepare_exact ws (preparedInputs ran (fun w h => by have := ok.2 w h; simp; omega)) ok.1 with failed|e
-  · rw [ran] at failed; cases failed
-  · exact e
+  apply projects ⟨ok.1,fun w h => by have := ok.2 w h; simp; omega⟩
+  exact arguments p ok
 
-private theorem child_unique (a : WindowSlice s w v x) (b : WindowSlice s w v y) : x = y := by
+theorem child_unique (a : WindowSlice s w v x) (b : WindowSlice s w v y) : x = y := by
   obtain ⟨i,n,ri,rn,win⟩ := a
   obtain ⟨j,k,rj,rk,win'⟩ := b
   cases Except.ok.inj (ri.symm.trans rj)
@@ -74,7 +82,7 @@ private theorem child_unique (a : WindowSlice s w v x) (b : WindowSlice s w v y)
 theorem occupied {s : Slots} {i : Nat} (h : s[i]? = some v) : s[i]! = v := by
   simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,h]
 
-private theorem alive {s : Slots} {i : Nat} (h : s[i]! = some v) : s[i]? = some (some v) := by
+theorem alive {s : Slots} {i : Nat} (h : s[i]! = some v) : s[i]? = some (some v) := by
   cases h' : s[i]? <;> simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,h'] at h
   rw [h]
 

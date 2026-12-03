@@ -17,19 +17,19 @@ namespace ViveProofs.Renderer.Floating.Flow
 open Vive.Core Native Reference Reference.Machine
 open Vive.C.Scalar (Status Store)
 open Vive.C.Floating (Worker Platform)
-open FloatingC.Flow (Issued)
+open FloatingC.Flow (Image Issued)
 open Arithmetic (AtPhysicalFrame)
 open Arithmetic.Floating (Prediction Completion successor reachable_floating)
 open Arithmetic.Floating.Sequence (Choose)
 
-inductive Steps (c : Issued p l name) (policy : RunPolicy) (choose : Choose) (m : Memory) :
+inductive Steps (c : Image p name symbol generated) (policy : RunPolicy) (choose : Choose) (m : Memory) :
     Nat → Nat → Slots → Nat → Slots → Prop where
   | start : Steps c policy choose m 0 i s i s
   | more (listed : i ∈ c.body.pcs) (hit : c.proc.code[i]? = some ins) (edge : j ∈ Instr.successors ins)
       (move : Move p policy choose m (frameAt c i s) (frameAt c j t))
       (rest : Steps c policy choose m n j t k u) : Steps c policy choose m (n+1) i s k u
 
-inductive Agreement (c : Issued p l name) (policy : RunPolicy) (choose : Choose) (m : Memory)
+inductive Agreement (c : Image p name symbol generated) (policy : RunPolicy) (choose : Choose) (m : Memory)
     (pc : Nat) (slots : Slots) (fuel : Nat) : Status → Prop where
   | running (trace : Steps c policy choose m fuel pc slots j tail) (here : Here c j tail store) :
       Agreement c policy choose m pc slots fuel (.running ⟨Vive.C.label j, store⟩)
@@ -37,7 +37,7 @@ inductive Agreement (c : Issued p l name) (policy : RunPolicy) (choose : Choose)
       (hit : c.proc.code[j]? = some (.ret ok)) (here : Here c j tail store) :
       Agreement c policy choose m pc slots fuel (.returned ok store)
 
-variable {c : Issued p l name} {i j n : Nat} {s t : Slots}
+variable {c : Image p name symbol generated} {i j n : Nat} {s t : Slots}
 
 theorem simulate (here : Here c pc slots store) (model : Contract platform choose) (fuel : Nat) :
     Agreement c policy choose m pc slots fuel
