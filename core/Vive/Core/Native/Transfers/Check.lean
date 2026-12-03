@@ -6,12 +6,22 @@ import Vive.Core.Native.Prepare
 import Vive.Core.Native.WorkerSelection
 import Vive.Core.Requirements.Closure
 import Vive.Core.Reference.ParallelReturn
+import Vive.Core.Reference.Typing.Control
 
 /-! Inspect the actual input plan of a native translation unit, including
     custom plans. Rendering and native machine code remain separate. -/
 namespace Vive.Core.Native
 namespace Transfers
 open Reference
+
+/-- Both ordinary continuations agree with the reference call for every
+    reply satisfying the worker's published contract. -/
+theorem reply_target (reply : Typed.PromisedExit d values ok returned) (yes no : Nat) :
+    (if ok then yes else refusalTarget d yes no) = (if ok then yes else no) := by
+  by_cases h : d.fixedExit #[]
+  · have accepted := reply (Bool.and_eq_true_iff.mp h).2
+    simp [accepted]
+  · simp [refusalTarget, h]
 
 abbrev Positions (e : Emitter) (callee : CheckedProc) (xs : List Nat) (ws : List CallWindow) :=
   xs.length = callee.decl.args.length ∧ (ws.map (·.position)).Nodup ∧

@@ -24,15 +24,10 @@ theorem PathObligations.complete (no : Plain.Unbound g) (h : PathObligations g f
   split at h
   · obtain ⟨q,found,all⟩ := h
     exact ⟨q,found,fun p mem => (all p mem).complete no⟩
-  · refine ⟨?_,h.2⟩
-    unfold Product
-    rw [no]
-    simp
-  · simp only [Obligations]
-    unfold Product
-    rw [no]
-    simp
-  · exact h
+  all_goals try exact h
+  all_goals
+    refine ⟨?_,h.2⟩
+    simp [Product,no _]
 
 theorem PathReads.complete (no : Plain.Unbound g) (h : PathReads g f op) : Reads g f op := by
   refine ⟨h.words,?_,h.separate,h.obligations.complete no⟩
@@ -72,9 +67,9 @@ theorem Published.recognized (src : Published p) (mem : q ∈ p.procs) (impl : b
     (syntax_ : Inspectable p q plan) : Recognized (env p q.decl plan) q := by
   obtain ⟨_,_,sent,links⟩ := src q mem impl
   obtain ⟨facts,best⟩ := principal_facts (env p q.decl plan) links.graph
-  obtain ⟨tab,inferred,reports⟩ := (syntax_.1.reports sent links best).inferred
+  obtain ⟨tab,inferred,reports⟩ := (syntax_.1.1.reports sent links best).inferred
   refine ⟨tab,inferred,reports,?_⟩
-  rw [syntax_.1.assignment_eq sent links best inferred]
+  rw [syntax_.1.1.assignment_eq sent links best inferred]
   exact syntax_.checked sent links best
 
 def Bodies (p : Checked) (plan : CallFrame.Plan) :=

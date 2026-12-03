@@ -1,0 +1,66 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Physical.Nominal.Layout
+import ViveProofs.CoreSyntax.Physical.Nominal.Origin
+import ViveProofs.CoreSyntax.Delimiter
+
+/-! The layout, origin, members and derivation suffix partition
+    all source words after the nominal name, in that order. -/
+namespace ViveProofs.CoreSyntax.Physical.Nominal
+open Vive.Source (RecordMembers recordMembers)
+
+def Members (source : List String) (m : RecordMembers) :=
+  ∃ a b c body, Representation source m.reprC a ∧ Mark alignment a m.alignment b ∧
+    Mark allocation b m.allocator c ∧ Origin c m.anchor m.viaField m.paired body ∧
+    Cut (· != "derive") body m.fields m.derives
+
+theorem members (source : List String) : Members source (recordMembers source) := by
+  unfold recordMembers
+  generalize h₁ : RecordMembers.representation source = r
+  obtain ⟨v,a⟩ := r
+  dsimp only
+  generalize h₂ : RecordMembers.align a = r
+  obtain ⟨n,b⟩ := r
+  dsimp only
+  generalize h₃ : RecordMembers.allocate b = r
+  obtain ⟨p,c⟩ := r
+  dsimp only
+  generalize h₄ : RecordMembers.origins c = r
+  obtain ⟨root,via,pair,body⟩ := r
+  dsimp only
+  generalize h₅ : body.span (· != "derive") = r
+  obtain ⟨fs,suffix⟩ := r
+  exact ⟨a,b,c,body,repr_iff.mp h₁,align_iff.mp h₂,allocate_iff.mp h₃,origins_iff.mp h₄,cut_iff.mp h₅⟩
+
+theorem members_iff : recordMembers source = m ↔ Members source m := by
+  constructor
+  · rintro rfl; exact members _
+  · rintro ⟨a,b,c,body,r,n,l,o,cut⟩
+    simp only [recordMembers,repr_iff.mpr r,align_iff.mpr n,allocate_iff.mpr l,origins_iff.mpr o,cut.read]
+
+namespace Members
+
+theorem words (h : Members s m) :
+    s = reprC m.reprC ++ writeMark alignment m.alignment ++ writeMark allocation m.allocator ++
+      originWords m.anchor m.viaField m.paired ++ m.fields ++ m.derives := by
+  obtain ⟨a,b,c,body,r,n,l,o,cut⟩ := h
+  rw [r.words,n.words,l.words,o.words,cut.source]
+  simp [List.append_assoc]
+
+theorem exclusive (h : Members s m) : (m.anchor = none → m.viaField = none) ∧
+    (m.anchor ≠ none → m.paired = none) := by
+  rcases m with ⟨root,via,pair,_,_,_,_,_⟩
+  obtain ⟨_,_,_,_,_,_,_,o,_⟩ := h
+  cases o <;> simp
+
+theorem derivations (h : Members s m) :
+    "derive" ∉ m.fields ∧ (m.derives = [] ∨ ∃ ops, m.derives = "derive" :: ops) := by
+  obtain ⟨_,_,_,_,_,_,_,_,cut⟩ := h
+  refine ⟨fun k => by simpa using cut.items "derive" k,?_⟩
+  cases eq : m.derives with
+  | nil => exact .inl rfl
+  | cons x xs =>
+    have same : x = "derive" := by simpa using cut.stop x xs eq
+    exact .inr ⟨xs,by rw [same]⟩
+
+end Members
+end ViveProofs.CoreSyntax.Physical.Nominal

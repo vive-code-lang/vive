@@ -19,11 +19,11 @@ def declaredContract (rs : List Record) (d : Proc) :=
 
 def frameContract (d : Proc) := {contract d with locals := d.locals}
 
-private theorem projected (eq : frameContract d = frameContract e) : contract d = contract e := by
+theorem projected (eq : frameContract d = frameContract e) : contract d = contract e := by
   have x := congrArg contract eq
   exact x
 
-private theorem storage (eq : frameContract d = frameContract e) : d.locals = e.locals := by
+theorem storage (eq : frameContract d = frameContract e) : d.locals = e.locals := by
   have x := congrArg Proc.locals eq
   exact x
 
@@ -45,7 +45,7 @@ private theorem preserves' {α σ : Type} (xs : List α) (z : σ)
     | done y => cases Except.ok.inj done; exact moved
     | yield y => exact (ih y _ done (fun x h => keep x (List.mem_cons_of_mem _ h))).trans moved
 
-private theorem dispatch_frame (done : Check.dispatch scope d = .ok q) : frameContract q = frameContract d := by
+theorem dispatch_frame (done : Check.dispatch scope d = .ok q) : frameContract q = frameContract d := by
   simp only [Check.dispatch,bind_pure,pure_bind,Std.Range.forIn'_eq_forIn'_range'] at done
   apply preserves' _ _ _ frameContract done
   intro pc valid current next step
@@ -54,30 +54,34 @@ private theorem dispatch_frame (done : Check.dispatch scope d = .ok q) : frameCo
   simp only [Dispatch.install]
   split <;> rfl
 
-private theorem finish_slots (d : Proc) (b : PlaceOperands.Builder) (seen : Std.HashSet String) (code : Array Line) :
-    let out := PlaceOperands.finish d b seen code
-    d.locals.length ≤ out.locals.length ∧ (seen.isEmpty → out.locals.length ≤ d.locals.length → out.locals = d.locals) := by
-  simp only [PlaceOperands.finish,Id.run,pure,pure_bind]
-  by_cases h : seen.isEmpty <;> simp [h]; omega
-
-private theorem prepared_frame (done : Elaboration.prepare p scope methods d matches_ = .ok q) :
-    contract q.decl = contract d ∧ d.locals.length ≤ q.decl.locals.length ∧
-      (matches_.isEmpty → q.decl.locals.length ≤ d.locals.length → q.decl.locals = d.locals) := by
+theorem prepared_frame (done : Elaboration.prepare p scope methods d matches_ = .ok q) :
+    ∃ added, contract q.decl = contract d ∧ q.decl.locals = matches_.originals d ++ added ∧
+      checkIssued p q.decl added = .ok () := by
   unfold Elaboration.prepare at done
   split at done
   · simp only [pure_bind] at done
     obtain ⟨⟨b,starts⟩,_,done⟩ := bind_ok done
-    split at done <;> try contradiction
+    obtain ⟨_,tested,done⟩ := bind_ok done
     cases done
-    exact ⟨rfl,finish_slots d b.toBuilder matches_ (b.initializers ++ b.lines)⟩
+    let out := b.finish d (matches_.originals d) starts
+    have checked : b.validate p d out = .ok () := of_mapError tested
+    unfold Elaboration.Builder.validate at checked
+    split at checked <;> try contradiction
+    exact ⟨out.added,rfl,rfl,checked⟩
+  rename_i plain
+  have empty : matches_.originals? = none := by
+    cases h : matches_.originals? with
+    | none => rfl
+    | some xs => simp [Elaboration.needsPreparation,h] at plain
+  simp only [MatchResults.originals,empty,Option.getD_none]
   cases done
-  exact ⟨rfl,Nat.le_refl _,fun _ _ => rfl⟩
+  exact ⟨[],rfl,(List.append_nil _).symm,rfl⟩
 
-private theorem expanded_frame : frameContract (expandRefusals d) = frameContract d := by
+theorem expanded_frame : frameContract (expandRefusals d) = frameContract d := by
   simp only [expandRefusals]
   split <;> rfl
 
-private theorem placed_frame : frameContract (PlaceOperands.lower plan scope d code).1 = frameContract d := by
+theorem placed_frame : frameContract (PlaceOperands.lower plan scope d code).1 = frameContract d := by
   unfold PlaceOperands.lower
   split <;> rfl
 
@@ -117,62 +121,68 @@ private theorem matchValue_frame (hit : Syntax.Variants.matchValue rs d line nam
 private theorem problemAt_ok (done : problemAt loc v = .ok x) : v = .ok x := by
   cases v <;> first | contradiction | exact done
 
-private def MatchFrame (d : Proc) (st : MProd Proc (MProd (Std.HashSet String) (Array Nat))) :=
-  contract st.1 = contract d ∧ ((st.1.locals = d.locals ∧ st.2.1.isEmpty) ∨ d.locals.length < st.1.locals.length)
+structure MatchFrame (d q : Proc) : Prop where
+  header : contract q = contract d
+  locals : ∃ added, q.locals = d.locals ++ added ∧ ∀ t ∈ added, t.placeHome = none
 
 private theorem appended {d : Proc}
-    (hit : Syntax.Variants.matchValue rs {d with locals := d.locals ++ [s], body := code} line n args = .ok q) :
-    contract q = contract d ∧ d.locals.length < q.locals.length := by
+    (hit : Syntax.Variants.matchValue rs {d with locals := d.locals ++ [t], body := code} line n args = .ok q)
+    (old : MatchFrame base d) (fresh : t.placeHome = none) : MatchFrame base q := by
   have h := matchValue_frame hit
-  have eq := projected h
+  have head := projected h
   have add := storage h
-  exact ⟨eq,by simp [add]⟩
+  change q.locals = d.locals ++ [t] at add
+  obtain ⟨xs,prev,plain⟩ := old.locals
+  exact ⟨head.trans old.header,xs ++ [t],by rw [add,prev,List.append_assoc],List.forall_mem_append.mpr ⟨plain,by simp [fresh]⟩⟩
 
-private theorem matched_frame (hit : matchCalls rs scope d = .ok (q,values)) :
-    contract q = contract d ∧ ((q.locals = d.locals ∧ values.isEmpty) ∨ d.locals.length < q.locals.length) := by
+private theorem MatchFrame.refl (d : Proc) : MatchFrame d d := ⟨rfl,[],by simp⟩
+
+private theorem MatchFrame.relabel (h : MatchFrame d q) (ls : List (String × Nat)) (b : Array Line) :
+    MatchFrame d {q with labels := ls,body := b} :=
+  ⟨h.header,h.locals⟩
+
+theorem matched_frame (hit : matchCalls rs scope d = .ok (q,values)) :
+    MatchFrame d q ∧ values.originals q = d.locals := by
   unfold matchCalls at hit
   split at hit
   · simp only [pure_bind, ← Array.forIn_toList] at hit
     obtain ⟨⟨out,results,starts⟩,run,hit⟩ := bind_ok hit
     cases Except.ok.inj hit
-    change MatchFrame d ⟨out,results,starts⟩
-    refine forIn_inv run (MatchFrame d) ⟨rfl,.inl ⟨rfl,rfl⟩⟩ ?_
-    intro a _ s t inv step
-    simp only at step
-    split at step <;> try { cases Except.ok.inj step; exact inv }
-    obtain ⟨q,calls,step⟩ := bind_ok step
-    cases Except.ok.inj step
-    obtain calls := problemAt_ok calls
-    have previous : d.locals.length ≤ s.1.locals.length := by
-      rcases inv.2 with ⟨eq,_⟩|less
-      · exact Nat.le_of_eq (congrArg List.length eq.symm)
-      exact Nat.le_of_lt less
-    have more : contract q = contract s.1 ∧ s.1.locals.length < q.locals.length := by
+    have all : MatchFrame d out := by
+      refine forIn_inv run (fun z => MatchFrame d z.1) ((MatchFrame.refl d).relabel _ _) ?_
+      intro a _ s t prev step
+      simp only at step
+      split at step <;> try { cases Except.ok.inj step; exact prev.relabel _ _ }
+      obtain ⟨v,calls,step⟩ := bind_ok step
+      cases Except.ok.inj step
+      obtain calls := problemAt_ok calls
       repeat' first
         | obtain ⟨_,_,calls⟩ := bind_ok calls
-        | exact appended (d := s.1) calls
+        | exact appended (d := s.1) calls prev rfl
         | simp only at calls
         | split at calls
         | contradiction
-    exact ⟨more.1.trans inv.1,.inr (Nat.lt_of_le_of_lt previous more.2)⟩
-  · cases Except.ok.inj hit; exact ⟨rfl,.inl ⟨rfl,rfl⟩⟩
+    exact ⟨all.relabel _ _,rfl⟩
+  · cases Except.ok.inj hit; exact ⟨MatchFrame.refl _,rfl⟩
 
 private theorem uses_contract (same : contract a = contract b) :
     contract (uses rs a) = contract (uses rs b) := by
   have eq := congrArg (uses rs) same
   exact eq
 
-theorem resolveBody_frame (hit : resolveBody p scope methods d = .ok b) :
-    contract b.decl = declaredContract p.records d ∧
-      (b.decl.locals = declaredLocals p.records d ∨ d.locals.length < b.decl.locals.length) := by
+theorem resolveBody_issued (hit : resolveBody p scope methods d = .ok b) :
+    ∃ source added, contract source = contract d ∧ source.locals = d.locals ++ added ∧
+      checkIssued p source added = .ok () ∧
+      contract b.decl = declaredContract p.records source ∧ b.decl.locals = declaredLocals p.records source := by
   unfold resolveBody at hit
   by_cases leaf : d.nativeLeaf.isSome || d.isMethod
   · simp only [if_pos leaf] at hit
-    simp only [declaredContract,declaredLocals,if_pos leaf]
     repeat' split at hit
-    all_goals cases Except.ok.inj hit; exact ⟨rfl,.inl rfl⟩
+    all_goals
+      cases Except.ok.inj hit
+      refine ⟨d,[],rfl,(List.append_nil _).symm,rfl,?_⟩
+      simp [declaredContract,declaredLocals,leaf,contract]
   simp only [if_neg leaf,pure_bind] at hit
-  simp only [declaredContract,declaredLocals,if_neg leaf]
   obtain ⟨sent,dispatched,hit⟩ := bind_ok hit
   obtain ⟨⟨matched,results⟩,value,hit⟩ := bind_ok hit
   obtain ⟨prepared,ready,hit⟩ := bind_ok hit
@@ -182,30 +192,43 @@ theorem resolveBody_frame (hit : resolveBody p scope methods d = .ok b) :
     args := expanded.args.map (Slot.resolveUses p.records)
     locals := expanded.locals.map (Slot.resolveUses p.records)}
   have sent_ := dispatch_frame dispatched
-  obtain ⟨mat,locals⟩ := matched_frame value
-  obtain ⟨prep,len,stored⟩ := prepared_frame ready
+  obtain ⟨mat,originals⟩ := matched_frame value
+  obtain ⟨added,prep,locals,issued⟩ := prepared_frame ready
+  have same := prep.trans (mat.header.trans (projected sent_))
+  have ordinary : ¬(prepared.decl.nativeLeaf.isSome || prepared.decl.isMethod) = true := by
+    have status := congrArg (fun x : Proc => x.nativeLeaf.isSome || x.isMethod) same
+    change (prepared.decl.nativeLeaf.isSome || prepared.decl.isMethod) = _ at status
+    rw [status]; exact leaf
   have expand : frameContract expanded = frameContract prepared.decl := expanded_frame
-  have init : contract expanded = contract d :=
-    (projected expand).trans (prep.trans (mat.trans (projected sent_)))
   have place := placed_frame (d := resolved) (scope := scope) (plan := prepared.places) (code := code)
   cases Except.ok.inj hit
-  refine ⟨(projected place).trans (uses_contract init),?_⟩
-  have app : sent.locals = d.locals := storage sent_
-  have raw : expanded.locals = prepared.decl.locals := storage expand
-  have set : (PlaceOperands.lower prepared.places scope resolved code).1.locals = resolved.locals :=
-    storage place
-  change (PlaceOperands.lower prepared.places scope resolved code).1.locals = _ ∨
-    d.locals.length < (PlaceOperands.lower prepared.places scope resolved code).1.locals.length
-  rw [set]
-  simp only [resolved,raw,List.length_map]
-  by_cases growth : d.locals.length < prepared.decl.locals.length
-  · exact Or.inr growth
-  rcases locals with ⟨base,none_⟩|more
-  · have same : matched.locals = d.locals := base.trans app
-    rw [stored none_ (by rw [same]; omega),same]
-    exact Or.inl rfl
-  rw [app] at more
-  exact Or.inr (Nat.lt_of_lt_of_le more len)
+  refine ⟨prepared.decl,added,same,?_,issued,?_⟩
+  · change prepared.decl.locals = results.originals matched ++ added at locals
+    rw [originals,storage sent_] at locals
+    exact locals
+  simp only [declaredContract,declaredLocals,if_neg ordinary]
+  exact ⟨(projected place).trans (uses_contract (projected expand)),
+    (storage place).trans (congrArg (List.map (Slot.resolveUses p.records)) (storage expand))⟩
+
+private theorem declared_same (same : contract a = contract b) : declaredContract rs a = declaredContract rs b := by
+  have leaf := congrArg (fun d : Proc => d.nativeLeaf.isSome || d.isMethod) same
+  change (a.nativeLeaf.isSome || a.isMethod) = (b.nativeLeaf.isSome || b.isMethod) at leaf
+  unfold declaredContract
+  rw [leaf]
+  split
+  · exact same
+  · exact uses_contract same
+
+theorem resolveBody_frame (hit : resolveBody p scope methods d = .ok b) :
+    contract b.decl = declaredContract p.records d ∧
+      (b.decl.locals = declaredLocals p.records d ∨ d.locals.length < b.decl.locals.length) := by
+  obtain ⟨src,added,same,tail,_,head,locals⟩ := resolveBody_issued hit
+  refine ⟨head.trans (declared_same same),?_⟩
+  have leaf := congrArg (fun d : Proc => d.nativeLeaf.isSome || d.isMethod) same
+  change (src.nativeLeaf.isSome || src.isMethod) = (d.nativeLeaf.isSome || d.isMethod) at leaf
+  rw [locals]
+  simp only [declaredLocals,leaf,tail]
+  cases added <;> split <;> simp
 
 theorem resolveBody_contract (hit : resolveBody p scope methods d = .ok b) :
     contract b.decl = declaredContract p.records d :=

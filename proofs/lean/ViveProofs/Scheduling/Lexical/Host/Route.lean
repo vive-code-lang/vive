@@ -24,23 +24,24 @@ def route (graph : Checked) (target : String) : Result (Route graph target) := d
     throw "the selected workers lack a serial replay proof"
   else return .plain (Bool.eq_false_iff.mpr active)
 
-private theorem ordinary (h : graph.procs.any Capabilities.usesSchedule = false) :
-    Scheduler.callable graph q slots policy n m = Machine.exec graph policy n (Machine.frame q slots) [] m := by
-  simp only [Scheduler.callable,h,Bool.false_eq_true,↓reduceIte]
-  cases Machine.exec graph policy n (Machine.frame q slots) [] m <;> rfl
-
 variable (c : Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate program graph name target [] false nominal layout)
     (r : Route graph target)
 
 include r in
-theorem invoked_iff (domain : Domains nominal c.entry.defn.decl xs) (valid : Capabilities.checkCallable graph = .ok ())
+theorem invokedRoot_iff (domain : Domains nominal c.entry.defn.decl xs) (valid : Capabilities.checkCallableRoot graph c.entry.proc.decl.name = .ok ())
     (apart : Hosted.ExclusiveArgs graph.records c.entry.proc (arguments c.entry.proc xs)) :
     (program.serial policy).produces name xs mem value final ↔ invokes graph c.entry.proc policy xs mem value final layout := by
   cases r with
   | plain no => rw [serial_iff c domain]; unfold invokes; simp only [ordinary no]; rfl
   | scheduled _ group replay =>
     let proof : Certificate program graph name target [] nominal layout := ⟨c,group,replay⟩
-    exact proof.callable_iff (requirements.mpr ⟨domain,proof.separate (mem := mem) apart⟩) (fun _ => valid)
+    exact proof.callableRoot_iff (requirements.mpr ⟨domain,proof.separate (mem := mem) apart⟩) (fun _ => valid)
+
+include r in
+theorem invoked_iff (domain : Domains nominal c.entry.defn.decl xs) (valid : Capabilities.checkCallable graph = .ok ())
+    (apart : Hosted.ExclusiveArgs graph.records c.entry.proc (arguments c.entry.proc xs)) :
+    (program.serial policy).produces name xs mem value final ↔ invokes graph c.entry.proc policy xs mem value final layout := by
+  exact invokedRoot_iff c r domain (Capabilities.checkCallableRoot_valid valid) apart
 
 include r in
 private theorem serial (domain : Domains nominal c.entry.defn.decl xs) (apart : Hosted.ExclusiveArgs graph.records c.entry.proc (arguments c.entry.proc xs))
@@ -52,7 +53,7 @@ private theorem serial (domain : Domains nominal c.entry.defn.decl xs) (apart : 
   | scheduled active group replay =>
     let proof : Certificate program graph name target [] nominal layout := ⟨c,group,replay⟩
     have ok : proof.input xs mem := proof.accepts types (requirements.mpr ⟨domain,proof.separate (mem := mem) apart⟩)
-    simp only [Scheduler.callable,active,↓reduceIte,pure_bind] at run
+    simp only [Scheduler.callable,Scheduler.Engine.run,active,↓reduceIte,pure_bind] at run
     obtain ⟨_,_,run⟩ := Result.bind_ok run
     obtain ⟨_,exec,eq⟩ := Result.bind_ok run
     obtain ⟨stop,hs,bs,w,ran,rfl⟩ := Schedule.executed_iff.mp exec

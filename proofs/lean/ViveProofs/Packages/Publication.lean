@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Loaded
+import ViveProofs.Packages.BankWrites.Sharing
 import Vive.Core.Typing.Contracts
 import ViveProofs.Packages.Grants
 import ViveProofs.Packages.Grants.Order
@@ -57,6 +58,8 @@ structure ABI (producer selected : Checked) (n : String) (q : CheckedProc) (a : 
   ordered : Grants.Ordered a.grants
   grants : ∀ k, k ∈ a.grants ↔ Grants.Requires selected n k
   banks : a.banks ↔ Environment.Requires selected n 0
+  writes : ∀ i, i ∈ a.byteBankWrites ↔ BankWrites.Required selected selected.proceduresByName
+    (fun k => ((environment selected).getD k 0).testBit 0) n i
   fp : a.fp ↔ Environment.Requires selected n 1
   parallel : a.parallel ↔ Environment.Requires selected n 2
   retained : a.retained = (InputPlan.analyze selected).getD n []
@@ -82,7 +85,7 @@ theorem described {get : DescribeMember} (ran : describeMember p deps names = .o
     ∃ selected, publicationGraph p = .ok selected ∧ ∀ source q without needs,
       Describes p selected deps false source q without needs (get source q without needs) := by
   obtain ⟨g,selected,more⟩ := Result.bind_ok ran
-  obtain ⟨_,_,more⟩ := Result.bind_ok more
+  obtain ⟨_,writes,more⟩ := Result.bind_ok more
   obtain ⟨_,computed,more⟩ := Result.bind_ok more
   obtain ⟨faulty,faults,more⟩ := Result.bind_ok more
   obtain ⟨unsafe_,safety,more⟩ := Result.bind_ok more
@@ -90,13 +93,18 @@ theorem described {get : DescribeMember} (ran : describeMember p deps names = .o
   cases done
   refine ⟨g,selected,fun source q without needs => ⟨rfl,rfl,?_,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩⟩
   exact ⟨rfl,Grants.ordered _,fun k => (Grants.ordered_mem _).trans (Grants.originGrants_iff computed),Environment.environment_iff _ _ _,
-    Environment.environment_iff _ _ _,Environment.environment_iff _ _ _,rfl,rfl,⟨faulty,faults,rfl⟩,
+    fun _ => BankWrites.required_iff writes,Environment.environment_iff _ _ _,Environment.environment_iff _ _ _,
+    rfl,rfl,⟨faulty,faults,rfl⟩,
     ⟨unsafe_,safety,rfl⟩,⟨isolated,isolation,rfl⟩⟩
 
 def FromRow (s : Snapshot) (g : Checked) (deps : Units) (hidden : Std.HashSet String) (row : Admission.Row) (m : Member) :=
   let source := row.member
   Describes s.checked g deps (hidden.contains source.signature.name) source.signature source.checked
     source.withoutRefusal (s.requirements.getD source.signature.name []) m
+
+theorem FromRow.name (h : FromRow snap g deps hidden row m) : m.signature.name = row.member.signature.name := by
+  rw [h.signature,mark]
+  split <;> rfl
 
 private theorem marked {snap : Snapshot} {get : DescribeMember}
     (good : ∀ source q w needs, Describes snap.checked g deps false source q w needs (get source q w needs)) :
@@ -116,6 +124,7 @@ structure Published (s : Snapshot) (g : Checked) (deps : Units) (hidden : Std.Ha
     (members : List Member) : Prop where
   selected : publicationGraph s.checked = .ok g
   count : members.length = s.rows.length
+  names : members.map (·.signature.name) = s.rows.map (·.member.signature.name)
   fromSource : ∀ m ∈ members, ∃ row ∈ s.rows, FromRow s g deps hidden row m
   toImage : ∀ row ∈ s.rows, ∃ m ∈ members, FromRow s g deps hidden row m
 
@@ -123,7 +132,9 @@ theorem published {get : DescribeMember} (s : Snapshot)
     (ok : describeMember s.checked deps (s.rows.map (·.member.signature.name)) = .ok get) :
     ∃ g, Published s g deps hidden (s.rows.map (publishRow get hidden s.requirements)) := by
   obtain ⟨graph,selected,good⟩ := described ok
-  refine ⟨graph,selected,by simp,?_,?_⟩
+  refine ⟨graph,selected,by simp,?_,?_,?_⟩
+  · rw [List.map_map]
+    exact List.map_congr_left (fun row _ => (marked good (row := row)).name)
   · intro m hit
     obtain ⟨row,mem,rfl⟩ := List.mem_map.mp hit
     exact ⟨row,mem,marked good⟩

@@ -2,6 +2,7 @@
 import Lean
 import ViveProofs.Exports
 import ViveProofs.Renderer.Hosted
+import ViveProofs.Renderer.Ordered.Runtime
 
 /-! Replay a public result from a retained source, including refusal
     at input validation and refusal inside the worker. -/
@@ -103,7 +104,7 @@ run_cmd
   let checked ← IO.ofExcept (Vive.Compiler.Rendered.Hosted.verify graph l name)
   let texts := checked.unit.definitions
   let init := checked.checked.chain.image.root.worker.storage [7]
-  let first := Vive.C.Scalar.Program.start texts (l.toModule.symbol name) init
+  let first := Vive.C.Scalar.Shared.start (Vive.C.Scalar.Worker.resolve texts) (l.toModule.symbol name) init
   for sample in [true,false] do
     for choose in [true,false] do
       let provider : Service (List (String × Words)) := fun sym args seen =>
@@ -112,7 +113,7 @@ run_cmd
           else if choose then ⟨true,#[none,some 17,none,none,some 42]⟩
           else ⟨false,#[none,none,none,some 23,some 42]⟩
         (reply,seen ++ [(sym,args)])
-      let (.returned true out,log) := run texts provider 50 (first,[]) | throwError "missing external call result"
+      let (.returned true out,log) := Vive.C.Scalar.Shared.External.run texts provider 50 (first,[]) | throwError "missing external call result"
       let kept := if sample then 13 else 91
       unless log == [("vf_sample",#[some 7,some 7,none]),("vf_choose",#[some 7,none,some kept,none,none,none])] do
         throwError "incorrect host request history"
@@ -132,7 +133,7 @@ run_cmd
     for accept in [true,false] do
       let service : Service (List (String × Words)) := fun sym args trace =>
         (⟨accept,#[none,none,none,some 17]⟩,(sym,args) :: trace)
-      let (.returned ok out,trace) := runExport c.product service [5] 0 caller 50 []
+      let (.returned ok out,trace) := Exports.Hosted.run c service [5] 0 caller 50 []
         | throwError "missing public provider return"
       let (status,result) := if name == "foreign_inputs" then (true, if accept then 22 else 5)
                              else (accept, if accept then 17 else 999)
@@ -242,6 +243,52 @@ run_cmd
     let edited := {raw with unit := {raw.unit with definitions}}
     if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix" (.ok edited)
         (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated an incorrect motion recurrence"
+
+-- The runtime count rejects an ascent that wraps before its ordinary test can fail.
+private def stride := "private foreign trusted nounwind proc pulse c vv_pulse in value:word ok = err =
+private foreign trusted nounwind proc get c vv_get in x:word target?:word ok = target err =
+proc mix in seed:word limit:word result?:word ok = result err =
+  locals i:word sample:word
+  call get seed i else refused
+loop:
+  lt i limit else done
+  mul sample i 7
+  call pulse sample else refused
+  add i i 8
+  jump loop
+done: set result i
+  return ok
+refused: return err
+end"
+
+open Vive.C.Scalar.Foreign in
+run_cmd
+  let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  unless (Vive.C.Scalar.Ordered.Runtime.inspect? header).isSome do throwError "unresolved trip helper"
+  let files : Vive.Source.Files := {texts := [("stride.vive",stride)]}
+  let t ← IO.ofExcept (Surface.certify files "mix")
+  let req : Exports.Request := {symbol := "vive_mix", options := {trusted := ["stride.vive"]}}
+  let c ← IO.ofExcept (Exports.Motion.certifyHosted t.selected req)
+  let issued := req.emit t.input "mix"
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 99) true)
+  let maxWord : UInt64 := 18446744073709551615
+  for (start,limit,expected,events) in [(maxWord-1,maxWord,none,[maxWord-1,6,14,22]),
+      (0,17,some 24,[0,8,16]),(1,1,some 1,[])] do
+    let host : Service (List Words) := fun sym args xs =>
+      if sym == "vv_get" then (⟨true,#[none,(args[0]?).join.map (·+1)]⟩,xs)
+      else (⟨xs.length < 3,#[]⟩,args :: xs)
+    for fast in [false,true] do
+      let macros := fun key => fast && key == "__OPTIMIZE__"
+      let (.returned ok out,calls) := Exports.Target.serviceCall macros issued host [(start-1).toNat,limit.toNat] 0 caller 100 []
+        | throwError "missing counted-loop return"
+      unless calls.reverse == events.map (fun v => #[some (v*7)]) && ok == expected.isSome &&
+          (out 0).bind (·.contents) == some (expected.getD 99) do throwError "incorrect counted-loop trace"
+  let raw ← IO.ofExcept issued
+  for (before,after_) in [("VV_LOOP_LT","VV_LOOP_LE"),("++lap","lap += 2"),("+= UINT64_C(56)","+= UINT64_C(8)")] do
+    let definitions := raw.unit.definitions.map (·.replace before after_)
+    let edit := {raw with unit := {raw.unit with definitions}}
+    if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix" (.ok edit)
+        (Thunk.pure (.ok c.cold.target))).isOk then throwError "accepted an incorrect counted loop"
 
 private def retained := "private foreign trusted nounwind proc pulse c vv_pulse in value:word ok = err =
 proc retain in x:word result?:word ok = result err =

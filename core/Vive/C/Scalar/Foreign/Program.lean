@@ -7,8 +7,8 @@ import Vive.C.Scalar.Foreign.Service
     One such transaction counts as a caller block. -/
 namespace Vive.C.Scalar.Foreign
 
-def commit (w : Worker) (site : Invocation) (store : Store) (stack : List Program.Saved)
-    (params : Option Store) (ok : Bool) : Program.State :=
+def commit (w : Worker B) (site : Invocation) (store : Store) (stack : List (Program.Saved B))
+    (params : Option Store) (ok : Bool) : Program.State B :=
   match params with
   | none => .undefined
   | some ps => .running w ⟨site.exit ok,site.restore w.address store ps⟩ stack

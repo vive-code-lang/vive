@@ -2,6 +2,7 @@
 import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Optimization.Lowering
+import Vive.Compiler.Optimization.WordDecisions
 import Vive.Compiler.Optimization.Banks
 import Vive.Compiler.Optimization.Scheduled
 import Vive.Compiler.Coverage.Selected
@@ -236,6 +237,44 @@ private def cancellation (graph : Checked) (root : String) (units : Products) : 
        "The worker, callbacks and cleanup preserve the mask and use ordinary control transfers"]
   [("nativeCancellation",report)]
 
+private def tagDecisions (l : Native.Lowering) (root : String) : Option Value := Id.run do
+  let n := l.workerFrames.foldl (init := 0) fun n f => f.caseDecisions.foldl (fun k t => k + t.isSome.toNat) n
+  if n == 0 then return none
+  let g := l.graph
+  let source := Inspect.declarations g
+  let claims := ["The selected worker gets its tag decisions from the solver on the optimized graph",
+    "At each fixed case, a successful Reference step and the ordinary emitter agree on whether to copy the payload or take the refusal edge"]
+  let inputs := ["Typed entry arguments in the graph prepared for native lowering"]
+  let report := match Reference.FrameOccupancy.Composition.certifySupplied source g root with
+    | .ok _ =>
+      let local_ := Optimization.providerFree g
+      (if local_ then proved else conditional)
+        ["Vive.Core.Optimizer.Variants.observed_case","ViveProofs.Renderer.Variants.target"]
+        claims (inputs ++ if local_ then [] else ["Provider replies obey their declared output frame"])
+    | .error problem =>
+      match Reference.Ownership.Arena.certify source g root with
+      | .ok _ => conditional
+          ["Vive.Core.Reference.Ownership.Arena.Certificate.parallel","ViveProofs.Renderer.Variants.scheduled"]
+          claims (inputs ++ ["A live activation of an authorized, funded schedule with valid destination storage and accounted provider replies"])
+      | .error _ => unsupported g problem.procedure problem.pc problem.reason
+  return some (counted report [("decisions",encode n)])
+
+private def wordDecisions (l : Native.Lowering) (root : String) : Option Value :=
+  match Optimization.WordDecisions.certify l root with
+  | .error site => some <| unsupported l.graph site.name site.pc "unproved fixed word comparison"
+  | .ok (0,_) => none
+  | .ok (n,mode) =>
+    let retained := mode matches .byValue
+    let providers := if retained then ["Provider replies satisfy their declared output frame and preserve the listed inputs"] else []
+    let result := (if retained then conditional else proved)
+      ["ViveProofs.Renderer.Words.Decisions.step","ViveProofs.Renderer.Words.Decisions.target",
+       "ViveProofs.Renderer.Words.Decisions.parses"]
+      ["At every fixed word comparison in an ordinary worker, a successful Reference step takes the planned edge, preserving its slots, stack and memory",
+       "The ordinary instruction emitter and the C parser select the same label"]
+      (["Execution begins at the selected root in the graph prepared for native lowering"] ++ providers)
+    let report := counted result [("decisions",encode n)]
+    some (if retained then byValue l.graph report else report)
+
 def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : EntryChecks graph root)
     (catalog : Correspondence.Catalog) (units := products graph graph root) (named : Correspondence.Selection.Names := [])
     (packet := Correspondence.Lexical.packetCheck catalog graph named root)
@@ -253,6 +292,8 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
       [("optimizedGraph",pair.1),("selectedExecution",pair.2),
         ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
         ("renderedWorker",renderedWorker graph l root)] ++
+        (tagDecisions l root).toList.map ("nativeTagDecisions", ·) ++
+        (wordDecisions l root).toList.map ("nativeWordDecisions", ·) ++
         (scheduledBounds l root report).toList.map ("scheduledBounds", ·)
 
 theorem nativeReports_no_sourceProgram (catalog : Correspondence.Catalog) (graph : Checked) (name : String)

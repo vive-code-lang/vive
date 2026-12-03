@@ -1,0 +1,137 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.MappedC.Bodies.Ordered.State
+import ViveProofs.ABI.Mapped.Bodies.Ordered.Affine
+
+/-! A loop cursor records the logical position at the start of a
+lap. The remaining count is the distance to the comparison bound.
+Every admitted affine access lies inside the borrowed descriptor. -/
+namespace ViveProofs.ABI.Mapped.Bodies.Ordered
+open Vive.Core Native.MappedC.Bodies Native.MappedC.Bodies.Ordered
+open Vive.C.Mapped
+open Body (Cells Vars Space Span Gate Region Iteration Updates Branch Block)
+
+structure Cursor where
+  i : UInt64
+  limit : UInt64
+  view : Span
+  lap : UInt64
+  laps : UInt64
+
+def Cursor.active (c : Cursor) := c.i < c.limit
+def Cursor.next (c : Cursor) := {c with lap := c.lap+1, i := c.i+1}
+
+structure Balance (c : Cursor) : Prop where
+  range : c.i.toNat ≤ c.limit.toNat
+  order : c.lap.toNat ≤ c.laps.toNat
+  distance : c.laps.toNat-c.lap.toNat = c.limit.toNat-c.i.toNat
+
+variable {ctx : Cursor} {s : Cells} {vs : Vars} {forms : Forms} {r : Region}
+
+theorem Balance.same (h : Balance ctx) : ctx.lap < ctx.laps ↔ ctx.i < ctx.limit := by
+  obtain ⟨_,_,_⟩ := h
+  simp only [UInt64.lt_iff_toNat_lt]
+  omega
+
+theorem Balance.next (h : Balance ctx) (active : ctx.active) : Balance ctx.next := by
+  have seq := h.same.mpr active
+  have := ctx.limit.toNat_lt
+  have := ctx.laps.toNat_lt
+  change ctx.i.toNat < ctx.limit.toNat at active
+  change ctx.lap.toNat < ctx.laps.toNat at seq
+  obtain ⟨_,_,_⟩ := h
+  constructor <;> simp [Cursor.next,UInt64.toNat_add] <;> omega
+
+def Base (g : Gate) (c : Cursor) (s : Cells) :=
+  s g.limit = some (.word c.limit) ∧ s g.view = some (.sequence c.view) ∧ c.limit ≤ c.view.count / g.scale
+
+def Clock (it : Option Iteration) (c : Cursor) (s : Cells) :=
+  ∀ x, it = some x → s x.lap = some (.word c.lap) ∧ s x.laps = some (.word c.laps)
+
+structure Ready (r : Region) (fs : Forms) (c : Cursor) (s : Cells) : Prop where
+  base : Base r.gate c s
+  clock : Clock r.iteration c s
+  balance : Balance c
+  known : Known fs s c.i
+
+inductive Sound : Mode → Cells → Prop
+  | outside : Sound none cells
+  | active {t : Scope} {c : Cursor} {cells : Cells} (ready : Ready t.region t.forms c cells) (lt : c.active) : Sound (some t) cells
+
+theorem Sound.give (h : Sound x s) (sub : inherits x y) : Sound y s := by
+  cases y with
+  | none => exact .outside
+  | some y =>
+    cases h with
+    | outside => contradiction
+    | active ready active =>
+      obtain ⟨eq,less⟩ := sub
+      exact .active ⟨eq ▸ ready.base,eq ▸ ready.clock,ready.balance,fun {_ _} h => ready.known (less h)⟩ active
+
+theorem Base.inside {g : Gate} (h : Base g ctx s) (active : ctx.active) (f : Affine)
+    (slope : f.slope = g.scale) (offset : f.offset < f.slope) : eval ctx.i f < ctx.view.count := by
+  have limit := h.2.2
+  rw [←slope,UInt64.le_iff_toNat_le,UInt64.toNat_div] at limit
+  have hi := ctx.view.count.toNat_lt
+  have lower := Nat.mul_le_mul_right f.slope.toNat (Nat.succ_le_of_lt (show ctx.i.toNat < ctx.limit.toNat from active))
+  rw [Nat.succ_mul] at lower
+  have upper := Nat.mul_le_mul_right f.slope.toNat limit
+  have largest := Nat.div_mul_le_self ctx.view.count.toNat f.slope.toNat
+  change f.offset.toNat < f.slope.toNat at offset
+  simp only [UInt64.lt_iff_toNat_lt,eval,UInt64.toNat_add,UInt64.toNat_mul]
+  omega
+
+theorem Base.update {g : Gate} (h : Base g ctx s) (limit : s' g.limit = s g.limit)
+    (view : s' g.view = s g.view) : Base g ctx s' :=
+  ⟨limit.trans h.1,view.trans h.2.1,h.2.2⟩
+
+theorem same (h : i ≠ dst) : Body.put s dst v i = s i := by simp [Body.put,h]
+
+theorem Known.forget (known : Known forms s i) : Known (forms.forget d) (Body.put s d v) i := by
+  intro k a h
+  obtain ⟨member,neq⟩ := List.mem_filter.mp h
+  exact (same (bne_iff_ne.mp neq)).trans (known member)
+
+theorem Known.record (known : Known forms s i) :
+    Known (forms.record d a) (Body.put s d (.word (eval i a))) i := by
+  intro k b h
+  rcases List.mem_cons.mp h with eq | rest
+  · cases eq; simp [Body.put]
+  · exact known.forget rest
+
+theorem Known.preserve (known : Known forms s i) (fresh : d ∉ forms.map Prod.fst) :
+    Known forms (Body.put s d v) i := by
+  intro k b hit
+  have live : k ∈ forms.map Prod.fst := List.mem_map.mpr ⟨_,hit,rfl⟩
+  have ne : k ≠ d := fun eq => fresh (eq ▸ live)
+  exact (same ne).trans (known hit)
+
+theorem Known.shift (known : Known forms s i) (rise : shifted forms fs) : Known fs s (i+1) := by
+  intro v a hit
+  rw [←next]
+  exact known (rise _ hit)
+
+theorem Sound.store (h : Sound x s) (hit : e.eval space s vs = some val) :
+    Sound (Mode.store vs x dst e) (Body.put s dst val) := by
+  cases h with
+  | outside => exact .outside
+  | @active t c s ready lt =>
+    change Sound (t.stored dst (term vs t.forms e)) _
+    unfold Scope.stored
+    split
+    · exact .outside
+    rename_i write_
+    simp only [protectedSlots,List.mem_cons,not_or] at write_
+    have base := ready.base.update (s' := Body.put s dst val) (same (Ne.symm write_.1)) (same (Ne.symm write_.2.1))
+    have tick : Clock t.region.iteration c (Body.put s dst val) := by
+      intro it at_
+      simp [clock,at_] at write_
+      rw [same (Ne.symm write_.2.2.1),same (Ne.symm write_.2.2.2)]
+      exact ready.clock it at_
+    cases h' : term vs t.forms e with
+    | none => exact .active ⟨base,tick,ready.balance,Known.forget ready.known⟩ lt
+    | some a =>
+      have eq := Known.term ready.known h' space
+      cases Option.some.inj (hit.symm.trans eq)
+      exact .active ⟨base,tick,ready.balance,Known.record ready.known⟩ lt
+
+end ViveProofs.ABI.Mapped.Bodies.Ordered

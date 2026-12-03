@@ -7,16 +7,16 @@ import Vive.Core.Native.BoundsProof
     the selected export to this invocation with its actual windows. -/
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group Optimizer
-variable {p : Checked} {unit : C.TranslationUnit} {im : Image p root sym unit}
+variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Image p root sym unit cfg}
 variable {f : Member p unit.definitions} {pc : Nat} {policy : RunPolicy}
-variable (cur : Current im notes policy scope m f start pc s c)
+variable (cur : Current im notes policy scope m f start pc s c loc)
 variable (stack : Stack im notes policy scope m f start ks ls)
 
 include stack in
 theorem arrival : ∃ initial, Provider.Arrival p policy grant im.proc initial f.proc start := by
   induction stack with
   | root form => rw [form.proc]; exact ⟨_,.root⟩
-  | push b site before prep _ form ih =>
+  | push b site _ before prep _ form ih =>
     rw [form.proc]
     obtain ⟨initial,arrived⟩ := ih
     exact ⟨initial,.called arrived (.lift before.history) .current site prep (source _)⟩

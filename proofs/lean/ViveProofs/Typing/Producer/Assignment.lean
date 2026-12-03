@@ -10,14 +10,28 @@ open Vive.Core Vive.Core.Typing
 open Vacancies (PrincipalFacts)
 open Check.Flow (Arrivals FrameOrder Includes)
 
+def StableMerge (slots : Array Slot) (valid : Nat → Frame → Prop) :=
+  ∀ {pc a b u}, Check.MergeableFrame slots a → Check.MergeableFrame slots b →
+    valid pc a → valid pc b → Check.joinLive slots a b = .ok u → valid pc (u.getD a)
+
 /-- A frame invariant can follow the real producer when the declared
     transitions and the producer's pairwise joins preserve it. -/
 structure Preserved (g : Env) (slots : Array Slot) (code : Array Instr) (facts : Facts) (valid : Nat → Frame → Prop) : Prop where
   start : valid 0 (entry g)
-  merge : ∀ {pc a b u}, Check.MergeableFrame slots a → Check.MergeableFrame slots b →
-    valid pc a → valid pc b → Check.joinLive slots a b = .ok u → valid pc (u.getD a)
+  merge : StableMerge slots valid
   step : ∀ {pc pt ins}, pt.frame.size = g.slots.size → facts pc = some pt.vacancy →
     valid pc pt.frame → code[pc]? = some ins → Follows g valid pc pt ins
+
+theorem Issued.disciplineWith (sent : Issued q c t)
+    (base : Discipline (env p q.decl plan) c.slots (Formed (env p q.decl plan) q.code facts) rel)
+    (stable : StableMerge c.slots valid) :
+    Discipline (env p q.decl plan) c.slots (fun pc f => Formed (env p q.decl plan) q.code facts pc f ∧ valid pc f) rel := by
+  refine ⟨base.refl,fun h => h.1.width,?_⟩
+  intro pc a b u left right join
+  obtain ⟨formed,fit⟩ := base.merge left.1 right.1 join
+  have l := sent.form_iff.mp left.1.2.2
+  have r := sent.form_iff.mp right.1.2.2
+  exact ⟨⟨formed,stable l r left.2 right.2 join⟩,fit⟩
 
 private def checking (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalFacts (env p q.decl plan) q.code facts) (holds : Preserved (env p q.decl plan) c.slots q.code facts valid)
@@ -26,12 +40,7 @@ private def checking (ok : FormedBody p q plan) (sent : Issued q c t) (links : L
     FrameOrder c :=
   let g := env p q.decl plan
   let good := fun pc f => Formed g q.code facts pc f ∧ valid pc f
-  have order : Discipline g c.slots good rel := ⟨base.refl,fun h => h.1.width,by
-    intro pc a b u left right join
-    obtain ⟨formed,fit⟩ := base.merge left.1 right.1 join
-    have left_ := sent.form_iff.mp left.1.2.2
-    have right_ := sent.form_iff.mp right.1.2.2
-    exact ⟨⟨formed,holds.merge left_ right_ left.2 right.2 join⟩,fit⟩⟩
+  have order := sent.disciplineWith (valid:=valid) base holds.merge
   { valid := good
     le := rel
     refl h := order.refl (order.width h)
@@ -118,7 +127,7 @@ theorem FormedBody.solution (ok : FormedBody p q plan) (sent : Issued q c t) (li
 
 theorem FormedBody.agreement (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalAssignment (env p q.decl plan) q.code a) : Agreement c (env p q.decl plan) q.code a :=
-  ok.1.agree sent links best fun _ _ _ _ _ _ op => (ok.instruction op).1
+  ok.1.agree sent links best fun _ _ _ _ _ _ op => ⟨(ok.instruction op).1,ok.aggregate op⟩
 
 private theorem agreed (best : PrincipalFacts g code facts) (upper : PrincipalAssignment g code labels)
     (hi : pc < code.size) (at_ : labels pc = some v) : facts pc = some v.vacancy := by

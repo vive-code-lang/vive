@@ -75,4 +75,10 @@ def Checked.selectCallees (p : Checked) (sites : List ProcInstance) : Result (Li
 def CheckedProc.calleesAt (proc : CheckedProc) (types : List Ty) : Result (List ProcInstance) := do
   return ProcInstance.atSites (← proc.callSites) (proc.decl.params.zip types)
 
+/-- Use a single procedure index throughout a concrete traversal. -/
+def Checked.indexedCallees (p : Checked) (index : Std.HashMap String CheckedProc) (inst : ProcInstance) :
+    Result (List ProcInstance) := do
+  let some q := index[inst.name]? | throw s!"unknown procedure '{inst.name}'"
+  p.selectCallees (← q.calleesAt inst.types)
+
 end Vive.Core

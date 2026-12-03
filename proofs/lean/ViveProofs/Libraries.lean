@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Standard
+import ViveProofs.Libraries.Authored
 import ViveProofs.Libraries.SearchWindow
 import ViveProofs.Libraries.IndexedSort
 import ViveProofs.Libraries.StructuralKeys
+import ViveProofs.Libraries.Resident
 
 /-!
 # Functional specifications of authored libraries
@@ -44,4 +46,8 @@ selection and `certify` functions taking a source snapshot and root.
 capture. For a module with independent bodies, its own `certifyModule`
 also checks the direct definitions. The budget in `librarySemantics` is
 measured in Reference instructions.
+
+For authored Core procedures, see `Libraries/Authored.lean`. That
+inventory records each public signature and its checked instances,
+including the exact Core exit frames and any registered functional rule.
 -/

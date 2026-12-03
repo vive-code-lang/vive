@@ -173,7 +173,7 @@ def inheritPromises (p : Checked) : Checked := Id.run do
     let name :: rest := todo | break
     todo := rest
     let some b := p.methods.lookup name | continue
-    for target in b.targets.map Prod.snd ++ b.receivers.map Prod.snd ++ b.families.map (·.2.target) do
+    for target in b.implementations do
       unless promised.contains target do
         promised := promised.insert target
         todo := target :: todo

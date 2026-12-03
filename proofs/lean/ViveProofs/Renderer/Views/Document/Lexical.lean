@@ -9,7 +9,7 @@ open Vive Vive.Core Reference
 open Compiler.Correspondence.Lexical
 open Renderer.Optimization (Completed)
 open ABI (Caller)
-variable {origin : Checked} (a : Artifact req graph target origin) (l : Borrowed.Certificate program graph root target)
+variable {origin : Checked} (a : Artifact req graph target origin profile) (l : Borrowed.Certificate program graph root target)
 variable {h : Caller} {m final : Memory} {policy : RunPolicy} {v : Option Packet}
 
 theorem original : l.entry.proc = a.original := Option.some.inj (l.selected.symm.trans a.selected)

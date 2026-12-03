@@ -119,4 +119,44 @@ run_cmd
   packageChecks
   IO.println s!"Checked direct and packaged C value adapters for {entries.length} logical declarations."
 
+
+private def pair := "proc pair in seed:word limit:word first?:word second?:word ok = first second err =
+  locals i:word total:word sample:word
+  set i seed
+  set total 1
+loop:
+  lt i limit else done
+  mul sample i 7
+  eq sample 42 -> refused again
+again:
+  xor total total sample
+  add i i 8
+  jump loop
+done:
+  set first i
+  set second total
+  return ok
+refused: return err
+end"
+
+run_cmd
+  let files : Vive.Source.Files := {texts := [("pair.vive",pair)]}
+  let t ← IO.ofExcept (ViveProofs.Surface.certify files "pair")
+  for style in [false,true] do
+    let req : ViveProofs.Exports.Request := {symbol := "vive_pair",options := {valueRoots := if style then ["vive_pair"] else []}}
+    let c ← IO.ofExcept (Vive.Compiler.ValueABI.Rendered.readBoth (.framed 2 2) t.input t.selected.graph "pair" req)
+    let dst : Vive.C.Scalar.Destinations := fun i => 16 + i.toUInt64 * 8
+    let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 99) true)
+    let maxWord : UInt64 := 18446744073709551615
+    for fast in [true,false] do
+      let macros := fun key => fast && key == "__OPTIMIZE__"
+      for (seed,limit,expected) in [(maxWord-1,maxWord,none),(0,17,some [24,73]),(6,6,some [6,1])] do
+        let args := Vive.Compiler.ValueABI.words [seed,limit]
+        let .returned ok fields store := Tuple.Profiles.call c macros args dst caller 100 | throwError "missing tuple return"
+        let stored := [0,1].map fun i => (store (dst i).toNat).bind (·.contents)
+        let result := if style then some (expected.getD [0,0]) else none
+        let writes := if style then [99,99] else expected.getD [99,99]
+        unless ok == expected.isSome && fields == result && stored == writes.map some do
+          throwError "incorrect publication in a profiled tuple"
+
 end ViveChecks.ABI

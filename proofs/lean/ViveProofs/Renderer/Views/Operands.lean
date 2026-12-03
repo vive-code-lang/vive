@@ -49,7 +49,7 @@ theorem numberCell {p : Place} (pos : C.Views.number? vars p = some i) (x : read
   case field => simp [C.Views.number?] at pos
   all_goals simp [Eval,Expr.eval,C.Views.lookup,pos,x]; rfl
 
-private theorem cell {p : Place} (pos : word? vars p = some i) (x : readWord c i = some n) :
+theorem cell {p : Place} (pos : word? vars p = some i) (x : readWord c i = some n) :
     WordVal (C.Views.lookup vars c) (.load (.outer p)) n := by
   obtain ⟨slot,ty⟩ := wide pos
   simpa [WordVal,ty] using numberCell slot x

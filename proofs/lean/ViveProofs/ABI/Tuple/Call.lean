@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Tuple.Arguments
 import ViveProofs.Renderer.Groups.Unit
+import ViveProofs.Renderer.Shared.Tuple
 import Vive.Core.Reference.Library.Execution
 
 /-!
@@ -108,7 +109,8 @@ theorem behavior_within (raw : admitted (pub_.adapter.lookup (args w n)) pub_.ad
       (runTuple text body.image.definition.text (args w n) dst caller fuel unit.definitions) := by
   have pass := (range_decision _ pub_.shape.ranges).mpr ranges
   obtain ⟨i,lo,hi,step,produces⟩ := worker_run (policy := policy) (m := m) pub_ body w fuel
-  simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,if_pos body.called,raw,if_pos pass]
+  simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,
+    if_pos body.called,raw,if_pos pass,Renderer.Shared.Tuple.work_eq body.called]
   exact ⟨i,lo,hi,finish pub_ body objects ranges step produces⟩
 
 /-- On an ordinary worker refusal the caller storage and any struct
@@ -118,7 +120,8 @@ theorem refusal (raw : admitted (pub_.adapter.lookup (args w n)) pub_.adapter.ch
     runTuple text body.image.definition.text (args w n) dst caller fuel unit.definitions = declined byValue k caller := by
   obtain ⟨i,lo,_,step,_⟩ := worker_run (policy := policy) (m := m) pub_ body w fuel
   rw [Library.more ref lo] at step
-  simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,if_pos body.called,raw]
+  simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,
+    if_pos body.called,raw,Renderer.Shared.Tuple.work_eq body.called]
   split
   · generalize Program.inUnit _ _ _ _ = status at *
     cases status with

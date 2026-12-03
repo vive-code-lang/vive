@@ -10,7 +10,7 @@ namespace ViveProofs.Renderer.Views.ABI
 open Vive Vive.Core Reference Native
 open C.Views.Public (Wrapper)
 open Compiler.Optimization (observed)
-variable {w : Wrapper} {a : Artifact req source root origin} {raw : List (Option Reference.Value)}
+variable {w : Wrapper} {a : Artifact req source root origin profile} {raw : List (Option Reference.Value)}
 variable {c : C.Views.Slots} {m : Memory} {j : Nat}
 
 def field (s : List (Option Reference.Value)) (i : Nat) : UInt64 := match s[i]? with

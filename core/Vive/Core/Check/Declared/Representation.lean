@@ -199,3 +199,51 @@ theorem Origin.Produces.signature_of_count {o : Origin} (ok : o.Produces program
   omega
 
 end Vive.Core.Admission
+
+namespace Vive.Core
+open Typing
+namespace Check
+
+private theorem issued_contract (p : Program) (d : Proc) (xs : List Slot) :
+    checkIssued p (Admission.frameContract d) xs = checkIssued p d xs := rfl
+
+theorem issued_signature (checked : checkDeclarations p ds mode = .ok out.records)
+    (member : d ∈ ds.getD p.procs) (same : Admission.contract e = Admission.contract d)
+    (tail : e.locals = d.locals ++ xs) (ok : checkIssued p e xs = .ok ())
+    (homes : Signature.Homes (env out e plan)) : Signature (env out e plan) := by
+  let ext := {d with locals := d.locals ++ xs}
+  have eq : Admission.frameContract e = Admission.frameContract ext := by
+    simp only [Admission.frameContract,same,tail]
+    rfl
+  rw [←issued_contract,eq,issued_contract] at ok
+  have key := congrArg Signature.frame eq
+  simp only [Signature.frame_contract] at key
+  rw [←Signature.homes_frame,key,Signature.homes_frame] at homes
+  rw [←Signature.frame_iff,key,Signature.frame_iff]
+  exact signature_append checked member xs ok homes
+
+end Check
+
+theorem Admission.Origin.Produces.signature {o : Admission.Origin} (ok : o.Produces program mode excluded p)
+    (mem : q ∈ p.procs) (homes : Signature.Homes (env p q.decl plan)) : Signature (env p q.decl plan) := by
+  obtain ⟨d,member,b,resolve,same⟩ := ok.frame mem
+  obtain ⟨extended,xs,head,tail,issued,ct,ls⟩ := resolveBody_issued resolve
+  have shape := same.signature_frame.trans (Signature.frame_eq ct ls)
+  rw [←Signature.homes_frame,shape,Signature.homes_frame] at homes
+  rw [←Signature.frame_iff,shape,Signature.frame_iff]
+  have sources := ok.declarations
+  have rs : o.raw.records = p.records := by rw [ok.image,Methods.inherit_records,ByteLiterals.intern_records]
+  rw [rs] at sources
+  exact Check.issued_signature sources member head tail issued homes
+
+theorem check_signature (done : check program = .ok p) (mem : q ∈ p.procs)
+    (homes : Signature.Homes (env p q.decl plan)) : Signature (env p q.decl plan) := by
+  obtain ⟨_,src⟩ := check_bodies done
+  exact src.signature mem homes
+
+theorem KeyLower.ConcreteImage.recheck_signature {image : KeyLower.ConcreteImage} (done : image.recheck = .ok p)
+    (mem : q ∈ p.procs) (homes : Signature.Homes (env p q.decl plan)) : Signature (env p q.decl plan) := by
+  obtain ⟨_,src⟩ := image.recheck_bodies done
+  exact src.signature mem homes
+
+end Vive.Core

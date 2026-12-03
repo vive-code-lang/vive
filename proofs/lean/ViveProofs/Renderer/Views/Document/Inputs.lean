@@ -14,7 +14,7 @@ open ABI (Caller Operands)
 variable {w : Wrapper} {q : CheckedProc} {h : Caller} {m : Memory}
 
 def argument : C.Views.Value → Actual
-  | .word x => .word x
+  | .word x | .loan _ x => .word x
   | .view d => .view (.bytes (ABI.viewOf d))
 
 def arguments (h : Caller) := h.inputs.map argument

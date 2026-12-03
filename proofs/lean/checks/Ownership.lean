@@ -9,6 +9,21 @@ selected instructions must distinguish that case. -/
 open Vive.Core Vive.Compiler Vive.Compiler.Correspondence
 
 run_cmd
+  let base := "../../surface/tests/"
+  let cases := [("pattern-in-scope/additions/placement/before-acquisition.vive","../../surface/authoring/count-resource/control.vive","run"),
+    ("modules/composition/boxes.vive",base ++ "modules/composition/host-provider.vive","add")]
+  for (file,provider,name) in cases do
+    let f ← Coverage.loadFile (base ++ file) (some provider)
+    let .client catalog := f.evidence | throwError "missing catalog"
+    let some worker := f.program.procs.find? (fun q => q.decl.origin == f.root && q.decl.sourceName == name)
+      | throwError "missing marked worker"
+    let body ← IO.ofExcept (ViveProofs.Ownership.certifyBody f.program catalog worker.decl.name)
+    if (Marked.certify body.toSelection.source body.proc).isOk then throwError "unexpected leading prefix"
+    let reports := Marked.claims body.toSelection.source body.proc (some body.graph)
+    let some (.string "proved") := ProofReport.verdict? "markedAcquisition" reports | throwError "missing whole-body acquisition certificate"
+    pure ()
+
+run_cmd
   let base := "../../surface/tests/resources/stack-four/"
   let provider : System.FilePath := base ++ "library.vive"
   let client ← Coverage.loadFile "../../surface/spec/examples/scoped-duty-matches.vive" (some provider)

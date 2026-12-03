@@ -12,6 +12,7 @@ open Core (Result)
 open Surface (Site Token)
 
 inductive Block where
+  | labels (first : Scalar) (steps : Array (Option Scalar))
   | done
   | declare (name : Token) (domain : Shape) (expr : Scalar) (body : Block)
   | assign (name : Token) (domain : Shape) (expr : Scalar) (rest : Block)
@@ -142,7 +143,47 @@ def run (name : String) (bound : Scalar) (body rest : Action) :=
 
 end Count
 
+namespace Labels
+
+/- An acyclic segment returns its result or names a continuation with its
+   live words. Nonzero identifiers select a labelled segment, numbered
+   from one. Identifier zero publishes the remaining packet. -/
+abbrev Cursor (n : Nat) := Fin n × Scope
+abbrev Next (n : Nat) := Cursor n ⊕ Option Packet
+
+def scope (values : α) : Scope α := [(.named "live",values)]
+
+def publish (answer : Option Packet) : Next n := .inr answer
+
+def target (n : Nat) (id : UInt64) : Option (Fin n) :=
+  if h : id.toNat - 1 < n then some ⟨id.toNat-1,h⟩ else none
+
+def route (n : Nat) : Option Packet → Next n
+  | some (tag::rest) =>
+    if tag = 0 then publish (some rest) else
+    match target n tag with
+    | some i => .inl (i,scope rest)
+    | none => publish none
+  | _ => publish none
+
+def segment (n : Nat) (expr : Scalar) (vars : Scope) : Computation (Next n) :=
+  (expr.value vars).handle (route n) (publish ∘ some)
+
+def body (n : Nat) : Option Scalar → Region Event Scope (Next n)
+  | some e => Computation.action (segment n e)
+  | none => fun _ _ _ => False
+
+def pass (labels : Array (Option Scalar)) (c : Cursor labels.size) :=
+  body labels.size labels[c.1] c.2
+
+def run (first : Scalar) (labels : Array (Option Scalar)) : Action :=
+  ((Computation.action (segment labels.size first)).seq (.cases (.Repeat (pass labels)) (.pure id))).seq
+    (.pure (fun v => .inr (.answer v)))
+
+end Labels
+
 def Block.run : Block → Action
+  | .labels first steps => Labels.run first steps
   | .done => .pure Sum.inl
   | .declare n d e b => after (Computation.action (enter true n.text d e)) (b.run.seq (.pure Flow.pop))
   | .assign n d e b => after (Computation.action (enter false n.text d e)) b.run

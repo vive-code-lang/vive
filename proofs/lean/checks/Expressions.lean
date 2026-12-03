@@ -2,6 +2,7 @@
 import Lean
 import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Hosted
+import ViveProofs.Expressions.Components
 
 open Vive.Compiler.Correspondence.Lexical
 open ViveProofs.Expressions
@@ -143,3 +144,23 @@ run_cmd
   let some (_,none,_,tags) := p.evaluate 16 "run_effect" [.word 0,.word 1] ({},[])
     | throwError "unexpected value after host reply"
   unless tags == [10,20] do throwError "incorrect host invocation order"
+
+  -- Equal-length operands differ after two packed words. The supplied
+  -- comparison borrows both prefixes and reaches the later byte.
+  let snap ← ViveProofs.Supplied.Snapshot.load "../../surface/std/bytes.vive" "../../core/std/byte_order.vive"
+  let proof ← IO.ofExcept (Components.certify snap "compare")
+  let model := Components.meaning proof.front
+  let xs : Borrowed.Actuals := [.view (.bytes ⟨0,1,24⟩),.view (.bytes ⟨1,0,24⟩)]
+  let mem : Vive.Core.Reference.Memory := {regions := #["$abcdefghijklmnopqrstuvwx".toUTF8,"abcdefghijklmnopqrStuvwx".toUTF8]}
+  unless ((model.evaluate 90 "compare" xs mem).map (·.2.1)) == some (some [2]) do
+    throwError "incorrect lexical ordering over borrowed prefixes"
+
+  -- Reconstruct the raw place helper from its defining text. Compare
+  -- the changed source against the previously selected worker.
+  let files ← Vive.Source.load "../../core/tests/integration/typed_modules/mixed.vive"
+  let proof ← IO.ofExcept (Components.certifyFiles files "round")
+  let docs := Documents.capture files
+  let changed := docs.texts.map fun (path,t) => (path,t.replace "x +% 1" "x +% 2")
+  let src ← IO.ofExcept (Clients.standalone {docs with texts := changed})
+  if (Borrowed.certifyComponents src.client src.library proof.graph proof.names "round" "round" src.direct).isOk then
+    throwError "matched an earlier worker to a changed helper"

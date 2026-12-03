@@ -24,9 +24,13 @@ def bindings (d : Proc) (inst : ProcInstance) := d.params.zip inst.types
 def emitter (program : Checked) (named : List (ProcInstance × String))
     (keyName : Keys.Kind → Ty → String) (source : Proc) (inst : ProcInstance) : Emit :=
   let d := ValueInputs.bodyScope source
-  reifyInstruction program named keyName d (bindings d inst)
+  reifyInstruction program named keyName d (bindings source inst)
 
 def copied (d : Proc) := d.nativeLeaf.isSome || d.byteMap.isSome
+
+private theorem copied_scope (q : Proc) : copied (ValueInputs.bodyScope q) = copied q := by
+  unfold ValueInputs.bodyScope
+  split <;> rfl
 
 def initial (d : Proc) (inst : ProcInstance) :=
   d.locals.map fun s => {s with ty := s.ty.subst (bindings d inst)}
@@ -37,7 +41,7 @@ def Output (program : Checked) (named : List (ProcInstance × String))
   out.name = symbol ∧ Header source.decl out ∧
     if copied d then out.body = source.decl.body
     else ∃ live, source.reachable = .ok live ∧
-      Blocks source.decl.body (emitter program named keyName source.decl inst) live (initial d inst)
+      Blocks source.decl.body (emitter program named keyName source.decl inst) live (initial source.decl inst)
         0 out.locals out.labels out.body.toList
 
 theorem selected (done : KeyLower.clone program named nameAt inst symbol keyName = .ok out) :
@@ -47,28 +51,27 @@ theorem selected (done : KeyLower.clone program named nameAt inst symbol keyName
   have found : program.findProc? inst.name = some q := by
     unfold Checked.procedure at lookup
     cases h : program.findProc? inst.name <;> rw [h] at lookup <;> cases lookup; rfl
-  obtain ⟨header,body⟩ := scope q.decl
   refine ⟨q,found,?_⟩
-  unfold Output copied
-  by_cases external_ : (ValueInputs.bodyScope q.decl).nativeLeaf.isSome
+  simp only [Output,copied_scope]
+  unfold copied
+  by_cases external_ : q.decl.nativeLeaf.isSome
   · simp only [external_,Bool.true_or,ite_true] at done ⊢
     obtain ⟨_,_,done⟩ := Result.bind_ok done
     cases Except.ok.inj done
-    exact ⟨rfl,header,body⟩
+    exact ⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩
   simp only [Bool.eq_false_iff.mpr external_,Bool.false_eq_true,ite_false,Bool.false_or,pure_bind] at done ⊢
-  cases map : (ValueInputs.bodyScope q.decl).byteMap
+  cases map : q.decl.byteMap
   · simp only [map,Option.isSome_none,Bool.false_eq_true,ite_false,pure_bind] at done ⊢
     obtain ⟨live,reached,done⟩ := Result.bind_ok done
     obtain ⟨⟨ls,labels,rows⟩,visit_,done⟩ := Result.bind_ok done
     cases Except.ok.inj done
     obtain ⟨_,_,rfl,lines,chain⟩ := expand visit_
-    refine ⟨rfl,header,live,reached,?_⟩
-    rw [body] at chain
+    refine ⟨rfl,⟨rfl,rfl,rfl⟩,live,reached,?_⟩
     change Blocks _ _ _ _ _ _ _ rows.toList
     rw [lines]
     exact chain
   · simp only [map,Option.isSome_some,ite_true] at done ⊢
     cases Except.ok.inj done
-    exact ⟨rfl,header,body⟩
+    exact ⟨rfl,⟨rfl,rfl,rfl⟩,rfl⟩
 
 end ViveProofs.Diagnostics.Clone

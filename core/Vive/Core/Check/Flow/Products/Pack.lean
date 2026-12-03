@@ -120,7 +120,7 @@ theorem Matched.packProduct (h : Matched c g) (schema : Schema g)
       exact fun _ => h.payloads read (List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp hit)) loan
     rename_i loan
     intro named
-    obtain ⟨j,key,scope,pos⟩ := h.nested built hit (Bool.eq_false_iff.mpr loan) named
+    obtain ⟨j,key,scope,pos⟩ := h.nested payload built hit (Bool.eq_false_iff.mpr loan) named
     exact ⟨pos,fun _ => by rw [scope]; exact checked _ key⟩
   obtain ⟨other,bindings,built,checked⟩ := parts
   refine ⟨?_,by simp,?_⟩

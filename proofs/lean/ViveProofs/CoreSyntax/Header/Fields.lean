@@ -43,7 +43,7 @@ private theorem noMark {token : String} (known : Name name)
   rw [src,eq,List.cons_append] at mark
   exact bad ((List.cons.inj mark).1 ▸ init)
 
-private theorem marks {token : String} (known : Name name) (src : token.toList = name.toList ++ after) :
+theorem Name.unmarked {token : String} (known : Name name) (src : token.toList = name.toList ++ after) :
     token.startsWith "@" = false ∧ token.startsWith "%" = false :=
   ⟨noMark (c := '@') known src (by unfold Initial; decide),
    noMark (c := '%') known src (by unfold Initial; decide)⟩
@@ -80,13 +80,13 @@ private theorem EntryItem.read (h : EntryItem token byValue out) : Signature.fie
     have mark : token.startsWith "%" := (start token '%').mpr ⟨_,src⟩
     simp [Signature.field, cap, mark, pure, Except.pure, bind, Except.bind]
   | bare known =>
-    obtain ⟨cap,group⟩ := marks (token := token) (after := []) known (by simp)
+    obtain ⟨cap,group⟩ := Name.unmarked (token := token) (after := []) known (by simp)
     have parts : token.splitOn ":" = [token] := (splitOn_one token ':').mpr
       ⟨rfl,known.excludes (by unfold Subsequent Initial; decide)⟩
     exact (Header.bare (by simp [cap]) (by simp [group]) parts).mpr ⟨known,rfl⟩
   | @typed vacant name _ ty src known full clean =>
     let raw := String.mk (name.toList ++ vacancy vacant)
-    obtain ⟨cap,group⟩ := marks known (src.trans (List.append_assoc ..))
+    obtain ⟨cap,group⟩ := Name.unmarked known (src.trans (List.append_assoc ..))
     have notColon := known.excludes (c := ':') (by unfold Subsequent Initial; decide)
     have no : ':' ∉ raw.toList := by
       change ':' ∉ name.toList ++ vacancy vacant

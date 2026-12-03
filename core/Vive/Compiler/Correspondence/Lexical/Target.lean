@@ -102,6 +102,11 @@ def set (src : q.code[pc]? = some (.step (.set dst a) y n)) : Result (Move q pc 
   word dst x y (fun hv _ _ _ => by
     simp [Machine.advance,src,runOp,Bank.read hv.bank x',bind,Except.bind,pure,Except.pure])
 
+def count (src : q.code[pc]? = some (.step (.countZeros side dst a) y n)) : Result (Move q pc s) := do
+  let ⟨x,x'⟩ ← s.bank.operand a
+  word dst (.count side x) y (fun hv _ _ _ => by
+    simp [Term.eval,Machine.advance,src,runOp,Bank.read hv.bank x',bind,Except.bind,pure,Except.pure])
+
 def binary (src : q.code[pc]? = some (.step (.bin op dst a b) y n)) : Result (Move q pc s) := do
   let ⟨x,x'⟩ ← s.bank.operand a
   let ⟨z,z'⟩ ← s.bank.operand b
@@ -173,6 +178,7 @@ def read (q : CheckedProc) (pc : Nat) (s : State) : Result (Move q pc s) :=
   | some (.ret _) => .ok (stop h)
   | some (.step (.clear ..) ..) => clear h
   | some (.step (.set ..) ..) => set h
+  | some (.step (.countZeros ..) ..) => count h
   | some (.step (.bin ..) ..) => binary h
   | some (.step (.cmp ..) ..) => compare h
   | some (.step (.select ..) ..) => select h

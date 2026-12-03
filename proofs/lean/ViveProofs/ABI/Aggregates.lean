@@ -35,7 +35,7 @@ def CRun (unit_ : Vive.C.TranslationUnit) (memory : Body.Space) (symbol : String
 
 theorem declared (code : Issued source l name) (selected : (unitInventory source code.unit).lookup k = some ctx)
     (used : v ∈ ctx.worker.vars) (ty : v.ty = .product alias n) :
-    ∃ text ∈ code.unit.declarations, Body.typedef text = some (alias,n) :=
+    ∃ text ∈ code.unit.declarations, ∃ entries, Body.typedefs text = some entries ∧ (alias,n) ∈ entries :=
   product_type (graph := source) (unit_ := code.unit) selected used ty
 
 theorem agreement (code : Issued source l name) (size : args.size = code.proof.root.proc.decl.args.length)

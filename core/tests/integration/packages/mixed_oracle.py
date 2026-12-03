@@ -403,6 +403,13 @@ implements step(parent,spare,cursor) {
     original = api.read_text()
     api.write_text(original.replace("@left", "@parent", 1))
     command("check", pair, cache, error="unknown parent 'parent' in shared signature")
+    api.write_text(original.replace("@left", "@right", 1))
+    implementation = pair / "body.vive"
+    body = implementation.read_text()
+    typed = "step(view parent:d.Deque,view spare:d.Deque,edit cursor:d.Iter@parent)->d.Value"
+    implementation.write_text(body.replace("implements step(parent,spare,cursor)", typed))
+    command("check", pair, cache, error="shared parent")
+    implementation.write_text(body)
     api.write_text(original)
     src = (ROOT / "surface/tests/modules/composition/deque_helpers.vive").read_text()
     src = src.replace("import std.deque as d;", "import std.deque as d; import pair as p; pub advance = p.via();")

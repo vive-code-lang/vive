@@ -20,7 +20,7 @@ theorem ConcreteImage.build_records (done : ConcreteImage.build p entry all want
   rfl
 
 theorem ConcreteImage.prune_records (image : ConcreteImage)
-    (done : image.prune source checked entry roots = .ok graph) : graph.records = checked.records :=
+    (done : image.prune checked entry roots = .ok graph) : graph.records = checked.records :=
   (image.prune_workers done).1
 
 theorem lowerInstances_records (done : lowerInstances p entry all keep roots = .ok result) :
@@ -36,10 +36,6 @@ theorem Rescoped.literals (scope : Rescoped a b) (known : ByteLiterals.Declared 
   induction scope with
   | same => exact known
   | hide _ ih => exact ih
-  | expose _ header _ ih =>
-    intro slot hit
-    obtain ⟨s, member, rfl⟩ := List.mem_map.mp hit
-    split <;> first | exact ih s member | split <;> exact ih s member
 
 theorem Pruned.interned (scope : Pruned p q) (known : ByteLiterals.Interned p) : ByteLiterals.Interned q := by
   intro b hit

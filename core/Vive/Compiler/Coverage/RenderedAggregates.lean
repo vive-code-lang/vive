@@ -23,7 +23,7 @@ def renderedAggregate? (src : Checked) (l : Native.Lowering) (name : String)
     (raw : Thunk (Result (Rendered.Emitted l))) (symbols : Thunk (List String)) : Option Value := do
   guard (l.workerFrames.any (fun f => f.proc.decl.slots.any (fun s => s.ty matches .named _ [])))
   let u ← raw.get.toOption
-  guard (u.unit.declarations.any (fun d => (C.Mapped.Body.typedef d).isSome))
+  guard (!(C.Mapped.Body.products u.unit.declarations).entries.isEmpty)
   let cert ← (Rendered.Aggregates.verify src l name (.ok u)).toOption
   let base := "ViveProofs.ABI.Aggregates.Providers."
   let thms := ["source_to_c","c_to_source","safe","status_iff"].map (base ++ ·)

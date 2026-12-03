@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.WrittenSlots
 import Vive.Compiler.Correspondence.Marked.Snapshot
+import Vive.Compiler.Correspondence.Marked.Retention
 
 /-! Propose locations for recurrent lexical bindings according to the
 present symbolic values, assignments in the source body and possible
@@ -43,7 +44,7 @@ private def repeated (q : CheckedProc) (pc last : Nat) : Std.HashSet Nat := Id.r
         queue := j :: queue
   return seen
 
-private def changed (q : CheckedProc) (region : List Nat) : Std.HashSet Nat := Id.run do
+private def changed (scope : Scope) (q : CheckedProc) (region : List Nat) : Std.HashSet Nat := Id.run do
   let slots := q.decl.slots.toArray
   let mut result := {}
   for i in region do
@@ -51,7 +52,9 @@ private def changed (q : CheckedProc) (region : List Nat) : Std.HashSet Nat := I
     let written := match op with
       | .borrow dst .. => [dst]
       | .move src dst => [src,dst]
-      | .call _ _ args _ => args.filter fun i => !(slots[i]?).any (fun (slot : Slot) => slot.ty matches .host _)
+      | .call name _ args _ => args.zipIdx.filterMap fun (i,k) => do
+        guard (!(slots[i]?).any (fun (slot : Slot) => slot.ty matches .host _) && !scope.retains name args.length k)
+        return i
       | _ => (Range.writtenSlots true op).getD []
     result := written.foldl (fun acc k => acc.insert k) result
   return result
@@ -92,18 +95,33 @@ private def positions (regs : Registers) (keep : Nat → Bool) (xs : SavedInputs
     else throw "missing a carried lexical value"
   return slots.reverse
 
-def suggest (q : CheckedProc) (pc last : Nat) (regs : Registers) (facts : Facts) (xs : SavedInputs) :
+/-- The homes into which the stored provider replies open must be
+vacant at the start of each round. Locally constructed alternatives
+carry their own known fields throughout the phase. -/
+def emptyFields (q : CheckedProc) : List Nat := Id.run do
+  let mut injected : Std.HashSet Nat := {}
+  for ins in q.code do
+    if let .step (.inject dst ..) .. := ins then injected := injected.insert dst
+  let mut slots := []
+  for ins in q.code do
+    if let .step (.caseOf src _ fields false) .. := ins then
+      unless injected.contains src do slots := fields ++ slots
+  return slots.eraseDups
+
+def suggest (q : CheckedProc) (pc last : Nat) (regs : Registers) (facts : Facts) (xs : SavedInputs)
+    (scope : Scope := none) :
     Result (Snapshot × List Placement) := do
-  let updates := changed q (List.range' pc (last+1-pc))
+  let updates := changed scope q (List.range' pc (last+1-pc))
   let keep := fun i => !updates.contains i
   let shared := fixed regs keep xs.values
   let ps ← positions regs keep xs shared
   let limits := Limits.propose regs facts ps
-  let taken := changed q (repeated q pc last).toList
+  let taken := changed scope q (repeated q pc last).toList
   let pool := regs.zipIdx.toList.filterMap fun (v,i) => do
     let .literal w := v | none
     guard (!taken.contains i && !ps.contains (.home i) && (shared.lookup i).isNone)
     return (i,Placement.constant w)
-  return (⟨limits,shared ++ pool⟩, ps)
+  let empty := (emptyFields q).filter (fun i => decide (regs[i]! = .vacant))
+  return (⟨limits,shared ++ pool,empty⟩, ps)
 
 end Vive.Compiler.Correspondence.Marked

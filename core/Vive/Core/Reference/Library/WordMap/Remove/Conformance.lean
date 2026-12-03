@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Remove.Reader
 import Vive.Core.Reference.Library.WordMap.Remove.Binding
+import Vive.Core.Reference.Library.Adapter.Cases
 
 /-! Check the provider and public conventions for removal. The provider
     returns two fresh words on its success edge. The Surface entry
@@ -67,27 +68,26 @@ private theorem outputs (x : Sample s) (f : Form) : (env x).slots (out s f) = f.
     rw [←m,x.lookup]
     cases b <;> cases s <;> rfl
 
-private def Correct (p : Checked) (proc : CheckedProc) (f : Form) (s : Bool) (n fuel : Nat) :=
-  ∀ x : Sample s, x.table.width = n →
-    Returns p x.policy fuel (Machine.frame proc (f.args x.table x.key)) x.mem
-      (f.ok (x.table.get x.key).isSome) (f.output x.table x.key) x.mem
+def spec (f : Form) (x : KeyRequest) : Call :=
+  ⟨f.args x.table x.key,x.mem,x.policy,x.table.width,f.ok (x.table.get x.key).isSome,f.output x.table x.key,x.mem⟩
 
-private def validate [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (f : Form) (s : Bool) :
-    Option (Plan (Correct p proc f s)) := do
-  let cert ← (reader p s).check proc (input f) (out s f) (f.ok s)
-  return ⟨cert.cost,fun _ _ bound x same => by
-    rw [←same] at bound
-    have run := (cert.executes x).extend bound
-    have found : (x.table.get x.key).isSome = s := by rw [x.lookup]; cases s <;> rfl
-    rw [entry,inputs,outputs] at run
-    rw [found]
-    exact run⟩
+def paths [DecidableEq Instr] (p : Checked) (f : Form) : Family (spec f) Bool Mark Part p where
+  all := [false,true]
+  covers := by intro b; cases b <;> decide
+  input := Sample
+  request _ x := ⟨x.table,x.valid,x.key,x.policy,x.mem⟩
+  complete x := ⟨_,Sample.of x.table x.valid x.key x.policy x.mem,rfl⟩
+  world _ := env
+  pattern s := ⟨input f,f.ok s,out s f,0⟩
+  meaning s x := by
+    have h : (x.table.get x.key).isSome = s := by rw [x.lookup]; cases s <;> rfl
+    simp only [Pattern.eval,inputs,outputs,spec,h]; rfl
+  reader := reader p
 
 def conforms? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (f : Form) :
     Option (Conformance p proc f) := do
-  let plan ← Plan.partition [false,true] (fun i => by cases i <;> decide) (validate p proc f)
-  return ⟨plan.cost,fun t valid k policy m =>
-    plan.proves _ _ (Nat.le_refl _) _ (Sample.of t valid k policy m) rfl⟩
+  let c ← (paths p f).certify? proc
+  return ⟨c.cost,fun t valid k policy m => c.executes ⟨t,valid,k,policy,m⟩⟩
 
 end Remove
 

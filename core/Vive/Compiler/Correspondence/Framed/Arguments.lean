@@ -18,6 +18,10 @@ theorem Arguments.atOperand {i : Nat} (xs : Arguments) (source : xs.expanded[i]?
 
 namespace InvocationPlan
 
+def SampleAt (plan : InvocationPlan) (script : Frame.Script) (i : Nat) (place : String) (fields : InputAccess) (pc : Nat) :=
+  ∃ arg read_, plan.arguments.inputs[i]? = some arg ∧ arg.read? = some read_ ∧ read_.origin = (place,fields) ∧
+    Capture.lookup script read_.first = .ok pc
+
 def reads (plan : InvocationPlan) :=
   plan.arguments.inputs.filterMap (fun x => x.read?.map (x,·))
 
@@ -31,7 +35,7 @@ def position (s : Frame.Script) (r : InputRead) := (Capture.lookup s r.first).to
 
 private theorem position_eq (got : Invocation.resolve s i arg r actual = .ok (c,mode)) :
     position s.script r = c.time false := by
-  have h := (Invocation.resolve_source got).2.2.1
+  have h := (Invocation.resolve_source got).2.1
   simp [position,Capture.time,h,Except.toOption]
 
 abbrev Ordered (plan : InvocationPlan) (s : Frame.Script) :=
@@ -51,8 +55,8 @@ def localTarget (src : Frame.Source) (origin name : String) : Result String :=
 
 /-- Resolve the lexical call, including inferred parameters and
     method bindings, using the positions in its typed frame. -/
-def resolved (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (i : Invocation) : Result Op := do
-  let (name,spelled) ← src.invocation plan.symbol
+def namedCall (symbol : String) (src : Frame.Source) (p : Frame.Order.Program) (i : Invocation) : Result Op := do
+  let (name,spelled) ← src.invocation symbol
   let target ← localTarget src p.script.frame.origin name
   let callee ← p.script.scope.resolve p.script.frame.origin target
   let methods := p.context.linked.methods
@@ -60,6 +64,8 @@ def resolved (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Progr
   let actuals := Invocation.actuals i
   let types ← Check.callTypes callee frame spelled (actuals.map some) methods
   Check.resolveCall {records := p.context.linked.records,procs := p.script.scope.procs} methods frame callee types actuals
+
+def resolved (plan : InvocationPlan) := namedCall plan.symbol
 
 abbrev Targets (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (i : Invocation) :=
   (plan.resolved src p i).toOption = some (Invocation.operation i)
@@ -133,7 +139,7 @@ def Timeline (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc)
     ∀ (k : Nat) e, plan.arguments.expanded[k]? = some e →
       ∃ x f pos slot, plan.arguments.inputs[k]? = some x ∧ plan.arguments.formals[k]? = some f ∧
         x.formal = f.name ∧ i.Argument plan.signature x.formal pos slot ∧ ∀ r, x.read? = some r →
-          ∃ src mode, input p r.place r.fields? = .ok (src,mode) ∧
+          ∃ src mode, Custody.Owned p q slot r.place r.access ∧ Framed.Invocation.input p r.place r.access = .ok (src,mode) ∧
             let at_ := position p.script r
             Capture.lookup p.script r.first = .ok at_ ∧ Projected p q policy start at_ (seen at_).slots (seen at_).events ∧
               (seen at_).events <+: events ∧ mode.Initialized (seen at_).slots src ∧ liveAt out slot = mode.load (seen at_).slots src ∧
@@ -163,9 +169,9 @@ theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     obtain ⟨j,slot,arg,holds⟩ := ok _ (List.mem_of_getElem? actual)
     refine ⟨x,f,j,slot,actual,formal,name,arg,?_⟩
     intro r obs
-    obtain ⟨c,mode,got,cv,plain⟩ := holds r obs
-    obtain ⟨key,_,marker,dest⟩ := Invocation.resolve_source got
-    refine ⟨c.value,mode,key,?_⟩
+    obtain ⟨c,mode,got,cv,own,plain⟩ := holds r obs
+    obtain ⟨key,marker,dest⟩ := Invocation.resolve_source got
+    refine ⟨c.value,mode,own,key,?_⟩
     rw [position_eq got,←dest]
     obtain ⟨past,pre,same⟩ := cv.observed h false
     exact ⟨marker,past,pre,cv.initialized size h,same,plain⟩
