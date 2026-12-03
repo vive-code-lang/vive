@@ -27,16 +27,9 @@ structure Trampoline where
 def Trampoline.frame (t : Trampoline) := t.name ++ "_frame"
 
 private def field (index : Nat) : Parse Variable := fun ts => do
-  let (_,ts) := optionalText "const" ts
-  let .name ty :: tail := ts | none
-  let kind ← match ty with
-    | "uint64_t" => some CType.word
-    | "vv_owner" => some .owner
-    | _ => none
-  let (pointer,tail) := optionalText "*" tail
-  let name := "s" ++ toString index
-  let rest ← consume (name ++ ";") tail
-  return (⟨index,name,kind,pointer⟩,rest)
+  let (v,.symbol ";" :: tail) ← Types.variable true ts | none
+  guard (v.name == "s" ++ toString index)
+  return ({v with slot := index},tail)
 
 private def fields : Nat → Nat → Parse (List Variable)
   | 0,_,ts => some ([],ts)

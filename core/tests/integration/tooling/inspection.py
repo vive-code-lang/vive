@@ -143,12 +143,22 @@ def check():
     lane, = query("coverage", "std/tasks.vive", "task_lane")["exports"]
     assert lane["proofs"]["destinationWorker"]["status"] == "proved", lane
 
+    # The selected add worker has an unrelated method registration in its module.
+    add, = query("coverage", "std/tests/sync/lock.vive", "add")["exports"]
+    assert add["proofs"]["isolation"]["status"] == "proved"
+
     fork = "std/tests/sync/fallback.vive"
     independent, = query("coverage", fork, "plain")["exports"]
     mixed, = query("coverage", fork, "dispatch")["exports"]
     assert independent["proofs"]["isolation"]["status"] == "proved"
     assert mixed["proofs"]["workerSafety"]["status"] == "proved"
-    assert mixed["proofs"]["isolation"]["firstUnsupported"]["sourceName"] == "read_value"
+    isolation = mixed["proofs"]["isolation"]
+    assert isolation["status"] == "refuted"
+    issue = isolation["firstUnsupported"]
+    assert issue["sourceName"] == "read_value"
+    assert [(hop["sourceName"], hop["callee"]) for hop in issue["path"]] == [
+        ("dispatch", "external"), ("external", "read_value")
+    ]
 
     # The server's private recursive worker has an internal package name.
     # Query it as a root, including the generic store clients it dispatches.

@@ -46,7 +46,7 @@ def plan (reg : Region) (r : Rows.Row) : Plan :=
   | .family _ => ⟨next,r.slice.trimLeft.front != '|',true⟩
   | _ =>
     let call := FamilyDirective.invokes r.slice
-    ⟨next,inside || call,call⟩
+    ⟨next,inside || call || Surface.Lexer.startsNote r.slice,call⟩
 
 def Region.table : Region → Bool
   | .family t => t

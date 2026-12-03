@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.File.Note
 import ViveProofs.CoreSyntax.File.Group
 import ViveProofs.CoreSyntax.File.Resume
 
@@ -23,11 +24,12 @@ def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : 
   else Logical.Lowered ctx s text r t skip
 
 def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
-  match directive ctx.interfaces r s.blocks.current with
+  match directive ctx.interfaces r s.blocks.current ctx.surfaceNotes with
   | none => PhysicalStep ctx r s t ∧ skip = {}
   | some (.surface d) => ∃ src, Text.Suffix text r.after.byte src ∧ Embedded.EmbeddedStep ctx r src s d t skip
   | some .logical => LogicalStep text ctx r s t skip
   | some (.interface stop ds) => ds.foldlM ctx.elaborate s = .ok t ∧ skip = r.after.extent stop
+  | some (.note n) => t = s ∧ skip = r.after.extent (Vive.Source.Bodies.afterNote r n)
   | some .metadata => t = s ∧ skip = {}
   | some .arithmetic =>
     ∃ mode, Vive.Surface.Frame.arithmeticMode? r.slice = some mode ∧ {s with arithmetic := mode} = t ∧ skip = {}
@@ -63,7 +65,7 @@ private theorem logical_eq (auth : Authored text r) (ctx : Context) :
 theorem event_iff (auth : Authored text r) (ctx : Context) :
     ctx.step r s = .ok (t,skip) ↔ Event text ctx r s t skip := by
   simp only [Context.step,Event]
-  cases directive ctx.interfaces r s.blocks.current with
+  cases directive ctx.interfaces r s.blocks.current ctx.surfaceNotes with
   | none =>
     simp [physical_eq auth,bind_iff,pure,Except.pure,←and_assoc,exists_and_right]
     simp [eq_comm]
@@ -73,7 +75,7 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
     | logical => exact logical_eq auth ctx
     | arithmetic =>
       cases Vive.Surface.Frame.arithmeticMode? r.slice <;> simp [Vive.Surface.failAt,pure,Except.pure,eq_comm]
-    | metadata => simp [pure,Except.pure,eq_comm]
+    | note | metadata => simp [pure,Except.pure,eq_comm]
     | namespace_ | places | interface =>
       simp [bind_iff,pure,Except.pure,←and_assoc,exists_and_right]
       simp [eq_comm]

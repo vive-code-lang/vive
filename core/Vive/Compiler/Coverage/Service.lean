@@ -67,8 +67,8 @@ private def preparedWorker (c : Service.Product p trusted opts) : Value :=
        "Every successful Reference service report decodes to the structured output of the complete C model. A terminating fault takes process exit 2",
        "Every completed C outcome persists at all larger label budgets. A pending Reference observation at its public tick budget corresponds to a live or waiting modeled C state at its label budget"]
       ["Any common launch options under a successful runtime and applicable IEEE preflight. The comparison starts with vacant entry slots and its supplied grants",
-       "The stock interpreter has 100000 ticks and the parsed worker has 100000 C label visits. The schedule offers the label index as selector at every turn and pthread creation succeeds",
-       "Portable LP64 scalar C and the modeled bank, protocol and owner helper contracts, including successful storage for an admitted in-range allocation. The compiler, runtime and operating system implement these operations"]
+       "The stock interpreter has 100000 ticks and the C model has 100000 turns counting labels, entry dispatch and scope transitions. The schedule uses the turn index as selector and pthread creation succeeds",
+       "The observed LP64 profile selects portable branches of speed and word-order conditionals. Integer objects have a little-endian representation. The model reads nominal struct layouts and finalizers from the translation unit and uses the bank, collection and protocol helper contracts, including successful storage for an admitted in-range allocation. The compiler, runtime and operating system implement these operations"]
     let values := cert.launches.values
     let pending := values.countP (fun x => (x.2.1.toOption.join).isNone)
     let faults := values.countP (fun x => (x.2.1.toOption.join).any (·.status == 2))

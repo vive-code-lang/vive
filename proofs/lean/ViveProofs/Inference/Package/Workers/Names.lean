@@ -11,11 +11,11 @@ namespace ViveProofs.Inference.Package.Workers
 
 open Vive.Surface Vive.Surface.Elaboration
 
-open Vive.Surface.Package (RequiredUnits memberName)
+open Vive.Surface.Package (RequiredUnits memberName physicalName)
 open Vive.Surface.Package.RequiredUnits (instanceSymbol)
 open Vive.Identifier (component)
 open Wire.Component (boundary injective)
-open Effects.Package (encoded_digit member_parts)
+open Effects.Package (segment_char physical_parts)
 
 def components (consumer : Option String) (worker : String) : List Char :=
   match consumer with
@@ -43,19 +43,21 @@ theorem symbol_iff (x y : Option String) (a b : String) :
   · obtain ⟨rfl,tail⟩ := boundary eq
     exact ⟨rfl,injective.mp (congrArg String.mk (List.cons.inj tail).2)⟩
 
-private theorem marker (name : String) : 'i' ∉ Effects.Package.component name :=
-  fun h => (by decide : 'i' ∉ "0123456789abcdef".toList) (encoded_digit h)
-
-theorem apart_member (x : Option String) (worker pkg mod key : String) :
-    instanceSymbol x worker ≠ memberName pkg mod key := by
+theorem apart_physical (x : Option String) (worker : String) (parts : List String) :
+    instanceSymbol x worker ≠ physicalName parts := by
   intro h
   have e := congrArg String.toList h
-  rw [format,member_parts] at e
-  change "mixed_".toList ++ ("instance_".toList ++ _) = _ at e
+  rw [format,physical_parts] at e
+  change "mixed".toList ++ ("_instance_".toList ++ _) = _ at e
   have tail := List.append_cancel_left e
-  have tagged : 'i' ∈ "instance_".toList ++ components x worker := List.mem_cons_self ..
+  have tagged : 'i' ∈ "_instance_".toList ++ components x worker := by simp
   rw [tail] at tagged
-  simp [marker] at tagged
+  rcases segment_char tagged with bad | digit
+  · cases bad
+  · exact (by decide : 'i' ∉ "0123456789abcdef".toList) digit
+
+theorem apart_member (x : Option String) (worker pkg mod key : String) :
+    instanceSymbol x worker ≠ memberName pkg mod key := apart_physical x worker _
 
 def owner (required : RequiredUnits) (consumer name : String) :=
   if required.names.contains name then some consumer else none

@@ -36,12 +36,12 @@ private def proved (p : CheckedProc) (others : List CheckedProc := []) : Array N
   let info := discover p
   let region := info.regions[0]!
   let f := (Definitions.build p {} info effects).facts region
-  let claimed := EntrySpan.covered (Thunk.mk fun _ => EntrySpan.prepare p effects) region f fun _ => false
+  let claimed := EntrySpan.covered p effects {} #[(region, f)] fun _ => false
   let base := Optimizer.Elision.start p graph (InputPlan.analyze graph) effects false
   let sites := Optimizer.Elision.selectSites p base.frames {} (Optimizer.Elision.hintsOf #[f]) (f.accesses.map (·.pc))
   -- Ask the verifier about every proposal, including candidates the
   -- initial loop analysis rejected for a weaker second entry.
-  if claimed.all sites.pcs.contains then
+  if claimed.toArray.all sites.pcs.contains then
     (f.accesses.map (·.pc)).filter sites.pcs.contains
   else #[]
 
@@ -83,3 +83,20 @@ private def trimOnRefusal (resume : Bool) : Array Nat :=
 
 #guard trimOnRefusal false == #[4]
 #guard (trimOnRefusal true).isEmpty
+
+-- Two loops use the same saved length, but the second sees a shorter owner.
+private def separateEntries : Std.HashSet Nat :=
+  let loop (first : Nat) := #[
+    step first (.set 6 (.lit 0)),
+    .step (.cmp .lt (.reg 6) (.reg 5)) (first+2) (first+5),
+    .step (.store 0 (.reg 6) (.lit 1)) (first+3) 13,
+    step (first+3) (.bin .add 6 (.reg 6) (.lit 1)), .jump (first+1)]
+  let p := CheckedProc.ofCode (frame true)
+    (#[step 0 (.len 5 0)] ++ loop 1 ++ #[.step (.shrinkTo 0 (.reg 1)) 7 13] ++ loop 7 ++ #[.ret true,.ret false])
+  let graph : Checked := {records := [], procs := [p]}
+  let effects := EffectPlan.build graph (InputPlan.analyze graph)
+  let info := discover p
+  let defs := Definitions.build p {} info effects
+  EntrySpan.covered p effects (GapPlan.planAccesses p) (info.regions.map fun r => (r,defs.facts r)) (fun _ => false)
+
+#guard separateEntries.contains 3 && !separateEntries.contains 9

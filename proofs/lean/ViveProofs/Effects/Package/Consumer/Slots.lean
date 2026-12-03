@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Effects.Package.Consumer.Registry
-import ViveProofs.Effects.Package.Claims.Labels
+import ViveProofs.Effects.Package.Types.Vocabulary
 
 /-! The published closure contains every referenced local type and
     each public type of a selected supplier. Absence is preserved. -/
@@ -60,15 +60,7 @@ theorem Ready.intrinsic (h : Ready s t m recv) (supplied : Needs m raw) (before 
 def Flat (m : Interface) := ∀ k ∈ m.types, qualified k = none
 
 theorem flat {M : Type → Type} [Monad M] [MonadExceptOf IO.Error M] {o : Manifest.Observation M} {trace : Manifest.Trace M}
-    (cap : Manifest.Captured o pkg ordinary specs docs trace i) (mem : m ∈ i.modules) : Flat m := by
-  obtain ⟨b,source,_,all_⟩ := Inference.Package.Nominal.sources cap mem
-  intro k hit
-  obtain ⟨name,nom,mode,u,unit,item⟩ := (all_ _ _).mp (HashMap.getElem?_eq_some_getElem (h' := hit))
-  obtain ⟨_,_,_,_,parsed⟩ := (cap.catalog.admitted b source).read unit
-  apply Inference.Package.Workers.unqualified
-  rw [←name]
-  apply parsed.labels _ item
-  cases val : m.types[k].value <;> simp [ViveProofs.Parser.Declarations.namesOf,Vive.Surface.Parser.entries,val]
-  all_goals simp [Catalog.nominal,val] at nom
+    (cap : Manifest.Captured o pkg ordinary specs docs trace i) (mem : m ∈ i.modules) : Flat m :=
+  fun k hit => Inference.Package.Workers.unqualified (Types.vocabulary cap mem k hit).1
 
 end ViveProofs.Effects.Package.Consumer

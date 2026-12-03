@@ -42,17 +42,26 @@ private theorem public_target (edge : Destination s m d r) (h : Resolves s r.own
   | member hit => exact edge.public hit
   | alias _ _ _ _ from_ => exact from_.public
 
+theorem Inherits.direct {n : String} (known : Known s m) (hit : m.members[n]? = some f) :
+    Inherits s m n f m n f [] := ⟨.here,known,hit,id,rfl,by simp [remaining_empty]⟩
+
+theorem Inherits.edge {n : String} (coh : Coherent s) (known : Known s m) (absent : m.members[n]? = none)
+    (request : m.forwards[n]? = some d) (edge : Destination s m d r) (path : Resolves s r.owner r.callee target)
+    (h : Inherits s r.owner r.callee target owner k src rest) (output : Projection s m d r target out) :
+    Inherits s m n out owner k src (labels r ++ rest) := by
+  refine ⟨.step absent request edge h.walk,h.known,h.lookup,fun _ => h.public (public_target edge path),
+    output.effects.trans h.effects,?_⟩
+  intro xs ret hdr
+  rw [←remaining_append]
+  exact projected output coh edge.known known (h.types _ _ hdr)
+
 theorem contract (coh : Coherent s) (known : Known s m) (path : Resolves s m n out) :
     ∃ owner k src names, Inherits s m n out owner k src names := by
   induction path with
-  | member hit => exact ⟨_,_,_,[],.here,known,hit,id,rfl,by simp [remaining_empty]⟩
+  | member hit => exact ⟨_,_,_,[],.direct known hit⟩
   | alias absent request edge route output ih =>
     obtain ⟨owner,key_,src,rest,h⟩ := ih edge.known
-    refine ⟨owner,key_,src,_,.step absent request edge h.walk,h.known,h.lookup,
-      fun _ => h.public (public_target edge route),output.effects.trans h.effects,?_⟩
-    intro xs ret hdr
-    rw [←remaining_append]
-    exact projected output coh edge.known known (h.types _ _ hdr)
+    exact ⟨owner,key_,src,_,h.edge coh known absent request edge route output⟩
 
 theorem Inherits.normalized (route : Inherits s m n out owner k src names) (coh : Coherent s)
     (sig : Contract s owner src xs ret) :

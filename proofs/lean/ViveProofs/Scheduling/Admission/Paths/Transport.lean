@@ -19,12 +19,12 @@ variable (c : Certificate src compiled root target nominal) {d : Hosted.Driver Ï
 @[simp] theorem fits : aligned c.worker xs â†” aligned c.groups.worker xs := by
   simp only [aligned,inputTypes,worker,c.projection.header]
 
-private theorem initial :
+theorem initial :
     Runnable.boot c.worker (Lexical.arguments c.worker xs) m = c.projection.pair (c.groups.start xs m) := by
   rw [Lexical.arguments,c.width,c.projection.boot]
   rfl
 
-private theorem located : Copies.Located c.groups.original.graph (c.groups.start xs m).1 :=
+theorem located : Copies.Located c.groups.original.graph (c.groups.start xs m).1 :=
   Copies.Located.entry c.groups.original.lexical.selected
 
 theorem delivered (distinct : ticks.Nodup)

@@ -88,22 +88,30 @@ private def Outcomes :=
   ∀ packet, packet ∈ expected ↔ ∃ final, HostResult (Vive.Compiler.fromSource repeated) "pair"
     policy Hosted.closed {} () [.word 0] memory packet final
 
-private def choices : Result (PLift Outcomes) := do
+private def PairDeadline (n : Nat) :=
+  ∃ c : Paths.Certificate (Vive.Compiler.Correspondence.Lexical.resolveText repeated) (Vive.Compiler.fromSource repeated) "pair" "pair",
+    c.Deadline Hosted.closed {} policy () [.word 0] memory n
+
+private def choices : Result {n // Outcomes ∧ PairDeadline n} := do
   let c ← Paths.certifyText repeated "pair"
-  if free : c.unrestricted then
+  if free : c.unrestricted ∧ aligned c.worker [.word 0] then
+    have valid : c.assumptions [.word 0] memory := c.groups.valid (by simp [ViveProofs.Scheduling.Lexical.Domains]) free.1
     match h : Paths.evaluate (Vive.Compiler.Correspondence.Lexical.resolveText repeated) 50 "pair" policy [.word 0] memory with
     | some replies =>
       if eq : replies.map Prod.fst = expected then
-        return ⟨fun packet => by
+        have all : Outcomes := fun packet => by
           rw [←eq]
-          exact c.packets (c.groups.valid (by simp [ViveProofs.Scheduling.Lexical.Domains]) free) h⟩
+          exact c.packets valid h
+        match sample : c.horizon {} policy [.word 0] memory (List.range 300) with
+        | some n => return ⟨n,all,c,((c.measured_iff free.2 valid).mp sample).1⟩
+        | none => throw "incomplete probe for two helper calls"
       throw "the repeated launch decisions produced unexpected words"
     | none => throw "the lexical groups did not finish"
   throw "unexpected interference requirements"
 
 run_cmd
-  let _ ← IO.ofExcept choices
-  Lean.logInfo "Two calls to the same helper have exactly four hosted results, one for each pair of launch decisions."
+  let n ← IO.ofExcept choices
+  Lean.logInfo m!"Two calls to the same helper have exactly four hosted results and a sharp deadline of {n.val} turns."
 
 open Vive Vive.Compiler ViveProofs.Expressions ViveProofs.Scheduling in
 run_cmd

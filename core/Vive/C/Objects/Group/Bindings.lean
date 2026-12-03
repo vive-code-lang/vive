@@ -11,7 +11,7 @@ inductive Statement where
   | atom (block : Machine.Block)
   | local_ (block : Locals.Block)
   | call (site : Invocation)
-  deriving Repr
+  deriving DecidableEq, Repr
 
 def lookup (c : Code) (pc : String) : Option Statement := do
   let raw ← c.worker.fetch pc

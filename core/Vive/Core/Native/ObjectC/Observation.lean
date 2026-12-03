@@ -21,7 +21,7 @@ theorem Certificate.returned (c : Certificate e (.read d a idx s) y n text)
   obtain ⟨p,place⟩ := Option.isSome_iff_exists.mp c.destination
   have hit : i < v.length := UInt64.lt_iff_toNat_lt.mpr found.1
   have sel := (accepts c.format live hit).mp found
-  let data := loaded c.whole s m v i env.uninitialized
+  let data := loaded c.mode s m v i env.uninitialized
   refine ⟨p,data,place,?_,?_,?_⟩
   · simp [data,loaded]
   · apply representation c.format.1 (by simp [data,loaded])

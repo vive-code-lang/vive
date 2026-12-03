@@ -8,21 +8,14 @@ open Std (HashMap)
 
 def Symbol (m : Interface) (p raw key_ : String) := key_ = key m raw ∨ key_ = unitSymbol m p raw
 
-private theorem wider (m : Interface) : m.origin ≠ m.package := by
-  intro eq
-  have h := congrArg String.length eq
-  simp [Interface.origin] at h
-
-theorem Symbol.same (a : Symbol m p n k) (b : Symbol u q label k) (pkg : m.package = u.package) :
+theorem Symbol.same (a : Symbol m p n k) (b : Symbol u q label k) (_pkg : m.package = u.package) :
     m.name = u.name ∧ n = label := by
   rcases a with own|priv <;> rcases b with other|file
   · exact (member_name_iff.mp (own.symm.trans other)).2
-  · have eq := (member_name_iff.mp (own.symm.trans file)).1
-    exact (wider u (eq.symm.trans pkg)).elim
-  · have eq := (member_name_iff.mp (priv.symm.trans other)).1
-    exact (wider m (eq.trans pkg.symm)).elim
-  · obtain ⟨name,_,eq⟩ := member_name_iff.mp (priv.symm.trans file)
-    exact ⟨origin_name pkg name,eq⟩
+  · exact (unit_symbol_apart _ _ _ _ _ _ (file.symm.trans own)).elim
+  · exact (unit_symbol_apart _ _ _ _ _ _ (priv.symm.trans other)).elim
+  · obtain ⟨_,name,_,eq⟩ := (unit_symbol_iff ..).mp (priv.symm.trans file)
+    exact ⟨name,eq⟩
 
 abbrev Context := Vive.Surface.Package.Names
 
