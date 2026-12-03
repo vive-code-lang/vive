@@ -48,10 +48,12 @@ def Names.typeNames (ctx : Names) : Frame.TypeNames := Id.run do
       for (n,sym) in owner.nominals do names := names.insert (alias ++ "." ++ n) sym
   return names
 
-private def Names.qualifiedModule (ctx : Names) (qualifier : String) (site : Site) : Result Interface := do
+/-- An explicit import chooses the same owner as a shared type or
+    logical forwarding declaration. Self qualification is the fallback. -/
+def Names.qualifiedModule (ctx : Names) (qualifier : String) (site : Site) : Result Interface := do
+  if let some key := ctx.owner.imports[qualifier]? then return ← ctx.scope.module? key
   if qualifier == ctx.owner.name then return ctx.owner
-  let some key := ctx.owner.imports[qualifier]? | failAt ctx.file site "S_IMPORT" s!"module {qualifier} is not imported"
-  ctx.scope.module? key
+  failAt ctx.file site "S_IMPORT" s!"module {qualifier} is not imported"
 
 def Names.hiddenProcedure? (ctx : Names) (n : String) : Option (String × Site) := do
   let (qualifier,name) ← qualified n
