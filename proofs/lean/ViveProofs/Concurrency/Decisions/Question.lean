@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.Policy.Question
 
 /-! A run policy is observed through dispatch admission and allocator
     requests. Recording each response permits symbolic execution
@@ -7,16 +7,11 @@ import Vive.Core.Reference.Primitive
 namespace ViveProofs.Concurrency.Decisions
 open Vive.Core Reference
 
-inductive Question where
-  | fixed
-  | admit
-  | request (capacity attempt : Nat)
-  deriving DecidableEq
+export Vive.Core.Reference.Policy (Question demand agrees)
 
-def Question.answer (p : RunPolicy) : Question → Bool
-  | .fixed => true
-  | .admit => p.admitParallel
-  | .request total attempt => total ≤ p.maxElements && p.denyAttempt != some attempt
+namespace Question
+export Vive.Core.Reference.Policy.Question (answer fixed admit request)
+end Question
 
 private def choose (b : Bool) : Question → RunPolicy
   | .fixed => {}
@@ -25,17 +20,6 @@ private def choose (b : Bool) : Question → RunPolicy
 
 private theorem chosen (q : Question) (needed : q ≠ .fixed) (b : Bool) : q.answer (choose b q) = b := by
   cases q <;> cases b <;> simp_all [Question.answer,choose]
-
-def demand (m : Memory) (n : Nat) := if n == 0 then Question.fixed else .request (m.held+n) m.attempts
-
-theorem agrees (same : (demand m n).answer p = (demand m n).answer q) :
-    Reference.request p m n = Reference.request q m n := by
-  unfold demand at same
-  unfold Reference.request
-  by_cases zero : n == 0
-  · simp [zero]
-  · simp only [zero,Bool.false_eq_true,if_false,Question.answer] at same
-    simp only [zero,Bool.false_eq_true,if_false,same]
 
 abbrev History := List (Question × Bool)
 def Covers (h : History) (p : RunPolicy) := ∀ k v, (k,v) ∈ h → k.answer p = v

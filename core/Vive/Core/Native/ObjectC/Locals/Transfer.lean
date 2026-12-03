@@ -1,0 +1,85 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ObjectC.Locals.Copy
+
+namespace Vive.Core.Native.ObjectC.Locals
+open Reference
+open Machine (Scope Match Cells)
+open C.Objects.Locals (Block)
+open C.Objects.Machine (Loan)
+variable {ctx : Scope} {m : Memory} {c : Cells} {s : Slots} {src : Source}
+
+def Follows (ctx : Scope) (base : C.Objects.Machine.Bases) (m : Memory) (c : Cells) (b : Block)
+    (out : Effect) (y n : String) :=
+  ∃ dest, out.mem = m ∧ b.eval ctx.vars c base m.regions = some ⟨if out.ok then y else n,dest,m.regions⟩ ∧
+    Match ctx base m out.slots dest ∧ Signal ctx dest (b.gives out.ok)
+
+private theorem present (read : readPlace s i path_ = .ok x) : ∃ v, liveAt s i = .ok v := by
+  obtain ⟨_,h,_⟩ := Result.bind_ok read
+  obtain ⟨_,h,_⟩ := Result.bind_ok h
+  exact ⟨_,h⟩
+
+private theorem loaned (dst : ctx.kind i = .reference sh) (st : Match ctx base m s c) (in_ : i < ctx.vars.length)
+    (item : Holds ctx c p sh v) :
+    Match ctx base m (s.set! i (some (.reference v))) (c.set! i (some (.loan p))) ∧
+    Signal ctx (c.set! i (some (.loan p))) (some i) := by
+  refine ⟨st.updated in_ ?_,keep item.origin dst (by rw [st.size]; exact in_)⟩
+  rw [dst]; exact .loan item.extent item.fields
+
+private theorem selected (xs : List Value) (h : readFields (.record xs) [i] = .ok v) : xs[i]? = some v := by
+  cases loc : xs[i]? <;> simp [readFields,loc] at h
+  exact congrArg some (Except.ok.inj h)
+
+private theorem card (im : Machine.Packed d (.array n t) off val) : ∃ vs, val = .record vs ∧ vs.length = n := by
+  cases im with
+  | fields _ len _ => exact ⟨_,rfl,by simpa [ObjectCodec.parts] using len⟩
+
+private theorem logical (read : readArg s idx = .ok j) (live : liveAt s src.slot = .ok (wrapped src.indirect (.record vs))) :
+    runOp policy s m (.borrowCell dst src.slot idx) = .ok
+      (match vs[j.toNat]? with | some v => ⟨true,s.set! dst (some (.reference v)),m⟩ | none => ⟨false,s,m⟩) := by
+  cases h : vs[j.toNat]? <;> cases p : src.indirect <;>
+    simp [runOp,read,live,wrapped,p,h,bind,Except.bind,pure,Except.pure]
+
+theorem transfer (st : Match ctx base m s c) (sig_ : Signal ctx c b.needs) (rule : Rule ctx op y n b)
+    (ran : runOp policy s m op = .ok out) : Follows ctx base m c b out y n := by
+  cases rule with
+  | copy spec dst bound =>
+    obtain ⟨_,got,_⟩ := Result.bind_ok ran
+    obtain ⟨_,h,_⟩ := Result.bind_ok got
+    obtain ⟨_,live⟩ := present h
+    obtain ⟨p,val,read,source,img⟩ := use st sig_ spec live
+    simp [runOp,scalarResult,read,bind,Except.bind,pure,Except.pure] at ran
+    cases ran
+    refine ⟨_,rfl,?_,st.updated bound (dst.symm ▸ materialize img.fields (spec.path.form spec.parent.2).1 img.extent),silent rfl⟩
+    simp [Block.eval,C.Objects.Locals.write,st.size,source,bound]
+  | borrow spec dst bound =>
+    obtain ⟨_,got,_⟩ := Result.bind_ok ran
+    obtain ⟨_,live⟩ := present got
+    obtain ⟨p,val,read,source,img⟩ := use st sig_ spec live
+    simp [runOp,read,bind,Except.bind,pure,Except.pure] at ran
+    cases ran
+    refine ⟨_,rfl,?_,loaned dst st bound img⟩
+    simp [Block.eval,C.Objects.Locals.write,st.size,source,bound]
+  | @cell count elem _ _ _ _ _ x parent start dst bound idx =>
+    obtain ⟨j,read,rest⟩ := Result.bind_ok ran
+    obtain ⟨_,live,_⟩ := Result.bind_ok rest
+    obtain ⟨p,item,at_,eq,old⟩ := owner st sig_ parent live
+    obtain ⟨vs,rfl,len⟩ := card old.fields
+    rw [eq] at live
+    have ref := (logical read live).symm.trans ran
+    have target_ := Machine.Eval.word (base := base) (st.arg read idx)
+    by_cases small : j.toNat < count
+    · have path : ObjectCodec.Path (.array count elem) [j.toNat] elem (x.offset+j.toNat*elem.layout.size) := by
+        simp only [start,Nat.zero_add]
+        exact ObjectCodec.Path.item small
+      obtain ⟨q,v,fields,pos,valid⟩ := child at_ old path parent.2
+      rw [selected vs fields] at ref
+      cases ref
+      refine ⟨_,rfl,?_,loaned dst st bound valid⟩
+      simp [Block.eval,C.Objects.Locals.write,st.size,target_,Nat.not_le.mpr small,pos,bound]
+    · have tooFar : ¬ j.toNat < vs.length := by simpa only [len] using small
+      rw [getElem?_neg vs j.toNat tooFar] at ref
+      cases ref
+      refine ⟨c,rfl,?_,st,silent rfl⟩
+      simp [Block.eval,target_,Nat.le_of_not_gt small]
+
+end Vive.Core.Native.ObjectC.Locals

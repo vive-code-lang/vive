@@ -3,6 +3,8 @@ import Lean
 import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Hosted
 import ViveProofs.Expressions.Components
+import ViveProofs.Expressions.Packages.Execution
+import ViveProofs.Expressions.Resources
 
 open Vive.Compiler.Correspondence.Lexical
 open ViveProofs.Expressions
@@ -154,3 +156,44 @@ run_cmd
   let mem : Vive.Core.Reference.Memory := {regions := #["$abcdefghijklmnopqrstuvwx".toUTF8,"abcdefghijklmnopqrStuvwx".toUTF8]}
   unless ((model.evaluate 90 "compare" xs mem).map (·.2.1)) == some (some [2]) do
     throwError "incorrect lexical ordering over borrowed prefixes"
+
+  -- Reconstruct the raw place helper from its defining text. Compare
+  -- the changed source against the previously selected worker.
+  let files ← Vive.Source.load "../../core/tests/integration/typed_modules/mixed.vive"
+  let proof ← IO.ofExcept (Components.certifyFiles files "round")
+  let docs := Documents.capture files
+  let changed := docs.texts.map fun (path,t) => (path,t.replace "x +% 1" "x +% 2")
+  let src ← IO.ofExcept (Clients.standalone {docs with texts := changed})
+  if (Borrowed.certifyComponents src.client src.library proof.graph proof.names "round" "round" src.direct).isOk then
+    throwError "matched an earlier worker to a changed helper"
+
+run_cmd do
+  -- The client's finalizer uses the leaf denoted by the supplied text.
+  let dir := "../../surface/tests/"
+  let path := dir ++ "pattern-scope-composition/sources/budgets/normalized-over/entry.vive"
+  let provider := dir ++ "resources/count-iteration/preserved/provider.vive"
+  let snap ← ViveProofs.Supplied.Snapshot.load path provider
+  let cert ← IO.ofExcept (Resources.certify snap "run")
+  let source := Clients.Text.capture snap
+  let changed := source.library.texts.map fun (p,t) => (p,t.replace "vloop_close" "other_close")
+  let replacement : Resources.Text := .client {source with library.texts := changed}
+  let meaning ← IO.ofExcept (replacement.read "run")
+  if (Resources.verify meaning cert.graph cert.names "run" "run").isOk then
+    throwError "accepted a different supplier for the client's finalizer"
+
+open Vive Vive.Compiler in
+run_cmd do
+  let mod := "task_projection"
+  let spec : Surface.Package.ModuleSpec := {name := mod,«interface» := some "api.vive",surface := some ["policy.vive"]}
+  let r : Package.SourceRequest := {identity := mod ++ "@1",directory := "../../surface/tests/package-interop/task-projection",
+                                    sources := [],logicalModules := some [spec]}
+  let t ← Packages.Text.load r
+  let admitted ← Package.admitSources r [] []
+  let units := [admitted.product.image]
+  let name := t.key mod "choose"
+  let _ ← IO.ofExcept (Packages.certifyText t units name)
+  let src := (← IO.ofExcept (t.get "policy.vive")).replace "Other(0)" "Other(21)"
+  let changed := {t with files := t.files.insert "policy.vive" src}
+  let p ← IO.ofExcept changed.program
+  let some (_,some [1,21],_) := p.evaluate 10 name [.word 0] {} | throwError "lost the edited alternative"
+  if (Packages.certifyText changed units name).isOk then throwError "accepted a changed split payload"

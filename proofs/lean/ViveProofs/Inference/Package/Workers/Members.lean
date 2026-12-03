@@ -54,8 +54,9 @@ def Frames (scope : Scope) (env : TypeEnv) (m : PhysicalMembers) :=
   ∀ key abi, m.layouts[key]? = some abi → Allocated scope env key abi
 
 private theorem step (here : Registered scope m) (seen : n ∈ m.order)
-    (h : PhysicalMembers.add env m current n = .ok out) (prev : Frames scope env current) : Frames scope env out := by
+    (h : PhysicalMembers.add headers env m current n = .ok out) (prev : Frames scope env current) : Frames scope env out := by
   unfold PhysicalMembers.add at h
+  obtain ⟨_,_,h⟩ := bind_ok h
   obtain ⟨abi,created,h⟩ := bind_ok h
   obtain ⟨_,_,h⟩ := bind_ok h
   cases h
@@ -68,18 +69,18 @@ private theorem step (here : Registered scope m) (seen : n ∈ m.order)
   · exact prev _ _ found
 
 private theorem order {ns : List String} (here : Registered scope m) (all : ∀ n ∈ ns, n ∈ m.order)
-    (h : ns.foldlM (PhysicalMembers.add env m) current = .ok out) (prev : Frames scope env current) : Frames scope env out := by
+    (h : ns.foldlM (PhysicalMembers.add headers env m) current = .ok out) (prev : Frames scope env current) : Frames scope env out := by
   induction ns generalizing current with
   | nil => cases h; exact prev
   | cons n ns ih =>
     obtain ⟨_,one,more⟩ := bind_ok h
     exact ih (fun _ mem => all _ (.tail _ mem)) more (step here (all _ (.head _)) one prev)
 
-private def collect (env : TypeEnv) (s : PhysicalMembers) (pair : String × Interface) :=
-  pair.2.order.foldlM (PhysicalMembers.add env pair.2) s
+private def collect (headers : Std.HashMap String FunctionType) (env : TypeEnv) (s : PhysicalMembers) (pair : String × Interface) :=
+  pair.2.order.foldlM (PhysicalMembers.add headers env pair.2) s
 
 private theorem modules {ms : List (String × Interface)} (all : ∀ x ∈ ms, Registered scope x.2)
-    (h : ms.foldlM (collect env) current = .ok out) (prev : Frames scope env current) : Frames scope env out := by
+    (h : ms.foldlM (collect headers env) current = .ok out) (prev : Frames scope env current) : Frames scope env out := by
   induction ms generalizing current with
   | nil => cases h; exact prev
   | cons m ms ih =>
@@ -87,7 +88,7 @@ private theorem modules {ms : List (String × Interface)} (all : ∀ x ∈ ms, R
     rw [collect,←Array.foldlM_toList] at unit
     exact ih (fun _ mem => all _ (.tail _ mem)) more (order (all _ (.head _)) (by simp) unit prev)
 
-theorem members (h : PhysicalMembers.load env scope = .ok out) : Frames scope env out := by
+theorem members (h : PhysicalMembers.load headers env scope = .ok out) : Frames scope env out := by
   rw [PhysicalMembers.load,Std.HashMap.foldM_eq_foldlM_toList] at h
   apply modules _ h (by simp [Frames])
   intro pair mem

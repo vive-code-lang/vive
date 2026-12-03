@@ -180,8 +180,29 @@ def rejected(tool, source, name, reason, subject, action="check", *extra):
         raise AssertionError(f"{name}: expected rejection about {subject}; got {p.returncode}: {diagnostic}")
 
 
+def check_direct_calls(root, binaries):
+    source = root / "calls.vive"
+    for opcode in ("call.isolated", "call.permit[]"):
+        source.write_text(f"""frame Product x:word
+end
+private proc echo in %Product scratch?:owner ok %Product err %Product
+  return ok
+end
+proc caller in %Product scratch ok %Product err %Product
+  {opcode} echo with %Product scratch -> done failed
+done: return ok
+failed: return err
+end
+""")
+        run(binaries / "vive", "check", source)
+
+
 def check_layouts(root, binaries):
     source = root / "layouts.vive"
+    for declaration in ("proc probe in %Missing ok - err -\n  return ok\nend\n",
+                        "private foreign trusted nounwind proc probe c api in %Missing ok - err -\n"):
+        source.write_text(declaration)
+        rejected(binaries / "vive", source, "unknown group without schemas", "unknown frame", "Missing")
     source.write_text("frame\n" + CRATE)
     rejected(binaries / "vive", source, "nameless frame", "name", "frame")
     source.write_text("frame Buffer pending:vacant\n  state idle\n  state filled pending\nend\n" + CRATE)
@@ -273,6 +294,7 @@ def main():
         (root / "crate.vive").write_text(CRATE)
         check_client(root, binaries)
         check_layouts(root, binaries)
+        check_direct_calls(root, binaries)
         count = check_rejections(root, binaries)
         check_host(root, binaries)
     print(f"Third-party frame, private helper and drop preserving a caller-owned suffix passed; {count} clients rejected.")

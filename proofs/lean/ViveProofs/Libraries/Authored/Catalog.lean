@@ -1,5 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Catalog.Basic
+import ViveProofs.Libraries.Authored.Catalog.Partitions
+import ViveProofs.Libraries.Authored.Catalog.Storage
+import ViveProofs.Libraries.Authored.Catalog.Collection
+import ViveProofs.Libraries.Authored.Catalog.Map
+import ViveProofs.Libraries.Authored.Catalog.Deque
 import ViveProofs.Libraries.Authored.Catalog.Vector
 import ViveProofs.Libraries.Authored.Catalog.Set
 
@@ -9,6 +14,11 @@ import ViveProofs.Libraries.Authored.Catalog.Set
 namespace ViveProofs.Libraries.Authored
 open Vive.Core
 
-def registry : Registry := fun name types => Catalog.basic name types <|> Catalog.set name types <|> Catalog.Vector.get name types
+private def families : List Registry :=
+  [Catalog.basic,Catalog.set,Catalog.Vector.get,Catalog.Deque.get,Catalog.Map.get,
+   Catalog.Windows.registry,Catalog.Storage.registry,
+   Catalog.Partitions.registry]
+
+def registry : Registry := fun name types => families.findSome? (fun family => family name types)
 
 end ViveProofs.Libraries.Authored

@@ -2,7 +2,8 @@
 import Lean
 import Vive.Compiler.Load
 import ViveProofs.ABI.Aggregates
-import ViveProofs.ABI.Mapped.Host.Runtime
+import ViveProofs.ABI.Mapped.Host.Profile
+import ViveProofs.ABI.Mapped.Owners.Receipts
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -141,5 +142,53 @@ run_cmd
   let bad := {unit_ with definitions := unit_.definitions.map (·.replace "ct_begin(" "ct_write(")}
   if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph "begin" symbol bad).isOk then
     throwError "accepted the wrong transaction provider"
+
+open Vive.C.Mapped.Body in
+run_cmd
+  let name := "sum_pairs"
+  let files ← Vive.Source.load (dir ++ "/hosts.vive")
+  let cert ← IO.ofExcept (Host.Profile.verifyFiles files name)
+  let space : Space := {
+    width := fun _ => 8
+    member := fun ptr path =>
+      if path == ["field_value"] && 4096 ≤ ptr && ptr < 4136 then some (.integer (ptr.toNat - 4096)) else none
+    byte := fun _ => none }
+  for fast in [false,true] do
+    let side := (cert.profiles.choose fast).artifact
+    let defs := parseUnit side.product.unit.definitions
+    for count in [2,3] do
+      let cells := [Datum.sequence ⟨4096,5⟩,.word count]
+      let .returned true result := Vive.C.Mapped.Body.run space defs 60
+        (start defs side.result.image.wrapper.call.target (cells[·]?)) | throwError "pair worker failed"
+      unless result 2 == some (.word 48) do throwError "sum includes an incomplete pair"
+  let hot := cert.profiles.hot.artifact
+  let bad := hot.product.unit.definitions.map (·.replace ".len / UINT64_C(2)" ".len / UINT64_C(1)")
+  let inv := Vive.Core.Native.MappedC.Bodies.inventory hot.graph hot.binding bad
+  if (Vive.Core.Native.MappedC.Bodies.attach inv name hot.result.image.wrapper).isOk then
+    throwError "accepted a count admitting out-of-bounds pairs"
+
+open Vive.C.Mapped.Owners (Event) in
+run_cmd
+  let files ← Vive.Source.load (dir ++ "/hosts.vive")
+  let proof ← IO.ofExcept (Owners.verifyFiles files "stored")
+  unless (Vive.Compiler.Rendered.Host.Owners.accounts? proof.image.host.program "stored").isSome do
+    throwError "missing owner identity accounting"
+  let e := proof.captured.issued
+  let hdr ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  let point := heap 0 4096 8192
+  let space := {backing with member := fun p path =>
+    if p == 4096 && path == ["field_value"] then some (.integer 42) else none}
+  for grant in [false,true] do
+    let some rt := Owners.runtime? {} ⟨true,true⟩ grant hdr | throwError "missing owner helpers"
+    let (.returned ok cells,l) := Vive.C.Mapped.Owners.invoke rt.owners.library.link (fun _ _ _ => grant)
+      .specified space e.product.unit.definitions e.wrapper.call.target (e.wrapper.cells point) 10
+      | throwError "owner worker failed"
+    let expected := if grant then #[Event.allocate .overwrite 1 (some 0),.free (some 0)] else #[Event.allocate .overwrite 1 none]
+    unless ok == grant && (!ok || cells 1 == some (.word 42)) && l.events == expected && l.held == 0 do
+      throwError "unexpected owner result or release"
+  let bad := e.product.unit.definitions.map (·.replace ".data[UINT64_C(0)]" ".data[UINT64_C(1)]")
+  let inv := Vive.Core.Native.MappedC.Bodies.inventory e.graph e.binding bad
+  if (Vive.Core.Native.MappedC.Owners.attach inv "stored" e.wrapper).isOk then
+    throwError "accepted a forwarded load from an uninitialized cell"
 
 end ViveChecks.Mapped

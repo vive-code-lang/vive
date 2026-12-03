@@ -26,6 +26,7 @@ private theorem updated (h : Holds fs s) (new : Holds (learn fs op ok) t)
 
 def predict (fs : Row) : Op → Option Bool
   | .cmp c a b => choose fs c a b
+  | .divmod _ _ _ d => choose fs .lt (.lit 0) d
   | .set .. | .bin .. | .select .. => some true
   | _ => none
 
@@ -37,6 +38,10 @@ private theorem possible (h : Holds fs s) (raw : runOp policy s m op = .ok out) 
     obtain ⟨y,r,done⟩ := Result.bind_ok next
     cases done
     exact h.choose hit l r
+  · obtain ⟨_,_,next⟩ := Result.bind_ok raw
+    obtain ⟨y,r,done⟩ := Result.bind_ok next
+    have positive := h.choose (u := 0) hit rfl r
+    split at done <;> cases done <;> simp_all [IR.Cmp.eval,UInt64.pos_iff_ne_zero]
   all_goals cases hit; exact (runOp_outcome raw).resolve_right (by intro h; cases h)
 
 def advance (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) (fs : Row) : List (Nat × Row) :=

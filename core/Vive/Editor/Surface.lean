@@ -42,7 +42,7 @@ def declaration (d : Document) (raw : Decl) : Symbol :=
 
 /-- Use the frontend's declaration scope. Imported private names never enter
     completion, even if their implementation is reachable. -/
-private def surfaceHeader (doc : Document) (graph : Surface.ModuleGraph) : Index := Id.run do
+def surfaceHeader (doc : Document) (graph : Surface.ModuleGraph) : Index := Id.run do
   let scope := Surface.Resolve.Names.collect graph
   let root := scope.modules[graph.root]!
   let mut idx : Index := {doc,files := Std.HashMap.ofList graph.logicalFiles.toList}

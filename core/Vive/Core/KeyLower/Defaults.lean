@@ -1,0 +1,103 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.MethodNames
+import Vive.Core.KeyLower.Concrete
+import Vive.Core.Result.Lists
+
+/-! A concrete image reifies each dispatch to its selected worker.
+    It carries no lexical method bindings through the recheck, so
+    the remaining method table cannot invoke a default target. -/
+namespace Vive.Core
+open Result
+
+def MethodTable.NoDefaults (table : MethodTable) := ∀ b ∈ table, b.2.hasDefault = false
+
+theorem MethodTable.NoDefaults.lookup (h : MethodTable.NoDefaults table) (hit : table.lookup name = some b) :
+    b.hasDefault = false := by
+  obtain ⟨before,after,rfl,_⟩ := List.lookup_eq_some_iff.mp hit
+  exact h (name,b) (by simp)
+
+theorem Check.parallel_bindings (hit : parallelProviders p headers = .ok q) : q.bindings = p.bindings := by
+  unfold parallelProviders at hit
+  simp only [pure_bind] at hit
+  repeat' first | cases hit; rfl | obtain ⟨_,_,hit⟩ := bind_ok hit | split at hit | contradiction
+
+theorem ExclusiveSlices.lower_bindings (hit : lower p headers inputs pkg retain = .ok (raw,workers,authored,residents)) :
+    raw.bindings = p.bindings := by
+  unfold lower at hit
+  simp only [pure_bind] at hit
+  repeat' first | cases hit; rfl | obtain ⟨_,_,hit⟩ := bind_ok hit | split at hit | contradiction
+
+theorem Admission.lowerSlices_bindings (hit : lowerSlices mode p headers imports memo = .ok (raw,workers,authored,residents)) :
+    raw.bindings = p.bindings := by
+  cases mode
+  · exact ExclusiveSlices.lower_bindings hit
+  cases Except.ok.inj hit
+  rfl
+
+theorem Methods.link_noDefaults (hit : link p scope [] = .ok table) (h : p.bindings = []) : table.NoDefaults := by
+  unfold link at hit
+  simp only [h,List.forIn_nil,List.nil_append,pure_bind] at hit
+  split at hit
+  all_goals
+    try obtain ⟨_,_,hit⟩ := bind_ok hit
+    cases Except.ok.inj hit
+    intro b mem
+    obtain ⟨_,_,eq⟩ := List.mem_filterMap.mp mem
+    split at eq <;> first | contradiction | cases eq; rfl
+
+theorem ExclusiveSlices.Authored.noDefaults (h : MethodTable.NoDefaults src)
+    (hit : linkMethods authored targets_ src = .ok table) : table.NoDefaults := by
+  intro b mem
+  obtain ⟨⟨n,d⟩,old,done⟩ := mapM_produced hit mem
+  obtain ⟨_,_,done⟩ := bind_ok done
+  obtain ⟨_,_,done⟩ := bind_ok done
+  obtain ⟨_,_,done⟩ := bind_ok done
+  obtain ⟨_,_,done⟩ := bind_ok done
+  cases done
+  exact h (n,d) old
+
+theorem Admission.bound_noDefaults (empty : p.bindings = []) (done : bindBodies p mode {} memo = .ok bound) :
+    bound.methods.NoDefaults := by
+  unfold bindBodies at done
+  obtain ⟨_,_,done⟩ := bind_ok done
+  obtain ⟨_,providers,done⟩ := bind_ok done
+  obtain ⟨⟨raw,workers,authored,residents⟩,lowered,done⟩ := bind_ok done
+  have providers_ := Check.parallel_bindings providers
+  have from_ := lowerSlices_bindings lowered
+  have bindings : raw.bindings = [] := from_.trans (providers_.trans empty)
+  obtain ⟨_,_,done⟩ := bind_ok done
+  obtain ⟨_,_,done⟩ := bind_ok done
+  obtain ⟨_,_,done⟩ := bind_ok done
+  obtain ⟨_,_,done⟩ := bind_ok done
+  obtain ⟨_,_,done⟩ := bind_ok done
+  obtain ⟨initial,linked,done⟩ := bind_ok done
+  have methods := Methods.link_noDefaults linked bindings
+  cases authored
+  · simp only [pure_bind] at done
+    cases done
+    exact methods
+  obtain ⟨_,converted,done⟩ := bind_ok done
+  cases done
+  exact ExclusiveSlices.Authored.noDefaults methods converted
+
+theorem Admission.prepared_noDefaults (empty : p.bindings = []) (done : prepareBindings p mode {} memo excluded = .ok unit) :
+    unit.checked.methods.NoDefaults := by
+  obtain ⟨bound,read,done⟩ := bind_ok done
+  have table := bound_noDefaults empty read
+  obtain ⟨⟨_,_⟩,_,done⟩ := bind_ok done
+  cases done
+  simpa only [Methods.inherit_methods,ByteLiterals.intern_methods] using table
+
+theorem KeyLower.ConcreteImage.no_bindings (built : ConcreteImage.build p entry all requests = .ok image) :
+    image.program.bindings = [] := by
+  obtain ⟨_,_,built⟩ := bind_ok built
+  obtain ⟨_,_,built⟩ := bind_ok built
+  cases built
+  rfl
+
+theorem KeyLower.ConcreteImage.recheck_noDefaults (built : ConcreteImage.build p entry all requests = .ok image)
+    (hit : image.recheck = .ok out) : out.methods.NoDefaults := by
+  obtain ⟨_,done,rfl⟩ := image.recheck_prepared hit
+  exact Admission.prepared_noDefaults (no_bindings built) done
+
+end Vive.Core

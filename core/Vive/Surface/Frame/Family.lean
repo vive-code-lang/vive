@@ -1,10 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Arithmetic
-import Vive.Surface.Frame.Family.Named
+import Vive.Surface.Frame.Family.Lookup
+import Vive.Surface.Frame.Family.Output
 import Vive.Surface.Frame.Operands
-import Vive.Surface.Frame.CodeColumns
-import Vive.Core.ByteLiterals
-import ViveCodeLookup
 
 namespace Vive.Surface.Frame
 
@@ -17,186 +14,45 @@ def bindRow (names values : Array String) (removed : Nat) (template : Array Toke
   let bindings := Substitution.environment names values
   template.map fun t => {t with text := bindName bindings t.text,column := t.column-removed}
 
-/-- Only an explicit |> row interpolates assembly. Do not tokenize macros,
-    operands, registers or comments as Vive identifiers. -/
-private def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat)
-    (bindings : Std.HashMap String String) (pad := "") : Except String ExpandedRow := do
-  let body := row.toSubstring.trimLeft
-  let some asm := body.dropPrefix? "|>".toSubstring
-    | return Substitution.instantiate origin row indent bindings pad
-  let spaces := row.extract 0 body.startPos
-  let start := (ExpandedRow.mk "" origin).replace indent pad
-  let mut out := ({start with text := start.text ++ spaces.drop indent} : ExpandedRow).replace 2 "|"
-  let mut i := asm.startPos
-  while !row.atEnd i do
-    let c := row.get i
-    i := row.next i
-    if c != '{' then
-      out := {out with text := out.text.push c}
-      continue
-    let first := i
-    i := row.nextWhile Template.nameChar i
-    let name := row.extract first i
-    if row.get i != '}' || !Identifier.valid name then
-      out := {out with text := out.text.push '{' ++ name}
-      continue
-    let site := Site.atPosition origin.number (row.extract 0 first).length
-    let some value := bindings[name]? |
-      failAt file site "S_SYNTAX" s!"unknown assembly parameter '{name}'"
-    unless Identifier.valid value || value.front.isDigit do
-      failAt file site "S_SYNTAX" s!"assembly parameter '{name}' needs an integer or identifier"
-    out := out.replace (name.length+2) value
-    i := row.next i
-  return out
-
-private def collectFamilies (path : String) (lines : Array String) (hidden : Std.HashSet Nat) :
-    Except String DeclarationFamilies := do
-  let mut families := {}
-  let mut arithmetic := Source.WordArithmetic.checked
-  let mut i := 0
-  while i < lines.size do
-    if hidden.contains (i+1) then
-      i := i+1
-      continue
-    let header := lines[i]!
-    if FamilyDirective.selection header.toSubstring then
-      let block ← StaticBlock.read path lines i
-      arithmetic := block.arithmetic?.getD arithmetic
-      i := block.body.stop
-      continue
-    arithmetic := (arithmeticMode? header.toSubstring).getD arithmetic
-    i := i+1
-    unless FamilyDirective.defines header.toSubstring do continue
-    let statements := FamilyDirective.starts header.toSubstring "fragment"
-    let (n,args) ← DeclarationFamily.readLine (DeclarationFamily.header statements) path header i
-    if families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
-    let ⟨_,stop,indent,body⟩ ← FamilyBody.read path lines i
-    for j in [:body.size] do
-      let line := body[j]!.drop indent
-      if ["import","family","fragment","instantiate"].any (FamilyDirective.starts line.toSubstring) ||
-          (!statements && FamilyDirective.selection line.toSubstring) then
-        failAt path (Site.atPosition (i+j+1) 1) "S_SYNTAX" "unexpected module directive in a template"
-    families := families.insert n.text ⟨args,body,path,i+1,indent,statements,arithmetic⟩
-    i := stop
-  return families
-
-/-- A declaration family contributes code only when instantiated in a module.
-    Its parameters occupy complete symbols or explicit name interpolations. -/
-def declarationFamilies (path source : String) : Except String DeclarationFamilies :=
-  let (lines,hidden) := Source.Comments.templateRows source
-  collectFamilies path lines hidden
-
-def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
-    (bindings : Std.HashMap String String) (indentation := "") : ExpandedRow :=
-  Substitution.instantiate {number := family.firstLine+j, file := some family.file}
-    family.body[j]! family.indent bindings indentation
-
-private def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
-    (bindings : Std.HashMap String String) (indentation := "") :=
-  expandLine family.file {number := family.firstLine+j, file := some family.file}
-    family.body[j]! family.indent bindings indentation
-
 def hasCodeLookup (line : Substring) : Bool :=
-  (line.dropPrefix? "codes ".toSubstring).isSome &&
+  Source.RowHead.begins line ["codes"] &&
     ((Source.lineTokens line).drop 2).contains "lookup"
-
-private def lookupKeys (d : Source.Declaration) (field : Option String) :
-    Except String (Array (Array UInt8 × Nat)) := do
-  let codes ← CodeGroup.read d.header (CodeColumns.vocabulary d).body
-  let some field := field | return codes.members.map fun (name,n) => (name.toUTF8.data,n)
-  let columns ← CodeColumns.columns d id
-  let name := d.header.words[1]! ++ "_" ++ field
-  let some index := columns.findIdx? (fun c => c.name == name && (c.encoding matches .bytes))
-    | d.header.problem s!"lookup requires a bytes column named '{field}'"
-  let mut seen : Std.HashSet (Array UInt8) := {}
-  let mut keys := #[]
-  for row in d.body.extract 1 d.body.size do
-    let some raw := row.words[index+1]? | row.problem s!"missing lookup key '{field}'"
-    let key ← (Core.ByteLiterals.decode raw).mapError (row.location ++ ": " ++ ·)
-    if key.isEmpty then row.problem s!"empty lookup key in '{field}'"
-    if seen.contains key then row.problem s!"duplicate lookup key in '{field}'"
-    seen := seen.insert key
-    keys := keys.push (key,codes.members[keys.size]!.2)
-  return keys
-
-/-- Instantiate the ordinary search family beside private tables. Keep the
-    original code vocabulary independent of the generated procedure. -/
-private def codeLookup (path : String) (lines : Array String) (i : Nat) :
-    Except String (Array String) := do
-  let header := Source.tokens lines[i]!
-  let (operation,field,rest) ← match header.reverse with
-    | col :: "by" :: op :: "lookup" :: rest => pure (op,some col,rest)
-    | op :: "lookup" :: rest => pure (op,none,rest)
-    | _ => failAt path (Site.atPosition (i+1) 1) "S_SYNTAX" "expected lookup NAME [by COLUMN]"
-  unless Identifier.valid operation do
-    failAt path (Site.atPosition (i+1) 1) "S_SYNTAX" "invalid lookup procedure name"
-  let mut members : Array Source.Line := #[]
-  for j in [i+1:lines.size] do
-    let row := lines[j]!
-    let words := Source.tokens row
-    if !row.front.isWhitespace && words == ["end"] then break
-    if !words.isEmpty then members := members.push ⟨j+1,.text words,some path,1⟩
-  let keys ← lookupKeys {header := ⟨i+1,.text header,some path,1⟩,body := members} field
-  let group := "_codes_" ++ header[1]!
-  let (tables,longest,mask) := CodeLookup.tables group keys
-  let families ← declarationFamilies "std/code_lookup.vive" CodeLookup.source
-  let some family := families["CodeLookup"]? | throw "missing standard CodeLookup family"
-  let bindings := Std.HashMap.ofList (family.parameters.toList.zip [operation,group,toString longest,toString mask])
-  let body := (Array.range family.body.size).map fun j => (family.row j bindings).text
-  return (tables ++ body).push (String.intercalate " " rest.reverse)
 
 /-- Emit each row together with the template and columns it came from. -/
 def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) : Except String (Option Expansion) := do
-  let mut rows : Array ExpandedRow := #[]
+  let mut out : FamilyOutput.Buffer := {}
   let (lines,hidden) := Source.Comments.templateRows source
   let defines := fun (s : String) => FamilyDirective.defines s.toSubstring
-  let families ← if lines.any defines then do
-    let own ← collectFamilies path lines hidden
-    pure (own.fold (fun env n f => env.insert n f) imports)
-    else pure imports
-  let mut arithmetic := Source.WordArithmetic.checked
+  let families ← Collection.scope path lines hidden imports
   let mut expanded := false
   let mut i := 0
   while h : i < lines.size do
     let line := lines[i]
     if hidden.contains (i+1) then
-      rows := rows.push ⟨line,{number := i+1}⟩
+      out := {out with rows:=out.rows.push ⟨line,{number := i+1}⟩}
       i := i+1
     else if hasCodeLookup line.toSubstring then
-      let generated ← codeLookup path lines i
-      rows := rows ++ generated.map (fun text => ⟨text,{number := i+1}⟩)
+      let generated ← CodeLookup.expand path lines i
+      out := {out with rows:=out.rows ++ generated.map (fun text => ⟨text,{number := i+1}⟩)}
       expanded := true
       i := i+1
     else if defines line then
       expanded := true
       i := FamilyBody.limit lines (i+1)
     else if FamilyDirective.starts line.toSubstring "instantiate" then
-      let ⟨_,family,bindings⟩ ← DeclarationFamily.application path line (i+1) families
-      let mut mode := family.arithmetic
-      if mode != arithmetic then
-        rows := rows.push ⟨arithmeticLine mode,{number := i+1}⟩
-      for j in [:family.body.size] do
-        let row ← family.expandRow j bindings
-        mode := (arithmeticMode? row.text.toSubstring).getD mode
-        rows := rows.push row
-      if mode != arithmetic then
-        rows := rows.push ⟨arithmeticLine arithmetic,{number := i+1}⟩
+      let use ← DeclarationFamily.application path line (i+1) families
+      out ← FamilyOutput.named use (i+1) out
       expanded := true
       i := i+1
-    else if !FamilyDirective.selection line.toSubstring then
-      arithmetic := (arithmeticMode? line.toSubstring).getD arithmetic
-      rows := rows.push ⟨line,{number := i+1}⟩
-      i := i+1
+    else if FamilyDirective.selection line.toSubstring then
+      let block ← StaticBlock.read path lines i
+      out ← FamilyOutput.selected path block out
+      expanded := true
+      i := block.body.stop
     else
-      let ⟨f,first,stop,indent,body⟩ ← StaticBlock.read path lines i
-      expanded := true
-      i := stop
-      for values in f.rows do
-        let bindings := Substitution.environment f.names values
-        for j in [:body.size] do
-          let row ← expandLine path {number := first+j+1} body[j]! indent bindings
-          arithmetic := (arithmeticMode? row.text.toSubstring).getD arithmetic
-          rows := rows.push row
+      out := out.add ⟨line,{number := i+1}⟩
+      i := i+1
+  let mut rows := out.rows
   let invokes := fun (row : ExpandedRow) => FamilyDirective.invokes row.text.toSubstring
   if rows.any invokes then
     -- Family instantiation changes physical row numbers. Route fragment

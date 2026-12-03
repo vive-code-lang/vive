@@ -15,9 +15,9 @@ variable {h c : Worker} {s : Store} {site : Invocation}
 abbrev Inputs (w : Worker) (xs : List Int) :=
   ∀ i, Input w i → ∃ v : UInt64, xs[i]? = some (v.toNat : Int)
 
-abbrev Start (p : Pair h c) (s : Store) := Ready p.plan.keys (p.plan.need h.entry) h.address s
+abbrev Start (p : Pair h c offer) (s : Store) := Ready p.plan.keys (p.plan.need h.entry) h.address s
 
-theorem hidden (p : Pair h c) : Hidden (frame h c) p.plan.keys := fun _ hp => (p.initial.1 _ hp).2
+theorem hidden (p : Pair h c offer) : Hidden (frame h c) p.plan.keys := fun _ hp => (p.initial.1 _ hp).2
 
 private theorem fresh (slot : Private h c i) (xs : List Int) : Reserved (h.storage xs) i := by
   obtain ⟨v,read,ty⟩ := Option.map_eq_some'.mp slot.1
@@ -29,13 +29,13 @@ private theorem formal (arg : Input h i) :
   obtain ⟨hi,rfl⟩ := List.getElem?_eq_some_iff.mp read
   exact ⟨hi,Prod.mk.inj eq⟩
 
-private theorem started (p : Pair h c) (space : ∀ i, Private h c i → Reserved s i)
+private theorem started (p : Pair h c offer) (space : ∀ i, Private h c i → Reserved s i)
     (formals : ∀ i, Input h i → ∃ v, s i = some (cell v)) : Start p s := by
   refine ⟨fun _ hp => space _ (p.initial.1 _ hp),fun _ hp => formals _ (p.initial.2.2 _ hp),?_⟩
   rw [p.initial.2.1]
   simp
 
-theorem allocated (p : Pair h c) (valid : Inputs h xs) : Start p (h.storage xs) := by
+theorem allocated (p : Pair h c offer) (valid : Inputs h xs) : Start p (h.storage xs) := by
   apply started p (fun _ slot => fresh slot _)
   intro i key
   obtain ⟨v,at_⟩ := valid i key
@@ -48,7 +48,7 @@ private theorem passing {x : Actual} {d : Variable} (ty : d.ty = .u64) (plain : 
   obtain ⟨_,_,raw,_,rfl⟩ := sent
   exact ⟨Vive.Core.intWord raw,by rw [u64_convert]; rfl⟩
 
-theorem received (p : Pair h c) (got : site.enter h.params (h.storage []) a s = some child) :
+theorem received (p : Pair h c offer) (got : site.enter h.params (h.storage []) a s = some child) :
     Start p child := by
   have transfer := Peeling.transfer got
   apply started p

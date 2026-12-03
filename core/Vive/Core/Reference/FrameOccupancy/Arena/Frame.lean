@@ -2,6 +2,7 @@
 import Vive.Core.Reference.FrameOccupancy.Arena.Certificate
 import Vive.Core.Reference.FrameOccupancy.Arena.Other
 import Vive.Core.Reference.FrameOccupancy.Execution
+import Vive.Core.Reference.FrameOccupancy.ValuePath
 
 namespace Vive.Core.Reference.Ownership.Arena
 open FrameOccupancy.Composition Machine
@@ -11,6 +12,12 @@ variable {c : Certificate src p entry} {q : CheckedProc} {f : Frame}
 structure Point (p : Checked) (q : CheckedProc) (rows : Rows) (args : Slots) (pc : Nat) (s : Slots) : Prop where
   matched : Matches p.records args (factsAt p.records q.decl rows pc) s
   width : s.size = (state rows 0).size
+  path : ValuePath p.records q (entrySlots q args) pc s
+
+theorem Point.extend (point : Point p q rows args pc s) (step : RawStep q policy pc s dst t)
+    (matched : Matches p.records args (factsAt p.records q.decl rows dst) t) (size : t.size = s.size) :
+    Point p q rows args dst t :=
+  ⟨matched,size.trans point.width,point.path.step step matched.valuesAt⟩
 
 theorem Point.atSite (point : Point p q rows args pc s) (body : Body src p names q rows)
     (ins : q.code[pc]? = some op) : Rule p names q.decl rows pc op :=
@@ -26,7 +33,7 @@ theorem Certificate.enter (c : Certificate src p entry) (inside : name ∈ c.nam
   obtain ⟨_,init,start⟩ := body.start
   have seen := (Matches.initial input
     (FrameOccupancy.entry q args init input.arity input.present input.bytes body.declared)).weaken start
-  exact ⟨_,body,seen,seen.realizes.size_eq.symm⟩
+  exact ⟨_,body,seen,seen.realizes.size_eq.symm,.start seen.valuesAt⟩
 
 theorem FrameOK.realizes (here : FrameOK c args f) :
     ∃ rows, Check.flowStates src f.proc.decl f.proc.code p.withoutErr (CallFrame.infer p) = .ok rows ∧
@@ -38,7 +45,7 @@ theorem FrameOK.realizes (here : FrameOK c args f) :
 theorem FrameOK.jump (here : FrameOK c args f) (site : f.proc.code[f.pc]? = some (.jump dst)) :
     FrameOK c args {f with pc := dst} := by
   obtain ⟨_,body,point⟩ := here
-  exact ⟨_,body,point.matched.weaken (point.atSite body site).1,point.width⟩
+  exact ⟨_,body,point.extend (policy := {}) (.jump site) (point.matched.weaken (point.atSite body site).1) rfl⟩
 
 theorem FrameOK.exit (here : FrameOK c args f) (site : f.proc.code[f.pc]? = some (.ret ok)) :
     Outputs p.records f.proc.decl args ok f.slots := by
@@ -54,7 +61,7 @@ theorem FrameOK.refused (here : FrameOK c args f)
   | call _ _ _ bad _ _ _ =>
     cases ws
     · rw [prepare_empty] at pre; cases pre
-    · exact ⟨_,body,point.matched.weaken (bad rfl),point.width⟩
+    · exact ⟨_,body,point.extend (policy := {}) (.windowRefused site) (point.matched.weaken (bad rfl)) rfl⟩
 
 def resumed (f : Frame) (xs : List Nat) (parents : List (Nat × ByteView)) (yes no : Nat)
     (ok : Bool) (returned : Slots) : Frame :=
@@ -74,9 +81,9 @@ theorem FrameOK.called (here : FrameOK c args f) (site : f.proc.code[f.pc]? = so
   refine ⟨name_,rule.capture point.matched safe found pre,?_⟩
   intro ok values branch output
   have same := rule.resumed point.matched found pre output branch
-  refine ⟨_,body,?_,?_⟩
+  refine ⟨_,body,point.extend (policy := {}) (.call site ok _) ?_ ?_⟩
   · simpa only [resumed,apply_ite] using same
-  · simpa only [resumed,restoreArgs_size,moveArgs_size] using point.width
+  · simp only [resumed,restoreArgs_size,moveArgs_size]
 
 theorem edge {c : Facts} (observed : Edges.observed rs args out edges)
     (yes : Refines edges.yes a) (no : ∀ b ∈ edges.no, Refines b c) :
@@ -102,7 +109,7 @@ theorem FrameOK.operation (here : FrameOK c args f) (site : f.proc.code[f.pc]? =
       (yes : Refines edges.yes (factsAt p.records f.proc.decl rows y))
       (no : ∀ b ∈ edges.no, Refines b (factsAt p.records f.proc.decl rows z)) :
       FrameOK c args {f with pc := if out.ok then y else z, slots := out.slots} :=
-    ⟨rows,body,by simpa only [apply_ite] using edge effect yes no,(run_size ran).trans point.width⟩
+    ⟨rows,body,point.extend (.op site ran) (by simpa only [apply_ite] using edge effect yes no) (run_size ran)⟩
   unfold Rule at known
   split at known
   · rename_i eq

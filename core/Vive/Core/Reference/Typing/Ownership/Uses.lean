@@ -47,14 +47,7 @@ theorem copy_form (sig : Signature g) (mono : g.caller.params = []) (types : Has
     first | assumption | exact bounds.1 | exact bounds.2
   all_goals simp [usedBy] at copy
 
-theorem used_permission (typed : WellTyped p root n) (reach : Reached p root n q pc)
-    (fetch : q.code[pc]? = some (.step op y z)) (used : duty ∈ usedBy (env p q.decl n.plan) op) : duty ∈ n.permissions := by
-  obtain ⟨_,_,_,got,ok,_⟩ := site typed reach
-  cases Option.some.inj (fetch.symm.trans got)
-  apply ok.2.2
-  cases h : Instr.faultArgsWith (fun name _ => n.faulty.contains name) (.step op y z) <;> simp only [needs,h]
-  all_goals try apply List.mem_append_left
-  all_goals cases op <;> first | exact used | contradiction
+export Typing (used_permission)
 
 theorem duplicates (typed : WellTyped p root n) (reach : Reached p root n q pc)
     (fetch : q.code[pc]? = some (.step op y z)) (mono : q.decl.params = []) :

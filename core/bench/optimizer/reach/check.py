@@ -13,12 +13,39 @@ sys.path.insert(0, str(CORE / "bench"))
 from native.check import Case, compile_native, run, verify
 
 
+def check_callable(native, cc, work):
+    def worker(name, argument, value):
+        return f"""proc {name} in {argument}result?:word ok = result err =
+  set result 7
+  eq {value} 7 -> done peer
+peer:
+  channel.peer-closed -> done open
+open:
+  set result 11
+done:
+  return ok
+end
+"""
+
+    source = work / "gate.vive"
+    source.write_text("import channel\n" + worker("main", "", "result") + worker("query", "x:word ", "x"))
+    exe = work / "callable"
+    compile_native(native, cc, source, exe, observe=False)
+    assert run([exe]).strip() == "7"
+    assert json.loads(run([native, "reference", source])) == {"status": "ok", "result": 7}
+
+    for call in (["reference", source, "query", "6"], ["export", source, "query", "vive_query"]):
+        rejected = subprocess.run([native, *call], capture_output=True, text=True)
+        assert rejected.returncode and "cannot supply protocol grants" in rejected.stderr, rejected
+
+
 def main():
     run(["lake", "build", "nativeC"])
     native = CORE / ".lake/build/bin/nativeC"
     cc = os.environ.get("CC", "clang")
     with tempfile.TemporaryDirectory(prefix="vive-reach-") as tmp:
         work = Path(tmp)
+        check_callable(native, cc, work)
         shim = (CORE / "bench/native/pthread-create-failure.c", "-Wl,--wrap=pthread_create")
         fork = HERE / "fork.vive"
         exe = work / "starved"

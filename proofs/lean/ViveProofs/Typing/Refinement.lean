@@ -127,7 +127,9 @@ theorem separates_of_fits (fit : Fits g a b) (h : Separates g b op) : Separates 
   · rintro separate ⟨s, i⟩ slot exclusive operand member role parent
     obtain ⟨t, merged, sub⟩ := parents_in_merged fit slot
     exact separate (t, i) merged exclusive operand member role (sub parent)
-  · intro separate operand member writing
+  · intro separate
+    dsimp only [PlaceAccess] at separate ⊢
+    intro operand member writing
     obtain ⟨others, parents⟩ := separate operand member writing
     refine ⟨others, ?_⟩
     intro s slot i parent

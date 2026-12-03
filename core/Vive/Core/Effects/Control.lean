@@ -16,6 +16,8 @@ inductive Name where
   | opaque
   | atom (id : Identity)
   | cons (field rest : Name)
+  | empty
+  | one (element : Name)
   deriving Inhabited, DecidableEq, Hashable
 
 def Name.field : Name → Nat → Name
@@ -115,20 +117,48 @@ def resume (p : Checked) (t : Thread) (a : Bool) (x : Thread) (b : Bool) (y : Th
 
 def issued (t : Thread) : Identity := .fresh (t.sites.map Prod.snd)
 
-def response (q : Proc) (c : Provider) (t : Thread) (ok : Bool) : Thread :=
+/-- Interaction metadata and the expected identities in selected
+    channel payloads. The declared interpretation uses only the interaction metadata. -/
+structure Contracts where
+  effect : Proc → Option Provider
+  batches : Option (List (String × Name)) := none
+
+instance : Coe (Proc → Option Provider) Contracts := ⟨fun effect => {effect}⟩
+instance : CoeFun Contracts (fun _ => Proc → Option Provider) := ⟨Contracts.effect⟩
+
+def Contracts.named (contracts : Contracts) (label : String) := (contracts.batches.getD []).lookup label
+
+def Contracts.carrier (contracts : Contracts) (d : Proc) (c : Provider) := contracts.named (c.payload d [])
+
+def payload (d : Proc) := d.args.findIdx? fun s => s.ty matches .buf _
+
+def Contracts.incoming (contracts : Contracts) (d : Proc) (c : Provider) (i : Nat) (ok : Bool) :=
+  if contracts.batches.isNone then Name.opaque else
+  if ok && c.wait == .receive && payload d == some i then
+    (contracts.carrier d c).getD .opaque
+  else Name.opaque
+
+def Contracts.outgoing (contracts : Contracts) (d : Proc) (c : Provider) (t : Thread) :=
+  if contracts.batches.isNone || c.wait != .send then true else
+  match contracts.carrier d c with
+  | none => true
+  | some n => (payload d).any fun i => t.active.slots[i]! == n
+
+def response (q : Proc) (c : Provider) (t : Thread) (ok : Bool) (contracts : Contracts := Proc.providerEffect) : Thread :=
   let slots := q.args.toArray.mapIdx fun i slot =>
     if !q.liveOnExit ok slot then .opaque
     else if ok && c.fresh && c.slot == some i then .atom (issued t)
-    else if slot.live then t.active.slots[i]! else .opaque
+    else if slot.live then t.active.slots[i]! else contracts.incoming q c i ok
   t.move (if ok then 2 else 3) slots
 
 def interaction (q : Proc) (c : Provider) (t : Thread) : Option Event := do
   let e ← c.event q [] (t.active.slots.map (one ∘ Name.whole))
   return if c.fresh then {e with resource := issued t} else e
 
-def issue (q : Proc) (c : Provider) (t : Thread) : Result (Action Thread) := do
-  let yes := response q c t true
-  let no := response q c t false
+def issue (q : Proc) (c : Provider) (t : Thread) (contracts : Contracts := Proc.providerEffect) : Result (Action Thread) := do
+  unless contracts.outgoing q c t do throw "channel payload has no matching origin at the sender"
+  let yes := response q c t true contracts
+  let no := response q c t false contracts
   if c.wait == .immediate then return .silent [yes,no]
   let some e := interaction q c t | throw "missing provider handle"
   if e.resource == .unknown || e.mode == .unknown then throw "unknown provider handle or wait mode"
@@ -140,15 +170,15 @@ def Thread.callback (t : Thread) (cb : CheckedProc) : Thread :=
 
 /-- A callback can run any number of times. Before its next invocation,
     restore the driver's context from the exit that actually ran. -/
-def provider (p : Checked) (q : Proc) (t : Thread) : Result (Action Thread) := do
-  let some c := q.providerEffect | throw s!"'{q.sourceName}' has no provider interaction contract"
+def provider (p : Checked) (q : Proc) (t : Thread) (contracts : Contracts := Proc.providerEffect) : Result (Action Thread) := do
+  let some c := contracts q | throw s!"'{q.sourceName}' has no provider interaction contract"
   match t.active.pc, q.callback with
   | 2, _ => return t.returned true
   | 3, _ => return t.returned false
   | 0, some (name,_) =>
     unless c.wait == .immediate do throw "callback and provider wait order is unspecified"
     return .silent [t.callback (← t.target p name),t.move 1]
-  | _, _ => issue q c t
+  | _, _ => issue q c t contracts
 
 def primitive (t : Thread) (op : Op) (yes no : Nat) : Action Thread :=
   let slots := t.active.slots
@@ -156,7 +186,32 @@ def primitive (t : Thread) (op : Op) (yes no : Nat) : Action Thread :=
   | some result => .silent [t.move yes result]
   | none => .silent [t.move yes (keep slots op true),t.move no (keep slots op false)]
 
-def instruction (p : Checked) (q : CheckedProc) (t : Thread) : Instr → Result (Action Thread)
+/-- When a channel carries another endpoint, track identities
+    through empty and singleton buffers. Larger buffers fall back
+    to the ordinary write footprint. -/
+def batch (t : Thread) (op : Op) (yes no : Nat) : Option (List Thread) :=
+  let s := t.active.slots
+  match op with
+  | .init i _ => some [t.move yes (s.set! i .empty),t.move no]
+  | .put i j => match s[i]! with
+    | .empty => some [t.move yes ((s.set! j .opaque).set! i (.one s[j]!)),t.move no]
+    | _ => none
+  | .releaseEmpty i => match s[i]! with
+    | .empty => some [t.move yes (s.set! i .opaque)]
+    | _ => none
+  | .take i j => match s[i]! with
+    | .empty => some [t.move no]
+    | .one x => some [t.move yes ((s.set! i .empty).set! j x)]
+    | _ => none
+  | _ => none
+
+def transfer (t : Thread) (op : Op) (yes no : Nat) (contracts : Contracts) :=
+  match if contracts.batches.isNone then none else batch t op yes no with
+  | some choices => Action.silent choices
+  | none => primitive t op yes no
+
+def instruction (p : Checked) (q : CheckedProc) (t : Thread) (ins : Instr) (contracts : Contracts := Proc.providerEffect) : Result (Action Thread) :=
+  match ins with
   | .ret ok => pure (t.returned ok)
   | .jump dst => pure (.silent [t.move dst])
   | .fault => throw "fault unwind is outside the interaction model"
@@ -171,33 +226,33 @@ def instruction (p : Checked) (q : CheckedProc) (t : Thread) : Instr → Result 
     let next := t.call target args (gather t.active.slots args) yes no windows
     return .silent (if windows.isEmpty then [next] else [next,t.move no])
   | .step (.protocol _) .. | .step .choice .. => throw "external protocol choice"
-  | .step op yes no => pure (primitive t op yes no)
+  | .step op yes no => pure (transfer t op yes no contracts)
 
-def observe (p : Checked) (t : Thread) : Result (Action Thread) := do
+def observe (p : Checked) (t : Thread) (contracts : Contracts := Proc.providerEffect) : Result (Action Thread) := do
   let q ← p.procedure t.active.name
-  if q.decl.nativeLeaf.isSome then return ← provider p q.decl t
+  if q.decl.nativeLeaf.isSome then return ← provider p q.decl t contracts
   let some op := q.code[t.active.pc]? | throw "missing instruction"
-  instruction p q t op
+  instruction p q t op contracts
 
 def initial (q : CheckedProc) : Slots :=
   q.decl.args.toArray.mapIdx fun i a => if a.live then .atom (.input i []) else .opaque
 
-def network (p : Checked) (q : CheckedProc) : Network Thread where
+def network (p : Checked) (q : CheckedProc) (contracts : Contracts := Proc.providerEffect) : Network Thread where
   start := {active := enter q (initial q)}
-  head t := match observe p t with
+  head t := match observe p t contracts with
     | .ok a => a
     | .error msg => .unknown msg
   resume := resume p
 
-structure Certificate (p : Checked) (entry : String) where
+structure Certificate (p : Checked) (entry : String) (contracts : Contracts := Proc.providerEffect) where
   proc : CheckedProc
   found : p.procedure entry = .ok proc
-  closed : Progress.certify (network p proc) = .ok ()
+  closed : Progress.certify (network p proc contracts) = .ok ()
 
-def certify (p : Checked) (entry : String) : Result (Certificate p entry) :=
+def certify (p : Checked) (entry : String) (contracts : Contracts := Proc.providerEffect) : Result (Certificate p entry contracts) :=
   match found : p.procedure entry with
   | .error why => .error why
-  | .ok q => match ok : Progress.certify (network p q) with
+  | .ok q => match ok : Progress.certify (network p q contracts) with
     | .error why => .error why
     | .ok () => .ok ⟨q,found,ok⟩
 

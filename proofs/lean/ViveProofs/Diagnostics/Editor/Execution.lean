@@ -39,6 +39,34 @@ theorem before {input : Except String α} {next : α → IO β} :
 
 theorem impossible {e : IO.Error} : ¬ Returned (throw e) start value stop := by intro bad; contradiction
 
+theorem caught {run : IO α} {handle : IO.Error → IO α} (ok : Returned (tryCatch run handle) u value v) :
+    Returned run u value v ∨ ∃ e t, Returned (handle e) t value v := by
+  change EStateM.tryCatch run handle u = .ok value v at ok
+  unfold EStateM.tryCatch at ok
+  cases got : run u <;> rw [got] at ok
+  · exact .inl (got.trans ok)
+  · exact .inr ⟨_,_,ok⟩
+
+theorem loop_mem {f : α → σ → IO (ForInStep σ)} {xs : List α} (done : Returned (forIn xs init f) start out stop)
+    (P : σ → Prop) (seed : P init)
+    (step : ∀ x ∈ xs, ∀ prev u move v, P prev → Returned (f x prev) u move v →
+      match move with | .done s | .yield s => P s) : P out := by
+  induction xs generalizing start init with
+  | nil => cases (given.mp done).1; exact seed
+  | cons a xs ih =>
+    rw [List.forIn_cons] at done
+    obtain ⟨move,_,run,done⟩ := then_.mp done
+    have valid := step a List.mem_cons_self _ _ _ _ seed run
+    cases move with
+    | done x => cases (given.mp done).1; exact valid
+    | yield x => exact ih done valid (fun x mem => step x (List.mem_cons_of_mem _ mem))
+
+theorem loop {f : α → σ → IO (ForInStep σ)} {xs : List α} (done : Returned (forIn xs init f) start out stop)
+    (P : σ → Prop) (seed : P init)
+    (step : ∀ x prev u move v, P prev → Returned (f x prev) u move v →
+      match move with | .done s | .yield s => P s) : P out :=
+  loop_mem done P seed (fun x _ => step x)
+
 end Returned
 
 end ViveProofs.Diagnostics.Editor

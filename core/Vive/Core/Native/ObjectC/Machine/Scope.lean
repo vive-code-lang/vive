@@ -1,0 +1,109 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Objects.Machine.Blocks
+import Vive.Core.Native.ObjectC.Linked
+import Vive.Core.Reference.WorkerExecution
+
+namespace Vive.Core.Native.ObjectC.Machine
+open C.Objects (Storage Variable)
+open C.Objects.Machine (Code Vars ctype index numeric)
+open ScalarC (Homes)
+open C.Scalar (Place)
+
+abbrev wide := Storage.integer IntDomain.word.rep
+
+inductive Kind where
+  | number (kind : Storage)
+  | view (width : Nat)
+  | object (shape : ObjectShape)
+  | reference (shape : ObjectShape)
+  | other
+  deriving DecidableEq, Repr
+
+def kind (rs : List Record) (t : Ty) := match t with
+  | .bytes | .mutbytes => Kind.view 1
+  | .view _ ty => match ObjectShape.ofType rs ty with
+    | .ok shape => .view shape.layout.size
+    | _ => .other
+  | .array .. | .named .. => ((ObjectShape.ofType rs t).toOption.map Kind.object).getD .other
+  | .ref elem => ((ObjectShape.ofType rs elem).toOption.map Kind.reference).getD .other
+  | _ => ((stage (.scalar t)).map Kind.number).getD .other
+
+def Kind.flat : Kind → Bool
+  | .view .. | .number .. => true
+  | _ => false
+
+def Kind.descriptor : Kind → Bool
+  | .view .. => true
+  | _ => false
+
+structure Scope where
+  vars : Vars
+  kinds : Array Kind
+  alignments : List Nat
+
+def alignment : Instr → Option Nat
+  | .step (.object (.view _ _ _ _ l)) .. => some l.alignment
+  | _ => none
+
+def scope (q : CheckedProc) (rs : List Record) (w : Code) : Scope :=
+  ⟨w.worker.vars,(q.decl.slots.map (fun v => kind rs v.ty)).toArray,q.code.toList.filterMap alignment⟩
+
+def Scope.kind (s : Scope) (i : Nat) := s.kinds[i]?.getD .other
+
+def Scope.passable (s : Scope) (arity : Nat) := ∀ i ∈ List.range arity, (s.kind i).flat
+instance : Decidable (Scope.passable s arity) := by unfold Scope.passable; infer_instance
+
+def Scope.home (s : Scope) (i : Nat) : Option Place :=
+  ((s.vars[i]?).map Variable.place).filter (fun p => index s.vars p == some i)
+
+theorem Scope.index {s : Scope} (h : s.home i = some p) : C.Objects.Machine.index s.vars p = some i :=
+  eq_of_beq (Option.filter_eq_some.mp h).2
+
+theorem Scope.bound {s : Scope} (h : s.home i = some p) : i < s.vars.length := by
+  obtain ⟨v,hit,_⟩ := Option.map_eq_some'.mp (Option.filter_eq_some.mp h).1
+  exact (List.getElem?_eq_some_iff.mp hit).1
+
+theorem Scope.direct {s : Scope} (h : s.home i = some p) : ¬(p matches .field ..) := by
+  obtain ⟨v,_,rfl⟩ := Option.map_eq_some'.mp (Option.filter_eq_some.mp h).1
+  cases h : v.pointer <;> simp [Variable.place,h]
+
+def Scope.cell (s : Scope) (k : Storage) (i : Nat) :=
+  s.kind i = .number k ∧ (s.home i).bind (numeric s.vars) = some (ctype k)
+
+instance : Decidable (Scope.cell s k i) := by unfold Scope.cell; infer_instance
+
+def Scope.address (s : Scope) (i : Nat) := (s.home i).filter fun _ => decide (s.cell wide i)
+
+def Scope.homes (s : Scope) : Homes := ⟨s.home,fun _ => false⟩
+def Scope.words (s : Scope) : Homes := ⟨s.address,fun _ => false⟩
+
+def Scope.word (s : Scope) : Arg → Prop
+  | .lit _ => True
+  | .reg i => s.cell wide i
+
+instance : Decidable (Scope.word s arg) := by unfold Scope.word; split <;> infer_instance
+
+def Scope.scalar (s : Scope) (i : Nat) (ty : Ty) :=
+  match stage (.scalar ty) with
+  | some k => s.cell k i
+  | none => False
+
+instance : Decidable (Scope.scalar s i ty) := by unfold Scope.scalar; split <;> infer_instance
+
+def Scope.data (s : Scope) (i : Nat) : ObjectShape → Prop
+  | .scalar ty => s.scalar i ty
+  | shape => s.kind i = .object shape ∧ (s.home i).bind (numeric s.vars) = none
+
+instance : Decidable (Scope.data s i t) := by unfold Scope.data; split <;> infer_instance
+
+def Scope.object (s : Scope) : ObjectC.Op → Prop
+  | .view d a o c l => s.kind a = .view 1 ∧ s.kind d = .view l.size ∧
+      s.word o ∧ s.word c ∧ l.alignment ∈ s.alignments
+  | .project d a idx pr => s.kind a = .view pr.parent.layout.size ∧ s.kind d = .view pr.layout.size ∧ s.word idx
+  | .read d a i t => s.kind a = .view t.layout.size ∧ s.data d t ∧ s.word i
+  | .write d i a t => s.kind d = .view t.layout.size ∧ s.data a t ∧ s.word i
+  | _ => False
+
+instance : Decidable (Scope.object s op) := by unfold Scope.object; split <;> infer_instance
+
+end Vive.Core.Native.ObjectC.Machine

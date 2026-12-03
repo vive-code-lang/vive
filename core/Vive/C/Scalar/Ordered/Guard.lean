@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Parser
-import Vive.Core.IR.Comparison
+import Vive.C.Scalar.Ordered.Formula
 
 /-!
 # Counted loop preheaders
@@ -46,8 +46,30 @@ def Count.term? : Count → Option Expr
 def checks (fallback : String) (tests : List Expr) :=
   tests.map fun e => Action.branch (.unary .logicalNot e) fallback
 
-def Count.actions? (c : Count) (laps : Object) (_fallback : String) : Option (List Action) := do
-  return [.assign laps (← c.term?)]
+def CountParams.forward (inclusive : Bool) (step : UInt64) : CountParams :=
+  ⟨false,step,false,0,(Forward.cmp inclusive).edge true,false⟩
+
+def CountParams.forward? (p : CountParams) : Option Bool :=
+  let inclusive := p.relation == .atMost
+  if p = .forward inclusive p.step ∧ p.step ≠ 0 then some inclusive else none
+
+structure Forward.Spec where
+  start : Expr
+  limit : Expr
+  inclusive : Bool
+  step : UInt64
+  deriving DecidableEq, Repr
+
+def Forward.Spec.cmp (f : Forward.Spec) := Forward.cmp f.inclusive
+
+def Count.forward? : Count → Option Forward.Spec
+  | .inline hi lo => some ⟨lo,hi,false,1⟩
+  | .runtime start limit p => do return ⟨start,limit,← p.forward?,p.step⟩
+
+def Count.actions? (c : Count) (laps : Object) (fallback : String) : Option (List Action) :=
+  match c with
+  | .inline hi lo => some [.assign laps (distance hi lo)]
+  | .runtime start limit p => do return Forward.actions (← p.forward?) start limit p.step laps fallback
 
 def Guard.actions? (g : Guard) (laps : Object) (fallback : String) : Option (List Action) := do
   let count ← g.count.actions? laps fallback

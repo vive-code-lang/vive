@@ -71,14 +71,19 @@ theorem eval (b : Block) (vars c m) : b.eval vars c m host = b.eval vars c m := 
 theorem step (w f) : C.Views.step w f host = C.Views.step w f := by
   simp only [C.Views.step,eval host]
 
-theorem advance (find w f ks) : C.Views.Program.advance find w f ks host = C.Views.Program.advance find w f ks := by
-  simp only [C.Views.Program.advance,step host]
+theorem inside (w f c ks) : C.Views.Program.inside w f c ks host = C.Views.Program.inside w f c ks := by
+  simp only [C.Views.Program.inside,C.Views.Counted.Cursor.step,eval host]
 
-theorem execute (find n w f ks) : C.Views.Program.execute find n w f ks host = C.Views.Program.execute find n w f ks := by
-  induction n generalizing w f ks with
-  | zero => rfl
-  | succ n ih =>
-    rw [C.Views.Program.execute,C.Views.Program.execute,advance host]
-    split <;> first | exact ih _ _ _ | rfl
+theorem advance (find w f ks) : C.Views.Program.advance find w f ks host = C.Views.Program.advance find w f ks := by
+  simp only [C.Views.Program.advance,C.Views.Program.ordinary,step host,inside host]
+
+private theorem runFrom (find n st) :
+    C.Views.Program.runFrom find host n st = C.Views.Program.runFrom find C.Views.Packed.portable n st := by
+  induction n generalizing st with
+  | zero => cases st <;> rfl
+  | succ n ih => cases st <;> simp only [C.Views.Program.runFrom,advance host,inside host,ih]
+
+theorem execute (find n w f ks) : C.Views.Program.execute find n w f ks host = C.Views.Program.execute find n w f ks :=
+  runFrom host find n _
 
 end ViveProofs.Renderer.Views.Packed

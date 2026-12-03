@@ -7,14 +7,39 @@ open Vive.Core Reference
 
 open Vive.Compiler.Correspondence.Lexical (denyOp)
 
-/-- One generated dispatch procedure per lexical launch. Suppress
-    its gate for a particular static replay of host decisions. -/
-abbrev Mask := List String
+/-- Replay can select a whole dispatch worker or an individual
+    launch instruction in a worker shared by multiple scopes. -/
+structure Gate where
+  worker : String
+  pc : Option Nat := none
+  deriving DecidableEq, Repr
+
+def Gate.whole (worker : String) : Gate := {worker}
+def Gate.here (worker : String) (pc : Nat) : Gate := ⟨worker,some pc⟩
+
+abbrev Mask := List Gate
+def Mask.all (names : List String) : Mask := names.map Gate.whole
+
+instance : Coe String Gate := ⟨Gate.whole⟩
+instance : Coe (List String) Mask := ⟨Mask.all⟩
 
 def conditional (q : CheckedProc) :=
   (List.range q.code.size).all fun i => !q.decl.body[i]!.totalFork
 
-def Mask.rejects (ds : Mask) (q : CheckedProc) := ds.contains q.decl.name && conditional q
+def Mask.touches (ds : Mask) (q : CheckedProc) := ds.any (·.worker == q.decl.name) && conditional q
+
+def Mask.picks (ds : Mask) (name : String) (pc : Nat) :=
+  ds.any fun gate => gate.worker == name && gate.pc.getD pc == pc
+
+def Mask.rejects (ds : Mask) (q : CheckedProc) (pc := 0) :=
+  ds.touches q && ds.picks q.decl.name pc
+
+@[simp] theorem Mask.rejects_all (names : List String) :
+    Mask.rejects names q pc = (names.contains q.decl.name && conditional q) := by
+  change (Mask.all names).rejects q pc = _
+  simp only [Mask.all,Gate.whole,Mask.rejects,Mask.touches,Mask.picks,List.any_map,Function.comp_def,Option.getD_none,beq_self_eq_true,Bool.and_true]
+  apply Bool.eq_iff_iff.mpr
+  simp; exact fun hit _ => hit
 
 def suppress : Instr → Instr
   | .step .joinStart yes no => .step denyOp yes no
@@ -30,9 +55,9 @@ private theorem lowered (s : SSA.Site) : (site s).lower = suppress s.lower := by
   split <;> rfl
 
 def Mask.proc (ds : Mask) (q : CheckedProc) : CheckedProc :=
-  if ds.rejects q then
+  if ds.touches q then
     let g := q.graph
-    {q with graph := SSA.Graph.ofSites (g.sites.map site) g.heads g.parameters g.values g.calls g.fixedInputs}
+    {q with graph := SSA.Graph.ofSites (g.sites.mapIdx fun i s => if ds.picks q.decl.name i then site s else s) g.heads g.parameters g.values g.calls g.fixedInputs}
   else q
 
 def Mask.graph (ds : Mask) (p : Checked) := {p with procs := p.procs.map ds.proc}
@@ -43,18 +68,30 @@ namespace Mask
   unfold proc
   split <;> rfl
 
-theorem kept (ds : Mask) (ok : ds.rejects q = false) : ds.proc q = q := by simp [proc,ok]
-
-theorem rewritten (ds : Mask) (ok : ds.rejects q = true) : (ds.proc q).code = q.code.map suppress := by
-  simp only [proc,ok,↓reduceIte,CheckedProc.code,SSA.Graph.frame_eq]
-  change (q.graph.sites.map site).map SSA.Site.lower = (q.graph.sites.map SSA.Site.lower).map suppress
-  simp [Function.comp_def,lowered]
+theorem untouched (ds : Mask) (ok : ds.touches q = false) : ds.proc q = q := by simp [proc,ok]
 
 theorem code (ds : Mask) (q : CheckedProc) (pc : Nat) :
-    (ds.proc q).code[pc]? = if ds.rejects q then q.code[pc]?.map suppress else q.code[pc]? := by
-  cases h : ds.rejects q
-  · rw [ds.kept h]; rfl
-  · rw [ds.rewritten h,Array.getElem?_map]; rfl
+    (ds.proc q).code[pc]? = if ds.rejects q pc then q.code[pc]?.map suppress else q.code[pc]? := by
+  cases h : ds.touches q
+  · simp [untouched ds h,rejects,h]
+  · simp only [proc,h,↓reduceIte,CheckedProc.code,SSA.Graph.frame_eq]
+    change ((q.graph.sites.mapIdx fun i s => if ds.picks q.decl.name i then site s else s).map SSA.Site.lower)[pc]? =
+      if ds.rejects q pc then ((q.graph.sites.map SSA.Site.lower)[pc]?).map suppress else (q.graph.sites.map SSA.Site.lower)[pc]?
+    rw [Array.getElem?_map,Array.getElem?_mapIdx,Array.getElem?_map]
+    simp only [rejects,h,Bool.true_and]
+    cases ds.picks q.decl.name pc <;> cases q.graph.sites[pc]? <;> simp [lowered]
+
+theorem kept (ds : List String) (h : Mask.rejects ds q = false) : Mask.proc ds q = q := by
+  apply untouched
+  rw [Mask.rejects_all] at h
+  change (Mask.all ds).touches q = false
+  simpa [Mask.all,Mask.touches,Gate.whole,Function.comp_def] using h
+
+theorem rewritten (ds : List String) (ok : Mask.rejects ds q = true) : (Mask.proc ds q).code = q.code.map suppress := by
+  apply Array.ext_getElem?
+  intro pc
+  have set : Mask.rejects ds q pc = true := by simpa using ok
+  rw [code,Array.getElem?_map,set];rfl
 
 private theorem find (ds : Mask) (xs : List CheckedProc) (name : String) :
     (xs.map ds.proc).find? (·.decl.name == name) = (xs.find? (·.decl.name == name)).map ds.proc := by

@@ -90,6 +90,18 @@ theorem fault (belongs : frame ∈ w.bodies) (retained : (.fault,pc) ∈ s.code)
   rw [src.site.location]
   exact s.showRow belongs retained (s.outside retained) src.site.outputRow
 
+def Marker (f : SelectedFrame w.proc w.storedWords) (src : Specialization.Source files input root w.proc.decl pc) :=
+  ∃ loc : Captured.Literal src.capture.path src.capture.text src.site.line,
+    loc.declared w.proc.decl.sourceName ∧ s.shows f pc (info.sourcePath src.capture.path,loc.instruction.original.number)
+
+theorem physical (src : Specialization.Source files input root w.proc.decl pc)
+    (published : s.shows frame pc (destination info src.site.line.location))
+    (origin : Captured.Textual src.capture.snapshot src.capture.path src.capture.text) : s.Marker frame src := by
+  obtain ⟨loc,name,addr⟩ := src.literal origin
+  have pos : 0 < loc.instruction.original.number := Nat.lt_of_le_of_lt (Nat.zero_le _) loc.inside.1
+  rw [src.site.location,addr,destination_source _ _ pos] at published
+  exact ⟨loc,name,published⟩
+
 /-- The marker of an emitted fault names the original document
     and exact physical fault line, with all target alternatives
     located at the same PC in the actual returned C text. -/
@@ -101,10 +113,7 @@ theorem literal (belongs : frame ∈ w.bodies) (retained : (.fault,pc) ∈ s.cod
   obtain ⟨src,published⟩ := s.fault belongs retained
   have same := src.required.resolve_right fun h => own h.2
   have ordinary : Captured.Textual.all src.capture.snapshot := same.symm ▸ format
-  obtain ⟨loc,name,addr⟩ := src.literal (ordinary _ _ (List.mem_of_getElem? src.capture.captured))
-  have pos : 0 < loc.instruction.original.number := Nat.lt_of_le_of_lt (Nat.zero_le _) loc.inside.1
-  rw [src.site.location,addr,destination_source _ _ pos] at published
-  exact ⟨src,same,loc,name,published⟩
+  exact ⟨src,same,s.physical src published (ordinary _ _ (List.mem_of_getElem? src.capture.captured))⟩
 
 end Stream
 

@@ -31,11 +31,11 @@ private theorem run_map (r : ReadMap) (op : Op) : Creation.run g f (r.operation 
   rw [Plain.restores_eq,creates_map,changes_remap]
 
 def Created (d : Proc) (op : Op) :=
-  Creation.direct op ∧ Creation.Writes (env default d {}) op ∧ Creation.Backed (env default d {}) op
+  Creation.direct op ∧ (Unbounded d op → Creation.Writes (env default d {}) op) ∧ Creation.Backed (env default d {}) op
 
 instance : Decidable (Created d op) := by unfold Created; infer_instance
 
-theorem Created.writes (h : Created d op) : Creation.Writes (env p d plan) op := h.2.1
+theorem Created.writes (h : Created d op) (bound : Unbounded d op) : Creation.Writes (env p d plan) op := h.2.1 bound
 
 theorem Created.backed (h : Created d op) : Creation.Backed (env p d plan) op := h.2.2
 
@@ -62,7 +62,7 @@ theorem Issued.create (sent : Issued q c t) (names : Names q.decl) (r : ReadMap)
   unfold Result.Ensures at use_
   obtain ⟨yes,no⟩ := Prod.mk.inj (use_ _ ran)
   simp only [advance,stable.retired]
-  rw [Creation.result local_ creates_.writes,Plain.failure (Creation.direct_local local_),run_map]
+  rw [Creation.result local_ (creates_.writes bound),Plain.failure (Creation.direct_local local_),run_map]
   exact ⟨yes,no⟩
 
 end ViveProofs.Typing.Producer

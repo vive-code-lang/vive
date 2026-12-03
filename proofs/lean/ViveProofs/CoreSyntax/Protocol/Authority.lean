@@ -46,6 +46,30 @@ theorem capabilities_iff (s : Signature) : parseCapabilities libs s = .ok f ↔ 
   · rintro ⟨_,a,_,b,_,c,rfl⟩; exact ⟨a,b,c⟩
   · rintro ⟨a,b,c⟩; exact ⟨_,a,_,b,_,c,rfl⟩
 
+structure SameMarkers (s t : Signature) : Prop where
+  entry : incoming s = incoming t
+  yes : outgoing s s.ok = outgoing t t.ok
+  no : outgoing s s.err = outgoing t t.err
+
+theorem SameMarkers.refl (s : Signature) : SameMarkers s s := ⟨rfl,rfl,rfl⟩
+
+theorem SameMarkers.trans (a : SameMarkers s t) (b : SameMarkers t u) : SameMarkers s u :=
+  ⟨a.entry.trans b.entry,a.yes.trans b.yes,a.no.trans b.no⟩
+
+def SameExit (x y : Vive.Source.Exit) := x.inheritEntry = y.inheritEntry ∧ signs x.fields = signs y.fields
+
+theorem SameMarkers.lists (before : Lexical s) (after : Lexical t) (args : identities s.entry = identities t.entry)
+    (yes : SameExit s.ok t.ok) (no : SameExit s.err t.err) : SameMarkers s t := by
+  have same := (input_identities before).trans (args.trans (input_identities after).symm)
+  exact ⟨same,by rw [inherited before,inherited after,yes.1,yes.2,same],
+    by rw [inherited before,inherited after,no.1,no.2,same]⟩
+
+theorem SameMarkers.capabilities (h : SameMarkers s t) : parseCapabilities libs s = parseCapabilities libs t := by
+  rw [read,read,h.entry,h.yes,h.no]
+
+theorem SameMarkers.authority (h : SameMarkers s t) : Authority libs s f ↔ Authority libs t f := by
+  rw [←capabilities_iff,←capabilities_iff,h.capabilities]
+
 theorem Authority.imported (a : Authority libs s f) : Required libs f.entry ∧ Required libs f.yes ∧ Required libs f.no :=
   ⟨a.1.2,a.2.1.2,a.2.2.2⟩
 
@@ -62,4 +86,3 @@ theorem Authority.refusal (a : Authority libs s f) (ok : Lexical s) (inherit_ : 
   exact exact_identity.mp (eq.symm.trans a.1.1)
 
 end ViveProofs.CoreSyntax.Protocol
-

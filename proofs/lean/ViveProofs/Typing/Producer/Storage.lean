@@ -92,13 +92,13 @@ theorem direct_eq (r : ReadMap) (op : Op) : direct (r.operation op) = direct op 
 
 theorem direct_reads (r : ReadMap) (one : direct op) (free : Unclaimed f op) (home : ticket (r.operation op) → r.slot = id)
     (s : Ready f r.slot) (w : Ready f r.word)
-    (flat : Unplaced c) (roots : Backing c g op) (reuse : Reuse c g) (width : f.size = g.slots.size)
+    (places : MatchesHomes c g) (roots : Backing c g op) (reuse : Reuse c g) (width : f.size = g.slots.size)
     (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g (r.operation op))
     (guards : Guarded g (r.operation op)) (apart : Separates g f (r.operation op))
     (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) : Reads g f (r.operation op) := by
   simp only [direct,Bool.or_eq_true] at one
   rcases one with (ordinary | restore_) | pop
-  · exact primitive_reads r ordinary home s w flat roots reuse width ty types guards apart ok
+  · exact primitive_reads r ordinary home s w places roots reuse width ty types guards apart ok
   · unfold restoresOctets at restore_
     split at restore_ <;> first | contradiction | exact returned ok r s apart
   obtain ⟨dst,at_⟩ := Option.isSome_iff_exists.mp pop

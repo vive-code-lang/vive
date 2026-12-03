@@ -34,7 +34,7 @@ theorem initial_names (f : Signature) (σ : Assignment) :
     | cons x ps ih => exact ih _ _ (ok.bind _ _)
   exact each _ _ _ (by simp [NamesWithin])
 
-private theorem zip_includes (count : xs.length = ys.length) (mem : a ∈ xs) : ∃ b, (a, b) ∈ List.zip xs ys := by
+theorem zip_includes (count : xs.length = ys.length) (mem : a ∈ xs) : ∃ b, (a, b) ∈ List.zip xs ys := by
   obtain ⟨i, h, rfl⟩ := List.getElem_of_mem mem
   have bound : i < (xs.zip ys).length := by simp [← count, h]
   exact ⟨ys[i], List.getElem_zip (h := bound) ▸ List.getElem_mem bound⟩

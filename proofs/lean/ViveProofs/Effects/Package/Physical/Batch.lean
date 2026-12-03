@@ -19,14 +19,14 @@ def names (units : Units) := (requests units).map Prod.fst
 
 def Targets (units : Units) (ds : Declarations) := ∀ edge ∈ requests units, edge.2 ∈ ds
 
-private theorem resolve_iff : Forwarding.resolve table st e = .ok out ↔
-    e.2 ∈ table ∧ resolveRequest table st e.1 = .ok out := by
+private theorem resolve_iff : Forwarding.resolve contracts table st e = .ok out ↔
+    e.2 ∈ table ∧ resolveRequest (.shared contracts) table st e.1 = .ok out := by
   unfold Forwarding.resolve
   by_cases hit : table.contains e.2 <;> simp [hit,Std.HashMap.mem_iff_contains]
   intro bad; cases bad
 
-private theorem checked {edges : List Edge} : edges.foldlM (Forwarding.resolve table) st = .ok out ↔
-    (∀ edge ∈ edges, edge.2 ∈ table) ∧ (edges.map Prod.fst).foldlM (resolveRequest table) st = .ok out := by
+private theorem checked {edges : List Edge} : edges.foldlM (Forwarding.resolve contracts table) st = .ok out ↔
+    (∀ edge ∈ edges, edge.2 ∈ table) ∧ (edges.map Prod.fst).foldlM (resolveRequest (.shared contracts) table) st = .ok out := by
   induction edges generalizing st with
   | nil => simp
   | cons e es ih =>
@@ -37,24 +37,24 @@ private theorem checked {edges : List Edge} : edges.foldlM (Forwarding.resolve t
     · rintro ⟨⟨target,targets⟩,a,done_,rest⟩
       exact ⟨a,⟨target,done_⟩,targets,rest⟩
 
-theorem batch_iff : (requests inputs).foldlM (Forwarding.resolve ds) {} = .ok st ↔
-    Targets inputs ds ∧ collectForwards ds (names inputs) = .ok st := by
+theorem batch_iff : (requests inputs).foldlM (Forwarding.resolve contracts ds) {} = .ok st ↔
+    Targets inputs ds ∧ collectForwards ds (names inputs) (.shared contracts) = .ok st := by
   unfold collectForwards names Targets
   rw [←Array.foldlM_toList,←Array.foldlM_toList,Array.toList_map,checked]
   simp only [Array.mem_toList]
 
-structure Batch (s : Scope) (inputs : Units) (table : Declarations) (st : ForwardState) (out : Units) : Prop where
+structure Batch (s : Scope) (contracts : Std.HashMap String FunctionType) (inputs : Units) (table : Declarations) (st : ForwardState) (out : Units) : Prop where
   declarations : Forwarding.declarations inputs s = .ok table
   targets : Targets inputs table
-  collected : collectForwards table (names inputs) = .ok st
+  collected : collectForwards table (names inputs) (.shared contracts) = .ok st
   installed : out = inputs.map (install st)
 
-theorem Batch.memo (run : Batch s units table st out) : Forward.Valid table (names units) st := Forward.valid run.collected
+theorem Batch.memo (run : Batch s contracts units table st out) : Forward.Valid (.shared contracts) table (names units) st := Forward.valid run.collected
 
-theorem empty (none_ : requests units = #[]) : resolveForwards units s = .ok units := by simp [resolveForwards,none_]; rfl
+theorem empty (none_ : requests units = #[]) : resolveForwards units s contracts = .ok units := by simp [resolveForwards,none_]; rfl
 
 theorem nonempty_iff (has : requests units ≠ #[]) :
-    resolveForwards units s = .ok out ↔ ∃ table st, Batch s units table st out := by
+    resolveForwards units s contracts = .ok out ↔ ∃ table st, Batch s contracts units table st out := by
   have flag : (requests units).isEmpty = false := by simpa using has
   simp only [resolveForwards,flag,Bool.false_eq_true,↓reduceIte,pure_bind,bind_ok,batch_iff]
   constructor
@@ -63,11 +63,11 @@ theorem nonempty_iff (has : requests units ≠ #[]) :
   · rintro ⟨ds,st,tab,seen,collect,rfl⟩
     exact ⟨ds,tab,st,⟨seen,collect⟩,rfl⟩
 
-def Resoluble (s : Scope) (units : Units) :=
+def Resoluble (s : Scope) (contracts : Std.HashMap String FunctionType) (units : Units) :=
   requests units = #[] ∨ ∃ ds, Forwarding.declarations units s = .ok ds ∧ Targets units ds ∧
-    ∀ n ∈ names units, ∃ fn, Forward.Resolves ds n fn
+    ∀ n ∈ names units, ∃ fn, Forward.Resolves (.shared contracts) ds n fn
 
-theorem possible_iff : (∃ out, resolveForwards units s = .ok out) ↔ Resoluble s units := by
+theorem possible_iff : (∃ out, resolveForwards units s contracts = .ok out) ↔ Resoluble s contracts units := by
   by_cases has : requests units = #[]
   · exact ⟨fun _ => .inl has,fun _ => ⟨units,empty has⟩⟩
   constructor

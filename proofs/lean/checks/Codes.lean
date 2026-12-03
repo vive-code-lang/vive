@@ -9,7 +9,7 @@ import ViveProofs.Codes.CHeader
 
 run_cmd
   let text := "namespace status
-codes Kind c VIVE_CODES_KIND lookup decode
+codes\tKind c VIVE_CODES_KIND lookup decode
   ITEM Ready=32 Prepared
   MultiwordState00A0 MultiwordState00B0=0xffffffffffffffff
 end

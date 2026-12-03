@@ -51,12 +51,62 @@ private theorem retained (op : ProductMove) (h : i ∉ op.writes) (ran : op.run 
     cases done
     exact write (by simpa [ProductMove.writes,mode] using h)
 
+theorem writes_keeps (xs : Updates) (stay : i ∉ xs.map Prod.fst) (ran : writes h vs s xs = some after_) :
+    after_ i = s i := by
+  induction xs generalizing s with
+  | nil => cases ran; rfl
+  | cons item xs ih =>
+    cases item
+    simp only [List.map_cons,List.mem_cons,not_or] at stay
+    obtain ⟨_,_,more⟩ := Option.bind_eq_some.mp ran
+    exact (ih stay.2 more).trans (write stay.1)
+
+theorem seed_keeps (stay : i ∉ destinations it) (ran : seed h vs s n it = some after_) : after_ i = s i := by
+  cases it with
+  | none => cases ran; rfl
+  | some it =>
+    simp only [destinations,List.mem_cons,List.mem_append,not_or] at stay
+    obtain ⟨s',run_,done⟩ := Option.bind_eq_some.mp ran
+    cases Option.some.inj done
+    exact (write stay.1).trans ((writes_keeps _ stay.2.2.1 run_).trans (write stay.2.1))
+
+theorem increment_keeps (stay : i ∉ destinations it) (ran : increment h vs s it = some after_) :
+    after_ i = s i := by
+  cases it with
+  | none => cases ran; rfl
+  | some it =>
+    simp only [destinations,List.mem_cons,List.mem_append,not_or] at stay
+    obtain ⟨s',run_,more⟩ := Option.bind_eq_some.mp ran
+    obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp more
+    cases Option.some.inj done
+    exact (write stay.1).trans (writes_keeps _ stay.2.2.2 run_)
+
+theorem branch_cells {b : Branch} (ran : b.run m s = some pt) : pt.cells = s := by
+  obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp ran
+  cases Option.some.inj done
+  rfl
+
+theorem region_keeps {r : Region} (stay : i ∉ destinations r.iteration)
+    (ran : r.execute entry m s vs h = some pt) : pt.cells i = s i := by
+  cases entry with
+  | false =>
+    obtain ⟨_,inc,done⟩ := Option.bind_eq_some.mp ran
+    rw [branch_cells done,increment_keeps stay inc]
+  | true =>
+    obtain ⟨selected,_,more⟩ := Option.bind_eq_some.mp ran
+    cases selected with
+    | none => rw [branch_cells more]
+    | some n =>
+      obtain ⟨_,set,done⟩ := Option.bind_eq_some.mp more
+      rw [branch_cells done,seed_keeps stay set]
+
 theorem unchanged {w : Function} {s : Cells} {b : Block} (hit : w.fetch label = some b)
     (move_ : b.execute m s w.vars = some pt) : Same w s pt.cells := by
   intro i fixed
   have h := preserved hit fixed
   cases b with
-  | ret _ | call _ => contradiction
+  | ordered r entry => exact region_keeps (of_decide_eq_true h) move_
+  | owner _ | ret _ | call _ => contradiction
   | jump _ => cases move_; rfl
   | branch _ _ _ =>
     obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp move_

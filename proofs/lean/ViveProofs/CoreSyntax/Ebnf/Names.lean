@@ -8,9 +8,6 @@ import ViveProofs.CoreSyntax.Ebnf.Words
 namespace ViveProofs.CoreSyntax.Ebnf
 open Vive.Core (declaredProc nameArg)
 
-theorem isOk_iff (r : Except ε α) : r.isOk ↔ ∃ x, r = .ok x := by
-  cases r <;> simp [Except.isOk, Except.toBool]
-
 def Generic (s : String) :=
   (∃ n args, Types.NameArgs s n args) ∨ ∃ d, Types.Declaration s d
 

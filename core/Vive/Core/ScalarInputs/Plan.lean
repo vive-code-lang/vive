@@ -3,27 +3,41 @@ import Vive.Core.ScalarInputs.Forwarding
 
 namespace Vive.Core.ScalarInputs
 
+abbrev WordSlots := Array (Option (List Formal))
+
+def initial (proc : CheckedProc) : WordSlots :=
+  (proc.decl.args.zipIdx.map fun (arg,i) => if arg.ty == .word && eligible proc i then some [] else none).toArray
+
+@[inline] def pass (name : String) (window : Nat → Bool) (slots : WordSlots) (pos : Nat × Nat) :=
+  let (a,j) := pos
+  match slots[a]? with
+  | some (some needs) => slots.set! a (if window j then none else some ((name,j) :: needs))
+  | _ => slots
+
+@[inline] def restrict (op : Op) (rows : WordSlots) (i : Nat) :=
+  if rows[i]!.isSome && !SlotUse.disjoint i op then rows.set! i none else rows
+
+def restrictAll (op : Op) (slots : WordSlots) : WordSlots := Id.run do
+  let mut rows := slots
+  for i in [:slots.size] do rows := restrict op rows i
+  return rows
+
+def wordStep (slots : WordSlots) : Instr → WordSlots
+  | .step (.call name _ args windows) .. =>
+    args.zipIdx.foldl (pass name (fun j => windows.any (·.position == j))) slots
+  | .step op .. =>
+    match written true op with
+    | some changed => changed.foldl (fun rows i => rows.setIfInBounds i none) slots
+    | none => restrictAll op slots
+  | _ => slots
+
 /-- Scan the body once. Writes discard a formal, and calls record the positions
     that must retain it for the caller to use its input value. -/
-private def wordRules (proc : CheckedProc) : FormalPlan.Rules := Id.run do
-  let mut slots := (proc.decl.args.zipIdx.map fun (arg,i) =>
-    if arg.ty == .word && eligible proc i then some ([] : List Formal) else none).toArray
-  if slots.all Option.isNone then return []
-  for instr in proc.code do
-    match instr with
-    | .step (.call name _ args windows) .. =>
-      for (a,j) in args.zipIdx do
-        if let some (some needs) := slots[a]? then
-          slots := slots.set! a (if windows.any (·.position == j) then none else some ((name,j) :: needs))
-    | .step op .. =>
-      match written true op with
-      | some changed =>
-        for i in changed do slots := slots.setIfInBounds i none
-      | none =>
-        for i in [:slots.size] do
-          if slots[i]!.isSome && !SlotUse.disjoint i op then slots := slots.set! i none
-    | _ => pure ()
-  return slots.toList.zipIdx.filterMap fun (needs,i) => needs.map (i,·)
+def wordRules (proc : CheckedProc) : FormalPlan.Rules :=
+  let slots := initial proc
+  if slots.all Option.isNone then [] else
+    let result := proc.code.foldl wordStep slots
+    result.toList.zipIdx.filterMap fun (needs,i) => needs.map (i,·)
 
 def planFormals (plan : FormalPlan.Plan) : List Formal :=
   plan.flatMap fun (name,positions) => positions.map (name,·)
@@ -118,6 +132,11 @@ def buildPlan (p : Checked) : FormalPlan.Plan :=
   let plan := FormalPlan.solve (p.procs.map fun proc => (proc.decl.name,wordRules proc))
   let formals := planFormals plan
   if plan.all (validatesGroup p formals) then plan else []
+
+theorem checkedPlan (p : Checked) :
+    let plan := FormalPlan.solve (p.procs.map fun proc => (proc.decl.name,wordRules proc))
+    buildPlan p = if (planFormals plan).all (validates p (planFormals plan)) then plan else [] := by
+  simp only [buildPlan,groups_eq]
 
 theorem buildPlan_closed (p : Checked) :
     (planFormals (buildPlan p)).all (validates p (planFormals (buildPlan p))) = true := by

@@ -13,7 +13,7 @@ private def below (r : Rank) : List Continuation → Nat
   | [] => 0
   | k::ks => max (next r k) (below r ks)
 
-private inductive Saved (plan : Plan p) : List Continuation → Prop where
+private inductive Saved (plan : Plan p watch) : List Continuation → Prop where
   | nil : Saved plan []
   | caller (mem : k.caller.proc ∈ p.procs) (y : k.yes < k.caller.proc.code.size) (n : k.no < k.caller.proc.code.size)
       (arms : level plan.rank k.caller.proc k.yes = 0 ∨ level plan.rank k.caller.proc k.no = 0 ∨
@@ -22,7 +22,7 @@ private inductive Saved (plan : Plan p) : List Continuation → Prop where
 
 /-- A pending chain belongs to the current procedure or one saved
     caller. Ordinary calls may carry it or leave it with the caller. -/
-structure Cursor (plan : Plan p) (q : CheckedProc) (pc : Nat) (ks : List Continuation) (limit : Nat) : Prop where
+structure Cursor (plan : Plan p watch) (q : CheckedProc) (pc : Nat) (ks : List Continuation) (limit : Nat) : Prop where
   mem : q ∈ p.procs
   live : pc < q.code.size
   saved : Saved plan ks
@@ -37,7 +37,7 @@ theorem member (found : Machine.findProc p name = .ok q) : q ∈ p.procs :=
   List.mem_of_find?_eq_some (Interleaving.procedure found)
 
 namespace Cursor
-variable {plan : Plan p}
+variable {plan : Plan p watch}
 
 theorem entry (found : Machine.findProc p name = .ok q) (max_ : activeAt (plan.rank name 0) n) : Cursor plan q 0 [] n := by
   exact ⟨member found,(plan.valid _ (member found)).1,.nil,by simpa [level,symbol found],Or.inl rfl,.inr rfl⟩
@@ -81,12 +81,16 @@ theorem resume {k : Continuation} (f : Cursor plan q i (k::ks) n) (b : Bool) :
 
 end Cursor
 
-abbrev Focus (plan : Plan p) (f : Machine.Frame) := Cursor plan f.proc f.pc
+abbrev Focus (plan : Plan p watch) (f : Machine.Frame) := Cursor plan f.proc f.pc
 
-inductive Bounded (plan : Plan p) : Nat → Scheduler.Task → Prop where
+inductive Bounded (plan : Plan p watch) : Nat → Scheduler.Task → Prop where
   | active (ok : Focus plan a.frame a.stack n) : Bounded plan n (.active a)
   | joining (rest : ∀ u v, Cursor plan a.frame.proc (site.continuation u v) a.stack 0)
       (left : Bounded plan n l) (right : Bounded plan 0 r) : Bounded plan n (.joining a site cut l r)
+  | parked (rest : ∀ u v, Cursor plan a.frame.proc (site.continuation u v) a.stack n)
+      (left : Bounded plan 0 l) (right : Bounded plan 0 r) : Bounded plan n (.joining a site cut l r)
+  | right (rest : ∀ u v, Cursor plan a.frame.proc (site.continuation u v) a.stack 0)
+      (left : Bounded plan 0 l) (right : Bounded plan n r) : Bounded plan n (.joining a site cut l r)
   | done : Bounded plan n (.returned stop hs bs)
 
 end ViveProofs.Scheduling.Admission.Order

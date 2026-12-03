@@ -42,26 +42,43 @@ private theorem active {a : Activation} (rows : a.held.1.1 = []) (wait : blocks 
   simp only [Scheduler.active,hit site]
   exact (protocol_iff rows).mpr ⟨cmd,.wait,read,waited,rfl⟩
 
-/-- A tick that selects a blocked protocol does not change any part
-    of the frame tree, memory, physical banks or protocol state. -/
-theorem blocked_step (ready : Ready plan id w.protocols d q t) (wait : blocked cfg w.protocols t tick) :
-    Scheduler.step p cfg policy tick w t = .ok (t,w) := by
+private theorem blocked_visit (advance : Activation → σ → Result (Task × σ))
+    (stays : ∀ a, a.held.1.1 = [] → blocks g (action cfg a) → advance a host = .ok (.active a,host))
+    (ready : Ready plan id g d q t) (wait : blocked cfg g t tick) :
+    Scheduler.visit advance tick host t = .ok (t,host) := by
   induction ready generalizing tick with
   | active stack point =>
     obtain ⟨_,held,_⟩ := point.state
-    exact active held.rows wait
+    exact stays _ held.rows wait
   | done | fault => contradiction
   | joining member stack family join left right il ir =>
     unfold blocked at wait
     rw [Authority.selected.eq_def] at wait
-    rw [Scheduler.step,Scheduler.visit.eq_def]
+    rw [Scheduler.visit.eq_def]
     dsimp only at wait ⊢
     split at wait <;> try contradiction
     split at wait <;> try split at wait
     all_goals
       first | have step := il wait | have step := ir wait
-      unfold Scheduler.step at step
       simp_all [bind,Except.bind,pure,Except.pure]
+
+/-- A tick that selects a blocked protocol does not change any part
+    of the frame tree, memory, physical banks or protocol state. -/
+theorem blocked_step (ready : Ready plan id w.protocols d q t) (wait : blocked cfg w.protocols t tick) :
+    Scheduler.step p cfg policy tick w t = .ok (t,w) :=
+  blocked_visit _ (fun _ h b => active h b) ready wait
+
+theorem blocked_hosted (ready : Ready plan id w.protocols d q t) (wait : blocked cfg w.protocols t tick) :
+    Hosted.step driver p cfg policy tick (w,host) t admit = .ok (t,w,host) := by
+  apply blocked_visit _ _ ready wait
+  intro a rows blocked_
+  have step := active (p := p) (policy := policy) rows blocked_
+  obtain ⟨_,_,_,_,site,_⟩ := action_wait blocked_
+  simp only [Hosted.select,site,Bool.false_and,Bool.false_eq_true,↓reduceIte]
+  unfold Hosted.advance Hosted.observe
+  split <;> rename_i eq
+  · cases step.symm.trans eq; rfl
+  · cases step.symm.trans eq
 
 theorem Deadlocked.unfinished (stuck : Deadlocked cfg g task) : ∀ stop held banks, task ≠ .returned stop held banks := by
   intro _ _ _ eq

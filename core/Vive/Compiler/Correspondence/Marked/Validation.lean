@@ -104,7 +104,7 @@ private theorem noObservation
     obtain ⟨rfl,rfl,rfl⟩ := IR.Instruction.step.inj (Option.some.inj (at_.symm.trans site))
     rw [noRelease check] at mark
     contradiction
-  | request | denied | call | native | text =>
+  | request | denied | call | native | text | item =>
     simp_all only [Option.some.injEq, IR.Instruction.step.injEq] <;> first
       | contradiction
       | rw [← site.1] at check; contradiction
@@ -166,6 +166,10 @@ private theorem Valid.item (site : q.code[pc]? = some (.step (.exchange buf (.li
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known _ path run
   cases run <;> simp_all only [Option.some.injEq,reduceCtorEq,IR.Instruction.step.injEq,false_and]
   case release => contradiction
+  case item =>
+    obtain ⟨oper, _⟩ := site
+    cases oper
+    exact .inl (.request ((agree.actuals [_,_]).fits inputs))
   case op fetch raw tail =>
     simp only [effects,interactions,items,releases,releaseAt,Option.map_none,Option.toList_none,List.nil_append,
       List.singleton_append] at tape ⊢
@@ -182,6 +186,7 @@ private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types a
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, Operation.call.injEq]
   case op fetch ran tail => simp [runOp, throw] at ran
   case release fetch mark live => contradiction
+  case item => simp_all
   case text => simp_all
   case denied fetch pre tail => simp [prepare_empty] at pre
   case request fetch pre =>

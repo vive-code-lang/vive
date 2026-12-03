@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Rules
+import Vive.Core.Native.ViewC.Group.Intervals
 import Vive.Core.RangeBounds
 import Vive.Core.Optimize.Elision
 import Vive.Core.Optimize.Elision.Retention
@@ -24,14 +25,16 @@ def extents (p : Checked) (name : String) : Extents p name :=
   else ⟨{},by simp [InputPlan.retention],Elision.incoming p name {} {},rfl⟩
 
 structure AccessPlan (p : Checked) (root : String) (q : CheckedProc) where
+  words : Incoming p root q
   stored : Thunk (StoredWord.Plan q)
   context : Thunk (Extents p root)
   localSites : Thunk (Elision.Sites q (Elision.Frames.prepare (CallFrame.bodies p) context.get.inputs q))
   ranges : Thunk (Range.Plan q)
   gaps : Thunk (GapPlan.Plan q)
 
-def accessPlan (ctx : Thunk (Extents p root)) (stored : Thunk (StoredWord.Plan q)) : AccessPlan p root q :=
-  { stored, context := ctx
+def accessPlan (ctx : Thunk (Extents p root)) (stored : Thunk (StoredWord.Plan q))
+    (words : Incoming p root q := incoming p root q) : AccessPlan p root q :=
+  { stored, words, context := ctx
     localSites := Thunk.mk fun _ =>
       let frames := Elision.Frames.prepare (CallFrame.bodies p) ctx.get.inputs q
       let sites := q.code.toList.zipIdx.filterMap fun (ins,pc) => (Access.atInstr ins).map fun _ => pc

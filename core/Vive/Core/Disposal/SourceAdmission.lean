@@ -76,7 +76,7 @@ theorem SafetyImage.checked_restrictions (image : SafetyImage raw safe visits)
     ∃ faulty, safe.callRestrictions visits .noFault = .ok faulty := by
   obtain ⟨_,_,_,_,disposed⟩ := image
   obtain ⟨rows,disposed⟩ := disposed
-  unfold Vive.Core.Requirements.infer at disposed
+  unfold Vive.Core.Requirements.infer Vive.Core.Requirements.needsInference at disposed
   simp only [enabled,Bool.true_or,if_true] at disposed
   obtain ⟨faulty,restrictions,_⟩ := Result.bind_ok disposed
   exact ⟨faulty,restrictions⟩

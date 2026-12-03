@@ -41,19 +41,29 @@ private theorem typed {f : FunctionDecl} (ret : f.result = some r) (pass : f.par
   · exact (pass p mem (by simp [h])).elim
   · rfl
 
+theorem declared (ok : declaredMember file d f = .ok out) :
+    ∃ ret, f.result = some ret ∧ Typed f ∧ out = header d f ret := by
+  unfold declaredMember at ok
+  split at ok <;> try contradiction
+  rename_i ret val
+  split at ok <;> try contradiction
+  rename_i args
+  cases ok
+  exact ⟨ret,val,typed val (by simpa using args),rfl⟩
+
 private theorem noted (m : Interface) (n p s b) : Extends m [] (m.noteProcedure n p s b) := by
   unfold Interface.noteProcedure
-  split <;> exact untouched rfl rfl (fun _ => rfl)
+  split <;> exact untouched rfl rfl (fun _ => rfl) id
 
 private theorem scheme (m : Interface) (k v) : Extends m [] {m with schemes := m.schemes.insert k v} :=
-  untouched rfl rfl (fun _ => rfl)
+  untouched rfl rfl (fun _ => rfl) id
 
 theorem imported (read : Interface.collectImport path m i = .ok out) : Extends m [] out := by
   unfold Interface.collectImport at read
   repeat' first
     | split at read
     | contradiction
-    | (cases read; exact untouched rfl rfl (fun _ => rfl))
+    | (cases read; exact untouched rfl rfl (fun _ => rfl) id)
 
 theorem declaration (read : Interface.collectDeclaration u path body text state d = .ok out) :
     Shape body d ∧ Extends state.1 (entry? body d).toList out.1 := by
@@ -93,19 +103,17 @@ theorem declaration (read : Interface.collectDeclaration u path body text state 
       | (have good : body := by cases body <;> first | rfl | contradiction
          simp [good] at read ⊢)
       | skip
-      split at read <;> try contradiction
-      rename_i r ret
-      split at read <;> try contradiction
-      rename_i checks
+      obtain ⟨member,decl,read⟩ := bind_ok read
+      obtain ⟨r,ret,checks,rfl⟩ := declared decl
       obtain ⟨v,run,read⟩ := bind_ok read
       cases read
-      refine ⟨typed ret (by simpa using checks),?_⟩
+      refine ⟨checks,?_⟩
       rw [ret]
       exact record.append (Catalog.inserted run)
   all_goals
     repeat' first
       | split at read
       | contradiction
-      | (cases read; exact ⟨True.intro,untouched rfl rfl (fun _ => rfl)⟩)
+      | (cases read; exact ⟨True.intro,untouched rfl rfl (fun _ => rfl) id⟩)
 
 end ViveProofs.Effects.Package.Collection

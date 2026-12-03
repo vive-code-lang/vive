@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Profiles
 import Vive.Compiler.Coverage.Tuple
+import Vive.Compiler.Coverage.ObjectExports
 import Vive.Compiler.Coverage.FloatingPublic
 import Vive.Compiler.ProofReport
 import Vive.Core.Native.ScalarC.Export
@@ -47,14 +48,15 @@ private def publicReport (mode : Rendered.Groups.Mode) (checked : Rendered.Artif
     ("inputs", encode checked.call.inputs.length), ("guards", encode checked.call.adapter.checks.length)]
 
 /-- Query concrete public definitions with numerical parameters and
-    one result or several word results. The reader reports the first gap in
+    a status, one result or several word results. The reader reports the first gap in
     the chosen worker or the actual exported definition. -/
 def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name)
     (units := products input graph q.decl.name) : Option Value := do
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone)
+  if let some r := objectExport? graph q units.external then return r
   let width := d.args.countP (!·.live)
-  if width > 1 && d.args.all (fun a => a.ty == .word) then
+  if width != 1 && d.args.all (fun a => a.ty == .word) then
     let schema := ValueABI.Rendered.Schema.framed (d.args.length-width) width
     return tupleReport graph d.name schema types units.lowering.get units.external
   guard (width == 1)

@@ -1,9 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Inspect
 import ViveProofs.Concurrency.External.State
-import Vive.Core.Reference.Interleaving.Authority.Check
-import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Check
-import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Check
+import Vive.Core.Reference.Interleaving.WorkerService.Entry
 
 /-! Initialize the boundary from a checked graph. For destination
     arenas, host transfers account for the assets carried across
@@ -19,11 +17,10 @@ open Runnable (boot)
 open Ownership.Arena (pending)
 open FrameOccupancy.Composition (Inputs)
 
-inductive Method where
-  | regular
-  | linear
-  | reserved
-  deriving DecidableEq, Repr
+abbrev Method := WorkerService.Method
+namespace Method
+export WorkerService.Method (regular linear reserved)
+end Method
 
 abbrev Credit := Asset → Nat
 
@@ -69,22 +66,9 @@ def initial (q : CheckedProc) (args : Slots) (m : Memory) (host : σ) :=
   (t,(w,host))
 
 /-- Identify the frame and ownership evidence used at startup. -/
-inductive Family (src : Program) (p : Checked) (name : String) : CheckedProc → List String → Method → Prop where
-  | ordinary (scope : Hosted.Unwind src p name) (run : Runnable.Certificate src p scope.proc scope.frame.names) :
-      Family src p name scope.proc scope.frame.names .regular
-  | linear (scope : Ownership.Arena.Certificate src p name) (law : Ownership.Arena.Linear.Certificate scope)
-      (run : Runnable.Certificate src p scope.root scope.names) :
-      Family src p name scope.root scope.names .linear
-  | reserved (scope : Ownership.Arena.Certificate src p name) (law : Ownership.Arena.Scoped.Certificate scope)
-      (run : Runnable.Certificate src p scope.root scope.names) :
-      Family src p name scope.root scope.names .reserved
-
-structure Plan (p : Checked) (name : String) (src : Program := Vive.Compiler.Inspect.declarations p) where
-  root : CheckedProc
-  resolved : p.findProc? name = some root
-  names : List String
-  method : Method
-  family : Family src p name root names method
+abbrev Family := WorkerService.Family
+abbrev Plan (p : Checked) (name : String) (src : Program := Vive.Compiler.Inspect.declarations p) :=
+  WorkerService.Entry p name src
 
 def Plan.environment (plan : Plan p name src) (cfg : RunOptions) (policy : RunPolicy)
     (allow : Admission) (bond : σ → Credit) :=
@@ -105,19 +89,10 @@ theorem Plan.starts (plan : Plan p name src) (bond : σ → Credit) (host : σ) 
     obtain ⟨typed,_,available,store,funds⟩ := needs
     exact Runnable.scoped scope law run typed declared receives available store (accounts (method := .reserved) (by decide)) funds
 
-private def ordinary? (src : Program) (p : Checked) (name : String) (auth : Authority.Plan p) : Result (Plan p name src) := do
-  let frame ← (FrameOccupancy.Composition.certifySupplied src p name).mapError reprStr
-  let scope ← (Hosted.unwind frame).mapError reprStr
-  let run ← (Runnable.certify src p name scope.proc scope.frame.names scope.resolved auth).mapError reprStr
-  return ⟨_,scope.resolved,_,_,.ordinary scope run⟩
+abbrev certify (src : Program) (p : Checked) (name : String) : Result (Plan p name src) :=
+  WorkerService.entry src p name
 
-def certify (src : Program) (p : Checked) (name : String) : Result (Plan p name src) := do
-  let auth ← (Authority.certify p).mapError reprStr
-  if let .ok regular := ordinary? src p name auth then return regular
-  let arena ← Ownership.Arena.certify src p name
-  let run ← (Runnable.certify src p name arena.root arena.names arena.resolved auth).mapError reprStr
-  if let .ok law := Ownership.Arena.Linear.certify arena then return ⟨_,arena.resolved,_,_,.linear arena law run⟩
-  let law ← Ownership.Arena.Scoped.certify arena
-  return ⟨_,arena.resolved,_,_,.reserved arena law run⟩
+theorem Plan.runnable (c : Plan p name src) : Nonempty (Runnable.Certificate src p c.root c.names) :=
+  WorkerService.Entry.runnable c
 
 end ViveProofs.Concurrency.External

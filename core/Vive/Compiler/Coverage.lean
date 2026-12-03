@@ -8,6 +8,7 @@ import Vive.Core.KeyLower
 import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
+import Vive.Compiler.Coverage.Service
 import Vive.Compiler.Coverage.Public
 import Vive.Compiler.Coverage.Views
 import Vive.Compiler.Coverage.Libraries
@@ -137,9 +138,10 @@ def waits (p : Checked) (name : String) : Result Value := do
   return interaction graph name
 
 def recorded : String → Bool
-  | "status" | "direction" | "comparison" | "firstUnsupported" | "counts" | "workers" | "requiresTicketEvidence" => true
+  | "status" | "direction" | "comparison" | "firstUnsupported" | "counts" | "workers" | "requiresTicketEvidence" | "service" => true
   | "stage" | "stageTheorem" | "loweringError" | "semantics" | "preparedSemantics" | "inputClaims" => true
-  | "scheduleOptions" | "sourceEngine" | "targetEngine" | "sourceCallable" | "targetCallable" | "sourceDenial" | "targetDenial" | "callableComparison" => true
+  | "serviceMode" | "serviceInput" | "launchProfiles" | "interpretationFailure" => true
+  | "samePreflight" | "directSourceCallable" | "directTargetCallable" | "scheduleOptions" | "sourceEngine" | "targetEngine" | "sourceCallable" | "targetCallable" | "sourceDenial" | "targetDenial" | "callableComparison" => true
   | _ => false
 
 def compact : Value → Value
@@ -170,6 +172,12 @@ def entryGraph (p : Checked) (reader : RootReader) (d : Proc) :
     Result (Checked × Correspondence.Selection.Names) :=
   if d.params.isEmpty && !d.isMethod then reader.select d.name else do pure (← direct p d.name, [])
 
+private def waitReports (d : Proc) (graph : Checked) (name : String) (concrete : Bool) : Result (List (String × Value)) :=
+  if !d.deadlockFree then pure []
+  else if concrete then do
+    pure [("progress",interaction graph name),("projectedProgress",← projectedProgress graph name)]
+  else pure [("progress",unsupported graph name none "select a concrete worker to check its waits")]
+
 /-- Assemble the named claims for the selected graph. Both JSON formats
     consume these same rows. -/
 def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : Proc)
@@ -181,10 +189,7 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
     | none => scheduler graph d.name
   let name := target.decl.name
   let checks : EntryChecks graph name := {}
-  let waits ← if !d.deadlockFree then pure []
-    else if concrete then do
-      pure [("progress",interaction graph name),("projectedProgress",← projectedProgress graph name)]
-    else pure [("progress",unsupported graph name none "select a concrete worker to check its waits")]
+  let waits ← waitReports d graph name concrete
   let packet := Correspondence.Lexical.packetCheck correspondence.catalog graph named name
   let units := products p graph name
   let links := correspondence.claims graph named target checks packet
@@ -192,6 +197,7 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
     ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
     (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
     executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units named packet links ++
+    (serviceExecution p graph correspondence named name).toList.map ("serviceExecution", ·) ++
     (renderedExport p graph target checks.types units).toList.map ("renderedExport", ·) ++
     (renderedViews correspondence.catalog correspondence.input graph target checks.types units named).toList.map ("renderedViews", ·) ++
     (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
