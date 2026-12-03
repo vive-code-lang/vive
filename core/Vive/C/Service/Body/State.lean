@@ -101,7 +101,7 @@ def World.output (w : World) (count : Nat) (status : Int) : Worker :=
 structure Frame where
   fn : Function
   next : String
-  refs : Std.HashMap Nat Nat
+  refs : Std.HashMap Nat Storage.Location
   banks : List Nat
   base : Nat
   endCell : Nat
@@ -110,15 +110,6 @@ structure Frame where
 def Frame.at? (f : Frame) (x : Nat) := f.refs[x]?
 def Frame.vars (f : Frame) : Vars := f.fn.proc.vars
 
-def get (w : World) (f : Frame) (x : Nat) : Option Datum := do
-  w.cells[← f.at? x]?.join
-
-def set (w : World) (f : Frame) (x : Nat) (v : Datum) : Option World := do
-  guard (v.hasType (← (f.vars : Vars).type? x))
-  let i ← f.at? x
-  guard (i < w.cells.size)
-  return {w with cells := w.cells.set! i (some v)}
-
 def bankAt (w : World) (f : Frame) (i : Nat) : Option Row := do
   w.rows[← f.banks[i]?]?
 
@@ -126,20 +117,6 @@ def setBank (w : World) (f : Frame) (i : Nat) (r : Row) : Option World := do
   let address ← f.banks[i]?
   guard (address < w.rows.size)
   return {w with rows := w.rows.set! address r}
-
-def buffer (w : World) (f : Frame) (x : Nat) : Option Buffer := do
-  let .owner a ← get w f x | none
-  let b ← match a.ptr with
-    | none => some {count := 0 : Buffer}
-    | some i => w.heap[i]?.join
-  guard (b.count == a.count)
-  return b
-
-def storeBuffer (w : World) (f : Frame) (x : Nat) (b : Buffer) : Option World := do
-  let .owner a ← get w f x | none
-  let i ← a.ptr
-  guard (w.heap[i]?.join.isSome)
-  return {w with heap := w.heap.set! i (some b)}
 
 structure Caller where
   frame : Frame

@@ -54,13 +54,15 @@ private def prologue (vars : Vars) : Parse (Option (Storage.Term × Call))
 private def dispatch (w : Proc) : Option (Storage.Term × Call) → Proc
   | none => w
   | some (test,site) =>
-    let choose := Block.mk [] (.structured ⟨[.branch test "%tail"],w.entry⟩)
+    let choose := Block.mk [] (.structured ⟨[.branch test "%tail"],.label w.entry⟩)
     let exec := Block.mk [] (.invoke site)
     {w with entry := "%dispatch",blocks := ("%dispatch",choose)::("%tail",exec)::w.blocks}
 
 private def worker (helpers : List Trampoline) (tokens : Tokens) : Option Function := do
   let (h,.symbol "{" :: tail) ← header tokens | none
   let (vars,literals,ts) := locals tail.length tail
+  let first := (vars.map Variable.slot).foldl max h.params.length + 1
+  let vars := vars.map (fun v => if v.name.startsWith "place" then {v with slot := first+v.slot} else v)
   let (pre,ts) ← prologue (h.params++vars) ts
   let scope := {decls with locals := fun _ => (vars,ts)}
   guard (!h.reserved)

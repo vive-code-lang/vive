@@ -43,7 +43,7 @@ def header : Parse Head := fun ts => (linkage ts).bind signature
 
 private def localVariable : Parse (Variable × Option (Array UInt8)) := fun ts => do
   let (v,ts) ← Types.variable false ts
-  let slot ← Mapped.Body.Parser.localSlot v.name
+  let slot ← if v.name.startsWith "place" then (v.name.drop 5).toNat? else Mapped.Body.Parser.localSlot v.name
   let v := {v with slot}
   if let .symbol ";" :: rest := ts then return ((v,none),rest)
   guard (v.ty == .text)

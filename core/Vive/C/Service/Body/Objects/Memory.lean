@@ -91,13 +91,12 @@ def overwrite (ts : Types) (w : World) (l : Location) (value : Data) : Option Wo
 def store (ts : Types) (w : World) (l : Location) (v : Value) : Option World := do
   overwrite ts w l (← Storage.encode ts l.ty v)
 
-def binding (f : Frame) (w : World) (name : String) : Option Result := do
+def automatic (ts : Types) (ty : Ty) (slot life : Nat) : Option Location := do
+  return ⟨ty,Address.whole (.automatic slot life ty) (← ts.size ty),false⟩
+
+def binding (f : Frame) (_w : World) (name : String) : Option Result := do
   let decl ← f.vars.find? (·.name == name)
-  let ty := storageType decl.ty
-  let slot ← f.at? decl.slot
-  let life ← w.life[slot]?
-  guard (life > 0)
-  let loc := Location.mk ty (Address.whole (.automatic slot life ty) (← f.fn.types.size ty)) false
+  let loc ← f.at? decl.slot
   return if decl.pointer then .rvalue (.pointer loc) else .lvalue loc
 
 theorem inBounds (h : load ts w l = some x) : ∃ layout, ts.layout l.ty = some layout ∧ l.addr.access layout := by

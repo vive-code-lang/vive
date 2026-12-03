@@ -12,16 +12,8 @@ open Mapped.Body (Variable Vars)
 open Scalar (Tokens Token)
 open Scalar.Parser (Declarations)
 
-private def ret : Parse Last
-  | .name "return" :: .name "true" :: .symbol ";" :: tail => some (.ret 1,tail)
-  | .name "return" :: .name "false" :: .symbol ";" :: tail => some (.ret 0,tail)
-  | .name "return" :: .number 1 :: .symbol ";" :: tail => some (.ret 1,tail)
-  | .name "return" :: .number 0 :: .symbol ";" :: tail => some (.ret 0,tail)
-  | .name "return" :: .symbol "-" :: .number 1 :: .symbol ";" :: tail => some (.ret (-1),tail)
-  | _ => none
-
 def last (vs : Vars) (ts : Tokens) : Option (Last × Tokens) := do
-  if let some k := ret ts then return k
+  if let some (code,ts) := Storage.Parser.returned ts then return (.ret code,ts)
   if let some k := predicate vs ts then return k
   if let some k := invocation vs ts then return k
   if let some k := copyCells vs ts then return k

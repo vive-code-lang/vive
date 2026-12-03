@@ -25,6 +25,7 @@ inductive Banks where
 
 inductive Actual where
   | reference (i : Nat)
+  | projected (expr : Storage.Term)
   | read (i : Nat)
   | value (term : Expr)
   deriving DecidableEq, Repr
