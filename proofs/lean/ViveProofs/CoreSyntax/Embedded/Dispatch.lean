@@ -1,0 +1,119 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Bodies
+import ViveProofs.CoreSyntax.Embedded.Capture
+import ViveProofs.CoreSyntax.File.Reader
+import ViveProofs.Grammar.Lexer.Scanning
+
+/-! The module reader dispatches the exact braced span into its value
+    or frame path. The retained frame contains the production tokens
+    with their original sites. A value body retains its destination,
+    physical header line, declaration index and body spelling. -/
+namespace ViveProofs.CoreSyntax.Embedded
+open Vive.Source (Declaration lineTokens)
+open Vive.Source.Bodies (State Context)
+open Vive.Source.Rows (Row Extent)
+open Vive.Surface (Site)
+open Text (Suffix)
+
+inductive Opening : List String → Bool → Option String → Prop where
+  | value : Opening ["surface","{"] false none
+  | target : Opening ["surface","->",name,"{"] false (some name)
+  | frame : Opening ["surface","frame","{"] true none
+
+def pushed (s : State) (d : Declaration) (payload : Vive.Source.Embedded) : State :=
+  {s with blocks := {s.blocks.publish d with current := none},embedded := payload}
+
+def Payload (ctx : Context) (r : Row) (s : State) (d : Declaration) (mixed : Bool) (dest : Option String)
+    (code : String) (result : State) : Prop :=
+  if mixed then
+    ∃ ts : Array Vive.Surface.Token, Grammar.Lexer.Scan true ctx.path (.atPosition r.number 1) code.toList (.ok ts.toList) ∧
+      if ctx.retain then
+        result = pushed s d {s.embedded with frames := s.embedded.frames.push (d,ts,s.blocks.shapes)}
+      else
+        ∃ ds, Vive.Surface.Frame.lower ctx.path ctx.file d ts (shapes := s.blocks.shapes)
+          (calls := ctx.calls) (tables := ctx.tables) = .ok ds ∧ result = pushed s ds[0]! s.embedded
+  else
+    result = pushed s d {s.embedded with values := s.embedded.values.push (s.blocks.result.declarations.size,dest,r.number,code)}
+
+private theorem shape (ctx : Context) (h : ctx.surface row s d = .ok out) :
+    ∃ m dest, Opening (lineTokens row.slice) m dest := by
+  unfold Context.surface at h
+  dsimp only at h
+  split at h
+  · rename_i eq; rw [eq]; exact ⟨_,_,.value⟩
+  · rename_i eq; rw [eq]; exact ⟨_,_,.target⟩
+  · rename_i eq; rw [eq]; exact ⟨_,_,.frame⟩
+  · cases h
+
+private theorem paired (op : Opening (lineTokens r.slice) mode dest) (ctx : Context)
+    (h : ctx.surface r s d = .ok out) : ∃ last code, Vive.Source.Braced.ending r ctx.path mode = .ok (some (last,code)) := by
+  generalize eq : lineTokens r.slice = ws at op
+  cases op <;> simp only [Context.surface,eq,pure_bind] at h
+  all_goals
+    obtain ⟨input,read,rest⟩ := Vive.Core.Result.bind_ok h
+    cases input
+    · cases rest
+    · exact ⟨_,_,read⟩
+
+private theorem payload_iff (open_ : Opening (lineTokens r.slice) mode dest)
+    (ctx : Context) (stop : Vive.Source.Braced.ending r ctx.path mode = .ok (some (last,code))) :
+    ctx.surface r s decl = .ok (t,skip) ↔ Payload ctx r s decl mode dest code t ∧ skip = r.after.extent last.after := by
+  generalize eq : lineTokens r.slice = ws at open_
+  cases open_ <;> simp only [Context.surface,eq,pure_bind,stop,Payload]
+  case value | target => simp [pushed,bind,Except.bind,pure,Except.pure,eq_comm]
+  case frame =>
+    simp only [←Grammar.Lexer.lexMixed_ok_iff,Vive.Surface.lexFrame]
+    cases keep : ctx.retain <;> simp [Header.bind_iff,pure,Except.pure,pushed]
+    all_goals simp [eq_comm,←and_assoc,exists_and_right]
+
+def EmbeddedStep (ctx : Context) (first : Row) (src : List Char) (s : State) (decl : Declaration) (t : State) (skip : Extent) :=
+  ∃ mode dest last code, Opening (lineTokens first.slice) mode dest ∧ Capture first src mode last code ∧
+    Payload ctx first s decl mode dest code t ∧ first.after.advance skip = last.after
+
+private theorem advanced (input : Capture first src mode last code) (h : Suffix first.slice.str first.after.byte src) :
+    first.after.advance (first.after.extent last.after) = last.after := by
+  obtain ⟨_,_,_,_,_,_,_,start,n,_⟩ := input.interval h
+  apply File.extent_eq
+  · obtain ⟨body,tail,gap,_,trivia,_⟩ := input
+    obtain ⟨_,_,_,part,_,_,_,eq⟩ := trivia.endpoint
+    rw [eq]
+    simp [Row.after]
+    omega
+  · change first.number ≤ last.number
+    omega
+
+theorem surface_iff (at_ : Suffix first.slice.str first.after.byte src) :
+    (ctx : Context).surface first s d = .ok (t,skip) ↔ EmbeddedStep ctx first src s d t skip := by
+  constructor
+  · intro h
+    obtain ⟨mode,dest,form⟩ := shape ctx h
+    obtain ⟨last,code,stop⟩ := paired form ctx h
+    have capture := (ending_iff at_).mp stop
+    obtain ⟨out,rfl⟩ := (payload_iff form ctx stop).mp h
+    exact ⟨mode,dest,last,code,form,capture,out,advanced capture at_⟩
+  · rintro ⟨mode,dest,last,code,form,capture,out,eq⟩
+    apply (payload_iff form ctx ((ending_iff at_).mpr capture)).mpr
+    refine ⟨out,?_⟩
+    rw [←eq]
+    cases skip
+    simp [Vive.Source.Rows.Cursor.extent,Vive.Source.Rows.Cursor.advance,Nat.add_sub_cancel_left]
+
+/-- A declared procedure awaiting its first body row enters the
+    braced path at the Core surface introducer. -/
+theorem step_iff (loc : File.Authored text first) (ctx : Context) (s : State) (d : Declaration)
+    (cur : s.blocks.current = some d) (proc : d.procedure.isSome) (empty : d.body.isEmpty)
+    (intro_ : Vive.Source.Braced.starts first.slice) :
+    ctx.step first s = .ok (t,skip) ↔ ∃ src, Suffix text first.after.byte src ∧ EmbeddedStep ctx first src s d t skip := by
+  have chosen : Vive.Source.Bodies.directive ctx.interfaces first s.blocks.current = some (.surface d) := by
+    simp [Vive.Source.Bodies.directive,cur,proc,empty,intro_,Id.run]
+  simp only [Context.step,chosen]
+  constructor
+  · intro h
+    obtain ⟨_,_,form⟩ := shape ctx h
+    obtain ⟨_,_,read⟩ := paired form ctx h
+    obtain ⟨src,start⟩ := following_source loc read
+    exact ⟨src,start,(surface_iff (by rwa [loc.source])).mp h⟩
+  · rintro ⟨_,start,h⟩
+    exact (surface_iff (by rwa [loc.source])).mpr h
+
+end ViveProofs.CoreSyntax.Embedded

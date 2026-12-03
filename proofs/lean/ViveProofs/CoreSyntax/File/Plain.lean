@@ -13,7 +13,7 @@ open Header (bind_iff)
 
 /-- Check for directives both at top level and inside a procedure. -/
 def physical (slice : Substring) :=
-  (Bodies.directive {} ⟨0,slice⟩ none).isNone && !(slice.trimLeft.dropPrefix? "surface ".toSubstring).isSome
+  (Bodies.directive {} ⟨0,slice⟩ none).isNone && !Braced.starts slice
 
 def direct (source : String) := !needsFrameImports source && !Rows.any source (!physical ·)
 

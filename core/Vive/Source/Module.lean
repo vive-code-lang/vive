@@ -20,7 +20,7 @@ private def familyHead (s : Substring) :=
     later definition, so bind its frame before lowering its body. -/
 def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s fun row =>
   (row.dropPrefix? "codes ".toSubstring).isSome ||
-  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.dropPrefix? "signature ".toSubstring).isSome || ((row.trimLeft.dropPrefix? "surface ".toSubstring).isSome &&
+  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.dropPrefix? "signature ".toSubstring).isSome || (Braced.starts row &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
@@ -262,7 +262,7 @@ def prepareFrame (source : String) (file : Option String)
   return {parsed with expansion, scope := {parsed.scope with calls}}
 
 def hasEmbedded (src : String) :=
-  Rows.any src fun row => (row.trimLeft.dropPrefix? "surface ".toSubstring).isSome
+  Rows.any src Braced.starts
 
 def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) (retain : Bool) : Bodies.Context :=
   let interface := imports.includeProvider prepared.scope

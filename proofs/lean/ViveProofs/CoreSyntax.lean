@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.File.Label
+import ViveProofs.CoreSyntax.Embedded.Opening
 import ViveProofs.CoreSyntax.Resolved.Header
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
@@ -21,6 +22,12 @@ at their original line numbers. `File.Interval.labels_iff` relates
 the first expansion of a body label to its original row. Table offset expansion
 uses the production table builder. `File.parseCore_iff` also handles
 physical rows under an imported lexical context.
+
+For an embedded Surface body, `Embedded.body_iff` characterizes
+the module reader’s transition at each of the three tokenized openers.
+`Embedded.ending_at_iff` and `Capture.interval` specify its balanced
+body, source positions, trailing trivia and closing Core row. Visible
+braces come from the selected production Surface lexical profile.
 
 For C-LEX-001, `CoreSyntax.physicalLine` gives the unique line boundary
 and source intervals whose spellings the module reader sees. Its
