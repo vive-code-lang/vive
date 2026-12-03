@@ -94,6 +94,21 @@ proc delta in n:word out?:word ok = out err =
         assert any(result["imported_bodies"].values()) == (base == "0")
         assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, expected)
 
+    nested = original.replace("fn total", """fn total n -> result
+  sum = 0
+  for i in 0..n
+    sum += row(i)?
+    sum += i * i
+  return sum
+fn row""")
+    # The row fits alone. Shrinking its inner callee allows both to fit.
+    for size in (12, 1):
+        source.write_text(nested + "  add out out 1\n" * size + "  return ok\nend\n")
+        result = build(work, f"nested{size}")
+        groups = sorted(len(v) for v in result["imported_bodies"].values() if v)
+        assert groups == ([1] if size == 12 else [1, 2]), result
+        assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 40 + 10 * size)
+
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:

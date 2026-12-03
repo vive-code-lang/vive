@@ -259,7 +259,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   for member in entries do
     let (copies, examined) := if optimize then
       (loopBodies byName dependencies (prices.getD · none) boundaries member).run {} else ({}, {})
-    let mut reads : Std.HashSet String := {}
+    let mut reads := examined.bodies
     let mut contacts : Std.HashSet String := {}
     let mut seen := ({} : Std.HashSet String)
     let mut pending := [member]
@@ -295,7 +295,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
         pending := dependencies localBody ++ pending
     let records ← recordsFor g (body.toList.flatMap fun q => q.decl.slots.map (·.ty))
     let locals := g.residentEdits.filter (seen.contains ·.1)
-    let prices := examined.toList.filter (!reads.contains ·)
+    let prices := examined.prices.toList.filter (!reads.contains ·)
     uses := (member,⟨reads.toList,contacts.toList,prices⟩) :: uses
     recipes := {
       symbol := member, roots := [(member,member)], host := false, freshBanks, optimize, debugDirs?, runtime := (env.getD member 0) &&& 9 != 0,
