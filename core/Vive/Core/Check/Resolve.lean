@@ -43,7 +43,7 @@ def Check.storageProperty (ty : Ty) (field : String) : Option (Nat → Nat → O
   | "len", .compact _ | "len", .ref (.compact _) => some .len
   | _, _ => none
 
-private def fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : List String) : Result (List Nat) := do
+def Check.fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : List String) : Result (List Nat) := do
   let slot := d.slot record
   if let .array n elem := slot.ty then
     unless names.length == n do throw s!"{slot.ty.spelling} requires {n} elements"
@@ -60,6 +60,27 @@ private def fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : L
   unique "slot in record transfer" (record :: fields)
   for (i, f) in fields.zip (r.fieldsAt args) do expectTy (d.slot i) f.ty
   return fields
+
+def Check.resolveProduct (p : Program) (d : OperandScope) (opening : Bool) (name : String) (names : List String) :
+    Result Op := do
+  let id ← d.index name
+  let fields ← fieldsFor p d id names
+  return if opening then .unpack id fields else .pack id fields
+
+def Check.resolveVariant (p : Program) (d : OperandScope) (opening : Bool) (name arm : String) (names : List String) :
+    Result Op := do
+  let target ← d.index name
+  let ty := (d.slot target).ty
+  let borrowed := opening && (ty matches .ref _)
+  let .named n args := if borrowed then ty.referent else ty | throw s!"'{name}' must be a variant"
+  let r ← findRecord p n
+  unless r.canOpenFrom (some d.decl.origin) || (opening && r.openCases) do throw s!"variant '{n}' is private to its module"
+  let some tag := r.cases.findIdx? (·.1 == arm) | throw s!"'{n}' has no case '{arm}'"
+  let members := r.caseFields args tag
+  unless names.length == members.length do throw s!"case '{arm}' expects {members.length} payloads"
+  let fields ← (members.zip names).mapM fun ((f,_),s) => d.typed s (if borrowed then .ref f.ty else f.ty)
+  unique "slot in variant transfer" (target :: fields)
+  return if opening then .caseOf target tag fields borrowed else .inject target tag fields
 
 /-- Share the ordinary slot namespace, refusal targets and ownership checker. -/
 def Check.resolveScalar (d : OperandScope) (name dst : String) (args : List String) : Result Op := do
@@ -160,21 +181,10 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     if (d.slot src).ty.isBorrowed && src < d.arguments && (d.slot src).origins.isNone then
       throw "a borrowed parameter cannot be dropped"
     return .drop src
-  | (op@"inject") :: name :: arm :: names | (op@"case") :: name :: arm :: names => do
-    let target ← i name
-    let ty := (d.slot target).ty
-    let borrowed := op == "case" && (ty matches .ref _)
-    let .named n args := if borrowed then ty.referent else ty | throw s!"'{name}' must be a variant"
-    let r ← findRecord p n
-    unless r.canOpenFrom (some d.decl.origin) || (op == "case" && r.openCases) do throw s!"variant '{n}' is private to its module"
-    let some tag := r.cases.findIdx? (·.1 == arm) | throw s!"'{n}' has no case '{arm}'"
-    let members := r.caseFields args tag
-    unless names.length == members.length do throw s!"case '{arm}' expects {members.length} payloads"
-    let fields ← (members.zip names).mapM fun ((f,_),s) => d.typed s (if borrowed then .ref f.ty else f.ty)
-    unique "slot in variant transfer" (target :: fields)
-    return if op == "inject" then .inject target tag fields else .caseOf target tag fields borrowed
-  | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
-  | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
+  | "inject" :: name :: arm :: names => resolveVariant p d false name arm names
+  | "case" :: name :: arm :: names => resolveVariant p d true name arm names
+  | "pack" :: name :: names => resolveProduct p d false name names
+  | "unpack" :: name :: names => resolveProduct p d true name names
   | ["alloc", a, b] | ["owner.new", a, b] => return .alloc (← d.typed a .owner) (← w b)
   | ["grow", a, b] | ["owner.grow", a, b] => return .reserve (← d.typed a .owner) (← w b)
   | "owner.from" :: target :: values => return .fromWords (← d.typed target .owner) (← values.mapM w)
