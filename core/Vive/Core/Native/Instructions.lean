@@ -260,7 +260,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       return cond (e.layout.viewABI.textEq (r x) (r y)) yes no
   | .scalar i instr =>
     if let .integer fn x y := instr then
-      if fn.fn.checked then return Integer.checked fn (a x) (a y) (r i) (go no) ++ go yes
+      if let some plan := Integer.checkedPlan? fn then return plan.render (a x) (a y) (r i) (go no) ++ go yes
     let expression := match instr with
       | .sqrt p src => squareRoot p (e.place src) (e.domainRoots.get.contains pc)
       | _ => scalarExpression e.place e.arg instr

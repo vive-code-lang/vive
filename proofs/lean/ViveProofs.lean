@@ -3,3 +3,4 @@ import ViveProofs.Turing
 import ViveProofs.Concurrency
 import ViveProofs.Typing
 import ViveProofs.Arithmetic
+import ViveProofs.Compiler

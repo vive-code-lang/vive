@@ -7,13 +7,28 @@ namespace Vive.Core.Native.Integer
 private def constant (n : Int) : String :=
   if n < 0 then s!"(-INT64_C({(-n-1).toNat}) - 1)" else s!"UINT64_C({n.toNat})"
 
+def lowerTest? (d : IntDomain) : Option Int :=
+  if d.lo == d.rep.lower then none else some d.lo
+
+def upperTest? (d : IntDomain) : Option Int :=
+  if d.hi == d.rep.upper then none else some d.hi
+
 /-- Only refinements need a test when the C parameter already has the
     declared width. Compare in a common signed type, including for u64. -/
 def invalid (d : IntDomain) (x : String) : List String :=
-  (if d.lo == d.rep.lower then [] else [s!"(__int128)({x}) < {constant d.lo}"]) ++
-  (if d.hi == d.rep.upper then [] else [s!"(__int128)({x}) > {constant d.hi}"])
+  ((lowerTest? d).map fun n => s!"(__int128)({x}) < {constant n}").toList ++
+  ((upperTest? d).map fun n => s!"(__int128)({x}) > {constant n}").toList
 
 private def cast (r : IntRep) (x : String) := "((" ++ r.ctype ++ ")(" ++ x ++ "))"
+
+private def quotient (a b : String) := s!"({a} / {b})"
+
+private def remainder (zeroOnNegOne : Bool) (a b : String) :=
+  if zeroOnNegOne then s!"({b} == -1 ? 0 : {a} % {b})" else s!"({a} % {b})"
+
+private def shiftCount (mask : Nat) (b : String) := s!"((uint64_t){b} & {mask})"
+
+private def shiftRight (mask : Nat) (a b : String) := s!"({a} >> {shiftCount mask b})"
 
 /-- Wrapping arithmetic uses unsigned operands before C integer promotions.
     The destination conversion selects the low bits. -/
@@ -22,43 +37,88 @@ def expression (op : IntOp) (x y : String) : String :=
   let b := cast op.src y
   let u := "(uint64_t)" ++ a
   let v := "(uint64_t)" ++ b
-  let shift := s!"({v} & {op.src.bits - 1})"
+  let mask := op.src.bits - 1
   match op.fn with
   | .set | .cast | .bits => cast op.dst.rep a
   | .add | .wrapAdd => cast op.dst.rep s!"{u} + {v}"
   | .sub | .wrapSub => cast op.dst.rep s!"{u} - {v}"
   | .mul | .wrapMul => cast op.dst.rep s!"{u} * {v}"
   | .neg => cast op.dst.rep s!"UINT64_C(0) - {u}"
-  | .div => s!"({a} / {b})"
-  | .rem => if op.src.signed then s!"({b} == -1 ? 0 : {a} % {b})" else s!"({a} % {b})"
+  | .div => quotient a b
+  | .rem => remainder op.src.signed a b
   | .band => s!"({a} & {b})" | .bor => s!"({a} | {b})" | .xor => s!"({a} ^ {b})"
-  | .shiftL | .shl => cast op.dst.rep s!"{u} << {shift}"
-  | .shiftR | .shr => s!"({a} >> {shift})"
+  | .shiftL | .shl => cast op.dst.rep s!"{u} << {shiftCount mask b}"
+  | .shiftR | .shr => shiftRight mask a b
   | .eq => s!"({a} == {b})" | .lt => s!"({a} < {b})" | .le => s!"({a} <= {b})"
 
-/-- Stage the result so overflow or a refinement refusal preserves the
-    destination even when it is an input. The builtins operate on mathematical
-    integers and test representability in the pointed-to type. -/
-def checked (op : IntOp) (x y dst : String) (refused : C.Statement) : C.Statement := Id.run do
-  let a := cast op.src x
-  let b := cast op.src y
+inductive Operand where
+  | left | right | zero | scale (mask : Nat)
+
+inductive Builtin where
+  | add | sub | mul
+
+inductive Stage where
+  | overflow (fn : Builtin) (x y : Operand)
+  | shiftRight (mask : Nat)
+  | quotient
+  | remainder (zeroOnNegOne : Bool)
+
+inductive Precheck where
+  | none
+  | count (limit : Nat)
+  | divisor (min : Option Int)
+
+/-- Lower one checked instruction to a guard followed by a computation
+    in a temporary of the destination representation. The emitter and the
+    model of native integer execution consume this same plan. -/
+structure CheckedPlan where
+  src : IntRep
+  dst : IntDomain
+  precheck : Precheck
+  compute : Stage
+
+def checkedPlan? (op : IntOp) : Option CheckedPlan :=
+  let plan := fun guard stage => some (CheckedPlan.mk op.src op.dst guard stage)
+  match op.fn with
+  | .cast => plan .none (.overflow .add .left .zero)
+  | .neg => plan .none (.overflow .sub .zero .left)
+  | .add => plan .none (.overflow .add .left .right)
+  | .sub => plan .none (.overflow .sub .left .right)
+  | .mul => plan .none (.overflow .mul .left .right)
+  | .shiftL => plan (.count op.src.bits) (.overflow .mul .left (.scale 63))
+  | .shiftR => plan (.count op.src.bits) (.shiftRight (op.src.bits - 1))
+  | .div => plan (.divisor (if op.src.signed then some op.src.lower else none)) .quotient
+  | .rem => plan (.divisor none) (.remainder op.src.signed)
+  | _ => none
+
+private def Operand.render (a b : String) : Operand → String
+  | .left => a | .right => b | .zero => "0"
+  | .scale mask => s!"(UINT64_C(1) << {shiftCount mask b})"
+
+private def Builtin.name : Builtin → String
+  | .add => "add" | .sub => "sub" | .mul => "mul"
+
+/-- Commit to the destination only after all guards on the staged value.
+    Refusal preserves it even when it aliases an operand. -/
+def CheckedPlan.render (p : CheckedPlan) (x y dst : String) (refused : C.Statement) : C.Statement :=
+  let a := cast p.src x
+  let b := cast p.src y
   let reject := fun (test : String) => "if (" ++ test ++ ") " ++ refused ++ " "
-  let overflow := fun fn lhs rhs => reject ("__builtin_" ++ fn ++ "_overflow(" ++ lhs ++ ", " ++ rhs ++ ", &value)")
-  let compute : C.Statement := match op.fn with
-    | .cast => overflow "add" a "0"
-    | .neg => overflow "sub" "0" a
-    | .add => overflow "add" a b
-    | .sub => overflow "sub" a b
-    | .mul => overflow "mul" a b
-    | .shiftL | .shiftR =>
-      reject s!"(uint64_t){b} >= {op.src.bits}" ++
-        (if op.fn == .shiftL then overflow "mul" a s!"(UINT64_C(1) << ((uint64_t){b} & 63))"
-         else C.Statement.text ("value = " ++ expression op x y ++ "; "))
-    | _ =>
-      let division : C.Statement := if op.fn == .div && op.src.signed then
-        reject s!"{a} == {constant op.src.lower} && {b} == -1" else ""
-      reject (b ++ " == 0") ++ division ++ "value = " ++ expression op x y ++ "; "
-  return "{ " ++ op.dst.rep.ctype ++ " value; " ++ compute ++
-    C.Statement.join "" ((invalid op.dst "value").map reject) ++ dst ++ " = value; }"
+  let store := fun (expr : String) => C.Statement.text ("value = " ++ expr ++ "; ")
+  let compute := match p.compute with
+    | .overflow fn lhs rhs => reject s!"__builtin_{fn.name}_overflow({lhs.render a b}, {rhs.render a b}, &value)"
+    | .shiftRight mask => store (shiftRight mask a b)
+    | .quotient => store (quotient a b)
+    | .remainder zeroOnNegOne => store (remainder zeroOnNegOne a b)
+  let guarded := match p.precheck with
+    | .none => compute
+    | .count limit => reject s!"(uint64_t){b} >= {limit}" ++ compute
+    | .divisor min =>
+      let check := match min with
+        | none => compute
+        | some n => reject s!"{a} == {constant n} && {b} == -1" ++ compute
+      reject (b ++ " == 0") ++ check
+  "{ " ++ p.dst.rep.ctype ++ " value; " ++ guarded ++
+    C.Statement.join "" ((invalid p.dst "value").map reject) ++ dst ++ " = value; }"
 
 end Vive.Core.Native.Integer
