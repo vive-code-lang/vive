@@ -294,6 +294,7 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.inspectOperand_scope","Framed.Condition.Evaluation.interpreted","Framed.Condition.Leaf.Run.original",
         "Framed.Condition.Answers.join_iff","Framed.Condition.Leaf.Run.tested",
         "Framed.Callee.recorded","Framed.Body.Properties.invocation","Framed.InvocationPlan.Targets.selected",
+        "Framed.Address.Valid.place","Framed.Address.Restored.worker","Framed.InvocationPlan.Valid.worker",
         "Framed.InvocationPlan.Timeline.supplied","Framed.InvocationPlan.Timeline.worker",
         "Frame.Expansion.ordered_operands","Frame.Expansion.at_call","Frame.ReadUse.Timeline.worker",
         "Frame.Expansion.word","Frame.Predicate.Valid.branch"]
@@ -303,8 +304,9 @@ private def framed {v : Selection.Validation src linked graph named root}
          "A returning caller visiting a recorded word-list, literal byte-set or interval membership test with evaluated inputs passes the continuation selected by membership in the original set",
          "Each written for header in the active lexical body corresponds in order to a checked typed traversal",
          "For each recorded logical call, the selected worker receives unmarked word names at the declared input positions with their values from the ordered lexical reads",
+         "Explicit edit and move of a named whole place pass its invocation-time contents and restore its last corresponding slot in the reply",
          "For either logical call exit with a result plan, a returning caller passes the point where each destination holds its last corresponding reply value and unbound fresh refusal results are vacant",
-         "Each explicit logical return or fail with one operand per declared destination has ordered evaluation and publication prefixes carrying its final named results",
+         "Each nonempty logical return or fail with one operand per declared destination has ordered evaluation and publication prefixes carrying its final named results",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
         ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",
          "Expression parsing, types, record layouts and named Core primitive resolution",

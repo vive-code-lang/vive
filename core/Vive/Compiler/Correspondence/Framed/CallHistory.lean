@@ -87,6 +87,47 @@ theorem Timeline.worker {plan : InvocationPlan} {inv : Invocation}
   obtain ⟨a,b,s,j,ys,prep,ran,ret,eq⟩ := reply.worker target ordinary
   exact ⟨a,b,s,j,ys,prep,ran,ret,eq,timeline.supplied (preflight.trans prep) callee⟩
 
+/-- Each explicit edit or move of a whole place passes the contents
+    present when invocation starts, after evaluating the argument list.
+    The last corresponding exit slot fills that same caller place. -/
+def Exchanged (plan : InvocationPlan) (script : Frame.Script) (inv : Invocation) (current entered returned caller : Slots) :=
+  ∀ (k : Nat) expr place, plan.arguments.expanded[k]? = some expr → Address.direct plan.arguments.scope expr = some place →
+    ∃ f pos slot, plan.arguments.formals[k]? = some f ∧ Address.At inv script plan.signature current.size place f.name pos slot ∧
+      entered[pos]? = current[slot]? ∧ Address.Restored inv returned caller slot
+
+theorem Valid.exchange {plan : InvocationPlan} {inv : Invocation}
+    (valid : plan.Valid src program q) (call : plan.call program.script = .ok inv)
+    (width : current.size = q.decl.slots.length)
+    (prep : prepareCall current inv.args inv.windows = .ok (some (actual,parents))) (callee : CheckedProc) (returned : Slots) :
+    plan.Exchanged program.script inv current (entrySlots callee actual) returned
+      (restoreArgs (moveArgs current inv.args) inv.args returned) := by
+  have marked := valid.address call
+  rw [←width] at marked
+  intro k e place arg origin
+  obtain ⟨x,f,has,field,key⟩ := plan.arguments.atOperand arg
+  obtain ⟨x',pos,slot,at_,_,held⟩ := marked.place arg origin
+  cases Option.some.inj (at_.symm.trans has)
+  rw [key] at held
+  exact ⟨f,pos,slot,field,held,held.exchange callee prep⟩
+
+/-- One concrete worker history supplies the ordinary scalar snapshots
+    and the invocation-time values of explicitly marked places. Its
+    exit returns to precisely those places in the caller. -/
+theorem Valid.worker {plan : InvocationPlan} {inv : Invocation}
+    (valid : plan.Valid src program q) (call : plan.call program.script = .ok inv)
+    (ran : plan.Executes src program q inv n ts args ws policy start current events)
+    (width : current.size = q.decl.slots.length)
+    (reply : Frame.Order.Reply program.graph policy (Frame.Order.invocation current n ts args ws) ok slots)
+    (target : program.graph.findProc? n = some callee) (ordinary : callee.decl.nativeLeaf = none) :
+    ∃ actual parents supply pc returned, prepareCall current args ws = .ok (some (actual,parents)) ∧
+      Provider.History program.graph policy supply callee (entrySlots callee actual) pc returned ∧
+      callee.code[pc]? = some (.ret ok) ∧ slots = restoreParents parents returned ∧
+      plan.Received program q inv policy start events (entrySlots callee actual) ∧
+      plan.Exchanged program.script inv current (entrySlots callee actual) slots (restoreArgs (moveArgs current args) args slots) := by
+  obtain ⟨_,_,_,rfl,_,same,timeline⟩ := ran
+  obtain ⟨a,parents,s,j,ys,prep,run,ret,rfl,inputs⟩ := timeline.worker same reply target ordinary
+  exact ⟨a,parents,s,j,ys,prep,run,ret,rfl,inputs,valid.exchange call width (same.trans prep) callee (restoreParents parents ys)⟩
+
 end InvocationPlan
 
 end Vive.Compiler.Correspondence.Framed
