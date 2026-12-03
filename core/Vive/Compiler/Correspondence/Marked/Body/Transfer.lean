@@ -91,10 +91,10 @@ theorem give_once (seen : Evaluates env ((give ty (.owner key)).run s k) before 
       simp at this
     · cases seen
 
-/-- All owners present at a reachable modeled failure have an
-eligible terminal. Ordinary error propagation requires a policy. -/
-theorem leave_permitted (seen : Evaluates env ((leave site cause mode).run s k) before stop) :
-    s.canLeave mode ∧ before = [] ∧ stop = .cleanup site cause s.duties mode := by
+/-- All owners present at a reachable ordinary failure have an
+eligible terminal and a marked policy. -/
+theorem leave_permitted (seen : Evaluates env ((leave site cause (.error value)).run s k) before stop) :
+    s.canLeave (.error value) ∧ before = [] ∧ stop = .cleanup site cause s.duties (.error value) := by
   simp only [leave] at seen
   split at seen
   · cases seen; exact ⟨by assumption,rfl,rfl⟩
