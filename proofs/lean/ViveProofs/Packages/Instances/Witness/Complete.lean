@@ -126,7 +126,7 @@ theorem selected (sel : p.selectMethod req = .ok i) : destination p req = i := b
   unfold destination
   rw [Resolution.requested sel]; rfl
 
-private theorem inspectable (closed : Covers p roots pool) (issued : p.callRestrictions instances policy = .ok r) :
+theorem inspectable (closed : Covers p roots pool) (issued : p.callRestrictions instances policy = .ok r) :
     Inspectable p r policy pool := by
   obtain ⟨_,_,_,_,collect,_⟩ := Checked.restrictions_graph issued
   intro i mem
