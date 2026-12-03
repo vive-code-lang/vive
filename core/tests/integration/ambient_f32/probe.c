@@ -21,7 +21,7 @@ bool vive_evaluate(uint64_t, uint64_t, uint64_t, uint64_t *);
 void check_wide(void);
 void check_half(void);
 void binary_rows(void);
-bool vive_row_mul(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+bool vive_row_chain(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 
 static float decode(uint32_t bits) {
     float x;
@@ -79,8 +79,11 @@ int main(void) {
     uint64_t untouched = 143;
     assert(!vive_evaluate(0, UINT64_C(1) << 32, 0, &untouched) && untouched == 143);
 #ifdef __GLIBC__
-    /* Lane five traps on -0 * infinity. Earlier stores survive the trap. */
-    uint8_t x[32*4] = {0}, y[32*4] = {[5*4+2] = 0x80, [5*4+3] = 0x7f};
+    /* Lane five traps on the addition in (+inf * -1) + inf. */
+    uint8_t x[32*4] = {0}, y[32*4] = {[5*4+2] = 0x80, [5*4+3] = 0xbf};
+    for (size_t i = 0; i < 32; ++i) x[4*i+3] = 0x80;
+    x[5*4+2] = 0x80;
+    x[5*4+3] = 0x7f;
     uint8_t *out = mmap(NULL, sizeof(x), PROT_READ | PROT_WRITE, MAP_ANONYMOUS | MAP_SHARED, -1, 0);
     assert(out != MAP_FAILED);
     pid_t pid = fork();
@@ -88,7 +91,7 @@ int main(void) {
     if (!pid) {
         feclearexcept(FE_ALL_EXCEPT);
         feenableexcept(FE_INVALID);
-        vive_row_mul(x, sizeof(x), y, sizeof(y), out, sizeof(x), 32);
+        vive_row_chain(x, sizeof(x), y, sizeof(y), out, sizeof(x), 32);
         _exit(0);
     }
     int status;

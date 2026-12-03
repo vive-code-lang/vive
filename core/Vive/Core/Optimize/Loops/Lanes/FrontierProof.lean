@@ -169,40 +169,58 @@ private theorem binary32_shape (t : Term) (h : t.binary32 = true) :
 
 /-- The packed renderer's eligibility test covers all status-changing terms,
     including those with no observable result. -/
-theorem Body.independentBinary_sound (body : Body) {i : Nat} {term : Term}
-    (accepted : body.independentBinary = true)
+theorem Body.directBinary_sound (body : Body) {i : Nat} {term : Term}
+    (accepted : body.directBinary = true)
     (atNode : body.terms[i]? = some term) (effect : term.changesFPStatus = true) :
     (∃ op a b, term = .scalar (.binary .binary32 op a b)) ∧
-    (∀ j, .term j ∈ term.operands → StatusFree body j) := by
-  suffices sound : ∀ free, Body.independentBinary.go body free = true → free.size ≤ i →
+    (∀ j, .term j ∈ term.operands → StatusFree body j ∨
+      (j < i ∧ ∃ op a b, body.terms[j]? = some (.scalar (.binary .binary32 op a b)))) := by
+  suffices sound : ∀ free, Body.directBinary.go body free = true → free.size ≤ i →
       (∀ j, free[j]? = some true → StatusFree body j) → _ by
     exact sound #[] accepted (by simp) (by simp)
   intro free
-  induction free using Body.independentBinary.go.induct body with
+  induction free using Body.directBinary.go.induct body with
   | case2 free done =>
     have := (Array.getElem?_eq_some_iff.mp atNode).1
     omega
   | case1 free h t inputs ih =>
     intro ok next before
-    rw [Body.independentBinary.go, dif_pos h] at ok
+    rw [Body.directBinary.go, dif_pos h] at ok
     change ((!t.changesFPStatus || (t.binary32 && inputs)) &&
-      Body.independentBinary.go body (free.push (!t.changesFPStatus && inputs))) = true at ok
+      Body.directBinary.go body (free.push (!t.changesFPStatus && inputs))) = true at ok
     rw [Bool.and_eq_true] at ok
-    have parents (clean : inputs = true) (j) (mem : .term j ∈ t.operands) : StatusFree body j :=
-      before j (beq_iff_eq.mp (List.all_eq_true.mp clean (Value.term j) mem))
+    have parents (clean : inputs = true) (j) (mem : .term j ∈ t.operands) :
+        StatusFree body j ∨ (t.binary32 = true ∧ j < free.size ∧
+          ∃ op a b, body.terms[j]? = some (.scalar (.binary .binary32 op a b))) := by
+      have hit := List.all_eq_true.mp clean (Value.term j) mem
+      simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hit
+      rcases hit with known | ⟨⟨binary,earlier⟩,op⟩
+      · exact .inl (before j known)
+      cases slot : body.terms[j]? with
+      | none => simp [slot] at op
+      | some node =>
+        obtain ⟨f,x,y,rfl⟩ := binary32_shape node (by simpa [slot] using op)
+        exact .inr ⟨binary,earlier,f,x,y,rfl⟩
     have here : body.terms[free.size]? = some t := Array.getElem?_eq_getElem h
     by_cases eq : i = free.size
     · rw [eq, here, Option.some.injEq] at atNode
       subst term
       simp [effect] at ok
-      exact ⟨binary32_shape t ok.1.1, parents ok.1.2⟩
+      refine ⟨binary32_shape t ok.1.1, fun j mem => ?_⟩
+      rcases parents ok.1.2 j mem with free | ⟨_,earlier,op⟩
+      · exact .inl free
+      · exact .inr ⟨by omega,op⟩
     apply ih ok.2 (by simp only [Array.size_push]; omega)
     intro j kept
     rw [Array.getElem?_push] at kept
     split at kept
     · subst j
       simp at kept
-      exact .node here kept.1 (parents kept.2)
+      refine .node here kept.1 (fun k mem => ?_)
+      rcases parents kept.2 k mem with free | ⟨binary,_⟩
+      · exact free
+      · obtain ⟨op,x,y,shape⟩ := binary32_shape t binary
+        simp [shape,Term.changesFPStatus,ScalarOp.arithmetic] at kept
     · exact before j kept
 
 end Vive.Core.Loops.Lanes

@@ -21,7 +21,10 @@ def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Fa
   -- A fitted prefix commits every lane whose arithmetic is executed.
   guard (!plan.hasFloat || plan.fittedMap || plan.fittedReduction)
   if plan.body.ambientBinary then
-    guard (plan.fittedMap && plan.reductions.isEmpty && plan.body.independentBinary)
+    -- The caller's controls apply to each binary operation, including
+    -- ordered replay when an intervening word expression observes NaN bits.
+    guard (plan.fittedMap && plan.reductions.isEmpty &&
+      plan.body.terms.all fun t => !t.changesFPStatus || t.binary32)
   return plan
 
 def Plan.backingViews (plan : Plan p) (views : Array Nat) : Array Nat :=

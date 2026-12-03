@@ -67,7 +67,7 @@ pub fn convert(edit dst:mutbytes, src:bytes) {
     stage("rows", rows, "convert=vive_convert")
     ieee = FIXTURES.parents[1] / "bench/ieee"
     stage("ieee", ieee / "binary_rows.vive",
-          *(f"row_{op}=vive_row_{op}" for op in ("add", "sub", "mul", "div")))
+          *(f"row_{op}=vive_row_{op}" for op in ("add", "sub", "mul", "div", "chain")))
     shutil.copyfile(ieee / "binary_rows.c", bundle / "binary_rows.c")
     report = json.loads(subprocess.check_output(
         [sys.executable, "-I", "-m", "vive", "loops", rows, "convert", "--json"]))

@@ -50,19 +50,22 @@ def Term.binary32 : Term → Bool
   | .scalar (.binary .binary32 ..) => true
   | _ => false
 
-def Term.freeInputs (t : Term) (free : Array Bool) : Bool :=
-  t.operands.all fun | .term i => free[i]? == some true | _ => true
+def Term.directInputs (t : Term) (body : Body) (free : Array Bool) : Bool :=
+  t.operands.all fun
+    | .term i => free[i]? == some true ||
+        (t.binary32 && i < free.size && (body.terms[i]?).any Term.binary32)
+    | _ => true
 
-/-- Each bit records whether the corresponding term and all its operands
-    preserve FP status. Integer operations and selects can carry arithmetic
-    NaN bits into a later operation just as a direct operand can. -/
-def Body.independentBinary (body : Body) : Bool :=
+/-- A basic binary32 result can directly feed another basic operation.
+    Only status-free inputs may pass through word operations and then feed
+    arithmetic. Reinterpreted NaN bits could otherwise change its exceptions. -/
+def Body.directBinary (body : Body) : Bool :=
   go #[]
 where
   go (free : Array Bool) : Bool :=
     if h : free.size < body.terms.size then
       let t := body.terms[free.size]
-      let inputs := t.freeInputs free
+      let inputs := t.directInputs body free
       (!t.changesFPStatus || (t.binary32 && inputs)) &&
         go (free.push (!t.changesFPStatus && inputs))
     else true

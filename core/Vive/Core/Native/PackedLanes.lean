@@ -155,7 +155,7 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
   let outType ← streamType? dst
   let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
   let used := plan.usedTerms false
-  let checks := if plan.body.independentBinary then none else some (plan.body.nonfiniteChecks used)
+  let checks := if plan.body.directBinary then none else some (plan.body.nonfiniteChecks used)
   let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
   let mut body := #[]
   let mut fma := false
