@@ -62,8 +62,10 @@ private def checkRule (graph : Checked) (proc : CheckedProc) (hints : ExitHints)
   | .step (.cmp fn x z) y n,.jump dst => do
     if let some h := checkPlaces mask positions facts (.step (.cmp fn x z) y n) (.jump dst) then
       return ⟨.local_ h.down⟩
-    let path ← Convergence.check proc views mask (positions dst) pc x z y n dst
-    return ⟨.converged path.down⟩
+    if let some path := Convergence.check proc views mask (positions dst) pc x z y n dst then
+      return ⟨.converged path.down⟩
+    let step ← Intervals.check mask positions facts fn x z y n dst
+    return ⟨.local_ step.down⟩
   | i,j => (checkPlaces mask positions facts i j).map fun step => ⟨.local_ step.down⟩
 
 private def erased : Instr → Instr → Option Nat
