@@ -77,6 +77,7 @@ ordinary instruction checks its own consequences in the proposed table. -/
       | .step op .. => updated m op
       | _ => omitted[pc]!.foldl (fun held d => held.insert d) m
     match i with
+    | .step (.divmod q r ..) y n => [(y,Hidden.reveal (Hidden.reveal m q) r),(n,m)]
     | .step (.load d ..) y n | .step (.byteLoad d ..) y n => [(y,Hidden.reveal m d),(n,m)]
     | _ => i.successors.map (·,after)
   return table

@@ -20,7 +20,7 @@ private def child (p : Checked) (s : Slots) (arm : Parallel.Arm) : Result Machin
   let q ← Machine.findProc p arm.name
   return Machine.frame q (Interleaving.gather s arm)
 
-private def fork (p : Checked) (policy : RunPolicy) (a : Thread) (no : Nat) : Result Job := do
+def fork (p : Checked) (policy : RunPolicy) (a : Thread) (no : Nat) : Result Job := do
   let f := a.frame
   if !policy.admitParallel && !f.proc.decl.body[f.pc]!.totalFork then
     return .live {a with frame := {f with pc := no}}
@@ -36,7 +36,7 @@ private def forecast (p : Checked) (cfg : RunOptions) (policy : RunPolicy) (a : 
   | .step .choice y n => .ok (.live {a with frame := {a.frame with pc := if cfg.branch then y else n}})
   | _ => (Machine.advance p policy a.frame a.stack m).map body
 
-private theorem started {a : Activation} (atPC : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart y n))
+theorem started {a : Activation} (atPC : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart y n))
     (ran : Scheduler.active p cfg policy a w = .ok (t,v)) :
     fork p policy (thread a) n = .ok (job t) ∧ v.memory = w.memory := by
   simp only [Scheduler.active,Interleaving.hit atPC] at ran
@@ -67,7 +67,7 @@ private theorem regular {a : Activation} (pc : a.frame.proc.code[a.frame.pc]? = 
   cases ins <;> try exact ⟨rfl,rfl,rfl⟩
   case step op _ _ => cases op <;> first | contradiction | exact ⟨rfl,rfl,rfl⟩
 
-private theorem alternatives (ok : instruction i) :
+theorem alternatives (ok : instruction i) :
     basic i ∨ (∃ y n, i = .step .choice y n) ∨ (∃ y n, i = .step .joinStart y n) := by
   unfold instruction at ok
   split at ok

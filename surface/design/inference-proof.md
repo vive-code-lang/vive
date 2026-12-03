@@ -89,8 +89,10 @@ the written and imported contracts and satisfy the lexical equations of
 every body. Calls to a helper share its contract. Each template call
 chooses its own binder. The grammar covers literals, names, operators,
 ordinary calls, record construction, conversions, numeric templates,
-typed bindings, aliases, branches, loops and returns. A fallible launch
-introduces the worker result type and await reads it. A call head must
+packed lane operations, typed bindings, aliases, branches, loops and returns. A fallible launch
+introduces the worker result type and await reads it. For `lane.add(a,b,8)`,
+the discovery equations give every operand the same type as the result.
+The ordinary checker validates the width and wrapping domain. A call head must
 be unambiguous under every expected type. [Source model](../../proofs/lean/ViveProofs/Inference/Headers/Equations.lean)
 
 `prepare_iff` states the conditions on parameter names, origins, modes
@@ -231,7 +233,9 @@ identifies the first diagnostic in breadth-first order. The queue keys
 a helper by its name and the calling scope’s access mode, so a shared
 helper reached in both modes is checked under both policies.
 [`frontend_workers`](../../proofs/lean/ViveProofs/Scheduling/Workers/Frontend.lean)
-covers every child and foreground worker at every nested scope.
+covers every child and foreground worker at every nested scope in the
+returned module. Rechecking tasks after the frontend annotates resident
+loans yields the same result. [Validation replay](../../proofs/lean/ViveProofs/Scheduling/Workers/Agreement.lean)
 `frontend_worker_pure` rules out a path from its reported target to
 spawn authority in the returned graph. [S-TASK-001](../spec/SPEC.md#s-task-001)
 
@@ -247,6 +251,16 @@ each worker, including the foreground, takes exactly one view operand.
 The theorem uses the returned frontend’s type and binding tables.
 [Capture theorem](../../proofs/lean/ViveProofs/Scheduling/Workers/Readers.lean) ·
 [Root identity and operand counts](../../proofs/lean/ViveProofs/Scheduling/Workers/Sharing.lean)
+
+Every reachable helper satisfies the read and write rules through all
+branches, loops and match arms. A worker has no nested scope. Its
+indexed stores, if any, all resolve to one original edit formal.
+In the parent, setup through the first mutable partition can read
+that root’s length. Later statements may use its bytes. A continuation
+uses editable mode if its own scope partitions a mutable view.
+[Expressions](../../proofs/lean/ViveProofs/Scheduling/Workers/Expressions.lean) ·
+[Statements](../../proofs/lean/ViveProofs/Scheduling/Workers/Statements.lean) ·
+[Parent controls and worker stores](../../proofs/lean/ViveProofs/Scheduling/Workers/Control.lean)
 
 ## Proof for one source body
 

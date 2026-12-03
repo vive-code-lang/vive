@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.File.Source
+import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.Resolved.Header
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
@@ -14,7 +14,11 @@ import ViveProofs.CoreSyntax.Ebnf.Reference
 `File.parse_iff` characterizes `Source.parse` for standalone
 physical files (`File.standalone`). It relates Unicode LF boundaries and
 exact line tokens to the declaration, header and body reader. `File.Document.index`
-recovers every source row number and interval. Table offset expansion
+recovers every source row number and interval. `File.procedure_site`
+locates each ordinary procedure’s contiguous header, body and closing
+`end`. `File.Site.positions` identifies its header and all instructions
+at their original line numbers. `File.Interval.labels_iff` relates
+the first expansion of a body label to its original row. Table offset expansion
 uses the production table builder. `File.parseCore_iff` also handles
 physical rows under an imported lexical context.
 

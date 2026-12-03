@@ -19,7 +19,7 @@ private theorem plan_record (field : String × Ty) :
 
 theorem handles_record (head : Calls.Named lang.calls name (.record ty))
     (arity : args.size = (lang.calls.env.fields ty).size) (children : ∀ a ∈ args, Generates lang keys a) :
-    Handles lang keys (.record ty) (.call name args) args := by
+    Handles lang keys (.record ty) name args := by
   intro old q ins expected slot
   let fields := lang.calls.env.fields ty
   change Reads _ (fixed ty expected (recordArgs args fields q).2) _
@@ -32,18 +32,18 @@ theorem handles_record (head : Calls.Named lang.calls name (.record ty))
     rfl)
 
 private theorem perform_conversions (env : TypeEnv) (ty : Ty) (xs : Array Expr) (expected : Option Var)
-    (q : Snapshot old) : perform env (.conversion ty) xs expected q =
+    (q : Snapshot old) : perform name env (.conversion ty) xs expected q =
       fixed ty expected (Traversal.sequence (fun a => discard (probe a)) xs.toList q).2 := by
   rw [← Traversal.forIn_sequence]
   rfl
 
 private theorem perform_conversion (env : TypeEnv) (ty : Ty) (a : Expr) (expected : Option Var) (q : Snapshot old) :
-    perform env (.conversion ty) #[a] expected q = fixed ty expected (probe a none false q).2 := by
+    perform name env (.conversion ty) #[a] expected q = fixed ty expected (probe a none false q).2 := by
   rw [perform_conversions]
   rfl
 
 theorem handles_conversion (head : Calls.Named lang.calls name (.conversion ty)) (arg : Generates lang keys a) :
-    Handles lang keys (.conversion ty) (.call name #[a]) #[a] := by
+    Handles lang keys (.conversion ty) name #[a] := by
   intro old q ins expected slot
   rw [perform_conversion]
   have child := arg q ins none (by simp [Allocated]) false

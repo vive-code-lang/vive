@@ -21,7 +21,7 @@ structure Uses where
   deriving Inhabited
 
 private def bit (i : Nat) := 1 <<< i
-private def without (set removed : Nat) := set ^^^ (set &&& removed)
+def without (set removed : Nat) := set ^^^ (set &&& removed)
 
 private def Edge.after (e : Edge) (bits : Nat) : Nat :=
   without bits e.written ||| e.live
@@ -107,16 +107,22 @@ private def retainPositions (canRefuse : Op → Bool) (d : Proc) (slots : Array 
 
 open Vive.Analysis.BitClosure (close)
 
-private def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
+/-- Values needed by the local read or by an exit before its writes. -/
+@[inline] def demands (canRefuse : Op → Bool) (ins : Instr) (u : Uses) (live : Array Nat) : Nat :=
+  let next := match ins with
+    | .step op yes no => without live[yes]! u.yes.written |||
+        (if canRefuse op then without live[no]! u.no.written else 0)
+    | .jump dst => live[dst]!
+    | _ => 0
+  u.read ||| next
+
+def transfer (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
+    (parents : Array (List Nat)) (pc : Nat) (live : Array Nat) :=
+  close parents (demands canRefuse code[pc]! info[pc]! live)
+
+def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
     (parents : Array (List Nat)) : Array Nat :=
-  backwardBits code fun pc live => Id.run do
-    let u := info[pc]!
-    let next := match code[pc]! with
-      | .step op yes no => without live[yes]! u.yes.written |||
-          (if canRefuse op then without live[no]! u.no.written else 0)
-      | .jump dst => live[dst]!
-      | _ => 0
-    return close parents (u.read ||| next)
+  backwardBits code (transfer canRefuse code info parents)
 
 /-- A dispatch and its worker calls form one borrow scope. Carry lifetime
     ends across its internal edges to the four joined continuations. -/
@@ -168,6 +174,10 @@ structure Plan where
   live : Array Nat
   first : Std.HashSet Nat
 
+def canRefuse (withoutErr : Std.HashSet String) : Op → Bool
+  | .call name _ _ [] => !withoutErr.contains name
+  | op => op.canTakeFailure
+
 def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (d : Proc)
     (code : Array Instr) : Plan := Id.run do
   let body := ValueInputs.bodyScope d
@@ -187,9 +197,7 @@ def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (
   let tracked := close children mask
   let parents := parents.mapIdx fun i roots =>
     if tracked.testBit i then roots.filter tracked.testBit else []
-  let canRefuse : Op → Bool := fun op => match op with
-    | .call name _ _ [] => !withoutErr.contains name
-    | _ => op.canTakeFailure
+  let canRefuse := canRefuse withoutErr
   let info := retainPositions canRefuse d slots tracked code info
   let narrow := fun (e : Edge) => {written := e.written &&& tracked, live := e.live &&& tracked : Edge}
   let info := info.map fun u => {u with read := u.read &&& tracked, yes := narrow u.yes, no := narrow u.no}
