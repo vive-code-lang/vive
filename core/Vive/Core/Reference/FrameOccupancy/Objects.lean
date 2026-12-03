@@ -201,7 +201,7 @@ theorem objects_sound (seen : Matches rs args a s)
       · cases done; exact .no seen
       split at done <;> cases done
       · exact .no seen
-      · exact ⟨seen.put dst ⟨_,rfl⟩,fun _ => preserved fun key =>
+      · exact ⟨seen.put dst ⟨_,rfl,True.intro⟩,fun _ => preserved fun key =>
           key.replace (by simp [omitted key (seen.slot dst) clean])⟩
     case read dst src idx shape =>
       split at check <;> cases check
