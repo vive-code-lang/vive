@@ -372,8 +372,9 @@ def bodies (entry : Live) : M PUnit := do
   branch true good (clean yes) s.ok
   branch false bad (clean no) s.err
 
-def render (c : Context) (frame : Frame) (entry : Live) (b : Build) : Except String Unit := do
-  let ⟨source,s,_,initial,_,_,named,_⟩ := c
+private def renderWithSource (c : Context) (frame : Frame) (entry : Live) (b : Build) :
+    Except String {u : Unit // u.authored = c.parsed ∧ u.signatures = c.resolve} := do
+  let ⟨source,s,signature,initial,_,_,named,_⟩ := c
   let origin := c.origin
   let some (yes,_) := b.returns[0]! | sourceError source s.form s.name "PLAN" "the unit must declare both complete outer exits"
   let some (no,_) := b.returns[1]! | sourceError source s.form s.name "PLAN" "the unit must declare both complete outer exits"
@@ -427,7 +428,39 @@ def render (c : Context) (frame : Frame) (entry : Live) (b : Build) : Except Str
   let locations := if s.form != .lexical then none else
     some (Json.mkObj [("calls",toJson b.callLocations),("inputs",toJson (s.extra.map fun i =>
       (location source i.name).setObjVal! "name" (toJson i.name.text)))])
-  return ⟨s.name,source,frameSig,lines,metadata,locations⟩
+  return ⟨⟨s.name,source,frameSig,lines,metadata,locations,s,signature⟩,rfl,rfl⟩
+
+def render (c : Context) (frame : Frame) (entry : Live) (b : Build) : Except String Unit :=
+  (renderWithSource c frame entry b).map Subtype.val
+
+private theorem nextOk {x : Except String α} {f : α → Except String β} (hit : x.bind f = .ok v) :
+    ∃ a, x = .ok a ∧ f a = .ok v := by
+  cases x with
+  | error _ => contradiction
+  | ok a => exact ⟨a,rfl,hit⟩
+
+private theorem retained {reserved : String → Bool}
+    (h : selectProvider path op resolve reserved = .ok c) : c.parsed = op ∧ c.resolve = resolve := by
+  unfold selectProvider at h
+  split at h
+  · dsimp only at h
+    split at h
+    · cases h
+    · obtain ⟨_,_,h⟩ := nextOk h
+      obtain ⟨_,_,h⟩ := nextOk h
+      split at h
+      · cases h
+      · cases h; exact ⟨rfl,rfl⟩
+  · cases h
+
+private theorem rendered (built : render c frame entry b = .ok u) :
+    u.authored = c.parsed ∧ u.signatures = c.resolve := by
+  unfold render at built
+  cases h : renderWithSource c frame entry b with
+  | error _ => simp [h,Except.map] at built
+  | ok v =>
+    simp only [h,Except.map,Except.ok.injEq] at built
+    exact built ▸ v.property
 
 end Plan
 
@@ -438,5 +471,14 @@ def elaborate (source : String) (s : Syntax) (resolve : Resolve) (reserved : Str
   let (frame,entry) ← Plan.inputFrame c
   let (_,b) ← (Plan.bodies entry).run c {frame}
   Plan.render c frame entry b
+
+theorem elaborate_source {reserved : String → Bool} (result : elaborate source s resolve reserved = .ok u) :
+    u.authored = s ∧ u.signatures = resolve := by
+  obtain ⟨ctx,selected,rest⟩ := Plan.nextOk result
+  obtain ⟨⟨frame,entry⟩,_,rest⟩ := Plan.nextOk rest
+  obtain ⟨⟨_,body⟩,_,rendered⟩ := Plan.nextOk rest
+  obtain ⟨orig,defs⟩ := Plan.retained selected
+  obtain ⟨input,provided⟩ := Plan.rendered rendered
+  exact ⟨input.trans orig, provided.trans defs⟩
 
 end Vive.Surface.Operations

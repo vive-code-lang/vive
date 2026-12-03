@@ -9,6 +9,7 @@ import Vive.Compiler.Correspondence.Scheduling
 import Vive.Compiler.Correspondence.Tasks.Report
 import Vive.Compiler.Correspondence.Unpack
 import Vive.Compiler.Correspondence.Marked.Report
+import Vive.Compiler.Correspondence.Operation.Report
 import Vive.Compiler.ProofReport
 import Vive.Surface.Annotation
 import Vive.Compiler.Correspondence.Lexical.Borrowed.Frontend
@@ -311,6 +312,7 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
     [("selectedLink",link),("sourceProgram",program)] ++
       (if scheduled then extra.getD [("sourceSchedule",program),("sourceInterleaving",program)] else []) ++
       sourceClaims all catalog input graph named q checks packet ++ Marked.graphClaim catalog named graph q ++
+      Operation.claims catalog named graph q ++
       Tables.report catalog.tables graph named q.decl.name
   match Selection.validate src input graph named q.decl.name with
   | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false none
