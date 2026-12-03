@@ -92,10 +92,10 @@ theorem nativeReferences_exact :
     exact ((reachableFromRoots_exact ran).2.1 n).trans reaches
   · simp [nativeReferences,empty]
 
-theorem hostCounts_exact (hosts : List String) (n : String) :
+theorem hostCounts_exact [BEq α] [Hashable α] [LawfulBEq α] (hosts : List α) (n : α) :
     (hostCounts hosts).getD n 0 = hosts.count n := by
-  let add := fun (s : Std.HashMap String Nat) x => s.insert x (s.getD x 0 + 1)
-  have aux (xs : List String) (s : Std.HashMap String Nat) :
+  let add := fun (s : Std.HashMap α Nat) x => s.insert x (s.getD x 0 + 1)
+  have aux (xs : List α) (s : Std.HashMap α Nat) :
       (xs.foldl add s).getD n 0 = s.getD n 0 + xs.count n := by
     induction xs generalizing s with
     | nil => simp
@@ -105,7 +105,7 @@ theorem hostCounts_exact (hosts : List String) (n : String) :
   simpa only [hostCounts, add, Std.HashMap.getD_empty, Nat.zero_add] using aux hosts {}
 
 /-- Separately materialize a requested symbol or an object required by an
-    archive. Scalar hosts share their worker with another host or caller.
+    archive. Eligible hosts share their worker with another host or caller.
     Other workers are kept when publicly visible or without a unique owner. -/
 def Separate (byName : Std.HashMap String CheckedProc) (workers exports hosts : List String)
     (objects : Std.HashMap String (List String)) (closed : Bool)
