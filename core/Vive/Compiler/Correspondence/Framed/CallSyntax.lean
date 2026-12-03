@@ -27,29 +27,47 @@ def argumentName : Expr → String
 structure InputRead where
   place : String
   first : String
-  shared : Bool := false
+  fields? : Option (List String) := none
 
 structure NamedInput where
   formal : String
   actual : String
   read? : Option InputRead
 
-def InputRead.origin (r : InputRead) := (r.place,r.shared)
-
-def PlaceScope.shared? (scope : PlaceScope) : Expr → Option String
-  | .unary op (.name t) => do
-    guard (op.text == "&")
-    let [root] := (scope.names.place t.text).splitOn "." | none
-    return root
+def components : Expr → Option (List String)
+  | .name n => some [n.text]
+  | .field base f => (components base).map (· ++ [f.text])
   | _ => none
 
-def PlaceScope.observation (s : PlaceScope) (e : Expr) :=
-  (s.word? e).map (·,false) <|> (s.shared? e).map (·,true)
+def InputRead.origin (r : InputRead) := (r.place,r.fields?)
 
-theorem PlaceScope.reference {scope : PlaceScope} (h : scope.shared? e = some n) :
-    scope.observation e = some (n,true) := by
+def PlaceScope.loan? (scope : PlaceScope) : Expr → Option (String × List String)
+  | .unary op e => do
+    guard (op.text == "&")
+    let parts ← components e
+    let root::fields := (scope.names.place (".".intercalate parts)).splitOn "." | none
+    return (root,fields)
+  | _ => none
+
+def PlaceScope.shared? (scope : PlaceScope) (e : Expr) : Option String := do
+  let (base,[]) ← scope.loan? e | none
+  return base
+
+theorem PlaceScope.shared_iff {s : PlaceScope} : s.shared? e = some n ↔ s.loan? e = some (n,[]) := by
+  unfold shared?
+  cases s.loan? e with
+  | none => simp
+  | some pair =>
+    obtain ⟨b,fs⟩ := pair
+    cases fs <;> simp
+
+def PlaceScope.observation (s : PlaceScope) (e : Expr) : Option (String × Option (List String)) :=
+  (s.word? e).map (·,none) <|> (s.loan? e).map (fun pair => (pair.1,some pair.2))
+
+theorem PlaceScope.reference {scope : PlaceScope} (h : scope.loan? e = some (n,fields)) :
+    scope.observation e = some (n,some fields) := by
   have plain : scope.word? e = none := by
-    unfold shared? at h
+    unfold loan? at h
     split at h
     · rfl
     · contradiction
@@ -71,18 +89,18 @@ structure Arguments where
   observations : Observes scope expanded inputs
 
 theorem Arguments.observed {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some e)
-    (argAt : xs.inputs[i]? = some x) (known : xs.scope.observation e = some (key,shared)) :
-    ∃ r, x.read? = some r ∧ r.place = key ∧ r.shared = shared := by
+    (argAt : xs.inputs[i]? = some x) (known : xs.scope.observation e = some (key,fields)) :
+    ∃ r, x.read? = some r ∧ r.place = key ∧ r.fields? = fields := by
   have at_ : (xs.expanded.zip xs.inputs)[i]? = some (e,x) := List.getElem?_zip_eq_some.mpr ⟨eAt,argAt⟩
   have ok := xs.observations _ (List.mem_of_getElem? at_)
   obtain ⟨r,hit,name⟩ := Option.map_eq_some'.mp
-    (show x.read?.map InputRead.origin = some (key,shared) by simpa [known] using ok)
+    (show x.read?.map InputRead.origin = some (key,fields) by simpa [known] using ok)
   exact ⟨r,hit,Prod.mk.inj name⟩
 
 theorem Arguments.word {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some e)
     (argAt : xs.inputs[i]? = some x) (known : xs.scope.word? e = some n) :
     ∃ r, x.read? = some r ∧ r.place = n := by
-  obtain ⟨r,hit,eq,_⟩ := Arguments.observed eAt argAt (key := n) (shared := false)
+  obtain ⟨r,hit,eq,_⟩ := Arguments.observed eAt argAt (key := n) (fields := none)
     (by simp [PlaceScope.observation,known])
   exact ⟨r,hit,eq⟩
 
