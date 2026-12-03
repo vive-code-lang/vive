@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
 import Vive.Core.ByteLiterals
-import Vive.Source.Syntax
+import Vive.Surface.Frame.Substitution
 
 namespace Vive.Surface.Frame
 
@@ -48,38 +48,6 @@ def familyHeader : Parse Family := do
       if ← Surface.accept "]" then break
       Surface.expect ","
   return ⟨names,rows⟩
-
-/-- Substitute only complete authored identifiers and explicit {name}
-    interpolations. Quoted bytes, comments and assembly text retain their bytes. -/
-private partial def instantiate (row : String) (bindings : Std.HashMap String String) : String := Id.run do
-  if row.trimLeft.startsWith "|" then return row
-  let mut out := ""
-  let mut i : String.Pos := 0
-  while !row.atEnd i do
-    let start := i
-    let c := row.get i
-    i := row.next i
-    if c == '#' || (c == '/' && row.get i == '/') then return out ++ row.extract start row.endPos
-    if c == '"' || c == '`' then
-      while !row.atEnd i do
-        let ch := row.get i
-        i := row.next i
-        if ch == c then break
-        if ch == '\\' && !row.atEnd i then i := row.next i
-      out := out ++ row.extract start i
-    else if c.isAlpha || c == '_' then
-      while !row.atEnd i && ((row.get i).isAlphanum || row.get i == '_') do i := row.next i
-      let name := row.extract start i
-      out := out ++ bindings.getD name name
-    else if c == '{' then
-      let first := i
-      while !row.atEnd i && ((row.get i).isAlphanum || row.get i == '_') do i := row.next i
-      if row.get i == '}' && bindings.contains (row.extract first i) then
-        out := out ++ bindings.get! (row.extract first i)
-        i := row.next i
-      else out := out ++ row.extract start i
-    else out := out.push c
-  return out
 
 structure DeclarationFamily where
   parameters : Array String
@@ -150,12 +118,13 @@ private def StaticBlock.arithmetic? (block : StaticBlock) (lines : Array String)
     let row := lines[j]!.drop block.indent
     let head := row.takeWhile (· != ' ')
     if head == "arithmetic" || block.family.names.contains head || head.contains '{' then
-      candidates := row :: candidates
+      candidates := j :: candidates
   if candidates.isEmpty then return none
   for values in block.family.rows.reverse do
     let bindings := Std.HashMap.ofList (block.family.names.toList.zip values.toList)
-    for row in candidates do
-      if let some mode := arithmeticMode? (instantiate row bindings).toSubstring then return some mode
+    for j in candidates do
+      let row := Substitution.instantiate {number := j+1} lines[j]! block.indent bindings
+      if let some mode := arithmeticMode? row.text.toSubstring then return some mode
   return none
 
 /-- A declaration family contributes code only when instantiated in a module.
@@ -212,23 +181,20 @@ private def application (path line : String) (number : Nat) (families : Declarat
     return (name.text,family,bindings)
   return (← Pass.finish read {path,tokens := ← lexFrame path line number}).1
 
-structure Expansion where
-  source : String
-  origins : Array Nat
-  templates : Std.HashMap Nat (String × Nat) := {}
+def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
+    (bindings : Std.HashMap String String) (indentation := "") : ExpandedRow :=
+  Substitution.instantiate {number := family.firstLine+j, file := some family.file}
+    family.body[j]! family.indent bindings indentation
 
-/-- Each expanded declaration is parsed normally; map its instruction and
-    header locations back to the template before returning the module. -/
+/-- Emit each row together with the template and columns it came from. -/
 def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) : Except String (Option Expansion) := do
-  let mut rows := #[]
-  let mut origins := #[]
+  let mut rows : Array ExpandedRow := #[]
   let lines := (source.splitOn "\n").toArray
   let defines := fun (s : String) => s.startsWith "family " || s.startsWith "fragment "
   let families ← if lines.any defines then do
     let own ← declarationFamilies path source
     pure (own.fold (fun env n f => env.insert n f) imports)
     else pure imports
-  let mut templates := {}
   let mut arithmetic := Source.WordArithmetic.checked
   let mut expanded := false
   let mut i := 0
@@ -241,22 +207,19 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       let (_,family,bindings) ← application path line (i+1) families
       let mut mode := family.arithmetic
       if mode != arithmetic then
-        rows := rows.push (modeLine mode)
-        origins := origins.push (i+1)
+        rows := rows.push ⟨modeLine mode,{number := i+1}⟩
       for j in [:family.body.size] do
-        let row := instantiate (family.body[j]!.drop family.indent) bindings
-        mode := (arithmeticMode? row.toSubstring).getD mode
-        templates := templates.insert rows.size (family.file,family.firstLine+j)
-        origins := origins.push (i+1)
+        let row := family.row j bindings
+        mode := (arithmeticMode? row.text.toSubstring).getD mode
         rows := rows.push row
       if mode != arithmetic then
-        rows := rows.push (modeLine arithmetic)
-        origins := origins.push (i+1)
+        rows := rows.push ⟨modeLine arithmetic,{number := i+1}⟩
       expanded := true
       i := i+1
     else if !line.startsWith "static for " then
       arithmetic := (arithmeticMode? line.toSubstring).getD arithmetic
-      rows := rows.push line; origins := origins.push (i+1); i := i+1
+      rows := rows.push ⟨line,{number := i+1}⟩
+      i := i+1
     else
       let ⟨f,first,stop,indent⟩ ← staticBlock path lines i
       expanded := true
@@ -264,35 +227,31 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       for values in f.rows do
         let bindings := Std.HashMap.ofList (f.names.toList.zip values.toList)
         for j in [first:i] do
-          let row := instantiate (lines[j]!.drop indent) bindings
-          arithmetic := (arithmeticMode? row.toSubstring).getD arithmetic
+          let row := Substitution.instantiate {number := j+1} lines[j]! indent bindings
+          arithmetic := (arithmeticMode? row.text.toSubstring).getD arithmetic
           rows := rows.push row
-          origins := origins.push (j+1)
-  if rows.any (fun row => row.front.isWhitespace && row.trimLeft.startsWith "expand ") then
+  let invokes := fun (row : ExpandedRow) => row.text.front.isWhitespace && row.text.trimLeft.startsWith "expand "
+  if rows.any invokes then
     let mut output := #[]
-    let mut sites := #[]
-    let mut templateSites := {}
-    for j in [:rows.size] do
-      let row := rows[j]!
-      let origin := origins[j]!
-      let at_ := templates[j]?.getD (path,origin)
-      let mut stack := [(row,at_,([] : List String))]
+    for row in rows do
+      let mut stack := [(row,([] : List String))]
       while !stack.isEmpty do
-        let (text,site,active) := stack.head!
+        let (current,active) := stack.head!
         stack := stack.tail!
-        if text.front.isWhitespace && text.trimLeft.startsWith "expand " then
-          let (n,fragment,bindings) ← application site.1 text site.2 families true
-          if active.contains n then
-            failAt site.1 (Site.atPosition site.2 1) "S_SYNTAX" s!"recursive statement fragment '{n}'"
+        if invokes current then
+          let origin := current.origin
+          let file := origin.file.getD path
+          let text := current.text
+          let remap := LocatedMessage.locate (fun line => if line == origin.number then some origin else none) (some file)
+          let (n,fragment,bindings) ← (application file text origin.number families true).mapError remap
           let indentation := text.take (text.length-text.trimLeft.length)
+          if active.contains n then
+            let col := origin.column (indentation.length+1)
+            failAt file (Site.atPosition origin.number col) "S_SYNTAX" s!"recursive statement fragment '{n}'"
           for k in (Array.range fragment.body.size).reverse do
-            let part := instantiate (fragment.body[k]!.drop fragment.indent) bindings
-            stack := (indentation ++ part,(fragment.file,fragment.firstLine+k),n::active) :: stack
-        else
-          if !active.isEmpty || templates.contains j then templateSites := templateSites.insert output.size site
-          output := output.push text
-          sites := sites.push origin
-    return some ⟨String.intercalate "\n" output.toList,sites,templateSites⟩
-  return if expanded then some ⟨String.intercalate "\n" rows.toList,origins,templates⟩ else none
+            stack := (fragment.row k bindings indentation,n::active) :: stack
+        else output := output.push current
+    return some (Expansion.pack output)
+  return if expanded then some (Expansion.pack rows) else none
 
 end Vive.Surface.Frame

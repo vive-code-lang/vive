@@ -5,6 +5,7 @@ import ViveProofs.Compiler
 import ViveProofs.Concurrency
 import ViveProofs.CoreSyntax
 import ViveProofs.Cost
+import ViveProofs.Diagnostics
 import ViveProofs.Domains
 import ViveProofs.Effects
 import ViveProofs.Examples

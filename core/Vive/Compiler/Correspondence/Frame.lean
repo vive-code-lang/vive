@@ -15,6 +15,7 @@ structure Source where
   inst : List Ty := []
   resolve : String → Option String := some
   declaration : Vive.Source.Declaration := default
+  expansion : Option Surface.Frame.Expansion := none
   environment : Vive.Source.FrameInterface := {}
   defaults : Surface.Frame.PlaceTypes := {}
   layouts : List Vive.Source.Module := []
@@ -46,6 +47,7 @@ def Source.capabilities (s : Source) :=
 def Source.expand (s : Source) (origin : String) (lines : Array Vive.Source.Line) :
     Result Vive.Source.Declaration := do
   let decl := {s.declaration with body := lines}
+  let decl := s.expansion.elim decl (Vive.Source.locateDeclaration · decl)
   if s.layouts.isEmpty then return decl
   let modules ← Frontend.Layouts.resolve ({file := some origin,declarations := #[decl]} :: s.layouts)
   let some d := modules.head!.declarations[0]? | throw "missing framed layout"

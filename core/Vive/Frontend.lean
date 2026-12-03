@@ -255,9 +255,14 @@ private structure Source where
   bindings : Array Line := #[]
   deriving Inhabited
 
+/-- Attach the authored file and line to a Core instruction. The
+    declaration and its reconstructed lexical commands share this address. -/
+def locatedLine (path : String) (ln : Vive.Source.Line) : Line :=
+  { location := s!"{ln.file.getD path}:{ln.number}", content := ln.content }
+
 private def parseModule (module : Vive.Source.Module) : Result Source := do
   let path := module.file.getD ""
-  let line := fun (ln : Vive.Source.Line) => { location := s!"{ln.file.getD path}:{ln.number}", content := ln.content : Line }
+  let line := locatedLine path
   let mut doc : Source := { path }
   let mut declarations := false
   for decl in module.declarations do
