@@ -84,12 +84,13 @@ private theorem Declared.found (h : Declared p port r) :
 
 def Issued (p : Checked) : Script → Prop
   | .done .. => True
+  | .branch _ yes no => Issued p yes ∧ Issued p no
   | .call name _ r yes no => Declared p name r ∧ Issued p yes ∧ Issued p no
 
 instance issuedDecidable (p) (s) : Decidable (Issued p s) := by
   cases s with
   | done => exact isTrue trivial
-  | call name args r yes no =>
+  | branch _ yes no | call _ _ _ yes no =>
     haveI := issuedDecidable p yes
     haveI := issuedDecidable p no
     unfold Issued; infer_instance
@@ -97,6 +98,7 @@ instance issuedDecidable (p) (s) : Decidable (Issued p s) := by
 theorem Issued.native {script : Script} (h : Issued p script) : script.native := by
   induction script with
   | done => trivial
+  | branch _ _ _ iy ino => exact ⟨iy h.1,ino h.2⟩
   | call _ _ _ _ _ iy ino =>
     obtain ⟨_,_,_,rfl,_⟩ := h.1.found
     exact ⟨trivial,iy h.2.1,ino h.2.2⟩
@@ -105,6 +107,10 @@ theorem Issued.supplied (h : Issued p script) (given : Supplies p oracle Publish
     Supplied p oracle script e host := by
   induction script generalizing e host with
   | done => trivial
+  | branch _ _ _ iy ino =>
+    unfold Supplied; split
+    · exact iy h.1
+    · exact ino h.2
   | call name _ r _ _ iy ino =>
     obtain ⟨sym,_,d,rfl,target,ext,rfl⟩ := h.1.found
     rintro _ _ _ ⟨out,answer,rfl,rfl⟩
@@ -134,5 +140,17 @@ theorem Implements.replayed {script : Script} {driver : Provider.Driver σ} {e :
   have step := outcome.property
   simp only [value,Provider.Driver.recording_oracle] at step
   exact step
+
+/-- Verify the expected dialogue and all its declared native profiles. -/
+def CheckedScript (p : Checked) (q : CheckedProc) (s : Cells) (expect : Script) :=
+  dialogue? expect.ports p q s = some expect ∧ Issued p expect
+instance : Decidable (CheckedScript p q s script) := by unfold CheckedScript; infer_instance
+
+theorem CheckedScript.behavior (ok : CheckedScript p q s script) : Implements p q s script := dialogue_sound ok.1
+
+theorem CheckedScript.recorded (ok : CheckedScript p q s script) (provided : Supplies p oracle Published) :
+    Returned p (Provider.recording oracle emitted) q s e (host,[]) result mem (last,xs) ↔
+      Trace p oracle script e host xs result mem last :=
+  Implements.external ok.behavior ok.2 provided
 
 end Vive.Core.Reference.Library.Dialogue
