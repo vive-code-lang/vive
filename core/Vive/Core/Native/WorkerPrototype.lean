@@ -16,7 +16,8 @@ def Emitter.signature (e : Emitter) (suffix := "") : String :=
     let readOnly := s.live && s.ty.isBorrowed && (!s.ty.isHostBorrow || e.valueInputs.contains i)
     let qualified := if !readOnly then ty else if ty.endsWith "*" then ty ++ " const" else "const " ++ ty
     let name := e.slotName binder i
-    qualified ++ (if e.valueInputs.contains i then " " else if s.ty.isByteView then " *" else " *restrict ") ++ name
+    let pointer := if e.layout.separate then " *VV_RESTRICT " else " *restrict "
+    qualified ++ (if e.valueInputs.contains i then " " else if s.ty.isByteView then " *" else pointer) ++ name
   (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ e.toModule.symbol e.proc.decl.name ++ suffix ++ "(" ++
     cParameters ((if e.banked then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
 

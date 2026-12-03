@@ -932,6 +932,71 @@ def codecs(work):
         assert not native.vive_uleb_read(malformed, len(malformed), 0, end, size)
 
 
+def inline_exports(work):
+    app = work / "inline"
+    app.mkdir()
+    (app / "vive.toml").write_text("""[package]
+name = "ratios"
+version = "1"
+[exports]
+ratio = "vive_ratio"
+scale = "vive_scale"
+typed = "vive_typed"
+ambient_bits = "vive_ambient"
+[native]
+inline = ["vive_ratio", "vive_scale", "vive_typed", "vive_ambient"]
+""")
+    src = app / "lib.vive"
+    src.write_text("""places: word
+fn scale(val x) -> y
+  y = x *% 3
+fn ratio(x, d) -> q, r
+  scaled = scale(x)?
+  divmod q r scaled d ?
+fn typed x y:f32 -> z:f32
+  z = x + y
+private ambient plus f32.add
+fn ambient_bits a b -> bits
+  let x y z:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  z = plus(x, y)?
+  return z.bits
+""")
+    error = invoke(app, work/"cache", "build", success=False)
+    assert "requires --trust-foreign-module" in error, error
+    with (app/"vive.toml").open("a") as manifest:
+        manifest.write('trust = ["ratios@1/lib.vive"]\n')
+    client = app / "client.c"
+    client.write_text("""#include "api.h"
+#include <fenv.h>
+int main(void) {
+    uint64_t q = 42, r = 43;
+    if (vive_ratio(5, 0, &q, &r) || q != 42 || r != 43) return 1;
+    if (!vive_ratio(5, 2, &q, &r) || q != EXPECT || r != 1) return 2;
+#ifdef EXTERNAL
+    if (!(&vive_ratio)(5, 2, &q, &r) || q != EXPECT || r != 1) return 3;
+#endif
+    volatile uint32_t one = 0x3f800000, half_ulp = 0x33800000;
+    uint32_t bits;
+    if (!vive_typed(one, half_ulp, &bits) || bits != one) return 4;
+    if (fesetround(FE_UPWARD)) return 5;
+    if (vive_typed(one, half_ulp, &bits) || bits != one) return 6;
+    if (!vive_ambient(one, half_ulp, &q) || q != one + 1) return 7;
+    if (vive_ambient(UINT64_MAX, half_ulp, &q) || q != one + 1) return 8;
+    return 0;
+}
+""")
+    for factor in (3, 5):
+        if factor == 5:
+            src.write_text(src.read_text().replace("*% 3", "*% 5"))
+        archive = invoke(app, work/"cache", "build", "--header", app/"api.h", "--kind", "static")
+        for cc, options in (("cc", []), ("c++", ["-std=c++20", "-DEXTERNAL", archive["output"]])):
+            subprocess.run([cc, "-O2", "-I", ROOT/"core/runtime", f"-DEXPECT={5*factor//2}",
+                            client, *options, "-lm", "-o", app/"client"], check=True)
+            subprocess.run([app/"client"], check=True)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
         programs(Path(directory))
@@ -939,6 +1004,7 @@ if __name__ == "__main__":
         codecs(Path(directory))
         worker_recovery(Path(directory))
         published_scalar_expression(Path(directory))
+        inline_exports(Path(directory))
         ambient_calls(Path(directory))
         suite(Path(directory))
         ownership(Path(directory))
