@@ -26,6 +26,12 @@ a return. `Marked.Body.Issues.unwindRequest` identifies the next
 terminal after the observed cleanup replies with only the tags
 encountered so far.
 
+A captured host record projects its fields in declaration order.
+`Marked.Atom.element_value` gives the indexed item or refusal on a
+valid captured slice. The index expression can transfer an owner
+while the slice remains live. An earlier refused projection still
+carries the whole owner stack into cleanup.
+
 For successive top-level matches, `Marked.Series.pieces_exact`
 recovers the full source body by concatenating its checked pieces.
 `Series.Certificate.performs` gives the observation in one of these

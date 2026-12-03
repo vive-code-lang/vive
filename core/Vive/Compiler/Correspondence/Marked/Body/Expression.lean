@@ -66,7 +66,20 @@ def eval (c : Expression.Source) (expr : Surface.Expr) : Action Datum := do
     unless ← test ⟨.le, lo, hi⟩ do leave site .guard .trap
     unless ← test ⟨.le, hi, .length p⟩ do leave site .guard .trap
     return .window site (.window p lo (.apply .sub hi lo))
-  | .field root t => member c.types t (← eval c root)
+  | .field root t =>
+    let parent ← eval c root
+    if let some (Surface.Ty.host name) := (c.fn.exprs[root.site.key]?).map (·.type) then
+      let some fields := c.types.hosts[name]? | missing s!"missing host record '{name}'"
+      let some pos := fields.findIdx? (·.1 == t.text) | missing s!"missing host field '{t.text}'"
+      return .atom (.field (.deref (← word parent)) pos)
+    member c.types t parent
+  | .index parent site pos =>
+    let some (Surface.Ty.hostSlice _) := (c.fn.exprs[parent.site.key]?).map (·.type) | missing "requires a host slice"
+    let slice_ ← word (← eval c parent)
+    let index ← word (← eval c pos)
+    let item := Atom.element slice_ index
+    unless ← test (Test.present item) do leave site .guard .trap
+    return .atom item
   | .binary op lhs rhs =>
     let x ← eval c lhs
     if op.text == "&&" then
