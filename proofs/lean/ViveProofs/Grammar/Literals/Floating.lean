@@ -184,7 +184,7 @@ private theorem tail_digits (h : DigitTail false xs) : ∀ c ∈ xs, Digit false
   | digit d _ ih => exact List.forall_mem_cons.mpr ⟨.inl d,ih⟩
   | separated d _ ih => exact List.forall_mem_cons.mpr ⟨.inr rfl,List.forall_mem_cons.mpr ⟨.inl d,ih⟩⟩
 
-private theorem decimal_chars (h : Digits false xs) : ∀ c ∈ xs, Digit false c ∨ c = '_' := by
+theorem decimal_chars (h : Digits false xs) : ∀ c ∈ xs, Digit false c ∨ c = '_' := by
   cases xs with
   | nil => contradiction
   | cons _ _ => exact List.forall_mem_cons.mpr ⟨.inl h.1,tail_digits h.2⟩
@@ -224,7 +224,7 @@ theorem Floating.initial (h : Floating text) : ∃ c cs, text.toList = c :: cs �
   | nil => contradiction
   | cons _ _ => exact ⟨_,_,eq,d.1⟩
 
-private theorem Floating.mark (h : Floating text) : ∃ c ∈ text.toList, c = '.' ∨ c = 'e' ∨ c = 'E' := by
+theorem Floating.mark (h : Floating text) : ∃ c ∈ text.toList, c = '.' ∨ c = 'e' ∨ c = 'E' := by
   obtain ⟨_,_,eq,_,end_⟩ := h
   rw [eq]
   cases end_ with

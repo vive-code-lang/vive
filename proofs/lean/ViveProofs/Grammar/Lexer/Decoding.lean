@@ -128,7 +128,7 @@ theorem numeral_reader (t : Vive.Surface.Token) (cursor : Vive.Surface.Cursor) :
 /-- No longer prefix of this input can be decoded as an integer. -/
 theorem longest_decodable (h : Suffix s pos (c :: cs)) (first : Digit false c) :
     Recognized (fun xs => ∃ n, Lexical.Integer (String.mk xs) n)
-      (c :: cs) (word s mode pos (s.getUtf8Byte pos h.inside)) := by
+      (c :: cs) (word s false pos (s.getUtf8Byte pos h.inside)) := by
   have eq : (fun xs => ∃ n, Lexical.Integer (String.mk xs) n) = Numeral := by
     funext xs
     exact propext (numeral_iff (String.mk xs)).symm

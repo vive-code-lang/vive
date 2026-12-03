@@ -46,7 +46,7 @@ theorem Lexeme.not_eof : ¬Lexeme mode "<eof>".toList := by
   | name n =>
     have no : ¬Lexical.Initial '<' := by unfold Lexical.Initial; decide
     exact no n.1
-  | integer n => exact (by decide : ¬Digit false '<') n.first
+  | number n => exact (by decide : ¬Digit false '<') n.first
   | punctuation marks => cases marks
   | quoted _ q _ => exact (by decide : ¬Quote '<') q
 
