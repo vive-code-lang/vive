@@ -211,6 +211,17 @@ run_cmd
     Coverage.loadFile (tmp / "client.vive") (some "../../core/std/deque_into_iter.vive")
   let .client catalog := file.evidence | throwError "missing vendored catalog"
   discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program catalog "run")
+  -- The broader graph profile includes the private, unmarked step.
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program catalog "run" .owners)
+  let .ok (some (.value step)) := catalog "step" | throwError "missing original helper"
+  let .function fn := step.fn.decl.value | throwError "missing step definition"
+  let decl := {step.fn.decl with value := .function {fn with body := .statements #[]}}
+  let broken := Authored.value {step with fn := {step.fn with decl}}
+  let wrong := {catalog with bodies := catalog.bodies.insert "step" (Thunk.pure (.ok (some broken)))}
+  if (ViveProofs.Ownership.certifyWorkers file.program wrong "run" .owners).isOk then
+    throwError "accepted changed unmarked private helper"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program wrong "run")
+
   -- A successful iterator step copies a word from the provider's
   -- element reference and retires the reference before publication.
   let copy ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog "step")
