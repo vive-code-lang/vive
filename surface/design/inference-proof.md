@@ -126,8 +126,16 @@ identifies the original declaration at the end of the chain whose effect
 tokens reach the alias. This includes the distinction between omission
 and `!{}`. The function still calls its immediate target.
 
-The effect check takes the recorded calls and direct task flags as inputs.
-Worker capture, dispatch and scheduler progress have separate rules.
+The [annotation reader](../../proofs/lean/ViveProofs/Parser/Declarations/Effects.lean)
+accepts omission, `!{}` and `!{spawn}`, retaining the source location of
+the grant. [`statements_records`](../../proofs/lean/ViveProofs/Effects/Generation/Statements.lean)
+accounts for task scopes in both arms of a branch, all outcome arms, loop
+bodies and pattern failures. [`infer_finish`](../../proofs/lean/ViveProofs/Effects/Generation/Rows.lean)
+connects one generated body to its initial effect and call list. The effect
+is `spawn` exactly when the body contains a task scope. Each procedure
+target in the inferred site map belongs to the call list. The module
+checker specializes template calls before propagating effects through
+that list. Worker capture, dispatch and scheduler progress have separate rules.
 See the [recursive helper example](../tests/component/test_spawn_authority.py).
 
 ## Proof for one source body
