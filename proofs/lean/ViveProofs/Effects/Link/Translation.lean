@@ -35,7 +35,8 @@ theorem linked (ok : linkGraph g hasLibrary = .ok out) (unit : u ∈ g.modules)
     simp [rename,q,pure,Except.pure] at made
     cases made
     have direct : ¬forwarding fn := fun h => by have := (req fn shape h).1; simp [q] at this
-    exact ⟨_,_,place,by simp [outputName,q],rfl,Or.inl,shape,.self direct⟩
+    have raw : Renamed g u d fn := ⟨d,by simp [rename,q,pure,Except.pure],shape⟩
+    exact ⟨_,_,place,by simp [outputName,q],rfl,Or.inl,shape,.self direct raw⟩
   | true =>
     obtain ⟨pre,state,run,checked,eq⟩ := Forward.member ok q
     obtain ⟨r,made,place,req⟩ := collected run u unit d source

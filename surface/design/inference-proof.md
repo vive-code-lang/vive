@@ -240,6 +240,14 @@ the singleton `spawn` mask on a public task parent. `graph_parent`
 establishes its emitted return type using the same graph certificate.
 [Captured module names](../../proofs/lean/ViveProofs/Effects/Link/Graph.lean)
 
+The located group token also survives linking. At its original
+enclosing statement index, `source_location` gives the same enclosing
+site and group, with the scope body transformed by the exact module
+resolver. `Location.scopes` identifies every emitted scope with an
+original one. `source_workers` applies the checked worker policy
+at that location. [Body renaming](../../proofs/lean/ViveProofs/Effects/Link/Bodies.lean) ·
+[Scope locations](../../proofs/lean/ViveProofs/Scheduling/Workers/Location.lean)
+
 A forwarding declaration such as `pub run = lib.work();` inherits the
 target's result and effect annotation. [`Forward.collect_iff`](../../proofs/lean/ViveProofs/Effects/Memo.lean)
 proves the linker resolves all requests exactly when each has a finite
