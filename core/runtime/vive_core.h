@@ -2,6 +2,9 @@
 #define VIVE_CORE_H
 
 #include <stdbool.h>
+#ifndef __cplusplus
+#include <stdalign.h>
+#endif
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -54,8 +57,11 @@ static inline void vv_slot_state_dispose(vv_slot_state *state) {
     *state = empty;
 }
 
-#ifndef __cplusplus
-#include "allocation.h"
+#ifdef __cplusplus
+#define VV_RESTRICT __restrict
+#else
+#define VV_RESTRICT restrict
+#endif
 
 #ifdef __has_builtin
 #define VV_HAS_BUILTIN(op) __has_builtin(op)
@@ -95,15 +101,16 @@ typedef struct { uint64_t hi, lo; } vv_product_words;
 static inline vv_product_words vv_word_product(uint64_t a, uint64_t b) {
 #if defined(__SIZEOF_INT128__)
     const __uint128_t full = (__uint128_t)a * b;
-    return (vv_product_words){(uint64_t)(full >> 64), (uint64_t)full};
+    const vv_product_words result = {(uint64_t)(full >> 64), (uint64_t)full};
 #else
     const uint64_t al = (uint32_t)a, bl = (uint32_t)b;
     const uint64_t ah = a >> 32, bh = b >> 32;
     const uint64_t ll = al * bl, hl = ah * bl, lh = al * bh;
     const uint64_t carry = (ll >> 32) + (uint32_t)hl + (uint32_t)lh;
-    return (vv_product_words){ah * bh + (hl >> 32) + (lh >> 32) + (carry >> 32),
-                              (carry << 32) | (uint32_t)ll};
+    const vv_product_words result = {ah * bh + (hl >> 32) + (lh >> 32) + (carry >> 32),
+                                     (carry << 32) | (uint32_t)ll};
 #endif
+    return result;
 }
 
 static inline uint64_t vv_clz64(uint64_t word) {
@@ -178,6 +185,9 @@ static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
     return vv_select(x < y, y, x);
 }
 
+#ifndef __cplusplus
+#include "allocation.h"
+
 /* Untimed tests can supply allocators with the same signatures as libc. */
 /* Custom allocators retain their zero-allocation hook unless they explicitly
    supply an equivalent allocation attempt for a completely overwritten owner. */
@@ -216,6 +226,7 @@ typedef struct vv_owner {
     uint64_t bank, epoch;
 #endif
 } vv_owner;
+#endif
 
 /* Endpoint test shared by all projections of a signed-pitch window series.
    The member check and offset are separate so the footprint is loop invariant. */
@@ -243,7 +254,8 @@ typedef struct vv_addr_range {
    misses even a live object whose last byte is UINTPTR_MAX. */
 static inline bool vv_addr_range_open(vv_addr_range *range, const void *data, size_t len) {
     if (!len) {
-        *range = (vv_addr_range){ UINTPTR_MAX, 0 };
+        range->first = UINTPTR_MAX;
+        range->last = 0;
         return true;
     }
     range->first = (uintptr_t)data;
@@ -255,6 +267,7 @@ static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
     return a.first <= b.last && b.first <= a.last;
 }
 
+#ifndef __cplusplus
 /* Word spans use element counts internally and byte extents for host alias checks. */
 static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
     if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
@@ -274,6 +287,8 @@ static inline bool vv_word_span_required(const uint64_t *data, size_t count,
     *bytes = count * sizeof *data;
     return true;
 }
+
+#endif
 
 /* Each view is validated before a call runs. For nonempty valid ranges, the
    last byte of b is within [a, a + n + m - 1) exactly when they overlap.
@@ -376,6 +391,7 @@ static inline bool vv_loop_span(uint64_t count, uint64_t extent, uint64_t width,
 
 /* With width <= n <= 2*width, the two fixed-size transfers cover every byte.
    The source and destination are disjoint. Overlapping writes copy the same bytes. */
+#ifndef __cplusplus
 static inline void vv_copy_ends(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
     (memcpy)(dst, src, width);
     (memcpy)(dst + n - width, src + n - width, width);
