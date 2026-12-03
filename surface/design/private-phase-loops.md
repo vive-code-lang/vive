@@ -1,84 +1,23 @@
-# Checked private phase transitions in an iteration
+# Settle each writer according to its phase
 
-Candidate after S-OWNER-015; no new admission, syntax, runtime or proof. Keep
-[the current same-family gate](iteration-local-transitions.md) and its exact
-historical refusals separate from this prospective extension.
+A writer's type tells the caller what it can safely do next. Opening yields a `WriterClean`. Queuing bytes can return a `WriterDirty` or hand the clean writer back with an error. Flushing the dirty writer determines which terminal operation can settle it. Each iteration opens a fresh writer and settles the selected phase before continuing. [Implemented rule](../spec/SPEC.md#s-owner-016) · [Writer declarations and loop](../tests/resources/iteration-local-phases/sources.py) · [Qualified source corrections](../tests/resources/iteration-local-phases/source_corrections.py)
 
-The useful workload acquires a clean writer, queues bytes through split `Queued`
-exits, flushes through stored `WriteState`, then closes, discards or releases the
-selected clean/dirty/uncertain owner. Merely allowing more nominal declarations
-would leave the queue unsupported. Qualify the common transfer mechanism and
-both existing transports together; do not add operation-name exceptions.
+| Operation | Selected alternative | What the example does |
+| --- | --- | --- |
+| `queue(clean,a,b)` | `Err(returned,code)` | Close the returned clean writer and report the queue error. |
+| `queue(clean,a,b)` | `Ok(dirty)` | Pass the dirty writer to `flush_outcome`. |
+| `flush_outcome(dirty)` | `Cleaned(next)` | Close the clean writer. |
+| `flush_outcome(dirty)` | `DirtyLeft(next,cause)` | Discard the known unwritten suffix, then leave the loop if discard succeeds. |
+| `flush_outcome(dirty)` | `NoReceipt(next,cause)` | Release the uncertain writer. Replaying the offered bytes could write a prefix twice. |
 
 ## Keep source custody separate from frame transport
 
-The Source binding is taken once. A split provider can return the same physical
-input formal on one or both exits; `Provider.Prepare.bindOwned` permits this.
-The selected Source payload becomes responsible even though Core retains that
-place. In contrast, the stored-variant binder requires its incoming physical
-owner absent on both exits and returns a variant slot. A common eligibility fact
-must express **Source transfer plus per-arm owner provenance**, with the transport
-recorded separately. Requiring a consumed-both Core mask for every transition
-would exclude valid split providers.
-
-Build the fact from the actual prepared `Provider.CallPlan` and its checked
-Source signature. It should identify the active producer, original input
-nominal/position/mode, result nominal, transport, selected owner positions and
-physical mapping. Type-wide carrier existence, another producer, matching field
-layouts and callee-name lists cannot supply it. Existing lowering and Core frame
-admission remain authoritative for execution.
+Both calls take their Surface argument. `queue` maps alternatives to separate Core exits. On refusal the physical input place can remain occupied, and the client uses the new binding `returned`. `flush_outcome` consumes the input place and supplies one stored variant. Matching it opens the active fields. In both cases, follow the selected provider's checked mapping from exit to Surface binding. [Core fixture](../tests/resources/iteration-local-phases/provider-native.vive) · [Provider preparation](../../core/Vive/Surface/Provider/Prepare.lean)
 
 ## Nominals remain distinct
 
-No new family/group syntax or nominal equivalence has been selected. A finite
-eligibility map of private ordinary resources can replace the incidental single
-name only after qualification. Every declared resource keeps its own exact Source
-identity, finalizer key and provider origin. Each call must take the actual
-currently live nominal; each selected arm returns its declared nominal first,
-with at most one scalar tail. The current owner is finalized according to that
-selected type, never according to the consumed input's old type.
+A clean writer and an uncertain writer can share a Core representation. Their declared finalizers still differ. Consider a provider returning `NoReceipt(next,64)` where the code domain ends at 63. The caller tracks `next` as `WriterUncertain` before validating the code. The failed check releases the uncertain writer once and leaves the output untouched, even if release itself returns an error. The original dirty binding has already transferred. [Literal histories](../tests/resources/iteration-local-phases/CASES.json) · [Finalizer rule](../spec/SPEC.md#s-owner-001) · [Finalizer output cases](../tests/resources/finalizer-owned-results/CONTRACT.md)
 
-`Provider.resourceTypes` does not require an injective Source-to-Core map.
-Distinct Source phases can share a physical carrier. Their business meaning is
-an explicit provider/library contract; physical equality proves no phase
-conversion and supplies no new native theorem. Preserve existing wrong-origin,
-private/public closure and imported-owner refusal controls. Do not claim the
-compiler proves an arbitrary provider's runtime phase assertions.
+## What the writer study exercised
 
-Retain empty loop-entry custody, one nonretained original named take duty, scalar
-function boundaries, outermost bodies and explicit settlement before every
-ordinary edge. Header, nested-body, helper propagation, binding/construction,
-loan/pending, imported/public and carried-owner expansions remain separate.
-No scalar copy policy, default object model or calling convention changes.
-
-For this new phase profile, require each terminal's Source success and error
-payloads to be scalar, its original input absent on both physical exits and no
-owner-bearing exit output. Existing ordinary-finalizer validation consumes the
-input but does not by itself forbid a fresh owned output. Do not treat that
-older check as a no-produced-owner guarantee. Freeze a returning-owner terminal
-negative and establish its actual baseline before using the stricter eligibility
-fact; this prospective restriction does not rewrite S015's evidence.
-
-## Evidence before implementation
-
-Freeze count/while/unrolled Source and exact Core facade inputs first. Establish
-the actual old-tool baseline. Use fresh per-instance handle generations and
-phase/queued-byte state: the earlier writer observer accepts only one open and
-handle17, so it cannot establish repeatability. Observe at least two writers
-with distinct bytes and complete open/queue/flush/terminal events.
-
-The proposed eight contexts cover repeated success, queue Err0, DirtyLeft7,
-NoReceipt0, consuming release Err7, a later argument trap while Clean remains
-responsible, selected Code64 refinement cleaning Uncertain and zero iterations.
-Expected full publications, sentinels, phases, identities, byte sequences and
-selected finalizers must be authored independently before targets. These are
-prospective fake-provider histories, not filesystem durability or unknown-I/O
-resolution. A pure Reference fixture observes publication/model state separately
-from the native observer's callbacks.
-
-Qualify exact Source misuse/old-name/refinement and finalizer-origin cases,
-actual cyclic Core vacancy, Reference/native results and both call modes. Keep
-S015 split/other-producer receipts immutable; a newly admitted split profile
-needs an explicit adoption, not a rewritten old oracle. Use focused development
-checks; the next broader regression checkpoint must identify its own source
-revision. Binary size, speed and complete agent costs need separate measurements.
+The independent packet specified two writer identities and separate offered byte pairs, `[17,33]` and `[18,34]`. The subsequent native observer recorded each writer's queued bytes, writes and terminal calls. The reference provider checked returned values and outstanding owners. The recorded execution used corrected byte arithmetic and covered counted and unrolled loops. The while form reached Core admission. These are scripted I/O histories. [Frozen contract](../tests/resources/iteration-local-phases/CONTRACT.md) · [Qualification and failed attempts](../tests/resources/iteration-local-phases/QUALIFIED.md) · [Current component tests](../tests/component/test_iteration_local_phases.py) · [Original proposal](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/private-phase-loops.md)

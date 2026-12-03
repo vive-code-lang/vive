@@ -1,82 +1,23 @@
-# Public Source-only owning contracts
+# Share a resource contract across modules
 
-Status: bounded Source-only [S-MODULE-013](../spec/SPEC.md#s-module-013) implemented
-at `3ec7f7dd0`, after private [S-MODULE-012](../spec/SPEC.md#s-module-012).
-The public packet at `f8c9c8083` passes real Source → checked Core → Reference/native
-execution. The [private module packet](../tests/modules/private-owning-variants/CONTRACT.md)
-retains its own informed evidence; the public gate does not relabel it.
+A module can publish a resource type and the operations that clients may perform on it. The defining module binds the provider and declares the resource's finalizer. Importing clients use the same nominal type and choose what to do on each ordinary outcome. This lets several clients share a resource protocol while making different decisions about retry and cleanup. [Module rule](../spec/SPEC.md#s-module-013) · [Writer contract and clients](../tests/modules/public-owning-contracts/sources.py)
 
-Purpose: reuse a resource family's explicit domains, owner types, finalizers,
-phase outcomes and operations while independent clients keep their own policy.
-This differs from S-MODULE-012, which hides the whole policy behind scalar APIs.
+## What crosses the module boundary?
 
-Build on existing public opaque resource modules (S-MODULE-005), exact named
-variant binding and existing Source-only API flags. Initially retain one private
-Core provider, one consumed owner per call, one owner plus at most one scalar per
-owning arm, scalar other arms, no nested sums/Results/records/pending/loans or new
-native owning ABI. Preserve qualified Source identities and explicit finalizers.
+In the box example, the library exports `Box`, `open` and `close`. An importing module names them through the alias `b`. The value returned by `b.open` still has the type declared by the library. Its terminal is the `close` selected by that declaration. Every type exposed through a public signature must itself be public, including the payloads of a named alternative. [Library declarations](../tests/modules/composition/boxes.vive) · [Importing client](../tests/modules/composition/entry.vive)
 
-The implemented owner-origin check follows resource payloads through a named
-outcome, including a zero-input factory's result. Same-module public resource
-visibility and exact private finalizers are checked before binding. The earlier
-private-only gate protected this previously unreachable path; its refusal is
-historical evidence, not an exploitable old public API. Incoming owning-sum
-parameters and broader inferred/forwarded carrier returns remain separate
-profiles, with explicit refusals rather than implicit convention inference.
+```vive
+pub resource Box using close;
+pub open(value:Value)->Result[Box,Done] = create_box;
+pub close(take box:Box)->Result[Done,Done] = release_box;
+```
 
-Independent controls frozen before their respective execution:
-- An operation binds its own module's declared public resources and owning sum.
-- An outside client cannot bind a no-owner-input factory returning that sum,
-  even when the Core carrier matches and the private Source prototype is typed.
-- An outside client cannot bind an operation consuming an imported owner.
-- A public sum cannot expose a private resource or numeric refinement.
-- A public resource requires its exact checked consuming finalizer.
-- Private finalizers cannot be directly invoked by the importing source, but
-  compiler-generated trap cleanup must resolve them in their defining module.
-- Equal physical resources with distinct Source policies remain distinct.
-- Different clients use the same contract with explicitly different retry,
-  discard and error-precedence policy; no normal-exit settlement is inferred.
-- Stored owning results move once, match exhaustively and settle selected owners.
-- Source API/context includes required public type closure, access and Source-only
-  classification; no native export or edit/provider authority follows from it.
-- Provider/body edits with the same API invalidate original/staged authority.
-
-Reuse prior writer histories only with attribution. Add a discriminating new
-policy/client and ownership-authority controls; retain old CloseErr7 and same-score
-native effect faults. Run Source/Core/Reference/native including actual file
-bytes/events and false-output sentinels. Full source and complete task costs
-charge the shared contract/provider, context, query, teaching, repair and failures.
-Give a strong factored Core control the same reuse; no repeated-client or minimum2x
-claim from one tiny wrapper. Update paired specs and VC-003/005/007/012 before any
-admission change. No new spelling, backend or object model is selected here.
-
-Start from the [current plan](../PLAN.md) and [corrected review](../../docs/research/fable-second-review.md). Preserve every general resource profile, including SSH; the writer is a bounded control, not the definition of resource management.
+The client can transfer a box through public helpers. Provider bindings that produce or consume it belong to its defining module. This applies even to a factory with zero owning inputs, because the owner appears in its result. A matching Core layout alone gives another module no authority to bind a new factory. At a native boundary, check the selected export ABI separately. A public Surface wrapper can settle its owners internally and return a copyable result to the host. [Authority cases](../tests/modules/public-owning-contracts/authority.py) · [Export rules](../spec/SPEC.md#vc-013)
 
 ## Execution checkpoint
 
-The [public receiver](../tests/modules/public-owning-contracts/check.py) at
-`f8c9c8083` passes all149 expected commands (147 zero and two missing-grant
-refusals). Original six writer histories plus three separate cleanup controls
-produce18 Reference/36 native observations; six reused same-score replay faults
-are detected. A later CloseErr7 holdout adds2 Reference/4 scripted-native score
-observations only. These are informed reuse, not new independent physical cases.
-
-The [second client policy](../tests/modules/public-owning-contracts/POLICY.md)
-adds one independent policy over the retained DirtyLeft7 stimulus. It discards
-rather than retries:2 Reference/4 native observations match literal2650112,
-actual file `[17]`, discarded suffix `[33]` and zero retries. This demonstrates
-that a shared ownership contract does not force a shared settlement policy.
-Both explicit emitters preserve existing Core grants and selected cleanup.
-
-Next qualify complete normal edit/build transactions and matched whole-task
-costs against equally factored Core. The targeted original/staged provider-body
-freshness probes remain a narrower gate. General incoming/returned carriers,
-expression arms and inferred settlement require their own contracts and tests;
-no current cost, minimum2x, native-refinement or broader resource guarantee follows.
+The writer study demonstrates two client policies after a partial write. The provider receives bytes `[17,33]`, writes `17` and returns `DirtyLeft` with code 7 and the pending suffix `[33]`. One client retries. The other takes the returned dirty writer and discards the suffix. Its native trace records one discard, zero retries and a file containing `[17]`. The shared type forces both clients to settle the returned owner, while their code determines which operation does so. [Two client policies](../tests/modules/public-owning-contracts/POLICY.md) · [Qualification](../tests/modules/public-owning-contracts/QUALIFIED.json)
 
 ## Direct returned stored outcomes
 
-[S-MODULE-014](../tests/modules/public-owning-returns/CONTRACT.md) now admits
-one exact checked provider call through a typed one-owner helper. Its bounded
-standalone gate preserves selected-owner cleanup and explicit caller policy;
-this does not admit general carrier constructors or incoming owning sums.
+A helper can return the provider's owning result for the caller to match. A second helper can forward that result through another visible Surface function. The original private-module fixture keeps the resource policy behind a scalar interface. Choose a public owning signature when the caller needs to decide how to settle the active alternative. [Private policy fixture](../tests/modules/private-owning-variants/CONTRACT.md) · [Provider return](../tests/modules/public-owning-returns/CONTRACT.md) · [Forwarding a Surface call](public-envelope-call-returns.md) · [Original design](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/owning-module-contracts.md)

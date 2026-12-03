@@ -1,44 +1,34 @@
-# Named scalar outcomes around iteration-local acquisition
+# Report both read and cleanup failures
 
-S-OWNER-014 / paired Draft266-contract278 implements this bounded Source
-composition after #446. Accept a known named sum as enclosing output when every field in
-every arm is scalar. Keep existing scalar and Result[scalar,scalar] outputs. Use
-actual declared alternatives, not !linear/general copyable: records, nested sums,
-Resultrecord, owning/host/loan/view payloads require separate shape/ABI gates.
+A read and its cleanup can both fail. The [reader loop](iteration-local-owners.md) returns the read error in that case. To let the caller inspect both codes, give the enclosing function a named result with a two-field alternative. The program still closes each acquired reader before it leaves the iteration. [Report source](../tests/resources/iteration-local-outcomes/sources.py) · [Ownership rule](../spec/SPEC.md#s-owner-014)
 
-The narrow blocker is Ownership.Check.iterationMatchAcquire?'s scalarResult
-predicate. TypeEnv.alternatives/width, Aggregate.tagged and ordinary publish already
-transport named scalar outcomes; no new Core operation/calling convention is
-selected. All #446 body position, exact provider/mode/type, one private family,
-empty tuple, no incoming/carried duties and explicit settlement checks remain.
-Keep helper/header/using/stored/nested/imported/public-count exclusions unchanged.
+```vive
+pub sum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }
+```
 
-The [independent packet](../tests/resources/iteration-local-outcomes/CONTRACT.md)
-freezes six contexts: all five Report tags, simultaneous read6+consuming close7,
-and a primary trap retaining all output sentinels despite consuming cleanup7.
-Complete actors/scripts from #446 are reused where stated; the combined failure
-context is additive. Native count/unrolled representatives exercise the existing
-three-word named-outcome frame with guarded three-output host, while Source/Core
-also covers while. Compare each word, not packed scores or tags alone. Explicit
-Both publication is authored application policy; no default error replacement or
-implicit cleanup policy is introduced.
+On a read failure, `code` holds the read error and `h` is still live. This match consumes `h` on either exit of `close_reader`. Both branches can therefore return immediately.
 
-Keep old refusal JSON/receipts and #446's original Report-refusal expectations
-historical; qualify exact legacy source through a separate additive gate. Wider
-Clean/Dirty/Uncertain loops remain planned because they require phase-family,
-selected match and multiple nominal permissions plus fresh-writer traces. This
-output composition supplies none of that authority. No novelty, proof, token,
-performance or whole-task gain is established; the minimum whole-task gate stays
-open. Future integration uses Conventional Commits.
+```vive
+match close_reader(h) {
+    Ok(_) => { return Read(code); }
+    Err(cause) => { return Both(code,cause); }
+}
+```
+
+## What the caller receives
+
+The native value wrapper stores the zero-based tag, then the payload words in declaration order. The widest arm, `Both`, has two fields, so every report uses three words. The wrapper zeroes the unused second field for the other arms. [Value transport](../spec/SPEC.md#s-record-006) · [Literal cases](../tests/resources/iteration-local-outcomes/CASES.json)
+
+| Reader history | Surface result | Native words |
+| --- | --- | --- |
+| Three reads sum to 6 | `Ok(6)` | `[0,6,0]` |
+| Read fails, close succeeds | `Read(6)` | `[1,6,0]` |
+| Read succeeds, close fails | `Cleanup(7)` | `[2,7,0]` |
+| Read and close fail | `Both(6,7)` | `[3,6,7]` |
+| Open fails | `Open(5)` | `[4,5,0]` |
+
+The wrapper reports successful publication for all five rows. In the sixth case a domain check traps while the handle is live. Cleanup consumes the reader and returns code 7, the wrapper returns false, and all three caller words keep their initial values.
 
 ## Development checkpoint
 
-The implementation extends only the enclosing output predicate: scalar and
-scalar-Result remain eligible; a named output requires a real canonical sum
-whose every arm field is scalar. It grants no record, nested-outcome, host or
-owning output. Existing body/family/custody rules and lowering are unchanged.
-Tools bd085 build0; corrected79 focused0 at d125; representative three-word
-runtime at ee5bd passes148 expected statuses,24 Reference/48native. Corrected
-full2874 passes at d127. [Retained evidence](../../docs/research/results/iteration-local-outcomes-linux-20261117.json)
-preserves first malformed-negative and stale R3-refusal failures with separate
-test-only corrections, exact source adoption and native scope limits.
+The historical study reused five reader histories and added the simultaneous failure. Its reference and native runs cover counted and unrolled loops. The while form was checked through Core admission. The component tests also exercise nested outcomes and record payloads. [Study contract](../tests/resources/iteration-local-outcomes/CONTRACT.md) · [Qualification and corrections](../../docs/research/results/iteration-local-outcomes-linux-20261117.json) · [Component tests](../tests/component/test_iteration_local_outcomes.py) · [Original design](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/iteration-local-outcomes.md)

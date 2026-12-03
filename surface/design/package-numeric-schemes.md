@@ -1,6 +1,28 @@
 # Numeric definitions across package artifacts
 
-A package can export a pure, self-contained Source definition with one
+Use a package archive when a client needs to specialize a public numeric
+scheme after the producer's source tree is no longer available. The archive
+carries the definition and the identity of its declaring module. The
+consumer checks a concrete instance for each caller domain.
+[Archive rule](../spec/SPEC.md#s-infer-005) · [Importing from source](public-numeric-schemes.md)
+
+## Inspect the producer contract
+
+After [building the tools](../../core/README.md#try-it), run this query from
+the repository root.
+
+```sh
+./vive package contract surface/tests/inference/package-numeric-schemes/library --entry extrema.maximum
+```
+
+In the `extrema.maximum` row, `frame.checking` reads `per-closed-instance`.
+Both parameters and the result have type `T`. The body compares and returns
+its inputs, so the `numeric` field has `unsigned: false` and both bounds are
+`null`. A body that returns a literal may impose a bound. [Library source](../tests/inference/package-numeric-schemes/library/source.vive) · [Interpreting numeric requirements](#checking-the-open-body)
+
+## What crosses the package boundary
+
+A package can export a pure, self-contained source definition with one
 numeric binder. Each value parameter and the result use that binder or
 intrinsic `Bool`. A binder named `Bool` still means a numeric domain.
 A transported definition cannot call helpers, import a provider, or use an
@@ -13,16 +35,15 @@ when optional optimization summaries and concrete body publication are disabled.
 The package can carry several definitions. Each one is parsed and checked
 again when a consumer reads it from an archive.
 
-Downstream wrappers demand ordinary fully resolved instances for their own
-nominal domains. Instances need consumer package identity in physical names and
-must be emitted in actual local source units. Their declaring scheme identity
-remains canonical. Separately packed consumers must link without duplicate
-instance symbols. Original schemes have no direct native entry.
+The consumer compiles each requested instance into a local source unit.
+The worker name includes the consumer's package identity so that separately
+packed clients can link their own instances without symbol collisions.
+The declaring scheme keeps its original identity. Use a concrete wrapper
+as the native entry.
 
-Existing module semantic dependency observations include required definition
-bytes. A body-only max/min change must invalidate demanded instances while
-preserving its public header; optional summaries never substitute for this
-freshness dependency. Reuse the incumbent cache identity mechanism.
+The consumer tracks the required definition as an input. If a producer
+changes the comparison in `maximum` to compute the minimum, the header
+stays identical but dependent instances must be rebuilt.
 
 ## Checking the open body
 
