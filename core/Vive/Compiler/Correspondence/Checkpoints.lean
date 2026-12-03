@@ -60,11 +60,13 @@ structure Points (valid : Checkpoint → Prop) (past : Nat → Slots → List Ev
   ordered : ∀ p q, valid p → valid q → p.live pc → q.live pc → p.first ≤ q.first →
     (seen p.first).events <+: (seen q.first).events
 
-private theorem Points.advance {i j : Nat} {before after : Visit} {step} {past}
+def replacement (seen : Nat → Visit) (index : Nat) (after : Visit) := fun k => if k = index then after else seen k
+
+theorem Points.extend {i j : Nat} {before after : Visit} {step} {past}
     (prev : Points (fun p => p.Valid width step) past i before seen)
     (size : before.slots.size = width) (edge : step i before.slots j after.slots)
     (at_ : past j after.slots after.events) (le : before.events <+: after.events) :
-    ∃ next, Points (fun p => p.Valid width step) past j after next := by
+    Points (fun p => p.Valid width step) past j after (replacement seen j after) := by
   let next := fun k => if k = j then after else seen k
   have one : ∀ p : Checkpoint, p.Valid width step → p.live j → Observed p j after (next p.first) past := by
     intro p valid live
@@ -77,7 +79,8 @@ private theorem Points.advance {i j : Nat} {before after : Visit} {step} {past}
       obtain ⟨run,pre,held⟩ := prev.at_ p valid earlier
       rw [show next p.first = seen p.first by simp [next,hit]]
       exact ⟨run,pre.trans le,eq.trans held⟩
-  refine ⟨next,one,?_⟩
+  change Points _ _ _ _ next
+  refine ⟨one,?_⟩
   intro p q hp hq lp lq order
   by_cases hit : q.first = j
   · rw [show next q.first = after by simp [next,hit]]
@@ -91,25 +94,31 @@ private theorem Points.advance {i j : Nat} {before after : Visit} {step} {past}
 /-- Simultaneous lexical observations for the actual event sequence.
     The witnesses are its ordered prefixes, independent of any choice
     of operands to query afterwards. -/
-theorem History.points (h : History g d fetch extra policy initial i slots log) :
+theorem History.pointsHere (h : History g d fetch extra policy initial i slots log) :
     ∃ seen, Points (fun p => p.Valid initial.size (Edge g d fetch extra policy))
-      (History g d fetch extra policy initial) i ⟨slots,log⟩ seen := by
+      (History g d fetch extra policy initial) i ⟨slots,log⟩ seen ∧ seen i = ⟨slots,log⟩ := by
   induction h with
   | start =>
-    refine ⟨fun _ => ⟨initial,[]⟩,?_,by simp⟩
+    refine ⟨fun _ => ⟨initial,[]⟩,⟨?_,by simp⟩,rfl⟩
     intro p _ live
     unfold Observed
     rw [Nat.eq_zero_of_le_zero live.1]
     exact ⟨.start,by simp,rfl⟩
   | jump prior hit ih =>
-    obtain ⟨s,spec⟩ := ih
-    exact spec.advance prior.size (.jump hit) (.jump prior hit) (by simp)
+    obtain ⟨s,spec,_⟩ := ih
+    exact ⟨_,spec.extend prior.size (.jump hit) (.jump prior hit) (by simp),by simp [replacement]⟩
   | act prior hit op ih =>
-    obtain ⟨s,spec⟩ := ih
-    exact spec.advance prior.size (.act hit op) (.act prior hit op) (List.prefix_append ..)
+    obtain ⟨s,spec,_⟩ := ih
+    exact ⟨_,spec.extend prior.size (.act hit op) (.act prior hit op) (List.prefix_append ..),by simp [replacement]⟩
   | localTransfer prior allowed op ih =>
-    obtain ⟨s,spec⟩ := ih
-    exact spec.advance prior.size (.insert allowed op) (.localTransfer prior allowed op) (List.prefix_append ..)
+    obtain ⟨s,spec,_⟩ := ih
+    exact ⟨_,spec.extend prior.size (.insert allowed op) (.localTransfer prior allowed op) (List.prefix_append ..),by simp [replacement]⟩
+
+theorem History.points (h : History g d fetch extra policy initial i slots log) :
+    ∃ seen, Points (fun p => p.Valid initial.size (Edge g d fetch extra policy))
+      (History g d fetch extra policy initial) i ⟨slots,log⟩ seen := by
+  obtain ⟨seen,spec,_⟩ := h.pointsHere
+  exact ⟨seen,spec⟩
 
 def Checkpoint.join (a b : Checkpoint) : Checkpoint :=
   ⟨a.first,b.last,fun i => if i ≤ a.last then a.value i else b.value i⟩
