@@ -140,16 +140,22 @@ theorem published {get : DescribeMember} (s : Snapshot)
     exact ⟨row,mem,marked good⟩
   · exact fun row hit => ⟨_,List.mem_map.mpr ⟨row,hit,rfl⟩,marked good⟩
 
+structure ImageRows (s : Snapshot) (lib : Admission.Imports) (image : Vive.Compiler.Package.Unit) : Prop where
+  records : image.records = s.checked.records.filter ((Std.HashSet.ofList (image.headers.filterMap (·.file))).contains ·.origin)
+  slices : image.slices = s.slices
+  residents : image.residents = s.checked.residentEdits.filter (fun (n,_) => (lib.residents.lookup n).isNone)
+  methods : image.methods = publishMethods s.checked.methods lib.methods
+
 /-- The producer's members and their contracts arise from the same
     successful call of the ordinary checker on the supplied declarations. -/
-theorem admitted (ran : admit identity modules deps previous origins hidden refine_ edits = .ok product) :
+theorem admitted_image (ran : admit identity modules deps previous origins hidden refine_ edits = .ok product) :
     ∃ combined source headers imported_ s graph,
       coalesce deps = .ok combined ∧
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
       checkPackage (admissionProgram source.program origins edits) imported_
         (packageMemo identity (.ofList previous) refine_) Snapshot.mk = .ok s ∧
-      Published s graph [combined] hidden product.image.members := by
+      Published s graph [combined] hidden product.image.members ∧ ImageRows s imported_ product.image := by
   obtain ⟨combined,merged,more⟩ := Result.bind_ok ran
   obtain ⟨⟨source,headers⟩,parsed,more⟩ := Result.bind_ok more
   obtain ⟨lib,imports,more⟩ := Result.bind_ok more
@@ -160,7 +166,18 @@ theorem admitted (ran : admit identity modules deps previous origins hidden refi
   obtain ⟨_,_,done⟩ := Result.bind_ok more
   cases done
   obtain ⟨graph,rows⟩ := published s describes (hidden := hidden)
-  exact ⟨combined,source,headers,lib,s,graph,merged,parsed,rfl,imports,safe,rows⟩
+  exact ⟨combined,source,headers,lib,s,graph,merged,parsed,rfl,imports,safe,rows,rfl,rfl,rfl,rfl⟩
+
+theorem admitted (ran : admit identity modules deps previous origins hidden refine_ edits = .ok product) :
+    ∃ combined source headers imported_ s graph,
+      coalesce deps = .ok combined ∧
+      Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
+      product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
+      checkPackage (admissionProgram source.program origins edits) imported_
+        (packageMemo identity (.ofList previous) refine_) Snapshot.mk = .ok s ∧
+      Published s graph [combined] hidden product.image.members := by
+  obtain ⟨c,v,hs,lib,s,g,merged,parsed,headers,imported_,checked,rows,_⟩ := admitted_image ran
+  exact ⟨c,v,hs,lib,s,g,merged,parsed,headers,imported_,checked,rows⟩
 
 def offered (hidden : Std.HashSet String) (row : Admission.Row) :=
   markBody (hidden.contains row.member.signature.name) row.member.checked

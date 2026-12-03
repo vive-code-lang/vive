@@ -28,7 +28,7 @@ def question? (past : List Action) (f : Frame) : Op → Option Question
     return .fits (← locate? f i).source (← word? f a) (← word? f z)
   | .divmod _ _ _ d => do return .cmp .eq (← word? f d) 0
   | .releaseEmpty i => do return .empty (← locate? f i).source
-  | op => (demand? f op).map (.admit past)
+  | op => (demand? f op).map (.admit past) <|> Mutation.query? f op
 private def action? (f : Frame) (ok : Bool) : Op → Option Action
   | .drop i => (f.slot i).map .drop
   | .releaseEmpty i => (locate? f i).map (fun t => .free t.source)

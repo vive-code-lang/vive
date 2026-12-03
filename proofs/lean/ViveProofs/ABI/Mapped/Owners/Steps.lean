@@ -47,7 +47,10 @@ theorem matched (valid : Native.MappedC.Owners.Valid schema w tbl)
     exact .active ⟨at_,size,c.path.next path,held,c.regions,c.paired,c.balance.atNext after_.1,by rw [after_.2]; trivial⟩
   | allocate h =>
     rw [get] at needed
-    exact allocate c src get h (needed _ rfl h.2.1)
+    exact allocate c src get h (needed _ rfl)
+  | fromWords h =>
+    rw [get] at needed
+    exact fromWords c src get h needed
   | store h => exact store c src get h
   | load h by_ => exact load c src get h by_
   | checked h => exact checked c src get h

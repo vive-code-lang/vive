@@ -72,8 +72,10 @@ theorem sliced (ok : ExclusiveSlices.lower p hs es name keep = .ok (out,workers,
     have extras := selectedEdits install scope edit
     cases Except.ok.inj ok
     refine Inventory.append.mpr ⟨?_,inputs⟩
+    refine optionalHead _ _ _ ?_ ?_
+    · exact Adapter.issued (.fixed rfl rfl) (.intrinsic .bufferRepeat)
     apply package _ name
-    exact ops _ _ _ _ extras ⟨.fixed rfl rfl,.exchange⟩ ⟨.fixed rfl rfl,.swap⟩
+    exact ops _ _ _ _ extras ⟨.fixed rfl rfl,.intrinsic .exchange⟩ ⟨.fixed rfl rfl,.intrinsic .swap⟩
   · cases Except.ok.inj ok
     exact Inventory.refl _
 

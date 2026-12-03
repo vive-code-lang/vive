@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Interface
+import Vive.Surface.Package.Resolve
 import ViveProofs.Text.UTF8
 
-/-! The physical package key is a triple of UTF-8 strings. A byte
+/-! The physical package key is a sequence of UTF-8 strings. A byte
     contributes two hexadecimal digits, and each component starts
     after an underscore outside the digit alphabet. -/
 namespace ViveProofs.Effects.Package
-open Vive.Surface.Package (memberName)
+open Vive.Surface.Package (physicalName memberName unitSymbol Interface)
 
 private def digit (n : Nat) := Char.ofNat "0123456789abcdef".toUTF8[n]!.toNat
 private def high (b : UInt8) := digit (b.toNat / 16)
@@ -28,13 +28,23 @@ private theorem add_eq (s text : String) : (add s text).toList = s.toList ++ '_'
   rw [add,←Array.foldl_toList,writes]
   simp [String.push,component]
 
+def segments (parts : List String) : List Char := parts.flatMap (fun p => '_' :: component p)
+
+private theorem materialized (parts : List String) (seed : String) :
+    (parts.foldl add seed).toList = seed.toList ++ segments parts := by
+  induction parts generalizing seed with
+  | nil => simp [segments]
+  | cons x xs ih => rw [List.foldl_cons,ih,add_eq]; simp [segments]
+
+theorem physical_parts (parts : List String) : (physicalName parts).toList = "mixed".toList ++ segments parts := by
+  have eq : physicalName parts = parts.foldl add "mixed" := by
+    simp [physicalName,add,put,high,low,digit,Id.run]
+    rfl
+  rw [eq,materialized]
+
 theorem member_parts (pkg mod name : String) :
     (memberName pkg mod name).toList = "mixed_".toList ++ (component pkg ++ '_' :: (component mod ++ '_' :: component name)) := by
-  have eq : memberName pkg mod name = add (add (add "mixed" pkg) mod) name := by
-    simp [memberName,add,put,high,low,digit,Id.run]
-    rfl
-  rw [eq,add_eq,add_eq,add_eq]
-  simp [List.append_assoc]
+  rw [memberName,physical_parts]; simp [segments]
 
 private theorem flat_length {α β : Type} (xs : List α) (f : α → List β) (nonempty : ∀ x, (f x).length > 0) :
     xs.length ≤ (xs.flatMap f).length := by
@@ -93,20 +103,43 @@ theorem component_inj (h : component x = component y) : x = y := by
   have eq : x.toUTF8 = y.toUTF8 := congrArg ByteArray.mk (Array.toList_inj.mp (bytes h))
   simpa using congrArg String.fromUTF8? eq
 
-private theorem peel (eq : component a ++ '_' :: xs = component b ++ '_' :: ys) : a = b ∧ xs = ys := by
-  have index := congrArg (List.idxOf '_') eq
-  simp [List.idxOf_append,separator] at index
-  obtain ⟨same,rest⟩ := List.append_inj eq index
-  exact ⟨component_inj same,(List.cons.inj rest).2⟩
+theorem segment_char (mem : c ∈ segments parts) : c = '_' ∨ c ∈ "0123456789abcdef".toList := by
+  obtain ⟨_,_,char⟩ := List.mem_flatMap.mp mem
+  exact (List.mem_cons.mp char).imp_right encoded_digit
 
-theorem member_name_iff : memberName p m n = memberName p' m' n' ↔ p = p' ∧ m = m' ∧ n = n' := by
+private theorem next (part : String) (rest : List String) :
+    (component part ++ segments rest).idxOf '_' = (component part).length := by
+  cases rest <;> simp [List.idxOf_append,separator,segments,List.idxOf_eq_length]
+
+private theorem decode {xs ys : List String} (same : segments xs = segments ys) : xs = ys := by
+  induction xs generalizing ys with
+  | nil => cases ys <;> first | rfl | cases same
+  | cons a xs ih =>
+    cases ys with
+    | nil => cases same
+    | cons b ys =>
+      have eq : component a ++ segments xs = component b ++ segments ys := (List.cons.inj same).2
+      have size := congrArg (List.idxOf '_') eq
+      rw [next,next] at size
+      obtain ⟨head,tail⟩ := List.append_inj eq size
+      rw [component_inj head,ih tail]
+
+theorem physical_name_iff : physicalName xs = physicalName ys ↔ xs = ys := by
   constructor
   · intro same
     have eq := congrArg String.toList same
-    rw [member_parts,member_parts] at eq
-    obtain ⟨pkg,rest⟩ := peel (List.append_cancel_left eq)
-    obtain ⟨mod,tail⟩ := peel rest
-    exact ⟨pkg,mod,component_inj tail⟩
-  · rintro ⟨rfl,rfl,rfl⟩; rfl
+    rw [physical_parts,physical_parts] at eq
+    exact decode (List.append_cancel_left eq)
+  · rintro rfl; rfl
+
+theorem member_name_iff : memberName p m n = memberName p' m' n' ↔ p = p' ∧ m = m' ∧ n = n' := by
+  simp [memberName,physical_name_iff]
+
+theorem unit_symbol_iff (m v : Interface) :
+    unitSymbol m path n = unitSymbol v path' n' ↔ m.package = v.package ∧ m.name = v.name ∧ path = path' ∧ n = n' := by
+  simp [unitSymbol,physical_name_iff]
+
+theorem unit_symbol_apart (m : Interface) (file label pkg mod name) : unitSymbol m file label ≠ memberName pkg mod name := by
+  simp [unitSymbol,memberName,physical_name_iff]
 
 end ViveProofs.Effects.Package

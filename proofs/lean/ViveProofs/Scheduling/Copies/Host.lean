@@ -32,7 +32,7 @@ private theorem delivered {a : Scheduler.Activation} (loc : a.frame.proc ∈ cop
     | exact .waiting mapped prep target (by simpa [b.header] using native) send
     | exact .returned mapped prep target (by simpa [b.header] using native) send
 
-private theorem gate_eq {a : Scheduler.Activation} (loc : a.frame.proc ∈ copies.procs) : gate (b.leaf a) = gate a := by
+theorem gate_eq {a : Scheduler.Activation} (loc : a.frame.proc ∈ copies.procs) : gate (b.leaf a) = gate a := by
   unfold gate leaf frame
   dsimp only
   rw [b.code _ loc]

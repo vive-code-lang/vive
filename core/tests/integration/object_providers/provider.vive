@@ -27,3 +27,10 @@ close:
   drop other
   return err
 end
+
+extern c noescape adjust(edit p:Window, edit tick:word, accept:word) -> sample:word = adjust_window
+
+fn advance(edit p:Window, accept:word) -> out:word
+  tick = 4
+  invoke adjust p tick accept sample ?
+  return tick + sample

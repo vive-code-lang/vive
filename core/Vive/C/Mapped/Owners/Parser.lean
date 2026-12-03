@@ -27,6 +27,8 @@ private def word (vs : Vars) (ts : Tokens) : Option (Arg × Tokens) := do
 private def index (vs : Vars) (ts : Tokens) : Option (Nat × Arg × Tokens) := do
   let (i,.symbol "[" :: ts) ← part vs "data" ts | none
   guard (vs.type? i == some .owner)
+  if let some (n,.symbol "]" :: tail) := Vive.C.Owners.Allocation.offset ts then
+    return (i,.lit (n.eval (2^64-1)).toUInt64,tail)
   let (a,.symbol "]" :: ts) ← word vs ts | none
   return (i,a,ts)
 
@@ -45,12 +47,36 @@ private def destination (v : Nat) (x : Arg) (check_ : Option (Nat × Arg × Stri
   | none => some none
   | some (w,y,fail) => if v == w && x == y then some (some fail) else none
 
+private def items (vs : Vars) : Nat → Tokens → Option (List Arg × Tokens)
+  | k+1,ts => do
+    let (x,ts) ← word vs ts
+    match ts with
+    | .symbol "}" :: rest => return ([x],rest)
+    | .symbol "," :: tail =>
+      let (xs,rest) ← items vs k tail
+      return (x :: xs,rest)
+    | _ => none
+  | 0,_ => none
+
+private def initial (vs : Vars) : Tokens → Option (List Arg × Tokens)
+  | .name "NULL" :: ts => some ([],ts)
+  | ts => do
+    let ts ← Scalar.Header.consume "(const uint64_t[]){" ts
+    items vs ts.length ts
+
 def operation (vs : Vars) : Tokens → Option (Operation × Tokens)
   | ts@(.name "if" :: .symbol "(" :: .symbol "!" :: .symbol "(" :: .name "vv_owner_overwrite" ::
       .symbol "(" :: .symbol "&" :: .name dest :: _) => do
     let idx ← vs.id? (.name dest)
     let (b,rest) ← Vive.C.Owners.Allocation.parsePrefix dest "" ts
     return (.allocate ⟨.overwrite,b.stores⟩ idx (.lit b.words.toUInt64) b.granted b.refused,rest)
+  | .name "if" :: .symbol "(" :: .name "vv_owner_from" :: .symbol "(" :: .symbol "&" :: tail => do
+    let (v,.symbol "," :: tail) ← slot vs tail | none
+    let (xs,.symbol "," :: .number n :: .symbol ")" :: .symbol ")" :: ts) ← initial vs tail | none
+    guard (n = xs.length ∧ n < 2^63)
+    let (y,ts) ← Scalar.Parser.jump ts
+    let (no,ts) ← Scalar.Parser.jump ts
+    return (.fromWords v xs y no,ts)
   | .name "if" :: .symbol "(" :: .name fn :: .symbol "(" :: .symbol "&" :: tail => do
     let kind ← flavor fn
     let (v,.symbol "," :: tail) ← slot vs tail | none

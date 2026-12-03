@@ -108,7 +108,7 @@ private def publishPlan (output : String) (plan : LinkPlan) : IO Json := do
         if let some (.linked w) := body.decl.nativeLeaf then calls := calls.insert w.symbol
       units := units.push <| Json.mkObj [
         ("symbol",toJson r.symbol), ("root",toJson r.roots.head!.1), ("host",toJson r.host),
-        ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("state",toJson r.stateType),
+        ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
         ("calls",toJson calls.toList.mergeSort)]
     return units
   return (toJson {plan with units := []}).setObjVal! "units" (.arr units)

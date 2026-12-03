@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.Constructors
-import ViveProofs.Wire.Decimal
+import ViveProofs.Text.Fields
 
 /-! Every physical storage type has EBNF derivations for the
     compact source and the canonical rendering, including dotted
@@ -57,14 +57,10 @@ theorem source_type (rules : Supplies g constructors) (num : Numbers g) (input :
       obtain ⟨_,_,inc⟩ := children.left (x := x) (by simp [single])
       exact dotted_type rules inc
 
-private theorem natural (n : Nat) : Text.Natural (toString n) n := by
-  have d : Wire.Numeral n (toString n).toList := (Wire.decimal_iff (.ofNat n) _).mpr rfl
-  exact (Text.toNat_iff _).mp d.parse
-
 private theorem integer_bound (n : Int) : Text.Signed (toString n) n := by
   cases n with
-  | ofNat n => exact .plain (natural n)
-  | negSucc n => exact .minus (natural (n+1))
+  | ofNat n => exact .plain (Text.Fields.natural n)
+  | negSucc n => exact .minus (Text.Fields.natural (n+1))
 
 private theorem domain (rules : Supplies g constructors) (num : Numbers g) (d : IntDomain) :
     Packed g storageType d.spelling := by
@@ -78,7 +74,7 @@ theorem rendered_type (rules : Supplies g constructors) (num : Numbers g) (input
   apply input.induct (P := fun _ t => Packed g storageType t.render)
   · intro s elem size n t _ _ _ child
     rw [TypeExpr.render]
-    exact array_type rules child (natural n)
+    exact array_type rules child (Text.Fields.natural n)
   · intro s args d _ _
     rw [TypeExpr.render]
     exact domain rules num d

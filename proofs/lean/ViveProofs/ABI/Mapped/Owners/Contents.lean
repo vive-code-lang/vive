@@ -73,6 +73,9 @@ theorem fresh (mode : Setup) (id n : Nat) :
         simp [Vive.C.Mapped.Owners.fresh,lt,hit,zero]
     · simp [Vive.C.Mapped.Owners.fresh,lt]
 
+theorem copied (data : Array UInt64) : (Contents.bare .zeroed data.size).Supplied (data.map some) data :=
+  ⟨by simp [Contents.bare],rfl,by simp⟩
+
 theorem updated (old : plan.Supplied data words) (lt : i < plan.count) (word : UInt64) :
     (plan.store i).Supplied (data.set! i (some word)) (words.set! i word) := by
   have left : i < data.size := old.physical ▸ lt

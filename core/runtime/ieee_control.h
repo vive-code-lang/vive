@@ -8,26 +8,20 @@
 #if defined(__x86_64__)
 #include <xmmintrin.h>
 typedef struct { unsigned mxcsr; uint16_t cw; } vv_ieee_control;
+static inline uint16_t vv_ieee_cw(void) {
+    /* Jump past any FWAIT added by strict FP compilation. A foreign
+       caller can have an x87 exception pending and unmasked. */
+    uint16_t cw;
+    __asm__ goto("fnstcw %0\n\tjmp %l[read]" : "=m"(cw) : : : read);
+read:
+    return cw;
+}
 static inline vv_ieee_control vv_ieee_save(void) {
-    vv_ieee_control c;
-    c.mxcsr = _mm_getcsr();
-    __asm__ volatile("fnstcw %0" : "=m"(c.cw));
+    vv_ieee_control c = {_mm_getcsr(), vv_ieee_cw()};
     return c;
 }
 static inline bool vv_ieee_x87(uint16_t mask) {
-    /* Clang may append FWAIT to strict inline assembly. Branch out of the
-       no-wait read before that instruction if an x87 exception is unmasked. */
-    uint16_t cw;
-    uint16_t bits;
-    __asm__ goto("fnstcw %[cw]\n\t"
-                 "mov{w %[cw],%[bits]| %[bits],%[cw]}\n\t"
-                 "and{w %[mask],%[bits]| %[bits],%[mask]}\n\t"
-                 "cmp{w $0x003f,%[bits]| %[bits],0x003f}\n\t"
-                 "jne %l[refused]"
-                 : [cw] "=m"(cw), [bits] "=&r"(bits) : [mask] "ir"(mask) : "cc" : refused);
-    return true;
-refused:
-    return false;
+    return (vv_ieee_cw() & mask) == 0x003f;
 }
 static inline bool vv_ieee_admitted(void) {
     return (_mm_getcsr() & 0xffc0u) == 0x1f80u && vv_ieee_x87(0x0c3f);
@@ -38,12 +32,17 @@ static inline bool vv_ieee_ambient_lanes(void) {
     return (_mm_getcsr() & 0x1f80u) == 0x1f80u && vv_ieee_x87(0x003f);
 }
 static inline void vv_ieee_restore(vv_ieee_control c) {
-    unsigned flags = _mm_getcsr() & 0x3fu;
-    _mm_setcsr((c.mxcsr & ~0x3fu) | flags);
-    /* A foreign callee can return with an exception pending and unmasked.
-       FNSTENV masks it without clearing its sticky flag before FLDCW. */
+    unsigned now = _mm_getcsr();
+    if ((now ^ c.mxcsr) & ~0x3fu)
+        _mm_setcsr((c.mxcsr & ~0x3fu) | (now & 0x3fu));
+    if (vv_ieee_cw() == c.cw) return;
+    /* FNSTENV masks pending exceptions and preserves their sticky flags.
+       A callback can return to unmasked controls. Do not wait after FLDCW. */
     unsigned char environment[28];
-    __asm__ volatile("fnstenv %0\n\tfldcw %1" : "=&m"(environment) : "m"(c.cw) : "memory");
+    __asm__ goto("fnstenv %0\n\tfldcw %1\n\tjmp %l[done]"
+                 : "=&m"(environment) : "m"(c.cw) : "memory" : done);
+done:
+    return;
 }
 /* A speculative group can raise sticky flags before choosing scalar replay. */
 typedef unsigned vv_ieee_status;

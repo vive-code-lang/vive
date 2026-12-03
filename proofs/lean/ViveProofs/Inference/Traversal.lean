@@ -76,34 +76,46 @@ theorem pairs_sequence [LawfulMonad m] (act : α → β → m Unit) (xs : Array 
   change (forIn xs (toStream ys) (step act) >>= fun _ => pure ()) = _
   rw [← Array.forIn_toList, each, remaining_all]
 
+variable {M : Type u → Type v} [Monad M]
+
+def foldPairsM (act : δ → α → β → M δ) (init : δ) (xs : Array α) (ys : Array β) : M δ := do
+  let mut out := init
+  for a in xs, b in ys do out ← act out a b
+  return out
+
+private def pairStep (act : δ → α → β → M δ) (x : α) (z : MProd (Subarray β) δ) :
+    M (ForInStep (MProd (Subarray β) δ)) :=
+  match Stream.next? z.1 with
+  | none => pure (.done z)
+  | some (y, rest) => act z.2 x y >>= fun v => pure PUnit.unit >>= fun _ => pure (.yield ⟨rest, v⟩)
+
+theorem foldPairsM_eq [LawfulMonad M] (act : δ → α → β → M δ) (init : δ) (xs : Array α) (ys : Array β) :
+    foldPairsM act init xs ys = (xs.toList.zip ys.toList).foldlM (fun z p => act z p.1 p.2) init := by
+  have each (items : List α) (s : Subarray β) (v : δ) :
+      (forIn items (MProd.mk s v) (pairStep act) >>= fun p => pure p.2) =
+        (items.zip (remaining s)).foldlM (fun z p => act z p.1 p.2) v := by
+    induction items generalizing s v with
+    | nil => simp
+    | cons x xs ih =>
+      rw [List.forIn_cons]
+      cases found : Stream.next? s with
+      | none => simp [pairStep, found, remaining_end s found]
+      | some p =>
+        obtain ⟨y, rest⟩ := p
+        rw [remaining_next s found]
+        simp only [pairStep, found, List.zip_cons_cons, List.foldlM_cons, bind_assoc, pure_bind, ih]
+  change (forIn xs (MProd.mk (toStream ys) init) (pairStep act) >>= fun p => pure p.2) = _
+  rw [← Array.forIn_toList, each, remaining_all]
+
 def foldPairs (act : δ → α → β → δ) (init : δ) (xs : Array α) (ys : Array β) : δ := Id.run do
   let mut out := init
   for a in xs, b in ys do out := act out a b
   return out
 
-private def pairStep (act : δ → α → β → δ) (x : α) (z : MProd (Subarray β) δ) :
-    Id (ForInStep (MProd (Subarray β) δ)) :=
-  match Stream.next? z.1 with
-  | none => .done z
-  | some (y, rest) => .yield ⟨rest, act z.2 x y⟩
-
 theorem foldPairs_eq (act : δ → α → β → δ) (init : δ) (xs : Array α) (ys : Array β) :
     foldPairs act init xs ys = (xs.toList.zip ys.toList).foldl (fun z p => act z p.1 p.2) init := by
-  have each (items : List α) (s : Subarray β) (v : δ) :
-      (forIn items (MProd.mk s v) (pairStep act)).run.2 =
-        (items.zip (remaining s)).foldl (fun z p => act z p.1 p.2) v := by
-    induction items generalizing s v with
-    | nil => rfl
-    | cons x xs ih =>
-      rw [List.forIn_cons]
-      cases found : Stream.next? s with
-      | none => simp [pairStep, found, remaining_end s found, Id.run]
-      | some p =>
-        obtain ⟨y, rest⟩ := p
-        rw [remaining_next s found]
-        simp only [pairStep, found, List.zip_cons_cons, List.foldl_cons]
-        exact ih rest (act v x y)
-  change (forIn xs (MProd.mk (toStream ys) init) (pairStep act)).run.2 = _
-  rw [← Array.forIn_toList, each, remaining_all]
+  change (foldPairsM (M := Id) act init xs ys).run = _
+  rw [foldPairsM_eq]
+  simp
 
 end ViveProofs.Inference.Traversal

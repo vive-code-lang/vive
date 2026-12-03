@@ -31,7 +31,7 @@ def Synchronized (e : Export input name req issued_) (policy : RunPolicy) (alloc
     (space : Space) (fuel : Nat) :=
   compatibleCall policy alloc space e.product.unit.definitions e.wrapper.call.target (e.wrapper.cells heap) fuel
 
-theorem policy_synchronized : Synchronized e policy (policyAllocator policy) heap space fuel := controlled
+theorem policy_synchronized (fits : Realizable policy) : Synchronized e policy (policyAllocator policy) heap space fuel := controlled fits
 
 theorem selected (im : Image e) : im.worker.worker.root.proc = im.host.proc :=
   Option.some.inj ((Inventory.contains im.worker.worker.selected).1.symm.trans (Prepared.checked im.made).resolved)

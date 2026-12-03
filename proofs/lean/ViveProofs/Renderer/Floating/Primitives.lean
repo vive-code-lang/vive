@@ -69,7 +69,7 @@ theorem same_step (h : Agrees w a b) : w.step a addr s = w.step b addr s := by
   | none => rfl
   | some block =>
     cases block with
-    | ret | control | call => rfl
+    | ret | control | call | compound => rfl
     | transfer f =>
       have eq : f.exec a addr s.store = f.exec b addr s.store := by
         simp only [Fragment.exec, same_formula h site]

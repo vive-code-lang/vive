@@ -19,9 +19,14 @@ def maxSize := Expr.literal .u64 (2^64-1)
 def tooLarge := Expr.binary .gt words (.binary .div maxSize width)
 def request (f : Flavor) : Request := ⟨f,n,width⟩
 def failed := Expr.andAlso words (.unary .logicalNot data)
+def index := Expr.cast .u64 (var "offset")
 def acquire : Acquire := ⟨tooLarge,words,overwritten,request .overwrite,request .zeroed,failed,n⟩
+def count := var "count"
+def sizeRefusal := Expr.binary .gt count (.binary .div maxSize width)
+def bytes := Expr.binary .mul count width
+def supply : Supply := ⟨count,sizeRefusal,bytes,.unary .logicalNot data,count⟩
 def release := [Action.receipt,.free,.clearPointer,.clearLength]
-def library (observe : Bool) : Library := ⟨acquire,false,true,observe,release⟩
+def library (observe : Bool) : Library := ⟨index,supply,Copying.expected,acquire,false,true,observe,release⟩
 
 end Expected
 

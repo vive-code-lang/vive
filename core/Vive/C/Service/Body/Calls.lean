@@ -1,0 +1,109 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Service.Body.Scalars
+
+/-!
+# Actual addresses in a service call
+
+Pointer parameters use the caller's cell. Value parameters and locals
+have fresh automatic storage. A bank vector is separate from the
+data arguments, so exchanges operate on the addressed rows. Returns
+discard the automatic range of a completed activation when it is at
+the end of the store. Other live threads keep stable addresses.
+-/
+namespace Vive.C.Service.Body
+open Mapped.Body (CType)
+
+inductive Passing where
+  | address (ty : CType) (at_ : Nat)
+  | value (x : Datum)
+
+def Actual.pass (a : Active) : Actual → Option Passing
+  | .reference i => do return .address (← a.frame.vars.type? i) (← a.frame.at? i)
+  | .read i => do return .value (← get a.world a.frame i)
+  | .value x => do return .value (.word (← eval a.frame a.world x))
+
+def Banks.pass (frame : Frame) : Banks → Option (Option (List Nat))
+  | .none => some Option.none
+  | .tail i => do
+    guard (i ≤ frame.banks.length)
+    return some (frame.banks.drop i)
+  | .vector xs => do return some (← xs.mapM fun i => frame.banks[i]?)
+
+private def referenced : Passing → Option Nat
+  | .address _ i => some i
+  | .value _ => none
+
+def Definitions.bindArgs (defs : Definitions) (name : String) (w : World) (args : List Passing)
+    (rows : Option (List Nat)) (reserved : Option UInt64) (seen : Local) : Option Active := do
+  let fn ← find? defs name
+  guard (fn.proc.params.length == args.length && fn.banked == rows.isSome)
+  guard (decide (args.filterMap referenced).Nodup)
+  let mut refs : Std.HashMap Nat Nat := {}
+  let mut cells := w.cells
+  for (formal,x) in fn.proc.params.zip args do
+    match x with
+    | .address ty address =>
+      guard (formal.pointer && formal.ty == ty && address < w.cells.size)
+      refs := refs.insert formal.slot address
+    | .value v =>
+      guard (!formal.pointer && v.hasType formal.ty)
+      refs := refs.insert formal.slot cells.size
+      cells := cells.push (some v)
+  for x in fn.proc.locals do
+    refs := refs.insert x.slot cells.size
+    cells := cells.push ((fn.literals.lookup x.slot).map Datum.bytes)
+  let banks := (rows.getD []).take args.length
+  guard (!fn.banked || (banks.length == args.length && banks.all (· < w.rows.size)))
+  let base := reserved.getD w.nextBank
+  let (fresh,after_) := Vive.C.Service.Banks.enter [] fn.privateRows base
+  let nextBank := if reserved.isSome then w.nextBank else after_
+  let bankIds := banks ++ List.range' w.rows.size fn.privateRows
+  let frame := Frame.mk fn fn.proc.entry refs bankIds w.cells.size cells.size w.rows.size
+  let life := w.life ++ Array.replicate (cells.size-w.cells.size) w.serial
+  let serial := if w.cells.size == cells.size then w.serial else w.serial+1
+  return {frame,seen,world := {w with cells,life,serial,rows := w.rows ++ fresh.toArray,nextBank}}
+
+/-- Resolve a child's actuals without pushing the current continuation.
+A fork may supply the first identity from an already reserved pair. -/
+def Definitions.enter (defs : Definitions) (caller : Active) (site : Call) (reserved : Option UInt64)
+    (seen : Local) : Option Active := do
+  let args ← site.args.mapM (Actual.pass caller)
+  let banks ← site.rows.pass caller.frame
+  defs.bindArgs site.symbol caller.world args banks reserved seen
+
+def invoke (defs : Definitions) (caller : Active) (site : Call) : Option Status := do
+  let callee ← defs.enter caller site none caller.seen
+  let saved := Caller.mk caller.frame site caller.seen
+  return .active {callee with callers := saved::caller.callers}
+
+private def publicType : InitialSlot → CType
+  | .word _ => .word
+  | .owner => .owner
+
+def Definitions.start (defs : Definitions) (input : Inputs) : Option Active := do
+  let args ← input.call.slots.mapM fun i => do return Passing.address (publicType (← input.slots[i]?)) i
+  defs.bindArgs input.call.symbol (setup input) args input.call.banks none {}
+
+def Frame.close (f : Frame) (w : World) : World :=
+  let cells := if f.endCell == w.cells.size then w.cells.extract 0 f.base else w.cells
+  let rows := if f.rowBase+f.fn.privateRows == w.rows.size then w.rows.extract 0 f.rowBase else w.rows
+  let life := if f.endCell == w.cells.size then w.life.extract 0 f.base else
+    (List.range' f.base (f.endCell-f.base)).foldl (fun ls i => ls.set! i 0) w.life
+  {w with cells,rows,life}
+
+def Call.target (site : Call) (code : Int) : String :=
+  if code = 0 then site.no else if code < 0 then site.fault.getD site.yes else site.yes
+
+def Function.convert (fn : Function) (code : Int) := if fn.signed || code == 0 then code else 1
+
+private def leave (code : Int) (seen : Local) (w : World) : List Caller → Status
+  | [] => .returned code seen w
+  | k::ks =>
+    let tls := if k.site.restoreFIFO then k.seen else seen
+    if k.site.tail then leave (k.frame.fn.convert code) tls (k.frame.close w) ks else
+      .active {frame := {k.frame with next := k.site.target code},seen := tls,world := w,callers := ks}
+
+def ret (a : Active) (code : Int) : Status :=
+  leave (a.frame.fn.convert code) a.seen (a.frame.close a.world) a.callers
+
+end Vive.C.Service.Body

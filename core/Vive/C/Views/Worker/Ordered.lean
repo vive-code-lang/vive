@@ -31,9 +31,12 @@ def constant : Tokens → Option (UInt64 × Tokens)
     if k < UInt64.size then some (k.toUInt64,rest) else none
   | _ => none
 
-def interval (tokens : Tokens) : Option (Expr × UInt64 × UInt64 × Tokens) := do
-  let .symbol "{" :: .name "uint64_t" :: .name "laps" :: .symbol ";" ::
-    .name "if" :: .symbol "(" :: .symbol "(" :: .name "laps" :: .symbol "=" :: ts := tokens | none
+def start : Tokens → Option Tokens
+  | .symbol "{" :: .name "uint64_t" :: .name "laps" :: .symbol ";" :: .name "if" :: .symbol "(" :: ts => some ts
+  | _ => none
+
+def limits (tokens : Tokens) : Option (Expr × UInt64 × UInt64 × Tokens) := do
+  let .symbol "(" :: .name "laps" :: .symbol "=" :: ts := tokens | none
   let (count,.symbol "," :: .name "true" :: .symbol ")" :: .symbol "&&" ::
     .name "laps" :: .symbol ">=" :: rest) ← Scalar.Parser.expression {} ts | none
   let (lo,rest) ← constant rest
@@ -41,6 +44,8 @@ def interval (tokens : Tokens) : Option (Expr × UInt64 × UInt64 × Tokens) := 
     | .symbol "&&" :: .name "laps" :: .symbol "<=" :: rest => constant rest
     | rest => some (UInt64.size.pred.toUInt64,rest)
   return (count,lo,hi,rest)
+
+def interval (tokens : Tokens) := (start tokens).bind limits
 
 private def closing : Nat → Tokens → Option Tokens
   | _,[] => none

@@ -44,8 +44,7 @@ theorem direct_location (h : KeySources.Direct name w) (site : Position w loc) :
 private theorem attached {o : Admission.Origin} (input : o.Produces p concrete excluded g) (b : Build g root)
     (src : OriginSite b.check.image.program.procs loc) : Point p g root loc := by
   cases src with
-  | exchange => exact .source .exchange
-  | swap => exact .source .swap
+  | intrinsic op => exact .source (.intrinsic op)
   | original q mem pos =>
     cases producer input b.check.built mem with
     | copy kept => exact .source (by simpa using kept.site pos)

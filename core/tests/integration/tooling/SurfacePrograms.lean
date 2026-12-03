@@ -320,6 +320,9 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
+  for extra in ["out = 1","/*"] do
+    let source := "fn probe() -> out:word = 0\n  " ++ extra
+    if (Source.parse source).isOk then throw (IO.userError s!"discarded '{extra}' after an inline body")
   let family := "codes Kind
   Red
 end

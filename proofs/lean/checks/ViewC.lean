@@ -12,6 +12,9 @@ private def request (value : Bool) : Request :=
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
   unless (Vive.C.Scalar.Ordered.Span.inspect? header).isSome do throwError "unresolved strided span helper"
+  unless (Vive.C.Scalar.Ordered.Trips.inspect? header).isSome do throwError "unresolved trip count helper"
+  let skips := header.replace "if (distance % step)" "if (distance / step)"
+  if (Vive.C.Scalar.Ordered.Trips.inspect? skips).isSome then throwError "accepted a skipped endpoint"
   let reversed := header.replace "(down ? first : extent - first - width)" "(down ? extent - first - width : first)"
   if (Vive.C.Scalar.Ordered.Span.inspect? reversed).isSome then throwError "accepted reversed span directions"
   for big in [false,true] do
@@ -164,6 +167,17 @@ run_cmd
   let alias := test.replace "result1" "result0"
   let product := { e.product with unit := { e.product.unit with definitions := [e.header.text.replace test alias] } }
   if (Native.ViewC.inspect e.original "vive_bytes" false product).isOk then throwError "accepted missing alias check"
+
+  -- Versioned fills can use memset after proving the full extent.
+  -- An unsuccessful fast-path guard resumes the original stores.
+  let fills ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
+  let cfg := request false
+  let fill ← IO.ofExcept (ViveProofs.Renderer.Views.inspect cfg fills "fill" (profile:=some true))
+  let wrong := fill.product.unit.definitions.map fun text =>
+    (text.replace "if (a3 <= UINT8_MAX) {" "if (UINT64_C(0) <= UINT8_MAX) {").replace "(int)a3, bytes" "(int)UINT64_C(0), bytes"
+  let changed := {fill.product.unit with definitions := wrong}
+  if (Native.ViewC.Group.readGroup fill.graph "fill" fill.header.wrapper.target changed).isOk then
+    throwError "accepted a bulk fill whose byte differs from the ordinary store"
 
   -- The index and right-hand side of ordered both edit the input.
   -- window passes a mutable child starting inside that allocation.

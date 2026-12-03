@@ -54,6 +54,11 @@ def Worker.read (lib : Inventory files) (name : String) (types : List Ty) (r : R
   | .error err => .error err
   | .ok q => (r.certify q).map (Worker.mk q h)
 
+def Worker.both {I : Bool → Type} (f : (b : Bool) → Result (I b)) : Result ((b : Bool) → I b) := do
+  let left ← f false
+  let right ← f true
+  return fun | false => left | true => right
+
 def Worker.runs (w : Worker lib name types r) (x : Call) :=
   x.runs w.certificate.selected.graph w.certificate.selected.proc (w.certificate.proof.cost.bound x.units)
 theorem Worker.executes (w : Worker lib name types r) (x : r.Input) : w.runs (r.spec x) := w.certificate.proof.executes x

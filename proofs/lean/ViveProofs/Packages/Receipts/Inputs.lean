@@ -13,8 +13,8 @@ def packed (l : Placement) (n : String) := Body.pack (source l n)
 
 def contact (l : Placement) (n : String) := ((l.facts.read n).body,(l.facts.read n).effects)
 
-def substituted (l : Placement) (n : String) :=
-  let (q,imports) := Optimizer.ImportBody.atCalls l.workers.graph (source l n)
+def substituted (l : Placement) (o : RecipeOptions) (root n : String) :=
+  let (q,imports) := Optimizer.ImportBody.atCalls l.workers.graph (source l n) (o.external (source l root).decl.origin)
   (Body.pack q,imports)
 
 structure Context (l r : Placement) : Prop where
@@ -33,9 +33,10 @@ structure Inputs (l r : Placement) (u : UnitReads) : Prop where
 structure Optimization (l r : Placement) (o : RecipeOptions) (root : String) (u : UnitReads) : Prop where
   localMode : o.optimize → l.localImports root = r.localImports root
   copies : ∀ n, n ∈ u.bodies ∨ n ∈ u.boundaries →
-    (WorkerRecipe.copies l o root).contains n = (WorkerRecipe.copies r o root).contains n
+    (!(WorkerRecipe.copies l o root).contains n || o.external l.workers.byName[root]!.decl.origin l.workers.byName[n]!) =
+      (!(WorkerRecipe.copies r o root).contains n || o.external r.workers.byName[root]!.decl.origin r.workers.byName[n]!)
   inspected : WorkerRecipe.examined l o root = WorkerRecipe.examined r o root
-  calls : o.inlineCalls → ∀ n ∈ u.bodies, substituted l n = substituted r n
+  calls : o.inlineCalls → ∀ n ∈ u.bodies, substituted l o root n = substituted r o root n
 
 variable {l r : Placement} {o : RecipeOptions} {u : UnitReads} {root n : String} {a b : CheckedProc}
 
@@ -79,14 +80,14 @@ theorem Context.includes (h : Context l r) : recordsFor l.workers.graph types = 
   unfold recordsFor
   rw [Native.reachableTypes_congr h.records,h.records]
 
-private def observed (l : Placement) (o : RecipeOptions) (n : String) :=
-  let (q,imports) := Contents.included l o (source l n)
+private def observed (l : Placement) (o : RecipeOptions) (root n : String) :=
+  let (q,imports) := Contents.included l o root (source l n)
   (Body.pack q,imports)
 
 theorem Optimization.opened (op : Optimization l r o root u) (same : Inputs l r u) (seen : n ∈ u.bodies) :
-    Body.pack (Contents.localBody l o n) = Body.pack (Contents.localBody r o n) ∧
-      (Contents.included l o (source l n)).2 = (Contents.included r o (source r n)).2 := by
-  have eq : observed l o n = observed r o n := by
+    Body.pack (Contents.localBody l o root n) = Body.pack (Contents.localBody r o root n) ∧
+      (Contents.included l o root (source l n)).2 = (Contents.included r o root (source r n)).2 := by
+  have eq : observed l o root n = observed r o root n := by
     unfold observed Contents.included
     by_cases run : o.optimize && o.debugDirs?.isNone
     · simp only [run,↓reduceIte]
@@ -107,19 +108,19 @@ def hidden (l : Placement) (o : RecipeOptions) (root n : String) : Part :=
   ⟨n,(l.facts.read n).body,[],some (l.facts.read n).effects,.signature (watch l o root n)⟩
 
 def localRow (l : Placement) (o : RecipeOptions) (root n : String) : Part :=
-  let q := Contents.localBody l o n
-  let imports := (Contents.included l o (source l n)).2
+  let q := Contents.localBody l o root n
+  let imports := (Contents.included l o root (source l n)).2
   ⟨n,Body.pack q,l.dependencies q,supplied o (Body.pack q) (source l n).decl.args.length,
     .definition (n != root && l.boundaries.contains n) imports⟩
 
 theorem shape : WorkerRecipe.part l o root n =
-    if n != root && l.boundaries.contains n && !(WorkerRecipe.copies l o root).contains n then
+    if n != root && l.boundaries.contains n && (!(WorkerRecipe.copies l o root).contains n || o.external l.workers.byName[root]!.decl.origin l.workers.byName[n]!) then
       hidden l o root n else localRow l o root n := by
   unfold WorkerRecipe.part Placement.part
   dsimp only
   split <;> rfl
 
-theorem cut_iff : (n != root && l.boundaries.contains n && !(WorkerRecipe.copies l o root).contains n) ↔
+theorem cut_iff : (n != root && l.boundaries.contains n && (!(WorkerRecipe.copies l o root).contains n || o.external l.workers.byName[root]!.decl.origin l.workers.byName[n]!)) ↔
     WorkerRecipe.Cut l o root n := by simp [WorkerRecipe.Cut,Contents.Cut,Std.HashSet.mem_iff_contains,and_assoc]
 
 private theorem present (h : ¬WorkerRecipe.Cut l o root n) : Contents.Read (WorkerRecipe.part l o root n) n := by
@@ -153,8 +154,8 @@ theorem inspected (cert : WorkerRecipe.Certificate l o root v u order) (site : W
     simp only [cut_iff,open_,↓reduceIte]
     have ⟨body,calls⟩ := op.opened inputs mem
     have formals := declaration (inputs.bodies n mem)
-    have name : (Contents.localBody l o n).decl.name ∈ keys l u := by
-      rw [(BodyGrants.localBody _ _ _).name]; exact keys_body mem
+    have name : (Contents.localBody l o root n).decl.name ∈ keys l u := by
+      rw [(BodyGrants.localBody _ _ _ _).name]; exact keys_body mem
     unfold localRow
     simp only [inputs.callees context body name,formals,body,calls,boundary]
 

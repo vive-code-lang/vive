@@ -6,26 +6,29 @@ namespace Vive.Core.Native.Object
 
 open Vive.C (Statement go)
 
-/-- Pair each initialized member with its byte address. Skip padding and
-    omit array traversals when the element requires no work. -/
+private def move (load : Bool) (addr field : String) : String :=
+  let ptr := s!"&({field})"
+  let (dst,src) := if load then (ptr,addr) else (addr,ptr)
+  s!"memcpy({dst}, {src}, sizeof({field}));"
+
+/-- Load each array as a block into a private snapshot. Stores must
+    preserve destination padding, so they visit each scalar member. -/
 private partial def members (scalar : Ty → String → String → String) (shape : ObjectShape)
-    (bytes value : String) (depth : Nat := 0) : String :=
+    (bytes value : String) (loadArrays := false) (depth : Nat := 0) : String :=
   match shape with
   | .scalar t => scalar t bytes value
   | .array n elem =>
+    if loadArrays then move true bytes value else
     let i := s!"i{depth}"
-    let item := members scalar elem s!"{bytes} + {i} * {elem.layout.size}" s!"{value}.data[{i}]" (depth + 1)
+    let item := members scalar elem s!"{bytes} + {i} * {elem.layout.size}" s!"{value}.data[{i}]" loadArrays (depth + 1)
     if item.isEmpty then "" else s!"for (size_t {i} = 0; {i} < {n}; ++{i}) " ++ "{ " ++ item ++ " }"
   | .product _ fields =>
     let actions := (fields.zip shape.layout.offsets).zipIdx.map fun ((field,off),i) =>
-      members scalar field s!"{bytes} + {off}" s!"{value}.f{i}" depth
+      members scalar field s!"{bytes} + {off}" s!"{value}.f{i}" loadArrays depth
     String.intercalate " " (actions.filter (!·.isEmpty))
 
 private def transfer (load : Bool) (shape : ObjectShape) (bytes value : String) : String :=
-  members (fun _ addr field =>
-    let ptr := s!"&({field})"
-    let (dst,src) := if load then (ptr,addr) else (addr,ptr)
-    s!"memcpy({dst}, {src}, sizeof({field}));") shape bytes value
+  members (fun _ => move load) shape bytes value load
 
 /-- A projection checks restricted siblings without copying unrelated fields.
     Scalar memcpy also permits storage with byte effective type. -/
@@ -38,6 +41,13 @@ private def inspect (e : Emitter) (shape : ObjectShape) (start : String) : Strin
 
 private def validate (tests : String) (invalid : Statement) : Statement :=
   if tests.isEmpty then "" else "{ bool valid = true; " ++ tests ++ " " ++ invalid ++ "} "
+
+private def privateSnapshot (e : Emitter) (dst : Nat) (index : Arg) : Bool :=
+  dst >= e.argumentCount && !e.fieldHomes.contains dst &&
+    (e.sharedInputs.lookup dst).isNone && !e.recordFields.any (fun p => (p.field? dst).isSome) &&
+    match index with
+    | .lit _ => true
+    | .reg i => !(e.fieldHomes[i]?.any (·.1 == dst))
 
 def render (e : Emitter) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Statement := do
   let r := e.place
@@ -63,15 +73,23 @@ def render (e : Emitter) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Stateme
       r dst ++ " = VV_LITERAL(" ++ target ++ "){" ++ start ++ s!" + {field.offset}, {field.count}" ++ "}; " ++ go yes
   | .read dst src index shape =>
     let ty := e.layout.ctype (← e.typeAt dst)
-    let start := s!"{r src}.data + {a index} * sizeof(value)"
+    let bounds := reject s!"{a index} >= {r src}.len"
     let tests := checks shape "value" "valid = false;" (raw := true)
-    -- Separate scalar loads let the native compiler discard unused fields.
+    -- Separate field loads let the native compiler discard unused fields.
+    let byField := (shape matches .product _ (_ :: _)) && tests.isEmpty
+    -- A private snapshot can receive all members directly after the index
+    -- check, unless one of the writes could change the index itself.
+    if byField && privateSnapshot e dst index then
+      let start := s!"{r src}.data + {a index} * sizeof({ty})"
+      let copy := transfer true shape start "(*value)"
+      return bounds ++ "{ " ++ ty ++ " *value = &" ++ r dst ++ "; " ++ copy ++ " } " ++ go yes
+    let start := s!"{r src}.data + {a index} * sizeof(value)"
     let flat := match shape with
       | .product _ fields => !fields.isEmpty && fields.all (· matches .scalar _)
       | _ => false
     let copy := if flat && tests.isEmpty then transfer true shape start "value" ++ " "
       else s!"memcpy(&value, {start}, sizeof(value)); "
-    return reject s!"{a index} >= {r src}.len" ++ "{ " ++ ty ++ " value; " ++ copy ++
+    return bounds ++ "{ " ++ ty ++ " value; " ++ copy ++
       validate (String.intercalate " " tests) (reject "!valid") ++ r dst ++ " = value; } " ++ go yes
   | .write dst index src shape =>
     let ty := e.layout.ctype (← e.typeAt src)

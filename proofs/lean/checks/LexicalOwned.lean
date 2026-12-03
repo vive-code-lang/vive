@@ -55,6 +55,7 @@ run_cmd do
   let heap := "../../core/bench/algorithms/heap.vive"
   let repeated := "temporary-words/slot-budget/peer/"
   let countResource := "../../surface/authoring/count-resource/control.vive"
+  let four := dir ++ "resources/stack-four/library.vive"
   let quiet := "resources/stack-four/controls/count-single-owner.vive"
   let counted := "collections/counted/candidate.vive"
   let vector := "inference/private-resource-view-results/candidate/application.vive"
@@ -73,7 +74,9 @@ run_cmd do
       ("iteration/function-count-owner-limit/fences/count-two-owner-candidate.vive",heap,"run"),
       ("libraries/variant-results/owners.vive",dir ++ "libraries/variant-results/provider.vive","receive"),
       ("resources/count-iteration/additional/nested/candidate.vive",countResource,"scan_nested"),
-      (quiet,dir ++ "resources/stack-four/library.vive","probe"),
+      (quiet,four,"probe"),
+      ("resources/count-four/program.vive",four,"run"),
+      ("resources/count-four/scopes/program.vive",four,"run"),
       (counted,"../../core/std/owned_vector.vive","run"),
       ("host-ordering/captured/candidate.vive",ordering,"run"),
       (vector,vectorLib,"is_empty"),
@@ -121,3 +124,69 @@ run_cmd do
       if n == name then {before with width := before.width + 1} else before}
     if (Lexical.Owned.Exact.verify wrong local_.graph).isOk then
       throwError "accepted an extra public result lane"
+
+-- Each lexical caller retains one lease while its helper runs. The
+-- supplied fault releases both suspended storage owners in stack order.
+private def nested : String := "module leased_fault;
+domain Code = 0..7;
+domain Done = 0..0;
+resource Lease using finish;
+open_a() -> Result[Lease,Code];
+finish(take lease:Lease) -> Result[Done,Code];
+explode() -> Result[Done,Code];
+
+inner() -> Result[Done,Code] {
+  using keep b := open_a();
+  val := explode()?;
+  closed := finish(b)?;
+  return Ok(val);
+}
+
+pub run() -> Result[Done,Code] {
+  using keep a := open_a();
+  val := inner()?;
+  closed := finish(a)?;
+  return Ok(val);
+}"
+
+private def leases : String := "sealed variant Lease = Issued storage:owner
+
+proc open_a in lease?:Lease code?:word ok lease code err code
+  locals storage:owner
+  set code 0
+  owner.from storage code else refused
+  inject lease Issued storage
+  return ok
+refused:
+  return err
+end
+
+proc finish in lease:Lease code?:word ok code err code
+  drop lease
+  set code 0
+  return ok
+end
+
+proc explode in code?:word ok code err code
+  fault
+end"
+
+run_cmd do
+  let path := "nested.vive"
+  let client := Vive.Surface.ModuleGraph.single path nested (← IO.ofExcept (Vive.Surface.parseModule path nested))
+  let lib ← IO.ofExcept (Coverage.ProviderSource.admit { texts := [("leases.vive",leases)] })
+  let files ← IO.ofExcept (lib.bind client)
+  let .client cat := files.evidence | throwError "missing leased client"
+  let invoke ← IO.ofExcept (ViveProofs.Ownership.Lexical.certify files.program cat "run")
+  let cert ← IO.ofExcept invoke.equivalence
+  if decide (Lexical.Owned.Exact.InertCallers cert.source invoke.graph) then throwError "missed suspended lease"
+  let args := cert.worker.decl.args.toArray.map fun _ => none
+  let ran := Reference.Machine.exec invoke.graph {} 400 (Reference.Machine.frame cert.worker args) [] {}
+  let .ok (.fault _,mem) := ran | throwError "missing declared provider fault"
+  unless mem.released == #[1,0] && mem.held == 0 do throwError "incorrect lease unwind"
+  let strict := leases.replace "sealed variant Lease = Issued" "resource Lease"
+    |>.replace "inject lease Issued" "pack lease"
+    |>.replace "  drop lease" "  locals storage:owner\n  unpack lease storage\n  drop storage"
+  let lib ← IO.ofExcept (Coverage.ProviderSource.admit { texts := [("leases.vive",strict)] })
+  let .error err := lib.bind client | throwError "accepted a mandatory lease at an explicit fault"
+  unless (err.splitOn "no implicit disposer").length > 1 do throwError "unexpected mandatory lease error {err}"

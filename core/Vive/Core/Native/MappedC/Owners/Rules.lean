@@ -11,11 +11,20 @@ open Bodies
 open Vive.C.Mapped.Body (Block)
 open Vive.C.Mapped.Owners (Setup)
 
-def allocates (w : Context) (t : Table) (pc : Nat) (d : Nat) (allocMode : Setup) (size : UInt64) (y n : Nat) :=
-  d < w.proc.decl.slots.length ∧ size.toNat ≤ Vive.C.Mapped.Owners.limit ∧ allocMode.valid size.toNat ∧
-    w.next y (emit (w.row pc) d (.owner (.new allocMode size.toNat))) ∧ more t pc y size.toNat ∧ last t y = none ∧
+def creates (w : Context) (t : Table) (pc d : Nat) (p : Contents) (size : UInt64) (y n : Nat) :=
+  d < w.proc.decl.slots.length ∧
+    w.next y (emit (w.row pc) d (.owner p)) ∧ more t pc y size.toNat ∧ last t y = none ∧
     w.next n (w.row pc) ∧ flow t pc n
-instance : Decidable (allocates w t pc d allocMode size y n) := by unfold allocates; infer_instance
+instance : Decidable (creates w t pc d p size y n) := by unfold creates; infer_instance
+
+def allocates (w : Context) (t : Table) (pc d : Nat) (mode : Setup) (size : UInt64) (y n : Nat) :=
+  mode.valid size.toNat ∧ creates w t pc d (.new mode size.toNat) size y n
+instance : Decidable (allocates w t pc d mode size y n) := by unfold allocates; infer_instance
+
+def initializes (w : Context) (t : Table) (pc d : Nat) (xs : List Arg) (y n : Nat) :=
+  xs.length.toUInt64.toNat = xs.length ∧ (∀ x ∈ xs, hasWord (w.row pc) x) ∧
+    creates w t pc d (.bare .zeroed xs.length) xs.length.toUInt64 y n
+instance : Decidable (initializes w t pc d xs y n) := by unfold initializes; infer_instance
 
 def stores (w : Context) (t : Table) (pc : Nat) (p : Contents) (d : Nat) (i : UInt64) (x : Arg) (y : Nat) :=
   (d,.owner p) ∈ w.row pc ∧ hasWord (w.row pc) x ∧ x ≠ .reg d ∧ i.toNat < p.count ∧
@@ -51,6 +60,8 @@ inductive Rule (schema : Schema) (w : Context) (t : Table) (pc : Nat) : Instr �
   | ordinary (takes : Local schema w pc (w.row pc) i b) (next : passage t pc i) : Rule schema w t pc i b
   | allocate (h : allocates w t pc d allocMode size y n) :
       Rule schema w t pc (.step (.alloc d (.lit size)) y n) (.owner (.allocate allocMode d (.lit size) (C.label y) (C.label n)))
+  | fromWords (h : initializes w t pc d xs y n) :
+      Rule schema w t pc (.step (.fromWords d xs) y n) (.owner (.fromWords d xs (C.label y) (C.label n)))
   | store (h : stores w t pc p d i x y) :
       Rule schema w t pc (.step (.store d (.lit i) x) y n) (.owner (.store d (.lit i) x (C.label y) no))
   | load (h : loads w t pc p dst d i y) (read : Read t pc dst d i y b) :
