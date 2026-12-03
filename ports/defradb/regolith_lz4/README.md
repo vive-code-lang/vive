@@ -1,37 +1,47 @@
 # Expand an overlapping LZ4 match
 
-Use this checked routine for overlapping LZ4 match expansion. It is one decoding operation, not a complete Regolith storage engine. Rust DefraDB at `76e33a06` uses Regolith 0.2.1 at `3c360708` for storage.
-Regolith decodes LZ4 SSTable blocks with `lz4_flex` 0.11.6. Its safe decoder
-checks the offset and available output before extending a borrowed byte slice.
+An LZ4 match can copy more bytes than the distance back to its starting point. Start with `AB` and copy six bytes from offset 0 to offset 2. The first two writes produce `ABAB`, and subsequent reads observe those new bytes. The result is `ABABABAB` with the destination cursor at 8.
 
-`expand_match` copies forward from `start` to `stop` into the same slice at
-`dest` and returns the next destination cursor. When the destination is ahead
-of the source, later iterations can read earlier writes. The Rust adapter
-replaces the scalar loop in `SliceSink::extend_from_within_overlapping`.
-The decoder handles single-byte fills separately. Its safe Rust code calls a
-bridge that borrows the output slice for one synchronous native call.
-[Adapter patch](upstream.patch), [Rust bridge](bridge/lib.rs).
+[`expand_match(output, start, stop, dest)`](expand.vive) copies bytes forward from `[start, stop)` into the same slice at `dest`. It returns the next destination cursor. A short slice can contain a partially copied prefix after refusal. The decoder validates the offset and output extent before calling the worker. Distance-one matches use a separate fill operation.
 
-For the owned size-prefixed decode used by Regolith, the safe sink reserves
-the declared capacity and keeps the vector length at the initialized prefix.
-It appends literal bytes and disjoint matches directly. Before the checked
-overlapping copy, it initializes just that match's destination. The slice
-adapter therefore receives initialized Rust bytes throughout. This path
-uses the original safe-encode and safe-decode feature pair.
+## Check the copy
 
-On 30 captured SSTable blocks containing 240,085 decoded bytes, the marked
-decoder loop used 432,818 guest instructions in stock Rust and 258,605 with
-this sink and the checked Clang provider from Vive `f13ca28b`. The same
-prefix policy with a scalar Rust match used 260,792. Tuned safe Rust using
-`extend_from_within` used 249,546. Most of the improvement comes from
-avoiding initialization of the entire output at allocation. Input loading
-and output verification are outside these counts.
-
-Copy `bridge/` into the vendored `lz4_flex` crate as `vive-regolith-lz4/` and
-apply the adapter patch there. Emit the native provider from the Vive checkout
-and link its object with the Rust executable.
+From the Vive repository root, build the [Core compiler](../../../core/README.md) and run the [overlap regression](../../../core/tests/integration/loop_qualification/overlap.py) with Python 3 and a C11 compiler. It exercises the LZ4 entry with a three-byte seed and match lengths from 16 through 128 bytes. The [benchmark case](../../../benchmarks/cases/ports/defradb/db_regolith_match/README.md) checks four match distances and a short destination.
 
 ```sh
-core/.lake/build/bin/nativeC export ports/defradb/regolith_lz4/expand.vive expand_match vive_regolith_expand > expand.c
-cc -std=c11 -O3 -fPIC -I core/runtime -c expand.c -o expand.o
+(cd core && lake build nativeC)
+python3 core/tests/integration/loop_qualification/overlap.py
 ```
+
+## Integrate with the safe decoder
+
+Rust DefraDB at `76e33a06` uses Regolith 0.2.1 at `3c360708`. Regolith calls `lz4_flex` 0.11.6 to decode compressed SSTable blocks. The [adapter patch](upstream.patch) replaces the scalar loop in `SliceSink::extend_from_within_overlapping` with a synchronous call through a [Rust bridge](bridge/lib.rs). The bridge lends the initialized output slice to Vive.
+
+For size-prefixed decoding with `safe-encode` and `safe-decode` enabled, the sink reserves the declared capacity and advances the vector length as bytes become initialized. It appends literals and disjoint matches directly. For an overlapping match, it initializes the destination range before handing the slice to the bridge.
+
+Set `lz4` to the directory containing a clean unpacked `lz4_flex-0.11.6` crate. From the Vive repository root, prepare a patched copy and compile the native object.
+
+```sh
+src="$PWD/ports/defradb/regolith_lz4"
+out=$(mktemp -d)
+cp -R "$lz4" "$out/lz4_flex"
+cp -R "$src/bridge" "$out/lz4_flex/vive-regolith-lz4"
+(cd "$out/lz4_flex" && git apply "$src/upstream.patch")
+core/.lake/build/bin/nativeC export "$src/expand.vive" expand_match vive_regolith_expand > "$out/expand.c"
+cc -std=c11 -O3 -fPIC -Icore/runtime -c "$out/expand.c" -o "$out/expand.o"
+```
+
+Point the consumer’s Cargo dependency at the patched crate and pass `-C link-arg=/absolute/path/to/expand.o` to rustc when linking the executable. The object must target the same architecture as the consumer.
+
+## Captured SSTable study
+
+At Vive `f13ca28b`, the study counted guest instructions inside the decoder loop for 30 captured SSTable blocks totaling 240,085 decoded bytes. The loop included output initialization. Input loading and output verification took place outside the measured interval.
+
+| Decoder | Guest instructions |
+| --- | ---: |
+| Stock Rust | 432,818 |
+| Initialized prefix, scalar Rust match | 260,792 |
+| Initialized prefix, checked Vive match compiled by Clang | 258,605 |
+| Tuned safe Rust with `extend_from_within` | 249,546 |
+
+Keeping the scalar Rust match and changing the initialization policy saved 172,026 instructions on those blocks. Substituting the checked match saved another 2,187. For current time per copied byte on constructed matches, use the [benchmark protocol](../../../benchmarks/cases/ports/defradb/db_regolith_match/README.md).

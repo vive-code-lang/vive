@@ -1,65 +1,102 @@
 # Build an unsigned document genesis
 
-Use this builder to construct the supported unsigned document genesis. Run the examples below for the individual block forms and identity path. `document_genesis` takes an existing collection version and one or two named fields. String and Int produce priority-1 LWW field blocks. An integer counter produces a priority-1 Counter block with nonce zero. Each field carries its own canonical CBOR scalar. It orders the field links by CID text, builds the active composite, and derives the DocID from that composite's CID. All serialization, hashing, link ordering and ID generation run in checked Vive. The command-line caller parses arguments and prints the returned blocks. [Checked document entry](create.vive) · [C interface](genesis_block.h)
+A genesis is the initial set of blocks for a document. The [constructor](create.vive) takes an existing collection version and one or two named fields. It writes a field block for each value, links the fields from an active composite block, then derives the permanent document ID (DocID) from the composite’s content identifier (CID). Later writes change the head CID while preserving that DocID.
 
-From the repository root, use the Core compiler and a C11 compiler.
+The tools here construct unsigned, unencrypted blocks in memory. The database caller chooses fields from its schema, supplies the current heads and clocks, and owns admission, signatures, encryption and storage. [Inspect a block](../dag_cbor_read/README.md) · [Traverse a history](../dag_history/README.md) · [Use the Rust port](../integration.md#build-the-port)
 
+## Create a two-field document
+
+Run from the Vive repository root with the [Core toolchain](../../../core/README.md) and Clang. The build produces `create`, `update`, `increment` and `delete` in a temporary directory. Keep the shell open for the following examples.
+
+Build the native exporter once with `(cd core && lake build nativeC)`.
+
+<!-- vive:run -->
 ```sh
-ports/defradb/genesis_block/build.sh "$PWD/core" /tmp/genesis-tools
-/tmp/genesis-tools/create bafyreihsneodeja4lfer5puptim3lkwvketyckrmkhfpgxm67ch5wenjwq \
-  name string John age int 27
-python3 ports/defradb/genesis_block/test_create.py /tmp/genesis-tools/create
+src=ports/defradb/genesis_block
+blocks=$(mktemp -d)
+sh "$src/build.sh" "$PWD/core" "$blocks"
+version=bafyreihsneodeja4lfer5puptim3lkwvketyckrmkhfpgxm67ch5wenjwq
+"$blocks/create" "$version" name string John age int 27 > "$blocks/birth"
+tail -n 2 "$blocks/birth"
 ```
 
-Each field and parent line contains the binary CID and the exact block bytes in hex. The example produces `bae-03f1335f-0558-5c3d-8f5f-c688330cccc9`. Field lines follow the caller's input order. The parent uses canonical CID-text order regardless of the input order.
+```text
+cid bafyreietd4zrpryoigrbboqsdlca22rbu2pxgpqpjoxd4nsvlc6gs5guxa
+docid bae-03f1335f-0558-5c3d-8f5f-c688330cccc9
+```
 
-Library callers supply disjoint scratch and output spans. The builder uses the first 136 of 208 work bytes as scratch. Bytes 136–171 hold the first field's CID, and bytes 172–207 hold the second when present. The last three return values give the lengths of the field and composite blocks. The identity span uses the 151-byte genesis layout. A failed call can leave intermediate bytes in its output buffers. The caller chooses fields from a known schema and supplies UTF-8 strings and signed 64-bit integers. This operation emits the unsigned initial block set for storage. [Genesis identity layout](../genesis_identity/README.md)
+Use `cat "$blocks/birth"` to see the blocks preceding the two IDs. The `field_a`, `field_b` and `parent` lines each contain a CID frame and a block body, both in hex. The field lines follow the input order. The parent sorts its links by the text of each field CID. Reversing the field arguments swaps the field lines and yields the same parent bytes.
+
+A `string` or `int` field starts as a priority-1 [last-write-wins (LWW) block](LWW.md). A `counter` field starts at priority 1 with nonce zero. The scalar is a UTF-8 string or a signed 64-bit integer encoded in CBOR.
+
+## Save the blocks for inspection
+
+Extract the ID, field CID and composite CID for the subsequent commands. Decode the third column of each block line to get the actual binary files that the inspector, history reader and identity tool consume.
+
+```sh
+docid=$(awk '$1 == "docid" {print $2}' "$blocks/birth")
+age=$(awk '$1 == "field_b" {print $2}' "$blocks/birth")
+parent=$(awk '$1 == "parent" {print $2}' "$blocks/birth")
+python3 - "$blocks" <<'PY'
+from pathlib import Path
+import sys
+
+folder = Path(sys.argv[1])
+for line in (folder / "birth").read_text().splitlines()[:3]:
+    role, cid, body = line.split()
+    (folder / f"{role}.cbor").write_bytes(bytes.fromhex(body))
+PY
+```
+
+The next three examples each start from this initial snapshot. To chain writes, pass the new head frames and advance the corresponding clocks after each successful command.
 
 ## Update one existing LWW field
 
-`document_update` encodes a changed String or signed 64-bit integer in a field block and links that block in a new active composite. Each new block has its own one-element `heads` array. Supply the old field CID, the old composite CID and the two current clock values. The field uses its previous field priority plus one. The composite uses the document maximum plus one. An update of another field can therefore produce a field at priority 2 and a composite at priority 3. The caller holds the schema version, the validated existing document ID and the currently selected heads. [Checked update](update.vive) · [Runnable two-field history](test_update.py)
-
-The input CIDs must each occupy one complete binary frame. The writer canonicalizes their numeric representation before wrapping each frame in DAG-CBOR tag 42. The original DocID is absent from both serialized blocks. The command checks the supplied ID's spelling and returns that same ID independently of the new parent CID.
-
 ```sh
-python3 ports/defradb/genesis_block/test_update.py /tmp/genesis-tools/create /tmp/genesis-tools/update
+"$blocks/update" "$version" "$docid" age int 28 "$age" 1 "$parent" 1
 ```
 
-Pass the command `VERSION DOCID NAME string|int VALUE FIELD_CID_HEX FIELD_PRIORITY COMPOSITE_CID_HEX DOCUMENT_PRIORITY`. The first scratch result frame at bytes 136–171 is the new field CID. The second at bytes 172–207 is the new composite CID. The two returned lengths give the field and parent body sizes. As with genesis, the caller supplies disjoint scratch and output spans and publishes the result only on success.
-
-The accepted clock domain contains every previous unsigned priority with a representable successor. A previous priority of `UINT64_MAX` refuses the operation. The pinned Rust writer adds one to each maximum with overflow checks enabled in its release profile. The pinned Go writer adds one to its unsigned clock. The maintained example covers ordinary persisted priorities and omits unsigned overflow histories.
-
+[`document_update`](update.vive) writes a new field block and composite, each with one predecessor in `heads`. It increments the field’s previous priority and the document’s maximum priority separately. Updating a different field afterward can therefore produce a priority-2 field and a priority-3 composite. Each predecessor must be a complete binary CID frame in hex. The writer canonicalizes the CID before embedding it with DAG-CBOR tag 42. The CLI validates and echoes the supplied DocID, which lives outside the serialized blocks.
 
 ## Increment an integer counter
 
-The genesis command accepts the field kind `counter` and a signed 64-bit initial value. Pass `string` or `int` for a sibling LWW field. The two-field genesis uses the existing CID ordering and derives one DocID from the composite.
-
-`document_counter_increment` takes the signed increment, the caller's signed nonce, and the active composite head of an existing document. It encodes the increment as a CBOR integer inside the counter's `data` byte string. It encodes the nonce as a separate signed integer and both priorities as unsigned integers. The identical format applies to P and PN counters. The CRDT layer decides which increments a field admits.
-
-The prior field CID is optional. An empty field head and zero prior field clock produce a priority-1 counter block without a `heads` property. The nonce still comes from the update caller. With a field head, the new field priority is the supplied clock plus one. The composite always links the new field and the previous composite, and advances the document clock by one. A known DocID stays with the document through each update. The library writes the two new frames at bytes 136 and 172 of its 208-byte workspace, and the command echoes the supplied DocID. Failed calls may have written intermediate bytes to the provided buffers.
-
-Build the increment command alongside the genesis command above and replay a captured two-step Rust history.
+The [captured counter example](test_increment.py) starts with `label` set and `hits` absent. The first increment supplies `- 0` for the missing field head and its clock.
 
 ```sh
-python3 ports/defradb/genesis_block/test_increment.py /tmp/genesis-tools/create /tmp/genesis-tools/increment
+counter_version=bafyreiafakx3wvrn5qcnrc4blw4wtlbfe6js7ikcptff55wryfzxqcnlgm
+"$blocks/create" "$counter_version" label string late > "$blocks/counter"
+counter_id=$(awk '$1 == "docid" {print $2}' "$blocks/counter")
+counter_parent=$(awk '$1 == "parent" {print $2}' "$blocks/counter")
+"$blocks/increment" "$counter_version" "$counter_id" hits 3 -2745114185480267045 - 0 "$counter_parent" 1
 ```
 
-Pass `VERSION DOCID NAME DELTA NONCE FIELD_CID_HEX|- FIELD_PRIORITY COMPOSITE_CID_HEX DOCUMENT_PRIORITY`. Use `- 0` for a previously unset field. The caller supplies the update nonce, including an explicit zero when appropriate. These constructors emit unsigned, unencrypted blocks for a single head and one changed field. [Checked counter update](increment.vive) · [C interface](genesis_block.h)
+[`document_counter_increment`](increment.vive) writes the signed delta as a CBOR integer in the `data` byte string and the supplied signed nonce separately. For an unset field, the new priority is 1 and the field omits `heads`. For an existing field, supply its CID and prior priority. The composite links the new field and the previous composite. Positive-only and signed counters share this encoding. The CRDT layer decides which deltas the field admits.
 
 ## Delete a document
 
-`document_delete` emits one unsigned composite with deleted status 2 and echoes the existing document ID. Its priority is one greater than the supplied snapshot maximum. Its only links are the previous composite heads. The constructor leaves the existing field blocks intact.
-
 ```sh
-python3 ports/defradb/genesis_block/test_delete.py /tmp/genesis-tools/delete
+"$blocks/delete" "$version" "$docid" 1 "$parent"
 ```
 
-Pass `VERSION DOCID MAX_PRIORITY [COMPOSITE_CID_HEX ...]`. The command accepts up to two standard DAG-CBOR/SHA-256 CIDv1 heads. With two heads it sorts their lowercase base32 spellings before writing the `heads` array. An empty head list represents an empty builder snapshot. The original Rust caller takes the maximum over all document heads. The Go caller takes it over the composite heads. These clocks agree in the ordinary create and update fixtures. The caller determines whether a document exists, applies the block, and handles signatures and inherited encryption. [Checked constructor](delete.vive)
+[`document_delete`](delete.vive) emits a single composite with status `2` (deleted) and priority one greater than the supplied snapshot maximum. It links up to two previous composite heads, sorted by their lowercase base32 CID text. Each head must be a standard DAG-CBOR/SHA-256 CIDv1. Supplying zero heads represents an empty builder snapshot. Existing field blocks remain available by their CIDs.
+
+The Rust caller takes the maximum across all document heads. The Go caller uses the composite heads. These clocks coincide in the ordinary create and update fixtures. The constructors refuse a prior priority of `UINT64_MAX` because the successor must fit in an unsigned word. The Rust release profile checks overflow, and Go uses unsigned arithmetic. The fixtures cover ordinary persisted clocks.
 
 ### Install the Rust delete writer
 
-```sh
-python3 ports/defradb/port.py /path/to/defradb.rs /path/to/output --delete-block-core core
-```
+Add `--delete-block-core core` to the [Rust materializer](../integration.md#build-the-port). The database resolves inherited encryption and signs the typed composite first. For supported unsigned, unencrypted layouts, the [adapter](native_delete.rs) uses the checked bytes and CID. Signed or encrypted blocks and other head layouts use the existing encoder. Storage, head and priority-index changes, and publication follow the [delete transaction](native_delete.patch).
 
-The optional writer uses the checked composite bytes and CID in the ordinary Rust delete transaction. It resolves inherited encryption and signs the typed composite first. Signed or encrypted blocks use the original encoder, as do unsupported head layouts. Storage, the head and priority-index writes, and publication still run through the original database transaction. [Rust adapter](native_delete.rs) · [Delete writer](native_delete.patch)
+## Call from C
+
+Supply disjoint scratch and output regions as specified by the [C declarations](genesis_block.h). For create, update and increment, the 208-byte workspace contains 136 scratch bytes, then two 36-byte CID slots at offsets 136 and 172. Create uses them for fields in input order and places the parent CID in the [151-byte identity result](../genesis_identity/README.md). Update and increment use the two slots for the changed field and new parent. Delete has a separate frame output. The length words delimit the completed block bodies. Publish only after success because a refused constructor can leave intermediate bytes in the buffers.
+
+## Check the constructors
+
+Run these fixtures against the tools built above. They compare a known genesis and reversed field order, successive LWW updates, two increments of an initially unset counter, and one- and two-head tombstones. Successful checks exit silently.
+
+```sh
+python3 ports/defradb/genesis_block/test_create.py "$blocks/create"
+python3 ports/defradb/genesis_block/test_update.py "$blocks/create" "$blocks/update"
+python3 ports/defradb/genesis_block/test_increment.py "$blocks/create" "$blocks/increment"
+python3 ports/defradb/genesis_block/test_delete.py "$blocks/delete"
+```
