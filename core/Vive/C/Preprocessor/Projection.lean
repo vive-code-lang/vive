@@ -96,12 +96,22 @@ theorem visible (t : Tree) (cfg : Settings) (defs : Defines) :
 def relevant (s : String) :=
   s.contains '#' && (s.splitOn "\n").any fun line => ((control line).bind (Control.pick false)).isSome
 
-def applyWith (pick : Control → Option Bool) (s : String) : Option String := do
-  unless relevant s do return s
-  let t ← readWith grammar (s.splitOn "\n")
-  return String.intercalate "\n" (reduce pick t.val).lines
+def applyWith (pick : Control → Option Bool) (s : String) : Option String :=
+  if relevant s then
+    (readWith grammar (s.splitOn "\n")).map fun t => String.intercalate "\n" (reduce pick t.val).lines
+  else some s
 
 def select (fast : Bool) := applyWith (Control.pick fast)
+
+theorem body (hit : select fast text = some output) : output = text ∨
+    ∃ t : Tree, t.lines = text.splitOn "\n" ∧
+      String.intercalate "\n" (reduce (Control.pick fast) t).lines = output ∧
+      ∀ cfg defs, Speed.enabled defs = fast → active cfg defs (reduce (Control.pick fast) t) = active cfg defs t := by
+  unfold select applyWith at hit
+  split at hit
+  · obtain ⟨tree,_,eq⟩ := Option.map_eq_some'.mp hit
+    exact .inr ⟨tree.val,tree.property,eq,fun cfg defs h => h ▸ visible tree.val cfg defs⟩
+  · exact .inl (Option.some.inj hit.symm)
 
 /-- Evaluate the selected directives directly using the definitions
     and builtin queries supplied to the runtime-header reader. -/
