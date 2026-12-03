@@ -1,9 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-# Fixed block-size and sample-rate codes from the FLAC frame header.
-table flac_block_code u16
-  0 192 576 1152 2304 4608 0 0 256 512 1024 2048 4096 8192 16384 32768
-end
-
-table flac_rate_code u32
-  0 88200 176400 192000 8000 16000 22050 24000 32000 44100 48000 96000
-end

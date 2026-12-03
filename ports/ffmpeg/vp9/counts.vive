@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-places: word
-arithmetic wrapping
-
-# FFmpeg accumulates observations in native-endian uint32_t bins.
-fn vp9_note counts:mutbytes, slot big
-  at = 4 * slot
-  counts.u32(big)[at] = (counts.u32(big)[at] + 1) & 0xffffffff

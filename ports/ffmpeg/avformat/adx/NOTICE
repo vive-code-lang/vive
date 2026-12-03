@@ -1,4 +1,0 @@
-The CRI ADX and AHX demuxer callbacks are adapted from libavformat/adxdec.c
-in FFmpeg 8.1.1. Copyright (c) 2011 Justin Ruggles. The adapted code and the
-retained patch context are covered by the GNU Lesser General Public License,
-version 2.1 or later. FFmpeg's COPYING.LGPLv2.1 accompanies the source archive.

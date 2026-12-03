@@ -1,9 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-import ../../../../core/std/crc32_step.vive
-places: word
-
-# RFC 3533 uses an unreflected polynomial and no final xor.
-fn ogg_crc_byte sum octet -> next
-  index = (sum >> 24) ^ octet
-  crc32_ieee_msb_entry(edit index)?
-  return ((sum << 8) ^ index) & 0xffffffff

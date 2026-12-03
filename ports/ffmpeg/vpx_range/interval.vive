@@ -1,4 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-# Split a normalized VPx arithmetic-coding interval at an eight-bit probability.
-fn vpx_split high probability:word -> low:word
-  return 1 +% (((high -% 1) *% probability) >> 8)

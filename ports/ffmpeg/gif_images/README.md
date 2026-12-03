@@ -1,7 +1,0 @@
-# GIF images
-
-The GIF image provider runs the registered encoder's frame comparison, palette selection and GIF record writing in Vive. The existing shared LZW implements compression. FFmpeg owns AVFrame references, AVPacket allocation, codec registration and options. The `gif_images` package installs the normal FFmpeg call site and retains the upstream C implementation when the option is disabled.
-
-A half-open range returned by `core/std/byte_difference.vive` describes every unequal byte of two spans, or every byte unequal to a repeated value. The opaque-frame and transparent-frame crop paths share it. Scanning includes the final display row. An all-transparent or identical frame keeps the single bottom-right pixel used by FFmpeg. Local-table compaction maps every index, including a duplicate of an earlier nonzero index. These two changes preserve pixels lost in the n8.1.1 C encoder.
-
-The decoder consumes the shared wire layouts and extension walker, expands palettes, clips image rectangles while keeping the compressed row width, and paints opaque or transparent indices in GIF interlace order. The checked canvas applies the preceding disposal method before it snapshots the new rectangle. A restore snapshot stores four bytes per pixel of the affected rectangle regardless of the display stride. Referenced frames, incoming packet extents and custom positive or negative strides are bound using the common checked frame routines before a canvas can be written or copied.
