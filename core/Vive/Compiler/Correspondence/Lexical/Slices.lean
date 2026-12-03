@@ -7,13 +7,6 @@ import Vive.Compiler.Correspondence.Lexical.Lengths
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.Reference
 
-private def State.countEquals (s : State) (count start hi : Term) :
-    Result (PLift (Fact s.facts fun v => count.eval v = (Term.binary .sub hi start).eval v)) := do
-  if h : start = .lit 0 then
-    if let .ok eq := s.same count hi then
-      return ⟨fun v seen => by simp [eq.down v seen,h,Term.eval,Core.IR.Bin.eval]⟩
-  s.same count (.binary .sub hi start)
-
 def State.wordWindow (s : State) (root : String) (src : Nat) (lo hi : Term) :
     Result (PLift (∀ {v slots width}, s.Valid v slots width → ∃ p child, v.roots root = some (.words p) ∧
       (lo.eval v).toNat ≤ (hi.eval v).toNat ∧
@@ -24,7 +17,7 @@ def State.wordWindow (s : State) (root : String) (src : Nat) (lo hi : Term) :
   | .slice n start count =>
     if name : n = root then
       let off ← s.same start lo
-      let sz ← s.countEquals count lo hi
+      let sz ← s.same count (.binary .sub hi lo)
       return ⟨fun {v} _ _ hv => by
         have held := hv.bank src
         rw [h,name] at held
@@ -42,7 +35,7 @@ private def fits (s : State) (n : String) (x y : Term) :=
 private def boundary (s : State) (root : String) (start count hi : Term) :
     Result (PLift (fits s root start count)) := do
   let span ← s.interval root start hi
-  let eq ← s.countEquals count start hi
+  let eq ← s.same count (.binary .sub hi start)
   return ⟨fun {v} _ _ _ valid see => by
     obtain ⟨ok,bound⟩ := span.down valid see
     rw [eq.down v valid.facts,interval_count start hi ok]; omega⟩

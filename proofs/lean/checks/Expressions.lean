@@ -101,3 +101,12 @@ run_cmd
     throwError "incorrect launch error"
   unless ((model.evaluate 8 "run" (xs 1) {}).map (·.2.1)) == some (some [0,4321]) do
     throwError "incorrect observation after joining the four workers"
+
+  -- The middle partition is empty. The later worker writes only
+  -- its own suffix of the borrowed subregion.
+  let parts ← Vive.Source.load "../../surface/tests/concurrency/scopes/partition.vive"
+  let group ← IO.ofExcept (Views.certifyFiles parts "run")
+  let xs : Borrowed.Actuals := [.view (.bytes ⟨0,1,2⟩),.word 1,.word 1]
+  let some (_,some [0,101],final) := (Borrowed.Program.ofModule group.front.checked).evaluate 8 "run" xs mem
+    | throwError "incorrect empty middle partition"
+  unless final.regions[0]!.data == #[99,1,3,71] do throwError "incorrect partition offset"

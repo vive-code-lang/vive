@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Scalar
 import Vive.Compiler.Correspondence.Lexical.Publication
-import Vive.Compiler.Correspondence.Lexical.Borrowed.Supply
+import Vive.Compiler.Correspondence.Lexical.EmptyViews
 import Vive.Compiler.Correspondence.Lexical.ReturnSites
 import Vive.Compiler.Correspondence.Regions.Interpretation
 
@@ -59,13 +59,13 @@ structure Agreement (imports : Imports) (p : Checked) (policy : RunPolicy)
     (accepts ⟨.access name op,args,value⟩ before after_ ↔
       Access.apply op d before.1 args = (value,after_.1) ∧ after_.2 = before.2)
   runs : entails calls (actual p policy oracle)
-  produce : ∀ {name sig args actuals a value b}, imports name = some sig →
-    sig.params.provide roots name args = some actuals →
+  produce : ∀ {name sig args logical actuals a value b}, imports name = some sig →
+    sig.params.provide roots name args = some logical → Borrowed.EquivalentArgs logical actuals →
     accepts ⟨name,args,value⟩ a b → ∃ slots,
       Invoked p oracle calls sig.symbol (Borrowed.callArgs actuals sig.result.width) a (.returned value.isSome slots) b ∧
       published sig.arity sig.result value slots ∧ Borrowed.returned actuals slots
-  observe : ∀ {name sig args actuals a stop b}, imports name = some sig →
-    sig.params.provide roots name args = some actuals →
+  observe : ∀ {name sig args logical actuals a stop b}, imports name = some sig →
+    sig.params.provide roots name args = some logical → Borrowed.EquivalentArgs logical actuals →
     Invoked p oracle calls sig.symbol (Borrowed.callArgs actuals sig.result.width) a stop b → ∃ value slots,
       accepts ⟨name,args,value⟩ a b ∧ stop = .returned value.isSome slots ∧
       published sig.arity sig.result value slots ∧ Borrowed.returned actuals slots
