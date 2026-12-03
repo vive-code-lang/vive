@@ -57,11 +57,11 @@ theorem callable (done : Scheduler.callable graph q slots policy n mem = .ok out
     ∃ k, Exact (fun n => Scheduler.callable graph q slots policy n mem) (exhausted graph) out k := by
   unfold Scheduler.callable at done
   cases active : graph.procs.any Capabilities.usesSchedule
-  · obtain ⟨result,ok,eq⟩ := Result.bind_ok (by simpa only [active,Bool.false_eq_true,↓reduceIte] using done)
+  · obtain ⟨result,ok,eq⟩ := Result.bind_ok (by simpa only [active,Scheduler.Engine.run,Bool.false_eq_true,↓reduceIte] using done)
     cases eq
     obtain ⟨k,h⟩ := machine ok
     refine ⟨k,fun i => ?_⟩
-    simp only [Scheduler.callable,exhausted,active,Bool.false_eq_true,↓reduceIte,h i]
+    simp only [Scheduler.callable,Scheduler.Engine.run,exhausted,active,Bool.false_eq_true,↓reduceIte,h i]
     split <;> rfl
   · simp only [active,↓reduceIte,pure_bind] at done
     obtain ⟨_,permitted,done⟩ := Result.bind_ok done
