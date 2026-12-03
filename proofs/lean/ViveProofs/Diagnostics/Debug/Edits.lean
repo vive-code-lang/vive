@@ -1,0 +1,111 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Diagnostics.Debug.Rewrite
+import ViveProofs.Diagnostics.SourceRows.Origin
+import Vive.Core.Optimize.Sites
+
+/-! The extent of every local optimizer rewrite and the source PC of each fault and successful return. -/
+namespace ViveProofs.Diagnostics.Debug
+open Vive.Core
+
+namespace Edits
+open Optimizer
+
+private abbrev State := MProd Bool (Array Instr)
+
+private theorem installed (q : CheckedProc) (inputs : String → List Nat) (flag : Bool) (h : SourcePC q.code code) :
+    SourcePC q.code (if flag then q.withCode code inputs else q).code := by
+  cases flag
+  · exact .refl _
+  · exact h.trans (.allocated ..)
+
+private theorem next {xs : List α} {edit : α → State → Id (ForInStep State)}
+    (ready : SourcePC code initial.snd) (rule : ∀ x s, SourcePC s.snd (edit x s).run.value.snd) :
+    SourcePC code (forIn xs initial edit).run.snd := ready.trans (.loop MProd.snd rule)
+
+theorem borrowed (q : CheckedProc) (inputs : InputPlan) : SourcePC q.code (Borrows.lower q inputs).code := by
+  unfold Borrows.lower
+  dsimp only [Id.run,bind,pure,Id.instMonad]
+  split <;> try exact .refl _
+  apply installed
+  simp only [Std.Range.forIn'_eq_forIn'_range',Std.Range.forIn_eq_forIn_range']
+  apply next
+  · dsimp only
+    apply SourcePC.loop' (init := (⟨false,q.code⟩ : State)) MProd.snd
+    rintro pc h ⟨b,rows⟩
+    dsimp only
+    repeat' first | exact .refl _ | exact .step | split
+  rintro pc ⟨b,rows⟩
+  dsimp only
+  repeat' first | exact .refl _ | exact .step | exact .jump | split
+
+theorem propagated (q : CheckedProc) (inputs : InputPlan) : SourcePC q.code (constants q inputs).code := by
+  unfold constants
+  cases WordPropagation.analyze q inputs with
+  | none => exact .refl _
+  | some plan => exact plan.materialize_sites inputs
+
+theorem lowered (q : CheckedProc) (inputs : InputPlan) (eff : EffectPlan) :
+    SourcePC q.code (lowerAccesses q inputs eff).code := by
+  unfold lowerAccesses
+  dsimp only [Id.run,bind,pure,Id.instMonad]
+  split <;> try exact .refl _
+  split <;> try exact .refl _
+  apply installed
+  simp only [Std.Range.forIn'_eq_forIn'_range']
+  apply SourcePC.loop' (init := (⟨false,q.code⟩ : State)) MProd.snd
+  rintro pc h ⟨changed,rows⟩
+  dsimp only
+  repeat' first | exact .refl _ | exact .step | split
+
+theorem pruned (ran : prune q = .ok out) : SourcePC q.code out.code := by
+  unfold prune at ran
+  split at ran
+  · cases ran; exact .refl _
+  simp only [pure_bind,Std.Range.forIn'_eq_forIn'_range'] at ran
+  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+  obtain ⟨⟨changed,code⟩,scan,ran⟩ := Result.bind_ok ran
+  have kept := SourceRows.loop' (fun s : State => SourcePC q.code s.snd) scan (.refl _) (by
+    rintro i h ⟨b,rows⟩ old
+    dsimp only
+    repeat' first
+      | rw [Result.ensures_pure]; exact old.trans .refused
+      | rw [Result.ensures_pure]; exact old
+      | split)
+  cases Except.ok.inj ran
+  exact installed q _ _ kept
+
+theorem accesses (ran : simplifyAccesses q inputs eff = .ok out) : SourcePC q.code out.code := by
+  unfold simplifyAccesses at ran
+  dsimp only at ran
+  split at ran <;> simp only [pure_bind,bind_pure,Std.Range.forIn'_eq_forIn'_range'] at ran
+  · obtain ⟨⟨b,rows⟩,scan,done⟩ := Result.bind_ok ran
+    have kept := SourceRows.loop' (fun s : State => SourcePC q.code s.snd) scan (.refl _) (by
+      rintro i h ⟨b,rows⟩ prior
+      dsimp only
+      repeat' first
+        | rw [Result.ensures_pure]; exact prior
+        | rw [Result.ensures_pure]; exact prior.trans .step
+        | split)
+    exact (installed q _ _ kept).trans (pruned done)
+  · exact pruned ran
+
+theorem rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : SourcePC q.code out.code := by
+  let b := if opts.borrows then Borrows.lower q inputs else q
+  have hb : SourcePC q.code b.code := by unfold b; split <;> first | exact borrowed .. | exact .refl _
+  let c := if opts.constants then constants b inputs else b
+  have hc : SourcePC q.code c.code := by unfold c; split <;> first | exact hb.trans (propagated ..) | exact hb
+  change (if stage == .input then pure q else if stage == .borrows then pure b else
+    if stage == .constants then pure c else
+    if opts.accesses then simplifyAccesses (lowerAccesses c inputs eff) inputs eff else prune c) = _ at ran
+  split at ran
+  · cases ran; exact .refl _
+  split at ran
+  · rw [←Except.ok.inj ran]; exact hb
+  split at ran
+  · rw [←Except.ok.inj ran]; exact hc
+  split at ran
+  · exact (hc.trans (lowered ..)).trans (accesses ran)
+  · exact hc.trans (pruned ran)
+end Edits
+
+end ViveProofs.Diagnostics.Debug

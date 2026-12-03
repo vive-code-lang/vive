@@ -42,7 +42,7 @@ name = "viveProofs"
 path = {json.dumps(str(lib), ensure_ascii=False)}
 [[lean_lib]]
 name = "CensusSupport"
-roots = ["CensusGrammar","CensusBatch"]
+roots = ["CensusGrammar","CensusBatch","CensusTasks"]
 moreLeanArgs = ["--error=hasSorry"]
 [[lean_exe]]
 name = "census"
@@ -61,6 +61,13 @@ root = "CensusProviders"
     else:
         # Build the shared per-file reader on compilers preceding the module API.
         shutil.copyfile(HERE.parent / module.with_name('FileReader.lean'), support)
+    task_reader = lib / 'tools/CensusTasks.lean'
+    if task_reader.is_file():
+        shutil.copyfile(task_reader, work / task_reader.name)
+    else:
+        (work / task_reader.name).write_text(
+            'import Vive.Compiler.Coverage.File\n'
+            'def Census.sourceTasks (_ : Vive.Compiler.Coverage.FileInput) : List (String × Vive.JsonOutput.Value) := []\n')
     # ModuleGraph.bundled looks three levels above the executable for std.
     (work / 'std').symlink_to(source / 'core/std', target_is_directory=True)
     targets = ['census', 'suppliers'] if discover else ['census']
@@ -93,7 +100,7 @@ def query(source, prepared, exe, job):
         request['grants'] = job['grants'].replace('$ORIGIN', str(source / job['path']))
     if reason := job.get('generated', {}).get('error'):
         return dict(unavailable=reason, stage='generate')
-    if job['kind'] in ('vendored', 'forwarding'):
+    if job['kind'] in ('staged', 'vendored', 'forwarding'):
         request['path'] = str(inputs.vendor(source, source.parent / job['kind'], job))
     if job['kind'] in ('package', 'fixture'):
         cmd = [sys.executable, source / 'core/tools/packages/editor.py', directory / job['path']]
@@ -227,7 +234,7 @@ def main():
     choice.add_argument('--discover', type=Path, help='try supplied providers for unadmitted files in this archive')
     p.add_argument('--grammar-revision', help='use the Surface EBNF from this Git revision for recognition')
     p.add_argument('--select', action='append', help='include sources or manifests matching this glob')
-    p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored', 'host', 'forwarding', 'trial', 'family', 'dependency'], action='append',
+    p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored', 'host', 'forwarding', 'trial', 'family', 'dependency', 'staged'], action='append',
                    help='limit the survey to this input context, including fixture variants for packages')
     p = commands.add_parser('compare', help='compare per-entry coverage for two runs')
     p.add_argument('before', type=Path)

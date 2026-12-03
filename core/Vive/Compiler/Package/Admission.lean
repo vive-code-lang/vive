@@ -34,7 +34,7 @@ structure Unit where
   records : List Record
   deriving ToJson, FromJson
 
-private def mergeTargets [BEq α] [BEq β] (name : String) (old incoming : List (α × β)) :
+def mergeTargets [BEq α] [BEq β] (name : String) (old incoming : List (α × β)) :
     Result (List (α × β)) := do
   let mut targets := old
   for (key, target) in incoming do
@@ -50,6 +50,7 @@ def mergeMethods (units : List Unit) : Result MethodTable := do
   for u in units do
     for (n, row) in u.methods do
       let old := (result.lookup n).getD {hasDefault := row.hasDefault}
+      unless old.hasDefault == row.hasDefault do throw s!"conflicting defaults for '{n}'"
       let targets ← mergeTargets n old.targets row.targets
       let receivers ← mergeTargets n old.receivers row.receivers
       let families ← mergeTargets n old.families row.families
@@ -59,7 +60,7 @@ def mergeMethods (units : List Unit) : Result MethodTable := do
 /-- Combine two copies of one member from separate dependency paths. -/
 def Member.merge (old m : Member) : Result Member := do
   let n := m.signature.name
-  unless toJson old.signature == toJson m.signature && toJson old.abi == toJson m.abi &&
+  unless toJson old.signature == toJson m.signature && toJson (canonicalGrants old.abi) == toJson (canonicalGrants m.abi) &&
       old.withoutRefusal == m.withoutRefusal && old.requirements == m.requirements do
     throw s!"conflicting package procedure '{n}'"
   if let some a := old.body then
@@ -119,7 +120,7 @@ def imported (units : List Unit) : Result Admission.Imports := do
 
 structure SavedFrame where
   unwind : Array (List Nat)
-  occupied : Array Nat
+  occupied : FrameMasks
   forgets : List (Nat × Ty)
   deriving ToJson, FromJson, Inhabited
 
@@ -267,7 +268,7 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
     let retained := inputs.getD n []
     let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]! retained ctx,faulty.blocked.contains n,
       bits.testBit 0,bankWrites.getD n [],
-      bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,origins.getD n []⟩
+      bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,orderedGrants (origins.getD n [])⟩
     return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.published n abi.symbol),
             retained,requirements,calls := calls q,mayFault := abi.mayFault,workerSafe := abi.workerSafe}
 
@@ -299,6 +300,19 @@ def publishRow (describe : DescribeMember) (hidden : Std.HashSet String)
                 body := entry.body.map fun b => {b with decl := {b.decl with isPrivate := true}}}
   else entry
 
+/-- Publish only the keys absent from the package's imported providers. -/
+def freshImplementations (old : Option ProcedureBindings) (row : ProcedureBindings) : ProcedureBindings :=
+  {row with
+    targets := row.targets.filter fun (ts,_) => (old.bind (·.targets.lookup ts)).isNone
+    receivers := row.receivers.filter fun (ty,_) => (old.bind (·.receivers.lookup ty)).isNone
+    families := row.families.filter fun (n,_) => (old.bind (·.families.lookup n)).isNone}
+
+def publishMethods (methods deps : MethodTable) : MethodTable :=
+  methods.filterMap fun (name,row) =>
+    let old := deps.lookup name
+    let r := freshImplementations old row
+    if old.isNone || !r.targets.isEmpty || !r.receivers.isEmpty || !r.families.isEmpty then some (name,r) else none
+
 def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
     (previous : List (String × Previous)) (origins : Std.HashMap String String := {})
     (hidden : Std.HashSet String := {})
@@ -314,13 +328,7 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
     let describe ← describeMember p dependencies (rows.map (·.member.signature.name))
     let members := rows.map (publishRow describe hidden requirements)
     let own := Std.HashSet.ofList (headers.filterMap (·.file))
-    let methods := p.methods.filterMap fun (name, row) => Id.run do
-      let old := deps.methods.lookup name
-      let selected := row.targets.filter fun (ts,_) => (old.bind (·.targets.lookup ts)).isNone
-      let receivers := row.receivers.filter fun (ty,_) => (old.bind (·.receivers.lookup ty)).isNone
-      let families := row.families.filter fun (n,_) => (old.bind (·.families.lookup n)).isNone
-      return if old.isNone || !selected.isEmpty || !receivers.isEmpty || !families.isEmpty then
-        some (name,{row with targets := selected, receivers, families}) else none
+    let methods := publishMethods p.methods deps.methods
     let residents := p.residentEdits.filter fun (n,_) => (deps.residents.lookup n).isNone
     let image := {headers, slices, members, methods, residents, records := p.records.filter (own.contains ·.origin)}
     let cache := rows.map fun row =>

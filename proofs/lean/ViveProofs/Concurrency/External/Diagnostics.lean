@@ -74,7 +74,7 @@ theorem Valid.history (start : Valid e t s) (h : Supplied e driver t s ticks) :
   · exact yes
   · exact (bad (h eq run.run see)).elim
 
-private theorem History.take {a : List Nat} (h : History e driver t s (a++b) u z) :
+theorem History.take {a : List Nat} (h : History e driver t s (a++b) u z) :
     ∃ v n, History e driver t s a v n ∧ History e driver v n b u z := by
   induction a generalizing t s with
   | nil => exact ⟨t,s,.empty,h⟩
@@ -107,5 +107,16 @@ theorem Valid.runs (start : Valid e t s) (h : Supplied e driver t s ticks) :
     ∃ u z, e.run driver t s ticks = .ok (u,z) ∧ Valid e u z := by
   obtain ⟨u,z,history⟩ := start.history h
   exact ⟨u,z,history.run,history.valid start⟩
+
+def closed (p : Checked) (names : List String) :=
+  names.all fun name => (p.findProc? name).all fun q => q.decl.nativeLeaf.isNone
+
+theorem Valid.closed (start : Valid e t s) (internal : External.closed e.program e.names) : Supplied e driver t s ticks := by
+  rcases start.traverse ticks (driver := driver) with ⟨_,_,history⟩ | ⟨_,i,_,_,_,_,_,before,seen,_⟩
+  · exact history.supplied
+  obtain ⟨_,_,_,_,⟨q,⟨n,mem,found⟩,native,_⟩,_⟩ := ((before.valid start).next i).offered seen
+  have no := List.all_eq_true.mp internal n mem
+  rw [found] at no
+  cases h : q.decl.nativeLeaf <;> simp_all
 
 end ViveProofs.Concurrency.External

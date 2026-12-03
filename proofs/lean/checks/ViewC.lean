@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Renderer.Views
+import ViveProofs.Optimization.BitDemand
 import ViveProofs.Supplied
 
 open ViveProofs.Renderer.Views Vive.Compiler.Rendered Vive.Core
@@ -10,14 +11,61 @@ private def request (value : Bool) : Request :=
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  for big in [false,true] do
+    let order := if big then "4321" else "1234"
+    let endian := [("__ORDER_LITTLE_ENDIAN__","1234"),("__ORDER_BIG_ENDIAN__","4321"),("__BYTE_ORDER__",order)]
+    for exposed in [false,true] do
+      for swap in [false,true] do
+        let defs := [("__has_builtin","1"),("__clang__","1"),("__clang_major__","18")] ++ (if exposed then endian else [])
+        let env : Vive.C.Views.Runtime.Environment := ⟨defs,fun _ => swap⟩
+        let some rt := Vive.C.Views.Runtime.active? env big header | throwError "unrecognized byte macros"
+        let want : Vive.C.ByteIO.Host := if exposed then ⟨some big,swap⟩ else ⟨none,false⟩
+        unless rt.host = want do throwError "unexpected byte-order selection"
+        let text := header.replace "__builtin_bswap##bits(value)" "(value)"
+        if swap && exposed && (Vive.C.Views.Runtime.active? env big text).isSome then throwError "accepted a missing byte reversal"
+
   for clang in [false,true] do
     unless (Vive.C.Views.Runtime.inspect? clang header).isSome do throwError "unproved range helpers"
   let altered := header.replace "y + tail - x < width" "y + tail - x <= width"
   if (Vive.C.Views.Runtime.inspect? false altered).isSome then throwError "accepted overlapping adjacent ranges"
 
+  -- The captured validator scans Unicode scalars in eight-byte blocks.
+  let text ← ViveProofs.Supplied.Snapshot.load "../../surface/std/utf8.vive" "../../core/std/utf8.vive"
+  for op in Reference.Library.UTF8.Operation.all do
+    for mode in [false,true] do
+      discard <| IO.ofExcept (Services.UTF8.certify text op.name (request mode) op)
+
+  -- The range version tests stop <= length once. Each loop
+  -- iteration loads start and then chases the byte it just read.
+  let loops ← Vive.Compiler.load "../../core/bench/optimizer/byte-loops/loops.vive"
+  let chase ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) loops "chase_range")
+  let defs := chase.product.unit.definitions.map (·.replace "if (a2 <= a0.len) return" "if ((*a1) <= a0.len) return")
+  let altered := {chase.product.unit with definitions := defs}
+  if (Native.ViewC.Group.inspect chase.graph "chase_range" chase.header.wrapper.target altered).isOk then
+    throwError "accepted a range version with a different loop limit"
+
   -- A four-range cached preflight, two of them read-only.
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")
+
+  -- Four adjacent result words can share one address check. A
+  -- shorter block would miss an overlap at the last result.
+  let bundle ← Vive.Compiler.load "../../core/bench/optimizer/result-ranges/publish.vive"
+  let grouped ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) bundle "publish")
+  let text := grouped.header.text.replace "result_group, UINT64_C(32)" "result_group, UINT64_C(24)"
+  let product := {grouped.product with unit := {grouped.product.unit with definitions := [text]}}
+  if (Native.ViewC.inspect grouped.original "vive_bytes" false product).isOk then throwError "accepted incomplete result group"
+
+  -- Sign extension uses a width-specific C helper. The complete
+  -- worker proof requires its actual declaration in the same unit.
+  let math ← Vive.Compiler.load "../../core/bench/optimizer/word-narrow/words.vive"
+  -- The local in fields holds a 32-bit mask and the results of
+  -- three different packed byte reads, including their short edges.
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) math "fields")
+  let signs ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) math "product_call")
+  let missing := {signs.product.unit with declarations := []}
+  if (Native.ViewC.Group.inspect signs.graph "product_call" signs.header.wrapper.target missing).isOk then
+    throwError "accepted missing shift helper"
 
   -- The output lanes use both the pointer and struct return forms.
   let dir := "../../surface/tests/libraries/"
@@ -52,6 +100,18 @@ run_cmd
   let product := { e.product with unit := { e.product.unit with definitions := [e.header.text.replace test alias] } }
   if (Native.ViewC.inspect e.original "vive_bytes" false product).isOk then throwError "accepted missing alias check"
 
+  -- The index and right-hand side of ordered both edit the input.
+  -- window passes a mutable child starting inside that allocation.
+  let files ← Vive.Source.load (dir ++ "byte-stores/source.vive")
+  for name in ["snapshot","index_guard","ordered","window"] do
+    for mode in [false,true] do
+      discard <| IO.ofExcept (Document.certifyFiles files name (request mode))
+
+  -- The provider changes a byte before returning failure. The
+  -- client recovers with an authored error packet.
+  let service ← ViveProofs.Supplied.Snapshot.load (dir ++ "mutable-bytes/candidate.vive") (dir ++ "mutable-bytes/provider.vive")
+  discard <| IO.ofExcept (Document.certifyClient service "refuse" (request false))
+
   let raw ← Vive.Compiler.load (dir ++ "mutable-bytes/provider.vive")
   let ops : List (String × Reference.Library.Bytes.Access.Operation) := [
     ("byte_length",.length),("load_byte",.load),("store_byte",.store),("write_then_refuse",.writeThenRefuse)]
@@ -67,3 +127,28 @@ run_cmd
   for (before,after) in [("a0.data[a1]","a0.data[a2]"),("return false;","return true;")] do
     let u := { a.product.unit with definitions := [a.image.definition.text.replace before after] }
     if (Native.ViewC.inspectUnit a.graph name a.header.wrapper.target u).isOk then throwError "accepted altered byte worker"
+
+  -- Named fields commit the kind byte before the count can refuse.
+  -- The native copy and portable stores must encode the same order.
+  let named ← Vive.Compiler.load "../../core/spec/examples/named-byte-fields.vive"
+  let packet ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) named "header_write")
+  let defs := packet.product.unit.definitions.map (·.replace "VV_BIG_WORD" "VV_LITTLE_WORD")
+  let altered := {packet.product.unit with definitions := defs}
+  if (Native.ViewC.Group.inspect packet.graph "header_write" packet.header.wrapper.target altered).isOk then
+    throwError "accepted host-dependent field order"
+
+  let pairs ← Vive.Compiler.load "../../core/spec/examples/storage-u48.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) pairs "swap_field")
+
+  -- The helper returns only bits 12..19 to the first caller. The
+  -- other caller has an exit that exposes the entire decoded word.
+  let masks ← Vive.Compiler.load "../../core/tests/integration/checked_optimizer/accesses.vive"
+  for name in ["header_through_calls","header_full_exit"] do
+    let (reachable,_) ← IO.ofExcept (masks.reachableNamed name)
+    let prepared ← IO.ofExcept ((request false).prepare reachable name)
+    unless (ViveProofs.Optimization.BitDemand.inspect? prepared.lowering name).isSome do
+      throwError "unproved physical reads for {name}"
+    if name == "header_full_exit" then
+      let cut : BitDemand.Flow.Reads := fun _ _ l => (BitDemand.window? l 0xff000).getD (.full l)
+      if (BitDemand.Flow.audit prepared.lowering.graph name cut).isSome then
+        throwError "accepted a shortened field whose full value is returned"

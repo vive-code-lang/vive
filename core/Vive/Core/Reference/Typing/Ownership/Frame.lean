@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Typing.Ownership.Values
 import Vive.Core.Reference.Typing.Active
+import Vive.Core.Typing.Anchors
 
 /-! A concrete declaration can implicitly discard exactly the stored
     shapes justified by its structural permissions. At either return,
@@ -24,9 +25,15 @@ theorem inert_byteView (bytes : t.isByteView) : Inert rs t := by
   apply inert_borrowed
   cases t <;> first | contradiction | rfl
 
-theorem slot_member (g : Env) (inside : i < g.slots.size) : (g.slot i,i) ∈ g.slots.toList.zipIdx := by
-  apply List.mem_zipIdx_iff_getElem?.mpr
-  simp [Env.slot,inside]
+theorem forget_permission (boundary : Boundary g n) (bound : i < g.slots.size) (derive_ : (g.slot i).derivedForget.isSome) :
+    (Duty.forget,g.ty i) ∈ n.permissions := by
+  have mem := g.member bound
+  apply boundary.2.1
+  unfold declaredUses
+  apply List.mem_flatMap.mpr
+  refine ⟨g.slot i,?_,?_⟩
+  · exact List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp mem)
+  · simp [derive_,Env.ty]
 
 theorem discards (typed : WellTyped p root n) (hit : q ∈ p.procs) (mono : q.decl.params = []) :
     Discards (env p q.decl n.plan) := by
@@ -35,7 +42,7 @@ theorem discards (typed : WellTyped p root n) (hit : q ∈ p.procs) (mono : q.de
   obtain ⟨_,_,_,_,_,_,_,slots⟩ := boundary.1
   change Discards g
   intro i inside reason
-  have mem := slot_member g inside
+  have mem := g.member inside
   obtain ⟨ty,_,_,extra⟩ := slots _ mem
   change SlotType p.records q.decl.params (g.ty i) at ty
   rw [mono] at ty
@@ -44,12 +51,7 @@ theorem discards (typed : WellTyped p root n) (hit : q ∈ p.procs) (mono : q.de
   · simp only [forgettable,Bool.or_eq_true] at ok
     rcases ok with (derive_ | scalar) | leaf
     · apply inert_declared typed.fields typed.permissions (.inr rfl) _ repr
-      apply boundary.2.1
-      unfold declaredUses
-      apply List.mem_flatMap.mpr
-      refine ⟨g.slot i,?_,?_⟩
-      · exact List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp mem)
-      · simp [derive_,Env.ty]
+      exact forget_permission boundary inside derive_
     · exact inert_scalar scalar
     · exact host leaf repr
   · obtain ⟨v,src⟩ := Option.isSome_iff_exists.mp init
@@ -96,7 +98,7 @@ theorem Realizes.publicOnly (h : Realizes g f s) (perm : Discards g) (exit_ : Re
     PublicOnly g.caller s := by
   intro a i bound
   by_cases inside : i < g.slots.size
-  · have row := exit_ _ (slot_member g inside)
+  · have row := exit_ _ (g.member inside)
     simp only [if_neg (Nat.not_lt.mpr bound)] at row
     rcases row with allowed | init | off
     · exact h.unowned (perm i inside (.inl allowed)) a

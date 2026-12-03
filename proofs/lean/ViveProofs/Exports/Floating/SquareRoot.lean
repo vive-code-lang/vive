@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Exports.Floating.Arithmetic
+import ViveProofs.Exports.Floating.Carried
 import ViveProofs.Arithmetic.Floating.Pattern
 
 /-!
@@ -30,7 +30,7 @@ open Vive.Compiler.Optimization (observed)
 open Renderer.Floating (Requires canonical)
 
 variable {c : Artifact source name product} {xs : List Datum}
-open Renderer.Floating.Flow (Paired issued_reference issued_unique)
+open Renderer.Floating.Group (Paired issued_reference issued_unique)
 open Arithmetic.Floating (Prediction Completion)
 
 variable {dst : Nat} {caller : Store}
@@ -46,27 +46,16 @@ open Arithmetic.Floating (root input)
 
 abbrev sqrtForm := Vive.Compiler.Correspondence.Conversion.Floating.sqrt
 
-def bitsWord {p : Precision} (bits : Raw p) := Datum.word bits.toNat.toUInt64
-
 def rootResult (p : Precision) (x : UInt64) :=
   if x.toNat < 2^p.width then some (bitsWord (Vive.IEEE.sqrt p (input p x))) else none
 
 theorem root_value (form : Verified source c.original (sqrtForm p)) (x : UInt64) :
     Finished source c.original policy mem c.call.arity [.word x] (rootResult p x) := by
-  apply formula form (typed form rfl)
-  cases p with
-  | binary64 =>
-    have within : x.toNat < 2^Precision.binary64.width := x.toNat_lt
-    rw [rootResult, if_pos within]
+  have h := carried_value (policy := policy) (mem := mem) form [x] rfl
+  have same : carriedResult p (.sqrt (term 0)) [x] = rootResult p x := by
+    simp only [carriedResult, Fits, List.forall_mem_singleton, rootResult]
     rfl
-  | binary32 =>
-    let env := inputs (slots [.word x])
-    have check : (Test.ofCmp .le (.input 0) (.lit 0xffffffff)).holds env ↔ x.toNat < 2^Precision.binary32.width := by
-      change x.toNat ≤ 4294967295 ↔ x.toNat < 4294967296
-      omega
-    change (sqrtForm .binary32).tree.eval env = _
-    simp only [sqrtForm, Vive.Compiler.Correspondence.Conversion.Floating.sqrt, limits, Tree.eval, rootResult, check]
-    split <;> rfl
+  rwa [same] at h
 
 theorem square_root_iff (form : Verified source c.original (sqrtForm p)) (x : UInt64)
     (admit : Admitted c.call ctrl) (ready : Ready c.call dst caller) :

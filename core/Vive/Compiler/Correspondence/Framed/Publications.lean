@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Framed.Published
 import Vive.Compiler.Correspondence.Framed.Arguments
 import Vive.Compiler.Correspondence.Framed.Choices
+import Vive.Compiler.Correspondence.Framed.Membership.Checks
 import Vive.Compiler.Correspondence.Framed.Traversals
 
 /-! Link the ordered written exits of a lexical scope to their verified
@@ -40,6 +41,11 @@ def FrameOrigin.outputs (from_ : FrameOrigin) (s : Frame.Source) (ok : Bool) : O
 abbrev Program.Declared (p : Program) (s : Frame.Source) :=
   ∀ r ∈ p.exits.toList.filterMap ReturnSite.tuple?,
     p.origin.outputs s r.spec.1 = some (r.result.values.map ReturnedPlace.destination)
+
+abbrev Program.Signatures (p : Program) (s : Frame.Source) :=
+  ∀ site ∈ p.exits.toList,
+    site.declared?.map (exitNames · true) = p.origin.outputs s true ∧
+    site.declared?.map (exitNames · false) = p.origin.outputs s false
 
 namespace Body
 variable {src : Frame.Source} {ctx : Selection.Context} {g : Checked} {q : CheckedProc}
@@ -101,12 +107,24 @@ structure Properties (b : Body src ctx g q) : Prop where
   publications : b.Publications
   calls : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.calls.toList, i.Valid src (Frame.Expansion.source b) q
   conditions : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.conditions.toList, i.Checked (Frame.Expansion.source b)
+  members : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.members.toList, i.Correct (Frame.Expansion.source b) q
   names : ∀ p, readProgram src q.decl.origin = .ok p → p.Declared src
+  signatures : ∀ p, readProgram src q.decl.origin = .ok p → p.Signatures src
 
 theorem Properties.names_at {b : Body src ctx g q} (proof : b.Properties) (plan : readProgram src q.decl.origin = .ok p)
     (exit_ : site ∈ p.exits.toList) (tuple : site.tuple? = some row) :
     p.origin.outputs src row.spec.1 = some (row.result.values.map ReturnedPlace.destination) :=
   proof.names p plan _ (List.mem_filterMap.mpr ⟨site,exit_,tuple⟩)
+
+theorem Properties.singleton {b : Body src ctx g q} (proof : b.Properties) (plan : readProgram src q.decl.origin = .ok p)
+    (mem : site ∈ p.exits.toList) (one : p.origin.outputs src ok = some [dst])
+    (parsed : Statement.parse site.parser site.header = .ok (.returnValues ok [e])) :
+    ∃ result : Returned ok [e], site.tuple? = some ⟨(ok,[e]),result⟩ ∧
+      result.values.map ReturnedPlace.destination = [dst] := by
+  obtain ⟨yes,no⟩ := proof.signatures _ plan _ mem
+  have name : site.declared?.map (exitNames · ok) = some [dst] := by cases ok <;> first | exact yes.trans one | exact no.trans one
+  obtain ⟨result,found⟩ := site.singleton name parsed
+  exact ⟨result,found,Option.some.inj ((proof.names_at plan mem found).symm.trans one)⟩
 
 def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : CheckedProc) :
     Result {b : Body src ctx g q // b.Properties} := do
@@ -119,7 +137,8 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let exits ← verify (Frame.Expansion.source body) q plan.exits.toList
     let invocations ← InvocationPlan.all src (Frame.Expansion.source body) q plan.calls.toList
     let tests ← Condition.all (Frame.Expansion.source body) plan.conditions.toList
-    if well : plan.Declared src then
+    let members ← Collection.all (Frame.Expansion.source body) q plan.members.toList
+    if well : plan.Declared src ∧ plan.Signatures src then
       return ⟨body,Body.traversals (s := src) body ranges.property,⟨plan,read,exits.down⟩,by
         intro p eq
         cases Except.ok.inj (read.symm.trans eq)
@@ -129,7 +148,13 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
         exact tests.down,by
         intro p eq
         cases Except.ok.inj (read.symm.trans eq)
-        exact well⟩
+        exact members.down,by
+        intro p eq
+        cases Except.ok.inj (read.symm.trans eq)
+        exact well.1,by
+        intro p eq
+        cases Except.ok.inj (read.symm.trans eq)
+        exact well.2⟩
     else throw "tuple destinations differ from the declared results"
 
 end Body

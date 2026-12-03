@@ -39,6 +39,12 @@ theorem wordAt (known : hasWord r arg) :
   obtain ⟨n,load,eq⟩ := h.word known
   exact ⟨n,by simp [Body.word,load],eq⟩
 
+theorem boolean (known : (i,.flag) ∈ r) :
+    ∃ b, Body.boolean c i = some b ∧ readArg s (.reg i) = .ok (truth b) := by
+  obtain ⟨_,_,phys,seen,rep⟩ := h.get known
+  cases rep with
+  | @flag b => exact ⟨b,by simp [Body.boolean,phys],by simp [readArg,seen,bind,Except.bind,pure,Except.pure]⟩
+
 theorem extent (have_ : (i,t) ∈ r) (len : hasLength t) :
     ∃ n, (c i).bind Datum.length = some n ∧ readLength s i = .ok n.toNat := by
   obtain ⟨_,_,phys,seen,rep⟩ := h.get have_

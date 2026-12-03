@@ -84,6 +84,7 @@ theorem Space.compared {m : Space} (left : m.read x = some xs) (right : m.read y
     simp [equal,eq,ne]
 
 inductive Datum where
+  | product (values : List UInt64)
   | word (n : UInt64)
   | flag (value : Bool)
   | object (p : UInt64)

@@ -33,24 +33,13 @@ def compares (w : Words) (p : Frame.Order.Program) (i : Nat) (rev : Bool) : Bool
   | .ok l,.ok r,some (.step (.cmp cmp x y) ..) => decide ((w.test l r).Pair cmp x y (mark rev true) (mark rev false))
   | _,_,_ => false
 
-private theorem evaluated (run : Performs g dec policy slots (.cmp cmp x y) sample status t) :
-    ∃ a b, readArg slots x = .ok a ∧ readArg slots y = .ok b ∧ status = cmp.eval a b := by
-  cases run with
-  | denied allowed => cases allowed
-  | scheduled effect => cases effect
-  | primitive h =>
-    obtain ⟨a,l,rest⟩ := Result.bind_ok h
-    obtain ⟨b,r,done⟩ := Result.bind_ok rest
-    cases done
-    exact ⟨a,b,l,r,rfl⟩
-
 theorem correct {w : Words} (ok : w.compares p i rev = true) (hit : p.read i = some (.step op y n))
     (run : Performs p.graph dec policy slots op event v t) : w.Truth p.script slots (xor rev v) := by
   unfold compares at ok
   split at ok
   · rename_i a b cmp left right y' n' l r site
     obtain ⟨rfl,_,_⟩ := IR.Instruction.step.inj (Option.some.inj (hit.symm.trans site))
-    obtain ⟨x,z,hx,hz,rfl⟩ := evaluated run
+    obtain ⟨x,z,hx,hz,rfl,_⟩ := run.compare
     have true_ := (of_decide_eq_true ok).outcome hx hz
     have eq : (if cmp.eval x z then mark rev true else mark rev false) = mark rev (cmp.eval x z) := by
       cases cmp.eval x z <;> rfl

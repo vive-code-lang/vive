@@ -36,7 +36,7 @@ def transfer (s : Script) : Op → Bool
 abbrev during (u : ReadUse) (i : Nat) := u.start < i ∧ i ≤ u.stop
 
 def allowed (s : Script) (i : Nat) (op : Op) :=
-  transfer s op && decide (∀ u ∈ s.reads, during u i → Homes.stable op u.saved = true)
+  transfer s op && decide (∀ u ∈ s.loans ++ s.reads, during u i → Homes.stable op u.saved = true)
 
 abbrev Outside (s : Script) (i : Nat) :=
   ∀ u ∈ s.calculations, i ≤ u.start ∨ u.stop ≤ i

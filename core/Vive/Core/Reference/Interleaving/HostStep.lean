@@ -79,6 +79,11 @@ private theorem ordinary_step {a : Activation} (site : a.frame.proc.code[a.frame
         | cases observe; exact ⟨fun input before => .active input (machine before step),.advance step⟩
         | split at observe <;> try contradiction
 
+/-- Identify the actual transition of a worker at an ordinary instruction. -/
+theorem ordinary_action {a : Activation} (site : a.frame.proc.code[a.frame.pc]? = some op) (plain : ordinary op)
+    (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Action p policy w.memory (.active a) after v.memory :=
+  (ordinary_step (names := []) site plain ran).2
+
 private theorem fork_step {a : Activation} (safe : Control p names mode)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart yes no))
     (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Preserved p names policy a after ∧ Action p policy w.memory (.active a) after v.memory := by
@@ -111,7 +116,8 @@ def Prepared (p : Checked) (a : Activation) :=
     Machine.findProc p name = .ok child → prepareCall a.frame.slots xs ws = .ok (some (actual,parents)) →
     Composition.Inputs p.records child.decl actual
 
-private def request {a : Activation} (safe : Control p names mode) (body : Admitted p names a.frame.proc mode)
+/-- Construct the provider request at an admitted call site. -/
+def requestAt {a : Activation} (safe : Control p names mode) (body : Admitted p names a.frame.proc mode)
     (width : a.frame.slots.size = a.frame.proc.decl.slots.length) (typed : Prepared p a)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
     (prepared : prepareCall a.frame.slots xs ws = .ok (some (actual,parents)))
@@ -162,9 +168,9 @@ private theorem Activity.checked (acted : Activity driver p cfg policy a w host 
         exact ⟨observed here action,
           .scheduled here action effects (by rintro _ eq; cases eq; exact views)⟩
   | waiting site prepared target leaf paused =>
-    exact ⟨fun input before => .active input before,.wait (request safe body width typed site prepared target leaf) paused⟩
+    exact ⟨fun input before => .active input before,.wait (requestAt safe body width typed site prepared target leaf) paused⟩
   | returned site prepared target leaf reply =>
-    let r := request safe body width typed site prepared target leaf
+    let r := requestAt safe body width typed site prepared target leaf
     have member := (body.calls site (found target)).1
     have native := Option.isSome_iff_exists.mpr ⟨_,leaf⟩
     have handled : Receipt driver r _ _ _ _ :=

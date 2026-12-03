@@ -101,7 +101,9 @@ private theorem added {g : ModuleGraph} {u : UnitSource} (d : Decl) (a b : Local
       unfold alias at req
       split at req
       · rename_i eq
-        exact (direct _ _ _ _ _ _ _ _ eq).elim
+        exfalso
+        apply direct
+        exact eq
       · cases req
 
 private def Extends (a b : Collected) := Includes a.linked.units b.linked.units ∧ Includes a.forwards b.forwards

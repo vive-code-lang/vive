@@ -5,7 +5,11 @@ import ViveProofs.Codes
 import ViveProofs.Compiler
 import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
+import ViveProofs.Concurrency.Blocking
+import ViveProofs.Concurrency.Locking
+import ViveProofs.Concurrency.Bridge
 import ViveProofs.Concurrency.External
+import ViveProofs.Concurrency.Fairness
 import ViveProofs.Concurrency.External.Visit
 import ViveProofs.CoreSyntax
 import ViveProofs.Cost
@@ -29,6 +33,8 @@ import ViveProofs.Inference
 import ViveProofs.Libraries
 import ViveProofs.Objects
 import ViveProofs.Optimization
+import ViveProofs.Optimization.BitDemand
+import ViveProofs.Optimization.BitDemand.Operands
 import ViveProofs.Ownership
 import ViveProofs.Packages
 import ViveProofs.Parser
@@ -45,11 +51,14 @@ import ViveProofs.Renderer.IntegerSource
 import ViveProofs.Renderer.Integers
 import ViveProofs.Renderer.Lexer
 import ViveProofs.Renderer.Lines
+import ViveProofs.Renderer.Objects
 import ViveProofs.Renderer.Operands
 import ViveProofs.Renderer.Places
 import ViveProofs.Renderer.Plain
 import ViveProofs.Renderer.Procedures
 import ViveProofs.Renderer.Views
+import ViveProofs.Renderer.Views.Packed.Memory
+import ViveProofs.Renderer.Words.Demand
 import ViveProofs.Renderer.Workers.Parameters
 import ViveProofs.Scheduling
 import ViveProofs.Signatures
@@ -62,4 +71,5 @@ import ViveProofs.Traversal.Scheduled
 import ViveProofs.Traversal.Stores
 import ViveProofs.Turing
 import ViveProofs.Typing
+import ViveProofs.Typing.Producer.Products
 import ViveProofs.Wire

@@ -165,9 +165,25 @@ run_cmd do
   for (path, name, expr) in roots do
     let files ← Vive.Source.load ("../../" ++ path)
     checkPublicFloating files name headers (expr.map (fun s => ⟨1,s⟩))
+  let mix ← Vive.Source.load "../../core/bench/declarations/finite-float.vive"
+  for p in [Vive.IEEE.Precision.binary32, .binary64] do
+    let name := "biquad_" ++ p.spelling ++ "_mix"
+    discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Group.certifyFile mix name)
+    checkPublicFloating mix name headers (some ⟨4, Floating.mix p⟩)
   let ops := [("add", Vive.IEEE.Binary.add), ("sub", .sub), ("mul", .mul), ("div", .div)]
   for p in [Vive.IEEE.Precision.binary32, .binary64] do
     for (code, op) in ops do
       checkPublicFloating (arithmeticFiles p code) "eval" headers (some ⟨2, Floating.binary p op⟩)
     checkPublicFloating (arithmeticFiles p "fma") "eval" headers (some ⟨3, Floating.fma p⟩)
-  IO.println s!"Certified mixed public C result stores on {roots.length} repository functions and both typed precisions for all five arithmetic operations on {targets.length} runtime profiles."
+  IO.println s!"Certified mixed public C result stores on {roots.length + 2} repository functions and both typed precisions for all five arithmetic operations on {targets.length} runtime profiles."
+
+run_cmd do
+  let body := "proc eval in x:f32 result?:f32 ok = result err =\n" ++
+    "  locals t:word scale:f32 ratio:f32\n  set t 1\n  add t t 1\n  fp.of_word scale t\n" ++
+    "  fp.div ratio x x\n  fp.mul scale ratio scale\n  fp.add result scale ratio\n  return ok\nend\n"
+  let files := { texts := [("ratio.vive",body)] : Vive.Source.Files }
+  let file ← IO.ofExcept (ViveProofs.Exports.Floating.certifyFile files "eval" {symbol := "vive_ratio"})
+  let some form := file.artifact.common? | throwError "missing source and optimized payload comparison"
+  unless form.kind == .nan .typed .binary32 && file.artifact.stable do
+    throwError "expected permitted binary32 outputs for reused division result"
+  IO.println "Certified the full IEEE result set through optimization of a reused binary32 quotient."

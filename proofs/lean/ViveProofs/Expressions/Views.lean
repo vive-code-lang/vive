@@ -25,25 +25,33 @@ def CompiledEmits (compiled : Result Checked) (root : String) (args : Actuals) (
   ∃ input graph names q, compiled = .ok input ∧ input.prepareRoots root = .ok (graph,names) ∧
     graph.findProc? root = some q ∧ emits graph q policy args mem value final
 
-structure Certificate (source : Result Vive.Surface.Frontend) (compiled : Result Checked) (root target : String) where
-  front : Vive.Surface.Frontend
+structure Translation (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String) (enabled nominal := false) where
+  front : α
   resolved : source = .ok front
   input : Checked
   built : compiled = .ok input
   graph : Checked
   names : Selection.Names
   selected : input.prepareRoots target = .ok (graph,names)
-  lexical : Lexical.Borrowed.Certificate (Lexical.Borrowed.Program.ofModule front.checked) graph root target
+  lexical : Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal
 
-private def check (source : Result Vive.Surface.Frontend) (compiled : Result Checked) (root target : String) :
-    Result (Certificate source compiled root target) := do
+def Translation.check (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String)
+    {enabled nominal : Bool} (verify : ∀ front graph (_ : Selection.Names), Result (Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal)) :
+    Result (Translation meaning source compiled root target enabled nominal) := do
   match source, compiled with
   | .error why, _ | _, .error why => throw why
   | .ok front, .ok input =>
     match s : input.prepareRoots target with
     | .error why => throw why
     | .ok (graph,names) =>
-      return ⟨front,rfl,input,rfl,graph,names,s,← Lexical.Borrowed.certifyFrontend front graph names root target⟩
+      return ⟨front,rfl,input,rfl,graph,names,s,← verify front graph names⟩
+
+abbrev Certificate := Translation (fun f : Vive.Surface.Frontend => Program.ofModule f.checked)
+
+def check (source : Result Vive.Surface.Frontend) (compiled : Result Checked) (root target : String) :
+    Result (Certificate source compiled root target) :=
+  Translation.check _ source compiled root target (fun front graph names =>
+    Lexical.Borrowed.certifyFrontend front graph names root target)
 
 abbrev Text (text root : String) (target := root) := Certificate (Lexical.resolveText text) (Vive.Compiler.fromSource text) root target
 
@@ -56,11 +64,12 @@ abbrev Files (files : Vive.Source.Files) (root : String) (target := root) :=
 def certifyFiles (files : Vive.Source.Files) (root : String) (target := root) : Result (Files files root target) :=
   check (Lexical.resolveFiles files) (Vive.Compiler.fromFiles files) root target
 
-namespace Certificate
-variable (c : Certificate src compiled root target)
+namespace Translation
+variable {α : Type} {meaning : α → Lexical.Borrowed.Program} {src : Result α}
+variable (c : Translation meaning src compiled root target)
 
-theorem original : Program.resolved src = .ok (Program.ofModule c.front.checked) := by
-  simp [Program.resolved,c.resolved,Except.map]
+theorem original (c : Translation meaning src compiled root target enabled nominal) : src.map meaning = .ok (meaning c.front) := by
+  simp [c.resolved,Except.map]
 
 theorem compiled_iff : CompiledEmits compiled target args policy mem value final ↔
     emits c.graph c.lexical.entry.proc policy args mem value final := by
@@ -77,18 +86,40 @@ theorem locality (h : CompiledEmits compiled target args policy mem value final)
   (c.lexical.locality (c.compiled_iff.mp h)).map (fun _ _ r => c.compiled_iff.mpr r)
 
 include c in
-theorem emits_iff : SourceProduces (Program.resolved src) root args policy mem value final ↔
+theorem emits_iff : SourceProduces (src.map meaning) root args policy mem value final ↔
     CompiledEmits compiled target args policy mem value final := by
   rw [c.compiled_iff]
   simpa [SourceProduces,c.original] using
     c.lexical.emits_iff (policy := policy) (xs := args) (mem := mem) (val := value) (final := final)
 
 include c in
-theorem evaluate_iff : Evaluated (Program.resolved src) root args policy mem value final ↔
+theorem evaluate_iff : Evaluated (src.map meaning) root args policy mem value final ↔
     CompiledEmits compiled target args policy mem value final := by
   rw [c.compiled_iff]
   simpa [Evaluated,c.original] using
     c.lexical.evaluate_iff (policy := policy) (xs := args) (mem := mem) (val := value) (final := final)
+
+end Translation
+
+namespace Certificate
+variable (c : Certificate src compiled root target)
+
+theorem original : Program.resolved src = .ok (Program.ofModule c.front.checked) := Translation.original c
+
+theorem compiled_iff : CompiledEmits compiled target args policy mem value final ↔
+    emits c.graph c.lexical.entry.proc policy args mem value final := Translation.compiled_iff c
+
+theorem locality (h : CompiledEmits compiled target args policy mem value final) :
+    Lexical.Borrowed.Writes.Replays (c.lexical.reads args) (c.lexical.writes args)
+      (fun m s => CompiledEmits compiled target args policy m value s) mem final := Translation.locality c h
+
+include c in
+theorem emits_iff : SourceProduces (Program.resolved src) root args policy mem value final ↔
+    CompiledEmits compiled target args policy mem value final := Translation.emits_iff c
+
+include c in
+theorem evaluate_iff : Evaluated (Program.resolved src) root args policy mem value final ↔
+    CompiledEmits compiled target args policy mem value final := Translation.evaluate_iff c
 
 end Certificate
 

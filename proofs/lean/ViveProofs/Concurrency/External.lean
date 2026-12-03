@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Concurrency.External.Plan
-import ViveProofs.Concurrency.External.Diagnostics
-import Vive.Compiler.Inspect
+import ViveProofs.Concurrency.External.Receipt
+import ViveProofs.Concurrency.External.Observed
+import ViveProofs.Concurrency.External.Custody
 import Vive.Compiler.Load
 
 /-! # Local progress at foreign calls from a source entry
@@ -18,10 +18,6 @@ open Hosted (Driver)
 
 variable {σ : Type} {p : Checked} {name : String}
 
-def Plan.environment (plan : Plan p name) (cfg : RunOptions) (policy : RunPolicy)
-    (allow : Admission) (bond : σ → Credit) :=
-  session p plan.names plan.method cfg policy allow bond
-
 /-- These laws hold for an arbitrary driver. Each history ends with
     a valid next turn for every priority. A compliant driver can
     return an error, attributed to its first failed request. -/
@@ -34,7 +30,7 @@ structure Guarantee (e : Session σ) (d : Driver σ) (t : Task) (s : State σ) (
 theorem Valid.guarantee (v : Valid e t s) : Guarantee e d t s ticks :=
   ⟨fun h => (h.valid v).next, v.supplied_iff, fun clean _ => v.error_iff clean, v.error⟩
 
-theorem Plan.progress (plan : Plan p name) (bond : σ → Credit) (host : σ)
+theorem Plan.progress (plan : Plan p name src) (bond : σ → Credit) (host : σ)
     (needs : Needs plan.method p plan.root args mem (bond host)) (cfg policy allow)
     (d : Driver σ) (ticks : List Nat) :
     let (t,s) := initial plan.root args mem host

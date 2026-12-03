@@ -10,12 +10,14 @@ open Vive.C.Mapped.Body (Element Projection)
 open Vive.HostView.C (Binding)
 
 inductive Logical where
+  | product (name : String)
   | word
   | flag
   | host (kind : Vive.HostView.Kind)
   deriving Repr, DecidableEq, Inhabited
 
 def logical : Ty → Option Logical
+  | .named name [] => some (.product name)
   | .word => some .word
   | .boolean => some .flag
   | .host k => some (.host k)
@@ -24,6 +26,11 @@ def logical : Ty → Option Logical
 structure Schema where
   records : List Record
   binding : Binding
+
+def Schema.arity (s : Schema) (name : String) : Option Nat := do
+  let decl ← s.records.find? (·.name == name)
+  guard (decl.cases.isEmpty && decl.fields.all (fun f => f.ty == .word))
+  return decl.fields.length
 
 def Schema.element (s : Schema) : Vive.HostView.Element → Option Element
   | .text => some .text

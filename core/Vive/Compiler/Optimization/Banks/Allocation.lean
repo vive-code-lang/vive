@@ -12,8 +12,8 @@ variable {pc i j y n k d : Nat} {held : Standard.Local} {ls rs : Rows} {flag : B
 variable {full : Mask}
 private instance : Inhabited System.Row := ⟨System.Row.empty 0⟩
 
-def denied (cfg : Runtime.Service.RunOptions) (k : Identity) :=
-  !cfg.allocation || cfg.deny == some (k.bank,k.next) || decide (k.next ≥ 2^64-1)
+def denied (cfg : Runtime.Service.RunOptions) (k : Identity) (fresh := true) :=
+  !cfg.allocation || cfg.deny == some (k.bank,k.next) || (fresh && decide (k.next ≥ 2^64-1))
 
 def issued (rows : Rows) (i : Nat) :=
   let b := rows[i]!
@@ -35,6 +35,14 @@ private theorem bumped : keys (issued ls d) = (keys ls).set d (bump (key ls[d]!)
   rw [issued,keys_set]
   rfl
 
+theorem issue_eq (matches_ : keys ls = keys rs) (h : s[d]! = (t : Slots)[d]!) :
+    keys (issue ls d w s).1 = keys (issue rs d w t).1 ∧ (issue ls d w s).2 = (issue rs d w t).2 := by
+  unfold issue
+  rw [h]
+  split
+  · simp only [bumped,matches_,read_key matches_,and_self]
+  · exact ⟨matches_,rfl⟩
+
 private theorem saved_stacks (before : Empty (keys ls) full) : Empty (keys (issued ls d)) full := by
   rw [bumped]
   intro i r absent hit
@@ -50,38 +58,57 @@ private theorem saved_stacks (before : Empty (keys ls) full) : Empty (keys (issu
   · rw [List.getElem?_set_ne eq] at hit
     exact before _ _ absent hit
 
-theorem alloc_tick (site : a.proc.code[pc]? = some (.step (.alloc d x) y n)) :
+inductive Allocates (proc : Proc) : Op → Nat → Bool → Prop where
+  | alloc : Allocates proc (.alloc dest count) dest true
+  | words : Allocates proc (.fromWords dest xs) dest true
+  | reserve (ok : proc.slots[dest]!.ty == Ty.owner) : Allocates proc (.reserve dest count) dest false
+
+theorem alloc_tick (site : a.proc.code[pc]? = some (.step op y n)) (kind : Allocates a.proc.decl op d fresh) :
     tick p cfg policy i (state a pc s held ls w) =
-      if denied cfg (key ls[d]!) then state a n s held ls w
-      else (runOp policy s w.memory (.alloc d x)).toOption.bind fun e =>
-        let (rows,after) := issue ls d {w with memory := e.mem} e.slots
+      if denied cfg (key ls[d]!) fresh then state a n s held ls w
+      else (runOp policy s w.memory op).toOption.bind fun e =>
+        let world := {w with memory := e.mem}
+        let (rows,after) := if fresh then issue ls d world e.slots else (ls,world)
         state a (if e.ok then y else n) e.slots held rows after := by
   rw [active_tick]
-  simp only [atFrame,Scheduler.active,hit site,Scheduler.advanceFrame,Machine.advance,site,
-    allocation?,Bool.true_and,denied,key]
-  split
-  · rfl
-  · cases run : runOp policy s w.memory (.alloc d x) with
-    | error msg => simp [run,pure,Except.pure,Except.toOption,bind,Except.bind]
-    | ok e =>
-      simp [run,issued,issue,state,atFrame,ticket,key,bind,Except.bind,pure,Except.pure,Except.toOption]
-      cases e.slots[d]! with
-      | none => rfl
-      | some v => cases v <;> rfl
+  have alloc : allocation? a.proc.decl (.step op y n) = some (d,n,fresh) := by
+    cases kind <;> simp only [allocation?, *, ↓reduceIte]
+  cases kind <;> simp only [atFrame,Scheduler.active,hit site,Scheduler.advanceFrame,Machine.advance,site,alloc,denied,key]
+  all_goals
+    split
+    · rfl
+    · cases run : runOp policy s w.memory _ with
+      | error msg => simp [run,pure,Except.pure,Except.toOption,bind,Except.bind]
+      | ok e =>
+        simp [run,issued,issue,state,atFrame,ticket,key,bind,Except.bind,pure,Except.pure,Except.toOption]
+        all_goals
+          cases e.slots[d]! with
+          | none => rfl
+          | some v => cases v <;> rfl
 
-theorem allocate (h : Match env policy a.proc b.proc pc full s ls rs) (before : a.proc.code[pc]? = some (.step (.alloc d x) y n))
-    (after : b.proc.code[pc]? = some (.step (.alloc d x) y n)) : Move env p q cfg policy i j a b pc s held ls rs w := by
+theorem allocate (h : Match env policy a.proc b.proc pc full s ls rs) (before : a.proc.code[pc]? = some (.step op y n))
+    (after : b.proc.code[pc]? = some (.step op y n)) (left_ : Allocates a.proc.decl op d fresh)
+    (right_ : Allocates b.proc.decl op d fresh) : Move env p q cfg policy i j a b pc s held ls rs w := by
+  have failed : n ∈ Instr.successors (.step op y n) := by cases right_ <;> exact .tail _ (.head _)
+  have local_ : directRoute env (.step op y n) := by cases right_ <;> rfl
+  have clean (to_ : Nat) : dirty env b.proc full (.step op y n) to_ = full := by cases right_ <;> rfl
+  have may : MayDeny op := by cases right_ <;> constructor
   have eq := read_key (d := d) h.same
   left
-  rw [alloc_tick before,alloc_tick after,eq]
+  rw [alloc_tick before left_,alloc_tick after right_,eq]
   split
-  · exact .next (h.keep (h.seen.next after (.tail _ (.head _))) rfl (.denied after (.alloc ..)) rfl rfl)
-  cases run : runOp policy s w.memory (.alloc d x) with
+  · have seen := h.seen.next after failed local_
+    rw [clean] at seen
+    exact .next (h.keep seen rfl (.denied after may) rfl rfl)
+  cases run : runOp policy s w.memory op with
   | error _ => exact .error
   | ok e =>
-    have seen := h.seen.next after (runOp_successor run)
+    have seen := h.seen.next after (runOp_successor run) local_
+    rw [clean] at seen
     have size := run_size run
-    simp only [Except.toOption,Option.bind,issue]
+    cases fresh
+    · exact .next (h.keep seen size (.op after run) rfl rfl)
+    simp only [Except.toOption,Option.bind,issue,↓reduceIte]
     cases e.slots[d]! with
     | none => exact .next (h.keep seen size (.op after run) rfl rfl)
     | some v =>

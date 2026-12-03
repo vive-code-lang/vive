@@ -53,7 +53,7 @@ private theorem Order.swapped (order : Order first second dst other hi lo) : sec
     rw [quotient,quotient]
     simp only [amount,Nat.mul_comm]
 
-private theorem unchanged (apart : x ≠ .reg dst) : readArg (write s dst v) x = readArg s x := by
+theorem unchanged (apart : x ≠ .reg dst) : readArg (write s dst v) x = readArg s x := by
   cases x with
   | lit _ => rfl
   | reg j =>

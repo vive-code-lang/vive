@@ -65,7 +65,7 @@ def Check.borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Nat 
   let slot := slotAt d dst
   let some declared := slot.origins | return .fromOrigins src otherSources field
   let origins ← declaredLoan d declared
-  unless (src :: otherSources).all (CoveredBy.accepts s origins.roots) do
+  unless (src :: otherSources).all (CoveredBy.accepts (fun i => (slotAt d i).ty.isLoan) s origins.roots) do
     throw s!"reference result '{slot.name}' must derive from '{String.intercalate "|" declared.roots}'"
   -- Preserve the *immediate* descriptor while it is live. The declared
   -- root establishes where this result may escape, but lending through
@@ -92,12 +92,24 @@ def Check.nestedPositions (p : Program) (d : Proc) (s : Live) (wrapper root : Na
       ScopedRecords.checkField s[child]! root index
     return (inner, child)
 
+/-- The descriptor of a position must survive the transfer of its fields. -/
+def Check.moveFields (s : Live) (dst : Nat) (fields : List Nat) :=
+  fields.foldl (fun a i => mark a i false) (mark s dst false)
+
+/-- Constructing a record or variant on a mutable descriptor needs sole access.
+    Rejoining a partition restores the position in its own home. -/
+def Check.requireParent (scope : TransferScope) (moved : Live) (dst parent : Nat) (restored : Bool) : Result Unit := do
+  requireState scope.decl moved parent true
+  if !restored && (scope.slot dst).ty.scopeRoot? scope.program.records == some .mutbytes &&
+      !ScopedRecords.canPackMutable moved scope.slot dst parent then
+    throw "mutable record position requires sole access to its descriptor"
+
 /-- A payload may borrow through an intermediate projection. Every path
     must reach the one view that remains live when this value changes hands. -/
-private def checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (fields : List Nat)
+def Check.checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (fields : List Nat)
     (kind : String) : Result Unit := do
   for i in fields do
-    if (scope.slot i).ty.isLoan && !CoveredBy.accepts s [root] i then
+    if (scope.slot i).ty.isLoan && !CoveredBy.accepts (fun i => (scope.slot i).ty.isLoan) s [root] i then
       throw s!"{kind} payload must derive from '{(scope.slot root).name}'"
 
 /-- A view is named by a field actually present in the payload. -/
@@ -218,7 +230,11 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     fresh dst; read src
     if (slot dst).ty == .mutbytes then available src
     pure (s.set! dst (← borrowState d s dst src))
-  | .returnOctets .. => return (s,s)
+  | .returnOctets view root _ =>
+    unless s[view]! == .borrowed root do
+      throw s!"'{(slot view).name}' must hold the octet loan of '{(slot root).name}'"
+    read root
+    return (s,s)
   | .endLoans loans => unchanged do
     let rest := loans.foldl (fun live i => mark live i false) s
     for i in loans do
@@ -280,11 +296,11 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
   | .drop i => unchanged do need i; pure (mark s i false)
   | .inject dst _ fields => unchanged do
     fresh dst; fields.forM need
-    let moved := fields.foldl (fun live i => mark live i false) s
+    let moved := moveFields s dst fields
     let target := slot dst
     let some root := target.exactRoot? | return mark moved dst true
     let parent ← slotIndex d root
-    requireState d moved parent true
+    requireParent scope moved dst parent false
     for i in fields do
       let ty := (slot i).ty
       if (ty.scopeRoot? p.records).isSome then
@@ -351,15 +367,12 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
       fields.forM read
     else
       fresh dst; fields.forM need
-    let moved := fields.foldl (fun a i => mark a i false) (mark s dst false)
+    let moved := moveFields s dst fields
     if let some named := (slot dst).origins then
       let origins ← declaredLoan d named
       let parent := origins.first
-      requireState d moved parent true
       let restored := inplace && (s[dst]! matches .partitioned ..)
-      if !restored && (slot dst).ty.scopeRoot? p.records == some .mutbytes &&
-          !ScopedRecords.canPackMutable moved slot dst parent then
-        throw "mutable record position requires sole access to its descriptor"
+      requireParent scope moved dst parent restored
       if let .product _ second := origins then
         requireState d moved second true
         for (member,root) in ← pairedMembers p d dst parent second fields do
@@ -465,7 +478,7 @@ def Check.checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : S
   if let some named := arg.origins then
     let expected ← declaredLoan d named
     if d.liveOnExit ok arg && s[i]! != .loan expected then
-      if arg.ty.isWindow && CoveredBy.accepts s expected.roots i then
+      if arg.ty.isWindow && CoveredBy.accepts (fun i => (slotAt d i).ty.isLoan) s expected.roots i then
         for j in s[i]!.parents do
           let parent := slotAt d j
           if parent.ty.isExclusiveView && parent.origins.isSome then

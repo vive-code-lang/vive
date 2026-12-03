@@ -19,13 +19,6 @@ private theorem no_bytes {b : ByteView} (h : b.length = 0) : readPacked b m i k 
   unfold readPacked
   split <;> first | rfl | omega
 
-theorem Borrow.Equivalent.access (h : Borrow.Equivalent a b) (op : Access) : op.apply a m args = op.apply b m args := by
-  cases h with
-  | same => rfl
-  | empty x y =>
-    cases op <;> rcases args with _|⟨_,_|⟨_,_|⟨_,_⟩⟩⟩ <;> try rfl
-    all_goals simp [Access.apply,Borrow.size,x,y,no_bytes x,no_bytes y,writeByte]
-
 theorem Borrow.Equivalent.project (h : Borrow.Equivalent a b) (ok : a.slice first count = some child) :
     ∃ d, b.slice first count = some d ∧ Borrow.Equivalent child d := by
   cases h with
@@ -41,6 +34,33 @@ theorem Borrow.Equivalent.project (h : Borrow.Equivalent a b) (ok : a.slice firs
       cases ok
       refine ⟨.bytes {y with length := 0},?_,.empty rfl rfl⟩
       simp [Borrow.slice,ByteView.window]
+
+theorem Borrow.Equivalent.between (h : Borrow.Equivalent a b) (ok : a.between lo hi = some child) :
+    ∃ d, b.between lo hi = some d ∧ Borrow.Equivalent child d := by
+  obtain ⟨ord,hit⟩ := Borrow.between_iff.mp ok
+  obtain ⟨d,sel,e⟩ := h.project hit
+  exact ⟨d,Borrow.between_iff.mpr ⟨ord,sel⟩,e⟩
+
+theorem Borrow.Equivalent.access (h : Borrow.Equivalent a b) (op : Access) : op.apply a m args = op.apply b m args := by
+  induction op generalizing a b args
+  case within kind ih =>
+    rcases args with _|⟨lo,_|⟨hi,args⟩⟩ <;> try rfl
+    cases first : a.between lo hi with
+    | some c =>
+      obtain ⟨d,second,eq⟩ := h.between first
+      simp [Access.apply,first,second,ih eq]
+    | none =>
+      cases second : b.between lo hi with
+      | none => simp [Access.apply,first,second]
+      | some d =>
+        obtain ⟨_,here,_⟩ := h.symm.between second
+        rw [first] at here
+        cases here
+  all_goals cases h with
+  | same => rfl
+  | empty x y =>
+    rcases args with _|⟨_,_|⟨_,_|⟨_,_⟩⟩⟩ <;> try rfl
+    all_goals simp [Access.apply,Borrow.size,x,y,no_bytes x,no_bytes y,writeByte]
 
 def Roots.relates (a b : Roots) := ∀ n x, a n = some x → ∃ y, b n = some y ∧ Borrow.Equivalent x y
 

@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.ABI.Mapped.Host
+import Vive.Compiler.Load
+import ViveProofs.ABI.Aggregates
+import ViveProofs.ABI.Mapped.Host.Runtime
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -73,6 +75,9 @@ run_cmd
           code.wrapper.call.target).isOk then throwError "accepted a changed member or worker call"
 
 run_cmd
+  for (path,name) in [("scalar-inputs/host-reads/positive.vive","read_repeated"),("defradb-ordering/host.vive","ordering_host")] do
+    let supplied ← Vive.Source.load ("../../core/bench/" ++ path)
+    let _ ← IO.ofExcept (Host.certifyGenerated supplied name "vive_entry")
   let files ← Vive.Source.load (dir ++ "/hosts.vive")
   for style in [true,false] do
     let _ ← IO.ofExcept (Host.certifyGenerated files "guarded" "vive_entry" style)
@@ -84,5 +89,57 @@ run_cmd
   let bad := p.unit.definitions.map (·.replace "if (!(a1 < s4.len)) goto L5; " "")
   if (Vive.Core.Native.MappedC.Bodies.inspect entry.issued.graph entry.issued.binding bad "dynamic"
       entry.issued.wrapper.call.target).isOk then throwError "accepted an unguarded dynamic index"
+
+run_cmd
+  let path := "../../surface/tests/host-fields/captures/direct-core.vive"
+  let files ← Vive.Source.load path
+  let _ ← IO.ofExcept (Host.verifyFiles files "core_iterated")
+
+run_cmd
+  let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  for mode in [true,false] do
+    unless (Host.runtime? ⟨mode,mode,mode⟩ ⟨mode,mode⟩ header).isSome do throwError "missing mapped runtime"
+  for (path,name,token,changed) in [
+      ("numeric/division/host-core.vive","core_run","d != 0","n != 0"),
+      ("numeric/division/host-core.vive","core_selected","n % d","n / d"),
+      ("numeric/shifts/host-core.vive","core_run","& 63","& 31"),
+      ("host-ordering/algorithm/core-accessor-control.vive","core_ordering","s7, s8)","s8, s7)")] do
+    let files ← Vive.Source.load ("../../surface/tests/" ++ path)
+    let entry := (← IO.ofExcept (Host.verifyFiles files name)).captured.issued
+    let bad := entry.product.unit.definitions.map (·.replace token changed)
+    if (Vive.Core.Native.MappedC.Bodies.inspect entry.graph entry.binding bad name
+        entry.wrapper.call.target).isOk then throwError "accepted a changed arithmetic operand"
+
+run_cmd
+  let source ← Vive.Compiler.load "../../core/tests/integration/private_resource_headers/provider.vive"
+  let name := "hidden_roundtrip"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false)
+  let code ← IO.ofExcept (ViveProofs.ABI.Aggregates.inspect graph l name)
+  for unit_ in [
+      {code.unit with declarations := code.unit.declarations.map (·.replace "uint64_t f0" "uint32_t f0")},
+      {code.unit with definitions := code.unit.definitions.map (·.replace ".f0" ".f1")}] do
+    let inventory := Vive.Core.Native.MappedC.Bodies.unitInventory graph unit_
+    if (Vive.Core.Native.MappedC.Bodies.group inventory (name,l.toModule.symbol name)).isOk then
+      throwError "accepted a changed automatic struct member"
+
+open Vive.C.Mapped.Body (Datum Space) in
+run_cmd
+  let path := "../../core/design/protocol-obligations/commit-ticket/attempt.vive"
+  let (graph,_) ← IO.ofExcept ((← Vive.Compiler.load path).prepareRoots "begin")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "begin" "" false)
+  let unit_ := (← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.verify graph l "begin")).1.unit
+  let mem : Space := ⟨fun _ => 0,fun _ _ => none,fun _ => none⟩
+  let initial := [Datum.word 5,.word 11]
+  let symbol := l.toModule.symbol "begin"
+  for flag in [true,false] do
+    let service : Vive.C.Scalar.Foreign.Service Bool := fun name args _ =>
+      (⟨flag,#[]⟩,name == "ct_begin" && args == #[some 5,some 11])
+    let (.returned ok dst,true) := Vive.C.Mapped.Body.Providers.invoke unit_ mem service symbol
+      (initial[·]?) false 20 | throwError "different provider input"
+    unless ok == flag && (!ok || dst 2 == some (.product [5,11])) do throwError "incorrect transaction result"
+  let bad := {unit_ with definitions := unit_.definitions.map (·.replace "ct_begin(" "ct_write(")}
+  if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph "begin" symbol bad).isOk then
+    throwError "accepted the wrong transaction provider"
 
 end ViveChecks.Mapped

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ObjectCodec.Memory
 import Vive.Core.Reference.ObjectCodec.Typed
+import Vive.Core.Typing.Operands
 import Vive.Core.Reference.ByteOrigin
 
 namespace Vive.Core.Reference.ObjectCodec
@@ -14,9 +15,11 @@ def encoded : Instr → Bool
   | .step (.object (.read ..)) .. | .step (.object (.write ..)) .. | .step (.object (.project ..)) .. => true
   | _ => false
 
+def types (p : Checked) (q : CheckedProc) := Typing.env p q.decl default
+
 def format (p : Checked) (q : CheckedProc) : Instr → Bool
   | .step (.object (.read _ _ _ s)) .. => aligned s
-  | .step (.object (.project _ _ _ pr)) .. => aligned pr.parent
+  | .step (.object (.project d a idx pr)) .. => aligned pr.parent && decide (Typing.Object (types p q) (.project d a idx pr))
   | .step (.object (.write _ _ src s)) .. =>
     aligned s && concrete s && ObjectShape.describes p.records s (Check.slotAt q.decl src).ty
   | _ => true
@@ -67,13 +70,21 @@ theorem Current.read (here : Current p f m) (site : f.proc.code[f.pc]? = some (.
   reading (here.layout site)
     (here.backed.region site (.head _) view (beq_iff_eq.mp (here.backed.body.dimensions site rfl))) view index
 
+theorem Current.declared (here : Current p f m) (site : f.proc.code[f.pc]? = some (.step (.object (.project dst src idx pr)) y n)) :
+    aligned pr.parent ∧ Typing.Object (types p f.proc) (.project dst src idx pr) := by
+  simpa only [format, Bool.and_eq_true, decide_eq_true_eq] using here.layout site
+
+theorem Current.parentRegion (here : Current p f m) (site : f.proc.code[f.pc]? = some (.step (.object (.project dst src idx pr)) y n))
+    (view : readByteView f.slots src = .ok v) : valid m (Objects.scale v pr.parent.layout.size) := by
+  obtain ⟨both, _⟩ := Bool.and_eq_true_iff.mp (here.backed.body.dimensions site rfl)
+  have width : stride p f.proc src = pr.parent.layout.size := beq_iff_eq.mp (Bool.and_eq_true_iff.mp both).1
+  exact here.backed.region site (.head _) view width
+
 theorem Current.project (here : Current p f m) (site : f.proc.code[f.pc]? = some (.step (.object (.project dst src idx pr)) y n))
     (view : readByteView f.slots src = .ok v) (index : readArg f.slots idx = .ok i) :
     runOp policy f.slots m (.object (.project dst src idx pr)) = .ok out ↔
-      Reading pr.parent m v i.toNat f.slots (fun _ => f.slots.set! dst (some (.byteView (projection pr v i.toNat)))) out := by
-  obtain ⟨both, _⟩ := Bool.and_eq_true_iff.mp (here.backed.body.dimensions site rfl)
-  have width : stride p f.proc src = pr.parent.layout.size := beq_iff_eq.mp (Bool.and_eq_true_iff.mp both).1
-  exact projecting (here.layout site) (here.backed.region site (.head _) view width) view index
+      Reading pr.parent m v i.toNat f.slots (fun _ => f.slots.set! dst (some (.byteView (projection pr v i.toNat)))) out :=
+  projecting (here.declared site).1 (here.parentRegion site view) view index
 
 section
 variable {dst src y n : Nat} {idx : Arg} {v : ByteView} {i : UInt64} {item : Value}

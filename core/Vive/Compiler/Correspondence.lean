@@ -13,7 +13,8 @@ import Vive.Compiler.Correspondence.Marked.Report
 import Vive.Compiler.Correspondence.Operation.Report
 import Vive.Compiler.ProofReport
 import Vive.Surface.Annotation
-import Vive.Compiler.Correspondence.Lexical.Borrowed.Frontend
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Report
+import Vive.Compiler.Correspondence.Lexical.Owned.Report
 
 /-! Optional translation validation for the actual inputs of a coverage query.
     Keep the entry's source claims separate from the whole graph's link claim. -/
@@ -115,22 +116,29 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
 
 /-- The scalar statement model starts with the resolved source syntax.
     Its unbounded loop relation is independent of the generated commands. -/
-private def lexical (catalog : Catalog) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
-    (proof : Result (Lexical.ProgramCertificate catalog graph named q.decl.name .vector)) : Value :=
+private def lexical (catalog : Catalog) (input graph : Checked) (named : Selection.Names) (q : CheckedProc)
+    (proof : Result (Lexical.ProgramCertificate catalog graph named q.decl.name .vector))
+    (types : ProofReport.TypeProof graph q.decl.name) : Value :=
+  let equivalent := fun theorems claims assumptions =>
+    ProofReport.withField (proved theorems claims assumptions) "direction" (encode "equivalence")
   match proof with
   | .error _ =>
-    match Lexical.Borrowed.certifyProgram catalog graph named q.decl.name with
-    | .error why => unsupported q.decl why
-    | .ok _ => proved ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward",
+    match Lexical.Borrowed.certifyClient catalog input graph named q.decl.name with
+    | .error why => match Lexical.HostFrame.report catalog input graph named q <|>
+        Lexical.Borrowed.nominalReport catalog input graph named q with
+      | some proved => proved
+      | none => Lexical.Owned.fallback catalog graph named q types why
+    | .ok _ => equivalent ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward",
         "Lexical.Borrowed.Certificate.locality","Lexical.Borrowed.Certificate.exchange"]
       ["Each finite lexical result or refusal agrees with the selected worker, including the complete final memory",
        "Lengths, span elements and packed byte reads use the named input view. Stores check the index and byte value",
        "Calls pass their evaluated words and named views in declaration order. Each loan returns its original descriptor",
+       "Supplied value protocols bind raw inputs by name and publish the selected alternative with its checked payload",
        "A later refusal preserves preceding writes. Joined tasks follow the serial Reference admission policy",
        "The outcome depends only on readable views. Writes are confined to editable views. Invocations with independent read and write footprints can exchange order"]
-      ["Retained declarations with resolved names and nominal type annotations",
+      ["Retained declarations with resolved names and nominal type annotations, and the named statements of supplied implementations",
        "Initial word and view arguments with the declared storage media, vacant outputs and supplied Reference memory"]
-  | .ok _ => proved ["Lexical.ProgramCertificate.emits_iff","Lexical.ProgramCertificate.observe"]
+  | .ok _ => equivalent ["Lexical.ProgramCertificate.emits_iff","Lexical.ProgramCertificate.observe"]
     ["Each finite lexical result or refusal is possible exactly when the selected Reference worker returns it",
      "Records concatenate fields in declaration order. Tagged values carry the active payload and zero padding",
      "Postfix propagation forwards the exact error immediately, padding it for the enclosing Result",
@@ -171,7 +179,7 @@ private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : 
         if transitive then expanded true else match Values.certify c input graph named q with
           | .ok _ => expanded false
           | .error e => bad e
-    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical catalog graph named q packet.get) :: rows ++
+    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical catalog input graph named q packet.get checks.types) :: rows ++
       Marked.claims (Marked.selectProviders named c) q (some graph) ++ Tasks.claims c graph q
   | .ok (.framed s) =>
     if let .error e := Frame.contract s q then return ("sourceContract",fail e) :: bad e
@@ -286,22 +294,31 @@ private def framed {v : Selection.Validation src linked graph named root}
       proved ["Framed.retained_iff","Framed.Body.source","Framed.Certificate.replaces","Framed.Certificate.framed",
         "Framed.Certificate.run","Framed.Certificate.traversals","Framed.rangeHead_written",
         "Framed.readProgram_resident","Framed.ResidentSource.arity","Framed.path_coordinates",
-        "Framed.Certificate.properties","Framed.Body.Publications.scope","Framed.Body.Publications.execution",
+        "Framed.Certificate.properties","Framed.Body.Properties.singleton","Framed.Body.Publications.scope","Framed.Body.Publications.execution",
         "Framed.failure_role","Framed.Body.Properties.settled","Framed.Body.Properties.delivered","Framed.CallOutputs.Delivered.worker","Frame.Order.Passage.crossed",
         "Framed.branch_recorded","Framed.Body.Properties.decides","Framed.Condition.Evaluation.written",
+        "Framed.Collection.written_bytes","Framed.Collection.select_mask","Framed.Collection.bit_selected",
+        "Framed.Collection.Bitmap.Valid.answer","Framed.Collection.written_keys","Framed.Collection.Pattern.Valid.answer","Framed.Collection.Reading.Valid.reaches",
         "Framed.inspectOperand_scope","Framed.Condition.Evaluation.interpreted","Framed.Condition.Leaf.Run.original",
         "Framed.Condition.Answers.join_iff","Framed.Condition.Leaf.Run.tested",
         "Framed.Callee.recorded","Framed.Body.Properties.invocation","Framed.InvocationPlan.Targets.selected",
+        "Framed.InvocationPlan.Timeline.issued","Framed.InvocationPlan.Issued.fields","Framed.InvocationPlan.Issued.reference",
+        "Framed.FieldLoan.child_spec","Framed.FieldLoan.Follows.read","Framed.Arguments.observed",
+        "Framed.Address.Valid.place","Framed.InvocationPlan.Exchanged.fields","Framed.FieldLoan.Opened.layout",
+        "Framed.Address.Restored.worker","Framed.InvocationPlan.Valid.worker",
         "Framed.InvocationPlan.Timeline.supplied","Framed.InvocationPlan.Timeline.worker",
         "Frame.Expansion.ordered_operands","Frame.Expansion.at_call","Frame.ReadUse.Timeline.worker",
         "Frame.Expansion.word","Frame.Predicate.Valid.branch"]
         ["Every retained framed worker has an independent interpretation from its whole block of source tokens",
          "From a recorded condition’s start, a returning caller evaluates the demanded operands of its written Boolean tree in order until the branch is decided or interrupted",
          "Each demanded word test answers its written unsigned relation. A plain left word or literal retains its value at its lexical read before the right operand runs",
+         "A returning caller visiting a recorded word-list, literal byte-set or interval membership test with evaluated inputs passes the continuation selected by membership in the original set",
          "Each written for header in the active lexical body corresponds in order to a checked typed traversal",
          "For each recorded logical call, the selected worker receives unmarked word names at the declared input positions with their values from the ordered lexical reads",
+         "A worker receives a shared reference to a value exactly when the written path selects that value at the loan’s lexical read, following declared fields through opened slots or record values in the same history as scalar arguments",
+         "Each explicit edit or move, including an opened field, passes its invocation-time contents to the declared formal. The same place then receives its last corresponding reply value or vacancy",
          "For either logical call exit with a result plan, a returning caller passes the point where each destination holds its last corresponding reply value and unbound fresh refusal results are vacant",
-         "Each explicit logical return or fail with several operands has ordered evaluation and publication prefixes carrying its final named results",
+         "Each nonempty logical return or fail with one operand per declared destination has ordered evaluation and publication prefixes carrying its final named results",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
         ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",
          "Expression parsing, types, record layouts and named Core primitive resolution",

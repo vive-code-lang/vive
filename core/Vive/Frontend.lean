@@ -1,4 +1,5 @@
 import Vive.Frontend.Body
+import Vive.Frontend.Bindings
 import Vive.Frontend.Inputs
 import Vive.Frontend.Layouts
 import Vive.Source.Module
@@ -210,13 +211,7 @@ def vocabulary (files : List Inputs) : Result Vocabulary := do
   let sets ← (files.flatMap (·.layouts.toList)).mapM fun ln =>
     problemAt ln.location (LayoutSet.parse ln.words)
   distinct "layout set" (sets.map (·.name))
-  let mut reverseFields : List ByteFields := []
-  for ln in files.flatMap (·.byteFields.toList) do
-    let layout ← problemAt ln.location (ByteFields.parse ln.words)
-    if reverseFields.any (·.name == layout.name) then
-      throw s!"{ln.location}: duplicate byte layout '{layout.name}'"
-    reverseFields := layout :: reverseFields
-  let fields := reverseFields.reverse
+  let fields ← ByteFields.collect (files.flatMap (·.byteFields.toList))
   return {types,records,sets,fields}
 
 def Vocabulary.expand (v : Vocabulary) (d : RawProc) : Result (List RawProc) :=
@@ -227,20 +222,6 @@ def Vocabulary.expand (v : Vocabulary) (d : RawProc) : Result (List RawProc) :=
 def Vocabulary.procedures (v : Vocabulary) (f : Inputs) : Result (List Proc) := do
   let raw ← f.procs.toList.flatMapM v.expand
   raw.mapM (procedure v.types.resolve v.records v.fields f.path f.imports)
-
-def readBindings (resolve : Resolve) (files : List Inputs) : Result (List MethodBinding) :=
-  files.flatMapM fun f => f.bindings.toList.mapM fun line => problemAt line.location do
-    let ["bind", spec, target] := line.words | throw "expected 'bind method<T,...> implementation'"
-    let (method, args) ← nameArg spec
-    let (concrete, openArity) ← if args.contains "_" then do
-      let receiver :: rest := args | throw "a receiver binding needs a nominal policy"
-      unless receiver != "_" && !rest.isEmpty && rest.all (· == "_") do
-        throw "a receiver binding needs a concrete policy followed by open type arguments"
-      pure ([receiver], rest.length)
-    else pure (args, 0)
-    let (target,params) ← declaredName target
-    return { method, types := ← concrete.mapM (resolve params), openArity, target, params,
-             origin := f.path, location := line.location : MethodBinding }
 
 def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations := do
   let files ← parseInputs modules

@@ -39,7 +39,7 @@ theorem supplied (h : Given ctx fs xs ws) : inside (visible mode fs ctx) (footpr
   obtain ⟨_,hit,can⟩ := Formals.permits_iff.mp perm
   exact located h hit known can r i loc
 
-private theorem subview {start count : Nat} {d : Borrow} (sub : d.slice start count = some v) : inside (view v) (view d) := by
+theorem subview {start count : Nat} {d : Borrow} (sub : d.slice start count = some v) : inside (view v) (view d) := by
   cases d with
   | words p =>
     obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp sub

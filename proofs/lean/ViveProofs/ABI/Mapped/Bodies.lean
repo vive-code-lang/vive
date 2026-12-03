@@ -39,9 +39,10 @@ def certifyFiles (files : Vive.Source.Files) (spec name symbol : String) (style 
   return ⟨c,← check c.issued⟩
 
 def run (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang : Bool)
-    (hints : Vive.C.Scalar.Helpers) (heap : Heap) (space : Space) (caller : Store) (fuel : Nat) : Option TupleResult := do
+    (hints : Vive.C.Scalar.Helpers) (heap : Heap) (space : Space) (caller : Store) (fuel : Nat)
+    (words : Vive.C.Scalar.Helpers := .specified) : Option TupleResult := do
   let (wrap,rt) ← Mapped.parse product inputs header clang hints
-  return wrap.runBody product.unit.definitions rt heap space caller fuel
+  return wrap.runBody product.unit.definitions rt heap space caller fuel words
 
 variable (e : Export input name req) (c : CheckedBody e)
 variable (runtime : Vive.C.Views.Runtime.Checked clang header) (hints : Vive.C.Scalar.Helpers)
@@ -83,16 +84,16 @@ def source (e : Export input name req) (policy : RunPolicy) (xs : List Value) (m
 include runtime in
 /-- The body certificate may use a graph selected by a particular
 caller. It always checks the definitions of this exact issued unit. -/
-theorem invoke (native : Entry (inventory graph e.binding e.product.unit.definitions) name e.wrapper)
+theorem invoke (native : Entry (withSchema graph schema e.product.unit.definitions) name e.wrapper)
     (sized : e.loans.Sized heap) (ok : e.loans.Admitted heap)
     (size : args.size = native.group.root.proc.decl.args.length)
-    (slots : Holds ⟨graph.records,e.binding⟩ space mem (inputs native.group.root.proc) (e.wrapper.cells heap)
+    (slots : Holds schema space mem (inputs native.group.root.proc) (e.wrapper.cells heap)
       (entrySlots native.group.root.proc args))
     (objects : ¬e.byValue → Tuple.Writable (e.wrapper.destinations heap) caller e.image.count) (fuel : Nat) :
     ∃ result, run e.product e.image.args header clang hints heap space caller fuel = some result ∧
       Tuple.Behavior e.byValue (e.wrapper.destinations heap) caller e.wrapper.arity e.image.count mem
         (exec graph policy fuel (frame native.group.root.proc args) [] mem) result := by
-  have same := agreement (policy := policy) native.group size slots fuel
+  have same := agreementFor (policy := policy) native.group size slots fuel
   have yes := (e.allows runtime hints sized).mpr ok
   change Vive.C.Mapped.evaluate e.wrapper.footprints _ heap _ = some true at yes
   have k : e.wrapper.count = e.image.count := e.image.output

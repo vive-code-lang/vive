@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
+import Vive.Core.Assembly.Operands
 
 namespace Vive.Core.Assembly
 
@@ -54,13 +55,7 @@ structure Variant where
   instructions : Array String := #[]
   deriving Repr, Inhabited
 
-/-- GNU named operands have the form %[name] or %k[name], with an optional
-    single-letter target modifier. %% escapes a literal register prefix. -/
-def operands : List Char → List String
-  | '%' :: '%' :: rest => operands rest
-  | '%' :: '[' :: rest => String.mk (rest.takeWhile (· != ']')) :: operands rest
-  | '%' :: c :: '[' :: rest => if c.isAlpha then String.mk (rest.takeWhile (· != ']')) :: operands rest else operands rest
-  | _ :: rest => operands rest
-  | [] => []
+def Variant.references? (v : Variant) : Option (List String) :=
+  v.instructions.toList.flatMapM (fun line => operands? line.toList)
 
 end Vive.Core.Assembly

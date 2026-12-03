@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Optimization.Graph
 import Vive.Compiler.Optimization.Banks
+import Vive.Compiler.Optimization.Scheduled
+import Vive.Compiler.Optimization.Selected
 import Vive.Core.Native.Prepare
 import ViveProofs.Specification.Refinement
 

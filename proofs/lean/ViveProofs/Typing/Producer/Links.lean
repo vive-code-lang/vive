@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.CallBoundary
-import Vive.Core.Check.Declared.Origins
+import Vive.Core.Check.Declared.Signature
 import Vive.Core.Check.ProcedureNames
 import ViveProofs.Typing.Producer.Exits
 import ViveProofs.Typing.Producer.Records
@@ -22,6 +22,7 @@ structure Links (p : Checked) (q : CheckedProc) (c : Check.Flow.Config) : Prop w
   graph : ControlFlow.Graph q.code
   records : Check.SameLookup c.scope.program.records p.records
   calls : Admission.Binds c.scope.program p
+  names : ∀ d ∈ c.scope.program.procs, (d.args.map (·.name)).Nodup
   inputs : ∀ d ∈ c.scope.program.procs, Vive.Core.Typing.Described c.scope.program.records d
   policy : ∃ plan, c.possible = predicate (env p q.decl plan) c.code
 
@@ -34,7 +35,8 @@ theorem publishes {o : Admission.Origin} (made : o.Produces source concrete excl
   let raw := o.candidate b
   obtain ⟨leaf,method⟩ := Bool.and_eq_true_iff.mp impl
   have graph := (ControlFlow.produced made mem leaf (by simpa using method)).toGraph
-  refine ⟨o.config raw,t,sent,graph,?_,made.binds,fun _ mem => Check.declaration_origins made.declarations mem,?_⟩
+  refine ⟨o.config raw,t,sent,graph,?_,made.binds,
+    fun _ mem => Check.declaration_args_distinct made.declarations mem,fun _ mem => Check.declaration_origins made.declarations mem,?_⟩
   · rw [made.image,Methods.inherit_records,ByteLiterals.intern_records]
     exact Check.declaration_lookup made.declarations
   let plan := o.batch.plan raw

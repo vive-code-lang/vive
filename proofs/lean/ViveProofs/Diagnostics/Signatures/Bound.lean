@@ -6,26 +6,28 @@ import ViveProofs.Diagnostics.Signatures.Floats
 import ViveProofs.Diagnostics.Signatures.Scope
 import Vive.Core.Check.Origin
 
-/-! Every local fault surviving declaration binding is derived from one input declaration. -/
+/-! Locate every header and instruction in the linked declaration inventory. -/
 namespace ViveProofs.Diagnostics.Signatures
 open Vive.Core Check
 
 open Admission
 open SourceRows (loop)
 
-private theorem reverse (h : Links srcs ds) : Links srcs ds.reverse := fun d m => h d (List.mem_reverse.mp m)
+private theorem reverse (h : Inventory srcs deps ds) : Inventory srcs deps ds.reverse := fun d m => h d (List.mem_reverse.mp m)
 
-theorem bound (ok : bindBodies p concrete deps memo = .ok out) : Links p.procs out.locals := by
+def imports (deps : Imports) := deps.members.map (·.signature) ++ deps.slices.map (·.source)
+
+theorem inventory (ok : bindBodies p concrete deps memo = .ok out) : Inventory p.procs (imports deps) out.locals := by
   unfold bindBodies at ok
   obtain ⟨expanded_,read,ok⟩ := Result.bind_ok ok
   obtain ⟨parallel_,forward_,ok⟩ := Result.bind_ok ok
   obtain ⟨⟨lowered,workers,authored,residents⟩,lower,ok⟩ := Result.bind_ok ok
   obtain ⟨scope,link,ok⟩ := Result.bind_ok ok
-  have before := (((expanded read).trans (providers forward_)).trans (slices lower)).trans (renamed link)
+  have before := (((expansion read).trans (forwarded forward_)).trans (sliced lower)).trans (installed link)
   obtain ⟨full,_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨locals,scan,ok⟩ := Result.bind_ok ok
-  have reported := loop (Links p.procs) scan Links.empty (by
+  have reported := loop (Inventory p.procs (imports deps)) scan Inventory.empty (by
     intro d mem prior kept
     have src := before d mem
     unfold Result.Ensures
@@ -34,13 +36,13 @@ theorem bound (ok : bindBodies p concrete deps memo = .ok out) : Links p.procs o
     · obtain ⟨instances,made,step⟩ := Result.bind_ok step
       obtain ⟨next,run,step⟩ := Result.bind_ok step
       cases Except.ok.inj step
-      apply loop (Links p.procs) run kept
+      apply loop (Inventory p.procs (imports deps)) run kept
       intro x member v earlier
       simp only [pure_bind,Result.ensures_pure]
-      exact Links.cons.mpr ⟨src.after (float made member),earlier⟩
+      exact Inventory.cons.mpr ⟨src.after (float made member),earlier⟩
     · repeat' first
         | (cases Except.ok.inj step
-           exact Links.cons.mpr ⟨src.after (.same ⟨rfl,rfl,rfl⟩ rfl),kept⟩)
+           exact Inventory.cons.mpr ⟨src.after (.same ⟨rfl,rfl,rfl⟩ rfl),kept⟩)
         | obtain ⟨_,_,step⟩ := Result.bind_ok step
         | split at step)
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
@@ -51,11 +53,16 @@ theorem bound (ok : bindBodies p concrete deps memo = .ok out) : Links p.procs o
     cases Except.ok.inj ok
     exact reverse reported
 
-theorem sources {o : Admission.Origin} (accepted : o.Produces p concrete excluded graph) :
-    Links p.procs o.source.procs := by
+theorem bound (ok : bindBodies p concrete deps memo = .ok out) : Links p.procs out.locals := (inventory ok).links
+
+theorem supplied {o : Admission.Origin} (accepted : o.Produces p concrete excluded graph) :
+    Inventory p.procs [] o.source.procs := by
   obtain ⟨b,run,src,_⟩ := accepted.bound
   have eq := (bound_records run).2.1
   rw [←src,eq]
-  simpa using bound run
+  simpa [imports] using inventory run
+
+theorem sources {o : Admission.Origin} (accepted : o.Produces p concrete excluded graph) :
+    Links p.procs o.source.procs := (supplied accepted).links
 
 end ViveProofs.Diagnostics.Signatures

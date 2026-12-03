@@ -13,7 +13,7 @@ private theorem span_loop (p : α → Bool) (xs acc : List α) :
     rw [List.span.loop.eq_2]
     cases h : p x <;> simp [h, ih]
 
-private theorem span_eq (p : α → Bool) (xs : List α) : xs.span p = (xs.takeWhile p, xs.dropWhile p) :=
+theorem span_eq (p : α → Bool) (xs : List α) : xs.span p = (xs.takeWhile p, xs.dropWhile p) :=
   span_loop p xs []
 
 structure Cut (p : α → Bool) (words before after : List α) : Prop where

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Confluence.Leaves
 import ViveProofs.Concurrency.Interference.Diamond
+import Vive.Core.Reference.Interleaving.Bridge.Allocation
 
 /-! Keep the shared memory in the transition. Scheduler operations
     involving protocols or direct bank decisions need a larger state.
@@ -18,13 +19,7 @@ def advance (p : Checked) (cfg : RunOptions) (policy : RunPolicy) : Action Memor
   | some (.step .choice y n) => .ok (.live {a with frame := {a.frame with pc := if cfg.branch then y else n}},m)
   | _ => (Machine.advance p policy a.frame a.stack m).map (fun v => (Confluence.body v,Confluence.memory v))
 
-def basic (d : Proc) : Instr → Bool
-  | .step (.bank ..) .. | .step (.protocol ..) .. | .step .joinStart .. | .step .choice .. => false
-  | ins => (Scheduler.allocation? d ins).isNone
-
-def allowed (d : Proc) : Instr → Bool
-  | .step .joinStart .. | .step .choice .. => true
-  | ins => basic d ins
+export Vive.Core.Reference.Interleaving.Bridge.Allocation (basic allowed exposed)
 
 def supports (a : Thread) := a.frame.proc.code[a.frame.pc]?.any (allowed a.frame.proc.decl)
 
@@ -75,10 +70,6 @@ theorem active (ok : supports (thread a)) (ran : Scheduler.active p cfg policy a
     obtain ⟨_,move,before,after⟩ := Confluence.framed (by rw [Interleaving.hit pc]; exact free) ran
     rw [ordinary (a := thread a) pc ok]
     simp only [thread,move,Except.map,before,after]
-
-/-- Operations projected by the serial and scheduled machines once
-    a bank preflight, if present, agrees with the serial allocator. -/
-def exposed (d : Proc) (i : Instr) := allowed d i || (Scheduler.allocation? d i).isSome
 
 theorem activePermitted {a : Activation} (pc : a.frame.proc.code[a.frame.pc]? = some ins)
     (ok : exposed a.frame.proc.decl ins) (permit : Confluence.Permit cfg a) (ran : Scheduler.active p cfg policy a w = .ok (u,z)) :

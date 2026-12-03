@@ -18,6 +18,7 @@ private theorem no_fault (h : ByteFields.operands? layouts recv "fault" args = .
     cases args with
     | nil => cases yes
     | cons =>
+      simp only [ByteFields.extentArgs] at ok
       rw [List.mapM_cons] at ok
       obtain ⟨_,_,ok⟩ := Result.bind_ok ok
       obtain ⟨_,_,ok⟩ := Result.bind_ok ok

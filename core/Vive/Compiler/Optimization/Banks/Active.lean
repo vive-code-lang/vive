@@ -13,7 +13,7 @@ variable {full : Mask}
 variable {args : List Nat} {ok : Bool} {cut : Standard.Cut} {kept : Standard.Local}
 variable {u : Slots} {l r : Rows} {tail : Bool}
 
-def Moves (env : Methods) (base : Option Mask) (p q : Checked) (cfg : Runtime.Service.RunOptions)
+def Moves (env : Methods) (base : Option String) (p q : Checked) (cfg : Runtime.Service.RunOptions)
     (policy : RunPolicy) (i j : Nat) (x y : Process) :=
   let first := tick p cfg policy i x
   let target := tick q cfg policy j y
@@ -22,7 +22,7 @@ def Moves (env : Methods) (base : Option Mask) (p q : Checked) (cfg : Runtime.Se
 theorem Chain.go (path : Chain env policy base inner a b) (linked : Linked p q env)
     (live : Match env policy a.proc b.proc pc full s ls rs) :
     Moves env base p q cfg policy i j (state a pc s held ls w) (state b pc s held rs w) := by
-  obtain ⟨src,dst,before,after,⟨step,post⟩|call|fork⟩ := accepted (path.code.all _ _ live.seen)
+  obtain ⟨src,dst,before,after,step|call|fork,post⟩ := accepted (path.code.all _ _ live.seen)
   · by_cases ret : ∃ ok, src = .ret ok
     · obtain ⟨_,rfl⟩ := ret
       cases step

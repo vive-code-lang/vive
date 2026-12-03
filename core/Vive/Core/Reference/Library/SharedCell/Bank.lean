@@ -25,18 +25,25 @@ def Operation.change (op : Operation) (ty : Ty) (id : UInt64) (item : Value) (ok
     | .retain | .release => after = before
   else after = before
 
+theorem descriptor (close : Bool)
+    (moved : (Posting.mk id (if close then .close else .acquire) ty none got).moves before after) :
+    ∃ item, before id = .ready ty item ∧ after = install before id (if close then .closed else .held ty) ∧
+      got = some item := by
+  obtain ⟨next,step,rfl⟩ := moved
+  cases old : before id with
+  | ready t value =>
+    cases close <;> simp [old,takeStep] at step
+    all_goals obtain ⟨rfl,rfl,rfl⟩ := step
+    all_goals exact ⟨_,rfl,rfl,rfl⟩
+  | closed | held _ => cases close <;> simp [old,takeStep] at step
+
 private theorem receive (close : Bool) (valid : Resident before id)
     (moved : (Posting.mk id (if close then .close else .acquire) ty none got).moves before after) :
     ∃ item, before id = .ready ty (full item) ∧ after = install before id (if close then .closed else .held ty) ∧
       got = some (full item) := by
-  obtain ⟨next,step,rfl⟩ := moved
-  cases old : before id with
-  | ready t value =>
-    obtain ⟨item,rfl⟩ := valid _ _ old
-    cases close <;> simp [old,takeStep] at step
-    all_goals obtain ⟨rfl,rfl,rfl⟩ := step
-    all_goals exact ⟨item,rfl,rfl,rfl⟩
-  | closed | held _ => cases close <;> simp [old,takeStep] at step
+  obtain ⟨val,old,after,got⟩ := descriptor close moved
+  obtain ⟨item,rfl⟩ := valid _ _ old
+  exact ⟨item,old,after,got⟩
 
 private theorem send (moved : (Posting.mk id .release ty (some (full item)) got).moves before after) :
     before id = .held ty ∧ after = install before id (.ready ty (full item)) := by

@@ -75,23 +75,39 @@ def renameCall (change : String → String) : Instr → Instr
   | .step (.call n ts args ws) yes no => .step (.call (change n) ts args ws) yes no
   | ins => ins
 
-def renameWorker (change : String → String) (sigs : SSA.Signatures) (q : CheckedProc) : CheckedProc :=
-  let decl := {q.decl with
+/-- Retarget the authored line at a call PC using the resolved callee.
+    The same spelling in another source module may name a different worker. -/
+def renameLine (change : String → String) (ins : Option Instr) (line : Line) : Line :=
+  match ins with
+  | some (.step (.call target ..) ..) =>
+    {line with content := Id.run (Source.Targets.mapInstruction line.content fun _ => pure (change target))}
+  | _ => line
+
+def workerDecl (change : String → String) (q : CheckedProc) : Proc :=
+  {q.decl with
     name := change q.decl.name
-    -- Source call operands travel with the resolved code in each recipe.
-    -- Keep them independent of specialization order, including in inline bodies.
     body := if (calls q).any (fun n => change n != n) then
-      q.decl.body.map fun line =>
-        {line with content := Id.run (Source.Targets.mapInstruction line.content (pure ∘ change))}
+      q.decl.body.mapIdx fun pc line => renameLine change q.code[pc]? line
     else q.decl.body
-    callback := q.decl.callback.map fun (n,ts) => (change n,ts)
+    callback := if q.decl.nativeLeaf.isSome || q.decl.isMethod then
+      q.decl.callback.map fun (n,ts) => (change n,ts)
+    else q.decl.callback
     byteMap := q.decl.byteMap.map fun m => {m with mapper := change m.mapper}}
+
+def renameWorker (change : String → String) (sigs : SSA.Signatures) (q : CheckedProc) : CheckedProc :=
+  let decl := workerDecl change q
   {q with decl, graph := SSA.build decl (q.code.map (renameCall change)) sigs}
+
+def WorkerIndex.signatures (index : WorkerIndex) (g : Checked) :=
+  SSA.signatures <| g.procs.map fun q => {q.decl with name := index.change q.decl.name}
 
 def WorkerIndex.rename (index : WorkerIndex) (g : Checked) : Checked :=
   let change := index.change
-  let sigs := SSA.signatures <| g.procs.map fun q => {q.decl with name := change q.decl.name}
+  let sigs := index.signatures g
+  -- Every call has its selected target. An authored dispatch key can
+  -- share a spelling with a newly installed object symbol.
   {g with
+    methods := []
     procs := g.procs.map (renameWorker change sigs)
     residentEdits := g.residentEdits.map fun (n,e) => (change n,{e with target := change e.target})}
 

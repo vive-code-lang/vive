@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Hosted.Execution
+import ViveProofs.Renderer.Hosted.Service
 
 /-! For a deterministic external service the relational C semantics
     coincides with running the executable interpreter until return. -/
@@ -7,22 +8,15 @@ namespace ViveProofs.Renderer.Hosted
 open Vive.C.Scalar Vive.C.Scalar.Foreign
 variable {u : Vive.C.TranslationUnit} {service : Service σ} {st final : σ} {src dst : Program.State}
 
-theorem replay_step {effect_ : BlockEffect} :
-    Step (responses service) effect_ st dst final ↔ effect_.run service st = (dst,final) := by
-  constructor
-  · intro step_
-    cases step_ with
-    | pure h => rw [h]; rfl
-    | query h reply => unfold responses at reply; simp [h,BlockEffect.run,reply]
-  · intro fired
-    cases effect_ with
-    | pure next => cases fired; exact .pure rfl
-    | query q =>
-      cases resp : service q.symbol q.arguments st with
-      | mk r t =>
-        simp only [BlockEffect.run,resp] at fired
-        cases fired
-        exact .query rfl resp
+theorem run_eq_drive (texts : List String) (read : Worker.Resolver) (service : Service σ) (n : Nat)
+    (p : Program.State × σ) : run texts service n p read = drive (dispatch texts read) service n p := by
+  induction n generalizing p with
+  | zero => rfl
+  | succ n ih =>
+    obtain ⟨s,h⟩ := p
+    cases s with
+    | returned | undefined => rfl
+    | running w cur stack => exact ih _
 
 theorem replay_of_run (ran : Run u (responses service) src st ok dest final) :
     ∃ n, run u.definitions service n (src,st) = (.returned ok dest,final) := by

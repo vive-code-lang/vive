@@ -32,21 +32,13 @@ open Vive.Compiler.Optimization (observed)
 open Renderer.Floating (Requires canonical)
 
 variable {c : Artifact source name product} {xs : List Datum}
-open Renderer.Floating.Flow (Paired issued_reference issued_unique)
+open Renderer.Floating.Group (Paired issued_reference issued_unique)
 open Arithmetic.Floating (Prediction Completion)
 
 variable {dst : Nat} {caller : Store}
 open Vive.Compiler.Correspondence.Conversion (Schema Verified inputs)
 
 variable {val : Option Datum}
-
-theorem Finished.unique (a : Finished p q policy m index xs v) (b : Finished p q policy m index xs w) : v = w := by
-  obtain ⟨_, left, first, h⟩ := a
-  obtain ⟨_, right, second, t⟩ := b
-  have eq := Machine.exec_unique first second
-  have ret : v.isSome = w.isSome ∧ left = right := Machine.Stop.returned.inj (congrArg Prod.fst eq)
-  rw [ret.1, ret.2] at h
-  exact h.unique t
 
 theorem known_iff (link : Corresponds c policy m ctrl host xs dst caller)
     (known : Finished source c.original policy m c.call.arity xs result) :
@@ -75,16 +67,7 @@ theorem typed {schema : Schema n} (form : Verified source c.original schema)
 theorem formula {schema : Schema n} (form : Verified source c.original schema) (args : Legal c xs)
     (tree : schema.tree.eval (inputs (slots xs)) = val.map Datum.value) :
     Finished source c.original policy m c.call.arity xs val := by
-  obtain ⟨ok, out, run, status, result⟩ :=
-    Arithmetic.Conversion.program (policy := policy) (extra := 0) (m := m) form.program args.source
   rw [arity form]
-  rw [tree] at status result
-  cases val with
-  | none =>
-    cases status
-    exact ⟨_, out, run, .refusal⟩
-  | some x =>
-    cases status
-    exact ⟨_, out, run, .value x (result rfl)⟩
+  exact finished_tree form.program args.source tree
 
 end ViveProofs.Exports.Floating

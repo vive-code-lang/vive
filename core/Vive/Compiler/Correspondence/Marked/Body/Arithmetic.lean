@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Body.State
+import Vive.Compiler.Correspondence.Marked.Division
 
 /-! A checked intermediate may initiate cleanup before the surrounding
 call transfers any argument. Its overflow condition agrees with the
@@ -56,5 +57,17 @@ def number (c : Expression.Source) (site : Surface.Site) (kind : Arithmetic) (x 
   let z := Atom.apply kind.op x y
   checked site bounds z
   return .atom z
+
+def divided (site : Surface.Site) (rem : Bool) (x y : Atom) : Action Atom := do
+  unless ← test (Test.nonzero y) do leave site .guard .trap
+  return .division rem x y
+
+def shifted (site : Surface.Site) (left : Bool) (x count : Atom) : Action Atom := do
+  unless ← test ⟨.le,count,.literal 63⟩ do leave site .guard .trap
+  if left then
+    let room := Atom.apply .shr (.literal 0xffff_ffff_ffff_ffff) count
+    unless ← test ⟨.le,x,room⟩ do leave site .guard .trap
+    return .apply .shl x count
+  else return .apply .shr x count
 
 end Vive.Compiler.Correspondence.Marked.Body

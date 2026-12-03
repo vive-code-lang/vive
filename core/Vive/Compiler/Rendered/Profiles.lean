@@ -21,7 +21,7 @@ def pair (strategy : Strategy) (cold : Target.Selected false emission proof) : R
   match active : specialize true cold.original with
   | none => throw "unsupported conditional C directives"
   | some hot =>
-    let checks ← C.Scalar.Profiles.compare strategy hot.definitions cold.unit.definitions
+    let checks ← C.Scalar.Profiles.compare strategy hot.definitions cold.unit.definitions cold.original.definitions
     return ⟨cold,hot,active,checks.down⟩
 
 abbrev Closed (strategy : Strategy) (p : Checked) (l : Native.Lowering) (root : String) :=
@@ -38,8 +38,8 @@ def hosted (strategy : Strategy) (p : Checked) (l : Native.Lowering) (root : Str
 
 open C.Scalar (Worker)
 
-structure Second (strategy : Strategy) {source : Checked} {root : String} {action : Result C.Export} {family : BodyFamily}
-    (cold : Artifact source root (Target.output false action) family) where
+structure Second (strategy : Strategy) {source : Checked} {root : String} {action : Result C.Export} {family : BodyFamily} {policy : Optimization.Assumptions}
+    (cold : Artifact source root (Target.output false action) family policy) where
   hot : C.Export
   produced : Target.output true action = .ok hot
   same : hot.unit.definitions.getLast? = some cold.call.text
@@ -48,7 +48,7 @@ structure Second (strategy : Strategy) {source : Checked} {root : String} {actio
   pair : strategy.Pair body.worker cold.call.image.definition.worker
   units : Units strategy hot.unit.definitions cold.product.unit.definitions
 
-def second (strategy : Strategy) (cold : Artifact source root (Target.output false action) family) : Result (Second strategy cold) :=
+def second (strategy : Strategy) (cold : Artifact source root (Target.output false action) family policy) : Result (Second strategy cold) :=
   match made : Target.output true action with
   | .error why => .error why
   | .ok hot => do
@@ -56,8 +56,9 @@ def second (strategy : Strategy) (cold : Artifact source root (Target.output fal
       match found : Worker.locate cold.call.adapter.target hot.unit.definitions with
       | none => throw "missing hot worker"
       | some body =>
-        let checked ← strategy.validate body.worker cold.call.image.definition.worker
-        let units ← C.Scalar.Profiles.compare strategy hot.unit.definitions cold.product.unit.definitions
+        let raw := action.toOption.elim [] (·.unit.definitions)
+        let checked ← strategy.validate body.worker cold.call.image.definition.worker raw
+        let units ← C.Scalar.Profiles.compare strategy hot.unit.definitions cold.product.unit.definitions raw
         return ⟨hot,made,h,body,by rw [Worker.resolve,found];rfl,checked,units.down⟩
     else throw "different public adapters between target profiles"
 
@@ -70,13 +71,15 @@ structure PublicHosted (strategy : Strategy) (p : Checked) (root : String) (acti
   other : Second strategy cold.toArtifact
 
 def readArtifact (strategy : Strategy) (source : Checked) (root : String) (action : Result C.Export)
-    (optimized : Thunk (Result Checked)) (types := Typing.certify source root) : Result (Public strategy source root action) := do
-  let cold ← Rendered.readArtifact source root (Target.output false action) optimized types
+    (optimized : Thunk (Result Checked)) (types := Typing.certify source root)
+    (choices : Thunk (List Optimization.Worker) := Thunk.pure []) : Result (Public strategy source root action) := do
+  let cold ← Rendered.readArtifact source root (Target.output false action) optimized types choices
   return ⟨cold,← second strategy cold⟩
 
 def publicCall (strategy : Strategy) (input source : Checked) (root : String) (req : Request) :
     Result (Public strategy source root (req.emit input root)) :=
-  readArtifact strategy source root (req.emit input root) (Thunk.mk fun _ => do return (← req.prepare source root).lowering.graph)
+  let plan := req.candidate source root
+  readArtifact strategy source root (req.emit input root) plan.graph (choices := plan.choices)
 
 def hostedCall (strategy : Strategy) (input source : Checked) (root : String) (req : Request) :
     Result (PublicHosted strategy source root (req.emit input root)) := do

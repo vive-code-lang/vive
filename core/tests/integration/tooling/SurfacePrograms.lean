@@ -366,6 +366,17 @@ fn probe(val x:word) -> y:word
   let p ← IO.ofExcept (Compiler.fromFiles files)
   framedEdits (fileCatalog files p) p
     [("tagged", "-%", "+%"), ("split", "7", "8"), ("increment", "!=", "==")]
+  let (borrowed,holders) ← unit "places: word
+record Pair x:word z:word
+record Box left:Pair y:word
+fn bump edit y -> old
+  old = y
+  y +%= 1
+fn inspect(input:ref<word>, ignored:word) -> out
+  ref.word(out,input)
+fn coupled edit b:Box -> out
+  return inspect(&b.left.x,bump(edit b.y)?)?"
+  framedEdits (fileCatalog borrowed holders) holders [("coupled","x","z")]
   let (loops,q) ← unit "places: word
 fn count val first last -> n
   n = 0
@@ -491,6 +502,9 @@ private def returnOrder : IO Unit := do
 fn tick edit pos -> old
   old = pos
   pos +%= 1
+fn scalar val n -> out
+  stage(results)
+  return n
 fn staged val n -> pos old last
   stage(results)
   pos = n
@@ -500,7 +514,7 @@ fn refusal val n -> pos old ! pos old
   if n == 0
     fail pos, tick(edit pos)?
   return tick(edit pos)?, pos"
-  for n in ["staged", "refusal"] do
+  for n in ["scalar", "staged", "refusal"] do
     let (g, names) ← IO.ofExcept (p.prepareRoots n)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names n)
     let .ok (some (.framed s)) := fileCatalog files p n | throw (IO.userError s!"missing {n}")
@@ -512,7 +526,7 @@ fn refusal val n -> pos old ! pos old
     let last ← IO.ofExcept (row.result.returnPC b.script)
     let lost := {x with saved := x.place}
     if (Framed.Capture.certify (Frame.Expansion.source b) q row.spec.1 last lost).isOk then
-      throw (IO.userError s!"{n}: accepted an operand overwritten by a later call")
+      throw (IO.userError s!"{n}: accepted an operand without its declared staging copy")
 
 /-- Moving a lexical read marker after an editing operand changes
     the value the callee receives. The checked slot trace rejects it. -/
@@ -528,6 +542,7 @@ fn bump edit pos -> old ! old
 fn plus left right -> out
   return left +% right
 fn caller val n -> out
+  guard n in 0..32
   if n == 0 || n == bump(edit n)?
     return n
   return plus(n,bump(edit n)?)?"
@@ -537,6 +552,11 @@ fn caller val n -> out
   let q ← IO.ofExcept (g.procedure "caller")
   let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify s v.context g q)
   let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
+  let some interval := plan.members[0]? | throw (IO.userError "missing membership test")
+  let .call op args := interval.token | throw (IO.userError "missing interval")
+  let changed := {interval with token := .call op (args.set! 2 (.literal op.toSite 33))}
+  if (changed.certify (Frame.Expansion.source b) q).isOk then
+    throw (IO.userError "accepted a different upper bound")
   let some guard_ := plan.conditions[0]? | throw (IO.userError "missing condition")
   let .binary t left right := guard_.term | throw (IO.userError "missing disjunction")
   let wrong := Framed.Condition.Site.mk (.binary {t with text := "&&"} left right) guard_.atoms guard_.yes guard_.no

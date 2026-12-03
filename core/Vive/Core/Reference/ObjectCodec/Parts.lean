@@ -10,6 +10,18 @@ def composite : ObjectShape → Bool
   | .scalar _ => false
   | _ => true
 
+theorem paired {xs : List α} {ys : List β} : (a,b) ∈ xs.zip ys ↔ ∃ i : Nat, xs[i]? = some a ∧ ys[i]? = some b := by
+  constructor
+  · intro hit
+    obtain ⟨i, bound, get⟩ := List.getElem_of_mem hit
+    rw [List.getElem_zip, Prod.mk.injEq] at get
+    exact ⟨i, List.getElem?_eq_some_iff.mpr ⟨_,get.1⟩, List.getElem?_eq_some_iff.mpr ⟨_,get.2⟩⟩
+  · rintro ⟨i, x, y⟩
+    obtain ⟨ha, rfl⟩ := List.getElem?_eq_some_iff.mp x
+    obtain ⟨hb, rfl⟩ := List.getElem?_eq_some_iff.mp y
+    have from_ := List.getElem_mem (l := xs.zip ys) (show i < (xs.zip ys).length by rw [List.length_zip]; omega)
+    simpa only [List.getElem_zip] using from_
+
 theorem product_parts (a : Nat) (fs : List ObjectShape) : parts (.product a fs) =
     (fs.attach.zip (ObjectShape.product a fs).layout.offsets).map (Prod.map Subtype.val id) := by
   rw [parts, ← List.zip_map_left]

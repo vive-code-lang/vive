@@ -77,17 +77,18 @@ private def argument (c : Callable) (f : Source.Formal) (arg : Input) (later : B
   if let .unary marker e := arg.term then
     if ["edit", "move", "&"].contains marker.text then
       let (base, fields) ← address e
-      if marker.text == "&" && fields.isEmpty then
+      if marker.text == "&" then
         let ty ← if c.typeParams.isEmpty then pure (f.type.getD "") else borrowType e
+        let first ← checkpoint marker.toSite
         let loan ← borrow marker.toSite e (some (← temporary ty))
-        return (⟨f.name,loan,none⟩,none)
+        return (⟨f.name,loan,some ⟨base,first,some fields⟩⟩,none)
       return (⟨f.name,".".intercalate (base :: fields),none⟩,none)
   let value ← match c.mode f, arg.produce? with
     | .take, some make => make f.type
     | _, _ => pass arg (f.type.getD "word")
   let ty := f.type <|> (← typeOf value)
   let copy := !c.logical && !f.byValue && ty.all (fun t => t.isEmpty || t == "word")
-  let trace ← if copy || (← scalarType? value).isSome then pure (some (InputRead.mk value (← checkpoint arg.term.site)))
+  let trace ← if copy || (← scalarType? value).isSome then pure (some (InputRead.mk value (← checkpoint arg.term.site) none))
     else pure none
   if copy then
     let start := (← get).program.commands.size
@@ -124,7 +125,7 @@ def Callee.evaluate (c : Callee) (given : List Input) : Read {a // c.Written giv
     let inputs := actual.toList
     let original := args.map Input.term
     if h : inputs.map NamedInput.formal = fields.map Source.Formal.name ∧ original.length = inputs.length ∧
-        ReadsWords scope original inputs then
+        Observes scope original inputs then
       let written := (c.supplied given).map Input.term
       let inferred := c.formals.map Input.term
       have forwarded : Forward argumentName written inferred original := ((c.arguments_iff).mp expand).map

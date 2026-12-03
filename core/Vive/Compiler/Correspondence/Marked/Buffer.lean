@@ -49,7 +49,11 @@ private theorem localOp (ran : runOp policy slots mem op = .ok out) (member : r 
     subst r
     intro i cap cells v impossible
     cases impossible
-  · unfold items at item
+  · rcases interaction_kind item with text | item
+    · intro i cap cells v impossible
+      rw [text] at impossible
+      cases impossible
+    unfold items at item
     split at item
     · simp only [List.mem_singleton] at item
       subst r
@@ -59,7 +63,7 @@ private theorem localOp (ran : runOp policy slots mem op = .ok out) (member : r 
 theorem Observes.exchanges (seen : Observes p policy oracle q pc slots m h calls point n k) :
     ∀ x ∈ calls, x.indexed := by
   induction seen with
-  | ret | release | request => simp
+  | ret | release | request | text => simp
   | jump _ _ ih | denied _ _ _ ih => exact ih
   | op _ run _ ih =>
     intro x member
