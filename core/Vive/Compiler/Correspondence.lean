@@ -113,7 +113,8 @@ private def lexical (catalog : Catalog) (graph : Checked) (named : Selection.Nam
   | .error reason => unsupported q.decl reason
   | .ok _ => proved ["Lexical.ProgramCertificate.exec_iff","Lexical.ProgramCertificate.backward"]
     ["Each finite lexical result or refusal is possible exactly when the selected Reference worker returns it",
-     "Domain checks, mutable bindings, lexical scopes, branches and while iterations follow the resolved statements",
+     "Domain checks, mutable bindings, lexical scopes, branches and loops follow the resolved statements",
+     "Counted loops capture the endpoint once and visit consecutive indices below it until exhaustion or an early exit",
      "Nested calls evaluate operands in source order and use the resolved definitions, including recursive calls",
      "Each completed Reference run preserves memory and provider state. Refusal leaves the result slot vacant"]
     ["Retained scalar declarations with their resolved names and nominal type annotations",
