@@ -13,8 +13,6 @@ def name? : Op → Option String
   | .call n .. => some n
   | _ => none
 
-def header (d : Proc) : Proc := { d with isPrivate := false, nativeLeaf := none }
-
 def focus (g : Env) (op : Op) : Env :=
   { g with
     caller := header g.caller
@@ -134,15 +132,19 @@ private theorem unhide_linked (a : CheckedProc) : LinkedBody (unhide a) = Linked
   simp only [LinkedBody,unhide_names]
   rfl
 
+theorem Context.aggregates (c : Context g h code) (ok : AggregateBody g code) : AggregateBody h code := by
+  have same : localRegistry g = localRegistry h := by simp only [localRegistry,c.records,c.caller,c.slots]
+  simpa only [AggregateBody,same] using ok
+
 theorem Context.formed {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
     (same : unhide a = unhide b) (formed : FormedBody p a plan) : FormedBody q b plan := by
-  obtain ⟨linked,entry_,steps⟩ := formed
+  obtain ⟨linked,entry_,steps,fields⟩ := formed
   rw [←unhide_linked a,same,unhide_linked] at linked
   have code : a.code = b.code := by have eq := congrArg CheckedProc.code same; exact eq
   rw [c.entry,c.slots] at entry_
   refine ⟨linked,entry_,?_⟩
   rw [←code]
-  exact c.forms steps
+  exact ⟨c.forms steps,c.aggregates fields⟩
 
 theorem Context.report (c : Context g h a.code) (same : unhide a = unhide b) (r : Reports g a t) : Reports h b t := by
   have code : a.code = b.code := by have eq := congrArg CheckedProc.code same; exact eq

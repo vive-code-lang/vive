@@ -39,8 +39,8 @@ private theorem empty_focus (c : Context g h code) : focus g .choice = focus h .
   simp only [focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
 
 private theorem focused_test (g : Env) (op : Op) : InspectedOp (focus g op) op = InspectedOp g op := by
-  have same : HasOperands (focus g op) op ∧ Check.Flow.AccessFacts.Guarded (focus g op) op ↔
-      HasOperands g op ∧ Check.Flow.AccessFacts.Guarded g op := by
+  have same : HasOperands (focus g op) op ∧ Check.Flow.AccessFacts.Guarded (focus g op) op ∧ ordinaryOpening (focus g op) op ↔
+      HasOperands g op ∧ Check.Flow.AccessFacts.Guarded g op ∧ ordinaryOpening g op := by
     rw [focused_operands]; rfl
   simp only [InspectedOp,same]
 
