@@ -2,6 +2,7 @@
 import Vive.Core.Check.Flow.Products.CaseFields
 import Vive.Core.Check.Flow.Products.Variants
 import Vive.Core.Check.Flow.Products.Opening
+import Vive.Core.Typing.Positions.Attribution
 
 /-! A tagged constructor and its consuming case route all nested
     positions through the exact descriptor of the variant. -/
@@ -11,7 +12,7 @@ open Result
 
 variable {c : TransferScope} {g : Env} {s : Live} {ids : List Nat} {held : Nat → Bool}
 
-theorem Matched.inject (h : Matched c g) (schema : Schema g) (seen : Typing.Positioned g s)
+theorem Matched.inject_of_attributed (h : Matched c g) (schema : Schema g) (seen : Typing.Attributed g s)
     (types : Typing.HasOperands g (.inject dst tag ids)) (ran : transfer c pc held s (.inject dst tag ids) = .ok out) :
     Typing.Obligations g s (.inject dst tag ids) := by
   refine ⟨?_,fun b => .inr (fun _ named => h.injectMutable schema types ran (eq_of_beq b) named)⟩
@@ -37,9 +38,13 @@ theorem Matched.inject (h : Matched c g) (schema : Schema g) (seen : Typing.Posi
   have kind := Bool.eq_false_iff.mpr owned
   have active := children i hit (by rw [h.ty,h.records.root]; exact body.child _ hit kind named)
   obtain ⟨name,eq⟩ := Option.isSome_iff_exists.mp named
-  have value := (seen _ _ kind eq ⟨_,active,rfl⟩).1
-  cases SlotState.loan.inj (Option.some.inj (value.symm.trans active))
+  cases seen _ _ _ kind eq active
   exact ⟨body.direct eq,fun _ => by rw [eq]; exact active⟩
+
+theorem Matched.inject (h : Matched c g) (schema : Schema g) (seen : Typing.Positioned g s)
+    (types : Typing.HasOperands g (.inject dst tag ids)) (ran : transfer c pc held s (.inject dst tag ids) = .ok out) :
+    Typing.Obligations g s (.inject dst tag ids) :=
+  h.inject_of_attributed schema seen.attributed types ran
 
 def Children (c : TransferScope) (src : Nat) (ids : List Nat) :=
   ∀ i ∈ ids, ((c.slot i).ty.scopeRoot? c.program.records).isSome → (c.slot i).exactRoot? = (c.slot src).exactRoot?
