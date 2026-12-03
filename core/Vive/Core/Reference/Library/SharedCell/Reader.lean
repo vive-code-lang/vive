@@ -20,6 +20,7 @@ structure Sample where
   policy : RunPolicy
   mem : Memory
   saved : Slots := #[]
+  initial : Memory := {}
 
 inductive Content where
   | item | empty | full
@@ -34,7 +35,11 @@ def parameters (s : Sample) : Env Unit Content where
   scalar := fun _ => s.key
   object := Content.value s
   policy := s.policy
-  memory := fun | 0 => s.mem | _ => dispose s.mem
+  memory := fun
+    | 0 => s.mem
+    | 1 => dispose s.mem
+    | 2 => s.initial
+    | _ => (Reference.request s.policy s.initial 1).2
   saved := s.saved
 
 abbrev world := World.structured parameters

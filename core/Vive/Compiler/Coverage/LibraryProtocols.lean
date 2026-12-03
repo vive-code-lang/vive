@@ -43,7 +43,7 @@ private def targets (p : Checked) : Script → List String
       | .procedure n => ((p.findProc? n).map (·.decl.sourceName)).getD n
     (label :: targets p y ++ targets p n).eraseDups
 
-private def sharedSupply := ["Shared providers publish through the selected ABI and implement the typed bank's transfer law. Receiving operations require any ready cell at the key to contain a one-element buffer"]
+private def sharedSupply := ["Shared providers publish through the selected ABI, confine memory edits to mutable byte arguments and implement the typed bank's transfer law. Receiving operations require any ready cell at the key to contain a one-element buffer"]
 
 private def shared (p : Checked) (q : CheckedProc) (called : List String) : Details :=
   let ns := "Vive.Core.Reference.Library.SharedCell.Edit."
@@ -54,8 +54,8 @@ private def shared (p : Checked) (q : CheckedProc) (called : List String) : Deta
       "On both editor exits the share keeps its original handle. The caller receives the context and status actually returned by the editor"]
     let supplied := sharedSupply
     if (Reference.Library.SharedCell.Edit.verify? (Inspect.declarations p) linked).isSome then
-      ⟨targets,[ns ++ "Verified.returns",ns ++ "Verified.recorded",ns ++ "Verified.editor_iff"],
-       claims ++ ["The editor runs as an ordinary isolated Reference call. All other bank entries retain their contents. The raw transcript consists exactly of lock refusals and one acquisition, then unlock refusals and one release"],
+      ⟨targets,[ns ++ "Verified.returns",ns ++ "Verified.recorded",ns ++ "Verified.editor_iff",ns ++ "Verified.update"],
+       claims ++ ["The editor runs as an ordinary isolated Reference call and determines the final Reference memory. All other bank entries retain their contents. The raw transcript consists exactly of lock refusals and one acquisition, then unlock refusals and one release"],
        supplied ++ ["The caller's context and the actual resident payload satisfy the editor's declared input layout"]⟩
     else
       ⟨targets,[ns ++ "Linked.behavior"],claims,
@@ -101,9 +101,16 @@ private def transferClaim : Reference.Library.SharedCell.Operation → String
 
 private def transfers (c : Reference.Library.SharedCell.Handler p q) : Details :=
   let ns := "Vive.Core.Reference.Library.SharedCell."
-  ⟨[c.operation.symbol],[ns ++ "Binding.returns",ns ++ "Binding.recorded"],
-    [transferClaim c.operation, "Every completed call corresponds to the exact raw transcript, including the number of retries and their operands"],
+  ⟨[c.operation.symbol],[ns ++ "Binding.returns",ns ++ "Binding.recorded",ns ++ "Binding.memory"],
+    [transferClaim c.operation, "Every completed call corresponds to the exact raw transcript, including the number of retries and their operands. The Reference memory effect is the retirement of one reserved element on successful close"],
     sharedSupply⟩
+
+private def created : Details :=
+  let ns := "Vive.Core.Reference.Library.SharedCell.Creation.Certificate."
+  ⟨["vv_shared_new"],[ns ++ "recorded",ns ++ "returns",ns ++ "balance"],
+    ["Allocation denial leaves the item with the caller. If allocation succeeds, one request offers its one-element buffer to the creation provider",
+     "Provider refusal recovers the original item. Success transfers the buffer to a fresh key, returning a root and share with that identity",
+     "The entire Reference memory effect is one allocation attempt and, on successful creation, one retained element"],sharedSupply⟩
 
 private def body (row : CheckedProc × Result Details) : Value :=
   let (q,r) := row
@@ -114,7 +121,8 @@ private def body (row : CheckedProc × Result Details) : Value :=
 
 def libraryProtocolReports (p : Checked) : List (String × Value) :=
   let rows := p.procs.filterMap fun q =>
-    if let some outcome := Reference.Library.SharedCell.assess p q then some (q,outcome.map transfers)
+    if let some outcome := Reference.Library.SharedCell.Creation.assess p q then some (q,outcome.map fun _ => created)
+    else if let some outcome := Reference.Library.SharedCell.assess p q then some (q,outcome.map transfers)
     else (Reference.Library.Protocols.assess p q).map fun outcome => (q,outcome.map (details p))
   if rows.isEmpty then [] else
   let certs := rows.filterMap (·.2.toOption)

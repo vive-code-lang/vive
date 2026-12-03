@@ -10,8 +10,8 @@ namespace Vive.Core.Reference.Library.SharedCell
 open Provider Dialogue
 variable {op : Operation} {id : UInt64} {oracle : Oracle σ} {c : Binding p q op}
 
-theorem Supply.logging (s : Supply c oracle bank id item) :
-    Supply c (recording oracle emitted) (fun x => bank x.1) id item where
+theorem PortLaw.logging (s : PortLaw d symbol args oracle bank) :
+    PortLaw d symbol args (recording oracle emitted) (fun x => bank x.1) where
   publish := fun _ _ _ _ call => s.publish _ _ _ _ call.1
   send := fun _ _ _ _ call => s.send _ _ _ _ call.1
 

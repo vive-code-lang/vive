@@ -49,7 +49,7 @@ private theorem calls (c : Body e p q spec) (x : I) (stable : spec.stutters (e x
   rw [c.start.runs x,c.memory]
   exact Execution.attempt c.here prepared c.found c.external_ loop
 
-private theorem visible_eq (h : Prefix out raw) :
+theorem visible_eq (h : Prefix out raw) :
     visible out.size (.returned ok raw) = .returned ok out := by
   change Machine.Stop.returned ok (raw.toList.take out.size).toArray = _
   rw [h]
