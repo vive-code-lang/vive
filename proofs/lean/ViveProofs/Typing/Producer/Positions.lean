@@ -29,4 +29,24 @@ theorem FormedBody.attributed (ok : FormedBody p q plan) (sent : Issued q c tabl
     Attributed (env p q.decl plan) row.live :=
   ((ok.closedWith sent links best sent.attribution).1 _ _ hit).2
 
+theorem Issued.stableMerge (made : Issued q c table)
+    (valid : Frame → Prop)
+    (join_ : ∀ {a b}, valid a → Fits (env p q.decl plan) a b → valid b) :
+    StableMerge c.slots (fun _ => valid) := by
+  intro _ _ _ _ left right first_ _ joint
+  have le := (Check.joinLive_principal left right joint).1
+  exact join_ first_ (made.aligned.typed_le left.1 le)
+
+theorem FormedBody.activeOrigins (ok : FormedBody p q plan) (sent : Issued q c table) (links : Links p q c)
+    (best : Vacancies.PrincipalFacts (env p q.decl plan) q.code facts)
+    (sig : Signature (env p q.decl plan)) (nom : Nominals (env p q.decl plan)) (headers : Headers (env p q.decl plan))
+    (operands_ : ∀ {pc : Nat} {op y n}, q.code[pc]? = some (.step op y n) → Shape (env p q.decl plan) op)
+    (hit : table pc = some row) : ActiveOrigins (env p q.decl plan) row.live := by
+  let g := env p q.decl plan
+  have holds : Preserved g c.slots q.code facts (fun _ => ActiveOrigins g) := by
+    refine ⟨ActiveOrigins.entry g,fun {pc} => sent.stableMerge (ActiveOrigins g) (fun old join_ => old.weaken join_) (pc := pc),?_⟩
+    intro _ _ _ _ _ before fetch k t edge
+    cases edge <;> first | exact before | exact before.retire.result sig nom headers (operands_ fetch)
+  exact ((ok.closedWith sent links best holds).1 _ _ hit).2
+
 end ViveProofs.Typing.Producer

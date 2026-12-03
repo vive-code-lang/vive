@@ -32,6 +32,15 @@ private theorem mutable_subst {keys : List String} (types : ∀ x ∈ args, Form
   cases same
   contradiction
 
+theorem loan_subst {keys : List String} (types : ∀ x ∈ args, Formed (findDecl? rs Record.name) ps false x) :
+    (t.subst (keys.zip args)).isLoan = t.isLoan := by
+  cases t <;> simp only [Ty.subst] <;> try rfl
+  case var n =>
+    cases hit : (keys.zip args).lookup n
+    · rfl
+    exact (types _ (looked hit)).noLoan
+  all_goals trivial
+
 private def DeclaredRole (rs : List Record) (n : String) :=
   ∃ r, findDecl? rs Record.name n = some r ∧ ∃ a, r.anchor = some a ∧ a ≠ .mutbytes
 
@@ -58,7 +67,7 @@ theorem Representation.arguments (ty : Representation rs ps (.named n args)) :
   · contradiction
   cases ok; assumption
 
-theorem Representation.memberRole (flags : ∀ r ∈ rs, Anchors r) (ty : Representation rs ps t)
+theorem Representation.memberRole (ty : Representation rs ps t)
     (bind_ : BindsTypes (findDecl? rs Record.name) ps qs bs) :
     MemberRole rs (t.subst bs) ↔ MemberRole rs t := by
   have given := ty.substitute bind_
@@ -69,8 +78,7 @@ theorem Representation.memberRole (flags : ∀ r ∈ rs, Anchors r) (ty : Repres
     simp only [found,Option.getD_some]
     constructor
     · rintro ⟨root,exists_,_⟩
-      have scoped_ := Anchors.single flags exists_
-      rw [valid.unscoped] at scoped_
+      rw [valid.unanchored] at exists_
       contradiction
     rintro ⟨_,bad,_⟩; contradiction
   all_goals first | rfl | simp [MemberRole,Ty.scopeRoot?]
@@ -84,7 +92,6 @@ private theorem bounds {r : Record} (chosen : r.pairIndices? = some (i,j)) :
   obtain ⟨hj,rfl⟩ := List.findIdx?_eq_some_iff_findIdx_eq.mp right
   exact ⟨hi,hj⟩
 
-/-- The declared field roles resolve in the uninstantiated product. -/
 def PairRoles (rs : List Record) :=
   ∀ r ∈ rs, r.pairedFields.isSome → (r.pairRoots? rs (r.params.map Ty.var)).isSome
 
@@ -100,12 +107,12 @@ private theorem pair_roles {r : Record} : (r.pairRoots? rs args).isSome ↔
   rintro ⟨i,j,idx,⟨x,l,ok⟩,y,r,safe⟩
   exact ⟨x,y,i,j,idx,x,l,y,r,⟨ok,safe⟩,rfl,rfl⟩
 
-theorem Nominal.pairing {r : Record} (nom : Nominal rs r) (flags : ∀ r ∈ rs, Anchors r)
+theorem Nominal.pairRoles {r : Record} (nom : Nominal rs r)
     (bind_ : BindsTypes (findDecl? rs Record.name) r.params ps (r.params.zip args)) :
     (r.pairRoots? rs args).isSome ↔ DeclaredPair rs r := by
   have role {i} (bound : i < r.fields.length) : MemberRole rs (r.fieldsAt args)[i]!.ty ↔ MemberRole rs r.fields[i]!.ty := by
     have field := (nom.2.2.2 r.fields[i] (List.getElem_mem bound)).representation
-    simpa [Record.fieldsAt,bound] using field.memberRole flags bind_
+    simpa [Record.fieldsAt,bound] using field.memberRole bind_
   rw [pair_roles]
   constructor
   · rintro ⟨i,j,selected,left,right⟩
@@ -114,6 +121,11 @@ theorem Nominal.pairing {r : Record} (nom : Nominal rs r) (flags : ∀ r ∈ rs,
   rintro ⟨i,j,selected,left,right⟩
   obtain ⟨here,there⟩ := bounds selected
   exact ⟨i,j,selected,(role here).mpr left,(role there).mpr right⟩
+
+
+theorem Nominal.pairing {r : Record} (nom : Nominal rs r) (_flags : ∀ r ∈ rs, Anchors r)
+    (bind_ : BindsTypes (findDecl? rs Record.name) r.params ps (r.params.zip args)) :
+    (r.pairRoots? rs args).isSome ↔ DeclaredPair rs r := nom.pairRoles bind_
 
 theorem PairRoles.instantiated (roles : PairRoles rs) (mem : r ∈ rs) (nom : Nominal rs r)
     (flags : ∀ r ∈ rs, Anchors r) (bind_ : BindsTypes (findDecl? rs Record.name) r.params ps (r.params.zip args))
