@@ -24,7 +24,7 @@ def route (graph : Checked) (target : String) : Result (Route graph target) := d
     throw "the selected workers lack a serial replay proof"
   else return .plain (Bool.eq_false_iff.mpr active)
 
-private theorem ordinary (h : graph.procs.any Capabilities.usesSchedule = false) :
+theorem ordinary (h : graph.procs.any Capabilities.usesSchedule = false) :
     Scheduler.callable graph q slots policy n m = Machine.exec graph policy n (Machine.frame q slots) [] m := by
   simp only [Scheduler.callable,h,Bool.false_eq_true,↓reduceIte]
   cases Machine.exec graph policy n (Machine.frame q slots) [] m <;> rfl

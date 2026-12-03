@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.File
 import ViveProofs.Scheduling.Admission
+import ViveProofs.Scheduling.Lexical.Host.Owned.Observed
 import ViveProofs.Scheduling.Lexical.Host.Client
 
 /-! Validate lexical task parents and public host calls against exactly the input program
@@ -41,6 +42,12 @@ private def observed (ns : String) (nominal : Bool) : Value :=
   object [("status",encode "proved"),("theorem",encode claim),
     ("assumptions",encode (domains nominal)),("unrestricted",encode (!nominal))]
 
+private def ownedHost (cat : Catalog) (p : Checked) (target why : String) : Value :=
+  if (Lexical.Host.Owned.certify cat p target).isOk then
+    object [("status",encode "proved"),("theorem",encode "ViveProofs.Scheduling.Lexical.Host.Owned.observed_iff"),
+      ("assumptions",encode ([] : List String)),("unrestricted",encode true)]
+  else unsupported why
+
 private def suppliedHost (cat : Catalog) (p : Checked) (target : String) : Value :=
   let ns := "ViveProofs.Scheduling.Lexical.Host.Client"
   match Lexical.Host.Client.certify cat p target with
@@ -48,7 +55,7 @@ private def suppliedHost (cat : Catalog) (p : Checked) (target : String) : Value
   | .error _ =>
     match Lexical.Host.Client.certify cat p target true with
     | .ok _ => observed ns true
-    | .error why => unsupported why
+    | .error why => ownedHost cat p target why
 
 private def retainedHost (cat : Catalog) (p : Checked) (target : String) : Value :=
   let ns := "ViveProofs.Scheduling.Lexical.Host.Layout"
