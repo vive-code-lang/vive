@@ -109,14 +109,14 @@ theorem direct_reads (r : ReadMap) (one : direct op) (free : Unclaimed f op) (ho
     cases Option.some.inj at_
     have examined := reverse_checked (c:=c) (pc:=pc) (start:=start) (count:=count) available
     unfold Result.Ensures at examined
-    exact mapped ok (examined _ ok) r s w trivial rfl roots reuse width ty types guards apart
+    exact mapped ok (examined _ ok) r s w trivial rfl (.empty roots) reuse width ty types guards apart
   have pulled := (popped_eq r op).trans at_
   have bound := pop_bound pulled types
   have result := pop_checked (c:=c) (pc:=pc) at_ available
   unfold Result.Ensures at result
   obtain ⟨queries,empty⟩ := result _ ok
   have duty := popped_duty (g:=g) pulled ((holds_iff (width ▸ bound)).mpr empty)
-  apply mapped ok queries r s w duty _ roots reuse width ty types guards apart
+  apply mapped ok queries r s w duty _ (.empty roots) reuse width ty types guards apart
   unfold popped at at_
   split at at_ <;> first | contradiction | rfl
 

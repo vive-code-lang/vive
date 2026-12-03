@@ -35,7 +35,7 @@ private theorem pair_names {s : Slot} (h : s.productRoots? = some (a,b)) : s.ori
 
 private def PositionLaw (p : Program) (d : Proc) (s : Slot) :=
   if (s.ty.scopedRoots? p.records).isNone then s.productRoots? = none
-  else s.origins.isSome ∧ (s ∈ d.args → AllRoots d s)
+  else s.origins.isSome ∧ (s.exactRoot?.isSome ∨ s.productRoots?.isSome) ∧ (s ∈ d.args → AllRoots d s)
 
 private theorem positions (hit : checkSlotDeclarations p d = .ok ()) : ∀ s ∈ d.slots, PositionLaw p d s := by
   unfold checkSlotDeclarations at hit
@@ -56,7 +56,7 @@ private theorem positions (hit : checkSlotDeclarations p d = .ok ()) : ∀ s ∈
     obtain ⟨_,_,_,x⟩ := admitted_anchor_view one
     obtain ⟨_,_,_,y⟩ := admitted_anchor_view two
     have root := pair_names refs
-    refine ⟨by simp [root],fun mem n name => ?_⟩
+    refine ⟨by simp [root],by simp [refs],fun mem n name => ?_⟩
     have found : n = a ∨ n = b := by simpa [Slot.roots,root,LoanOrigin.roots] using name
     rcases found with rfl | rfl
     · exact anchor x mem
@@ -68,7 +68,7 @@ private theorem positions (hit : checkSlotDeclarations p d = .ok ()) : ∀ s ∈
     obtain ⟨_,one,_⟩ := bind_ok ran
     obtain ⟨_,_,_,x⟩ := admitted_anchor_view one
     have root := exact_name name
-    refine ⟨by simp [root],fun mem j found => ?_⟩
+    refine ⟨by simp [root],by simp [name],fun mem j found => ?_⟩
     have same : j = n := by simpa [Slot.roots,root,LoanOrigin.roots] using found
     subst j
     exact anchor x mem
@@ -127,12 +127,17 @@ theorem formal_roots {d : Proc} (hit : checkSlotDeclarations p d = .ok ()) (mem 
   · obtain ⟨borrow,name,_⟩ := arguments hit _ mem plain
     exact ⟨borrow,name,fun _ => by simpa [plain] using pos⟩
   simp only [if_neg plain] at pos
-  exact ⟨fun _ empty => (by simp [empty] at pos),pos.2 mem,fun empty => (plain (by simp [empty])).elim⟩
+  exact ⟨fun _ empty => (by simp [empty] at pos),pos.2.2 mem,fun empty => (plain (by simp [empty])).elim⟩
 
 theorem slot_origins (hit : checkSlotDeclarations p d = .ok ()) : Described p.records d := by
   intro s mem
   obtain ⟨held,names,product⟩ := formal_roots hit mem
-  refine ⟨?_,?_,product,fun h => (arguments hit _ mem (by simp [h])).2.2⟩
+  have shape (named : (s.ty.scopedRoots? p.records).isSome) : s.exactRoot?.isSome ∨ s.productRoots?.isSome := by
+    have pos := positions hit s (List.mem_append_left _ mem)
+    obtain ⟨t,eq⟩ := Option.isSome_iff_exists.mp named
+    simp only [PositionLaw,eq,Option.isNone_some,Bool.false_eq_true,↓reduceIte] at pos
+    exact pos.2.1
+  refine ⟨?_,?_,product,shape,fun h => (arguments hit _ mem (by simp [h])).2.2⟩
   · intro borrow empty
     simpa [Proc.liveOnExit] using (held borrow empty).2
   intro n name

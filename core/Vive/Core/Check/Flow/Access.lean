@@ -92,24 +92,32 @@ theorem guard_free (scope : TransferScope) (g : Env) (ty : ∀ i, g.ty i = (scop
     intros
     exact unheld (by assumption)
 
+def Sources (g : Env) (s : Live) (op : Op) :=
+  ∀ ref ∈ (Typing.operands op).1, (ref.1 matches .write) →
+    ∀ src ∈ (Typing.writeRoots g op ref.2).toList, From g s ref.2 src
+
+theorem Sources.empty (roots : Typing.Plain.Unbound g) : Sources g s op := by
+  intro ref _ _ src _
+  simp [From,roots ref.2]
+
+theorem Sources.call : Sources g s (.call n ts args ws) := by
+  simp [Sources,Typing.writeRoots,Typing.loanSource]
+
 theorem Queries.reads (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresOctets op = false)
-    (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : s.size = g.slots.size)
+    (roots : Sources g s op) (reuse : Reuse c g) (width : s.size = g.slots.size)
     (source : ∀ i, guard g.ty op = some i → Free s i) (types : HasOperands g op) (results : Guarded g op) (apart : Separates g s op) :
     Reads g s op := by
   obtain ⟨words,queries⟩ := queried.operands
   refine ⟨fun i mem => (holds_iff (width ▸ (types.2.2 i mem).1)).mpr (words i mem),?_,apart,duty⟩
   intro ref mem
   refine ⟨(queries _ mem).access restore reuse width (types.2.1 _ mem),fun writing src get => ?_⟩
-  refine ⟨?_,?_⟩
-  · unfold From
-    rw [roots]
-    simp
+  refine ⟨roots ref mem writing src get,?_⟩
   intro exclusive
   exact (source _ (results ref mem writing exclusive src get)).available
 
 theorem checked_reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out)
     (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresOctets op = false)
-    (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : s.size = g.slots.size)
+    (roots : Sources g s op) (reuse : Reuse c g) (width : s.size = g.slots.size)
     (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g op) (results : Guarded g op) (apart : Separates g s op) :
     Reads g s op := by
   refine queried.reads duty restore roots reuse width ?_ types results apart
@@ -125,6 +133,6 @@ theorem reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out) (one : si
   have checked := primitive (c:=c) (pc:=pc) (s:=s) one
   have required := duties (c:=c) (pc:=pc) (s:=s) one roots
   unfold Ensures at checked required
-  exact checked_reads h (checked _ h) (required _ h) (ordinary one) roots reuse width ty types guards apart
+  exact checked_reads h (checked _ h) (required _ h) (ordinary one) (.empty roots) reuse width ty types guards apart
 
 end Vive.Core.Check.Flow.AccessFacts
