@@ -38,8 +38,8 @@ def hosted (strategy : Strategy) (p : Checked) (l : Native.Lowering) (root : Str
 
 open C.Scalar (Worker)
 
-structure Second (strategy : Strategy) {source : Checked} {root : String} {action : Result C.Export} {family : BodyFamily}
-    (cold : Artifact source root (Target.output false action) family) where
+structure Second (strategy : Strategy) {source : Checked} {root : String} {action : Result C.Export} {family : BodyFamily} {policy : Optimization.Assumptions}
+    (cold : Artifact source root (Target.output false action) family policy) where
   hot : C.Export
   produced : Target.output true action = .ok hot
   same : hot.unit.definitions.getLast? = some cold.call.text
@@ -48,7 +48,7 @@ structure Second (strategy : Strategy) {source : Checked} {root : String} {actio
   pair : strategy.Pair body.worker cold.call.image.definition.worker
   units : Units strategy hot.unit.definitions cold.product.unit.definitions
 
-def second (strategy : Strategy) (cold : Artifact source root (Target.output false action) family) : Result (Second strategy cold) :=
+def second (strategy : Strategy) (cold : Artifact source root (Target.output false action) family policy) : Result (Second strategy cold) :=
   match made : Target.output true action with
   | .error why => .error why
   | .ok hot => do
@@ -70,13 +70,15 @@ structure PublicHosted (strategy : Strategy) (p : Checked) (root : String) (acti
   other : Second strategy cold.toArtifact
 
 def readArtifact (strategy : Strategy) (source : Checked) (root : String) (action : Result C.Export)
-    (optimized : Thunk (Result Checked)) (types := Typing.certify source root) : Result (Public strategy source root action) := do
-  let cold ← Rendered.readArtifact source root (Target.output false action) optimized types
+    (optimized : Thunk (Result Checked)) (types := Typing.certify source root)
+    (choices : Thunk (List Optimization.Worker) := Thunk.pure []) : Result (Public strategy source root action) := do
+  let cold ← Rendered.readArtifact source root (Target.output false action) optimized types choices
   return ⟨cold,← second strategy cold⟩
 
 def publicCall (strategy : Strategy) (input source : Checked) (root : String) (req : Request) :
     Result (Public strategy source root (req.emit input root)) :=
-  readArtifact strategy source root (req.emit input root) (Thunk.mk fun _ => do return (← req.prepare source root).lowering.graph)
+  let plan := req.candidate source root
+  readArtifact strategy source root (req.emit input root) plan.graph (choices := plan.choices)
 
 def hostedCall (strategy : Strategy) (input source : Checked) (root : String) (req : Request) :
     Result (PublicHosted strategy source root (req.emit input root)) := do

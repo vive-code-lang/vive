@@ -332,7 +332,8 @@ fn probe() -> out:word
     if (Source.parse (family.replace "k in Kind" header)).isOk then
       throw (IO.userError s!"accepted invalid static family header 'for {header}'")
   let table := (family.replace "k in Kind" "k in [\n    7,\n  ]").replace "invoke copy 7" "invoke copy k"
-  for source in [family,table] do
+  let call := (family.replace "k in Kind" "(op,val_) in [(copy,7)]").replace "invoke copy 7" "invoke {op} {val_}"
+  for source in [family,table,call] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace ns # local calls
@@ -472,6 +473,9 @@ private def returnOrder : IO Unit := do
 fn tick edit pos -> old
   old = pos
   pos +%= 1
+fn scalar val n -> out
+  stage(results)
+  return n
 fn staged val n -> pos old last
   stage(results)
   pos = n
@@ -481,7 +485,7 @@ fn refusal val n -> pos old ! pos old
   if n == 0
     fail pos, tick(edit pos)?
   return tick(edit pos)?, pos"
-  for n in ["staged", "refusal"] do
+  for n in ["scalar", "staged", "refusal"] do
     let (g, names) ← IO.ofExcept (p.prepareRoots n)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names n)
     let .ok (some (.framed s)) := fileCatalog files p n | throw (IO.userError s!"missing {n}")
@@ -493,7 +497,7 @@ fn refusal val n -> pos old ! pos old
     let last ← IO.ofExcept (row.result.returnPC b.script)
     let lost := {x with saved := x.place}
     if (Framed.Capture.certify (Frame.Expansion.source b) q row.spec.1 last lost).isOk then
-      throw (IO.userError s!"{n}: accepted an operand overwritten by a later call")
+      throw (IO.userError s!"{n}: accepted an operand without its declared staging copy")
 
 /-- Moving a lexical read marker after an editing operand changes
     the value the callee receives. The checked slot trace rejects it. -/

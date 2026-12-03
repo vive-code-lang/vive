@@ -5,7 +5,7 @@ namespace Vive.Core.Reference.ObjectCodec
 open Interleaving.Objects (MemberByte)
 variable {s : ObjectShape}
 
-private theorem part (byte : MemberByte pos s off) (many : composite s) :
+theorem member_part (byte : MemberByte pos s off) (many : composite s) :
     ∃ c k, (c,k) ∈ parts s ∧ MemberByte pos c (off+k) := by
   cases byte with
   | scalar => contradiction
@@ -43,7 +43,7 @@ theorem Image.agrees {a b : ByteArray} (x : Image Pattern (fetch a) s off v)
     cases y with
     | scalar => contradiction
     | fields _ _ ys =>
-      obtain ⟨c,k,has,hit⟩ := part seen many
+      obtain ⟨c,k,has,hit⟩ := member_part seen many
       obtain ⟨v,pair⟩ := exists_item size has
       exact ih c k v pair (ys c k v pair) hit
 

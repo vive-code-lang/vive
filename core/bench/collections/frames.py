@@ -182,6 +182,8 @@ def rejected(tool, source, name, reason, subject, action="check", *extra):
 
 def check_layouts(root, binaries):
     source = root / "layouts.vive"
+    source.write_text("frame\n" + CRATE)
+    rejected(binaries / "vive", source, "nameless frame", "name", "frame")
     distinct = CRATE.replace(
         "state capacity value", "state capacity value\n  state first data secret\n  state second value secret")
     source.write_text(distinct)

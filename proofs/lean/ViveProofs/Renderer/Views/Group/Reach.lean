@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Group.Facts
+import ViveProofs.Renderer.Views.Group.Scalars
 
 /-! Every reachable typed procedure belongs to the checked group.
     Calls resolve to ordinary workers with concrete signatures. -/
@@ -17,7 +17,8 @@ theorem callee (im : Image p root sym unit) (caller : f ∈ im.all)
   cases rule with
   | plain h => have := atomic h; contradiction
   | access _ h => have := byteAtom h.1; contradiction
-  | scalar h => cases h
+  | field _ h => obtain ⟨_,_,rule,_⟩ := h; have := packedAtom rule; contradiction
+  | scalar h => have := scalarAtom h; contradiction
   | call f mem path => exact ⟨f,mem,rfl,rfl⟩
 
 theorem reached (im : Image p root sym unit) (here : Vive.Core.Typing.Reached p root notes q pc) :

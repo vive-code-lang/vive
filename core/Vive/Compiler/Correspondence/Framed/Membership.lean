@@ -84,26 +84,33 @@ private def groupMask (site : Site) (x : String) (data : List Nat) (last : Nat) 
   mark site join
   return dst
 
-private def bytes (site : Site) (x : String) (data : List Nat) (hit : Option String) (miss : String) : Read Unit := do
+private def record (site : Collection.Site) : Read Unit :=
+  modify fun s => {s with program := {s.program with members := s.program.members.push site}}
+
+private def query (token : Expr) (subject : String) (style : Collection.Style String String) (yes no : String) : Read Unit := do
+  record ⟨token,subject,style,← checkpoint token.site,yes,no⟩
+
+private def bytes (token : Expr) (site : Site) (x : String) (data : List Nat) (hit : Option String)
+    (miss : String) : Read Unit := do
+  let first ← checkpoint token.site
+  let yes ← match hit with | some name => pure name | none => label
   let count := data.foldl (fun n x => max n (x/64+1)) 0
-  if data.length ≤ count then
-    let yes ← match hit with | some name => pure name | none => label
+  let layout ← if data.length ≤ count then do
     equalAny site x data yes
     effect site "lt" ["0", "0"] (.otherwise miss)
-    if hit.isNone then mark site yes
-  else
+    pure none
+  else do
     effect site "lt" [x, toString (64*count)] (.otherwise miss)
     let bitmap ← groupMask site x data (count-1)
     let bit ← temporary
     effect site "shr" [bit, bitmap, x]
     effect site "and" [bit, bit, "1"]
     effect site "lt" ["0", bit] (.otherwise miss)
-    if let some name := hit then goto site name
-
-private def query (token : Expr) (subject : String) (style : Collection.Style String) (yes no : String) : Read Unit := do
-  let first ← checkpoint token.site
-  let site := Collection.Site.mk token subject style first yes no
-  modify fun s => {s with program := {s.program with members := s.program.members.push site}}
+    if hit.isSome then goto site yes
+    let payload? := if count = 1 then none else some bitmap
+    pure (some (Collection.Bitmap.mk count payload? bit hit.isSome))
+  if hit.isNone then mark site yes
+  record ⟨token,x,.bytes layout,first,yes,miss⟩
 
 def Members.decision (token : Expr) (site : Site) (subject : Input) (members : Members) : Decision := fun ctx => do
   let (yes, no) := successors ctx
@@ -122,7 +129,7 @@ def Members.decision (token : Expr) (site : Site) (subject : Input) (members : M
     query token x (.bounds lo hi) yes no
     effect site "le" [lo, x] (.otherwise no)
     effect site "lt" [x, hi] (.branch yes no)
-  | .bytes data => Framed.bytes site (← subject.word) data (some yes) no
+  | .bytes data => Framed.bytes token site (← subject.word) data (some yes) no
 
 def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Members) (fail : String) (negated : Bool) :
     Read Bool := do
@@ -142,7 +149,7 @@ def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Mem
   if negated then return false
   match members with
   | .bytes data =>
-    Framed.bytes site (← subject.word) data none fail
+    Framed.bytes token site (← subject.word) data none fail
     return true
   | .bounds low high =>
     let (.literal _ lo, .literal _ hi) := (low.term, high.term) | return false

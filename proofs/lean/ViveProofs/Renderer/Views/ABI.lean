@@ -44,7 +44,7 @@ private theorem entered (good : Admitted h.addresses a.header.wrapper.regions) :
       (C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel (h.actuals a.header.wrapper.outputs.length) heap) := by
   have pass := (a.header.checks.linked (Runtime.linked rt macros) h.addresses).mpr good
   simp [run,a.header.last,a.header.parsed,rt.parsed,call,pass,invoke,a.image.resolved,a.arguments,
-    C.Views.Program.invoke]
+    C.Views.Program.invoke,C.Views.Program.resolved]
 
 private theorem exposure (ok : Supplied a.header.wrapper h m) (body : a.represents good c obs final)
     (edits : Interleaving.Confined (footprint a.image.definition.worker.params (h.actuals a.header.wrapper.outputs.length)) m final) :

@@ -8,15 +8,20 @@ namespace Vive.Compiler.Correspondence.Framed.Collection
 open Core Reference
 open Frame.Order (Actual Reached Continuation Crosses)
 
-def Style.resolve (script : Frame.Script) : Style String → Result (Style Arg)
+def Style.resolve (script : Frame.Script) : Style String String → Result (Style Arg Nat)
+  | .bytes layout => do
+    let scope := Check.OperandScope.ofProc (ValueInputs.bodyScope script.frame)
+    let layout ← layout.mapM fun b => do
+      return Bitmap.mk b.count (← b.payload?.mapM scope.index) (← scope.index b.bit) b.jump
+    return .bytes layout
   | .words jump => .ok (.words jump)
   | .bounds lo hi => do return .bounds (← Capture.operand script lo) (← Capture.operand script hi)
   | .constants => .ok .constants
 
 structure Reading (site : Site) (script : Frame.Script) where
   subject : Arg
-  style : Style Arg
-  pattern : Pattern Arg
+  style : Style Arg Nat
+  pattern : Pattern Arg Nat
   first : Nat
   yes : Nat
   no : Nat
@@ -52,7 +57,7 @@ def Reading.target (r : Reading site script) (v : Bool) := if v then r.yes else 
 def Reading.code (r : Reading site script) := r.pattern.branches r.subject r.yes r.no
 
 abbrev Reading.Valid (r : Reading site script) (p : Frame.Order.Program) (q : CheckedProc) :=
-  r.pattern.Valid ∧ r.code.fits p q r.first = true
+  r.pattern.Valid r.subject ∧ r.code.fits p q r.first = true
 
 theorem Reading.Valid.reaches {r : Reading site script} (valid : r.Valid p q) (ans : r.answer s = .ok found)
     (align : Frame.Order.Valid p q) (width : start.size = q.decl.slots.length)

@@ -79,6 +79,11 @@ private theorem ordinary_step {a : Activation} (site : a.frame.proc.code[a.frame
         | cases observe; exact ⟨fun input before => .active input (machine before step),.advance step⟩
         | split at observe <;> try contradiction
 
+/-- Identify the actual transition of a worker at an ordinary instruction. -/
+theorem ordinary_action {a : Activation} (site : a.frame.proc.code[a.frame.pc]? = some op) (plain : ordinary op)
+    (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Action p policy w.memory (.active a) after v.memory :=
+  (ordinary_step (names := []) site plain ran).2
+
 private theorem fork_step {a : Activation} (safe : Control p names mode)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart yes no))
     (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Preserved p names policy a after ∧ Action p policy w.memory (.active a) after v.memory := by

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Compiler.Package.Recipes
 import ViveProofs.Examples
 import ViveProofs.Expressions
 import ViveProofs.Grammar
@@ -84,3 +85,36 @@ run_cmd
     [wire.product.image] []
   let sources := [wire, client]
   discard <| IO.ofExcept (Specification.certifyPackage (sources.map (·.product.image)) sources "direct_read")
+
+-- Both copies agree on the exact word implementation. They disagree
+-- about the default needed by the nominal Stamp call.
+open Vive.Compiler.Package in
+run_cmd
+  let lib ← admitSources {
+    identity := "scores"
+    directory := "../../core/bench/static-methods"
+    sources := ["default_client.vive","default.vive"]} [] []
+  let original := lib.product.image
+  let some row := original.methods.lookup "score" | throwError "missing generic score"
+  let changed := {original with methods := [("score",{row with hasDefault := false})]}
+  for copies in [[original,changed],[changed,original]] do
+    if (link copies).isOk then throwError "conflicting defaults linked for score"
+
+-- A source method may share its spelling with a native object name.
+open Vive.Compiler.Package in
+run_cmd
+  let file := "lib.vive"
+  let dir := "../../core/tests/integration/packages/wire"
+  let path := (← IO.FS.realPath (dir ++ "/" ++ file)).toString
+  let load (text : String) := admitSources {identity := "sample", directory := dir, sources := [file]} [] []
+    (some (.ofList [(path,text)]))
+  let code := "proc leaf in out?:word ok out err -\n  set out 7\n  return ok\nend\n" ++
+    "proc root in out?:word ok out err -\n  call leaf out ?\n  return ok\nend\n"
+  let g ← IO.ofExcept (link [(← load code).product.image])
+  let leaf ← IO.ofExcept (g.procedure "leaf")
+  let symbol := workerSymbol g.records leaf ⟨"leaf",[]⟩
+  let p ← load (code ++ s!"method {symbol}<T> in out?:word ok out err -\n")
+  let req : LinkRequest := {
+    packages := []
+    exports := [{name := "root", symbol := "entry"},{name := "leaf", symbol := "helper", host := false}] }
+  discard <| IO.ofExcept (req.compile [p.product.image])

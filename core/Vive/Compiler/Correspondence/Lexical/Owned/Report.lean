@@ -12,7 +12,8 @@ private def proved : Value :=
      "Vive.Compiler.Correspondence.Lexical.Owned.program_authored",
      "Vive.Compiler.Correspondence.Lexical.Owned.Family.threads",
      "Vive.Compiler.Correspondence.Lexical.Owned.Effects.answer",
-     "Vive.Compiler.Correspondence.Lexical.Owned.Effects.sequence"]
+     "Vive.Compiler.Correspondence.Lexical.Owned.Effects.sequence",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Effects.textDecision"]
     ["Each ordinary serial Reference return has a lexical source derivation with the same outcome, prescribed result values, final memory and provider state",
      "Every selected authored value helper has its own lexical derivation, recursively, with its actual arguments. The branch and cleanup decisions follow its replies",
      "A direct release applies the resource’s disposal to the current memory. Removing a temporary word preserves the memory",
@@ -21,9 +22,12 @@ private def proved : Value :=
      "Inputs have the declared shapes and entry occupancy. Native replies meet their declared exit and payload contracts"]
   ProofReport.withField proof "direction" (encode "referenceToSource")
 
+private def hostInputs (p : Checked) :=
+  p.procs.any fun q => q.decl.args.any fun a => a.ty matches .host _
+
 def fallback (catalog : Catalog) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (types : ProofReport.TypeProof graph q.decl.name) (original : String) : Value :=
-  if Marked.hasOwners catalog named graph then
+  if hostInputs graph || Marked.hasOwners catalog named graph then
     match certifyProgram catalog graph named q.decl.name types with
     | .ok _ => proved
     | .error why => ProofReport.unsupportedAt q.decl.name (some q.decl) none why

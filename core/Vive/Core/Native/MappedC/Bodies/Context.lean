@@ -4,6 +4,7 @@ import Vive.Core.Native.MappedC.Fields
 import Vive.C.Statement
 import Vive.Core.Optimize.Elision.Flow
 import Vive.Core.Check.LoanLiveness
+import Vive.Core.Native.ScalarC.Words
 
 /-!
 # Facts available at a mapped worker label
@@ -61,6 +62,7 @@ structure Context where
   proc : CheckedProc
   worker : Function
   rows : Array Row
+  words : ScalarC.Workers.Bounds proc
   bounds : Thunk (Optimizer.Elision.Sites proc .opaque {})
 
 def Context.prepare (p : Checked) (q : CheckedProc) (w : Function) : Context :=
@@ -72,15 +74,14 @@ def Context.prepare (p : Checked) (q : CheckedProc) (w : Function) : Context :=
     let omitted := (List.range q.code.size).filter fun pc =>
       w.fetch (C.label pc) matches some (.assign _ (.item ..) _)
     Optimizer.Elision.selectSites q .opaque {} {} omitted.toArray
-  ⟨q,w,rows,bounds⟩
+  ⟨q,w,rows,ScalarC.Workers.bounds q,bounds⟩
 
 def Context.row (c : Context) (pc : Nat) := c.rows[pc]?.getD []
 def Context.sort (c : Context) (i : Nat) := c.proc.decl.slots[i]?.bind (logical ∘ (·.ty))
 
 def Context.layout (c : Context) (s : Schema) :=
   c.proc.decl.args.length = c.worker.params.length ∧
-  (c.proc.decl.slots.mapM fun slot => (logical slot.ty).bind (storage s)) =
-    some (c.worker.vars.map (·.ty))
+  ∀ v ∈ c.worker.vars, (c.sort v.slot).bind (storage s) = some v.ty
 
 instance : Decidable (Context.layout c s) := by unfold Context.layout; infer_instance
 
@@ -89,8 +90,18 @@ def Context.valid (c : Context) (dst : Nat) (t : Logical) :=
 
 instance : Decidable (Context.valid c d t) := by unfold Context.valid; infer_instance
 
+def Context.active (c : Context) (pc : Nat) :=
+  pc < c.proc.code.size ∧ (c.worker.fetch (C.label pc)).isSome
+
+instance : Decidable (Context.active c i) := by unfold Context.active; infer_instance
+
+def Context.labels (c : Context) := (List.range c.proc.code.size).filter fun pc => (c.worker.fetch (C.label pc)).isSome
+
+theorem Context.considered {c : Context} (h : c.active i) : i ∈ c.labels :=
+  List.mem_filter.mpr ⟨List.mem_range.mpr h.1,h.2⟩
+
 def Context.next (c : Context) (pc : Nat) (supply : Row) :=
-  pc < c.proc.code.size ∧ c.row pc ⊆ supply
+  c.active pc ∧ c.row pc ⊆ supply
 
 instance : Decidable (Context.next c d r) := by unfold Context.next; infer_instance
 

@@ -47,9 +47,9 @@ private theorem projected {p : Checked} (entry : p.findProc? root = some proc) (
       cases status
       exact ⟨_, ⟨_,_,entry,ran,rfl⟩, (from_slots at_ _ _).symm.trans value⟩
 
-private theorem path_iff (path : Path source root target) (entry : source.findProc? root = some proc)
+private theorem path_iff (path : Path source root target policyKind) (entry : source.findProc? root = some proc)
     (inputs : FrameOccupancy.Composition.Inputs source.records proc.decl args)
-    (supply : Provider.Supplies source oracle (FrameOccupancy.Composition.Supply source.records)) :
+    (supply : Provider.Supplies source oracle (policyKind.grant source)) :
     Outcome source root policy oracle args m start result m final ↔
       Outcome target root policy oracle args m start result m final := by
   cases path with
@@ -57,11 +57,11 @@ private theorem path_iff (path : Path source root target) (entry : source.findPr
   | optimized cert =>
     exact cert.outcomes (cert.requires_of entry inputs supply)
 
-theorem width (c : Artifact source root action family) : c.original.decl.args.length = c.call.inputs.length + 1 :=
+theorem width (c : Artifact source root action family policyKind) : c.original.decl.args.length = c.call.inputs.length + 1 :=
   (same_frame c.path c.found c.call.image.selected).1.trans (arity c.call.shape)
 
-theorem answers_with_iff (c : Artifact source root action family) (bound : Carriers c.call.inputs xs)
-    (supply : Provider.Supplies source oracle (FrameOccupancy.Composition.Supply source.records)) :
+theorem answers_with_iff (c : Artifact source root action family policyKind) (bound : Carriers c.call.inputs xs)
+    (supply : Provider.Supplies source oracle (policyKind.grant source)) :
     AnswerWith oracle start final source root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits ↔
       AnswerWith oracle start final c.target root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
   have left := width c
@@ -69,7 +69,7 @@ theorem answers_with_iff (c : Artifact source root action family) (bound : Carri
   rw [projected c.found (by omega), projected c.call.image.selected (by omega)]
   simp only [path_iff c.path c.found (source_inputs c bound) supply]
 
-theorem answers_iff (c : Artifact source root action family) (bound : Carriers c.call.inputs xs) :
+theorem answers_iff (c : Artifact source root action family policyKind) (bound : Carriers c.call.inputs xs) :
     Answer source root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits ↔
       Answer c.target root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits :=
   answers_with_iff c bound (by

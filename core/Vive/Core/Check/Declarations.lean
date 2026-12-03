@@ -129,7 +129,20 @@ def Check.checkSlotType (p : Program) (params : List String) : Ty → Result Uni
   | .ref t | .slice t => validTy p params false t
   | t => validTy p params true t
 
+/-- Octet materialization and restoration are issued by elaboration
+    and may be reified by a concrete worker. -/
+def Line.octetAction (l : Line) : Bool :=
+  match l.content with
+  | .text ("lend octets" :: _) | .text ("return octets" :: _) => true
+  | _ => false
+
+def Check.checkOctetSource (concreteImage : Bool) (d : Proc) : Result Unit := do
+  if !concreteImage then
+    if let some l := d.body.find? Line.octetAction then
+      throw s!"{l.location}: octet loans are issued by call elaboration"
+
 def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc) : Result Unit := do
+  checkOctetSource concreteImage d
   if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
   atSource d.location (checkDecl p d concreteImage)
   d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty)

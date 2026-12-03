@@ -79,7 +79,7 @@ theorem FaultAt.location (site : FaultAt p q pc) : site.line.location = site.cur
 
 theorem FaultAt.header (site : FaultAt p q pc) : Clone.Header site.declaration q := site.related.header
 
-private theorem fromLinked {p : Program} {pc : Nat} (link : Linked p.procs q)
+theorem Linked.faultAt {p : Program} {pc : Nat} (link : Linked p.procs q)
     (hit : q.body[pc]? = some row) (words : row.words = ["fault"]) : Nonempty (FaultAt p q pc) := by
   obtain ⟨d,m,h,i,src,earlier,eq⟩ := link.source hit words
   exact ⟨⟨d,m,h,i,src,earlier,(congrArg Line.words eq).trans words,row,hit,eq⟩⟩
@@ -87,7 +87,7 @@ private theorem fromLinked {p : Program} {pc : Nat} (link : Linked p.procs q)
 theorem fault {o : Admission.Origin} {pc : Nat} (accepted : o.Produces p concrete excluded graph)
     (mem : q ∈ graph.procs) (hit : q.code[pc]? = some .fault) : Nonempty (FaultAt p q.decl pc) := by
   obtain ⟨s,frame,idx,row,_,words,found⟩ := SourceRows.fault accepted mem hit
-  exact fromLinked (linked accepted frame) found words
+  exact Linked.faultAt (linked accepted frame) found words
 
 /-- A checked fault comes from an explicit fault token in an input
     procedure, with exactly the same lexical name, file and position. -/
@@ -106,6 +106,6 @@ theorem rechecked {pc : Nat} {img : KeyLower.ConcreteImage} (run : img.recheck =
 theorem concrete (site : Sites.FaultRow original root target pc) :
     Nonempty (FaultAt site.recheck.image.program target.decl pc) := by
   have kept := linked site.accepted site.frame
-  exact fromLinked (kept.after (.same site.retained.header site.retained.body)) site.current site.words
+  exact Linked.faultAt (kept.after (.same site.retained.header site.retained.body)) site.current site.words
 
 end ViveProofs.Diagnostics.Signatures

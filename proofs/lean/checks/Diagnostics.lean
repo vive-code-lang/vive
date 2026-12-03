@@ -13,7 +13,7 @@ run_cmd
   let (result,_) ← IO.ofExcept (runHostObserved proof.input "host" [.word 2])
   let (path,txt) := files.texts.head!
   let number := (txt.splitOn "\n").findIdx (·.trim == "fault") + 1
-  let site : Diagnostics.Site := ⟨acquire,s!"{path}:{number}"⟩
+  let site : Diagnostics.Site := ⟨acquire,s!"{path}:{number}","acquire"⟩
   unless result.fault == some site.message do
     throwError "expected {site.message}, got {reprStr result.fault}"
 
@@ -31,7 +31,9 @@ run_cmd
   let renamed := {proof.graph with procs := proof.graph.procs.map fun q =>
     if q.decl.name == acquire then {q with decl := {q.decl with sourceName := "forged"}} else q}
   let sel ← IO.ofExcept (Selection.validate (Selection.standalone proof.input) proof.input renamed proof.named "host")
-  if (Diagnostics.checkOrigins files sel).isOk then throwError "accepted a forged lexical worker name"
+  let translation ← IO.ofExcept (Whole.certify proof.catalog sel)
+  if (Diagnostics.check translation).isOk || (Diagnostics.checkOrigins files sel).isOk then
+    throwError "accepted a forged lexical worker name"
 
   -- The lexical fault lies inside a lifted closure on the same physical
   -- line as its declaration. Check the recorded token column as well.
@@ -42,6 +44,38 @@ run_cmd
   -- family changes its position in the intermediate source text.
   let algebra ← Vive.Source.load "../../core/bench/set-algebra/trace.vive"
   discard <| IO.ofExcept (Diagnostics.certify algebra "set_trace")
+
+run_cmd
+  -- A lexical rename changes the selected entry symbol while
+  -- CRLF, a Unicode comment and an inline label determine its site.
+  let path := "Δ: module.vive"
+  let text := "proc original in - ok - err -\r\n  # 三\r\n  doomed: fault\r\nend\r\n"
+  let names : Vive.Source.FileNames := {procedures := Std.HashMap.ofList [("original","linked_entry")]}
+  let files : Vive.Source.Files := {texts := [(path,text)], names := Std.HashMap.ofList [(path,names)]}
+  unless CoreSyntax.File.standalone text do throwError "expected physical Core text"
+  let g ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  unless Diagnostics.Specialization.noKeys g do throwError "unexpected structural key dependency"
+  let (report,_) ← IO.ofExcept (runHostObserved g "linked_entry" [])
+  unless report.fault == some "Δ: module.vive:3: fault in procedure 'original'" do
+    throwError "incorrect physical source fault {reprStr report.fault}"
+
+run_cmd
+  -- A snapshot with imports derives and populates the frame tables
+  -- while preserving the physical position in the selected file.
+  let main := "import dep.vive\nproc main in - ok - err -\n  call stop ?\n  return ok\nend"
+  let dep := "proc stop in - ok - err -\n\n  # a note\n  doomed: fault\nend"
+  let raw := Diagnostics.Captured.snapshot [("main.vive",main),("dep.vive",dep)]
+    (Std.HashMap.ofList [("main.vive",["dep.vive"])])
+  let files ← IO.ofExcept (raw.restore #[])
+  unless files.preparedFrames.contains "dep.vive" && files.frameImports.contains "dep.vive" &&
+      raw.texts.all (fun (_,s) => CoreSyntax.File.standalone s) do throwError "expected prepared physical files"
+  let g ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  let (report,_) ← IO.ofExcept (runHostObserved g "main" [])
+  let (_,names) ← IO.ofExcept (Diagnostics.lowerKeysNamed g "main")
+  let some stop := Selection.symbolOf names ⟨"stop",[]⟩ | throwError "missing imported worker"
+  unless stop != "stop" do throwError "expected a specialized imported worker"
+  unless report.fault == some "dep.vive:4: fault in procedure 'stop'" do
+    throwError "incorrect prepared fault {reprStr report.fault}"
 
 run_cmd
   let dispatch ← Vive.Source.load "../../core/examples/dispatch.vive"
@@ -90,7 +124,7 @@ run_cmd
     throwError "expected a scheduled entry with a joined pair"
   let some fail := Selection.symbolOf proof.named ⟨"fail",[]⟩ | throwError "missing faulting worker"
   let (report,_) ← IO.ofExcept (runHostObserved proof.input "main" [])
-  let expected := (Diagnostics.Site.mk fail "fork.vive:4").message
+  let expected := (Diagnostics.Site.mk fail "fork.vive:4" "fail").message
   unless report.fault == some expected do
     throwError "expected {expected} after join, got {reprStr report.fault}"
 

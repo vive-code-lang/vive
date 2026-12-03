@@ -218,7 +218,11 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     fresh dst; read src
     if (slot dst).ty == .mutbytes then available src
     pure (s.set! dst (← borrowState d s dst src))
-  | .returnOctets .. => return (s,s)
+  | .returnOctets view root _ =>
+    unless s[view]! == .borrowed root do
+      throw s!"'{(slot view).name}' must hold the octet loan of '{(slot root).name}'"
+    read root
+    return (s,s)
   | .endLoans loans => unchanged do
     let rest := loans.foldl (fun live i => mark live i false) s
     for i in loans do

@@ -14,15 +14,18 @@ open ViveProofs.Expressions
 open Vive.Runtime.Service (RunOptions)
 open Interleaving
 
-def Executes (c : Views.Certificate src compiled root target) (policy : RunPolicy) (driver : Hosted.Driver σ)
+def Runs (graph : Checked) (worker : CheckedProc) (policy : RunPolicy) (driver : Hosted.Driver σ)
     (cfg : RunOptions) (host : σ) (vote : Nat → Scheduler.Activation → Bool)
     (args : Actuals) (mem : Memory) (answer : Option Packet) (final : Memory) :=
-  let start := boot c args mem
-  aligned c.lexical.entry.proc args ∧ ∃ ticks slots hs bs w,
-    Hosted.run driver c.graph cfg policy start.1 (start.2,host) ticks vote = .ok (.returned (.returned answer.isSome slots) hs bs,w,host) ∧
-      w.memory = final ∧ emitted args.length (resultWidth c.lexical.entry.proc) answer slots ∧ returned args slots
+  let start := Runnable.boot worker (Lexical.arguments worker args) mem
+  aligned worker args ∧ ∃ ticks slots hs bs w,
+    Hosted.run driver graph cfg policy start.1 (start.2,host) ticks vote = .ok (.returned (.returned answer.isSome slots) hs bs,w,host) ∧
+      w.memory = final ∧ emitted args.length (resultWidth worker) answer slots ∧ returned args slots
 
-private theorem unmapped {mask : Mask} {t : Scheduler.Task} (done : mask.task t = .returned out hs bs) :
+abbrev Executes (c : Views.Certificate src compiled root target) (policy : RunPolicy) (driver : Hosted.Driver σ) :=
+  Runs c.graph c.lexical.entry.proc policy driver
+
+theorem Mask.unmapped {mask : Mask} {t : Scheduler.Task} (done : mask.task t = .returned out hs bs) :
     t = .returned out hs bs := by cases t <;> cases done; rfl
 
 namespace Instance
@@ -43,7 +46,7 @@ theorem fixed_iff :
   · rintro ⟨align,ticks,slots,hs,bs,w,run,memory,words,views⟩
     rw [prepared cert] at run
     obtain ⟨t,actual,done⟩ := Mask.realize (driver := driver) (h := host) (mask.closed cert.parallel.closed) run
-    rw [unmapped done] at actual
+    rw [Mask.unmapped done] at actual
     rw [worker cert,Mask.fits] at align
     rw [worker cert,Mask.width] at words
     exact ⟨align,ticks,slots,hs,bs,w,actual,memory,words,views⟩

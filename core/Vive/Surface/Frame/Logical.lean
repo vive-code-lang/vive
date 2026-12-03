@@ -2,36 +2,11 @@
 import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.Static
+import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Family
 import Vive.Surface.Frame.Codes
 
 namespace Vive.Surface.Frame.Logical
-
-/-- Skip delimiters belonging to conditionals nested inside this statement. -/
-private def statementBoundary (tokens : Array Token) (words : List String) : Option Nat := Id.run do
-  let mut pending := 0
-  for i in [1:tokens.size] do
-    let word := tokens[i]!.text
-    if word == "if" then pending := pending+1
-    else if word == "else" && pending != 0 then pending := pending-1
-    else if pending == 0 && words.contains word then return some i
-  return none
-
-/-- A value-producing arm has the same evaluation and publication rules as
-    the corresponding statement in that branch. Tuple destinations are bound
-    by the enclosing layout and assigned only in the selected arm. -/
-private def conditionalArms (path : String) (tokens assign : Array Token) : Except String (Array Token) := do
-  let t := tokens[0]!
-  let some yes := statementBoundary tokens ["then"] | failAt path t.toSite "S_SYNTAX" "expected then"
-  let some no := statementBoundary tokens ["else"] | failAt path t.toSite "S_SYNTAX" "expected else"
-  unless yes < no && no+1 < tokens.size do failAt path t.toSite "S_SYNTAX" "expected two conditional values"
-  let arm := fun (a : Array Token) =>
-    let a := if assign.any (·.text == ",") && a[0]?.any (·.text == "(") && a.back?.any (·.text == ")")
-      then a.extract 1 (a.size-1) else a
-    #[t.toSite.token "{"] ++ assign ++ a ++ #[t.toSite.token ";",t.toSite.token "}"]
-  return tokens.extract 0 yes ++ arm (tokens.extract (yes+1) no) ++ #[t.toSite.token "else"] ++ arm (tokens.extract (no+1) tokens.size)
-
-private def transfers := ["return","fail","goto","break","continue"]
 
 namespace Layout
 
@@ -77,81 +52,6 @@ theorem scan_progress (active : pos+1 < tokens.size) :
   rw [scan,dif_pos active]
   simp only [beq_self_eq_true,↓reduceIte]
   exact scan_forward _ _ _ _ _
-
-inductive Ending where
-  | complete
-  | semi (site : Site)
-  | block (header : Token)
-
-structure Emission where
-  tokens : Array Token
-  ending : Ending
-
-/-- Expand one logical line. A complete form already carries its own
-    terminators. An ordinary statement needs a semicolon, and a block
-    header contributes an opening brace at its authored site. -/
-def emit (path : String) (line : Array Token) (indented : Bool) : Except String Emission := do
-  let mut result := #[]
-  let first := line[0]!
-  let arm := if line[1]?.any (·.text == "=>") then some 1
-    else if line[1]?.any (fun t => t.text == "|" || t.text == "(") then line.findIdx? (·.text == "=>") else none
-  let assigned := line[1]?.any (fun t => ["=",":="].contains t.text) || line[2]?.any (·.text == "=")
-  let pending := (!assigned && ["if","else","while","for","with","match","retry","repeat"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1) ||
-    (indented && first.text == "let" && line.any (·.text == "fn")) ||
-    (first.text == "on" && line.size == 2 && line.back!.text == "fail")
-  if let some recovery := line.findIdx? (·.text == "or") then
-    if line[recovery+1]?.any (·.text == "return") && !pending then
-      let site := line[recovery]!.toSite
-      result := #[site.token "{",site.token "on",site.token "fail"] ++ line.extract (recovery+1) line.size ++
-        #[site.token ";"] ++ line.extract 0 recovery ++ #[site.token ";",site.token "}"]
-      return ⟨result,.complete⟩
-  if let some eq := line.findIdx? (·.text == "=") then
-    if line[eq+1]?.any (·.text == "if") &&
-        (eq == 1 || line[1]?.any (·.text == ",") || line[1]?.any (·.text == ".")) then
-      result ← conditionalArms path (line.extract (eq+1) line.size) (line.extract 0 (eq+1))
-      return ⟨result,.complete⟩
-  if pending && first.text == "if" then
-    -- With an indented body a transfer name may occur as a place in the condition.
-    let exits := if indented then ["return","fail"] else transfers
-    if let some at_ := statementBoundary line ("then" :: exits) then
-      if line[at_]!.text == "then" then result ← conditionalArms path line #[first.toSite.token "return"]
-      else
-        result := line.extract 0 at_ ++ #[first.toSite.token "{"] ++ line.extract at_ line.size ++
-          #[first.toSite.token ";",first.toSite.token "}"]
-      return ⟨result,.complete⟩
-  if let some arrow := arm then
-    -- A constant return needs no shared computation. Keeping that exit at
-    -- each byte match lets the extent dispatch specialize its own bucket.
-    if first.text.startsWith "\"" && arrow > 1 && line.size == arrow+2 && line.back!.text.front.isDigit then
-      let alternatives := line.extract 0 arrow
-      if alternatives.size % 2 == 1 && alternatives.toList.zipIdx.all (fun (key,i) =>
-          if i % 2 == 0 then key.text.startsWith "\"" else key.text == "|") then
-        for key in alternatives do
-          if key.text == "|" then continue
-          result := result ++ #[key.toSite.token "case",key,line[arrow]!,key.toSite.token "{",
-            key.toSite.token "return",line.back!,key.toSite.token ";",key.toSite.token "}"]
-        return ⟨result,.complete⟩
-    result := result.push (first.toSite.token "case") ++ line.extract 0 (arrow+1)
-    if !pending then
-      let body := line.extract (arrow+1) line.size
-      let value := !transfers.contains body[0]!.text && !body[1]?.any (·.text == "=")
-      result := result.push (first.toSite.token "{")
-      if body[0]!.text == "if" then
-        result := result ++ (← conditionalArms path body #[first.toSite.token "return"])
-      else
-        if value then result := result.push (body[0]!.toSite.token "return")
-        result := result ++ body
-        result := result.push (line.back!.toSite.token ";")
-      result := result.push (line.back!.toSite.token "}")
-      return ⟨result,.complete⟩
-  else if line.size ≥ 3 && line[2]!.text == "=" &&
-      ["+","-","*","/","%","+%","-%","*%","&","|","^","<<",">>","<<%",">>%"].contains line[1]!.text then
-    result := #[first,line[2]!,first,line[1]!,first.toSite.token "("] ++ line.extract 3 line.size
-    result := result.push (line.back!.toSite.token ")")
-  else result := line
-  if pending then return ⟨result,.block first⟩
-  if line.back!.text != ":" then return ⟨result,.semi first.toSite⟩
-  return ⟨result,.complete⟩
 
 def finish (eof : Token) (parents : List Nat) (out : Array Token) :=
   let close := eof.toSite.token "}"

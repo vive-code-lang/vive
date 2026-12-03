@@ -48,7 +48,7 @@ private theorem openFrame (p : Pair h c) (kids : Pair lh lc) (parents : Parents 
       (Program.enter xs site h store hs) := by
   have receives : site.enter lc.params (lc.storage []) c.address ((frame h c).cut store) =
       (site.enter lh.params (lh.storage []) h.address store).map (frame lh lc).cut := Scoped.incoming kids.extends_ args
-  simp only [Program.enter,Control.symbol,hot,cold,Control.entering,receives]
+  simp only [Program.enter,Program.enterWith,Control.symbol,hot,cold,Control.entering,receives]
   cases got : site.enter lh.params (lh.storage []) h.address store with
   | none => exact .undefined
   | some child =>

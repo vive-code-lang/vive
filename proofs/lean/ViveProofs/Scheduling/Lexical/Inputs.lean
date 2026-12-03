@@ -95,6 +95,18 @@ theorem accepts (ok : aligned c.proc xs) (m : c.memory xs mem) : c.input xs mem 
   rw [c.same]
   exact ⟨c.typed ok,m⟩
 
+open ViveProofs.Concurrency
+open Interleaving
+
+def unrestricted := c.parallel.plan.unrestricted c.proc
+
+theorem any_memory (ok : c.unrestricted) : c.memory xs mem :=
+  Interference.Plan.any_memory ok
+
+theorem separate (apart : Hosted.ExclusiveArgs p.records c.proc (arguments c.proc xs)) : c.memory xs mem := by
+  unfold memory
+  cases c.parallel.plan <;> first | trivial | exact apart
+
 end Certificate
 
 end ViveProofs.Scheduling.Lexical

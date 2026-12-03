@@ -4,6 +4,7 @@ import Vive.Compiler.Coverage.File
 import ViveProofs.Specification
 import CensusBatch
 import CensusGrammar
+import CensusTasks
 
 /-! Capture the original execution and source witnesses, including failures.
 Each query starts from the same inputs as the compiler's coverage command.
@@ -180,7 +181,7 @@ def query (job : Request) : IO Value := do
     return survey input.checked owned input.evidence probe []
   let input ← Coverage.loadFile job.path (job.provider.map System.FilePath.mk) job.grants
   let scan := survey input.program (fun q => q.decl.origin == input.root) input.evidence
-  let fields := [("grammar", ← grammar input)]
+  let fields := [("grammar", ← grammar input)] ++ sourceTasks input
   if let some lib := job.provider then
     let (probe, supplied) ← clientProbe job.path lib input
     return scan probe (("supplied", supplied) :: fields)

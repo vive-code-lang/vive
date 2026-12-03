@@ -31,21 +31,34 @@ def commit (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (slots : Slots) 
 def effect (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (slots : Slots) (a : Action) (mem : Memory) : Effect :=
   if pass vars a then ⟨true, commit vars slots a, mem⟩ else ⟨false, slots, mem⟩
 
-theorem Model.commit (model : Model vars tbl slots) (a : Action) :
-    Model vars (update tbl a) (commit vars slots a) := by
+theorem Model.commit_of (model : Model vars tbl slots relation)
+    (allow : ∀ expr, relation expr (some (expr.eval vars))) (a : Action) :
+    Model vars (update tbl a) (commit vars slots a) relation := by
   unfold update Conversion.commit
   cases a.write with
   | none => exact model
-  | some pair => exact model.put pair.1 pair.2
+  | some pair => exact model.install pair.1 (allow pair.2)
+
+theorem Model.commit (model : Model vars tbl slots) (a : Action) :
+    Model vars (update tbl a) (commit vars slots a) := model.commit_of (fun _ => rfl) a
 
 theorem limits_iff (p : Precision) (x : Term) :
     pass vars ⟨write_, limits p x⟩ ↔ (x.eval vars).toNat < 2 ^ p.width := by
   cases p with
   | binary64 => exact ⟨fun _ => (x.eval vars).toNat_lt, fun _ => rfl⟩
   | binary32 =>
-    simp [pass, limits, Test.holds_cmp, IR.Cmp.eval, Term.eval, UInt64.le_iff_toNat_le]
-    change (x.eval vars).toNat ≤ 4294967295 ↔ (x.eval vars).toNat < 4294967296
-    omega
+    have test : pass vars ⟨write_, some (Test.ofCmp .le x (.lit 0xffffffff))⟩ ↔ (x.eval vars).toNat < 2^32 := by
+      change decide ((x.eval vars).toNat ≤ 4294967295) ↔ (x.eval vars).toNat < 4294967296
+      simp only [decide_eq_true_eq]
+      omega
+    unfold limits
+    dsimp only
+    split
+    · split
+      · rename_i known
+        exact ⟨fun _ => of_decide_eq_true known, fun _ => rfl⟩
+      · exact test
+    · exact test
 
 theorem Model.scalar (model : Model vars tbl slots) (step : scalar? tbl d op = some action) :
     ∃ expr, action.write = some (d, expr) ∧
@@ -79,33 +92,48 @@ theorem Model.scalar (model : Model vars tbl slots) (step : scalar? tbl d op = s
     first | rw [model.float got] | rw [model.word got] | rw [model.live got]
     rfl
 
-theorem Model.effect (model : Model vars tbl slots) (step : action? tbl op = some a) :
-    runOp policy slots m op = .ok (effect vars slots a m) := by
+theorem classify (read : WordReads vars tbl slots) (step : action? tbl op = some a) :
+    (∃ d scalar, op = .scalar d scalar) ∨
+      ((∀ d scalar, op ≠ .scalar d scalar) ∧ runOp policy slots m op = .ok (effect vars slots a m)) := by
   cases op <;> try contradiction
-  case scalar =>
-    obtain ⟨expr, e, result⟩ := model.scalar step
-    unfold Conversion.effect
-    rw [runOp, result]
-    split <;> simp [Conversion.commit, e, bind, Except.bind, pure, Except.pure]
+  case scalar => exact .inl ⟨_, _, rfl⟩
+  all_goals refine .inr ⟨by intros; simp, ?_⟩
   all_goals simp [action?, bind, Option.bind_eq_some] at step
   case set | countZeros =>
     obtain ⟨_, got, rfl⟩ := step
-    rw [runOp, model.word got]
+    rw [runOp, read got]
     rfl
   case bin =>
     obtain ⟨_, x, _, y, rfl⟩ := step
-    rw [runOp, model.word x, model.word y]
+    rw [runOp, read x, read y]
     rfl
   case cmp op _ _ =>
     obtain ⟨a, x, b, y, rfl⟩ := step
-    rw [runOp, model.word x, model.word y]
+    rw [runOp, read x, read y]
     simp only [Conversion.effect, pass, Test.holds_cmp, decide_eq_true_eq, Conversion.commit, bind, Except.bind, pure, Except.pure]
     cases op.eval (a.eval vars) (b.eval vars) <;> rfl
   case select op _ _ _ _ _ =>
     obtain ⟨a, x, b, y, _, t, _, n, rfl⟩ := step
     cases win : op.eval (a.eval vars) (b.eval vars) <;>
-      simp [runOp, model.word x, model.word y, model.word t, model.word n, win,
+      simp [runOp, read x, read y, read t, read n, win,
         Conversion.effect, Conversion.commit, pass, assign, Expression.eval, Term.eval_choose, Test.holds_cmp,
         bind, Except.bind, pure, Except.pure]
+
+theorem Model.effect (model : Model vars tbl slots) (step : action? tbl op = some a) :
+    runOp policy slots m op = .ok (effect vars slots a m) := by
+  rcases classify model.word step with ⟨_, _, rfl⟩ | ⟨_, ran⟩
+  · obtain ⟨expr, e, result⟩ := model.scalar step
+    unfold Conversion.effect
+    rw [runOp, result]
+    split <;> simp [Conversion.commit, e, bind, Except.bind, pure, Except.pure]
+  · exact ran
+
+theorem advance_action {q : CheckedProc} {pc : Nat} (site : q.code[pc]? = some (.step op y n)) (compute : action? tbl op = some a)
+    (ran : runOp policy slots m op = .ok (effect vars slots a m)) :
+    Machine.advance p policy ⟨q, pc, slots⟩ stack m =
+      .ok (.next (if pass vars a then ⟨q, y, commit vars slots a⟩ else ⟨q, n, slots⟩) stack m) := by
+  cases op <;> try contradiction
+  all_goals
+    cases h : pass vars a <;> simp [Machine.advance, site, ran, effect, h, pure, Except.pure, bind, Except.bind]
 
 end ViveProofs.Arithmetic.Conversion
