@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Traversal.Stores.Segment
+import ViveProofs.Traversal.Stores.Arrival
 import Vive.Core.Reference.Interleaving.Execute
 
 /-! # Byte traversal in a public scheduler run
@@ -33,5 +33,21 @@ theorem execute (typed : FrameOccupancy.Composition.Inputs p.records scope.proc.
   change Schedule.run p cfg policy (boot scope.proc args m).1 (boot scope.proc args m).2 (List.range fuel) = _ at run
   rw [schedule,Schedule.run_append,startRan] at run
   exact point.completed (good.after startRan) placed run
+
+/-- A prefix through all arrivals suffices. Under every continuation
+    returning the whole task, the combined stores cover the partition
+    in the original physical coordinates. -/
+theorem partition {windows : Windows}
+    (typed : FrameOccupancy.Composition.Inputs p.records scope.proc.decl args)
+    (rights : Hosted.permissions p scope.frame.names) (initial : windows.backed m)
+    (fit : windows.covers region base)
+    (seen : windows.started p cfg policy (boot scope.proc args m).1 (boot scope.proc args m).2 start)
+    (ran : Schedule.run p cfg policy (boot scope.proc args m).1 (boot scope.proc args m).2 (start ++ more) =
+      .ok (.returned result_ held banks,w)) :
+    ∃ picked, Observed (tape p cfg policy (boot scope.proc args m).1 (boot scope.proc args m).2 (start ++ more))
+      windows base picked := by
+  have good : windows.stable p cfg policy (boot scope.proc args m).1 (boot scope.proc args m).2 :=
+    Windows.rooted (scope := scope) typed rights initial
+  exact Windows.observed good (Windows.extend seen) fit ran
 
 end ViveProofs.Traversal.Stores
