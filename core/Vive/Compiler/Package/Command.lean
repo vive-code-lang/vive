@@ -94,7 +94,8 @@ private def run (mode input output : String) : IO PUnit := do
           if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
           for name in d.missingCalls?.getD [] do
             missingCalls := missingCalls.insert name
-      pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
+      IO.FS.writeFile (output ++ ".memo") (toJson result.cache).compress
+      pure <| (toJson result.toAdmissionReport).mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
         ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
         ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",Json.mkObj ranges),("clientSignatures",Json.mkObj clients)])
     | "contract" => do
