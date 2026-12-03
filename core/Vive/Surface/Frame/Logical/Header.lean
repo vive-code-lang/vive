@@ -1,79 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Frames
+import Vive.Surface.Frame.Logical.Normalize
 
 namespace Vive.Surface.Frame.Logical
 
 abbrev Signatures := Std.HashMap String (Array Token)
-
-private def argumentStart (tokens : Array Token) : Nat := Id.run do
-  let name := if ["private","policy"].contains tokens[0]!.text then 2 else 1
-  let mut i := name+1
-  if tokens[i]?.any (·.text == "<") then
-    let mut nesting := 0
-    while i+1 < tokens.size do
-      let t := tokens[i]!.text
-      if t == "<" then nesting := nesting+1
-      if t == ">" then nesting := nesting-1
-      if t == ">>" then nesting := nesting-2
-      i := i+1
-      if nesting == 0 then break
-  if tokens[i]?.any (·.text == "cold") then i := i+1
-  return i
-
-/-- Read an optional body modifier before normalizing the signature. It
-    never contributes to the procedure's ABI or call permissions. -/
-def arithmeticHeader (path : String) (tokens : Array Token) :
-    Except String (Array Token × Option WordArithmetic × Nat) := do
-  let i := argumentStart tokens
-  let tokens := if tokens[i]?.any (·.text == "[") && tokens[i+1]?.any (·.text == "deadlock_free") &&
-      tokens[i+2]?.any (·.text == "]") then tokens.extract 0 i ++ tokens.extract (i+3) tokens.size else tokens
-  let some marker := tokens[i]? | return (tokens, none, 0)
-  unless marker.text == "[" do
-    let last := tokens[i-1]!
-    return (tokens, none, last.column + last.text.length)
-  let mode ← match tokens[i+1]?.map (·.text), tokens[i+2]?.map (·.text) with
-    | some "checked", some "]" => pure Vive.Source.WordArithmetic.checked
-    | some "wrapping", some "]" => pure Vive.Source.WordArithmetic.wrapping
-    | _, _ => failAt path marker.toSite "S_SYNTAX" "expected [checked] or [wrapping]"
-  return (tokens.extract 0 i ++ tokens.extract (i+3) tokens.size, some mode, 0)
-
-/-- Direct signatures put default-typed parameters next to their modes.
-    A new mode or the end of a type annotation starts the next parameter group.
-    Commas can end a group explicitly. Normalize once so both source forms use
-    the same place, ownership and ABI elaboration. -/
-private def signaturePlaces (tokens : Array Token) : Array Token := Id.run do
-  let mut i := argumentStart tokens
-  let some first := tokens[i]? | return tokens
-  if ["(",":","<eof>"].contains first.text then return tokens
-  let mut out := (tokens.extract 0 i).push (first.toSite.token "(")
-  let mut names := false
-  let mut annotation := false
-  let mut nest := 0
-  while i+1 < tokens.size do
-    let t := tokens[i]!
-    if nest == 0 && ["->","!","="].contains t.text then break
-    let prior := tokens[i-1]!
-    let spaced := t.column > prior.column + prior.text.length
-    let marker := ["edit","val","take","?"].contains t.text
-    if names && nest == 0 && spaced && prior.text != ":" &&
-        (marker || (annotation && Identifier.valid t.text)) then
-      out := out.push (t.toSite.token ",")
-      annotation := false
-      names := false
-    out := out.push t
-    if t.text == "<" then nest := nest+1
-    if t.text == ">" then nest := nest-1
-    if t.text == ">>" then nest := nest-2
-    if nest == 0 then
-      if t.text == ":" then annotation := true
-      else if t.text == "," then
-        annotation := false
-        names := false
-      else if !annotation && (names || !marker ||
-          (prior.text == "edit" || prior.text == "take" || prior.text == "val" || prior.text == "?")) then
-        names := true
-    i := i+1
-  return (out.push (tokens[i]!.toSite.token ")")) ++ tokens.extract i tokens.size
 
 def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) : Except String (String × Array Token) := do
   let ts ← lexFrame path text line
