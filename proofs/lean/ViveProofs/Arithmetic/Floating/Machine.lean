@@ -68,6 +68,9 @@ theorem read_float_iff (slots : Slots) (p : Precision) (i : Nat) (a : Raw p) :
       · simp [same] at h
   · exact fun h => ⟨.fp p a, h, by simp [pure, Except.pure]⟩
 
+theorem Inputs.unique (left : Inputs slots op pred) (right : Inputs slots op other) : pred = other := by
+  cases left <;> cases right <;> simp only [← read_word_iff, ← read_float_iff] at * <;> simp_all
+
 theorem Inputs.runs (input : Inputs slots op pred) :
     ∃ v, scalarResult slots op = .ok v ∧ pred.reference v := by
   cases input <;> simp only [← read_word_iff, ← read_float_iff] at * <;>

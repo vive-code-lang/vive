@@ -99,8 +99,11 @@ structure Certificate (q : CheckedProc) (w : Worker) where
   starts : 0 ∈ pcs
   sites : ∀ pc ∈ pcs, Point q w pcs pc
 
+def positions (q : CheckedProc) (w : Worker) :=
+  (List.range q.code.size).filter fun pc => (w.fetch (C.label pc)).isSome
+
 def certify (q : CheckedProc) (w : Worker) : Result (Certificate q w) := do
-  let pcs := (List.range q.code.size).filter fun pc => (w.fetch (C.label pc)).isSome
+  let pcs := positions q w
   if h : Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
     return ⟨h.1,pcs,h.2.1,h.2.2,(← checkAll q w pcs pcs).down⟩
   else throw "unsupported C slot layout or entry label"

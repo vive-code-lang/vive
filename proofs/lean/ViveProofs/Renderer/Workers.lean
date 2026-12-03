@@ -39,7 +39,7 @@ private theorem walk_step (s : Exit) :
 def Initialized (q : CheckedProc) (slots : Slots) : Prop :=
   ∀ (i : Nat) v, q.decl.slots[i]? = some v → v.live → Present slots i
 
-private theorem initialized_entry (h : Initialized q slots) :
+theorem initialized_entry (h : Initialized q slots) :
     Supplied (Typing.entry (environment graph q notes)) slots := by
   intro i need _
   obtain ⟨_,found,used⟩ := need
@@ -88,7 +88,7 @@ def Agreement (w : Worker) (addr : Address) (m : Memory) (source : Result (Stop 
 def SuppliedExit (q : CheckedProc) (ok : Bool) (slots : Slots) :=
   ∀ (i : Nat) v, q.decl.args[i]? = some v → q.decl.liveOnExit ok v → Present slots i
 
-private theorem Ready.suppliedExit (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+theorem Ready.suppliedExit (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
     (layout : ScalarC.Workers.Signature q w) (live : Aligned w addr store slots)
     (site : q.code[pc]? = some (.ret ok)) : SuppliedExit q ok slots := by
   cases ready.localRule typed site with
