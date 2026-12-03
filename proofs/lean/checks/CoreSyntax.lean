@@ -20,6 +20,10 @@ run_cmd
   let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"
   let grammar ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let pair ← IO.ofExcept (CoreSyntax.Composition.link grammar markdown)
+  let tableFile := "../../core/tests/integration/source_forms/table_rows/data.vive"
+  discard <| IO.ofExcept (pair.read tableFile (← IO.FS.readFile tableFile))
+  let tables ← source tableFile
+  for d in tables.declarations do discard <| IO.ofExcept (pair.storage.readTable d)
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)

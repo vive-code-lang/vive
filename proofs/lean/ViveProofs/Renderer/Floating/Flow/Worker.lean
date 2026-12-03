@@ -43,7 +43,7 @@ abbrev Paired (c : Image p name symbol generated) (policy : RunPolicy) (m : Memo
 theorem enter {c : Image p name symbol generated openCalls} (valid : Arguments c args) : Here c 0 (entrySlots c.proc args) (initial c.worker args) := by
   have literals : Typed.Literals c.proc.decl := by unfold Typed.Literals; intros; trivial
   have active := Typed.Active.enter (policy := {}) c.typed (.enter c.selected) valid literals
-  exact ⟨c.body.starts, .of_active c.typed active, Objects.enter (indexed c.definition) c.body.signature valid⟩
+  exact ⟨c.body.starts, .of_active c.typed active, Space.enter (indexed c.definition) c.body.shape.1 valid⟩
 
 theorem issued (c : Image p name symbol generated) (valid : Arguments c args) (model : Contract platform choose) (fuel : Nat) :
     Paired c policy m platform choose args fuel := by

@@ -15,10 +15,12 @@ private def prefixTokens : Tokens → Tokens → Option Tokens
   | tok::more,seen::tail => if tok == seen then prefixTokens more tail else none
   | _,[] => none
 
-/-- The service's buffer pop includes a prefix decrement. -/
-def tokenize (text : String) : Option Tokens := do
-  let parts ← (text.splitOn "--").mapM Scalar.Lexer.tokenize
-  return (parts.intersperse [.symbol "--"]).flatten
+private def punctuator (op : String) (lex : String → Option Tokens) (text : String) : Option Tokens := do
+  let parts ← (text.splitOn op).mapM lex
+  return (parts.intersperse [.symbol op]).flatten
+
+/-- Collection operations decrement the length or subtract a removed range. -/
+def tokenize := punctuator "--" (punctuator "-=" Scalar.Lexer.tokenize)
 
 def consume (text : String) (ts : Tokens) : Option Tokens := do
   prefixTokens (← tokenize text) ts

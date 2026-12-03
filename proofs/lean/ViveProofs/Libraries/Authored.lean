@@ -5,6 +5,8 @@ import ViveProofs.Libraries.Authored.Boxed
 import ViveProofs.Libraries.Authored.Linked
 import ViveProofs.Libraries.Authored.LinkedOwned
 import ViveProofs.Libraries.Authored.LinkedRemoval
+import ViveProofs.Libraries.Authored.LinkedSequence
+import ViveProofs.Libraries.Authored.LinkedExtract
 
 /-!
 # Authored Core library contracts
@@ -113,6 +115,20 @@ actual input and output frames of successful boxing, a shared
 view and a transfer back to a vector, with the same items and
 capacity trimmed to length.
 
+For endpoint operations, `Linked.lifecycle` checks the constructor
+and the public push, pop, reserve and clear procedures at a chosen
+element type. `Lifecycle.session` follows any finite command
+history after successful construction, including refusals.
+`Command.sequence` describes its logical contents using just
+the operations, their success flags and the input values. Every
+returned arena has a managed directory with valid reciprocal links,
+a distinct free chain and a vacant unused suffix. `Lifecycle.reuse`
+proves that a push immediately after a successful pop reuses the
+same handle without allocating. `cleared` gives the exact sequence
+of disposals in front-to-back order, retaining the allocation for
+refill. Cursor insertion preserves the focused handle and can
+insert on either side or at the exhausted sentinel.
+
 For a linked list, `Linked.certify` checks the procedures in
 `core/std/linked_list.vive` at the requested element type.
 `Arena.Represents` associates a logical sequence with its resident
@@ -152,6 +168,14 @@ deletion at any position. `Consuming.directory` gives the entire
 free chain for a managed arena. Its head segment contains the
 transferred handles in reverse order, followed by the original
 free chain.
+
+For lazy extraction, `Linked.filter` binds the scanner and both
+ways to settle an active visit. `Filter.stop` returns the ordered
+filter-map of the processed prefix followed by the original
+untouched suffix, while the history records each removed item in
+order. `complete` identifies the final surviving sequence.
+`suspended` allows early recovery with an edited current item
+through `list_visit_close` and `list_cursor_close`.
 
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization

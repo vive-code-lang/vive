@@ -9,13 +9,14 @@ import ViveProofs.CoreSyntax.Composition.Rows
 namespace ViveProofs.CoreSyntax.Composition
 
 inductive Kind where
-  | logical | immediate | assembly | frame | fragment | static_
+  | logical | immediate | assembly | table | frame | fragment | static_
   deriving Repr, DecidableEq
 
 def classify (s : String) : Kind :=
   if s.trimLeft ≠ s then .logical
   else match words false s with
     | "private"::"asm"::_ => .assembly
+    | "table"::_ | "private"::"table"::_ => .table
     | "frame"::_ => .frame
     | "fragment"::_ => .fragment
     | "static"::"for"::_ => .static_
@@ -29,7 +30,7 @@ def width (kind : Kind) (rest : List String) :=
   match kind with
   | .logical => (rest.takeWhile fun s => decide (classify s = Kind.logical)).length
   | .immediate => 0
-  | .assembly | .frame => (rest.takeWhile fun s => words false s != ["end"]).length + 1
+  | .assembly | .table | .frame => (rest.takeWhile fun s => words false s != ["end"]).length + 1
   | .fragment | .static_ => (rest.takeWhile interior).length
 
 structure Part where

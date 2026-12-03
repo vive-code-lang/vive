@@ -64,6 +64,16 @@ private partial def derive (predicate : Expr) (alts proofs : Array Expr) (action
       return ← recur (mkAppN (body.instantiateLevelParams info.levelParams levels) args)
   throwError "unexpected node in token matcher {fn}"
 
+private def spellings (tree : MatcherApp) : MetaM (Array Name) := do
+  let fn := mkConst tree.matcherName tree.matcherLevels.toList
+  let start := tree.params.size + 1 + tree.discrs.size
+  forallTelescope (← inferType fn) fun xs _ => do
+    (xs.extract start (start + tree.alts.size)).mapM fun alt => do
+      let t ← inferType alt
+      let some (.lit (.strVal s)) := t.find? (· matches .lit (.strVal _)) | return `fallback
+      let key := ((s.replace "." "_").replace "-" "_").replace " " "_"
+      return Name.mkSimple key
+
 /-- Expose one postcondition per source alternative. Abstracting the
     branches first avoids repeating each fallback proof at every arity. -/
 elab "tokenCases" : tactic => withMainContext do
@@ -80,8 +90,32 @@ elab "tokenCases" : tactic => withMainContext do
   let goals ← tree.alts.mapM fun alt => do mkFreshExprSyntheticOpaqueMVar (← claim predicate alt)
   goal.assign (mkAppN generic (tree.alts ++ goals))
   let cases ← (goals.zip tree.altNumParams).mapM fun (g,n) => do return (← g.mvarId!.introN n).2
+  for (id,tag) in cases.zip (← spellings tree) do id.setTag tag
   replaceMainGoal cases.toList
 
 macro "opcodeCases " decl:ident : tactic => `(tactic| (unfold $decl; tokenCases))
+
+syntax readRule := "(" ident " => " tacticSeq ")"
+
+/-- Inspect the next monadic action in the resolver. Use the given
+    postcondition for contextual operands and retain the success
+    equation for other checks. -/
+elab "readStep" rules:readRule* : tactic => withMainContext do
+  let target ← getMainTarget
+  unless target.isAppOf ``Ensures do throwError "expected a resolver postcondition"
+  let action := target.appArg!
+  let split_ ← `(tactic| split <;> try simp only [bind_assoc,pure_bind])
+  if action.isAppOf ``Pure.pure then
+    return ← evalTactic (← `(tactic| apply (ensures_pure _).mpr))
+  let input := if action.isAppOf ``Bind.bind then action.appFn!.appArg! else action
+  if input.isAppOf ``throw || input.isAppOf ``MonadExceptOf.throw then
+    return ← evalTactic (← `(tactic| exact ensures_throw _))
+  let fn := input.getAppFn.constName?.getD .anonymous
+  if !action.isAppOf ``Bind.bind || input.isAppOf ``ite || (← getMatcherInfo? fn).isSome then
+    return ← evalTactic split_
+  for rule in rules do
+    if let `(readRule| ($decl:ident => $body:tacticSeq)) := rule then
+      if (← resolveGlobalConstNoOverload decl) == fn then return ← evalTactic body
+  evalTactic (← `(tactic| apply ensures_bind.mpr; intro _ _))
 
 end Vive.Core.Check.OperandScope

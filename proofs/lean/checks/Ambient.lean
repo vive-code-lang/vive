@@ -132,13 +132,17 @@ run_cmd do
     "  fp.from_bits y r",
     "  invoke add x y z ?",
     "  return z.bits"]
-  let files : Vive.Source.Files := { texts := [("divide.vive",text)] }
   let request : Vive.Compiler.Rendered.Request := { symbol := "vive_ratio", options.trusted := ["divide.vive"] }
-  let certificate ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files "ratio" request)
-  let w := certificate.artifact.call.image
-  unless w.root.worker.blocks.any (fun (_,b) => b matches .compound _) do
-    throwError "missing scoped quotient and remainder"
-  IO.println s!"Certified division with both result snapshots feeding ambient addition ({w.root.pcs.length} sites)."
+  for sparse in [false,true] do
+    let source := if sparse then text.replace "fp.from_bits y r" "fp.from_bits y n" else text
+    let files : Vive.Source.Files := { texts := [("divide.vive",source)] }
+    let certificate ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files "ratio" request)
+    let w := certificate.artifact.call.image
+    unless w.root.worker.blocks.any (fun (_,b) => b matches .compound _) do
+      throwError "missing scoped division"
+    let size := w.root.worker.vars.length
+    unless decide (size < w.proc.decl.slots.length) == sparse do throwError "unexpected division result layout"
+    IO.println s!"Certified division feeding ambient addition ({size} physical cells for {w.proc.decl.slots.length} slots)."
 
 run_cmd do
   let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"

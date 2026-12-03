@@ -2,6 +2,7 @@
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Navigation.Supply
+import ViveProofs.Inference.Origins.Published
 import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
@@ -106,6 +107,17 @@ typed use to the binding token and type in its actual checked worker.
 frontend, or the admitted project image and source member that supplied
 that worker. `Navigation.named` locates the full, single-line spelling
 of a selected frame name.
+
+`Inference.Origins.frontend_origin` traces every binding recorded
+in an admitted Surface worker to its actual input formals or its own
+statement syntax. `Origins.Expression` and `Origins.Block` resolve
+each reference to the nearest same-named declaration in that lexical
+scope. They include outcome patterns, loops, task launches, nested
+blocks and declarations preceding a use. `Origins.generated` derives
+the scope judgment from the production solver. `Generated.edges`
+carries it through specialization, effect publication and finishing.
+The initial scope consists of the parameter tokens of the signature
+selected for this inference run.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive
