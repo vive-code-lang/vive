@@ -56,6 +56,12 @@ private theorem after_arm {arm : Arm} (h : Changed (arm.scope ws vars) out) :
   all_goals try exact True.intro
   all_goals simpa [Changed,Flow.remove] using Scope.Update.drop h arm.names.length
 
+theorem Preserves.discarded : Preserves (Computation.action (executeEffect e)) := by
+  intro vars log out h
+  rcases (Computation.run_handle _ _ _).mp h with ⟨x,_,rfl⟩|⟨_,_,rfl⟩
+  · cases x <;> first | exact Scope.Update.refl _ _ | exact True.intro
+  · exact True.intro
+
 theorem Preserves.inspect {arms : Arms} {body : Fin arms.size → Action} (h : ∀ i, Preserves (body i)) :
     Preserves (arms.run arg body) := by
   intro vars log out run
@@ -105,6 +111,7 @@ theorem Block.preserves (b : Block) : Preserves b.run := by
   | done => rintro _ _ _ ⟨_,rfl⟩; exact Scope.Update.refl _ _
   | declare _ _ _ _ ih => exact ih.declare
   | assign _ _ _ _ ih => exact Preserves.assign.after ih
+  | effect _ _ _ ih => exact Preserves.discarded.after ih
   | inspect _ _ _ _ _ a b => exact Preserves.after (Preserves.inspect a) b
   | branch _ _ _ _ _ a b c => exact Preserves.after (Preserves.select a b) c
   | loop _ _ _ _ a b => exact Preserves.after (Preserves.loop a) b

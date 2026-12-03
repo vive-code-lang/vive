@@ -11,7 +11,7 @@ import Vive.Compiler.Correspondence.Unpack
 import Vive.Compiler.Correspondence.Marked.Report
 import Vive.Compiler.ProofReport
 import Vive.Surface.Annotation
-import Vive.Compiler.Correspondence.Lexical.Link
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Frontend
 
 /-! Optional translation validation for the actual inputs of a coverage query.
     Keep the entry's source claims separate from the whole graph's link claim. -/
@@ -116,7 +116,16 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
 private def lexical (catalog : Catalog) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (proof : Result (Lexical.ProgramCertificate catalog graph named q.decl.name .vector)) : Value :=
   match proof with
-  | .error reason => unsupported q.decl reason
+  | .error _ =>
+    match Lexical.Borrowed.certifyProgram catalog graph named q.decl.name with
+    | .error why => unsupported q.decl why
+    | .ok _ => proved ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward"]
+      ["Each finite lexical result or refusal agrees with the selected worker, including the complete final memory",
+       "Lengths, span elements and packed byte reads use the named input view. Stores check the index and byte value",
+       "Calls pass their evaluated words and named views in declaration order. Each loan returns its original descriptor",
+       "A later refusal preserves preceding writes. Lexical scope and control transfers govern the remaining requests"]
+      ["Retained declarations with resolved names and nominal type annotations",
+       "Initial word and view arguments with the declared storage media, vacant outputs and supplied Reference memory"]
   | .ok _ => proved ["Lexical.ProgramCertificate.emits_iff","Lexical.ProgramCertificate.observe"]
     ["Each finite lexical result or refusal is possible exactly when the selected Reference worker returns it",
      "Records concatenate fields in declaration order. Tagged values carry the active payload and zero padding",

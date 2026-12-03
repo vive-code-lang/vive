@@ -1,0 +1,91 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Frontend
+import Vive.Compiler.Load
+import Vive.Core.KeyLower
+
+/-! The resolved declaration binds its original views and word values.
+    Its computation observes reads, writes and calls in evaluation order.
+    The compiled worker returns the same outcome and final memory,
+    preserving the supplied descriptors through refusal. -/
+namespace ViveProofs.Expressions.Views
+open Vive.Core Reference Vive.Compiler.Correspondence
+open Lexical (Packet)
+open Lexical.Borrowed (Program Actuals emits)
+
+def SourceProduces (source : Result Lexical.Borrowed.Program) (name : String) (args : Actuals) (mem : Memory)
+    (value : Option Packet) (final : Memory) :=
+  ∃ p, source = .ok p ∧ p.produces name args mem value final
+
+def Evaluated (source : Result Lexical.Borrowed.Program) (name : String) (args : Actuals) (mem : Memory)
+    (value : Option Packet) (final : Memory) :=
+  ∃ p fuel trace, source = .ok p ∧ p.evaluate fuel name args mem = some (trace,value,final)
+
+def CompiledEmits (compiled : Result Checked) (root : String) (args : Actuals) (policy : RunPolicy) (mem : Memory)
+    (value : Option Packet) (final : Memory) :=
+  ∃ input graph names q, compiled = .ok input ∧ input.prepareRoots root = .ok (graph,names) ∧
+    graph.findProc? root = some q ∧ emits graph q policy args mem value final
+
+structure Certificate (source : Result Vive.Surface.Frontend) (compiled : Result Checked) (root target : String) where
+  front : Vive.Surface.Frontend
+  resolved : source = .ok front
+  input : Checked
+  built : compiled = .ok input
+  graph : Checked
+  names : Selection.Names
+  selected : input.prepareRoots target = .ok (graph,names)
+  lexical : Lexical.Borrowed.Certificate (Lexical.Borrowed.Program.ofModule front.checked) graph root target
+
+private def check (source : Result Vive.Surface.Frontend) (compiled : Result Checked) (root target : String) :
+    Result (Certificate source compiled root target) := do
+  match source, compiled with
+  | .error why, _ | _, .error why => throw why
+  | .ok front, .ok input =>
+    match s : input.prepareRoots target with
+    | .error why => throw why
+    | .ok (graph,names) =>
+      return ⟨front,rfl,input,rfl,graph,names,s,← Lexical.Borrowed.certifyFrontend front graph names root target⟩
+
+abbrev Text (text root : String) (target := root) := Certificate (Lexical.resolveText text) (Vive.Compiler.fromSource text) root target
+
+def certifyText (text root : String) (target := root) : Result (Text text root target) :=
+  check (Lexical.resolveText text) (Vive.Compiler.fromSource text) root target
+
+abbrev Files (files : Vive.Source.Files) (root : String) (target := root) :=
+  Certificate (Lexical.resolveFiles files) (Vive.Compiler.fromFiles files) root target
+
+def certifyFiles (files : Vive.Source.Files) (root : String) (target := root) : Result (Files files root target) :=
+  check (Lexical.resolveFiles files) (Vive.Compiler.fromFiles files) root target
+
+namespace Certificate
+variable (c : Certificate src compiled root target)
+
+theorem original : Program.resolved src = .ok (Program.ofModule c.front.checked) := by
+  simp [Program.resolved,c.resolved,Except.map]
+
+include c in
+theorem emits_iff : SourceProduces (Program.resolved src) root args mem value final ↔
+    CompiledEmits compiled target args policy mem value final := by
+  have selected := c.lexical.selected
+  simp at selected
+  simpa [SourceProduces,CompiledEmits,c.original,c.built,c.selected,selected] using
+    c.lexical.emits_iff (policy := policy) (xs := args) (mem := mem) (val := value) (final := final)
+
+include c in
+theorem evaluate_iff : Evaluated (Program.resolved src) root args mem value final ↔
+    CompiledEmits compiled target args policy mem value final := by
+  have selected := c.lexical.selected
+  simp at selected
+  simpa [Evaluated,CompiledEmits,c.original,c.built,c.selected,selected] using
+    c.lexical.evaluate_iff (policy := policy) (xs := args) (mem := mem) (val := value) (final := final)
+
+end Certificate
+
+theorem text_iff (c : Text text root target) :
+    SourceProduces (Program.fromText text) root args mem value final ↔
+      CompiledEmits (Vive.Compiler.fromSource text) target args policy mem value final := c.emits_iff
+
+theorem files_iff (c : Files files root target) :
+    SourceProduces (Program.fromFiles files) root args mem value final ↔
+      CompiledEmits (Vive.Compiler.fromFiles files) target args policy mem value final := c.emits_iff
+
+end ViveProofs.Expressions.Views
