@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from ports.observations import Difference, deletions, first_difference, run_case, save_case
+from core.tools.observations import Difference, deletions, first_difference, run_case, save_case
 
 
 ADAPTER = "defradb-point-plan"
