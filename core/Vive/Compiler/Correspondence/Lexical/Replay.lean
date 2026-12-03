@@ -32,6 +32,8 @@ def bind? {i : Interpret α β} {j : Interpret γ δ} {a : Inputs → Computatio
     (next : (t : α) → (rest : Replies) → Option (Shown j f (fun v => k v (i v t)) rest)) :
     Option (Shown j f (fun v => (a v).bind (k v)) rs) := do
   match ← first with
+  | ⟨.early ws,eq⟩ =>
+    return ⟨.early ws,fun v h => by simp [Computation.replay_bind,eq v h,View.map,View.andThen]⟩
   | ⟨.pending n args,eq⟩ =>
     return ⟨.pending n args,fun v h => by simp [Computation.replay_bind,eq v h,View.map,View.andThen]⟩
   | ⟨.done w replies,eq⟩ =>
@@ -58,7 +60,7 @@ def asWord? {a : Inputs → Computation (Option Packet)} (m : Option (Value f a 
   bind? (k := fun _ x => .done (x.bind Packet.one)) m fun t _ =>
     some (finish (t.bind Packet.one) fun v _ => by cases t <;> simp [optional])
 
-def ask (name : String) (args : List Term) (rs : Replies) :
+def ask (name : Request) (args : List Term) (rs : Replies) :
     Shown (optional Terms.eval) f (fun v => .ask name (args.map (Term.eval v)) .done) rs :=
   match rs with
   | [] => ⟨.pending name args,fun _ _ => rfl⟩

@@ -30,28 +30,42 @@ private def blocks (readBlock : Tokens → Option (B × Tokens)) : Nat → Token
     return (label,b) :: (← blocks readBlock n rest)
   | _,_ => none
 
-private def definition? (contents : Tokens → Option (List (String × B))) (ts : Tokens) : Option (Worker B) := do
+/-- The typed declaration grammar for a worker. A mixed worker can
+    reuse the same lexer, entry and labeled block reader. -/
+structure Declarations (V : Type) where
+  signature : Tokens → Option (String × List V × Tokens)
+  locals : Tokens → List V × Tokens
+  name : V → String
+
+private def scalarDecls : Declarations Variable := ⟨boolSignature .restricted,localDecls,Variable.name⟩
+
+private def definition? (decls : Declarations V) (contents : Tokens → Option (List (String × B)))
+    (ts : Tokens) : Option (Worker B V) := do
   let .name "static" :: .name "inline" :: ts := ts | none
-  let (name,args,.symbol "{" :: rest) ← boolSignature .restricted ts | none
-  let (vars,rest) := localDecls rest
+  let (name,args,.symbol "{" :: rest) ← decls.signature ts | none
+  let (vars,rest) := decls.locals rest
   let (first,rest) ← jump rest
   let body ← contents rest
   return ⟨name,args,vars,first,body,[]⟩
 
-private def declared (ts : Tokens) (w : Worker B) :=
-  {w with shifts := SignedShift.references ts}
+private def declared (ts : Tokens) (w : Worker B V) :=
+  {w with helpers := WordHelper.references ts}
 
-private def readFunction (entries : Tokens → Option (List (String × B))) (text : String)
-    (expand : Tokens → Tokens := id) : Option (Worker B) :=
-  let w := (Lexer.functionTokens text).bind fun ts => (definition? entries (expand ts)).map (declared ts)
-  w.filter fun worker => decide ((worker.vars.map Variable.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
+private def readFunction (decls : Declarations V) (entries : Tokens → Option (List (String × B)))
+    (text : String) (expand : Tokens → Tokens := id) : Option (Worker B V) :=
+  let w := (Lexer.functionTokens text).bind fun ts => (definition? decls entries (expand ts)).map (declared ts)
+  w.filter fun worker => decide ((worker.vars.map decls.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
+
+def parseWorkerAs (decls : Declarations V) (readBlock : Tokens → Option (B × Tokens))
+    (text : String) (expand : Tokens → Tokens := id) : Option (Worker B V) :=
+  readFunction decls (fun ts => blocks readBlock ts.length ts) text expand
 
 /-- Parse the complete definition, including its signature, prologue
     and labels. The ordinary scalar profile has one fallthrough-free
     function with uniquely named variables and control labels. -/
 def parseWorkerWith (readBlock : Tokens → Option (B × Tokens)) (text : String) (expand : Tokens → Tokens := id) :
     Option (Worker B) :=
-  readFunction (fun ts => blocks readBlock ts.length ts) text expand
+  parseWorkerAs scalarDecls readBlock text expand
 
 private def loopHeader? : Tokens → Option Tokens
   | .name "for" :: .symbol "(" :: .symbol ";" :: .symbol ";" :: .symbol ")" :: .symbol "{" :: ts => some ts
@@ -84,7 +98,7 @@ private def flow : Nat → List String → Tokens → Option (List (String × Bl
 
 /-- Read the physical C labels and transfers, including infinite loops. -/
 def parsePhysical (text : String) : Option Worker :=
-  readFunction (fun ts => flow ts.length [] ts) text
+  readFunction scalarDecls (fun ts => flow ts.length [] ts) text
 
 /-- Project the physical graph to labels used by the source certificate.
     If projection fails, `Control.choose` selects the original graph. -/
@@ -96,20 +110,20 @@ theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodu
   rw [Worker.vars,← (Control.valid p).params, ← (Control.valid p).locals]
   exact raw
 
-private theorem references (read : readFunction entries text expand = some w) :
-    ∃ ts, Lexer.functionTokens text = some ts ∧ w.shifts = SignedShift.references ts := by
+private theorem references (read : readFunction decls entries text expand = some w) :
+    ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts := by
   obtain ⟨ts,hit,got⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp read).1
   obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp got
   exact ⟨ts,hit,rfl⟩
 
-theorem shift_referencesWith (read : parseWorkerWith readBlock text expand = some w) :
-    ∃ ts, Lexer.functionTokens text = some ts ∧ w.shifts = SignedShift.references ts :=
+theorem helper_referencesWith (read : parseWorkerWith readBlock text expand = some w) :
+    ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts :=
   references read
 
-theorem shift_references (read : parseWorker text = some w) :
-    ∃ ts, Lexer.functionTokens text = some ts ∧ w.shifts = SignedShift.references ts := by
+theorem helper_references (read : parseWorker text = some w) :
+    ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts := by
   obtain ⟨p,raw,rfl⟩ := Option.map_eq_some'.mp read
-  rw [← (Control.valid p).shifts]
+  rw [← (Control.valid p).helpers]
   exact references raw
 
 end Parser

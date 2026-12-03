@@ -1,6 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Renderer.Floating.Flow.Optimized
+import ViveProofs.Exports.Conversion.BFloat16
+import ViveProofs.Exports.Conversion.Binary16
+import ViveProofs.Exports.Conversion.Order
+import ViveProofs.Renderer.Floating.Conversion.Signed
+import ViveProofs.Renderer.Floating.Conversion.Unsigned
 import ViveProofs.Expressions.Reader
 
 open ViveProofs.Expressions
@@ -55,3 +59,57 @@ run_cmd
   let target := trunc.issued.steps.image
   unless decide target.Forward do throwError "expected a termination certificate for f64_trunc_u64"
   IO.println s!"Certified f64_trunc_u64 through optimization and {target.body.pcs.length} C blocks."
+
+open Vive.Compiler.Correspondence.Conversion in
+run_cmd
+  let files ← Vive.Source.load "../../core/std/int_float.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Conversion.certify files "i64_to_f64" (signed .binary64))
+  IO.println "Certified signed nearest-even rounding from every i64_to_f64 input to the emitted result."
+
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/float_int.vive"
+  for (name, up) in [("f64_ceil_u64", true), ("f64_trunc_u64", false)] do
+    discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Conversion.certifyUnsigned files name up)
+  IO.println "Certified exact integer ceiling, truncation and refusal from every binary64 encoding through C."
+
+open Vive.Compiler.Correspondence.Conversion.BFloat16 in
+run_cmd do
+  let mut count := 0
+  for (file, raw, canonical, small) in [
+      ("bfloat16_bits","bf16_bits_to_f32_bits","bf16_bits_to_canonical_f32_bits","f32_bits_to_bf16_bits"),
+      ("bfloat16","widen_bits","widen_canonical","narrow")] do
+    let files ← Vive.Source.load ("../../core/std/" ++ file ++ ".vive")
+    for (name, schema) in [(raw, widen false), (canonical, widen true), (small, narrow)] do
+      let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
+      discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request schema)
+      count := count + 1
+  IO.println s!"Certified all-input bfloat16 conversion laws on {count} emitted public C functions."
+
+open Vive.Compiler.Correspondence.Conversion.Binary16 in
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/binary16.vive"
+  for (name, mode) in [("f16_bits_to_f32_bits", Policy.raw),
+      ("f16_bits_to_quiet_f32_bits", .quiet), ("f16_bits_to_canonical_f32_bits", .canonical)] do
+    let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
+    discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request (widen mode))
+  IO.println "Certified all three binary16 widening policies on their emitted public C functions."
+
+open Vive.Compiler.Correspondence.Conversion.Binary16 in
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/binary16.vive"
+  for (source, p) in [("f32", Vive.IEEE.Precision.binary32), ("f64", .binary64)] do
+    for (kind, raw) in [("", false), ("raw_", true)] do
+      let name := source ++ "_bits_to_" ++ kind ++ "f16_bits"
+      let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
+      discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request (narrow p raw))
+  IO.println "Certified all four binary16 narrowing policies on their emitted public C functions."
+
+open Vive.Compiler.Correspondence.Conversion.Order in
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/ieee_order.vive"
+  for (prefix_, p) in [("f32", Vive.IEEE.Precision.binary32), ("f64", .binary64)] do
+    for (suffix_, op) in [("eq", Operation.eq), ("lt", .lt), ("le", .le), ("min_number", .min), ("max_number", .max)] do
+      let name := prefix_ ++ "_bits_" ++ suffix_
+      let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
+      discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request (schema p op))
+  IO.println "Certified IEEE comparisons and number extrema on ten emitted public C functions."

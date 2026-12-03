@@ -1,0 +1,208 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Provenance
+import Vive.Core.SourceScope.Visibility
+
+/-! Source scopes at admission. The source interface sees the defining
+module and public imports. The call scope additionally publishes generated
+worker names and explicitly linked aliases for split and edit operations. -/
+namespace Vive.Core.Admission
+open ProcedureScope Result
+
+private abbrev PublicMap := Std.HashMap String Proc
+
+private theorem lookup_fold (xs : List α) (name : α → String) (put : PublicMap → α → PublicMap)
+    {n : String} (outside : n ∉ xs.map name)
+    (step : ∀ m x, name x ≠ n → (put m x)[n]? = m[n]?) (initial : PublicMap) :
+    (xs.foldl put initial)[n]? = initial[n]? := by
+  induction xs generalizing initial with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.map_cons,List.mem_cons,not_or] at outside
+    exact (ih outside.2 (put initial x)).trans (step _ _ (Ne.symm outside.1))
+
+def publishedNames (workers : List Proc) (a : Option ExclusiveSlices.Authored) :=
+  workers.map Proc.name ++ ((a.map (·.importedNames)).getD []).map Prod.fst
+
+private theorem publications (outside : n ∉ publishedNames workers a) :
+    (callScope scope imports workers a).publics[n]? = scope.publics[n]? := by
+  simp only [publishedNames,List.mem_append,not_or] at outside
+  unfold callScope
+  dsimp only
+  rw [lookup_fold _ _ _ outside.2,lookup_fold _ _ _ outside.1]
+  · intro m d diff
+    simp [Std.HashMap.getElem?_insert,diff]
+  · intro m x diff
+    obtain ⟨alias,target⟩ := x
+    dsimp only at diff ⊢
+    cases h : imports.members.find? (·.signature.name == target) <;> simp [Std.HashMap.getElem?_insert,diff]
+
+private theorem lookup (scope : ProcedureScope) :
+    scope.resolve origin name kind = .ok q ↔ scope.locals[(origin,name)]? = some q ∨
+      scope.locals[(origin,name)]? = none ∧ scope.publics[name]? = some q := by
+  simp only [ProcedureScope.resolve,pure_bind]
+  cases scope.locals[(origin,name)]? <;> cases scope.publics[name]? <;> simp [pure,Except.pure]
+  split <;> simp [Bind.bind,Except.bind,throw,MonadExceptOf.throw]
+
+theorem callScope_resolve (outside : n ∉ publishedNames workers a) :
+    (callScope scope imports workers a).resolve origin n kind = .ok q ↔ scope.resolve origin n kind = .ok q := by
+  rw [lookup,lookup,publications outside]
+  rfl
+
+abbrev headers (imports : Imports) := imports.members.map Member.signature
+
+/-- Compiler stages leading to the source, final declaration and call
+    scopes. The generated workers are read from the exact split lowering. -/
+structure ScopeTrace (p : Program) (concrete : Bool) (deps : Imports) (memo : Option Memo) (bound : BoundBodies) where
+  expanded : List Proc
+  parallel : Program
+  lowered : Program
+  workers : List Proc
+  residents : List (Proc × ResidentCall)
+  localScope : ProcedureScope
+  expand : p.procs.mapM (expandInput concrete) = .ok expanded
+  providers : Check.parallelProviders {p with procs := expanded} (headers deps) = .ok parallel
+  split : ExclusiveSlices.lower parallel (headers deps) deps.slices ((memo.map (·.package)).getD "") =
+    .ok (lowered,workers,bound.authored,residents)
+  bind : ProcedureScope.bind lowered.procs memo.isSome = .ok localScope
+  attach : localScope.addImports (headers deps) = .ok bound.scope
+  source : bound.sourceScope = (bound.authored.map (·.scope)).getD bound.scope
+  calls : bound.calls = callScope bound.scope deps workers bound.authored
+
+theorem scope_trace (h : bindBodies p concrete deps memo = .ok bound) :
+    Nonempty (ScopeTrace p concrete deps memo bound) := by
+  obtain ⟨expanded,first,h⟩ := bind_ok h
+  obtain ⟨parallel,pres,h⟩ := bind_ok h
+  obtain ⟨⟨lowered,workers,authored,residents⟩,sliced,h⟩ := bind_ok h
+  obtain ⟨initial,bind_,h⟩ := bind_ok h
+  obtain ⟨scope,attach,h⟩ := bind_ok h
+  obtain ⟨_,_,h⟩ := bind_ok h
+  obtain ⟨_,_,h⟩ := bind_ok h
+  obtain ⟨_,_,h⟩ := bind_ok h
+  obtain ⟨_,_,h⟩ := bind_ok h
+  cases authored <;> try simp only [pure_bind] at h
+  case' some => obtain ⟨_,_,h⟩ := bind_ok h
+  all_goals
+    cases Except.ok.inj h
+    exact ⟨⟨expanded,parallel,lowered,workers,residents,initial,first,pres,sliced,bind_,attach,rfl,rfl⟩⟩
+
+private def Original (p : Program) (hs : List Proc) (es : List SliceInterface) (q : Program) (authored : Option ExclusiveSlices.Authored) : Prop :=
+    match authored with
+    | none => q = p
+    | some a => ∃ base, ProcedureScope.bind p.procs = .ok base ∧
+        base.addImports (hs ++ es.map SliceInterface.source) = .ok a.scope
+
+private theorem original (done : ExclusiveSlices.lower p hs es name retain = .ok (q,ws,authored,rs)) :
+    Original p hs es q authored := by
+  simp only [ExclusiveSlices.lower,pure_bind] at done
+  split at done
+  · obtain ⟨_,first,done⟩ := bind_ok done
+    obtain ⟨_,attach,done⟩ := bind_ok done
+    repeat' obtain ⟨_,_,done⟩ := bind_ok done
+    cases Except.ok.inj done
+    exact ⟨_,first,attach⟩
+  · cases done; rfl
+
+variable {p : Program} {deps : Imports} {bound : BoundBodies} {concrete : Bool} {memo : Option Memo}
+
+def ScopeTrace.interfaceHeaders (_ : ScopeTrace p concrete deps memo bound) :=
+  headers deps ++ if bound.authored.isSome then deps.slices.map SliceInterface.source else []
+
+/-- The interface exposes lexical declarations before the split operation
+    expands one child into a worker, its wrappers and their aliases. -/
+theorem ScopeTrace.interface (trace : ScopeTrace p concrete deps memo bound) :
+    ∃ base stable, ProcedureScope.bind trace.parallel.procs stable = .ok base ∧
+      base.addImports trace.interfaceHeaders = .ok bound.sourceScope := by
+  have h := original trace.split
+  have owner := trace.source
+  cases a : bound.authored
+  · simp [Original,a] at h owner
+    exact ⟨trace.localScope,memo.isSome,h ▸ trace.bind,by simpa [interfaceHeaders,a,owner] using trace.attach⟩
+  · simp [Original,a] at h owner
+    obtain ⟨base,init,imports⟩ := h
+    exact ⟨base,false,init,by simpa [interfaceHeaders,a,owner] using imports⟩
+
+theorem ScopeTrace.call_visible (trace : ScopeTrace p concrete deps memo bound)
+    (ordinary : name ∉ publishedNames trace.workers bound.authored) :
+    bound.calls.resolve origin name kind = .ok q ↔
+      Visible trace.lowered.procs (headers deps) trace.localScope.installed origin name q := by
+  rw [trace.calls,callScope_resolve ordinary, resolve_iff trace.bind trace.attach]
+
+theorem ScopeTrace.call_private (trace : ScopeTrace p concrete deps memo bound)
+    (found : bound.calls.resolve origin name kind = .ok q) (private_ : q.isPrivate) :
+    q.origin = origin ∨ name ∈ publishedNames trace.workers bound.authored := by
+  by_cases generated : name ∈ publishedNames trace.workers bound.authored
+  · exact .inr generated
+  · rw [trace.calls,callScope_resolve generated] at found
+    exact .inl (resolve_private trace.bind trace.attach found private_).1
+
+/-- In the scope used for checking the caller's source declarations,
+    resolving a private procedure requires its defining origin. -/
+theorem bound_private (done : bindBodies p concrete deps memo = .ok bound)
+    (found : bound.sourceScope.resolve origin name kind = .ok q) (private_ : q.isPrivate) :
+    q.origin = origin := by
+  obtain ⟨trace⟩ := scope_trace done
+  obtain ⟨_,_,start,attach⟩ := trace.interface
+  exact (resolve_private start attach found private_).1
+
+theorem prepared_private (done : prepareBindings p concrete deps memo excluded = .ok unit)
+    (found : unit.sourceScope.resolve origin name kind = .ok q) (private_ : q.isPrivate) :
+    q.origin = origin := by
+  obtain ⟨bound,ready,done⟩ := bind_ok done
+  obtain ⟨⟨_,_⟩,_,done⟩ := bind_ok done
+  cases Except.ok.inj done
+  exact bound_private ready found private_
+
+end Vive.Core.Admission
+
+namespace Vive.Core.Check.Elaboration
+
+/-- Generated calls can carry resolved type arguments. For a source call
+    the lexical spelling comes from the parsed generic application. -/
+def Spelling (line : Line) (call : Vive.Source.Invocation) (name : String) :=
+  match line.resolvedCall with
+  | some [] => name = call.target
+  | some (_ :: _) => name = call.target.takeWhile (· != '<')
+  | none => ∃ args : List String, Vive.Core.nameArg call.target = Except.ok (name,args)
+
+theorem call_callee (prepared : prepareCall p scope methods d visible b line pc call results = .ok out) :
+    ∃ name callee, Spelling line call name ∧ scope.resolve d.origin name = .ok callee := by
+  obtain ⟨target,args,edge⟩ := call
+  cases h : line.resolvedCall with
+  | none =>
+    simp only [prepareCall,h,pure_bind] at prepared
+    obtain ⟨⟨name,spellings⟩,raw,prepared⟩ := Result.bind_ok prepared
+    obtain ⟨_,_,prepared⟩ := Result.bind_ok prepared
+    obtain ⟨q,resolved,_⟩ := Result.bind_ok prepared
+    refine ⟨name,q,?_,resolved⟩
+    simp only [Spelling,h]
+    exact ⟨spellings,raw⟩
+  | some ts =>
+    cases ts <;> simp only [prepareCall,h,pure_bind] at prepared
+    all_goals
+      obtain ⟨q,resolved,_⟩ := Result.bind_ok prepared
+      exact ⟨_,q,by simp [Spelling,h],resolved⟩
+
+end Vive.Core.Check.Elaboration
+
+namespace Vive.Core
+open Admission Check.Elaboration
+
+theorem Admission.ScopeTrace.visible_callee (trace : ScopeTrace p concrete deps memo bound)
+    (accepted : prepareCall bound.source bound.calls bound.methods caller frame b line pc call results = .ok out) :
+    ∃ n q, Spelling line call n ∧ bound.calls.resolve caller.origin n = .ok q ∧
+      (n ∈ publishedNames trace.workers bound.authored ∨
+       ProcedureScope.Visible trace.lowered.procs (headers deps) trace.localScope.installed caller.origin n q) := by
+  obtain ⟨n,q,spec,chosen⟩ := call_callee accepted
+  refine ⟨n,q,spec,chosen,?_⟩
+  by_cases h : n ∈ publishedNames trace.workers bound.authored
+  · exact Or.inl h
+  · exact Or.inr ((trace.call_visible h).mp chosen)
+
+theorem check_scope (done : check p = .ok graph) :
+    ∃ bound unit, bindBodies p false {} none = .ok bound ∧ Nonempty (ScopeTrace p false {} none bound) ∧
+      bound.check {} none {} = .ok unit ∧ unit.checked = graph := by
+  obtain ⟨unit,prep,graphEq⟩ := check_prepared done
+  obtain ⟨bound,ready,out⟩ := Result.bind_ok prep
+  exact ⟨bound,unit,ready,scope_trace ready,out,graphEq⟩
+
+end Vive.Core

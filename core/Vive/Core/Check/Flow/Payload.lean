@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.PlaceLoans.Build
 import Vive.Core.Check.Flow.Merged
 import Vive.Core.Check.Flow.Promotion
 
-/-! The slot array and its two masks stay synchronized at entry,
+/-! The slot array, parent indices and both masks stay synchronized at entry,
     across a join, during window promotion and on emitted edges. -/
 
 namespace Vive.Core.Check.Flow
@@ -13,6 +14,7 @@ structure Shaped (c : Config) (s : Live) : Prop where
 
 structure Carries (c : Config) (input : Payload) : Prop where
   shape : Shaped c input.live
+  indexed : c.loanStates → input.loans.Indexed c.slots input.live
   occupied : Agrees false input.occupancy input.live
   cleanup : Agrees true input.cleanup input.live
 
@@ -40,7 +42,10 @@ theorem initial_carries (d : Proc) (ok : d.slots.toArray.mapM (entrySlot d) = .o
     Carries cfg (initial cfg live).2 := by
   have ordinary := entry_ordinary d ok
   have bits := occupancyOf_agrees live false
-  refine ⟨⟨by simpa [initial,setup] using entry_width d ok,fun i => .inl (ordinary i)⟩,bits,?_⟩
+  refine ⟨⟨by simpa [initial,setup] using entry_width d ok,fun i => .inl (ordinary i)⟩,?_,bits,?_⟩
+  · intro enabled
+    simp only [initial,enabled,if_true]
+    exact PlaceLoans.ofState_indexed _ _ _
   intro i
   change (occupancyOf live).contains i = bit true live[i]!
   rw [plain_bit (ordinary i)]
@@ -63,7 +68,10 @@ theorem enter_carries (layout : Layout c) (incoming : Carries c v)
       have placed : Placed c.scope t := origin.placed.join origin.width hit
       cases Option.some.inj (Except.ok.inj done)
       have bits := occupancyOf_agrees t false
-      refine ⟨⟨width,placed⟩,bits,?_⟩
+      refine ⟨⟨width,placed⟩,?_,bits,?_⟩
+      · intro enabled
+        simp only [enabled,if_true]
+        exact PlaceLoans.ofState_indexed _ _ _
       dsimp only
       split
       · exact occupancyOf_agrees _ _
@@ -75,17 +83,26 @@ theorem promote_bits (c : Config) (ins : Instr) (input : Payload) :
   repeat' split
   all_goals exact ⟨rfl,rfl⟩
 
+private theorem indexed_promote (ok : Carries c input) (enabled : c.loanStates) :
+    (promote c ins input).loans.Indexed c.slots (promote c ins input).live := by
+  unfold promote
+  repeat' split
+  all_goals first | exact ok.indexed enabled | exact PlaceLoans.ofState_indexed _ _ _
+
 theorem Carries.promote (ok : Carries c input) (layout : Layout c) : Carries c (Flow.promote c ins input) := by
   have keep := promote_rebases (ins := ins) layout ok.shape.placed
   have width := (promote_width c ins input).trans ok.shape.width
   have bits := promote_bits c ins input
-  exact ⟨⟨width,keep.placed ok.shape.placed⟩,bits.1.symm ▸ keep.agrees ok.occupied,bits.2.symm ▸ keep.agrees ok.cleanup⟩
+  exact ⟨⟨width,keep.placed ok.shape.placed⟩,indexed_promote ok,bits.1.symm ▸ keep.agrees ok.occupied,bits.2.symm ▸ keep.agrees ok.cleanup⟩
 
 theorem Carries.child (input : Carries c v) (layout : Layout c) (width : row.size = c.slots.size)
     (edit : Edited c.scope op v.live row) : Carries c (Flow.child c v op row) := by
   have placed := edit.placed input.shape.placed
   have occupied := afterOccupancy_agrees input.occupied edit.outside
-  refine ⟨⟨width,placed⟩,occupied,?_⟩
+  refine ⟨⟨width,placed⟩,?_,occupied,?_⟩
+  · intro enabled
+    simp only [Flow.child,enabled,if_true]
+    exact (input.indexed enabled).after (width.trans input.shape.width.symm) edit.outside
   change Agrees true (if c.places.isSome then afterOccupancy v.cleanup row op true else afterOccupancy v.occupancy row op) row
   split
   · exact afterOccupancy_agrees input.cleanup edit.outside

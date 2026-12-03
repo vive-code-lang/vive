@@ -1,0 +1,72 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Bodies
+import ViveProofs.CoreSyntax.Logical.Capture
+import ViveProofs.Parser.Layout.Origin
+
+/-! Composition of source grouping and logical layout. For a
+    prepared logical header, the captured physical body supplies
+    the tokens and sites passed to frame elaboration. -/
+namespace ViveProofs.CoreSyntax.Logical
+open Vive.Source (Declaration)
+open Vive.Source.Rows (Row Extent indented)
+open Vive.Source.Bodies (Context State)
+open Vive.Surface
+open ViveProofs.Parser
+open CoreSyntax.Header (bind_iff)
+
+def headerAt (ctx : Context) (r : Row) := ctx.headers[r.number]!
+
+def Body (ctx : Context) (s : State) (r : Row) (source : String) (group : Array Declaration) :=
+  let h := headerAt ctx r
+  ∃ exits ts, h.exits s.arithmetic s.qualifier = .ok exits ∧ Layout.Body h ctx.path source (r.number+1) ctx.codes ts ∧
+    Frame.lower ctx.path ctx.file h.declaration ts (some exits) s.blocks.shapes ctx.calls
+      (Layout.groups h s.blocks.framePlaces) s.defaults ctx.tables = .ok group
+
+def Lowered (ctx : Context) (s : State) (text : String) (row : Row) (t : State) (skip : Extent) :=
+  ∃ code stop group, Capture text row code stop ∧ Body ctx s row code group ∧
+    t = s.append group ∧ row.after.advance skip = stop
+
+private theorem apply_body (ctx : Context) (s : State) (r : Row)
+    (ordinary : (headerAt ctx r).declaration.words.head? ≠ some "foreign") (h : indented r = (code,stop)) :
+    ctx.logical r s = .ok (t,skip) ↔ ∃ group, Body ctx s r code group ∧ s.append group = t ∧ r.after.extent stop = skip := by
+  simp only [Body,headerAt] at *
+  simp only [Context.logical,beq_iff_eq,ordinary,if_false,pure_bind,h,bind_iff,Layout.lower_iff,pure,Except.pure,
+    Except.ok.injEq,Prod.mk.injEq]
+  simp
+
+theorem logical_iff (ctx : Context) (loc : File.Authored text row)
+    (ordinary : (headerAt ctx row).declaration.words.head? ≠ some "foreign") :
+    ctx.logical row s = .ok (t,skip) ↔ Lowered ctx s text row t skip := by
+  constructor
+  · intro h
+    obtain ⟨code,stop,e⟩ : ∃ a b, indented row = (a,b) := ⟨_,_,rfl⟩
+    obtain ⟨group,lower,rfl,rfl⟩ := (apply_body ctx s row ordinary e).mp h
+    have span := (indented_iff loc).mp e
+    exact ⟨code,stop,group,span,lower,rfl,File.extent_eq span.bounds.1 span.bounds.2⟩
+  · rintro ⟨code,stop,group,span,lower,rfl,eq⟩
+    refine (apply_body ctx s row ordinary ((indented_iff loc).mpr span)).mpr ⟨_,lower,rfl,?_⟩
+    rw [←eq]
+    cases skip
+    simp [Vive.Source.Rows.Cursor.extent,Vive.Source.Rows.Cursor.advance,Nat.add_sub_cancel_left]
+
+theorem step_iff (ctx : Context) (loc : File.Authored text row)
+    (selected : Vive.Source.Bodies.directive ctx.interfaces row s.blocks.current = some .logical)
+    (ordinary : (headerAt ctx row).declaration.words.head? ≠ some "foreign") :
+    ctx.step row s = .ok (t,skip) ↔ Lowered ctx s text row t skip := by
+  simp only [Context.step,selected]
+  exact logical_iff ctx loc ordinary
+
+/-- A non-inline body starts its mixed scalar scan on the source
+    row following the declaration header. -/
+theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx row).expression.isEmpty) :
+    ∃ raw ts : Array Vive.Surface.Token,
+      Grammar.Lexer.Scan true ctx.path (.atPosition (row.number+1) 1) source.toList (.ok raw.toList) ∧
+      Layout.Prepared ctx.path ctx.codes raw ts ∧ ∃ exits, (headerAt ctx row).exits s.arithmetic s.qualifier = .ok exits ∧
+        Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ts (some exits) s.blocks.shapes ctx.calls
+          (Layout.groups (headerAt ctx row) s.blocks.framePlaces) s.defaults ctx.tables = .ok group := by
+  obtain ⟨exits,ts,decl,⟨raw,input,pre⟩,lower⟩ := b
+  cases input with
+  | physical _ _ scan => exact ⟨_,_,scan,pre,exits,decl,lower⟩
+  | inline no => contradiction
+
+end ViveProofs.CoreSyntax.Logical

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Optimize.Loops.Lanes.Helpers
 
 namespace Vive.Compiler.Package
 open Core
@@ -10,7 +11,7 @@ open Core
 def importPrice (p : CheckedProc) : Option Nat := Id.run do
   if p.decl.cold then return none
   if let some leaf := p.decl.nativeLeaf then
-    return if leaf matches .ambient (.binary .binary32 _) then some 1 else none
+    return (Loops.Lanes.Helpers.ambientOperation? leaf).map fun _ => 1
   let args := p.decl.args.toArray
   let mut folded : Std.HashSet Nat := {}
   let mut price := p.code.size

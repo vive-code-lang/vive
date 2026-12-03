@@ -18,30 +18,44 @@ private inductive Projects : Rule → Rule → Prop where
   | optional : Projects a' a → Projects (.optional a') (.optional a)
   | many : Projects a' a → Projects (.many a') (.many a)
 
-private theorem projects_rule (r : Rule) (active : Bool) (fresh : Symbol.lexical "" ∉ r.symbols) :
-    Projects (if active then mark r else r) r := by
+private theorem projects_rule (r : Rule) (fresh : Symbol.lexical "" ∉ r.symbols) :
+    Projects r r ∧ ∀ d, Projects (annotate r d).1 r := by
   induction r with
   | literal s =>
-    cases active
+    refine ⟨.literal,?_⟩
+    intro d
+    unfold annotate
+    split
     · exact .literal
-    · by_cases eq : s = ">"
-      · subst s; exact .close
-      · simpa [mark,eq] using (Projects.literal (s := s))
+    · split
+      · rename_i closing
+        have same := beq_iff_eq.mp (Bool.and_eq_true_iff.mp closing).1
+        cases same
+        exact .close
+      · exact .literal
   | token k =>
     have ne : k ≠ "" := by rintro rfl; exact fresh (by simp [Rule.symbols])
-    cases active <;> exact .token ne
-  | ref => cases active <;> exact .ref
-  | alt a b ha hb | seq a b ha hb =>
+    exact ⟨.token ne,fun _ => .token ne⟩
+  | ref => exact ⟨.ref,fun _ => .ref⟩
+  | seq a b ha hb =>
     simp [Rule.symbols] at fresh
-    specialize ha fresh.1
-    specialize hb fresh.2
-    cases active <;> first | exact .alt ha hb | exact .seq ha hb
-  | optional a ih | many a ih =>
-    specialize ih fresh
-    cases active <;> first | exact .many ih | exact .optional ih
+    obtain ⟨a',l⟩ := ha fresh.1
+    obtain ⟨b',r⟩ := hb fresh.2
+    exact ⟨.seq a' b',fun d => .seq (l d) (r (annotate a d).2)⟩
+  | alt _ _ ha hb =>
+    simp [Rule.symbols] at fresh
+    obtain ⟨a',l⟩ := ha fresh.1
+    obtain ⟨b',r⟩ := hb fresh.2
+    exact ⟨.alt a' b',fun _ => .alt (l 0) (r 0)⟩
+  | optional _ ih =>
+    obtain ⟨plain,body⟩ := ih fresh
+    exact ⟨.optional plain,fun _ => .optional (body 0)⟩
+  | many _ ih =>
+    obtain ⟨plain,body⟩ := ih fresh
+    exact ⟨.many plain,fun _ => .many (body 0)⟩
 
-private theorem lookup_roles (g : Rules) (n : String) :
-    (rules g).lookup n = (g.lookup n).map fun r => if closes n then mark r else r := by
+theorem lookup_roles (g : Rules) (n : String) :
+    (rules g).lookup n = (g.lookup n).map mark := by
   induction g with
   | nil => rfl
   | cons p ps ih =>
@@ -60,7 +74,7 @@ private theorem projects_ref (closed : Closed g) (h : (rules g).lookup n = some 
   | some r =>
     simp only [eq, Option.map, Option.some.injEq] at h
     subst r'
-    refine ⟨r, rfl, projects_rule r (closes n) ?_⟩
+    refine ⟨r, rfl, (projects_rule r ?_).2 0⟩
     intro impossible
     have allowed : "" ∈ lexicalClasses := closed.bodies (n,r) (closed.lookup_iff.mp eq) _ impossible
     simp [lexicalClasses] at allowed
@@ -103,7 +117,7 @@ private theorem project (closed : Closed g) (pr : Projects r' r)
 theorem project_check (closed : Closed g) (fresh : Symbol.lexical "" ∉ r.symbols)
     (h : check (rules g) (vocabulary v) r xs t) :
     check g v r (xs.map Mark.token) t := by
-  have pr : Projects r r := projects_rule r false fresh
+  have pr : Projects r r := (projects_rule r fresh).1
   cases e : consume (rules g) (vocabulary v) t r xs with
   | none => simp [check, e] at h
   | some rest =>
@@ -131,7 +145,7 @@ private theorem retain (closed : Closed g) (h : Grammar.Derives g v r xs) (pr : 
     | token ne => exact .token (by simpa [vocabulary,ne] using lex)
   | @ref name body xs hit _ ih =>
     cases pr
-    have found : (rules g).lookup name = some (if closes name then mark body else body) := by
+    have found : (rules g).lookup name = some (mark body) := by
       simp [lookup_roles,hit]
     obtain ⟨_,eq,roles⟩ := projects_ref closed found
     cases Option.some.inj (eq.symm.trans hit)

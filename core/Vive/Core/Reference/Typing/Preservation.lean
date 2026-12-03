@@ -32,8 +32,8 @@ theorem Realizes.refused (st : Realizes g f s) (ran : runOp policy s m op = .ok 
     At pool finish the backing cells carry the declared element type. -/
 theorem Realizes.step (forms : RecordForms g.records) (tags : WordTags g.records) (st : Realizes g f s)
     (types : HasOperands g op) (reads : Reads g f op) (store : Backing g s m op)
-    (ran : runOp policy s m op = .ok out) (fresh : Fresh m op := by unfold Fresh; intros; trivial)
-    (mint : Mints g m op out.ok := by unfold Mints; intros; trivial) :
+    (ran : runOp policy s m op = .ok out) (fresh : Fresh m op := by unfold Vive.Core.Reference.Typed.Fresh; intros; trivial)
+    (mint : Mints g m op out.ok := by unfold Vive.Core.Reference.Typed.Mints; intros; trivial) :
     Realizes g (result g f op out.ok) out.slots := by
   cases pass : out.ok
   · exact st.refused ran pass

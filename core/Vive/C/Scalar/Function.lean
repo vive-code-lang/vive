@@ -44,7 +44,7 @@ inductive PointerForm where
   | valueOnly | restricted | ordinary
   deriving DecidableEq
 
-private def variable? (form : PointerForm) : Tokens → Option (Variable × Tokens)
+def variable? (form : PointerForm) : Tokens → Option (Variable × Tokens)
   | .name ty :: rest => do
     let t ← CType.parse? ty
     let (pointer, tail) := match form, rest with
@@ -57,25 +57,27 @@ private def variable? (form : PointerForm) : Tokens → Option (Variable × Toke
     return (⟨t, id, pointer⟩, tail)
   | _ => none
 
-private def parameters (form : PointerForm) : Nat → Tokens → Option (List Variable × Tokens)
+private def parameters {α : Type} (read : Tokens → Option (α × Tokens)) : Nat → Tokens → Option (List α × Tokens)
   | 0, _ => none
   | n+1, ts => do
-    let (param, rest) ← variable? form ts
+    let (param, rest) ← read ts
     match rest with
     | .symbol ")" :: tail => return ([param], tail)
     | .symbol "," :: tail =>
-      let (params, tail) ← parameters form n tail
+      let (params, tail) ← parameters read n tail
       return (param :: params, tail)
     | _ => none
 
 /-- Parse the name and parameters after the storage class. -/
-def functionHead (form : PointerForm) : Tokens → Option (String × List Variable × Tokens)
+def functionHeadWith {α : Type} (read : Tokens → Option (α × Tokens)) : Tokens → Option (String × List α × Tokens)
   | .name id :: .symbol "(" :: rest => do
     guard (Lexer.identifier id)
     if let .name "void" :: .symbol ")" :: tail := rest then return (id, [], tail)
-    let (params, tail) ← parameters form rest.length rest
+    let (params, tail) ← parameters read rest.length rest
     return (id, params, tail)
   | _ => none
+
+def functionHead (form : PointerForm) := functionHeadWith (variable? form)
 
 def boolSignature (form : PointerForm) : Tokens → Option (String × List Variable × Tokens)
   | .name "bool" :: rest => functionHead form rest

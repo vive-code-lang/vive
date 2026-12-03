@@ -36,6 +36,19 @@ theorem Stream.authored (h : Stream text c chars rows stop) (begin_ : Suffix tex
     rw [List.forall_mem_cons]
     exact ⟨File.authored begin_ ⟨rfl,clean,.inr rfl⟩,ih begin_.advance.tail⟩
 
+/-- When the row has a following LF, its successor starts on a
+    Unicode scalar boundary. -/
+theorem Authored.after (h : Authored text r) (lf : r.slice.stopPos.byteIdx < text.utf8ByteSize) :
+    ∃ tail, Suffix text r.after.byte tail := by
+  obtain ⟨rest,start⟩ := h.spelling
+  have after_ : Suffix text r.slice.stopPos.byteIdx rest := by rw [h.width]; exact start.advance
+  cases rest with
+  | nil => rw [after_.empty] at lf; omega
+  | cons c cs =>
+    have newline : c = '\n' := (Unicode.byte_is after_ '\n' (by decide)).mp (h.boundary.atEnd lf)
+    subst c
+    exact ⟨_,after_.tail⟩
+
 theorem Document.index (doc : Document text rows stop) (found : rows[i]? = some r) :
     r.number = i + 1 ∧ Authored text r :=
   ⟨by simpa using doc.trace.index found,Stream.authored doc (Suffix.start text) _ (List.mem_of_getElem? found)⟩

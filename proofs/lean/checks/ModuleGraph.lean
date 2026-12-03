@@ -24,3 +24,11 @@ run_cmd
   unless cycle.endsWith "cyclic module imports are not supported" do throwError "{cycle}"
   let .error absent := ModuleGraph.restore capture (docs.erase "s") | throwError "replayed missing document"
   unless absent.endsWith "missing captured source for util/shared.vive" do throwError "{absent}"
+
+run_cmd
+  let .error missing := Frame.Logical.header "case" none 7 "fn" (qualifier := "pkg_")
+    | throwError "accepted a missing procedure name"
+  unless missing == "case:7:3: S_SYNTAX: expected an operand" do throwError "{missing}"
+  let .error signature := Frame.Logical.signature "case" 4 "" {}
+    | throwError "accepted a missing signature name"
+  unless signature == "case:4:1: S_SIGNATURE: expected a named procedure signature" do throwError "{signature}"

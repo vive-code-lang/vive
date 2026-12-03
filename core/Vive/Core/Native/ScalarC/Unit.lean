@@ -49,7 +49,7 @@ def Group.Image.asImage (g : Group.Image p name symbol u notes extra) {evidence 
   let d := g.root.definition
   have found : p.findProc? name = some g.root.proc := by simpa only [g.requested] using g.root.source
   ⟨g.root.proc,found,⟨d.text,d.worker,d.member,d.parsed,d.named.trans (congrArg Prod.snd g.requested)⟩,
-    rules,g.shifts g.root g.first⟩
+    rules,g.helpers g.root g.first⟩
 
 def UnitImage.linked (g : Group.Image p name symbol u notes) (typed : Typing.WellTyped p name notes) :
     UnitImage p name symbol u :=

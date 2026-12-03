@@ -10,6 +10,7 @@ import Vive.Compiler.Coverage.Native
 import Vive.Compiler.Coverage.Public
 import Vive.Compiler.Coverage.Libraries
 import Vive.Compiler.Coverage.Protocols
+import Vive.Compiler.Coverage.CallPolicy
 
 /-! Each theorem is reported only after its certifier accepts this entry. -/
 namespace Vive.Compiler.Coverage
@@ -20,22 +21,6 @@ open JsonOutput (Value encode object)
 def usage := "vive coverage FILE [PROCEDURE [--waits] | --typing | --entries] [--core-library PROVIDER] [--host-types METADATA]"
 
 open ProofReport
-
-/-- The theorem concerns policy closure on a resolved graph. In particular,
-    an opaque worker's summary is still a premise of this check. -/
-private def callPolicy (graph : Checked) (root : String) (policy : CallPolicy) : Result Value := do
-  unless graph.methods.isEmpty && graph.procs.all (fun q => q.decl.params.isEmpty && !q.decl.isMethod) do
-    return unsupported graph root none "call policy requires a concrete specialization"
-  let r ← graph.callRestrictions [] policy
-  if r.blocked.contains root then
-    let some (d,_,why) ← r.witness graph policy ⟨root,[]⟩
-      | return unsupported graph root none "excluded by the transitive call policy"
-    return unsupported graph d.name why.pc why.reason
-  let kind := if policy == .isolated then "isolation" else "concurrent-call safety"
-  return proved ["Vive.Core.Checked.callPolicy_closed"]
-    [s!"Each reached procedure passes the local {kind} rule, and all its callee sites retain that permission"]
-    ["Resolved checked graph, compiler-issued local exclusions and reachable call sites",
-     "Declared provider effects and independently compiled worker summaries"]
 
 private def typing (graph : Checked) (root : String) (proof : TypeProof graph root) : Value :=
   match proof with
@@ -196,14 +181,15 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       else if concrete then do
         pure [("progress",interaction graph name),("projectedProgress",← projectedProgress graph name)]
       else pure [("progress",unsupported graph name none "select a concrete worker to check its waits")]
+    let packet := Correspondence.Lexical.packetCheck correspondence.catalog graph named name
     let units := products p graph name
     let proofs := [("typing",typing graph name checks.types),("scheduler",schedule),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
       (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
-      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units ++
+      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units named packet ++
       (renderedExport p graph target checks.types units).toList.map ("renderedExport", ·) ++
       (librarySemantics graph target).toList.map ("librarySemantics", ·) ++
-      correspondence.claims graph named target checks ++ protocolReports graph name ++
+      correspondence.claims graph named target checks packet ++ protocolReports graph name ++
       waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
     let label := [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location)]
     if brief then

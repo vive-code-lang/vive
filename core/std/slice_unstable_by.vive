@@ -1,5 +1,6 @@
 import three_way_partition.vive
 import order_policy.vive
+import indexed_sort.vive
 import slice_child_order.vive
 
 places: word
@@ -10,76 +11,17 @@ places policy:ref<P>
 namespace child
 
 private fn sift<P,T> edit child edit policy val base start stop
-  let order
-  at = start
-  parents = stop >> 1
-  next:
-  guard at < parents else done
-  best = at <<% 1
-  best +%= 1
-  other = best +% 1
-  if other < stop
-    chosen_pos = base +% best
-    other_pos = base +% other
-    slice_order_code_at .. chosen_pos other_pos order ?
-    if order == 0
-      best = other
-    drop(order)
-  parent_pos = base +% at
-  chosen_pos = base +% best
-  slice_order_code_at .. parent_pos chosen_pos order ?
-  guard order == 0 else done
-  drop(order)
-  slice.swap child parent_pos chosen_pos ?
-  at = best
-  goto next
-  done:
+  expand IndexedSift(slice_order_code_at, slice.swap)
 
 private fn heap<P,T> edit child edit policy val base end
-  n = end -% base
-  i = n >> 1
-  zero = 0
-  while i
-    i -%= 1
-    sift .. i n ?
-  stop = n
-  while stop > 1
-    stop -%= 1
-    last = base +% stop
-    slice.swap child base last ?
-    sift .. zero stop ?
+  expand IndexedHeap(slice.swap)
 
 arithmetic wrapping
 
 # Full insertion finishes the range. The adaptive probe stops when observed
 # exchanges exceed the allowance earned by scanning the range.
 private fn insertion<P,T> edit child edit policy val base end probing -> complete
-  i, moved = base, 0
-  next:
-  i += 1
-  guard i < end else done
-  j = i
-  insert:
-  guard base < j else next
-  before = j - 1
-  slice_order_code_at .. j before order ?
-  if order == 0
-    drop(order)
-    if probing != 0
-      progress = i - base
-      available = order_repair_credit(progress)?
-      guard moved < available else stopped
-      drop(available)
-      moved += 1
-    slice.swap child j before ?
-    j = before
-    goto insert
-  drop(order)
-  goto next
-  done:
-  return 1
-  stopped:
-  complete = 0
+  expand IndexedInsertion(slice_order_code_at, slice.swap)
 
 # Choose among three original residents without moving any of them.
 private fn pivot<P,T> edit child edit policy val first mid last -> pivot

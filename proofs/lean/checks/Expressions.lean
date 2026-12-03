@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Expressions.Document
+import ViveProofs.Expressions.Views
 
 open Vive.Compiler.Correspondence.Lexical
 open ViveProofs.Expressions
@@ -51,3 +52,36 @@ run_cmd
   let pattern ← IO.ofExcept (Document.certifyFiles bindings "snapshot_value" (form := .vector))
   unless (Program.ofModule pattern.front.checked).execute 1 (some "snapshot_value") [1,6] == some ([],some 6) do
     throwError "lost the saved payload after replacing its source"
+
+  -- An error in the first operand publishes before the overflowing
+  -- second operand can execute. Swapping them produces ordinary refusal.
+  let failures ← Vive.Source.load "../../surface/tests/propagation/program.vive"
+  for (name,v) in [("error_first",some [1,5]),("trap_first",(none : Option Packet))] do
+    let ordered ← IO.ofExcept (Document.certifyFiles failures name (form := .vector))
+    let actual := (Program.ofModule ordered.front.checked).evaluate 2 (some name) [1,4,5]
+    unless actual.map Prod.snd == some v do throwError "incorrect early exit in {name}"
+
+  -- The index and value computations both edit the borrowed bytes.
+  -- Their edits precede the failing store at index two.
+  let bytes ← Vive.Source.load "../../surface/tests/libraries/byte-stores/source.vive"
+  let edited ← IO.ofExcept (Views.certifyFiles bytes "ordered")
+  let args : Borrowed.Actuals := [.view (.bytes ⟨0,1,2⟩),.word 2,.word 0]
+  let mem : Vive.Core.Reference.Memory := {regions := #[ByteArray.mk #[99,8,2,71]]}
+  let some (_,none,final) := (Borrowed.Program.ofModule edited.front.checked).evaluate 2 "ordered" args mem
+    | throwError "expected an out-of-bounds store refusal"
+  unless final.regions[0]!.data == #[99,9,11,71] do throwError "lost or reordered writes before the refused store"
+
+  -- The mutable window starts inside a borrowed subregion.
+  let slice ← IO.ofExcept (Views.certifyFiles bytes "window")
+  let args : Borrowed.Actuals := [.view (.bytes ⟨0,1,2⟩),.word 1,.word 2,.word 0,.word 7]
+  let some (_,some [7],final) := (Borrowed.Program.ofModule slice.front.checked).evaluate 2 "window" args mem
+    | throwError "expected a successful store inside the slice"
+  unless final.regions[0]!.data == #[99,8,7,71] do throwError "incorrect nested byte offset"
+
+  -- The imported callee checks the first word of the projected
+  -- interval. The generated frame restores the borrowed parent.
+  let words ← Vive.Source.load "../../surface/tests/libraries/word-spans/module-dag/right.vive"
+  let slice ← IO.ofExcept (Views.certifyFiles words "small")
+  let args : Borrowed.Actuals := [.view (.words #[256,23].toSubarray),.word 1,.word 2]
+  let some (_,some [23],_) := (Borrowed.Program.ofModule slice.front.checked).evaluate 2 "small" args {}
+    | throwError "incorrect projection into the imported callee"

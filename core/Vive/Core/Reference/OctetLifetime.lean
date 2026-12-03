@@ -1,0 +1,47 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.OctetLifetime.Check
+import Vive.Core.Reference.OctetLifetime.Lifetime
+import Vive.Core.Reference.OctetLifetime.Serial
+import Vive.Core.Reference.OctetLifetime.Schedule
+
+/-!
+# Temporary byte storage in Reference execution
+
+VC-005 permits a buffer, a shared buffer reference, or an octet slice to
+supply an ordinary byte argument. Core materializes a fresh whole region
+with `lendOctets`, prepares windows for the callee, and inserts returns
+at the last uses. `OctetLifetime.certify` checks the actual instruction
+graph. Each edge carries precisely the outstanding loans after the
+instruction. A live loan retains its descriptor and its source slot.
+Calls and worker starts can transfer the descriptor to several formals.
+
+`Covers.prefix` reasons about a serial provider execution up to any
+instruction. `Covers.ordinary` and `Covers.unwind` apply to every finite
+successful hosted schedule. The entry supplies typed arguments and a
+packed region store. All vacancy indices are in range and the last
+region, when present, is occupied. A store with no vacancies satisfies
+this condition. The typed provider contract supplies the published
+descriptors and permits writes within their mutable ranges.
+
+`Inventory.accounts` counts a credit at the exact region and extent
+held by each live lease. It includes reservations in suspended callers
+and concurrent workers. `Session.live` recovers the original materialized
+bytes for the source still present in its slot, and the current whole
+region of the same length. `Session.prepared` gives the physical region
+and bounds at a selected call. `Session.retiring` identifies the lease
+consumed by a selected return. `Recovered.shared` preserves the parent
+value. `Recovered.exclusive` publishes all current bytes in order with
+the original capacity and length. `Reclaimed.contents` proves the
+occupied bytes of every other region survive, including when out-of-order
+returns require trimming several vacant trailing regions.
+
+Both ordinary exits restore the input descriptors, occupied extents,
+region count and exact vacancy positions. `Covers.provider` and
+`Running.restored` state this for the serial and hosted machines.
+`Running.noEscape` shows that a region held by a temporary loan at
+any worker during a run is absent after an ordinary root exit. Expiry
+here means the absence of storage at that cut. The allocator can reuse
+a region index on a later issuance. A mutable loan can change the
+bytes of its source. The separate byte-permission proof bounds which
+edits a caller may make.
+-/

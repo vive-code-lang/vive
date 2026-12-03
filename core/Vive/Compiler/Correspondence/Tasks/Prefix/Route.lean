@@ -59,4 +59,7 @@ structure Reached (q : CheckedProc) (pc : Nat) (row : Homes) where
   tests : List Test
   route : Route q exit pc row tests
 
+theorem Route.width {call : Exit} (path : Route proc call pc homes tests) : call.row.size = homes.size := by
+  induction path <;> simp_all
+
 end Vive.Compiler.Correspondence.Tasks.Prefix

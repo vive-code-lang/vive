@@ -1,0 +1,60 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Execution
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Evaluator
+import Vive.Compiler.Correspondence.Lexical.Validator
+
+/-! Certify a family of stateful source definitions against the selected
+    graph. The result exposes both execution directions for every
+    supplied word and view, initial memory and provider policy. -/
+namespace Vive.Compiler.Correspondence.Lexical.Borrowed
+open Core Core.Reference
+
+private def member (b : Family) (verify : Verifier b.program) (key : String) : Result (Member b key) := do
+  let (⟨d,src⟩,hints) ← verify.read key
+  let ⟨q,sym,internal⟩ ← Verifier.worker b.graph (b.symbol key)
+  let checked ← validate (← hints q) d.decl q (b.imports d)
+  if listed : key ∈ b.members then return ⟨listed,d,src,q,sym,internal,checked.down⟩
+  throw s!"unknown family member '{key}'"
+
+structure Certificate (program : Program) (graph : Checked) (name target : String) where
+  symbol : String → String
+  members : List String
+  entry : Member ⟨program,graph,symbol,members⟩ name
+  selected : graph.findProc? target = some entry.proc
+  closed : Family.Closed ⟨program,graph,symbol,members⟩
+
+def verify {program : Program} (reader : Verifier program) (graph : Checked) (symbol : String → String)
+    (name target : String) : Result (Certificate program graph name target) := do
+  let tail := reader.tail graph symbol name
+  let names := name :: tail
+  let b := Family.mk program graph symbol names
+  let ⟨first,closed⟩ ← Verifier.group (member b reader) name tail
+  if mapped : symbol name = target then
+    return ⟨symbol,names,first,mapped ▸ Verifier.selected first.selected,closed⟩
+  throw s!"expected '{target}' to implement '{name}'"
+
+namespace Certificate
+variable (c : Certificate p g name target)
+
+theorem emits_iff : p.produces name xs mem val final ↔ emits g c.entry.proc policy xs mem val final :=
+  c.entry.emits_iff c.closed
+
+theorem evaluate_iff : (∃ n log, p.evaluate n name xs mem = some (log,val,final)) ↔ emits g c.entry.proc policy xs mem val final := by
+  rw [←Program.evaluate_iff]; exact c.emits_iff
+
+theorem forward (h : p.produces name xs mem v final) :
+    ∃ slots, Provider.Execution g policy oracle (start c.entry.proc xs (resultWidth c.entry.proc)) [] mem host
+      (.returned v.isSome slots) final host ∧ output c.entry.profile xs v slots := by
+  rw [c.entry.valid.abi.width]
+  exact c.entry.forward (state := host) c.closed h
+
+theorem backward (align : aligned c.entry.proc xs)
+    (run : Provider.Execution g policy oracle (start c.entry.proc xs (resultWidth c.entry.proc)) [] mem host stop final z) :
+    ∃ v slots, p.produces name xs mem v final ∧ z = host ∧ stop = .returned v.isSome slots ∧
+      output c.entry.profile xs v slots := by
+  rw [c.entry.valid.abi.width] at run
+  exact c.entry.backward c.closed align run
+
+end Certificate
+
+end Vive.Compiler.Correspondence.Lexical.Borrowed

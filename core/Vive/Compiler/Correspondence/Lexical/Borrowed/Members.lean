@@ -1,0 +1,101 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Prepared
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Effects
+
+/-! A call family relates the logical inputs of each declaration to a
+    selected worker. Its interface includes the ordered word and view
+    formals, preserved loan descriptors and the complete result shape. -/
+namespace Vive.Compiler.Correspondence.Lexical.Borrowed
+open Core Core.Reference Region.Reference
+
+structure Family where
+  program : Program
+  graph : Checked
+  symbol : String → String
+  members : List String
+
+def Family.routes (b : Family) : Routes.Table := Routes.fromGraph b.graph (b.members.map b.symbol)
+
+def Definition.profile (d : Definition) (b : Family) (key : String) : Profile :=
+  let name := b.symbol key
+  ⟨name,d.decl.params.length,d.decl.params,d.decl.body.result,b.routes,Routes.admits b.graph name⟩
+
+def Family.imports (f : Family) (d : Definition) : Imports
+  | .procedure n _ => do
+    let key ← d.resolve n
+    if key ∈ f.members then return (← f.program key).profile f key
+    none
+  | .access .. => none
+
+structure Member (b : Family) (key : String) where
+  listed : key ∈ b.members
+  defn : Definition
+  body : b.program key = some defn
+  proc : CheckedProc
+  selected : Machine.findProc b.graph (b.symbol key) = .ok proc
+  internal : proc.decl.nativeLeaf = none
+  valid : Verified defn.decl proc (b.imports defn)
+
+abbrev Member.profile (m : Member b key) := m.defn.profile b key
+def Family.Closed (b : Family) := ∀ key ∈ b.members, Nonempty (Member b key)
+
+theorem Family.Closed.imported {b : Family} (ok : b.Closed) (h : b.imports d req = some sig) :
+    ∃ n ls key, req = .procedure n ls ∧ d.resolve n = some key ∧ ∃ m : Member b key, m.profile = sig := by
+  cases req with
+  | access => cases h
+  | procedure n ls =>
+    cases r : d.resolve n <;> simp [Family.imports,r] at h
+    rename_i key
+    obtain ⟨m⟩ := ok key h.1
+    refine ⟨n,ls,key,rfl,r,m,?_⟩
+    simpa [m.body] using h.2
+
+def Member.frame (m : Member b key) (args : Actuals) := start m.proc args m.profile.result.width
+
+def output (sig : Profile) (args : Actuals) (value : Option Packet) (slots : Slots) :=
+  published sig.arity sig.result value slots ∧ returned args slots
+
+def Member.correct (m : Member b key) (xs : Actuals) (world : World σ) (stop : Machine.Stop) (next : World σ) :=
+  ∃ value slots, b.program.produces key xs world.1 value next.1 ∧ next.2 = world.2 ∧
+    stop = .returned value.isSome slots ∧ output m.profile xs value slots
+
+def Family.correct (b : Family) : Contract σ :=
+  fun f mem a stop next z => ∀ {key} (m : Member b key) xs, (m.profile.params.read xs).isSome →
+    f = m.frame xs → m.correct xs (mem,a) stop (next,z)
+
+theorem Member.invoked {b : Family} (m : Member b key) (h : entails calls b.correct)
+    (xs_ : (m.profile.params.read xs).isSome)
+    (ran : Invoked b.graph oracle calls (b.symbol key) (callArgs xs m.profile.result.width) a stop z) :
+    m.correct xs a stop z := by
+  cases ran with
+  | internal found _ r => cases Except.ok.inj (found.symm.trans m.selected); exact h r m xs xs_ rfl
+  | external found foreign _ => cases Except.ok.inj (found.symm.trans m.selected); simp [m.internal] at foreign
+
+def Member.realizes (m : Member b key) (c : Contract σ) (xs : Actuals) (a : World σ) (v : Option Packet) (z : World σ) :=
+  ∃ slots, c (m.frame xs) a.1 a.2 (.returned v.isSome slots) z.1 z.2 ∧ output m.profile xs v slots
+
+def Family.offers (b : Family) (calls : Contract σ) (r : Behavior) :=
+  ∀ {key} (m : Member b key) {xs mem v final host}, r key xs mem v final →
+    m.realizes calls xs (mem,host) v (final,host)
+
+theorem Member.reply {b : Family} (m : Member b key) (res : d.resolve n = some key)
+    (got : m.profile.params.provide env (.procedure n ls) words = some args) :
+    b.program.reply r d env ⟨.procedure n ls,words,value⟩ mem final ↔ r key args mem value final := by
+  change m.defn.decl.params.supply env ls words = some args at got
+  simp [Program.reply,res,m.body,got]
+
+def keepHost (reply : Region.Meaning Event Memory) : Responses σ := fun e a z => reply e a.1 z.1 ∧ z.2 = a.2
+
+theorem trace_host {r : Region.Meaning Event Memory} (tr : Region.Trace (keepHost r) a log b) :
+    Region.Trace r a.1 log b.1 ∧ b.2 = a.2 := by
+  induction tr with
+  | nil => exact ⟨.nil,rfl⟩
+  | cons h _ ih => exact ⟨.cons h.1 ih.1,ih.2.trans h.2⟩
+
+theorem supplyHost {r : Region.Meaning Event Memory} (tr : Region.Trace r a log b) :
+    Region.Trace (keepHost r) (a,h) log (b,h) := by
+  induction tr with
+  | nil => exact .nil
+  | cons h _ ih => apply Region.Trace.cons _ ih; exact ⟨h,rfl⟩
+
+end Vive.Compiler.Correspondence.Lexical.Borrowed

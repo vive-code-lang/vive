@@ -90,14 +90,6 @@ theorem CallFrame.refusal_iff (cs : CallFrame) :
       f.name ∈ cs.signature.failureResults.map (·.name) ∧ cs.transfer f = t := by
   simp only [CallFrame.refused, List.mem_map, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true', List.contains_iff_mem, and_assoc]
 
-private def publish (site : Site) (src dst : String) : Read Unit := do
-  if src = dst then return
-  let ty ← typeOf src
-  if ty == some "word" || (ty == some "bool" && (← typeOf dst) == some "word") then
-    discard <| put site (some dst) src
-    effect site "clear" [src]
-  else effect site "move" [src, dst]
-
 private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) : Read Unit := do
   let site := t.toSite
   let call := fun route => effect site "call" (t.text :: cs.row) route
@@ -109,7 +101,7 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) : Read Unit :=
   for tr in cs.refused do
     match tr with
     | .release p => effect site "drop" [p]
-    | .publish p dst => publish site p dst
+    | .publish p dst => publishValue site p dst
   decline site
   mark site ready
 
@@ -122,13 +114,9 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) : Read (List Strin
     return dst
   if let some destinations := cs.destinations then
     let dst := destinations.map Prod.snd
-    for (src, target) in saved.zip dst do publish site src target
+    for (src, target) in saved.zip dst do publishValue site src target
     return dst
-  if let [src] := saved then
-    if (← typeOf src) == some "word" then
-      let result ← temporary
-      publish site src result
-      return [result]
+  if let [src] := saved then return [← scalarResult site src]
   return saved
 
 def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination)) : Read (List String) := do

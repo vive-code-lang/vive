@@ -13,7 +13,7 @@ section
 variable {resources : Resources}
 
 def Instantiated (p : Checked) (root : String) (notes : Notes) : Prop :=
-  ∀ {q pc name ts xs ws y z}, Reached p root notes q pc →
+  ∀ {q pc name ts xs ws y z}, Visited p root notes q pc →
     q.code[pc]? = some (.step (.call name ts xs ws) y z) → ts = []
 
 def Preservation [Resources] (p : Checked) (root : String) (notes : Notes) : Prop :=
@@ -49,7 +49,7 @@ theorem local_operands (typed : WellTyped p root n) (reachable : Reached p root 
   | step types reads => exact ⟨types, reads⟩
 
 theorem Active.enter (typed : WellTyped p root n) (reach : Reached p root n q 0) (input : Inputs p.records q.decl args)
-    (literals : Literals q.decl := by unfold Literals; intros; trivial) :
+    (literals : Literals q.decl := by unfold Vive.Core.Reference.Typed.Literals; intros; trivial) :
     Active p root n policy q (entrySlots q args) 0 (entrySlots q args) :=
   ⟨Position.enter typed reach,
     (initial (typed.atProc q (reachable_typed typed reach).1).1.1 input literals).weaken (begins typed reach).1⟩
@@ -113,7 +113,7 @@ theorem Active.arguments (h : Active p root n policy q input pc s) (typed : Well
     (prep : prepareCall s xs ws = .ok (some (values, parents)))
     (lookup : p.procs.find? (·.decl.name == name) = some target) :
     Inputs p.records target.decl values := by
-  cases concrete h.position.reached fetch
+  cases concrete h.position.toVisited fetch
   obtain ⟨callee, app, reads⟩ := application typed h.position.reached fetch lookup
   exact h.physical.arguments app callee reads prep
 
@@ -128,7 +128,7 @@ theorem Active.call (h : Active p root n policy q input pc s) (typed : WellTyped
         Provider.Invariant.Exit (@Active r p root n policy) target (entrySlots target values) ok result →
         @Active r p root n policy q input (if ok then y else z)
           (restoreArgs (moveArgs s xs) xs (restoreParents parents result)) := by
-  cases concrete h.position.reached fetch
+  cases concrete h.position.toVisited fetch
   obtain ⟨pos, cont⟩ := (simulation typed dispatch).call h.position fetch prep lookup ordinary
   refine ⟨.enter typed pos.reached (h.arguments typed concrete fetch prep lookup) literals, ?_⟩
   rintro r ext ok slots ⟨pc, done, ret⟩
@@ -146,7 +146,7 @@ theorem Active.foreign {result : Slots} (h : Active p root n policy q input pc s
     (slots : Parameters p.records target.decl (target.decl.liveOnExit ok) result) :
     Active p root n policy q input (if ok then y else z)
       (restoreArgs (moveArgs s xs) xs (restoreParents parents result)) := by
-  cases concrete h.position.reached fetch
+  cases concrete h.position.toVisited fetch
   have valid := leaf_promised typed (List.mem_of_find?_eq_some lookup) leaf promise
   exact ⟨(simulation typed dispatch).foreign h.position fetch prep lookup leaf promise,
     restore typed h fetch prep lookup valid slots⟩

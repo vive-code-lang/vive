@@ -13,7 +13,7 @@ inductive Meaning where
   | counted (positions : Counted.Positions) (plan : Counted.Plan)
 
 def Meaning.Read (c : Expression.Source) (decls : List Record) : Meaning → Prop
-  | .body procedure => Body.read c decls = .ok procedure
+  | .body procedure => ∃ mode, Body.read c decls mode = .ok procedure
   | .counted positions plan => Counted.read c decls positions = .ok plan
 
 def Meaning.Conforms (meaning : Meaning) (env : Tape) (point : Observation) : Prop :=
@@ -42,13 +42,16 @@ private def fallback (c : Expression.Source) (q : CheckedProc) (why : String) :
     return .counted cycle
 
 def certify (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) : Result (Certificate c q scope) :=
-  match Body.certify c q scope with
+  match Body.certifyAt c q scope .expanded with
   | .ok cert => .ok (.body cert)
-  | .error e => fallback c q e scope
+  | .error e =>
+    match fallback c q e scope with
+    | .ok cert => .ok cert
+    | .error why => (Body.phases c q scope why).map .body
 
 theorem Certificate.read (cert : Certificate c q scope) : cert.meaning.Read c scope.records := by
   cases cert with
-  | body direct => exact direct.parsed
+  | body direct => exact ⟨_,direct.parsed⟩
   | counted loop => exact loop.parsed
 
 variable {policy : RunPolicy}

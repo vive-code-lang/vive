@@ -117,6 +117,19 @@ Select the `float_int` standard module for checked binary64 conversions to unsig
 
 Use ambient arithmetic when a native caller observes the rounding mode, exception flags or subnormal controls. Both precisions support typed addition, subtraction, multiplication and division. Narrowing and widening casts observe the active environment. Existing exception flags stay set, and multiplying zero by infinity can trap when the host unmasks invalid operations. Grant the declaring module with `--trust-foreign-module` on export. [Binary32](ambient_f32.vive) · [Binary64](ambient_f64.vive) · [Executable host checks](../tests/integration/ambient_f32/check.py)
 
+In a logical frame, `with ambient` applies these native operations to infix `+`, `-`, `*`, `/` and all six comparisons on concrete `f32` or `f64` values. Grant the file containing the block. Each operator lowers to a separate private leaf in source expression order. Compile with contraction disabled when separate rounding matters.
+
+```vive
+fn lower_bound(x scale offset floor:f64) -> value:f64
+  with ambient
+    y = offset + scale * x
+    if y < floor
+      return floor
+    return y
+```
+
+Nested control flow inherits the block's mode. Called procedures, including locally declared functions, use their own mode. Conversions, explicit `fp.*` instructions and integer operators keep their usual semantics. A reachable ordinary floating arithmetic operation can still require the default environment at the native entry.
+
 | Conversion | Behavior |
 | --- | --- |
 | Checked signed truncation | Returns a sign-extended word. |

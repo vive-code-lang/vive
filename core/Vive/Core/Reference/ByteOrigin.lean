@@ -1,0 +1,47 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.ByteOrigin.Check
+import Vive.Core.Reference.ByteOrigin.Reads
+import Vive.Core.Reference.ByteOrigin.Serial
+
+/-!
+# Byte descriptors at their actual uses
+
+`ByteOrigin.certify` checks a source for every byte descriptor in a
+read or transfer operand of the lowered graph. `Contains` follows
+record fields, alternatives, references, initialized elements of
+buffers and slices, occupied indexed cells and compaction contents.
+`Within` specifies one region and a subinterval. The analysis tracks
+argument positions, literal data, local octet loans and unresolved
+positions. It checks the proposed propagation at every instruction
+and worker continuation. Ending a loan marks its aliases unresolved
+until their slots are cleared or replaced. A selected read must have
+a resolved origin, including when the allocator reuses a region
+number. `Position.origin` recovers the physical enclosing descriptor.
+
+The initial `Backing` condition covers every incoming descriptor,
+including nested values and the graph's byte literals. The initial
+vacancy set is in range, with an occupied last region when nonempty.
+`Plan.prefix` and `Plan.reads` assume typed inputs and a serial provider
+satisfying `Replies`. `Replies.contract` derives it from direct typed
+provider contracts. `Plan.ordinary` and `Plan.unwind` use the hosted
+runner and its typed respondent. The region claims of a suspended
+caller remain available to its callee. Workers inherit their parent's
+claims and track their own issuances independently.
+
+`Reads` guarantees the region of a descriptor in a selected operand
+is occupied and its start plus length fits. `Reads.load` and
+`Reads.store` give the exact effect and address of every lane of a
+fitting byte field. `Reads.textEq` covers both text arguments of a host
+comparison. `Snapshot.prepared` covers the actual arguments after
+window preflight. `Reads.objectView` scales the element count by the
+layout size at creation of an object view.
+
+`Plan.provider` and `Snapshot.restored` recover a `Returned` relation
+on either ordinary exit. `Returned.source` identifies literal backing
+or an enclosing descriptor in the actual input. `Returned.declared`
+relates a declared loan to its original position or an incoming
+argument associated with one of its named sources. For an initially
+vacant result, `Returned.linked` follows already borrowed parameters
+to their named sources when their incoming intervals satisfy the
+declared relation. `Returned.backed` recovers physical validity.
+-/

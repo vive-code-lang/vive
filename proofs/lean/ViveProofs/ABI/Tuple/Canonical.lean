@@ -24,15 +24,14 @@ def transport (v : UInt64) : Int := v.toNat
 def Canonical (shape : ValueABI.Shape) (style : Bool) (dst : Destinations) (caller : Store) (actual : TupleResult) :=
   ∃ value raw, Encoding shape value raw ∧ Delivered style dst (raw.map transport) caller actual
 
-private theorem sameWords (enc : ValueABI.Results.Encoded shape slots n)
-    (copy : Represents n shape.width ((List.range (n+shape.width)).map fun i => slots[i]!) sent) :
-    ∃ value raw, Encoding shape value raw ∧ raw.map transport = sent := by
-  obtain ⟨value,raw,h,cells⟩ := enc
-  refine ⟨value,raw,h,?_⟩
-  apply List.ext_getElem (by simp [h.size,copy.1])
+theorem transport_eq {slots : Slots} {raw : List UInt64} (len : raw.length = k)
+    (cells : ∀ (i : Nat) v, raw[i]? = some v → slots[n+i]? = some (some (.word v)))
+    (copy : Represents n k ((List.range (n+k)).map fun i => slots[i]!) sent) :
+    raw.map transport = sent := by
+  apply List.ext_getElem (by simp [len,copy.1])
   intro i hi hr
   have inside : i < raw.length := by simpa using hi
-  have bounds : i < shape.width := by simpa [h.size] using inside
+  have bounds : i < k := by simpa [len] using inside
   have original := cells i raw[i] (List.getElem?_eq_getElem inside)
   obtain ⟨room,atSlot⟩ := Array.getElem?_eq_some_iff.mp original
   obtain ⟨v,stored,read⟩ := copy.2 i bounds
@@ -53,7 +52,8 @@ theorem canonical_receipt (proof : ValueABI.Results.OnSuccess source q n shape w
     · cases written
     · rw [width] at written
       obtain ⟨words,matched,transferred⟩ := written
-      obtain ⟨v,raw,h,e⟩ := sameWords (proof ran) matched
+      obtain ⟨v,raw,h,cells⟩ := proof ran
+      have e := transport_eq h.size cells matched
       exact ⟨v,raw,h,e ▸ transferred⟩
 
 theorem direct_encoding (c : Call sig graph root style action)

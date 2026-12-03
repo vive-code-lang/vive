@@ -1,0 +1,133 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Plans
+
+/-! Runtime selection expressed over the actual procedures and installed
+    objects. The planning metadata can be recovered from this graph. -/
+namespace ViveProofs.Packages.Runtime
+open Vive.Core Vive.Compiler.Package
+open Layout (Names Links)
+
+def Dependency (g : Checked) (q : CheckedProc) (n : String) :=
+  (q.callSites.isOk ∧ ∃ ts, q.Invokes n ts) ∨
+    ∃ edit, (Std.HashMap.ofList g.residentEdits)[q.decl.name]? = some edit ∧ edit.target = n
+
+def Calls (g : Checked) (n k : String) := ∃ q ∈ g.procs, q.decl.name = n ∧ Dependency g q k
+
+def Supplies (closed : Bool) (q : CheckedProc) :=
+  (∃ w, q.decl.nativeLeaf = some (.linked w) ∧ w.banks) ∨
+  (closed = false ∧ ∃ s ∈ q.decl.slots, s.ty = .owner) ∨
+  (∃ op yes no, IR.Instruction.step op yes no ∈ q.code.toList ∧ BankEffects.needsBank q.decl.args.length false false op)
+
+private def stores (arity : Nat) : Instr → Bool
+  | .step op .. => BankEffects.needsBank arity false false op
+  | _ => false
+
+private theorem operation (a : Nat) (xs : List Instr) :
+    xs.any (stores a) ↔ ∃ op yes no, IR.Instruction.step op yes no ∈ xs ∧ BankEffects.needsBank a false false op := by
+  rw [List.any_eq_true]
+  constructor
+  · rintro ⟨ins,m,active⟩
+    cases ins <;> try contradiction
+    exact ⟨_,_,_,m,active⟩
+  · rintro ⟨op,y,n,m,active⟩
+    exact ⟨_,m,active⟩
+
+theorem supplies (closed : Bool) (q : CheckedProc) : saves closed q ↔ Supplies closed q := by
+  unfold saves Supplies
+  have used : q.code.any (stores q.decl.args.length) ↔ ∃ op y n,
+      IR.Instruction.step op y n ∈ q.code.toList ∧ BankEffects.needsBank q.decl.args.length false false op := by
+    rw [←Array.any_toList,operation]
+  rw [←used]
+  cases q.decl.nativeLeaf with
+  | none => simp [stores]; rfl
+  | some leaf => cases leaf <;> simp [stores,or_assoc] <;> rfl
+
+def Saves (g : Checked) (closed : Bool) (n : String) := ∃ q ∈ g.procs, q.decl.name = n ∧ Supplies closed q
+
+def External (w : Workers) (objects : Links) (n : String) :=
+  objects.isEmpty = false ∧ Objects.Reference w.byName (.ofList w.index.definitions) objects n
+
+def Observes (w : Workers) (objects : Links) (closed : Bool) :=
+  BankRoots.Component (Saves w.graph closed) (fun n => Environment.Requires w.graph n 0) (External w objects) (Calls w.graph)
+
+theorem dependency (w : Workers) (q : CheckedProc) (n : String) : n ∈ Layout.deps w q ↔ Dependency w.graph q n := by
+  simp [Layout.deps,dependencies,Dependency,Environment.calls_iff]
+
+theorem child (h : Layout.Derived l p es trust summary objects archive closed selection) :
+    Contents.Child l o copies root n k ↔ ¬Contents.Cut l copies root n ∧ Dependency l.workers.graph (Contents.localBody l o n) k := by
+  rw [Contents.Child,h.deps,dependency]
+
+private theorem defined (h : Environment.Requires g n bit) : ∃ q ∈ g.procs, q.decl.name = n := by
+  cases h with
+  | own origin =>
+    obtain ⟨q,hit,_⟩ := origin
+    exact ⟨q,List.mem_reverse.mp (List.mem_of_find?_eq_some hit),by simpa using List.find?_some hit⟩
+  | call via _ =>
+    obtain ⟨q,m,eq,_⟩ := via
+    exact ⟨q,m,eq⟩
+
+variable {w : Workers} {closed : Bool} {n k : String}
+
+theorem saves_iff : BankRoots.Saves (Layout.describeNodes w closed true) n ↔ Saves w.graph closed n := by
+  unfold BankRoots.Saves Saves Layout.describeNodes
+  constructor
+  · rintro ⟨node,m,save⟩
+    obtain ⟨q,hit,eq⟩ := List.mem_map.mp m
+    cases eq
+    exact ⟨q,hit,rfl,(supplies _ _).mp save⟩
+  · rintro ⟨q,hit,rfl,save⟩
+    exact ⟨_,List.mem_map.mpr ⟨q,hit,rfl⟩,(supplies _ _).mpr save⟩
+
+theorem calls_iff : BankRoots.Calls (Layout.describeNodes w closed only) n k ↔ Calls w.graph n k := by
+  constructor
+  · rintro ⟨node,m,site⟩
+    obtain ⟨q,hit,eq⟩ := List.mem_map.mp m
+    cases eq
+    exact ⟨q,hit,rfl,(dependency _ _ _).mp site⟩
+  · rintro ⟨q,hit,rfl,site⟩
+    exact ⟨_,List.mem_map.mpr ⟨q,hit,rfl⟩,(dependency _ _ _).mpr site⟩
+
+theorem carries_iff : BankRoots.Carries (Layout.describeNodes w closed only) n ↔ Environment.Requires w.graph n 0 := by
+  constructor
+  · rintro ⟨node,m,carry⟩
+    obtain ⟨q,hit,eq⟩ := List.mem_map.mp m
+    cases eq
+    exact (Environment.environment_iff _ _ _).mp carry
+  · intro requires
+    obtain ⟨q,hit,rfl⟩ := defined requires
+    exact ⟨_,List.mem_map.mpr ⟨q,hit,rfl⟩,(Environment.environment_iff _ _ _).mpr requires⟩
+
+theorem component : BankRoots.Observed (Layout.describeNodes w closed true) (BankRoots.sources w objects) n ↔
+    Observes w objects closed n :=
+  BankRoots.Component.congr (fun _ => saves_iff) (fun _ => carries_iff)
+    (fun _ => Objects.nativeReferences_exact) (fun _ _ => calls_iff)
+
+variable {l : Placement} {out : LinkPlan} {exports : List Export} {archive : Names} {objects : Links}
+  (h : Plans.Certificate p exports trusted o objects archive closed none out l ws hs)
+include h
+
+theorem banks : n ∈ out.bankRoots ↔ hostOnly closed exports archive ∧ Observes l.workers objects closed n := by
+  rw [h.banks,BankRoots.Required,h.units.nodes,h.layout.nodes]
+  cases hostOnly closed exports archive <;> simp [component]
+
+def Required (w : Workers) (objects : Links) (closed standalone : Bool) (n : String) :=
+  ((standalone = false ∨ Observes w objects closed n) ∧ Environment.Requires w.graph n 0) ∨ Environment.Requires w.graph n 3
+
+theorem requires : Plans.Runtime l.workers.graph (hostOnly closed exports archive) out.bankRoots n ↔
+    Required l.workers objects closed (hostOnly closed exports archive) n := by
+  unfold Plans.Runtime Required
+  rw [banks h]
+  cases hostOnly closed exports archive <;> simp
+
+theorem worker (m : r ∈ out.units) (notHost : r.host = false) :
+    r.runtime ↔ Required l.workers objects closed (hostOnly closed exports archive) r.symbol :=
+  (h.native m notHost).2.2.1.trans (requires h)
+
+theorem host (m : r ∈ out.units) (exported : r.host) :
+    ∃ e ∈ exports, e.host ∧ r.symbol = e.symbol ∧
+      (r.runtime ↔ Required l.workers objects closed (hostOnly closed exports archive) (HostRecipe.root l e) ∨
+        HostRecipe.owner l e) := by
+  obtain ⟨e,entry,used,_,_,unit⟩ := h.external m exported
+  exact ⟨e,entry.1,entry.2.1,unit.symbol,by rw [used,requires h]⟩
+
+end ViveProofs.Packages.Runtime

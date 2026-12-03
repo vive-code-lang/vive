@@ -39,8 +39,20 @@ private def declarators (ty : CType) (scope : Scope) (types : List CType) :
     | _ => none
   | _, _ => none
 
+/-- The immutable aggregate is represented by its entire 128-bit value.
+    Subsequent field projections extract their bits from this snapshot. -/
+private def productLocal (scope : Scope) (types : List CType) (ts : Tokens) :
+    Option (Scope × List CType × List Action × Tokens) := do
+  let .name id :: .symbol "=" :: .name "vv_word_product" :: .symbol "(" :: rest := ts | none
+  guard (Lexer.identifier id && !scope.contains id)
+  let scope := {scope with names := scope.names ++ [id], product := some id}
+  let (x,.symbol "," :: tail) ← expression scope rest | none
+  let (y,.symbol ")" :: .symbol ";" :: ts) ← expression scope tail | none
+  return (scope,types ++ [.uwide],[.initializeConst types.length (WordProduct.full x y)],ts)
+
 private def constants (scope : Scope) (types : List CType) :
     Tokens → Option (Scope × List CType × List Action × Tokens)
+  | .name "const" :: .name "vv_product_words" :: ts => productLocal scope types ts
   | .name "const" :: .name t :: ts => do
     declarators (← CType.parse? t) scope types ts.length ts
   | ts => some (scope,types,[],ts)
