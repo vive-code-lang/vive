@@ -221,40 +221,41 @@ def Group.targets (sources : List Proc) (groups : List Group) :=
 def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
     (pairs : PairTargets) (bound : List String) (d : Proc) :
     Result Group := do
+  let header := fun reason : String => s!"{d.location}: {reason}"
   let cs := children d
   let ordinary := d.args.drop cs.length
   if ordinary.any (fun s => (element? s.ty).isSome) || d.locals.any (fun s => (element? s.ty).isSome) then
-    throw "exclusive children must be leading borrowed parameters"
+    throw (header "exclusive children must be leading borrowed parameters")
   for c in cs do
     unless c.live && d.yes.contains c.name && d.no.contains c.name && c.origins.isNone do
-      throw s!"exclusive child '{c.name}' must stay in its parameter on both exits"
+      throw (header s!"exclusive child '{c.name}' must stay in its parameter on both exits")
   let rewrite := fun spans => d.body.mapM fun l => (lowerLine records scope ids edits n d spans l).mapError fun e => s!"{l.location}: {e}"
   if cs.isEmpty then return ⟨{d with body := ← rewrite []}, []⟩
-  if d.nativeLeaf.isSome then throw "an exclusive child requires a checked callee"
-  let some t := element? cs.head!.ty | throw "expected an exclusive child"
+  if d.nativeLeaf.isSome then throw (header "an exclusive child requires a checked callee")
+  let some t := element? cs.head!.ty | throw (header "expected an exclusive child")
   let spans : List Child ← (match cs with
     | [child] => pure [⟨child.name,n.first,n.count,t⟩]
     | [left,right] => do
-      unless element? right.ty == some t do throw "the children of one split must have the same element type"
+      unless element? right.ty == some t do throw (header "the children of one split must have the same element type")
       pure [⟨left.name,n.first,n.count,t⟩,⟨right.name,n.cut,n.right,t⟩]
-    | _ => throw "a scoped callee takes one child or one pair of children")
+    | _ => throw (header "a scoped callee takes one child or one pair of children"))
   let root := slot n.root (.buf t)
   let head := root :: spans.flatMap fun c => [slot c.first .word, slot c.count .word]
   let outputs := fun (formals : List Slot) (xs : List String) =>
     formals.map (·.name) ++ xs.filter (fun name => !cs.any (·.name == name))
-  let linked ← scope.resolve d.origin d.name
-  let some name := ids.lookup linked.name | throw "missing scoped callee"
+  let linked ← Check.atSource d.location (scope.resolve d.origin d.name)
+  let some name := ids.lookup linked.name | throw (header "missing scoped callee")
   let worker := {d with
     name := name, isPrivate := true, args := head++ordinary
     requiredReadOnly := d.requiredReadOnlyFor (head++ordinary)
     yes := outputs head d.yes, no := outputs head d.no, body := ← rewrite spans}
   let worker ← (if d.isMethod || bound.contains linked.name then
-    ValueInputs.addGenerated worker (spans.flatMap fun c => [c.first, c.count])
+    Check.atSource d.location (ValueInputs.addGenerated worker (spans.flatMap fun c => [c.first, c.count]))
     else pure worker)
   let body := (ValueInputs.bodyScope worker).slots
   let windows ← spans.mapM fun c => do
-    let some first := body.findIdx? (·.name == c.first) | throw "missing child start"
-    let some count := body.findIdx? (·.name == c.count) | throw "missing child count"
+    let some first := body.findIdx? (·.name == c.first) | throw (header "missing child start")
+    let some count := body.findIdx? (·.name == c.count) | throw (header "missing child count")
     pure (⟨first,count⟩ : ChildWindow)
   let worker := {worker with childWindows := windows}
   if cs.length == 1 then return ⟨worker, []⟩
@@ -346,7 +347,7 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let (edits, editWorkers) ← editTargets p.records scope n stem p.procs
   let bound ← p.bindings.flatMapM fun b => Check.atSource b.location (boundTargets scope b)
   let emit := lowerProc p.records scope ids edits n pairs bound
-  let groups ← p.procs.mapM fun d => (emit d).mapError fun e => s!"{d.location}: {e}"
+  let groups ← p.procs.mapM emit
   let workers := (p.procs.zip groups).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group.members
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"

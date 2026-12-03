@@ -92,6 +92,7 @@ run_cmd
   -- the first failing row in source order supplies the diagnostic.
   for (lines,row) in [
       ([header,"  edit.call missing data 0 ?","  edit.call later data 1 ?"] ++ finish,2),
+      ([child,"  call missing data ?"] ++ finish,2),
       ([child,"  split.call missing data 0 ?"] ++ finish,2),
       ([header,"  edit.call earlier data 0 ?","  ranges.call missing data 0 1 2 3 ?"] ++ finish,3),
       ([child] ++ finish ++ ["bind visit<word> missing"],4)] do
