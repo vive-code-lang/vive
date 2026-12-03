@@ -38,14 +38,14 @@ def Inspectable (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
 
 instance : Decidable (Inspectable p q plan) := by unfold Inspectable; infer_instance
 
-private theorem direct_primitive (one : direct op) : primitive op := by
-  unfold primitive
+private theorem direct_local (one : direct op) : Plain.localOp op := by
+  unfold Plain.localOp
   split <;> first | contradiction | rfl
 
 private theorem LinkedBody.backing (h : LinkedBody q) (made : Issued q c t) (r : ReadMap) (one : direct op) {pc : Nat}
     (fetch : q.code[pc]? = some (.step (r.operation op) y n)) :
     Allocated.Backing c.scope (env p q.decl plan) op ∨ (¬Unrooted q.decl ∧ Check.Flow.Product.composite op) := by
-  have ready := h.write ((primitive_eq r op).trans (direct_primitive one)) fetch
+  have ready := h.write ((Plain.local_eq r op).trans (direct_local one)) fetch
   by_cases roots : Unrooted q.decl
   · exact .inl (.inl roots.locals)
   rcases ready.2.2.2.resolve_left roots with creation | group_
@@ -75,7 +75,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   obtain ⟨types,guards⟩ := op_
   obtain ⟨row,here,rfl⟩ := Option.map_eq_some'.mp hit
   obtain ⟨_,_,legal⟩ := (formed.closed made links best).1 _ _ here
-  have frame := formed.1.ordinary (p:=p) (plan:=plan) (f:=(view facts pc row.live).frame) fetch
+  have frame := (formed.1.stationary fetch).retired (p:=p) (plan:=plan) (f:=(view facts pc row.live).frame)
   obtain ⟨raw,r,source,map_⟩ := homes.projection formed places tracking made links best here fetch
   have checked := made.recorded.inspection here source
   have selected : q.code[pc]? = some (.step (r.operation raw) y n) := by rw [map_.selected]; exact fetch
@@ -83,11 +83,14 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   obtain ⟨out,ran⟩ := checked.accepted
   rw [legal_holders made.recorded.trace.configured (made.form_iff.mp legal)] at ran
   refine .step types ?_
-  rw [frame.2]
+  rw [frame]
   have sep := map_.separates checked
   have ticket := map_.tickets
-  rw [←map_.selected] at types guards ticket sep frame ⊢
-  have valid : raw ≠ .bank .cleanup := by intro e; rw [e] at frame; exact frame.1 rfl
+  rw [←map_.selected] at types guards ticket sep ⊢
+  by_cases valid : raw = .bank .cleanup
+  · subst raw
+    have width := legal.1.trans (made.length (p:=p) (plan:=plan))
+    exact Check.Flow.Cleanup.reads (made.releases (formed.1.retained selected)) width ran sep
   rcases modes valid with simple_ | ⟨name,ts,args,windows,rfl⟩
   · rcases formed.1.backing (p:=p) (plan:=plan) made r simple_ selected with roots | ⟨named,one⟩
     · exact Allocated.direct_reads r simple_ map_.output ticket map_.slots map_.words (made.unplaced places) roots

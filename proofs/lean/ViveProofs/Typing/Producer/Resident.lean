@@ -29,7 +29,11 @@ variable (prop : SlotState → Bool)
 def mark (i : Nat) (flag : Bool) (writes : List (Nat × SlotState)) :=
   writes.foldl (fun prev (j,st) => if i = j then prop st else prev) flag
 
-def effect (g : Env) (i : Nat) (flag : Bool) (op : Op) (success : Bool) := mark prop i flag (updates g #[] op success)
+/-- Bank cleanup determines destinations from the declared frame width. -/
+def writes (g : Env) (op : Op) (success : Bool) :=
+  updates g (if op matches .bank .cleanup then entry g else #[]) op success
+
+def effect (g : Env) (i : Nat) (flag : Bool) (op : Op) (success : Bool) := mark prop i flag (writes g op success)
 
 def seed (g : Env) (i : Nat) : List Key := [(0,prop (entry g)[i]!)]
 
@@ -39,8 +43,8 @@ def destinations (g : Env) (code : Array Instr) (pc : Nat) : Destinations :=
   match code[pc]? with
   | some (.jump dst) => [(dst,[])]
   | some (.step op y n) =>
-    (y,updates g #[] op true) ::
-    (if g.caller.mayRefuse g.withoutErr pc op then [(n,updates g #[] op false)] else []) ++
+    (y,writes g op true) ::
+    (if g.caller.mayRefuse g.withoutErr pc op then [(n,writes g op false)] else []) ++
     (if preflight op then [(n,[])] else [])
   | _ => []
 
@@ -106,10 +110,10 @@ private theorem no_partition (flat : NoPlaces g) : retainedPartition g op = none
     simp [partitioned,Check.partition,flat.unplaced v]
   simp [no,guard,Bind.bind,Option.bind]
 
-theorem writes_eq (flat : NoPlaces g) (ordinary : op ≠ .bank .cleanup) : updates g f op b = updates g #[] op b := by
-  unfold updates
+theorem writes_eq (flat : NoPlaces g) (width : f.size = g.slots.size) : updates g f op b = writes g op b := by
+  unfold writes updates
   split <;> try rfl
-  · exact (ordinary rfl).elim
+  · simp [entry,width]
   simp only [takeState,no_partition flat]
 
 variable (prop)
@@ -152,7 +156,7 @@ private theorem Status.preflight (initial : path prop g code i pc b) (at_ : code
   simp only [may_,if_true] at choices
   exact .step initial choices (List.mem_append_right _ List.mem_cons_self)
 
-private theorem Status.next (valid : LinkedBody q) (flat : NoPlaces (env p q.decl plan)) (bound : i < pt.frame.size)
+private theorem Status.next (valid : LinkedBody q) (flat : NoPlaces (env p q.decl plan)) (width : pt.frame.size = (env p q.decl plan).slots.size) (bound : i < pt.frame.size)
     (state : Status prop (env p q.decl plan) q.code i pc pt.frame) (fetch : q.code[pc]? = some ins)
     (next : Next (env p q.decl plan) pc pt ins k out) :
     Status prop (env p q.decl plan) q.code i k out.frame := by
@@ -165,8 +169,8 @@ private theorem Status.next (valid : LinkedBody q) (flat : NoPlaces (env p q.dec
   case' refusal may_ =>
     refine ⟨_,Status.advance (side:=false) reach fetch (fun _ => (Bool.and_eq_true_iff.mp may_).1),?_⟩
   all_goals
-    obtain ⟨ordinary,retire_⟩ := valid.ordinary (p:=p) (plan:=plan) (f:=pt.frame) fetch
-    simp only [Typing.advance,retire_,result,writes_eq flat ordinary]
+    have retire_ := (valid.stationary fetch).retired (p:=p) (plan:=plan) (f:=pt.frame)
+    simp only [Typing.advance,retire_,result,writes_eq flat width]
     exact flag_ok _ bound marked
 
 theorem at_site (stable : Stable prop c.slots i) (ok : FormedBody p q plan) (flat : NoPlaces (env p q.decl plan)) (sent : Issued q c t)
@@ -180,7 +184,7 @@ theorem at_site (stable : Stable prop c.slots i) (ok : FormedBody p q plan) (fla
     · exact ⟨_,.root List.mem_cons_self,id⟩
     · exact fun left _ => Status.merge stable hi left.1
     intro pc pt ins width _ old fetch k out next
-    exact Status.next ok.1 flat (width ▸ bound) old fetch next
+    exact Status.next ok.1 flat width (width ▸ bound) old fetch next
   obtain ⟨_,walk,held⟩ := ((ok.closedWith sent links facts valid).1 _ _ active).2
   exact held (defined ready walk)
 
