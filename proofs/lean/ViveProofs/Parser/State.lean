@@ -12,7 +12,7 @@ private theorem all_admissible {α β : Type} [CCPO β] {P : β → Prop} (h : a
 private theorem advances_admissible (α : Type) : admissible (Advances (α := α)) :=
   sound_admissible _
 
-private theorem heads (key : Nat × Nat) (tok : Token) :
+theorem advances_heads (key : Nat × Nat) (tok : Token) :
     Advances (modify fun c => {c with statementHeads := c.statementHeads.insert key tok}) :=
   Advances.modify _ fun _ => ⟨rfl, Nat.le_refl _⟩
 
@@ -20,7 +20,7 @@ private theorem calls (xs : List String) :
     Advances (modify fun c => {c with collectedCalls := some xs}) :=
   Advances.modify _ fun _ => ⟨rfl, Nat.le_refl _⟩
 
-private theorem recordCall (name : Token) : Advances (Vive.Surface.Parser.recordCall name) := by
+theorem advances_recordCall (name : Token) : Advances (Vive.Surface.Parser.recordCall name) := by
   unfold Vive.Surface.Parser.recordCall
   apply Advances.bind _ _ Advances.get
   intro s
@@ -30,7 +30,7 @@ private theorem recordCall (name : Token) : Advances (Vive.Surface.Parser.record
 
 local macro "motions" : tactic =>
   `(tactic| cursor_motion advances_typeRef, advances_number, advances_payloads, advances_close,
-    advances_application, heads, recordCall)
+    advances_application, advances_heads, advances_recordCall)
 
 /-- Each parser in the recursive group works inside the same input snapshot. -/
 structure Forward : Prop where

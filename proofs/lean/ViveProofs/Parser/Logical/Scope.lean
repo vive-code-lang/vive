@@ -11,16 +11,6 @@ import ViveProofs.Parser.WholeBody
 namespace ViveProofs.Parser
 open Vive.Surface
 
-theorem Terminal.member (h : Terminal s.tokens) : token s i ∈ s.tokens.toList := by
-  unfold token
-  cases hit : s.tokens[s.pos+i]? with
-  | some t => exact Array.mem_toList.mpr (Array.mem_of_getElem? hit)
-  | none =>
-    rw [Array.back!_eq_back?]
-    cases last : s.tokens.back? with
-    | some t => exact Array.mem_toList.mpr (Array.mem_of_getElem? last)
-    | none => have empty := h.last; simp [last] at empty
-
 theorem Applications.Separated.slice (h : Applications.Separated ts.toList) (lo hi) :
     Applications.Separated (Applications.slice ts lo hi) := by
   have fragment : Applications.slice ts lo hi <:+: ts.toList := by
