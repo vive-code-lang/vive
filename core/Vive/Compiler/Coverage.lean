@@ -8,6 +8,7 @@ import Vive.Core.KeyLower
 import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
+import Vive.Compiler.Coverage.Service
 import Vive.Compiler.Coverage.Public
 import Vive.Compiler.Coverage.Views
 import Vive.Compiler.Coverage.Libraries
@@ -139,6 +140,7 @@ def waits (p : Checked) (name : String) : Result Value := do
 def recorded : String → Bool
   | "status" | "direction" | "comparison" | "firstUnsupported" | "counts" | "workers" | "requiresTicketEvidence" => true
   | "stage" | "stageTheorem" | "loweringError" | "semantics" | "preparedSemantics" | "inputClaims" => true
+  | "serviceMode" | "serviceInput" | "launchProfiles" | "interpretationFailure" => true
   | "samePreflight" | "directSourceCallable" | "directTargetCallable" | "scheduleOptions" | "sourceEngine" | "targetEngine" | "sourceCallable" | "targetCallable" | "sourceDenial" | "targetDenial" | "callableComparison" => true
   | _ => false
 
@@ -192,6 +194,7 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
     ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
     (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
     executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units named packet links ++
+    (serviceExecution p graph correspondence named name).toList.map ("serviceExecution", ·) ++
     (renderedExport p graph target checks.types units).toList.map ("renderedExport", ·) ++
     (renderedViews correspondence.catalog correspondence.input graph target checks.types units named).toList.map ("renderedViews", ·) ++
     (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
