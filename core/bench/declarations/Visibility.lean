@@ -2,25 +2,21 @@ import Vive.Core.IR
 
 namespace Vive.Core.Declarations
 
-/-- The shared access rule gives exactly the previous pack/unpack decision
-    for any checked module and nominal declaration. -/
-theorem localOpen (r : Record) (origin : String) :
-    r.canOpenFrom (some origin) =
-      (!r.isHostOwned && !((r.isPrivate || r.isResource) && r.origin != origin)) := by
-  by_cases h : r.origin = origin
-  · simp [Record.canOpenFrom, h]
-  · have different : (r.origin != origin) = true := bne_iff_ne.mpr h
-    have reversed : (origin == r.origin) = false := beq_eq_false_iff_ne.mpr (Ne.symm h)
-    simp [Record.canOpenFrom, reversed, different]
+/-- Host-owned records and borrowed interfaces are opaque. A private record
+    or resource can be opened only in its declaring module. -/
+theorem localOpen (r : Record) (origin : Option String) :
+    r.canOpenFrom origin = true ↔
+      r.isHostOwned = false ∧ r.vtable = [] ∧
+        ((r.isPrivate = false ∧ r.isResource = false) ∨ origin = some r.origin) := by
+  simp [Record.canOpenFrom, and_assoc]
 
-/-- The shared rule also preserves the old ref.field access decision, including
-    a private field explicitly marked readable in a different module. -/
-theorem localRead (r : Record) (origin field : String) :
-    r.canReadFieldFrom (some origin) field =
-      (!r.isHostOwned && !((r.isPrivate || r.isResource) && r.origin != origin &&
-        !r.readableFields.contains field)) := by
-  rw [Record.canReadFieldFrom, localOpen]
-  cases r.isHostOwned <;> cases r.isPrivate || r.isResource <;>
-    cases r.origin != origin <;> cases r.readableFields.contains field <;> rfl
+/-- Reading a field requires permission to open the record or a grant for
+    that field. Both paths exclude host-owned records. -/
+theorem localRead (r : Record) (origin : Option String) (field : String) :
+    r.canReadFieldFrom origin field = true ↔
+      r.isHostOwned = false ∧
+        ((r.vtable = [] ∧ ((r.isPrivate = false ∧ r.isResource = false) ∨ origin = some r.origin)) ∨
+          field ∈ r.readableFields) := by
+  simp [Record.canReadFieldFrom, localOpen, and_or_left]
 
 end Vive.Core.Declarations

@@ -12,7 +12,12 @@ ROOT = CORE.parent
 INTEGRATION = CORE / 'tests/integration'
 LOOP_UNITS = ['+unit.' + p.stem for p in sorted((CORE / 'tests/unit').glob('Loop*.lean'))]
 
-PROOFS = [CORE / 'Audit.lean', CORE / 'examples/check-service.lean', CORE / 'examples/check-interleaving.lean']
+PROOFS = [
+    CORE / 'Audit.lean',
+    CORE / 'bench/declarations/Visibility.lean',
+    CORE / 'examples/check-service.lean',
+    CORE / 'examples/check-interleaving.lean',
+]
 
 # Build targets include compile-time unit checks. Every integration runs fresh.
 SUITES = {
