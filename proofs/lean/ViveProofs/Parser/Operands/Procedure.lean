@@ -32,23 +32,55 @@ private theorem hint (n : String) :
   · rintro ⟨rfl,h⟩
     exact ⟨_,_,(placement _).mpr h,⟨rfl,rfl⟩,rfl⟩
 
-theorem procedure_name_iff (ended : Ended (input s)) :
+def NamedProcedure (s : Cursor) (name : String) (cold : Bool) (t : Cursor) :=
+  ∃ u, Header (Operand ["cold","("]) s name u ∧ Placement u cold t
+
+theorem procedure_segment_iff :
     Reads Frame.procedureName s (name,cold) t ↔
-      ∃ u, Header (Word ["cold","("]) s name u ∧ Placement u cold t := by
-  unfold Frame.procedureName
+      NamedProcedure s name cold t := by
+  unfold Frame.procedureName NamedProcedure
   rw [accept_bind]
   simp only [Bool.false_eq_true, if_false, if_true, pure_bind, reads_bind (Frame.parseWord _), reads_bind peek,
     hint, reads_ite, reads_peek, beq_iff_eq, and_assoc, exists_and_left, exists_eq_left']
   constructor
   · rintro (⟨label,(⟨args,n,u,read,rfl,hint⟩ | ⟨plain,rfl,hint⟩)⟩ | ⟨plain,n,u,read,rfl,hint⟩)
-    · have later := ended.step (by rw [label]; decide)
-      exact ⟨u,.generic label args ((word_iff later).mp read),hint⟩
+    · exact ⟨u,.generic label args (operand_iff.mp read),hint⟩
     · exact ⟨_,.cold label plain,hint⟩
-    · exact ⟨u,.ordinary plain ((word_iff ended).mp read),hint⟩
+    · exact ⟨u,.ordinary plain (operand_iff.mp read),hint⟩
   · rintro ⟨u,h,place⟩
     cases h with
     | ordinary plain word => exact .inr ⟨plain,_,_,word.reads,rfl,place⟩
     | cold label plain => exact .inl ⟨label,.inr ⟨plain,rfl,place⟩⟩
     | generic label args word => exact .inl ⟨label,.inl ⟨args,_,_,word.reads,rfl,place⟩⟩
+
+private theorem header_word (ended : Ended (input s)) :
+    Header (Operand ["cold","("]) s name t ↔ Header (Word ["cold","("]) s name t := by
+  constructor
+  · intro h
+    cases h with
+    | ordinary k w => exact .ordinary k ((operand_word ended).mp w)
+    | cold k p => exact .cold k p
+    | generic k a w => exact .generic k a ((operand_word (ended.step (by simp [k]))).mp w)
+  · intro h
+    cases h with
+    | ordinary k w => exact .ordinary k (operand_iff.mp w.reads)
+    | cold k p => exact .cold k p
+    | generic k a w => exact .generic k a (operand_iff.mp w.reads)
+
+theorem procedure_name_iff (ended : Ended (input s)) :
+    Reads Frame.procedureName s (name,cold) t ↔
+      ∃ u, Header (Word ["cold","("]) s name u ∧ Placement u cold t := by
+  simp only [procedure_segment_iff,NamedProcedure,header_word ended]
+
+theorem NamedProcedure.span (h : NamedProcedure s name cold t) : Span s t := by
+  obtain ⟨u,read,hint⟩ := h
+  have head : Span s u := by
+    cases read with
+    | ordinary _ w => exact w.span
+    | cold => exact .advance
+    | generic _ _ w => exact Span.advance.trans w.span
+  rcases hint with ⟨_,_,rfl⟩ | ⟨_,_,rfl⟩
+  · exact head.trans .advance
+  · exact head
 
 end ViveProofs.Parser.Operands

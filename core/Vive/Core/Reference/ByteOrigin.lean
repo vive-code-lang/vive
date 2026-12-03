@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ByteOrigin.Check
 import Vive.Core.Reference.ByteOrigin.Reads
-import Vive.Core.Reference.ByteOrigin.Serial
+import Vive.Core.Reference.ByteOrigin.Callbacks
 
 /-!
 # Byte descriptors at their actual uses
@@ -23,7 +23,11 @@ including nested values and the graph's byte literals. The initial
 vacancy set is in range, with an occupied last region when nonempty.
 `Plan.prefix` and `Plan.reads` assume typed inputs and a serial provider
 satisfying `Replies`. `Replies.contract` derives it from direct typed
-provider contracts. `Plan.ordinary` and `Plan.unwind` use the hosted
+provider contracts. `Replies.boundary` also admits an external driver
+that calls its certified handler any finite number of times, interleaving
+its own permitted edits. `Plan.visiting` proves valid reads inside the
+handler when each borrowed callback argument is a subrange of a driver
+input. `Plan.ordinary` and `Plan.unwind` use the hosted
 runner and its typed respondent. The region claims of a suspended
 caller remain available to its callee. Workers inherit their parent's
 claims and track their own issuances independently.

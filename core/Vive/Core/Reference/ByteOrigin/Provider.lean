@@ -12,21 +12,28 @@ private theorem detachedOutput (ok : native p q) (leaf : q.decl.nativeLeaf = som
   have check := List.all_eq_true.mp ok _ (List.mem_of_getElem? slot)
   cases flag <;> simp [vacant,promised] at check <;> exact check
 
+theorem Body.published (plan : Body p q) (leaf : q.decl.nativeLeaf = some provider)
+    (typed : Provider.Written (Provider.stored p.records) q.decl tag staged)
+    (keep : ∀ (i : Nat) v, i < q.decl.args.length → Present (last : Slots)[i]! v → Present args[i]! v) :
+    Returned p q args (Provider.commit q.decl last staged tag) := by
+  intro i bound v actual
+  have slot := getElem?_pos q.decl.args i bound
+  cases acc : q.decl.liveOnExit tag q.decl.args[i]
+  · rw [Provider.commit_at slot,acc] at actual
+    obtain ⟨_,bad,_⟩ := actual; contradiction
+  cases was : q.decl.args[i].live
+  · obtain ⟨x,found,shape⟩ := typed.output (inputs := last) slot was acc
+    rw [found] at actual
+    exact (excludes shape (detachedOutput plan.1 leaf slot was acc) actual.spec).elim
+  · rw [Provider.commit_at slot,acc,was] at actual
+    exact ⟨.arg i,gives_self q bound,Derived.same (keep i v bound actual)⟩
+
 theorem Body.nativeResult (plan : Body p q) (leaf : q.decl.nativeLeaf = some provider)
     (answer : Provider.Contract (Provider.stored p.records) q.decl args m effect) :
     Returned p q args effect.slots := by
   obtain ⟨staged,typed,pub⟩ := answer.frame
-  intro i bound v actual
-  have slot := getElem?_pos q.decl.args i bound
-  cases acc : q.decl.liveOnExit effect.ok q.decl.args[i]
-  · rw [pub,Provider.commit_at slot,acc] at actual
-    obtain ⟨_,bad,_⟩ := actual; contradiction
-  cases was : q.decl.args[i].live
-  · obtain ⟨x,found,shape⟩ := typed.output (inputs := args) slot was acc
-    rw [pub,found] at actual
-    exact (excludes shape (detachedOutput plan.1 leaf slot was acc) actual.spec).elim
-  · rw [pub,Provider.commit_at slot,acc,was] at actual
-    exact ⟨.arg i,gives_self q bound,Derived.same actual⟩
+  rw [pub]
+  exact plan.published leaf typed (fun _ _ _ h => h)
 
 structure Plan (p : Checked) : Prop where
   borrow : Covers p

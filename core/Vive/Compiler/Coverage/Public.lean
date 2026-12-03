@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Rendered.Export
+import Vive.Compiler.Rendered.Peeling
 import Vive.Compiler.ProofReport
 import Vive.Core.Native.ScalarC.Export
 
@@ -18,6 +18,28 @@ def products (input graph : Checked) (root : String) : Products := {
   lowering := Thunk.mk fun _ => Native.Lowering.prepare graph root "" false (admittedByteLoans := true),
   external := Thunk.mk fun _ => ({symbol := "vive_entry"} : Rendered.Request).emit input root }
 
+private def publicReport (checked : Rendered.Artifact p name action) (variants : Bool) : Value :=
+  let guarantee := if checked.path.isDirect && !variants then
+      "On valid inputs the C function and the selected Reference graph agree at every worker block budget"
+    else
+      "On valid inputs the C function and selected Reference graph have the same terminating statuses and result bits"
+  let thms := if variants then ["ViveProofs.Exports.Peeling.source_iff","ViveProofs.Exports.Peeling.returns"]
+    else ["ViveProofs.Exports.preflight_correct", "ViveProofs.Exports.behavior", "ViveProofs.Exports.answers_iff"]
+  let b := proved thms
+    ["The public function and all reached scalar workers parse from the same emitted C unit",
+     "Input guards admit exactly the declared domains and refuse before invoking the worker",
+     guarantee,
+     "A successful call writes the result through the output pointer. Refusal preserves the caller store"]
+    ["C integer parameters after conversion, and a valid writable pointer of the declared result type",
+     "32-bit C int, exact-width two's-complement types, signed __int128, arithmetic signed right shift and GCC/Clang overflow builtins",
+     "Synchronous scalar calls, separate pointer objects, no pointer escape and sufficient call-stack space",
+     "The C toolchain implements the modeled operations, headers, macros and function attributes"]
+  let comparison := if variants then "target profiles" else if checked.path.isDirect then "direct" else "optimized"
+  let report := withField b "comparison" (encode comparison)
+  counted report [("blocks", encode checked.call.image.certificate.blockCount),
+    ("workers", encode checked.call.image.certificate.workerCount),
+    ("inputs", encode checked.call.inputs.length), ("guards", encode checked.call.adapter.checks.length)]
+
 /-- Query concrete public definitions with integer parameters and one
     initially vacant parameter. The reader reports the first gap in
     the chosen worker or the actual exported definition. -/
@@ -29,25 +51,11 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof 
   if let some (pc, why) := Native.ScalarC.Workers.outside? q true then
     return unsupported graph d.name pc why
   let optimized := Thunk.mk fun _ => units.lowering.get.map (·.graph)
-  match Rendered.readArtifact graph d.name units.external.get optimized types with
+  let code := units.external.get
+  if code.toOption.any (C.Scalar.Preprocessor.sensitive ·.unit) then
+    if let .ok pair := Rendered.Peeling.readArtifact graph d.name code optimized types then return publicReport pair.cold true
+  match Rendered.readArtifact graph d.name code optimized types with
   | .error why => return unsupported graph d.name none why
-  | .ok checked =>
-    let guarantee := if checked.path.isDirect then
-        "On valid inputs the C function and the selected Reference graph agree at every worker block budget"
-      else
-        "On valid inputs the C function and selected Reference graph have the same terminating statuses and result bits"
-    let b := proved ["ViveProofs.Exports.preflight_correct", "ViveProofs.Exports.behavior", "ViveProofs.Exports.answers_iff"]
-      ["The public function and all reached scalar workers parse from the same emitted C unit",
-       "Input guards admit exactly the declared domains and refuse before invoking the worker",
-       guarantee,
-       "A successful call writes the result through the output pointer. Refusal preserves the caller store"]
-      ["C integer parameters after conversion, and a valid writable pointer of the declared result type",
-       "32-bit C int, exact-width two's-complement types, signed __int128, arithmetic signed right shift and GCC/Clang overflow builtins",
-       "Synchronous scalar calls, separate pointer objects, no pointer escape and sufficient call-stack space",
-       "The C toolchain implements the modeled operations, headers, macros and function attributes"]
-    let report := withField b "comparison" (encode (if checked.path.isDirect then "direct" else "optimized"))
-    return counted report [("blocks", encode checked.call.image.certificate.blockCount),
-      ("workers", encode checked.call.image.certificate.workerCount),
-      ("inputs", encode checked.call.inputs.length), ("guards", encode checked.call.adapter.checks.length)]
+  | .ok checked => return publicReport checked false
 
 end Vive.Compiler.Coverage

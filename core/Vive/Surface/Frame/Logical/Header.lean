@@ -1,17 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Logical.Schema
+import Vive.Surface.Frame.Logical.Frames
 
 namespace Vive.Surface.Frame.Logical
 
 abbrev Signatures := Std.HashMap String (Array Token)
-
-structure Header where
-  declaration : Source.Declaration
-  outputs : List Parameter
-  failure : List String
-  inputs : List Parameter
-  expression : Array Token
-  deriving Inhabited
 
 private def argumentStart (tokens : Array Token) : Nat := Id.run do
   let name := if ["private","policy"].contains tokens[0]!.text then 2 else 1
@@ -82,37 +74,6 @@ private def signaturePlaces (tokens : Array Token) : Array Token := Id.run do
         names := true
     i := i+1
   return (out.push (tokens[i]!.toSite.token ")")) ++ tokens.extract i tokens.size
-
-def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse Header := do
-  let site ← Surface.peek
-  let vis ← if ← Surface.accept "private" then pure ["private"]
-    else if ← Surface.accept "policy" then pure ["policy"] else pure []
-  Surface.expect "fn"
-  let (n,cold) ← procedureName
-  let prefixWords := vis ++ ["proc",n] ++ (if cold then ["cold"] else [])
-  Surface.expect "("
-  if (← Surface.peek).text == "%" then
-    let entry ← frameStates
-    Surface.expect ")"
-    let ok ← if ← Surface.accept "->" then frameStates else pure ["="]
-    let err ← if ← Surface.accept "!" then frameStates else pure ["="]
-    Surface.expect "<eof>"
-    let words := ["in"] ++ entry ++ ["ok"] ++ ok ++ ["err"] ++ err
-    let frame ← liftM <| Source.Signature.parse words
-    let header : Source.Line := ⟨site.line,prefixWords ++ words,file,site.column⟩
-    return ⟨{header,procedure := some ⟨n,frame,cold⟩},[],[],[],#[]⟩
-  let ports ← readPorts defaults
-  let schema := ports.schema defaults
-  schema.validate site
-  let words := schema.words
-  let frame := schema.enrich (← liftM <| Source.Signature.parse words)
-  let header : Source.Line := ⟨site.line,prefixWords ++ words,file,site.column⟩
-  let tail ← if ← Surface.accept "=" then do
-    let c ← get
-    pure (c.tokens.extract c.pos (c.tokens.size-1))
-    else do Surface.expect "<eof>"; pure #[]
-  return {declaration := {header, procedure := some ⟨n,frame,cold⟩}, inputs := schema.inputs,
-          outputs := schema.outputs, failure := schema.failure, expression := tail}
 
 def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) : Except String (String × Array Token) := do
   let ts ← lexFrame path text line

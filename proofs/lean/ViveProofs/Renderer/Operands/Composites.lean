@@ -16,9 +16,9 @@ theorem Infix.expression (h : Infix high ts x scope) (power : 1 ≤ high) (after
     Vive.C.Scalar.Parser.expression scope (ts++tail) = some (x,tail) :=
   h.read power (by simp; omega) after end_
 
-theorem Simple.name (ok : Valid id_) (free : scope.tables.lookup id_ = none) :
+theorem Simple.name (ok : Valid id_) (free : scope.tables.lookup id_ = none) (scalar : scope.product ≠ some id_) :
     Simple id_ (.load (Vive.C.Scalar.Parser.lookup scope id_)) scope :=
-  ⟨_,Lexer.name ok.name,named ok free⟩
+  ⟨_,Lexer.name ok.name,named ok free scalar⟩
 
 theorem Simple.number {n : Nat} (ok : n < 2^31) : Simple (toString n) (.literal .int n) scope :=
   ⟨_,Lexer.number n,numeral ok⟩
@@ -69,5 +69,20 @@ theorem Phrase.ternary (hc : Phrase pc cond_ c scope) (hx : Phrase px yes x scop
   refine ⟨_,?_,Receives.primary (inside (by simp) start (time.choose first second c_ x_ y_)) (by simp) (nonType _)⟩
   rw [show " ? " = " " ++ "?" ++ " " from rfl,show " : " = " " ++ ":" ++ " " from rfl]
   simpa only [String.append_assoc] using text.group
+
+theorem Phrase.composed (a : Phrase pl sa x scope) (b : Phrase pr sb y scope)
+    (op : String) (power : Nat) (fn : Expr → Expr → Expr)
+    (spell : Lexer.Lexed op [.symbol op] := by exact Lexer.tokenize_iff.mp rfl)
+    (rule : Vive.C.Scalar.Parser.infix? op = some (power,fn) := by rfl)
+    (lhs : power ≤ pl := by decide) (rhs : power < pr := by decide) :
+    Phrase power (sa ++ (" " ++ op ++ " ") ++ sb) (fn x y) scope := by
+  simpa only [String.append_assoc] using a.binary b op spell rule lhs rhs
+
+theorem Simple.binary (a : Simple sa x scope) (b : Simple sb y scope)
+    (op : String) (power : Nat) (fn : Expr → Expr → Expr)
+    (spell : Lexer.Lexed op [.symbol op] := by exact Lexer.tokenize_iff.mp rfl)
+    (rule : Vive.C.Scalar.Parser.infix? op = some (power,fn) := by rfl) :
+    Phrase power (sa ++ (" " ++ op ++ " ") ++ sb) (fn x y) scope :=
+  (a.power power).composed (b.power (power+1)) op power fn spell rule (by omega) (by omega)
 
 end ViveProofs.Renderer.Operands

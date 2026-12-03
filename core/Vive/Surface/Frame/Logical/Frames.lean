@@ -1,0 +1,66 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Logical.Schema
+
+/-! Assemble a logical procedure from its declared frame states or
+    individually typed places. -/
+namespace Vive.Surface.Frame.Logical
+
+structure Header where
+  declaration : Source.Declaration
+  outputs : List Parameter
+  failure : List String
+  inputs : List Parameter
+  expression : Array Token
+  deriving Inhabited
+
+def access : Parse (List String) := do
+  if ← Surface.accept "private" then return ["private"]
+  if ← Surface.accept "policy" then return ["policy"]
+  return []
+
+def sourceDeclaration (file : Option String) (site : Token) (vis : List String) (n : String)
+    (cold : Bool) (words : List String) (frame : Source.Signature) : Source.Declaration :=
+  let pre := vis ++ ["proc",n] ++ (if cold then ["cold"] else [])
+  {header := ⟨site.line,pre ++ words,file,site.column⟩,procedure := some ⟨n,frame,cold⟩}
+
+def stateClause (kw : String) : Parse (List String) := do
+  if ← Surface.accept kw then return ← frameStates
+  return ["="]
+
+def stateHeader (file : Option String) (site : Token) (vis : List String) (n : String) (cold : Bool) : Parse Header := do
+  let entry ← frameStates
+  Surface.expect ")"
+  let ok ← stateClause "->"
+  let err ← stateClause "!"
+  Surface.expect "<eof>"
+  let words := ["in"] ++ entry ++ ["ok"] ++ ok ++ ["err"] ++ err
+  let frame ← liftM <| Source.Signature.parse words
+  return ⟨sourceDeclaration file site vis n cold words frame,[],[],[],#[]⟩
+
+def expressionTail : Parse (Array Token) := do
+  if ← Surface.accept "=" then
+    let c ← get
+    return c.tokens.extract c.pos (c.tokens.size-1)
+  Surface.expect "<eof>"
+  return #[]
+
+def portHeader (file : Option String) (site : Token) (vis : List String) (n : String)
+    (cold : Bool) (defaults : PlaceTypes) : Parse Header := do
+  let ports ← readPorts defaults
+  let schema := ports.schema defaults
+  schema.validate site
+  let words := schema.words
+  let frame := schema.enrich (← liftM <| Source.Signature.parse words)
+  return {declaration := sourceDeclaration file site vis n cold words frame,
+          inputs := schema.inputs, outputs := schema.outputs, failure := schema.failure, expression := ← expressionTail}
+
+def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse Header := do
+  let site ← Surface.peek
+  let vis ← access
+  Surface.expect "fn"
+  let (n,cold) ← procedureName
+  Surface.expect "("
+  if (← Surface.peek).text == "%" then return ← stateHeader file site vis n cold
+  portHeader file site vis n cold defaults
+
+end Vive.Surface.Frame.Logical

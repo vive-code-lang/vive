@@ -32,3 +32,16 @@ run_cmd
   let alias := test.replace "result1" "result0"
   let product := { e.product with unit := { e.product.unit with definitions := [e.header.text.replace test alias] } }
   if (Native.ViewC.inspect e.original "vive_bytes" false product).isOk then throwError "accepted missing alias check"
+
+  let raw ← Vive.Compiler.load (dir ++ "mutable-bytes/provider.vive")
+  for name in ["byte_length","load_byte","store_byte","write_then_refuse"] do
+    for mode in [false,true] do
+      discard <| IO.ofExcept <| ViveProofs.Renderer.Views.inspect (request mode) raw name
+
+  -- This worker edits a byte before refusing. Changing the selected
+  -- address or publishing the error code as success changes its effect.
+  let name := "write_then_refuse"
+  let a ← IO.ofExcept <| ViveProofs.Renderer.Views.inspect (request false) raw name
+  for (before,after) in [("a0.data[a1]","a0.data[a2]"),("return false;","return true;")] do
+    let u := { a.product.unit with definitions := [a.image.definition.text.replace before after] }
+    if (Native.ViewC.inspectUnit a.graph name a.header.wrapper.target u).isOk then throwError "accepted altered byte worker"
