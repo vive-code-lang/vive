@@ -52,7 +52,7 @@ def invoke (w : Wrapper) (texts : List String) (fuel : Nat) (h : Caller) (heap :
   | none => .undefined
 
 def call (texts : List String) (w : Wrapper) (helpers : Helpers) (fuel : Nat) (h : Caller) (heap : Heap) : Result :=
-  if passed h.addresses w.tests helpers then finish w h (invoke w texts fuel h heap)
+  if allowed h.addresses w.grouped w.tests helpers then finish w h (invoke w texts fuel h heap)
   else .returned (decline w) heap
 
 def run (product : Export) (clang : Bool) (header : String) (macros : Scalar.Helpers)

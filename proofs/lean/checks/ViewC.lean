@@ -19,6 +19,14 @@ run_cmd
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")
 
+  -- Four adjacent result words can share one address check. A
+  -- shorter block would miss an overlap at the last result.
+  let bundle ← Vive.Compiler.load "../../core/bench/optimizer/result-ranges/publish.vive"
+  let grouped ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) bundle "publish")
+  let text := grouped.header.text.replace "result_group, UINT64_C(32)" "result_group, UINT64_C(24)"
+  let product := {grouped.product with unit := {grouped.product.unit with definitions := [text]}}
+  if (Native.ViewC.inspect grouped.original "vive_bytes" false product).isOk then throwError "accepted incomplete result group"
+
   -- The output lanes use both the pointer and struct return forms.
   let dir := "../../surface/tests/libraries/"
   let client ← ViveProofs.Supplied.Snapshot.load (dir ++ "scoped-byte-traversal/source.vive") (dir ++ "mutable-bytes/provider.vive")
