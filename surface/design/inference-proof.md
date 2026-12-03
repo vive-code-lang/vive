@@ -454,6 +454,20 @@ identifies the original declaration at the end of the chain whose effect
 tokens reach the alias. This includes the distinction between omission
 and `!{}`. The function still calls its immediate target.
 
+A package can publish `pub leaf(x:N)->N !{spawn};` and supply the
+body in another file. Both `implements leaf(x) { return x; }` and
+`leaf(x:N)->N { return x; }` carry that grant to every caller. The
+ordinary body can spell `!{}` to promise that it contains no task
+scope and calls no function requiring spawn. Its callers still need
+the published grant. A separate implementation that declares spawn
+requires a shared signature authorizing it. `Implementation.shared_iff`
+characterizes this pairing. `linked_implementation` and
+`linked_implements` give both promises on the checked row when the
+linked unit enters the pipeline. `Honors.callers` covers every finite
+call path, including paths through a recursive component.
+[Linked bounds](../../proofs/lean/ViveProofs/Effects/Package/Implementation/Link.lean) ·
+[Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)
+
 For each successfully collected package unit, `Collection.collected`
 identifies every new procedure header and forwarding request in source
 order, their fresh keys, and the exact resulting lookups. Body units
