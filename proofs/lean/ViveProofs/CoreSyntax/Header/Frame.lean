@@ -86,31 +86,21 @@ theorem signature_iff : Signature.parse words = .ok f ↔ Frame words f := by
   · exact Frame.read
 
 theorem EntryItem.slot (h : EntryItem token value (.slot f)) : Name f.name ∧ f.byValue = value := by
-  rcases h with marked | ⟨_,h⟩
-  · unfold marker at marked
-    split at marked
-    · cases marked
-    · split at marked
-      · cases marked
-      · split at marked <;> cases marked
-  · generalize e : Field.slot f = item at h
-    generalize parts : token.splitOn ":" = tokens at h
-    cases h with
-    | bare name => cases e; exact ⟨name, rfl⟩
-    | typed name _ =>
-      unfold typed at e
-      split at e <;> cases e <;> exact ⟨name.1, rfl⟩
+  generalize e : Field.slot f = item at h
+  cases h with
+  | capability _ | group _ => cases e
+  | bare valid => cases e; exact ⟨valid,rfl⟩
+  | typed _ valid _ _ =>
+    unfold Header.typed at e
+    split at e <;> cases e <;> exact ⟨valid,rfl⟩
 
 theorem EntryItem.value (h : EntryItem token true item) :
     ∃ f, item = .slot f ∧ f.byValue = true := by
-  rcases h with marked | ⟨_,place⟩
-  · contradiction
-  · generalize parts : token.splitOn ":" = tokens at place
-    cases place with
-    | bare _ => exact ⟨_, rfl, rfl⟩
-    | typed _ _ =>
-      unfold typed
-      split <;> exact ⟨_, rfl, rfl⟩
+  cases h with
+  | bare _ => exact ⟨_,rfl,rfl⟩
+  | typed _ _ _ _ =>
+    unfold Header.typed
+    split <;> exact ⟨_,rfl,rfl⟩
 
 theorem Entry.names (h : Entry tokens items) (member : Field.slot f ∈ items) : Name f.name := by
   induction h with

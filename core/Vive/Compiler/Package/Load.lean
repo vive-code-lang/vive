@@ -82,13 +82,23 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
   let files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
     (seed := dependencies) (symbol := symbol) (types := fun path => (logical[path]?).elim {} (·.2.typeNames))
   let mut shapes : Surface.Frame.RecordShapes := {}
+  let mut codes : Surface.Frame.Codes := {}
+  let mut tables : Surface.Frame.Tables := {}
   for dep in deps do
     for file in dep.headers do
-      for d in file.declarations do shapes := shapes.add d.header.words
+      for d in file.declarations do
+        shapes := shapes.add d.header.words
+        codes ← IO.ofExcept (codes.add (Surface.Frame.CodeColumns.vocabulary d))
+        for column in ← IO.ofExcept (Surface.Frame.CodeColumns.tables d) do
+          tables := tables.insert column none
   for (_,p) in prepared.frames do
     for d in p.unit.declarations do shapes := shapes.add d.header.words
   let mut associated := files.publicCalls.associated
   let mut frameImports := files.frameImports
+  if !codes.direct.isEmpty then
+    frameImports := frameImports.map fun _ env =>
+      {env with codes := {env.codes with direct := codes.direct.insertMany env.codes.direct.toList}
+                tables := if tables.isEmpty then env.tables else tables.insertMany env.tables.toList}
   for (path,_,ctx) in logical do
     if let some env := frameImports[path]? then
       let calls := prepared.frameScope ctx files.publicCalls env.calls

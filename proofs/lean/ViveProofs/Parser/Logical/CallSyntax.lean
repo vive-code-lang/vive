@@ -1,0 +1,115 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Logical.Scope
+
+/-! Derive a logical postfix sequence for a qualified call. A pending
+    specialization always ends just before the call parenthesis. It
+    can therefore occur only on the last component of the callee. -/
+namespace ViveProofs.Parser.Logical.Shapes
+open Grammar (Rule Rules)
+open Grammar.Rule (literal optional ref many)
+open Grammar.Angles (Supplies)
+open Vive.Surface (Cursor)
+open Applications (Applied Member Qualified)
+local infixr:60 " ⋅ " => Rule.seq
+
+private theorem actual (read : Children g body child) (forms : Supplies g shapes) :
+    Produces g body (CallActual true child 1) arg := by
+  intro s x t scope h
+  unfold CallActual at h
+  simp only [Bool.true_and,beq_iff_eq] at h
+  split at h
+  · rename_i dots
+    obtain ⟨_,rfl⟩ := h
+    exact ⟨.advance,(AngleSyntax.literal dots).grant (forms.get _ _ (by simp [shapes]))⟩
+  · obtain ⟨span,val⟩ := read.full forms scope h
+    exact ⟨span,val.grant (forms.get _ _ (by simp [shapes]))⟩
+
+private theorem parameters (read : Children g body child) (forms : Supplies g shapes)
+    (scope : Scope g body s) (rest : Steps (Argument (CallActual true child)) xs s ys t) :
+    Span s t ∧ ∃ u, AngleSyntax g arg s u ∧ AngleSyntax g (many nextArg) u t := by
+  induction rest with
+  | done step =>
+    cases step with
+    | last value _ =>
+      obtain ⟨span,tree⟩ := actual read forms scope value
+      exact ⟨span,_,tree,.none⟩
+  | more step tail ih =>
+    cases step with
+    | more value comma =>
+      obtain ⟨span,tree⟩ := actual read forms scope value
+      obtain ⟨after,_,first,last⟩ := ih (scope.next span).advance
+      exact ⟨(span.trans .advance).trans after,_,tree,((AngleSyntax.literal comma).seq first).more last⟩
+
+private theorem values (read : Children g body child) (forms : Supplies g shapes) :
+    Produces g body (Arguments (CallActual true child)) (optional args ⋅ literal ")") := by
+  intro s xs t scope h
+  cases h with
+  | empty close => exact ⟨.advance,AngleSyntax.absent.seq (AngleSyntax.literal close)⟩
+  | nonempty _ items close =>
+    obtain ⟨span,_,first,rest⟩ := parameters read forms scope items
+    have tree : AngleSyntax g args _ _ :=
+      (first.seq rest).grant (forms.get _ arguments (by simp [shapes]))
+    exact ⟨span.trans .advance,tree.present.seq (AngleSyntax.literal close)⟩
+
+private def Pending (g : Rules) (s t : Cursor) :=
+  s = t ∨ (AngleSyntax g spec s t ∧ (token t).text = "(")
+
+private theorem Pending.all (h : Pending g s t) : AngleSyntax g (optional spec) s t := by
+  rcases h with rfl | ⟨args,_⟩
+  · exact .absent
+  · exact args.present
+
+private theorem applied (scope : Scope g body s) (h : Applied root s n t) : Pending g s t := by
+  cases h with
+  | same _ => exact .inl rfl
+  | typed candidate =>
+    obtain ⟨_,inside,op⟩ := candidate.call
+    exact .inr ⟨scope.args .refl candidate,by simpa [token,inside] using op⟩
+
+private def Callee (g : Rules) (s t : Cursor) := ∃ u, Prefix g s u ∧ Pending g u t
+
+private theorem Callee.finish (h : Callee g s t) (end_ : (token t).text ≠ "(") : Prefix g s t := by
+  obtain ⟨_,tree,args⟩ := h
+  rcases args with rfl | ⟨_,open_⟩
+  · exact tree
+  · contradiction
+
+private theorem fields (p : Scope g body s) (rest : Steps Member xs s ys t) (head : Callee g start s) :
+    Callee g start t := by
+  induction rest with
+  | done stop => cases stop; exact head
+  | more first _ ih =>
+    cases first with
+    | more dot h =>
+      obtain ⟨name,args⟩ := h
+      have before := head.finish (by simp [dot])
+      have literal : AngleSyntax g core _ _ := .lexical (p.names .advance name)
+      have field : AngleSyntax g suffix _ _ := ((AngleSyntax.literal dot).seq literal).left.right
+      have inner := p.advance.advance
+      exact ih (inner.next args.span) ⟨_,before.append (Series.single field),applied inner args⟩
+
+private theorem starts (forms : Supplies g shapes) (scope : Scope g body s)
+    (root : Applications.Component s first u) (rest : Steps Member #[] u xs t) : Span s t ∧ Callee g s t := by
+  obtain ⟨name,args⟩ := root
+  have literal : AngleSyntax g core _ _ := .lexical (scope.names .refl name)
+  have begin_ : AngleSyntax g head _ _ := literal.grant (forms.get _ _ (by simp [shapes]))
+  have before := Span.advance.trans args.span
+  exact ⟨before.trans (Applications.members_span rest),
+    fields (scope.next before) rest ⟨_,Prefix.start begin_,applied scope.advance args⟩⟩
+
+theorem callee_syntax (read : Children g body child) (forms : Supplies g shapes) :
+    Yields g body (Qualified true child) (Prefix g) := by
+  intro s x t scope h
+  cases h with
+  | fields root rest stop =>
+    obtain ⟨span,head⟩ := starts forms scope root rest
+    exact ⟨span,head.finish stop⟩
+  | @call n u xs v _ _ root rest bracket vals =>
+    obtain ⟨span,_,head,pending⟩ := starts forms scope root rest
+    have before := (span.trans .advance).trans (recording_span (Vive.Surface.callName n xs) (advance v))
+    obtain ⟨after,body⟩ := values read forms (scope.next before) vals
+    have list : AngleSyntax g (optional args ⋅ literal ")") (advance v) t := body.focus rfl rfl rfl rfl
+    have actuals : AngleSyntax g suffix _ _ := (pending.all.seq ((AngleSyntax.literal bracket).seq list)).left
+    exact ⟨before.trans after,head.append (Series.single actuals)⟩
+
+end ViveProofs.Parser.Logical.Shapes

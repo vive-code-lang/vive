@@ -27,7 +27,10 @@ private def readWord (d : Proc) (slot : Nat → Slot) (s : Live) : Arg → Resul
   | .lit _ => pure ()
   | .reg i => do expectTy (slot i) .word; requireState d s i true
 
-private def mark (s : Live) (i : Nat) (live : Bool) : Live := s.set! i (if live then .live else .vacant)
+def Check.mark (s : Live) (i : Nat) (live : Bool) : Live := s.set! i (if live then .live else .vacant)
+
+@[simp] private theorem mark_size (s : Live) (i : Nat) (live : Bool) :
+    (mark s i live).size = s.size := by simp [mark,Array.set!]
 
 /-- Straight-line scalar assignments often leave occupancy unchanged. Share
     that state with the predecessor instead of copying the entire frame. -/
@@ -53,7 +56,7 @@ private def updateMark (s : Live) (i : Nat) (live : Bool) : Live :=
 def Check.declaredLoan (d : Proc) (origins : LoanOrigin String) : Result (LoanOrigin Nat (Option Nat)) :=
   origins.mapM (slotIndex d) (fun _ => none)
 
-private def borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Nat := none)
+def Check.borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Nat := none)
     (otherSources : List Nat := []) : Result SlotState := do
   let slot := slotAt d dst
   let some declared := slot.origins | return .fromOrigins src otherSources field
@@ -68,7 +71,7 @@ private def borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Na
 
 /-- A nested position retains the wrapper's exact view or its declared field
     projection. Both associations are checked before native code is emitted. -/
-private def nestedPositions (p : Program) (d : Proc) (s : Live) (wrapper root : Nat)
+def Check.nestedPositions (p : Program) (d : Proc) (s : Live) (wrapper root : Nat)
     (fields : List Nat) : Result (List (Nat × Nat)) := do
   -- An ordinary payload has no scope origin. This also avoids resolving
   -- the record for the common case of a plain anchored position.
@@ -93,17 +96,55 @@ private def checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (field
     if (scope.slot i).ty.isLoan && !CoveredBy.accepts s [root] i then
       throw s!"{kind} payload must derive from '{(scope.slot root).name}'"
 
+/-- A view is named by a field actually present in the payload. -/
+@[inline] def Check.pairedField? (d : Proc) (fields : List Nat) (i : Nat) : Option (Nat × String) := do
+  let member ← fields[i]?
+  return (member, ← (slotAt d member).exactRoot?)
+
 /-- Packing and unpacking route each nested position through its own declared
     view. The order comes from the two named fields, not their nominal types. -/
-private def pairedMembers (p : Program) (d : Proc) (wrapper left right : Nat)
+def Check.pairedMembers (p : Program) (d : Proc) (wrapper left right : Nat)
     (fields : List Nat) : Result (List (Nat × Nat)) := do
   let .named name _ := (slotAt d wrapper).ty | throw "expected paired record"
   let some roles := (← findRecord p name).productBindings left right | throw "expected paired fields"
   roles.mapM fun (i,root) => do
-    let member := fields[i]!
-    let some view := (slotAt d member).exactRoot? | throw "paired field must name its exact view"
+    let some (member,view) := pairedField? d fields i | throw "paired field must name its exact view"
     unless (← slotIndex d view) == root do throw "paired field belongs to a different view"
     return (member,root)
+
+/-- Open the payload fields and retain a resource or scoped partition
+    in its original home when the fields occupy that home's places. -/
+def Check.openPayload (scope : TransferScope) (s : Live) (src : Nat) (fields : List Nat) (inplace : Bool) :
+    Result Live := do
+  let slot := scope.slot
+  let p := scope.program
+  let mut state := mark s src false
+  if inplace then
+    if let .named n _ := (slot src).ty then
+      let r ← findRecord p n
+      if r.isResource || r.isScoped then
+        state := state.set! src (.partitioned ((List.range s.size).filter (s[src]!.retains ·)) r.isResource)
+  return fields.foldl (fun a i => mark a i true) state
+
+/-- Establish the retained origins of positions and borrowed fields. -/
+def Check.openPositions (scope : TransferScope) (s opened : Live) (src : Nat) (fields : List Nat) :
+    Result Live := do
+  let slot := scope.slot
+  let p := scope.program
+  let d := scope.decl
+  if let some named := (slot src).origins then
+    let origins ← declaredLoan d named
+    let parent := origins.first
+    if let .product _ second := origins then
+      ScopedRecords.checkPair s[src]! parent second
+      let bindings ← pairedMembers p d src parent second fields
+      return bindings.foldl (fun held (member,root) => held.set! member (.borrowed root)) opened
+    let nested ← nestedPositions p d s src parent fields
+    let borrowed := fields.filter fun i => (slot i).ty.isLoan
+    unless nested.isEmpty && borrowed.isEmpty do ScopedRecords.checkSource s[src]! parent
+    let opened := nested.foldl (fun live (inner,child) => live.set! inner (.borrowed child)) opened
+    return ← borrowed.foldlM (init := opened) fun live i => do return live.set! i (← borrowState d s i parent)
+  pure opened
 
 def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live) (op : Op) : Result (Live × Live) := do
   let p := scope.program
@@ -131,6 +172,8 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     access.reads.forM read
     if let some dst := access.destination then
       fresh dst
+      if let .get _ src _ := access then
+        if (slot dst).ty == .bytes then return s.set! dst (← borrowState d s dst src)
       return mark s dst true
     return s
   | .lendOctets dst src => unchanged do
@@ -291,26 +334,8 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
       read src; fields.forM (newValue d slot s)
     else
       need src; fields.forM fresh
-    let mut state := mark s src false
-    if inplace then
-      if let .named n _ := (slot src).ty then
-        let r ← findRecord p n
-        if r.isResource || r.isScoped then
-          state := state.set! src (.partitioned ((List.range s.size).filter (s[src]!.retains ·)) r.isResource)
-    let opened := fields.foldl (fun a i => mark a i true) state
-    if let some named := (slot src).origins then
-      let origins ← declaredLoan d named
-      let parent := origins.first
-      if let .product _ second := origins then
-        ScopedRecords.checkPair s[src]! parent second
-        let bindings ← pairedMembers p d src parent second fields
-        return bindings.foldl (fun held (member,root) => held.set! member (.borrowed root)) opened
-      let nested ← nestedPositions p d s src parent fields
-      let borrowed := fields.filter fun i => (slot i).ty.isLoan
-      unless nested.isEmpty && borrowed.isEmpty do ScopedRecords.checkSource s[src]! parent
-      let opened := nested.foldl (fun live (inner,child) => live.set! inner (.borrowed child)) opened
-      return ← borrowed.foldlM (init := opened) fun live i => do return live.set! i (← borrowState d s i parent)
-    pure opened
+    let opened ← openPayload scope s src fields inplace
+    openPositions scope s opened src fields
   | .alloc dst n | .init dst n | .sinit dst n => unchanged do fresh dst; word n; pure (mark s dst true)
   | .fromWords dst values => unchanged do fresh dst; values.forM word; pure (mark s dst true)
   | .store owner idx val => unchanged do need owner; word idx; word val; pure s

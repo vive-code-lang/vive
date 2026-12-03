@@ -45,7 +45,7 @@ theorem word_range (w : UInt64) : 0 ≤ (w.toNat : Int) ∧ (w.toNat : Int) ≤ 
   have lt := w.toNat_lt
   omega
 
-private theorem cast_bits {get : Lookup} (e : Eval get expr t v) (bits : intWord v = intWord n)
+theorem cast_bits {get : Lookup} (e : Eval get expr t v) (bits : intWord v = intWord n)
     (hn : InRange r n) : Eval get (.cast (.fixed r) expr) (.fixed r) n := by
   have eq : (CType.fixed r).convert v = n := by
     change represent r v = n

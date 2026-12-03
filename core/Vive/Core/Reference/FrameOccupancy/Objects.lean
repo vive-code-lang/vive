@@ -1,8 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Host
+import Vive.Core.Typing.Objects
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
+
+section
+variable {resources : Resources}
 
 /-- Match the concrete decoder layout to the complete nested value type.
     An offset must exist for every product field. -/
@@ -19,6 +23,34 @@ decreasing_by
   · simp; omega
   · have := List.sizeOf_lt_of_mem f.property
     simp; omega
+
+private theorem represents (ok : ObjectShape.describes rs obj t) : representation rs obj (layout rs t) := by
+  rw [ObjectShape.describes.eq_def] at ok
+  split at ok <;> try contradiction
+  · obtain ⟨eq, _⟩ := Bool.and_eq_true_iff.mp ok
+    cases eq_of_beq eq
+    simp [representation]
+  · obtain ⟨eq, child⟩ := Bool.and_eq_true_iff.mp ok
+    cases eq_of_beq eq
+    rw [layout, representation]
+    simp [List.all_eq_true]
+    exact .inr (represents child)
+  · rename_i align fields name args
+    cases found : rs.find? (·.name == name) <;> simp only [found, Option.any_none, Option.any_some] at ok
+    · contradiction
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at ok
+    obtain ⟨⟨⟨⟨⟨_, owned⟩, cases_⟩, _⟩, size⟩, each⟩ := ok
+    simp only [layout, found, owned, Bool.false_eq_true, ↓reduceIte, cases_]
+    rw [representation]
+    simp only [size, ObjectShape.product_offsets, Nat.le_refl, decide_true, Bool.true_and]
+    apply List.all_eq_true.mpr
+    rintro ⟨f, ty⟩ inFields
+    exact represents (List.all_eq_true.mp each (f, ty) inFields)
+termination_by sizeOf obj
+decreasing_by
+  · simp_all; omega
+  · have := List.sizeOf_lt_of_mem f.property
+    simp_all; omega
 
 private theorem collect {xs : List α} {f : α → Option Value} {ts : List Ty}
     (width : xs.length = ts.length) (built : xs.mapM f = some vs)
@@ -97,6 +129,11 @@ decreasing_by
   · have := List.sizeOf_lt_of_mem f.property
     simp_all; omega
 
+/-- Every successful decode publishes a value of the complete declared type. -/
+theorem readObject_typed (ok : ObjectShape.describes rs obj ty) (read : readObject obj bytes offset = some v) :
+    Shaped rs (layout rs ty) v :=
+  read_shape (represents ok) read
+
 def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
   | .object (.fill dst src n) => do
     let .product ts := typed dst | none
@@ -112,6 +149,8 @@ def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Opt
     else none
   | .object (.write ..) => some ⟨a,some a⟩
   | _ => none
+
+end
 
 theorem objects_sound (seen : Matches rs args a s)
     (raw : runOp policy s m op = .ok out) (check : objects rs a typed op = some e) :
@@ -149,7 +188,7 @@ theorem objects_sound (seen : Matches rs args a s)
       split at done
       · split at done <;> cases done
         · exact .no seen
-        · exact ⟨seen.put dst ⟨_,rfl⟩,fun _ => preserved fun key =>
+        · exact ⟨seen.put dst ⟨_,rfl,True.intro⟩,fun _ => preserved fun key =>
             key.replace (by simp [omitted key (seen.slot dst) clean])⟩
       · cases done; exact .no seen
     case read dst src idx shape =>

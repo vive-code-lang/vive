@@ -12,8 +12,8 @@ open Standard (Ctx Territory Local)
 
 variable {id : Nat} {p : Checked} {plan : Plan p} {root : CheckedProc}
 
-private theorem Stack.canReturn (stack : Stack plan id g base root d q ks ss)
-    (parent : ks ≠ []) (valid : (model id).world g) (end_ : Held id d (Typing.exits q.decl ok) x g) :
+private theorem Stack.canReturn (stack : Stack plan id g base root d q ks ss cursor)
+    (parent : ks ≠ []) (valid : (model id).world g) (end_ : Held id d (Typing.exits q.decl ok) x g cursor) :
     ∃ k rest, ss = k::rest ∧ (Scheduler.rejoin k.cut x k.held).isOk := by
   cases stack with
   | root => contradiction
@@ -23,7 +23,7 @@ private theorem Stack.canReturn (stack : Stack plan id g base root d q ks ss)
 
 private theorem Join.canJoin (join : Join plan q lp rp k s) (member : q ∈ p.procs)
     (valid : (model id).world g) (family : (model id).family k d l r)
-    (left : Ready plan id g l lp lt) (right : Ready plan id g r rp rt) :
+    (left : Ready plan id g l lp lt cursor) (right : Ready plan id g r rp rt cursor) :
     Runnable.Joins k lt rt := by
   unfold Runnable.Joins
   split
@@ -34,7 +34,7 @@ private theorem Join.canJoin (join : Join plan q lp rp k s) (member : q ∈ p.pr
     rw [merged]; rfl
   · trivial
 
-theorem Ready.runnable {w : World} (task : Ready plan id w.protocols d q t) (ok : (model id).world w.protocols) :
+theorem Ready.runnable {w : World} (task : Ready plan id w.protocols d q t cursor) (ok : (model id).world w.protocols) :
     Runnable.Grants p cfg t w := by
   induction task with
   | active stack point =>

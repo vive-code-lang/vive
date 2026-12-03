@@ -17,7 +17,7 @@ class CacheRace(Exception):
 
 class Store:
     """Read one WAL snapshot. Reconcile concurrent builders only at publication."""
-    def __init__(self, directory):
+    def __init__(self, directory, manifest, compiler):
         directory.mkdir(parents=True, exist_ok=True)
         self.writer = (directory / "writer.lock").open("a")
         fcntl.flock(self.writer, fcntl.LOCK_EX)
@@ -26,6 +26,17 @@ class Store:
             self.db.execute("PRAGMA journal_mode=WAL")
             self.db.execute("CREATE TABLE IF NOT EXISTS artifacts "
                             "(kind TEXT, key TEXT, generation INTEGER, value BLOB, PRIMARY KEY(kind,key))")
+            # Two checkouts can emit the same symbols with different bodies.
+            # Rebuilding a compiler in place invalidates its existing entries by stamp.
+            identity = encode([str(manifest), str(compiler)])
+            self.db.execute("CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY, identity TEXT UNIQUE)")
+            row = self.db.execute("SELECT id FROM projects WHERE identity=?", (identity,)).fetchone()
+            if row is None:
+                project = self.db.execute("INSERT INTO projects(identity) VALUES (?)", (identity,)).lastrowid
+                self.db.commit()
+            else:
+                project, = row
+            self.prefix = f"{project}/"
         finally:
             fcntl.flock(self.writer, fcntl.LOCK_UN)
         self.db.execute("BEGIN")
@@ -35,6 +46,7 @@ class Store:
         self.lock = threading.Lock()
 
     def get(self, kind, key, default=None):
+        key = self.prefix + key
         with self.lock:
             pending = self.pending.execute("SELECT value FROM writes WHERE kind=? AND key=?", (kind,key)).fetchone()
             if pending is not None:
@@ -48,6 +60,7 @@ class Store:
         return default if raw is None else json.loads(raw)
 
     def save(self, kind, key, value):
+        key = self.prefix + key
         with self.lock:
             if (kind,key) not in self.reads:
                 self.reads[kind,key] = self.generation(kind,key)
@@ -75,6 +88,7 @@ class Store:
             fcntl.flock(self.writer, fcntl.LOCK_UN)
 
     def expected(self, kind, key):
+        key = self.prefix + key
         written = self.pending.execute("SELECT 1 FROM writes WHERE kind=? AND key=?", (kind,key)).fetchone()
         return self.generation(kind,key) + int(written is not None)
 
@@ -93,6 +107,7 @@ class Store:
         return len(payload)
 
     def publish_products(self, key, expected, outputs):
+        key = self.prefix + key
         fcntl.flock(self.writer, fcntl.LOCK_EX)
         try:
             self.db.execute("BEGIN IMMEDIATE")

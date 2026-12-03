@@ -15,14 +15,14 @@ SOURCE = HERE / 'packets.vive'
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        names = ['make', 'sample', 'lookup', 'roundtrip', 'reserve']
+        names = ['make', 'sample', 'lookup', 'mark', 'roundtrip', 'reserve', 'copied_array']
         pairs = [a for n in names for a in (n, 'vive_' + n)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         storage = HERE / 'storage.vive'
         subprocess.run([NATIVE, 'export-many', storage, root, 'chain', 'vive_chain',
-                        'fan', 'vive_fan', 'update', 'vive_update',
+                        'fan', 'vive_fan', 'update', 'vive_update', 'edit_entry', 'vive_edit_entry',
                         'replace_twice', 'vive_replace_twice', 'scale_rows', 'vive_scale_rows'], check=True)
-        for proc, args, result in [('chain', [7], 6), ('fan', [], 9), ('replace_twice', [7], 21787),
+        for proc, args, result in [('edit_entry', [], 31), ('chain', [7], 6), ('fan', [], 9), ('replace_twice', [7], 21787),
                                    ('scale_rows', [117, 3], 239), ('scale_rows', [299, 3], 199),
                                    ('update', [41, 1], 42), ('update', [2**64-1, 1], 2**64-1)]:
             ref = json.loads(subprocess.check_output([VIVE, 'run', storage, proc, *map(str, args)]))
@@ -41,7 +41,8 @@ bool through_owners(uint64_t x, uint64_t *out) {
         subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-I', root, '-I', CORE / 'runtime',
                         HERE / 'client.c', *sorted(root.glob('*.c')), '-o', exe], check=True)
         subprocess.run([exe], check=True)
-        for name, inputs, expected in [('roundtrip', ['-13'], -13), ('reserve', ['-21', '80'], -21),
+        for name, inputs, expected in [('copied_array', ['7'], 14), ('roundtrip', ['-13'], -13),
+                                       ('reserve', ['-21', '80'], -21),
                                        ('reserve', ['14', str(2**64-1)], 14)]:
             ref = json.loads(subprocess.check_output([VIVE, 'run', SOURCE, name, *inputs]))
             assert ref['result'] == expected, ref

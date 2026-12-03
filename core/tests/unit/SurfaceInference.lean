@@ -23,6 +23,12 @@ private def check (text : String) : Except String CheckedModule := do
   let m ← parseModule "inference.vive" text
   Elaboration.check "inference.vive" m
 
+-- An identifier named proc cannot turn a value module into a frame module.
+#guard !(parseModule "mode.vive" "module m; # comment\npub f(proc:Bool)->Bool { return proc; }").isOk
+
+-- Forwarding refers to a member of a single import alias.
+#guard !(parseModule "target.vive" "module m; f = a.b.c();").isOk
+
 -- An inferred input cannot carry an origin marker.
 #guard !(parseModule "origin.vive" "module m; f(x@) { return x; }").isOk
 
@@ -52,6 +58,44 @@ private def lateMerge : Bool := Id.run do
 /- One declared numeric domain still does not anchor a comparison. -/
 #guard !(check "module values; domain N=0..9; pub f()->Bool { return 1 < 2; }").isOk
 #guard (check "module values; domain N=0..9; pub f()->Bool { return N(1) < 2; }").isOk
+
+/-- A payload shadows the outer name before discovery knows its type.
+    Resolving the caller first or the helper first gives the same contract. -/
+private def shadowedPayload (input body : String) : Bool := Id.run do
+  let header := "module values; pub domain A=0..15; pub domain B=0..15; pub record Item { field:B; } "
+  let helper := "test(work,value:A,target) -> Bool { " ++ body ++ " } "
+  let caller := "pub run(work:" ++ input ++ ",value:A) -> Bool { return test(work,value,1); } "
+  for declarations in #[helper ++ caller, caller ++ helper] do
+    let .ok m := check (header ++ declarations) | return false
+    let some f := m.functions.find? (·.decl.name.text == "test") | return false
+    if f.params[2]!.2 != .named "B" then return false
+  return true
+
+#guard shadowedPayload "Result[B,B]"
+  "answer := match work { Ok(value) => value == target; Err(_) => false; }; return answer;"
+#guard shadowedPayload "Item" "if true { (value,) := work; return value == target; } return false;"
+
+/-- The comparison anchors a chain of replacements after the helper
+    call. A separate setter waits for its caller's record type. Both
+    helpers need their private signatures before ordinary checking. -/
+private def replacementContracts : Bool := Id.run do
+  let leaf := "Leaf(arg) { return 2; } "
+  let field := "fieldValue() { return 3; } "
+  let set := "update(r) -> Bool { r.value = fieldValue(); return true; } "
+  let run := "pub run() -> Bool {
+    p := 1; x := 1; y := 1;
+    x = y; y = Leaf(p); p = A(2);
+    if x < A(3) { return update(Item(1)); }
+    return false;
+  } "
+  for body in #[leaf ++ field ++ set ++ run, run ++ set ++ field ++ leaf] do
+    let .ok m := check ("module values; pub domain A=0..15; record Item { value:A; } sum Report { Leaf(A), Empty } " ++ body) | return false
+    let some f := m.functions.find? (·.decl.name.text == "Leaf") | return false
+    let some g := m.functions.find? (·.decl.name.text == "fieldValue") | return false
+    if f.params != #[("arg", .named "A")] || f.result != .named "A" || g.result != .named "A" then return false
+  return true
+
+#guard replacementContracts
 
 private def contracts := "module values;
 pub domain A = 0..15;
@@ -91,6 +135,29 @@ private def checkContracts : Except String Unit := do
   if (Annotation.certify m.types instances changed).isOk then throw "accepted missing annotation in second arm"
 
 #guard checkContracts.isOk
+
+/-- The launch supplies the worker's input. A use of its awaited
+    result fixes a different nominal output and another private input. -/
+private def inferredWorker : Bool := Id.run do
+  let header := "module workers; pub domain N=0..15; pub domain A=0..15; pub domain Launch=0..0; "
+  let workers := "worker(x) { return 1; } sink(y) { return A(2); } "
+  let caller := "pub run(x:N) -> Result[A,Launch] !{spawn} {
+    scope jobs {
+      child := (spawn jobs { return worker(x); })?;
+      value := await child;
+      extra := sink(value);
+      return Ok(value+extra);
+    }
+  } "
+  for decls in #[workers ++ caller, caller ++ workers] do
+    let .ok m := check (header ++ decls) | return false
+    let some w := m.functions.find? (·.decl.name.text == "worker") | return false
+    let some sink := m.functions.find? (·.decl.name.text == "sink") | return false
+    if w.params != #[("x", .named "N")] || w.result != .named "A" || sink.params != #[("y", .named "A")] then
+      return false
+  return true
+
+#guard inferredWorker
 
 private def jobs := "module workers;
 pub domain N = 0..255;
@@ -148,3 +215,15 @@ private def subscriptions : Bool := Id.run do
     m.functions.all (fun f => (Annotation.certify m.types m.instances f).isOk)
 
 #guard subscriptions
+
+-- Only an untyped binding can introduce an outcome's failure block.
+private def bindingSyntax (stmt : String) :=
+  parseModule "binding.vive" ("module binding; pub f(x:D)->D { " ++ stmt ++ " return x; }")
+
+#guard !(bindingSyntax "y:D := x else;").isOk
+#guard !(bindingSyntax "y := x; y = x else;").isOk
+#guard (bindingSyntax "Done := probe(x) else { return x; }").isOk
+
+-- A braced match starts with a pattern in all three positions.
+#guard ["match x {}", "return match x {};", "y := match x {};"].all fun stmt =>
+  !(parseBody "match.vive" ("{ " ++ stmt ++ " }") 1).isOk

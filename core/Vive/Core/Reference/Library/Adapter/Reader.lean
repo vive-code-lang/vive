@@ -48,15 +48,18 @@ def object (s : Template W V) (i : Nat) : Option {v // s.object? i = some v} :=
   | some v => some ⟨v,rfl⟩
   | none => none
 
+private def known : Symbol W V → Bool | .word _ | .object _ => true | _ => false
+
 omit [DecidableEq W] [DecidableEq V] in
-private theorem live (a : Env W V) {s : Template W V} (h : s[i]? = some sym) (filled : sym ≠ .vacant) :
+private theorem live (a : Env W V) {s : Template W V} (h : s[i]? = some sym) (filled : known sym) :
     ∃ v, a.value sym = some v ∧ liveAt (a.slots s) i = .ok v := by
   cases sym with
-  | vacant => contradiction
+  | vacant | saved _ => contradiction
   | word w => exact ⟨_,rfl,a.live h rfl⟩
   | object o => exact ⟨_,rfl,a.live h rfl⟩
 
-private def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
+/-- Check one local primitive using the symbolic inputs and library-specific facts. -/
+def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
     Option (Effect e op s m) := do
   match op with
   | .set dst arg =>
@@ -69,6 +72,14 @@ private def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
     let ⟨ok,eq⟩ ← r.cmp f a b
     return ⟨ok,s,m,fun x => by
       simp only [runOp,Env.arg _ h,Env.arg _ g,eq x,bind,Except.bind,pure,Except.pure]⟩
+  | .select f dst lhs rhs yes no =>
+    let ⟨a,h⟩ ← number s lhs
+    let ⟨b,g⟩ ← number s rhs
+    let ⟨ok,eq⟩ ← r.cmp f a b
+    let ⟨value,hit⟩ ← number s (if ok then yes else no)
+    return ⟨true,s.set! dst (.word value),m,fun x => by
+      simp only [runOp,Env.arg _ h,Env.arg _ g,eq x,Env.arg _ hit,Env.put,Env.value,
+        bind,Except.bind,pure,Except.pure]⟩
   | .bin f dst lhs rhs =>
     let ⟨a,h⟩ ← number s lhs
     let ⟨b,g⟩ ← number s rhs
@@ -80,7 +91,7 @@ private def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
   | .move src dst =>
     match h : s[src]? with
     | some sym =>
-      if filled : sym ≠ .vacant then
+      if filled : known sym then
         return ⟨true,(s.set! src .vacant).set! dst sym,m,fun x => by
           obtain ⟨v,eq,got⟩ := live (e x) h filled
           simp only [runOp,got,bind,Except.bind,pure,Except.pure,Env.put,eq]; rfl⟩
@@ -95,13 +106,33 @@ private def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
     | _ => r.primitive (.drop i) s m
   | op => r.primitive op s m
 
-private def walk (r : Reader e p) (invoke : Summarize e p) (q : CheckedProc) :
-    Nat → (pc : Nat) → (s : Template W V) → (m : Nat) → Option (Summary e p (site e q pc s) m)
-  | 0, _, _, _ => none
-  | fuel+1, pc, s, m => do
+/-- Assemble evidence while following one symbolic instruction path.
+    The same traversal builds a whole return or a segment up to a
+    designated loop boundary. -/
+structure PathOps (e : World I W V) (p : Checked) (q : CheckedProc)
+    (A : Nat → Template W V → Nat → Type) where
+  stop? : (pc : Nat) → (s : Template W V) → (m : Nat) → Option (A pc s m)
+  ret? : {pc : Nat} → {ok : Bool} → {s : Template W V} → {m : Nat} →
+    q.code[pc]? = some (.ret ok) → Option (A pc s m)
+  jump : {pc dst m : Nat} → {s : Template W V} → q.code[pc]? = some (.jump dst) → A dst s m → A pc s m
+  step : {pc y n m : Nat} → {s : Template W V} → {op : Op} → q.code[pc]? = some (.step op y n) →
+    (op_ : Effect e op s m) → A (if op_.ok then y else n) op_.out op_.final → A pc s m
+  call : {pc y n m : Nat} → {s : Template W V} → {name : String} → {types : List Ty} → {args : List Nat} →
+    {callee : CheckedProc} → q.code[pc]? = some (.step (.call name types args []) y n) →
+    findProc p name = .ok callee → callee.decl.nativeLeaf.isSome = false →
+    (worker : Summary e p (entry e callee (s.gather args)) m) → args.length ≤ worker.out.size →
+    A (if worker.ok then y else n) (s.restore args worker.out) worker.final → A pc s m
+
+@[nospecialize] def follow (r : Reader e p) (invoke : Summarize e p) {q : CheckedProc}
+    {A : Nat → Template W V → Nat → Type} (path : PathOps e p q A) :
+    Nat → Bool → (pc : Nat) → (s : Template W V) → (m : Nat) → Option (A pc s m)
+  | 0,_,_,_,_ => none
+  | fuel+1,again,pc,s,m => do
+    if !again then
+      if let some answer := path.stop? pc s m then return answer
     match h : q.code[pc]? with
-    | some (.ret _) => return .ret h
-    | some (.jump dst) => return .jump h (← walk r invoke q fuel dst s m)
+    | some (.ret _) => path.ret? h
+    | some (.jump dst) => return path.jump h (← follow r invoke path fuel false dst s m)
     | some (.step (.call name _ args []) y n) =>
       match target : findProc p name with
       | .error _ => none
@@ -109,14 +140,25 @@ private def walk (r : Reader e p) (invoke : Summarize e p) (q : CheckedProc) :
         if plain : callee.decl.nativeLeaf.isSome = false then
           let worker ← invoke callee (s.gather args) m
           if enough : args.length ≤ worker.out.size then
-            let rest ← walk r invoke q fuel (if worker.ok then y else n) (s.restore args worker.out) worker.final
-            return .call h target plain worker enough rest
+            let rest ← follow r invoke path fuel false (if worker.ok then y else n) (s.restore args worker.out) worker.final
+            return path.call h target plain worker enough rest
         none
     | some (.step op y n) =>
       let effect ← effect? r op s m
-      let rest ← walk r invoke q fuel (if effect.ok then y else n) effect.out effect.final
-      return .step h effect rest
+      let rest ← follow r invoke path fuel false (if effect.ok then y else n) effect.out effect.final
+      return path.step h effect rest
     | _ => none
+
+private def returns (e : World I W V) (p : Checked) (q : CheckedProc) :
+    PathOps e p q (fun pc s m => Summary e p (site e q pc s) m) where
+  stop? _ _ _ := none
+  ret? h := some (.ret h)
+  jump h a := .jump h a
+  step h op a := .step h op a
+  call h target plain worker enough a := .call h target plain worker enough a
+
+private def walk (r : Reader e p) (invoke : Summarize e p) (q : CheckedProc) (fuel : Nat) :=
+  follow r invoke (returns e p q) fuel false
 
 private def run? (r : Reader e p) : Nat → Summarize e p
   | 0, _, _, _ => none
@@ -132,13 +174,17 @@ private def run? (r : Reader e p) : Nat → Summarize e p
     summary. One branch is followed for the entire class of inputs. -/
 def summarize? (r : Reader e p) : Summarize e p := run? r p.procs.length
 
+/-- Check the remainder of a procedure from an explicit local frame. -/
+def from? (r : Reader e p) (q : CheckedProc) (pc : Nat) (s : Template W V) (m : Nat) :=
+  walk r r.summarize? q q.code.size pc s m
+
 end Reader
 /-- Compare the observed return with a specification of the public slots.
     Private locals are intentionally outside the caller's contract. -/
 structure CheckedReturn (e : World I W V) (p : Checked) (q : CheckedProc)
     (args out : Template W V) (ok guardOnly : Bool) (start final : Nat) where
-  steps : Nat
-  executes : ∀ x, Returns p (e x).policy steps (entry e q args x)
+  cost : Cost
+  executes : ∀ x, Returns p (e x).policy (cost.bound (e x).units) (entry e q args x)
     ((e x).memory start) ok ((e x).slots out) ((e x).memory final)
   preflight : guardOnly = true → ∀ x, Preflight (e x).policy (entry e q args x) ((e x).memory start)
 
@@ -148,7 +194,7 @@ structure CheckedReturn (e : World I W V) (p : Checked) (q : CheckedProc)
   let answer ← r.summarize? q args start
   if h : answer.ok = ok ∧ answer.final = final ∧ answer.out.toList.take out.size = out.toList ∧
       (guardOnly = true → answer.guardOnly = true) then
-    return ⟨answer.steps,fun x => by
+    return ⟨answer.cost,fun x => by
       obtain ⟨s,ran,prefix_⟩ := answer.returns x
       exact ⟨s,by rwa [h.1,h.2.1] at ran,(e x).truncate h.2.2.1 prefix_⟩,
       fun g => answer.preflight (h.2.2.2 g)⟩

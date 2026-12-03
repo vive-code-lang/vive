@@ -2,10 +2,26 @@
 import ViveProofs.Expressions.Reader
 import ViveProofs.Expressions.Boolean
 import ViveProofs.Expressions.Structured
+import ViveProofs.Expressions.Document
 
 /-! VC-001, VC-002, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.Document.text_emits_iff` and `files_emits_iff` relate
+      the lexical program of a certified module to ordinary compilation,
+      root selection and Reference execution for every input. Each result
+      lane agrees, including the tag and inactive padding of an outcome.
+      `Shape.product_iff` and `Shape.choice_iff` describe these values.
+      `text_iff` and `files_iff` specialize to scalar signatures.
+      `Lexical.Block.preserves` protects shadowed bindings and saved
+      loop state. `Block.count_iff` and `Count.Scan.indices` describe
+      the sequence of visits below a captured endpoint.
+      `Lexical.Domain.converts` checks mathematical representability,
+      and the `SignedWord` lemmas characterize overflow, shifts and
+      truncating divmod for S-NUMERIC-005 through S-NUMERIC-009.
+    * `Expressions.structuredProgram` links calls between lexical blocks.
+      `Lexical.ProgramCertificate.emits_iff` relates the source call tree
+      to the selected worker for every result and refusal.
     * `Expressions.Structured.returns` relates finite executions of
       lexical blocks to Reference, including while loops with nested
       bindings, break, continue and ordinary refusal.

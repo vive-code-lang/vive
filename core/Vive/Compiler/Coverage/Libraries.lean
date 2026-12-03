@@ -1,12 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.ProofReport
-import Vive.Compiler.Correspondence.Equality
+import Vive.Compiler.Coverage.Libraries.WordMap
+import Vive.Compiler.Coverage.Libraries.WordVector
 import Vive.Core.Reference.Library.Search.Window.Adapter
 import Vive.Core.Reference.Library.Bytes.Fill
 import Vive.Core.Reference.Library.Bytes.Reverse
+import Vive.Core.Reference.Library.Bytes.Order.Read
 
 namespace Vive.Compiler.Coverage
-open Core Reference.Library ProofReport
+open Core Reference.Library ProofReport Libraries
 open JsonOutput (Value encode)
 
 private def searchClaim : Search.Query → String
@@ -15,12 +16,6 @@ private def searchClaim : Search.Query → String
   | .binary => "Success at the first match, or ordinary refusal carrying the insertion index"
   | .find => "Tag 0 at the first match, or tag 1 with the insertion index"
   | .bounds => "Tag 1 with the half-open range of all matches, or tag 0 with two equal insertion indexes"
-
-private def operation (rule name : String) (result : Value) :=
-  withField (withField result "rule" (encode rule)) "operation" (encode name)
-
-private def report (rule name : String) (steps : Nat) (theorems claims assumptions : List String) :=
-  operation rule name (counted (proved theorems claims assumptions) [("maxReferenceInstructions",encode steps)])
 
 private def search (p : Checked) (proc : CheckedProc) : Option Value := do
   let assumption := "A nondecreasing unsigned word span of length < 2^64 and a word key"
@@ -58,11 +53,33 @@ private def byteEdit (proc : CheckedProc) : Option Value := do
       ["The byte at each index i comes from index n−1−i. A second reversal restores the entire original memory"]
   none
 
-/-- Functional specifications are identified by their checked effect
-    on the public parameters, independent of the worker's spelling. -/
+private def byteRead (p : Checked) (proc : CheckedProc) : Option Value := do
+  let ns := "Vive.Core.Reference.Library.Bytes.Order."
+  let common := ["Both view descriptors and the entire memory are preserved"]
+  let assumptions := ["Two backed byte views with lengths < 2^64 and a vacant result slot",
+    "The instruction bound uses n, the shorter length"]
+  let claim := fun (name cost : String) (theorems claims : List String) =>
+    operation "S-LIBRARY-042" name <| withField
+      (proved (theorems.map (ns ++ ·)) (claims ++ common) assumptions) "referenceInstructionBound" (encode cost)
+  if (Bytes.Order.PrefixWorker.certify? proc).isSome then
+    return claim "compare_prefix" "6*n + 8" ["PrefixWorker.Certificate.compares"]
+      ["For equal-length inputs, returns 0, 1 or 2 according to the first differing byte"]
+  if let some d := Bytes.Order.Read.certify? p proc .compare then
+    return claim "compare" s!"{d.cost.rate}*n + {d.cost.fixed}"
+      ["Read.runs","Pair.less_iff","Pair.equal_iff","Pair.greater_iff"]
+      ["Unsigned lexicographic order: 0 for less, 1 for equal, 2 for greater. Shorter equal prefixes come first"]
+  if let some d := Bytes.Order.Read.certify? p proc .equal then
+    return claim "equal" s!"{d.cost.rate}*n + {d.cost.fixed}" ["Read.runs","Pair.equal_iff"]
+      ["The Boolean result is true exactly when the lengths and all corresponding bytes match"]
+  none
+
+
+/-- Each reader checks the selected graph against a functional specification. -/
 def librarySemantics (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some Ty.span => search p proc
   | some Ty.mutbytes => byteEdit proc
-  | _ => none
+  | some Ty.bytes => byteRead p proc
+  | _ => Libraries.map? p proc <|> Libraries.vector? p proc
+
 end Vive.Compiler.Coverage

@@ -125,6 +125,8 @@ def partitioned (g : Env) : Op → Bool
   | .pack a ids | .unpack a ids => Check.partition g.slot a ids
   | _ => false
 
+def restoresOctets (op : Op) := op matches .returnOctets ..
+
 def Access (g : Env) (f : Frame) (op : Op) (role : IR.Role) (i : Nat) : Prop :=
   let live := Holds f i true
   let new := forgettable (g.slot i) ∨ Holds f i false
@@ -137,8 +139,8 @@ def Access (g : Env) (f : Frame) (op : Op) (role : IR.Role) (i : Nat) : Prop :=
   | .update => live ∧ Available f i scopedRead
   | .take => live ∧ (inPlace ∨ Available f i)
   | .write =>
-    ((op matches .returnOctets ..) ∧ live) ∨
-    ((inPlace ∨ Available f i) ∧ (new ∨ (inPlace ∧ (f[i]? matches some (.partitioned ..)))))
+    if restoresOctets op then live
+    else (inPlace ∨ Available f i) ∧ (new ∨ (inPlace ∧ (f[i]? matches some (.partitioned ..))))
   | .clear => (op matches .endLoans _) ∨ (forgettable (g.slot i) ∧ Available f i)
   | .actual => True
 
@@ -146,7 +148,7 @@ instance : Decidable (Access g f op role i) := by cases role <;> unfold Access <
 
 def Separates (g : Env) (f : Frame) (op : Op) : Prop :=
   let ops := (operands op).1
-  ((op matches .returnOctets ..) ∨ ∀ h ∈ f.toList.zipIdx, (g.ty h.2).isExclusiveView →
+  (restoresOctets op ∨ ∀ h ∈ f.toList.zipIdx, (g.ty h.2).isExclusiveView →
     ∀ a ∈ ops, (a.1 matches .read | .update | .address | .actual) → a.2 ∉ h.1.parents) ∧
   (partitioned g op ∨ !g.slots.any (·.placeHome.isSome) ∨ ∀ a ∈ ops, (a.1 matches .read | .address) = false →
     (∀ b ∈ ops, placeOverlap (Slot.addresses g.slots) a.2 b.2 = false) ∧
@@ -154,29 +156,40 @@ def Separates (g : Env) (f : Frame) (op : Op) : Prop :=
 
 instance : Decidable (Separates g f op) := by unfold Separates; infer_instance
 
-private def clean (g : Env) (i : Nat) :=
+def cleanSlot (g : Env) (i : Nat) :=
   !ValueInputs.retained g.caller i && (g.ty i == .word || g.ty i == .owner)
 
-private def source (g : Env) (op : Op) (dst : Nat) : Option Roots :=
-  match op with
+/-- An instruction that creates a loan retains its immediate source. -/
+def loanSource : Op → Option Roots
   | .openSpan _ a .. | .openSlice _ a .. | .borrowCell _ a .. | .compactLast _ a
   | .object (.view _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
   | .borrow _ a path => some (.exact a path.fieldsRev.getLast?)
   | .openWindow w => some (.exact w.source none)
   | .destination (.claim _ view _) => some (.exact view none)
-  | .unpack a _ | .caseOf a _ _ false => if (g.ty dst).isLoan then g.roots a else none
   | _ => none
 
-private def written (g : Env) (op : Op) (dst : Nat) : SlotState := Id.run do
+def writeRoots (g : Env) (op : Op) (dst : Nat) : Option Roots :=
+  match op with
+  | .host (.get _ a _) => if g.ty dst == .bytes then some (.exact a none) else none
+  | .unpack a _ | .caseOf a _ _ false => if (g.ty dst).isLoan then g.roots a else none
+  | _ => loanSource op
+
+def writeState (g : Env) (op : Op) (dst : Nat) : SlotState := Id.run do
   if let .openSlice _ a start count := op then
     if (g.roots dst).isNone then
       if let some first := ChildLoans.window? g.caller a start count then return .child a first
-  if let some src := source g op dst then return issued g dst src
+  if let some src := writeRoots g op dst then return issued g dst src
   return (g.roots dst).elim .live .loan
+
+theorem writeState_occupied (g : Env) (op : Op) (i : Nat) : occupied (writeState g op i) := by
+  have loan (src) : occupied (issued g i src) := by unfold issued; split <;> rfl
+  have home : occupied ((g.roots i).elim .live .loan) := by cases g.roots i <;> rfl
+  unfold writeState
+  repeat' first | rfl | exact home | apply loan | split | dsimp only
 
 /-- An unpack takes just its record. Resource and scoped partitions
     continue to retain the original parents after that take. -/
-private def retainedPartition (g : Env) (op : Op) : Option (Nat × Bool) := do
+def retainedPartition (g : Env) (op : Op) : Option (Nat × Bool) := do
   let .unpack a _ := op | none
   guard (partitioned g op)
   let .named n _ := g.ty a | none
@@ -184,7 +197,7 @@ private def retainedPartition (g : Env) (op : Op) : Option (Nat × Bool) := do
   guard (r.isResource || r.isScoped)
   return (a,r.isResource)
 
-private def taken (g : Env) (f : Frame) (op : Op) : SlotState :=
+def takeState (g : Env) (f : Frame) (op : Op) : SlotState :=
   match retainedPartition g op with
   | none => .vacant
   | some (i,resource) => .partitioned ((List.range f.size).filter (f[i]?.getD .vacant).parents.contains) resource
@@ -197,11 +210,11 @@ def updates (g : Env) (f : Frame) (op : Op) (ok : Bool) : List (Nat × SlotState
     let q := (g.callee name).getD default
     (args.zip q.args).filterMap fun (i,s) => (capture g q args i s ok).map (i,·)
   | .returnOctets .. => []
-  | .bank .cleanup => if ok then ((List.range f.size).filter (clean g)).map (·,.vacant) else []
+  | .bank .cleanup => if ok then ((List.range f.size).filter (cleanSlot g)).map (·,.vacant) else []
   | _ => if !ok then [] else (operands op).1.filterMap fun (role,i) =>
     match role with
-    | .write => some (i,written g op i)
-    | .take => some (i,taken g f op)
+    | .write => some (i,writeState g op i)
+    | .take => some (i,takeState g f op)
     | .clear => some (i,.vacant)
     | _ => none
 
@@ -221,8 +234,29 @@ theorem Fits.get (fit : Fits g a b) (i : Nat) : Weakens (g.slot i) (a[i]?.getD .
   · exact fit.2.2 _ (List.mem_range.mpr valid)
   left; rw [getElem?_neg a i (by rw [fit.1]; exact valid),getElem?_neg b i (by rw [fit.2.1]; exact valid)]
 
-private theorem taken_eq (fit : Fits g a b) : taken g a op = taken g b op := by
-  unfold taken
+theorem takeState_empty (g : Env) (f : Frame) (op : Op) : occupied (takeState g f op) = false := by
+  unfold takeState
+  split <;> rfl
+
+theorem takeState_vacant (h : ∀ a ids, op ≠ .unpack a ids) : takeState g f op = .vacant := by
+  have absent : retainedPartition g op = none := by
+    unfold retainedPartition
+    split <;> first | rfl | exact (h _ _ rfl).elim
+  rw [takeState, absent]
+
+theorem takeState_partition (part : (takeState g f (.unpack i ids) matches .partitioned ..)) :
+    (g.ty i).isWindow = false := by
+  unfold takeState at part
+  cases kept : retainedPartition g (.unpack i ids) with
+  | none => rw [kept] at part; contradiction
+  | some v =>
+    obtain ⟨j, resource⟩ := v
+    unfold retainedPartition at kept
+    cases ty : g.ty i <;> simp [ty, Option.bind_eq_some] at kept
+    rfl
+
+private theorem taken_eq (fit : Fits g a b) : takeState g a op = takeState g b op := by
+  unfold takeState
   cases part : retainedPartition g op with
   | none => rfl
   | some x =>
@@ -269,7 +303,7 @@ def Obligations (g : Env) (f : Frame) : Op → Prop
   | .call name _ args _ => Found (g.callee name) fun q =>
       ∀ pair ∈ args.zip q.args, Formal g f q args pair.1 pair.2
   | .endLoans ids => ∀ i ∈ ids, Available (result g f (.endLoans ids) true) i
-  | .bank .cleanup => ∀ i ∈ List.range f.size, clean g i → Available f i
+  | .bank .cleanup => ∀ i ∈ List.range f.size, cleanSlot g i → Available f i
   | .destination (.fill view ticket _) | .destination (.cancel view ticket) =>
       f[ticket]? = some (.borrowed view)
   | .move src dst => ∀ origin ∈ (g.roots dst).toList, f[src]? = some (.loan origin)
@@ -290,7 +324,7 @@ instance : Decidable (Obligations g f op) := by unfold Obligations; split <;> in
 def Reads (g : Env) (f : Frame) (op : Op) : Prop :=
   (∀ i ∈ (operands op).2, Holds f i true) ∧
   (∀ ref ∈ (operands op).1, Access g f op ref.1 ref.2 ∧
-    ((ref.1 matches .write) → ∀ src ∈ (source g op ref.2).toList,
+    ((ref.1 matches .write) → ∀ src ∈ (writeRoots g op ref.2).toList,
       From g f ref.2 src ∧ ((g.ty ref.2).isExclusiveView → Available f src.first))) ∧
   Separates g f op ∧ Obligations g f op
 

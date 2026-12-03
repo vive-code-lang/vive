@@ -130,7 +130,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
         pc := other
       else return ← none
     | .step (.call name _ actuals windows) next _ =>
-      lap ← Helpers.expand effects name lap actuals windows
+      lap ← Helpers.expand effects name lap actuals windows (ambientBinary := true)
       pc := next
     | .step op next _ =>
       lap ← lap.primitive ty op
@@ -162,6 +162,9 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   guard (lap.body.store.isSome || !reductions.isEmpty || !lap.body.tests.isEmpty)
   let body := lap.body
   let bounds := Thunk.mk fun _ => body.upperBounds
+  for term in body.terms do
+    if let .gather view layout index := term then
+      guard (ty view == .bytes && ok index && gatherExtent bounds.get layout index < UInt64.size)
   return ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
     cursors,reductions,writes,[],64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
     body.transfer? counter reductions bounds,rfl⟩
@@ -240,15 +243,17 @@ def Plan.needsBacking (plan : Plan p) : Bool :=
 /-- A dependency between a read stream and the record written each lap. -/
 inductive SeparationRule where
   | disjointViews | admittedLoans | sameLane | forwardOnly
-  | disjointPrefix | disjointGroup | identicalOrDisjointGroup
+  | disjointPrefix | identicalOrDisjointPrefix | disjointGroup | identicalOrDisjointGroup
   deriving Repr
 
 /-- Unit streams keep their relative displacement across commit groups.
-    Other streams need separation across the whole fitted prefix. -/
+    A fitted map reads before it writes. Equal contiguous steps allow the
+    same element to supply an input throughout the prefix. -/
 def Plan.separationRules (plan : Plan p) (admitted : Bool) : List (Span × SeparationRule) := Id.run do
   let some stores := plan.body.store | return []
   unless plan.needsBacking do return []
   let dst := stores.window.first
+  let pointwise := plan.fittedMap && stores.fields.size == 1
   let unitGroup := !plan.fittedMap && stores.fields.size == 1 && dst.unitByte
   let compact := plan.compactionWidth?.isSome
   let rule := fun (src : Span) => match plan.separated.lookup src.view with
@@ -257,6 +262,7 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) : List (Span × Separ
       if scope.isSome && admitted then .admittedLoans
       else if compact && dst.compacts src then .forwardOnly
       else if !plan.body.readsAfterStore && stores.window.containsInStride src then .sameLane
+      else if pointwise && dst.sameStep src then .identicalOrDisjointPrefix
       else if !unitGroup || !src.unitByte then .disjointPrefix
       else if plan.body.readsAfterStore then .disjointGroup
       else .identicalOrDisjointGroup

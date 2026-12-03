@@ -6,6 +6,7 @@ import ViveProofs.Renderer.Workers.Storage
 namespace ViveProofs.Renderer.Workers
 open Vive.Core Native Reference
 open Vive.C.Scalar
+open ScalarC.Workers (binding)
 variable {w : Worker} {addr : Address} {store : Store} {slots : Slots} {v : Variable} {i : Nat}
 
 theorem payload_word (n : UInt64) : Payload .u64 (.word n) n.toNat := by
@@ -17,7 +18,7 @@ theorem decoded (n : Int) (fit : CType.u64.Fits n) : (intWord n).toNat = n :=
   (u64_convert n).symm.trans (convert_id fit)
 
 theorem Aligned.word (live : Aligned w addr store slots)
-    (var : w.vars[i]? = some v) (typed : v.ty = .u64) (present : ∃ value,slots[i]? = some (some value)) :
+    (var : binding w i = some v) (typed : v.ty = .u64) (present : ∃ value,slots[i]? = some (some value)) :
     ∃ n : UInt64, readArg slots (.reg i) = .ok n ∧ store (addr v.place) = some ⟨.u64,some n.toNat,true⟩ := by
   obtain ⟨u,seen⟩ := present
   obtain ⟨n,found,fit,_,ok⟩ := live.read var seen
@@ -35,7 +36,7 @@ theorem read_present (h : readArg slots (.reg i) = .ok u) : ∃ v, slots[i]? = s
 abbrev WordVal (get : Lookup) (x : Expr) (n : UInt64) : Prop := Eval get x .u64 n.toNat
 
 theorem Aligned.load (live : Aligned w addr store slots)
-    (var : w.vars[i]? = some v) (typed : v.ty = .u64) (read : readArg slots (.reg i) = .ok n) :
+    (var : binding w i = some v) (typed : v.ty = .u64) (read : readArg slots (.reg i) = .ok n) :
     WordVal ((State.mk store locals).lookup addr) (.load (.outer v.place)) n := by
   obtain ⟨k,same,cell⟩ := live.word var typed (read_present read)
   cases Except.ok.inj (same.symm.trans read)

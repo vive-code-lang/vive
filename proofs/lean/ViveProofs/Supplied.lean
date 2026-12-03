@@ -34,14 +34,26 @@ structure Translation (s : Snapshot) (root : String) where
   evidence : input.evidence = .client catalog
   selected : Surface.Selected input.program (Selection.standalone input.program) catalog root
 
-def certify (s : Snapshot) (root : String) : Result (Translation s root) := do
+abbrev Select (s : Snapshot) := (root : String) → Result (Translation s root)
+
+/-- Admit a snapshot once, then select any number of roots with the same
+    input and retained catalog. -/
+def prepare (s : Snapshot) : Result (Select s) := do
   match compiled : s.compile with
   | .error error => throw error
   | .ok input =>
     match evidence : input.evidence with
     | .client catalog =>
-      let t ← Surface.select input.program (Selection.standalone input.program) catalog root
-      return ⟨input,compiled,catalog,evidence,t⟩
+      return fun root => do
+        let t ← Surface.select input.program (Selection.standalone input.program) catalog root
+        return ⟨input,compiled,catalog,evidence,t⟩
     | _ => throw "expected the supplied library's source catalog"
+
+def certify (s : Snapshot) (root : String) : Result (Translation s root) := do
+  (← prepare s) root
+
+theorem prepared (h : prepare s = .ok select) : certify s root = select root := by
+  rw [certify,h]
+  rfl
 
 end ViveProofs.Supplied

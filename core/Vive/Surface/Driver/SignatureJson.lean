@@ -32,7 +32,7 @@ structure SignatureInfo where
 private def places (xs : List (String × String)) : Json :=
   toJson (xs.map fun (name,ty) => Json.mkObj [("name",name),("type",ty)])
 
-private def SignatureInfo.report (i : SignatureInfo) : Json :=
+def SignatureInfo.report (i : SignatureInfo) : Json :=
   Json.mkObj <| [
     ("name",toJson i.name), ("kind",toJson i.kind), ("scope",toJson i.scope), ("public",toJson i.public_),
     ("declaration",Json.mkObj [("file",i.file),("line",toJson i.line),("column",toJson i.column)]),
@@ -51,7 +51,7 @@ def signatureReport (path : String) (entry : Option String) (infos : Array Signa
     if infos.isEmpty then
       failAt path (Site.atPosition 1 1) "S_SIGNATURE"
         s!"no callable '{name}' in this module's scope. Query without a name to list the visible signatures"
-  let infos := infos.qsort (·.name < ·.name)
-  return Json.mkObj [("signatures",.arr (infos.map SignatureInfo.report))]
+  let ordered := infos.toList.mergeSort (·.name ≤ ·.name)
+  return Json.mkObj [("signatures",.arr (ordered.toArray.map SignatureInfo.report))]
 
 end Vive.Surface.Driver

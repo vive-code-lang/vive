@@ -11,60 +11,74 @@ namespace Vive.Core
 
 open Check
 
-private def checkHostKind (p : Program) : HostView.Kind → Result Unit
+def Check.checkHostKind (p : Program) : HostView.Kind → Result Unit
   | .record name | .slice (.record name) => do
     let record ← Check.findRecord p name
     unless record.isHostView do throw s!"'{name}' must name a borrowed host record"
   | .text | .slice .text => pure ()
 
-private def checkRecords (p : Program) : Result (List Record) := do
+def Check.checkCaseAnchor (p : Program) (r : Record) (t : Ty) : Result Unit := do
+  if !r.cases.isEmpty then
+    if let some roots := t.scopedRoots? p.records then
+      let .single root := roots | throw "a stored position needs each of its exact roots"
+      unless some root == r.anchor do throw "a stored position must share the variant's exact root type"
+
+def Check.checkField (p : Program) (find : String → Result Record) (r : Record) (f : Field) : Result Unit :=
+  let role := r.pairedFields.any (fun (a,b) => f.name == a || f.name == b)
+  let position := r.anchorField.isSome || role || r.sameRootField p.records f
+  if r.isHostView then
+    match f.ty with
+    | .word | .boolean => pure ()
+    | .host kind => checkHostKind p kind
+    | _ => throw "host fields must refer to declared records, supported slices or scalars"
+  else if r.anchor.isSome then
+    match f.ty with
+    | .bytes => pure ()
+    | .ref t | .slice t => validType find r.params false t
+    | t => do
+      checkCaseAnchor p r t
+      validType find r.params (position || !r.cases.isEmpty) t
+  else validType find r.params position f.ty
+
+private def checkAttributes (find : String → Result Record) (r : Record) : Result Unit := do
+  if r.isHostView && !r.params.isEmpty then throw "a host record has no type parameters"
+  if r.isHostOwned && (r.isResource || !r.fields.isEmpty || !r.params.isEmpty) then
+    throw s!"opaque host type '{r.name}' cannot have fields, parameters or a resource declaration"
+  if let some root := r.anchor then
+    unless r.isPrivate && !r.isResource && !r.isHostOwned do throw "an anchored record must be private"
+    match root with
+    | .slice elem => validType find r.params false elem
+    | .bytes | .mutbytes => pure ()
+    | _ => validType find r.params false root
+
+private def checkProjections (p : Program) (r : Record) : Result Unit := do
+  if r.anchorField.isSome then
+    let [inner] := r.fields | throw "a scoped projection requires one nested position"
+    unless r.readableFields.isEmpty do throw "a nested position cannot be exposed as a borrowed field"
+    let some (_, field) := r.rootProjection? p.records | throw "unknown or private scoped projection"
+    unless inner.ty.scopeRoot? p.records == some field.ty do
+      throw "nested position must be scoped to the declared field type"
+  if r.pairedFields.isSome then
+    unless r.isPrivate && !r.isResource && r.anchor.isNone && r.readableFields.isEmpty do
+      throw "a paired position must be private with unexposed fields"
+    unless (r.pairRoots? p.records (r.params.map Ty.var)).isSome do
+      throw "a paired record requires two distinct fields with single scoped roots"
+
+def Check.checkRecord (p : Program) (find : String → Result Record) (r : Record) : Result Unit := do
+  if reservedTypeName r.name then throw s!"reserved record name '{r.name}'"
+  checkParams r.params
+  checkAttributes find r
+  unique s!"field in '{r.name}'" (r.fields.map (·.name))
+  checkProjections p r
+  r.fields.forM fun f => atSource (f.location.getD s!"{r.name}.{f.name}") (checkField p find r f)
+
+def Check.indexedRecord (names : Std.HashMap String Record) (n : String) : Result Record :=
+  names[n]?.elim (.error s!"unknown record '{n}'") .ok
+
+def Check.checkRecords (p : Program) : Result (List Record) := do
   unique "record name" (p.records.map (·.name))
   let names := Std.HashMap.ofList (p.records.map fun r => (r.name,r))
-  let find := fun n => names[n]?.elim (.error s!"unknown record '{n}'") .ok
-  for r in p.records do
-    if reservedTypeName r.name then throw s!"reserved record name '{r.name}'"
-    checkParams r.params
-    if r.isHostView && !r.params.isEmpty then throw "a host record has no type parameters"
-    if r.isHostOwned && (r.isResource || !r.fields.isEmpty || !r.params.isEmpty) then
-      throw s!"opaque host type '{r.name}' cannot have fields, parameters or a resource declaration"
-    if let some root := r.anchor then
-      unless r.isPrivate && !r.isResource && !r.isHostOwned do throw "an anchored record must be private"
-      match root with
-      | .slice elem => validType find r.params false elem
-      | .bytes | .mutbytes => pure ()
-      | _ => validType find r.params false root
-    unique s!"field in '{r.name}'" (r.fields.map (·.name))
-    if r.anchorField.isSome then
-      let [inner] := r.fields | throw "a scoped projection requires one nested position"
-      unless r.readableFields.isEmpty do throw "a nested position cannot be exposed as a borrowed field"
-      let some (_, field) := r.rootProjection? p.records | throw "unknown or private scoped projection"
-      unless inner.ty.scopeRoot? p.records == some field.ty do
-        throw "nested position must be scoped to the declared field type"
-    if r.pairedFields.isSome then
-      unless r.isPrivate && !r.isResource && r.anchor.isNone && r.readableFields.isEmpty do
-        throw "a paired position must be private with unexposed fields"
-      unless (r.pairRoots? p.records (r.params.map Ty.var)).isSome do
-        throw "a paired record requires two distinct fields with single scoped roots"
-    for f in r.fields do
-      let role := r.pairedFields.any (fun (a,b) => f.name == a || f.name == b)
-      let position := r.anchorField.isSome || role || r.sameRootField p.records f
-      let validate := if r.isHostView then
-        match f.ty with
-        | .word | .boolean => pure ()
-        | .host kind => checkHostKind p kind
-        | _ => throw "host fields must refer to declared records, supported slices or scalars"
-        else if r.anchor.isSome then
-          match f.ty with
-          | .bytes => pure ()
-          | .ref t | .slice t => validType find r.params false t
-          | t => do
-            if !r.cases.isEmpty then
-              if let some roots := t.scopedRoots? p.records then
-                let .single root := roots | throw "a stored position needs each of its exact roots"
-                unless some root == r.anchor do throw "a stored position must share the variant's exact root type"
-            validType find r.params (position || !r.cases.isEmpty) t
-        else validType find r.params position f.ty
-      atSource (f.location.getD s!"{r.name}.{f.name}") validate
+  p.records.forM (checkRecord p (indexedRecord names))
   orderRecords p.records names
 
 private theorem checkRecords_perm (checked : checkRecords p = .ok sorted) : sorted.Perm p.records := by
@@ -73,7 +87,7 @@ private theorem checkRecords_perm (checked : checkRecords p = .ok sorted) : sort
   obtain ⟨_, _, sorted⟩ := Result.bind_ok checked
   exact orderRecords_perm sorted
 
-private def checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Unit := do
+def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Unit := do
   checkParams d.params
   unique "type constraint" (d.keyParams ++ d.orderParams)
   for n in d.keyParams ++ d.orderParams do
@@ -106,6 +120,20 @@ private def checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result U
     if d.params.isEmpty || d.floatFamily then throw "a method needs a nominal policy type parameter"
   else if d.body.isEmpty then throw "empty procedure"
 
+def Check.checkSlotType (p : Program) (params : List String) : Ty → Result Unit
+  | .host kind => checkHostKind p kind
+  | .span | .bytes | .mutbytes | .slice .bytes => pure ()
+  | .view _ t => do
+    validTy p params false t
+    discard <| ObjectShape.ofType p.records t
+  | .ref t | .slice t => validTy p params false t
+  | t => validTy p params true t
+
+def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc) : Result Unit := do
+  if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
+  atSource d.location (checkDecl p d concreteImage)
+  d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty)
+
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
   let records ← checkRecords p
   for r in records do
@@ -135,19 +163,7 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
       declarations.flatMap (fun d => d.slots.map (·.ty))
     for t in ← instances roots do
       discard <| (ObjectShape.ofType records t).mapError fun e => s!"{t.spelling}: {e}"
-  for d in declarations do
-    if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
-    atSource d.location (checkDecl p d concreteImage)
-    for s in d.slots do
-      let validate := match s.ty with
-        | .host kind => checkHostKind p kind
-        | .span | .bytes | .mutbytes => pure ()
-        | .view _ t => do
-          validTy p d.params false t
-          discard <| ObjectShape.ofType p.records t
-        | .ref t | .slice t => validTy p d.params false t
-        | t => validTy p d.params true t
-      atSource (s.location.getD d.location) validate
+  declarations.forM (checkLocal p concreteImage)
   return records
 
 /-- Declaration checking can reorder nominal types for dependency resolution.

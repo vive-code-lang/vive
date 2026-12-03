@@ -61,7 +61,7 @@ private theorem arrive (held : r.tracks phase s cursor) : r.tracks (r.at dst pha
   · trivial
   · exact held
 
-private theorem progress (proof : Valid r p start.size) (history : Records r p dec policy start pc slots events marks) :
+theorem Valid.progress (proof : Valid r p start.size) (history : Records r p dec policy start pc slots events marks) :
     slots.size = start.size ∧ ∃ phase cursor, r.reached p pc phase ∧
       Chain .outside marks cursor ∧ r.tracks phase slots cursor := by
   induction history with
@@ -76,16 +76,14 @@ private theorem progress (proof : Valid r p start.size) (history : Records r p d
       sequence.append trace,arrive state⟩
   | transfer _ local_ ran ih =>
     obtain ⟨width,phase,cur,path,sequence,holds⟩ := ih
-    obtain ⟨_,_,_,_,_,_,_,idx,bound⟩ := proof.reserved
-    have kept := Bool.and_eq_true_iff.mpr ⟨privateWord.stable idx local_,privateWord.stable bound local_⟩
-    exact ⟨(size ran).trans width,phase,cur,path,sequence,r.tracks_stable holds ran kept⟩
+    exact ⟨(size ran).trans width,phase,cur,path,sequence,r.tracks_stable holds ran (proof.local_keeps local_)⟩
 
 /-- Every marked source history is a legal series of range activations.
     Apply `Chain.ordered` to an interrupted activation or `Chain.exactly`
     to one that reaches its false guard. -/
 theorem Valid.follows (proof : Valid r p start.size) (history : Records r p dec policy start pc slots events marks) :
     ∃ cursor, Chain .outside marks cursor := by
-  obtain ⟨_,_,cursor,_,trace,_⟩ := progress proof history
+  obtain ⟨_,_,cursor,_,trace,_⟩ := proof.progress history
   exact ⟨cursor,trace⟩
 
 /-- The same range marks describe the exact observations of a selected

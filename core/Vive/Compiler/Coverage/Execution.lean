@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
+import Vive.Compiler.Coverage.Locators
 import Vive.Core.Reference.Interleaving.Partitions
 import Vive.Core.Reference.Interleaving.Projected
 import Vive.Core.Reference.Interleaving.Runnable.Execute
@@ -236,7 +237,7 @@ private def workerProgress (graph : Checked) (root : String) (checks : EntryChec
     | some (.ok (.ordinary c)), _ => certificate c.proc c.frame.names c.resolved "ordinary" localReport
     | some (.ok (.unwind c)), _ => certificate c.proc c.frame.names c.resolved "unwind" localReport
     | _, some (.ok a) => certificate a.arena.root a.arena.names a.arena.resolved
-        (if a.linear.isOk then "linear" else "destinations") a.report
+        (if a.linear.isOk then "linear" else if a.scoped.isOk then "scoped" else "destinations") a.report
     | _, _ => gap
 
 private def parallelExecution (graph : Checked) (root : String) (scheduled : Bool) (checks : EntryChecks graph root) : Value :=
@@ -318,7 +319,7 @@ def executionReports (graph : Checked) (root : String) (checks : EntryChecks gra
       (if checks.hosted.isSome then "hostedExecution" else "scheduledOwnership",
         hostedExecution graph root r checks.hosted.isSome)) ++
     checks.arena.toList.map (fun a => ("destinationOwnership",arenaReport graph root a)) ++
-    byteReports graph root checks ++
+    retainedLocators graph root checks ++ byteReports graph root checks ++
     (providerABI graph).toList.map ("providerABI", ·) ++
     (if graph.methods.isEmpty then dequeRead graph root else none).toList.map ("dequeRead", ·) ++ interleavings graph root checks
 

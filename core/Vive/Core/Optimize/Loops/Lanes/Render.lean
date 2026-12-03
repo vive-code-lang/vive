@@ -7,6 +7,7 @@ namespace Vive.Core.Loops.Lanes
 original-width arithmetic, acceptance tests, and lane numbering. -/
 structure Syntax where
   word : Arg → String
+  zeros : BitEnd → Bool → String → String
   binary : Bin → String → String → String
   compare : Cmp → String → String → String
   choose : String → String → String → String
@@ -64,6 +65,8 @@ def Syntax.expression (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds) 
   | .read span => s.read span.layout span.view (s.index span (some "lane"))
   | .scalar op => s.scalar (Id.run (op.traverse (pure ∘ s.value plan) (pure ∘ s.value plan)))
   | .extent v => s.extent v
+  | .gather view layout index => s.read layout view (s.value plan index)
+  | .zeros side x => s.zeros side (plan.wordCap x < UInt32.size) (s.value plan x)
   | .magnitude x =>
     let word := s.value plan x
     let neg := s.binary .sub (s.word (.lit 0)) word

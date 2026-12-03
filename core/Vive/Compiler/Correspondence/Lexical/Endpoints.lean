@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Layout
+import Vive.Compiler.Correspondence.Lexical.Vacancies
 import Vive.Compiler.Correspondence.Lexical.Block
 
 /-! A continuation identifies the target instruction and the lexical
@@ -12,7 +12,7 @@ structure Position where
   pc : Nat
   layout : Layout
 
-inductive Endpoint (α := UInt64) where
+inductive Endpoint (α := Packet) where
   | impossible
   | active (pos : Position) (vars : Scope α)
   | answer (w : Option α)
@@ -57,55 +57,60 @@ def Edges.nested (d : Edges) := Edges.mk d.next.nested d.leave.nested d.again.ne
 theorem Edges.pop (d : Edges) (out : Flow) : d.nested.resolve out = d.resolve (Flow.pop out) := by
   rcases out with vars | (l|r|w) <;> simp [Flow.pop,nested,resolve,escape]
 
-def Endpoint.eval (v : Inputs) : Endpoint Term → Endpoint
+def Endpoint.eval (v : Inputs) : Endpoint Terms → Endpoint
   | .impossible => .impossible
   | .active p vars => .active p (vars.eval v)
-  | .answer w => .answer (w.map (Term.eval v))
+  | .answer w => .answer (w.map (Terms.eval v))
 
-@[simp] theorem Destination.eval (d : Destination) (xs : Scope Term) :
+@[simp] theorem Destination.eval (d : Destination) (xs : Scope Terms) :
     (d.accept xs).eval v = d.accept (xs.eval v) := by
   unfold accept
   cases d.position <;> simp [Endpoint.eval, Scope.eval, Scope.mapValues]
 
-structure Worker where
-  proc : CheckedProc
-  output : Nat
-
 def Endpoint.holds (w : Worker) (here : Site) (slots : Slots) : Endpoint → Prop
   | .impossible => False
   | .active pos vars => here = .here pos.pc ∧ slots.size = w.proc.decl.slots.length ∧
-    slots[w.output]? = some none ∧ Located slots pos.layout vars
-  | .answer value => here = .stop value.isSome ∧ slots[w.output]? = some (value.map Value.word)
+    vacant slots w.outputs ∧ vacant slots (w.vacancies pos.pc) ∧ Located slots pos.layout vars
+  | .answer value => here = .stop value.isSome ∧ published w.output w.result value slots
 
-private def vacancy (n : Node) (dst : Nat) :
-    Result (PLift (∀ {v slots width}, n.state.Valid v slots width → slots[dst]? = some none)) :=
-  match h : n.state.bank dst with
-  | .vacant => .ok ⟨fun hv => by have := hv.bank dst; simpa [h,Cell.holds] using this⟩
-  | _ => .error "result slot must be vacant"
+private theorem read_outputs (h : represents slots ((List.range' i width).map IR.Arg.reg) ws) :
+    emitted i width (some ws) slots := by
+  induction width generalizing i ws with
+  | zero => cases ws <;> simp_all [represents,emitted]
+  | succ k ih =>
+    rw [List.range'_succ,List.map_cons] at h
+    cases ws with
+    | nil => cases h
+    | cons x xs =>
+      obtain ⟨head,tail⟩ := h
+      obtain ⟨len,read⟩ := ih tail
+      refine ⟨by simp [len xs rfl],?_⟩
+      rintro (_|j) bound
+      · exact head
+      · simpa [Nat.add_assoc,Nat.add_comm 1 j] using read j (by omega)
 
-def Endpoint.check (w : Worker) (n : Node) (at_ : Endpoint Term) :
+def Endpoint.check (w : Worker) (n : Node) (at_ : Endpoint Terms) :
     Result (PLift (∀ {v slots}, n.state.Valid v slots w.proc.decl.slots.length →
       (at_.eval v).holds w n.site slots)) := do
   match at_ with
   | .impossible => throw "unreachable continuation"
   | .active pos vars =>
     if hit : n.site = .here pos.pc then
-      let vac ← vacancy n w.output
+      let vac ← checkVacant n.state w.outputs
+      let holes ← checkVacant n.state (w.vacancies pos.pc)
       let valid ← n.state.locate pos.layout vars
-      return ⟨fun hv => ⟨hit,hv.size,vac.down hv,valid.down hv⟩⟩
+      return ⟨fun hv => ⟨hit,hv.size,vac.down hv,holes.down hv,valid.down hv⟩⟩
     throw s!"expected continuation {pos.pc}"
   | .answer none =>
     if hit : n.site = .stop false then
-      let vac ← vacancy n w.output
-      return ⟨fun hv => ⟨hit,vac.down hv⟩⟩
+      let vac ← checkVacant n.state w.outputs
+      return ⟨fun hv => ⟨hit,vacant.published (vac.down hv)⟩⟩
     throw "expected refusal"
   | .answer (some t) =>
     if hit : n.site = .stop true then
-      let ⟨actual,read⟩ ← n.state.bank.operand (.reg w.output)
-      let same ← n.state.same actual t
-      return ⟨fun {v} _ hv => ⟨hit,by
-        have := Bank.value hv.bank read
-        simpa only [same.down v hv.facts,Option.map_some] using this⟩⟩
+      let match_ ← n.state.matchPlaces (w.outputs.map IR.Arg.reg) t
+      let inside ← n.state.inside t w.result
+      return ⟨fun {v} _ hv => ⟨hit,read_outputs (match_.down hv),by simpa using inside.down v hv.facts⟩⟩
     throw "expected successful publication"
 
 end Vive.Compiler.Correspondence.Lexical

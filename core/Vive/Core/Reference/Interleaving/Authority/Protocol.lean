@@ -112,35 +112,49 @@ theorem protocol_iff {a : Activation} {op : Vive.Std.Operation} (rows : a.held.1
   · rintro ⟨act,⟨cmd,input,step⟩,done⟩; exact ⟨cmd,act,input,step,done⟩
   · rintro ⟨cmd,act,input,step,done⟩; exact ⟨act,⟨cmd,input,step⟩,done⟩
 
+def input (cfg : RunOptions) (op : Vive.Std.Operation) : Option Request :=
+  Interface.Settlement.selected (Typing.authority op) (event cfg)
+
+theorem input_resolved (read : resolve slots op = .ok cmd) :
+    Interface.Settlement.selected cmd (event cfg) = input cfg op := by
+  cases op <;> try {cases read; rfl}
+  obtain ⟨_,_,done⟩ := Result.bind_ok read
+  cases done; rfl
+
 inductive Reaction (id : Nat) (d : Territory) (arms : Option Ctx × Option Ctx)
-    (a : Activation) (w : World) (op : Vive.Std.Operation) (yes no : Nat) : Task → World → Prop
-  | wait : Reaction id d arms a w op yes no (.active a) w
-  | next (arm : Language.pick arms ok = some t) (represented : Held id d t x g)
-      (valid : (model id).world g) (change : (model id).acts d w.protocols g) :
-      Reaction id d arms a w op yes no (.active (resume a op yes no ok x)) {w with protocols := g}
+    (a : Activation) (w : World) (op : Vive.Std.Operation) (yes no : Nat)
+    (cursor : Cursor) (signal : Option Request) : Task → World → Prop
+  | wait (quiet : signal = none) : Reaction id d arms a w op yes no cursor signal (.active a) w
+  | next (arm : Language.pick arms ok = some t) (represented : Held id d t x g (cursor.advance signal))
+      (valid : (model id).world g) (change : Acts id d w.protocols g cursor signal) :
+      Reaction id d arms a w op yes no cursor signal (.active (resume a op yes no ok x)) {w with protocols := g}
 
 variable {id : Nat}
 
 private theorem responds {a : Activation} {w : World}
     (typed : Standard.rules.prim (Typing.authority op) t = some arms)
-    (held : Held id d t a.held w.protocols) (valid : (model id).world w.protocols)
-    (input : resolve a.frame.slots op = .ok cmd) :
+    (held : Held id d t a.held w.protocols cursor) (valid : (model id).world w.protocols)
+    (resolved : resolve a.frame.slots op = .ok cmd) :
     ∃ task v, Scheduler.runProtocol cfg a w op.model yes no = .ok (task,v) ∧
-      Reaction id d arms a w op yes no task v := by
-  have permission := (rule_matches input t).trans typed
+      Reaction id d arms a w op yes no cursor (input cfg op) task v := by
+  have permission := (rule_matches resolved t).trans typed
+  have signal := input_resolved (cfg := cfg) resolved
   rcases (laws id).primitive (e := event cfg) permission held.fit valid with
     wait | ⟨ok,x,g,t,ran,arm,fit,good,change⟩
-  · exact ⟨_,_,(protocol_iff held.rows).mpr ⟨cmd,.wait,input,wait,rfl⟩,.wait⟩
-  · have result : Held id d t x g := ⟨held.empty,fit⟩
-    exact ⟨_,_,(protocol_iff held.rows).mpr ⟨cmd,.next ok x g,input,ran,by simp [response,strip_eq result.rows]⟩,
-      .next arm result good change⟩
+  · have silent := (signal.symm.trans (Interface.Settlement.selected_wait wait))
+    exact ⟨_,_,(protocol_iff held.rows).mpr ⟨cmd,.wait,resolved,wait,rfl⟩,.wait silent⟩
+  · obtain ⟨permits,records⟩ := held.records.linked held.fit permission arm ran
+    rw [signal] at permits records
+    have result : Held id d t x g (cursor.advance (input cfg op)) := ⟨held.empty,fit,records⟩
+    exact ⟨_,_,(protocol_iff held.rows).mpr ⟨cmd,.next ok x g,resolved,ran,by simp [response,strip_eq result.rows]⟩,
+      .next arm result good (result.acts change permits)⟩
 
 /-- Under the static permission and the dynamic representation, the only
     precondition for a protocol step is the send operand, if any. A blocked
     channel or publication poll is a successful stuttering step. -/
 theorem protocol_progress {a : Activation} {w : World}
     (typed : Standard.rules.prim (Typing.authority op) t = some arms)
-    (held : Held id d t a.held w.protocols) (valid : (model id).world w.protocols) :
+    (held : Held id d t a.held w.protocols cursor) (valid : (model id).world w.protocols) :
     (Scheduler.runProtocol cfg a w op.model yes no).isOk ↔ operands a.frame.slots op := by
   rw [← resolve_iff]
   cases input : resolve a.frame.slots op with
@@ -156,9 +170,9 @@ theorem protocol_progress {a : Activation} {w : World}
 
 theorem protocol_step {a : Activation} {w : World}
     (typed : Standard.rules.prim (Typing.authority op) t = some arms)
-    (held : Held id d t a.held w.protocols) (valid : (model id).world w.protocols)
+    (held : Held id d t a.held w.protocols cursor) (valid : (model id).world w.protocols)
     (ran : Scheduler.runProtocol cfg a w op.model yes no = .ok (task,v)) :
-    Reaction id d arms a w op yes no task v := by
+    Reaction id d arms a w op yes no cursor (input cfg op) task v := by
   obtain ⟨_,_,read,_⟩ := (protocol_iff held.rows).mp ran
   obtain ⟨_,_,same,result⟩ := responds (cfg := cfg) (yes := yes) (no := no) typed held valid read
   cases same.symm.trans ran

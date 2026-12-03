@@ -116,6 +116,23 @@ theorem Parens.span (h : Parens r s xs t) (move : Advancing r) : Span s t := by
   | empty => exact Span.advance.trans .advance
   | items _ _ body => exact (Span.advance.trans (body.span move)).trans .advance
 
+theorem Commas.mapWithin (h : Commas r s xs t) (start : Span base s) (move : Advancing r)
+    (f : ∀ u a v, Span base u → r u a v → q u a v) : Commas q s xs t := by
+  induction h with
+  | stop end_ => exact .stop end_
+  | more comma head _ ih =>
+    have here := start.trans .advance
+    exact .more comma (f _ _ _ here head) (ih (here.trans (move head)))
+
+theorem Parens.mapWithin (h : Parens r s xs t) (move : Advancing r)
+    (f : ∀ u a v, Span s u → r u a v → q u a v) : Parens q s xs t := by
+  cases h with
+  | empty op cl => exact .empty op cl
+  | items op start body cl =>
+    cases body with
+    | first head tail =>
+      exact .items op start (.first (f _ _ _ .advance head) (tail.mapWithin (Span.advance.trans (move head)) move f)) cl
+
 open Grammar (Rule Rules)
 open Grammar.Rule (literal many optional)
 local infixr:60 " ⋅ " => Rule.seq

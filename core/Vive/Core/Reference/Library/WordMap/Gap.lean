@@ -1,0 +1,80 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.WordMap.Home
+import Vive.Core.Reference.Library.WordMap.Storage
+
+/-! After rehashing, the selected gap finder recomputes the home slot
+    and locates the first vacancy in the new backing. -/
+namespace Vive.Core.Reference.Library.WordMap
+
+namespace Gap
+open Machine
+variable {t : Table} {k : UInt64}
+
+private def code (name : String) : List Instr :=
+  [.step (.set 3 (.reg 2)) 1 1,.step (.call name [] [1,3] []) 2 2,
+   .step (.shas 0 (.reg 3)) 3 6,.step (.bin .add 4 (.reg 3) (.lit 1)) 4 4,
+   .step (.bin .band 3 (.reg 4) (.reg 1)) 5 5,.jump 2,.ret true]
+
+structure Certificate (p : Checked) (q : CheckedProc) where
+  home : Worker p Home.Certificate
+  body : Body q (code home.name) 1
+
+def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q) := do
+  let w ← Worker.find? p q 1 Home.certify?
+  let b ← body? q (code w.name) 1
+  return ⟨w,b.down⟩
+
+def args (t : Table) (k : UInt64) := #[some t.storage,word (mask t.width),word (digest k),none]
+def output (t : Table) (k : UInt64) := (args t k).set! 3 (word (t.cursor k).toUInt64)
+private def slots (t : Table) (k : UInt64) (i : Nat) (tmp : Option Value) :=
+  #[some t.storage,word (mask t.width),word (digest k),word i.toUInt64,tmp]
+
+private theorem test (fit : i < 2^64) : runOp policy (slots t k i tmp) m (.shas 0 (.reg 3)) =
+    .ok ⟨(t.at? i).isSome,slots t k i tmp,m⟩ := by
+  let s := slots t k i tmp
+  have table : readIndexed s 0 = .ok (t.len,t.buckets) := rfl
+  have pos : readArg s (.reg 3) = .ok i.toUInt64 := rfl
+  change runOp _ s _ _ = _
+  simp only [runOp,table,pos,UInt64.toNat_ofNat_of_lt' fit,Table.buckets_at,Option.isSome_map',
+    bind,Except.bind,pure,Except.pure]; rfl
+
+private theorem skip (c : Certificate p q) (v : Layout t.width) (hit : t.at? i = some x) :
+    ∃ tmp', run p policy q m (fuel+4) 2 (slots t k i tmp) = run p policy q m fuel 2 (slots t k (next t.width i) tmp') := by
+  let s := slots t k i tmp
+  let inc := word (i.toUInt64+1)
+  let added := slots t k i inc
+  let next_ := slots t k (next t.width i) inc
+  have inside := Table.inside hit
+  have yes : runOp policy s m (.shas 0 (.reg 3)) = .ok ⟨true,s,m⟩ := by
+    rw [test (Nat.lt_trans inside v.fits),hit]; rfl
+  have go : runOp policy added m (.bin .band 3 (.reg 4) (.reg 1)) = .ok ⟨true,next_,m⟩ := by
+    unfold next_ slots; rw [←next_op v inside]; rfl
+  refine ⟨inc,?_⟩
+  calc
+    _ = run p policy q m (fuel+3) 3 s := step (c.body.site 2) yes
+    _ = run p policy q m (fuel+2) 4 added := step (ok := true) (c.body.site 3) rfl
+    _ = run p policy q m (fuel+1) 5 next_ := step (c.body.site 4) go
+    _ = _ := jump (c.body.site 5)
+
+private theorem find (c : Certificate p q) (v : t.Valid) (miss : t.get k = none) :
+    Returns p policy (2+4*t.depth k) ⟨q,2,slots t k (home t.width k) none⟩ m true (output t k) m := by
+  obtain ⟨tmp,walk⟩ := v.approach (m := m) (policy := policy) (k := k) (tmp := none) (fuel := 2)
+    4 (slots t k) (fun _ _ _ _ hit _ => skip c v.layout hit)
+  let s := slots t k (t.cursor k) tmp
+  have no : runOp policy s m (.shas 0 (.reg 3)) = .ok ⟨false,s,m⟩ := by
+    rw [test (v.cursor_fit k),v.terminal,miss]; rfl
+  exact ⟨s,walk.trans ((step (c.body.site 2) no).trans (ret (c.body.site 6))),rfl⟩
+
+theorem Certificate.locates (c : Certificate p q) (v : t.Valid) (miss : t.get k = none) :
+    Returns p policy (7+4*t.depth k) (frame q (args t k)) m true (output t k) m := by
+  let a := (args t k).push none
+  let s := a.set! 3 (word (digest k))
+  have loc := Home.Certificate.locates (p := p) (policy := policy) (m := m) c.home.cert v.layout.fits k
+  have call : Returns p policy (3+1+(2+4*t.depth k)) ⟨q,1,s⟩ m true (output t k) m :=
+    c.home.call (c.body.site 1) rfl loc (Nat.le_refl _) rfl (find c v miss)
+  rw [frame,entry_vacant_locals c.body.vacant,show 7+4*t.depth k = (3+1+(2+4*t.depth k))+1 by omega]
+  exact call.before (step (ok := true) (c.body.site 0) rfl)
+
+end Gap
+
+end Vive.Core.Reference.Library.WordMap

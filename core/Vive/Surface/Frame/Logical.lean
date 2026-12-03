@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Parser
 import Vive.Surface.Frame.Family
+import Vive.Surface.Frame.Codes
 
 namespace Vive.Surface.Frame.Logical
 
@@ -366,12 +367,13 @@ private partial def expandStatic (path : String) (tokens : Array Token) : Except
         i := first
       else i := stop
       continue
+    let template := rowTemplate (tokens.extract first stop)
     for row in family.rows do
       let bindings := Std.HashMap.ofList (family.names.toList.zip row.toList)
       -- A synthetic block scopes each copy, including single-line template bodies.
       result := result.push ({head with column := head.column-removed}.toSite.token "{")
-      let rowTokens := (tokens.extract first stop).map fun t =>
-        {t with text := bindings.getD t.text t.text, column := t.column-shift-removed}
+      let rowTokens := template.map fun t =>
+        {t with text := bindName bindings t.text, column := t.column-shift-removed}
       let body ← expandStatic path (rowTokens.push tokens.back!)
       result := result ++ body.pop
       result := result.push ({head with column := head.column-removed}.toSite.token "}")
@@ -388,6 +390,12 @@ private def placeCalls (tokens : Array Token) : Array Token := Id.run do
   let mut i := 0
   while i+1 < tokens.size do
     let first := tokens[i]!
+    -- A static list may span physical lines. Leave every row intact for
+    -- familyHeader, even when the first two symbols look like a call.
+    if first.text == "static" && tokens[i+1]!.text == "for" then
+      while i+1 < tokens.size && tokens[i]!.text != "]" do i := i+1
+      i := i+1
+      continue
     let start := i
     i := i+1
     while i+1 < tokens.size && tokens[i]!.line == first.line do i := i+1
@@ -433,7 +441,8 @@ private def placeCalls (tokens : Array Token) : Array Token := Id.run do
 
 private def transfers := ["return","fail","goto","break","continue"]
 
-private def layout (path : String) (tokens : Array Token) : Except String (Array Token) := do
+private def layout (path : String) (tokens : Array Token) (codes : Codes) : Except String (Array Token) := do
+  let hasCodes := !codes.direct.isEmpty || codes.indirect.isSome
   let mut result := #[tokens[0]!.toSite.token "{"]
   let mut levels := [tokens[0]!.column]
   let mut i := 0
@@ -450,8 +459,15 @@ private def layout (path : String) (tokens : Array Token) : Except String (Array
       i := i+1
       continue
     let start := i
-    while i < tokens.size - 1 && tokens[i]!.line == first.line do i := i+1
+    let mut qualified := false
+    while i < tokens.size - 1 && tokens[i]!.line == first.line do
+      if hasCodes && !qualified then
+        let text := tokens[i]!.text
+        qualified := if text == ":" then tokens[i+1]!.text == ":" else text.contains ':'
+      i := i+1
     let line := tokens.extract start i
+    let line ← if qualified then codes.resolve path line else pure line
+    let first := line[0]!
     let arm := if line[1]?.any (·.text == "=>") then some 1
       else if line[1]?.any (fun t => t.text == "|" || t.text == "(") then line.findIdx? (·.text == "=>") else none
     let assigned := line[1]?.any (fun t => ["=",":="].contains t.text) || line[2]?.any (·.text == "=")
@@ -539,16 +555,18 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty).map (·.name)
   }
 
-def Header.expressionBody (h : Header) (path : String) : Except String (Array Token) := do
+private def prepareBody (path : String) (tokens : Array Token) (codes : Codes) := do
+  let expanded ← expandStatic path (placeCalls tokens)
+  layout path expanded codes
+
+def Header.expressionBody (h : Header) (path : String) (codes : Codes := {}) : Except String (Array Token) := do
   let s := h.expression[0]!.toSite
   let body := if h.expression[0]!.text == "if" || h.outputs.isEmpty then h.expression
     else #[s.token "return"] ++ h.expression
-  layout path (← expandStatic path (placeCalls (body.push (s.token "<eof>"))))
+  prepareBody path (body.push (s.token "<eof>")) codes
 
-def Header.body (h : Header) (path source : String) (firstLine : Nat) : Except String (Array Token) := do
-  if h.expression.isEmpty then do
-      let tokens ← lexFrame path source firstLine
-      layout path (← expandStatic path (placeCalls tokens))
-    else h.expressionBody path
+def Header.body (h : Header) (path source : String) (firstLine : Nat) (codes : Codes := {}) : Except String (Array Token) := do
+  if h.expression.isEmpty then prepareBody path (← lexFrame path source firstLine) codes
+  else h.expressionBody path codes
 
 end Vive.Surface.Frame.Logical

@@ -1,0 +1,146 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Exports.Projection
+import ViveProofs.Exports.Emission
+import ViveProofs.Specification.Refinement
+
+/-! Connect the emitted public C function and its private worker to
+    the source interpretation of the selected entry. The evidence
+    refers to both function texts in the same actual translation unit. -/
+namespace ViveProofs.Exports
+open Vive.Core Reference Native.ScalarC
+open Vive.C.Scalar
+open Vive.Compiler.Correspondence
+
+abbrev Artifact (source : Checked) (root : String) (action : Result Vive.C.Export) (family : BodyFamily := Bodies) :=
+  Vive.Compiler.Rendered.Artifact source root action family
+
+abbrev Certified (s : Surface.Selected input src catalog root) (r : Request) :=
+  Artifact s.graph root (r.emit input root)
+
+/-- Emit using the ordinary group exporter, inspect the complete definitions
+    and obtain the selected worker's typing. -/
+def certify (s : Surface.Selected input src catalog root) (r : Request) : Result (Certified s r) :=
+  Vive.Compiler.Rendered.readExport input s.graph root r
+
+variable {s : Surface.Selected input src catalog root} (c : Certified s r)
+
+theorem Certified.definitions : c.call.text ∈ c.product.unit.definitions ∧
+    c.call.image.definition.text ∈ c.product.unit.definitions ∧ c.call.adapter.name = r.symbol ∧
+    Authorized s.graph r.options.trusted := by
+  obtain ⟨_, trace⟩ := selected (s := s) c.emitted
+  exact ⟨List.mem_of_getLast? c.call.last,c.call.image.definition.member,c.call.named.trans trace.symbol,trace.allowed⟩
+
+section Artifact
+variable (c : Artifact source root action)
+
+/-- Run the complete C definitions witnessed in the product. The result
+    carries the caller's memory for success and refusal. -/
+def Artifact.run (xs : List Int) (dst : Nat) (caller : Store) (fuel : Nat) : Status :=
+  runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions
+
+theorem Artifact.append (bound : Carriers c.call.inputs xs) :
+    runExport c.call.text c.call.image.definition.text xs dst caller fuel (c.product.unit.definitions ++ more) =
+      c.run xs dst caller fuel := by
+  obtain ⟨_, typed⟩ := c.typed
+  exact extension c.call typed bound
+
+theorem Artifact.refuses_input (bound : Carriers c.call.inputs xs) (bad : valid c.call.inputs xs = false) :
+    c.run xs dst caller fuel = .returned false caller :=
+  rejects c.call bound bad
+
+theorem Artifact.agreement (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+    (dstReady : Writable c.call.adapter.result dst caller) (fuel : Nat) :
+    Behavior c.call.adapter.result c.call.inputs.length dst caller m
+      (Machine.exec c.target policy fuel (Machine.frame c.call.image.proc (arguments c.call.inputs xs)) [] m)
+      (c.run xs dst caller fuel) := by
+  obtain ⟨_, typed⟩ := c.typed
+  exact behavior c.call typed bound good dstReady fuel
+
+theorem completed_iff_exec {p : Checked} (found : p.findProc? root = some q) :
+    Specification.Completed p root policy Provider.closed args m () (some (ok,slots)) n () ↔
+      ∃ fuel, Machine.exec p policy fuel (Machine.frame q args) [] m = .ok (.returned ok slots,n) := by
+  constructor
+  · rintro ⟨_, stop, here, ran, out⟩
+    cases Option.some.inj (here.symm.trans found)
+    cases stop with
+    | fault _ => cases out
+    | returned _ _ =>
+      cases out
+      exact ran.closed.2
+  · rintro ⟨fuel, ran⟩
+    exact ⟨q,_,found,Provider.Execution.of_exec ran,rfl⟩
+
+private theorem Artifact.target_iff (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+    (dstReady : Writable c.call.adapter.result dst caller) :
+    (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
+      Answer c.target root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
+  simp only [Answer, AnswerWith, completed_iff_exec c.call.image.selected]
+  have agree := c.agreement (m := m) (policy := policy) bound good dstReady
+  constructor
+  · rintro ⟨fuel, out, ran, observed⟩
+    have h := agree fuel
+    rw [ran] at h
+    obtain ⟨slots, done, actual⟩ := h
+    exact ⟨slots,⟨fuel,done⟩,actual.same.symm.trans observed⟩
+  · rintro ⟨slots, ⟨fuel,done⟩, observed⟩
+    obtain ⟨out,ran,actual⟩ := (agree fuel).returned done
+    exact ⟨fuel,out,ran,actual.same.trans observed⟩
+
+theorem Artifact.selected_iff (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+    (dstReady : Writable c.call.adapter.result dst caller) :
+    (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
+      Answer source root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
+  exact (c.target_iff bound good dstReady).trans (answers_iff c bound).symm
+
+end Artifact
+
+/-- A public status and the published word are possible in the emitted C
+    exactly when the expanded source returns that status and scalar result.
+    The two executions have their own instruction budgets. -/
+theorem Certified.source_iff (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+    (dstReady : Writable c.call.adapter.result dst caller) :
+    (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
+      ∃ slots, Specification.Completed s.whole.meaning root policy Provider.closed
+        (arguments c.call.inputs xs) m () (some (ok,slots)) m () ∧ sourceResult c.call.inputs.length ok slots = bits := by
+  simpa only [Answer, AnswerWith, Specification.completed_iff s.whole] using c.selected_iff bound good dstReady
+
+def Occurs (text source : String) := ∃ before after_ : String, source = before ++ text ++ after_
+
+private theorem first (text : String) : Occurs text text := ⟨"", "", by simp⟩
+
+private theorem Occurs.more (h : Occurs text left) (right : String) : Occurs text (left ++ right) := by
+  obtain ⟨b, a, rfl⟩ := h
+  exact ⟨b, a ++ right, String.append_assoc ..⟩
+
+private theorem serial (sep acc : String) (xs : List String) (h : Occurs text acc ∨ text ∈ xs) :
+    Occurs text (String.intercalate.go acc sep xs) := by
+  induction xs generalizing acc with
+  | nil => simpa [String.intercalate.go] using h
+  | cons x xs ih =>
+    rw [String.intercalate.go]
+    apply ih
+    rcases h with now | later
+    · exact .inl ((now.more sep).more x)
+    rcases List.mem_cons.mp later with same | rest
+    · exact .inl ⟨acc ++ sep, "", by simp [same]⟩
+    · exact .inr rest
+
+theorem inUnit (unit : Vive.C.TranslationUnit) (h : text ∈ unit.definitions) : Occurs text unit.render := by
+  have member : text ∈ unit.declarations ++ unit.definitions := List.mem_append_right _ h
+  unfold Vive.C.TranslationUnit.render
+  apply Occurs.more
+  generalize unit.declarations ++ unit.definitions = parts at *
+  cases parts with
+  | nil => simp at member
+  | cons head tail =>
+    apply serial
+    rcases List.mem_cons.mp member with rfl | rest
+    · exact .inl (first _)
+    · exact .inr rest
+
+theorem Artifact.code (c : Artifact graph root action family) :
+    Occurs c.call.text c.product.code ∧ Occurs c.call.image.definition.text c.product.code :=
+  ⟨inUnit _ (List.mem_of_getLast? c.call.last), inUnit _ c.call.image.definition.member⟩
+
+
+end ViveProofs.Exports

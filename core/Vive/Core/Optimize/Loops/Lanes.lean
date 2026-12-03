@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.Optimize.Loops.Lanes.Body
+import Vive.Core.Optimize.Loops.Lanes.Frontier
 
 namespace Vive.Core.Loops.Lanes
 
@@ -19,6 +20,11 @@ def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Fa
   -- A scalar refusal ends the sequence of observable floating-point operations.
   -- A fitted prefix commits every lane whose arithmetic is executed.
   guard (!plan.hasFloat || plan.fittedMap || plan.fittedReduction)
+  if plan.body.ambientBinary then
+    -- The caller's controls apply to each binary operation, including
+    -- ordered replay when an intervening word expression observes NaN bits.
+    guard (plan.fittedMap && plan.reductions.isEmpty &&
+      plan.body.terms.all fun t => !t.changesFPStatus || t.binary32)
   return plan
 
 def Plan.backingViews (plan : Plan p) (views : Array Nat) : Array Nat :=

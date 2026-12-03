@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Provenance
 import Vive.Core.Check.Decoration
+import Vive.Core.Result.Lists
 
 /-! Exact source body, call plan and pre-allocation frame supplied by
     ordinary declaration checking. Package imports and caching have
@@ -47,26 +48,12 @@ theorem prepared_bodies (done : prepareBindings p concrete {} none excluded = .o
   obtain ⟨_,_,_,_,_,_,_,same,_,names,declared,run,image⟩ := prepared_batch done
   exact unpack _ _ _ _ run (by simpa using names.symm) same declared image
 
-private theorem produced {xs : List α} {f : α → Result β} {ys : List β}
-    (done : xs.mapM f = .ok ys) (hit : y ∈ ys) : ∃ x ∈ xs, f x = .ok y := by
-  induction xs generalizing ys with
-  | nil => cases Except.ok.inj done; contradiction
-  | cons x xs ih =>
-    rw [List.mapM_cons] at done
-    obtain ⟨v,h,done⟩ := bind_ok done
-    obtain ⟨vs,t,done⟩ := bind_ok done
-    cases Except.ok.inj done
-    rcases List.mem_cons.mp hit with rfl | hit
-    · exact ⟨x,List.mem_cons_self,h⟩
-    obtain ⟨a,ha,k⟩ := ih t hit
-    exact ⟨a,List.mem_cons_of_mem _ ha,k⟩
-
 theorem Origin.Produces.procedure {o : Origin} (accepted : o.Produces p concrete excluded checked)
     (hit : q ∈ o.raw.procs) :
     ∃ signature ∈ o.source.procs, ∃ b,
       resolveBody o.source o.scope o.raw.methods signature = .ok b ∧
       o.batch.inspect excluded (.ok (b.elaborate o.batch.callees o.batch.withoutErr)) = .ok q := by
-  obtain ⟨item,member,inspection⟩ := produced accepted.bodies hit
+  obtain ⟨item,member,inspection⟩ := mapM_produced accepted.bodies hit
   change item ∈ ((o.source.procs.map (resolveBody o.source o.scope o.raw.methods)).map
     fun result => result.map (Body.elaborate o.batch.callees o.batch.withoutErr)) at member
   obtain ⟨v,h,rfl⟩ := List.mem_map.mp member

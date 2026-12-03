@@ -16,12 +16,15 @@ places: word
 fn ambient_f32_from_u32 x -> result:f32
   invoke from_u32 x result ?
 
+private ambient f32_first_max f32.expr select(x0 < x1, x1, x0)
+private ambient f32_first_min f32.expr select(x1 < x0, x1, x0)
+
 namespace ambient_f32
 
 fn mul x y:f32 -> result:f32
   invoke multiply x y result ?
 
-static for (operation, leaf) in [(add, add_f32), (sub, sub_f32), (div, divide_f32)]
+static for (operation, leaf) in [(add, add_f32), (sub, sub_f32), (div, divide_f32), (max_first, f32_first_max), (min_first, f32_first_min)]
   fn operation x y:f32 -> result:f32
     invoke leaf x y result ?
 
