@@ -38,6 +38,12 @@ def compiler(flags, link):
     lake = lake_for(CORE, None)
     lean = Path(subprocess.check_output([lake, "env", "lean", "--print-prefix"],
                                         cwd=CORE, text=True).strip())
+    env = os.environ.copy()
+    if sys.platform == "darwin":
+        # Use Apple's linker for the file-reader dylib as well as the executable.
+        # Lean 4.19's bundled linker emits an invalid __DATA_CONST segment.
+        env.update(LEAN_CC="/usr/bin/clang", MACOSX_DEPLOYMENT_TARGET="15.0",
+                   LIBRARY_PATH=os.pathsep.join(map(str, (lean / "lib/lean", lean / "lib"))))
     # Keep size-optimized objects separate from the ordinary developer build.
     # Lean 4.19 treats even Lean.Data.Json as use of the elaborator. Only
     # PythonMain's C startup needs the runtime form. All module initializers
@@ -52,7 +58,7 @@ def compiler(flags, link):
     with tempfile.TemporaryDirectory() as tmp:
         recipe = Path(tmp) / "wheel.toml"
         recipe.write_text(config)
-        subprocess.run([lake, "-f", recipe, "build", "compiler"], cwd=CORE, check=True)
+        subprocess.run([lake, "-f", recipe, "build", "compiler"], cwd=CORE, env=env, check=True)
     return CORE / ".lake/wheel/bin/compiler", lean
 
 
