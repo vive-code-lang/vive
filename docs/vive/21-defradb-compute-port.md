@@ -1,6 +1,6 @@
 # A larger DefraDB port: complete K-means training
 
-This proposal defined one K-means call covering seeding, assignment, centroid updates, recovery of empty clusters and final inertia. It proposed compiling the resident-sample algorithm as a separate Rust library with a non-inlined entry point. For the narrower experiment that ran in the Rust caller, see the [scoped traversal pilot](../../core/bench/defradb-slices/README.md). The [port guide](../../ports/defradb/README.md) lists the database operations with runnable integrations.
+This proposal defined one K-means call covering seeding, assignment, centroid updates, recovery of empty clusters and final inertia. It proposed compiling the resident-sample algorithm as a separate Rust library with a non-inlined entry point. For the narrower experiment that ran in the Rust caller, see the [scoped traversal pilot](../../core/bench/defradb-slices/README.md). The [port guide](https://github.com/vive-code-lang/defradb) lists the database operations with runnable integrations.
 
 The source inspected here is DefraDB Rust revision
 `76e33a06a85d4e5108a59f2aac92070df70e51de`. Links below refer to that revision.

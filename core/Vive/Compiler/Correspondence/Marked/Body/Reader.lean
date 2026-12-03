@@ -31,8 +31,11 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
   | .usingOwner pol name e => use c pol name e
   | .bind n _ e => bindName n (← eval c e)
   | .assign n e => assign n.text (← eval c e)
+  | .assignField n name e =>
+    let value ← eval c e
+    assign n.text (← setField c.types name.text (← lookup n.text) value)
   | .patternBind t ns e failure =>
-    unless ← pattern t ns (← eval c e) do inScope <| block c failure.toList
+    unless ← pattern c.types t ns (← eval c e) do inScope <| block c failure.toList
   | .branch expr y n =>
     if ← truth (← eval c expr) then inScope <| block c y.toList
     else inScope <| block c n.toList
@@ -41,7 +44,7 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
     inScope do
       let mut hit := false
       for arm in arms.toList.attach do
-        if ← pattern arm.val.1 arm.val.2.1 value then
+        if ← pattern c.types arm.val.1 arm.val.2.1 value then
           block c arm.val.2.2.toList
           hit := true
           break

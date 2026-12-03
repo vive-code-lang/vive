@@ -24,6 +24,7 @@ on Darwin arm64. These counts cover correctness. No runtime clock was taken.
 Run the actual Rust storage crate with a checkout containing its pinned revision:
 
 ```sh
+./benchmarks/bench inputs defradb
 python3 surface/tests/algorithms/storage-uvarint/host.py /path/to/defradb.rs inline --writer
 ```
 

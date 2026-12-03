@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-places: word
-
-fn vp8_tag_show tag -> show
-  return (tag >> 4) & 1
-
-fn vp8_tag_key tag -> key
-  return (tag & 1) ^ 1

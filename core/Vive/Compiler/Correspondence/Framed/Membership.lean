@@ -1,0 +1,148 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Decisions
+
+/-! S-FRAME-001. The tested place is read once. Literal intervals
+    admit an inclusive upper bound after excluding the empty interval.
+    Quoted sets are partitioned into groups of 64 values. -/
+namespace Vive.Compiler.Correspondence.Framed
+open Surface (Expr Site)
+
+inductive Interval where
+  | empty
+  | through (last : Nat)
+  | after (before last : Nat)
+
+def interval (lo hi : Nat) : Interval :=
+  if hi ≤ lo then .empty else if lo = 0 then .through (hi-1) else .after (lo-1) (hi-1)
+
+def Interval.contains (x : Nat) : Interval → Prop
+  | .empty => False
+  | .through n => x ≤ n
+  | .after a b => a < x ∧ x ≤ b
+
+theorem interval_iff (x lo hi : Nat) : (interval lo hi).contains x ↔ lo ≤ x ∧ x < hi := by
+  unfold interval
+  split
+  · simp [Interval.contains]; omega
+  · split <;> simp [Interval.contains] <;> omega
+
+def mask (chunk : Nat) : List Nat → Nat
+  | [] => 0
+  | y :: ys =>
+    if y / 64 = chunk then (1 <<< (y % 64)) ||| mask chunk ys else mask chunk ys
+
+/-- The selector and shift test exactly the written values, including
+    duplicates, zero, and the bit at the end of each group. -/
+theorem mask_iff (x : Nat) (values : List Nat) :
+    (mask (x/64) values).testBit (x%64) = true ↔ x ∈ values := by
+  induction values with
+  | nil => simp [mask]
+  | cons y ys ih =>
+    by_cases eq : y/64 = x/64
+    · have rem : y%64 = x%64 ↔ x = y := by omega
+      simp [mask, eq, Nat.testBit_or, Nat.one_shiftLeft, Nat.testBit_two_pow, rem, ih]
+    · have ne : x ≠ y := by omega
+      simp [mask, eq, ne, ih]
+
+inductive Members where
+  | words (values : List Nat)
+  | bounds (lo hi : Input)
+  | bytes (values : List Nat)
+
+def members? (kind : String) (args : List Input) : Option (Input × Members) := do
+  let x :: rest := args | none
+  match kind, rest with
+  | "in []", vals =>
+    let words ← vals.mapM fun a => match a.term with
+      | .literal _ v => some v
+      | _ => none
+    return (x, .words words)
+  | "in ..", [lo, hi] => return (x, .bounds lo hi)
+  | "in bytes", [lit] =>
+    let .name t := lit.term | none
+    let data ← (Core.ByteLiterals.decode t.text).toOption
+    return (x, .bytes (data.toList.map UInt8.toNat))
+  | _, _ => none
+
+private def equalAny (site : Site) (x : String) (words : List Nat) (hit : String) : Read Unit := do
+  for w in words do
+    let next ← label
+    effect site "eq" [x, toString w] (.branch hit next)
+    mark site next
+
+private def groupMask (site : Site) (x : String) (data : List Nat) (last : Nat) : Read String := do
+  if last == 0 then return toString (mask 0 data)
+  let dst ← temporary
+  let join ← label
+  for i in [:last] do
+    let continue_ ← label
+    effect site "lt" [x, toString (64*(i+1))] (.otherwise continue_)
+    effect site "set" [dst, toString (mask i data)]
+    goto site join
+    mark site continue_
+  effect site "set" [dst, toString (mask last data)]
+  mark site join
+  return dst
+
+private def bytes (site : Site) (x : String) (data : List Nat) (hit : Option String) (miss : String) : Read Unit := do
+  let count := data.foldl (fun n x => max n (x/64+1)) 0
+  if data.length ≤ count then
+    let yes ← match hit with | some name => pure name | none => label
+    equalAny site x data yes
+    effect site "lt" ["0", "0"] (.otherwise miss)
+    if hit.isNone then mark site yes
+  else
+    effect site "lt" [x, toString (64*count)] (.otherwise miss)
+    let bitmap ← groupMask site x data (count-1)
+    let bit ← temporary
+    effect site "shr" [bit, bitmap, x]
+    effect site "and" [bit, bit, "1"]
+    effect site "lt" ["0", bit] (.otherwise miss)
+    if let some name := hit then goto site name
+
+def Members.decision (site : Site) (subject : Input) (members : Members) : Decision := fun ctx => do
+  let (yes, no) := successors ctx
+  match members with
+  | .words ws =>
+    equalAny site (← subject.word) ws yes
+    goto site no
+  | .bounds low high =>
+    let x ← temporary
+    discard <| subject.eval (some x)
+    let lo ← temporary
+    discard <| low.eval (some lo)
+    let hi ← high.word
+    effect site "le" [lo, x] (.otherwise no)
+    effect site "lt" [x, hi] (.branch yes no)
+  | .bytes data => Framed.bytes site (← subject.word) data (some yes) no
+
+def Members.guard? (site : Site) (subject : Input) (members : Members) (fail : String) (negated : Bool) :
+    Read Bool := do
+  if let .words ws := members then
+    let some last := ws.getLast? | return false
+    let x ← subject.word
+    if negated then equalAny site x ws fail
+    else
+      let yes ← label
+      equalAny site x ws.dropLast yes
+      effect site "eq" [x, toString last] (.otherwise fail)
+      mark site yes
+    return true
+  if negated then return false
+  match members with
+  | .bytes data =>
+    Framed.bytes site (← subject.word) data none fail
+    return true
+  | .bounds low high =>
+    let (.literal _ lo, .literal _ hi) := (low.term, high.term) | return false
+    let x ← subject.word
+    match interval lo hi with
+    | .empty => effect site "lt" ["0", "0"] (.otherwise fail)
+    | .through b => effect site "le" [x, toString b] (.otherwise fail)
+    | .after a b =>
+      effect site "lt" [toString a, x] (.otherwise fail)
+      effect site "le" [x, toString b] (.otherwise fail)
+    return true
+  | .words _ => return false
+
+end Vive.Compiler.Correspondence.Framed

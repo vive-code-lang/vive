@@ -4,6 +4,7 @@ import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.Search.Window.Adapter
 import Vive.Core.Reference.Library.Bytes.Fill
 import Vive.Core.Reference.Library.Bytes.Reverse
+import Vive.Core.Reference.Library.Bytes.Order.Read
 
 namespace Vive.Compiler.Coverage
 open Core Reference.Library ProofReport
@@ -58,11 +59,32 @@ private def byteEdit (proc : CheckedProc) : Option Value := do
       ["The byte at each index i comes from index n−1−i. A second reversal restores the entire original memory"]
   none
 
+private def byteRead (p : Checked) (proc : CheckedProc) : Option Value := do
+  let ns := "Vive.Core.Reference.Library.Bytes.Order."
+  let common := ["Both view descriptors and the entire memory are preserved"]
+  let assumptions := ["Two backed byte views with lengths < 2^64 and a vacant result slot",
+    "The instruction bound uses n, the shorter length"]
+  let claim := fun (name cost : String) (theorems claims : List String) =>
+    operation "S-LIBRARY-042" name <| withField
+      (proved (theorems.map (ns ++ ·)) (claims ++ common) assumptions) "referenceInstructionBound" (encode cost)
+  if (Bytes.Order.PrefixWorker.certify? proc).isSome then
+    return claim "compare_prefix" "6*n + 8" ["PrefixWorker.Certificate.compares"]
+      ["For equal-length inputs, returns 0, 1 or 2 according to the first differing byte"]
+  if let some d := Bytes.Order.Read.certify? p proc .compare then
+    return claim "compare" s!"{d.cost.rate}*n + {d.cost.fixed}"
+      ["Read.runs","Pair.less_iff","Pair.equal_iff","Pair.greater_iff"]
+      ["Unsigned lexicographic order: 0 for less, 1 for equal, 2 for greater. Shorter equal prefixes come first"]
+  if let some d := Bytes.Order.Read.certify? p proc .equal then
+    return claim "equal" s!"{d.cost.rate}*n + {d.cost.fixed}" ["Read.runs","Pair.equal_iff"]
+      ["The Boolean result is true exactly when the lengths and all corresponding bytes match"]
+  none
+
 /-- Functional specifications are identified by their checked effect
     on the public parameters, independent of the worker's spelling. -/
 def librarySemantics (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some Ty.span => search p proc
   | some Ty.mutbytes => byteEdit proc
+  | some Ty.bytes => byteRead p proc
   | _ => none
 end Vive.Compiler.Coverage

@@ -10,11 +10,11 @@ CORE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(CORE.parent))
 from benchmarks.cases.ports.ffmpeg.video.sobel_rows.source import write_source as sobel_source
 BIN = CORE / ".lake/build/bin"
-PCM = CORE.parent / "benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive"
+PCM = CORE / "tests/fixtures/media/pcm.vive"
 HOSTS = CORE / "tests/integration/checked_optimizer/hosts.vive"
 DUAL = CORE / "bench/hash-bound/dual.vive"
 TRANSFERS = CORE / "tests/integration/ordered_loops/transfers.vive"
-PLANAR = CORE.parent / "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar/band.vive"
+PLANAR = CORE / "tests/fixtures/media/planar.vive"
 
 
 def report(binary, source, root, instance, target):

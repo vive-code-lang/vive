@@ -4,13 +4,13 @@ Start with a checked program and the public entry that its caller uses. The entr
 
 ## Inspect one decision
 
-Run from `core/` with the [pinned toolchain](../../lean-toolchain) and a full checkout. This command follows the PCM packet export to its 16-bit sample worker.
+Run from `core/` with the [pinned toolchain](../../lean-toolchain) and the [PCM packet fixture](../../tests/fixtures/media/pcm.vive). This command follows the packet export to its 16-bit sample worker.
 
 ```sh
-lake exe vive loops ../benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive pcm_packet --proc pcm_16_ll --target c
+lake exe vive loops tests/fixtures/media/pcm.vive pcm_packet --proc pcm_16_ll --target c
 ```
 
-Find the loop in `ports/ffmpeg/pcm/linear.vive`. The cursor advances two bytes per sample. The planner selects an element-counted map and prints the guards needed to use it, including that the input byte length is divisible by two and the destination fits every sample. Its identity arm requires a zero context. A short destination must still expose the writes completed before the first refusal. Read the source locations beside the refusal edges to see where this can happen. The reported saving, break-even point and code growth are estimates used in selection. [PCM worker](../../../ports/ffmpeg/pcm/linear.vive)
+Find the loop for `pcm_16_ll`. The cursor advances two bytes per sample. The planner selects an element-counted map and prints the guards needed to use it, including that the input byte length is divisible by two and the destination fits every sample. Its identity arm requires a zero context. A short destination must still expose the writes completed before the first refusal. Read the source locations beside the refusal edges to see where this can happen. The reported saving, break-even point and code growth are estimates used in selection. [PCM worker](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/pcm/linear.vive)
 
 Omit `--proc` to inspect all prepared workers. Use a source name, concrete symbol or typed instance such as `'copy<word>'` to narrow the report. Keep the export root, target and goal from the build you are diagnosing. These two smaller fixtures show the JSON for a size-oriented scan and a loop that writes multiple fields.
 

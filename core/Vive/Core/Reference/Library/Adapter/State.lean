@@ -11,6 +11,7 @@ structure Env (W V : Type) where
   object : V → Value
   policy : RunPolicy
   memory : Nat → Memory
+  units : Nat := 0
 
 inductive Number (W : Type) where
   | lit (n : UInt64)

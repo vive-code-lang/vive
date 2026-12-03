@@ -133,11 +133,11 @@ VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py rustc --edition=2021 "$out/m
 
 The wrapper maps success-only outputs to `Option`, identical outputs on both exits to a status tuple, and distinct payloads to `Result`. The native frame initializes only fields live on the selected exit. The interface can lend word slices, bytes, mutable bytes and text directly. The binding encapsulates unsafe FFI and can live in a separate crate.
 
-For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. See the [DefraDB build](../../ports/defradb/build_bindings.rs).
+For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. See the [DefraDB build](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/build_bindings.rs).
 
 - Add `--host super::Binding` immediately after `bind-rust` to give the concrete host accessors and layout constants direct symbols. Follow it with `--members FILE` to map fields, for example `Row.label name` or `Row.ready phase is u16 super::Phase::Ready`. Rust checks types and supplies offsets. Unlisted fields use trait accessors.
 - A single-field root lending a vector of records can pass the slice directly. Rust selects a specialized C worker at compile time when the observed stride and offsets match. The linker can discard unused entries through function sections.
-- The [standalone builder](rust_host.py) and DefraDB's Cargo build use a target Rust library for `String` and `Vec<String>` member access. They use offsets when `rustc` lowers public pointer and length methods to direct loads. Distribute the matching `.rlib` with the archive because the binding depends on its exact `alloc` types. Ordinary runtime headers use the Rust getters. See the [member declarations](../../ports/defradb/index_order_prefix/members.txt).
+- The [standalone builder](rust_host.py) and DefraDB's Cargo build use a target Rust library for `String` and `Vec<String>` member access. They use offsets when `rustc` lowers public pointer and length methods to direct loads. Distribute the matching `.rlib` with the archive because the binding depends on its exact `alloc` types. Ordinary runtime headers use the Rust getters. See the [member declarations](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/members.txt).
 
 ## Native instructions and module selection
 
@@ -145,17 +145,18 @@ Pass deployment CPU and optimization flags to Clang. The [optimizer report](opti
 
 A `private asm proc` binds word operands and borrowed byte views. Core checks both exits, the assembler checks target instructions and clobbers, and the author is responsible for memory accesses and register effects. The reference interpreter and targets without an applicable variant take the refusal exit, which can call a portable implementation. See [instruction syntax](../spec/SPEC.md#native-assembly) and a [one-word example](../tests/integration/native_assembly/main.vive).
 
-Select a module with `--use-module FROM TO` and grant the declaring module with `--trust-asm-module FILE`. The UUIDv5 example selects the [native SHA-1 adapter](../../ports/defradb/sha1/native_block.vive). The adapter imports the [instruction module](../std/native/sha1.vive), so the grant names that module.
+Select a module with `--use-module FROM TO` and grant the declaring module with `--trust-asm-module FILE`. DefraDB’s UUIDv5 worker selects the [native SHA-1 adapter](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/sha1/native_block.vive). The adapter imports the [instruction module](../std/native/sha1.vive), so the grant names that module.
+
+In the [byte reversal example](../tests/integration/native_assembly/main.vive), the entry and its assembly helper share one file. Grant it when exporting the C worker.
 
 <!-- vive:run -->
 ```sh
 cd core
 out=$(mktemp -d)
-sha=../ports/defradb/sha1
-.lake/build/bin/nativeC export ../ports/defradb/docid_v5/uuid.vive docid_v5 vive_uuid \
-  --use-module "$sha/block.vive" "$sha/native_block.vive" \
-  --trust-asm-module std/native/sha1.vive > "$out/uuid.c"
-clang -O3 -Iruntime -c "$out/uuid.c" -o "$out/uuid.o"
+source=tests/integration/native_assembly/main.vive
+.lake/build/bin/nativeC export "$source" main vive_reverse_bytes \
+  --trust-asm-module "$source" > "$out/reverse.c"
+clang -O3 -Iruntime -c "$out/reverse.c" -o "$out/reverse.o"
 ```
 
 These flags work with `export-many` and apply per source group in `export-local`. A native library declared with `private foreign` uses its own `--trust-foreign-module FILE` grant.

@@ -1,5 +1,0 @@
-The graph reporter and native adapters are adapted from FFmpeg 8.1.1
-fftools/graph/graphprint.c, Copyright (c) 2018–2025 softworkz. The adapted
-code and upstream patch context are licensed under the GNU Lesser General
-Public License, version 2.1 or later. COPYING.LGPLv2.1 accompanies the
-pinned FFmpeg source archive.

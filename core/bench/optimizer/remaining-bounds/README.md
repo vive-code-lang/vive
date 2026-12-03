@@ -6,7 +6,7 @@ The shared difference analysis proves gaps between words and descriptor extents.
 
 ## The existing PNG encoder
 
-The encoder copies each ordinary row eight bytes at a time, then finishes with single bytes. It measures its source. Its destination can be shorter, so each destination store retains its check and a refusal preserves preceding writes. Of 1,655 compiler requests on 252 FFmpeg and DefraDB source files at `d05223aa`, both compilers agreed on all 1,129 refusals and all 526 successful exports. The sole changed C export was `png_encode_row`. [Encoder](../../../../ports/ffmpeg/png_encode.vive)
+The encoder copies each ordinary row eight bytes at a time, then finishes with single bytes. It measures its source. Its destination can be shorter, so each destination store retains its check and a refusal preserves preceding writes. Of 1,655 compiler requests on 252 FFmpeg and DefraDB source files at `d05223aa`, both compilers agreed on all 1,129 refusals and all 526 successful exports. The sole changed C export was `png_encode_row`. [Encoder](https://github.com/vive-code-lang/vive/blob/0e31d4f771e94d3643f54139aa28f58759389602/ports/ffmpeg/png_encode.vive)
 
 We measured the private copy using an exported wrapper and the complete public row separately. The wrapper adds a byte count on success. The Rust and C++ controls implement its same checked ABI and the original partial writes on refusal, using a bulk copy for the committed prefix. Their results and entire mutable buffers matched the reference cases. The public row comparison ran the two Vive compilers on the original export.
 
@@ -23,6 +23,15 @@ Across eight cases with 18 balanced pairs per case, the geometric mean of paired
 
 ## Reproduce
 
-From the Core directory, run `lake build` and `python3 bench/optimizer/remaining-bounds/check.py --work /tmp/vive-remaining-ref --png ../ports/ffmpeg/png_encode.vive`. Add `--cc clang-18` or `--cc gcc-13` and select a fresh working directory for each native run. The Core machine matched 1,154 store, call and wrapping-subtraction frames and 94 real copy frames. Each C compiler matched the same inputs at three unaligned placements, including the complete source, destination, result word and surrounding canaries. The final GCC ASan/UBSan encoder matched FFmpeg 8.1.1 and an independent scanline model on 130 images, passed 78 FATE encodes and preserved nine refusals.
+To check the current compiler, fetch the pinned FFmpeg inputs from the repository root. For the original measurements, use the sources and compiler in the `27da24edc3` checkout and start at `cd core`.
+
+```sh
+./benchmarks/bench inputs ffmpeg
+cd core
+lake build
+python3 bench/optimizer/remaining-bounds/check.py --work "$(mktemp -d)" --png ../ports/ffmpeg/png_encode.vive
+```
+
+Add `--cc clang-18` or `--cc gcc-13` and select a fresh working directory for each native run. The Core machine matched 1,154 store, call and wrapping-subtraction frames and 94 real copy frames. Each C compiler matched the same inputs at three unaligned placements, including the complete source, destination, result word and surrounding canaries. The final GCC ASan/UBSan encoder matched FFmpeg 8.1.1 and an independent scanline model on 130 images, passed 78 FATE encodes and preserved nine refusals.
 
 For timing, run `measure.py build clang-18 copy`, then `qualify` and `time` with the same toolchain, suite and output directory. Supply `--parent-core`, `--candidate-core`, `--png`, `--out` and a coordinated `--cpu` for the timed phase. Repeat for `gcc-13` and for the `row` suite. The driver checks the actual linked entry placements and keeps per-child commands, affinity, status, clocks and output.

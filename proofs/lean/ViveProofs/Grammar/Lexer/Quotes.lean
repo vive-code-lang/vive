@@ -72,6 +72,25 @@ private theorem body_iff (line : c ≠ '\n') (keep : ¬(c = mark ∧ esc = false
         exact .slash tail
       · exact .plain line (fun eq => keep ⟨eq, rfl⟩) slash (by simpa [beq_eq_false_iff_ne.mpr slash] using tail)
 
+/-- Appending more input leaves a closed quote at the same boundary. -/
+theorem QuoteTail.longest (q : Quote mark) (body : QuoteTail mark esc cs) (rest : List Char) :
+    Longest (QuoteTail mark esc) (cs ++ rest) cs rest := by
+  induction body with
+  | close => exact close_longest q
+  | plain line keep ordinary body ih =>
+    apply ih.prepend (.plain line keep ordinary body)
+    intro w _ _ hit
+    have tail := (body_iff line (fun h => keep h.1)).mp hit
+    simpa [beq_eq_false_iff_ne.mpr ordinary] using tail
+  | slash body ih =>
+    apply ih.prepend (.slash body)
+    intro w _ _ hit
+    exact (body_iff (by decide) (fun h => q.not_slash h.1.symm)).mp hit
+  | escaped line body ih =>
+    apply ih.prepend (.escaped line body)
+    intro w _ _ hit
+    exact (body_iff line (fun h => Bool.noConfusion h.2)).mp hit
+
 /-- A missing delimiter is exactly an unfinished quoted token. Otherwise
     the returned offset and column are those of the following scalar. -/
 theorem quoteEnd_spec (q : Quote mark) (i : Offset start) (h : Suffix s i.val cs) (line col : Nat) (esc : Bool) :

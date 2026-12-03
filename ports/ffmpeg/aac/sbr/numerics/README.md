@@ -1,7 +1,0 @@
-# SBR numerical reconstruction
-
-The AAC decoder calls these workers after it reads the envelope and noise-floor indices. `levels.vive` converts the indices to energy and distributes it between coupled stereo channels. `chirp.vive` smooths the bandwidth of each noise band across frames. `inverse.vive` derives both complex prediction coefficients from the QMF autocorrelation matrix and discards unstable predictions. The decoder supplies its selected autocorrelation kernel through the existing SBRDSP callback.
-
-The floating decoder uses binary32 arithmetic and widens half-octave scaling to binary64 where the reference does. The fixed decoder carries a signed mantissa and exponent through these stages and rounds its prediction coefficients to Q29. `numeric.vive` handles both representations at the native buffer boundary. The gain worker converts estimated and desired energies to amplification factors and limits their range in each frequency band. [HF assembly](assembly/README.md) uses those gains, applies noise and carries smoothing history to the next frame.
-
-Run `python3 tests/check.py STOCK_BUILD CHECKED_BUILD CHECKED_PROVIDER_LINK` from this directory. The test compares both decoders’ energy levels, diagnostics, prediction coefficients and chirp histories with the pinned FFmpeg workers. It exercises singular and unstable correlation matrices and checks untouched channels and bands. Use the registered decoder and the upstream AAC FATE references for full PCM comparisons.

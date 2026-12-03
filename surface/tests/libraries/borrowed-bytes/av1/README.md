@@ -2,8 +2,9 @@
 
 `headers.bin` and `headers.c` are byte-for-byte originals supplied by the Core
 team before a Surface borrowed-byte implementation. The checked endpoint is
-`av1_sized_obu_header` in [header.vive](../../../../../ports/ffmpeg/av1_obu/header.vive),
+`av1_sized_obu_header` in [header.vive](https://github.com/vive-code-lang/vive/blob/ce08afb7ca1dcea49ce653ba40a387147d4e4110/ports/ffmpeg/av1_obu/header.vive),
 published at `ce08afb7ca1dcea49ce653ba40a387147d4e4110`.
+The replay checks the [local Core worker](header.vive) against the original tape.
 Keep expectations independent of the Surface implementation.
 
 The 98,313-byte tape contains 4,381 observations over 1,886 distinct input

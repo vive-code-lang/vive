@@ -156,6 +156,7 @@ private def logical (schemas : Thunk (Result Layouts)) (environment : Source.Fra
     let logical ← h.exits (previous.getD .checked) qualifier
     let source : Frame.Source := {
       signature := d.frame,body := ⟨tokens,logical⟩,types := scope.types,resolve,params := sig.params
+      expansion := captured.expansion
       declaration := h.declaration,environment := {environment with shapes},defaults,imports}
     let source ← bindLayouts schemas file source
     if entry.isSome then return some (.framed source)
@@ -212,6 +213,7 @@ private def direct (schemas : Thunk (Result Layouts)) (environment : Source.Fram
       let imports := unit.imports.filterMap fun i => (Vive.Std.Library.resolve i).toOption
       let source : Frame.Source := {
         signature := p.frame,body := ⟨tokens,none⟩,params := sig.params
+        expansion := captured.expansion
         declaration := d,types := captured.names.types,environment := {env with shapes},imports,resolve}
       return some (.framed (← bindLayouts schemas file source))
   if blocks.values.isEmpty then return none
@@ -219,7 +221,8 @@ private def direct (schemas : Thunk (Result Layouts)) (environment : Source.Fram
     fun _ types fn _ layouts => pure (types,fn,layouts)
   let some (types,_,layouts) := bodies[0]? | return none
   let checked : Surface.CheckedModule := {types,functions := bodies.map (·.2.1)}
-  return (valueSources ⟨#[],checked,{},#[]⟩ layouts resolve proc).map Authored.value
+  return (valueSources ⟨#[],checked,{},#[]⟩ layouts resolve proc).map fun s =>
+    Authored.value {s with expansion := captured.expansion}
 
 private def moduleSources (files : Source.Files) (names : Definitions) (file : String) : Result ValueSources := do
   let some snapshot := files.surfaceCaptures[file]? | missing

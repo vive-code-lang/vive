@@ -66,7 +66,7 @@ In a separate 12-pair M5 experiment, [batching native emission and reducing comp
 
 ## FFmpeg runtime
 
-The [replay](../../studies/ffmpeg/registered.py) predecodes 300 frames from `crew_cif.nal`, projects each frame from 352 × 288 to 320 × 240, and encodes MPEG-4 with B pictures. The previous product comes from the [November 18 build](../../../ports/ffmpeg/checkpoints/2026-11-18/combined-988.md). All three streams matched byte for byte **within each row**.
+The [replay](../../studies/ffmpeg/registered.py) predecodes 300 frames from `crew_cif.nal`, projects each frame from 352 × 288 to 320 × 240, and encodes MPEG-4 with B pictures. The previous product comes from the [November 18 build](https://github.com/vive-code-lang/vive/blob/d161f5d862cdea03be034791f126c42e75336352/ports/ffmpeg/checkpoints/2026-11-18/combined-988.md). All three streams matched byte for byte **within each row**.
 
 Times are six-round medians of FFmpeg's internal transcode clock. CPU sums user and system time. Wall is elapsed time. The ratios compare the Vive median to stock. Portable sets FFmpeg's `-cpuflags 0`. Clang can still vectorize portable code.
 

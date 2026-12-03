@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from benchmarks.studies.core.surface_lift.qualify import BASE, PROC, ROOT, git
+from benchmarks.studies.core.surface_lift.qualify import BASE, PROC, ROOT, git, production_sources
 
 
 def median_upper(trials):
@@ -53,7 +53,7 @@ def decisions(reports, repeats):
 
 
 def production_paths():
-    paths = git('ls-files','core/std/*.vive','ports/ffmpeg/**/*.vive','ports/ffmpeg/*.vive','ports/defradb/**/*.vive','ports/defradb/*.vive').splitlines()
+    paths = production_sources()
     ignored = {'test','tests','fixtures','results','bench','upstream','authoring'}
     return [p for p in paths if not set(Path(p).parts)&ignored]
 

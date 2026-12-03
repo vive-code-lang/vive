@@ -1,9 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-import ../../avutil/float_dsp/dot.vive
-
-places: word
-fn adaptive_dot32 left right:bytes samples big profile -> result:f32
-  invoke dsp_dot32 left right samples big profile result ?
-
-fn adaptive_dot64 left right:bytes samples big profile -> result:f64
-  invoke dsp_dot64 left right samples big profile result ?

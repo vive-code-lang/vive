@@ -1,4 +1,0 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.vive.ffmpeg.mediacodec">
-    <application android:label="Vive MediaCodec fixture" android:debuggable="true" />
-    <instrumentation android:name=".Probe" android:targetPackage="org.vive.ffmpeg.mediacodec" />
-</manifest>
