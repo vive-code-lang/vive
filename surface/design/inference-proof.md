@@ -544,6 +544,30 @@ closure theorems start with a fresh monomorphic constraint problem.
 [Principal contracts](../../proofs/lean/ViveProofs/Inference/Bodies/Principal.lean) ·
 [Positional consequences](../../proofs/lean/ViveProofs/Inference/Bodies/Consequences.lean)
 
+The block judgment also tracks which names have been introduced in
+the current lexical scope. A value binding relates its initializer to
+the optional declared type, checks bindability and associates the name
+with the resulting type. A new scope may shadow an outer name. A
+second binding of the same name in one scope has no derivation.
+Statements following a terminal return have no derivation either.
+
+`Blocks.principal` relates the incoming and outgoing lexical contexts
+to the same assignment of the production forest. `Blocks.locals`
+characterizes a known or undetermined local by its type in all the
+source derivations, including bindings introduced inside the block.
+`Blocks.returned_alias` follows any chain of copied names and
+intervening unrelated bindings back to an incoming variable whose
+type is fixed by the function result. `returned_call` does the same
+for a helper result first bound to a local. `block_iff` includes
+constraint closure. `function_iff` includes the terminal-return
+requirement of `Work.checkBody`. These results cover ordinary
+bindings and value returns with a determined result contract and
+an empty set of pending task observations.
+[Block rules](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Syntax.lean) ·
+[Block solutions](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Principal.lean) ·
+[Alias inference](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Aliases.lean) ·
+[Function body](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Body.lean)
+
 ## Solver theorems
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)

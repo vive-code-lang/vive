@@ -245,7 +245,7 @@ private def ownerDefaults (l : Native.Lowering) : Option Value :=
   | .ok 0 => none
   | .ok n =>
     let report := proved
-      ["Vive.Compiler.Optimization.OwnerDefaults.result","Vive.Compiler.Optimization.OwnerDefaults.provider_iff",
+      ["Vive.Compiler.Optimization.OwnerDefaults.Producer.result","Vive.Compiler.Optimization.OwnerDefaults.Producer.provider_iff",
        "ViveProofs.Renderer.Owners.statement","ViveProofs.Renderer.Owners.Parsed.writes",
        "ViveProofs.Renderer.Owners.Parsed.acquired","ViveProofs.Renderer.Owners.Prepared.live"]
       ["Applying every selected zero range to otherwise arbitrary fresh words preserves the exact Reference execution at all budgets and the completed executions with foreign replies in both directions",

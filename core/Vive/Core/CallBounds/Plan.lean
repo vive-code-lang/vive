@@ -111,6 +111,11 @@ private theorem issued (p : Checked) (proc : CheckedProc) (calls : List (Call p 
   obtain ⟨tys,yes,no,site⟩ := c.source
   exact ⟨_,c.member,rfl,_,_,_,_,_,site,rfl,⟨Option.get _ available⟩⟩
 
+theorem plan_procedures (p : Checked) : (plan p).map (·.proc) = p.procs := by
+  have source (q : CheckedProc) (cs : List (Call p q.decl.name)) : (planWorker p q cs).proc = q :=
+    (issued p q cs).1
+  simp [plan,List.map_map,Function.comp_def,source]
+
 theorem planned (member : w ∈ plan p) :
     w.proc ∈ p.procs ∧ ∀ name pc, (name,pc) ∈ w.callers → Authorized p w name pc := by
   obtain ⟨proc,mem,rfl⟩ := List.mem_map.mp member
