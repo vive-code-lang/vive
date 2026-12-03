@@ -14,6 +14,7 @@ private def proved (both : Bool) : Value :=
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Certificate.tree_iff",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Certificate.history_iff",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Certificate.request_iff",
+     "ViveProofs.Ownership.Divergence.lexical_iff",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Certificate.prefix_iff",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Certificate.located",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Family.relink_iff",
@@ -34,6 +35,7 @@ private def proved (both : Bool) : Value :=
     else "Each ordinary serial Reference return has a lexical source derivation with the same outcome, prescribed result values, final memory and provider state"
   let tree := if both then ["The complete public response tree agrees, including the request, public reply, intermediate memory and provider state at each resumption, recursively through retained helpers",
     "A prepared request agrees on prior public replies, target, arguments and current state. A prefix can descend into a retained invocation with its caller suspended",
+    "The lexical protocol admits an infinite execution exactly when the invocation has an infinite serial Reference instruction stream. Opaque local workers supply their own divergence at the prepared inputs",
     "A graph checked against the same lexical program replays this tree exactly when it supplies its opaque transitions at the recorded inputs. A single-valued native oracle gives a unique completed tree"] else []
   let proof := ProofReport.proved
     (extra ++ ["Vive.Compiler.Correspondence.Lexical.Owned.Certificate.backward",
