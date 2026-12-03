@@ -202,6 +202,7 @@ structure Script where
   scope : ProcedureScope
   calculations : List WordUse
   reads : List ReadUse := []
+  loans : List ReadUse := []
   predicates : List Predicate := []
   counts : List Surface.Frame.CountLoop := []
   literals : Std.HashMap String Vive.Source.Declaration := {}
