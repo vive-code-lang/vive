@@ -11,6 +11,12 @@ end
 
 `first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
 
+A read-only helper can accept the whole view. For example, `touch` passes
+its `mutview<Entry>` to `row_stamp(rows:view<Entry>, index:word)` in
+[access.vive](access.vive). The call lends the existing bytes and element
+count without copying records. After either ordinary exit, the caller keeps
+the mutable descriptor. A returned loan still restricts access until it ends.
+
 A path can select record fields and fixed-array elements within a typed
 view. For example, `rows[i].entries[j].stamp = next` evaluates both indices
 once from left to right, then evaluates `next`. It checks the current row

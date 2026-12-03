@@ -39,7 +39,7 @@ private theorem repeated_reader {mode : Mode} {indices : List Nat} {i : Nat}
 
 private theorem actual_isByte {ty : Ty} {mode : Mode}
     (ok : (byteTy mode).acceptsCallArg ty = true) : ty.isByteView = true := by
-  cases mode <;> cases ty <;> first | rfl | cases ok
+  exact Ty.byteView_actual (by cases mode <;> rfl) ok
 
 /-- The argument builder preserves every actual slot, in order, once the
     call resolver has checked its arity. This is independent of substitution. -/

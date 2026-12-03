@@ -136,6 +136,18 @@ def main():
         assert fn(c.byref(data, 1), 31, 7, 3, c.byref(n)) and n.value == 3
         assert fn(None, 0, 0, 0, c.byref(n)) and n.value == 0
         invalid = root / 'invalid.vive'
+        invalid.write_text('''proc region in data:mutbytes out?:view<u32>@data ok = out err =
+  view.open out data 0 1 ?
+  return ok
+end
+
+fn modify(data:mutbytes) -> out:u32
+  let bank:mutview<u32>
+  invoke region data bank ?
+  return bank[0]
+''')
+        check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
+        assert check.returncode == 1 and 'exact descriptor type' in check.stderr, check.stderr
         invalid.write_text('''proc invalid in data:mutbytes out?:u32 ok = out err =
   locals view:mutview<u32> child:mutview<u32> n:word
   view.open view data 0 1 ?

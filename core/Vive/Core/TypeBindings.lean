@@ -23,7 +23,7 @@ mutual
     | .named f fs, .named a ts =>
       if f != a || fs.length != ts.length then return bindings
       collectMany bindings fs ts
-    | .view u f, .view v a => if u == v then collect bindings f a else pure bindings
+    | .view u f, .view v a => if !u || v then collect bindings f a else pure bindings
     | .array m f, .array n a => if m == n then collect bindings f a else pure bindings
     | .destinations f, .destinations a | .destination f, .destination a
     | .cell f, .cell a | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a

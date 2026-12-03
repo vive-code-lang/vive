@@ -17,8 +17,12 @@ fn replace(data:mutbytes, offset:word, count:word, x:i16) -> result:i16
   view.write rows 0 next ?
   return old.history[1]
 
+private fn item_at<T>(data:view<T>, index:word) -> result:T
+  view.read result data index ?
+
 fn increment(data:mutview<i32>, index:word) -> result:i32
-  value := data[index] + 1
+  previous = item_at(data, index)?
+  value := previous + 1
   data[index] = value
   return value
 
@@ -49,9 +53,12 @@ proc copy_history in data:mutbytes val index:word result?:i16 ok = result err =
   return ok
 end
 
+private fn row_stamp(rows:view<Entry>, index:word) -> stamp:word
+  return rows[index].stamp
+
 private fn touch(rows:mutview<Entry>, edit index:word) -> stamp:word
   rows[index].row.on = rows[1].row.on
-  guard rows[index].stamp == 0
+  guard row_stamp(rows, index)? == 0
   index = index + 1
   stamp = 42
 

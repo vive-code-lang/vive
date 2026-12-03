@@ -210,10 +210,10 @@ def Application (g : Env) (q : Proc) (ts : List Ty) (args : List Nat) (windows :
   (∀ pair ∈ args.zip q.args, let actual := g.slot pair.1; let formal := pair.2
     (actual.brand = formal.brand ∨ (g.caller.origin = q.origin ∧
       ownedBrand q.origin actual ∧ ownedBrand q.origin formal)) ∧
-    (!formal.live ∧ formal.ty.isByteView → actual.ty = formal.ty)) ∧
+    (!formal.live ∧ actual.ty.isWindow → actual.ty = formal.ty.subst (q.params.zip ts))) ∧
   (∀ w ∈ windows, Found q.args[w.position]? fun root => root.live ∧
     ∀ s ∈ q.args, !s.ty.isByteView ∧ (s.live ∨ q.liveOnExit true s ∨ q.liveOnExit false s) → root.name ∉ s.roots) ∧
-  (∀ a ∈ actuals q ts args windows, (g.ty a.slot = a.formal ∨ (g.ty a.slot = .mutbytes ∧ a.formal = .bytes)) ∧
+  (∀ a ∈ actuals q ts args windows, (g.ty a.slot = a.formal ∨ (g.ty a.slot).sharedView? = some a.formal) ∧
     (a.window.isSome → a.formal.isByteView)) ∧
   (actuals q ts args windows).Pairwise (fun a b => a.compatible b)
 
