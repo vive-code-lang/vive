@@ -57,11 +57,25 @@ theorem Arguments.word {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some 
 
 def Arguments.row (xs : Arguments) := xs.inputs.map fun v => (v.formal,v.actual)
 
+structure CallResult where
+  formal : String
+  held : String
+  destination : String
+
+structure CallOutputs where
+  places : List CallResult
+  first : String
+  last : String
+
+def CallOutputs.names (s : CallOutputs) := s.places.map CallResult.formal
+def CallOutputs.results (s : CallOutputs) := s.places.map CallResult.destination
+
 structure InvocationPlan where
   target : Token
   symbol : String
   signature : Source.Signature
   arguments : Arguments
+  success : CallOutputs
   first : String
   last : String
 

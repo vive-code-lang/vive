@@ -517,6 +517,9 @@ fn caller val n -> out
   let late := {x with read? := some {r with first := site.first}}
   if (Framed.Invocation.all (Frame.Expansion.source b) q inv site.signature [late]).isOk then
     throw (IO.userError "accepted a lexical read after the second operand's edit")
+  let early := {site with success := {site.success with last := site.success.first}}
+  if (Framed.CallOutputs.check early (Frame.Expansion.source b) q inv).isOk then
+    throw (IO.userError "accepted a reply before its value reached the caller's result")
 
 private def callSyntax := "places: word
 

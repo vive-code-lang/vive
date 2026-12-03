@@ -10,6 +10,9 @@ open Vive.C.Scalar
     comparisons use boolean storage. -/
 abbrev Compatible (op : IntOp) := op.fn == .bits ∨ op.fn.compares ∨ op.src = op.dst.rep
 
+def resultType (op : IntOp) : CType :=
+  if op.fn.compares then .boolean else .fixed op.dst.rep
+
 def expression? (op : IntOp) (x y : Expr) : Option Expr :=
   let a := Expr.cast (.fixed op.src) x
   let b := Expr.cast (.fixed op.src) y
