@@ -45,6 +45,10 @@ run_cmd
   unless !applies.isEmpty && applies.all (fun q => (Stable.Apply.inspect graph q).isSome) do
     throwError "expected an applicable permutation worker for SortResident"
   IO.println s!"Stable plan application: {applies.length} resident workers"
+  let planners := graph.procs.filter (·.decl.sourceName == "stable_index_plan")
+  unless !planners.isEmpty && planners.all (fun q => (Stable.IndexPlan.inspect graph q).isSome) do
+    throwError "expected stable index merge workers for SortResident"
+  IO.println s!"Stable index planning: {planners.length} resident workers"
   let scope ← Vive.Compiler.load "../../core/bench/slice-bound-sort/host.vive"
   host scope "words_select_child" true
   host scope "words_sort_child" false

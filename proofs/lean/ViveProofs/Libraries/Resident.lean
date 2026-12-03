@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Directional
 import ViveProofs.Libraries.Resident.Stable.Apply.Contract
+import ViveProofs.Libraries.Resident.Stable.IndexPlan.Worker
 
 /-! # Sorting and selecting a rank in a mutable slice
 
@@ -45,5 +46,14 @@ becomes the identity in the selected range. The bound of `4 + 19n`
 Reference instructions includes the nested exchange workers. If the
 plan orders keys with ties in source order, `Applied.stable` proves
 that the resulting slice has the same stable order.
+
+`Stable.IndexPlan.worker` checks the bottom-up plan on two scratch
+buffers and a nonempty view. It starts with the identity map and
+merges adjacent runs, choosing the left index when keys tie. On
+success it produces a permutation ordered by key and original
+position. It preserves the residents, policy, scratch allocation
+identities and memory on both outcomes. The comparator must give
+the exact three-way code, or a permitted refusal. `Stable.natural`
+discharges that premise for the declared structural order.
 
 These results start at the selected worker's serial Reference frame. -/
