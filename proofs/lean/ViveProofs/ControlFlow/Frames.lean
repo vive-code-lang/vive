@@ -72,8 +72,21 @@ private theorem place_slots (plan scope d code) : (PlaceOperands.lower plan scop
   unfold PlaceOperands.lower
   split <;> rfl
 
-private theorem resolved_width (ok : Admission.resolveBody p scope methods d = .ok b) :
-    b.scope.slots.length = b.decl.slots.length := by
+/-- The type and forget permission used by the source join. -/
+def slotKind (s : Slot) := (s.ty,s.canForget)
+
+private theorem scope_slots (d : Proc) : (ValueInputs.bodyScope d).slots.map slotKind = d.slots.map slotKind := by
+  unfold ValueInputs.bodyScope
+  split
+  · rfl
+  simp only [Id.run,pure,bind,Proc.slots,List.map_append,List.map_map,Function.comp_def]
+  congr 1
+  apply List.map_congr_left
+  intro slot _
+  split <;> rfl
+
+private theorem resolved_slots (ok : Admission.resolveBody p scope methods d = .ok b) :
+    b.scope.slots.map slotKind = b.decl.slots.map slotKind := by
   unfold Admission.resolveBody at ok
   split at ok
   · repeat' first
@@ -87,31 +100,43 @@ private theorem resolved_width (ok : Admission.resolveBody p scope methods d = .
     obtain ⟨code,_,ok⟩ := Result.bind_ok ok
     cases Except.ok.inj ok
     let r := Admission.resolution p scope image
-    change (ValueInputs.bodyScope r.decl).slots.length =
-      (PlaceOperands.lower image.places scope r.decl code).1.slots.length
-    rw [place_slots,Lifetime.scope_width]
+    change (ValueInputs.bodyScope r.decl).slots.map slotKind =
+      (PlaceOperands.lower image.places scope r.decl code).1.slots.map slotKind
+    rw [place_slots,scope_slots]
 
 private theorem lifetime_slots (callees quiet d code) : (LoanLiveness.elaborate callees quiet d code).1.slots = d.slots := by
   unfold LoanLiveness.elaborate
   split <;> rfl
 
-theorem candidate_width (ok : Admission.resolveBody p scope methods d = .ok b) :
+theorem candidate_slots (ok : Admission.resolveBody p scope methods d = .ok b) :
     let out := b.elaborate callees quiet
-    out.input.slots.length = out.decl.slots.length := by
-  have same := resolved_width ok
+    out.input.slots.map slotKind = out.decl.slots.map slotKind := by
+  have same := resolved_slots ok
   by_cases h : b.decl.nativeLeaf.isSome || b.decl.isMethod
   · simp only [Admission.Body.elaborate,if_pos h]; exact same
   · simp only [Admission.Body.elaborate,if_neg h]
     rw [lifetime_slots]
     exact same
 
+theorem frame_slots {o : Admission.Origin} (ok : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b)
+    (frame : o.Frame q (o.candidate b)) :
+    q.decl.slots.map slotKind = (o.candidate b).input.slots.map slotKind := by
+  have pool (s : Slot) : slotKind (Admission.unpool s) = slotKind s := by
+    unfold Admission.unpool; split <;> rfl
+  have list (s : Proc) : (Admission.beforePromising s).slots.map slotKind = s.slots.map slotKind := by
+    simp [Admission.beforePromising,Proc.slots,List.map_map,Function.comp_def,pool]
+  have same := congrArg (fun d => d.slots.map slotKind) frame.decl
+  simp only [list] at same
+  exact same.trans (candidate_slots ok).symm
+
+theorem candidate_width (ok : Admission.resolveBody p scope methods d = .ok b) :
+    let out := b.elaborate callees quiet
+    out.input.slots.length = out.decl.slots.length := by
+  simpa using congrArg List.length (candidate_slots (callees := callees) (quiet := quiet) ok)
+
 theorem frame_width {o : Admission.Origin} (ok : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b)
     (frame : o.Frame q (o.candidate b)) :
     q.decl.slots.length = (o.candidate b).input.slots.length := by
-  have length (s : Proc) : (Admission.beforePromising s).slots.length = s.slots.length := by
-    simp [Admission.beforePromising,Proc.slots]
-  have same := congrArg (fun d => d.slots.length) frame.decl
-  simp only [length] at same
-  exact same.trans (candidate_width ok).symm
+  simpa using congrArg List.length (frame_slots ok frame)
 
 end ViveProofs.ControlFlow
