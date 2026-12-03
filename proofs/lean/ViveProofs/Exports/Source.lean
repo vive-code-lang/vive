@@ -15,15 +15,15 @@ open Vive.Compiler.Correspondence
 abbrev Artifact (source : Checked) (root : String) (action : Result Vive.C.Export) (family : BodyFamily := Bodies) :=
   Vive.Compiler.Rendered.Artifact source root action family
 
-abbrev Certified (s : Surface.Selected input src catalog root) (r : Request) :=
-  Artifact s.graph root (r.emit input root)
+abbrev Certified (s : Surface.Selected input src catalog root) (r : Request) (mode := Vive.Compiler.Rendered.Groups.Mode.single) :=
+  Artifact s.graph root (r.emit input root) mode.family
 
 /-- Emit using the ordinary group exporter, inspect the complete definitions
     and obtain the selected worker's typing. -/
-def certify (s : Surface.Selected input src catalog root) (r : Request) : Result (Certified s r) :=
-  Vive.Compiler.Rendered.readExport input s.graph root r
+def certify (s : Surface.Selected input src catalog root) (r : Request) (mode := Vive.Compiler.Rendered.Groups.Mode.single) : Result (Certified s r mode) :=
+  Vive.Compiler.Rendered.readExport input s.graph root r (mode := mode)
 
-variable {s : Surface.Selected input src catalog root} (c : Certified s r)
+variable {s : Surface.Selected input src catalog root} (c : Certified s r mode)
 
 theorem Certified.definitions : c.call.text ∈ c.product.unit.definitions ∧
     c.call.image.definition.text ∈ c.product.unit.definitions ∧ c.call.adapter.name = r.symbol ∧
@@ -32,7 +32,7 @@ theorem Certified.definitions : c.call.text ∈ c.product.unit.definitions ∧
   exact ⟨List.mem_of_getLast? c.call.last,c.call.image.definition.member,c.call.named.trans trace.symbol,trace.allowed⟩
 
 section Artifact
-variable (c : Artifact source root action)
+variable (c : Artifact source root action family)
 
 /-- Run the complete C definitions witnessed in the product. The result
     carries the caller's memory for success and refusal. -/
@@ -45,7 +45,7 @@ theorem Artifact.physical : Renderer.Control.Preserved (c.run xs dst caller fuel
     (runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions Parser.parsePhysical) :=
   Renderer.Control.public_ _ _
 
-theorem Artifact.append (bound : Carriers c.call.inputs xs) :
+theorem Artifact.append (c : Artifact source root action) (bound : Carriers c.call.inputs xs) :
     runExport c.call.text c.call.image.definition.text xs dst caller fuel (c.product.unit.definitions ++ more) =
       c.run xs dst caller fuel := by
   obtain ⟨_, typed⟩ := c.typed
@@ -55,7 +55,7 @@ theorem Artifact.refuses_input (bound : Carriers c.call.inputs xs) (bad : valid 
     c.run xs dst caller fuel = .returned false caller :=
   rejects c.call bound bad
 
-theorem Artifact.agreement (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+theorem Artifact.agreement (c : Artifact source root action) (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
     (dstReady : Writable c.call.adapter.result dst caller) (fuel : Nat) :
     Behavior c.call.adapter.result c.call.inputs.length dst caller m
       (Machine.exec c.target policy fuel (Machine.frame c.call.image.proc (arguments c.call.inputs xs)) [] m)
@@ -77,27 +77,36 @@ theorem completed_iff_exec {p : Checked} (found : p.findProc? root = some q) :
   · rintro ⟨fuel, ran⟩
     exact ⟨q,_,found,Provider.Execution.of_exec ran,rfl⟩
 
-private theorem Artifact.target_iff (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+private theorem Artifact.target_iff (mode : Vive.Compiler.Rendered.Groups.Mode) (c : Artifact source root action mode.family) (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
     (dstReady : Writable c.call.adapter.result dst caller) :
     (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
       Answer c.target root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
   simp only [Answer, AnswerWith, completed_iff_exec c.call.image.selected]
-  have agree := c.agreement (m := m) (policy := policy) bound good dstReady
+  obtain ⟨_,typed⟩ := c.typed
+  have agree := behavior_within (m := m) (policy := policy) mode c.call typed bound good dstReady
   constructor
   · rintro ⟨fuel, out, ran, observed⟩
-    have h := agree fuel
+    obtain ⟨n,_,_,h⟩ := agree fuel
+    unfold Artifact.run at ran
     rw [ran] at h
     obtain ⟨slots, done, actual⟩ := h
-    exact ⟨slots,⟨fuel,done⟩,actual.same.symm.trans observed⟩
+    exact ⟨slots,⟨n,done⟩,actual.same.symm.trans observed⟩
   · rintro ⟨slots, ⟨fuel,done⟩, observed⟩
-    obtain ⟨out,ran,actual⟩ := (agree fuel).returned done
+    obtain ⟨n,low,_,h⟩ := agree fuel
+    obtain ⟨out,ran,actual⟩ := h.returned (Library.more done low)
     exact ⟨fuel,out,ran,actual.same.trans observed⟩
 
-theorem Artifact.selected_iff (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+theorem Artifact.within_iff (mode : Vive.Compiler.Rendered.Groups.Mode) (c : Artifact source root action mode.family) (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
     (dstReady : Writable c.call.adapter.result dst caller) :
     (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
       Answer source root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
-  exact (c.target_iff bound good dstReady).trans (answers_iff c bound).symm
+  exact (Artifact.target_iff mode c bound good dstReady).trans (answers_iff c bound).symm
+
+theorem Artifact.selected_iff (c : Artifact source root action) (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+    (dstReady : Writable c.call.adapter.result dst caller) :
+    (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
+      Answer source root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits :=
+  Artifact.within_iff .single c bound good dstReady
 
 end Artifact
 
@@ -109,7 +118,7 @@ theorem Certified.source_iff (bound : Carriers c.call.inputs xs) (good : valid c
     (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
       ∃ slots, Specification.Completed s.whole.meaning root policy Provider.closed
         (arguments c.call.inputs xs) m () (some (ok,slots)) m () ∧ sourceResult c.call.inputs.length ok slots = bits := by
-  simpa only [Answer, AnswerWith, Specification.completed_iff s.whole] using c.selected_iff bound good dstReady
+  simpa only [Answer, AnswerWith, Specification.completed_iff s.whole] using Artifact.within_iff mode c bound good dstReady
 
 def Occurs (text source : String) := ∃ before after_ : String, source = before ++ text ++ after_
 

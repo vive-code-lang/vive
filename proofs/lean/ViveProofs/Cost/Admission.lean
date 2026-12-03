@@ -138,6 +138,11 @@ def Measured (c : Config) (summary : Summary α) (entry : Live) (out : Result (T
     (∀ f ∈ history, f.rest.length + 1 ≤ 1 + capacity c.slots.toList * growth c.code) ∧
     Workspace c.code.size c.slots.size (retained c) (1 + capacity c.slots.toList * growth c.code) history out
 
+private theorem unvisited (c : Config) (site : Nat → Prop) :
+    (model (α := α) c site).state (empty c.code.size) := by
+  refine ⟨⟨by simp [empty],?_⟩,by simp [empty]⟩
+  simp [empty,Array.getElem?_replicate]
+
 private theorem configured (c : Config) (summary : Summary α) (entry : Live)
     (size : entry.size = c.slots.size) (known : c.predecessors = predecessors c.code)
     (allow : ∀ pc op, c.possible pc op → op.canTakeFailure)
@@ -145,9 +150,7 @@ private theorem configured (c : Config) (summary : Summary α) (entry : Live)
     Measured c summary entry (Vive.Analysis.Worklist.run [initial c entry] (empty c.code.size) (visit c summary)) := by
   let g := model (α := α) c site
   have first : g.Ready (initial c entry) := ⟨graph.bound 0 graph.initial,graph.initial,size⟩
-  have rows : g.state (empty c.code.size) := by
-    refine ⟨⟨by simp [empty],?_⟩,by simp [empty]⟩
-    simp [empty,Array.getElem?_replicate]
+  have rows : g.state (empty c.code.size) := unvisited _ _
   have rank : ∀ i, g.keeps i → g.rank (empty c.code.size) i ≤ g.height := by
     intro i _
     simp [g,model,score,empty,Array.getElem?_replicate]
@@ -184,16 +187,48 @@ theorem walked (graph : Covered (setup p d code d.slots.toArray quiet plan mater
     apply configured _ _ _ _ rfl (fun _ _ h => setup_possible h) graph
     simpa [setup] using entry_width d ok
 
-/-- Static coverage suffices for either storage policy, without a
-    typing derivation or assumptions about the visitor's result. -/
-theorem resolved (nonempty : 0 < code.size)
+private theorem covered (nonempty : 0 < code.size)
     (targets : ∀ pc < code.size, ∀ k ∈ code[pc]!.successors, k < code.size) :
-    Accounted p d code quiet plan summary materialize := by
-  apply walked (site := (· < code.size))
+    Covered (setup p d code d.slots.toArray quiet plan materialize) (· < code.size) := by
   refine ⟨nonempty, fun _ h => h, ?_⟩
   intro i h j member
   exact targets i h j (List.mem_reverse.mp
     ((enabled_targets _ i _ (fun _ ok => setup_possible ok)).subset member))
+
+/-- Static coverage suffices for either storage policy, without a
+    typing derivation or assumptions about the visitor's result. -/
+theorem resolved (nonempty : 0 < code.size)
+    (targets : ∀ pc < code.size, ∀ k ∈ code[pc]!.successors, k < code.size) :
+    Accounted p d code quiet plan summary materialize :=
+  walked p d code quiet plan summary materialize (covered p d code quiet plan materialize nonempty targets)
+
+section
+variable {p d code quiet plan summary materialize}
+
+/-- Every queued frame has an instruction and a full-width input.
+    This includes the input on which the visit reports an error. -/
+theorem pending_inputs (graph : ControlFlow.Graph code) (ok : d.slots.toArray.mapM (Check.entrySlot d) = .ok entry)
+    (path : let c := setup p d code d.slots.toArray quiet plan materialize
+      Run (visit c summary) [initial c entry] (empty code.size) history result) :
+    ∀ f ∈ history, ∀ x ∈ f.input :: f.rest, x.1 < code.size ∧ x.2.live.size = d.slots.length := by
+  let c := setup p d code d.slots.toArray quiet plan materialize
+  let site := (· < code.size)
+  let g := model (α := α) c site
+  have all := covered p d code quiet plan materialize graph.entry (fun i hi => (graph.get i hi).successors)
+  have move := dispatch c summary (fun _ _ h => setup_possible h) all
+  have first : g.Ready (initial c entry) := ⟨graph.entry,graph.entry,entry_width d ok⟩
+  have states := (Memoization.states move (unvisited c site) (by simpa using first) path).1
+  intro f here x member
+  have ready := (states f here).2 x member
+  exact ⟨ready.1,ready.2.2⟩
+
+theorem visited (graph : ControlFlow.Graph code) (ok : d.slots.toArray.mapM (Check.entrySlot d) = .ok entry)
+    (path : let c := setup p d code d.slots.toArray quiet plan materialize
+      Run (visit c summary) [initial c entry] (empty code.size) history result) :
+    ∀ f ∈ history, f.input.1 < code.size :=
+  fun f here => (pending_inputs graph ok path f here _ List.mem_cons_self).1
+
+end
 
 /-- The public reader projects its result from the tables produced
     by a bounded traversal. An error in entry construction or in a

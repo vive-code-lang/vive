@@ -29,18 +29,20 @@ def inspectBodies (registry : Catalog) (name : String) : Inspector (Body registr
     return fun typed => g.asImage ⟨notes,g,typed,rfl,rfl⟩
 
 structure Artifact (source : Checked) (root : String) (output : Result C.Export)
-    extends Rendered.Artifact source root output (Body (catalog source)) where
+    extends Rendered.Artifact source root output (Body (catalog source)) .byValue where
   covered : Covers (catalog source) source
 
 def readArtifact (source : Checked) (root : String) (output : Result C.Export)
-    (optimized : Thunk (Result Checked)) (types := Typing.certify source root) : Result (Artifact source root output) := do
+    (optimized : Thunk (Result Checked)) (types := Typing.certify source root)
+    (choices : Thunk (List Optimization.Worker) := Thunk.pure []) : Result (Artifact source root output) := do
   let env := catalog source
   if h : Covers env source then
-    return ⟨← readArtifactWith source root output optimized (inspectBodies env root) Body.signature types,h⟩
+    return ⟨← readArtifactWith source root output optimized (inspectBodies env root) Body.signature types choices .byValue,h⟩
   else throw "incompatible source declarations of a provider"
 
 def readExport (input source : Checked) (root : String) (req : Request) (types := Typing.certify source root) :
     Result (Artifact source root (req.emit input root)) :=
-  readArtifact source root (req.emit input root) (Thunk.mk fun _ => do return (← req.prepare source root).lowering.graph) types
+  let plan := req.candidate source root
+  readArtifact source root (req.emit input root) plan.graph types plan.choices
 
 end Vive.Compiler.Rendered.Hosted

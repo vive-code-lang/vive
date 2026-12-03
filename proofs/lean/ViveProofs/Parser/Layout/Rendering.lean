@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Indent
 import ViveProofs.Parser.Layout.Resolution
+import ViveProofs.Parser.Layout.Emission.Sites
 
 /-! A physical row is selected by its maximal line extent. Its
     optional code expansion preserves the column used for the
@@ -57,7 +58,7 @@ structure Printed (path : String) (ts : Array Token) (codes : Frame.Codes) (enab
     (i j : Nat) (e : Emission) : Prop where
   extent : Line ts i j
   expanded : ∃ hit line, (hit = true ↔ enabled = true ∧ Qualified ts i j) ∧
-    Resolved codes path hit (ts.extract i j) line ∧ emit path line (decide (Deeper ts i j)) = .ok e
+    Resolved codes path hit (ts.extract i j) line ∧ Emission.Emitted line (decide (Deeper ts i j)) e
   child : e.ending.opens → Deeper ts i j
 
 theorem print_iff (live : i+1 < ts.size) :
@@ -71,13 +72,13 @@ theorem print_iff (live : i+1 < ts.size) :
     constructor
     · rintro ⟨rfl,h⟩
       obtain ⟨line,h,res,child⟩ := (render_iff extent live).mp h
-      exact ⟨extent,⟨hit,line,flag,h,res⟩,child⟩
+      exact ⟨extent,⟨hit,line,flag,h,Emission.emit_iff.mp res⟩,child⟩
     · rintro ⟨extent',⟨hit',line,flag',h,res⟩,child⟩
       have idx := extent.unique extent'
       subst k
       have both := flag.trans flag'.symm
       have same : hit' = hit := by cases hit <;> cases hit' <;> simp_all
       subst hit'
-      exact ⟨rfl,(render_iff extent live).mpr ⟨line,h,res,child⟩⟩
+      exact ⟨rfl,(render_iff extent live).mpr ⟨line,h,Emission.emit_iff.mpr res,child⟩⟩
 
 end ViveProofs.Parser.Layout

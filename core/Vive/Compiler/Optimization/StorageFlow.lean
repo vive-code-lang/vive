@@ -18,31 +18,26 @@ structure Tracker (α : Type) where
   meaning : α → Slots → Prop
   keep : (Nat → Bool) → α → Bool
   same : ∀ {f : Nat → Bool} {x s t}, keep f x → (∀ i, f i → t[i]? = s[i]?) → meaning x s → meaning x t
-  capture : Nat → List α → Op → Bool → Option α
+  capture : Nat → List α → Op → Bool → List α
   captured : ∀ {policy s m op out fs x}, runOp policy s m op = .ok out → Holds meaning fs s →
-    capture s.size fs op out.ok = some x → meaning x out.slots
-  passive : ∀ {size fs op ok}, other op → capture size fs op ok = none
+    x ∈ capture s.size fs op out.ok → meaning x out.slots
+  passive : ∀ {size fs op ok}, other op → capture size fs op ok = []
 
 namespace Tracker
 variable (tracker : Tracker α)
 
 private def update (plan : Thunk CallFrame.Plan) (size : Nat) (fs : List α) (op : Op) (ok : Bool) :=
   let kept := fs.filter (tracker.keep (survives plan op ok))
-  match tracker.capture size fs op ok with
-  | some x => x :: kept
-  | none => kept
+  tracker.capture size fs op ok ++ kept
 
 private theorem updated (known : Holds tracker.meaning fs s) (same : ∀ i, survives plan op ok i → t[i]? = s[i]?)
-    (added : ∀ x, tracker.capture size fs op ok = some x → tracker.meaning x t) :
+    (added : ∀ x ∈ tracker.capture size fs op ok, tracker.meaning x t) :
     Holds tracker.meaning (tracker.update plan size fs op ok) t := by
-  have kept : Holds tracker.meaning (fs.filter (tracker.keep (survives plan op ok))) t := by
-    intro x mem
-    obtain ⟨was,retained⟩ := List.mem_filter.mp mem
-    exact tracker.same retained same (known _ was)
-  unfold update
-  split <;> try exact kept
-  rename_i x hit
-  exact List.forall_mem_cons.mpr ⟨added _ hit,kept⟩
+  intro x mem
+  rcases List.mem_append.mp mem with took|retained
+  · exact added _ took
+  · obtain ⟨was,ok⟩ := List.mem_filter.mp retained
+    exact tracker.same ok same (known _ was)
 
 private def advance (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) (fs : List α) : List (Nat × List α) :=
   match q.code[pc]? with

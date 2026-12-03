@@ -91,7 +91,10 @@ def renameWorker (change : String → String) (sigs : SSA.Signatures) (q : Check
 def WorkerIndex.rename (index : WorkerIndex) (g : Checked) : Checked :=
   let change := index.change
   let sigs := SSA.signatures <| g.procs.map fun q => {q.decl with name := change q.decl.name}
+  -- Every call has its selected target. An authored dispatch key can
+  -- share a spelling with a newly installed object symbol.
   {g with
+    methods := []
     procs := g.procs.map (renameWorker change sigs)
     residentEdits := g.residentEdits.map fun (n,e) => (change n,{e with target := change e.target})}
 

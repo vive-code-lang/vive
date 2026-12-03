@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Scalar
+import Vive.Compiler.Correspondence.Lexical.Denials
+import Vive.Compiler.Correspondence.Lexical.Hosted.Reply
 import Vive.Compiler.Correspondence.Lexical.Publication
 import Vive.Compiler.Correspondence.Lexical.EmptyViews
 import Vive.Compiler.Correspondence.Lexical.ReturnSites
@@ -31,8 +32,11 @@ structure Profile where
 structure Imports where
   lookup : Request → Option Profile
   routes : Routes.Table := Routes.empty
+  native : HostFrame.Table := HostFrame.empty
   region : Nat := 0
   tasks : Bool := false
+  denials : Denials := []
+  access : String → Access → Bool := fun _ _ => false
 
 instance : CoeFun Imports (fun _ => Request → Option Profile) := ⟨Imports.lookup⟩
 
@@ -53,9 +57,10 @@ structure Agreement (imports : Imports) (p : Checked) (policy : RunPolicy)
     (oracle : Provider.Oracle σ) (calls : Contract σ) (accepts : Responses σ) (roots := Roots.empty) : Prop where
   exits : ∀ {name sig args a ok slots z}, imports name = some sig →
     Invoked p oracle calls sig.symbol args a (.returned ok slots) z → sig.exits ok
+  native : HostFrame.delegates imports.native p oracle accepts
   routes : Routes.Transparent imports.routes p policy oracle calls
-  launch : imports.tasks → ∀ {g n v a b}, accepts ⟨.launch g n,[],v⟩ a b ↔ v = Task.answer policy.admitParallel ∧ b = a
-  access : ∀ {name op d args before after_ value}, roots name = some d →
+  launch : imports.tasks → ∀ {g n v a b}, accepts ⟨.launch g n,[],v⟩ a b ↔ v = Task.answer (imports.denials.allow policy g n) ∧ b = a
+  access : ∀ {name op d args before after_ value}, imports.access name op → roots name = some d →
     (accepts ⟨.access name op,args,value⟩ before after_ ↔
       Access.apply op d before.1 args = (value,after_.1) ∧ after_.2 = before.2)
   runs : entails calls (actual p policy oracle)
@@ -72,6 +77,7 @@ structure Agreement (imports : Imports) (p : Checked) (policy : RunPolicy)
 
 theorem Agreement.isolated : Agreement Lexical.isolated p policy oracle (actual p policy oracle) accepts where
   exits := fun h => by cases h
+  native := HostFrame.no_calls
   routes := Routes.transparent_empty
   launch := fun h => by cases h
   access := fun h => by cases h

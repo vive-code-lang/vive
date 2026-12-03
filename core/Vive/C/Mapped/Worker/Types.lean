@@ -27,17 +27,20 @@ def Projection.matchesType (ty : CType) : Projection → Bool
 def Expr.compatible (vs : Vars) (ty : CType) : Expr → Bool
   | .value a => vs.typeOf a == some ty
   | .fromFlag i => ty == .word && vs.type? i == some .flag
-  | .add a b => ty == .word && vs.word a && vs.word b
+  | .literal _ => ty == .flag
+  | .different x y => ty == .flag && vs.type? x == some .flag && vs.type? y == some .flag
+  | .numeric _ => ty == .word
   | .field src p => vs.object src && p.matchesType ty
   | .item src e i => vs.type? src == some .sequence && vs.word i && ty == e.resultType
   | .length src => ty == .word && (vs.type? src matches some .text | some .sequence)
 
 def Test.compatible (vs : Vars) : Test → Bool
   | .cmp _ a b => vs.word a && vs.word b
+  | .flagEq i j => vs.type? i == some .flag && vs.type? j == some .flag
   | .equal i j => vs.type? i == some .text && vs.type? j == some .text
 
 def Block.compatible (vs : Vars) : Block → Bool
-  | .ret _ | .jump _ => true
+  | .ret _ | .jump _ | .fragment _ => true
   | .assign d e _ => (vs.type? d).any (e.compatible vs)
   | .get d i ty x .. => (vs.type? d).any ((Expr.item i ty x).compatible vs)
   | .branch b .. => b.compatible vs

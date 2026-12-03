@@ -34,7 +34,7 @@ structure Unit where
   records : List Record
   deriving ToJson, FromJson
 
-private def mergeTargets [BEq α] [BEq β] (name : String) (old incoming : List (α × β)) :
+def mergeTargets [BEq α] [BEq β] (name : String) (old incoming : List (α × β)) :
     Result (List (α × β)) := do
   let mut targets := old
   for (key, target) in incoming do
@@ -50,6 +50,7 @@ def mergeMethods (units : List Unit) : Result MethodTable := do
   for u in units do
     for (n, row) in u.methods do
       let old := (result.lookup n).getD {hasDefault := row.hasDefault}
+      unless old.hasDefault == row.hasDefault do throw s!"conflicting defaults for '{n}'"
       let targets ← mergeTargets n old.targets row.targets
       let receivers ← mergeTargets n old.receivers row.receivers
       let families ← mergeTargets n old.families row.families
@@ -117,12 +118,31 @@ def imported (units : List Unit) : Result Admission.Imports := do
     methods := ← mergeMethods units
     residents := units.flatMap (·.residents) }
 
-structure Previous where
-  key : Json
+structure SavedFrame where
   unwind : Array (List Nat)
-  occupied : Array Nat
+  occupied : FrameMasks
   forgets : List (Nat × Ty)
   deriving ToJson, FromJson, Inhabited
+
+/-- A fresh snapshot can be reused directly in memory or streamed to disk.
+    Disk readers compare the same normalized data without decoding old trees. -/
+inductive InputKey where
+  | fresh (data : Thunk Json)
+  | stored (bytes : String)
+  deriving Inhabited
+
+def InputKey.encode : InputKey → String
+  | .fresh data => data.get.compress
+  | .stored bytes => bytes
+
+def InputKey.agrees (old : InputKey) (data : Json) : Bool :=
+  match old with
+  | .fresh saved => saved.get == data
+  | .stored bytes => bytes == data.compress
+
+structure Previous extends SavedFrame where
+  key : InputKey
+  deriving Inhabited
 
 /-- Callers depend on positional formals. Source origins and local binder spellings
     still belong to the checked definition and its diagnostics. -/
@@ -160,9 +180,8 @@ private def logical (k : Admission.Inputs) : Json :=
     calls := k.calls.map fun (d,b) => (decl (clientSignature d),b)
     records := k.records.map fun (r : Record) => {r with fields := r.fields.map fun (f : Field) => {f with location := none}}}
   -- Both normalized procedures are objects. Null denotes an exact copy of decl.
-  if (key.getObjVal? "body").toOption == (key.getObjVal? "decl").toOption then
-    key.setObjVal! "body" .null
-  else key
+  let same := (key.getObjVal? "body").toOption == (key.getObjVal? "decl").toOption
+  if same then key.setObjVal! "body" .null else key
 
 structure MemberReads where
   calls : List String
@@ -230,6 +249,7 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
     Result DescribeMember := do
   let graph ← publicationGraph p
   let byName := graph.proceduresByName
+  let ctx := ScalarInputs.Forwarding.indexed graph (Thunk.pure byName)
   let inputs := InputPlan.analyze graph
   let known := Std.HashMap.ofList <| (dependencies.flatMap (·.members)).filterMap fun m => m.effects.map (m.signature.name,·)
   let effects := EffectPlan.build graph inputs {lookup := fun n k => (known[n]?).getD (CallSummary.unknown k)}
@@ -246,7 +266,7 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
     let signature := {Admission.header source with location := source.location}
     let bits := env.getD n 0
     let retained := inputs.getD n []
-    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]! retained,faulty.blocked.contains n,
+    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]! retained ctx,faulty.blocked.contains n,
       bits.testBit 0,bankWrites.getD n [],
       bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,origins.getD n []⟩
     return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.published n abi.symbol),
@@ -268,7 +288,7 @@ def packageMemo (identity : String) (saved : Std.HashMap String Previous)
     (refine : CheckedProc → Std.HashSet String → Result CheckedProc) : Admission.Memo :=
   {package := identity, refine, restore := fun key calls => do
     let old ← saved[key.decl.name]?
-    guard (old.key == logical key)
+    guard (old.key.agrees (logical key))
     return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}
 
 def publishRow (describe : DescribeMember) (hidden : Std.HashSet String)
@@ -279,6 +299,19 @@ def publishRow (describe : DescribeMember) (hidden : Std.HashSet String)
     {entry with signature := {entry.signature with isPrivate := true},
                 body := entry.body.map fun b => {b with decl := {b.decl with isPrivate := true}}}
   else entry
+
+/-- Publish only the keys absent from the package's imported providers. -/
+def freshImplementations (old : Option ProcedureBindings) (row : ProcedureBindings) : ProcedureBindings :=
+  {row with
+    targets := row.targets.filter fun (ts,_) => (old.bind (·.targets.lookup ts)).isNone
+    receivers := row.receivers.filter fun (ty,_) => (old.bind (·.receivers.lookup ty)).isNone
+    families := row.families.filter fun (n,_) => (old.bind (·.families.lookup n)).isNone}
+
+def publishMethods (methods deps : MethodTable) : MethodTable :=
+  methods.filterMap fun (name,row) =>
+    let old := deps.lookup name
+    let r := freshImplementations old row
+    if old.isNone || !r.targets.isEmpty || !r.receivers.isEmpty || !r.families.isEmpty then some (name,r) else none
 
 def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
     (previous : List (String × Previous)) (origins : Std.HashMap String String := {})
@@ -295,19 +328,14 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
     let describe ← describeMember p dependencies (rows.map (·.member.signature.name))
     let members := rows.map (publishRow describe hidden requirements)
     let own := Std.HashSet.ofList (headers.filterMap (·.file))
-    let methods := p.methods.filterMap fun (name, row) => Id.run do
-      let old := deps.methods.lookup name
-      let selected := row.targets.filter fun (ts,_) => (old.bind (·.targets.lookup ts)).isNone
-      let receivers := row.receivers.filter fun (ty,_) => (old.bind (·.receivers.lookup ty)).isNone
-      let families := row.families.filter fun (n,_) => (old.bind (·.families.lookup n)).isNone
-      return if old.isNone || !selected.isEmpty || !receivers.isEmpty || !families.isEmpty then
-        some (name,{row with targets := selected, receivers, families}) else none
+    let methods := publishMethods p.methods deps.methods
     let residents := p.residentEdits.filter fun (n,_) => (deps.residents.lookup n).isNone
     let image := {headers, slices, members, methods, residents, records := p.records.filter (own.contains ·.origin)}
     let cache := rows.map fun row =>
       let q := row.member.checked
-      let key := if row.reused then saved[row.inputs.decl.name]!.key else logical row.inputs
-      (q.decl.name, (⟨key,q.unwind,q.occupied,q.implicitForgets⟩ : Previous))
+      let input := row.inputs
+      let key := if row.reused then saved[input.decl.name]!.key else .fresh (Thunk.mk fun _ => logical input)
+      (q.decl.name, (⟨⟨q.unwind,q.occupied,q.implicitForgets⟩,key⟩ : Previous))
     let dependencies := rows.map fun row =>
       (row.member.checked.decl.name, {
         calls := row.inputs.calls.map (·.1.name)

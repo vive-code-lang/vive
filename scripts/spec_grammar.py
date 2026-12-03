@@ -143,11 +143,13 @@ class Grammar:
         """Earley recognition over EBNF expansion; returns bounded syntax evidence."""
         if not re.search(r'^\s*(?:frame )?module\s', source, re.M):
             words, levels = [], [0]
+            table = False
             for line in source.splitlines():
                 row = self.lex(line)
                 if not row:
                     continue
-                indent = len(line) - len(line.lstrip())
+                # The brackets of a literal family table delimit its rows.
+                indent = levels[-1] if table else len(line) - len(line.lstrip())
                 if indent > levels[-1]:
                     levels.append(indent)
                     words.append(('INDENT', ''))
@@ -156,6 +158,10 @@ class Grammar:
                     words.append(('DEDENT', ''))
                 if levels[-1] != indent:
                     raise ValueError('inconsistent indentation')
+                if len(row) >= 3 and row[0][1] == 'static' and row[1][1] == 'for':
+                    table = table or row[2][1] == '(' or (len(row) >= 5 and row[4][1] == '[')
+                if table and any(text == ']' for _, text in row):
+                    table = False
                 words.extend(row)
                 words.append(('NEWLINE', ''))
             words.extend(('DEDENT', '') for level in levels[1:])

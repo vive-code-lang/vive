@@ -2,12 +2,15 @@
 import Vive.C.Mapped.Worker.Execution
 import Vive.Core.Native.MappedC.Fields
 import Vive.C.Statement
+import Vive.Core.Optimize.Elision.Flow
+import Vive.Core.Check.LoanLiveness
+import Vive.Core.Native.ScalarC.Words
 
 /-!
 # Facts available at a mapped worker label
 
 Each fact names an initialized slot and its logical type. We use the
-compiler's occupancy hints for slots read or returned in this procedure.
+compiler's liveness hints for slots read or returned in this procedure.
 Every fact needed at a successor is checked against the actual operation
 and incoming facts. The hints themselves carry no authority.
 -/
@@ -42,31 +45,43 @@ def hasLength : Logical → Bool
   | .host .text | .host (.slice _) => true
   | _ => false
 
-private def needed (p : CheckedProc) :=
-  p.code.foldl (init := Std.HashSet.ofList (List.range p.decl.args.length)) fun seen i =>
-    match i with
-    | .step op .. => op.foldOperands seen
-        (fun prev role j => if role == .clear || role == .write then prev else prev.insert j)
-        (fun prev a => match a with | .lit _ => prev | .reg j => prev.insert j)
-    | _ => seen
+private def needed (graph : Checked) (q : CheckedProc) : Array Nat :=
+  let callees := Std.HashMap.ofList (graph.procs.map (fun p => (p.decl.name,p.decl)))
+  let slots := q.decl.slots.toArray
+  let info := q.code.map fun ins =>
+    let used := Check.LoanLiveness.uses callees q.decl slots ins
+    match ins with
+    | .step op .. =>
+      let read := op.foldOperands used.read (fun bits _ _ => bits)
+        (fun bits a => match a with | .lit _ => bits | .reg i => bits ||| 1 <<< i)
+      {used with read}
+    | _ => used
+  Check.LoanLiveness.liveBefore (·.canTakeFailure) q.code info (Array.replicate slots.size [])
 
 structure Context where
   proc : CheckedProc
   worker : Function
   rows : Array Row
+  words : ScalarC.Workers.Bounds proc
+  bounds : Thunk (Optimizer.Elision.Sites proc .opaque {})
 
-def Context.prepare (q : CheckedProc) (w : Function) : Context :=
-  let reads := needed q
-  let rows := q.code.mapIdx fun pc _ => select q.decl.slots fun _ i => reads.contains i && q.occupiedAt pc i
-  ⟨q,w,rows⟩
+def Context.prepare (p : Checked) (q : CheckedProc) (w : Function) : Context :=
+  let reads := needed p q
+  let rows := q.code.mapIdx fun pc ins => match ins with
+    | .ret ok => results q ok
+    | _ => select q.decl.slots fun _ i => reads[pc]!.testBit i
+  let bounds := Thunk.mk fun _ =>
+    let omitted := (List.range q.code.size).filter fun pc =>
+      w.fetch (C.label pc) matches some (.assign _ (.item ..) _)
+    Optimizer.Elision.selectSites q .opaque {} {} omitted.toArray
+  ⟨q,w,rows,ScalarC.Workers.bounds q,bounds⟩
 
 def Context.row (c : Context) (pc : Nat) := c.rows[pc]?.getD []
 def Context.sort (c : Context) (i : Nat) := c.proc.decl.slots[i]?.bind (logical ∘ (·.ty))
 
 def Context.layout (c : Context) (s : Schema) :=
   c.proc.decl.args.length = c.worker.params.length ∧
-  (c.proc.decl.slots.mapM fun slot => (logical slot.ty).bind (storage s)) =
-    some (c.worker.vars.map (·.ty))
+  ∀ v ∈ c.worker.vars, (c.sort v.slot).bind (storage s) = some v.ty
 
 instance : Decidable (Context.layout c s) := by unfold Context.layout; infer_instance
 
@@ -75,8 +90,18 @@ def Context.valid (c : Context) (dst : Nat) (t : Logical) :=
 
 instance : Decidable (Context.valid c d t) := by unfold Context.valid; infer_instance
 
+def Context.active (c : Context) (pc : Nat) :=
+  pc < c.proc.code.size ∧ (c.worker.fetch (C.label pc)).isSome
+
+instance : Decidable (Context.active c i) := by unfold Context.active; infer_instance
+
+def Context.labels (c : Context) := (List.range c.proc.code.size).filter fun pc => (c.worker.fetch (C.label pc)).isSome
+
+theorem Context.considered {c : Context} (h : c.active i) : i ∈ c.labels :=
+  List.mem_filter.mpr ⟨List.mem_range.mpr h.1,h.2⟩
+
 def Context.next (c : Context) (pc : Nat) (supply : Row) :=
-  pc < c.proc.code.size ∧ c.row pc ⊆ supply
+  c.active pc ∧ c.row pc ⊆ supply
 
 instance : Decidable (Context.next c d r) := by unfold Context.next; infer_instance
 

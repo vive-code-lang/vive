@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Specialization.Host
+import ViveProofs.Diagnostics.Specialization.Physical
+import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
+import ViveProofs.Diagnostics.FlowIssues.Position
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
@@ -41,6 +43,24 @@ that every resolver rejection begins at a position of its input signature.
 `SourceRows.fromFiles` carries the first such rejection through the
 file loader, with preceding declarations successfully inspected.
 
+`FlowIssues.fromFiles` identifies the first rejected local declaration
+once binding succeeds and body preparation fails. A resolver rejection
+has its original signature location. For an invalid initial loan,
+`Invalid.missing` identifies the first missing root in the first
+rejected live slot. An instruction failure identifies the complete
+history of successful visits, the last worklist frontier, its exact
+cause, the originating header or body row in the selected signature
+and the rendered message. `First.unique` proves that history, site,
+cause and message are unique. `flow_iff` and `states_iff` characterize
+the errors for both production flow reports on in-range graphs.
+`FlowIssues.fromFiles_site` traces the exact diagnostic prefix
+through linked binding to the frontend input. `Signatures.inventory`
+assigns each bound declaration to a retained source or a generated
+adapter with a single originating location. Shared exchange and swap
+intrinsics have their respective synthetic locations. An invalid loan
+can also identify an explicit slot location. `Signatures.checked_site`
+applies the same provenance to every instruction of a checked graph.
+
 `Dispatch.reported` identifies the first rejected dispatch by its
 source PC. The reported error contains the source location and the
 failure from resolving the arms and continuations. On success,
@@ -52,10 +72,50 @@ and `runHostObserved` results and a fault in the report. It recovers
 the issuing activation and its exact declaration and fault PC in the
 frontend program for the submitted files or the embedded structural-key
 library. `Specialization.Located.message` derives the full runtime
-diagnostic from that original row and the issuing worker's symbol.
+diagnostic from that original row and the authored procedure name.
+The issuing frame also identifies the specialized worker symbol.
+`Authored.identity` links the printed procedure to the declaration
+before layout resolution. `Authored.identifier` gives its exact
+original physical identifier, including after nominal substitution
+and import renaming. `Captured.Spelling.packed` derives the head of
+the written declaration for packed generic parameter lists.
 `Specialization.words` gives the exact error seen by `runWords`.
 `Specialization.reachable` identifies the original reachable fault
 and its new label position for each reified fault in a generic clone.
+
+`Specialization.authored` uses the same premises to recover the input
+snapshot, ordinal, path, text and original module declaration before
+layout resolution and typing. Its selected command after an optional
+label is exactly `fault`. The snapshot comes from the submitted files
+or the structural-key library. `Captured.instruction` proves that
+lexical target renaming preserves labels, opcodes and fault words.
+For a direct standalone Core file, `Authored.literal` identifies
+the numbered Unicode source line strictly between its declaration
+header and closing `end`, with the exact text of the host diagnostic
+at that path and line. This physical-line theorem permits lexical
+renaming and assumes the selected file uses its text parser with
+empty frame inputs. `Specialization.physical` gives the analogous
+result for an entire snapshot of standalone Core files, with a
+separate case for a fault issued by the bundled library.
+`Specialization.physical_origin` supplies the reachable key-bearing
+instruction required by that case. `physical_submitted` excludes it
+when the selected instances have no reachable key operand.
+`single_file` takes this condition directly from the supplied
+graph's `noKeys` test and recovers the literal line in that file.
+`Captured.restored` derives the physical row correspondence for
+multi-file snapshots of standalone Core restored against their
+supplied import edges, including populated nominal scopes.
+`Specialization.restored` locates a fault at its original file
+ordinal and literal row in those snapshots without any selected
+reachable key operand. `Specialization.textual` includes the key
+library case and allows imported nominal types.
+
+`Specialization.lowered` and `reachableNamed` trace every PC of
+the two production root selectors. `Recorded.pc` yields its actual
+row and the corresponding submitted position, slice intrinsic,
+loaded library template or directly synthesized key location.
+`direct_location` gives the generated symbol and row number. Both
+key cases retain the request and concrete image used by rechecking.
 
 `hostSite` starts directly with a fault in a successful `runHostObserved`
 report. It identifies the actual specialized graph, initialized arguments,

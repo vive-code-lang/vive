@@ -35,13 +35,13 @@ theorem changes_keeps : keys (changes proc rows op) = keys rows := by
   · split <;> first | exact closed .. | rfl
   · rfl
 
-theorem drop_step {proc : CheckedProc} {pc : Nat} (site : proc.code[pc]? = some (.step (.drop d) y n)) :
+theorem drop_step {proc : Context} {pc : Nat} (site : proc.proc.code[pc]? = some (.step (.drop d) y n)) :
     (Scheduler.active p cfg policy (atFrame proc pc s held rows) w).toOption =
       (runOp policy s w.memory (.drop d)).toOption.bind fun e =>
-        state proc (if e.ok then y else n) e.slots held (changes proc rows (.drop d)) {w with memory := e.mem} := by
+        state proc (if e.ok then y else n) e.slots held (changes proc.proc rows (.drop d)) {w with memory := e.mem} := by
   simp only [atFrame,Scheduler.active,Interleaving.hit site,Scheduler.advanceFrame,Machine.advance,site,
     Scheduler.allocation?]
-  by_cases tag : (proc.decl.slots[d]?.getD default).ty = .owner <;>
+  by_cases tag : (proc.proc.decl.slots[d]?.getD default).ty = .owner <;>
     cases run : runOp policy s w.memory (.drop d) <;>
     simp [run,tag,state,changes,atFrame,bind,Except.bind,pure,Except.pure,close,Except.toOption]
 

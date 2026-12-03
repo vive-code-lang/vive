@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.ABI.Caller
 import ViveProofs.Renderer.Views.Aliases
+import ViveProofs.Renderer.Views.Lists
 
 /-! Publishing staged results updates their eight-byte word objects.
     The caller can read back each word in its native byte order.
@@ -52,14 +53,6 @@ private theorem put (values : List UInt64) (ready : ∀ k ∈ keys, ∃ p, h.loc
 theorem publication (ready : Objects h values.length m) (apart : Separate h (positions values.length)) :
     ∃ out, publish h values m = some out ∧ Writes h values (positions values.length) m out :=
   put values ready apart
-
-theorem mapValues {f : α → Option β} {g : α → β} (on : ∀ i ∈ xs, f i = some (g i)) :
-    List.mapM f xs = some (List.map g xs) := by
-  induction xs with
-  | nil => rfl
-  | cons x rest ih =>
-    rw [List.mapM_cons,on x (.head _),ih (fun y mem => on y (.tail x mem))]
-    rfl
 
 theorem decoded (big : Bool) (x : UInt64) :
     (ByteIO.decode big ((List.range 8).map (atByte big x))).toUInt64 = x := by

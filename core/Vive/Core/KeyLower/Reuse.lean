@@ -22,6 +22,16 @@ theorem reusable_keys (h : reusableBody p q) : Keyless q := by
   have checked := Array.any_eq_false.mp none_ pc bound
   cases key : keyOperand? q.code[pc] <;> simp [key] at *
 
+theorem reusable_call {pc : Nat} (ok : reusableBody p b) (site : b.code[pc]? = some (.step (.call n ts args ws) y no)) :
+    p.methods.lookup n = none := by
+  obtain ⟨hi,found⟩ := Array.getElem?_eq_some_iff.mp site
+  simp only [reusableBody,Bool.and_eq_true,Bool.not_eq_true'] at ok
+  have missing := Array.any_eq_false.mp ok.2 pc hi
+  rw [found] at missing
+  cases h : p.methods.lookup n <;>
+    simp only [keyOperand?,h,Option.isSome_none,Option.isSome_some,Bool.false_or] at missing <;>
+    first | rfl | contradiction
+
 private abbrev Buffer := MProd (Option (Option Checked)) (List CheckedProc)
 
 private def read (find : String → Result CheckedProc) (reuse : CheckedProc → Bool)
@@ -97,6 +107,49 @@ theorem sourceGraphWith_results (made : sourceGraphWith p find reuse all = .ok (
   simp only [pass,pure_bind] at made
   cases made
   exact ⟨rfl,mapped,types,fun q hit => ⟨reuse_ _ hit,full _ hit⟩⟩
+
+private theorem collect_ready (all : List ProcInstance) (rev : List CheckedProc)
+    (mapped : all.mapM (find ·.name) = .ok qs) (types : ∀ i ∈ all, i.types = [])
+    (pass : ∀ q ∈ qs, reuse q = true) :
+    forIn all ⟨none,rev⟩ (read find reuse) = .ok ⟨none,qs.reverse ++ rev⟩ := by
+  induction all generalizing rev qs with
+  | nil => cases mapped; rfl
+  | cons i is ih =>
+    rw [List.mapM_cons] at mapped
+    obtain ⟨q,found,more⟩ := bind_ok mapped
+    obtain ⟨next,rest,done⟩ := bind_ok more
+    cases done
+    obtain ⟨empty,types⟩ := List.forall_mem_cons.mp types
+    obtain ⟨ready,pass⟩ := List.forall_mem_cons.mp pass
+    have first : read find reuse i ⟨none,rev⟩ = .ok (.yield ⟨none,q::rev⟩) := by
+      simp [read,empty,found,ready,bind,Except.bind,pure,Except.pure]
+    rw [List.forIn_cons,first]
+    simpa [bind,Except.bind,List.append_assoc] using ih (q::rev) rest types pass
+
+private theorem inspect_ready (qs : List CheckedProc) (pass : ∀ q ∈ qs, q.allReachable = .ok true) :
+    forIn qs ⟨none,()⟩ inspectReuse = .ok ⟨none,()⟩ := by
+  induction qs with
+  | nil => rfl
+  | cons q qs ih =>
+    obtain ⟨ready,pass⟩ := List.forall_mem_cons.mp pass
+    rw [List.forIn_cons]
+    simp [inspectReuse,ready,bind,Except.bind,pure,Except.pure,ih pass]
+
+/-- If every lookup succeeds with a reusable body and all its instructions
+    are reachable, selection returns precisely the supplied bodies. -/
+theorem sourceGraphWith_of_results {all : List ProcInstance}
+    (mapped : all.mapM (find ·.name) = .ok qs) (types : ∀ i ∈ all, i.types = [])
+    (pass : ∀ q ∈ qs, reuse q = true ∧ q.allReachable = .ok true) :
+    sourceGraphWith p find reuse all = .ok (some {p with procs := qs}) := by
+  have first := collect_ready all [] mapped types (fun x h => (pass x h).1)
+  have last := inspect_ready qs (fun x h => (pass x h).2)
+  unfold sourceGraphWith
+  change (forIn all ⟨none,[]⟩ (read find reuse) >>= _) = _
+  rw [first]
+  simp only [bind,Except.bind,List.append_nil,List.reverse_reverse,pure,Except.pure]
+  change (forIn qs ⟨none,()⟩ inspectReuse >>= _) = _
+  rw [last]
+  rfl
 
 theorem sourceGraphWith_workers {P : CheckedProc → Prop} (source : ∀ n q, find n = .ok q → reuse q → P q)
     (made : sourceGraphWith p find reuse all = .ok (some g)) :

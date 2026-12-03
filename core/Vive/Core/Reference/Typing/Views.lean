@@ -10,7 +10,7 @@ open FrameOccupancy.Composition (layout Fact residentOf elements slices slices_s
 
 variable {resources : Resources}
 
-private theorem cell_type (valid : Shape g (.borrowCell dst src i)) :
+theorem cell_type (valid : Shape g (.borrowCell dst src i)) :
     ∃ t, g.ty dst = .ref t ∧ residentOf g.records (.data (layout g.records (g.ty src))) t := by
   simp only [Shape] at valid
   generalize g.ty src = container at valid ⊢
@@ -36,14 +36,14 @@ private theorem slice_type (valid : Shape g (.openSlice dst src i n)) :
 
 def viewOp (op : Op) := op matches .borrow .. | .borrowCell .. | .openSlice .. | .openSpan ..
 
-theorem Realizes.views (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
-    (ran : runOp policy s m op = .ok out) (pass : out.ok) (kind : viewOp op) :
-    Realizes g (result g f op true) out.slots := by
+def viewRule (g : Env) (f : Frame) (op : Op) :=
   let ty := fun i => layout g.records (g.ty i)
-  have range_ : Published g.records out.slots (slices g.records (row g f) ty op) :=
-    fun _ e => positive (slices_sound st.facts ran e).next pass
-  have reference : Published g.records out.slots (projection g.records (row g f) ty op) :=
-    fun _ e => positive (projection_sound st.facts ran e) pass
+  projection g.records (row g f) ty op <|> slices g.records (row g f) ty op
+
+theorem Realizes.derive_view (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
+    (kind : viewOp op) : Derived g (result g f op true) (viewRule g f op) := by
+  let ty := fun i => layout g.records (g.ty i)
+  change Derived _ _ (projection _ _ ty op <|> slices _ _ ty op)
   have shape := types.1
   have bounds := types.2.1
   have refs := sources reads
@@ -56,9 +56,8 @@ theorem Realizes.views (st : Realizes g f s) (types : HasOperands g op) (reads :
       exact refs
     have target : ty d = .reference t := by simp [ty, ← want, layout]
     change FrameOccupancy.Composition.selected _ (.data (ty i)) path = _ at read
-    simp [projection, target, src, read, published_some] at reference
+    simp [projection,slices,target, src, read]
     reduce_writes
-    apply Describes.realizes _ reference
     exact st.describes.write (by rw [← want]; rfl)
   all_goals
     operand_facts at refs bounds
@@ -66,22 +65,28 @@ theorem Realizes.views (st : Realizes g f s) (types : HasOperands g op) (reads :
   case borrowCell d i x =>
     obtain ⟨t, want, allowed⟩ := cell_type shape
     have target : ty d = .reference t := by simp [ty, want, layout]
-    simp [projection, target, refs, allowed, published_some] at reference
-    apply Describes.realizes _ reference
+    simp [projection,slices,target, refs, allowed]
     exact st.describes.write (by rw [want]; rfl)
   case openSlice d i x n =>
     obtain ⟨t, want, allowed⟩ := slice_type shape
     have target : ty d = .slice t := by simp [ty, want, layout]
     have plain : Ownership.disposable g.records (row g f)[d]! :=
       row_disposable (by rw [st.width]; exact bounds.2) (by rw [want]; rfl)
-    simp [slices, target, plain, refs, allowed, published_some] at range_
-    apply Describes.realizes _ range_
+    simp [projection,slices,target, plain, refs, allowed]
     exact st.describes.write (by rw [want]; rfl)
   case openSpan d i x n =>
     have plain : Ownership.disposable g.records (row g f)[d]! :=
       row_disposable (by rw [st.width]; exact bounds.2) (by rw [shape.2.1]; rfl)
-    simp [slices, plain, published_some] at range_
-    apply Describes.realizes _ range_
+    simp [projection,slices,plain]
     exact st.describes.write (by rw [shape.2.1]; rfl)
+
+theorem Realizes.views (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
+    (ran : runOp policy s m op = .ok out) (pass : out.ok) (kind : viewOp op) :
+    Realizes g (result g f op true) out.slots := by
+  obtain ⟨_,known,model⟩ := st.derive_view types reads kind
+  apply model.realizes (args := #[])
+  rcases FrameOccupancy.Composition.chose known with hit | hit
+  · exact positive (projection_sound st.facts ran hit) pass
+  · exact positive (slices_sound st.facts ran hit).next pass
 
 end Vive.Core.Reference.Typed

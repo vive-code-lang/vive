@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../core/std/ambient_f32.vive
+places: word
+
+fn row_signed(src:bytes, edit dst:mutbytes, val count:word)
+  for i in 0..count
+    offset = i <<% 2
+    raw = src.u32le[offset]
+    sext x raw 32
+    value = ambient_f32_from_i32(x)?
+    dst.u32le[offset] = value.bits

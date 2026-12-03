@@ -17,6 +17,8 @@ open Core.IR (WordRelation)
 inductive Binding where
   | named (name : String)
   | subject
+  | actuals
+  | slot (i : Nat)
   | extent (root : String)
   | snapshot (name : String)
   | first
@@ -34,6 +36,8 @@ instance : ToString Binding where
     | .stop => "window stop"
     | .extent n => s!"length of {n}"
     | .snapshot name => s!"capture {name}"
+    | .actuals => "supplied arguments"
+    | .slot i => s!"supplied slot {i}"
     | .subject => "match subject"
     | .cursor => "loop cursor"
     | .limit => "loop limit"
@@ -88,6 +92,9 @@ inductive Scalar where
   | binary (token : String) (a b : Scalar) (signed : Bool := false)
   | compare (op : WordRelation) (a b : Scalar) (signed : Bool := false)
   | choose (test yes no : Scalar)
+  | wordOp (op : Core.IR.Bin) (left right : Scalar)
+  | isolated (args body : Scalar)
+  | recover (key : Binding) (expr yes no : Scalar)
   | queued (scope name : String) (rest child : Scalar)
   | invoke (name : Request) (args : List Scalar)
   | tuple (args : List Scalar)
@@ -112,6 +119,13 @@ def Scalar.value (vars : Scope) : Scalar → Computation (Option Packet)
     (value vars b).asWord.thenSome fun y => .done (some [comparison signed r x y])
   | .choose test yes no => (value vars test).asWord.thenSome fun x =>
     if x = 1 then value vars yes else value vars no
+  | .wordOp op a b => (value vars a).asWord.thenSome fun x =>
+    (value vars b).asWord.thenSome fun y => .done (some [op.eval x y])
+  | .isolated args body => (value vars args).thenSome fun ws => value [(.actuals,ws)] body
+  | .recover key expr yes no =>
+    (value vars expr).bind fun v => match v with
+      | none => value vars no
+      | some xs => value ((key,xs)::vars) yes
   | .queued scope name rest child => Task.queue scope name (fun _ => value vars rest) (fun _ => value vars child)
   | .invoke name args => (Scalar.operands vars args).thenSome fun xs => .ask name xs .done
   | .tuple args => Scalar.operands vars args

@@ -1,0 +1,66 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Owned.Reader
+
+/-!
+# Lexical derivations for owners and host views
+
+`Lexical.Owned.program` reads the retained value definitions under
+their selected names. `program_authored` identifies each original
+definition. `ResultOf` interprets its expressions, statements and
+cleanup over the supplied inputs, vacant extra cells and ordered
+replies. `Effects` interprets every authored helper recursively and
+applies each release to the current memory. Calls across the source
+boundary use the actual selected worker or native provider. This
+includes an explicit Core provider and any generated adapter.
+
+The `sourceLexical` report gives the direction `referenceToSource`
+when a completed serial Reference invocation has this derivation.
+Its outcome, values at the prescribed result positions, final memory
+and provider state agree. The caller supplies the declared shapes and
+entry occupancy. A native leaf meets `Typed.Reply`, its declared
+completion and resulting role shapes. For the closed oracle this
+premise follows from `Provider.closed_supplies`. The reader checks
+the selected graph's typing and all implementation conditions of
+`Typed.prefix_typed`. In particular a temporary word removed by
+the compiler has its declared physical representation.
+
+A captured host record supplies its fields by declared position.
+A checked index into a captured host slice uses its original bounds.
+The lexical protocol evaluates the subscript before inspecting the
+field, including a helper call used to calculate the position.
+`Effects.textDecision` identifies the text views at a comparison and
+its response in the current memory. `Marked.equalText_iff` gives
+equality of their byte ranges, including views in different regions.
+Unsigned division checks the divisor. A shift checks the count,
+and a left shift checks whether the result fits the word.
+
+The `equivalence` direction identifies lexical profiles with both
+implications. The converse for owning declarations calls for
+constructing a physical run from a lexical derivation.
+-/
+namespace ViveProofs.Ownership.Lexical
+open Vive.Core Reference Vive.Compiler.Correspondence
+open Vive.Compiler.Correspondence.Lexical
+open FrameOccupancy.Composition (Inputs)
+
+structure Certificate (input : Checked) (catalog : Catalog) (root : String) where
+  graph : Checked
+  named : Selection.Names
+  prepared : input.prepareRoots root = .ok (graph,named)
+  family : Owned.Certificate catalog graph named root
+
+def certify (input : Checked) (catalog : Catalog) (root : String) : Result (Certificate input catalog root) :=
+  match prepared : input.prepareRoots root with
+  | .error why => .error why
+  | .ok (graph,named) => do
+    return ⟨graph,named,prepared,← Owned.certifyProgram catalog graph named root⟩
+
+theorem Certificate.backward (cert : Certificate input catalog name)
+    (inputs : Inputs cert.graph.records cert.family.worker.decl args)
+    (provider : Provider.Supplies cert.graph oracle (Typed.Reply cert.graph.records))
+    (run : Provider.Execution cert.graph policy oracle (Machine.frame cert.family.worker args) [] m h (.returned ok slots) n k) :
+    Owned.Produces (Owned.program catalog cert.named cert.graph.records)
+      (Owned.External cert.graph policy oracle) name args m h ok slots n k :=
+  cert.family.backward inputs provider run
+
+end ViveProofs.Ownership.Lexical

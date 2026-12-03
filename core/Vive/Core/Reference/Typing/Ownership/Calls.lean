@@ -110,12 +110,8 @@ theorem Active.custody (h : Active p root n policy q input pc s) (typed : WellTy
     (found : p.findProc? name = some child) (prepared : prepareCall s xs ws = .ok (some (values,parents))) :
     child.decl.params = [] ∧ Custody p.records child.decl s xs values parents := by
   obtain rfl := concrete h.position.toVisited site
-  obtain ⟨shape,read⟩ := local_operands typed h.position.reached site
-  obtain ⟨d,target,app⟩ := shape.1
-  have callee : (env p q.decl n.plan).callee name = some child.decl := by
-    change (p.findProc? name).map (·.decl) = some child.decl
-    rw [found]; rfl
-  cases Option.some.inj (target.symm.trans callee)
-  exact ⟨List.eq_nil_of_length_eq_zero app.1.symm, (h.physical.retire _).custody callee app read prepared⟩
+  rw [Checked.findProc?_eq] at found
+  obtain ⟨callee,app,read⟩ := call_operands typed h.position.reached site found
+  exact ⟨List.eq_nil_of_length_eq_zero app.1.symm, h.physical.custody callee app read prepared⟩
 
 end Vive.Core.Reference.Typed

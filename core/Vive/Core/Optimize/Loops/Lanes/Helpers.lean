@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Lanes.Primitive
 import Vive.Core.Optimize.EffectSummary
 import Vive.ControlFlow
+import Vive.IEEE
 
 namespace Vive.Core.Loops.Lanes.Helpers
 
@@ -32,6 +33,11 @@ private def speculatable : Op → Bool
 private def conditionalTests (lap : Lap) (branch : Test) (tests : Array Test) : Lap := Id.run do
   let mut s := lap
   for test in tests do
+    -- Preserve a constant upper bound so fitted maps can discharge it.
+    if test.takeTrue && test.cmp == .le && (test.right matches .literal _) then
+      let (next,x) := s.value (.select branch test.left test.right)
+      s := {next with body := {next.body with tests := next.body.tests.push {test with left := x}}}
+      continue
     let (s',ok) := s.value (.select test (.literal 1) (.literal 0))
     let (s'',accepted) := s'.value (.select branch ok (.literal 1))
     s := {s'' with body := {s''.body with tests := s''.body.tests.push ⟨.eq,accepted,.literal 1,true⟩}}
@@ -51,14 +57,42 @@ private def joinFrames (lap : Lap) (yes no : Array (Option Value)) (test : Test)
 
 private def descriptor (ty : Ty) := ty == .bytes || ty == .mutbytes
 
-/-- Package placement imports the same native leaves that a loop can expand. -/
-def ambientOperation? : NativeLeaf → Option (Lap → Option Lap)
-  | .ambient (.binary p op) => some fun s => do
-    return s.term 2 (.scalar (.binary p op (← s.read (.reg 0)) (← s.read (.reg 1))))
-  | .ambient (.fromU64 .binary64) => some fun s => do
-    return s.term 1 (.scalar (.ofWord .binary64 (← s.read (.reg 0))))
-  | .ambient (.truncU64 p) => some fun s => do
-    return s.term 1 (.truncWord p (← s.read (.reg 0)))
+/-- Extend the active path once at each nested branch. Descendant
+    calls reuse this DAG node without walking their ancestors. -/
+private def branch (s : Lap) (outer : Option Test) (inner : Test) : Lap × Test :=
+  match outer with
+  | none => (s, inner)
+  | some active =>
+    let (s,localMask) := s.value (.select inner (.literal 1) (.literal 0))
+    let (s,mask) := s.value (.select active localMask (.literal 0))
+    (s, ⟨.eq, mask, .literal 1, true⟩)
+
+/-- Only the term consumes the substituted value. The helper still
+    returns its original live input slots to the caller. -/
+private def operand (active : Option Test) (s : Lap) (slot : Nat) (neutral : UInt64 := 0) :
+    Option (Lap × Value) := do
+  let x ← s.read (.reg slot)
+  let some test := active | return (s, x)
+  return s.value (.select test x (.literal neutral))
+
+private def unary (op : Value → Term) (active : Option Test) (s : Lap) : Option Lap := do
+  let (s,x) ← operand active s 0
+  return s.term 1 (op x)
+
+/-- Package placement imports the same native leaves that a loop can expand.
+    Inactive casts accept zero. Inactive arithmetic is exact in every mode. -/
+def ambientOperation? : NativeLeaf → Option (Option Test → Lap → Option Lap)
+  | .ambient (.binary p op) => some fun active s => do
+    let (s,x) ← operand active s 0
+    let one := if active.isSome && (op matches .div) then (p.bias.toNat * p.unit).toUInt64 else 0
+    let (s,y) ← operand active s 1 one
+    return s.term 2 (.scalar (.binary p op x y))
+  | .ambient (.fromU64 .binary64) => some (unary fun x => .scalar (.ofWord .binary64 x))
+  | .ambient (.fromI32 p) => some (unary (.fromInt32 p true))
+  | .ambient (.fromU32 p) => some (unary (.fromInt32 p false))
+  | .ambient (.truncI32 p) => some (unary (.truncInt32 p true))
+  | .ambient (.truncU32 p) => some (unary (.truncInt32 p false))
+  | .ambient (.truncU64 p) => some (unary (.truncWord p))
   | _ => none
 
 private structure Context where
@@ -77,7 +111,7 @@ mutual
 /-- A branch rejoins the next shared instruction before interpretation
     continues. The visit budget includes both arms and every nested call. -/
 private partial def walk (context : Context) (stack : List String) (p : CheckedProc)
-    (slots : Array Slot) (post : Thunk (Option (Array Nat))) (speculative : Bool)
+    (slots : Array Slot) (post : Thunk (Option (Array Nat))) (active : Option Test)
     (start stop : Nat) (lap : Lap) : Option Lap := do
   let ty := fun (i : Nat) => slots[i]!.ty
   let mut pc := start
@@ -103,9 +137,12 @@ private partial def walk (context : Context) (stack : List String) (p : CheckedP
       else
         let join := (← post.get)[pc]!
         let prior := state.body.tests
-        let left ← walk context stack p slots post true yes join state
+        let outer := if context.allowAmbient then active else none
+        let (first,leftPath) := branch state outer test
+        let left ← walk context stack p slots post (some leftPath) yes join first
         let fresh := {state with mapperSteps := left.mapperSteps, body := {left.body with tests := prior}}
-        let right ← walk context stack p slots post true no join fresh
+        let (second,rightPath) := branch fresh outer {test with takeTrue := false}
+        let right ← walk context stack p slots post (some rightPath) no join second
         let joined := {right with body := {right.body with tests := prior}}
         let joined := conditionalTests joined test (left.body.tests.extract prior.size left.body.tests.size)
         let joined := conditionalTests joined {test with takeTrue := false}
@@ -117,15 +154,15 @@ private partial def walk (context : Context) (stack : List String) (p : CheckedP
     | .step (.call name [] args windows) yes _ =>
       guard (!stack.contains name)
       let callee ← context.procedure? name
-      state ← enter context (name :: stack) speculative callee state args windows
+      state ← enter context (name :: stack) active callee state args windows
       pc := yes
     | .step op yes _ =>
-      guard (!speculative || speculatable op)
+      guard (active.isNone || speculatable op)
       state ← state.primitive ty op
       pc := yes
   return state
 
-private partial def enter (context : Context) (stack : List String) (speculative : Bool)
+private partial def enter (context : Context) (stack : List String) (active : Option Test)
     (p : CheckedProc) (caller : Lap) (args : List Nat) (windows : List CallWindow) : Option Lap := do
   guard (caller.mapperSteps != 0)
   let slots := p.decl.slots.toArray
@@ -150,15 +187,18 @@ private partial def enter (context : Context) (stack : List String) (speculative
     guard (p.code.size ≤ caller.mapperSteps)
     joins p
   if let some leaf := p.decl.nativeLeaf then
-    guard (!speculative)
     -- A lifted lap uses one floating environment. Reject strict arithmetic
     -- before its first ambient leaf. Primitive rejects the reverse order.
     guard (state.body.ambient || !state.body.terms.any Term.changesFPStatus)
     let apply ← ambientOperation? leaf
-    state ← apply state
-    state := {state with body := {state.body with ambient := true}}
+    state ← apply active state
+    let mode := if active.isSome then FloatMode.predicated
+      else if state.body.ambient then state.body.floatMode else .ambient
+    state := {state with body := {state.body with floatMode := mode}}
   else
-    state ← walk context stack p slots post speculative 0 p.code.size state
+    let context := if context.allowAmbient && !(context.effects.summary p.decl.name).during.fpEnvironment
+      then {context with allowAmbient := false} else context
+    state ← walk context stack p slots post active 0 p.code.size state
   let mut result := {caller with body := state.body, mapperSteps := state.mapperSteps}
   for (actual,formal) in args.zipIdx do
     if slots[formal]!.ty.isScalar then
@@ -172,7 +212,7 @@ end
 def expand (effects : EffectPlan) (name : String) (caller : Lap) (args : List Nat)
     (windows : List CallWindow := []) (allowAmbient := false) : Option Lap := do
   let context : Context := ⟨effects, fun ty => ty.isScalar || descriptor ty, allowAmbient⟩
-  enter context [name] false (← context.procedure? name) caller args windows
+  enter context [name] none (← context.procedure? name) caller args windows
 
 /-- Evaluate a demanded ordinary word call with known live inputs. All results
     use the checked success frame, including vacant formals. The fixed budget
@@ -186,7 +226,7 @@ def wordOutputs? (effects : EffectPlan) (name : String) :
     guard (inputs.size == actuals.length)
     let start : Lap := {
       frame := inputs.map (·.map Value.literal), views := #[], cursors := #[], mapperSteps := 256 }
-    let result ← enter context [name] false p start actuals []
+    let result ← enter context [name] none p start actuals []
     guard (result.body.terms.isEmpty && result.body.tests.isEmpty &&
       result.body.reads.isEmpty && result.body.stores.isEmpty)
     result.frame.mapM fun

@@ -7,7 +7,7 @@ scheduler issues a new identity in the common allocation log. -/
 namespace Vive.Compiler.Optimization.Banks
 open Core Reference Scheduler
 open Interleaving (hit)
-variable {p q : Checked} {a b : CheckedProc} {cfg : Runtime.Service.RunOptions} {policy : RunPolicy} {s : Slots} {w : World}
+variable {p q : Checked} {a b : Context} {cfg : Runtime.Service.RunOptions} {policy : RunPolicy} {s : Slots} {w : World}
 variable {pc i j y n k d : Nat} {held : Standard.Local} {ls rs : Rows} {flag : Bool} {x : Arg}
 variable {full : Mask}
 private instance : Inhabited System.Row := ⟨System.Row.empty 0⟩
@@ -29,17 +29,19 @@ def issue (rows : Rows) (d : Nat) (w : World) (s : Slots) : Rows × World :=
 
 @[simp] theorem issued_size : (issued ls d).size = ls.size := by simp [issued]
 
-private theorem read_key (h : keys ls = keys rs) : key ls[d]! = key rs[d]! := by
-  have check := congrArg (fun rows : List Identity => rows[d]?) h
-  simp only [keys,List.getElem?_map,Array.getElem?_toList] at check
-  cases l : ls[d]? <;> cases r : rs[d]? <;> simp [l,r] at check
-  all_goals simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,l,r,check]
-
 private def bump (id : Identity) := {id with next := id.next+1}
 
 private theorem bumped : keys (issued ls d) = (keys ls).set d (bump (key ls[d]!)) := by
   rw [issued,keys_set]
   rfl
+
+theorem issue_eq (matches_ : keys ls = keys rs) (h : s[d]! = (t : Slots)[d]!) :
+    keys (issue ls d w s).1 = keys (issue rs d w t).1 ∧ (issue ls d w s).2 = (issue rs d w t).2 := by
+  unfold issue
+  rw [h]
+  split
+  · simp only [bumped,matches_,read_key matches_,and_self]
+  · exact ⟨matches_,rfl⟩
 
 private theorem saved_stacks (before : Empty (keys ls) full) : Empty (keys (issued ls d)) full := by
   rw [bumped]
@@ -56,7 +58,7 @@ private theorem saved_stacks (before : Empty (keys ls) full) : Empty (keys (issu
   · rw [List.getElem?_set_ne eq] at hit
     exact before _ _ absent hit
 
-theorem alloc_tick (site : a.code[pc]? = some (.step (.alloc d x) y n)) :
+theorem alloc_tick (site : a.proc.code[pc]? = some (.step (.alloc d x) y n)) :
     tick p cfg policy i (state a pc s held ls w) =
       if denied cfg (key ls[d]!) then state a n s held ls w
       else (runOp policy s w.memory (.alloc d x)).toOption.bind fun e =>
@@ -75,8 +77,8 @@ theorem alloc_tick (site : a.code[pc]? = some (.step (.alloc d x) y n)) :
       | none => rfl
       | some v => cases v <;> rfl
 
-theorem allocate (h : Match policy a b pc full s ls rs) (before : a.code[pc]? = some (.step (.alloc d x) y n))
-    (after : b.code[pc]? = some (.step (.alloc d x) y n)) : Move p q cfg policy i j a b pc s held ls rs w := by
+theorem allocate (h : Match env policy a.proc b.proc pc full s ls rs) (before : a.proc.code[pc]? = some (.step (.alloc d x) y n))
+    (after : b.proc.code[pc]? = some (.step (.alloc d x) y n)) : Move env p q cfg policy i j a b pc s held ls rs w := by
   have eq := read_key (d := d) h.same
   left
   rw [alloc_tick before,alloc_tick after,eq]

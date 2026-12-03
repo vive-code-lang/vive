@@ -35,15 +35,19 @@ private theorem append (l : ∀ v ∈ (xs : Array Value), Shaped rs k v)
     disposable elements it also preserves resource accounting. -/
 structure Copied [Resources] (rs : List Record) (args : Slots) (row : Facts) (s : Slots) (m : Memory) (out : Effect) (t : Ty) : Prop where
   frame : Matches rs args row out.slots
-  cost : disposable rs (Fact.store (layout rs t)) → Asset.capacity.frame s ≤ m.held → Ownership.Step s m out
+  conserve : (∀ (a : Asset) v, Shaped rs (layout rs t) v → a.value v = 0) → Ownership.Step s m out
+
+theorem Copied.cost (h : Copied rs args row s m out t) (plain : disposable rs (Fact.store (layout rs t)))
+    (_ : Asset.capacity.frame s ≤ m.held) : Ownership.Step s m out :=
+  h.conserve (fun a _ item => omitted a (Fact.stored (args := args) item) plain)
 
 private theorem written (seen : Matches rs args row s) (buf : row[d]! = .data (.buffer t))
     (old : s[d]! = some (.buffer cap xs))
     (items : ∀ x ∈ xs, Shaped rs (layout rs t) x) (newItems : ∀ x ∈ ys, Shaped rs (layout rs t) x) :
     Copied rs args row s m ⟨true,s.set! d (some (.buffer cap ys)),m⟩ t := by
-  refine ⟨seen.update buf (.buffer newItems),fun plain _ => preserved fun asset => asset.replace ?_⟩
+  refine ⟨seen.update buf (.buffer newItems),fun plain => preserved fun asset => asset.replace ?_⟩
   have free (xs : Array Value) (each : ∀ x ∈ xs, Shaped rs (layout rs t) x) : weight asset.value xs.toList = 0 :=
-    weight.zero _ (fun x hx => omitted asset (Fact.stored (args := args) (each _ (Array.mem_toList.mp hx))) plain)
+    weight.zero _ (fun x hx => plain asset x (each _ (Array.mem_toList.mp hx)))
   simp [old,free _ items,free _ newItems]
 
 theorem copies_effect (seen : Matches rs args a s) (raw : runOp policy s m op = .ok out)
@@ -78,7 +82,7 @@ theorem copies_effect (seen : Matches rs args a s) (raw : runOp policy s m op = 
           apply extract
           have same : (ys.toSubarray lo hi).array = ys := by unfold Array.toSubarray; split <;> split <;> rfl
           rwa [same]
-    · cases more; exact ⟨seen,fun _ _ => unchanged _ _⟩
+    · cases more; exact ⟨seen,fun _ => unchanged _ _⟩
 
 
 theorem copies_sound (seen : Matches rs args a s)

@@ -7,9 +7,9 @@ import ViveProofs.Diagnostics.Scan
 namespace ViveProofs.Diagnostics
 open Vive.Core Reference Reference.Machine Vive.Compiler.Correspondence Vive.Analysis.Reachable
 
-private def compareLocations : Inspect SameLocation := fun a i b j => do
-  if agrees : (siteAt a i).location = (siteAt b j).location then return ⟨agrees⟩
-  else throw s!"{a.decl.name}: fault at {(siteAt a i).location} becomes {(siteAt b j).location}"
+private def compareSites : Inspect SameSite := fun a i b j => do
+  if agrees : (siteAt a i).procedure = (siteAt b j).procedure ∧ (siteAt a i).location = (siteAt b j).location then return ⟨agrees⟩
+  else throw s!"{a.decl.name}: {(siteAt a i).message} becomes {(siteAt b j).message}"
 
 variable {v : Selection.Validation src linked graph named root}
 
@@ -20,8 +20,8 @@ structure Certificate (t : Whole.Certificate catalog v) : Prop where
   backward : Located graph t.meaning
 
 def check (t : Whole.Certificate catalog v) : Result (PLift (Certificate t)) := do
-  let left ← inspectFaults t.meaning graph compareLocations
-  let right ← inspectFaults graph t.meaning compareLocations
+  let left ← inspectFaults t.meaning graph compareSites
+  let right ← inspectFaults graph t.meaning compareSites
   return ⟨⟨left.down,right.down⟩⟩
 
 /-- The expanded source and selected graph have identical possible

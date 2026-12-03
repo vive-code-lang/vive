@@ -13,6 +13,7 @@ structure Syntax where
   choose : String → String → String → String
   narrow : Nat → String → String
   read : ByteLayout → Nat → String → String
+  fromInt32 : IEEE.Precision → Bool → String → String
   truncWord : IEEE.Precision → String → String
   scalar : ScalarOp String String → String
   extent : Nat → String
@@ -62,18 +63,22 @@ def Syntax.test (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds) (t : T
   else s.compare t.cmp x y
   (if t.takeTrue then "(" else "!(") ++ pred ++ ")"
 
-def Syntax.expression (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds) : Term → String
-  | .read span => s.read span.layout span.view (s.index span (some "lane"))
-  | .truncWord p x => s.truncWord p (s.value plan x)
-  | .scalar op => s.scalar (Id.run (op.traverse (pure ∘ s.value plan) (pure ∘ s.value plan)))
-  | .extent v => s.extent v
-  | .gather view layout index => s.read layout view (s.value plan index)
-  | .zeros side x => s.zeros side (plan.wordCap x < UInt32.size) (s.value plan x)
+def Syntax.expression? (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds) : Term → Option String
+  | .read span => some (s.read span.layout span.view (s.index span (some "lane")))
+  | .fromInt32 p signed x => some (s.fromInt32 p signed (s.value plan x))
+  -- Auto-vectorization can move the cast before a select that
+  -- discards signaling NaNs. Only the explicit lane form is safe.
+  | .truncInt32 .. => none
+  | .truncWord p x => some (s.truncWord p (s.value plan x))
+  | .scalar op => some (s.scalar (Id.run (op.traverse (pure ∘ s.value plan) (pure ∘ s.value plan))))
+  | .extent v => some (s.extent v)
+  | .gather view layout index => some (s.read layout view (s.value plan index))
+  | .zeros side x => some (s.zeros side (plan.wordCap x < UInt32.size) (s.value plan x))
   | .magnitude x =>
     let word := s.value plan x
     let neg := s.binary .sub (s.word (.lit 0)) word
-    s.choose (s.compare .le word neg) word neg
-  | .binary op x y => s.binary op (s.value plan x) (s.value plan y)
-  | .select t a b => s.choose (s.test plan bounds t) (s.value plan a) (s.value plan b)
+    some (s.choose (s.compare .le word neg) word neg)
+  | .binary op x y => some (s.binary op (s.value plan x) (s.value plan y))
+  | .select t a b => some (s.choose (s.test plan bounds t) (s.value plan a) (s.value plan b))
 
 end Vive.Core.Loops.Lanes

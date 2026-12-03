@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Signature
+import ViveProofs.Inference.Package.Header
 import Vive.Core.Result
 
 namespace ViveProofs.Signatures
@@ -11,37 +12,16 @@ def Single (u : ParsedModule) (d : Decl) : Prop :=
   u.imports = #[] ∧ u.declarations = #[d] ∧ d.isPublic ∧
   ∃ fn binder, d.value = .function fn ∧ fn.typeParameters = #[binder]
 
-private theorem when_true {b : Bool} {v y : α} {msg : String}
-    (h : (if b then .ok v else .error msg) = Except.ok y) : b = true ∧ v = y := by
-  cases b <;> simp_all
-
 theorem single (pass : schemeHeader path u = .ok d) : Single u d := by
-  by_cases empty : u.imports.isEmpty = false
-  · simp [schemeHeader, empty] at pass
-    contradiction
-  have emptyTrue : u.imports.isEmpty := by simpa using empty
-  simp only [schemeHeader, emptyTrue, ↓reduceIte, pure_bind] at pass
-  split at pass <;> try contradiction
-  rename_i decl only
-  split at pass <;> try contradiction
-  rename_i fn value
-  split at pass <;> try contradiction
-  rename_i binder params
-  obtain ⟨ok,rfl⟩ := when_true pass
-  simp only [Bool.and_eq_true] at ok
-  exact ⟨by simpa using emptyTrue, Array.toList_inj.mp only, ok.1.1.1.1.1,
-    fn,binder,value,Array.toList_inj.mp params⟩
+  obtain ⟨imports,decls,fn,b,c⟩ := (ViveProofs.Inference.Package.header_iff ..).mp pass
+  exact ⟨imports,decls,c.2.1,fn,b,c.1,c.2.2.1.1⟩
 
 theorem source_checked (h : sourceScheme path doc unit d = .ok payload) :
     payload.unit = {unit with imports := #[], declarations := #[d]} ∧
     Elaboration.checkScheme path payload.unit d = .ok payload.requirements := by
   unfold sourceScheme at h
   obtain ⟨_,_,h⟩ := bind_ok h
-  split at h <;> try contradiction
-  split at h <;> try contradiction
-  dsimp only at h
-  split at h <;> try contradiction
-  simp only [pure_bind] at h
+  obtain ⟨_,_,h⟩ := bind_ok h
   obtain ⟨rules,checked,eq⟩ := bind_ok h
   cases eq
   exact ⟨rfl,checked⟩
@@ -59,7 +39,7 @@ private theorem collected (shape : Single unit d) (pass : m.collect unit m.path 
   · simp [Interface.collect, diff] at pass
     contradiction
   have same : unit.name.text = m.name := by simpa using diff
-  simp [Interface.collect, same, imports, decls, pub, kind, params] at pass
+  simp [Interface.collect, Interface.collectDeclaration, same, imports, decls, pub, kind, params] at pass
   split at pass <;> try contradiction
   split at pass <;> try contradiction
   rename_i fresh
@@ -80,6 +60,8 @@ structure Definition (path moduleName originName : String) (row : Json) (d : Dec
   owner : payload.unit.name.text = moduleName
   header : schemeHeader path payload.unit = .ok d
   checked : Elaboration.checkScheme path payload.unit d = .ok payload.requirements
+  text : ∀ input, row.getObjValAs? String "source" = .ok input →
+    sourceScheme path (Authoring.Document.ofString input) payload.unit d = .ok payload
 
 theorem required (pass : Interface.readRequired m row = .ok out) : ∃ d payload,
     (d.name.text ∉ m.schemes ∧ d.name.text ∉ m.members) ∧ Definition m.path m.name m.origin row d payload ∧ out = update m d payload := by
@@ -104,8 +86,11 @@ theorem required (pass : Interface.readRequired m row = .ok out) : ∃ d payload
   obtain ⟨isolated, checked⟩ := source_checked make
   have same : payload.unit = unit := by
     rw [isolated, ← shape.1, ← shape.2.1]
-  rw [← same] at parse owner hd
-  exact ⟨d,payload,fresh,⟨ho,hn,⟨text,ht,parse⟩,owner,hd,checked⟩,update⟩
+  rw [← same] at parse owner hd make
+  refine ⟨d,payload,fresh,⟨ho,hn,⟨text,ht,parse⟩,owner,hd,checked,?_⟩,update⟩
+  intro input eq
+  cases Except.ok.inj (ht.symm.trans eq)
+  exact make
 
 def Validated (m : Interface) (row : Json) : Prop :=
   ∃ d payload, Definition m.path m.name m.origin row d payload ∧ m.schemes[d.name.text]? = some payload

@@ -8,18 +8,21 @@ import Vive.Compiler.Package.Dependencies
 
 namespace Vive.Compiler.Package
 open Core
-private partial def nominalIdentities (records : List Record) : Ty → List String
+def nominalIdentities (records : List Record) : Ty → List String
   | .named n ts =>
     let record := records.find? (·.name == n)
     let provider := (record.bind (·.hostBinding)).toList.flatMap fun h =>
       [h.typeIdentity,h.dropSymbol,toString h.size,toString h.alignment]
     let pool := (record.bind (·.allocator)).toList.flatMap fun a => [a.allocate, a.release]
-    (record.map (·.origin)).toList ++ provider ++ pool ++ ts.flatMap (nominalIdentities records)
+    (record.map (·.origin)).toList ++ provider ++ pool ++ ts.flatMap (fun ty => nominalIdentities records ty)
   | .array _ t | .view _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .slice t | .compact t | .ref t => nominalIdentities records t
   | _ => []
+termination_by t => sizeOf t
+
+def typeComponents (records : List Record) (t : Ty) := t.spelling :: nominalIdentities records t
 
 def workerSymbol (records : List Record) (p : CheckedProc) (i : ProcInstance) (providers : List String := []) :=
-  let types := i.types.flatMap fun t => t.spelling :: nominalIdentities records t
+  let types := i.types.flatMap (typeComponents records)
   "vive_pkg_" ++ String.join ((p.decl.linkageOrigin.getD p.decl.origin :: i.name :: (types ++ providers)).map Vive.Identifier.component)
 
 /-- Direct method bindings and selected callees of a typed worker. -/
@@ -46,11 +49,12 @@ def selectedProviders (p : Checked) (named : List (ProcInstance × String)) :
 
 /-- On ordinary bodies, retained words already have a closed forwarding
     certificate. Specializations and published leaves need their own checks. -/
-def scalarPermissions (p : Checked) (q : CheckedProc) (retained : List Nat := []) : List Nat :=
+def scalarPermissions (p : Checked) (q : CheckedProc) (retained : List Nat := [])
+    (ctx := ScalarInputs.Forwarding.indexed p) : List Nat :=
   let certified := if p.methods.isEmpty && q.decl.nativeLeaf.isNone then retained else []
   q.decl.args.zipIdx.filterMap fun (s,i) =>
     if s.live && s.ty.isScalar &&
-        ((s.ty == .word && certified.contains i) || ScalarInputs.acceptsReadOnly p q i) then some i else none
+        ((s.ty == .word && certified.contains i) || ScalarInputs.acceptsReadOnly p q i ctx) then some i else none
 
 def calls (q : CheckedProc) := (q.callSites.toOption.getD []).map Prod.fst
 

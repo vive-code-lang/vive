@@ -48,12 +48,12 @@ theorem regular (source : Empty ks full) :
     · exact ⟨prev.count,by simpa using prev.size,prev.empty⟩
     · exact prev
 
-variable {p q : Checked} {a b : CheckedProc} {cfg : Runtime.Service.RunOptions} {policy : RunPolicy} {s : Slots} {w : World}
+variable {p q : Checked} {a b : Context} {cfg : Runtime.Service.RunOptions} {policy : RunPolicy} {s : Slots} {w : World}
 variable {pc i j y n k d : Nat} {held : Standard.Local} {ls rs : Rows} {flag : Bool} {x : Arg}
 variable {full : Mask}
 
-theorem cleanup_tick (site : a.code[pc]? = some (.step (.bank .cleanup) y n)) :
-    let out := cleaned a.decl s w.memory (keys ls)
+theorem cleanup_tick (site : a.proc.code[pc]? = some (.step (.bank .cleanup) y n)) :
+    let out := cleaned a.proc.decl s w.memory (keys ls)
     ∃ rows, tick p cfg policy i (state a pc s held ls w) = state a y out.slots held rows {w with memory := out.memory} ∧
       keys rows = out.rows := by
   obtain ⟨rows,run,identity⟩ := cleanup cfg (atFrame a pc s held ls) w y n
@@ -73,20 +73,20 @@ private theorem clearing (d : Proc) (terms : List (Slot × Nat)) (s : Swept) :
     simp only [flush,stamp,Provider.clearing]
     cases ValueInputs.retained d h.2 <;> cases (h.1.ty == Ty.word || h.1.ty == Ty.owner) <;> rfl
 
-private theorem accounted (d : Proc) (mem : Memory) (s : Slots) :
+theorem accounted (d : Proc) (mem : Memory) (s : Slots) :
     Provider.Observed d (.bank .cleanup) s true (cleaned d s mem ks).slots := by
   have eq := clearing d d.slots.zipIdx (ks := ks) ⟨unkept ks,mem,s⟩
   change (cleaned d s mem ks).slots = moveArgs s (Provider.cleanup d) at eq
   rw [eq]
   exact .cleared
 
-theorem together (h : Match policy a b pc full s ls rs) (decl : bankLayout a.decl = bankLayout b.decl)
-    (before : a.code[pc]? = some (.step (.bank .cleanup) y n)) (after : b.code[pc]? = some (.step (.bank .cleanup) y n)) :
-    Move p q cfg policy i j a b pc s held ls rs w := by
-  let out := cleaned b.decl s w.memory (keys ls)
-  have sameA : cleaned a.decl s w.memory (keys ls) = out := by simp only [out,cleaned,decl]
-  have sameB : cleaned b.decl s w.memory (keys rs) = out := by rw [←h.same]
-  have valid := regular (s := s) (memory := w.memory) (d := b.decl) h.fresh
+theorem together (h : Match env policy a.proc b.proc pc full s ls rs) (decl : bankLayout a.proc.decl = bankLayout b.proc.decl)
+    (before : a.proc.code[pc]? = some (.step (.bank .cleanup) y n)) (after : b.proc.code[pc]? = some (.step (.bank .cleanup) y n)) :
+    Move env p q cfg policy i j a b pc s held ls rs w := by
+  let out := cleaned b.proc.decl s w.memory (keys ls)
+  have sameA : cleaned a.proc.decl s w.memory (keys ls) = out := by simp only [out,cleaned,decl]
+  have sameB : cleaned b.proc.decl s w.memory (keys rs) = out := by rw [←h.same]
+  have valid := regular (s := s) (memory := w.memory) (d := b.proc.decl) h.fresh
   obtain ⟨r,first,k₁⟩ := cleanup_tick (ls := ls) (w := w) before
   obtain ⟨t,second,k₂⟩ := cleanup_tick (ls := rs) (w := w) after
   left

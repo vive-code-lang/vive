@@ -62,7 +62,7 @@ theorem Active.outputs (h : Active p root n policy q start pc s) (typed : WellTy
 private theorem find_callee {p : Checked} (lookup : p.procs.find? (·.decl.name == name) = some target) :
     p.findProc? name = some target := by rwa [Checked.findProc?_eq]
 
-private theorem application (typed : WellTyped p root n) (reach : Reached p root n q pc)
+theorem call_operands (typed : WellTyped p root n) (reach : Reached p root n q pc)
     (fetch : q.code[pc]? = some (.step (.call name [] xs ws) y z))
     (lookup : p.procs.find? (·.decl.name == name) = some target) :
     let g := env p q.decl n.plan
@@ -83,7 +83,7 @@ private theorem restore {ok : Bool} (typed : WellTyped p root n) (h : Active p r
     (out : Parameters p.records target.decl (target.decl.liveOnExit ok) slots) :
     Realizes (env p q.decl n.plan) (context n q (if ok then y else z)).frame
       (restoreArgs (moveArgs s xs) xs (restoreParents parents slots)) := by
-  obtain ⟨callee, app, read⟩ := application typed h.position.reached fetch lookup
+  obtain ⟨callee, app, read⟩ := call_operands typed h.position.reached fetch lookup
   have sig := (typed.atProc _ (List.mem_of_find?_eq_some lookup)).1.1
   have after := h.physical.resume sig app callee read prep out
   exact after.weaken (flows typed h.position.reached fetch (call_next (find_callee lookup) promise)).1
@@ -114,7 +114,7 @@ theorem Active.arguments (h : Active p root n policy q input pc s) (typed : Well
     (lookup : p.procs.find? (·.decl.name == name) = some target) :
     Inputs p.records target.decl values := by
   cases concrete h.position.toVisited fetch
-  obtain ⟨callee, app, reads⟩ := application typed h.position.reached fetch lookup
+  obtain ⟨callee, app, reads⟩ := call_operands typed h.position.reached fetch lookup
   exact h.physical.arguments app callee reads prep
 
 theorem Active.call (h : Active p root n policy q input pc s) (typed : WellTyped p root n)

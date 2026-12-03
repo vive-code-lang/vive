@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.ABI.Mapped.Host
+import ViveProofs.ABI.Mapped.Host.Runtime
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -71,5 +71,41 @@ run_cmd
       let changed := code.product.unit.definitions.map (·.replace before after_)
       if (Vive.Core.Native.MappedC.Bodies.inspect code.graph code.binding changed "inspect"
           code.wrapper.call.target).isOk then throwError "accepted a changed member or worker call"
+
+run_cmd
+  for (path,name) in [("scalar-inputs/host-reads/positive.vive","read_repeated"),("defradb-ordering/host.vive","ordering_host")] do
+    let supplied ← Vive.Source.load ("../../core/bench/" ++ path)
+    let _ ← IO.ofExcept (Host.certifyGenerated supplied name "vive_entry")
+  let files ← Vive.Source.load (dir ++ "/hosts.vive")
+  for style in [true,false] do
+    let _ ← IO.ofExcept (Host.certifyGenerated files "guarded" "vive_entry" style)
+  let entry := (← IO.ofExcept (Host.certifyGenerated files "dynamic" "vive_entry")).captured
+  let p := entry.issued.product
+  let header := p.publicHeader.replace "uint64_t field_value;" "bool field_value;"
+  if (Vive.Compiler.Rendered.Host.readArtifact entry.input "dynamic" {symbol := "vive_entry"}
+      (.ok {p with typedHeader := some header})).isOk then throwError "accepted a different public record layout"
+  let bad := p.unit.definitions.map (·.replace "if (!(a1 < s4.len)) goto L5; " "")
+  if (Vive.Core.Native.MappedC.Bodies.inspect entry.issued.graph entry.issued.binding bad "dynamic"
+      entry.issued.wrapper.call.target).isOk then throwError "accepted an unguarded dynamic index"
+
+run_cmd
+  let path := "../../surface/tests/host-fields/captures/direct-core.vive"
+  let files ← Vive.Source.load path
+  let _ ← IO.ofExcept (Host.verifyFiles files "core_iterated")
+
+run_cmd
+  let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  for mode in [true,false] do
+    unless (Host.runtime? ⟨mode,mode,mode⟩ ⟨mode,mode⟩ header).isSome do throwError "missing mapped runtime"
+  for (path,name,token,changed) in [
+      ("numeric/division/host-core.vive","core_run","d != 0","n != 0"),
+      ("numeric/division/host-core.vive","core_selected","n % d","n / d"),
+      ("numeric/shifts/host-core.vive","core_run","& 63","& 31"),
+      ("host-ordering/algorithm/core-accessor-control.vive","core_ordering","s7, s8)","s8, s7)")] do
+    let files ← Vive.Source.load ("../../surface/tests/" ++ path)
+    let entry := (← IO.ofExcept (Host.verifyFiles files name)).captured.issued
+    let bad := entry.product.unit.definitions.map (·.replace token changed)
+    if (Vive.Core.Native.MappedC.Bodies.inspect entry.graph entry.binding bad name
+        entry.wrapper.call.target).isOk then throwError "accepted a changed arithmetic operand"
 
 end ViveChecks.Mapped

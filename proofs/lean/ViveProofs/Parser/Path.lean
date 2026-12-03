@@ -110,22 +110,21 @@ private theorem Fields.steps (h : Fields s xs t) (name : String) :
   | cons dot field _ ih =>
     exact .more ((step_eq _).mpr (by simp [dot, field])) (ih _)
 
-private theorem reference_eq : reference = (do
-      let first ← identifier
-      let name ← loop step first.text
-      return {first with text := name}) := by
-  unfold reference step
-  simp only [pure_bind]
+private theorem suffix_eq (name : String) : referenceFields name = loop step name := by
+  unfold referenceFields step
+  simp only [pure_bind,bind_pure]
   rfl
 
+theorem referenceFields_iff : Reads (referenceFields name) s value t ↔ ∃ xs, Fields s xs t ∧ spelling name xs = value := by
+  rw [suffix_eq,loop_iff]
+  exact ⟨steps_fields,fun ⟨_,h,eq⟩ => eq ▸ h.steps name⟩
+
 theorem reference_iff : Reads reference s n t ↔ Path s n t := by
-  rw [reference_eq, reads_bind]
-  simp only [reads_bind, reads_identifier, reads_pure, loop_iff]
+  simp only [reference,reads_bind,reads_identifier,referenceFields_iff,reads_pure]
   constructor
-  · rintro ⟨_, _, ⟨rfl, named, rfl⟩, _, _, walked, rfl, rfl⟩
-    obtain ⟨xs, fields, rfl⟩ := steps_fields walked
-    exact ⟨named, xs, fields, rfl⟩
-  · rintro ⟨named, xs, fields, rfl⟩
-    exact ⟨_, _, ⟨rfl, named, rfl⟩, _, _, fields.steps _, rfl, rfl⟩
+  · rintro ⟨_,_,⟨rfl,named,rfl⟩,_,_,⟨xs,fields,rfl⟩,rfl,rfl⟩
+    exact ⟨named,xs,fields,rfl⟩
+  · rintro ⟨named,xs,fields,rfl⟩
+    exact ⟨_,_,⟨rfl,named,rfl⟩,_,_,⟨xs,fields,rfl⟩,rfl,rfl⟩
 
 end ViveProofs.Parser

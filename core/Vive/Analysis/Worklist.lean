@@ -30,7 +30,7 @@ private instance : Inhabited (Result claim) := ⟨⟨.error "",by simp⟩⟩
 
 /-- The accumulated evidence and the history live in Prop. The recursive
     call has only the new worklist, state and visitor at runtime. -/
-private def walk {claim : σ → Prop} (pending : List α) (state : σ) (visit : Visitor α σ)
+@[specialize] private def walk {claim : σ → Prop} (pending : List α) (state : σ) (visit : Visitor α σ)
     (keep : ∀ xs out, Run visit pending state xs (.ok out) → claim out) : Result claim :=
   match pending with
   | [] => ⟨.ok state, fun s h => by cases h; exact keep _ _ .empty⟩

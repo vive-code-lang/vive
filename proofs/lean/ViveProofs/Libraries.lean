@@ -1,9 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.SearchWindow
+import ViveProofs.Libraries.IndexedSort
 import ViveProofs.Libraries.Bytes
 import ViveProofs.Libraries.WordMap
 import ViveProofs.Libraries.WordVector
 import ViveProofs.Libraries.WordDeque
+import ViveProofs.Libraries.WordSet
+import ViveProofs.Libraries.UTF8
+import ViveProofs.Libraries.Endian
+import ViveProofs.Libraries.WordSpan
+import ViveProofs.Libraries.Order
 
 /-!
 # Functional specifications of authored libraries

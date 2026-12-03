@@ -32,19 +32,24 @@ private def shift (t : Token) (levels : List Nat) :
 private def plain (t : Token) : Except String (PLift (marker t = false)) :=
   if ok : marker t = false then .ok ⟨ok⟩ else .error s!"unexpected layout marker at line {t.line}"
 
-private def rows (prev : Token) (levels : List Nat) (xs : List Token) :
-    Except String {ys // Rows prev levels xs ys} := do
+private def rows (prev : Token) (levels : List Nat) (table : Bool) (xs : List Token) :
+    Except String {ys // Rows prev levels table xs ys} := do
   match xs with
   | [] => return ⟨newline prev :: List.replicate (levels.length - 1) (dedent prev), .done⟩
   | t :: rest =>
     let ok ← plain t
     if same : prev.line = t.line then
-      let ys ← rows t levels rest
+      let ys ← rows t levels (within table t) rest
       return ⟨t :: ys.val, .same ok.down same ys.property⟩
     if later : prev.line < t.line then
-      let s ← shift t levels
-      let ys ← rows t s.val.2 rest
-      return ⟨newline prev :: (s.val.1 ++ t :: ys.val), .next ok.down later s.property ys.property⟩
+      if inside : table = true then
+        let ys ← rows t levels (within table t) rest
+        return ⟨newline prev :: t :: ys.val, .continued ok.down later inside ys.property⟩
+      else
+        let s ← shift t levels
+        let ys ← rows t s.val.2 (tableStart t rest) rest
+        let step := Rows.next ok.down later (Bool.eq_false_iff.mpr inside) s.property ys.property
+        return ⟨newline prev :: (s.val.1 ++ t :: ys.val), step⟩
     throw s!"out-of-order token at line {t.line}"
 
 /-- Insert the markers justified by the located tokens of a logical module.
@@ -55,7 +60,7 @@ def read (raw : List Token) : Except String {ts // Valid raw ts} := do
   | t :: rest =>
     let ok ← plain t
     let s ← shift t [1]
-    let ys ← rows t s.val.2 rest
+    let ys ← rows t s.val.2 (tableStart t rest) rest
     return ⟨s.val.1 ++ t :: ys.val, .start ok.down s.property ys.property⟩
 
 private theorem unwind_complete (h : Dedents col levels k next) :
@@ -74,13 +79,16 @@ private theorem shift_complete (h : Shift t levels marks next) :
     | here => simp [shift, popped, bind, Except.bind, pure, Except.pure]
     | pop lower _ => simp [shift, Nat.not_lt.mpr (Nat.le_of_lt lower), popped, bind, Except.bind, pure, Except.pure]
 
-private theorem rows_complete (h : Rows prev levels ts ys) :
-    rows prev levels ts = .ok ⟨ys, h⟩ := by
+private theorem rows_complete (h : Rows prev levels table ts ys) :
+    rows prev levels table ts = .ok ⟨ys, h⟩ := by
   induction h with
   | done => rfl
   | same ok eq _ ih => simp [rows, plain, ok, eq, ih, bind, Except.bind, pure, Except.pure]
-  | next ok later step _ ih =>
-    simp [rows, plain, ok, later, Nat.ne_of_lt later, shift_complete step, ih,
+  | continued ok later inside _ ih =>
+    cases inside
+    simp [rows, plain, ok, later, Nat.ne_of_lt later, ih, bind, Except.bind, pure, Except.pure]
+  | next ok later outside step _ ih =>
+    simp [rows, plain, ok, later, outside, Nat.ne_of_lt later, shift_complete step, ih,
       bind, Except.bind, pure, Except.pure]
 
 /-- Every valid insertion of layout markers is exactly the stream

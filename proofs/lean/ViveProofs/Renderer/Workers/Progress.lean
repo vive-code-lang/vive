@@ -86,6 +86,7 @@ theorem progress_point (proved : ScalarC.Workers.Point q w pcs pc)
     (live : Aligned w addr store slots) : Progress graph root notes policy q pc slots m := by
   obtain ⟨_,_,hit,_,rule⟩ := proved
   cases rule with
+  | boolean h => exact Boolean.progress typed ready h hit live
   | division h => exact Words.Division.progress typed ready live hit h.1
   | word h => exact Words.progress typed ready live hit h
   | @ret ok =>

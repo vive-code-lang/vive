@@ -63,18 +63,24 @@ def parseSum (name : Token) : Parse DeclValue := do
   if variants.isEmpty then parseError name "S_UNSUPPORTED" "empty sums are outside scalar-0"
   return .sum variants
 
+def effectName : Parse Token := do
+  let t ← take
+  if t.text == "spawn" then return t
+  unless Identifier.valid t.text do syntaxError t s!"expected an effect name, found '{t.text}'"
+  parseError t "S_EFFECT" s!"unknown effect {t.text}"
+
+def effectSet : Parse (Array Token) := do
+  expect "{"
+  if ← accept "}" then return #[]
+  let grant ← effectName
+  if ← accept "}" then return #[grant]
+  expect ","
+  let duplicate ← effectName
+  parseError duplicate "S_EFFECT" s!"duplicate effect {duplicate.text}"
+
 def parseEffects : Parse (Option (Array Token)) := do
   unless ← accept "!" do return none
-  expect "{"
-  let mut effects := #[]
-  unless ← accept "}" do
-    repeat
-      let t ← take
-      unless t.text == "spawn" do parseError t "S_EFFECT" s!"unknown effect {t.text}"
-      if effects.any (fun (e : Token) => e.text == t.text) then parseError t "S_EFFECT" s!"duplicate effect {t.text}"
-      effects := effects.push t
-      if ← accept "}" then break
-      expect ","
+  let effects ← effectSet
   if (← peek).text == "!" then parseError (← peek) "S_EFFECT" "function signature has more than one effect annotation"
   return some effects
 

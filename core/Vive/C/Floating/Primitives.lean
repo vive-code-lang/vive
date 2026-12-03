@@ -51,7 +51,7 @@ def Formula.primitive? : Formula → Option (Primitive Bool)
 
 def Block.primitive? : Block → Option (Primitive Bool)
   | .transfer fragment => fragment.rhs.primitive?
-  | .ret .. | .control .. => none
+  | .ret .. | .control .. | .call .. => none
 
 def Worker.primitives (w : Worker) := w.blocks.filterMap (fun (_, b) => b.primitive?)
 

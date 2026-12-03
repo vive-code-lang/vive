@@ -53,8 +53,8 @@ theorem references_iff : (name,w) ∈ references ts ↔ Calls ts name w := by
   · rintro ⟨ok,pre,rest,eq⟩
     exact ⟨pre,_,_,eq,by simp [candidate,ok]⟩
 
-def Uses (text name : String) (w : Kind) :=
-  ∃ ts, Lexer.functionTokens text = some ts ∧ Calls ts name w
+def Uses (text name : String) (w : Kind) (lex := Lexer.functionTokens) :=
+  ∃ ts, lex text = some ts ∧ Calls ts name w
 
 theorem worker_iff (parsed : Parser.parseWorker text = some worker) :
     Uses text name w ↔ (name,w) ∈ worker.helpers := by

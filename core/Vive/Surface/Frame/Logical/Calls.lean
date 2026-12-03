@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Lexer
-import Vive.Identifier
+import Vive.Surface.Frame.Family.Template
 
 /-! Delimit whitespace-separated operands of a logical call before
     expanding static rows. Selectors, windows and generic arguments
@@ -24,9 +23,12 @@ decreasing_by simp_all; omega
 
 /-- A literal static list can span physical lines. Leave its rows
     intact for the family reader, including apparent calls in a row. -/
+@[inline] def literalPrefix (head next : Token) (binder bracket : Option Token) :=
+  head.text == "static" && next.text == "for" &&
+    (binder.any (·.text == "(") || bracket.any (·.text == "["))
+
 def literal (ts : Array Token) (i : Nat) :=
-  ts[i]!.text == "static" && ts[i+1]!.text == "for" &&
-    (ts[i+2]?.any (·.text == "(") || ts[i+4]?.any (·.text == "["))
+  literalPrefix ts[i]! ts[i+1]! ts[i+2]? ts[i+4]?
 
 def beforeClose (ts : Array Token) (i : Nat) := ts[i]!.text != "]"
 def sameLine (ts : Array Token) (i j : Nat) := ts[j]!.line == ts[i]!.line
@@ -47,17 +49,25 @@ def adjacent (ts : Array Token) (i : Nat) :=
   ts[i]!.column == ts[i-1]!.column + ts[i-1]!.text.length
 
 def selector (ts : Array Token) (i : Nat) := adjacent ts i && ts[i]!.text != "("
+/-- Braces belonging to an adjacent name interpolation travel with
+    the operand until row substitution joins their spelling. -/
 def attached (ts : Array Token) (i : Nat) :=
-  adjacent ts i && !["?","->",";","{","}"].contains ts[i]!.text
+  adjacent ts i && match ts[i]!.text with
+    | "{" => Template.hole ts i
+    | "}" => i ≥ 2 && Template.hole ts (i-2)
+    | text => !["?","->",";"].contains text
 
-def atom (word : String) :=
-  Identifier.valid word || word.front.isDigit || word == ".." || word.startsWith "\""
+def symbol (ts : Array Token) (i : Nat) := Identifier.valid ts[i]!.text || Template.hole ts i
+
+def atom (ts : Array Token) (i : Nat) :=
+  let word := ts[i]!.text
+  symbol ts i || word.front.isDigit || word == ".." || word.startsWith "\""
 
 def suffix (word : String) := ["?","else","->","either","or"].contains word
 
 def first? (ts : Array Token) (start limit : Nat) : Option Nat := do
   let head := callee ts start limit
-  guard (head < limit && Identifier.valid ts[head]!.text)
+  guard (head < limit && symbol ts head)
   guard (head != start || !reserved.contains ts[start]!.text)
   let i := through limit (selector ts) (head+1)
   guard (i < limit)
@@ -71,7 +81,7 @@ def arguments (ts : Array Token) (limit i : Nat) (out : Array Token) : Option (N
   if i < limit then
     let head := ts[i]!
     if suffix head.text then some (i,out)
-    else if atom head.text then
+    else if atom ts i then
       let j := through limit (attached ts) (i+1)
       let out := if out.isEmpty then out else out.push (head.toSite.token ",")
       arguments ts limit j (out ++ ts.extract i j)

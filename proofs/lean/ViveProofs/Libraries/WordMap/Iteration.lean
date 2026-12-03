@@ -6,6 +6,7 @@ import Vive.Core.Reference.Library.WordMap.Iteration.Read
     consumes drains and iterators. Internal steps yield the remaining
     pairs in physical order during disposal. -/
 namespace ViveProofs.Libraries.WordMap
+variable {s : Supplied.Snapshot}
 open Vive.Core Reference Library.WordMap
 
 private def carrier : Iteration.Kind → Vive.Surface.Ty

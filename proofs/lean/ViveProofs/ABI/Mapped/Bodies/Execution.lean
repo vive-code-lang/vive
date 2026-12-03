@@ -31,7 +31,7 @@ private theorem advance_eq (h : advance u.graph policy f stack m = .ok next) :
   rw [resume,exec,h]
   cases next <;> rfl
 
-private theorem forward (h : Related g space mem src native) (fuel : Nat) :
+private theorem forward (h : Related g space mem policy src native) (fuel : Nat) :
     Agreement g space mem (resume u policy fuel src) (Body.run space u.unit fuel native) := by
   induction fuel generalizing src native with
   | zero =>
@@ -41,10 +41,18 @@ private theorem forward (h : Related g space mem src native) (fuel : Nat) :
   | succ n ih =>
     cases h with
     | returned out => exact ⟨_,rfl,out⟩
-    | running valid pc len held stack =>
-      obtain ⟨_,takes,pair_⟩ := matched valid pc len held stack
+    | running valid pc len path held stack =>
+      obtain ⟨_,takes,pair_⟩ := matched valid pc len path held stack
       rw [advance_eq takes,Body.run]
       exact ih pair_
+
+theorem agreementFor (g : Group (withSchema graph schema texts) (name,symbol))
+    (size : args.size = g.root.proc.decl.args.length)
+    (entry : Holds schema space mem (inputs g.root.proc) cells (entrySlots g.root.proc args))
+    (fuel : Nat) :
+    Agreement g space mem (exec graph policy fuel (frame g.root.proc args) [] mem)
+      (Body.invoke space texts symbol cells fuel) :=
+  forward (initial g size entry) fuel
 
 theorem agreement (g : Group (inventory graph binding texts) (name,symbol))
     (size : args.size = g.root.proc.decl.args.length)
@@ -52,6 +60,6 @@ theorem agreement (g : Group (inventory graph binding texts) (name,symbol))
     (fuel : Nat) :
     Agreement g space mem (exec graph policy fuel (frame g.root.proc args) [] mem)
       (Body.invoke space texts symbol cells fuel) :=
-  forward (initial g size entry) fuel
+  agreementFor g size entry fuel
 
 end ViveProofs.ABI.Mapped.Bodies
