@@ -30,3 +30,4 @@ import ViveProofs.Surface
 import ViveProofs.Traversal
 import ViveProofs.Turing
 import ViveProofs.Typing
+import ViveProofs.Wire

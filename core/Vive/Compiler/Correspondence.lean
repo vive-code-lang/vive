@@ -195,9 +195,11 @@ private def whole {v : Selection.Validation src linked graph named root}
       else core := core.push m.chosen.decl.sourceName
   let claims := proved ["Whole.Certificate.run","Whole.Certificate.member","Whole.Certificate.framed","Whole.Certificate.value",
       "Frame.Order.Valid.prefix","Frame.Schedule.action","Frame.Schedule.call","Frame.Expansion.word",
+      "Frame.Order.History.callOutcome","Frame.Order.Reply.worker",
       "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Frame.Homes.same_call"]
     ["All retained framed and brace bodies, including recursive and generic instances, are interpreted together",
      "Each remaining worker has an admitted Core definition, a generated adapter or key recipe, or a declared provider",
+     "Every recorded call identifies a refused window preflight or the prepared arguments and restored parents. Local replies have a callee history ending at the declared return",
      "The source and target programs have the same finite outcomes, memory and provider state in both directions"]
     ["Lexical expansion and operand typing in each defining scope, including brace operators, constants, guards, ABI layouts and expansion of exclusive slice bounds",
      "Declared input frames and selected Core originals",

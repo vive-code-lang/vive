@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Branches
+import Vive.Compiler.Correspondence.Framed.Tuples
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
@@ -45,7 +46,15 @@ private def logicalExit (site : Site) (ok : Bool) (exprs : List Expr) : Read Uni
   let some exits := (← read).source.body.logical | throw "expected logical return"
   if exprs.isEmpty then return ← finish site ok
   let destinations := if ok then exits.success else exits.failure
-  unless destinations.length = exprs.length do throw "result forwarding on a logical exit"
+  if let [e] := exprs then
+    if destinations.length != 1 && (← applyCall? e (some (destinations.map Destination.place))) then
+      return ← finish site ok
+  unless destinations.length = exprs.length do throw "result arity on a logical exit"
+  if destinations.length > 1 then
+    if let some actual ← Tuple.propose destinations exprs then
+      for (dst, src) in destinations.zip actual.val do
+        if dst != src then effect site "set" [dst, src]
+      return ← finish site ok
   let saved ← (destinations.zip exprs).filterMapM fun (dst, e) => do
     if let .name token := e then
       if (← name token.text) == dst then return none
@@ -61,6 +70,9 @@ private def logicalExit (site : Site) (ok : Bool) (exprs : List Expr) : Read Uni
 
 private def localPlace (x : Local) : Read Unit := do
   let ctx ← read
+  if let some e := x.initial then
+    if ctx.source.body.logical.isSome && x.ty?.isNone && !ctx.source.defaults.named.contains x.token.text then
+      if ← applyCall? e (some [.binding x.token.text true]) then return
   let ty := x.ty?.map ctx.calls.nominals.resolve <|> ctx.source.defaults.lookup x.token.text
   let ty ← match ty, x.initial with
     | some t, _ => pure t
@@ -84,11 +96,38 @@ private def write (site : Site) (target e : Expr) : Read Unit := do
     discard <| value e (some (".".intercalate (root :: fields)))
   | _ => throw "unsupported assignment target"
 
+private def tuple (names : List Surface.Token) (es : List Expr) : Read Unit := do
+  if let [e] := es then
+    if ← applyCall? e (some (names.map fun n => .binding n.text false)) then return
+  unless names.length = es.length do throw "tuple assignment arity"
+  let places ← names.mapM (fun n => name n.text)
+  let staged ← match ← Tuple.propose places es with
+    | some sources => pure sources.val
+    | none => (places.zip es).mapM fun (n, e) => do
+      let ty := (← typeOf n).getD "word"
+      value e (some (← temporary ty))
+  for (n, src) in names.zip staged do
+    let dst ← ensure n.text "word"
+    let ty := (← typeOf dst).getD "word"
+    if (← fixed ty) || (← floating ty) then
+      effect n.toSite "dup" [dst, src]
+      effect n.toSite "clear" [src]
+    else effect n.toSite "set" [dst, src]
+
+private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
+  let slots ← names.reverse.mapM (fun n => ensure n.text "word")
+  let simple := v matches .name _ | .literal .. | .boolean ..
+  let rhs ← if simple then word v else do value v (some (← temporary))
+  for (n, dst) in names.reverse.zip slots do effect n.toSite "set" [dst, rhs]
+
 def Statement.act (stmt : Statement) (site : Site) : Read Unit := do
   match stmt with
   | .locals xs => xs.forM localPlace
+  | .tuple names es => Framed.tuple names es
+  | .chain names e => Framed.chain names e
   | .write target e => Framed.write site target e
   | .assign token fresh e =>
+    if (← read).source.body.logical.isSome && (← applyCall? e (some [.binding token.text fresh])) then return
     let ty ← typeFor e
     let dst ← if fresh then introduce token.text ty else ensure token.text ty
     discard <| value e (some dst)
@@ -103,10 +142,25 @@ def Statement.act (stmt : Statement) (site : Site) : Read Unit := do
     let some (stop, next) := (← get).scope.loop | throw "control transfer outside a loop"
     Framed.goto site (if quit then stop else next)
 
+private def valueCall (op : Operation) (suffix : Suffix) : Read Bool := do
+  let c ← read
+  if c.source.body.logical.isNone || !(op.policy matches .infer) then return false
+  unless suffix matches .edge .next | .edge .propagate do return false
+  let target := resolveTarget c op.target
+  let some sig := c.calls.find? (Source.Targets.name target) | return false
+  if op.operands.contains ".." then return false
+  let explicit := (suffix matches .edge .propagate) && op.operands.length == sig.frame.entry.length &&
+    sig.frame.formals.any (!·.live)
+  return !explicit
+
 def atom (words : Phrase) : Read Unit := do
   let ctx ← syntaxContext
   let some first := words.head? | throw "empty statement"
   let stmt ← liftM (Statement.parse ctx words)
+  if let .operation op suffix := stmt then
+    if ← valueCall op suffix then
+      let e ← liftM (words.read ctx Surface.expression)
+      if ← applyCall? e none then return
   stmt.act first.val.toSite
 
 end Vive.Compiler.Correspondence.Framed

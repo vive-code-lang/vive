@@ -51,8 +51,26 @@ private def fits (r : Rule) (wanted : List Rule) : Bool :=
     match r with
     | .seq a b => (List.range (wanted.length+1)).any fun n => fits a (wanted.take n) && fits b (wanted.drop n)
     | .alt a b => fits a wanted || fits b wanted
-    | .optional a | .many a => wanted.isEmpty || fits a wanted
+    | .optional a => wanted.isEmpty || fits a wanted || match wanted with
+      | [.optional b] => fits a (parts b)
+      | _ => false
+    | .many a => wanted.isEmpty || fits a wanted || match wanted with
+      | [.many b] => fits a (parts b)
+      | _ => false
     | _ => false
+
+private theorem mapOpt (f : ∀ {xs}, Derives g v a xs → Derives g v b xs)
+    (d : Derives g v (.optional a) ys) : Derives g v (.optional b) ys :=
+  match d with
+  | .absent => .absent
+  | .present head => .present (f head)
+
+private theorem mapMany (f : ∀ {xs}, Derives g v a xs → Derives g v b xs)
+    (d : Derives g v (.many a) ys) : Derives g v (.many b) ys := by
+  generalize e : Rule.many a = r at d
+  induction d <;> cases e
+  case nil => exact .nil
+  case more head _ _ ih => exact .more (f head) (ih rfl)
 
 private theorem fits_sound (h : fits r rs) (d : Parts g v rs xs) : Derives g v r xs := by
   induction r generalizing rs xs with
@@ -76,13 +94,19 @@ private theorem fits_sound (h : fits r rs) (d : Parts g v rs xs) : Derives g v r
     simp only [fits] at h
     split at h
     · subst rs; exact d.single
-    · rcases Bool.or_eq_true_iff.mp h with l | r
-      · simp at l
-        subst rs
-        cases d
-        first | exact .absent | exact .nil
-      · have term := ih r d
-        first | exact .present term | simpa using Derives.more term .nil
+    · rcases Bool.or_eq_true_iff.mp h with raw | wrapped
+      · rcases Bool.or_eq_true_iff.mp raw with l | r
+        · simp at l
+          subst rs
+          cases d
+          first | exact .absent | exact .nil
+        · have term := ih r d
+          first | exact .present term | simpa using Derives.more term .nil
+      · split at wrapped
+        · first | apply mapOpt (d := d.single) | apply mapMany (d := d.single)
+          intro xs ds
+          exact ih wrapped (Parts.of_rule ds)
+        · contradiction
   | literal _ | token _ | ref _ =>
     simp [fits] at h
     subst rs

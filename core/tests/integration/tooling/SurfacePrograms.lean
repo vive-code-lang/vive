@@ -251,7 +251,43 @@ private def framedSyntax : IO Unit := do
     if (Frame.certifyCommands v.context g q (.ok commands)).isOk then
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
+private def callSyntax := "places: word
+
+fn bump edit x -> previous
+  previous = x
+  x +%= 1
+
+fn read_pair edit x -> low high ! low
+  low = x
+  guard x < 4
+  high = bump(edit x)?
+
+fn result edit x -> low high ! low
+  low, high = read_pair(edit x)?
+
+fn observed edit x -> out
+  out = x +% bump(edit x)?"
+
+/-- The left operand must already be saved when the call edits x. The
+    tuple-returning call separately publishes its first result on refusal. -/
+private def framedCalls : IO Unit := do
+  let (files,p) ← unit callSyntax
+  let catalog := fileCatalog files p
+  for name in ["result","observed"] do
+    let (g,names) ← IO.ofExcept (p.prepareRoots name)
+    let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
+    discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
+    if name == "observed" then
+      let e := callSyntax.replace "x +% bump(edit x)?" "bump(edit x)? +% x"
+      let (changed,_) ← unit e
+      let .ok (some (.framed s)) := fileCatalog changed p name | throw (IO.userError "missing edited call")
+      let q ← IO.ofExcept (g.procedure name)
+      let commands ← IO.ofExcept (Framed.script s p name q.decl.origin)
+      if (Frame.certifyCommands v.context g q (.ok commands)).isOk then
+        throw (IO.userError "accepted reading the edited operand after the call")
+
 def main : IO Unit := do
+  framedCalls
   framedSyntax
   mixed
   edits aliases [("copies","y = 0","y = 1"),("allocate","data,x,y","data,y,x")]
