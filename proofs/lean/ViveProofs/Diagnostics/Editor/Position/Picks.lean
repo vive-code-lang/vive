@@ -52,6 +52,12 @@ private theorem exact_ {t : Token} {xs : List Token} (at_ : covers t col)
 private theorem list (xs : Array Token) (predicate : Token → Bool) :
     xs.find? predicate = xs.toList.find? predicate := by cases xs; simp
 
+theorem selected_token {t : Token} {xs : Array Token} (covers_ : covers t col)
+    (all : ∀ x ∈ xs, x.line = t.line) (sorted : xs.toList.Pairwise Before) (member : t ∈ xs) :
+    xs.find? (reportAt col) = some t := by
+  rw [list]
+  exact exact_ covers_ (by simpa using all) sorted (Array.mem_toList.mpr member)
+
 /-- A diagnostic naming a scalar of a lexer token selects precisely
     that token. Source order excludes all earlier same-line tokens. -/
 theorem covering (read : lexFrame path text 1 = .ok ts) (hit : t ∈ ts) (real : t.text ≠ "<eof>") (at_ : covers t col) :
