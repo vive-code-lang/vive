@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Declarations.Claims
 import ViveProofs.Parser.Declarations.Lists
 
 /-! Braced member lists. Records concatenate their semicolon-terminated
@@ -34,22 +35,13 @@ inductive Members (r : Cursor → (Token × α) → Cursor → Prop) (commas : B
 def ChecksKeys (p : HashSet String → Parse (Token × α)) (r : Cursor → (Token × α) → Cursor → Prop) :=
   ∀ ns s x t, Reads (p ns) s x t ↔ r s x t ∧ ns.contains x.1.text = false
 
-private def Clean (ns : HashSet String) (xs : List (Token × α)) : Prop :=
-  (keys xs).Nodup ∧ ∀ k ∈ keys xs, ns.contains k = false
+private def Clean (ns : HashSet String) (xs : List (Token × α)) := Fresh ns (keys xs)
 
-@[local simp] private theorem clean_nil : Clean ns ([] : List (Token × α)) := by simp [Clean,keys]
-@[local simp] private theorem clean_empty : Clean ∅ xs ↔ (keys xs).Nodup := by simp [Clean]
+@[local simp] private theorem clean_nil : Clean ns ([] : List (Token × α)) := by simp [Clean,Fresh,keys]
+@[local simp] private theorem clean_empty : Clean ∅ xs ↔ (keys xs).Nodup := by simp [Clean,Fresh]
 
 @[local simp] private theorem clean_cons : Clean ns (x :: xs) ↔
-    ns.contains x.1.text = false ∧ Clean (ns.insert x.1.text) xs := by
-  unfold Clean
-  rw [show keys (x :: xs) = x.1.text :: keys xs from rfl, List.nodup_cons]
-  simp only [HashSet.contains_insert, Bool.or_eq_false_iff, beq_eq_false_iff_ne, List.forall_mem_cons]
-  constructor
-  · rintro ⟨⟨uniq,tail⟩,head,disjoint⟩
-    exact ⟨head,tail,fun k hk => ⟨fun eq => uniq (eq ▸ hk),disjoint k hk⟩⟩
-  · rintro ⟨head,tail,disjoint⟩
-    exact ⟨⟨fun h => (disjoint _ h).1 rfl,tail⟩,head,fun k hk => (disjoint k hk).2⟩
+    ns.contains x.1.text = false ∧ Clean (ns.insert x.1.text) xs := fresh_cons
 
 private abbrev Acc (α : Type) := MProd (HashSet String) (Array (Token × α))
 

@@ -81,4 +81,16 @@ theorem physicalLine_iff (h : Suffix s i src) :
     rw [first.split] at h
     exact (lineTokens_iff h).mpr lex
 
+/-- The physical line starting at a given character boundary. -/
+theorem lineWords_iff (h : Suffix s i src) :
+    Vive.Source.lineTokens ⟨s,⟨i⟩,⟨Vive.Source.lineEnd s i⟩⟩ = words ↔
+      ∃ part rest, FirstLine src part rest ∧ Sentence part words := by
+  constructor
+  · intro e
+    obtain ⟨part,rest,first,_,lex⟩ := (physicalLine_iff h).mp ⟨rfl,e⟩
+    exact ⟨part,rest,first,lex⟩
+  · rintro ⟨part,rest,first,lex⟩
+    obtain ⟨eq,e⟩ := (physicalLine_iff h).mpr ⟨part,rest,first,rfl,lex⟩
+    rwa [eq]
+
 end ViveProofs.CoreSyntax.Unicode

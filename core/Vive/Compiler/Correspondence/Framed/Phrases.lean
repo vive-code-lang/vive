@@ -39,7 +39,12 @@ structure Output where
   target : Option String
   value : Value
 
+inductive Field where
+  | read (destination : Token)
+  | write (value : Expr)
+
 inductive Statement where
+  | fields (base : Token) (start : Expr) (items : List (Token × Field))
   | locals (items : List Local)
   | tuple (names : List Token) (exprs : List Expr)
   | chain (names : List Token) (rhs : Expr)
@@ -161,9 +166,27 @@ private def values (ok : Bool) : Parse Statement := do
   if (← peek).text == "<eof>" then return .returnValues ok []
   return .returnValues ok (← commaList expression)
 
+private def sequence (reading : Bool) : Parse Statement := do
+  discard take
+  let base ← named
+  expect "["
+  let start ← expression
+  expect "]"
+  let field := if reading then Field.read <$> named else Field.write <$> expression
+  let mut fields := #[]
+  repeat
+    let layout ← named
+    expect "("
+    for x in (← commaList field) do fields := fields.push (layout, x)
+    expect ")"
+    if (← peek).text == "<eof>" then break
+  return .fields base start fields.toList
+
 private def statement (logical : Bool) : Parse Statement := do
   let first := (← peek).text
   let next := (← peekAt 1).text
+  if logical && ["read", "write"].contains first && Identifier.valid next && (← peekAt 2).text == "[" then
+    return ← sequence (first == "read")
   if logical && next == "," then
     let keys ← commaList named
     expect "="

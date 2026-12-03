@@ -10,9 +10,15 @@ inductive Datum where
   | atom (value : Atom)
   | owner (key : Key)
   | result (ok : Bool) (payload : Datum)
+  | packed (ty : Surface.Ty) (lanes : List Atom)
   deriving Inhabited
 
+inductive Motion where
+  | ordinary | nextIteration | finish
+  deriving BEq
+
 structure State where
+  motion : Motion := .ordinary
   index : Nat := 0
   names : List (String × Key) := []
   vars : Surface.SiteMap Datum := {}
@@ -63,9 +69,11 @@ def assign (name : String) (v : Datum) : Action Unit := do
   changeState fun s => {s with vars := s.vars.insert key v}
 
 def inScope (body : Action α) : Action α := do
-  let names := (← current).names
+  let before ← current
   let v ← body
-  changeState fun s => {s with names}
+  unless (← current).pending.all (fun (key, _) => (before.pending.lookup key).isSome) do
+    missing "a marked owner escapes its lexical block"
+  changeState fun s => {s with names := before.names}
   return v
 
 def word : Datum → Action Atom
@@ -98,7 +106,7 @@ def prepare (pos : Nat) (mode : Surface.ParamMode) (v : Datum) : Action Operand 
   | .owner key =>
     let some d := (← current).pending.lookup key | missing "the owner already left its lexical scope"
     return ⟨⟨pos, d.owner⟩, mode, some key⟩
-  | .result .. => missing "expected a single-place argument"
+  | .result .. | .packed .. => missing "expected a single-place argument"
 
 def transfer (index : Nat) (args : List Operand) (item : Key × Duty) : Option (Key × Duty) :=
   match args.find? (·.key == some item.1) with

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
+import Vive.Compiler.Rendered
 import Vive.Core.Native.ScalarC
 import Vive.Core.Native.ScalarC.Emission
 
@@ -31,8 +32,9 @@ private def readImage (path name : String) : IO (CheckedProc × Worker × String
   let source ← Vive.Compiler.load path
   let (graph,_) ← IO.ofExcept (source.prepareRoots name)
   let l ← IO.ofExcept (Lowering.prepare graph name "" false)
-  let image := (← IO.ofExcept (ScalarC.verify graph l name)).image
-  return (image.proc,image.definition.worker,image.definition.text)
+  match ← IO.ofExcept (Vive.Compiler.Rendered.verify graph l name) with
+  | .direct v => return (v.image.proc,v.image.definition.worker,v.image.definition.text)
+  | .optimized v => return (v.chain.image.proc,v.chain.image.definition.worker,v.chain.image.definition.text)
 
 -- One-past-the-end must take the refusal before indexing the static table.
 private def tableCase : IO Unit := do
@@ -58,7 +60,33 @@ private def widthCase : IO Unit := do
     throw (IO.userError "incorrect EBML marker or width")
   let .returned false _ := run 50 7 | throw (IO.userError "expected width refusal")
 
+private def optimizedCase (path name : String) (cases_ : List (Int × Int × Option Int)) : IO Unit := do
+  let source ← Vive.Compiler.load path
+  let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare graph name "" false)
+  let .optimized v ← IO.ofExcept (Vive.Compiler.Rendered.verify graph l name)
+    | throw (IO.userError "expected optimizer and C certificates")
+  for (x,y,out) in cases_ do worker v.chain.image x y out
+
+private def divisionCase : IO Unit := do
+  let (proc,w,text) ← readImage "bench/word-division/divide.vive" "divide"
+  let run := fun code (den mode part : Int) =>
+    runWorker code w.address w.blocks.length (w.storage [17,den,mode,part])
+  for (den,mode,part,value) in [(3,2,0,5),(3,2,1,2),(0,3,1,19),(3,4,1,5),(3,5,0,17)] do
+    let .returned true final := run text den mode part | throw (IO.userError "expected division to return")
+    unless (final 4).bind Cell.contents == some value do throw (IO.userError "incorrect aliased or constant division")
+  let wrong := text.replace "d != 0" "d == 0"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+  if (ScalarC.Workers.certify proc parsed).isOk then throw (IO.userError "validated division by zero")
+  let .undefined := run wrong 0 0 0 | throw (IO.userError "expected undefined division")
+
 def main : IO Unit := do
+  divisionCase
+  let path := "../surface/spec/examples/checked-division.vive"
+  optimizedCase path "quotient" [(23,4,some 5),(1,0,none)]
+  optimizedCase path "remainder" [(23,4,some 3),(1,0,none)]
+  optimizedCase "std/slice_chunks_mut.vive" "last_chunk_start" [(8,3,some 5),(2,3,none)]
+  optimizedCase "std/checked_word.vive" "word_shift_left_exact" [(1,63,some (2^63)),(1,64,none),(2,63,none)]
   tableCase
   widthCase
   let graph ← Vive.Compiler.load "tests/integration/integers/kernels.vive"

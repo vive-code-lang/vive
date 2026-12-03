@@ -78,4 +78,21 @@ def inspectExport (graph : Checked) (root : String) (unit : C.Export) : Result (
           shape := shape.down
         }
 
+/-- The output of the requested compiler action, paired with the two
+    parsed definitions and a typing of the graph they implement. -/
+structure PublicCall (graph : Checked) (root : String) (action : Result C.Export) where
+  product : C.Export
+  emitted : action = .ok product
+  call : PublicImage graph root product
+  typed : ∃ notes, Typing.WellTyped graph root notes
+
+def inspectCall (graph : Checked) (root : String) (action : Result C.Export)
+    (types := Typing.certify graph root) : Result (PublicCall graph root action) := do
+  match action with
+  | .error why => .error why
+  | .ok product =>
+    let image ← inspectExport graph root product
+    let typed ← types.mapError (·.reason)
+    return ⟨product, rfl, image, typed.val, typed.property⟩
+
 end Vive.Core.Native.ScalarC

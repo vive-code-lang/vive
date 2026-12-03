@@ -22,9 +22,10 @@ open Vive.Surface.Ownership (FailurePolicy)
 /-- Provider interfaces name their original declarations. Use the same
 selection table as the worker graph for the concrete call symbols. -/
 def selectProviders (named : Selection.Names) (c : Expression.Source) : Expression.Source :=
-  {c with resolve := fun n => do
-    let original ← c.resolve n
-    return (Selection.symbolOf named ⟨original, []⟩).getD original}
+  {c with resolve := fun n =>
+    match c.resolve n with
+    | some original => some ((Selection.symbolOf named ⟨original, []⟩).getD original)
+    | none => (named.find? fun (instance_, _) => instance_.spelling == n).map Prod.snd}
 
 def domain (types : Surface.TypeEnv) (ty : Surface.Ty) : Result Domain := do
   if ty == .named "Bool" then return ⟨0, 1⟩

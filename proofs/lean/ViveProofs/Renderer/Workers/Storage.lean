@@ -8,6 +8,7 @@ import ViveProofs.Renderer.Slots
 namespace ViveProofs.Renderer.Workers
 open Vive.Core Native Reference Arithmetic
 open Vive.C.Scalar
+open ScalarC.Workers (binding)
 open ScalarC.Workers (layout HasType ArgType)
 variable {w : Worker} {addr : Address} {store : Store} {slots : Slots} {r : IntRep} {v : Variable}
 variable {i : Nat} {value : Value}
@@ -44,38 +45,45 @@ theorem raw_read (h : readInteger slots (.reg i) = .ok word) :
   all_goals simp [raw,payload]
 
 def Distinct (w : Worker) (addr : Address) :=
-  ∀ (i j : Nat) (x y : Variable), w.vars[i]? = some x → w.vars[j]? = some y →
+  ∀ (i j : Nat) (x y : Variable), binding w i = some x → binding w j = some y →
     i ≠ j → addr x.place ≠ addr y.place
 
 /-- Each outer object is allocated and writable. If the corresponding
     slot is live, the object's initialized contents encode its payload.
     A vacant slot places no constraint on the contents. -/
 structure Aligned (w : Worker) (addr : Address) (store : Store) (slots : Slots) : Prop where
-  size : slots.size = w.vars.length
-  object : ∀ (i : Nat) v, w.vars[i]? = some v →
+  bound : ∀ {i v}, binding w i = some v → i < slots.size
+  object : ∀ (i : Nat) v, binding w i = some v →
     ∃ old, store (addr v.place) = some ⟨v.ty,old,true⟩ ∧
       ∀ u, slots[i]? = some (some u) → ∃ n, old = some n ∧ v.ty.Fits n ∧ Payload v.ty u n
 
-theorem Aligned.read (h : Aligned w addr store slots) (var : w.vars[i]? = some v)
+theorem Aligned.read (h : Aligned w addr store slots) (var : binding w i = some v)
     (source : slots[i]? = some (some value)) :
     ∃ n, store (addr v.place) = some ⟨v.ty,some n,true⟩ ∧ v.ty.Fits n ∧ Payload v.ty value n := by
   obtain ⟨_,phys,log⟩ := h.object i v var
   obtain ⟨n,rfl,fit,raw⟩ := log value source
   exact ⟨n,phys,fit,raw⟩
 
-theorem Aligned.allocated (h : Aligned w addr store slots) (var : w.vars[i]? = some v) :
+theorem Aligned.allocated (h : Aligned w addr store slots) (var : binding w i = some v) :
     ∃ old, store (addr v.place) = some ⟨v.ty,old,true⟩ := by
   obtain ⟨old,phys,_⟩ := h.object i v var
   exact ⟨old,phys⟩
 
-theorem Aligned.encodes (h : Aligned w addr store slots) : Encodes (layout w) addr store slots := by
-  intro i word read
-  obtain ⟨value,get,raw⟩ := raw_read read
-  have inside : i < w.vars.length := h.size ▸ (Array.getElem?_eq_some_iff.mp get).1
-  let v := w.vars[i]
-  have var : w.vars[i]? = some v := getElem?_pos ..
-  obtain ⟨n,cell,_,eq⟩ := h.read var get
-  exact ⟨v.place,v.ty,n,true,by simp [layout,var],cell,Option.some.inj (eq.1.symm.trans raw)⟩
+theorem Aligned.operand (live : Aligned w addr store slots) (src : (layout w).arg x = some expr)
+    (read : readInteger slots x = .ok (intWord n)) (fit : InRange r n) :
+    Eval ((initial store out).lookup addr) (.cast (.fixed r) expr) (.fixed r) n := by
+  cases x with
+  | lit u =>
+    cases Option.some.inj src
+    exact cast_bits (eval_literal (word_range u)) ((intWord_nat u).trans (Except.ok.inj read)) fit
+  | reg i =>
+    cases var : binding w i <;> simp [ScalarC.Homes.arg,layout,var] at src
+    rename_i arg
+    subst expr
+    obtain ⟨value,seen,bits⟩ := raw_read read
+    obtain ⟨v,cell,_,encoded,_⟩ := live.read var seen
+    exact cast_bits (t := arg.ty) (by simp [Eval,Expr.eval,State.lookup,initial,State.enter,cell])
+      (Option.some.inj (encoded.symm.trans bits)) fit
 
 theorem Aligned.arg (h : Aligned w addr store slots) (typed : ArgType w r x)
     (read : readInteger slots x = .ok word) : ∃ n, InRange r n ∧ intWord n = word := by
@@ -93,16 +101,16 @@ theorem Aligned.arg (h : Aligned w addr store slots) (typed : ArgType w r x)
 def writeVar (store : Store) (addr : Address) (v : Variable) (n : Int) :=
   put store (addr v.place) ⟨v.ty,some n,true⟩
 
-theorem Aligned.put (h : Aligned w addr store slots) (sep : Distinct w addr) (var : w.vars[i]? = some v)
+theorem Aligned.put (h : Aligned w addr store slots) (sep : Distinct w addr) (var : binding w i = some v)
     (fit : v.ty.Fits n) (eq : Payload v.ty value n) :
     Aligned w addr (writeVar store addr v n) (slots.set! i (some value)) := by
-  refine ⟨by simpa using h.size,?_⟩
+  refine ⟨by intro i v var; simpa using h.bound var,?_⟩
   intro j other hit
   by_cases same : i = j
   · subst j
     cases Option.some.inj (var.symm.trans hit)
     refine ⟨some n,by simp [writeVar,Vive.C.Scalar.put],fun u seen => ?_⟩
-    have inside : i < slots.size := h.size.symm ▸ (List.getElem?_eq_some_iff.mp var).1
+    have inside : i < slots.size := h.bound var
     simp [Array.set!_eq_setIfInBounds,inside] at seen
     cases seen
     exact ⟨n,rfl,fit,eq⟩
@@ -112,13 +120,13 @@ theorem Aligned.put (h : Aligned w addr store slots) (sep : Distinct w addr) (va
 
 theorem Aligned.clear (h : Aligned w addr store slots) (i : Nat) :
     Aligned w addr store (slots.set! i none) := by
-  refine ⟨by simpa using h.size,?_⟩
+  refine ⟨by intro i v var; simpa using h.bound var,?_⟩
   intro j v var
   obtain ⟨old,phys,log⟩ := h.object j v var
   refine ⟨old,phys,fun u seen => ?_⟩
   by_cases same : i = j
   · subst j
-    have inside : i < slots.size := h.size.symm ▸ (List.getElem?_eq_some_iff.mp var).1
+    have inside : i < slots.size := h.bound var
     simp [Array.set!_eq_setIfInBounds,inside] at seen
   · apply log u
     simpa [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne same] using seen

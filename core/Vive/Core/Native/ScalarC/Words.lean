@@ -52,7 +52,7 @@ def branching (cmp : Cmp) (x y : Expr) (yes no : Nat) : Block :=
 
 inductive WordRule (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
   | assign {formula : Formula} (typed : formula.typed w) (target : formula.target w = some expr)
-      (var : w.vars[dst]? = some out) (ty : out.ty = .u64) (next : yes ∈ pcs) :
+      (var : binding w dst = some out) (ty : out.ty = .u64) (next : yes ∈ pcs) :
       WordRule w pcs (.step (Formula.source dst formula) yes no) (assignment out expr yes)
   | branch (lhs : WordArg w x) (rhs : WordArg w y)
       (left : (layout w).arg x = some l) (right : (layout w).arg y = some r)
@@ -61,7 +61,7 @@ inductive WordRule (w : Worker) (pcs : List Nat) : Instr → Block → Prop wher
 
 private def checkAssign (w : Worker) (pcs : List Nat) (dst : Nat) (form : Formula)
     (b : Block) (yes no : Nat) : Option (PLift (WordRule w pcs (.step (form.source dst) yes no) b)) :=
-  match target : form.target w, var : w.vars[dst]? with
+  match target : form.target w, var : binding w dst with
   | some expr,some out =>
     if h : form.typed w ∧ out.ty = .u64 ∧ yes ∈ pcs ∧ assignment out expr yes = b then
       some ⟨h.2.2.2 ▸ WordRule.assign h.1 target var h.2.1 h.2.2.1⟩

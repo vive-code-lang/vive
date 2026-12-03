@@ -7,29 +7,35 @@ import ViveProofs.Typing.Refinement
 namespace ViveProofs.Renderer.Workers
 open Vive.Core Native Reference Reference.Machine
 open Vive.C.Scalar
+open ScalarC.Workers (binding)
 variable {q : CheckedProc} {w : Worker} {addr : Address} {store : Store} {slots : Slots}
 variable {graph : Checked} {root : String} {notes : Typing.Notes} {i pc : Nat}
 
 def Present (slots : Slots) (i : Nat) := ∃ v, slots[i]? = some (some v)
 
-def Supplied (held : Typing.Frame) (slots : Slots) := ∀ i, Typing.Holds held i true → Present slots i
+/-- Definite initialization for logical positions within this frame.
+    A read establishes the bound through its matched C declaration. -/
+def Supplied (held : Typing.Frame) (slots : Slots) :=
+  ∀ i, Typing.Holds held i true → i < slots.size → Present slots i
 
 theorem Supplied.fits (ready : Supplied a slots) (fit : Typing.Fits g a b) : Supplied b slots :=
   fun i held => ready i (ViveProofs.Typing.holds_of_fits fit held)
 
-theorem Supplied.write (h : Supplied held slots) (inside : i < slots.size) :
+theorem Supplied.write (h : Supplied held slots) :
     Supplied (held.setIfInBounds i state) (slots.set! i (some v)) := by
-  intro j new
+  intro j new range
+  have inside : j < slots.size := by simpa using range
   by_cases same : i = j
   · subst j
     exact ⟨v,by simp [Array.set!_eq_setIfInBounds,inside]⟩
   · have old : Typing.Holds held j true := by
       simpa [Typing.Holds,Array.getElem?_setIfInBounds_ne same] using new
-    simpa [Present,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne same] using h j old
+    simpa [Present,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne same] using h j old inside
 
 theorem Supplied.clear (h : Supplied held slots) :
     Supplied (held.setIfInBounds i .vacant) (slots.set! i none) := by
-  intro j new
+  intro j new range
+  have inside : j < slots.size := by simpa using range
   by_cases same : i = j
   · subst j
     obtain ⟨v,found,occ⟩ := new
@@ -39,15 +45,16 @@ theorem Supplied.clear (h : Supplied held slots) :
     contradiction
   · have old : Typing.Holds held j true := by
       simpa [Typing.Holds,Array.getElem?_setIfInBounds_ne same] using new
-    simpa [Present,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne same] using h j old
+    simpa [Present,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne same] using h j old inside
 
-theorem Supplied.replace (h : Supplied held slots) (inside : i < slots.size) :
+theorem Supplied.replace (h : Supplied held slots) :
     Supplied held (slots.set! i (some v)) := by
-  intro j need
+  intro j need range
+  have inside : j < slots.size := by simpa using range
   by_cases output : i = j
   · subst j
     exact ⟨v,by simp [Array.set!_eq_setIfInBounds,inside]⟩
-  · simpa [Present,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne output] using h j need
+  · simpa [Present,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne output] using h j need inside
 
 def environment (graph : Checked) (q : CheckedProc) (notes : Typing.Notes) := Typing.env graph q.decl notes.plan
 
@@ -100,29 +107,27 @@ theorem Present.live (h : Present slots i) : ∃ v, liveAt slots i = .ok v := by
   obtain ⟨v,get⟩ := h
   exact ⟨v,by simp [liveAt,get]⟩
 
-theorem Aligned.readable (h : Aligned w addr store slots) (live : Present slots i) :
+theorem Aligned.readable (h : Aligned w addr store slots) (var : binding w i = some v) (live : Present slots i) :
     ∃ word, readInteger slots (.reg i) = .ok word := by
   obtain ⟨value,read⟩ := live
-  have inside : i < w.vars.length := h.size ▸ (Array.getElem?_eq_some_iff.mp read).1
-  obtain ⟨n,_,_,raw',_⟩ := h.read (getElem?_pos w.vars i inside) read
+  obtain ⟨n,_,_,raw',_⟩ := h.read var read
   refine ⟨intWord n,?_⟩
   simp only [readInteger,liveAt,read,Option.join,bind,Except.bind]
   cases value <;> simp [raw] at raw'
   all_goals simpa [pure,Except.pure] using raw'
-
-theorem Aligned.bound (h : Aligned w addr store slots) (var : w.vars[i]? = some v) : i < slots.size :=
-  h.size.symm ▸ (List.getElem?_eq_some_iff.mp var).1
 
 theorem Aligned.boundOfType (h : Aligned w addr store slots) (var : ScalarC.Workers.HasType w i ty) :
     i < slots.size := by
   obtain ⟨_,found,_⟩ := Option.map_eq_some'.mp var
   exact h.bound found
 
-theorem Aligned.readableArg (h : Aligned w addr store slots) (x : Arg)
-    (present : ∀ i, x = .reg i → Present slots i) : ∃ w, readInteger slots x = .ok w := by
+theorem Aligned.readableArg (h : Aligned w addr store slots) (typed : ScalarC.Workers.ArgType w r x)
+    (present : ∀ i, x = .reg i → i < slots.size → Present slots i) : ∃ w, readInteger slots x = .ok w := by
   cases x with
   | lit n => exact ⟨n,rfl⟩
-  | reg i => exact h.readable (present i rfl)
+  | reg i =>
+    obtain ⟨_,var,_⟩ := Option.map_eq_some'.mp typed
+    exact h.readable var (present i rfl (h.bound var))
 
 def Prepared (graph : Checked) (root : String) (notes : Typing.Notes) : Next → Prop
   | .next f .. => Ready graph root notes f.proc f.pc f.slots

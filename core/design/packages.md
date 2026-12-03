@@ -113,6 +113,25 @@ read(view input:Bytes, index:Word) -> Read
 
 An immediate Surface `match` follows the two Core successors. Storing the result keeps its tag and payload. A Surface implementation must establish that only the declared constructors can escape. A Core implementation promising a Boolean or numeric domain must establish its range. Reference and host exports check raw inputs at the boundary. Rejected inputs leave writable views and output pointers untouched. A checked subview borrows the original backing storage across a call and releases the borrow on either exit. See the [Surface rules](../../surface/spec/SPEC.md), [Core rules](../spec/SPEC.md) and [independent boundary cases](../tests/integration/packages/mixed_oracle.py).
 
+### Share a private helper across modules
+
+Put a declaration family in `arithmetic.vive`.
+
+```text
+family Sum(name)
+  private fn name x y:f32 -> z:f32 = x + y
+```
+
+Each consuming file imports the template directly and chooses a local name.
+
+```text
+import arithmetic.vive
+instantiate Sum(add)
+fn run x y:f32 -> z:f32 = add(x, y)?
+```
+
+List each consumer in its module's `core` sources. The file import brings in the family without a separate manifest entry. A named module import exposes public declarations and cannot supply a family to `instantiate`. Each private instance belongs to its consumer, so the C compiler can inline the helper within that compilation unit.
+
 ## Build two clients of one library
 
 The [application manifest](../tests/integration/packages/application/vive.toml) exports both the guarded and direct clients of `wire`. Build the archive and header together.
@@ -129,6 +148,32 @@ The header declares `vive_guarded_read` and `vive_direct_read` with the types of
 Choose `--kind shared` for a dynamic library. On macOS the install name defaults to `@rpath/<output filename>`. A client linked with `-Wl,-rpath,@loader_path` can move with the library beside it. Override the install name at build time with `--ldflag=-Wl,-install_name,NAME`.
 
 If the host build owns compilation, run `./vive package emit "$readers" -o "$products/c"`. It writes `package.h` and generated C. Use the report’s `units` list to compile the current files, `runtime` for required sources under `core/runtime` and `sources` for input dependencies. Include `core/runtime` and supply the foreign providers. Repeated emissions preserve timestamps for unchanged files and can leave older units in the directory. Emission needs the bodies of all reachable workers. For a relocatable CMake source bundle see [Python staging](../../python/README.md).
+
+### Inline an export in a C or C++ caller
+
+Select the public C symbols in the package manifest.
+
+```toml
+[exports]
+scale = "vive_scale"
+
+[native]
+inline = ["vive_scale"]
+```
+
+The generated header includes the checked procedure and its callees. Each
+may use scalars, fixed arrays, `repr C` products and references to those
+values. It cannot require external providers, saved state or concurrent
+execution. Floating-point procedures retain their checked IEEE
+environment or explicitly trusted ambient policy. The package compiler
+rejects unsupported selections. Add the runtime header directory to the
+caller's include path, or use `VIVE_INCLUDE_DIRS` from the staged package.
+
+A function-like macro routes `vive_scale(x, &result)` to a private
+`static inline` implementation. The host compiler decides whether to inline
+the call. `&vive_scale` and `(vive_scale)(x, &result)` use the external
+symbol, which remains in the library. Recompile callers when the generated
+header changes.
 
 ## Pin a public promise
 

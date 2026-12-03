@@ -2,9 +2,11 @@
 import ViveProofs.ABI
 import ViveProofs.Arithmetic
 import ViveProofs.Compiler
+import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
 import ViveProofs.CoreSyntax
 import ViveProofs.Cost
+import ViveProofs.Diagnostics
 import ViveProofs.Domains
 import ViveProofs.Effects
 import ViveProofs.Examples
@@ -15,6 +17,7 @@ import ViveProofs.Framed
 import ViveProofs.Grammar
 import ViveProofs.Grammar.Lexer
 import ViveProofs.HostEntry
+import ViveProofs.Inference
 import ViveProofs.Libraries
 import ViveProofs.Optimization
 import ViveProofs.Ownership

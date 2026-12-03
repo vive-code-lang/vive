@@ -48,10 +48,18 @@ variable {c : Host types m n request recipe} (p : Emitted c)
 include p
 
 theorem definition :
-    p.code.code ∈ p.product.unit.definitions ∧ Parser.Tuple.parse p.code.code = some p.image.adapter ∧
-      p.product.header = some p.code.publicHeader := by
-  exact ⟨wrapper_included recipe c.selected.2.1 p.rendered p.built, p.image.parsed,
-    by simp [Package.NativeProduct.header,p.built]⟩
+    p.code.code ∈ p.product.unit.definitions ∧ Parser.Tuple.parse p.code.code = some p.image.adapter :=
+  ⟨wrapper_included recipe c.selected.2.1 p.rendered p.built, p.image.parsed⟩
+
+theorem external_header (no : p.product.inline? = none) :
+    p.product.header = some p.code.publicHeader := by
+  simp [Package.NativeProduct.header,p.built,no]
+
+theorem embedded_header (found : p.product.inline? = some embedded) :
+    p.product.header = some (p.code.publicHeader ++ embedded.definition) ∧
+      embedded.wrapper.code ∈ embedded.unit.definitions := by
+  exact ⟨by simp [Package.NativeProduct.header,p.built,found],
+    (embedded_included recipe c.selected.2.1 p.rendered found).2⟩
 
 theorem admission (w : Words) :
     admitted (p.image.adapter.lookup (Tuple.args w c.schema.shape.width)) p.image.adapter.checks =

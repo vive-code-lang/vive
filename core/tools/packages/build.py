@@ -147,14 +147,20 @@ def build(args, packages, store, work, compiler, compiler_id):
                 "optimization": {m["signature"]["name"]: m["effects"] for m in
                                  images.header(root)["members"] if not m["signature"]["isPrivate"]}}, None
     entries = {args.program: "vive_program"} if args.program else root.exports
-    exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": []}
+    inline = set(root.inline)
+    unknown = inline.difference(root.exports.values())
+    if unknown:
+        raise ValueError(f"{root.path}: unknown native.inline export {min(unknown)}")
+    exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": [],
+                "headerInline": not args.program and symbol in inline}
                for name, symbol in sorted(entries.items())]
     if root.modules:
         for export in exports:
             export["name"] = exported_member(root, images.header(root), export["name"])
             export["entryRanges"] = images.header(root).get("entryRanges",{}).get(export["name"],[])
     if args.action == "pack":
-        exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False, "entryRanges": []}
+        exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False,
+                    "entryRanges": [], "headerInline": False}
                    for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
     if not exports and args.action != "pack":
@@ -252,7 +258,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         if same_compiler and previous["input"] == reference:
             continue
         recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
-        # Another project may have rendered the same worker in this cache.
+        # Another target of this project may have rendered the same worker.
         if same_compiler and store.get("rendered-input", key) == recipe:
             continue
         obj.with_suffix(".input").write_text(recipe)
@@ -465,7 +471,7 @@ def targets(args, root):
 
 def compile_project(args, packages, binary, compiler, outputs):
     while True:
-        store = Store(args.cache)
+        store = Store(args.cache, packages[-1].path, binary)
         try:
             with tempfile.TemporaryDirectory(prefix="vive-package-") as tmp:
                 result, product = build(args, packages, store, Path(tmp), compiler, [str(binary), stamp(binary)])

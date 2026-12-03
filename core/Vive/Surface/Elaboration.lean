@@ -89,6 +89,30 @@ private def signatures (work : Array Work) : Solve Unit := do
       let result ← fresh (some f.result)
       modify fun q => {q with signatures := q.signatures.insert n ⟨args,result⟩}
 
+/-- Collect the effects and constraints appropriate to this source form. -/
+def Work.checkBody (w : Work) : Solve Unit := do
+  match w.function.body with
+  | .statements body =>
+    unless ← statements body true do atSite w.decl.name.toSite "S_RETURN" "function can finish without returning a value"
+  | .framed _ lines =>
+    for ln in lines do
+      for n in Source.Targets.names ln.words do
+        modify fun q => {q with calls := q.calls.insert n}
+  | .forwarding t _ =>
+    unless (← get).signatures.contains t.text do atSite t.toSite "S_FORWARD" s!"unknown forwarding target {t.text}"
+    modify fun q => {q with calls := q.calls.insert t.text}
+  | _ => pure ()
+
+/-- Start a fresh set of per-function observations while retaining the shared solver. -/
+def Work.generate (w : Work) (f : Signature) (result : Ty) : Solve Inferred := do
+  modify fun q => {q with path := w.path,heads := w.heads,locals := {},scope := {},exprs := {},bindings := {},origins := {},
+                          stored := {},synthetic := {},calls := {},inside := 0,result,task := false,
+                          functionName := w.decl.name.text}
+  for (name,v,_) in f.params do bind name v false true
+  w.checkBody
+  let q ← get
+  return ⟨w,q.exprs,q.bindings,q.origins,q.stored,q.synthetic,q.calls.toArray,q.task⟩
+
 def infer (w : Work) : Solve Inferred := do
   modify fun q => {q with path := w.path}
   let f := (← get).signatures.get! w.decl.name.text
@@ -107,23 +131,7 @@ def infer (w : Work) : Solve Inferred := do
       let ty ← known name.toSite v "unresolved private parameter contract; add an annotation"
       unless (← get).env.isScalar ty do
         atSite name.toSite "S_UNSUPPORTED" "inferred private results require scalar value parameters"
-  modify fun q => {q with path := w.path,heads := w.heads,locals := {},scope := {},exprs := {},bindings := {},origins := {},
-                          stored := {},synthetic := {},calls := {},inside := 0,result,task := false,
-                          functionName := w.decl.name.text}
-  for (name,v,_) in f.params do bind name v false true
-  match w.function.body with
-  | .statements body =>
-    unless ← statements body true do atSite w.decl.name.toSite "S_RETURN" "function can finish without returning a value"
-  | .framed _ lines =>
-    for ln in lines do
-      for n in Source.Targets.names ln.words do
-        modify fun q => {q with calls := q.calls.insert n}
-  | .forwarding t _ =>
-    unless (← get).signatures.contains t.text do atSite t.toSite "S_FORWARD" s!"unknown forwarding target {t.text}"
-    modify fun q => {q with calls := q.calls.insert t.text}
-  | _ => pure ()
-  let q ← get
-  return ⟨w,q.exprs,q.bindings,q.origins,q.stored,q.synthetic,q.calls.toArray,q.task⟩
+  w.generate f result
 
 def finish (row : Inferred) : Solve CheckedFunction := do
   let w := row.work

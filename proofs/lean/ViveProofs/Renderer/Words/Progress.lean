@@ -14,12 +14,12 @@ variable {graph : Checked} {root : String} {notes : Typing.Notes} {dst pc yes no
 variable {x y : Arg} {f : Formula} {held : Typing.Frame} {g : Typing.Env}
 
 theorem word_read (live : Aligned w addr store slots) (typed : WordArg w x)
-    (ready : ∀ i, x = .reg i → Present slots i) : ∃ v, readArg slots x = .ok v := by
+    (ready : ∀ i, x = .reg i → i < slots.size → Present slots i) : ∃ v, readArg slots x = .ok v := by
   cases x with
   | lit n => exact ⟨n,rfl⟩
   | reg i =>
     obtain ⟨_,found,ty⟩ := Option.map_eq_some'.mp typed
-    obtain ⟨n,ok,_⟩ := live.word found ty (ready _ rfl)
+    obtain ⟨n,ok,_⟩ := live.word found ty (ready _ rfl (live.bound found))
     exact ⟨n,ok⟩
 
 def ids : Arg → List Nat
@@ -48,12 +48,12 @@ theorem formula_reads (types : f.typed w) (reads : Typing.Reads g held (f.source
 
 private theorem retire_formula : Typing.retire g held (f.source dst) = held := by cases f <;> rfl
 
-private theorem supplies_formula (h : Supplied held slots) (inside : dst < slots.size) :
+private theorem supplies_formula (h : Supplied held slots) :
     Supplied (Typing.result g (Typing.retire g held (f.source dst)) (f.source dst) true)
       (slots.set! dst (some v)) := by
   cases f with
-  | word x => cases x <;> exact h.write inside
-  | binary op x y => cases x <;> cases y <;> exact h.write inside
+  | word x => cases x <;> exact h.write
+  | binary op x y => cases x <;> cases y <;> exact h.write
 
 private theorem cmp_supplied (h : Supplied held slots) (op : Cmp) (ok : Bool) :
     Supplied (Typing.result g (Typing.retire g held (.cmp op x y)) (.cmp op x y) ok) slots := by
@@ -72,7 +72,7 @@ theorem progress (typed : Typing.WellTyped graph root notes) (ready : Ready grap
     rw [retire_formula] at reads
     obtain ⟨n,ok⟩ := formula_reads types reads ready.supplied live
     refine ⟨.next ⟨q,yes,slots.set! dst (some (.word n))⟩ [] m,?_,
-      ready.next typed hit .success (supplies_formula ready.supplied (live.bound var))⟩
+      ready.next typed hit .success (supplies_formula ready.supplied)⟩
     rw [formula_advance hit,ok]
     rfl
   | @branch x y _ _ yes no op lhs rhs _ _ _ _ =>

@@ -3,6 +3,7 @@ import Vive.Core.Reference.Visibility.Cleanup
 import Vive.Core.Reference.Machine
 import Vive.Core.Reference.FrameOccupancy.Ready.Operands
 import Vive.Compiler.Correspondence.Homes
+import Vive.Compiler.Optimization.LoanValues
 
 /-! One-step validation for ordinary primitive instructions and jumps.
 The criterion is equality of the next PC, memory and visible slots. A
@@ -14,11 +15,15 @@ open Core Reference Visibility
 open Correspondence.Frame
 
 structure Point where
+  records : List Record
   shape : Thunk FrameOccupancy.Composition.Facts
   copies : Thunk Homes.Facts
+  loans : Thunk Loans.Facts
 
-def Holds (records : List Record) (facts : Point) (s : Slots) :=
-  (∃ args, FrameOccupancy.Composition.Matches records args facts.shape.get s) ∧ Homes.Holds facts.copies.get s
+structure Holds (facts : Point) (s : Slots) : Prop where
+  typed : ∃ args, FrameOccupancy.Composition.Matches facts.records args facts.shape.get s
+  words : Homes.Holds facts.copies.get s
+  places : Loans.Holds facts.loans.get s
 
 structure After where
   pc : Nat
@@ -60,9 +65,9 @@ the independently checked source facts. Both retain the cleanup invariant. -/
 structure Local (m : Mask) (shape : Point) (before after : Instr) : Prop where
   left : ordinary before
   right : ordinary after
-  step : ∀ {records s mem policy}, Holds records shape s → Clean m s →
+  step : ∀ {s mem policy}, Holds shape s → Clean m s →
     perform after policy (erase m s) mem = (perform before policy s mem).map (After.visible m)
-  clean : ∀ {records s mem policy post}, Holds records shape s → Clean m s →
+  clean : ∀ {s mem policy post}, Holds shape s → Clean m s →
     perform before policy s mem = .ok post → Clean m post.slots
 
 theorem Local.jump : Local m shape (.jump dst) (.jump dst) :=
@@ -71,11 +76,11 @@ theorem Local.jump : Local m shape (.jump dst) (.jump dst) :=
 theorem Local.same (ord : ordinary (.step op y n)) (safe : exposed m op) :
     Local m shape (.step op y n) (.step op y n) := by
   refine ⟨ord,ord,?_,?_⟩
-  · intro records s mem policy _ _
+  · intro s mem policy _ _
     dsimp only [perform,erase]
     rw [primitive safe]
     cases runOp policy s mem op <;> rfl
-  · intro records s mem policy post _ clean ran
+  · intro s mem policy post _ clean ran
     dsimp only [perform] at ran
     cases h : runOp policy s mem op <;> rw [h] at ran
     · contradiction
@@ -87,11 +92,11 @@ is a private position whose value has no destructor. -/
 theorem Local.omit (hidden : m d = false) (ready : FrameOccupancy.Composition.WordOperand shape.shape.get x) :
     Local m shape (.step (.set d x) y n) (.jump y) := by
   refine ⟨rfl,rfl,?_,?_⟩
-  · rintro records s mem policy ⟨⟨_,valid⟩,_⟩ clean
+  · rintro s mem policy ⟨⟨_,valid⟩,_,_⟩ clean
     obtain ⟨v,read⟩ := valid.word ready
     simp only [perform,runOp,read,bind,Except.bind,pure,Except.pure,Except.map,After.visible,erase_write hidden]
     rfl
-  · rintro records s mem policy post ⟨⟨_,valid⟩,_⟩ clean ran
+  · rintro s mem policy post ⟨⟨_,valid⟩,_,_⟩ clean ran
     obtain ⟨v,read⟩ := valid.word ready
     simp only [perform,runOp,read,bind,Except.bind,pure,Except.pure,Except.map] at ran
     cases ran

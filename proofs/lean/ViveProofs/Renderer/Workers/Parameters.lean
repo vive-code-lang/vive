@@ -7,6 +7,7 @@ import ViveProofs.Renderer.Workers
 namespace ViveProofs.Renderer.Workers
 open Vive.Core Native Reference
 open Vive.C.Scalar
+open ScalarC.Workers (binding localIndex?)
 
 private theorem names {x y : Variable} (h : x.place = y.place) : Variable.name x = Variable.name y := by
   unfold Variable.place at h
@@ -37,13 +38,40 @@ abbrev Indexed (w : Worker) := ∀ (i : Nat) v, w.vars[i]? = some v → w.addres
 theorem indexed (image : ScalarC.Image graph name symbol product) : Indexed image.definition.worker :=
   fun _ _ hit => index (parsed_unique image.definition.parsed) hit
 
-theorem Indexed.distinct (h : Indexed w) : Distinct w w.address := by
-  intro i j x y xi yj diff
-  rw [h _ _ xi, h _ _ yj]
-  exact diff
-
 private theorem param {w : Worker} {i : Nat} (hit : w.params[i]? = some v) : w.vars[i]? = some v := by
   rw [Worker.vars, List.getElem?_append_left (List.getElem?_eq_some_iff.mp hit).1, hit]
+
+theorem param_binding {w : Worker} {i : Nat} (hit : w.params[i]? = some v) : binding w i = some v := by
+  simp [binding,hit]
+
+private theorem in_params {w : Worker} (inside : i < w.params.length) : binding w i = w.params[i]? := by
+  simp [binding,inside]
+
+private theorem local_at {w : Worker} (outside : w.params.length ≤ i) (hit : binding w i = some v) :
+    v ∈ w.locals ∧ localIndex? v = some i := by
+  simp [binding,List.getElem?_eq_none outside] at hit
+  exact ⟨List.mem_of_find?_eq_some hit, by simpa using List.find?_some hit⟩
+
+private def logical (w : Worker) (k : Nat) (v : Variable) :=
+  if k < w.params.length then some k else localIndex? v
+
+private theorem physical {w : Worker} (hit : binding w i = some v) :
+    ∃ k : Nat, w.vars[k]? = some v ∧ logical w k v = some i := by
+  by_cases inside : i < w.params.length
+  · rw [in_params inside] at hit
+    exact ⟨i,param hit,by simp [logical,inside]⟩
+  obtain ⟨mem,id⟩ := local_at (by omega) hit
+  obtain ⟨k,found⟩ := List.mem_iff_getElem?.mp mem
+  exact ⟨k + w.params.length,by simp [Worker.vars,List.getElem?_append_right,found],by simp [logical,id]; omega⟩
+
+theorem Indexed.distinct (h : Indexed w) : Distinct w w.address := by
+  intro i j x y xi yj diff same
+  obtain ⟨k,left,xid⟩ := physical xi
+  obtain ⟨l,right,yid⟩ := physical yj
+  rw [h _ _ left, h _ _ right] at same
+  subst l
+  cases Option.some.inj (left.symm.trans right)
+  exact diff (Option.some.inj (xid.symm.trans yid))
 
 theorem Indexed.parameter {w : Worker} (h : Indexed w) {i : Nat} (hit : w.params[i]? = some v) :
     w.address v.place = i := h i _ (param hit)
@@ -66,22 +94,33 @@ theorem supplied_arg {i : Nat} (vacant : VacantLocals q count) (hit : (entrySlot
 theorem Aligned.enter {q : CheckedProc} (layout : ScalarC.Workers.Signature q w)
     (vacant : VacantLocals q q.decl.locals.length) (h : Indexed w) (bound : Arguments w args values) :
     Aligned w w.address (w.storage values) (entrySlots q args) := by
-  have locals := congrArg List.length layout.2
-  simp only [List.length_map] at locals
-  refine ⟨by simp [entry_vacant_locals vacant, Worker.vars, bound.arity, locals],?_⟩
-  intro i v found
-  refine ⟨values[i]?, by rw [Worker.storage, h _ _ found, found]; rfl, ?_⟩
-  intro u held
-  have passed := supplied_arg vacant held
-  have inside := (Array.getElem?_eq_some_iff.mp passed).1
-  rw [bound.arity] at inside
-  rw [Worker.vars, List.getElem?_append_left inside] at found
-  exact bound.bound _ _ _ found passed
+  constructor
+  · intro i v hit
+    simp only [entry_vacant_locals vacant,Array.size_append,Array.size_replicate,bound.arity]
+    by_cases inside : i < w.params.length
+    · omega
+    obtain ⟨mem,id⟩ := local_at (by omega) hit
+    have ok := layout.2 v mem
+    have args := congrArg List.length layout.1
+    simp only [List.length_map] at args
+    simp [id,Proc.slots,args] at ok
+    exact ok.2
+  · intro i v found
+    obtain ⟨k,var,_⟩ := physical found
+    refine ⟨values[k]?, by rw [Worker.storage, h _ _ var, var]; rfl, ?_⟩
+    intro u held
+    have passed := supplied_arg vacant held
+    have inside := (Array.getElem?_eq_some_iff.mp passed).1
+    rw [bound.arity] at inside
+    rw [in_params inside] at found
+    have same := (h _ _ var).symm.trans (h.parameter found)
+    rw [same]
+    exact bound.bound _ _ _ found passed
 
 theorem Aligned.readParam {w : Worker} {i : Nat} (live : Aligned w w.address store slots)
     (h : Indexed w) (found : w.params[i]? = some v) (slot : slots[i]? = some (some u)) :
     ∃ n, store i = some ⟨v.ty, some n, true⟩ ∧ v.ty.Fits n ∧ Payload v.ty u n := by
-  have value := live.read (param found) slot
+  have value := live.read (param_binding found) slot
   rwa [h.parameter found] at value
 
 end ViveProofs.Renderer.Workers

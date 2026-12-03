@@ -66,7 +66,7 @@ private def kernelOut (side : Side) : Frame := #[span,key,.word (.lit side.limit
 
 private def summary (k : Kernel q) (side : Side) :
     Summary (env (status := status)) p (entry env q (kernelArgs side)) m :=
-  ⟨true,kernelOut side,m,8*64+9,false,
+  ⟨true,kernelOut side,m,⟨8*64+9,0⟩,false,
     fun d => k.executes d.xs d.key side d.fit d.sorted (Nat.le_of_lt d.fit),
     by intro h; contradiction⟩
 
@@ -150,7 +150,7 @@ private def validate [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q :
     Option (Admitted p proc q status) :=
   (reader p status).check proc (args q) (output q (status == some true)) (q.exit (status == some true))
 
-private theorem Admitted.result (cert : Admitted p proc q status) (d : Sample status) (enough : cert.steps ≤ n) :
+private theorem Admitted.result (cert : Admitted p proc q status) (d : Sample status) (enough : cert.cost.fixed ≤ n) :
     Returns p d.policy n (Machine.frame proc (q.args d.xs d.key)) d.memory
       (q.exit (hit d.xs d.key)) (q.out d.xs d.key) d.memory := by
   have h := (cert.executes d).extend enough
@@ -164,7 +164,7 @@ def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Query) 
   let atEnd ← validate p proc q none
   let different ← validate p proc q (some false)
   let matched ← validate p proc q (some true)
-  return ⟨signature.down,max atEnd.steps (max different.steps matched.steps), by
+  return ⟨signature.down,max atEnd.cost.fixed (max different.cost.fixed matched.cost.fixed), by
     intro xs fit sorted key policy m
     cases h : probe xs key with
     | none => exact atEnd.result ⟨xs,key,fit,sorted,h,policy,m⟩ (by omega)

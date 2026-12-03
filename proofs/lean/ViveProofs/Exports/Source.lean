@@ -11,21 +11,13 @@ open Vive.Core Reference Native.ScalarC
 open Vive.C.Scalar
 open Vive.Compiler.Correspondence
 
-structure Certified (s : Surface.Selected input src catalog root) (r : Request) where
-  product : Vive.C.Export
-  emitted : r.emit input root = .ok product
-  call : PublicImage s.graph root product
-  typed : ∃ notes, Typing.WellTyped s.graph root notes
+abbrev Certified (s : Surface.Selected input src catalog root) (r : Request) :=
+  PublicCall s.graph root (r.emit input root)
 
 /-- Emit using the ordinary group exporter, inspect the complete definitions
     and obtain the selected worker's typing. -/
-def certify (s : Surface.Selected input src catalog root) (r : Request) : Result (Certified s r) := do
-  match ran : r.emit input root with
-  | .error why => .error why
-  | .ok product =>
-    let inspected ← inspectExport s.graph root product
-    let typed ← (Typing.certify s.graph root).mapError (·.reason)
-    return ⟨product, ran, inspected, typed.val, typed.property⟩
+def certify (s : Surface.Selected input src catalog root) (r : Request) : Result (Certified s r) :=
+  inspectCall s.graph root (r.emit input root)
 
 variable {s : Surface.Selected input src catalog root} (c : Certified s r)
 

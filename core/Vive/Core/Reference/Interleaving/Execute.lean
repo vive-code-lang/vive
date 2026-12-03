@@ -4,73 +4,103 @@ import Vive.Core.Reference.Interleaving.History
 namespace Vive.Core.Reference.Interleaving.Schedule
 open Scheduler (Activation World Task Outcome)
 
-private theorem extend (seen : run p cfg policy task w ticks = .ok (t,v))
-    (next : Scheduler.step p cfg policy tick v t = .ok (last,n)) :
-    run p cfg policy task w (ticks ++ [tick]) = .ok (last,n) := by
-  induction ticks generalizing task w with
-  | nil => cases seen; simp [run,next,bind,Except.bind]
-  | cons t rest ih =>
-    obtain ⟨⟨_,_⟩,step,go⟩ := Result.bind_ok seen
-    simpa [run,step,bind,Except.bind] using ih go
+@[simp] theorem idle : run p cfg policy (.returned stop held banks) w ticks = .ok (.returned stop held banks,w) := by
+  induction ticks with
+  | nil => rfl
+  | cons _ _ ih => exact ih
 
-private theorem loop {α : Type} {first last : α} {ticks : List Nat} {step : Nat → α → Result (ForInStep α)} (P : α → Prop)
-    (work : (forIn ticks first step : Result α) = .ok last) (start : P first)
-    (keep : ∀ i a b, P a → step i a = .ok b →
-      match b with | .done v => P v | .yield v => P v) : P last := by
-  induction ticks generalizing first with
-  | nil => cases work; exact start
+/-- The executable tests for completion at its last tick before
+    issuing its fuel diagnostic. -/
+def finish (fuel : Nat) : Task × World → Result Outcome
+  | (.returned stop held banks,w) => .ok (Scheduler.report stop held banks w)
+  | _ => .error s!"execution has not returned after {fuel} steps"
+
+/-- The complete executable result, including early exits, bank
+    receipts and errors, is obtained by visiting precisely the first
+    fuel ticks. Visits after a terminal result are idle. -/
+theorem execute_eq :
+    Scheduler.execute p root args grants cfg policy fuel memory =
+      (let initial := Scheduler.boot root args grants memory 17
+       run p cfg policy initial.1 initial.2 (List.range fuel) >>= finish fuel) := by
+  unfold Scheduler.execute
+  generalize Scheduler.boot _ _ _ _ _ = initial
+  obtain ⟨t,w⟩ := initial
+  dsimp only
+  have fresh : fuel ∉ List.range fuel := by simp
+  have len : ([:fuel+1] : Std.Range).size = fuel+1 := by simp [Std.Range.size]
+  rw [Std.Range.forIn_eq_forIn_range',len,← List.range_eq_range',List.range_succ]
+  generalize List.range fuel = ticks at *
+  induction ticks generalizing t w with
+  | nil =>
+    cases t <;> simp [run,finish,pure,Except.pure,bind,Except.bind,List.forIn_cons] <;> rfl
+  | cons tick rest ih =>
+    have different : tick ≠ fuel := fun eq => fresh (by simp [eq])
+    have avail : (tick == fuel) = false := by simp [different]
+    have after : fuel ∉ rest := fun h => fresh (.tail _ h)
+    rw [List.cons_append,List.forIn_cons,run]
+    cases t
+    case returned => simp [idle,finish,Scheduler.step,Scheduler.visit,pure,Except.pure,bind,Except.bind]
+    all_goals
+      simp only [avail,Bool.false_eq_true,↓reduceIte,pure_bind]
+      generalize Scheduler.step _ _ _ tick _ _ = moved
+      cases moved with
+      | error e => rfl
+      | ok pair => exact ih _ _ after
+
+theorem run_append : run p cfg policy t w (xs ++ ys) =
+    run p cfg policy t w xs >>= fun next => run p cfg policy next.1 next.2 ys := by
+  induction xs generalizing t w with
+  | nil => rfl
   | cons i rest ih =>
-    rw [List.forIn_cons] at work
-    obtain ⟨b,moved,next⟩ := Result.bind_ok work
-    have after := keep i _ _ start moved
-    cases b with
-    | done => cases next; exact after
-    | yield => exact ih next after
+    simp only [List.cons_append,run]
+    cases Scheduler.step p cfg policy i w t with
+    | error => rfl
+    | ok next => exact ih
 
-private abbrev State := MProd (Option Outcome) (MProd Task World)
+/-- The terminal worker and world at the exact requested budget
+    determine the whole public result. -/
+theorem executed_iff :
+    Scheduler.execute p root args grants cfg policy fuel memory = .ok out ↔
+      let initial := Scheduler.boot root args grants memory 17
+      ∃ stop held banks w, run p cfg policy initial.1 initial.2 (List.range fuel) = .ok (.returned stop held banks,w) ∧
+        out = Scheduler.report stop held banks w := by
+  rw [execute_eq]
+  dsimp only
+  constructor
+  · intro done
+    obtain ⟨⟨task,w⟩,ran,ended⟩ := Result.bind_ok done
+    cases task <;> cases ended
+    exact ⟨_,_,_,_,ran,rfl⟩
+  · rintro ⟨_,_,_,_,ran,rfl⟩
+    rw [ran]
+    rfl
 
-private def Observed (p : Checked) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy)
-    (start : Task) (initial : World) (s : State) : Prop :=
-  (∃ ticks, run p cfg policy start initial ticks = .ok (s.snd.fst,s.snd.snd)) ∧
-  (∀ out, s.fst = some out → ∃ banks, s.snd.fst = .returned out.stop out.held banks ∧
-    s.snd.snd.memory = out.memory ∧ s.snd.snd.protocols = out.protocols)
+/-- Each larger budget produces the same complete outcome. -/
+theorem execute_more (done : Scheduler.execute p root args grants cfg policy count memory = .ok out)
+    (more : count ≤ fuel) : Scheduler.execute p root args grants cfg policy fuel memory = .ok out := by
+  obtain ⟨stop,held,banks,w,ran,projected⟩ := executed_iff.mp done
+  refine executed_iff.mpr ⟨stop,held,banks,w,?_,projected⟩
+  have bound : fuel = count + (fuel-count) := by omega
+  rw [bound,List.range_add,run_append,ran]
+  exact idle
 
 /-- The executable runner observes a prefix of the same scheduler step.
     Its final bank receipt projection does not change the returned frame or memory. -/
+theorem executed_prefix (done : Scheduler.execute p root args grants cfg policy fuel memory = .ok out) :
+    let (banks,start) := Scheduler.privateBanks {protocols := grants.shared,memory}
+      (System.initial args.size).toArray root.decl.locals.length
+    ∃ count ≤ fuel, ∃ last w, run p cfg policy (.active {frame := Machine.frame root args,held := grants.initial 17,banks})
+      start (List.range count) = .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory ∧ w.protocols = out.protocols := by
+  obtain ⟨stop,held,banks,w,ran,rfl⟩ := executed_iff.mp done
+  exact ⟨fuel,Nat.le_refl fuel,banks,w,ran,rfl,rfl⟩
+
 theorem executed_state (done : Scheduler.execute p root args grants cfg policy fuel memory = .ok out) :
     let (banks,start) := Scheduler.privateBanks {protocols := grants.shared,memory}
       (System.initial args.size).toArray root.decl.locals.length
     ∃ ticks last w, run p cfg policy (.active {frame := Machine.frame root args,held := grants.initial 17,banks})
       start ticks = .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory ∧ w.protocols = out.protocols := by
-  unfold Scheduler.execute at done
-  generalize Scheduler.privateBanks _ _ _ = init at done ⊢
-  obtain ⟨banks,world⟩ := init
-  dsimp only at done ⊢
-  obtain ⟨⟨end?,task,final⟩,walk,receipt⟩ := Result.bind_ok done
-  cases end? <;> cases receipt
-  let start : Task := .active {frame := Machine.frame root args,held := grants.initial 17,banks}
-  have seen : Observed p cfg policy start world ⟨some out,task,final⟩ := by
-    rw [Std.Range.forIn_eq_forIn_range'] at walk
-    apply loop _ walk ⟨⟨[],rfl⟩,by simp⟩
-    intro tick ⟨_,current,w⟩ b ⟨⟨ticks,seen⟩,_⟩ ran
-    dsimp only at ran
-    split at ran
-    · cases ran
-      refine ⟨⟨_,seen⟩,?_⟩
-      intro saved eq; cases eq; exact ⟨_,rfl,rfl,rfl⟩
-    · simp only [pure,Except.pure,bind,Except.bind] at ran
-      split at ran
-      · cases ran; exact ⟨⟨_,seen⟩,by simp⟩
-      · cases action : Scheduler.step p cfg policy tick w current with
-        | error => simp [action] at ran
-        | ok next =>
-          obtain ⟨_,_⟩ := next
-          rw [action] at ran
-          cases ran
-          exact ⟨⟨_,extend seen action⟩,by simp⟩
-  obtain ⟨⟨ticks,ran⟩,observed⟩ := seen
-  obtain ⟨last,task,mem⟩ := observed out rfl
-  exact ⟨ticks,last,final,by rw [← task]; exact ran,mem⟩
+  obtain ⟨n,_,last,w,ran,same⟩ := executed_prefix done
+  exact ⟨List.range n,last,w,ran,same⟩
 
 theorem executed (done : Scheduler.execute p root args grants cfg policy fuel memory = .ok out) :
     let (banks,start) := Scheduler.privateBanks {protocols := grants.shared,memory}

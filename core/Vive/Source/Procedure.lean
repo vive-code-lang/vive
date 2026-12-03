@@ -11,28 +11,42 @@ structure ForeignBinding where
   callback : Option String
   effect : Option (Bool × String)
 
+namespace ForeignBinding
+
+def readMode (d : Declaration) : Except String (Core.ForeignMode × List String) :=
+  match d.words with
+  | "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: "noescape" :: ws => pure (Core.ForeignMode.threadSafeNoescape, ws)
+  | "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: ws => pure (.threadSafe, ws)
+  | "foreign" :: "trusted" :: "transfer" :: "nounwind" :: ws => pure (.transport, ws)
+  | "foreign" :: "trusted" :: "nounwind" :: "noescape" :: ws => pure (.noescape, ws)
+  | "foreign" :: "trusted" :: "nounwind" :: ws => pure (.localCall, ws)
+  | _ => d.header.problem "expected a trusted nounwind foreign contract"
+
+def readTarget (site : Line) (abi symbol : String) : Except String Core.NativeLeaf :=
+  match abi with
+  | "c" => pure (Core.NativeLeaf.external symbol)
+  | "vtable" => pure (.indirect symbol)
+  | _ => site.problem "expected c SYMBOL or vtable MEMBER"
+
+def readCallback : List String → Option String × List String
+  | "via" :: target :: rest => (some target,rest)
+  | rest => (none,rest)
+
+def readEffect : List String → Option (Bool × String) × List String
+  | "effect" :: spec :: rest => (some (false,spec),rest)
+  | "nowait" :: spec :: rest => (some (true,spec),rest)
+  | rest => (none,rest)
+
+end ForeignBinding
+
 /-- Bind the C symbol to the procedure frame used by ordinary callers. -/
 def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding := do
-  let (mode, words) ← match d.words with
-    | "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: "noescape" :: ws => pure (Core.ForeignMode.threadSafeNoescape, ws)
-    | "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: ws => pure (.threadSafe, ws)
-    | "foreign" :: "trusted" :: "transfer" :: "nounwind" :: ws => pure (.transport, ws)
-    | "foreign" :: "trusted" :: "nounwind" :: "noescape" :: ws => pure (.noescape, ws)
-    | "foreign" :: "trusted" :: "nounwind" :: ws => pure (.localCall, ws)
-    | _ => d.header.problem "expected a trusted nounwind foreign contract"
+  let (mode, words) ← ForeignBinding.readMode d
   let "proc" :: name :: abi :: symbol :: sig := words |
     d.header.problem "expected proc NAME c SYMBOL followed by a frame signature"
-  let target ← match abi with
-    | "c" => pure (Core.NativeLeaf.external symbol)
-    | "vtable" => pure (.indirect symbol)
-    | _ => d.header.problem "expected c SYMBOL or vtable MEMBER"
-  let (callback,sig) := match sig with
-    | "via" :: target :: rest => (some target,rest)
-    | rest => (none,rest)
-  let (effect,sig) := match sig with
-    | "effect" :: spec :: rest => (some (false,spec),rest)
-    | "nowait" :: spec :: rest => (some (true,spec),rest)
-    | rest => (none,rest)
+  let target ← ForeignBinding.readTarget d.header abi symbol
+  let (callback,sig) := ForeignBinding.readCallback sig
+  let (effect,sig) := ForeignBinding.readEffect sig
   let procedure ← match d.procedure with
     | some p => pure p
     | none => do

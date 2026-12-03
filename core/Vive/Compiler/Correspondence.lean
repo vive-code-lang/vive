@@ -227,10 +227,16 @@ private def schedule {v : Selection.Validation src linked graph named root}
   let assumptions := ["Source expansion and selection as in sourceProgram. Common inputs, grants, run options and policy",
     "Matching launch decisions and replies from corresponding native leaves, including waits",
     "Observations erase program counters and fault messages"]
-  let replay := proved ["Scheduling.stock_equivalent","Scheduling.hosted_equivalent","Scheduling.recording_stock","Scheduling.recording_driven"]
+  let replay := proved ["Scheduling.stock_equivalent","Scheduling.hosted_equivalent","Scheduling.recording_stock","Scheduling.recording_driven",
+    "Scheduling.stock_diverges","Scheduling.hosted_diverges","Scheduling.stock_total","Scheduling.hosted_total",
+    "Scheduling.execute_replay","Scheduling.callable_replay","Scheduling.callable_total"]
     ["Every finite Reference schedule in either graph has a schedule in the other with the same actions, worker paths and intermediate states",
      "A tick can be repeated or omitted for unconditional jumps. The ticks of all other actions agree, including waits, cancellation polls and joins",
-     "The trace preserves memory, leases, grant and bank state, pending workers, provider state and the first failed visit"]
+     "The trace preserves memory, leases, grant and bank state, pending workers, provider state and the first failed visit",
+     "One graph admits an infinite schedule of live visits exactly when the other does, including repeated provider waits",
+     "For any postcondition on the terminal outcome, held grants, banks, world and host state, the two graphs agree on whether every schedule terminates successfully with that postcondition",
+     "The selected built-in runner has the same public result as a replay of the source workers, including released-bank receipts",
+     "When a callable entry uses the scheduler and passes admission, a total source contract ensures its result at every sufficient execution budget"]
     assumptions
   let (clock,actions) := match Scheduling.certify cert.meaning graph root with
     | .ok _ =>

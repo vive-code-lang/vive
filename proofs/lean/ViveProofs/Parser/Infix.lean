@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.State
+import ViveProofs.Parser.Priority
 
 /-! S-EXPR-001. In a binary expression, each child binds more tightly
     than its parent. The left child may have the same power at a
@@ -27,14 +28,16 @@ theorem Operand.span (h : Operand s e t) : Span s t := by
 
 /-- Binary ASTs whose children obey the precedence and grouping rule.
     Each operator is the located token between its two operands. -/
-inductive Form (term : Cursor → Expr → Cursor → Prop) : Cursor → Nat → Expr → Cursor → Prop
-  | term (read : term s e t) : Form term s 12 e t
-  | binary (left : Form term s l a mid) (right : Form term (advance mid) r b t)
+inductive Grouping (rank : Cursor → Nat) (term : Cursor → Expr → Cursor → Prop) : Cursor → Nat → Expr → Cursor → Prop
+  | term (read : term s e t) : Grouping rank term s 12 e t
+  | binary (left : Grouping rank term s l a mid) (right : Grouping rank term (advance mid) r b t)
       (op : 0 < rank mid) (lhs : rank mid ≤ l) (rhs : rank mid < r)
       (strict : comparison (rank mid) → rank mid < l) :
-      Form term s (rank mid) (.binary (token mid) a b) t
+      Grouping rank term s (rank mid) (.binary (token mid) a b) t
 
-theorem Form.span (f : Form Operand s l e t) : Span s t := by
+abbrev Form := Grouping rank
+
+theorem Grouping.span (f : Grouping level Operand s l e t) : Span s t := by
   induction f with
   | term h => exact h.span
   | binary _ _ _ _ _ _ left right => exact (left.trans .advance).trans right
@@ -178,5 +181,53 @@ theorem parse_iff (ordinary : s.logicalFrame = false) :
     exact ⟨p, tree, by omega⟩
   · rintro ⟨p, tree, end_⟩
     exact ⟨p, tree, by cases tree <;> omega, by omega⟩
+
+/-- In a tree of actual operands all operator sites are in the same
+    token buffer. Substituting its pointwise precedence leaves the
+    entire grouping unchanged. -/
+private theorem Grouping.levels (f : Grouping x Operand s l e t)
+    (eq : ∀ c : Cursor, c.tokens = s.tokens → x c = y c) :
+    Grouping y Operand s l e t := by
+  induction f with
+  | term h => exact .term h
+  | @binary s l a mid r b t left right op lhs rhs strict ihLeft ihRight =>
+    have cut := left.span.tokens
+    have same := eq mid cut
+    rw [same] at op lhs rhs strict ⊢
+    exact .binary (ihLeft eq) (ihRight fun c h => eq c (h.trans cut)) op lhs rhs strict
+
+def level (s : Cursor) := priority (token s).text
+
+private theorem level_eq (h : Ranked s.tokens) : rank s = level s := h.at
+
+theorem grouping_iff (h : Ranked s.tokens) :
+    Form Operand s l e t ↔ Grouping level Operand s l e t := by
+  have eq : ∀ c : Cursor, c.tokens = s.tokens → rank c = level c := by
+    intro c same
+    exact level_eq (same.symm ▸ h)
+  exact ⟨fun f => f.levels eq, fun f => f.levels fun c m => (eq c m).symm⟩
+
+/-- The lexical operator spelling, with the levels from S-EXPR-001,
+    determines the whole AST and the stopping boundary. -/
+theorem ranked_iff (h : Ranked s.tokens) (ordinary : s.logicalFrame = false)
+    (positive : 0 < m) (upper : m ≤ 12) :
+    Reads (expression m) s e t ↔
+      ∃ p, Grouping level Operand s p e t ∧ m ≤ p ∧ level t < m := by
+  rw [expression_iff ordinary positive upper]
+  constructor
+  · rintro ⟨p, tree, lower, boundary⟩
+    have same := level_eq (s := t) (tree.span.tokens.symm ▸ h)
+    exact ⟨p, (grouping_iff h).mp tree, lower, same ▸ boundary⟩
+  · rintro ⟨p, tree, lower, boundary⟩
+    have same := level_eq (s := t) (tree.span.tokens.symm ▸ h)
+    exact ⟨p, (grouping_iff h).mpr tree, lower, same.symm ▸ boundary⟩
+
+/-- Exact precedence over every token stream returned by the value lexer,
+    including subexpressions starting at an offset inside a declaration. -/
+theorem lexed_iff (lexed : lex path text line = .ok s.tokens) (ordinary : s.logicalFrame = false)
+    (positive : 0 < m) (upper : m ≤ 12) :
+    Reads (expression m) s e t ↔
+      ∃ p, Grouping level Operand s p e t ∧ m ≤ p ∧ level t < m :=
+  ranked_iff (lex_ranked lexed) ordinary positive upper
 
 end ViveProofs.Parser.Infix

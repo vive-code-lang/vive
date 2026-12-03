@@ -76,9 +76,10 @@ def environment (p : Checked) : Std.HashMap String Nat := Id.run do
       if BankEffects.needsBank arity true true op then mask := mask ||| 1
       else match op with
         | .bank _ | .choice | .protocol _ => mask := mask ||| 8
+        -- Bit 1 requires a deterministic FP environment. Ambient leaves
+        -- observe the caller's controls and retain their own origin grants.
         | .scalar _ scalar => if scalar.arithmetic then mask := mask ||| 2
         | _ => pure ()
-    if q.decl.nativeLeaf matches some (.ambient _) then mask := mask ||| 2
     flags := flags.insert q.decl.name mask
     if mask != 0 then pending := q.decl.name :: pending
     for n in calls q do callers := callers.alter n fun xs => some (q.decl.name :: xs.getD [])

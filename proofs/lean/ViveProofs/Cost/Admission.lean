@@ -1,0 +1,190 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.FlowTrace
+import ViveProofs.Cost.Predecessors
+
+/-! Upper bounds on the actual source admission traversal, in the
+    modes that retain all input states or only potential joins. -/
+namespace ViveProofs.Cost.Admission
+
+open Vive.Core
+open Vive.Core.Check (Live frameRank)
+open Vive.Core.Check.Flow
+open Vive.Analysis.Worklist (Run)
+open Memoization (Graph)
+
+variable {α : Type}
+
+/-- Activation plus the frame's possible changes. -/
+def height (slots : Nat) := slots * (slots + 3) + 1
+
+private def score (slots : Nat) (rows : Array (Option Live)) (pc : Nat) :=
+  ((rows[pc]?).join).elim (height slots) (frameRank slots)
+
+private def fits (c : Config) (rows : Array (Option Live)) :=
+  rows.size = c.code.size ∧ ∀ (i : Nat) live, rows[i]? = some (some live) → live.size = c.slots.size
+
+private def model (c : Config) (site : Nat → Prop) : Graph Edge (Tables α) where
+  size := c.code.size
+  targets := targets c.code
+  pc := Prod.fst
+  keeps := retains c
+  rank rows := score c.slots.size rows.1
+  height := height c.slots.size
+  valid x := site x.1 ∧ x.2.live.size = c.slots.size
+  state rows := fits c rows.1
+
+private theorem sparse (c : Config) (h : c.predecessors = predecessors c.code) (site) :
+    (model (α := α) c site).Sparse := by
+  intro i hi keep
+  change retains c i = false at keep
+  change Memoization.Graph.seed i + parents c.code i ≤ 1
+  have bound := predecessor_bound c.code i hi
+  simp [retains,h] at keep
+  omega
+
+/-- An invariant covering the entry and all feasible successors.
+    Unreachable instructions need no evidence. -/
+structure Covered (c : Config) (site : Nat → Prop) : Prop where
+  initial : site 0
+  bound : ∀ i, site i → i < c.code.size
+  edge : ∀ i, site i → ∀ j ∈ enabled c i c.code[i]!, site j
+
+private theorem received {c : Config} {rows : Array (Option Live)} {pc : Nat} (ok : fits c rows)
+    (hi : pc < rows.size) (incoming : input.live.size = c.slots.size)
+    (take : enter c pc rows[pc]! input = .ok (some got)) :
+    got.live.size = c.slots.size ∧ frameRank c.slots.size got.live < score c.slots.size rows pc := by
+  simp only [score,getElem?_pos rows pc hi,Option.join]
+  rcases entered take with ⟨missing,rfl⟩ | ⟨s,prior,hit⟩
+  · rw [getElem!_pos rows pc hi] at missing
+    rw [missing]
+    have bound := Check.frameRank_bound c.slots.size got.live
+    rw [incoming] at bound
+    exact ⟨incoming,Nat.lt_succ_of_le bound⟩
+  · rw [getElem!_pos rows pc hi] at prior
+    rw [prior]
+    exact Check.joinLive_strict (ok.2 pc s (by simp [hi,prior])) hit
+
+private def store (c : Config) (rows : Array (Option Live)) (pc : Nat) (input : Live) :=
+  if retains c pc then rows.set! pc (some input) else rows
+
+private theorem fits_store (c : Config) (rows : Array (Option Live)) (pc : Nat) (s : Live)
+    (old : fits c rows) (size : s.size = c.slots.size) : fits c (store c rows pc s) := by
+  unfold store
+  split
+  · refine ⟨by simpa [Array.set!] using old.1,?_⟩
+    intro i live hit
+    by_cases same : pc = i
+    · subst i
+      have hi := (Array.getElem?_eq_some_iff.mp hit).1
+      simp [Array.set!] at hi
+      simp [Array.set!,hi] at hit
+      exact hit ▸ size
+    · exact old.2 i live (by simpa [Array.set!,Array.getElem?_setIfInBounds,same] using hit)
+  · exact old
+
+private theorem score_store (c : Config) (rows : Array (Option Live)) (pc : Nat) (s : Live)
+    (keep : retains c pc) (hi : pc < rows.size) :
+    score c.slots.size (store c rows pc s) pc = frameRank c.slots.size s := by
+  simp [score,store,keep,Array.set!,hi]
+
+private theorem score_other (c : Config) (rows : Array (Option Live)) (pc : Nat) (s : Live)
+    (ne : j ≠ pc) : score c.slots.size (store c rows pc s) j = score c.slots.size rows j := by
+  unfold store
+  split
+  · simp [score,Array.set!,Array.getElem?_setIfInBounds,Ne.symm ne]
+  · rfl
+
+private theorem dispatch (c : Config) (summary : Summary α)
+    (allow : ∀ pc op, c.possible pc op → op.canTakeFailure)
+    (graph : Covered c site) :
+    (model c site).Conforms (visit c summary) := by
+  rintro ⟨pc,input⟩ tail ⟨rows,snap⟩ todo final ⟨here,known,valid⟩ state ok
+  change pc < c.code.size at here
+  change fits c rows at state
+  have hi : pc < rows.size := state.1.symm ▸ here
+  rcases (visit_iff ..).mp ok with ⟨_,rfl,rfl⟩ | ⟨got,joined,sent,rfl⟩
+  · exact .inl ⟨rfl,rfl⟩
+  obtain ⟨length,strict⟩ := received state hi valid joined
+  obtain ⟨ys,sends,rfl⟩ := emitted sent
+  have targets := sends.targets (allow pc)
+  right
+  refine ⟨ys,rfl, fits_store c rows pc got.live state length, ?_,targets,?_,?_⟩
+  · intro x hx
+    have dst := graph.edge pc known x.1 (sends.enabled ▸ List.mem_map_of_mem hx)
+    exact ⟨graph.bound x.1 dst, dst, sends.width ((promote_width ..).trans length) x hx⟩
+  · intro keeps
+    change retains c pc = true at keeps
+    change score _ (store c rows pc got.live) pc < score _ rows pc
+    rwa [score_store _ _ _ _ keeps hi]
+  · intro j ne
+    exact Nat.le_of_eq (score_other c rows pc got.live ne)
+
+def total (code : Array Instr) := Worklist.weight (fun pc => (targets code pc).length) (List.range code.size)
+def growth (code : Array Instr) := Worklist.weight (fun pc => (targets code pc).length - 1) (List.range code.size)
+
+private theorem fanout (ins : Instr) : ins.successors.length ≤ 2 := by
+  cases ins <;> simp [Instr.successors,Instr.edges]
+  split <;> simp
+
+theorem size_bounds (code : Array Instr) : total code ≤ code.size * 2 ∧ growth code ≤ code.size := by
+  have a (i) (_ : i ∈ List.range code.size) : (targets code i).length ≤ 2 := by
+    simpa [targets] using fanout code[i]!
+  have b (i) (h : i ∈ List.range code.size) : (targets code i).length - 1 ≤ 1 := by
+    have := a i h
+    omega
+  exact ⟨by simpa [total] using Worklist.weight_le _ _ a,by simpa [growth] using Worklist.weight_le _ _ b⟩
+
+/-- The visit detecting a failure belongs to the history. The maximum
+    pending length includes the current input. -/
+def Measured (c : Config) (summary : Summary α) (entry : Live) (out : Result (Tables α)) :=
+  ∃ history, Run (visit c summary) [initial c entry] (empty c.code.size) history out ∧
+    history.length ≤ 1 + height c.slots.size * total c.code ∧
+    ∀ f ∈ history, f.rest.length + 1 ≤ 1 + height c.slots.size * growth c.code
+
+private theorem configured (c : Config) (summary : Summary α) (entry : Live)
+    (size : entry.size = c.slots.size) (known : c.predecessors = predecessors c.code)
+    (allow : ∀ pc op, c.possible pc op → op.canTakeFailure)
+    (graph : Covered c site) :
+    Measured c summary entry (Vive.Analysis.Worklist.run [initial c entry] (empty c.code.size) (visit c summary)) := by
+  apply Memoization.bounded (g := model c site) (sparse c known site) (by simp [model,height])
+    (dispatch c summary allow graph)
+  · rfl
+  · exact ⟨graph.bound 0 graph.initial, graph.initial, size⟩
+  · simp [model,fits,empty,Array.getElem?_replicate]
+  · intro i _
+    simp [model,score,empty,Array.getElem?_replicate]
+    split <;> simp
+
+variable (p : Program) (d : Proc) (code : Array Instr) (quiet : Std.HashSet String)
+  (plan : CallFrame.Plan) (summary : Summary α) (materialize : Bool)
+
+/-- Either entry construction returns the reader's diagnostic or the
+    actual traversal produces its result with the stated bounds. -/
+def Accounted :=
+  let out := walkStates p d code quiet plan summary materialize
+  match d.slots.toArray.mapM (Check.entrySlot d) with
+  | .error e => out = Except.error e
+  | .ok entry => Measured (setup p d code d.slots.toArray quiet plan materialize) summary entry out
+
+theorem walked (graph : Covered (setup p d code d.slots.toArray quiet plan materialize) site) :
+    Accounted p d code quiet plan summary materialize := by
+  unfold Accounted walkStates
+  cases ok : d.slots.toArray.mapM (Check.entrySlot d) with
+  | error e => simp only [ok,bind,Except.bind]
+  | ok x =>
+    simp only [ok,bind,Except.bind]
+    apply configured _ _ _ _ rfl (fun _ _ h => setup_possible h) graph
+    simpa [setup] using entry_width d ok
+
+/-- Static coverage suffices for either storage policy, without a
+    typing derivation or assumptions about the visitor's result. -/
+theorem resolved (nonempty : 0 < code.size)
+    (targets : ∀ pc < code.size, ∀ k ∈ code[pc]!.successors, k < code.size) :
+    Accounted p d code quiet plan summary materialize := by
+  apply walked (site := (· < code.size))
+  refine ⟨nonempty, fun _ h => h, ?_⟩
+  intro i h j member
+  exact targets i h j (List.mem_reverse.mp
+    ((enabled_targets _ i _ (fun _ ok => setup_possible ok)).subset member))
+
+end ViveProofs.Cost.Admission

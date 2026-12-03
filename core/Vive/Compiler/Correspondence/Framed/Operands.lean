@@ -54,6 +54,10 @@ def typeFor : Expr → Read String
       let right ← typeFor b
       if ← fixed right then return right
     return "word"
+  | .call t _ => do
+    let target := resolveTarget (← read) t.text
+    if (← fixed target) && !(← read).calls.contains target then return target
+    return "word"
   | _ => pure "word"
 
 def put (site : Site) (target : Option String) (value : String) : Read String := do
@@ -119,6 +123,25 @@ def carrier (root : String) : Read String := do
   | some "bytes" | some "mutbytes" => return "bytes"
   | _ => throw s!"unsupported carrier at '{root}'"
 
+/-- A zero selector chooses little-endian byte order. Each arm issues
+    one read or write, using operands captured before the split. -/
+def packed (site : Site) (receiver selector : String)
+    (access : String → String → Read Unit) : Read Unit := do
+  let [base, width] := receiver.splitOn "." | throw "expected a view and packed width"
+  let root ← name base
+  let le := width ++ "le"
+  let be := width ++ "be"
+  if let some n := selector.toNat? then
+    return ← access root (if n == 0 then le else be)
+  let big ← label
+  let end_ ← label
+  effect site "eq" [selector, "0"] (.otherwise big)
+  access root le
+  goto site end_
+  mark site big
+  access root be
+  mark site end_
+
 def load (site : Site) (base : Expr) (index : Read String) (target : Option String) : Read String := do
   let (root, fields) ← address base
   let dst ← result target
@@ -159,6 +182,13 @@ def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRe
       effect e.site (if ty == "word" then "set" else "dup") [saved, src]
       return {place := src, saved, start}
   return {place := src, saved := src, start}
+
+def holdBefore (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
+  if let .unary t moved := rhs then
+    if t.text == "move" then
+      let (root, _) ← address moved
+      return ← hold e src ((src.splitOn ".").head? == some root)
+  hold e src (mayWrite rhs)
 
 def consumes (xs : List Surface.Frame.ScalarRead) : Read Unit := do
   let stop := (← get).program.commands.size

@@ -17,8 +17,7 @@ structure Entry (s : Supplied.Snapshot) (root : String) where
   origin : proc.decl.origin = translation.input.root
   serial : translation.selected.graph.procs.any Capabilities.usesSchedule = false
 
-def entry (s : Supplied.Snapshot) (root : String) : Result (Entry s root) := do
-  let t ← Supplied.certify s root
+def Entry.ofSelection (t : Supplied.Translation s root) : Result (Entry s root) := do
   let graph := t.selected.graph
   match retained : t.catalog root with
   | .ok (some (.value source)) =>
@@ -32,6 +31,9 @@ def entry (s : Supplied.Snapshot) (root : String) : Result (Entry s root) := do
       else throw s!"'{root}' requires scheduled execution"
   | .error e => throw e
   | _ => throw s!"'{root}' has no retained Surface value definition"
+
+def entry (s : Supplied.Snapshot) (root : String) : Result (Entry s root) := do
+  Entry.ofSelection (← Supplied.certify s root)
 
 abbrev Entry.graph (e : Entry s root) := e.translation.selected.graph
 abbrev Entry.meaning (e : Entry s root) := e.translation.selected.whole.meaning
