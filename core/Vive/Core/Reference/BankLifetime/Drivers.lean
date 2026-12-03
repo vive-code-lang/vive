@@ -39,17 +39,16 @@ private theorem reply (plan : Inspected p rule P World.nextBank (Scheduler.activ
     exact ⟨.live (ready.here rfl ((ready.code.edges site).1.within _) rfl rfl rfl),
       (Table.Flow.frame args.evolution).left _⟩
 
-theorem selectWhen (plan : ∀ policy, Inspected p rule P World.nextBank (Scheduler.active p cfg policy)) (ok : Compatible p driver) :
-    Inspected p rule P (fun h : World × σ => h.1.nextBank) (Interleaving.Hosted.select driver p cfg policy launch) := by
-  rintro need a ⟨w,host⟩ t ⟨z,after⟩ here ran post
+theorem activity_of_select (ran : Interleaving.Hosted.select driver p cfg policy launch a (w,host) = .ok (t,z,after)) :
+    ∃ used, Activity driver p cfg used a w host t z after := by
   have ordinary (ran : Interleaving.Hosted.advance driver p cfg policy a (w,host) = .ok (t,z,after)) :
-      Admitted p need t rule ∧ Transition (.active a) w t z := by
+      ∃ used, Activity driver p cfg used a w host t z after := by
     unfold Interleaving.Hosted.advance Except.map at ran
     split at ran <;> try contradiction
     rename_i val _
     have event := val.property
     rw [Except.ok.inj ran] at event
-    exact reply (plan policy) here ok event post
+    exact ⟨policy,event⟩
   unfold Interleaving.Hosted.select at ran
   split at ran
   · split at ran
@@ -58,9 +57,15 @@ theorem selectWhen (plan : ∀ policy, Inspected p rule P World.nextBank (Schedu
       rename_i pair took
       obtain ⟨_,_⟩ := pair
       cases ran
-      exact plan _ here took post
+      exact ⟨_,.ordinary took⟩
     · exact ordinary ran
   · exact ordinary ran
+
+theorem selectWhen (plan : ∀ policy, Inspected p rule P World.nextBank (Scheduler.active p cfg policy)) (ok : Compatible p driver) :
+    Inspected p rule P (fun h : World × σ => h.1.nextBank) (Interleaving.Hosted.select driver p cfg policy launch) := by
+  rintro need a ⟨w,host⟩ t ⟨z,after⟩ here ran post
+  obtain ⟨used,move⟩ := activity_of_select ran
+  exact reply (plan used) here ok move post
 
 private theorem chosen (plan : Covered p) (ok : Compatible p driver) :
     Handles p (fun h : World × σ => h.1.nextBank) (Interleaving.Hosted.select driver p cfg policy launch) := by

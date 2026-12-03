@@ -14,9 +14,9 @@ def rule (p : Checked) : Classifier := fun q op => defaultRule q op || onlyValue
 
 abbrev Plan (p : Checked) (name : String) := Certificate p name (rule p)
 
-private def shaped (p : Checked) (a : Activation) := Stored p a.frame.proc a.frame.slots
+def shaped (p : Checked) (a : Activation) := Stored p a.frame.proc a.frame.slots
 
-private theorem visit (h : Visits src p names policy f args t) : Each (shaped p) t := by
+theorem visit (h : Visits src p names policy f args t) : Each (shaped p) t := by
   induction h with
   | done => trivial
   | active current =>
@@ -34,11 +34,11 @@ private theorem permits (plan : Covered p (rule p)) :
     rw [active.size]; exact raw
   · exact step_targets typed site ran (fun _ eq => by cases eq; exact types)
 
-private def Available (p : Checked) (driver : Driver σ) (cfg : Runtime.Service.RunOptions)
+def Available (p : Checked) (driver : Driver σ) (cfg : Runtime.Service.RunOptions)
     (policy : RunPolicy) (admit : Nat → Activation → Bool) (t : Task) (w : World) (host : σ) :=
   ∀ {ticks u z next}, run driver p cfg policy t (w,host) ticks admit = .ok (u,z,next) → Each (shaped p) u
 
-private theorem after (prior : Available p driver cfg policy admit t w host)
+theorem after (prior : Available p driver cfg policy admit t w host)
     (selected : Interleaving.Hosted.step driver p cfg policy tick (w,host) t (admit tick) = .ok (u,z,next)) :
     Available p driver cfg policy admit u z next := by
   intro ticks _ _ _ ran
@@ -59,23 +59,31 @@ private theorem initial (plan : Plan p name) (found : p.findProc? name = some q)
   cases Option.some.inj (found.symm.trans plan.found)
   exact plan.initial size
 
-theorem ordinary (plan : Plan p name) (scope : Interleaving.Hosted.Certificate src p name)
-    (typed : Inputs p.records scope.proc.decl args) (replies : Respondent p scope.frame.names driver)
-    (ok : Compatible p driver) :
-    Recorded p args driver cfg policy admit (boot scope.proc args m).1 (boot scope.proc args m).2 host := by
-  refine ⟨initial plan scope.resolved typed.arity,ok,?_⟩
+theorem Available.ordinary (scope : Interleaving.Hosted.Certificate src p name)
+    (typed : Inputs p.records scope.proc.decl args) (replies : Respondent p scope.frame.names driver) :
+    Available p driver cfg policy admit (boot scope.proc args m).1 (boot scope.proc args m).2 host := by
   intro _ _ _ _ ran
   exact visit ((Interleaving.Hosted.prefixes (c := scope) typed replies ran).1.visits scope.control)
 
-theorem unwind (plan : Plan p name) (scope : Interleaving.Hosted.Unwind src p name)
-    (typed : Inputs p.records scope.proc.decl args) (replies : Respondent p scope.frame.names driver)
-    (ok : Compatible p driver) :
-    Recorded p args driver cfg policy admit (boot scope.proc args m).1 (boot scope.proc args m).2 host := by
-  refine ⟨initial plan scope.resolved typed.arity,ok,?_⟩
+theorem Available.unwind (scope : Interleaving.Hosted.Unwind src p name)
+    (typed : Inputs p.records scope.proc.decl args) (replies : Respondent p scope.frame.names driver) :
+    Available p driver cfg policy admit (boot scope.proc args m).1 (boot scope.proc args m).2 host := by
   intro _ _ _ _ ran
   rcases (scope.prefixes typed replies ran).outcome with ⟨here,_⟩ | ⟨_,_,_,_,done⟩
   · exact visit (here.visits scope.control)
   · cases done; trivial
+
+theorem ordinary (plan : Plan p name) (scope : Interleaving.Hosted.Certificate src p name)
+    (typed : Inputs p.records scope.proc.decl args) (replies : Respondent p scope.frame.names driver)
+    (ok : Compatible p driver) :
+    Recorded p args driver cfg policy admit (boot scope.proc args m).1 (boot scope.proc args m).2 host :=
+  ⟨initial plan scope.resolved typed.arity,ok,Available.ordinary scope typed replies⟩
+
+theorem unwind (plan : Plan p name) (scope : Interleaving.Hosted.Unwind src p name)
+    (typed : Inputs p.records scope.proc.decl args) (replies : Respondent p scope.frame.names driver)
+    (ok : Compatible p driver) :
+    Recorded p args driver cfg policy admit (boot scope.proc args m).1 (boot scope.proc args m).2 host :=
+  ⟨initial plan scope.resolved typed.arity,ok,Available.unwind scope typed replies⟩
 
 theorem Recorded.schedule (h : Recorded p args driver cfg policy admit t w host)
     (ran : run driver p cfg policy t (w,host) ticks admit = .ok (u,z,next)) :
