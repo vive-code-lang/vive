@@ -105,19 +105,22 @@ structure Interaction (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : 
 private def launchMode (allowed : Bool) : Option Row := if allowed then some [] else none
 
 private def launch (g n : String) (w : Worker) (pc : Nat) (s : State) (tasks : w.imports.tasks)
-    (site : w.proc.code[pc]? = some (.step .joinStart yes no)) : Interaction w pc s (.launch g n) [] := by
+    (site : w.proc.code[pc]? = some (.step (w.imports.denials.gate g n) yes no)) : Interaction w pc s (.launch g n) [] := by
   let choices := [none,some ([] : Row)]
   let next := fun mode : Option Row => Node.here (if mode.isSome then yes else no) (s.reply [] [] mode)
   refine ⟨choices,next,?_⟩
   intro σ α oracle k meaning p policy calls v slots world post cost a valid cont
-  let mode := launchMode policy.admitParallel
-  let answer := Task.answer policy.admitParallel
+  let grant := w.imports.denials.allow policy g n
+  let mode := launchMode grant
+  let answer := Task.answer grant
   let dest := (next mode).site
-  have fit : fitsReply mode answer := by cases h : policy.admitParallel <;> simp [mode,launchMode,answer,Task.answer,h,fitsReply,Row.holds]
-  have mem : mode ∈ choices := by cases h : policy.admitParallel <;> simp [choices,mode,launchMode,h]
+  have fit : fitsReply mode answer := by cases h : grant <;> simp [mode,launchMode,answer,Task.answer,h,fitsReply,Row.holds]
+  have mem : mode ∈ choices := by cases h : grant <;> simp [choices,mode,launchMode,h]
   have h : Machine.advance p policy ⟨w.proc,pc,slots⟩ [] world.1 = .ok (dest.target w.proc slots world.1) := by
-    cases h : policy.admitParallel <;>
-      simp [Machine.advance,site,runOp,dest,next,mode,launchMode,h,Node.here,Site.target,bind,Except.bind,pure,Except.pure]
+    unfold Denials.gate at site
+    split at site <;> rename_i mask <;> cases h : policy.admitParallel <;>
+      simp [Machine.advance,site,runOp,dest,next,mode,grant,Denials.allow,mask,denyOp,readArg,IR.Cmp.eval,
+        launchMode,h,Node.here,Site.target,bind,Except.bind,pure,Except.pure]
   have seen : receipt w.proc choices next v answer world (dest.pack w.proc slots world) :=
     ⟨mode,mem,fit,_,valid.receive fit,rfl⟩
   refine Follows.ask (P := receipt w.proc choices next v) (k := k) (fun e => e) ?_ ?_ cont
@@ -135,7 +138,13 @@ def Interaction.read (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : T
   | .launch g n =>
     match site : w.proc.code[pc]?,ts with
     | some (.step .joinStart ..),[] =>
-      if h : w.imports.tasks then .ok (launch g n w pc s h site) else .error "missing launch policy"
+      if h : w.imports.tasks ∧ (g,n) ∉ w.imports.denials then
+        .ok (launch g n w pc s h.1 (by simpa [Denials.gate,h.2] using site))
+      else .error "unexpected launch decision"
+    | some (.step (.cmp .eq (.lit 0) (.lit 1)) ..),[] =>
+      if h : w.imports.tasks ∧ (g,n) ∈ w.imports.denials then
+        .ok (launch g n w pc s h.1 (by simpa [Denials.gate,h.2,denyOp] using site))
+      else .error "unexpected launch denial"
     | _,_ => .error "expected a task admission"
   | .procedure name ports => do
     let d ← Dispatch.read w pc s (.procedure name ports) ts
@@ -146,9 +155,10 @@ def Interaction.read (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : T
       return ⟨q.modes,q.next,q.issue auth⟩
     throw s!"missing view capability '{root}'"
 
-def Interaction.atPC (q : CheckedProc) (pc : Nat) :=
-  match q.code[pc]? with
-  | some (.step op ..) => (op matches .joinStart | .call .. | .len .. | .load .. | .byteLoad .. | .byteStore ..)
+def Interaction.atPC (q : CheckedProc) (pc : Nat) (denials : Denials := []) :=
+  match (q.code[pc]? : Option Instr) with
+  | some (.step op ..) => (op matches .joinStart | .call .. | .len .. | .load .. | .byteLoad .. | .byteStore ..) ||
+      (!denials.isEmpty && (op matches .cmp .eq (.lit 0) (.lit 1)))
   | _ => false
 
 end Vive.Compiler.Correspondence.Lexical

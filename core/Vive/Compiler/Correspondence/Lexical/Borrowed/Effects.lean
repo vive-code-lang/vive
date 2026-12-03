@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Denials
 import Vive.Compiler.Correspondence.Lexical.Borrowed.Permissions
 import Vive.Compiler.Correspondence.Regions.Interpretation
 
@@ -23,9 +24,9 @@ instance : CoeFun Program (fun _ => String → Option Definition) := ⟨Program.
 
 def Program.scheduled (p : Program) (admit : Admission) := {p with grant := admit}
 
-def Program.serial (p : Program) (policy : Core.RunPolicy) := p.scheduled (fun _ _ => policy.admitParallel)
+def Program.serial (p : Program) (policy : Core.RunPolicy) (denials : Denials := []) := p.scheduled (denials.allow policy)
 
-def Program.agrees (p : Program) (policy : Core.RunPolicy) := p.grant = (fun _ _ => policy.admitParallel)
+def Program.agrees (p : Program) (policy : Core.RunPolicy) (denials : Denials := []) := p.grant = denials.allow policy
 
 abbrev Behavior := String → Actuals → Memory → Option Packet → Memory → Prop
 def includes (a b : Behavior) := ∀ {n args m r s}, a n args m r s → b n args m r s

@@ -13,6 +13,7 @@ structure Family where
   graph : Checked
   symbol : String → String
   members : List String
+  denials : Denials := []
 
 def Family.routes (b : Family) : Routes.Table := Routes.fromGraph b.graph (b.members.map b.symbol)
 
@@ -25,6 +26,7 @@ def Family.imports (f : Family) (d : Definition) : Imports where
   routes := f.routes
   region := f.graph.procs.foldl (fun acc q => acc + q.code.size + 1) 0
   tasks := true
+  denials := f.denials
   lookup := fun req => match req with
     | .procedure n loans => do
       let key ← d.resolve n
@@ -46,7 +48,7 @@ structure Member (b : Family) (key : String) where
 abbrev Member.profile (m : Member b key) := m.defn.profile b key
 def Family.Closed (b : Family) := ∀ key ∈ b.members, Nonempty (Member b key)
 
-def Family.serial (b : Family) (policy : RunPolicy) := {b with program := b.program.serial policy}
+def Family.serial (b : Family) (policy : RunPolicy) := {b with program := b.program.serial policy b.denials}
 
 def Member.serial (m : Member b key) (policy : RunPolicy) : Member (b.serial policy) key :=
   ⟨m.listed,m.defn,m.body,m.proc,m.selected,m.internal,m.valid⟩
