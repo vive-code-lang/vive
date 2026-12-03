@@ -83,8 +83,14 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
   let used := plan.usedTerms validating
   let bounds := plan.wordBounds.get
   for (node,i) in plan.body.terms.toList.zipIdx do
-    if used[i]! then
-      lines := lines.push (SignedLanes.bind narrow exprs plan bounds i node)
+    unless used[i]! do continue
+    if let .read span := node then
+      if [2, 4, 8].contains span.layout.bytes then
+        let src := s!"{place span.view}.data + {exprs.index span (some "lane")}"
+        lines := lines ++ #[s!"        uint{span.layout.bytes * 8}_t lv{i};", "        {"] ++
+          (readElement span.layout src).toArray ++ #[s!"          lv{i} = value;", "        }"]
+        continue
+    lines := lines.push (SignedLanes.bind narrow exprs plan bounds i node)
   if validating then
     for t in plan.body.tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
   for ((span,v),i) in fields do
