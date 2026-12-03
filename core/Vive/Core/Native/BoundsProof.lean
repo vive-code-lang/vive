@@ -26,9 +26,10 @@ structure Provenance (l : Lowering) (root : String) (ctx : EffectContext) : Prop
     (EffectPlan.build l.graph (InputPlan.analyze l.graph) ctx)
 
 /-- The bounds evidence is indexed by the output of the actual optimizer run. -/
-theorem prepared_program (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
+theorem prepared_workers (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
     ∃ pr, Optimizer.run graph entry fresh policy opts {lookup := imports, isCallback := abi.isCallback} = .ok pr ∧
-      l.graph = pr.graph ∧ Provenance l entry {lookup := imports, isCallback := abi.isCallback} := by
+      l.graph = pr.graph ∧ Provenance l entry {lookup := imports, isCallback := abi.isCallback} ∧
+      ∀ f ∈ l.workerFrames, f.toProcedure ∈ pr.procedures := by
   unfold Lowering.prepare at ran
   cases hit : abi.cBinding? <;> rw [hit] at ran <;> obtain ⟨_,_,h⟩ := Result.bind_ok ran
   all_goals
@@ -46,7 +47,7 @@ theorem prepared_program (ran : Lowering.prepare graph entry names observe fresh
           cases opts.debugInfo <;> exact origin.1
         have effects : (opts.debugInfo.elim m m.withDebug).effects = pr.effects := by
           cases opts.debugInfo <;> exact origin.2
-        refine ⟨pr, optimized, same, ?_⟩
+        refine ⟨pr, optimized, same, ?_,fun _ h => Workers.frames_member h⟩
         constructor
         · simpa only [same,effects] using run_effects optimized
         · intro w member
@@ -54,6 +55,12 @@ theorem prepared_program (ran : Lowering.prepare graph entry names observe fresh
         intro w member
         have here := run_issued optimized (Workers.frames_member member)
         simpa only [same] using here
+
+theorem prepared_program (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
+    ∃ pr, Optimizer.run graph entry fresh policy opts {lookup := imports, isCallback := abi.isCallback} = .ok pr ∧
+      l.graph = pr.graph ∧ Provenance l entry {lookup := imports, isCallback := abi.isCallback} := by
+  obtain ⟨pr,optimized,same,origin,_⟩ := prepared_workers ran
+  exact ⟨pr,optimized,same,origin⟩
 
 theorem prepared (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
     Provenance l entry {lookup := imports, isCallback := abi.isCallback} := by

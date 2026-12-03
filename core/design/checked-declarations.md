@@ -411,6 +411,14 @@ and loop backedges. A conditional result lists the provider inputs that
 must retain their values. Try `./dev coverage core/std/adler32.vive adler32_update`.
 [Reader](../Vive/Compiler/Optimization/WordDecisions.lean) · [Step proof](../../proofs/lean/ViveProofs/Renderer/Words/Decisions.lean)
 
+For variant matches, the optimizer follows the possible tags of a
+constructed value, a borrowed payload and the remaining cases after a
+miss. Given a checked supplied frame for the optimized graph, the
+[variant theorem](../../proofs/lean/ViveProofs/Renderer/Variants.lean)
+proves that every statically selected case agrees with a successful
+Reference step. It derives the decision directly from the optimizer
+run and identifies the chosen successor in the emitted statement.
+
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and
 the OS remain trusted. A proof of an emitted access or transfer does
