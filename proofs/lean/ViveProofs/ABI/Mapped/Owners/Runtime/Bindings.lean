@@ -51,6 +51,11 @@ theorem length : unsigned (input n o p) Expected.n = some n.toNat := by
   rw [unsigned,Expected.n,Expr.eval,read]
   simp [Vive.C.Scalar.converted,word_cast]
 
+theorem index (h : Checked observe header) :
+    unsigned (Vive.C.Scalar.Header.environment [("offset",⟨.u64,n.toNat⟩)]) h.library.index = some n.toNat := by
+  rw [h.same]
+  exact length (n := n) (o := false) (p := false)
+
 theorem width : unsigned get Expected.width = some 8 := rfl
 
 end ViveProofs.ABI.Mapped.Owners.Header

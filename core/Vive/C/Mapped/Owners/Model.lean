@@ -2,8 +2,8 @@
 import Init
 
 /-! Private word allocations. A non-null pointer names a fresh object
-for the duration of its allocation. Each allocation attempt records
-the flavor, word count and returned identity. The null data pointer
+for the duration of its allocation. Every nonempty helper request counts as an attempt. Each call to
+the allocator hook records its flavor, word count and returned identity. The null data pointer
 of an empty owner needs no allocation. A release frees the data
 pointer and clears both members of the owner descriptor. -/
 namespace Vive.C.Mapped.Owners
@@ -42,6 +42,8 @@ abbrev Allocator := Ledger → Flavor → Nat → Bool
 
 def limit : Nat := (2^64-1)/8
 
+def oversize (l : Ledger) := {l with attempts := l.attempts+1}
+
 def ask (alloc : Allocator) (l : Ledger) (kind : Flavor) (n : Nat) : Bool × Ledger :=
   if n = 0 then (true,l) else
     let ok := alloc l kind n
@@ -51,7 +53,7 @@ def ask (alloc : Allocator) (l : Ledger) (kind : Flavor) (n : Nat) : Bool × Led
 def issue (l : Ledger) (n : Nat) : Ledger := {l with created := l.created+1,held := l.held+n}
 
 def allocate (alloc : Allocator) (l : Ledger) (kind : Flavor) (n : UInt64) : Option Buffer × Ledger :=
-  if limit < n.toNat then (none,l) else
+  if limit < n.toNat then (none,oversize l) else
     let (ok,after_) := ask alloc l kind n.toNat
     if ok then (some (fresh kind after_.created n.toNat), issue after_ n.toNat) else (none,after_)
 

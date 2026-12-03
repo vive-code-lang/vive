@@ -39,7 +39,7 @@ def start (xs : List UInt64) : Vive.C.Mapped.Owners.State :=
 def Synchronized (policy : RunPolicy) (alloc : Allocator) (xs : List UInt64) (fuel : Nat) :=
   Compatible policy alloc Vive.C.Mapped.Owners.vacant (unit im).unit fuel (start im xs)
 
-theorem policy_synchronized : Synchronized im policy (policyAllocator policy) xs fuel := controlled
+theorem policy_synchronized (fits : Realizable policy) : Synchronized im policy (policyAllocator policy) xs fuel := controlled fits
 
 private def native (alloc : Allocator) (xs : List UInt64) (fuel : Nat) :=
   Vive.C.Mapped.Owners.run .specified alloc .specified Vive.C.Mapped.Owners.vacant (unit im).unit fuel (start im xs)

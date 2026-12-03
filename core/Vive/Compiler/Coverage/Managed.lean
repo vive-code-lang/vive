@@ -27,7 +27,7 @@ def managed? (schema : Schema) (graph : Checked) (name : String) (plan : Rendere
      "The original selected graph and the C function have the same finite replies, including the ordered result words, allocation attempts, issued identities and release order",
      "Every reached load is initialized and in bounds. A completed call holds zero words and balances created and released owner counts"])
     ["Ordered public word inputs, valid writable result objects, a fresh invocation ledger and enough storage for worker frames",
-     "The supplied header is accepted by Mapped.Owners.runtime? and reached allocator decisions agree with the Reference policy",
+     "The supplied header is accepted by Mapped.Owners.runtime? and the Reference policy agrees with reached allocation decisions, including size refusals before the hook",
      "The allocation-result hook preserves pointer identity. Allocations supply fresh storage, calloc initializes it, and free consumes the supplied pointer",
      "The C toolchain obeys the modeled uint64_t operations, 64-bit pointers and size_t, macros, helpers and calling convention"]
   let body := withField body "comparison" (encode (if im.selected.path.isDirect then "direct" else "optimized"))
