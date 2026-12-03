@@ -5,11 +5,6 @@ import Vive.Core.Reference.FrameOccupancy.Facts
     establishes that reading the physical slot succeeds. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
-theorem Matches.operand (seen : Matches rs args a s) (typed : a[i]!.fits k) :
-    ∃ v, liveAt s i = .ok v ∧ Shaped rs k v := by
-  obtain ⟨v,held,shape⟩ := Fact.shaped (seen.slot i) typed
-  exact ⟨v,by simp only [liveAt,← CallInventory.value_eq_join,held],shape⟩
-
 theorem Matches.live (seen : Matches rs args a s) (present : a[i]!.present = some true) :
     ∃ v, liveAt s i = .ok v := by
   obtain ⟨v,read,_⟩ := seen.operand (k := .value) (.inl ⟨rfl,present⟩)
