@@ -85,3 +85,7 @@ run_cmd
   let args : Borrowed.Actuals := [.view (.words #[256,23].toSubarray),.word 1,.word 2]
   let some (_,some [23],_) := (Borrowed.Program.ofModule slice.front.checked).evaluate 2 "small" args {}
     | throwError "incorrect projection into the imported callee"
+
+  -- Two authored entry points in this module use the same span frame.
+  let shared ← Vive.Source.load "../../surface/tests/libraries/word-spans/values/source.vive"
+  discard <| IO.ofExcept (Views.certifyFiles shared "parent_reuse")
