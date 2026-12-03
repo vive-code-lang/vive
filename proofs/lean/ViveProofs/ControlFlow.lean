@@ -2,12 +2,31 @@
 import ViveProofs.ControlFlow.Declarations
 import ViveProofs.ControlFlow.Patterns
 import ViveProofs.ControlFlow.Preparation
+import ViveProofs.ControlFlow.Relocation
 
 /-! Integrity of control destinations from authored labels through
     the checked instruction array. -/
 namespace ViveProofs.ControlFlow
 
 open Vive.Core Check
+
+private theorem aligned_input (checked : checkDecl p d concrete = .ok ())
+    (leaf : d.nativeLeaf = none) (normal : d.isMethod = false)
+    (done : Admission.resolveBody p scope methods d = .ok out) :
+    ∃ image code, let r := Admission.resolution p scope image
+      r.code = .ok code ∧ Aligned r.decl code ∧
+      PlaceOperands.lower image.places scope r.decl code = (out.decl,out.code) := by
+  have start := declared checked leaf normal
+  unfold Admission.resolveBody at done
+  simp only [leaf,normal,Option.isSome_none,Bool.false_or,Bool.false_eq_true,if_false,pure_bind] at done
+  obtain ⟨worker,dispatch,done⟩ := Result.bind_ok done
+  obtain ⟨⟨body,names⟩,matched,done⟩ := Result.bind_ok done
+  obtain ⟨image,prep,done⟩ := Result.bind_ok done
+  obtain ⟨code,resolved,done⟩ := Result.bind_ok done
+  have shape := resolution_aligned (prepared (patterns (dispatched start dispatch) matched) prep) resolved
+  refine ⟨image,code,resolved,shape,?_⟩
+  cases Except.ok.inj done
+  rfl
 
 /-- The input of place lowering in a resolved ordinary body has an
     entry, and every jump and both arms of every step land on an
@@ -18,16 +37,36 @@ theorem before_placement (checked : checkDecl p d concrete = .ok ())
     ∃ image code, let r := Admission.resolution p scope image
       r.code = .ok code ∧ Graph code ∧
       PlaceOperands.lower image.places scope r.decl code = (out.decl,out.code) := by
-  have start := declared checked leaf normal
-  unfold Admission.resolveBody at done
-  simp only [leaf,normal,Option.isSome_none,Bool.false_or,Bool.false_eq_true,if_false,pure_bind] at done
-  obtain ⟨worker,dispatch,done⟩ := Result.bind_ok done
-  obtain ⟨⟨body,names⟩,matched,done⟩ := Result.bind_ok done
-  obtain ⟨image,prep,done⟩ := Result.bind_ok done
-  obtain ⟨code,resolved,done⟩ := Result.bind_ok done
-  have shape := resolution (prepared (patterns (dispatched start dispatch) matched) prep) resolved
-  refine ⟨image,code,resolved,shape,?_⟩
-  cases Except.ok.inj done
-  rfl
+  obtain ⟨image,code,read,aligned,next⟩ := aligned_input checked leaf normal done
+  exact ⟨image,code,read,aligned.toGraph,next⟩
+
+/-- Whole-body resolution, including the additional edge blocks used
+    to unpack and reassemble product operands. -/
+theorem resolved (checked : checkDecl p d concrete = .ok ())
+    (leaf : d.nativeLeaf = none) (normal : d.isMethod = false)
+    (done : Admission.resolveBody p scope methods d = .ok out) : Aligned out.decl out.code := by
+  obtain ⟨image,code,_,valid,eq⟩ := aligned_input checked leaf normal done
+  have placed := Placement.aligned (plan := image.places) (scope := scope) valid
+  rw [eq] at placed
+  exact placed
+
+/-- Admission either obtains an instruction graph or processes the
+    empty code of a native declaration or method. -/
+def Worker (d : Proc) (code : Array Instr) :=
+  (d.nativeLeaf.isSome || d.isMethod) ∧ code = #[] ∨ Aligned d code
+
+theorem resolution_worker (checked : checkDecl p d concrete = .ok ())
+    (done : Admission.resolveBody p scope methods d = .ok out) : Worker out.decl out.code := by
+  by_cases header : d.nativeLeaf.isSome || d.isMethod
+  · unfold Admission.resolveBody at done
+    rw [if_pos header] at done
+    left
+    repeat' first
+      | cases Except.ok.inj done; exact ⟨header,rfl⟩
+      | obtain ⟨_,_,done⟩ := Result.bind_ok done
+      | split at done
+  · right
+    simp at header
+    exact resolved checked header.1 header.2 done
 
 end ViveProofs.ControlFlow

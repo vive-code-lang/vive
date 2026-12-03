@@ -145,4 +145,18 @@ theorem resolution (ready : Labelled prepared.decl)
   obtain ⟨line,_,origin⟩ := read i ins here
   exact instruction positions (by rw [body]; exact size) (underlying _ origin)
 
+/-- Each instruction has a source location, and every retained label
+    names one of those positions. -/
+structure Aligned (decl : Proc) (code : Array Instr) : Prop extends Graph code where
+  width : decl.body.size = code.size
+  labelled : Labelled decl
+
+theorem resolution_aligned (ready : Labelled prepared.decl)
+    (done : (Admission.resolution p scope prepared).code = .ok code) :
+    Aligned (Admission.resolution p scope prepared).decl code := by
+  have shape := resolution ready done
+  have width := (Diagnostics.Resolution.code_result _ done).1.symm
+  have labels := (expanded _ ready).1
+  exact ⟨shape,width,⟨labels.entry,labels.labels⟩⟩
+
 end ViveProofs.ControlFlow
