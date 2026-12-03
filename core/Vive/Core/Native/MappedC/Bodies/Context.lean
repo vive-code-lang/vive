@@ -18,6 +18,7 @@ namespace Vive.Core.Native.MappedC.Bodies
 open Vive.C.Mapped.Body (Function CType)
 
 def storage (s : Schema) : Logical → Option CType
+  | .product _ => none
   | .word => some .word
   | .flag => some .flag
   | .host .text => some .text
@@ -79,9 +80,14 @@ def Context.prepare (p : Checked) (q : CheckedProc) (w : Function) : Context :=
 def Context.row (c : Context) (pc : Nat) := c.rows[pc]?.getD []
 def Context.sort (c : Context) (i : Nat) := c.proc.decl.slots[i]?.bind (logical ∘ (·.ty))
 
+def Context.declared (c : Context) (s : Schema) (v : Vive.C.Mapped.Body.Variable) : Bool :=
+  match c.sort v.slot,v.ty with
+  | some (.product n),.product _ k => s.arity n == some k
+  | t,ty => t.bind (storage s) == some ty
+
 def Context.layout (c : Context) (s : Schema) :=
   c.proc.decl.args.length = c.worker.params.length ∧
-  ∀ v ∈ c.worker.vars, (c.sort v.slot).bind (storage s) = some v.ty
+  c.worker.vars.all (c.declared s)
 
 instance : Decidable (Context.layout c s) := by unfold Context.layout; infer_instance
 

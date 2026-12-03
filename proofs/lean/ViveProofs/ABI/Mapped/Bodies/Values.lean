@@ -10,10 +10,16 @@ open Vive.C.Mapped
 open Vive.C.Mapped.Body (Space Datum Cells Expr Test)
 variable {schema : Schema} {space : Space} {mem : Memory} {r : Row} {c : Cells} {s : Slots}
 
+private theorem released (ws : List UInt64) (m : Memory) :
+    (ws.map Value.word).foldr (fun v h => release v h) m = m := by
+  induction ws with
+  | nil => rfl
+  | cons n ns ih => simp only [List.map_cons,List.foldr_cons,release,ih]
+
 theorem dropped (current : Holds schema space mem r c s) (live : (dst,t) ∈ r) :
     runOp policy s mem (.drop dst) = .ok ⟨true,s.set! dst none,mem⟩ := by
   obtain ⟨_,_,_,have_,rep⟩ := current.get live
-  cases rep <;> simp [runOp,have_,release,bind,Except.bind,pure,Except.pure]
+  cases rep <;> simp [runOp,have_,release,released,bind,Except.bind,pure,Except.pure]
 
 theorem located {vs : Body.Vars} (var : destination vs i = some v) :
     v.ty = .u64 ∧ vs.address v.place = i ∧ vs.type? i = some .word := by
