@@ -30,7 +30,12 @@ import ViveProofs.Expressions.Resources
       includes stateful replies from the declared native leaves.
       `Lexical.Borrowed.ProviderProof.source_iff` exposes the complete
       word frame of a supplied procedure directly.
-    * `Expressions.Packages.source_iff` covers linked package values
+    * `Expressions.Packages.text_iff` starts with local source text,
+      the resolved manifest and imported dependency archives. It
+      uses the original typed values and public layouts before the
+      producer lowers them. `shared_manifest` compares two validated
+      deployments under the same dependencies and source documents.
+      `Expressions.Packages.source_iff` covers linked package values
       whose callers supply the declared parameter types. On a split
       exit the status identifies the constructor and its named output
       positions reconstruct the result packet. All other outputs are
