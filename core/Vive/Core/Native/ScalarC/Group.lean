@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Program
-import Vive.C.Scalar.Header.SignedShift
+import Vive.C.Scalar.Header.WordHelper
 import Vive.Core.Native.ScalarC.Group.Routes
 import Vive.Core.Native.ScalarC.Low
 
@@ -119,7 +119,7 @@ structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) (no
   requested : root.key = (name,symbol)
   retains : Transfers.Retention p (seeds members)
   blocks : ∀ f ∈ members, f.projected? (name,symbol) = none → ∀ pc ∈ f.pcs, Point notes retains.claims members f pc extra
-  shifts : ∀ f ∈ members, SignedShift.Linked u.declarations f.worker.shifts
+  helpers : ∀ f ∈ members, WordHelper.Linked u.declarations f.worker.helpers
 
 def inspectUnitWith (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)
     {e : Extra p u.definitions} (read : Reader e)
@@ -131,7 +131,7 @@ def inspectUnitWith (p : Checked) (name symbol : String) (u : C.TranslationUnit)
   | some root =>
     let r ← retention p (seeds members)
     let blocks ← Workers.each (checkBody read (name,symbol) notes r.claims members) members
-    if links : ∀ f ∈ members, SignedShift.Linked u.declarations f.worker.shifts then
+    if links : ∀ f ∈ members, WordHelper.Linked u.declarations f.worker.helpers then
       return ⟨members,root,List.mem_of_find?_eq_some h,by simpa using List.find?_some h,r,blocks.down,links⟩
     throw s!"'{name}' requires a matching signed shift definition"
 

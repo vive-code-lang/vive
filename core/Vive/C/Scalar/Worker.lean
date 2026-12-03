@@ -39,7 +39,7 @@ private def definition? (contents : Tokens → Option (List (String × B))) (ts 
   return ⟨name,args,vars,first,body,[]⟩
 
 private def declared (ts : Tokens) (w : Worker B) :=
-  {w with shifts := SignedShift.references ts}
+  {w with helpers := WordHelper.references ts}
 
 private def readFunction (entries : Tokens → Option (List (String × B))) (text : String)
     (expand : Tokens → Tokens := id) : Option (Worker B) :=
@@ -97,19 +97,19 @@ theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodu
   exact raw
 
 private theorem references (read : readFunction entries text expand = some w) :
-    ∃ ts, Lexer.functionTokens text = some ts ∧ w.shifts = SignedShift.references ts := by
+    ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts := by
   obtain ⟨ts,hit,got⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp read).1
   obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp got
   exact ⟨ts,hit,rfl⟩
 
-theorem shift_referencesWith (read : parseWorkerWith readBlock text expand = some w) :
-    ∃ ts, Lexer.functionTokens text = some ts ∧ w.shifts = SignedShift.references ts :=
+theorem helper_referencesWith (read : parseWorkerWith readBlock text expand = some w) :
+    ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts :=
   references read
 
-theorem shift_references (read : parseWorker text = some w) :
-    ∃ ts, Lexer.functionTokens text = some ts ∧ w.shifts = SignedShift.references ts := by
+theorem helper_references (read : parseWorker text = some w) :
+    ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts := by
   obtain ⟨p,raw,rfl⟩ := Option.map_eq_some'.mp read
-  rw [← (Control.valid p).shifts]
+  rw [← (Control.valid p).helpers]
   exact references raw
 
 end Parser
