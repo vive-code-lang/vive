@@ -581,6 +581,30 @@ end
     invoke(src, work/"banks-cache", "build", "--bin", "saved", "-o", exe)
     subprocess.run([exe], check=True)
 
+    # Swapping private values alone cannot observe a caller's saved stack.
+    (src/"vive.toml").write_text('[package]\nname="banks"\nversion="1"\n[exports]\nrotate="vive_rotate"\n')
+    (src/"lib.vive").write_text("""private fn swap(a b:f32) -> x y:f32
+  x = b
+  y = a
+
+fn rotate(a b:f32) -> result:f32
+  let x y:f32
+  x, y = swap(a, b)?
+  x, y = swap(x, y)?
+  result = x
+""")
+    report = invoke(src, work/"banks-cache", "emit", "-o", work/"rotated")
+    assert not report["runtime"], report
+    library = work/"rotated.so"
+    invoke(src, work/"banks-cache", "build", "-o", library)
+    rotate = ctypes.CDLL(str(library)).vive_rotate
+    bits = ctypes.c_uint32
+    rotate.argtypes = [bits, bits, ctypes.POINTER(bits)]
+    rotate.restype = ctypes.c_bool
+    result = bits()
+    assert rotate(0x7f800001, 0x80000000, ctypes.byref(result))
+    assert result.value == 0x7f800001
+
 
 def loop_helpers(work):
     src = work/"repeated"
