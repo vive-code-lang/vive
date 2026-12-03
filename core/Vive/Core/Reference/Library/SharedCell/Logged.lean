@@ -16,14 +16,14 @@ theorem Supply.logging (s : Supply c oracle bank id item) :
   send := fun _ _ _ _ call => s.send _ _ _ _ call.1
 
 theorem Binding.recorded (s : Supply c oracle bank id item) (initial : Available op (bank h) id) :
-    Returned p q op (recording oracle emitted) policy id item m (h,[]) stop mem (k,trace) ↔
+    Returned p q op (recording oracle emitted) policy id item m (h,xs) stop mem (k,trace) ↔
       ∃ n out, op.attempt oracle id item m h n out k ∧
-        trace = Transfer.transcript op.symbol (op.raw id item false) n out ∧
+        trace = xs ++ Transfer.transcript op.symbol (op.raw id item false) n out ∧
         op.change c.element id (op.receive item out) out.ok (bank h) (bank k) ∧
         stop = op.outcome id (op.receive item out) out.ok ∧ mem = op.memory out := by
-  have available : Available op ((fun x : σ × List Exchange => bank x.1) (h,[])) id := initial
+  have available : Available op ((fun x : σ × List Exchange => bank x.1) (h,xs)) id := initial
   rw [Binding.returns s.logging available]
   have stable : Transfer.Stable oracle op.retry op.symbol (op.raw id item false) := (s.ready (m := m) initial).stable
-  simp only [Operation.attempt,Transfer.transcript_iff stable,List.nil_append,and_assoc]
+  simp only [Operation.attempt,Transfer.transcript_iff stable,and_assoc]
 
 end Vive.Core.Reference.Library.SharedCell

@@ -55,17 +55,30 @@ private def hosted (graph : Checked) (l : Native.Lowering) (root : String) (symb
     let b := withField body "providerSymbols" (encode symbols)
     counted b (groupCounts checked.checked.chain.image.members)
 
+private def groupResult (checked : Rendered.Groups.Issued graph l root mode) : Value :=
+  let (agreement,steps) := match mode with
+    | .single => ("ViveProofs.Renderer.Groups.validated_result",[])
+    | .paired => ("ViveProofs.Renderer.Product.validated_result",
+      ["Every C budget n agrees with a budget between n and 2n in the typed graph. A paired product combines two instructions"])
+  let body := proved
+    ["ViveProofs.Renderer.Groups.source_to_c","ViveProofs.Renderer.Groups.c_to_source",
+     "ViveProofs.Renderer.Groups.defined",agreement]
+    (execution ++ completed ++ steps ++ ["Each direct call resolves to a parsed definition in the same unit",
+      "Borrowed cells return to the caller on both exits. Each retained value argument is proved unchanged"])
+    ([original] ++ stack ++ target)
+  counted body (groupCounts checked.chain.image.members)
+
+private def paired (graph : Checked) (l : Native.Lowering) (root why : String) : Value :=
+  if l.graph.procs.any Native.ScalarC.Product.hasPair then
+    match Rendered.Groups.verify graph l root .paired with
+    | .error detail => unsupported graph root none detail
+    | .ok checked => groupResult checked
+  else unsupported graph root none why
+
 private def group (graph : Checked) (l : Native.Lowering) (root : String) : Value :=
   match Rendered.Groups.verify graph l root with
-  | .error why => unsupported graph root none why
-  | .ok checked =>
-    let body := proved
-      ["ViveProofs.Renderer.Groups.source_to_c","ViveProofs.Renderer.Groups.c_to_source",
-       "ViveProofs.Renderer.Groups.defined","ViveProofs.Renderer.Groups.validated_result"]
-      (execution ++ completed ++ ["Each direct call resolves to a parsed definition in the same unit",
-        "Borrowed cells return to the caller on both exits. Each retained value argument is proved unchanged"])
-      ([original] ++ stack ++ target)
-    counted body (groupCounts checked.chain.image.members)
+  | .error why => paired graph l root why
+  | .ok checked => groupResult checked
 
 /-- Compare the original specialized source graph to the complete
     emitted worker, either directly or using an optimization certificate. -/
@@ -79,7 +92,7 @@ def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String) : Val
     if symbols.isEmpty then return group graph l root
     return hosted graph l root symbols
   match Rendered.verify graph l root with
-  | .error why => return unsupported graph root none why
+  | .error why => return paired graph l root why
   | .ok (.direct checked) =>
     let body := proved
       ["ViveProofs.Renderer.Workers.issued_agreement","ViveProofs.Renderer.Workers.validated_prefix"]

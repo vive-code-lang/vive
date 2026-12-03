@@ -12,17 +12,17 @@ def ProcInstance.spelling (i : ProcInstance) : String :=
   if i.types.isEmpty then i.name else
     i.name ++ "<" ++ String.intercalate "," (i.types.map Ty.spelling) ++ ">"
 
-private partial def request (p : Checked) (seen : List (Keys.Kind × Ty)) (kind : Keys.Kind) (t : Ty) :
+private partial def request (records : List Record) (seen : List (Keys.Kind × Ty)) (kind : Keys.Kind) (t : Ty) :
     Result (List (Keys.Kind × Ty)) := do
   if seen.contains (kind,t) then return seen
   let found ← match kind.borrowed? with
-    | some read => request p seen read t
-    | none => if kind == .hashRef then request p seen .foldRef t else match t with
+    | some read => request records seen read t
+    | none => if kind == .hashRef then request records seen .foldRef t else match t with
       | .word | .octet | .integer _ | .owner => pure seen
       | .named name args => do
-        let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
+        let some record := records.find? (·.name == name) | throw s!"unknown record '{name}'"
         let fields := if kind == .compareRef then record.orderFieldsAt args else record.fieldsAt args
-        fields.foldlM (fun found f => request p found kind f.ty) seen
+        fields.foldlM (fun found f => request records found kind f.ty) seen
       | _ => throw s!"unresolved key type '{t.spelling}'"
   return found ++ [(kind,t)]
 
@@ -45,7 +45,7 @@ def KeyLower.requests (p : Checked) (all : List ProcInstance) : Result (List (Ke
           let .ref t := ty | throw "expected a borrowed key"
           pure t
         else pure ty
-        requests ← request p requests kind t
+        requests ← request p.records requests kind t
   return requests
 
 /-- Keep the workers reached after deriving key operations. Restore the

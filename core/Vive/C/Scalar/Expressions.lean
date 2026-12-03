@@ -19,6 +19,7 @@ structure Scope where
   names : List String := []
   tables : List (String × Table) := []
   intrinsics : Bool := false
+  product : Option String := none
 
 def Scope.contains (scope : Scope) (id : String) : Bool :=
   scope.names.contains id || (scope.tables.lookup id).isSome
@@ -49,7 +50,11 @@ def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
   | .name "false" :: rest => some (.literal .int 0,rest)
   | .name id :: rest => do
     guard (Lexer.identifier id && (scope.tables.lookup id).isNone)
-    fields (.load (lookup scope id)) rest
+    let value := Expr.load (lookup scope id)
+    if scope.product == some id then
+      let .symbol "." :: .name field :: tail := rest | none
+      return (← WordProduct.field? field value,tail)
+    fields value rest
   | .number n :: rest =>
     fields (.literal (if n < 2^31 then .int else .i64) n) rest
   | .unsigned n :: rest => fields (.literal .u64 n) rest
