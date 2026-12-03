@@ -23,7 +23,7 @@ inductive Segment (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle �
       Segment p policy oracle q args m₀ h₀ dst s m h trace
   | op (past : Segment p policy oracle q args m₀ h₀ pc s m h trace)
       (fetch : q.code[pc]? = some (.step op y n)) (ran : runOp policy s m op = .ok out) :
-      Segment p policy oracle q args m₀ h₀ (if out.ok then y else n) out.slots out.mem h (trace ++ releases q op s)
+      Segment p policy oracle q args m₀ h₀ (if out.ok then y else n) out.slots out.mem h (trace ++ effects q op s out)
   | denied (past : Segment p policy oracle q args m₀ h₀ pc s m h trace)
       (fetch : q.code[pc]? = some (.step (.call name ts xs ws) y n))
       (pre : prepareCall s xs ws = .ok none) :
