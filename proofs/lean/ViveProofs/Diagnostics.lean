@@ -2,6 +2,7 @@
 import ViveProofs.Diagnostics.Host
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Dispatch
+import ViveProofs.Diagnostics.Expansion
 
 /-!
 # VC-018. Where did a diagnostic originate?
@@ -10,6 +11,11 @@ import ViveProofs.Diagnostics.Dispatch
 failing stage, with the exact text the compiler issued. For concurrent
 module reads or batches of framed bodies, `modules_error_iff` and
 `orderedMap_error_iff` identify the first failure in input order.
+
+`Expansion.fromFiles` transports a parser rejection from the first
+failing expanded module to its template file, row and column.
+`Address.read_render` proves exact recovery of the coordinates and
+reason from all three parser formats given the file being read.
 
 `Dispatch.reported` identifies the first rejected dispatch by its
 source PC. The reported error contains the source location and the

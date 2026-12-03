@@ -47,3 +47,25 @@ run_cmd
     | throwError "accepted an unknown dispatch target"
   unless msg == s!"{path}:{number}: unknown procedure 'missing'" do
     throwError "incorrect dispatch diagnostic {msg}"
+
+run_cmd
+  -- The expanded module has eleven rows. The malformed token is on
+  -- the sixth row of the original file.
+  let path := "names: with spaces.vive"
+  let text := "static for n in [a, b, c]\n  fn id_{n}(val x:word) -> v:word\n    v = x\n\nfn broken(val x:word) -> v:word\n  @\n"
+  let .error msg := Vive.Compiler.fromFiles {texts := [(path,text)]}
+    | throwError "accepted malformed body following a declaration family"
+  let cause := "S_SYNTAX: expected an identifier, found '@'"
+  unless msg == s!"{path}:6:3: {cause}" do throwError "shifted source row {msg}"
+
+  -- A nested imported fragment changes indentation and substitutes a
+  -- longer identifier before the malformed token.
+  let unit := "fragment Output(dst)\n      dst = @\nfragment Outer(name)\n    expand Output(name)\n"
+  let caller := "import template.vive\nfn broken(val x:word) -> longer:word\n  expand Outer(longer)\n"
+  let snapshot : Vive.Source.Files := {
+    texts := [("caller.vive",caller),("template.vive",unit)]
+    dependencies := Std.HashMap.ofList [("caller.vive",["template.vive"])] }
+  let files ← IO.ofExcept (snapshot.restore #[])
+  let .error msg := Vive.Compiler.fromFiles files
+    | throwError "accepted malformed imported fragment"
+  unless msg == s!"template.vive:2:13: {cause}" do throwError "shifted source token {msg}"
