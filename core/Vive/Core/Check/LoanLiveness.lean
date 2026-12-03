@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.BitClosure
 import Vive.Core.IR.Program
 import Vive.Core.ValueInputs
 import Vive.Core.SourceScope
@@ -103,20 +104,7 @@ private def retainPositions (canRefuse : Op → Bool) (d : Proc) (slots : Array 
     | _ => pure ()
   return info.mapIdx fun pc u => {u with read := u.read ||| seen[pc]!.getD 0}
 
-/-- Expand possible parent links only from live values. A seed or a parent
-    reached twice is scheduled once, including through cyclic reborrows. -/
-private def close (parents : Array (List Nat)) (seed : Nat) : Nat := Id.run do
-  let mut bits := seed
-  let mut pending := seed
-  while pending != 0 do
-    let lowest := pending - (pending &&& (pending-1))
-    pending := pending - lowest
-    let i := lowest.log2
-    for j in parents[i]?.getD [] do
-      unless bits.testBit j do
-        bits := bits ||| bit j
-        pending := pending ||| bit j
-  return bits
+open Vive.Analysis.BitClosure (close)
 
 private def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
     (parents : Array (List Nat)) : Array Nat :=
