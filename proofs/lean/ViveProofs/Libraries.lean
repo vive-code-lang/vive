@@ -10,7 +10,9 @@ For S-LIBRARY-042, `ViveProofs.Libraries.Bytes.certifyFill` and
 prove the exact content of every byte in the result, the returned length
 and preservation of all other bytes and storage. An out-of-range fill
 value refuses during preflight. Reversing twice restores the original
-memory, including the backing of a shifted view.
+memory, including the backing of a shifted view. `Bytes.certifyRead`
+checks equality and lexicographic comparison against the first different
+byte or, for equal prefixes, the shorter length.
 
 For S-LIBRARY-044, `Vive.Core.Reference.Library.Search.Side.position`
 specifies each insertion index by a linear scan. `Search.member_iff` describes
