@@ -82,7 +82,7 @@ def Block.execute (m : Space) (s : Cells) (vs : Vars) (b : Block) (helpers : Sca
 
 abbrev Unit := List Function
 
-def parseUnit (texts : List String) (types : Products := []) : Unit := texts.filterMap (fun t => Parser.parse t types)
+def parseUnit (texts : List String) (types : Products := {}) : Unit := texts.filterMap (fun t => Parser.parse t types)
 def find (unit : Unit) (name : String) := unit.find? (·.name == name)
 
 structure Saved where
@@ -154,7 +154,7 @@ def start (defs : Unit) (name : String) (cells : Cells) : State :=
   | some w => .running w ⟨w.entry,cells⟩ []
 
 def invoke (m : Space) (texts : List String) (name : String) (cells : Cells) (fuel : Nat)
-    (helpers : Scalar.Helpers := .specified) (types : Products := []) :=
+    (helpers : Scalar.Helpers := .specified) (types : Products := {}) :=
   let defs := parseUnit texts types
   run m defs fuel (start defs name cells) helpers
 

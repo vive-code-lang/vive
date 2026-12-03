@@ -68,8 +68,10 @@ theorem product_step {w : Context} (size : s.size = w.proc.decl.slots.length) (h
     ∃ logical physical, runOp policy s mem (Products.source op) = .ok ⟨true,logical,mem⟩ ∧
       op.run c = some physical ∧ logical.size = s.size ∧
       Holds schema space mem (Products.after name r op) physical logical := by
-  obtain ⟨pack,root,ids⟩ := op
-  obtain ⟨width,room,parts⟩ := rule
+  obtain ⟨pack,root,ids,start⟩ := op
+  obtain ⟨first,width,room,parts⟩ := rule
+  change start = 0 at first
+  subst start
   cases pack with
   | true =>
     obtain ⟨ws,physical,read,fit⟩ := gather h ids parts
@@ -89,5 +91,23 @@ theorem product_step {w : Context} (size : s.size = w.proc.decl.slots.length) (h
       refine ⟨placed s' ids ws,Body.scatter c ids ws,?_,?_,by simp [s'],filled (h.lost none) ids ws all fit.symm⟩
       · simp [Products.source,runOp,read,s',placed,bind,Except.bind,pure,Except.pure]
       · simp [ProductMove.run,physical,fit,guard]
+
+private theorem single (ids : List UInt64) (h : j < ids.length) :
+    Body.scatter c [dst] (ids.drop j) = Body.put c dst (.word ids[j]) := by
+  rw [List.drop_eq_getElem_cons h]
+  rfl
+
+/-- Reading an individual member keeps the record available. -/
+theorem project_step (h : Holds schema space mem r c s) (live : (src,.product name) ∈ r)
+    (inside : (schema.arity name).any (j < ·)) :
+    ∃ value, runOp policy s mem (.scalar dst (.project src ⟨false,[j]⟩)) = .ok ⟨true,s.set! dst (some (.word value)),mem⟩ ∧
+      (ProductMove.mk false src [dst] j).run c = some (Body.put c dst (.word value)) := by
+  obtain ⟨_,_,phys,read,paired⟩ := h.get live
+  cases paired with
+  | @product _ ws size =>
+    have used : j < ws.length := by simpa [size] using inside
+    refine ⟨ws[j],?_,?_⟩
+    · simp [runOp,scalarResult,readPlace,readRoot,read,readFields,used,bind,Except.bind,pure,Except.pure]
+    · simp [ProductMove.run,phys,guard,show j+1 ≤ ws.length from used,single ws used]
 
 end ViveProofs.ABI.Mapped.Bodies

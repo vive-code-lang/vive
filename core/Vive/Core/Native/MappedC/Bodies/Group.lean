@@ -22,7 +22,7 @@ structure Inventory where
   schema : Schema
   unit : Body.Unit
 
-def withSchema (graph : Checked) (schema : Schema) (texts : List String) (types : Body.Products := []) : Inventory :=
+def withSchema (graph : Checked) (schema : Schema) (texts : List String) (types : Body.Products := {}) : Inventory :=
   ⟨graph,schema,Body.parseUnit texts types⟩
 
 def unitInventory (graph : Checked) (u : Vive.C.TranslationUnit) : Inventory :=
@@ -41,14 +41,27 @@ theorem Inventory.contains {u : Inventory} (hit : u.lookup k = some c) :
   cases done
   exact ⟨src,fn⟩
 
+theorem worker_text (hit : (unitInventory graph unit_).lookup key = some ctx) :
+    ∃ text ∈ unit_.definitions, Body.Parser.parse text (Body.products unit_.declarations) = some ctx.worker := by
+  have found := (Inventory.contains hit).2
+  exact List.mem_filterMap.mp (List.mem_of_find?_eq_some found)
+
+/-- Every word helper called in the active source tokens has its
+validated definition among this unit's declarations. -/
+theorem worker_helpers (hit : (unitInventory graph unit_).lookup key = some ctx) :
+    ∃ text ∈ unit_.definitions, ∃ ts, Vive.C.Scalar.Lexer.functionTokens text = some ts ∧
+      ctx.worker.helpers = Vive.C.Scalar.WordHelper.references ts ∧
+      Vive.C.Scalar.WordHelper.Linked unit_.declarations ctx.worker.helpers := by
+  obtain ⟨text,used,raw⟩ := worker_text hit
+  obtain ⟨ts,tokens,refs⟩ := Body.Parser.references raw
+  exact ⟨text,used,ts,tokens,refs,Body.Parser.helpers_linked raw⟩
+
 /-- Both the worker body and the type of a product cell come from
 the supplied translation unit. -/
 theorem product_type (hit : (unitInventory graph unit_).lookup key = some ctx)
     (used : v ∈ ctx.worker.vars) (ty : v.ty = .product alias width) :
-    ∃ raw ∈ unit_.declarations, Body.typedef raw = some (alias,width) := by
-  have found := (Inventory.contains hit).2
-  have member := List.mem_of_find?_eq_some found
-  obtain ⟨_,_,parsed⟩ := List.mem_filterMap.mp member
+    ∃ raw ∈ unit_.declarations, ∃ entries, Body.typedefs raw = some entries ∧ (alias,width) ∈ entries := by
+  obtain ⟨_,_,parsed⟩ := worker_text hit
   exact Body.Parser.declaration_used parsed used ty
 
 inductive Rule (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) (r : Row) : Instr → Block → Prop where
@@ -121,6 +134,8 @@ private partial def collect (u : Inventory) (pending seen : List Key) : List Key
       let rest := (u.lookup k).elim ks (fun w => callees w ++ ks)
       collect u rest (k::seen)
 
+def Inventory.keys (u : Inventory) (k : Key) := collect u [k] []
+
 structure Group (u : Inventory) (start : Key) (extra : Extension := .closed) where
   keys : List Key
   root : Context
@@ -141,7 +156,7 @@ def group (u : Inventory) (key : Key) (extra : Extension := .closed)
   match hit : u.lookup key with
   | none => throw s!"{key.1}: missing public worker '{key.2}'"
   | some root =>
-    let members := collect u [key] []
+    let members := u.keys key
     if has : key ∈ members then
       let checked ← ScalarC.Workers.each (check u members extra reader) members
       return ⟨members,root,hit,has,checked.down⟩
