@@ -41,14 +41,29 @@ structure Position (p : Checked) (root : String) (n : Notes) (policy : RunPolicy
   visit : Analysis.Visit (CallFrame.Step n.plan q policy) input pc slots
   vacancy : VacantSuffix.Holds (context n q pc).vacancy slots
 
-private theorem enter (typed : WellTyped p root n) (reached : Reached p root n q 0) :
-    Position p root n policy q input 0 input := by
+theorem begins (typed : WellTyped p root n) (reached : Reached p root n q 0) :
+    let g := env p q.decl n.plan
+    Fits g (entry g) (context n q 0).frame ∧ (context n q 0).vacancy = none := by
   obtain ⟨mem, impl, _⟩ := reachable_typed typed reached
   have proc := (typed.atProc q mem).2
   simp only [impl, if_true] at proc
-  obtain ⟨s, known, _, empty | empty⟩ := proc.2.1
+  obtain ⟨s, known, fits, empty | empty⟩ := proc.2.1
   all_goals change n.point q.decl.name 0 = some s at known
-  all_goals exact ⟨reached, .entry, by simp [context, known, empty, VacantSuffix.Holds]⟩
+  all_goals simpa [context, known, empty] using fits
+
+theorem Position.enter (typed : WellTyped p root n) (reached : Reached p root n q 0) :
+    Position p root n policy q input 0 input :=
+  ⟨reached, .entry, by rw [(begins typed reached).2]; trivial⟩
+
+theorem flows (typed : WellTyped p root n) (atPC : Reached p root n q pc)
+    (fetch : q.code[pc]? = some ins) (edge : Next (env p q.decl n.plan) pc (context n q pc) ins dst t) :
+    Fits (env p q.decl n.plan) t.frame (context n q dst).frame ∧
+      ((context n q dst).vacancy = none ∨ (context n q dst).vacancy = t.vacancy) := by
+  obtain ⟨_, _, _, read, _, _, transfer⟩ := site typed atPC
+  cases Option.some.inj (fetch.symm.trans read)
+  obtain ⟨_, target, known, fit⟩ := transfer _ _ edge
+  change n.point q.decl.name dst = some target at known
+  simpa [context, known] using fit
 
 private theorem move (typed : WellTyped p root n) (atPC : Position p root n policy q input pc slots)
     (step : CallFrame.Step n.plan q policy pc slots dst after)
@@ -57,12 +72,9 @@ private theorem move (typed : WellTyped p root n) (atPC : Position p root n poli
     (holds : VacantSuffix.Holds t.vacancy after) :
     Position p root n policy q input dst after := by
   refine ⟨.next atPC.reached fetch edge, atPC.visit.next step, ?_⟩
-  obtain ⟨_, _, _, read, _, _, transfer⟩ := site typed atPC.reached
-  cases Option.some.inj (fetch.symm.trans read)
-  obtain ⟨_, target, known, _, empty | same⟩ := transfer _ _ edge
-  all_goals change n.point q.decl.name dst = some target at known
-  · simp [context, known, empty, VacantSuffix.Holds]
-  · simpa [context, known, same] using holds
+  rcases (flows typed atPC.reached fetch edge).2 with empty | same
+  · rw [empty]; trivial
+  · rw [same]; exact holds
 
 private theorem primitive_outcome (ran : runOp policy slots mem op = .ok out)
     (fork : op = .joinStart → (q : CheckedProc).decl.body[pc]?.any (·.totalFork) → policy.admitParallel ∨ y = z) :
@@ -80,31 +92,35 @@ private theorem primitive_outcome (ran : runOp policy slots mem op = .ok out)
   · cases ran
   · exact .inr (.inl h)
 
+theorem primitive_next (bound : Dispatch p root n policy)
+    (atPC : Position p root n policy q input pc s) (fetch : q.code[pc]? = some (.step op y z))
+    (ran : runOp policy s m op = .ok out) :
+    let g := env p q.decl n.plan
+    let c := context n q pc
+    Next g pc c (.step op y z) (if out.ok then y else z) (advance g c op out.ok) := by
+  have safe := primitive_outcome (quiet := (env p q.decl n.plan).withoutErr) ran
+    (fun eq => bound.forks atPC.reached (eq ▸ fetch))
+  cases ok : out.ok
+  · rcases safe with pass | allowed | ⟨rfl, rfl⟩
+    · rw [ok] at pass; contradiction
+    · obtain ⟨_, transferred, _⟩ := VacantSuffix.run_effect (plan := n.plan) atPC.vacancy ran
+      have possible : (VacantSuffix.effect (context n q pc).vacancy false op n.plan).isSome := by
+        rw [← ok, transferred]; rfl
+      rw [VacantSuffix.effect_possible] at possible
+      exact .refusal (Bool.and_eq_true_iff.mpr ⟨allowed, possible⟩)
+    · exact .success
+  · exact .success
+
 private theorem primitive (typed : WellTyped p root n) (bound : Dispatch p root n policy)
     (atPC : Position p root n policy q input pc s) (fetch : q.code[pc]? = some (.step op y z))
     (ran : runOp policy s m op = .ok out) :
     Position p root n policy q input (if out.ok then y else z) out.slots := by
-  have real : CallFrame.Step n.plan q policy _ _ _ _ := .op fetch ran
-  have safe := primitive_outcome (quiet := (env p q.decl n.plan).withoutErr) ran
-    (fun eq => bound.forks atPC.reached (eq ▸ fetch))
-  obtain ⟨g, transferred, holds⟩ := VacantSuffix.run_effect (plan := n.plan) atPC.vacancy ran
-  have post : VacantSuffix.Holds (advance (env p q.decl n.plan) (context n q pc) op out.ok).vacancy out.slots := by
-    change VacantSuffix.Holds (VacantSuffix.effect _ _ _ n.plan).join _
-    rw [transferred]
-    exact holds
-  cases ok : out.ok <;> simp only [ok, Bool.false_eq_true, ↓reduceIte] at real post ⊢
-  · rcases safe with pass | allowed | ⟨rfl, rfl⟩
-    · rw [ok] at pass; contradiction
-    · have possible : (VacantSuffix.effect (context n q pc).vacancy false op n.plan).isSome := by
-        rw [← ok, transferred]; rfl
-      rw [VacantSuffix.effect_possible] at possible
-      exact move typed atPC real fetch (.refusal (Bool.and_eq_true_iff.mpr ⟨allowed, possible⟩)) post
-    · cases ran
-      exact move typed atPC real fetch .success (VacantSuffix.holds_frame atPC.vacancy (fun _ _ => rfl))
-  · exact move typed atPC real fetch .success post
+  apply move typed atPC (.op fetch ran) fetch (primitive_next bound atPC fetch ran)
+  obtain ⟨_, transferred, holds⟩ := VacantSuffix.run_effect (plan := n.plan) atPC.vacancy ran
+  change VacantSuffix.Holds (VacantSuffix.effect _ _ _ n.plan).join _
+  rw [transferred]; exact holds
 
-
-private theorem returned {k : Nat} {ok : Bool} (impl : body callee) (ret : callee.code[k]? = some (.ret ok)) :
+theorem returns_promised {k : Nat} {ok : Bool} (impl : body callee) (ret : callee.code[k]? = some (.ret ok)) :
     callee.decl.fixedExit callee.code → ok := by
   intro fixed
   have localBody : callee.decl.nativeLeaf = none :=
@@ -127,18 +143,33 @@ private theorem call_refusal (found : p.findProc? name = some callee)
     simp only [Proc.mayRefuse, env, found, Option.any_some, fixed, Bool.false_and, Bool.not_false]
     rfl
 
+theorem call_next {ok : Bool} (found : p.findProc? name = some callee)
+    (answer : callee.decl.fixedExit callee.code → ok) :
+    let g := env p d plan
+    let op := Op.call name ts args ws
+    Next g pc s (.step op y z) (if ok then y else z) (advance g s op ok) := by
+  cases ok
+  · exact .refusal (call_refusal found answer)
+  · exact .success
+
 private theorem resume {ok : Bool} (typed : WellTyped p root n) (atPC : Position p root n policy q input pc s)
     (fetch : q.code[pc]? = some (.step (.call name ts args ws) y z))
     (found : p.findProc? name = some callee) (answer : callee.decl.fixedExit callee.code → ok)
     (kept : ∀ i, CallFrame.keeps n.plan i ok (.call name ts args ws) → after[i]? = s[i]?) :
     Position p root n policy q input (if ok then y else z) after := by
-  have post := VacantSuffix.holds_frame atPC.vacancy kept
-  cases ok with
-  | false => exact move typed atPC (.call fetch false kept) fetch (.refusal (call_refusal found answer)) post
-  | true => exact move typed atPC (.call fetch true kept) fetch .success post
+  exact move typed atPC (.call fetch ok kept) fetch (call_next found answer) (VacantSuffix.holds_frame atPC.vacancy kept)
 
 private theorem source {p : Checked} (hit : p.procs.find? (·.decl.name == name) = some callee) :
     p.findProc? name = some callee := by rwa [Checked.findProc?_eq]
+
+theorem leaf_promised (typed : WellTyped p root n) (mem : q ∈ p.procs) (leaf : q.decl.nativeLeaf = some impl)
+    (reply : PromisedExit q.decl values ok returned) : q.decl.fixedExit q.code → ok := by
+  intro fixed
+  have empty := (typed.atProc _ mem).2
+  simp only [body, leaf, Option.isNone_some, Bool.false_and, Bool.false_eq_true, ↓reduceIte,
+    Array.isEmpty_iff] at empty
+  rw [empty] at fixed
+  exact reply (Bool.and_eq_true_iff.mp fixed).2
 
 theorem simulation (typed : WellTyped p root n) (dispatch : Dispatch p root n policy) :
     Provider.Simulation p policy PromisedExit (Position p root n policy) where
@@ -147,19 +178,13 @@ theorem simulation (typed : WellTyped p root n) (dispatch : Dispatch p root n po
   preflight h fetch _ := move typed h (.call fetch false (fun _ _ => rfl)) fetch (.preflight (by simp)) h.vacancy
   call h fetch prep found ordinary := by
     have impl := dispatch.methods h.reached fetch (source found) ordinary
-    refine ⟨enter typed (.call h.reached fetch (source found) impl), ?_⟩
+    refine ⟨Position.enter typed (.call h.reached fetch (source found) impl), ?_⟩
     rintro ok result ⟨k, child, ret⟩
-    exact resume typed h fetch (source found) (returned impl ret)
+    exact resume typed h fetch (source found) (returns_promised impl ret)
       (CallFrame.returned_frame typed.preservation prep found child.visit ret)
-  foreign h fetch _ found leaf supply := by
-    have valid := (typed.atProc _ (List.mem_of_find?_eq_some found)).2
-    have empty : _ := valid
-    simp only [body, leaf, Option.isNone_some, Bool.false_and, Bool.false_eq_true, ↓reduceIte,
-      Array.isEmpty_iff] at empty
-    refine resume typed h fetch (source found) (fun fixed => supply ?_) (CallFrame.native_frame typed.preservation found leaf)
-    rw [empty] at fixed
-    exact (Bool.and_eq_true_iff.mp fixed).2
-
+  foreign h fetch _ found leaf supply :=
+    resume typed h fetch (source found) (leaf_promised typed (List.mem_of_find?_eq_some found) leaf supply)
+      (CallFrame.native_frame typed.preservation found leaf)
 
 /-- The current instruction of every provider-extended execution prefix
     belongs to the typing's least interprocedural reachability closure.
@@ -169,14 +194,14 @@ theorem prefix_position (typed : WellTyped p root n) (dispatch : Dispatch p root
     (lookup : p.findProc? root = some q) (promised : Provider.Supplies p oracle PromisedExit)
     (run : Provider.Prefix p policy oracle q args m host f stack mem state) :
     ∃ input, Position p root n policy f.proc input f.pc f.slots :=
-  (simulation typed dispatch).prefix_ promised (enter typed (.enter lookup)) run
+  (simulation typed dispatch).prefix_ promised (Position.enter typed (.enter lookup)) run
 
 /-- Return instructions are reached in the root activation itself. -/
 theorem return_position (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
     (lookup : p.findProc? root = some q) (promised : Provider.Supplies p oracle PromisedExit)
     (run : Provider.Execution p policy oracle (Machine.frame q args) [] m host (.returned ok slots) mem state) :
     ∃ pc, Position p root n policy q (entrySlots q args) pc slots ∧ q.code[pc]? = some (.ret ok) :=
-  (simulation typed dispatch).returned promised (enter typed (.enter lookup)) run
+  (simulation typed dispatch).returned promised (Position.enter typed (.enter lookup)) run
 
 theorem reachable_position (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
     (lookup : p.findProc? root = some q) (run : Reachable p policy q args m proc pc slots) :
