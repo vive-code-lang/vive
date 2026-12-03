@@ -61,6 +61,7 @@ def counted (c : Expression.Source) (name : Surface.Token) (site : Surface.Site)
     (body : Action Unit) : Action Unit := do
   let some info := c.fn.exprs[site.key]? | missing "missing loop endpoint type"
   let d ← readResult (domain c.types info.type)
+  if d.signed then missing "requires a nonnegative count endpoint"
   iterations d.upper.toNat 0 (← word limit) name body
 
 end Vive.Compiler.Correspondence.Marked.Body

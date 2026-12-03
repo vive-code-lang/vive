@@ -14,10 +14,14 @@ All other well-formed replies leave that error intact.
 namespace Vive.Compiler.Correspondence.Marked
 open Core Reference
 
-def Domain.Contains (d : Domain) (word : UInt64) : Prop := d.lower ≤ word ∧ word ≤ d.upper
+def Domain.Contains (d : Domain) (word : UInt64) : Prop := d.lower ≤ d.ordered word ∧ d.ordered word ≤ d.upper
 instance (d : Domain) (word : UInt64) : Decidable (d.Contains word) := by
   unfold Domain.Contains
   infer_instance
+
+theorem Domain.signed_range {lower upper : Int} (word : UInt64) (lo : SignedWord.fits lower) (hi : SignedWord.fits upper) :
+    (Domain.integer lower upper).Contains word ↔ lower ≤ SignedWord.integer word ∧ SignedWord.integer word ≤ upper :=
+  SignedWord.in_range word lo hi
 
 theorem Accepts.when (seen : Accepts env ok slots (.test t next) calls) (value : t.value env = some b) :
     Accepts env ok slots (next b) calls := by
@@ -45,14 +49,16 @@ theorem Accepts.inside (value : Atom.value env v = some (.word w))
     (seen : Accepts env ok out (Domain.guard d v y n) trace) :
     Accepts env ok out (if d.Contains w then y else n) trace := by
   unfold Domain.guard Domain.select at seen
+  dsimp only at seen
+  have value := d.operand_value value
   by_cases low : d.lower = 0
   · rw [if_pos low] at seen
-    have here : d.lower ≤ w := by rw [low, UInt64.le_iff_toNat_le]; exact Nat.zero_le _
+    have here : d.lower ≤ d.ordered w := by rw [low, UInt64.le_iff_toNat_le]; exact Nat.zero_le _
     simpa [Domain.Contains, here] using upperCheck value seen
   · rw [if_neg low] at seen
-    have found := seen.when (b := decide (d.lower ≤ w))
+    have found := seen.when (b := decide (d.lower ≤ d.ordered w))
       (by simp [Test.value, Atom.word?, Atom.value, value, IR.Cmp.eval])
-    by_cases within : d.lower ≤ w
+    by_cases within : d.lower ≤ d.ordered w
     · simp only [within, decide_true, if_true] at found
       simpa [Domain.Contains, within] using upperCheck value found
     · simpa [Domain.Contains, within] using found

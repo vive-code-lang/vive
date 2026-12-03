@@ -61,12 +61,12 @@ def certify (input : Checked) (catalog : Catalog) (root : String) : Result (Cert
   return ⟨s, ← Marked.certify s.source s.proc⟩
 
 structure Body (input : Checked) (catalog : Catalog) (root : String) extends Selection input catalog root where
-  protocol : Marked.Body.Certificate (Marked.selectProviders named authored) proc
+  protocol : Marked.Body.Certificate (Marked.selectProviders named authored) proc (some graph)
 
 /-- Validate the entire marked procedure through the return or cleanup point. -/
 def certifyBody (input : Checked) (catalog : Catalog) (root : String) : Result (Body input catalog root) := do
   let s ← select input catalog root
-  return ⟨s, ← Marked.Body.certify s.source s.proc⟩
+  return ⟨s, ← Marked.Body.certify s.source s.proc (some s.graph)⟩
 
 /-- Split a completed invocation at its lexical return or failure. The
 ordered cleanup starts with the duties held there, including the updates

@@ -108,3 +108,17 @@ run_cmd
   if (ViveProofs.Ownership.certifyWorkers client.program wrong "run").isOk then
     throwError "unmarked caller accepted a changed private policy"
 
+  -- The spec's composition example acquires five owners, opens a byte
+  -- window, lends its first owner and edits the second through a helper.
+  let base := "../../surface/tests/modules/composition/"
+  let file ← Coverage.loadFile (base ++ "entry.vive") (some (base ++ "provider.vive"))
+  let .client catalog := file.evidence | throwError "missing provider catalog"
+  let c ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog "compute")
+  let source := c.toSelection.source
+  unless Marked.count source == 5 do throwError "missing outer bindings"
+  let some sig := source.types.signatures["boxes.add"]? | throwError "missing imported helper"
+  let sig := {sig with modes := sig.modes.set! 2 .view}
+  let types := {source.types with signatures := source.types.signatures.insert "boxes.add" sig}
+  if (Marked.Body.certify {source with types} c.proc (some c.graph)).isOk then
+    throwError "accepted a retained view in place of the edited owner"
+
