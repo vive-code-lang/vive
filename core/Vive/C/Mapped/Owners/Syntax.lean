@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Mapped.Owners.Model
+import Vive.C.Mapped.Owners.Setup
 import Vive.Core.IR.Word
 
 /-! Calls and accesses on the private owner of a mapped C worker.
@@ -9,7 +9,7 @@ namespace Vive.C.Mapped.Owners
 open Vive.Core.IR (Arg)
 
 inductive Operation where
-  | allocate (kind : Flavor) (dst : Nat) (words : Arg) (yes no : String)
+  | allocate (mode : Setup) (dst : Nat) (words : Arg) (yes no : String)
   | store (owner : Nat) (idx value : Arg) (yes : String) (no : Option String)
   | load (dst owner : Nat) (idx : Arg) (yes : String) (no : Option String)
   | drop (owner : Nat) (next : String)

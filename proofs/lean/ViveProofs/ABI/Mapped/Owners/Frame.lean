@@ -26,7 +26,7 @@ def Echo (cells : Cells) : Option LastWrite → Prop
 
 def Needed (policy : RunPolicy) (alloc : Allocator) (l : Ledger) (s : Cells) : Option Block → Prop
   | some (.owner (.allocate mode _ size ..)) => ∀ n, Body.word s size = some n →
-      n.toNat ≤ Vive.C.Mapped.Owners.limit → Agrees policy alloc l mode n
+      n.toNat ≤ Vive.C.Mapped.Owners.limit → Agrees policy alloc l mode.flavor n
   | _ => True
 
 def step (alloc : Allocator) (space : Space) (defs : Body.Unit) :=
