@@ -10,7 +10,7 @@ open Rows (Cursor Row)
 open Bodies (Context State)
 open Header (bind_iff)
 
-def Local (ctx : Context) (r : Row) := ∀ c, Bodies.directive ctx.interfaces r c = none
+def Local (ctx : Context) (r : Row) := ∀ c, Bodies.directive ctx.interfaces r c ctx.surfaceNotes = none
 
 def Plain (ctx : Context) (rows : List Row) := ∀ r ∈ rows, Local ctx r
 
