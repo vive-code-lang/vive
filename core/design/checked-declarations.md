@@ -287,6 +287,12 @@ It survives a call when its registers retain their values on the
 selected exit. The operand shapes justify removing a read, and the
 folded operation produces the same next instruction and memory.
 
+The prepared [worker choices](../Vive/Compiler/Optimization/Lowering.lean)
+identify the source procedure and constants used to specialize its body.
+[Each call site](../Vive/Compiler/Optimization/Arguments.lean) must supply
+the chosen values at the indicated argument positions. The execution proof
+carries them through parked callers, including recursive activations.
+
 For discarded local assignments, the validator checks that each original
 read has a live word operand, every remaining
 operation uses only visible slots, and no erased value has a release
