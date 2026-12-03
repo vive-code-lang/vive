@@ -50,20 +50,28 @@ private def compare (plan : Plan p) (arg : Arg → String) (test : Test) (r : Wo
   let pred := "(" ++ C.compare test.cmp (inWidth plan arg width test.left) (inWidth plan arg width test.right) ++ ")"
   return convert (if test.takeTrue then pred else "!" ++ pred) (ctype r)
 
-private def float (value : String) := s!"((vv_ieee_lane_floats)({value}))"
-private def bits (value : String) := s!"((vv_ieee_lane_u32)({value}))"
+private def floatType (p : IEEE.Precision) :=
+  if p == .binary32 then "vv_ieee_lane_floats" else "vv_ieee_lane_doubles"
 
-private def scalar (plan : Plan p) (arg : Arg → String) : ScalarOp Value Value → Option String
-  | .ofWord .binary32 a => some (bits (convert (inWidth plan arg .unsigned32 a) "vv_ieee_lane_floats"))
+private def bitWidth (p : IEEE.Precision) : WordRep :=
+  if p == .binary32 then .unsigned32 else .word
+
+private def bits (p : IEEE.Precision) (value : String) := s!"(({ctype (bitWidth p)})({value}))"
+
+private def scalar (plan : Plan p) (arg : Arg → String) (op : ScalarOp Value Value) : Option String :=
+  let f := fun p v => s!"(({floatType p})({inWidth plan arg (bitWidth p) v}))"
+  match op with
+  | .ofWord .binary32 a => some (bits .binary32 (convert (inWidth plan arg .unsigned32 a) "vv_ieee_lane_floats"))
   | .neg .binary32 a => some s!"({inWidth plan arg .unsigned32 a} ^ UINT32_C(0x80000000))"
-  | .sqrt .binary32 a => some (bits s!"vv_ieee_lane_sqrt({float (inWidth plan arg .unsigned32 a)})")
-  | .binary .binary32 op a b =>
+  | .convert p q a => some (bits q (convert (f p a) (floatType q)))
+  | .sqrt p a =>
+    let root := if p == .binary32 then "vv_ieee_lane_sqrt" else "vv_ieee_lane_sqrt64"
+    some (bits p s!"{root}({f p a})")
+  | .binary p op a b =>
     let symbol := match op with | .add => "+" | .sub => "-" | .mul => "*" | .div => "/"
-    let f := fun v => float (inWidth plan arg .unsigned32 v)
-    some (bits s!"({f a} {symbol} {f b})")
+    some (bits p s!"({f p a} {symbol} {f p b})")
   | .fma .binary32 a b c =>
-    let f := fun v => float (inWidth plan arg .unsigned32 v)
-    some (bits s!"__builtin_elementwise_fma({f a}, {f b}, {f c})")
+    some (bits .binary32 s!"__builtin_elementwise_fma({f .binary32 a}, {f .binary32 b}, {f .binary32 c})")
   | _ => none
 
 private def binary (plan : Plan p) (arg : Arg → String) (r : WordRep) (op : Bin) (a b : Value) : Option String := do
@@ -118,7 +126,10 @@ private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → S
       some (convert s!"({a} <= {neg} ? {a} : {neg})" (ctype r))
   | .binary op a b => binary plan arg r op a b
 
-private def nonfinite (n : String) := s!"(({n} & UINT32_C(0x7fffffff)) >= UINT32_C(0x7f800000))"
+private def nonfinite (width : WordRep) (n : String) :=
+  if width == .word then
+    convert s!"(({n} & UINT64_C(0x7fffffffffffffff)) >= UINT64_C(0x7ff0000000000000))" "vv_ieee_lane_u32"
+  else s!"(vv_ieee_lane_u32)(({n} & UINT32_C(0x7fffffff)) >= UINT32_C(0x7f800000))"
 
 /-- Packed hardware math can differ from scalar libm at NaNs and domain or
     range boundaries. Inspect raw bits, preserving signalling-NaN behavior. -/
@@ -144,6 +155,7 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
   let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
   let used := plan.usedTerms false
   let checks := if plan.body.independentBinary then none else some (plan.body.nonfiniteChecks used)
+  let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
   let mut body := #[]
   let mut fma := false
   for (node,i) in plan.body.terms.toList.zipIdx do
@@ -163,7 +175,9 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
       fma := fma || (op matches .fma ..)
       if let some finite := checks then
         body := body ++ (replayTest plan arg n op).toArray
-        if finite[i]! then body := body.push s!"      replay |= (vv_ieee_lane_u32){nonfinite n};"
+        -- Each frontier covers one precision. Check conversions at the boundary.
+        if (op matches .convert ..) || (if width == .word then wideChecks.get[i]! else finite[i]!) then
+          body := body.push s!"      replay |= {nonfinite width n};"
   let target := if fma then "defined(VV_IEEE_LANES) && defined(VV_IEEE_LANES_FMA)" else "defined(VV_IEEE_LANES)"
   let target := if plan.spans.any (·.layout.bytes > 1) then
     target ++ " && defined(VV_LITTLE_WORD) && defined(VV_BIG_WORD)" else target

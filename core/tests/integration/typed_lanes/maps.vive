@@ -314,3 +314,16 @@ head: lt i stop else done
   jump head
 done: return ok
 end
+
+fn wide_root(src:bytes, edit dst:mutbytes, count:word)
+  for i in 0..count
+    raw = src.u32le[4 *% i]
+    let sample result:f32
+    let wide unity:f64
+    fp.from_bits sample raw ?
+    fp.convert wide sample
+    fp.sqrt wide wide
+    fp.from_bits unity 0x3ff0000000000000
+    wide = unity / wide
+    fp.convert result wide
+    dst.u32le[4 *% i] = result.bits

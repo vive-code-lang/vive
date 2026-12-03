@@ -138,6 +138,11 @@ def map_frames():
     prefix = dst[:5] + struct.pack("<48f", *accumulate(deltas[:-1]))
     yield Frame("add_deltas", (src,), dst, (49, 5), False, prefix)
 
+    # Rounding sqrt(6) before the reciprocal would change the final bit.
+    for length in (33, 19):
+        src = struct.pack("<f", 6) * length
+        after = struct.pack("<I", 0x3ed105ec) * length + bytes(4 * (33 - length))
+        yield Frame("wide_root", (src,), bytes(132), (33,), length == 33, after)
     for raw, root in ((1 << 63, 0), (1, 0), (0xbff0000000000000, 0x3ff6a09e667f3bcd),
                       (0xfff0000000000000, 0x7ff0000000000000)):
         yield Frame("magnitude", (), bytes(8), (raw,), True, root.to_bytes(8, "little"))
@@ -310,6 +315,8 @@ def run(source, cases, work, binary, lake, cc, flags=()):
         assert image.refusal_preserves_fp_state(), "FP state changed after a refused lane"
         image.committed_domain_matches_libm.restype = ct.c_bool
         assert image.committed_domain_matches_libm(), "committed sqrt domain state differs from scalar libm"
+        image.wide_root_flags.restype = ct.c_bool
+        assert image.wide_root_flags(), "mixed precision changed a committed or refused FP effect"
         image.domain_root_flags.restype = ct.c_bool
         assert image.domain_root_flags(), "sqrt of a sum of squares lost rounding or sticky flags"
         image.carried_sqrt_sets_invalid.restype = ct.c_bool
