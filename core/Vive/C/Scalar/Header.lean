@@ -41,9 +41,10 @@ private def preprocessing (condition : String → Option Bool) (stack : List Boo
       guard (!line.startsWith "#")
       preprocessing condition stack (if stack.all id then line :: selected else selected) lines
 
-private def source (condition : String → Option Bool) (header name : String) : Option String := do
+/-- Select one active static inline definition by its return type and symbol. -/
+def sourceAs (condition : String → Option Bool) (header typeName name : String) : Option String := do
   let lines := header.splitOn "\n"
-  let start := s!"static inline uint64_t {name}("
+  let start := s!"static inline {typeName} {name}("
   let body := lines.dropWhile (!·.startsWith start)
   guard (!body.isEmpty)
   let chunk := body.takeWhile (· != "}")
@@ -192,7 +193,7 @@ def parse (text name : String) : Option Function := do
 end Parser
 
 def readIf (condition : String → Option Bool) (header name : String) : Option Function := do
-  Parser.parse (← source condition header name) name
+  Parser.parse (← sourceAs condition header "uint64_t" name) name
 
 def read (p : Profile) (header name : String) : Option Function := readIf (condition p) header name
 
