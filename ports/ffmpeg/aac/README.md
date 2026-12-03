@@ -21,16 +21,24 @@ The synthesis code handles long, short, low-delay and enhanced low-delay windows
 
 The encoder selects its analysis window, schedules channel and element coding, writes access units, and decides when to retry at a different bit budget. The ADTS and LATM/LOAS muxers and demuxers can carry those packets through FFmpeg's normal container APIs. [Encoder](encoder/frame.vive) · [Container pipeline](containers/README.md)
 
-Build stock and checked FFmpeg 8.1.1 products with the AAC codecs, their parsers, ADTS/LATM muxers, AAC/LOAS demuxers and native PCM formats. Enable the rawvideo encoder too. FFmpeg's upstream test selection requires it for all eight AAC encoding cases.
+## Compare the registered codecs
+
+From the repository root, build stock and checked FFmpeg 8.1.1 products with the AAC codecs, their parsers, ADTS/LATM muxers, AAC/LOAS demuxers and native PCM formats. Enable the rawvideo encoder too. FFmpeg's upstream test selection requires it for all eight AAC encoding cases. Set `OUT` to the paired build root and `SAMPLES` to the FATE sample tree. The runner links clients against both builds and looks for installed providers under `$OUT/link`. [Paired build](../upstream/media.md#build-and-compare)
 
 The shared runner checks those products together. It prints each exit code and log path, reports the total number of FATE targets and how many covered the encoder, and saves the individual results. Use `--list` to inspect the groups or repeat `--case` to rerun a specific failure.
 
 ```sh
-python3 ports/ffmpeg/aac/check.py --stock "$STOCK" --vive "$VIVE" --samples "$SAMPLES" --out "$WORK/aac"
-python3 ports/ffmpeg/aac/check.py --stock "$STOCK" --vive "$VIVE" --samples "$SAMPLES" --case latm-transport
+WORK=$(mktemp -d)
+python3 ports/ffmpeg/aac/check.py --list
+python3 ports/ffmpeg/aac/check.py --stock "$OUT/stock" --vive "$OUT/vive" \
+  --samples "$SAMPLES" --case latm-transport --out "$WORK/latm"
+python3 ports/ffmpeg/aac/check.py --stock "$OUT/stock" --vive "$OUT/vive" \
+  --samples "$SAMPLES" --out "$WORK/aac"
 ```
 
 To include the held-out xHE-AAC/SBR streams, run `python3 ports/ffmpeg/aac/sbr/tests/usac_media.py encode "$EXHALE" "$SAMPLES" "$WORK/xhe"` with exhale 1.2.2, then pass `--xhe-media "$WORK/xhe"` to the runner. The ordinary decoder and checked decoder then read the same compressed bytes on both the selected CPU and forced-scalar paths. [Fixture generator](sbr/tests/usac_media.py)
+
+## What the parser and spectral probes compare
 
 The parser comparison generates ADTS and LATM streams with the stock encoder,
 splits headers and payloads across input calls, and observes packet bytes, buffer

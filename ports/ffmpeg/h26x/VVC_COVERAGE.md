@@ -5,17 +5,17 @@ The port installs checked Surface procedures in FFmpeg 8.1.1’s registered VVC 
 | Decoder stage | What the code does |
 | --- | --- |
 | Bitstream and pictures | The parser splits access units. Coded-bitstream readers parse H.266 syntax. The decoder derives parameter sets, binds reference lists, manages the decoded-picture buffer, and schedules output. [Parser](vvc_parser/) · [Coded bitstream](vvc_cbs/) · [Access units](vvc_access_units/) · [Reference pictures](vvc_dpb_references/) |
-| Entropy and coding trees | CABAC readers update arithmetic and probability state. The coding-tree walker splits each region, decodes its coding and transform units, and recovers palette predictor entries and escape samples. [CABAC](vvc_cabac/) · [Residual coefficients](vvc_cabac_residual/) · [Coding trees](vvc_ctu/) · [Palette](vvc_palette/) |
+| Entropy and coding trees | CABAC readers update arithmetic and probability state. The coding-tree walker splits each region, decodes its coding and transform units, and recovers palette predictor entries and escape samples. [CABAC](vvc_cabac/) · [Residual coefficients](vvc_cabac_residual/) · [Coding trees](VVC_CTU_COVERAGE.md) · [Palette](vvc_palette/) |
 | Prediction and reconstruction | Intra prediction constructs reference edges, selects a predictor and filters the resulting samples. Inter prediction binds motion vectors to reference frames and chooses compensation, resampling, optical flow or combined intra/inter prediction. Reconstruction adds transform residuals and updates the IBC buffer. [Intra prediction](vvc_intra_predict/) · [Motion vectors](vvc_mvs/) · [Inter prediction](vvc_inter_predict/) · [Transforms](vvc_intra_transform/) · [Reconstruction](vvc_reconstruct/) |
-| Filters and frame dependencies | Workers publish per-row readiness for reconstruction, luma mapping, deblocking, SAO and ALF. Resampled references can require a different source row from the destination block’s row. [Task graph](vvc_task_graph/) · [Resampled reference rows](vvc_reference_rows/) · [Adaptive loop filtering](vvc_alf_control/) |
+| Filters and frame dependencies | Workers publish per-row readiness for reconstruction, luma mapping, deblocking, SAO and ALF. Resampled references can require a different source row from the destination block’s row. [Task scheduler](vvc_threads/README.md) · [Resampled reference rows](vvc_reference_rows/) · [Adaptive loop filtering](vvc_alf_control/) |
 
 ## Reproduce a decoder run
 
-Start from the pinned FFmpeg archive and its FATE samples. The combined runner writes its selected options, native corrections, observed imports and test results outside the repository.
+From the repository root, prepare the compiler and pinned archive. Set `ARCHIVE` to the archive path and `SAMPLES` to the absolute FATE sample directory. The focused builder creates two executables in a scratch directory. Both include the native fixes listed in `providers.json`. The `checked` build adds the Surface providers. Passing `--samples` runs `fate-vvc` on both builds. [Source and compiler setup](../upstream/README.md#prepare-the-source-and-compiler)
 
 ```sh
-work=/tmp/vive-vvc
-python3 ports/ffmpeg/h26x/qualify_vvc.py build "$work" --archive "$archive" --samples "$samples"
+work=$(mktemp -d)
+python3 ports/ffmpeg/h26x/qualify_vvc.py build "$work" --archive "$ARCHIVE" --cc clang --samples "$SAMPLES"
 python3 ports/ffmpeg/h26x/qualify_vvc.py imports "$work"
 ```
 
@@ -25,9 +25,9 @@ Profile a file and an Annex B pipe with the same four-worker decoder. The uninst
 python3 ports/ffmpeg/h26x/audit_decode.py --codec vvc --threads 4 \
   --build "$work/checked" --reference "$work/native/ffmpeg" \
   --caller-map "$work/imports.json" --out "$work/profile" \
-  --sample "$samples/vvc-conformance/IBC_B_Tencent_2.bit" \
-  --sample "$samples/vvc-conformance/10b422_L_5.bit" \
-  --pipe "$samples/vvc-conformance/RPR_A_4.bit"
+  --sample "$SAMPLES/vvc-conformance/IBC_B_Tencent_2.bit" \
+  --sample "$SAMPLES/vvc-conformance/10b422_L_5.bit" \
+  --pipe "$SAMPLES/vvc-conformance/RPR_A_4.bit"
 ```
 
 `run.json` records the instrumented C objects and decoded frame counts. `executed-functions.tsv` names the native source functions and adapters that actually ran. `coverage.lcov` locates their branches. Compare these observations with `compiled-functions.tsv` to locate functions the corpus did not reach. Immutable normative tables do not produce function counters.

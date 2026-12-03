@@ -11,6 +11,27 @@ FFmpeg’s `hevc` parser and software decoder call Surface through their ordinar
 
 [Packet split](nal_packet) · [Slice grammar](hevc_slice_header) · [Tile setup](hevc_tiles/setup.vive) · [Rows and wavefront](hevc_entry) · [Reference management](hevc_refs) · [Pixel reconstruction](hevc_dsp) · [Dolby Vision](dovi)
 
+## Reproduce the checks
+
+The [focused builder](qualify_hevc.py) configures the stock and Surface executables with the same software decoder, filters, protocols and bitstream filters.
+
+From the repository root, prepare the compiler and pinned archive. Set `ARCHIVE` to the archive path and `SAMPLES` to the absolute FATE sample directory. The source audit uses Clang and its corresponding `llvm-profdata` and `llvm-cov` tools. Supply `--llvm-bin DIR` to `audit_decode.py` for a specific LLVM installation. [Source and compiler setup](../upstream/README.md#prepare-the-source-and-compiler)
+
+```sh
+out=$(mktemp -d)
+python3 ports/ffmpeg/h26x/qualify_hevc.py --archive "$ARCHIVE" --out "$out/build" \
+  --samples "$SAMPLES" --cc clang
+python3 ports/ffmpeg/h26x/audit_decode.py --codec hevc --build "$out/build/vive" --out "$out/profile" \
+  --caller-map "$out/build/vive-roots.json" --threads 4 --thread-type frame --thread-type slice --map 0:view:all \
+  --sample "$SAMPLES/hevc-conformance/AMP_A_Samsung_4.bit" \
+  --sample "$SAMPLES/hevc-conformance/WPP_C_ericsson_MAIN10_2.bit" \
+  --sample "$SAMPLES/hevc/alpha.mp4" --sample "$SAMPLES/hevc/pico-mv-hevc.mp4" \
+  --sample "$SAMPLES/mov/dovi-p81.mp4" --sample "$SAMPLES/hevc/tiles_nodeblock.hevc" \
+  --pipe "$SAMPLES/hevc-conformance/SAO_A_RExt_MediaTek_1.bit"
+```
+
+The caller map includes the shared CBS, Dolby, format and AVUtil objects in the profile. The audit writes `run.json`, `executed-functions.tsv`, `combined.profdata` and `coverage.lcov` in the output directory. `llvm-cov show "$out/profile/ffmpeg-hevc-profile" -instr-profile="$out/profile/combined.profdata" --show-branches=count` displays annotated source for that run. [FFmpeg pin](https://github.com/FFmpeg/FFmpeg/tree/239f2c733de417201d7ad3b3b8b0d9b63285b2b1)
+
 ## What ran
 
 On November 17, 2026, a pinned FFmpeg 8.1.1 stock build and one combined candidate each exited zero with all **189** reports passing under `fate-hevc` on Apple M5 Max with large tests and frame threads enabled. The focused builder enabled 105 Vive provider options, including the Dolby Vision MPEG-TS, ISO media and metadata services. All 515 expected caller-to-Surface imports matched across 60 configured FFmpeg objects. The additional bitstream-filter and protocol options exercise DTS/PTS reordering, Annex B conversion, multiview stream switching and AFD/time-code metadata. [Upstream test definitions](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/tests/fate/hevc.mak)
@@ -40,22 +61,3 @@ The public adapters project FFmpeg’s representations into checked workers. The
 | Picture and tile buffers | Map each selected field to its FFmpeg allocator or refpool. Surface controls sizes, allocation order, partial failure and publication. [Picture arrays](hevc_arrays) · [Tile tables](hevc_tiles/setup.vive) |
 
 Clang source coverage measures C and header execution in instrumented objects. Optimized assembly, QSV, VideoToolbox and unexercised branches require separate evidence.
-
-## Reproduce the checks
-
-The [focused builder](qualify_hevc.py) configures the stock and Surface executables with the same software decoder, filters, protocols and bitstream filters. Give it the release archive and FATE sample directory outside the checkout.
-
-```sh
-out=/tmp/vive-hevc
-python3 ports/ffmpeg/h26x/qualify_hevc.py --archive "$archive" --out "$out/build" \
-  --samples "$samples" -j "$jobs"
-python3 ports/ffmpeg/h26x/audit_decode.py --codec hevc --build "$out/build/vive" --out "$out/profile" \
-  --caller-map "$out/build/vive-roots.json" --threads 4 --thread-type frame --thread-type slice --map 0:view:all \
-  --sample "$samples/hevc-conformance/AMP_A_Samsung_4.bit" \
-  --sample "$samples/hevc-conformance/WPP_C_ericsson_MAIN10_2.bit" \
-  --sample "$samples/hevc/alpha.mp4" --sample "$samples/hevc/pico-mv-hevc.mp4" \
-  --sample "$samples/mov/dovi-p81.mp4" --sample "$samples/hevc/tiles_nodeblock.hevc" \
-  --pipe "$samples/hevc-conformance/SAO_A_RExt_MediaTek_1.bit"
-```
-
-The caller map includes the shared CBS, Dolby, format and AVUtil objects in the profile. The audit writes `run.json`, `executed-functions.tsv`, `combined.profdata` and `coverage.lcov` in the output directory. `llvm-cov show "$out/profile/ffmpeg-hevc-profile" -instr-profile="$out/profile/combined.profdata" --show-branches=count` displays annotated source for that run. [FFmpeg pin](https://github.com/FFmpeg/FFmpeg/tree/239f2c733de417201d7ad3b3b8b0d9b63285b2b1)

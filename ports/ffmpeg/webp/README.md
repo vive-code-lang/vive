@@ -42,16 +42,18 @@ vive-ffmpeg -f rawvideo -pixel_format rgba -video_size 64x48 -i frame.rgba \
 
 ## Reproduce
 
+The pixel comparisons use Pillow with WebP support as an independent decoder. Install Pillow in the Python environment used for the checkers, then confirm that `python3 -c "from PIL import features; print(features.check('webp'))"` prints `True`.
+
 Use the ordinary Core compiler built from `fc5d5d5307b5efda65744ae73528238c06740a34`. The reference builder takes the FFmpeg codeload archive for release 8.1.1, commit `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`, at `.research-cache/ffmpeg/n8.1.1.tar.gz` by default. It retains upstream sources and their license files in the ignored build directory, downloads four public FATE assets and runs all five upstream lossless WebP targets. No upstream codec source or FATE image is redistributed in this module. [Reference builder](prepare.py) · [Pinned FATE cases](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/tests/fate/image.mak) · [FATE inputs](https://fate-suite.ffmpeg.org/webp/)
 
 ```sh
-case_dir=$PWD/.research-cache/ffmpeg/webp-lossless
+case_dir=$(mktemp -d)
 native=$PWD/core/.lake/build/bin/nativeC
 python3 ports/ffmpeg/webp/prepare.py --out "$case_dir/reference"
 python3 ports/ffmpeg/webp/build.py --native-c "$native" --out "$case_dir/standalone"
-printf '\377\000\143\000' | "$case_dir/standalone/vive-webp" encode 1 1 - hidden.webp
-"$case_dir/standalone/vive-webp" info hidden.webp
-"$case_dir/standalone/vive-webp" decode hidden.webp hidden.rgba
+printf '\377\000\143\000' | "$case_dir/standalone/vive-webp" encode 1 1 - "$case_dir/hidden.webp"
+"$case_dir/standalone/vive-webp" info "$case_dir/hidden.webp"
+"$case_dir/standalone/vive-webp" decode "$case_dir/hidden.webp" "$case_dir/hidden.rgba"
 python3 ports/ffmpeg/webp/check.py --native-c "$native" --reference "$case_dir/reference" \
   --out "$case_dir/release" --results "$case_dir/release.json"
 python3 ports/ffmpeg/webp/decode_check.py --native-c "$native" --reference "$case_dir/reference" \
@@ -64,6 +66,6 @@ python3 ports/ffmpeg/webp/cli_check.py --app "$case_dir/application/vive-ffmpeg"
   --reference "$case_dir/reference" --results "$case_dir/application.json"
 ```
 
-The producer uses Pillow with WebP support for an independent libwebp decoder. Repeat with `--sanitize` and a separate output directory to instrument the standalone command and ABI tests. It checks exact pixel values from named files and pipes, every packing threshold, transparent RGB, maximum dimensions on a single axis, FATE source re-encoding, malformed RIFF topology, invalid index/table/raw lengths, preserved output sentinels and source/output aliases. [Producer](check.py) · [Retained result](results-macos.json)
+Repeat with `--sanitize` and a separate output directory to instrument the standalone command and ABI tests. It checks exact pixel values from named files and pipes, every packing threshold, transparent RGB, maximum dimensions on a single axis, FATE source re-encoding, malformed RIFF topology, invalid index/table/raw lengths, preserved output sentinels and source/output aliases. [Producer](check.py) · [Retained result](results-macos.json)
 
 The baseline checker takes `--reference` and `--out` as required paths; `--results` selects the receipt location. Keep its generated fixtures and build outputs in scratch, and use the separate decode and CLI checks for those public paths.
