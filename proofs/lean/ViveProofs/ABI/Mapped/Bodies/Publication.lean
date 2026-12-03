@@ -29,7 +29,7 @@ theorem entry (form : Form w ctx) (represented : Represents u.schema ctx.proc w 
     rw [entrySlots,Array.getElem?_append_left room]
     simpa [arguments,List.getElem?_append,lt] using represented.2 input
 
-private theorem field {cells : Cells} {s : Slots} (held : Holds schema space mem row cells s) (at_ : (i,.word) ∈ row) :
+theorem field {cells : Cells} {s : Slots} (held : Holds schema space mem row cells s) (at_ : (i,.word) ∈ row) :
     s[i]? = some (some (.word (Tuple.word s i))) ∧ Body.field cells i = some ((Tuple.word s i).toNat : Int) := by
   obtain ⟨x,y,phys,ref,rep⟩ := held.get at_
   cases rep with

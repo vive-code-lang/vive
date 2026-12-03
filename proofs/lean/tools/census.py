@@ -42,7 +42,7 @@ name = "viveProofs"
 path = {json.dumps(str(lib), ensure_ascii=False)}
 [[lean_lib]]
 name = "CensusSupport"
-roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys","CensusResident","CensusSlices"]
+roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys","CensusResident","CensusSlices","CensusText"]
 moreLeanArgs = ["--error=hasSorry"]
 [[lean_exe]]
 name = "census"
@@ -68,6 +68,15 @@ root = "CensusProviders"
         (work / task_reader.name).write_text(
             'import Vive.Compiler.Coverage.File\n'
             'def Census.sourceTasks (_ : Vive.Compiler.Coverage.FileInput) : List (String × Vive.JsonOutput.Value) := []\n')
+    text_reader = lib / 'tools/CensusText.lean'
+    if text_reader.is_file():
+        shutil.copyfile(text_reader, work / text_reader.name)
+    else:
+        (work / text_reader.name).write_text(
+            'import Vive.Compiler.Coverage.File\n'
+            'def Census.fileText (_ : α) : List (String × Vive.JsonOutput.Value) := []\n'
+            'def Census.clientText (_ : α) (_ : β) : List (String × Vive.JsonOutput.Value) := []\n'
+            'def Census.packageText (_ : α) (_ : String) : List (String × Vive.JsonOutput.Value) := []\n')
     readers = [('CensusKeys', 'StructuralKeys', 'keyClaims'),
                ('CensusResident', 'Resident/Sort/Contract', 'residentClaims'),
                ('CensusSlices', 'Slices', 'sliceClaims')]

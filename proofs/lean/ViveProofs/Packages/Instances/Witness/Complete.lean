@@ -122,18 +122,22 @@ private theorem collected (hit : CallPolicy.collectBodies policy native qs direc
     · exact ⟨_,read⟩
     exact ih more tail
 
+theorem tested {p : Checked} (issued : p.callRestrictions instances policy = .ok r) (member : q ∈ p.procs) :
+    ∃ issue, q.violation? policy r.nativeTypes = .ok issue := by
+  obtain ⟨_,_,_,_,run,_⟩ := Checked.restrictions_graph issued
+  exact collected run member
+
 theorem selected (sel : p.selectMethod req = .ok i) : destination p req = i := by
   unfold destination
   rw [Resolution.requested sel]; rfl
 
 theorem inspectable (closed : Covers p roots pool) (issued : p.callRestrictions instances policy = .ok r) :
     Inspectable p r policy pool := by
-  obtain ⟨_,_,_,_,collect,_⟩ := Checked.restrictions_graph issued
   intro i mem
   have ready := closed.resolved i mem
   obtain ⟨q,cs,body,targets,uses⟩ := ready.sites
   rw [Checked.findProc?_eq] at body
-  obtain ⟨_,read⟩ := collected collect (List.mem_of_find?_eq_some body)
+  obtain ⟨_,read⟩ := tested issued (List.mem_of_find?_eq_some body)
   refine ⟨q,_,cs,by simpa using body,read,targets,?_⟩
   intro child used
   have request := (uses child).mp used

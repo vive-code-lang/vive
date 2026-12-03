@@ -49,7 +49,7 @@ theorem values (call : a.Calls w) (heap : Store) :
   have ptr : byPointer w i := by simp [byPointer,read,mode]
   exact pointed ptr heap
 
-private theorem published (call : a.Calls w) (s : Shared.State) :
+theorem published (call : a.Calls w) (s : Shared.State) :
     a.finish out caller (Shared.leave w s) = a.finish out caller (s.view (entryFrame w)) := by
   cases s with
   | running | undefined => rfl
