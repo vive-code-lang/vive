@@ -33,7 +33,7 @@ def Scripts.read (decl : Expression.Source) (records : List Record) : Option Scr
   let frame ← (Body.interface decl).toOption
   let roles := loans decl frame
   let interpret := if roles.isEmpty then Body.Script.protocol else withGrants roles
-  let body ← (Body.read decl records .phases interpret).toOption
+  let body ← (Body.read decl records .phases).toOption
   return .body (interpret body.ports 0 body.script)
 
 end Vive.Compiler.Correspondence.Lexical.Owned.Exact

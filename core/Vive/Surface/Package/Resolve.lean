@@ -146,6 +146,19 @@ def typeUnit (s : Scope) (m : Interface) : Result ParsedModule := do
   let decls ← m.types.toList.mapM fun (_,d) => resolveTypeDecl ctx d
   return {name := textToken m.origin,imports := #[],declarations := decls.toArray}
 
+def resolvedSignature (s : Scope) (m : Interface) (f : Member) : Result FunctionType := do
+  let params ← f.params.mapM fun p => do return (p.name.text,← s.resolveTy m p.type.get! p.mode)
+  return {params, result := ← s.resolveTy m f.result, modes := f.params.map (·.mode), effects := f.effects.map (·.text)}
+
+def addSignature (s : Scope) (m : Interface) (env : TypeEnv) (n : String) : Result TypeEnv := do
+  let signature ← resolvedSignature s m m.members[n]!
+  let symbol := memberName m.package m.name n
+  let env := {env with signatures := env.signatures.insert symbol signature}
+  if let .result (.named role) _ := signature.result then
+    if m.residents.contains role then
+      return {env with residentProducers := env.residentProducers.insert symbol role}
+  return env
+
 /-- Core implementations and external logical imports contribute signatures only. -/
 def addSignatures (s : Scope) (env : TypeEnv) : Result TypeEnv := do
   let mut env := env
@@ -153,18 +166,7 @@ def addSignatures (s : Scope) (env : TypeEnv) : Result TypeEnv := do
     for (name,parent,index) in m.residents do
       let role : ResidentRole := {parent := .named parent, parentInput := index, kind := .anchored, carrier := m.carriers[name]!}
       env := {env with residents := env.residents.insert name role}
-  for (_,m) in s.modules do
-    for n in m.order do
-      let f := m.members[n]!
-      let params ← f.params.mapM fun p => do return (p.name.text,← s.resolveTy m p.type.get! p.mode)
-      let signature := {params,result := ← s.resolveTy m f.result,modes := f.params.map (·.mode),
-                        effects := f.effects.map (·.text) : FunctionType}
-      let symbol := memberName m.package m.name n
-      env := {env with signatures := env.signatures.insert symbol signature}
-      if let .result (.named role) _ := signature.result then
-        if m.residents.contains role then
-          env := {env with residentProducers := env.residentProducers.insert symbol role}
-  return env
+  s.modules.foldM (init := env) fun current _ m => m.order.foldlM (addSignature s m) current
 
 def unitNames (m : Interface) (file : String) (unit : ParsedModule) : Std.HashMap String String := Id.run do
   let mut privateNames := {}

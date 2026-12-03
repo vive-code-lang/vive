@@ -761,6 +761,17 @@ position when every name in the unit is outside the request set.
 [Authority through forwarding](../../proofs/lean/ViveProofs/Effects/Forward/Authority.lean) ·
 [Physical linker](../../proofs/lean/ViveProofs/Effects/Package/Physical.lean)
 
+The type checker starts with a signature for each registered callable,
+including private members and decoded dependencies. `Headers.acquired`
+proves that the ordered names of each acquired module are exactly its
+member keys after logical closure. `Headers.captured_iff` characterizes
+the lookup at its physical symbol by the original parameter labels,
+resolved nominal types, modes, result and ordered effect names.
+`Headers.input_headers` derives this table from successful manifest
+loading and package preparation. `Header.parameter` identifies the
+label, type and mode at each source position.
+[Initial type environment](../../proofs/lean/ViveProofs/Effects/Package/Headers.lean)
+
 A successful `Package.prepare` has the intermediate witnesses in
 `Preparation.stages`. Its source array starts with the loaded numeric
 definitions and adds one linked unit per parsed input file in order.
