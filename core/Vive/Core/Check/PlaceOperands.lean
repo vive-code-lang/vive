@@ -28,7 +28,8 @@ structure Builder where
 def Builder.index (b : Builder) (name : String) : Result Nat :=
   (b.slots.findIdx? (·.name == name)).elim (.error s!"unknown slot '{name}'") .ok
 
-private def Builder.expose (b : Builder) (records : List Record) (d : Proc) (root : Nat) :
+/-- Bind the child slots of an opened product, reusing prior exposures. -/
+def Builder.expose (b : Builder) (records : List Record) (d : Proc) (root : Nat) :
     Result (Builder × List Nat) := do
   if let some part := b.plan.products.find? (·.parent == root) then return (b,part.fields)
   let parent := b.slots[root]!
@@ -46,7 +47,8 @@ private def Builder.expose (b : Builder) (records : List Record) (d : Proc) (roo
     slots := b.slots ++ children.toArray
     plan := ⟨b.plan.products ++ [⟨root,indices⟩]⟩},indices)
 
-private def Builder.place (b : Builder) (rs : List Record) (d : Proc) (root : Nat)
+/-- Follow a projected path through the product partition. -/
+def Builder.place (b : Builder) (rs : List Record) (d : Proc) (root : Nat)
     (fields : List String) : Result (Builder × Nat) :=
   fields.foldlM (init := (b,root)) fun (state,parent) field => do
     let (i,_) ← FieldProjection.field rs d.origin state.slots[parent]!.ty field
