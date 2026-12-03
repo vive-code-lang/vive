@@ -6660,7 +6660,7 @@
     },
     {
       "id": "shared-field-readers",
-      "path": "ports/defradb/bootstrap_typed_fields/witness.vive",
+      "path": "core/spec/examples/shared-field-readers.vive",
       "profile": "storage",
       "kind": "positive",
       "check": "check",
