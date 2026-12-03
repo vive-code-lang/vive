@@ -228,6 +228,13 @@ requires every visit to succeed and every schedule to reach a permitted
 terminal outcome. This proof transfers in both directions for any
 postcondition on the outcome, held grants, banks, world and provider state.
 
+When a callable entry dispatches to the scheduler, each successful result
+has a [source execution](../Vive/Compiler/Correspondence/Scheduling/Execute.lean)
+with the same returned values, refusal or fault and the same final memory. If
+the callable entry passes admission and its source contract holds for every
+schedule, the selected call returns a permitted result at every sufficient
+fuel budget.
+
 For example, inspect `./dev coverage core/std/tests/sync/tasks.vive grouped`. Its linked
 worker takes an extra jump after releasing a loan. The interleaving proof
 allows that jump and the built-in round-robin schedule can allocate a

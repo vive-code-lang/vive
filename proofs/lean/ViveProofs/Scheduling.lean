@@ -22,6 +22,18 @@ open Vive.Compiler.Correspondence.Scheduling (observation output byLeaf admit)
 def check (s : Surface.Selected input src catalog root) (pace : Scheduling.Pace := .clock) :=
   Scheduling.certify s.whole.meaning s.graph root pace
 
+/-- Obtain the source and linked workers of a successful query, with
+    the certificate needed by `Scheduling.execute_replay`,
+    `Scheduling.callable_replay` and `Scheduling.callable_total`. -/
+theorem workers (s : Surface.Selected input src catalog root) (ran : (check s pace).isOk) :
+    ∃ cert a b, check s pace = .ok cert ∧
+      s.whole.meaning.findProc? root = some a ∧ s.graph.findProc? root = some b := by
+  cases h : check s pace with
+  | error _ => rw [h] at ran; contradiction
+  | ok cert =>
+    obtain ⟨a,b,left,right,_⟩ := cert.lookup root cert.entry
+    exact ⟨cert,a,b,rfl,left,right⟩
+
 /-- Correspondence under every finite schedule, including the built-in
     schedule at every fuel budget. Outputs retain the world and each
     worker's slots, stack data, banks and grants. -/
@@ -45,13 +57,10 @@ structure Agreement (source graph : Checked) (a b : CheckedProc) : Prop where
 theorem checked (s : Surface.Selected input src catalog root) (ran : (check s).isOk) :
     ∃ a b, s.whole.meaning.findProc? root = some a ∧ s.graph.findProc? root = some b ∧
       Agreement s.whole.meaning s.graph a b := by
-  cases h : check s with
-  | error _ => rw [h] at ran; contradiction
-  | ok cert =>
-    obtain ⟨a,b,left,right,_⟩ := cert.lookup root cert.entry
-    exact ⟨a,b,left,right,fun _ _ _ _ _ _ => Scheduling.execute cert left right,
-      fun _ _ _ _ _ _ => Scheduling.schedule cert left right,
-      fun driver allow _ _ _ _ _ _ _ => Scheduling.hosted cert left right (Scheduling.Replies.byLeaf cert driver) allow⟩
+  obtain ⟨cert,a,b,_,left,right⟩ := workers s ran
+  exact ⟨a,b,left,right,fun _ _ _ _ _ _ => Scheduling.execute cert left right,
+    fun _ _ _ _ _ _ => Scheduling.schedule cert left right,
+    fun driver allow _ _ _ _ _ _ _ => Scheduling.hosted cert left right (Scheduling.Replies.byLeaf cert driver) allow⟩
 
 /-- When the public runner selects scheduled execution, comparison to
     the source's scheduler uses the same grants and instruction budget.
@@ -115,13 +124,10 @@ theorem Interleavings.hostedTotal (h : Interleavings source graph a b) :
 theorem interleavings (s : Surface.Selected input src catalog root) (ran : (check s pace).isOk) :
     ∃ a b, s.whole.meaning.findProc? root = some a ∧ s.graph.findProc? root = some b ∧
       Interleavings s.whole.meaning s.graph a b := by
-  cases h : check s pace with
-  | error _ => rw [h] at ran; contradiction
-  | ok cert =>
-    obtain ⟨a,b,left,right,_⟩ := cert.lookup root cert.entry
-    exact ⟨a,b,left,right,fun _ _ _ _ _ => Scheduling.stock_equivalent cert left right,
-      fun driver _ _ _ _ _ _ _ => Scheduling.hosted_equivalent cert left right (Scheduling.Replies.byLeaf cert driver),
-      fun _ _ _ _ _ => Scheduling.stock_diverges cert left right,
-      fun driver _ _ _ _ _ _ _ => Scheduling.hosted_diverges cert left right (Scheduling.Replies.byLeaf cert driver)⟩
+  obtain ⟨cert,a,b,_,left,right⟩ := workers s ran
+  exact ⟨a,b,left,right,fun _ _ _ _ _ => Scheduling.stock_equivalent cert left right,
+    fun driver _ _ _ _ _ _ _ => Scheduling.hosted_equivalent cert left right (Scheduling.Replies.byLeaf cert driver),
+    fun _ _ _ _ _ => Scheduling.stock_diverges cert left right,
+    fun driver _ _ _ _ _ _ _ => Scheduling.hosted_diverges cert left right (Scheduling.Replies.byLeaf cert driver)⟩
 
 end ViveProofs.Scheduling
