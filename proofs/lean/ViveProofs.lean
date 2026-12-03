@@ -8,3 +8,5 @@ import ViveProofs.Execution
 import ViveProofs.Surface
 import ViveProofs.Packages
 import ViveProofs.Protocols
+import ViveProofs.Specification.Progress
+import ViveProofs.Specification.Refinement
