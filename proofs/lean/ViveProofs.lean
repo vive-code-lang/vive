@@ -6,6 +6,7 @@ import ViveProofs.Compiler
 import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
 import ViveProofs.Concurrency.External
+import ViveProofs.Concurrency.Fairness
 import ViveProofs.Concurrency.External.Visit
 import ViveProofs.CoreSyntax
 import ViveProofs.Cost
@@ -50,6 +51,7 @@ import ViveProofs.Renderer.Places
 import ViveProofs.Renderer.Plain
 import ViveProofs.Renderer.Procedures
 import ViveProofs.Renderer.Views
+import ViveProofs.Renderer.Words.Demand
 import ViveProofs.Renderer.Workers.Parameters
 import ViveProofs.Scheduling
 import ViveProofs.Signatures

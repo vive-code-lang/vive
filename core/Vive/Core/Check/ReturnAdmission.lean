@@ -101,7 +101,7 @@ private theorem unshared {diagnostic : Nat → String} {items : List Nat}
 theorem formal_origin {j : Nat} (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok = .ok ())
     (formal : d.args[j]? = some arg) (named : arg.origins = some ns) (live_ : d.liveOnExit ok arg) :
     ∃ want, declaredLoan d ns = .ok want ∧ (s[j]! = .loan want ∨
-      (arg.ty.isWindow ∧ CoveredBy s want.roots j ∧
+      (arg.ty.isWindow ∧ CoveredBy (fun i => (slotAt d i).ty.isLoan) s want.roots j ∧
         ∀ i ∈ s[j]!.parents, (slotAt d i).ty.isExclusiveView → (slotAt d i).origins.isNone)) := by
   have h := ((checked_slots d s ok accepted).1 j arg formal).2
   unfold checkReturnOrigin at h

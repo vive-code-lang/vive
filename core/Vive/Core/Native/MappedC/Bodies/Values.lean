@@ -10,7 +10,11 @@ inductive Computes (s : Schema) (r : Row) : Op → Nat → Logical → Expr → 
   | set (arg : hasWord r x) : Computes s r (.set d x) d .word (.value x)
   | copy (arg : (i,t) ∈ r) : Computes s r (.scalar d (.copy i)) d t (.value (.reg i))
   | flag (arg : (i,.flag) ∈ r) : Computes s r (.scalar d (.wordOfBool i)) d .word (.fromFlag i)
-  | add (a : hasWord r x) (b : hasWord r y) : Computes s r (.bin .add d x y) d .word (.add x y)
+  | literal : Computes s r (.scalar d (.boolSet b)) d .flag (.literal b)
+  | different (a : (x,.flag) ∈ r) (b : (y,.flag) ∈ r) :
+      Computes s r (.scalar d (.boolXor x y)) d .flag (.different x y)
+  | binary (f : Vive.C.Mapped.Body.WordOp) (a : hasWord r x) (b : hasWord r y) :
+      Computes s r (.bin f.code d x y) d .word (.binary f x y)
   | length (arg : (i,t) ∈ r) (extent : hasLength t) : Computes s r (.len d i) d .word (.length i)
   | field (arg : (i,.host (.record name)) ∈ r) (mapping : s.field name j = some f) :
       Computes s r (.host (.field d i name f.name j)) d f.ty (.field i f.select)
@@ -21,9 +25,18 @@ structure Assignment (s : Schema) (r : Row) (op : Op) where
   rhs : Expr
   computes : Computes s r op dst sort rhs
 
-private def typed (r : Row) (i : Nat) : Option {t // (i,t) ∈ r} := do
+def typed (r : Row) (i : Nat) : Option {t // (i,t) ∈ r} := do
   let t ← r.lookup i
   if h : (i,t) ∈ r then some ⟨t,h⟩ else none
+
+private def wordOp : (op : IR.Bin) → Option {f : Vive.C.Mapped.Body.WordOp // f.code = op}
+  | .add => some ⟨.add,rfl⟩
+  | .sub => some ⟨.sub,rfl⟩
+  | .mul => some ⟨.mul,rfl⟩
+  | .band => some ⟨.band,rfl⟩
+  | .bor => some ⟨.bor,rfl⟩
+  | .xor => some ⟨.xor,rfl⟩
+  | _ => none
 
 def assignment? (s : Schema) (r : Row) : (op : Op) → Option (Assignment s r op)
   | .set d x => if h : hasWord r x then some ⟨d,_,_,.set h⟩ else none
@@ -31,8 +44,14 @@ def assignment? (s : Schema) (r : Row) : (op : Op) → Option (Assignment s r op
     let ⟨t,h⟩ ← typed r i
     return ⟨d,t,_,.copy h⟩
   | .scalar d (.wordOfBool i) => if h : (i,.flag) ∈ r then some ⟨d,_,_,.flag h⟩ else none
-  | .bin .add d a b =>
-    if h : hasWord r a ∧ hasWord r b then some ⟨d,_,_,.add h.1 h.2⟩ else none
+  | .scalar d (.boolSet _) => some ⟨d,_,_,.literal⟩
+  | .scalar d (.boolXor x y) =>
+    if h : (x,.flag) ∈ r ∧ (y,.flag) ∈ r then some ⟨d,_,_,.different h.1 h.2⟩ else none
+  | .bin op d a b => do
+    let ⟨f,eq⟩ ← wordOp op
+    if h : hasWord r a ∧ hasWord r b then
+      some ⟨d,.word,.binary f a b,eq ▸ .binary f h.1 h.2⟩
+    else none
   | .len d i => do
     let ⟨t,h⟩ ← typed r i
     if l : hasLength t then some ⟨d,_,_,.length h l⟩ else none
@@ -47,10 +66,13 @@ def assignment? (s : Schema) (r : Row) : (op : Op) → Option (Assignment s r op
 
 inductive Decides (r : Row) : Op → Test → Prop where
   | cmp (a : hasWord r x) (b : hasWord r y) : Decides r (.cmp op x y) (.cmp op x y)
+  | flagEq (a : (x,.flag) ∈ r) (b : (y,.flag) ∈ r) : Decides r (.boolEq x y) (.flagEq x y)
   | text (a : (x,.host .text) ∈ r) (b : (y,.host .text) ∈ r) : Decides r (.host (.textEq x y)) (.equal x y)
 
 def condition? (r : Row) : (op : Op) → Option {test // Decides r op test}
   | .cmp _ a b => if h : hasWord r a ∧ hasWord r b then some ⟨_,.cmp h.1 h.2⟩ else none
+  | .boolEq a b =>
+    if h : (a,.flag) ∈ r ∧ (b,.flag) ∈ r then some ⟨_,.flagEq h.1 h.2⟩ else none
   | .host (.textEq a b) =>
     if h : (a,.host .text) ∈ r ∧ (b,.host .text) ∈ r then some ⟨_,.text h.1 h.2⟩ else none
   | _ => none

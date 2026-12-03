@@ -10,12 +10,11 @@ namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 open Check.Flow.AccessFacts (Guarded)
 
-theorem Links.call_reads (links : Links p q c) (made : Issued q c t) (raw : Unrooted q.decl)
+theorem Links.call_duties (links : Links p q c) (made : Issued q c t) (raw : Unrooted q.decl)
     (unit_ : q.decl.childWindows = []) (legal : Check.MergeableFrame (env p q.decl plan).slots f)
-    (types : HasOperands (env p q.decl plan) (.call n ts args ws)) (guards : Guarded (env p q.decl plan) (.call n ts args ws))
-    (sep : Separates (env p q.decl plan) f (.call n ts args ws))
-    (ok : Check.transfer c.scope pc (SlotState.hasLoan f) f (.call n ts args ws) = .ok out) :
-    Reads (env p q.decl plan) f (.call n ts args ws) := by
+    (types : HasOperands (env p q.decl plan) (.call n ts args ws))
+    (ok : Check.transfer c.scope pc (SlotState.hasLoan f) f (.call n ts args preflight_) = .ok out) :
+    Obligations (env p q.decl plan) f (.call n ts args ws) := by
   let g := env p q.decl plan
   have arity := (applicable_shape types.1).2
   have expected (d) (found : Check.findProc c.scope.program n = .ok d) := links.formal arity found
@@ -26,7 +25,15 @@ theorem Links.call_reads (links : Links p q c) (made : Issued q c t) (raw : Unro
   obtain ⟨d,found,formals⟩ := Check.Flow.Arguments.formals (g:=g) plain windows links.records raw.locals
     (fun _ got => (expected _ got).2.1) bound ok
   obtain ⟨target,linked,same⟩ := (expected d found).1
-  have rule : Obligations g f (.call n ts args ws) := ⟨target,linked,(Admission.actuals_eq same).mpr formals⟩
+  exact ⟨target,linked,(Admission.actuals_eq same).mpr formals⟩
+
+theorem Links.call_reads (links : Links p q c) (made : Issued q c t) (raw : Unrooted q.decl)
+    (unit_ : q.decl.childWindows = []) (legal : Check.MergeableFrame (env p q.decl plan).slots f)
+    (types : HasOperands (env p q.decl plan) (.call n ts args ws)) (guards : Guarded (env p q.decl plan) (.call n ts args ws))
+    (sep : Separates (env p q.decl plan) f (.call n ts args ws))
+    (ok : Check.transfer c.scope pc (SlotState.hasLoan f) f (.call n ts args ws) = .ok out) :
+    Reads (env p q.decl plan) f (.call n ts args ws) := by
+  have rule := links.call_duties made raw unit_ legal types ok
   exact Check.Flow.AccessFacts.checked_reads ok (Check.Flow.AccessFacts.call ok) rule rfl raw.locals
     (made.reuse legal) legal.1 made.ty types guards sep
 

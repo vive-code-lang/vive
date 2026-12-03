@@ -29,10 +29,26 @@ abbrev Vars := List Variable
 def Vars.id? (vs : Vars) (p : Scalar.Place) := vs.findIdx? (fun v => v.place == p)
 def Vars.type? (vs : Vars) (i : Nat) := vs[i]?.map Variable.ty
 
+/-- Full-width unsigned operations with no signed promotions. -/
+inductive WordOp where
+  | add | sub | mul | band | bor | xor
+  deriving Repr, DecidableEq
+
+def WordOp.code : WordOp → Core.IR.Bin
+  | .add => .add | .sub => .sub | .mul => .mul
+  | .band => .band | .bor => .bor | .xor => .xor
+
+def WordOp.parse : Scalar.Binary → Option WordOp
+  | .add => some .add | .sub => some .sub | .mul => some .mul
+  | .band => some .band | .bor => some .bor | .xor => some .xor
+  | _ => none
+
 inductive Expr where
   | value (x : Arg)
   | fromFlag (src : Nat)
-  | add (x y : Arg)
+  | literal (value : Bool)
+  | different (x y : Nat)
+  | binary (op : WordOp) (x y : Arg)
   | field (src : Nat) (p : Projection)
   | item (src : Nat) (elem : Element) (at_ : Arg)
   | length (src : Nat)
@@ -40,6 +56,7 @@ inductive Expr where
 
 inductive Test where
   | cmp (op : Cmp) (x y : Arg)
+  | flagEq (x y : Nat)
   | equal (x y : Nat)
   deriving Repr, DecidableEq
 

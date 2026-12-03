@@ -20,21 +20,31 @@ private def visit (slots : Array Slot) (old incoming : Live) (i : Nat) (z : Join
   let t ← choose slots i old[i]! incoming[i]!
   return .yield (update old i z t)
 
+private theorem scan_eq (z : Joined) :
+    joinLive.scan slots old incoming i z.1 z.2 count =
+      (do let ⟨changed, result⟩ ← forIn (List.range' i count) z (visit slots old incoming)
+          return if changed then some result else none) := by
+  induction count generalizing i z with
+  | zero => cases z; rfl
+  | succ n ih =>
+    rw [joinLive.scan, List.range', List.forIn_cons, visit, choose]
+    by_cases h : old[i]! != incoming[i]!
+    · simp only [h, if_true]
+      cases joinDifferent slots i old[i]! incoming[i]! with
+      | error => rfl
+      | ok t =>
+        simp only [pure, Except.pure, bind, Except.bind, update]
+        split
+        · exact ih (i := i+1) ⟨true, z.2.set! i t⟩
+        · exact ih (i := i+1) z
+    · simp [h, update, pure, Except.pure, bind, Except.bind]
+      exact ih (i := i+1) z
+
 private theorem walk_eq :
     joinLive slots old incoming =
       (do let ⟨changed, result⟩ ← forIn (List.range' 0 slots.size) (⟨false, old⟩ : Joined) (visit slots old incoming)
           return if changed then some result else none) := by
-  simp only [joinLive, Std.Range.forIn_eq_forIn_range', Std.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one]
-  congr 2
-  funext i z
-  cases z
-  unfold visit choose update
-  by_cases h : old[i]! != incoming[i]!
-  · simp only [h, if_true, pure_bind]
-    congr 1
-    funext t
-    split <;> rfl
-  · simp [h, bind, Except.bind, pure, Except.pure]
+  exact scan_eq ⟨false, old⟩
 
 private structure Progress (slots : Array Slot) (old incoming : Live) (i : Nat) (z : Joined) : Prop where
   length : z.2.size = old.size

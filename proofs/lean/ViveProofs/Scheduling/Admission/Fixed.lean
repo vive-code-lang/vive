@@ -14,13 +14,16 @@ open ViveProofs.Expressions
 open Vive.Runtime.Service (RunOptions)
 open Interleaving
 
-def Executes (c : Views.Certificate src compiled root target) (policy : RunPolicy) (driver : Hosted.Driver σ)
+def Runs (graph : Checked) (worker : CheckedProc) (policy : RunPolicy) (driver : Hosted.Driver σ)
     (cfg : RunOptions) (host : σ) (vote : Nat → Scheduler.Activation → Bool)
     (args : Actuals) (mem : Memory) (answer : Option Packet) (final : Memory) :=
-  let start := boot c args mem
-  aligned c.lexical.entry.proc args ∧ ∃ ticks slots hs bs w,
-    Hosted.run driver c.graph cfg policy start.1 (start.2,host) ticks vote = .ok (.returned (.returned answer.isSome slots) hs bs,w,host) ∧
-      w.memory = final ∧ emitted args.length (resultWidth c.lexical.entry.proc) answer slots ∧ returned args slots
+  let start := Runnable.boot worker (Lexical.arguments worker args) mem
+  aligned worker args ∧ ∃ ticks slots hs bs w,
+    Hosted.run driver graph cfg policy start.1 (start.2,host) ticks vote = .ok (.returned (.returned answer.isSome slots) hs bs,w,host) ∧
+      w.memory = final ∧ emitted args.length (resultWidth worker) answer slots ∧ returned args slots
+
+abbrev Executes (c : Views.Certificate src compiled root target) (policy : RunPolicy) (driver : Hosted.Driver σ) :=
+  Runs c.graph c.lexical.entry.proc policy driver
 
 private theorem unmapped {mask : Mask} {t : Scheduler.Task} (done : mask.task t = .returned out hs bs) :
     t = .returned out hs bs := by cases t <;> cases done; rfl

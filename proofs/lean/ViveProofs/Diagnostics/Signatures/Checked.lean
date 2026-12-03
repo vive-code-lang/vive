@@ -31,17 +31,32 @@ private theorem rows {o : Admission.Origin} {s : Sites.Path o} (frame : o.Frame 
   have bound : i < s.candidate.code.size := by rw [s.candidateWidth]; exact (Array.getElem?_eq_some_iff.mp hit).1
   exact SourceRows.route (s.route (Sites.get (getElem?_pos s.candidate.code i bound) hit))
 
-theorem linked {o : Admission.Origin} {s : Sites.Path o} (accepted : o.Produces p concrete excluded graph)
-    (frame : o.Frame worker s.candidate) : Linked p.procs worker.decl :=
-  (sources accepted _ s.member).after (.carried (header s.read frame) (rows frame))
+private theorem selectedFrame {o : Admission.Origin} {s : Sites.Path o} (accepted : o.Produces p concrete excluded graph)
+    (frame : o.Frame worker s.candidate) : Issued p.procs [] worker.decl :=
+  (supplied accepted _ s.member).after (.carried (header s.read frame) (rows frame))
 
-theorem member {o : Admission.Origin} (accepted : o.Produces p concrete excluded graph)
-    (hit : q ∈ graph.procs) : Linked p.procs q.decl := by
+theorem issued {o : Admission.Origin} (accepted : o.Produces p concrete excluded graph)
+    (hit : q ∈ graph.procs) : Issued p.procs [] q.decl := by
   obtain ⟨d,src,b,run,frame⟩ := accepted.frame hit
   rcases Sites.resolvedPath src run with ⟨_,same⟩|⟨s,rfl⟩
   · have old := congrArg Proc.body frame.decl
-    exact (sources accepted _ src).after (.same (header run frame) (old.trans same))
-  · exact linked accepted frame
+    exact (supplied accepted _ src).after (.same (header run frame) (old.trans same))
+  · exact selectedFrame accepted frame
+
+theorem linked {o : Admission.Origin} {s : Sites.Path o} (accepted : o.Produces p concrete excluded graph)
+    (frame : o.Frame worker s.candidate) : Linked p.procs worker.decl := (selectedFrame accepted frame).linked
+
+theorem member {o : Admission.Origin} (accepted : o.Produces p concrete excluded graph)
+    (hit : q ∈ graph.procs) : Linked p.procs q.decl := (issued accepted hit).linked
+
+/-- The location of every checked PC is a source header or instruction
+    of the supplied program, or one of the two shared slice intrinsics. -/
+theorem checked_site {i : Nat} (run : check p = .ok g) (mem : q ∈ g.procs) (hit : q.code[i]? = some op) :
+    ∃ row, q.decl.body[i]? = some row ∧ OriginSite p.procs row.location := by
+  obtain ⟨_,accepted⟩ := check_bodies run
+  obtain ⟨_,_,_,row,_,line,_⟩ := Sites.issued accepted mem hit
+  refine ⟨row,line,?_⟩
+  simpa using (issued accepted mem).site (Position.row (Array.mem_of_getElem? line))
 
 /-- The original declaration and instruction position that supplied
     the allocated fault. The source and allocated rows agree on their
@@ -64,7 +79,7 @@ theorem FaultAt.location (site : FaultAt p q pc) : site.line.location = site.cur
 
 theorem FaultAt.header (site : FaultAt p q pc) : Clone.Header site.declaration q := site.related.header
 
-private theorem fromLinked {p : Program} {pc : Nat} (link : Linked p.procs q)
+theorem Linked.faultAt {p : Program} {pc : Nat} (link : Linked p.procs q)
     (hit : q.body[pc]? = some row) (words : row.words = ["fault"]) : Nonempty (FaultAt p q pc) := by
   obtain ⟨d,m,h,i,src,earlier,eq⟩ := link.source hit words
   exact ⟨⟨d,m,h,i,src,earlier,(congrArg Line.words eq).trans words,row,hit,eq⟩⟩
@@ -72,7 +87,7 @@ private theorem fromLinked {p : Program} {pc : Nat} (link : Linked p.procs q)
 theorem fault {o : Admission.Origin} {pc : Nat} (accepted : o.Produces p concrete excluded graph)
     (mem : q ∈ graph.procs) (hit : q.code[pc]? = some .fault) : Nonempty (FaultAt p q.decl pc) := by
   obtain ⟨s,frame,idx,row,_,words,found⟩ := SourceRows.fault accepted mem hit
-  exact fromLinked (linked accepted frame) found words
+  exact Linked.faultAt (linked accepted frame) found words
 
 /-- A checked fault comes from an explicit fault token in an input
     procedure, with exactly the same lexical name, file and position. -/
@@ -91,6 +106,6 @@ theorem rechecked {pc : Nat} {img : KeyLower.ConcreteImage} (run : img.recheck =
 theorem concrete (site : Sites.FaultRow original root target pc) :
     Nonempty (FaultAt site.recheck.image.program target.decl pc) := by
   have kept := linked site.accepted site.frame
-  exact fromLinked (kept.after (.same site.retained.header site.retained.body)) site.current site.words
+  exact Linked.faultAt (kept.after (.same site.retained.header site.retained.body)) site.current site.words
 
 end ViveProofs.Diagnostics.Signatures

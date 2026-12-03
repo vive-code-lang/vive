@@ -25,13 +25,13 @@ inductive SupportedBy (f : Frame) (roots : List Nat) : Nat → Prop
   | derived (slot : f[i]? = some s) (live : occupied s) (parents : s.parents ≠ [])
       (all : ∀ j ∈ s.parents, SupportedBy f roots j) : SupportedBy f roots i
 
-theorem supported_of_covered (h : CoveredBy f roots i) : SupportedBy f roots i := by
+theorem supported_of_covered (h : CoveredBy via f roots i) : SupportedBy f roots i := by
   induction h with
   | named mem => exact .named mem
-  | projection slot _ ih =>
+  | projection _ slot _ ih =>
     exact .derived slot rfl (by simp [SlotState.parents, LoanOrigin.roots])
       (by simpa [SlotState.parents, LoanOrigin.roots] using ih)
-  | choices slot _ ih => exact .derived slot rfl (by simp [SlotState.parents, LoanOrigin.roots]) ih
+  | choices _ slot _ ih => exact .derived slot rfl (by simp [SlotState.parents, LoanOrigin.roots]) ih
 
 theorem slot_of_fits (fit : Fits g a b) (h : b[i]? = some target) :
     ∃ s, a[i]? = some s ∧ Weakens (g.slot i) s target := by

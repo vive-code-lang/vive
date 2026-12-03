@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.WorkerExecution
 import ViveProofs.Renderer.Floating.Flow.Frame
 import ViveProofs.Renderer.Floating.Flow.Objects
 import ViveProofs.Arithmetic.Floating.Sequence
@@ -24,11 +25,11 @@ open Arithmetic (AtPhysicalFrame)
 open Arithmetic.Floating (Prediction Completion successor reachable_floating)
 open Arithmetic.Floating.Sequence (Choose)
 
-variable {c : Image p name symbol generated} {pc : Nat} {slots : Slots} {store : Store}
+variable {c : Image p name symbol generated openCalls} {pc : Nat} {slots : Slots} {store : Store}
 
-abbrev frameAt (c : Image p name symbol generated) (pc : Nat) (slots : Slots) : Frame := ⟨c.proc, pc, slots⟩
+abbrev frameAt (c : Image p name symbol generated openCalls) (pc : Nat) (slots : Slots) : Frame := ⟨c.proc, pc, slots⟩
 
-structure Here (c : Image p name symbol generated) (pc : Nat) (slots : Slots) (store : Store) : Prop where
+structure Here (c : Image p name symbol generated openCalls) (pc : Nat) (slots : Slots) (store : Store) : Prop where
   listed : pc ∈ c.body.pcs
   physical : AtPhysicalFrame p name c.notes (frameAt c pc slots)
   objects : Objects c.worker c.worker.address store slots
@@ -39,14 +40,32 @@ theorem Here.inside (here : Here c pc slots store) (v : c.worker.vars[dst]? = so
 
 abbrev Deterministic (choose : Choose) := ∀ pred v, choose pred v → pred.reference v
 
-structure Move (p : Checked) (policy : RunPolicy) (choose : Choose) (m : Memory) (from_ to_ : Frame) : Prop where
-  allowed : Machine.Permitted p policy from_ [] m (.next to_ [] m)
-  canonical : Deterministic choose → Machine.advance p policy from_ [] m = .ok (.next to_ [] m)
+structure Move (p : Checked) (policy : RunPolicy) (choose : Choose) (m : Memory) (from_ to_ : Frame)
+    (stack after : List Continuation := []) : Prop where
+  allowed : Machine.Permitted p policy from_ stack m (.next to_ after m)
+  canonical : Deterministic choose → Machine.advance p policy from_ stack m = .ok (.next to_ after m)
 
-theorem Move.ordinary (run : Machine.advance p policy f [] m = .ok (.next g [] m)) : Move p policy choose m f g :=
+theorem Move.ordinary (run : Machine.advance p policy f stack m = .ok (.next g after m)) :
+    Move p policy choose m f g stack after :=
   ⟨.ordinary run, fun _ => run⟩
 
-inductive Motion (c : Image p name symbol generated) (policy : RunPolicy) (choose : Choose) (m : Memory)
+private theorem extend_move (run : Machine.advance p policy f [] m = .ok (.next g [] m)) (stack : List Continuation) :
+    Machine.advance p policy f stack m = .ok (.next g stack m) := by
+  cases stack with
+  | nil => exact run
+  | cons parent rest =>
+    have more := ParallelReturn.advance_with_caller p policy f [] m parent rest
+    rw [run] at more
+    exact more
+
+theorem Move.on_stack (move : Move p policy choose m f g) (stack : List Continuation) :
+    Move p policy choose m f g stack stack := by
+  refine ⟨?_, fun exact_ => extend_move (move.canonical exact_) stack⟩
+  cases move.allowed with
+  | ordinary h => exact .ordinary (extend_move h stack)
+  | scalar site effect => exact .scalar site effect
+
+inductive Motion (c : Image p name symbol generated openCalls) (policy : RunPolicy) (choose : Choose) (m : Memory)
     (pc : Nat) (slots : Slots) : Status → Prop where
   | done {store : Store} (ret : c.proc.code[pc]? = some (.ret ok)) (here : Here c pc slots store) :
       Motion c policy choose m pc slots (.returned ok store)
@@ -59,9 +78,9 @@ private theorem on_yes : y ∈ Instr.successors (.step op y z) := by simp [Instr
 private theorem on_no (h : Operation.canTakeFailure op) : z ∈ Instr.successors (.step op y z) := by
   simp [Instr.successors, Instr.edges, h]
 
-theorem step (here : Here c pc slots store) (model : Contract platform choose) :
+theorem step_of (point : FloatingC.Flow.Point c.proc c.worker c.body.pcs pc) (here : Here c pc slots store) (model : Contract platform choose) :
     Motion c policy choose m pc slots (c.worker.step platform c.worker.address ⟨Vive.C.label pc, store⟩) := by
-  obtain ⟨i, b, fetch, target, rule, covered⟩ := c.body.points pc here.listed
+  obtain ⟨i, b, fetch, target, rule, covered⟩ := point
   change c.worker.fetch _ = some b at target
   cases rule with
   | ret =>
@@ -112,5 +131,9 @@ theorem step (here : Here c pc slots store) (model : Contract platform choose) :
       have obj := here.objects.install place (here.inside place) same repr
       rw [Option.some.inj (matched.1.symm.trans (home place))]
       exact .next fetch on_yes source ⟨covered _ on_yes, after, obj⟩
+
+theorem step {c : Image p name symbol generated} (here : Here c pc slots store) (model : Contract platform choose) :
+    Motion c policy choose m pc slots (c.worker.step platform c.worker.address ⟨Vive.C.label pc, store⟩) :=
+  step_of (c.body.points _ here.listed) here model
 
 end ViveProofs.Renderer.Floating.Flow

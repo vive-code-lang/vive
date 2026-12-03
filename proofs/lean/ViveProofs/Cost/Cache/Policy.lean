@@ -61,9 +61,11 @@ theorem walk (eq : choices d code old a = choices d code new b) :
   let c := setup p d code d.slots.toArray old a flag
   let t := setup p d code d.slots.toArray new b flag
   have same : visit c summary = visit t summary := visit_eq c (choices_at eq)
-  unfold c t at same
-  simp only [walkStates,same]
-  rfl
+  have seed : initial c = initial t := by
+    funext entry
+    simp only [initial,c,t,setup]
+  unfold c t at same seed
+  simp only [walkStates,same,seed]
 
 theorem flow (eq : choices d code old a = choices d code new b) :
     Check.flow p d code old a = Check.flow p d code new b := by
@@ -72,15 +74,20 @@ theorem flow (eq : choices d code old a = choices d code new b) :
 def Calls (code : Array Instr) (old new : Std.HashSet String) :=
   ∀ key ts args yes no, .step (.call key ts args []) yes no ∈ code → old.contains key = new.contains key
 
+theorem atSite_congr {f g : Nat → Op → Bool}
+    (h : ∀ op yes no, ins = .step op yes no → f pc op = g pc op) :
+    atSite f pc ins = atSite g pc ins := by
+  cases ins <;> try rfl
+  exact h _ _ _ rfl
+
 theorem clear (d : Proc) (ok : Calls code old new) (mem : ins ∈ code) :
     atSite (d.mayRefuse old.contains) pc ins = atSite (d.mayRefuse new.contains) pc ins := by
-  cases ins <;> try rfl
-  case step op y n =>
-    cases op <;> try rfl
-    case call key ts args windows =>
-      cases windows with
-      | cons => rfl
-      | nil => exact congrArg Bool.not (ok key ts args y n mem)
+  apply atSite_congr
+  intro op y n e
+  rw [e] at mem
+  unfold Proc.mayRefuse
+  split <;> try rfl
+  exact congrArg Bool.not (ok _ _ _ y n mem)
 
 /-- If the body has no sparse constructor, agreement on the refusal
     flags of its direct ordinary calls suffices for edge selection. -/

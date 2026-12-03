@@ -14,6 +14,16 @@ private def limit (s : State) (start size width : Term) :
   if zero : start = .lit 0 then
     let some in_ := s.facts.prove ⟨.atMost,size,width⟩ | throw "unbounded partition prefix"
     return ⟨fun v hv => by simpa [zero,Term.eval,Test.holds,WordRelation.holds] using in_.down v hv⟩
+  let end_ := advance start size
+  if let some left := s.facts.prove ⟨.atMost,start,end_⟩ then
+    if let some right := s.facts.prove ⟨.atMost,end_,width⟩ then
+      return ⟨fun v hv => by
+        have a := left.down v hv
+        have b := right.down v hv
+        simp only [end_,Test.holds,WordRelation.holds,advance_eq,UInt64.toNat_add] at a b
+        have := (start.eval v).toNat_lt
+        have := (size.eval v).toNat_lt
+        dsimp; omega⟩
   let sub ← s.same size (.binary .sub width start)
   let some in_ := s.facts.prove ⟨.atMost,start,width⟩ | throw "unbounded partition suffix"
   return ⟨fun v hv => by

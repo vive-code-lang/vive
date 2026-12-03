@@ -81,30 +81,66 @@ private def checkPoint (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat
   let rule ← checkRule w i b
   if h : ∀ j ∈ Instr.successors i, j ∈ pcs then return ⟨i, b, ins, body, rule.down, h⟩ else none
 
-private def checkPoints (q : CheckedProc) (w : Worker) (pcs : List Nat) :
-    (rest : List Nat) → Result (PLift (∀ pc ∈ rest, Point q w pcs pc))
+/-- A direct call paired with its concrete mixed C invocation. -/
+structure Request where
+  name : String
+  args : List Nat
+  yes : Nat
+  no : Nat
+  site : C.Scalar.Invocation
+  deriving DecidableEq
+
+abbrev Request.key (r : Request) := (r.name, r.site.symbol)
+
+def request? (q : CheckedProc) (w : Worker) (pc : Nat) : Option Request :=
+  match q.code[pc]?, w.fetch (C.label pc) with
+  | some (.step (.call n [] xs []) y z), some (.call site) => some ⟨n,xs,y,z,site⟩
+  | _, _ => none
+
+theorem request_spec (read : request? q w pc = some r) :
+    q.code[pc]? = some (.step (.call r.name [] r.args []) r.yes r.no) ∧
+      w.fetch (C.label pc) = some (.call r.site) := by
+  unfold request? at read
+  split at read
+  · cases Option.some.inj read
+    constructor <;> assumption
+  · contradiction
+
+abbrev Site (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) (openCalls : Bool) :=
+  Point q w pcs pc ∨ (openCalls ∧ (request? q w pc).isSome)
+
+private def checkSite (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) (openCalls : Bool) :
+    Option (PLift (Site q w pcs pc openCalls)) :=
+  if h : openCalls ∧ (request? q w pc).isSome then some ⟨.inr h⟩
+  else (checkPoint q w pcs pc).map (fun t => ⟨.inl t.down⟩)
+
+private def checkPoints (q : CheckedProc) (w : Worker) (pcs : List Nat) (openCalls : Bool) :
+    (rest : List Nat) → Result (PLift (∀ pc ∈ rest, Site q w pcs pc openCalls))
   | [] => .ok ⟨by simp⟩
   | pc :: more => do
-    let some site := checkPoint q w pcs pc | throw s!"PC {pc}: unproved mixed operation or control label"
-    let rest ← checkPoints q w pcs more
+    let some site := checkSite q w pcs pc openCalls | throw s!"PC {pc}: unproved mixed operation or control label"
+    let rest ← checkPoints q w pcs openCalls more
     return ⟨List.forall_mem_cons.mpr ⟨site.down, rest.down⟩⟩
 
-structure Body (q : CheckedProc) (w : Worker) where
+structure Body (q : CheckedProc) (w : Worker) (openCalls := false) where
   pcs : List Nat
   signature : Signature q w
   entry : w.entry = C.label 0
   starts : 0 ∈ pcs
-  points : ∀ i ∈ pcs, Point q w pcs i
+  sites : ∀ i ∈ pcs, Site q w pcs i openCalls
 
-def certify (q : CheckedProc) (w : Worker) : Result (Body q w) := do
+theorem Body.points (h : Body q w) (i : Nat) (pc : i ∈ h.pcs) : Point q w h.pcs i :=
+  (h.sites i pc).resolve_right (fun x => Bool.false_ne_true x.1)
+
+def certify (q : CheckedProc) (w : Worker) (openCalls := false) : Result (Body q w openCalls) := do
   let pcs := (← q.reachable).map Prod.snd
   if h : Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
-    return ⟨pcs, h.1, h.2.1, h.2.2, (← checkPoints q w pcs pcs).down⟩
+    return ⟨pcs, h.1, h.2.1, h.2.2, (← checkPoints q w pcs openCalls pcs).down⟩
   else throw "unsupported mixed worker parameter, local layout or entry label"
 
 /-- A selected worker and its typed body in one emitted translation
     unit. The caller supplies the emitting expression and the C symbol. -/
-structure Image (p : Checked) (name symbol : String) (output : Result C.TranslationUnit) where
+structure Image (p : Checked) (name symbol : String) (output : Result C.TranslationUnit) (openCalls := false) where
   notes : Typing.Notes
   typed : Typing.WellTyped p name notes
   proc : CheckedProc
@@ -112,18 +148,31 @@ structure Image (p : Checked) (name symbol : String) (output : Result C.Translat
   unit : C.TranslationUnit
   rendered : output = .ok unit
   definition : Workers.Definition unit symbol
-  body : Body proc definition.worker
+  body : Body proc definition.worker openCalls
 
 abbrev Issued (p : Checked) (l : Lowering) (name : String) := Image p name (l.toModule.symbol name) l.render
 
-abbrev Image.worker (c : Image p name symbol output) : Worker := c.definition.worker
+abbrev Image.worker (c : Image p name symbol output openCalls) : Worker := c.definition.worker
 
 def inspectImage (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
-    (rendered : output = .ok unit) (d : Workers.Definition unit symbol) : Result (Image p name symbol output) := do
+    (rendered : output = .ok unit) (d : Workers.Definition unit symbol) (openCalls := false) :
+    Result (Image p name symbol output openCalls) := do
   let some ⟨q, selected⟩ := (p.findProc? name).attach | throw s!"missing worker '{name}'"
-  let body ← certify q d.worker
+  let body ← certify q d.worker openCalls
   let t ← (Typing.certify p name).mapError (fun err => err.reason)
   return ⟨t.val, t.property, q, selected, unit, rendered, d, body⟩
+
+theorem worker_at {d : Workers.Definition unit symbol} {v : Image p name symbol output allow}
+    (h : inspectImage p name symbol unit issued d allow = .ok v) : v.worker = d.worker := by
+  unfold inspectImage at h
+  split at h
+  · rename_i q hit
+    simp only [bind, Except.bind] at h
+    split at h <;> first | contradiction | skip
+    split at h <;> first | contradiction | skip
+    cases Except.ok.inj h
+    rfl
+  · contradiction
 
 def inspectDefinition (p : Checked) (l : Lowering) (name : String) (unit : C.TranslationUnit)
     (rendered : l.render = .ok unit) (d : Workers.Definition unit (l.toModule.symbol name)) :
@@ -142,12 +191,12 @@ def inspect (p : Checked) (l : Lowering) (name : String) : Result (Issued p l na
 abbrev Image.Forward (c : Image p name symbol output) :=
   ∀ pc ∈ c.body.pcs, ∀ j ∈ ((c.proc.code[pc]?).map Instr.successors).getD [], pc < j
 
-def Image.primitives (cert : Image p name symbol output) := cert.worker.primitives
+def Image.primitives (cert : Image p name symbol output openCalls) := cert.worker.primitives
 
-abbrev Link (cert : Image p name symbol output) :=
+abbrev Link (cert : Image p name symbol output openCalls) :=
   C.Floating.Header.Binding cert.unit cert.definition.text cert.definition.worker
 
-def Image.withHeader? (cert : Image p name symbol output) (header : C.Floating.Header.Certificate profile text) :
+def Image.withHeader? (cert : Image p name symbol output openCalls) (header : C.Floating.Header.Certificate profile text) :
     Option (Link cert profile text) :=
   C.Floating.Header.bind? _ _ _ header
 

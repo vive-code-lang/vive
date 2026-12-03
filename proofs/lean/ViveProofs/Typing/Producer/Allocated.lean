@@ -1,0 +1,150 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Typing.Producer.CallReads
+
+/-! Transfer the operand evidence at a resolved source instruction
+    to the allocated instruction. The source checks continue to cover
+    writes, updates, consuming reads, loan sources and call actuals.
+    A coalesced value read requires a live definition at its new home. -/
+namespace ViveProofs.Typing.Producer
+open Vive.Core Vive.Core.Typing
+open Check.Flow.AccessFacts
+
+theorem Issued.projection (made : Issued q c t) (keep : SSA.allows q.graph pc a b)
+    (hit : q.code[pc]? = some (.step op y n)) :
+    ∃ (raw : Op) (r : ReadMap), c.code[pc]? = some (.step raw y n) ∧
+      SSA.Lands a r.slot ∧ SSA.Lands b r.word ∧ r.operation raw = op := by
+  obtain ⟨f,at_⟩ := made.graph pc
+  obtain ⟨ins,fetch,ins_⟩ := Option.map_eq_some'.mp (at_.symm.trans hit)
+  cases ins <;> try contradiction
+  obtain ⟨_,rfl,rfl⟩ := IR.Instruction.step.inj ins_
+  obtain ⟨r,slots,words,eq⟩ := made.encoded.projection keep fetch
+  exact ⟨_,r,fetch,slots,words,(IR.Instruction.step.inj (Option.some.inj (eq.symm.trans hit))).1⟩
+
+namespace Allocated
+
+def Ready (f : Frame) (map_ : Nat → Nat) := ∀ i, map_ i = i ∨ Present f (map_ i) true
+
+theorem queries (h : Queries c f op) (r : ReadMap) (s : Ready f r.slot) (w : Ready f r.word) :
+    Queries c f (r.operation op) := by
+  unfold Queries ReadMap.operation at *
+  rw [Operation.foldOperands_map]
+  revert h
+  apply Operation.foldOperands_rel op (fun (a b : Prop) => a → b)
+  · exact id
+  · intro role i x y holds ⟨valid,one⟩
+    refine ⟨holds valid,?_⟩
+    cases role <;> try exact one
+    rcases s i with here | live_
+    · simpa [ReadMap.operand,here] using one
+    exact live_
+  intro arg x y holds ⟨valid,one⟩
+  refine ⟨holds valid,?_⟩
+  cases arg
+  · trivial
+  rename_i i
+  rcases w i with here | live_
+  · simpa [ReadMap.argument,here] using one
+  exact live_
+
+theorem slots (op : Op) (r : ReadMap) :
+    (operands (r.operation op)).1 = (operands op).1.map fun pair => (pair.1,r.operand pair.1 pair.2) := by
+  unfold operands ReadMap.operation
+  rw [Operation.foldOperands_map]
+  apply Operation.foldOperands_rel op (fun (xs ys : List (IR.Role × Nat) × List Nat) =>
+    xs.1 = ys.1.map fun pair => (pair.1,r.operand pair.1 pair.2))
+  · rfl
+  · intro role i a b eq
+    simp only [List.map_cons,eq]
+  intro a x y eq
+  cases a <;> exact eq
+
+theorem restore (op : Op) (r : ReadMap) : restoresOctets (r.operation op) = restoresOctets op := by
+  cases op <;> try rfl
+  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
+
+private theorem guard_ (op : Op) (r : ReadMap) :
+    Check.Flow.AccessFacts.guard ty (r.operation op) = Check.Flow.AccessFacts.guard ty op := by
+  cases op <;> try rfl
+  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
+
+private theorem mapped (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) (h : Queries c f op)
+    (r : ReadMap) (s : Ready f r.slot) (w : Ready f r.word)
+    (duty : Obligations g f (r.operation op)) (plain : restoresOctets op = false)
+    (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : f.size = g.slots.size)
+    (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g (r.operation op))
+    (guards : Guarded g (r.operation op)) (sep : Separates g f (r.operation op)) :
+    Reads g f (r.operation op) := by
+  refine (queries h r s w).reads duty ((restore op r).trans plain) roots reuse width ?_ types guards sep
+  intro i need
+  rw [guard_] at need
+  have free := guard_free (pc:=pc) (s:=f) c g ty need
+  unfold Result.Ensures at free
+  exact free _ ok
+
+/-- The ticket in these instructions records the view's storage identity. -/
+def ticket : Op → Bool
+  | .destination (.fill ..) | .destination (.cancel ..) => true
+  | _ => false
+
+private theorem duty (one : simple op) (r : ReadMap) (home : ticket (r.operation op) → r.slot = id) :
+    Obligations g f (r.operation op) = Obligations g f op := by
+  cases op <;> first | rfl | (exact Bool.noConfusion one) | skip
+  case destination o =>
+    cases o <;> try rfl
+    all_goals
+      have slot := home rfl
+      cases r
+      cases slot
+      rfl
+  case object o | host o | protocol o | bank o => cases o <;> rfl
+
+theorem standard_eq (op : Op) (r : ReadMap) : standard (r.operation op) = standard op := by
+  cases op <;> try rfl
+  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
+
+private theorem grouped_eq (op : Op) (r : ReadMap) : grouped (r.operation op) = grouped op := by
+  cases op <;> try rfl
+  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
+
+private theorem end_eq (r : ReadMap) (ids : List Nat) : r.operation (.endLoans ids) = .endLoans ids := by
+  simp [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id]
+  exact List.map_id _
+
+theorem primitive_reads (r : ReadMap) (one : standard op) (home : ticket (r.operation op) → r.slot = id)
+    (s : Ready f r.slot) (w : Ready f r.word)
+    (flat : Unplaced c) (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : f.size = g.slots.size)
+    (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g (r.operation op))
+    (guards : Guarded g (r.operation op)) (apart : Separates g f (r.operation op))
+    (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) : Reads g f (r.operation op) := by
+  have plain : restoresOctets op = false := by
+    unfold restoresOctets
+    split <;> first | contradiction | rfl
+  have enough (queried : Queries c f op) (duties_ : Obligations g f (r.operation op)) :=
+    mapped ok queried r s w duties_ plain roots reuse width ty types guards apart
+  simp only [standard,Bool.or_eq_true] at one
+  rcases one with (prim | group_) | end_
+  · have checked := Check.Flow.AccessFacts.primitive (c:=c) (pc:=pc) (s:=f) prim
+    have needed := duties (c:=c) (pc:=pc) (s:=f) prim roots
+    unfold Result.Ensures at checked needed
+    apply enough (checked _ ok)
+    rw [duty prim r home]
+    exact needed _ ok
+  · exact enough (grouped_queries group_ flat ok) (grouped_duties roots ((grouped_eq op r).trans group_))
+  split at end_ <;> try contradiction
+  rw [end_eq] at apart ⊢
+  exact end_reads ok apart
+
+theorem call_reads (links : Links p q c) (made : Issued q c t) (raw : Unrooted q.decl)
+    (unit_ : q.decl.childWindows = []) (legal : Check.MergeableFrame (env p q.decl plan).slots f)
+    (r : ReadMap) (s : Ready f r.slot) (w : Ready f r.word)
+    (types : HasOperands (env p q.decl plan) (r.operation (.call n ts args ws)))
+    (guards : Guarded (env p q.decl plan) (r.operation (.call n ts args ws)))
+    (sep : Separates (env p q.decl plan) f (r.operation (.call n ts args ws)))
+    (ok : Check.transfer c.scope pc (SlotState.hasLoan f) f (.call n ts args ws) = .ok out) :
+    Reads (env p q.decl plan) f (r.operation (.call n ts args ws)) := by
+  refine mapped ok (Check.Flow.AccessFacts.call ok) r s w ?_ rfl raw.locals (made.reuse legal) legal.1 made.ty types guards sep
+  rw [Allocation.map_call] at types ⊢
+  exact links.call_duties made raw unit_ legal types ok
+
+end Allocated
+end ViveProofs.Typing.Producer

@@ -26,7 +26,7 @@ def context (row : Inferred) (q : Problem) (sites : SiteMap ExprInfo) : Constant
 private theorem collected {row : Inferred} (check : Reads (Elaboration.finish row) q f z) (symbolic : q.binder?.isSome) :
     ∃ sites state out,
       Reads row.resolveSites {q with path := row.work.path} sites state ∧
-      constants (context row q sites) (block row) = .ok out ∧ z.needs = out.needs := by
+      constants (context row q sites) (block row) = .ok out ∧ z.needs = out.needs ∧ f.exprs = out.exprs := by
   unfold Elaboration.finish at check
   obtain ⟨_,_,set,pass⟩ := (reads_bind ..).mp check
   cases set
@@ -40,7 +40,10 @@ private theorem collected {row : Inferred} (check : Reads (Elaboration.finish ro
   simp only [symbolic,↓reduceIte] at pass
   obtain ⟨_,_,save,pass⟩ := (reads_bind ..).mp pass
   cases save
-  exact (Persistence.Preserving.building (by retains_types) pass).needs
+  refine ⟨(Persistence.Preserving.building (by retains_types) pass).needs,?_⟩
+  obtain ⟨_,_,_,ret⟩ := (reads_bind ..).mp pass
+  cases ret
+  rfl
 
 structure Trace (w : Work) (a : Ty) (f : CheckedFunction) (r : NumericRequirements)
     (row : Inferred) (q solved : Problem) (sites : SiteMap ExprInfo) (out : Constants) : Prop where
@@ -53,6 +56,7 @@ structure Trace (w : Work) (a : Ty) (f : CheckedFunction) (r : NumericRequiremen
   resolved : ∃ z, Reads row.resolveSites {solved with path := row.work.path} sites z
   folded : constants (context row solved sites) (block row) = .ok out
   finish : ∃ z, Reads (Elaboration.finish row) solved f z ∧ z.needs = out.needs
+  emitted : f.exprs = out.exprs
   result : r = out.needs
 
 theorem trace (ok : Solved w a f r) : ∃ row q closed sites out, Trace w a f r row q closed sites out := by
@@ -65,10 +69,10 @@ theorem trace (ok : Solved w a f r) : ∃ row q closed sites out, Trace w a f r 
   have b : q.binder? = some a := generation.carries.binder
   have empty_ : checker.problem.needs = {} := congrArg Problem.needs (Headers.prepared prep).same
   have before : q.needs = {} := generation.needs.trans empty_
-  obtain ⟨sites,state,out,res,fold,eq⟩ := collected finish (by simp [ready.binder,b])
+  obtain ⟨sites,state,out,res,fold,eq,emitted⟩ := collected finish (by simp [ready.binder,b])
   obtain ⟨_,_,_,body⟩ := Persistence.infer_input read
   refine ⟨row,q,closed,sites,out,⟨checker,prep,read⟩,Persistence.generate_source body,b,before,solve,?_,
-    ⟨state,res⟩,fold,⟨z,finish,eq⟩,eq⟩
+    ⟨state,res⟩,fold,⟨z,finish,eq⟩,emitted,eq⟩
   intro d legal
   rw [(solved solve).2 d legal,before,and_iff_right (empty_accepts legal)]
 
