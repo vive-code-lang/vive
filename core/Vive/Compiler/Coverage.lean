@@ -136,8 +136,14 @@ def waits (p : Checked) (name : String) : Result Value := do
   let (graph,_) ← p.prepareRoots name
   return interaction graph name
 
+private def recorded : String → Bool
+  | "status" | "direction" | "comparison" | "firstUnsupported" | "counts" | "workers" | "requiresTicketEvidence" => true
+  | "stage" | "stageTheorem" | "loweringError" | "semantics" | "preparedSemantics" | "inputClaims" => true
+  | "sourceEngine" | "targetEngine" | "sourceCallable" | "targetCallable" | "sourceDenial" | "targetDenial" | "callableComparison" => true
+  | _ => false
+
 def compact : Value → Value
-  | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "direction" || k == "comparison" || k == "firstUnsupported" || k == "counts" || k == "workers" || k == "requiresTicketEvidence")
+  | .object fields => object (fields.filter fun (k,_) => recorded k)
   | v => v
 
 /-- Count source instances and the bodies retained after specialization. -/
@@ -188,15 +194,16 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       else pure [("progress",unsupported graph name none "select a concrete worker to check its waits")]
     let packet := Correspondence.Lexical.packetCheck correspondence.catalog graph named name
     let units := products p graph name
+    let links := correspondence.claims graph named target checks packet
     let proofs := [("typing",typing graph name checks.types),("scheduler",schedule),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
       (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
-      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units named packet ++
+      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units named packet links ++
       (renderedExport p graph target checks.types units).toList.map ("renderedExport", ·) ++
       (renderedViews correspondence.catalog correspondence.input graph target checks.types units named).toList.map ("renderedViews", ·) ++
       (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
       (librarySemantics graph target (some correspondence.catalog)).toList.map ("librarySemantics", ·) ++
-      correspondence.claims graph named target checks packet ++ protocolReports graph name ++
+      links ++ protocolReports graph name ++
       waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
     let label := [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location)]
     if brief then
