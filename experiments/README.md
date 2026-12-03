@@ -38,6 +38,6 @@ Substitute a name from the table for `resources` in the command above. Read the 
 
 Run `defra-counter` separately after the checkout and toolchain setup in its study. It reads DefraDB source files under `$trial/.research-cache/` and builds its own small Go and Rust programs.
 
-The [Bend 2 study](bend-study/README.md) has its own runner in the original checkout. For commands to check or build individual numeric programs, see the [numeric frontend guide](../docs/vive/18-domain-frontend.md).
+The [Bend 2 study](bend-study/README.md) has its own runner in the original checkout. For commands to check or build individual numeric programs, see the [numeric frontend guide](../docs/numeric-control.md).
 
 When reporting a fresh run, include the Git revision you exported, the tool versions, the host and the targets that actually ran. Keep the original study’s report with its original measurements. Use the [artifact guide](../docs/artifacts/README.md) to retain new evidence, then discard the scratch directory.
