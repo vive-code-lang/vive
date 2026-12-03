@@ -101,7 +101,20 @@ At offset zero, the view covers one eight-byte row. `replace` reads the previous
 | `view.write region index src ?` | Checks the index, copies the initialized member bytes and preserves padding. The source remains live. |
 | `array.fill dst value` | Initializes each element of an array with a copy of `value`. |
 
-Indexed reads and writes lower to the view operations. C callers pass a typed pointer and an element count. Rust value-root bindings take a slice or mutable slice. The entry checks the full storage extent including padding. The caller supplies live storage and respects mutability. Native accesses copy member bytes through temporaries, using native byte order. Reference models aligned region bases and little-endian storage. For a wire format with a specified byte order or unaligned fields, use packed-byte layout operations.
+C callers pass a typed pointer and element count. Rust value-root bindings
+take a slice or mutable slice. The entry checks the storage extent including
+padding. The caller supplies live storage and respects mutability.
+
+An indexed record read gives the caller a snapshot. Later writes leave that
+copy unchanged. For an unrestricted record, the native compiler can load
+fields directly into a private local, copying each inline array as a block.
+Restricted values must pass validation before the destination is written.
+Stores preserve padding. [The load proof](../../../Vive/Core/Native/ObjectC/Scripts.lean)
+shows that these copies recover the same value.
+
+Native views use native byte order. Reference models aligned regions and
+little-endian storage. Use packed-byte layout operations for unaligned fields
+or a wire format with a specified byte order.
 
 With Clang installed, run the [native comparison](check.py) from the root.
 

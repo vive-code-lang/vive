@@ -375,25 +375,21 @@ def build(args, packages, store, work, compiler, compiler_id):
         obj = work / f"unit{i}.o"
         objects.append(obj)
         stats["imported_bodies"][name] = unit["imports"]
-        reference = [plan_key, unit["revision"]]
         generation = previous.get("generation", 0)
         object_keys.append([key, generation])
         same_compiler = previous.get("compiler") == compiler_id
-        if same_compiler and previous["input"] == reference:
+        if same_compiler and planning.rendered(store, plan_key, unit, previous["input"]):
             continue
         if "members" in unit:
             recipe = "[" + ",".join(store.get("plan-unit", planning.unit_key(plan_key, n))
                                     for n in unit["members"]) + "]"
         else:
             recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
-        # Another target of this project may have rendered the same worker.
-        if same_compiler and store.get("rendered-input", key) == recipe:
-            continue
         obj.with_suffix(".input").write_text(recipe)
-        tasks.append((i, key, reference, recipe))
+        tasks.append(i)
 
-    def compile_unit(task):
-        i, key, _, _ = task
+    def compile_unit(i):
+        key, _ = object_keys[i]
         obj = objects[i]
         c = obj.with_suffix(".c")
         code = c.read_text()
@@ -405,25 +401,25 @@ def build(args, packages, store, work, compiler, compiler_id):
                 execute([cc, *flags, "-c", *GENERATED_INPUT, "-o", obj], stdin=source)
         if plan[i]["host"]:
             store.save("entry-header", key, Path(str(c) + ".h").read_bytes())
-        return task, code, Path(str(c) + ".remarks").read_text(), changed
+        return i, code, Path(str(c) + ".remarks").read_text(), changed
 
     # Render the changed recipes in one Core process before launching Clang.
     if tasks:
         paths = [(str(objects[i].with_suffix(".input")), str(objects[i].with_suffix(".c")))
-                 for i, *_ in tasks]
+                 for i in tasks]
         boundaries = work / "inline-boundaries"
         started = time.perf_counter()
         compiler("emit-many", write(work / "emit-request", paths), boundaries)
         stats["render_seconds"] = time.perf_counter() - started
         sizes = dict(json.loads(boundaries.read_bytes()))
     with ThreadPoolExecutor() as pool:
-        for task, code, remarks, changed in pool.map(compile_unit, tasks):
-            i, key, reference, recipe = task
+        for i, code, remarks, changed in pool.map(compile_unit, tasks):
+            key, _ = object_keys[i]
+            reference = [plan_key, plan[i]["revision"]]
             name = plan[i]["symbol"]
             object_keys[i][1] += int(changed)
             store.save("recipe", key, encode(dict(input=reference, compiler=compiler_id,
                                                   generation=object_keys[i][1], declaration_bytes=sizes.get(name))))
-            store.save("rendered-input", key, recipe)
             store.save("remarks", key, remarks)
             stats["optimized"].append(name)
             if changed:

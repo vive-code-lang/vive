@@ -9,6 +9,23 @@ def unit_key(project, symbol):
     return encode([project, symbol])
 
 
+def rendered(store, project, unit, previous):
+    """Another target can reuse these definitions while its saved revisions survive."""
+    prior, revision = previous
+    if project == prior:
+        return revision == unit["revision"]
+    members = revision if isinstance(revision, list) else [(unit["symbol"], revision)]
+    if [name for name, _ in members] != unit.get("members", [unit["symbol"]]):
+        return False
+    for name, generation in members:
+        key = unit_key(prior, name)
+        if store.expected("plan-unit", key) != generation:
+            return False
+        if store.get("plan-unit", key) != store.get("plan-unit", unit_key(project, name)):
+            return False
+    return True
+
+
 def read(path):
     """Keep the opaque recipe lines with this selection until refresh completes."""
     result = json.loads(path.read_bytes())

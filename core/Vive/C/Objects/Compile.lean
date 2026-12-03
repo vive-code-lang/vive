@@ -76,6 +76,11 @@ def compile (ctx : Context) (f : Fragment) : Option Command := do
     let avoid ← forbidden l g [dst.dst]
     let tests ← checks g.failure (Inspection.compile l g) avoid validation
     return .project dst.dst g l.size tests off count yes
+  | .read l,.readLocal dst g ty copies yes =>
+    guard (ty == l.name && !(← indexNames g.index).contains (nameOf dst))
+    let avoid ← forbidden l g [dst]
+    let copies ← copies.compile avoid (Move.compile l true ty g (.point value))
+    return .read dst g l.size copies .done yes
   | .read l,.read dst g ty copies validation yes =>
     guard (ty == l.name)
     let avoid ← forbidden l g [dst]
