@@ -44,11 +44,17 @@ def call (env : TypeNames) (target : String) : String :=
 
 /-- Substitute a slot's type annotation. A protocol marker carries its
     state in the same position after the colon. -/
-def slot (env : TypeNames) (token : String) : String :=
+def mapSlot (typeName : String → String) (token : String) : String :=
   if token.startsWith "@" then token else
   match token.splitOn ":" with
-  | [key,ty] => key ++ ":" ++ env.resolve ty
+  | [key,ty] => key ++ ":" ++ typeName ty
   | _ => token
+
+def slot (env : TypeNames) := mapSlot env.resolve
+
+/-- In a procedure header, the exact annotation `vacant` specifies
+    occupancy. Nested types and record fields use the nominal scope. -/
+def procedureSlot (env : TypeNames) := mapSlot (fun ty => if ty == "vacant" then ty else env.resolve ty)
 
 /-- Line-oriented procedures carry type arguments in their calls and place
     types in the locals preamble. Other operands are never type names. -/
@@ -69,7 +75,7 @@ def field (env : TypeNames) : Source.Field → Source.Field
 
 def signature (env : TypeNames) (frame : Source.Signature) : Source.Signature :=
   let entry := frame.entry.map env.field
-  let exit := fun (edge : Source.Exit) => {edge with fields := edge.fields.map env.slot}
+  let exit := fun (edge : Source.Exit) => {edge with fields := edge.fields.map env.procedureSlot}
   {frame with entry, ok := exit frame.ok, err := exit frame.err}
 
 /-- Resolve types before publishing a frame. Imported callers and the
@@ -80,7 +86,7 @@ def declaration (env : TypeNames) (d : Source.Declaration) : Source.Declaration 
   if let some p := d.procedure then
     let types := env.shadow p.name
     let (before,after) := words.span (· != "in")
-    let header := {d.header with content := .text (before ++ after.map types.slot)}
+    let header := {d.header with content := .text (before ++ after.map types.procedureSlot)}
     return {d with header,procedure := some {p with frame := types.signature p.frame}}
   if let some name := declared? d then
     let (_,_,kind :: raw :: tail) := Source.recordModifiers words | return d

@@ -31,6 +31,9 @@ def banks : Parse Banks
 
 def actual (vs : Vars) : Parse Actual := fun ts => do
   if let some (i,rest) := pointer vs ts then return (.reference i,rest)
+  if let some (i,rest) := slot vs ts then
+    if vs.type? i != some .word && (rest.head? == some (.symbol ",") || rest.head? == some (.symbol ")")) then
+      return (.read i,rest)
   let (e,ts) ← expression ts
   return (.value e,ts)
 

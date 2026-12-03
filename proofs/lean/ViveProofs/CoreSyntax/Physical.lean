@@ -6,5 +6,6 @@ import ViveProofs.CoreSyntax.Physical.Bindings.Linked
 import ViveProofs.CoreSyntax.Physical.Nominal.Properties
 import ViveProofs.CoreSyntax.Physical.Provider.Properties
 import ViveProofs.CoreSyntax.Physical.Provider.Linked
+import ViveProofs.CoreSyntax.Physical.Tables.Offsets.Published
 
 /-! The concrete syntax and admission of physical declarations. -/

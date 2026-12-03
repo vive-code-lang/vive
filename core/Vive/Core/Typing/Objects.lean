@@ -64,9 +64,9 @@ private theorem children {fs : List Field}
     · cases hit; cases src; exact one
     · exact each i x t hit src
 
-/-- In a source declaration table, every object description produced
+/-- In any declaration table, every object description produced
     by the compiler is valid for exactly the requested type. -/
-theorem ofType_describes (forms : RecordForms rs) (made : ofType rs t = .ok obj) : describes rs obj t := by
+theorem ofType_describes (made : ofType rs t = .ok obj) : describes rs obj t := by
   rw [ofType.eq_def] at made
   by_cases scalar : t.isScalar
   · simp only [scalar, if_true] at made
@@ -81,19 +81,21 @@ theorem ofType_describes (forms : RecordForms rs) (made : ofType rs t = .ok obj)
       obtain ⟨x, nested, done⟩ := Result.bind_ok made
       cases done
       simp only [describes, beq_self_eq_true, Bool.true_and]
-      exact ofType_describes forms nested
+      exact ofType_describes nested
     | named name args =>
       dsimp only at made
       split at made <;> try contradiction
       rename_i r hit
-      by_cases c : r.reprC
+      by_cases c : r.isCProduct
       · simp [c] at made
         obtain ⟨shapes, fields, done⟩ := Result.bind_ok made
         cases done
         obtain ⟨count, each⟩ := children fields
-        obtain ⟨owned, cases_⟩ := (forms r (List.mem_of_find?_eq_some hit)).foreign c
+        have valid := c
+        simp only [Record.isCProduct,Bool.and_eq_true,Bool.not_eq_true'] at valid
+        obtain ⟨⟨visible,owned⟩,cases_⟩ := valid
         rw [describes, hit]
-        simp only [Option.any_some, c, owned, cases_, Bool.not_false, count, List.length_map, beq_self_eq_true,
+        simp only [Option.any_some, visible, owned, cases_, Bool.not_false, count, List.length_map, beq_self_eq_true,
           Bool.true_and, List.all_eq_true]
         rintro ⟨s,ty⟩ mem
         obtain ⟨i, inside, both⟩ := List.mem_iff_getElem.mp mem
@@ -102,7 +104,7 @@ theorem ofType_describes (forms : RecordForms rs) (made : ofType rs t = .ok obj)
         have range : i < shapes.length := by simpa [← count] using inside
         have obj_ : shapes[i]? = some s.val := by simp [← k, range]
         have ty_ : ((r.fieldsAt args).map (·.ty))[i]? = some ty := by simp [← target, ← count, range]
-        exact ofType_describes forms (each i _ _ obj_ ty_)
+        exact ofType_describes (each i _ _ obj_ ty_)
       · simp only [c, Bool.false_eq_true, ↓reduceIte] at made
         cases made
     | _ => contradiction

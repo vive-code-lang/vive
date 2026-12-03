@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import ViveProofs.Exports.Floating.Tuple.Source
 import ViveProofs.Exports.Floating.Hosted.Optimized
 import ViveProofs.Renderer.Floating.Hosted.File
 import ViveProofs.Renderer.Floating.Ambient.MXCSR
@@ -138,3 +139,23 @@ run_cmd do
   unless w.root.worker.blocks.any (fun (_,b) => b matches .compound _) do
     throwError "missing scoped quotient and remainder"
   IO.println s!"Certified division with both result snapshots feeding ambient addition ({w.root.pcs.length} sites)."
+
+run_cmd do
+  let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
+  let predicate := String.intercalate "\n" [
+    "private ambient same f64.eq",
+    "proc matches in x:word y:word ok = err =",
+    "  locals a:f64 b:f64 flag:word",
+    "  fp.from_bits a x",
+    "  fp.from_bits b y",
+    "  call same a b flag ?",
+    "  eq flag 1 ?",
+    "  return ok",
+    "end"]
+  let file : Vive.Source.Files := { texts := [("test.vive",predicate)] }
+  let tuples := ["position_bits","envelope_bits","circle_bits","scaled_bits"].map (groups,·)
+  for (files,root) in (file,"matches") :: tuples do
+    let request : Vive.Compiler.Rendered.Request := { symbol := "vive_entry", options.trusted := files.texts.map Prod.fst }
+    let entry ← IO.ofExcept (ViveProofs.Exports.Floating.Tuple.certifyFile files root request)
+    let c := entry.artifact.call
+    IO.println s!"Certified {root} through public tuple publication with {c.header.width} results."

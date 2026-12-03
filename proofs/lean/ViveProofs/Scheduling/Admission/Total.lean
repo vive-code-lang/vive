@@ -11,7 +11,7 @@ open Vive.Compiler.Correspondence.Tasks.History (hosted_log)
 open Vive.Runtime.Service (RunOptions)
 open Interleaving
 
-private theorem maximum {α : Type} (xs : List α) (has : xs ≠ []) {p : α → Nat → Prop}
+theorem maximum {α : Type} (xs : List α) (has : xs ≠ []) {p : α → Nat → Prop}
     (takes : ∀ x ∈ xs, ∃ k, p x k) : ∃ n, (∃ x ∈ xs, p x n) ∧ ∀ x ∈ xs, ∃ k ≤ n, p x k := by
   induction xs with
   | nil => contradiction
@@ -38,11 +38,8 @@ variable (c : Catalog src compiled root target nominal) {id : Option String} {dr
 
 theorem resolves (id_ : id ∈ c.choices) (inputs : aligned c.worker xs) (ok : c.assumptions xs mem)
     (r : Stops (c.run driver cfg policy host xs mem (choose id) ticks)) :
-    Terminates src root policy (c.caseKeys id) xs mem := by
-  obtain ⟨_,_,_,⟨_,_⟩,run⟩ := r
-  obtain ⟨_,log⟩ := hosted_log run
-  obtain ⟨⟨v,_,source,_⟩,_⟩ := Instance.observed (c.instances id id_) inputs (ok id id_) log (Mask.chosen c.closed log)
-  exact ⟨v,_,source⟩
+    Terminates src root policy (c.caseKeys id) xs mem :=
+  Instance.resolves (c.instances id id_) inputs (ok id id_) r
 
 theorem Total.aligned {c : Catalog src compiled root target nominal} (h : c.Total policy xs mem) : aligned c.worker xs := by
   obtain ⟨_,_,_,found,ran⟩ := h [] (.inl rfl)

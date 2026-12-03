@@ -36,6 +36,7 @@ structure Reference (markdown : String) where
   library : LibraryRule rules
   capability : Capability rules
   ordinary : OrdinaryRules rules
+  permit : PermitRule rules
   cut : CutRule rules
   frames : FrameRules rules
   methods : MethodRules rules
@@ -62,13 +63,27 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let library ← witness "qualified library operations" (LibraryRule rules)
     let capability ← witness "protocol capabilities" (Capability rules)
     let ordinary ← witness "ordinary procedure syntax" (OrdinaryRules rules)
+    let permit ← witness "effect and field paths" (PermitRule rules)
     let cut ← witness "named argument and capability cuts" (CutRule rules)
     let schemas ← witness "frame declarations" (FrameRules rules)
     let methods ← witness "procedure headers and method bindings" (MethodRules rules)
-    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,asm.down,prov.down,f.down,n.down,t.down,slots.down,records.down,b.down,system.down,library.down,capability.down,ordinary.down,cut.down,schemas.down,methods.down⟩
+    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,asm.down,prov.down,f.down,n.down,t.down,slots.down,records.down,b.down,system.down,library.down,capability.down,ordinary.down,permit.down,cut.down,schemas.down,methods.down⟩
 
 namespace Reference
 open Vive.Core
+
+/-- Resolve a restricted call's operand paths. Both its physical
+    opcode and its canonical numeric rendering derive from C0. -/
+def readLimit (r : Reference md) (op : String) (args : List String) :
+    Result {ps : List Effects.Permit // Call.Permissions.Limits args op ps ∧
+      Packed r.rules Restricted.form op ∧ Packed r.rules Restricted.form (Effects.callSpelling ps)} :=
+  match ok : Effects.parseLimit op args with
+  | .error e => .error e
+  | .ok ps =>
+    if lex : Accepts r.rules Restricted.form (Restricted.terminals op) then
+      .ok ⟨ps,Call.Permissions.limit_iff.mp ok,⟨_,lex,(Restricted.preserves _).symm⟩,
+        ⟨_,Restricted.canonical r.permit ok,(Restricted.preserves _).symm⟩⟩
+    else .error "expected a named operand or decimal permit index"
 
 /-- Recover the syntactic roles and checked meaning of a System operation. -/
 def readSystem (r : Reference md) (p : Program) (decl : Proc) (words : List String) :

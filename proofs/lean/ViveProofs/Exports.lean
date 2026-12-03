@@ -8,6 +8,7 @@ import ViveProofs.Exports.Conversion.BFloat16
 import ViveProofs.Exports.Conversion.Binary16
 import ViveProofs.Exports.Conversion.Order
 import ViveProofs.Exports.Floating.Integer
+import ViveProofs.Exports.Floating.Tuple.Source
 import ViveProofs.Exports.Floating.Hosted.Optimized
 import ViveProofs.Exports.Floating.Typed
 import ViveProofs.Exports.Floating.Patterns
@@ -34,6 +35,10 @@ import ViveProofs.Exports.Target
     the original source by validating its typed reconstruction.
     The source numerical signatures establish the by-value return
     and physical layout required by the optimizer certificate.
+    `Exports.Floating.Tuple.source_iff` links the same numerical
+    and external services through a public status or tuple return.
+    The scope includes pointer range checks, staged publication,
+    refusal before entering the worker, and its final service state.
     `Exports.Floating.linked_reference` gives source equivalence for
     a mixed scalar export and its nested call group linked to the
     reference IEEE primitives.

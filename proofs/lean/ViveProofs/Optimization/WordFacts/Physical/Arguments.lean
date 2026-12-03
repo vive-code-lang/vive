@@ -10,7 +10,7 @@ abbrev Formals := Array (Option UInt64)
 abbrev Seeds := String → Formals
 abbrev usingFormals (args : Seeds) (q : CheckedProc) := contextOf q (args q.decl.name)
 
-private theorem value {q : CheckedProc} (actual : prepareCall s args windows = .ok (some (a,parents)))
+theorem entry_value {q : CheckedProc} (actual : prepareCall s args windows = .ok (some (a,parents)))
     (enters : Has (entrySlots q a) j x) : ∃ i, args[j]? = some i ∧ Has s i x := by
   rw [has_iff,entrySlots] at enters
   have within : j < a.size := by
@@ -75,7 +75,7 @@ theorem Identity.argumentsWith {q child : CheckedProc} (cert : Identity (usingFo
     Admits (usingFormals seeds child) (entrySlots child a) := by
   intro j n x found hit
   change (seeds child.decl.name)[j]?.join = some n at found
-  obtain ⟨i,passed,cell⟩ := value actual hit
+  obtain ⟨i,passed,cell⟩ := entry_value actual hit
   let c := usingFormals seeds q
   by_cases h : exactAt c pc i n
   · simp only [exactAt,Bool.and_eq_true,beq_iff_eq] at h
