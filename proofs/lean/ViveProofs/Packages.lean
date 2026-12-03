@@ -7,6 +7,7 @@ import ViveProofs.Packages.Calls
 import ViveProofs.Packages.BodyGrants
 import ViveProofs.Packages.Runtime
 import ViveProofs.Packages.Publication
+import ViveProofs.Packages.Promises
 import ViveProofs.Packages.Replay
 import ViveProofs.Packages.Colocation
 
