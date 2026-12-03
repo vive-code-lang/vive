@@ -65,21 +65,30 @@ theorem rejects (bound : Carriers img.inputs xs) (bad : valid img.inputs xs = fa
 
 /-- Lift a worker return into the copy through the result pointer.
     The result slot is present by the typing of the selected exit. -/
-private theorem publishes (born : SuppliedExit img.image.proc true slots)
-    (live : Aligned img.image.definition.worker img.image.definition.worker.address work slots)
+theorem publishes_as (born : SuppliedExit img.image.proc true slots)
+    (live : Aligned img.image.definition.worker img.image.definition.worker.address work physical)
+    (value : physical[img.inputs.length]? = slots[img.inputs.length]?)
     (canWrite : Writable img.adapter.result dst caller) :
     ∃ out, img.adapter.publish dst caller work = some out ∧
       Publication img.adapter.result img.inputs.length dst caller slots true out := by
   obtain ⟨u,slot⟩ := born _ _ img.destination img.shape.published
   obtain ⟨v,found,ty⟩ := result_type img
-  obtain ⟨n,get,fit,payload⟩ := live.readParam (indexed img.image) found slot
+  obtain ⟨n,get,fit,payload⟩ := live.readParam (indexed img.image) found (value.trans slot)
   rw [ty] at fit payload get
   obtain ⟨_,writable⟩ := canWrite
   refine ⟨_,?_,.published slot fit payload⟩
   simp [guard, Adapter.publish, input_length, get, writable, Renderer.convert_id fit]
 
-private theorem finish (canWrite : Writable img.adapter.result dst caller)
-    (matched : Agreement img.image.definition.worker img.image.definition.worker.address m ref step)
+theorem publishes (born : SuppliedExit img.image.proc true slots)
+    (live : Aligned img.image.definition.worker img.image.definition.worker.address work slots)
+    (canWrite : Writable img.adapter.result dst caller) :
+    ∃ out, img.adapter.publish dst caller work = some out ∧
+      Publication img.adapter.result img.inputs.length dst caller slots true out :=
+  publishes_as img born live rfl canWrite
+
+theorem finish {view : Slots → Slots} (canWrite : Writable img.adapter.result dst caller)
+    (value : ∀ slots : Slots, (view slots)[img.inputs.length]? = slots[img.inputs.length]?)
+    (matched : AgreementFor view img.image.definition.worker img.image.definition.worker.address m ref step)
     (produces : Publishes img.image.proc ref) :
     Behavior img.adapter.result img.inputs.length dst caller m ref (img.adapter.finish dst caller step) := by
   cases step with
@@ -90,7 +99,7 @@ private theorem finish (canWrite : Writable img.adapter.result dst caller)
     cases ok with
     | false => exact ⟨slots,ran,.refused⟩
     | true =>
-      obtain ⟨out,publish,w⟩ := publishes img (produces _ _ _ ran) same canWrite
+      obtain ⟨out,publish,w⟩ := publishes_as img (produces _ _ _ ran) same (value slots) canWrite
       simp only [Adapter.finish, publish]
       exact ⟨slots,ran,w⟩
 
@@ -106,7 +115,7 @@ theorem behavior (typed : Typing.WellTyped p name notes)
     (initialized img bound) (entered img bound) fuel
   simp only [runExport, img.parsed, img.image.definition.parsed, Adapter.invoke, if_pos img.called,
     preflight_correct img bound, good]
-  exact finish img canWrite agree present
+  exact finish img canWrite (fun _ => rfl) agree present
 
 /-- An executable can append its entry function after the export.
     The additional text preserves every resolved call in the unit. -/
