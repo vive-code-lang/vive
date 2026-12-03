@@ -10,7 +10,7 @@ open Vive.Core Native.MappedC.Bodies Native.MappedC.Owners
 open Reference Reference.Machine
 open Vive.C.Mapped
 open Vive.C.Mapped.Body (Cells Space Point Block)
-open Vive.C.Mapped.Owners (Flavor Buffer Data Ledger Allocator)
+open Vive.C.Mapped.Owners (Flavor Hook Buffer Data Ledger Allocator)
 open ABI.Mapped.Bodies (Holds Rep)
 
 structure Paired (l : Ledger) (m : Memory) : Prop where
@@ -22,7 +22,7 @@ structure Paired (l : Ledger) (m : Memory) : Prop where
 def policyAllocator (policy : RunPolicy) : Allocator := fun l _ n =>
   l.held + n ≤ policy.maxElements && policy.denyAttempt != some l.attempts
 
-def Agrees (policy : RunPolicy) (alloc : Allocator) (l : Ledger) (mode : Flavor) (n : UInt64) :=
+def Agrees (policy : RunPolicy) (alloc : Allocator) (l : Ledger) (mode : Hook) (n : UInt64) :=
   n.toNat ≠ 0 → (if Vive.C.Mapped.Owners.limit < n.toNat then false else alloc l mode n.toNat) =
     policyAllocator policy l mode n.toNat
 
@@ -39,7 +39,7 @@ theorem policy_agrees (fits : Realizable policy) : Agrees policy (policyAllocato
 
 def grant (ok : Bool) (m : Memory) := if ok then {m with owners := m.owners+1} else m
 
-structure Granted (mode : Flavor) (n : UInt64) (prior after_ : Ledger) (m mid : Memory) (ok : Bool) : Prop where
+structure Granted (mode : Hook) (n : UInt64) (prior after_ : Ledger) (m mid : Memory) (ok : Bool) : Prop where
   paired : Paired after_ (grant ok mid)
   regions : mid.regions = m.regions
   fresh : mid.owners = m.owners
@@ -47,21 +47,21 @@ structure Granted (mode : Flavor) (n : UInt64) (prior after_ : Ledger) (m mid : 
   held : after_.held = prior.held + (if ok then n.toNat else 0)
   released : after_.released = prior.released
 
-variable {policy : RunPolicy} {alloc : Allocator} {l : Ledger} {m : Memory} {kind : Flavor} {n : UInt64}
+variable {policy : RunPolicy} {alloc : Allocator} {l : Ledger} {m : Memory} {kind : Hook} {n : UInt64}
 
-theorem request (before : Paired l m) (same : Agrees policy alloc l kind n) :
+theorem creation (build : Nat → Vive.C.Mapped.Owners.Buffer) (before : Paired l m) (same : Agrees policy alloc l kind n) :
     ∃ ok mid after_, Reference.request policy m n.toNat = (ok,mid) ∧
-      Vive.C.Mapped.Owners.allocate alloc l kind n =
-        (if ok then some (Vive.C.Mapped.Owners.fresh kind mid.owners n.toNat) else none,after_) ∧
+      Vive.C.Mapped.Owners.create alloc l kind n build =
+        (if ok then some (build mid.owners) else none,after_) ∧
       Granted kind n l after_ m mid ok := by
   obtain ⟨attempts,owners,released,held⟩ := before
   by_cases large : Vive.C.Mapped.Owners.limit < n.toNat
   · have nz : n.toNat ≠ 0 := by omega
     have no := (same nz).symm
     simp only [large,↓reduceIte,policyAllocator,held,attempts] at no
-    simp only [Reference.request,Vive.C.Mapped.Owners.allocate,beq_iff_eq,nz,large,no,Bool.false_eq_true,↓reduceIte]
+    simp only [Reference.request,Vive.C.Mapped.Owners.create,beq_iff_eq,nz,large,no,Bool.false_eq_true,↓reduceIte]
     exact ⟨false,_,_,rfl,rfl,⟨⟨congrArg (·+1) attempts,owners,released,held⟩,rfl,rfl,rfl,rfl,rfl⟩⟩
-  simp only [Reference.request,Vive.C.Mapped.Owners.allocate,Vive.C.Mapped.Owners.ask,if_neg large]
+  simp only [Reference.request,Vive.C.Mapped.Owners.create,Vive.C.Mapped.Owners.ask,if_neg large]
   by_cases z : n.toNat = 0
   · simp only [z,beq_self_eq_true,↓reduceIte,owners]
     exact ⟨true,m,_,rfl,rfl,⟨⟨attempts,congrArg (·+1) owners,released,held⟩,rfl,rfl,rfl,by simp [z,Vive.C.Mapped.Owners.issue],rfl⟩⟩
@@ -72,6 +72,13 @@ theorem request (before : Paired l m) (same : Agrees policy alloc l kind n) :
   · exact ⟨false,_,_,rfl,rfl,⟨⟨congrArg (·+1) attempts,rfl,released,held⟩,rfl,rfl,owners.symm,rfl,rfl⟩⟩
   · exact ⟨true,_,_,rfl,rfl,⟨⟨congrArg (·+1) attempts,rfl,released,
       congrArg (·+n.toNat) held⟩,rfl,rfl,congrArg (·+1) owners.symm,rfl,rfl⟩⟩
+
+theorem request {kind : Flavor} (before : Paired l m) (same : Agrees policy alloc l kind n) :
+    ∃ ok mid after_, Reference.request policy m n.toNat = (ok,mid) ∧
+      Vive.C.Mapped.Owners.allocate alloc l kind n =
+        (if ok then some (Vive.C.Mapped.Owners.fresh kind mid.owners n.toNat) else none,after_) ∧
+      Granted kind n l after_ m mid ok :=
+  creation _ before same
 
 theorem released (before : Paired l m) (size : data.size = words.size) :
     Paired (Vive.C.Mapped.Owners.free l ⟨some token,data⟩) (release (.owner token words) m) := by

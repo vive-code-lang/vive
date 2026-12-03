@@ -8,12 +8,6 @@ open C.Objects.Machine (ctype)
 
 def bits (k : Storage) (input : UInt64) := intWord ((ctype k).convert input.toNat)
 
-private theorem recovered (rep : IntRep) (x : Int) (h : rep.lower ≤ x ∧ x ≤ rep.upper) :
-    rep.decode (intWord x) = x := by
-  have := intWord_nat x
-  obtain ⟨s,w⟩ := rep
-  cases s <;> cases w <;> simp [IntRep.decode,IntRep.lower,IntRep.upper,IntRep.bits,IR.WordWidth.bits] at h ⊢ <;> omega
-
 private theorem flag (input : UInt64) : bits .flag input = if input.toNat = 0 then 0 else 1 := by
   simp only [bits,ctype,C.Scalar.CType.convert,if_true]
   by_cases eq : input.toNat = 0
@@ -26,7 +20,7 @@ theorem normalized (k : Storage) (x : UInt64) : Normal k (bits k x) := by
   | flag => simp only [flag]; split <;> rfl
   | integer r =>
     simp only [bits,ctype,interpreted]
-    rw [recovered r _ (decoded r x)]
+    rw [IntRep.decode_intWord r _ (decoded r x)]
 
 theorem Normal.bits {s : Storage} {raw : UInt64} (h : Normal s raw) : Bits ((ctype s).convert raw.toNat) raw s := by
   cases s with

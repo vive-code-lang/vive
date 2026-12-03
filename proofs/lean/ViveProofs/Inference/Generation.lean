@@ -66,40 +66,58 @@ structure Ready (q : Problem) : Prop where
   anchors : AnchorsWithin (Ordinary q.env) q.store
   bindings : ∀ (name : String) (l : Local), q.locals[name]? = some l → l.var < q.store.size
 
-/-- The fields untouched by ordinary expression generation. Keeping the
-    lexical context here lets the second child use the same source rule. -/
-def background (q : Problem) : Problem :=
+inductive Phase where
+  | expression | block
+
+/-- Both phases preserve the declaration environment. A block can
+    extend or shadow locals and enter a loop. -/
+def background (q : Problem) (phase := Phase.expression) : Problem :=
   {q with
+    locals := if phase matches .expression then q.locals else {},
+    scope := if phase matches .expression then q.scope else {},
+    inside := if phase matches .expression then q.inside else 0,
     store := {}, constraints := #[], exprs := {}, bindings := {}, origins := {},
     synthetic := {}, stored := {}, calls := {}, templateCalls := #[]}
 
-def Same (q z : Problem) := background z = background q
+def Same (q z : Problem) (phase := Phase.expression) := background z phase = background q phase
 
-private theorem Same.project (h : Same q z) (f : Problem → α) :
-    f (background z) = f (background q) := congrArg f h
+private theorem Same.project (h : Same q z phase) (f : Problem → α) :
+    f (background z phase) = f (background q phase) := congrArg f h
 
-theorem Same.env (h : Same q z) : z.env = q.env := h.project Problem.env
-theorem Same.path (h : Same q z) : z.path = q.path := h.project Problem.path
+theorem Same.env (h : Same q z phase) : z.env = q.env := h.project Problem.env
+theorem Same.path (h : Same q z phase) : z.path = q.path := h.project Problem.path
+theorem Same.signatures (h : Same q z phase) : z.signatures = q.signatures := h.project Problem.signatures
+theorem Same.templates (h : Same q z phase) : z.templates = q.templates := h.project Problem.templates
+theorem Same.defaults (h : Same q z phase) : z.defaults = q.defaults := h.project Problem.defaults
+theorem Same.needs (h : Same q z phase) : z.needs = q.needs := h.project Problem.needs
+theorem Same.binder (h : Same q z phase) : z.binder? = q.binder? := h.project Problem.binder?
+theorem Same.pending (h : Same q z phase) : z.pending = q.pending := h.project Problem.pending
+theorem Same.result (h : Same q z phase) : z.result = q.result := h.project Problem.result
+theorem Same.scope (h : Same q z) : z.scope = q.scope := h.project Problem.scope
 theorem Same.locals (h : Same q z) : z.locals = q.locals := h.project Problem.locals
-theorem Same.defaults (h : Same q z) : z.defaults = q.defaults := h.project Problem.defaults
-theorem Same.needs (h : Same q z) : z.needs = q.needs := h.project Problem.needs
-theorem Same.binder (h : Same q z) : z.binder? = q.binder? := h.project Problem.binder?
-theorem Same.pending (h : Same q z) : z.pending = q.pending := h.project Problem.pending
+theorem Same.inside (h : Same q z) : z.inside = q.inside := h.project Problem.inside
+
+theorem Same.block (h : Same q z) : Same q z .block := by
+  have eq := h.project (fun p => background p .block)
+  exact eq
 
 theorem Ready.after (ready : Ready q) (same : Same q z) (size : q.store.size ≤ z.store.size)
     (valid : Valid z.store) (anchors : AnchorsWithin (Ordinary q.env) z.store) : Ready z :=
   ⟨valid, same.env.symm ▸ ready.boolean, same.env.symm ▸ anchors, fun n l h =>
     Nat.lt_of_lt_of_le (ready.bindings n l (same.locals ▸ h)) size⟩
 
-structure Change (q z : Problem) (cs : Checks) : Prop where
+structure Change (q z : Problem) (cs : Checks) (phase := Phase.expression) : Prop where
   ready : Ready z
-  same : Same q z
+  same : Same q z phase
   size : q.store.size ≤ z.store.size
   checks : z.constraints.toList = q.constraints.toList ++ cs
   bounded : Scoped z.store.size cs
   preserves : ∀ σ, Model z.store σ → Model q.store σ
 
-theorem Change.then (a : Change q z xs) (b : Change z r ys) : Change q r (xs ++ ys) := by
+theorem Change.block (h : Change q z cs) : Change q z cs .block :=
+  ⟨h.ready,h.same.block,h.size,h.checks,h.bounded,h.preserves⟩
+
+theorem Change.then (a : Change q z xs phase) (b : Change z r ys phase) : Change q r (xs ++ ys) phase := by
   refine ⟨b.ready, Eq.trans b.same a.same, Nat.le_trans a.size b.size, ?_, ?_,
     fun σ h => a.preserves σ (b.preserves σ h)⟩
   · rw [b.checks, a.checks, List.append_assoc]
@@ -127,22 +145,30 @@ def Rule.then (first : Rule γ α) (after : Rule (γ × α) β) : Rule γ β :=
   fun Γ b ds => ∃ a xs ys, first Γ a xs ∧ after (Γ,a) b ys ∧ ds = xs ++ ys
 
 structure Generated (read : Reading α β) (q : Problem) (ctx : Assignment → γ) (spec : Rule γ β)
-    (v : α) (z : Problem) (cs : Checks) : Prop where
-  state : Change q z cs
+    (v : α) (z : Problem) (cs : Checks) (phase := Phase.expression) : Prop where
+  state : Change q z cs phase
   result : read.bounded z.store.size v
   sound : ∀ σ, Model z.store σ → spec (ctx σ) (read.value v σ) (demands σ cs)
   complete : ∀ σ t ds, Model q.store σ → spec (ctx σ) t ds →
     ∃ τ, Model z.store τ ∧ AgreesOn q.store.size σ τ ∧ read.value v τ = t ∧ demands τ cs = ds
 
-def Defines (read : Reading α β) (q : Problem) (ctx : Assignment → γ) (spec : Rule γ β) :
-    EStateM.Result String Problem α → Prop
+def Defines (read : Reading α β) (q : Problem) (ctx : Assignment → γ) (spec : Rule γ β)
+    (result : EStateM.Result String Problem α) (phase := Phase.expression) : Prop :=
+  match result with
   | .error .. => ∀ σ t ds, Model q.store σ → ¬spec (ctx σ) t ds
-  | .ok v z => ∃ cs, Generated read q ctx spec v z cs
+  | .ok v z => ∃ cs, Generated read q ctx spec v z cs phase
+
+theorem Defines.block {read : Reading α β} (h : Defines read q ctx spec result) : Defines read q ctx spec result .block := by
+  cases result with
+  | error => exact h
+  | ok =>
+    obtain ⟨cs,w⟩ := h
+    exact ⟨cs,w.state.block,w.result,w.sound,w.complete⟩
 
 def extended (ctx : Assignment → γ) (read : Reading α β) (x : α) (σ : Assignment) :=
   (ctx σ, read.value x σ)
 
-theorem Generated.captures {read : Reading α β} (written : Generated read q ctx spec x z cs) (scope : Captures q.store.size ctx) :
+theorem Generated.captures {read : Reading α β} (written : Generated read q ctx spec x z cs phase) (scope : Captures q.store.size ctx) :
     Captures z.store.size (extended ctx read x) := by
   intro σ τ same
   exact Prod.ext (scope _ _ (fun i hi => same i (Nat.lt_of_lt_of_le hi written.state.size)))
@@ -151,12 +177,12 @@ theorem Generated.captures {read : Reading α β} (written : Generated read q ct
 /-- Both directions compose. The second stage observes the incoming
     assignment and the result of the first. Its constraints follow all
     the constraints the first stage emitted. -/
-theorem Defines.bind {action : Solve α} {next : α → Solve β} (scope : Captures q.store.size ctx)
-    (one : Defines left q ctx first (action q))
-    (two : ∀ x z xs, Generated left q ctx first x z xs →
-      Defines right z (extended ctx left x) after (next x z)) :
-    Defines right q ctx (first.then after) ((action >>= next) q) := by
-  change Defines _ _ _ _ (EStateM.bind action next q)
+theorem Defines.bind_run {action : Solve α} {next : α → Solve β} (scope : Captures q.store.size ctx)
+    (one : Defines left q ctx first (action q) phase)
+    (two : ∀ x z xs, action q = .ok x z → Generated left q ctx first x z xs phase →
+      Defines right z (extended ctx left x) after (next x z) phase) :
+    Defines right q ctx (first.then after) ((action >>= next) q) phase := by
+  change Defines _ _ _ _ (EStateM.bind action next q) phase
   unfold EStateM.bind
   cases h : action q with
   | error e z =>
@@ -166,8 +192,8 @@ theorem Defines.bind {action : Solve α} {next : α → Solve β} (scope : Captu
   | ok x z =>
     rw [h] at one
     obtain ⟨xs, a⟩ := one
-    have b := two x z xs a
-    change Defines _ _ _ _ (next x z)
+    have b := two x z xs h a
+    change Defines _ _ _ _ (next x z) phase
     cases h : next x z with
     | error e r =>
       rw [h] at b
@@ -189,10 +215,17 @@ theorem Defines.bind {action : Solve α} {next : α → Solve β} (scope : Captu
       have joined : demands ρ (xs ++ ys) = demands ρ xs ++ demands ρ ys := List.map_append
       rw [joined, a.state.bounded.agrees agree', firstUses, secondUses]
 
+theorem Defines.bind {action : Solve α} {next : α → Solve β} (scope : Captures q.store.size ctx)
+    (one : Defines left q ctx first (action q) phase)
+    (two : ∀ x z xs, Generated left q ctx first x z xs phase →
+      Defines right z (extended ctx left x) after (next x z) phase) :
+    Defines right q ctx (first.then after) ((action >>= next) q) phase :=
+  Defines.bind_run scope one (fun x z xs _ => two x z xs)
+
 /-- Change the presentation of the ground relation or the values it captures. -/
-theorem Defines.congr {decoder : Reading α β} (h : Defines decoder q ctx spec result)
+theorem Defines.congr {decoder : Reading α β} (h : Defines decoder q ctx spec result phase)
     (eqv : ∀ σ t ds, spec (ctx σ) t ds ↔ spec' (ctx' σ) t ds) :
-    Defines decoder q ctx' spec' result := by
+    Defines decoder q ctx' spec' result phase := by
   cases result with
   | error => exact fun σ t ds m h' => h σ t ds m ((eqv σ t ds).mpr h')
   | ok v z =>
@@ -224,10 +257,10 @@ theorem Change.quiet (ready : Ready q) (same : Same q z) (store : z.store = q.st
   exact ⟨ready.after same size (store.symm ▸ ready.valid) (store.symm ▸ ready.anchors),
     same, size, by simp [checks], by simp [Scoped], fun σ h => store ▸ h⟩
 
-theorem defines_value {decoder : Reading α β} (h : Change q z [])
+theorem defines_value {decoder : Reading α β} (h : Change q z [] phase)
     (preserved : ∀ σ, Model q.store σ → Model z.store σ)
     (bound : decoder.bounded z.store.size x) (val : ∀ σ, decoder.value x σ = select (ctx σ)) :
-    Defines decoder q ctx (Rule.value select) (.ok x z) :=
+    Defines decoder q ctx (Rule.value select) (.ok x z) phase :=
   ⟨[], h, bound, fun σ _ => ⟨val σ, rfl⟩, fun σ _ _ sat ⟨want, no⟩ =>
     ⟨σ, preserved σ sat, AgreesOn.refl _ _, (val σ).trans want.symm, no.symm⟩⟩
 

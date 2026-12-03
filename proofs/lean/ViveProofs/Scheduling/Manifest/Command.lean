@@ -14,10 +14,12 @@ structure Command (t : Text) (units : List Vive.Compiler.Package.Unit) (name : S
     extends Interface t units name where
   body : Lexical.Host.Guards.Verified source input name ranges
 
+def Interface.verify (c : Interface t units name) (ranges : List WordContract) : Result (Command t units name ranges) := do
+  return ⟨c,← Lexical.Host.Guards.certify c.source c.input name ranges⟩
+
 def command (t : Text) (units : List Vive.Compiler.Package.Unit) (name : String) (ranges : List WordContract) :
     Result (Command t units name ranges) := do
-  let pre ← readInterface t units name
-  return ⟨pre,← Lexical.Host.Guards.certify pre.source pre.input name ranges⟩
+  (← readInterface t units name).verify ranges
 
 /-- Parse the command arguments against the document's interface
     and evaluate under its declared nominal domains. -/

@@ -7,6 +7,8 @@ import ViveProofs.Packages.Plans
 namespace ViveProofs.Packages.Authority
 open Vive.Core Vive.Compiler.Package
 
+variable {separate : Std.HashSet String}
+
 def Necessary (p : Checked) (grant : String) := ∃ q ∈ p.procs, Grants.Direct p q grant
 
 private theorem provider_grants (q : CheckedProc) (grants : List String)
@@ -118,9 +120,9 @@ theorem placement (ready : Workers.prepare p (rootsFor selection es) trusted arc
 
 /-- The least authority of a successful link is attached to exactly its
     materialized graph. Trust can be reduced, reordered or duplicated. -/
-theorem planned (ran : plan p es trusted sums opt objs archive debug closed selection = .ok out) :
+theorem planned (ran : plan p es trusted sums opt objs archive debug closed selection separate = .ok out) :
     ∃ w, Workers.prepare p (rootsFor selection es) trusted archive = .ok w ∧ ∀ trust other,
-      plan p es trust sums opt objs archive debug closed selection = .ok other ↔
+      plan p es trust sums opt objs archive debug closed selection separate = .ok other ↔
         other = out ∧ ∀ n, Necessary w.graph n → n ∈ trust := by
   obtain ⟨l,left,more⟩ := Result.bind_ok ran
   obtain ⟨w,ready,_⟩ := Result.bind_ok left

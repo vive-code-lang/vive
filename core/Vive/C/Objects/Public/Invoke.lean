@@ -24,17 +24,19 @@ def release (w : Wrapper) (args : Arguments) (base : Bases) : Machine.Status →
       | some bytes => .returned true bytes
     else .returned false m
 
+abbrev Engine := TranslationUnit → String → Bases → Nat → Machine.Slots → Memory → Machine.Status
+
 def invoke (w : Wrapper) (u : TranslationUnit) (args : Arguments) (base : Bases) (heap : Memory)
-    (fuel : Nat) (helpers := Views.Helpers.specified) :=
+    (fuel : Nat) (helpers := Views.Helpers.specified) (engine : Engine := Group.run) :=
   if preflight w args base helpers then
-    release w args base (Group.run u w.target base fuel (worker args) heap)
+    release w args base (engine u w.target base fuel (worker args) heap)
   else Status.returned false heap
 
 def run (u : TranslationUnit) (name : String) (args : Arguments) (base : Bases) (heap : Memory)
-    (fuel : Nat) (helpers := Views.Helpers.specified) :=
+    (fuel : Nat) (helpers := Views.Helpers.specified) (engine : Engine := Group.run) :=
   match wrapper u name with
   | none => Status.undefined
-  | some w => invoke w u args base heap fuel helpers
+  | some w => invoke w u args base heap fuel helpers engine
 
 theorem refused : release w args base (.returned false slots m) = .returned false m := by
   rw [release,Scalar.StatusTest.boolean]

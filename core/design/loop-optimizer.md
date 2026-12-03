@@ -40,6 +40,13 @@ If an expected schedule is missing, find the first stage that lacks the fact you
 
 An ordinary bounds check can disappear if the compiler proves that the unsigned index plus the full logical width fits the current descriptor on every path to the access. The [validator](../Vive/Core/Optimize/Elision.lean) checks the proposed removal after call specialization. The [native selector](../Vive/Core/Native/GuardedAccess.lean) matches the storage kind, view, index and width of the emitted operation to the validated site. A narrower physical read still owes the original logical width. A byte store may also need a value check.
 
+The [loop entry analysis](../Vive/Core/Optimize/Loops/EntrySpan.lean)
+first walks backward from each unresolved loop entry. It groups questions
+about distances between values across the procedure so that several loops
+can share one [difference solver](../Vive/Core/Difference/Plan.lean) replay.
+It retains answers at the requested instructions and releases the solver's
+intermediate states. Each loop still needs a proof at every incoming edge.
+
 | Access | What establishes its bound |
 | --- | --- |
 | Ordinary or specialized worker | The [worker proof](../Vive/Core/Native/BoundsProof.lean) follows retained inputs through selection. [Incoming extents](../Vive/Core/Optimize/Loops/IncomingProof.lean) account for repeated arguments and subviews. [Direct calls](../Vive/Core/Native/CallBoundsProof.lean) establish specialized conditions from the caller's frame. [Provider inspection](../Vive/Core/Native/Bounds.lean) lists [per-exit promises](../Vive/Core/Optimize/ReturnBoundsProof.lean), including any the linked provider must uphold. |

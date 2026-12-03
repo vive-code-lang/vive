@@ -6,6 +6,7 @@ import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
+import ViveProofs.CoreSyntax.Linked.Vacancy
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Linked.Authority
 import ViveProofs.CoreSyntax.Protocol.Resolve
@@ -204,6 +205,11 @@ provides all three boundary derivations for a linked worker.
 `Ebnf.CutRule.syntax_iff` recognizes exactly a dash or a nonempty
 sequence of individually packed names, frame references and
 capability cuts.
+`Linked.captured_header` relates the physical procedure signature to the
+nominal scope selected by the loader. `Vacancy.captured` proves that the
+worker excludes every source name marked `:vacant` from the corresponding
+published exit, including when the file imports a type named `vacant`.
+
 `Protocol.grants_iff` recognizes exactly the permutations of the
 canonical inspected grant list with the needed library imports.
 `roundtrip` and `exact_identity` connect the inspector to its reader.
@@ -404,6 +410,17 @@ its exact expansion in a successful `Source.prepareFrame` result
 using the same imports. At this stage `Assembly.original` derives
 the concrete `storage-assembly` production including the closing
 row. The maintained replay checks both stages on the SHA-256 source.
+
+`Physical.Tables.procedure_iff` characterizes the literal table
+reader by the ordered contribution of every word on every source
+row. A numeric word fits its width, a quoted `u8` string supplies its
+decoded bytes, and a `be` literal fills one word in big-endian order.
+`big_value` gives its natural-number value. `Rows.origin` traces each
+stored word to a source token, and `Contents.check` proves the table
+passes the Core width and count checks. `linked` locates its lookup
+worker with those exact words after layout resolution for headers
+with no procedure signature. `Declared.lookup` identifies its two
+exits and its three instructions.
 
 `Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
 and ordered target sections. `requirement_iff` describes architecture

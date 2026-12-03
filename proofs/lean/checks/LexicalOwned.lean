@@ -55,6 +55,7 @@ run_cmd do
   let heap := "../../core/bench/algorithms/heap.vive"
   let repeated := "temporary-words/slot-budget/peer/"
   let countResource := "../../surface/authoring/count-resource/control.vive"
+  let four := dir ++ "resources/stack-four/library.vive"
   let quiet := "resources/stack-four/controls/count-single-owner.vive"
   let counted := "collections/counted/candidate.vive"
   let vector := "inference/private-resource-view-results/candidate/application.vive"
@@ -73,7 +74,9 @@ run_cmd do
       ("iteration/function-count-owner-limit/fences/count-two-owner-candidate.vive",heap,"run"),
       ("libraries/variant-results/owners.vive",dir ++ "libraries/variant-results/provider.vive","receive"),
       ("resources/count-iteration/additional/nested/candidate.vive",countResource,"scan_nested"),
-      (quiet,dir ++ "resources/stack-four/library.vive","probe"),
+      (quiet,four,"probe"),
+      ("resources/count-four/program.vive",four,"run"),
+      ("resources/count-four/scopes/program.vive",four,"run"),
       (counted,"../../core/std/owned_vector.vive","run"),
       ("host-ordering/captured/candidate.vive",ordering,"run"),
       (vector,vectorLib,"is_empty"),

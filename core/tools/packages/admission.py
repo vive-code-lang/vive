@@ -193,10 +193,8 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                 observed = {n: lookup("native/" + n) for n in observed}
                 refreshed = [p.identity]
             else:
-                previous = store.get("memo", p.key)
+                previous = store.get("memo", p.key) if old and old["inputs"][0] == compiler_id else None
                 prev = work / f"{idx}.previous"
-                if old.get("inputs", [None])[0] != compiler_id:
-                    previous = None
                 if previous:
                     prev.write_bytes(previous)
                 req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, contract=p.contract,
@@ -250,7 +248,9 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                     image["logical"] = result["logical"]
                     image["clientSignatures"] = result["clientSignatures"]
                     image["entryRanges"] = result["entryRanges"]
-                store.save("memo", p.key, dest.with_name(dest.name + ".memo").read_bytes())
+                memo = dest.with_name(dest.name + ".memo").read_bytes()
+                if memo != previous:
+                    store.save("memo", p.key, memo)
             revision = old.get("revision", 0) + 1
             images.put(p, image, cached_bodies=cached_bodies)
             index = contracts(image)

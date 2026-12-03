@@ -68,7 +68,7 @@ def Status.of (mayFault persistent : Bool) : Status :=
 def Status.failed (s : Status) (call : String) := match s with
   | .flag => "!" ++ call
   | .code => call ++ " != 1"
-  | .store => "!vv_slot_state_result(state, " ++ call ++ ")"
+  | .store => "!vv_slot_states_result(states, nstates, " ++ call ++ ")"
 
 def writes (p : Publication) := (p.reply true).stores.map fun l =>
   "  *" ++ l.name ++ " = x" ++ toString l.index ++ ";"

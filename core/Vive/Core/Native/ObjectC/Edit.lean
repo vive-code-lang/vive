@@ -49,10 +49,10 @@ theorem Lens.reused (k : Lens r m v i root child)
     descriptor returned by the enclosing projection. -/
 theorem Lens.nested (k : Lens r m v i root child)
     (c : Certificate e (.project d a idx pr') y n text) (arg_ : Addressed e env a idx child j)
-    (same : pr'.parent = s) (hit : j.toNat < pr.count) :
+    (typed : ((types e).ty d).isTypedView) (same : pr'.parent = s) (hit : j.toNat < pr.count) :
     ∃ item, readFields root (route.indices j.toNat) = .ok item ∧ Projects c env m child j item := by
   obtain ⟨item,get,cell⟩ := k.value.element hit
-  refine ⟨item,get,(c.projected arg_ (same.symm ▸ k.resident)).mpr ?_⟩
+  refine ⟨item,get,(c.projected typed arg_ (same.symm ▸ k.resident)).mpr ?_⟩
   rwa [k.address,same]
 
 end Vive.Core.Native.ObjectC

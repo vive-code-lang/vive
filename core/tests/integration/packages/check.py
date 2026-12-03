@@ -825,6 +825,20 @@ def helper_objects(work):
     source.write_text(source.read_text().replace("add out n 3", "add out n 4"))
     assert observe(src, "local-rebuild", (15, 11)) == {"vive_compute", symbol["bump"]}
 
+    # Keep one source's workers under their own C compilation flags.
+    arithmetic = src/"arithmetic.vive"
+    bump, others = source.read_text().split("private proc twice", 1)
+    arithmetic.write_text(bump.replace("private proc bump", "proc bump"))
+    source.write_text("import arithmetic.vive\nprivate proc twice" + others)
+    base = manifest.read_text().replace("[package]", '[package]\nsources=["lib.vive","arithmetic.vive"]')
+    manifest.write_text(base + 'separate=["arithmetic.vive"]\n')
+    observe(src, "separate", (15, 11))
+    arithmetic.write_text(arithmetic.read_text().replace("add out n 4", "add out n 5"))
+    changed = observe(src, "separate-edit", (17, 12))
+    assert len(changed) == 1 and "vive_compute" not in changed
+    manifest.write_text(base)
+    assert "vive_compute" in observe(src, "import-again", (17, 12))
+
 
 def held_callback(work):
     provider, client = work/"callbacks", work/"receipt-client"
@@ -1023,11 +1037,12 @@ scale = "vive_scale"
 typed = "vive_typed"
 ambient_bits = "vive_ambient"
 accumulate = "vive_add"
+accumulate_at = "vive_add_at"
 mix = "vive_mix"
 lookup = "vive_lookup"
 segment = "vive_segment"
 [native]
-inline = ["vive_lanes", "vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_mix", "vive_lookup", "vive_segment"]
+inline = ["vive_lanes", "vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_add_at", "vive_mix", "vive_lookup", "vive_segment"]
 """
     src = app / "lib.vive"
     src.write_text("""places: word
@@ -1046,6 +1061,9 @@ fn lookup(keys:slice<Key>, src:view<Key>, dst:mutview<Key>)
   view.write dst 0 item ?
 fn accumulate(edit dst:Counter, src:ref<Counter>)
   dst.value = dst.value +% src.value
+record Counters repr C rows:array<Counter,2> derive copy forget
+fn accumulate_at(edit bank:Counters, index:word, src:ref<Counter>)
+  edit.call accumulate bank.rows index src ?
 private fn first(src:bytes) -> x = src[0]?
 fn mix(edit dst:mutbytes, src:bytes)
   invoke first(src[1,1],x)?
@@ -1110,6 +1128,9 @@ int main(void) {
     a.f0 = 4;
     b.f0 = 3;
     if (vive_add(&a, &a) || !vive_add(&a, &b) || a.f0 != 7) return 9;
+    vv_obj_Counters bank = {0};
+    if (!vive_add_at(&bank, 1, &b) || bank.field_rows.data[1].f0 != 3) return 18;
+    if (vive_add_at(&bank, 2, &b) || bank.field_rows.data[0].f0 != 0) return 19;
     uint8_t dst = 4, src[] = {0, 5};
     if (vive_mix(src, 1, src, 2) || !vive_mix(&dst, 1, src, 2) || dst != 1) return 10;
     if (vive_ratio(5, 0, &q, &r) || q != 42 || r != 43) return 1;

@@ -352,7 +352,26 @@ private def windows : IO Unit := do
       throw <| IO.userError "window refusal changed the caller outside its grant"
   IO.println "Provider refusal preserves the parent loan. Preflight refusal does not invoke the provider."
 
+private def liveEdits : IO Unit := do
+  let prog ← Compiler.load "tests/integration/object_providers/provider.vive"
+  let (p,_) ← IO.ofExcept (prog.prepareRoots "advance")
+  let q ← IO.ofExcept (Machine.findProc p "advance")
+  let window := fun n => Value.record [.word n, .record [.word 0, .word 0]]
+  let driver : Driver Unit := fun d args m _ => do
+    let ok := (← readArg args (.reg 2)) != 0
+    let current := (args.set! 0 (some (window 1))).set! 1 (some (.word 6))
+    let staged := args.set! 3 (some (.word 5))
+    return (⟨ok,commit d current staged ok,m⟩,())
+  for accept in [false,true] do
+    let args : Slots := #[some (window 0),some (.word (if accept then 1 else 0)),none]
+    let run ← IO.ofExcept (driver.run p {} 50 (Machine.frame q args) [] {} ())
+    let (.returned ok slots,_,_) := run.val | throw <| IO.userError "unexpected provider fault"
+    unless ok == accept && (slots[0]! matches some (.record [.word 1, _])) &&
+        (readArg slots (.reg 2)).toOption == (if ok then some 11 else none) do
+      throw <| IO.userError "provider lost a live edit or published on refusal"
+
 def main : IO Unit := do
+  liveEdits
   windows
   callbacks
   ownedCallback

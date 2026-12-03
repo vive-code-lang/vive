@@ -11,6 +11,8 @@ namespace Vive.C.Mapped.Words
 open Body (Cells Function)
 open Scalar (TupleAdapter TupleResult Destinations Store)
 
+def vacant : Body.Space := ⟨fun _ => 0,fun _ _ => none,fun _ => none⟩
+
 def supplied (xs : List UInt64) : Cells := fun i => xs[i]?.map Body.Datum.word
 
 def calls (a : TupleAdapter) (w : Function) :=

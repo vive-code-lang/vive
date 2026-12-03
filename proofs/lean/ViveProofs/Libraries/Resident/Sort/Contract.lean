@@ -9,13 +9,7 @@ namespace Unstable
 
 open FrameOccupancy.Composition
 
-def fields (cap : Nat) (xs : Storage) (first count : UInt64) : Slots :=
-  #[some (.buffer cap xs),word first,word count]
-
-private theorem arguments (w : Window) (xs : Storage) :
-    w.args xs = fields w.cap xs w.first w.count := by
-  unfold Window.args reg Window.n fields
-  rw [show w.count.toNat.toUInt64 = w.count from UInt64.ofNat_toNat]
+abbrev fields := Natural.fields
 
 /-- The input shape and representable lengths are needed only for the
     current slice. The returned order uses exactly the declared key. -/
@@ -30,7 +24,7 @@ theorem NaturalWorker.correct [Resources] (g : NaturalWorker rs p q) (cap : Nat)
   let d := g.implementation
   obtain ⟨cost,ys,ran,valid,_,spec⟩ := d.run cap first count inside addressable
     (fun i h => d.declared.ready (typed i h) (sizes i h))
-  simp only [arguments] at ran
+  simp only [Natural.arguments] at ran
   exact ⟨cost,ys,ran,valid.size,Window.whole valid spec.edits.moves,(spec.sorted rfl).all⟩
 
 end Unstable

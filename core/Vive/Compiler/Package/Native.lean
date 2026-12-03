@@ -62,7 +62,7 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
   let graph := ByteLiterals.intern {
     records := recipe.records, procs := recipe.bodies.map (·.open sigs),
-    residentEdits := recipe.residents}
+    residentEdits := if recipe.inlineBodies.isEmpty then recipe.residents else []}
   let root := recipe.roots.head!.1
   let effects := Std.HashMap.ofList recipe.effects
   let options : Optimizer.Options := if recipe.optimize then {} else
@@ -77,7 +77,7 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
 def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
   if recipe.inlineBodies.isEmpty then return none
   let (root,symbol) := recipe.roots.head!
-  let localRecipe := {recipe with bodies := recipe.inlineBodies, effects := []}
+  let localRecipe := {recipe with bodies := recipe.inlineBodies, inlineBodies := [], effects := []}
   let (graph,l) ← localRecipe.prepare (embeddedPrefix symbol)
   let q ← graph.procedure root
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
@@ -96,10 +96,15 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
   let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
+    let invalid := recipe.entryRanges.map WordContract.invalidInput
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
-      (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
+      (invalidInputs := invalid)
+    let site ← if recipe.callSite then
+      some <$> Native.HostABI.callSite l.toModule q symbol concurrent invalid
+      else pure none
+    let typedHeader := site.elim wrapper.typedHeader fun (_,h) => some (wrapper.publicHeader ++ "\n" ++ h)
     let embedded ← recipe.inlineHost?
-    pure ([wrapper.code], some wrapper, embedded)
+    pure (wrapper.code :: (site.map Prod.fst).toList, some {wrapper with typedHeader}, embedded)
   else do
     let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
     pure (workers, none, none)
@@ -122,13 +127,10 @@ def render (recipe : Recipe) : Result NativeProduct := do
 def stateProducts (entries : List Recipe) : Result (List NativeProduct) := do
   let mut records : Std.HashMap String Record := {}
   let mut types := []
-  let mut state := none
   for entry in entries do
     let [body] := entry.bodies | throw "expected a linked state entry"
-    let some slot := Native.HostABI.stateSlot? body.decl | throw "expected a retained store"
     unless entry.host && (body.decl.nativeLeaf matches some (.linked _)) &&
-        state.all (· == slot.ty) do throw "incompatible retained store entries"
-    state := some slot.ty
+        !(Native.HostABI.stateSlots body.decl).isEmpty do throw "expected a linked state entry"
     types := body.decl.slots.map (·.ty) ++ types
     for r in entry.records do records := records.insert r.name r
   let graph : Checked := {records := records.toList.map Prod.snd, procs := []}

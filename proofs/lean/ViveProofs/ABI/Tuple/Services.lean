@@ -24,22 +24,26 @@ def Retained (n k : Nat) (policy : RunPolicy) (svc : Service σ) (w : Words) (m 
   ∃ result, Specification.Completed s.whole.meaning root policy (Exports.Hosted.serviceOracle s.graph svc)
       (entryArgs n (n+k) w) m st result out last ∧ project (n+k) result = obs
 
-theorem original (c : Call s.graph tgt root n k style action) :
+theorem retained (found : s.graph.findProc? root = some q) (len : q.decl.args.length = n+k) :
     Retained s n k policy svc w m st = Source s.graph root n k policy svc w m st := by
   funext obs out last
   apply propext
   simp only [Retained,Specification.completed_iff s.whole]
   constructor
   · rintro ⟨_,⟨q,stop,lookup,ran,rfl⟩,eq⟩
-    cases Option.some.inj (c.certified.chain.selected.symm.trans lookup)
+    cases Option.some.inj (found.symm.trans lookup)
     refine ⟨_,_,lookup,ran,?_⟩
-    rw [c.original.1]
+    rw [len]
     cases stop <;> exact eq
   · rintro ⟨q,stop,lookup,ran,eq⟩
-    cases Option.some.inj (c.certified.chain.selected.symm.trans lookup)
+    cases Option.some.inj (found.symm.trans lookup)
     refine ⟨_,⟨_,_,lookup,ran,rfl⟩,?_⟩
-    rw [c.original.1] at eq
+    rw [len] at eq
     cases stop <;> exact eq
+
+theorem original (c : Call s.graph tgt root n k style action) :
+    Retained s n k policy svc w m st = Source s.graph root n k policy svc w m st :=
+  retained s c.certified.chain.selected c.original.1
 
 abbrev Correspondence (n k : Nat) (style : Bool) (policy : RunPolicy) (svc : Service σ) (w : Words) (m : Memory) (st : σ) :=
   Agreement (Retained s n k policy svc w m st) n k style m

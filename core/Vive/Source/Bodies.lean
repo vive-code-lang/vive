@@ -40,6 +40,7 @@ structure Context where
   tables : Surface.Frame.Tables
   codes : Surface.Frame.Codes
   retain : Bool
+  surfaceNotes : Bool := false
 
 def Context.path (ctx : Context) := ctx.file.getD "<source>"
 
@@ -59,15 +60,18 @@ inductive Directive where
   | namespace_
   | places
   | metadata
+  | note (following : Nat)
   | interface (until_ : Rows.Cursor) (declarations : Array Declaration)
   | logical
 
-def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) : Option Directive := Id.run do
+def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) (surfaceNotes := false) : Option Directive := Id.run do
   let slice := row.slice
   if let some decl := current then
     if decl.procedure.isSome && decl.body.isEmpty && Braced.starts slice then
       return some (.surface decl)
   else
+    if surfaceNotes then
+      if let some count := Surface.Lexer.noteRows? slice then return some (.note count)
     if RowHead.begins slice ["arithmetic"] then return some .arithmetic
     if RowHead.begins slice ["import","proc"] then return some .metadata
     if isNamespace slice then return some .namespace_
@@ -119,8 +123,11 @@ def Context.elaborate (ctx : Context) (state : State) (d : Declaration) : Except
     else Surface.Frame.Interface.elaborate ctx.calls d
   return {state.append ds with blocks.shapes := shapes}
 
+def afterNote (r : Rows.Row) (count : Nat) :=
+  (Rows.seekBy r.slice.str (fun _ k => if k = 0 then none else some (k-1)) r.after count).1
+
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
-  match directive ctx.interfaces row state.blocks.current with
+  match directive ctx.interfaces row state.blocks.current ctx.surfaceNotes with
   | none =>
     let blocks ← state.blocks.read ctx.calls.nominals ctx.file row
     return ({state with blocks},{})
@@ -129,6 +136,7 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     let some mode := Surface.Frame.arithmeticMode? row.slice
       | Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX" "expected arithmetic checked or wrapping"
     return ({state with arithmetic := mode},{})
+  | some (.note n) => return (state,row.after.extent (afterNote row n))
   | some .metadata => return (state,{})
   | some .namespace_ =>
     let qualifier ← namespacePrefix ctx.path row.number row.slice

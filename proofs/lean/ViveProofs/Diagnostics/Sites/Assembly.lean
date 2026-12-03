@@ -24,14 +24,15 @@ private theorem listed (slots : Array Slot) (site : String) (ops : List Op) :
     simpa [rows,view,setup] using build 0
 
 theorem initial (plan d slots) : Aligned (Block.initial plan d slots) ∧
-    ∃ ops : List Op, rows (Block.initial plan d slots) = ops.map (transfer slots d.location) := by
+    ∃ ops : List Op, rows (Block.initial plan d slots) = ops.map (transfer slots d.location) ∧ Batch plan ops := by
   unfold Block.initial
-  have converted (ops : List Op) :
+  have converted (ops : List Op) (emitted : Batch plan ops) :
       Aligned (setup slots d.location ops) ∧ ∃ actions : List Op, rows (setup slots d.location ops) =
-        actions.map (transfer slots d.location) := by
+        actions.map (transfer slots d.location) ∧ Batch plan actions := by
     obtain ⟨aligned,x⟩ := listed slots d.location ops
-    exact ⟨aligned,_,x⟩
+    exact ⟨aligned,_,x,emitted⟩
   apply converted
+  exact Batch.selected d.args.zipIdx (fun x => x.1.live) Prod.snd false
 
 def slotNames (d : Proc) := (ValueInputs.bodyScope d).slots.toArray
 

@@ -64,6 +64,8 @@ theorem Realizes.hostSlots (forms : RecordForms g.records) (st : Realizes g f s)
       rw [getElem!_pos cells (lo+n.toNat) inside]
       exact items _ (Array.getElem_mem inside)
 
+theorem window_layout (h : Ty.isWindow t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
+
 theorem typed_view_layout (h : Ty.isTypedView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
 
 theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
@@ -105,7 +107,7 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     split at done <;> cases done <;> try contradiction
     have parent := st.byteRegion (typed_view_layout shape.2.1) held
     apply st.write (writeState_occupied _ _ _)
-    rw [typed_view_layout shape.1]
+    rw [window_layout shape.1]
     exact .bytes parent
   case read =>
     obtain ⟨_, _, next⟩ := Result.bind_ok ran
