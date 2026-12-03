@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.StoredWordPlan
+import Vive.Core.Difference.Comparison
 
 /-! Evidence for a comparison replaced with an unconditional edge in
     the C text. One case compares an operand with a sum just computed
@@ -11,10 +12,13 @@ def reaches (pc : Nat) : Instr → Bool
   | .step _ yes no => yes == pc || no == pc
   | _ => false
 
-def fitsSum (plan : StoredWord.Plan q) (site : Nat) (x y : Arg) : Bool :=
+def intervals (plan : StoredWord.Plan q) (site : Nat) (x y : Arg) : Bool :=
   match plan.upper? site x, plan.upper? site y with
   | some a, some b => a + b < 2^64
   | _,_ => false
+
+def fitsSum (plan : StoredWord.Plan q) (site : Nat) (x y : Arg) : Bool :=
+  intervals plan site x y || GapPlan.Comparison.safe q site x y
 
 def addend (plan : StoredWord.Plan q) (site : Nat) (left right : Arg) : Instr → Bool
   | .step (.bin .add dst x y) .. =>
@@ -30,6 +34,6 @@ def afterAdd (plan : StoredWord.Plan q) (pc : Nat) (left right : Arg) : Bool :=
 
 def decision (plan : StoredWord.Plan q) (pc : Nat) (cmp : Cmp) (x y : Arg) : Option Bool :=
   plan.comparison? pc cmp x y <|>
-    if cmp = .le ∧ afterAdd plan pc x y then some true else none
+    if cmp = .le ∧ afterAdd plan pc x y then some true else GapPlan.Comparison.decideAt q pc cmp x y
 
 end Vive.Core.Native.ScalarC.Branches
