@@ -1,0 +1,138 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Frames.Prefix
+import ViveProofs.Parser.Frames.Settings
+import ViveProofs.Parser.Frames.Directives
+
+/-! Nominal declarations produce one located Core line. Record
+    permissions and fields remain in order, with commas delimiting
+    variant arms and unnamed payloads numbered within their own arm. -/
+namespace ViveProofs.Parser.Frames.Nominals
+open Vive.Surface (Cursor Token)
+open Vive.Surface.Frame hiding name Declaration
+open Vive.Source (Declaration)
+open Operands (Operand Words operand_iff arguments_segment_iff)
+open Declarations (Series manyWhile_iff)
+
+def Payloads (s : Cursor) (args : List String) (t : Cursor) :=
+  if (token s).text = "(" then Words s args t else args = [] ∧ t = s
+
+theorem payloads_iff : Reads Nominal.payloads s args t ↔ Payloads s args t := by
+  simp [Nominal.payloads,reads_ite,arguments_segment_iff,and_assoc,exists_and_left]
+  unfold Payloads
+  split <;> simp_all [eq_comm]
+
+theorem Payloads.span (h : Payloads s args t) : Span s t := by
+  unfold Payloads at h
+  split at h
+  · exact h.span
+  · rw [h.2]; exact .refl
+
+def EndArm (s t : Cursor) :=
+  ((token s).text = "," ∧ advance s = t) ∨ ((token s).text = "}" ∧ s = t)
+
+def Arm (s : Cursor) (words : List String) (t : Cursor) :=
+  ∃ args u, Payloads (advance s) args u ∧ EndArm u t ∧ words = (token s).text :: Nominal.fields args
+
+theorem fields_at (xs : List String) (i : Nat) :
+    (Nominal.fields xs)[i]? = xs[i]?.map (fun x => if x.contains ':' then x else s!"field{i}:{x}") := by
+  simp [Nominal.fields,List.getElem?_map,List.getElem?_zipIdx,Option.map_map,Function.comp_def]
+
+theorem arm_iff : Reads Nominal.arm s words t ↔ Arm s words t := by
+  simp [Nominal.arm,payloads_iff,accept_bind,reads_ite,and_assoc,exists_and_left]
+  unfold Arm EndArm
+  refine exists_congr fun args => exists_congr fun u => and_congr_right fun _ => ?_
+  by_cases comma : (token u).text = ","
+  · simp [comma,eq_comm,and_comm]
+  by_cases last : (token u).text = "}" <;> simp [comma,last,eq_comm,and_comm]
+
+theorem Arm.span (h : Arm s words t) : Span s t := by
+  obtain ⟨_,_,payload,finish,_⟩ := h
+  rcases finish with ⟨_,rfl⟩ | ⟨_,rfl⟩
+  · exact (Span.advance.trans payload.span).trans .advance
+  · exact Span.advance.trans payload.span
+
+def flag (now next : Token) := ["read","order"].contains now.text && next.text != ":"
+
+def Member (s : Cursor) (words : List String) (t : Cursor) :=
+  ∃ flags u, TokenPrefix flag s flags u ∧ ∃ field v, Operand [";","}"] u field v ∧
+    (token v).text = ";" ∧ advance v = t ∧ flags.map (·.text) ++ [field] = words
+
+theorem member_iff : Reads Nominal.member s words t ↔ Member s words t := by
+  unfold Member flag
+  simp [Nominal.member,takePrefix_iff,operand_iff,and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨fs,_,flags,rest⟩
+    exact ⟨fs.toList,_,flags,rest⟩
+  · rintro ⟨fs,_,flags,rest⟩
+    exact ⟨fs.toArray,_,flags,rest⟩
+
+theorem Member.span (h : Member s words t) : Span s t := by
+  obtain ⟨_,_,flags,_,_,field,_,rfl,_⟩ := h
+  exact (flags.span.trans field.span).trans .advance
+
+def Item (kind : String) := if kind = "variant" then Arm else Member
+
+private theorem item_iff : Reads (if kind = "variant" then Nominal.arm else Nominal.member) s xs t ↔ Item kind s xs t := by
+  unfold Item
+  split <;> simp_all [arm_iff,member_iff]
+
+theorem Item.span (h : Item kind s words t) : Span s t := by
+  unfold Item at h
+  split at h <;> exact h.span
+
+def Members (kind : String) (s : Cursor) (words : List String) (t : Cursor) :=
+  (token s).text = "{" ∧ ∃ groups u, Series (fun v => (token v).text ≠ "}") (Item kind) (advance s) groups u ∧
+    (token u).text = "}" ∧ advance u = t ∧ Nominal.dataWords kind groups = words
+
+theorem members_iff : Reads (Nominal.members kind) s words t ↔ Members kind s words t := by
+  simp [Nominal.members,manyWhile_iff item_iff,and_assoc,exists_and_left,Members]
+  intro _
+  constructor
+  · rintro ⟨gs,_,items,rest⟩
+    exact ⟨gs.toList,_,items,rest⟩
+  · rintro ⟨gs,_,items,rest⟩
+    exact ⟨gs.toArray,_,items,rest⟩
+
+theorem Members.span (h : Members kind s words t) : Span s t := by
+  obtain ⟨_,_,_,items,_,rfl,_⟩ := h
+  exact (Span.advance.trans (items.span (fun m => m.span))).trans .advance
+
+def Alias (name : String) (s : Cursor) (words : List String) (t : Cursor) :=
+  (token s).text = "=" ∧ ∃ ty u, Operand [";"] (advance s) ty u ∧ (token u).text = ";" ∧
+    advance u = t ∧ ["type",name,"=",ty] = words
+
+theorem alias_iff : Reads (Nominal.alias name) s words t ↔ Alias name s words t := by
+  simp [Nominal.alias,operand_iff,Alias,and_assoc,exists_and_left]
+
+theorem Alias.span (h : Alias name s words t) : Span s t := by
+  obtain ⟨_,_,_,ty,_,rfl,_⟩ := h
+  exact (Span.advance.trans ty.span).trans .advance
+
+def Definition (kind name : String) (mods : List String) (s : Cursor) (words : List String) (t : Cursor) :=
+  if kind = "type" then Alias name s words t else
+    ∃ layout u, Settings kind name mods s layout u ∧ ∃ ds v, Derives u ds v ∧
+      ∃ fields, Members kind v fields t ∧ layout ++ fields ++ ds = words
+
+theorem definition_iff : Reads (Nominal.definition kind name mods) s words t ↔ Definition kind name mods s words t := by
+  unfold Definition
+  split <;> simp_all [Nominal.definition,alias_iff,settings_iff,derives_iff,members_iff]
+
+theorem Definition.span (h : Definition kind name mods s words t) : Span s t := by
+  unfold Definition at h
+  split at h
+  · exact h.span
+  · obtain ⟨_,_,layout,_,_,ds,_,fields,_⟩ := h
+    exact (layout.span.trans ds.span).trans fields.span
+
+def Decl (file : Option String) (mods : List String) (s : Cursor) (d : Declaration) (t : Cursor) :=
+  ∃ name u, Operand ["{","=","anchored","paired","align","repr","allocator","derive"] (advance s) name u ∧
+    ∃ words, Definition (token s).text name mods u words t ∧ {header := Directives.line file s words} = d
+
+theorem decl_iff : Reads (Nominal.parse file mods) s d t ↔ Decl file mods s d t := by
+  simp [Nominal.parse,operand_iff,definition_iff,Decl,Nominal.nameStops,Data.declarationLine,Directives.line,and_assoc]
+
+theorem Decl.span (h : Decl file mods s d t) : Span s t := by
+  obtain ⟨_,_,nom,_,body,_⟩ := h
+  exact (Span.advance.trans nom.span).trans body.span
+
+end ViveProofs.Parser.Frames.Nominals

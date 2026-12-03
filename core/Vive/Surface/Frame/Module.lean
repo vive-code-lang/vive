@@ -2,7 +2,7 @@
 import Vive.Source.Procedure
 import Vive.Surface.Frame.Declaration
 import Vive.Surface.Frame.Statements
-import Vive.Surface.Frame.Data
+import Vive.Surface.Frame.Nominal
 
 namespace Vive.Surface.Frame
 
@@ -94,58 +94,6 @@ def moduleName (path source : String) : Except String String :=
   | some name => pure name
   | none => pure (((_root_.System.FilePath.mk path).fileStem).getD path)
 
-open Data (declarationLine dataDeclaration)
-
-/-- Braced data declarations enter the same nominal table, including its
-    representation visibility, storage, disposal and mobility requirements. -/
-private def nominal (file : Option String) (modifier : List String) : Parse Source.Declaration := do
-  let kind ← Surface.take
-  let name ← parseWord ["{","=","anchored","paired","align","repr","allocator","derive"]
-  if kind.text == "type" then
-    Surface.expect "="
-    let target ← parseWord [";"]
-    Surface.expect ";"
-    return {header := declarationLine file kind ["type",name,"=",target]}
-  let mut words := modifier ++ [kind.text,name]
-  if ← Surface.accept "repr" then words := words ++ ["repr",(← Surface.take).text]
-  if ← Surface.accept "align" then words := words ++ ["align",(← Surface.take).text]
-  if ← Surface.accept "allocator" then
-    Surface.expect "c"
-    words := words ++ ["allocator","c",(← Surface.identifier).text,(← Surface.identifier).text]
-  if ← Surface.accept "anchored" then
-    if modifier.isEmpty then
-      words := (if kind.text == "variant" then "sealed" else "private") :: words
-    words := words ++ ["anchored",← parseWord ["via","derive","{"]]
-    if ← Surface.accept "via" then words := words ++ ["via",(← Surface.take).text]
-  else if ← Surface.accept "paired" then
-    words := words ++ ["paired",(← Surface.take).text,(← Surface.take).text]
-  let mut derives := #[]
-  if ← Surface.accept "derive" then
-    derives := #["derive"]
-    while (← Surface.peek).text != "{" do
-      derives := derives.push (← Surface.identifier).text
-      discard <| Surface.accept ","
-  Surface.expect "{"
-  let mut members := #[]
-  if kind.text == "variant" then
-    while !(← Surface.accept "}") do
-      let tag ← Surface.take
-      members := (members.push (if members.isEmpty then "=" else "|")).push tag.text
-      if (← Surface.peek).text == "(" then
-        let args ← parseArguments
-        for (arg,i) in args.zipIdx do
-          members := members.push (if arg.contains ':' then arg else s!"field{i}:{arg}")
-      unless ← Surface.accept "," do
-        Surface.expect "}"
-        break
-  else
-    while !(← Surface.accept "}") do
-      while ["read","order"].contains (← Surface.peek).text && (← Surface.peekAt 1).text != ":" do
-        members := members.push (← Surface.take).text
-      members := members.push (← parseWord [";","}"])
-      Surface.expect ";"
-  return {header := declarationLine file kind (words ++ members.toList ++ derives.toList)}
-
 structure Body where
   tokens : Array Token
   logical : Option LogicalExits := none
@@ -200,8 +148,8 @@ def readDeclaration (p : Pending) (ordinary : Bool) : Parse Pending := do
     let header := {d.header with content := modifier ++ d.header.words}
     return p.add {header,procedure := some d.procedure} (some {tokens := d.body})
   if ["record","resource","variant","type"].contains op && (← Surface.peekAt 1).text != "(" then
-    return p.add (← nominal file modifier)
-  let mut d ← dataDeclaration file (if ["import","bind"].contains op then [] else modifier)
+    return p.add (← Nominal.parse file modifier)
+  let mut d ← Data.dataDeclaration file (if ["import","bind"].contains op then [] else modifier)
   if d.words.head? == some "foreign" then
     let binding ← liftM d.foreignBinding
     d := {d with procedure := some binding.procedure}

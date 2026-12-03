@@ -4,6 +4,9 @@ import Vive.Core.Reference.Library.WordDeque.Read.Reader
 import Vive.Core.Reference.Library.WordDeque.Init.Reader
 import Vive.Core.Reference.Library.WordDeque.Acquire.Binding
 import Vive.Core.Reference.Library.WordDeque.Iter.Reader
+import Vive.Core.Reference.Library.WordDeque.Pop.Reader
+import Vive.Core.Reference.Library.WordDeque.Into.Reader
+import Vive.Core.Reference.Library.WordDeque.Swap.Reader
 
 namespace Vive.Compiler.Coverage.Libraries
 open Core Reference.Library ProofReport
@@ -67,10 +70,49 @@ private def dequeIter (p : Checked) (proc : CheckedProc) : Option Value := do
         (withField spec "referenceInstructionBound" (encode c.worker.cost.fixed))
   none
 
+private def dequePop (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordDeque.Pop.Operation.all do
+    if let some c := WordDeque.Pop.certify? p proc q then
+      let meaning := match q.side with
+        | .front => "Returns the first live word and retains the ordered tail. Exhaustion returns Err(0). Keeps the capacity and all memory"
+        | .back => "Returns the last live word and retains the prefix. Exhaustion returns Err(0). Keeps the capacity and all memory"
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordDeque.Pop.Operation.valid"] [meaning] dequeAssumptions
+      let cost := s!"{c.worker.cost.fixed} + {c.worker.cost.rate} per original word"
+      return operation "S-LIBRARY-030" ("deque." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
+private def dequeInto (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordDeque.Into.Operation.all do
+    if let some c := WordDeque.Into.certify? p proc q then
+      let meaning := match q with
+        | .construct => "Transfers the entire ring to the consuming iterator and vacates the source, preserving memory"
+        | .len => "Returns the number of words remaining in the consuming iterator, preserving the owner and memory"
+        | .discard => "Consumes all remaining words and releases the backing capacity. Returns Ok(0)"
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordDeque.Into.Discard.Certificate.disposes"] [meaning] dequeAssumptions
+      let cost := s!"{c.worker.cost.fixed} + {c.worker.cost.rate} per original word"
+      return operation "S-LIBRARY-030" ("deque." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
+private def dequeSwap (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordDeque.Swap.Operation.all do
+    if let some c := WordDeque.Swap.certify? p proc q then
+      let meaning := match q with
+        | .swap => "Exchanges exactly two logical words. Valid equal indices succeed unchanged and invalid indices refuse before mutation"
+        | .remove .front => "Returns the target word and removes it by swapping with the front before advancing the head"
+        | .remove .back => "Returns the target word and removes it by swapping with the back before shortening the ring"
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordDeque.Swap.Operation.valid"] [meaning] dequeAssumptions
+      let cost := s!"{c.worker.cost.fixed} + {c.worker.cost.rate} per word"
+      return operation "S-LIBRARY-040/041" ("deque." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
 def deque? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.named "Deque" [.word])) => dequeRead p proc <|> dequeAcquire p proc <|> dequeIter p proc
-  | some (Ty.named "Deque" [.word]) => dequeRead p proc
+  | some (Ty.named "Deque" [.word]) => dequeRead p proc <|> dequePop p proc <|> dequeInto p proc <|> dequeSwap p proc
+  | some (Ty.named "DequeIntoIter" [.word]) => dequePop p proc <|> dequeInto p proc
   | some Ty.word => dequeInit p proc
   | _ => none
 
