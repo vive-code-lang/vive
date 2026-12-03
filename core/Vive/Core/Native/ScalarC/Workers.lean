@@ -32,6 +32,9 @@ inductive Rule (proc : CheckedProc) (site : Nat) (w : Worker) (pcs : List Nat) :
   | integer (typed : Types w op dst x y) (c : ScalarC.Certificate (layout w) op x y dst
       (C.label yes) (C.label no) (some fragment)) (ok : yes ∈ pcs) (err : no ∈ pcs) :
       Rule proc site w pcs (.step (.scalar dst (.integer op x y)) yes no) (.transfer fragment)
+  | plainInteger (typed : PlainTypes w op dst x y) (c : Plain.Certificate (layout w) op x y dst
+      (C.label yes) (some fragment)) (ok : yes ∈ pcs) :
+      Rule proc site w pcs (.step (.scalar dst (.integer op x y)) yes no) (.transfer fragment)
   | copy (op : Copy i src dst move) (left : binding w src = some x) (right : binding w dst = some y)
       (same : x.ty = y.ty) (ok : yes ∈ pcs) : Rule proc site w pcs (.step i yes no) (copy x y yes)
   | drop (plain : ∀ v ∈ proc.decl.args, v.ty.isWindow = false) (bound : (binding w i).isSome) (ok : yes ∈ pcs) :
@@ -58,10 +61,15 @@ def checkRule (plan : Bounds proc) (site : Nat) (w : Worker) (pcs : List Nat) (i
   | .jump j,b =>
     if h : j ∈ pcs ∧ jump j = b then some ⟨h.2 ▸ Rule.jump h.1⟩ else none
   | .step (.scalar dst (.integer op x y)) yes no,.transfer f => do
-    let c ← ScalarC.certify? (layout w) op x y dst (C.label yes) (C.label no) (some f)
-    if h : Types w op dst x y ∧ yes ∈ pcs ∧ no ∈ pcs then
-      return ⟨Rule.integer h.1 c h.2.1 h.2.2⟩
-    else none
+    if op.fn.checked then
+      let c ← ScalarC.certify? (layout w) op x y dst (C.label yes) (C.label no) (some f)
+      if h : Types w op dst x y ∧ yes ∈ pcs ∧ no ∈ pcs then
+        return ⟨Rule.integer h.1 c h.2.1 h.2.2⟩
+      else none
+    else
+      let c ← Plain.certify? (layout w) op x y dst (C.label yes) (some f)
+      if h : PlainTypes w op dst x y ∧ yes ∈ pcs then return ⟨Rule.plainInteger h.1 c h.2⟩
+      else none
   | .step (.scalar _ (.copy _)) yes no,b => checkCopy w pcs .duplicate b yes no
   | .step (.move ..) yes no,b => checkCopy w pcs .move b yes no
   | .step (.drop i) yes _,b =>
@@ -132,7 +140,7 @@ def outside? (q : CheckedProc) (calls := false) : Option (Option Nat × String) 
       | .step (.call _ _ _ []) .. => calls
       | .step (.lookup ..) .. | .step (.divmod ..) .. | .step (.countZeros ..) .. => true
       | .step (.set ..) .. | .step (.bin ..) .. | .step (.cmp ..) .. | .step (.select ..) .. => true
-      | .step (.scalar _ (.integer op ..)) .. => op.fn.checked
+      | .step (.scalar _ (.integer ..)) .. => true
       | _ => false
     if !supported then return some (some pc, "instruction outside the scalar C rules")
   return none
