@@ -1,8 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ObjectC.Siblings
+import Vive.Core.Native.ObjectC.Unit
 
 /-!
 # Typed object operations in emitted C
+
+`ObjectC.verify` checks every reachable object instruction in each
+ordinary worker of the complete default lowering. `Captured` links
+the parsed block at its generated label to the statement emitted
+for the selected PC. `Issued.exec` gives its exact local effect.
+`Vive.Compiler.Rendered.Objects.verify` checks the ordinary export
+through the request's actual specialization and emission path.
 
 `ObjectC.inspect?` reads the single statement issued by the selected
 worker's production instruction renderer. The independent C reader
