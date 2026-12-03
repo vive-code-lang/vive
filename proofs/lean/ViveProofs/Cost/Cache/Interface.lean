@@ -79,7 +79,7 @@ private def dispatch (s : SourceContext) : Result Job := do
   let b ← bindBodies s.program false s.env (some (packageMemo s.identity {} plain))
   return ⟨s.identity,s.program,s.env,b⟩
 
-private theorem prepared (r : Request) : r.prepare = (r.context >>= dispatch) := by
+theorem prepared (r : Request) : r.prepare = (r.context >>= dispatch) := by
   simp only [Request.prepare,Request.context,bind_assoc,pure_bind,dispatch]
 
 /-- Changes to loaded implementation bodies, requirement facts and
@@ -113,7 +113,7 @@ theorem History.edit (h : History r prev) (same : r.descriptor = q.descriptor) :
   h.transport (carries r q same)
 
 theorem edit {q : Request} (prev : History r xs) (same : r.descriptor = q.descriptor) (ready : q.prepare = .ok job) :
-    (job.check xs plain).map (observed canonical) = (job.check [] plain).map (observed canonical) :=
+    (job.check xs plain).map observed = (job.check [] plain).map observed :=
   independent (prev.edit same) .empty ready
 
 end ViveProofs.Cost.Cache

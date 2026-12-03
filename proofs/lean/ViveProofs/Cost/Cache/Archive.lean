@@ -43,7 +43,7 @@ theorem binds (p env identity saved f) :
     bindBodies p false env (some (packageMemo identity saved f)) =
       bindBodies p false env (some (packageMemo identity {} plain)) := rfl
 
-private theorem binding (ok : Request.prepare r = .ok j) (prev f) :
+theorem binding (ok : Request.prepare r = .ok j) (prev f) :
     bindBodies j.program false j.env (some (j.memo prev f)) = .ok j.bound := by
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨⟨_,_⟩,_,ok⟩ := Result.bind_ok ok
@@ -137,23 +137,23 @@ theorem History.complete (h : History r prev) (ready : r.prepare = .ok j) : Comp
 theorem History.authentic (h : History r prev) (ready : r.prepare = .ok j) :
     Authentic j.batch j.bound.locals (.ofList prev) := (h.complete ready).authentic (unique ready)
 
-theorem History.transparency (h : History r prev) (ready : r.prepare = .ok j) (stable : Respects f see) :
-    (j.check prev f).map (observed see) = (j.check [] f).map (observed see) := by
+theorem History.transparency (h : History r prev) (ready : r.prepare = .ok j) :
+    (j.check prev f).map observed = (j.check [] f).map observed := by
   simp only [Job.check,Job.memo,Std.HashMap.ofList_nil]
-  exact checked (h.authentic ready) stable
+  exact checked (h.authentic ready)
 
 /-- Compare any two genuine cache histories for the actual local body
     admission phase. Success gives the same procedures in declaration
-    order and equal canonical rows, and rejection gives identical text. -/
+    order and equal procedure rows, and rejection gives identical text. -/
 theorem independent (a : History r xs) (b : History r ys) (ready : r.prepare = .ok job) :
-    (job.check xs plain).map (observed canonical) = (job.check ys plain).map (observed canonical) :=
-  (a.transparency ready plain_respects).trans (b.transparency ready plain_respects).symm
+    (job.check xs plain).map observed = (job.check ys plain).map observed :=
+  (a.transparency ready).trans (b.transparency ready).symm
 
 /-- A cold production success suffices to recover the batch, its
     success and all observations after arbitrary subsequent reuse. -/
 theorem repeatable (cold_ : Request.produce r [] plain = .ok product) :
     ∃ j records, r.prepare = .ok j ∧ j.check [] plain = .ok records ∧
-      ∀ prev, History r prev → (j.check prev plain).map (observed canonical) = .ok (observed canonical records) := by
+      ∀ prev, History r prev → (j.check prev plain).map observed = .ok (observed records) := by
   obtain ⟨j,xs,init,done,_⟩ := written cold_
   have ok : j.check [] plain = .ok (assemble xs) := by
     change (rows j.batch j.bound.locals (j.memo [] plain)).bind (fun rs => .ok (assemble rs)) = _
