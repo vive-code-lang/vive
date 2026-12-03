@@ -160,6 +160,12 @@ private def replayTest (plan : Plan p) (arg : Arg → String) (n : String) : Sca
      s!"      if (math_errhandling & MATH_ERRNO) replay |= {test};", "#endif"]
   | _ => []
 
+/-- Casts and basic arithmetic can affect floating status but do not call
+    libm. Keep errno for sqrt, FMA and unclassified scalar operations. -/
+private def maySetErrno : ScalarOp Value Value → Bool
+  | .ofWord .. | .neg .. | .convert .. | .binary .. => false
+  | _ => true
+
 /-- The fitted prefix has no refusing laps. Restore speculative effects before
     replaying an exceptional group in order, then resume packed execution. -/
 def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
@@ -174,6 +180,7 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
   let mut body := #[]
   let mut fma := false
   let mut mayReplay := false
+  let mut saveErrno := false
   for (node,i) in plan.body.terms.toList.zipIdx do
     unless used[i]! do continue
     let n := s!"lv{i}"
@@ -200,6 +207,7 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     let rhs ← expression plan place arg width node
     body := body.push s!"      const {ctype width} {n} = {rhs};"
     if let .scalar op := node then
+      saveErrno := saveErrno || maySetErrno op
       fma := fma || (op matches .fma ..)
       if let some finite := checks then
         let mut tests := (replayTest plan arg n op).toArray
@@ -213,9 +221,11 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     target ++ " && defined(VV_LITTLE_WORD) && defined(VV_BIG_WORD)" else target
   let mut lines := #[]
   if mayReplay then
-    lines := lines ++ #["      const vv_ieee_status status = vv_ieee_status_read(); const int saved_errno = errno;",
+    let save := if saveErrno then " const int saved_errno = errno;" else ""
+    let restore := if saveErrno then " errno = saved_errno;" else ""
+    lines := lines ++ #["      const vv_ieee_status status = vv_ieee_status_read();" ++ save,
       "      vv_ieee_lane_u32 replay = 0;"] ++ body ++ #["      if (__builtin_reduce_or(replay)) {",
-      "        vv_ieee_status_restore(status); errno = saved_errno;"] ++ replay () ++ #["      } else {"]
+      "        vv_ieee_status_restore(status);" ++ restore] ++ replay () ++ #["      } else {"]
   else lines := lines ++ body
   for (dst,result) in fields, outType in outputs do
     if fields.size > 1 then lines := lines.push "      {"
