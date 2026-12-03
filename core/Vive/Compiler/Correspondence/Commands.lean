@@ -110,7 +110,7 @@ private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.So
   | "call.isolated" :: args => appendCall s d {raw with isolatedCall := true} args
   | op :: args =>
     if op.startsWith "call.permit[" then
-      let limit ← Core.Effects.parseLimit op []
+      let limit ← Syntax.callLimit d op (args.drop 1)
       appendCall s d {raw with effectLimit := some limit} args
     else return {d with body := d.body.push raw}
 
