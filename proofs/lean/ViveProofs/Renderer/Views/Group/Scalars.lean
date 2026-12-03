@@ -13,7 +13,7 @@ open ScalarC.Workers (Formula)
 variable {vars : Vars} {pc : Nat} {s : Slots} {c : C.Views.Slots} {m : Memory}
 
 theorem helper {im : Image p root sym unit} (mem : f ∈ im.all)
-    (use_ : WordHelpers.Uses f.definition.text name kind) :
+    (use_ : WordHelpers.Uses f.definition.text name kind C.Views.Packed.tokens) :
     ∃ text ∈ unit.declarations, C.Scalar.WordHelper.Matches name kind text := by
   obtain ⟨ts,got,uses⟩ := use_
   obtain ⟨source,src,eq⟩ := C.Scalar.Parser.helper_referencesIn f.definition.parsed
