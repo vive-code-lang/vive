@@ -34,13 +34,17 @@ private theorem Evaluates.after (stop : Evaluates env script before exit_)
       cases Option.some.inj (choice.symm.trans other)
       exact ih tail
 
+def Due (env : Tape) (name : Target) (args : Slots) (calls : List Exchange) : Exit → Prop
+  | .cleanup _ _ pending _ => NextTerminal (pending.map (·.held env)) calls name args
+  | .enter _ xs next => Allows env (.request name args) (.enter xs next) calls
+  | .unwind _ _ work => Allows env (.request name args) work.protocol calls
+  | _ => False
+
 /-- A prepared request belongs to the current source expression or to
 the finalizer at the head of its remaining cleanup stack. -/
 def Issues (env : Tape) (script : Script) (calls : List Exchange) (name : Target) (args : Slots) :=
   Requests env name args script calls ∨
-  ∃ before tail site why pending mode, calls = before ++ tail ∧
-    Evaluates env script before (.cleanup site why pending mode) ∧
-    NextTerminal (pending.map (·.held env)) tail name args
+    ∃ before tail stop, calls = before ++ tail ∧ Evaluates env script before stop ∧ Due env name args tail stop
 
 private theorem issues (seen : Allows env (.request name args) (Script.protocol ports i script) calls) :
     Issues env script calls name args := by
@@ -49,13 +53,14 @@ private theorem issues (seen : Allows env (.request name args) (Script.protocol 
   | stop x =>
     cases x with
     | success | output | again => cases seen
-    | cleanup site why pending mode => exact .inr ⟨[],calls,site,why,pending,mode,rfl,.stop,seen.nextTerminal⟩
+    | cleanup _ _ _ _ => exact .inr ⟨[],calls,_,rfl,.stop,seen.nextTerminal⟩
+    | enter _ _ _ | unwind _ _ _ => exact .inr ⟨[],calls,_,rfl,.stop,seen⟩
   | test t k ih =>
     cases seen with
     | test choice rest =>
-      rcases ih _ rest with next | ⟨_,_,_,_,_,_,eq,evaluated,terminal⟩
+      rcases ih _ rest with next | ⟨_,_,_,eq,evaluated,terminal⟩
       · exact .inl (.test choice next)
-      · exact .inr ⟨_,_,_,_,_,_,eq,.test choice evaluated,terminal⟩
+      · exact .inr ⟨_,_,_,eq,.test choice evaluated,terminal⟩
   | call target inputs k ih =>
     cases calls with
     | nil =>
@@ -63,21 +68,34 @@ private theorem issues (seen : Allows env (.request name args) (Script.protocol 
       | request given => exact .inl (.request given)
     | cons r rs =>
       obtain ⟨callee,given,rest⟩ := seen.call_cons
-      rcases ih _ rest with next | ⟨before,_,_,_,_,_,eq,evaluated,terminal⟩
+      rcases ih _ rest with next | ⟨before,_,_,eq,evaluated,terminal⟩
       · exact .inl (.call callee given next)
-      · exact .inr ⟨r :: before,_,_,_,_,_,congrArg (r :: ·) eq,.call callee given evaluated,terminal⟩
+      · exact .inr ⟨r :: before,_,_,congrArg (r :: ·) eq,.call callee given evaluated,terminal⟩
+
+theorem Issues.due (issued : Issues env script (before ++ tail) name args)
+    (atExit : Evaluates env script before stop) : Due env name args tail stop := by
+  rcases issued with lexical | ⟨_,_,_,eq,seen,next⟩
+  · exact (atExit.after lexical).elim
+  · obtain ⟨_,rfl,rfl⟩ := atExit.unique seen eq
+    exact next
 
 /-- Once the source has selected an error or trap continuation, its
 next operation takes the finalizer and owner at the exact position
 following all earlier cleanup replies. -/
 theorem Issues.terminal (issued : Issues env script (before ++ tail) name args)
     (atExit : Evaluates env script before (.cleanup site why pending mode)) :
-    NextTerminal (pending.map (·.held env)) tail name args := by
-  rcases issued with lexical | ⟨_,_,_,_,_,_,eq,seen,next⟩
-  · exact (atExit.after lexical).elim
-  · obtain ⟨_,equal,rfl⟩ := atExit.unique seen eq
-    cases equal
-    exact next
+    NextTerminal (pending.map (·.held env)) tail name args := issued.due atExit
+
+theorem Issues.unwindRequest (issued : Issues env script (before ++ tail) name args)
+    (atExit : Evaluates env script before (.unwind site why work)) :
+    ∃ done next, Unwind.Reaches env work done next ∧ Finalized done tail ∧
+      name = next.finish.name ∧ args[next.finish.input]! = next.owner :=
+  Unwind.requested (issued.due atExit)
+
+theorem Issues.unwinding (issued : Issues env script (before ++ tail) name args)
+    (atExit : Evaluates env script before (.unwind site why work))
+    (active : work.active env = some owners) : NextTerminal owners tail name args :=
+  Unwind.next active (issued.due atExit)
 
 theorem Certificate.issues (cert : Certificate c q scope) (count : args.size = q.decl.args.length)
     (ran : Observes p policy_ oracle q 0 (entrySlots q args) m h trace (.request name actual) n k)

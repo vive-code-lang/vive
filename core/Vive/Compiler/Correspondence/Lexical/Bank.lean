@@ -1,20 +1,29 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Assumptions
+import Vive.Compiler.Correspondence.Lexical.Ports
 
 /-! A bank associates a physical place with its current symbolic value.
     Unmentioned places have no required contents. -/
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.IR Core.Reference
 
+structure Valuation where
+  words : Inputs
+  roots : Roots
+
+instance : Coe Valuation Inputs := ⟨Valuation.words⟩
+
 inductive Cell where
   | unknown
   | vacant
   | word (value : Term)
+  | borrow (name : String) (medium : Medium)
 
-def Cell.holds (v : Inputs) (slot : Option (Option Value)) : Cell → Prop
+def Cell.holds (v : Valuation) (slot : Option (Option Value)) : Cell → Prop
   | .unknown => True
   | .vacant => slot = some none
   | .word t => slot = some (some (.word (t.eval v)))
+  | .borrow n k => retained v.roots n k slot
 
 structure Bank where
   cells : Array Cell
@@ -30,7 +39,7 @@ private theorem Bank.ofFn_at (n : Nat) (f : Nat → Cell) (i) :
   by_cases h : i < n <;> simp [cell,ofFn,h]
   rw [Array.getElem?_eq_none (by simp; omega)]; rfl
 
-def Bank.holds (b : Bank) (v : Inputs) (slots : Slots) := ∀ i, (b i).holds v slots[i]?
+def Bank.holds (b : Bank) (v : Valuation) (slots : Slots) := ∀ i, (b i).holds v slots[i]?
 
 theorem Bank.ofFn_holds {f : Nat → Cell} (ok : ∀ i, (f i).holds v slots[i]?) :
     (Bank.ofFn n f).holds v slots := by
@@ -100,7 +109,7 @@ structure State where
   facts : Facts
   bank : Bank
 
-structure State.Valid (s : State) (v : Inputs) (slots : Slots) (width : Nat) : Prop where
+structure State.Valid (s : State) (v : Valuation) (slots : Slots) (width : Nat) : Prop where
   facts : s.facts.holds v
   bank : s.bank.holds v slots
   size : slots.size = width

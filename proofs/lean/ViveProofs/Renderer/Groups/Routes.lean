@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Group.Routes
 import ViveProofs.Renderer.Workers.Parameters
+import Vive.Core.Reference.SlotTransfer
 
 /-! Evidence for each source actual and its physical C argument. -/
 namespace ViveProofs.Renderer.Groups
@@ -56,43 +57,6 @@ theorem returns_at {f : Member p texts} (pc : Nat) (where_ : pc ∈ f.pcs) (hit 
     returns (f : Member p texts) ok := by
   exact List.any_eq_true.mpr ⟨pc,where_,by simp [hit]⟩
 
-def actuals (s : Slots) (xs : List Nat) : Slots := (xs.map (s[·]!)).toArray
-
-theorem prepare : prepareCall s xs [] = .ok (some (actuals s xs,[])) := rfl
-
-@[simp] theorem actuals_size (s : Slots) (xs : List Nat) : (actuals s xs).size = xs.length := by simp [actuals]
-
-theorem actuals_slot {xs : List Nat} (pos : xs[j]? = some i) (inside : i < s.size) :
-    (actuals s xs)[j]? = s[i]? := by
-  simp [actuals,List.getElem?_map,pos,inside,getElem!_pos s i inside]
-
-theorem entered_slot {xs : List Nat} {q : CheckedProc} (pos : xs[j]? = some i) (inside : i < s.size) :
-    (entrySlots q (actuals s xs))[j]? = s[i]? := by
-  rw [entrySlots,Array.getElem?_append_left (by simpa using (List.getElem?_eq_some_iff.mp pos).1)]
-  exact actuals_slot pos inside
-
-def restored (s : Slots) (xs : List Nat) (out : Slots) := restoreArgs (moveArgs s xs) xs out
-
-theorem outside (unpassed : i ∉ xs) : (restored s xs out)[i]? = s[i]? := Range.call_other _ _ _ _ unpassed
-
-private theorem last_position {xs : List Nat} (present : i ∈ xs) :
-    ∃ front later, xs = front ++ i :: later ∧ i ∉ later := by
-  induction xs with
-  | nil => simp at present
-  | cons a xs ih =>
-    by_cases again : i ∈ xs
-    · obtain ⟨front,later,rfl,missing⟩ := ih again
-      exact ⟨a::front,later,rfl,missing⟩
-    have same : i = a := by simpa [again] using present
-    exact ⟨[],xs,by simp [same],again⟩
-
-/-- Actuals can repeat. Reference restores their positions in order,
-    so a caller slot receives its last corresponding formal. -/
-theorem received {xs : List Nat} {out : Slots} (present : i ∈ xs) (inside : i < s.size) :
-    ∃ j : Nat, xs[j]? = some i ∧ (j < out.size → (restored s xs out)[i]? = out[j]?) := by
-  obtain ⟨front,later,rfl,absent⟩ := last_position present
-  refine ⟨front.length,by simp,fun room => ?_⟩
-  rw [restored,Range.restore_last_actual _ _ _ _ _ (by simpa [moveArgs_size] using inside) absent]
-  rw [getElem!_pos out _ room,getElem?_pos out _ room]
+export SlotTransfer (actuals prepare actuals_size actuals_slot entered_slot restored outside received)
 
 end ViveProofs.Renderer.Groups

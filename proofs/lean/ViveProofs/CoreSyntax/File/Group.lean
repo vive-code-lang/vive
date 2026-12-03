@@ -45,7 +45,7 @@ def Words (current : Option Declaration) (r : Row) (ws : List String) :=
 
 def located (file : Option String) (r : Row) (ws : List String) : Line := ⟨r.number,.text ws,file,1⟩
 
-private theorem line_iff (auth : Authored text r) :
+theorem line_iff (auth : Authored text r) :
     Blocks.instruction current file r = line ↔ ∃ ws, Words current r ws ∧ line = located file r ws := by
   unfold Blocks.instruction Words ordinary
   cases h : current.any (fun d => d.words.head? == some "asm") && r.slice.trimLeft.front == '|' <;>

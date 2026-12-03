@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.WorkerExecution
+import Vive.Core.Reference.Fuel
 
 /-! Identify the resident returned by the checked deque read chain. -/
 namespace Vive.Core.Reference.DequeRead
 open Machine
 
-@[match_pattern] private def wrapCode : List Instr :=
+@[match_pattern] def wrapCode : List Instr :=
   [.step (.cmp .lt (.reg 0) (.reg 1)) 1 3,
    .step (.set 0 (.reg 0)) 2 2, .ret true,
    .step (.bin .sub 0 (.reg 0) (.reg 1)) 4 4, .ret true]
@@ -26,9 +27,9 @@ open Machine
   [.step (.set 2 (.lit 0)) 1 1, .step (.call get types [0,2,1] []) 2 3, .ret true, .ret false]
 
 private def word (x : UInt64) : Option Value := some (.word x)
-private def wrapped (x cap : UInt64) : UInt64 := if x < cap then x else x - cap
+def wrapped (x cap : UInt64) : UInt64 := if x < cap then x else x - cap
 
-private theorem wrap_exec (shape : proc.code.toList = wrapCode) (empty : VacantLocals proc 0)
+theorem wrap_exec (shape : proc.code.toList = wrapCode) (empty : VacantLocals proc 0)
     (x cap : UInt64) :
     exec p policy 3 (frame proc #[word x,word cap]) [] m =
       .ok (.returned true #[word (wrapped x cap), word cap], m) := by
@@ -268,25 +269,13 @@ structure Certificate (p : Checked) (name : String) where
   exact : ∀ policy mem (q : Ring), q.bounded → ∀ i,
     exec p policy kind.steps (frame proc (kind.args q i)) [] mem = .ok (kind.result q i,mem)
 
-private theorem more_fuel (done : exec p policy n f stack mem = .ok result) (enough : n ≤ fuel) :
-    exec p policy fuel f stack mem = .ok result := by
-  induction n generalizing f stack mem fuel with
-  | zero => contradiction
-  | succ n ih =>
-    cases fuel with
-    | zero => omega
-    | succ fuel =>
-      obtain ⟨step,advanced,rest⟩ := Result.bind_ok done
-      rw [exec,advanced]
-      cases step <;> first | exact rest | exact ih rest (by omega)
-
 /-- The real machine returns the logical resident, or refuses exactly when
     the index is outside the length or the selected cell is vacant. Its
     entire physical frame is determined and memory stays unchanged. -/
 theorem execute (cert : Certificate p name) (q : Ring) (bounded : q.bounded) (i : UInt64)
     (enough : cert.kind.steps ≤ fuel) :
     exec p policy fuel (frame cert.proc (cert.kind.args q i)) [] mem = .ok (cert.kind.result q i,mem) :=
-  more_fuel (cert.exact policy mem q bounded i) enough
+  exec_mono (cert.exact policy mem q bounded i) enough
 
 /-- Recognize the lowered instructions and resolve the actual callees.
     Procedure names and generic type arguments need not be fixed. -/

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Names
+import Vive.Compiler.Correspondence.Framed.PlaceSyntax
 import Vive.Surface.Frame.Closure
 
 /-! The lexical plan for a lifted frame keeps the visible candidates
@@ -78,10 +79,12 @@ inductive FrameOrigin where
   | authored
   | lifted (header : Source.Signature) (captures : CapturePlan) (receiver : Option Receiver)
   | adapter (receiver : Receiver)
+  | resident (assignment : ResidentSource) (row value : String)
 
 def FrameOrigin.signature (header : Source.Signature) : FrameOrigin → Source.Signature
   | .authored => header
   | .lifted written plan receiver => Surface.Frame.Closure.signature written plan.selected receiver
   | .adapter receiver => {receiver.call.frame with member := none}
+  | .resident assignment row value => assignment.signature row value
 
 end Vive.Compiler.Correspondence.Framed

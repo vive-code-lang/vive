@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Word
+import Vive.Core.Reference.Library.Cycle
 
 /-! Word keys use a bijective placement digest. Its high product gives a home
     bucket, and probes walk the backing in increasing cyclic order. -/
@@ -55,7 +55,7 @@ theorem room_op (fit : n < 2^64) :
   rw [shift]
   exact (UInt64.ofNat_sub (show n/4 ≤ n by omega)).symm
 
-def next (n i : Nat) := if i+1 = n then 0 else i+1
+export Cycle (next distance after distance_lt after_lt after_distance distance_after after_succ)
 
 theorem next_op (ok : Layout n) (lt : i < n) :
     ((i.toUInt64 + 1) &&& mask n) = (next n i).toUInt64 := by
@@ -73,27 +73,5 @@ theorem next_op (ok : Layout n) (lt : i < n) :
   · rename_i eq; rw [eq,Nat.mod_self]
   · exact Nat.mod_eq_of_lt (by omega)
 
-/-- Distances and positions for a single circuit of a table. -/
-def distance (n a b : Nat) := if a ≤ b then b-a else n+b-a
-def after (n a d : Nat) := if a+d < n then a+d else a+d-n
-
-theorem distance_lt (aok : a < n) (bok : b < n) : distance n a b < n := by
-  unfold distance; split <;> omega
-
-theorem after_lt (aok : a < n) (dok : d < n) : after n a d < n := by
-  unfold after; split <;> omega
-
-theorem after_distance (aok : a < n) (bok : b < n) : after n a (distance n a b) = b := by
-  unfold after distance
-  split <;> split <;> omega
-
-theorem distance_after (aok : a < n) (dok : d < n) : distance n a (after n a d) = d := by
-  unfold distance after
-  split <;> split <;> omega
-
-theorem after_succ (aok : a < n) (dok : d+1 < n) :
-    next n (after n a d) = after n a (d+1) := by
-  unfold next after
-  split <;> split <;> split <;> omega
 
 end Vive.Core.Reference.Library.WordMap

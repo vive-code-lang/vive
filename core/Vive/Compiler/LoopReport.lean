@@ -134,8 +134,8 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
     let minimum := ((Vive.Core.Native.LoopLanes.maskReduction? v).map Prod.fst).getD minimum
     let mut guards := [if fitted && minimum == 1 then "nonempty fitted prefix" else s!"at least {minimum} complete lanes"] ++
       v.spans.map (fun span => s!"{window span} covers the prefix")
-    let laneOutput := Report.LaneOutput.ofPlan? v view.admittedByteLoans
-    if let some output := laneOutput then guards := guards ++ output.guards slot
+    let laneOutputs := Report.LaneOutput.ofPlan v view.admittedByteLoans
+    for output in laneOutputs do guards := guards ++ output.guards slot
     if !fitted && !v.body.tests.isEmpty then
       guards := guards ++ [s!"all {v.body.tests.size} checked predicate(s) pass in every lane before committing, otherwise resume at ^{v.header}"]
     let label := if v.fittedMap then
@@ -144,7 +144,7 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         else "fitted strided map"
       else if v.fittedReduction then "fitted reduction"
       else if v.reductions.isEmpty then "grouped lanes" else "grouped reduction"
-    return {label, guards := some guards, laneOutput}
+    return {label, guards := some guards, laneOutputs}
   | .channels p =>
     return recipe s!"independent channels ({p.bits}-bit arithmetic, {p.carried.size} carried values)"
       (some ["whole fitted samples, identical or disjoint view windows, scalar continuation for remaining channels"])

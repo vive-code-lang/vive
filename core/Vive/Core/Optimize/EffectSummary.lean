@@ -291,7 +291,10 @@ private def summarize (p : CheckedProc) (inputs : InputPlan) (access : String �
     refusal := if ends[0]!.testBit 1 then some (formal no) else none
     during := formal result.during, exactAccess := access p.decl.name}
 
-private abbrev Summaries := Std.HashMap String (Thunk CallSummary)
+-- Delayed workers retain earlier components. Share unchanged subtrees
+-- between those snapshots when a new component enters the index.
+private abbrev Accesses := Std.TreeMap String (Thunk (Option ExactAccess))
+private abbrev Summaries := Std.TreeMap String (Thunk CallSummary)
 
 /-- Returning paths and effects grow monotonically from the empty set. An
     intra-component call may diverge even before a returning path is known. -/
@@ -332,7 +335,11 @@ private def components (graph : Checked) : List Component :=
   (Vive.ControlFlow.components? calls).get!.map fun members =>
     ⟨members.filterMap (procs[·]?), members.length > 1 || members.any fun i => calls[i]!.contains i⟩
 
-private def indexSummaries (order : List Component) (inputs : InputPlan) (base : EffectContext) (access : String → Option ExactAccess) : Summaries := Id.run do
+-- Capture the access table's thunk here. A lookup defined beside its
+-- constructor can inline the table construction into each name lookup.
+private def indexSummaries (order : List Component) (inputs : InputPlan)
+    (base : EffectContext) (accesses : Thunk Accesses) : Summaries := Id.run do
+  let access := fun name => (accesses.get[name]?).bind (·.get)
   let mut known : Summaries := {}
   for component in order do
     let before := known
@@ -351,8 +358,6 @@ private def indexSummaries (order : List Component) (inputs : InputPlan) (base :
       let name := p.decl.name
       known := known.insert name (Thunk.mk fun _ => fixed.get[name]!)
   return known
-
-private abbrev Accesses := Std.HashMap String (Thunk (Option ExactAccess))
 
 /-- Summarize transparent forwarding chains without opening imported bodies.
     A recursive edge has no exact single-access guarantee. -/
@@ -384,8 +389,7 @@ def EffectPlan.build (graph : Checked) (inputs : InputPlan)
     (ctx : EffectContext := {}) : EffectPlan :=
   let order := Thunk.mk fun _ => components graph
   let accesses := Thunk.mk fun _ => indexAccesses order.get ctx
-  let lookup := fun name => (accesses.get[name]?).bind (·.get)
-  ⟨Thunk.mk (fun _ => graph.proceduresByName),accesses,Thunk.mk (fun _ => indexSummaries order.get inputs ctx lookup),
+  ⟨Thunk.mk (fun _ => graph.proceduresByName),accesses,Thunk.mk (fun _ => indexSummaries order.get inputs ctx accesses),
     Thunk.mk (fun _ => ReturnBounds.Index.assemble (order.get.map (·.members)) (importedBounds ctx) inputs), inputs,ctx⟩
 
 def EffectPlan.procedure? (plan : EffectPlan) (name : String) := plan.procedures.get[name]?

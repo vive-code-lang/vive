@@ -10,6 +10,8 @@ structure Definition where
   body : Procedure
   resolve : String → Option String
 
+abbrev Definition.target (d : Definition) := Request.localKey d.resolve
+
 abbrev Program := String → Option Definition
 
 namespace Program
@@ -17,14 +19,14 @@ namespace Program
 inductive Answers (p : Program) : Option String → List UInt64 → Option Packet → Prop where
   | invoke (found : p name = some d) (count : args.length = d.body.arity)
       (run : d.body.yields args log value)
-      (replies : ∀ e ∈ log, Answers p (d.resolve e.name) e.args e.answer) :
+      (replies : ∀ e ∈ log, Answers p (d.target e.request) e.args e.answer) :
       Answers p (some name) args value
 
 def produces (p : Program) (name : String) := p.Answers (some name)
 
 theorem produces_iff (found : p name = some defn) :
     produces p name xs out ↔ xs.length = defn.body.arity ∧
-      ∃ log, defn.body.yields xs log out ∧ ∀ e ∈ log, Answers p (defn.resolve e.name) e.args e.answer := by
+      ∃ log, defn.body.yields xs log out ∧ ∀ e ∈ log, Answers p (defn.target e.request) e.args e.answer := by
   constructor
   · intro h
     cases h with

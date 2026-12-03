@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Floating.Flow.Optimized
+import ViveProofs.Renderer.Floating.Conversion.Signed
+import ViveProofs.Renderer.Floating.Conversion.Unsigned
 
 /-!
 # VC-007 · IEEE instructions in emitted C
@@ -34,4 +35,12 @@ arithmetic consists of integer-to-float conversions, each permitted
 result is unique and `Flow.issued_unique` gives deterministic agreement.
 `Flow.Optimized.certifyFile` connects such a worker through optimizer
 correspondence to the original procedure’s public observations.
+
+`Conversion.certify` recovers a public result formula from its source
+worker and also certifies the optimizer and emitted C definition.
+`Conversion.signed_iff` establishes the nearest-even result of the
+standard signed integer conversion through the stored output bits.
+`Conversion.unsigned_iff` establishes the exact integer result and
+refusal domain of ceiling and truncation for every binary64 encoding,
+using only the scalar C integer model.
 -/

@@ -33,15 +33,23 @@ private theorem enrolled {xs : Array String}
   cases ok
   exact ⟨_,rfl,fun _ hit => by simp [hit],by simp⟩
 
+/-- In a mutable parent, control through the first partition checks
+    only the extent of the incoming edit root. Its later statements
+    can use the root for both reads and writes. -/
+def ParentControl (types : TypeEnv) (fn : CheckedFunction) (xs : Array Stmt) : Option Nat → Prop
+  | none => pureBlock types fn xs = .ok ()
+  | some i => pureBlock types fn (xs.extract 0 (i+1)) .extent = .ok () ∧
+      pureBlock types fn (xs.extract (i+1) xs.size) .editable = .ok ()
+
 private def Added (types : TypeEnv) (f : CheckedFunction) (seeds : Seeds) :=
   f.effects.contains "spawn" → ∀ body, checkedStatements f = some body →
-    ∃ first edit, scanScopes types f body = .ok (first,edit) ∧
+    ∃ first edit, scanScopes types f body = .ok (first,edit) ∧ (first.isSome → ParentControl types f body edit) ∧
       ∀ site, first = some site → ∀ name ∈ f.calls, (name,site,f.path,edit.isSome) ∈ seeds
 
 private theorem Added.more (h : Added types f a) (more : Includes a b) : Added types f b := by
   intro marked body found
-  obtain ⟨first,edit,ran,seeds⟩ := h marked body found
-  exact ⟨first,edit,ran,fun site flag name hit => more _ (seeds site flag name hit)⟩
+  obtain ⟨first,edit,ran,control,seeds⟩ := h marked body found
+  exact ⟨first,edit,ran,control,fun site flag name hit => more _ (seeds site flag name hit)⟩
 
 private theorem roots_all (ok : taskRoots m = .ok roots) : ∀ f ∈ m.functions, Added m.types f roots := by
   unfold taskRoots at ok
@@ -72,20 +80,25 @@ private theorem roots_all (ok : taskRoots m = .ok roots) : ∀ f ∈ m.functions
       cases Option.some.inj (pass.symm.trans h)
       exact ⟨none,edit,read,by simp⟩
     | some site =>
-      have appends : ∃ last, out = .yield last ∧
+      have appends : ParentControl m.types fn body edit ∧ ∃ last, out = .yield last ∧
           forIn fn.calls prior (enqueue site fn.path edit.isSome) = .ok last := by
         cases edit <;> dsimp only at more
-        case' some => obtain ⟨_,_,more⟩ := Vive.Core.Result.bind_ok more
+        case' some =>
+          obtain ⟨_,before,more⟩ := Vive.Core.Result.bind_ok more
+          obtain ⟨_,after,more⟩ := Vive.Core.Result.bind_ok more
+          refine ⟨⟨before,after⟩,?_⟩
+        case' none =>
+          obtain ⟨_,control,more⟩ := Vive.Core.Result.bind_ok more
+          refine ⟨control,?_⟩
         all_goals
-          obtain ⟨_,_,more⟩ := Vive.Core.Result.bind_ok more
           obtain ⟨last,ran,eq⟩ := Vive.Core.Result.bind_ok more
           exact ⟨last,(Except.ok.inj eq).symm,ran⟩
-      obtain ⟨last,rfl,run⟩ := appends
+      obtain ⟨control,last,rfl,run⟩ := appends
       obtain ⟨before,new⟩ := enrolled run
       refine ⟨_,rfl,before,?_⟩
       intro _ xs h
       cases Option.some.inj (pass.symm.trans h)
-      exact ⟨some site,edit,read,fun _ eq => Option.some.inj eq ▸ new⟩
+      exact ⟨some site,edit,read,fun _ => control,fun _ eq => Option.some.inj eq ▸ new⟩
 
 /-- Each marked function with a statement body has a successful
     scope scan. When it has a lexical scope, the worker queue
@@ -93,8 +106,16 @@ private theorem roots_all (ok : taskRoots m = .ok roots) : ∀ f ∈ m.functions
 theorem task_roots (ok : taskRoots m = .ok roots) (fn : f ∈ m.functions)
     (marked : f.effects.contains "spawn") (body : checkedStatements f = some xs) :
     ∃ first edit, scanScopes m.types f xs = .ok (first,edit) ∧
-      ∀ site, first = some site → ∀ name ∈ f.calls, (name,site,f.path,edit.isSome) ∈ roots :=
-  roots_all ok _ fn marked _ body
+      ∀ site, first = some site → ∀ name ∈ f.calls, (name,site,f.path,edit.isSome) ∈ roots := by
+  obtain ⟨first,edit,ran,_,seeds⟩ := roots_all ok _ fn marked _ body
+  exact ⟨first,edit,ran,seeds⟩
+
+theorem task_body (ok : taskRoots m = .ok roots) (fn : f ∈ m.functions)
+    (marked : f.effects.contains "spawn") (body : checkedStatements f = some xs)
+    (scan : scanScopes m.types f xs = .ok (some site,edit)) : ParentControl m.types f xs edit := by
+  obtain ⟨_,_,ran,control,_⟩ := roots_all ok _ fn marked _ body
+  cases Except.ok.inj (scan.symm.trans ran)
+  exact control rfl
 
 /-- Every lexical scope contributes a parent scan and a worklist
     entry for each call of its parent. A mutable scope promotes

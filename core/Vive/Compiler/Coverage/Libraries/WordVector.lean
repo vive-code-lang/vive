@@ -6,6 +6,9 @@ import Vive.Core.Reference.Library.WordVector.Capacity.Reader
 import Vive.Core.Reference.Library.WordVector.Capacity.Init
 import Vive.Core.Reference.Library.WordVector.Insert.Reader
 import Vive.Core.Reference.Library.WordVector.Erase.Reader
+import Vive.Core.Reference.Library.WordVector.Transfer.Reader
+import Vive.Core.Reference.Library.WordVector.Resize.Reader
+import Vive.Core.Reference.Library.WordVector.Dedup.Reader
 
 namespace Vive.Compiler.Coverage.Libraries
 open Core Reference.Library ProofReport
@@ -114,10 +117,44 @@ private def vectorErase (p : Checked) (proc : CheckedProc) : Option Value := do
       return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
+private def vectorTransferClaim : WordVector.Transfer.Operation → String × String
+  | .append => ("S-LIBRARY-023","Reserves sufficient space and appends the donor’s words in order. The donor keeps its backing. A refused request preserves both owners")
+  | .splitOff => ("S-LIBRARY-023","Retains the prefix at the cut and returns its ordered suffix in a new owner with exact capacity. Refusal preserves the source. A cut at the end returns an empty owner without allocation")
+
+private def vectorTransfer (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordVector.Transfer.Operation.all do
+    if let some d := WordVector.Transfer.certify? p proc q then
+      let (rule,meaning) := vectorTransferClaim q
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordVector.Transfer.Request.sourceValid"]
+        [meaning,"Returns the exact final owners and allocator state, preserving all scalar arguments"]
+        (if q = .append then ["Two distinct owned word vectors, each with length ≤ capacity < 2^64, and fresh outputs"] else vectorAssumptions)
+      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per requested suffix word"
+      return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
+private def vectorResize (p : Checked) (proc : CheckedProc) : Option Value := do
+  let d ← WordVector.Resize.certify? p proc
+  let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+    "Vive.Core.Reference.Library.WordVector.Resize.resized"]
+    ["Returns a valid vector of the requested length on success. Keeps the prefix and fills any new slots with the supplied word",
+     "Refusal is possible only on growth, and preserves the original owner and held capacity"] vectorAssumptions
+  let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per word of requested length change"
+  return operation "VC-007" "vector.resize" (withField spec "referenceInstructionBound" (encode cost))
+
+private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
+  let d ← WordVector.Dedup.certify? p proc
+  let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+    "Vive.Core.Reference.Library.WordVector.Dedup.contents"]
+    ["Collapses each run of adjacent equal words into one word, preserving order and the original capacity",
+     "Always returns Ok(0) with a valid owner and the exact initial allocator state"] vectorAssumptions
+  let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per original word"
+  return operation "VC-007" "vector.dedup" (withField spec "referenceInstructionBound" (encode cost))
+
 def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.buf .word)) => vectorRead p proc
-  | some (Ty.buf .word) => vectorEdit p proc <|> vectorCapacity p proc <|> vectorInsert p proc <|> vectorErase p proc
+  | some (Ty.buf .word) => vectorEdit p proc <|> vectorCapacity p proc <|> vectorInsert p proc <|> vectorErase p proc <|> vectorTransfer p proc <|> vectorResize p proc <|> vectorDedup p proc
   | some Ty.word => vectorInit p proc
   | _ => none
 

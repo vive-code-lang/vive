@@ -8,6 +8,8 @@ namespace Vive.Compiler.Correspondence.Lexical
 def Inputs.prepend (v : Inputs) (xs : Packet) : Inputs := fun i =>
   if h : i < xs.length then xs[i] else v (i-xs.length)
 
+def Valuation.prepend (v : Valuation) (xs : Packet) : Valuation := ⟨v.words.prepend xs,v.roots⟩
+
 def Term.shift (n : Nat) : Term → Term
   | .lit x => .lit x
   | .input i => .input (n+i)
@@ -37,9 +39,10 @@ def Cell.shift (n : Nat) : Cell → Cell
   | .unknown => .unknown
   | .vacant => .vacant
   | .word t => .word (t.shift n)
+  | .borrow n k => .borrow n k
 
 theorem Cell.shift_holds {c : Cell} (h : c.holds v slot) : (c.shift ws.length).holds (v.prepend ws) slot := by
-  cases c <;> simp_all [shift,holds]
+  cases c <;> simp_all [shift,holds,Valuation.prepend]
 
 structure Journal where
   vars : Scope Terms
@@ -61,6 +64,8 @@ def Journal.reply (j : Journal) (width : Option Nat) : Journal :=
   ⟨j.vars.mapValues (Terms.shift n),j.replies.map (Option.map (Terms.shift n)) ++ [width.map Terms.fresh]⟩
 
 def Inputs.next (v : Inputs) (r : Option Packet) := v.prepend (r.getD [])
+
+def Valuation.next (v : Valuation) (r : Option Packet) := v.prepend (r.getD [])
 
 @[simp] theorem Journal.vars_reply (j : Journal) (r : Option Packet) :
     (j.reply (r.map List.length)).vars.eval (v.next r) = j.vars.eval v := by

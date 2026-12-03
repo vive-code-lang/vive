@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Lanes
+import Vive.Surface.Lanes
 import Vive.Surface.Elaboration.Calls
 import Vive.Surface.Elaboration.Environment
 
@@ -169,7 +169,7 @@ inductive Application (c : Context) (token : Token) (actuals : Array Ty) : CallT
   | conversion (name : c.env.asType token.text = toType) (numeric : Numeric c.env toType)
       (source : Numeric c.env fromType ∨ fromType = .rawWord) (args : actuals = #[fromType]) :
       Application c token actuals (.convert toType) toType
-  | lanes (op : Core.IR.LaneOp.parse? token.text = some lane)
+  | lanes (op : Lanes.parse? token = some lane)
       (word : Word c.env ty) (inputs : actuals = Array.replicate (if lane.unary then 2 else 3) ty) :
       Application c token actuals .lanes ty
   | procedure (found : c.env.signatures[name]? = some sig) (sel : Selected c token name sig)
@@ -203,7 +203,7 @@ def application (c : Context) (t : Token) (args : Array Ty) (target : CallTarget
       let ok ← require site s!"call differs from the signature of {name}" (Arguments sig args ∧ sig.result = out)
       return ⟨ok.down.2 ▸ .procedure found selected.down ok.down.1⟩
   | .lanes =>
-    match found : Core.IR.LaneOp.parse? t.text with
+    match found : Lanes.parse? t with
     | none => throw ⟨site,"unknown lane operation"⟩
     | some lane =>
       let ok ← require site "lane operations require full unsigned words"

@@ -25,7 +25,7 @@ structure Node where
 
 def Node.here (pc : Nat) (s : State) : Node := ⟨.here pc,s⟩
 
-def reached (q : CheckedProc) (pc : Nat) (v : Inputs) (slots : Slots) (child : Node) : Prop :=
+def reached (q : CheckedProc) (pc : Nat) (v : Valuation) (slots : Slots) (child : Node) : Prop :=
   ∃ out, child.state.Valid v out q.decl.slots.length ∧ ∀ p policy m,
     Machine.advance p policy ⟨q,pc,slots⟩ [] m = .ok (child.site.target q out m)
 

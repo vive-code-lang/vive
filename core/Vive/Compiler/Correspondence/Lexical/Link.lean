@@ -63,6 +63,10 @@ def certifyProgram (catalog : Catalog) (graph : Checked) (named : Selection.Name
     Result (ProgramCertificate catalog graph named root form) :=
   (verifier catalog).certify graph (physical named) root root form
 
+/-- The source and native coverage rows use the same vector proof. -/
+def packetCheck (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String) :=
+  Thunk.mk fun _ => certifyProgram catalog graph named root .vector
+
 namespace ProgramCertificate
 
 variable (cert : ProgramCertificate catalog graph named root form)

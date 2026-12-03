@@ -68,11 +68,12 @@ private def checkCall (notes : Typing.Notes) (claims : List Transfers.Formal) (m
   | none => throw s!"{f.key.1}:{pc}: missing called C worker {site.symbol}"
   | some child =>
     let b : Bridge p texts := ⟨f,pc,child,args,site,yes,no⟩
-    if valid : b.Valid notes claims types then
+    match b.validate notes claims types with
+    | .isTrue valid =>
       have key : child.key = (name,site.symbol) := by simpa using List.find?_some found
       have named : child.key.1 = name := congrArg Prod.fst key
       return ⟨named ▸ Rule.call b (List.mem_of_find?_eq_some found) valid⟩
-    else throw s!"{f.key.1}:{pc}: unproved transfer to {child.key.1} or its return edges"
+    | .isFalse _ => throw s!"{f.key.1}:{pc}: unproved transfer to {child.key.1} or its return edges"
 
 private def inspect (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts))
     (f : Member p texts) (plan : Workers.Bounds f.proc) (pc : Nat) (i : Instr) (body : Block) : Result (PLift (Rule notes claims members f pc i body)) :=

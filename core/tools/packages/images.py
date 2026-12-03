@@ -73,12 +73,12 @@ class Images:
         self.sequence = 0
         self.lock = Lock()
 
-    def put(self, pkg, image):
+    def put(self, pkg, image, *, cached_bodies=()):
         members = []
         for m in image["members"]:
             head = dict(m)
             body = head.pop("body")
-            head["hasBody"] = body is not None
+            head["hasBody"] = body is not None or m["signature"]["name"] in cached_bodies
             if body is not None:
                 key = encode([pkg.key, m["signature"]["name"]])
                 value = encode(body)
