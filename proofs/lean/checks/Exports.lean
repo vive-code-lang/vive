@@ -185,12 +185,13 @@ run_cmd
       (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated a missing third lap"
 
 private def hoist := "proc mix in seed:word limit:word result?:word ok = result err =
-  locals i:word mask:word sample:word
+  locals i:word base:word mask:word sample:word
+  xor base seed 131072
   set result 1
   set i 0
 loop:
   lt i limit else done
-  shr mask seed 17
+  shr mask base 17
   xor sample mask i
   xor result result sample
   mul result result 29
@@ -209,12 +210,12 @@ run_cmd
   for fast in [true,false] do
     let macros := fun key => fast && key == "__OPTIMIZE__"
     for n in [0,1,8] do
-      let expected := (List.range n).foldl (fun total i => (total ^^^ (seed >>> 17) ^^^ i.toUInt64) * 29) 1
+      let expected := (List.range n).foldl (fun total i => (total ^^^ ((seed ^^^ 131072) >>> 17) ^^^ i.toUInt64) * 29) 1
       let .returned true out := Exports.Motion.call c macros [seed.toNat,n] 0 caller 128
         | throwError "missing motion result"
       unless Exports.hostResult 0 true out == some expected do throwError "incorrect hoisted word"
   let raw ← IO.ofExcept (req.emit t.input "mix")
-  let skip := raw.unit.definitions.map (·.replace "goto L2_motion_init;" "goto L2_motion_lap_3;")
+  let skip := raw.unit.definitions.map (·.replace "goto L3_motion_init;" "goto L3_motion_lap_4;")
   let edited := {raw with unit := {raw.unit with definitions := skip}}
   if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix" (.ok edited)
       (Thunk.pure (.ok c.cold.target))).isOk then throwError "accepted a load before its declaration"

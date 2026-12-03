@@ -19,7 +19,7 @@ abbrev Initial (p : Plan) (h c : Worker) :=
     ∀ key ∈ (p.need h.entry).inputs, Input h (h.address key)
 
 abbrev Matched (h c : Worker) (p : Plan) (pc : String) (src : Block) :=
-  ∃ dst, c.fetch (p.label pc) = some dst ∧ Point p (frame h c) h pc dst src
+  ∃ dst, c.fetch (p.label pc) = some dst ∧ Point p h c pc dst src
 
 structure Pair (hot cold : Worker) where
   plan : Plan
@@ -51,7 +51,7 @@ def plain (w : Worker) : Pair w w :=
     initial := by simp [Initial]
     checked := fun _ b hit => by
       refine ⟨b,hit,.usual ?_⟩
-      simp [Align,emptyBlock,Scoped.identity,Plan.keeps,Need.covers,Need.cells]
+      simp [Align,emptyBlock,Scoped.identity,Plan.keeps,Retains]
     absent := fun _ h => h }
 
 def validate (hot cold : Worker) : Except String (Pair hot cold) := do
@@ -61,7 +61,7 @@ def validate (hot cold : Worker) : Except String (Pair hot cold) := do
       p.label hot.entry = cold.entry ∧ Initial p hot cold ∧ cold.fetch "" = none then
     let ⟨named,vars,helpers,entry,start,unknown⟩ := h
     let present ← Profiles.points hot cold p.label "unproved motion block"
-      (fun pc src dst => checkPoint p (frame hot cold) hot pc dst src)
+      (fun pc src dst => checkPoint p hot cold pc dst src)
     have absent : ∀ pc, hot.fetch pc = none → cold.fetch (p.label pc) = none := by
       intro l hit
       simpa only [p,propose,coordinate,hit] using unknown

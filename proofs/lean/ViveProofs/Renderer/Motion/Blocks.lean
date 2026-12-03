@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Motion.Recall
+import ViveProofs.Renderer.Motion.Carry
 import ViveProofs.Renderer.Scope.Actions
 import ViveProofs.Renderer.Control.Fragments
 
@@ -24,8 +25,9 @@ inductive Blocks (p : Plan) (v : Scoped.View) (s : Store) : Block → Block → 
   | transfer {f g : Fragment} (pair : Flow p v (f.exec v.inner s) (g.exec v.outer (v.cut s))) :
       Blocks p v s (.transfer f) (.transfer g)
 
-theorem aligns (same : Align p v pc raw dest) (ready : Ready p.keys (p.need pc) v.inner s) :
-    Blocks p v s raw dest := by
+theorem aligns (same : Align p h c pc raw dest) (typed : Peeling.Declared h s)
+    (ready : Ready p.keys (p.need pc) h.address s) :
+    Blocks p (Scoped.frame h c) s raw dest := by
   obtain ⟨eq,allowed,retained⟩ := same
   cases raw <;> cases dest <;> try contradiction
   case ret.ret =>
@@ -37,11 +39,11 @@ theorem aligns (same : Align p v pc raw dest) (ready : Ready p.keys (p.need pc) 
     exact .call allowed (lends retained ready)
   case transfer.transfer f g =>
     have layout : p.layout.body ((p.need pc).body f) = (Control.Layout.mapped id).body g := Block.transfer.inj eq
-    change v.Contains (.transfer ((p.need pc).body f)) at allowed
+    change (Scoped.frame h c).Contains (.transfer ((p.need pc).body f)) at allowed
     apply Blocks.transfer
-    rw [Control.translated layout,Scoped.flow allowed,body ready.2]
-    cases got : f.exec v.inner s with
+    rw [Control.translated layout,Scoped.flow allowed,body (a := (Scoped.frame h c).inner) ready.2]
+    cases got : f.exec (Scoped.frame h c).inner s with
     | none => exact .missing
-    | some e => exact .next (reaches retained ready got)
+    | some e => exact .next (reaches typed retained ready got)
 
 end ViveProofs.Renderer.Motion
