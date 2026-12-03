@@ -43,9 +43,10 @@ def procedureName : Parse (String × Bool) := do
     else parseWord ["cold","("]
   return (n,← Surface.accept "cold")
 
+open scoped Vive.Surface.Pass.Recursion in
 /-- Parenthesized comma-separated operation operands. A group is one nested
     operand sequence in the underlying operation grammar. -/
-private partial def parseOperands [Inhabited α] (symbol : String → α) (arg : Parse α) : Parse (List α) := do
+def parseOperands [Inhabited α] (symbol : String → α) (arg : Parse α) : Parse (List α) := do
   Surface.expect "("
   let mut args := #[]
   if ← Surface.accept ")" then return []
@@ -58,6 +59,7 @@ private partial def parseOperands [Inhabited α] (symbol : String → α) (arg :
     if ← Surface.accept ")" then break
     Surface.expect ","
   return args.toList
+partial_fixpoint
 
 def parseArguments := parseOperands id (parseWord [",",")"])
 
