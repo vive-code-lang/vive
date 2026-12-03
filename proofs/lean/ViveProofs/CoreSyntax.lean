@@ -238,6 +238,15 @@ recovers the original words. `collection` gives source order and
 unique names for the complete linked inventory, and
 `Collection.member_iff` recovers the original module and declaration
 associated with a typed record.
+`declaration_iff` characterizes the complete typed declaration with
+ordered lexical fields, variant cases or interface members. Product
+fields are initialized and distinct. `Fields.origin` recovers the
+name and type of each field from its source token, and
+`Read.visible` gives the ordered readable subset. `Read.alignment`
+recovers a decimal power of two from the originating clause.
+`Read.variant` gives the nonempty, distinct tag sequence and its
+payloads. `linked_host` identifies the presence of a borrowed host
+record directly from the original headers.
 
 `Physical.word_iff` specifies unsigned word literals using decimal or
 hexadecimal accumulation. `Physical.outcome_iff` also describes the
