@@ -3,6 +3,7 @@ import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Optimization.Lowering
 import Vive.Compiler.Optimization.Banks
+import Vive.Compiler.Optimization.Scheduled
 import Vive.Compiler.Coverage.Rendered
 import Vive.Compiler.Coverage.Values
 import Vive.Core.Native.Transfers.Check
@@ -141,27 +142,39 @@ private def byValue (graph : Checked) (result : Value) : Value :=
       some (object [("procedure",encode q.decl.name),("retainedInputs",encode positions)])
   withField result "providerFacts" (encode facts)
 
+private def describeSchedule (p q : Checked) (lemmas : List String) (ticks inputs : String) : Value :=
+  let v := proved lemmas
+    ["The two executable schedulers agree on the complete returned slots, memory, capabilities, protocols, bank identities, next epochs, saved words and receipts across all completed runs",
+     ticks,
+     "The selected source uses the scheduler. If the prepared caller selects the serial machine, its returned slots and memory agree with the scheduled result",
+     "For entries accepted by both host-callable checks, the actual callable interpreters have the same completed results"]
+    [inputs, "Both scheduled executions use identical grants, run options, policy and initial memory"]
+  let model := if Optimization.Banks.scheduled q then "scheduler" else "serial"
+  let permit := (Capabilities.checkCallable p).isOk && (Capabilities.checkCallable q).isOk
+  let v := withField (withField v "semantics" (encode "scheduler")) "preparedSemantics" (encode model)
+  withField v "callableComparison" (encode permit)
+
 private def scheduledGraph (p q : Checked) (root : String) (error : Reference.FrameOccupancy.Composition.Failure) : Value :=
   match Optimization.Banks.select p q root with
-  | none => unsupported p error.procedure error.pc error.reason
   | some c =>
     let exact := c.methods.fixed
     let theory := if exact then ["Vive.Compiler.Optimization.Banks.Certificate.clock",
       "Vive.Compiler.Optimization.Banks.Certificate.interleaving"] else []
     let ticks := if exact then "Every finite sequence of scheduler ticks produces the same optional completed result on both graphs, including the default execution budget" else
       "The optional completed result at a prepared budget of n ticks matches that at an original budget in [n,2n]"
-    let v := proved
+    describeSchedule p q
       (["Vive.Compiler.Optimization.Banks.Certificate.run","Vive.Compiler.Optimization.Banks.Certificate.budgets",
        "Vive.Compiler.Optimization.Banks.Selected.chosen","Vive.Compiler.Optimization.Banks.Selected.callable"] ++ theory)
-      ["The two executable schedulers agree on the complete returned slots, memory, capabilities, protocols, bank identities, next epochs, saved words and receipts across all completed runs",
-       ticks,
-       "The selected source uses the scheduler. If the prepared caller selects the serial machine, its returned slots and memory agree with the scheduled result",
-       "For entries accepted by both host-callable checks, the actual callable interpreters have the same completed results"]
-      ["Arguments of the declared arity. Both scheduled executions use identical grants, run options, policy and initial memory"]
-    let model := if Optimization.Banks.scheduled q then "scheduler" else "serial"
-    let permit := (Capabilities.checkCallable p).isOk && (Capabilities.checkCallable q).isOk
-    let v := withField (withField v "semantics" (encode "scheduler")) "preparedSemantics" (encode model)
-    withField v "callableComparison" (encode permit)
+      ticks "Arguments of the declared arity"
+  | none =>
+    match Optimization.Scheduled.select p q root with
+    | some _ =>
+      describeSchedule p q
+        ["Vive.Compiler.Optimization.Scheduled.Certificate.run","Vive.Compiler.Optimization.Scheduled.Certificate.clock",
+         "Vive.Compiler.Optimization.Scheduled.Certificate.callable"]
+        "The original and prepared schedulers produce the same optional completed result at every fuel budget"
+        "Arguments satisfy the declared entry frame"
+    | none => unsupported p error.procedure error.pc error.reason
 
 private def serial := fun (v : Value) => withField v "semantics" (encode "serial")
 

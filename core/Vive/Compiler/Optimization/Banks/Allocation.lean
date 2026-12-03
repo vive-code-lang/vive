@@ -35,6 +35,14 @@ private theorem bumped : keys (issued ls d) = (keys ls).set d (bump (key ls[d]!)
   rw [issued,keys_set]
   rfl
 
+theorem issue_eq (matches_ : keys ls = keys rs) (h : s[d]! = (t : Slots)[d]!) :
+    keys (issue ls d w s).1 = keys (issue rs d w t).1 ∧ (issue ls d w s).2 = (issue rs d w t).2 := by
+  unfold issue
+  rw [h]
+  split
+  · simp only [bumped,matches_,read_key matches_,and_self]
+  · exact ⟨matches_,rfl⟩
+
 private theorem saved_stacks (before : Empty (keys ls) full) : Empty (keys (issued ls d)) full := by
   rw [bumped]
   intro i r absent hit

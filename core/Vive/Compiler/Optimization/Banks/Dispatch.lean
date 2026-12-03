@@ -54,12 +54,12 @@ theorem Selected.chosen (c : Selected p q root) (arity : args.size = c.before.de
     have allowed := c.model (Bool.eq_false_iff.mpr h)
     simp only [completion_iff,same_serial c.toCertificate allowed,present]
 
-private def grantsFor (proc : CheckedProc) := Runtime.Service.Grants.ofEntry proc.decl.capabilities.entry.model
+def grantsFor (proc : CheckedProc) := Runtime.Service.Grants.ofEntry proc.decl.capabilities.entry.model
 
 private theorem grants_eq (checked : Body a b scope) : grantsFor a = grantsFor b := by
   simp only [grantsFor,checked.layout.2.2.2.1]
 
-private theorem callable_scheduled (use : scheduled p) (permit : Capabilities.checkCallable p = .ok ()) :
+theorem callable_scheduled (use : scheduled p) (permit : Capabilities.checkCallable p = .ok ()) :
     (Scheduler.callable p a args policy fuel mem).toOption =
       (Scheduler.execute p a args (grantsFor a) {} policy fuel mem).toOption.map data := by
   simp only [Scheduler.callable,show p.procs.any Capabilities.usesSchedule = true from use,permit,
