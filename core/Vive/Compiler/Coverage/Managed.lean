@@ -18,11 +18,14 @@ def managed? (schema : Schema) (graph : Checked) (name : String) (plan : Rendere
   let im ← (Rendered.Owners.read schema graph name false external.get plan).toOption
   let base := "ViveProofs.ABI.Mapped.Owners.Words."
   let theorems := ["definitions","linked_refusal","correspondence","source_to_c","c_to_source","linked_iff"].map (base ++ ·)
-  let body := proved theorems
+  let (receipts,once) := if (Reference.FrameOccupancy.Composition.certify (Inspect.declarations im.selected.target) im.selected.target name).isOk then
+    ([base ++ "released_once"],["Each issued identity occurs exactly once in the release stream"])
+    else ([],[])
+  let body := proved (theorems ++ receipts) (once ++
     ["The result-pointer checks precede entry to the managed worker. Refusal retains all caller objects",
      "The public word wrapper and its private worker parse from the issued C unit. The runtime header supplies allocation, drop, arithmetic and guard helpers",
      "The original selected graph and the C function have the same finite replies, including the ordered result words, allocation attempts, issued identities and release order",
-     "Every reached load is initialized and in bounds. A completed call holds zero words and balances created and released owner counts"]
+     "Every reached load is initialized and in bounds. A completed call holds zero words and balances created and released owner counts"])
     ["Ordered public word inputs, valid writable result objects, a fresh invocation ledger and enough storage for worker frames",
      "The supplied header is accepted by Mapped.Owners.runtime? and reached allocator decisions agree with the Reference policy",
      "The allocation-result hook preserves pointer identity. Allocations supply fresh storage, calloc initializes it, and free consumes the supplied pointer",

@@ -21,10 +21,6 @@ private def read? (t : Table) (pc dst src : Nat) (i : UInt64) (y : Nat) (b : Blo
       some ⟨ok.2.symm ▸ .cached ok.1⟩
     else none
 
-private def allocationMode : Block → Vive.C.Mapped.Owners.Flavor
-  | .owner (.allocate m ..) => m
-  | _ => .zeroed
-
 private def rejection : Block → Option String
   | .owner (.store _ _ _ _ f) => f
   | _ => none

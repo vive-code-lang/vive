@@ -7,7 +7,7 @@ on each incoming transfer, including allocator refusal. -/
 namespace Vive.Core.Native.MappedC.Owners
 
 open Bodies (Context)
-open Vive.C.Mapped.Owners (Flavor)
+open Vive.C.Mapped.Owners (Setup)
 open Vive.C.Mapped.Body (Block)
 
 structure LastWrite where
@@ -28,13 +28,13 @@ def Hint.reset (h : Hint) : Hint := {h with last := none}
 def Hint.put (h : Hint) (dst : Nat) (plan : Contents) (last : Option LastWrite := none) : Hint :=
   ⟨(dst,plan)::(h.forget dst).live,last⟩
 
-private def fresh (b : Block) := match b with
+def allocationMode (b : Block) : Setup := match b with
   | .owner (.allocate kind ..) => kind
-  | _ => Flavor.zeroed
+  | _ => {flavor := .zeroed}
 
 private def choices (h : Hint) (b : Block) : Instr → Table
   | .step (.alloc d (.lit size)) y n =>
-    [(y,h.put d (.new (fresh b) size.toNat)),(n,h.reset)]
+    [(y,h.put d (.new (allocationMode b) size.toNat)),(n,h.reset)]
   | .step (.move src dst) y _ =>
     match h.live.lookup src with
     | none => [(y,h.reset)]

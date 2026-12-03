@@ -9,10 +9,10 @@ namespace Vive.Core.Native.MappedC.Owners
 
 open Bodies
 open Vive.C.Mapped.Body (Block)
-open Vive.C.Mapped.Owners (Flavor)
+open Vive.C.Mapped.Owners (Setup)
 
-def allocates (w : Context) (t : Table) (pc : Nat) (d : Nat) (allocMode : Flavor) (size : UInt64) (y n : Nat) :=
-  d < w.proc.decl.slots.length ∧ size.toNat ≤ Vive.C.Mapped.Owners.limit ∧
+def allocates (w : Context) (t : Table) (pc : Nat) (d : Nat) (allocMode : Setup) (size : UInt64) (y n : Nat) :=
+  d < w.proc.decl.slots.length ∧ size.toNat ≤ Vive.C.Mapped.Owners.limit ∧ allocMode.valid size.toNat ∧
     w.next y (emit (w.row pc) d (.owner (.new allocMode size.toNat))) ∧ more t pc y size.toNat ∧ last t y = none ∧
     w.next n (w.row pc) ∧ flow t pc n
 instance : Decidable (allocates w t pc d allocMode size y n) := by unfold allocates; infer_instance
