@@ -13,7 +13,7 @@ private theorem names {x y : Variable} (h : x.place = y.place) : Variable.name x
   unfold Variable.place at h
   split at h <;> split at h <;> simp_all
 
-private theorem index {vs : List Variable} {i : Nat} {v : Variable}
+theorem variable_index {vs : List Variable} {i : Nat} {v : Variable}
     (unique : (vs.map Variable.name).Nodup) (found : vs[i]? = some v) :
     (vs.map Variable.place).idxOf v.place = i := by
   induction vs generalizing i with
@@ -35,8 +35,11 @@ private theorem parsed_unique (h : Parser.parseWorker text = some worker) :
 
 abbrev Indexed (w : Worker) := ∀ (i : Nat) v, w.vars[i]? = some v → w.address v.place = i
 
+theorem indexed_definition (d : Worker.Definition texts symbol) : Indexed d.worker :=
+  fun _ _ hit => variable_index (parsed_unique d.parsed) hit
+
 theorem indexed (image : ScalarC.Image graph name symbol product) : Indexed image.definition.worker :=
-  fun _ _ hit => index (parsed_unique image.definition.parsed) hit
+  indexed_definition image.definition
 
 private theorem param {w : Worker} {i : Nat} (hit : w.params[i]? = some v) : w.vars[i]? = some v := by
   rw [Worker.vars, List.getElem?_append_left (List.getElem?_eq_some_iff.mp hit).1, hit]
@@ -44,7 +47,7 @@ private theorem param {w : Worker} {i : Nat} (hit : w.params[i]? = some v) : w.v
 theorem param_binding {w : Worker} {i : Nat} (hit : w.params[i]? = some v) : binding w i = some v := by
   simp [binding,hit]
 
-private theorem in_params {w : Worker} (inside : i < w.params.length) : binding w i = w.params[i]? := by
+theorem in_params {w : Worker} (inside : i < w.params.length) : binding w i = w.params[i]? := by
   simp [binding,inside]
 
 private theorem local_at {w : Worker} (outside : w.params.length ≤ i) (hit : binding w i = some v) :
@@ -91,20 +94,35 @@ theorem supplied_arg {i : Nat} (vacant : VacantLocals q count) (hit : (entrySlot
   rw [Array.getElem?_append_right (by omega), Array.getElem?_replicate] at hit
   split at hit <;> cases hit
 
+theorem Indexed.freshLocal (idx : Indexed w) (outside : w.params.length ≤ i) (hit : binding w i = some v) :
+    w.params.length ≤ w.address v.place ∧ w.storage [] (w.address v.place) = some ⟨v.ty,none,true⟩ := by
+  obtain ⟨k,var,key⟩ := physical hit
+  rw [idx _ _ var]
+  refine ⟨?_,by simp [Worker.storage,var]⟩
+  unfold logical at key
+  split at key
+  · have := Option.some.inj key
+    omega
+  · omega
+
+theorem param_count (layout : ScalarC.Workers.Signature q w) : q.decl.args.length = w.params.length := by
+  simpa using congrArg List.length layout.1
+
+theorem entry_bound {args : Slots} (layout : ScalarC.Workers.Signature q w) (arity : args.size = w.params.length)
+    (hit : binding w i = some v) : i < (entrySlots q args).size := by
+  simp only [entrySlots,Array.size_append,Array.size_map,List.size_toArray,arity]
+  by_cases inside : i < w.params.length
+  · omega
+  obtain ⟨mem,id⟩ := local_at (by omega) hit
+  have ok := layout.2 v mem
+  simp [id,Proc.slots,param_count layout] at ok
+  exact ok.2
+
 theorem Aligned.enter {q : CheckedProc} (layout : ScalarC.Workers.Signature q w)
     (vacant : VacantLocals q q.decl.locals.length) (h : Indexed w) (bound : Arguments w args values) :
     Aligned w w.address (w.storage values) (entrySlots q args) := by
   constructor
-  · intro i v hit
-    simp only [entry_vacant_locals vacant,Array.size_append,Array.size_replicate,bound.arity]
-    by_cases inside : i < w.params.length
-    · omega
-    obtain ⟨mem,id⟩ := local_at (by omega) hit
-    have ok := layout.2 v mem
-    have args := congrArg List.length layout.1
-    simp only [List.length_map] at args
-    simp [id,Proc.slots,args] at ok
-    exact ok.2
+  · exact fun hit => entry_bound layout bound.arity hit
   · intro i v found
     obtain ⟨k,var,_⟩ := physical found
     refine ⟨values[k]?, by rw [Worker.storage, h _ _ var, var]; rfl, ?_⟩
