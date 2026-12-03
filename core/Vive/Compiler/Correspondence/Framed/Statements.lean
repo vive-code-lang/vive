@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Sequences
 import Vive.Compiler.Correspondence.Framed.Branches
 import Vive.Compiler.Correspondence.Framed.Tuples
 
@@ -140,6 +141,7 @@ def Statement.act (stmt : Statement) (site : Site) : Read Unit := do
     discard <| value e (some dst)
   | .exit ok xs => physical site ok xs
   | .returnValues ok es => logicalExit site ok es
+  | .fields base start items => Framed.fields base start items
   | .operation op suffix => routed site suffix (perform site op)
   | .guard conditions suffix => guardList conditions suffix
   | .goto dest => Framed.goto site dest
