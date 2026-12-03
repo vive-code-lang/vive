@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Arithmetic
 import Vive.Compiler.Correspondence.Sound
 import Vive.Compiler.Correspondence.Link
 import Vive.Surface.Lowering.Emit
+import Vive.Surface.Frame.Family
 
 /-! A second interpretation of resolved Surface expressions. It reads the
     syntax tree, never the lowering plan or the expression constant cache. -/
@@ -21,6 +22,7 @@ structure Source where
   operands : Surface.SiteMap (Array (Option Surface.Ownership.OperandTemp)) := {}
   resolve : String → Option String := some
   adapter? : Option Nat := none
+  expansion : Option Surface.Frame.Expansion := none
 
 private def fullWord (types : Surface.TypeEnv) (t : Surface.Ty) :=
   (types.domain t).any fun d => d.lower == 0 && d.upper == 2^64 - 1

@@ -32,3 +32,8 @@ run_cmd
   -- line as its declaration. Check the recorded token column as well.
   let callback ← Vive.Source.load "../../core/tests/integration/foreign_callback/lines.vive"
   discard <| IO.ofExcept (Diagnostics.certify callback "cancel")
+
+  -- An imported generic helper follows a static family. Expanding the
+  -- family changes its position in the intermediate source text.
+  let algebra ← Vive.Source.load "../../core/bench/set-algebra/trace.vive"
+  discard <| IO.ofExcept (Diagnostics.certify algebra "set_trace")

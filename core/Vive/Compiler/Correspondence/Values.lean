@@ -27,6 +27,7 @@ def read (c : Expression.Source) (records : List Record) : Result Body := do
     TypeScope.prepare [] (records.map fun r => (r.name,r.params.length)) c.types.hosts.keys
   let frame : Frame.Source := {
     signature := layout.frame,body := ⟨#[],none⟩,
+    expansion := c.expansion,
     resolve := c.resolve,environment := {calls := {aliasScope := scope}}}
   if let some i := c.adapter? then
     let some helper := compiled.helpers[i]? | throw "missing generated worker"

@@ -252,6 +252,11 @@ private def locateExpanded (expanded : Surface.Frame.Expansion) (line : Line) : 
   | some (template,n) => {line with file := some template, number := n}
   | none => {line with number := expanded.origins[line.number-1]?.getD line.number}
 
+/-- Map locations in expanded source back to the originating file or template. -/
+def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : Declaration :=
+  let locate := locateExpanded expanded
+  {d with header := locate d.header, body := d.body.map locate}
+
 private def prepareFrame (source : String) (file : Option String)
     (families : Surface.Frame.DeclarationFamilies) (exportsOnly := false)
     (types : Surface.Frame.TypeNames := {}) : Except String FrameSource := do
@@ -415,9 +420,7 @@ private def parseCore (source : String) (file : Option String := none) (imports 
     | none => if needsFrameImports source then prepareFrame source file imports.families else pure {}
   if let some expanded := prepared.expansion then
     let (m,_) ← coreBodies expanded.source file imports prepared false
-    let locate := locateExpanded expanded
-    return {m with declarations := m.declarations.map fun d =>
-      {d with header := locate d.header, body := d.body.map locate}}
+    return {m with declarations := m.declarations.map (locateDeclaration expanded)}
   Prod.fst <$> coreBodies source file imports prepared false
 
 private def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do
