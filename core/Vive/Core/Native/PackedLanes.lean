@@ -158,6 +158,7 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
   let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
   let mut body := #[]
   let mut fma := false
+  let mut mayReplay := false
   for (node,i) in plan.body.terms.toList.zipIdx do
     unless used[i]! do continue
     let n := s!"lv{i}"
@@ -174,10 +175,12 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
     if let .scalar op := node then
       fma := fma || (op matches .fma ..)
       if let some finite := checks then
-        body := body ++ (replayTest plan arg n op).toArray
+        let mut tests := (replayTest plan arg n op).toArray
         -- Each frontier covers one precision. Check conversions at the boundary.
         if (op matches .convert ..) || (if width == .word then wideChecks.get[i]! else finite[i]!) then
-          body := body.push s!"      replay |= {nonfinite width n};"
+          tests := tests.push s!"      replay |= {nonfinite width n};"
+        mayReplay := mayReplay || !tests.isEmpty
+        body := body ++ tests
   let target := if fma then "defined(VV_IEEE_LANES) && defined(VV_IEEE_LANES_FMA)" else "defined(VV_IEEE_LANES)"
   let target := if plan.spans.any (·.layout.bytes > 1) then
     target ++ " && defined(VV_LITTLE_WORD) && defined(VV_BIG_WORD)" else target
@@ -189,7 +192,7 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
   let controls := if plan.body.ambientBinary then "vv_ieee_ambient_lanes()" else "vv_ieee_admitted()"
   let test := String.intercalate " && " (["lane_count >= VV_IEEE_LANES", controls] ++ guards)
   lines := lines ++ #[s!"  if ({test})" ++ " {", "    do {"]
-  if checks.isSome then
+  if mayReplay then
     lines := lines ++ #["      const vv_ieee_status status = vv_ieee_status_read(); const int saved_errno = errno;",
       "      vv_ieee_lane_u32 replay = 0;"] ++ body ++ #["      if (__builtin_reduce_or(replay)) {",
       "        vv_ieee_status_restore(status); errno = saved_errno;"] ++ replay () ++ #["      } else {"]
@@ -198,7 +201,7 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
   lines := lines ++ byteOrder dst "output"
   lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
   for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"
-  if checks.isSome then lines := lines.push "      }"
+  if mayReplay then lines := lines.push "      }"
   for i in plan.cursors do lines := lines.push s!"      {place i} += VV_IEEE_LANES;"
   return (target, String.intercalate "\n" ((lines ++ #["      lane_count -= VV_IEEE_LANES;",
     "    } while (lane_count >= VV_IEEE_LANES);", "  }", "}"]).toList))
