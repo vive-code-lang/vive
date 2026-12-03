@@ -5,6 +5,7 @@ import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Family.Checked
+import ViveProofs.Parser.Family.Mode.Selected
 import ViveProofs.Parser.Family.Grammar.Declared
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
@@ -124,6 +125,10 @@ including the member of a qualified symbol. A scanned code reference
 consists of separate tokens before substitution.
 `signature_checked` and `application_checked` give located diagnostics
 for malformed inputs.
+`Family.Mode.selected_iff` identifies the last pair of selection
+and body indices whose substituted text sets the arithmetic mode.
+`candidate_of_emission` proves the candidate search retains every
+emitted directive under arbitrary bindings.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.
