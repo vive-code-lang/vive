@@ -74,7 +74,15 @@ theorem Steps.map (steps : Steps r x s y t) (f : ∀ x s b t, r x s b t → q x 
   | done stop => exact .done (f _ _ _ _ stop)
   | more next _ ih => exact .more (f _ _ _ _ next) ih
 
+theorem Steps.congr (same : ∀ x s b t, r x s b t ↔ q x s b t) :
+    Steps r x s y t ↔ Steps q x s y t :=
+  ⟨fun h => h.map (fun x s b t => (same x s b t).mp),
+   fun h => h.map (fun x s b t => (same x s b t).mpr)⟩
+
 open Pass.Recursion (loop)
+
+theorem forIn_eq [Inhabited σ] (f : Unit → β → Pass σ (ForInStep β)) (x : β) :
+    forIn Lean.Loop.mk x f = loop (f ()) x := rfl
 
 private theorem loop_sound [Inhabited σ] (f : β → Pass σ (ForInStep β)) :
     ∀ x, Sound (Steps (fun b => Reads (f b)) x) (loop f x) := by
