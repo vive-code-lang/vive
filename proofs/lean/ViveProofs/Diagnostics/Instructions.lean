@@ -17,10 +17,10 @@ def atPC (read : σ → Nat → Line → Result σ) (lines : Array Line) (s : σ
 def prior (read : σ → Nat → Line → Result σ) (lines : Array Line) (initial : σ) (i : Nat) :=
   (List.range i).foldlM (atPC read lines) initial
 
-private def visit (f : σ → α → Result σ) (a : α) (s : σ) : Result (ForInStep σ) := do
+def visit (f : σ → α → Result σ) (a : α) (s : σ) : Result (ForInStep σ) := do
   return .yield (← f s a)
 
-private theorem visit_eq (f : σ → α → Result σ) (xs : List α) (initial : σ) :
+theorem visit_eq (f : σ → α → Result σ) (xs : List α) (initial : σ) :
     forIn xs initial (visit f) = xs.foldlM f initial := by
   induction xs generalizing initial with
   | nil => rfl

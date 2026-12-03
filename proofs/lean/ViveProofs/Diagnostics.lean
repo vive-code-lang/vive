@@ -9,6 +9,7 @@ import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
 import ViveProofs.Diagnostics.KeySources.Origin
 import ViveProofs.Diagnostics.Linking.Reports
+import ViveProofs.Diagnostics.SliceIssues.Origin
 import ViveProofs.Diagnostics.Signatures.Checked
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
@@ -29,6 +30,20 @@ reason from all three parser formats given the file being read.
 `Substitution.situated` identifies the original span behind any
 character produced by the template scanner. `Substitution.binding`
 recovers the exact parameter or interpolation that supplied its value.
+
+`SliceIssues.fromFiles` follows the public compiler's rejection through
+input expansion, parallel-provider forwarding, and exclusive-slice
+lowering. Given successful scope installation, `SliceIssues.selected`
+locates a failed adapter request at a signature, body row or method
+binding of the frontend input and carries its exact diagnostic to the
+caller. Pair discovery precedes resident discovery and method bindings.
+`Issue.unique` identifies the rejected procedure, instruction and both
+successful prefix states. `Pair.causeOf`, `Edit.causeOf` and
+`Bound.causeOf` expose the malformed target, failed name lookup or
+incompatible resident signature. `RowProblem.causeOf` identifies a
+failure during subsequent rewriting at the first invalid instruction.
+`ExclusiveSlices.editTargets_produced` locates the source request
+responsible for each generated resident adapter on success.
 
 `Bindings.fromFiles_instruction` connects the exact issued PC and
 reason to the final file-loader error. `Bindings.prepare_error_iff`
