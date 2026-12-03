@@ -62,6 +62,7 @@ run_cmd
   let src ← Vive.Source.load "../../core/std/linked_list.vive"
   let lib ← IO.ofExcept (discover src)
   discard <| IO.ofExcept (Linked.certify lib nested)
+  discard <| IO.ofExcept (Linked.mutating lib nested)
   let req ← IO.ofExcept (lib.query "list_pop_back" [nested])
   let s ← IO.ofExcept (select req)
   let cert ← IO.ofExcept (Closed.certify s)
