@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Coverage.Host
 import Vive.Compiler.Correspondence
 import Vive.Core.Typing
 import Vive.Core.Destination.Certificate
@@ -188,6 +189,7 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
       executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units named packet ++
       (renderedExport p graph target checks.types units).toList.map ("renderedExport", ·) ++
+      (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
       (librarySemantics graph target).toList.map ("librarySemantics", ·) ++
       correspondence.claims graph named target checks packet ++ protocolReports graph name ++
       waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
