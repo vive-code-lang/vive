@@ -153,6 +153,20 @@ private def inferredWorker : Bool := Id.run do
 
 #guard inferredWorker
 
+/-- The lane result anchors an omitted identity inside an operand.
+    Every packed input also shares the result type. -/
+private def laneContracts : Bool := Id.run do
+  let header := "module packed; pub domain Word=0..18446744073709551615; "
+  let helpers := "id(x){ return x; } mix(a,b){ return lane.add(id(a),b,8); } "
+  let caller := "pub run(a:Word) -> Word { return mix(a,1); } "
+  for decls in #[helpers ++ caller, caller ++ helpers] do
+    let .ok m := check (header ++ decls) | return false
+    unless m.functions.all (fun f => f.result == .named "Word" && f.params.all (·.2 == .named "Word")) do
+      return false
+  return true
+
+#guard laneContracts
+
 private def jobs := "module workers;
 pub domain N = 0..255;
 pub domain Launch = 0..0;

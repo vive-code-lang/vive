@@ -89,8 +89,10 @@ the written and imported contracts and satisfy the lexical equations of
 every body. Calls to a helper share its contract. Each template call
 chooses its own binder. The grammar covers literals, names, operators,
 ordinary calls, record construction, conversions, numeric templates,
-typed bindings, aliases, branches, loops and returns. A fallible launch
-introduces the worker result type and await reads it. A call head must
+packed lane operations, typed bindings, aliases, branches, loops and returns. A fallible launch
+introduces the worker result type and await reads it. For `lane.add(a,b,8)`,
+the discovery equations give every operand the same type as the result.
+The ordinary checker validates the width and wrapping domain. A call head must
 be unambiguous under every expected type. [Source model](../../proofs/lean/ViveProofs/Inference/Headers/Equations.lean)
 
 `prepare_iff` states the conditions on parameter names, origins, modes
@@ -123,6 +125,18 @@ The historical S-INFER-008/009 examples used one view and narrower
 helper results. [Source position](../../proofs/lean/ViveProofs/Inference/Headers/Origins.lean) ·
 [Resource and finalizer](../../proofs/lean/ViveProofs/Inference/Discovery/Views.lean) ·
 [S-MODULE-023](../spec/SPEC.md#s-module-023)
+
+Before checking a body, the compiler needs its result type. A result
+inferred without an inherited signature must be scalar, and every
+parameter must have a known scalar type. Each omitted private view in
+an eligible header needs a known resource with the finalizer above.
+For legal distinct headers in the source profile, `contracts_iff`
+proves these exact conditions in terms of the declared and forced
+position types after discovery. Once the contract is ready, processing
+other bodies preserves its readiness. For every ordinary name outside
+the instance namespace, `checkProgram_policy` proves the emitted
+signature satisfies the two policies after successful elaboration,
+including for bodies outside this profile. [Admission decision](../../proofs/lean/ViveProofs/Inference/Persistence/Admission.lean) · [Emitted contracts](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
 
 The ordinary body solver then checks operation restrictions. In the
 scalar expression grammar, `infer_ground_iff` connects this solver to
