@@ -36,6 +36,7 @@ import ViveProofs.Renderer.ByteIO
 import ViveProofs.Renderer.Lines
 import ViveProofs.Renderer.Places
 import ViveProofs.Renderer.Procedures
+import ViveProofs.Renderer.Views
 import ViveProofs.Renderer.Workers.Parameters
 import ViveProofs.Scheduling
 import ViveProofs.Signatures
