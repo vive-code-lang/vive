@@ -294,13 +294,13 @@ def Encodes (g : Graph) (code : Array Core.Instr) :=
       g.sites[pc]? = some site ∧ (∀ r i, (s r i).home = i) ∧
       site.instruction = .step (op.mapOperands s (bindWord g.fixedInputs g.values[pc]! live)) y n
 
-private theorem assemble_encodes : Encodes (assemble body cfg live returns code calls) code := by
+private theorem assemble_encodes : Encodes (assemble preserve cfg live returns code calls) code := by
   intro pc op y n hit
   let row := (nameValues cfg code.size).1[pc]!
   let active := live[pc]?.getD false
   let binding := cfg.effects[pc]!.bindSlot cfg.fixedInputs row active
   let make := fun (i : Nat) ins => assign cfg.fixedInputs returns (nameValues cfg code.size).1[i]!
-    cfg.effects[i]! (live[i]?.getD false) (snapshotAt body i ins) ins
+    cfg.effects[i]! (live[i]?.getD false) (preserve i ins) ins
   refine ⟨make pc (.step op y n),binding,active,?_,?_,rfl⟩
   · change (code.mapIdx make)[pc]? = _
     rw [Array.getElem?_mapIdx,hit]; rfl
