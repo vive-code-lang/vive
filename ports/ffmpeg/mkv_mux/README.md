@@ -25,6 +25,7 @@ Matroska container with the checked muxer. Create a file and a pipe capture,
 then check their packets and the seekable file's cue positions.
 
 ```sh
+./dev build vive nativeC
 CORE="$PWD/core"
 python3 ports/ffmpeg/build.py --parallel-recode --ffmpeg-build "$STOCK" \
   --native-c "$CORE/.lake/build/bin/nativeC" --out "$WORK/recode"
