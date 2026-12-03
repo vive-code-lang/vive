@@ -35,7 +35,7 @@ theorem same_env (d : Proc) : env (mark p labels) d plan = env p d plan := by
 
 private theorem preservation : CallFrame.bodies (mark p labels) = CallFrame.bodies p := by
   funext n
-  simp only [CallFrame.bodies,Thunk.get,Contracts.indexed,targets]
+  simp only [CallFrame.bodies,CallFrame.bodies.lookup,Thunk.get,Contracts.indexed,targets]
   cases p.findProc? n <;> rfl
 
 theorem contexts : Contexts (mark p labels) plan (qs.map (put labels)) frames ↔ Contexts p plan qs frames := by
