@@ -158,3 +158,12 @@ run_cmd
       let cut : BitDemand.Flow.Reads := fun _ _ l => (BitDemand.window? l 0xff000).getD (.full l)
       if (BitDemand.Flow.audit prepared.lowering.graph name cut).isSome then
         throwError "accepted a shortened field whose full value is returned"
+
+  -- This displacement and its matching shift select a valid big-endian
+  -- field inside the logical read. They lose the low four required bits.
+  let cut ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) masks "header_through_calls")
+  let defs := cut.product.unit.definitions.map fun text =>
+    (text.replace "+ 5" "+ 4").replace "(value << 8)" "(value << 16)"
+  let wrong := {cut.product.unit with definitions := defs}
+  if (Native.ViewC.Group.readGroup cut.graph "header_through_calls" cut.header.wrapper.target wrong).isOk then
+    throwError "accepted an incorrect field across a helper call"

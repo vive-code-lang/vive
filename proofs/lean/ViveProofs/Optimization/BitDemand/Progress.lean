@@ -11,7 +11,7 @@ variable {ks ls : List Machine.Continuation}
 
 theorem checked (c : Certificate p root r) (member : q ∈ p.procs) (hit : q.code[pc]? = some ins) :
     site r c.table q.decl.name ins pc :=
-  c.covers q member (ins,pc) (indexed.mpr (by simpa using hit))
+  c.covers q member (ins,pc) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using hit))
 
 theorem permitted (h : effects r t name pc (.step op y n)) : Permitted (point t name y) (r name pc) op := by
   intro dst l site
