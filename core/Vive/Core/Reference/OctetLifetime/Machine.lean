@@ -51,19 +51,20 @@ theorem Session.machine (here : Session p post base f ks m) (plan : Covers p)
     extents. Arbitrary writes to the backing can be represented. -/
 structure Response (callee : CheckedProc) (args : Slots) (m : Memory) (out : Effect) : Prop where
   inputs : SameSlots callee args out.slots
-  storage : Backing.Extents m out.mem
+  storage : (store m).Packed → Restored m out.mem
 
 theorem Response.ofContract (body : Body p q) (leaf : q.decl.nativeLeaf = some provider)
     (arity : args.size = q.decl.args.length) (answer : Provider.Contract shape q.decl args m out) : Response q args m out := by
   obtain ⟨_,_,published⟩ := answer.frame
-  exact ⟨body.native leaf arity published,.ofWrites answer.edits.confined⟩
+  exact ⟨body.native leaf arity published,fun h =>
+    ((Inventory.initial h).preserve (.ofWrites answer.edits.confined)).finished h⟩
 
 theorem Session.response (here : Session p post base f ks m) (site : f.proc.code[f.pc]? = some (.step (.call name ts ids ws) y n))
     (found : Machine.findProc p name = .ok child) (preflight : prepareCall f.slots ids ws = .ok (some (actual,parents)))
     (returned : Response child actual m out) :
     Session p post base (Provider.resume f ids parents y n out) ks out.mem := by
   obtain ⟨held,state,inv⟩ := here
-  exact ⟨held,state.rejoin site found preflight returned.inputs out.ok,inv.preserve returned.storage⟩
+  exact ⟨held,state.rejoin site found preflight returned.inputs out.ok,inv.restored (returned.storage inv.packed)⟩
 
 /-- A return in the currently executing frame consumes the live lease
     of that slot. This fact is available at arbitrary observed prefixes. -/

@@ -65,7 +65,7 @@ theorem Session.response (here : Session p outside post base f ks m) (typed : Ty
     (returned : Answer p child actual m out) :
     Session p outside post base (Provider.resume f ids parents y n out) ks out.mem := by
   obtain ⟨held,⟨_,ctx⟩,inv⟩ := here
-  exact ⟨held,ctx.rejoin typed site found prep ⟨returned.1.inputs,returned.2⟩ out.ok,inv.preserve returned.1.storage⟩
+  exact ⟨held,ctx.rejoin typed site found prep ⟨returned.1.inputs,returned.2⟩ out.ok,inv.restored (returned.1.storage inv.packed)⟩
 
 /-- Actual read, address, transfer and update operands are backed, even
     when the descriptor is a field of a nominal value or alternative. -/
