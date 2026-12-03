@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Marked.Policy
 import Vive.Compiler.Correspondence.Marked.Validation
 import Vive.Compiler.Correspondence.Expression
+import Vive.Compiler.Correspondence.Selection
 
 /-!
 # Reading a prefix of marked Surface acquisitions
@@ -17,6 +18,13 @@ obligation. No emitted instructions participate in reading the contract.
 namespace Vive.Compiler.Correspondence.Marked
 open Core
 open Vive.Surface.Ownership (FailurePolicy)
+
+/-- Provider interfaces name their original declarations. Use the same
+selection table as the worker graph for the concrete call symbols. -/
+def selectProviders (named : Selection.Names) (c : Expression.Source) : Expression.Source :=
+  {c with resolve := fun n => do
+    let original ← c.resolve n
+    return (Selection.symbolOf named ⟨original, []⟩).getD original}
 
 def domain (types : Surface.TypeEnv) (ty : Surface.Ty) : Result Domain := do
   if ty == .named "Bool" then return ⟨0, 1⟩

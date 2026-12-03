@@ -15,11 +15,25 @@ run_cmd
   let .client catalog := client.evidence | throwError "missing provider catalog"
   let keep ← IO.ofExcept <| ViveProofs.Ownership.certify client.program catalog "run_keep"
   let replace ← IO.ofExcept <| ViveProofs.Ownership.certify client.program catalog "run_replace"
-  if (Marked.certify replace.source keep.proc).isOk then
+  if (Marked.certify replace.toSelection.source keep.proc).isOk then
     throwError "the keep worker accepted a replacing source policy"
+  for name in ["run_keep", "run_replace"] do
+    discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog name)
+  -- Changing the last binding's policy can affect cleanup only after
+  -- both owners have been acquired. The prefix certificate still applies.
+  let source := keep.toSelection.source
+  let .function fn := source.fn.decl.value | throwError "missing function"
+  let .statements stmts := fn.body | throwError "missing statements"
+  let .usingOwner p n e := stmts[1]! | throwError "missing second mark"
+  let body := stmts.set! 1 (.usingOwner {p with text := "replace"} n e)
+  let decl := {source.fn.decl with value := .function {fn with body := .statements body}}
+  let mixed := {source with fn := {source.fn with decl}}
+  discard <| IO.ofExcept (Marked.certify mixed keep.proc)
+  if (Marked.Body.certify mixed keep.proc).isOk then throwError "the body ignored its last cleanup policy"
   let stack ← Coverage.loadFile (base ++ "program.vive") (some provider)
   let .client catalog := stack.evidence | throwError "missing provider catalog"
   for root in ["run3", "run4"] do
+    discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody stack.program catalog root)
     let c ← IO.ofExcept <| ViveProofs.Ownership.certify stack.program catalog root
     let a :: b :: rest := c.prefix_.plan.scopes | throwError "missing acquisition pair"
     -- The provider returns an intermediate scalar beside its owner.
