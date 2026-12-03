@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Scheduling.Admission.Dynamic.Infinite
 import ViveProofs.Scheduling.Admission.Paths.Infinite
 import ViveProofs.Scheduling.Admission.Declarations
 import ViveProofs.Scheduling.Admission.Divergence
@@ -53,4 +54,11 @@ import ViveProofs.Scheduling.Admission.Memory
     succeeds exactly when its schedule reaches that bound.
     `Paths.Certificate.diverges_iff` gives an infinite live
     scheduler run exactly when the source never finishes all
-    choices. One bit per consecutive turn realizes such a run. -/
+    choices. One bit per consecutive turn realizes such a run.
+
+    `Dynamic.Script` indexes decisions by conditional launches.
+    `prefix_iff` and `diverges_iff` prove this representation
+    captures every reachable state and infinite path of the
+    actual hosted graph, including repeated visits to a gate
+    and provider waits. `same_ticks` preserves the given schedule
+    when its timestamps are distinct. -/
