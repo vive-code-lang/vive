@@ -36,6 +36,24 @@ theorem member_parts (pkg mod name : String) :
   rw [eq,add_eq,add_eq,add_eq]
   simp [List.append_assoc]
 
+private theorem flat_length {α β : Type} (xs : List α) (f : α → List β) (nonempty : ∀ x, (f x).length > 0) :
+    xs.length ≤ (xs.flatMap f).length := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.flatMap_cons,List.length_cons,List.length_append]
+    have h := nonempty x
+    omega
+
+theorem member_length (pkg mod name : String) : name.length < (memberName pkg mod name).length := by
+  have wide : name.toList.length ≤ name.toUTF8.data.toList.length :=
+    flat_length name.toList String.utf8EncodeChar (by simp [String.length_utf8EncodeChar,Char.utf8Size_pos])
+  have enc : name.toUTF8.data.toList.length ≤ (component name).length := flat_length _ hex (by simp [hex])
+  change name.toList.length < (memberName pkg mod name).toList.length
+  rw [member_parts]
+  simp only [List.length_append,List.length_cons]
+  omega
+
 private theorem alphabet : ∀ i : Fin 16, digit i ∈ "0123456789abcdef".toList := by decide
 private theorem digits_inj : ∀ i j : Fin 16, digit i = digit j → i = j := by decide
 
