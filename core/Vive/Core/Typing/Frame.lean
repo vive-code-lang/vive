@@ -164,13 +164,13 @@ def loanSource : Op → Option Roots
   | .openSpan _ a .. | .openSlice _ a .. | .borrowCell _ a .. | .compactLast _ a
   | .object (.view _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
   | .borrow _ a path => some (.exact a path.fieldsRev.getLast?)
-  | .host (.get _ a _) => if g.ty dst == .bytes then some (.exact a none) else none
   | .openWindow w => some (.exact w.source none)
   | .destination (.claim _ view _) => some (.exact view none)
   | _ => none
 
 def writeRoots (g : Env) (op : Op) (dst : Nat) : Option Roots :=
   match op with
+  | .host (.get _ a _) => if g.ty dst == .bytes then some (.exact a none) else none
   | .unpack a _ | .caseOf a _ _ false => if (g.ty dst).isLoan then g.roots a else none
   | _ => loanSource op
 
