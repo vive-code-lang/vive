@@ -17,6 +17,8 @@ abbrev Frontend := Vive.Surface.Frontend
     from this same source. -/
 class Origin (α : Type) where
   program : α → Borrowed.Program
+  parents : α → List String → List String := fun _ members => members
+  scopeKey : α → String → Vive.Surface.Token → String := fun _ _ t => t.text
   parent : α → String → Result Vive.Surface.CheckedFunction
   check : (src : α) → (p : Checked) → Vive.Compiler.Correspondence.Selection.Names →
     (name target : String) → (denials : Denials) → (nominal : Bool) → (layout : Encoding) →
@@ -42,12 +44,14 @@ instance : Origin Declarations where
 
 variable {α : Type} [Origin α]
 
-abbrev Translation (src : Result α) (built : Result Checked) (root target : String) (nominal := false) :=
-  Views.Translation Origin.program src built root target false nominal
+abbrev Selector := Views.Selector
 
-def translate (src : Result α) (input : Result Checked) (name target : String) (nominal := false) :
-    Result (Translation src input name target nominal) :=
-  Views.Translation.check _ src input name target (fun f graph names => Origin.check f graph names name target [] nominal .packet)
+abbrev Translation (src : Result α) (built : Result Checked) (root target : String) (nominal := false) (select : Selector := Checked.prepareRoots) :=
+  Views.Translation Origin.program src built root target false nominal (select := select)
+
+def translate (src : Result α) (input : Result Checked) (name target : String) (nominal := false) (select : Selector := Checked.prepareRoots) :
+    Result (Translation src input name target nominal select) :=
+  Views.Translation.check _ src input name target (fun f graph names => Origin.check f graph names name target [] nominal .packet) select
 
 /-- Extract the names of the single authored scope in order of
     launch, retaining each observable binder's original spelling. -/
@@ -56,6 +60,6 @@ def observations (front : α) (name : String) : Result Denials := do
   let some body := checkedStatements fn | throw "missing parent statements"
   let [(token,block)] := (body.flatMap scopes).toList | throw "expected one lexical task scope"
   let plan ← scope fn.path token block
-  return plan.children.toList.map (fun job => (token.text,job.name.text))
+  return plan.children.toList.map (fun job => (Origin.scopeKey front name token,job.name.text))
 
 end ViveProofs.Scheduling.Admission
