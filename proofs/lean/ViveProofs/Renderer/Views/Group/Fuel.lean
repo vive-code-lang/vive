@@ -6,19 +6,20 @@ import Vive.C.Views.Worker.Program
 namespace ViveProofs.Renderer.Views.Group
 open Vive.C.Views.Program
 
-theorem execute_more (done : execute find n w f stack host = .returned ok s m) (le : n ≤ k) :
-    execute find k w f stack host = .returned ok s m := by
-  induction n generalizing k w f stack with
-  | zero => contradiction
+private theorem more (done : runFrom find host n current = .returned ok s m) (le : n ≤ k) :
+    runFrom find host k current = .returned ok s m := by
+  induction n generalizing k current with
+  | zero =>
+    cases current <;> try contradiction
+    cases k <;> exact done
   | succ n ih =>
     cases k with
     | zero => omega
     | succ k =>
-      simp only [execute] at done ⊢
-      cases next : advance find w f stack host <;> rw [next] at done
-      · exact ih done (by omega)
-      · exact done
-      · contradiction
+      cases current <;> simp only [runFrom] at done ⊢ <;> first | exact done | exact ih done (by omega)
+
+theorem execute_more (done : execute find n w f stack host = .returned ok s m) (le : n ≤ k) :
+    execute find k w f stack host = .returned ok s m := more done le
 
 theorem invoke_more (done : invoke texts sym n args heap host = .returned ok s m) (le : n ≤ k) :
     invoke texts sym k args heap host = .returned ok s m := by

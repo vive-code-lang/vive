@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Rebase
-import ViveProofs.Renderer.Motion.Linear
-import ViveProofs.Renderer.Motion.Mutation
+import ViveProofs.Renderer.Motion.Translation
 
 /-! Incrementing the public base moves its current affine equation.
     The private cell retains its old value, represented by the new
@@ -25,10 +24,9 @@ theorem rebased (keep : Renews a (.transfer b) n m) (prev : Facts n a s) (ran : 
     Stored a out.store m := by
   obtain ⟨old,hit,shift⟩ := renews keep
   cases shift with
-  | inc f delta next distinct =>
+  | inc f delta move distinct =>
     obtain ⟨v,base,key⟩ := (equation f).mp (prev.saved _ hit)
-    rw [bump_effect base] at ran
-    cases Option.some.inj ran
+    rw [translated move prev base ran]
     apply (equation _).mpr
     refine ⟨v+delta,?_,?_⟩
     · simp [Linear.rebase,put]

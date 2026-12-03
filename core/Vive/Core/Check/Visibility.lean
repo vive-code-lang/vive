@@ -69,7 +69,7 @@ structure ScopeTrace (p : Program) (concrete : Bool) (deps : Imports) (memo : Op
   localScope : ProcedureScope
   expand : p.procs.mapM (expandInput concrete) = .ok expanded
   providers : Check.parallelProviders {p with procs := expanded} (headers deps) = .ok parallel
-  split : ExclusiveSlices.lower parallel (headers deps) deps.slices ((memo.map (·.package)).getD "") =
+  split : lowerSlices concrete parallel (headers deps) deps memo =
     .ok (lowered,workers,bound.authored,residents)
   bind : ProcedureScope.bind lowered.procs memo.isSome = .ok localScope
   attach : localScope.addImports (headers deps) = .ok bound.scope
@@ -115,6 +115,11 @@ theorem scope_trace (h : bindBodies p concrete deps memo = .ok bound) :
     cases Except.ok.inj h
     exact ⟨⟨expanded,parallel,lowered,workers,residents,initial,first,pres,sliced,bind_,attach,rfl,rfl,sources⟩⟩
 
+theorem ScopeTrace.rechecked (t : ScopeTrace p true deps memo bound) :
+    t.lowered = t.parallel ∧ bound.authored = none := by
+  have e := Except.ok.inj t.split
+  exact ⟨(congrArg Prod.fst e).symm, (congrArg (fun x => x.2.2.1) e).symm⟩
+
 theorem ScopeTrace.owned (trace : ScopeTrace p mode {} none bound) (mem : d ∈ bound.source.procs) :
     ∃ src ∈ trace.localScope.procs, Publication bound.scope src d :=
   (trace.declarations d mem).resolve_right (List.not_mem_nil)
@@ -146,7 +151,10 @@ def ScopeTrace.interfaceHeaders (_ : ScopeTrace p concrete deps memo bound) :=
 theorem ScopeTrace.interface (trace : ScopeTrace p concrete deps memo bound) :
     ∃ base stable, ProcedureScope.bind trace.parallel.procs stable = .ok base ∧
       base.addImports trace.interfaceHeaders = .ok bound.sourceScope := by
-  have h := original trace.split
+  have h : Original trace.parallel (headers deps) deps.slices trace.lowered bound.authored := by
+    cases concrete
+    · exact original trace.split
+    · simp only [trace.rechecked.2,Original]; exact trace.rechecked.1
   have owner := trace.source
   cases a : bound.authored
   · simp [Original,a] at h owner

@@ -95,6 +95,32 @@ def Static (p : Checked) (plan : CallFrame.Plan) :=
 instance : Decidable (Interface p plan q) := by unfold Interface; infer_instance
 instance : Decidable (Static p plan) := by unfold Static; infer_instance
 
+private theorem instruction_uses (mem : q ∈ p.procs) {pc : Nat} (hit : q.code[pc]? = some (.step op y n)) :
+    usedBy (env p q.decl plan) op ⊆ requirements p plan := by
+  let g := env p q.decl plan
+  intro v hv
+  have used : v ∈ uses g q pc (.step op y n) := by cases op <;> first | exact hv | contradiction
+  refine List.mem_flatMap.mpr ⟨q,mem,List.mem_append_right _ ?_⟩
+  refine List.mem_flatMap.mpr ⟨(.step op y n,pc),List.mem_zipIdx_iff_getElem?.mpr (by simpa using hit),?_⟩
+  change v ∈ possibleUses g (Faults.potential p) q pc (.step op y n)
+  dsimp only [possibleUses]
+  split <;> first | exact used | exact List.mem_append_left _ used
+
+/-- All permissions needed for the parent-liveness induction are among
+    the ordinary declaration and instruction requirements. -/
+theorem Static.positionPermissions (ok : Static p plan) (mem : q ∈ p.procs) :
+    PositionPermissions (env p q.decl plan) q.code := by
+  let g := env p q.decl plan
+  obtain ⟨_,ps,closed,allowed⟩ := ok.1
+  have secure : Protects g := fun _ => closed.protects (fun _ h => allowed _ (starts mem h))
+  have headers : Headers g := by
+    intro n d found
+    obtain ⟨target,hit,rfl⟩ := Option.map_eq_some.mp found
+    rw [Checked.findProc?_eq] at hit
+    exact (ok.2.2.2 target (List.mem_of_find?_eq_some hit)).1
+  refine ⟨secure,fun pc op y n hit => decide_eq_true ?_⟩
+  exact ⟨headers.atOp op,closed.noScopedCopies (fun _ h => allowed _ (instruction_uses mem hit h))⟩
+
 private theorem boundary (interface : Interface p n.plan q) (mem : q ∈ p.procs)
     (known : n.faulty = Faults.potential p) (authorized : ∀ x ∈ requirements p n.plan, x ∈ n.permissions)
     (shares : ∀ i ∈ sharedInputs p n.plan, i ∈ n.shared) :

@@ -38,16 +38,47 @@ theorem Layout.sample {plan : Plan} (shape : Layout plan src p q inv xs) (mem : 
   · cases List.mem_singleton.mp tail_
     exact (shape.2.2.2.2.2 b key).2.2.2.2.2
 
+private theorem Layout.historyAt {plan : Plan} (shape : Layout plan src p q inv xs)
+    (size : start.size = q.decl.slots.length) (all : Capture.Record p q policy start slots events inv.pc seen) :
+    History p q policy start slots events seen xs := by
+  refine ⟨?_,?_⟩
+  · exact List.Pairwise.imp_of_mem (fun {_ _} a b h => (shape.sample a).ordered (shape.sample b) all h) shape.2.2.2.2.1
+  · intro x member
+    obtain ⟨_,_,_,_,a,b⟩ := shape.2.2.2.2.2 _ member
+    exact ⟨a.read size all,b.read size all⟩
+
 theorem Layout.history {plan : Plan} (shape : Layout plan src p q inv xs)
     (size : start.size = q.decl.slots.length) (visit : Projected p q policy start inv.pc slots events) :
     ∃ seen, History p q policy start slots events seen xs := by
   obtain ⟨seen,all⟩ := visit.points
   rw [size] at all
-  refine ⟨seen,?_,?_⟩
-  · exact List.Pairwise.imp_of_mem (fun {_ _} a b h => (shape.sample a).ordered (shape.sample b) all h) shape.2.2.2.2.1
-  · intro x member
-    obtain ⟨_,_,_,_,a,b⟩ := shape.2.2.2.2.2 _ member
-    exact ⟨a.read size all,b.read size all⟩
+  exact ⟨seen,shape.historyAt size all⟩
+
+/-- One segment from the current window evaluation to the call.
+    Departed lexical positions are in reverse execution order. The
+    endpoint is the frame after all coordinate evaluations. -/
+def Once (xs : List Binding) (p : Frame.Order.Program) (q : CheckedProc) (policy : RunPolicy) (start : Slots)
+    (pc : Nat) (slots : Slots) (events : List Event) (seen : Prior) :=
+  ∃ trail, Frame.Order.Segment p q policy start (beginAt xs pc) pc slots events trail ∧
+    (pc :: trail.map Prod.fst).Nodup ∧
+    let visits := (pc,Visit.mk slots events)::trail
+    ∀ c ∈ samples xs, (c.first,seen c.first) ∈ visits ∧ (c.ready,seen c.ready) ∈ visits
+
+theorem Layout.once {plan : Plan} (shape : Layout plan src p q inv xs) (seq_ : Sequence xs p inv.pc)
+    (size : start.size = q.decl.slots.length) (visit : Projected p q policy start inv.pc slots events) :
+    ∃ seen, History p q policy start slots events seen xs ∧ Once xs p q policy start inv.pc slots events seen := by
+  obtain ⟨trail,path⟩ := seq_.2.1.segment visit ⟨seq_.1,Nat.le_refl _⟩
+  obtain ⟨seen,lookup,member⟩ := path.recording
+  rw [size] at lookup member
+  refine ⟨seen,shape.historyAt size lookup,trail,path,path.once,?_⟩
+  dsimp only
+  intro c key
+  have valid := shape.sample key
+  have early := seq_.2.2 c key
+  have a := valid.2.1
+  have b := valid.2.2.1
+  exact ⟨member _ a.point early ⟨a.le,Nat.le_refl _⟩,
+    member _ b.point (Nat.le_trans early valid.1) ⟨b.le,Nat.le_refl _⟩⟩
 
 theorem History.request {xs : List Binding} (trace : History p q policy start slots log seen xs) (mem : x ∈ xs) :
     x.request seen = windowRead slots x.window := by
@@ -61,6 +92,16 @@ structure Invocation (plan : Plan) (src : Frame.Source) (p : Frame.Order.Program
   layout : Layout plan src p q inv xs
   applies : inv.Applied p.context slots name ts args ws
   history : History p q policy start slots log seen xs
+  once : Once xs p q policy start inv.pc slots log seen
+
+/-- Each coordinate's first and ready positions occur exactly
+    once in the current segment of lexical instruction visits. -/
+theorem Invocation.counts (call : Invocation plan src p q inv name ts args ws policy start slots log xs seen) :
+    ∃ trail, Frame.Order.Segment p q policy start (beginAt xs inv.pc) inv.pc slots log trail ∧
+      let positions_ := inv.pc :: trail.map Prod.fst
+      ∀ c ∈ samples xs, positions_.count c.first = 1 ∧ positions_.count c.ready = 1 := by
+  obtain ⟨trail,seg,_,at_⟩ := call.once
+  exact ⟨trail,seg,fun _ mem => ⟨seg.count (at_ _ mem).1,seg.count (at_ _ mem).2⟩⟩
 
 theorem Invocation.requests (call : Invocation plan src p q inv name ts args ws policy start slots log xs seen) :
     xs.map (Binding.request seen) = ws.map (windowRead slots) := by
@@ -78,10 +119,10 @@ theorem Body.Properties.windows_at {b : Body src ctx graph q} (checked : b.Prope
   obtain ⟨i,at_,pred,apply_⟩ := b.applied size visit call
   refine ⟨i,at_,?_⟩
   intro site mem inv found pos
-  obtain ⟨_,rows,here,layout⟩ := checked.windows prog plan site mem
+  obtain ⟨_,rows,here,layout,seq_⟩ := checked.windows prog plan site mem
   cases Except.ok.inj (here.symm.trans found)
   subst i
-  obtain ⟨seen,read_⟩ := layout.history size pred
-  exact ⟨rows,seen,layout,apply_ inv (site.form found) rfl,read_⟩
+  obtain ⟨seen,read_,once⟩ := layout.once seq_ size pred
+  exact ⟨rows,seen,layout,apply_ inv (site.form found) rfl,read_,once⟩
 
 end Vive.Compiler.Correspondence.Framed

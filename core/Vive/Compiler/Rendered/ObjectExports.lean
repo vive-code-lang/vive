@@ -61,7 +61,7 @@ def returns (q : Proc) (ctx : Native.ObjectC.Machine.Scope) (d : Position) :=
 instance : Decidable (returns q ctx d) := by unfold returns; infer_instance
 
 abbrev context (c : ObjectWorkers.Certificate p l root u) :=
-  Native.ObjectC.Machine.scope c.link.image.proc c.link.target.graph.records c.link.image.worker
+  c.link.image.scope
 
 structure Entry (c : ObjectWorkers.Certificate p l root u) (symbol : String) where
   header : Wrapper

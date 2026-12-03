@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Route
 import Vive.C.Views.Worker.Ordered
+import Vive.C.Views.Worker.Product
 import Vive.C.Views.Packed.Memory
 import Vive.C.Scalar.Definitions
 
@@ -12,6 +13,7 @@ open Scalar (Expr Place Tokens)
 
 inductive Block where
   | gate (t : Ordered)
+  | product (p : Product)
   | call (site : Call.Site)
   | jump (target : String)
   | borrow (dst src : Place) (target : String)
@@ -43,7 +45,7 @@ private def block : Tokens → Option (Block × Tokens)
     | ⟨[],[],l⟩ => return (.jump l,tail)
     | ⟨[],[.assign (.outer dst) e],l⟩ => return (.assign dst e l,tail)
     | ⟨[],[.branch cond y],n⟩ => return (.branch cond y n,tail)
-    | _ => none
+    | _ => return (.product (← Product.read f),tail)
 
 /-- Each block ends in a jump or return. Further statements before
     the next label occupy unreachable positions in the function. -/
@@ -119,7 +121,7 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .call _ => none
+  | .call _ | .product _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

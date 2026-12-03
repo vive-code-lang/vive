@@ -44,7 +44,7 @@ theorem PositionWrite.parents (scope_ : PositionScope g) (old : Positioned g f)
     first | rw [fields_own shape.2] at loan | rw [payload_owns shape.2] at loan
     contradiction
 
-theorem Assignment.parents (scope_ : PositionScope g) (old : Positioned g f)
+theorem Assignment.parents (scope_ : PositionScope g) (header : CalleeSignature g op) (old : Positioned g f)
     (types : HasOperands g op) (reads : PositionUse g f op) (open_ : OpenFields g op) (copy : NoScopedCopies g op)
     (edit : Assignment g f op ok i v) (owns : (g.ty i).isLoan = false) (root : g.roots i = some src)
     (occupied_ : occupied v) (parent : j ∈ src.roots) : Needed f op j := by
@@ -52,7 +52,7 @@ theorem Assignment.parents (scope_ : PositionScope g) (old : Positioned g f)
   | called arg _ =>
     obtain ⟨d,found,app⟩ := types.1
     simp only [found,Option.getD_some] at arg
-    have supplied := (reads.arguments found).position scope_.signature scope_.nominals (scope_.headers _ _ found)
+    have supplied := (reads.arguments found).position scope_.signature scope_.nominals (header d (Option.mem_toList.mpr found))
       app arg owns root j parent
     refine ⟨supplied,fun port => ?_⟩
     have taken := take_edit port

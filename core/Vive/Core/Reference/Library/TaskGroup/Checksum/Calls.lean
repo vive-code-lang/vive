@@ -40,11 +40,7 @@ theorem hosted {method : Dialogue.Method p dst} (plain : method.proc.decl.native
       Report link.group_.methods x.group (opened h x.key false) 0 false (.returned reply.ok visible) reply.mem k := by
   have live : Group.live x.group (opened h x.key false) 0 false := opened_live
   have jobs : x.group.jobs = Repeated.batch x.size (Repeated.items seed (fun _ => x.rounds)) := rfl
-  have receipt := link.group_.plan.result (given.service (link.valid jobs) wait) live ((cut_at method.found plain).mp sent)
-  obtain ⟨b,values,eq⟩ := Group.Report.returned receipt
-  rw [eq] at receipt
-  rw [← Group.Report.size receipt] at eq
-  obtain ⟨rfl,layout⟩ := Scheduled.visible_prefix eq
+  obtain ⟨values,layout,receipt⟩ := link.group_.plan.called (given.service (link.valid jobs) wait) live ((cut_at method.found plain).mp sent)
   refine ⟨values,layout,?_⟩
   cases flag : reply.ok
   · rw [flag] at receipt

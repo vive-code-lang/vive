@@ -73,10 +73,9 @@ private def recorded (w : Worker) (regions : List Region) : Recording := Id.run 
       out := {out with times := out.times.insert pc ⟨m.clock,phase⟩}
       if Ordered.update? b == some (bump m.clock.index m.clock.stride) then
         clocks := clocks.insert stem ⟨m.clock,.advanced⟩
-    if let some act := Ordered.update? b then
-      if (amount? act).isSome then
-        let changed := prev.map fun m => (rebase? w.address b m).getD m
-        states := states.insert stem changed
+    if (Ordered.update? b).isSome then
+      let changed := prev.map fun m => (rebase? w.address {saved := prev} b m).getD m
+      states := states.insert stem changed
   return out
 
 def propose (h c : Worker) (offer : Providers := unavailable) : Plan :=
@@ -89,5 +88,14 @@ def propose (h c : Worker) (offer : Providers := unavailable) : Plan :=
   let copies := copyRequests h all
   { offer,keys,need := fun pc => ⟨inputs.getD pc [],out.saved.getD pc [] ++ copies.getD pc []⟩,
     label := coordinate h c,time := fun pc => out.times[pc]?,front := fun pc => out.fronts[pc]? }
+
+private def zone (pc : String) : Option String :=
+  if pc.endsWith "_advance" || pc.endsWith "_next" || pc.endsWith ".for" then none else owner pc
+
+def Plan.enrich (p : Plan) (w : Worker) : Plan :=
+  let locals := bindings w zone p.need
+  {p with need := fun pc =>
+    let n := p.need pc
+    {n with saved := n.saved ++ locals.getD pc []}}
 
 end Vive.C.Scalar.Motion

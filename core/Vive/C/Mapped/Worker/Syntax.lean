@@ -68,7 +68,38 @@ structure ProductMove where
   first : Nat
   deriving DecidableEq, Repr
 
+structure Gate where
+  counter : Nat
+  limit : Nat
+  minimum : UInt64
+  view : Nat
+  scale : UInt64
+  deriving Repr, DecidableEq
+
+structure Branch where
+  test : Test
+  yes : String
+  no : String
+  deriving Repr, DecidableEq
+
+abbrev Updates := List (Nat × Scalar.Expr)
+
+structure Iteration where
+  lap : Nat
+  laps : Nat
+  initial : Updates
+  advance : Updates
+  deriving Repr, DecidableEq
+
+structure Region where
+  gate : Gate
+  iteration : Option Iteration
+  slow : Branch
+  fast : Branch
+  deriving Repr, DecidableEq
+
 inductive Block where
+  | ordered (region : Region) (entry : Bool)
   | product (op : ProductMove) (next : String)
   | ret (ok : Bool)
   | jump (target : String)

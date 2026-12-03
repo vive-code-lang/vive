@@ -81,6 +81,12 @@ abbrev RepeatedGroup (p : Checked) (q : CheckedProc) :=
 def repeatedGroup := capture (kind := RepeatedGroup) fun p q =>
   (Vive.Core.Reference.Library.TaskGroup.Repeated.certify? (Vive.Compiler.Inspect.declarations p) p q).map .ok
 
+abbrev PreservingGroup (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.TaskGroup.Preserving.Linked (Vive.Compiler.Inspect.declarations p) p q
+
+def preservingGroup := capture (kind := PreservingGroup) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Preserving.certify? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
 abbrev Checksum (p : Checked) (q : CheckedProc) :=
   Vive.Core.Reference.Library.TaskGroup.Checksum.Plan (Vive.Compiler.Inspect.declarations p) p q
 

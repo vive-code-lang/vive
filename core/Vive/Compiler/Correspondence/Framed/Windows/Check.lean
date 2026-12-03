@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Segments
 import Vive.Compiler.Correspondence.Framed.Windows.Read
 import Vive.Compiler.Correspondence.Framed.Arguments
 import Vive.Compiler.Correspondence.Framed.Windows.Carrier
@@ -68,8 +69,14 @@ abbrev Layout (plan : Plan) (src : Frame.Source) (p : Frame.Order.Program) (q : 
     (inv.windows.map (·.position)).Nodup ∧ (samples rows).Pairwise (fun x y => x.ready ≤ y.first) ∧
     ∀ b ∈ rows, b.Checked plan p q inv
 
+def beginAt (xs : List Binding) (last : Nat) := (xs.head?.map (fun b => b.start.first)).getD last
+
+abbrev Sequence (xs : List Binding) (p : Frame.Order.Program) (last : Nat) :=
+  let low := beginAt xs last
+  low ≤ last ∧ Frame.Order.Increasing p low last ∧ ∀ x ∈ samples xs, low ≤ x.first
+
 def Plan.Valid (plan : Plan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :=
-  ∃ inv rows, plan.call p.script = .ok inv ∧ Layout plan src p q inv rows
+  ∃ inv rows, plan.call p.script = .ok inv ∧ Layout plan src p q inv rows ∧ Sequence rows p inv.pc
 
 def Plan.check (plan : Plan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
     Result (PLift (plan.Valid src p q)) := do
@@ -80,7 +87,8 @@ def Plan.check (plan : Plan) (src : Frame.Source) (p : Frame.Order.Program) (q :
     if same : (InvocationPlan.namedCall plan.target src p inv).toOption = some (InvocationPlan.Invocation.operation inv) then
       if uses : rows.map Binding.window = inv.windows ∧ (inv.windows.map (·.position)).Nodup then
         if ordered : (samples rows).Pairwise (fun x y => x.ready ≤ y.first) then
-          return ⟨inv,rows,found,same,origin,uses.1,uses.2,ordered,detail⟩
+          if once : Sequence rows p inv.pc then return ⟨inv,rows,found,⟨same,origin,uses.1,uses.2,ordered,detail⟩,once⟩
+          else throw "window coordinate evaluation can repeat or skip a lexical position"
         else throw "window coordinates are out of source order"
       else throw "changed the windows of the selected call"
     else throw "changed the target of the window call"

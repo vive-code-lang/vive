@@ -24,22 +24,25 @@ private theorem combine (op : Vive.Core.Loops.Linear.binary f l r = some q)
   case mul => exact (eval_binary .mul left right).trans (Words.mul _ _)
   case shl => exact (eval_binary .shl left (Words.eval_masked right)).trans (Words.shl _ _)
 
-theorem affine (form : Affine p e q) (base : s (a p) = some (cell v)) :
+theorem affine (facts : Facts n a s) (form : Affine p n e q) (base : s (a p) = some (cell v)) :
     e.eval (get a s) = some (number (readForm q v)) := by
   induction form with
   | atom => simpa [readForm,Vive.Core.Loops.Linear.eval,atom] using load (ops := .specified) base
   | fixed n => simpa [readForm,Vive.Core.Loops.Linear.eval,fixed] using constant (env := get a s) n
+  | saved hit _ ih =>
+    obtain ⟨_,stored,val⟩ := (facts.saved _ hit).value
+    exact (load stored).trans (val.symm.trans ih)
   | binary _ _ _ op l r => exact combine op l r
 
-private theorem coefficients (q : Form) (v : UInt64) : readForm q v = slope q * v + q.offset := by
+theorem coefficients (q : Form) (v : UInt64) : readForm q v = slope q * v + q.offset := by
   cases h : q.atom <;> simp [readForm,Vive.Core.Loops.Linear.eval,h,slope]
 
-theorem equivalent (eq : Equivalent m e) (stored : Stored a s m) : e.eval (get a s) = m.expr.eval (get a s) := by
+theorem equivalent (facts : Facts n a s) (eq : Equivalent n m e) (stored : Stored a s m) : e.eval (get a s) = m.expr.eval (get a s) := by
   cases eq with
   | linear f form same =>
     obtain ⟨x,base,_⟩ := (equation f).mp stored
     change _ = f.expr.eval (get a s)
-    rw [affine form base,coefficient f x base,coefficients,same.1,same.2]
+    rw [affine facts form base,coefficient f x base,coefficients,same.1,same.2]
     rfl
 
 end ViveProofs.Renderer.Motion

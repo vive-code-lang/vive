@@ -1,0 +1,126 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.ABI.Mapped.Bodies.Ordered.Updates
+import ViveProofs.ABI.Mapped.Bodies.Frames
+
+/-! The preheader reads initialized source operands. Each successful
+admission and each backedge prepare a frame whose comparison agrees
+with the original loop. Only private cells may change. -/
+namespace ViveProofs.ABI.Mapped.Bodies.Ordered
+open Vive.Core Native.MappedC.Bodies Native.MappedC.Bodies.Ordered
+open Vive.C.Mapped
+open Body (Cells Vars Space Span Gate Region Iteration Updates Branch Block)
+
+variable {ctx : Cursor} {s : Cells} {vs : Vars} {forms : Forms} {r : Region} {g : Gate} {row : Row}
+variable {schema : Native.MappedC.Schema} {mem : Reference.Memory} {space : Space} {slots : Reference.Slots}
+
+private theorem slice (at_ : sequence row i) : ∃ ty, (i,.host (.slice ty)) ∈ row := by
+  obtain ⟨⟨k,ty⟩,member,ok⟩ := List.any_eq_true.mp at_
+  obtain ⟨same,kind⟩ := Bool.and_eq_true_iff.mp ok
+  have : k = i := beq_iff_eq.mp same
+  subst k
+  cases ty <;> try contradiction
+  case host h =>
+    cases h <;> try contradiction
+    exact ⟨_,member⟩
+
+def Agreed (row : Row) (pre post : Cells) := ∀ i ∈ row.map Prod.fst, post i = pre i
+
+theorem Agreed.holds (h : Agreed row s post) (current : Holds schema space mem row s slots) :
+    Holds schema space mem row post slots := by
+  intro i t has
+  rw [h i (List.mem_map.mpr ⟨_,has,rfl⟩)]
+  exact current has
+
+private theorem Agreed.base (h : Agreed row s post) (know : initialized g row) (saved : Base g ctx s) :
+    Base g ctx post := by
+  obtain ⟨_,slot⟩ := slice know.2.2
+  exact saved.update (h _ (List.mem_map.mpr ⟨_,know.2.1,rfl⟩)) (h _ (List.mem_map.mpr ⟨_,slot,rfl⟩))
+
+private theorem load (current : Holds schema space mem row s slots) (have_ : initialized g row) :
+    ∃ lo hi v, s g.counter = some (.word lo) ∧ s g.limit = some (.word hi) ∧ s g.view = some (.sequence v) := by
+  obtain ⟨ty,kind⟩ := slice have_.2.2
+  obtain ⟨lo,left,_⟩ := current.word (arg := .reg g.counter) have_.1
+  obtain ⟨hi,right,_⟩ := current.word (arg := .reg g.limit) have_.2.1
+  obtain ⟨v,_,found,_,rep⟩ := current.get kind
+  cases rep
+  exact ⟨lo,hi,_,left,right,found⟩
+
+private theorem distance (lo hi : UInt64) : (Gate.distance lo hi).toNat = hi.toNat-lo.toNat := by
+  have := lo.toNat_lt
+  have := hi.toNat_lt
+  unfold Gate.distance
+  split <;> simp [UInt64.lt_iff_toNat_lt,UInt64.toNat_sub] at * <;> omega
+
+private theorem probe (current : Holds schema space mem row s slots) (read : initialized g row)
+    (minimum : g.minimum ≠ 0) (scale : g.scale ≠ 0) :
+    g.select s = some none ∨ ∃ ctx, g.select s = some (some ctx.laps) ∧
+      s g.counter = some (.word ctx.i) ∧ ctx.lap = 0 ∧ Base g ctx s ∧ Balance ctx := by
+  obtain ⟨lo,hi,v,left,right,slot⟩ := load current read
+  let count := Gate.distance lo hi
+  by_cases short : Gate.distance lo hi < g.minimum
+  · left
+    simp [guard,Gate.select,ofCell left,ofCell right,short]
+  by_cases ok : hi ≤ v.count / g.scale
+  · right
+    refine ⟨⟨lo,hi,v,0,count⟩,?_,left,rfl,⟨right,slot,ok⟩,?_⟩
+    · simp [guard,Gate.select,ofCell left,ofCell right,slot,short,scale,ok,count]
+    · have nz : 0 < g.minimum.toNat := by
+        have neq : g.minimum.toNat ≠ 0 := fun eq => minimum (UInt64.toNat_inj.mp eq)
+        omega
+      have ge := short
+      rw [UInt64.lt_iff_toNat_lt,distance] at ge
+      constructor
+      · change lo.toNat ≤ hi.toNat; omega
+      · exact Nat.zero_le _
+      · exact distance lo hi
+  · left
+    simp [guard,Gate.select,ofCell left,ofCell right,slot,short,scale,ok]
+
+def Prepared (space : Space) (vs : Vars) (row : Row) (r : Region) (entry : Bool) (forms : Forms) (s : Cells) :=
+  r.execute entry space s vs .specified = r.slow.run space s ∨
+    ∃ after_ c, r.execute entry space s vs .specified = r.fast.run space after_ ∧
+      Agreed row s after_ ∧ Ready r forms c after_
+
+theorem prepare (current : Holds schema space mem row s slots) (sound : Sound mode s)
+    (legal : Legal vs row r forms) (valid : Always vs mode r forms entry) :
+    Prepared space vs row r entry forms s := by
+  have plan := legal
+  obtain ⟨minimum,scale,_,_,loaded,private_,_,_,cells⟩ := legal
+  cases entry with
+  | true =>
+    rcases probe current loaded minimum scale with cold | ⟨c,go,tick,zero,base,balance⟩
+    · left; simp [Region.execute,cold]
+    · right
+      obtain ⟨after_,ran,clocks,known⟩ := seed_known tick zero plan
+      have same : Agreed row s after_ := fun i inside => Body.seed_keeps (private_ i inside) ran
+      exact ⟨after_,c,by simp [Region.execute,go,ran],same,⟨same.base loaded base,clocks,balance,known⟩⟩
+  | false =>
+    right
+    obtain ⟨t,some_,checked⟩ := someOfAny (valid.resolve_left Bool.false_ne_true)
+    subst mode
+    obtain ⟨eq,rise⟩ := of_decide_eq_true checked
+    cases sound with
+    | @active _ c _ ready lt =>
+      rw [eq] at ready
+      obtain ⟨after_,ran,clocks,known⟩ := increment_known ready.clock ready.known cells rise
+      have same : Agreed row s after_ := fun i inside => Body.increment_keeps (private_ i inside) ran
+      exact ⟨after_,c.next,by simp [Region.execute,ran],same,
+        ⟨same.base loaded ready.base,clocks,ready.balance.next lt,known⟩⟩
+
+theorem tests (legal : Legal vs row r forms) (ready : Ready r forms ctx s) :
+    r.slow.test.eval space s = some (decide (ctx.i < ctx.limit)) ∧
+    r.fast.test.eval space s = some (decide (ctx.i < ctx.limit)) := by
+  obtain ⟨_,_,slow,fast,_,_,_,key,_⟩ := legal
+  have counter : s r.gate.counter = some (.word ctx.i) := by simpa using ready.known key
+  have ok : (slowTest r.gate).eval space s = some (decide (ctx.i < ctx.limit)) := by
+    simp [slowTest,Body.Test.eval,ofCell counter,ofCell ready.base.1,Body.compare]
+  rw [slow,fast]
+  refine ⟨ok,?_⟩
+  unfold fastTest
+  cases seen : r.iteration with
+  | none => exact ok
+  | some it =>
+    obtain ⟨lap,laps⟩ := ready.clock it seen
+    simp [Body.Test.eval,ofCell lap,ofCell laps,Body.compare,ready.balance.same]
+
+end ViveProofs.ABI.Mapped.Bodies.Ordered
