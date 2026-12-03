@@ -158,7 +158,7 @@ def clear (src : q.code[pc]? = some (.step (.clear dst) y n)) : Result (Move q p
   return one (s := s) (.here y after_) (fun {v} {slots} hv => ⟨slots.set! dst none,
     by
       dsimp [Node.here,after_]
-      exact ⟨hv.facts,Bank.updated (cell := .vacant) (val := none) hv.bank (by rw [hv.size]; exact ok.down) rfl,by simpa using hv.size⟩,
+      exact ⟨hv.facts,Bank.updated (cell := .vacant) (val := none) hv.bank (by rw [hv.size]; exact ok.down) rfl,by simpa using hv.size,hv.measured⟩,
     fun _ _ _ => by simp [Machine.advance,src,Node.here,Site.target,runOp,bind,Except.bind,pure,Except.pure]⟩)
 
 def read (q : CheckedProc) (pc : Nat) (s : State) : Result (Move q pc s) :=

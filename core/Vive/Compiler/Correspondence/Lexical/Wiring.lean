@@ -1,73 +1,75 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Borrowed.Supply
-import Vive.Compiler.Correspondence.Lexical.Pins
-import Vive.Compiler.Correspondence.Lexical.Publication
+import Vive.Compiler.Correspondence.Lexical.Lengths
 
-/-! Reconstruct the ordered argument list at a call site. Each word
-    equals its evaluated source operand. Each view refers to the
-    named incoming descriptor with the callee's storage medium. -/
+/-! The source signature accounts for each physical input in order.
+    A view operand supplies the root descriptor or the child determined
+    by the preceding endpoint and length checks. -/
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.Reference
 open Borrowed (Actuals Formals)
-abbrev gather (slots : Slots) (args : List Nat) := args.map fun i => slots[i]!
-abbrev wires (args : Actuals) := args.map (some ∘ Borrowed.Actual.encode)
 
-def supplies (s : State) (get : Roots → Packet → Option Actuals) (ins : List Nat) (values : Terms) :=
+private def unprojected (ws : List CallWindow) (j : Nat) : Result (PLift (Windows.plain ws j)) :=
+  if h : Windows.plain ws j then .ok ⟨h⟩ else .error "unexpected projected argument"
+
+private def projected (ws : List CallWindow) (j : Nat) :
+    Result {w // w ∈ ws ∧ w.position = j ∧ ∀ q ∈ ws, q.position = j → q = w} := do
+  let some w := ws.find? (·.position == j) | throw "missing projected argument"
+  if h : w ∈ ws ∧ w.position = j ∧ ∀ q ∈ ws, q.position = j → q = w then return ⟨w,h⟩
+  throw "duplicate projection"
+
+def supplies (s : State) (get : Roots → Packet → Option Actuals) (ws : List CallWindow) (j : Nat)
+    (ins : List Nat) (values : Terms) :=
   ∀ {v slots width}, s.Valid v slots width →
-    ∃ xs, get v.roots (values.eval v) = some xs ∧ gather slots ins = wires xs
+    ∃ xs, get v.roots (values.eval v) = some xs ∧ Windows.Chain slots ws j ins xs
 
-private theorem live {slots : Slots} {i : Nat} (ok : slots[i]? = some v) : (slots : Slots)[i]! = v := by
-  simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,ok]
-
-private def matchInputs (s : State) : (fs : Formals) → (loans : List Loan) → (ins : List Nat) → (ts : Terms) →
-    Result (PLift (supplies s (fun ctx ws => fs.supply ctx loans ws) ins ts))
-  | [],[],[],[] => .ok ⟨fun _ => ⟨[],rfl,rfl⟩⟩
+private def matchInputs (s : State) (ws : List CallWindow) (j : Nat) :
+    (fs : Formals) → (loans : List Loan) → (ins : List Nat) → (ts : Terms) →
+    Result (PLift (supplies s (fun ctx values => fs.supply ctx loans values) ws j ins ts))
+  | [],[],[],[] => .ok ⟨fun _ => ⟨[],rfl,.nil⟩⟩
   | .word::fs,ls,i::ins,t::ts => do
+    let direct ← unprojected ws j
     let ⟨x,read⟩ ← s.bank.operand (.reg i)
     let eq ← s.same x t
-    let tail ← matchInputs s fs ls ins ts
+    let tail ← matchInputs s ws (j+1) fs ls ins ts
     return ⟨fun {v} {slots} _ hv => by
-      obtain ⟨xs,ok,match_⟩ := tail.down hv
-      have present : slots[i]! = some (.word (t.eval v)) := by rw [←eq.down v hv.facts]; exact live (Bank.value hv.bank read)
-      refine ⟨.word (t.eval v)::xs,?_,congr (congrArg List.cons present) match_⟩
+      obtain ⟨xs,ok,chain⟩ := tail.down hv
+      have present : slots[i]? = some (some (.word (t.eval v))) := by rw [←eq.down v hv.facts]; exact Bank.value hv.bank read
+      refine ⟨.word (t.eval v)::xs,?_,.cons (Windows.direct direct.down present) chain⟩
       change (Formals.supply v.roots fs ls (Terms.eval v ts)).map _ = _
       rw [show Formals.supply _ _ _ _ = _ from ok]; rfl⟩
   | .view n k::fs,⟨root,false⟩::ls,i::ins,ts => do
     if fresh : n ∉ Formals.names fs then
+      let direct ← unprojected ws j
       let head ← s.checkPort ⟨root,.ofView k,i⟩
-      let tail ← matchInputs s fs ls ins ts
+      let tail ← matchInputs s ws (j+1) fs ls ins ts
       return ⟨fun {v} {slots} _ hv => by
-        obtain ⟨xs,ok,match_⟩ := tail.down hv
-        obtain ⟨d,see,k,at_⟩ := head.down hv
-        refine ⟨.view d::xs,?_,congr (congrArg List.cons (live at_)) match_⟩
-        dsimp only at see k ok
-        simp [Formals.supply,Loan.take,see,k,fresh,ok]⟩
+        obtain ⟨xs,ok,chain⟩ := tail.down hv
+        obtain ⟨d,see,kind,at_⟩ := head.down hv
+        refine ⟨.view d::xs,?_,.cons (Windows.direct direct.down at_) chain⟩
+        dsimp only at see kind ok
+        simp [Formals.supply,Loan.take,see,kind,fresh,ok]⟩
     throw "repeated view name"
+  | .view n k::fs,⟨root,true⟩::ls,i::ins,lo::hi::ts => do
+    if parts : Medium.ofView k = .bytes ∧ n ∉ Formals.names fs then
+      let ⟨w,meta⟩ ← projected ws j
+      let head ← s.byteWindow root i lo hi w
+      let tail ← matchInputs s ws (j+1) fs ls ins ts
+      return ⟨fun {v} _ _ hv => by
+        obtain ⟨xs,ok,chain⟩ := tail.down hv
+        obtain ⟨b,d,see,le,window_,read,slice⟩ := head.down hv
+        refine ⟨.view (.bytes d)::xs,?_,.cons (Windows.window meta.1 meta.2.1 meta.2.2 read slice) chain⟩
+        simp only [Terms.eval] at ok ⊢
+        simp [Formals.supply,Loan.take,see,Nat.not_lt.mpr le,Borrow.slice,window_,Borrow.medium,parts.1,parts.2,ok]⟩
+    throw "expected a byte window"
   | _,_,_,_ => .error "call argument layouts differ"
 
-def givenAt (s : State) (fs : Formals) (key : Request) (ins : List Nat) (ts : Terms) :=
-  supplies s (fun ctx ws => fs.provide ctx key ws) ins ts
+def givenAt (s : State) (fs : Formals) (key : Request) (ws : List CallWindow) (ins : List Nat) (ts : Terms) :=
+  supplies s (fun ctx values => fs.provide ctx key values) ws 0 ins ts
 
-def State.preflight (s : State) (fs : Formals) (key : Request) (ins : List Nat) (ts : Terms) :
-    Result (PLift (givenAt s fs key ins ts)) :=
+def State.preflight (s : State) (fs : Formals) (key : Request) (ws : List CallWindow) (ins : List Nat) (ts : Terms) :
+    Result (PLift (givenAt s fs key ws ins ts)) :=
   match key with
-  | .procedure _ loans => matchInputs s fs loans ins ts
+  | .procedure _ loans => matchInputs s ws 0 fs loans ins ts
   | _ => .error "expected a procedure request"
-
-private theorem gather_vacant (vac : vacant slots outs) :
-    gather slots outs = List.replicate outs.length none := by
-  induction outs with
-  | nil => rfl
-  | cons i tail ih =>
-    have head := live (vac i (by simp))
-    have rest := ih (fun j hj => vac j (by simp [hj]))
-    simp only [gather,List.map_cons,List.length_cons,List.replicate_succ,head]
-    exact congrArg (List.cons _) rest
-
-theorem preflight (terms : gather slots ins = wires args) (vac : vacant slots outs) :
-    prepareCall slots (ins ++ outs) [] = .ok (some (Borrowed.callArgs args outs.length,[])) := by
-  change Except.ok (some ((gather slots (ins ++ outs)).toArray,[])) = _
-  rw [show gather slots (ins++outs) = gather slots ins ++ gather slots outs from List.map_append,terms,gather_vacant vac]
-  rfl
 
 end Vive.Compiler.Correspondence.Lexical

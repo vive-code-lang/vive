@@ -26,8 +26,27 @@ theorem State.Valid.received (h : State.Valid s v slots width) (room : ∀ i ∈
     all_goals try cases mode
     simpa [State.received,Access.save,Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend] using t.put (room i rfl) (.input 0)
 
+private def mark (s : State) (kind : Access) (name : String) (mode : Option Row) :=
+  if kind = .length ∧ mode.isSome then {s with sizes := (name,.input 0)::s.sizes} else s
+
+private theorem marked {v : Valuation} {kind : Access} (h : State.Valid s (v.next value) slots width)
+    (root : v.roots name = some d) (same : (kind.apply d m args).1 = value) (ok : fitsReply r value) :
+    (mark s kind name r).Valid (v.next value) slots width := by
+  unfold mark
+  split
+  · rename_i yes
+    obtain ⟨rfl,flag⟩ := yes
+    have val : value = some [d.size.toUInt64] := by
+      have ok_ := ok.flag.symm.trans flag
+      cases args with
+      | nil => exact same.symm
+      | cons _ _ => rw [←same] at ok_; cases ok_
+    refine ⟨h.facts,h.bank,h.size,List.forall_mem_cons.mpr ⟨⟨d,root,?_⟩,h.measured⟩⟩
+    simp [val,Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend]
+  · exact h
+
 def Query.next (q : Query proc pc s root kind ts) (mode : Option Row) :=
-  Node.here (if mode.isSome then q.yes else q.no) (s.received q.dst mode)
+  Node.here (if mode.isSome then q.yes else q.no) (mark (s.received q.dst mode) kind root mode)
 
 def receipt (q : CheckedProc) (modes : List (Option Row)) (next : Option Row → Node)
     (v : Valuation) (value : Option Packet) (x : World σ) (y : Region.Reference.State σ) :=
@@ -59,7 +78,7 @@ theorem Query.issue (q : Query proc pc s root kind ts) (a : Agreement imp p poli
   have actual : Machine.advance p policy ⟨proc,pc,slots⟩ [] world.1 = .ok (loc.target proc frame out.2) := by
     simpa only [loc,next,Node.here,Site.target,frame,Access.effect,works.flag] using ordinary (p := p) q.location run
   have receive : receipt proc q.modes q.next v out.1 state (loc.pack proc frame state) :=
-    ⟨r,match_,works,frame,seen.received q.room works,rfl⟩
+    ⟨r,match_,works,frame,marked (seen.received q.room works) known rfl works,rfl⟩
   refine Follows.ask (P := receipt proc q.modes q.next v) (k := k) (fun h => h) ?_ ?_ rest
   · intro result x h
     obtain ⟨eq,same⟩ := (a.access known).mp h

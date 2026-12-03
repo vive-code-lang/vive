@@ -84,11 +84,15 @@ def State.reply (s : State) (ins outs : List Nat) (mode : Option Row) : State :=
   let bank := Bank.ofFn s.bank.cells.size fun i =>
     if i ∈ outs then if mode.isSome then Cell.word (.input (outs.idxOf i)) else .vacant
     else if i ∈ ins then (s.bank i).passed else (s.bank i).shift k
-  ⟨replyFacts s mode,bank⟩
+  ⟨replyFacts s mode,bank,s.sizes.shift k⟩
+
+private theorem State.Valid.remeasure (h : State.Valid s v slots width) (mode : fitsReply r value) :
+    (s.reply ins outs r).sizes.valid (v.next value) := by
+  simpa only [State.reply,Valuation.next,←Row.size mode.holds] using Measures.shift_valid (ws := value.getD []) h.measured
 
 theorem State.Valid.receive (h : State.Valid s v slots width) (mode : fitsReply r value) :
     (s.reply [] [] r).Valid (v.next value) slots width := by
-  refine ⟨replyFacts_holds mode h,?_,h.size⟩
+  refine ⟨replyFacts_holds mode h,?_,h.size,h.remeasure mode⟩
   apply Bank.ofFn_holds
   intro i
   simpa [←Row.size mode.holds,Valuation.next,Valuation.prepend] using Cell.shift_holds (ws := value.getD []) (h.bank i)
@@ -97,7 +101,7 @@ theorem State.Valid.reply (h : State.Valid s v slots width) (fresh : vacant slot
     (kept : keptViews slots (writeback slots ins outs returned)) (out : emitted ins.length outs.length value returned) (mode : fitsReply r value) :
     (s.reply ins outs r).Valid (v.next value) (writeback slots ins outs returned) width := by
   have count := Row.size mode.holds
-  refine ⟨?_,?_,by simpa [writeback,moveArgs_size,restoreArgs_size] using h.size⟩
+  refine ⟨?_,?_,by simpa [writeback,moveArgs_size,restoreArgs_size] using h.size,h.remeasure mode⟩
   · exact replyFacts_holds mode h
   · apply Bank.ofFn_holds
     intro i

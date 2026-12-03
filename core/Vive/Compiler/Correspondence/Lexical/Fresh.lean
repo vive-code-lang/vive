@@ -29,6 +29,14 @@ def Terms.shift (n : Nat) (xs : Terms) : Terms := xs.map (Term.shift n)
     (ts.shift ws.length).eval (v.prepend ws) = ts.eval v := by
   simp [shift,eval,Function.comp_def]
 
+def Measures.shift (ms : Measures) (n : Nat) : Measures := ms.map fun (x,t) => (x,t.shift n)
+
+theorem Measures.shift_valid {ms : Measures} (h : ms.valid v) : (ms.shift ws.length).valid (v.prepend ws) := by
+  intro x mem
+  obtain ⟨⟨n,t⟩,keep,rfl⟩ := List.mem_map.mp mem
+  obtain ⟨d,seen,eq⟩ := h (n,t) keep
+  exact ⟨d,seen,by simpa [Valuation.prepend] using eq⟩
+
 def Test.shift (n : Nat) (t : Test) := Test.mk t.relation (t.left.shift n) (t.right.shift n)
 
 theorem Facts.shift {f : Facts} (h : f.holds v) : Tests.hold (f.rules.map (Test.shift ws.length)) (v.prepend ws) := by
