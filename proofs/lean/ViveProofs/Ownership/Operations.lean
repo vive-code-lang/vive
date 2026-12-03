@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Operation.Execution
+import ViveProofs.Ownership.Divergence
 
 /-!
 # Private operation continuations, S-OWNER-008 through S-OWNER-011
@@ -51,6 +52,11 @@ lexical result whenever the retention check succeeds. Inputs have
 the declared shapes and occupancy and native suppliers meet the
 typed payload contract. `Certificate.equivalence` runs this checker
 on the previously selected operation.
+
+`ViveProofs.Ownership.Divergence.operation_iff` equates an
+infinite role execution with an infinite serial Reference
+instruction stream, including divergence in a called local
+worker whose caller remains suspended.
 
 The inputs are the retained parsed declaration, physical role frame
 and provider signatures. The checks compare each signature with the
