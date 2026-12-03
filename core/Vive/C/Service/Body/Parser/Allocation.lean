@@ -22,8 +22,8 @@ private def items : Nat → Parse (List Expr)
 
 private def make (fn : String) : Parse Allocation := fun ts =>
   match fn,ts with
-  | "vv_owner_new",ts => some (.fresh .zeroed,ts)
-  | "vv_owner_overwrite",ts => some (.fresh .overwrite,ts)
+  | "vv_owner_new",ts => some (.fresh .zeroed [],ts)
+  | "vv_owner_overwrite",ts => some (.fresh .overwrite [],ts)
   | "vv_owner_from",.symbol "(" :: .name "const" :: .name "uint64_t" :: .symbol "[" :: .symbol "]" :: .symbol ")" :: .symbol "{" :: ts => do
     let (xs,.symbol "," :: ts) ← items ts.length ts | none
     return (.values xs,ts)
@@ -36,6 +36,39 @@ private def allowed : Parse (Nat × Expr)
     return ((i,n),ts)
   | _ => none
 
+private def u64 : Parse Nat
+  | .name "UINT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
+    if n < 2^64 then some (n,rest) else none
+  | _ => none
+
+private def fill (vs : Vars) (dst : Nat) : Parse (Nat × Nat)
+  | .symbol "(" :: .name "memset" :: .symbol ")" :: .symbol "(" :: ts => do
+    let (i,.symbol "+" :: ts) ← Mapped.Body.Parser.part vs "data" ts | none
+    guard (i == dst)
+    let (start,.symbol "," :: .number 0 :: .symbol "," :: ts) ← u64 ts | none
+    let (count,.symbol "*" :: .name "sizeof" :: .symbol "(" :: .name "uint64_t" :: .symbol ")" :: .symbol ")" :: .symbol ";" :: rest) ← u64 ts | none
+    return ((start,count),rest)
+  | ts => do
+    let (i,.symbol "[" :: ts) ← Mapped.Body.Parser.part vs "data" ts | none
+    guard (i == dst)
+    let (j,.symbol "]" :: .symbol "=" :: .number 0 :: .symbol ";" :: ts) ← u64 ts | none
+    return ((j,1),ts)
+
+private def clears (vs : Vars) (dst : Nat) : Nat → Tokens → List (Nat × Nat) × Tokens
+  | 0,ts => ([],ts)
+  | k+1,ts =>
+    if let some (x,ts) := fill vs dst ts then
+      let (xs,tail) := clears vs dst k ts
+      (x::xs,tail)
+    else ([],ts)
+
+private def withClears (vs : Vars) (dst : Nat) (how : Allocation) (ts : Tokens) : Allocation × Tokens :=
+  match how with
+  | .fresh flavor _ =>
+    let (segments,tail) := clears vs dst ts.length ts
+    (.fresh flavor segments,tail)
+  | other => (other,ts)
+
 def allocate (vs : Vars) : Parse Last
   | .name "if" :: .symbol "(" :: .symbol "!" :: .symbol "(" :: ts => do
     let ((i,size),ts) ← allowed ts
@@ -46,7 +79,8 @@ def allocate (vs : Vars) : Parse Last
     let (kind,ts) ← make fn ts
     let (n,.symbol ")" :: .symbol ")" :: .symbol ")" :: ts) ← expression ts | none
     guard (n == size)
-    let (no,.name "vv_issue_owner" :: .symbol "(" :: ts) ← jump ts | none
+    let (no,ts) ← jump ts
+    let (kind,.name "vv_issue_owner" :: .symbol "(" :: ts) := withClears vs dst kind ts | none
     let (j,.symbol "," :: ts) ← bank ts | none
     let (out,.symbol ")" :: .symbol ";" :: ts) ← pointer vs ts | none
     guard (i == j && dst == out)
@@ -61,6 +95,24 @@ def allocate (vs : Vars) : Parse Last
     let (yes,ts) ← jump ts
     let (no,ts) ← jump ts
     return (.allocate i dst size .grow yes no,ts)
+  | _ => none
+
+private def range (vs : Vars) (ts : Tokens) : Option ((Nat × Expr) × Tokens) := do
+  let (i,.symbol "," :: ts) ← Mapped.Body.Parser.part vs "data" ts | none
+  let (j,.symbol "," :: ts) ← Mapped.Body.Parser.part vs "len" ts | none
+  guard (i == j && vs.type? i == some .owner)
+  let (offset,.symbol "," :: ts) ← expression ts | none
+  return ((i,offset),ts)
+
+def copyCells (vs : Vars) : Parse Last
+  | .name "if" :: .symbol "(" :: .name "vive_copy_cells" :: .symbol "(" :: ts => do
+    let ((dst,d),ts) ← range vs ts
+    let ((src,s),ts) ← range vs ts
+    let (n,.symbol "," :: ts) ← expression ts | none
+    let (disjoint,.symbol ")" :: .symbol ")" :: ts) ← flag ts | none
+    let (yes,ts) ← jump ts
+    let (no,ts) ← jump ts
+    return (.copy ⟨dst,src,d,s,n,disjoint⟩ yes no,ts)
   | _ => none
 
 end Vive.C.Service.Body.Parser

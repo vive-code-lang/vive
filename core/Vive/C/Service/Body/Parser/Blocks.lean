@@ -22,6 +22,7 @@ def last (vs : Vars) (ts : Tokens) : Option (Last × Tokens) := do
   if let some k := ret ts then return k
   if let some k := predicate vs ts then return k
   if let some k := invocation vs ts then return k
+  if let some k := copyCells vs ts then return k
   if let some k := allocate vs ts then return k
   if vs.any (·.ty == .owner) then
     if let some (op,rest) := Mapped.Owners.Parser.operation vs ts then return (.access op,rest)

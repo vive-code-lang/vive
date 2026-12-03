@@ -16,6 +16,7 @@ def transfer (defs : Definitions) (a : Active) : Last → Effect (Option Status)
   | .test op y n => react a y n op
   | .allocate i dst x how y n => allocation a i dst x how y n
   | .fork _ => .fixed none
+  | .copy op y n => .fixed (op.run a y n)
   | .access op => .fixed (access a op)
 
 def step (defs : Definitions) (a : Active) : Effect (Option Status) :=

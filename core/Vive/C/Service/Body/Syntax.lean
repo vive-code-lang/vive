@@ -94,9 +94,18 @@ inductive Request where
   deriving DecidableEq, Repr
 
 inductive Allocation where
-  | fresh (kind : Flavor)
+  | fresh (kind : Flavor) (cleared : List (Nat × Nat))
   | values (words : List Expr)
   | grow
+  deriving DecidableEq, Repr
+
+structure Copy where
+  dst : Nat
+  src : Nat
+  to_ : Expr
+  from_ : Expr
+  count : Expr
+  disjoint : Bool
   deriving DecidableEq, Repr
 
 inductive Last where
@@ -106,6 +115,7 @@ inductive Last where
   | fork (site : Fork)
   | test (req : Request) (yes no : String)
   | allocate (bank dst : Nat) (words : Expr) (mode : Allocation) (yes no : String)
+  | copy (op : Copy) (yes no : String)
   | access (op : Mapped.Owners.Operation)
   deriving DecidableEq, Repr
 

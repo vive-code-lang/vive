@@ -29,16 +29,19 @@ private def grow (w : World) (f : Frame) (dst count : Nat) : Option World := do
   if count ≤ b.count then return w
   let .owner ptr ← get w f dst | none
   let old := ptr.elim w.heap (fun addr => w.heap.set! addr none)
-  insert {w with heap := old} f dst {b with count}
+  insert {w with heap := old} f dst {b with count,initial := fun i => if i < b.count then b.initial i else some 0}
 
 private def fresh (kind : Allocation) (f : Frame) (w : World) (count : Nat) : Option Buffer :=
   match kind with
   | .grow => none
-  | .fresh flavor => some {count,zeroFrom := if flavor == .zeroed then 0 else count}
+  | .fresh flavor segments => do
+    guard (segments.all (fun (p,n) => p+n ≤ count))
+    let zeroed := fun i => flavor == .zeroed || segments.any (fun (p,n) => p ≤ i && i < p+n)
+    return {count,initial := fun i => if zeroed i then some 0 else none}
   | .values xs => do
     guard (xs.length == count)
     let values ← xs.mapM (eval f w)
-    return {count,zeroFrom := count,words := Std.HashMap.ofList (values.zipIdx.map Prod.swap)}
+    return {count,words := Std.HashMap.ofList (values.zipIdx.map Prod.swap)}
 
 private def perform (a : Active) (i dest : Nat) (size : UInt64) (kind : Allocation)
     (row : Row) (yes no : String) (allowed : Bool) : Option Status := do
@@ -74,5 +77,23 @@ def access (a : Active) : Operation → Option Status
     return a.jump w next
   | .drop dst next => do return a.jump (← drop a.world a.frame dst) next
   | .allocate .. => none
+
+/-- An overlapping memmove reads the complete pre-copy source.
+The disjoint memcpy requires separate byte ranges. -/
+def Copy.run (a : Active) (op : Copy) (yes no : String) : Option Status := do
+  let f := a.frame
+  let w := a.world
+  let i := (← eval f w op.to_).toNat
+  let j := (← eval f w op.from_).toNat
+  let n := (← eval f w op.count).toNat
+  let dst ← buffer w f op.dst
+  let src ← buffer w f op.src
+  if i+n > dst.count || j+n > src.count then return a.jump w no
+  if n == 0 then return a.jump w yes
+  let .owner d ← get w f op.dst | none
+  let .owner s ← get w f op.src | none
+  guard (!op.disjoint || d != s || i+n ≤ j || j+n ≤ i)
+  let initial := fun p => if i ≤ p && p < i+n then src.get (p-i+j) else dst.get p
+  return a.jump (← storeBuffer w f op.dst {dst with initial,words := {}}) yes
 
 end Vive.C.Service.Body

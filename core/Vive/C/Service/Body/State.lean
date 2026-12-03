@@ -18,14 +18,14 @@ abbrev Tag := UInt64 × UInt64
 
 structure Buffer where
   count : Nat
-  zeroFrom : Nat
+  initial : Nat → Option UInt64 := fun _ => none
   words : Std.HashMap Nat UInt64 := {}
   stamp : Option Tag := none
 
 def Buffer.get (buf : Buffer) (i : Nat) : Option UInt64 := do
   guard (i < buf.count)
   if let some w := buf.words[i]? then return w
-  if buf.zeroFrom ≤ i then some 0 else none
+  buf.initial i
 
 inductive Datum where
   | word (bits : UInt64)
@@ -99,7 +99,7 @@ def setBank (w : World) (f : Frame) (i : Nat) (r : Row) : Option World := do
 def buffer (w : World) (f : Frame) (x : Nat) : Option Buffer := do
   let .owner a ← get w f x | none
   match a with
-  | none => return {count := 0,zeroFrom := 0}
+  | none => return {count := 0}
   | some i => w.heap[i]?.join
 
 def storeBuffer (w : World) (f : Frame) (x : Nat) (b : Buffer) : Option World := do
