@@ -1,0 +1,163 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Substitution
+import ViveProofs.Text.Cursor
+
+/-! VC-018. The template scanner works at UTF-8 byte positions.
+    Describe each token by the sequence of characters it consumes.
+    Only a complete bound symbol or a braced interpolation changes. -/
+namespace ViveProofs.Diagnostics.Substitution
+open Vive.Surface.Frame.Substitution ViveProofs.Text
+
+abbrev Chars := List Char
+
+def identifier (c : Char) := c.isAlphanum || c == '_'
+
+def quoted (q : Char) : Chars → Chars
+  | [] => []
+  | x :: xs =>
+    if x == q then [x]
+    else if x == '\\' then
+      match xs with
+      | [] => [x]
+      | next :: rest => x :: next :: quoted q rest
+    else x :: quoted q xs
+
+structure Segment where
+  original : Chars
+  value? : Option String := none
+
+def Segment.output (part : Segment) : Chars :=
+  match part.value? with
+  | none => part.original
+  | some value => value.data
+
+def token (env : Bindings) (c : Char) (cs : Chars) : Segment :=
+  let name := cs.takeWhile identifier
+  if c == '#' || (c == '/' && cs.head? == some '/') then ⟨c::cs,none⟩
+  else if c == '"' || c == '`' then ⟨c::quoted c cs,none⟩
+  else if c.isAlpha || c == '_' then ⟨c::name,env[String.mk (c::name)]?⟩
+  else if c == '{' then
+    if (cs.dropWhile identifier).head? == some '}' then
+      match env[String.mk name]? with
+      | some v => ⟨c::name ++ ['}'],some v⟩
+      | none => ⟨c::name,none⟩
+    else ⟨c::name,none⟩
+  else ⟨[c],none⟩
+
+private theorem quoted_prefix (q : Char) (cs : Chars) : quoted q cs <+: cs := by
+  fun_induction quoted <;> rw [quoted.eq_def] <;> simp_all
+
+theorem consumes (env : Bindings) (c : Char) (cs : Chars) :
+    (token env c cs).original ≠ [] ∧ (token env c cs).original <+: (c::cs) := by
+  have word : cs.takeWhile identifier <+: cs := ⟨_,List.takeWhile_append_dropWhile ..⟩
+  have close (h : (cs.dropWhile identifier).head? = some '}') : cs.takeWhile identifier ++ ['}'] <+: cs := by
+    obtain ⟨rest,eq⟩ := List.head?_eq_some_iff.mp h
+    exact ⟨rest, by simp [←eq]⟩
+  simp only [token]
+  repeat' first | split | solve | simp [word,quoted_prefix] | simp_all
+
+/-- A replacement stands for the exact name (possibly braced) that
+    resolved to the supplied value. This also covers longer bindings. -/
+theorem symbol (env : Bindings) (c : Char) (cs : Chars) (matched : (token env c cs).value? = some v) :
+    ∃ name : String, env[name]? = some v ∧
+      ((token env c cs).original = name.data ∨ (token env c cs).original = '{'::name.data ++ ['}']) := by
+  simp only [token] at *
+  repeat' first | split | simp_all only [ite_true,ite_false,Bool.false_eq_true,reduceCtorEq,Option.some.injEq]
+  · exact ⟨_,matched,.inl rfl⟩
+  · refine ⟨String.mk (cs.takeWhile identifier),?_,Or.inr ?_⟩ <;> simp_all
+
+theorem word (h : Suffix s i cs) : nameEnd s ⟨i⟩ = ⟨i + width (cs.takeWhile identifier)⟩ := by
+  induction cs generalizing i with
+  | nil => rw [nameEnd.eq_1,dif_neg (by simp [h.empty])]; simp
+  | cons c cs ih =>
+    rw [nameEnd.eq_1,dif_pos h.inside,h.char]
+    change (if identifier c then nameEnd s (s.next ⟨i⟩) else ⟨i⟩) = _
+    by_cases id : identifier c
+    · rw [if_pos id,String.next,h.char,shift_pos,ih h.tail]
+      simp [id,Nat.add_assoc]
+    · rw [if_neg id]
+      simp [id]
+
+theorem quote (q : Char) (h : Suffix s i cs) : quotedEnd s q ⟨i⟩ = ⟨i + width (quoted q cs)⟩ := by
+  cases cs with
+  | nil => rw [quotedEnd.eq_1,dif_neg (by simp [h.empty])]; simp [quoted]
+  | cons c cs =>
+    rw [quotedEnd.eq_1,dif_pos h.inside,h.char,String.next,h.char,shift_pos,quoted.eq_def]
+    by_cases done : c = q
+    · simp [done]
+    simp only [beq_iff_eq,done,ite_false]
+    by_cases esc : c = '\\'
+    · subst c
+      cases cs with
+      | nil =>
+        have tail := h.tail
+        simp [String.atEnd,tail.empty,quoted]
+        rw [quotedEnd.eq_1,dif_neg (by simp)]
+      | cons d ds =>
+        have more := h.tail.inside
+        have go := quote q h.tail.tail
+        simpa [String.atEnd,Nat.not_le_of_lt more,String.next,h.tail.char,Nat.add_assoc] using go
+    · simp [esc,quote q h.tail,Nat.add_assoc]
+termination_by cs.length
+
+private theorem last (xs : List Char) (i : Nat) :
+    String.utf8GetAux xs ⟨i⟩ ⟨i + width xs⟩ = default := by
+  induction xs generalizing i with
+  | nil => rfl
+  | cons x xs ih =>
+    have ne : i ≠ i + width (x::xs) := by have := width_pos (xs := x::xs) (by simp); omega
+    rw [String.utf8GetAux,if_neg (fun h => ne (String.Pos.mk.inj h)),shift_pos,width_cons,←Nat.add_assoc,ih]
+
+private theorem isChar (h : Suffix s i cs) (x : Char) (ok : x ≠ default) :
+    (s.get ⟨i⟩ == x) = (cs.head? == some x) := by
+  cases cs with
+  | nil =>
+    obtain ⟨xs,rfl,rfl⟩ := h
+    simp only [List.append_nil]
+    have peek : (String.mk xs).get ⟨width xs⟩ = default := by
+      change String.utf8GetAux _ ⟨0⟩ _ = _
+      simpa using last xs 0
+    simp [peek]; exact Ne.symm ok
+  | cons c cs => rw [h.char]; rfl
+
+def Segment.atByte (t : Segment) (i : Nat) : Step :=
+  ⟨⟨i + width t.original⟩,t.value?.map (fun value => (t.original.length,value))⟩
+
+/-- The actual UTF-8 scanner consumes precisely the model token and
+    returns its character width and optional binding. -/
+theorem step_eq (env : Bindings) (input : Suffix s i (c::cs)) :
+    step s env ⟨i⟩ = (token env c cs).atByte i := by
+  let j := i + c.utf8Size
+  let name := cs.takeWhile identifier
+  let more := cs.dropWhile identifier
+  have tail : Suffix s j cs := input.tail
+  have cut : cs = name ++ more := (List.takeWhile_append_dropWhile ..).symm
+  have part : Suffix s j (name ++ more) := by rwa [cut] at tail
+  have withC : Suffix s i ((c::name) ++ more) := by simpa only [List.cons_append,←cut]
+  have next : s.next ⟨i⟩ = ⟨j⟩ := String.Pos.ext input.next
+  have endName : nameEnd s ⟨j⟩ = ⟨j + width name⟩ := word tail
+  have full : s.extract ⟨i⟩ ⟨j + width name⟩ = String.mk (c::name) := by
+    simpa [j,Nat.add_assoc] using withC.extract
+  have close := isChar part.advance '}' (by decide)
+  simp only [step,token,input.char,next,isChar tail '/' (by decide),endName,part.extract,full,close]
+  split
+  · simp [Segment.atByte,String.endPos,input.size]
+  split
+  · simp [Segment.atByte,quote _ tail,j,Nat.add_assoc]
+  split
+  · simp [Segment.atByte,j,name,Nat.add_assoc]
+  split
+  · dsimp only [name,more] at *
+    split
+    · rename_i yes
+      cases env[String.mk (cs.takeWhile identifier)]? <;> simp [Segment.atByte,j,Nat.add_assoc]
+      have yes' := beq_iff_eq.mp yes
+      obtain ⟨rest,eq⟩ := List.head?_eq_some_iff.mp yes'
+      have next := part.advance
+      rw [eq] at next
+      apply String.Pos.ext
+      simpa [j,Nat.add_assoc] using next.next
+    · simp [Segment.atByte,j,Nat.add_assoc]
+  · simp [Segment.atByte,j]
+
+end ViveProofs.Diagnostics.Substitution

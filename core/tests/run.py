@@ -24,7 +24,7 @@ SUITES = {
     'core-formal': (['Vive', 'viveLsp', 'vive', '+unit.CoreTyping', '+unit.ReferenceOwnership', '+unit.SurfaceInference'], [
         ROOT / 'scripts/check_lean.py',
         *PROOFS, CORE / 'std/tests/sync/Arena.lean', 'tooling/programs.py', 'tooling/Correspondence.lean', 'tooling/SurfacePrograms.lean',
-        'tooling/Linking.lean', 'tooling/NativeTransfers.lean', 'foreign_callback/Ownership.lean',
+        'tooling/Linking.lean', 'tooling/NativeTransfers.lean', 'integers/Rendered.lean', 'foreign_callback/Ownership.lean',
         'checked_optimizer/Elision.lean', (CORE / 'bench/concurrency/network-effects/replay.py', '--proof-only'),
     ]),
     'core-packages': (['packageCore', 'nativeC', 'surfaceCompiler', 'vive'], [

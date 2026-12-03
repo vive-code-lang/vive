@@ -25,17 +25,21 @@ theorem Ready.visit {store : σ → Store} (localStep : Preserves plan id cfg st
   induction ready generalizing tick task v with
   | active stack point => exact localStep (.active stack point) valid ran
   | done held => cases ran; exact Steady.move ⟨.done held,rfl⟩ valid
-  | fault => cases ran; exact Steady.move ⟨.fault,rfl⟩ valid
+  | fault unwind => cases ran; exact Steady.move ⟨.fault unwind,rfl⟩ valid
   | joining member stack family join left right il ir =>
     rw [Scheduler.visit.eq_def] at ran
     dsimp only at ran
     split at ran
     · cases ran
       simp only [selected]
-      exact Steady.move ⟨.fault,rfl⟩ valid
+      refine Steady.move ⟨.fault ?_,rfl⟩ valid
+      intro aware
+      exact ((join.ordinary aware).1 (left.faulted aware).1).elim
     · cases ran
       simp only [selected]
-      exact Steady.move ⟨.fault,rfl⟩ valid
+      refine Steady.move ⟨.fault ?_,rfl⟩ valid
+      intro aware
+      exact ((join.ordinary aware).2 (right.faulted aware).1).elim
     · obtain ⟨z,merge,point⟩ := join.rejoin left right family valid member
       rw [merge] at ran
       cases ran

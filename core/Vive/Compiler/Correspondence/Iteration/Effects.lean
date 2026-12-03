@@ -81,8 +81,8 @@ theorem test_index (step : Performs g decl policy s (.cmp .lt (.reg i) (.reg b))
     cases done
     exact ⟨x,y,left,right,rfl,rfl⟩
 
-theorem next_index (step : Performs g decl policy s (.bin .add i (.reg i) (.lit 1)) sample ok t)
-    (held : readArg s (.reg i) = .ok x) : t = s.set! i (some (.word (x+1))) := by
+theorem next_index (step : Performs g decl policy s (.bin .add i arg (.lit 1)) sample ok t)
+    (held : readArg s arg = .ok x) : t = s.set! i (some (.word (x+1))) := by
   cases step with
   | denied h => contradiction
   | scheduled event => cases event

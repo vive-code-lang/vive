@@ -83,7 +83,7 @@ private def parallel (s : Source) (input : Checked) (d : Proc) (line : Core.Line
   appendResolved d line right (b ++ ["->",ny,nn])
 
 private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.Source.Line) : Result Proc := do
-  let line : Core.Line := {location := line.location,content := line.content}
+  let line := Frontend.locatedLine d.origin line
   let line ← ByteFields.resolveLine s.byteFields (FieldProjection.recordReceiver d) line
   let (label,words) := Vive.Source.statement line.words
   let d := label.elim d fun n => {d with labels := (n,d.body.size) :: d.labels}
@@ -303,6 +303,12 @@ def operation (u : Surface.Operations.Unit) (path : String) : Result Vive.Source
     header := lines[0]!,body := lines.extract 1 (lines.size - 1),sourceName? := some u.name.text}
   return {d with procedure := some (← d.parseProcedure)}
 
+def Source.resolveCounts (s : Source) (counts : Array Surface.Frame.CountLoop) : Result (Array Surface.Frame.CountLoop) :=
+  counts.mapM fun loop => do
+    let some (offsets,payload) := loop.tables | return loop
+    let tables := ((← invocation s offsets).1,(← invocation s payload).1)
+    return {loop with tables := some tables}
+
 def readScript (s : Source) (input : Checked) (name origin : String) : Result Script := do
   if let some u := s.operation? then
     let d ← operation u origin
@@ -313,7 +319,8 @@ def readScript (s : Source) (input : Checked) (name origin : String) : Result Sc
   if s.slice?.any (·.original?.isNone) then return ← scriptFrom s input name origin #[] #[]
   let body ← observed s (← s.elaborate origin)
   let o := body.expressions
-  scriptFrom s input name origin body.locals body.lines o.calculations body.matchGuards o.reads o.predicates o.counts
+  scriptFrom s input name origin body.locals body.lines o.calculations body.matchGuards o.reads o.predicates
+    (← s.resolveCounts o.counts)
 
 def Script.next (s : Script) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
   match edge with

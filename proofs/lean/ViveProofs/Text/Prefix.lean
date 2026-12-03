@@ -60,24 +60,31 @@ private theorem take (s : String) (n : Nat) :
   rw [Suffix.taken (Suffix.start s), zero_add, Nat.zero_add]
   rfl
 
+/-- Comparing an aligned substring with a complete string tests the
+    equality of the characters in the substring. -/
+theorem Suffix.eq_window (h : Suffix s i (xs ++ rest)) (test : String) :
+    ((⟨s, ⟨i⟩, ⟨i + width xs⟩⟩ : Substring) == test.toSubstring) ↔ xs = test.toList := by
+  have fit : i + width xs ≤ s.utf8ByteSize := by rw [h.size, width_append]; omega
+  change (decide (i + width xs - i = width test.toList) &&
+    (decide (i + (i + width xs - i) ≤ s.utf8ByteSize) &&
+     decide (0 + (i + width xs - i) ≤ width test.toList) &&
+     String.substrEq.loop s test ⟨i⟩ ⟨0⟩ ⟨i + (i + width xs - i)⟩)) ↔ xs = test.toList
+  rw [Nat.add_sub_cancel_left]
+  by_cases same : width xs = width test.toList
+  · have other : width xs ≤ width test.toList := Nat.le_of_eq same
+    simp only [Bool.and_eq_true, decide_eq_true_eq, Nat.zero_add, eq_loop h (Suffix.start test) same]
+    exact ⟨fun a => a.2.2, fun a => ⟨same, ⟨fit, other⟩, a⟩⟩
+  · have ne : xs ≠ test.toList := fun e => same (congrArg width e)
+    simp only [Bool.and_eq_true, decide_eq_true_eq, same, ne, false_and]
+
 private theorem starts_take (s pre : String) :
     s.startsWith pre ↔ s.toList.take pre.length = pre.toList := by
-  let xs := s.toList.take pre.length
-  have h : Suffix s 0 (xs ++ s.toList.drop pre.length) := by
-    simpa only [xs, List.take_append_drop] using Suffix.start s
-  have fit : width xs ≤ s.utf8ByteSize := by rw [h.size, width_append]; omega
+  have h : Suffix s 0 (s.toList.take pre.length ++ s.toList.drop pre.length) := by
+    simpa using Suffix.start s
   rw [String.startsWith, take]
-  change (decide (width xs = width pre.toList) &&
-    (decide (0 + width xs ≤ s.utf8ByteSize) && decide (0 + width xs ≤ width pre.toList) &&
-     String.substrEq.loop s pre ⟨0⟩ ⟨0⟩ ⟨0 + width xs⟩)) ↔ xs = pre.toList
-  by_cases same : width xs = width pre.toList
-  · have other : width xs ≤ width pre.toList := Nat.le_of_eq same
-    have := eq_loop h (Suffix.start pre) same
-    simp only [Nat.zero_add] at this
-    simp only [Bool.and_eq_true, decide_eq_true_eq, Nat.zero_add, this]
-    exact ⟨fun a => a.2.2, fun a => ⟨same, ⟨fit, other⟩, a⟩⟩
-  · have ne : xs ≠ pre.toList := fun e => same (congrArg width e)
-    simp only [Bool.and_eq_true, decide_eq_true_eq, same, ne, false_and]
+  have test := h.eq_window pre
+  rw [Nat.zero_add] at test
+  exact test
 
 theorem startsWith_iff (s pre : String) : s.startsWith pre ↔ ∃ rest, s.toList = pre.toList ++ rest := by
   rw [starts_take]

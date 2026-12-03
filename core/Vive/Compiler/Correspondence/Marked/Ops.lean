@@ -9,6 +9,7 @@ comparisons have their own rules because they can consume source actions. -/
 def transfer (regs : Registers) : Op → Option (Bool × Registers)
   | .clear dst | .drop dst => some (true, regs.set! dst .vacant)
   | .set dst a => some (true, regs.set! dst (regs.read a))
+  | .bin op dst a b => some (true, regs.set! dst (.apply op (regs.read a) (regs.read b)))
   | .move src dst => some (true, (regs.set! src .vacant).set! dst regs[src]!)
   | .inject dst tag [src] =>
     some (true, (regs.set! src .vacant).set! dst (.alternative tag.toUInt64 regs[src]!))
@@ -74,6 +75,12 @@ theorem Agrees.transfer (agree : Agrees env regs slots) (step : transfer regs op
     obtain ⟨_, got, done⟩ := Result.bind_ok ran
     cases done
     exact ⟨rfl, (agree.clear src).put (agree.live got) dst⟩
+  case bin fn dst a b =>
+    cases step
+    obtain ⟨_, x, ran⟩ := Result.bind_ok ran
+    obtain ⟨_, y, result⟩ := Result.bind_ok ran
+    cases result
+    exact ⟨rfl, agree.put (Atom.binary_value (agree.read x) (agree.read y)) dst⟩
   case inject dst tag fields =>
     match fields with
     | [src] =>

@@ -145,7 +145,7 @@ theorem Journal.next {id : Nat} (h : Journal id marks g.2.2)
     Journal id (marks ++ (observe op x e).toList) v.2.2 :=
   advance h (records.next ran) valid
 
-private def live (x : Standard.Local) : List Nat := (x.2.2.getD none).toList
+def live (x : Standard.Local) : List Nat := (x.2.2.getD none).toList
 
 /-- IDs held anywhere in the linked machine, including a parked call frame
     and a returned child still waiting for its sibling at a join. -/
@@ -154,12 +154,12 @@ def handles : Machine Standard.Local Standard.Cut → List Nat
   | .calling _ _ _ _ frame child => handles child ++ live frame
   | .joining _ _ _ _ l r => handles l ++ handles r
 
-private def accounts (id : Nat) (d : Option Bool) (owners : List Nat) (g : Global) : Prop :=
+def accounts (id : Nat) (d : Option Bool) (owners : List Nat) (g : Global) : Prop :=
   if d = some true then owners ++ g.receipts.map Resource.Receipt.id = [id] else owners = []
 
 variable {id : Nat}
 
-private theorem local_accounts {x : Standard.Local}
+theorem local_accounts {x : Standard.Local}
     (fit : Frame.Rep (ProtocolLibrary.model id) g d t x.2.2) :
     accounts id d (live x) g := by
   unfold live
@@ -172,7 +172,7 @@ private theorem local_accounts {x : Standard.Local}
     | live p => obtain ⟨rfl,rfl,he,_⟩ := h; simp [accounts, he]
     | settled => obtain ⟨rfl,rfl,_,he,_⟩ := h; simp [accounts, he]
 
-private theorem merge_accounts
+theorem merge_accounts
     (cut : Frame.Family (ProtocolLibrary.model id) k d dl dr)
     (l : accounts id dl left g) (r : accounts id dr right g) :
     accounts id d (left ++ right) g := by

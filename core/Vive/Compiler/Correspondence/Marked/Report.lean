@@ -45,12 +45,13 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) : Value :=
   | .ok _ => ProofReport.proved
     ["Vive.Compiler.Correspondence.Marked.Body.Certificate.execution",
      "Vive.Compiler.Correspondence.Marked.Body.Evaluates.unique",
-     "Vive.Compiler.Correspondence.Marked.Body.Responds.disposition"]
+     "Vive.Compiler.Correspondence.Marked.Body.Responds.disposition",
+     "Vive.Compiler.Correspondence.Marked.Body.fits_exact"]
     ["Direct calls arise from the resolved source in lexical order, with the expected arguments. Their replies determine the branch and the value of each edited owner",
      "A propagation or explicit error starts cleanup with the owners remaining after operand evaluation and transfer",
      "Each remaining marked owner reaches its designated finalizer exactly once in reverse acquisition order. A refusing replace terminal supplies the next error",
      "Checked malformed payloads switch to trap cleanup. The public result matches the success value, carried error or trap of this source invocation"]
-    ["Resolved source annotations, helper names and declared provider contracts, including parameter modes and active scalar word shapes",
+    ["Resolved source annotations, selected helper names and declared provider contracts, including parameter modes and active word shapes. Results from selected helpers use their declared layout",
      "A completed ordinary serial Reference invocation with the declared arity. Helper bodies are observed through their actual calls and replies"]
 
 def claims (c : Expression.Source) (q : CheckedProc) : List (String × Value) :=

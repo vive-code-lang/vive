@@ -1,0 +1,128 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Header.Physical
+
+/-! VC-010. The trusted physical provider header names the ordinary
+    call frame and its C symbol or vtable member. The proof identifies
+    all mode and effect modifiers at parsing time. Target admission, ABI
+    layout and provider behavior are subsequent obligations. -/
+
+namespace ViveProofs.CoreSyntax.Header
+open Vive.Source
+open Vive.Core (ForeignMode NativeLeaf)
+
+def providerMode : ForeignMode → List String
+  | .localCall => ["nounwind"]
+  | .noescape => ["nounwind","noescape"]
+  | .threadSafe => ["threadsafe","nounwind"]
+  | .threadSafeNoescape => ["threadsafe","nounwind","noescape"]
+  | .transport => ["transfer","nounwind"]
+
+inductive ForeignHead (mode : ForeignMode) (name : String) (tail : List String) :
+    List String → NativeLeaf → Prop where
+  | external : ForeignHead mode name tail
+      (["foreign","trusted"] ++ providerMode mode ++ ["proc",name,"c",symbol] ++ tail) (.external symbol)
+  | indirect : ForeignHead mode name tail
+      (["foreign","trusted"] ++ providerMode mode ++ ["proc",name,"vtable",member] ++ tail) (.indirect member)
+
+def callbackWords : Option String → List String
+  | none => []
+  | some via => ["via",via]
+
+def effectWords : Option (Bool × String) → List String
+  | none => []
+  | some (false,spec) => ["effect",spec]
+  | some (true,spec) => ["nowait",spec]
+
+/-- Grammar of a raw, unexpanded provider declaration. -/
+inductive Foreign (words : List String) : ForeignBinding → Prop where
+  | provider (head : ForeignHead mode name (callbackWords callback ++ effectWords effect ++ body) words target)
+      (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩, target, mode, callback, effect⟩
+
+open ForeignBinding (readMode readTarget readCallback readEffect)
+
+private theorem prefix_mode (h : readMode d = .ok (mode,ws)) :
+    d.words = ["foreign","trusted"] ++ providerMode mode ++ ws := by
+  unfold readMode at h
+  split at h <;> cases h <;> assumption
+
+private theorem ForeignHead.of_parse (h : readMode d = .ok (mode,"proc" :: name :: abi :: sym :: tail))
+    (target_ : readTarget d.header abi sym = .ok target) : ForeignHead mode name tail d.words target := by
+  rw [prefix_mode h]
+  unfold readTarget at target_
+  split at target_ <;> cases target_
+  · simpa [List.append_assoc] using
+      (ForeignHead.external (mode := mode) (name := name) (tail := tail) (symbol := sym))
+  · simpa [List.append_assoc] using
+      (ForeignHead.indirect (mode := mode) (name := name) (tail := tail) (member := sym))
+
+private theorem ForeignHead.read (h : ForeignHead mode name tail d.words target) :
+    ∃ abi symbol, readMode d = .ok (mode, "proc" :: name :: abi :: symbol :: tail) ∧
+      readTarget d.header abi symbol = .ok target := by
+  generalize src : d.words = words at h
+  cases h with
+  | @external symbol =>
+    refine ⟨"c",symbol,?_,rfl⟩
+    unfold readMode
+    rw [src]
+    cases mode <;> rfl
+  | @indirect member =>
+    refine ⟨"vtable",member,?_,rfl⟩
+    unfold readMode
+    rw [src]
+    cases mode <;> rfl
+
+private theorem callback_split (ws : List String) :
+    callbackWords (readCallback ws).1 ++ (readCallback ws).2 = ws := by
+  unfold readCallback
+  split <;> rfl
+
+private theorem effect_split (ws : List String) :
+    effectWords (readEffect ws).1 ++ (readEffect ws).2 = ws := by
+  unfold readEffect
+  split <;> rfl
+
+private theorem from_binding (raw : d.procedure = none) (read : Declaration.foreignBinding d = .ok b) :
+    Foreign d.words b := by
+  unfold Declaration.foreignBinding at read
+  rw [bind_iff] at read
+  obtain ⟨⟨mode,words⟩,mode_,rest⟩ := read
+  dsimp only at rest
+  split at rest
+  · rename_i name abi symbol sig
+    rw [bind_iff] at rest
+    obtain ⟨target,abi_,parsed⟩ := rest
+    have head := ForeignHead.of_parse mode_ abi_
+    rw [raw] at parsed
+    simp only [bind_iff,pure,Except.pure,Except.ok.injEq] at parsed
+    obtain ⟨frame,read,_,rfl,rfl⟩ := parsed
+    have result : Signature.parse (readEffect (readCallback sig).2).2 = .ok frame := by
+      cases e : Signature.parse (readEffect (readCallback sig).2).2 <;> simp_all [Except.mapError]
+    apply Foreign.provider _ (signature_iff.mp result)
+    simpa [List.append_assoc,effect_split,callback_split] using head
+  · contradiction
+
+private theorem callback_read (cb : Option String) (eff : Option (Bool × String)) (frame : Frame body s) :
+    readCallback (callbackWords cb ++ effectWords eff ++ body) = (cb,effectWords eff ++ body) := by
+  cases cb with
+  | some cb => rfl
+  | none =>
+    cases eff with
+    | none => cases frame; rfl
+    | some eff => obtain ⟨flag,spec⟩ := eff; cases flag <;> rfl
+
+private theorem effect_read (eff : Option (Bool × String)) (frame : Frame body s) :
+    readEffect (effectWords eff ++ body) = (eff,body) := by
+  cases eff with
+  | none => cases frame; rfl
+  | some eff => obtain ⟨flag,spec⟩ := eff; cases flag <;> rfl
+
+theorem foreignBinding_iff (raw : d.procedure = none) : Declaration.foreignBinding d = .ok b ↔ Foreign d.words b := by
+  refine ⟨from_binding raw,?_⟩
+  intro parsed
+  cases parsed with
+  | provider head frame =>
+    obtain ⟨abi,sym,mode,target⟩ := head.read
+    simp only [Declaration.foreignBinding,mode,bind,Except.bind,target,raw,
+      callback_read _ _ frame,effect_read _ frame,frame.read,Except.mapError,pure,Except.pure]
+
+end ViveProofs.CoreSyntax.Header

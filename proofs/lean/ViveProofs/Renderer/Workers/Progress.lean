@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Workers.Ready
+import ViveProofs.Renderer.Words.Progress
 
 /-! Each reached scalar block can take its next step when the compiler's
     definite slots are present. Both branches maintain availability. -/
@@ -35,17 +36,17 @@ private theorem copy_supplies (op : Copy i src dst mv) (post : Supplied held slo
   | duplicate => exact post.write inside
   | move => exact post.move inside
 
-private theorem reads_integer (check : Typing.Reads g held (.scalar dst (.integer op x y)))
+private theorem reads_integer (types : ScalarC.Workers.Types w op dst x y) (check : Typing.Reads g held (.scalar dst (.integer op x y)))
     (supplied : Supplied held slots) (live : Aligned w addr store slots) :
     ∃ a b, readInteger slots x = .ok a ∧ readInteger slots y = .ok b := by
-  obtain ⟨a,left⟩ := live.readableArg x (by
+  obtain ⟨a,left⟩ := live.readableArg types.2.2.2.1 (by
     rintro i rfl
     apply supplied
     apply check.1
     cases y with
     | lit _ => exact .head _
     | reg _ => exact .tail _ (.head _))
-  obtain ⟨b,right⟩ := live.readableArg y (by
+  obtain ⟨b,right⟩ := live.readableArg types.2.2.2.2 (by
     rintro i rfl
     apply supplied
     apply check.1
@@ -62,27 +63,19 @@ private theorem refuses_integer (plan : Integer.checkedPlan? op = some p) :
   obtain ⟨f,vacancy⟩ := ctx
   cases vacancy <;> change (op.fn.checked && true) = true <;> rw [checked] <;> rfl
 
-def Prepared (graph : Checked) (root : String) (notes : Typing.Notes) : Next → Prop
-  | .next f .. => Ready graph root notes f.proc f.pc f.slots
-  | .stop .. => True
-
-abbrev Progress (graph : Checked) (root : String) (notes : Typing.Notes)
-    (policy : RunPolicy) (q : CheckedProc) (pc : Nat) (slots : Slots) (m : Memory) :=
-  ∃ out, advance graph policy ⟨q,pc,slots⟩ [] m = .ok out ∧ Prepared graph root notes out
-
 private theorem integer_progress (typed : Typing.WellTyped graph root notes)
     (ready : Ready graph root notes q pc slots) (live : Aligned w addr store slots)
     (hit : q.code[pc]? = some (.step (.scalar dst (.integer op x y)) yes no))
-    (plan : Integer.checkedPlan? op = some p) (inside : dst < slots.size) :
+    (plan : Integer.checkedPlan? op = some p) (types : ScalarC.Workers.Types w op dst x y) :
     Progress graph root notes policy q pc slots m := by
-  obtain ⟨a,b,readX,readY⟩ := reads_integer (ready.reads typed hit) ready.supplied live
+  obtain ⟨a,b,readX,readY⟩ := reads_integer types (ready.reads typed hit) ready.supplied live
   cases ev : op.eval a b with
   | none =>
     refine ⟨.next ⟨q,no,slots⟩ [] m,?_,ready.next typed hit (.refusal (refuses_integer plan)) ready.supplied⟩
     simp [advance,hit,runOp,scalarResult,readX,readY,ev,bind,Except.bind,pure,Except.pure]
   | some n =>
     refine ⟨.next ⟨q,yes,slots.set! dst (some (integerValue op.dst n))⟩ [] m,?_,
-      ready.next typed hit .success (integer_supplies ready.supplied inside)⟩
+      ready.next typed hit .success (integer_supplies ready.supplied (live.boundOfType types.2.2.1))⟩
     simp [advance,hit,runOp,scalarResult,readX,readY,ev,bind,Except.bind,pure,Except.pure]
 
 theorem progress (cert : ScalarC.Workers.Certificate q w) (atPC : pc ∈ cert.pcs)
@@ -90,6 +83,7 @@ theorem progress (cert : ScalarC.Workers.Certificate q w) (atPC : pc ∈ cert.pc
     (live : Aligned w addr store slots) : Progress graph root notes policy q pc slots m := by
   obtain ⟨_,_,hit,_,rule⟩ := cert.sites pc atPC
   cases rule with
+  | word h => exact Words.progress typed ready live hit h
   | @ret ok =>
     exact ⟨.stop (.returned ok slots) m,by simp [advance,hit,pure,Except.pure],True.intro⟩
   | @jump k _ =>
@@ -99,7 +93,7 @@ theorem progress (cert : ScalarC.Workers.Certificate q w) (atPC : pc ∈ cert.pc
     exact ⟨.next ⟨q,_,slots.set! dst none⟩ [] m,
       by simp [advance,hit,runOp,bind,Except.bind,pure,Except.pure],ready.next typed hit .success ready.supplied.clear⟩
   | integer ty c _ _ =>
-    exact integer_progress typed ready live hit c.selected (live.boundOfType ty.2.2.1)
+    exact integer_progress typed ready live hit c.selected ty
   | @table i v yes no t var ty _ _ _ =>
     have read := ready.reads typed hit
     have need := (read.2.1 (.update,i) (.head _)).1.1

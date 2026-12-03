@@ -112,6 +112,31 @@ private def annotate (ty : Option Token) : Discover old (Option Var) := do
   if let some t := ty then return some (← cell (some ((← get).types.annotation t.text)))
   return none
 
+namespace PrivateInputs
+
+abbrev Scope := Unification.Forest × Std.HashMap String Var
+
+@[inline] def declare (typeAt : Nat → Option Ty) (state : Scope) (name : Token × Nat) : Scope :=
+  if name.1.text == "_" then state else
+    (state.1.push (typeAt name.2), state.2.insert name.1.text state.1.nodes.size)
+
+/-- An unresolved field still introduces a lexical name. Its fresh cell
+    keeps uses in the arm independent of an outer binding until rescan. -/
+@[specialize] def bindFields (names : Array Token) (typeAt : Nat → Option Ty) (state : Scope) : Scope :=
+  names.zipIdx.foldl (declare typeAt) state
+
+end PrivateInputs
+
+private def fields (names : Array Token) (typeAt : Nat → Option Ty) : Discover old Unit :=
+  modify fun q =>
+    let (forest, locals) := PrivateInputs.bindFields names typeAt (q.forest, q.locals)
+    {q with forest, locals}
+
+private def pattern (ty : Option Ty) (tag : Token) (names : Array Token) : Discover old Unit := do
+  let env := (← get).types
+  let payloads := (ty.bind fun t => (env.alternatives t).find? (fun arm => arm.1 == tag.text)).map (·.2)
+  fields names fun i => payloads.bind (·[i]?)
+
 private def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Discover old Var := do
   match expr with
   | .name t =>
@@ -180,14 +205,8 @@ private def probe (expr : Expr) (expected : Option Var := none) (deferTag := fal
     let result ← attach (← cell) expected
     let visible := (← get).locals
     for _mem : row in arms do
-      let tag := row.1; let names := row.2.1
       modify fun q => {q with locals := visible}
-      if let some ty := ty then
-        if let some (_,fields) := ((← get).types.alternatives ty).find? (·.1 == tag.text) then
-          for (name,field) in names.zip fields do
-            if name.text != "_" then
-              let v ← cell (some field)
-              modify fun q => {q with locals := q.locals.insert name.text v}
+      pattern ty row.1 row.2.1
       discard <| probe row.2.2.2 (some result)
     modify fun q => {q with locals := visible}
     return result
@@ -202,13 +221,6 @@ private def scope (action : Discover old Unit) : Discover old Unit := do
   let vars := (← get).locals
   action
   modify fun q => {q with locals := vars}
-
-private def pattern (ty : Option Ty) (tag : Token) (names : Array Token) : Discover old Unit := do
-  let env := (← get).types
-  let fields := (ty.bind fun t => (env.alternatives t).find? (fun t => t.1 == tag.text)).map (·.2)
-  for (t,i) in names.zipIdx do
-    let v ← cell (fields.bind (·[i]?))
-    if t.text != "_" then modify fun q => {q with locals := q.locals.insert t.text v}
 
 private def scan (stmts : Array Stmt) (out : Var) : Discover old Unit := do
   for _mem : stmt in stmts do
@@ -242,10 +254,8 @@ private def scan (stmts : Array Stmt) (out : Var) : Discover old Unit := do
       scope (scan no out); pattern (← observe v) t ns
     | .unpack _ names e =>
       let v ← probe e
-      let fields := (← observe v).map (← get).types.fields |>.getD #[]
-      for (n,(_,f)) in names.zip fields do
-        let v ← cell (some f)
-        if n.text != "_" then modify fun q => {q with locals := q.locals.insert n.text v}
+      let members := (← observe v).map (← get).types.fields |>.getD #[]
+      fields names fun i => members[i]?.map (·.2)
     | .store _ i val => discard <| probe i; discard <| probe val
     | .assignField _ _ e => discard <| probe e
     | .taskScope _ body => scope (scan body out)

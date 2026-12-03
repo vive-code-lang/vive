@@ -59,6 +59,34 @@ inductive Scan (mixed : Bool) (path : String) : Site → List Char → Except St
   | reject (miss : Missing ((select mixed c cs).form mixed c) (c :: cs)) :
       Scan mixed path site (c :: cs) (failAt path site "S_SYNTAX" ((select mixed c cs).message c))
 
+/-- A known maximal prefix determines the first step of a scan. -/
+theorem Scan.consume_iff (best : Longest ((select mixed c cs).form mixed c) (c :: cs) piece rest)
+    (live : piece ≠ []) :
+    Scan mixed path site (c :: cs) result ↔
+      ∃ after, Scan mixed path (advance site piece) rest after ∧
+        result = after.map ((select mixed c cs).keep site piece ++ ·) := by
+  constructor
+  · intro run
+    cases run with
+    | reject miss => exact (best.exists miss).elim
+    | consume choice _ tail =>
+      obtain ⟨rfl, rfl⟩ := best.unique choice
+      exact ⟨_, tail, rfl⟩
+  · rintro ⟨_, tail, rfl⟩
+    exact .consume best live tail
+
+theorem Scan.quoted_iff (q : Quote c) (body : ThroughQuote c cs) :
+    Scan true path site ((c :: cs) ++ rest) result ↔
+      ∃ after, Scan true path (advance site (c :: cs)) rest after ∧
+        result = after.map (site.token (String.mk (c :: cs)) :: ·) := by
+  have kind : select true c (cs ++ rest) = .quoted := by
+    rcases q with rfl | rfl <;> simp [select, Quote]
+  have best : Longest ((select true c (cs ++ rest)).form true c) (c :: (cs ++ rest)) (c :: cs) rest := by
+    rw [kind]
+    exact Lexeme.quoted_longest q body rest
+  rw [List.cons_append, Scan.consume_iff best (by simp), kind]
+  rfl
+
 /-- The vocabulary and maximality rule uniquely determine the token array
     or located diagnostic. -/
 theorem Scan.unique (h : Scan mode path site cs result) (g : Scan mode path site cs other) : result = other := by

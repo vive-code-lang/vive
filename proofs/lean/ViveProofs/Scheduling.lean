@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Surface.Frontend
+import ViveProofs.Scheduling.Fault
 import Vive.Compiler.Correspondence.Scheduling
 
 /-!
@@ -74,7 +75,8 @@ theorem Agreement.callable (agrees : Agreement source graph a b)
 /-- Under either pace the two graphs permit exactly the same finite
     interleavings of worker actions. An event identifies the tick, path
     through nested joins, operation, and all resulting tree and host
-    data. A failed visit keeps its preceding trace. -/
+    data. A failed visit keeps its preceding trace. The graphs also
+    agree on the existence of an infinite sequence of live visits. -/
 structure Interleavings (source graph : Checked) (a b : CheckedProc) : Prop where
   stock : ∀ args banks cfg policy w,
     Scheduling.Equivalent (Scheduling.stockTrace source a args banks cfg policy w)
@@ -82,6 +84,30 @@ structure Interleavings (source graph : Checked) (a b : CheckedProc) : Prop wher
   hosted : ∀ {σ : Type} driver allow args banks cfg policy w (s : σ),
     Scheduling.Equivalent (Scheduling.hostedTrace (byLeaf driver) source a args banks cfg policy allow (w,s))
       (Scheduling.hostedTrace (byLeaf driver) graph b args banks cfg policy allow (w,s))
+  stockInfinite : ∀ args banks cfg policy w,
+    Scheduling.Diverges (Scheduling.stock source cfg policy) (Execution.start a args banks,w) ↔
+      Scheduling.Diverges (Scheduling.stock graph cfg policy) (Execution.start b args banks,w)
+  hostedInfinite : ∀ {σ : Type} driver allow args banks cfg policy w (s : σ),
+    Scheduling.Diverges (Scheduling.driven (byLeaf driver) source cfg policy (admit allow))
+      (Execution.start a args banks,(w,s)) ↔
+    Scheduling.Diverges (Scheduling.driven (byLeaf driver) graph cfg policy (admit allow))
+      (Execution.start b args banks,(w,s))
+
+theorem Interleavings.total (h : Interleavings source graph a b) :
+    Scheduling.Total (Scheduling.stock source cfg policy) post (Execution.start a args banks) w ↔
+      Scheduling.Total (Scheduling.stock graph cfg policy) post (Execution.start b args banks) w :=
+  Scheduling.total_equivalent (h.stock args banks cfg policy w) (h.stockInfinite args banks cfg policy w)
+
+/-- A contract on the terminal values, held grants, banks, world and
+    provider state holds under every schedule of the selected entry
+    exactly when it holds under every schedule of its interpretation. -/
+theorem Interleavings.hostedTotal (h : Interleavings source graph a b) :
+    Scheduling.Total (Scheduling.driven (byLeaf driver) source cfg policy (admit allow))
+      post (Execution.start a args banks) (w,s) ↔
+    Scheduling.Total (Scheduling.driven (byLeaf driver) graph cfg policy (admit allow))
+      post (Execution.start b args banks) (w,s) :=
+  Scheduling.total_equivalent (h.hosted driver allow args banks cfg policy w s)
+    (h.hostedInfinite driver allow args banks cfg policy w s)
 
 /-- At the action pace, each original tick gives a finite sequence of
     the same tick in the other schedule. Only jumps are absorbed. A
@@ -94,6 +120,8 @@ theorem interleavings (s : Surface.Selected input src catalog root) (ran : (chec
   | ok cert =>
     obtain ⟨a,b,left,right,_⟩ := cert.lookup root cert.entry
     exact ⟨a,b,left,right,fun _ _ _ _ _ => Scheduling.stock_equivalent cert left right,
-      fun driver _ _ _ _ _ _ _ => Scheduling.hosted_equivalent cert left right (Scheduling.Replies.byLeaf cert driver)⟩
+      fun driver _ _ _ _ _ _ _ => Scheduling.hosted_equivalent cert left right (Scheduling.Replies.byLeaf cert driver),
+      fun _ _ _ _ _ => Scheduling.stock_diverges cert left right,
+      fun driver _ _ _ _ _ _ _ => Scheduling.hosted_diverges cert left right (Scheduling.Replies.byLeaf cert driver)⟩
 
 end ViveProofs.Scheduling
