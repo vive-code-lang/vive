@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Renderer.Views
+import ViveProofs.Optimization.BitDemand
 import ViveProofs.Supplied
 
 open ViveProofs.Renderer.Views Vive.Compiler.Rendered Vive.Core
@@ -120,3 +121,16 @@ run_cmd
 
   let pairs ← Vive.Compiler.load "../../core/spec/examples/storage-u48.vive"
   discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) pairs "swap_field")
+
+  -- The helper returns only bits 12..19 to the first caller. The
+  -- other caller has an exit that exposes the entire decoded word.
+  let masks ← Vive.Compiler.load "../../core/tests/integration/checked_optimizer/accesses.vive"
+  for name in ["header_through_calls","header_full_exit"] do
+    let (reachable,_) ← IO.ofExcept (masks.reachableNamed name)
+    let prepared ← IO.ofExcept ((request false).prepare reachable name)
+    unless (ViveProofs.Optimization.BitDemand.inspect? prepared.lowering name).isSome do
+      throwError "unproved physical reads for {name}"
+    if name == "header_full_exit" then
+      let cut : BitDemand.Flow.Reads := fun _ _ l => (BitDemand.window? l 0xff000).getD (.full l)
+      if (BitDemand.Flow.audit prepared.lowering.graph name cut).isSome then
+        throwError "accepted a shortened field whose full value is returned"
