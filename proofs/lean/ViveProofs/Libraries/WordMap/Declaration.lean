@@ -20,20 +20,12 @@ def domains (e : Entry s root) : Prop :=
 instance (e : Entry s root) : Decidable (domains e) := by unfold domains; infer_instance
 
 
-structure Implementation (s : Supplied.Snapshot) (root : String) (spec : Contract)
-    (proof : Checked → CheckedProc → Type) where
-  entry : Entry s root
-  nominal : domains entry
-  public_ : spec.matches entry
-  worker : proof entry.graph entry.proc
+abbrev Implementation (s : Supplied.Snapshot) (root : String) (spec : Contract)
+    (proof : Checked → CheckedProc → Type) := Bound s root spec domains proof
 
 def implement (t : Supplied.Translation s root) (name : String) (spec : Contract)
     {proof : Checked → CheckedProc → Type} (check : (p : Checked) → (q : CheckedProc) → Option (proof p q)) :
-    Result (Implementation s root spec proof) := do
-  let e ← Entry.ofSelection t
-  if h : domains e ∧ spec.matches e then
-    let some w := check e.graph e.proc | throw s!"'{root}' does not implement std.hashmap.{name}"
-    return ⟨e,h.1,h.2,w⟩
-  else throw s!"'{root}' has a different declaration from std.hashmap.{name}"
+    Result (Implementation s root spec proof) :=
+  bindContract t ("std.hashmap." ++ name) spec domains check
 
 end ViveProofs.Libraries.WordMap

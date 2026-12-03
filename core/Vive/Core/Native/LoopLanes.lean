@@ -18,11 +18,24 @@ private def partialBits (plan : Plan p) (r : Reduction) (fitted : Bool) :=
     let bits := storageBits (cap * plan.groupWidth)
     if fitted then max 32 bits else bits
 
+/-- A full prefix equal to the literal limit starts at zero. Shifting each
+    one-bit contribution by its cursor gives disjoint bits, so ADD and XOR
+    share the packed partial (Combine.disjoint_pack). -/
+def maskReduction? (plan : Plan p) : Option (Nat × Value) := do
+  guard plan.fittedReduction
+  let .lit width := plan.limit | none
+  guard ([8,16,32,64].contains width.toNat)
+  let [r] := plan.reductions.toList | none
+  let .term k := r.value | none
+  let .binary .shl flag (.input cursor) ← plan.body.terms[k]? | none
+  guard (cursor == plan.counter && plan.wordCap flag ≤ 1)
+  return (width.toNat, flag)
+
 /-- Run a fitted or staged group and publish the last lap's register values.
     The caller advances the cursors once the group has committed. -/
-private def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
-    (count : String) : Array String := Id.run do
-  let place := e.place
+def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
+    (count : String) (mask : Option (Nat × Value) := none)
+    (place : Nat → String := e.place) : Array String := Id.run do
   let arg := e.arg
   let mut lines := #[]
   let compact := plan.compactionWidth?
@@ -30,6 +43,7 @@ private def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Val
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
   let exprs : Syntax := {
+    zeros := C.countZeros,
     word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") e.layout.namePrefix, compare := C.compare,
     choose := fun c x y => s!"{c} ? {x} : {y}",
     narrow := fun width x => s!"(uint{width}_t)({x})",
@@ -52,7 +66,10 @@ private def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Val
   let validating := !total && !plan.body.tests.isEmpty
   if validating then lines := lines.push "      uint8_t lane_ok = 1;"
   for (i,_) in writes do lines := lines ++ #[s!"      uint64_t last{i} = 0;"]
-  for r in plan.reductions do lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
+  for r in plan.reductions do
+    if let some (bits,_) := mask then
+      lines := lines.push s!"      uint8_t flags[{bits}];"
+    else lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
   if fitted && plan.stridedMapCandidate then
     lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)", "#endif"]
   match period? with
@@ -87,7 +104,9 @@ private def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Val
       lines := lines ++ #[s!"        const uint64_t value = {out};"] ++ (writeElement span.layout dst).toArray
       if fields.size > 1 then lines := lines.push "        }"
   for r in plan.reductions do
-    lines := lines ++ #[s!"        part{r.slot} = {C.binary r.op.binary (s!"part{r.slot}") (exprs.value plan r.value)};"]
+    if let some (_,flag) := mask then
+      lines := lines.push s!"        flags[lane] = {exprs.value plan flag};"
+    else lines := lines ++ #[s!"        part{r.slot} = {C.binary r.op.binary (s!"part{r.slot}") (exprs.value plan r.value)};"]
   for (i,v) in writes do lines := lines ++ #[s!"        last{i} = {exprs.value plan v};"]
   lines := lines ++ #["      }"]
   if validating then lines := lines.push "      if (!lane_ok) break;"
@@ -102,6 +121,9 @@ private def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Val
       lines := lines.push "      }"
   for (i,_) in writes do lines := lines ++ #[s!"      {place i} = last{i};"]
   for r in plan.reductions do
+    if let some (bits,_) := mask then
+      lines := lines ++ #[s!"      uint{bits}_t part{r.slot};",
+        s!"      VV_PACK_FLAGS({bits}, flags, part{r.slot});"]
     lines := lines ++ #[s!"      {place r.slot} = {C.binary r.op.binary (arg (.reg r.slot)) (s!"part{r.slot}")};"]
   return lines
 
@@ -130,7 +152,8 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let period? := plan.samplePeriod?
   if let some period := period? then
     lines := lines.push s!"  lane_count -= lane_count % {period};"
-  let limit := if fitted then (plan.reductions.toList.filterMap fun r =>
+  let mask := maskReduction? plan
+  let limit := if fitted && mask.isNone then (plan.reductions.toList.filterMap fun r =>
       r.lapLimit? plan (partialBits plan r true)).min? else none
   let count := if limit.isSome then "lane_batch" else if fitted then "lane_count" else toString groupWidth
   if let some cap := limit then
@@ -140,13 +163,17 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     let separate := if plan.stridedMapCandidate then
       plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
       else []
-    let guards := String.intercalate " && " ("lane_count" :: separate)
+    let controls := if plan.body.ambientBinary then ["vv_ieee_ambient_lanes()"] else []
+    let active := match mask with
+      | some (bits,_) => s!"lane_count == {bits}"
+      | none => "lane_count"
+    let guards := String.intercalate " && " ([active] ++ controls ++ separate)
     lines := lines.push (s!"  if ({guards})" ++ " {")
   else
     let separate := plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
     let guard := String.intercalate " && " (s!"lane_count >= {groupWidth}" :: separate)
     lines := lines ++ #["  if (" ++ guard ++ ") {", s!"    while (lane_count >= {groupWidth})" ++ " {"]
-  lines := lines ++ group e plan writes count
+  lines := lines ++ group e plan writes count mask
   for i in plan.cursors do lines := lines.push s!"      {place i} += {count};"
   if limit.isSome then lines := lines.push "      lane_count -= lane_batch;"
   else unless fitted do lines := lines ++ #[s!"      lane_count -= {groupWidth};", "    }"]
@@ -160,8 +187,10 @@ def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) : String := Id.run 
   let start := e.place plan.counter
   let stop := e.arg plan.limit
   let minimum := max minimum (plan.compactionWidth?.getD 0)
-  let guardLength := fun (body : String) => if minimum ≤ 1 then body else
-    s!"if ({start} < {stop} && {stop} - {start} >= UINT64_C({minimum})) " ++ "{" ++ "\n" ++ body ++ "\n}"
+  let tests := if minimum ≤ 1 then [] else [s!"{start} < {stop} && {stop} - {start} >= UINT64_C({minimum})"]
+  let tests := tests ++ plan.cGatherTests e.place e.arg
+  let guardLength := fun (body : String) => if tests.isEmpty then body else
+    "if (" ++ String.intercalate " && " tests ++ ") " ++ "{" ++ "\n" ++ body ++ "\n}"
   return guardLength <| if plan.hasFloat then
     let replay := fun () => group e plan writes "VV_IEEE_LANES"
     match PackedLanes.render? plan writes e.place e.arg e.admittedByteLoans replay with

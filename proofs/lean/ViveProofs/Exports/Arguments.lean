@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Exports.Preflight
-import ViveProofs.Renderer.Workers.Parameters
+import ViveProofs.Renderer.Groups.Unit
 
 /-! Bind the ordered incoming C scalars to the integer slots of the
     selected Core procedure. The output and private locals start vacant. -/

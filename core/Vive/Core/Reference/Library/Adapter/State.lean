@@ -12,6 +12,7 @@ structure Env (W V : Type) where
   policy : RunPolicy
   memory : Nat → Memory
   units : Nat := 0
+  saved : Slots := #[]
 
 inductive Number (W : Type) where
   | lit (n : UInt64)
@@ -22,6 +23,7 @@ inductive Symbol (W V : Type) where
   | vacant
   | word (n : Number W)
   | object (name : V)
+  | saved (slot : Nat)
   deriving DecidableEq, Inhabited, Repr
 
 abbrev Template (W V : Type) := Array (Symbol W V)
@@ -36,6 +38,7 @@ def Env.value (e : Env W V) : Symbol W V → Option Value
   | .vacant => none
   | .word n => word (e.number n)
   | .object v => some (e.object v)
+  | .saved i => e.saved[i]!
 
 def Env.slots (e : Env W V) (s : Template W V) : Slots := s.map e.value
 
@@ -113,20 +116,24 @@ theorem Env.clear (e : Env W V) (s : Template W V) (args : List Nat) :
 def Template.restore (s : Template W V) (args : List Nat) (out : Template W V) :=
   args.zipIdx.foldl (fun ss (i,j) => ss.set! i out[j]!) (s.clear args)
 
-theorem Env.restore (e : Env W V) (s out : Template W V) (args : List Nat) (enough : args.length ≤ out.size)
-    (values : Prefix (e.slots out) returned) :
+theorem Env.restore_slots (e : Env W V) (s out : Template W V) (args : List Nat)
+    (values : ∀ k < args.length, returned[k]! = (e.slots out)[k]!) :
     e.slots (s.restore args out) = restoreArgs (moveArgs (e.slots s) args) args returned := by
-  have slots (ss : Template W V) (is : List Nat) (k : Nat) (h : k + is.length ≤ out.size) :
+  have slots (ss : Template W V) (is : List Nat) (k : Nat) (h : k + is.length ≤ args.length) :
       e.slots ((is.zipIdx k).foldl (fun t (i,j) => t.set! i out[j]!) ss) =
         (is.zipIdx k).foldl (fun t (i,j) => t.set! i returned[j]!) (e.slots ss) := by
     induction is generalizing ss k with
     | nil => rfl
     | cons i is ih =>
-      have bound : k < (e.slots out).size := by simp [Env.slots]; simp at h; omega
       simp only [List.zipIdx_cons,List.foldl_cons]
-      rw [ih _ _ (by simp at h; omega),put,values.read k bound,Env.read]
-  rw [Template.restore,slots _ args 0 (by simpa using enough),clear]
+      rw [ih _ _ (by simp at h; omega),put,values k (by simp at h; omega),Env.read]
+  rw [Template.restore,slots _ args 0 (by simp),clear]
   rfl
+
+theorem Env.restore (e : Env W V) (s out : Template W V) (args : List Nat) (enough : args.length ≤ out.size)
+    (values : Prefix (e.slots out) returned) :
+    e.slots (s.restore args out) = restoreArgs (moveArgs (e.slots s) args) args returned := by
+  exact e.restore_slots s out args (fun k h => values.read k (by simp [Env.slots]; omega))
 
 theorem Env.truncate (e : Env W V) {s t : Template W V} (h : t.toList.take s.size = s.toList)
     (values : Prefix (e.slots t) returned) : Prefix (e.slots s) returned := by

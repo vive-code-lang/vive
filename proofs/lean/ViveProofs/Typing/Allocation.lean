@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
 import Vive.Core.Check.Refusals
+import Vive.Core.Typing.Frame
 
 /-! Admission checks a resolved instruction sequence and stores a graph
     whose operands have been allocated through SSA. The allocation can
@@ -46,14 +47,35 @@ theorem Allocates.key (h : Allocates before after) (key : Key op) {pc : Nat}
   obtain ⟨r, same⟩ := h pc
   simpa [source, ReadMap.instruction, key_eq r key] using same
 
+/-- The immediate source and field projection of a loan are preserved
+    by every SSA read renaming. -/
+theorem loanSource_eq (r : ReadMap) (op : Op) :
+    Vive.Core.Typing.loanSource (r.operation op) = Vive.Core.Typing.loanSource op := by
+  cases op <;> try rfl
+  case destination o | object o | host o | protocol o | bank o | caseOf _ _ _ o => cases o <;> rfl
+
+/-- The allocated instruction retains the address of the backing slot.
+    This also applies to a loan into an inline copy of an array. -/
+theorem Allocates.loan {pc : Nat} (h : Allocates before after) (atPC : before[pc]? = some (.step op y n)) :
+    ∃ mapped, after[pc]? = some (.step mapped y n) ∧
+      Vive.Core.Typing.loanSource mapped = Vive.Core.Typing.loanSource op := by
+  obtain ⟨r,eq⟩ := h pc
+  exact ⟨r.operation op,by simpa [atPC,ReadMap.instruction] using eq,loanSource_eq _ _⟩
+
+theorem build_loan {pc : Nat} (d : Proc) (code : Array Instr) (calls : SSA.Signatures)
+    (retained : String → List Nat) (atPC : code[pc]? = some (.step op y n)) :
+    ∃ mapped, (SSA.build d code calls retained).frame[pc]? = some (.step mapped y n) ∧
+      Vive.Core.Typing.loanSource mapped = Vive.Core.Typing.loanSource op :=
+  (built d code calls retained).loan atPC
+
 theorem canTakeFailure_eq (r : ReadMap) (op : Op) :
     (r.operation op).canTakeFailure = op.canTakeFailure := by
   cases op <;> try rfl
   case destination op | object op | host op | protocol op | bank op => cases op <;> rfl
   case scalar _ expr =>
     cases expr <;> try rfl
-    rename_i precision _
-    cases precision <;> rfl
+    case octetOfWord a => cases a <;> rfl
+    case fromBits precision a => cases precision <;> cases a <;> rfl
   case divmod _ _ _ divisor | compactOpen _ _ divisor => cases divisor <;> rfl
 
 theorem map_call (r : ReadMap) :
@@ -91,7 +113,7 @@ theorem Allocates.step (d : Proc) (h : Allocates before after) {pc : Nat}
   obtain ⟨r, eq⟩ := h pc
   exact ⟨r.operation op, by simpa [atPC, ReadMap.instruction] using eq, mayRefuse_eq _ _ _⟩
 
-private theorem Allocates.any_eq (h : Allocates before after) (test : Instr → Bool)
+theorem Allocates.any_eq (h : Allocates before after) (test : Instr → Bool)
     (preserved : ∀ (r : ReadMap) ins, test (r.instruction ins) = test ins) :
     after.any test = before.any test := by
   have same (pc) (a : pc < after.size) (b : pc < before.size) : test after[pc] = test before[pc] := by

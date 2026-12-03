@@ -11,12 +11,14 @@ CORE = HERE.parents[2]
 def main():
     with tempfile.TemporaryDirectory() as work:
         work = Path(work)
-        sources = []
+        sources = [CORE / "bench/ieee/binary_rows.c"]
         binary = Path(work) / "probe"
         for name, root, grants in (
             ("operations", "evaluate", [CORE / "std/ambient_f32.vive"]),
+            *(("rows", "row_" + op, [CORE / "std/ambient_f32.vive"]) for op in ("add", "sub", "mul", "div", "chain")),
             ("half", "half_bits", [HERE / "half.vive"]),
             ("wide", "evaluate64", [CORE / "std/ambient_f32.vive", CORE / "std/ambient_f64.vive", HERE / "wide.vive"]),
+            ("wide", "row_ratio", [CORE / "std/ambient_f64.vive"]),
         ):
             source = work / (root + ".c")
             with source.open("wb") as output:

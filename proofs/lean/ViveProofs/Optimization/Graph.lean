@@ -10,7 +10,7 @@ namespace ViveProofs.Optimization
 open Vive.Core Vive.Compiler.Optimization
 
 theorem source_outcomes {s : Surface.Selected input src catalog root}
-    (optimized : Certificate s.graph target root) (req : optimized.requires args oracle) :
+    (optimized : Certificate s.graph target root mode) (req : optimized.requires args oracle) :
     Outcome s.whole.meaning root policy oracle args m host result final state ↔
       Outcome target root policy oracle args m host result final state := by
   let expansion : Exact s.graph s.whole.meaning root := ⟨s.selection.local_,s.whole.backward,s.whole.forward⟩

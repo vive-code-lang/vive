@@ -4,6 +4,36 @@ import Vive.Surface.Concurrency.Tail
 namespace ViveProofs.Scheduling.Scope
 open Vive.Surface Vive.Surface.Concurrency
 
+/-- A traversal keeps evidence from earlier visits as its
+    accumulator grows. -/
+theorem accumulates {xs : Array α} {step : α → β → Except String (ForInStep β)}
+    {claim : α → β → Prop} {grow : β → β → Prop} (ok : forIn xs start step = .ok last)
+    (refl : ∀ a, grow a a) (trans : ∀ {a b c}, grow a b → grow b c → grow a c)
+    (weaken : ∀ {x a b}, claim x a → grow a b → claim x b)
+    (take : ∀ x a out, step x a = .ok out → ∃ b, out = .yield b ∧ grow a b ∧ claim x b) :
+    grow start last ∧ ∀ x ∈ xs, claim x last := by
+  rw [← Array.forIn_toList] at ok
+  simp only [← Array.mem_toList_iff]
+  generalize xs.toList = items at *
+  induction items generalizing start with
+  | nil => cases ok; exact ⟨refl _,by simp⟩
+  | cons x xs ih =>
+    rw [List.forIn_cons] at ok
+    obtain ⟨_,one,more⟩ := Vive.Core.Result.bind_ok ok
+    obtain ⟨_,rfl,inc,first⟩ := take _ _ _ one
+    obtain ⟨rest,each⟩ := ih more
+    exact ⟨trans inc rest,List.forall_mem_cons.mpr ⟨weaken first rest,each⟩⟩
+
+theorem every {xs : Array α} {step : α → β → Except String (ForInStep β)} {P : α → Prop}
+    (ok : forIn xs start step = .ok last)
+    (keep : ∀ x s b, step x s = .ok b → (∃ t, b = .yield t) ∧ P x) :
+    ∀ x ∈ xs, P x := by
+  refine (accumulates (claim := fun x _ => P x) (grow := fun _ _ => True) ok
+    (fun _ => trivial) (fun _ _ => trivial) (fun h _ => h) ?_).2
+  intro x s b ran
+  obtain ⟨⟨t,rfl⟩,valid⟩ := keep x s b ran
+  exact ⟨t,rfl,trivial,valid⟩
+
 abbrev each (xs : Array α) (f : α → Except String Unit) : Except String Unit :=
   forIn xs () fun x _ => do
     f x

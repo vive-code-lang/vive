@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.Solver
-import ViveProofs.Effects.Generation.Flow
+import ViveProofs.Effects.Generation.Requests
 
 namespace ViveProofs.Effects.Generation
 
@@ -17,15 +16,30 @@ structure Change (q z : Problem) (scope : Prop) : Prop where
   task : z.task ↔ q.task ∨ scope
   calls : ∀ name ∈ q.calls, name ∈ z.calls
   covered : Covered q → Covered z
+  owner : z.functionName = q.functionName
+  queue : Queue q z
+  queued : Queued q → Queued z
 
-theorem Change.fixed (task : z.task = q.task) (calls : z.calls = q.calls) (exprs : z.exprs = q.exprs) :
-    Change q z False :=
-  ⟨by simp [task], by simp [calls], by simp [Covered, calls, exprs]⟩
+def edges (q : Problem) := (q.calls,q.exprs,q.functionName,q.templates,q.templateCalls)
 
-theorem Change.refl (q : Problem) : Change q q False := .fixed rfl rfl rfl
+theorem Change.copy (task : z.task ↔ q.task ∨ p) (same : edges z = edges q) : Change q z p := by
+  simp only [edges,Prod.mk.injEq] at same
+  obtain ⟨cs,exprs,fn,ts,reqs⟩ := same
+  exact ⟨task,by simp [cs],by simp [Covered,cs,exprs],fn,.same ts reqs,by simp [Queued,fn,ts,exprs,reqs]⟩
+
+theorem Change.fixed (task : z.task = q.task) (same : edges z = edges q) : Change q z False :=
+  .copy (by simp [task]) same
+
+theorem Change.refl (q : Problem) : Change q q False := .fixed rfl rfl
 
 theorem Change.then (a : Change q z p) (b : Change z u r) : Change q u (p ∨ r) :=
-  ⟨by rw [b.task, a.task, or_assoc], fun n h => b.calls _ (a.calls n h), b.covered ∘ a.covered⟩
+  ⟨by rw [b.task, a.task, or_assoc], fun n h => b.calls _ (a.calls n h), b.covered ∘ a.covered,
+   b.owner.trans a.owner, a.queue.then b.queue, b.queued ∘ a.queued⟩
+
+theorem Change.carries (h : Change q z p) (r : Request q.templateCalls q.functionName k n) :
+    Request z.templateCalls z.functionName k n := by
+  rw [h.owner]
+  exact r.grow h.queue.ordered
 
 instance : Std.Refl (fun q z : Problem => Change q z False) := ⟨Change.refl⟩
 
@@ -68,7 +82,7 @@ end Records
 scoped macro "scope_step" : tactic => `(tactic|
   first
     | with_reducible apply Records.reject
-    | exact Change.fixed rfl rfl rfl
+    | exact Change.fixed rfl rfl
     | flow_step Records.before)
 
 scoped macro "preserves_scopes" : tactic => `(tactic| repeat' scope_step)

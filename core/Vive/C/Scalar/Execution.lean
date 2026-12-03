@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Values
+import Vive.C.Scalar.Counters
 
 /-!
 # Execution of a C scalar statement fragment
@@ -75,6 +75,8 @@ inductive Expr where
   | unpredictable (term : Expr)
   | elementwise (greater : Bool) (left right : Expr)
   | wordSelect (test yes no : Expr)
+  | builtinCount (fn : Counter) (value : Expr)
+  | wordCount (fn : Counter) (value : Expr)
   | wordExtreme (greater : Bool) (left right : Expr)
   | index (table : Table) (atIndex : Expr)
   deriving DecidableEq, Repr
@@ -88,10 +90,10 @@ def Expr.type (get : Lookup) : Expr → Option CType
   | .unary _ x => (x.type get).map CType.promote
   | .binary op x y => do return op.type (← x.type get) (← y.type get)
   | .cond _ x y => do return (← x.type get).common (← y.type get)
-  | .compileTime _ => some .int
+  | .compileTime _ | .builtinCount .. => some .int
   | .unpredictable _ => some .i64
   | .elementwise _ x _ => x.type get
-  | .wordSelect .. | .wordExtreme .. => some .u64
+  | .wordSelect .. | .wordExtreme .. | .wordCount .. => some .u64
   | .index table _ => some table.ty
 
 /-- All three helper arguments are evaluated. Conversion to the bool
@@ -113,6 +115,7 @@ def elementwise (greater : Bool) (x y : Number) : Option Number :=
 structure Helpers where
   select : Number → Number → Number → Option Number
   extreme : Bool → Number → Number → Option Number
+  count : Counter → Number → Option Number := fun fn x => some (fn.apply x)
   known : Expr → Bool := fun _ => false
 
 def Helpers.specified : Helpers :=
@@ -140,6 +143,8 @@ def Expr.eval (get : Lookup) (e : Expr) (helpers : Helpers := .specified) : Opti
   | .compileTime term => some (truth (helpers.known term))
   | .unpredictable term => do return converted .i64 (← term.eval get helpers).val
   | .elementwise greater x y => do Scalar.elementwise greater (← x.eval get helpers) (← y.eval get helpers)
+  | .builtinCount fn x => do fn.intrinsic (← x.eval get helpers)
+  | .wordCount fn x => do helpers.count fn (← x.eval get helpers)
   | .wordSelect c yes no => do helpers.select (← c.eval get helpers) (← yes.eval get helpers) (← no.eval get helpers)
   | .wordExtreme greater x y => do helpers.extreme greater (← x.eval get helpers) (← y.eval get helpers)
   | .index table atIndex => do

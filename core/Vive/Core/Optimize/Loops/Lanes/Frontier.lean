@@ -46,25 +46,70 @@ def Body.nonfiniteChecks (body : Body) (used : Array Bool) (precision := IEEE.Pr
   let frontier := (body.nonfiniteSteps used precision).foldr NonfiniteStep.prepend {}
   Array.ofFn fun i : Fin body.terms.size => frontier.tests.contains i.val
 
-def Term.binary32 : Term → Bool
-  | .scalar (.binary .binary32 ..) => true
+def Term.binaryAt (p : IEEE.Precision) : Term → Bool
+  | .scalar (.binary q ..) => q == p
   | _ => false
 
-def Term.freeInputs (t : Term) (free : Array Bool) : Bool :=
-  t.operands.all fun | .term i => free[i]? == some true | _ => true
+def Term.binary32 := Term.binaryAt .binary32
 
-/-- Each bit records whether the corresponding term and all its operands
-    preserve FP status. Integer operations and selects can carry arithmetic
-    NaN bits into a later operation just as a direct operand can. -/
-def Body.independentBinary (body : Body) : Bool :=
-  go #[]
+def quietMask : IEEE.Precision → UInt64
+  | .binary32 => 0x7fc00000
+  | .binary64 => 0x7ff8000000000000
+
+/-- A same-precision arithmetic result. An intervening mask must either
+    preserve the quiet NaN class or forward the entire quiet NaN word. -/
+inductive BinaryInput (body : Body) (p : IEEE.Precision) : Nat → Prop where
+  | result (slot : body.terms[i]? = some (.scalar (.binary p op a b))) :
+      BinaryInput body p i
+  | band (source : BinaryInput body p j) (earlier : j < i)
+      (slot : body.terms[i]? = some (.binary .band (.term j) (.literal m)))
+      (keeps : quietMask p &&& m = quietMask p) : BinaryInput body p i
+  | masked (source : BinaryInput body p j) (earlier : j < i)
+      (left : body.terms[x]? = some (.binary .band (.term j) (.literal m)))
+      (yes : body.terms[y]? = some (.binary .band (.term j) (.literal d)))
+      (slot : body.terms[i]? = some (.select ⟨.lt,.term x,.literal t,true⟩ (.term y) (.term j)))
+      (keeps : t ≤ quietMask p &&& m) : BinaryInput body p i
+
+def Body.binaryInput? (body : Body) (p : IEEE.Precision) (i : Nat) : Option (PLift (BinaryInput body p i)) :=
+  match h : body.terms[i]? with
+  | some (.scalar (.binary q ..)) =>
+    if same : q = p then some ⟨.result (same ▸ h)⟩ else none
+  | some (.binary .band (.term j) (.literal m)) =>
+    if ok : j < i ∧ quietMask p &&& m = quietMask p then
+      (body.binaryInput? p j).map fun src => ⟨.band src.down ok.1 h ok.2⟩
+    else none
+  | some (.select ⟨.lt,.term x,.literal t,true⟩ (.term y) (.term j)) =>
+    match hx : body.terms[x]?, hy : body.terms[y]? with
+    | some (.binary .band (.term a) (.literal m)), some (.binary .band (.term b) (.literal d)) =>
+      if ok : j < i ∧ a = j ∧ b = j ∧ t ≤ quietMask p &&& m then
+        (body.binaryInput? p j).map fun src =>
+          ⟨.masked (d := d) src.down ok.1 (by simpa [ok.2.1] using hx) (by simpa [ok.2.2.1] using hy) h ok.2.2.2⟩
+      else none
+    | _, _ => none
+  | _ => none
+termination_by i
+
+def Term.directInputs (t : Term) (body : Body) (p : IEEE.Precision) (free : Array Bool) : Bool :=
+  t.operands.all fun
+    | .term i => free[i]? == some true ||
+        (t.binaryAt p && i < free.size && (body.binaryInput? p i).isSome)
+    | _ => true
+
+def Body.binaryPrecision (body : Body) : IEEE.Precision :=
+  if body.terms.any Term.binary32 then .binary32 else .binary64
+
+/-- A basic result can directly feed another basic operation at the same precision.
+    A word calculation feeding arithmetic must be status-free or preserve
+    the quiet NaN class produced by its sole arithmetic source. -/
+def Body.directBinary (body : Body) : Bool :=
+  go body.binaryPrecision #[]
 where
-  go (free : Array Bool) : Bool :=
+  go (p : IEEE.Precision) (free : Array Bool) : Bool :=
     if h : free.size < body.terms.size then
       let t := body.terms[free.size]
-      let inputs := t.freeInputs free
-      (!t.changesFPStatus || (t.binary32 && inputs)) &&
-        go (free.push (!t.changesFPStatus && inputs))
+      let inputs := t.directInputs body p free
+      (!t.changesFPStatus || (t.binaryAt p && inputs)) &&
+        go p (free.push (!t.changesFPStatus && inputs))
     else true
   termination_by body.terms.size - free.size
 

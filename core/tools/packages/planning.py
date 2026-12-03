@@ -16,7 +16,27 @@ def describe(recipe):
             worker = leaf["linked"]
             calls.add(worker.get("worker", worker)["symbol"])
     return dict(symbol=recipe["symbol"], root=recipe["roots"][0][0], host=recipe["host"],
-                runtime=recipe["runtime"], imports=recipe["imports"], calls=sorted(calls))
+                runtime=recipe["runtime"], imports=recipe["imports"], calls=sorted(calls),
+                state=recipe["stateType"])
+
+
+def objects(link):
+    """Keep planning and dependencies per entry, even for a shared disposer."""
+    groups = {}
+    for name in link["order"]:
+        unit = link["units"][name]
+        state = unit["state"]
+        key = ("state", encode(state)) if state is not None else ("unit", name)
+        groups.setdefault(key, []).append(unit)
+    for group in groups.values():
+        first = group[0]
+        if len(group) == 1:
+            yield first
+        else:
+            yield dict(first, members=[u["symbol"] for u in group],
+                       revision=[[u["symbol"], u["revision"]] for u in group],
+                       runtime=any(u["runtime"] for u in group),
+                       calls=sorted({n for u in group for n in u["calls"]}))
 
 
 def anchors(nodes):

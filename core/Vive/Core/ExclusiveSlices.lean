@@ -45,20 +45,21 @@ private partial def freshPrefix (words : List String) (n := 0) : String :=
   let stem := s!"vive_exclusive_{n}_"
   if words.any fun w => (w.splitOn stem).length > 1 then freshPrefix words (n+1) else stem
 
--- Park the owner in a compaction cursor while the checked callee edits its
+-- Park a buffer in a compaction cursor while the checked callee edits its
 -- resident. Keeping the item refills exactly the slot that was taken. The
 -- next unread position and the retained prefix coincide again on either exit.
-private def editWorker (n : Names) (sourceName name : String) (d : Proc) : Result (Proc × ResidentCall) := do
+private def editWorker (n : Names) (sourceName name : String) (d : Proc) (sparse : Bool) : Result (Proc × ResidentCall) := do
   let item :: extra := d.args | throw "edit.call requires a resident parameter"
   unless d.nativeLeaf.isNone && !d.isMethod && (children d).isEmpty do
     throw "edit.call requires an ordinary checked resident procedure"
   unless d.args.all (fun a => a.live && d.yes.contains a.name && d.no.contains a.name) do
     throw "edit.call requires its resident and state to stay live on both exits"
-  let window := [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word, slot n.cut .word]
-  let args := window ++ extra
+  let owner := if sparse then [slot n.root (.slots item.ty)]
+    else [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word]
+  let args := owner ++ slot n.cut .word :: extra
   let resident : ResidentCall := {
-    target := sourceName, root := 0, first := 1, count := 2, index := 3
-    stateArgs := List.range' window.length extra.length }
+    target := sourceName, root := 0, window := if sparse then none else some (1,2), index := owner.length
+    stateArgs := List.range' (owner.length+1) extra.length }
   let cur := n.root ++ "_cursor"
   let pos := n.root ++ "_position"
   let invoke := {loc d (["call", sourceName, item.name] ++ extra.map (·.name) ++ ["->","keep_yes","keep_no"]) with
@@ -68,10 +69,21 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) : Resul
   -- discharge only that request here, never requests on ordinary extra inputs.
   let wrapperInputs := {d with requiredReadOnly := d.requiredReadOnly.filter (· != 0)}
   let requiredReadOnly := wrapperInputs.requiredReadOnlyFor args
-  return ({d with
-    name, args, requiredReadOnly, locals := [{name := pos, ty := .word}, {name := cur, ty := .compact item.ty},
-      {item with live := false}], yes := args.map (·.name), no := args.map (·.name),
-    isPrivate := true, tabulate := none, byteMap := none, valueInputs := [], stagedResults := [], childWindows := [⟨1,2⟩],
+  let worker : Proc := {d with
+    name, args, requiredReadOnly, locals := [{item with live := false}],
+    yes := args.map (·.name), no := args.map (·.name), isPrivate := true,
+    tabulate := none, byteMap := none, valueInputs := [], stagedResults := []}
+  if sparse then
+    -- The callback cannot access the owner or index. After a successful
+    -- take the same position is vacant, so both restoring puts succeed.
+    let put := fun dest => loc d ["slots.put",n.root,n.cut,item.name,"else",dest]
+    return ({worker with
+      labels := [("keep_yes",2),("keep_no",4),(n.refusal,5)],
+      body := #[loc d ["slots.take",n.root,n.cut,item.name,"else",n.refusal], invoke,
+        put "keep_yes", loc d ["return","ok"], put "keep_no", loc d ["return","err"]]},resident)
+  return ({worker with
+    locals := {name := pos, ty := .word} :: {name := cur, ty := .compact item.ty} :: worker.locals,
+    childWindows := [⟨1,2⟩],
     labels := [("keep_yes",5),("close_yes",6),("keep_no",8),("close_no",9),("restore",11),(n.refusal,12)],
     body := #[loc d ["lt",n.cut,n.count,"else",n.refusal],
       loc d ["add",pos,n.first,n.cut], loc d ["compact.open",cur,n.root,pos,"else",n.refusal],
@@ -83,18 +95,19 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) : Resul
       loc d ["compact.close",n.root,cur,"else","restore"], loc d ["return","err"]]}, resident)
 
 private def editTargets (scope : ProcedureScope) (n : Names) (stem : String)
-    (procs : List Proc) : Result (List (String × String) × List (Proc × ResidentCall)) := do
+    (procs : List Proc) : Result (EditTargets × List (Proc × ResidentCall)) := do
   let mut ids := []
   let mut workers := []
   for d in procs do
     for line in d.body do
-      if let "edit.call" :: target :: _ := line.words then
+      if let "edit.call" :: target :: parent :: _ := line.words then
         let (sourceName, _) ← nameArg target
         let callee ← scope.resolve d.origin sourceName
-        unless (ids.lookup callee.name).isSome do
+        let sparse := sparseEdit d parent
+        unless (ids.lookup (callee.name,sparse)).isSome do
           let name := stem ++ "edit_" ++ toString ids.length
-          let worker ← (editWorker n sourceName name callee).mapError fun e => s!"{line.location}: {e}"
-          ids := (callee.name,name) :: ids
+          let worker ← (editWorker n sourceName name callee sparse).mapError fun e => s!"{line.location}: {e}"
+          ids := ((callee.name,sparse),name) :: ids
           workers := worker :: workers
   return (ids,workers)
 
@@ -170,7 +183,7 @@ def Group.members (g : Group) := g.worker :: g.wrappers
 def Group.targets (sources : List Proc) (groups : List Group) :=
   Std.HashMap.ofList (sources.zipWith (fun d g => (d.name, (g.worker.origin, g.worker.name))) groups)
 
-private def lowerProc (scope : ProcedureScope) (ids edits : List (String × String)) (n : Names)
+private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
     (pairs : PairTargets) (bound : List String) (d : Proc) :
     Result Group := do
   let cs := children d
@@ -277,9 +290,10 @@ def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
 def lower (p : Program) (headers : List Proc := []) (external : List SliceInterface := [])
     (packageName := "") (retain := false) : Result (Program × List Proc × Option Authored × List (Proc × ResidentCall)) := do
   let hasChild := p.procs.any fun d => d.args.any fun a => (element? a.ty).isSome
-  let usesSplit := !external.isEmpty && p.procs.any fun d =>
-    d.body.any fun line => ["split.call","ranges.call"].contains (line.words.headD "")
-  unless hasChild || usesSplit do return (p,[],none,[])
+  let usesWorker := p.procs.any fun d => d.body.any fun line =>
+    let op := line.words.headD ""
+    op == "edit.call" || (!external.isEmpty && ["split.call","ranges.call"].contains op)
+  unless hasChild || usesWorker do return (p,[],none,[])
   let locals ← ProcedureScope.bind p.procs
   let scope ← locals.addImports (headers ++ external.map (·.source))
   let words := scope.procs.flatMap fun d => [d.name] ++ d.slots.map (·.name) ++ d.labels.map Prod.fst ++ d.body.toList.flatMap (·.words)

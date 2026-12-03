@@ -9,8 +9,13 @@ private def Lap.span (lap : Lap) (view : Nat) (layout : ByteLayout) (index : Arg
 
 def Lap.primitive (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
   | .byteLoad d view index layout | .octetLoad d view index layout => do
-    let span ← lap.span view layout index
-    let next := lap.term d (.read span)
+    let source ← match lap.span view layout index with
+      | some span => pure (Term.read span)
+      | none => do
+        let .whole root ← lap.views[view]?.join | none
+        guard (ty view == .bytes)
+        pure (.gather root layout (← lap.read index))
+    let next := lap.term d source
     return {next with body := {next.body with
       readsAfterStore := next.body.readsAfterStore || next.body.store.isSome}}
   | .len d view => do

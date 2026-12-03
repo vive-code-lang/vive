@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Codes.Members
+import ViveProofs.Codes.Rows
 
 namespace ViveProofs.Codes
 open Vive.Surface.Frame
@@ -30,54 +30,95 @@ theorem header_iff : Codes.checkHeader line name options = .ok () ↔ Header nam
         · exact (invalid _ eq).elim
   · simp [Codes.checkHeader,valid,Vive.Source.Line.problem,bind,Except.bind]
 
-/-- The ordinary header after optional lookup generation. -/
-def Declared (name : String) (options : List String) (xs : List String) : Prop :=
-  Header name options ∧ Legal xs ∧ xs ≠ []
+/-- The header after optional lookup generation. -/
+def Declared (name : String) (options : List String) (xs : List String) (entries : List Entry) : Prop :=
+  Header name options ∧ Numbered xs entries
+
+theorem declared {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: name :: opts)
+    (ok : Codes.declare prior d = .ok (out,g)) :
+    Header name opts ∧ Group g (names d.body) ∧ out = {prior with direct := prior.direct.insert name g} := by
+  simp only [Codes.declare,head] at ok
+  obtain ⟨_,header,rest⟩ := bind_ok ok
+  obtain ⟨_,read,done⟩ := bind_ok rest
+  cases done
+  exact ⟨header_iff.mp header,read_sound read,rfl⟩
+
+theorem declare_iff {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: name :: opts) :
+    (∃ out g, Codes.declare prior d = .ok (out,g) ∧ g.members.toList = entries) ↔
+    Declared name opts (names d.body) entries := by
+  constructor
+  · rintro ⟨_,_,pass,rfl⟩
+    obtain ⟨header,group,_⟩ := declared head pass
+    exact ⟨header,group.numbered⟩
+  · rintro ⟨header,numbering⟩
+    obtain ⟨g,pass,eq⟩ := (read_iff (header := d.header)).mpr numbering
+    refine ⟨{prior with direct := prior.direct.insert name g},g,?_,eq⟩
+    simp [Codes.declare,head,header_iff.mpr header,pass,bind,Except.bind,pure,Except.pure]
 
 theorem added {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: name :: opts)
     (ok : Codes.add prior d = .ok out) :
-    Declared name opts (names d.body) ∧ ∃ map, Indexed map (names d.body) ∧ out = prior.insert name map := by
-  simp only [Codes.add,head] at ok
-  obtain ⟨_,check,rest⟩ := bind_ok ok
-  obtain ⟨values,all,last⟩ := bind_ok rest
-  have mapped : Indexed values (names d.body) := (body ..).sound Indexed.empty all
-  by_cases empty : names d.body = []
-  · simp [Std.HashMap.isEmpty_eq_size_eq_zero,mapped.size,empty] at last
-    contradiction
-  refine ⟨⟨header_iff.mp check, mapped.legal, empty⟩, values,mapped,?_⟩
-  simp [Std.HashMap.isEmpty_eq_size_eq_zero,mapped.size,empty] at last
-  exact (Except.ok.inj last).symm
+    Header name opts ∧ ∃ g, Group g (names d.body) ∧ out = {prior with direct := prior.direct.insert name g} := by
+  simp only [Codes.add,head,List.head?_cons,beq_self_eq_true,↓reduceIte] at ok
+  obtain ⟨⟨_,_⟩,pass,done⟩ := bind_ok ok
+  cases done
+  obtain ⟨header,group,eq⟩ := declared head pass
+  exact ⟨header,_,group,eq⟩
 
 theorem add_iff {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: name :: opts) :
-    (Codes.add prior d).isOk ↔ Declared name opts (names d.body) := by
+    (Codes.add prior d).isOk ↔ ∃ entries, Declared name opts (names d.body) entries := by
   constructor
   · intro ok
     cases result : Codes.add prior d with
     | error e => rw [result] at ok; contradiction
-    | ok out => exact (added head result).1
-  · rintro ⟨header,legal,filled⟩
-    obtain ⟨map,loaded⟩ := (body name d.body).complete Indexed.empty legal
-    have shape : Indexed map (names d.body) := (body name d.body).sound Indexed.empty loaded
-    simp [Codes.add,head,header_iff.mpr header,loaded,Std.HashMap.isEmpty_eq_size_eq_zero,
-      shape.size,filled,bind,Except.bind]
+    | ok out =>
+      obtain ⟨header,_,group,_⟩ := added head result
+      exact ⟨_,header,group.numbered⟩
+  · rintro ⟨_,entries⟩
+    obtain ⟨_,_,pass,_⟩ := (declare_iff (prior := prior) head).mpr entries
+    simp [Codes.add,head,pass,bind,Except.bind,pure,Except.pure]
     rfl
 
-theorem ordinal {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: family :: opts)
-    (ok : Codes.add prior d = .ok out) (k : String) (n : Nat) :
-    out[family]?.bind (fun m => m[k]?) = some n ↔ (names d.body)[n]? = some k := by
-  obtain ⟨_,v,indexed,rfl⟩ := added head ok
-  simpa using indexed.ordinal k n
+def group? (codes : Codes) (family : String) := codes.direct[family]? <|> codes.indirect.bind (· family)
+def lookup (codes : Codes) (family member : String) := (group? codes family).bind (·.byName[member]?)
+
+theorem family {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: f :: opts)
+    (ok : Codes.add prior d = .ok out) :
+    ∃ g, group? out f = some g ∧ Group g (names d.body) := by
+  obtain ⟨_,g,model,rfl⟩ := added head ok
+  exact ⟨g,by simp [group?],model⟩
+
+theorem Numbered.unique (a : Numbered toks xs) (b : Numbered toks ys) : xs = ys := by
+  obtain ⟨_,_,first⟩ := a
+  obtain ⟨_,_,second⟩ := b
+  exact (first.unique second).1
+
+def Has (tokens : List String) (key : String) (val : Nat) : Prop :=
+  ∃ xs, Numbered tokens xs ∧ (key,val) ∈ xs
+
+theorem tag {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: f :: opts)
+    (ok : Codes.add prior d = .ok out) (key : String) (val : Nat) :
+    lookup out f key = some val ↔ Has (names d.body) key val := by
+  obtain ⟨g,scope,model⟩ := family head ok
+  simp only [lookup,scope,Option.bind,model.index.get]
+  constructor
+  · exact fun hit => ⟨_,model.numbered,hit⟩
+  · rintro ⟨_,numbered,hit⟩
+    rw [model.numbered.unique numbered]
+    exact hit
 
 theorem compatibility {d d' : Vive.Source.Declaration}
-    (head : d.header.words = "codes" :: family :: opts) (head' : d'.header.words = "codes" :: family :: opts')
+    (head : d.header.words = "codes" :: f :: opts) (head' : d'.header.words = "codes" :: f :: opts')
     (old : Codes.add pre d = .ok a) (new : Codes.add pre' d' = .ok b)
     (longer : names d'.body = names d.body ++ more) {k : String}
-    (hit : a[family]?.bind (fun m => m[k]?) = some n) :
-    b[family]?.bind (fun m => m[k]?) = some n := by
-  obtain ⟨_,x,first,rfl⟩ := added head old
-  obtain ⟨_,y,next,rfl⟩ := added head' new
-  rw [longer] at next
-  simp only [Std.HashMap.getElem?_insert_self, Option.bind_some] at hit ⊢
-  exact first.compatible next hit
+    (hit : lookup a f k = some n) : lookup b f k = some n := by
+  obtain ⟨xs,⟨_,_,first⟩,mem⟩ := (tag head old ..).mp hit
+  obtain ⟨_,_,group⟩ := family head' new
+  apply (tag head' new ..).mpr
+  refine ⟨_,group.numbered,?_⟩
+  obtain ⟨_,_,used⟩ := group.numbered
+  rw [longer] at used
+  obtain ⟨_,eq,_⟩ := first.compatible used
+  rw [eq]
+  exact List.mem_append_left _ mem
 
 end ViveProofs.Codes

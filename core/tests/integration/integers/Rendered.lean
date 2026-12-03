@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
-import Vive.Compiler.Rendered
+import Vive.Compiler.Rendered.Groups
 import Vive.Core.Native.ScalarC
 import Vive.Core.Native.ScalarC.Emission
 
@@ -99,7 +99,68 @@ private def selectionCase : IO Unit := do
   unless (dest 3).bind Cell.contents == some 42 do throw (IO.userError "incorrect selected event")
   let .undefined := run [1,1,42] | throw (IO.userError "expected a read of the unchosen uninitialized argument")
 
+private def groupCase : IO Unit := do
+  let path := "std/rational.vive"
+  let name := "word_fraction"
+  let source ← Vive.Compiler.load path
+  let (g,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare g name "" false)
+  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l name)
+  let w := checked.chain.image.root.worker
+  let symbol := l.toModule.symbol name
+  let run := fun den => Program.invoke checked.unit.definitions symbol 100 (w.storage [24,den,111,222])
+  let .returned true out := run 18 | throw (IO.userError "expected fraction to return")
+  unless (out 2).bind Cell.contents == some 4 && (out 3).bind Cell.contents == some 3 do
+    throw (IO.userError "incorrect fraction after GCD call")
+  let .returned false old := run 0 | throw (IO.userError "expected fraction to refuse")
+  unless (old 2).bind Cell.contents == some 111 && (old 3).bind Cell.contents == some 222 do
+    throw (IO.userError "fraction wrote outputs on refusal")
+  let wrong := checked.unit.definitions.map (·.replace "(a0, a1, &" "(a0, a0, &")
+  if (Vive.Compiler.Rendered.Groups.compose g l.graph name symbol {checked.unit with definitions := wrong}).isOk then
+    throw (IO.userError "validated a call with the wrong second value")
+
+  let source ← Vive.Compiler.load "spec/examples/borrowed-rust-boundaries.vive"
+  let (g,_) ← IO.ofExcept (source.prepareRoots "recursive")
+  let l ← IO.ofExcept (Lowering.prepare g "recursive" "" false)
+  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l "recursive")
+  let run := fun fuel => Program.invoke checked.unit.definitions (l.toModule.symbol "recursive") fuel
+    (checked.chain.image.root.worker.storage [9])
+  let .running _ _ stack := run 20 | throw (IO.userError "expected a pending recursive call")
+  unless stack.length > 1 do throw (IO.userError "missing nested continuations")
+  let .returned true out := run 100 | throw (IO.userError "expected recursive return")
+  unless (out 0).bind Cell.contents == some 0 do throw (IO.userError "lost the recursively updated object")
+
+private def countCase : IO Unit := do
+  let header ← IO.FS.readFile "runtime/vive_core.h"
+  let (proc,w,text) ← readImage "std/word_byte_lanes.vive" "word_byte_matching_lane"
+  for profile in [Header.Counters.Profile.mk false false, ⟨true,true⟩] do
+    let some calls := Header.Counters.inspect profile header | throw (IO.userError "failed to inspect count helpers")
+    let helpers := calls.library.link .specified 64
+    for (mask,rev,expected) in [(0,0,8),(0,1,18446744073709551615),(1,0,7),(2^63,1,0),
+                                (0x0000800000008000,0,2),(0x0000800000008000,1,6)] do
+      let .returned true store := runWorker text w.address w.blocks.length (w.storage [mask,rev]) helpers
+        | throw (IO.userError "expected the lane lookup to return")
+      unless (store 2).bind Cell.contents == some expected do throw (IO.userError "incorrect matching lane")
+  let wrong := text.replace "vv_ctz64" "vv_clz64"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+  if (ScalarC.Workers.certify proc parsed).isOk then throw (IO.userError "validated a reversed bit scan")
+  if (Header.Counters.inspect ⟨false,false⟩ (header.replace "word >>= 1;" "word <<= 1;")).isSome then
+    throw (IO.userError "validated an incorrect portable shift")
+
+private def sumCase : IO Unit := do
+  let (_,w,text) ← readImage "../surface/spec/examples/sum.vive" "sum_to"
+  for n in List.range 22 do
+    let .returned ok out := runWorker text w.address (w.blocks.length * (n+2)) (w.storage [n])
+      | throw (IO.userError "expected the triangular sum to return")
+    let result := (out 1).bind Cell.contents
+    if n ≤ 20 then
+      unless ok && result == some (n*(n+1)/2 : Int) do throw (IO.userError "incorrect triangular sum")
+    else if ok then throw (IO.userError "expected the input bound to refuse")
+
 def main : IO Unit := do
+  sumCase
+  countCase
+  groupCase
   selectionCase
   divisionCase
   let path := "../surface/spec/examples/checked-division.vive"

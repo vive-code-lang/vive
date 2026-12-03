@@ -62,8 +62,9 @@ termination_by (available, sizeOf ty)
 
 /-- Along an acyclic layout path each nominal declaration is visited
 at most once. A Result descends into its syntactic parameter types. -/
-private def layout (types : TypeEnv) (ty : Ty) :=
-  readResult (describe types (types.records.size + types.sums.size) ty)
+def layoutOf (types : TypeEnv) (ty : Ty) := describe types (types.records.size + types.sums.size) ty
+
+private def layout (types : TypeEnv) (ty : Ty) := readResult (layoutOf types ty)
 
 def width (types : TypeEnv) (ty : Ty) : Action Nat := Layout.width <$> layout types ty
 
@@ -73,7 +74,7 @@ private def tagged (n tag : Nat) (payload : List Atom) :=
 def lanes (types : TypeEnv) (ty : Ty) : Datum → Action (List Atom)
   | .atom a => pure [a]
   | .packed _ values => pure values
-  | .owner _ | .window .. => missing "requires copyable fields"
+  | .owner _ | .grant _ | .resident _ | .window .. => missing "requires copyable fields"
   | .result ok v => do
     let .result good bad := ty | missing "Result value in another layout"
     let fields ← lanes types (if ok then good else bad) v
@@ -105,6 +106,12 @@ def variant (types : TypeEnv) (ty : Ty) (tag : Nat) (values : List Datum) : Acti
   let args ← flatten types fields.toList values
   return .packed ty (tagged (← width types ty) tag args)
 
+def active (c : Expression.Source) (site : Site) (cause : Cause) (value : Datum) : Action Datum := do
+  let data ← match value with
+    | .packed ty vs => decode c.types ty vs
+    | other => pure other
+  activeResult c site cause data
+
 private def unpack (types : TypeEnv) (fields : List Ty) (values : List Atom) : Action (List Datum) := do
   let mut rest := values
   let mut result := []
@@ -133,6 +140,11 @@ def field (types : TypeEnv) (name : String) : Datum → Action Datum
   | .packed ty fields => do
     let (offset, t, n) ← position types ty name
     decode types t ((fields.drop offset).take n)
+  | .resident key => do
+    let some r := (← current).residents.find? (·.key == key) | missing "missing resident"
+    unless name == "value" && types.residents[r.ty.spelling]?.any (·.kind == .word) do
+      missing "requires a projected word resident"
+    return .atom (.deref r.value)
   | _ => missing "field access requires a record"
 
 def setField (types : TypeEnv) (name : String) (root : Datum) (value : Datum) : Action Datum := do

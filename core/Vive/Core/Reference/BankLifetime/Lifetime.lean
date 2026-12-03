@@ -38,18 +38,35 @@ theorem Flow.identity (state : f.Valid before) (path : Flow f before g after)
   · have old : a.next ≤ epoch b := fresh.1
     omega
 
-/-- Any two successful observations of a locator bracket a continuous
-    lifetime. At every intermediate step it names a resident owner
-    somewhere in the task tree with the same token and enough extent. -/
-theorem Flow.through (state : f.Valid before) (pre : Flow f before g middle) (post : Flow g middle h after)
-    (first : f.Holds key realm token xs) (last : h.Holds key realm other zs) :
+/-- The cursor has advanced beyond the observed generation. A bank
+    supplied at boot has cursor zero until its first allocation. -/
+def Stamped (s : Table) (key : View) :=
+  ∃ c, s.Occurs c ∧ c.name = key.bank ∧ key.epoch < c.row.next
+
+theorem Holds.stamped (valid : f.Valid before) (first : f.Holds key realm token xs) : f.Stamped key := by
+  obtain ⟨_,_,r,at_,bank,age⟩ := first
+  exact ⟨_,at_,bank.symm,age ▸ valid.issued _ at_ _ _ rfl⟩
+
+theorem Stamped.older (saw : f.Stamped key) (names : f.Unique) (slot : f.Occurs x) (bank : key.bank = x.name) :
+    key.epoch < x.row.next := by
+  obtain ⟨c,old,name,age⟩ := saw
+  cases names.same old slot (name.trans bank)
+  exact age
+
+theorem Flow.continuous (state : f.NamedBelow before) (pre : Flow f before g middle) (post : Flow g middle h after)
+    (first : f.Holds key realm token xs) (last : h.Holds key realm other zs)
+    (origin : f.Stamped key ∨ ¬h.Stamped key) :
     ∃ ys, g.Holds key realm token ys ∧ other = token ∧ xs.size ≤ ys.size ∧ ys.size ≤ zs.size := by
   obtain ⟨home,range,a,at_,name,age⟩ := first
   obtain ⟨_,_,c,held,name',age'⟩ := last
   rcases post.follows _ held with ⟨⟨b,v⟩,mid,tail⟩|fresh
   · have dest : b.bank = c.bank := tail.name
-    have head := pre.first state.toNamedBelow at_ mid ((name.symm.trans name').trans dest.symm)
-    have bound : epoch a < a.next := state.issued _ at_ _ _ rfl
+    have head := pre.first state at_ mid ((name.symm.trans name').trans dest.symm)
+    have limit : epoch a < a.next ∨ c.next ≤ epoch c := by
+      rcases origin with issued | raw
+      · exact .inl (age ▸ issued.older state.unique at_ name)
+      · exact .inr (Nat.le_of_not_gt fun high => raw ⟨_,held,name'.symm,age' ▸ high⟩)
+    have end_ : b.next ≤ c.next := tail.cursor
     have cursor : a.next ≤ b.next := head.cursor
     rcases tail.payload _ _ rfl with ⟨ys,slot,stamp,extent⟩|new
     · have same : epoch b = epoch c := stamp
@@ -59,13 +76,23 @@ theorem Flow.through (state : f.Valid before) (pre : Flow f before g middle) (po
         subst v
         exact ⟨ys,⟨home,Nat.lt_of_lt_of_le range size,b,mid,name'.trans dest.symm,age'.trans same.symm⟩,rfl,size,extent⟩
       · have recent : a.next ≤ epoch b := new.1
+        have born : epoch b < b.next := new.2
         omega
     · have recent : b.next ≤ epoch c := new.1
+      have born : epoch c < c.next := new.2
       omega
   · have old : a.bank < before := state.bound _ at_
     have new : middle ≤ c.bank := fresh.lower
     have more := pre.more
     omega
+
+/-- Any two successful observations of a locator bracket a continuous
+    lifetime. At every intermediate step it names a resident owner
+    somewhere in the task tree with the same token and enough extent. -/
+theorem Flow.through (state : f.Valid before) (pre : Flow f before g middle) (post : Flow g middle h after)
+    (first : f.Holds key realm token xs) (last : h.Holds key realm other zs) :
+    ∃ ys, g.Holds key realm token ys ∧ other = token ∧ xs.size ≤ ys.size ∧ ys.size ≤ zs.size :=
+  Flow.continuous state.toNamedBelow pre post first last (.inl (first.stamped state))
 
 theorem Flow.retired {r : Row} (state : f.NamedBelow before) (path : Flow f before g after)
     (vacant : f.Occurs ⟨r,none⟩) (same : key.bank = r.bank) (old : key.epoch < r.next) :

@@ -6,11 +6,11 @@ namespace Linked
 open Scheduler (Activation)
 open Table (Flow)
 open Interleaving (hit)
-variable {a : Activation}
+variable {a : Activation} {rule : Classifier}
 
-theorem Active.ret (h : Active p need a) (site : a.frame.proc.code[a.frame.pc]? = some (.ret tag))
+theorem Active.ret (h : Active p need a rule) (site : a.frame.proc.code[a.frame.pc]? = some (.ret tag))
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) :
-    Admitted p need t ∧ Transition (.active a) w t z := by
+    Admitted p need t rule ∧ Transition (.active a) w t z := by
   have chain := h.stack
   cases stack : a.stack <;> cases saves : a.saved <;> rw [stack,saves] at chain
   all_goals
@@ -25,8 +25,8 @@ theorem Active.ret (h : Active p need a) (site : a.frame.proc.code[a.frame.pc]? 
     obtain ⟨_,_,ran⟩ := Result.bind_ok ran
     cases ran
     constructor
-    · apply Admitted.live
-      refine ⟨body,?_,edge.within tag,?_⟩
+    · apply Tree.live
+      refine ⟨body,?_,fun _ => edge.within tag,?_⟩
       · simpa only [Scheduler.restore_size] using size
       · simpa only [Scheduler.restore_size] using rest
     · have shift := receive (n := w.nextBank) (ss := k.caller.slots) (rs := s.banks) (skip := [])
@@ -35,16 +35,16 @@ theorem Active.ret (h : Active p need a) (site : a.frame.proc.code[a.frame.pc]? 
       simp only [Transition,positions,current,stack,saves,savedBanks,matched]
       exact Flow.unassoc.trans (shift.left (savedBanks ks ss))
 
-theorem Active.stop (_h : Active p need a) (site : a.frame.proc.code[a.frame.pc]? = some .fault)
+theorem Active.stop (_h : Active p need a rule) (site : a.frame.proc.code[a.frame.pc]? = some .fault)
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) :
-    Admitted p need t ∧ Transition (.active a) w t z := by
+    Admitted p need t rule ∧ Transition (.active a) w t z := by
   simp only [Scheduler.active,Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,pure_bind] at ran
   cases ran
   exact ⟨.fault,Flow.vacate _ _⟩
 
-theorem Active.jump (h : Active p need a) (site : a.frame.proc.code[a.frame.pc]? = some (.jump target))
+theorem Active.jump (h : Active p need a rule) (site : a.frame.proc.code[a.frame.pc]? = some (.jump target))
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) :
-    Admitted p need t ∧ Transition (.active a) w t z := by
+    Admitted p need t rule ∧ Transition (.active a) w t z := by
   simp only [Scheduler.active,Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,pure_bind] at ran
   cases ran
   have room : target < a.frame.proc.code.size := by simpa [allows,Interleaving.Schedule.bounds] using h.code.at site

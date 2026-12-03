@@ -19,21 +19,30 @@ structure Session (p : Checked) (need : Nat) (t : Task) (w : World) : Prop where
 
 variable {a : Activation} {p : Checked} {t u : Task} {key : View}
 
-theorem Session.step (live : Session p need t w) (ran : Scheduler.step p cfg policy tick w t = .ok (u,z)) :
-    Session p need u z ∧ Transition t w u z := by
-  have accepts : Handles p World.nextBank (Scheduler.active p cfg policy) := fun ready ran => ready.advance live.plan ran
-  obtain ⟨valid,path⟩ := live.control.visit accepts ran
-  exact ⟨⟨live.plan,valid,path.valid live.inventory⟩,path⟩
+theorem Admitted.step (live : Admitted p need t) (plan : Covered p) (ran : Scheduler.step p cfg policy tick w t = .ok (u,z)) :
+    Admitted p need u ∧ Transition t w u z := by
+  have accepts : Handles p World.nextBank (Scheduler.active p cfg policy) := fun ready ran => ready.advance plan ran
+  exact live.visit accepts ran
 
-theorem Session.schedule (live : Session p need t w) (ran : run p cfg policy t w ticks = .ok (u,z)) :
-    Session p need u z ∧ Transition t w u z := by
+theorem Admitted.schedule (live : Admitted p need t) (plan : Covered p) (ran : run p cfg policy t w ticks = .ok (u,z)) :
+    Admitted p need u ∧ Transition t w u z := by
   induction ticks generalizing t w with
   | nil => cases ran; exact ⟨live,.same _ _⟩
   | cons _ _ ih =>
     obtain ⟨⟨_,_⟩,selected,rest⟩ := Result.bind_ok ran
-    obtain ⟨next,part⟩ := live.step selected
+    obtain ⟨next,part⟩ := live.step plan selected
     obtain ⟨last,tail⟩ := ih next rest
     exact ⟨last,part.trans tail⟩
+
+theorem Session.step (live : Session p need t w) (ran : Scheduler.step p cfg policy tick w t = .ok (u,z)) :
+    Session p need u z ∧ Transition t w u z := by
+  obtain ⟨valid,path⟩ := live.control.step live.plan ran
+  exact ⟨⟨live.plan,valid,path.valid live.inventory⟩,path⟩
+
+theorem Session.schedule (live : Session p need t w) (ran : run p cfg policy t w ticks = .ok (u,z)) :
+    Session p need u z ∧ Transition t w u z := by
+  obtain ⟨valid,path⟩ := live.control.schedule live.plan ran
+  exact ⟨⟨live.plan,valid,path.valid live.inventory⟩,path⟩
 
 theorem Covered.initial (plan : Covered p) (found : p.findProc? name = some q)
     (arity : args.size = q.decl.args.length) (space : args.size ≤ 2^63) (input : Ready args) :

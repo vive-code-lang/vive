@@ -1,0 +1,61 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.FloatingC.Flow
+import Vive.Compiler.ProofReport
+
+namespace Vive.Compiler.Coverage
+open Core ProofReport
+open JsonOutput (Value encode)
+
+private def assumptions (names : List String) : List String :=
+  let ieee := if names.isEmpty then [] else
+    ["The listed primitives round to nearest, ties to even, with gradual underflow and quiet arithmetic NaNs",
+     "The runtime bitcast helpers preserve each bit of the indicated IEEE encoding"]
+  ["The supplied argument tuple has the declared types and occupancy",
+   "The modeled call has distinct writable objects for declared positions and valid restrict pointers",
+   "The C frontend, standard macros, call ABI, C compilation and machine execution are trusted"] ++ ieee
+
+private def mixed (graph : Checked) (l : Native.Lowering) (root : String) : Value :=
+  match Native.FloatingC.Flow.inspect graph l root with
+  | .error why => unsupported graph root none why
+  | .ok image =>
+    let names := (image.primitives.map C.Floating.Primitive.spelling).eraseDups
+    let forward := decide image.Forward
+    let exact := image.worker.singleResult
+    let primary := if names.isEmpty then "issued_bits" else if exact then "issued_unique" else "issued_required"
+    let relation := [primary, "Paired.of_native", "Agreement.defined"] ++
+      (if exact then ["Paired.of_return"] else []) ++ (if forward then ["Paired.terminates"] else [])
+    let claims := ["The complete emitted C definition agrees on every finite prefix with a permitted execution of the typed selected Core worker",
+      "Each C control label identifies its corresponding Core instruction, and every initialized numeric slot agrees",
+      "Each modeled return has the same status and declared output types"] ++
+      (if exact then ["The numerical result is unique. Completed runs match the deterministic reference in both directions"] else []) ++
+      (if forward then ["Every argument tuple returns within the number of Core instruction sites"] else [])
+    let body := proved (relation.map ("ViveProofs.Renderer.Floating.Flow." ++ ·)) claims
+      (assumptions names ++ ["Integer expressions use the scalar C model and specified word helpers"])
+    counted body [("blocks", encode image.body.pcs.length), ("primitives", encode names), ("optimized", encode false)]
+
+/-- Inspect floating workers using the original selected graph, even
+    when the prepared lowering contains optimized procedures. -/
+def renderedFloating? (graph : Checked) (l : Native.Lowering) (root : String) : Option Value := do
+  let q ← graph.findProc? root
+  guard (q.decl.slots.any (fun s => s.ty matches .fp _))
+  if (Reference.FloatingSequence.certify graph.records q).isNone then
+    return mixed graph l root
+  match Native.FloatingC.inspect graph l root with
+  | .error why => return unsupported graph root none why
+  | .ok checked =>
+    let names := (checked.primitives.map C.Floating.Primitive.spelling).eraseDups
+    let noArithmetic := names.isEmpty
+    let claim := if noArithmetic then "ViveProofs.Renderer.Floating.issued_bits" else
+      "ViveProofs.Renderer.Floating.issued_required"
+    let body := proved
+      [claim, "ViveProofs.Renderer.Floating.issued_canonical", "ViveProofs.Renderer.Floating.required_status"]
+      ["The complete emitted C definition parses and terminates in the scalar C model",
+       "Each finite prefix avoids undefined operations in the model",
+       "Its status and every initialized numeric slot correspond to a permitted execution of the original selected Core worker",
+       if noArithmetic then "The result matches the deterministic reference for any numerical platform" else
+         "With canonical arithmetic NaNs the same result matches the deterministic reference"]
+      (assumptions names)
+    return counted body [("blocks", encode checked.image.definition.worker.blocks.length),
+      ("primitives", encode names), ("optimized", encode false)]
+
+end Vive.Compiler.Coverage

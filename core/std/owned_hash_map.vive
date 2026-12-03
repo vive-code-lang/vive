@@ -848,3 +848,20 @@ fn map_disjoint_close<K,V>(take held:MapDisjoint<K,V>, take values:slots<V>) -> 
     empty_values:
     slots.release_empty values else empty_values
     pack map ..
+
+namespace
+# A miss succeeds with found = 0. On either callback outcome all three
+# arguments keep their edits. Only the value is lent out of the bucket.
+method map_edit_value<A,S,V> in item:V state:S args:A ok = err =
+
+private fn hm_edit<K,V,S,A>(edit bucket:HmBucket<K,V>, edit state:S, edit args:A)
+  invoke map_edit_value bucket.value state args ?
+
+fn map_edit<K,V,S,A>(edit map:HashMap<K,V>, edit key:K, edit state:S, edit args:A) -> found:word
+  let cells:slots<HmBucket<K,V>>, mask hash pos:word
+  with edit map as cells mask
+    if try hm_probe(cells, mask, key, hash, pos)
+      edit.call(hm_edit<K,V,S,A>, cells, pos, state, args) ?
+      found = 1
+    else
+      found = 0

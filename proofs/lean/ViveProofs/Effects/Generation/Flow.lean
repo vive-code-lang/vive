@@ -7,6 +7,51 @@ namespace ViveProofs.Effects.Generation
 open Vive.Surface
 open ViveProofs.Parser (Reads reads_bind)
 
+theorem lifted {op : Except String α} (h : Reads (liftM op : Pass σ α) q v z) : op = .ok v := by
+  cases op <;> cases h
+  rfl
+
+/-- Successive reads of a source-ordered collection. -/
+inductive Sequence (f : α → Pass σ β) : List α → σ → List β → σ → Prop
+  | nil : Sequence f [] q [] q
+  | cons (head : Reads (f x) q y u) (tail : Sequence f xs u ys z) : Sequence f (x::xs) q (y::ys) z
+
+namespace Sequence
+variable {f : α → Pass σ β}
+
+private theorem list (h : Reads (xs.mapM f) q ys z) : Sequence f xs q ys z := by
+  induction xs generalizing ys q with
+  | nil => cases h; exact .nil
+  | cons x xs ih =>
+    rw [List.mapM_cons,reads_bind] at h
+    obtain ⟨y,u,first,rest⟩ := h
+    obtain ⟨_,_,tail,done_⟩ := (reads_bind ..).mp rest
+    cases done_
+    exact .cons first (ih tail)
+
+theorem array {xs : Array α} (h : Reads (xs.mapM f) q ys z) : Sequence f xs.toList q ys.toList z := by
+  apply list
+  rw [← Array.toList_mapM]
+  exact (ViveProofs.Parser.reads_map ..).mpr ⟨ys,h,rfl⟩
+
+theorem member (steps : Sequence f xs q ys z) (mem : b ∈ ys) : ∃ a ∈ xs, ∃ s t, Reads (f a) s b t := by
+  induction steps with
+  | nil => cases mem
+  | cons head _ ih =>
+    cases mem with
+    | head => exact ⟨_,.head _,_,_,head⟩
+    | tail _ rest =>
+      obtain ⟨a,m,h⟩ := ih rest
+      exact ⟨a,.tail _ m,h⟩
+
+theorem project (steps : Sequence f xs q ys z) (view : α → γ) (image : β → γ)
+    (law : ∀ {x q y z}, Reads (f x) q y z → image y = view x) : ys.map image = xs.map view := by
+  induction steps with
+  | nil => rfl
+  | cons h _ ih => simp [law h,ih]
+
+end Sequence
+
 /-- A relation on the starting and finishing states of every successful pass. -/
 structure Relates (r : σ → σ → Prop) (m : Pass σ α) : Prop where
   success : Reads m s x t → r s t
@@ -104,21 +149,27 @@ theorem array_for (xs : Array α) (f : α → β → Pass σ (ForInStep β))
     Relates r (forIn xs b f) :=
   array_for' xs (fun x _ => f x) (fun x _ b => h x b) b
 
-private theorem list_mapM (xs : List α) (f : α → Pass σ β)
-    (h : ∀ x ∈ xs, Relates r (f x)) : Relates r (xs.mapM f) := by
-  induction xs with
+private theorem list_fold (xs : List α) (f : β → α → Pass σ β)
+    (h : ∀ b a, Relates r (f b a)) (b : β) : Relates r (xs.foldlM f b) := by
+  induction xs generalizing b with
   | nil => exact pure _
-  | cons x xs ih =>
-    rw [List.mapM_cons]
-    exact bind (h x (by simp)) fun _ => bind (ih (fun v mem => h v (.tail _ mem))) fun _ => pure _
+  | cons a xs ih => exact bind (h b a) ih
+
+theorem array_fold (xs : Array α) (f : β → α → Pass σ β)
+    (h : ∀ b a, Relates r (f b a)) (b : β) : Relates r (xs.foldlM f b) := by
+  rw [← Array.foldlM_toList]
+  exact list_fold xs.toList f h b
+
+private theorem sequence (steps : Sequence f xs q ys z)
+    (h : ∀ x ∈ xs, Relates r (f x)) : r q z := by
+  induction steps with
+  | nil => exact Std.Refl.refl _
+  | cons head _ ih =>
+    exact Trans.trans ((h _ (.head _)).success head) (ih (fun x mem => h x (.tail _ mem)))
 
 theorem array_mapM (xs : Array α) (f : α → Pass σ β)
-    (h : ∀ x ∈ xs, Relates r (f x)) : Relates r (xs.mapM f) := by
-  have flow := list_mapM xs.toList f (fun a mem => h a (by simpa using mem))
-  rw [← Array.toList_mapM] at flow
-  constructor
-  intro s out z ok
-  exact flow.success ((ViveProofs.Parser.reads_map ..).mpr ⟨out,ok,rfl⟩)
+    (h : ∀ x ∈ xs, Relates r (f x)) : Relates r (xs.mapM f) :=
+  ⟨fun ok => sequence (.array ok) (by simpa using h)⟩
 
 end Relates
 

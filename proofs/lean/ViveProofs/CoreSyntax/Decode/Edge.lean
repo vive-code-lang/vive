@@ -14,7 +14,7 @@ def Callable (op : Op) := ∃ callee types args windows, op = .call callee types
 
 inductive Edge (label : String → Nat → Prop) (next : Nat → Prop) (op : Op) :
     Continuation → Nat → Nat → Prop where
-  | straight (total : op.mayFail = false) (ok : next pc) : Edge label next op .next pc pc
+  | straight (total : op.canTakeFailure = false) (ok : next pc) : Edge label next op .next pc pc
   | target (call : Callable op) (ok : label dest pc) : Edge label next op (.target dest) pc pc
   | branch (ok : label yes left) (err : label no right) : Edge label next op (.branch yes no) left right
   | otherwise (allowed : dest = refusalLabel → op.mayFail) (ok : next left) (err : label dest right) :
@@ -34,7 +34,7 @@ theorem edge_iff (edge : Continuation) :
   · intro read
     cases edge <;> simp only [Continuation.resolve,pure_bind] at read
     case next =>
-      cases h : op.mayFail <;> rw [h] at read
+      cases h : op.canTakeFailure <;> rw [h] at read
       · obtain ⟨pc,ok,eq⟩ := Result.bind_ok read
         cases eq
         exact ⟨_,_,.straight h ok,rfl⟩

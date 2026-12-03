@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Terms
+import Vive.Compiler.Correspondence.Lexical.Assumptions
 
 /-! Checked intervals for symbolic operands. Each comparison on a
     physical path contributes a fact. Its logical consequences can
@@ -30,6 +30,16 @@ def restrict (r : Limits facts x) (t : Test) (known : facts.entails t) : Limits 
     match lit : t.right.literal? with
     | none => r
     | some b =>
+      if neq : t.relation = .different then
+        let low := if b.toNat = r.lo then r.lo+1 else r.lo
+        let high := if b.toNat = r.hi then r.hi-1 else r.hi
+        ⟨low,high,fun {v} f => by
+          have seen := known v f
+          simp only [Test.holds,neq,WordRelation.holds,h,Term.read_literal lit] at seen
+          obtain ⟨l,u⟩ := r.valid f
+          dsimp only [low,high]
+          split <;> split <;> omega⟩
+      else
       let lo := t.relation.lowerBound b.toNat
       let hi := t.relation.upperBound b.toNat
       ⟨max r.lo lo, min r.hi hi,fun {v} f => by
@@ -42,16 +52,16 @@ def restrict (r : Limits facts x) (t : Test) (known : facts.entails t) : Limits 
         omega⟩
   else r
 
-private def applyFacts (r : Limits facts x) (more : List Test) (sub : more ⊆ facts) : Limits facts x :=
+private def applyFacts (r : Limits facts x) (more : List Test) (sub : more ⊆ facts.rules) : Limits facts x :=
   match more with
   | [] => r
   | t :: rest =>
     have known : facts.entails t := fun _ hv => hv t (sub (List.mem_cons_self ..))
-    let b := r.restrict t known
-    applyFacts (b.restrict t.flip (fun v hv => Test.holds_flip (known v hv))) rest
-      (fun _ h => sub (List.mem_cons_of_mem _ h))
+    let previous := applyFacts r rest (fun _ h => sub (List.mem_cons_of_mem _ h))
+    let b := previous.restrict t known
+    b.restrict t.flip (fun v hv => Test.holds_flip (known v hv))
 
-def withFacts (r : Limits facts x) : Limits facts x := r.applyFacts facts (by simp)
+def withFacts (r : Limits facts x) : Limits facts x := r.applyFacts (facts.about x x) (facts.relevant x x)
 
 private def below (x y : Term) (t : Test) :=
   t.left = x ∧ t.right = y ∧ t.relation.impliesLE = true
@@ -66,12 +76,12 @@ private def order (lx : Limits facts x) (ly : Limits facts y) :
     Option (PLift (∀ v, facts.holds v → x.eval v ≤ y.eval v)) :=
   if range : lx.hi ≤ ly.lo then some ⟨fun _ seen =>
     UInt64.le_iff_toNat_le.mpr (Nat.le_trans (lx.valid seen).2 (Nat.le_trans range (ly.valid seen).1))⟩
-  else if path : ∃ t ∈ facts, below x y t ∨ below x y t.flip then
+  else if path : ∃ t ∈ facts.about x y, below x y t ∨ below x y t.flip then
     some ⟨fun _ seen => by
       apply UInt64.le_iff_toNat_le.mpr
       obtain ⟨t,h,e|e⟩ := path
-      · exact ordered e (seen t h)
-      · exact ordered e (Test.holds_flip (seen t h))⟩
+      · exact ordered e (seen t (facts.relevant x y h))
+      · exact ordered e (Test.holds_flip (seen t (facts.relevant x y h)))⟩
   else none
 
 private theorem bit_xor (x y : UInt64) (a : x.toNat ≤ 1) (b : y.toNat ≤ 1) :
@@ -80,13 +90,48 @@ private theorem bit_xor (x y : UInt64) (a : x.toNat ≤ 1) (b : y.toNat ≤ 1) :
   have ys : y = 0 ∨ y = 1 := by simp only [←UInt64.toNat_inj,UInt64.reduceToNat]; omega
   rcases xs with rfl|rfl <;> rcases ys with rfl|rfl <;> decide
 
-def binary (op : Bin) (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin op x y) :=
-  match op with
-  | .add => upper (lx.hi + ly.hi) (fun f => by
+private def sum (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin .add x y) :=
+  if exact_ : lx.hi+ly.hi < 2^64 then
+    ⟨lx.lo+ly.lo,lx.hi+ly.hi,fun f => by
       have := lx.valid f
       have := ly.valid f
       simp only [Term.eval,Bin.eval,UInt64.toNat_add]
-      omega)
+      omega⟩
+  else word _ _
+
+private theorem divide_le {a b c : Nat} (h : a ≤ b) : a/c ≤ b/c := by
+  cases c with
+  | zero => simp
+  | succ c => exact (Nat.le_div_iff_mul_le (by omega)).mpr (Nat.le_trans (Nat.div_mul_le_self ..) h)
+
+private def shr (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin .shr x y) :=
+  if fixed : ly.lo = ly.hi then
+    let factor := 2^(ly.lo%64)
+    ⟨lx.lo/factor,lx.hi/factor,fun {v} f => by
+      have key : (y.eval v).toNat = ly.lo := by have := ly.valid f; omega
+      simp only [Term.eval,(Arithmetic.shifts _ _).1,key]
+      obtain ⟨a,b⟩ := lx.valid f
+      exact ⟨divide_le a,divide_le b⟩⟩
+  else upper lx.hi (fun f => by
+    simp only [Term.eval,(Arithmetic.shifts _ _).1]
+    exact Nat.le_trans (Nat.div_le_self ..) (lx.valid f).2)
+
+private def shl (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin .shl x y) :=
+  let factor := 2^(ly.lo%64)
+  if fixed : ly.lo = ly.hi ∧ lx.hi * factor < 2^64 then
+    ⟨lx.lo*factor,lx.hi*factor,fun {v} f => by
+      have key : (y.eval v).toNat = ly.lo := by have := ly.valid f; omega
+      simp only [Term.eval,(Arithmetic.shifts _ _).2,key]
+      obtain ⟨left,right⟩ := lx.valid f
+      have a := Nat.mul_le_mul_right factor left
+      have b := Nat.mul_le_mul_right factor right
+      rw [Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt b fixed.2)]
+      exact ⟨a,b⟩⟩
+  else word _ _
+
+def binary (op : Bin) (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin op x y) :=
+  match op with
+  | .add => sum lx ly
   | .sub =>
     match order ly lx with
     | none => word _ _
@@ -114,9 +159,8 @@ def binary (op : Bin) (lx : Limits facts x) (ly : Limits facts y) : Limits facts
       have l := Nat.and_le_left (n := (x.eval v).toNat) (m := (y.eval v).toNat)
       have r := Nat.and_le_right (n := (x.eval v).toNat) (m := (y.eval v).toNat)
       omega)
-  | .shr => upper lx.hi (fun f => by
-      simp only [Term.eval,(Arithmetic.shifts _ _).1]
-      exact Nat.le_trans (Nat.div_le_self ..) (lx.valid f).2)
+  | .shl => shl lx ly
+  | .shr => shr lx ly
   | _ => word _ _
 
 def divide (rem : Bool) (lx : Limits facts x) : Limits facts (.quotient rem x y) :=

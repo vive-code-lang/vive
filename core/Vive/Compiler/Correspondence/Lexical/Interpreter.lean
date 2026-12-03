@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Regions.Evaluator
     iterations along a nested path. The relational specification covers
     all finite paths. -/
 namespace Vive.Compiler.Correspondence.Lexical
-abbrev Answerer := String → List UInt64 → Option (Option UInt64)
+abbrev Answerer := String → List UInt64 → Option (Option Packet)
 def permits (p : Answerer) (e : Event) := p e.name e.args = some e.answer
 abbrev Interpreter (r : Region Event α β) := Region.Evaluator permits r
 
@@ -60,6 +60,12 @@ def select (cond : Scalar) (a : Interpreter r) (b : Interpreter s) : Interpreter
 def iteration (cond : Scalar) (b : Interpreter r) : Interpreter (Lexical.iteration cond r) :=
   (select cond b (.pure (fun (s : Scope) => (.inr (.leave s) : Flow)))).seq (.pure Flow.recur)
 
+def count (name : String) (bound : Scalar) (body : Interpreter r) (rest : Interpreter s) :
+    Interpreter (Count.run name bound r s) :=
+  let pass := after (body.seq (.pure Count.finish)) (compute (Count.advance name))
+  after (compute (Count.setup name bound))
+    (after (iteration Count.condition pass).loop ((Region.Evaluator.pure Count.exitScope).seq rest))
+
 end Interpreter
 
 open Interpreter (compute) in
@@ -69,13 +75,14 @@ def Block.interpreter : (b : Block) → Interpreter b.run
   | .assign n d e b => Interpreter.after (compute (enter false n.text d e)) b.interpreter
   | .branch _ e y n b => Interpreter.after (Interpreter.select e y.interpreter n.interpreter) b.interpreter
   | .loop _ e body b => Interpreter.after (Interpreter.iteration e body.interpreter).loop b.interpreter
+  | .count n _ v a b => Interpreter.count n.text v a.interpreter b.interpreter
   | .transfer _ again => .pure fun (s : Scope) => (.inr (if again then .again s else .leave s) : Flow)
   | .ret _ v => compute (returnValue v)
 
 def Procedure.interpreter (p : Procedure) : Interpreter p.run :=
   (Region.Evaluator.pure (arguments p)).seq (p.body.interpreter.cases (.pure Sum.inr))
 
-abbrev Output := List Event × Option UInt64
+abbrev Output := List Event × Option Packet
 
 private def publish : Option (List Event × Flow) → Option Output
   | some (log,.inr (.answer r)) => some (log,r)

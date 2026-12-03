@@ -7,6 +7,13 @@ namespace ViveProofs.Grammar
 def lexicalClasses : List String :=
   ["IDENT", "INT", "FLOAT", "STRING", "BYTE-STRING", "CORE-NAME", "NEWLINE", "INDENT", "DEDENT"]
 
+/-- The entry production and lexical classes of a published grammar. -/
+structure Dialect where
+  root : String
+  classes : List String
+
+def Dialect.surface : Dialect := ⟨"program", lexicalClasses⟩
+
 inductive Symbol where
   | production (name : String)
   | lexical (kind : String)
@@ -21,31 +28,32 @@ def Rule.symbols : Rule → List Symbol
   | .seq a b | .alt a b => a.symbols ++ b.symbols
   | .optional t | .many t => t.symbols
 
-def Symbol.Declared (names : List String) : Symbol → Prop
+def Symbol.Declared (names : List String) (s : Symbol) (dialect : Dialect := .surface) : Prop :=
+  match s with
   | .production n => n ∈ names
-  | .lexical n => n ∈ lexicalClasses
+  | .lexical n => n ∈ dialect.classes
 
-instance (names : List String) (s : Symbol) : Decidable (s.Declared names) := by
+instance (names : List String) (s : Symbol) (dialect : Dialect) : Decidable (s.Declared names dialect) := by
   cases s <;> unfold Symbol.Declared <;> infer_instance
 
-private abbrev Bodies (rules : Rules) (names : List String) :=
-  ∀ p ∈ rules, ∀ s ∈ p.2.symbols, s.Declared names
+private abbrev Bodies (rules : Rules) (names : List String) (dialect : Dialect) :=
+  ∀ p ∈ rules, ∀ s ∈ p.2.symbols, s.Declared names dialect
 
 /-- The complete grammar has a unique definition for the entry and every
     referenced production. This permits mutually recursive definitions. -/
-structure Closed (rules : Rules) : Prop where
+structure Closed (rules : Rules) (dialect : Dialect := .surface) : Prop where
   unique : (rules.map Prod.fst).Nodup
-  entry : "program" ∈ rules.map Prod.fst
-  bodies : Bodies rules (rules.map Prod.fst)
+  entry : dialect.root ∈ rules.map Prod.fst
+  bodies : Bodies rules (rules.map Prod.fst) dialect
 
-instance (rules : Rules) : Decidable (Closed rules) :=
+instance (rules : Rules) (dialect : Dialect) : Decidable (Closed rules dialect) :=
   let names := rules.map Prod.fst
-  decidable_of_iff (names.Nodup ∧ "program" ∈ names ∧ Bodies rules names)
+  decidable_of_iff (names.Nodup ∧ dialect.root ∈ names ∧ Bodies rules names dialect)
     ⟨fun ⟨u,e,b⟩ => ⟨u,e,b⟩, fun h => ⟨h.unique,h.entry,h.bodies⟩⟩
 
 /-- The first-match lookup used while expanding a reference selects its
     unique declared body. -/
-theorem Closed.lookup_iff (h : Closed rules) :
+theorem Closed.lookup_iff (h : Closed rules dialect) :
     rules.lookup n = some term ↔ (n,term) ∈ rules := by
   have unique := h.unique
   clear h
@@ -61,7 +69,7 @@ theorem Closed.lookup_iff (h : Closed rules) :
     · have ne : (n == k) = false := by simpa using eq
       simpa [List.lookup_cons, eq, ne] using ih unique.2
 
-theorem Closed.reference (h : Closed rules) (member : (k,body) ∈ rules)
+theorem Closed.reference (h : Closed rules dialect) (member : (k,body) ∈ rules)
     (ref : Symbol.production n ∈ body.symbols) :
     ∃ term, rules.lookup n = some term := by
   obtain ⟨⟨_,term⟩, hit, rfl⟩ := List.mem_map.mp (h.bodies _ member _ ref)
@@ -80,7 +88,7 @@ private theorem Bound.left (h : Bound g (xs ++ ys)) : Bound g xs :=
 private theorem Bound.right (h : Bound g (xs ++ ys)) : Bound g ys :=
   fun n mem => h n (List.mem_append_right xs mem)
 
-private theorem transport (closed : Closed scope)
+private theorem transport (closed : Closed scope dialect)
     (fromTable : Retains scope table) (toTable : Retains scope target)
     (d : Derives table v r xs) (bound : Bound scope r.symbols) : Derives target v r xs := by
   induction d with
@@ -105,7 +113,7 @@ private theorem transport (closed : Closed scope)
 /-- With a shared vocabulary, extending a closed grammar while retaining
     each definition preserves the exact language of every original entry,
     including `program`. Keyword reservation is part of the vocabulary. -/
-theorem Closed.entry_congr (closed : Closed original) (retains : Retains original extended)
+theorem Closed.entry_congr (closed : Closed original dialect) (retains : Retains original extended)
     (name : String) (inside : name ∈ original.map Prod.fst) (v : Vocabulary α) (xs : List α) :
     Derives original v (.ref name) xs ↔ Derives extended v (.ref name) xs := by
   have same : Retains original original := fun _ _ mem => closed.lookup_iff.mpr mem

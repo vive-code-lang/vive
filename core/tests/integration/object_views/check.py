@@ -16,7 +16,7 @@ SOURCE = HERE / 'access.vive'
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        pairs = [s for name in ('replace', 'increment', 'length') for s in (name, 'vive_' + name)]
+        pairs = [s for name in ('replace', 'increment', 'length', 'field_edit', 'update_batch') for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
         subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-shared', '-fPIC',
@@ -40,6 +40,34 @@ def main():
             ref = json.loads(subprocess.check_output([VIVE, 'opt', 'inspect', SOURCE, 'replace',
                 '--emit', 'reference', '--', 'hex:'+data.hex(), str(offset), str(count), str(value)]))
             assert ref['result'] == (-2 if success else None) and ref['mutableBytes'] == [list(bytes(backing))]
+        fn = dll.vive_field_edit
+        fn.argtypes, fn.restype = [ptr, size, word, c.POINTER(word)], c.c_bool
+        entry = row + bytes(8)
+        other = b'\x01' + entry[1:]
+        edited = b'\x01' + row[1:] + (42).to_bytes(8, 'little')
+        invalid = entry[:2] + b'\xff\x7f' + entry[4:]
+        marked = row + (7).to_bytes(8, 'little')
+        for first, index, result, expected in [
+            (entry, 0, 1, edited + other), (entry, 1, 2, entry + edited),
+            (invalid, 0, None, invalid + other), (entry, 2, None, entry + other),
+            (marked, 0, None, b'\x01' + marked[1:] + other),
+        ]:
+            backing = (word * 4).from_buffer_copy(first + other)
+            out = word(71)
+            assert fn(backing, 32, index, c.byref(out)) == (result is not None)
+            assert bytes(backing) == expected
+            assert out.value == (result if result is not None else 71)
+            ref = json.loads(subprocess.check_output([VIVE, 'opt', 'inspect', SOURCE, 'field_edit',
+                '--emit', 'reference', '--', 'hex:'+(first + other).hex(), str(index)]))
+            assert ref['result'] == result and ref['mutableBytes'] == [list(expected)]
+        fn = dll.vive_update_batch
+        fn.argtypes, fn.restype = [ptr, word, c.POINTER(word)], c.c_bool
+        batch = (word * 4).from_buffer_copy(marked + other)
+        previous = word(19)
+        assert not fn(batch, 2, c.byref(previous)) and previous.value == 19
+        assert bytes(batch) == marked + other
+        assert fn(batch, 0, c.byref(previous)) and previous.value == 7
+        assert batch[1] == 8 and bytes(batch)[0] == 1 and bytes(batch)[16:] == other
         fn = dll.vive_increment
         fn.argtypes, fn.restype = [ptr, size, word, c.POINTER(c.c_int32)], c.c_bool
         values = (c.c_int32 * 2)(10, 2**31-1)
