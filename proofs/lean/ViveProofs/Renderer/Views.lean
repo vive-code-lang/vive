@@ -6,6 +6,7 @@ import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Tiling.Visits
 import ViveProofs.Renderer.Views.Paint
 import ViveProofs.Renderer.Views.Document
+import ViveProofs.Renderer.Views.Providers
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.RoundTrip
 
