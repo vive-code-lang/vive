@@ -1,149 +1,257 @@
 # Use Vive from Python
 
-Install a platform wheel of `vive-compiler` into Python 3.11 or newer.
-The import is `vive`. The wheel contains one compiler executable, the
-Core standard library and the native runtime. Checking and generating C need
-no extra packages, source checkout, network access or Lean installation.
-Building a native library also needs a C compiler and the target linker.
+Use the `vive-compiler` wheel to check Core files, build packages that combine
+Surface and Core, or generate C for a host application. The distribution
+installs the `vive` Python module, a compiler executable, the Core standard
+library and the native runtime. Checking and C generation work offline with
+the wheel alone. To compile a native library, install Clang and a linker.
+
+## Install the compiler
+
+Choose a successful [wheel build](https://github.com/vive-code-lang/vive/actions/workflows/wheels.yml)
+for the revision you need. Download the artifact for the **machine that runs
+the compiler**. The choices are `linux_x86_64`, `linux_aarch64` and
+`macosx_15_0_arm64` (Apple Silicon, macOS 15 or later). You can also
+[build the wheel from source](#build-and-test-the-wheel).
+
+In a fresh working directory, unpack the selected artifact into `wheels/`.
+Use Python 3.11 or later. Run the examples below from this directory with
+the environment active.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install --no-index --find-links=wheels vive-compiler
+python -m vive --version
+```
+
+The version includes the Git commit used to build the wheel. The installed
+`vive` command and `python -m vive` accept the same arguments. Use
+`python -m vive package --help` for the [package commands](../core/design/packages.md).
 
 ## Build a library
 
-For a project with a `vive.toml` and an `[exports]` table, use the same
-[package compiler](../core/design/packages.md) as the repository driver.
+Create a `packet/` directory. Save this Core procedure as `packet/reader.vive`.
+It borrows the input bytes and tries to read a four-byte little-endian
+integer at the given byte offset. The `?` on the read returns through the
+error exit if the requested span extends past the input.
+
+```vive
+proc read in input:bytes val offset:word value?:word ok = value err =
+  bytes.read value input offset u32le ?
+  return ok
+end
+```
+
+Save this manifest as `packet/vive.toml`. Its export binds the procedure
+`read` to the C symbol `vive_read`.
+
+```toml
+[package]
+name = "packet"
+version = "1"
+sources = ["reader.vive"]
+
+[exports]
+read = "vive_read"
+```
+
+Run `python -m vive check packet/reader.vive` to check the procedure. Run
+the following in Python to compile the package and call it from the same
+process.
+
+```python
+import ctypes as C
+import vive
+
+report = vive.build("packet", "packet.so", header="packet.h", cc="clang")
+read = C.CDLL("./packet.so").vive_read
+read.restype = C.c_bool
+read.argtypes = [C.POINTER(C.c_uint8), C.c_size_t, C.c_uint64, C.POINTER(C.c_uint64)]
+
+data = bytearray([1, 2, 0, 0])
+span = (C.c_uint8 * len(data)).from_buffer(data)
+value = C.c_uint64()
+if read(span, len(span), 0, C.byref(value)):
+    print(value.value)
+print(read(span, len(span), 1, C.byref(value)))
+```
+
+```text
+513
+False
+```
+
+`packet.h` gives the signature used by `ctypes`. The native function borrows
+the original `bytearray` for the duration of each call. Offset 0 yields
+1 + 2 × 256. Offset 1 leaves only three bytes, so the call returns false.
+Consume the output word only on success.
+
+Use `kind="static"` and an archive filename for a static library. Pass
+`cache=...` to choose where the package driver stores reusable work.
+`report["objects"]` lists the objects compiled during this build. Repeating
+the build with the same inputs and cache yields an empty list. For a larger
+example, the [installed-wheel test](smoke.py) calls an export from a
+[mixed Surface and Core package](../core/tests/integration/packages/mixed/vive.toml).
+
+## Generate C for an existing build
+
+If your build already supplies the runtime, use `vive.export` to select
+procedures from one Core file. Map each procedure to an ASCII C identifier
+starting with `vive_`. For the packet reader, the call writes `vive_read.c`
+and `vive_read.abi.h` to `raw/`.
 
 ```python
 import vive
 
-report = vive.build("packets", "packets.so", header="packets.h", cc="clang")
-print(report["objects"])  # Only the objects compiled on this build
-```
-
-Use `kind="static"` for a static library. Pass `cache=...` to choose the
-package cache. A build reuses unchanged workers and keeps its compiler
-processes alive across package operations. Python is off the native execution
-path. The generated header defines the ABI, including the distinction between
-successful and refused operations. The [installed-wheel test](smoke.py)
-uses ctypes to borrow a writable Python buffer without copying it.
-
-## Generate C for an existing build
-
-```python
-api = vive.export("index.vive", {"run": "vive_index"}, "generated")
+api = vive.export("packet/reader.vive", {"read": "vive_read"}, "raw")
 print(api["exports"][0]["declaration"])
-print(api["sources"])  # Files to track for incremental builds
 ```
 
-The compiler writes C and an ABI header for each selected procedure. Exports
-use ASCII C identifiers starting with `vive_`. Use `vive.runtime` for the
-include path and any required runtime sources. See the
-[native manual](../core/tools/native.md) for providers and link options.
-The API raises `subprocess.CalledProcessError` with compiler diagnostics
-in `stderr`. Use `vive.compiler` to invoke the executable directly.
-
-```sh
-python -m vive check index.vive
-python -m vive export index.vive run vive_index > index.c
-python -m vive package --help
+```c
+bool vive_read(const uint8_t *p0, size_t n0, uint64_t x1, uint64_t *result);
 ```
 
-The console command `vive` accepts the same arguments. The developer
-checkout supplies proof inspection, the editor and research tooling.
+For a package, `vive.export_package("packet", "raw-package")` writes the
+units for the manifest exports and `package.h`. Its report lists the C
+filenames in `units` and the required runtime filenames in `runtime`. Both
+export APIs report the transitive inputs in `sources`. C generation needs
+source for every reachable worker. A dependency available only as a
+prebuilt object can participate in a native library build.
+
+`vive.runtime` is the directory for runtime headers and sources.
+`vive.compiler` is the executable path. To write one C unit to stdout, run
+`python -m vive export packet/reader.vive read vive_read`. On compiler
+failure the Python build and export APIs raise `subprocess.CalledProcessError`
+with diagnostics in `stderr`. See the [native manual](../core/tools/native.md)
+for foreign providers and link options.
 
 ## Stage sources for a C or C++ build
 
-Run the generator before configuring the downstream build. Select procedures
-from a single file or use the exports declared in a package.
+Staging collects the generated C, headers, required runtime files,
+`LICENSE`, `NOTICE` and a relocatable `sources.cmake` in one directory.
+[Ship that directory to another machine](#ship-the-staged-directory) or
+[regenerate it during development](#rebuild-on-edits-with-ninja).
+
+Save this client as `main.cc` beside `packet/`. It calls the same export
+as the Python client.
+
+```cpp
+#include "package.h"
+#include <iostream>
+
+int main() {
+    uint8_t data[] = {1, 2, 0, 0};
+    uint64_t value;
+    if (!vive_read(data, sizeof data, 0, &value)) return 1;
+    std::cout << value << '\n';
+}
+```
+
+Save this `CMakeLists.txt` beside `main.cc`. With `VIVE_MODULE` set, CMake
+runs the wheel's generator during configuration. The default reads the
+source list from a staged directory. Both paths compile the Vive units
+as C11 and link them into the C++ client.
+
+```cmake
+cmake_minimum_required(VERSION 3.19)
+project(packet_client LANGUAGES C CXX)
+if(VIVE_MODULE)
+  include("${VIVE_MODULE}")
+  vive_generate(packet generated)
+else()
+  include("${CMAKE_CURRENT_SOURCE_DIR}/generated/sources.cmake")
+endif()
+add_executable(client main.cc ${VIVE_SOURCES} ${VIVE_RUNTIME_SOURCES})
+target_include_directories(client PRIVATE ${VIVE_INCLUDE_DIRS})
+target_compile_features(client PRIVATE c_std_11)
+target_compile_options(client PRIVATE -fno-fast-math -ffp-contract=off)
+find_package(Threads REQUIRED)
+target_link_libraries(client PRIVATE Threads::Threads m)
+```
+
+### Ship the staged directory
+
+On the machine with the wheel, stage the package.
 
 ```sh
-python -m vive.stage index.vive generated/index run=vive_index --depfile index.d
-python -m vive.stage packets generated/packets
+python -m vive.stage packet generated
 ```
 
-The output directory contains the generated C, public headers
-(`vive_index.abi.h` or `package.h`), runtime sources and headers,
-`LICENSE`, `NOTICE` and `sources.cmake`. You can move this directory
-to a machine without Vive, Python or Lean. Include the public header in
-the caller and compile the generated units as C11. For example, in a
-Linux CMake project with C and C++ enabled and an existing target `app`,
+Copy `generated/`, `main.cc` and `CMakeLists.txt` together. On the receiving
+machine, run these commands from the directory containing the copies. This
+step uses CMake 3.19+ and the C and C++ toolchain. The client prints `513`.
 
-```cmake
-include("${CMAKE_CURRENT_SOURCE_DIR}/generated/index/sources.cmake")
-target_sources(app PRIVATE ${VIVE_SOURCES} ${VIVE_RUNTIME_SOURCES})
-target_include_directories(app PRIVATE ${VIVE_INCLUDE_DIRS})
-target_compile_features(app PRIVATE c_std_11)
-find_package(Threads REQUIRED)
-target_link_libraries(app PRIVATE Threads::Threads m)
+```sh
+cmake -S . -B build -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+cmake --build build
+./build/client
 ```
 
-Provide any foreign functions used by the program. When combining groups
-from the same compiler, compile each required runtime file only once.
-Use the fragment's list of current units even if an earlier run left
-other files in the directory.
+For a standalone file, use
+`python -m vive.stage packet/reader.vive generated-file read=vive_read`
+and include `vive_read.abi.h` in the caller. For either form, compile the
+units listed by the fragment. Files from an earlier generation can remain
+in the directory. Supply the foreign functions your program uses and
+compile each runtime source once when combining groups from one compiler.
+Keep C++ precompiled headers off the C units.
 
-For package generation without copying runtime files, call
-`vive.export_package("packets", "generated/packets")`. Its report lists
-the generated C filenames in `units`, required runtime filenames in
-`runtime` and transitive inputs in `sources`. A reachable worker
-supplied only as a prebuilt object cannot be emitted as C.
+### Rebuild on edits with Ninja
 
-Staging preserves timestamps for unchanged files. The optional Ninja depfile
-targets `OUTPUT/sources.cmake` and tracks transitive sources, the compiler
-and copied runtime files. Keep it on the generator machine. When running
-staging from Ninja, declare the generated C and headers as additional outputs
-and use `restat = 1`.
+Install Ninja on the development machine. It detects edits within the
+same second, which some Make versions miss. With the wheel environment
+active, configure the same client in a separate build directory.
 
-For a development build with the wheel installed, CMake 3.19 or newer
-can regenerate a package when its inputs change. Replace the `include`
-line above with the following. Select the wheel's environment with
-`-DPython3_EXECUTABLE=/path/to/venv/bin/python`.
-Use `-G Ninja` for rapid edits. Some Make versions miss changes to a
-generated file in the same second as the previous compilation.
-
-```cmake
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
-execute_process(COMMAND "${Python3_EXECUTABLE}" -I -c "import vive; print(vive.cmake)"
-                OUTPUT_VARIABLE module OUTPUT_STRIP_TRAILING_WHITESPACE
-                COMMAND_ERROR_IS_FATAL ANY)
-include("${module}")
-vive_generate(packets generated/packets)
+```sh
+cmake -S . -B live -G Ninja \
+  -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+  -DVIVE_MODULE="$(python -I -c 'import vive; print(vive.cmake)')" \
+  -DPython3_EXECUTABLE="$(python -I -c 'import sys; print(sys.executable)')"
+cmake --build live
+./live/client
 ```
 
-Input paths are relative to the source directory and output paths to the
-build directory. For a file, use `vive_generate(index.vive generated/index run=vive_index)`.
-CMake refreshes the source list before scheduling compilation, including
-when a package edit adds or removes a worker. Compile with strict floating
-point flags and keep C++ precompiled headers off the C units.
+Change `u32le` to `u16be` in `packet/reader.vive` and rerun
+`cmake --build live`. The client now prints `258` because it reads the
+first two bytes in big-endian order. The generator tracks the compiler
+and transitive inputs. On a change CMake refreshes the source list before
+scheduling compilation, so package edits can add or remove workers.
+Staging preserves timestamps for unchanged files.
+
+`vive_generate` resolves its input relative to the source directory and its
+output relative to the build directory. To select a single procedure, use
+`vive_generate(packet/reader.vive generated read=vive_read)` and include
+`vive_read.abi.h`. For a handwritten Ninja rule, add `--depfile packet.d`
+to `python -m vive.stage`. The depfile targets `OUTPUT/sources.cmake` and
+belongs on the generator machine. Declare the generated C and headers as
+additional outputs and use `restat = 1`.
 
 ## Build and test the wheel
 
-From a clean Git checkout with Core's pinned Lean release installed, run
+From the repository root in a clean checkout, install the
+[pinned Core toolchain](../core/README.md#try-it) and use Python 3.11+.
+Set `VIVE_BENCH_LAKE` to select a Lake executable. The smoke test needs
+Clang, a C++20 compiler, CMake 3.19+ and Ninja.
 
 ```sh
-python3 -m pip wheel --no-deps ./python -w /tmp/vive-wheels
-python3 -m venv /tmp/vive-test
-/tmp/vive-test/bin/pip install --no-index /tmp/vive-wheels/vive_compiler-*.whl
-CC=clang /tmp/vive-test/bin/python -I python/smoke.py
+scratch=$(mktemp -d)
+python3 -m pip wheel --no-deps ./python -w "$scratch/wheels"
+python3 -m venv "$scratch/test"
+"$scratch/test/bin/python" -m pip install --no-index --find-links="$scratch/wheels" vive-compiler
+CC=clang "$scratch/test/bin/python" -I python/smoke.py
 ```
 
-Use `VIVE_BENCH_LAKE` to select the Lake executable. Each build targets
-the host platform. Its version includes the Git commit, so consumers can
-pin an exact build. No CPython extension is needed. Share the wheel via
-an authorized artifact store and keep generated binaries out of Git.
+The [smoke test](smoke.py) builds a package twice, calls it with borrowed
+bytes and checks an installed library import. It rebuilds a C++ client
+after a Surface edit and moves its staged sources for an offline build.
+[Wheel CI](../.github/workflows/wheels.yml)
+runs the test outside the checkout on each native host before uploading the
+artifact. The three platform wheels share a Git version and include the
+Vive and Lean license notices.
 
-For a private build of uncommitted changes, add `-Cdev=true` to
-`pip wheel`. Each build gets a unique development version with the base
-commit and skips compression for faster local iteration. Keep the edits
-to reproduce it. Use a clean, committed revision for release builds.
-
-The wheel build uses its own Lake cache in `core/.lake/wheel`. It links the
-native and package commands into one executable. Lean's JSON modules need
-runtime initialization, without the interactive Lean compiler. This
-optimization affects the compiler executable only. Generated code uses
-the package's normal profile and C toolchain. The distribution includes
-the Vive and Lean license notices.
-
-[Wheel CI](../.github/workflows/wheels.yml) builds Linux x86-64, Linux
-ARM64 and macOS 15+ Apple Silicon on native runners. Each job installs
-its wheel into a fresh virtual environment and tests it outside the
-checkout before uploading the artifact. Select the platform for the
-machine running the compiler. The three wheels share one Git version.
+The wheel build uses `core/.lake/wheel` for the compiler. Generated programs
+use their package's build profile and C toolchain. For local iteration on
+uncommitted edits, add `-Cdev=true` to `pip wheel`. This skips compression
+and gives each build a unique version containing its base commit. Retain
+the edits to reproduce it. Use a clean, committed revision for release
+builds and distribute binaries through the [artifact workflow](../docs/artifacts/README.md).
