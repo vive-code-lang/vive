@@ -150,8 +150,7 @@ def divideHosts (workers : Workers) (deps : CheckedProc → List String) (c : Co
     (exports : List Export) :=
   let state := fun (n : String) => (Native.HostABI.stateSlot? workers.byName[n]!.decl).map (·.ty)
   let states := (exports.filter (·.host)).filterMap fun e => state (workers.exportRoot e)
-  let counts := states.foldl (fun (m : Std.HashMap Ty Nat) ty =>
-    m.insert ty (m.getD ty 0 + 1)) {}
+  let counts := hostCounts states
   exports.partition fun e =>
     let n := workers.exportRoot e
     e.host && (scalarLeaf workers.graph deps workers.byName[n]! ||

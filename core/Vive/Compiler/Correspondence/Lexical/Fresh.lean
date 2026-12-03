@@ -13,6 +13,7 @@ def Valuation.prepend (v : Valuation) (xs : Packet) : Valuation := ⟨v.words.pr
 def Term.shift (n : Nat) : Term → Term
   | .lit x => .lit x
   | .input i => .input (n+i)
+  | .count side x => .count side (x.shift n)
   | .bin op a b => .bin op (a.shift n) (b.shift n)
   | .quotient rem a b => .quotient rem (a.shift n) (b.shift n)
   | .select r a b x y => .select r (a.shift n) (b.shift n) (x.shift n) (y.shift n)
@@ -27,6 +28,14 @@ def Terms.shift (n : Nat) (xs : Terms) : Terms := xs.map (Term.shift n)
 @[simp] theorem Terms.eval_shift (ts : Terms) (v : Inputs) (ws : Packet) :
     (ts.shift ws.length).eval (v.prepend ws) = ts.eval v := by
   simp [shift,eval,Function.comp_def]
+
+def Measures.shift (ms : Measures) (n : Nat) : Measures := ms.map fun (x,t) => (x,t.shift n)
+
+theorem Measures.shift_valid {ms : Measures} (h : ms.valid v) : (ms.shift ws.length).valid (v.prepend ws) := by
+  intro x mem
+  obtain ⟨⟨n,t⟩,keep,rfl⟩ := List.mem_map.mp mem
+  obtain ⟨d,seen,eq⟩ := h (n,t) keep
+  exact ⟨d,seen,by simpa [Valuation.prepend] using eq⟩
 
 def Test.shift (n : Nat) (t : Test) := Test.mk t.relation (t.left.shift n) (t.right.shift n)
 

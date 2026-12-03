@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.SharedCell.Edit.Journal
+import Vive.Core.Reference.Library.SharedCell.Edit.Memory
 
 /-! Certificate for the complete source-level shared editing cycle. -/
 namespace Vive.Core.Reference.Library.SharedCell.Edit

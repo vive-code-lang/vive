@@ -7,6 +7,7 @@ import Vive.Core.Reference.Library.WordDeque.Iter.Reader
 import Vive.Core.Reference.Library.WordDeque.Pop.Reader
 import Vive.Core.Reference.Library.WordDeque.Into.Reader
 import Vive.Core.Reference.Library.WordDeque.Swap.Reader
+import Vive.Core.Reference.Library.WordDeque.Reserve.Reader
 
 namespace Vive.Compiler.Coverage.Libraries
 open Core Reference.Library ProofReport
@@ -108,10 +109,22 @@ private def dequeSwap (p : Checked) (proc : CheckedProc) : Option Value := do
       return operation "S-LIBRARY-040/041" ("deque." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
+private def dequeReserve (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordDeque.Reserve.Operation.all do
+    if let some c := WordDeque.Reserve.certify? p proc q then
+      let meaning := match q with
+        | .reserve => "Makes room beyond the live length via saturated doubling, preserving the logical sequence even when the selected physical transfer overlaps. Refusal preserves the original ring"
+        | .exact => "Reserves exactly the required capacity if growth is needed. Preserves all words and refuses a requirement beyond 2^63 before allocation"
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordDeque.Reserve.preserves"] [meaning] dequeAssumptions
+      let cost := s!"{c.worker.cost.fixed} + {c.worker.cost.rate} per word"
+      return operation "S-LIBRARY-038" ("deque." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
 def deque? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.named "Deque" [.word])) => dequeRead p proc <|> dequeAcquire p proc <|> dequeIter p proc
-  | some (Ty.named "Deque" [.word]) => dequeRead p proc <|> dequePop p proc <|> dequeInto p proc <|> dequeSwap p proc
+  | some (Ty.named "Deque" [.word]) => dequeRead p proc <|> dequePop p proc <|> dequeInto p proc <|> dequeSwap p proc <|> dequeReserve p proc
   | some (Ty.named "DequeIntoIter" [.word]) => dequePop p proc <|> dequeInto p proc
   | some Ty.word => dequeInit p proc
   | _ => none

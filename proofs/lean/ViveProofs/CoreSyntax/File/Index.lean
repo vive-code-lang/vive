@@ -41,11 +41,11 @@ theorem Trace.after (doc : Trace text c rows stop) (eq : rows = pre ++ r :: tail
     cases doc with | step _ _ next => exact ih next rfl
 
 theorem indented_eq (doc : Document text rows stop) (split : rows = pre ++ r :: tail) :
-    let next := (find Vive.Source.Rows.topLevel r.after tail).1
+    let next := (findBy Vive.Source.Rows.indentStep r.after 0 tail).1
     Vive.Source.Rows.indented r = (text.extract ⟨r.after.byte⟩ ⟨next.byte⟩,next) := by
   have mem : r ∈ rows := by simp [split]
   have src := (Stream.authored doc (Text.Suffix.start _) _ mem).source
-  have seek := (doc.trace.after split).seek_eq (pred := Vive.Source.Rows.topLevel)
-  simp only [Vive.Source.Rows.indented,src,seek]
+  have seek := (doc.trace.after split).seekBy_eq Vive.Source.Rows.indentStep 0
+  simp only [Vive.Source.Rows.indented,Vive.Source.Rows.endIndented,src,seek]
 
 end ViveProofs.CoreSyntax.File

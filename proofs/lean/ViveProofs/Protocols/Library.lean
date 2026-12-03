@@ -33,6 +33,8 @@ private def capture {kind : Contract} (assess : ∀ p q, Option (Result (kind p 
 
 def select := capture Vive.Core.Reference.Library.Protocols.assess
 
+def sharedNew := capture Vive.Core.Reference.Library.SharedCell.Creation.assess
+
 def sharedCell := capture Vive.Core.Reference.Library.SharedCell.assess
 
 abbrev VerifiedEdit (p : Checked) (q : CheckedProc) :=

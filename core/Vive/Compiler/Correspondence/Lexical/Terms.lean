@@ -13,6 +13,7 @@ abbrev Inputs := Nat → UInt64
 inductive Term where
   | lit (w : UInt64)
   | input (i : Nat)
+  | count (side : BitEnd) (x : Term)
   | bin (op : Bin) (a b : Term)
   | quotient (rem : Bool) (a b : Term)
   | select (test : WordRelation) (lhs rhs yes no : Term)
@@ -23,6 +24,7 @@ def div (rem : Bool) (a b : UInt64) : UInt64 := if rem then a%b else a/b
 def Term.eval (v : Inputs) : Term → UInt64
   | .lit w => w
   | .input i => v i
+  | .count side x => side.count (x.eval v)
   | .bin op x y => op.eval (x.eval v) (y.eval v)
   | .quotient rem x y => div rem (x.eval v) (y.eval v)
   | .select test a b x y =>

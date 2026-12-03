@@ -1,14 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Braced
-import Vive.Surface.Lexer.Lines
+import Vive.Source.HeaderKinds
 
 /-! Prepasses inspecting declaration and import rows retain physical
     coordinates. A row beginning inside a multiline Surface comment
     is invisible to these passes, even at column zero. -/
 namespace Vive.Source
-
-def Bodies.logicalHead (s : Substring) :=
-  ["fn ","private fn ","policy fn ","extern ","pub extern "].any fun k => (s.dropPrefix? k.toSubstring).isSome
 
 namespace Comments
 
@@ -18,7 +15,7 @@ inductive Region where
   | braced (last : Nat)
 
 def enter (row : Rows.Row) : Region :=
-  if Bodies.logicalHead row.slice then .logical
+  if Bodies.logicalHead row.slice || Surface.Frame.Interface.starts row.slice then .logical
   else if Braced.starts row.slice then
     match Braced.ending row "" true with
     | .ok (some (last,_)) => .braced last.number

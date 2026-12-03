@@ -32,15 +32,15 @@ private theorem delivered (valid : op.filled out) (at_ : op.receives = some i) (
   obtain ⟨item,got⟩ := valid _ at_ ok
   rw [received_eq at_ ok got,got]
 
-private theorem shape (abi : Dialogue.abi d = op.profile)
+theorem published (abi : Dialogue.abi d = profile)
     (pub : Dialogue.Published d args ok slots) :
-    slots.size = (op.profile.on ok).size ∧ (op.profile.on ok).holds args slots := by
+    slots.size = (profile.on ok).size ∧ (profile.on ok).holds args slots := by
   rw [←abi]
   refine ⟨?_,pub.layout⟩
   obtain ⟨_,_,rfl⟩ := pub
   cases ok <;> simp [Dialogue.abi,Dialogue.layout,Dialogue.Replies.on,Provider.commit]
 
-private theorem eq_slots {a b : Slots} (size : a.size = b.size)
+theorem eq_slots {a b : Slots} (size : a.size = b.size)
     (fields : ∀ i < b.size, a[i]! = b[i]!) : a = b := by
   apply Array.ext size
   intro i lt rt
@@ -49,7 +49,7 @@ private theorem eq_slots {a b : Slots} (size : a.size = b.size)
 theorem responds (abi : Dialogue.abi d = op.profile)
     (pub : Dialogue.Published d (op.raw id item false) out.ok out.slots)
     (valid : op.filled out) : op.responds id item out := by
-  obtain ⟨size,values⟩ := shape abi pub
+  obtain ⟨size,values⟩ := published abi pub
   unfold Operation.responds
   have count : (op.profile.on out.ok).size = (op.raw id (op.receive item out) out.ok).size := by
     cases op <;> cases out.ok <;> rfl
