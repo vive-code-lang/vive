@@ -24,7 +24,7 @@ def Handled (m : Observer q e buf root outputs bytes) (p : Checked) (path : List
       a.frame.slots[root]? = some parent ∧ Reply.fields a.frame.slots (destinations e buf) = data ∧
         Part p path log (.active a) finish
 
-private theorem compare {check : UInt64} (h : Part p path log (.active (resumed a hs bs pc s)) finish)
+theorem compare {check : UInt64} (h : Part p path log (.active (resumed a hs bs pc s)) finish)
     (site : a.frame.proc.code[pc]? = some (.step (.cmp .eq (.reg status) (.lit check)) yes no))
     (flag : s[status]? = some (word code)) :
     Part p path log (.active (resumed a hs bs (if code == check then yes else no) s)) finish := by
