@@ -43,7 +43,7 @@ private theorem single (im : ViewC.Image p root sym unit) (here : Vive.Core.Typi
 theorem dispatch (im : ViewC.Image p root sym unit) : Typed.Dispatch p root notes policy := by
   constructor
   · intro q pc nm ts ids ws y n callee reach site
-    rw [single im reach] at site
+    rw [single im reach.reached] at site
     have := atomAt im.fits site
     contradiction
   · intro q pc y n reach site
