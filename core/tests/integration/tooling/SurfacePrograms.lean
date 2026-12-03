@@ -400,6 +400,36 @@ fn kind data:bytes -> result
   framedEdits (fileCatalog match_ cases) cases [
     ("choose", "x", "1"), ("unpacked", "0", "1"), ("category", "73", "74"), ("kind", "1", "0")]
 
+/-- The old value of pos must survive the nested call in both exits.
+    Reject the proposed shortcut that reads pos again at publication. -/
+private def returnOrder : IO Unit := do
+  let (files,p) ← unit "places: word
+fn tick edit pos -> old
+  old = pos
+  pos +%= 1
+fn staged val n -> pos old last
+  stage(results)
+  pos = n
+  return pos, tick(edit pos)?, pos +% 5
+fn refusal val n -> pos old ! pos old
+  pos = n
+  if n == 0
+    fail pos, tick(edit pos)?
+  return tick(edit pos)?, pos"
+  for n in ["staged", "refusal"] do
+    let (g, names) ← IO.ofExcept (p.prepareRoots n)
+    let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names n)
+    let .ok (some (.framed s)) := fileCatalog files p n | throw (IO.userError s!"missing {n}")
+    let q ← IO.ofExcept (g.procedure n)
+    let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify s v.context g q)
+    let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
+    let some row := plan.exits.toList.findSome? (·.tuple?) | throw (IO.userError "missing return tuple")
+    let some x := row.result.values.head? | throw (IO.userError "missing first operand")
+    let last ← IO.ofExcept (row.result.returnPC b.script)
+    let lost := {x with saved := x.place}
+    if (Framed.Capture.certify (Frame.Expansion.source b) q row.spec.1 last lost).isOk then
+      throw (IO.userError s!"{n}: accepted an operand overwritten by a later call")
+
 private def callSyntax := "places: word
 
 fn bump edit x -> previous
@@ -488,6 +518,7 @@ pub echo(value:Reply) -> Reply { return value; }"
 
 def main : IO Unit := do
   framedCalls
+  returnOrder
   framedSyntax
   recordABI
   mixed

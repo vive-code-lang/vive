@@ -2,5 +2,6 @@
 import ViveProofs.Parser.Frames.ValueDecl
 import ViveProofs.Parser.Frames.Directives
 import ViveProofs.Parser.Frames.Nominals
+import ViveProofs.Parser.Frames.Interfaces
 
 /-! Braced physical declarations and their retained source bodies. -/

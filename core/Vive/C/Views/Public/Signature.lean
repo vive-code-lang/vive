@@ -74,18 +74,12 @@ private def splitParams : List Param → Option (List Input × List Scalar.Varia
     return ([],outputs)
 
 def declaration (text : String) : Option (Signature × Tokens) := do
-  let (rtype,ts) ← Scalar.Parser.Tuple.declaration text
-  let ts := match ts with | .name "static" :: .name "inline" :: tail => tail | _ => ts
-  let ts ← match rtype,ts with
-    | none,.name "bool" :: tail => some tail
-    | some d,.name "struct" :: .name tag :: tail => if d.tag == tag then some tail else none
-    | _,_ => none
-  let (name,params,.symbol "{" :: ts) ← Scalar.Parser.functionHeadWith parameter ts | none
+  let (rtype,name,params,ts) ← Scalar.Parser.Tuple.functionWith parameter text
   let (inputs,pointers) ← splitParams params
   match rtype with
   | none => return (⟨name,inputs,pointers,none⟩,ts)
   | some d =>
-    guard (d.macroName == "VV_RESULT_TYPE_" ++ name && pointers.isEmpty && d.fields.all (·.ty == .u64))
+    guard (pointers.isEmpty && d.fields.all (·.ty == .u64))
     return (⟨name,inputs,d.fields,some d⟩,ts)
 
 /-- Name an input region only when both extent operands identify that

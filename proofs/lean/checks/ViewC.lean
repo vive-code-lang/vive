@@ -9,6 +9,12 @@ private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
 
 run_cmd
+  let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  for clang in [false,true] do
+    unless (Vive.C.Views.Runtime.inspect? clang header).isSome do throwError "unproved range helpers"
+  let altered := header.replace "y + tail - x < width" "y + tail - x <= width"
+  if (Vive.C.Views.Runtime.inspect? false altered).isSome then throwError "accepted overlapping adjacent ranges"
+
   -- A four-range cached preflight, two of them read-only.
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")

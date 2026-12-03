@@ -8,6 +8,7 @@ import ViveProofs.Inference.Headers.Decide
 import ViveProofs.Inference.Persistence.Admission
 import ViveProofs.Inference.Persistence.Published
 import ViveProofs.Inference.Templates.Packed
+import ViveProofs.Inference.Templates.Sources
 
 /-! Surface constraint generation for the scalar expression fragment of
     S-INFER-001. The source judgment `Equations` gives each expression
@@ -80,6 +81,15 @@ import ViveProofs.Inference.Templates.Packed
     source-position answers into each successfully checked function
     across the entire instance queue. Its premise is a compatible
     source derivation with unambiguous call heads.
+
+    `Templates.headers_iff` characterizes production numeric header
+    collection by the resolved declarations, including visibility
+    of fixed scalar positions and intrinsic Bool. `Templates.collected`
+    locates each plan in its source unit. `Templates.instantiate_iff`
+    specifies the exact lexical substitution, and `Templates.specialize`
+    proves existence with the requested nominal argument at all
+    binder positions before ordinary body checking. These authored
+    plans supply the positional model in `Templates.checkProgram_output`.
 
     `Discovery.Replacement.finishScan_iff` characterizes the batch
     of unresolved replacements at the end of a discovery round.

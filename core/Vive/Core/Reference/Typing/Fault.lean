@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Provider.Terminal
-import Vive.Core.Reference.Typing.Control
+import Vive.Core.Reference.Typing.Calls
 
 /-! The fault flag from a well-typed graph includes each possible
     explicit fault of the actual provider-extended interpreter,
@@ -9,9 +9,7 @@ namespace Vive.Core.Reference.Typed
 
 open Typing
 
-private theorem name_of {p : Checked} (h : p.findProc? name = some q) : q.decl.name = name := by
-  rw [Checked.findProc?_eq] at h
-  simpa using List.find?_some h
+open Provider.Calls (name_of)
 
 private theorem direct (typed : WellTyped p root n) (atPC : Reached p root n q pc)
     (fetch : q.code[pc]? = some ins)
