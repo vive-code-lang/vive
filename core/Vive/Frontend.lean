@@ -57,10 +57,12 @@ private def typeName (name : String) : Result String := do
 private def header (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name : String) (isPrivate : Bool) (signature : Vive.Source.Signature) : Result Proc := do
   let declaration ← declaredProc name
   let params := declaration.params
+  let edits := Std.HashSet.ofList ((signature.logical.map (·.edits)).getD [])
   let args ← signature.formals.mapM fun formal => do
     let type := formal.type <|> signature.resultType formal.name
     let spelling := type.getD "word"
-    return {(← slotType resolve params loc formal.name spelling formal.live) with brand := formal.brand}
+    let binding := if edits.contains formal.name then some (FormalBinding.edit formal.name) else none
+    return {(← slotType resolve params loc formal.name spelling formal.live) with brand := formal.brand, binding}
   distinct "argument name" (args.map (·.name))
   let exitNames := fun (exit : Vive.Source.Exit) => do
     let mut names := []

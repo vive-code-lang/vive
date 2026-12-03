@@ -122,7 +122,8 @@ def clientSignature (d : Proc) : Proc := Id.run do
   let rename := fun n => names.getD n n
   let args := d.args.map fun s => {s with
     name := rename s.name, location := none, origins := s.origins.map (·.map rename)
-    binding := s.binding.map fun | .value n => .value (rename n) | .result n => .result (rename n)}
+    binding := s.binding.map fun
+      | .value n => .value (rename n) | .edit n => .edit (rename n) | .result n => .result (rename n)}
   return {d with
     origin, location := origin, sourceSlots := [], args, yes := d.yes.map rename, no := d.no.map rename
     valueInputs := d.valueInputs.map rename, stagedResults := d.stagedResults.map rename}

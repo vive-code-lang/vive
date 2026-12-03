@@ -9,11 +9,19 @@ import Vive.Core.Native.Module
 import Vive.Core.Native.Object
 import Vive.Core.Native.Target
 import Vive.Core.Optimize.LoadRunPlan
+import Vive.Core.ScalarInputs
 
 /-! Host signatures, argument checks and result publication for native value exports. -/
 namespace Vive.Core.Native
 
 namespace HostABI
+
+/-- Both native value ABIs borrow views but copy scalars and C products. -/
+def checkEdits (p : Checked) (entry : CheckedProc) : Result Unit := do
+  for (s,i) in entry.decl.args.zipIdx do
+    let some (.edit _) := s.binding | continue
+    if (s.ty.isScalar && !ScalarInputs.acceptsReadOnly p entry i) || (s.ty matches .named .. | .array ..) then
+      throw s!"'{entry.decl.sourceName}': native export passes edit input '{s.name}' by value. Wrap the call and return the edited value explicitly"
 
 private def isSymbol (s : String) : Bool :=
   s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>
@@ -251,6 +259,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let valueInputs := module.inputs.getD proc.decl.name []
   let banked := module.frames.banked proc.decl.name
   let entry := proc.decl
+  checkEdits module.graph proc
   checkSymbol symbol (banked || entry.args.head?.any fun s => s.live && s.ty == .owner)
   if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
     if workspace && (mayFault || !OwnerHeaders.fixed proc 0) then

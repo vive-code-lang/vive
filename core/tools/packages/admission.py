@@ -11,7 +11,20 @@ from images import Images, admission_bodies
 from manifest import closure, encode
 
 
-def contracts(image):
+def bind_edits(member, client, names):
+    """Bind the published declaration's edits even for an opaque native worker."""
+    formals = member["signature"]["args"]
+    edited = {i for i, arg in enumerate(formals) if arg["name"] in names}
+    declarations = [member["signature"], client]
+    if member["body"] is not None:
+        declarations.append(member["body"]["decl"])
+    for declaration in declarations:
+        for i in edited:
+            arg = declaration["args"][i]
+            arg["binding"] = {"edit": {"source": arg["name"]}}
+
+
+def contracts(image, *, published=False):
     index = {}
     # A mode or result-order edit can change a caller's lowering without
     # changing the provider's checked physical frame.
@@ -31,13 +44,13 @@ def contracts(image):
             raise ValueError("package lacks worker isolation and bank permissions; rebuild it with the current compiler")
         if "resourceFlow" not in m["abi"]:
             raise ValueError("package lacks resource effects and wait information. Rebuild with the current compiler")
-        if "requiredReadOnly" not in m["signature"]:
-            raise ValueError("package lacks logical readonly admission metadata; rebuild it with the current compiler")
         s = dict(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]))
-        if "requiredReadOnly" not in s:
-            raise ValueError("client signature lacks logical readonly admission metadata; rebuild it with the current compiler")
+        if any("requiredReadOnly" not in sig for sig in (m["signature"], s)):
+            raise ValueError("package lacks logical readonly admission metadata. Rebuild it with the current compiler")
         if s["name"] in logical_calls:
             s["logicalCall"] = logical_calls[s["name"]]
+            if published and (edits := s["logicalCall"]["edits"]):
+                bind_edits(m, s, set(edits))
         for field in ("body", "labels", "locals", "location", "cold"):
             s.pop(field, None)
         s["args"] = [dict(a, location=None) for a in s["args"]]
@@ -113,7 +126,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
             files = file_stamps([p.path])
             if old.get("files") != files or old.get("index_stamp") != index_stamp:
                 _, image = distribution.read(p.path)
-                index = contracts(image)
+                index = contracts(image, published=True)
                 revision = old.get("revision", 0) + 1
                 old = dict(files=files, index_stamp=index_stamp, index=index, native=native_facts(image),
                            opened={n: revision for n in admission_bodies(image)}, revision=revision)

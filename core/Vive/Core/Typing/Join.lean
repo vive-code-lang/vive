@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Domain
 import Vive.Core.Typing.Rules
 
 /-! A weakening that combines different reads uses slot order for the
@@ -6,29 +7,7 @@ import Vive.Core.Typing.Rules
     weaker state has fewer remaining refinements, even in a cyclic graph. -/
 namespace Vive.Core.Typing
 
-inductive Merge {α : Type} (rel : α → α → Prop) (a b : α) : Type where
-  | ok (c : α) (left : rel a c) (right : rel b c)
-      (least : ∀ u, rel a u → rel b u → rel c u)
-  | conflict (no : ∀ u, rel a u → rel b u → False)
-
-structure Domain (α : Type) where
-  le : α → α → Prop
-  refl : ∀ x, le x x
-  trans : ∀ {x y z}, le x y → le y z → le x z
-  rank : α → Nat
-  growth : ∀ {x y}, le x y → x = y ∨ rank y < rank x
-  merge : ∀ x y, Merge le x y
-
-namespace Domain
-
-theorem antisymm (d : Domain α) (h : d.le a b) (k : d.le b a) : a = b := by
-  rcases d.growth h with eq | decrease
-  · exact eq
-  rcases d.growth k with eq | decrease'
-  · exact eq.symm
-  omega
-
-end Domain
+open Analysis
 
 namespace States
 

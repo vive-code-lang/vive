@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
 import Vive.Core.ByteLiterals
+import Vive.Source.Syntax
 
 namespace Vive.Surface.Frame
 
@@ -87,8 +88,20 @@ structure DeclarationFamily where
   firstLine : Nat
   indent : Nat
   statements : Bool
+  arithmetic : Source.WordArithmetic
 
 abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
+
+def arithmeticMode? (line : Substring) : Option Source.WordArithmetic :=
+  if (line.dropPrefix? "arithmetic ".toSubstring).isNone then none else
+    match Source.lineTokens line with
+    | ["arithmetic", "checked"] => some .checked
+    | ["arithmetic", "wrapping"] => some .wrapping
+    | _ => none
+
+private def modeLine : Source.WordArithmetic → String
+  | .checked => "arithmetic checked"
+  | .wrapping => "arithmetic wrapping"
 
 private def bodyEnd (lines : Array String) (first : Nat) : Nat := Id.run do
   let mut stop := first
@@ -109,9 +122,11 @@ private def bodyIndent (path : String) (first : Nat) (body : Array String) : Exc
 def declarationFamilies (path source : String) : Except String DeclarationFamilies := do
   let lines := (source.splitOn "\n").toArray
   let mut families := {}
+  let mut arithmetic := Source.WordArithmetic.checked
   let mut i := 0
   while i < lines.size do
     let header := lines[i]!
+    arithmetic := (arithmeticMode? header.toSubstring).getD arithmetic
     i := i+1
     let statements := header.startsWith "fragment "
     unless statements || header.startsWith "family " do continue
@@ -132,7 +147,7 @@ def declarationFamilies (path source : String) : Except String DeclarationFamili
       if ["import ","family ","fragment ","instantiate "].any line.startsWith ||
           (!statements && line.startsWith "static for ") then
         failAt path (Site.atPosition (i+j+1) 1) "S_SYNTAX" "unexpected module directive in a template"
-    families := families.insert n.text ⟨args,body,path,i+1,indent,statements⟩
+    families := families.insert n.text ⟨args,body,path,i+1,indent,statements,arithmetic⟩
     i := stop
   return families
 
@@ -168,6 +183,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
     pure (own.fold (fun env n f => env.insert n f) imports)
     else pure imports
   let mut templates := {}
+  let mut arithmetic := Source.WordArithmetic.checked
   let mut expanded := false
   let mut i := 0
   while h : i < lines.size do
@@ -177,13 +193,23 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       i := bodyEnd lines (i+1)
     else if line.startsWith "instantiate " then
       let (_,family,bindings) ← application path line (i+1) families
+      let mut mode := family.arithmetic
+      if mode != arithmetic then
+        rows := rows.push (modeLine mode)
+        origins := origins.push (i+1)
       for j in [:family.body.size] do
+        let row := instantiate (family.body[j]!.drop family.indent) bindings
+        mode := (arithmeticMode? row.toSubstring).getD mode
         templates := templates.insert rows.size (family.file,family.firstLine+j)
         origins := origins.push (i+1)
-        rows := rows.push (instantiate (family.body[j]!.drop family.indent) bindings)
+        rows := rows.push row
+      if mode != arithmetic then
+        rows := rows.push (modeLine arithmetic)
+        origins := origins.push (i+1)
       expanded := true
       i := i+1
     else if !line.startsWith "static for " then
+      arithmetic := (arithmeticMode? line.toSubstring).getD arithmetic
       rows := rows.push line; origins := origins.push (i+1); i := i+1
     else
       let lineNumber := i+1
@@ -204,8 +230,9 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       for values in f.rows do
         let bindings := Std.HashMap.ofList (f.names.toList.zip values.toList)
         for j in [first:i] do
-          let body := lines[j]!
-          rows := rows.push (instantiate (body.drop indent) bindings)
+          let row := instantiate (lines[j]!.drop indent) bindings
+          arithmetic := (arithmeticMode? row.toSubstring).getD arithmetic
+          rows := rows.push row
           origins := origins.push (j+1)
   if rows.any (fun row => row.front.isWhitespace && row.trimLeft.startsWith "expand ") then
     let mut output := #[]

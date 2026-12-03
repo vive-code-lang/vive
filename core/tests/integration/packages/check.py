@@ -327,7 +327,11 @@ fn observe(n) -> first second count
     manifest = '[package]\nname="counter"\nversion="1"\n[exports]\nobserve="vive_observe"\n[dependencies]\n'
     invoke(provider, cache, "pack", "-o", work/"update.vpkg")
     for mode, dependency in (("source", 'path="../update"'), ("archive", 'artifact="../update.vpkg"')):
-        (app/"vive.toml").write_text(manifest + 'update={' + dependency + '}\n')
+        config = manifest + 'update={' + dependency + '}\n'
+        (app/"vive.toml").write_text(config.replace('observe="vive_observe"', 'step="vive_step"'))
+        error = invoke(app, cache, "build", "-o", work/"step.so", success=False)
+        assert "edit input" in error, error
+        (app/"vive.toml").write_text(config)
         out = work/(mode+"-counter.so")
         invoke(app, cache, "build", "-o", out)
         fn = ctypes.CDLL(str(out)).vive_observe
