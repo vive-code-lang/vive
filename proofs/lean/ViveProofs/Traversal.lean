@@ -17,7 +17,9 @@ import ViveProofs.Surface.Frontend
     A `table.rows[key]` loop selects the literal payload between the
     two offsets at `key` and `key + 1`. Apply `Valid.rowPrefix` or
     `Valid.rowExact` to the marks returned with its range certificate.
-    `Chain.rejected` identifies absence of an endpoint. -/
+    `Valid.authoredRow` identifies this slice with the decoded line at
+    the same key in the lexical table declaration. `Chain.rejected`
+    identifies absence of an endpoint. -/
 
 namespace ViveProofs.Traversal
 open Vive.Core Reference Vive.Compiler.Correspondence

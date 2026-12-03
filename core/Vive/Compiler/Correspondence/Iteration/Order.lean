@@ -7,11 +7,6 @@ import Vive.Compiler.Correspondence.Iteration.Item
     loop, as when an outer loop takes its next lap. -/
 namespace Vive.Compiler.Correspondence.Iteration
 
-def Row.bounds (row : Row) (key : Nat) : Option (Nat × Nat) := do
-  let first ← row.offsets.words[key]?
-  let limit ← row.offsets.words[key+1]?
-  return (first.toNat,limit.toNat)
-
 inductive Mark where
   | selected (row : Row) (key first limit : Nat)
   | rejected (row : Row) (key : Nat)

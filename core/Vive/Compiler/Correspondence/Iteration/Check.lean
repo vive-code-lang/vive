@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Observations
-import Vive.Core.Optimize.TableScans
+import Vive.Compiler.Correspondence.Iteration.Encoding
 
 /-! Validate the initializer, test and increment against the source command
     schedule. Reachability tracks whether the next legal operation on the
@@ -19,35 +19,6 @@ def Item.op (counter : Nat) : Item → Op
   | .index dst => .set dst (.reg counter)
   | .byte dst src => .byteLoad dst src (.reg counter) .u8
   | .word dst src => .load dst src (.reg counter)
-
-structure Table (g : Checked) (name : String) where
-  worker : CheckedProc
-  target : g.findProc? name = some worker
-  accessor : TableScans.Lookup worker
-
-def Table.read (g : Checked) (name : String) : Option (Table g name) := do
-  match h : g.findProc? name with
-  | none => none
-  | some p => return ⟨p,h,← TableScans.lookup? p⟩
-
-def Table.words (a : Table g n) := a.accessor.table.words
-
-/-- The content of a selected literal worker. -/
-structure Literal where
-  name : String
-  words : Array UInt64
-  deriving Repr
-
-def Literal.matchesWorker (a : Literal) (graph : Checked) :=
-  (Table.read graph a.name).map Table.words = some a.words
-
-instance : Decidable (Literal.matchesWorker a g) := by unfold Literal.matchesWorker; infer_instance
-
-structure Row where
-  dst : Nat
-  offsets : Literal
-  payload : Literal
-  deriving Repr
 
 structure Range where
   first : Arg
@@ -87,7 +58,7 @@ def onRegister (f : Nat → Bool) : Arg → Bool
   | .reg i => f i
 
 def Range.rows (r : Range) (s : Order.Program) (size : Nat) : Prop :=
-  ∀ row ∈ r.row.toList, row.offsets.matchesWorker s.graph ∧ row.payload.matchesWorker s.graph ∧
+  ∀ row ∈ r.row.toList, row.issued s.script.literals ∧ row.offsets.matchesWorker s.graph ∧ row.payload.matchesWorker s.graph ∧
     row.offsets.words.size < 2^64 ∧ 3 ≤ r.seed ∧ r.body+1 < r.advance ∧
     r.limit < size ∧ row.dst < size ∧ r.item.isSome ∧
     row.dst ≠ r.index ∧ row.dst ≠ r.limit ∧
@@ -220,6 +191,14 @@ structure Valid (r : Range) (s : Order.Program) (size : Nat) : Prop where
   rows : r.rows s size
   control : ∀ pc phase, r.reached s pc phase → r.control s pc phase
 
+/-- The content in the declared worker is exactly the corresponding
+    decoded lexical row for every key. Combine this with `rowPrefix` or
+    `rowExact` to identify the delivered words with the source line. -/
+theorem Valid.authoredRow (v : Valid r p width) (found : r.row = some row) :
+    ∃ d rows, p.script.literals[row.payload.name]? = some d ∧ Row.decode d = .ok rows ∧
+      ∀ key, row.contents key = rows[key]? :=
+  Row.recovered row (v.rows row (by simp [found])).1
+
 def certify (r : Range) (s : Order.Program) (size : Nat) : Result (PLift (Valid r s size)) := do
   if reserved : r.reserved s.script size ∧ r.rows s size then
     match scan : reachableFromRoots [(0,Phase.outside)] (r.edges s) with
@@ -232,6 +211,6 @@ def certify (r : Range) (s : Order.Program) (size : Nat) : Result (PLift (Valid 
         by_cases h : r.control s pc phase
         · exact h
         · simp [Range.edges,h,throw,bind,Except.bind] at ok⟩⟩
-  else throw "loop counter and captured endpoint need distinct private word slots"
+  else throw "range labels, reserved slots or declared table contents disagree"
 
 end Vive.Compiler.Correspondence.Iteration

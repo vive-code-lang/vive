@@ -64,7 +64,7 @@ theorem Valid.rowStep (valid : Valid r p width) (here : r.rowAt pc = some (row,p
     (inv : r.tracks phase s cursor) :
     ∃ next, Chain cursor (point.trace r row s ok t) next ∧ r.tracks (point.after ok) t next := by
   have found := Range.rowAt_mem here
-  obtain ⟨offsets,values,small,_,_,hi,dst,_,di,db,ai,ab,_,_⟩ := valid.rows row (by simp [found])
+  obtain ⟨_,offsets,values,small,_,_,hi,dst,_,di,db,ai,ab,_,_⟩ := valid.rows row (by simp [found])
   have idx := valid.reserved.1
   have ib := valid.reserved.2.1
   rw [←fits] at idx hi dst
