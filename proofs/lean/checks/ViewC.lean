@@ -59,6 +59,11 @@ run_cmd
     for mode in [false,true] do
       discard <| IO.ofExcept (Document.certifyFiles files name (request mode))
 
+  -- The provider changes a byte before returning failure. The
+  -- client recovers with an authored error packet.
+  let service ← ViveProofs.Supplied.Snapshot.load (dir ++ "mutable-bytes/candidate.vive") (dir ++ "mutable-bytes/provider.vive")
+  discard <| IO.ofExcept (Document.certifyClient service "refuse" (request false))
+
   let raw ← Vive.Compiler.load (dir ++ "mutable-bytes/provider.vive")
   let ops : List (String × Reference.Library.Bytes.Access.Operation) := [
     ("byte_length",.length),("load_byte",.load),("store_byte",.store),("write_then_refuse",.writeThenRefuse)]
