@@ -11,6 +11,18 @@ pub echo(x:R)->R { return x; }" (some "client.vive") with
   | .error msg => msg.startsWith "client.vive:3:18: S_IMPORT:"
   | .ok _ => false
 
+-- The parenthesized right operand of a shift follows a single
+-- comparison opener. Both operators belong to the expression.
+#guard (Source.parse "fn less(x:word, y:word, z:word) -> r:bool
+  return x < y >> (z)
+" (some "shift.vive")).isOk
+
+#guard (Source.parse "fn id<T>(x:T) -> r:T
+  return x
+fn run(x:ref<word>) -> r:ref<word>
+  return id<ref<word>>(x)
+" (some "nested.vive")).isOk
+
 private def unit (source : String) : IO (Source.Files × Checked) := do
   let file := (← IO.currentDir) / "source.vive"
   let files ← Source.load file [(file.toString,source)]
