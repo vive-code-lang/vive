@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Answers
+import Vive.Compiler.Correspondence.Framed.ConditionReads
 import Vive.Compiler.Correspondence.Framed.Publications
 
 /-! Compose the observed operand intervals into the evaluation of the
@@ -74,6 +74,42 @@ theorem Evaluation.written {r : Reading site} {c : Context}
   rw [←r.original,←connect_shape r.tree r.yes r.no]
   exact eval.1.map fun l _ _ _ h => ⟨l,rfl,h⟩
 
+def Tree.All (f : α → Prop) : Tree α → Prop
+  | .atom x => f x
+  | .negate a => a.All f
+  | .join _ a b => a.All f ∧ b.All f
+
+theorem Valid.leaves {tree : Tree Term} (valid : Valid root p tree yes no) :
+    (connect tree yes no).All (fun l => l.Valid root p) := by
+  induction tree generalizing yes no with
+  | atom x => exact valid
+  | negate _ ih => exact ih valid
+  | join _ _ _ lhs rhs => exact ⟨lhs valid.2.1,rhs valid.2.2⟩
+
+theorem Answers.enrich (run : Answers f tree a v b) (valid : tree.All p) :
+    Answers (fun x s value t => p x ∧ f x s value t) tree a v b := by
+  induction run with
+  | atom h => exact .atom ⟨valid,h⟩
+  | negate _ ih => exact .negate (ih valid)
+  | next _ _ left right => exact .next (left valid.1) (right valid.2)
+  | stop _ skipped left => exact .stop (left valid.1) skipped
+
+def Interpreted (c : Context) (root : Tree Term) (expr : Surface.Expr) (a : Position) (v : Option Bool) (b : Position) :=
+  ∃ l : Leaf, l.term.1 = expr ∧ Leaf.Run c root l a v b ∧
+    ∀ w answer, l.term.2.words? = some w → v = some answer →
+      w.operator = relation expr ∧ ∃ test, Leaf.Inside c l a test ∧ c.Step test b ∧
+        w.Truth c.program.script test.slots answer ∧ w.Original c l a test
+
+/-- The mathematical meaning of each observed word test composes
+    according to the connectives of the original expression. -/
+theorem Evaluation.interpreted {r : Reading site} {c : Context} (valid : r.Correct c.program)
+    (eval : Evaluation c r.tree r.tree r.yes r.no a v b) :
+    Answers (Interpreted c r.tree) (Condition.written site.term) a v b := by
+  rw [←r.original,←connect_shape r.tree r.yes r.no]
+  apply Answers.map _ (eval.1.enrich valid.2.2.leaves)
+  rintro l s status t ⟨ok,ran⟩
+  exact ⟨l,rfl,ran,fun _ _ word h => Leaf.Run.original ok word (h ▸ ran)⟩
+
 end Vive.Compiler.Correspondence.Framed.Condition
 
 namespace Vive.Compiler.Correspondence.Framed
@@ -81,7 +117,7 @@ variable {s : Frame.Source} {ctx : Selection.Context} {graph : Core.Checked} {q 
   {b : Body s ctx graph q} {input : Core.Reference.Slots}
 
 def Body.inspection (b : Body s ctx graph q) (policy : Core.RunPolicy) (width : input.size = q.decl.slots.length) :
-    Condition.Context := ⟨Frame.Expansion.source b,q,policy,input,width,b.ordered⟩
+    Condition.Context := ⟨Frame.Expansion.source b,q,policy,input,width,b.ordered,b.held⟩
 
 /-- Each recorded conditional in the lexical reading has the written
     Boolean structure. From a concrete visit to its start followed

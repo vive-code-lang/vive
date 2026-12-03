@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Motion.Formula
-import ViveProofs.Renderer.Words.Algebra
+import ViveProofs.Renderer.Motion.Selection
 
 /-! Hoisting a word calculation is safe when every dependency is
     initialized. This also applies when a branch might have skipped
@@ -9,18 +8,6 @@ namespace ViveProofs.Renderer.Motion
 open Vive.C.Scalar Vive.C.Scalar.Motion
 open Words (number)
 variable {a : Address} {s : Store} {x y : Expr}
-
-def cell (v : UInt64) : Cell := ⟨.u64,some v.toNat,true⟩
-abbrev Set (a : Address) (s : Store) (p : Place) := ∃ v, s (a p) = some (cell v)
-abbrev Full (a : Address) (s : Store) (xs : List Place) := ∀ p ∈ xs, Set a s p
-abbrev get (a : Address) (s : Store) := (State.enter [] s).lookup a
-
-theorem load (hit : s (a p) = some (cell v)) :
-    (Expr.load (.outer p)).eval (get a s) ops = some (number v) := by
-  rw [Expr.eval]
-  change (s (a p)).bind _ = _
-  rw [hit]
-  rfl
 
 private theorem binary (ordinary : Ordinary op) (v w : UInt64) :
     ∃ u, Vive.C.Scalar.binary op (number v) (number w) = some (number u) := by
@@ -39,11 +26,6 @@ private theorem shift (moves : Shift op) (v w : UInt64) :
   · exact ⟨_,Words.shl v w⟩
   · exact ⟨_,Words.shr v w⟩
 
-private theorem parts (ok : Full a s (sources (.binary op x y))) :
-    Full a s (sources x) ∧ Full a s (sources y) := by
-  simp only [sources,Scoped.references,List.filterMap_append,Full,List.forall_mem_append] at ok
-  exact ok
-
 theorem total (proof : Formula x) (ok : Full a s (sources x)) :
     ∃ v, x.eval (get a s) ops = some (number v) := by
   induction proof with
@@ -58,6 +40,18 @@ theorem total (proof : Formula x) (ok : Full a s (sources x)) :
     obtain ⟨w,hw⟩ := r (parts ok).2
     rw [Expr.eval,hv,hw]
     exact binary prim v w
+  | signed w _ _ l r =>
+    obtain ⟨_,left⟩ := l (shift_parts ok).1
+    obtain ⟨_,right⟩ := r (shift_parts ok).2
+    exact ⟨_,Shift.word w left right⟩
+  | choose cmp _ _ yes no l r a b =>
+    obtain ⟨test,x,y⟩ := arms ok
+    obtain ⟨_,hl⟩ := l (parts test).1
+    obtain ⟨_,hr⟩ := r (parts test).2
+    obtain ⟨_,ht⟩ := condition cmp hl hr
+    obtain ⟨_,hx⟩ := a x
+    obtain ⟨_,hy⟩ := b y
+    exact ⟨_,ternary ht (kind yes x) (kind no y) hx hy⟩
   | shift moves _ _ l r =>
     obtain ⟨v,hv⟩ := l (parts ok).1
     obtain ⟨w,hw⟩ := r (parts (parts ok).2).1

@@ -13,8 +13,9 @@ variable {a : Address} {s t : Store} {m : Memo} {n k : Need}
 
 def Reserved (s : Store) (i : Nat) := ∃ val, s i = some ⟨.u64,val,true⟩
 abbrev Space (keys : List Place) (a : Address) (s : Store) := ∀ p ∈ keys, Reserved s (a p)
-def Stored (a : Address) (s : Store) (m : Memo) :=
-  ∃ v, s (a m.key) = some (cell v) ∧ m.expr.eval (get a s) = some (number v)
+structure Stored (a : Address) (s : Store) (m : Memo) : Prop where
+  full : Full a s (sources m.expr)
+  value : ∃ v, s (a m.key) = some (cell v) ∧ m.expr.eval (get a s) = some (number v)
 
 structure Facts (n : Need) (a : Address) (s : Store) : Prop where
   inputs : Full a s n.inputs
@@ -34,10 +35,14 @@ theorem expression (stable : Same a s t (sources e)) :
 theorem enough (h : n.covers k) (ok : Facts n a s) : Facts k a s :=
   ⟨fun _ hit => ok.inputs _ (h.1 hit),fun _ hit => ok.saved _ (h.2 hit)⟩
 
+theorem stable_inputs (same : Same a s t xs) (before : Full a s xs) : Full a t xs := by
+  intro p hp
+  simpa only [Set,same p hp] using before p hp
+
 theorem kept (eq : Same a s t m.cells) (holds : Stored a s m) : Stored a t m := by
   obtain ⟨key,rest⟩ := List.forall_mem_cons.mp eq
-  obtain ⟨v,hx,hy⟩ := holds
-  exact ⟨v,key.trans hx,(expression rest).trans hy⟩
+  obtain ⟨v,hx,hy⟩ := holds.value
+  exact ⟨stable_inputs rest holds.full,v,key.trans hx,(expression rest).trans hy⟩
 
 theorem moved (eq : Same a s t n.cells) (ok : Facts n a s) : Facts n a t := by
   obtain ⟨inputs,saved⟩ := List.forall_mem_append.mp eq
@@ -61,7 +66,7 @@ theorem values (can : CanAdd keys a n m) (ok : Facts n a s) : Full a s (sources 
   rcases can.2.1 p hp with param | earlier
   · exact ok.inputs p param
   · obtain ⟨tmp,hit,rfl⟩ := List.mem_map.mp earlier
-    obtain ⟨v,h,_⟩ := ok.saved tmp hit
+    obtain ⟨v,h,_⟩ := (ok.saved tmp hit).value
     exact ⟨v,h⟩
 
 end ViveProofs.Renderer.Motion

@@ -289,6 +289,7 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.Certificate.properties","Framed.Body.Publications.scope","Framed.Body.Publications.execution",
         "Framed.failure_role","Framed.Body.Properties.settled","Framed.Body.Properties.delivered","Framed.CallOutputs.Delivered.worker","Frame.Order.Passage.crossed",
         "Framed.branch_recorded","Framed.Body.Properties.decides","Framed.Condition.Evaluation.written",
+        "Framed.inspectOperand_scope","Framed.Condition.Evaluation.interpreted","Framed.Condition.Leaf.Run.original",
         "Framed.Condition.Answers.join_iff","Framed.Condition.Leaf.Run.tested",
         "Framed.Callee.recorded","Framed.Body.Properties.invocation","Framed.InvocationPlan.Targets.selected",
         "Framed.InvocationPlan.Timeline.supplied","Framed.InvocationPlan.Timeline.worker",
@@ -296,6 +297,7 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Frame.Expansion.word","Frame.Predicate.Valid.branch"]
         ["Every retained framed worker has an independent interpretation from its whole block of source tokens",
          "From a recorded condition’s start, a returning caller evaluates the demanded operands of its written Boolean tree in order until the branch is decided or interrupted",
+         "Each demanded word test answers its written unsigned relation. A plain left word or literal retains its value at its lexical read before the right operand runs",
          "Each written for header in the active lexical body corresponds in order to a checked typed traversal",
          "For each recorded logical call, the selected worker receives unmarked word names at the declared input positions with their values from the ordered lexical reads",
          "For either logical call exit with a result plan, a returning caller passes the point where each destination holds its last corresponding reply value and unbound fresh refusal results are vacant",

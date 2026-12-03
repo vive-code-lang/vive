@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Choices
 import Vive.Compiler.Correspondence.Continuations
+import Vive.Compiler.Correspondence.OperandHistory
 
 /-! Follow an actual condition from a particular visit, preserving
     the lexical positions and events of each evaluated operand. -/
@@ -16,6 +17,7 @@ structure Context where
   input : Slots
   width : input.size = proc.decl.slots.length
   order : Frame.Order.Valid program proc
+  held : ∀ r ∈ program.script.reads, r.Valid program proc.decl.slots.length
 
 structure Position where
   index : Nat

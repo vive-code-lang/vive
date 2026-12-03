@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Places
+import Vive.Compiler.Correspondence.Framed.Names
 
 /-! The Boolean structure of the original expression. The right
     operand is demanded on true by conjunction and on false by
@@ -46,10 +46,17 @@ theorem Answers.join_iff : Answers f (.join n x y) a status b ↔
     · exact .next h r
     · exact .stop l h
 
+structure Words where
+  operator : String
+  left : String
+  right : String
+  scope : PlaceScope
+
 structure Atom (α : Type) where
   first : α
   last : α
   test? : Option (α × Bool)
+  words? : Option Words
 
 structure Site where
   term : Expr

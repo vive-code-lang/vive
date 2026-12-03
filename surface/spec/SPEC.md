@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.350 / contract 363.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `570319af1a2f251780e6be11f0102251a8be9592`.
+> **Paired edition 0.1-draft.351 / contract 364.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `84b2aaffe96f7dabc769ac94f2672390ff8b7fa1`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -458,6 +458,10 @@ A top-level `fragment Name(parameters)` defines a reusable sequence of source li
 
 A static loop can bind tuple rows, as in `static for (width, layout) in [(2,u16le), (4,u32le)]`. Each row substitutes its literal or symbol into the body at compile time. Each instance keeps its own lexical scope. For a multiline declaration family, end the first line with the opening bracket and start the final line with the closing bracket. Quoted row values use ordinary UTF-8 and byte escapes.
 
+A row can supply a floating literal such as `1.25`. It can also supply a dotted symbol such as `arg.stamp` for a place operand. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. A single parameter uses `static for name in …`, and a tuple puts its comma-separated parameters in parentheses. [Family reader](../../core/Vive/Surface/Frame/Family.lean)
+
+In a multiline family table, the rows can start at the declaration’s indentation or form an indented group. A comma separates successive rows. A line can contain several rows, and a tuple’s cells can continue on the next line after a comma.
+
 `static for shift in [4,2,1]` instantiates a scoped body for each listed literal or named place. A statement such as `drop key, pair, needle` releases its places in the written order.
 
 A static family can use a qualified operation name, such as `buffer.put`, wherever a row supplies a symbol. The substituted operation resolves normally in its defining scope. A named declaration family, such as `family AnnexB(codec)`, has an indented body of declarations. `instantiate AnnexB(hevc)` emits those declarations in the instantiating module using the same symbol and `{parameter}` substitutions as a static row. A direct import makes its named families available. The instantiating module owns the generated procedures, records and host leaves. A change to an imported family invalidates its consumers through the ordinary module dependency.
@@ -559,10 +563,23 @@ reserved-word = "module" | "import" | "pub" | "domain" | "sum" | "resource" | "t
               | "match" | "scope" | "break" | "continue" | "unsafe" | "spawn" | "await"
               | "true" | "false" ;
 logical-program = logical-declaration, { logical-declaration } ;
-logical-declaration = logical-type-decl | code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
+(* Private ambient primitives and formulas use a precision-qualified
+   operation. Only native_expr accepts a group of results. *)
+ambient-name = CORE-NAME | family-name ;
+ambient-declaration = "private", "ambient", ambient-name, ( "f32" | "f64" ), ".", ambient-operation, NEWLINE ;
+ambient-operation = ambient-name | ( "expr" | "call_expr" ), ambient-expression
+                  | "region_expr", [ "ordered" ], ambient-expression
+                  | "native_expr", ( ambient-expression | "[", ambient-expressions, "]" ) ;
+ambient-expressions = ambient-expression, { ",", ambient-expression } ;
+ambient-expression = ambient-term, { ambient-operator, ambient-term } ;
+ambient-bits = INT | "(", ambient-bits, ")" ;
+ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
+             | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
+ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
+logical-declaration = ambient-declaration | logical-type-decl | code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | "fragment", CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME } ], ")", NEWLINE,
-                      INDENT, logical-line, { logical-line }, DEDENT
+                      INDENT, logical-statements, DEDENT
                     | family-member
                     | "family", CORE-NAME, "(", CORE-NAME, { ",", CORE-NAME }, ")", NEWLINE,
                       INDENT, family-member, { family-member }, DEDENT
@@ -593,12 +610,15 @@ family-member = logical-procedure | logical-provider | "arithmetic", ( "checked"
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-parameters = CORE-NAME | "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
 family-rows = "[", [ family-row, { ",", family-row } ], "]"
-            | "[", NEWLINE, { family-row, ",", NEWLINE }, [ family-row, NEWLINE ], "]" ;
+            | "[", NEWLINE, [ family-lines | INDENT, family-lines, DEDENT ], "]" ;
+family-lines = family-line-row, { ",", [ NEWLINE ], family-line-row }, [ "," ], NEWLINE ;
+family-line-row = family-constant | "(", family-constant, { ",", [ NEWLINE ], family-constant }, ")" ;
 family-row = family-constant | "(", family-constant, { ",", family-constant }, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
-family-constant = CORE-NAME | family-name | code-number | code-set | BYTE-STRING ;
+family-symbol = code-name, ".", IDENT, { ".", IDENT }, [ ":", ":", ( code-name | family-name | "*" ) ] ;
+family-constant = CORE-NAME | family-name | family-symbol | code-number | code-set | FLOAT | BYTE-STRING ;
 value-program = "module", path, ";", { import-decl }, { declaration } ;
 (* Package interfaces and implementation files accept these additional declarations. *)
 package-definition = "implements", IDENT, "(", [ IDENT, { ",", IDENT } ], ")", block ;
@@ -718,7 +738,7 @@ logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ pr
                     ( logical-signature | logical-frame-states | ":", CORE-NAME ),
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 logical-provider = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
-                   ( logical-signature | ":", CORE-NAME ), "=", CORE-NAME, [ "via", frame-word ], [ provider-effect ], NEWLINE ;
+                   ( logical-signature | ":", CORE-NAME ), "=", ( CORE-NAME | family-name ), [ "via", frame-word ], [ provider-effect ], NEWLINE ;
 logical-signature = ( "(", [ logical-group, { ",", logical-group } ], ")"
                     | logical-group, { [ "," ], logical-group } ),
                     [ "->", logical-group, { ",", logical-group } ],
@@ -729,9 +749,13 @@ frame-states = frame-state, { ",", frame-state } ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
 logical-group = [ "edit" | "take" | "val" | "?" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
 logical-statements = { logical-line | logical-control } ;
+(* Packed stores resolve the width (u16, u24, u32, u48 or u64) after
+   family substitution. The order, index and value are expressions. *)
+frame-index-store = ( CORE-NAME | family-name ), ".", ( CORE-NAME | family-name ), "(", logical-value, ")",
+                    "[", logical-value, "]", [ "?" ], "=", logical-value ;
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
-frame-assignment = frame-place, { ",", frame-place }, "=", logical-values ;
+frame-assignment = frame-index-store | frame-place, { ",", frame-place }, "=", logical-values ;
 frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", logical-value, "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
 logical-membership-set = code-set | BYTE-STRING | "[", [ code-number, { ",", code-number } ], "]" ;
@@ -755,13 +779,13 @@ logical-line = ( "let", logical-group, { ",", logical-group } | parallel-call, [
                  | frame-place, binary-op, "=", logical-value
                  | [ call-policy ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
-                 | "if", logical-condition, ( "return" | "fail" ), [ logical-values ]
+                 | "if", logical-condition, ( ( "return" | "fail" ), [ logical-values ] | "break" | "continue" | "goto", CORE-NAME )
                  | "return", [ logical-values ] | "fail", [ logical-values ]
                  | "on", "fail", ( "return", [ logical-values ] | "goto", CORE-NAME | frame-word, frame-arguments, [ "either" ] )
                  | logical-cleanup
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
 logical-control = ( "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
-                    | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else" | "while", logical-condition
+                    | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | "for", CORE-NAME, "in", logical-value
                     | "static", "for", family-parameters, "in", family-rows
                     | "static", "for", CORE-NAME, "in", code-name
@@ -771,7 +795,9 @@ logical-control = ( "on", "fail" | "with", "ambient" | "with", ( "edit" | "move"
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
 (* A bare name in a family template denotes a parameter whose actual supplies the label. *)
 logical-label = code-number | CORE-NAME ;
-logical-arm = ( logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+place-bindings = "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
+logical-arm = ( CORE-NAME, place-bindings | logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>",
+              ( logical-line | logical-value, ",", logical-values, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
 frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", logical-value ] ;
 frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
@@ -831,7 +857,7 @@ logical-statement = logical-cleanup, ";" | "with", "ambient", frame-block
                   | "retry", frame-block | "for", CORE-NAME, "in", logical-value, frame-block
                   | frame-assignment, ";" ;
 
-place-arm = CORE-NAME, [ "(", CORE-NAME, { ",", CORE-NAME }, ")" ], "=>", frame-block ;
+place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;
 indented-interface = "interface", CORE-NAME, NEWLINE, INDENT,
                      { ( "type", CORE-NAME | "fn", CORE-NAME, [ progress ], logical-signature ), NEWLINE }, DEDENT ;
 indented-impl = "impl", [ place-parameters ], place-path, "for", place-type, NEWLINE, INDENT,
@@ -4013,6 +4039,8 @@ Use `entries:slice<bytes>` for a sequence of read-only byte regions. `block = en
 An inline export can reach a private assembly leaf under that exact origin grant. Selection uses the header caller’s architecture, feature flags and `VIVE_DISABLE_ASM`. A target-only private leaf with no parameters or results can probe an alternative before a portable fallback. [Header conditions](../../core/spec/SPEC.md#native-export-metadata)
 
 For an optimized C export, `[native] local` selects host workers that can import eligible callees across packages. For inline exports, `[native] split_headers` puts declarations and code macros in `package-decls.h` and groups inline bodies by declaring source. `package.h` includes the full set. [Core placement and header rules](../../core/spec/SPEC.md#native-export-metadata)
+
+A status export with a leading live `slots<T>` store can keep that store across C or C++ calls. Its disposable residents must contain no call-scoped loans. The handle owns the store after either ordinary exit. Each call starts with fresh auxiliary banks and releases them on return. A fault disposes of the live state and disables the handle until reset. [State handle and caller lifetime](../../core/spec/SPEC.md#copying-a-buffer-or-keeping-a-slot-store)
 
 Core rejects C11 keywords as foreign symbols and granted destructor symbols. Sparse storage reserves the exact helper names `vv_slots_find` and `vv_slots_mask`. Banked and copied-owner wrappers also reserve `vive_allocation_policy`. Choose another `vive_` wrapper symbol when migrating a conflicting export. Target admission and declaring-module grants apply independently of the generated Core name. [Core symbol rules](../../core/spec/SPEC.md#vc-013)
 

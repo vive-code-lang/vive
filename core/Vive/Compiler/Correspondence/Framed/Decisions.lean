@@ -67,12 +67,17 @@ def materialize (site : Site) (test : Decision) (dst : Option String) : Read Str
   alternatives site test (assignBool site (some out) true) (assignBool site (some out) false)
   return out
 
-def predicate (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (negate := false) : Read Unit := do
+private def observe (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (negate := false) :
+    Read (Option Condition.Words) := do
   for x in [lhs, rhs] do
-    unless x.toNat?.isSome || (← typeOf x) == some "word" do return
+    unless x.toNat?.isSome || (← typeOf x) == some "word" do return none
   let s ← get
   let p := Surface.Frame.Predicate.mk operator negate lhs rhs s.program.commands.size route
   set {s with program := {s.program with predicates := s.program.predicates.push p}}
+  return some ⟨operator,lhs,rhs,⟨s.scope.names,s.types⟩⟩
+
+def predicate (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (negate := false) : Read Unit := do
+  discard <| observe operator lhs rhs route negate
 
 structure Test where
   site : Site
@@ -84,14 +89,16 @@ structure Test where
 def Test.nonzero (input : Input) : Read Test :=
   return ⟨input.term.site, "!=", ⟨.eq, false, true⟩, ← input.word, "0"⟩
 
-def Test.route (test : Test) (ctx : Route) : Read (String × Bool) := do
+abbrev Probe := (String × Bool) × Option Condition.Words
+
+def Test.route (test : Test) (ctx : Route) : Read Probe := do
   let (yes, no) := successors ctx
   let (op, x, y) ← operands test.site test.cmp test.lhs test.rhs
   let at_ ← checkpoint test.site
-  predicate test.written test.lhs test.rhs (.condition ctx)
+  let words ← observe test.written test.lhs test.rhs (.condition ctx)
   let (first, second) := if test.cmp.reversed then (no, yes) else (yes, no)
   effect test.site op [x, y] (.branch first second)
-  return (at_,test.cmp.reversed)
+  return ((at_,test.cmp.reversed),words)
 
 def Test.select (test : Test) (dst : Option String) (yes no : Nat) : Read String := do
   let out ← result dst
@@ -109,14 +116,29 @@ def Test.select (test : Test) (dst : Option String) (yes no : Nat) : Read String
 
 abbrev Inspect := Route → Read (List (Condition.Atom String))
 
-private def scan (e : Expr) (action : Route → Read (Option (String × Bool))) : Inspect := fun ctx => do
+def inspectOperand (e : Expr) (action : Route → Read (Option Probe)) : Inspect := fun ctx => do
+  let s ← get
+  let scope : PlaceScope := ⟨s.scope.names,s.types⟩
   let first ← checkpoint e.site
   let at_ ← action ctx
   let last ← checkpoint e.site
-  return [⟨first,last,at_⟩]
+  let words := (at_.bind Prod.snd).map fun w => {w with scope}
+  return [⟨first,last,at_.map Prod.fst,words⟩]
+
+theorem inspectOperand_scope
+    (read_ : ((inspectOperand e action route).run ctx).run state = .ok (row,final_)) :
+    ∃ atom, row = [atom] ∧ ∀ w, atom.words? = some w → w.scope = ⟨state.scope.names,state.types⟩ := by
+  obtain ⟨⟨_,_⟩,_,rest⟩ := Core.Result.bind_ok read_
+  obtain ⟨⟨value,_⟩,_,rest⟩ := Core.Result.bind_ok rest
+  obtain ⟨⟨_,_⟩,_,eq⟩ := Core.Result.bind_ok rest
+  cases eq
+  refine ⟨_,rfl,?_⟩
+  intro w found
+  obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp found
+  rfl
 
 private def inspectTest (e : Expr) (test : Read Test) : Inspect :=
-  scan e fun ctx => do return some (← (← test).route ctx)
+  inspectOperand e fun ctx => do return some (← (← test).route ctx)
 
 def inspectCondition (e : Expr) (inspect : Inspect) : Decision := fun ctx => do
   let atoms ← inspect ctx
@@ -142,7 +164,7 @@ private def planned (e : Expr) (inspect : Inspect) : Term :=
   {scalar e (materialize e.site (inspectCondition e inspect)) with inspect}
 
 def decision (e : Expr) (branch : Decision) : Term :=
-  planned e (scan e fun ctx => do branch ctx; return none)
+  planned e (inspectOperand e fun ctx => do branch ctx; return none)
 
 def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : Term :=
   let test : Read Test := do

@@ -35,7 +35,10 @@ def propose (h c : Worker) : Plan :=
   let regions := initializers h
   let all := regions.flatMap Prod.snd
   let keys := all.map Memo.key
-  let inputs := ((all.flatMap (sources ·.expr)).filter (!keys.contains ·)).eraseDups
-  ⟨keys,fun pc => ⟨inputs,saved regions pc⟩,coordinate h c⟩
+  let seeds := regions.map fun (stem,ms) =>
+    (stem ++ "_motion_init", ((ms.flatMap (sources ·.expr)).filter (!keys.contains ·)).eraseDups)
+  let inputs := requirements h assigned seeds
+  let copies := copyRequests h all
+  ⟨keys,fun pc => ⟨inputs.getD pc [],saved regions pc ++ copies.getD pc []⟩,coordinate h c⟩
 
 end Vive.C.Scalar.Motion

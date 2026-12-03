@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.Layout.Reader
 import ViveProofs.Grammar.Layout.Erasure
+import ViveProofs.Grammar.Layout.Table
 import ViveProofs.Grammar.Lexical
 
 /-! Token classes for the logical grammar. The located source tokens come

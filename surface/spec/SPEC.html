@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.350 / contract 363<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/570319af1a2f251780e6be11f0102251a8be9592">570319a</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.351 / contract 364<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/84b2aaffe96f7dabc769ac94f2672390ff8b7fa1">84b2aaf</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -353,6 +353,8 @@ fn event_for name:bytes -&gt; code:word
 <h3 id="expand-declarations-at-compile-time">Expand declarations at compile time</h3>
 <p>A top-level <code>fragment Name(parameters)</code> defines a reusable sequence of source lines. An indented <code>expand Name(arguments)</code> inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. Each direct importer can expand it, and a fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary <code>|</code> line retains its assembler text exactly. In a family, static expansion or fragment, start a line with <code>|&gt;</code> to substitute a braced integer or identifier. With <code>width</code> bound to 16, <code>|&gt; movq ${width}, %[result]</code> uses the immediate <code>$16</code>. Bare assembler words are literal. <a href="../../core/tools/native.md">Assembly templates</a> Execution and native-library exports use the owning procedure's existing frame.</p>
 <p>A static loop can bind tuple rows, as in <code>static for (width, layout) in [(2,u16le), (4,u32le)]</code>. Each row substitutes its literal or symbol into the body at compile time. Each instance keeps its own lexical scope. For a multiline declaration family, end the first line with the opening bracket and start the final line with the closing bracket. Quoted row values use ordinary UTF-8 and byte escapes.</p>
+<p>A row can supply a floating literal such as <code>1.25</code>. It can also supply a dotted symbol such as <code>arg.stamp</code> for a place operand. Substitution retains the literal spelling or the full symbol as one token. A code selected with <code>::</code> takes a member name or <code>*</code>. A single parameter uses <code>static for name in …</code>, and a tuple puts its comma-separated parameters in parentheses. <a href="../../core/Vive/Surface/Frame/Family.lean">Family reader</a></p>
+<p>In a multiline family table, the rows can start at the declaration’s indentation or form an indented group. A comma separates successive rows. A line can contain several rows, and a tuple’s cells can continue on the next line after a comma.</p>
 <p><code>static for shift in [4,2,1]</code> instantiates a scoped body for each listed literal or named place. A statement such as <code>drop key, pair, needle</code> releases its places in the written order.</p>
 <p>A static family can use a qualified operation name, such as <code>buffer.put</code>, wherever a row supplies a symbol. The substituted operation resolves normally in its defining scope. A named declaration family, such as <code>family AnnexB(codec)</code>, has an indented body of declarations. <code>instantiate AnnexB(hevc)</code> emits those declarations in the instantiating module using the same symbol and <code>{parameter}</code> substitutions as a static row. A direct import makes its named families available. The instantiating module owns the generated procedures, records and host leaves. A change to an imported family invalidates its consumers through the ordinary module dependency.</p>
 <p>A declaration family starts in the <a href="#select-word-arithmetic-and-floating-precision">word arithmetic mode</a> in effect at its definition. If a preceding static loop emits several arithmetic directives, the last one determines that mode. For example, a family defined under <code>arithmetic wrapping</code> computes <code>0 - 1</code> as the maximum word even when the importing file uses checked arithmetic. A directive inside the family applies to subsequent declarations in that instance. After instantiation, the importing module resumes its own mode. A statement fragment uses the mode of the procedure that expands it. <a href="../../core/tests/integration/source_forms/logical_calls.py">Importer and family cases</a></p>
@@ -473,10 +475,23 @@ reserved-word = &quot;module&quot; | &quot;import&quot; | &quot;pub&quot; | &quo
               | &quot;match&quot; | &quot;scope&quot; | &quot;break&quot; | &quot;continue&quot; | &quot;unsafe&quot; | &quot;spawn&quot; | &quot;await&quot;
               | &quot;true&quot; | &quot;false&quot; ;
 logical-program = logical-declaration, { logical-declaration } ;
-logical-declaration = logical-type-decl | code-declaration | &quot;import&quot;, ( &quot;proc&quot;, CORE-NAME | frame-word ), NEWLINE
+(* Private ambient primitives and formulas use a precision-qualified
+   operation. Only native_expr accepts a group of results. *)
+ambient-name = CORE-NAME | family-name ;
+ambient-declaration = &quot;private&quot;, &quot;ambient&quot;, ambient-name, ( &quot;f32&quot; | &quot;f64&quot; ), &quot;.&quot;, ambient-operation, NEWLINE ;
+ambient-operation = ambient-name | ( &quot;expr&quot; | &quot;call_expr&quot; ), ambient-expression
+                  | &quot;region_expr&quot;, [ &quot;ordered&quot; ], ambient-expression
+                  | &quot;native_expr&quot;, ( ambient-expression | &quot;[&quot;, ambient-expressions, &quot;]&quot; ) ;
+ambient-expressions = ambient-expression, { &quot;,&quot;, ambient-expression } ;
+ambient-expression = ambient-term, { ambient-operator, ambient-term } ;
+ambient-bits = INT | &quot;(&quot;, ambient-bits, &quot;)&quot; ;
+ambient-term = { &quot;!&quot; | &quot;-&quot; }, ( FLOAT | &quot;bits&quot;, &quot;(&quot;, ambient-bits, &quot;)&quot; | &quot;(&quot;, ambient-expression, &quot;)&quot;
+             | ambient-name, [ &quot;(&quot;, ambient-expressions, &quot;)&quot; ] ) ;
+ambient-operator = &quot;+&quot; | &quot;-&quot; | &quot;*&quot; | &quot;/&quot; | &quot;==&quot; | &quot;!=&quot; | &quot;&lt;&quot; | &quot;&lt;=&quot; | &quot;&gt;&quot; | &quot;&gt;=&quot; | &quot;&amp;&amp;&quot; | &quot;||&quot; ;
+logical-declaration = ambient-declaration | logical-type-decl | code-declaration | &quot;import&quot;, ( &quot;proc&quot;, CORE-NAME | frame-word ), NEWLINE
                     | &quot;namespace&quot;, [ CORE-NAME ], NEWLINE
                     | &quot;fragment&quot;, CORE-NAME, &quot;(&quot;, [ CORE-NAME, { &quot;,&quot;, CORE-NAME } ], &quot;)&quot;, NEWLINE,
-                      INDENT, logical-line, { logical-line }, DEDENT
+                      INDENT, logical-statements, DEDENT
                     | family-member
                     | &quot;family&quot;, CORE-NAME, &quot;(&quot;, CORE-NAME, { &quot;,&quot;, CORE-NAME }, &quot;)&quot;, NEWLINE,
                       INDENT, family-member, { family-member }, DEDENT
@@ -507,12 +522,15 @@ family-member = logical-procedure | logical-provider | &quot;arithmetic&quot;, (
 typed-names = CORE-NAME, { CORE-NAME }, &quot;:&quot;, frame-word ;
 family-parameters = CORE-NAME | &quot;(&quot;, CORE-NAME, { &quot;,&quot;, CORE-NAME }, &quot;)&quot; ;
 family-rows = &quot;[&quot;, [ family-row, { &quot;,&quot;, family-row } ], &quot;]&quot;
-            | &quot;[&quot;, NEWLINE, { family-row, &quot;,&quot;, NEWLINE }, [ family-row, NEWLINE ], &quot;]&quot; ;
+            | &quot;[&quot;, NEWLINE, [ family-lines | INDENT, family-lines, DEDENT ], &quot;]&quot; ;
+family-lines = family-line-row, { &quot;,&quot;, [ NEWLINE ], family-line-row }, [ &quot;,&quot; ], NEWLINE ;
+family-line-row = family-constant | &quot;(&quot;, family-constant, { &quot;,&quot;, [ NEWLINE ], family-constant }, &quot;)&quot; ;
 family-row = family-constant | &quot;(&quot;, family-constant, { &quot;,&quot;, family-constant }, &quot;)&quot; ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], &quot;{&quot;, CORE-NAME, &quot;}&quot;, { code-name | INT | &quot;{&quot;, CORE-NAME, &quot;}&quot; } ;
-family-constant = CORE-NAME | family-name | code-number | code-set | BYTE-STRING ;
+family-symbol = code-name, &quot;.&quot;, IDENT, { &quot;.&quot;, IDENT }, [ &quot;:&quot;, &quot;:&quot;, ( code-name | family-name | &quot;*&quot; ) ] ;
+family-constant = CORE-NAME | family-name | family-symbol | code-number | code-set | FLOAT | BYTE-STRING ;
 value-program = &quot;module&quot;, path, &quot;;&quot;, { import-decl }, { declaration } ;
 (* Package interfaces and implementation files accept these additional declarations. *)
 package-definition = &quot;implements&quot;, IDENT, &quot;(&quot;, [ IDENT, { &quot;,&quot;, IDENT } ], &quot;)&quot;, block ;
@@ -632,7 +650,7 @@ logical-procedure = [ &quot;private&quot; | &quot;policy&quot; ], &quot;fn&quot;
                     ( logical-signature | logical-frame-states | &quot;:&quot;, CORE-NAME ),
                     ( &quot;=&quot;, logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 logical-provider = [ &quot;pub&quot; ], &quot;extern&quot;, &quot;c&quot;, [ provider-mode ], frame-word,
-                   ( logical-signature | &quot;:&quot;, CORE-NAME ), &quot;=&quot;, CORE-NAME, [ &quot;via&quot;, frame-word ], [ provider-effect ], NEWLINE ;
+                   ( logical-signature | &quot;:&quot;, CORE-NAME ), &quot;=&quot;, ( CORE-NAME | family-name ), [ &quot;via&quot;, frame-word ], [ provider-effect ], NEWLINE ;
 logical-signature = ( &quot;(&quot;, [ logical-group, { &quot;,&quot;, logical-group } ], &quot;)&quot;
                     | logical-group, { [ &quot;,&quot; ], logical-group } ),
                     [ &quot;-&gt;&quot;, logical-group, { &quot;,&quot;, logical-group } ],
@@ -643,9 +661,13 @@ frame-states = frame-state, { &quot;,&quot;, frame-state } ;
 frame-state = &quot;%&quot;, CORE-NAME, [ &quot;.&quot;, CORE-NAME ] ;
 logical-group = [ &quot;edit&quot; | &quot;take&quot; | &quot;val&quot; | &quot;?&quot; ], CORE-NAME, { CORE-NAME }, [ &quot;:&quot;, frame-word ] ;
 logical-statements = { logical-line | logical-control } ;
+(* Packed stores resolve the width (u16, u24, u32, u48 or u64) after
+   family substitution. The order, index and value are expressions. *)
+frame-index-store = ( CORE-NAME | family-name ), &quot;.&quot;, ( CORE-NAME | family-name ), &quot;(&quot;, logical-value, &quot;)&quot;,
+                    &quot;[&quot;, logical-value, &quot;]&quot;, [ &quot;?&quot; ], &quot;=&quot;, logical-value ;
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
-frame-assignment = frame-place, { &quot;,&quot;, frame-place }, &quot;=&quot;, logical-values ;
+frame-assignment = frame-index-store | frame-place, { &quot;,&quot;, frame-place }, &quot;=&quot;, logical-values ;
 frame-place = ( CORE-NAME | family-name ), { &quot;.&quot;, CORE-NAME | &quot;[&quot;, logical-value, &quot;]&quot; } ;
 logical-values = logical-value, { &quot;,&quot;, logical-value } ;
 logical-membership-set = code-set | BYTE-STRING | &quot;[&quot;, [ code-number, { &quot;,&quot;, code-number } ], &quot;]&quot; ;
@@ -669,13 +691,13 @@ logical-line = ( &quot;let&quot;, logical-group, { &quot;,&quot;, logical-group 
                  | frame-place, binary-op, &quot;=&quot;, logical-value
                  | [ call-policy ], frame-word, frame-arguments, [ frame-successors | &quot;either&quot; | &quot;or&quot;, &quot;retry&quot; ]
                  | &quot;guard&quot;, logical-values, [ frame-successors ]
-                 | &quot;if&quot;, logical-condition, ( &quot;return&quot; | &quot;fail&quot; ), [ logical-values ]
+                 | &quot;if&quot;, logical-condition, ( ( &quot;return&quot; | &quot;fail&quot; ), [ logical-values ] | &quot;break&quot; | &quot;continue&quot; | &quot;goto&quot;, CORE-NAME )
                  | &quot;return&quot;, [ logical-values ] | &quot;fail&quot;, [ logical-values ]
                  | &quot;on&quot;, &quot;fail&quot;, ( &quot;return&quot;, [ logical-values ] | &quot;goto&quot;, CORE-NAME | frame-word, frame-arguments, [ &quot;either&quot; ] )
                  | logical-cleanup
                  | &quot;until&quot;, logical-condition | &quot;goto&quot;, CORE-NAME | CORE-NAME, &quot;:&quot; | logical-value ), NEWLINE ;
 logical-control = ( &quot;on&quot;, &quot;fail&quot; | &quot;with&quot;, &quot;ambient&quot; | &quot;with&quot;, ( &quot;edit&quot; | &quot;move&quot; ), CORE-NAME, [ &quot;as&quot;, logical-field-bindings ]
-                    | &quot;retry&quot; | &quot;repeat&quot;, [ logical-value ] | &quot;if&quot;, logical-condition | &quot;else&quot; | &quot;while&quot;, logical-condition
+                    | &quot;retry&quot; | &quot;repeat&quot;, [ logical-value ] | &quot;if&quot;, logical-condition | &quot;else&quot;, [ &quot;if&quot;, logical-condition ] | &quot;while&quot;, logical-condition
                     | &quot;for&quot;, CORE-NAME, &quot;in&quot;, logical-value
                     | &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;, family-rows
                     | &quot;static&quot;, &quot;for&quot;, CORE-NAME, &quot;in&quot;, code-name
@@ -685,7 +707,9 @@ logical-control = ( &quot;on&quot;, &quot;fail&quot; | &quot;with&quot;, &quot;a
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, &quot;..&quot;, { CORE-NAME } ;
 (* A bare name in a family template denotes a parameter whose actual supplies the label. *)
 logical-label = code-number | CORE-NAME ;
-logical-arm = ( logical-label, { &quot;|&quot;, logical-label } | BYTE-STRING, { &quot;|&quot;, BYTE-STRING } | &quot;_&quot; ), &quot;=&gt;&quot;, ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+place-bindings = &quot;(&quot;, CORE-NAME, { &quot;,&quot;, CORE-NAME }, &quot;)&quot; ;
+logical-arm = ( CORE-NAME, place-bindings | logical-label, { &quot;|&quot;, logical-label } | BYTE-STRING, { &quot;|&quot;, BYTE-STRING } | &quot;_&quot; ), &quot;=&gt;&quot;,
+              ( logical-line | logical-value, &quot;,&quot;, logical-values, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = &quot;let&quot;, frame-local-place, { &quot;,&quot;, frame-local-place }, &quot;;&quot; ;
 frame-local-place = CORE-NAME, [ &quot;?&quot; ], [ &quot;:&quot;, frame-word ], [ &quot;=&quot;, logical-value ] ;
 frame-conditional = &quot;if&quot;, logical-condition, frame-block, [ &quot;else&quot;, ( frame-block | frame-conditional ) ] ;
@@ -745,7 +769,7 @@ logical-statement = logical-cleanup, &quot;;&quot; | &quot;with&quot;, &quot;amb
                   | &quot;retry&quot;, frame-block | &quot;for&quot;, CORE-NAME, &quot;in&quot;, logical-value, frame-block
                   | frame-assignment, &quot;;&quot; ;
 
-place-arm = CORE-NAME, [ &quot;(&quot;, CORE-NAME, { &quot;,&quot;, CORE-NAME }, &quot;)&quot; ], &quot;=&gt;&quot;, frame-block ;
+place-arm = CORE-NAME, [ place-bindings ], &quot;=&gt;&quot;, frame-block ;
 indented-interface = &quot;interface&quot;, CORE-NAME, NEWLINE, INDENT,
                      { ( &quot;type&quot;, CORE-NAME | &quot;fn&quot;, CORE-NAME, [ progress ], logical-signature ), NEWLINE }, DEDENT ;
 indented-impl = &quot;impl&quot;, [ place-parameters ], place-path, &quot;for&quot;, place-type, NEWLINE, INDENT,
@@ -4542,6 +4566,7 @@ when building the package. <a href="../../core/spec/SPEC.html#native-assembly">C
 <p>Use <code>entries:slice&lt;bytes&gt;</code> for a sequence of read-only byte regions. <code>block = entries[i]</code> borrows one region. Its length can be zero. An index outside the sequence refuses. Each byte access checks the selected region’s extent, and its loan retains the input origin. <a href="../../core/tests/integration/native_assembly/segments.vive">Segment example</a> · <a href="../../core/spec/SPEC.html#vc-013">C descriptor requirements</a></p>
 <p>An inline export can reach a private assembly leaf under that exact origin grant. Selection uses the header caller’s architecture, feature flags and <code>VIVE_DISABLE_ASM</code>. A target-only private leaf with no parameters or results can probe an alternative before a portable fallback. <a href="../../core/spec/SPEC.html#native-export-metadata">Header conditions</a></p>
 <p>For an optimized C export, <code>[native] local</code> selects host workers that can import eligible callees across packages. For inline exports, <code>[native] split_headers</code> puts declarations and code macros in <code>package-decls.h</code> and groups inline bodies by declaring source. <code>package.h</code> includes the full set. <a href="../../core/spec/SPEC.html#native-export-metadata">Core placement and header rules</a></p>
+<p>A status export with a leading live <code>slots&lt;T&gt;</code> store can keep that store across C or C++ calls. Its disposable residents must contain no call-scoped loans. The handle owns the store after either ordinary exit. Each call starts with fresh auxiliary banks and releases them on return. A fault disposes of the live state and disables the handle until reset. <a href="../../core/spec/SPEC.html#copying-a-buffer-or-keeping-a-slot-store">State handle and caller lifetime</a></p>
 <p>Core rejects C11 keywords as foreign symbols and granted destructor symbols. Sparse storage reserves the exact helper names <code>vv_slots_find</code> and <code>vv_slots_mask</code>. Banked and copied-owner wrappers also reserve <code>vive_allocation_policy</code>. Choose another <code>vive_</code> wrapper symbol when migrating a conflicting export. Target admission and declaring-module grants apply independently of the generated Core name. <a href="../../core/spec/SPEC.html#vc-013">Core symbol rules</a></p>
 <p><strong>Native arithmetic.</strong> A framed declaration such as <code>private ambient scale f32.region_expr x0 * from_i32(x1)</code> permits target arithmetic in a checked loop. The signed input must fit its width. Use <code>private ambient energy f64.region_expr ordered x0 + x1*x1</code> for an ordered recurrence, including an accumulator stored in a byte view. The target compiler controls multiply-add contraction and the exception flags raised by a comparison in the data pass. For example, a vectorized less-than on a quiet NaN can set <code>FE_INVALID</code> while producing 0. Core checks the loop's access bounds and input widths before entering the native region. If those checks cannot establish the required geometry, execution uses the ordinary checked worker. <a href="../../core/spec/SPEC.html#native-loop-arithmetic">Native loop arithmetic</a></p>
 <p>Private <code>lrint</code> and <code>llrint</code> expressions return integers under the native rounding environment and target C widths. Core's native module selection and private typed assembly require authority from the declaring module. These are Core target capabilities. <a href="../../core/spec/SPEC.html#vc-013">Target admission</a></p>
@@ -5378,5 +5403,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 570319af1a2f251780e6be11f0102251a8be9592 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 84b2aaffe96f7dabc769ac94f2672390ff8b7fa1 -->
 </body></html>

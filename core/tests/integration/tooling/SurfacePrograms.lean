@@ -509,7 +509,7 @@ fn bump edit pos -> old ! old
 fn plus left right -> out
   return left +% right
 fn caller val n -> out
-  if n == 0 || bump(edit n)? == 4
+  if n == 0 || n == bump(edit n)?
     return n
   return plus(n,bump(edit n)?)?"
   let (g, names) ← IO.ofExcept (p.prepareRoots "caller")
@@ -523,6 +523,10 @@ fn caller val n -> out
   let wrong := Framed.Condition.Site.mk (.binary {t with text := "&&"} left right) guard_.atoms guard_.yes guard_.no
   if (wrong.check (Frame.Expansion.source b)).isOk then
     throw (IO.userError "accepted the wrong branch for the editing operand")
+  let .binary eq lhs rhs := right | throw (IO.userError "missing comparison")
+  let other := Framed.Condition.Site.mk (.binary t left (.binary eq (.literal lhs.site 0) rhs)) guard_.atoms guard_.yes guard_.no
+  if (other.check (Frame.Expansion.source b)).isOk then
+    throw (IO.userError "accepted a different lexical value before the edit")
   let some site := plan.calls.find? (·.target.text == "plus") | throw (IO.userError "missing plus")
   let inv ← IO.ofExcept (site.call b.script)
   let some x := site.arguments.inputs.head? | throw (IO.userError "missing first argument")
