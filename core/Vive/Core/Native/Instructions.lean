@@ -237,6 +237,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   let slotFn := fun i op => do return e.layout.slotFunction (← elemType e i) op
   let r := e.place
   let a := e.arg
+  let low := fun operand => s!"(uint32_t)({C.word r operand})"
   let success := fun (stmt : String) => stmt ++ " " ++ go yes
   let guarded := fun test stmt => "if (!(" ++ test ++ ")) " ++ go no ++ " " ++ success stmt
   let (address,fittedCursor) := GuardedAccess.resolve e.toProcedure pc op body gate
@@ -290,6 +291,11 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if let some pair := WordProducts.followedBy? e.proc f i x y yes then
       return "{ const vv_product_words product = vv_word_product(" ++ a x ++ ", " ++ a y ++ "); " ++
         r pair.high ++ " = product.hi; " ++ r pair.low ++ " = product.lo; " ++ go pair.finish ++ " }"
+    -- These operations commute with truncation to the low 32 bits.
+    -- Keep the operands narrow when the destination already discards the
+    -- upper bits or a constant mask clears them.
+    if LowWord.masked f x y || (LowWord.modular f && e.lowWords.contains i) then
+      return success (r i ++ " = " ++ binExpr e.layout.namePrefix f (low x) (low y) ++ ";")
     if let (.shr, .reg j, .lit k) := (f,x,y) then
       if let some rule := WordNarrow.shift? e.narrowWords j k then
         let expr := match rule with
@@ -351,18 +357,16 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
           " ^ ((UINT64_C(0) - (uint64_t)(" ++ test ++ ")) & " ++ a (.lit mask) ++ "); " ++ go choice.onTrue.finish
     return cond test yes no
   | .select f dst x y t v =>
+    -- An extremum returns one of the compared operands. Other selects
+    -- need a separate width proof for their two possible results.
+    let fits := fun (operand : Arg) =>
+      (match operand with | .reg i => e.narrowWords.contains i | _ => false) ||
+      (e.storedWords.upper? pc operand).any (· < UInt32.size)
     let symbol := Instructions.extremumSymbol? f x y t v
-    let value := match symbol with
-      | some symbol =>
-        -- Keep a narrow reduction in the same unsigned width as its inputs.
-        -- A bounded minimum alone says nothing about its larger operand.
-        let fits := fun (operand : Arg) =>
-          (match operand with | .reg i => e.narrowWords.contains i | _ => false) ||
-          (e.storedWords.upper? pc operand).any (· < UInt32.size)
-        if fits x && fits y then
-          let low := fun operand => s!"(uint32_t)({a operand})"
-          s!"{C.compare f (low x) (low y)} ? {low t} : {low v}"
-        else symbol ++ "(" ++ a x ++ ", " ++ a y ++ ")"
+    let value := if fits x && fits y && (symbol.isSome || (fits t && fits v)) then
+      s!"{C.compare f (low x) (low y)} ? {low t} : {low v}"
+    else match symbol with
+      | some symbol => symbol ++ "(" ++ a x ++ ", " ++ a y ++ ")"
       | none => "vv_select(" ++ C.compare f (a x) (a y) ++ ", " ++ a t ++ ", " ++ a v ++ ")"
     return success (r dst ++ " = " ++ value ++ ";")
   | .lookup index t =>

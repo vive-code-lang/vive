@@ -8,6 +8,7 @@
 bool vive_widen(uint8_t *, size_t, const uint8_t *, size_t);
 bool vive_narrow(uint8_t *, size_t, const uint8_t *, size_t);
 bool vive_canon(uint8_t *, size_t, const uint8_t *, size_t);
+bool vive_narrow_word(uint64_t, uint64_t *);
 
 int main(int argc, char **argv) {
     // Split at an odd index so the scalar tails see exceptional encodings too.
@@ -44,6 +45,11 @@ int main(int argc, char **argv) {
             bool nan = (high & 0x7f80) == 0x7f80 && ((high & 127) || low);
             bool up = low > 32768 || (low == 32768 && high % 2);
             unsigned want = nan ? 0x7fc0 : high + up;
+            if (low == 32768) {
+                uint64_t bits = UINT64_C(0xffffffff00000000) | (high << 16) | low;
+                uint64_t result;
+                assert(vive_narrow_word(bits, &result) && result == want);
+            }
             expected[2*high] = want;
             expected[2*high+1] = want >> 8;
         }
