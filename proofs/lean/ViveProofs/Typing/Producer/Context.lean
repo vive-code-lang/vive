@@ -31,7 +31,7 @@ private theorem focused_arity (g : Env) (op : Op) : arityMatches (focus g op) op
   split <;> try rfl
   rename_i n ts args ws
   simp only [focus,name?,Option.bind]
-  cases g.callee n <;> simp [header]
+  cases g.callee n <;> simp [Found,header]
 
 private theorem focused_forms (g : Env) (op : Op) : forms (focus g op) op = forms g op := by
   have valid : Applicable (focus g op) op ∧ Check.Produces (focus g op) op ↔ Applicable g op ∧ Check.Produces g op := by

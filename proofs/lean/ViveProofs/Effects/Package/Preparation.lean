@@ -54,7 +54,7 @@ theorem Run.implementation (h : Run i provider retain deps t out) (local_ : Phys
 theorem Run.alias (h : Run i provider retain deps t out) (local_ : Physical.Present t.sources.sources path d)
     (one : Physical.Unshadowed t.inputs d) (source : d.value = .function fn) (forward : fn.body = .forwarding key_ args)
     (ground : fn.typeParameters = #[]) (pub : d.isPublic) :
-    ∃ p, t.checked.pipeline = some p ∧ ∃ ds name base f, Physical.Expansion i.scope t.inputs d key_ ds name base f ∧
+    ∃ p, t.checked.pipeline = some p ∧ ∃ ds name base f, Physical.Expansion i.scope t.imported.env.signatures t.inputs d key_ ds name base f ∧
       ∃ row ∈ p.checked.functions, row.path = path ∧ row.decl = {d with value := .function f} ∧ row.effects = Effects.grants base.effects := by
   obtain ⟨_,p,run,eq,_⟩ := h.active (populated local_)
   exact ⟨p,eq,Physical.public_alias run.forwards (entering local_) one source forward ground pub run.pipeline⟩

@@ -1,0 +1,45 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Floating.Wiring.Passing
+
+/-!
+# Restoring physical objects after a numeric call
+
+The returned child parameter row provides the object at each
+passed pointer. Value parameters stay in the caller, using the
+fact that their supplied logical values were retained. Unpassed
+positions retain their objects and slots.
+-/
+
+namespace ViveProofs.Renderer.Floating.Wiring
+
+open Vive.Core Reference
+open Vive.C.Scalar (Store Invocation)
+open Reference.SlotTransfer
+open Native.FloatingC.Wiring (Layout)
+
+variable {w : Layout} {s out : Slots} {store result : Store}
+
+def Preserved (w : Layout) (s out : Slots) := ∀ (j : Nat) param, w.params[j]? = some param → param.pointer = false →
+  out[j]? = (actuals s w.args)[j]?
+
+theorem restore (wires : w.Connected kept) (parent : Physical w s store)
+    (child : Cells w.params out result) (room : w.args.length ≤ out.size) (same : Preserved w s out) :
+    Physical w (restored s w.args out) (w.site.restore w.addr store result) := by
+  refine ⟨parent.indexed, ?_, ?_⟩
+  · simpa [restored,restoreArgs_size,moveArgs_size] using parent.size
+  intro i v var
+  by_cases passed : i ∈ w.args
+  · obtain ⟨j,pos,write⟩ := received (out := out) passed (parent.inside var)
+    have eq := write (Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp pos).1 room)
+    obtain ⟨path⟩ := Layout.route wires pos
+    cases Option.some.inj (var.symm.trans path.from_)
+    simp only [eq,Invocation.restore,path.referent parent.indexed]
+    cases pointer : path.child.pointer
+    · rw [same _ _ path.into pointer,actuals_slot pos (parent.inside path.from_)]
+      exact parent.cells _ _ path.from_
+    · rw [path.valid.1]
+      exact child _ _ path.into
+  · simp only [outside passed, Invocation.restore,Layout.separate wires parent.indexed passed]
+    exact parent.cells i v var
+
+end ViveProofs.Renderer.Floating.Wiring

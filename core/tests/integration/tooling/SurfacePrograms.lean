@@ -378,8 +378,14 @@ fn coupled edit b:Box -> out
   return inspect(&b.left.x,bump(edit b.y)?)?
 fn first val x y -> out = x
 fn projected edit b:Box -> out
-  return first(b.left.x,bump(edit b.left.x)?)?"
-  framedEdits (fileCatalog borrowed holders) holders [("coupled","x","z"),("projected","x","z")]
+  return first(b.left.x,bump(edit b.left.x)?)?
+fn together(wide:ref<Box>, part:ref<word>) -> out
+  ref.word(out,part)
+  return out +% wide.left.x
+fn share edit b:Box -> out
+  old = bump(edit b.left.x)?
+  return together(&b,&b.left.x)?"
+  framedEdits (fileCatalog borrowed holders) holders [("coupled","x","z"),("projected","x","z"),("share","x","z")]
   -- A missing final reassembly can leave the ordinary action
   -- schedule intact while losing the edited field in the output.
   let (g,names) ← IO.ofExcept (holders.prepareRoots "coupled")
@@ -622,6 +628,10 @@ fn read_first(src:bytes) -> value = src[0]?
 fn cut(src other:bytes, edit pos) -> value
   invoke read_first(src[pos,bump(edit pos)?],value)?
 
+fn slices(a b:bytes) -> value = a[0]? +% b[0]?
+fn cached(src other:bytes, edit pos) -> value
+  invoke slices(src[0,pos],src[pos,bump(edit pos)?],value)?
+
 fn write_next edit dst:mutbytes edit pos
   write dst[edit pos] u8(bump(edit pos)?) u16be(pos)
 
@@ -651,7 +661,7 @@ fn local_result val x -> result
 private def framedCalls : IO Unit := do
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
-  framedEdits catalog p [("cut", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
+  framedEdits catalog p [("cut", "src", "other"), ("cached", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
     ("decimal", "1.5", "1.25"), ("plus", "+%", "-%")]
   for name in ["result","observed","tail","forward","local_result"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)

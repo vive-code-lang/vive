@@ -8,23 +8,8 @@ open Vive.Core
 
 namespace Region
 
-private def forbidden (site : Parallel.Site) (pair : Instr × Nat) :=
-  pair.2 != site.gate && pair.2 != site.leftPC && (pair.1.mapEdges () (fun _ _ => ())).any (fun edge => site.inside edge.1)
-
-private def inspect (site : Parallel.Site) (pair : Instr × Nat) (_ : Unit) : Result (ForInStep Unit) :=
-  if forbidden site pair then throw "parallel worker call has an outside predecessor" else pure (.yield ())
-
-private theorem inspected (xs : List (Instr × Nat)) (ok : forIn xs () (inspect site) = .ok final) :
-    ∀ x ∈ xs, ¬forbidden site x := by
-  induction xs with
-  | nil => simp
-  | cons x rest ih =>
-    rw [List.forIn_cons,inspect] at ok
-    split at ok <;> try contradiction
-    exact List.forall_mem_cons.mpr ⟨by assumption,ih ok⟩
-
 def Closed (q : CheckedProc) (site : Parallel.Site) :=
-  ¬site.inside 0 ∧ ∀ x ∈ q.code.toList.zipIdx, ¬forbidden site x
+  ¬site.inside 0 ∧ ∀ x ∈ q.code.toList.zipIdx, ¬Parallel.Site.forbidden site x
 
 private theorem empty {a b c : Nat} (no : ¬[a,b,c].contains 0) : ¬(0 == a || 0 == b || 0 == c) := by
   simp [or_assoc] at no ⊢
@@ -46,8 +31,8 @@ theorem closed (admitted : Parallel.site q pc = .ok s) : Closed q s := by
   split at ok <;> try contradiction
   rename_i _ scan
   cases ok
-  refine ⟨?_,inspected _ scan⟩
-  exact empty noentry
+  refine ⟨empty noentry,?_⟩
+  simpa [Parallel.outside] using scan
 
 private theorem edge {ins : Instr} (next : dst ∈ ins.successors) : (dst,()) ∈ ins.mapEdges () (fun _ _ => ()) := by
   cases ins <;> simp [Instr.successors,Instr.edges,Instr.mapEdges] at *
@@ -63,7 +48,7 @@ theorem Closed.incoming {pc : Nat} (c : Closed q s) (into : s.inside dst) (from_
   by_cases gate : pc = s.gate
   · exact .inl gate
   right
-  simpa [forbidden,gate,enters] using allowed
+  simpa [Parallel.Site.forbidden,gate,enters] using allowed
 
 /-- Every reachable private arm PC was entered from its own gate.
     Consequently the gate itself is in the retained stream. -/

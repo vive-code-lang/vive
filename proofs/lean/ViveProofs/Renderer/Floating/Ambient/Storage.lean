@@ -24,7 +24,7 @@ def Occupied (s : Store) (i : Nat) (port : Port) (w : UInt64) :=
 def Incoming (s : Store) (i : Nat) (ps : List Port) (xs : List UInt64) :=
   ∀ (j : Nat) p x, ps[j]? = some p → xs[j]? = some x → Occupied s (i+j) p x
 
-private theorem fetch_eq (h : Occupied s i p w) (fit : w.toNat < 2^p.width) :
+theorem fetch_eq (h : Occupied s i p w) (fit : w.toNat < 2^p.width) :
     fetch s p i = some w := by
   obtain ⟨_,h⟩ := h
   simp [fetch, h, fit, guard]

@@ -1,16 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Effects.Batch
 import Vive.Core.Effects.Activation
 import Vive.Core.Effects.Traces
 import Vive.Core.Reference.InstructionStep
 
 namespace Vive.Core.Effects.Control
+
+variable {contracts : Contracts}
 open Progress (Action)
 
 variable {t : Thread} {p : Checked} {q : CheckedProc} {f : Reference.Machine.Frame}
 
 theorem observed_at (site : Frame.Agrees env t.active f) (present : p.procedure f.proc.decl.name = .ok f.proc)
     (local_ : f.proc.decl.nativeLeaf.isSome = false) (fetch : f.proc.code[f.pc]? = some ins) :
-    observe p t = instruction p f.proc t ins := by
+    observe p t contracts = instruction p f.proc t ins contracts := by
   simp [observe,site.name,present,local_,site.pc,fetch,bind,Except.bind,pure,Except.pure]
 
 theorem Thread.resolved (hit : t.target p n = .ok q) : p.procedure n = .ok q := by
@@ -45,7 +48,7 @@ theorem ordinary (tracks : Tracks env t f stack) (present : p.procedure f.proc.d
     (local_ : f.proc.decl.nativeLeaf.isSome = false)
     (ordinary : ∀ y n, f.proc.code[f.pc]? ≠ some (.step .joinStart y n))
     (arity : ∀ op y n, f.proc.code[f.pc]? = some (.step op y n) → Shaped op f.slots)
-    (recognized : observe p t = .ok choice)
+    (recognized : observe p t contracts = .ok choice)
     (actual : Reference.Machine.advance p policy f stack mem = .ok out) :
     Follows env t choice out := by
   have selected {ins} (site : f.proc.code[f.pc]? = some ins) :=
@@ -72,23 +75,23 @@ theorem ordinary (tracks : Tracks env t f stack) (present : p.procedure f.proc.d
     split <;> simp
   | @op op yes no effect site raw =>
     have match_ := selected site
-    have usingOp : choice = primitive t op yes no := by
+    have usingOp : choice = transfer t op yes no contracts := by
       cases op <;> try exact (Except.ok.inj match_).symm
       case joinStart => exact (ordinary _ _ site).elim
       case call => cases raw
       case protocol => cases raw
       case choice => cases raw
-    obtain ⟨_,u,step,move,eq,holds⟩ := primitive_step tracks.current.slots (arity _ _ _ site) raw (y := yes) (z := no)
+    obtain ⟨_,step,u,move,eq,holds⟩ := transfer_step (contracts := contracts) tracks.current.slots (arity _ _ _ site) raw (y := yes) (z := no)
     rw [usingOp,step]
     refine ⟨_,move,?_⟩
     rw [eq]
     exact ⟨⟨tracks.current.name,rfl,holds⟩,tracks.stack⟩
 
 
-theorem classified (accepted : Progress.certify (network p q) = .ok ())
-    (history : Progress.History (network p q) w) (picked : w.actors.lookup who = some (.run t)) :
-    observe p t = .ok ((network p q).head t) := by
-  cases h : observe p t with
+theorem classified (accepted : Progress.certify (network p q contracts) = .ok ())
+    (history : Progress.History (network p q contracts) w) (picked : w.actors.lookup who = some (.run t)) :
+    observe p t contracts = .ok ((network p q contracts).head t) := by
+  cases h : observe p t contracts with
   | ok => simp [network,h]
   | error why =>
     have impossible := history.classified accepted picked why
@@ -114,18 +117,18 @@ theorem represented (picked : w.actors.lookup who = some (.run t))
     exact ⟨tracks,.retire picked (by assumption)⟩
   · contradiction
 
-theorem ordinary_step (accepted : Progress.certify (network p q) = .ok ())
-    (history : Progress.History (network p q) w) (picked : w.actors.lookup who = some (.run t))
+theorem ordinary_step (accepted : Progress.certify (network p q contracts) = .ok ())
+    (history : Progress.History (network p q contracts) w) (picked : w.actors.lookup who = some (.run t))
     (tracks : Tracks env t f stack) (present : p.procedure f.proc.decl.name = .ok f.proc)
     (local_ : f.proc.decl.nativeLeaf.isSome = false)
     (outside : ∀ y n, f.proc.code[f.pc]? ≠ some (.step .joinStart y n))
     (arity : ∀ op y n, f.proc.code[f.pc]? = some (.step op y n) → Shaped op f.slots)
     (ran : Reference.Machine.advance p policy f stack mem = .ok out) :
-    Represented (network p q) w who t env out :=
+    Represented (network p q contracts) w who t env out :=
   represented picked (ordinary tracks present local_ outside arity (classified accepted history picked) ran)
 
-theorem dispatch_step (accepted : Progress.certify (network p q) = .ok ())
-    (history : Progress.History (network p q) w) (picked : w.actors.lookup who = some (.run t))
+theorem dispatch_step (accepted : Progress.certify (network p q contracts) = .ok ())
+    (history : Progress.History (network p q contracts) w) (picked : w.actors.lookup who = some (.run t))
     (tracks : Tracks env t f stack) (present : p.procedure f.proc.decl.name = .ok f.proc)
     (local_ : f.proc.decl.nativeLeaf.isSome = false) (fork : f.proc.code[f.pc]? = some (.step .joinStart y n))
     (site : Parallel.site f.proc f.pc = .ok j) :
@@ -134,8 +137,8 @@ theorem dispatch_step (accepted : Progress.certify (network p q) = .ok ())
       let r := t.worker b j.right.slots j.rightYes
       Tracks env l (Reference.Machine.frame a ((j.left.slots.map fun i => f.slots[i]!).toArray)) [] ∧
       Tracks env r (Reference.Machine.frame b ((j.right.slots.map fun i => f.slots[i]!).toArray)) [] ∧
-      Progress.Step (network p q) w (Progress.spawn w who t l r) ∧
-      Progress.Step (network p q) w (Progress.update w who (.run (t.move j.unstarted))) := by
+      Progress.Step (network p q contracts) w (Progress.spawn w who t l r) ∧
+      Progress.Step (network p q contracts) w (Progress.update w who (.run (t.move j.unstarted))) := by
   have hit := classified accepted history picked
   rw [observed_at tracks.current present local_ fork] at hit
   simp only [instruction,tracks.current.pc,site] at hit
@@ -153,7 +156,7 @@ theorem rejoin_step (pick : w.actors.lookup who = some (.join t))
     (left : w.actors.lookup (who ++ [true]) = some (.done a x))
     (right : w.actors.lookup (who ++ [false]) = some (.done b y))
     (found : p.procedure t.active.name = .ok caller) (gate : Parallel.site caller t.active.pc = .ok site) :
-    Progress.Step (network p q) w (Progress.resume w who (joined t site a x b y)) :=
+    Progress.Step (network p q contracts) w (Progress.resume w who (joined t site a x b y)) :=
   .rejoin pick left right (by simp [network,resume,found,gate,bind,Except.bind,pure,Except.pure])
 
 end Vive.Core.Effects.Control

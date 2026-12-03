@@ -18,16 +18,22 @@ theorem signs_only (ws : List String) : Only (signs ws) := fun _ mem => (List.me
 theorem marker {w : String} : w.startsWith "@" ↔ w.toList.head? = some '@' := by
   rw [Text.startsWith_iff,List.head?_eq_some_iff]; rfl
 
-private theorem typed {w : String} (off : w.startsWith "@" = false) : (w ++ ":" ++ ty).startsWith "@" = false := by
-  apply Bool.eq_false_iff.mpr
-  intro present
-  have before : w.toList.head? ≠ some '@' := fun h => by rw [marker.mpr h] at off; cases off
-  have starts := marker.mp present
-  change w.data.head? ≠ some '@' at before
-  simp only [String.toList,String.data_append] at starts
-  cases ws : w.data with
-  | nil => rw [ws] at starts; cases starts
-  | cons => exact before (by simpa [ws] using starts)
+theorem leading (n ty : String) : (n ++ ":" ++ ty).startsWith "@" = n.startsWith "@" := by
+  apply Bool.eq_iff_iff.mpr
+  rw [marker,marker]
+  simp only [String.toList,String.data_append]
+  cases n.data <;> simp
+
+def Stable (f : String → String) := ∀ w, (f w).startsWith "@" = w.startsWith "@" ∧ (w.startsWith "@" → f w = w)
+
+theorem Stable.map (stable : Stable f) (ws : List String) : signs (ws.map f) = signs ws := by
+  unfold signs matching
+  induction ws with
+  | nil => rfl
+  | cons w ws ih =>
+    cases eq : w.startsWith "@"
+    · simp [eq,(stable w).1,ih]
+    · simp [(stable w).2 eq,eq,ih]
 
 private def fill (s : Signature) (w : String) :=
   if w.contains ':' || w.startsWith "@" || w.startsWith "%" then w
@@ -36,7 +42,8 @@ private def fill (s : Signature) (w : String) :=
     | none => w
 
 private theorem filled {s : Signature} (ws : List String) : signs (ws.map (fill s)) = signs ws := by
-  have stable (w : String) : (fill s w).startsWith "@" = w.startsWith "@" ∧ (w.startsWith "@" → fill s w = w) := by
+  have stable : Stable (fill s) := by
+    intro w
     cases tag : w.startsWith "@"
     · simp only [Bool.false_eq_true,false_implies,and_true]
       unfold fill
@@ -46,16 +53,10 @@ private theorem filled {s : Signature} (ws : List String) : signs (ws.map (fill 
       · rename_i f _
         cases f.type
         · exact tag
-        · exact typed tag
+        · exact (leading w _).trans tag
       · exact tag
     · simp [fill,tag]
-  unfold signs matching
-  induction ws with
-  | nil => rfl
-  | cons w ws ih =>
-    cases eq : w.startsWith "@"
-    · simp [eq,(stable w).1,ih]
-    · simp [(stable w).2 eq,eq,ih]
+  exact stable.map ws
 
 theorem exit_fields (s : Signature) (x : Exit) : signs (s.exitFields x) = outgoing s x := filled (x.tokens s.entry)
 
@@ -97,4 +98,3 @@ theorem inherited (well : Lexical s) : outgoing s e =
     | slot f => cases live : f.live <;> simp at yes <;> simp [yes,live,more]
 
 end ViveProofs.CoreSyntax.Protocol
-

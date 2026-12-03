@@ -158,4 +158,22 @@ theorem expanded_identifiers (restore_ : ModuleGraph.restore c docs = .ok g) (re
   intro v h d hit
   exact (claims v h).2 _ (List.mem_map.mpr ⟨d,Array.mem_toList.mpr hit,rfl⟩)
 
+private theorem item_labels (seq : Items completeBodies path role s ds t) (ctx : Parser.Ordinary s)
+    (plain : PlainNames s) (mark : Terminated s.tokens) (mem : d ∈ ds) : ∀ n ∈ namesOf d, Simple n := by
+  induction seq with
+  | stop _ => cases mem
+  | next _ x _ ih =>
+    rcases List.mem_cons.mp mem with rfl | tail
+    · exact Effects.Link.item_names x plain
+    have span := x.completeSpan ctx mark
+    exact ih (ctx.next span) (plain.span span) (span.tokens.symm ▸ mark) tail
+
+theorem value_labels (h : Document path text role m) (seen : d ∈ m.declarations) : ∀ n ∈ namesOf d, Simple n := by
+  obtain ⟨ts,t,input,kw,name,semi,imports,decls,unique⟩ := h
+  rename_i n u v imps ds
+  have span : Span (start path ts) (recordCalls role imps v) :=
+    (((Span.advance.trans name.span.1).trans .advance).trans imports.span).trans recordCalls_span
+  have mark := terminated input
+  exact item_labels decls ((source_ordinary input).next span) (start_plain.span span) (span.tokens.symm ▸ mark) (Array.mem_toList.mpr seen)
+
 end ViveProofs.Effects.Link

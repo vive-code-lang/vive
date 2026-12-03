@@ -12,6 +12,7 @@ open C.Views (Vars Block Worker)
 variable {vars : Vars} {b : Block} {q : CheckedProc} {w : Worker}
 
 def atom : Op → Bool
+  | .endLoans .. | .borrow .. | .scalar _ (.project ..) => true
   | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .select .. | .countZeros .. | .len .. | .byteLoad .. | .byteStore .. => true
   | _ => false
 
@@ -60,6 +61,7 @@ open Vive.Core.Typing Reference.FrameOccupancy.Composition Reference.Typed
 private theorem ready (good : atom op) (sig : Signature g) (types : HasOperands g op) (reads : Vive.Core.Typing.Reads g f op) :
     Ready g.records (row g f) op := by
   cases op <;> try contradiction
+  case scalar => exact scalar_inputs types reads
   all_goals
     have refs := sources reads
     have args := wordArgs types reads rfl
@@ -68,6 +70,12 @@ private theorem ready (good : atom op) (sig : Signature g) (types : HasOperands 
     simp only [Vive.Core.Typing.Shape] at shape
     simp only [Ready, WordOperands, ByteOperands, ProductOperands, DenseOperands, SparseOperands, SequenceOperands,
       or_false, false_or, or_true, true_or]
+  case borrow d i path =>
+    obtain ⟨_,hit,_⟩ := Option.map_eq_some.mp shape
+    have field : (row g f)[i]! = .data (layout g.records (g.ty i)) := by
+      cases indirect : path.indirect <;> simpa [indirect] using refs
+    rw [field,project_layout hit]
+    rfl
   case byteLoad => rw [refs, byte_layout shape.2]; exact ⟨data_fits, args⟩
   case len => exact storage_input refs (length_input sig types)
   all_goals first
@@ -79,6 +87,8 @@ private theorem preserve (good : atom op) : Preserves g op := by
   cases pass : out.ok
   · exact st.refused ran pass
   cases op <;> try contradiction
+  case scalar => simpa only [pass] using st.scalar types reads ran
+  case borrow => exact st.views types reads ran pass rfl
   all_goals exact st.simple types.1 reads ran pass rfl (by unfold Fresh; intros; trivial)
 
 variable {s : Reference.Slots} {m : Reference.Memory} {policy : RunPolicy}

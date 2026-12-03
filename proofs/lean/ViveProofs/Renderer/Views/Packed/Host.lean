@@ -72,7 +72,7 @@ theorem step (w f) : C.Views.step w f host = C.Views.step w f := by
   simp only [C.Views.step,eval host]
 
 theorem advance (find w f ks) : C.Views.Program.advance find w f ks host = C.Views.Program.advance find w f ks := by
-  simp only [C.Views.Program.advance,step host]
+  simp only [C.Views.Program.advance,C.Views.Program.ordinary,step host]
 
 theorem execute (find n w f ks) : C.Views.Program.execute find n w f ks host = C.Views.Program.execute find n w f ks := by
   induction n generalizing w f ks with

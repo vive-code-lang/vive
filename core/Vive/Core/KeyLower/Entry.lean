@@ -190,15 +190,6 @@ private theorem rechecked_entry (image : ConcreteImage) (done : image.recheck = 
 
 private def argumentTypes (d : Proc) := d.args.map (fun s => s.ty)
 
-private theorem scope_shape (d : Proc) :
-    let s := ValueInputs.bodyScope d
-    s.params = d.params ∧ s.nativeLeaf = d.nativeLeaf ∧ argumentTypes s = argumentTypes d := by
-  simp only [ValueInputs.bodyScope,Id.run,argumentTypes]
-  split
-  · exact ⟨rfl,rfl,rfl⟩
-  · refine ⟨rfl,rfl,?_⟩
-    simp [List.map_map,Function.comp_def]
-
 private theorem same_first {a b : Proc} (eq : argumentTypes a = argumentTypes b) :
     (ExclusiveSlices.children a).isEmpty = (ExclusiveSlices.children b).isEmpty := by
   unfold ExclusiveSlices.children
@@ -214,27 +205,22 @@ private structure CloneShape (name : String) (source d : Proc) : Prop where
   params : d.params = []
   local_ : d.nativeLeaf = none
   types : argumentTypes d = argumentTypes source
-  expanded : d.byteMap = none → d.valueInputs = []
 
 private theorem clone_shape (run : clone p names fallback ⟨root,[]⟩ root key = .ok d)
     (found : p.procedure root = .ok q) (leaf : q.decl.nativeLeaf = none) (empty : q.decl.params = []) :
     CloneShape root q.decl d := by
-  obtain ⟨params,native,types⟩ := scope_shape q.decl
-  rw [leaf] at native
-  rw [empty] at params
   unfold clone at run
   obtain ⟨_,ok,run⟩ := bind_ok run
   cases Except.ok.inj (ok.symm.trans found)
-  simp only [native,Option.isSome_none,Bool.false_eq_true,↓reduceIte,pure_bind] at run
+  simp only [leaf,Option.isSome_none,Bool.false_eq_true,↓reduceIte,pure_bind] at run
   split at run
   · cases run
-    exact ⟨rfl,params,rfl,types,fun eq => by cases eq⟩
+    exact ⟨rfl,empty,rfl,rfl⟩
   obtain ⟨_,_,run⟩ := bind_ok run
   obtain ⟨_,_,run⟩ := bind_ok run
   cases run
-  refine ⟨rfl,rfl,rfl,?_,fun _ => rfl⟩
-  rw [← types]
-  simp [argumentTypes,List.map_map,Function.comp_def,Disposal.subst_empty]
+  refine ⟨rfl,rfl,rfl,?_⟩
+  simp [argumentTypes,empty,List.map_map,Function.comp_def,Disposal.subst_empty]
 
 private theorem stages (h : StagedResults.expand d = .ok r) (ok : PublicAt name d) :
     PublicAt name r ∧ r.valueInputs = d.valueInputs := by
@@ -243,6 +229,17 @@ private theorem stages (h : StagedResults.expand d = .ok r) (ok : PublicAt name 
   all_goals cases h
   all_goals refine ⟨⟨ok.eq,ok.params,ok.published,?_⟩,rfl⟩
   all_goals first | exact ok.plain | rw [same_first (b := d) (by simp [argumentTypes,List.map_map,Function.comp_def])]; exact ok.plain
+
+private theorem public_inputs (h : ValueInputs.recheck d = .ok r) (ok : PublicAt name d) : PublicAt name r := by
+  unfold ValueInputs.recheck at h
+  split at h
+  · exact (stages h ok).1
+  unfold ValueInputs.expand at h
+  obtain ⟨_,made,h⟩ := bind_ok h
+  obtain ⟨valid,_⟩ := stages made ok
+  simp only [pure_bind] at h
+  repeat' first | split at h | contradiction | obtain ⟨_,_,h⟩ := bind_ok h
+  all_goals cases h; exact ⟨valid.eq,valid.params,valid.published,valid.plain⟩
 
 private theorem map_public (spec : MapSpec) (name origin loc source : String) :
     PublicAt name { (spec.elaborate name origin loc false) with sourceName := source } := by
@@ -263,14 +260,7 @@ private theorem expand_after (shape : CloneShape root source d) (plain : (Exclus
     · cases made
       rw [← shape.symbol]
       exact map_public spec _ _ _ _
-  · rename_i no
-    have empty : pub.valueInputs = [] := shape.expanded no
-    have value := of_mapError (show Except.mapError _ _ = .ok _ from made)
-    obtain ⟨r,build,value⟩ := bind_ok value
-    obtain ⟨ready,vals⟩ := stages build original
-    rw [empty] at vals
-    simp [vals] at value
-    cases value; exact ready
+  exact public_inputs (of_mapError made) original
 
 private def mark (s : _root_.Std.HashSet String) (d : Proc) :=
   if d.isPrivate && (d.nativeLeaf.isNone || d.nativeLeaf matches some (.linked _)) then

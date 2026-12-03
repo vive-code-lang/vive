@@ -22,14 +22,14 @@ open Vive.C.Floating.Program (State Saved resolve)
 open Arithmetic.Floating.Sequence (Choose)
 open Flow (Move)
 
-variable {p : Checked} {u : Vive.C.TranslationUnit} {f : Member p u} {b : Bridge p u}
+variable {p : Checked} {u : Vive.C.TranslationUnit} {links : Native.FloatingC.Group.Links p u} {f : Member p u} {b : Bridge p u}
 variable {claims : List Transfers.Formal} {pc : Nat} {s : Slots} {store : Store}
-variable {img : Image p name sym u}
+variable {img : Image p name sym u links}
 
 variable {initial : Slots} {depth n : Nat} {stack : List Machine.Continuation} {parents : List Saved}
 variable {mem : Memory} {policy : RunPolicy}
 
-structure Active (img : Image p name sym u) (f : Member p u) (initial : Slots) (pc : Nat) (s : Slots)
+structure Active (img : Image p name sym u links) (f : Member p u) (initial : Slots) (pc : Nat) (s : Slots)
     (store : Store) : Prop where
   member : f ∈ img.members
   here : Here f pc s store
@@ -40,7 +40,7 @@ abbrev parked (b : Bridge p u) (s : Slots) : Machine.Continuation :=
 
 abbrev saved (b : Bridge p u) (store : Store) : Saved := ⟨b.caller.worker, store, b.call.site⟩
 
-inductive Stack (img : Image p name sym u) :
+inductive Stack (img : Image p name sym u links) :
     Member p u → Slots → List Machine.Continuation → List Saved → Nat → Prop where
   | empty {initial : Slots} : Stack img img.root initial [] [] 0
   | call {start : Slots} {earlier : List Machine.Continuation} {older : List Saved} {n : Nat} {slots : Slots} {store : Store}
@@ -51,12 +51,12 @@ inductive Stack (img : Image p name sym u) :
 abbrev state (f : Member p u) (pc : Nat) (store : Store) (parents : List Saved) : State :=
   .running f.worker ⟨Vive.C.label pc, store⟩ parents
 
-inductive Situated (img : Image p name sym u) : Nat → Machine.Frame → List Machine.Continuation → State → Prop where
+inductive Situated (img : Image p name sym u links) : Nat → Machine.Frame → List Machine.Continuation → State → Prop where
   | live {f : Member p u} {pc : Nat} {store : Store} {stack : List Machine.Continuation} {n : Nat}
       (h : Active img f start pc slots store) (held : Stack img f start stack older n) :
       Situated img (budget img f pc + n) (Frame f pc slots) stack (state f pc store older)
 
-inductive Motion (img : Image p name sym u) (policy : RunPolicy) (choose : Choose) (mem : Memory) (cost : Nat) :
+inductive Motion (img : Image p name sym u links) (policy : RunPolicy) (choose : Choose) (mem : Memory) (cost : Nat) :
     Machine.Frame → List Machine.Continuation → State → Prop where
   | done {pc : Nat} {store : Store} (ret : img.proc.code[pc]? = some (.ret ok)) (here : Here img.root pc slots store) :
       Motion img policy choose mem cost (Frame img.root pc slots) [] (.returned ok store)

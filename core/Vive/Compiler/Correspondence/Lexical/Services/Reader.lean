@@ -39,14 +39,22 @@ def targets (f : Surface.Frontend) := Id.run do
       if let some n := target? d then keys := keys.insert d.name.text n
   return keys
 
-def components (f : Surface.Frontend) (find : Scripts) (answer : Answer) : Contracts :=
+abbrev Direct := Std.HashMap String String
+
+def components (f : Surface.Frontend) (find : Scripts) (answer : Answer) (direct : Direct := {}) : Contracts :=
   let raw := targets f
   fun owner name loans => do
     let fn ← findFunction f.checked owner
-    let key ← raw[name]?
     let sig ← f.checked.types.signatures[name]?
-    let script ← (find key).toOption
-    (provider answer key fn script f.checked.types sig loans).toOption
+    if let some key := direct[name]? then
+      let script ← (find key).toOption
+      let (args,count) ← (inputs fn f.checked.types sig none loans).toOption
+      let shape ← (Shape.read f.checked.types sig.result).toOption
+      (answer key script args (projected shape (List.range' count shape.width))).toOption
+    else
+      let key ← raw[name]?
+      let script ← (find key).toOption
+      (provider answer key fn script f.checked.types sig loans).toOption
 
 def supplied (f : Surface.Frontend) (env : Declarations) : Contracts :=
   components f env.script (fun _ => interpret (fromScripts env.script env.scope.procs.length))

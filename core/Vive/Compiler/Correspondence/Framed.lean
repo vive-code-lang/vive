@@ -2,4 +2,6 @@
 import Vive.Compiler.Correspondence.Framed.Certificate
 import Vive.Compiler.Correspondence.Framed.Restoration
 import Vive.Compiler.Correspondence.Framed.CallPaths
+import Vive.Compiler.Correspondence.Framed.Custody.Invocation
+import Vive.Compiler.Correspondence.Framed.Windows.Delivery
 import Vive.Compiler.Correspondence.Framed.ConditionRuns

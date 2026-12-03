@@ -62,11 +62,17 @@ def pair (g : Vive.Publish.Raw 3) (s t : Reader) (l r : Vive.Standard.Op) :=
 
 end Operators
 
+def frameStep : Instr → Bool
+  | .step (.protocol _) .. | .step (.bank _) .. | .step .joinStart .. => false
+  | _ => true
+
+def along (l r : Instr) := (l matches .step (.protocol _) ..) && frameStep r
+
 def pair (p : Checked) (g : Vive.Publish.Raw 3) (s t : Waiting.Network.Reader) (l r : Instr) :=
-  Bridge.Arms.isolated p l || Bridge.Arms.isolated p r ||
+  (along l r || along r l) || ((Bridge.Arms.isolated p l || Bridge.Arms.isolated p r) ||
     match l,r with
     | .step (.protocol x) ..,.step (.protocol y) .. => Operators.pair g s t (Typing.authority x) (Typing.authority y)
-    | _,_ => false
+    | _,_ => false)
 
 open Waiting.Network (Reader Cursor)
 

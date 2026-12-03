@@ -77,6 +77,7 @@ abbrev Contracts := String → Signature
 
 def responses (decls : Contracts) : Responses
   | .procedure name => (decls name).projection
+  | .item _ => entire 2
   | _ => entire 0
 
 def request (decls : Contracts) : Target → Shape

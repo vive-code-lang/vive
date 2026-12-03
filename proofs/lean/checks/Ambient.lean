@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import ViveProofs.Renderer.Floating.Hosted.File
 import ViveProofs.Renderer.Floating.Ambient.MXCSR
+import ViveProofs.Renderer.Floating.Ambient.Leaves.Binding
 
 open ViveProofs.Renderer.Floating.Ambient
 
@@ -23,6 +25,7 @@ run_cmd do
       let files : Vive.Source.Files := { texts := [("leaf.vive",text)] }
       let t ← IO.ofExcept (certifyFile files "evaluate")
       unless t.issued.leaves.length = 1 do throwError "missing ambient {tag}"
+      let _ ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files "evaluate")
       count := count + 1
   IO.println s!"Certified the representation checks and matching C definitions for {count} ambient single instructions."
 
@@ -51,3 +54,28 @@ run_cmd do
     unless delivered st.subnormals st.mode e == output && f.inexact == loss && f.underflow == loss do
       throwError "incorrect signed minimum subnormal multiplied by one at MXCSR {reg}"
   IO.println "Checked independent input and output flushing of an exact subnormal product."
+
+private def formulaClients := [
+  ("ambient_f32/wide","evaluate64"), ("ambient_f32/policy","policy"),
+  ("ambient_groups/groups","circle_bits"), ("ambient_groups/groups","position_bits"),
+  ("ambient_groups/groups","below_bits"), ("ambient_groups/groups","envelope_bits"),
+  ("ambient_groups/groups","scaled_bits")]
+
+run_cmd do
+  let mut count := 0
+  for (path,root) in formulaClients do
+    let files ← Vive.Source.load s!"../../core/tests/integration/{path}.vive"
+    let c ← IO.ofExcept (ViveProofs.Renderer.Floating.Ambient.Leaves.certifyFile files root)
+    let items := c.issued.leaves
+    let num := items.countP fun ⟨_,v⟩ => match v with | .formulas .. => true | _ => false
+    unless num > 0 do throwError "missing ambient formulas at {root}"
+    count := count + num
+  IO.println s!"Certified {count} expression handlers across {formulaClients.length} maintained clients."
+
+run_cmd do
+  let files ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
+  for name in ["position_bits","envelope_bits"] do
+    let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files name)
+    let image := t.issued.image
+    unless image.primitives.isEmpty && decide image.Forward do throwError "{name} needs ordinary floating arithmetic or a loop"
+    IO.println s!"Certified grouped results in {name} with at most {image.budget} transitions."

@@ -71,6 +71,16 @@ theorem resolve_fits (f : Forest) (free : Assignment) : Fits f.nodes (f.resolve 
     rw [(f.find r).trace.source.unique (.root fixed)]
     simp [typed]
 
+/-- Resolving the free classes from a solution recovers it everywhere. -/
+theorem Fits.resolve {f : Forest} (sat : Fits f.nodes σ) : σ = f.resolve σ := by
+  funext i
+  let x := f.find i
+  change σ i = (cell f.nodes x.index).type.getD (σ x.index)
+  rw [sat.same x.trace.source]
+  cases e : (cell f.nodes x.index).type with
+  | none => rfl
+  | some _ => exact sat.typed x.trace.source.fixed e
+
 theorem known_iff (f : Forest) (i : Var) (ty : Ty) :
     (cell (f.find i).forest.nodes (f.find i).index).type = some ty ↔
     ∀ σ, Fits f.nodes σ → σ i = ty := by
@@ -476,15 +486,7 @@ theorem Represents.principal (h : Represents s prior) (σ : Assignment) :
     prior σ ↔ ∃ free, σ = s.forest.resolve free := by
   constructor
   · intro ok
-    let sat := (h.models σ).mpr ok
-    refine ⟨σ,?_⟩
-    funext i
-    let x := s.forest.find i
-    change σ i = (cell s.forest.nodes x.index).type.getD (σ x.index)
-    rw [sat.same x.trace.source]
-    cases e : (cell s.forest.nodes x.index).type with
-    | none => rfl
-    | some t => exact sat.typed x.trace.source.fixed e
+    exact ⟨σ,((h.models σ).mpr ok).resolve⟩
   · rintro ⟨free,rfl⟩
     exact (h.models _).mp (resolve_fits ..)
 

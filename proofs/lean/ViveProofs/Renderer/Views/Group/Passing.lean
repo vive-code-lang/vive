@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Views.Loans.Anchors
 import ViveProofs.Renderer.Views.Group.Projection
 
 /-! Transfer one actual into a typed formal. A pointer can provide a
@@ -26,7 +27,7 @@ theorem found_view {k : Nat} (valid : C.Views.readView c k = some d) : c[k]? = s
   split at valid <;> cases valid
   assumption
 
-theorem pass (input : Inputs rs g.proc.decl (Transfers.enter s b.plan)) (ready : Windows s xs ws)
+theorem pass (pins : Loans.Pinned f.worker label c) (input : Inputs rs g.proc.decl (Transfers.enter s b.plan)) (ready : Windows s xs ws)
     (accepted : Transfers.Guards s b.plan) (st : Storage f.worker.vars.length m s c)
     (pos : b.plan[j]? = some a) (at_ : b.routes[j]? = some r) :
     ∃ u, r.pass f.worker.vars c m.regions = some u ∧ Corresponds m (Transfers.read s a) u ∧
@@ -40,7 +41,7 @@ theorem pass (input : Inputs rs g.proc.decl (Transfers.enter s b.plan)) (ready :
     have h : a.slot < c.size := by rwa [st.size]
     have get : c[a.slot]? = some c[a.slot]! := by rw [getElem?_pos c _ h,getElem!_pos c _ h]
     refine ⟨c[a.slot]!,?_,by rwa [plain],fun v => covered (permit v) get⟩
-    simp only [Route.pass,dst,slot,wr,get,Option.join]
+    simp only [Route.pass,pins.actual,dst,slot,wr,get,Option.join]
     cases write : a.writes
     · have ok := present b input pos (need write)
       rw [plain] at ok

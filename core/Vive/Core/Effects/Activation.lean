@@ -3,6 +3,8 @@ import Vive.Core.Effects.Knowledge
 
 namespace Vive.Core.Effects.Control
 
+variable {contracts : Contracts}
+
 private theorem Matches.join (h : Matches env s v) (outgoing : Matches env out returned)
     (writes : List (Nat × Nat)) :
     Matches env (writes.foldl (fun s (i,j) => s.set! i out[j]!) s)
@@ -90,7 +92,7 @@ theorem Tracks.enter (a : Matches env xs values) (q : CheckedProc) :
   ⟨rfl,rfl,a.enter q⟩
 
 theorem Tracks.initial (size : env.inputs.size = q.decl.args.length) :
-    Tracks env (network p q).start (Reference.Machine.frame q env.inputs) [] :=
+    Tracks env (network p q contracts).start (Reference.Machine.frame q env.inputs) [] :=
   ⟨Tracks.enter (Matches.initial size) q, .empty⟩
 
 theorem Tracks.call (h : Tracks env t f stk)

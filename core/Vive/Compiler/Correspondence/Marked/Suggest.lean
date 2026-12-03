@@ -95,6 +95,19 @@ private def positions (regs : Registers) (keep : Nat → Bool) (xs : SavedInputs
     else throw "missing a carried lexical value"
   return slots.reverse
 
+/-- The homes into which the stored provider replies open must be
+vacant at the start of each round. Locally constructed alternatives
+carry their own known fields throughout the phase. -/
+def emptyFields (q : CheckedProc) : List Nat := Id.run do
+  let mut injected : Std.HashSet Nat := {}
+  for ins in q.code do
+    if let .step (.inject dst ..) .. := ins then injected := injected.insert dst
+  let mut slots := []
+  for ins in q.code do
+    if let .step (.caseOf src _ fields false) .. := ins then
+      unless injected.contains src do slots := fields ++ slots
+  return slots.eraseDups
+
 def suggest (q : CheckedProc) (pc last : Nat) (regs : Registers) (facts : Facts) (xs : SavedInputs)
     (scope : Scope := none) :
     Result (Snapshot × List Placement) := do
@@ -108,6 +121,7 @@ def suggest (q : CheckedProc) (pc last : Nat) (regs : Registers) (facts : Facts)
     let .literal w := v | none
     guard (!taken.contains i && !ps.contains (.home i) && (shared.lookup i).isNone)
     return (i,Placement.constant w)
-  return (⟨limits,shared ++ pool⟩, ps)
+  let empty := (emptyFields q).filter (fun i => decide (regs[i]! = .vacant))
+  return (⟨limits,shared ++ pool,empty⟩, ps)
 
 end Vive.Compiler.Correspondence.Marked

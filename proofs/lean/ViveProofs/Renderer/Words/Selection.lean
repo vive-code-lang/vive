@@ -18,7 +18,7 @@ theorem choose_eval (test : Test get condition take) (left : WordVal get yes u) 
   rw [Expr.eval,test,left,right]
   cases take <;> simp [Helpers.specified,truth,selectWord,converted,word_cast]
 
-private theorem extreme_eval (greater : Bool) (order : op ≠ .eq)
+theorem extreme_eval (greater : Bool) (order : op ≠ .eq)
     (left : WordVal get l a) (right : WordVal get r b) :
     WordVal get (.wordExtreme greater l r) (if op.eval a b then (if greater then b else a) else (if greater then a else b)) := by
   unfold WordVal Eval at left right ⊢

@@ -33,9 +33,9 @@ def Reached (ctx : Session g σ) (q : CheckedProc) (pc : Nat) (s : Slots) (m : M
 theorem begin (ctx : Session g σ) : ctx.Reached ctx.proc 0 (entrySlots ctx.proc ctx.args) ctx.mem ctx.host :=
   ⟨[],.begin⟩
 
-theorem Reached.words (seen : ctx.Reached q pc s m h) : Words q s := by
+theorem Reached.inert (seen : ctx.Reached q pc s m h) : Inert q s := by
   obtain ⟨_,path⟩ := seen
-  exact ctx.available.words ctx.typed ctx.selected ctx.inputs ctx.supplier path
+  exact ctx.available.inert ctx.typed ctx.selected ctx.inputs ctx.supplier path
 
 theorem concrete (ctx : Session g σ) : Typed.Instantiated g ctx.root ctx.notes :=
   ctx.available.1.instantiated ctx.typed

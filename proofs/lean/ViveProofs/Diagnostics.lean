@@ -3,7 +3,7 @@ import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Report
 import ViveProofs.Diagnostics.Editor.Reply
-import ViveProofs.Diagnostics.Editor.Buffers
+import ViveProofs.Diagnostics.Editor.Lexical.View
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.FlowIssues.Position
@@ -16,7 +16,7 @@ import ViveProofs.Diagnostics.SliceIssues.Origin
 import ViveProofs.Diagnostics.Signatures.Checked
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
-import ViveProofs.Diagnostics.Debug.Export.Placement
+import ViveProofs.Diagnostics.Filesystem.Export
 
 /-!
 # VC-018. Where did a diagnostic originate?
@@ -42,6 +42,32 @@ contain colons, spaces and numbers. `Editor.publication` recovers the
 URI, diagnostics and current open version from the outgoing payload.
 `Editor.Buffers.texts` identifies the exact text of each open buffer
 in the validation snapshot.
+
+`Editor.Capture.loadRoots` follows the production filesystem reader
+through canonical path resolution, implementation selection, recursive
+imports and lexical binding. A successful result includes each root
+under its selected path, with distinct physical names. For every
+captured physical file present in the overlay, its stored text is
+the supplied text. `Capture.physical` recovers a successful public
+`Compiler.fromFiles` check on that actual snapshot from a successful
+physical editor validation. `Accepted.buffer` identifies the open
+text in the snapshot. `Capture.validate` distinguishes a package
+index, a checked Surface program and physical Core admission.
+`Capture.proposal` applies this result to the draft used to validate
+an edit. Its target uses the replacement and other open physical
+inputs use their current buffers when captured. Path selection uses
+the actual results of filesystem canonicalization.
+
+`Editor.Lexical.loaded` covers the Surface filesystem traversal.
+It reconstructs a finite sequence of actual reader steps and the
+resolve, read and parse actions behind every unit. Physical paths and
+module names are unique, and each recorded logical label has a unit.
+`Loaded.first` identifies the explicit entry text. `Loaded.preferred`
+and `.buffer` describe supplied imports, whose lookup checks the
+virtual label, full logical path and canonical path in that order.
+An imported open buffer supplies the parser text, with no disk copy
+in the freshness table. `Lexical.document` and `.edit` connect these
+results to the graph used in successful lexical editor validation.
 
 `Editor.bodyEdit_iff` characterizes a successful versioned proposal.
 The compiler parses the replacement fragment, refreshes the project
@@ -103,6 +129,20 @@ source PC. The reported error contains the source location and the
 failure from resolving the arms and continuations. On success,
 `Dispatch.original_location` and `Dispatch.generated_location`
 recover the site of each emitted instruction.
+
+`Filesystem.host` starts with the results of `Vive.Compiler.load`
+and `runHostObserved`. For a fault in a submitted module, its
+source text encodes exactly the bytes returned by the regular-file
+read at the captured path. If this file is standalone physical Core,
+the theorem recovers its literal fault, declared name, line and
+full diagnostic even when its imports use other source forms.
+`Filesystem.exported`, `grouped` and `marker` give the corresponding
+source bytes and literal position for a retained fault in a stepping
+C export. Both results identify a separate library origin when the
+selected graph has a reachable structural-key operand. They use
+the byte arrays returned by the filesystem and the logical UTF-8
+decoder. `Filesystem.Input.grants` derives foreign grant visibility
+when the loaded inputs are all standalone Core.
 
 `Specialization.fromFiles` starts with successful `Compiler.fromFiles`
 and `runHostObserved` results and a fault in the report. It recovers

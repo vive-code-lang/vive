@@ -11,7 +11,7 @@ open Vive.C.Scalar
 open Vive.C.Scalar.Motion.Combined (Units Choice unit worker)
 open Profiles (FitsWrapper)
 
-theorem fits (link : Units hs cs) (selected : Choice h c) (carry : Carried a args) : FitsWrapper hs cs h c a args := by
+theorem fits (link : Units hs cs) (selected : Choice h c (Vive.C.Scalar.Motion.providers hs)) (carry : Carried a args) : FitsWrapper hs cs h c a args := by
   obtain ⟨mid,u,v⟩ := unit link
   obtain ⟨_,⟨m⟩,⟨p⟩⟩ := worker selected
   have one := Motion.fits u m carry

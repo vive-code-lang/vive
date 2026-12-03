@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Concurrency.Blocking
+import ViveProofs.Concurrency.Blocking.Delegation
 import ViveProofs.Concurrency.Locking.Cells
 
 /-! Both workers contend for one lock. The first acquisition makes
@@ -127,3 +127,24 @@ run_cmd
       ("std/tests/sync/store.vive","workers"), ("std/tests/sync/store.vive","run")] do
     let files ← Vive.Source.load ("../../core/" ++ file)
     discard <| IO.ofExcept (Locking.Cells.certifyFiles files name)
+
+  -- The mobile channel carries files. Its send and receive follow
+  -- the declared channel policy; opening and finishing a file
+  -- requires service from the opaque file provider.
+  let files ← Vive.Source.load "../../core/bench/concurrency/mobile-buffer/client.vive"
+  discard <| IO.ofExcept (Blocking.certifyFiles files "files" (Blocking.supplement ["open_raw","finish_raw"]))
+  if (Blocking.certifyFiles files "files" (Blocking.supplement ["open_raw"])).isOk then
+    throwError "file channel progress requires service at finish_raw"
+
+  -- A courier transports the receiving endpoint for a second queue.
+  -- The sender's payload determines which opening the endpoint names.
+  let source ← Vive.Source.load "../../core/bench/concurrency/typed-wire/delegate_receiver.vive"
+  let program ← IO.ofExcept (Vive.Compiler.fromFiles source)
+  let (net,_) ← IO.ofExcept (program.prepareRoots "net")
+  let checked ← IO.ofExcept (Blocking.Delegation.certify net "net")
+  let label := "WireReceiver<WireStep<Payload,word,WireEnd>>"
+  unless checked.names.lookup label matches some (.one (.cons (.atom (.fresh _)) .opaque)) do
+    throwError "missing origin for the transported receiving endpoint"
+  let wrong := [(label,Blocking.Delegation.endpoint [])]
+  if (Blocking.certify net "net" (Blocking.Delegation.carrying Proc.providerEffect wrong)).isOk then
+    throwError "admitted a forged opening for the mobile endpoint"
