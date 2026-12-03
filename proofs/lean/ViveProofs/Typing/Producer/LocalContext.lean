@@ -91,7 +91,7 @@ theorem Context.reaching (c : Context g h code) (prop : SlotState → Bool) :
     unfold Residence.destinations
     split <;> try rfl
     rename_i hit
-    simp only [c.policy hit,c.effects hit]
+    simp only [Residence.writes,c.entry,c.policy hit,c.effects hit]
   funext pc i
   simp only [Residence.every,Residence.seed,c.slots,c.entry,Residence.edges,choices]
 
