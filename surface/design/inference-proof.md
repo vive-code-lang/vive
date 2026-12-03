@@ -79,6 +79,49 @@ the subscription needed for the following scan. [Projection
 transfer](../../proofs/lean/ViveProofs/Inference/Discovery/Projection.lean) · [Regression
 cases](../../core/tests/unit/SurfaceInference.lean)
 
+The guarded equation model covers projections returned from
+helpers or passed as arguments to nested monomorphic calls.
+Receivers can be formal parameters, locally aliased slots or
+procedure results. In the following chain the call from `run`
+determines that `box` and its alias `saved` have type `Box`.
+Projecting `inner` then determines that `first` receives an
+`Item`. The worklist also finds these types when it scans the
+helpers before the caller.
+
+```vive
+pub domain N = 0..15;
+pub record Item { field:N; }
+pub record Box { inner:Item; }
+first(item) -> N { return item.field; }
+second(box) -> N { saved := box; return first(saved.inner); }
+pub run(input:Box) -> N { return second(input); }
+```
+
+A set of type assignments is closed when all its members satisfy
+the initial annotations and ordinary equations, and each agreed
+receiver type supplies the equation for its field or Result payload.
+The union of the closed sets is itself closed. It leaves every
+slot as general as these equations permit. `Conditional.inferred_iff`
+proves that, given a nonempty such set and allocated headers, the
+compiler reports a type exactly when every member of that union
+assigns it to the slot. `Conditional.obtains_iff` follows the type
+through installation in an eligible signature hole. The source
+profile combines the ordinary lexical expression and statement
+rules with direct aliases, projections and nested calls whose
+heads are unambiguous. `Conditional.inputs_order` varies the
+order of bodies in the same prepared signature environment. The
+static equation proof is a specialization of the guarded proof.
+[Source clauses](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Clauses.lean) · [Expression profile](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Term.lean) · [Worklist](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Agenda.lean) · [Installed signatures](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Installed.lean)
+
+`Conditional.ground_obtains` gives a criterion in terms of
+individual assignments once the source gives each receiver an
+anchor. An anchor can arrive across any chain of ordinary
+equations and earlier component projections. `Passed.generated`
+derives the relevant clause through arbitrary local aliases.
+`source_field` and `source_success` apply it to the actual
+private-input pass. [Dependency
+paths](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Paths.lean) · [Aliases](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Aliases.lean)
+
 A known field supplies its declared type to the right side of a field
 replacement. When a whole variable is replaced before its type is
 known, discovery records the two slots. After resolving independent
