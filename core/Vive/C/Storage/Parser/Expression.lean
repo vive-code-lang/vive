@@ -1,0 +1,114 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Storage.Parser.Types
+import Vive.C.Storage.Syntax
+import Vive.C.Scalar.Expressions
+
+/-! Expressions with address taking, member selection and indexing.
+The precedence table and scalar literal syntax come from the existing
+integer C grammar. Index updates retain their pre/post timing. -/
+namespace Vive.C.Storage.Parser
+open Scalar (Tokens)
+
+private def literal : Read Term := fun ts => do
+  let (.literal ty n,tail) ← Scalar.Parser.primary {} ts | none
+  guard (n ≤ ty.upper)
+  return (.literal ⟨ty,n⟩,tail)
+
+private def binary (symbol : String) : Option (Nat × (Term → Term → Term)) := do
+  let (prec,f) ← Scalar.Parser.infix? symbol
+  let dummy := Scalar.Expr.literal .int 0
+  match f dummy dummy with
+  | .binary op .. => return (prec,.binary op)
+  | .andAlso .. => return (prec,.logical true)
+  | .orElse .. => return (prec,.logical false)
+  | _ => none
+
+private def unary : String → Option (Term → Term)
+  | "*" => some .deref
+  | "&" => some .address
+  | "-" => some (.unary .negate)
+  | "!" => some (.unary .logicalNot)
+  | "~" => some (.unary .invert)
+  | "++" => some (fun x => .bump x true false)
+  | "--" => some (fun x => .bump x false false)
+  | _ => none
+
+private def atomic (read : Read Term) (args : String → Read Arguments) : Read Term := fun ts => do
+  if let some x := literal ts then return x
+  match ts with
+  | .name "NULL" :: rest => return (.null,rest)
+  | .name "sizeof" :: .symbol "(" :: rest =>
+    let (ty,.symbol ")" :: rest) ← ctype rest | none
+    return (.size ty,rest)
+  | .name name :: .symbol "(" :: ts =>
+    guard (name.startsWith "vv_" || Scalar.Lexer.identifier name)
+    let (xs,rest) ← args ")" ts
+    return (.invoke name xs,rest)
+  | .name name :: ts => do
+    guard (Scalar.Lexer.identifier name)
+    return (.name name,ts)
+  | .symbol "(" :: rest =>
+    let (x,.symbol ")" :: rest) ← read rest | none
+    return (x,rest)
+  | _ => none
+
+mutual
+  private def head : Nat → Read Term
+    | 0,_ => none
+    | n+1,ts => do
+      if let .symbol "(" :: rest := ts then
+        if let some (ty,.symbol ")" :: tail) := ctype rest then
+          if let (.named name,.symbol "{" :: rest) := (ty,tail) then
+            let (xs,rest) ← arguments n "}" rest
+            return ← project n (.initializer name xs) rest
+          let (val,rest) ← head n tail
+          return (.cast ty val,rest)
+      if let .symbol op :: rest := ts then
+        if let some make := unary op then
+          let (val,rest) ← head n rest
+          return (make val,rest)
+      let (base,rest) ← atomic (read n 1) (arguments n) ts
+      project n base rest
+
+  private def project : Nat → Term → Read Term
+    | 0,_,_ => none
+    | k+1,b,.symbol "." :: .name id :: ts => project k (.field b id) ts
+    | k+1,b,.symbol "->" :: .name id :: ts => project k (.field (.deref b) id) ts
+    | k+1,b,.symbol "[" :: ts => do
+      let (i,.symbol "]" :: ts) ← read k 1 ts | none
+      project k (.index b i) ts
+    | _+1,b,.symbol "++" :: ts => some (.bump b true true,ts)
+    | _+1,b,.symbol "--" :: ts => some (.bump b false true,ts)
+    | _+1,b,ts => some (b,ts)
+
+  private def arguments : Nat → String → Read Arguments
+    | 0,_,_ => none
+    | n+1,stop,ts => do
+      if let .symbol s :: tail := ts then
+        if s == stop then return (.nil,tail)
+      let (x,.symbol sep :: tail) ← read n 1 ts | none
+      if sep == stop then return (.cons x .nil,tail)
+      guard (sep == ",")
+      let (xs,rest) ← arguments n stop tail
+      guard (stop == "}" || xs != .nil)
+      return (.cons x xs,rest)
+
+  private def read : Nat → Nat → Read Term
+    | 0,_,_ => none
+    | k+1,n,ts => do
+      let (x,ts) ← head k ts
+      suffix k n x ts
+
+  private def suffix : Nat → Nat → Term → Read Term
+    | 0,_,_,_ => none
+    | k+1,n,x,ts => do
+      let .symbol sep :: tail := ts | return (x,ts)
+      let some (prec,f) := binary sep | return (x,ts)
+      if prec < n then return (x,ts)
+      let (y,rest) ← read k (prec+1) tail
+      suffix k n (f x y) rest
+end
+
+def expression (ts : Tokens) : Option (Term × Tokens) := read (2*ts.length+2) 1 ts
+
+end Vive.C.Storage.Parser
