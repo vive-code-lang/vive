@@ -13,7 +13,6 @@ structure PositionScope (g : Env) : Prop where
   signature : Signature g
   layout : g.slots = g.caller.slots.toArray
   nominals : Nominals g
-  headers : Headers g
   protects : Protects g
 
 /-- A position names its descriptor independently of any projected field
@@ -32,7 +31,7 @@ private theorem cleanup_kind (clean : cleanSlot g i) : (g.ty i).isLoan = false :
   · rw [eq_of_beq word]; rfl
   rw [eq_of_beq owner]; rfl
 
-theorem PositionScope.keeps (scope_ : PositionScope g) (types : HasOperands g op) (reads : PositionUse g f op)
+theorem PositionScope.keeps (scope_ : PositionScope g) (header : CalleeSignature g op) (types : HasOperands g op) (reads : PositionUse g f op)
     (loan : (g.ty j).isLoan) (at_ : (result g f op ok)[i]? = some (.loan src)) (parent : j ∈ src.roots)
     (live : Holds f j true) (required : (.take,j) ∉ (operands op).1) : Holds (result g f op ok) j true := by
   rcases result_at g f op ok j with same | ⟨v,here,site⟩
@@ -41,7 +40,7 @@ theorem PositionScope.keeps (scope_ : PositionScope g) (types : HasOperands g op
   | called pair cap =>
     obtain ⟨d,found,app⟩ := types.1
     simp only [found,Option.getD_some] at pair cap
-    have kept := capture_descriptor (ok := ok) (scope_.headers _ d found) app pair (reads.arguments found _ pair) loan live
+    have kept := capture_descriptor (ok := ok) (header d (Option.mem_toList.mpr found)) app pair (reads.arguments found _ pair) loan live
     rw [kept] at cap
     contradiction
   | cleanup clean => rw [cleanup_kind clean] at loan; contradiction

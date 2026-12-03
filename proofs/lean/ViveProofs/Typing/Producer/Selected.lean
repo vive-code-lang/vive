@@ -25,7 +25,7 @@ theorem WorkerSource.instructions (origin : WorkerSource graph b) (form : Inspec
 
 theorem specialized_instructions (src : Published p) (sel : p.specializeRoots roots = .ok (graph,names))
     (mem : b ∈ graph.procs) (impl : body b) (form : Inspectable graph b plan) :
-    LocallyTyped (env graph b.decl plan) b := (specialized_source src sel mem impl form.1).instructions form
+    LocallyTyped (env graph b.decl plan) b := (specialized_source src sel mem impl form.1.1).instructions form
 
 theorem prepared_instructions (src : Vive.Compiler.fromFiles files = .ok p)
     (sel : p.prepareRoots root = .ok (graph,names)) (mem : b ∈ graph.procs) (impl : body b)
@@ -61,7 +61,7 @@ private theorem ready (fragment : Fragment p) (grants : Capabilities.Source p) (
     (mem : q ∈ p.procs) (impl : body q) : ∃ n, Implicit p q.decl.name (CallFrame.infer p) n := by
   apply fragment.1.implicit grants _ (CallFrame.inferred_valid p) nominal distinct ⟨q,findDecl?_named distinct mem,impl⟩
   intro b m h
-  exact (source b m h).recognized (fragment.2 b m h)
+  exact (source b m h).recognized (fragment.inspectable m h)
 
 theorem specialized_implicit (src : Vive.Compiler.fromFiles files = .ok p)
     (sel : p.specializeRoots roots = .ok (graph,names)) (fragment : Selected graph)

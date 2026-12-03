@@ -39,10 +39,30 @@ private theorem empty_focus (c : Context g h code) : focus g .choice = focus h .
   simp only [focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
 
 private theorem focused_test (g : Env) (op : Op) : InspectedOp (focus g op) op = InspectedOp g op := by
-  have same : HasOperands (focus g op) op ∧ Check.Flow.AccessFacts.Guarded (focus g op) op ∧ ordinaryOpening (focus g op) op ↔
-      HasOperands g op ∧ Check.Flow.AccessFacts.Guarded g op ∧ ordinaryOpening g op := by
+  have same : HasOperands (focus g op) op ∧ Check.Flow.AccessFacts.Guarded (focus g op) op ↔
+      HasOperands g op ∧ Check.Flow.AccessFacts.Guarded g op := by
     rw [focused_operands]; rfl
   simp only [InspectedOp,same]
+
+private theorem focused_header (g : Env) (op : Op) : CalleeSignature (focus g op) op = CalleeSignature g op := by
+  unfold CalleeSignature
+  split <;> try rfl
+  rename_i n ts args ws
+  simp only [focus,name?,Option.bind]
+  cases g.callee n <;> simp
+  rfl
+
+private theorem focused_uses (g : Env) (op : Op) : usedBy (focus g op) op = usedBy g op := by
+  unfold usedBy
+  split <;> try rfl
+  rename_i n ts args ws
+  simp only [focus,name?,Option.bind]
+  cases g.callee n <;> rfl
+
+private theorem focused_permits (g : Env) (op : Op) : positionPermit (focus g op) op = positionPermit g op := by
+  have copy : NoScopedCopies (focus g op) op = NoScopedCopies g op := by
+    unfold NoScopedCopies; rw [focused_uses]; rfl
+  simp only [positionPermit,focused_header,copy]
 
 theorem Context.instruction (c : Context g h code) {pc : Nat} (fetch : code[pc]? = some ins) (ok : Local g pt ins) :
     Local h pt ins := by
@@ -97,8 +117,8 @@ private theorem Context.homes (c : Context g h a.code) (same : unhide a = unhide
   change a.graph = b.graph at graph
   simp only [Homes,Placed,←frame,←graph,c.predicates]
 
-theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (same : unhide a = unhide b) (ok : Inspectable p a plan) : Inspectable q b plan := by
+private theorem Context.inspectedBody {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
+    (same : unhide a = unhide b) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
   obtain ⟨form,exits,window,places,orig,ops⟩ := ok
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
@@ -111,6 +131,17 @@ theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl p
   rw [←code] at hit
   rw [←focused_test,←c.focus hit,focused_test]
   exact ops _ _ _ _ hit
+
+theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
+    (same : unhide a = unhide b) (ok : Inspectable p a plan) : Inspectable q b plan := by
+  refine ⟨c.inspectedBody same ok.1,?_,?_⟩
+  · simpa only [Protects,Env.ty,Env.slot,c.slots] using ok.2.1
+  intro pc op y n hit
+  have code := congrArg CheckedProc.code same
+  change a.code = b.code at code
+  rw [←code] at hit
+  rw [←focused_permits,←c.focus hit,focused_permits]
+  exact ok.2.2 _ _ _ _ hit
 
 private theorem Context.localAt (c : Context g h a.code) (same : unhide a = unhide b)
     (sites : LocalAt g a labels) : LocalAt h b labels := by
