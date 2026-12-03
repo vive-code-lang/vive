@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Cases
 import Vive.Compiler.Correspondence.Framed.Owners
 import Vive.Compiler.Correspondence.Framed.Statements
 import Vive.Compiler.Correspondence.Framed.Loops
@@ -13,6 +14,8 @@ inductive Flow where
   | atom (words : Phrase)
   | label (token : Part)
   | scope (body : List Flow)
+  | dispatch (site : Site) (subject : Phrase) (arms : List Flow)
+  | arm (pattern : Phrase) (body : List Flow)
   | openRecord (site : Site) (header : Phrase) (body : List Flow)
   | choose (site : Site) (test : Phrase) (yes no : List Flow)
   | loop (site : Site) (test : Phrase) (body : List Flow)
@@ -52,6 +55,10 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       unless next.val.text == "if" do throw "unexpected conditional alternative"
       return ⟨some [choice test], after.rest⟩
     | "while", test => after.insert (.loop site test body)
+    | "match", subject => after.insert (.dispatch site subject body)
+    | "case", pattern =>
+      unless pattern.getLast?.any (·.val.text == "=>") do throw "expected case arrow"
+      after.insert (.arm pattern.dropLast body)
     | "with", header => after.insert (.openRecord site header body)
     | "for", header => after.insert (.each site header body)
     | "repeat", [] =>
@@ -63,7 +70,9 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
     | "on", [word] =>
       unless word.val.text == "fail" do throw "expected a refusal handler"
       after.insert (.handler site body)
-    | kind, _ => throw s!"line {site.line}: unsupported '{kind}' block"
+    | kind, _ =>
+      if head.getLast?.any (·.val.text == "=>") then return ← after.insert (.arm head.dropLast body)
+      throw s!"line {site.line}: unsupported '{kind}' block"
 
 private def statement (words : Phrase) : Flow :=
   match words with
@@ -135,6 +144,19 @@ def interpret : List Flow → Read Unit
     | .atom words => atom words
     | .label token => mark token.val.toSite (Surface.Frame.symbolText token.val)
     | .scope body => nested (interpret body)
+    | .dispatch site subject body =>
+      let mut arms := #[]
+      for h : arm in body do
+        match arm with
+        | .arm pattern commands =>
+          have lt : sizeOf commands < sizeOf body := by
+            have h := List.sizeOf_lt_of_mem h
+            simp at h
+            omega
+          arms := arms.push (Arm.mk pattern (interpret commands))
+        | _ => throw "expected a case arm"
+      dispatch site subject arms.toList
+    | .arm .. => throw "case outside a match"
     | .openRecord site header body => openRecord site header (interpret body)
     | .choose site test yes no =>
       alternative site test (interpret yes) (if no.isEmpty then none else some (interpret no))

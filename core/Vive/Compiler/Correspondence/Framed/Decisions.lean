@@ -109,7 +109,7 @@ structure Term extends Input where
   branch : Decision
 
 def scalar (e : Expr) (eval : Option String → Read String) : Term :=
-  let input := Input.mk e eval
+  let input := Input.mk e eval none
   let test := Test.nonzero input
   ⟨input, test, fun ctx => do (← test).route ctx⟩
 
@@ -124,7 +124,7 @@ def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : T
   let eval := fun dst => do
     if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site branch dst
     (← test).select dst 1 0
-  ⟨⟨e, eval⟩, test, branch⟩
+  ⟨⟨e, eval, none⟩, test, branch⟩
 
 def negation (e : Expr) (arg : Term) : Term :=
   let branch := fun ctx => arg.branch (.negate ctx)
