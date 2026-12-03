@@ -157,3 +157,23 @@ proc magnitude in dst:mutbytes raw:word ok = err =
   bytes.write dst 0 u64le bits ?
   return ok
 end
+
+# Update unaligned f32 records in place with a separate stream of unsigned deltas.
+proc add_deltas in src:bytes dst:mutbytes stop:word ok = err =
+  locals i:word pos:word offset:word x:word d:word value:f32 delta:f32
+  set i 0
+head: lt i stop else done
+  mul pos i 4
+  add pos pos 1
+  mul offset i 2
+  bytes.read x dst pos u32le ?
+  bytes.read d src offset u16be ?
+  fp.from_bits value x ?
+  fp.of_word delta d
+  fp.add value value delta
+  fp.bits x value
+  bytes.write dst pos u32le x ?
+  add i i 1
+  jump head
+done: return ok
+end

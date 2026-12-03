@@ -13,16 +13,12 @@
 #endif
 
 typedef uint8_t vv_ieee_lane_bytes __attribute__((ext_vector_type(VV_IEEE_LANES)));
+typedef uint16_t vv_ieee_lane_u16 __attribute__((ext_vector_type(VV_IEEE_LANES)));
 typedef uint32_t vv_ieee_lane_u32 __attribute__((ext_vector_type(VV_IEEE_LANES)));
 typedef int32_t vv_ieee_lane_i32 __attribute__((ext_vector_type(VV_IEEE_LANES)));
 typedef uint64_t vv_ieee_lane_words __attribute__((ext_vector_type(VV_IEEE_LANES)));
 typedef float vv_ieee_lane_floats __attribute__((ext_vector_type(VV_IEEE_LANES)));
 
-static inline vv_ieee_lane_u32 vv_ieee_lane_read(const uint8_t *src) {
-    vv_ieee_lane_bytes bytes;
-    (memcpy)(&bytes, src, sizeof bytes);
-    return __builtin_convertvector(bytes, vv_ieee_lane_u32);
-}
 static inline vv_ieee_lane_words vv_ieee_lane_offsets(void) {
     vv_ieee_lane_words indices;
     for (unsigned i = 0; i < VV_IEEE_LANES; ++i) indices[i] = i;

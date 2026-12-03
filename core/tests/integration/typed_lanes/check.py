@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import os
 import platform
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -54,6 +55,15 @@ def sobel_frames():
 
 
 def map_frames():
+    deltas = [257 * i + 1 for i in range(49)]
+    src = struct.pack(">49H", *deltas)
+    initial = [i / 2 for i in range(49)]
+    initial[34] = float("inf")
+    dst = b"!" + struct.pack("<49f", *initial)
+    after = b"!" + struct.pack("<49f", *(x + d for x, d in zip(initial, deltas)))
+    yield Frame("add_deltas", (src,), dst, (49,), True, after)
+    yield Frame("add_deltas", (src[:67],), dst, (49,), False, after[:133] + dst[133:])
+
     for raw, root in ((1 << 63, 0), (1, 0), (0xbff0000000000000, 0x3ff6a09e667f3bcd),
                       (0xfff0000000000000, 0x7ff0000000000000)):
         yield Frame("magnitude", (), bytes(8), (raw,), True, root.to_bytes(8, "little"))

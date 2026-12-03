@@ -84,11 +84,24 @@ private def binary (plan : Plan p) (arg : Arg → String) (r : WordRep) (op : Bi
     return s!"(({count} & 63) < 32 ? {shifted} : (vv_ieee_lane_u32)0)"
   return "(" ++ C.binary op (atWidth r a) (atWidth r b) ++ ")"
 
+/-- A packed memory operation must cover exactly the checked stream, with
+    neither padding nor repeated samples between lanes. -/
+private def streamType? (s : Span) : Option String := do
+  guard (s.divisor == 1 && s.scale == s.layout.bytes)
+  match s.layout.bytes with
+  | 1 => some "vv_ieee_lane_bytes"
+  | 2 => some "vv_ieee_lane_u16"
+  | 4 => some "vv_ieee_lane_u32"
+  | _ => none
+
+private def byteOrder (s : Span) (name : String) : Array String :=
+  if s.layout.bytes == 1 then #[] else
+  let order := if s.layout.bigEndian then "VV_BIG_WORD" else "VV_LITTLE_WORD"
+  #[s!"      for (unsigned i = 0; i < VV_IEEE_LANES; ++i) {name}[i] = {order}({s.layout.bytes * 8}, {name}[i]);"]
+
 private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     (r : WordRep) : Term → Option String
-  | .read s => do
-    guard (s.layout == .u8 && s.divisor == 1 && s.scale == 1)
-    return s!"vv_ieee_lane_read({place s.view}.data + {s.indexExpr arg})"
+  | .read _ => none
   | .extent v => some (literal r (place v ++ ".len"))
   | .scalar op => scalar plan arg op
   | .select t yes no => Id.run do
@@ -127,7 +140,8 @@ def render? (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     (admittedByteLoans : Bool) : Option (String × String) := do
   guard (plan.fittedMap && plan.reductions.isEmpty)
   let (dst, result) ← plan.body.singleStore?
-  guard (dst.layout == .u8 && dst.divisor == 1 && dst.scale == 1)
+  let outType ← streamType? dst
+  let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
   let used := plan.usedTerms false
   let finite := plan.body.nonfiniteChecks used
   let mut body := #[]
@@ -136,6 +150,13 @@ def render? (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     unless used[i]! do continue
     let n := s!"lv{i}"
     let width := representation plan (.term i)
+    if let .read src := node then
+      let ty ← streamType? src
+      let raw := s!"raw{i}"
+      body := body ++ #[s!"      {ty} {raw};", s!"      (memcpy)(&{raw}, {address src}, sizeof {raw});"]
+      body := body ++ byteOrder src raw
+      body := body.push s!"      const {ctype width} {n} = {convert raw (ctype width)};"
+      continue
     let rhs ← expression plan place arg width node
     body := body.push s!"      const {ctype width} {n} = {rhs};"
     if let .scalar op := node then
@@ -143,18 +164,20 @@ def render? (plan : Plan p) (place : Nat → String) (arg : Arg → String)
       body := body ++ (replayTest plan arg n op).toArray
       if finite[i]! then body := body.push s!"      replay |= (vv_ieee_lane_u32){nonfinite n};"
   let target := if fma then "defined(VV_IEEE_LANES) && defined(VV_IEEE_LANES_FMA)" else "defined(VV_IEEE_LANES)"
+  let target := if plan.spans.any (·.layout.bytes > 1) then
+    target ++ " && defined(VV_LITTLE_WORD) && defined(VV_BIG_WORD)" else target
   let start := arg (.reg plan.counter)
   let limit := arg plan.limit
   let mut lines := #["{", s!"  uint64_t lane_count = {start} < {limit} ? {limit} - {start} : 0;"]
   for s in plan.spans do lines := lines.push (s.cClipPrefix arg (place s.view ++ ".len"))
-  let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
   let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans
   let test := String.intercalate " && " (["lane_count >= VV_IEEE_LANES", "vv_ieee_admitted()"] ++ guards)
   lines := lines ++ #[s!"  if ({test})" ++ " {", "    do {",
     "      const vv_ieee_status status = vv_ieee_status_read(); const int saved_errno = errno;", "      vv_ieee_lane_u32 replay = 0;"] ++ body
   lines := lines ++ #["      if (__builtin_reduce_or(replay)) { vv_ieee_status_restore(status); errno = saved_errno; break; }",
-    s!"      const vv_ieee_lane_bytes bytes = __builtin_convertvector({inWidth plan arg .unsigned32 result}, vv_ieee_lane_bytes);",
-    s!"      (memcpy)({address dst}, &bytes, sizeof bytes);"]
+    s!"      {outType} output = {convert (inWidth plan arg .unsigned32 result) outType};"]
+  lines := lines ++ byteOrder dst "output"
+  lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
   for (i,v) in plan.writebacks do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"
   for i in plan.cursors do lines := lines.push s!"      {place i} += VV_IEEE_LANES;"
   return (target, String.intercalate "\n" ((lines ++ #["      lane_count -= VV_IEEE_LANES;",
