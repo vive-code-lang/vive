@@ -1,6 +1,7 @@
 """Stage generated C, its runtime and a relocatable CMake source list."""
 import argparse
 from importlib.metadata import distribution
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -51,7 +52,9 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
              + _cmake("VIVE_RUNTIME_SOURCES", ["runtime/" + name for name in runtime])
              + _cmake("VIVE_INCLUDE_DIRS", [".", "runtime"]))
     publish_if_changed(fragment, cmake.encode())
-    dependencies = sorted({p.absolute() for p in inputs})
+    # Ninja collapses ".." lexically. Keep symlink spellings, but list each
+    # build node only once when imports also name it through a relative path.
+    dependencies = sorted({Path(os.path.abspath(p)) for p in inputs})
     if depfile is not None:
         deps = " ".join(map(_dep, dependencies))
         publish_if_changed(depfile, f"{_dep(fragment)}: {deps}\n".encode())
