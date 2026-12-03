@@ -45,6 +45,9 @@ width comes from the source result type, as stated by
 
 `Certificate.equivalence` checks the stronger protocol for the whole
 family. A rank decreases on the intervening silent transitions.
+`Exact.exhaustive_passes` discharges the self-edge at a final variant
+test when every other tag was excluded on arrival. The active tag
+belongs to the declared alternatives by physical slot typing.
 `Exact.Member.locate` finds the physical request or return matching
 the next source action. `Exact.Certificate.emits_iff` equates
 `Exact.Produces` with the existence of a serial Reference return with
