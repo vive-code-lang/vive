@@ -27,7 +27,7 @@ theorem Edited.outside (edit : Edited c op a b) : Outside op a b :=
 
 theorem Edited.refl : Edited c op s s := ⟨fun _ => .inl rfl⟩
 
-theorem set_cell (t : Live) (i j : Nat) (v : SlotState) :
+theorem set_cell [Inhabited α] (t : Array α) (i j : Nat) (v : α) :
     (t.set! i v)[j]! = if i = j ∧ i < t.size then v else t[j]! := by
   by_cases ix : i < t.size
   · by_cases eq : i = j
