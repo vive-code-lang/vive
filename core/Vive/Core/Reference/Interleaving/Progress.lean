@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Tree
+import Vive.Core.Reference.Refusal
 
 namespace Vive.Core.Reference.Interleaving
 open Scheduler (Activation Task World)
@@ -86,7 +87,8 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
     | step rule =>
       obtain ⟨out,next,ran,edge,actual,effect⟩ := rule.sound (policy := policy) live fit
       obtain ⟨_,did⟩ := rule.runs (p := p) (cfg := cfg) (a := a) atPC ran
-      have entered := closed _ (List.mem_map.mpr ⟨_,edge,rfl⟩)
+      have possible := Bool.or_eq_true_iff.mpr (runOp_outcome ran)
+      have entered := closed _ (List.mem_filterMap.mpr ⟨_,edge,if_pos possible⟩)
       exact ⟨_,_,did,.running (.here entered frames actual (.op path atPC ran)),
         effect.confined.weaken (fun _ _ changed => frames.rights.writes changed),
         effect.access atPC live (frames.dormant apart effect.confined) (apart.child frames.rights)⟩

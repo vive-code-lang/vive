@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link
 import Vive.Analysis.Reachable
+import Vive.Core.Reference.Refusal
 
 /-! Check reachable pairs of instructions. Specialization can insert
     unconditional jumps and remove dead blocks or unreachable refusals. -/
@@ -31,7 +32,7 @@ private theorem prepend (steps : Nat)
 /-- A call can use either edge on a failed window or an external return.
     For a local call, returning false needs a refusal PC on both sides. -/
 def refusal (left right : Checked) : Op → Bool
-  | .divmod _ _ _ (.lit d) => d == 0
+  | op@(.scalar ..) | op@(.divmod ..) => op.canTakeFailure
   | .call n _ _ [] =>
     match left.findProc? n,right.findProc? n with
     | some a,some b => a.decl.nativeLeaf.isSome || b.decl.nativeLeaf.isSome ||
@@ -221,16 +222,9 @@ theorem Site.calls (s : Site p q names a b i j)
 
 theorem refused (ran : runOp policy slots m op = .ok e) (fail : e.ok = false) :
     refusal p q op = true := by
+  have possible := (runOp_outcome ran).resolve_left (by simp [fail])
   unfold refusal
-  split
-  · rename_i dst rem val d _
-    obtain ⟨n,_,more⟩ := Result.bind_ok ran
-    simp only [readArg,pure,Except.pure,bind,Except.bind] at more
-    split at more
-    · assumption
-    · cases more; contradiction
-  · cases ran
-  · rfl
+  split <;> first | exact possible | rfl | cases ran
 
 theorem preflight (bad : prepareCall slots args ws = .ok none) :
     refusal p q (.call name ts args ws) = true := by

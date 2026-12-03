@@ -8,16 +8,23 @@ import ViveProofs.Parser.Initial
 namespace ViveProofs.Parser
 open Vive.Surface
 
-/-- All parser inputs from the ordinary lexer satisfy the operator table. -/
+/-- The lexer supplies both the operator table and the FLOAT spellings. -/
 structure Ordinary (s : Cursor) : Prop where
   mode : s.logicalFrame = false
   ranked : Ranked s.tokens
+  decimals : Decimals s.tokens
 
 theorem Ordinary.next (h : Ordinary s) (span : Span s t) : Ordinary t :=
-  ⟨span.logical.trans h.mode, span.tokens.symm ▸ h.ranked⟩
+  ⟨span.logical.trans h.mode, span.tokens.symm ▸ h.ranked, span.tokens.symm ▸ h.decimals⟩
+
+theorem Ordinary.ofLex (input : lex path source line = .ok s.tokens) (plain : s.logicalFrame = false) :
+    Ordinary s := ⟨plain,lex_ranked input,lex_decimals input⟩
+
+theorem Ordinary.ofMixed (input : lexMixed path source line = .ok s.tokens) (plain : s.logicalFrame = false) :
+    Ordinary s := ⟨plain,lexMixed_ranked input,lexMixed_decimals input⟩
 
 def Layer (child : ExprRule) (body : BlockRule) (m : Nat) (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
-  ∃ p, Infix.Grouping Infix.level (Term child body) s p e t ∧ m ≤ p ∧ Infix.level t < m
+  ∃ p, Infix.Grouping Infix.level (LexicalTerm child body) s p e t ∧ m ≤ p ∧ Infix.level t < m
 
 /-- Least closure under the expression productions. A node is built
     from any family of previously derived children. In particular, a
@@ -39,7 +46,7 @@ theorem Lifts.grouping {p q : ReadRule Expr} (f : Lifts p q lo hi) (tree : Infix
 theorem Substitution.layer (f : Substitution child other body body' lo hi) (m) :
     Lifts (Layer child body m) (Layer other body' m) lo hi := by
   rintro s x t ⟨p,tree,low,stop⟩
-  exact (Lifts.grouping f.term tree).map fun node => ⟨p,node,low,stop⟩
+  exact (Lifts.grouping f.lexicalTerm tree).map fun node => ⟨p,node,low,stop⟩
 
 theorem Expression.framed {body : BlockRule} (b : Framed body) (m) : Framed (Expression body m) := by
   intro s x t h
@@ -81,15 +88,15 @@ private theorem layer_iff (h : Ordinary s) (low : 0 < m) (high : m ≤ 12) :
   rw [ReadExpr, Infix.ranked_iff h.ranked h.mode low high]
   constructor
   · rintro ⟨p,tree,low,stop⟩
-    have f : Lifts Infix.Operand (Term ReadExpr (Reads block)) s t := fun op =>
-      ⟨op.span, fun before _ => (operand_iff (h.next before).mode).mp op⟩
+    have f : Lifts Infix.Operand (LexicalTerm ReadExpr (Reads block)) s t := fun op =>
+      ⟨op.span, fun before _ => ⟨(h.next before).decimals.at, (operand_iff (h.next before).mode).mp op⟩⟩
     exact ⟨p,(f.grouping tree).get,low,stop⟩
   · rintro ⟨p,tree,low,stop⟩
     have id : Substitution ReadExpr ReadExpr (Reads block) (Reads block) s t :=
       ⟨Lifts.id (p := ReadExpr 1) (readExpr_framed 1), Lifts.id (p := ReadExpr 12) (readExpr_framed 12),
         Lifts.id (p := Reads block) readBlock_framed⟩
-    have f : Lifts (Term ReadExpr (Reads block)) Infix.Operand s t := fun op =>
-      ⟨(id.term op).span, fun before _ => (operand_iff (h.next before).mode).mpr op⟩
+    have f : Lifts (LexicalTerm ReadExpr (Reads block)) Infix.Operand s t := fun op =>
+      ⟨(id.lexicalTerm op).span, fun before _ => (operand_iff (h.next before).mode).mpr op.2⟩
     exact ⟨p,(f.grouping tree).get,low,stop⟩
 
 /-- The located AST and cursor witnesses coincide. Every recursive
@@ -133,6 +140,6 @@ decreasing_by
 theorem lexed_expression_iff (input : lex path source line = .ok s.tokens) (plain : s.logicalFrame = false) :
     Pass.finish (expression 1) s = .ok (e,t) ↔ Expression (Reads block) 1 s e t := by
   rw [finish_iff]
-  exact expression_iff ⟨plain,lex_ranked input⟩ (by decide) (by decide)
+  exact expression_iff (Ordinary.ofLex input plain) (by decide) (by decide)
 
 end ViveProofs.Parser

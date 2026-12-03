@@ -57,8 +57,15 @@ def onRegister (f : Nat → Bool) : Arg → Bool
   | .lit _ => true
   | .reg i => f i
 
+/-- Lexical table names identify their declarations. Calls in a
+    specialized worker use the symbol assigned to that closed instance. -/
+def Literal.symbol (l : Literal) (named : Selection.Names) :=
+  (Selection.symbolOf named ⟨l.name,[]⟩).getD l.name
+
 def Range.rows (r : Range) (s : Order.Program) (size : Nat) : Prop :=
-  ∀ row ∈ r.row.toList, row.issued s.script.literals ∧ row.offsets.matchesWorker s.graph ∧ row.payload.matchesWorker s.graph ∧
+  ∀ row ∈ r.row.toList, row.issued s.script.literals ∧
+    row.offsets.matchesWorker s.graph (row.offsets.symbol s.context.named) ∧
+    row.payload.matchesWorker s.graph (row.payload.symbol s.context.named) ∧
     row.offsets.words.size < 2^64 ∧ 3 ≤ r.seed ∧ r.body+1 < r.advance ∧
     r.limit < size ∧ row.dst < size ∧ r.item.isSome ∧
     row.dst ≠ r.index ∧ row.dst ≠ r.limit ∧
@@ -101,13 +108,13 @@ def Range.pointAt (r : Range) (pc : Nat) : Option RowPoint := do
 def Range.rowAt (r : Range) (pc : Nat) : Option (Row × RowPoint) := do
   return (← r.row,← r.pointAt pc)
 
-def RowPoint.op (r : Range) (row : Row) : RowPoint → Op
+def RowPoint.op (r : Range) (row : Row) (named : Selection.Names) : RowPoint → Op
   | .start => .set r.index r.first
-  | .lower => .call row.offsets.name [] [r.index] []
+  | .lower => .call (row.offsets.symbol named) [] [r.index] []
   | .successor => .bin .add r.limit r.first (.lit 1)
-  | .upper => .call row.offsets.name [] [r.limit] []
+  | .upper => .call (row.offsets.symbol named) [] [r.limit] []
   | .copy => .set row.dst (.reg r.index)
-  | .fetch => .call row.payload.name [] [row.dst] []
+  | .fetch => .call (row.payload.symbol named) [] [row.dst] []
 
 def RowPoint.entered (phase : Phase) : RowPoint → Bool
   | .start => true
@@ -162,7 +169,7 @@ def instructionOp : Instr → Option Op
 
 def Range.control (r : Range) (s : Order.Program) (pc : Nat) (phase : Phase) : Prop :=
   match r.rowAt pc with
-  | some (row,point) => point.entered phase ∧ (s.read pc).bind instructionOp = some (point.op r row)
+  | some (row,point) => point.entered phase ∧ (s.read pc).bind instructionOp = some (point.op r row s.context.named)
   | none => r.directControl s pc phase
 
 instance : Decidable (Range.control r s pc phase) := by unfold Range.control; split <;> infer_instance
