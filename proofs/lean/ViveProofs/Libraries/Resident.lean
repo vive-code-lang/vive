@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Resident.Select.Contract
-import ViveProofs.Libraries.Resident.Sort.Contract
+import ViveProofs.Libraries.Resident.Directional
 
 /-! # Sorting and selecting a rank in a mutable slice
 
@@ -30,5 +29,11 @@ workers. `Unstable.NaturalWorker.correct` proves a terminating,
 successful invocation and a sorted permutation. `Unstable.byOrder`
 includes partial progress on refusal. The proof follows the initial
 direction scan, sampling, reversal, limited insertion, introsort
-and heap fallback. These results start at the selected worker's call
-frame in the serial Reference engine. -/
+and heap fallback.
+
+The actual comparator call determines whether a refusal can reach
+a cleanup branch. A total call needs a total reply. `directional?`
+recognizes a configured comparison whose policy field selects the
+declared order or its reverse. `Directional.select` and `.sort`
+then discharge the comparator premise for every flag and typed key.
+These results start at the selected worker's serial Reference frame. -/

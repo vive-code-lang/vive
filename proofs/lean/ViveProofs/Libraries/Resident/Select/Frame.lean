@@ -39,18 +39,18 @@ structure Layout (p : Checked) (q : CheckedProc) where
   range : Search.Layout p
   extreme : Target p
   body : Body q (code extreme.name range.engine.swapAt.name range.search.name) 8
-  endpoint : Body extreme.proc (Endpoint.code (comparator range).name (decoder range).name) 8
+  endpoint : Body extreme.proc (Endpoint.code (comparator range).name (decoder range).name range.engine.child.view_.fallible) 8
 
 def inspect [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let search ← target p q 18
   let range ← Search.inspect search
   let extreme ← target p q 10
-  let endpoint ← body? extreme.proc (Endpoint.code (comparator range).name (decoder range).name) 8
+  let endpoint ← body? extreme.proc (Endpoint.code (comparator range).name (decoder range).name range.engine.child.view_.fallible) 8
   let body ← body? q (code extreme.name range.engine.swapAt.name range.search.name) 8
   return ⟨range,extreme,body.down,endpoint.down⟩
 
 def Layout.edge (g : Layout p q) : Endpoint.Layout p g.extreme.proc :=
-  ⟨comparator g.range,decoder g.range,g.endpoint,g.range.engine.child.view_.decoder⟩
+  ⟨comparator g.range,decoder g.range,g.range.engine.child.view_.fallible,g.endpoint,g.range.engine.child.view_.decoder⟩
 
 def args (w : Window) (xs : Storage) (k : Nat) := w.childArgs xs ++ #[reg k]
 
