@@ -42,7 +42,7 @@ abbrev Covered (v : Selection.Validation src linked graph named root) :=
 def check (v : Selection.Validation src linked graph named root) : Result (PLift (Covered v)) :=
   each src.records graph v.keys v.keys.requests
 
-private theorem sequence_fetch (s : Selection.Sequence code pc last pre) : ∃ i : Nat, code[i]? = some last := by
+theorem sequence_fetch (s : Selection.Sequence code pc last pre) : ∃ i : Nat, code[i]? = some last := by
   induction pre generalizing pc with
   | nil => exact ⟨pc,s⟩
   | cons _ _ ih => exact ih s.2
