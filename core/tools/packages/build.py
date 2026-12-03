@@ -253,17 +253,21 @@ def build(args, packages, store, work, compiler, compiler_id):
     # Persist the exact reachable definitions from the preceding successful link.
     plan_key = encode([root.key, args.action == "pack", args.program, args.profile, args.debug_info])
     prior = store.json("plan-reads", plan_key, {})
-    def reads(names):
+    # Breakpoints, loop profiles and bounds remarks use physical sites.
+    # Keep a separate receipt for reports that share the ordinary native plan.
+    report_sites = not args.debug_info and (args.action == "loops" or bool(args.emit_dir))
+
+    def reads(names, sites=args.debug_info):
         versions = {n: body_versions.get(n) for n in names}
-        if args.debug_info:
-            # A line-only edit preserves admission but moves a breakpoint.
+        if sites:
             for n, v in versions.items():
                 if v:
                     versions[n] = [*v, store.expected("body", encode([v[0], n]))]
         return versions
-    shared = prior.get("base") == plan_base
-    current = reads(prior["versions"]) if shared else {}
-    valid_plan = shared and prior["versions"] == current
+    observed = prior.get("sites" if report_sites else "versions")
+    shared = prior.get("base") == plan_base and observed is not None
+    current = reads(observed, args.debug_info or report_sites) if shared else {}
+    valid_plan = shared and observed == current
     selection = [plan_base, prior.get("versions"), provider_stamps, file_stamps(
         runtime / (name + ".c") for name in [*sources, "runtime"])]
     last = store.json("selection", output_key)
@@ -291,13 +295,16 @@ def build(args, packages, store, work, compiler, compiler_id):
 
         changed = None
         if shared:
-            names = {n for n, v in prior["versions"].items() if v != current[n]}
+            names = {n for n, v in observed.items() if v != current[n]}
             if names <= body_versions.keys():
                 changed = names
         link = planning.update(store, plan_key, compile_plan, changed, stats)
         versions = reads(link["reads"])
         selection[1] = versions
-        store.save("plan-reads", plan_key, encode(dict(base=plan_base, versions=versions)))
+        receipt = dict(base=plan_base, versions=versions)
+        if report_sites:
+            receipt["sites"] = reads(link["reads"], True)
+        store.save("plan-reads", plan_key, encode(receipt))
         stats["plan_rebuilt"] = True
         stats["plan_seconds"] = time.perf_counter() - started
     if args.action == "loops":
