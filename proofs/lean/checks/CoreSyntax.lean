@@ -26,4 +26,11 @@ run_cmd
   let layout ← IO.ofExcept (reference.readByteFields first)
   let schema := "../../core/spec/examples/structural-frame.vive"
   let frames ← IO.ofExcept (reference.readFrames (← IO.FS.readFile schema) (some schema))
-  IO.println s!"Checked named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
+  let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
+  let m ← IO.ofExcept (CoreSyntax.File.certify (← IO.FS.readFile pair) (some pair))
+  let heads := m.val.declarations
+  let some method := heads.find? (CoreSyntax.Ebnf.methodStart ·.header.words) | throwError "missing method"
+  let some binding := heads.find? (·.header.words.head? == some "bind") | throwError "missing binding"
+  discard <| IO.ofExcept (reference.readMethod method)
+  discard <| IO.ofExcept (reference.readBinding {} pair (Vive.Frontend.locatedLine pair binding.header))
+  IO.println s!"Checked method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."

@@ -283,4 +283,12 @@ parameters, concrete arguments and open receiver positions. `collected`
 and `member_iff` relate the published binding list pointwise to its
 original module paths and headers. `Linked.RowKind.inventory` gives the
 source order of aliases, layout families, bytefields and bindings.
+`Ebnf.MethodRules.method_iff` and `.signature_iff` characterize
+acceptance by the physical method and signature readers through
+the linked storage EBNF. Each clause occupies one terminal group.
+`ProcedureLine.flatten` recovers the complete source words and newline.
+The grouping splits on the first standalone `ok` and subsequent `err`,
+and the method name must denote a declaration. `MethodRules.binding_iff`
+adds the EBNF derivation to the resolved binding. `Reference.readMethod`
+and `.readBinding` produce these certificates from the parsed headers.
 -/
