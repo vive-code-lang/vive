@@ -110,10 +110,14 @@ worklist terminates with exactly these names. [`check_eq`](../../proofs/lean/Viv
 identifies the first declaration violating its bound, in declaration order.
 On success, [`functions` and `signature`](../../proofs/lean/ViveProofs/Effects/Results.lean)
 give the exact requirement in the returned bodies and signature table.
-The [ordinary module path](../../proofs/lean/ViveProofs/Effects/Frontend.lean)
-uses the linker's set of original public names, including imported functions.
-The check takes the recorded calls, direct task flags and linked names as
-inputs. Worker capture, dispatch and scheduler progress have separate rules.
+[`Visibility.public_iff`](../../proofs/lean/ViveProofs/Effects/Visibility.lean)
+identifies the linker's public names from the declarations of every module.
+[`public_bound`](../../proofs/lean/ViveProofs/Effects/Frontend.lean) follows
+each originally public function through projection expansion and admission.
+It can become a private worker in the linked graph. Its resolved declaration
+still has to carry the authority that its checked body needs.
+The effect check takes the recorded calls and direct task flags as inputs.
+Worker capture, dispatch and scheduler progress have separate rules.
 See the [recursive helper example](../tests/component/test_spawn_authority.py).
 
 ## Proof for one source body

@@ -24,7 +24,7 @@ theorem declared_iff (f : CheckedFunction) : declaresSpawn f ↔ Declared f := b
   unfold declaresSpawn Declared
   cases annotation f <;> simp [← Array.any_toList]
 
-private theorem accumulates (op : β → α → β) (held : β → Prop) (adds : α → Prop)
+theorem accumulates (op : β → α → β) (held : β → Prop) (adds : α → Prop)
     (step : ∀ b a, held (op b a) ↔ held b ∨ adds a) (xs : List α) (b : β) :
     held (xs.foldl op b) ↔ held b ∨ ∃ a ∈ xs, adds a := by
   induction xs generalizing b with
