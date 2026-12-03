@@ -5,6 +5,7 @@ import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Debug.Source
+import ViveProofs.Diagnostics.Debug.Unit
 
 /-!
 # VC-018. Where did a diagnostic originate?
@@ -56,6 +57,14 @@ character of an escaped C path. `Debug.sourcePath_mapped` records the
 first matching directory mapping and its relative path. `Debug.issuer`
 identifies the shared source declaration and physical row for an observed
 Reference fault and an emitter processing the same worker and PC.
+
+`Debug.Unit.translation` follows ordinary workers through `Lowering.render`
+with stepping enabled. For every selected variant, it identifies each
+reachable PC outside a parallel region by its index in the merged blocks.
+The final C text contains its independently decoded directive immediately
+before the complete block for each choice of target features.
+`Debug.Rendering.locateText` also tracks the marker on every physical
+line of a multiline expansion.
 
 `Diagnostics.check` extends a whole-program translation with a location
 check at corresponding fault PCs. `Certificate.execution_iff` preserves
