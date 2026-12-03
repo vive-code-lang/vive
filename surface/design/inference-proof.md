@@ -863,6 +863,17 @@ frame import generation leaves the qualified spelling free for that
 callee. This includes mixed value/frame files and decoded dependencies.
 [Qualified calls](../../proofs/lean/ViveProofs/Effects/Package/Qualifiers.lean)
 
+`Grants.input_origins` identifies the function selected at a public
+physical symbol by the table used for forwarding. A local row comes
+from the owning module’s original declaration at that name, with its
+file, parsed module and successful name rewrite. A stub for an
+external implementation has the exact grant of the published member.
+Generated frame adapters use file-local keys, numeric definitions
+reserve their scheme names and the type supplement contains only
+domains, resources, records and sums. These facts eliminate possible
+collisions with the ordinary shared member.
+[Physical origin](../../proofs/lean/ViveProofs/Effects/Package/Grants/Origin.lean)
+
 An exact local module name has priority over a generated package
 qualifier. In a package named `owner`, the declared modules `owner.a`
 and `a` keep their own names in either manifest order.
