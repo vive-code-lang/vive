@@ -101,7 +101,7 @@ instance : Origin Source where
   parent s key := match s.node key with
     | some row => .ok row.fn
     | none => .error s!"missing lexical procedure '{key}'"
-  check s graph names key target ds nominal layout := do
+  check s graph names key target ds nominal layout _ := do
     let (plan,symbol) ← Vive.Compiler.Correspondence.Lexical.frontendHints s.front names
     Vive.Compiler.Correspondence.Lexical.Borrowed.verify (s.verifier plan) graph (s.symbol symbol) key target ds false nominal layout
 

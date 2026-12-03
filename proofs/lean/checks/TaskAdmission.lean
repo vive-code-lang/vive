@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Scheduling.Admission
+import ViveProofs.Scheduling.Manifest
 
 /-! Construct the exact worker-schedule bound for a scalar group
     and a mutable partition from the original files. Each probe
@@ -102,3 +103,28 @@ private def choices : Result (PLift Outcomes) := do
 run_cmd
   let _ ← IO.ofExcept choices
   Lean.logInfo "Two calls to the same helper have exactly four hosted results, one for each pair of launch decisions."
+
+open Vive Vive.Compiler ViveProofs.Expressions ViveProofs.Scheduling in
+run_cmd
+  let mod := "task_projection"
+  let spec : Vive.Surface.Package.ModuleSpec := {name := mod,«interface» := some "api.vive",surface := some ["policy.vive"]}
+  let r : Vive.Compiler.Package.SourceRequest :=
+    { identity := mod ++ "@1"
+      directory := "../../surface/tests/package-interop/task-projection"
+      sources := []
+      logicalModules := some [spec] }
+  let t ← Packages.Text.load r
+  let admitted ← Vive.Compiler.Package.admitSources r [] []
+  let units := [admitted.product.image]
+
+  let key := t.key mod "run"
+  let c ← IO.ofExcept (Manifest.tasks t units key)
+  if free : c.unrestricted then
+    have _ : ∀ args m packet final, t.accepts key args →
+        (ViveProofs.Scheduling.Admission.SourceResult t.read key policy args m packet final ↔
+          HostResult (Vive.Compiler.Package.link units) key policy Hosted.closed {} () args m packet final) :=
+      fun _ _ _ _ valid => Manifest.scheduled c valid (c.any_memory free)
+    for name in [key,t.key mod "choose"] do
+      let _ ← IO.ofExcept (Manifest.callable t units name true)
+    Lean.logInfo "The task package has a scheduled result proof and two public report proofs from its manifest documents."
+  else throwError "unexpected interference requirements"
