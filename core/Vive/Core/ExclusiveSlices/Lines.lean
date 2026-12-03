@@ -33,13 +33,14 @@ private def calleeName (target name : String) : String :=
   | _ => name
 
 inductive EditOwner where
-  | child | slots | view
+  | child | buffer | slots | view
   deriving BEq
 
 abbrev EditTargets := List ((String × EditOwner) × String)
 
 def editOwner (d : Proc) (owner : String) : EditOwner :=
   match (d.slots.find? (·.name == owner)).map (·.ty) with
+  | some (Ty.buf _) => .buffer
   | some (Ty.slots _) => .slots
   | some (Ty.view true _) => .view
   | _ => .child

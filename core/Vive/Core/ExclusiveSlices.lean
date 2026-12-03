@@ -52,9 +52,12 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind :
   let item :: extra := d.args | throw "edit.call requires a resident parameter"
   unless d.nativeLeaf.isNone && !d.isMethod && (children d).isEmpty do
     throw "edit.call requires an ordinary checked resident procedure"
-  unless d.args.all (fun a => a.live && d.yes.contains a.name && d.no.contains a.name) do
-    throw "edit.call requires its resident and state to stay live on both exits"
+  -- Preflight can refuse without running the callback. Its error mask must
+  -- therefore preserve exactly the inputs, leaving the outputs vacant.
+  unless item.live && d.args.all (fun a => d.yes.contains a.name && d.no.contains a.name == a.live) do
+    throw "edit.call requires its inputs to stay live on both exits and its outputs only on success"
   let owner := match kind with
+    | .buffer => [slot n.root (.buf item.ty)]
     | .view => [slot n.root (.view true item.ty)]
     | .slots => [slot n.root (.slots item.ty)]
     | .child => [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word]
@@ -70,17 +73,18 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind :
   let requiredReadOnly := wrapperInputs.requiredReadOnlyFor args
   let worker : Proc := {d with
     name, args, requiredReadOnly, locals := [{item with live := false}],
-    yes := args.map (·.name), no := args.map (·.name), isPrivate := true,
+    yes := args.map (·.name), no := (args.filter (·.live)).map (·.name), isPrivate := true,
     tabulate := none, byteMap := none, valueInputs := [], stagedResults := []}
   if kind == .view then
     -- A typed view can cover byte storage. Read and validate a snapshot,
-    -- then use the ordinary field writer on both exits to preserve padding.
-    let put := loc d ["view.write",n.root,n.cut,item.name,"else","discard"]
+    -- then preserve padding with the ordinary field writer. The view and
+    -- index are parked during the call, so the bounds check still holds.
+    let put := fun dest => loc d ["view.write",n.root,n.cut,item.name,"else",dest]
     let discard := loc d ["drop",item.name]
     return ({worker with
-      labels := [("keep_yes",2),("keep_no",5),("discard",6),(n.refusal,7)],
+      labels := [("keep_yes",2),("keep_no",5),(n.refusal,7)],
       body := #[loc d ["view.read",item.name,n.root,n.cut,"else",n.refusal], invoke,
-        put, discard, loc d ["return","ok"], put, discard, loc d ["return","err"]]},none)
+        put "keep_yes", discard, loc d ["return","ok"], put "keep_no", discard, loc d ["return","err"]]},none)
   let resident : ResidentCall := {
     target := sourceName, root := 0, window := if kind == .child then some (1,2) else none, index := owner.length
     stateArgs := List.range' (owner.length+1) extra.length }
@@ -92,12 +96,14 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind :
       labels := [("keep_yes",2),("keep_no",4),(n.refusal,5)],
       body := #[loc d ["slots.take",n.root,n.cut,item.name,"else",n.refusal], invoke,
         put "keep_yes", loc d ["return","ok"], put "keep_no", loc d ["return","err"]]},some resident)
+  let (bounds,address) := if kind == .buffer then
+    (#[loc d ["buffer.len",pos,n.root], loc d ["lt",n.cut,pos,"else",n.refusal]],n.cut)
+    else (#[loc d ["lt",n.cut,n.count,"else",n.refusal], loc d ["add",pos,n.first,n.cut]],pos)
   return ({worker with
     locals := {name := pos, ty := .word} :: {name := cur, ty := .compact item.ty} :: worker.locals,
-    childWindows := [⟨1,2⟩],
+    childWindows := if kind == .child then [⟨1,2⟩] else [],
     labels := [("keep_yes",5),("close_yes",6),("keep_no",8),("close_no",9),("restore",11),(n.refusal,12)],
-    body := #[loc d ["lt",n.cut,n.count,"else",n.refusal],
-      loc d ["add",pos,n.first,n.cut], loc d ["compact.open",cur,n.root,pos,"else",n.refusal],
+    body := bounds ++ #[loc d ["compact.open",cur,n.root,address,"else",n.refusal],
       loc d ["compact.next",cur,item.name,"else","restore"], invoke,
       loc d ["compact.keep",cur,item.name,"else","keep_yes"],
       loc d ["compact.close",n.root,cur,"else","close_yes"], loc d ["return","ok"],

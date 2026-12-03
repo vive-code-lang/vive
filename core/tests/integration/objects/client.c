@@ -5,6 +5,7 @@
 #include "vive_lookup.h"
 #include "vive_mark.h"
 extern bool vive_chain(uint64_t, uint64_t *);
+extern bool vive_edit_buffer(uint64_t *);
 extern bool vive_edit_entry(uint64_t *);
 extern bool vive_replace_twice(uint64_t, uint64_t *);
 extern bool vive_fan(uint64_t *);
@@ -33,6 +34,7 @@ int main(void) {
     uint64_t value;
     assert(vive_chain(0, &value) && value == 42);
     assert(vive_chain(200000, &value) && value == 199999);
+    assert(vive_edit_buffer(&value) && value == 0);
     assert(vive_edit_entry(&value) && value == 31);
     assert(vive_replace_twice(7, &value) && value == 21787);
     assert(vive_scale_rows(117, 3, &value) && value == 239);

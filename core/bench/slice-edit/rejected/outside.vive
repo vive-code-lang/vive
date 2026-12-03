@@ -5,7 +5,7 @@ end
 proc witness in child:mutslice<word> ok = err =
   return ok
 end
-proc wrong in vec:buffer<word> ok = err =
+proc wrong in vec:slice<word> ok = err =
   edit.call add vec 0 ?
   return ok
 end
