@@ -107,27 +107,36 @@ theorem placed {params : List String} {types : List Ty} {f : Ty → Ty}
       obtain ⟨v,m,s⟩ := ih hit
       exact ⟨v,List.mem_cons_of_mem _ m,s⟩
 
-theorem forwarded (checked : check es = .ok ()) (h : Supplies es caller callee params args)
-    (fits : Fits root template (rank es) caller env) (size_ : depths args ≤ template) :
-    Fits root template (rank es) callee (params.zip (args.map (·.subst env))) := by
+theorem propagated (edges : ∀ t n, (t,n) ∈ args.zip params → Constrained r caller callee n t)
+    (fits : Fits root template r caller env) (size_ : depths args ≤ template) :
+    Fits root template r callee (params.zip (args.map (·.subst env))) := by
   intro n
   simp only [Ty.subst]
   cases hit : (params.zip (args.map (·.subst env))).lookup n with
   | none => simp [depth]
   | some t =>
     obtain ⟨x,m,rfl⟩ := placed hit
-    exact argument _ env fits (depths_le.mp size_ _ (List.of_mem_zip m).1) (constrained checked h m)
+    exact argument _ env fits (depths_le.mp size_ _ (List.of_mem_zip m).1) (edges _ _ m)
 
-theorem instantiated (fits : Fits root template (rank es) caller env) (width : depths ts ≤ template) :
-    depths (ts.map (·.subst env)) ≤ limit root template ((index es).size + 1) := by
+theorem site_height (cap : ∀ v, r v ≤ levels) (fits : Fits root template r caller env) (width : depths ts ≤ template) :
+    depths (ts.map (·.subst env)) ≤ limit root template (levels + 1) := by
   apply depths_le.mpr
   intro t m
   obtain ⟨x,here,rfl⟩ := List.mem_map.mp m
   have d := depths_le.mp width x here
-  have bound := substitution x env (limit root template (index es).size) (fun n _ _ =>
-    Nat.le_trans (fits n) (expands (rank_le es (caller,n))))
+  have bound := substitution x env (limit root template levels) (fun n _ _ =>
+    Nat.le_trans (fits n) (expands (cap (caller,n))))
   unfold limit at bound ⊢
   rw [Nat.mul_succ]
   omega
+
+theorem forwarded (checked : check es = .ok ()) (h : Supplies es caller callee params args)
+    (fits : Fits root template (rank es) caller env) (size_ : depths args ≤ template) :
+    Fits root template (rank es) callee (params.zip (args.map (·.subst env))) :=
+  propagated (fun _ _ => constrained checked h) fits size_
+
+theorem instantiated (fits : Fits root template (rank es) caller env) (width : depths ts ≤ template) :
+    depths (ts.map (·.subst env)) ≤ limit root template ((index es).size + 1) :=
+  site_height (rank_le _) fits width
 
 end Vive.Core.TypeGrowth
