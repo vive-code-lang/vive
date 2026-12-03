@@ -147,8 +147,12 @@ A `private asm proc` binds word operands and borrowed byte views. Core checks bo
 
 On x86-64, `target x86_64 cpu.avx512f cpu.avx512cd` requires both
 features at runtime. Each `cpu.NAME` uses the C compiler's
-`__builtin_cpu_supports("NAME")`, including in target clones. The compiler
-must recognize the name. Declare every requirement explicitly. For example,
+`__builtin_cpu_supports("NAME")`, including in target clones. For an
+alternative with explicit clobbers, Vive also enables those features on a
+private C function so the compiler accepts registers such as `k1`. The
+runtime tests run before entering that function. The C compiler must
+recognize the names in both contexts. Declare every requirement explicitly.
+For example,
 use `cpu.avx cpu.fma` for VEX-encoded FMA because some runtimes report FMA
 without checking whether the OS saves AVX state. Build the surrounding code
 for the minimum supported CPU so the fallback can run there.
