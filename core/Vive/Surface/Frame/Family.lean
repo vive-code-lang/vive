@@ -23,7 +23,10 @@ private def familyValue : Parse String := do
     while ← Surface.accept "." do symbol := symbol ++ "." ++ (← Surface.identifier).text
     if ← Surface.accept ":" then
       Surface.expect ":"
-      symbol := symbol ++ "::" ++ (← Surface.take).text
+      let member ← Surface.take
+      unless member.text == "*" || Identifier.valid member.text do
+        Surface.syntaxError member "expected a code member name or '*'"
+      symbol := symbol ++ "::" ++ member.text
     return symbol
   -- An enclosing static row may forward an already qualified code.
   if t.text.front.isDigit || (Codes.qualified? t.text).isSome then return t.text
@@ -33,7 +36,8 @@ private def parameters (tuple : Bool) : Parse (Array String) := do
   let mut names := #[]
   repeat
     names := names.push (← Surface.identifier).text
-    if !tuple || !(← Surface.accept ",") then break
+    if !tuple then break
+    unless ← Surface.accept "," do break
   if tuple then Surface.expect ")"
   unless Vive.allDistinct names.toList do Surface.syntaxError (← Surface.peek) "duplicate family parameter"
   return names
