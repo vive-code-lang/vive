@@ -56,7 +56,7 @@ def report (idx : Index) (s : Server) (error : String) : IO (String × Json) := 
 
 /-- All open buffers, including unsaved providers, shadow disk. Refresh the
     affected import closures and clear any diagnostics whose last owner closed. -/
-private def Server.refresh (server : Server) (out : IO.FS.Stream) (changed : Option String) : IO Server := do
+def Server.refresh (server : Server) (out : IO.FS.Stream) (changed : Option String) : IO Server := do
   let texts := server.texts
   let project ← server.project.mapM (·.refresh texts changed)
   let mut s := {server with project}
@@ -80,7 +80,7 @@ private def Server.refresh (server : Server) (out : IO.FS.Stream) (changed : Opt
       out.writeLspNotification ⟨"textDocument/publishDiagnostics",s.publication uri diagnostics⟩
   return {s with published := issues}
 
-private def Server.notify (s : Server) (out : IO.FS.Stream) (method : String) (params : Json) : IO Server := do
+def Server.notify (s : Server) (out : IO.FS.Stream) (method : String) (params : Json) : IO Server := do
   match method with
   | "textDocument/didOpen" =>
     let arg : Lean.Lsp.DidOpenTextDocumentParams ← IO.ofExcept (fromJson? params)

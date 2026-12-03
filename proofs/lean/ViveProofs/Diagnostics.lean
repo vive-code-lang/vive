@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.Position.Displayed
+import ViveProofs.Diagnostics.Editor.State.Session
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
 import ViveProofs.Diagnostics.Admission
@@ -41,7 +41,12 @@ with a parseable address suffix. This rule resolves filenames that
 contain colons, spaces and numbers. `Editor.publication` recovers the
 URI, diagnostics and current open version from the outgoing payload.
 `Editor.Buffers.texts` identifies the exact text of each open buffer
-in the validation snapshot.
+in the validation snapshot. `Editor.State.notified` derives the
+precise file, client URI, version and edited text after a successful
+notification, including the files published again when an import
+changes. `State.Session.selected` identifies the same parsed document
+in the current overlay at every subsequent request. `Session.displayed`
+traces the highlighted range to this document.
 
 `Editor.Position.fileMap` derives the editor’s byte offsets from the
 compiler’s physical row stream, including the sentinel at EOF.
